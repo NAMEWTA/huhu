@@ -1,4 +1,4 @@
-import { Badge, Banner, Button, EmptyState } from "@huhu/ui";
+import { Badge, Banner, Button, ChangeFileTree, EmptyState } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { useState } from "react";
 import { t } from "../i18n.js";
@@ -149,22 +149,8 @@ function SyncActions({ configured, status, onResolve, onOpenSettings }: { config
 }
 
 function FileList({ title, items, testid }: { title: string; items: string[]; testid: string }) {
-  return (
-    <>
-      <h2>
-        {title}（{items.length}）
-      </h2>
-      {items.length === 0 ? (
-        <EmptyState title={t.sync.nothing} />
-      ) : (
-        items.map((p) => (
-          <div key={p} className="hu-row" data-testid={testid}>
-            {p}
-          </div>
-        ))
-      )}
-    </>
-  );
+  const [selected, setSelected] = useState<string | null>(null);
+  return <ChangeFileTree title={title} files={items.map((path) => ({ id: path, path }))} selected={selected} onSelect={setSelected} itemTestId={testid} empty={t.sync.nothing} />;
 }
 
 function describe(code: string, message: string): string {

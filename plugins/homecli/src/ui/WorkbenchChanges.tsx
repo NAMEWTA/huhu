@@ -1,6 +1,6 @@
-import { Button, Dialog, Field } from "@huhu/ui";
+import { Button, ChangeFileTree, Dialog, Field } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import type { Space } from "../shared/space.js";
 
 type Status = { files: { path: string; state: string }[]; revision: string; branch: string };
@@ -13,6 +13,7 @@ export function WorkbenchChanges({ space, remote, writable }: { space: Space; re
   const scope = { spaceId: space.id, spaceRevision: space.revision };
   const keys = remote ? (["homecli.workspaces.changes", "homecli.workspaces.diff", "homecli.workspaces.commit"] as const) : (["homecli.workspaces.local.changes", "homecli.workspaces.local.diff", "homecli.workspaces.local.commit"] as const);
   const changes = useCapability<Status>(keys[0], scope);
+  const files = useMemo(() => changes.data?.files.map(({ path, state }) => ({ id: path, path, status: state })) ?? [], [changes.data]);
   const [selected, select] = useState<string>();
   const file = changes.data?.files.find(({ path }) => path === selected);
   const diff = useCapability<string>(keys[1], { ...scope, path: selected, revision: changes.data?.revision }, { enabled: !!file });
@@ -49,18 +50,8 @@ export function WorkbenchChanges({ space, remote, writable }: { space: Space; re
       </div>
       {changes.isError ? <p role="alert">{changes.error.message}</p> : null}
       {changes.isFetching && !changes.data ? <p role="status">正在读取变更…</p> : null}
-      {changes.data?.files.length === 0 ? <p>没有未提交的变更。</p> : null}
       {receipt ? <p role="status">已提交 {receipt}</p> : null}
-      <ul className="homecli-tools-tree" aria-label="变更文件">
-        {changes.data?.files.map(({ path, state }) => (
-          <li key={path}>
-            <button type="button" className="homecli-tools-item" title={path} aria-pressed={selected === path} onClick={() => select(path)}>
-              <code>{state}</code>
-              <span>{path}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {changes.data ? <ChangeFileTree files={files} selected={selected} onSelect={select} empty="没有未提交的变更。" /> : null}
       {file ? <section aria-label={`差异 ${file.path}`}>{diff.isError ? <p role="alert">{diff.error.message}</p> : <pre>{diff.data ?? "正在读取差异…"}</pre>}</section> : null}
       {writable && changes.data ? (
         <form

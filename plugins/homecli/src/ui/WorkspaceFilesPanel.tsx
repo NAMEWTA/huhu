@@ -1,8 +1,8 @@
-import { Button, Dialog, Field, IconButton } from "@huhu/ui";
+import { Button, Dialog, DirectoryFileTree, Field, IconButton, fileTreeAncestors, type LoadFileTreePage } from "@huhu/ui";
 import type { VaultListOutput } from "@huhu/contracts";
 import { host, useCapability, useEngine } from "@huhu/workbench";
-import { ArrowLeft, FileText, FolderOpen, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, RefreshCw } from "lucide-react";
+import { useCallback, useState } from "react";
 import type { Space } from "../shared/space.js";
 import { WorkspaceWorktrees } from "./WorkspaceWorktrees.js";
 
@@ -11,12 +11,19 @@ type FileView = {
 } & ({ kind: "text"; text: string } | { kind: "unsupported"; reason: "size" | "encoding" });
 type FolderView = { entries: { name: string; path: string; directory: boolean }[]; truncated: boolean };
 
+export interface WorkspaceFileBrowsing {
+  expanded: ReadonlySet<string>;
+  selected: string | null;
+  preview: boolean;
+}
+
 export function WorkspaceFilesPanel({
   space,
   remote,
   writable,
   initialPath,
   initialWorktrees = false,
+  browsing,
   onSpace,
 }: {
   space: Space;
@@ -24,27 +31,51 @@ export function WorkspaceFilesPanel({
   writable: boolean;
   initialPath?: { path: string; line?: number };
   initialWorktrees?: boolean;
+  browsing: Map<string, WorkspaceFileBrowsing>;
   onSpace(space: Space): void;
 }) {
+  const engine = useEngine();
+  const source = JSON.stringify([engine.vaultId, space.machineId, space.id, space.root]);
   const [worktrees, showWorktrees] = useState(initialWorktrees);
-  const [directory, setDirectory] = useState(() => initialPath?.path.split("/").slice(0, -1).join("/") ?? "");
-  const [pages, setPages] = useState<string[]>([]);
-  const [selected, setSelected] = useState<string | null>(initialPath?.path ?? null);
-  const [message, setMessage] = useState<string>();
-  const scope = { spaceId: space.id, spaceRevision: space.revision };
-  const local = useCapability<VaultListOutput>("homecli.workspaces.local.files.list", { ...scope, directory, ...(pages.length && { cursor: pages.at(-1) }) }, { enabled: !remote && !worktrees });
-  const target = useCapability<FolderView>("homecli.workspaces.files", { ...scope, directory }, { enabled: remote && !worktrees });
-  const list = remote ? target : local;
-  const entries = (remote ? target.data?.entries.map(({ directory, ...entry }) => ({ ...entry, kind: directory ? "dir" : "file" })) : local.data?.entries)
-    ?.slice()
-    .sort((a, b) => Number(b.kind === "dir") - Number(a.kind === "dir") || a.name.localeCompare(b.name));
-  const preview = useCapability<FileView>(remote ? "homecli.workspaces.file" : "homecli.workspaces.local.files.open", { ...scope, path: selected }, { enabled: !!selected && !worktrees });
+  const [view, setView] = useState<WorkspaceFileBrowsing>(() => {
+    const saved = browsing.get(source);
+    if (!initialPath && saved) return saved;
+    return {
+      selected: initialPath?.path ?? null,
+      preview: !!initialPath,
+      expanded: new Set([...(saved?.expanded ?? []), ...fileTreeAncestors(initialPath?.path ?? "")]),
+    };
+  });
+  const [refresh, setRefresh] = useState(0);
+  const [message, setMessage] = useState<{ path: string; text: string }>();
+  const { id: spaceId, revision: spaceRevision } = space;
+  const selected = view.preview ? view.selected : null;
+  const preview = useCapability<FileView>(remote ? "homecli.workspaces.file" : "homecli.workspaces.local.files.open", { spaceId, spaceRevision, path: selected }, { enabled: !!selected && !worktrees });
   const native = host()?.openVaultFile;
-  function browse(path: string) {
-    setSelected(null);
-    setMessage(undefined);
-    setDirectory(path);
-    setPages([]);
+  const loadPage = useCallback<LoadFileTreePage>(
+    async (directory, cursor, signal) => {
+      if (remote) {
+        const result = await engine.call<FolderView>("homecli.workspaces.files", { spaceId, spaceRevision, directory }, { signal });
+        return {
+          entries: result.entries.map((entry) => ({ path: entry.path, kind: entry.directory ? "directory" : "file" })),
+          truncated: result.truncated,
+        };
+      }
+      const result = await engine.call<VaultListOutput>("homecli.workspaces.local.files.list", { spaceId, spaceRevision, directory, ...(cursor && { cursor }) }, { signal });
+      return {
+        entries: result.entries.map(({ path, kind }) => ({
+          path,
+          kind: kind === "dir" ? "directory" : "file",
+          ...(kind === "symlink" && { disabled: true, detail: "链接目标不可用" }),
+        })),
+        nextCursor: result.nextCursor,
+      };
+    },
+    [engine, remote, spaceId, spaceRevision],
+  );
+  function browse(next: WorkspaceFileBrowsing) {
+    browsing.set(source, next);
+    setView(next);
   }
 
   if (worktrees)
@@ -59,53 +90,29 @@ export function WorkspaceFilesPanel({
   return (
     <section className="homecli-tools-panel-section" aria-label="文档与目录">
       <div className="homecli-tools-section-head">
-        {directory ? <IconButton icon={ArrowLeft} label="上一级" onClick={() => browse(directory.split("/").slice(0, -1).join("/"))} /> : null}
-        <code title={space.root}>{directory || space.root}</code>
-        <IconButton icon={RefreshCw} label="刷新目录" disabled={list.isFetching} onClick={() => void list.refetch()} />
+        <code title={space.root}>{space.root}</code>
+        <IconButton icon={RefreshCw} label="刷新目录" onClick={() => setRefresh((value) => value + 1)} />
       </div>
       {writable ? <Button onClick={() => showWorktrees(true)}>Git worktree</Button> : null}
-      {list.isError ? <p role="alert">{list.error.message}</p> : null}
-      {list.isFetching && !list.data ? <p role="status">正在读取目录…</p> : null}
-      {entries?.length === 0 ? <p>此目录没有文件。</p> : null}
-      {target.data?.truncated ? <p role="status">此目录只显示前 500 项。</p> : null}
-      <ul className="homecli-tools-tree" aria-label="目录内容">
-        {entries?.map(({ path, name, kind }) => (
-          <li key={path}>
-            {kind === "dir" ? (
-              <button type="button" className="homecli-tools-item" onClick={() => browse(path)}>
-                <FolderOpen size={14} aria-hidden /> <span>{name}</span>
-              </button>
-            ) : kind === "file" ? (
-              <button
-                type="button"
-                className="homecli-tools-item"
-                aria-pressed={selected === path}
-                onClick={() => {
-                  setSelected(path);
-                  setMessage(undefined);
-                }}
-              >
-                <FileText size={14} aria-hidden /> <span>{name}</span>
-              </button>
-            ) : (
-              <small>{name} · 链接目标不可用</small>
-            )}
-          </li>
-        ))}
-      </ul>
-      {pages.length || local.data?.nextCursor ? (
-        <div className="row">
-          <Button disabled={!pages.length} onClick={() => setPages((current) => current.slice(0, -1))}>
-            上一页
-          </Button>
-          <Button disabled={!local.data?.nextCursor} onClick={() => setPages((current) => [...current, local.data!.nextCursor!])}>
-            下一页
-          </Button>
-        </div>
-      ) : null}
+      <DirectoryFileTree
+        key={JSON.stringify([engine.connectionGeneration, source, spaceRevision, remote])}
+        label="目录内容"
+        expanded={view.expanded}
+        selected={view.selected}
+        onExpanded={(expanded) => browse({ ...view, expanded })}
+        onSelect={(path) => {
+          setMessage(undefined);
+          browse({ ...view, selected: path, preview: true });
+        }}
+        refresh={refresh}
+        loadPage={loadPage}
+      />
       {selected ? (
         <section aria-label="所选文件">
-          <h3 title={selected}>{selected}</h3>
+          <div className="homecli-tools-section-head">
+            <h3 title={selected}>{selected}</h3>
+            <IconButton icon={ArrowLeft} label="返回文件树" onClick={() => browse({ ...view, preview: false })} />
+          </div>
           {preview.isError ? <p role="alert">{preview.error.message}</p> : null}
           {preview.isFetching && !preview.data ? <p role="status">正在打开文件…</p> : null}
           {preview.data?.kind === "text" ? <FileTextPreview text={preview.data.text} start={selected === initialPath?.path ? initialPath?.line : undefined} /> : null}
@@ -114,15 +121,15 @@ export function WorkspaceFilesPanel({
             <Button
               onClick={() =>
                 void native(preview.data!.relativeToVault!).then(
-                  (result) => setMessage(result === "opened" ? "已通过系统打开。" : result === "revealed" ? "已定位到文件夹。" : "系统无法打开此文件。"),
-                  () => setMessage("系统无法打开此文件。"),
+                  (result) => setMessage({ path: selected, text: result === "opened" ? "已通过系统打开。" : result === "revealed" ? "已定位到文件夹。" : "系统无法打开此文件。" }),
+                  () => setMessage({ path: selected, text: "系统无法打开此文件。" }),
                 )
               }
             >
               用系统应用打开
             </Button>
           ) : null}
-          {message ? <p role="status">{message}</p> : null}
+          {message?.path === selected ? <p role="status">{message.text}</p> : null}
         </section>
       ) : null}
     </section>

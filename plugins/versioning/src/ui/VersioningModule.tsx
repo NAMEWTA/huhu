@@ -1,4 +1,4 @@
-import { Badge, Button, Combobox, CrossfadeSwitch, EmptyState, ReviewDiff, Segmented, buildDiffRows } from "@huhu/ui";
+import { Badge, Button, ChangeFileTree, Combobox, CrossfadeSwitch, EmptyState, ReviewDiff, Segmented, buildDiffRows } from "@huhu/ui";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { CapabilityError, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { useState } from "react";
@@ -354,33 +354,38 @@ function GitPage() {
           <input aria-label="搜索变更文件" placeholder="搜索文件…" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div className="version-entry-list">
-          {area === "commits"
-            ? (log.data ?? []).map((c) => (
-                <button key={c.id} type="button" className={commit?.id === c.id ? "active" : ""} data-testid="git-commit" onClick={() => setSelCommit(c.id)}>
-                  <GitBranch size={14} aria-hidden />
-                  <span>
-                    <strong>{c.subject}</strong>
-                    <small>
-                      {new Date(c.at).toLocaleString("zh-CN")} · <code>{c.short}</code> · {c.author}
-                    </small>
-                  </span>
-                </button>
-              ))
-            : shown.map((f) => (
-                <div key={`${area}-${f.path}`} className={`${target?.path === f.path ? " active" : ""}`} data-testid={area === "staged" ? "git-staged" : "git-change"}>
-                  <button type="button" className={target?.path === f.path ? "active" : ""} onClick={() => setSelPath(f.path)}>
-                    <FileText size={14} aria-hidden />
-                    <span>
-                      <strong>{f.path.split("/").at(-1)}</strong>
-                      <small>
-                        {f.index === "?" ? "未跟踪" : f.worktree === "D" || f.index === "D" ? "已删除" : "已修改"} · {f.path}
-                      </small>
-                    </span>
-                  </button>
-                  {area === "staged" ? <Button onClick={() => void act("git.unstage", { paths: [f.path] })}>{t.git.unstage}</Button> : <Button onClick={() => void act("git.stage", { paths: [f.path] })}>{t.git.stage}</Button>}
-                </div>
-              ))}
-          {area !== "commits" && shown.length === 0 ? <p className="version-empty">{files.length === 0 ? t.git.clean : "此区域没有变更"}</p> : null}
+          {area === "commits" ? (
+            (log.data ?? []).map((c) => (
+              <button key={c.id} type="button" className={commit?.id === c.id ? "active" : ""} data-testid="git-commit" onClick={() => setSelCommit(c.id)}>
+                <GitBranch size={14} aria-hidden />
+                <span>
+                  <strong>{c.subject}</strong>
+                  <small>
+                    {new Date(c.at).toLocaleString("zh-CN")} · <code>{c.short}</code> · {c.author}
+                  </small>
+                </span>
+              </button>
+            ))
+          ) : (
+            <ChangeFileTree
+              key={area}
+              files={shown.map((file) => ({
+                id: file.path,
+                path: file.path,
+                oldPath: file.from,
+                status: area === "staged" || file.index === "?" ? file.index : file.worktree,
+              }))}
+              title={area === "staged" ? "暂存区文件" : "工作区文件"}
+              selected={target?.path}
+              onSelect={setSelPath}
+              empty={files.length === 0 ? t.git.clean : "此区域没有变更"}
+              initialView="list"
+              itemTestId={area === "staged" ? "git-staged" : "git-change"}
+              renderAction={({ path }) =>
+                area === "staged" ? <Button onClick={() => void act("git.unstage", { paths: [path] })}>{t.git.unstage}</Button> : <Button onClick={() => void act("git.stage", { paths: [path] })}>{t.git.stage}</Button>
+              }
+            />
+          )}
           {area === "commits" && (log.data ?? []).length === 0 ? <p className="version-empty">尚无提交</p> : null}
         </div>
         <p className="version-note">工作区、暂存区和提交分别保存。暂存后的新编辑仍留在工作区。</p>
