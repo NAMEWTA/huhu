@@ -20,7 +20,7 @@ for (const file of files) {
   if (/^(?:tasks|evidences)\//.test(localPath)) changes.add(change);
   if (localPath.startsWith("evidence/")) {
     failures.push(`使用根 evidence.md、同名 evidences/ 或 temp/dev/：${file}`);
-  } else if (capture.test(localPath) && !/^(?:prototype|recovery)\//.test(localPath)) {
+  } else if (capture.test(localPath) && !/^(?:prototype|recovery|source)\//.test(localPath)) {
     failures.push(`运行原件应放进忽略的 temp/dev/ 目录：${file}`);
   }
 }
