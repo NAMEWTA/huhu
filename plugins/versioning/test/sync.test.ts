@@ -173,6 +173,65 @@ describe("纳入范围（ACC-VS-06）", () => {
 });
 
 describe("同步", () => {
+  test("同步预览的差异使用真实分叉基线，浏览保持文件与引用，过期来源被拒绝", async () => {
+    const { a, b, remote } = await twoVaults();
+    const incoming = "incoming.md";
+    const outgoing = "outgoing.md";
+    put(a.root, incoming, "共同版本\n");
+    await a.sync.run("sync");
+    await b.sync.run("pull");
+    const base = git(a.root, "rev-parse", "HEAD").trim();
+    put(a.root, "local.md", "本地提交\n");
+    git(a.root, "add", "local.md");
+    git(a.root, "-c", "commit.gpgsign=false", "commit", "-qm", "本地变更");
+    put(a.root, outgoing, "尚未提交\n");
+    put(b.root, incoming, "远端版本\n");
+    await b.sync.run("sync");
+    const preview = await a.sync.preview();
+    expect(preview).toMatchObject({ push: [outgoing], pull: [incoming], ahead: 1, behind: 1, comparison: { base } });
+    const local = git(a.root, "show-ref");
+    const upstream = git(remote, "show-ref");
+    const status = git(a.root, "status", "--porcelain=v1", "-uall");
+    const signal = new AbortController().signal;
+    await expect(a.sync.previewFile(preview.comparison, "pull", incoming, signal)).resolves.toMatchObject({
+      before: { kind: "text", text: "共同版本\n" },
+      after: { kind: "text", text: "远端版本\n" },
+    });
+    await expect(a.sync.previewFile(preview.comparison, "push", outgoing, signal)).resolves.toMatchObject({
+      before: { kind: "absent" },
+      after: { kind: "text", text: "尚未提交\n" },
+    });
+    expect(git(a.root, "status", "--porcelain=v1", "-uall")).toBe(status);
+    expect(git(a.root, "show-ref")).toBe(local);
+    expect(git(remote, "show-ref")).toBe(upstream);
+    git(a.root, "add", outgoing);
+    git(a.root, "-c", "commit.gpgsign=false", "commit", "-qm", "新来源");
+    await expect(a.sync.previewFile(preview.comparison, "pull", incoming, signal)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  });
+
+  test("待同步的受保护文件可查看预览状态，正文和排除文件仍不可读", async () => {
+    const { a, b } = await twoVaults();
+    const outgoing = ".agents/skills/local/SKILL.md";
+    const incoming = ".agents/skills/remote/SKILL.md";
+    const excluded = "private.md";
+    a.sync.update({ exclude: [excluded] });
+    put(a.root, outgoing, "受保护的本地内容\n");
+    put(a.root, excluded, "已排除的内容\n");
+    put(b.root, incoming, "受保护的远端内容\n");
+    await b.sync.run("sync");
+
+    const preview = await a.sync.preview();
+    expect(preview.push).toContain(outgoing);
+    expect(preview.pull).toContain(incoming);
+    expect(preview.skipped.map(({ path }) => path)).toContain(excluded);
+
+    const signal = new AbortController().signal;
+    const restricted = { kind: "file", before: { kind: "restricted" }, after: { kind: "restricted" } };
+    await expect(a.sync.previewFile(preview.comparison, "push", outgoing, signal)).resolves.toEqual(restricted);
+    await expect(a.sync.previewFile(preview.comparison, "pull", incoming, signal)).resolves.toEqual(restricted);
+    await expect(a.sync.previewFile(preview.comparison, "push", excluded, signal)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  });
+
   test("预览：待推送与跳过分开列出；不是仓库 / 未配置远端时给出明确错误", async () => {
     const empty = new VaultSync(tmp());
     await expect(empty.preview()).rejects.toThrow(/不是 Git 仓库/);

@@ -2588,7 +2588,7 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     const verify = async (directory: string, contents: string) => {
       await trigger.click();
       await expect(files.getByText(realpathSync(directory), { exact: true })).toBeVisible();
-      await files.getByRole("button", { name: "same.txt", exact: true }).click();
+      await files.getByRole("treeitem", { name: "same.txt", exact: true }).click();
       const selected = files.getByRole("region", { name: "所选文件" });
       await expect(selected.getByRole("heading", { name: "same.txt", exact: true })).toBeVisible();
       await expect(selected.locator("pre")).toHaveText(contents);
@@ -2967,8 +2967,12 @@ test("homecli 变更审查（ACC-AG-10）：显示工作树差异，在行上加
     writeFileSync(path.join(vault, "审查.md"), "第一行\n第二行\n第三行\n");
     await toggleReview(); // 关闭再打开：重新读取差异
     await toggleReview();
-    await expect(page.getByTestId("review-file").filter({ hasText: "审查.md" })).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("review-file").filter({ hasText: "审查.md" }).click();
+    const review = page.getByTestId("review-panel");
+    await review.getByRole("tab", { name: "列表", exact: true }).click({ timeout: 10_000 });
+    const file = review.getByRole("button", { name: /^审查\.md(?:\s|$)/ });
+    await expect(file).toBeVisible({ timeout: 10_000 });
+    await file.click();
+    await expect(review.getByRole("heading", { name: "审查.md", exact: true })).toBeVisible();
     await expect(page.getByTestId("diff-line")).toHaveCount(3);
     await page.getByRole("button", { name: "在 审查.md 的新第 2 行添加意见" }).click();
     await page.getByTestId("review-comment-input").fill("E2EREVIEW 第二行请补充来源");
@@ -3034,7 +3038,17 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
     await page.getByTestId("versioning-nav-sync").click();
     await page.getByTestId("sync-preview").click();
     await expect(page.getByTestId("sync-preview-result")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId("preview-push").filter({ hasText: "共享.md" })).toBeVisible();
+    const preview = page.getByTestId("sync-preview-result");
+    const pendingPush = preview.getByRole("tree", { name: "待推送", exact: true });
+    const shared = pendingPush.getByRole("treeitem", { name: "共享.md", exact: true });
+    await pendingPush.getByRole("treeitem", { selected: true }).press("End");
+    await expect(shared).toBeFocused();
+    await shared.scrollIntoViewIfNeeded();
+    // Pierre 在虚拟树滚动期间暂时关闭指针命中。
+    await expect(shared).toHaveCSS("pointer-events", "auto");
+    await shared.click();
+    await expect(shared).toHaveAttribute("aria-selected", "true");
+    await expect(preview.getByRole("region", { name: "差异 共享.md", exact: true })).toContainText("第0行");
     await page.getByTestId("sync-run").click();
     await expect(page.getByTestId("sync-message")).toContainText("同步完成", { timeout: 30_000 });
 

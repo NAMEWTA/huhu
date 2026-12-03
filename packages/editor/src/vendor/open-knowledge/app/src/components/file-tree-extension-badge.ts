@@ -1,5 +1,4 @@
-import { extensionOf, fileIconKind } from '@huhu/ui';
-import { fileTreeIcon } from '@/components/file-tree-icon-sprite';
+import { applyFileTreeFolderIcon, extensionOf, fileIconKind } from '@huhu/ui';
 
 export const OK_EXT_BADGE_ATTR = 'data-ok-ext-badge';
 export const OK_EXT_ROW_ATTR = 'data-ok-ext-row';
@@ -38,7 +37,7 @@ export function applyExtensionBadges(root: ParentNode): void {
       continue;
     }
     if (treePath.endsWith('/')) {
-      applyFolderIcon(row);
+      applyFileTreeFolderIcon(row);
       applyFullNameEndTruncation(row, treePath);
       continue;
     }
@@ -64,26 +63,6 @@ export function applyExtensionBadges(root: ParentNode): void {
     }
     upsertBadge(row, ext.toUpperCase());
   }
-}
-
-function applyFolderIcon(row: HTMLElement): void {
-  row.setAttribute('data-file-icon', 'folder');
-  const icon = fileTreeIcon(row.getAttribute('aria-expanded') === 'true' ? 'folder-open' : 'folder');
-  let svg = row.querySelector<SVGSVGElement>('[data-huhu-folder-icon]');
-  if (!svg) {
-    const chevron = row.querySelector('[data-item-section="icon"] svg');
-    if (!chevron) return;
-    svg = row.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('data-huhu-folder-icon', '');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('width', '14');
-    svg.setAttribute('height', '14');
-    svg.setAttribute('viewBox', icon.viewBox);
-    svg.append(row.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'use'));
-    chevron.after(svg);
-  }
-  const use = svg.firstElementChild;
-  if (use?.getAttribute('href') !== `#${icon.name}`) use?.setAttribute('href', `#${icon.name}`);
 }
 
 function removeStaleBadge(row: HTMLElement): void {

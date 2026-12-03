@@ -26,7 +26,7 @@ import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
 import { HcMachinesDialog } from "./HcMachinesDialog.js";
 import { ProtectedLaunchDialog } from "./ProtectedLaunchDialog.js";
 import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
-import { WorkspaceFilesPanel } from "./WorkspaceFilesPanel.js";
+import { WorkspaceFilesPanel, type WorkspaceFileBrowsing } from "./WorkspaceFilesPanel.js";
 import { WorkbenchAgentTree, useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./WorkbenchAgentTree.js";
 import { onWorkbenchCommand } from "./workbench-command.js";
 import { WorkbenchAuxiliary, WorkbenchPalette, readPreset, storePreset, type WorkbenchCommand } from "./WorkbenchPalette.js";
@@ -161,6 +161,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [searchAgents, setSearchAgents] = useState<AgentSelection[]>([]);
   const [templateId, setTemplate] = useState<MachineTerminalView>();
   const [presetStatus, setPresetStatus] = useState<string>();
+  const workspaceFileBrowsing = useRef(new Map<string, WorkspaceFileBrowsing>());
   const [fileLink, setFileLink] = useState<{ path: string; line?: number; request: string }>();
   useEffect(() => {
     if (!workspaceActive) return;
@@ -1871,7 +1872,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           <WorkbenchAuxiliary title={aux === "history" ? "会话历史" : aux === "files" ? "工作区文件" : "工作区变更"} onClose={() => setAux(null)}>
             {aux === "files" ? (
               <WorkspaceFilesPanel
-                key={`${toolSpace.id}:${fileLink?.request ?? ""}:${worktreeSpace ?? ""}`}
+                key={JSON.stringify([toolSpace.machineId, toolSpace.id, toolSpace.root, fileLink?.request, worktreeSpace])}
+                browsing={workspaceFileBrowsing.current}
                 initialWorktrees={worktreeSpace === toolSpace.id}
                 space={toolSpace}
                 remote={!!remote}
@@ -1889,7 +1891,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 }}
               />
             ) : aux === "changes" ? (
-              <WorkbenchChanges key={toolSpace.id} space={toolSpace} remote={!!remote} writable={desktop && (remote ? targetView.data?.writable === true : view?.writable === true)} />
+              <WorkbenchChanges
+                key={JSON.stringify([toolSpace.machineId, toolSpace.id, toolSpace.revision, toolSpace.root])}
+                space={toolSpace}
+                remote={!!remote}
+                writable={desktop && (remote ? targetView.data?.writable === true : view?.writable === true)}
+              />
             ) : remote ? (
               <TargetHistory
                 key={remote.id}

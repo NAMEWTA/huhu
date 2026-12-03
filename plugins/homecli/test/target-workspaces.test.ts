@@ -90,6 +90,33 @@ async function workspaceFixture() {
   }
 }
 
+test("两个目标的同名检出保持独立提交历史，查询不创建终端或改写引用", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { box, lab, fake, workspaces } = fixture;
+    const read = async (space: typeof box) => {
+      const refs = fake.runGit(space.machineId, ["show-ref"]);
+      const history = await workspaces.gitHistory(scope(space), { kind: "history", ref: "*", limit: 10 });
+      if (history.kind !== "history" || !history.head) throw new Error("夹具应有初始提交");
+      expect(history.refs).toContainEqual({ id: "refs/remotes/origin/main", name: "origin/main", commit: history.head, kind: "remote" });
+      expect(await workspaces.gitHistory(scope(space), { kind: "file", id: history.head, path: "readme.txt", oldPath: null })).toEqual({
+        kind: "file",
+        before: { kind: "absent" },
+        after: { kind: "text", text: `${space.machineId} content\n` },
+      });
+      expect(fake.runGit(space.machineId, ["show-ref"])).toBe(refs);
+      return history.head;
+    };
+    expect(await read(box)).not.toBe(await read(lab));
+    const queries = fake.calls.filter(({ method, params }) => method === "machine.exec" && Array.isArray(params.argv) && params.argv.includes("--no-replace-objects"));
+    expect(new Set(queries.map(({ params }) => params.on))).toEqual(new Set([box.machineId, lab.machineId]));
+    for (const { params } of queries) expect(params.env).toEqual({ GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCOL: "" });
+    expect(fake.calls.some(({ method }) => method === "terminal.run")).toBe(false);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test("两个目标使用同名目录各自读取文件、探测 CLI、开启终端，断线不补跑", async () => {
   const fixture = await workspaceFixture();
   try {

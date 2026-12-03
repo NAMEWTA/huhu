@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gitHistoryEnvironment, historyCounts, readHistoryBlob, type HistoryFileContent } from "@huhu/ui/git-history";
 import { HuhuError, errors } from "@huhu/contracts";
-import { CREATION_STAGE_PREFIX, directoryInstance, resolveInVault, versionOf } from "@huhu/vault";
+import { CREATION_STAGE_PREFIX, directoryInstance, readAsset, resolveInVault, versionOf } from "@huhu/vault";
 import { z } from "zod";
 import { canSendAuthentication } from "../shared/git-auth.js";
 import { askpassCommand, openAskpass, scrubEnvironment } from "./askpass.js";
@@ -110,7 +111,14 @@ export function classify(rel: string, exclude: readonly string[]): Verdict {
   return { include: true };
 }
 
+const syncOid = z
+  .string()
+  .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u)
+  .nullable();
+export const SyncComparison = z.object({ revision: z.string(), branch: z.string(), local: syncOid, remote: syncOid, base: syncOid });
+export type SyncComparison = z.infer<typeof SyncComparison>;
 export interface SyncPreview {
+  comparison: SyncComparison;
   push: string[];
   skipped: { path: string; reason: string }[];
   pull: string[];
@@ -525,6 +533,7 @@ export class VaultSync {
     if (signal.aborted) throw gitCancelled();
     const stored = this.readConfig();
     const c = stored.config;
+    const revision = this.toolConfig().revision;
     const auth = expected ? await this.assertToolTarget(stored, expected, signal) : undefined;
     check?.();
     await this.ready(c);
@@ -534,29 +543,67 @@ export class VaultSync {
     } catch (e) {
       this.track(e);
     }
-    const { push, skipped } = await this.safeGit.withLock(async () => this.planIncluded(await this.head(), c.exclude));
-    const remoteRef = `origin/${c.branch}`;
-    const hasRemote = await this.git.run(["rev-parse", "--verify", remoteRef]).then(
-      () => true,
-      () => false,
-    );
-    const hasHead = await this.git.run(["rev-parse", "--verify", "HEAD"]).then(
-      () => true,
-      () => false,
-    );
+    const local = await this.head();
+    const { push, skipped } = await this.safeGit.withLock(() => this.planIncluded(local, c.exclude));
+    const remote = await this.head(`refs/remotes/origin/${c.branch}`);
+    let base: string | null = null;
     let pull: string[] = [];
     let ahead = 0;
     let behind = 0;
-    if (hasRemote && hasHead) {
-      pull = (await this.git.run(["diff", "--name-only", `HEAD...${remoteRef}`])).stdout.split("\n").filter(Boolean);
-      const cnt = (await this.git.run(["rev-list", "--left-right", "--count", `HEAD...${remoteRef}`])).stdout.trim().split(/\s+/).map(Number);
-      ahead = cnt[0] ?? 0;
-      behind = cnt[1] ?? 0;
-    } else if (hasRemote) {
-      pull = (await this.git.run(["ls-tree", "-r", "--name-only", remoteRef])).stdout.split("\n").filter(Boolean);
+    if (local && remote) {
+      base = (await this.git.run(["merge-base", local, remote], { signal, okCodes: [1] })).stdout.trim() || null;
+      const result = await this.git.run(["rev-list", "--left-right", "--count", `${local}...${remote}`], { signal });
+      ({ ahead, behind } = historyCounts(result.stdout));
+    } else if (remote || local) {
+      const count = Number((await this.git.run(["rev-list", "--count", (remote ?? local)!], { signal })).stdout.trim());
+      if (remote) behind = count;
+      else ahead = count;
     }
+    if (remote) {
+      const args = base ? ["diff", "--name-only", "-z", base, remote, "--"] : ["ls-tree", "-r", "--name-only", "-z", remote];
+      pull = (await this.git.run(args, { signal })).stdout.split("\0").filter(Boolean);
+    }
+    if (revision !== this.toolConfig().revision) throw errors.versionConflict("同步配置");
     if (expected && (await this.head()) !== expected.head) throw errors.versionConflict("Git HEAD");
-    return { push, skipped, pull, ahead, behind };
+    return { push, skipped, pull, ahead, behind, comparison: { revision, branch: c.branch, local, remote, base } };
+  }
+
+  async previewFile(comparison: SyncComparison, direction: "push" | "pull", file: string, signal: AbortSignal) {
+    const config = this.config();
+    const verify = async () => {
+      if (comparison.revision !== this.toolConfig().revision || comparison.branch !== config.branch || comparison.local !== (await this.head()) || comparison.remote !== (await this.head(`refs/remotes/origin/${config.branch}`))) {
+        throw errors.versionConflict("同步来源已变化，请重新获取预览。");
+      }
+    };
+    await verify();
+    const canRead = (name: string) => allowToolPath(name) && !isSafePath(name) && classify(name, config.exclude).include;
+    if (!canRead(file)) {
+      if (!classify(file, config.exclude).include && !isSafePath(file)) throw errors.permissionDenied("此文件不在可预览的同步范围。");
+      // 同步可以包含受保护资源，预览仍只提供状态。
+      const restricted = { kind: "restricted" } as const;
+      return { kind: "file" as const, before: restricted, after: restricted };
+    }
+    const git = (args: string[]) => this.git.run(["--no-replace-objects", ...args], { signal, env: gitHistoryEnvironment, okCodes: [1, 128] });
+    let before: HistoryFileContent;
+    let after: HistoryFileContent;
+    if (direction === "pull") {
+      const base = comparison.local && comparison.remote ? (await this.git.run(["merge-base", comparison.local, comparison.remote], { signal, okCodes: [1] })).stdout.trim() || null : null;
+      if (base !== comparison.base || !comparison.remote) throw errors.versionConflict("同步基线已变化。");
+      before = !base && comparison.local ? { kind: "unavailable" } : await readHistoryBlob(git, base ?? undefined, file, canRead);
+      after = await readHistoryBlob(git, comparison.remote, file, canRead);
+    } else {
+      before = await readHistoryBlob(git, comparison.local ?? undefined, file, canRead);
+      const relative = assertToolPath(this.root, file);
+      if (!canRead(relative)) throw errors.permissionDenied("此文件不在可预览的同步范围。");
+      if (!lstatSync(resolveInVault(this.root, relative), { throwIfNoEntry: false })) after = { kind: "absent" };
+      else {
+        const { bytes, size } = readAsset(this.root, relative, 0, 96 * 1024);
+        const text = bytes.toString("utf8");
+        after = size > 96 * 1024 ? { kind: "truncated" } : text.includes("\0") || text.includes("\ufffd") ? { kind: "binary" } : { kind: "text", text };
+      }
+    }
+    await verify();
+    return { kind: "file" as const, before, after };
   }
 
   private async head(ref = "HEAD"): Promise<string | null> {

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { errors } from "@huhu/contracts";
+import { gitHistoryEnvironment, gitHistoryRequest, gitHistoryResponse, readGitHistory } from "@huhu/ui/git-history";
 import { protectedKindOf } from "@huhu/vault";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
@@ -23,6 +24,14 @@ const read = { plugin: "homecli", scope: "read", risk: "normal", exposable: fals
 
 export const workbenchChangeDescriptors = {
   summary: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.local.gitSummary", title: "读取工作区分支", description: "读取分支、上游差异和 worktree 类型。", input: selection, output: workbenchGitSummarySchema }),
+  history: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.local.gitHistory",
+    title: "读取工作区提交图谱",
+    description: "读取当前检出的引用、提交、父提交和文件版本。",
+    input: selection.extend({ request: gitHistoryRequest }),
+    output: gitHistoryResponse,
+  }),
   status: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.local.changes", title: "工作区变更", description: "读取当前 Git 仓库的分支、文件范围和修订。", input: selection, output: status }),
   diff: defineCapabilityDescriptor({
     ...read,
@@ -46,12 +55,17 @@ export const workbenchChangeDescriptors = {
 };
 
 export function registerWorkbenchChanges(api: HuhuApi, spaces: SpaceStore) {
-  async function context({ spaceId, spaceRevision }: z.infer<typeof selection>, signal: AbortSignal) {
+  async function repository({ spaceId, spaceRevision }: z.infer<typeof selection>, signal: AbortSignal, env?: NodeJS.ProcessEnv) {
     const { root } = spaces.validateForLaunch(spaceId, spaceRevision);
-    const git: WorkbenchGit = (argv, stdin) => runWorkspaceGit(root, ["-c", `core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`, ...argv], signal, stdin);
+    const git: WorkbenchGit = (argv, stdin) => runWorkspaceGit(root, ["-c", `core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`, ...argv], signal, stdin, env);
     const top = await git(["rev-parse", "--show-toplevel"]);
     if (top.code !== 0 || path.relative(top.stdout.trim(), root)) throw errors.invalidInput("请选择 Git 仓库的根目录");
     signal.throwIfAborted();
+    return { git, root };
+  }
+
+  async function context(input: z.infer<typeof selection>, signal: AbortSignal) {
+    const { git, root } = await repository(input, signal);
     return workbenchGit(git, [root], (name) => !protectedKindOf(name));
   }
 
@@ -59,6 +73,12 @@ export function registerWorkbenchChanges(api: HuhuApi, spaces: SpaceStore) {
     bindCapability(workbenchChangeDescriptors.summary, ({ signal }, { spaceId, spaceRevision }) => {
       const { root } = spaces.validateForLaunch(spaceId, spaceRevision);
       return workbenchGitSummary((argv) => runWorkspaceGit(root, argv, signal));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(workbenchChangeDescriptors.history, async ({ signal }, input) => {
+      const { git } = await repository(input, signal, gitHistoryEnvironment);
+      return readGitHistory(git, input.request, (name) => !protectedKindOf(name));
     }),
   );
   api.defineCapability(bindCapability(workbenchChangeDescriptors.status, async ({ signal }, input) => (await context(input, signal)).status()));

@@ -1,3 +1,4 @@
+import { gitHistoryRequest, gitHistoryResponse } from "@huhu/ui/git-history";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { machineTerminalId, machineTerminalView } from "../shared/machines.js";
@@ -119,6 +120,14 @@ export const targetWorkspaceDescriptors = {
   }),
   file: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.file", title: "预览目标文件", description: "用 HC 的 file.read 预览有界文本。", input: selection.extend({ path }), output: file }),
   summary: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.gitSummary", title: "读取目标分支", description: "读取目标机的分支、上游差异和 worktree 类型。", input: selection, output: workbenchGitSummarySchema }),
+  history: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.gitHistory",
+    title: "读取目标提交图谱",
+    description: "读取选定机器检出的引用、提交、父提交和文件版本。",
+    input: selection.extend({ request: gitHistoryRequest }),
+    output: gitHistoryResponse,
+  }),
   changes: defineCapabilityDescriptor({
     ...read,
     name: "homecli.workspaces.changes",
@@ -181,6 +190,7 @@ export function registerTargetWorkspaces(api: HuhuApi, workspaces: TargetWorkspa
   api.defineCapability(bindCapability(d.files, ({ signal }, input) => workspaces.filesList(input, input.directory, signal)));
   api.defineCapability(bindCapability(d.file, ({ signal }, input) => workspaces.file(input, input.path, signal)));
   api.defineCapability(bindCapability(d.summary, ({ signal }, input) => workspaces.gitSummary(input, signal)));
+  api.defineCapability(bindCapability(d.history, ({ signal }, input) => workspaces.gitHistory(input, input.request, signal)));
   api.defineCapability(bindCapability(d.changes, ({ signal }, input) => workspaces.changes(input, signal)));
   api.defineCapability(bindCapability(d.diff, ({ signal }, input) => workspaces.diff(input, input.path, input.revision, signal)));
   api.defineCapability(bindCapability(d.commit, ({ signal }, input) => workspaces.commit(input, input.paths, input.message, input.revision, signal)));

@@ -1,0 +1,302 @@
+import { ArrowLeft, GitBranch, ListFilter, RotateCw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import type { GitHistoryRequest, GitHistoryResponse, HistoryFileContent } from "../git-history/read.js";
+import { ChangeFileTree } from "./ChangeFileTree.js";
+import { commitSelection, graphRefs, graphRows } from "./commit-graph-model.js";
+import { Dialog } from "./Dialog.js";
+import { ReviewDiff } from "./ReviewDiff.js";
+import { Button, IconButton } from "./ui.js";
+
+export type LoadGitHistory = (request: GitHistoryRequest, signal: AbortSignal) => Promise<GitHistoryResponse>;
+
+function useGraphRead<T extends GitHistoryRequest["kind"]>(request: (GitHistoryRequest & { kind: T }) | null, load: LoadGitHistory, refresh = 0) {
+  type Data = Extract<GitHistoryResponse, { kind: T }>;
+  const [result, setResult] = useState<{ key: string; data?: Data; error?: string }>();
+  const key = request ? JSON.stringify(request) : "";
+  useEffect(() => {
+    if (!key) return;
+    const controller = new AbortController();
+    const request = JSON.parse(key) as GitHistoryRequest & { kind: T };
+    void load(request, controller.signal).then(
+      (data) => {
+        if (!controller.signal.aborted && data.kind === request.kind) setResult({ key, data: data as Data });
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) setResult({ key, error: error instanceof Error ? error.message : String(error) });
+      },
+    );
+    return () => controller.abort();
+  }, [key, load, refresh]);
+  return result?.key === key ? result : undefined;
+}
+
+const laneWidth = (lane: number) => 11 * (lane + 1);
+const ink = (color: number) => `var(--lane-${color})`;
+
+/** Orca 的 24px 行、11px 泳道和 5px 转弯半径。 */
+function Lanes({ row }: { row: ReturnType<typeof graphRows>[number] }) {
+  const { commit, incoming, outgoing, index, color, kind } = row;
+  const cx = laneWidth(index);
+  const paths: { d: string; color: number }[] = [];
+  let next = 0;
+  for (const [lane, node] of incoming.entries()) {
+    const x = laneWidth(lane);
+    if (node.id === commit.id) {
+      if (lane === index && commit.parents.length) next++;
+      if (lane !== index) paths.push({ color: node.color, d: `M ${x} 0 A 11 11 0 0 1 ${x - 11} 12 H ${cx}` });
+      continue;
+    }
+    if (outgoing[next]?.id !== node.id) continue;
+    const end = laneWidth(next++);
+    paths.push({ color: node.color, d: x === end ? `M ${x} 0 V 24` : `M ${x} 0 V 6 A 5 5 0 0 1 ${x - 5} 12 H ${end + 5} A 5 5 0 0 0 ${end} 17 V 24` });
+  }
+  // 同一父提交可能已在其他泳道，最后的匹配才是本行新加的合并边。
+  for (const id of commit.parents.slice(1)) {
+    const lane = outgoing.findLastIndex((node) => node.id === id);
+    const x = laneWidth(lane);
+    if (lane >= 0) paths.push({ color: outgoing[lane]!.color, d: `M ${x - 11} 12 A 11 11 0 0 1 ${x} 24 M ${x - 11} 12 H ${cx}` });
+  }
+  const input = incoming[index];
+  if (input) paths.push({ color: input.color, d: `M ${cx} 0 V 12` });
+  if (commit.parents.length) paths.push({ color, d: `M ${cx} 12 V 24` });
+  const width = laneWidth(Math.max(incoming.length, outgoing.length, 1));
+  return (
+    <svg width={width} height={24} viewBox={`0 0 ${width} 24`} aria-hidden="true" data-graph-node={kind}>
+      {paths.map(({ d, color }) => (
+        <path key={d} d={d} stroke={ink(color)} fill="none" strokeLinecap="round" />
+      ))}
+      <circle cx={cx} cy={12} r={kind === "head" ? 6.5 : kind === "merge" ? 4.5 : 3.5} fill={ink(color)} stroke={kind === "head" ? "var(--panel)" : undefined} />
+      {kind !== "commit" ? <circle cx={cx} cy={12} r={kind === "head" ? 1.5 : 2} fill="var(--panel)" /> : null}
+    </svg>
+  );
+}
+
+const states = { absent: "此版本无文件", binary: "二进制文件", truncated: "文件超过预览上限", unavailable: "版本不可用", restricted: "受保护文件，无法预览内容" };
+
+export function GitFileComparison({ path, before, after, labels }: { path: string; before: HistoryFileContent; after: HistoryFileContent; labels: readonly [string, string] }) {
+  const isText = (side: HistoryFileContent) => side.kind === "text" || side.kind === "absent";
+  return (
+    <section className="hu-git-file-comparison" aria-label={`差异 ${path}`}>
+      <p>
+        <strong>{labels[0]}</strong> → <strong>{labels[1]}</strong>
+      </p>
+      {[before, after].map((side, index) =>
+        side.kind === "text" ? null : (
+          <p key={index} role="status">
+            {labels[index]} · {states[side.kind]}
+          </p>
+        ),
+      )}
+      {isText(before) && isText(after) && (before.kind === "text" || after.kind === "text") ? (
+        <ReviewDiff before={before.kind === "text" ? before.text : ""} after={after.kind === "text" ? after.text : ""} path={path} mode="unified" />
+      ) : null}
+    </section>
+  );
+}
+
+function CommitDetails({ id, load, onParent }: { id: string; load: LoadGitHistory; onParent(id: string): void }) {
+  const detail = useGraphRead<"commit">({ kind: "commit", id }, load);
+  const [selected, setSelected] = useState<string>();
+  const data = detail?.data;
+  const file = data?.changes.find(({ path }) => path === selected) ?? data?.changes[0];
+  const version = useGraphRead<"file">(file ? { kind: "file", id, path: file.path, oldPath: file.oldPath } : null, load);
+  if (detail?.error) return <p role="alert">{detail.error}</p>;
+  if (!data) return <p role="status">正在读取提交…</p>;
+  const { commit } = data;
+  return (
+    <>
+      <h2>{commit.subject}</h2>
+      <p>
+        {commit.author} · <time dateTime={commit.at}>{commit.at.slice(0, 10)}</time>
+      </p>
+      <dl>
+        <dt>提交</dt>
+        <dd>
+          <code>{commit.id}</code>
+        </dd>
+        <dt>父提交</dt>
+        <dd>
+          {commit.parents.length
+            ? commit.parents.map((parent) => (
+                <Button key={parent} variant="ghost" title={parent} aria-label={`跳转到父提交 ${parent}`} onClick={() => onParent(parent)}>
+                  {parent.slice(0, 12)}
+                </Button>
+              ))
+            : "初始提交"}
+        </dd>
+      </dl>
+      {data.truncated ? <p role="status">变更路径超过显示上限。</p> : null}
+      {data.comparisonError ? (
+        <p role="status">{data.comparisonError}</p>
+      ) : (
+        <ChangeFileTree title="文件" files={data.changes.map((change) => ({ ...change, id: change.path }))} selected={file?.path} onSelect={setSelected} empty="这个提交相对比较基线没有文件变更。" />
+      )}
+      {file && !version ? <p role="status">正在读取文件版本…</p> : null}
+      {version?.error ? <p role="alert">{version.error}</p> : null}
+      {file && version?.data ? (
+        <GitFileComparison path={file.path} before={version.data.before} after={version.data.after} labels={[commit.parents[0] ? `第一父提交 ${commit.parents[0].slice(0, 12)}` : "空树", commit.id.slice(0, 12)]} />
+      ) : null}
+    </>
+  );
+}
+
+export function CommitGraph({ root, source, returnLabel, load, onClose }: { root: string; source: string; returnLabel: string; load: LoadGitHistory; onClose(): void }) {
+  const [ref, setRef] = useState("*");
+  const [limit, setLimit] = useState(100);
+  const [revision, setRevision] = useState(0);
+  const [requested, select] = useState<string>();
+  const [width, setWidth] = useState(132);
+  const gesture = useRef<{ x: number; width: number } | null>(null);
+  const result = useGraphRead<"history">({ kind: "history", ref, limit }, load, revision);
+  const data = result?.data;
+  const refs = useMemo(() => graphRefs(data?.refs ?? [], data?.branch ?? null), [data]);
+  const refsByCommit = useMemo(() => {
+    const lookup = new Map<string, typeof refs>();
+    for (const ref of refs) {
+      const same = lookup.get(ref.commit);
+      if (same) same.push(ref);
+      else lookup.set(ref.commit, [ref]);
+    }
+    return lookup;
+  }, [refs]);
+  const rows = useMemo(() => graphRows(data?.commits ?? [], refs, data?.head ?? null), [data, refs]);
+  const selected = data && commitSelection(data.commits, data.head, requested);
+  function resize(next: number) {
+    setWidth(Math.max(44, Math.min(220, Math.round(next))));
+  }
+  return (
+    <Dialog open title="Git 提交图谱" wide onClose={onClose} testId="commit-graph" className="hu-commit-graph-dialog">
+      <div className="hu-graph-source">
+        <GitBranch size={15} aria-hidden />
+        <strong>{source}</strong>
+        <code title={root}>{root}</code>
+        {data?.branch ? <span>{data.branch.replace(/^refs\/heads\//u, "")}</span> : null}
+        {data?.head && !data.branch ? <span>分离 HEAD</span> : null}
+        <Button icon={ArrowLeft} onClick={onClose}>
+          {returnLabel}
+        </Button>
+      </div>
+      <div className="hu-commit-graph">
+        <div className="hu-graph-toolbar">
+          <label>
+            <ListFilter size={14} aria-hidden />
+            范围{" "}
+            <select
+              value={ref}
+              onChange={(event) => {
+                setRef(event.target.value);
+                select(undefined);
+                setLimit(100);
+              }}
+            >
+              <option value="*">全部分支</option>
+              <option value="@head">当前分支</option>
+              {refs.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+              {ref !== "*" && ref !== "@head" && !refs.some(({ id }) => id === ref) ? <option value={ref}>{ref}</option> : null}
+            </select>
+          </label>
+          {data ? <small role="status">{data.commits.length} 个提交</small> : null}
+          {data && !refs.some(({ kind }) => kind === "remote") ? <small>没有已获取的远端引用</small> : null}
+          <IconButton icon={RotateCw} label="刷新提交" onClick={() => setRevision((value) => value + 1)} />
+        </div>
+        {result?.error ? <p role="alert">{result.error}</p> : null}
+        {!result ? <p role="status">正在读取提交…</p> : null}
+        {data ? (
+          <div className="hu-graph-layout">
+            <div className="hu-graph-list">
+              <table aria-label="Git 提交历史" className="hu-graph-table" style={{ "--graph-width": `${width}px` } as CSSProperties}>
+                <colgroup>
+                  <col className="refs" />
+                  <col className="lanes" />
+                  <col />
+                  <col className="author" />
+                  <col className="date" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">分支 / 标签</th>
+                    <th scope="col">
+                      图谱
+                      <span
+                        className="hu-graph-resize"
+                        role="separator"
+                        tabIndex={0}
+                        aria-label="调整图谱列宽"
+                        aria-orientation="vertical"
+                        aria-valuemin={44}
+                        aria-valuemax={220}
+                        aria-valuenow={width}
+                        onPointerDown={(event) => {
+                          if (event.button !== 0) return;
+                          gesture.current = { x: event.clientX, width };
+                          event.currentTarget.setPointerCapture(event.pointerId);
+                        }}
+                        onPointerMove={(event) => {
+                          if (gesture.current) resize(gesture.current.width + event.clientX - gesture.current.x);
+                        }}
+                        onLostPointerCapture={() => {
+                          gesture.current = null;
+                        }}
+                        onDoubleClick={() => resize(132)}
+                        onKeyDown={(event) => {
+                          const step: Record<string, number> = { ArrowLeft: width - 11, ArrowRight: width + 11, Home: 132, End: 220 };
+                          const next = step[event.key];
+                          if (next === undefined) return;
+                          event.preventDefault();
+                          resize(next);
+                        }}
+                      />
+                    </th>
+                    <th scope="col">提交说明</th>
+                    <th scope="col">作者</th>
+                    <th scope="col">日期</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.commit.id} data-commit={row.commit.id} data-selected={row.commit.id === selected}>
+                      <td>
+                        {refsByCommit.get(row.commit.id)?.map((ref) => (
+                          <span key={ref.id} className="hu-graph-ref" data-kind={ref.kind} title={ref.id}>
+                            {ref.id === data.branch && row.kind === "head" ? "HEAD · " : ""}
+                            {ref.name}
+                          </span>
+                        ))}
+                      </td>
+                      <td className="hu-graph-lanes">
+                        <Lanes row={row} />
+                      </td>
+                      <td>
+                        <button type="button" title={row.commit.subject} aria-pressed={row.commit.id === selected} onClick={() => select(row.commit.id)}>
+                          {row.commit.subject || "无提交说明"}
+                        </button>
+                      </td>
+                      <td title={row.commit.author}>{row.commit.author}</td>
+                      <td>
+                        <time dateTime={row.commit.at}>{row.commit.at.slice(0, 10)}</time>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {data.more && limit < 1000 ? (
+                <Button variant="ghost" onClick={() => setLimit((value) => value + 100)}>
+                  加载更多
+                </Button>
+              ) : null}
+              {data.more && limit >= 1000 ? <p role="status">已显示前 1,000 个提交，可按引用缩小范围。</p> : null}
+              {!rows.length ? <p>当前范围没有提交。</p> : null}
+            </div>
+            <aside className="hu-graph-details" aria-label="所选提交详情">
+              {selected ? <CommitDetails key={selected} id={selected} load={load} onParent={select} /> : null}
+            </aside>
+          </div>
+        ) : null}
+      </div>
+    </Dialog>
+  );
+}

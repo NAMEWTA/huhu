@@ -1,4 +1,4 @@
-import { Badge, Button, Combobox, CrossfadeSwitch, EmptyState, ReviewDiff, Segmented, buildDiffRows } from "@huhu/ui";
+import { Badge, Button, ChangeFileTree, Combobox, CrossfadeSwitch, EmptyState, ReviewDiff, ReviewPatch, Segmented, buildDiffRows } from "@huhu/ui";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { CapabilityError, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { useState } from "react";
@@ -255,26 +255,6 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
   );
 }
 
-/** git.diff 返回的统一差异文本 → 与 ReviewDiff 同款的统一视图（只读）。 */
-function PatchView({ patch }: { patch: string }) {
-  const rows = patch.split("\n");
-  return (
-    <section className="hu-review-diff" aria-label="Git 差异">
-      <div className="hu-review-body review-unified">
-        {rows.map((line, i) => {
-          const kind = line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "remove" : "same";
-          return (
-            <div key={i} className={`hu-review-unified-row ${kind}`}>
-              <i>{kind === "add" ? "+" : kind === "remove" ? "−" : " "}</i>
-              <code>{kind === "same" ? line : line.slice(1) || " "}</code>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
 type GitArea = "worktree" | "staged" | "commits";
 
 function GitPage() {
@@ -354,33 +334,38 @@ function GitPage() {
           <input aria-label="搜索变更文件" placeholder="搜索文件…" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div className="version-entry-list">
-          {area === "commits"
-            ? (log.data ?? []).map((c) => (
-                <button key={c.id} type="button" className={commit?.id === c.id ? "active" : ""} data-testid="git-commit" onClick={() => setSelCommit(c.id)}>
-                  <GitBranch size={14} aria-hidden />
-                  <span>
-                    <strong>{c.subject}</strong>
-                    <small>
-                      {new Date(c.at).toLocaleString("zh-CN")} · <code>{c.short}</code> · {c.author}
-                    </small>
-                  </span>
-                </button>
-              ))
-            : shown.map((f) => (
-                <div key={`${area}-${f.path}`} className={`${target?.path === f.path ? " active" : ""}`} data-testid={area === "staged" ? "git-staged" : "git-change"}>
-                  <button type="button" className={target?.path === f.path ? "active" : ""} onClick={() => setSelPath(f.path)}>
-                    <FileText size={14} aria-hidden />
-                    <span>
-                      <strong>{f.path.split("/").at(-1)}</strong>
-                      <small>
-                        {f.index === "?" ? "未跟踪" : f.worktree === "D" || f.index === "D" ? "已删除" : "已修改"} · {f.path}
-                      </small>
-                    </span>
-                  </button>
-                  {area === "staged" ? <Button onClick={() => void act("git.unstage", { paths: [f.path] })}>{t.git.unstage}</Button> : <Button onClick={() => void act("git.stage", { paths: [f.path] })}>{t.git.stage}</Button>}
-                </div>
-              ))}
-          {area !== "commits" && shown.length === 0 ? <p className="version-empty">{files.length === 0 ? t.git.clean : "此区域没有变更"}</p> : null}
+          {area === "commits" ? (
+            (log.data ?? []).map((c) => (
+              <button key={c.id} type="button" className={commit?.id === c.id ? "active" : ""} data-testid="git-commit" onClick={() => setSelCommit(c.id)}>
+                <GitBranch size={14} aria-hidden />
+                <span>
+                  <strong>{c.subject}</strong>
+                  <small>
+                    {new Date(c.at).toLocaleString("zh-CN")} · <code>{c.short}</code> · {c.author}
+                  </small>
+                </span>
+              </button>
+            ))
+          ) : (
+            <ChangeFileTree
+              key={area}
+              files={shown.map((file) => ({
+                id: file.path,
+                path: file.path,
+                oldPath: file.from,
+                status: area === "staged" || file.index === "?" ? file.index : file.worktree,
+              }))}
+              title={area === "staged" ? "暂存区文件" : "工作区文件"}
+              selected={target?.path}
+              onSelect={setSelPath}
+              empty={files.length === 0 ? t.git.clean : "此区域没有变更"}
+              initialView="list"
+              itemTestId={area === "staged" ? "git-staged" : "git-change"}
+              renderAction={({ path }) =>
+                area === "staged" ? <Button onClick={() => void act("git.unstage", { paths: [path] })}>{t.git.unstage}</Button> : <Button onClick={() => void act("git.stage", { paths: [path] })}>{t.git.stage}</Button>
+              }
+            />
+          )}
           {area === "commits" && (log.data ?? []).length === 0 ? <p className="version-empty">尚无提交</p> : null}
         </div>
         <p className="version-note">工作区、暂存区和提交分别保存。暂存后的新编辑仍留在工作区。</p>
@@ -397,7 +382,7 @@ function GitPage() {
             <strong>{area === "commits" ? (commit?.subject ?? "—") : (target?.path ?? "—")}</strong>
           </div>
         </div>
-        {diff.data?.diff ? <PatchView patch={diff.data.diff} /> : <EmptyState icon={GitBranch} title="当前没有可比较的变更" hint="查看和预览不会改写文件。" />}
+        {diff.data?.diff ? <ReviewPatch patch={diff.data.diff} /> : <EmptyState icon={GitBranch} title="当前没有可比较的变更" hint="查看和预览不会改写文件。" />}
         <details className="hu-version-v9-manual" open={area === "staged"}>
           <summary>手动暂存与提交</summary>
           <form

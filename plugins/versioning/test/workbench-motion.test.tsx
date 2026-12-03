@@ -111,6 +111,39 @@ test("版本历史与 Git、同步切换即时落位，历史草稿和冲突手�
   expect(call).not.toHaveBeenCalled();
 });
 
+test("同步对比按方向显示领先数和待同步文件，为受保护文件展示状态", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const protectedPath = ".agents/skills/local/SKILL.md";
+  data.set("sync.get", { remote: "fixture", branch: "main" });
+  data.set(`sync.preview.file:${protectedPath}`, { kind: "file", before: { kind: "restricted" }, after: { kind: "restricted" } });
+  call.mockResolvedValueOnce({
+    comparison: { revision: "fixture", branch: "main", local: null, remote: null, base: null },
+    push: [protectedPath],
+    pull: ["incoming.md"],
+    skipped: [],
+    ahead: 2,
+    behind: 1,
+  });
+  await mount();
+  await click("versioning-nav-sync");
+  await click("sync-preview");
+
+  const preview = container.querySelector('[data-testid="sync-preview-result"]')!;
+  expect(preview.textContent).toContain("本地领先 2 · 远端领先 1");
+  expect(button("待推送 · 1", preview).getAttribute("aria-selected")).toBe("true");
+  expect(button("待拉取 · 1", preview).getAttribute("aria-selected")).toBe("false");
+  const comparison = preview.querySelector(`[aria-label="差异 ${protectedPath}"]`)!;
+  expect([...comparison.querySelectorAll('[role="status"]')].map((status) => status.textContent)).toEqual(["本地 HEAD · 受保护文件，无法预览内容", "待同步文件 · 受保护文件，无法预览内容"]);
+  expect(preview.querySelector('[role="alert"]')).toBeNull();
+});
+
 test("冲突选择删除文件时应用前先确认，取消保留选择且不提交", async () => {
   data.set("sync.get", { remote: "fixture" });
   data.set("sync.status", { name: "conflict", detail: "draft.md" });

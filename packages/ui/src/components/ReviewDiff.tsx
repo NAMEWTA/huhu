@@ -1,6 +1,6 @@
 import { createTwoFilesPatch, diffLines, diffWordsWithSpace } from "diff";
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Copy, Download, FileText, Folder, GitCompareArrows } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Check, Copy, Download, GitCompareArrows } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "./Dialog.js";
 import { Segmented } from "./Segmented.js";
 import { Badge, Button } from "./ui.js";
@@ -308,56 +308,29 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
   );
 }
 
-export interface ChangeFile {
-  id: string;
-  path: string;
-  status?: string;
-  decision?: string;
-}
-
-/** 变更文件导航（原型 ChangeFileTree）：按目录分组的文件列表，带状态标记。 */
-export function ChangeFileTree({ files = [], onSelect, selected }: { files?: ChangeFile[]; onSelect?(id: string): void; selected?: string | null }) {
-  const [closed, setClosed] = useState<Record<string, boolean>>({});
-  const groups = useMemo(() => {
-    const m = new Map<string, ChangeFile[]>();
-    for (const f of files) {
-      const i = f.path.lastIndexOf("/");
-      const folder = i < 0 ? "" : f.path.slice(0, i);
-      m.set(folder, [...(m.get(folder) ?? []), f]);
-    }
-    return [...m];
-  }, [files]);
+/** 已有 Git 补丁提供统一视图，保留 hunk 标记与文件状态。 */
+export function ReviewPatch({ patch, label = "Git 差异" }: { patch: string; label?: string }) {
+  let inHunk = false;
+  const rows = patch.split("\n").map((line) => {
+    if (line.startsWith("diff --git ")) inHunk = false;
+    if (line.startsWith("@@ ")) inHunk = true;
+    const kind = inHunk && line.startsWith("+") ? "add" : inHunk && line.startsWith("-") ? "remove" : "same";
+    return { kind, line };
+  });
   return (
-    <div className="hu-change-file-tree" aria-label="变更文件导航">
-      <div className="hu-change-tree-title">
-        <Folder size={15} aria-hidden />
-        <strong>变更文件</strong>
-        <Badge>{files.length}</Badge>
+    <section className="hu-review-diff" aria-label={label}>
+      <div className="hu-review-body hu-review-unified">
+        <div className="hu-review-column-labels">
+          <span>统一差异 · − 删除 / + 新增</span>
+        </div>
+        {rows.map(({ kind, line }, index) => (
+          <div key={index} className={`hu-review-unified-row ${kind}`}>
+            <span aria-hidden="true" />
+            <i>{kind === "add" ? "+" : kind === "remove" ? "−" : " "}</i>
+            <code>{kind === "same" ? line || " " : line.slice(1) || " "}</code>
+          </div>
+        ))}
       </div>
-      {!files.length ? <p className="muted small">没有待审查的文件。</p> : null}
-      {groups.map(([folder, list]) => (
-        <section key={folder || "/"}>
-          {folder ? (
-            <button type="button" className="hu-change-tree-folder" aria-expanded={!closed[folder]} onClick={() => setClosed({ ...closed, [folder]: !closed[folder] })}>
-              {closed[folder] ? <ChevronRight size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
-              <Folder size={14} aria-hidden />
-              <span title={folder}>{folder}</span>
-              <small>{list.length}</small>
-            </button>
-          ) : null}
-          {!folder || !closed[folder] ? (
-            <Fragment>
-              {list.map((f) => (
-                <button type="button" className={`hu-change-tree-file ${selected === f.id ? "active" : ""}`} key={f.id} onClick={() => onSelect?.(f.id)} aria-current={selected === f.id ? "true" : undefined} title={f.path}>
-                  <FileText size={14} aria-hidden />
-                  <span>{f.path.split("/").at(-1)}</span>
-                  {f.decision === "accepted" ? <Check size={13} className="accepted" aria-hidden /> : <small className={f.status === "added" ? "accepted" : "modified"}>{f.status === "added" ? "A" : "M"}</small>}
-                </button>
-              ))}
-            </Fragment>
-          ) : null}
-        </section>
-      ))}
-    </div>
+    </section>
   );
 }

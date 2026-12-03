@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/ui/git-history";
 import { errors } from "@huhu/contracts";
 import { CREATION_STAGE_PREFIX, directoryInstance, normalizeRelPath, protectedKindOf, resolveInVault } from "@huhu/vault";
 import { GitRunner } from "./git.js";
@@ -129,6 +130,11 @@ export class VaultGit {
       else files.push({ path: p, index: x, worktree: y });
     }
     return { branch, files };
+  }
+
+  async history(request: GitHistoryRequest, signal: AbortSignal) {
+    this.assertRepo();
+    return readGitHistory((args) => this.git.run(args, { signal, env: gitHistoryEnvironment, okCodes: [1, 128] }), request, allowToolPath);
   }
 
   async log(limit = 50, ref = "HEAD", tool = false): Promise<GitCommit[]> {

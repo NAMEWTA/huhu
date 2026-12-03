@@ -1,3 +1,5 @@
+import { protectedKindOf } from "@huhu/vault";
+import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/ui/git-history";
 import { agentById, type AgentId } from "../shared/catalog.js";
 import { worktreeContent } from "./worktree-content.js";
 import { isDeepStrictEqual } from "node:util";
@@ -491,6 +493,12 @@ export class TargetWorkspaces {
   async gitSummary(input: TargetSelection, signal?: AbortSignal) {
     const { target, space } = await this.target(input, signal);
     return workbenchGitSummary((argv) => target.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", ...argv], space.root));
+  }
+
+  async gitHistory(input: TargetSelection, request: GitHistoryRequest, signal?: AbortSignal) {
+    const { space, target } = await this.gitContext(input, signal);
+    const git = (args: string[]) => target.run(["git", "-c", "core.fsmonitor=false", ...args], space.root, 15, undefined, gitHistoryEnvironment);
+    return readGitHistory(git, request, (name) => !protectedKindOf(name));
   }
 
   async changes(input: TargetSelection, signal?: AbortSignal) {
