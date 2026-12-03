@@ -3641,10 +3641,14 @@ test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部�
       win.setContentSize(480, 720);
     });
     await expect.poll(async () => (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!.width).toBeLessThanOrEqual(480);
-    const narrowField = (await panel.locator(".hu-palette-search").boundingBox())!;
-    const narrowBar = (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!;
-    expect(narrowField.x).toBeGreaterThanOrEqual(narrowBar.x);
-    expect(narrowField.x + narrowField.width).toBeLessThanOrEqual(narrowBar.x + narrowBar.width + 1);
+    // 输入框宽度在标题栏收缩后的下一次布局才跟上，按两者的最终几何判断。
+    await expect
+      .poll(async () => {
+        const field = (await panel.locator(".hu-palette-search").boundingBox())!;
+        const bar = (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!;
+        return field.x >= bar.x && field.x + field.width <= bar.x + bar.width + 1;
+      })
+      .toBe(true);
   } finally {
     await app.close();
     rmTree(vault);

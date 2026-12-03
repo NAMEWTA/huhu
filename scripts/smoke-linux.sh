@@ -5,7 +5,15 @@ APP="$1"
 V=$(mktemp -d)
 HUHU_VAULT="$V" timeout 25 xvfb-run -a "$APP" --appimage-extract-and-run --no-sandbox >/dev/null 2>&1 &
 PID=$!
-cleanup() { kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null; rm -rf "$V"; } # 先结束应用再删目录，避免它重新创建文件
+# timeout 自成进程组（PID 即组号）。只结束 timeout 会留下已解包的应用继续运行，所以按组结束，必要时强制结束。
+# 先结束应用再删目录，避免它重新创建文件。
+cleanup() {
+  kill -TERM -- "-$PID" 2>/dev/null
+  sleep 2
+  kill -KILL -- "-$PID" 2>/dev/null
+  wait "$PID" 2>/dev/null
+  rm -rf "$V"
+}
 trap cleanup EXIT
 for _ in $(seq 1 20); do
   sleep 1

@@ -48,6 +48,8 @@ test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与 Inbo
     });
     const complete = (task: TaskDto) => call(page, "tasks.setStatus", { id: task.id, expectedVersion: task.version, status: "completed" });
     await complete(agent);
+    // 完成时间精确到秒，同秒按 ID 排序；跨过一秒，Agent 项稳定排在已完成列表底部。
+    await page.waitForTimeout(1_100);
     for (let index = 1; index <= 14; index++) await complete(await create(`完成历史 ${index}`, keep.id));
 
     const enter = (name: string) => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name, exact: true }).click();

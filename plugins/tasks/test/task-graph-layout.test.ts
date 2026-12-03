@@ -96,6 +96,7 @@ test.each(["error", "messageerror"] as const)("Worker 异步 %s 事件触发同�
   expect(result.at.get("b")!.x).toBeGreaterThan(result.at.get("a")!.x);
 });
 
+// 回退路径在主线程加载完整 ELK 包；全量单测并行时加载可超过默认 5 秒。
 test("静默 Worker 超时后回退，含环的关系仍能排版并保留两条边", async () => {
   const workers = await fakeWorkers();
   vi.useFakeTimers();
@@ -116,4 +117,4 @@ test("静默 Worker 超时后回退，含环的关系仍能排版并保留两条
   expect(workers[0]!.terminate).toHaveBeenCalledOnce();
   expect([...result.at.keys()]).toEqual(expect.arrayContaining(["a", "b"]));
   expect([...result.paths.values()]).toEqual([expect.stringMatching(/^M/), expect.stringMatching(/^M/)]);
-});
+}, 30_000);
