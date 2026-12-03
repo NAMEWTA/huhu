@@ -28,9 +28,9 @@ import {
   type FileTreeRenameEvent,
   type FileTree as PierreFileTreeModel,
 } from '@pierre/trees';
-import { FileTree as PierreFileTree, useFileTree } from '@pierre/trees/react';
+import { useFileTree } from '@pierre/trees/react';
+import { FileTreeSurface, fileTreeDensity, fileTreeIcons, fileTreeRowCSS } from '@huhu/ui';
 import { Info, RefreshCw, TriangleAlert } from 'lucide-react';
-import { useTheme } from 'next-themes';
 import {
   type DragEvent as ReactDragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -80,15 +80,12 @@ import {
   treePathToAppPath,
   uploadedPathForSidebarDrop,
 } from '@/components/file-tree-adapter';
-import { createFileTreeStyle, FILE_TREE_DENSITY_OPTIONS } from '@/components/file-tree-density';
 import { applyExtensionBadges } from '@/components/file-tree-extension-badge';
 import {
   AGENT_DECORATION_ICON_ID,
-  FILE_TREE_EXTENSION_ICONS,
-  FILE_TREE_DECORATION_SPRITE_SHEET,
+  FILE_TREE_DECORATION_SYMBOLS,
   LINK_DECORATION_ICON_ID,
   RESTRICTED_DECORATION_ICON_ID,
-  fileTreeIcon,
 } from '@/components/file-tree-icon-sprite';
 import { buildOkignorePatternFromTarget } from '@/components/file-tree-okignore';
 import {
@@ -417,6 +414,7 @@ const FILE_TREE_NAME_FOREGROUND_CSS = `
 
 const FILE_TREE_UNSAFE_CSS = [
   OK_FILE_TREE_READONLY_UNSAFE_CSS,
+  fileTreeRowCSS,
   FILE_TREE_NAME_FOREGROUND_CSS,
   FILE_TREE_PROBLEM_CSS,
   FILE_TREE_RENAME_INPUT_CSS,
@@ -834,7 +832,6 @@ export function FileTree({ ref, requestSystemDelete }: { ref?: Ref<FileTreeHandl
     reconcileLocalRename,
   } = useDocumentContext();
   const { notifySidebarFileSelected, cover: filesCover } = useSidebar();
-  const { resolvedTheme } = useTheme();
   const { addPage, pageMeta, pages } = usePageList();
   const { okignoreBinding, merged } = useConfigContext();
   const showHiddenFiles = merged?.appearance?.sidebar?.showHiddenFiles ?? false;
@@ -1190,13 +1187,8 @@ export function FileTree({ ref, requestSystemDelete }: { ref?: Ref<FileTreeHandl
     fileTreeSearchMode: 'hide-non-matches',
     initialVisibleRowCount: 18,
     stickyFolders: true,
-    ...FILE_TREE_DENSITY_OPTIONS,
-    icons: {
-      set: 'none',
-      spriteSheet: FILE_TREE_DECORATION_SPRITE_SHEET,
-      byFileExtension: FILE_TREE_EXTENSION_ICONS,
-      remap: { 'file-tree-icon-file': fileTreeIcon('file') },
-    },
+    ...fileTreeDensity,
+    icons: fileTreeIcons(FILE_TREE_DECORATION_SYMBOLS),
     unsafeCSS: FILE_TREE_UNSAFE_CSS,
     composition: {
       contextMenu: {
@@ -3240,7 +3232,7 @@ export function FileTree({ ref, requestSystemDelete }: { ref?: Ref<FileTreeHandl
   return (
     <>
       {renderRootSurface(
-        <PierreFileTree
+        <FileTreeSurface
           header={
             (error || reconnectNotice !== null || truncationNotice !== null) && (
               <>
@@ -3261,7 +3253,6 @@ export function FileTree({ ref, requestSystemDelete }: { ref?: Ref<FileTreeHandl
             )
           }
           model={model}
-          style={createFileTreeStyle(resolvedTheme)}
           {...{ [FILE_TREE_CREATION_CLEARED_ATTR]: creationDirCleared ? '' : undefined }}
           data-state={anyActionBusy ? 'busy' : 'idle'}
           onClickCapture={handleTreeClickCapture}

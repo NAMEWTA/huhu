@@ -2605,7 +2605,7 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     const verify = async (directory: string, contents: string) => {
       await trigger.click();
       await expect(files.getByText(realpathSync(directory), { exact: true })).toBeVisible();
-      await files.getByRole("button", { name: "same.txt", exact: true }).click();
+      await files.getByRole("treeitem", { name: "same.txt", exact: true }).click();
       const selected = files.getByRole("region", { name: "所选文件" });
       await expect(selected.getByRole("heading", { name: "same.txt", exact: true })).toBeVisible();
       await expect(selected.locator("pre")).toHaveText(contents);
