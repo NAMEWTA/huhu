@@ -20,7 +20,7 @@ export type SpaceActions = {
   select(space: Space): void;
   edit(space: Space, invoker: HTMLElement | null): void;
   visibility(space: Space, hidden: boolean): void;
-  close(space: Space, invoker: HTMLElement | null): void;
+  closeAllViews(space: Space, from: HTMLElement | null): void;
   remove(space: Space, invoker: HTMLElement | null): void;
   manage(machine: string, invoker: HTMLElement | null): void;
   worktree(space: Space): void;
@@ -151,7 +151,7 @@ export function SpaceActionsMenu({
               新建 Git 工作树…
             </Button>
           )}
-          <Button role="menuitem" tabIndex={-1} icon={PanelLeftClose} variant="ghost" disabled={!actionable || closeable === false} title={reason} onClick={() => run(() => actions.close(space, invoker.current))}>
+          <Button role="menuitem" tabIndex={-1} icon={PanelLeftClose} variant="ghost" disabled={!actionable || closeable === false} title={reason} onClick={() => run(() => actions.closeAllViews(space, invoker.current))}>
             收起全部视图…
           </Button>
           <Button role="menuitem" tabIndex={-1} icon={Eye} variant="ghost" disabled={!writable} title={writable ? undefined : reason} onClick={() => run(() => actions.visibility(space, true))}>

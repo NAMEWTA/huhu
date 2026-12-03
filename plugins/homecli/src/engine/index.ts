@@ -563,7 +563,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     bindCapability(mainAgentDescriptors.sessionsInterrupt, async (c, i) => {
       writable();
       const selected = checkedSession(c, i.id, i, "binding");
-      await sessions.interrupt(i.id, selected && i.generation);
+      if (isWorkbenchCaller(c.caller) && !i.controlId) throw errors.permissionDenied("请在持有输入控制的分栏中操作");
+      await sessions.interrupt(i.id, selected && i.generation, isWorkbenchCaller(c.caller) ? i.controlId : undefined);
       return { ok: true as const };
     }),
   );

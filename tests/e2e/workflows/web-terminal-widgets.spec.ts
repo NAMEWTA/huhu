@@ -252,6 +252,7 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
   await join();
   const { page } = desktop;
   const desktopSocketEvents = new Map<string, number>();
+  let desktopControlId: string | undefined;
   page.on("websocket", (socket) => {
     const pathname = new URL(socket.url()).pathname;
     if (!pathname.startsWith("/ws/terminal/")) return;
@@ -261,11 +262,18 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
     record();
     socket.on("framesent", record);
     socket.on("close", record);
+    socket.on("framereceived", ({ payload }) => {
+      if (typeof payload !== "string") return;
+      const frame = JSON.parse(payload) as { type?: string; mode?: string; controlId?: string };
+      if (frame.type === "mode" && frame.mode === "control") desktopControlId = frame.controlId;
+    });
   });
   await openAgent(page);
   await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
   await page.getByTestId("launch-shell").click();
   await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
+  await expect.poll(() => desktopControlId).toMatch(/^[\da-f-]{36}$/i);
+  const originalControl = desktopControlId!;
   const sessions = () => call<ShellSession[]>(page, "homecli.sessions.list", {});
   await expect.poll(sessions).toMatchObject([{ provider: "shell", state: "running", terminalId: expect.any(String) }]);
   const { id, spaceId, terminalId } = (await sessions())[0]!;
@@ -320,6 +328,13 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
   await expect(webRows).toContainText(`desktop-control:${pid}`);
   await printShellPid(webTerminal, "web-control");
   await expect(webRows).toContainText(`web-control:${pid}`);
+  await openAgent(page);
+  await expect(desktopTerminal.getByTestId("terminal-observer")).toBeVisible();
+  await expect(call(page, "homecli.sessions.interrupt", { id, controlId: originalControl })).rejects.toThrow(/控制权已变化/u);
+  await printShellPid(desktopTerminal, "former-controller");
+  await printShellPid(webTerminal, "current-controller");
+  await expect(webRows).toContainText(`current-controller:${pid}`);
+  await expect(webRows).not.toContainText(`former-controller:${pid}`);
 
   await web.reload();
   await expect(web.getByTestId("home-dashboard")).toBeVisible();

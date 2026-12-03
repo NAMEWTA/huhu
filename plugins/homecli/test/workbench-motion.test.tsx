@@ -2,7 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useRef, useState, type ReactNode } from "react";
-import { CrossfadeSwitch, MotionProvider, type MotionPreference } from "@huhu/ui";
+import { CrossfadeSwitch, MotionProvider, type MotionPreference, type TerminalConnectionState, type TerminalControl } from "@huhu/ui";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js";
@@ -24,7 +24,8 @@ const fake = vi.hoisted(() => ({
   data: new Map<string, unknown>(),
   call: vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({})),
   historyReads: vi.fn(),
-  qc: { invalidateQueries: vi.fn(async () => undefined), getQueryData: vi.fn(), setQueryData: vi.fn() },
+  terminalView: vi.fn<(props: { onConnectionStateChange?: (state: TerminalConnectionState) => void; onTerminalControl?: (control: TerminalControl) => void }) => void>(),
+  qc: { cancelQueries: vi.fn(async () => undefined), invalidateQueries: vi.fn(async () => undefined), getQueryData: vi.fn(), setQueryData: vi.fn() },
   refetch: vi.fn(async () => undefined),
 }));
 
@@ -46,7 +47,10 @@ vi.mock("@huhu/workbench", async (original) => {
 });
 vi.mock("@huhu/ui", async (original) => ({
   ...(await original<typeof import("@huhu/ui")>()),
-  TerminalView: ({ visible }: { visible: boolean }) => <div data-testid="homecli-pty" data-visible={visible} />,
+  TerminalView: (props: { visible: boolean; onConnectionStateChange?: (state: TerminalConnectionState) => void; onTerminalControl?: (control: TerminalControl) => void }) => {
+    fake.terminalView(props);
+    return <div data-testid="homecli-pty" data-visible={props.visible} />;
+  },
 }));
 
 let outer: HTMLDivElement;
@@ -57,6 +61,7 @@ beforeEach(() => {
   fake.data.clear();
   fake.call.mockReset();
   fake.historyReads.mockClear();
+  fake.terminalView.mockClear();
   fake.qc.getQueryData.mockReset();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
@@ -223,6 +228,81 @@ test("新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清�
   await open();
   expect(name().value).toBe("");
   expect(folder().value).toBe("");
+});
+
+test.each([false, true])("Space 菜单按来源预览并仅收起原 Space 的视图（远端=%s）", async (remote) => {
+  const target = { ...space, id: "target", name: "待收起", machineId: remote ? "host-box" : space.machineId };
+  const prefix = remote ? "homecli.layout" : "homecli.layout.local";
+  const scope = { spaceId: target.id, ...(remote && { spaceRevision: target.revision }) };
+  const request = { spaceId: target.id, spaceRevision: target.revision, baseVersion: 2, selection: { kind: "space" } };
+  const layout = { spaceId: target.id, version: 2, layout: { tabs: [] }, writable: true };
+  const machine = remote ? "box" : "fixture";
+  fake.desktop = true;
+  fake.data.set("homecli.workspaces.local.list", remote ? [space] : [space, target]);
+  fake.data.set("homecli.workspaces.list", remote ? [target] : []);
+  fake.data.set("homecli.layout.local.get", { ...layout, spaceId: space.id });
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: remote ? [{ id: target.machineId, name: machine, state: "connected" }] : [] });
+  fake.call.mockImplementation(async (name) => {
+    if (name === `${prefix}.get`) return layout;
+    if (name === `${prefix}.closePreview`) return { machine, tabs: 2, terminals: [], confirmation: "reviewed", closesTab: true, closesSpace: true };
+    if (name === `${prefix}.close`) return { ...layout, version: 3, results: [] };
+    return {};
+  });
+
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  const row = outer.querySelector<HTMLButtonElement>('[data-testid="homecli-space-item"][data-space-id="target"]')!;
+  const open = async () => {
+    await act(() => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+    const item = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((entry) => entry.textContent?.trim() === "收起全部视图…")!;
+    await click(item);
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
+    expect(dialog().dataset.testid).toBe("workspace-hide-all-dialog");
+    expect(dialog().textContent).toContain(`${machine} · ${target.root}`);
+  };
+
+  await open();
+  await click(button("取消"));
+  expect(document.activeElement).toBe(row);
+  expect(capability(`${prefix}.close`)).toHaveLength(0);
+  await open();
+  await click(button("仅收起视图"));
+  expect(capability(`${prefix}.get`)).toEqual(Array.from({ length: 2 }, () => [`${prefix}.get`, scope]));
+  expect(capability(`${prefix}.closePreview`)).toEqual(Array.from({ length: 2 }, () => [`${prefix}.closePreview`, request]));
+  expect(capability(`${prefix}.close`)).toEqual([[`${prefix}.close`, { ...request, confirmation: "reviewed", terminate: false }, { write: true }]]);
+  expect(outer.querySelector(".homecli-space-heading h2")?.textContent).toBe(space.name);
+});
+
+test("接回的终端中断后，只在工作台底栏播报一次", async () => {
+  fake.desktop = true;
+  fake.call.mockImplementation(async (name) => (name === "homecli.sessions.attach" ? { sessionId: "session" } : { ok: true }));
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [] } });
+  fake.data.set("homecli.sessions.live", {
+    coreId: "fixture-core",
+    spaces: [],
+    agents: [{ id: "agent", sessionId: "session", parentId: null, address: "t1", provider: "shell", title: "原终端", spaceId: space.id, activity: "running" }],
+  });
+  const message = "已向原进程发送中断。";
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  await click(outer.querySelector<HTMLButtonElement>('[data-testid="space-session"]')!);
+  const footerStatus = outer.querySelector('[data-testid="core-status"] [role="status"]');
+  expect(footerStatus?.textContent).toBe("");
+  expect(fake.terminalView).toHaveBeenCalled();
+  const terminal = fake.terminalView.mock.lastCall![0];
+  await act(() => {
+    terminal.onConnectionStateChange?.("open");
+    terminal.onTerminalControl?.({ id: "lease", canInput: true });
+  });
+  await click(button("分栏更多操作"));
+  const interrupt = [...document.body.querySelectorAll("button")].find((item) => item.textContent === "中断当前命令")!;
+  await click(interrupt);
+
+  expect(capability("homecli.sessions.interrupt")).toEqual([["homecli.sessions.interrupt", { id: "session", controlId: "lease" }, { write: true }]]);
+  const notices = [...outer.querySelectorAll('[role="status"]')].filter(({ textContent }) => textContent === message);
+  expect(notices).toHaveLength(1);
+  expect(notices[0]).toBe(footerStatus);
 });
 
 test.each(["full", "reduced"] as const)("切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（%s）", async (motion) => {

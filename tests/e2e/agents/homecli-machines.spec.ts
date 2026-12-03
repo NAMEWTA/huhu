@@ -180,7 +180,7 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
       await expect(workspace.getByRole("tabpanel")).toContainText(`${name}/t3`);
       await workspace.getByRole("button", { name: "Files", exact: true }).click();
       const files = page.getByRole("complementary", { name: "工作区文件" });
-      await files.getByRole("button", { name: "readme.txt", exact: true }).click();
+      await files.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
       await expect(files.getByLabel("所选文件")).toContainText(`host-${name} content`);
       await files.getByRole("button", { name: "关闭 工作区文件" }).click();
     }
@@ -192,7 +192,7 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
     const commit = page.getByRole("dialog", { name: "确认提交文件" });
     await commit.getByRole("checkbox", { name: /staged\.txt/ }).uncheck();
     await commit.getByRole("button", { name: "提交所选 1 个文件", exact: true }).click();
-    await expect(changes.getByRole("button", { name: /box-only\.txt/ })).toHaveCount(0);
+    await expect(changes.getByRole("treeitem", { name: /box-only\.txt/ })).toHaveCount(0);
     expect(core.runGit("host-box", ["show", "--pretty=format:", "--name-only", "HEAD"]).trim()).toBe("box-only.txt");
     expect(core.runGit("host-box", ["diff", "--cached", "--name-only"]).trim()).toBe("staged.txt");
     expect(core.runGit("host-lab", ["log", "-1", "--format=%s"]).trim()).toBe("initial");
@@ -364,7 +364,7 @@ test("#19 09 工作台在同路径双机查看文件，从 Agents 与搜索定�
         .click();
       await page.getByRole("button", { name: "Files", exact: true }).click();
       const files = page.getByRole("complementary", { name: "工作区文件", exact: true });
-      await files.getByRole("button", { name: "readme.txt", exact: true }).click();
+      await files.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
       await expect(files.getByLabel("所选文件")).toContainText(`host-${name} content`);
       await files.getByRole("button", { name: "关闭 工作区文件" }).click();
       const agents = page.getByRole("region", { name: "Agents", exact: true });
@@ -796,7 +796,7 @@ test("hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都�
 
     await row.press("Shift+F10");
     await menu.getByRole("menuitem", { name: "收起全部视图…" }).click();
-    const close = page.getByTestId("space-close-dialog");
+    const close = page.getByTestId("workspace-hide-all-dialog");
     await expect(close).toContainText("box");
     await expect(close.getByRole("button", { name: "取消" })).toBeFocused();
     await close.getByRole("button", { name: "取消" }).click();
@@ -910,7 +910,7 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await expect.poll(() => core.terminals.get("box/t3")?.cwd).toBe("/srv/app");
     await module.getByRole("button", { name: "Files", exact: true }).click();
     const files = page.getByRole("complementary", { name: "工作区文件" });
-    await files.getByRole("button", { name: "readme.txt", exact: true }).click();
+    await files.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
     await expect(files.getByLabel("所选文件")).toContainText("host-box content");
     const scrollBody = files.locator(".homecli-tools-scroll");
     const scrollBefore = await scrollBody.evaluate((element) => element.scrollTop);
@@ -944,7 +944,7 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await expect(region.getByTestId("homecli-space-item")).toHaveCount(1);
     expect(core.terminals.size).toBe(1);
     core.write("host-box", "review/readme.txt", "review only");
-    await files.getByRole("button", { name: "readme.txt", exact: true }).click();
+    await files.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
     await expect(files.getByLabel("所选文件")).toContainText("review only");
     await module.getByRole("button", { name: "在此工作树启动", exact: true }).click();
     await expect(page.getByTestId("launch-menu")).toContainText("/srv/review");
@@ -1016,7 +1016,7 @@ test("hc02 本机关联工作树添加后只保存主 Space，分离 HEAD 可直
     await expect(sidebar.getByRole("button", { name: new RegExp(`分离 HEAD · ${shortHead}`) })).toHaveAttribute("aria-pressed", "true");
     await module.getByRole("button", { name: "Files", exact: true }).click();
     const files = page.getByRole("complementary", { name: "工作区文件" });
-    await files.getByRole("button", { name: "README.md", exact: true }).click();
+    await files.getByRole("treeitem", { name: "README.md", exact: true }).click();
     await expect(files.getByLabel("所选文件")).toContainText("detached checkout");
     expect(git("worktree", "list", "--porcelain", "-z")).toBe(inventory);
     const spaces = await desktopCall<Space[]>(page, "homecli.workspaces.local.list", {});

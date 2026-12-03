@@ -3,6 +3,7 @@ import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
 import { HerdrError, type HerdrClient } from "@huhu/herdr-client";
 import { bindCapability, defineCapabilityDescriptor, durableExternal, ExposureStore, toolSelection, type HuhuApi } from "@huhu/kernel";
 import path from "node:path";
+import { hostname } from "node:os";
 import { publicAgentTool } from "./tool-access.js";
 import { z } from "zod";
 import {
@@ -15,6 +16,7 @@ import {
   WorkspaceEditSchema,
   WorkspaceViewSchema,
   WorkspaceTargetSchema,
+  type PaneLeaf,
   type SpaceLayout,
   type WorkspaceLaunchView,
   type WorkspaceTarget,
@@ -29,6 +31,7 @@ const saved = z.strictObject({ version: z.int().positive() });
 const selection = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("pane"), tab: z.string().min(1).max(128), leaf: z.string().min(1).max(128) }),
   z.strictObject({ kind: z.literal("tabs"), ids: z.array(z.string().min(1).max(128)).min(1).max(64) }),
+  z.strictObject({ kind: z.literal("session"), id: z.string().min(1).max(128) }),
   z.strictObject({ kind: z.literal("space") }),
 ]);
 const basis = WorkspaceEditSchema.pick({ spaceId: true, baseVersion: true });
@@ -50,10 +53,15 @@ const closeEffect = z.strictObject({
 });
 export const closePreviewOutput = z.strictObject({
   confirmation: z.string(),
+  machine: z.string(),
+  tabs: z.int().nonnegative(),
   terminals: z.array(closeEffect),
   closesTab: z.boolean(),
   closesSpace: z.boolean(),
 });
+const closeResult = closeEffect.pick({ address: true, name: true, state: true });
+export const workspaceCloseOutput = WorkspaceViewSchema.extend({ results: z.array(closeResult) });
+export type WorkspaceCloseResult = z.infer<typeof workspaceCloseOutput>;
 export const placementInput = basis.extend({
   sessionId: z.string().min(1).max(128),
   controlId: z.string().uuid().optional(),
@@ -64,8 +72,36 @@ export const placementInput = basis.extend({
 });
 export type CloseEffect = z.infer<typeof closeEffect>;
 
-export function closeSelection(layout: SpaceLayout, target: z.infer<typeof selection>) {
+export function previewHideAll(view: WorkspaceView, machine: string, spaceRevision?: number): z.infer<typeof closePreviewOutput> {
+  return {
+    confirmation: launchHash({ spaceId: view.spaceId, version: view.version, spaceRevision, action: "hide-all" }),
+    machine,
+    tabs: view.layout.tabs.length,
+    terminals: [],
+    closesTab: view.layout.tabs.length > 0,
+    closesSpace: true,
+  };
+}
+
+export async function closeResults(client: HerdrClient | undefined, effects: CloseEffect[], originals: ReadonlyMap<string, Terminal>): Promise<WorkspaceCloseResult["results"]> {
+  const results: WorkspaceCloseResult["results"] = [];
+  const deadline = AbortSignal.timeout(5000);
+  for (const { address, name } of effects.filter(({ action }) => action === "terminate")) {
+    const original = originals.get(address);
+    const row = await client?.call<Terminal>("terminal.get", { terminal: address }, deadline).catch(() => undefined);
+    // A finished record can omit its live PID. Creation time still identifies the record at this address.
+    const same = row && original && row.address === address && row.created_ms === original.created_ms && (row.pid === original.pid || (row.state === "finished" && row.pid == null));
+    results.push({ address, name, state: same ? (row.state === "finished" ? "ended" : row.state === "live" ? "running" : "unknown") : "unknown" });
+  }
+  return results;
+}
+
+export function closeSelection(layout: SpaceLayout, target: z.infer<typeof selection>): { layout: SpaceLayout; leaves: PaneLeaf[] } | null {
   if (target.kind === "space") return { layout: { tabs: [] }, leaves: layout.tabs.flatMap(({ pane }) => leaves(pane)) };
+  if (target.kind === "session") {
+    const placement = sessionPlacement(layout, target.id);
+    return placement ? closeSelection(layout, { kind: "pane", ...placement }) : { layout, leaves: [] };
+  }
   if (target.kind === "tabs") {
     const ids = new Set(target.ids);
     const removed = layout.tabs.filter(({ id }) => ids.has(id));
@@ -92,6 +128,10 @@ export function scopedParent(terminal: Terminal) {
   if (!terminal.parent) return undefined;
   const machine = terminal.address.split("/").slice(0, -1).join("/");
   return machine && !terminal.parent.includes("/") ? `${machine}/${terminal.parent}` : terminal.parent;
+}
+
+export function childImpact(child: Terminal) {
+  return [processBinding(child), scopedParent(child), child.labels?.["huhu.hc-terminal"], child.labels?.["huhu.session"], child.labels?.["huhu.vault"]];
 }
 
 export function affectedChildren(root: string, terminals: ReadonlyMap<string, Terminal>) {
@@ -251,7 +291,7 @@ export class WorkspaceLayoutService {
     if (!selected) throw errors.versionConflict(String(current.view.version));
     const live = await this.deps.sessions.workspaceTerminalFacts(input.spaceId);
     const ids = new Set(selected.leaves.flatMap(({ sessionId }) => (sessionId ? [sessionId] : [])));
-    if (input.selection.kind === "space") for (const id of live.roots.keys()) ids.add(id);
+    if (input.selection.kind === "session") ids.add(input.selection.id);
     const protectedAddresses = new Set(
       selected.layout.tabs
         .flatMap(({ pane }) => leaves(pane))
@@ -262,6 +302,7 @@ export class WorkspaceLayoutService {
     );
     const effects = new Map<string, CloseEffect>();
     const targets = new Map<string, { sessionId: string; children: Terminal[] }>();
+    const descendants = new Map<string, Terminal[]>();
     for (const sessionId of ids) {
       const root = live.roots.get(sessionId);
       const address = root?.record.terminalId ?? sessionId;
@@ -269,6 +310,7 @@ export class WorkspaceLayoutService {
       const owner = this.deps.sessions.workspaceControl(sessionId, input.controls?.[sessionId]);
       const ownership = owner === "manual" && input.observers?.includes(sessionId) ? "observer" : owner;
       const children = state === "running" ? affectedChildren(address, live.terminals) : [];
+      descendants.set(address, children);
       const blocked = children.some(
         (child) =>
           !processBinding(child) ||
@@ -281,59 +323,74 @@ export class WorkspaceLayoutService {
       effects.set(address, { address, name: root?.record.name ?? address, state, action, ownership, ...(root?.generation && { generation: root.generation }) });
     }
     const cascaded = new Set<string>();
-    for (const [parent, { children }] of targets) {
+    for (const [parent, children] of descendants) {
       for (const terminal of children) {
-        cascaded.add(terminal.address);
-        if (!effects.has(terminal.address))
+        const terminate = targets.has(parent);
+        if (terminate) cascaded.add(terminal.address);
+        const previous = effects.get(terminal.address);
+        if (previous) {
+          previous.parent = scopedParent(terminal) ?? parent;
+          if (terminate) previous.action = "terminate";
+        } else {
           effects.set(terminal.address, {
             address: terminal.address,
             name: terminal.name || terminal.address,
             state: "running",
-            action: "terminate",
-            ownership: "manual",
+            action: terminate ? "terminate" : "hide",
+            ownership: terminate ? "manual" : "observer",
             parent: scopedParent(terminal) ?? parent,
             generation: launchHash(processBinding(terminal)),
           });
+        }
       }
     }
     const terminals = [...effects.values()].sort((a, b) => a.address.localeCompare(b.address));
     const preview = {
       confirmation: launchHash({ spaceId: input.spaceId, version: current.view.version, selection: input.selection, terminals }),
+      machine: hostname(),
+      tabs: current.view.layout.tabs.length - selected.layout.tabs.length,
       terminals,
       closesTab: selected.layout.tabs.length !== current.view.layout.tabs.length,
       closesSpace: selected.layout.tabs.length === 0,
     };
-    return { preview, layout: selected.layout, targets: [...targets].filter(([address]) => !cascaded.has(address)), client: live.client };
+    return { preview, layout: selected.layout, targets: [...targets].filter(([address]) => !cascaded.has(address)), client: live.client, terminals: live.terminals };
   }
 
   async previewClose(input: z.infer<typeof closePreview>, start: boolean) {
     if (input.spaceRevision !== undefined) this.deps.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
+    if (input.selection.kind === "space") {
+      const view = await this.read(input.spaceId, start);
+      this.checkVersion(view, input.baseVersion);
+      return previewHideAll(view, hostname(), input.spaceRevision);
+    }
     const connected = start ? undefined : await this.deps.readCore?.(false);
     if (!start && !connected) throw errors.notFound("工作区尚未连接");
-    return (await this.resolveClose(input, await this.current(input.spaceId, connected ?? undefined))).preview;
+    const current = await this.current(input.spaceId, connected ?? undefined);
+    this.checkVersion(current.view, input.baseVersion);
+    return (await this.resolveClose(input, current)).preview;
   }
 
-  close(input: z.infer<typeof closeInput>, signal: AbortSignal, authorizeTermination?: () => void): Promise<WorkspaceView> {
+  close(input: z.infer<typeof closeInput>, signal: AbortSignal, authorizeTermination?: () => void): Promise<WorkspaceCloseResult> {
     return this.operate(signal, async (active) => {
       if (input.spaceRevision !== undefined) this.deps.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
       const current = await this.current(input.spaceId);
       this.checkVersion(current.view, input.baseVersion);
+      if (input.selection.kind === "space") {
+        if (input.terminate || input.confirmation !== previewHideAll(current.view, hostname(), input.spaceRevision).confirmation) throw errors.versionConflict(String(current.view.version));
+      }
       if (!input.terminate) {
         const selected = closeSelection(current.view.layout, input.selection);
         if (!selected) throw errors.versionConflict(String(current.view.version));
-        return this.save(current, selected.layout, active);
+        return { ...(await this.save(current, selected.layout, active)), results: [] };
       }
       const plan = await this.resolveClose(input, current);
       authorizeTermination?.();
-      if (!input.confirmation || input.confirmation !== plan.preview.confirmation) throw errors.versionConflict(String(current.view.version));
+      if (input.confirmation !== plan.preview.confirmation) throw new HuhuError("VERSION_CONFLICT", "终止影响已变化，请重新预览后确认。");
       const view = await this.save(current, plan.layout, active);
       for (const [address, { sessionId, children }] of plan.targets) {
-        active.throwIfAborted();
-        authorizeTermination?.();
-        if (this.deps.sessions.workspaceControl(sessionId, input.controls?.[sessionId]) !== "manual") {
-          throw new HuhuError("RUN_UNKNOWN", "分栏已关闭，原终端的控制权已变化，可从 Agents 核对运行。");
-        }
         try {
+          active.throwIfAborted();
+          authorizeTermination?.();
           const terminal = await plan.client!.call<Terminal>("terminal.get", { terminal: address }, active);
           const live = await this.deps.sessions.workspaceTerminalFacts(input.spaceId);
           const bound = live.roots.get(sessionId);
@@ -344,7 +401,7 @@ export class WorkspaceLayoutService {
             bound.generation !== expected?.generation ||
             terminal.state !== "live" ||
             !isDeepStrictEqual(processBinding(terminal), processBinding(bound.terminal)) ||
-            !isDeepStrictEqual(currentChildren.map(processBinding), children.map(processBinding)) ||
+            !isDeepStrictEqual(currentChildren.map(childImpact), children.map(childImpact)) ||
             currentChildren.some((child) => this.deps.sessions.workspaceChildControlled(child.address, input.controls)) ||
             this.deps.sessions.workspaceControl(sessionId, input.controls?.[sessionId]) !== "manual"
           )
@@ -352,10 +409,10 @@ export class WorkspaceLayoutService {
           const result = await plan.client!.call<Terminal>("terminal.kill", { terminal: address }, active);
           if (result.state === "live") throw new Error("terminal still live");
         } catch {
-          throw new HuhuError("RUN_UNKNOWN", `分栏已关闭，终端 ${address} 的退出尚未核实，可从 Agents 查看。`);
+          break;
         }
       }
-      return view;
+      return { ...view, results: await closeResults(plan.client, plan.preview.terminals, plan.terminals) };
     });
   }
 
@@ -444,7 +501,7 @@ export const agentWorkspaceLayoutDescriptors = {
     description: "按版本关闭分栏、标签或工作区，可确认结束受影响的原进程。",
     ...durableExternal,
     input: closeInput,
-    output: WorkspaceViewSchema,
+    output: workspaceCloseOutput,
   }),
 };
 

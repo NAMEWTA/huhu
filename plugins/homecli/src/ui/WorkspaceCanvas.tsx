@@ -21,7 +21,7 @@ export interface WorkspaceSession {
   cwd?: string;
   exitCode?: number | null;
   error?: string;
-  waiting?: { active: boolean; n?: number; kind: string | null; msg: string | null };
+  waiting?: { active: boolean; n?: number; kind: string | null; msg: string | null; taskRun?: { taskId: string; runId: string } };
 }
 
 const directions = [
@@ -140,7 +140,8 @@ interface CanvasProps {
   onReview?(id: string): void;
   onRename?(id: string): void;
   onTerminalControl(leafId: string, control: TerminalControl | undefined): void;
-  onInterrupt?(id: string): void;
+  onInterrupt?(id: string, leaf: string): void;
+  onTerminate?(leaf: string, trigger: HTMLButtonElement): void;
   status(session: WorkspaceSession): ReactNode;
 }
 
@@ -175,6 +176,7 @@ export function WorkspaceCanvas({
   onRename,
   onTerminalControl,
   onInterrupt,
+  onTerminate,
   status,
 }: CanvasProps) {
   const host = useRef<HTMLDivElement>(null);
@@ -382,9 +384,18 @@ export function WorkspaceCanvas({
                 )}
                 {paneCount > 1 ? <IconButton icon={zoom ? Minimize : Maximize} label={zoom ? "还原分栏" : "放大分栏"} className="homecli-chrome-button" onClick={() => onZoom(leaf.id)} /> : null}
                 {leaf.sessionId || retained ? (
-                  <WorkbenchMenu label="分栏更多操作">
+                  <WorkbenchMenu label="分栏更多操作" testId="workspace-pane-menu">
                     {(close) => (
                       <>
+                        <Button
+                          disabled={!editable}
+                          onClick={(event) => {
+                            onClose(leaf.id, event.currentTarget);
+                            close();
+                          }}
+                        >
+                          收起视图，保留进程
+                        </Button>
                         {directions
                           .filter(({ id }) => retained || id === "left" || id === "up")
                           .map(({ id, label, icon }) => (
@@ -455,15 +466,28 @@ export function WorkspaceCanvas({
                                 收起到 Agents
                               </Button>
                             )}
-                            {onInterrupt && (
+                            {onInterrupt && canControl?.(leaf.id) && (
                               <Button
-                                disabled={canControl?.(leaf.id) === false}
+                                disabled={!editable}
                                 onClick={() => {
                                   close();
-                                  onInterrupt(session.id);
+                                  onInterrupt(session.id, leaf.id);
                                 }}
                               >
                                 {t.interrupt}
+                              </Button>
+                            )}
+                            {onTerminate && canControl?.(leaf.id) && (
+                              <Button
+                                disabled={!editable}
+                                onClick={() => {
+                                  const anchor = host.current?.querySelector<HTMLButtonElement>(`[data-pane-id="${CSS.escape(leaf.id)}"] [data-testid="workspace-pane-menu"]`);
+                                  close(() => {
+                                    if (anchor) onTerminate(leaf.id, anchor);
+                                  });
+                                }}
+                              >
+                                终止进程…
                               </Button>
                             )}
                             {onReview && (
@@ -495,7 +519,7 @@ export function WorkspaceCanvas({
                     )}
                   </WorkbenchMenu>
                 ) : null}
-                <IconButton icon={X} label="关闭分栏" className="homecli-chrome-button" data-testid="workspace-pane-close" disabled={!editable} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
+                <IconButton icon={X} label="收起视图" className="homecli-chrome-button" data-testid="workspace-pane-close" disabled={!editable} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
               </header>
               <div className="homecli-workspace-pane-body">
                 {session?.state === "running" ? (

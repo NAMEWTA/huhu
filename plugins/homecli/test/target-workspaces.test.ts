@@ -112,6 +112,33 @@ test("远端普通目录保存和重新打开后可读文件和启动 Shell，�
   }
 });
 
+test("两个目标的同名检出保持独立提交历史，查询不创建终端或改写引用", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { box, lab, fake, workspaces } = fixture;
+    const read = async (space: typeof box) => {
+      const refs = fake.runGit(space.machineId, ["show-ref"]);
+      const history = await workspaces.gitHistory(scope(space), { kind: "history", ref: "*", limit: 10 });
+      if (history.kind !== "history" || !history.head) throw new Error("夹具应有初始提交");
+      expect(history.refs).toContainEqual({ id: "refs/remotes/origin/main", name: "origin/main", commit: history.head, kind: "remote" });
+      expect(await workspaces.gitHistory(scope(space), { kind: "file", id: history.head, path: "readme.txt", oldPath: null })).toEqual({
+        kind: "file",
+        before: { kind: "absent" },
+        after: { kind: "text", text: `${space.machineId} content\n` },
+      });
+      expect(fake.runGit(space.machineId, ["show-ref"])).toBe(refs);
+      return history.head;
+    };
+    expect(await read(box)).not.toBe(await read(lab));
+    const queries = fake.calls.filter(({ method, params }) => method === "machine.exec" && Array.isArray(params.argv) && params.argv.includes("--no-replace-objects"));
+    expect(new Set(queries.map(({ params }) => params.on))).toEqual(new Set([box.machineId, lab.machineId]));
+    for (const { params } of queries) expect(params.env).toEqual({ GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCOL: "" });
+    expect(fake.calls.some(({ method }) => method === "terminal.run")).toBe(false);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test("两个目标使用同名目录各自读取文件、探测 CLI、开启终端，断线不补跑", async () => {
   const fixture = await workspaceFixture();
   try {
@@ -408,7 +435,9 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     const request = { ...input, baseVersion: kept.version, selection: { kind: "tabs" as const, ids: kept.layout.tabs.map(({ id }) => id) }, controls: { [first.terminal.id]: proof!, [second.terminal.id]: secondWs.control()! } };
     const foreignChild = "box/t9";
     fake.terminals.set(foreignChild, { ...row, address: foreignChild, pid: 4344, labels: { "huhu.vault": "external-vault" }, parent: second.terminal.address, die_with_parent: true });
-    expect((await workspaces.previewClose(request)).terminals.find(({ address }) => address === second.terminal.address)?.action).toBe("hide");
+    expect((await workspaces.previewClose(request)).terminals).toEqual(
+      expect.arrayContaining([expect.objectContaining({ address: second.terminal.address, action: "hide" }), expect.objectContaining({ address: foreignChild, action: "hide", parent: second.terminal.address })]),
+    );
     fake.terminals.delete(foreignChild);
     const initialPreview = await workspaces.previewClose(request);
     expect(initialPreview.terminals.map(({ action }) => action)).toEqual(["terminate", "terminate", "hide"]);
@@ -421,7 +450,7 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     expect(currentPreview.terminals.map(({ action }) => action)).toEqual(["hide", "terminate", "hide"]);
     const point = fake.calls.length;
     const closed = await workspaces.close({ ...request, confirmation: currentPreview.confirmation, terminate: true });
-    expect(closed).toMatchObject({ version: kept.version + 1, layout: { tabs: [] } });
+    expect(closed).toMatchObject({ version: kept.version + 1, layout: { tabs: [] }, results: [{ address: second.terminal.address, state: "ended" }] });
     expect(
       fake.calls
         .slice(point)
@@ -736,7 +765,9 @@ test("目标 Space 重复创建打开原配置，编辑目录保留已生成的�
     expect(fake.terminals.get(launched.terminal.address)?.cwd).toBe("/srv/app");
     await expect(workspaces.delete(scope(edited))).rejects.toThrow("还有运行中或待核实的会话");
     const current = await workspaces.layout(scope(edited));
-    await workspaces.close({ ...scope(edited), baseVersion: current.version, selection: { kind: "space" }, terminate: false });
+    const hide = { ...scope(edited), baseVersion: current.version, selection: { kind: "space" as const } };
+    const { confirmation } = await workspaces.previewClose(hide);
+    await expect(workspaces.close({ ...hide, confirmation, terminate: false })).resolves.toMatchObject({ layout: { tabs: [] }, results: [] });
     await expect(workspaces.delete(scope(edited))).rejects.toThrow("还有运行中或待核实的会话");
     fake.machines.get("box")!.state = "unreachable";
     await expect(workspaces.delete(scope(edited))).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });

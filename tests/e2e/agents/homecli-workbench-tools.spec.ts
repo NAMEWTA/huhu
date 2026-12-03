@@ -67,7 +67,7 @@ test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", asyn
     await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
     await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
     const changes = page.getByRole("complementary", { name: "工作区变更" });
-    await changes.getByRole("button", { name: /reviewed\.txt/ }).click();
+    await changes.getByRole("treeitem", { name: /reviewed\.txt/ }).click();
     await expect(changes.getByRole("region", { name: "差异 reviewed.txt" })).toContainText("+reviewed edit");
     await changes.getByLabel("提交说明").fill("reviewed");
     await changes.getByRole("button", { name: "提交…", exact: true }).click();

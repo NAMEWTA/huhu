@@ -34,7 +34,24 @@ mkdir -p temp/candidate-acceptance
 report_directory=$(mktemp -d "$PWD/temp/candidate-acceptance/$mode.XXXXXX")
 report_file="$report_directory/result.json"
 acceptance_root=$(mktemp -d /tmp/hc-a.XXXXXX)
-trap 'rm -rf -- "$acceptance_root"' EXIT
+cleanup_acceptance() {
+  # The wrapper owns this profile's default socket even when Playwright exits before fixture cleanup.
+  local endpoint="$acceptance_root/runtime/herdr-core/default.sock"
+  local binary="$hc_binary"
+  if [[ -z "$binary" ]]; then binary="$acceptance_root/home/.local/bin/hc"; fi
+  if [[ -S "$endpoint" ]] || compgen -G "${endpoint%.sock}.holder*.sock" >/dev/null; then
+    env -i PATH="$(dirname "$node_binary"):/usr/local/bin:/usr/bin:/bin" \
+      HOME="$acceptance_root/home" HC_SESSION=default \
+      XDG_RUNTIME_DIR="$acceptance_root/runtime" XDG_CONFIG_HOME="$acceptance_root/config" \
+      XDG_STATE_HOME="$acceptance_root/state" XDG_DATA_HOME="$acceptance_root/data" \
+      "$node_binary" --input-type=module - "$binary" "$endpoint" <<'NODE' || return 1
+import { stopScopedCore } from "./tests/e2e/helpers/core-cleanup.ts";
+await stopScopedCore(process.argv[2], process.env, process.argv[3]);
+NODE
+  fi
+  rm -rf -- "$acceptance_root"
+}
+trap 'cleanup_acceptance || exit 1' EXIT
 mkdir -m 700 "$acceptance_root"/{home,data,config,state,cache,runtime,tmp}
 exec 9>/tmp/huhu-heavy.lock
 flock 9

@@ -189,6 +189,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       return git.log(i.limit, "HEAD", external(c));
     }),
   );
+  api.defineCapability(bindCapability(caps.gitHistory, ({ signal }, { request }) => git.history(request, signal)));
   api.defineCapability(
     bindCapability(caps.gitDiff, async (c, i) => {
       let rel = i.path;
@@ -373,6 +374,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       }
     }),
   );
+  api.defineCapability(bindCapability(caps.syncPreviewFile, ({ signal }, input) => sync.previewFile(input.comparison, input.direction, input.path, signal)));
   api.defineCapability(
     bindCapability(caps.syncRun, async (c, i) => {
       try {

@@ -7,7 +7,7 @@ import { startHcMachineCore } from "../../plugins/homecli/test/fixtures/hc-machi
 import { openImapFixture } from "../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../plugins/ssh/test/fake-server.js";
 import { dateSegment, fillDate } from "./helpers/date-fields.js";
-import { rmTree, root, testEnv } from "./helpers/launch.js";
+import { rmTree, root, stopVaultCore, testEnv } from "./helpers/launch.js";
 import { treeItem } from "./helpers/tree.js";
 import { call, engineReady } from "./knowledge/session-slow-bridge.js";
 import { sshSidebar } from "./ssh/workbench.js";
@@ -38,7 +38,7 @@ function capture(id: string, enter: (surface: Surface) => Promise<void>, setup: 
 
     const temp = mkdtempSync(path.join(tmpdir(), "huhu-stage1-visual-"));
     const vault = path.join(temp, "vault");
-    const cleanup: (() => unknown)[] = [() => rmTree(temp)];
+    const cleanup: (() => unknown)[] = [() => rmTree(temp), () => stopVaultCore(vault)];
     const defer: Defer = (close) => {
       cleanup.push(close);
     };

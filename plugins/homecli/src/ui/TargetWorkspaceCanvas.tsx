@@ -13,7 +13,8 @@ import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { readSpaceFocus, rememberSpaceFocus } from "./space-navigation.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession } from "./WorkspaceCanvas.js";
-import { WorkspaceCloseDialog, type ClosePreview, type CloseSelection } from "./WorkspaceCloseDialog.js";
+import { describeCloseResults, WorkspaceCloseDialog, type ClosePreview, type CloseSelection } from "./WorkspaceCloseDialog.js";
+import type { WorkspaceCloseResult } from "../engine/workspace-layout.js";
 
 type Scope = { spaceId: string; spaceRevision: number };
 export type TargetLaunchRequest = Scope & LaunchDestination & { baseVersion: number; id: string; provider: string; name?: string; template?: string; options: LaunchOptions };
@@ -32,6 +33,9 @@ export function TargetWorkspaceCanvas({
   scope,
   view,
   onView,
+  busy,
+  beginWrite,
+  onNotice,
   onOpenSettings,
   onReview,
   machine,
@@ -56,6 +60,9 @@ export function TargetWorkspaceCanvas({
   scope: Scope;
   view: WorkspaceView;
   onView(view: WorkspaceView): void;
+  busy: boolean;
+  beginWrite(): ((confirmed: boolean) => void) | undefined;
+  onNotice(message: string | null): void;
   onOpenSettings(): void;
   onReview(): void;
   machine: string;
@@ -95,11 +102,9 @@ export function TargetWorkspaceCanvas({
   const [parkPreview, setParkPreview] = useState<MachineTerminalView>();
   const [controls, setControls] = useState<Record<string, TerminalControl | undefined>>({});
   const [closing, setClosing] = useState<Closing>();
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [rename, setRename] = useState<{ id: string; name: string }>();
-  const pending = useRef(false);
   const trigger = useRef<HTMLElement | null>(null);
   const settledAttention = useRef(new Map<string, Map<string, string>>());
   const root = useRef<HTMLElement>(null);
@@ -207,13 +212,15 @@ export function TargetWorkspaceCanvas({
   }
 
   async function perform(work: () => Promise<void>) {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
+    const finish = beginWrite();
+    if (!finish) return;
+    let confirmed = false;
     setError(undefined);
     setNotice(undefined);
+    onNotice(null);
     try {
       await work();
+      confirmed = true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
       try {
@@ -222,8 +229,7 @@ export function TargetWorkspaceCanvas({
         /* Keep the last accepted layout. */
       }
     } finally {
-      pending.current = false;
-      setBusy(false);
+      finish(confirmed);
     }
   }
 
@@ -273,15 +279,15 @@ export function TargetWorkspaceCanvas({
   }, [preferredTemplate, editable]);
 
   function submit({ provider, target, checkoutRoot, options: { name, template, ...options } }: LaunchFormSelection) {
-    if (!launcher || pending.current) return;
+    if (!launcher || busy) return;
     launch({ spaceId, spaceRevision: launcher.spaceRevision, baseVersion: launcher.baseVersion, target, checkoutRoot, provider, options, id: `hc-terminal-${createRequestId()}`, ...(name && { name }), ...(template && { template }) });
   }
 
   function launch(request: TargetLaunchRequest) {
-    if (pending.current) return;
-    setLauncher(undefined);
-    onRecovery(request, true);
+    if (busy) return;
     void perform(async () => {
+      setLauncher(undefined);
+      onRecovery(request, true);
       const { id } = request;
       try {
         const result = await engine.call<{ terminal: MachineTerminalView; receipt: ManagedLaunchReceipt; workspace: WorkspaceView; live: boolean }>("homecli.workspaces.launch", request, { write: true });
@@ -322,6 +328,7 @@ export function TargetWorkspaceCanvas({
     if (!controlId) return;
     void perform(async () => {
       await engine.call("homecli.layout.paneAction", { ...scope, sessionId: id, controlId, operation }, { write: true });
+      if (operation.kind === "interrupt") onNotice("已向原进程发送中断。");
       const rows = await engine.call<TerminalStatus[]>("homecli.layout.terminals", scope);
       setTerminals((previous) => ({ ...previous, ...Object.fromEntries(rows.map((row) => [row.id, row])) }));
     });
@@ -332,19 +339,19 @@ export function TargetWorkspaceCanvas({
   }
 
   async function applyClose(input: CloseRequest, terminate: boolean, confirmation?: string) {
-    const result = await engine.call<WorkspaceView>("homecli.layout.close", { ...input, terminate, ...(confirmation && { confirmation }) }, { write: true });
-    onView(result);
-    if (!terminate) setNotice("已收起视图，原终端继续运行。");
+    const { results, ...saved } = await engine.call<WorkspaceCloseResult>("homecli.layout.close", { ...input, terminate, ...(confirmation && { confirmation }) }, { write: true });
+    onView(saved);
+    onNotice(terminate ? describeCloseResults(results) || "已收起视图，保留受保护的终端。" : "已收起视图，原终端可从 Agents 接回。");
   }
 
   function requestClose(selection: CloseSelection, from?: HTMLElement | null) {
-    if (!editable || pending.current) return false;
+    if (!editable) return false;
     trigger.current = from ?? trigger.current ?? (document.activeElement as HTMLElement | null);
     const controlIds = Object.fromEntries(Object.entries(controls).flatMap(([id, lease]) => (lease?.canInput ? [[id, lease.id]] : [])));
     const input = { ...versioned, selection, controls: controlIds };
     void perform(async () => {
       const preview = await engine.call<ClosePreview>("homecli.layout.closePreview", input);
-      if (preview.terminals.some(({ state }) => state !== "ended")) setClosing({ input, preview });
+      if (selection.kind === "pane" || preview.terminals.some(({ state }) => state !== "ended")) setClosing({ input, preview });
       else await applyClose(input, false);
     });
     return false;
@@ -601,7 +608,10 @@ export function TargetWorkspaceCanvas({
             onZoom={(id) => {
               if (tab) setZoom((items) => ({ ...items, [tab.id]: zoom === id ? null : id }));
             }}
-            onClose={(leaf, from) => {
+            onClose={(leaf) => {
+              if (tab && editable) void perform(() => applyClose({ ...versioned, selection: { kind: "pane", tab: tab.id, leaf }, controls: {} }, false));
+            }}
+            onTerminate={(leaf, from) => {
               if (tab) requestClose({ kind: "pane", tab: tab.id, leaf }, from);
             }}
             onPark={park}

@@ -1,8 +1,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { calendarTrigger, dateSegment, fillTime } from "../helpers/date-fields.js";
@@ -603,11 +602,6 @@ async function coreFixture() {
   return {
     env: { XDG_RUNTIME_DIR: runtime, HUHU_HOMECLI_HC_BIN: bin },
     close() {
-      for (const file of readdirSync(runtime).filter((name) => /^huhu-[a-z0-9]{8}-[a-z0-9]{4}\.sock$/u.test(name))) {
-        const cli = fixtureCoreCli(bin, { ...process.env, HC_SESSION: "huhu", HC_SOCKET: path.join(runtime, file) });
-        const stopped = cli("server", "stop");
-        expect(stopped.status, stopped.stderr).toBe(0);
-      }
       rmTree(runtime);
     },
   };

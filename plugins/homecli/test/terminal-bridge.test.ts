@@ -96,6 +96,27 @@ describe("终端桥：同一会话只有一个视图可输入（ACC-AG-09）", (
     const c = new FakeWs();
     await bridge("s1", c as never, { cols: 80, rows: 24, observe: false });
     expect(attaches[2]?.observe).toBe(false);
+    a.emit("message", Buffer.from("former writer\n"), true);
+    b.emit("message", Buffer.from("observer\n"), true);
+    c.emit("message", Buffer.from("new writer\n"), true);
+    expect(attaches[0]?.writes.map(String)).toEqual(["ls\n"]);
+    expect(attaches[1]?.writes).toEqual([]);
+    expect(attaches[2]?.writes.map(String)).toEqual(["new writer\n"]);
+    c.close();
+  });
+
+  test("受控任务派遣的终端连接只能观察", async () => {
+    attaches.length = 0;
+    const bridge = createTerminalBridge({
+      sessions: { find: () => ({ id: "task", terminalId: "t1", dispatchOwned: true }), terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }) } as never,
+      core: { ensure: async () => undefined, endpoint: {} } as never,
+    });
+    const viewer = new FakeWs();
+    await bridge("task", viewer as never, { cols: 80, rows: 24, observe: false });
+    expect(attaches[0]?.observe).toBe(true);
+    viewer.emit("message", Buffer.from("blocked\n"), true);
+    expect(attaches[0]?.writes).toEqual([]);
+    viewer.close();
   });
 });
 

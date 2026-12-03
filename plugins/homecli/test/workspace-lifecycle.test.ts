@@ -22,7 +22,7 @@ const live = (address: string, pid: number, parent?: string): Terminal => ({
 
 function fixture() {
   let version = 1;
-  let document = { format: 1, spaces: { demo: layout }, revisions: { demo: version } };
+  let document = { format: 1, spaces: { demo: layout, other: layout }, revisions: { demo: version, other: version } };
   const events: [string, string | number | boolean][] = [];
   const terminals = new Map([
     ["box/t1", live("box/t1", 1)],
@@ -32,6 +32,8 @@ function fixture() {
   let generation = "original";
   let rejectCas = false;
   let otherController = false;
+  let unavailable: string | undefined;
+  let afterSave: (() => void) | undefined;
   const client = {
     async call(method: string, params: { value?: typeof document; version?: number; terminal?: string; keep?: boolean }) {
       if (method === "doc.get") return { version, value: document };
@@ -39,12 +41,13 @@ function fixture() {
         events.push([method, params.version!]);
         if (rejectCas) {
           version++;
-          document = { ...document, revisions: { demo: version }, spaces: { demo: layout } };
+          document = { ...document, revisions: { ...document.revisions, demo: version } };
           throw new Error("version conflict");
         }
         expect(params.version).toBe(version);
         version++;
         document = params.value!;
+        afterSave?.();
         return { version };
       }
       if (method === "terminal.get") return terminals.get(params.terminal!);
@@ -54,7 +57,11 @@ function fixture() {
       }
       if (method === "terminal.kill") {
         events.push([method, params.terminal!]);
-        return { ...terminals.get(params.terminal!), state: "finished" };
+        if (params.terminal === unavailable) throw new Error("reply lost");
+        for (const [address, terminal] of terminals) {
+          if (params.terminal === address || (terminal.parent && params.terminal === `box/${terminal.parent}`)) terminals.set(address, { ...terminal, state: "finished" });
+        }
+        return terminals.get(params.terminal!);
       }
       throw new Error(method);
     },
@@ -92,6 +99,12 @@ function fixture() {
     },
     makeObserver: () => {
       otherController = true;
+    },
+    loseReply: (address: string) => {
+      unavailable = address;
+    },
+    afterSave: (change: () => void) => {
+      afterSave = change;
     },
   };
 }
@@ -134,6 +147,60 @@ test("a replaced process, new child or rejected CAS prevents a confirmed termina
     await expect(service.close({ ...input, terminate: true, confirmation }, never)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     expect(events).toEqual(change === "layout" ? [["doc.set", 1]] : []);
   }
+});
+
+test("reports verified root and child exits when another requested terminal remains alive", async () => {
+  const { service, loseReply } = fixture();
+  const { confirmation } = await service.previewClose(input, true);
+  loseReply("box/t3");
+  const result = await service.close({ ...input, terminate: true, confirmation }, never);
+  expect(result).toMatchObject({
+    results: [
+      { address: "box/t1", state: "ended" },
+      { address: "box/t2", state: "ended" },
+      { address: "box/t3", state: "running" },
+    ],
+  });
+});
+
+test("a child transferred to another Vault after layout save fences the remaining kills", async () => {
+  const { service, events, terminals, afterSave } = fixture();
+  const { confirmation } = await service.previewClose(input, true);
+  afterSave(() => terminals.set("box/t2", { ...terminals.get("box/t2")!, labels: { "huhu.vault": "another-vault" } }));
+  const result = await service.close({ ...input, terminate: true, confirmation }, never);
+  expect(events).toEqual([["doc.set", 1]]);
+  expect(result.results.map(({ state }) => state)).toEqual(["running", "running", "running"]);
+});
+
+test("closing all views only changes the chosen layout and does not inspect or control processes", async () => {
+  const { service, events, terminals } = fixture();
+  const other = await service.read("other");
+  const { confirmation, tabs } = await service.previewClose({ spaceId: "demo", baseVersion: 1, selection: { kind: "space" } }, true);
+  expect(tabs).toBe(2);
+  expect(events).toEqual([]);
+  await expect(service.close({ spaceId: "demo", baseVersion: 1, selection: { kind: "space" }, confirmation, terminate: false }, never)).resolves.toMatchObject({ layout: { tabs: [] } });
+  expect(events).toEqual([["doc.set", 1]]);
+  expect(await service.read("other")).toEqual(other);
+  expect([...terminals.values()].map(({ state }) => state)).toEqual(["live", "live", "live"]);
+});
+
+test("a detached session previews and stops the same process without launching or placing it again", async () => {
+  const { service, events, terminals } = fixture();
+  await service.close({ spaceId: "demo", baseVersion: 1, selection: { kind: "pane", tab: "one", leaf: "pane-one" }, terminate: false }, never);
+  const request = { spaceId: "demo", baseVersion: 2, selection: { kind: "session" as const, id: "session-one" } };
+  const preview = await service.previewClose(request, true);
+  expect(preview.terminals.map(({ address, action }) => [address, action])).toEqual([
+    ["box/t1", "terminate"],
+    ["box/t2", "terminate"],
+  ]);
+  expect(events).toEqual([["doc.set", 1]]);
+  const result = await service.close({ ...request, confirmation: preview.confirmation, terminate: true }, never);
+  expect(result.layout.tabs).toEqual([layout.tabs[1]]);
+  expect(result.results.map(({ address, state }) => [address, state])).toEqual([
+    ["box/t1", "ended"],
+    ["box/t2", "ended"],
+  ]);
+  expect(terminals.get("box/t3")?.state).toBe("live");
 });
 
 test("park and keep change only the verified terminal flag while keeping its process identity", async () => {

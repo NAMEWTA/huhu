@@ -7,14 +7,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, TaskDto } from "../../packages/contracts/src/index.js";
-import { HerdrClient } from "../../packages/herdr-client/src/client.js";
-import { HerdrCore } from "../../packages/herdr-client/src/herdr-core.js";
 import { patchFrontmatter } from "../../packages/vault/src/semantic/frontmatter.js";
-import { machineId } from "../../packages/vault/src/vault.js";
 import { startCodexResponsesFixture } from "../../plugins/homecli/test/fixtures/codex-responses.js";
 import type { RecentTaskRun } from "../../plugins/tasks/src/engine/dispatch-store.js";
 import { candidateEnvironment } from "./helpers/candidate-package.js";
-import { clearProfileZoom, rmTree, stubSystemTrash, testEnv, USER_DATA_ARG } from "./helpers/launch.js";
+import { clearProfileZoom, rmTree, stopVaultCore, stubSystemTrash, testEnv, USER_DATA_ARG } from "./helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeRename } from "./helpers/tree.js";
 import { call, engineReady } from "./knowledge/session-slow-bridge.js";
 
@@ -589,15 +586,7 @@ test("ACC-AG-08：有运行中的会话，退出 HUHU 再打开同一 Vault，�
     await expect(page.locator(".xterm-rows")).toContainText("AFTER-RESTART-42", { timeout: 10_000 });
   } finally {
     await app.close();
-    try {
-      const id = JSON.parse(readFileSync(path.join(vault, ".huhu/vault.json"), "utf8")).id as string;
-      const { spawnSync } = await import("node:child_process");
-      const runtime = path.join(vault, ".huhu/runtime", readdirSync(path.join(vault, ".huhu/runtime"))[0] as string, "herdr");
-      const sock = path.join(process.env["XDG_RUNTIME_DIR"] ?? tmpdir(), `huhu-${id.replace(/^vault-/, "").slice(0, 8)}-${readdirSync(path.join(vault, ".huhu/runtime"))[0]?.slice(0, 4)}.sock`);
-      spawnSync(HERDR, ["server", "stop"], { env: { ...process.env, HC_SESSION: "huhu", HC_SOCKET: sock, XDG_STATE_HOME: path.join(runtime, "state"), XDG_CONFIG_HOME: path.join(runtime, "config") } });
-    } catch {
-      /* 清理尽力而为 */
-    }
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -1339,16 +1328,7 @@ test("ACC-AG-04 homecli：在 Space 里启动 shell，经 xterm 输入并看到�
     await expect(page.locator(".xterm-rows")).toContainText("STILL-HERE-42", { timeout: 10_000 });
   } finally {
     await app.close();
-    // 结束这个 Vault 的 Herdr Core 实例
-    try {
-      const id = JSON.parse(readFileSync(path.join(vault, ".huhu/vault.json"), "utf8")).id as string;
-      const { spawnSync } = await import("node:child_process");
-      const runtime = path.join(vault, ".huhu/runtime", readdirSync(path.join(vault, ".huhu/runtime"))[0] as string, "herdr");
-      const sock = path.join(process.env["XDG_RUNTIME_DIR"] ?? tmpdir(), `huhu-${id.replace(/^vault-/, "").slice(0, 8)}-${readdirSync(path.join(vault, ".huhu/runtime"))[0]?.slice(0, 4)}.sock`);
-      spawnSync(HERDR, ["server", "stop"], { env: { ...process.env, HC_SESSION: "huhu", HC_SOCKET: sock, XDG_STATE_HOME: path.join(runtime, "state"), XDG_CONFIG_HOME: path.join(runtime, "config") } });
-    } catch {
-      /* 清理尽力而为 */
-    }
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -1701,6 +1681,7 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
     expect(await sessions()).toHaveLength(4);
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(base);
   }
 });
@@ -1835,6 +1816,7 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
     expect((await list()).data).toHaveLength(3);
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(base);
   }
 });
@@ -2569,6 +2551,7 @@ test("Agent 受保护启动在 Safe 未初始化、锁定和停用时接入真�
     }
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
     rmTree(fixture);
   }
@@ -2603,9 +2586,8 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     const trigger = page.getByRole("button", { name: "Files", exact: true });
     const files = page.getByRole("complementary", { name: "工作区文件", exact: true });
     const verify = async (directory: string, contents: string) => {
-      await trigger.click();
       await expect(files.getByText(realpathSync(directory), { exact: true })).toBeVisible();
-      await files.getByRole("button", { name: "same.txt", exact: true }).click();
+      await files.getByRole("treeitem", { name: "same.txt", exact: true }).click();
       const selected = files.getByRole("region", { name: "所选文件" });
       await expect(selected.getByRole("heading", { name: "same.txt", exact: true })).toBeVisible();
       await expect(selected.locator("pre")).toHaveText(contents);
@@ -2614,34 +2596,38 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
       await expect(trigger).toBeFocused();
     };
     await add("第一仓库", first);
+    await trigger.click();
     await verify(first, "第一 Space 的实际内容");
     await add("第二目录", second);
+    await trigger.click();
     await verify(second, "第二 Space 的实际内容");
 
-    await page.getByTestId("homecli-space-item").filter({ hasText: "第一仓库" }).click();
+    const primarySpace = page.getByTestId("homecli-space-item").filter({ hasText: "第一仓库" });
+    const newWorktree = files.getByRole("button", { name: "新建 Git 工作树", exact: true });
+    await primarySpace.click();
     await trigger.click();
-    await files.getByRole("button", { name: "Git worktree", exact: true }).click();
+    await newWorktree.click();
     const worktrees = files.getByRole("region", { name: "Git worktree", exact: true });
     await expect(worktrees).toContainText(realpathSync(first));
     await stubPick(app, checkout);
     await worktrees.getByRole("button", { name: "选择空目录" }).click();
     await worktrees.getByLabel("新分支").fill("review-fixture");
     await worktrees.getByRole("button", { name: "建立 worktree" }).click();
-    await expect(files).toBeHidden();
-    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "review-fixture" })).toHaveAttribute("aria-pressed", "true");
+    await expect(primarySpace).toHaveAttribute("aria-pressed", "true");
     expect(execFileSync("git", ["-C", first, "worktree", "list", "--porcelain"], { encoding: "utf8" })).toContain("branch refs/heads/review-fixture");
     await verify(checkout, "第一 Space 的实际内容");
 
-    await page.getByTestId("homecli-space-item").filter({ hasText: "第一仓库" }).click();
+    await primarySpace.click();
     await trigger.click();
-    await files.getByRole("button", { name: "Git worktree", exact: true }).click();
-    const linked = worktrees.locator(".row").filter({ has: page.getByText(realpathSync(checkout), { exact: true }) });
-    await linked.getByRole("button", { name: "打开工作区", exact: true }).click();
-    await expect(files).toBeHidden();
-    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "review-fixture" })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "review-fixture" })).toHaveCount(1);
+    await newWorktree.click();
+    const linked = worktrees.locator(".homecli-tools-worktree").filter({ has: page.getByText(realpathSync(checkout), { exact: true }) });
+    await linked.getByRole("button", { name: "打开工作树", exact: true }).click();
+    await expect(primarySpace).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "review-fixture" })).toHaveCount(0);
+    await verify(checkout, "第一 Space 的实际内容");
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(base);
   }
 });
@@ -2732,9 +2718,13 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
     await expect(panes).toHaveCount(6);
     expect(await panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-pane-id")))).toEqual(idsBefore);
 
+    const closeReceipt = page.waitForResponse((response) => {
+      const request = response.request();
+      return response.url().endsWith("/api/v1/call") && request.method() === "POST" && request.postDataJSON()?.capability === "homecli.layout.local.close";
+    });
     await first.getByTestId("workspace-pane-close").click();
-    await expect(page.getByTestId("workspace-pane-close-dialog")).toBeVisible();
-    await page.getByRole("button", { name: "收起分栏" }).click();
+    expect(await (await closeReceipt).json()).toMatchObject({ ok: true });
+    await expect(page.getByTestId("workspace-pane-close-dialog")).toHaveCount(0);
     await expect(panes).toHaveCount(5);
     await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
 
@@ -2755,6 +2745,7 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
     await expect(reopened.getByTestId("workspace-pane")).toHaveCount(1);
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
     rmTree(outside);
   }
@@ -2818,6 +2809,7 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
     await expect(reopened.locator(`[data-pane-id="${sourceId}"]`)).toHaveAttribute("data-session-id", sessionId!);
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -2833,8 +2825,9 @@ test("homecli 关窗等分栏保存回执，再打开看到已提交布局", asy
     page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.route("**/api/v1/call", async (route) => {
-      const body = route.request().postDataJSON() as { capability?: string } | null;
+      const body = route.request().postDataJSON() as { capability?: string; input?: unknown } | null;
       if (body?.capability !== "homecli.layout.local.close") return route.continue();
+      expect(body.input).toMatchObject({ selection: { kind: "pane" }, terminate: false });
       const result = await route.fetch();
       expect(await result.json()).toMatchObject({ ok: true, data: { layout: { tabs: [] } } });
       kept.resolve();
@@ -2846,7 +2839,6 @@ test("homecli 关窗等分栏保存回执，再打开看到已提交布局", asy
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
     await page.getByTestId("workspace-pane-close").click();
-    await page.getByRole("button", { name: "收起分栏" }).click();
     await kept.promise;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
     await expect(page.waitForEvent("close", { timeout: 500 })).rejects.toThrow(/Timeout/);
@@ -2864,6 +2856,7 @@ test("homecli 关窗等分栏保存回执，再打开看到已提交布局", asy
     release.resolve();
     if (page && !page.isClosed()) await page.unrouteAll({ behavior: "wait" });
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -2906,6 +2899,7 @@ test("homecli 的启动响应丢失后，用原请求找回原终端及目标分
   } finally {
     await page?.unrouteAll({ behavior: "wait" });
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -2944,6 +2938,7 @@ test("homecli：shell 里 exit 之后，会话标记为已结束（带退出码�
     await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -2974,8 +2969,12 @@ test("homecli 变更审查（ACC-AG-10）：显示工作树差异，在行上加
     writeFileSync(path.join(vault, "审查.md"), "第一行\n第二行\n第三行\n");
     await toggleReview(); // 关闭再打开：重新读取差异
     await toggleReview();
-    await expect(page.getByTestId("review-file").filter({ hasText: "审查.md" })).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("review-file").filter({ hasText: "审查.md" }).click();
+    const review = page.getByTestId("review-panel");
+    await review.getByRole("tab", { name: "列表", exact: true }).click({ timeout: 10_000 });
+    const file = review.getByRole("button", { name: /^审查\.md(?:\s|$)/ });
+    await expect(file).toBeVisible({ timeout: 10_000 });
+    await file.click();
+    await expect(review.getByRole("heading", { name: "审查.md", exact: true })).toBeVisible();
     await expect(page.getByTestId("diff-line")).toHaveCount(3);
     await page.getByRole("button", { name: "在 审查.md 的新第 2 行添加意见" }).click();
     await page.getByTestId("review-comment-input").fill("E2EREVIEW 第二行请补充来源");
@@ -2992,6 +2991,7 @@ test("homecli 变更审查（ACC-AG-10）：显示工作树差异，在行上加
     await expect(page.getByTestId("review-send")).toBeDisabled(); // 没有待发送的了
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -3040,7 +3040,17 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
     await page.getByTestId("versioning-nav-sync").click();
     await page.getByTestId("sync-preview").click();
     await expect(page.getByTestId("sync-preview-result")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId("preview-push").filter({ hasText: "共享.md" })).toBeVisible();
+    const preview = page.getByTestId("sync-preview-result");
+    const pendingPush = preview.getByRole("tree", { name: "待推送", exact: true });
+    const shared = pendingPush.getByRole("treeitem", { name: "共享.md", exact: true });
+    await pendingPush.getByRole("treeitem", { selected: true }).press("End");
+    await expect(shared).toBeFocused();
+    await shared.scrollIntoViewIfNeeded();
+    // Pierre 在虚拟树滚动期间暂时关闭指针命中。
+    await expect(shared).toHaveCSS("pointer-events", "auto");
+    await shared.click();
+    await expect(shared).toHaveAttribute("aria-selected", "true");
+    await expect(preview.getByRole("region", { name: "差异 共享.md", exact: true })).toContainText("第0行");
     await page.getByTestId("sync-run").click();
     await expect(page.getByTestId("sync-message")).toContainText("同步完成", { timeout: 30_000 });
 
@@ -3246,31 +3256,6 @@ test("自动化规则编辑器：新建 Agent 规则（Space / CLI / 提示词 /
   }
 });
 
-async function stopAutomationFixtureCore(vault: string, runtime: string): Promise<void> {
-  const meta = path.join(vault, ".huhu", "vault.json");
-  if (!existsSync(meta)) return;
-  const { id: vaultId } = JSON.parse(readFileSync(meta, "utf8")) as { id: string };
-  const machine = machineId();
-  const runtimeDir = path.join(vault, ".huhu", "runtime", machine, "herdr");
-  if (!existsSync(runtimeDir)) return;
-  const core = new HerdrCore({ bin: HERDR, vaultId, machineId: machine, runtimeDir });
-  if (process.platform === "win32") {
-    await core.stop({ requireConfirmation: true });
-    return;
-  }
-  const endpoint = path.join(runtime, path.basename(core.endpoint));
-  if (!existsSync(endpoint)) return;
-  const client = new HerdrClient({ endpoint });
-  const deadline = AbortSignal.timeout(8_000);
-  try {
-    await client.connect(deadline);
-    expect(await client.call("server.stop", {}, deadline)).toMatchObject({ stopped: true });
-  } finally {
-    client.close();
-  }
-  await expect.poll(() => existsSync(endpoint), { timeout: 8_000 }).toBe(false);
-}
-
 test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成和结果并可定位原会话", async ({ browserName }, testInfo) => {
   void browserName;
   test.setTimeout(100_000);
@@ -3412,7 +3397,7 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
   } finally {
     const steps = [
       ["关闭 Electron", () => app?.close()],
-      ["关闭独立 Core", () => stopAutomationFixtureCore(vault, runtime)],
+      ["关闭独立 Core", () => stopVaultCore(vault, env)],
       ["关闭回环响应服务", () => responses?.close()],
       [
         "删除独立测试目录",

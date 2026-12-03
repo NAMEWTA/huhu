@@ -1,15 +1,12 @@
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdir, mkdtemp, readdir, realpath, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult } from "../../../packages/contracts/src/index.js";
-import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
-import { machineId } from "../../../packages/vault/src/vault.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
-import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { withFixtureCleanup } from "./candidate-desktop.js";
-import { isolatedRuntimeDisplayArgs, rmTree, root as desktopRoot } from "./launch.js";
+import { isolatedRuntimeDisplayArgs, rmTree, root as desktopRoot, stopVaultCore } from "./launch.js";
 
 export type Call = <T>(capability: string, input?: unknown) => Promise<T>;
 
@@ -35,24 +32,6 @@ export function caller(page: Page): Call {
 export async function pauseRules(call: Call) {
   for (const rule of await call<{ id: string; version: string; data: { enabled: boolean } }[]>("automations.list")) {
     if (rule.data.enabled) await call("automations.setEnabled", { id: rule.id, enabled: false, expectedVersion: rule.version });
-  }
-}
-
-export async function stopFixtureCore(coreBin: string, runtime: string, env: NodeJS.ProcessEnv, vaultId?: string) {
-  let endpoints: string[];
-  if (process.platform === "win32") {
-    if (!vaultId) return;
-    endpoints = [new HerdrCore({ bin: coreBin, vaultId, machineId: machineId(), runtimeDir: runtime }).endpoint];
-  } else {
-    const entries = await readdir(runtime).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") return [];
-      throw error;
-    });
-    endpoints = entries.filter((name) => /^huhu-[a-z0-9]{8}-[a-z0-9]{4}\.sock$/u.test(name)).map((name) => path.join(runtime, name));
-  }
-  for (const endpoint of endpoints) {
-    const core = fixtureCoreCli(coreBin, { ...env, HC_SESSION: "huhu", HC_SOCKET: endpoint });
-    expect(core("server", "stop").status).toBe(0);
   }
 }
 
@@ -96,7 +75,6 @@ export async function withTaskCodex(
   for (const key of ["HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SOCKET", "HC_SESSION", "HC_SCOPE", "HUHU_HOMECLI_CORE_ENDPOINT", "HUHU_HOMECLI_CORE_SESSION"]) delete env[key];
   const launchArgs = [desktopRoot, "--no-sandbox", `--user-data-dir=${userData}`, ...isolatedRuntimeDisplayArgs(env)];
   let app: ElectronApplication | undefined;
-  let vaultId: string | undefined;
   try {
     await mkdir(runtime, { mode: 0o700 });
     for (const directory of [home, interactiveHome, vault, userData, gate]) await mkdir(directory, { mode: 0o700 });
@@ -108,7 +86,6 @@ export async function withTaskCodex(
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
-    ({ id: vaultId } = await call<{ id: string }>("vault.info"));
     await pauseRules(call);
     const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
     await call("homecli.runtime.settings.update", {
@@ -120,7 +97,7 @@ export async function withTaskCodex(
   } finally {
     await withFixtureCleanup(async () => {}, [
       ["关闭桌面", () => app?.close()],
-      ["关闭隔离 Core", () => stopFixtureCore(coreBin, runtime, env, vaultId)],
+      ["关闭隔离 Core", () => stopVaultCore(vault, env)],
       ["关闭回环模型", () => responses?.close()],
       ["清理受控资料目录", () => rmTree(root)],
     ]);

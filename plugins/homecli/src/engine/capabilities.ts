@@ -363,7 +363,7 @@ export const mainAgentDescriptors = {
     title: "中断 Agent 会话",
     description: "中断仍绑定到原进程的会话。",
     ...durableExternal,
-    input: Id.extend(SessionSelection.shape),
+    input: Id.extend({ ...SessionSelection.shape, controlId: z.string().uuid().optional() }),
     output: Ok,
   }),
   sessionsKill: defineCapabilityDescriptor({

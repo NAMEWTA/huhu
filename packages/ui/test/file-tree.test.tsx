@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ChangeFileTree } from "../src/components/ChangeFileTree.js";
+import { DirectoryFileTree } from "../src/components/DirectoryFileTree.js";
+import { FileTree } from "../src/components/FileTree.js";
+import { createFileTreeDirectories, type FileTreeEntry, type FileTreePage } from "../src/components/file-tree-directory.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(280);
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  await act(() => root.unmount());
+  host.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const folder = { path: "src", kind: "directory" } as const;
+const file = (path: string) => ({ path, kind: "file" }) as const;
+const rows = () => Array.from(host.querySelector("file-tree-container")?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="treeitem"]') ?? []);
+const row = (path: string) => rows().find((element) => element.dataset.itemPath === path)!;
+const key = async (element: HTMLElement, name: string) => act(() => void element.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, composed: true, cancelable: true })));
+
+function deferredPage() {
+  let resolve!: (page: FileTreePage) => void;
+  const promise = new Promise<FileTreePage>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+test("路径树目录优先，支持方向键、Enter、展开和受控选中", async () => {
+  const entries: FileTreeEntry[] = [file("aaa.md"), file("src/main.ts"), folder];
+  const opened = vi.fn();
+  function Harness() {
+    const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+    const [selected, setSelected] = useState<string>();
+    return (
+      <FileTree
+        label="测试文件"
+        entries={entries}
+        selected={selected}
+        expanded={expanded}
+        onToggle={(path, open) => {
+          opened(path, open);
+          setExpanded(new Set(open ? [path] : []));
+        }}
+        onSelect={setSelected}
+      />
+    );
+  }
+  await act(async () => root.render(<Harness />));
+  await vi.waitFor(() => expect(rows().map((entry) => entry.dataset.itemPath)).toEqual(["src/", "aaa.md"]));
+  await vi.waitFor(() => expect(row("src/").querySelector("[data-huhu-folder-icon] use")?.getAttribute("href")).toBe("#huhu-tree-folder"));
+  expect(rows().filter((entry) => entry.tabIndex === 0)).toHaveLength(1);
+  await act(() => row("src/").focus());
+  await key(row("src/"), "ArrowRight");
+  expect(opened).toHaveBeenLastCalledWith("src", true);
+  await vi.waitFor(() => expect(row("src/").getAttribute("aria-expanded")).toBe("true"));
+  await vi.waitFor(() => expect(row("src/").querySelector("[data-huhu-folder-icon] use")?.getAttribute("href")).toBe("#huhu-tree-folder-open"));
+  await key(row("src/"), "ArrowRight");
+  await vi.waitFor(() => expect(row("src/main.ts").tabIndex).toBe(0));
+  await key(row("src/main.ts"), "Enter");
+  await vi.waitFor(() => expect(row("src/main.ts").getAttribute("aria-selected")).toBe("true"));
+  await key(row("src/main.ts"), "ArrowLeft");
+  await vi.waitFor(() => expect(row("src/").tabIndex).toBe(0));
+  await key(row("src/"), "ArrowLeft");
+  expect(opened).toHaveBeenLastCalledWith("src", false);
+  await vi.waitFor(() => expect(row("src/main.ts")).toBeUndefined());
+  expect(row("aaa.md")).toBeDefined();
+});
+
+test("远端树只读取已展开的目录，加载新页后保留原来的文件和兄弟目录", async () => {
+  const page2 = deferredPage();
+  const load = vi.fn(async (path: string, cursor: string | undefined): Promise<FileTreePage> => {
+    if (!path) return { entries: [folder, { path: "other", kind: "directory" }] };
+    if (cursor) return page2.promise;
+    return { entries: [file("src/main.ts")], nextCursor: "next" };
+  });
+  function Harness() {
+    const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+    return <DirectoryFileTree label="远端文件" expanded={expanded} onExpanded={setExpanded} loadPage={load} />;
+  }
+  await act(async () => root.render(<Harness />));
+  await vi.waitFor(() => expect(row("src/")).toBeDefined());
+  expect(load.mock.calls.map(([path]) => path)).toEqual([""]);
+  await act(async () => row("src/").click());
+  await vi.waitFor(() => expect(row("src/main.ts")).toBeDefined());
+  expect(load.mock.calls.map(([path]) => path)).toEqual(["", "src"]);
+  const more = Array.from(host.querySelectorAll("button")).find((button) => button.textContent === "加载 src 的下一页")!;
+  await act(async () => more.click());
+  expect(row("src/main.ts")).toBeDefined();
+  expect(more.disabled).toBe(true);
+  await act(async () => page2.resolve({ entries: [file("src/next.md")] }));
+  await vi.waitFor(() => expect(row("src/next.md")).toBeDefined());
+  expect(row("src/main.ts")).toBeDefined();
+  expect(row("other/")).toBeDefined();
+  expect(load.mock.calls).toEqual([
+    ["", undefined, expect.any(AbortSignal)],
+    ["src", undefined, expect.any(AbortSignal)],
+    ["src", "next", expect.any(AbortSignal)],
+  ]);
+});
+
+test("变更树切成完整路径列表时保留重命名状态与当前文件", async () => {
+  const change = { id: "renamed", path: "src/next.ts", oldPath: "src/old.ts", status: "renamed" };
+  await act(async () => root.render(<ChangeFileTree files={[change]} selected={change.id} />));
+  await vi.waitFor(() => expect(row(change.path)?.title).toBe("src/old.ts → src/next.ts"));
+  expect(row(change.path).getAttribute("aria-selected")).toBe("true");
+  const mode = (name: string) => Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((button) => button.textContent?.trim() === name)!;
+  await act(async () => mode("列表").click());
+  const selected = host.querySelector('button[aria-pressed="true"]');
+  expect(selected?.textContent).toContain("src/old.ts → src/next.ts");
+  expect(selected?.querySelector('[data-file-icon="code"]')).not.toBeNull();
+  expect(selected?.querySelector('[aria-label="已重命名"]')?.textContent).toBe("R");
+  await act(async () => mode("树形").click());
+  expect(row(change.path).getAttribute("aria-selected")).toBe("true");
+});
+
+test("目录分页保留已读条目，限制同目录并发并处理失败后的重试", async () => {
+  const listings = createFileTreeDirectories();
+  const load = vi
+    .fn<(path: string, cursor: string | undefined, signal: AbortSignal) => Promise<FileTreePage>>()
+    .mockResolvedValueOnce({ entries: [file("src/first.md")], nextCursor: "page2" })
+    .mockRejectedValueOnce(new Error("权限不足"))
+    .mockResolvedValueOnce({ entries: [file("src/first.md"), file("src/second.txt")], nextCursor: "page2" });
+  await listings.read("src", load, "open");
+  await Promise.all([listings.read("src", load, "more"), listings.read("src", load, "more")]);
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(listings.getSnapshot().get("src")).toEqual({ page: { entries: [file("src/first.md")], nextCursor: "page2" }, pending: false, error: "权限不足" });
+  await listings.read("src", load, "more");
+  expect(listings.getSnapshot().get("src")).toEqual({ page: { entries: [file("src/first.md"), file("src/second.txt")], nextCursor: undefined, truncated: true }, pending: false });
+});
+
+test("刷新或换来源后，迟到的目录结果不会覆盖当前内容", async () => {
+  const listings = createFileTreeDirectories();
+  const first = deferredPage();
+  const old = listings.read("", () => first.promise, "open");
+  await listings.read("", async () => ({ entries: [file("fresh.md")] }), "refresh");
+  first.resolve({ entries: [file("old.md")] });
+  await old;
+  expect(listings.getSnapshot().get("")?.page?.entries).toEqual([file("fresh.md")]);
+
+  const second = deferredPage();
+  const pending = listings.read("src", () => second.promise, "open");
+  listings.abort();
+  second.resolve({ entries: [file("src/old.md")] });
+  await pending;
+  expect(listings.getSnapshot().get("src")).toBeUndefined();
+});
