@@ -103,7 +103,9 @@ try {
     await delay(1_000);
     const sample = residentTree(rootPid, enginePid);
     assert(sample.processes.some(({ role }) => role === "engine"));
-    samples.push({ pssKiB: sample.pssKiB, engineKiB: sample.processes.find(({ role }) => role === "engine").pssKiB });
+    const roles = {};
+    for (const { role, pssKiB } of sample.processes) roles[role] = (roles[role] ?? 0) + pssKiB;
+    samples.push({ pssKiB: sample.pssKiB, engineKiB: roles.engine, roles });
   }
   sampling = false;
   await peak;
