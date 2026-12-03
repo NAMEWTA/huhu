@@ -52,3 +52,5 @@ T7.2、W8.2/W8.3 与 native 的独立启动也曾使用旧 Core 清理路径或�
 工作范围内的改动已交回，候选运行待 Lead 验收。本轮没有新建终端、后台任务或 worktree。
 
 ## Lead 验收
+
+2026-12-04 Lead：本回执交回的验收用例与夹具改动已并入候选 6 修复（`3b6f4811`），对应模式在阶段一候选 7（`9b593014`）与阶段二候选 `7ce75818` 的包内验收中通过（`rule` 复跑 3/3）。清单改为 `done`，worker 已回收。[阶段二汇总](/home/wta/projects/huhu/temp/dev/2026-12-02-tasks-motion-efficiency-program/runs/s1/cand-s2b/summary.txt)

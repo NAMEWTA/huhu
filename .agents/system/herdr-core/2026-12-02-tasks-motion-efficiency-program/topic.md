@@ -28,3 +28,7 @@
 - 重启前本机负载 160–218：本任务 W 与 huhu-s1 的 E2E 每次启动临时 Vault 都留下一个私有 `herdr-core serve`，累计 265 个，Lead 已按工作目录与已删除的临时 Vault 结束它们。`tests/e2e/helpers/launch.ts` 新增 `stopVaultProcesses` 在用例关闭时结束仍带该临时 Vault 的进程。
 - t29m 未交回执；其改动（packaged、git、external-agent、dashboard、smoke-cli、versioning 单测）由 Lead 审查接收，删除 versioning 单测中的调查探针与人为延迟，按调用归属 Git 命令的改法保留，定向单测 5/5 通过。
 - t295–t298（阶段二）与 t29k 已交回执，由 Lead 统一验收，结论写入各业务验收报告。
+
+## 2026-12-04 阶段一、二收口
+
+阶段一签收于 `9eb5a629`（X3），阶段二签收于 `28ea5c80`（X4）。本主题全部 worker 已结束并从 Core 移除。`t29m` 没有交回报告，其打包验收用例改动由 Lead 在 `3b6f4811` 重做并在两轮候选中通过，清单保留 `blocked` 作为历史状态。阶段三另开主题。
