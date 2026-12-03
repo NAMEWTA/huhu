@@ -131,8 +131,11 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
   for (const relative of ["nested", "empty", "blocked", ".hidden"]) server.fs.dirs.add(`/home/test/${relative}`);
   for (const [name] of fixtures) server.fs.files.set(`/home/test/nested/${name}`, Buffer.from(name));
   const { page, close } = await openApp();
+  const preferenceKey = "huhu.ssh.device-preferences.v1";
+  let previousPreferences: string | null | undefined;
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    previousPreferences = await page.evaluate((key) => localStorage.getItem(key), preferenceKey);
     await desktopCall(page, "ssh.hosts.configure", {
       name: "文件树回环",
       host: "127.0.0.1",
@@ -179,6 +182,16 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
     }
     await expect(table.getByRole("button", { name: ".gitignore", exact: true })).toHaveCount(0);
   } finally {
+    if (previousPreferences !== undefined)
+      await page
+        .evaluate(
+          ({ key, saved }) => {
+            if (saved === null) localStorage.removeItem(key);
+            else localStorage.setItem(key, saved);
+          },
+          { key: preferenceKey, saved: previousPreferences },
+        )
+        .catch(() => undefined);
     await close();
     await server.close();
   }
