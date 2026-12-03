@@ -49,7 +49,7 @@ for (const f of files.filter((x) => /\.tsx?$/.test(x) && !x.endsWith(".d.ts") &&
   walk(sf);
 }
 for (const [c, owners] of defined) {
-  const cssOwners = [...owners].map(norm);
+  const cssOwners = [...owners];
   if (cssOwners.includes("ui") || exceptions.has(c)) continue;
   const u = [...(users.get(c) ?? [])].filter((x) => x !== "ui");
   const foreign = u.filter((x) => !cssOwners.includes(x));
