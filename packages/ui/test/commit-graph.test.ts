@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, test } from "vitest";
+import { buildPatchRows } from "../src/components/ReviewDiff.js";
 import { commitSelection, graphRefs, graphRows } from "../src/components/commit-graph-model.js";
 import { gitHistoryEnvironment, historyCounts, readGitHistory } from "../src/git-history/read.js";
 
@@ -123,4 +124,19 @@ describe("真实 Git 提交图谱", () => {
       close();
     }
   });
+});
+
+test("工作树补丁保留 Git 的增删行、不同 hunk 的原始行号和仅文件末尾换行的变化", () => {
+  const patch = ["diff --git a/file.md b/file.md", "--- a/file.md", "+++ b/file.md", "@@ -2,2 +2,3 @@", " same", "-old", "+new", "+extra", "@@ -18 +19 @@", "-last", "\\ No newline at end of file", "+last", ""].join("\n");
+  const { split, unified, added, removed } = buildPatchRows(patch);
+  expect([added, removed]).toEqual([3, 2]);
+  expect(unified).toEqual([
+    { kind: "same", left: 2, right: 2, text: "same" },
+    { kind: "remove", left: 3, text: "old" },
+    { kind: "add", right: 3, text: "new" },
+    { kind: "add", right: 4, text: "extra" },
+    { kind: "remove", left: 18, text: "last" },
+    { kind: "add", right: 19, text: "last" },
+  ]);
+  expect(split.at(-1)).toEqual({ kind: "change", left: 18, right: 19, old: "last", new: "last" });
 });

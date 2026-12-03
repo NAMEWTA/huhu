@@ -1,7 +1,8 @@
-import { Badge, Banner, Button, ChangeFileTree, CommitGraph, GitFileComparison, Segmented, type LoadGitHistory } from "@huhu/ui";
+import "./sync-page.css";
+import { Badge, Banner, Button, ChangeFileTree, CommitGraph, GitFileComparison, Segmented, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
 import type { GitHistoryResponse } from "@huhu/ui/git-history";
 import { useCapability, useEngine } from "@huhu/workbench";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
 import type { SyncPreview } from "../../engine/sync.js";
@@ -9,7 +10,7 @@ import type { Cfg, SyncStatus } from "./types.js";
 
 type Group = "push" | "pull" | "skip" | "conflict";
 type SyncSelection = { group: Group; paths: Partial<Record<Group, string>> };
-type SyncView = SyncSelection & { preview: SyncPreview | null; busy: boolean; msg: { tone: "ok" | "error"; text: string } | null };
+type SyncView = SyncSelection & { graph?: CommitGraphSelection; preview: SyncPreview | null; busy: boolean; msg: { tone: "ok" | "error"; text: string } | null };
 
 interface RunResult {
   pulled: boolean;
@@ -94,9 +95,14 @@ function SyncActions({
 }) {
   const engine = useEngine();
   const [graphOpen, setGraphOpen] = useState(false);
+  const graphTrigger = useRef<HTMLButtonElement>(null);
+  function closeGraph() {
+    setGraphOpen(false);
+    requestAnimationFrame(() => graphTrigger.current?.focus({ preventScroll: true }));
+  }
   const loadGraph = useCallback<LoadGitHistory>((request, signal) => engine.call("git.history", { request }, { signal }), [engine]);
   const call = useCall();
-  const { busy, msg, preview, group, paths } = useSyncExternalStore(view.subscribe, view.getSnapshot, view.getSnapshot);
+  const { busy, msg, preview, group, paths, graph } = useSyncExternalStore(view.subscribe, view.getSnapshot, view.getSnapshot);
   const conflictCount = status.name === "conflict" ? status.detail.split("、").filter(Boolean).length : 0;
 
   async function doPreview() {
@@ -117,90 +123,94 @@ function SyncActions({
   }
 
   return (
-    <div data-testid="sync-page">
-      <h1>
-        {t.nav.sync}{" "}
-        <span data-testid="sync-state">
-          <Badge tone={status.name === "idle" ? "success" : status.name === "conflict" || status.name === "auth-failed" ? "danger" : "neutral"}>{t.sync.state[status.name] ?? status.name}</Badge>
-        </span>
-      </h1>
+    <div data-testid="sync-page" className="hu-sync-page">
+      {graphOpen ? <CommitGraph root={root} source="Vault 同步对比" returnLabel="返回同步对比" load={loadGraph} selection={graph} onSelectionChange={(selection) => view.update({ graph: selection })} onClose={closeGraph} /> : null}
+      <div hidden={graphOpen}>
+        <h1>
+          {t.nav.sync}{" "}
+          <span data-testid="sync-state">
+            <Badge tone={status.name === "idle" ? "success" : status.name === "conflict" || status.name === "auth-failed" ? "danger" : "neutral"}>{t.sync.state[status.name] ?? status.name}</Badge>
+          </span>
+        </h1>
 
-      {status.name === "conflict" ? (
-        <Banner
-          tone="danger"
-          action={
-            <Button variant="primary" onClick={onResolve} data-testid="sync-resolve">
-              {t.sync.resolveNow}
-            </Button>
-          }
-        >
-          <span data-testid="sync-conflict-banner">{t.sync.conflictBanner(conflictCount)}</span>
-        </Banner>
-      ) : null}
-      {status.name === "auth-failed" ? (
-        <Banner
-          tone="danger"
-          action={
-            <Button onClick={onOpenSettings} data-testid="sync-reconfigure">
-              {t.sync.reconfigure}
-            </Button>
-          }
-        >
-          <span data-testid="sync-auth-failed">{t.sync.authFailed}</span>
-        </Banner>
-      ) : null}
-      {status.name === "offline" ? (
-        <Banner tone="warning">
-          <span data-testid="sync-offline">{t.sync.offline}</span>
-        </Banner>
-      ) : null}
+        {status.name === "conflict" ? (
+          <Banner
+            tone="danger"
+            action={
+              <Button variant="primary" onClick={onResolve} data-testid="sync-resolve">
+                {t.sync.resolveNow}
+              </Button>
+            }
+          >
+            <span data-testid="sync-conflict-banner">{t.sync.conflictBanner(conflictCount)}</span>
+          </Banner>
+        ) : null}
+        {status.name === "auth-failed" ? (
+          <Banner
+            tone="danger"
+            action={
+              <Button onClick={onOpenSettings} data-testid="sync-reconfigure">
+                {t.sync.reconfigure}
+              </Button>
+            }
+          >
+            <span data-testid="sync-auth-failed">{t.sync.authFailed}</span>
+          </Banner>
+        ) : null}
+        {status.name === "offline" ? (
+          <Banner tone="warning">
+            <span data-testid="sync-offline">{t.sync.offline}</span>
+          </Banner>
+        ) : null}
 
-      <div className="hu-row" role="group" aria-label={t.nav.sync}>
-        <Button disabled={!configured || busy} onClick={() => void doPreview()} data-testid="sync-preview">
-          {t.sync.preview}
-        </Button>
-        <Button disabled={!configured || busy} onClick={() => void doRun("pull")} data-testid="sync-pull">
-          {t.sync.pull}
-        </Button>
-        <Button disabled={!configured || busy} onClick={() => void doRun("push")} data-testid="sync-push">
-          {t.sync.push}
-        </Button>
-        <Button variant="primary" disabled={!configured || busy} onClick={() => void doRun("sync")} data-testid="sync-run">
-          {t.sync.run}
-        </Button>
-        {!configured ? (
-          <>
-            <span>{t.sync.needRemote}</span>
-            <Button variant="ghost" onClick={onOpenSettings} data-testid="sync-open-settings">
-              {t.sync.settings}
-            </Button>
-          </>
+        <div className="hu-row" role="group" aria-label={t.nav.sync}>
+          <Button disabled={!configured || busy} onClick={() => void doPreview()} data-testid="sync-preview">
+            {t.sync.preview}
+          </Button>
+          <Button disabled={!configured || busy} onClick={() => void doRun("pull")} data-testid="sync-pull">
+            {t.sync.pull}
+          </Button>
+          <Button disabled={!configured || busy} onClick={() => void doRun("push")} data-testid="sync-push">
+            {t.sync.push}
+          </Button>
+          <Button variant="primary" disabled={!configured || busy} onClick={() => void doRun("sync")} data-testid="sync-run">
+            {t.sync.run}
+          </Button>
+          {!configured ? (
+            <>
+              <span>{t.sync.needRemote}</span>
+              <Button variant="ghost" onClick={onOpenSettings} data-testid="sync-open-settings">
+                {t.sync.settings}
+              </Button>
+            </>
+          ) : null}
+        </div>
+
+        {msg ? (
+          <div role={msg.tone === "error" ? "alert" : "status"} className={msg.tone === "error" ? "hu-overdue" : undefined} data-testid="sync-message">
+            {msg.text}
+          </div>
+        ) : null}
+
+        <div className="hu-row">
+          <code title={root}>{root}</code>
+          {configured ? <span>origin/{branch}</span> : <span>未配置远端引用</span>}
+          <Button ref={graphTrigger} onClick={() => setGraphOpen(true)}>
+            打开图谱
+          </Button>
+        </div>
+        {preview ? (
+          <SyncComparisonView
+            preview={preview}
+            group={group}
+            selectedPath={paths[group]}
+            conflictCount={conflictCount}
+            onGroup={(next) => view.update({ group: next })}
+            onPath={(path) => view.update({ paths: { ...view.getSnapshot().paths, [group]: path } })}
+            onResolve={onResolve}
+          />
         ) : null}
       </div>
-
-      {msg ? (
-        <div role={msg.tone === "error" ? "alert" : "status"} className={msg.tone === "error" ? "hu-overdue" : undefined} data-testid="sync-message">
-          {msg.text}
-        </div>
-      ) : null}
-
-      <div className="hu-row">
-        <code title={root}>{root}</code>
-        {configured ? <span>origin/{branch}</span> : <span>未配置远端引用</span>}
-        <Button onClick={() => setGraphOpen(true)}>打开图谱</Button>
-      </div>
-      {preview ? (
-        <SyncComparisonView
-          preview={preview}
-          group={group}
-          selectedPath={paths[group]}
-          conflictCount={conflictCount}
-          onGroup={(next) => view.update({ group: next })}
-          onPath={(path) => view.update({ paths: { ...view.getSnapshot().paths, [group]: path } })}
-          onResolve={onResolve}
-        />
-      ) : null}
-      {graphOpen ? <CommitGraph root={root} source="Vault 同步对比" returnLabel="返回同步对比" load={loadGraph} onClose={() => setGraphOpen(false)} /> : null}
     </div>
   );
 }

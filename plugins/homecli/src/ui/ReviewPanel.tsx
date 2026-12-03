@@ -212,7 +212,6 @@ export function ReviewPanel({
                 detail: entry.binary ? "二进制" : `+${entry.additions} −${entry.deletions}`,
               }))}
               selected={file?.path}
-              itemTestId="review-file"
               onSelect={(path) => {
                 setSel(path);
                 setDraft(null);

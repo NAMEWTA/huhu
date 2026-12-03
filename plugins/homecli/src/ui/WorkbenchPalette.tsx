@@ -88,6 +88,7 @@ export function WorkbenchPalette({ mode, actions, onClose }: { mode: "commands" 
 export function WorkbenchAuxiliary({
   title,
   panelLabel,
+  hidden = false,
   onClose,
   onEscape = onClose,
   actions,
@@ -97,6 +98,7 @@ export function WorkbenchAuxiliary({
 }: {
   title: string;
   panelLabel?: string | undefined;
+  hidden?: boolean;
   onClose(): void;
   onEscape?: (() => void) | undefined;
   actions?: ReactNode;
@@ -124,6 +126,7 @@ export function WorkbenchAuxiliary({
     <aside
       ref={panel}
       tabIndex={-1}
+      hidden={hidden}
       className="homecli-workbench-auxiliary"
       aria-label={title}
       onKeyDown={(event) => {

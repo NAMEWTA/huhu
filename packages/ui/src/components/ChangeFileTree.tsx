@@ -32,12 +32,14 @@ export function ChangeFileTree({
   itemTestId,
   initialView = "tree",
   renderAction,
+  actions,
 }: {
   files: readonly ChangeFile[];
   onSelect?(id: string): void;
   selected?: string | null | undefined;
   title?: string;
-  empty?: string;
+  empty?: string | null;
+  actions?: ReactNode;
   itemTestId?: string | undefined;
   initialView?: "tree" | "list";
   renderAction?: (file: ChangeFile) => ReactNode;
@@ -69,6 +71,7 @@ export function ChangeFileTree({
         <strong>{title}</strong>
         <Badge>{files.length}</Badge>
         {files.length > 0 && <Segmented<"tree" | "list"> label="文件显示方式" value={view} options={changeViews} onChange={setView} />}
+        {actions}
       </div>
       {files.length ? (
         <>
@@ -109,7 +112,7 @@ export function ChangeFileTree({
           ) : null}
         </>
       ) : (
-        <p className="muted small">{empty}</p>
+        empty && <p className="muted small">{empty}</p>
       )}
     </section>
   );
