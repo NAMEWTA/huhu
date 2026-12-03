@@ -99,6 +99,15 @@ test("空标题与超长标题不能发送，并给出原因；发送按钮同�
   expect(host.querySelector('[role="alert"]')).toBeNull();
 });
 
+test("目标按钮显示分类本身的名字，可访问名称与提示保留完整路径", async () => {
+  const nested = { ...folder, id: "site", parentId: "work", name: "网站改版", path: ["工作", "网站改版"] };
+  await act(async () => root.render(<Harness defaultTarget="site" folders={[folder, nested]} />));
+  const target = host.querySelector<HTMLButtonElement>('[data-testid="task-quick-target"]')!;
+  expect(target.textContent).toBe("网站改版");
+  expect(target.getAttribute("aria-label")).toBe("添加到 工作 / 网站改版，点击更换");
+  expect(target.title).toBe("工作 / 网站改版");
+});
+
 test("成功创建：带上目标分类与去空格标题，清空输入并通知调用方", async () => {
   const created = makeTask("new", { title: "写周报" });
   fixture.call.mockResolvedValue(created);

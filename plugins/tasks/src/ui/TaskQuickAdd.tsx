@@ -120,7 +120,10 @@ export function TaskQuickAdd({
   const dueId = useId();
   const problem = draft.length > 0 ? titleProblem(draft) : null;
   const target = folders.find(({ id }) => id === folderId);
-  const targetName = folderId === null ? t.folderRoot : (target?.path.join(" / ") ?? t.folderMissing);
+  // The button shows the folder's own name, as a narrow bar would cut a full path down to its first segment; the
+  // accessible name and tooltip keep the whole path so folders with the same name stay distinguishable.
+  const targetName = folderId === null ? t.folderRoot : (target?.name ?? t.folderMissing);
+  const targetPath = folderId === null ? t.folderRoot : (target?.path.join(" / ") ?? t.folderMissing);
 
   return (
     <div className="tasks-entry">
@@ -148,7 +151,7 @@ export function TaskQuickAdd({
           }}
         />
         <IconButton icon={SlidersHorizontal} label={t.quick.detailed} aria-haspopup="dialog" disabled={readOnly} data-testid="task-new" onClick={onDetailed} />
-        <Button className="tasks-quick-target" icon={Folder} disabled={readOnly} aria-haspopup="dialog" aria-label={t.quick.target(targetName)} data-testid="task-quick-target" onClick={() => setChoosing(true)}>
+        <Button className="tasks-quick-target" icon={Folder} disabled={readOnly} aria-haspopup="dialog" aria-label={t.quick.target(targetPath)} title={targetPath} data-testid="task-quick-target" onClick={() => setChoosing(true)}>
           <span className="tasks-truncate">{targetName}</span>
         </Button>
         <button type="submit" className="tasks-quick-send" aria-label={t.quick.send} disabled={readOnly || sending || titleProblem(draft) !== null} data-testid="task-quick-send">
