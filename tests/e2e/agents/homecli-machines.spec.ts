@@ -74,8 +74,10 @@ test("homecli 停用 SSH 后添加 HC machine 并在断线后重挂原终端", a
     await page.getByRole("button", { name: "homecli" }).first().click();
     await page.getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
-    const local = dialog.getByTestId("homecli-machine-entry").filter({ has: dialog.locator("summary", { hasText: "本机" }) });
-    await local.locator("summary").click();
+    const local = dialog.locator('[data-machine-id="local"]');
+    const localSummary = local.locator("summary");
+    await expect(localSummary).toContainText("本机");
+    await localSummary.click();
     await expect(local.getByText(/HC 0\.1\.22/)).toBeVisible();
     await dialog.getByRole("button", { name: "添加 HC 机器" }).click();
     await dialog.getByLabel("连接方式").selectOption("via");
@@ -194,7 +196,7 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
     expect(core.runGit("host-box", ["diff", "--cached", "--name-only"]).trim()).toBe("staged.txt");
     expect(core.runGit("host-lab", ["log", "-1", "--format=%s"]).trim()).toBe("initial");
     await workbench.getByTestId("homecli-space-item").filter({ hasText: "box" }).click({ button: "right" });
-    await page.getByRole("button", { name: "新建 Worktree", exact: true }).click();
+    await page.getByRole("menu", { name: "box 的 Space 操作" }).getByRole("menuitem", { name: "新建 Git 工作树…", exact: true }).click();
     const worktree = page.getByRole("region", { name: "Git worktree" }).locator(".homecli-tools-worktree").filter({ hasText: "/srv/linked" });
     await worktree.getByRole("button", { name: "移除…" }).click();
     const removal = page.getByRole("dialog", { name: "移除 worktree？" });

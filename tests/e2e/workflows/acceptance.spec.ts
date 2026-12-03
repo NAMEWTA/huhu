@@ -2390,12 +2390,12 @@ test("homecli：Space 可以编辑（改名）与删除（只删配置，不动�
   writeFileSync(path.join(dir, "keep.txt"), "x");
   const { page, close } = await openApp();
   try {
-    async function openEditor(name: string) {
+    async function openSpaceMenu(name: string) {
       const space = page.getByRole("button", { name, exact: true });
       const row = page.getByRole("listitem").filter({ has: space });
       await expect(space).toHaveAttribute("aria-pressed", "true");
-      await row.getByRole("button", { name: `${name} 的操作`, exact: true }).click();
-      await page.getByTestId("space-edit").click();
+      await row.getByRole("button", { name: `${name} 的 Space 操作`, exact: true }).click();
+      return page.getByRole("menu", { name: `${name} 的 Space 操作`, exact: true });
     }
 
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -2405,13 +2405,12 @@ test("homecli：Space 可以编辑（改名）与删除（只删配置，不动�
     await page.getByLabel("工作目录").fill(dir);
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "旧名字" })).toBeVisible();
-    await openEditor("旧名字");
+    await (await openSpaceMenu("旧名字")).getByRole("menuitem", { name: "编辑名称与目录…" }).click();
     await page.getByLabel("Space 名称").fill("新名字");
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "新名字" })).toBeVisible();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "旧名字" })).toHaveCount(0);
-    await openEditor("新名字");
-    await page.getByTestId("space-delete").click();
+    await (await openSpaceMenu("新名字")).getByRole("menuitem", { name: "删除 Space 配置…" }).click();
     await page.getByTestId("space-delete-confirm").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "新名字" })).toHaveCount(0);
     expect(readFileSync(path.join(dir, "keep.txt"), "utf8")).toBe("x");

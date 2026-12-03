@@ -739,13 +739,15 @@ test.describe("#19 homecli", () => {
       } else if (state === "gate-offline") {
         await confirm(button(spaces(page), "edge-pi"));
       } else {
-        await button(home(page), /^(HC 机器|添加机器)$/)
-          .first()
-          .click();
-        const machines = dialog(page, "HC 机器");
+        await button(home(page), "机器管理").click();
+        const machines = dialog(page, "机器管理");
         await confirm(machines);
-        if (state === "machine-add") await confirm(machines.getByLabel("连接方式"));
-        else await expect(machines.getByRole("row").filter({ hasText: "edge-pi" })).toContainText("离线");
+        if (state === "machine-add") {
+          await button(machines, "添加 HC 机器").click();
+          await confirm(machines.getByLabel("连接方式"));
+        } else {
+          await expect(machines.getByTestId("homecli-machine-entry").filter({ hasText: "edge-pi" }).locator("summary")).toContainText("离线");
+        }
       }
     });
   }
@@ -773,7 +775,7 @@ test.describe("#19 homecli", () => {
       } else if (state === "worktree") {
         const item = home(page).getByTestId("homecli-space-item").filter({ hasText: "项目 box" });
         await item.click({ button: "right" });
-        await button(page, "新建 Worktree").click();
+        await page.getByRole("menu", { name: "项目 box 的 Space 操作" }).getByRole("menuitem", { name: "新建 Git 工作树…" }).click();
         await confirm(page.getByRole("complementary", { name: "工作区文件" }));
         await confirm(page.getByLabel(/新分支|分支名称/));
       } else if (state === "files" || state === "changes" || state === "changes-confirm") {
