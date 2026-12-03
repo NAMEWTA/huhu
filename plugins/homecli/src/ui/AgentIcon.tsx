@@ -7,7 +7,8 @@ const icons = {
 };
 
 export function AgentIcon({ id, size = 16, name }: { id: string; size?: number; name?: string }) {
-  const normalized = id === "claude-code" ? "claude" : id === "antigravity" ? "agy" : /^(bash|zsh|fish|sh|pwsh|powershell|cmd)$/.test(id) ? "shell" : id;
+  const provider = id.trim().toLowerCase();
+  const normalized = provider === "claude-code" ? "claude" : provider === "antigravity" ? "agy" : /^(bash|zsh|fish|sh|pwsh|powershell|cmd)$/.test(provider) ? "shell" : provider;
   const src = Object.hasOwn(icons, normalized) ? icons[normalized as keyof typeof icons] : undefined;
   if (src) return <img src={src} alt="" width={size} height={size} className="homecli-icon" data-provider-icon={normalized} />;
   return (

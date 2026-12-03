@@ -36,6 +36,7 @@ type Bindings = {
 
 export function SpaceActionsMenu({
   space,
+  remote,
   machine,
   localHcVersion,
   writable,
@@ -46,6 +47,7 @@ export function SpaceActionsMenu({
   row,
 }: {
   space: Space;
+  remote: boolean;
   machine?: MachineStatus | undefined;
   localHcVersion?: string | null | undefined;
   writable: boolean;
@@ -61,9 +63,9 @@ export function SpaceActionsMenu({
   const trigger = useRef<HTMLButtonElement>(null);
   const afterClose = useRef<(() => void) | null>(null);
   const label = `${space.name} 的 Space 操作`;
-  const local = space.machineId === "local";
-  const online = local || machine?.state === "connected";
-  const reason = !writable ? "当前 Vault 为只读" : !online ? (machine?.why ?? "目标机未连接") : undefined;
+  const targetMachine = remote && machine?.id === space.machineId ? machine : undefined;
+  const online = !remote || targetMachine?.state === "connected";
+  const reason = !writable ? "当前 Vault 为只读" : !online ? (targetMachine?.why ?? "目标机未连接") : undefined;
   const actionable = !reason;
   const buttons = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)')];
   function show(element: HTMLButtonElement, point?: { x: number; y: number }) {
@@ -85,12 +87,13 @@ export function SpaceActionsMenu({
     event.preventDefault();
     show(event.currentTarget);
   }
-  const Device = local ? Monitor : Server;
-  const machineName = local ? "本机" : (machine?.name ?? "目标机器待绑定");
-  const version = local ? localHcVersion : machine?.version;
+  const Device = remote ? Server : Monitor;
+  const machineId = remote ? space.machineId : "local";
+  const machineName = remote ? (targetMachine?.name ?? "目标机器待绑定") : "本机";
+  const version = remote ? targetMachine?.version : localHcVersion;
   const machineDetail = `机器管理 · ${version ? `HC ${version}` : "HC 版本待核对"}`;
   const menuTarget = (status: ReactNode) => (
-    <Button role="menuitem" tabIndex={-1} icon={Device} variant="ghost" className="homecli-space-menu-machine" aria-label={`管理机器 ${machineName}`} onClick={() => run(() => actions.manage(space.machineId, invoker.current))}>
+    <Button role="menuitem" tabIndex={-1} icon={Device} variant="ghost" className="homecli-space-menu-machine" aria-label={`管理机器 ${machineName}`} onClick={() => run(() => actions.manage(machineId, invoker.current))}>
       <span>
         <strong>{machineName}</strong>
         {status}
@@ -177,7 +180,7 @@ export function SpaceActionsMenu({
           </Button>
           <hr />
           <div className="homecli-space-menu-scope">
-            {canMaintain && (local || machine?.id === space.machineId) ? <HcUpdateControl machine={local ? undefined : machine} menuTarget={menuTarget} fallback={machineDetail} /> : menuTarget(<small>{machineDetail}</small>)}
+            {canMaintain && (!remote || targetMachine) ? <HcUpdateControl machine={targetMachine} menuTarget={menuTarget} fallback={machineDetail} /> : menuTarget(<small>{machineDetail}</small>)}
           </div>
           <hr />
           <Button role="menuitem" tabIndex={-1} icon={Trash2} variant="ghost" className="homecli-space-menu-delete" disabled={!actionable} title={reason} onClick={() => run(() => actions.remove(space, invoker.current))}>

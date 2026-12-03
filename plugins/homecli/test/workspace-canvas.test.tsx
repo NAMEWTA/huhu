@@ -12,7 +12,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 
 vi.mock("@huhu/ui", async (original) => ({
   ...(await original<typeof import("@huhu/ui")>()),
-  TerminalView: ({ ariaLabel, visible }: { ariaLabel: string; visible: boolean }) => <textarea className="xterm-helper-textarea" aria-label={ariaLabel} data-interactive={visible} />,
+  TerminalView: ({ ariaLabel, visible, paused }: { ariaLabel: string; visible: boolean; paused?: boolean }) => <textarea className="xterm-helper-textarea" aria-label={ariaLabel} data-interactive={visible && !paused} data-paused={paused} />,
 }));
 
 const original: PaneLeaf = { kind: "leaf", id: "original", sessionId: "original-session" };
@@ -90,6 +90,23 @@ afterEach(async () => {
   outer.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+test("远端窗格待核对时保留原终端，原进程失效后移除", async () => {
+  const renderState = (state: string) =>
+    act(() => root.render(<WorkspaceCanvas {...props} pane={original} active={original.id} remote sessions={[{ ...props.sessions[0]!, state }]} status={() => <span data-testid="pane-status">待核对</span>} />));
+  await renderState("running");
+  const renderer = input();
+  await renderState("unknown");
+  expect(input()).toBe(renderer);
+  expect(renderer.dataset.paused).toBe("true");
+  expect(renderer.dataset.interactive).toBe("false");
+  expect(leaf().querySelector('.homecli-pane-drag-handle [data-testid="pane-status"]')).not.toBeNull();
+  await renderState("running");
+  expect(input()).toBe(renderer);
+  expect(renderer.dataset.paused).toBe("false");
+  await renderState("invalid");
+  expect(input()).toBeNull();
 });
 
 test("focusing the lower terminal reveals its bottom inside the canvas", async () => {

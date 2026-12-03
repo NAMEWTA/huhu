@@ -93,6 +93,7 @@ function ProjectCheckout({
 
 function SpaceRow({
   space,
+  remote,
   selected,
   machine,
   localHcVersion,
@@ -106,6 +107,7 @@ function SpaceRow({
   selectedSession,
 }: {
   space: Space;
+  remote: boolean;
   selected: boolean;
   machine?: MachineStatus | undefined;
   localHcVersion?: string | null | undefined;
@@ -143,6 +145,7 @@ function SpaceRow({
         <IconButton icon={open ? ChevronDown : ChevronRight} label={`${open ? "收起" : "展开"} ${space.name} 项目`} size={13} className="homecli-chrome-button" aria-expanded={open} onClick={() => setOpen(!open)} />
         <SpaceActionsMenu
           space={space}
+          remote={remote}
           machine={machine}
           localHcVersion={localHcVersion}
           branch={desktop ? branch : undefined}
@@ -387,6 +390,7 @@ export function WorkbenchSpaces({
                       <SpaceRow
                         key={row.id}
                         space={row}
+                        remote={id !== "local"}
                         selected={row.id === selected}
                         machine={machine}
                         localHcVersion={localHcVersion}

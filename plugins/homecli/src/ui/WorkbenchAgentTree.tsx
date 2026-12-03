@@ -3,6 +3,7 @@ import { useCapability } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { Space } from "../shared/space.js";
+import { agentById } from "../shared/catalog.js";
 import { agentActivity, type AgentBranch, type DerivedSpace, type LiveTerminals, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
 
@@ -41,6 +42,7 @@ export function AgentRow({
   onOpen,
   address = false,
   showScope = true,
+  showProgram = false,
 }: {
   node: AgentBranch;
   selected: string | null;
@@ -48,11 +50,13 @@ export function AgentRow({
   onOpen(agent: WorkbenchAgent): void;
   address?: boolean;
   showScope?: boolean;
+  showProgram?: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
   const id = useId();
   const { agent, children } = node;
   const space = spaces.find(({ id }) => id === agent.spaceId);
+  const program = showProgram && (agent.provider === "shell" ? "Shell" : (agentById(agent.provider)?.displayName ?? agent.provider));
   return (
     <li>
       <div className="homecli-tools-tree-row homecli-agent-row" data-activity={agentActivity(agent)}>
@@ -69,10 +73,11 @@ export function AgentRow({
           <AgentIcon id={agent.provider} name={agent.title} />
           <span className="homecli-tree-details">
             <strong>{agent.title}</strong>
-            {(showScope || address) && <small>{[...(showScope ? [agent.machine ?? "本机", space?.name ?? "未归类"] : []), agent.branch, address && agent.address].filter(Boolean).join(" · ")}</small>}
+            {(showScope || address) && <small>{[...(showScope ? [agent.machine ?? "本机", space?.name ?? "未归类"] : []), program, agent.branch, address && agent.address].filter(Boolean).join(" · ")}</small>}
           </span>
           {agent.external && <small>外部</small>}
           <SessionMarker activity={agentActivity(agent)} text={address} />
+          {address && <ChevronRight className="homecli-session-enter" size={14} aria-hidden />}
         </button>
         {children.length > 0 ? (
           <IconButton
@@ -88,7 +93,7 @@ export function AgentRow({
       {children.length > 0 ? (
         <ul id={id} className="homecli-tools-tree homecli-tools-tree-children" hidden={!expanded}>
           {children.map((child) => (
-            <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} address={address} showScope={showScope} />
+            <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} address={address} showScope={showScope} showProgram={showProgram} />
           ))}
         </ul>
       ) : null}

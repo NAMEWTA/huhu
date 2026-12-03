@@ -171,6 +171,7 @@ export function TargetWorkspaceCanvas({
     onLaunchReadiness(canLaunch ? spaceId : undefined);
     return () => onLaunchReadiness(undefined);
   }, [canLaunch, spaceId, onLaunchReadiness]);
+  const parkedVerified = !!(parkPreview && verified && parked.some(({ id, generation }) => id === parkPreview.id && generation === parkPreview.generation));
   const version = view.version;
   const sessions: WorkspaceSession[] = [...new Set(view.layout.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))))]
     .map((id) => terminals[id] ?? { id, label: "原终端", address: "", machineId: null, connection: "unknown" as const })
@@ -417,7 +418,7 @@ export function TargetWorkspaceCanvas({
   }
 
   function keep() {
-    if (!parkPreview) return;
+    if (!parkPreview || !parkedVerified || !editable) return;
     const controlId = controls[parkPreview.id]?.id;
     if (!controlId) return;
     const sessionId = parkPreview.id;
@@ -568,24 +569,21 @@ export function TargetWorkspaceCanvas({
         <div className="homecli-target-terminal" aria-label={parkPreview.label}>
           <div className="row">
             <Button onClick={() => setParkPreview(undefined)}>关闭预览</Button>
-            <Button disabled={!editable || !controls[parkPreview.id]?.canInput} onClick={keep}>
+            <Button disabled={!parkedVerified || !editable || !controls[parkPreview.id]?.canInput} onClick={keep}>
               保留到工作区
             </Button>
           </div>
-          {verified && parked.some(({ id }) => id === parkPreview.id) ? (
-            <ScopedTerminal
-              workspace={{ id: spaceId, revision: spaceRevision }}
-              baseUrl={engine.endpoint.baseUrl}
-              token={engine.endpoint.token}
-              sessionId={parkPreview.id}
-              ariaLabel={parkPreview.label}
-              scrollbackSearch
-              onOpenLink={onOpenLink ?? openLink}
-              onTerminalControl={(control) => rememberControl(parkPreview.id, control)}
-            />
-          ) : (
-            <p role="status">待核对</p>
-          )}
+          <ScopedTerminal
+            workspace={{ id: spaceId, revision: spaceRevision }}
+            baseUrl={engine.endpoint.baseUrl}
+            token={engine.endpoint.token}
+            sessionId={parkPreview.id}
+            paused={!parkedVerified}
+            ariaLabel={parkPreview.label}
+            scrollbackSearch
+            onOpenLink={onOpenLink ?? openLink}
+            onTerminalControl={(control) => rememberControl(parkPreview.id, control)}
+          />
         </div>
       )}
       {activePane && hasPane(activePane.pane) && !parkPreview ? (
@@ -593,6 +591,7 @@ export function TargetWorkspaceCanvas({
           <WorkspaceCanvas
             workspace={{ id: spaceId, revision: spaceRevision }}
             pane={activePane.pane}
+            remote
             visible={!!tab && !parkPreview}
             active={active?.id ?? null}
             terminalFocus={requestedSession && requestedPane ? { leaf: requestedPane, request: requestedSession.request } : undefined}

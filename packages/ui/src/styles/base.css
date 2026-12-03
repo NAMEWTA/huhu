@@ -98,6 +98,10 @@ b {
   color: var(--text);
   text-align: center;
 }
+.hu-terminal-wrap[data-state="paused"] > .hu-terminal-overlay {
+  pointer-events: none;
+  text-align: start;
+}
 .hu-terminal-search {
   flex: none;
   align-self: end;

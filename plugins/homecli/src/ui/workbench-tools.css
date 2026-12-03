@@ -583,11 +583,14 @@
     color: var(--text);
   }
   .homecli-live-terminal-heading > strong {
-    flex: 1;
+    flex: 0 1 auto;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .homecli-live-terminal-heading > .homecli-live-address {
+    margin-inline-start: auto;
   }
   .homecli-live-terminal-heading > code {
     max-inline-size: 24ch;
@@ -977,8 +980,19 @@
     overflow-wrap: anywhere;
     user-select: text;
   }
-  .homecli-machine-details .row {
+  .homecli-machine-details .row,
+  .homecli-machine-detail-actions {
+    display: flex;
     flex-wrap: wrap;
+    gap: 5px;
+  }
+  .homecli-machine-details .row[hidden],
+  .homecli-machine-detail-actions:empty {
+    display: none;
+  }
+  .homecli-machine-details .hu-btn {
+    min-block-size: 26px;
+    padding: 2px 5px;
   }
   .homecli-machine-failure {
     margin: 0;
@@ -1195,28 +1209,46 @@
   }
 
   .homecli-session-heading {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-block-size: 42px;
-    padding-inline: 0.875rem;
-    border-block-end: 1px solid var(--line);
+    padding: 16px 22px 13px;
   }
 
   .homecli-session-heading h2 {
     margin: 0;
-    font-size: 14px;
+    font-size: clamp(21px, 2vw, 30px);
+    line-height: 1.25;
+    letter-spacing: -0.04em;
+    overflow-wrap: anywhere;
+  }
+
+  .homecli-session-crumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .homecli-session-scope {
+    margin: 7px 0 0;
+    color: var(--muted);
+    font-size: 12px;
   }
 
   .homecli-session-page .homecli-tools-item {
-    min-block-size: 38px;
+    min-block-size: 48px;
     border-block-end: 1px solid var(--line);
+  }
+
+  .homecli-session-page .homecli-session-enter {
+    flex: none;
+    color: var(--muted);
   }
 
   .homecli-session-scroll {
     overflow: auto;
     min-block-size: 0;
-    padding: 0.875rem;
+    padding: 4px 22px 16px;
   }
 
   .homecli-session-toolbar,

@@ -1389,7 +1389,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const currentSavedSpace = liveTerminal ? ("revision" in liveTerminal.owner ? allSpaces.find(({ id }) => id === liveTerminal.owner.id) : undefined) : toolSpace;
   const headingCheckout = currentSavedSpace?.id === toolSpace?.id ? currentCheckout : undefined;
   const headingMachine = hosts.data?.machines.find(({ id }) => id === currentSavedSpace?.machineId);
-  const headingRemote = currentSavedSpace && isTargetSpace(currentSavedSpace);
+  const headingRemote = !!currentSavedSpace && isTargetSpace(currentSavedSpace);
   const headingOnline = headingRemote ? remoteOnline && !liveOffline : core.data?.state === "connected";
   const headingStatus = headingOnline ? "已连接" : headingMachine && headingMachine.state !== "connected" ? (machineStateLabel[headingMachine.state] ?? "需要更新") : "未连接";
   const headingBranch = headingCheckout ? worktreeLabel(headingCheckout) : branches.data?.branch;
@@ -1438,6 +1438,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             {(!headingRemote || headingMachine) && (
               <SpaceActionsMenu
                 space={currentSavedSpace}
+                remote={headingRemote}
                 machine={headingMachine}
                 localHcVersion={hosts.data?.core?.version ?? core.data?.version}
                 writable={localWritable}
