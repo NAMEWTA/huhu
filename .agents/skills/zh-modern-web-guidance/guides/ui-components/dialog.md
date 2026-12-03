@@ -166,7 +166,7 @@ dialog::backdrop {
 - **要**用具有无障碍名称的原生 `<button>` 作为关闭控件。
 - **要**让对话框标题使用一致的标题级别。
 - **要**在模态对话框中为主标题使用一级标题，因为它是该作用域内的第一个标题。
-- **要**确保非模态对话框显示在没有内容或内容极少的位置。为符合 WCAG 2.4.11，确保获得焦点的元素被非模态对话框完全遮挡。
+- **要**确保非模态对话框显示在没有内容或内容极少的位置。为符合 WCAG 2.4.11，确保获得焦点的元素不会被非模态对话框完全遮挡。
 
 <a id="fallback-strategies"></a>
 
@@ -257,6 +257,15 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
 [popover]:is(:popover-open, .\:popover-open) {
   display: block;
 }
+```
+
+该 polyfill 修改文档和元素的 `querySelector`、`querySelectorAll`、`matches` 和 `closest`，使查询 `:popover-open` 时也匹配 `.\:popover-open` 类，因此只需写前者。
+
+```js
+// Good:
+const isOpen = element.matches(':popover-open');
+// Bad:
+const isOpen = element.matches(':popover-open, .\:popover-open');
 ```
 
 为防止 polyfill 加载前显示浮层，请用 CSS 将它们隐藏：

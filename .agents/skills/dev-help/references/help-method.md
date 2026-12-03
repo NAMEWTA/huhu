@@ -69,6 +69,7 @@
 | 用通俗文字与小图回顾本对话自上条消息以来的变化，列全等待自己决定的事项，并让回复本身足以决策 | [`$dev-status`](capabilities.md) |
 | 将真实进展证据做成短字幕幻灯视频，并列出等待决定的事项 | [`$dev-status-video`](capabilities.md) |
 | 知道一个小 diff 可能在自身之外破坏什么 | `dev-review`（`$dev-review`） |
+| 核对明确承诺一致的双宿主产物 | [`$dev-review`](capabilities.md) 的跨边界检查 |
 | 写跨函数边界代码前确定类型与模块形状 | `dev-architecture`（`$dev-architecture`） |
 | 对同一简报尝试多种方案，融合成最佳结果 | [`$dev-parallel`](capabilities.md) |
 | 为多个已有 Change 安排先后、准备 Goal 目标或推进整批交付 | [`$dev-program`](capabilities.md) |
@@ -79,12 +80,17 @@
 | 用户要求、项目规范或具体注释问题需要独立评估 | `dev-guardrails`（注释审查） |
 | 去除文字中的 AI 痕迹 | `dev-writing`（`$dev-writing`） |
 | 按标准写文档、RFC、README、PR 描述或提交信息 | [`$dev-writing`](capabilities.md) |
+| 审计 CLI 与库 API 文档路径、示例、导出和旧链接 | [`$dev-writing`](capabilities.md) 的库文档站方法 |
 | 用通俗语言重新听一遍上条回复 | [`$dev-learn`](capabilities.md) |
 | 给代理脚本化操作应用并证明行为的方法 | `dev-verify`（`$dev-verify`） |
+| 多次重跑后，找回并确认原失败的可比基线 | [`$dev-verify`](capabilities.md) 的证据规则 |
+| 查看非模态浮层和复合控件的可见键盘焦点 | [`$dev-ui-design`](capabilities.md) 的交互审查 |
+| 从真实父项拆子票，或只问哪张可认领 | 拆票用 [`$dev-plan`](capabilities.md)，只读查询用 [`$dev-issue`](capabilities.md) |
 | 让验证技能及其功能图重新符合应用 | `dev-verify`（`$dev-verify`） |
 | 形式化验证竞态、不变量及测试难以触达的属性 | [`$dev-formal-verify`](capabilities.md) |
 | 覆盖代码变化后同步形式化验证，并判断失败属于漂移还是缺陷 | [`$dev-formal-verify`](capabilities.md) |
 | 展示经 TLA+/TLC 检查的用户行为图、不变量违规最短图路径或含循环的时序反例 | [`$dev-statechart`](capabilities.md) |
+| 用可信 `.lean` 文件核对已有定理，给出公理、疑点、引理图及可用的证明树 | [`$dev-statechart`](capabilities.md) |
 | 报告或依据性能数字行动前审查它 | `dev-benchmark`（`$dev-benchmark`） |
 | 执行大型、跨领域或需要事后审计的变更 | `dev-workflow`（`$dev-workflow`），无合适现成流程时用`dev-workflow`（定制执行） |
 | 执行中保存决定日志，随后复核 | `dev-workflow`（`$dev-workflow`）；性能实验记录由 `$dev-benchmark` 负责 |
@@ -104,7 +110,7 @@
 - `$dev-intake` 整理需求材料，`$dev-grill` 逐轮保存产品选择和理由，`$dev-spec` 写入正式的 `spec.md`，`$dev-sharpen` 改写请求表达。按真实缺口调用，已有充分结果直接复用。
 - 按预期产物区分 Issue 相关请求：完整正文的撰写与维护、增量评论由 `$dev-issue` 负责，来源、目标与缺口整理用 `$dev-intake`，分类、查重与分流用 `$dev-issue-triage`。要求复现或修复时才交 `$dev-debug` 或满足报告流程前提的 `$dev-issue-fix`；材料来自 Issue 不决定路线。
 - 独立 PR 交付使用 `$dev-pr`，独立环境部署使用 `$ops-deploy`；通用项目技能直接使用 `$dev-skill-authoring`。
-- `$dev-formal-verify` 按属性选择工具；只有 TLA+/TLC 模型与结果交 `$dev-statechart`，JS 模型采用兼容展示。应用验证生成 `dev-verify-<app>`，形式属性验证生成 `dev-formal-verify-<area>`。
+- `$dev-formal-verify` 按属性选择工具并维护验证。TLA+ 模型和配置、可信 Lean 文件与目标定理按需交 `$dev-statechart`。JavaScript 有限状态模型沿用检查器报告，普通流程由当前学习或设计任务直接画图。应用验证生成 `dev-verify-<app>`，形式属性验证生成 `dev-formal-verify-<area>`。
 - `$dev-learn` 解释当前机制与修改入口，教学中按需要补充已有历史依据；独立追查历史决定由 `$dev-why` 负责。
 - `$dev-parallel` 给每个执行者同一简报并融合优点；`$dev-parallel` 划分切片或竞速，返回一份报告。
 - `$dev-architecture` 按用户范围设计或实施；只要求设计时交付设计，明确要求执行时继续。要保留人审节点，可以直接说“实施前让我看设计”，不需要专有口令。
@@ -131,7 +137,7 @@
 
 相近名称可能被宿主匹配到其他技能，执行前应读取实际内容并核对目标。`dev-workflow`（`dev-workflow`） 的 Playbooks 部分列出全部流程及适用条件。[指南第 6 页](guide-verification.md) 说明开启、跟进和落地 PR。
 
-宿主的计划模式可配合项目方法。`$dev-workflow` 通过 `dev-plan` 以 `spec.md` 为输入，保存实施票据、同名报告和 `plan.md`。跨阶段或堆叠 PR 按实际交付分组。已授权持续实施时，核对后交给 `dev-build`。设计问题按实际缺口通过研究、Prototype 流程或 `$dev-architecture` 厘清。
+宿主的计划模式可配合项目方法。`$dev-workflow` 通过 `dev-plan` 以 `spec.md` 为输入，保存实施票据和 `plan.md`。跨阶段或堆叠 PR 按实际交付分组。已授权持续实施时，核对后交给 `dev-build`。设计问题按实际缺口通过研究、Prototype 流程或 `$dev-architecture` 厘清。
 
 原则全文由 `dev-guardrails` 维护，按任务需要调用；在它改变决定时说明实际作用，不要求每轮机械引用全部原则。用户通常用名称引导，例如“apply prove it works. show me the real output.”，执行者再读取该原则的完整方法。[指南第 8 页](guide-principles.md) 列出了这些原则。
 

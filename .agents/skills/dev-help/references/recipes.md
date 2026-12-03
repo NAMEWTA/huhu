@@ -8,7 +8,7 @@
 - `$dev-intake 把 <冗长或杂乱的要求> 整理成目标、事实、范围和缺口，保留来源与已有决定。`
 - `$dev-grill <尚未确定的产品规则>。按依赖逐层访谈，把问题、答复与理由写进当前 Change 的 decisions.md。`
 - `$dev-spec 需求已定，请综合已有 brief 和讨论，在当前 Change 保存 spec.md 并写明验收。`
-- `$dev-plan 请基于当前 Change 的规格拆票，保存 plan.md、逐张票据及同名报告。只交付计划。`
+- `$dev-plan 请基于当前 Change 的规格拆票，保存 plan.md 和逐张票据。只交付计划。`
 - `$dev-issue-triage 对 <报告> 分类、查重并给出处理去向，先不复现或修复。`
 - `$dev-sharpen <即将发送的提示词>`
 - `$dev-workflow 调查为什么出现 <症状>。给出已知事实、使用的数据和最有根据的假设，暂时不改代码。`

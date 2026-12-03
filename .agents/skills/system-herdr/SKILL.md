@@ -223,7 +223,7 @@ herdr pane read <returned-pane-id> --source recent-unwrapped --lines 120
 
 在同一连接上下文执行 `herdr pane close <pane_id>`，随后用 `herdr pane list` 确认目标已关闭。
 
-## Claude Code & Codex & Pi 的默认启动方式命令
+## Claude Code、Codex、Pi 和 agy 的默认启动方式
 
 在已有可用 shell 窗格中启动；`<name>` 为唯一名称，`<returned-pane-id>` 为实际返回的窗格 ID，`<models_name>`/`<effort>` 为模型/推理强度，未指定则删除对应参数：
 
@@ -231,6 +231,7 @@ herdr pane read <returned-pane-id> --source recent-unwrapped --lines 120
 herdr agent start <name> --kind claude --pane <returned-pane-id> -- --dangerously-skip-permissions --model <models_name> --effort <effort>
 herdr agent start <name> --kind codex --pane <returned-pane-id> -- --no-daemon --dangerously-bypass-approvals-and-sandbox -m <models_name> --config model_reasoning_effort="<effort>"
 herdr agent start <name> --kind pi --pane <returned-pane-id> -- --model <models_name> --thinking <effort>
+herdr agent start <name> --kind agy --pane <returned-pane-id> -- --dangerously-skip-permissions
 ```
 
 ## 文件通信协议
@@ -261,7 +262,7 @@ herdr agent start <name> --kind pi --pane <returned-pane-id> -- --model <models_
 
 ### 业务验收与运行附件
 
-有业务 task 时，派发单写所属 Change 的 `tasks/<文件名>.md` 与 `evidences/` 内完全同名的一份 `.md`。新建票据时同时建报告，尚未检查标「未验证」；报告目录除这些普通 Markdown 外不放任何文件、符号链接或目录。独立系统变更使用 `.agents/system/<host>/changes/<change-id>/`；短查询不造业务票。补充、返工与换 pane 不另建业务验收报告；整体验收通过且到达交付终点后，由 Change 负责人写根 `evidence.md`。
+有业务 task 时，派发单链接原票，有报告时一并链接。首次有实际结果时写 `evidences/` 下与票据完全同名的普通 `.md`，不预建占位。独立系统变更使用 `.agents/system/<host>/changes/<change-id>/`；短查询不造业务票。补充、返工与换 pane 不另建业务验收报告；整体验收通过且到达交付终点后，由 Change 负责人写根 `evidence.md`。
 
 Lead 在派发单内指定必需附件、worker 可写路径和 Lead 可读路径。Herdr 自身的日志、诊断、截图和需保留的临时观察写协调项目根 `temp/system/herdr/<topic>/<pane 目录>/<派发 task-stem>/<run-id>/`，开发测试原件用项目根 `temp/dev/`。有附件才建目录；在 Git 项目先核对实际忽略和跟踪状态，不强制提交或复制进持久目录。跨挂载确认确实能访问文件；不能共享时使用已授权的交接方式。
 

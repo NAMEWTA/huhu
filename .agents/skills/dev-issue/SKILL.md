@@ -15,6 +15,7 @@ description: 将想法、新功能、Bug、性能优化或重构需求写成可�
 | --- | --- | --- |
 | 从想法编写新 Issue，或补全已有正文 | [编写方法与质量检查](references/authoring.md) | [Issue 正文](assets/issue.md) |
 | 创建、更新、评论，或准备这些操作的草稿 | [GitHub 操作方法](references/github-operations.md) | 评论使用[增量评论](assets/comment.md) |
+| 查询父项下下一张可认领的子 Issue | [查询可认领项](references/github-operations.md#查询父项下的可认领项) | 保留父项顺序，交付只读结果 |
 
 只评论时先读原 Issue 与讨论，再按需要查阅编写方法中的类型规则。模板按实际规模裁剪，保留所有影响实施和验收的内容；无需填满无关栏目。
 

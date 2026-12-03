@@ -82,7 +82,10 @@
       "where": {
         "and": [
           { "href_matches": "/*" },
+          { "not": {"href_matches": "/logout"}},
+          { "not": {"href_matches": "/logout/*"}},
           { "not": {"href_matches": "/wp-admin"}},
+          { "not": {"href_matches": "/wp-admin/*"}},
           { "not": {"href_matches": "/*\\?*(^|&)add-to-cart=*"}},
           { "not": {"selector_matches": ".do-not-prerender"}},
           { "not": {"selector_matches": "[rel~=nofollow]"}}
@@ -127,7 +130,7 @@
 - **应当**考虑预取与预渲染的权衡，并按使用场景选择。预渲染成本更高，在显示动态状态的复杂应用中可能产生更多意外副作用，但用户体验更好。不确定时，询问开发者的偏好。
 - **应当**考虑各个 `eagerness` 等级的权衡，并选择适合当前场景的等级。更积极的推测能提供更好的用户体验，但消耗更多资源，也可能在显示动态状态的复杂应用中产生更多意外副作用。不确定时，询问开发者的偏好。
 - **不要**过度使用推测规则，例如推测页面上的每个链接。浏览器存在数量限制，非 eager 推测的限制为 2 个。`immediate` 应只用于极少数链接。
-- **不要**推测可能触发状态变化的 URL，例如 `/logout` 或 `/add-to-cart`；如果 document 规则可能选中它们，必须显式排除。
+- **不要**推测可能触发状态变化的 URL，例如 `/logout` 或 `/add-to-cart`；如果 document 规则可能选中它们，必须显式排除。末尾的通配符不匹配路径本身，因此两种形式都要排除，例如 `"/logout"` 与 `"/logout/*"`，或者 `"/wp-admin"` 与 `"/wp-admin/*"`。
 - **不要**在单页应用（SPA）中使用推测规则。它面向每次导航都加载新文档的多页应用（MPA）。SPA 每次导航并不会加载新文档，因此推测规则无法按预期工作。
 
 <a id="browser-support-and-fallback-strategies"></a>

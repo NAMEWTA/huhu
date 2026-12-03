@@ -178,6 +178,15 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
 }
 ```
 
+该 polyfill 修改文档和元素的 `querySelector`、`querySelectorAll`、`matches` 和 `closest`，使查询 `:popover-open` 时也匹配 `.\:popover-open` 类，因此只需写前者。
+
+```js
+// Good:
+const isOpen = element.matches(':popover-open');
+// Bad:
+const isOpen = element.matches(':popover-open, .\:popover-open');
+```
+
 为防止 polyfill 加载前显示浮层，请用 CSS 将它们隐藏：
 
 ```css

@@ -1,6 +1,6 @@
 # 批次决定
 
-2026-12-02 审查三个 Change 时作出的跨 Change 决定。B 系列由 Lead 按已授权范围决定，Q 系列是用户的决定或待决项。成员文档只链接这里，不另存一份。[批次计划](program.md)
+2026-12-02 审查首批三个 Change 时作出的跨 Change 决定；2026-12-03 按用户要求将第四个 Change（`2026-12-03-homecli-persistent-spaces`）编排为阶段三并补充对应决定。B 系列由 Lead 按已授权范围决定，Q 系列是用户的决定或待决项。成员文档只链接这里，不另存一份。[批次计划](program.md)
 
 ## 已决定
 
@@ -33,6 +33,14 @@ tasks-nexttodo 新增 `tasks.folders.*`、`tasks.dependencies.*` 和批量写入
 ### B8　关系图沿用上游的 React Flow 与 ELK
 
 NextTodo 固定提交 `6d9f9316` 的关系图依赖 `@xyflow/react` 12.12.0 和 `elkjs` 0.12.1，ELK 在 worker 中排版。按仓库复用顺序直接移植，不自写布局，也不另引入其他图库。两者只在打开关系图时按需加载。它们属于效率 Change 的基线内容，不得移除或换成降级渲染（ef D12）。
+
+<a id="b9"></a>
+### B9　阶段三在阶段二基线上独立推进，承接已有原语与优化，不重算阶段二结算
+
+`2026-12-03-homecli-persistent-spaces`（阶段三）必须等阶段二候选验收通过（X4）后再以该提交为基线启动，避免与阶段一 `mo10`（`HomecliModule.tsx`、SSH、Versioning 交互接入）和阶段二 `ef12`／`ef16`（`sessions.ts`、`terminal-bridge.ts`、`managed-history.ts`）并行修改同一批文件产生冲突。
+
+- **承接而不回退：** 阶段三实施 `hc01–hc10` 时，直接复用阶段一交付的 `packages/ui` 交互原语与终端保活，保留阶段二已验证的引擎点查与释放优化；`hc09`／`hc10` 接入 Notes、SSH、Versioning 时按未发布阶段规则一次替换旧平铺实现，同时保全各插件专有业务操作。
+- **不组合、不重算结算：** 按用户 [Q5](#q5) 指示，阶段三不与前两阶段交叉开发，不额外编排跨 Change 组合业务场景，也不要求在阶段三完成后重跑阶段二 `whole-project-efficiency` 的基准采样与倍率结算。阶段一、二原有验收与效率结算保持有效；阶段三以自身整合票 `hc08`（A1–A18，含 A8 既有入口核对）和最终候选全量套件确认零回归。
 
 ## 用户答复
 
@@ -71,6 +79,20 @@ NextTodo 固定提交 `6d9f9316` 的关系图依赖 `@xyflow/react` 12.12.0 和 
 | C 只做 13 | 只有左滑揭示删除，不做右滑完成 | 丢掉原件的快速完成手势 |
 
 **结果。** 采用 A：左滑只揭示删除，经 SystemDeleteDialog 确认；右滑超过 90px 完成，5 秒内可撤销；只在触屏或粗指针下生效，不设开关。写入 [Tasks 规格 S4「触屏行手势」](../2026-12-02-tasks-nexttodo/spec.md)，由 [nx04](../2026-12-02-tasks-nexttodo/tasks/04-next-workspace.md) 实现与验收。
+
+<a id="q5"></a>
+### Q5　纳入 Home CLI 持久 Space 作为最后一个 Change（无需组合） —— 已答复
+
+> 将 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-03-homecli-persistent-spaces` 作为 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program` 的最后一个 change，无需组合，排在已有的 change 和开发之后编排进去。
+
+**结果。** 2026-12-03 将 [homecli-persistent-spaces](../2026-12-03-homecli-persistent-spaces/plan.md)（`hc01–hc10`，其中 `hc08` 为本 Change 整合验收）增补为批次**阶段三**，严格排在阶段一（`nx`、`mo`）与阶段二（`ef`）及两者在途开发与验收全部完成之后执行（X4，见 [批次计划](program.md) 与 [B9](#b9)）。不改动前两阶段的顺序、基线与效率结算，不增设跨 Change 组合验收场景。
+
+<a id="q6"></a>
+### Q6　Home CLI 持久 Space 原型 v5 是否确认 —— 已答复
+
+> 原型确认
+
+**结果。** 2026-12-03 确认 [Home CLI 持久 Space 原型 v5](../2026-12-03-homecli-persistent-spaces/prototype/index.html)（全部 13 个本地文件，目录 SHA-256 `fd8aa7a87fe9d71480f00c10b0bf49c6f592b3a4deacf0af00b65ad19aa07c6a`），原话已记入[走查记录](../2026-12-03-homecli-persistent-spaces/prototype-review.md#用户确认)。`hc01–hc10` 的界面实现与 Linux 视觉对照验收均以该版本为可见行为依据，实现与原型不一致时先改实现；阶段三现仅等待代码基线 X4（阶段二 `ef21` 验收签收）。
 
 ## 待用户决定
 

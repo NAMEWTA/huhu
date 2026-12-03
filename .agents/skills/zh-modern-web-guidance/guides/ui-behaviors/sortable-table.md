@@ -14,6 +14,7 @@
 
 * **必须：** 每个可排序 `<th scope="col">` 内放 `<button type="button">`。不要让 `<th>` 自身可点击，不用 `<a>` 或 `role="button"`。
 * 仅在当前排序列的 `<th>` 上设置 `aria-sort="ascending"` 或 `aria-sort="descending"`，并从其他表头移除该属性。不要设置 `aria-sort="none"`，也不要把 `aria-sort` 放到按钮上。
+* 为排序按钮设置 `aria-description="Sortable"`。这有助于理解按钮用途，同时避免影响读屏用户浏览表格时听到的列名。
 * 不可排序列保持普通 `<th>` 文本，无按钮。其内边距、对齐、字重与可排序标题一致；只对 `th:has(> button)` 去掉单元格内边距，因为按钮已提供。
 * 保留 `<caption>` 作为无障碍名称，数据行放在 `<tbody>`，确保只排正文而不动 `<thead>`。
 * 排序方向使用装饰图标（`aria-hidden="true"`、`currentColor`，参见 `icons`，通过 `npx -y modern-web-guidance@latest retrieve "icons"` 获取）。由 CSS `th[aria-sort]` 驱动外观，不用额外类或 JS。图标只视觉可见，因此始终通过 `<th>` 上的 `aria-sort` 向辅助技术传达排序状态。
