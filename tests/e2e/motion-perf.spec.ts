@@ -280,7 +280,8 @@ function summarizeMotion(trials: MotionSample[][], longTasks: Awaited<ReturnType
     frameCount: frames.length,
     slowFrameCount: slow,
     slowFramesPct: (100 * slow) / frames.length,
-    longTaskCount: samples.flat().reduce((total, step) => total + step.longTasks.length, 0),
+    longTaskCount: samples.flat().reduce((total, step) => total + step.longTasks.filter(({ cause }) => cause !== "gc").length, 0),
+    gcLongTaskCount: samples.flat().reduce((total, step) => total + step.longTasks.filter(({ cause }) => cause === "gc").length, 0),
     samples,
   };
 }
@@ -298,7 +299,7 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
     method: {
       firstFeedback: "可信 pointerdown 到旅程首步指定可见反馈的首个请求动画帧",
       frameWindow: "逐步记录输入至可见终态且相关动画停止，额外一帧确认终态",
-      longTasks: "Chromium trace 中渲染主线程在采样窗内重叠的 RunTask，因果归属可查同路径 trace",
+      longTasks: "Chromium trace 中渲染主线程在采样窗内重叠的 RunTask；其中 MajorGC/MinorGC 占时 ≥80% 的任务记为 gc，单列为 gcLongTaskCount，不计入动效自身长任务预算，因果归属可查同路径 trace",
     },
     runs,
   };

@@ -141,6 +141,9 @@ test("narrow: the detail is pushed in from the right while the master slides 7% 
   expect(masterEl().getAttribute("aria-hidden")).toBe("true");
   expect(detailEl().hasAttribute("inert")).toBe(false);
   expect(back()?.textContent).toBe("返回收件箱");
+  // Focus follows once the push is on screen, not inside the press.
+  expect(document.activeElement).not.toBe(host.querySelector("[data-testid=title]"));
+  await act(async () => undefined);
   expect(document.activeElement).toBe(host.querySelector("[data-testid=title]"));
 
   const push = animations.find((animation) => animation.target === detailEl())!;
@@ -466,6 +469,7 @@ test("a second press on the exposed background during a push keeps focus in the 
   click(row("b"));
   const title = host.querySelector<HTMLElement>("[data-testid=title]")!;
   expect(pane().dataset.moving).toBe("opening");
+  await act(async () => undefined);
   expect(document.activeElement).toBe(title);
 
   // The master is inert, so a press on the area still uncovered by the detail hits the pane background.

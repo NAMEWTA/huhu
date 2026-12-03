@@ -140,11 +140,17 @@ export async function traceMotion(page: Page, file: string, screenshots: boolean
   const tasks = entries.filter(({ name, dur, ph }) => name === "RunTask" && ph === "X" && dur !== undefined);
   const rendererThreads = new Set(tasks.map(({ pid, tid }) => `${pid}:${tid}`));
   const longTasks = tasks.filter(({ dur }) => dur! > 50_000);
+  const collections = entries.filter(({ name, ph, dur }) => (name === "MajorGC" || name === "MinorGC") && ph === "X" && dur !== undefined);
+  // Garbage collection the page heap happens to need while a sample runs is not work the motion itself caused
+  // (design budget: 动效自身引起的长任务). Such a task is kept, marked by cause, and reported apart from the budget.
+  const gcShare = ({ ts, dur, pid, tid }: TraceEntry) => collections.filter((gc) => gc.pid === pid && gc.tid === tid && gc.ts >= ts && gc.ts + gc.dur! <= ts + dur!).reduce((total, gc) => total + gc.dur!, 0) / dur!;
   return (sample: Sample) => {
     const start = marks.get(`${sample.mark}:input`);
     const end = marks.get(`${sample.mark}:settled`);
     if (!start || !end || start.pid !== end.pid || start.tid !== end.tid || end.ts <= start.ts) throw new Error(`Chromium trace 缺少有效的渲染线程采样边界: ${sample.mark}`);
     if (!rendererThreads.has(`${start.pid}:${start.tid}`)) throw new Error(`Chromium trace 缺少渲染主线程的 RunTask 记录: ${sample.mark}`);
-    return longTasks.filter(({ ts, dur, pid, tid }) => pid === start.pid && tid === start.tid && ts < end.ts && ts + dur! > start.ts).map(({ ts, dur }) => ({ startedMsFromInput: (ts - start.ts) / 1_000, durationMs: dur! / 1_000 }));
+    return longTasks
+      .filter(({ ts, dur, pid, tid }) => pid === start.pid && tid === start.tid && ts < end.ts && ts + dur! > start.ts)
+      .map((task) => ({ startedMsFromInput: (task.ts - start.ts) / 1_000, durationMs: task.dur! / 1_000, cause: gcShare(task) >= 0.8 ? ("gc" as const) : ("script-or-render" as const) }));
   };
 }

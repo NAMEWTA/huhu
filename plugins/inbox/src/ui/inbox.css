@@ -222,10 +222,12 @@
     border-block-end: 1px solid var(--line);
     background: var(--panel);
   }
-  .inbox-knowledge-inbox-row:has(.inbox-knowledge-inbox-item.active) {
+  /* The selected state is on the row itself: a `:has()` subtree query on each of 1,000 rows dominated the style
+     recalculation of every inbox selection. */
+  .inbox-knowledge-inbox-row[data-selected] {
     background: var(--accent-soft);
   }
-  .inbox-knowledge-inbox-row:hover:not(:has(.inbox-knowledge-inbox-item.active)) {
+  .inbox-knowledge-inbox-row:hover:not([data-selected]) {
     background: var(--muted-bg);
   }
   .inbox-knowledge-inbox-row .hu-swipe-row-scroller {
@@ -234,7 +236,7 @@
   .inbox-knowledge-inbox-row .hu-swipe-row-face {
     border-inline-start: 3px solid transparent;
   }
-  .inbox-knowledge-inbox-row .hu-swipe-row-face:has(.inbox-knowledge-inbox-item.active) {
+  .inbox-knowledge-inbox-row[data-selected] .hu-swipe-row-face {
     border-inline-start-color: var(--accent);
   }
   .inbox-knowledge-inbox-row .hu-swipe-row-delete {

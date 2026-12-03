@@ -152,6 +152,7 @@ const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, r
   return (
     <SwipeActionRow
       className="inbox-knowledge-inbox-row"
+      data-selected={selected ? "" : undefined}
       label={item.title}
       disabled={readOnly}
       disabledReason="当前 Vault 为只读"

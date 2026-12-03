@@ -95,7 +95,13 @@ export function ImageView({
 
   // The file tree disappears in detail mode. Move focus without scrolling away from the cover.
   useLayoutEffect(() => {
-    if (active && mode === "detail") title.current?.focus({ preventScroll: true });
+    if (!active || mode !== "detail") return;
+    // Blur the control the tree is about to hide before style recalculation drops its focus silently: the file tree
+    // (shadow DOM) only gives up focus ownership on a real focusout, and would otherwise take focus back on return.
+    let current = document.activeElement;
+    while (current?.shadowRoot?.activeElement) current = current.shadowRoot.activeElement;
+    if (current instanceof HTMLElement && current !== document.body && !detail.current?.contains(current)) current.blur();
+    title.current?.focus({ preventScroll: true });
   }, [active, mode, path, vaultId]);
 
   // 新界面提交后向等待者报到：被用户从入口点进来时顺手移交焦点。
