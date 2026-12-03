@@ -413,14 +413,15 @@ test("新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清�
 });
 
 test.each([false, true])("Space 菜单按来源预览并仅收起原 Space 的视图（远端=%s）", async (remote) => {
-  const target = { ...space, id: "target", name: "待收起", machineId: remote ? "host-box" : space.machineId };
+  const current = { ...space, machineId: "ab12cd34ef56" };
+  const target = { ...current, id: "target", name: "待收起", machineId: remote ? "host-box" : current.machineId };
   const prefix = remote ? "homecli.layout" : "homecli.layout.local";
   const scope = { spaceId: target.id, ...(remote && { spaceRevision: target.revision }) };
   const request = { spaceId: target.id, spaceRevision: target.revision, baseVersion: 2, selection: { kind: "space" } };
   const layout = { spaceId: target.id, version: 2, layout: { tabs: [] }, writable: true };
   const machine = remote ? "box" : "fixture";
   fake.desktop = true;
-  fake.data.set("homecli.workspaces.local.list", remote ? [space] : [space, target]);
+  fake.data.set("homecli.workspaces.local.list", remote ? [current] : [current, target]);
   fake.data.set("homecli.workspaces.list", remote ? [target] : []);
   fake.data.set("homecli.layout.local.get", { ...layout, spaceId: space.id });
   fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: remote ? [{ id: target.machineId, name: machine, state: "connected" }] : [] });
@@ -435,7 +436,10 @@ test.each([false, true])("Space 菜单按来源预览并仅收起原 Space 的�
   const row = outer.querySelector<HTMLButtonElement>('[data-testid="homecli-space-item"][data-space-id="target"]')!;
   const open = async () => {
     await act(() => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
-    const item = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((entry) => entry.textContent?.trim() === "收起全部视图…")!;
+    const items = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+    const item = items.find((entry) => entry.textContent?.trim() === "收起全部视图…")!;
+    expect(item).toMatchObject({ disabled: false, title: "" });
+    expect(items.find((entry) => entry.textContent?.trim() === "删除 Space 配置…")).toMatchObject({ disabled: false, title: "" });
     await click(item);
     await act(async () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -454,7 +458,28 @@ test.each([false, true])("Space 菜单按来源预览并仅收起原 Space 的�
   expect(capability(`${prefix}.get`)).toEqual(Array.from({ length: 2 }, () => [`${prefix}.get`, scope]));
   expect(capability(`${prefix}.closePreview`)).toEqual(Array.from({ length: 2 }, () => [`${prefix}.closePreview`, request]));
   expect(capability(`${prefix}.close`)).toEqual([[`${prefix}.close`, { ...request, confirmation: "reviewed", terminate: false }, { write: true }]]);
-  expect(outer.querySelector(".homecli-space-heading h2")?.textContent).toBe(space.name);
+  const heading = outer.querySelector(".homecli-space-heading")!;
+  expect(heading.querySelector("h2")?.textContent).toBe(current.name);
+  await click(heading.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!);
+  const titleMenu = document.querySelector(`[role="menu"][aria-label="${current.name} 的 Space 操作"]`)!;
+  expect([...titleMenu.querySelectorAll("button")].find((item) => item.textContent?.trim() === "删除 Space 配置…")).toMatchObject({ disabled: false, title: "" });
+});
+
+test("未连接远端的 Space 菜单禁用收起和删除并展示连接原因", async () => {
+  const target = { ...space, id: "offline", name: "离线项目", machineId: "host-box" };
+  fake.desktop = true;
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.workspaces.list", [target]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, version: 0, layout: { tabs: [] }, writable: true });
+  fake.data.set("homecli.machines.list", { machines: [{ id: target.machineId, name: "box", state: "unreachable", why: "连接超时" }] });
+
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  const row = outer.querySelector<HTMLButtonElement>('[data-space-id="offline"]')!;
+  await act(() => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+  const items = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+  for (const name of ["收起全部视图…", "删除 Space 配置…"]) {
+    expect(items.find((entry) => entry.textContent?.trim() === name)).toMatchObject({ disabled: true, title: "连接超时" });
+  }
 });
 
 test("归入 Space 对话框为目标选择器提供原型文案与关联标签", async () => {
@@ -543,16 +568,19 @@ test("未归类标明外部发现和程序，行末箭头与原终端共用入�
 
 test("缺少机器绑定的远端 Space 不会出现本机更新入口", async () => {
   const noop = () => undefined;
-  const actions: SpaceActions = { select: noop, edit: noop, visibility: noop, closeAllViews: noop, remove: noop, manage: noop, worktree: noop, checkout: noop, session: noop };
-  const render = (machineId: string) => mount(<SpaceActionsMenu space={{ ...space, machineId }} localHcVersion="0.1.22" actions={actions} writable canMaintain />);
-  await render("missing-remote");
+  const manage = vi.fn();
+  const actions: SpaceActions = { select: noop, edit: noop, visibility: noop, closeAllViews: noop, remove: noop, manage, worktree: noop, checkout: noop, session: noop };
+  const render = (remote: boolean) => mount(<SpaceActionsMenu space={{ ...space, machineId: "ab12cd34ef56" }} remote={remote} localHcVersion="0.1.22" actions={actions} writable canMaintain />);
+  await render(true);
   await click(button("开发 的 Space 操作"));
   const menu = document.querySelector('[role="menu"][aria-label="开发 的 Space 操作"]')!;
   expect(menu.querySelector('[aria-label="检测与更新"]')).toBeNull();
-  await render("local");
+  await render(false);
   expect(menu.querySelector('[aria-label="检测与更新"]')).not.toBeNull();
   expect(menu.querySelector(".homecli-space-menu-machine")?.textContent).toContain("机器管理 · HC 0.1.22");
   expect(menu.querySelector(".homecli-space-menu-title code")?.getAttribute("title")).toBe(space.root);
+  await click(menu.querySelector<HTMLButtonElement>('[aria-label="管理机器 本机"]')!);
+  await vi.waitFor(() => expect(manage).toHaveBeenCalledExactlyOnceWith("local", expect.any(HTMLElement)));
 });
 
 test("机器管理在收起的本机行提供检测图标", async () => {

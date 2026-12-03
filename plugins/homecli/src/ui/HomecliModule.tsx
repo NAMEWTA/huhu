@@ -1392,6 +1392,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       {(!isTargetSpace(currentSavedSpace) || hosts.data?.machines.some(({ id }) => id === currentSavedSpace.machineId)) && (
         <SpaceActionsMenu
           space={currentSavedSpace}
+          remote={isTargetSpace(currentSavedSpace)}
           machine={hosts.data?.machines.find(({ id }) => id === currentSavedSpace.machineId)}
           localHcVersion={hosts.data?.core?.version ?? core.data?.version}
           writable={localWritable}
