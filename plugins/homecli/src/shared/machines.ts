@@ -46,3 +46,20 @@ export type MachineAddInput = z.infer<typeof machineAddInput>;
 export type MachineSelection = z.infer<typeof machineSelection>;
 export type MachineStatus = z.infer<typeof machineStatus>;
 export type MachineTerminalView = z.infer<typeof machineTerminalView>;
+
+export const targetPaneTerminal = machineTerminalView.extend({
+  connection: z.enum(["live", "ended", "unknown", "invalid"]),
+  attention: z.string().optional(),
+  provider: z.string().optional(),
+  cwd: z.string().optional(),
+  generation: z.string().optional(),
+});
+export type TargetPaneTerminal = z.infer<typeof targetPaneTerminal>;
+
+export const machineUpdateState = z.strictObject({
+  phase: z.enum(["checking", "updating", "latest", "ahead", "updated", "failed"]),
+  version: z.string().optional(),
+  latest: z.string().optional(),
+  reason: z.string().optional(),
+});
+export type MachineUpdateState = z.infer<typeof machineUpdateState>;

@@ -24,6 +24,21 @@ async function launch(vault: string, extraEnv: Record<string, string> = {}, appR
   return electron.launch({ args: [appRoot, "--no-sandbox", USER_DATA_ARG], env: { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv } });
 }
 
+async function closeHomecliFixture(vault: string, app: ElectronApplication | undefined, fixture = vault): Promise<void> {
+  try {
+    if (app) {
+      try {
+        await Promise.all(app.windows().map((window) => window.unrouteAll({ behavior: "ignoreErrors" })));
+      } finally {
+        await app.close();
+      }
+    }
+  } finally {
+    await stopVaultCore(vault);
+    rmTree(fixture);
+  }
+}
+
 /** 不指定 HUHU_VAULT 启动：显示启动页。目录选择框用主进程里的桩替换（原生对话框无法被 Playwright 驱动）。 */
 /** 应用版本号：单一来源是 apps/desktop/package.json（由 sync-version 同步，预发布时带 -rc.N 后缀）。 */
 const APP_VERSION = (JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { version: string }).version;
@@ -446,8 +461,9 @@ test("大文件（ACC-KN-10）：50 MiB 日志在文件树中只显示元信息�
 test("homecli：新建 Space 指向 Vault 外目录，只写 .huhu/homecli/spaces/，不启动任何进程（ACC-AG-01）", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const outside = mkdtempSync(path.join(tmpdir(), "huhu-space-"));
-  const app = await launch(vault);
+  let app: ElectronApplication | undefined;
   try {
+    app = await launch(vault);
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli" }).first().click();
@@ -460,9 +476,11 @@ test("homecli：新建 Space 指向 Vault 外目录，只写 .huhu/homecli/space
     await expect.poll(() => readdirSync(dir).length).toBeGreaterThanOrEqual(2); // 默认 Space + 新建的
     expect(readdirSync(outside)).toEqual([]); // 不在目录里写任何东西
   } finally {
-    await app.close();
-    rmTree(vault);
-    rmTree(outside);
+    try {
+      await closeHomecliFixture(vault, app);
+    } finally {
+      rmTree(outside);
+    }
   }
 });
 
@@ -1417,8 +1435,9 @@ test("homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史�
     row({ type: "session_meta", payload: { id: "codex-1", cwd } }) + row({ type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "修复登录页" }] } }),
   );
   writeFileSync(path.join(cx, "sessions", "2026", "11", "09", "rollout-2026-11-09T11-00-00-codex-2.jsonl"), row({ type: "session_meta", payload: { id: "codex-2", cwd: tmpdir() } })); // 不在这个 Space
-  const app = await launch(vault, { CLAUDE_CONFIG_DIR: cfg, CODEX_HOME: cx });
+  let app: ElectronApplication | undefined;
   try {
+    app = await launch(vault, { CLAUDE_CONFIG_DIR: cfg, CODEX_HOME: cx });
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli" }).first().click();
@@ -1461,8 +1480,11 @@ test("homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史�
     });
     expect(err).toBe("INVALID_INPUT");
   } finally {
-    await app.close();
-    for (const d of [vault, cfg, cx]) rmTree(d);
+    try {
+      await closeHomecliFixture(vault, app);
+    } finally {
+      for (const directory of [cfg, cx]) rmTree(directory);
+    }
   }
 });
 
@@ -1522,10 +1544,15 @@ test("homecli 历史：Codex 和 Pi 在大量其他 Space 记录中分页并预�
     await web.goto(links[0]!);
     await checkHistory(web);
   } finally {
-    await browser?.close();
-    await app?.close();
-    rmTree(vault);
-    rmTree(fixture);
+    try {
+      await browser?.close();
+    } finally {
+      try {
+        await closeHomecliFixture(vault, app);
+      } finally {
+        rmTree(fixture);
+      }
+    }
   }
 });
 
@@ -2571,8 +2598,9 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
   execFileSync("git", ["-C", first, "init", "--initial-branch=main", "-q"]);
   execFileSync("git", ["-C", first, "add", "--", "same.txt"]);
   execFileSync("git", ["-C", first, "-c", "user.name=HUHU Fixture", "-c", "user.email=huhu@example.test", "commit", "-qm", "file fixture"]);
-  const app = await launch(vault);
+  let app: ElectronApplication | undefined;
   try {
+    app = await launch(vault);
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20000 });
     await page.getByRole("button", { name: "homecli" }).first().click();
@@ -2613,8 +2641,9 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     await worktrees.getByRole("button", { name: "选择空目录" }).click();
     await worktrees.getByLabel("新分支").fill("review-fixture");
     await worktrees.getByRole("button", { name: "建立 worktree" }).click();
-    await expect(primarySpace).toHaveAttribute("aria-pressed", "true");
+    await expect(worktrees).toBeHidden();
     expect(execFileSync("git", ["-C", first, "worktree", "list", "--porcelain"], { encoding: "utf8" })).toContain("branch refs/heads/review-fixture");
+    await expect(primarySpace).toHaveAttribute("aria-pressed", "true");
     await verify(checkout, "第一 Space 的实际内容");
 
     await primarySpace.click();
@@ -2626,9 +2655,7 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "review-fixture" })).toHaveCount(0);
     await verify(checkout, "第一 Space 的实际内容");
   } finally {
-    await app.close();
-    await stopVaultCore(vault);
-    rmTree(base);
+    await closeHomecliFixture(vault, app, base);
   }
 });
 
@@ -2817,12 +2844,12 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
 test("homecli 关窗等分栏保存回执，再打开看到已提交布局", async () => {
   test.skip(!existsSync(HERDR), "需要 Herdr Core：请设置 HUHU_HOMECLI_HC_BIN 指向宿主 HC");
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
-  let app = await launch(vault);
-  let page: Page | undefined;
+  let app: ElectronApplication | undefined;
   const kept = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   try {
-    page = await app.firstWindow();
+    app = await launch(vault);
+    let page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.route("**/api/v1/call", async (route) => {
       const body = route.request().postDataJSON() as { capability?: string; input?: unknown } | null;
@@ -2846,28 +2873,28 @@ test("homecli 关窗等分栏保存回执，再打开看到已提交布局", asy
     release.resolve();
     await closed;
     await app.close();
+    app = undefined;
 
     app = await launch(vault);
     page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli" }).first().click();
-    await expect(page.getByText("这个 Space 没有打开的标签")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "视图已收起", exact: true })).toBeVisible();
+    await expect(page.getByTestId("workspace-tab")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "打开原终端", exact: true })).toBeVisible();
   } finally {
     release.resolve();
-    if (page && !page.isClosed()) await page.unrouteAll({ behavior: "wait" });
-    await app.close();
-    await stopVaultCore(vault);
-    rmTree(vault);
+    await closeHomecliFixture(vault, app);
   }
 });
 
 test("homecli 的启动响应丢失后，用原请求找回原终端及目标分栏", async () => {
   test.skip(!existsSync(HERDR), "需要 Herdr Core：请设置 HUHU_HOMECLI_HC_BIN 指向宿主 HC");
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
-  const app = await launch(vault);
-  let page: Page | undefined;
+  let app: ElectronApplication | undefined;
   try {
-    page = await app.firstWindow();
+    app = await launch(vault);
+    const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const requests: string[] = [];
     let placedLeaf: string | undefined;
@@ -2887,7 +2914,7 @@ test("homecli 的启动响应丢失后，用原请求找回原终端及目标分
     // 空 Space 没有预建分栏：从标签栏发起启动，之后用原请求找回的终端必须落在丢失响应里的那个目标分栏。
     await page.getByRole("button", { name: "新终端", exact: true }).click();
     await page.getByTestId("launch-shell").click();
-    await expect(page.getByTestId("workspace-launch-recovery")).toContainText("待核实", { timeout: 20_000 });
+    await expect(page.getByTestId("workspace-launch-recovery")).toContainText("启动结果待核对。可使用原请求找回终端。", { timeout: 20_000 });
     await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
     await page.getByRole("button", { name: "核对原启动" }).click();
     await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
@@ -2897,10 +2924,7 @@ test("homecli 的启动响应丢失后，用原请求找回原终端及目标分
     expect(requests).toHaveLength(2);
     expect(new Set(requests).size).toBe(1);
   } finally {
-    await page?.unrouteAll({ behavior: "wait" });
-    await app.close();
-    await stopVaultCore(vault);
-    rmTree(vault);
+    await closeHomecliFixture(vault, app);
   }
 });
 

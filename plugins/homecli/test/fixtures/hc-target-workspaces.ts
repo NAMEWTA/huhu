@@ -112,6 +112,7 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
     return {
       ...fake,
       write,
+      makeDirectory: (id: string, relative: string) => mkdirSync(path.join(hostname(id), relative), { recursive: true }),
       runGit,
       temp,
       close: async () => {

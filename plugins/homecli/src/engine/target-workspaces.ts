@@ -7,7 +7,7 @@ import { HuhuError, errors } from "@huhu/contracts";
 import { HerdrError, type HerdrClient, type HerdrCore } from "@huhu/herdr-client";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
-import { emptyLayout, leaves, placeSession, sessionPlacement, SpaceLayoutSchema, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
+import { leaves, placeSession, sessionPlacement, SpaceLayoutSchema, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
 import { machineTerminalId, type MachineTerminalView } from "../shared/machines.js";
 import { spaceCanLaunch } from "../shared/space.js";
 import { launchHash, processBinding, type Terminal } from "./launch-binding.js";
@@ -15,13 +15,13 @@ import { workspaceParkedLabel as parkedLabel, type HcMachines } from "./hc-machi
 import { hasRemoteTerminalControl } from "./terminal-bridge.js";
 import { affectedChildren, childImpact, closeResults, closeSelection, previewHideAll, scopedParent, type CloseEffect, type closeInput, type closePreview, type placementInput } from "./workspace-layout.js";
 import type { SpaceStore } from "./spaces.js";
-import { assertInside, selectTargetMachine, TargetMachine, targetRelative, targetPath, type TargetPlatform } from "./target-machine.js";
+import { assertInside, selectTargetMachine, TargetMachine, targetGit, targetRelative, targetPath, type TargetPlatform } from "./target-machine.js";
 
 import { resolveAgentLaunch, type ResolveInput } from "./launch.js";
 import { emptyAgentSettings } from "../shared/settings.js";
 import { workbenchGit, workbenchGitStatus, workbenchGitSummary } from "./workbench-git.js";
 import { containsTerminalDirectory, terminalDirectory } from "./workbench-spaces.js";
-import { gitProject, gitWorktrees, registrationProject, verifyGitCheckout, type GitDirectoryRead } from "./project-worktrees.js";
+import { gitProject, gitWorktrees, registrationProject, verifyGitCheckout } from "./project-worktrees.js";
 import { targetTemplates } from "./workbench-templates.js";
 
 const providers = ["codex", "claude", "pi", "agy"] as const satisfies readonly AgentId[];
@@ -84,7 +84,7 @@ export class TargetWorkspaces {
       const listing = await this.machines.list(false, signal, false);
       if (listing.machines.some(({ id }) => id === existing.machineId)) throw errors.invalidInput("请在原机器编辑 Space 目录");
     }
-    const project = await registrationProject(this.gitRead(target), root, targetPath(os), undefined, signal);
+    const project = await registrationProject(targetGit(target), root, targetPath(os), undefined, signal);
     const projectRoot = targetPath(os).relative(root, project.root) ? await target.directory(os, project.root) : root;
     signal?.throwIfAborted();
     const saved = this.spaces.saveRemote(input, { machineId: input.machineId, coreId: target.binding.coreId, root: projectRoot, os, arch }, !input.id);
@@ -134,21 +134,26 @@ export class TargetWorkspaces {
   async layout(input: TargetSelection, signal?: AbortSignal): Promise<WorkspaceView> {
     const space = this.spaces.remote(input.spaceId, input.spaceRevision);
     const document = this.docKey(space);
-    const fallback = this.restored(space.id) ?? emptyLayout(space.id);
-    const client = await this.core.peek(signal);
-    if (client && client !== "absent") {
-      const hello = await client.call<{ core: { id: string } }>("hello", { generation: 1 }, signal);
-      if (hello.core?.id === space.coreId) {
-        const current = targetLayoutDocument.parse(await client.call("doc.get", { name: document }, signal));
-        if (current.value) await this.remember(document, current.version, current.value);
-        const { machines } = z.object({ machines: z.array(z.object({ id: z.string(), state: z.string() })) }).parse(await client.call("machine.list", {}, signal));
-        return { spaceId: space.id, version: current.version, layout: current.value ?? fallback, writable: !this.files.readOnly && machines.some(({ id, state }) => id === space.machineId && state === "connected") };
+    const fallback = this.restored(space.id) ?? { tabs: [] };
+    try {
+      const client = await this.core.peek(signal);
+      if (client && client !== "absent") {
+        const hello = await client.call<{ core: { id: string } }>("hello", { generation: 1 }, signal);
+        if (hello.core?.id === space.coreId) {
+          const current = targetLayoutDocument.parse(await client.call("doc.get", { name: document }, signal));
+          if (current.value) await this.remember(document, current.version, current.value);
+          const { machines } = z.object({ machines: z.array(z.object({ id: z.string(), state: z.string() })) }).parse(await client.call("machine.list", {}, signal));
+          return { spaceId: space.id, version: current.version, layout: current.value ?? fallback, writable: !this.files.readOnly && machines.some(({ id, state }) => id === space.machineId && state === "connected") };
+        }
       }
+    } catch (failure) {
+      signal?.throwIfAborted();
+      if (!(failure instanceof HerdrError) && !(failure instanceof HuhuError && failure.code === "HERDR_UNAVAILABLE")) throw failure;
     }
     return this.cachedLayout(space, fallback);
   }
 
-  private cachedLayout(space: ReturnType<SpaceStore["remote"]>, fallback = this.restored(space.id) ?? emptyLayout(space.id)): WorkspaceView {
+  private cachedLayout(space: ReturnType<SpaceStore["remote"]>, fallback = this.restored(space.id) ?? { tabs: [] }): WorkspaceView {
     const document = this.docKey(space);
     const candidate = readAcceptedTargetLayout(this.files, this.spaces.machineId, document);
     const cached = candidate?.document === document ? candidate : undefined;
@@ -202,22 +207,11 @@ export class TargetWorkspaces {
     return this.detect(target, space.os, cwd);
   }
 
-  private gitRead(target: TargetMachine): GitDirectoryRead {
-    return async (cwd, args) => {
-      try {
-        return await target.run(["git", "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", ...args], cwd);
-      } catch (error) {
-        if (error instanceof HerdrError && error.kind === "spawn_failed" && /^cannot start git: .+\(os error 2\)$/u.test(error.message)) return { code: 127, stdout: "", stderr: "" };
-        throw error;
-      }
-    };
-  }
-
   private async checkout(input: CheckoutSelection, signal?: AbortSignal) {
     const { space, target } = await this.target(input, signal);
     const selected = input.checkoutRoot;
     if (!selected) return { space, target, cwd: space.root };
-    const tree = await verifyGitCheckout(this.gitRead(target), space.root, selected, targetPath(space.os), undefined, signal);
+    const tree = await verifyGitCheckout(targetGit(target), space.root, selected, targetPath(space.os), undefined, signal);
     if (targetPath(space.os).relative(tree.root, await target.directory(space.os, tree.root))) throw errors.versionConflict("目标工作树目录已变化");
     this.spaces.remote(space.id, space.revision);
     return { space, target, cwd: tree.root };
@@ -362,30 +356,36 @@ export class TargetWorkspaces {
   }
 
   async terminals(input: TargetSelection, signal?: AbortSignal) {
-    const { target, space } = await this.target(input, signal, false);
-    const { client } = target.binding;
-    const current = targetLayoutDocument.parse(await client.call("doc.get", { name: this.docKey(space) }, signal));
-    if (!current.value) return [];
-    const ids = current.value.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : [])));
-    const inventory = await this.inventory(client, signal);
-    const rows = await Promise.all(
-      ids.map(async (id) => {
-        const facts = await this.workspaceTerminal(space, id, signal).catch(() => undefined);
-        if (!facts) return undefined;
-        const row = this.verifiedRow(facts, inventory.get(facts.view.address));
-        const status = row?.status?.state;
-        const attention =
-          facts.state === "finished" ? `finished:${facts.identity.processGeneration}` : status === "blocked" || status === "error" || status === "done" ? `${status}:${row?.status_ms ?? facts.identity.processGeneration}` : undefined;
-        const executable = row?.argv?.[0]
-          ?.split(/[/\\]/u)
-          .at(-1)
-          ?.replace(/\.(exe|cmd|bat)$/iu, "");
-        const provider = row?.status?.app || (executable && agentById(executable)?.id);
-        return { ...facts.view, generation: facts.identity.processGeneration, ...(attention && { attention }), ...(provider && { provider }), ...(row?.cwd && { cwd: row.cwd }) };
-      }),
-    );
-    signal?.throwIfAborted();
-    return rows.filter((item) => item !== undefined);
+    const space = this.spaces.remote(input.spaceId, input.spaceRevision);
+    const ids = (layout: SpaceLayout) => [...new Set(layout.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))))];
+    const cached = () => ({ ready: false, terminals: ids(this.cachedLayout(space).layout).map((id) => this.machines.cachedWorkspacePane(id, space.machineId, space.coreId)) });
+    try {
+      const { target } = await this.target(input, signal, false);
+      const { client } = target.binding;
+      const current = targetLayoutDocument.parse(await client.call("doc.get", { name: this.docKey(space) }, signal));
+      if (!current.value) return { ready: true, terminals: [] };
+      const inventory = await this.inventory(client, signal);
+      const rows = await Promise.all(
+        ids(current.value).map(async (id) => {
+          const { pane, terminal } = await this.machines.reviewWorkspacePane(id, target.binding, inventory, signal);
+          const row = terminal ? inventory.get(terminal.address) : undefined;
+          const status = row?.status?.state;
+          const attention = pane.connection === "ended" ? `finished:${terminal?.created_ms ?? ""}` : status === "blocked" || status === "error" || status === "done" ? `${status}:${row?.status_ms ?? terminal?.created_ms ?? ""}` : undefined;
+          const executable = row?.argv?.[0]
+            ?.split(/[/\\]/u)
+            .at(-1)
+            ?.replace(/\.(exe|cmd|bat)$/iu, "");
+          const provider = row?.status?.app || (executable && agentById(executable)?.id);
+          return { ...pane, ...(attention && { attention }), ...(provider && { provider }), ...(terminal?.cwd && { cwd: terminal.cwd }) };
+        }),
+      );
+      signal?.throwIfAborted();
+      return { ready: true, terminals: rows };
+    } catch (failure) {
+      signal?.throwIfAborted();
+      if (failure instanceof HerdrError || (failure instanceof HuhuError && (failure.code === "HERDR_UNAVAILABLE" || failure.code === "VERSION_CONFLICT"))) return cached();
+      throw failure;
+    }
   }
 
   private async selectedEffects(input: CloseRequest, current: WorkspaceView, signal?: AbortSignal) {
@@ -651,7 +651,7 @@ export class TargetWorkspaces {
 
   async worktrees(input: TargetSelection, signal?: AbortSignal) {
     const { space, target } = await this.target(input, signal);
-    const git = this.gitRead(target);
+    const git = targetGit(target);
     const paths = targetPath(space.os);
     const project = await gitProject(git, space.root, paths, signal);
     if (!project || paths.relative(project.root, space.root)) throw errors.invalidInput("请选择 Git 仓库的根目录");
@@ -662,7 +662,7 @@ export class TargetWorkspaces {
 
   async openWorktree(input: TargetSelection, root: string, signal?: AbortSignal) {
     const { space, target } = await this.target(input, signal);
-    const worktree = await verifyGitCheckout(this.gitRead(target), space.root, root, targetPath(space.os), undefined, signal);
+    const worktree = await verifyGitCheckout(targetGit(target), space.root, root, targetPath(space.os), undefined, signal);
     if (targetPath(space.os).relative(worktree.root, await target.directory(space.os, worktree.root))) throw errors.versionConflict("目标工作树目录已变化");
     this.spaces.remote(space.id, space.revision);
     return { spaceId: space.id, spaceRevision: space.revision, worktree };

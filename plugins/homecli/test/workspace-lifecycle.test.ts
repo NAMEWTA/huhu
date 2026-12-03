@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { WorkspaceLayoutService } from "../src/engine/workspace-layout.js";
 import type { Terminal } from "../src/engine/launch-binding.js";
-import type { SpaceLayout } from "../src/shared/workspace-layout.js";
+import { placeSession, type SpaceLayout } from "../src/shared/workspace-layout.js";
 
 const never = new AbortController().signal;
 const layout: SpaceLayout = {
@@ -71,6 +71,7 @@ function fixture() {
     core: async () => client,
     spaces: { get: () => ({ id: "demo" }) },
     sessions: {
+      list: () => [{ id: "first-shell" }],
       workspaceControl: (id: string) => (id === "session-two" && otherController ? "observer" : "manual"),
       workspaceChildControlled: () => false,
       async workspaceTerminalFacts() {
@@ -114,6 +115,18 @@ const input: Parameters<WorkspaceLayoutService["previewClose"]>[0] = {
   baseVersion: 1,
   selection: { kind: "tabs", ids: ["one", "two"] },
 };
+
+test("新 Space 没有占位视图，首个标签只放入实际会话", async () => {
+  const { service } = fixture();
+  const initial = await service.read("new-space");
+  expect(initial).toMatchObject({ version: 0, layout: { tabs: [] } });
+  const first = placeSession(initial.layout, { kind: "tab" }, "first-shell", "first")!;
+  expect(first.layout.tabs).toEqual([{ id: first.tab, pane: { kind: "leaf", id: first.leaf, sessionId: "first-shell" } }]);
+  const selection = { kind: "space" as const };
+  expect(await service.previewClose({ spaceId: "new-space", baseVersion: 0, selection }, true)).toMatchObject({ tabs: 0 });
+  const saved = await service.update("new-space", 0, first.layout, never);
+  expect(await service.previewClose({ spaceId: "new-space", baseVersion: saved.version, selection }, true)).toMatchObject({ tabs: 1 });
+});
 
 test("one layout CAS fences a batch close and its dependent terminal, preserving an observed process", async () => {
   const { service, events, makeObserver, terminals } = fixture();

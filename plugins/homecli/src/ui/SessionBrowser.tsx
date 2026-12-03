@@ -1,0 +1,189 @@
+import { Button, EmptyState } from "@huhu/ui";
+import { ChevronDown, Inbox, ListFilter, Search, Terminal } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { agentById } from "../shared/catalog.js";
+import type { Space } from "../shared/space.js";
+import { agentBranches, sessionGroups, type DerivedSpace, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import { SessionMarker } from "./SessionMarker.js";
+import { AgentRow } from "./WorkbenchAgentTree.js";
+
+type Machine = { id: string; name: string };
+export type SessionPage = { kind: "all" } | { kind: "inbox"; machine: Machine };
+
+function Choice({ name, label, value, selected, onSelect }: { name: string; label: string; value: string; selected: string; onSelect(value: string): void }) {
+  return (
+    <label className="homecli-session-choice">
+      <input type="radio" name={name} value={value} checked={value === selected} onChange={() => onSelect(value)} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export function SessionBrowser({
+  page,
+  machines,
+  spaces,
+  directories,
+  agents,
+  onOpen,
+  footer,
+}: {
+  page: SessionPage | undefined;
+  machines: Machine[];
+  spaces: Space[];
+  directories: DerivedSpace[];
+  agents: WorkbenchAgent[];
+  onOpen(agent: WorkbenchAgent): void;
+  footer: ReactNode;
+}) {
+  const id = useId();
+  const search = useRef<HTMLInputElement>(null);
+  const inbox = useRef<HTMLHeadingElement>(null);
+  const filterToggle = useRef<HTMLButtonElement>(null);
+  const [query, setQuery] = useState("");
+  const [machine, setMachine] = useState("");
+  const [status, setStatus] = useState("all");
+  const [grouping, setGrouping] = useState("priority");
+  const [expanded, setExpanded] = useState(false);
+  const attention = status === "action";
+  const filtered = !!(machine || attention);
+  const caption = [attention && "待处理", machines.find(({ id }) => id === machine)?.name].filter(Boolean).join(" · ") || "筛选";
+  const all = page?.kind === "all";
+  useEffect(() => {
+    if (page?.kind === "all") search.current?.focus();
+    else if (page?.kind === "inbox") inbox.current?.focus();
+  }, [page]);
+  const ownerNames = new Map(spaces.map(({ id, name }) => [id, name]));
+  const groups = all ? sessionGroups(agents, ownerNames, { query, machine, attention, grouping: grouping === "priority" ? "priority" : "space" }, (provider) => agentById(provider)?.displayName ?? provider) : [];
+  const total = groups.reduce((count, group) => count + group.count, 0);
+  const clear = () => {
+    setMachine("");
+    setStatus("all");
+  };
+  return (
+    <>
+      {all && (
+        <section className="homecli-main homecli-session-page" aria-label="全部会话">
+          <header className="homecli-session-heading">
+            <Terminal aria-hidden size={16} />
+            <h2>全部会话</h2>
+          </header>
+          <div className="homecli-session-scroll">
+            <search aria-label="会话筛选">
+              <div className="homecli-session-toolbar">
+                <label className="homecli-session-search">
+                  <Search aria-hidden size={16} />
+                  <input ref={search} type="search" name="search" aria-label="搜索会话名称、目录或 HC 地址" placeholder="搜索会话" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
+                </label>
+                <div className="homecli-session-controls">
+                  <Button variant="ghost" icon={ListFilter} ref={filterToggle} aria-label={`筛选会话 · ${caption}`} aria-expanded={expanded} aria-controls={`${id}-filters`} onClick={() => setExpanded(!expanded)}>
+                    {caption} <ChevronDown aria-hidden size={14} />
+                  </Button>
+                  <fieldset className="homecli-session-grouping">
+                    <legend className="homecli-session-sr-only">会话分组方式</legend>
+                    <Choice name={`${id}-group`} value="priority" label="优先级" selected={grouping} onSelect={setGrouping} />
+                    <Choice name={`${id}-group`} value="space" label="Space" selected={grouping} onSelect={setGrouping} />
+                  </fieldset>
+                </div>
+              </div>
+              <div className="homecli-session-conditions" id={`${id}-filters`} hidden={!expanded}>
+                <fieldset>
+                  <legend>状态</legend>
+                  <Choice name={`${id}-status`} label="全部" value="all" selected={status} onSelect={setStatus} />
+                  <Choice name={`${id}-status`} label="待处理" value="action" selected={status} onSelect={setStatus} />
+                </fieldset>
+                <fieldset>
+                  <legend>机器</legend>
+                  {[{ id: "", name: "全部" }, ...machines].map((item) => (
+                    <Choice key={item.id} name={`${id}-machine`} label={item.name} value={item.id} selected={machine} onSelect={setMachine} />
+                  ))}
+                </fieldset>
+                <Button
+                  variant="ghost"
+                  disabled={!filtered}
+                  onClick={() => {
+                    filterToggle.current?.focus();
+                    clear();
+                  }}
+                >
+                  清除筛选
+                </Button>
+              </div>
+            </search>
+            <span className="homecli-session-sr-only" role="status">
+              {total} 个会话
+            </span>
+            {groups.length ? (
+              groups.map(({ key, title, count, activity, branches }) => (
+                <section key={key} className="homecli-session-group" data-testid="homecli-session-group">
+                  <h3>
+                    {activity && <SessionMarker activity={activity} decorative />}
+                    {title} <small>{count}</small>
+                  </h3>
+                  <ul className="homecli-tools-tree">
+                    {branches.map((node) => (
+                      <AgentRow key={node.agent.id} node={node} selected={null} spaces={spaces} onOpen={onOpen} address showScope={grouping === "priority"} />
+                    ))}
+                  </ul>
+                </section>
+              ))
+            ) : (
+              <EmptyState
+                icon={Terminal}
+                title={query.trim() || filtered ? "没有匹配的会话" : "暂无活跃会话"}
+                action={
+                  query.trim() || filtered ? (
+                    <Button
+                      onClick={() => {
+                        search.current?.focus();
+                        clear();
+                        setQuery("");
+                      }}
+                    >
+                      清空搜索与筛选
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )}
+          </div>
+          {footer}
+        </section>
+      )}
+      {page?.kind === "inbox" && (
+        <section className="homecli-main homecli-session-page" aria-label={`${page.machine.name} / 未归类`}>
+          <header className="homecli-session-heading">
+            <Inbox aria-hidden size={16} />
+            <div>
+              <h2 ref={inbox} tabIndex={-1}>
+                未归类
+              </h2>
+              <small>{page.machine.name} · 在这台机器发现的终端按目录显示。</small>
+            </div>
+          </header>
+          <div className="homecli-session-scroll">
+            {directories
+              .filter(({ machineId }) => (machineId ?? "local") === page.machine.id)
+              .map((directory) => {
+                const rows = agents.filter(({ spaceId }) => spaceId === directory.id);
+                return (
+                  <section key={directory.id} className="homecli-session-group" data-testid="homecli-derived-space">
+                    <h3>
+                      {directory.root ?? "目录待确认"} <small>{rows.length} 个会话</small>
+                    </h3>
+                    <ul className="homecli-tools-tree">
+                      {agentBranches(rows, false).map((node) => (
+                        <AgentRow key={node.agent.id} node={node} selected={null} spaces={[]} onOpen={onOpen} address showScope={false} />
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            {!directories.some(({ machineId }) => (machineId ?? "local") === page.machine.id) && <EmptyState icon={Inbox} title="未归类已清空" hint="新的外部终端会在核对归属后出现。" />}
+          </div>
+          {footer}
+        </section>
+      )}
+    </>
+  );
+}

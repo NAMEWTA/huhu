@@ -2,12 +2,14 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { FolderOpen, Plus } from "lucide-react";
 import { Button, Dialog, EmptyState, Field, IconButton, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
 import { CapabilityError, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
-import type { MachineTerminalView } from "../shared/machines.js";
+import type { MachineTerminalView, TargetPaneTerminal } from "../shared/machines.js";
 import { leaves, movePane, replacePane, sessionPlacement, type ManagedLaunchReceipt, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
 import { emptyAgentSettings } from "../shared/index.js";
 import type { Worktree } from "../engine/project-worktrees.js";
 import { LaunchMenu, type LaunchFormSelection, type LaunchDestination, type LaunchOptions } from "./LaunchMenu.js";
 import { CheckoutLaunch } from "./WorkspaceWorktrees.js";
+import { SessionMarker } from "./SessionMarker.js";
+import type { Activity } from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { readSpaceFocus, rememberSpaceFocus } from "./space-navigation.js";
@@ -22,7 +24,9 @@ export type TargetLaunchRequest = Scope & LaunchDestination & { baseVersion: num
 type LaunchForm = LaunchDestination & { trigger: HTMLElement | null; baseVersion: number; spaceRevision: number; split: Extract<WorkspaceTarget, { kind: "leaf" }> | null; template?: string | undefined };
 type CloseRequest = Scope & { baseVersion: number; selection: CloseSelection; controls: Record<string, string> };
 type Closing = { input: CloseRequest; preview: ClosePreview };
-type TerminalStatus = MachineTerminalView & { attention?: string; provider?: string; cwd?: string; generation?: string };
+type TerminalStatus = TargetPaneTerminal;
+type TerminalInventory = { ready: boolean; terminals: TerminalStatus[] };
+type ParkedTerminal = MachineTerminalView & { cwd?: string; generation: string };
 
 function openLink(url: string) {
   const external = host()?.openExternal;
@@ -48,6 +52,7 @@ export function TargetWorkspaceCanvas({
   recoveries,
   onRecovery,
   connected,
+  connectionName,
   requestedSession,
   onPaneFocus,
   onPaneContext,
@@ -57,6 +62,7 @@ export function TargetWorkspaceCanvas({
   onOpenLink,
   toolbar,
   activeSessions,
+  activities,
 }: {
   scope: Scope;
   view: WorkspaceView;
@@ -75,6 +81,7 @@ export function TargetWorkspaceCanvas({
   recoveries: TargetLaunchRequest[];
   onRecovery(input: TargetLaunchRequest, keep: boolean): void;
   connected: boolean;
+  connectionName?: string | undefined;
   onPaneFocus?(sessionId: string): void;
   onPaneContext?(context: PaneContext | undefined): void;
   checkoutRoot?: string | undefined;
@@ -84,6 +91,7 @@ export function TargetWorkspaceCanvas({
   onOpenLink?(link: string): void;
   toolbar?: ReactNode;
   activeSessions?: { count: number; open(): void };
+  activities?: ReadonlyMap<string, Activity>;
 }) {
   const engine = useEngine();
   const idBase = useId();
@@ -97,8 +105,8 @@ export function TargetWorkspaceCanvas({
   const [launcher, setLauncher] = useState<LaunchForm>();
   const [moving, setMoving] = useState<{ tab: string; version: number; pane: PaneLeaf }>();
   const [terminals, setTerminals] = useState<Record<string, TerminalStatus>>({});
-  const [parked, setParked] = useState<TerminalStatus[]>([]);
-  const [parkPreview, setParkPreview] = useState<TerminalStatus>();
+  const [parked, setParked] = useState<ParkedTerminal[]>([]);
+  const [parkPreview, setParkPreview] = useState<ParkedTerminal>();
   const [controls, setControls] = useState<Record<string, TerminalControl | undefined>>({});
   const [closing, setClosing] = useState<Closing>();
   const [error, setError] = useState<string>();
@@ -130,7 +138,7 @@ export function TargetWorkspaceCanvas({
   useEffect(() => {
     if (tab && active) rememberSpaceFocus(engine.vaultId, spaceId, { tab: tab.id, leaf: active.id, sessionId: active.sessionId });
   }, [engine.vaultId, spaceId, tab?.id, active?.id, active?.sessionId]);
-  const terminal = parkPreview ?? (active?.sessionId ? terminals[active.sessionId] : undefined);
+  const terminal = parkPreview ? (parked.find(({ id }) => id === parkPreview.id) ?? parkPreview) : active?.sessionId ? terminals[active.sessionId] : undefined;
   const activeDirectory = terminal?.cwd;
   const activeGeneration = terminal?.generation;
   const activeSession = parkPreview?.id ?? active?.sessionId;
@@ -144,56 +152,74 @@ export function TargetWorkspaceCanvas({
   }, [activeLeaf, activeSession, activeDirectory, activeGeneration]);
   const requestedPane = requestedSession && locatePane(view.layout, requestedSession.id)?.leaf;
   const zoom = tab ? (zoomByTab[tab.id] ?? null) : null;
-  const editable = view.writable && connected && !busy && !closing;
+  const connectionKey = connected ? `${connectionName ?? machine}:${spaceRevision}` : null;
+  const [verifiedKey, setVerifiedKey] = useState<string | null>(null);
+  const [lastConnectionKey, rememberConnection] = useState(connectionKey);
+  if (lastConnectionKey !== connectionKey) {
+    rememberConnection(connectionKey);
+    setVerifiedKey(null);
+    setControls({});
+    setParked([]);
+  }
+  const verified = connectionKey !== null && verifiedKey === connectionKey;
+  const editable = view.writable && verified && !busy && !closing;
   const version = view.version;
-  const sessions: WorkspaceSession[] = Object.values(terminals).map((item) => ({
-    id: item.id,
-    spaceId,
-    provider: item.provider ?? "shell",
-    name: item.label,
-    terminalId: item.address,
-    ...(item.cwd && { cwd: item.cwd }),
-    state: "exitCode" in item ? "exited" : "running",
-    ...(item.exitCode !== undefined && { exitCode: item.exitCode }),
-  }));
+  const sessions: WorkspaceSession[] = [...new Set(view.layout.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))))]
+    .map((id) => terminals[id] ?? { id, label: "原终端", address: "", machineId: null, connection: "unknown" as const })
+    .map((item) => ({
+      id: item.id,
+      spaceId,
+      provider: item.provider ?? "shell",
+      name: item.label,
+      terminalId: item.address || null,
+      ...(item.cwd && { cwd: item.cwd }),
+      state: item.connection === "ended" ? "exited" : item.connection === "invalid" ? "invalid" : verified && item.connection === "live" ? "running" : "unknown",
+      error: item.connection === "invalid" ? "原进程已失效" : "待核对",
+      ...(item.exitCode !== undefined && { exitCode: item.exitCode }),
+    }));
 
   useEffect(() => {
-    if (!connected) return;
     const controller = new AbortController();
     let checking = false;
     const refresh = async () => {
       if (checking) return;
       checking = true;
       try {
-        const rows = await engine.call<TerminalStatus[]>("homecli.layout.terminals", { spaceId, spaceRevision }, { signal: controller.signal });
+        const result = await engine.call<TerminalInventory>("homecli.layout.terminals", { spaceId, spaceRevision }, { signal: controller.signal });
         if (!controller.signal.aborted) {
-          setTerminals((previous) => ({ ...previous, ...Object.fromEntries(rows.map((row) => [row.id, row])) }));
+          setTerminals((previous) => Object.fromEntries(result.terminals.map((row) => [row.id, row.connection === "unknown" ? { ...previous[row.id], ...row } : row])));
+          setVerifiedKey(result.ready ? connectionKey : null);
+          if (!result.ready) setControls({});
         }
       } catch {
+        if (!controller.signal.aborted) {
+          setVerifiedKey(null);
+          setControls({});
+        }
         // Keep the last verified view during a relay interruption.
       } finally {
         checking = false;
       }
     };
     void refresh();
-    const timer = setInterval(() => void refresh(), 3000);
+    const timer = connectionKey !== null ? setInterval(() => void refresh(), 3000) : undefined;
     return () => {
       clearInterval(timer);
       controller.abort();
     };
-  }, [connected, engine, spaceId, spaceRevision, version]);
+  }, [connectionKey, engine, spaceId, spaceRevision, version]);
 
   useEffect(() => {
-    if (!connected) return;
+    if (!connectionKey) return;
     const controller = new AbortController();
     void engine
-      .call<TerminalStatus[]>("homecli.layout.parked", { spaceId, spaceRevision }, { signal: controller.signal })
+      .call<ParkedTerminal[]>("homecli.layout.parked", { spaceId, spaceRevision }, { signal: controller.signal })
       .then((items) => {
         if (!controller.signal.aborted) setParked(items);
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [connected, engine, spaceId, spaceRevision, view.version]);
+  }, [connectionKey, engine, spaceId, spaceRevision, view.version]);
 
   useEffect(() => {
     if (!focusTarget) return;
@@ -293,7 +319,7 @@ export function TargetWorkspaceCanvas({
   }
 
   function launch(request: TargetLaunchRequest) {
-    if (busy) return;
+    if (!editable) return;
     void perform(async () => {
       setLauncher(undefined);
       onRecovery(request, true);
@@ -301,13 +327,14 @@ export function TargetWorkspaceCanvas({
       try {
         const result = await engine.call<{ terminal: MachineTerminalView; receipt: ManagedLaunchReceipt; workspace: WorkspaceView; live: boolean }>("homecli.workspaces.launch", request, { write: true });
         onRecovery(request, false);
-        setTerminals((items) => ({ ...items, [id]: { ...result.terminal, cwd: result.receipt.checkoutRoot, generation: result.receipt.processGeneration, provider: request.provider } }));
+        const terminal = { ...result.terminal, cwd: result.receipt.checkoutRoot, generation: result.receipt.processGeneration, provider: request.provider };
+        setTerminals((items) => ({ ...items, [id]: { ...terminal, connection: result.live ? "live" : "ended" } }));
         focusTerminal(result.workspace, id);
         if (!sessionPlacement(result.workspace.layout, id)) {
           setNotice(result.live ? `原终端 ${result.receipt.address} 已核对。可将它保留到工作区。` : `原终端 ${result.receipt.address} 已退出。`);
           if (result.live) {
-            setParked((items) => [...items.filter((item) => item.id !== id), result.terminal]);
-            setParkPreview(result.terminal);
+            setParked((items) => [...items.filter((item) => item.id !== id), terminal]);
+            setParkPreview(terminal);
           }
         }
       } catch (error) {
@@ -338,8 +365,10 @@ export function TargetWorkspaceCanvas({
     void perform(async () => {
       await engine.call("homecli.layout.paneAction", { ...scope, sessionId: id, controlId, operation }, { write: true });
       if (operation.kind === "interrupt") onNotice("已向原进程发送中断。");
-      const rows = await engine.call<TerminalStatus[]>("homecli.layout.terminals", scope);
-      setTerminals((previous) => ({ ...previous, ...Object.fromEntries(rows.map((row) => [row.id, row])) }));
+      const result = await engine.call<TerminalInventory>("homecli.layout.terminals", scope);
+      setTerminals((previous) => Object.fromEntries(result.terminals.map((row) => [row.id, row.connection === "unknown" ? { ...previous[row.id], ...row } : row])));
+      setVerifiedKey(result.ready ? connectionKey : null);
+      if (!result.ready) setControls({});
     });
   }
 
@@ -419,12 +448,11 @@ export function TargetWorkspaceCanvas({
             <p role="status">
               启动结果待核对 · {recovery.name ?? recovery.template ?? recovery.provider} · {recovery.checkoutRoot ?? rootDirectory}
             </p>
-            <Button disabled={!connected || !view.writable} onClick={() => launch(recovery)}>
+            <Button disabled={!editable} onClick={() => launch(recovery)}>
               核对原启动
             </Button>
           </div>
         ))}
-      {!connected && <p role="status">目标机离线，显示上次接受的布局。</p>}
       <div
         className="homecli-tabs"
         onContextMenuCapture={(event) => {
@@ -544,16 +572,20 @@ export function TargetWorkspaceCanvas({
               保留到工作区
             </Button>
           </div>
-          <ScopedTerminal
-            workspace={{ id: spaceId, revision: spaceRevision }}
-            baseUrl={engine.endpoint.baseUrl}
-            token={engine.endpoint.token}
-            sessionId={parkPreview.id}
-            ariaLabel={parkPreview.label}
-            scrollbackSearch
-            onOpenLink={onOpenLink ?? openLink}
-            onTerminalControl={(control) => rememberControl(parkPreview.id, control)}
-          />
+          {verified && parked.some(({ id }) => id === parkPreview.id) ? (
+            <ScopedTerminal
+              workspace={{ id: spaceId, revision: spaceRevision }}
+              baseUrl={engine.endpoint.baseUrl}
+              token={engine.endpoint.token}
+              sessionId={parkPreview.id}
+              ariaLabel={parkPreview.label}
+              scrollbackSearch
+              onOpenLink={onOpenLink ?? openLink}
+              onTerminalControl={(control) => rememberControl(parkPreview.id, control)}
+            />
+          ) : (
+            <p role="status">待核对</p>
+          )}
         </div>
       )}
       {activePane && hasPane(activePane.pane) && !parkPreview ? (
@@ -621,6 +653,10 @@ export function TargetWorkspaceCanvas({
               const leaf = leaves(activePane.pane).find((item) => item.id === id);
               return !!(leaf?.sessionId && controls[leaf.sessionId]?.canInput);
             }}
+            onTerminalLost={(id) => {
+              rememberControl(id, undefined);
+              setTerminals((items) => (items[id] ? { ...items, [id]: { ...items[id], connection: "unknown" } } : items));
+            }}
             onTerminalControl={(id, control) => {
               const leaf = [...leaves(activePane.pane), ...cached].find((item) => item.id === id);
               if (leaf?.sessionId) rememberControl(leaf.sessionId, control);
@@ -629,7 +665,17 @@ export function TargetWorkspaceCanvas({
             onReview={onReview}
             onRename={(id) => setRename({ id, name: terminals[id]?.label ?? "" })}
             status={(session) => (
-              <span className="homecli-target-pane-status">{session.state === "exited" ? "已结束" : terminals[session.id]?.attention?.startsWith("blocked") ? "需要处理" : controls[session.id]?.canInput ? "运行中" : "观察"}</span>
+              <SessionMarker
+                label={session.state === "invalid" ? "原进程已失效" : undefined}
+                activity={
+                  session.state === "exited" || session.state === "invalid"
+                    ? "ended"
+                    : session.state !== "running"
+                      ? "unknown"
+                      : (activities?.get(session.id) ?? (terminals[session.id]?.attention?.startsWith("blocked") ? "action" : "running"))
+                }
+                text
+              />
             )}
           />
         </div>

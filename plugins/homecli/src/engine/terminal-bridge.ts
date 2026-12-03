@@ -201,6 +201,16 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     };
     ws.on("error", () => undefined);
     let wsClosed = false;
+    let stopWatchingRelay: (() => void) | undefined;
+    const revokeRemote = () => {
+      if (wsClosed) return;
+      wsClosed = true;
+      queue.length = 0;
+      stopWatchingRelay?.();
+      releaseControl();
+      term?.close();
+      if (ws.readyState === ws.OPEN) ws.close(1011, "Core transport disconnected");
+    };
     ws.on("message", (data, isBinary) => {
       if (wsClosed || d.signal?.aborted) return;
       if (term) handle(Buffer.from(data as Buffer), isBinary);
@@ -209,6 +219,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     const onScopeEnd = () => {
       wsClosed = true;
       queue.length = 0;
+      stopWatchingRelay?.();
       term?.close();
       if (ws.readyState === ws.OPEN) ws.close(1001, "homecli disabled");
       diagnostic?.abort();
@@ -217,6 +228,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     ws.on("close", () => {
       d.signal?.removeEventListener("abort", onScopeEnd);
       wsClosed = true;
+      stopWatchingRelay?.();
       term?.close();
       diagnostic?.close();
     });
@@ -226,7 +238,10 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     let lostRelay: ReturnType<typeof relayLost> | undefined;
     try {
       remote = hcTerminal ? await d.machines!.terminal(sessionId, d.signal) : undefined;
-      if (remote?.view.machineId) lostRelay = relayLost(remote.view.address.split("/")[0]!);
+      if (remote?.view.machineId && !wsClosed) {
+        lostRelay = relayLost(remote.view.address.split("/")[0]!);
+        stopWatchingRelay = remote.watchRelay?.(revokeRemote);
+      }
       const proof = remote ?? d.sessions.terminalAttachment(s!, d.signal);
       if (!remote) await d.core.ensure();
       if (wsClosed) return true;
@@ -249,6 +264,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       });
     } catch (error) {
       d.signal?.removeEventListener("abort", onScopeEnd);
+      stopWatchingRelay?.();
       releaseControl();
       if (wsClosed) return true;
       throw error;
@@ -257,13 +273,17 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       t.close();
       return true;
     }
+    term = t;
     if (!opts.observe) t.resize(opts.cols, opts.rows);
     t.onData((b) => {
       diagnostic?.received(b);
-      if (ws.readyState !== ws.OPEN) return;
+      if (wsClosed || ws.readyState !== ws.OPEN) return;
+      if (lostRelay?.(b)) {
+        revokeRemote();
+        return;
+      }
       if (diagnostic) diagnostic.send(ws, b);
       else ws.send(b, { binary: true });
-      if (lostRelay?.(b)) t.close();
     });
     t.onClose((reason) => {
       if (ws.readyState === ws.OPEN) {
@@ -273,7 +293,6 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
         ws.close(1000, "terminal closed");
       }
     });
-    term = t;
     if (lease && !opts.observe && remote && controllers.get(sessionId) === lease) Object.assign(lease, { remote });
     if ((release || (remote && lease && !opts.observe)) && ws.readyState === ws.OPEN) {
       ws.send(JSON.stringify({ type: "mode", mode: opts.observe ? "observe" : "control", controlId }));

@@ -43,10 +43,10 @@ class SocketView extends EventEmitter {
   }
 }
 
-function capabilityFixture(files: Vault["files"], root: string) {
+function capabilityFixture(files: Vault["files"], root: string, vaultId = "fixture-vault") {
   const capabilities = new Map<string, CapabilityDefinition>();
   const api = {
-    vault: { files, stateDir: path.join(root, ".huhu"), vaultId: "fixture-vault" },
+    vault: { files, stateDir: path.join(root, ".huhu"), vaultId },
     defineCapability: (def: CapabilityDefinition) => {
       capabilities.set(def.name, def);
     },
@@ -157,9 +157,12 @@ test("两个目标使用同名目录各自读取文件、探测 CLI、开启终�
     await expect(workspaces.file(scope(box), "../readme.txt")).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect((await workspaces.cli(scope(box)))[0]).toEqual({ provider: "codex", path: "/opt/box/codex" });
     expect((await workspaces.cli(scope(lab)))[0]).toEqual({ provider: "codex", path: null });
+    expect(await workspaces.layout(scope(box))).toMatchObject({ version: 0, layout: { tabs: [] } });
     const shell = { ...scope(box), baseVersion: 0, target: { kind: "tab" } as const, provider: "shell" as const, id: requestId(3) };
-    expect(await workspaces.launch(shell)).toMatchObject({ terminal: { address: "box/t3" }, workspace: { version: 1 } });
-    expect(await workspaces.launch(shell)).toMatchObject({ terminal: { address: "box/t3" }, workspace: { version: 1 } });
+    const launched = await workspaces.launch(shell);
+    expect(launched).toMatchObject({ terminal: { address: "box/t3" }, workspace: { version: 1 } });
+    expect(launched.workspace.layout.tabs.map(({ pane }) => leaves(pane).map(({ sessionId }) => sessionId))).toEqual([[launched.terminal.id]]);
+    expect(await workspaces.launch(shell)).toEqual(launched);
     expect(await workspaces.launch({ ...scope(lab), baseVersion: 0, target: { kind: "tab" }, provider: "claude", id: requestId(4) })).toMatchObject({ terminal: { address: "lab/t3" } });
     await expect(workspaces.launch({ ...shell, provider: "codex" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     expect(fake.calls.filter(({ method }) => method === "terminal.run").map(({ params }) => ({ on: params.on, cwd: params.cwd, argv: params.argv }))).toEqual([
@@ -384,7 +387,7 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     const row = fake.terminals.get(second.terminal.address)!;
     row.status = { state: "blocked" };
     row.status_ms = 1796024001000;
-    expect(await workspaces.terminals(input)).toEqual(expect.arrayContaining([expect.objectContaining({ ...second.terminal, attention: "blocked:1796024001000" })]));
+    expect((await workspaces.terminals(input)).terminals).toEqual(expect.arrayContaining([expect.objectContaining({ ...second.terminal, connection: "live", attention: "blocked:1796024001000" })]));
     const firstWs = await attach(first.terminal.id);
     const observer = await attach(first.terminal.id, true);
     const proof = firstWs.control();
@@ -412,7 +415,7 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
 
     expect(sessionPlacement(parked.layout, first.terminal.id)).toBeNull();
     expect(await workspaces.parked(input)).toEqual([expect.objectContaining({ ...first.terminal, generation: first.receipt.processGeneration })]);
-    const { api, capabilities } = capabilityFixture(vault.files, root);
+    const { api, capabilities } = capabilityFixture(vault.files, root, vault.id);
     registerWorkbenchAgents(api, {} as never, spaces, core, machines, workspaces);
     const agents = await capabilities.get("homecli.sessions.agents")!.handler({ signal: new AbortController().signal } as never, input);
     expect(agents).toEqual(expect.arrayContaining([expect.objectContaining({ sessionId: first.terminal.id, address: first.terminal.address, activity: "running" })]));
@@ -464,6 +467,61 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(3);
   } finally {
     for (const socket of sockets) socket.close();
+    await fixture.close();
+  }
+});
+
+test("远端断线保留原布局与地址并撤销旧租约，核对同一代后才重附着", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { box, workspaces, machines, core, fake } = fixture;
+    const input = scope(box);
+    const original = await workspaces.launch({ ...input, baseVersion: 0, provider: "shell", id: requestId(189), target: { kind: "tab" } });
+    const id = original.terminal.id;
+    const bridge = createTerminalBridge({ machines, core, sessions: {} as never });
+    const old = new SocketView();
+    await bridge(id, old as never, { cols: 80, rows: 24, observe: false });
+    const oldProof = old.control();
+    expect(oldProof).toEqual(expect.any(String));
+    const address = original.terminal.address;
+    const machine = fake.machines.get("box")!;
+    machine.state = "unreachable";
+    await machines.list(false);
+    expect(old.readyState).not.toBe(old.OPEN);
+    old.emit("message", Buffer.from("during-offline"), true);
+    expect(await workspaces.layout(input)).toMatchObject({ layout: original.workspace.layout, version: original.workspace.version, writable: false });
+    expect(await workspaces.terminals(input)).toMatchObject({ ready: false, terminals: [{ id, address, connection: "unknown" }] });
+    const runCount = fake.calls.filter(({ method }) => method === "terminal.run").length;
+    await expect(workspaces.launch({ ...input, baseVersion: original.workspace.version, provider: "shell", id: requestId(190), target: { kind: "tab" } })).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+    await expect(workspaces.writeLayout(input, original.workspace.version, original.workspace.layout)).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+    await expect(workspaces.file(input, "readme.txt")).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+    await expect(workspaces.commit(input, ["readme.txt"], "offline", "old")).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+    const target = { id: box.machineId, name: "box" };
+    const connection = machines.connect(target);
+    expect(machines.connect(target)).toBe(connection);
+    expect(await connection).toMatchObject({ state: "connected" });
+    expect(await workspaces.terminals(input)).toMatchObject({ ready: true, terminals: [{ id, address, connection: "live", generation: original.receipt.processGeneration }] });
+    const fresh = new SocketView();
+    await bridge(id, fresh as never, { cols: 90, rows: 30, observe: false });
+    expect(fresh.control()).toEqual(expect.any(String));
+    expect(fresh.control()).not.toBe(oldProof);
+    old.emit("message", Buffer.from("stale-lease"), true);
+    fresh.emit("message", Buffer.from("verified-input"), true);
+    await expect.poll(() => Buffer.concat(fake.input).toString()).toContain("verified-input");
+    expect(Buffer.concat(fake.input).toString()).not.toMatch(/during-offline|stale-lease/);
+
+    await machines.change("rename", target, "renamed");
+    expect(fresh.readyState).not.toBe(fresh.OPEN);
+    const renamedAddress = address.replace("box/", "renamed/");
+    expect(await workspaces.terminals(input)).toMatchObject({ ready: true, terminals: [{ id, address: renamedAddress, connection: "live", generation: original.receipt.processGeneration }] });
+    const previous = fake.terminals.get(renamedAddress)!;
+    fake.terminals.set(renamedAddress, { ...previous, created_ms: previous.created_ms + 1, pid: previous.pid + 1, labels: {} });
+    const rejected = await workspaces.terminals(input);
+    expect(rejected).toMatchObject({ ready: true, terminals: [{ id, address: renamedAddress, connection: "invalid" }] });
+    expect(rejected.terminals[0]).not.toHaveProperty("generation");
+    await expect(bridge(id, new SocketView() as never, { cols: 80, rows: 24, observe: false })).rejects.toBeDefined();
+    expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(runCount);
+  } finally {
     await fixture.close();
   }
 });
@@ -590,6 +648,7 @@ test("live discovery groups every process by same-machine longest root and saves
   const f = await workspaceFixture();
   try {
     const { workspaces, spaces, core, machines, fake, vault, box, lab } = f;
+    for (const host of ["host-box", "host-lab"]) fake.makeDirectory(host, "app/.git/deep");
     const deep = await workspaces.save({ name: "Box nested", machineId: "host-box", directory: "/srv/app/.git" });
     const local = spaces.save({ name: "Local", root: f.root }, true);
     const { api, capabilities } = capabilityFixture(vault.files, f.root);
@@ -624,7 +683,7 @@ test("live discovery groups every process by same-machine longest root and saves
     await expect(agents.hasActiveSpace(local.id, signal)).resolves.toBe(false);
     expect(owner("box/t3")).toBe(box.id);
     expect(owner("box/t4")).toBe(deep.id);
-    expect(owner("lab/t3")).toBe(lab.id);
+    expect(owner("lab/t3")).not.toBe(lab.id); // Git 的内部目录不是 Lab 工作树的可核实子目录。
     expect(owner("box/t5")).toBe(owner("box/t6"));
     expect(owner("box/t5")).not.toBe(owner("box/t7"));
     expect(owner("box/t5")).not.toBe(owner("lab/t5"));
@@ -780,6 +839,66 @@ test("目标 Space 重复创建打开原配置，编辑目录保留已生成的�
     expect(spaces.listRemote()).toEqual([lab]);
     expect(fake.terminals.get(terminal.address)?.cwd).toBe("/srv/app");
     expect(fake.runGit("host-box", ["show", "HEAD:readme.txt"])).toContain("host-box content");
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("外部进程按同机检出与公共 Git 目录归属，单项指定随代次且保留附着身份", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { core, machines, spaces, workspaces, box, lab, fake, vault, root } = fixture;
+    fake.makeDirectory("host-box", "linked");
+    fake.runGit("host-box", ["worktree", "add", "-b", "review", "../linked"]);
+    fake.makeDirectory("host-box", "linked/src");
+    fake.makeDirectory("host-box", "app/vendor");
+    fake.runGit("host-box", ["init", "-b", "nested"], "app/vendor");
+    fake.makeDirectory("host-box", "app2");
+    fake.makeDirectory("host-lab", "linked/src");
+    const { api, capabilities } = capabilityFixture(vault.files, root, vault.id);
+    registerWorkbenchAgents(api, { find: () => undefined } as never, spaces, core, machines, workspaces);
+    const caller = { caller: "desktop", signal: new AbortController().signal } as never;
+    const live = () => capabilities.get("homecli.sessions.live")!.handler(caller, {}) as Promise<LiveTerminals>;
+    const made = { pid: 7181, created_ms: 1_796_024_000_000, state: "live", labels: {}, finished_ms: null, exit_code: null };
+    fake.terminals.set("box/t9", { ...made, address: "box/t9", cwd: "/srv/linked/src", foreground: { cwd: "/srv/temp" } });
+    fake.terminals.set("box/t10", { ...made, address: "box/t10", cwd: "/srv/app/vendor" });
+    fake.terminals.set("box/t11", { ...made, address: "box/t11", cwd: "/srv/app2" });
+    fake.terminals.set("box/t12", { ...made, address: "box/t12", cwd: "/srv/app2" });
+    fake.terminals.set("lab/t9", { ...made, address: "lab/t9", cwd: "/srv/linked/src" });
+    const launched = await workspaces.launch({ ...scope(box), baseVersion: 0, target: { kind: "tab" }, provider: "shell", id: requestId(138), checkoutRoot: "/srv/linked" });
+    fake.terminals.get(launched.terminal.address)!.foreground = { cwd: "/srv/app/vendor" };
+    const initial = await live();
+    const row = (snapshot: LiveTerminals, address: string) => snapshot.agents.find((agent) => agent.address === address)!;
+    expect(row(initial, "box/t9")).toMatchObject({ spaceId: box.id, machineId: box.machineId, checkoutRoot: "/srv/linked", branch: "review", external: true, cwd: "/srv/linked/src", currentCwd: "/srv/temp" });
+    expect(row(initial, launched.terminal.address)).toMatchObject({ spaceId: box.id, checkoutRoot: "/srv/linked", external: false, currentCwd: "/srv/app/vendor" });
+    for (const address of ["box/t10", "box/t11", "lab/t9"]) expect(initial.spaces.some(({ id }) => id === row(initial, address).spaceId)).toBe(true);
+    expect(row(initial, "box/t11").spaceId).toBe(row(initial, "box/t12").spaceId);
+    const checkoutReads = () => fake.calls.filter(({ method, params }) => method === "machine.exec" && Array.isArray(params.argv) && params.argv.includes("worktree") && params.argv.includes("--porcelain")).length;
+    const reads = checkoutReads();
+    await live();
+    expect(checkoutReads()).toBe(reads);
+    const uncertain = fake.terminals.get("box/t12")!;
+    Object.assign(uncertain, { pid: null, reason: "lost" });
+    expect(row(await live(), "box/t12")).toMatchObject({ id: row(initial, "box/t12").id, offline: true });
+    Object.assign(uncertain, { pid: made.pid, reason: null });
+    expect(row(await live(), "box/t12").offline).toBeUndefined();
+
+    const attach = (agentId: string) => capabilities.get("homecli.sessions.attach")!.handler(caller, { agentId });
+    const assign = (agentId: string, space: typeof box) => capabilities.get("homecli.sessions.assignSpace")!.handler(caller, { agentId, ...scope(space) });
+    const original = row(initial, "box/t11");
+    const attachment = await attach(original.id);
+    await expect(assign(original.id, lab)).rejects.toBeDefined();
+    await expect(assign(original.id, box)).resolves.toMatchObject({ id: box.id });
+    expect(await attach(original.id)).toEqual(attachment);
+    registerWorkbenchAgents(api, { find: () => undefined } as never, spaces, core, machines, workspaces);
+    const moved = await live();
+    expect(row(moved, "box/t11")).toMatchObject({ id: original.id, spaceId: box.id, cwd: "/srv/app2", external: true });
+    expect(row(moved, "box/t12").spaceId).toBe(row(initial, "box/t12").spaceId);
+    fake.terminals.get("box/t11")!.created_ms++;
+    const replacement = row(await live(), "box/t11");
+    expect(replacement.id).not.toBe(original.id);
+    expect(replacement.spaceId).toBe(row(initial, "box/t12").spaceId);
+    await expect(assign(original.id, box)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   } finally {
     await fixture.close();
   }

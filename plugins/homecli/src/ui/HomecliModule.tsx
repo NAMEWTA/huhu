@@ -1,6 +1,6 @@
 import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanSummary } from "@huhu/contracts";
-import { Badge, Button, Dialog, EmptyState, Field, FormDialog, IconActionButton, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
+import { Badge, Button, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
 import { Folder, FolderOpen, GitBranch, History, Monitor, PanelLeft, PanelLeftClose, Plus, Search, Settings, X } from "lucide-react";
 import {
   AutomationPlanLink,
@@ -38,31 +38,22 @@ import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "./TargetWorkspa
 import { TargetHistory } from "./TargetHistory.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
 import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
-import type { DerivedSpace, LiveTerminals, WorkbenchAgent } from "../shared/workbench-agents.js";
+import { agentActivity, type DerivedSpace, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
 import { describeCloseResults, WorkspaceCloseDialog, type CloseSelection, type ClosePreview } from "./WorkspaceCloseDialog.js";
 import type { WorkspaceCloseResult } from "../engine/workspace-layout.js";
-import {
-  leaves,
-  emptyLayout,
-  SpaceLayoutSchema,
-  movePane,
-  moveTab,
-  replacePane,
-  sessionPlacement,
-  type PaneDrop,
-  type PaneLeaf,
-  type SpaceLayout,
-  type WorkspaceLaunchView,
-  type WorkspaceTarget,
-  type WorkspaceView,
-} from "../shared/workspace-layout.js";
+import { leaves, SpaceLayoutSchema, movePane, moveTab, replacePane, sessionPlacement, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceLaunchView, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
 import { LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspaceTerminal.js";
 import { WorkbenchSpaces } from "./WorkbenchSpaces.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
 import { readSpaceFocus, readSpaceSelection, rememberSpaceFocus, rememberSpaceSelection, restoreSpaceSelection } from "./space-navigation.js";
+import { SessionBrowser, type SessionPage } from "./SessionBrowser.js";
+import { AssignSessionDialog } from "./AssignSessionDialog.js";
+import { HcUpdateControl } from "./HcUpdateControl.js";
+import { MachineOfflineNotice } from "./MachineOfflineNotice.js";
+import { SessionMarker } from "./SessionMarker.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { t } from "./i18n.js";
 
@@ -158,6 +149,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [remoteId, setRemoteId] = useState<string | null>(null);
   const [machinePicker, setMachinePicker] = useState<{ id: string; request: string }>();
+  const [sessionPage, setSessionPage] = useState<SessionPage>();
+  const [assigning, setAssigning] = useState<LiveTerminalSelection>();
+  const assignTrigger = useRef<HTMLElement | null>(null);
   const [liveTerminal, setLiveTerminal] = useState<LiveTerminalSelection | null>(null);
   const [livePaneFocus, setLivePaneFocus] = useState<{ leaf: string; request: string }>();
   const focusedSessionBySpace = useRef(new Map<string, string>());
@@ -197,15 +191,16 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const core = useCapability<{ state: string; version: string | null }>("homecli.runtime.coreStatus", {});
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("homecli.") });
   const desktop = Boolean(host());
-  const hosts = useCapability<{ engineHost: string; machines: MachineStatus[]; local?: { keepsRunningAfterLogout: boolean | null } }>("homecli.machines.list", {}, { enabled: workspaceActive });
+  const hosts = useCapability<{ engineHost: string; core?: { id: string } | null; machines: MachineStatus[]; local?: { keepsRunningAfterLogout: boolean | null } }>("homecli.machines.list", {}, { enabled: workspaceActive });
   const remoteSpaces = useCapability<Space[]>("homecli.workspaces.list", {}, { enabled: desktop && workspaceActive });
   const remote = remoteSpaces.data?.find(({ id, hidden }) => id === remoteId && !hidden);
   const machine = hosts.data?.machines.find(({ id }) => id === remote?.machineId);
+  const remoteOnline = !hosts.isError && machine?.state === "connected";
   const scope = { spaceId: remote?.id, spaceRevision: remote?.revision };
   const targetView = useCapability<WorkspaceView>("homecli.layout.get", scope, { enabled: !!remote && spaceCanLaunch(remote) });
   useEffect(() => {
-    if (remote?.id && machine?.state === "connected") void targetView.refetch();
-  }, [remote?.id, machine?.state, targetView.refetch]);
+    if (remote?.id && remoteOnline) void targetView.refetch();
+  }, [remote?.id, remoteOnline, machine?.name, hosts.data?.core?.id, targetView.refetch]);
   const toolSpace = remoteId ? (remote ?? null) : space;
   const vault = useCapability<{ readOnly: boolean }>("vault.info", {});
   useEffect(() => {
@@ -227,14 +222,22 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const liveAgents = useLiveAgents(desktop && workspaceActive);
   const agentTree = desktop ? liveAgents : scopedAgents;
   const derivedSpaces = liveAgents.data?.spaces ?? [];
-  const agentRows = (desktop ? liveAgents.data?.agents : scopedAgents.data) ?? [];
+  const lastAgentRows = (desktop ? liveAgents.data?.agents : scopedAgents.data) ?? [];
+  const agentRows = desktop && liveAgents.isError ? lastAgentRows.map((agent) => ({ ...agent, offline: true })) : lastAgentRows;
   const allSpaces = [...availableSpaces, ...(remoteSpaces.data ?? [])];
   const hiddenSpaceIds = new Set(allSpaces.filter(({ hidden }) => hidden).map(({ id }) => id));
   const visibleAgents = agentRows.filter(({ spaceId }) => !spaceId || !hiddenSpaceIds.has(spaceId));
+  const directoryMachines = new Map(derivedSpaces.map(({ id, machineId }) => [id, machineId ?? "local"]));
+  const looseCounts = new Map<string, number>();
+  for (const agent of visibleAgents) {
+    const machineId = agent.spaceId && directoryMachines.get(agent.spaceId);
+    if (machineId) looseCounts.set(machineId, (looseCounts.get(machineId) ?? 0) + 1);
+  }
+  const sessionMachines = [{ id: "local", name: "本机" }, ...(hosts.data?.machines ?? []).map(({ id, name }) => ({ id, name }))];
   const branches = useCapability<{ branch: string } | null>(
     remote ? "homecli.workspaces.gitSummary" : "homecli.workspaces.local.gitSummary",
     { spaceId: toolSpace?.id, spaceRevision: toolSpace?.revision },
-    { enabled: spaceCanLaunch(toolSpace) && (!remote || machine?.state === "connected") },
+    { enabled: spaceCanLaunch(toolSpace) && (!remote || remoteOnline) },
   );
   usePolling(hosts.refetch, workspaceActive ? 3000 : false);
   const onCoreReady = useCallback(() => {
@@ -296,7 +299,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   useEffect(() => {
     if (workspaceActive && space && !remoteId && tab && currentLeaf) rememberSpaceFocus(engine.vaultId, space.id, { tab: tab.id, leaf: currentLeaf.id, sessionId: currentLeaf.sessionId });
   }, [workspaceActive, engine.vaultId, space?.id, remoteId, tab?.id, currentLeaf?.id, currentLeaf?.sessionId]);
-  const canCheckWorktrees = workspaceActive && desktop && !!branches.data && (!remote || machine?.state === "connected");
+  const canCheckWorktrees = workspaceActive && desktop && !!branches.data && (!remote || remoteOnline);
   const checkoutListing = useProjectWorktrees(toolSpace, !!remote, canCheckWorktrees);
   const refreshCheckouts = checkoutListing.refetch;
   useEffect(() => {
@@ -322,7 +325,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const checkoutPending =
     !explicitCheckout &&
     ((checkout.unavailable && checkoutListing.isFetching) ||
-      Boolean(paneContext?.sessionId && !observedDirectory && (remote ? machine?.state === "connected" : !sessions.isSuccess && !sessions.isError)) ||
+      Boolean(paneContext?.sessionId && !observedDirectory && (remote ? remoteOnline : !sessions.isSuccess && !sessions.isError)) ||
       Boolean(remote && !paneContext && targetView.data?.layout.tabs.some(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId))));
   const checkoutUnavailable = checkout.unavailable || checkoutPending || Boolean(checkoutRoot && checkoutListing.isError) || Boolean(paneContext?.sessionId && !observedDirectory && !explicitCheckout);
   const toolKey = toolSpace ? paneToolKey(engine.vaultId, toolSpace, paneContext, checkoutRoot) : "";
@@ -609,11 +612,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     });
   }
 
-  const stateBadge = (s: Session) => (
-    <Badge tone={s.state === "running" ? "success" : s.state === "exited" ? "neutral" : s.state === "failed" ? "danger" : "warning"}>
-      {s.state === "running" ? t.running : s.state === "exited" ? t.exited : s.state === "failed" ? t.failed : "待核实"}
-    </Badge>
-  );
+  const stateBadge = (s: Session) => {
+    const agent = agentRows.find(({ sessionId }) => sessionId === s.id);
+    const activity = s.state === "exited" || s.state === "failed" ? "ended" : agent ? agentActivity(agent) : s.waiting?.active ? "action" : s.state === "running" ? "running" : "unknown";
+    return <SessionMarker activity={activity} label={s.state === "failed" ? t.failed : undefined} text />;
+  };
 
   function tabFocus(tabId: string, leafId: string, sessionId: string | null, zoomId: string | null = null) {
     if (space && sessionId) focusedSessionBySpace.current.set(space.id, sessionId);
@@ -923,6 +926,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }
 
   function selectSpace(id: string) {
+    setSessionPage(undefined);
     setRemoteId(null);
     setRemoteFocus(undefined);
     clearLiveTerminal();
@@ -1029,6 +1033,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }
 
   function selectTarget(space: Space) {
+    setSessionPage(undefined);
     ++navigation.current;
     setRemoteId(space.id);
     clearLiveTerminal();
@@ -1085,6 +1090,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   function chooseAgent(agent: WorkbenchAgent, owner: Space | DerivedSpace | null = [...allSpaces, ...derivedSpaces].find(({ id }) => id === agent.spaceId) ?? toolSpace, fromSpace = false) {
     if (!owner) return;
+    setSessionPage(undefined);
     if (!desktop && !agent.sessionId) {
       setError("此终端需要在桌面工作台附着。");
       return;
@@ -1141,6 +1147,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     attach(selection);
   }, [liveTerminal, toolSpace?.id, remote, targetView.data, targetView.isError, workspace.data, workspace.isError]);
 
+  async function reconnectMachine(target: MachineStatus) {
+    const state = await engine.call<MachineStatus>("homecli.machines.connect", { id: target.id, name: target.name }, { write: true });
+    await refresh();
+    if (state.state !== "connected") throw new Error(state.why ?? "目标机尚未连接");
+  }
+
   function reconnectLiveTerminal(selection: LiveTerminalSelection) {
     const next = { ...selection, coreId: selection.coreId ?? liveAgents.data?.coreId ?? null, request: createRequestId(), connection: createRequestId(), error: undefined };
     setLiveTerminal(next);
@@ -1181,7 +1193,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         setPresetStatus("已克隆当前布局到本设备。");
         return;
       }
-      const saved = action === "load" ? SpaceLayoutSchema.parse(readPreset(engine.vaultId, toolSpace.id)) : emptyLayout(toolSpace.id);
+      const saved = action === "load" ? SpaceLayoutSchema.parse(readPreset(engine.vaultId, toolSpace.id)) : { tabs: [] };
       if (remote) {
         void commitWorkspace(
           () => engine.call<WorkspaceView>("homecli.layout.save", { spaceId: remote.id, spaceRevision: remote.revision, baseVersion: current.version, layout: saved }, { write: true }),
@@ -1241,17 +1253,16 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setAux("files");
   }
 
-  const liveEnded = !!(
-    liveTerminal &&
-    desktop &&
-    liveAgents.data?.coreId &&
-    liveAgents.data.coreId === liveTerminal.coreId &&
-    !liveAgents.isError &&
-    !agentRows.some(({ id }) => id === liveTerminal.agent.id) &&
-    (liveTerminal.agent.machineId ? hosts.data?.machines.some(({ id, state }) => id === liveTerminal.agent.machineId && state === "connected") : core.data?.state === "connected")
-  );
+  const attachedAgent = liveTerminal && agentRows.find(({ id }) => id === liveTerminal.agent.id);
+  const liveOutcome = liveTerminal && liveAgents.data?.retired?.[liveTerminal.agent.id];
+  const liveMachine = liveTerminal?.agent.machineId ? hosts.data?.machines.find(({ id }) => id === liveTerminal.agent.machineId) : undefined;
+  const liveInvalid = !!(liveTerminal && (liveOutcome === "invalid" || (liveTerminal.coreId && liveAgents.data?.coreId && liveTerminal.coreId !== liveAgents.data.coreId)));
+  const liveEnded = liveOutcome === "ended";
+  const liveOffline = !!(liveTerminal?.agent.machineId && !liveInvalid && !liveEnded && (hosts.isError || liveMachine?.state !== "connected" || attachedAgent?.offline));
+
+  const assignableSpaces = assigning ? (assigning.agent.machineId ? (remoteSpaces.data ?? []).filter(({ machineId }) => machineId === assigning.agent.machineId) : availableSpaces).filter((item) => !item.hidden && spaceCanLaunch(item)) : [];
   const selectedAgents = agentRows.filter((agent) => (desktop ? agent.spaceId === (liveTerminal?.owner.id ?? toolSpace?.id) : true));
-  const needsAttention = selectedAgents.filter(({ activity }) => activity === "action").length;
+  const needsAttention = selectedAgents.filter((agent) => agentActivity(agent) === "action").length;
   const localWritable = vault.data?.readOnly !== true && (view?.writable ?? desktop);
 
   const quickActions: WorkbenchCommand[] = [
@@ -1274,6 +1285,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     { id: "notifications", label: "终端与任务通知", run: () => onNavigate?.("health", "notifications") },
     ...(templates.data ?? []).filter(({ error }) => !error).map(({ name, description }) => ({ id: `template:${name}`, label: `模板 · ${name}`, detail: description, run: () => chooseTemplate(name) })),
   ];
+  const visibleAgentIds = new Set(visibleAgents.map(({ id }) => id));
   const searchActions: WorkbenchCommand[] = [
     ...visibleSpaces.map((item) => ({ id: item.id, colorSlot: item.colorSlot, label: item.name, detail: `本机 · ${item.root}`, run: () => openSpace(item) })),
     ...(remoteSpaces.data ?? [])
@@ -1283,15 +1295,17 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     ...visibleAgents.map((agent) => ({
       id: agent.id,
       label: agent.title,
-      detail: [agent.machine ?? "本机", [...allSpaces, ...derivedSpaces].find(({ id }) => id === agent.spaceId)?.name, agent.address].filter(Boolean).join(" · "),
+      detail: [agent.machine ?? "本机", [...allSpaces, ...derivedSpaces].find(({ id }) => id === agent.spaceId)?.name, agent.address, agent.branch, agent.currentCwd ?? agent.cwd].filter(Boolean).join(" · "),
       run: () => chooseAgent(agent),
     })),
-    ...searchAgents.map(({ space, agent }) => ({
-      id: agent.id,
-      label: agent.title,
-      detail: [hosts.data?.machines.find(({ id }) => id === space?.machineId)?.name ?? "本机", space?.name, agent.address].filter(Boolean).join(" · "),
-      run: () => chooseAgent(agent, space),
-    })),
+    ...searchAgents
+      .filter(({ agent }) => !visibleAgentIds.has(agent.id))
+      .map(({ space, agent }) => ({
+        id: agent.id,
+        label: agent.title,
+        detail: [hosts.data?.machines.find(({ id }) => id === space?.machineId)?.name ?? "本机", space?.name, agent.address].filter(Boolean).join(" · "),
+        run: () => chooseAgent(agent, space),
+      })),
     ...quickActions.filter(({ id }) => id === "history"),
   ];
   const spaceActions: SpaceActions = {
@@ -1379,6 +1393,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           space={currentSavedSpace}
           machine={hosts.data?.machines.find(({ id }) => id === currentSavedSpace.machineId)}
           writable={localWritable}
+          canMaintain={desktop && vault.data?.readOnly !== true}
           branch={desktop ? branches.data?.branch : undefined}
           closeable={remote ? !!targetView.data?.layout.tabs.length : !!view?.layout.tabs.length}
           actions={spaceActions}
@@ -1396,13 +1411,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (spaceForm.discovered) {
         const discovered = spaceForm.discovered;
         const created = await engine.call<Space>("homecli.workspaces.saveDiscovered", { id: discovered.spaceId, agentId: discovered.agentId, name: spaceForm.name.trim(), directory: spaceForm.folder.trim() }, { write: true });
-        qc.setQueryData<LiveTerminals>(queryKey(engine.vaultId, "homecli.sessions.live", {}), (previous) => {
-          if (!previous) return previous;
-          const agents = previous.agents.map((agent) => (agent.spaceId === discovered.spaceId && (discovered.root || agent.id === discovered.agentId) ? { ...agent, spaceId: created.id } : agent));
-          return { ...previous, agents, spaces: previous.spaces.filter(({ id }) => id !== discovered.spaceId || agents.some(({ spaceId }) => spaceId === id)) };
-        });
         lastLiveBySpace.current.set(created.id, discovered.agentId);
-        const isRemote = !!liveTerminal?.agent.machineId;
+        const isRemote = (remoteSpaces.data ?? []).some(({ machineId }) => machineId === created.machineId) || !!liveTerminal?.agent.machineId;
         const capability = isRemote ? "homecli.workspaces.list" : "homecli.workspaces.local.list";
         qc.setQueryData<Space[]>(queryKey(engine.vaultId, capability, {}), (previous = []) => (previous.some(({ id }) => id === created.id) ? previous : [...previous, created]));
         if (isRemote) setRemoteId(created.id);
@@ -1527,7 +1537,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   return (
     <div className="homecli-workbench-root">
-      <div className={`hu-module-layout homecli-layout${aux && toolSpace ? " homecli-aux-open" : ""}${sidebarHidden ? " homecli-sidebar-hidden" : ""}`} data-testid="homecli-module">
+      <div className={`hu-module-layout homecli-layout${!sessionPage && aux && toolSpace ? " homecli-aux-open" : ""}${sidebarHidden ? " homecli-sidebar-hidden" : ""}`} data-testid="homecli-module" data-session-view={sessionPage?.kind}>
         <aside className="homecli-spaces" aria-label={t.spaces}>
           <header className="homecli-brand">
             <strong>{t.title}</strong>
@@ -1538,7 +1548,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             <WorkbenchSpaces
               local={availableSpaces}
               target={remoteSpaces.data ?? []}
-              derived={derivedSpaces}
+              looseCounts={looseCounts}
               hosts={hosts.data?.machines ?? []}
               selected={liveTerminal?.owner.id ?? toolSpace?.id}
               selectedRoot={currentCheckout?.root}
@@ -1551,7 +1561,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               collapsed={sidebarHidden}
               readOnly={vault.data?.readOnly === true}
               onNew={openNewSpace}
-              onDerived={openSpace}
+              onInbox={(machine) => setSessionPage({ kind: "inbox", machine })}
               onMachineTerminal={setMachineTerminal}
               onChanged={() => void hosts.refetch()}
               actions={spaceActions}
@@ -1564,7 +1574,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               spaces={[...allSpaces, ...derivedSpaces]}
               onOpen={(agent) => chooseAgent(agent)}
               historyOpen={aux === "history"}
-              onHistory={() => setAux(aux === "history" ? null : "history")}
+              onHistory={() => {
+                setSessionPage(undefined);
+                setAux(aux === "history" ? null : "history");
+              }}
+              onAll={() => setSessionPage({ kind: "all" })}
             />
           </div>
           <footer className="homecli-sidebar-footer">
@@ -1583,18 +1597,48 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             />
           </footer>
         </aside>
+        <SessionBrowser page={sessionPage} machines={sessionMachines} spaces={allSpaces} directories={derivedSpaces} agents={visibleAgents} onOpen={chooseAgent} footer={footer} />
         {liveTerminal ? (
-          <section className="homecli-main" aria-label={liveTerminal.owner.name}>
+          <section className="homecli-main" aria-label={liveTerminal.owner.name} hidden={!!sessionPage}>
             {spaceHeader}
             {error && <p role="status">{error}</p>}
             {taskRunLink(liveTerminal.agent.sessionId)}
             {liveTerminal.agent.sessionId && modules.automations && onNavigate && <SessionPlanLinks sessionId={liveTerminal.agent.sessionId} onNavigate={onNavigate} />}
+            {liveOffline && (
+              <MachineOfflineNotice
+                machine={liveMachine}
+                onConnect={desktop && vault.data?.readOnly !== true && liveMachine ? () => reconnectMachine(liveMachine) : undefined}
+                checkUpdate={desktop && vault.data?.readOnly !== true && liveMachine ? <HcUpdateControl machine={liveMachine} onChanged={() => void refresh()} /> : undefined}
+                onManage={desktop ? () => spaceActions.manage(liveMachine?.id ?? "local", document.activeElement as HTMLElement | null) : undefined}
+              />
+            )}
             <LiveWorkspaceTerminal
-              key={liveTerminal.connection}
+              key={`${liveTerminal.connection}:${attachedAgent?.address ?? liveTerminal.agent.address ?? ""}`}
               selection={liveTerminal}
               endpoint={engine.endpoint}
               visible={workspaceActive}
               ended={liveEnded}
+              invalid={liveInvalid}
+              offline={liveOffline}
+              currentAddress={attachedAgent?.address}
+              activity={attachedAgent ? agentActivity(attachedAgent) : undefined}
+              currentDirectory={attachedAgent?.currentCwd ?? attachedAgent?.cwd ?? liveTerminal.agent.currentCwd ?? liveTerminal.agent.cwd}
+              onAssign={
+                desktop && localWritable && attachedAgent?.external && !attachedAgent.offline
+                  ? (element) => {
+                      assignTrigger.current = element;
+                      setAssigning(liveTerminal);
+                    }
+                  : undefined
+              }
+              onBack={
+                liveTerminal.derivedId
+                  ? () => {
+                      const id = liveTerminal.agent.machineId ?? "local";
+                      setSessionPage({ kind: "inbox", machine: { id, name: liveTerminal.agent.machine ?? "本机" } });
+                    }
+                  : undefined
+              }
               onClose={() => {
                 clearLiveTerminal();
                 liveCloseFocus.current?.focus();
@@ -1631,14 +1675,17 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             {footer}
           </section>
         ) : remote ? (
-          <section className="homecli-main" aria-label={remote.name}>
+          <section className="homecli-main" aria-label={remote.name} hidden={!!sessionPage}>
             {spaceHeader}
             {!targetView.data && mainTools}
-            {!machine && (
-              <div className="hu-callout" role="status">
-                <p>目标机器待绑定。</p>
-                {desktop && <Button onClick={() => spaceActions.manage("local", document.activeElement as HTMLElement | null)}>机器管理</Button>}
-              </div>
+            {!remoteOnline && (
+              <MachineOfflineNotice
+                machine={machine}
+                hasLayout={!!targetView.data}
+                onConnect={desktop && vault.data?.readOnly !== true && machine ? () => reconnectMachine(machine) : undefined}
+                checkUpdate={desktop && vault.data?.readOnly !== true && machine ? <HcUpdateControl machine={machine} onChanged={() => void refresh()} /> : undefined}
+                onManage={desktop ? () => spaceActions.manage(machine?.id ?? "local", document.activeElement as HTMLElement | null) : undefined}
+              />
             )}
             {error || presetStatus ? <p role="status">{error ?? presetStatus}</p> : null}
             {targetView.isError ? <p role="alert">{targetView.error.message}</p> : null}
@@ -1655,7 +1702,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 clearPreferredTemplate={() => setTargetTemplate(undefined)}
                 recoveries={targetRecoveries.filter(({ spaceId }) => spaceId === remote.id)}
                 onRecovery={(request, keep) => setTargetRecoveries((items) => (keep ? [...items.filter(({ id }) => id !== request.id), request] : items.filter(({ id }) => id !== request.id)))}
-                connected={machine?.state === "connected"}
+                connected={remoteOnline}
+                connectionName={`${hosts.data?.core?.id ?? ""}:${machine?.id ?? ""}:${machine?.name ?? ""}`}
+                activities={new Map(agentRows.flatMap((agent) => (agent.sessionId ? [[agent.sessionId, agentActivity(agent)] as const] : [])))}
                 onView={(next) => qc.setQueryData<WorkspaceView>(queryKey(engine.vaultId, "homecli.layout.get", scope), (current) => (current && current.version > next.version ? current : next))}
                 busy={busy}
                 beginWrite={() => (writeReceipt.current ? undefined : beginWrite())}
@@ -1689,7 +1738,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             {footer}
           </section>
         ) : (
-          <section className="homecli-main">
+          <section className="homecli-main" hidden={!!sessionPage}>
             {spaceHeader}
             <HcRuntimeStatus desktop={desktop && workspaceActive} compact onReady={onCoreReady} />
             {presetStatus ? <p role="status">{presetStatus}</p> : null}
@@ -2042,6 +2091,25 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             {footer}
           </section>
         )}
+        {assigning && (
+          <AssignSessionDialog
+            agent={assigning.agent}
+            spaces={assignableSpaces}
+            trigger={assignTrigger}
+            onClose={() => setAssigning(undefined)}
+            onAssigned={(owner) => {
+              lastLiveBySpace.current.set(owner.id, assigning.agent.id);
+              if (assigning.agent.machineId) setRemoteId(owner.id);
+              else {
+                setRemoteId(null);
+                setSpaceId(owner.id);
+              }
+              setLiveTerminal((current) => (current?.connection === assigning.connection ? { ...current, owner, derivedId: undefined, request: createRequestId(), agent: { ...current.agent, spaceId: owner.id } } : current));
+              setAssigning(undefined);
+              void refresh();
+            }}
+          />
+        )}
         {closing && closing.navigation === navigation.current ? (
           <WorkspaceCloseDialog kind={closing.request.selection.kind} preview={closing.preview} trigger={closeTrigger} busy={busy} onCancel={cancelClose} onConfirm={(terminate) => void confirmClose(terminate)} />
         ) : null}
@@ -2179,8 +2247,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             }}
             onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
             actions={
-              aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || machine?.state === "connected") && localWritable && worktreeSpace !== toolSpace.id ? (
-                <IconActionButton icon={GitBranch} ref={fileWorktreeTrigger} label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)} />
+              aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || remoteOnline) && localWritable && worktreeSpace !== toolSpace.id ? (
+                <Hint label={<span data-homecli-worktree-hint>新建 Git 工作树</span>}>
+                  <button ref={fileWorktreeTrigger} type="button" className="hu-icon-btn" aria-label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)}>
+                    <GitBranch size={17} aria-hidden />
+                  </button>
+                </Hint>
               ) : undefined
             }
           >
@@ -2223,8 +2295,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     space={toolSpace}
                     machine={machine?.name ?? "本机"}
                     remote={!!remote}
-                    connected={!remote || machine?.state === "connected"}
-                    writable={desktop && localWritable && (!remote || machine?.state === "connected")}
+                    connected={!remote || remoteOnline}
+                    writable={desktop && localWritable && (!remote || remoteOnline)}
                     checkout={currentCheckout}
                     onOpen={openCheckout}
                     onBack={returnToFiles}
@@ -2242,14 +2314,14 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 checkoutRoot={checkoutRoot}
                 browsing={workspaceChangeBrowsing[toolKey]}
                 remember={(patch) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [toolKey]: { ...previous[toolKey], ...patch } }))}
-                writable={desktop && (remote ? targetView.data?.writable === true : view?.writable === true)}
+                writable={desktop && (remote ? remoteOnline && targetView.data?.writable === true : view?.writable === true)}
               />
             ) : remote ? (
               <TargetHistory
                 key={toolKey}
                 target={{ machineId: remote.machineId, spaceId: remote.id, spaceRevision: remote.revision, checkoutRoot }}
                 machine={machine?.name ?? remote.machineId}
-                connected={machine?.state === "connected"}
+                connected={remoteOnline}
                 view={targetView.data}
                 onTerminal={(saved, id) => {
                   qc.setQueryData(queryKey(engine.vaultId, "homecli.layout.get", scope), saved);

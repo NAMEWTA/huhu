@@ -124,6 +124,19 @@ test("远端树只读取已展开的目录，加载新页后保留原来的文�
   ]);
 });
 
+test("可通过 End 到达尚未挂载的目录列表末尾并预览文件", async () => {
+  const loadPage = async () => ({ entries: [...Array.from({ length: 36 }, (_, index) => file(`entry-${index}.txt`)), file("readme.txt")] });
+  const onSelect = vi.fn();
+  await act(async () => root.render(<DirectoryFileTree label="目录内容" expanded={new Set()} onExpanded={() => undefined} onSelect={onSelect} loadPage={loadPage} />));
+  await vi.waitFor(() => expect(row("entry-0.txt")).toBeDefined());
+  expect(row("readme.txt")).toBeUndefined();
+  await act(() => row("entry-0.txt").focus());
+  await key(row("entry-0.txt"), "End");
+  await vi.waitFor(() => expect(row("readme.txt")).toBeDefined());
+  await key(row("readme.txt"), "Enter");
+  expect(onSelect).toHaveBeenCalledWith("readme.txt");
+});
+
 test("变更树切成完整路径列表时保留重命名状态与当前文件", async () => {
   const change = { id: "renamed", path: "src/next.ts", oldPath: "src/old.ts", status: "renamed" };
   await act(async () => root.render(<ChangeFileTree files={[change]} selected={change.id} />));

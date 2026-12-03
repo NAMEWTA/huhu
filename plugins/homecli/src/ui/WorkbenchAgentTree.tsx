@@ -1,13 +1,13 @@
 import { Button, IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { ChevronDown, ChevronRight, History } from "lucide-react";
+import { ChevronDown, ChevronRight, History, List } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { Space } from "../shared/space.js";
-import { agentBranches, type AgentBranch, type DerivedSpace, type LiveTerminals, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import { agentActivity, agentBranches, sessionGroups, type AgentBranch, type DerivedSpace, type LiveTerminals, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { AgentIcon } from "./AgentIcon.js";
 
-const label: Record<WorkbenchAgent["activity"], string> = { running: "运行中", waiting: "空闲", action: "需要处理", ended: "已结束", unknown: "待核实" };
+import { SessionMarker } from "./SessionMarker.js";
 export interface AgentSelection {
   space: Space | null;
   agent: WorkbenchAgent;
@@ -43,6 +43,7 @@ export function WorkbenchAgentTree({
   agents,
   onOpen,
   onHistory,
+  onAll,
   historyOpen,
 }: {
   data: { isError: boolean; error: { message: string } | null; isFetching: boolean };
@@ -52,25 +53,25 @@ export function WorkbenchAgentTree({
   agents: WorkbenchAgent[];
   onOpen(agent: WorkbenchAgent): void;
   onHistory(): void;
+  onAll(): void;
   historyOpen: boolean;
 }) {
   const [byPriority, setPriority] = useState(true);
-  const branches = agentBranches(
-    agents.filter(({ activity, address }) => activity !== "ended" && !!address),
-    byPriority,
-  );
-  const groups = new Map<string, AgentBranch[]>();
-  const priority = (node: AgentBranch) => (node.priority >= 4 ? "需要处理" : node.priority >= 3 ? "运行中" : "空闲");
-  for (const node of branches) {
-    const title = collapsed ? "" : byPriority ? priority(node) : (spaces.find(({ id }) => id === node.agent.spaceId)?.name ?? node.agent.machine ?? "本机");
-    const items = groups.get(title);
-    if (items) items.push(node);
-    else groups.set(title, [node]);
-  }
+  const active = agents.filter(({ activity, address }) => activity !== "ended" && !!address);
+  const groups = collapsed
+    ? [{ key: "compact", title: "", activity: undefined, count: active.length, branches: agentBranches(active, true) }]
+    : sessionGroups(active, new Map(spaces.filter((item) => "revision" in item).map(({ id, name }) => [id, name])), { query: "", machine: "", attention: false, grouping: byPriority ? "priority" : "space" });
   return (
     <section className="homecli-tools-section homecli-agents-section" aria-label="Agents">
       <header className="homecli-tools-section-head">
         <strong>Agents</strong>
+        {collapsed ? (
+          <IconButton icon={List} label="全部会话" onClick={onAll} />
+        ) : (
+          <Button variant="ghost" onClick={onAll}>
+            全部会话
+          </Button>
+        )}
         <WorkbenchMenu label="会话历史与排序" icon={History}>
           {(close) => (
             <>
@@ -112,16 +113,16 @@ export function WorkbenchAgentTree({
       </header>
       <div className="homecli-section-scroll">
         {data.isError ? <p role="status">无法核对会话 · {data.error?.message}</p> : null}
-        {!branches.length && !collapsed ? <p className="homecli-tools-muted">{data.isFetching ? "正在核对 Agent…" : "Agent 启动后会出现在这里。"}</p> : null}
-        {[...groups].map(([title, nodes]) => (
-          <div key={title}>
+        {!groups.length && !collapsed ? <p className="homecli-tools-muted">{data.isFetching ? "正在核对 Agent…" : "Agent 启动后会出现在这里。"}</p> : null}
+        {groups.map(({ key, title, branches, activity, count }) => (
+          <div key={key}>
             {title ? (
               <div className="homecli-agent-group-label">
-                {title} <small>{nodes.length}</small>
+                {activity && <SessionMarker activity={activity} decorative />} {title} <small>{count}</small>
               </div>
             ) : null}
             <ul className="homecli-tools-tree">
-              {nodes.map((node) => (
+              {branches.map((node) => (
                 <AgentRow key={node.agent.id} node={node} selected={selected} spaces={spaces} onOpen={onOpen} />
               ))}
             </ul>
@@ -132,19 +133,34 @@ export function WorkbenchAgentTree({
   );
 }
 
-function AgentRow({ node, selected, spaces, onOpen }: { node: AgentBranch; selected: string | null; spaces: (Space | DerivedSpace)[]; onOpen(agent: WorkbenchAgent): void }) {
+export function AgentRow({
+  node,
+  selected,
+  spaces,
+  onOpen,
+  address = false,
+  showScope = true,
+}: {
+  node: AgentBranch;
+  selected: string | null;
+  spaces: (Space | DerivedSpace)[];
+  onOpen(agent: WorkbenchAgent): void;
+  address?: boolean;
+  showScope?: boolean;
+}) {
   const [expanded, setExpanded] = useState(true);
   const id = useId();
   const { agent, children } = node;
   const space = spaces.find(({ id }) => id === agent.spaceId);
   return (
     <li>
-      <div className="homecli-tools-tree-row homecli-agent-row" data-activity={agent.activity}>
+      <div className="homecli-tools-tree-row homecli-agent-row" data-activity={agentActivity(agent)}>
         <button
           className="homecli-tools-item"
           type="button"
           data-testid="space-session"
           data-session-id={agent.sessionId ?? undefined}
+          data-agent-id={agent.id}
           aria-current={selected && (selected === agent.id || selected === agent.sessionId) ? "true" : undefined}
           onClick={() => onOpen(agent)}
           title={[agent.title, agent.address].filter(Boolean).join(" · ")}
@@ -152,9 +168,10 @@ function AgentRow({ node, selected, spaces, onOpen }: { node: AgentBranch; selec
           <AgentIcon id={agent.provider} name={agent.title} />
           <span className="homecli-tree-details">
             <strong>{agent.title}</strong>
-            {space || agent.machine ? <small>{[agent.machine ?? "本机", space?.name].filter(Boolean).join(" · ")}</small> : null}
+            {(showScope || address) && <small>{[...(showScope ? [agent.machine ?? "本机", space?.name ?? "未归类"] : []), agent.branch, address && agent.address].filter(Boolean).join(" · ")}</small>}
           </span>
-          <span role="img" className="homecli-status-dot" data-state={agent.offline ? undefined : agent.activity} aria-label={agent.offline ? "已断开" : label[agent.activity]} />
+          {agent.external && <small>外部</small>}
+          <SessionMarker activity={agentActivity(agent)} text={address} />
         </button>
         {children.length > 0 ? (
           <IconButton
@@ -170,7 +187,7 @@ function AgentRow({ node, selected, spaces, onOpen }: { node: AgentBranch; selec
       {children.length > 0 ? (
         <ul id={id} className="homecli-tools-tree homecli-tools-tree-children" hidden={!expanded}>
           {children.map((child) => (
-            <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} />
+            <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} address={address} showScope={showScope} />
           ))}
         </ul>
       ) : null}

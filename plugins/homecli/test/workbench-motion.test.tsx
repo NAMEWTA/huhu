@@ -5,12 +5,16 @@ import { act, useRef, useState, type ReactNode } from "react";
 import { CrossfadeSwitch, MotionProvider, type MotionPreference, type TerminalConnectionState, type TerminalControl } from "@huhu/ui";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
+import { AssignSessionDialog } from "../src/ui/AssignSessionDialog.js";
 import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js";
 import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
+import { SessionBrowser } from "../src/ui/SessionBrowser.js";
+import { SpaceActionsMenu, type SpaceActions } from "../src/ui/SpaceActionsMenu.js";
+import type { WorkbenchAgent } from "../src/shared/workbench-agents.js";
+import { LiveWorkspaceTerminal } from "../src/ui/LiveWorkspaceTerminal.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
 import { LaunchMenu } from "../src/ui/LaunchMenu.js";
 import { emptyAgentSettings } from "../src/shared/settings.js";
-import { emptyLayout } from "../src/shared/workspace-layout.js";
 import { rememberSpaceFocus, rememberSpaceSelection, readSpaceSelection } from "../src/ui/space-navigation.js";
 import { TargetHistory } from "../src/ui/TargetHistory.js";
 import { HistoryPanel } from "../src/ui/history/HistoryPanel.js";
@@ -220,6 +224,38 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   expect(fake.historyReads).toHaveBeenLastCalledWith(expect.objectContaining({ checkoutRoot: review }));
 });
 
+test("Escape 先收起可见的工作树提示，回到目录行后关闭文件面板", async () => {
+  fake.desktop = true;
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
+  fake.data.set("homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [{ root: space.root, branch: "main", head: null, primary: true, availability: "available" }] });
+  fake.call.mockResolvedValue({ entries: [{ path: "empty", kind: "dir" }] });
+  rememberSpaceSelection("fixture", space.id);
+  const escape = (target: HTMLElement) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true })));
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  button("Files").focus();
+  await click(button("Files"));
+  const panel = () => outer.querySelector('aside[aria-label="工作区文件"]');
+  const worktree = button("新建 Git 工作树");
+  await act(() => worktree.focus());
+  const hint = () => document.querySelector(".hu-tooltip [data-homecli-worktree-hint]");
+  await vi.waitFor(() => expect(hint()?.textContent).toBe("新建 Git 工作树"));
+  await escape(worktree);
+  expect(hint()).toBeNull();
+  expect(panel()).not.toBeNull();
+
+  const shadow = outer.querySelector("file-tree-container")?.shadowRoot;
+  const row = () => shadow?.querySelector<HTMLButtonElement>('[data-item-path="empty/"]');
+  await vi.waitFor(() => expect(row()).toBeDefined());
+  await act(() => row()!.focus());
+  expect(shadow?.activeElement).toBe(row());
+  await escape(row()!);
+  expect(panel()).toBeNull();
+  expect(document.activeElement).toBe(button("Files"));
+});
+
 test("启动表单使用选中检出和分栏方向，重复提交只发一次", async () => {
   const launch = vi.fn();
   const environment = vi.fn();
@@ -388,6 +424,114 @@ test.each([false, true])("Space 菜单按来源预览并仅收起原 Space 的�
   expect(outer.querySelector(".homecli-space-heading h2")?.textContent).toBe(space.name);
 });
 
+test("归入 Space 对话框为目标选择器提供原型文案与关联标签", async () => {
+  const agent: WorkbenchAgent = { id: "external", parentId: null, sessionId: null, provider: "shell", address: "t1", title: "外部 Shell", activity: "running" };
+  const onAssigned = vi.fn();
+  fake.call.mockResolvedValue(space);
+  await mount(<AssignSessionDialog agent={agent} spaces={[space]} trigger={{ current: null }} onClose={() => undefined} onAssigned={onAssigned} />);
+  const select = dialog().querySelector("select")!;
+  expect([...select.labels!].map(({ textContent }) => textContent)).toEqual(["这台机器上的 Space"]);
+  expect(button("继续").disabled).toBe(true);
+  await act(() => {
+    select.value = space.id;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await click(button("继续"));
+  expect(capability("homecli.sessions.assignSpace")).toEqual([["homecli.sessions.assignSpace", { agentId: agent.id, spaceId: space.id, spaceRevision: space.revision }, { write: true }]]);
+  expect(onAssigned).toHaveBeenCalledWith(space);
+});
+
+test("全部会话组合条件、折叠摘要与两种清除操作保留所选分组", async () => {
+  const open = vi.fn();
+  const agents: WorkbenchAgent[] = [
+    { id: "one", parentId: null, sessionId: "s1", provider: "shell", address: "t1", spaceId: space.id, title: "修订本机", activity: "action" },
+    { id: "two", parentId: null, sessionId: null, provider: "shell", address: "box/t2", machine: "box", machineId: "box", title: "修订目标机", activity: "action" },
+    { id: "three", parentId: null, sessionId: null, provider: "shell", address: "box/t3", machine: "box", machineId: "box", title: "等待", activity: "waiting" },
+  ];
+  await mount(
+    <SessionBrowser
+      page={{ kind: "all" }}
+      machines={[
+        { id: "local", name: "本机" },
+        { id: "box", name: "box" },
+      ]}
+      spaces={[space]}
+      directories={[]}
+      agents={agents}
+      onOpen={open}
+      footer={null}
+    />,
+  );
+  const search = outer.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const pick = (value: string) => click(outer.querySelector<HTMLInputElement>(`input[value="${value}"]`)!);
+  const listed = () => [...outer.querySelectorAll<HTMLElement>("[data-agent-id]")].map(({ dataset }) => dataset.agentId);
+  expect(document.activeElement).toBe(search);
+  await fill(search, "修订");
+  await click(button("筛选会话 · 筛选"));
+  await pick("action");
+  await pick("box");
+  const toggle = button("筛选会话 · 待处理 · box");
+  await click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(listed()).toEqual(["two"]);
+  await pick("space");
+  expect(listed()).toEqual(["two"]);
+  await click(outer.querySelector<HTMLElement>('[data-agent-id="two"]')!);
+  expect(open).toHaveBeenCalledWith(agents[1]);
+  await click(toggle);
+  await click(button("清除筛选"));
+  expect(search.value).toBe("修订");
+  expect(listed().sort()).toEqual(["one", "two"]);
+  await fill(search, "不存在");
+  await click(button("清空搜索与筛选"));
+  expect(document.activeElement).toBe(search);
+  expect(search.value).toBe("");
+  expect(outer.querySelector<HTMLInputElement>('input[value="space"]')?.checked).toBe(true);
+  expect(listed().sort()).toEqual(["one", "three", "two"]);
+});
+
+test("缺少机器绑定的远端 Space 不会出现本机更新入口", async () => {
+  const noop = () => undefined;
+  const actions: SpaceActions = { select: noop, edit: noop, visibility: noop, closeAllViews: noop, remove: noop, manage: noop, worktree: noop, checkout: noop, session: noop };
+  const render = (machineId: string) => mount(<SpaceActionsMenu space={{ ...space, machineId }} actions={actions} writable canMaintain />);
+  await render("missing-remote");
+  await click(button("开发 的 Space 操作"));
+  const menu = document.querySelector('[role="menu"][aria-label="开发 的 Space 操作"]')!;
+  expect(menu.querySelector('[aria-label="检测与更新"]')).toBeNull();
+  await render("local");
+  expect(menu.querySelector('[aria-label="检测与更新"]')).not.toBeNull();
+});
+
+test("临时附着断线后收掉旧输入，重新连接等待新的控制租约", async () => {
+  const agent: WorkbenchAgent = { id: "original", sessionId: null, parentId: null, address: "box/t3", machineId: "host-box", activity: "running", title: "原 Shell", provider: "shell" };
+  const render = (offline: boolean) =>
+    mount(
+      <LiveWorkspaceTerminal
+        selection={{ agent, owner: space, connection: "same", sessionId: "session", request: "focus", coreId: "core" }}
+        visible
+        endpoint={{ baseUrl: "http://127.0.0.1", vaultId: "fixture" }}
+        ended={false}
+        offline={offline}
+        onClose={() => undefined}
+        onReconnect={() => undefined}
+      />,
+    );
+  await render(false);
+  await act(() => {
+    const terminal = fake.terminalView.mock.lastCall![0];
+    terminal.onConnectionStateChange?.("open");
+    terminal.onTerminalControl?.({ id: "old", canInput: true });
+  });
+  expect(outer.textContent).toContain("已附着 · 可交互输入");
+  await render(true);
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).toBeNull();
+  expect(outer.textContent).toContain("待核对");
+  await render(false);
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).not.toBeNull();
+  expect(outer.textContent).toContain("正在附着");
+  expect(outer.textContent).not.toContain("已附着 · 可交互输入");
+});
+
 test("接回的终端中断后，只在工作台底栏播报一次", async () => {
   fake.desktop = true;
   fake.call.mockImplementation(async (name) => (name === "homecli.sessions.attach" ? { sessionId: "session" } : { ok: true }));
@@ -412,6 +556,9 @@ test("接回的终端中断后，只在工作台底栏播报一次", async () =>
   await click(button("分栏更多操作"));
   const interrupt = [...document.body.querySelectorAll("button")].find((item) => item.textContent === "中断当前命令")!;
   await click(interrupt);
+  await act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
 
   await vi.waitFor(() => expect(capability("homecli.sessions.interrupt")).toEqual([["homecli.sessions.interrupt", { id: "session", controlId: "lease" }, { write: true }]]));
   const notices = [...outer.querySelectorAll('[role="status"]')].filter(({ textContent }) => textContent === message);
@@ -520,10 +667,14 @@ test.each([false, true])("Space 选择空关联检出后更新标题并提供单
   fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: remote ? [{ id: owner.machineId, name: machine, state: "connected" }] : [] });
   fake.data.set("homecli.workspaces.list", remote ? [owner] : []);
   fake.data.set("homecli.workspaces.local.list", remote ? [] : [owner]);
-  fake.data.set(remote ? "homecli.layout.get" : "homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: emptyLayout(space.id) });
+  fake.data.set(remote ? "homecli.layout.get" : "homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
   fake.data.set(`${prefix}.gitSummary`, { branch: "main", ahead: 0, behind: 0, linked: false });
   fake.data.set(remote ? "homecli.workspaces.worktrees" : "homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [primary, checkout] });
-  fake.call.mockImplementation(async (name) => (name.startsWith("homecli.layout.") ? [] : { spaceId: space.id, spaceRevision: space.revision, worktree: checkout }));
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.layout.terminals") return { ready: true, terminals: [] };
+    if (name.startsWith("homecli.layout.")) return [];
+    return { spaceId: space.id, spaceRevision: space.revision, worktree: checkout };
+  });
   rememberSpaceSelection("fixture", space.id);
   await mount(<HomecliModule section="" onSection={() => {}} />);
   await click(button("展开 开发 项目"));
