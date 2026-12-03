@@ -70,9 +70,7 @@ export function guardRestoredContent(relInput: string, restored: string, current
 
 export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}): { history: FileHistory } {
   const files = api.vault.files;
-  const guide = () => api.service<{ isBundledTextPath(rel: string): boolean; markNeedsCheck(paths: string[]): Promise<void> }>("agent-guide");
-  const bundledText = (rel: string) => guide()?.isBundledTextPath(rel) ?? false;
-  const history = new FileHistory(files, undefined, opts.managedHistory?.resolve, opts.managedHistory?.permits, bundledText);
+  const history = new FileHistory(files, undefined, opts.managedHistory?.resolve, opts.managedHistory?.permits);
   const exposure = new ExposureStore(files, path.join(api.vault.stateDir, "plugins.json"));
   const external = (context: CapabilityContext) => !isWorkbenchCaller(context.caller);
   const check = (context: CapabilityContext, id: string) => {
@@ -85,7 +83,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   };
   const historyPath = (context: CapabilityContext, value: string) => {
     const rel = normalizeRelPath(value);
-    return external(context) || protectedKindOf(rel) === "agents" ? assertToolPath(files.root, rel, bundledText) : rel;
+    return external(context) || protectedKindOf(rel) === "agents" ? assertToolPath(files.root, rel) : rel;
   };
   const pending = new PendingHistory(files, api.vault.stateDir, history, opts.debounceMs ?? DEBOUNCE_MS, (id, title) => {
     // oxlint-disable-next-line huhu-scheduling/no-direct-notification-fallback -- 将历史收尾错误交给宿主报告。
@@ -110,7 +108,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     bindCapability(caps.historyTimeline, async (c, i) => {
       const entries = await history.timeline(historyPath(c, i.path));
       return entries.filter((entry) => {
-        if (protectedKindOf(entry.path) === "agents") return bundledText(entry.path);
+        if (protectedKindOf(entry.path) === "agents") return false;
         return !external(c) || allowToolPath(entry.path);
       });
     }),
@@ -150,9 +148,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
           return guardRestoredContent(rel, restored, current);
         },
         afterWrite: async () => {
-          // 指南文件被恢复：交给 agent-guide 标记为 needs-check（不由它自动覆盖）
-          const guidePath = normalizeRelPath(rel);
-          if (bundledText(guidePath)) await guide()?.markNeedsCheck([guidePath]);
           // 任务文件：恢复后的输入不应触发自动化重复处理（restore 之后读取新的 inputHash）
           const id = normalizeRelPath(rel).split("/")[0]?.toLowerCase() === "tasks" ? /--(task-[0-9a-z]+)\.md$/.exec(path.basename(rel))?.[1] : undefined;
           if (!id) return;

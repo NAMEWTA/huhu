@@ -1956,33 +1956,34 @@ test("设置：当前 Vault 改名与描述（写入 vault.json）、快捷键�
   }
 });
 
-test("设置·Agent 接入：指南文件自动创建；手改后为冲突且不被覆盖；备份并恢复内置版本（ACC-PL-07）", async () => {
+test("重新打开 Vault 时覆盖自带技能，保留相同文件和自定义内容", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
-  const skill = path.join(vault, ".agents/skills/huhu-guide/SKILL.md");
-  const app = await launch(vault);
+  const skills = path.join(vault, ".agents/skills");
+  const official = path.join(skills, "huhu-guide/SKILL.md");
+  const example = path.join(skills, "huhu-dev/assets/meeting-inbox/main.mjs");
+  const custom = path.join(skills, "custom/SKILL.md");
+  const extra = path.join(skills, "huhu-guide/custom.md");
+  let app: ElectronApplication | undefined;
   try {
-    const page = await app.firstWindow();
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await expect.poll(() => existsSync(skill)).toBe(true);
-    writeFileSync(skill, "我手改的指南");
-    await page.getByRole("button", { name: "设置" }).first().click();
-    await page.getByTestId("settings-nav-agent-access").click();
-    const guide = page
-      .getByRole("group", { name: "HUHU Vault 操作指南" })
-      .getByTestId("guide-file")
-      .filter({ has: page.getByRole("button", { name: "SKILL.md", exact: true }) });
-    await expect(guide).toHaveAttribute("data-status", "conflict");
-    await guide.getByRole("button").click();
-    await page.getByTestId("guide-restore").click();
-    await page.getByTestId("guide-restore-confirm").click();
-    await expect(guide).toHaveAttribute("data-status", "current");
-    expect(readFileSync(skill, "utf8")).toContain("HUHU Vault 操作指南");
-    await expect(page.getByTestId("guide-backup")).toHaveCount(1);
-    const backups = path.join(vault, ".huhu/guide/backups");
-    const id = readdirSync(backups)[0] as string;
-    expect(readFileSync(path.join(backups, id, ".agents/skills/huhu-guide/SKILL.md"), "utf8")).toBe("我手改的指南");
-  } finally {
+    app = await launch(vault);
+    await expect.poll(() => existsSync(example) && existsSync(official)).toBe(true);
+    const original = readFileSync(official);
     await app.close();
+    app = undefined;
+    writeFileSync(official, "本地修改");
+    utimesSync(example, 1, 1);
+    const unchanged = statSync(example).mtimeMs;
+    mkdirSync(path.dirname(custom), { recursive: true });
+    writeFileSync(custom, "自定义技能");
+    writeFileSync(extra, "额外文件");
+    app = await launch(vault);
+    await expect((await app.firstWindow()).getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    expect(readFileSync(official)).toEqual(original);
+    expect(statSync(example).mtimeMs).toBe(unchanged);
+    expect(readFileSync(custom, "utf8")).toBe("自定义技能");
+    expect(readFileSync(extra, "utf8")).toBe("额外文件");
+  } finally {
+    await app?.close();
     rmTree(vault);
   }
 });

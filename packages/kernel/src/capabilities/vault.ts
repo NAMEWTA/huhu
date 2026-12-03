@@ -43,7 +43,7 @@ function assertPublicFile(root: string, relative: string): void {
 
 function domainOf(rel: string): string {
   const top = rel.split("/")[0] ?? "";
-  if (top === ".huhu") return rel.startsWith(".huhu/guide/") ? "guide" : "config";
+  if (top === ".huhu") return "config";
   if (top === "Archives") return "archives"; // 档案是 Archives/ 下的文件夹笔记：按路径前缀归入“档案”域
   return DOMAIN_BY_DIR[top] ?? "notes";
 }

@@ -32,9 +32,9 @@ export function allowToolPath(rel: string): boolean {
   return !protectedKindOf(rel) && !rel.split("/").some((part) => part.startsWith(CREATION_STAGE_PREFIX));
 }
 
-export function assertToolPath(root: string, value: string, allowBundledFile?: (path: string) => boolean): string {
+export function assertToolPath(root: string, value: string): string {
   const rel = normalizeRelPath(value);
-  if (!allowToolPath(rel) && !allowBundledFile?.(rel)) throw errors.permissionDenied(rel);
+  if (!allowToolPath(rel)) throw errors.permissionDenied(rel);
   const parts = rel.split("/");
   for (let i = 1; i <= parts.length; i++) {
     const prefix = parts.slice(0, i).join("/");

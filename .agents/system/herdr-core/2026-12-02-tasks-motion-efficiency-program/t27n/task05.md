@@ -1,0 +1,5 @@
+# Task 05（task04 完成后接着做）: mo11 剩余长任务与 MO02 回归
+- 工作树/约束同 task04。报告 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t27n/report05.md`，完成输出 `DONE t27n`。
+- 证据：`/home/wta/projects/huhu-program-work/temp/dev/stage1-e2e-pass6/motion-perf.log`、`/home/wta/projects/huhu-program-work/temp/dev/stage1-motion-perf/`（Pass 6 新 trace），你的分析脚本 `node temp/dev/stage1-motion-perf-analysis/analyze.mjs` 已对新 trace 给出：large 两端 `tab-inbox` 每次切入收件箱标签都有 1 个 120–140ms 输入任务（script `index-*.js:10974` 约 120–132ms，style 22–25ms/1,526 元素），其他步骤 0；large-web inbox-three-records 还剩 1 个。其余预算（P95、慢帧）均已达标。
+1. 切入收件箱标签时，1,000 条的收件箱模块在激活时有一次 ~130ms 的 React 同步渲染。查明激活（CrossfadeSwitch active/hidden/inert 切换、useCrossfadePaneActive、数据重取）为何让整列表重渲，使激活只做必要的增量渲染，动效与终态不变。
+2. `tests/e2e/knowledge/compact-inbox.spec.ts:433` MO02「收件箱状态分类：点击、方向键、横向拖动…」新失败：横向拖动 0.2→0.55 宽度后「已整理」tab 的 aria-selected 仍为 false（Pass 5 通过，Pass 6 失败，期间只合入了你的 Inbox 增量渲染与 content-visibility 改动以及 MasterDetailPane 释放引用）。证据 `/home/wta/projects/huhu-program-work/temp/dev/stage1-e2e-pass6/compact-inbox.log`、`/home/wta/projects/huhu-program-work/temp/dev/stage1-e2e-pass6/r/compact-inbox/`。修回归。

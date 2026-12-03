@@ -121,7 +121,7 @@ export const SCREENS: Screen[] = [
     },
     leave: esc,
   },
-  ...["appearance", "agent-access", "data", "date-time", "editor", "shortcuts", "vault", "versioning", "about"].map((id) => ({ id: `settings-${id}`, enter: settingsPage(id) })),
+  ...["appearance", "data", "date-time", "editor", "shortcuts", "vault", "versioning", "about"].map((id) => ({ id: `settings-${id}`, enter: settingsPage(id) })),
 ];
 
 export const THEMES = ["claude", "apple", "notion", "vercel"] as const;

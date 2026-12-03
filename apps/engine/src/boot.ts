@@ -1,3 +1,4 @@
+import { syncBundledSkills } from "./bundled-skills.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, renameSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -52,7 +53,6 @@ import {
 } from "@huhu/kernel";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
-import agentGuideManifest from "@huhu/plugin-agent-guide/manifest" with { type: "json" };
 import inboxManifest from "@huhu/plugin-inbox/manifest" with { type: "json" };
 import ledgerManifest from "@huhu/plugin-ledger/manifest" with { type: "json" };
 import * as ledger from "@huhu/plugin-ledger/engine";
@@ -84,7 +84,6 @@ import {
   type EngineMode,
 } from "@huhu/vault";
 import * as homecli from "@huhu/plugin-homecli/engine";
-import * as agentGuide from "@huhu/plugin-agent-guide/engine";
 import * as automations from "@huhu/plugin-automations/engine";
 import * as inbox from "@huhu/plugin-inbox/engine";
 import * as mail from "@huhu/plugin-mail/engine";
@@ -160,7 +159,6 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   registry.declareDescriptors("notes", notes.notesCapabilityDescriptors);
   registry.declareDescriptors("inbox", Object.values(inbox.inboxCapabilityDescriptors));
   registry.declareDescriptors("ledger", ledger.ledgerCapabilityDescriptors);
-  registry.declareDescriptors("agent-guide", Object.values(agentGuide.guideCapabilityDescriptors));
   registry.declareDescriptors("tasks", Object.values(tasks.taskToolDescriptors));
   registry.declareDescriptors("mail", mail.mailCapabilityDescriptors);
   registry.declareDescriptors("ssh", Object.values(ssh.sshCapabilityDescriptors));
@@ -227,9 +225,20 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         }
       }),
   );
-  // 只读打开时不能回滚：未完成的多文件操作可能正由另一个（写者）实例执行，回滚会改写用户文件
+  let skillProblems: string[] = [];
+  let synchronizing: Promise<void> | undefined;
+  const syncSkills = () =>
+    (synchronizing ??= syncBundledSkills(vault.files, operations)
+      .then((problems) => {
+        skillProblems = problems;
+      })
+      .finally(() => {
+        synchronizing = undefined;
+      }));
+  // 仅持有写锁的 Engine 能回滚未完成事务和同步技能。
   if (!vault.readOnly) {
     operations.recover();
+    await syncSkills();
   }
   void index.build();
   const dispatcherRef: { current?: Dispatcher } = {};
@@ -366,12 +375,6 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   plugins.register({
     manifest: PluginManifestSchema.parse(notesManifest),
     apply: (ctx, api) => void notes.apply(ctx, api, { zone: settingsZone, ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }) }),
-  });
-  plugins.register({
-    manifest: PluginManifestSchema.parse(agentGuideManifest),
-    apply: async (ctx, api) => {
-      await agentGuide.apply(ctx, api, agentGuideManifest.version).maintain();
-    },
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(inboxManifest),
@@ -548,6 +551,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     watcherMode: () => watcher.mode,
     extra: async () => {
       const out: HealthCheck[] = [];
+      if (skillProblems.length) out.push({ id: "bundled-skills", title: "自带技能", status: "warning", detail: skillProblems.join("\n") });
       // Herdr Core：Agent 终端的运行时依赖；不可用时给出“重启 Core”
       const cli = plugins.isEnabled("homecli") ? getService<{ core: { probe(): Promise<{ state: string; version: string | null; error?: string }> } }>("homecli") : undefined;
       if (cli) {
@@ -840,6 +844,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       events.publish("engine.closing", {});
       try {
         await closeControl?.();
+        await synchronizing;
         await watcher.close({ flush: true });
         await plugins.disposeAll();
       } finally {
@@ -862,7 +867,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   if (!vault.readOnly) {
     const temp = `${descriptorPath}.${process.pid}.tmp`;
     try {
-      if (lifecycle) closeControl = await startLocalControl(descriptor, rendererToken, lifecycle.requestStop);
+      if (lifecycle) closeControl = await startLocalControl(descriptor, rendererToken, lifecycle.requestStop, syncSkills);
       writeFileSync(temp, JSON.stringify(descriptor), { mode: 0o600 });
       renameSync(temp, descriptorPath);
       published = true;

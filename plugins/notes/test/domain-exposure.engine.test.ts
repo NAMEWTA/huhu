@@ -12,7 +12,6 @@ import { HerdrCore } from "../../homecli/src/engine/herdr-core.js";
 import { DocumentSession } from "../src/ui/documents/DocumentSession.js";
 
 const work = new Map<string, RunningEngine>();
-const GUIDE = ".agents/skills/huhu-guide/SKILL.md";
 const BODY = "private synthetic passage for domain receipts";
 const DATE = "2026-11-16";
 const DAILY = `日记/${DATE} · 每日笔记.md`;
@@ -179,16 +178,11 @@ async function cases(f: Fixture): Promise<Case[]> {
   await f.callDesktop("archives.create", { type: "Fixture Removable", name: "Archive To Remove", body: "keep in trash" });
   f.put("Preflight.md", "Reference to [[Archives/Fixture Removable/Archive To Remove/]]");
   const items = { update: await capture("ToEdit"), convert: await capture("ToConvert"), dismiss: await capture("ToDismiss"), delete: await capture("ToDelete") };
-  const guideState = ".huhu/guide/state.json";
-  f.put(GUIDE, BODY);
-  f.put(guideState, JSON.stringify({ ...JSON.parse(f.get(guideState)), needsCheck: { [GUIDE]: true } }));
   let hiddenVersion = "";
   let typeVersion = "";
   let draftVersion = "";
-  let backupId = "";
   let dismissedVersion = "";
   let convertedVersion = "";
-  const guideVersions = () => ({ [GUIDE]: f.version(GUIDE) });
 
   return [
     read(
@@ -419,58 +413,6 @@ async function cases(f: Fixture): Promise<Case[]> {
       },
       "high",
     ),
-    read(
-      "guide.view",
-      () => ({ path: GUIDE }),
-      (data) => {
-        expect(data).toMatchObject({ path: GUIDE, contentVersion: f.version(GUIDE), current: BODY, status: "needs-check" });
-      },
-      "high",
-    ),
-    write(
-      "guide.check",
-      () => ({}),
-      (data) => {
-        expect(data).toMatchObject({ overall: "conflict" });
-        expect(JSON.parse(f.get(guideState)).needsCheck).toEqual({});
-      },
-    ),
-    write(
-      "guide.preserve",
-      () => ({ path: GUIDE, expectedVersions: guideVersions() }),
-      (data) => {
-        expect(data).toMatchObject({ overall: "preserved" });
-        expect(f.get(GUIDE)).toBe(BODY);
-      },
-    ),
-    write(
-      "guide.restoreBuiltin",
-      () => ({ path: GUIDE, expectedVersions: guideVersions() }),
-      (data) => {
-        const view = z.object({ backupId: z.string(), overall: z.string() }).parse(data);
-        expect(view.overall).toBe("current");
-        backupId = view.backupId;
-        expect(f.get(GUIDE)).not.toContain(BODY);
-        expect(f.get(`.huhu/guide/backups/${backupId}/${GUIDE}`)).toBe(BODY);
-      },
-      "high",
-    ),
-    read(
-      "guide.backups.list",
-      () => ({}),
-      (data) => {
-        expect(data).toEqual([{ id: backupId, files: [GUIDE] }]);
-      },
-    ),
-    write(
-      "guide.backups.restore",
-      () => ({ id: backupId, expectedVersions: guideVersions() }),
-      (data) => {
-        expect(data).toMatchObject({ overall: "conflict" });
-        expect(f.get(GUIDE)).toBe(BODY);
-      },
-      "high",
-    ),
   ];
 }
 
@@ -493,11 +435,11 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const pending: { id: string; input: unknown; key: string; reply: unknown; opId: string }[] = [];
     const catalog = z.object({ name: z.string(), plugin: z.string(), scope: z.string().nullable(), risk: z.string().optional(), availability: z.string(), exposable: z.boolean(), selected: z.boolean().nullable(), exposed: z.boolean() });
     const entries = z.array(catalog).parse(await f.callDesktop("capabilities.list"));
-    const catalogEntries = entries.filter(({ plugin }) => ["notes", "inbox", "agent-guide"].includes(plugin));
+    const catalogEntries = entries.filter(({ plugin }) => ["notes", "inbox"].includes(plugin));
     const isKnowledge = ({ name }: { name: string }) => /^(knowledge|memory|wiki)\./.test(name);
     const shared = catalogEntries.filter((item) => !isKnowledge(item));
     const knowledge = catalogEntries.filter(isKnowledge);
-    expect(shared).toHaveLength(55);
+    expect(shared).toHaveLength(48);
     expect(knowledge).toHaveLength(48);
     expect(
       knowledge
@@ -547,7 +489,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       expect(f.engine().registry.get(registered.name)?.defaultExposed).toBe(false);
     }
 
-    expect(matrix).toHaveLength(31);
+    expect(matrix).toHaveLength(24);
     for (const row of matrix) {
       const listedName = entry === "mcp" ? row.id.replaceAll(".", "_") : row.id;
       const input = await row.arrange();
@@ -584,7 +526,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
         expect(success.opId, row.id).toEqual(expect.any(String));
         await expect(f.invoke(row.id, input, key), row.id).resolves.toEqual(reply);
         expect(await f.operation(success.opId!), row.id).toMatchObject({ ok: true, data: { operationId: success.opId, state: "completed" } });
-        if (row.id !== "guide.check") expect(await f.invoke(row.id, { ...(input as object), ...mismatch(row.id) }, key), row.id).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
+        expect(await f.invoke(row.id, { ...(input as object), ...mismatch(row.id) }, key), row.id).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
         pending.push({ id: row.id, input, key, reply, opId: success.opId! });
       } else {
         expect(after, row.id).toEqual(before);
@@ -739,7 +681,6 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     f.put("Automations/Original.txt", Buffer.from([0x63, 0x61, 0x66, 0xe9]));
     f.put("public.md", "# Fixture");
     f.put("Archive guess.md", "# Fixture");
-    f.put(GUIDE, BODY);
     symlinkSync(path.join(f.root, "Automations"), path.join(f.root, "alias"), process.platform === "win32" ? "junction" : "dir");
     symlinkSync(path.join(f.root, "Automations"), path.join(f.root, "模板"), process.platform === "win32" ? "junction" : "dir");
     f.put("Normal Folder/Allowed.md", "# Ordinary note");
@@ -755,8 +696,6 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       { id: "archives.types.delete", input: { path: "Archives/unknown/", expectedVersion: "anything" }, code: "INVALID_INPUT" },
       { id: "archives.addFile", input: { path: "Archive guess.md", expectedVersion: f.version("Archive guess.md"), name: "x.txt", dataBase64: "YQ==" }, code: "NOT_FOUND" },
       { id: "inbox.convert", input: { id: "capture-of-another-vault", expectedVersion: "stale", target: "note", fields: { name: "Must not exist" } }, code: "NOT_FOUND" },
-      { id: "guide.restoreBuiltin", input: { path: GUIDE, expectedVersions: { [GUIDE]: "stale" } }, code: "VERSION_CONFLICT" },
-      { id: "guide.backups.restore", input: { id: "../outside", expectedVersions: {} }, code: "INVALID_INPUT" },
     ];
     for (const row of cases) {
       await f.choose(row.id, true);
@@ -777,7 +716,6 @@ test("disabled domain plugins retain static declarations and existing choices", 
   for (const [plugin, capability, input] of [
     ["notes", "notes.templates.list", {}],
     ["inbox", "inbox.list", {}],
-    ["agent-guide", "guide.backups.list", {}],
   ] as const) {
     await f.choose(capability, true);
     const declared = f.engine().registry.getDescriptor(capability);
@@ -923,11 +861,6 @@ function mismatch(id: string): object {
       return { expectedVersion: "other" };
     case "inbox.delete":
       return { expectedVersion: "other" };
-    case "guide.preserve":
-    case "guide.restoreBuiltin":
-      return { expectedVersions: { [GUIDE]: "other" } };
-    case "guide.backups.restore":
-      return { id: "other" };
     default:
       throw new Error(id);
   }

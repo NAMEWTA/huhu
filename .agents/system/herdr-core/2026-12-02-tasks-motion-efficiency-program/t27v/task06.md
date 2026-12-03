@@ -1,0 +1,7 @@
+# Task 06: task-journey 前置解锁与 workbench-pages UX05
+- 报告 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t27v/report06.md`，完成输出 `DONE t27v`。
+- 工作树 `/home/wta/projects/huhu-program-work`，不跑 E2E/构建/lint/knip，不 commit；单测用 `flock /home/wta/projects/huhu/temp/dev/verify.lock pnpm exec vitest run <单个文件>`。前端改动先按 zh-modern-web-guidance 检索。
+- 先判断是产品回归还是断言过时：以规格、已确认原型和本轮已验收的视觉修正为准；产品回归就修产品，断言过时就按新界面改断言（不得放宽被测行为）。读 Playwright 的 error-context.md 和 trace.zip（`pnpm exec playwright show-trace` 不可用时可解压读 trace 内 JSON）。
+- 报告写根因、改动、单测结果和需 Lead 重跑的用例。
+- 失败 1：task-journey.spec.ts:1715「前置解锁、有效截止与循环拒绝」:1764 `list.getByRole("button", { name: /接下来/ }).click()` 30s 超时。上下文 `/home/wta/projects/huhu-program-work/temp/dev/stage1-e2e-pass7/r/task-journey/` 下对应目录，日志 `/home/wta/projects/huhu-program-work/temp/dev/stage1-e2e-pass7/task-journey.log`。
+- 失败 2：workbench-pages.spec.ts:60「UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，保存后可重新打开」`locator.evaluate: Cannot read properties of null (reading 'getBoundingClientRect')`。与 task04 的新建表单（时区行隐藏、紧凑节奏）相关。日志 `/home/wta/projects/huhu-program-work/temp/dev/stage1-e2e-pass7/wb-pages.log`，上下文 `/home/wta/projects/huhu-program-work/temp/dev/stage1-e2e-pass7/r/wb-pages/`。

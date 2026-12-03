@@ -1,0 +1,78 @@
+/* 供离线原型使用，节选自 packages/ui/src/styles/themes.generated.css. */
+[data-theme="claude"] {
+  --font-ui: "Inter Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-display: "Newsreader Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-control: 8px;
+  --radius-card: 12px;
+}
+[data-theme="claude"][data-mode="light"] {
+  color-scheme: light;
+  --bg: #faf9f5;
+  --sidebar: #f5f0e8;
+  --chrome: #faf9f5;
+  --panel: #faf9f5;
+  --elevated: #faf9f5;
+  --muted-bg: #efe9de;
+  --text: #141413;
+  --muted: #62605a;
+  --faint: #696761;
+  --line: #e6dfd8;
+  --line-strong: #d4cbbd;
+  --accent: #cc785c;
+  --accent-strong: #a9583e;
+  --accent-fg: #ffffff;
+  --focus: #cc785c;
+  --accent-soft: #f5e7df;
+  --accent-text: #a3624d;
+  --selection: #f2dcd2;
+  --success-bg: #e5f0e2;
+  --success-text: #40714a;
+  --warning-bg: #f5eddb;
+  --warning-text: #806324;
+  --danger-bg: #f6e0db;
+  --danger-text: #a93f3d;
+  --info-bg: #e5f0ea;
+  --info-text: #417066;
+  --tag-4-bg: #eae5ef;
+  --tag-4-text: #735c9d;
+  --tag-5-text: #456792;
+  --term-bg: #faf9f5;
+  --term-fg: #141413;
+  --shadow-dialog: 0 8px 24px rgba(20, 20, 19, 0.12);
+}
+[data-theme="claude"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #181715;
+  --sidebar: #1f1e1b;
+  --chrome: #181715;
+  --panel: #1f1e1b;
+  --elevated: #252320;
+  --muted-bg: #252320;
+  --text: #faf9f5;
+  --muted: #a09d96;
+  --faint: #8e8c87;
+  --line: #2e2c28;
+  --line-strong: #45423c;
+  --accent: #cc785c;
+  --accent-strong: #cc785c;
+  --accent-fg: #141413;
+  --focus: #cc785c;
+  --accent-soft: #2e231e;
+  --accent-text: #cc785c;
+  --selection: #3b2b24;
+  --success-bg: #283628;
+  --success-text: #5db872;
+  --warning-bg: #3c321e;
+  --warning-text: #d4a017;
+  --danger-bg: #3b231f;
+  --danger-text: #d8756f;
+  --info-bg: #283631;
+  --info-text: #5db8a6;
+  --tag-4-bg: #2f2937;
+  --tag-4-text: #a28acf;
+  --tag-5-text: #6b9ad5;
+  --term-bg: #161513;
+  --term-fg: #faf9f5;
+  --shadow-dialog: 0 8px 24px rgba(0, 0, 0, 0.5);
+}

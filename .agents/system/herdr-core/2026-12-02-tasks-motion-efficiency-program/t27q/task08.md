@@ -1,0 +1,6 @@
+# Task 08: 关系图画布细点阵
+- 报告 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t27q/report08.md`，完成输出 `DONE t27q`。task07 完成后再做。
+- 工作树 `/home/wta/projects/huhu-program-work`（feat/tasks-motion-efficiency），改动留在共享工作树由 Lead 提交；不跑 E2E/构建/lint/knip/截图，单测用 `flock /home/wta/projects/huhu/temp/dev/verify.lock pnpm exec vitest run <单个文件>`。前端改动先按 zh-modern-web-guidance 检索。严格按已确认原型 v2 落位，不自创设计，不删减功能入口。
+- 依据：第二轮视觉审查 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/reviews-r2/b1.md`…`b4.md` 中对应行；并排图 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/pairs/<状态>.pair.jpg`（左原型、右实机）；状态采集步骤见 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/states.md` 与 `tests/e2e/visual-stage1.spec.ts`。
+- `tests/e2e/visual-stage1.spec.ts` 可能有多名 worker 同时改不同状态块：每次编辑前重读文件，只改自己状态的块，用精确字符串替换。
+- 依据：`/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/reviews-r3/b1.md` tasks-graph / tasks-graph-narrow 两行：原型画布有细点阵背景（见 tasks-nexttodo 原型 style.css 中关系图画布的 background），实机近似纯色。按原型用 React Flow 现有 Background（dots）或等价 CSS 复刻点距、点径和颜色；深色模式用对应令牌。补单测。

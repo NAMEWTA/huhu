@@ -1,5 +1,7 @@
 # Huhu 自带 Agent Skills 的分发与安装方案
 
+2026-12-03 已由 [Vault 自动写入自带技能](../refactor_2026-12-03-vault-bundled-skills/evidence.md) 接替插件维护方式。
+
 **本方案已确认并实施。** 用户已确认安装位置为 `<Vault>/.agents/skills/`，供 Codex 从项目目录自动发现。本文将需求里的「CLI 和 CP」理解为现有的 CLI 和 MCP。使用 `huhu-dev`、`huhu-guide` 作为两个公开的技能名。
 
 ## 打开 Vault 后的使用方式
@@ -55,12 +57,12 @@ skills/
 | 只读 Vault、用户另装了其他技能 | 只读 Vault 可以查看内置内容。可写 Vault 的维护范围限定为本版正式清单中的路径，用户自己的其他技能、附加文件和全局 Agent 配置由用户管理。 |
 | 某份资源缺失或写入失败 | 指出技能名、相对路径和错误，设置页显示该包的实际状态。下次打开或重新检查时可核实并继续，只有完整安装过的文件集可显示为已安装且最新。 |
 
-实现复用现有文件摘要、预期文件版本校验、只读判断、操作日志、备份和恢复能力。安装与恢复按文件原始字节处理，读写目标须属于正式清单并通过 Vault 路径检查。此次改名按未发布项目规则一次切换，旧名字和固定三文件逻辑从发行代码移除。已有 Vault 里的旧文件属于用户项目，本次初始化只管理新位置。[指南维护服务](../../../../../../plugins/agent-guide/src/engine/service.ts) · [Vault 操作日志](../../../../../../packages/vault/src/operations.ts)
+实现复用现有文件摘要、预期文件版本校验、只读判断、操作日志、备份和恢复能力。安装与恢复按文件原始字节处理，读写目标须属于正式清单并通过 Vault 路径检查。此次改名按未发布项目规则一次切换，旧名字和固定三文件逻辑从发行代码移除。已有 Vault 里的旧文件属于用户项目，本次初始化只管理新位置。[指南维护服务](https://github.com/NAMEWTA/huhu/blob/662f6b8f9d03d6a60d647f0e78e76b5634ab596b/plugins/agent-guide/src/engine/service.ts) · [Vault 操作日志](../../../../../../packages/vault/src/operations.ts)
 
 ## 现有调用方一起调整
 
-- **设置 → Agent 接入。** 用现有页面按两个技能分组，每组显示用途、实际安装路径和文件状态。沿用「当前 / 内置 / 差异」、保留当前文件及备份恢复操作。文件列表由正式技能资源产生，文本文件可比较正文。[当前设置页](../../../../../../plugins/agent-guide/src/ui/AgentAccessPage.tsx)
-- **指南能力与版本历史。** 将 `guide.status`、`guide.view`、检查和恢复接口里的固定路径枚举，以及版本历史中硬编码的旧前缀，统一改为验证正式清单中的精确路径。经 CLI/MCP 修改时继续校验授权和预期版本，版本历史恢复的文件进入待检查状态。其他第三方技能文件不在这些接口的可管理范围里。[指南能力](../../../../../../plugins/agent-guide/src/engine/index.ts) · [版本历史](../../../../../../plugins/versioning/src/engine/index.ts)
+- **设置 → Agent 接入。** 用现有页面按两个技能分组，每组显示用途、实际安装路径和文件状态。沿用「当前 / 内置 / 差异」、保留当前文件及备份恢复操作。文件列表由正式技能资源产生，文本文件可比较正文。[当前设置页](https://github.com/NAMEWTA/huhu/blob/662f6b8f9d03d6a60d647f0e78e76b5634ab596b/plugins/agent-guide/src/ui/AgentAccessPage.tsx)
+- **指南能力与版本历史。** 将 `guide.status`、`guide.view`、检查和恢复接口里的固定路径枚举，以及版本历史中硬编码的旧前缀，统一改为验证正式清单中的精确路径。经 CLI/MCP 修改时继续校验授权和预期版本，版本历史恢复的文件进入待检查状态。其他第三方技能文件不在这些接口的可管理范围里。[指南能力](https://github.com/NAMEWTA/huhu/blob/662f6b8f9d03d6a60d647f0e78e76b5634ab596b/plugins/agent-guide/src/engine/index.ts) · [版本历史](../../../../../../plugins/versioning/src/engine/index.ts)
 - **完成一次性替换。** 删除正文模板字符串及对应生成逻辑，将源代码检查、示例提示、CLI 冒烟和 E2E 的旧名称与路径同批更新。后续编辑一篇手册只需要修改对应 Markdown。
 
 ## 原方案的实施顺序与验收

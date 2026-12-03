@@ -1,0 +1,7 @@
+# Task 10: mo11 large Electron 切回「工作台」标签的 50–52ms 长任务
+- 报告 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t27p/report10.md`，完成输出 `DONE t27p`。
+- 工作树 `/home/wta/projects/huhu-program-work`，不跑 E2E/构建/lint/knip，不 commit；单测用 `flock /home/wta/projects/huhu/temp/dev/verify.lock pnpm exec vitest run <单个文件>`。前端改动先按 zh-modern-web-guidance 检索。D12：不删减、缩短或降级 UI/动效。
+- **可写范围**：packages/workbench（AppShell 生命周期、home/ 看板与小组件）、packages/ui 中相关原语及对应单测。
+- 现象：pass7 `/home/wta/projects/huhu-program-work/temp/dev/stage1-e2e-pass7/motion-perf.log`，指标 `/home/wta/projects/huhu-program-work/temp/dev/stage1-e2e-pass7/r/motion-perf/*/attachments/stage1-motion-metrics-*.json`。收件箱保活后，tab-inbox 长任务已归零；只剩 large Vault（1,000 条）Electron 的 three-workbench-tabs 中 **tab-home** 每次 1 个长任务：51.2、51.6、50.5ms（预算为 0 个 >50ms），Web 同旅程为 0。首反馈 P95 均达标。trace：`/home/wta/projects/huhu-program-work/temp/dev/stage1-motion-perf/large-electron-three-workbench-tabs.trace.json`；可用 t27n 的分析脚本 `/home/wta/projects/huhu-program-work/temp/dev/stage1-motion-perf-analysis/analyze.mjs`（见 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t27n/report05.md`）。
+- 要求：从 trace 定位切回首页时这一段主线程任务的组成（看板重挂载、各小组件对 1,000 条记录的同步计算、react-grid-layout 布局等），按规格选择根因修复：可以是与收件箱相同的保活（核对 spec/design 对首页的条文与内存上限，在报告说明保留集合与释放点），或把小组件的派生计算缓存/分帧，使该任务稳定降到 50ms 以下且留有余量（目标 ≤35ms）。不得改变转场时长与终态。补单测。
+- 报告写根因证据（trace 中的函数/时长）、改动、单测结果，以及需 Lead 重跑的 `pnpm e2e tests/e2e/motion-perf.spec.ts -g 'mo11 交互动效首反馈'`。

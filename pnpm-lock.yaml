@@ -311,9 +311,6 @@ importers:
       '@huhu/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel
-      '@huhu/plugin-agent-guide':
-        specifier: workspace:*
-        version: link:../../plugins/agent-guide
       '@huhu/vault':
         specifier: workspace:*
         version: link:../../packages/vault
@@ -339,9 +336,6 @@ importers:
       '@huhu/editor':
         specifier: workspace:*
         version: link:../../packages/editor
-      '@huhu/plugin-agent-guide':
-        specifier: workspace:*
-        version: link:../../plugins/agent-guide
       '@huhu/plugin-automations':
         specifier: workspace:*
         version: link:../../plugins/automations
@@ -457,9 +451,6 @@ importers:
       '@huhu/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel
-      '@huhu/plugin-agent-guide':
-        specifier: workspace:*
-        version: link:../../plugins/agent-guide
       '@huhu/plugin-automations':
         specifier: workspace:*
         version: link:../../plugins/automations
@@ -1213,40 +1204,6 @@ importers:
       jsdom:
         specifier: ^31.0.0
         version: 31.0.0(@napi-rs/canvas@1.1.1)(@noble/hashes@2.4.0)
-
-  plugins/agent-guide:
-    dependencies:
-      '@huhu/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@huhu/cordis':
-        specifier: workspace:*
-        version: link:../../vendor/cordis
-      '@huhu/kernel':
-        specifier: workspace:*
-        version: link:../../packages/kernel
-      '@huhu/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
-      '@huhu/vault':
-        specifier: workspace:*
-        version: link:../../packages/vault
-      '@huhu/workbench':
-        specifier: workspace:*
-        version: link:../../packages/workbench
-      lucide-react:
-        specifier: ^1.70.0
-        version: 1.70.0(@types/react@19.3.0)(react@19.3.1)
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@types/react':
-        specifier: ^19.3.0
-        version: 19.3.0
 
   plugins/automations:
     dependencies:

@@ -1,4 +1,3 @@
-import { isUtf8 } from "node:buffer";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -39,7 +38,6 @@ export class FileHistory {
     private readonly now: () => Date = () => new Date(),
     private readonly resolveManaged: ResolveManagedHistory = () => undefined,
     private readonly permitsContent: (path: string, bytes: Uint8Array) => boolean = () => true,
-    private readonly isBundledText: (rel: string) => boolean = () => false,
   ) {
     this.managed = new ManagedHistory(files, now);
     const dir = path.join(files.root, ".huhu", "history", "git");
@@ -72,7 +70,7 @@ export class FileHistory {
   }
 
   supportsPath(rel: string): boolean {
-    return protectedKindOf(rel) === "agents" ? this.isBundledText(rel) : historyPathSupported(rel);
+    return protectedKindOf(rel) !== "agents" && historyPathSupported(rel);
   }
 
   recordable(rel: string): boolean {
@@ -245,7 +243,7 @@ export class FileHistory {
   }
 
   canRecord(path: string, bytes: Uint8Array) {
-    if (protectedKindOf(path) === "agents" && (!this.isBundledText(path) || bytes.includes(0) || !isUtf8(bytes))) return false;
+    if (protectedKindOf(path) === "agents") return false;
     const governed = this.resolveManaged(path);
     if ((governed ? governed.blocked : this.forgottenPaths.has(path)) || !this.permitsContent(path, bytes)) return false;
     return ![...this.redactions].some(({ sources, sensitive }) => sources.has(path) && sensitive(Buffer.from(bytes).toString("utf8")));

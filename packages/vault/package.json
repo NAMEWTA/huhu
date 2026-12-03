@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./bundled-skills": "./src/bundled-skills.ts",
     "./markdown": "./src/markdown/index.ts",
     "./frontmatter-codec": "./src/semantic/frontmatter-codec.ts"
   },

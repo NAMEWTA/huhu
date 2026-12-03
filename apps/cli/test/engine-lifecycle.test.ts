@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -51,7 +51,13 @@ test.skipIf(!process.getuid)("常驻 Engine 在无页面时运行计划，CLI �
     expect(duplicates[0].result).not.toHaveProperty("rendererToken");
     expect(await command("start", root, ["--mode", "temporary"])).toMatchObject({ code: 3, error: expect.stringContaining("请先停止") });
 
+    const guide = path.join(root, ".agents/skills/huhu-guide/SKILL.md");
+    const bundled = readFileSync(guide);
+    writeFileSync(guide, "外部编辑");
+    await command("status");
+    expect(readFileSync(guide, "utf8")).toBe("外部编辑");
     let host = await attach();
+    expect(readFileSync(guide)).toEqual(bundled);
     expect(await connect(root, { engineEntry: "" })).toMatchObject({ baseUrl: host.baseUrl, vaultId: host.status.vaultId });
     await host.call("gateway.mcp.update", { enabled: true });
     mkdirSync(path.dirname(engineEndpointPath(other)), { recursive: true });

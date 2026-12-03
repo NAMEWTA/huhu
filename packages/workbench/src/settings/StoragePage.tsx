@@ -25,7 +25,7 @@ interface ManagedFile {
   mtimeMs: number;
 }
 type StorageTab = "files" | "index" | "export" | "rules";
-const DOMAIN_NAMES: Record<string, string> = { notes: "笔记", tasks: "任务", archives: "档案", inbox: "收件箱", automations: "自动化", runs: "运行记录", comments: "批注", config: "配置", guide: "指南" };
+const DOMAIN_NAMES: Record<string, string> = { notes: "笔记", tasks: "任务", archives: "档案", inbox: "收件箱", automations: "自动化", runs: "运行记录", comments: "批注", config: "配置" };
 const RULES: [string, string, string, string][] = [
   ["用户内容", "笔记、档案（Archives/ 下的文件夹笔记）、附件", "Vault 任意目录", "否 · 文件本身是真相来源"],
   ["语义内容", "任务、捕获、自动化规则、运行结果、批注", "Vault 内固定目录的 .md", "否 · 文件本身是真相来源"],
