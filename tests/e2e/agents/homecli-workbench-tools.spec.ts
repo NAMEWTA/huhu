@@ -166,13 +166,24 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await expect(graph.getByRole("region", { name: "差异 src/same.md" })).toContainText("共同版本");
     await graph.getByRole("button", { name: "返回工作区变更" }).click();
     const reviewPanel = page.getByTestId("review-panel");
-    for (const [session, label] of [
-      [left, "左栏未提交"],
-      [right, "右栏未提交"],
+    for (const [session, checkoutRoot, label] of [
+      [left, undefined, "左栏未提交"],
+      [right, review, "右栏未提交"],
     ] as const) {
       await pane(session.sessionId).getByTestId("workspace-pane-menu").click();
-      await page.getByTestId("homecli-review-toggle").click();
-      await reviewPanel.getByTestId("review-file").filter({ hasText: "same.md" }).click();
+      const [response] = await Promise.all([
+        page.waitForResponse((response) => {
+          const request = response.request();
+          if (request.method() !== "POST" || new URL(request.url()).pathname !== "/api/v1/call") return false;
+          const call = request.postDataJSON();
+          return call?.capability === "homecli.workspaces.review.diff" && call.input?.spaceId === space.id;
+        }),
+        page.getByTestId("homecli-review-toggle").click(),
+      ]);
+      expect(response.request().postDataJSON().input.checkoutRoot).toBe(checkoutRoot);
+      expect(await response.json()).toMatchObject({ ok: true, data: { files: expect.arrayContaining([expect.objectContaining({ path: "src/same.md" })]) } });
+      await reviewPanel.getByRole("treeitem", { name: /same\.md/ }).press("Enter");
+      await expect(reviewPanel.getByTestId("review-file-title")).toHaveText("src/same.md");
       await expect(reviewPanel).toContainText(label);
       await pane(session.sessionId).getByTestId("workspace-pane-menu").click();
       await page.getByTestId("homecli-review-toggle").click();
@@ -277,8 +288,19 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     await page.getByTestId("homecli-workspace-tabstrip").getByRole("tab").first().click();
     await expect(pane(shell.sessionId)).toHaveAttribute("data-active", "true");
     await historyEntry.click();
-    await history.getByTestId("history-locate").click();
+    const [located] = await Promise.all([
+      page.waitForResponse((response) => {
+        const request = response.request();
+        if (request.method() !== "POST" || new URL(request.url()).pathname !== "/api/v1/call") return false;
+        const call = request.postDataJSON();
+        return call?.capability === "homecli.history.locate" && call.input?.spaceId === space.id;
+      }),
+      history.getByTestId("history-locate").click(),
+    ]);
+    const placement = await located.json();
+    expect(placement).toMatchObject({ ok: true, data: { sessionId: restored.id, generation: expect.any(String), tab: expect.any(String), leaf: expect.any(String) } });
     await expect(history).toBeHidden();
+    await expect(pane(restored.id)).toHaveAttribute("data-pane-id", placement.data.leaf);
     await expect(pane(restored.id)).toHaveAttribute("data-active", "true");
   } finally {
     await fixture?.close();

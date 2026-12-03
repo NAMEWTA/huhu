@@ -1171,7 +1171,7 @@ esac
     await expect(pane(anchor!.id).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     await pane(session.id).getByRole("button", { name: "分栏更多操作", exact: true }).click();
     await page.getByRole("dialog", { name: "分栏更多操作", exact: true }).getByTestId("homecli-review-toggle").click();
-    await expect(page.getByTestId("review-panel").getByTestId("review-file").filter({ hasText: "w8-review.md" })).toBeVisible();
+    await expect(page.getByTestId("review-panel").getByRole("treeitem", { name: /w8-review\.md/ })).toBeVisible();
 
     await app!.close();
     app = undefined;
