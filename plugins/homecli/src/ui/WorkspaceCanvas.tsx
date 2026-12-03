@@ -139,6 +139,7 @@ interface CanvasProps {
   onResize(id: string, ratio: number): void;
   onReview?(id: string): void;
   onRename?(id: string): void;
+  onTerminalLost?(sessionId: string): void;
   onTerminalControl(leafId: string, control: TerminalControl | undefined): void;
   onInterrupt?(id: string, leaf: string): void;
   onTerminate?(leaf: string, trigger: HTMLButtonElement): void;
@@ -175,6 +176,7 @@ export function WorkspaceCanvas({
   onReview,
   onRename,
   onTerminalControl,
+  onTerminalLost,
   onInterrupt,
   onTerminate,
   status,
@@ -535,6 +537,9 @@ export function WorkspaceCanvas({
                     {...(onOpenLink && { onOpenLink })}
                     ariaLabel={paneCount === 1 ? t.terminalLabel : `${t.terminalLabel} ${session.name}`}
                     onTerminalControl={(control) => onTerminalControl(leaf.id, control)}
+                    onExit={(reason) => {
+                      if (reason === "lost") onTerminalLost?.(session.id);
+                    }}
                   />
                 ) : leaf.sessionId ? (
                   <EmptyState title={session?.state === "exited" ? t.exitedTitle(session.exitCode ?? null) : (session?.error ?? "原会话当前不可用")} />

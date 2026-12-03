@@ -155,6 +155,30 @@ test("远端中继断流通知跨帧时关闭局部附着，停止旧流输入",
   next.close();
 });
 
+test("核对期间收到机器撤销通知，旧 WebSocket 不取得输入租约也不发起附着", async () => {
+  const id = "hc-terminal-0123456789abcdef0123456789abcdef";
+  const original = { view: { id, address: "box/t3", machineId: "host-box" }, identity: { processGeneration: "first" } };
+  const withoutStream = vi.fn();
+  const machines = {
+    allowsInput: () => true,
+    terminal: async () => ({
+      ...original,
+      watchRelay: (revoke: () => void) => {
+        revoke();
+        return withoutStream;
+      },
+    }),
+  };
+  const bridge = createTerminalBridge({ sessions: {} as never, core: { endpoint: "fixture" } as never, machines: machines as never });
+  const before = attaches.length;
+  const ws = new FakeWs();
+  await expect(bridge(id, ws as never, { cols: 80, rows: 24, observe: false })).resolves.toBe(true);
+  expect(attaches).toHaveLength(before);
+  expect(ws.closes).toEqual([{ code: 1011, reason: "Core transport disconnected" }]);
+  expect(ws.sent.some((data) => typeof data === "string" && JSON.parse(data).mode === "control")).toBe(false);
+  expect(hasRemoteTerminalControl(machines as never, original as never, "anything")).toBe(false);
+});
+
 describe("Core 传输丢失与进程退出的区分", () => {
   const managed = () =>
     createTerminalBridge({

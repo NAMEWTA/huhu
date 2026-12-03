@@ -56,7 +56,7 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
   const terminals = new Map<string, Terminal>();
   const machines = new Map<string, Machine>();
   const documents = new Map<string, { version: number; value: unknown }>();
-  const faults = { loseRunReply: false, conflictOnLayout: false, terminalUnavailable: false };
+  const faults = { loseRunReply: false, conflictOnLayout: false, terminalUnavailable: false, connectFailure: false };
   const sockets = new Set<Socket>();
   const relayed = new Map<Socket, string>();
   const input: Buffer[] = [];
@@ -120,9 +120,14 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
         }
         case "machine.connect": {
           const machine = machines.get(String(params.machine));
-          if (machine && machine.state === "unreachable") {
-            machine.state = "connected";
-            delete machine.why;
+          if (machine && ["unreachable", "disconnected", "failed"].includes(machine.state)) {
+            if (faults.connectFailure) {
+              machine.state = "failed";
+              machine.why = "目标机连接超时，测试夹具拒绝此次重试";
+            } else {
+              machine.state = "connected";
+              delete machine.why;
+            }
           }
           reply(machine);
           break;

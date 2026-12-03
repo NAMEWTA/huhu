@@ -135,15 +135,20 @@ export class TargetWorkspaces {
     const space = this.spaces.remote(input.spaceId, input.spaceRevision);
     const document = this.docKey(space);
     const fallback = this.restored(space.id) ?? emptyLayout(space.id);
-    const client = await this.core.peek(signal);
-    if (client && client !== "absent") {
-      const hello = await client.call<{ core: { id: string } }>("hello", { generation: 1 }, signal);
-      if (hello.core?.id === space.coreId) {
-        const current = targetLayoutDocument.parse(await client.call("doc.get", { name: document }, signal));
-        if (current.value) await this.remember(document, current.version, current.value);
-        const { machines } = z.object({ machines: z.array(z.object({ id: z.string(), state: z.string() })) }).parse(await client.call("machine.list", {}, signal));
-        return { spaceId: space.id, version: current.version, layout: current.value ?? fallback, writable: !this.files.readOnly && machines.some(({ id, state }) => id === space.machineId && state === "connected") };
+    try {
+      const client = await this.core.peek(signal);
+      if (client && client !== "absent") {
+        const hello = await client.call<{ core: { id: string } }>("hello", { generation: 1 }, signal);
+        if (hello.core?.id === space.coreId) {
+          const current = targetLayoutDocument.parse(await client.call("doc.get", { name: document }, signal));
+          if (current.value) await this.remember(document, current.version, current.value);
+          const { machines } = z.object({ machines: z.array(z.object({ id: z.string(), state: z.string() })) }).parse(await client.call("machine.list", {}, signal));
+          return { spaceId: space.id, version: current.version, layout: current.value ?? fallback, writable: !this.files.readOnly && machines.some(({ id, state }) => id === space.machineId && state === "connected") };
+        }
       }
+    } catch (failure) {
+      signal?.throwIfAborted();
+      if (!(failure instanceof HerdrError) && !(failure instanceof HuhuError && failure.code === "HERDR_UNAVAILABLE")) throw failure;
     }
     return this.cachedLayout(space, fallback);
   }
@@ -331,30 +336,36 @@ export class TargetWorkspaces {
   }
 
   async terminals(input: TargetSelection, signal?: AbortSignal) {
-    const { target, space } = await this.target(input, signal, false);
-    const { client } = target.binding;
-    const current = targetLayoutDocument.parse(await client.call("doc.get", { name: this.docKey(space) }, signal));
-    if (!current.value) return [];
-    const ids = current.value.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : [])));
-    const inventory = await this.inventory(client, signal);
-    const rows = await Promise.all(
-      ids.map(async (id) => {
-        const facts = await this.workspaceTerminal(space, id, signal).catch(() => undefined);
-        if (!facts) return undefined;
-        const row = this.verifiedRow(facts, inventory);
-        const status = row?.status?.state;
-        const attention =
-          facts.state === "finished" ? `finished:${facts.identity.processGeneration}` : status === "blocked" || status === "error" || status === "done" ? `${status}:${row?.status_ms ?? facts.identity.processGeneration}` : undefined;
-        const executable = row?.argv?.[0]
-          ?.split(/[/\\]/u)
-          .at(-1)
-          ?.replace(/\.(exe|cmd|bat)$/iu, "");
-        const provider = row?.status?.app || (executable && agentById(executable)?.id);
-        return { ...facts.view, ...(attention && { attention }), ...(provider && { provider }), ...(row?.cwd && { cwd: row.cwd }) };
-      }),
-    );
-    signal?.throwIfAborted();
-    return rows.filter((item) => item !== undefined);
+    const space = this.spaces.remote(input.spaceId, input.spaceRevision);
+    const ids = (layout: SpaceLayout) => [...new Set(layout.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))))];
+    const cached = () => ({ ready: false, terminals: ids(this.cachedLayout(space).layout).map((id) => this.machines.cachedWorkspacePane(id, space.machineId, space.coreId)) });
+    try {
+      const { target } = await this.target(input, signal, false);
+      const { client } = target.binding;
+      const current = targetLayoutDocument.parse(await client.call("doc.get", { name: this.docKey(space) }, signal));
+      if (!current.value) return { ready: true, terminals: [] };
+      const inventory = await this.inventory(client, signal);
+      const rows = await Promise.all(
+        ids(current.value).map(async (id) => {
+          const { pane, terminal } = await this.machines.reviewWorkspacePane(id, target.binding, inventory, signal);
+          const row = terminal ? inventory.get(terminal.address) : undefined;
+          const status = row?.status?.state;
+          const attention = pane.connection === "ended" ? `finished:${terminal?.created_ms ?? ""}` : status === "blocked" || status === "error" || status === "done" ? `${status}:${row?.status_ms ?? terminal?.created_ms ?? ""}` : undefined;
+          const executable = row?.argv?.[0]
+            ?.split(/[/\\]/u)
+            .at(-1)
+            ?.replace(/\.(exe|cmd|bat)$/iu, "");
+          const provider = row?.status?.app || (executable && agentById(executable)?.id);
+          return { ...pane, ...(attention && { attention }), ...(provider && { provider }), ...(terminal?.cwd && { cwd: terminal.cwd }) };
+        }),
+      );
+      signal?.throwIfAborted();
+      return { ready: true, terminals: rows };
+    } catch (failure) {
+      signal?.throwIfAborted();
+      if (failure instanceof HerdrError || (failure instanceof HuhuError && (failure.code === "HERDR_UNAVAILABLE" || failure.code === "VERSION_CONFLICT"))) return cached();
+      throw failure;
+    }
   }
 
   private async selectedEffects(input: CloseRequest, current: WorkspaceView, signal?: AbortSignal) {

@@ -1,7 +1,8 @@
 import { HcObservationOption } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { machineAddInput, machineSelection, machineStatus, machineTerminalId, machineTerminalView } from "../shared/machines.js";
+import { machineAddInput, machineSelection, machineStatus, machineTerminalId, machineTerminalView, machineUpdateState } from "../shared/machines.js";
+import type { HcMachineUpdates } from "./hc-machine-updates.js";
 import type { HcMachines } from "./hc-machines.js";
 import { hostPreparationTimeoutMs } from "./host-runtime-capabilities.js";
 
@@ -81,6 +82,23 @@ export const machineDescriptors = {
     input: machineSelection,
     output: machineStatus,
   }),
+  checkUpdate: defineCapabilityDescriptor({
+    ...mutate,
+    name: "homecli.machines.checkUpdate",
+    title: "检测与更新 HC",
+    description: "核对所选机器和官方稳定版，按当前安装来源更新并重新读取实际版本。",
+    timeoutMs: hostPreparationTimeoutMs,
+    input: z.strictObject({ target: machineSelection.optional() }),
+    output: machineUpdateState,
+  }),
+  updateState: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.machines.updateState",
+    title: "读取 HC 检测进度",
+    description: "读取各机器最新的检测与更新进度。",
+    input: empty,
+    output: z.record(z.string(), machineUpdateState),
+  }),
   maintenance: defineCapabilityDescriptor({
     ...mutate,
     name: "homecli.machines.maintenance",
@@ -123,7 +141,7 @@ export const machineDescriptors = {
   }),
 };
 
-export function registerHcMachines(api: HuhuApi, machines: HcMachines) {
+export function registerHcMachines(api: HuhuApi, machines: HcMachines, updates: HcMachineUpdates) {
   const d = machineDescriptors;
   api.defineCapability(
     bindCapability(d.list, async ({ signal, caller }) => {
@@ -143,6 +161,13 @@ export function registerHcMachines(api: HuhuApi, machines: HcMachines) {
   api.defineCapability(bindCapability(d.inspect, ({ signal }, input) => machines.inspect(input, signal)));
   api.defineCapability(bindCapability(d.add, ({ signal }, input) => machines.add(input.target, input.id, input.interactive, signal)));
   api.defineCapability(bindCapability(d.connect, ({ signal }, input) => machines.connect(input, signal)));
+  api.defineCapability(
+    bindCapability(d.checkUpdate, (_context, { target }) => {
+      api.vault.files.assertWritable();
+      return updates.check(target);
+    }),
+  );
+  api.defineCapability(bindCapability(d.updateState, () => updates.snapshot()));
   api.defineCapability(bindCapability(d.maintenance, ({ signal }, input) => machines.maintain(input.action, input.target, input.id, signal)));
   api.defineCapability(bindCapability(d.change, ({ signal }, input) => machines.change(input.action, input.target, input.action === "rename" ? input.name : undefined, signal)));
   api.defineCapability(bindCapability(d.shell, ({ signal }, input) => machines.shell(input.target, input.cwd, input.id, signal)));

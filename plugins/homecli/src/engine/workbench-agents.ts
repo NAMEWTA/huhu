@@ -188,6 +188,16 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
   const savedReceipts = new Map<string, { spaceId: string; name: string; directory: string | null }>();
   let currentSpaces = new Map<string, DerivedBinding>();
   let previous: { coreId: string; rows: Row[] } | undefined;
+  const retired = new Map<string, "ended" | "invalid">();
+  function retire(row: Row, outcome: "ended" | "invalid") {
+    retired.set(row.agent.id, outcome);
+    assignments.delete(row.agent.id);
+    if (outcome === "invalid" && row.agent.sessionId) machines.revokeTerminal(row.agent.sessionId);
+    for (const oldest of retired.keys()) {
+      if (retired.size <= 256) break;
+      retired.delete(oldest);
+    }
+  }
 
   async function facts(input: z.infer<typeof scope>, signal: AbortSignal): Promise<Row[]> {
     const local = spaces.list().find(({ id }) => id === input.spaceId);
@@ -252,10 +262,13 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
     if (!client || !listing.core) {
       ownership.invalidate();
       const rows = (previous?.rows ?? []).map(({ agent, terminal }) => ({ terminal, agent: { ...agent, offline: true } }));
-      return { rows, snapshot: { coreId: null, agents: rows.map(({ agent }) => agent), spaces: [...currentSpaces.values()].map(({ space }) => space) } };
+      return { rows, snapshot: { coreId: null, agents: rows.map(({ agent }) => agent), spaces: [...currentSpaces.values()].map(({ space }) => space), retired: Object.fromEntries(retired) } };
     }
     const coreId = listing.core.id;
-    if (previous && previous.coreId !== coreId) ownership.invalidate();
+    if (previous && previous.coreId !== coreId) {
+      ownership.invalidate();
+      previous.rows.forEach((row) => retire(row, "invalid"));
+    }
     const { terminals } = await client.call<{ terminals: Facts[] }>("terminal.list", {}, signal);
     // 同一 Core 可同时运行其他 Vault 的受控终端：记录已明确拒绝的进程，构造 Agent 树、派生 Space 及缺失复核时均直接排除。
     const rejected = new Set(terminals.filter((terminal) => terminal.state === "live" && !ownsTerminal(terminal, api.vault.vaultId)).map((terminal) => terminal.address));
@@ -391,10 +404,17 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
       const missing = previous.rows.flatMap((row) => {
         const { agent, terminal } = row;
         const machine = agent.machineId ? machineById.get(agent.machineId) : undefined;
-        if (agent.machineId && !machine) return [];
+        if (agent.machineId && !machine) {
+          retire(row, "invalid");
+          return [];
+        }
         const address = machine ? `${machine.name}/${terminal.address.split("/").at(-1)}` : terminal.address;
         const connected = !machine || machine.state === "connected";
-        if (rejected.has(address) || discovered.has(agent.id) || (connected && live.has(address))) return [];
+        if (discovered.has(agent.id)) return [];
+        if (rejected.has(address) || (connected && live.has(address))) {
+          retire(row, "invalid");
+          return [];
+        }
         return [{ row, address, connected }];
       });
       const retained = await Promise.all(
@@ -403,12 +423,24 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
           try {
             const raw = await client.call<Facts>("terminal.get", { terminal: address }, signal);
             const prior = processBinding({ ...row.terminal, address });
-            if (!prior || raw.state !== "live" || raw.address !== address || !ownsTerminal(raw, api.vault.vaultId)) return undefined;
+            if (!prior || raw.address !== address || !ownsTerminal(raw, api.vault.vaultId) || raw.created_ms !== prior.createdMs || (raw.pid != null && raw.pid !== prior.pid)) {
+              retire(row, "invalid");
+              return undefined;
+            }
+            if (raw.state !== "live") {
+              retire(row, raw.state === "finished" ? "ended" : "invalid");
+              return undefined;
+            }
             const binding = processBinding(raw);
             const unverified = !binding && raw.pid == null && raw.reason !== "spawn_pending" && raw.created_ms === prior.createdMs;
-            return (binding && sameProcess(binding, prior)) || unverified ? row : undefined;
+            if ((binding && sameProcess(binding, prior)) || unverified) return row;
+            retire(row, "invalid");
+            return undefined;
           } catch (error) {
-            if (error instanceof HerdrError && error.kind === "not_found") return undefined;
+            if (error instanceof HerdrError && error.kind === "not_found") {
+              retire(row, "invalid");
+              return undefined;
+            }
             return row;
           }
         }),
@@ -424,11 +456,15 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
     // 终端结束或消失后回收：外部附着记录与已确认目录只为仍在列表中的进程保留。
     machines.pruneAttachments(
       coreId,
-      rows.flatMap(({ terminal }) => processBinding(terminal) ?? []),
+      rows.flatMap(({ agent, terminal }) => {
+        const binding = processBinding(terminal);
+        return binding ? [{ machineId: agent.machineId ?? null, binding }] : [];
+      }),
     );
+    for (const { agent } of rows) retired.delete(agent.id);
     previous = { coreId, rows };
     currentSpaces = derived;
-    return { rows, snapshot: { coreId, agents: rows.map(({ agent }) => agent), spaces: [...derived.values()].map(({ space }) => space) } };
+    return { rows, snapshot: { coreId, agents: rows.map(({ agent }) => agent), spaces: [...derived.values()].map(({ space }) => space), retired: Object.fromEntries(retired) } };
   }
 
   api.defineCapability(bindCapability(workbenchAgentDescriptors.tree, async ({ signal }, input) => (await facts(input, signal)).map(({ agent }) => agent)));

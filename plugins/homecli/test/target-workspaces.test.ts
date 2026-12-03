@@ -384,7 +384,7 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     const row = fake.terminals.get(second.terminal.address)!;
     row.status = { state: "blocked" };
     row.status_ms = 1796024001000;
-    expect(await workspaces.terminals(input)).toEqual(expect.arrayContaining([expect.objectContaining({ ...second.terminal, attention: "blocked:1796024001000" })]));
+    expect((await workspaces.terminals(input)).terminals).toEqual(expect.arrayContaining([expect.objectContaining({ ...second.terminal, connection: "live", attention: "blocked:1796024001000" })]));
     const firstWs = await attach(first.terminal.id);
     const observer = await attach(first.terminal.id, true);
     const proof = firstWs.control();
@@ -464,6 +464,59 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(3);
   } finally {
     for (const socket of sockets) socket.close();
+    await fixture.close();
+  }
+});
+
+test("远端断线保留原布局与地址并撤销旧租约，核对同一代后才重附着", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { box, workspaces, machines, core, fake } = fixture;
+    const input = scope(box);
+    const original = await workspaces.launch({ ...input, baseVersion: 0, provider: "shell", id: requestId(189), target: { kind: "tab" } });
+    const id = original.terminal.id;
+    const bridge = createTerminalBridge({ machines, core, sessions: {} as never });
+    const old = new SocketView();
+    await bridge(id, old as never, { cols: 80, rows: 24, observe: false });
+    const oldProof = old.control();
+    expect(oldProof).toEqual(expect.any(String));
+    const address = original.terminal.address;
+    const machine = fake.machines.get("box")!;
+    machine.state = "unreachable";
+    await machines.list(false);
+    expect(old.readyState).not.toBe(old.OPEN);
+    old.emit("message", Buffer.from("during-offline"), true);
+    expect(await workspaces.layout(input)).toMatchObject({ layout: original.workspace.layout, version: original.workspace.version, writable: false });
+    expect(await workspaces.terminals(input)).toMatchObject({ ready: false, terminals: [{ id, address, connection: "unknown" }] });
+    const runCount = fake.calls.filter(({ method }) => method === "terminal.run").length;
+    await expect(workspaces.launch({ ...input, baseVersion: original.workspace.version, provider: "shell", id: requestId(190), target: { kind: "tab" } })).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+    await expect(workspaces.writeLayout(input, original.workspace.version, original.workspace.layout)).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+    await expect(workspaces.file(input, "readme.txt")).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+    await expect(workspaces.commit(input, ["readme.txt"], "offline", "old")).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+    const target = { id: box.machineId, name: "box" };
+    const connection = machines.connect(target);
+    expect(machines.connect(target)).toBe(connection);
+    expect(await connection).toMatchObject({ state: "connected" });
+    expect(await workspaces.terminals(input)).toMatchObject({ ready: true, terminals: [{ id, address, connection: "live" }] });
+    const fresh = new SocketView();
+    await bridge(id, fresh as never, { cols: 90, rows: 30, observe: false });
+    expect(fresh.control()).toEqual(expect.any(String));
+    expect(fresh.control()).not.toBe(oldProof);
+    old.emit("message", Buffer.from("stale-lease"), true);
+    fresh.emit("message", Buffer.from("verified-input"), true);
+    await expect.poll(() => Buffer.concat(fake.input).toString()).toContain("verified-input");
+    expect(Buffer.concat(fake.input).toString()).not.toMatch(/during-offline|stale-lease/);
+
+    await machines.change("rename", target, "renamed");
+    expect(fresh.readyState).not.toBe(fresh.OPEN);
+    const renamedAddress = address.replace("box/", "renamed/");
+    expect(await workspaces.terminals(input)).toMatchObject({ ready: true, terminals: [{ id, address: renamedAddress, connection: "live" }] });
+    const previous = fake.terminals.get(renamedAddress)!;
+    fake.terminals.set(renamedAddress, { ...previous, created_ms: previous.created_ms + 1, pid: previous.pid + 1, labels: {} });
+    expect(await workspaces.terminals(input)).toMatchObject({ ready: true, terminals: [{ id, address: renamedAddress, connection: "invalid" }] });
+    await expect(bridge(id, new SocketView() as never, { cols: 80, rows: 24, observe: false })).rejects.toBeDefined();
+    expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(runCount);
+  } finally {
     await fixture.close();
   }
 });

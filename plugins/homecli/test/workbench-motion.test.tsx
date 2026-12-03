@@ -9,7 +9,9 @@ import { AssignSessionDialog } from "../src/ui/AssignSessionDialog.js";
 import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js";
 import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
 import { SessionBrowser } from "../src/ui/SessionBrowser.js";
+import { SpaceActionsMenu, type SpaceActions } from "../src/ui/SpaceActionsMenu.js";
 import type { WorkbenchAgent } from "../src/shared/workbench-agents.js";
+import { LiveWorkspaceTerminal } from "../src/ui/LiveWorkspaceTerminal.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
 import { LaunchMenu } from "../src/ui/LaunchMenu.js";
 import { emptyAgentSettings } from "../src/shared/settings.js";
@@ -343,6 +345,48 @@ test("全部会话组合条件、折叠摘要与两种清除操作保留所选�
   expect(listed().sort()).toEqual(["one", "three", "two"]);
 });
 
+test("缺少机器绑定的远端 Space 不会出现本机更新入口", async () => {
+  const noop = () => undefined;
+  const actions: SpaceActions = { select: noop, edit: noop, visibility: noop, closeAllViews: noop, remove: noop, manage: noop, worktree: noop, checkout: noop, session: noop };
+  const render = (machineId: string) => mount(<SpaceActionsMenu space={{ ...space, machineId }} actions={actions} writable canMaintain />);
+  await render("missing-remote");
+  await click(button("开发 的 Space 操作"));
+  const menu = document.querySelector('[role="menu"][aria-label="开发 的 Space 操作"]')!;
+  expect(menu.querySelector('[aria-label="检测与更新"]')).toBeNull();
+  await render("local");
+  expect(menu.querySelector('[aria-label="检测与更新"]')).not.toBeNull();
+});
+
+test("临时附着断线后收掉旧输入，重新连接等待新的控制租约", async () => {
+  const agent: WorkbenchAgent = { id: "original", sessionId: null, parentId: null, address: "box/t3", machineId: "host-box", activity: "running", title: "原 Shell", provider: "shell" };
+  const render = (offline: boolean) =>
+    mount(
+      <LiveWorkspaceTerminal
+        selection={{ agent, owner: space, connection: "same", sessionId: "session", request: "focus", coreId: "core" }}
+        visible
+        endpoint={{ baseUrl: "http://127.0.0.1", vaultId: "fixture" }}
+        ended={false}
+        offline={offline}
+        onClose={() => undefined}
+        onReconnect={() => undefined}
+      />,
+    );
+  await render(false);
+  await act(() => {
+    const terminal = fake.terminalView.mock.lastCall![0];
+    terminal.onConnectionStateChange?.("open");
+    terminal.onTerminalControl?.({ id: "old", canInput: true });
+  });
+  expect(outer.textContent).toContain("已附着 · 可交互输入");
+  await render(true);
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).toBeNull();
+  expect(outer.textContent).toContain("待核对");
+  await render(false);
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).not.toBeNull();
+  expect(outer.textContent).toContain("正在附着");
+  expect(outer.textContent).not.toContain("已附着 · 可交互输入");
+});
+
 test("接回的终端中断后，只在工作台底栏播报一次", async () => {
   fake.desktop = true;
   fake.call.mockImplementation(async (name) => (name === "homecli.sessions.attach" ? { sessionId: "session" } : { ok: true }));
@@ -481,7 +525,11 @@ test.each([false, true])("Space 选择空关联检出后更新标题并提供单
   fake.data.set(remote ? "homecli.layout.get" : "homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: emptyLayout(space.id) });
   fake.data.set(`${prefix}.gitSummary`, { branch: "main", ahead: 0, behind: 0, linked: false });
   fake.data.set(remote ? "homecli.workspaces.worktrees" : "homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [primary, checkout] });
-  fake.call.mockImplementation(async (name) => (name.startsWith("homecli.layout.") ? [] : { spaceId: space.id, spaceRevision: space.revision, worktree: checkout }));
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.layout.terminals") return { ready: true, terminals: [] };
+    if (name.startsWith("homecli.layout.")) return [];
+    return { spaceId: space.id, spaceRevision: space.revision, worktree: checkout };
+  });
   rememberSpaceSelection("fixture", space.id);
   await mount(<HomecliModule section="" onSection={() => {}} />);
   await click(button("展开 开发 项目"));

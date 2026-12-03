@@ -1105,3 +1105,20 @@
     }
   }
 }
+
+@layer modules {
+  .homecli-relay-notice {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 6px 10px;
+  }
+  .homecli-relay-notice > span {
+    flex: 1 1 10rem;
+  }
+  .homecli-relay-notice small {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+}

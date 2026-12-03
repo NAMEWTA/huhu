@@ -562,7 +562,7 @@ test("P04 外部终端交互、租约和代次重连", async () => {
     const before = core.attached.length;
     core.terminals.set(address, { ...live, pid: live.pid + 1, title: "新进程" });
     await reconnect.click();
-    await expect(terminal.getByText("终端已结束，可关闭或保存此目录为 Space。")).toBeVisible();
+    await expect(terminal.getByText("原进程已失效。请从会话列表打开新的进程。")).toBeVisible();
     expect(core.attached).toHaveLength(before);
     expect(core.calls.some(({ method }) => method === "terminal.kill" || method === "terminal.run")).toBe(false);
   } finally {
@@ -1325,6 +1325,143 @@ test("hc04 A15 A18 全部会话组合筛选、分组计数、原终端定位与�
     await expect(bySpace).toBeChecked();
     await expect(row).toHaveCount(5);
     expect(core.calls.some(({ method }) => method === "terminal.run" || method === "terminal.kill")).toBe(false);
+  } finally {
+    await app?.close();
+    await core.close();
+  }
+});
+
+test("hc07 A5 A7 断线保留布局并撤销旧输入，同代重连、改名和地址复用逐一核对", async () => {
+  const core = await startHcTargetWorkspaces();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
+    const space = await desktopCall<Space>(page, "homecli.workspaces.save", { name: "原工作区", machineId: "host-box", directory: "/srv/app" });
+    const scope = { spaceId: space.id, spaceRevision: space.revision };
+    const launched = await desktopCall<{ terminal: { address: string }; workspace: WorkspaceView }>(page, "homecli.workspaces.launch", { ...scope, baseVersion: 0, id: id(), provider: "shell", target: { kind: "tab" } });
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByTestId("homecli-space-item").filter({ hasText: space.name }).click();
+    const workspace = page.getByRole("region", { name: space.name, exact: true });
+    const pane = workspace.getByTestId("workspace-pane");
+    const terminal = pane.getByTestId("terminal-view");
+    await expect(terminal).toHaveAttribute("data-state", "open");
+    const paneId = await pane.getAttribute("data-pane-id");
+    const before = core.attached.length;
+    const machine = core.machines.get("box")!;
+    const terminalAddress = launched.terminal.address;
+    await terminal.locator(".xterm-helper-textarea").focus();
+    machine.state = "unreachable";
+    machine.why = "测试机断线";
+    core.dropRelay("box");
+    await expect(workspace.getByText("显示上次布局，终端状态待核对。", { exact: false })).toBeVisible();
+    await expect(pane).toHaveAttribute("data-pane-id", paneId!);
+    await expect(pane.getByText("待核对", { exact: true }).first()).toBeVisible();
+    await expect(terminal).toHaveCount(0);
+    await expect(workspace.getByRole("button", { name: "新建目标标签" })).toBeDisabled();
+    await page.keyboard.type("discarded-by-offline");
+    await workspace.getByRole("button", { name: "重新连接", exact: true }).click();
+    await expect(terminal).toHaveAttribute("data-state", "open");
+    await expect.poll(() => core.attached.length).toBeGreaterThan(before);
+    await expect.poll(() => core.attached.at(-1)).toBe(terminalAddress);
+    await terminal.locator(".xterm-helper-textarea").focus();
+    await page.keyboard.type("resumed-by-new-lease");
+    await expect.poll(() => Buffer.concat(core.input).toString()).toContain("resumed-by-new-lease");
+    expect(Buffer.concat(core.input).toString()).not.toContain("discarded-by-offline");
+
+    await desktopCall(page, "homecli.machines.change", { action: "rename", target: { id: "host-box", name: "box" }, name: "renamed" });
+    const renamed = terminalAddress.replace("box/", "renamed/");
+    await expect.poll(() => core.attached.at(-1)).toBe(renamed);
+    await expect(pane).toHaveAttribute("data-pane-id", paneId!);
+    machine.state = "unreachable";
+    core.dropRelay("renamed");
+    await expect(terminal).toHaveCount(0);
+    const original = core.terminals.get(renamed)!;
+    core.terminals.set(renamed, { ...original, pid: original.pid + 1, created_ms: original.created_ms + 1, labels: {}, title: "新一代外部 Shell" });
+    const attachCount = core.attached.length;
+    await workspace.getByRole("button", { name: "重新连接", exact: true }).click();
+    await expect(pane.getByText("原进程已失效", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("region", { name: "Agents", exact: true }).getByRole("button", { name: /新一代外部 Shell/ })).toBeVisible();
+    await expect(terminal).toHaveCount(0);
+    expect(core.attached).toHaveLength(attachCount);
+    expect(core.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(1);
+    expect(core.calls.some(({ method }) => method === "terminal.kill")).toBe(false);
+  } finally {
+    await app?.close();
+    await core.close();
+  }
+});
+
+test("hc07 A14 机器管理保持当前行，展示失败原因并重试到已连接", async () => {
+  const core = await startHcTargetWorkspaces();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
+    core.machines.get("box")!.state = "disconnected";
+    core.faults.connectFailure = true;
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "机器管理", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "机器管理" });
+    const row = dialog.locator('[data-machine-id="host-box"]');
+    await row.locator("summary").click();
+    await row.getByRole("button", { name: "连接 box", exact: true }).press("Enter");
+    await expect(row.getByText("目标机连接超时，测试夹具拒绝此次重试", { exact: true })).toBeVisible();
+    await expect(row.locator("details")).toHaveAttribute("open", "");
+    core.faults.connectFailure = false;
+    await row.getByRole("button", { name: "重试连接 box", exact: true }).press("Enter");
+    await expect(row.locator("summary")).toContainText("已连接");
+    await expect(row.locator("details")).toHaveAttribute("open", "");
+    await expect(dialog).toBeVisible();
+    expect(core.calls.filter(({ method }) => method === "machine.connect")).toHaveLength(2);
+    core.machines.get("box")!.state = "needs_login";
+    await expect(row.getByRole("button", { name: "登录", exact: true })).toBeVisible();
+  } finally {
+    await app?.close();
+    await core.close();
+  }
+});
+
+test("hc07 A17 Space 菜单与机器管理共享指定机器的检测结果", async () => {
+  const core = await startHcTargetWorkspaces();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    const observed: unknown[] = [];
+    const states: Record<string, { phase: string; version: string; latest: string }> = {};
+    await page.route("**/api/v1/call", async (route) => {
+      const body = route.request().postDataJSON() as { capability?: string; input?: { target?: { id: string } } } | null;
+      if (body?.capability === "homecli.machines.checkUpdate") {
+        observed.push(body.input);
+        const id = body.input?.target?.id ?? "local";
+        const state = { phase: id === "local" ? "latest" : "updated", version: "0.1.25", latest: "0.1.25" };
+        states[id] = state;
+        return route.fulfill({ json: { ok: true, data: state } });
+      }
+      if (body?.capability === "homecli.machines.updateState") return route.fulfill({ json: { ok: true, data: states } });
+      return route.continue();
+    });
+    await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
+    await desktopCall<Space>(page, "homecli.workspaces.save", { name: "远端更新检查", machineId: "host-box", directory: "/srv/app" });
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByTestId("homecli-space-item").filter({ hasText: "远端更新检查" }).click({ button: "right" });
+    const menu = page.getByRole("menu", { name: "远端更新检查 的 Space 操作" });
+    await menu.getByRole("menuitem", { name: "检测与更新" }).press("Enter");
+    await expect(menu.getByRole("status", { exact: true })).toHaveText("已更新至 HC 0.1.25");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "机器管理", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "机器管理" });
+    const box = dialog.locator('[data-machine-id="host-box"]');
+    await box.locator("summary").click();
+    await expect(box.getByText("已更新至 HC 0.1.25")).toBeVisible();
+    const local = dialog.locator('[data-machine-id="local"]');
+    await local.locator("summary").click();
+    await local.getByRole("button", { name: "检测与更新", exact: true }).press("Enter");
+    await expect(local.getByText("已是最新 · HC 0.1.25")).toBeVisible();
+    expect(observed).toEqual([{ target: { id: "host-box", name: "box" } }, {}]);
   } finally {
     await app?.close();
     await core.close();

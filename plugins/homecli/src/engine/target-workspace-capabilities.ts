@@ -2,7 +2,7 @@ import { errors } from "@huhu/contracts";
 import { gitHistoryRequest, gitHistoryResponse } from "@huhu/ui/git-history";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { machineTerminalId, machineTerminalView } from "../shared/machines.js";
+import { machineTerminalId, machineTerminalView, targetPaneTerminal } from "../shared/machines.js";
 import { SpaceSchema } from "../shared/space.js";
 import { RegisteredSpaceSchema, WorktreeListingSchema, WorktreeLocationSchema } from "./project-worktrees.js";
 import { LaunchArgumentsSchema, LaunchDisplayNameSchema, ManagedLaunchReceiptSchema, SpaceLayoutSchema, WorkspaceTargetSchema, WorkspaceViewSchema } from "../shared/workspace-layout.js";
@@ -103,7 +103,7 @@ export const targetWorkspaceDescriptors = {
     title: "读取目标分栏状态",
     description: "核对布局内终端和需要处理的状态。",
     input: selection,
-    output: z.array(machineTerminalView.extend({ attention: z.string().optional(), provider: z.string().optional(), cwd: z.string().optional() })),
+    output: z.strictObject({ ready: z.boolean(), terminals: z.array(targetPaneTerminal) }),
   }),
   paneAction: defineCapabilityDescriptor({
     ...write,

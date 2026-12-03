@@ -33,6 +33,7 @@ export const LiveTerminalsSchema = z.strictObject({
   coreId: z.string().nullable(),
   spaces: z.array(DerivedSpaceSchema),
   agents: z.array(WorkbenchAgentSchema),
+  retired: z.record(z.string(), z.enum(["ended", "invalid"])).optional(),
 });
 export type LiveTerminals = z.infer<typeof LiveTerminalsSchema>;
 

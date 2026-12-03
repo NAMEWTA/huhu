@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { activityLabels, agentActivity, agentBranches, type AgentBranch, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import { HcUpdateControl } from "./HcUpdateControl.js";
 import { machineStateLabel } from "./HcMachinesDialog.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
 import { useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
@@ -112,6 +113,7 @@ function SpaceRow({
           machine={machine}
           branch={desktop ? branch : undefined}
           writable={writable}
+          canMaintain={desktop && writable}
           actions={actions}
           row={(bindings) => (
             <button
@@ -166,7 +168,7 @@ function MachineHelp({ machine, desktop, onTerminal, onChanged }: { machine: Mac
   const needsUpdate = machine.state === "needs_update" || machine.state === "incompatible" || machine.state === "hc_missing";
   const verb = needsUpdate ? "update" : "login";
   const command = `hc machine ${verb} ${machine.name}`;
-  async function act(action: "retry" | "copy" | "update" | "login") {
+  async function act(action: "retry" | "copy" | "login") {
     setPending(true);
     setFeedback(undefined);
     try {
@@ -196,9 +198,13 @@ function MachineHelp({ machine, desktop, onTerminal, onChanged }: { machine: Mac
         </Button>
         {desktop && (
           <>
-            <Button disabled={pending} onClick={() => void act(verb)}>
-              {needsUpdate ? "更新 hc" : "在终端中登录"}
-            </Button>
+            {needsUpdate ? (
+              <HcUpdateControl machine={machine} onChanged={onChanged} />
+            ) : (
+              <Button disabled={pending} onClick={() => void act("login")}>
+                在终端中登录
+              </Button>
+            )}
             <Button disabled={pending} onClick={() => void act("retry")}>
               立即重试
             </Button>
@@ -326,7 +332,7 @@ export function WorkbenchSpaces({
               </header>
               {open ? (
                 <>
-                  {machine && !connected ? <MachineHelp machine={machine} desktop={desktop} onTerminal={onMachineTerminal} onChanged={onChanged} /> : null}
+                  {machine && !connected ? <MachineHelp machine={machine} desktop={desktop && !readOnly} onTerminal={onMachineTerminal} onChanged={onChanged} /> : null}
                   <ul className="homecli-space-group">
                     {entries.map((row) => (
                       <SpaceRow

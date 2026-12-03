@@ -64,6 +64,7 @@ import { TargetWorkspaces } from "./target-workspaces.js";
 import { registerTargetWorkspaces } from "./target-workspace-capabilities.js";
 import { registerHostRuntime } from "./host-runtime-capabilities.js";
 import { HcMachines } from "./hc-machines.js";
+import { HcMachineUpdates } from "./hc-machine-updates.js";
 import { registerHcMachines } from "./machine-capabilities.js";
 
 export { agentToolDescriptors } from "./capabilities.js";
@@ -174,7 +175,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     signal: lifetime.signal,
     readOnly: api.vault.files.readOnly,
   });
-  registerHcMachines(api, machines);
+  registerHcMachines(api, machines, new HcMachineUpdates(core, runtime, machines, lifetime.signal));
   registerHostRuntime(api, runtime, core);
   const targetWorkspaces = new TargetWorkspaces(core, machines, spaces, api.vault.files, vaultId, (id) => readWorkspacePackage(api.vault.files)?.[id]);
   ctx.effect(() => () => {

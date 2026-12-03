@@ -4,6 +4,7 @@ import { useRef, useState, type CSSProperties, type MouseEvent, type KeyboardEve
 import type { Space } from "../shared/space.js";
 import type { WorkbenchAgent } from "../shared/workbench-agents.js";
 import type { Worktree } from "../engine/project-worktrees.js";
+import { HcUpdateControl } from "./HcUpdateControl.js";
 import type { MachineStatus } from "../shared/machines.js";
 
 export function SpaceMark({ slot, open = false }: { slot: number; open?: boolean }) {
@@ -37,6 +38,7 @@ export function SpaceActionsMenu({
   space,
   machine,
   writable,
+  canMaintain,
   branch,
   closeable,
   actions,
@@ -45,6 +47,7 @@ export function SpaceActionsMenu({
   space: Space;
   machine?: MachineStatus | undefined;
   writable: boolean;
+  canMaintain?: boolean;
   branch?: string | undefined;
   closeable?: boolean | undefined;
   actions: SpaceActions;
@@ -173,6 +176,7 @@ export function SpaceActionsMenu({
             </span>
             <ChevronRight aria-hidden size={14} />
           </Button>
+          {canMaintain && (space.machineId === "local" || machine?.id === space.machineId) && <HcUpdateControl machine={space.machineId === "local" ? undefined : machine} menu />}
           <hr />
           <Button role="menuitem" tabIndex={-1} icon={Trash2} variant="ghost" className="homecli-space-menu-delete" disabled={!actionable} title={reason} onClick={() => run(() => actions.remove(space, invoker.current))}>
             删除 Space 配置…
