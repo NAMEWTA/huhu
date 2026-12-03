@@ -1,6 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { FolderOpen, Plus } from "lucide-react";
-import { Button, Dialog, EmptyState, Field, IconButton, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
+import { Button, Dialog, EmptyState, Field, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
 import { CapabilityError, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
 import type { MachineTerminalView, TargetPaneTerminal } from "../shared/machines.js";
 import { leaves, movePane, replacePane, sessionPlacement, type ManagedLaunchReceipt, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
@@ -48,8 +48,9 @@ export function TargetWorkspaceCanvas({
   spaceName,
   rootDirectory,
   worktrees,
-  preferredTemplate,
-  clearPreferredTemplate,
+  requestedLaunch,
+  clearRequestedLaunch,
+  launchButton,
   recoveries,
   onRecovery,
   connected,
@@ -61,7 +62,7 @@ export function TargetWorkspaceCanvas({
   checkoutUnavailable,
   checkoutLanding,
   onOpenLink,
-  toolbar,
+  onLaunchReadiness,
   activeSessions,
   activities,
 }: {
@@ -77,8 +78,9 @@ export function TargetWorkspaceCanvas({
   spaceName: string;
   rootDirectory: string;
   worktrees?: readonly Worktree[] | undefined;
-  preferredTemplate?: { name: string } | undefined;
-  clearPreferredTemplate(): void;
+  requestedLaunch?: { name?: string } | undefined;
+  clearRequestedLaunch(): void;
+  launchButton: RefObject<HTMLButtonElement | null>;
   recoveries: TargetLaunchRequest[];
   onRecovery(input: TargetLaunchRequest, keep: boolean): void;
   connected: boolean;
@@ -90,7 +92,7 @@ export function TargetWorkspaceCanvas({
   checkoutLanding?: Worktree | undefined;
   requestedSession?: { id: string; request: string } | undefined;
   onOpenLink?(link: string): void;
-  toolbar?: ReactNode;
+  onLaunchReadiness(spaceId: string | undefined): void;
   activeSessions?: { count: number; open(): void };
   activities?: ReadonlyMap<string, Activity>;
 }) {
@@ -164,6 +166,11 @@ export function TargetWorkspaceCanvas({
   }
   const verified = connectionKey !== null && verifiedKey === connectionKey;
   const editable = view.writable && verified && !busy && !closing;
+  const canLaunch = editable && !checkoutUnavailable;
+  useLayoutEffect(() => {
+    onLaunchReadiness(canLaunch ? spaceId : undefined);
+    return () => onLaunchReadiness(undefined);
+  }, [canLaunch, spaceId, onLaunchReadiness]);
   const version = view.version;
   const sessions: WorkspaceSession[] = [...new Set(view.layout.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))))]
     .map((id) => terminals[id] ?? { id, label: "原终端", address: "", machineId: null, connection: "unknown" as const })
@@ -309,10 +316,11 @@ export function TargetWorkspaceCanvas({
   }
 
   useEffect(() => {
-    if (!preferredTemplate || !editable) return;
-    chooseLaunch({ kind: "tab" }, null, preferredTemplate.name);
-    clearPreferredTemplate();
-  }, [preferredTemplate, editable]);
+    if (!requestedLaunch || !canLaunch) return;
+    if (!requestedLaunch.name) setParkPreview(undefined);
+    chooseLaunch({ kind: "tab" }, requestedLaunch.name ? null : launchButton.current, requestedLaunch.name);
+    clearRequestedLaunch();
+  }, [requestedLaunch, canLaunch]);
 
   function submit({ provider, target, checkoutRoot, options: { name, template, ...options } }: LaunchFormSelection) {
     if (!launcher || busy) return;
@@ -380,7 +388,7 @@ export function TargetWorkspaceCanvas({
   async function applyClose(input: CloseRequest, terminate: boolean, confirmation?: string) {
     const { results, ...saved } = await engine.call<WorkspaceCloseResult>("homecli.layout.close", { ...input, terminate, ...(confirmation && { confirmation }) }, { write: true });
     onView(saved);
-    onNotice(terminate ? describeCloseResults(results) || "已收起视图，保留受保护的终端。" : "已收起视图，原终端可从 Agents 接回。");
+    onNotice(terminate ? describeCloseResults(results) || "已收起视图，保留受保护的终端。" : "已收起视图，原终端可从「全部会话」接回。");
   }
 
   function requestClose(selection: CloseSelection, from?: HTMLElement | null) {
@@ -456,6 +464,7 @@ export function TargetWorkspaceCanvas({
         ))}
       <div
         className="homecli-tabs"
+        hidden={!tabs.some(({ pane }) => hasPane(pane)) && !settledTabs.some((id) => view.layout.tabs.some((item) => item.id === id))}
         onContextMenuCapture={(event) => {
           trigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
         }}
@@ -520,17 +529,6 @@ export function TargetWorkspaceCanvas({
                   }
                 </WorkbenchMenu>
               )}
-              <IconButton
-                icon={Plus}
-                label="新建目标标签"
-                className="homecli-chrome-button"
-                disabled={!editable || checkoutUnavailable}
-                onClick={(event) => {
-                  setParkPreview(undefined);
-                  chooseLaunch({ kind: "tab" }, event.currentTarget);
-                }}
-              />
-              {toolbar}
             </>
           }
         />

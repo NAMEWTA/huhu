@@ -833,7 +833,7 @@ async function showAgent(page: Page) {
 }
 
 function newTerminalButton(page: Page) {
-  return page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true });
+  return page.getByRole("button", { name: "新建会话", exact: true });
 }
 
 async function launchWorkspacePane(page: Page, launch: Locator) {
@@ -1222,8 +1222,7 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
       const panes = page.getByTestId("workspace-pane");
       const top = page.getByTestId("homecli-workspace-tabstrip");
       const items = top.getByRole("tab");
-      const spaces = page.getByRole("region", { name: "Spaces", exact: true }).getByRole("region", { name: "本机", exact: true });
-      const agents = page.getByRole("region", { name: "Agents", exact: true });
+      const spaces = page.getByRole("region", { name: "机器与 Space", exact: true }).getByRole("region", { name: "本机", exact: true });
       if (name === "electron") {
         const start = async () => {
           await newTerminalButton(page).click();
@@ -1263,7 +1262,6 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
       expect(new Set(groups.map(({ tab }) => tab)).size).toBe(2);
       const bySession = (id: string) => page.locator(`[data-session-id="${id}"]`);
       const verify = async ({ spaceId, sessions, tab }: (typeof groups)[number]) => {
-        // The invited Web page lists the Agents of its current Space.
         const space = spaces.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`));
         await space.click();
         await expect(space).toHaveAttribute("aria-pressed", "true");
@@ -1271,7 +1269,7 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
         await expect(items).toHaveAttribute("data-strip-tab", tab);
         await expect(panes).toHaveCount(2);
         for (const { id } of sessions) {
-          const treeItem = agents.getByTestId("space-session").and(bySession(id));
+          const treeItem = spaces.getByTestId("space-session").and(bySession(id));
           const pane = panes.and(bySession(id));
           await treeItem.click();
           await expect(treeItem).toHaveAttribute("aria-current", "true");
@@ -1282,8 +1280,8 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
         }
       };
       for (const group of [...groups, ...groups]) await verify(group);
-      await spaces.getByRole("button", { name: "收起 本机", exact: true }).click();
-      await expect(spaces.getByRole("button", { name: "展开 本机", exact: true })).toHaveAttribute("aria-expanded", "false");
+      await spaces.getByRole("button", { name: "本机", exact: true }).click();
+      await expect(spaces.getByRole("button", { name: "本机", exact: true })).toHaveAttribute("aria-expanded", "false");
       await expect(spaces.getByTestId("homecli-space-item")).toHaveCount(0);
       await expect(items).toHaveCount(1);
       await page.reload();

@@ -269,7 +269,7 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
     });
   });
   await openAgent(page);
-  await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+  await page.getByRole("button", { name: "新建会话", exact: true }).click();
   await page.getByTestId("launch-shell").click();
   await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
   await expect.poll(() => desktopControlId).toMatch(/^[\da-f-]{36}$/i);

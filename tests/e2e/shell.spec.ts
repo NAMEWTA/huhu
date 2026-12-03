@@ -582,7 +582,7 @@ test("ACC-AG-08：有运行中的会话，退出 HUHU 再打开同一 Vault，�
     let page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli" }).first().click();
-    await page.getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     await expectHomecliCoreConnected(page);
@@ -1326,7 +1326,7 @@ test("ACC-AG-04 homecli：在 Space 里启动 shell，经 xterm 输入并看到�
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli" }).first().click();
-    await page.getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     await expectHomecliCoreConnected(page);
@@ -2611,7 +2611,7 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
       await page.getByTestId("space-save").click();
       await expect(page.getByTestId("homecli-space-item").filter({ hasText: name })).toHaveAttribute("aria-pressed", "true");
     };
-    const trigger = page.getByRole("button", { name: "Files", exact: true });
+    const trigger = page.getByRole("tab", { name: "文件", exact: true });
     const files = page.getByRole("complementary", { name: "工作区文件", exact: true });
     const verify = async (directory: string, contents: string) => {
       await expect(files.getByText(realpathSync(directory), { exact: true })).toBeVisible();
@@ -2682,8 +2682,8 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
       await pane.getByRole("button", { name: "分栏更多操作" }).click();
       await start(page.getByTestId(`workspace-split-${direction}`), count);
     };
-    // 空 Space 不预建空分栏：第一个终端从标签栏的「新终端」创建。
-    const newTerminal = page.getByRole("button", { name: "新终端", exact: true });
+    // 空 Space 不预建空分栏：第一个终端从页头的「新建会话」创建。
+    const newTerminal = page.getByRole("button", { name: "新建会话", exact: true });
     await start(newTerminal, 1);
     const firstId = (await panes.first().getAttribute("data-pane-id"))!;
     const first = page.locator(`[data-pane-id="${firstId}"]`);
@@ -2795,13 +2795,13 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
       await trigger.click();
       await page.getByTestId("launch-shell").click();
     };
-    await shell(page.getByRole("button", { name: "新终端", exact: true })); // 空 Space 没有预建分栏
+    await shell(page.getByRole("button", { name: "新建会话", exact: true })); // 空 Space 没有预建分栏
     await expect(panes.first().getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
     const sourceId = (await panes.first().getAttribute("data-pane-id"))!;
     const source = page.locator(`[data-pane-id="${sourceId}"]`);
     await shell(source.getByTestId("workspace-split-right"));
     await expect(panes).toHaveCount(2);
-    await shell(page.getByRole("button", { name: "新终端", exact: true }));
+    await shell(page.getByRole("button", { name: "新建会话", exact: true }));
     await expect(tabs).toHaveCount(2);
     const order = await tabs.evaluateAll((items) => items.map((item) => item.getAttribute("data-strip-tab")));
     const other = page.locator(`[data-strip-tab="${order[1]}"]`);
@@ -2862,7 +2862,7 @@ test("homecli 关窗等分栏保存回执，再打开看到已提交布局", asy
       return route.fulfill({ response: result });
     });
     await page.getByRole("button", { name: "homecli" }).first().click();
-    await page.getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
     await page.getByTestId("workspace-pane-close").click();
@@ -2912,7 +2912,7 @@ test("homecli 的启动响应丢失后，用原请求找回原终端及目标分
     await page.getByRole("button", { name: "homecli" }).first().click();
     const pane = page.getByTestId("workspace-pane");
     // 空 Space 没有预建分栏：从标签栏发起启动，之后用原请求找回的终端必须落在丢失响应里的那个目标分栏。
-    await page.getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("workspace-launch-recovery")).toContainText("启动结果待核对。可使用原请求找回终端。", { timeout: 20_000 });
     await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
@@ -2937,7 +2937,7 @@ test("homecli：shell 里 exit 之后，会话标记为已结束（带退出码�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli" }).first().click();
     for (let i = 0; i < 2; i++) {
-      await page.getByRole("button", { name: "新终端", exact: true }).click();
+      await page.getByRole("button", { name: "新建会话", exact: true }).click();
       await page.getByTestId("launch-shell").click();
       await expect(page.getByTestId("workspace-tab")).toHaveCount(i + 1, { timeout: 15_000 });
       await expectHomecliCoreConnected(page);
@@ -2976,7 +2976,7 @@ test("homecli 变更审查（ACC-AG-10）：显示工作树差异，在行上加
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli" }).first().click();
-    await page.getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     await expectHomecliCoreConnected(page);

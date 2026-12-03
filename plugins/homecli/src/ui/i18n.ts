@@ -1,11 +1,9 @@
 export const t = {
   title: "homecli",
-  spaces: "Spaces",
-  newTerminal: "新终端",
   launch: "启动终端",
   noProviders: "此主机未检测到支持的 CLI",
   sessions: "会话",
-  noSessions: "还没有会话，点「新终端」开始",
+  noSessions: "还没有会话，点「新建会话」开始",
   kill: "结束",
   interrupt: "中断当前命令",
   coreStatus: "Herdr Core",

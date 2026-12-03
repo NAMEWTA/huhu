@@ -174,19 +174,19 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
       await page.getByLabel("Space 名称", { exact: true }).fill(name);
       await page.getByLabel("工作目录", { exact: true }).fill("/srv/app");
       await page.getByTestId("space-save").click();
-      const workspace = workbench.getByRole("region", { name, exact: true }).filter({ has: page.getByRole("button", { name: "Files", exact: true }) });
-      await workspace.getByRole("button", { name: "新建目标标签" }).click();
+      const workspace = workbench.getByRole("region", { name, exact: true }).filter({ has: page.getByRole("tab", { name: "文件", exact: true }) });
+      await workspace.getByRole("button", { name: "新建会话" }).click();
       await expect(page.getByTestId("launch-agent").and(page.locator(`[data-agent="${name === "box" ? "codex" : "claude"}"]`))).toBeEnabled();
       await page.getByTestId("launch-shell").click();
-      await expect(workspace.getByRole("tabpanel")).toContainText(`${name}/t3`);
-      await workspace.getByRole("button", { name: "Files", exact: true }).click();
+      await expect(workspace.getByRole("region", { name: "目标终端画布" }).getByRole("tabpanel")).toContainText(`${name}/t3`);
+      await workspace.getByRole("tab", { name: "文件", exact: true }).click();
       const files = page.getByRole("complementary", { name: "工作区文件" });
       await files.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
       await expect(files.getByLabel("所选文件")).toContainText(`host-${name} content`);
       await files.getByRole("button", { name: "关闭 工作区文件" }).click();
     }
     await workbench.getByTestId("homecli-space-item").filter({ hasText: "box" }).click();
-    await workbench.getByRole("button", { name: "Changes", exact: true }).click();
+    await workbench.getByRole("tab", { name: "变更", exact: true }).click();
     const changes = page.getByRole("complementary", { name: "工作区变更" });
     await changes.getByLabel("提交说明").fill("selected target only");
     await changes.getByRole("button", { name: "提交…" }).click();
@@ -244,7 +244,7 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
       await expect(actions).toBeVisible();
       await expect(actions.getByRole("menuitem", { name: "新建 Git 工作树…" })).toHaveCount(0);
       await page.keyboard.press("Escape");
-      if (name === "box") await workbench.getByRole("button", { name: "历史", exact: true }).click();
+      if (name === "box") await workbench.getByRole("tab", { name: "历史", exact: true }).click();
       const history = workbench.getByRole("region", { name: "目标机会话历史" });
       await expect(history.getByRole("tablist", { name: "历史提供方" }).getByRole("tab")).toHaveText(["全部", "Claude Code", "Codex", "Pi", "Antigravity (agy)"]);
       const row = history.getByTestId("history-item").filter({ hasText: `host-${name} 原句` });
@@ -338,7 +338,7 @@ test("homecli 添加机器遇到需要登录或首次指纹时可在可见终端
   }
 });
 
-test("#19 09 工作台在同路径双机查看文件，从 Agents 与搜索定位原终端", async () => {
+test("#19 09 工作台在同路径双机查看文件，从 Space 树与搜索定位原终端", async () => {
   const core = await startHcTargetWorkspaces();
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
@@ -363,12 +363,12 @@ test("#19 09 工作台在同路径双机查看文件，从 Agents 与搜索定�
         .getByTestId("homecli-space-item")
         .filter({ hasText: `项目 ${name}` })
         .click();
-      await page.getByRole("button", { name: "Files", exact: true }).click();
+      await page.getByRole("tab", { name: "文件", exact: true }).click();
       const files = page.getByRole("complementary", { name: "工作区文件", exact: true });
       await files.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
       await expect(files.getByLabel("所选文件")).toContainText(`host-${name} content`);
       await files.getByRole("button", { name: "关闭 工作区文件" }).click();
-      const agents = page.getByRole("region", { name: "Agents", exact: true });
+      const agents = page.getByRole("region", { name: "机器与 Space", exact: true }).getByRole("region", { name, exact: true });
       await expect(agents.getByRole("button").and(page.locator(`[title="同名 Agent · ${name}/t3"]`))).toHaveAttribute("title", new RegExp(`${name}/t3`));
       await agents
         .getByRole("button")
@@ -387,9 +387,9 @@ test("#19 09 工作台在同路径双机查看文件，从 Agents 与搜索定�
     }
     await page.setViewportSize({ width: 800, height: 600 });
     const active = page.getByRole("region", { name: "项目 lab", exact: true });
-    await active.getByRole("button", { name: "Files", exact: true }).click();
+    await active.getByRole("tab", { name: "文件", exact: true }).click();
     await page.getByRole("button", { name: "关闭 工作区文件" }).click();
-    await expect(active.getByRole("tabpanel").getByRole("application")).toBeVisible();
+    await expect(active.getByRole("region", { name: "目标终端画布" }).getByRole("tabpanel").getByRole("application")).toBeVisible();
   } finally {
     try {
       await app?.close();
@@ -417,15 +417,12 @@ test("P04 接入宿主模式的测试端点，关闭视图和窗口保留共享 
     core.terminals.set("t5", { ...live, address: "t5", title: "结束的 Codex", state: "finished", finished_ms: live.created_ms + 500, exit_code: 0, argv: ["codex"] });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     const workbench = page.getByTestId("homecli-module");
-    const agents = workbench.getByRole("region", { name: "Agents", exact: true });
-    await expect(workbench.getByRole("region", { name: "Spaces", exact: true }).getByRole("button", { name: "ubuntu26", exact: true })).toBeVisible();
-    await expect(agents.getByRole("button", { name: /外部 Pi/ })).toBeVisible();
-    await expect(agents.getByText("结束的 Codex")).toHaveCount(0);
-    await expect(agents.getByRole("button", { name: "按优先级" })).toHaveCount(0);
-    await agents.getByRole("button", { name: "会话历史与排序" }).click();
-    await expect(page.getByRole("button", { name: "按 Space 分组", exact: true })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await agents.getByRole("button", { name: /外部 Pi/ }).click();
+    const host = workbench.getByRole("region", { name: "机器与 Space", exact: true }).getByRole("region", { name: "ubuntu26", exact: true });
+    await expect(host.getByRole("button", { name: "ubuntu26", exact: true })).toBeVisible();
+    await host.getByRole("button", { name: /未归类/ }).click();
+    const inbox = workbench.getByRole("region", { name: "ubuntu26 / 未归类", exact: true });
+    await expect(inbox.getByText("结束的 Codex")).toHaveCount(0);
+    await inbox.getByRole("button", { name: /外部 Pi/ }).click();
     await expect(workbench.getByTestId("homecli-live-terminal")).toContainText("ubuntu26/t23z");
     await expect.poll(() => core.attached.at(-1)).toBe("ubuntu26/t23z");
     await workbench.getByRole("button", { name: "关闭视图（仅断开附着）" }).click();
@@ -507,15 +504,18 @@ test("P04 外部终端交互、租约和代次重连", async () => {
     core.terminals.set(address, live);
     core.terminals.set("t8", { ...live, address: "t8", title: "本机终端", cwd: app.vault });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
-    const agents = page.getByRole("region", { name: "Agents", exact: true });
+    const openSession = async (title: RegExp) => {
+      await page.getByRole("button", { name: "全部会话", exact: true }).click();
+      await page.getByRole("region", { name: "全部会话", exact: true }).getByRole("button", { name: title }).click();
+    };
     const terminal = page.getByTestId("homecli-live-terminal");
-    await agents.getByRole("button", { name: /本机终端/ }).click();
+    await openSession(/本机终端/);
     await expect(terminal).toContainText("t8");
     await expect(page.getByText("已附着 · 可交互输入", { exact: true })).toBeVisible();
     await page.keyboard.type("local-echo");
     await expect.poll(() => Buffer.concat(core.input).toString()).toContain("local-echo");
 
-    await agents.getByRole("button", { name: /原终端/ }).click();
+    await openSession(/原终端/);
     await expect(terminal).toContainText(address);
     await expect(page.getByText("已附着 · 可交互输入", { exact: true })).toBeVisible();
     await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
@@ -549,7 +549,7 @@ test("P04 外部终端交互、租约和代次重连", async () => {
     expect(Buffer.concat(core.input).toString()).not.toContain("blocked-observer");
     expect(core.terminals.get(address)?.state).toBe("live");
 
-    await agents.getByRole("button", { name: /原终端/ }).click();
+    await openSession(/原终端/);
     await expect(page.getByText("已附着 · 可交互输入", { exact: true })).toBeVisible();
     core.dropRelay("box");
     const reconnect = terminal.getByRole("button", { name: "重新附着" });
@@ -584,13 +584,14 @@ test("homecli Codex 启动菜单在 1280 和 1440 宽度保留完整顶栏和原
     await workbench.getByTestId("homecli-space-item").filter({ hasText: "启动器 Space" }).click();
     for (const width of [1280, 1440]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const name of ["新建目标标签", "Files", "Changes", "历史"]) {
-        const button = workbench.getByRole("button", { name, exact: true });
-        await expect(button).toBeVisible();
-        const bounds = await button.boundingBox();
+      const launch = workbench.getByRole("button", { name: "新建会话", exact: true });
+      const tools = workbench.getByRole("tablist", { name: "Space 工具" });
+      for (const control of [launch, ...["终端", "文件", "变更", "历史"].map((name) => tools.getByRole("tab", { name, exact: true }))]) {
+        await expect(control).toBeVisible();
+        const bounds = await control.boundingBox();
         expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
       }
-      await workbench.getByRole("button", { name: "新建目标标签" }).click();
+      await workbench.getByRole("button", { name: "新建会话" }).click();
       const launcher = page.getByRole("dialog", { name: "新建会话" });
       await launcher.getByRole("radio", { name: "Codex", exact: true }).check();
       const search = page.getByTestId("launch-menu-search");
@@ -604,7 +605,7 @@ test("homecli Codex 启动菜单在 1280 和 1440 宽度保留完整顶栏和原
       await expect(search).toBeFocused();
       await search.press("Escape");
       await expect(launcher).toBeHidden();
-      await expect(workbench.getByRole("button", { name: "新建目标标签" })).toBeFocused();
+      await expect(workbench.getByRole("button", { name: "新建会话" })).toBeFocused();
     }
   } finally {
     await app?.close();
@@ -659,7 +660,8 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     const local = await desktopCall<Space[]>(page, "homecli.workspaces.local.list", {});
     expect(local.find(({ root }) => root === project)).toMatchObject({ root: box.root, name: "本机项目" });
     let heading = module.locator(".homecli-space-heading");
-    await expect(heading).toContainText(`lab · ${project}`);
+    await expect(heading.locator(".homecli-space-crumb")).toContainText("lab");
+    await expect(heading.locator("code")).toHaveText(project);
     await app.app.close();
     app = await launch(core.endpoint, vault);
     page = app.page;
@@ -667,7 +669,8 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     module = page.getByTestId("homecli-module");
     form = page.getByTestId("space-dialog");
     heading = module.locator(".homecli-space-heading");
-    await expect(heading).toContainText(`lab · ${project}`);
+    await expect(heading.locator(".homecli-space-crumb")).toContainText("lab");
+    await expect(heading.locator("code")).toHaveText(project);
     await expect(heading.locator("[data-color-slot]")).toHaveAttribute("data-color-slot", String(lab.colorSlot));
     expect(await desktopCall<Space[]>(page, "homecli.workspaces.list", {})).toEqual(saved);
     expect(core.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(runsBefore);
@@ -764,7 +767,7 @@ test("hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都�
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     await module.getByRole("region", { name: "本机", exact: true }).getByTestId("homecli-space-item").filter({ hasText: "同名" }).click();
-    await module.getByRole("button", { name: "新终端", exact: true }).click();
+    await module.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     const localPane = module.getByTestId("workspace-pane").first();
     await expect(localPane).toBeVisible();
@@ -853,7 +856,8 @@ test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Sp
     await save("box", "App", "/srv/box-review");
     const heading = module.locator(".homecli-space-heading");
     await expect(heading.getByRole("heading", { name: "App", exact: true })).toBeVisible();
-    await expect(heading.getByText("box · /srv/box-review · feat/review", { exact: true })).toBeVisible();
+    await expect(heading.locator("code")).toHaveText("/srv/box-review");
+    await expect(heading.getByText("feat/review", { exact: true })).toBeVisible();
     await save("box", "重复 App", "/srv/app");
     await save("box", "Atlas", "/srv/atlas");
     await save("lab", "App", "/srv/box-review");
@@ -869,7 +873,8 @@ test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Sp
     await expect(atlasReview).toContainText("feat/review");
     await atlasReview.click();
     await expect(heading.getByRole("heading", { name: "Atlas", exact: true })).toBeVisible();
-    await expect(heading.getByText("box · /srv/atlas-review · feat/review", { exact: true })).toBeVisible();
+    await expect(heading.locator("code")).toHaveText("/srv/atlas-review");
+    await expect(heading.getByText("feat/review", { exact: true })).toBeVisible();
     const start = module.getByRole("button", { name: "在此工作树启动", exact: true });
     await expect(start).toHaveCount(1);
     await expect(start).toBeEnabled();
@@ -908,10 +913,10 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     const module = page.getByTestId("homecli-module");
     const region = module.getByRole("region", { name: "box", exact: true });
     await region.getByTestId("homecli-space-item").click();
-    await module.getByRole("button", { name: "新建目标标签", exact: true }).click();
+    await module.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect.poll(() => core.terminals.get("box/t3")?.cwd).toBe("/srv/app");
-    await module.getByRole("button", { name: "Files", exact: true }).click();
+    await module.getByRole("tab", { name: "文件", exact: true }).click();
     const files = page.getByRole("complementary", { name: "工作区文件" });
     const tree = files.getByRole("tree", { name: "目录内容" });
     // End mounts the last rows. Keep navigation and activation on the keyboard while scrolling settles.
@@ -951,7 +956,8 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await tools.getByLabel("新分支").fill("feat/review");
     await tools.getByLabel("目标绝对目录").fill("/srv/review");
     await tools.getByRole("button", { name: "建立 worktree" }).click();
-    await expect(module.locator(".homecli-space-heading").getByText("box · /srv/review · feat/review", { exact: true })).toBeVisible();
+    await expect(module.locator(".homecli-space-heading code")).toHaveText("/srv/review");
+    await expect(module.locator(".homecli-space-heading").getByText("feat/review", { exact: true })).toBeVisible();
     await expect(region.getByTestId("homecli-space-item")).toHaveCount(1);
     expect(core.terminals.size).toBe(1);
     core.write("host-box", "review/readme.txt", "review only");
@@ -1022,10 +1028,11 @@ test("hc02 本机关联工作树添加后只保存主 Space，分离 HEAD 可直
     await expect(creation).toBeHidden();
     const heading = module.locator(".homecli-space-heading");
     await expect(heading.getByRole("heading", { name: "本机项目", exact: true })).toBeVisible();
-    await expect(heading.getByText(`本机 · ${linked} · 分离 HEAD · ${shortHead}`, { exact: true })).toBeVisible();
+    await expect(heading.locator("code")).toHaveText(linked);
+    await expect(heading.getByText(`分离 HEAD · ${shortHead}`, { exact: true })).toBeVisible();
     await sidebar.getByRole("button", { name: "展开 本机项目 项目", exact: true }).click();
     await expect(sidebar.getByRole("button", { name: new RegExp(`分离 HEAD · ${shortHead}`) })).toHaveAttribute("aria-pressed", "true");
-    await module.getByRole("button", { name: "Files", exact: true }).click();
+    await module.getByRole("tab", { name: "文件", exact: true }).click();
     const files = page.getByRole("complementary", { name: "工作区文件" });
     await files.getByRole("treeitem", { name: "README.md", exact: true }).click();
     await expect(files.getByLabel("所选文件")).toContainText("detached checkout");
@@ -1367,7 +1374,7 @@ test("hc07 A5 A7 断线保留布局并撤销旧输入，同代重连、改名和
     await expect(pane).toHaveAttribute("data-pane-id", paneId!);
     await expect(pane.getByText("待核对", { exact: true }).first()).toBeVisible();
     await expect(terminal).toHaveCount(0);
-    await expect(workspace.getByRole("button", { name: "新建目标标签" })).toBeDisabled();
+    await expect(workspace.getByRole("button", { name: "新建会话" })).toBeDisabled();
     await page.keyboard.type("discarded-by-offline");
     await workspace.getByRole("button", { name: "重新连接", exact: true }).click();
     await expect(terminal).toHaveAttribute("data-state", "open");
@@ -1390,8 +1397,9 @@ test("hc07 A5 A7 断线保留布局并撤销旧输入，同代重连、改名和
     const attachCount = core.attached.length;
     await workspace.getByRole("button", { name: "重新连接", exact: true }).click();
     await expect(pane.getByText("原进程已失效", { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole("region", { name: "Agents", exact: true }).getByRole("button", { name: /新一代外部 Shell/ })).toBeVisible();
     await expect(terminal).toHaveCount(0);
+    await page.getByRole("button", { name: "全部会话", exact: true }).click();
+    await expect(page.getByRole("region", { name: "全部会话", exact: true }).getByRole("button", { name: /新一代外部 Shell/ })).toBeVisible();
     expect(core.attached).toHaveLength(attachCount);
     expect(core.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(1);
     expect(core.calls.some(({ method }) => method === "terminal.kill")).toBe(false);

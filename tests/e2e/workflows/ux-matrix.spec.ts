@@ -512,7 +512,7 @@ async function homecli({ page }: Desktop, save: Checkpoint) {
   await enter(page, "homecli");
   const strip = page.getByTestId("homecli-workspace-tabstrip");
   for (let count = 1; count <= 2; count++) {
-    const launch = strip.getByRole("button", { name: "新终端", exact: true });
+    const launch = page.getByRole("button", { name: "新建会话", exact: true });
     await reachWithTab(page, launch);
     await launch.press("Enter");
     const launcher = page.getByRole("dialog", { name: "新建会话" });

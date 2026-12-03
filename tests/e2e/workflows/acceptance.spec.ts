@@ -370,7 +370,7 @@ test("ACC-AG-11 本机没有任何受支持 CLI：新建会话默认选中 Shell
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
-    await page.getByRole("button", { name: "新终端" }).first().click();
+    await page.getByRole("button", { name: "新建会话" }).first().click();
     const menu = page.getByRole("dialog", { name: "新建会话" });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("radio", { name: "Shell", exact: true })).toBeChecked();
@@ -1782,7 +1782,7 @@ test("homecli 新建会话：选择智能体及模型、附加提示词后启动
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
-    await page.getByRole("button", { name: "新终端" }).first().click();
+    await page.getByRole("button", { name: "新建会话" }).first().click();
     const menu = page.getByRole("dialog", { name: "新建会话" });
     await menu.getByRole("group", { name: "程序" }).getByRole("radio", { name: "Claude Code", exact: true }).check();
     await expect(menu.getByText("启动选项", { exact: true })).toBeVisible();
@@ -1820,7 +1820,7 @@ test("homecli 智能体设置页：列出检测状态，设置默认模型并持
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     // 从启动选项进入插件设置页。
-    await page.getByRole("button", { name: "新终端" }).first().click();
+    await page.getByRole("button", { name: "新建会话" }).first().click();
     const launcher = page.getByRole("dialog", { name: "新建会话" });
     await launcher.getByText("启动选项", { exact: true }).click();
     await launcher.getByRole("button", { name: "智能体设置…", exact: true }).click();

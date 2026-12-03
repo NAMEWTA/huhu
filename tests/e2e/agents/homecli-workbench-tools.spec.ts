@@ -13,7 +13,7 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
-    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     const pane = page.getByTestId("workspace-pane");
     const view = pane.getByTestId("terminal-view");
@@ -128,7 +128,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
       .and(page.locator(`[data-session-id="${left.sessionId}"]`))
       .click();
     await expect(pane(left.sessionId)).toHaveAttribute("data-active", "true");
-    await page.getByRole("button", { name: "Files", exact: true }).click();
+    await page.getByRole("tab", { name: "文件", exact: true }).click();
     await file.getByRole("treeitem", { name: "src", exact: true }).press("ArrowRight");
     await file.getByRole("treeitem", { name: "same.md", exact: true }).press("Enter");
     await expect(file.getByRole("region", { name: "所选文件" })).toContainText("左栏未提交");
@@ -147,7 +147,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await expect(file.getByRole("region", { name: "所选文件" })).toContainText("左栏未提交");
     await focus(right);
 
-    await page.getByRole("button", { name: "Changes", exact: true }).click();
+    await page.getByRole("tab", { name: "变更", exact: true }).click();
     const changes = page.getByRole("complementary", { name: "工作区变更", exact: true });
     await changes.getByRole("treeitem", { name: /same\.md/ }).press("Enter");
     await expect(changes.getByRole("region", { name: "差异 src/same.md" })).toContainText("右栏未提交");
@@ -181,7 +181,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
       await page.getByTestId("homecli-review-toggle").click();
       await expect(reviewPanel).toBeHidden();
     }
-    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await expect(page.getByLabel("目标工作树")).toHaveValue(review);
     const unchanged = await desktopCall<WorkspaceView>(page, "homecli.layout.local.get", { spaceId: space.id });
     expect(unchanged.version).toBe(right.workspace.version);
@@ -189,7 +189,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await page.keyboard.press("Escape");
     if (process.platform !== "win32") {
       git(vault, "worktree", "move", review, review + "-moved");
-      await page.getByRole("button", { name: "Files", exact: true }).click();
+      await page.getByRole("tab", { name: "文件", exact: true }).click();
       await expect(file.getByRole("status")).toHaveText("原工作树目录不可用。请选择有效工作树。");
       await expect(file.locator("code")).toHaveText(review);
       await expect(file.getByRole("button", { name: "选择工作树" })).toBeEnabled();
@@ -243,7 +243,7 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator('[data-session-id="' + id + '"]'));
     await expect(pane(shell.sessionId).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     await pane(shell.sessionId).locator(".xterm-helper-textarea").focus();
-    await page.getByRole("button", { name: "历史", exact: true }).click();
+    await page.getByRole("tab", { name: "历史", exact: true }).click();
     const history = page.getByRole("complementary", { name: "会话历史", exact: true });
     await history.getByTestId("history-item").filter({ hasText: "右侧工作树原始会话" }).getByTestId("history-view").click();
     await history.getByTestId("history-resume").click();
@@ -296,7 +296,7 @@ test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文�
     const home = page.getByRole("button", { name: "homecli", exact: true }).first();
     const versioning = page.getByRole("button", { name: "版本历史", exact: true }).first();
     await home.click();
-    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     const pane = page.getByTestId("workspace-pane");
     const terminal = pane.getByTestId("terminal-view");
@@ -305,7 +305,7 @@ test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文�
     const originalSession = await pane.getAttribute("data-session-id");
     await terminal.locator(".xterm-helper-textarea").pressSequentially("draft-hc05-sync");
     await expect(terminal.locator(".xterm-rows")).toContainText("draft-hc05-sync");
-    await page.getByRole("button", { name: "Changes", exact: true }).click();
+    await page.getByRole("tab", { name: "变更", exact: true }).click();
     const changes = page.getByRole("complementary", { name: "工作区变更", exact: true });
     await changes.getByRole("treeitem", { name: /local\.md/ }).press("Enter");
     const localDiff = changes.getByRole("region", { name: "差异 local.md", exact: true });

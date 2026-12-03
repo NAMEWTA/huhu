@@ -1,10 +1,9 @@
-import { Button, IconButton } from "@huhu/ui";
+import { IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { ChevronDown, ChevronRight, History, List } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { Space } from "../shared/space.js";
-import { agentActivity, agentBranches, sessionGroups, type AgentBranch, type DerivedSpace, type LiveTerminals, type WorkbenchAgent } from "../shared/workbench-agents.js";
-import { WorkbenchMenu } from "./WorkbenchMenu.js";
+import { agentActivity, type AgentBranch, type DerivedSpace, type LiveTerminals, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
 
 import { SessionMarker } from "./SessionMarker.js";
@@ -33,104 +32,6 @@ export function useLiveAgents(enabled: boolean) {
   const result = useCapability<LiveTerminals>("homecli.sessions.live", {}, { enabled });
   usePolling(result.refetch, enabled ? 3000 : false);
   return result;
-}
-
-export function WorkbenchAgentTree({
-  data,
-  selected,
-  collapsed,
-  spaces,
-  agents,
-  onOpen,
-  onHistory,
-  onAll,
-  historyOpen,
-}: {
-  data: { isError: boolean; error: { message: string } | null; isFetching: boolean };
-  selected: string | null;
-  collapsed: boolean;
-  spaces: (Space | DerivedSpace)[];
-  agents: WorkbenchAgent[];
-  onOpen(agent: WorkbenchAgent): void;
-  onHistory(): void;
-  onAll(): void;
-  historyOpen: boolean;
-}) {
-  const [byPriority, setPriority] = useState(true);
-  const active = agents.filter(({ activity, address }) => activity !== "ended" && !!address);
-  const groups = collapsed
-    ? [{ key: "compact", title: "", activity: undefined, count: active.length, branches: agentBranches(active, true) }]
-    : sessionGroups(active, new Map(spaces.filter((item) => "revision" in item).map(({ id, name }) => [id, name])), { query: "", machine: "", attention: false, grouping: byPriority ? "priority" : "space" });
-  return (
-    <section className="homecli-tools-section homecli-agents-section" aria-label="Agents">
-      <header className="homecli-tools-section-head">
-        <strong>Agents</strong>
-        {collapsed ? (
-          <IconButton icon={List} label="全部会话" onClick={onAll} />
-        ) : (
-          <Button variant="ghost" onClick={onAll}>
-            全部会话
-          </Button>
-        )}
-        <WorkbenchMenu label="会话历史与排序" icon={History}>
-          {(close) => (
-            <>
-              <Button
-                variant="ghost"
-                aria-pressed={byPriority}
-                onClick={() => {
-                  setPriority(true);
-                  close();
-                }}
-              >
-                按优先级
-              </Button>
-              <Button
-                variant="ghost"
-                aria-pressed={!byPriority}
-                onClick={() => {
-                  setPriority(false);
-                  close();
-                }}
-              >
-                按 Space 分组
-              </Button>
-              <hr />
-              <Button
-                variant="ghost"
-                data-testid="homecli-history-toggle"
-                aria-expanded={historyOpen}
-                onClick={() => {
-                  onHistory();
-                  close();
-                }}
-              >
-                会话历史…
-              </Button>
-            </>
-          )}
-        </WorkbenchMenu>
-      </header>
-      <div className="homecli-section-scroll">
-        {data.isError ? <p role="status">无法核对会话 · {data.error?.message}</p> : null}
-        {!groups.length && !collapsed ? <p className="homecli-tools-muted">{data.isFetching ? "正在核对 Agent…" : "Agent 启动后会出现在这里。"}</p> : null}
-        {groups.map(({ key, title, branches, activity, count }) => (
-          <div key={key}>
-            {title ? (
-              <div className="homecli-agent-group-label">
-                {activity && <SessionMarker activity={activity} decorative />} {title} <small>{count}</small>
-              </div>
-            ) : null}
-            <ul className="homecli-tools-tree">
-              {branches.map((node) => (
-                <AgentRow key={node.agent.id} node={node} selected={selected} spaces={spaces} onOpen={onOpen} />
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
 }
 
 export function AgentRow({

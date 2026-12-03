@@ -471,7 +471,7 @@ export function WorkspaceCanvas({
                                   onPark(leaf.id);
                                 }}
                               >
-                                收起到 Agents
+                                仅收起分栏
                               </Button>
                             )}
                             {onInterrupt && canControl?.(leaf.id) && (

@@ -23,6 +23,7 @@ export type LiveTerminalSelection = {
 export function LiveWorkspaceTerminal({
   selection,
   visible,
+  showSpaceHeading = true,
   endpoint,
   ended,
   offline = false,
@@ -40,6 +41,7 @@ export function LiveWorkspaceTerminal({
 }: {
   selection: LiveTerminalSelection;
   visible: boolean;
+  showSpaceHeading?: boolean;
   endpoint: EngineEndpoint;
   ended: boolean;
   offline?: boolean;
@@ -72,13 +74,15 @@ export function LiveWorkspaceTerminal({
   return (
     <>
       <header className="homecli-live-heading">
-        <div>
-          <h2>{owner.name}</h2>
-          <div className="homecli-live-location">
-            <Badge>{agent.machine ?? "本机"}</Badge>
-            <code>{owner.root ?? "工作目录待确认"}</code>
+        {showSpaceHeading && (
+          <div>
+            <h2>{owner.name}</h2>
+            <div className="homecli-live-location">
+              <Badge>{agent.machine ?? "本机"}</Badge>
+              <code>{owner.root ?? "工作目录待确认"}</code>
+            </div>
           </div>
-        </div>
+        )}
         <div className="homecli-live-actions">
           <span role="status">
             <Badge tone={state === "open" && !finished && !disconnected && !invalid ? "success" : disconnected ? "warning" : "neutral"}>{label}</Badge>

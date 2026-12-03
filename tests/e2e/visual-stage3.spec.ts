@@ -19,6 +19,7 @@ const remoteRoot = "/srv/app";
 const zone = "Asia/Taipei";
 const hcRequestId = () => `hc-terminal-${randomUUID()}`;
 const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
+const tool = (page: Page, name: string) => page.getByRole("tablist", { name: "Space 工具" }).getByRole("tab", { name, exact: true });
 const rail = (page: Page, name: string) => button(page.getByRole("navigation", { name: "功能图标栏" }), name).click();
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const aside = (page: Page, name: string) => page.getByRole("complementary", { name, exact: true });
@@ -262,16 +263,17 @@ async function scopeMenu(page: Page, owner: Space) {
   return menu;
 }
 
-async function checkoutFiles(surface: Surface) {
-  const { page } = surface;
-  await splitProject(surface);
-  await button(page, "Files").click();
+async function showWorkspaceFile(page: Page, checkout: string) {
+  const files = tool(page, "文件");
+  if ((await files.getAttribute("aria-selected")) !== "true") await files.click();
   const panel = aside(page, "工作区文件");
-  await expect(panel.getByText(surface.checkout, { exact: true })).toBeVisible();
+  await expect(panel.getByText(checkout, { exact: true })).toBeVisible();
   await expect(button(panel, "新建 Git 工作树")).toBeVisible();
   const tree = panel.getByRole("tree", { name: "目录内容" });
   await tree.locator('[data-item-path="src/"]').press("ArrowRight");
-  await tree.locator('[data-item-path="src/workspace.ts"]').press("Enter");
+  const file = tree.locator('[data-item-path="src/workspace.ts"]');
+  await file.press("Enter");
+  await expect(file).toHaveAttribute("aria-selected", "true");
   await expect(panel.getByRole("region", { name: "所选文件" })).toContainText('"worktree"');
 }
 
@@ -281,7 +283,7 @@ async function changes(surface: Surface) {
   expect(git(vault, "diff", "--name-only", "HEAD", "--", "README.md")).toBe("README.md");
   const { first } = await splitProject(surface);
   await pane(page, first.leaf).locator(".xterm").click();
-  await button(page, "Changes").click();
+  await tool(page, "变更").click();
   const panel = aside(page, "工作区变更");
   await expect(panel.getByText(vault, { exact: true })).toBeVisible();
   const tree = panel.getByRole("tree", { name: "变更文件", exact: true });
@@ -302,12 +304,24 @@ async function syncPreview({ page, remote }: Surface) {
   const preview = page.getByTestId("sync-preview-result");
   await expect(preview.getByRole("tab", { name: /待推送/ })).toHaveAttribute("aria-selected", "true");
   await expect(preview).toContainText(/远端领先\s*1/);
+  await expect(preview.getByRole("region", { name: /^差异 / })).toBeVisible();
+  await expect(preview.getByText("正在读取文件版本…", { exact: true })).toBeHidden();
+}
+
+async function expectGraphReady(page: Page) {
+  const graph = page.getByTestId("commit-graph");
+  await expect(graph.getByRole("table", { name: "Git 提交历史" })).toBeVisible();
+  const details = graph.getByRole("complementary", { name: "所选提交详情" });
+  await expect(details.getByRole("heading", { level: 2 })).toBeVisible();
+  await expect(details.getByRole("region", { name: /^差异 / })).toBeVisible();
+  await expect(graph.getByText(/正在读取(?:提交|文件版本)…/)).toHaveCount(0);
 }
 
 const localCore = { localCore: true };
 const remoteCore = { remoteCore: true };
 const workbench = async (surface: Surface) => {
   await splitProject(surface);
+  await showWorkspaceFile(surface.page, surface.checkout);
 };
 
 capture("stage3-workbench", localCore, workbench);
@@ -320,49 +334,56 @@ capture("stage3-empty", localCore, async ({ page, vault }) => {
   await spaceRow(page, owner).click();
   await expect(page.getByRole("heading", { name: "这个 Space 还没有终端" })).toBeVisible();
   await expect(button(page, "启动第一个会话")).toBeVisible();
+  await expect(button(page, "新建会话")).toBeEnabled();
+  await expect.poll(async () => (await call<{ phase: string }>(page, "homecli.runtime.status", {})).phase).toBe("ready");
+  await expect(page.getByRole("progressbar", { name: "HC 准备步骤" })).toBeHidden();
+  await expect(page.getByText("检查宿主", { exact: true })).toBeHidden();
 });
 capture("stage3-launch", localCore, async (surface) => {
   await splitProject(surface);
-  await button(surface.page.getByTestId("homecli-workspace-tabstrip"), "新终端").click();
+  await button(surface.page, "新建会话").click();
   await expect(dialog(surface.page, "新建会话").getByRole("radio", { name: "Shell", exact: true })).toBeChecked();
 });
 capture("stage3-terminate", localCore, async (surface) => {
   const { first } = await splitProject(surface);
   const shell = pane(surface.page, first.leaf);
   await shell.locator(".xterm").click();
+  await showWorkspaceFile(surface.page, surface.vault);
   await button(shell, "分栏更多操作").click();
   await button(surface.page, "终止进程…").click();
   await expect(button(dialog(surface.page, "终止进程"), "取消")).toBeFocused();
 });
 capture("stage3-close-all", localCore, async (surface) => {
   const { owner } = await splitProject(surface);
+  await showWorkspaceFile(surface.page, surface.checkout);
   await (await scopeMenu(surface.page, owner)).getByRole("menuitem", { name: "收起全部视图…", exact: true }).click();
   await expect(surface.page.getByTestId("workspace-hide-all-dialog")).toContainText("1 个标签将收起");
 });
 capture("stage3-parked", localCore, async (surface) => {
   const { owner } = await splitProject(surface);
   const { page } = surface;
+  await showWorkspaceFile(page, surface.checkout);
   await (await scopeMenu(page, owner)).getByRole("menuitem", { name: "收起全部视图…", exact: true }).click();
   await button(page.getByTestId("workspace-hide-all-dialog"), "仅收起视图").click();
   await expect(page.getByRole("heading", { name: "视图已收起", exact: true })).toBeVisible();
   await expect(button(page, "打开原终端")).toBeVisible();
+  await showWorkspaceFile(page, surface.vault);
 });
-capture("stage3-files", localCore, checkoutFiles);
-capture("stage3-files-dark", localCore, checkoutFiles);
+capture("stage3-files", localCore, workbench);
+capture("stage3-files-dark", localCore, workbench);
 capture("stage3-changes", localCore, async (surface) => {
   await changes(surface);
 });
 capture("stage3-graph", localCore, async (surface) => {
   const panel = await changes(surface);
   await button(panel, "打开图谱").click();
-  await expect(surface.page.getByTestId("commit-graph").getByRole("table", { name: "Git 提交历史" })).toBeVisible();
-  await expect(aside(surface.page, "所选提交详情")).toBeVisible();
+  await expectGraphReady(surface.page);
 });
 capture("stage3-vault", { sync: true }, syncPreview);
 capture("stage3-vault-graph", { sync: true }, async (surface) => {
   await syncPreview(surface);
   await button(surface.page, "打开图谱").click();
-  await expect(surface.page.getByTestId("commit-graph").getByRole("table", { name: "Git 提交历史" })).toBeVisible();
+  await expectGraphReady(surface.page);
   await expect(button(surface.page, "返回同步对比")).toBeVisible();
 });
 capture("stage3-notes", { notes: true }, async ({ page }) => {
@@ -370,6 +391,8 @@ capture("stage3-notes", { notes: true }, async ({ page }) => {
   await treeFolder(page, "notes").press("ArrowRight");
   await treeItem(page, "plan.md").press("Enter");
   await expect(page.getByTestId("document-tabs").getByRole("tab", { name: "plan", exact: true })).toBeVisible();
+  await expect(page.getByText("完成第一轮评审。", { exact: true })).toBeVisible();
+  await expect(page.getByText("加载中…", { exact: true })).toHaveCount(0);
 });
 capture("stage3-space-menu", localCore, async (surface) => {
   const { owner } = await splitProject(surface);
@@ -446,7 +469,7 @@ async function offlineScenarios(surface: Surface, reconnect: boolean) {
   await expect(savedPane).toHaveAttribute("data-pane-id", paneId);
   await expect(savedPane.getByText("待核对", { exact: true }).first()).toBeVisible();
   await expect(terminal).toHaveCount(0);
-  await expect(button(workspace, "新建目标标签")).toBeDisabled();
+  await expect(button(workspace, "新建会话")).toBeDisabled();
   const reconnectButton = button(workspace, "重新连接");
   await expect(reconnectButton).toBeEnabled();
   if (!reconnect) return;
