@@ -98,8 +98,10 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     review = `${root}-review`;
     git(root, "init", "-b", "main", "--template=");
     mkdirSync(path.join(root, "src"));
+    // Vault boot installs bundled skills and runtime state in the main checkout.
+    writeFileSync(path.join(root, ".gitignore"), "/.agents/\n/.huhu/\n");
     writeFileSync(path.join(root, "src", "same.md"), "共同版本\n");
-    git(root, "add", "src/same.md");
+    git(root, "add", ".gitignore", "src/same.md");
     git(root, "commit", "-m", "共同提交");
     git(root, "worktree", "add", "-b", "review", review);
     writeFileSync(path.join(review, "review.md"), "仅右栏的提交\n");
@@ -183,7 +185,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
         page.getByTestId("homecli-review-toggle").click(),
       ]);
       expect(response.request().postDataJSON().input.checkoutRoot).toBe(checkoutRoot);
-      expect(await response.json()).toMatchObject({ ok: true, data: { files: expect.arrayContaining([expect.objectContaining({ path: "src/same.md" })]) } });
+      expect(await response.json()).toMatchObject({ ok: true, data: { files: [expect.objectContaining({ path: "src/same.md" })] } });
       await reviewPanel.getByRole("treeitem", { name: /same\.md/ }).press("Enter");
       await expect(reviewPanel.getByTestId("review-file-title")).toHaveText("src/same.md");
       await expect(reviewPanel).toContainText(label);

@@ -29,6 +29,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 const fake = vi.hoisted(() => ({
   desktop: false,
   data: new Map<string, unknown>(),
+  fetching: new Set<string>(),
   call: vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({})),
   historyReads: vi.fn(),
   terminalView: vi.fn<(props: { onConnectionStateChange?: (state: TerminalConnectionState) => void; onTerminalControl?: (control: TerminalControl) => void }) => void>(),
@@ -48,7 +49,7 @@ vi.mock("@huhu/workbench", async (original) => {
     useCapability: (name: string, input: unknown) => {
       if (name === "homecli.history.local.list") fake.historyReads(input);
       const data = fake.data.get(name);
-      return { data, isSuccess: data !== undefined, refetch: fake.refetch };
+      return { data, isFetching: fake.fetching.has(name), isSuccess: data !== undefined, refetch: fake.refetch };
     },
   };
 });
@@ -66,6 +67,7 @@ beforeEach(() => {
   localStorage.clear();
   fake.desktop = false;
   fake.data.clear();
+  fake.fetching.clear();
   fake.call.mockReset();
   fake.historyReads.mockClear();
   fake.terminalView.mockClear();
@@ -438,6 +440,37 @@ test("模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点
   expect(dialog()).toBeNull();
   expect(document.activeElement).toBe(trigger);
   expect(launch).not.toHaveBeenCalled();
+});
+
+test.each([false, true])("关闭启动表单后等待入口恢复可用，尊重用户的新焦点（切走=%s）", async (focusElsewhere) => {
+  fake.desktop = true;
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
+  rememberSpaceSelection("fixture", space.id);
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  await render();
+  const trigger = outer.querySelector<HTMLButtonElement>('[data-testid="homecli-workspace-tabstrip"] button[aria-label="新终端"]')!;
+  expect(trigger.disabled).toBe(false);
+  await act(() => trigger.focus());
+  await click(trigger);
+  const input = dialog().querySelector<HTMLInputElement>('input[name="name"]')!;
+  await act(() => input.focus());
+  expect(document.activeElement).toBe(input);
+  fake.fetching.add("homecli.layout.local.get");
+  await render();
+  expect(trigger.disabled).toBe(true);
+  await dismiss("escape");
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(document.body);
+
+  const settings = button("设置");
+  if (focusElsewhere) await act(() => settings.focus());
+  fake.fetching.delete("homecli.layout.local.get");
+  await render();
+  expect(trigger.disabled).toBe(false);
+  expect(document.activeElement).toBe(focusElsewhere ? settings : trigger);
 });
 
 function swipeHistory() {

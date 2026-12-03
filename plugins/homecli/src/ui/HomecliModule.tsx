@@ -107,6 +107,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const settledSignals = useRef(new Map<string, Map<string, number>>());
   const [requestedSession, setRequestedSession] = useState<{ spaceId: string; sessionId: string; exact?: HistoryLocation } | null>(null);
   const [menu, setMenu] = useState<LaunchIntent | null>(null);
+  const pendingLaunchFocus = useRef<LaunchIntent | null>(null);
   const [environmentIntent, setEnvironmentIntent] = useState<(LaunchIntent & { provider: string; options: LaunchOptions }) | null>(null);
   const [recoveries, setRecoveries] = useState<Record<string, LaunchRecovery | null>>({});
   const [targetRecoveries, setTargetRecoveries] = useState<TargetLaunchRequest[]>([]);
@@ -394,9 +395,32 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     }
   }, [focusTarget, tab, workspaceActive]);
 
+  useLayoutEffect(() => {
+    const pending = pendingLaunchFocus.current;
+    if (!pending?.trigger) return;
+    const trigger = pending.trigger;
+    const document = trigger.ownerDocument;
+    const hasOtherFocus = (target: EventTarget | null) => target && target !== trigger && target !== document.body && target !== document.documentElement;
+    if (menu || !workspaceActive || pending.navigation !== navigation.current || !trigger.isConnected || trigger.closest("[hidden], [inert]") || hasOtherFocus(document.activeElement)) {
+      pendingLaunchFocus.current = null;
+      return;
+    }
+    // A layout read can temporarily disable the invoker while the dialog closes.
+    if (!trigger.disabled) {
+      pendingLaunchFocus.current = null;
+      trigger.focus({ preventScroll: true });
+      return;
+    }
+    const cancelOnFocusMove = (event: FocusEvent) => {
+      if (hasOtherFocus(event.target)) pendingLaunchFocus.current = null;
+    };
+    document.addEventListener("focusin", cancelOnFocusMove);
+    return () => document.removeEventListener("focusin", cancelOnFocusMove);
+  });
+
   const dismissMenu = (restore = true) => {
+    pendingLaunchFocus.current = restore ? menu : null;
     setMenu(null);
-    if (restore && menu?.trigger?.isConnected) menu.trigger.focus();
   };
 
   useEffect(
@@ -1878,7 +1902,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     : undefined
                 }
                 onOpenSettings={() => (dismissMenu(false), onNavigate?.("settings", "homecli"))}
-                onClose={() => dismissMenu(false)}
+                onClose={() => dismissMenu()}
               />
             ) : null}
             {environmentIntent ? (
