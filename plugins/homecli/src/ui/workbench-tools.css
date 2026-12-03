@@ -216,8 +216,7 @@
     background: transparent;
     text-align: start;
   }
-  .homecli-project-sessions button > span,
-  .homecli-launch-directory {
+  .homecli-project-sessions button > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -237,11 +236,6 @@
   }
   .homecli-checkout-landing code {
     overflow-wrap: anywhere;
-  }
-  .homecli-launch-directory {
-    display: block;
-    padding: 4px 7px;
-    color: var(--muted);
   }
   .homecli-space-item {
     display: flex;

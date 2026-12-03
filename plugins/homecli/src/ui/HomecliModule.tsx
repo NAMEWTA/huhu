@@ -1,4 +1,4 @@
-import { LaunchMenu, type LaunchOptions } from "./LaunchMenu.js";
+import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanSummary } from "@huhu/contracts";
 import { Badge, Button, Dialog, EmptyState, Field, FormDialog, IconActionButton, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
 import { Folder, FolderOpen, GitBranch, History, Monitor, PanelLeft, PanelLeftClose, Plus, Search, Settings, X } from "lucide-react";
@@ -32,7 +32,7 @@ import { WorkbenchAgentTree, useAgentTree, useLiveAgents, usePolling, type Agent
 import { onWorkbenchCommand } from "./workbench-command.js";
 import { WorkbenchAuxiliary, WorkbenchPalette, readPreset, storePreset, type WorkbenchCommand } from "./WorkbenchPalette.js";
 import { WorkbenchChanges } from "./WorkbenchChanges.js";
-import { TargetWorkspaceCanvas } from "./TargetWorkspaceCanvas.js";
+import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "./TargetWorkspaceCanvas.js";
 import { TargetHistory } from "./TargetHistory.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
 import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
@@ -63,12 +63,6 @@ import { readSpaceFocus, readSpaceSelection, rememberSpaceFocus, rememberSpaceSe
 import { AgentIcon } from "./AgentIcon.js";
 import { t } from "./i18n.js";
 
-interface Detected {
-  id: string;
-  displayName: string;
-  installed: boolean;
-}
-
 interface LaunchIntent {
   space: Space;
   view: WorkspaceView;
@@ -76,7 +70,9 @@ interface LaunchIntent {
   navigation: number;
   id: string;
   trigger?: HTMLButtonElement;
-  checkoutRoot?: string;
+  checkoutRoot?: string | undefined;
+  split?: Extract<WorkspaceTarget, { kind: "leaf" }> | null;
+  preferredTemplate?: string;
 }
 type ViewSelection = { tab: string; leaf: string; zoom: string | null };
 type HistoryLocation = { spaceId: string; sessionId: string; terminalId: string; tab: string; leaf: string };
@@ -116,8 +112,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const settledSignals = useRef(new Map<string, Map<string, number>>());
   const [requestedSession, setRequestedSession] = useState<{ spaceId: string; sessionId: string; exact?: HistoryLocation } | null>(null);
   const [menu, setMenu] = useState<LaunchIntent | null>(null);
-  const [environmentIntent, setEnvironmentIntent] = useState<LaunchIntent | null>(null);
+  const [environmentIntent, setEnvironmentIntent] = useState<(LaunchIntent & { provider: string; options: LaunchOptions }) | null>(null);
   const [recoveries, setRecoveries] = useState<Record<string, LaunchRecovery | null>>({});
+  const [targetRecoveries, setTargetRecoveries] = useState<TargetLaunchRequest[]>([]);
+  const [targetTemplate, setTargetTemplate] = useState<{ spaceId: string; name: string }>();
   const [selections, setSelections] = useState<Record<string, ViewSelection | null>>({});
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const [closing, setClosing] = useState<CloseDialog | null>(null);
@@ -166,7 +164,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [remoteFocus, setRemoteFocus] = useState<{ id: string; request: string }>();
   const [palette, setPalette] = useState<"commands" | "search" | null>(null);
   const [searchAgents, setSearchAgents] = useState<AgentSelection[]>([]);
-  const [templateId, setTemplate] = useState<MachineTerminalView>();
+  const [machineTerminal, setMachineTerminal] = useState<MachineTerminalView>();
   const [presetStatus, setPresetStatus] = useState<string>();
   const [fileLink, setFileLink] = useState<{ path: string; line?: number; request: string }>();
   useEffect(() => {
@@ -300,7 +298,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     : worktreeForDirectory(projectTrees ?? [], observedDirectory ?? toolSpace?.root);
   const checkoutRoot = currentCheckout?.root !== toolSpace?.root ? currentCheckout?.root : undefined;
   const checkoutUnavailable = currentCheckout?.availability === "missing" || (!!checkoutRoot && checkoutListing.isError) || (!!projectTrees?.length && !!observedDirectory && !currentCheckout);
-  const targetCli = useCapability<{ provider: string; path: string | null }[]>("homecli.workspaces.cli", { ...scope, ...(checkoutRoot && { checkoutRoot }) }, { enabled: !!remote && !checkoutUnavailable && machine?.state === "connected" });
   const moving = moveSource?.spaceId === space?.id ? moveSource : null;
   const zoom = openLeaves.find(({ id }) => id === remembered?.zoom)?.id ?? null;
   const editable = Boolean(view?.writable && !busy && !workspace.isFetching && !workspace.isError);
@@ -422,7 +419,13 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   function startTarget(target: WorkspaceTarget, trigger?: HTMLButtonElement): LaunchIntent | null {
     if (!space || !boundSpace || !view || !editable || checkoutUnavailable || writeReceipt.current) return null;
-    const intent: LaunchIntent = { space, view, target, navigation: navigation.current, id: createRequestId(), ...(checkoutRoot && { checkoutRoot }) };
+    const split = target.kind === "leaf" && target.direction ? target : currentLeaf?.sessionId && currentPaneTarget?.kind === "leaf" ? currentPaneTarget : null;
+    const splitSession = target.kind === "leaf" ? openLeaves.find(({ id }) => id === target.leaf)?.sessionId : null;
+    const cwd = splitSession ? list.find(({ id }) => id === splitSession)?.cwd : undefined;
+    const tree = cwd ? worktreeForDirectory(projectTrees ?? [], cwd) : currentCheckout;
+    if (cwd && projectTrees?.length && !tree) return null;
+    const selectedRoot = tree?.root === space.root ? undefined : tree?.root;
+    const intent: LaunchIntent = { space, view, target, split, navigation: navigation.current, id: createRequestId(), ...(selectedRoot && { checkoutRoot: selectedRoot }) };
     return trigger ? { ...intent, trigger } : intent;
   }
 
@@ -434,12 +437,23 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     let confirmed = false;
     setMenu(null);
     setError(null);
+    setNotice(null);
     try {
-      const { history, ...settings } = options;
-      const capability = history ? "homecli.history.workspaceLaunch" : settings.environment ? "homecli.sessions.launchProtected" : "homecli.sessions.launchInWorkspace";
+      const { history, template, ...settings } = options;
+      const capability = history ? "homecli.history.workspaceLaunch" : template ? "homecli.sessions.launchTemplate" : settings.environment ? "homecli.sessions.launchProtected" : "homecli.sessions.launchInWorkspace";
       const result = await engine.call<WorkspaceLaunchView>(
         capability,
-        { spaceId: space.id, spaceRevision: space.revision, baseVersion: intent.view.version, requestId: id, target, provider, ...(!history && intent.checkoutRoot && { checkoutRoot: intent.checkoutRoot }), ...settings, ...history },
+        {
+          spaceId: space.id,
+          spaceRevision: space.revision,
+          baseVersion: intent.view.version,
+          requestId: id,
+          target,
+          ...(template ? { template } : { provider }),
+          ...(!history && intent.checkoutRoot && { checkoutRoot: intent.checkoutRoot }),
+          ...settings,
+          ...history,
+        },
         { write: true },
       );
       setRecoveries((previous) => (previous[space.id]?.intent.id === id ? { ...previous, [space.id]: null } : previous));
@@ -451,14 +465,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           const { tab, leaf } = result.placement;
           setSelections((previous) => ({ ...previous, [space.id]: { tab, leaf, zoom: null } }));
           setFocusTarget(leaf);
-        } else setError("会话已启动，原分栏暂时无法使用。可从当前 Space 的 Agents 列表继续。");
+        } else setNotice(`原终端 ${result.receipt.address} 已核对。`);
       }
     } catch (e) {
       const outcome = e instanceof CapabilityError ? (e.code === "RUN_UNKNOWN" || e.code === "INTERNAL" ? "unknown" : e.details?.["reason"] === "confirmed_not_created" ? "not-created" : null) : "unknown";
       if (outcome) {
+        const { trigger: _trigger, ...original } = intent;
         setRecoveries((previous) => ({
           ...previous,
-          [space.id]: { intent: { space, target, id, view: intent.view, navigation: intent.navigation, ...(intent.checkoutRoot && { checkoutRoot: intent.checkoutRoot }) }, provider, options, outcome },
+          [space.id]: { intent: original, provider, options, outcome },
         }));
       } else {
         setRecoveries((previous) => (previous[space.id]?.intent.id === id ? { ...previous, [space.id]: null } : previous));
@@ -1000,14 +1015,13 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     void liveAgents.refetch();
   }
 
-  async function launchTemplate(name: string) {
-    if (!toolSpace) return;
-    try {
-      setTemplate(await engine.call<MachineTerminalView>("homecli.sessions.launchTemplate", { spaceId: toolSpace.id, spaceRevision: toolSpace.revision, template: name, id: `hc-terminal-${createRequestId()}` }, { write: true }));
-      setMenu(null);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+  function chooseTemplate(name: string) {
+    if (remote) {
+      setTargetTemplate({ spaceId: remote.id, name });
+      return;
     }
+    const intent = startTarget({ kind: "tab" });
+    if (intent) setMenu({ ...intent, preferredTemplate: name });
   }
 
   function presets(action: "save" | "load" | "reset") {
@@ -1107,7 +1121,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     { id: "settings", label: "智能体与 HC 设置", run: () => onNavigate?.("settings", "homecli") },
     { id: "appearance", label: "字体、颜色和主题", run: () => onNavigate?.("settings", "appearance") },
     { id: "notifications", label: "终端与任务通知", run: () => onNavigate?.("health", "notifications") },
-    ...(templates.data ?? []).filter(({ error }) => !error).map(({ name, description }) => ({ id: `template:${name}`, label: `模板 · ${name}`, detail: description, run: () => void launchTemplate(name) })),
+    ...(templates.data ?? []).filter(({ error }) => !error).map(({ name, description }) => ({ id: `template:${name}`, label: `模板 · ${name}`, detail: description, run: () => chooseTemplate(name) })),
   ];
   const searchActions: WorkbenchCommand[] = [
     ...visibleSpaces.map((item) => ({ id: item.id, colorSlot: item.colorSlot, label: item.name, detail: `本机 · ${item.root}`, run: () => openSpace(item) })),
@@ -1410,7 +1424,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               readOnly={vault.data?.readOnly === true}
               onNew={openNewSpace}
               onDerived={openSpace}
-              onMachineTerminal={setTemplate}
+              onMachineTerminal={setMachineTerminal}
               onChanged={() => void hosts.refetch()}
               actions={spaceActions}
             />
@@ -1488,9 +1502,16 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 key={remote.id}
                 scope={{ spaceId: remote.id, spaceRevision: remote.revision }}
                 view={targetView.data}
-                cli={targetCli.data ?? []}
+                machine={machine?.name ?? "机器待绑定"}
+                spaceName={remote.name}
+                rootDirectory={remote.root}
+                worktrees={projectTrees}
+                preferredTemplate={targetTemplate?.spaceId === remote.id ? targetTemplate : undefined}
+                clearPreferredTemplate={() => setTargetTemplate(undefined)}
+                recoveries={targetRecoveries.filter(({ spaceId }) => spaceId === remote.id)}
+                onRecovery={(request, keep) => setTargetRecoveries((items) => (keep ? [...items.filter(({ id }) => id !== request.id), request] : items.filter(({ id }) => id !== request.id)))}
                 connected={machine?.state === "connected"}
-                onView={(next) => qc.setQueryData(queryKey(engine.vaultId, "homecli.layout.get", scope), next)}
+                onView={(next) => qc.setQueryData<WorkspaceView>(queryKey(engine.vaultId, "homecli.layout.get", scope), (current) => (current && current.version > next.version ? current : next))}
                 onOpenSettings={() => onNavigate?.("settings", "homecli")}
                 onReview={() => setAux("changes")}
                 requestedSession={remoteFocus}
@@ -1533,7 +1554,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             ) : null}
             {recovery ? (
               <div className="hu-callout" role="status" data-testid="workspace-launch-recovery">
-                <p>{recovery.outcome === "unknown" ? "启动结果待核实。可使用原请求找回终端。" : "确认尚未创建终端。可按原配置重试。"}</p>
+                <p>{recovery.outcome === "unknown" ? "启动结果待核对。可使用原请求找回终端。" : "确认尚未创建终端。可按原配置重试。"}</p>
                 <Button disabled={busy} onClick={() => void launch({ ...recovery.intent, navigation: navigation.current }, recovery.provider, recovery.options)}>
                   {recovery.outcome === "unknown" ? "核对原启动" : "重试原启动"}
                 </Button>
@@ -1544,7 +1565,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                   .filter(({ state }) => state === "unknown")
                   .map((session) => (
                     <div key={session.id} className="hu-callout" data-testid="workspace-persisted-launch-recovery">
-                      <p role="status">{session.name} · 启动结果待核实</p>
+                      <p role="status">{session.name} · 启动结果待核对</p>
                       <Button onClick={() => void act("homecli.sessions.recover", session.id)}>核对原启动</Button>
                     </div>
                   ))
@@ -1553,6 +1574,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               <div className="homecli-checkout-landing">
                 <strong>{worktreeLabel(explicitCheckout)}</strong>
                 <code>{explicitCheckout.root}</code>
+                {checkoutUnavailable && <span role="status">工作树目录待核对</span>}
                 <Button icon={Plus} disabled={!editable || checkoutUnavailable} onClick={(event) => setMenu(startTarget({ kind: "tab" }, event.currentTarget))}>
                   启动第一个会话
                 </Button>
@@ -1618,7 +1640,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                       aria-expanded={menu?.trigger?.getAttribute("aria-label") === t.newTerminal}
                       onClick={(event) => {
                         if (menu?.trigger === event.currentTarget) dismissMenu();
-                        else setMenu(startTarget(currentLeaf && !currentLeaf.sessionId && currentPaneTarget ? currentPaneTarget : { kind: "tab" }, event.currentTarget));
+                        else setMenu(startTarget({ kind: "tab" }, event.currentTarget));
                       }}
                     />
                     {mainTools}
@@ -1627,26 +1649,31 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               />
             </div>
             {currentSession && modules.automations && onNavigate && <SessionPlanLinks sessionId={currentSession} onNavigate={onNavigate} />}
-            {menu?.trigger ? (
+            {menu ? (
               <LaunchMenu
                 key={menu.id}
-                trigger={menu.trigger}
-                directory={menu.checkoutRoot ?? menu.space.root}
+                trigger={menu.trigger ?? null}
+                machine="本机"
+                space={menu.space.name}
+                root={menu.space.root}
+                destination={menu}
+                split={menu.split}
+                worktrees={desktop ? projectTrees : undefined}
                 detected={detected.data ?? []}
                 templates={templates.data}
-                onTemplate={(name) => void launchTemplate(name)}
+                preferredTemplate={menu.preferredTemplate}
                 settings={agentSettings.data?.settings ?? emptyAgentSettings()}
-                onLaunch={(provider, options) => void launch(menu, provider, options)}
+                onLaunch={({ provider, options, target, checkoutRoot }) => void launch({ ...menu, target, checkoutRoot }, provider, options)}
                 onOpenEnvironment={
                   host()
-                    ? () => {
-                        setEnvironmentIntent(menu);
+                    ? ({ target, checkoutRoot, provider, options }) => {
+                        setEnvironmentIntent({ ...menu, target, checkoutRoot, provider, options });
                         setMenu(null);
                       }
                     : undefined
                 }
                 onOpenSettings={() => (dismissMenu(false), onNavigate?.("settings", "homecli"))}
-                onClose={dismissMenu}
+                onClose={() => dismissMenu(false)}
               />
             ) : null}
             {environmentIntent ? (
@@ -1654,13 +1681,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 spaceId={environmentIntent.space.id}
                 spaceRevision={environmentIntent.space.revision}
                 checkoutRoot={environmentIntent.checkoutRoot}
+                provider={environmentIntent.provider}
+                options={environmentIntent.options}
                 onClose={() => {
                   setEnvironmentIntent(null);
                   requestAnimationFrame(() => environmentIntent.trigger?.focus());
                 }}
                 onLaunch={(provider, environment) => {
                   setEnvironmentIntent(null);
-                  void launch(environmentIntent, provider, { environment });
+                  void launch(environmentIntent, provider, { ...environmentIntent.options, environment });
                 }}
               />
             ) : null}
@@ -2042,10 +2071,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           </WorkbenchAuxiliary>
         ) : null}
         {palette ? <WorkbenchPalette key={palette} mode={palette} actions={palette === "commands" ? quickActions : searchActions} onClose={() => setPalette(null)} /> : null}
-        {templateId && (
-          <Dialog open wide title={`${templateId.label} · ${templateId.address}`} onClose={() => setTemplate(undefined)}>
+        {machineTerminal && (
+          <Dialog open wide title={`${machineTerminal.label} · ${machineTerminal.address}`} onClose={() => setMachineTerminal(undefined)}>
             <div className="homecli-workbench-template">
-              <TerminalView baseUrl={engine.endpoint.baseUrl} token={engine.endpoint.token} sessionId={templateId.id} ariaLabel="目标终端" scrollbackSearch onOpenLink={terminalLink} />
+              <TerminalView baseUrl={engine.endpoint.baseUrl} token={engine.endpoint.token} sessionId={machineTerminal.id} ariaLabel="目标终端" scrollbackSearch onOpenLink={terminalLink} />
             </div>
           </Dialog>
         )}

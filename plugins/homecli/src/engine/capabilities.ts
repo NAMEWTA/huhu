@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AgentSettingsEntry, AgentSettingsFile } from "../shared/settings.js";
 import { SpaceSchema } from "../shared/space.js";
 import { RegisteredSpaceSchema } from "./project-worktrees.js";
-import { WorkspaceLaunchViewSchema, WorkspaceTargetSchema } from "../shared/workspace-layout.js";
+import { LaunchArgumentsSchema, LaunchDisplayNameSchema, WorkspaceLaunchViewSchema, WorkspaceTargetSchema } from "../shared/workspace-layout.js";
 import { agentEnvironmentDescriptors } from "./launch-environment.js";
 import { publicAgentTool } from "./tool-access.js";
 import { agentWorkspaceFileDescriptors } from "./workspace-files.js";
@@ -51,7 +51,11 @@ const LaunchTarget = z.object({
 const EnvironmentSelection = z.strictObject({ id: z.uuidv4(), revision: z.uuidv4() });
 const ApprovedEnvironment = EnvironmentSelection.extend({ approval: z.string().regex(/^[0-9a-f]{64}$/) });
 const InteractiveTarget = LaunchTarget.omit({ command: true, shell: true }).extend({ checkoutRoot: z.string().min(1).max(4096).optional() });
-const WorkspaceLaunch = InteractiveTarget.extend({
+const WorkspaceProgram = InteractiveTarget.extend({
+  name: LaunchDisplayNameSchema.optional(),
+  args: LaunchArgumentsSchema.optional(),
+});
+const WorkspaceLaunch = WorkspaceProgram.extend({
   requestId: z.string().regex(/^[A-Za-z0-9_-]{8,110}$/),
   baseVersion: z.int().nonnegative(),
   target: WorkspaceTargetSchema,
@@ -255,7 +259,7 @@ export const mainAgentDescriptors = {
     title: "预览启动环境",
     description: "查看已有的本机启动计划。",
     desktopOnly: true,
-    input: InteractiveTarget.extend({ environment: EnvironmentSelection }).strict(),
+    input: WorkspaceProgram.extend({ environment: EnvironmentSelection }).strict(),
     output: z.strictObject({ environment: ApprovedEnvironment.partial({ approval: true }), cwd: z.string(), argv: z.array(z.string()), ordinaryNames: z.array(z.string()), protectedNames: z.array(z.string()) }),
   }),
   launchResolve: defineCapabilityDescriptor({

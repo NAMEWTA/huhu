@@ -8,6 +8,8 @@ import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test
 import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js";
 import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
+import { LaunchMenu } from "../src/ui/LaunchMenu.js";
+import { emptyAgentSettings } from "../src/shared/settings.js";
 import { rememberSpaceFocus, rememberSpaceSelection, readSpaceSelection } from "../src/ui/space-navigation.js";
 import { TargetHistory } from "../src/ui/TargetHistory.js";
 import { HistoryPanel } from "../src/ui/history/HistoryPanel.js";
@@ -97,6 +99,52 @@ const fill = (node: HTMLInputElement, value: string) =>
 const space = { id: "local", name: "开发", root: "/work/example", machineId: "local", createdAt: "2026-01-01", revision: 1, colorSlot: 0, hidden: false };
 const capability = (name: string) => fake.call.mock.calls.filter(([id]) => id === name);
 const historyPanel = (provider: string) => outer.querySelector(`[role="tabpanel"][data-value="${provider}"]`);
+
+test("启动表单使用选中检出和分栏方向，重复提交只发一次", async () => {
+  const launch = vi.fn();
+  const environment = vi.fn();
+  await mount(
+    <LaunchMenu
+      trigger={null}
+      machine="box"
+      space="开发"
+      root="/srv/app"
+      destination={{ target: { kind: "leaf", tab: "main", leaf: "shell", direction: "right" } }}
+      split={{ kind: "leaf", tab: "main", leaf: "shell" }}
+      worktrees={[
+        { root: "/srv/app", branch: "main", head: "1234567", availability: "available", primary: true },
+        { root: "/srv/review", branch: "review", head: "1234567", availability: "available", primary: false },
+      ]}
+      detected={[{ id: "codex", displayName: "Codex", installed: true }]}
+      settings={emptyAgentSettings()}
+      onLaunch={launch}
+      onOpenEnvironment={environment}
+      onOpenSettings={() => undefined}
+      onClose={() => undefined}
+    />,
+  );
+  const form = dialog().querySelector("form")!;
+  const setSelect = (name: string, value: string) =>
+    act(() => {
+      const select = form.elements.namedItem(name) as HTMLSelectElement;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  await setSelect("checkout", "/srv/review");
+  await setSelect("position", "up");
+  await click(form.querySelector<HTMLInputElement>('input[value="codex"]')!);
+  const argumentsField = form.elements.namedItem("args") as HTMLTextAreaElement;
+  argumentsField.value = "--fixture\nliteral words";
+  const selection = { provider: "codex", checkoutRoot: "/srv/review", target: { kind: "leaf", tab: "main", leaf: "shell", direction: "up" }, options: { args: ["--fixture", "literal words"] } };
+  await click(button("使用启动环境…"));
+  expect(environment.mock.calls).toEqual([[selection]]);
+  expect(launch).not.toHaveBeenCalled();
+  await act(() => {
+    for (let count = 0; count < 2; count++) form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(launch.mock.calls).toEqual([[selection]]);
+});
+
 function swipeHistory() {
   const bar = outer.querySelector<HTMLElement>('[aria-label="历史提供方"]')!;
   bar.getBoundingClientRect = () => new DOMRect(0, 0, 500, 40);

@@ -6,6 +6,7 @@ import { errors, HuhuError, type HcObservationOption, type HcObservationTarget }
 import { findOnPath, HerdrError, verifyCoreHello, type CoreHello, type HerdrClient, type HerdrCore } from "@huhu/herdr-client";
 import { z } from "zod";
 import { machineTerminalId, type MachineAddInput, type MachineSelection, type MachineStatus, type MachineTerminalView } from "../shared/machines.js";
+import type { ManagedLaunchReceipt } from "../shared/workspace-layout.js";
 import { launchHash, processBinding, sameProcess, type ProcessBinding, type Terminal } from "./launch-binding.js";
 import { sshConfigHosts } from "./ssh-config-hosts.js";
 import { selectTargetMachine, TargetMachine, type TargetPlatform } from "./target-machine.js";
@@ -37,13 +38,17 @@ const recordSchema = z.strictObject({
   binding: bindingSchema.optional(),
   controlled: z.literal(true).optional(),
   spaceId: z.string().optional(),
+  checkoutRoot: z.string().min(1).optional(),
 });
 type MachineRecord = z.infer<typeof recordSchema> & { external?: true };
+type WorkspaceLaunchKey = { spaceId: string; coreId: string; machineId: string; intent: string };
+type WorkspaceLaunchClaim = { intent: string; coreId: string; document: string; name?: string | undefined };
+export const workspaceParkedLabel = "huhu.workspace.parked";
 
 const interactiveKinds = new Set(["hc_missing", "incompatible", "needs_login", "auth_failed", "host_key"]);
 const unavailable = (message: string) => new HuhuError("HERDR_UNAVAILABLE", message);
 const stale = () => new HuhuError("VERSION_CONFLICT", "原机器或终端已变化，请重新核对");
-const unknown = () => new HuhuError("RUN_UNKNOWN", "正在核对原终端，尚无法确认启动结果", { details: { outcome: "unknown" } });
+const unknown = () => new HuhuError("RUN_UNKNOWN", "启动结果待核对，请使用原请求", { details: { outcome: "unknown" } });
 
 export function machineAddArgs(input: MachineAddInput): string[] {
   return [
@@ -220,22 +225,39 @@ export class HcMachines {
     id: string,
     program: { argv: string[]; env?: Record<string, string>; controlled?: true } | undefined,
     signal?: AbortSignal,
-    space?: { id: string; assertCurrent(): void },
+    space?: { id: string; assertCurrent(): void; launch?: WorkspaceLaunchClaim },
   ) {
     const current = await this.ready(signal);
     const row = await this.selected(current.client, selection, current.signal);
     if (row.state !== "connected") throw unavailable(`${row.name}：${row.why ?? row.state}`);
     if (row.id === current.hello.core.id || row.id === current.hello.core.name) throw unavailable("目标机标识与 Engine Core 冲突");
     const { controlled, ...params } = program ?? {};
+    const launch = space?.launch;
+    if (launch && current.hello.core.id !== launch.coreId) throw stale();
     space?.assertCurrent();
-    return this.run(current, id, `${program ? "Agent" : "Shell"} · ${row.name}`, row.id, { on: row.id, ...(cwd && { cwd }), ...params }, { cwd, program, kind: "workspace", spaceId: space?.id }, controlled, space?.id);
+    return this.run(
+      current,
+      id,
+      launch?.name ?? `${program ? "Agent" : "Shell"} · ${row.name}`,
+      row.id,
+      { on: row.id, ...(cwd && { cwd }), ...params },
+      { cwd, program, kind: "workspace", spaceId: space?.id },
+      controlled,
+      space?.id,
+      launch && cwd ? { ...launch, cwd } : undefined,
+    );
   }
 
-  async launchLocalTemplate(cwd: string, id: string, template: string, signal?: AbortSignal) {
-    const current = await this.ready(signal);
-    const { templates } = await current.client.call<{ templates: { name: string; error?: string }[] }>("templates.list", {}, current.signal);
-    if (!templates.some(({ name, error }) => name === template && !error)) throw errors.notFound("所选目标的 HC 模板不可用");
-    return this.run(current, id, template, null, { argv: [template], cwd }, { cwd, template });
+  async recoverWorkspaceLaunch(id: string, key: WorkspaceLaunchKey, signal?: AbortSignal) {
+    const record = this.read(id);
+    if (!record) return undefined;
+    const { spaceId, coreId, machineId, checkoutRoot, intent } = record;
+    if (spaceId !== key.spaceId || coreId !== key.coreId || machineId !== key.machineId || intent !== key.intent || !checkoutRoot) throw stale();
+    const facts = await this.terminal(id, signal).catch(() => {
+      throw unknown();
+    });
+    const receipt: ManagedLaunchReceipt = { machineId, coreId, spaceId, checkoutRoot, address: facts.view.address, processGeneration: facts.identity.processGeneration };
+    return { terminal: facts.view, receipt, live: facts.state === "live" };
   }
 
   private async maintenance(current: Awaited<ReturnType<HcMachines["ready"]>>, id: string, label: string, args: string[], target?: string) {
@@ -383,13 +405,14 @@ export class HcMachines {
     request: unknown,
     controlled?: true,
     spaceId?: string,
+    launch?: WorkspaceLaunchClaim & { cwd: string },
   ): Promise<MachineTerminalView> {
     const file = this.file(id);
-    const intent = launchHash({ machineId, request });
-    const labels = { ...this.labels(id), ...(spaceId && { "huhu.space": spaceId }) };
+    const intent = launch?.intent ?? launchHash({ machineId, request });
+    const labels = { ...this.labels(id), ...(spaceId && { "huhu.space": spaceId }), ...(launch && { [workspaceParkedLabel]: launch.document }) };
     mkdirSync(this.scope.stateDir, { recursive: true, mode: 0o700 });
     signal.throwIfAborted();
-    let record: MachineRecord = { id, intent, label, coreId: hello.core.id, machineId, ...(controlled && { controlled }), ...(spaceId && { spaceId }) };
+    let record: MachineRecord = { id, intent, label, coreId: hello.core.id, machineId, ...(controlled && { controlled }), ...(spaceId && { spaceId }), ...(launch && { checkoutRoot: launch.cwd }) };
     let start = false;
     try {
       writeFileSync(file, JSON.stringify(record), { flag: "wx", mode: 0o600, flush: true });
@@ -397,7 +420,7 @@ export class HcMachines {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       const previous = this.read(id);
-      if (!previous || previous.intent !== intent || previous.coreId !== hello.core.id) throw stale();
+      if (!previous || previous.intent !== intent || previous.coreId !== hello.core.id || previous.machineId !== machineId || previous.spaceId !== spaceId) throw stale();
       record = previous;
     }
     if (start) {
@@ -431,11 +454,19 @@ export class HcMachines {
     if (record.external) {
       if (terminal.labels?.["huhu.vault"]) throw errors.permissionDenied("原终端属于受控的 Huhu 会话");
     } else if (!Object.entries(this.labels(record.id)).every(([key, value]) => terminal.labels?.[key] === value)) throw unknown();
+    if (record.checkoutRoot && (terminal.cwd !== record.checkoutRoot || terminal.labels?.["huhu.space"] !== record.spaceId)) throw unknown();
     if (record.binding && (!address || !sameProcess({ ...record.binding, address }, binding))) throw stale();
     return { binding, terminal };
   }
 
   private bind(record: MachineRecord, raw: Terminal) {
+    const saved = this.read(record.id);
+    if (!saved || saved.intent !== record.intent) throw stale();
+    if (saved.binding) {
+      if (saved.binding.address.split("/").at(-1) !== raw.address.split("/").at(-1)) throw stale();
+      const { binding, terminal } = this.assertBinding(saved, raw, raw.address);
+      return this.view(saved, binding, terminal);
+    }
     const { binding, terminal } = this.assertBinding(record, raw);
     const file = this.file(record.id);
     const temporary = `${file}.${randomUUID()}.tmp`;

@@ -146,6 +146,9 @@ export interface LaunchInput {
   requestId: string;
   /** 分栏发起的启动只可使用首次接受的工作区操作重查。 */
   workspaceIntent?: string;
+  name?: string | undefined;
+  /** Only accepted through the desktop template capability. */
+  template?: string | undefined;
   /** 恢复历史会话（仅内部调用：id 来自对历史的扫描结果，不由外部直接传入）。 */
   resumeSessionId?: string | undefined;
   history?: (HistoryLaunch & { sourceId: string; revision?: string; sourceCwd?: string }) | undefined;
@@ -153,6 +156,7 @@ export interface LaunchInput {
   /** 显式 cwd 必须是 Space 范围内的现有绝对目录。 */
   cwd?: string | undefined;
   checkoutRoot?: string | undefined;
+  args?: string[] | undefined;
   /** 终端命令（只与 provider=shell 一起用）：以 `argv = [shell, -c, command]` 运行，能拿到退出码。 */
   command?: string | undefined;
   shell?: ShellName | undefined;
@@ -478,7 +482,7 @@ export class SessionsService {
     const previous = this.recordedLaunch(input.requestId, intent);
     if (previous) this.verifyIntent(previous, intent);
     if (previous?.launchReceipt?.nativeCancelledBeforeStart) throw this.nativeCancellation(previous);
-    if (previous?.launchReceipt?.attempt && input.history) return this.doLaunch(input, intent, undefined, undefined, signal, undefined);
+    if (previous?.launchReceipt?.attempt && (input.history || input.workspaceIntent)) return this.doLaunch(input, intent, undefined, undefined, signal, undefined);
 
     const canTrackPi = input.provider === "pi" && !input.environment && !input.history && !input.resumeSessionId && !input.expectedConfigurationId;
     const newPiId = canTrackPi ? `huhu-${launchHash([this.d.vaultId, input.spaceId, input.requestId])}` : undefined;
@@ -594,12 +598,26 @@ export class SessionsService {
         throw new HuhuError("PERMISSION_DENIED", "当前工作区版本尚未批准 Agent 写入", { details: { reason: "workspace_write_approval_required" } });
       }
       controlled = await this.d.codex.prepare(input, approval);
+    } else if (input.template) {
+      if (input.provider !== "shell" || input.environment || input.command !== undefined) throw errors.invalidInput("HC 模板的启动方式无效");
+      argv = [input.template];
     } else if (input.command !== undefined) {
       if (input.provider !== "shell") throw errors.invalidInput("command 只能与终端（shell）一起用");
       argv = input.approvedShell?.argv ?? shellCommand(input.shell ?? "default", input.command);
       if (input.env && Object.keys(input.env).length > 0) env = input.env;
     } else if (input.provider !== "shell") {
-      const r = await this.d.resolve({ agentId: input.provider, mode: "interactive", model: input.model, effort: input.effort, fast: input.fast, prompt: input.prompt, resume: input.resumeSessionId, history: input.history, newPiId });
+      const r = await this.d.resolve({
+        agentId: input.provider,
+        mode: "interactive",
+        model: input.model,
+        effort: input.effort,
+        fast: input.fast,
+        prompt: input.prompt,
+        args: input.args,
+        resume: input.resumeSessionId,
+        history: input.history,
+        newPiId,
+      });
       argv = [r.command, ...r.argv];
       env = Object.keys(r.env).length > 0 ? r.env : undefined;
       nativeSessionId = r.nativeSessionId;
@@ -768,7 +786,8 @@ export class SessionsService {
       intentHash: intent.resolvedHash,
       literalIntentHash: intent.literalHash,
       executionHash,
-      argvHash: argv ? launchHash(argv) : null,
+      argvHash: argv && !input.template ? launchHash(argv) : null,
+      checkoutRoot: input.checkoutRoot ? cwd : localDrivePath(space.root),
     };
     const history = input.history;
     const nativeSessionId = history
@@ -786,7 +805,7 @@ export class SessionsService {
       state: "launching",
       requestId: input.requestId,
       terminalId: null,
-      name: input.command !== undefined ? "命令：" + input.command.replace(/\s+/g, " ").slice(0, 40) : input.provider === "shell" ? "终端" : (agentById(input.provider)?.displayName ?? input.provider),
+      name: input.name ?? input.template ?? (input.command !== undefined ? "命令：" + input.command.replace(/\s+/g, " ").slice(0, 40) : input.provider === "shell" ? "终端" : (agentById(input.provider)?.displayName ?? input.provider)),
       ...(input.command !== undefined ? { command: input.command } : {}),
       ...(input.approvedShell || redactEnv ? { hasEnv: true } : {}),
       cwd,
@@ -836,6 +855,10 @@ export class SessionsService {
         this.save({ ...current, state: "failed", error: "启动环境未通过提交前复核，启动请求尚未发送。" });
         throw error;
       }
+    }
+    if (input.template) {
+      const { templates } = await client.call<{ templates: { name: string; error?: string }[] }>("templates.list", {}, signal);
+      if (!templates.some(({ name, error }) => name === input.template && !error)) throw errors.notFound("所选目标的 HC 模板不可用");
     }
     if (input.checkoutRoot) {
       try {
@@ -1162,6 +1185,14 @@ export class SessionsService {
 
   hasLaunchAttempt(requestId: string): boolean {
     return this.recordedLaunch(requestId)?.launchReceipt?.attempt !== undefined;
+  }
+
+  hasWorkspaceLaunchAttempt(spaceId: string, requestId: string): boolean {
+    const index = this.readRequestIndex(requestId);
+    if (!index || "nativeCancelledBeforeStart" in index) return false;
+    const record = this.recordedLaunch(requestId, undefined, index);
+    if (record?.spaceId !== spaceId) throw errors.idempotencyMismatch();
+    return record.launchReceipt?.attempt !== undefined;
   }
 
   historyLaunchReplay(requestId: string, selection: string): LaunchInput | undefined {

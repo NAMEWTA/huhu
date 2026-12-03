@@ -15,6 +15,7 @@ export interface ResolveInput {
   fast?: boolean | undefined;
   /** interactive：附加提示词；headless：任务提示词（走 stdin）。 */
   prompt?: string | undefined;
+  args?: string[] | undefined;
   /** headless 新会话：指定会话 id（条目有 newSession 时使用）。 */
   sessionId?: string | undefined;
   /** Internal ID for a new interactive Pi session, assigned before submitting to Core. */
@@ -129,7 +130,7 @@ export function resolveAgentLaunch(
   const warnings: string[] = [];
   const history = input.history;
   const uuidProvider = entry.id === "claude" || entry.id === "codex" ? entry.id : undefined;
-  const userArgs = user.args ?? (history && uuidProvider ? [] : entry.fullAccessArgs);
+  const userArgs = [...(user.args ?? (history && uuidProvider ? [] : entry.fullAccessArgs)), ...(input.args ?? [])];
   const argv: string[] = [];
   const overridesHistory = userArgs.some((arg) => HISTORY_FLAGS.test(arg) || (arg === "-c" && entry.id !== "codex")) || !!(history && uuidProvider && overridesUuidHistory(userArgs, uuidProvider));
   const env = { ...entry.env, ...user.env };

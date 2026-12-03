@@ -20,7 +20,7 @@ import {
   type WorkspaceTarget,
   type WorkspaceView,
 } from "../shared/workspace-layout.js";
-import { type LaunchInput, type SessionsService } from "./sessions.js";
+import { sessionGeneration, type LaunchInput, type SessionsService } from "./sessions.js";
 import { launchHash, processBinding, type Terminal } from "./launch-binding.js";
 import type { SpaceStore } from "./spaces.js";
 import { readWorkspaceDocument } from "./workspace-package.js";
@@ -212,7 +212,7 @@ export class WorkspaceLayoutService {
   launch(input: LaunchInput, target: WorkspaceTarget, baseVersion: number, signal: AbortSignal): Promise<WorkspaceLaunchView> {
     return this.operate(signal, async (active) => {
       const { spaceId, requestId } = input;
-      const recorded = this.deps.sessions.list(spaceId).find((session) => session.requestId === requestId && session.launchReceipt?.attempt);
+      const recorded = this.deps.sessions.hasWorkspaceLaunchAttempt(spaceId, requestId);
       if (!recorded) this.deps.spaces.validateForLaunch(spaceId, input.spaceRevision);
       const current = await this.current(spaceId);
       const pending = placeSession(current.view.layout, target, `pending-${requestId}`, requestId);
@@ -222,21 +222,26 @@ export class WorkspaceLayoutService {
       }
       // 已经提交过的请求走会话对账，即使其他窗口关闭了当时的分栏。
       const session = await this.deps.sessions.launch({ ...input, workspaceIntent: launchHash({ baseVersion, target }) }, active);
+      const receipt = session.launchReceipt;
+      const binding = receipt?.attempt;
+      const processGeneration = sessionGeneration(session);
+      if (!binding || !receipt.checkoutRoot || !session.terminalId || !processGeneration) throw new HuhuError("RUN_UNKNOWN", "启动结果待核对", { details: { requestId, sessionId: session.id } });
+      const result = { sessionId: session.id, receipt: { machineId: receipt.machineId, coreId: binding.core.id, address: session.terminalId, processGeneration, spaceId: session.spaceId, checkoutRoot: receipt.checkoutRoot } };
       const attached = sessionPlacement(current.view.layout, session.id);
-      if (attached) return { sessionId: session.id, workspace: current.view, placement: attached };
-      if (current.view.version === baseVersion && pending) {
+      if (attached) return { ...result, workspace: current.view, placement: attached };
+      if (session.state === "running" && current.view.version === baseVersion && pending) {
         const next = placeSession(current.view.layout, target, session.id, requestId);
         if (next && SpaceLayoutSchema.safeParse(next.layout).success) {
           try {
             const workspace = await this.save(current, next.layout, active);
-            return { sessionId: session.id, workspace, placement: { tab: next.tab, leaf: next.leaf } };
+            return { ...result, workspace, placement: { tab: next.tab, leaf: next.leaf } };
           } catch {
             const latest = await this.read(spaceId).catch(() => current.view);
-            return { sessionId: session.id, workspace: latest, placement: sessionPlacement(latest.layout, session.id) };
+            return { ...result, workspace: latest, placement: sessionPlacement(latest.layout, session.id) };
           }
         }
       }
-      return { sessionId: session.id, workspace: current.view, placement: null };
+      return { ...result, workspace: current.view, placement: null };
     });
   }
 

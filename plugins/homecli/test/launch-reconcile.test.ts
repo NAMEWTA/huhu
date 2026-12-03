@@ -1,11 +1,13 @@
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { HuhuError } from "@huhu/contracts";
 import { HerdrError, type HerdrClient } from "@huhu/herdr-client";
 import { afterEach, expect, test } from "vitest";
 import { SessionsService, type LaunchInput, type SessionsDeps } from "../src/engine/sessions.js";
 import { SpaceStore } from "../src/engine/spaces.js";
+import { WorkspaceLayoutService } from "../src/engine/workspace-layout.js";
 
 const scratch: string[] = [];
 afterEach(() => {
@@ -25,10 +27,31 @@ function fixture() {
   const params = { cwd, argv: ["synthetic.cmd", "two words"], labels: {} as Record<string, string> };
   const terminal = { ...params, address: "t1", created_ms: 101, pid: 123 as number | null, state: "live" as string | undefined, reason: null as string | null, finished_ms: null as number | null, exit_code: null as number | null };
   const terminals: (typeof terminal)[] = [];
-  const fake = { tries: 0, fail: null as "before-send" | "rejected" | "lost" | "spawn-timeout" | null, listFails: false, coreId: "core-id", generation: 1, args: ["two words"] };
+  const fake = {
+    tries: 0,
+    fail: null as "before-send" | "rejected" | "lost" | "spawn-timeout" | null,
+    listFails: false,
+    coreId: "core-id",
+    generation: 1,
+    args: ["two words"],
+    templates: [{ name: "reviewer" }],
+    conflict: null as Record<string, unknown> | null,
+  };
+  let document = { version: 0, value: null as unknown };
   const client = {
-    call: async (method: string, input?: typeof params) => {
+    call: async (method: string, input?: typeof params & { value?: unknown }) => {
       if (method === "hello") return { core: { id: fake.coreId }, generation: fake.generation };
+      if (method === "templates.list") return { templates: fake.templates };
+      if (method === "doc.get") return document;
+      if (method === "doc.set") {
+        if (fake.conflict) {
+          document = { version: document.version + 1, value: fake.conflict };
+          fake.conflict = null;
+          throw new HerdrError({ code: -32000, data: { kind: "conflict" }, message: "layout changed" });
+        }
+        document = { version: document.version + 1, value: input?.value };
+        return { version: document.version };
+      }
       if (method === "terminal.list") {
         if (fake.listFails) throw new Error("list unavailable");
         return { terminals }; // Deliberately ignores server-side filters so the caller must check identity.
@@ -37,7 +60,7 @@ function fixture() {
         fake.tries++;
         if (fake.fail === "rejected") throw new HerdrError({ code: -32602, data: { kind: "invalid_params" }, message: "invalid params" });
         if (fake.fail === "spawn-timeout") throw new HerdrError({ code: -32000, data: { kind: "spawn_failed" }, message: "the holder did not answer" });
-        const result = { ...terminal, ...input };
+        const result = { ...terminal, ...input, address: `t${terminals.length + 1}`, ...(input?.argv?.[0] === "reviewer" && { argv: ["/bin/sh", "-c", "fixture agent"] }) };
         terminals.push(result);
         if (fake.fail === "lost") throw new Error("run reply lost");
         return result;
@@ -58,8 +81,52 @@ function fixture() {
     now: () => new Date("2026-11-20T00:00:00Z"),
   };
   const reopen = (over: Partial<SessionsDeps> = {}) => new SessionsService({ ...deps, ...over });
-  return { dir, target, terminal, terminals, fake, reopen, spaces };
+  const layout = () => new WorkspaceLayoutService({ documentName: "fixture", spaces, sessions: reopen(), core: deps.core, readOnly: false, signal: new AbortController().signal });
+  return { dir, target, terminal, terminals, fake, reopen, spaces, layout };
 }
+
+test("workspace receipts preserve the real checkout across concurrent launch, layout conflict and retry", async () => {
+  const { target, fake, layout, terminals } = fixture();
+  const checkoutRoot = path.join(path.dirname(target.cwd), "linked review");
+  const git = (...args: string[]) => execFileSync("git", ["-C", target.cwd, ...args], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+  git("init", "-b", "main");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-m", "initial");
+  git("worktree", "add", "-b", "review", checkoutRoot);
+  const view = layout();
+  const placement = { kind: "tab" } as const;
+  const signal = new AbortController().signal;
+  const shell = await view.launch({ ...target, provider: "shell", prompt: undefined }, placement, 0, signal);
+  expect(shell.receipt).toMatchObject({ address: "t1", machineId: "machine-1", coreId: "core-id", spaceId: target.spaceId, checkoutRoot: target.cwd });
+  const input = { ...target, cwd: undefined, checkoutRoot, requestId: "linked-review", name: "Review" };
+  fake.conflict = { format: 1, spaces: { [target.spaceId]: shell.workspace.layout }, revisions: { [target.spaceId]: 2 } };
+  const [failedLayout, replay] = await Promise.all([view.launch(input, placement, 1, signal), view.launch(input, placement, 1, signal)]);
+  expect(replay).toEqual(failedLayout);
+  expect(replay.placement).toBeNull();
+  expect(replay.receipt).toMatchObject({ address: "t2", machineId: "machine-1", coreId: "core-id", spaceId: target.spaceId, checkoutRoot });
+  expect(replay.receipt.processGeneration).not.toBe(shell.receipt.processGeneration);
+  git("worktree", "remove", checkoutRoot);
+  expect(await layout().launch(input, placement, 1, signal)).toEqual(replay);
+  expect(terminals).toHaveLength(2);
+});
+
+test("the original template receipt survives response loss and expansion by Core", async () => {
+  const { target, fake, layout, terminals } = fixture();
+  const input = { ...target, provider: "shell" as const, prompt: undefined, template: "reviewer" };
+  const placement = { kind: "tab" } as const;
+  const signal = new AbortController().signal;
+  await expect(layout().launch({ ...input, template: "absent", requestId: "missing-template" }, placement, 0, signal)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect(fake.tries).toBe(0);
+  fake.fail = "lost";
+  fake.listFails = true;
+  await expect(layout().launch(input, placement, 0, signal)).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
+  expect(fake.tries).toBe(1);
+  fake.listFails = false;
+  fake.templates = [];
+  const result = await layout().launch(input, placement, 0, signal);
+  expect(result).toMatchObject({ receipt: { address: "t1", checkoutRoot: target.cwd, spaceId: target.spaceId }, placement: expect.any(Object) });
+  expect(await layout().launch(input, placement, 0, signal)).toEqual(result);
+  expect(terminals).toHaveLength(1);
+});
 
 test("same intent dedupes across reopens, while target, cwd, provider and resolved argv changes conflict", async () => {
   const { dir, fake, reopen, spaces, target, terminals } = fixture();

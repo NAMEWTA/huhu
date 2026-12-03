@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathS
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { startHcMachineCore } from "./hc-machine-core.js";
+import { fixtureHcTemplates, startHcMachineCore } from "./hc-machine-core.js";
 
 const shared = "/srv/app";
 const hostIds = ["host-box", "host-lab"] as const;
@@ -67,6 +67,7 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
           return { result: { path: file, bytes: bytes.length } };
         }
         const argv = params.argv as string[];
+        if (argv[0] === "hc" && argv[1] === "templates") return execResult(0, JSON.stringify({ templates: fixtureHcTemplates }));
         if (argv[0] === "uname") return execResult(0, id === "host-box" ? "Linux x86_64\n" : "Linux aarch64\n");
         if (argv[0] === "git") {
           const result = git(cwd, argv.slice(1).map(translate), typeof params.input === "string" ? Buffer.from(params.input, "base64") : undefined);

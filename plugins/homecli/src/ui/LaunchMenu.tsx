@@ -1,16 +1,22 @@
-import { IconButton, Popover } from "@huhu/ui";
-import { scoreText } from "@huhu/workbench";
-import { ArrowLeft, ChevronLeft, Search, Settings2 } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Button, FormDialog } from "@huhu/ui";
+import { scoreText, useCapability } from "@huhu/workbench";
+import { BookOpen, Search } from "lucide-react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { AGENT_CATALOG, AGY_EFFORTS, isEnabled, type AgentCatalogEntry, type AgentSettingsFile } from "../shared/index.js";
-import { AgentIcon } from "./AgentIcon.js";
+import { LaunchArgumentsSchema, LaunchDisplayNameSchema, type SplitDirection, type WorkspaceTarget } from "../shared/workspace-layout.js";
+import type { Worktree } from "../engine/project-worktrees.js";
 import type { AgentEnvironmentApproval } from "../engine/interactive-environment.js";
+import { AgentIcon } from "./AgentIcon.js";
+import { worktreeLabel } from "./WorkspaceWorktrees.js";
 
 export interface LaunchOptions {
   model?: string;
   effort?: string;
   fast?: boolean;
   prompt?: string;
+  args?: string[];
+  name?: string;
+  template?: string;
   environment?: AgentEnvironmentApproval;
 }
 export interface Detected {
@@ -18,193 +24,263 @@ export interface Detected {
   displayName: string;
   installed: boolean;
 }
+export type LaunchScope = { spaceId: string; spaceRevision: number };
+export type LaunchDestination = { target: WorkspaceTarget; checkoutRoot?: string | undefined };
+export type LaunchFormSelection = LaunchDestination & { provider: string; options: LaunchOptions };
+
+const directions = [
+  ["right", "向右分栏"],
+  ["down", "向下分栏"],
+  ["left", "向左分栏"],
+  ["up", "向上分栏"],
+] as const;
 
 export function LaunchMenu({
   trigger,
-  directory,
+  machine,
+  space,
+  root,
+  destination,
+  split,
+  worktrees,
   detected,
+  remoteScope,
   settings,
   onLaunch,
   onOpenSettings,
   onOpenEnvironment,
   templates,
-  onTemplate,
+  preferredTemplate,
   onClose,
 }: {
-  trigger: HTMLButtonElement;
-  directory?: string | undefined;
-  detected: Detected[];
+  trigger: HTMLElement | null;
+  machine: string;
+  space: string;
+  root: string;
+  destination: LaunchDestination;
+  split?: Extract<WorkspaceTarget, { kind: "leaf" }> | null | undefined;
+  worktrees?: readonly Worktree[] | undefined;
+  detected?: Detected[] | undefined;
+  remoteScope?: LaunchScope | undefined;
   settings: AgentSettingsFile;
-  onLaunch(provider: string, o?: LaunchOptions): void;
+  onLaunch(selection: LaunchFormSelection): void;
   onOpenSettings(): void;
-  onOpenEnvironment?: (() => void) | undefined;
-  onClose(restoreFocus?: boolean): void;
+  onOpenEnvironment?: ((selection: LaunchFormSelection) => void) | undefined;
+  onClose(): void;
   templates?: { name: string; description: string; error?: string }[] | undefined;
-  onTemplate?(name: string): void;
+  preferredTemplate?: string | undefined;
 }) {
-  const [provider, setProvider] = useState<AgentCatalogEntry["id"] | null>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const anchor = useRef(trigger);
-  const focusPanel = useRef(false);
-  const panelId = useId();
-  const enabled = AGENT_CATALOG.filter((entry) => isEnabled(settings, entry.id));
-  const installed = new Set(detected.filter((entry) => entry.installed).map((entry) => entry.id));
-  const first = enabled.find(({ id }) => id === settings.defaultAgent) ?? enabled.find(({ id }) => installed.has(id));
-  const ordered = first ? [first, ...enabled.filter((entry) => entry !== first)] : enabled;
-  const entry = ordered.find(({ id }) => id === provider && installed.has(id));
-  const activeProvider = entry?.id;
+  const [provider, setProvider] = useState(preferredTemplate ? "template" : "shell");
+  const [template, setTemplate] = useState(preferredTemplate ?? "");
+  const [directory, setDirectory] = useState(destination.checkoutRoot ?? root);
+  const [position, setPosition] = useState(destination.target.kind === "leaf" ? (destination.target.direction ?? "empty") : "tab");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const submitted = useRef(false);
+  const invoker = useRef(trigger);
+  const [advanced, setAdvanced] = useState(Boolean(preferredTemplate));
+  const checkout = worktrees?.find(({ root }) => root === directory);
+  const target = position === "tab" ? { kind: "tab" as const } : position === "empty" ? destination.target : split && { ...split, direction: position as SplitDirection };
+  const selected = target && { target, ...(directory !== root && { checkoutRoot: directory }) };
+  const targetCli = useCapability<{ provider: string; path: string | null }[]>(
+    "homecli.workspaces.cli",
+    { ...remoteScope, ...(selected?.checkoutRoot && { checkoutRoot: selected.checkoutRoot }) },
+    { enabled: !!remoteScope && checkout?.availability !== "missing" },
+  );
+  const installed = new Set(remoteScope ? targetCli.data?.filter(({ path }) => !!path).map(({ provider }) => provider) : detected?.filter(({ installed }) => installed).map(({ id }) => id));
+  const entry = AGENT_CATALOG.find(({ id }) => id === provider);
+  const unavailable = checkout?.availability === "missing" ? "所选工作树目录不可用" : remoteScope && targetCli.isError ? targetCli.error.message : undefined;
+  const templateName = template || templates?.find((item) => !item.error)?.name || "";
+  const available = provider === "shell" || (provider === "template" ? templates?.some(({ name, error }) => name === templateName && !error) : installed.has(provider) && !!entry && isEnabled(settings, entry.id));
 
-  const focusConfiguration = () => panel.current?.querySelector<HTMLElement>("[data-launch-initial]")?.focus({ preventScroll: true });
-  useLayoutEffect(() => {
-    if (activeProvider && focusPanel.current) {
-      focusConfiguration();
-      focusPanel.current = false;
-    }
-    if (provider && !activeProvider) {
-      setProvider(null);
-      focusPanel.current = false;
-      list.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
-    }
-  }, [activeProvider, provider]);
+  function chooseProgram(value: string) {
+    setProvider(value);
+    setAdvanced(value !== "shell");
+    setError(undefined);
+  }
 
-  const back = () => {
-    list.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus({ preventScroll: true });
-    setProvider(null);
-    focusPanel.current = false;
-  };
-  function openProvider(id: AgentCatalogEntry["id"], focus: boolean) {
-    if (id === provider) {
-      if (focus) focusConfiguration();
+  function readSelection(element: HTMLFormElement): LaunchFormSelection | undefined {
+    if (!selected || !available || unavailable) return;
+    const form = new FormData(element);
+    const rawName = String(form.get("name") ?? "").trim();
+    const name = rawName ? LaunchDisplayNameSchema.safeParse(rawName) : undefined;
+    const args = LaunchArgumentsSchema.safeParse(
+      String(form.get("args") ?? "")
+        .split(/\r?\n/u)
+        .map((arg) => arg.trim())
+        .filter(Boolean),
+    );
+    if ((name && !name.success) || !args.success) {
+      setError(name && !name.success ? "会话名称不能包含控制字符。" : "追加参数最多 32 项，每项最多 1024 字符。");
       return;
     }
-    if (!focus && panel.current?.contains(document.activeElement)) return;
-    focusPanel.current = focus;
-    setProvider(id);
+    const model = String(form.get("model") ?? "").trim();
+    const effort = String(form.get("effort") ?? "");
+    const prompt = String(form.get("prompt") ?? "").trim();
+    return {
+      ...selected,
+      provider,
+      options: {
+        ...(name?.data && { name: name.data }),
+        ...(provider === "template" && { template: templateName }),
+        ...(model && { model }),
+        ...(effort && { effort }),
+        ...(element.elements.namedItem("fast") && { fast: form.has("fast") }),
+        ...(prompt && { prompt }),
+        ...(args.data.length && { args: args.data }),
+      },
+    };
   }
-  const movingMouse = (event: PointerEvent) => event.pointerType === "mouse" && (event.movementX !== 0 || event.movementY !== 0);
 
   return (
-    <Popover.Root
+    <FormDialog
       open
-      onOpenChange={(open) => {
-        if (!open) onClose(false);
+      compact
+      title="新建会话"
+      returnFocusRef={invoker}
+      testId="launch-menu"
+      error={error}
+      busy={busy}
+      onClose={onClose}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (submitted.current) return;
+        const launch = readSelection(event.currentTarget);
+        if (!launch) return;
+        submitted.current = true;
+        setBusy(true);
+        onLaunch(launch);
       }}
-    >
-      <Popover.Anchor virtualRef={anchor} />
-      <Popover.Portal>
-        <Popover.Content
-          className="homecli-launcher"
-          aria-label="启动 Agent"
-          data-configuring={Boolean(entry)}
-          data-testid="launch-menu-popover"
-          align="end"
-          sideOffset={5}
-          collisionPadding={8}
-          onCloseAutoFocus={(event) => event.preventDefault()}
-          onInteractOutside={(event) => {
-            if (event.target instanceof Node && trigger.contains(event.target)) event.preventDefault();
-          }}
-          onEscapeKeyDown={(event) => {
-            event.preventDefault();
-            if (event.isComposing || event.keyCode === 229) return;
-            event.stopPropagation();
-            if (entry) back();
-            else onClose();
-          }}
-        >
-          <div className="homecli-launch-menu" data-testid="launch-menu">
-            {directory && (
-              <code className="homecli-launch-directory" title={directory}>
-                {directory}
-              </code>
-            )}
-            <div className="homecli-launch-menu-list" ref={list}>
-              <button type="button" className="homecli-launch-menu-row" data-testid="launch-shell" onClick={() => onLaunch("shell")}>
-                <AgentIcon id="shell" />
-                <span className="hu-flex-fill">新终端</span>
-                <kbd>Ctrl+T</kbd>
-              </button>
-              {ordered.map((agent) => {
-                const available = installed.has(agent.id);
-                const expanded = agent.id === activeProvider;
+      actions={(form) => (
+        <>
+          <Button type="button" onClick={onClose} disabled={busy}>
+            取消
+          </Button>
+          <Button type="submit" form={form} variant="primary" data-testid={provider === "shell" ? "launch-shell" : "launch-submenu-start"} disabled={busy || !available || !!unavailable || !selected}>
+            启动会话
+          </Button>
+        </>
+      )}
+      main={
+        <>
+          <p className="homecli-launch-directory">
+            {machine} / <strong>{space}</strong>
+            <br />
+            <code>{directory}</code>
+          </p>
+          {!!worktrees?.length && (
+            <label className="homecli-launch-field">
+              目标工作树
+              <select name="checkout" value={directory} onChange={(event) => setDirectory(event.target.value)}>
+                {!checkout && <option value={directory}>{directory}</option>}
+                {worktrees.map((tree) => (
+                  <option key={tree.root} value={tree.root} disabled={tree.availability === "missing"}>
+                    {worktreeLabel(tree)} · {tree.root}
+                    {tree.availability === "missing" ? " · 待核对" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {unavailable && (
+            <p role="status" className="hu-hint-text">
+              {unavailable}
+            </p>
+          )}
+          <fieldset className="homecli-launch-program">
+            <legend>程序</legend>
+            <div className="homecli-launch-programs">
+              <label>
+                <input type="radio" name="provider" value="shell" checked={provider === "shell"} onChange={() => chooseProgram("shell")} />
+                <AgentIcon id="shell" /> Shell
+              </label>
+              {AGENT_CATALOG.map((agent) => {
+                const reason = !isEnabled(settings, agent.id) ? "已停用" : !installed.has(agent.id) ? (remoteScope && targetCli.isPending ? "探测中" : unavailable ? "无法探测" : "未安装") : "";
                 return (
-                  <button
-                    key={agent.id}
-                    type="button"
-                    className="homecli-launch-menu-row"
-                    aria-expanded={available ? expanded : undefined}
-                    aria-controls={expanded ? panelId : undefined}
-                    disabled={!available}
-                    data-testid="launch-agent"
-                    data-agent={agent.id}
-                    title={available ? undefined : "未检测到，请在智能体设置中检查命令"}
-                    onPointerMove={(event) => {
-                      if (available && movingMouse(event)) openProvider(agent.id, false);
-                    }}
-                    onClick={() => openProvider(agent.id, true)}
-                    onKeyDown={(event) => {
-                      if (event.key !== "ArrowRight" || event.nativeEvent.isComposing) return;
-                      event.preventDefault();
-                      openProvider(agent.id, true);
-                    }}
-                  >
-                    <AgentIcon id={agent.id} />
-                    <span className="hu-flex-fill">{agent.displayName}</span>
-                    {available ? <ChevronLeft size={14} aria-hidden /> : <span className="homecli-launch-menu-tag">未检测到</span>}
-                  </button>
+                  <label key={agent.id} data-testid="launch-agent" data-agent={agent.id}>
+                    <input type="radio" name="provider" value={agent.id} checked={provider === agent.id} disabled={!!reason} onChange={() => chooseProgram(agent.id)} />
+                    <AgentIcon id={agent.id} /> {agent.displayName}
+                    {reason && <small> · {reason}</small>}
+                  </label>
                 );
               })}
-              {onTemplate &&
-                templates?.map(({ name, description, error }) => (
-                  <button type="button" key={name} className="homecli-launch-menu-row" title={error ?? description} disabled={!!error} onClick={() => onTemplate(name)}>
-                    模板 · {name}
-                  </button>
-                ))}
-              {onOpenEnvironment ? (
-                <button type="button" className="homecli-launch-menu-row" onClick={onOpenEnvironment}>
-                  使用启动环境…
-                </button>
-              ) : null}
-              <button type="button" className="homecli-launch-menu-row" data-testid="launch-open-settings" onClick={onOpenSettings}>
-                <Settings2 size={16} aria-hidden />
-                <span className="hu-flex-fill">智能体设置…</span>
-              </button>
+              {!!templates?.length && (
+                <label>
+                  <input type="radio" name="provider" value="template" checked={provider === "template"} onChange={() => chooseProgram("template")} />
+                  <BookOpen size={16} aria-hidden /> HC 模板
+                </label>
+              )}
             </div>
-            {entry ? (
-              <div
-                key={entry.id}
-                id={panelId}
-                ref={panel}
-                className="homecli-launch-menu-sub"
-                role="group"
-                aria-label={entry.displayName}
-                data-testid="launch-submenu"
-                onKeyDown={(event) => {
-                  if (event.key !== "ArrowLeft" || event.nativeEvent.isComposing || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
-                  event.preventDefault();
-                  back();
-                }}
-              >
-                <LaunchConfiguration entry={entry} settings={settings} onBack={back} onLaunch={(options) => onLaunch(entry.id, options)} />
+          </fieldset>
+          <label className="homecli-launch-field">
+            会话名称（可选）
+            <input type="text" name="name" maxLength={100} autoComplete="off" placeholder="默认使用程序名称" />
+          </label>
+          <label className="homecli-launch-field">
+            打开位置
+            <select name="position" value={position} onChange={(event) => setPosition(event.target.value as typeof position)}>
+              <option value="tab">新标签</option>
+              {destination.target.kind === "leaf" && !destination.target.direction && <option value="empty">当前空分栏</option>}
+              {split &&
+                directions.map(([direction, label]) => (
+                  <option key={direction} value={direction}>
+                    {label}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <details className="hu-form-advanced" open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
+            <summary>启动选项</summary>
+            {provider === "shell" && <p className="hu-hint-text">使用目标机的默认 Shell。</p>}
+            {entry && (
+              <div key={entry.id} className="homecli-launch-config" data-testid="launch-submenu">
+                <LaunchConfiguration entry={entry} settings={settings} />
               </div>
-            ) : null}
-          </div>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+            )}
+            {provider === "template" && (
+              <label className="homecli-launch-field">
+                目标机模板
+                <select name="template" value={templateName} onChange={(event) => setTemplate(event.target.value)}>
+                  {templates?.map(({ name, description, error }) => (
+                    <option key={name} value={name} disabled={!!error}>
+                      {name} · {error || description}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="homecli-launch-tools">
+              {onOpenEnvironment && provider !== "template" && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={!selected || !available || !!unavailable}
+                  onClick={({ currentTarget }) => {
+                    const launch = currentTarget.form && readSelection(currentTarget.form);
+                    if (launch) onOpenEnvironment(launch);
+                  }}
+                >
+                  使用启动环境…
+                </Button>
+              )}
+              <Button type="button" variant="ghost" data-testid="launch-open-settings" onClick={onOpenSettings}>
+                智能体设置…
+              </Button>
+            </div>
+          </details>
+        </>
+      }
+    />
   );
 }
 
-function LaunchConfiguration({ entry, settings, onBack, onLaunch }: { entry: AgentCatalogEntry; settings: AgentSettingsFile; onBack(): void; onLaunch(options: LaunchOptions): void }) {
+function LaunchConfiguration({ entry, settings }: { entry: AgentCatalogEntry; settings: AgentSettingsFile }) {
   const user = settings.agents[entry.id];
   const models = entry.options.model ? (entry.options.models ?? []) : [];
   const [query, setQuery] = useState("");
   const [model, setModel] = useState<string>();
   const [effort, setEffort] = useState<string>();
   const [fast, setFast] = useState<boolean>();
-  const [prompt, setPrompt] = useState("");
-  const radioGroup = useId();
   const current = models.find(({ id }) => id === model) ?? models.find(({ id }) => id === user?.model);
   const efforts: readonly string[] = entry.id === "agy" ? AGY_EFFORTS : (current?.efforts ?? []);
   const configuredEffort = user?.effort && efforts.includes(user.effort) ? user.effort : undefined;
@@ -228,20 +304,17 @@ function LaunchConfiguration({ entry, settings, onBack, onLaunch }: { entry: Age
 
   return (
     <>
-      <div className="homecli-launch-menu-heading">
-        <strong>{entry.displayName}</strong>
-        <IconButton icon={ArrowLeft} label="返回 Agent 列表" data-launch-initial={models.length === 0 ? "" : undefined} onClick={onBack} />
-      </div>
       {models.length > 0 ? (
         <>
+          <input type="hidden" name="model" value={current?.id ?? ""} />
           <label className="homecli-launch-menu-search">
             <Search size={14} aria-hidden />
-            <input type="search" aria-label="搜索模型" placeholder="搜索模型…" data-launch-initial="" data-testid="launch-menu-search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={searchKey} />
+            <input type="search" aria-label="搜索模型" placeholder="搜索模型…" data-testid="launch-menu-search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={searchKey} />
           </label>
           <div className="homecli-launch-models" role="radiogroup" aria-label="模型">
             {matches.map((item) => (
               <label key={item.id}>
-                <input type="radio" name={radioGroup} checked={current?.id === item.id} onChange={() => selectModel(item.id)} />
+                <input type="radio" name="model-option" value={item.id} checked={current?.id === item.id} onChange={() => selectModel(item.id)} />
                 <span>{item.label}</span>
               </label>
             ))}
@@ -256,13 +329,13 @@ function LaunchConfiguration({ entry, settings, onBack, onLaunch }: { entry: Age
       {entry.options.model && !models.length ? (
         <label className="homecli-launch-field">
           模型
-          <input type="text" placeholder={user?.model || "使用默认模型"} maxLength={128} value={model ?? ""} onChange={(event) => setModel(event.target.value)} />
+          <input type="text" name="model" placeholder={user?.model || "使用默认模型"} maxLength={128} value={model ?? ""} onChange={(event) => setModel(event.target.value)} />
         </label>
       ) : null}
       {efforts.length > 0 ? (
         <label className="homecli-launch-field">
           推理档位
-          <select value={selectedEffort ?? ""} onChange={(event) => setEffort(event.target.value || undefined)}>
+          <select name="effort" value={selectedEffort ?? ""} onChange={(event) => setEffort(event.target.value || undefined)}>
             <option value="">{configuredEffort ? `使用设置（${configuredEffort}）` : "使用设置"}</option>
             {efforts.map((value) => (
               <option key={value} value={value}>
@@ -274,31 +347,20 @@ function LaunchConfiguration({ entry, settings, onBack, onLaunch }: { entry: Age
       ) : null}
       {canFast ? (
         <label className="homecli-launch-fast">
-          <input type="checkbox" checked={selectedFast} onChange={(event) => setFast(event.target.checked)} />
-          速度：Fast
+          <input type="checkbox" name="fast" checked={selectedFast} onChange={(event) => setFast(event.target.checked)} />
+          快速模式 · Fast
         </label>
       ) : null}
       {entry.interactive.prompt !== "none" ? (
         <label className="homecli-launch-field">
           附加提示词
-          <textarea rows={2} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="可选" />
+          <textarea rows={2} name="prompt" maxLength={16_384} />
         </label>
       ) : null}
-      <button
-        type="button"
-        className="hu-btn hu-btn-primary"
-        data-testid="launch-submenu-start"
-        onClick={() =>
-          onLaunch({
-            ...(current ? { model: current.id } : !models.length && model?.trim() ? { model: model.trim() } : {}),
-            ...(selectedEffort ? { effort: selectedEffort } : {}),
-            ...(canFast ? { fast: selectedFast } : {}),
-            ...(prompt.trim() ? { prompt: prompt.trim() } : {}),
-          })
-        }
-      >
-        启动
-      </button>
+      <label className="homecli-launch-field">
+        追加参数（可选）
+        <textarea rows={2} name="args" placeholder="每行一个参数" maxLength={32_768} />
+      </label>
     </>
   );
 }

@@ -9,7 +9,7 @@ import { emptyLayout, leaves, placeSession, sessionPlacement, SpaceLayoutSchema,
 import { machineTerminalId, type MachineTerminalView } from "../shared/machines.js";
 import { spaceCanLaunch } from "../shared/space.js";
 import { launchHash, processBinding, type Terminal } from "./launch-binding.js";
-import type { HcMachines } from "./hc-machines.js";
+import { workspaceParkedLabel as parkedLabel, type HcMachines } from "./hc-machines.js";
 import { hasRemoteTerminalControl } from "./terminal-bridge.js";
 import { affectedChildren, closeSelection, scopedParent, type CloseEffect, type closeInput, type closePreview, type placementInput } from "./workspace-layout.js";
 import type { SpaceStore } from "./spaces.js";
@@ -20,6 +20,7 @@ import { emptyAgentSettings } from "../shared/settings.js";
 import { workbenchGit, workbenchGitStatus, workbenchGitSummary } from "./workbench-git.js";
 import { containsTerminalDirectory, terminalDirectory } from "./workbench-spaces.js";
 import { gitProject, gitWorktrees, registrationProject, verifyGitCheckout, type GitDirectoryRead } from "./project-worktrees.js";
+import { targetTemplates } from "./workbench-templates.js";
 
 const providers = ["codex", "claude", "pi", "agy"] as const satisfies readonly AgentId[];
 export const TargetProvider = z.enum(["shell", ...providers]);
@@ -32,9 +33,18 @@ export type TargetSelection = { spaceId: string; spaceRevision: number };
 type CheckoutSelection = TargetSelection & { checkoutRoot?: string | undefined };
 type TerminalFacts = Awaited<ReturnType<HcMachines["terminal"]>>;
 type LayoutBasis = TargetSelection & { baseVersion: number };
+type TargetLaunch = LayoutBasis &
+  CheckoutSelection & {
+    provider: z.infer<typeof TargetProvider> | "template";
+    id: string;
+    target: WorkspaceTarget;
+    name?: string | undefined;
+    template?: string | undefined;
+    options?: Pick<ResolveInput, "model" | "effort" | "fast" | "prompt" | "args"> | undefined;
+  };
+type TargetLaunchResult = NonNullable<Awaited<ReturnType<HcMachines["recoverWorkspaceLaunch"]>>> & { workspace: WorkspaceView };
 type CloseRequest = LayoutBasis & z.infer<typeof closePreview>;
 type RemoteRow = Terminal & { status?: { state?: string; app?: string }; status_ms?: number };
-const parkedLabel = "huhu.workspace.parked";
 const terminalIdLabel = "huhu.hc-terminal";
 
 function childImpact(child: Terminal) {
@@ -47,6 +57,8 @@ export function readAcceptedTargetLayout(files: VaultFiles, device: string, docu
 }
 
 export class TargetWorkspaces {
+  private readonly launching = new Map<string, { intent: string; result: Promise<TargetLaunchResult> }>();
+
   constructor(
     private readonly core: HerdrCore,
     private readonly machines: HcMachines,
@@ -135,6 +147,11 @@ export class TargetWorkspaces {
         return { spaceId: space.id, version: current.version, layout: current.value ?? fallback, writable: !this.files.readOnly && machines.some(({ id, state }) => id === space.machineId && state === "connected") };
       }
     }
+    return this.cachedLayout(space, fallback);
+  }
+
+  private cachedLayout(space: ReturnType<SpaceStore["remote"]>, fallback = this.restored(space.id) ?? emptyLayout(space.id)): WorkspaceView {
+    const document = this.docKey(space);
     const candidate = readAcceptedTargetLayout(this.files, this.spaces.machineId, document);
     const cached = candidate?.document === document ? candidate : undefined;
     return { spaceId: space.id, version: cached?.revision ?? 0, layout: cached?.layout ?? fallback, writable: false };
@@ -222,40 +239,67 @@ export class TargetWorkspaces {
     return view;
   }
 
-  async launch(
-    input: LayoutBasis & CheckoutSelection & { provider: z.infer<typeof TargetProvider>; id: string; target: WorkspaceTarget; options?: Pick<ResolveInput, "model" | "effort" | "fast" | "prompt"> | undefined },
-    signal?: AbortSignal,
-  ) {
+  async launch(input: TargetLaunch, signal?: AbortSignal): Promise<TargetLaunchResult> {
     this.files.assertWritable();
-    const { space, target, cwd } = await this.checkout(input, signal);
-    const current = await this.layout(input, signal);
-    const existing = sessionPlacement(current.layout, input.id);
-    if (existing) await this.workspaceTerminal(space, input.id, signal);
-    else if (current.version !== input.baseVersion) throw errors.versionConflict(String(current.version));
-    const placement = existing ? null : placeSession(current.layout, input.target, input.id, input.id);
-    if (!existing && (!placement || !SpaceLayoutSchema.safeParse(placement.layout).success)) throw errors.invalidInput("工作区没有可用的分栏");
-    const selection = { id: space.machineId, name: target.binding.machine.name };
-    const executable = input.provider === "shell" ? null : (await this.detect(target, space.os, cwd)).find((row) => row.provider === input.provider)?.path;
-    if (input.provider !== "shell" && !executable) throw errors.notFound(`目标机未安装 ${input.provider}`);
-    const resolved =
-      executable && input.options
-        ? resolveAgentLaunch({ settings: { ...emptyAgentSettings(), agents: { [input.provider]: { args: [] } } }, locatedCommand: executable, platform: space.os }, { agentId: input.provider, mode: "interactive", ...input.options })
-        : undefined;
-    const program = executable ? { argv: [executable, ...(resolved?.argv ?? [])] } : undefined;
-    const terminal = await this.machines.launchProgram(selection, cwd, input.id, program, signal, {
-      id: space.id,
-      assertCurrent: () => this.spaces.remote(space.id, space.revision),
-    });
-    if (!placement) return { terminal, workspace: current };
-    try {
-      const workspace = await this.publishLayout(input, current.version, placement.layout, signal, terminal.id);
-      return { terminal, workspace };
-    } catch (error) {
-      if (!(error instanceof HuhuError) || error.code !== "VERSION_CONFLICT") throw error;
-      const workspace = await this.layout(input, signal);
-      if (sessionPlacement(workspace.layout, terminal.id)) return { terminal, workspace };
-      throw new HuhuError("RUN_UNKNOWN", `终端 ${terminal.address} 已启动。刷新布局后可用原请求放置。`, { details: { sessionId: terminal.id } });
+    const intent = launchHash(input);
+    const pending = this.launching.get(input.id);
+    if (pending) {
+      if (pending.intent !== intent) throw errors.idempotencyMismatch();
+      return pending.result;
     }
+    const result = this.launchInLayout(input, intent, signal).finally(() => {
+      this.launching.delete(input.id);
+    });
+    this.launching.set(input.id, { intent, result });
+    return result;
+  }
+
+  private async launchInLayout(input: TargetLaunch, intent: string, signal?: AbortSignal): Promise<TargetLaunchResult> {
+    const space = this.spaces.remote(input.spaceId, input.spaceRevision);
+    const key = { spaceId: space.id, machineId: space.machineId, coreId: space.coreId, intent };
+    const recover = () => this.machines.recoverWorkspaceLaunch(input.id, key, signal);
+    let launched = await recover();
+    const current = launched ? await this.layout(input, signal).catch(() => this.cachedLayout(space)) : await this.atVersion(input, signal);
+    const existing = sessionPlacement(current.layout, input.id);
+    const placement = !existing && current.writable && current.version === input.baseVersion && placeSession(current.layout, input.target, input.id, input.id);
+    const valid = placement && SpaceLayoutSchema.safeParse(placement.layout).success;
+    if (!launched) {
+      if (!valid) throw errors.invalidInput("工作区没有可用的分栏");
+      const { target, cwd } = await this.checkout(input, signal);
+      const program = await this.program(input, target, space.os, cwd);
+      try {
+        await this.machines.launchProgram({ id: space.machineId, name: target.binding.machine.name }, cwd, input.id, program, signal, {
+          id: space.id,
+          assertCurrent: () => this.spaces.remote(space.id, space.revision),
+          launch: { intent, coreId: space.coreId, document: this.docKey(space), name: input.name ?? input.template },
+        });
+      } catch (error) {
+        launched = await recover();
+        if (!launched) throw error;
+      }
+      launched ??= await recover();
+    }
+    if (!launched) throw new HuhuError("RUN_UNKNOWN", "启动结果待核对，请使用原请求");
+    if (!placement || !valid || !launched.live) return { ...launched, workspace: current };
+    try {
+      return { ...launched, workspace: await this.publishLayout(input, current.version, placement.layout, signal, launched.terminal.id) };
+    } catch {
+      return { ...launched, workspace: await this.layout(input, signal).catch(() => current) };
+    }
+  }
+
+  private async program(input: TargetLaunch, target: TargetMachine, os: TargetPlatform, cwd: string) {
+    if (input.provider === "shell") return undefined;
+    if (input.provider === "template") {
+      const templates = await targetTemplates(target, cwd);
+      if (!input.template || !templates.some(({ name, error }) => name === input.template && !error)) throw errors.notFound("所选目标的 HC 模板不可用");
+      return { argv: [input.template] };
+    }
+    const executable = (await this.detect(target, os, cwd)).find(({ provider }) => provider === input.provider)?.path;
+    if (!executable) throw errors.notFound(`目标机未安装 ${agentById(input.provider)?.displayName ?? input.provider}`);
+    if (!input.options) return { argv: [executable] };
+    const resolved = resolveAgentLaunch({ settings: { ...emptyAgentSettings(), agents: { [input.provider]: { args: [] } } }, locatedCommand: executable, platform: os }, { agentId: input.provider, mode: "interactive", ...input.options });
+    return { argv: [executable, ...resolved.argv] };
   }
 
   async attachTerminal(input: LayoutBasis, terminalId: string, position: WorkspaceTarget, signal?: AbortSignal) {

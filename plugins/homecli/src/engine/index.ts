@@ -320,6 +320,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   };
   const externalLaunch = <T extends LaunchInput>(c: CapabilityContext, launch: T): T => {
     if (launch.checkoutRoot && c.caller !== "desktop") throw errors.permissionDenied("请在本机桌面选择 Git 工作树");
+    if (launch.args && c.caller !== "desktop") throw errors.permissionDenied("请在本机桌面设置追加参数");
     if (!isAgentTool(c.caller)) return launch;
     writable();
     if (launch.command !== undefined || launch.shell !== undefined) throw errors.permissionDenied("自定义终端命令");
@@ -429,6 +430,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   const environmentPreview = new Map<string, { input: string; view: Awaited<ReturnType<SessionsService["previewEnvironment"]>> }>();
   api.defineCapability(
     bindCapability(mainAgentDescriptors.launchEnvironmentsPreview, async ({ caller }, { environment, ...input }) => {
+      if (input.args && caller !== "desktop") throw errors.permissionDenied("请在本机桌面设置追加参数");
       const key = launchHash([input, environment, settingsStore.get().revision]);
       if (isAgentTool(caller)) {
         const space = spaces.validateForLaunch(input.spaceId, input.spaceRevision);
@@ -622,7 +624,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   const nativeHistory = new NativeHistory(historyFiles({ core, spaces, projection: historyProjection, vaultId, env: historyScanEnvironment, ...(opts.history?.home && { home: opts.history.home }) }));
   registerNativeHistory(api, nativeHistory, core, spaces, machines, targetWorkspaces, pins);
   const workbenchAgents = registerWorkbenchAgents(api, sessions, spaces, core, machines, targetWorkspaces, workspaceLayout);
-  registerWorkbenchTemplates(api, spaces, core, machines);
+  registerWorkbenchTemplates(api, spaces, core, workspaceLayout);
   const terminalFiles = registerWorkbenchTransfer(api, sessions, spaces, core, machines, targetWorkspaces);
   if (!api.vault.files.readOnly)
     ctx.effect(() => {

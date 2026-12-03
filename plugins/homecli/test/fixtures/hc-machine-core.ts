@@ -46,6 +46,7 @@ const methods = [
 ];
 
 type FixtureReply = { result: unknown } | { error: { kind: string; message: string } };
+export const fixtureHcTemplates = [{ name: "fixture-review", description: "代码审查" }];
 
 export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | undefined) {
   const dir = await mkdtemp(path.join(tmpdir(), "huhu-machine-"));
@@ -54,6 +55,7 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
   const terminals = new Map<string, Terminal>();
   const machines = new Map<string, Machine>();
   const documents = new Map<string, { version: number; value: unknown }>();
+  const faults = { loseRunReply: false, conflictOnLayout: false, terminalUnavailable: false };
   const sockets = new Set<Socket>();
   const relayed = new Map<Socket, string>();
   const input: Buffer[] = [];
@@ -150,6 +152,12 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
           if (!/^[a-z0-9][a-z0-9._-]{0,31}$/u.test(name)) return fail("invalid_params", "invalid document name");
           const current = documents.get(name) ?? { version: 0, value: null };
           if (method === "doc.get") return reply(current);
+          if (faults.conflictOnLayout) {
+            faults.conflictOnLayout = false;
+            const version = current.version + 1;
+            documents.set(name, { version, value: current.value });
+            return fail("conflict", `document is at ${version}`);
+          }
           if (params.version !== current.version) return fail("conflict", `document is at ${current.version}`);
           const version = current.version + 1;
           documents.set(name, { version, value: params.value });
@@ -163,7 +171,7 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
             address,
             pid: 4303,
             ...(typeof params.cwd === "string" && { cwd: params.cwd }),
-            ...(Array.isArray(params.argv) && { argv: params.argv as string[] }),
+            ...(Array.isArray(params.argv) && { argv: params.argv[0] === "fixture-review" ? ["/bin/sh", "-c", "fixture agent"] : (params.argv as string[]) }),
             created_ms: 1_796_024_000_000,
             state: "live",
             labels: params.labels as Record<string, unknown>,
@@ -171,10 +179,15 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
             exit_code: null,
           };
           terminals.set(address, record);
+          if (faults.loseRunReply) {
+            faults.loseRunReply = false;
+            return fail("unavailable", "terminal.run response timed out");
+          }
           reply({ address });
           break;
         }
         case "terminal.get": {
+          if (faults.terminalUnavailable) return fail("unavailable", "terminal is not verifiable yet");
           const record = terminals.get(String(params.terminal));
           if (!record) return fail("not_found", "unknown terminal");
           reply(record);
@@ -198,7 +211,11 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
           break;
         }
         case "terminal.list":
+          if (faults.terminalUnavailable && params.labels) return fail("unavailable", "terminal inventory is not verifiable yet");
           reply({ terminals: [...terminals.values()].filter((terminal) => !params.labels || Object.entries(params.labels).every(([key, value]) => (terminal.labels as Record<string, unknown>)[key] === value)) });
+          break;
+        case "templates.list":
+          reply({ templates: fixtureHcTemplates });
           break;
         case "terminal.attach": {
           const record = terminals.get(String(params.terminal));
@@ -249,6 +266,7 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
     terminals,
     machines,
     documents,
+    faults,
     attached,
     data,
     input,

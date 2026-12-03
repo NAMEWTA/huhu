@@ -129,6 +129,86 @@ test("两个目标使用同名目录各自读取文件、探测 CLI、开启终�
   }
 });
 
+test("同一启动请求并发和布局冲突取回原回执，保留检出和机器归属", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { box, lab, fake, machines, workspaces } = fixture;
+    fake.runGit("host-box", ["worktree", "add", "-b", "feat/review", "../review"]);
+    const shell = { ...scope(box), baseVersion: 0, provider: "shell" as const, target: { kind: "tab" } as const, id: requestId(101) };
+    const first = await workspaces.launch(shell);
+    expect(first.receipt).toMatchObject({ machineId: "host-box", coreId: "fixture-engine-core", address: "box/t3", spaceId: box.id, checkoutRoot: "/srv/app", processGeneration: expect.any(String) });
+    const input = {
+      ...shell,
+      id: requestId(102),
+      baseVersion: first.workspace.version,
+      checkoutRoot: "/srv/review",
+      provider: "codex" as const,
+      name: "Review",
+      options: { args: ["--fixture", "two words"] },
+    };
+    fake.faults.conflictOnLayout = true;
+    const [launch, duplicate] = await Promise.all([workspaces.launch(input), workspaces.launch(input)]);
+    expect(duplicate).toEqual(launch);
+    expect(launch.receipt).toMatchObject({ machineId: "host-box", coreId: "fixture-engine-core", address: "box/t4", spaceId: box.id, checkoutRoot: "/srv/review" });
+    expect(launch.receipt.processGeneration).not.toBe(first.receipt.processGeneration);
+    expect(sessionPlacement(launch.workspace.layout, input.id)).toBeNull();
+    expect(await workspaces.parked(scope(box))).toContainEqual(launch.terminal);
+    expect(await workspaces.parked(scope(lab))).toEqual([]);
+    expect(fake.terminals.get("box/t4")).toMatchObject({ cwd: "/srv/review", argv: ["/opt/box/codex", "--fixture", "two words"], labels: { "huhu.space": box.id } });
+    fake.runGit("host-box", ["worktree", "remove", "../review"]);
+    await machines.change("rename", { id: "host-box", name: "box" }, "renamed");
+    const replay = await workspaces.launch(input);
+    expect(replay.receipt).toEqual({ ...launch.receipt, address: "renamed/t4" });
+    await expect(workspaces.launch({ ...input, ...scope(lab) })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(workspaces.launch({ ...input, baseVersion: replay.workspace.version })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(2);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("超时后只核对原终端，无法查证时不重复 run", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { root, vault, core, box, fake, machines, spaces, workspaces } = fixture;
+    const input = { ...scope(box), baseVersion: 0, provider: "shell" as const, target: { kind: "tab" } as const, id: requestId(103) };
+    fake.faults.loseRunReply = true;
+    fake.faults.terminalUnavailable = true;
+    await expect(workspaces.launch(input)).rejects.toMatchObject({ code: "RUN_UNKNOWN", message: expect.stringContaining("待核对") });
+    await expect(workspaces.launch(input)).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
+    const reopened = new TargetWorkspaces(core, machines, spaces, vault.files, vault.id);
+    fake.faults.terminalUnavailable = false;
+    const verified = await reopened.launch(input);
+    expect(verified.receipt).toMatchObject({ address: "box/t3", checkoutRoot: "/srv/app", spaceId: box.id });
+    expect(sessionPlacement(verified.workspace.layout, input.id)).toBeTruthy();
+    expect(JSON.parse(await readFile(path.join(root, "terminals", `${input.id}.json`), "utf8"))).toMatchObject({ spaceId: box.id, checkoutRoot: "/srv/app" });
+    fake.terminals.get("box/t3")!.pid += 1;
+    await expect(reopened.launch(input)).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
+    expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(1);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("目标机模板与缺失程序、目录使用选中 Space 的启动检查", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { box, lab, fake, workspaces } = fixture;
+    const input = { ...scope(lab), baseVersion: 0, target: { kind: "tab" } as const, id: requestId(104) };
+    await expect(workspaces.launch({ ...input, provider: "codex" })).rejects.toMatchObject({ code: "NOT_FOUND", message: expect.stringContaining("Codex") });
+    await expect(workspaces.launch({ ...input, provider: "shell", checkoutRoot: "/srv/absent" })).rejects.toMatchObject({ message: expect.stringContaining("工作树") });
+    await expect(workspaces.launch({ ...input, provider: "template", template: "absent" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(fake.terminals.size).toBe(0);
+    const result = await workspaces.launch({ ...input, provider: "template", template: "fixture-review" });
+    expect(await workspaces.launch({ ...input, provider: "template", template: "fixture-review" })).toEqual(result);
+    expect(result.receipt).toMatchObject({ address: "lab/t3", spaceId: lab.id, checkoutRoot: "/srv/app" });
+    expect(await workspaces.parked(scope(box))).toEqual([]);
+    expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(1);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test("同名仓库只提交选定文件，worktree 删除前核对目标脏文件和未推送提交", async () => {
   const fixture = await workspaceFixture();
   try {

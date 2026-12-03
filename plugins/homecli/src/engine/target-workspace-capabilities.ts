@@ -3,7 +3,7 @@ import { z } from "zod";
 import { machineTerminalId, machineTerminalView } from "../shared/machines.js";
 import { SpaceSchema } from "../shared/space.js";
 import { RegisteredSpaceSchema, WorktreeListingSchema, WorktreeLocationSchema } from "./project-worktrees.js";
-import { SpaceLayoutSchema, WorkspaceTargetSchema, WorkspaceViewSchema } from "../shared/workspace-layout.js";
+import { LaunchArgumentsSchema, LaunchDisplayNameSchema, ManagedLaunchReceiptSchema, SpaceLayoutSchema, WorkspaceTargetSchema, WorkspaceViewSchema } from "../shared/workspace-layout.js";
 import { TargetProvider, type TargetWorkspaces } from "./target-workspaces.js";
 
 import { workbenchGitSummarySchema } from "./workbench-changes.js";
@@ -54,16 +54,21 @@ export const targetWorkspaceDescriptors = {
   launch: defineCapabilityDescriptor({
     ...write,
     name: "homecli.workspaces.launch",
+    idempotency: "handler",
     title: "在目标工作区启动",
     description: "在目标工作区放置 Shell 或已探测的 Agent。",
-    input: layoutBasis.extend({
-      checkoutRoot: path.optional(),
-      id: machineTerminalId,
-      provider: TargetProvider,
-      target: WorkspaceTargetSchema,
-      options: z.strictObject({ model: z.string().max(128).optional(), effort: z.string().max(32).optional(), fast: z.boolean().optional(), prompt: z.string().max(16_384).optional() }).optional(),
-    }),
-    output: z.object({ terminal: machineTerminalView, workspace: WorkspaceViewSchema }),
+    input: layoutBasis
+      .extend({
+        checkoutRoot: path.optional(),
+        id: machineTerminalId,
+        provider: z.enum([...TargetProvider.options, "template"]),
+        name: LaunchDisplayNameSchema.optional(),
+        template: identifier.optional(),
+        target: WorkspaceTargetSchema,
+        options: z.strictObject({ model: z.string().max(128).optional(), effort: z.string().max(32).optional(), fast: z.boolean().optional(), prompt: z.string().max(16_384).optional(), args: LaunchArgumentsSchema.optional() }).optional(),
+      })
+      .refine(({ provider, template }) => (provider === "template") === Boolean(template), "请选择 HC 模板"),
+    output: z.object({ terminal: machineTerminalView, receipt: ManagedLaunchReceiptSchema, workspace: WorkspaceViewSchema, live: z.boolean() }),
   }),
   layout: defineCapabilityDescriptor({ ...read, name: "homecli.layout.get", title: "读取目标布局", description: "读取当前 Core 的布局或已接受的断线快照。", input: selection, output: WorkspaceViewSchema }),
   saveLayout: defineCapabilityDescriptor({

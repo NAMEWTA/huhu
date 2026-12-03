@@ -1,11 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FolderOpen, Plus } from "lucide-react";
 import { Button, Dialog, EmptyState, Field, IconButton, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
-import { createRequestId, host, useEngine } from "@huhu/workbench";
+import { CapabilityError, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
 import type { MachineTerminalView } from "../shared/machines.js";
-import { leaves, movePane, replacePane, sessionPlacement, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
-import { AGENT_CATALOG, emptyAgentSettings } from "../shared/index.js";
-import { LaunchMenu, type LaunchOptions } from "./LaunchMenu.js";
+import { leaves, movePane, replacePane, sessionPlacement, type ManagedLaunchReceipt, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
+import { emptyAgentSettings } from "../shared/index.js";
+import type { Worktree } from "../engine/project-worktrees.js";
+import { LaunchMenu, type LaunchFormSelection, type LaunchDestination, type LaunchOptions } from "./LaunchMenu.js";
+import { worktreeForDirectory } from "./WorkspaceWorktrees.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { readSpaceFocus, rememberSpaceFocus } from "./space-navigation.js";
@@ -14,6 +16,8 @@ import { hasPane, WorkspaceCanvas, type WorkspaceSession } from "./WorkspaceCanv
 import { WorkspaceCloseDialog, type ClosePreview, type CloseSelection } from "./WorkspaceCloseDialog.js";
 
 type Scope = { spaceId: string; spaceRevision: number };
+export type TargetLaunchRequest = Scope & LaunchDestination & { baseVersion: number; id: string; provider: string; name?: string; template?: string; options: LaunchOptions };
+type LaunchForm = LaunchDestination & { trigger: HTMLElement | null; baseVersion: number; spaceRevision: number; split: Extract<WorkspaceTarget, { kind: "leaf" }> | null; template?: string | undefined };
 type CloseRequest = Scope & { baseVersion: number; selection: CloseSelection; controls: Record<string, string> };
 type Closing = { input: CloseRequest; preview: ClosePreview };
 type TerminalStatus = MachineTerminalView & { attention?: string; provider?: string; cwd?: string };
@@ -30,7 +34,14 @@ export function TargetWorkspaceCanvas({
   onView,
   onOpenSettings,
   onReview,
-  cli,
+  machine,
+  spaceName,
+  rootDirectory,
+  worktrees,
+  preferredTemplate,
+  clearPreferredTemplate,
+  recoveries,
+  onRecovery,
   connected,
   requestedSession,
   onPaneFocus,
@@ -48,7 +59,14 @@ export function TargetWorkspaceCanvas({
   onView(view: WorkspaceView): void;
   onOpenSettings(): void;
   onReview(): void;
-  cli: { provider: string; path: string | null }[];
+  machine: string;
+  spaceName: string;
+  rootDirectory: string;
+  worktrees?: readonly Worktree[] | undefined;
+  preferredTemplate?: { name: string } | undefined;
+  clearPreferredTemplate(): void;
+  recoveries: TargetLaunchRequest[];
+  onRecovery(input: TargetLaunchRequest, keep: boolean): void;
   connected: boolean;
   onPaneFocus?(sessionId: string): void;
   onDirectoryFocus?(cwd: string | undefined, fromPane?: boolean): void;
@@ -72,8 +90,7 @@ export function TargetWorkspaceCanvas({
   const [focusTarget, setFocusTarget] = useState<string>();
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
   const [settled, setSettled] = useState<string[]>([]);
-  const [launchPosition, setLaunchPosition] = useState<WorkspaceTarget>();
-  const [launchLocation, setLaunchLocation] = useState<{ root?: string; label?: string }>();
+  const [launcher, setLauncher] = useState<LaunchForm>();
   const [moving, setMoving] = useState<{ tab: string; version: number; pane: PaneLeaf }>();
   const [terminals, setTerminals] = useState<Record<string, TerminalStatus>>({});
   const [parked, setParked] = useState<MachineTerminalView[]>([]);
@@ -88,9 +105,8 @@ export function TargetWorkspaceCanvas({
   const trigger = useRef<HTMLElement | null>(null);
   const settledAttention = useRef(new Map<string, Map<string, string>>());
   const root = useRef<HTMLElement>(null);
-  const [launchTrigger, setLaunchTrigger] = useState<HTMLButtonElement>();
-  const intent = useRef<{ key: string; id: string } | undefined>(undefined);
   const { spaceId, spaceRevision } = scope;
+  const templates = useCapability<{ name: string; description: string; error?: string }[]>("homecli.sessions.templates", scope, { enabled: !!launcher && connected });
 
   const waitingTabs = view.layout.tabs
     .filter(({ id, pane }) => {
@@ -188,9 +204,7 @@ export function TargetWorkspaceCanvas({
     settledAttention.current.delete(id);
     setParkPreview(undefined);
     setSettled((items) => items.filter((item) => item !== id));
-    setLaunchPosition(undefined);
-    setLaunchLocation(undefined);
-    setLaunchTrigger(undefined);
+    setLauncher(undefined);
     setTab(id);
   }
 
@@ -240,41 +254,53 @@ export function TargetWorkspaceCanvas({
     }
   }, [requestedSession, parked]);
 
-  function dismissLaunch(restore = true) {
-    if (restore) launchTrigger?.focus();
-    setLaunchTrigger(undefined);
-    setLaunchPosition(undefined);
-    setLaunchLocation(undefined);
-  }
-
-  function chooseLaunch(position: WorkspaceTarget, trigger: HTMLButtonElement) {
-    if (trigger === launchTrigger) {
-      dismissLaunch();
+  function chooseLaunch(target: WorkspaceTarget, trigger: HTMLElement | null, template?: string) {
+    if (checkoutUnavailable || !editable) return;
+    const split = target.kind === "leaf" && target.direction ? target : tab && active?.sessionId ? { kind: "leaf" as const, tab: tab.id, leaf: active.id } : null;
+    const pane = target.kind === "leaf" && tab?.id === target.tab ? leaves(tab.pane).find(({ id }) => id === target.leaf) : undefined;
+    const cwd = pane?.sessionId ? terminals[pane.sessionId]?.cwd : undefined;
+    const tree = cwd && worktreeForDirectory(worktrees ?? [], cwd);
+    if (cwd && worktrees?.length && !tree) {
+      setError("原分栏的工作树目录待核对");
       return;
     }
-    if (!checkoutUnavailable) {
-      setLaunchPosition(position);
-      setLaunchLocation({ ...(checkoutRoot && { root: checkoutRoot }), ...(launchDirectory && { label: launchDirectory }) });
-      setLaunchTrigger(trigger);
-    }
+    const selected = tree ? (tree.root === rootDirectory ? undefined : tree.root) : checkoutRoot;
+    setLauncher({ trigger, target, baseVersion: view.version, spaceRevision, split, checkoutRoot: selected, template });
   }
 
-  function launch(provider: string, options?: LaunchOptions) {
-    const target = launchPosition ?? defaultTarget;
-    const checkoutRoot = launchLocation?.root;
-    const key = JSON.stringify({ provider, target, options, checkoutRoot });
-    const id = intent.current?.key === key ? intent.current.id : `hc-terminal-${createRequestId()}`;
-    intent.current = { key, id };
-    dismissLaunch(false);
+  useEffect(() => {
+    if (!preferredTemplate || !editable) return;
+    chooseLaunch({ kind: "tab" }, null, preferredTemplate.name);
+    clearPreferredTemplate();
+  }, [preferredTemplate, editable]);
+
+  function submit({ provider, target, checkoutRoot, options: { name, template, ...options } }: LaunchFormSelection) {
+    if (!launcher || pending.current) return;
+    launch({ spaceId, spaceRevision: launcher.spaceRevision, baseVersion: launcher.baseVersion, target, checkoutRoot, provider, options, id: `hc-terminal-${createRequestId()}`, ...(name && { name }), ...(template && { template }) });
+  }
+
+  function launch(request: TargetLaunchRequest) {
+    if (pending.current) return;
+    setLauncher(undefined);
+    onRecovery(request, true);
     void perform(async () => {
-      const result = await engine.call<{ terminal: MachineTerminalView; workspace: WorkspaceView }>(
-        "homecli.workspaces.launch",
-        { ...versioned, target, provider, id, ...(checkoutRoot && { checkoutRoot }), ...(options && { options }) },
-        { write: true },
-      );
-      intent.current = undefined;
-      setTerminals((items) => ({ ...items, [id]: result.terminal }));
-      focusTerminal(result.workspace, id);
+      const { id } = request;
+      try {
+        const result = await engine.call<{ terminal: MachineTerminalView; receipt: ManagedLaunchReceipt; workspace: WorkspaceView; live: boolean }>("homecli.workspaces.launch", request, { write: true });
+        onRecovery(request, false);
+        setTerminals((items) => ({ ...items, [id]: { ...result.terminal, cwd: result.receipt.checkoutRoot, provider: request.provider } }));
+        focusTerminal(result.workspace, id);
+        if (!sessionPlacement(result.workspace.layout, id)) {
+          setNotice(result.live ? `原终端 ${result.receipt.address} 已核对。可将它保留到工作区。` : `原终端 ${result.receipt.address} 已退出。`);
+          if (result.live) {
+            setParked((items) => [...items.filter((item) => item.id !== id), result.terminal]);
+            setParkPreview(result.terminal);
+          }
+        }
+      } catch (error) {
+        if (error instanceof CapabilityError && error.code !== "RUN_UNKNOWN" && error.code !== "INTERNAL") onRecovery(request, false);
+        throw error;
+      }
     });
   }
 
@@ -373,6 +399,17 @@ export function TargetWorkspaceCanvas({
     <section ref={root} className="homecli-target-canvas" aria-label="目标终端画布">
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      {!busy &&
+        recoveries.map((recovery) => (
+          <div key={recovery.id} className="hu-callout" data-testid="workspace-launch-recovery">
+            <p role="status">
+              启动结果待核对 · {recovery.name ?? recovery.template ?? recovery.provider} · {recovery.checkoutRoot ?? rootDirectory}
+            </p>
+            <Button disabled={!connected || !view.writable} onClick={() => launch(recovery)}>
+              核对原启动
+            </Button>
+          </div>
+        ))}
       {!connected && <p role="status">目标机离线，显示上次接受的布局。</p>}
       <div
         className="homecli-tabs"
@@ -453,7 +490,7 @@ export function TargetWorkspaceCanvas({
                 disabled={!editable || checkoutUnavailable}
                 onClick={(event) => {
                   setParkPreview(undefined);
-                  chooseLaunch(defaultTarget, event.currentTarget);
+                  chooseLaunch({ kind: "tab" }, event.currentTarget);
                 }}
               />
               {toolbar}
@@ -464,23 +501,31 @@ export function TargetWorkspaceCanvas({
       {showCheckoutLanding && tab && (
         <div className="homecli-checkout-landing">
           <code>{launchDirectory}</code>
+          {checkoutUnavailable && <span role="status">工作树目录待核对</span>}
           <Button icon={Plus} disabled={!editable || checkoutUnavailable} onClick={(event) => chooseLaunch({ kind: "tab" }, event.currentTarget)}>
             启动第一个会话
           </Button>
         </div>
       )}
-      {launchTrigger ? (
+      {launcher ? (
         <LaunchMenu
-          trigger={launchTrigger}
-          directory={launchLocation?.label}
-          detected={AGENT_CATALOG.map(({ id, displayName }) => ({ id, displayName, installed: cli.some(({ provider, path }) => provider === id && !!path) }))}
+          trigger={launcher.trigger}
+          machine={machine}
+          space={spaceName}
+          root={rootDirectory}
+          destination={launcher}
+          split={launcher.split}
+          worktrees={worktrees}
+          templates={templates.data}
+          preferredTemplate={launcher.template}
+          remoteScope={{ spaceId, spaceRevision: launcher.spaceRevision }}
           settings={emptyAgentSettings()}
-          onLaunch={launch}
+          onLaunch={submit}
           onOpenSettings={() => {
-            dismissLaunch(false);
+            setLauncher(undefined);
             onOpenSettings();
           }}
-          onClose={dismissLaunch}
+          onClose={() => setLauncher(undefined)}
         />
       ) : null}
       {parkPreview && (
