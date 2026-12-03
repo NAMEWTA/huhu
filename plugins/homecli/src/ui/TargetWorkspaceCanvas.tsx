@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Plus } from "lucide-react";
-import { Button, Dialog, Field, IconButton, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
+import { FolderOpen, Plus } from "lucide-react";
+import { Button, Dialog, EmptyState, Field, IconButton, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
 import { createRequestId, host, useEngine } from "@huhu/workbench";
 import type { MachineTerminalView } from "../shared/machines.js";
 import { leaves, movePane, replacePane, sessionPlacement, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
@@ -8,6 +8,7 @@ import { AGENT_CATALOG, emptyAgentSettings } from "../shared/index.js";
 import { LaunchMenu, type LaunchOptions } from "./LaunchMenu.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
+import { readSpaceFocus, rememberSpaceFocus } from "./space-navigation.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession } from "./WorkspaceCanvas.js";
 import { WorkspaceCloseDialog, type ClosePreview, type CloseSelection } from "./WorkspaceCloseDialog.js";
@@ -27,9 +28,6 @@ export function TargetWorkspaceCanvas({
   scope,
   view,
   onView,
-  onHide,
-  requestSpaceClose,
-  onCloseRequested,
   onOpenSettings,
   onReview,
   cli,
@@ -38,13 +36,11 @@ export function TargetWorkspaceCanvas({
   onPaneFocus,
   onOpenLink,
   toolbar,
+  activeSessions,
 }: {
   scope: Scope;
   view: WorkspaceView;
   onView(view: WorkspaceView): void;
-  onHide(): void;
-  requestSpaceClose: boolean;
-  onCloseRequested(): void;
   onOpenSettings(): void;
   onReview(): void;
   cli: { provider: string; path: string | null }[];
@@ -53,11 +49,15 @@ export function TargetWorkspaceCanvas({
   requestedSession?: { id: string; request: string } | undefined;
   onOpenLink?(link: string): void;
   toolbar?: ReactNode;
+  activeSessions?: { count: number; open(): void };
 }) {
   const engine = useEngine();
   const idBase = useId();
-  const [tabId, setTab] = useState<string>();
-  const [focus, setFocus] = useState<Record<string, string>>({});
+  const [tabId, setTab] = useState(() => readSpaceFocus(engine.vaultId, scope.spaceId)?.tab);
+  const [focus, setFocus] = useState<Record<string, string>>(() => {
+    const saved = readSpaceFocus(engine.vaultId, scope.spaceId);
+    return saved ? { [saved.tab]: saved.leaf } : {};
+  });
   const [zoomByTab, setZoom] = useState<Record<string, string | null>>({});
   const [focusTarget, setFocusTarget] = useState<string>();
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
@@ -97,6 +97,9 @@ export function TargetWorkspaceCanvas({
   const tabs = view.layout.tabs.filter(({ id }) => !settledTabs.includes(id));
   const tab = tabs.find(({ id }) => id === tabId) ?? tabs[0];
   const active = tab && (leaves(tab.pane).find(({ id }) => id === focus[tab.id]) ?? leaves(tab.pane)[0]);
+  useEffect(() => {
+    if (tab && active) rememberSpaceFocus(engine.vaultId, spaceId, { tab: tab.id, leaf: active.id });
+  }, [engine.vaultId, spaceId, tab?.id, active?.id]);
   const requestedPane = requestedSession && sessionPlacement(view.layout, requestedSession.id)?.leaf;
   const zoom = tab ? (zoomByTab[tab.id] ?? null) : null;
   const editable = view.writable && connected && !busy && !closing;
@@ -280,7 +283,6 @@ export function TargetWorkspaceCanvas({
   async function applyClose(input: CloseRequest, terminate: boolean, confirmation?: string) {
     const result = await engine.call<WorkspaceView>("homecli.layout.close", { ...input, terminate, ...(confirmation && { confirmation }) }, { write: true });
     onView(result);
-    if (input.selection.kind === "space") onHide();
     if (!terminate) setNotice("已收起视图，原终端继续运行。");
   }
 
@@ -296,13 +298,6 @@ export function TargetWorkspaceCanvas({
     });
     return false;
   }
-
-  useEffect(() => {
-    if (!requestSpaceClose || !editable) return;
-    onCloseRequested();
-    if (view.layout.tabs.length) requestClose({ kind: "space" });
-    else onHide();
-  }, [requestSpaceClose, editable]);
 
   function park(leaf: string) {
     if (!tab) return;
@@ -540,7 +535,24 @@ export function TargetWorkspaceCanvas({
           />
         </div>
       ) : !parkPreview ? (
-        <div className="homecli-workspace-empty">{settledTabs.length ? "这个 Space 的标签已收起，进程仍在运行。" : "这个 Space 没有打开的标签。"}</div>
+        <div className="homecli-workspace-empty">
+          <EmptyState
+            icon={FolderOpen}
+            title={activeSessions || settledTabs.length ? "视图已收起" : "这个 Space 还没有终端"}
+            hint={activeSessions ? `这里有 ${activeSessions.count} 个活跃会话，可重新接入原进程。` : settledTabs.length ? "这个 Space 的标签已收起，进程仍在运行。" : "Space 已保存。可以在这个目录启动 Agent CLI 或 Shell。"}
+            action={
+              activeSessions ? (
+                <Button disabled={!connected} onClick={activeSessions.open}>
+                  打开原终端
+                </Button>
+              ) : !settledTabs.length ? (
+                <Button icon={Plus} disabled={!editable} onClick={(event) => chooseLaunch({ kind: "tab" }, event.currentTarget)}>
+                  启动第一个会话
+                </Button>
+              ) : null
+            }
+          />
+        </div>
       ) : null}
       {rename ? (
         <Dialog

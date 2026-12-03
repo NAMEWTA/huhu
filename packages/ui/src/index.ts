@@ -1,5 +1,6 @@
 export * from "./components/ui.js";
 export * from "./theme.js";
+export { identityColor } from "./themes/identity-palette.js";
 export { THEMES, themeList, THEME_IDS, DEFAULT_THEME, type ThemeId, type ThemeDefinition, themeToCss } from "./themes/index.js";
 export * from "./components/TerminalView.js";
 export { validTerminalPattern, type TerminalHighlightPattern } from "./components/terminal-highlight-patterns.js";

@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Button, Dialog, TerminalView } from "@huhu/ui";
-import { Plus } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { Button, Dialog, IconButton, TerminalView } from "@huhu/ui";
+import { Cable, ChevronRight, Monitor, Plus, RotateCcw, Server } from "lucide-react";
 import { TargetWorkspacePanel } from "./TargetWorkspacePanel.js";
 import { createRequestId, useEngine } from "@huhu/workbench";
 import type { Space } from "../shared/space.js";
@@ -27,12 +27,14 @@ export function HcMachinesDialog({
   requestedMachine,
   onChanged,
   onSpace,
+  returnFocusRef,
 }: {
   desktop: boolean;
   inline?: boolean;
   requestedMachine?: { id: string; request: string } | undefined;
   onChanged?(): void;
   onSpace?(space: Space): void;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const engine = useEngine();
   const [open, setOpen] = useState(false);
@@ -47,6 +49,10 @@ export function HcMachinesDialog({
   const [interactive, setInteractive] = useState<{ target: MachineAddInput; id: string }>();
   const cancelRemove = useRef<HTMLButtonElement>(null);
   const [selection, setSelection] = useState<{ action: "rename" | "remove" | "update" | "shell"; machine: MachineStatus; id: string }>();
+  const [expandedMachine, setExpandedMachine] = useState<string>();
+  const requestedRow = useRef<HTMLDetailsElement>(null);
+  const [adding, setAdding] = useState(false);
+  const [connecting, setConnecting] = useState<string>();
   const [workspaceMachine, setWorkspaceMachine] = useState<string>();
   const [terminal, setTerminal] = useState<MachineTerminalView>();
   const [attachVersion, setAttachVersion] = useState(0);
@@ -54,9 +60,16 @@ export function HcMachinesDialog({
   const aliases = useId();
   useEffect(() => {
     if (!desktop || !requestedMachine) return;
-    setWorkspaceMachine(requestedMachine.id);
+    setWorkspaceMachine(undefined);
+    setExpandedMachine(requestedMachine.id);
+    setAdding(false);
     setOpen(true);
   }, [desktop, requestedMachine]);
+
+  const requestedRowAvailable = requestedMachine?.id === "local" || !!snapshot?.machines.some(({ id }) => id === requestedMachine?.id);
+  useEffect(() => {
+    if (open && requestedMachine && requestedRowAvailable) requestedRow.current?.querySelector("summary")?.focus({ preventScroll: true });
+  }, [open, requestedMachine, requestedRowAvailable]);
 
   useEffect(() => {
     if (inline) void engine.call<Options>("homecli.machines.options", {}).then(setOptions, () => undefined);
@@ -130,6 +143,7 @@ export function HcMachinesDialog({
   function closeMachines() {
     if (pending.current) return;
     setOpen(false);
+    setAdding(false);
     setCommand("");
     setInteractive(undefined);
     setError(undefined);
@@ -181,49 +195,73 @@ export function HcMachinesDialog({
   }
 
   const activeMachine = snapshot?.machines.find(({ id }) => id === workspaceMachine);
-  const table = (
-    <div className="homecli-machine-table-scroll" tabIndex={0} role="region" aria-label="已添加的机器">
-      <table className="homecli-machine-table">
-        <thead>
-          <tr>
-            {["名称", "状态", "系统", "HC 版本", "保活", ...(desktop ? ["操作"] : [])].map((title) => (
-              <th scope="col" key={title}>
-                {title}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">本机{snapshot ? ` · ${snapshot.engineHost}` : ""}</th>
-            <td>{snapshot?.core ? "已连接" : "待连接"}</td>
-            <td>{[snapshot?.local?.os ?? options?.platform, snapshot?.local?.arch].filter(Boolean).join(" ") || "—"}</td>
-            <td>{snapshot?.core?.version ?? "—"}</td>
-            <td>{snapshot?.local?.keepsRunningAfterLogout == null ? "未知" : snapshot.local.keepsRunningAfterLogout ? "登出后保活" : "登出后可能停止"}</td>
-            {desktop ? <td>—</td> : null}
-          </tr>
-          {snapshot?.machines.map((machine) => (
-            <tr key={machine.id}>
-              <th scope="row">{machine.name}</th>
-              <td title={machine.why}>{machineStateLabel[machine.state] ?? "离线"}</td>
-              <td>{machine.os ? [machine.os, machine.arch].filter(Boolean).join(" ") : "未知"}</td>
-              <td>{machine.version || "—"}</td>
-              <td>{machine.keepsRunningAfterLogout === null ? "未知" : machine.keepsRunningAfterLogout ? "登出后保活" : "登出后可能停止"}</td>
-              {desktop && (
-                <td>
+  const rows = [
+    {
+      id: "local",
+      name: "本机",
+      target: snapshot?.engineHost ?? "",
+      state: snapshot?.core ? "connected" : "connecting",
+      version: snapshot?.core?.version,
+      platform: [snapshot?.local?.os, snapshot?.local?.arch].filter(Boolean).join(" "),
+      keep: snapshot?.local?.keepsRunningAfterLogout,
+    },
+    ...(snapshot?.machines ?? []).map((machine) => ({ ...machine, platform: [machine.os, machine.arch].filter(Boolean).join(" "), keep: machine.keepsRunningAfterLogout, machine })),
+  ];
+  const machineRows = (
+    <ul className="homecli-machine-list" aria-label="HC 机器">
+      {rows.map((row) => {
+        const machine = "machine" in row ? row.machine : undefined;
+        const Device = machine ? Server : Monitor;
+        const state = connecting === row.id ? "connecting" : row.state;
+        const status = machineStateLabel[state] ?? "离线";
+        const retry = state === "unreachable" || state === "failed";
+        const target = row.target || "未提供连接目标";
+        const connect = async () => {
+          setConnecting(row.id);
+          try {
+            await action(async () => {
+              await engine.call("homecli.machines.connect", select(machine!), { write: true });
+            });
+          } finally {
+            setConnecting(undefined);
+          }
+        };
+        return (
+          <li key={row.id} className="homecli-machine-entry" data-testid="homecli-machine-entry" data-machine-id={row.id}>
+            <details
+              open={expandedMachine === row.id}
+              ref={requestedMachine?.id === row.id ? requestedRow : undefined}
+              onToggle={(event) => {
+                if (event.currentTarget.open) setExpandedMachine(row.id);
+                else setExpandedMachine((current) => (current === row.id ? undefined : current));
+              }}
+            >
+              <summary className="homecli-machine-summary" title={`${row.name} · ${target} · ${status}`}>
+                <Device size={15} aria-hidden />
+                <span className="homecli-machine-summary-name">
+                  <strong>{row.name}</strong>
+                  <ChevronRight size={12} aria-hidden />
+                </span>
+                <code>{target}</code>
+                <span className="homecli-machine-summary-state">
+                  <i aria-hidden className="homecli-status-dot" data-state={state} />
+                  {status}
+                </span>
+              </summary>
+              <div className="homecli-machine-details">
+                <strong>{row.name}</strong>
+                <code>{target}</code>
+                <span>{[status, row.version && `HC ${row.version}`, row.platform, row.keep === true ? "登出后保活" : row.keep === false ? "登出后可能停止" : null].filter(Boolean).join(" · ")}</span>
+                {machine?.why && <p className="homecli-machine-failure">{machine.why}</p>}
+                {machine && desktop && (
                   <div className="row">
-                    <Button
-                      disabled={busy}
-                      onClick={() => {
-                        setWorkspaceMachine(machine.id);
-                        setOpen(true);
-                      }}
-                    >
+                    <Button variant="ghost" disabled={busy} onClick={() => setWorkspaceMachine(machine.id)}>
                       工作区
                     </Button>
-                    {machine.os && machine.arch ? null : (
+                    {!machine.os && machine.state === "connected" && (
                       <Button
-                        disabled={busy || machine.state !== "connected"}
+                        variant="ghost"
+                        disabled={busy}
                         onClick={() =>
                           void action(async () => {
                             await engine.call("homecli.machines.inspect", select(machine));
@@ -233,69 +271,36 @@ export function HcMachinesDialog({
                         系统信息
                       </Button>
                     )}
-                    <Button
-                      disabled={busy || machine.state !== "connected"}
-                      onClick={() => {
-                        setSelection({ machine, action: "shell", id: terminalId() });
-                        setOpen(true);
-                      }}
-                    >
+                    <Button variant="ghost" disabled={busy || machine.state !== "connected"} onClick={() => setSelection({ machine, action: "shell", id: terminalId() })}>
                       打开 Shell
                     </Button>
                     <Button
+                      variant="ghost"
                       disabled={busy}
-                      onClick={() =>
-                        void action(async () => {
-                          await engine.call("homecli.machines.connect", select(machine), { write: true });
-                        })
-                      }
-                    >
-                      重连
-                    </Button>
-                    <Button
-                      disabled={busy}
-                      onClick={() => {
-                        setOpen(true);
-                        void action(async () => show(await engine.call<MachineTerminalView>("homecli.machines.maintenance", { target: select(machine), action: "login", id: terminalId() }, { write: true })));
-                      }}
+                      onClick={() => void action(async () => show(await engine.call<MachineTerminalView>("homecli.machines.maintenance", { target: select(machine), action: "login", id: terminalId() }, { write: true })))}
                     >
                       登录
                     </Button>
-                    <Button
-                      disabled={busy}
-                      onClick={() => {
-                        setSelection({ machine, action: "update", id: terminalId() });
-                        setOpen(true);
-                      }}
-                    >
+                    <Button variant="ghost" disabled={busy} onClick={() => setSelection({ machine, action: "update", id: terminalId() })}>
                       更新
                     </Button>
-                    <Button
-                      disabled={busy}
-                      onClick={() => {
-                        setSelection({ machine, action: "rename", id: terminalId() });
-                        setOpen(true);
-                      }}
-                    >
+                    <Button variant="ghost" disabled={busy} onClick={() => setSelection({ machine, action: "rename", id: terminalId() })}>
                       重命名
                     </Button>
-                    <Button
-                      disabled={busy}
-                      onClick={() => {
-                        setError(undefined);
-                        setSelection({ machine, action: "remove", id: terminalId() });
-                      }}
-                    >
+                    <Button variant="ghost" disabled={busy} onClick={() => setSelection({ machine, action: "remove", id: terminalId() })}>
                       移除
                     </Button>
                   </div>
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                )}
+              </div>
+            </details>
+            {machine && desktop && state !== "connected" && (
+              <IconButton icon={retry ? RotateCcw : Cable} className="homecli-machine-connect" label={`${retry ? "重试连接" : "连接"} ${row.name}`} disabled={busy || state === "connecting"} onClick={() => void connect()} />
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
   const addButton = (
     <Button
@@ -304,6 +309,8 @@ export function HcMachinesDialog({
       className={inline ? undefined : "homecli-sidebar-link"}
       onClick={() => {
         setWorkspaceMachine(undefined);
+        setExpandedMachine(undefined);
+        setAdding(inline);
         setSelection(undefined);
         setOpen(true);
         if (desktop)
@@ -312,9 +319,9 @@ export function HcMachinesDialog({
             await engine.call("homecli.machines.open", {}, { write: true });
           });
       }}
-      aria-label="添加机器（HC 机器）"
+      aria-label={inline ? "添加 HC 机器" : "机器管理"}
     >
-      <span>添加机器</span>
+      <span>{inline ? "添加机器" : "机器管理"}</span>
     </Button>
   );
   return (
@@ -326,17 +333,43 @@ export function HcMachinesDialog({
             {desktop && addButton}
           </header>
           {error && !open ? <p role="alert">{error}</p> : null}
-          {table}
+          {machineRows}
         </section>
       ) : (
         addButton
       )}
-      <Dialog open={open} title="HC 机器" wide dismissOnBackdrop={desktop && !workspaceMachine && !selection} busy={busy} error={error} onClose={closeMachines}>
-        {!inline ? table : null}
+      <Dialog
+        open={open}
+        title="机器管理"
+        wide
+        compact
+        dismissOnBackdrop={desktop && !workspaceMachine && !selection}
+        busy={busy}
+        error={error}
+        onClose={closeMachines}
+        {...(returnFocusRef && { returnFocusRef })}
+        titleActions={
+          desktop && (
+            <IconButton
+              icon={Plus}
+              label="添加 HC 机器"
+              disabled={busy}
+              onClick={() => {
+                setAdding(true);
+                setWorkspaceMachine(undefined);
+                setSelection(undefined);
+                void engine.call<Options>("homecli.machines.options", {}).then(setOptions, () => undefined);
+              }}
+            />
+          )
+        }
+      >
+        {!inline ? machineRows : null}
         {activeMachine ? (
           <TargetWorkspacePanel
             key={activeMachine.id}
             machine={activeMachine}
+            registeredMachines={snapshot?.machines ?? []}
             {...(onSpace && {
               onSpace: (space: Space) => {
                 onSpace(space);
@@ -369,7 +402,7 @@ export function HcMachinesDialog({
           </form>
         ) : null}
         {desktop ? (
-          <details open={!workspaceMachine && !selection ? true : undefined}>
+          <details open={adding} onToggle={(event) => setAdding(event.currentTarget.open)}>
             <summary>添加机器</summary>
             {options?.sshAvailable === false ? <p role="status">Engine 宿主缺少 OpenSSH 客户端。安装 OpenSSH 后可使用 SSH 目标，也可使用自定义命令。</p> : null}
             {options?.platform === "win32" ? <p>Windows 的 SSH 登录支持密钥或 ssh-agent。</p> : null}

@@ -113,7 +113,10 @@ export function registerNativeHistory(api: HuhuApi, service: NativeHistory, core
       const basis = { spaceId: source.spaceId, spaceRevision: source.spaceRevision, baseVersion: input.baseVersion };
       const view = await workspaces.layout(basis, signal);
       if (!view.writable || view.version !== input.baseVersion) throw errors.versionConflict(String(view.version));
-      const terminal = await machines.launchProgram({ id: source.machineId, name: selected.machine.name }, found.row.cwd, input.id, program, signal);
+      const terminal = await machines.launchProgram({ id: source.machineId, name: selected.machine.name }, found.row.cwd, input.id, program, signal, {
+        id: source.spaceId,
+        assertCurrent: () => spaces.remote(source.spaceId, source.spaceRevision),
+      });
       const workspace = await workspaces.attachTerminal(basis, terminal.id, { kind: "tab" }, signal);
       return { terminal, workspace };
     }),

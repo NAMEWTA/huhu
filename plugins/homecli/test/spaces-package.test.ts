@@ -66,7 +66,7 @@ test("ZIP 保留业务 Space、本地重开和原布局，按目的地复原并�
   importPackage(zip, target);
   for (const space of [root, relative, external, emptySpace]) {
     const record = JSON.parse(readFileSync(rowFile(target, space.id), "utf8"));
-    expect(record).toMatchObject({ id: space.id, name: space.name, revision: space.revision, format: 2 });
+    expect(record).toMatchObject({ id: space.id, name: space.name, revision: space.revision, format: 3 });
     expect(record).not.toHaveProperty("root");
     expect(record).not.toHaveProperty("machineId");
     expect(JSON.stringify(record)).not.toContain(JSON.stringify(outside));
@@ -160,4 +160,31 @@ test("Vault 根目录经符号链接打开时，SpaceStore 接受 VaultFiles.abs
   } finally {
     await vault.close();
   }
+});
+
+test("同一 Vault 按写入顺序跨机器分色，隐藏、改名、重绑及重开保留同一槽位", async () => {
+  const { base, source } = await fixture();
+  const external = path.join(base, "outside");
+  mkdirSync(external);
+  const local = store(source);
+  const first = local.save({ name: "同名", root: external }, true);
+  const remote = { machineId: "remote-a", coreId: "core", os: "linux", arch: "x64", root: external } as const;
+  const second = local.saveRemote({ name: "同名" }, remote, true);
+  expect([first.colorSlot, second.colorSlot]).toEqual([0, 1]);
+  expect(local.save({ name: "重复", root: external }, true)).toEqual(first);
+  expect(local.saveRemote({ name: "重复" }, remote, true)).toEqual(second);
+
+  const hidden = local.setHidden(first.id, first.revision, true);
+  expect(hidden).toMatchObject({ hidden: true, colorSlot: first.colorSlot, revision: first.revision + 1 });
+  const others = await Promise.all(Array.from({ length: 9 }, (_, index) => Promise.resolve().then(() => store(source).saveRemote({ name: "同名" }, { ...remote, root: `/srv/project-${index}` }, true))));
+  expect(new Set([first, second, ...others].map(({ colorSlot }) => colorSlot)).size).toBe(11);
+  expect(others.map(({ colorSlot }) => colorSlot)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+
+  const reopened = store(source);
+  expect(reopened.list(true)).toEqual(expect.arrayContaining([hidden, second]));
+  expect(() => reopened.setHidden(first.id, first.revision, false)).toThrowError(expect.objectContaining({ code: "VERSION_CONFLICT" }));
+  expect(() => store(source, "m1", true).setHidden(hidden.id, hidden.revision, false)).toThrowError(expect.objectContaining({ code: "READ_ONLY_VAULT" }));
+  const shown = reopened.setHidden(hidden.id, hidden.revision, false);
+  expect(reopened.save({ id: shown.id, name: "新名称", root: source, expectedRevision: shown.revision })).toMatchObject({ id: first.id, name: "新名称", colorSlot: first.colorSlot, hidden: false });
+  expect(store(source, "other-device").listRemote()).toEqual(expect.arrayContaining([expect.objectContaining({ id: second.id, colorSlot: second.colorSlot, binding: { status: "needs-binding", reason: "external" } })]));
 });

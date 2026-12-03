@@ -253,7 +253,7 @@ test.runIf(process.platform === "linux" && Boolean(realHc))(
       const { terminal: launched } = await workspaces.launch({ ...selection, baseVersion: 0, target: { kind: "tab" }, id: requestId(2), provider: "shell" });
       const originClient = await origin.ensure();
       const binding = spaces.remote(workspace.id, workspace.revision);
-      const name = targetDocument(vault.id, binding.machineId, binding.coreId, workspace.id, directory);
+      const name = targetDocument(vault.id, binding.machineId, binding.coreId, workspace.id);
       expect(await originClient.call("doc.get", { name })).toMatchObject({ version: 1 });
       expect(launched.address).toMatch(/^box\/t[0-9a-z]+$/u);
       const borrowed = new HerdrCore({

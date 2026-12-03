@@ -7,6 +7,7 @@ import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { emptyLayout, leaves, placeSession, sessionPlacement, SpaceLayoutSchema, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
 import { machineTerminalId, type MachineTerminalView } from "../shared/machines.js";
+import { spaceCanLaunch } from "../shared/space.js";
 import { launchHash, processBinding, type Terminal } from "./launch-binding.js";
 import type { HcMachines } from "./hc-machines.js";
 import { hasRemoteTerminalControl } from "./terminal-bridge.js";
@@ -17,6 +18,7 @@ import { assertInside, selectTargetMachine, TargetMachine, targetRelative, targe
 import { resolveAgentLaunch, type ResolveInput } from "./launch.js";
 import { emptyAgentSettings } from "../shared/settings.js";
 import { workbenchGit, workbenchGitStatus, workbenchGitSummary } from "./workbench-git.js";
+import { containsTerminalDirectory, terminalDirectory } from "./workbench-spaces.js";
 
 const providers = ["codex", "claude", "pi", "agy"] as const satisfies readonly AgentId[];
 export const TargetProvider = z.enum(["shell", ...providers]);
@@ -24,7 +26,7 @@ export const targetLayoutDocument = z.strictObject({ version: z.int().nonnegativ
 const accepted = z.strictObject({ document: z.string(), revision: z.int().nonnegative(), layout: SpaceLayoutSchema });
 const cachedPath = (device: string, document: string) => `.huhu/runtime/${device}/homecli-layout/${document}.json`;
 // HC uses its 32-character terminal name limit for documents as well.
-export const targetDocument = (vault: string, host: string, core: string, space: string, root: string) => `h-${launchHash(["homecli", vault, host, core, space, root]).slice(0, 30)}`;
+export const targetDocument = (vault: string, host: string, core: string, space: string) => `h-${launchHash(["homecli", vault, host, core, space]).slice(0, 30)}`;
 export type TargetSelection = { spaceId: string; spaceRevision: number };
 type TerminalFacts = Awaited<ReturnType<HcMachines["terminal"]>>;
 type LayoutBasis = TargetSelection & { baseVersion: number };
@@ -65,7 +67,41 @@ export class TargetWorkspaces {
     this.machines.rememberPlatform(target, { os, arch });
     if (!targetPath(os).isAbsolute(input.directory)) throw errors.invalidInput("请使用目标机上的绝对目录");
     const root = await target.directory(os, input.directory);
-    return this.spaces.saveRemote(input, { machineId: input.machineId, coreId: target.binding.coreId, root, os, arch }, !!discoveredCoreId);
+    const existing = input.id && this.spaces.listRemote().find(({ id }) => id === input.id);
+    if (existing && existing.binding?.status !== "needs-binding" && existing.machineId !== input.machineId) {
+      const listing = await this.machines.list(false, signal, false);
+      if (listing.machines.some(({ id }) => id === existing.machineId)) throw errors.invalidInput("请在原机器编辑 Space 目录");
+    }
+    signal?.throwIfAborted();
+    return this.spaces.saveRemote(input, { machineId: input.machineId, coreId: target.binding.coreId, root, os, arch }, !input.id);
+  }
+
+  async delete(input: TargetSelection, signal?: AbortSignal) {
+    this.files.assertWritable();
+    const { space, target } = await this.target(input, signal, false);
+    const document = this.docKey(space);
+    const view = await this.layout(input, signal);
+    if (!view.writable) throw errors.invalidInput("原机器或会话状态待核对，请重连后再删除");
+    const ids = new Set(view.layout.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))));
+    const inventory = await this.inventory(target.binding.client, signal);
+    const rows = [...inventory.values()].filter(({ address }) => address.startsWith(`${target.binding.machine.name}/`));
+    const siblings = this.spaces.listRemote(space.machineId).filter((item) => item.id !== space.id && spaceCanLaunch(item));
+    const active = rows.some((row) => {
+      if (row.state === "finished" || (row.labels?.["huhu.vault"] && row.labels["huhu.vault"] !== this.vaultId)) return false;
+      const id = row.labels?.[terminalIdLabel];
+      if (row.labels?.["huhu.space"] === space.id || row.labels?.[parkedLabel] === document || (id && ids.has(id))) return true;
+      if (row.labels?.["huhu.space"]) return false;
+      const cwd = terminalDirectory(space.os, row.cwd);
+      return cwd && containsTerminalDirectory(space.os, space.root, cwd) && !siblings.some(({ root }) => root.length > space.root.length && containsTerminalDirectory(space.os, root, cwd));
+    });
+    const ended = new Set(rows.filter(({ state }) => state === "finished").map(({ labels }) => labels?.[terminalIdLabel]));
+    const launches = this.machines.workspaceLaunches(space.id, space.coreId, space.machineId);
+    if (active || [...ids].some((id) => !ended.has(id)) || launches.some(({ id, binding }) => !binding || !ended.has(id))) {
+      throw errors.invalidInput("这个 Space 还有运行中或待核实的会话，请先核对再删除");
+    }
+    signal?.throwIfAborted();
+    this.spaces.deleteRemote(space.id, space.revision);
+    return { ok: true as const };
   }
 
   private async target(input: TargetSelection, signal?: AbortSignal, verifyRoot = true) {
@@ -77,7 +113,7 @@ export class TargetWorkspaces {
   }
 
   private docKey(space: ReturnType<SpaceStore["remote"]>) {
-    return targetDocument(this.vaultId, space.machineId, space.coreId, space.id, space.root);
+    return targetDocument(this.vaultId, space.machineId, space.coreId, space.id);
   }
 
   async layout(input: TargetSelection, signal?: AbortSignal): Promise<WorkspaceView> {
@@ -184,7 +220,10 @@ export class TargetWorkspaces {
         ? resolveAgentLaunch({ settings: { ...emptyAgentSettings(), agents: { [input.provider]: { args: [] } } }, locatedCommand: executable, platform: space.os }, { agentId: input.provider, mode: "interactive", ...input.options })
         : undefined;
     const program = executable ? { argv: [executable, ...(resolved?.argv ?? [])] } : undefined;
-    const terminal = await this.machines.launchProgram(selection, space.root, input.id, program, signal);
+    const terminal = await this.machines.launchProgram(selection, space.root, input.id, program, signal, {
+      id: space.id,
+      assertCurrent: () => this.spaces.remote(space.id, space.revision),
+    });
     if (!placement) return { terminal, workspace: current };
     try {
       const workspace = await this.publishLayout(input, current.version, placement.layout, signal, terminal.id);

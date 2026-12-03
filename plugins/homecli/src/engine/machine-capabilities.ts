@@ -125,7 +125,13 @@ export const machineDescriptors = {
 
 export function registerHcMachines(api: HuhuApi, machines: HcMachines) {
   const d = machineDescriptors;
-  api.defineCapability(bindCapability(d.list, ({ signal, caller }) => machines.list(false, signal, caller === "desktop")));
+  api.defineCapability(
+    bindCapability(d.list, async ({ signal, caller }) => {
+      const local = caller === "desktop";
+      const listing = await machines.list(false, signal, local);
+      return local ? listing : { ...listing, machines: listing.machines.map((machine) => ({ ...machine, target: "" })) };
+    }),
+  );
   api.defineCapability(bindCapability(d.observeTargets, ({ signal }) => machines.observationTargets(signal)));
   api.defineCapability(
     bindCapability(d.open, async ({ signal }) => {

@@ -348,24 +348,30 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       if (existing?.root !== directory && existing && sessions.list(existing.id).some((s) => s.state === "running" || s.state === "launching" || s.state === "unknown")) {
         throw errors.invalidInput("这个 Space 还有运行中或待核实的会话");
       }
-      return spaces.save({ name: i.name, root: directory, ...(i.id ? { id: i.id } : {}), ...(i.expectedRevision !== undefined ? { expectedRevision: i.expectedRevision } : {}) });
+      return spaces.save({ name: i.name, root: directory, ...(i.id ? { id: i.id } : {}), ...(i.expectedRevision !== undefined ? { expectedRevision: i.expectedRevision } : {}) }, !i.id && !external);
     }),
   );
   api.defineCapability(
     bindCapability(mainAgentDescriptors.spacesDelete, async ({ caller, signal }, i) => {
       writable();
       const external = isAgentTool(caller);
-      if (external) {
-        const current = spaces.get(i.id);
-        if (i.expectedRevision !== current.revision) throw errors.versionConflict(String(current.revision));
-      } else await sessions.reconcile();
+      if (!external) await sessions.reconcile();
+      const active = caller === "desktop" && (await workbenchAgents.hasActiveSpace(i.id, signal));
       signal.throwIfAborted();
-      if (sessions.list(i.id).some((x) => x.state === "running" || x.state === "launching" || (external && x.state === "unknown"))) {
+      const current = spaces.get(i.id);
+      if ((external || i.expectedRevision !== undefined) && i.expectedRevision !== current.revision) throw errors.versionConflict(String(current.revision));
+      if (active || sessions.list(i.id).some((x) => x.state === "running" || x.state === "launching" || x.state === "unknown" || x.launchReceipt?.attempt?.nativeCleanup === "pending")) {
         throw errors.invalidInput("这个 Space 还有运行中或待核实的会话，请先核对再删除");
       }
       spaces.delete(i.id);
       pins.clear(i.id);
       return { ok: true as const };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(mainAgentDescriptors.spaceVisibility, ({ caller }, { id, revision, hidden }) => {
+      if (caller !== "desktop") spaces.get(id);
+      return spaces.setHidden(id, revision, hidden);
     }),
   );
   api.defineCapability(
@@ -608,7 +614,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   const historyProjection = new HistoryProjection(lifetime.signal);
   const nativeHistory = new NativeHistory(historyFiles({ core, spaces, projection: historyProjection, vaultId, env: historyScanEnvironment, ...(opts.history?.home && { home: opts.history.home }) }));
   registerNativeHistory(api, nativeHistory, core, spaces, machines, targetWorkspaces, pins);
-  registerWorkbenchAgents(api, sessions, spaces, core, machines, targetWorkspaces, workspaceLayout);
+  const workbenchAgents = registerWorkbenchAgents(api, sessions, spaces, core, machines, targetWorkspaces, workspaceLayout);
   registerWorkbenchTemplates(api, spaces, core, machines);
   const terminalFiles = registerWorkbenchTransfer(api, sessions, spaces, core, machines, targetWorkspaces);
   if (!api.vault.files.readOnly)

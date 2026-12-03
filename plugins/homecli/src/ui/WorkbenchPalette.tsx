@@ -3,7 +3,9 @@ import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { SpaceLayout } from "../shared/workspace-layout.js";
 
-export type WorkbenchCommand = { id: string; label: string; detail?: string; run(): void };
+import { SpaceMark } from "./SpaceActionsMenu.js";
+
+export type WorkbenchCommand = { id: string; label: string; detail?: string; colorSlot?: number; run(): void };
 const key = "huhu.homecli.recent-commands";
 function recent() {
   try {
@@ -67,7 +69,10 @@ export function WorkbenchPalette({ mode, actions, onClose }: { mode: "commands" 
           {results.map((action, index) => (
             <li key={action.id}>
               <button type="button" className="homecli-tools-item" data-agent-command-active={index === active} onClick={() => choose(action)}>
-                <span>{action.label}</span>
+                <span className="homecli-command-space-label">
+                  {action.colorSlot !== undefined && <SpaceMark slot={action.colorSlot} />}
+                  {action.label}
+                </span>
                 <small>{action.detail}</small>
               </button>
             </li>

@@ -23,7 +23,7 @@ type Terminal = {
   status?: { state: string; app?: string };
   status_ms?: number;
 };
-type Machine = { id: string; name: string; host: string; version: string; state: string; session: string | null; via: boolean; temporary: boolean; keeps_running_after_logout: boolean | null };
+type Machine = { id: string; name: string; host: string; target: string; why?: string; version: string; state: string; session: string | null; via: boolean; temporary: boolean; keeps_running_after_logout: boolean | null };
 const data = Buffer.from([0, 255, 42, 0x0a]);
 const methods = [
   "machine.list",
@@ -103,6 +103,7 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
             id: `host-${name}`,
             name,
             host: "fixture-host",
+            target: String(params.via ?? params.target),
             version: "0.1.22",
             state: "connected",
             session: typeof params.session === "string" ? params.session : null,
@@ -116,7 +117,10 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
         }
         case "machine.connect": {
           const machine = machines.get(String(params.machine));
-          if (machine && machine.state === "unreachable") machine.state = "connected";
+          if (machine && machine.state === "unreachable") {
+            machine.state = "connected";
+            delete machine.why;
+          }
           reply(machine);
           break;
         }

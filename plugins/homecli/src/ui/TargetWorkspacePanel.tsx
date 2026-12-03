@@ -4,9 +4,10 @@ import { useState, type FormEvent } from "react";
 import type { MachineStatus } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 
-export function TargetWorkspacePanel({ machine, onSpace }: { machine: MachineStatus; onSpace?(space: Space): void }) {
+export function TargetWorkspacePanel({ machine, registeredMachines, onSpace }: { machine: MachineStatus; registeredMachines: readonly MachineStatus[]; onSpace?(space: Space): void }) {
   const engine = useEngine();
-  const spaces = useCapability<Space[]>("homecli.workspaces.list", { machineId: machine.id });
+  const spaces = useCapability<Space[]>("homecli.workspaces.list", {});
+  const entries = (spaces.data ?? []).filter((space) => space.machineId === machine.id || !registeredMachines.some(({ id }) => id === space.machineId));
   const [editing, setEditing] = useState<Space>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -42,12 +43,12 @@ export function TargetWorkspacePanel({ machine, onSpace }: { machine: MachineSta
       <h3>{machine.name} 的 Space</h3>
       {error || spaces.isError ? <p role="alert">{error ?? spaces.error?.message}</p> : null}
       <ul className="homecli-tools-tree">
-        {spaces.data?.map((space) => (
+        {entries.map((space) => (
           <li className="row" key={space.id}>
             <strong className="hu-flex-fill" title={space.root}>
               {space.name}
             </strong>
-            {onSpace && spaceCanLaunch(space) ? (
+            {onSpace && space.machineId === machine.id && !space.hidden && spaceCanLaunch(space) ? (
               <Button variant="ghost" onClick={() => onSpace(space)}>
                 打开 Space
               </Button>

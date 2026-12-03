@@ -186,7 +186,7 @@
     padding-inline-start: 6px;
   }
   .homecli-space-row > .homecli-chrome-button {
-    inline-size: 20px;
+    inline-size: 24px;
   }
   .homecli-space-item {
     display: flex;
@@ -232,23 +232,99 @@
     font-style: normal;
     font-weight: 600;
   }
-  .homecli-space-avatar[data-color="0"] {
-    --space-avatar: var(--tag-7);
+  .homecli-space-mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: var(--space-light);
   }
-  .homecli-space-avatar[data-color="1"] {
-    --space-avatar: var(--tag-4);
+  [data-mode="dark"] .homecli-space-mark {
+    color: var(--space-dark);
   }
-  .homecli-space-avatar[data-color="2"] {
-    --space-avatar: var(--tag-1);
+  .homecli-space-item > .homecli-space-mark {
+    flex: none;
   }
-  .homecli-space-avatar[data-color="3"] {
-    --space-avatar: var(--tag-3);
+  .homecli-collapsed-spaces {
+    display: grid;
+    justify-items: center;
   }
-  .homecli-space-avatar[data-color="4"] {
-    --space-avatar: var(--tag-2);
+  .homecli-collapsed-spaces > .hu-btn[aria-pressed="true"] {
+    border-color: var(--line);
+    background: var(--muted-bg);
   }
-  .homecli-space-avatar[data-color="5"] {
-    --space-avatar: var(--tag-5);
+  .homecli-space-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    flex: none;
+    min-inline-size: 0;
+    border-block-end: 1px solid var(--line);
+  }
+  .homecli-space-heading > div {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .homecli-space-heading :is(strong, small),
+  .homecli-space-menu-title :is(strong, code),
+  .homecli-space-menu-machine :is(strong, small) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .homecli-space-heading small,
+  .homecli-space-menu-title code,
+  .homecli-space-menu-machine small {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .homecli-space-actions.homecli-action-popover {
+    min-inline-size: min(8rem, var(--radix-popover-content-available-width));
+    inline-size: min(248px, var(--radix-popover-content-available-width));
+    max-block-size: var(--radix-popover-content-available-height);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .homecli-space-menu-title {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 8px;
+  }
+  .homecli-space-menu-title > div,
+  .homecli-space-menu-machine > span {
+    min-inline-size: 0;
+  }
+  .homecli-space-menu-machine > span {
+    flex: 1;
+  }
+  .homecli-space-actions hr {
+    margin: 3px 0;
+    border: 0;
+    border-block-start: 1px solid var(--line);
+  }
+  .homecli-space-actions .homecli-space-menu-delete {
+    color: var(--danger-text);
+  }
+  .homecli-command-space-label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .homecli-space-location {
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  @media (forced-colors: active) {
+    .homecli-space-mark {
+      color: ButtonText;
+    }
+    .homecli-space-row:has([aria-pressed="true"]),
+    .homecli-collapsed-spaces > .hu-btn[aria-pressed="true"] {
+      outline: 1px solid Highlight;
+      outline-offset: -1px;
+    }
   }
   .homecli-status-dot {
     display: inline-block;
@@ -585,27 +661,91 @@
     max-inline-size: none;
     min-inline-size: 0;
   }
-  .homecli-machine-table-scroll {
-    max-inline-size: 100%;
-    overflow-x: auto;
+  .homecli-machine-list {
+    display: grid;
+    padding: 0;
+    margin: 0;
+    list-style: none;
   }
-  .homecli-machine-table {
-    inline-size: 100%;
-    border-collapse: collapse;
-    text-align: start;
-  }
-  .homecli-machine-table :is(th, td) {
-    padding: 6px 8px;
+  .homecli-machine-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px;
     border-block-end: 1px solid var(--line);
-    text-align: start;
   }
-  .homecli-machine-table tbody th {
-    position: sticky;
-    inset-inline-start: 0;
+  .homecli-machine-entry > details {
+    min-inline-size: 0;
+  }
+  .homecli-machine-summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 0.75fr) minmax(0, 1.25fr) auto;
+    min-block-size: 34px;
+    align-items: center;
+    padding-inline: 5px;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .homecli-machine-summary::-webkit-details-marker {
+    display: none;
+  }
+  .homecli-machine-summary > code,
+  .homecli-machine-summary-name > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .homecli-machine-summary-name,
+  .homecli-machine-summary-state {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .homecli-machine-summary-name > svg {
+    flex: none;
+  }
+  .homecli-machine-summary-state .homecli-status-dot {
+    inline-size: 8px;
+    block-size: 8px;
+    background: transparent;
+    border: 1px solid var(--faint);
+  }
+  .homecli-machine-summary-state .homecli-status-dot[data-state="connected"] {
+    background: var(--success-text);
+    border-color: var(--success-text);
+  }
+  .homecli-machine-summary-state .homecli-status-dot[data-state="connecting"] {
+    border: 1px dashed var(--warning-text);
+  }
+  .homecli-machine-summary-state .homecli-status-dot:is([data-state="failed"], [data-state="unreachable"]) {
+    position: relative;
+    background: var(--danger-text);
+    border-color: var(--danger-text);
+  }
+  .homecli-machine-summary-state .homecli-status-dot:is([data-state="failed"], [data-state="unreachable"])::after {
+    position: absolute;
+    inset: calc(50% - 0.5px) 1px auto;
+    block-size: 1px;
     background: var(--panel);
+    content: "";
   }
-  .homecli-machine-table .row {
+  .homecli-machine-entry details[open] .homecli-machine-summary-name > svg {
+    rotate: 90deg;
+  }
+  .homecli-machine-details {
+    display: grid;
+    gap: 4px;
+    padding: 2px 8px 8px 26px;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  .homecli-machine-details .row {
     flex-wrap: wrap;
+  }
+  .homecli-machine-failure {
+    margin: 0;
+    color: var(--danger-text);
   }
   .homecli-runtime-details {
     display: grid;

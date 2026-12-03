@@ -189,11 +189,11 @@ test("布局 CAS 按 Vault、主机和 Core 区分，冷数据包只带采纳修
       const current = await workspaces.layout(scope(box));
       const next = await workspaces.writeLayout(scope(box), current.version, accepted);
       expect(next.version).toBe(3);
-      const key = targetDocument(vault.id, box.machineId, "fixture-engine-core", box.id, box.root);
+      const key = targetDocument(vault.id, box.machineId, "fixture-engine-core", box.id);
       expect(key).toMatch(/^[a-z0-9][a-z0-9.-]{31}$/u);
-      expect(key).not.toBe(targetDocument(vault.id, lab.machineId, "fixture-engine-core", box.id, box.root));
-      expect(key).not.toBe(targetDocument(vault.id, box.machineId, "different-core", box.id, box.root));
-      expect(key).not.toBe(targetDocument("other-vault", box.machineId, "fixture-engine-core", box.id, box.root));
+      expect(key).not.toBe(targetDocument(vault.id, lab.machineId, "fixture-engine-core", box.id));
+      expect(key).not.toBe(targetDocument(vault.id, box.machineId, "different-core", box.id));
+      expect(key).not.toBe(targetDocument("other-vault", box.machineId, "fixture-engine-core", box.id));
       expect(readAcceptedTargetLayout(vault.files, deviceId, key)).toMatchObject({ revision: 3, layout: accepted });
       expect(fake.documents.get(key)).toEqual({ version: 3, value: accepted });
       const live = await workspacePackageSnapshot(vault, new AbortController().signal, core);
@@ -461,8 +461,9 @@ test("live discovery groups every process by same-machine longest root and saves
     const deep = await workspaces.save({ name: "Box nested", machineId: "host-box", directory: "/srv/app/.git" });
     const local = spaces.save({ name: "Local", root: f.root }, true);
     const { api, capabilities } = capabilityFixture(vault.files, f.root);
-    registerWorkbenchAgents(api, { list: () => [] } as never, spaces, core, machines, workspaces);
-    const caller = { caller: "desktop", signal: new AbortController().signal } as never;
+    const agents = registerWorkbenchAgents(api, { list: () => [] } as never, spaces, core, machines, workspaces);
+    const signal = new AbortController().signal;
+    const caller = { caller: "desktop", signal } as never;
     const live = () => capabilities.get("homecli.sessions.live")!.handler(caller, {}) as Promise<LiveTerminals>;
     const row = { pid: 7120, created_ms: 1_796_024_000_000, state: "live", labels: {}, finished_ms: null, exit_code: null };
     for (const [address, cwd] of Object.entries({
@@ -486,6 +487,9 @@ test("live discovery groups every process by same-machine longest root and saves
     const owner = (address: string) => snapshot.agents.find((agent) => agent.address === address)?.spaceId;
     expect(snapshot.agents).toHaveLength(11);
     expect(owner("t8")).toBe(local.id);
+    await expect(agents.hasActiveSpace(local.id, signal)).resolves.toBe(true);
+    fake.terminals.get("t8")!.state = "finished";
+    await expect(agents.hasActiveSpace(local.id, signal)).resolves.toBe(false);
     expect(owner("box/t3")).toBe(box.id);
     expect(owner("box/t4")).toBe(deep.id);
     expect(owner("lab/t3")).toBe(lab.id);
@@ -609,5 +613,40 @@ test("discovered attachment verifies Core, machine, generation and scope before 
     expect(fake.calls.some(({ method }) => ["terminal.run", "terminal.kill", "terminal.label", "terminal.keep"].includes(method))).toBe(false);
   } finally {
     await f.close();
+  }
+});
+
+test("目标 Space 重复创建打开原配置，编辑目录保留已生成的布局和进程，并阻止删除活动或待核对项", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { box, lab, workspaces, fake, spaces } = fixture;
+    expect(box.colorSlot).not.toEqual(lab.colorSlot);
+    expect(await workspaces.save({ machineId: box.machineId, name: "重复", directory: "/srv/app/." })).toEqual(box);
+    await expect(workspaces.save({ machineId: box.machineId, name: "无效", directory: "/srv/absent" })).rejects.toThrow();
+    expect(workspaces.list()).toEqual(expect.arrayContaining([box, lab]));
+    expect(fake.terminals.size).toBe(0);
+
+    const launched = await workspaces.launch({ ...scope(box), baseVersion: 0, provider: "shell", id: requestId(95), target: { kind: "tab" } });
+    const edited = await workspaces.save({ id: box.id, revision: box.revision, machineId: box.machineId, name: "新名称", directory: "/srv/app/.git" });
+    expect(edited).toMatchObject({ id: box.id, root: "/srv/app/.git", colorSlot: box.colorSlot, revision: box.revision + 1 });
+    expect((await workspaces.layout(scope(edited))).layout).toEqual(launched.workspace.layout);
+    expect(fake.terminals.get(launched.terminal.address)?.cwd).toBe("/srv/app");
+    await expect(workspaces.delete(scope(edited))).rejects.toThrow("还有运行中或待核实的会话");
+    const current = await workspaces.layout(scope(edited));
+    await workspaces.close({ ...scope(edited), baseVersion: current.version, selection: { kind: "space" }, terminate: false });
+    await expect(workspaces.delete(scope(edited))).rejects.toThrow("还有运行中或待核实的会话");
+    fake.machines.get("box")!.state = "unreachable";
+    await expect(workspaces.delete(scope(edited))).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+    fake.machines.get("box")!.state = "connected";
+    const terminal = fake.terminals.get(launched.terminal.address)!;
+    fake.terminals.delete(terminal.address);
+    await expect(workspaces.delete(scope(edited))).rejects.toThrow("还有运行中或待核实的会话");
+    fake.terminals.set(terminal.address, { ...terminal, state: "finished" });
+    await expect(workspaces.delete(scope(edited))).resolves.toEqual({ ok: true });
+    expect(spaces.listRemote()).toEqual([lab]);
+    expect(fake.terminals.get(terminal.address)?.cwd).toBe("/srv/app");
+    expect(fake.runGit("host-box", ["show", "HEAD:readme.txt"])).toContain("host-box content");
+  } finally {
+    await fixture.close();
   }
 });

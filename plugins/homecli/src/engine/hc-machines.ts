@@ -16,6 +16,7 @@ const machineReply = z.object({
   name: z.string(),
   id: z.string(),
   host: z.string(),
+  target: z.string(),
   version: z.string(),
   state: z.string(),
   session: z.string().nullish(),
@@ -35,6 +36,7 @@ const recordSchema = z.strictObject({
   intent: z.string(),
   binding: bindingSchema.optional(),
   controlled: z.literal(true).optional(),
+  spaceId: z.string().optional(),
 });
 type MachineRecord = z.infer<typeof recordSchema> & { external?: true };
 
@@ -88,6 +90,7 @@ export class HcMachines {
       id: row.id,
       name: row.name,
       host: row.host,
+      target: row.target,
       version: row.version,
       state: row.state,
       session: row.session ?? null,
@@ -211,13 +214,21 @@ export class HcMachines {
     return this.launchProgram(selection, cwd, id, executable ? { argv: [executable] } : undefined, signal);
   }
 
-  async launchProgram(selection: MachineSelection, cwd: string | undefined, id: string, program: { argv: string[]; env?: Record<string, string>; controlled?: true } | undefined, signal?: AbortSignal) {
+  async launchProgram(
+    selection: MachineSelection,
+    cwd: string | undefined,
+    id: string,
+    program: { argv: string[]; env?: Record<string, string>; controlled?: true } | undefined,
+    signal?: AbortSignal,
+    space?: { id: string; assertCurrent(): void },
+  ) {
     const current = await this.ready(signal);
     const row = await this.selected(current.client, selection, current.signal);
     if (row.state !== "connected") throw unavailable(`${row.name}：${row.why ?? row.state}`);
     if (row.id === current.hello.core.id || row.id === current.hello.core.name) throw unavailable("目标机标识与 Engine Core 冲突");
     const { controlled, ...params } = program ?? {};
-    return this.run(current, id, `${program ? "Agent" : "Shell"} · ${row.name}`, row.id, { on: row.id, ...(cwd && { cwd }), ...params }, { cwd, program, kind: "workspace" }, controlled);
+    space?.assertCurrent();
+    return this.run(current, id, `${program ? "Agent" : "Shell"} · ${row.name}`, row.id, { on: row.id, ...(cwd && { cwd }), ...params }, { cwd, program, kind: "workspace", spaceId: space?.id }, controlled, space?.id);
   }
 
   async launchLocalTemplate(cwd: string, id: string, template: string, signal?: AbortSignal) {
@@ -264,6 +275,24 @@ export class HcMachines {
       });
   }
 
+  workspaceLaunches(spaceId: string, coreId: string, machineId: string) {
+    let entries: string[];
+    try {
+      entries = readdirSync(this.scope.stateDir, { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map(({ name }) => name);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw error;
+    }
+    return entries.flatMap((name) => {
+      const id = machineTerminalId.safeParse(name.replace(/\.json$/u, ""));
+      if (!name.endsWith(".json") || !id.success) return [];
+      const record = this.read(id.data);
+      return record?.spaceId === spaceId && record.coreId === coreId && record.machineId === machineId ? [record] : [];
+    });
+  }
+
   allowsInput(id: string) {
     const record = this.attachments.get(id) ?? this.read(id);
     return !!record && this.canControl && !record.controlled;
@@ -292,14 +321,14 @@ export class HcMachines {
     }
   }
 
-  matchesLaunch(id: string, coreId: string, machineId: string | null, terminal: Terminal): boolean {
+  matchingLaunch(id: string, coreId: string, machineId: string | null, terminal: Terminal) {
     const record = this.read(id);
-    if (!record?.binding || record.coreId !== coreId || record.machineId !== machineId) return false;
+    if (!record?.binding || record.coreId !== coreId || record.machineId !== machineId) return;
     try {
       this.assertBinding(record, terminal, terminal.address);
-      return record.binding.address.split("/").at(-1) === terminal.address.split("/").at(-1);
+      if (record.binding.address.split("/").at(-1) === terminal.address.split("/").at(-1)) return record;
     } catch {
-      return false;
+      // The saved address may refer to a different process generation.
     }
   }
 
@@ -345,13 +374,22 @@ export class HcMachines {
     return { "huhu.vault": this.scope.vaultId, "huhu.device": this.scope.deviceId, "huhu.hc-terminal": id };
   }
 
-  private async run({ client, hello, signal }: Awaited<ReturnType<HcMachines["ready"]>>, id: string, label: string, machineId: string | null, params: object, request: unknown, controlled?: true): Promise<MachineTerminalView> {
+  private async run(
+    { client, hello, signal }: Awaited<ReturnType<HcMachines["ready"]>>,
+    id: string,
+    label: string,
+    machineId: string | null,
+    params: object,
+    request: unknown,
+    controlled?: true,
+    spaceId?: string,
+  ): Promise<MachineTerminalView> {
     const file = this.file(id);
     const intent = launchHash({ machineId, request });
-    const labels = this.labels(id);
+    const labels = { ...this.labels(id), ...(spaceId && { "huhu.space": spaceId }) };
     mkdirSync(this.scope.stateDir, { recursive: true, mode: 0o700 });
     signal.throwIfAborted();
-    let record: MachineRecord = { id, intent, label, coreId: hello.core.id, machineId, ...(controlled && { controlled }) };
+    let record: MachineRecord = { id, intent, label, coreId: hello.core.id, machineId, ...(controlled && { controlled }), ...(spaceId && { spaceId }) };
     let start = false;
     try {
       writeFileSync(file, JSON.stringify(record), { flag: "wx", mode: 0o600, flush: true });

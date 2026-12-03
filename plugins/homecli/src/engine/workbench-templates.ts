@@ -55,7 +55,10 @@ export function registerWorkbenchTemplates(api: HuhuApi, spaces: SpaceStore, cor
       const { binding, target, space, templates } = await remote(input, signal);
       if (!templates.some(({ name, error }) => name === input.template && !error)) throw errors.notFound("所选目标的 HC 模板不可用");
       if ((await target.directory(space.os, space.root)) !== space.root) throw errors.invalidInput("目标工作目录已发生变化");
-      return machines.launchProgram({ id: binding.machine.id, name: binding.machine.name }, space.root, input.id, { argv: [input.template] }, signal);
+      return machines.launchProgram({ id: binding.machine.id, name: binding.machine.name }, space.root, input.id, { argv: [input.template] }, signal, {
+        id: space.id,
+        assertCurrent: () => spaces.remote(space.id, space.revision),
+      });
     }),
   );
 }

@@ -23,6 +23,7 @@ export const machineAddInput = z.discriminatedUnion("kind", [
 export const machineSelection = z.strictObject({ id: z.string().min(1).max(128), name });
 export const machineStatus = machineSelection.extend({
   host: z.string(),
+  target: z.string(),
   state: z.string(),
   version: z.string(),
   session: z.string().nullable(),

@@ -12,7 +12,7 @@ function execResult(code: number | null, stdout: string, stderr = "") {
   return { result: { code, stdout: Buffer.from(stdout).toString("base64"), stderr: Buffer.from(stderr).toString("base64"), truncated: false, timed_out: false } };
 }
 
-export async function startHcTargetWorkspaces() {
+export async function startHcTargetWorkspaces(projectRoot = shared) {
   const base = realpathSync(await mkdtemp(path.join(tmpdir(), "huhu-target-machine-")));
   const hostname = (id: string) => path.join(base, id);
   const temp = (id: string) => path.join(hostname(id), "temp");
@@ -51,7 +51,10 @@ export async function startHcTargetWorkspaces() {
       const id = String(params.on);
       if (!hostIds.some((candidate) => candidate === id)) return { error: { kind: "unavailable", message: "fixture requires an explicit target machine" } };
       const machine = hostname(id);
-      const translate = (value: string) => (value.startsWith("/srv/") ? path.join(machine, value.slice(5)) : value);
+      const translate = (value: string) => {
+        if (value === projectRoot || value.startsWith(projectRoot + "/")) return path.join(machine, "app", value.slice(projectRoot.length));
+        return value.startsWith("/srv/") ? path.join(machine, value.slice(5)) : value;
+      };
       const back = (value: string) => value.replaceAll(machine, "/srv");
       const cwd = translate(String(params.cwd ?? shared));
       try {
@@ -72,7 +75,8 @@ export async function startHcTargetWorkspaces() {
         const script = argv[2] ?? "";
         if (argv[0] === "/bin/sh" && script.startsWith("CDPATH=")) {
           const root = realpathSync(path.resolve(cwd, translate(argv[4]!)));
-          return lstatSync(root).isDirectory() ? execResult(0, `${back(root)}\n`) : execResult(1, "", "not a directory");
+          const result = root === path.join(machine, "app") ? projectRoot : back(root);
+          return lstatSync(root).isDirectory() ? execResult(0, `${result}\n`) : execResult(1, "", "not a directory");
         }
         if (argv[0] === "/bin/sh" && script.includes("huhu-terminal.XXXXXXXXXX")) {
           return execResult(0, mkdtempSync(path.join(temp(id), "huhu-terminal-")));

@@ -8,6 +8,7 @@ import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test
 import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js";
 import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
+import { rememberSpaceFocus, rememberSpaceSelection, readSpaceSelection } from "../src/ui/space-navigation.js";
 import { TargetHistory } from "../src/ui/TargetHistory.js";
 import { HistoryPanel } from "../src/ui/history/HistoryPanel.js";
 
@@ -20,7 +21,7 @@ const fake = vi.hoisted(() => ({
   data: new Map<string, unknown>(),
   call: vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({})),
   historyReads: vi.fn(),
-  qc: { invalidateQueries: vi.fn(async () => undefined), getQueryData: vi.fn() },
+  qc: { invalidateQueries: vi.fn(async () => undefined), getQueryData: vi.fn(), setQueryData: vi.fn() },
   refetch: vi.fn(async () => undefined),
 }));
 
@@ -35,7 +36,8 @@ vi.mock("@huhu/workbench", async (original) => {
     useQueryClient: () => fake.qc,
     useCapability: (name: string, input: unknown) => {
       if (name === "homecli.history.local.list") fake.historyReads(input);
-      return { data: fake.data.get(name), refetch: fake.refetch };
+      const data = fake.data.get(name);
+      return { data, isSuccess: data !== undefined, refetch: fake.refetch };
     },
   };
 });
@@ -47,6 +49,7 @@ vi.mock("@huhu/ui", async (original) => ({
 let outer: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  localStorage.clear();
   fake.desktop = false;
   fake.data.clear();
   fake.call.mockReset();
@@ -91,7 +94,7 @@ const fill = (node: HTMLInputElement, value: string) =>
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(node, value);
     node.dispatchEvent(new Event("input", { bubbles: true }));
   });
-const space = { id: "local", name: "开发", root: "/work/example", machineId: "local", createdAt: "2026-01-01", revision: 1 };
+const space = { id: "local", name: "开发", root: "/work/example", machineId: "local", createdAt: "2026-01-01", revision: 1, colorSlot: 0, hidden: false };
 const capability = (name: string) => fake.call.mock.calls.filter(([id]) => id === name);
 const historyPanel = (provider: string) => outer.querySelector(`[role="tabpanel"][data-value="${provider}"]`);
 function swipeHistory() {
@@ -165,7 +168,10 @@ test.each(["full", "reduced"] as const)("切离保活的 HomeCLI 时立即退出
 test("添加机器关闭后恢复目标及名称，添加成功清空草稿", async () => {
   fake.call.mockImplementation(async (name) => (name === "homecli.machines.add" ? { kind: "added" } : { engineHost: "fixture", core: null, machines: [], recent: [], aliases: [] }));
   await mount(<HcMachinesDialog desktop />);
-  const open = () => click(button("添加机器（HC 机器）"));
+  const open = async () => {
+    await click(button("机器管理"));
+    await click(button("添加 HC 机器"));
+  };
   const input = (name: string) => dialog().querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
   await open();
   await fill(input("target"), "ssh-fixture");
@@ -184,6 +190,37 @@ test("添加机器关闭后恢复目标及名称，添加成功清空草稿", as
   expect(capability("homecli.machines.add")).toHaveLength(1);
   expect(input("target").value).toBe("");
   expect(input("name").value).toBe("");
+});
+
+test("当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选择打开可选列表", async () => {
+  const another = { ...space, id: "another", name: "另一个项目", colorSlot: 1 };
+  const layout = (tab: string, leaf: string, sessionId: string) => ({ id: tab, pane: { id: leaf, kind: "leaf", sessionId } });
+  fake.data.set("homecli.workspaces.local.list", [space, another]);
+  fake.data.set("homecli.layout.local.get", { spaceId: another.id, writable: true, version: 1, layout: { tabs: [layout("first", "first-pane", "one"), layout("second", "second-pane", "two")] } });
+  fake.data.set("homecli.sessions.list", [
+    { id: "one", spaceId: another.id, name: "第一终端", provider: "shell" },
+    { id: "two", spaceId: another.id, name: "第二终端", provider: "shell" },
+  ]);
+  rememberSpaceSelection("fixture", another.id);
+  rememberSpaceFocus("fixture", another.id, { tab: "second", leaf: "second-pane" });
+  rememberSpaceSelection("other-vault", space.id);
+  const module = (key: string) => mount(<HomecliModule key={key} section="" onSection={() => {}} />);
+  await module("reopen");
+  expect(outer.querySelector(".homecli-space-heading strong")?.textContent).toBe("另一个项目");
+  expect(outer.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain("第二终端");
+  expect(readSpaceSelection("other-vault")).toBe(space.id);
+  expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+
+  fake.data.set("homecli.workspaces.local.list", [space, { ...another, hidden: true }]);
+  await module("hidden");
+  expect(outer.querySelector(".homecli-space-heading")).toBeNull();
+  expect(outer.textContent).toContain("重新显示 另一个项目");
+
+  rememberSpaceSelection("fixture", another.id);
+  fake.data.set("homecli.workspaces.local.list", [space, { ...another, root: "", binding: { status: "needs-binding", reason: "missing" } }]);
+  await module("unbound");
+  expect(outer.querySelector(".homecli-space-heading")).toBeNull();
+  expect(outer.textContent).toContain("另一个项目");
 });
 
 test("新建环境只保留普通值和保护变量名称，提交后清空", async () => {

@@ -191,7 +191,7 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
     const roots = [];
     for (const sessionId of ids) {
       const raw = [...terminals.values()].find((terminal) => terminal.labels?.["huhu.hc-terminal"] === sessionId);
-      if (raw && machines.matchesLaunch(sessionId, remote.coreId, remote.machineId, raw)) {
+      if (raw && machines.matchingLaunch(sessionId, remote.coreId, remote.machineId, raw)) {
         roots.push({ sessionId, provider: providerOf(raw) ?? "shell", title: raw.name ?? raw.address, state: raw.state ?? "unknown", terminal: raw });
       }
     }
@@ -266,7 +266,8 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
       const attempt = record?.launchReceipt?.attempt;
       const current = record && attempt?.binding && attempt.core.id === coreId && sameProcess(attempt.binding, binding) && hasLaunchLabels(terminal, launchLabels(api.vault.vaultId, record)) ? record : undefined;
       const labelled = machineTerminalId.safeParse(terminal.labels?.["huhu.hc-terminal"]);
-      const sessionId = current?.id ?? (labelled.success && machines.matchesLaunch(labelled.data, coreId, machineId, terminal) ? labelled.data : null);
+      const launch = labelled.success ? machines.matchingLaunch(labelled.data, coreId, machineId, terminal) : undefined;
+      const sessionId = current?.id ?? launch?.id ?? null;
       const os = machineId === null ? localOs : platforms.get(machineId);
       const cwd = os ? terminalDirectory(os, terminal.cwd) : null;
       const saved = machine ? remote.filter((space) => space.machineId === machine.id) : local;
@@ -280,8 +281,10 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
               .sort((a, b) => b.length - a.length || a.space.id.localeCompare(b.space.id))
           : [];
       const chosenSpace = !cwd ? confirmedDirectories.get(agentKey([coreId, "live"], machineId, binding)) : undefined;
-      let spaceId = candidates[0]?.space.id ?? saved.find(({ id }) => id === chosenSpace)?.id;
-      if (sessionId && candidates[1]?.length === candidates[0]?.length) {
+      const launchSpace = current?.spaceId ?? launch?.spaceId;
+      const confirmed = saved.find(({ id }) => id === launchSpace)?.id;
+      let spaceId = confirmed ?? candidates[0]?.space.id ?? saved.find(({ id }) => id === chosenSpace)?.id;
+      if (!confirmed && sessionId && candidates[1]?.length === candidates[0]?.length) {
         for (const { space, length } of candidates) {
           if (length !== candidates[0]?.length) break;
           let layout = layouts.get(space.id);
@@ -415,4 +418,10 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
       return saved;
     }),
   );
+  return {
+    async hasActiveSpace(spaceId: string, signal: AbortSignal) {
+      const { rows } = await liveFacts(signal);
+      return rows.some(({ agent }) => agent.spaceId === spaceId);
+    },
+  };
 }

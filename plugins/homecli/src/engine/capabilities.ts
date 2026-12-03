@@ -191,6 +191,18 @@ export const mainAgentDescriptors = {
     input: Id.extend({ expectedRevision: z.int().positive().optional() }),
     output: z.object({ ok: z.literal(true) }),
   }),
+  spaceVisibility: defineCapabilityDescriptor({
+    plugin: "homecli",
+    name: "homecli.workspaces.visibility",
+    title: "设置 Space 可见性",
+    description: "隐藏或恢复当前 Vault 的 Space。",
+    scope: "write",
+    risk: "normal",
+    exposable: false,
+    defaultExposed: false,
+    input: z.strictObject({ id: z.string(), revision: z.int().positive(), hidden: z.boolean() }),
+    output: SpaceSchema,
+  }),
   catalogDetect: defineCapabilityDescriptor({
     ...publicAgentTool,
     name: "homecli.runtime.catalog.detect",

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
@@ -9,6 +9,7 @@ import { startHcTargetWorkspaces } from "../../../plugins/homecli/test/fixtures/
 import { openApp, rmTree } from "../helpers/launch.js";
 import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
 import { desktopCall } from "../ssh/workbench.js";
+import type { Space } from "../../../plugins/homecli/src/shared/space.js";
 import type { MachineStatus } from "../../../plugins/homecli/src/shared/machines.js";
 import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 
@@ -16,10 +17,22 @@ const id = () => `hc-terminal-${randomUUID()}`;
 const packaged = Boolean(process.env["HUHU_TASK_JOURNEY_PACKAGE_ARTIFACT"]);
 test.afterAll(disposeCandidate);
 
-async function launch(coreEndpoint: string): Promise<Awaited<ReturnType<typeof openApp>>> {
+async function launch(coreEndpoint: string, previousVault?: string): Promise<Awaited<ReturnType<typeof openApp>>> {
   const overrides = { HUHU_HOMECLI_CORE_ENDPOINT: coreEndpoint, HUHU_HOMECLI_CORE_SESSION: "e2e-borrowed" };
-  if (!packaged) return openApp(overrides);
-  const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-homecli-"));
+  if (!packaged) {
+    const opened = await openApp({ ...overrides, ...(previousVault && { HUHU_VAULT: previousVault }) });
+    return previousVault
+      ? {
+          ...opened,
+          vault: previousVault,
+          close: async () => {
+            await opened.close();
+            rmTree(previousVault);
+          },
+        }
+      : opened;
+  }
+  const vault = previousVault ?? mkdtempSync(path.join(tmpdir(), "huhu-e2e-homecli-"));
   let app: Awaited<ReturnType<typeof electron.launch>> | undefined;
   try {
     app = await electron.launch({
@@ -59,15 +72,19 @@ test("homecli 停用 SSH 后添加 HC machine 并在断线后重挂原终端", a
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false });
     await page.getByRole("button", { name: "homecli" }).first().click();
-    await page.getByRole("button", { name: "HC 机器" }).click();
-    const dialog = page.getByRole("dialog", { name: "HC 机器" });
-    await expect(dialog.getByRole("row", { name: /本机/ })).toContainText("0.1.22");
+    await page.getByRole("button", { name: "机器管理", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "机器管理" });
+    const local = dialog.getByTestId("homecli-machine-entry").filter({ has: dialog.locator("summary", { hasText: "本机" }) });
+    await local.locator("summary").click();
+    await expect(local.getByText(/HC 0\.1\.22/)).toBeVisible();
+    await dialog.getByRole("button", { name: "添加 HC 机器" }).click();
     await dialog.getByLabel("连接方式").selectOption("via");
     const via = '"/fixture path/测试 relay" "a\\\"b"';
     await dialog.getByLabel("自定义命令", { exact: true }).fill(via);
     await dialog.getByLabel("机器名称").fill("box");
     await dialog.getByRole("button", { name: "添加", exact: true }).click();
-    const machineRow = dialog.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "box", exact: true }) });
+    const machineRow = dialog.locator('[data-machine-id="host-box"]');
+    await machineRow.locator("summary").click();
     await expect(machineRow).toContainText("已连接");
     expect(core.calls.filter(({ method }) => method === "machine.add").at(-1)?.params).toMatchObject({ name: "box", via });
     await machineRow.getByRole("button", { name: "打开 Shell" }).click();
@@ -108,11 +125,12 @@ test("homecli 区分机器协议重连和可见的官方登录终端", async () 
     const status = (await desktopCall<{ machines: MachineStatus[] }>(page, "homecli.machines.list")).machines[0]!;
     core.machines.get("box")!.state = "needs_login";
     await page.getByRole("button", { name: "homecli" }).first().click();
-    await page.getByRole("button", { name: "HC 机器" }).click();
-    const dialog = page.getByRole("dialog", { name: "HC 机器" });
-    const machineRow = dialog.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "box", exact: true }) });
+    await page.getByRole("button", { name: "机器管理", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "机器管理" });
+    const machineRow = dialog.locator('[data-machine-id="host-box"]');
+    await machineRow.locator("summary").click();
     await expect(machineRow).toContainText("需要登录");
-    await machineRow.getByRole("button", { name: "重连", exact: true }).click();
+    await machineRow.getByRole("button", { name: "连接 box", exact: true }).click();
     await expect.poll(() => core.calls.filter(({ method }) => method === "machine.connect").at(-1)?.params).toEqual({ machine: status.name });
     await machineRow.getByRole("button", { name: "登录", exact: true }).click();
     await expect(dialog.getByText(/^登录 box · t/)).toBeVisible();
@@ -292,8 +310,9 @@ test("homecli 添加机器遇到需要登录或首次指纹时可在可见终端
     app = await launch(core.endpoint);
     const { page } = app;
     await page.getByRole("button", { name: "homecli" }).first().click();
-    await page.getByRole("button", { name: "HC 机器" }).click();
-    const dialog = page.getByRole("dialog", { name: "HC 机器" });
+    await page.getByRole("button", { name: "机器管理", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "机器管理" });
+    await dialog.getByRole("button", { name: "添加 HC 机器" }).click();
     for (const [index, target] of ["login-needed", "first-key"].entries()) {
       const name = `interactive-${index}`;
       await dialog.getByLabel("OpenSSH 目标或 Host 别名").fill(target);
@@ -457,7 +476,7 @@ test("P04 同目录派生保存与最后退出", async () => {
     expect(await desktopCall(page, "homecli.workspaces.list", {})).toEqual([]);
     await page.getByRole("button", { name: "保存为常用 Space" }).click();
     await dialog.getByLabel("Space 名称").fill("常用项目");
-    await dialog.getByRole("button", { name: "保存", exact: true }).click();
+    await dialog.getByRole("button", { name: "保存并打开", exact: true }).click();
     await expect(machine("box").getByTestId("homecli-space-item")).toContainText("常用项目");
     expect(await desktopCall(page, "homecli.workspaces.list", {})).toEqual([expect.objectContaining({ name: "常用项目", machineId: "host-box", root: "/srv/app" })]);
     await expect(terminal).toContainText("终端已结束");
@@ -575,6 +594,218 @@ test("homecli Codex 启动菜单在 1280 和 1440 宽度保留完整顶栏和原
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
     }
+  } finally {
+    await app?.close();
+    await core.close();
+  }
+});
+
+test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜色，隐藏恢复和删除只影响配置", async () => {
+  const project = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-hc01-project-")));
+  writeFileSync(path.join(project, "keep.txt"), "保留");
+  const core = await startHcTargetWorkspaces(project);
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { vault } = app;
+    let { page } = app;
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    for (const name of ["box", "lab"]) {
+      await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
+    }
+    async function openWorkbench() {
+      await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+      await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    }
+    await openWorkbench();
+    const runsBefore = core.calls.filter(({ method }) => method === "terminal.run").length;
+    let module = page.getByTestId("homecli-module");
+    let form = page.getByTestId("space-dialog");
+    async function fillSpace(trigger: string, name: string, root: string) {
+      await module.getByRole("button", { name: trigger, exact: true }).click();
+      await form.getByLabel("Space 名称").fill(name);
+      await form.getByLabel("工作目录").fill(root);
+      await form.getByTestId("space-save").click();
+    }
+    await fillSpace("在 本机 新建 Space", "本机项目", project);
+    await expect(form).toBeHidden();
+    await fillSpace("在 box 新建 Space", "同名项目", "/not-a-directory");
+    await expect(form.getByRole("alert")).toBeVisible();
+    await expect(form.getByLabel("工作目录")).toHaveValue("/not-a-directory");
+    await form.getByLabel("工作目录").fill(project);
+    await form.getByTestId("space-save").click();
+    await expect(form).toBeHidden();
+    await fillSpace("在 lab 新建 Space", "同名项目", project);
+    await expect(form).toBeHidden();
+
+    const saved = await desktopCall<Space[]>(page, "homecli.workspaces.list", {});
+    const box = saved.find(({ machineId }) => machineId === "host-box")!;
+    const lab = saved.find(({ machineId }) => machineId === "host-lab")!;
+    expect(box.id).not.toBe(lab.id);
+    expect(box.colorSlot).not.toBe(lab.colorSlot);
+    expect(box.root).toBe(lab.root);
+    const local = await desktopCall<Space[]>(page, "homecli.workspaces.local.list", {});
+    expect(local.find(({ root }) => root === project)).toMatchObject({ root: box.root, name: "本机项目" });
+    let heading = module.locator(".homecli-space-heading");
+    await expect(heading).toContainText(`lab · ${project}`);
+    await app.app.close();
+    app = await launch(core.endpoint, vault);
+    page = app.page;
+    await openWorkbench();
+    module = page.getByTestId("homecli-module");
+    form = page.getByTestId("space-dialog");
+    heading = module.locator(".homecli-space-heading");
+    await expect(heading).toContainText(`lab · ${project}`);
+    await expect(heading.locator("[data-color-slot]")).toHaveAttribute("data-color-slot", String(lab.colorSlot));
+    expect(await desktopCall<Space[]>(page, "homecli.workspaces.list", {})).toEqual(saved);
+    expect(core.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(runsBefore);
+
+    await fillSpace("在 lab 新建 Space", "重复", `${project}/.`);
+    await expect(form).toBeHidden();
+    expect(await desktopCall<Space[]>(page, "homecli.workspaces.list", {})).toEqual(saved);
+    const boxRow = module.getByRole("region", { name: "box", exact: true });
+    const boxMenu = boxRow.getByRole("button", { name: "同名项目 的 Space 操作" });
+    const menu = page.getByRole("menu", { name: "同名项目 的 Space 操作" });
+    await boxMenu.click();
+    await menu.getByRole("menuitem", { name: "从侧栏隐藏" }).click();
+    await expect(boxRow.getByTestId("homecli-space-item")).toHaveCount(0);
+    await boxRow.getByText("已隐藏 1", { exact: true }).click();
+    const restore = boxRow.getByRole("button", { name: "重新显示 同名项目" });
+    await expect(restore.locator("[data-color-slot]")).toHaveAttribute("data-color-slot", String(box.colorSlot));
+    await restore.click();
+    await expect(heading).toContainText(`box · ${project}`);
+
+    const localRow = module.getByRole("region", { name: "本机", exact: true });
+    await localRow.getByRole("button", { name: "本机项目 的 Space 操作" }).click();
+    await page.getByRole("menuitem", { name: "删除 Space 配置…" }).click();
+    const deletion = page.getByTestId("space-delete-dialog");
+    await expect(deletion).toContainText(project);
+    await deletion.getByRole("button", { name: "取消" }).click();
+    await expect(localRow.getByTestId("homecli-space-item").filter({ hasText: "本机项目" })).toBeVisible();
+    await localRow.getByRole("button", { name: "本机项目 的 Space 操作" }).click();
+    await page.getByRole("menuitem", { name: "删除 Space 配置…" }).click();
+    await deletion.getByTestId("space-delete-confirm").click();
+    await expect(deletion).toBeHidden();
+    await expect(localRow.getByTestId("homecli-space-item").filter({ hasText: "本机项目" })).toHaveCount(0);
+    expect(readFileSync(path.join(project, "keep.txt"), "utf8")).toBe("保留");
+  } finally {
+    await app?.close();
+    await core.close();
+    rmTree(project);
+  }
+});
+
+test("hc01 A14 窄窗的机器行展开完整 SSH 目标与原因，键盘重试一次并刷新当行", async () => {
+  const core = await startHcMachineCore();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    const address = "ssh://developer@very-long-hostname-for-the-build-agent.example.test:2202";
+    for (const [name, target] of [
+      ["alias", "dev-server"],
+      ["box", address],
+    ] as const) {
+      await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "ssh", name, target }, interactive: false });
+    }
+    const box = core.machines.get("box")!;
+    box.state = "unreachable";
+    box.why = "连接超时，测试机返回的完整失败原因";
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.setViewportSize({ width: 520, height: 640 });
+    await page.getByRole("button", { name: "机器管理", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "机器管理" });
+    await expect(dialog.getByRole("button", { name: "添加 HC 机器" })).toBeVisible();
+    const row = dialog.locator('[data-machine-id="host-box"]');
+    const summary = row.locator("summary");
+    await expect(summary).toContainText(address);
+    await expect(summary).toContainText("离线");
+    await expect(dialog.locator('[data-machine-id="host-alias"] summary')).toContainText("dev-server");
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await expect(row.locator(".homecli-machine-details")).toContainText(address);
+    await expect(row.getByText(box.why, { exact: true })).toBeVisible();
+    const retry = row.getByRole("button", { name: "重试连接 box" });
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    await expect(summary).toContainText("已连接");
+    expect(core.calls.filter(({ method }) => method === "machine.connect")).toHaveLength(1);
+    box.state = "needs_login";
+    await expect(summary).toContainText("需要登录");
+    await expect(row.getByRole("button", { name: "登录", exact: true })).toBeVisible();
+  } finally {
+    await app?.close();
+    await core.close();
+  }
+});
+
+test("hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都指向原 Space", async () => {
+  const core = await startHcTargetWorkspaces();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
+    const target = await desktopCall<Space>(page, "homecli.workspaces.save", { name: "同名", machineId: "host-box", directory: "/srv/app" });
+    await desktopCall(page, "homecli.workspaces.launch", { spaceId: target.id, spaceRevision: target.revision, baseVersion: 0, id: id(), provider: "shell", target: { kind: "tab" } });
+    await desktopCall(page, "homecli.workspaces.local.save", { name: "同名", root: path.dirname(app.vault) });
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    const module = page.getByTestId("homecli-module");
+    await module.getByRole("region", { name: "本机", exact: true }).getByTestId("homecli-space-item").filter({ hasText: "同名" }).click();
+    await module.getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByTestId("launch-shell").click();
+    const localPane = module.getByTestId("workspace-pane").first();
+    await expect(localPane).toBeVisible();
+    const paneId = await localPane.getAttribute("data-pane-id");
+    const remotes = module.getByRole("region", { name: "box", exact: true });
+    const row = remotes.getByTestId("homecli-space-item");
+    const menu = page.getByRole("menu", { name: "同名 的 Space 操作" });
+    await row.click({ button: "right" });
+    await expect(menu).toContainText("/srv/app");
+    await expect(menu.getByRole("menuitem", { name: "编辑名称与目录…" })).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(menu.getByRole("menuitem", { name: "删除 Space 配置…" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(row).toBeFocused();
+
+    await page.setViewportSize({ width: 560, height: 620 });
+    await page.keyboard.press("Shift+F10");
+    await expect(menu).toBeVisible();
+    const bounds = await menu.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(560);
+    await page.keyboard.press("Enter");
+    const editor = page.getByTestId("space-dialog");
+    await expect(editor).toContainText("box · /fixture");
+    await expect(editor.getByLabel("工作目录")).toHaveValue("/srv/app");
+    await editor.getByLabel("Space 名称").fill("放弃的修改");
+    await editor.getByRole("button", { name: "取消" }).click();
+    await expect(row).toBeFocused();
+    await expect(module.locator(".homecli-space-heading")).toContainText("本机");
+    await expect(row).toContainText("同名");
+    await expect(localPane).toHaveAttribute("data-pane-id", paneId!);
+
+    await row.press("Shift+F10");
+    await menu.getByRole("menuitem", { name: "收起全部视图…" }).click();
+    const close = page.getByTestId("space-close-dialog");
+    await expect(close).toContainText("box");
+    await expect(close.getByRole("button", { name: "取消" })).toBeFocused();
+    await close.getByRole("button", { name: "取消" }).click();
+    await expect(row).toBeFocused();
+    await expect(localPane).toHaveAttribute("data-pane-id", paneId!);
+
+    await remotes.getByRole("button", { name: "同名 的 Space 操作" }).click();
+    await menu.getByRole("menuitem", { name: "管理机器 box" }).click();
+    const management = page.getByRole("dialog", { name: "机器管理" });
+    await expect(management.locator('[data-machine-id="host-box"] details')).toHaveAttribute("open", "");
+    await page.keyboard.press("Escape");
+    await expect(remotes.getByRole("button", { name: "同名 的 Space 操作" })).toBeFocused();
+    await module.locator(".homecli-space-heading").getByRole("button", { name: "同名 的 Space 操作" }).click();
+    await menu.getByRole("menuitem", { name: "删除 Space 配置…" }).click();
+    await expect(page.getByTestId("space-delete-dialog")).toContainText("本机");
+    await expect(page.getByTestId("space-delete-confirm")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(module.locator(".homecli-space-heading").getByRole("button", { name: "同名 的 Space 操作" })).toBeFocused();
   } finally {
     await app?.close();
     await core.close();
