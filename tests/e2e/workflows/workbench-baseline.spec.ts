@@ -1,14 +1,13 @@
 import { calendarTrigger, dateSegment, expectDate, fillDate } from "../helpers/date-fields.js";
 import { chromium, expect, test, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { release, tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { openApp, rmTree, root } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
-import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { fragmentHerdrEvents } from "../helpers/herdr-fragment-proxy.js";
 import type { DashboardView } from "../../../packages/contracts/src/home.js";
 import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
@@ -97,15 +96,7 @@ async function runOnHosts(
       try {
         await desktop?.close();
       } finally {
-        try {
-          if (existsSync(core))
-            for (const socket of readdirSync(runtime).filter((name) => /^huhu-[a-z0-9]{8}-[a-z0-9]{4}\.sock$/u.test(name))) {
-              const cli = fixtureCoreCli(core, { ...process.env, HC_SESSION: "huhu", HC_SOCKET: path.join(runtime, socket) });
-              if (cli("server", "status").status === 0) expect(cli("server", "stop").status).toBe(0);
-            }
-        } finally {
-          rmTree(runtime);
-        }
+        rmTree(runtime);
       }
     }
   }

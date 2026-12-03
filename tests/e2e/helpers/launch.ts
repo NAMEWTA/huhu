@@ -1,7 +1,10 @@
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
+import { machineId } from "../../../packages/vault/src/vault.js";
+import { stopScopedCore, stopVaultProcesses } from "./core-cleanup.js";
 
 /** 删除临时目录：Windows 上 Herdr Core 等后台进程可能还占着里面的文件（EPERM / EBUSY），重试几次，仍不行就留给系统清理，不让用例因此失败。 */
 export function rmTree(p: string): void {
@@ -9,24 +12,6 @@ export function rmTree(p: string): void {
     rmSync(p, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   } catch (e) {
     if (process.platform !== "win32") throw e;
-  }
-}
-
-/**
- * The desktop only detaches from its private Herdr Core on quit, so terminals survive a restart. A throwaway test
- * Vault has no next start: end every process still carrying it (the Core, its holder and their sessions) before the
- * Vault goes, or each launch leaves an idle Core behind. Linux only; it reads the environment from /proc.
- */
-export function stopVaultProcesses(vault: string): void {
-  if (process.platform !== "linux") return;
-  const marker = `HUHU_VAULT=${vault}`;
-  for (const pid of readdirSync("/proc")) {
-    if (!/^\d+$/.test(pid) || Number(pid) === process.pid) continue;
-    try {
-      if (readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(marker)) process.kill(Number(pid), "SIGTERM");
-    } catch {
-      // Gone already, or another user's process.
-    }
   }
 }
 
@@ -42,6 +27,18 @@ export async function stubSystemTrash(app: ElectronApplication, directory: strin
 
 export const root = path.resolve(import.meta.dirname, "../../../apps/desktop");
 const HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
+
+export async function stopVaultCore(vault: string, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  if (process.platform === "linux") return stopVaultProcesses(vault);
+  const machine = machineId();
+  const runtimeDir = path.join(vault, ".huhu", "runtime", machine, "herdr");
+  if (!existsSync(runtimeDir)) return;
+  const { id: vaultId } = JSON.parse(readFileSync(path.join(vault, ".huhu", "vault.json"), "utf8")) as { id: string };
+  const bin = env.HUHU_HOMECLI_HC_BIN || "hc";
+  const core = new HerdrCore({ bin, vaultId, machineId: machine, runtimeDir });
+  const endpoint = process.platform === "win32" ? core.endpoint : path.join(env.XDG_RUNTIME_DIR ?? env.TMPDIR ?? env.TMP ?? env.TEMP ?? "/tmp", path.basename(core.endpoint));
+  await stopScopedCore(core.executable() ?? bin, { ...env, ...core.commandEnvironment() }, endpoint);
+}
 
 export function linuxProtectedPtyEnvironment(): { HUHU_AGENT_PTY_HOST: string } {
   const helper = process.env["HUHU_AGENT_PTY_HOST"] ?? path.resolve(root, "../../native/agent-pty/bin/huhu-agent-pty");
@@ -84,18 +81,21 @@ export function isolatedRuntimeDisplayArgs(env: NodeJS.ProcessEnv): string[] {
 /** 以临时 Vault 启动桌面应用；返回应用、首个窗口与清理函数。 */
 export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (vault: string) => void, applicationRoot = root): Promise<{ app: ElectronApplication; page: Page; vault: string; close(): Promise<void> }> {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
+  let env: NodeJS.ProcessEnv | undefined;
   let app: ElectronApplication | undefined;
   let page: Page;
   try {
     prepareVault?.(vault);
     clearProfileZoom();
-    const env = { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv };
+    env = { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv };
     const displayArgs = extraEnv.XDG_RUNTIME_DIR === undefined ? [] : isolatedRuntimeDisplayArgs(env);
     app = await electron.launch({ args: [applicationRoot, "--no-sandbox", USER_DATA_ARG, ...displayArgs], env });
     page = await app.firstWindow();
   } catch (error) {
     await app?.close().catch(() => {});
-    stopVaultProcesses(vault);
+    await stopVaultCore(vault, env).catch((cleanup) => {
+      throw new AggregateError([error, cleanup], "桌面启动失败且 Vault 清理未完成");
+    });
     rmTree(vault);
     throw error;
   }
@@ -108,9 +108,12 @@ export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (
       // Quit flushes through the Engine HTTP API. A route left by the test would hold those calls
       // while Playwright closes the context, and the desktop correctly keeps the window open.
       await Promise.all(application.windows().map((window) => window.unrouteAll({ behavior: "ignoreErrors" }).catch(() => undefined)));
-      await application.close();
-      stopVaultProcesses(vault);
-      rmTree(vault);
+      try {
+        await application.close();
+      } finally {
+        await stopVaultCore(vault, env);
+        rmTree(vault);
+      }
     },
   };
 }

@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
 import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
-import { fixtureCoreCli } from "../../plugins/homecli/test/fixtures/core-cli.js";
 import { startHcMachineCore } from "../../plugins/homecli/test/fixtures/hc-machine-core.js";
 import { startHcTargetWorkspaces } from "../../plugins/homecli/test/fixtures/hc-target-workspaces.js";
 import type { WorkspaceView } from "../../plugins/homecli/src/shared/workspace-layout.js";
@@ -14,7 +13,7 @@ import { wikiModel } from "../../plugins/notes/test/fixtures/wiki-model.js";
 import { genHostKey, startFakeSsh } from "../../plugins/ssh/test/fake-server.js";
 import { startWorkbenchTopology } from "../../plugins/ssh/test/workbench-topology.js";
 import { calendarTrigger, fillDate, fillTime } from "./helpers/date-fields.js";
-import { rmTree, root, testEnv } from "./helpers/launch.js";
+import { rmTree, root, stopVaultCore, testEnv } from "./helpers/launch.js";
 import { openNoteProperties, treeFolder, treeItem, treeMenu, treeSettled } from "./helpers/tree.js";
 import { engineReady } from "./knowledge/session-slow-bridge.js";
 import { desktopCall as call, localWebLink, sshSessionPanel, sshSetting, sshSidebar } from "./ssh/workbench.js";
@@ -89,7 +88,7 @@ function capture(id: string, enter: Surface, setup: Setup = {}) {
     rmSync(target, { force: true });
     rmSync(failed, { force: true });
     const temp = mkdtempSync(path.join(tmpdir(), "huhu-visual-audit-"));
-    const cleanup: (() => void | Promise<void>)[] = [() => rmTree(temp)];
+    const cleanup: (() => void | Promise<void>)[] = [() => rmTree(temp), () => stopVaultCore(path.join(temp, "vault"))];
     const defer: Cleanup = (close) => {
       cleanup.push(close);
     };
@@ -814,18 +813,11 @@ test.describe("#19 homecli", () => {
       await expect(home(page).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     },
     {
-      async env(temp, defer) {
+      async env(temp) {
         const bin = process.env["HUHU_HOMECLI_HC_BIN"];
         if (!bin || !existsSync(bin)) throw new Error("需要将 HUHU_HOMECLI_HC_BIN 设为已安装的官方 HC 绝对路径");
         const runtime = path.join(temp, "runtime");
         mkdirSync(runtime, { mode: 0o700 });
-        defer(() => {
-          for (const file of readdirSync(runtime).filter((name) => /^huhu-[a-z0-9]{8}-[a-z0-9]{4}\.sock$/u.test(name))) {
-            const cli = fixtureCoreCli(bin, { ...process.env, HC_SESSION: "huhu", HC_SOCKET: path.join(runtime, file) });
-            const stopped = cli("server", "stop");
-            expect(stopped.status, stopped.stderr).toBe(0);
-          }
-        });
         return { XDG_RUNTIME_DIR: runtime, HUHU_HOMECLI_HC_BIN: bin };
       },
     },

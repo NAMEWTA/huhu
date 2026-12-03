@@ -7,14 +7,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, TaskDto } from "../../packages/contracts/src/index.js";
-import { HerdrClient } from "../../packages/herdr-client/src/client.js";
-import { HerdrCore } from "../../packages/herdr-client/src/herdr-core.js";
 import { patchFrontmatter } from "../../packages/vault/src/semantic/frontmatter.js";
-import { machineId } from "../../packages/vault/src/vault.js";
 import { startCodexResponsesFixture } from "../../plugins/homecli/test/fixtures/codex-responses.js";
 import type { RecentTaskRun } from "../../plugins/tasks/src/engine/dispatch-store.js";
 import { candidateEnvironment } from "./helpers/candidate-package.js";
-import { clearProfileZoom, rmTree, stubSystemTrash, testEnv, USER_DATA_ARG } from "./helpers/launch.js";
+import { clearProfileZoom, rmTree, stopVaultCore, stubSystemTrash, testEnv, USER_DATA_ARG } from "./helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeRename } from "./helpers/tree.js";
 import { call, engineReady } from "./knowledge/session-slow-bridge.js";
 
@@ -589,15 +586,7 @@ test("ACC-AG-08：有运行中的会话，退出 HUHU 再打开同一 Vault，�
     await expect(page.locator(".xterm-rows")).toContainText("AFTER-RESTART-42", { timeout: 10_000 });
   } finally {
     await app.close();
-    try {
-      const id = JSON.parse(readFileSync(path.join(vault, ".huhu/vault.json"), "utf8")).id as string;
-      const { spawnSync } = await import("node:child_process");
-      const runtime = path.join(vault, ".huhu/runtime", readdirSync(path.join(vault, ".huhu/runtime"))[0] as string, "herdr");
-      const sock = path.join(process.env["XDG_RUNTIME_DIR"] ?? tmpdir(), `huhu-${id.replace(/^vault-/, "").slice(0, 8)}-${readdirSync(path.join(vault, ".huhu/runtime"))[0]?.slice(0, 4)}.sock`);
-      spawnSync(HERDR, ["server", "stop"], { env: { ...process.env, HC_SESSION: "huhu", HC_SOCKET: sock, XDG_STATE_HOME: path.join(runtime, "state"), XDG_CONFIG_HOME: path.join(runtime, "config") } });
-    } catch {
-      /* 清理尽力而为 */
-    }
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -1339,16 +1328,7 @@ test("ACC-AG-04 homecli：在 Space 里启动 shell，经 xterm 输入并看到�
     await expect(page.locator(".xterm-rows")).toContainText("STILL-HERE-42", { timeout: 10_000 });
   } finally {
     await app.close();
-    // 结束这个 Vault 的 Herdr Core 实例
-    try {
-      const id = JSON.parse(readFileSync(path.join(vault, ".huhu/vault.json"), "utf8")).id as string;
-      const { spawnSync } = await import("node:child_process");
-      const runtime = path.join(vault, ".huhu/runtime", readdirSync(path.join(vault, ".huhu/runtime"))[0] as string, "herdr");
-      const sock = path.join(process.env["XDG_RUNTIME_DIR"] ?? tmpdir(), `huhu-${id.replace(/^vault-/, "").slice(0, 8)}-${readdirSync(path.join(vault, ".huhu/runtime"))[0]?.slice(0, 4)}.sock`);
-      spawnSync(HERDR, ["server", "stop"], { env: { ...process.env, HC_SESSION: "huhu", HC_SOCKET: sock, XDG_STATE_HOME: path.join(runtime, "state"), XDG_CONFIG_HOME: path.join(runtime, "config") } });
-    } catch {
-      /* 清理尽力而为 */
-    }
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -1701,6 +1681,7 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
     expect(await sessions()).toHaveLength(4);
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(base);
   }
 });
@@ -1835,6 +1816,7 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
     expect((await list()).data).toHaveLength(3);
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(base);
   }
 });
@@ -2569,6 +2551,7 @@ test("Agent 受保护启动在 Safe 未初始化、锁定和停用时接入真�
     }
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
     rmTree(fixture);
   }
@@ -2642,6 +2625,7 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "review-fixture" })).toHaveCount(1);
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(base);
   }
 });
@@ -2755,6 +2739,7 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
     await expect(reopened.getByTestId("workspace-pane")).toHaveCount(1);
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
     rmTree(outside);
   }
@@ -2818,6 +2803,7 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
     await expect(reopened.locator(`[data-pane-id="${sourceId}"]`)).toHaveAttribute("data-session-id", sessionId!);
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -2864,6 +2850,7 @@ test("homecli 关窗等分栏保存回执，再打开看到已提交布局", asy
     release.resolve();
     if (page && !page.isClosed()) await page.unrouteAll({ behavior: "wait" });
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -2906,6 +2893,7 @@ test("homecli 的启动响应丢失后，用原请求找回原终端及目标分
   } finally {
     await page?.unrouteAll({ behavior: "wait" });
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -2944,6 +2932,7 @@ test("homecli：shell 里 exit 之后，会话标记为已结束（带退出码�
     await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -2992,6 +2981,7 @@ test("homecli 变更审查（ACC-AG-10）：显示工作树差异，在行上加
     await expect(page.getByTestId("review-send")).toBeDisabled(); // 没有待发送的了
   } finally {
     await app.close();
+    await stopVaultCore(vault);
     rmTree(vault);
   }
 });
@@ -3246,31 +3236,6 @@ test("自动化规则编辑器：新建 Agent 规则（Space / CLI / 提示词 /
   }
 });
 
-async function stopAutomationFixtureCore(vault: string, runtime: string): Promise<void> {
-  const meta = path.join(vault, ".huhu", "vault.json");
-  if (!existsSync(meta)) return;
-  const { id: vaultId } = JSON.parse(readFileSync(meta, "utf8")) as { id: string };
-  const machine = machineId();
-  const runtimeDir = path.join(vault, ".huhu", "runtime", machine, "herdr");
-  if (!existsSync(runtimeDir)) return;
-  const core = new HerdrCore({ bin: HERDR, vaultId, machineId: machine, runtimeDir });
-  if (process.platform === "win32") {
-    await core.stop({ requireConfirmation: true });
-    return;
-  }
-  const endpoint = path.join(runtime, path.basename(core.endpoint));
-  if (!existsSync(endpoint)) return;
-  const client = new HerdrClient({ endpoint });
-  const deadline = AbortSignal.timeout(8_000);
-  try {
-    await client.connect(deadline);
-    expect(await client.call("server.stop", {}, deadline)).toMatchObject({ stopped: true });
-  } finally {
-    client.close();
-  }
-  await expect.poll(() => existsSync(endpoint), { timeout: 8_000 }).toBe(false);
-}
-
 test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成和结果并可定位原会话", async ({ browserName }, testInfo) => {
   void browserName;
   test.setTimeout(100_000);
@@ -3412,7 +3377,7 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
   } finally {
     const steps = [
       ["关闭 Electron", () => app?.close()],
-      ["关闭独立 Core", () => stopAutomationFixtureCore(vault, runtime)],
+      ["关闭独立 Core", () => stopVaultCore(vault, env)],
       ["关闭回环响应服务", () => responses?.close()],
       [
         "删除独立测试目录",

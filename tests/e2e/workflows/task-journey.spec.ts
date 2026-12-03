@@ -37,7 +37,7 @@ import { candidateCoreEndpoint, openCandidateDesktop, stopCandidateCore, withFix
 import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-persistent-source.js";
 import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, rmTree } from "../helpers/launch.js";
-import { caller, pauseRules, stopFixtureCore, withTaskCodex, type Call } from "../helpers/task-codex.js";
+import { caller, pauseRules, withTaskCodex, type Call } from "../helpers/task-codex.js";
 
 test.afterAll(disposeCandidate);
 
@@ -484,7 +484,6 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
   }, [
     ["关闭独立浏览器", () => withFixtureDeadline(10_000, async () => browser?.close())],
     ["停止桌面引擎", () => withFixtureDeadline(22_000, async () => desktop?.page.evaluate(() => window.huhuHost.vault.close()))],
-    ["回收独立 Core", () => stopFixtureCore(coreBin, runtime, process.env)],
     [
       "关闭桌面",
       async () => {

@@ -1,15 +1,15 @@
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { lstat, mkdir, mkdtemp, readdir, readlink, realpath, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readlink, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
-import { hostCoreEndpoint } from "../../../packages/herdr-client/src/herdr-core.js";
 import { emptyAgentSettings } from "../../../plugins/homecli/src/shared/settings.js";
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
-import { withFixtureCleanup, withFixtureDeadline } from "./candidate-desktop.js";
+import { candidateCoreEndpoint, withFixtureCleanup, withFixtureDeadline } from "./candidate-desktop.js";
 import { candidateEnvironment, candidateHostHc, candidatePackage, confirmCandidate } from "./candidate-package.js";
+import { coreSockets, stopScopedCore } from "./core-cleanup.js";
 
 const codexSha256 = "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971";
 
@@ -51,12 +51,11 @@ export async function openExternalAgentDesktop(config: string) {
   let app: ElectronApplication | undefined;
   let desktopPid: number | undefined;
   let core: { id: string; pid: number } | undefined;
-  let coreSocket: string | undefined;
+  const coreSocket = candidateCoreEndpoint(env);
   let enginePid: number | undefined;
   let opened = false;
 
-  async function inspectCore(stop = false) {
-    if (!coreSocket) return;
+  async function inspectCore() {
     const socket = await lstat(coreSocket).catch((error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return;
       throw error;
@@ -75,7 +74,6 @@ export async function openExternalAgentDesktop(config: string) {
       if (core) expect(observed).toEqual(core);
       core = observed;
       for (const pid of pids) corePids.add(pid);
-      if (stop) expect(await client.call<{ stopped: boolean }>("server.stop", {}, signal)).toMatchObject({ stopped: true });
       return observed;
     } finally {
       client.close();
@@ -93,29 +91,19 @@ export async function openExternalAgentDesktop(config: string) {
           if (running && child?.exitCode === null && child.signalCode === null) await withFixtureDeadline(20_000, () => running.close());
         },
       ],
-      [
-        "停止仍在运行的夹具 Core",
-        async () => {
-          if (!core || fixtureProcessRunning(core.pid)) await inspectCore(true);
-        },
-      ],
+      ["停止夹具 Core 与 holder", () => stopScopedCore(coreExecutable, env, coreSocket)],
       [
         "核对桌面、Engine、Core 与 holder 退出",
         async () => {
           const pids = [desktopPid, enginePid, ...corePids].filter((pid): pid is number => pid !== undefined);
-          const residue = async () => ({
+          const residue = () => ({
             pids: pids.filter(fixtureProcessRunning),
-            sockets: (
-              await readdir(runtime).catch((error: NodeJS.ErrnoException) => {
-                if (error.code === "ENOENT") return [];
-                throw error;
-              })
-            ).filter((name) => /^huhu-.*\.sock$/u.test(name)),
+            sockets: coreSockets(coreSocket),
           });
           try {
             await expect.poll(residue, { timeout: 10_000 }).toEqual({ pids: [], sockets: [] });
           } finally {
-            await test.info().attach("external-agent-cleanup-residue", { contentType: "application/json", body: JSON.stringify(await residue()) });
+            await test.info().attach("external-agent-cleanup-residue", { contentType: "application/json", body: JSON.stringify(residue()) });
           }
           await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
         },
@@ -141,8 +129,6 @@ export async function openExternalAgentDesktop(config: string) {
     });
     expect(vaultId).toMatch(/^vault-[a-z0-9]{8,}$/u);
     expect(baseUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
-    // 候选桌面连接宿主官方 HC：隔离的 XDG_RUNTIME_DIR 下的 herdr-core/default.sock。
-    coreSocket = hostCoreEndpoint(env, process.platform, process.getuid?.());
     const engine = await app.evaluate(({ app }) =>
       app
         .getAppMetrics()
