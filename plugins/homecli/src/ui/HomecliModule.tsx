@@ -1,6 +1,6 @@
 import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanSummary } from "@huhu/contracts";
-import { Badge, Button, Dialog, EmptyState, Field, FormDialog, IconActionButton, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
+import { Badge, Button, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
 import { Folder, FolderOpen, GitBranch, History, Monitor, PanelLeft, PanelLeftClose, Plus, Search, Settings, X } from "lucide-react";
 import {
   AutomationPlanLink,
@@ -2128,7 +2128,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
             actions={
               aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || machine?.state === "connected") && localWritable && worktreeSpace !== toolSpace.id ? (
-                <IconActionButton icon={GitBranch} ref={fileWorktreeTrigger} label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)} />
+                <Hint label={<span data-homecli-worktree-hint>新建 Git 工作树</span>}>
+                  <button ref={fileWorktreeTrigger} type="button" className="hu-icon-btn" aria-label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)}>
+                    <GitBranch size={17} aria-hidden />
+                  </button>
+                </Hint>
               ) : undefined
             }
           >

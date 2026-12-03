@@ -631,6 +631,11 @@
     z-index: 2;
   }
 
+  /* A closed tooltip must release Escape before focus returns to the file tree. */
+  .hu-tooltip[data-state="closed"]:has([data-homecli-worktree-hint]) {
+    animation: none;
+  }
+
   .homecli-tools-scroll {
     min-width: 0;
     min-height: 0;

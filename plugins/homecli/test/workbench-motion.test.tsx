@@ -9,7 +9,6 @@ import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js"
 import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
 import { LaunchMenu } from "../src/ui/LaunchMenu.js";
-import { WorkbenchAuxiliary } from "../src/ui/WorkbenchPalette.js";
 import { emptyAgentSettings } from "../src/shared/settings.js";
 import { rememberSpaceFocus, rememberSpaceSelection, readSpaceSelection } from "../src/ui/space-navigation.js";
 import { TargetHistory } from "../src/ui/TargetHistory.js";
@@ -106,33 +105,35 @@ const space = { id: "local", name: "开发", root: "/work/example", machineId: "
 const capability = (name: string) => fake.call.mock.calls.filter(([id]) => id === name);
 const historyPanel = (provider: string) => outer.querySelector(`[role="tabpanel"][data-value="${provider}"]`);
 
-test("文件树更新后焦点落回页面时，Escape 关闭辅助栏并还给 Files 按钮", async () => {
-  function Harness() {
-    const [open, setOpen] = useState(false);
-    return (
-      <>
-        <button onClick={() => setOpen(true)}>Files</button>
-        <button>其他工具</button>
-        {open && (
-          <WorkbenchAuxiliary title="工作区文件" onClose={() => setOpen(false)}>
-            <button>目录行</button>
-          </WorkbenchAuxiliary>
-        )}
-      </>
-    );
-  }
-  const escape = (target: HTMLElement) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
-  await mount(<Harness />);
+test("Escape 先收起可见的工作树提示，回到目录行后关闭文件面板", async () => {
+  fake.desktop = true;
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
+  fake.data.set("homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [{ root: space.root, branch: "main", head: null, primary: true, availability: "available" }] });
+  fake.call.mockResolvedValue({ entries: [{ path: "empty", kind: "dir" }] });
+  rememberSpaceSelection("fixture", space.id);
+  const escape = (target: HTMLElement) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true })));
+  await mount(<HomecliModule section="" onSection={() => {}} />);
   button("Files").focus();
   await click(button("Files"));
-  button("其他工具").focus();
-  await escape(button("其他工具"));
-  expect(outer.querySelector('aside[aria-label="工作区文件"]')).not.toBeNull();
-  button("目录行").focus();
-  button("目录行").blur();
-  expect(document.activeElement).toBe(document.body);
-  await escape(document.body);
-  expect(outer.querySelector('aside[aria-label="工作区文件"]')).toBeNull();
+  const panel = () => outer.querySelector('aside[aria-label="工作区文件"]');
+  const worktree = button("新建 Git 工作树");
+  await act(() => worktree.focus());
+  const hint = () => document.querySelector(".hu-tooltip [data-homecli-worktree-hint]");
+  await vi.waitFor(() => expect(hint()?.textContent).toBe("新建 Git 工作树"));
+  await escape(worktree);
+  expect(hint()).toBeNull();
+  expect(panel()).not.toBeNull();
+
+  const shadow = outer.querySelector("file-tree-container")?.shadowRoot;
+  const row = () => shadow?.querySelector<HTMLButtonElement>('[data-item-path="empty/"]');
+  await vi.waitFor(() => expect(row()).toBeDefined());
+  await act(() => row()!.focus());
+  expect(shadow?.activeElement).toBe(row());
+  await escape(row()!);
+  expect(panel()).toBeNull();
   expect(document.activeElement).toBe(button("Files"));
 });
 

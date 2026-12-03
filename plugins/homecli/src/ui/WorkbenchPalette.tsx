@@ -1,6 +1,6 @@
 import { Dialog, IconButton } from "@huhu/ui";
 import { X } from "lucide-react";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { SpaceLayout } from "../shared/workspace-layout.js";
 
 import { SpaceMark } from "./SpaceActionsMenu.js";
@@ -101,19 +101,6 @@ export function WorkbenchAuxiliary({
   children: ReactNode;
 }) {
   const panel = useRef<HTMLElement>(null);
-  const dismiss = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
-    event.preventDefault();
-    onEscape();
-  });
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      // A virtualized row can disappear while it has focus, sending focus back to the document.
-      if (event.target === document.body && document.activeElement === document.body && !panel.current?.closest("[inert]")) dismiss(event);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
   useLayoutEffect(() => {
     const active = document.activeElement;
     const element = panel.current;

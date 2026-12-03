@@ -911,9 +911,14 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await module.getByRole("button", { name: "Files", exact: true }).click();
     const files = page.getByRole("complementary", { name: "工作区文件" });
     const tree = files.getByRole("tree", { name: "目录内容" });
-    // Reach readme through the virtualized tree, where the last rows are initially unmounted.
+    // End mounts the last rows. Keep navigation and activation on the keyboard while scrolling settles.
     await tree.getByRole("treeitem").first().press("End");
-    await tree.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
+    await expect(tree.getByRole("treeitem", { name: "staged.txt", exact: true })).toBeFocused();
+    const readme = tree.getByRole("treeitem", { name: "readme.txt", exact: true });
+    await page.keyboard.press("ArrowUp");
+    await expect(readme).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(readme).toHaveAttribute("aria-selected", "true");
     await expect(files.getByLabel("所选文件")).toContainText("host-box content");
     const scrollBody = tree.locator("[data-file-tree-virtualized-scroll]");
     const scrollBefore = await scrollBody.evaluate((element) => element.scrollTop);
