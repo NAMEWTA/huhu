@@ -40,3 +40,15 @@
 别名、依赖内部定时、原生 OS 事件、宿主 HC 和后装插件仍需从运行轨迹与关停后的活动反查。跨过时间边界会发起新领域动作时，必须给出 Automations 的计划或发生 ID。审批、授权到期、失效对象清理等安全约束需独立于可停用的业务插件。
 
 [可复现清点](inventory.mjs) · [功能边界](boundaries.md) · [定时票](tasks/04-automations.md)
+
+## 阶段一基线复点（`dd60c31b`）
+
+2026-12-03 在阶段一候选 4（`dd60c31b29e9`，效率 Change 正式基线，[D10](decisions.md)）重跑 `inventory.mjs`：直接计时命中从 174 行变为 188 行，新增 16 行、移除 2 行，业务计划来源仍为 Automations 的 5 个显式来源。新增命中全部是视图或宿主技术计时，结束时不发起新的业务动作，不进入定时插件：
+
+| 所有者与触发场景 | 新增命中与边界 |
+| --- | --- |
+| **共享交互原语**，7 行 | 排序的读屏播报延迟和按住拖动阈值、左滑行的程序滚动释放与锁定解除、分类条落位、共享图片等待目标的超时。全部依附当前视图，卸载即清除。[SortableList.tsx](../../../../packages/ui/src/components/SortableList.tsx) L188,418、[SwipeActionRow.tsx](../../../../packages/ui/src/components/SwipeActionRow.tsx) L83,177、[SwipeCategoryBar.tsx](../../../../packages/ui/src/components/SwipeCategoryBar.tsx) L239、[shared-element.ts](../../../../packages/ui/src/components/shared-element.ts) L129,142 |
+| **工作台与模块视图**，8 行 | 导览翻页落定、收件头图出现的等待上限、Tasks 新行高亮与删除收行、ELK worker 排版超时、「今天」跨午夜刷新与 `startAt` 到达后的视图复查。到点只重读或重排视图；派发准入和提醒发生仍由 Automations 引擎判定（[T3](invariants.md)）。[WorkbenchTourDialog.tsx](../../../../packages/workbench/src/launch/WorkbenchTourDialog.tsx) L159、[InboxModule.tsx](../../../../plugins/inbox/src/ui/InboxModule.tsx) L365、[TasksModule.tsx](../../../../plugins/tasks/src/ui/TasksModule.tsx) L132,324,368、[graph-layout.ts](../../../../plugins/tasks/src/ui/graph-layout.ts) L36、[useTaskToday.ts](../../../../plugins/tasks/src/ui/useTaskToday.ts) L15,56 |
+| **宿主剪贴板到期**，1 行替换 1 行 | 剪贴板清除改为每次写入一个计时并在串行队列内核对，旧计时不能清掉新内容。所有者仍是桌面主进程。[index.ts](../../../../apps/desktop/src/main/index.ts) L704 |
+
+移除的两行是旧的剪贴板计时变量写法和 `useTaskToday` 每分钟一次的 `setInterval`（改为按午夜与 `startAt` 定点唤醒，空闲时不再每分钟重渲染）。动画帧与空闲回调线索从 31 行增至 33 行，排队回调从 26 行增至 28 行，来自同批交互原语。原始输出：[阶段一清点 JSON](../../../../temp/dev/2026-12-01-whole-project-efficiency/lead/inventory-dd60c31b.json)。

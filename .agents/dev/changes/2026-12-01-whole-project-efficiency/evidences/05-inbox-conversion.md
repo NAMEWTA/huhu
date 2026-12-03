@@ -1,8 +1,14 @@
 # 05 收件转笔记、档案与任务的领域回执的验收记录
 
-已实现两个领域读口并移除核心旧导出。Inbox 服务 13 项、本轮 Engine HTTP 目标转换用例 1 项通过；桌面及 Web 的验证结果见本票下方。
+有证据保留。以 `d9b3eb9a` 为正式基线，笔记、档案和任务的首次转换各创建一次并查证一次目标。笔记写后丢回复仍只查证一次，处理后的重交无目标读取或写入。草稿，待 Lead 在同一候选复测。
 
 [实施票](../tasks/05-inbox-conversion.md) · [版本与指标](../measurement.md) · [不变量登记表](../invariants.md)
+
+本轮持共享验证锁运行 `plugins/inbox/test/service.test.ts` 13 项通过，`apps/engine/test/engine.test.ts -t 'inbox/archives'` 1 项通过，52 项筛除。分析针对 `plugins/inbox/src/engine/{index,service}.ts` 及 `apps/engine/src/boot.ts` 的目标域组装，测量脚本为 `temp/dev/2026-12-01-whole-project-efficiency/t296/inbox.mjs`。目标创建和目标查证的授权及观测点目前保留。阶段一候选的桌面/Web 转换与 E2E 尚未复测。
+
+原始 A/A 在 `temp/dev/2026-12-01-whole-project-efficiency/t296/inbox-aa.out`，每侧 9 次。首次笔记两侧 p50 分别为 27.370 / 27.391 ms，重交为 0.696 / 0.738 ms。首次和丢回复的笔记各有 18 次文件读取调用、10 次成功，重交只读取 1 次捕获。已知拒绝时两次检查分别保护绑定撤销和最终回填，将它们合并会跨越不同的外部状态观测点。若生产轨迹显示该分支或全域扫描占主要成本，再调查可验证的一致读取接口。
+
+阶段一前已实现两个领域读口并移除核心旧导出，以下为历史取证。
 
 分别执行 `pnpm exec vitest run plugins/inbox/test/service.test.ts` 和 `pnpm exec vitest run apps/engine/test/engine.test.ts -t "inbox/archives"`。Inbox 13/13 通过，包含目标写后回填丢失、重启、错误字段、撤销和插件关闭。HTTP 定向用例 1 项通过，另外 52 项被筛掉。P7 对任务、笔记、档案的值/空值/错误做代码分支对照。
 
