@@ -10,6 +10,8 @@
 
 ## 当前接续点
 
+**2026-12-03 阶段一签收（X3）。** nx10 与 mo11 在同一候选 7 `9b593014` 上验收通过，只改验收脚本计数的 `9eb5a629` 为阶段一基线。阶段二在该提交上结算。[nx10](../2026-12-02-tasks-nexttodo/evidences/10-integrated-acceptance.md) · [mo11](../2026-12-02-workbench-interaction-motion/evidences/11-integration.md)
+
 2026-12-03，按用户指示将 [homecli-persistent-spaces](../2026-12-03-homecli-persistent-spaces/plan.md)（`hc`，10 票）编排为本批次最后一个 Change（阶段三），排在已有阶段一、阶段二及其在途开发之后独立推进，无需与前两阶段组合；同日用户已确认原型 v5（`fd8aa7a8…`）。当前没有待用户决定的事项。[批次决定 Q5 / Q6 / B9](decisions.md#q5)
 
 - **阶段一与阶段二（已在途推进，保持原计划不变）：** 2026-12-02 的原型 v2 与 Q1–Q4 均已确认，原起步动作 0 已完成（`af60d6a8`、`9489bc4d` 均已入 `main`）。截至 2026-12-03，阶段一与阶段二正在集成分支 `feat/tasks-motion-efficiency`（`/home/wta/projects/huhu-program-work`，HEAD `e585700f`）与验收检出 `.agents/dev/worktree/huhu-s1` 推进：`nx01–09`、`mo01–10` 已落地并存有验收草稿，`ef01–20` 域优化在途，`nx10`、`mo11`、`ef21` 尚待最终签收。具体执行接续以该分支工作树与[主题记录](../../../system/herdr-core/2026-12-02-tasks-motion-efficiency-program/topic.md)为准。
