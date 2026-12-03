@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
@@ -103,15 +103,21 @@ test("A10 笔记沿用文件字形，改名后保留打开文件和目录位置"
     await item(explorer, "source/").press("ArrowRight");
     await item(explorer, "source/nested/").press("ArrowRight");
     for (const [name, glyph] of fixtures.filter(([name]) => !name.startsWith("."))) await expect(spriteGlyph(treeItem(page, name), glyph)).toHaveCount(1);
-    const markdown = treeItem(page, "readme.md");
+    const markdown = item(explorer, "source/nested/readme.md");
     await markdown.press("Enter");
     await expect(markdown).toHaveAttribute("data-item-selected", "true");
     await treeRename(page, markdown, "renamed");
-    const renamed = treeItem(page, "renamed.md");
+    const renamed = item(explorer, "source/nested/renamed.md");
+    await expect(async () => {
+      expect(readFileSync(path.join(vault, "source", "nested", "renamed.md"), "utf8")).toBe("文件内容 readme.md\n");
+      expect(existsSync(path.join(vault, "source", "nested", "readme.md"))).toBe(false);
+    }).toPass({ timeout: 10_000 });
     await expect(renamed).toHaveAttribute("data-item-selected", "true");
     await expect(spriteGlyph(renamed, "markdown")).toHaveCount(1);
     await expect(item(explorer, "source/nested/")).toHaveAttribute("aria-expanded", "true");
-    expect(existsSync(path.join(vault, "source", "nested", "renamed.md"))).toBe(true);
+    const openNote = page.getByTestId("document-tabs").getByRole("tab", { name: "renamed", exact: true });
+    await expect(openNote).toHaveAttribute("aria-selected", "true");
+    await expect(openNote).toHaveAttribute("title", "source/nested/renamed.md");
   } finally {
     await close();
   }
@@ -139,11 +145,15 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
     });
     const ssh = page.getByRole("button", { name: "远程连接", exact: true }).first();
     await ssh.click();
-    await sshSetting(page, "文件与传输");
+    await sshSetting(page, "设备与连接");
     const settings = page.getByTestId("ssh-settings");
+    await settings.getByRole("button", { name: "文件与传输", exact: true }).click();
     await settings.getByLabel("显示远端目录树").check();
     await settings.getByLabel("显示以点开头的文件").uncheck();
     await settings.getByRole("button", { name: "保存本机文件设置" }).click();
+    await expect(settings.getByRole("status")).toHaveText("已保存到本机。");
+    const module = page.getByTestId("ssh-module");
+    await module.getByRole("button", { name: "返回主机", exact: true }).click();
     await desktopCall(page, "ssh.connect", { hostId, background: true });
     const state = async () => (await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status")).find((entry) => entry.hostId === hostId);
     await expect.poll(async () => (await state())?.state).toBe("waiting");
@@ -151,8 +161,7 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
     if (pending?.state !== "waiting") throw new Error("缺少回环主机的首次指纹");
     await desktopCall(page, "ssh.hostKey.decide", { attemptId: pending.attemptId, hop: 0, promptId: pending.prompt.promptId, accept: true });
     await expect.poll(async () => (await state())?.state).toBe("connected");
-    await ssh.click();
-    await page.getByTestId("ssh-module").getByRole("button", { name: "切换到连接", exact: true }).click();
+    await module.getByRole("button", { name: "切换到连接", exact: true }).click();
     await sshSessionPanel(page, "文件");
     const nav = page.getByRole("navigation", { name: "远端目录树" });
     const tree = nav.getByRole("tree", { name: "远端目录" });

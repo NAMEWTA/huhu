@@ -71,7 +71,7 @@ function Lanes({ row }: { row: ReturnType<typeof graphRows>[number] }) {
   );
 }
 
-const states = { absent: "此版本无文件", binary: "二进制文件", truncated: "文件超过预览上限", unavailable: "版本不可用" };
+const states = { absent: "此版本无文件", binary: "二进制文件", truncated: "文件超过预览上限", unavailable: "版本不可用", restricted: "受保护文件，无法预览内容" };
 
 export function GitFileComparison({ path, before, after, labels }: { path: string; before: HistoryFileContent; after: HistoryFileContent; labels: readonly [string, string] }) {
   const isText = (side: HistoryFileContent) => side.kind === "text" || side.kind === "absent";

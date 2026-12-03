@@ -577,7 +577,12 @@ export class VaultSync {
     };
     await verify();
     const canRead = (name: string) => allowToolPath(name) && !isSafePath(name) && classify(name, config.exclude).include;
-    if (!canRead(file)) throw errors.permissionDenied("此文件不在可预览的同步范围。");
+    if (!canRead(file)) {
+      if (!classify(file, config.exclude).include && !isSafePath(file)) throw errors.permissionDenied("此文件不在可预览的同步范围。");
+      // 同步可以包含受保护资源，预览仍只提供状态。
+      const restricted = { kind: "restricted" } as const;
+      return { kind: "file" as const, before: restricted, after: restricted };
+    }
     const git = (args: string[]) => this.git.run(["--no-replace-objects", ...args], { signal, env: gitHistoryEnvironment, okCodes: [1, 128] });
     let before: HistoryFileContent;
     let after: HistoryFileContent;

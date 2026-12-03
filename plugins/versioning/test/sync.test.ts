@@ -209,6 +209,29 @@ describe("同步", () => {
     await expect(a.sync.previewFile(preview.comparison, "pull", incoming, signal)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   });
 
+  test("待同步的受保护文件可查看预览状态，正文和排除文件仍不可读", async () => {
+    const { a, b } = await twoVaults();
+    const outgoing = ".agents/skills/local/SKILL.md";
+    const incoming = ".agents/skills/remote/SKILL.md";
+    const excluded = "private.md";
+    a.sync.update({ exclude: [excluded] });
+    put(a.root, outgoing, "受保护的本地内容\n");
+    put(a.root, excluded, "已排除的内容\n");
+    put(b.root, incoming, "受保护的远端内容\n");
+    await b.sync.run("sync");
+
+    const preview = await a.sync.preview();
+    expect(preview.push).toContain(outgoing);
+    expect(preview.pull).toContain(incoming);
+    expect(preview.skipped.map(({ path }) => path)).toContain(excluded);
+
+    const signal = new AbortController().signal;
+    const restricted = { kind: "file", before: { kind: "restricted" }, after: { kind: "restricted" } };
+    await expect(a.sync.previewFile(preview.comparison, "push", outgoing, signal)).resolves.toEqual(restricted);
+    await expect(a.sync.previewFile(preview.comparison, "pull", incoming, signal)).resolves.toEqual(restricted);
+    await expect(a.sync.previewFile(preview.comparison, "push", excluded, signal)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  });
+
   test("预览：待推送与跳过分开列出；不是仓库 / 未配置远端时给出明确错误", async () => {
     const empty = new VaultSync(tmp());
     await expect(empty.preview()).rejects.toThrow(/不是 Git 仓库/);

@@ -9,7 +9,7 @@ export const gitHistoryPath = z
 const ref = z.object({ id: z.string(), name: z.string(), commit: oid, kind: z.enum(["branch", "remote", "tag"]) });
 const commit = z.object({ id: oid, parents: z.array(oid), author: z.string(), at: z.string(), subject: z.string() });
 const change = z.object({ path: gitHistoryPath, oldPath: gitHistoryPath.nullable(), status: z.string() });
-const content = z.discriminatedUnion("kind", [z.object({ kind: z.literal("text"), text: z.string() }), z.object({ kind: z.enum(["absent", "binary", "truncated", "unavailable"]) })]);
+const content = z.discriminatedUnion("kind", [z.object({ kind: z.literal("text"), text: z.string() }), z.object({ kind: z.enum(["absent", "binary", "truncated", "unavailable", "restricted"]) })]);
 export const gitHistoryRequest = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("history"), ref: z.string().max(1024), limit: z.int().min(1).max(1000) }),
   z.object({ kind: z.literal("commit"), id: oid }),

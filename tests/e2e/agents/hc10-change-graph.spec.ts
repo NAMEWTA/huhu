@@ -15,7 +15,7 @@ function init(root: string) {
 }
 function topology(root: string, prefix: string) {
   init(root);
-  writeFileSync(path.join(root, ".gitignore"), ".huhu/\n");
+  writeFileSync(path.join(root, ".gitignore"), ".huhu/\n.agents/\n");
   writeFileSync(path.join(root, "old.md"), `${prefix} 共同版本\n`);
   git(root, "add", ".");
   git(root, "commit", "-qm", `${prefix} 初始提交`);
@@ -121,8 +121,13 @@ test("hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式
       const preview = page.getByTestId("sync-preview-result");
       await expect(preview).toContainText(/本地领先\s*2/);
       await expect(preview).toContainText(/远端领先\s*1/);
-      await preview.getByRole("tab", { name: /待拉取/ }).click();
-      await node(preview, "incoming.md").click();
+      await expect(preview.getByRole("tab", { name: "待推送 · 1", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(preview.getByRole("treeitem", { name: "outgoing.md", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(preview.getByRole("region", { name: "差异 outgoing.md" })).toContainText("本地待提交文件");
+      const pull = preview.getByRole("tab", { name: "待拉取 · 1", exact: true });
+      await pull.click();
+      const incomingFile = preview.getByRole("treeitem", { name: "incoming.md", exact: true });
+      await incomingFile.click();
       await expect(preview.getByRole("region", { name: "差异 incoming.md" })).toContainText("远端真实版本");
       const before = fingerprint(vault);
       const remoteBefore = git(remote, "show-ref");
@@ -136,8 +141,8 @@ test("hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式
       await row(graph, incoming).getByRole("button", { name: "Vault 远端新提交" }).click();
       await expect(graph.getByRole("complementary", { name: "所选提交详情" })).toContainText("远端真实版本");
       await graph.getByRole("button", { name: "返回同步对比" }).click();
-      await expect(preview.getByRole("tab", { name: /待拉取/ })).toHaveAttribute("aria-selected", "true");
-      await expect(node(preview, "incoming.md")).toHaveAttribute("aria-selected", "true");
+      await expect(pull).toHaveAttribute("aria-selected", "true");
+      await expect(incomingFile).toHaveAttribute("aria-selected", "true");
       expect(fingerprint(vault)).toEqual(before);
       expect(git(remote, "show-ref")).toBe(remoteBefore);
 
