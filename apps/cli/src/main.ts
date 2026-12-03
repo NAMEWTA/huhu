@@ -5,7 +5,7 @@ import { ConnectError, connect, connectCapabilityEndpoint, engineLifecycle, type
 import { CapabilityIntentKeySchema, CapabilityOperationLookupSchema, errors, TaskCategorySchema, type CapabilityResult } from "@huhu/contracts";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { guideManual, readSkillBundle } from "@huhu/plugin-agent-guide/resources";
+import { guideManual, readSkillBundle } from "@huhu/vault/bundled-skills";
 import type { EngineMode } from "@huhu/vault";
 
 export const VERSION = "0.0.2";
@@ -220,7 +220,6 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
     },
   );
   shortcut(ssh.command("cancel-upload <transfer-id>").description("取消并收回尚未发布的上传").addOption(explicitEngine()), "ssh.transfers.upload.cancel", (_opts, [transferId]) => ({ transferId }));
-  shortcut(program.command("guide").description("Agent 指南").command("status"), "guide.status", () => ({}));
   shortcut(program.command("plugins").description("插件").command("list"), "plugins.list", () => ({}));
   shortcut(program.command("capabilities").description("能力发现").command("list").addOption(explicitEngine()), discoverCapabilities);
   shortcut(program.command("notes").description("笔记").command("list"), "notes.list", () => ({}));

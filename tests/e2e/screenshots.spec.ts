@@ -33,15 +33,11 @@ for (const size of [
         await page.waitForTimeout(500);
         await page.screenshot({ path: path.join(DIR!, `${size.width}-${name}.png`) });
       }
-      // 插件中心发现页、设置·Agent 接入
+      // 插件中心发现页
       await page.getByRole("button", { name: "插件中心", exact: true }).first().click();
       await page.getByRole("tab", { name: "发现插件" }).click();
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(DIR!, `${size.width}-插件中心-发现.png`) });
-      await page.getByRole("button", { name: "设置", exact: true }).first().click();
-      await page.getByTestId("settings-nav-agent-access").click();
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(DIR!, `${size.width}-设置-Agent接入.png`) });
     } finally {
       await close();
     }

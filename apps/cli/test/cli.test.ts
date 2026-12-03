@@ -435,7 +435,7 @@ describe("CLI", () => {
     expect((created.out as unknown as { error: { code: string } }).error.code).toBe("CAPABILITY_NOT_EXPOSED");
     expect(await run1("capabilities", "list")).toEqual({ code: 0, out: { ok: true, data: [] } });
     expect((await run1("call", "capabilities.list")).code).toBe(1);
-    await allowTools(e, "tasks.create", "tasks.read", "tasks.setStatus", "tasks.list", "plugins.list", "guide.status", "inbox.capture", "notes.list");
+    await allowTools(e, "tasks.create", "tasks.read", "tasks.setStatus", "tasks.list", "plugins.list", "inbox.capture", "notes.list");
     const create = ["tasks", "create", "--title", "写周报", "--folder", "root", "--intent-key", randomUUID()];
     const created2 = await run1(...create);
     expect(created2.code).toBe(0);
@@ -483,11 +483,9 @@ describe("CLI", () => {
     expect((plugins.out.data as { id: string }[]).map((p) => p.id)).toEqual(expect.arrayContaining(["tasks", "notes", "inbox", "safe"]));
     const caps = await run1("capabilities", "list");
     expect((caps.out.data as { name: string }[]).map((c) => c.name)).not.toContain("safe.accounts.reveal");
-    // Agent 指南：打开 Vault 时自动安装两个自带技能；`huhu guide status` 报告 current；`huhu --skill` 不需要 Vault
+    // Agent 指南：打开 Vault 时自动安装两个自带技能；`huhu --skill` 不需要 Vault
     await vi.waitFor(() => expect(existsSync(path.join(dir, ".agents/skills/huhu-guide/references/mcp.md"))).toBe(true));
     expect(existsSync(path.join(dir, ".agents/skills/huhu-dev/assets/meeting-inbox/main.mjs"))).toBe(true);
-    const guide = await run1("guide", "status");
-    expect((guide.out.data as { overall: string }).overall).toBe("current");
     const lines: string[] = [];
     expect(await run(["--skill"], { out: (l) => lines.push(l), err: () => undefined })).toBe(0);
     expect(lines.join("\n")).toContain("HUHU Vault 操作指南");

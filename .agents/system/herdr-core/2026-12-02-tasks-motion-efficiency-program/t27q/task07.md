@@ -1,0 +1,9 @@
+# Task 07: 任务详情「描述」卡的 OK 阅读布局
+- 报告 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t27q/report07.md`，完成输出 `DONE t27q`。
+- 工作树 `/home/wta/projects/huhu-program-work`（feat/tasks-motion-efficiency），改动留在共享工作树由 Lead 提交；不跑 E2E/构建/lint/knip/截图，单测用 `flock /home/wta/projects/huhu/temp/dev/verify.lock pnpm exec vitest run <单个文件>`。前端改动先按 zh-modern-web-guidance 检索。严格按已确认原型 v2 落位，不自创设计，不删减功能入口。
+- 依据：第二轮视觉审查 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/reviews-r2/b1.md`…`b4.md` 中对应行；并排图 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/pairs/<状态>.pair.jpg`（左原型、右实机）；状态采集步骤见 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/states.md` 与 `tests/e2e/visual-stage1.spec.ts`。
+- `tests/e2e/visual-stage1.spec.ts` 可能有多名 worker 同时改不同状态块：每次编辑前重读文件，只改自己状态的块，用精确字符串替换。
+- **可写范围**：plugins/tasks/src/ui/TaskDetail.tsx、compact.tsx、tasks.css（如需改 OK 内部类，只能写在 `@layer vendor.ok-host` 并以属性锚定，如 `[data-task-body-editor] .ProseMirror:where(.ok-root *)`，否则 `pnpm build` 的 check-ok-class-collisions 会失败；也可在 packages/editor/src/reading 增加阅读变体，参照 t27n 的 `variant="article"`）、对应单测；visual-stage1.spec.ts 的 tasks-detail、tasks-detail-narrow-dark 块。
+- 现象（第三轮采集，提交 50ed64a5 之后）：`/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/app/tasks-detail-narrow-dark.app.FAILED.png` 中，窄栏详情的描述卡高约 230px、正文只有两行，并出现横向滚动条，把前置/后续挤出首屏（采集断言 `task-dependencies` 中「生成首页预览」入屏失败）。宽屏 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/app/tasks-detail.app.png` 的描述卡截图时为空（rich 视图懒加载未完成）。
+- 要求：描述卡按原型为普通正文段落高度，不出现横向滚动；保留 wiki 链接可点与 `detail-body` 测试 ID。优先复用 `CompactMarkdownReader`（同步段落投影，富内容回退）。两个采集块在截图前等待描述正文出现。
+- 报告写改动、依据、单测结果和需 Lead 重跑的用例。

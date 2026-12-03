@@ -1,6 +1,6 @@
 # 随 Huhu 源码交付的内置插件
 
-工作台的侧栏模块、设置页和首页卡片随应用打包，在工作台启动时注册。用户要这类界面时，需要修改 Huhu 源码并交付应用构建。收件箱 `plugins/inbox/` 提供模块、首页卡片和 Engine 能力。若只加一个设置页，可以从更小的 `plugins/agent-guide/src/ui/index.tsx` 入手。以下路径均从 **Huhu 源码根目录** 起算。
+工作台的侧栏模块、设置页和首页卡片随应用打包，在工作台启动时注册。用户要这类界面时，需要修改 Huhu 源码并交付应用构建。收件箱 `plugins/inbox/` 提供模块、首页卡片和 Engine 能力。设置页的注册方式可参考 `plugins/versioning/src/ui/index.tsx` 中的 `settingsPages`。以下路径均从 **Huhu 源码根目录** 起算。
 
 | 接入点 | 可参照的实现 | 编写新插件时要做的事 |
 | --- | --- | --- |

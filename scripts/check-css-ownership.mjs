@@ -14,7 +14,6 @@ const errors = [];
 if (files.includes("packages/ui/src/styles/shared.css")) errors.push("packages/ui/src/styles/shared.css 不应存在：共享样式按组件拆在 components/ 下");
 const ownerOfCss = (f) => (f.startsWith("plugins/") ? f.split("/")[1] : f.startsWith("packages/workbench/") ? "workbench" : f.startsWith("packages/editor/") ? "editor" : f.startsWith("packages/ui/") ? "ui" : null);
 const ownerOfSrc = (f) => (f.startsWith("plugins/") ? f.split("/")[1] : f.startsWith("packages/") ? f.split("/")[1] : f.startsWith("apps/") ? "workbench" : null);
-const norm = (o) => (o === "agent-guide" ? "workbench" : o);
 const exceptions = new Set(fs.existsSync("scripts/css-ownership-exceptions.json") ? JSON.parse(fs.readFileSync("scripts/css-ownership-exceptions.json", "utf8")).classes : []);
 
 const defined = new Map(); // class -> Set(owner)
@@ -35,7 +34,7 @@ for (const f of files.filter((x) => x.endsWith(".css") && !x.includes("generated
 const isStr = (n) => ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n);
 const users = new Map(); // class -> Set(owner)
 for (const f of files.filter((x) => /\.tsx?$/.test(x) && !x.endsWith(".d.ts") && !x.startsWith("tests/") && !/\/test\//.test(x) && !x.includes("/vendor/"))) {
-  const o = norm(ownerOfSrc(f));
+  const o = ownerOfSrc(f);
   if (!o) continue;
   const sf = ts.createSourceFile(f, fs.readFileSync(f, "utf8"), ts.ScriptTarget.Latest, true, f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const walk = (n) => {

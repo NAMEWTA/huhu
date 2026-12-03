@@ -1,7 +1,6 @@
 import "@huhu/ui/styles.css";
 import "@huhu/workbench/shell.css";
 import { appearanceController, EmptyState } from "@huhu/ui";
-import { contributions as agentGuideUi } from "@huhu/plugin-agent-guide/ui";
 import { contributions as automationsUi, InboxScheduleDialog, PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
 import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
 import { contributions as inboxUi, requestOpenCapture } from "@huhu/plugin-inbox/ui";
@@ -178,7 +177,6 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
     r.register(automationsUi);
     r.register(sshUi);
     r.register(versioningUi);
-    r.register(agentGuideUi);
     r.register({ settingsPages: systemSettingsPages() });
     r.register({
       modules: [

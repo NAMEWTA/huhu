@@ -133,7 +133,7 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
                 if (c.knowledge && !c.knowledge.allowPath(relative, "export")) return false;
                 if (!protectedKindOf(relative) || selection?.externalFiles?.has(relative)) return true;
                 const state = relative.toLowerCase();
-                return state === ".huhu/vault.json" || state.startsWith(".huhu/home/") || state.startsWith(".huhu/guide/") || (!!selection && (state.startsWith(".huhu/safe/") || state.startsWith(".huhu/mail/")));
+                return state === ".huhu/vault.json" || state.startsWith(".huhu/home/") || (!!selection && (state.startsWith(".huhu/safe/") || state.startsWith(".huhu/mail/")));
               },
             }),
           });

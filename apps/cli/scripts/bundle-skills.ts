@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { digest, discoverSkillIndex, SKILL_INDEX, sourceSkillsDirectory } from "@huhu/plugin-agent-guide/resources";
+import { digest, discoverSkillIndex, SKILL_INDEX, sourceSkillsDirectory } from "@huhu/vault/bundled-skills";
 
 const [mode = "cli", packaged] = process.argv.slice(2);
 if (mode !== "cli" && mode !== "desktop" && !(mode === "verify" && packaged)) throw new Error("需要 cli、desktop 或 verify <发行资源目录>");

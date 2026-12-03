@@ -9,7 +9,6 @@ export const NOISE_PIXELS = 40;
 
 /** 单个屏幕的放宽容差（必须写原因）。 */
 export const SCREEN_TOLERANCE: Record<string, { pixels: number; reason: string }> = {
-  "settings-agent-access": { pixels: 100, reason: "Vercel 深色下该页长文本的抗锯齿在两次运行间有几十像素抖动（实测 62，计算样式完全一致）" },
   "task-new-dialog": { pixels: 100, reason: "新建任务对话框的遮罩与阴影在 Vercel 主题下有几十像素的栅格化抖动（实测 52，计算样式完全一致）" },
   palette: { pixels: 320, reason: "命令面板背景使用 backdrop-filter 模糊，边缘像素在两次运行间有几十像素的栅格化差异（实测 45～222）；整块内容的真实变化远大于此" },
 };

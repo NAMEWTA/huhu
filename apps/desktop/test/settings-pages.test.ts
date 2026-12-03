@@ -1,7 +1,5 @@
 import homecliManifest from "@huhu/plugin-homecli/manifest" with { type: "json" };
 import { contributions as homecliUi } from "@huhu/plugin-homecli/ui";
-import agentGuideManifest from "@huhu/plugin-agent-guide/manifest" with { type: "json" };
-import { contributions as agentGuideUi } from "@huhu/plugin-agent-guide/ui";
 import automationsManifest from "@huhu/plugin-automations/manifest" with { type: "json" };
 import { contributions as automationsUi } from "@huhu/plugin-automations/ui";
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
@@ -17,7 +15,6 @@ import { describe, expect, test } from "vitest";
 
 const plugins: { id: string; manifest: { id: string; contributes: { settingsPages: string[] } }; ui: { settingsPages?: SettingsPageContribution[] } }[] = [
   { id: "homecli", manifest: homecliManifest, ui: homecliUi },
-  { id: "agent-guide", manifest: agentGuideManifest, ui: agentGuideUi },
   { id: "automations", manifest: automationsManifest, ui: automationsUi },
   { id: "notes", manifest: notesManifest, ui: notesUi },
   { id: "safe", manifest: safeManifest, ui: safeUi },
@@ -32,7 +29,7 @@ describe("设置页：清单与 UI 注册对齐（SF-06）", () => {
     expect(registered).toEqual([...manifest.contributes.settingsPages].sort());
     for (const p of ui.settingsPages ?? []) {
       expect(p.plugin).toBe(id);
-      expect(p.icon).toBeTruthy(); // 没有模块的插件（agent-guide）必须显式给图标
+      expect(p.icon).toBeTruthy();
     }
   });
 
@@ -40,9 +37,8 @@ describe("设置页：清单与 UI 注册对齐（SF-06）", () => {
     const r = new ContributionRegistry();
     r.register(safeUi);
     r.register(versioningUi);
-    r.register(agentGuideUi);
     r.register({ settingsPages: [{ id: "appearance", plugin: "kernel", title: "外观", icon: null, order: 10, component: () => null }] });
-    expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance", "agent-access", "safe", "versioning"]);
+    expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance", "safe", "versioning"]);
     r.setEnabledPlugins(["versioning"]);
     expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance", "versioning"]);
     r.setEnabledPlugins(null);

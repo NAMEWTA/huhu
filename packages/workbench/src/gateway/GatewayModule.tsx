@@ -1,6 +1,6 @@
 import { McpLocalPortSchema, type CapabilityCatalogEntry, type GatewayMcpStatus, type McpEntryKind, type ToolAccessSnapshot } from "@huhu/contracts";
 import { Badge, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead, Segmented } from "@huhu/ui";
-import { Activity, BookOpen, Blocks, Code2, Command, Copy, Database, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
+import { Activity, Blocks, Code2, Command, Copy, Database, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ModuleProps } from "../contributions.js";
@@ -33,7 +33,7 @@ const MCP_KIND: Record<McpTab, McpEntryKind> = { tools: "tool", resources: "reso
 const TITLE: Record<string, string> = { mcp: "HUHU MCP 服务", cli: "CLI 命令行", server: "服务端", desktop: "桌面宿主" };
 
 /** 能力网关（原型 Interfaces）：MCP / CLI / 服务端 / 桌面宿主四个分区。不可开放的能力（保险箱明文、Agent/SSH 执行）没有开关。 */
-export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: StoreApi<UiState> }) {
+export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiState> }) {
   const engine = useEngine();
   const qc = useQueryClient();
   const caps = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
@@ -215,23 +215,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
   return (
     <div className="hu-module-layout" data-testid="gateway-module">
       <div className="hu-view-content interfaces-view">
-        <PageHead
-          eyebrow="ONE CAPABILITY, EVERYWHERE"
-          title={TITLE[section] ?? TITLE["mcp"]!}
-          description="统一注册、统一鉴权、统一应用服务。任何客户端都可以调用，无需绑定大模型。"
-          actions={
-            <Button
-              icon={BookOpen}
-              data-testid="gateway-guide"
-              onClick={() => {
-                if (onNavigate) onNavigate("settings", "agent-access");
-                else openSettings(ui, "agent-access");
-              }}
-            >
-              HUHU 使用指南
-            </Button>
-          }
-        />
+        <PageHead eyebrow="ONE CAPABILITY, EVERYWHERE" title={TITLE[section] ?? TITLE["mcp"]!} description="统一注册、统一鉴权、统一应用服务。任何客户端都可以调用，无需绑定大模型。" />
         <div className="shell-system-scroll hu-scroll">
           {error ? (
             <div role="alert" className="hu-callout danger">

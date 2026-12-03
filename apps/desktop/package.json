@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "@huhu/editor": "workspace:*",
-    "@huhu/plugin-agent-guide": "workspace:*",
     "@huhu/plugin-automations": "workspace:*",
     "@huhu/plugin-homecli": "workspace:*",
     "@huhu/plugin-inbox": "workspace:*",

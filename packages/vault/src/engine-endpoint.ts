@@ -65,23 +65,26 @@ export async function probeEngine(endpoint: EngineEndpointRecord, action: "statu
   if (!endpoint.instance) throw new Error("此 Engine 没有本机管理入口，请从启动它的宿主退出");
   const socketPath = engineControlSocket(endpoint.rootBinding);
   const data = await new Promise<unknown>((resolve, reject) => {
-    const req = request({ socketPath, path: `/${action}`, method: action === "stop" ? "POST" : "GET", headers: { authorization: `Bearer ${endpoint.cliToken}` }, signal: AbortSignal.timeout(2_000) }, (res) => {
-      let body = "";
-      res.setEncoding("utf8");
-      res.on("error", reject);
-      res.on("data", (chunk: string) => {
-        body += chunk;
-        if (body.length > 8192) req.destroy(new Error("Engine 管理响应过大"));
-      });
-      res.once("end", () => {
-        try {
-          if (res.statusCode !== 200) throw new Error("Engine 拒绝本机管理请求");
-          resolve(JSON.parse(body));
-        } catch (error) {
-          reject(error);
-        }
-      });
-    });
+    const req = request(
+      { socketPath, path: `/${action}`, method: action === "status" ? "GET" : "POST", headers: { authorization: `Bearer ${endpoint.cliToken}` }, signal: AbortSignal.timeout(action === "attach" ? 60_000 : 2_000) },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("error", reject);
+        res.on("data", (chunk: string) => {
+          body += chunk;
+          if (body.length > 8192) req.destroy(new Error("Engine 管理响应过大"));
+        });
+        res.once("end", () => {
+          try {
+            if (res.statusCode !== 200) throw new Error("Engine 拒绝本机管理请求");
+            resolve(JSON.parse(body));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      },
+    );
     req.once("error", reject);
     req.end();
   });
