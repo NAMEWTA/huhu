@@ -255,6 +255,9 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const findOpenModule = (id: string) => (s.openTabs.includes(id) ? modules.find((module) => module.id === id) : undefined);
   const homePane = useVisitedModulePane(findOpenModule("home"), s.sections.home, ui, navigate);
   const inboxPane = useVisitedModulePane(findOpenModule("inbox"), s.sections.inbox, ui, navigate, { restoreFocus: true, releaseOnClose: true });
+  // Mounting the Tasks list with a large Vault takes longer than one frame, so a visited Tasks tab stays mounted
+  // and switching back to it only reveals it.
+  const tasksPane = useVisitedModulePane(findOpenModule("tasks"), s.sections.tasks, ui, navigate, { restoreFocus: true, releaseOnClose: true });
   const panes: CrossfadePane[] = [];
   if (Notes && engineState === "ready") {
     panes.push({
@@ -269,6 +272,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   if (engineState === "ready") {
     if (homePane) panes.push(homePane);
     if (inboxPane) panes.push(inboxPane);
+    if (tasksPane) panes.push(tasksPane);
     for (const module of modules) {
       if (!isTerminalTab(module.id) || !s.openTabs.includes(module.id)) continue;
       const Terminal = module.component;
@@ -289,7 +293,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
         ),
       });
     }
-    if (Active && active && !showNotes && !isTerminalTab(active.id) && active.id !== homePane?.key && active.id !== inboxPane?.key) {
+    if (Active && active && !showNotes && !isTerminalTab(active.id) && active.id !== homePane?.key && active.id !== inboxPane?.key && active.id !== tasksPane?.key) {
       panes.push({
         key: active.id,
         node: (

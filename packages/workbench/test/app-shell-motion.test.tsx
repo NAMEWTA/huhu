@@ -287,6 +287,32 @@ test("收件箱仅在首次访问时挂载，切回保留组件状态、选择�
   expect(document.activeElement).toBe(tab("收件箱"));
 });
 
+test("任务首次访问后保持挂载，切回只显示原组件，关闭标签才释放", async () => {
+  registry.register({ modules: [module("tasks", "任务", 5)] });
+  ui = createUiStore({ activeModule: "home", openTabs: ["home", "tasks"] });
+  await mount();
+  const tasksInput = () => host.querySelector<HTMLInputElement>('input[aria-label="tasks 输入"]');
+  expect(tasksInput()).toBeNull();
+  await click(tab("任务"));
+  await settle();
+  const input = tasksInput()!;
+  input.value = "筛选";
+
+  await click(tab("首页"));
+  await settle();
+  expect(input.closest("[data-pane]")?.matches('[data-layer="hidden"][hidden][inert]')).toBe(true);
+  await click(tab("任务"));
+  await settle();
+  expect(tasksInput()).toBe(input);
+  expect(input.value).toBe("筛选");
+
+  await click(tab("首页"));
+  await settle();
+  await click(host.querySelector('button[aria-label="关闭任务标签"]')!);
+  await settle();
+  expect(tasksInput()).toBeNull();
+});
+
 test.each([false, true])("关闭收件箱立即释放组件（动画尚未结束：%s）", async (closeWhileLeaving) => {
   await mount();
   await click(rail("收件箱"));
