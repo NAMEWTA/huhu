@@ -10,6 +10,8 @@ import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js"
 import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
 import { SessionBrowser } from "../src/ui/SessionBrowser.js";
 import { SpaceActionsMenu, type SpaceActions } from "../src/ui/SpaceActionsMenu.js";
+import { WorkspaceCloseDialog, type ClosePreview } from "../src/ui/WorkspaceCloseDialog.js";
+import { ParkedWorkspaceNotice } from "../src/ui/ParkedWorkspaceNotice.js";
 import type { WorkbenchAgent } from "../src/shared/workbench-agents.js";
 import { LiveWorkspaceTerminal } from "../src/ui/LiveWorkspaceTerminal.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
@@ -110,6 +112,36 @@ const fill = (node: HTMLInputElement, value: string) =>
 const space = { id: "local", name: "开发", root: "/work/example", machineId: "local", createdAt: "2026-01-01", revision: 1, colorSlot: 0, hidden: false };
 const capability = (name: string) => fake.call.mock.calls.filter(([id]) => id === name);
 const historyPanel = (provider: string) => outer.querySelector(`[role="tabpanel"][data-value="${provider}"]`);
+
+test("新建会话按原型排列程序，使用 HC 返回的可用模板", async () => {
+  const launch = vi.fn();
+  const render = (templates: { name: string; description: string; error?: string }[]) =>
+    mount(
+      <LaunchMenu
+        trigger={null}
+        machine="本机"
+        space="开发"
+        root="/work/example"
+        destination={{ target: { kind: "tab" } }}
+        templates={templates}
+        settings={emptyAgentSettings()}
+        onLaunch={launch}
+        onClose={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
+  await render([]);
+  const choices = [...dialog().querySelectorAll<HTMLInputElement>('input[name="provider"]')];
+  expect(choices.map(({ value }) => value)).toEqual(["codex", "claude", "pi", "agy", "shell", "template"]);
+  expect(choices.find(({ value }) => value === "shell")?.checked).toBe(true);
+  await click(choices.find(({ value }) => value === "template")!);
+  expect(dialog().textContent).toContain("目标机没有可用的 HC 模板。");
+  expect(button("启动会话").disabled).toBe(true);
+  await render([{ name: "reviewer", description: "代码审查" }]);
+  expect(dialog().querySelector<HTMLSelectElement>('select[name="template"]')?.value).toBe("reviewer");
+  await click(button("启动会话"));
+  expect(launch).toHaveBeenCalledExactlyOnceWith({ target: { kind: "tab" }, provider: "template", options: { template: "reviewer" } });
+});
 
 test("保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态", () => {
   const pane = { kind: "leaf", id: "leaf", sessionId: "managed" } as const;
@@ -431,6 +463,7 @@ test.each([false, true])("Space 菜单按来源预览并仅收起原 Space 的�
   expect(document.activeElement).toBe(row);
   expect(capability(`${prefix}.close`)).toHaveLength(0);
   await open();
+  expect(button("仅收起视图").classList.contains("hu-btn-primary")).toBe(true);
   await click(button("仅收起视图"));
   expect(capability(`${prefix}.get`)).toEqual(Array.from({ length: 2 }, () => [`${prefix}.get`, scope]));
   expect(capability(`${prefix}.closePreview`)).toEqual(Array.from({ length: 2 }, () => [`${prefix}.closePreview`, request]));
@@ -507,13 +540,81 @@ test("全部会话组合条件、折叠摘要与两种清除操作保留所选�
 test("缺少机器绑定的远端 Space 不会出现本机更新入口", async () => {
   const noop = () => undefined;
   const actions: SpaceActions = { select: noop, edit: noop, visibility: noop, closeAllViews: noop, remove: noop, manage: noop, worktree: noop, checkout: noop, session: noop };
-  const render = (machineId: string) => mount(<SpaceActionsMenu space={{ ...space, machineId }} actions={actions} writable canMaintain />);
+  const render = (machineId: string) => mount(<SpaceActionsMenu space={{ ...space, machineId }} localHcVersion="0.1.22" actions={actions} writable canMaintain />);
   await render("missing-remote");
   await click(button("开发 的 Space 操作"));
   const menu = document.querySelector('[role="menu"][aria-label="开发 的 Space 操作"]')!;
   expect(menu.querySelector('[aria-label="检测与更新"]')).toBeNull();
   await render("local");
   expect(menu.querySelector('[aria-label="检测与更新"]')).not.toBeNull();
+  expect(menu.querySelector(".homecli-space-menu-machine")?.textContent).toContain("机器管理 · HC 0.1.22");
+  expect(menu.querySelector(".homecli-space-menu-title code")?.getAttribute("title")).toBe(space.root);
+});
+
+test("机器管理在收起的本机行提供检测图标", async () => {
+  fake.desktop = true;
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.machines.list") return { core: { version: "0.1.22" }, machines: [], recent: [], engineHost: "fixture" };
+    if (name === "homecli.machines.options") return { aliases: [], sshAvailable: true, platform: "linux" };
+    if (name === "homecli.machines.checkUpdate") return { phase: "latest", version: "0.1.22", latest: "0.1.22" };
+    return {};
+  });
+  await mount(<HcMachinesDialog desktop />);
+  await click(button("机器管理"));
+  const row = dialog().querySelector('[data-machine-id="local"]')!;
+  expect(row.querySelector("details")?.open).toBe(false);
+  expect(row.querySelector("summary")?.textContent).toContain("本地 HC");
+  const check = row.querySelector<HTMLButtonElement>(':scope > button[aria-label="检测与更新"]')!;
+  expect(check.textContent).toBe("");
+  await click(check);
+  expect(capability("homecli.machines.checkUpdate")).toEqual([["homecli.machines.checkUpdate", {}, { write: true }]]);
+  expect(row.querySelector("details")?.open).toBe(false);
+});
+
+test("终止确认只提供两个操作，受保护终端可以收起视图", async () => {
+  const cancel = vi.fn();
+  const confirm = vi.fn();
+  const render = (action: ClosePreview["terminals"][number]["action"]) =>
+    mount(
+      <WorkspaceCloseDialog
+        kind="pane"
+        preview={{
+          machine: "box",
+          confirmation: "reviewed",
+          tabs: 0,
+          closesTab: false,
+          closesSpace: false,
+          terminals: [{ name: "Shell", address: "box/t1", state: "running", action, ownership: action === "terminate" ? "manual" : "task" }],
+        }}
+        trigger={{ current: null }}
+        busy={false}
+        onCancel={cancel}
+        onConfirm={confirm}
+      />,
+    );
+  const actions = () => [...dialog().querySelectorAll(".hu-modal-footer button")].map(({ textContent }) => textContent);
+  await render("terminate");
+  expect(actions()).toEqual(["取消", "终止列出的进程"]);
+  expect(document.activeElement).toBe(button("取消"));
+  expect(button("终止列出的进程").classList.contains("homecli-close-confirm")).toBe(true);
+  await click(button("终止列出的进程"));
+  await render("hide");
+  expect(actions()).toEqual(["返回", "仅收起视图"]);
+  await click(button("仅收起视图"));
+  expect(confirm.mock.calls).toEqual([[true], [false]]);
+});
+
+test("收起提示从图标文字入口重新打开原视图", async () => {
+  const open = vi.fn();
+  await mount(<ParkedWorkspaceNotice count={2} onOpen={open} />);
+  expect(outer.textContent).toContain("这里有 2 个活跃会话，可重新接入原进程。");
+  const reopen = button("打开原终端");
+  expect(reopen.classList.contains("hu-btn-ghost")).toBe(true);
+  expect(reopen.querySelector("svg")).not.toBeNull();
+  await click(reopen);
+  expect(open).toHaveBeenCalledOnce();
+  await mount(<ParkedWorkspaceNotice count={2} onOpen={open} disabled />);
+  expect(button("打开原终端").disabled).toBe(true);
 });
 
 test("临时附着断线后收掉旧输入，重新连接等待新的控制租约", async () => {

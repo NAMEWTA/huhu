@@ -15,6 +15,7 @@ import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { readSpaceFocus, rememberSpaceFocus } from "./space-navigation.js";
 import { locatePane, paneCheckout, resolveSavedFocus, type PaneContext } from "./pane-tools.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
+import { ParkedWorkspaceNotice } from "./ParkedWorkspaceNotice.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession } from "./WorkspaceCanvas.js";
 import { describeCloseResults, WorkspaceCloseDialog, type ClosePreview, type CloseSelection } from "./WorkspaceCloseDialog.js";
 import type { WorkspaceCloseResult } from "../engine/workspace-layout.js";
@@ -553,6 +554,7 @@ export function TargetWorkspaceCanvas({
           split={launcher.split}
           worktrees={worktrees}
           templates={templates.data}
+          templateError={templates.error?.message}
           preferredTemplate={launcher.template}
           remoteScope={{ spaceId, spaceRevision: launcher.spaceRevision }}
           settings={emptyAgentSettings()}
@@ -681,22 +683,20 @@ export function TargetWorkspaceCanvas({
         </div>
       ) : !parkPreview && !checkoutLanding ? (
         <div className="homecli-workspace-empty">
-          <EmptyState
-            icon={FolderOpen}
-            title={activeSessions || settledTabs.length ? "视图已收起" : "这个 Space 还没有终端"}
-            hint={activeSessions ? `这里有 ${activeSessions.count} 个活跃会话，可重新接入原进程。` : settledTabs.length ? "这个 Space 的标签已收起，进程仍在运行。" : "Space 已保存。可以在这个目录启动 Agent CLI 或 Shell。"}
-            action={
-              activeSessions ? (
-                <Button disabled={!connected} onClick={activeSessions.open}>
-                  打开原终端
-                </Button>
-              ) : !settledTabs.length ? (
+          {activeSessions || settledTabs.length ? (
+            <ParkedWorkspaceNotice {...(activeSessions && { count: activeSessions.count, onOpen: activeSessions.open })} disabled={!connected} />
+          ) : (
+            <EmptyState
+              icon={FolderOpen}
+              title="这个 Space 还没有终端"
+              hint="Space 已保存。可以在这个目录启动 Agent CLI 或 Shell。"
+              action={
                 <Button icon={Plus} disabled={!editable || checkoutUnavailable} onClick={(event) => chooseLaunch({ kind: "tab" }, event.currentTarget)}>
                   启动第一个会话
                 </Button>
-              ) : null
-            }
-          />
+              }
+            />
+          )}
         </div>
       ) : null}
       {rename ? (

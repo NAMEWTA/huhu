@@ -308,7 +308,7 @@
   }
   .homecli-space-heading :is(h2, small),
   .homecli-space-menu-title :is(strong, code),
-  .homecli-space-menu-machine :is(strong, small) {
+  .homecli-space-menu-machine strong {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -321,32 +321,83 @@
     color: var(--muted);
   }
   .homecli-space-actions.homecli-action-popover {
-    min-inline-size: min(8rem, var(--radix-popover-content-available-width));
-    inline-size: min(248px, var(--radix-popover-content-available-width));
-    max-block-size: var(--radix-popover-content-available-height);
-    overflow: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    min-inline-size: 0;
+    inline-size: min(248px, var(--radix-popover-content-available-width, calc(100vw - 16px)));
+    max-block-size: var(--radix-popover-content-available-height, calc(100dvh - 16px));
+    overflow: hidden auto;
     overscroll-behavior: contain;
+    padding: 5px;
+    background: var(--elevated);
   }
   .homecli-space-menu-title {
     display: flex;
     gap: 8px;
     align-items: center;
-    padding: 6px 8px;
+    padding: 6px 8px 8px;
+    margin-block-end: 3px;
+    border-block-end: 1px solid var(--line);
+  }
+  .homecli-space-menu-title > .homecli-space-mark {
+    flex: none;
   }
   .homecli-space-menu-title > div,
   .homecli-space-menu-machine > span {
+    display: grid;
+    gap: 2px;
     min-inline-size: 0;
-  }
-  .homecli-space-menu-machine > span {
     flex: 1;
   }
-  .homecli-space-actions hr {
-    margin: 3px 0;
+  .homecli-space-actions.homecli-action-popover > .hu-btn,
+  .homecli-space-menu-scope > .homecli-space-menu-machine {
+    justify-content: start;
+    min-block-size: 31px;
+    min-inline-size: 0;
+    padding: 4px 8px;
+    gap: 9px;
+    line-height: 1.35;
+    text-align: start;
+    color: var(--text);
+  }
+  .homecli-space-actions button[role="menuitem"]:focus {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+    background: var(--muted-bg);
+  }
+  .homecli-space-menu-scope {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding-inline-end: 3px;
+  }
+  .homecli-space-menu-scope > .homecli-space-menu-machine {
+    flex: 1;
+  }
+  .homecli-space-menu-scope :is(.homecli-space-menu-machine > svg, .homecli-hc-check) {
+    flex: none;
+  }
+  .homecli-space-menu-machine small {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .homecli-space-actions.homecli-action-popover > hr {
+    margin: 4px 6px;
     border: 0;
     border-block-start: 1px solid var(--line);
   }
-  .homecli-space-actions .homecli-space-menu-delete {
+  .homecli-space-actions .homecli-space-menu-delete,
+  .homecli-hc-check-status[data-failed="true"] {
     color: var(--danger-text);
+  }
+  .homecli-hc-check-announcement {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .homecli-command-space-label {
     display: flex;
@@ -707,24 +758,42 @@
     margin: 0;
     list-style: none;
   }
+  .homecli-machines-dialog {
+    width: min(560px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+  }
   .homecli-machine-entry {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 30px 30px;
     align-items: start;
-    gap: 4px;
-    border-block-end: 1px solid var(--line);
+    column-gap: 3px;
+    padding-block: 4px;
+  }
+  .homecli-machine-entry + .homecli-machine-entry {
+    border-block-start: 1px solid var(--line);
   }
   .homecli-machine-entry > details {
     min-inline-size: 0;
   }
   .homecli-machine-summary {
     display: grid;
-    grid-template-columns: auto minmax(0, 0.75fr) minmax(0, 1.25fr) auto;
-    min-block-size: 34px;
+    grid-template-columns: 17px minmax(45px, 0.64fr) minmax(0, 1.36fr) minmax(66px, max-content);
+    min-block-size: 38px;
     align-items: center;
     padding-inline: 5px;
-    gap: 6px;
+    gap: 9px;
+    border-radius: var(--radius-control);
     cursor: pointer;
+    list-style: none;
+  }
+  .homecli-machine-summary:hover,
+  .homecli-machine-entry details[open] > .homecli-machine-summary {
+    background: var(--muted-bg);
+  }
+  .homecli-machine-summary:focus-visible,
+  .homecli-machine-entry details[open] > .homecli-machine-summary {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
   }
   .homecli-machine-summary::-webkit-details-marker {
     display: none;
@@ -741,6 +810,11 @@
     align-items: center;
     gap: 4px;
     white-space: nowrap;
+  }
+  .homecli-machine-summary-state,
+  .homecli-machine-summary > code {
+    font-size: 12px;
+    color: var(--muted);
   }
   .homecli-machine-summary-name > svg {
     flex: none;
@@ -776,7 +850,10 @@
   .homecli-machine-details {
     display: grid;
     gap: 4px;
-    padding: 2px 8px 8px 26px;
+    margin: 2px 0 3px 12px;
+    padding: 4px 0 4px 12px;
+    border-inline-start: 1px solid var(--line-strong);
+    font-size: 12px;
     overflow-wrap: anywhere;
     user-select: text;
   }
@@ -786,6 +863,66 @@
   .homecli-machine-failure {
     margin: 0;
     color: var(--danger-text);
+  }
+  .homecli-machine-entry > :is(.homecli-machine-connect, .homecli-hc-check) {
+    grid-row: 1;
+    align-self: start;
+    margin-block-start: 4px;
+  }
+  .homecli-machine-entry > .homecli-machine-connect {
+    grid-column: 2;
+  }
+  .homecli-machine-entry > .homecli-hc-check {
+    grid-column: 3;
+  }
+  .homecli-hc-check {
+    position: relative;
+    inline-size: 30px;
+    min-inline-size: 30px;
+    min-block-size: 30px;
+    color: var(--accent-text);
+  }
+  .homecli-hc-check[aria-disabled="true"] {
+    color: var(--muted);
+  }
+  .homecli-hc-check:focus-visible:not(:hover)::after {
+    content: attr(title);
+    position: absolute;
+    z-index: 1;
+    inset-inline-end: calc(100% + 4px);
+    inset-block-start: 50%;
+    translate: 0 -50%;
+    padding: 2px 6px;
+    border-radius: var(--radius-control);
+    background: var(--text);
+    color: var(--bg);
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .homecli-machine-entry > .homecli-hc-check-status {
+    grid-column: 1 / -1;
+    margin-inline-start: 24px;
+    overflow-wrap: anywhere;
+  }
+  .homecli-machine-entry > .homecli-hc-check-status:empty {
+    margin: 0;
+  }
+  @media (max-width: 440px) {
+    .homecli-machines-dialog > :is(.hu-modal-head, .hu-modal-body) {
+      padding-inline: 10px;
+    }
+    .homecli-machine-summary {
+      grid-template-columns: 15px minmax(40px, 0.75fr) minmax(0, 1.25fr) 10px;
+      gap: 5px;
+    }
+    .homecli-machine-summary-state > span {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
   }
   .homecli-runtime-details {
     display: grid;

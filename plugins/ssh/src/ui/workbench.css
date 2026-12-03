@@ -610,31 +610,16 @@
     min-block-size: 24px;
   }
 
-  .ssh-terminal-pane .hu-terminal-wrap:has(.hu-terminal-search:not(:has(form))) {
+  .ssh-terminal-pane .hu-terminal-wrap:has(.hu-terminal-search[data-search-open="false"]) {
     overflow: visible;
   }
 
-  .ssh-terminal-pane .hu-terminal-search:not(:has(form)) {
+  .ssh-terminal-pane .hu-terminal-search[data-search-open="false"] {
+    position: absolute;
     inset-block: auto calc(100% + 4px);
     inset-inline-end: 8px;
-  }
-
-  .ssh-terminal-pane .hu-terminal-search:not(:has(form)) > button {
-    position: relative;
-    inline-size: 24px;
-    block-size: 24px;
-    padding: 0;
-    overflow: hidden;
-    font-size: 0;
-  }
-
-  .ssh-terminal-pane .hu-terminal-search:not(:has(form)) > button::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: currentColor;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E")
-      center / 14px no-repeat;
+    z-index: 2;
+    margin: 0;
   }
 
   .ssh-session-panel:not([hidden]) {

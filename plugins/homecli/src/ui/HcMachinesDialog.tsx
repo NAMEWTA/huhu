@@ -209,7 +209,7 @@ export function HcMachinesDialog({
     {
       id: "local",
       name: "本机",
-      target: snapshot?.engineHost ?? "",
+      target: "本地 HC",
       state: snapshot?.core ? "connected" : "connecting",
       version: snapshot?.core?.version,
       platform: [snapshot?.local?.os, snapshot?.local?.arch].filter(Boolean).join(" "),
@@ -257,15 +257,15 @@ export function HcMachinesDialog({
                 <code>{target}</code>
                 <span className="homecli-machine-summary-state">
                   <i aria-hidden className="homecli-status-dot" data-state={state} />
-                  {status}
+                  <span>{status}</span>
                 </span>
               </summary>
               <div className="homecli-machine-details">
                 <strong>{row.name}</strong>
-                <code>{target}</code>
-                <span>{[status, row.version && `HC ${row.version}`, row.platform, row.keep === true ? "登出后保活" : row.keep === false ? "登出后可能停止" : null].filter(Boolean).join(" · ")}</span>
+                <code>{machine ? target : snapshot?.engineHost || target}</code>
+                <span>{status}</span>
+                <span>{[row.version ? `HC ${row.version}` : "HC 版本待核对", row.platform, row.keep === true ? "登出后保活" : row.keep === false ? "登出后可能停止" : null].filter(Boolean).join(" · ")}</span>
                 {machine?.why && <p className="homecli-machine-failure">{machine.why}</p>}
-                {canMaintain && <HcUpdateControl machine={machine} onChanged={() => void action(async () => undefined)} />}
                 {machine && desktop && (
                   <div className="row">
                     <Button variant="ghost" disabled={busy} onClick={() => setWorkspaceMachine(machine.id)}>
@@ -307,6 +307,7 @@ export function HcMachinesDialog({
             {machine && canMaintain && state !== "connected" && (
               <IconButton icon={retry ? RotateCcw : Cable} className="homecli-machine-connect" label={`${retry ? "重试连接" : "连接"} ${row.name}`} disabled={busy || state === "connecting"} onClick={() => void connect()} />
             )}
+            {canMaintain && <HcUpdateControl machine={machine} row onChanged={() => void action(async () => undefined)} />}
           </li>
         );
       })}
@@ -351,7 +352,7 @@ export function HcMachinesDialog({
       <Dialog
         open={open}
         title="机器管理"
-        wide
+        className="homecli-machines-dialog"
         compact
         dismissOnBackdrop={desktop && !workspaceMachine && !selection}
         busy={busy}

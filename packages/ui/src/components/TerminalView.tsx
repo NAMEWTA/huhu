@@ -1,11 +1,13 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ILinkHandler, type ITerminalOptions } from "@xterm/xterm";
+import { Search } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APPEARANCE_CHANGED } from "../theme.js";
 import { shortcutPasteError, type ShortcutPasteError } from "./terminal-paste.js";
 import { searchTerminal, terminalHttpUrl, terminalLinks, terminalReference } from "./terminal-content.js";
 import type { TerminalHighlightPattern } from "./terminal-highlight-patterns.js";
 import { observeTerminalHighlights } from "./terminal-highlights.js";
+import { IconButton } from "./ui.js";
 
 /** Input is sent only through the socket currently controlling this terminal. */
 export type TerminalInput = ((text: string, enter: boolean) => "sent" | "unavailable" | ShortcutPasteError) & { sendKeys?(keys: string): void };
@@ -492,9 +494,8 @@ export function TerminalView({
 
   return (
     <div className="hu-terminal-wrap" data-testid="terminal-view" data-state={state} inert={!visible}>
-      <div ref={host} className="hu-terminal" role="application" aria-label={ariaLabel} />
       {scrollbackSearch && (
-        <div className="hu-terminal-search">
+        <div className="hu-terminal-search" data-search-open={searching}>
           {searching ? (
             <form
               role="search"
@@ -538,12 +539,11 @@ export function TerminalView({
               {searchResult && <p role="status">{searchResult}</p>}
             </form>
           ) : (
-            <button type="button" onClick={() => setSearching(true)}>
-              查找终端回滚
-            </button>
+            <IconButton icon={Search} size={14} label="查找终端回滚" onClick={() => setSearching(true)} />
           )}
         </div>
       )}
+      <div ref={host} className="hu-terminal" role="application" aria-label={ariaLabel} />
       {observe || demoted ? (
         <div className="hu-terminal-overlay" data-testid="terminal-observer" style={{ inset: "auto 8px 8px auto", padding: "2px 8px", pointerEvents: "none" }}>
           观察模式 · 不能输入
