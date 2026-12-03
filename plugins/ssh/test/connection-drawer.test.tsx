@@ -73,6 +73,15 @@ beforeEach(() => {
       unobserve() {}
     },
   );
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+      this.querySelector("button")?.focus();
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
   call.mockClear();
   hostState.desktop = true;
   data.clear();
@@ -193,49 +202,39 @@ const escape = (target: Element) => {
   return event;
 };
 
-/** 窄窗口：抽屉默认收起，点「面板」后以覆盖层展开。 */
+/** 窄窗口：抽屉默认收起，点「面板」后以模态覆盖层展开。 */
 async function openNarrowDrawer() {
   container.className = "ssh-workbench";
-  const drawer = await render();
+  await render();
   const toggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "面板")!;
+  const drawer = container.querySelector<HTMLDialogElement>("dialog.ssh-session-drawer")!;
+  expect(drawer.open).toBe(false);
   await act(async () => toggle.click());
-  expect(drawer.hasAttribute("hidden")).toBe(false);
-  return drawer;
+  expect(drawer.open).toBe(true);
+  expect(drawer.dataset.side).toBe("left");
+  return { drawer, toggle };
 }
 
-test("窄窗抽屉：没有更内层浮层时 Esc 收起抽屉", async () => {
-  const drawer = await openNarrowDrawer();
-  await act(async () => void escape(container.querySelector("section[aria-label='终端 1']")!));
-  expect(drawer.hasAttribute("hidden")).toBe(true);
+test("窄窗抽屉：原生取消收起抽屉，焦点回到面板入口，文件会话保持挂载", async () => {
+  const { drawer, toggle } = await openNarrowDrawer();
+  const files = drawer.querySelector("[data-testid='attached-files']");
+  expect(files).not.toBeNull();
+  await act(async () => void drawer.dispatchEvent(new Event("cancel", { cancelable: true })));
+  expect(drawer.open).toBe(false);
+  expect(document.activeElement).toBe(toggle);
+  await act(async () => toggle.click());
+  expect(drawer.querySelector("[data-testid='attached-files']")).toBe(files);
 });
 
-test("窄窗抽屉：回退菜单、模态对话框或正在输入时，Esc 留给最内层，不收抽屉也不取消默认行为", async () => {
-  const drawer = await openNarrowDrawer();
-  const layer = (name: "menu" | "dialog") => {
-    const node = document.createElement(name === "menu" ? "div" : "dialog");
-    if (name === "menu") {
-      node.setAttribute("data-fallback", "true");
-      node.setAttribute("data-open", "true");
-    } else node.setAttribute("open", "");
-    container.append(node);
-    return node;
-  };
-  for (const name of ["menu", "dialog"] as const) {
-    const node = layer(name);
-    const event = escape(container.querySelector("section[aria-label='终端 1']")!);
-    expect(drawer.hasAttribute("hidden"), name).toBe(false);
-    expect(event.defaultPrevented, name).toBe(false);
-    node.remove();
-  }
-  const input = container.querySelector<HTMLInputElement>("section[aria-label='终端 1'] [data-testid='terminal-test-input']")!;
-  await act(async () => input.focus());
-  const event = escape(input);
-  expect(drawer.hasAttribute("hidden")).toBe(false);
+test("窄窗抽屉：内部对话框的 cancel 不收起抽屉", async () => {
+  const { drawer } = await openNarrowDrawer();
+  const inner = document.createElement("dialog");
+  drawer.append(inner);
+  const event = new Event("cancel", { bubbles: true, cancelable: true });
+  await act(async () => void inner.dispatchEvent(event));
+  expect(drawer.open).toBe(true);
   expect(event.defaultPrevented).toBe(false);
-  input.blur();
-  // 外层没有任何浮层后，Esc 又回到收起抽屉。
-  await act(async () => void escape(container.querySelector("section[aria-label='终端 1']")!));
-  expect(drawer.hasAttribute("hidden")).toBe(true);
+  inner.remove();
 });
 
 test("最大化分栏：打开的菜单或对话框先响应 Esc，之后才取消最大化", async () => {

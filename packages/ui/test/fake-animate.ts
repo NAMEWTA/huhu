@@ -3,6 +3,8 @@ export interface FakeAnimation {
   frames: Keyframe[];
   options: KeyframeAnimationOptions;
   state: "running" | "finished" | "cancelled";
+  /** Resolves on the next microtask, as a real animation is ready once its first frame is committed. */
+  ready: Promise<unknown>;
   finished: Promise<unknown>;
   finish(): void;
   cancel(): void;
@@ -25,6 +27,7 @@ export function installFakeAnimate(): FakeAnimation[] {
         frames,
         options,
         state: "running",
+        ready: Promise.resolve(undefined),
         finished,
         finish() {
           if (animation.state !== "running") return;

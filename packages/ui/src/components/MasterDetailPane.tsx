@@ -1,5 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import * as React from "react";
+import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 
 /** split: master and detail side by side. stack: one at a time, the detail is pushed over the master. */
@@ -45,6 +46,11 @@ const round = (value: number) => Math.round(value * 1e4) / 1e4;
 const isUnfocused = (active: Element | null, detail: HTMLElement) => !active || active === document.body || active === document.documentElement || detail.contains(active);
 const usable = (element: Element | null | undefined): element is HTMLElement => element instanceof HTMLElement && element.isConnected && !element.closest("[inert]") && !element.hasAttribute("disabled");
 
+function focusDetail(detail: HTMLElement) {
+  const target = detail.querySelector<HTMLElement>("[data-detail-focus]") ?? detail;
+  target.focus({ preventScroll: true });
+}
+
 /** Reads how far (0 = in place, 1 = fully off to the right) the detail currently is from its computed transform. */
 function readOffset(element: HTMLElement, fallback: number) {
   const transform = getComputedStyle(element).transform;
@@ -81,6 +87,7 @@ export function MasterDetailPane({
   testId,
 }: MasterDetailPaneProps) {
   const { reduced } = useMotionPolicy();
+  const paneActive = useCrossfadePaneActive();
   const rootRef = React.useRef<HTMLDivElement>(null);
   const masterRef = React.useRef<HTMLDivElement>(null);
   const detailRef = React.useRef<HTMLDivElement>(null);
@@ -159,17 +166,11 @@ export function MasterDetailPane({
     const from = handoff.current;
     handoff.current = null;
     const detailElement = detailRef.current;
-    const masterElement = masterRef.current;
-    if (!from || !detailElement || !masterElement) return;
-    const detailTarget = () => detailElement.querySelector<HTMLElement>("[data-detail-focus]") ?? detailElement;
-    if (layout === "stack") {
-      if (open && from === "master") detailTarget().focus({ preventScroll: true });
-      else if (!open && from === "detail") focusReturn();
-    } else if (from === "detail") {
-      const original = trigger.current;
-      const target = detailElement.querySelector<HTMLElement>("[data-detail-focus]") ?? (usable(original) && masterElement.contains(original) ? original : null);
-      (target ?? Array.from(masterElement.querySelectorAll<HTMLElement>(FOCUSABLE)).find(usable))?.focus({ preventScroll: true });
-    }
+    if (!from || !detailElement) return;
+    const active = detailElement.ownerDocument.activeElement;
+    const lostDetailFocus = from === "detail" && !detailElement.contains(active) && isUnfocused(active, detailElement);
+    if (open && ((layout === "stack" && from === "master") || lostDetailFocus)) focusDetail(detailElement);
+    else if (!open && from === "detail" && (layout === "stack" || lostDetailFocus)) focusReturn();
   }, [layout]);
 
   // Intent changes: move focus to the right layer and play the push/back motion from wherever the last one stopped.
@@ -191,19 +192,26 @@ export function MasterDetailPane({
       animations.current = [detailElement.animate([detailFrame(start), detailFrame(end)], options), masterElement.animate([masterFrame(start), masterFrame(end)], options)];
       finished = false;
     }
-    if (open) {
-      const body = detailElement.querySelector<HTMLElement>("[data-detail-focus]") ?? detailElement;
-      body.focus({ preventScroll: true });
-    } else {
-      focusReturn();
-    }
+    const token = moving?.token;
+    let live = true;
+    const running = animations.current;
+    // While the push plays, focus moves once it has started on screen. Focusing inside the input task would force a
+    // style recalculation of both layers (the master turning inert, the detail turning visible) ahead of the frame
+    // that has to compute the same styles anyway, and make the press itself a long task on large lists.
+    if (open && !finished)
+      void Promise.all(running.map((animation) => animation.ready)).then(
+        () => live && settled.current && focusDetail(detailElement),
+        () => undefined,
+      );
+    else if (open) focusDetail(detailElement);
+    else focusReturn();
     if (finished) {
       setMoving(null);
       return;
     }
-    const token = moving?.token;
-    let live = true;
-    void Promise.allSettled(animations.current.map((animation) => animation.finished)).then(() => {
+    void Promise.allSettled(running.map((animation) => animation.finished)).then(() => {
+      // Finished animations have no fill. The next gesture can start at rest without measuring the DOM.
+      if (animations.current === running) animations.current = [];
       if (live) setMoving((current) => (current?.token === token ? null : current));
     });
     return () => {
@@ -232,6 +240,19 @@ export function MasterDetailPane({
     onBack();
   };
 
+  React.useLayoutEffect(() => {
+    if (!paneActive || !stack || !open) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (document.querySelector("dialog[open], [role='dialog']")) return;
+      if (detailRef.current?.contains(event.target as Node | null)) return;
+      event.preventDefault();
+      onBack();
+    };
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [paneActive, stack, open, onBack]);
+
   const detailActive = !stack || open;
   const body = stack && !open ? (motion?.direction === "closing" ? held.current : null) : detail;
   const state = !stack ? undefined : open ? "open" : "closed";
@@ -245,6 +266,10 @@ export function MasterDetailPane({
       data-moving={motion?.direction}
       style={masterWidth ? ({ "--hu-master-width": masterWidth } as React.CSSProperties) : undefined}
       data-testid={testId}
+      onPointerDown={(event) => {
+        // During a push, presses over the inert master hit this background and could blur the detail.
+        if (stack && open && event.target === event.currentTarget) event.preventDefault();
+      }}
     >
       <div ref={masterRef} className={`hu-master-detail-master ${masterClassName}`.trim()} inert={stack && open} aria-hidden={stack && open ? true : undefined} onClickCapture={remember} onFocusCapture={remember}>
         {master}

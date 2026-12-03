@@ -230,7 +230,9 @@ export function EntryEditor({
   return (
     <Dialog
       open
-      wide
+      compact={base.kind === "create"}
+      wide={base.kind !== "create"}
+      {...(base.kind === "create" && { className: "safe-entry-create-dialog" })}
       title={confirm === "discard" ? "放弃本次编辑？" : confirm === "reload" ? "重读当前版本？" : title}
       onClose={requestClose}
       testId="safe-item-dialog"
@@ -246,11 +248,11 @@ export function EntryEditor({
           </>
         ) : (
           <>
+            <Button variant="ghost" icon={Lock} className="safe-editor-lock" onClick={onLock}>
+              锁定保险箱
+            </Button>
             <Button disabled={busy !== null} onClick={requestClose}>
               取消编辑
-            </Button>
-            <Button icon={Lock} onClick={onLock}>
-              锁定保险箱
             </Button>
             <Button type="submit" form={formId} variant="primary" disabled={conflict || busy === "reload" || !!newTag} loading={busy === "save"} data-testid="safe-save">
               {busy === "save" ? "正在保存…" : "保存"}
@@ -343,6 +345,8 @@ export function EntryEditor({
               {base.kind === "create" ? (
                 <Button
                   icon={Plus}
+                  variant="ghost"
+                  className="safe-editor-add-account"
                   onClick={() => {
                     const key = nextAccountKey.current++;
                     focusNew.current = key;

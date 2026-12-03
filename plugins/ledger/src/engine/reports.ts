@@ -39,21 +39,21 @@ function sumCategory(categories: Map<string, Category>, row: Extract<LedgerRecor
 }
 
 function chartLoans(state: BookState, currency: Currency, through: string) {
-  const businessDates = new Map(state.records.map((record) => [record.id, record.occurredAt]));
-  return state.loans
-    .filter(({ definition }) => definition.currency === currency && definition.startOn <= through)
-    .map(({ id, definition }) => {
-      const paidOn = new Map(
-        state.loanPayments
-          .filter(({ loanId }) => loanId === id)
-          .flatMap(({ number, recordId }) => {
-            const occurredAt = businessDates.get(recordId);
-            return occurredAt ? [[number, ledgerBusinessDate(occurredAt, state.zone)] as const] : [];
-          }),
-      );
-      const schedule = loanSchedule(definition).filter(({ paymentMinor }) => paymentMinor !== "0");
-      return { startOn: definition.startOn, schedule, paidOn };
-    });
+  const loans = state.loans.filter(({ definition }) => definition.currency === currency && definition.startOn <= through);
+  if (!loans.length) return [];
+  const businessDates = state.loanPayments.length ? new Map(state.records.map((record) => [record.id, record.occurredAt])) : undefined;
+  return loans.map(({ id, definition }) => {
+    const paidOn = new Map(
+      state.loanPayments
+        .filter(({ loanId }) => loanId === id)
+        .flatMap(({ number, recordId }) => {
+          const occurredAt = businessDates?.get(recordId);
+          return occurredAt ? [[number, ledgerBusinessDate(occurredAt, state.zone)] as const] : [];
+        }),
+    );
+    const schedule = loanSchedule(definition).filter(({ paymentMinor }) => paymentMinor !== "0");
+    return { startOn: definition.startOn, schedule, paidOn };
+  });
 }
 
 export function report(state: BookState, { from, to, currency, includeOffset, chartDetail }: z.output<typeof ReportQuery>): ReportView {

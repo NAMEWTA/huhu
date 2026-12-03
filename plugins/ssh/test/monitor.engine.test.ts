@@ -471,6 +471,60 @@ test("dashboards share fastest sampling, allow browser reads and keep configurat
   }
 });
 
+test("pausing a saved plan preserves its history while a Pane on the same connection continues and cancels its final sample", { timeout: 25_000 }, async () => {
+  const f = await fixture();
+  try {
+    const { client } = f;
+    let holdNext = false;
+    let held = false;
+    let released = false;
+    const host = await f.host("Shared monitor", "linux", undefined, (command, _channel, session) => {
+      if (command !== LINUX_SAMPLE || !holdNext) return false;
+      holdNext = false;
+      held = true;
+      session.once("close", () => {
+        released = true;
+      });
+      return true;
+    });
+    const shellId = await shell(client, host.id);
+    const saved = await panel(client, { name: "Scheduled", note: "", hostIds: [host.id], interval: 2, retention: 15 });
+    const { plan } = await change(client, saved, "start");
+    expect(plan).toBeDefined();
+    const history = async () => (await client.call<{ rows: { id: string }[] }>("automations.plans.history", { planId: plan!.planId })).rows.map(({ id }) => id);
+    await vi.waitFor(async () => {
+      expect((await readPanel(client, saved.id))?.hosts[0]).toMatchObject({ state: "running", latest: expect.any(Object) });
+      expect(await history()).not.toHaveLength(0);
+    }, wait);
+
+    const temporary = await pane(client, host.id, shellId);
+    expect(temporary.host.connectionId).toBe((await readPanel(client, saved.id))?.hosts[0]?.connectionId);
+    expect(host.server.conns).toHaveLength(1);
+    const paused = await updatePlan(client, plan!, { change: "set-intent", intent: "paused" });
+    const persisted = await readPanel(client, saved.id);
+    expect(persisted).toMatchObject({ state: "paused", plan: { planId: paused.planId, revision: paused.revision } });
+    const occurrences = await history();
+    const initialReads = host.reads();
+    await vi.waitFor(async () => {
+      expect(host.reads()).toBeGreaterThan(initialReads);
+      expect((await readPane(client, temporary.id)).host).toMatchObject({ state: "running", latest: expect.any(Object) });
+    }, wait);
+    expect((await readPanel(client, saved.id))?.hosts[0]?.history).toEqual(persisted?.hosts[0]?.history);
+    expect(await history()).toEqual(occurrences);
+
+    holdNext = true;
+    await vi.waitFor(() => expect(held).toBe(true), wait);
+    await paneAction(client, temporary.id, "close");
+    await vi.waitFor(() => expect(released).toBe(true), wait);
+    await expect(readPane(client, temporary.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await client.call("ssh.shells.list", { hostId: host.id })).toContainEqual(expect.objectContaining({ id: shellId, state: "running" }));
+    expect(host.server.closed()).toBe(0);
+    expect(await history()).toEqual(occurrences);
+  } finally {
+    await f.close();
+  }
+});
+
 test("plugin disable reclaims the saved monitor transport and leaves its Automations plan and notes intact", { timeout: 20_000 }, async () => {
   const f = await fixture();
   try {

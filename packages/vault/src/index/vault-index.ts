@@ -104,9 +104,11 @@ export class VaultIndex {
     const t = new Map<string, TreeEntry>();
     for (const [p, info] of snap) {
       t.set(p, { path: p, type: "file", size: info.size, mtimeMs: info.mtimeMs });
-      const parts = p.split("/");
-      for (let i = 1; i < parts.length; i++) {
-        const d = parts.slice(0, i).join("/");
+      const parentEnd = p.lastIndexOf("/");
+      // 目录条目建立时已登记其各级父目录，同目录下的后续文件可跳过这些前缀。
+      if (parentEnd < 0 || t.get(p.slice(0, parentEnd))?.type === "dir") continue;
+      for (let i = p.indexOf("/"); i !== -1; i = p.indexOf("/", i + 1)) {
+        const d = p.slice(0, i);
         if (!t.has(d)) t.set(d, { path: d, type: "dir", size: 0, mtimeMs: 0 });
       }
     }

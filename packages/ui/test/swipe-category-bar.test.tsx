@@ -256,6 +256,32 @@ test("a fast reverse drag takes over from the position the glide had reached", a
   expect(panels()).toEqual(["processed"]);
 });
 
+test("the same drag snaps to the closest slot from the visible progress, before and after the prior glide settles", async () => {
+  await act(() => root.render(<Harness />));
+  act(() => tab("dismissed").click());
+  await settle();
+  act(() => tab("pending").click());
+  // The controlled category has changed, but the return glide still shows progress 0.6.
+  reachedTx = 60;
+  pointer(tab("pending"), "pointerdown", 60);
+  pointer(bar(), "pointermove", 165);
+  expect(indicator().style.transform).toBe("translateX(165%)");
+  reachedTx = null;
+  pointer(bar(), "pointerup", 165);
+  expect(tab("dismissed").getAttribute("aria-selected")).toBe("true");
+  await settle();
+  // Let the click suppressed by this pointer sequence expire before starting another one.
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+  act(() => tab("pending").click());
+  await settle();
+  pointer(tab("pending"), "pointerdown", 60);
+  pointer(bar(), "pointermove", 165);
+  pointer(bar(), "pointerup", 165);
+  expect(tab("processed").getAttribute("aria-selected")).toBe("true");
+  await settle();
+  expect(panels()).toEqual(["processed"]);
+});
+
 test("a press that only interrupted a glide settles on the controlled category", async () => {
   await act(() => root.render(<Harness />));
   act(() => tab("dismissed").click());

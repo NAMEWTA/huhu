@@ -489,7 +489,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       expect(f.engine().registry.get(registered.name)?.defaultExposed).toBe(false);
     }
 
-    expect(matrix).toHaveLength(24);
+    expect(matrix).toHaveLength(25);
     for (const row of matrix) {
       const listedName = entry === "mcp" ? row.id.replaceAll(".", "_") : row.id;
       const input = await row.arrange();

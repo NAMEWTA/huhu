@@ -59,7 +59,7 @@
     outline-offset: 2px;
   }
   .inbox-attention {
-    margin: 0 var(--page-gutter) var(--space-4);
+    margin: 0;
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
     background: var(--panel);
@@ -127,8 +127,8 @@
     align-items: center;
     flex: none;
     gap: var(--space-2);
-    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
-    margin: 0 var(--page-gutter) var(--space-4);
+    padding: var(--space-1) var(--space-2);
+    margin: 0;
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
     background: var(--panel);
@@ -140,7 +140,7 @@
   .inbox-quick-capture > input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])) {
     flex: 1;
     min-inline-size: 0;
-    padding: 0 10px;
+    padding: 0;
     border: 0;
     background: transparent;
     outline: none;
@@ -157,20 +157,35 @@
     font-size: 12px;
     color: var(--faint);
   }
-  .inbox-knowledge-count {
-    display: inline-flex;
+  .inbox-list-head {
+    display: grid;
+    flex: none;
+    gap: var(--space-2);
+    max-block-size: 55%;
+    overflow-y: auto;
+    padding: var(--space-5) 17px var(--space-2);
+    border-block-end: 1px solid var(--line);
+  }
+  .inbox-list-head-row {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    min-width: 18px;
-    height: 18px;
-    line-height: 1;
-    border-radius: 5px;
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--faint);
-    background: var(--muted-bg);
-    margin-left: 5px;
-    padding: 1px 4px;
+    justify-content: space-between;
+    gap: var(--space-2);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .inbox-list-head-row h1 {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--fs-page);
+  }
+  .inbox-list-head-row [data-active] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  .inbox-list-head > button {
+    justify-self: start;
   }
   .inbox-knowledge-inbox-list {
     display: flex;
@@ -178,7 +193,7 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
-    background: var(--sidebar);
+    background: var(--panel);
   }
   .inbox-knowledge-inbox-categories {
     flex: 1;
@@ -203,61 +218,84 @@
     outline: 2px solid var(--tag-4);
     outline-offset: 2px;
   }
+  .inbox-knowledge-inbox-row {
+    border-block-end: 1px solid var(--line);
+    background: var(--panel);
+  }
+  /* The selected state is on the row itself: a `:has()` subtree query on each of 1,000 rows dominated the style
+     recalculation of every inbox selection. */
+  .inbox-knowledge-inbox-row[data-selected] {
+    background: var(--accent-soft);
+  }
+  .inbox-knowledge-inbox-row:hover:not([data-selected]) {
+    background: var(--muted-bg);
+  }
+  .inbox-knowledge-inbox-row .hu-swipe-row-scroller {
+    background: inherit;
+  }
+  .inbox-knowledge-inbox-row .hu-swipe-row-face {
+    border-inline-start: 3px solid transparent;
+  }
+  .inbox-knowledge-inbox-row[data-selected] .hu-swipe-row-face {
+    border-inline-start-color: var(--accent);
+  }
+  .inbox-knowledge-inbox-row .hu-swipe-row-delete {
+    flex-basis: 78px;
+    align-self: stretch;
+    margin: 0;
+  }
+  .inbox-module .inbox-knowledge-inbox-row .hu-swipe-row-delete:focus-visible {
+    outline-color: var(--danger-fg);
+    outline-offset: -3px;
+  }
+  .inbox-knowledge-inbox-row .hu-swipe-row-delete-name {
+    display: none;
+  }
   .inbox-knowledge-inbox-item {
     display: flex;
     align-items: flex-start;
-    gap: 0;
-    padding: 17px 15px 17px 12px;
-    border-bottom: 1px solid var(--line);
-    border-left: 2px solid transparent;
-    background: var(--panel);
-    transition: background 0.12s;
-  }
-  .inbox-knowledge-inbox-item:hover {
-    background: var(--muted-bg);
-  }
-  .inbox-knowledge-inbox-item.active {
-    background: var(--accent-soft);
-    border-left-color: var(--text);
+    gap: var(--space-2);
+    padding: 14px 4px 14px var(--space-3);
   }
   .inbox-knowledge-inbox-item > input {
-    margin: 3px 10px 0 0;
+    margin-block-start: 3px;
   }
   .inbox-knowledge-inbox-item > button {
+    display: grid;
     flex: 1;
-    min-width: 0;
-    display: block;
-    text-align: left;
+    min-inline-size: 0;
+    gap: 5px;
     padding: 0;
+    text-align: start;
   }
   .inbox-knowledge-inbox-item-meta {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    font-size: 12px;
-    color: var(--faint);
-    margin-bottom: 7px;
-  }
-  .inbox-knowledge-inbox-item-meta > span {
+    gap: var(--space-2);
     color: var(--muted);
+    font-size: var(--fs-meta);
+    font-variant-numeric: tabular-nums;
+  }
+  .inbox-knowledge-inbox-item-meta span,
+  .inbox-knowledge-inbox-item strong,
+  .inbox-knowledge-inbox-item p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .inbox-knowledge-inbox-item-meta time {
+    white-space: nowrap;
   }
   .inbox-knowledge-inbox-item strong {
-    display: block;
-    font-size: 12px;
-    line-height: 1.7;
+    font-size: var(--fs-body);
     font-weight: 550;
-    overflow-wrap: anywhere;
   }
   .inbox-knowledge-inbox-item p {
-    font-size: 12px;
-    line-height: 1.9;
+    margin: 0;
     color: var(--muted);
-    margin-top: 7px;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    font-size: var(--fs-meta);
+    line-height: 1.65;
   }
   .inbox-knowledge-inbox-converted {
     display: inline-flex;
@@ -267,11 +305,10 @@
     font-size: 12px;
     color: var(--success-text);
   }
-  .inbox-knowledge-inbox-row {
-    background: var(--panel);
-  }
-  .inbox-knowledge-inbox-row .inbox-knowledge-inbox-item {
-    padding-right: 4px;
+  .inbox-knowledge-inbox-row:nth-child(n + 13):not([data-collapsing]) {
+    /* Leave the first screen ready and remember each deeper row's height after it has been laid out. */
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 110px;
   }
   .hu-knowledge-root .hu-resource-head .hu-icon-btn[data-active] {
     background: var(--accent-soft);
@@ -324,25 +361,43 @@
     flex: none;
   }
   .inbox-knowledge-inbox-detail {
-    padding: 28px 30px 38px;
-    border-top: 1px solid var(--line);
-    flex: 1;
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: 840px;
+    margin-inline: auto;
+    padding: clamp(24px, 4.25vw, 64px);
   }
+  .inbox-detail-crumb,
   .hu-knowledge-inbox-detail-meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 9px;
-    font-size: 12px;
-    color: var(--faint);
-    margin-bottom: 23px;
+    gap: var(--space-2);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .inbox-detail-crumb {
+    margin-block-end: 30px;
+  }
+  .hu-knowledge-inbox-detail-meta {
+    gap: var(--space-3);
+    margin-block-end: 13px;
+    font-variant-numeric: tabular-nums;
   }
   .inbox-knowledge-inbox-detail > h2 {
-    font-size: 23px;
-    font-weight: 600;
-    line-height: 1.6;
-    letter-spacing: -0.3px;
-    max-width: 720px;
-    margin-bottom: 20px;
+    margin: 0;
+    font: var(--title-weight) clamp(27px, 3.3vw, 44px) / 1.25 var(--font-display);
+    letter-spacing: var(--title-tracking);
+    overflow-wrap: anywhere;
+  }
+  .inbox-module .hu-master-detail[data-layout="stack"] .hu-master-detail-back {
+    margin-inline-start: 17px;
+  }
+  .inbox-module .hu-master-detail[data-layout="stack"] .inbox-detail-crumb {
+    display: none;
+  }
+  .inbox-module .hu-master-detail[data-layout="stack"] .inbox-knowledge-inbox-detail {
+    padding: 14px 17px var(--space-5);
   }
   .inbox-compact-input {
     min-height: 12rem;
@@ -352,110 +407,95 @@
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
   }
+  .inbox-create-dialog .hu-form-body {
+    gap: var(--space-3);
+  }
+  .inbox-create-dialog input[name="title"],
+  .inbox-create-dialog .inbox-compact-input,
+  .inbox-dialog-source {
+    border-color: var(--line-strong);
+    border-radius: var(--radius-control);
+    background: var(--bg);
+  }
+  .inbox-create-dialog .inbox-compact-input {
+    block-size: 82px;
+    min-block-size: 82px;
+    resize: vertical;
+  }
+  .inbox-dialog-source:focus {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  @supports (appearance: base-select) {
+    .inbox-dialog-source::picker-icon {
+      color: var(--text);
+    }
+  }
   .inbox-knowledge-inbox-note {
-    padding: 20px 22px;
-    background: var(--muted-bg);
-    border-radius: 10px;
-    border: 1px solid var(--line);
-    max-width: 850px;
-  }
-  .inbox-knowledge-inbox-note .markdown {
-    font-size: 13px;
-    line-height: 1.95;
-    color: var(--muted);
-  }
-  .inbox-knowledge-inbox-note .markdown p:last-child {
-    margin-bottom: 0;
-  }
-  .inbox-knowledge-inbox-note .markdown p:first-child {
-    margin-top: 0;
-  }
-  .inbox-knowledge-processing-heading {
-    margin-top: 37px;
-  }
-  .inbox-knowledge-processing-heading h3 {
-    font-size: 13px;
-    font-weight: 550;
-  }
-  .inbox-knowledge-processing-heading p {
-    font-size: 12px;
-    color: var(--faint);
-    margin-top: 7px;
-  }
-  .inbox-knowledge-convert-options {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 13px;
-    margin-top: 20px;
-    max-width: 850px;
+    gap: 22px;
+    margin-block-start: 15px;
+    min-inline-size: 0;
   }
-  .inbox-knowledge-convert-options > button {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    position: relative;
+  .inbox-attachment {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+    overflow: clip;
+    padding: 0;
     border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 18px 15px;
-    text-align: left;
+    border-radius: var(--radius-card);
     background: var(--panel);
-    min-height: 142px;
+    color: var(--text);
+    text-align: start;
   }
-  .inbox-knowledge-convert-options > button:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--text) 30%, var(--line));
-    background: var(--muted-bg);
-    transform: translateY(-1px);
+  .inbox-attachment > img,
+  .inbox-attachment-placeholder {
+    display: block;
+    inline-size: 100%;
+    block-size: clamp(136px, 22dvh, 235px);
+    object-fit: cover;
+    object-position: center 53%;
   }
-  .inbox-knowledge-convert-options > button > span {
+  .inbox-attachment-placeholder {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
-    background: var(--accent-soft);
-    border-radius: 8px;
     color: var(--muted);
-    margin-bottom: 13px;
   }
-  .inbox-knowledge-convert-options > button:nth-child(1) > span {
-    background: var(--success-bg);
-    color: var(--success-text);
-  }
-  .inbox-knowledge-convert-options > button:nth-child(2) > span {
-    background: var(--info-bg);
-    color: var(--info-text);
-  }
-  .inbox-knowledge-convert-options > button:nth-child(3) > span {
-    background: var(--tag-4-bg);
-    color: var(--tag-4-text);
-  }
-  .inbox-knowledge-convert-options > button > strong {
-    font-size: 12px;
-    font-weight: 550;
-  }
-  .inbox-knowledge-convert-options > button > p {
-    font-size: 12px;
-    line-height: 1.8;
-    color: var(--faint);
-    margin-top: 5px;
-  }
-  .inbox-knowledge-convert-options > button > svg:last-child {
-    position: absolute;
-    right: 13px;
-    top: 15px;
-    color: var(--faint);
-  }
-  .hu-knowledge-inbox-bottom {
+  .inbox-attachment-caption {
     display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    border-top: 1px solid var(--line);
-    padding-top: 22px;
-    margin-top: 28px;
-    max-width: 850px;
+    padding: 9px 13px;
+    gap: 10px;
   }
-  .hu-knowledge-inbox-bottom > .small {
-    font-size: 12px;
+  .inbox-attachment-caption > :is(span, small) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .inbox-attachment-caption svg {
+    flex: none;
+  }
+  .inbox-attachment-caption small {
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+  .inbox-attachment-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .inbox-reader-actions,
+  .inbox-conversion-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block-start: var(--space-5);
+  }
+  .inbox-conversion-status {
+    margin-block-start: var(--space-2);
   }
   .hu-knowledge-converted-result {
     display: flex;
@@ -491,30 +531,6 @@
     color: var(--muted);
     margin-top: 6px;
     line-height: 1.9;
-  }
-  .hu-knowledge-dismissed-result {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 35px 20px;
-    margin-top: 24px;
-    text-align: center;
-    border: 1px dashed var(--line);
-    border-radius: 10px;
-  }
-  .hu-knowledge-dismissed-result > svg {
-    color: var(--faint);
-    margin-bottom: 15px;
-  }
-  .hu-knowledge-dismissed-result h3 {
-    font-size: 14px;
-    font-weight: 550;
-  }
-  .hu-knowledge-dismissed-result p {
-    font-size: 12px;
-    color: var(--muted);
-    margin: 8px 0 20px;
-    line-height: 1.8;
   }
   @media (min-width: 1750px) {
     .hu-knowledge-root .hu-resource-pane {
@@ -574,10 +590,6 @@
   .hu-knowledge-resource-footer > span {
     font-size: 12px;
   }
-  .hu-knowledge-root .inbox-knowledge-inbox-list .hu-resource-head {
-    gap: 10px;
-    padding: 16px 14px 10px;
-  }
   .hu-knowledge-root {
     font-size: var(--fs-list);
   }
@@ -589,147 +601,13 @@
     padding: 8px 12px;
     background: var(--sidebar);
   }
-  /* 由原型样式按“类名实际被哪个包使用”拆分而来；只使用 token（颜色见 themes.generated.css）。 */
-  @container inbox-reader (max-width: 940px) {
-    .inbox-knowledge-inbox-detail {
-      padding: 23px;
-    }
-    .inbox-knowledge-inbox-detail > h2 {
-      font-size: 21px;
-    }
-    .inbox-knowledge-convert-options {
-      gap: 9px;
-    }
-    .inbox-knowledge-convert-options > button {
-      padding: 15px 12px;
-      min-height: 138px;
-    }
-    .inbox-knowledge-convert-options > button > p {
-      font-size: 12px;
-    }
-  }
-  @container inbox-reader (max-width: 700px) {
-    .hu-knowledge-inbox-detail-meta {
-      flex-wrap: wrap;
-      gap: 7px;
-    }
-    .inbox-knowledge-inbox-note {
-      padding: 17px;
-    }
-  }
   @container inbox-reader (max-width: 520px) {
-    .inbox-quick-capture > svg {
-      width: 15px;
-    }
-    .inbox-knowledge-inbox-note {
-      padding: 16px;
-    }
-    .inbox-knowledge-inbox-note .markdown {
-      font-size: 12px;
-    }
     .hu-knowledge-inbox-detail-meta {
-      gap: 6px;
-      margin-bottom: 17px;
-    }
-    .inbox-knowledge-inbox-detail {
-      padding: 21px 17px;
-    }
-    .inbox-knowledge-processing-heading {
-      margin-top: 28px;
-    }
-    .inbox-knowledge-processing-heading h3 {
-      font-size: 12px;
-    }
-    .inbox-knowledge-processing-heading p {
-      font-size: 12px;
-    }
-    .inbox-knowledge-convert-options {
-      grid-template-columns: 1fr;
-      margin-top: 16px;
-      gap: 9px;
-    }
-    .inbox-knowledge-convert-options > button {
-      display: grid;
-      grid-template-columns: 32px minmax(0, 1fr) 16px;
-      column-gap: 11px;
-      min-height: 77px;
-      padding: 14px;
-    }
-    .inbox-knowledge-convert-options > button > span {
-      grid-row: 1/3;
-      margin: 0;
-      width: 32px;
-      height: 32px;
-    }
-    .inbox-knowledge-convert-options > button > strong {
-      grid-column: 2;
-      font-size: 12px;
-    }
-    .inbox-knowledge-convert-options > button > p {
-      grid-column: 2;
-      margin-top: 2px;
-      font-size: 12px;
-    }
-    .inbox-knowledge-convert-options > button > svg:last-child {
-      position: static;
-      grid-column: 3;
-      grid-row: 1/3;
-    }
-    .hu-knowledge-inbox-bottom {
-      flex-direction: column;
-      align-items: flex-start;
-      padding-top: 20px;
-      margin-top: 23px;
+      gap: var(--space-2);
     }
     .hu-knowledge-converted-result {
-      padding: 18px 14px;
-      gap: 11px;
-    }
-    .inbox-knowledge-result-check {
-      width: 30px;
-      height: 30px;
-    }
-    .hu-knowledge-converted-result h3 {
-      font-size: 12px;
-    }
-    .hu-knowledge-converted-result p {
-      font-size: 12px;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .inbox-knowledge-convert-options > button:hover:not(:disabled) {
-      transform: none;
-    }
-  }
-  .inbox-knowledge-inbox-item {
-    padding-top: 15px;
-    padding-bottom: 15px;
-  }
-  .inbox-knowledge-inbox-item strong {
-    font-size: 13px;
-  }
-  .inbox-knowledge-inbox-item-meta {
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-  .inbox-knowledge-inbox-item-meta time {
-    white-space: nowrap;
-  }
-  .inbox-knowledge-inbox-item p {
-    font-size: 12px;
-    line-height: 1.65;
-  }
-  .hu-knowledge-inbox-detail-meta {
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-  .inbox-knowledge-inbox-detail > h2 {
-    font-size: 22px;
-  }
-  @container inbox-reader (max-width: 520px) {
-    .inbox-knowledge-inbox-detail > h2 {
-      font-size: 20px;
-      margin-bottom: 18px;
+      padding: var(--space-4);
+      gap: var(--space-3);
     }
   }
 }

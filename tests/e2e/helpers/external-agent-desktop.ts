@@ -4,7 +4,7 @@ import { createReadStream } from "node:fs";
 import { lstat, mkdir, mkdtemp, readdir, readlink, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
-import { machineId } from "../../../packages/vault/src/vault.js";
+import { hostCoreEndpoint } from "../../../packages/herdr-client/src/herdr-core.js";
 import { emptyAgentSettings } from "../../../plugins/homecli/src/shared/settings.js";
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
@@ -141,7 +141,8 @@ export async function openExternalAgentDesktop(config: string) {
     });
     expect(vaultId).toMatch(/^vault-[a-z0-9]{8,}$/u);
     expect(baseUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
-    coreSocket = path.join(runtime, `huhu-${vaultId.slice(6, 14)}-${machineId().slice(0, 4)}.sock`);
+    // 候选桌面连接宿主官方 HC：隔离的 XDG_RUNTIME_DIR 下的 herdr-core/default.sock。
+    coreSocket = hostCoreEndpoint(env, process.platform, process.getuid?.());
     const engine = await app.evaluate(({ app }) =>
       app
         .getAppMetrics()

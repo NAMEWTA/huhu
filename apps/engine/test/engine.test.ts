@@ -950,12 +950,12 @@ describe("Engine 启动与关闭", () => {
       const core = new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") });
       try {
         const sp = (await call("homecli.workspaces.local.list", {})).data[0] as { id: string; revision: number };
-        const s = (await call("homecli.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-wait-1234" })).data as { id: string; terminalId: string };
+        // Keep the foreground program alive while waiting for input and after reporting working.
+        const command = ["printf '\\033]7501;state=blocked:kind=permission:app=e2e\\033\\\\'", "read -r answer", "printf '\\033]7501;state=working:app=e2e\\033\\\\'", "read -r answer"].join("\n");
+        const s = (await call("homecli.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", shell: "sh", command, requestId: "req-wait-1234" })).data as { id: string; terminalId: string };
         const client = await core.ensure();
-        const osc = (state: string) => client.call("terminal.send", { terminal: s.terminalId, force: true, text: `printf '\\033]7501;state=${state}:kind=permission:app=e2e\\033\\\\'` });
         const reminders = async () => ((await call("notifications.list", {})).data as { title: string }[]).filter(({ title }) => title.startsWith("需要核对原会话"));
-        const waiting = async () => ((await call("homecli.sessions.list", {})).data as { waiting?: { active: boolean; n: number } }[])[0]?.waiting;
-        await osc("blocked");
+        const waiting = async () => ((await call("homecli.sessions.list", {})).data as { id: string; waiting?: { active: boolean; n: number } }[]).find(({ id }) => id === s.id)?.waiting;
         await expect.poll(waiting, { timeout: 15_000 }).toMatchObject({ active: true, n: 1 });
         expect(await reminders()).toEqual([]);
         const intentId = randomUUID();
@@ -986,8 +986,9 @@ describe("Engine 启动与关闭", () => {
         const tasks = async () => ((await call("tasks.list", {})).data as { title: string }[]).filter(({ title }) => title.startsWith("需要核对原会话"));
         await expect.poll(async () => (await tasks()).map(({ title }) => title)).toEqual(["需要核对原会话：等待输入"]);
         for (let i = 0; i < 6; i++) await Promise.all([waiting(), waiting(), waiting()]);
-        await osc("working");
-        await expect.poll(waiting, { timeout: 15_000 }).toMatchObject({ active: false });
+        expect(await waiting()).toMatchObject({ active: true, n: 1 });
+        await client.call("terminal.send", { terminal: s.terminalId, force: true, text: "continue" });
+        await expect.poll(waiting, { timeout: 15_000 }).toMatchObject({ active: false, n: 1 });
         expect(await reminders()).toHaveLength(1);
         expect(await tasks()).toHaveLength(1);
       } finally {

@@ -68,22 +68,22 @@ async function layoutOnMainThread(input: ElkNode, signal: AbortSignal): Promise<
 
 /** 横排（RIGHT）用于桌面，竖排（DOWN）用于窄屏。 */
 export async function layout(ids: readonly string[], edges: readonly DependencyEdge[], node: Size, across: boolean, signal: AbortSignal): Promise<Layout> {
+  const gap = across ? "26" : "20";
   const input: ElkNode = {
     id: "root",
     layoutOptions: {
       "elk.algorithm": "layered",
       "elk.direction": across ? "RIGHT" : "DOWN",
-      "elk.padding": "[top=24,left=24,bottom=24,right=24]",
-      "elk.spacing.nodeNode": across ? "16" : "12",
-      "elk.layered.spacing.nodeNodeBetweenLayers": across ? "64" : "44",
+      "elk.padding": "[top=14,left=14,bottom=14,right=14]",
+      "elk.spacing.nodeNode": gap,
+      "elk.layered.spacing.nodeNodeBetweenLayers": gap,
       // 现在就能做的放在第一层，无关联的也一样。
       "elk.layered.layering.strategy": "LONGEST_PATH_SOURCE",
       "elk.separateConnectedComponents": "false",
       // 链更直、图更紧凑。
       "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
-      // 绕开节点的曲线。
-      "elk.edgeRouting": "SPLINES",
-      "elk.layered.edgeRouting.splines.mode": "CONSERVATIVE",
+      // 简单的边为直线，复杂图可用转折避开其他节点。
+      "elk.edgeRouting": "POLYLINE",
     },
     children: ids.map((id) => ({ id, ...node })),
     edges: edges.map((edge) => ({ id: edgeKey(edge), sources: [edge[0]], targets: [edge[1]] })),
@@ -101,17 +101,13 @@ export async function layout(ids: readonly string[], edges: readonly DependencyE
     }
   }
   signal.throwIfAborted();
-  // 样条是三次贝塞尔：起点，之后每三个点一段。
   const paths = new Map(
     (graph.edges ?? []).map((edge) => {
       const section = edge.sections?.[0];
       if (!section) return [edge.id, ""] as const;
       const { startPoint: start, bendPoints = [], endPoint } = section;
-      const points = [...bendPoints, endPoint];
-      let d = `M${start.x} ${start.y}`;
-      if (points.length % 3) return [edge.id, `${d}${points.map(({ x, y }) => ` L${x} ${y}`).join("")}`] as const;
-      for (let index = 0; index < points.length; index += 3) d += ` C${points[index]!.x} ${points[index]!.y} ${points[index + 1]!.x} ${points[index + 1]!.y} ${points[index + 2]!.x} ${points[index + 2]!.y}`;
-      return [edge.id, d] as const;
+      const lines = [...bendPoints, endPoint].map(({ x, y }) => `L${x} ${y}`);
+      return [edge.id, [`M${start.x} ${start.y}`, ...lines].join(" ")] as const;
     }),
   );
   return { width: graph.width ?? 0, height: graph.height ?? 0, node, at: new Map((graph.children ?? []).map((child) => [child.id, { x: child.x ?? 0, y: child.y ?? 0 }])), paths };

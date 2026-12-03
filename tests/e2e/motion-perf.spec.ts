@@ -5,6 +5,7 @@ import path from "node:path";
 import { OperationLog, SemanticRepository, VaultFiles } from "../../packages/vault/src/index.js";
 import { openApp } from "./helpers/launch.js";
 import { sampleMotion, traceMotion } from "./helpers/motion-perf.js";
+import { treeItem } from "./helpers/tree.js";
 import { call as engineCall, engineReady } from "./knowledge/session-slow-bridge.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -50,7 +51,18 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
   const catalog = page.getByRole("dialog", { name: "添加卡片", exact: true });
   const flip = catalog.getByRole("button", { name: "查看 专注 的参数", exact: true });
   const sortItems = board.locator(".hu-dashboard-tile[data-sortable-id]");
-  const click = (probe: MotionAction, locator: Locator) => sampleMotion(page, probe, () => locator.click());
+  // A person's click is only the trusted pointer events. Locator.click() also runs Playwright's actionability and
+  // hit-target scripts in the renderer, inside the sampled window, so the target is located first and the bare
+  // events are sent to its centre; the probe's feedback state still proves the click reached it.
+  const click = async (probe: MotionAction, locator: Locator) => {
+    await locator.scrollIntoViewIfNeeded();
+    const box = await locator.boundingBox();
+    if (!box) throw new Error(`${probe.label}: 目标没有可点击的区域`);
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // A finishing transition can still cover the page; wait, outside the sampled window, until the target takes the hit.
+    await expect.poll(() => locator.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point)).toBe(true);
+    return sampleMotion(page, probe, () => page.mouse.click(point.x, point.y));
+  };
   const absent = (selector: string) => ({ selector, absent: true });
   const heading = (text: string) => ({ selector: `[data-testid="inbox-pane"] .hu-master-detail-detail:not([inert]) ${inboxBody}`, text });
 
@@ -63,8 +75,11 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
         await enter("收件箱");
         await expect(inbox).toHaveAttribute("data-layout", inboxLayout);
         await expect(inbox.getByRole("tabpanel").getByTestId("capture-item")).toHaveCount(recordCount);
-        if (inboxLayout === "split") await expect(inbox.locator(inboxBody)).toHaveText("动效采样收集 0");
-        else if ((await inbox.getAttribute("data-detail")) === "open") await inbox.getByTestId("inbox-pane-back").click();
+        if (inboxLayout === "split") {
+          const first = inbox.locator('[data-record-id="cap-motion0"] [data-testid="capture-item"]');
+          if ((await inbox.locator(inboxBody).textContent())?.trim() !== "动效采样收集 0") await first.click();
+          await expect(inbox.locator(inboxBody)).toHaveText("动效采样收集 0");
+        } else if ((await inbox.getAttribute("data-detail")) === "open") await inbox.getByTestId("inbox-pane-back").click();
       },
       run: async () => {
         const steps: MotionSample[] = [];
@@ -276,7 +291,8 @@ function summarizeMotion(trials: MotionSample[][], longTasks: Awaited<ReturnType
     frameCount: frames.length,
     slowFrameCount: slow,
     slowFramesPct: (100 * slow) / frames.length,
-    longTaskCount: samples.flat().reduce((total, step) => total + step.longTasks.length, 0),
+    longTaskCount: samples.flat().reduce((total, step) => total + step.longTasks.filter(({ cause }) => cause !== "gc").length, 0),
+    gcLongTaskCount: samples.flat().reduce((total, step) => total + step.longTasks.filter(({ cause }) => cause === "gc").length, 0),
     samples,
   };
 }
@@ -294,7 +310,7 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
     method: {
       firstFeedback: "可信 pointerdown 到旅程首步指定可见反馈的首个请求动画帧",
       frameWindow: "逐步记录输入至可见终态且相关动画停止，额外一帧确认终态",
-      longTasks: "Chromium trace 中渲染主线程在采样窗内重叠的 RunTask，因果归属可查同路径 trace",
+      longTasks: "Chromium trace 中渲染主线程在采样窗内重叠的 RunTask；其中 MajorGC/MinorGC 占时 ≥80% 的任务记为 gc，单列为 gcLongTaskCount，不计入动效自身长任务预算，因果归属可查同路径 trace",
     },
     runs,
   };
@@ -302,7 +318,15 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
   async function sampleHost(page: Page, journeys: MotionJourney[], info: (typeof runs)[number]) {
     runs.push(info);
     const prefix = `${info.fixture}-${info.host}`;
-    await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "light" });
+    await page.emulateMedia({ colorScheme: "light" });
+    const setSystemMotion = async (prefersReducedMotion: boolean) => {
+      await page.emulateMedia({ reducedMotion: prefersReducedMotion ? "reduce" : "no-preference" });
+      await expect.poll(() => motionEnvironment(page)).toMatchObject({ prefersReducedMotion, effectiveMotion: prefersReducedMotion ? "reduced" : "full" });
+    };
+    // Start from a real media-query change on hosts with either system preference.
+    const initial = await motionEnvironment(page);
+    await setSystemMotion(!initial.prefersReducedMotion);
+    if (!initial.prefersReducedMotion) await setSystemMotion(false);
     await page.bringToFront();
     const warmTrace = path.join(motionOutput, `${prefix}-warmup.trace.json`);
     await traceMotion(page, warmTrace, true, async () => {
@@ -323,7 +347,7 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
       const summary = summarizeMotion(trials, longTasks);
       const normalTerminal = await journey.terminal();
 
-      await page.emulateMedia({ reducedMotion: "reduce" });
+      await setSystemMotion(true);
       await journey.setup();
       const reducedSteps = await journey.run();
       const reduced = { environment: await motionEnvironment(page), terminal: await journey.terminal(), steps: reducedSteps };
@@ -332,7 +356,7 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
       const screenshot = path.join(motionOutput, `${prefix}-${journey.name}-reduced.png`);
       await page.screenshot({ path: screenshot });
       info.journeys.push({ name: journey.name, references: journey.references, environment, trace, warmTrace, ...summary, normalTerminal, reduced: { ...reduced, screenshot } });
-      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await setSystemMotion(false);
 
       const label = `${prefix}/${journey.name}`;
       expect.soft(summary.firstFeedbackP95Ms, `${label} 首次反馈 P95`).toBeLessThanOrEqual(motionBudgets.firstFeedbackP95Ms);

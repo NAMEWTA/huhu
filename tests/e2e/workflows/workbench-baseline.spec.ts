@@ -1,4 +1,4 @@
-import { dateSegment, expectDate, fillDate } from "../helpers/date-fields.js";
+import { calendarTrigger, dateSegment, expectDate, fillDate } from "../helpers/date-fields.js";
 import { chromium, expect, test, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -11,6 +11,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { fragmentHerdrEvents } from "../helpers/herdr-fragment-proxy.js";
 import type { DashboardView } from "../../../packages/contracts/src/home.js";
+import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 
 const artifacts = process.env["HUHU_U0_DESKTOP_APP"] ?? root;
 const size = { width: 1000, height: 720 };
@@ -219,26 +220,24 @@ test("U0 快速捕获对话框的 slash 命中与层次", async ({ browserName }
   void browserName;
   await runOnHosts(info, async (page, name) => {
     await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
-    await page.getByRole("button", { name: "快速捕获", exact: true }).click();
+    await page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "快速捕获" });
     const editor = dialog.locator(".ProseMirror");
     await editor.click();
     await page.keyboard.type("/");
-    const option = page.locator("[data-slash-command]").first();
-    const observation = await option
-      .evaluate(
-        (element) => {
-          const dialog = document.querySelector("dialog[open]");
-          const bounds = element.getBoundingClientRect();
-          const top = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-          return { modal: dialog?.matches(":modal"), menuInModal: dialog?.contains(element), optionHit: element.contains(top), bounds: bounds.toJSON() };
-        },
-        undefined,
-        { timeout: 6_000 },
-      )
-      .catch(() => ({ optionRendered: false }));
+    const option = dialog.locator('[data-slash-command="heading2"]');
+    await expect(option).toBeVisible();
+    await option.click({ trial: true });
+    const observation = await option.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const top = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      return { modal: !!element.closest("dialog:modal"), optionHit: element.contains(top), bounds: bounds.toJSON() };
+    });
+    expect(observation).toMatchObject({ modal: true, optionHit: true });
     await screenshot(info, page, `${name}-10-slash`);
     await page.keyboard.press("Escape");
+    await expect(option).toBeHidden();
+    await expect(dialog).toBeVisible();
     const afterEsc = await dialog.isVisible();
     await info.attach(`${name}-slash`, { body: JSON.stringify({ ...observation, dialogAfterEsc: afterEsc }), contentType: "application/json" });
   });
@@ -247,6 +246,7 @@ test("U0 快速捕获对话框的 slash 命中与层次", async ({ browserName }
 test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单行为", async ({ browserName }, info) => {
   void browserName;
   await runOnHosts(info, async (page, name) => {
+    page.setDefaultTimeout(10_000);
     const settings = page.getByRole("button", { name: "设置", exact: true }).first();
     await settings.click();
     await page.getByTestId("settings-nav-appearance").click();
@@ -255,7 +255,7 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
 
     await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
-    const capture = page.getByRole("button", { name: "快速捕获", exact: true });
+    const capture = page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true });
     await capture.click();
     const inbox = page.getByRole("dialog", { name: "快速捕获" });
     const editor = inbox.locator(".ProseMirror");
@@ -286,15 +286,20 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     await taskNew.click();
     const task = page.getByTestId("task-editor");
     await expect(task).toBeVisible();
-    await expect(dateSegment(page.getByTestId("task-due"), "year")).toHaveAttribute("data-placeholder", "true");
+    const due = task.getByTestId("task-due");
+    await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
     const folder = task.getByTestId("task-folder");
     await expect(folder.getByRole("option")).toHaveCount(15);
     await folder.selectOption({ label: "UX12 分类14" });
+    const folderId = await folder.inputValue();
+    expect(folderId).not.toBe("");
 
-    const dateButton = task.getByRole("button", { name: "选择截止日期" });
-    await dateButton.click();
-    let calendar = task.getByRole("dialog", { name: "选择截止日期" });
-    await expect(calendar.getByRole("columnheader").first()).toHaveText(/一/);
+    const dateButton = calendarTrigger(due);
+    await expect(dateButton).toHaveAccessibleName("选择截止日期");
+    await dateButton.press("Enter");
+    let calendar = task.getByRole("dialog", { name: "选择截止日期", exact: true });
+    // React Aria keeps weekday headers visual and includes their names in the date cells.
+    await expect(calendar.getByRole("grid").locator("thead th").first()).toHaveText(/一/);
     expect(
       await calendar.evaluate((element) => {
         const probe = document.createElement("span");
@@ -308,8 +313,8 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     await page.keyboard.press("Escape");
     await expect(calendar).toBeHidden();
     await expect(dateButton).toBeFocused();
+    await expect(task).toBeVisible();
     await page.keyboard.press("Escape");
-    await task.getByRole("button", { name: "放弃修改", exact: true }).click();
     await expect(task).toBeHidden();
     await expect(taskNew).toBeFocused();
 
@@ -318,36 +323,50 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
       document.documentElement.lang = "en-US";
     });
     await taskNew.click();
-    await expectNarrowForm(task, `${name} 任务`);
+    await expect(folder).toHaveValue(folderId);
+    const titleField = task.getByLabel("任务名称");
+    const bodyField = task.getByTestId("task-body");
+    await task.evaluate((element) => {
+      element.style.inlineSize = "460px";
+    });
+    await expect(task.locator(".hu-form-aside")).toHaveCount(0);
+    await expect
+      .poll(
+        async () => {
+          const [form, first, date, text] = await Promise.all([task.locator(".hu-form-columns").boundingBox(), titleField.boundingBox(), due.boundingBox(), bodyField.boundingBox()]);
+          return !!form && form.width <= 460 && !!first && !!date && !!text && first.y + first.height <= date.y && date.y + date.height <= text.y && Math.abs(first.x - date.x) < 1 && Math.abs(date.x - text.x) < 1;
+        },
+        { message: `${name} 任务名称、截止日期和正文在窄表单中自上而下排列` },
+      )
+      .toBe(true);
     const title = `${"包含较长名称且同时保留正文和截止日期的任务".repeat(3)} ${name}`;
-    await task.getByLabel("任务名称").fill(title);
-    await task.getByTestId("task-body").locator(".ProseMirror").fill("正文仍然可编辑");
-    const englishDateButton = task.getByRole("button", { name: "Choose 截止日期" });
-    await englishDateButton.click();
-    calendar = task.getByRole("dialog", { name: "Choose 截止日期" });
-    await expect(calendar.getByRole("columnheader").first()).toHaveText(/Sun/);
+    await titleField.fill(title);
+    await bodyField.locator(".ProseMirror").fill("正文仍然可编辑");
+    await expect(dateButton).toHaveAccessibleName("Choose 截止日期");
+    await dateButton.press("Enter");
+    calendar = task.getByRole("dialog", { name: "Choose 截止日期", exact: true });
+    await expect(calendar.getByRole("grid").locator("thead th").first()).toHaveText("Sun");
     await page.keyboard.press("Escape");
-    await expect(englishDateButton).toBeFocused();
-    const due = task.getByTestId("task-due");
+    await expect(dateButton).toBeFocused();
     await fillDate(due, "2028-02-29");
     await expectDate(due, "2028-02-29");
-    await englishDateButton.click();
+    await dateButton.press("Enter");
     await expect(calendar.getByRole("gridcell", { selected: true })).toContainText("29");
     await page.keyboard.press("Escape");
     await expectDate(due, "2028-02-29");
-    await expect(englishDateButton).toBeFocused();
-    await englishDateButton.click();
+    await expect(dateButton).toBeFocused();
+    await dateButton.press("Enter");
     await calendar.getByRole("button", { name: "Clear", exact: true }).click();
     await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
-    await expect(englishDateButton).toBeFocused();
+    await expect(dateButton).toBeFocused();
     await fillDate(due, "2028-02-29");
     await task.getByRole("button", { name: "Clear 截止日期" }).click();
     await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
     await expect(dateSegment(due, "month")).toBeFocused();
     await task.getByTestId("task-save").click();
     await expect(task).toBeHidden();
-    const tasks = await call<{ title: string; due: string | null }[]>(page, "tasks.list", { category: "all" });
-    expect(tasks.find((row) => row.title === title)).toMatchObject({ due: null });
+    const tasks = await call<{ title: string; due: string | null; body: string; folderId: string | null }[]>(page, "tasks.list", { category: "all" });
+    expect(tasks.find((row) => row.title === title)).toMatchObject({ due: null, folderId, body: expect.stringContaining("正文仍然可编辑") });
     await page.evaluate(() => {
       document.documentElement.lang = "zh-CN";
     });
@@ -439,6 +458,7 @@ test("UX16 Safe 三栏按账号取用明文，窄窗逐级返回并清理", asyn
   const accountSecret = "UX16 synthetic second password";
   type Session = { instanceId: string; generation: number; locked: boolean };
   await runOnHosts(info, async (page, name) => {
+    page.setDefaultTimeout(10_000);
     if (name === "electron") {
       const initial = await call<Session>(page, "safe.status", {});
       await call(page, "safe.setup", { password, session: { instanceId: initial.instanceId, generation: initial.generation } });
@@ -464,8 +484,12 @@ test("UX16 Safe 三栏按账号取用明文，窄窗逐级返回并清理", asyn
       await page.getByRole("button", { name: "解锁保险箱" }).click();
     }
     const grid = page.getByTestId("safe-unlocked");
+    const entriesPane = grid.getByTestId("safe-pane");
+    const accountPane = grid.getByTestId("safe-account-pane");
     const entry = grid.getByTestId("safe-item").filter({ hasText: "UX16 三账号站点" });
     const summary = grid.getByTestId("safe-accounts");
+    const backToEntries = entriesPane.getByRole("button", { name: "返回条目", exact: true });
+    const backToAccounts = accountPane.getByRole("button", { name: "返回账号", exact: true });
     const accountRows = summary.getByTestId("safe-account-row");
     const second = accountRows.filter({ hasText: "账号乙" });
     const detail = grid.getByTestId("safe-account-detail");
@@ -477,11 +501,19 @@ test("UX16 Safe 三栏按账号取用明文，窄窗逐级返回并清理", asyn
       if (body?.capability === "safe.accounts.reveal") reveals.push(body.input.accountId);
     });
     await entry.click();
-    await expect.poll(() => grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(3);
+    await expect(entriesPane).toHaveAttribute("data-layout", "split");
+    await expect(accountPane).toHaveAttribute("data-layout", "split");
     await expect(accountRows).toHaveCount(3);
     await expect(entry).toBeVisible();
     await expect(summary).toBeVisible();
     await expect(detail).toBeVisible();
+    const entries = grid.getByRole("region", { name: "个人条目", exact: true });
+    await expect
+      .poll(async () => {
+        const [left, middle, right] = await Promise.all([entries.boundingBox(), summary.boundingBox(), detail.boundingBox()]);
+        return !!left && !!middle && !!right && left.x + left.width <= middle.x && middle.x + middle.width <= right.x;
+      })
+      .toBe(true);
     await second.press("Enter");
     await expect(detail.getByRole("heading", { name: "账号乙", exact: true })).toBeFocused();
     await expect(detail).toContainText("ux16-second@example.test");
@@ -492,12 +524,19 @@ test("UX16 Safe 三栏按账号取用明文，窄窗逐级返回并清理", asyn
     expect(reveals).toEqual([await second.getAttribute("data-account-id")]);
 
     await page.setViewportSize({ width: 490, height: 830 });
-    await expect(summary).toBeHidden();
-    await detail.getByRole("button", { name: "返回账号" }).click();
+    await expect(entriesPane).toHaveAttribute("data-layout", "stack");
+    await expect(accountPane).toHaveAttribute("data-layout", "stack");
+    await expect(accountPane.getByRole("region", { name: "条目和账号", exact: true })).toHaveCount(0);
+    await backToAccounts.click();
     await expect(second).toBeFocused();
+    await expect(grid).not.toContainText(accountSecret);
     await expect(detail).toBeHidden();
+    await second.click();
     await expect(secret).toHaveText("••••••••");
-    await summary.getByRole("button", { name: "返回条目" }).click();
+    expect(reveals).toHaveLength(1);
+    await backToAccounts.click();
+    await expect(second).toBeFocused();
+    await backToEntries.click();
     await expect(entry).toBeFocused();
     await entry.click();
     await expect(second).toHaveAttribute("aria-pressed", "true");
@@ -513,7 +552,7 @@ test("UX16 Safe 三栏按账号取用明文，窄窗逐级返回并清理", asyn
     await detail.getByRole("button", { name: "删除账号", exact: true }).click();
     await page.getByTestId("safe-remove-confirmation").getByRole("button", { name: "确认删除账号" }).click();
     await expect(accountRows).toHaveCount(3);
-    await summary.getByRole("button", { name: "返回条目" }).click();
+    await backToEntries.click();
     await grid.getByTestId("safe-item").filter({ hasText: "UX16 另一个站点" }).click();
     await accountRows.filter({ hasText: "另一个站点的账号" }).click();
     await expect(detail.getByRole("heading", { name: "另一个站点的账号" })).toBeVisible();
@@ -613,15 +652,17 @@ test("UX18 看板相邻卡片拖缩与键盘调整，保存重开和取消保留
       const stride = await board.locator(".hu-dashboard-grid").evaluate((grid) => (grid.getBoundingClientRect().width + 12) / 6);
       const x = bounds.x + bounds.width / 2;
       const y = bounds.y + bounds.height / 2;
+      const preview = board.locator(".hu-dashboard-drop-preview");
       await page.mouse.move(x, y);
       await page.mouse.down();
       try {
         await page.mouse.move(x + stride * cells, y, { steps: 8 });
-        await expect(board.locator(".hu-dashboard-drop-preview, .placeholder-resizing")).toBeVisible();
+        await expect(preview).toBeVisible();
       } finally {
         await page.mouse.up();
       }
-      await expect(board.locator(".hu-dashboard-drop-preview, .placeholder-resizing")).toBeHidden();
+      await expect(preview).toBeHidden();
+      await expect(board.locator(".placeholder-resizing")).toBeHidden();
     };
     try {
       expect(initial.layout).toEqual(expect.arrayContaining([expect.objectContaining({ instanceId: "default-notes", x: 3, y: 1, w: 3 }), expect.objectContaining({ instanceId: "default-tasks", x: 0, y: 1, h: 3 })]));
@@ -770,7 +811,7 @@ test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢�
     await expect(opener).toBeFocused();
 
     await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
-    await page.getByRole("button", { name: "快速捕获", exact: true }).click();
+    await page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true }).click();
     const outer = page.getByRole("dialog", { name: "快速捕获" });
     const title = outer.getByRole("textbox", { name: "标题" });
     await expect(title).toBeFocused();
@@ -800,6 +841,10 @@ async function showAgent(page: Page) {
   await expect(page.getByTestId("homecli-module")).toBeVisible();
 }
 
+function newTerminalButton(page: Page) {
+  return page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true });
+}
+
 async function launchWorkspacePane(page: Page, launch: Locator) {
   const [response] = await Promise.all([
     page.waitForResponse((response) => {
@@ -808,19 +853,22 @@ async function launchWorkspacePane(page: Page, launch: Locator) {
     }),
     launch.click(),
   ]);
-  const result = (await response.json()) as { ok: boolean; data?: { sessionId: string; placement: { leaf: string } } };
-  expect(result).toMatchObject({ ok: true, data: { sessionId: expect.any(String), placement: { leaf: expect.any(String) } } });
+  const result = (await response.json()) as { ok: boolean; error?: { code: string; message: string }; data?: { sessionId: string; placement: { leaf: string } } };
+  expect(result, result.error ? `${result.error.code}: ${result.error.message}` : "启动应返回已放置的会话").toMatchObject({
+    ok: true,
+    data: { sessionId: expect.any(String), placement: { leaf: expect.any(String) } },
+  });
   const { sessionId, placement } = result.data!;
   const pane = page.getByTestId("workspace-pane").and(page.locator(`[data-pane-id="${placement.leaf}"][data-session-id="${sessionId}"]`));
   await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
   return pane;
 }
 
-async function lastRow(terminal: Locator, marker = "U0-LAST-ROW", anchored = false) {
-  // Anchored markers must start the row, so the echoed command line that names the marker cannot match first.
+async function lastRow(terminal: Locator, marker: string) {
+  // The marker starts the row, so the echoed command line cannot match first.
   const line = terminal
     .locator(".xterm-rows > div")
-    .filter({ hasText: anchored ? new RegExp(`^\\s*${marker}`, "u") : marker })
+    .filter({ hasText: new RegExp(`^\\s*${marker}`, "u") })
     .last();
   await expect(line).toContainText(marker, { timeout: 15_000 });
   return line.evaluate((element) => {
@@ -833,7 +881,15 @@ async function lastRow(terminal: Locator, marker = "U0-LAST-ROW", anchored = fal
       const bottom = ancestor.getBoundingClientRect().bottom;
       if (overflow !== "visible" && bottom < row.bottom - 1) clippingAncestors.push({ className: ancestor.className, overflow, bottom });
     }
-    return { row: row.toJSON(), screen: screen.toJSON(), clippingAncestors, hitClass: hit?.className, hitInTerminal: !!hit?.closest(".xterm-screen"), rows: element.parentElement?.children.length };
+    return {
+      row: row.toJSON(),
+      screen: screen.toJSON(),
+      viewport: element.closest(".hu-terminal-wrap")?.getBoundingClientRect().toJSON(),
+      clippingAncestors,
+      hitClass: hit?.className,
+      hitInTerminal: !!hit?.closest(".xterm-screen"),
+      rows: element.parentElement?.children.length,
+    };
   });
 }
 
@@ -847,7 +903,7 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
       info,
       async (page, host) => {
         await showAgent(page);
-        await page.getByRole("button", { name: "新终端", exact: true }).click();
+        await newTerminalButton(page).click();
         const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
         const id = (await pane.getAttribute("data-session-id"))!;
         const label = `工作区 ${bytes.toString("utf8")} ${host}`;
@@ -892,36 +948,41 @@ test("U0 真实 PTY 分栏拖动后的末行与光标", async ({ browserName }, 
   await runOnHosts(
     info,
     async (page, name, vault) => {
-      if (name === "web") await page.reload();
+      if (name === "web") await page.setViewportSize({ width: 800, height: 700 });
       await showAgent(page);
-      const affected = page.getByTestId("terminal-view").first();
-      if (name === "electron") {
-        await page.getByTestId("workspace-pane-launch").click();
-        await page.getByTestId("launch-shell").click();
-        await expect(affected).toHaveAttribute("data-state", "open");
-        await page.getByTestId("workspace-split-down").first().click();
-        await page.getByTestId("launch-shell").click();
-        await expect(page.getByTestId("terminal-view")).toHaveCount(2);
-        const handle = page.getByRole("separator", { name: "上下分栏高度" });
-        const bounds = (await handle.boundingBox())!;
-        const before = await handle.getAttribute("aria-valuenow");
-        await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-        await page.mouse.down();
-        await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 + 40, { steps: 7 });
-        await page.mouse.up();
-        await expect(handle).not.toHaveAttribute("aria-valuenow", before!);
-        await affected.locator(".xterm-helper-textarea").focus();
-        await page.keyboard.type("sh .u0-terminal.sh");
-        await page.keyboard.press("Enter");
-      }
-      const observation = await lastRow(affected);
+      await newTerminalButton(page).click();
+      const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
+      const affected = pane.getByTestId("terminal-view");
+      await pane.getByTestId("workspace-split-down").click();
+      await launchWorkspacePane(page, page.getByTestId("launch-shell"));
+      await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveCount(2);
+      const handle = page.getByRole("separator", { name: "上下分栏高度" });
+      await expect.poll(() => handle.evaluate((element) => Number(element.getAttribute("aria-valuemax")) - Number(element.getAttribute("aria-valuemin")))).toBeGreaterThan(0);
+      const bounds = (await handle.boundingBox())!;
+      const before = await handle.getAttribute("aria-valuenow");
+      await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 + 40, { steps: 7 });
+      await page.mouse.up();
+      await expect(handle).not.toHaveAttribute("aria-valuenow", before!);
+      await affected.locator(".xterm-helper-textarea").focus();
+      await expect(affected.getByTestId("terminal-observer")).toHaveCount(0);
+      const sample = `.u0-pty-size-${name}`;
+      await page.keyboard.type(`sh .u0-terminal.sh ${sample}`);
+      await page.keyboard.press("Enter");
+      const observation = await lastRow(affected, "U0-LAST-ROW");
+      expect(observation.hitInTerminal).toBe(true);
+      expect(observation.clippingAncestors).toEqual([]);
+      const rows = affected.locator(".xterm-rows > div");
+      await expect(rows.last()).toContainText("U0-LAST-ROW");
+      await expect(rows.last().locator(".xterm-cursor")).toBeVisible();
       await screenshot(info, page, `${name}-12-terminal`);
-      await info.attach(`${name}-terminal`, { body: JSON.stringify({ ...observation, ptySize: readFileSync(path.join(vault, ".u0-pty-size"), "utf8").trim() }), contentType: "application/json" });
+      await info.attach(`${name}-terminal`, { body: JSON.stringify({ ...observation, ptySize: readFileSync(path.join(vault, sample), "utf8").trim() }), contentType: "application/json" });
     },
     (vault) =>
       writeFileSync(
         path.join(vault, ".u0-terminal.sh"),
-        "stty size > .u0-pty-size\nread rows cols < .u0-pty-size\nprintf '\\033[2J\\033[H'\nfor i in 1 2 3 4 5 6 7 8 9; do printf 'PTY sample %s\\r\\n' \"$i\"; done\nprintf '\\033[%s;1H%s%s' \"$rows\" 'U0-LAST-' 'ROW'\nread answer\n",
+        "stty size > \"$1\"\nread rows cols < \"$1\"\nprintf '\\033[2J\\033[H'\nfor i in 1 2 3 4 5 6 7 8 9; do printf 'PTY sample %s\\r\\n' \"$i\"; done\nprintf '\\033[%s;1H%s%s' \"$rows\" 'U0-LAST-' 'ROW'\nread answer\n",
       ),
     { width: 1160, height: 960 },
   );
@@ -972,7 +1033,7 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
       await showAgent(page);
       const history = page.getByRole("complementary", { name: "会话历史", exact: true });
       if (await history.isVisible()) await history.getByRole("button", { name: "关闭 会话历史" }).click();
-      await page.getByRole("button", { name: "新终端", exact: true }).click();
+      await newTerminalButton(page).click();
       const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
       const terminal = pane.getByTestId("terminal-view");
       await expect(terminal.getByTestId("terminal-observer")).toHaveCount(0);
@@ -983,7 +1044,8 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
       const verify = (step: string) =>
         test.step(`${name}: ${step}`, async () => {
           const marker = `UX08-${step}`;
-          const output = path.join(vault, `.${marker}`);
+          const sample = `.${name}-${marker}`;
+          const output = path.join(vault, sample);
           const input = terminal.locator(".xterm-helper-textarea");
           let expected: Grid | undefined;
           let pty: number[] | undefined;
@@ -1004,9 +1066,9 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
                 { message: `${name} ${step}: xterm must settle on the controlling connection` },
               )
               .toMatchObject({ rows: expect.any(Number), cols: expect.any(Number) });
-            await page.keyboard.type(`sh .ux08-terminal.sh ${marker} ${expected!.rows} ${expected!.cols}`);
+            await page.keyboard.type(`sh .ux08-terminal.sh ${marker} ${expected!.rows} ${expected!.cols} ${sample}`);
             await page.keyboard.press("Enter");
-            observation = await lastRow(terminal, marker, true);
+            observation = await lastRow(terminal, marker);
             await expect.poll(() => existsSync(output) && readFileSync(output, "utf8").trim().length > 0, { message: `${name} ${step}: stty sample written` }).toBe(true);
             pty = readFileSync(output, "utf8").trim().split(/\s+/u).map(Number);
             expect(grid(), `${name} ${step}: grid changed during PTY sampling`).toEqual(expected);
@@ -1037,13 +1099,20 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
       const initial = await verify("initial");
       await pane.getByTestId("workspace-split-down").click();
       const sibling = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
-      await expect(page.getByTestId("terminal-view")).toHaveCount(2);
+      await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveCount(2);
       await expect.poll(() => grid()?.rows ?? Infinity).toBeLessThan(initial.rows);
       await verify("split");
       for (const direction of ["left", "right", "up", "down"] as const) {
         const before = grid()!;
-        await sibling.getByTestId("workspace-pane-move").click();
-        await pane.getByTestId(`workspace-split-${direction}`).click();
+        const actions = page.getByRole("dialog", { name: "分栏更多操作" });
+        await sibling.getByRole("button", { name: "分栏更多操作" }).click();
+        await actions.getByTestId("workspace-pane-move").click();
+        if (direction === "left" || direction === "up") {
+          await pane.getByRole("button", { name: "分栏更多操作" }).click();
+          await actions.getByTestId(`workspace-split-${direction}`).click();
+        } else {
+          await pane.getByTestId(`workspace-split-${direction}`).click();
+        }
         const horizontal = direction === "left" || direction === "right";
         const preceding = direction === "left" || direction === "up";
         await expect
@@ -1127,12 +1196,12 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
         `
 set -eu
 for attempt in $(seq 1 100); do
-  stty size > ".$1"
-  read -r rows cols < ".$1"
+  stty size > "$4"
+  read -r rows cols < "$4"
   [ "$rows" = "$2" ] && [ "$cols" = "$3" ] && break
   sleep .03
 done
-read -r rows cols < ".$1"
+read -r rows cols < "$4"
 printf '\\033[?1049h\\033[2J\\033[H'
 i=0
 while [ "$i" -lt "$((rows * 3))" ]; do
@@ -1156,62 +1225,86 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
   await runOnHosts(
     info,
     async (page, name, vault) => {
+      page.setDefaultTimeout(10_000);
       if (name === "web") await page.reload();
       await showAgent(page);
       const panes = page.getByTestId("workspace-pane");
       const top = page.getByTestId("homecli-workspace-tabstrip");
       const items = top.getByRole("tab");
+      const spaces = page.getByRole("region", { name: "Spaces", exact: true }).getByRole("region", { name: "本机", exact: true });
+      const agents = page.getByRole("region", { name: "Agents", exact: true });
       if (name === "electron") {
-        const start = async (count: number) => {
-          await page
-            .getByTestId(count === 1 ? "workspace-pane-launch" : "workspace-split-down")
-            .first()
-            .click();
-          await page.getByTestId("launch-shell").click();
-          await expect(panes.getByTestId("terminal-view")).toHaveCount(count);
+        const start = async () => {
+          await newTerminalButton(page).click();
+          const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
+          await expect(panes.getByTestId("terminal-view")).toHaveCount(1);
+          await pane.getByTestId("workspace-split-down").click();
+          await launchWorkspacePane(page, page.getByTestId("launch-shell"));
+          await expect(panes.getByTestId("terminal-view")).toHaveCount(2);
         };
-        await start(1);
-        await start(2);
-        await page.getByTestId("space-new").click();
-        await page.getByLabel("Space 名称").fill(otherName);
-        await page.getByLabel("工作目录", { exact: true }).fill(path.join(vault, "ux09-other"));
-        await page.getByTestId("space-save").click();
-        await expect(page.getByTestId("homecli-space-item").filter({ hasText: otherName })).toHaveAttribute("aria-pressed", "true");
-        await start(1);
-        await start(2);
+        await start();
+        await spaces.getByRole("button", { name: "在 本机 新建 Space", exact: true }).click();
+        const form = page.getByTestId("space-dialog");
+        await form.getByLabel("Space 名称").fill(otherName);
+        await form.getByLabel("工作目录", { exact: true }).fill(path.join(vault, "ux09-other"));
+        await form.getByTestId("space-save").click();
+        await expect(form).toBeHidden();
+        await expect(spaces.getByTestId("homecli-space-item").filter({ hasText: otherName })).toHaveAttribute("aria-pressed", "true");
+        await start();
       }
       type Entry = { id: string; spaceId: string; terminalId: string | null };
       const list = () => call<Entry[]>(page, "homecli.sessions.list", {});
-      await expect(top).toHaveCount(1);
-      await expect(items).toHaveCount(1);
+      const readLayout = async (spaceId: string) => (await call<WorkspaceView>(page, "homecli.layout.local.get", { spaceId })).layout;
+      await expect.poll(async () => (await list()).length).toBe(4);
       const before = await list();
-      expect(new Set(before.map(({ spaceId }) => spaceId)).size).toBe(2);
-      const left = before[0]!;
-      const right = before.find(({ spaceId }) => spaceId !== left.spaceId)!;
+      const spaceIds = [...new Set(before.map(({ spaceId }) => spaceId))];
+      expect(spaceIds).toHaveLength(2);
+      const groups = await Promise.all(
+        spaceIds.map(async (spaceId) => {
+          const sessions = before.filter((entry) => entry.spaceId === spaceId);
+          expect(sessions).toHaveLength(2);
+          for (const session of sessions) expect(session.terminalId).toEqual(expect.any(String));
+          const layout = await readLayout(spaceId);
+          expect(layout.tabs).toHaveLength(1);
+          return { spaceId, sessions, layout, tab: layout.tabs[0]!.id };
+        }),
+      );
+      expect(new Set(groups.map(({ tab }) => tab)).size).toBe(2);
       const bySession = (id: string) => page.locator(`[data-session-id="${id}"]`);
-      const verify = async (entry: Entry) => {
-        const treeItem = page.getByTestId("space-session").and(bySession(entry.id));
-        await treeItem.click();
-        await expect(treeItem).toHaveAttribute("aria-current", "true");
-        const currentTab = items.and(page.locator('[aria-selected="true"]'));
-        await expect(currentTab.locator("img")).toHaveAttribute("src", (await treeItem.locator("img").getAttribute("src"))!);
-        await expect(panes.and(bySession(entry.id))).toHaveAttribute("data-active", "true");
-        await expect(panes.and(bySession(entry.id)).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+      const verify = async ({ spaceId, sessions, tab }: (typeof groups)[number]) => {
+        // The invited Web page lists the Agents of its current Space.
+        const space = spaces.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`));
+        await space.click();
+        await expect(space).toHaveAttribute("aria-pressed", "true");
+        await expect(items).toHaveCount(1);
+        await expect(items).toHaveAttribute("data-strip-tab", tab);
         await expect(panes).toHaveCount(2);
+        for (const { id } of sessions) {
+          const treeItem = agents.getByTestId("space-session").and(bySession(id));
+          const pane = panes.and(bySession(id));
+          await treeItem.click();
+          await expect(treeItem).toHaveAttribute("aria-current", "true");
+          await expect(items).toHaveAttribute("aria-selected", "true");
+          await expect(items.locator("img")).toHaveAttribute("src", (await treeItem.locator("img").getAttribute("src"))!);
+          await expect(pane).toHaveAttribute("data-active", "true");
+          await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+        }
       };
-      await verify(left);
-      await verify(right);
-      await verify(left);
-      await verify(right);
-      const toggle = page.getByRole("button", { name: `收起 ${otherName}`, exact: true });
-      await toggle.click();
-      await expect(page.getByRole("button", { name: `展开 ${otherName}`, exact: true })).toHaveAttribute("aria-expanded", "false");
+      for (const group of [...groups, ...groups]) await verify(group);
+      await spaces.getByRole("button", { name: "收起 本机", exact: true }).click();
+      await expect(spaces.getByRole("button", { name: "展开 本机", exact: true })).toHaveAttribute("aria-expanded", "false");
+      await expect(spaces.getByTestId("homecli-space-item")).toHaveCount(0);
       await expect(items).toHaveCount(1);
       await page.reload();
       await showAgent(page);
-      await verify(left);
-      await verify(right);
-      expect((await list()).map(({ id, spaceId, terminalId }) => ({ id, spaceId, terminalId }))).toEqual(before.map(({ id, spaceId, terminalId }) => ({ id, spaceId, terminalId })));
+      for (const group of groups) {
+        await verify(group);
+        expect(await readLayout(group.spaceId)).toEqual(group.layout);
+      }
+      const identity = ({ id, spaceId, terminalId }: Entry) => ({ id, spaceId, terminalId });
+      const after = (await list()).map(identity);
+      expect(after).toHaveLength(before.length);
+      expect(after).toEqual(expect.arrayContaining(before.map(identity)));
       await info.attach(`${name}-session-navigation`, { body: JSON.stringify(before), contentType: "application/json" });
     },
     (vault) => mkdirSync(path.join(vault, "ux09-other")),
@@ -1243,10 +1336,13 @@ while IFS= read -r line; do :; done
         const history = page.getByRole("complementary", { name: "会话历史", exact: true });
         if (await history.isVisible()) await history.getByRole("button", { name: "关闭 会话历史" }).click();
         await page.setViewportSize({ width: 690, height: 525 });
-        const trigger = page.getByRole("button", { name: "新终端", exact: true }).first();
+        const trigger = newTerminalButton(page);
+        await expect(trigger).toBeEnabled();
         await trigger.focus();
+        await expect(trigger).toBeFocused();
         await page.keyboard.press("Enter");
         const menu = page.getByRole("dialog", { name: "启动 Agent" });
+        await expect(menu).toBeVisible();
         const provider = menu.getByTestId("launch-agent").filter({ hasText: "Claude Code" });
         const setup = menu.getByTestId("launch-submenu");
         const search = setup.getByRole("searchbox", { name: "搜索模型" });

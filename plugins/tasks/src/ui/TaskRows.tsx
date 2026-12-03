@@ -1,7 +1,7 @@
 import type { TaskDispatchSummary, TaskDto, TaskReachableDependent, TaskStatus } from "@huhu/contracts";
 import { IconButton, SwipeActionRow } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { Bell, Bot, CalendarClock, Check, ChevronDown, ChevronRight, Clock, CornerDownRight, Folder, GitBranch } from "lucide-react";
+import { Bell, Bot, CalendarClock, Check, ChevronDown, ChevronRight, Clock, CornerDownRight, Folder, GitBranch, Plus, SquareCheck } from "lucide-react";
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { startTimeWaitingReason } from "../shared/task-board.js";
 import { formatInstant, readableReason, relativeDay } from "./format.js";
@@ -17,6 +17,7 @@ export interface RowContext {
   /** 完成写入进行中。 */
   pending(task: TaskDto): boolean;
   summary(task: TaskDto): TaskDispatchSummary | undefined;
+  taskById(id: string): TaskDto | undefined;
   /** 还有未完成的直接后续（行尾才有展开按钮）。 */
   hasFollowing(task: TaskDto): boolean;
   selectedId: string | null;
@@ -66,7 +67,7 @@ export function TaskCompletion({
   );
 }
 
-const DISPATCH_LABEL: Record<TaskDispatchSummary["state"], string> = { unsubmitted: "未派发", queued: "待派发", sending: "发送中", unknown: "待核实", dispatched: "已派发", not_delivered: "未送达" };
+export const TASK_DISPATCH_LABEL: Record<TaskDispatchSummary["state"], string> = { unsubmitted: "未派发", queued: "待派发", sending: "发送中", unknown: "待核实", dispatched: "已派发", not_delivered: "未送达" };
 
 function Piece({ icon: Icon, tone, children, title }: { icon: typeof Clock; tone?: "danger" | "warn" | "good" | undefined; children: ReactNode; title?: string | undefined }) {
   return (
@@ -86,7 +87,6 @@ function RowMeta({ task, ctx, showPath, showInherited, done }: { task: TaskDto; 
   const pendingStart = task.startAt && task.waitingReasons.includes(startTimeWaitingReason(task.startAt)) ? task.startAt : null;
   const path = task.folderPath.join(" / ") || t.folderRoot;
   const problem = task.folderProblem ?? task.dependencyProblems[0];
-  const blockers = agent && !done && task.dispatchBlockers.length > 0 ? task.dispatchBlockers.join("；") : undefined;
   return (
     <div className="tasks-row-meta">
       {showPath ? (
@@ -121,8 +121,8 @@ function RowMeta({ task, ctx, showPath, showInherited, done }: { task: TaskDto; 
         </Piece>
       ) : null}
       {agent ? (
-        <Piece icon={Bot} tone={summary?.state === "unknown" ? "warn" : undefined} title={blockers}>
-          <span data-testid="task-agent-mark">{summary ? DISPATCH_LABEL[summary.state] : t.agent}</span>
+        <Piece icon={Bot} tone={summary?.state === "unknown" ? "warn" : undefined}>
+          <span data-testid="task-agent-mark">{summary ? TASK_DISPATCH_LABEL[summary.state] : t.agent}</span>
           {summary?.occupiedByOtherInput ? <span>{t.priorInputBusy}</span> : null}
         </Piece>
       ) : null}
@@ -141,6 +141,7 @@ function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
   const [all, setAll] = useState(false);
   const rows = query.data?.dependents ?? [];
   const shown = all ? rows : rows.slice(0, 8);
+  const reachable = new Set(rows.map(({ id }) => id));
   if (query.isLoading)
     return (
       <p className="tasks-chain-note" role="status">
@@ -155,15 +156,27 @@ function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
     );
   return (
     <div className="tasks-chain" data-testid="task-chain">
-      {shown.map((next) => (
-        <div key={next.id} className={`tasks-chain-line${ctx.selectedId === next.id ? " selected" : ""}`}>
-          <button type="button" onClick={() => ctx.onOpenTask(next.id)}>
-            <CornerDownRight size={13} aria-hidden />
-            <span className="tasks-truncate">{next.title}</span>
-          </button>
-          <small className={next.unlocksOnCompletion ? "is-good" : undefined}>{readableReason(next.reasons[0] ?? t.waitingGeneric, ctx.zone)}</small>
-        </div>
-      ))}
+      {shown.map((next) => {
+        const related = ctx.taskById(next.id);
+        const outside = next.reasons.filter((reason) => {
+          const predecessor = /^另需前置「.*」\uFF08([^（）]+)\uFF09$/.exec(reason)?.[1];
+          return predecessor && !reachable.has(predecessor);
+        });
+        const startAt = related?.startAt;
+        const waitsForStart = startAt && next.reasons.includes(startTimeWaitingReason(startAt));
+        const status = next.unlocksOnCompletion ? "完成后可做" : outside.length ? `另需 ${outside.length} 项` : waitsForStart ? formatInstant(startAt, ctx.zone) : related?.due ? relativeDay(related.due, ctx.today) : t.waitingGeneric;
+        return (
+          <div key={next.id} className={`tasks-chain-line${ctx.selectedId === next.id ? " selected" : ""}`}>
+            <button type="button" onClick={() => ctx.onOpenTask(next.id)}>
+              <CornerDownRight size={13} aria-hidden />
+              <span className="tasks-truncate">{next.title}</span>
+            </button>
+            <small className={next.unlocksOnCompletion ? "is-good" : undefined} title={next.reasons.map((reason) => readableReason(reason, ctx.zone)).join("；") || undefined}>
+              {status}
+            </small>
+          </div>
+        );
+      })}
       {rows.length > shown.length ? (
         <button type="button" className="tasks-text-button" onClick={() => setAll(true)}>
           {t.moreFollowing(rows.length - shown.length)}
@@ -218,7 +231,10 @@ export function TaskRow({
       data-state={state}
     >
       {selection ? (
-        <input className="tasks-row-pick" type="checkbox" aria-label={`选择 ${task.title}`} checked={chosen} disabled={!canPick} onChange={() => selection.toggle(task)} />
+        <label className="tasks-row-pick">
+          <input type="checkbox" aria-label={`选择 ${task.title}`} checked={chosen} disabled={!canPick} onChange={() => selection.toggle(task)} />
+          {chosen ? <SquareCheck size={15} aria-hidden /> : <Plus size={15} aria-hidden />}
+        </label>
       ) : (
         <TaskCompletion task={task} status={status} previewing={previewing} pending={ctx.pending(task)} readOnly={readOnly} onStatus={ctx.onStatus} />
       )}
@@ -235,15 +251,20 @@ export function TaskRow({
           onClick={() => (selection ? selection.toggle(task) : ctx.onOpen(task))}
         >
           <span className="tasks-row-title">{task.title}</span>
+          {showChain && task.chainProgress ? (
+            <small className="tasks-chain-progress">
+              {task.chainProgress.depth}/{task.chainProgress.total}
+            </small>
+          ) : null}
           {attention > 0 ? <span className="tasks-attention">{t.attention(attention)}</span> : null}
         </button>
         <RowMeta task={task} ctx={ctx} showPath={!selection && showPath} showInherited={showChain} done={done} />
         {calendar ? <small className="tasks-row-note tasks-calendar-marks">{calendar}</small> : null}
         {task.recoveryProblem ? <small className="tasks-row-note">{task.recoveryProblem}</small> : null}
       </div>
-      {showChain && followingOpen ? (
+      {!selection && showChain && followingOpen ? (
         <IconButton
-          icon={expanded ? ChevronDown : ChevronRight}
+          icon={ChevronDown}
           size={15}
           className="tasks-chain-toggle"
           data-testid="task-chain-toggle"
@@ -259,6 +280,7 @@ export function TaskRow({
     <div className="tasks-row-wrap">
       <SwipeActionRow
         className="tasks-swipe"
+        data-chain={showChain && followingOpen ? "" : undefined}
         label={task.title}
         disabled={readOnly || Boolean(selection) || Boolean(task.recoveryProblem)}
         disabledReason={t.readOnlyReason}
@@ -269,7 +291,7 @@ export function TaskRow({
       >
         {row}
       </SwipeActionRow>
-      {showChain && followingOpen && expanded ? (
+      {!selection && showChain && followingOpen && expanded ? (
         <div id={chainId}>
           <ChainLines task={task} ctx={ctx} />
         </div>

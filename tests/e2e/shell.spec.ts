@@ -3490,7 +3490,7 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
 
     // 接下来显示可行动数；今日分组只包含有截止时间的任务。
     const active = page.locator('.tasks-views > [data-layer="active"]');
-    await expect(page.getByTestId("task-nav-next").locator("small")).toHaveText("2");
+    await expect(page.getByTestId("task-nav-next").locator(".tasks-count")).toHaveText("2");
     await expect(active.locator('[data-group="today"]').getByTestId("task-row")).toHaveCount(1);
 
     // 搜索标题、正文和分类路径。
@@ -3641,10 +3641,14 @@ test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部�
       win.setContentSize(480, 720);
     });
     await expect.poll(async () => (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!.width).toBeLessThanOrEqual(480);
-    const narrowField = (await panel.locator(".hu-palette-search").boundingBox())!;
-    const narrowBar = (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!;
-    expect(narrowField.x).toBeGreaterThanOrEqual(narrowBar.x);
-    expect(narrowField.x + narrowField.width).toBeLessThanOrEqual(narrowBar.x + narrowBar.width + 1);
+    // 输入框宽度在标题栏收缩后的下一次布局才跟上，按两者的最终几何判断。
+    await expect
+      .poll(async () => {
+        const field = (await panel.locator(".hu-palette-search").boundingBox())!;
+        const bar = (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!;
+        return field.x >= bar.x && field.x + field.width <= bar.x + bar.width + 1;
+      })
+      .toBe(true);
   } finally {
     await app.close();
     rmTree(vault);
@@ -3722,8 +3726,16 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    const readingTitle = "切回后继续阅读";
+    await call(page, "inbox.capture", { title: readingTitle, body: Array.from({ length: 48 }, (_, i) => `收件正文第 ${i + 1} 段。`).join("\n\n") });
+    await call(page, "inbox.capture", { title: "另一条收件记录", body: "用来区分默认详情与已选记录。" });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const surface = page.locator(".shell-page-surface");
+    const activePane = surface.locator(':scope > [data-layer="active"]');
+    const leavingPane = surface.locator(':scope > [data-layer="leaving"]');
+    const inboxPane = surface.locator(':scope > [data-pane="inbox"]');
+    const inboxTab = page.getByTestId("workbench-tabs").getByRole("tab", { name: /收件箱/ });
+    const notesTab = page.getByTestId("workbench-tabs").getByRole("tab", { name: /知识库/ });
     await recordMotion(page);
 
     // 04：每个图标的缩放中心都是它自己相对工作区的实际中心。
@@ -3739,30 +3751,36 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
       expect(x).toBeCloseTo(iconBox.x + iconBox.width / 2 - areaBox.x, 0);
       expect(y).toBeCloseTo(iconBox.y + iconBox.height / 2 - areaBox.y, 0);
       origins.push(zoom[0]!.origin);
-      await expect(surface.locator("[data-pane]")).toHaveCount(1);
+      await expect(leavingPane).toHaveCount(0);
+      await expect(activePane).toHaveCount(1);
+      await expect(activePane).toHaveAttribute("data-pane", name === "收件箱" ? "inbox" : "notes");
+      if (name === "知识库") {
+        await expect(inboxPane).toHaveAttribute("data-layer", "hidden");
+        await expect(inboxPane).toHaveAttribute("hidden", "");
+        await expect(inboxPane).toHaveAttribute("inert", "");
+      }
     }
     expect(new Set(origins).size).toBe(2);
 
     // 03：顶部标签是同级切换，新旧层同时 200ms，离场层创建时已 inert 且对读屏隐藏。
-    await page
-      .getByTestId("workbench-tabs")
-      .getByRole("tab", { name: /收件箱/ })
-      .click();
+    await inboxTab.click();
     const peer = await motionRecords(page);
     expect(peer.map((record) => [record.duration, record.easing])).toEqual([
       [200, "linear"],
       [200, "linear"],
     ]);
     expect(peer.find((record) => record.pane === "notes")).toMatchObject({ inert: true, hidden: "true" });
-    await expect(surface.locator("[data-pane]")).toHaveCount(1);
+    await expect(leavingPane).toHaveCount(0);
+    await expect(activePane).toHaveAttribute("data-pane", "inbox");
     await expect(page.getByTestId("window-titlebar")).toBeVisible();
 
-    // 连续快速切三次再返回：只保留最后一次意图，没有残留 inert，输入焦点可达。
+    // 连续快速切换后只有最后一次意图激活，活动 pane 可聚焦。
     await page.evaluate(() => {
       for (const name of ["知识库", "收件箱", "知识库", "收件箱"]) document.querySelector<HTMLElement>(`.shell-rail-item[aria-label="${name}"]`)!.click();
     });
-    await expect(surface.locator("[data-pane]")).toHaveCount(1, { timeout: 2_000 });
-    await expect(surface.locator("[inert]")).toHaveCount(0);
+    await expect(leavingPane).toHaveCount(0, { timeout: 2_000 });
+    await expect(activePane).toHaveAttribute("data-pane", "inbox");
+    await expect(surface.locator(':scope > [data-layer="active"][inert]')).toHaveCount(0);
     await expect(page.getByTestId("inbox-module")).toBeVisible();
     const focusable = surface.locator('[data-layer="active"] :is(button, input, textarea, a[href]):visible').first();
     await focusable.focus();
@@ -3771,13 +3789,48 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
     // 系统减少动效：不创建脚本动画，直达终态。
     await page.emulateMedia({ reducedMotion: "reduce" });
     await motionRecords(page);
-    await page
-      .getByTestId("workbench-tabs")
-      .getByRole("tab", { name: /知识库/ })
-      .click();
+    await notesTab.click();
     await page.locator('.shell-rail-item[aria-label="收件箱"]').click();
     expect(await motionRecords(page)).toEqual([]);
-    await expect(surface.locator("[data-pane]")).toHaveCount(1);
+    await expect(leavingPane).toHaveCount(0);
+    await expect(activePane).toHaveAttribute("data-pane", "inbox");
+
+    await test.step("窄栏收件箱切回保留原记录和滚动，Esc 只在活动时返回列表", async () => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await app.evaluate(({ BrowserWindow }) => {
+        const win = BrowserWindow.getAllWindows()[0]!;
+        win.setMinimumSize(760, 720);
+        win.setContentSize(760, 800);
+      });
+      const detail = inboxPane.getByTestId("inbox-pane");
+      await expect(detail).toHaveAttribute("data-layout", "stack");
+      await detail.getByTestId("capture-item").filter({ hasText: readingTitle }).click();
+      const heading = detail.getByRole("heading", { name: readingTitle, exact: true });
+      await expect(heading).toBeVisible();
+      const reader = detail.locator(".inbox-knowledge-inbox-main");
+      await expect.poll(() => reader.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(240);
+      const scrollTop = await reader.evaluate((element) => {
+        element.scrollTop = 240;
+        return element.scrollTop;
+      });
+      expect(scrollTop).toBeGreaterThan(0);
+
+      await notesTab.click();
+      await expect(leavingPane).toHaveCount(0);
+      await expect(activePane).toHaveAttribute("data-pane", "notes");
+      await expect(inboxPane).toHaveAttribute("hidden", "");
+      await expect(inboxPane).toHaveAttribute("inert", "");
+      await page.keyboard.press("Escape");
+
+      await inboxTab.click();
+      await expect(leavingPane).toHaveCount(0);
+      await expect(activePane).toHaveAttribute("data-pane", "inbox");
+      await expect(detail).toHaveAttribute("data-detail", "open");
+      await expect(heading).toBeVisible();
+      await expect.poll(() => reader.evaluate((element) => element.scrollTop)).toBe(scrollTop);
+      await page.keyboard.press("Escape");
+      await expect(detail).toHaveAttribute("data-detail", "closed");
+    });
   } finally {
     await app.close();
     rmTree(vault);

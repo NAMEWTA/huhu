@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { fontsCss, themesCss } from "../scripts/gen-themes.js";
-import { applyAppearance, normalizeAppearance, resolveMode } from "../src/theme.js";
+import { APPEARANCE_CHANGED, AppearanceController, applyAppearance, normalizeAppearance, resolveMode, resolveMotionPreference } from "../src/theme.js";
 import { contrast } from "../src/themes/color.js";
 import { THEMES, THEME_IDS, ThemeDefinition, modeVars, resolveTheme, themeToCss, validateThemes, type ModeName, type ThemeOverride } from "../src/themes/index.js";
 
@@ -141,8 +141,49 @@ describe("外观应用", () => {
     const attrs: Record<string, string> = {};
     const vars: Record<string, string> = {};
     const root = { dataset: attrs, style: { setProperty: (k: string, v: string) => (vars[k] = v) } } as unknown as HTMLElement;
-    applyAppearance(root, { theme: "apple", mode: "system", fontSize: 15, navWidth: 999, density: "compact" }, true);
-    expect(attrs).toMatchObject({ theme: "apple", mode: "dark", motion: "system", density: "compact" });
+    const appearance = normalizeAppearance({ theme: "apple", mode: "system", fontSize: 15, navWidth: 999, density: "compact" });
+    applyAppearance(root, appearance, true, resolveMotionPreference("system", false));
+    expect(attrs).toMatchObject({ theme: "apple", mode: "dark", motion: "full", motionPreference: "system", density: "compact" });
     expect(vars).toMatchObject({ "--font-size": "15px", "--sidebar-w": "220px" });
+  });
+
+  test("外观控制器即时同步系统减少动效、Vault 设置与 DOM", () => {
+    const attrs: Record<string, string> = {};
+    const root = { dataset: attrs, style: { setProperty() {} } } as unknown as HTMLElement;
+    const color = Object.assign(new EventTarget(), { matches: false });
+    const motion = Object.assign(new EventTarget(), { matches: false });
+    const events = new EventTarget();
+    const controller = new AppearanceController(root, {
+      matchMedia: (query) => (query === "(prefers-reduced-motion: reduce)" ? motion : color) as unknown as MediaQueryList,
+      dispatchEvent: events.dispatchEvent.bind(events),
+    });
+    const observations: (string | boolean)[][] = [];
+    events.addEventListener(APPEARANCE_CHANGED, () => observations.push([attrs["motion"]!, controller.getMotionPolicy().reduced]));
+
+    controller.set({ motion: "system" });
+    expect(attrs).toMatchObject({ motion: "full", motionPreference: "system" });
+    controller.set({ motion: "standard" });
+    expect(attrs).toMatchObject({ motion: "full", motionPreference: "standard" });
+    expect(controller.getMotionPolicy().preference).toBe("full");
+
+    motion.matches = true;
+    motion.dispatchEvent(new Event("change"));
+    expect(observations.at(-1)).toEqual(["reduced", true]);
+    for (const preference of ["system", "standard", "reduced"] as const) {
+      controller.set({ motion: preference });
+      expect(attrs).toMatchObject({ motion: "reduced", motionPreference: preference });
+      expect(observations.at(-1)).toEqual(["reduced", true]);
+    }
+
+    motion.matches = false;
+    motion.dispatchEvent(new Event("change"));
+    expect(observations.at(-1)).toEqual(["reduced", true]);
+    controller.set({ motion: "system" });
+    const policy = controller.getMotionPolicy();
+    color.matches = true;
+    color.dispatchEvent(new Event("change"));
+    expect(attrs).toMatchObject({ mode: "dark", motion: "full", motionPreference: "system" });
+    expect(observations.at(-1)).toEqual(["full", false]);
+    expect(controller.getMotionPolicy()).toBe(policy);
   });
 });

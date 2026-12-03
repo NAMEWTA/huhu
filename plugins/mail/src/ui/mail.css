@@ -21,14 +21,16 @@
     padding-block: var(--space-2);
   }
 
-  .hu-mail-account-columns,
-  .hu-mail-empty-columns {
+  .hu-mail-account-columns {
+    position: relative;
     display: grid;
     flex: 1;
     min-inline-size: 0;
     min-block-size: 0;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
+    border-block-start: 1px solid var(--line);
+    background: var(--panel);
   }
 
   /* 联系人栏和阅读栏沿用 mail 容器的 700px 断点，分栏时宽度仍可拖动。 */
@@ -74,12 +76,6 @@
 
   .hu-mail-reading-switch > .hu-crossfade-pane {
     flex-direction: column;
-    background: var(--panel);
-  }
-
-  .hu-mail-account-columns {
-    position: relative;
-    border-block-start: 1px solid var(--line);
     background: var(--panel);
   }
 
@@ -220,10 +216,6 @@
     padding: var(--space-4);
   }
 
-  .hu-mail-empty-divider {
-    display: none;
-  }
-
   .hu-mail-settings {
     display: grid;
     gap: 10px;
@@ -242,7 +234,6 @@
     cursor: pointer;
   }
 
-  .hu-mail-column-empty,
   .hu-mail-reading-empty {
     flex: 1;
     display: grid;
@@ -254,14 +245,61 @@
     text-align: center;
   }
 
-  .hu-mail-column-empty .hu-btn {
-    max-inline-size: 100%;
-    white-space: normal;
+  .hu-mail-no-accounts {
+    inline-size: min(100%, 968px);
+    margin-inline: auto;
+    padding-block: 22px;
+    padding-inline: clamp(12px, 3cqi, 24px);
+    overflow: auto;
   }
 
-  .hu-mail-account-empty {
-    padding: var(--space-3);
-    color: var(--muted);
+  .hu-mail-no-accounts > header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-block-end: 24px;
+  }
+
+  .hu-mail-no-accounts > header h2 {
+    font: var(--title-weight) 32px/1.3 var(--font-display);
+  }
+
+  .hu-mail-account-empty-card {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+
+  .hu-mail-account-empty-card > .hu-empty-state {
+    min-block-size: 0;
+    padding: 44px 16px;
+    gap: var(--space-2);
+  }
+
+  .hu-mail-account-empty-card .hu-empty-icon {
+    inline-size: 36px;
+    block-size: 36px;
+    margin: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .hu-mail-account-empty-card .hu-empty-icon svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+
+  .hu-mail-account-empty-card h3 {
+    font-size: calc(var(--fs-page) * 20 / 24);
+    line-height: 1.55;
+  }
+
+  .hu-mail-account-empty-card p {
+    font-size: var(--fs-body);
+    line-height: 1.55;
   }
 
   .hu-mail-row {
@@ -698,6 +736,59 @@
     min-inline-size: 0;
   }
 
+  .hu-mail-step-info {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr));
+  }
+
+  .hu-mail-step-connection {
+    grid-column: 1 / -1;
+  }
+
+  .hu-mail-step-connection,
+  .hu-mail-step-server-settings {
+    display: grid;
+    gap: 8px;
+  }
+
+  .hu-mail-step-server-settings .hu-mail-server {
+    grid-template-columns: minmax(0, 1fr) 5rem minmax(5.5rem, 0.6fr);
+  }
+
+  .hu-mail-step-server-settings .hu-mail-server > * {
+    min-inline-size: 0;
+  }
+
+  .hu-mail-step-verify,
+  .hu-mail-step-folders {
+    min-block-size: 175px;
+  }
+
+  .hu-mail-step-verify h3 {
+    margin: 0;
+  }
+
+  .hu-mail-step-folders .hu-mail-group {
+    border: 0;
+    padding: 0;
+  }
+
+  .hu-mail-step-folders legend {
+    font-weight: 600;
+  }
+
+  .hu-mail-step-folders .hu-mail-check {
+    min-block-size: 40px;
+  }
+
+  @media (max-width: 420px) {
+    .hu-mail-step-server-settings .hu-mail-server {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .hu-mail-step-server-settings .hu-mail-server > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
   .hu-mail-summary {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -957,21 +1048,12 @@
   }
 
   @container mail (width < 700px) {
-    .hu-mail-empty-columns > .hu-mail-reading-empty,
     .hu-mail-search-trigger kbd {
       display: none;
     }
   }
 
   @container mail (min-width: 700px) {
-    .hu-mail-empty-columns {
-      grid-template-columns: min(var(--mail-contact-width), 55%) minmax(0, 1fr);
-    }
-
-    .hu-mail-empty-columns > .hu-mail-reading-empty {
-      border-inline-start: 1px solid var(--line);
-    }
-
     .hu-mail-compose {
       margin-inline-start: calc(min(var(--mail-contact-width), 100% - 332px) + 12px);
     }
@@ -991,12 +1073,8 @@
       box-shadow: none;
     }
 
-    .hu-mail-account-columns > :is(.hu-mail-pane-separator, .hu-mail-empty-divider) {
+    .hu-mail-account-columns > .hu-mail-pane-separator {
       display: block;
-    }
-
-    .hu-mail-empty-divider {
-      border-inline-start: 1px solid var(--line);
     }
 
     .hu-mail-switch-accounts {

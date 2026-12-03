@@ -1,9 +1,10 @@
 import { Button, CollapsibleHeader, Dialog, FileIcon, announceImageArrival, awaitImageArrival, imageArrivalKey, isImageArrivalPending, runSharedImageTransition, skipSharedImageTransition, useMotionPolicy } from "@huhu/ui";
-import { useEngine, type OpenOrigin } from "@huhu/workbench";
-import { Image as ImageIcon } from "lucide-react";
+import { splitDocument } from "@huhu/vault/markdown";
+import { host, useCapability, useEngine, type OpenOrigin } from "@huhu/workbench";
+import { FolderOpen, Image as ImageIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IMAGE_MIME, humanSize, limitLabel, type UnknownReason } from "./dispatch.js";
-import { FileToolbar } from "./FileChrome.js";
+import { FileOpenExternal, FileRevealVault, FileToolbar } from "./FileChrome.js";
 import { ImageCatalog } from "./ImageCatalog.js";
 import { recallImage, rememberImage } from "./image-handoff.js";
 import { v } from "./strings.js";
@@ -53,6 +54,7 @@ export function ImageView({
   onOpenFile,
   origin,
   onLeaveOrigin,
+  active = true,
 }: {
   path: string;
   ext: string;
@@ -63,15 +65,18 @@ export function ImageView({
   origin?: OpenOrigin | undefined;
   /** 已经按来源返回，来源不再有效。 */
   onLeaveOrigin?: () => void;
+  active?: boolean;
 }) {
   const { reduced } = useMotionPolicy();
   const name = path.split("/").at(-1) ?? path;
+  const heading = name.replace(/\.[^.]+$/, "") || name;
   const dir = parentOf(path);
   const { src, error, vaultId } = useImageSource(path, ext, size, mtimeMs);
   const [mode, setMode] = useState<"detail" | "catalog">("detail");
   const [catalogMounted, setCatalogMounted] = useState(false);
   const [focusTile, setFocusTile] = useState<string | undefined>();
   const [original, setOriginal] = useState(false);
+  const [dimensions, setDimensions] = useState<{ src: string; width: number; height: number }>();
   // 浏览器无法解码这张图（文件损坏或格式不受支持）：记下是哪张路径的哪份数据，换图或重新读到不同数据后自然失效。
   const [broken, setBroken] = useState<{ path: string; src: string } | null>(null);
   const decodeFailed = Boolean(src) && broken?.path === path && broken.src === src;
@@ -79,6 +84,7 @@ export function ImageView({
   const catalog = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const originalTrigger = useRef<HTMLButtonElement>(null);
+  const from = origin?.vaultId === vaultId ? origin : undefined;
 
   useEffect(() => {
     if (reduced) skipSharedImageTransition();
@@ -87,21 +93,31 @@ export function ImageView({
   const cover = () => detail.current?.querySelector<HTMLImageElement>("img[data-image-cover]") ?? null;
   const tile = () => [...(catalog.current?.querySelectorAll<HTMLButtonElement>("[data-image-tile]") ?? [])].find((item) => item.dataset.imagePath === path) ?? null;
 
+  // The file tree disappears in detail mode. Move focus without scrolling away from the cover.
+  useLayoutEffect(() => {
+    if (!active || mode !== "detail") return;
+    // Blur the control the tree is about to hide before style recalculation drops its focus silently: the file tree
+    // (shadow DOM) only gives up focus ownership on a real focusout, and would otherwise take focus back on return.
+    let current = document.activeElement;
+    while (current?.shadowRoot?.activeElement) current = current.shadowRoot.activeElement;
+    if (current instanceof HTMLElement && current !== document.body && !detail.current?.contains(current)) current.blur();
+    title.current?.focus({ preventScroll: true });
+  }, [active, mode, path, vaultId]);
+
   // 新界面提交后向等待者报到：被用户从入口点进来时顺手移交焦点。
   useLayoutEffect(() => {
     if (mode === "detail") {
       const key = imageArrivalKey("detail", vaultId, path);
       // 头图还在读取：焦点先交出，等图出来（src 变化后本效果重跑）再报到，共享过渡才有真正的目标图。
-      if (!cover() && !error && isImageArrivalPending(key)) title.current?.focus();
-      else if (announceImageArrival(key, cover())) title.current?.focus();
+      if (!cover() && !error && !decodeFailed && isImageArrivalPending(key)) title.current?.focus({ preventScroll: true });
+      else if (announceImageArrival(key, cover())) title.current?.focus({ preventScroll: true });
     } else {
       const button = tile();
       if (announceImageArrival(imageArrivalKey("tile", vaultId, path), button?.querySelector("img") ?? null)) button?.focus();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, path, vaultId, src, error]);
+  }, [mode, path, vaultId, src, error, decodeFailed]);
 
-  const from = origin && origin.vaultId === vaultId ? origin : undefined;
   const goBack = () => {
     if (!from) return showCatalog();
     // 来源界面由另一个模块提交：登记等它报到，把详情头图与来源里的同一张图接成一次过渡，再把焦点交还给那个位置。
@@ -150,17 +166,24 @@ export function ImageView({
 
   return (
     <>
-      <FileToolbar path={path} />
-      <div ref={detail} className="notes-image-pane" hidden={mode !== "detail"}>
+      <div ref={detail} className="notes-image-pane" data-notes-image-detail="" hidden={mode !== "detail"}>
         <CollapsibleHeader
           ariaLabel={v.imageDetail(name)}
           backLabel={from?.backLabel ?? v.backToCatalog}
           onBack={goBack}
           titleRef={title}
-          title={name}
+          title={heading}
           cover={
             src && !decodeFailed ? (
-              <img src={src} alt={name} data-testid="file-image" data-image-cover="" data-image-path={path} onError={() => setBroken({ path, src })} />
+              <img
+                src={src}
+                alt={name}
+                data-testid="file-image"
+                data-image-cover=""
+                data-image-path={path}
+                onLoad={({ currentTarget }) => setDimensions({ src, width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })}
+                onError={() => setBroken({ path, src })}
+              />
             ) : (
               <div className="notes-image-cover-empty" data-testid={error || decodeFailed ? "file-image-error" : undefined}>
                 {error || decodeFailed ? (
@@ -176,32 +199,12 @@ export function ImageView({
             )
           }
           actions={
-            <Button ref={originalTrigger} icon={ImageIcon} disabled={!src || decodeFailed} onClick={() => setOriginal(true)}>
+            <Button ref={originalTrigger} icon={ImageIcon} variant="ghost" disabled={!src || decodeFailed} onClick={() => setOriginal(true)}>
               {v.viewOriginal}
             </Button>
           }
         >
-          <section>
-            <h2>{v.fileInfo}</h2>
-            <dl className="notes-property-grid">
-              <div>
-                <dt>{v.fileName}</dt>
-                <dd>{name}</dd>
-              </div>
-              <div>
-                <dt>{v.size}</dt>
-                <dd>{humanSize(size)}</dd>
-              </div>
-              <div>
-                <dt>{v.modified}</dt>
-                <dd>{new Date(mtimeMs).toLocaleString("zh-CN", { hour12: false })}</dd>
-              </div>
-              <div>
-                <dt>{v.location}</dt>
-                <dd>{path}</dd>
-              </div>
-            </dl>
-          </section>
+          <ImageDetails path={path} name={name} dir={dir} size={size} mtimeMs={mtimeMs} dimensions={dimensions?.src === src && !decodeFailed ? dimensions : undefined} onOpenFile={onOpenFile} onOpenRecord={from ? goBack : undefined} />
         </CollapsibleHeader>
       </div>
       {catalogMounted ? (
@@ -213,6 +216,103 @@ export function ImageView({
         <Dialog open title={name} onClose={() => setOriginal(false)} returnFocusRef={originalTrigger} wide>
           <img className="notes-image-original" src={src} alt={name} onError={() => setBroken({ path, src })} />
         </Dialog>
+      ) : null}
+    </>
+  );
+}
+
+function ImageDetails({
+  path,
+  name,
+  dir,
+  size,
+  mtimeMs,
+  dimensions,
+  onOpenFile,
+  onOpenRecord,
+}: {
+  path: string;
+  name: string;
+  dir: string;
+  size: number;
+  mtimeMs: number;
+  dimensions: { width: number; height: number } | undefined;
+  onOpenFile: ((path: string) => void) | undefined;
+  onOpenRecord: (() => void) | undefined;
+}) {
+  const backlinks = useCapability<{ path: string; title: string }[]>("notes.backlinks", { path });
+  const links = backlinks.data ?? [];
+  const reference = links[0]?.path;
+  const note = useCapability<{ text: string }>("notes.read", { path: reference }, { enabled: reference !== undefined });
+  const summary =
+    note.data &&
+    splitDocument(note.data.text)
+      .body.split(/\r?\n\r?\n/)
+      .map((paragraph) => paragraph.trim())
+      .find((paragraph) => /^[\p{L}\p{N}]/u.test(paragraph));
+  const number = new Intl.NumberFormat("zh-CN");
+  return (
+    <>
+      <div className="notes-image-crumb" data-with-description={summary ? "" : undefined}>
+        <FolderOpen size={15} aria-hidden /> <span>知识库{dir ? ` / ${dir.split("/").join(" / ")}` : ""}</span>
+      </div>
+      {summary ? (
+        <section>
+          <h2>{v.imageDescription}</h2>
+          <p>{summary}</p>
+        </section>
+      ) : null}
+      <section>
+        <h2>{v.fileInfo}</h2>
+        <dl className="notes-image-metadata">
+          <dt>{v.fileName}</dt>
+          <dd>{name}</dd>
+          {dimensions?.width && dimensions.height ? (
+            <>
+              <dt>{v.dimensions}</dt>
+              <dd>
+                {number.format(dimensions.width)} × {number.format(dimensions.height)} px
+              </dd>
+            </>
+          ) : null}
+          <dt>{v.fileBytes}</dt>
+          <dd>{humanSize(size)}</dd>
+          <dt>{v.location}</dt>
+          <dd>{path}</dd>
+          <dt>{v.modified}</dt>
+          <dd>{new Date(mtimeMs).toLocaleString("zh-CN", { hour12: false })}</dd>
+        </dl>
+      </section>
+      {links.length > 0 || onOpenRecord ? (
+        <section>
+          <h2>{v.imageRelated}</h2>
+          <ul className="notes-image-references">
+            {onOpenRecord ? (
+              <li>
+                <Button variant="ghost" onClick={onOpenRecord}>
+                  {v.backToRecord}
+                </Button>
+              </li>
+            ) : null}
+            {links.map((link) => (
+              <li key={link.path}>
+                {onOpenFile ? (
+                  <Button variant="ghost" onClick={() => onOpenFile(link.path)}>
+                    {link.title}
+                  </Button>
+                ) : (
+                  link.title
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {host()?.openVaultFile || host()?.revealVault ? (
+        <div className="notes-image-file-actions">
+          <FileOpenExternal key={path} path={path} />
+          <FileRevealVault />
+        </div>
       ) : null}
     </>
   );

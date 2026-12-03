@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CollapsibleHeader } from "../src/index.js";
+import { CollapsibleHeader, MotionProvider } from "../src/index.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
@@ -40,9 +40,11 @@ const onBack = vi.fn();
 function mount() {
   return act(async () =>
     root.render(
-      <CollapsibleHeader cover={<img alt="封面" src="data:," />} title="海岸" backLabel="返回图片目录" onBack={onBack} actions={<button type="button">查看原图</button>} ariaLabel="海岸图片详情">
-        <p>正文</p>
-      </CollapsibleHeader>,
+      <MotionProvider preference={reduced ? "reduced" : "full"}>
+        <CollapsibleHeader cover={<img alt="封面" src="data:," />} title="海岸" backLabel="返回图片目录" onBack={onBack} actions={<button type="button">查看原图</button>} ariaLabel="海岸图片详情">
+          <p>正文</p>
+        </CollapsibleHeader>
+      </MotionProvider>,
     ),
   );
 }

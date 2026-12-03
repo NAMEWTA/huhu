@@ -603,7 +603,7 @@ test("桌面邮箱授权的浏览器回执迟到仍保留原监听，明确拒�
   }
 });
 
-test("邮件空态保留三栏，认证失败保留输入，首个 IMAP 邮箱可同步并从搜索定位原件", async () => {
+test("邮件无账户时显示单一空态，认证失败保留输入，首个 IMAP 邮箱可同步并从搜索定位原件", async () => {
   const subject = "首个邮箱夹具邮件";
   const imap = await openImapFixture({
     message: {
@@ -619,12 +619,17 @@ test("邮件空态保留三栏，认证失败保留输入，首个 IMAP 邮箱�
     await call("mail.sync.setInterval", { minutes: 0 });
     await page.setViewportSize({ width: 1500, height: 950 });
     await page.getByRole("button", { name: "邮件", exact: true }).first().click();
-    const sidebar = page.getByRole("complementary", { name: "邮箱账号" });
-    const empty = page.getByTestId("mail-no-accounts");
-    await expect(sidebar).toContainText("还没有邮箱");
+    const mail = page.getByTestId("mail-workspace");
+    const sidebar = mail.getByRole("complementary", { name: "邮箱账号", exact: true });
+    const conversations = mail.getByRole("complementary", { name: "联系人对话", exact: true });
+    const empty = mail.getByRole("region", { name: "邮箱账户", exact: true }).and(mail.getByTestId("mail-no-accounts"));
     await expect(empty).toBeVisible();
-    await expect(page.getByRole("heading", { name: "还没有可阅读的邮件" })).toBeVisible();
-    const first = empty.getByRole("button", { name: "添加第一个邮箱" });
+    await expect(empty.getByRole("heading", { name: "还没有邮箱账户", exact: true })).toBeVisible();
+    await expect(sidebar).toHaveCount(0);
+    await expect(conversations).toHaveCount(0);
+    await expect(mail.getByRole("heading", { name: "还没有可阅读的邮件", exact: true, includeHidden: true })).toHaveCount(0);
+    const first = empty.getByRole("button", { name: "添加第一个邮箱", exact: true });
+    await expect(first).toBeEnabled();
     await first.click();
     const add = page.getByRole("dialog", { name: "添加邮箱" });
     const email = add.getByLabel("邮箱地址（必填）");
@@ -661,10 +666,10 @@ test("邮件空态保留三栏，认证失败保留输入，首个 IMAP 邮箱�
     await expect(add.getByText(/IMAP 连接成功/)).toBeVisible();
     await add.getByRole("button", { name: "保存邮箱" }).click();
     await expect(add).toBeHidden();
+    await expect(empty).toHaveCount(0);
     await expect(sidebar.getByRole("button", { name: "first@example.test", exact: true })).toBeVisible();
     await expect(sidebar.getByRole("navigation", { name: "邮箱文件夹" }).getByRole("button", { name: "INBOX" })).toBeVisible();
     await page.getByRole("button", { name: "同步目录" }).click();
-    const conversations = page.getByRole("complementary", { name: "联系人对话" });
     await expect(conversations).toContainText(subject);
     const search = page.getByRole("button", { name: "搜索邮件", exact: true });
     await search.focus();
@@ -683,7 +688,7 @@ test("邮件空态保留三栏，认证失败保留输入，首个 IMAP 邮箱�
   }
 });
 
-test("添加邮箱三步流程：必填留在第一步，改动连接信息使旧验证失效，取消不留账号，保存只新增一个邮箱", async () => {
+test("添加邮箱三步流程：必填留在第一步，改动连接信息使旧验证失效，关闭不留账号，保存只新增一个邮箱", async () => {
   const imap = await openImapFixture({
     message: {
       uid: 1,
@@ -699,9 +704,12 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     await page.setViewportSize({ width: 1500, height: 950 });
     await page.getByRole("button", { name: "邮件", exact: true }).first().click();
     const sidebar = page.getByRole("complementary", { name: "邮箱账号" });
+    const accounts = sidebar.locator("[data-mail-account]");
     const empty = page.getByTestId("mail-no-accounts");
+    const first = empty.getByRole("button", { name: "添加第一个邮箱", exact: true });
     const add = page.getByRole("dialog", { name: "添加邮箱" });
     const step = add.locator('[aria-current="step"]');
+    const actions = add.locator(".hu-modal-footer").getByRole("button");
     const next = add.getByRole("button", { name: "下一步" });
     const verify = add.getByRole("button", { name: "验证并继续" });
     const fill = async () => {
@@ -713,16 +721,19 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
       await add.getByLabel("启用 SMTP 发送").uncheck();
     };
 
-    await empty.getByRole("button", { name: "添加第一个邮箱" }).click();
+    await first.click();
     await expect(step).toHaveText("1/3 账户信息");
+    await expect(actions).toHaveText(["收起", "下一步"]);
     await next.click();
     await expect(step).toHaveText("1/3 账户信息");
     await expect(add.getByLabel("邮箱地址（必填）")).toBeFocused();
     await fill();
     await next.click();
     await expect(step).toHaveText("2/3 验证连接");
+    await expect(actions).toHaveText(["上一步", "验证并继续"]);
     await verify.click();
     await expect(step).toHaveText("3/3 选择文件夹");
+    await expect(actions).toHaveText(["上一步", "保存邮箱"]);
     await expect(add.getByRole("checkbox", { name: "INBOX" })).toBeChecked();
 
     // Editing a connection input after a successful test drops that test.
@@ -736,24 +747,27 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     await expect(add.getByRole("button", { name: "保存邮箱", exact: true })).toHaveCount(0);
     await expect(add.locator('[data-step="folders"]')).toHaveAttribute("inert", "");
     await expect(add.getByRole("group", { name: "3/3 选择文件夹", exact: true })).toHaveCount(0);
-    await expect(sidebar.getByTestId("mail-account-row")).toHaveCount(0);
+    await expect(accounts).toHaveCount(0);
     await verify.click();
     await expect(step).toHaveText("3/3 选择文件夹");
 
     // Closing releases the verified setup and leaves no account behind.
-    await add.getByRole("button", { name: "取消" }).click();
+    await add.getByRole("button", { name: "关闭", exact: true }).click();
     await expect(add).toBeHidden();
     await expect(empty).toBeVisible();
-    await expect(sidebar.getByTestId("mail-account-row")).toHaveCount(0);
+    await expect(first).toBeFocused();
+    await expect(accounts).toHaveCount(0);
 
-    await empty.getByRole("button", { name: "添加第一个邮箱" }).click();
+    await first.click();
     await fill();
     await next.click();
     await verify.click();
     await expect(step).toHaveText("3/3 选择文件夹");
     await add.getByRole("button", { name: "保存邮箱" }).dblclick();
     await expect(add).toBeHidden();
-    await expect(sidebar.getByTestId("mail-account-row")).toHaveCount(1);
+    await expect(empty).toHaveCount(0);
+    await expect(accounts).toHaveCount(1);
+    await expect(sidebar.getByRole("button", { name: "全部账号", exact: true })).toBeVisible();
     await expect(sidebar.getByRole("button", { name: "steps@example.test", exact: true })).toBeVisible();
   } finally {
     await close();
@@ -772,7 +786,7 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
   const first = await openImapFixture({ message: source("first-account") });
   const second = await openImapFixture({ message: source("second-account"), beforeSource: () => pending.promise });
   try {
-    const { app, page, close } = await openApp();
+    const { page, close } = await openApp();
     try {
       await page.setViewportSize({ width: 1500, height: 950 });
       const call = await desktopMailCalls(page);
@@ -861,12 +875,19 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
 
       const workspace = page.getByTestId("mail-workspace");
       const mailPane = page.getByTestId("mail-pane");
-      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setMinimumSize(400, 600));
+      const readingMessage = mailPane.locator("[data-mail-timeline-message]").filter({ hasText: "first-account message" });
       const resizeMail = async (width: number) => {
-        const viewport = page.viewportSize()!;
-        const current = (await workspace.boundingBox())!.width;
-        await page.setViewportSize({ ...viewport, width: Math.round(viewport.width + width - current) });
-        await expect.poll(async () => (await workspace.boundingBox())?.width).toBe(width);
+        const measure = () => workspace.evaluate((element) => element.getBoundingClientRect().width);
+        // 跨过外壳图标栏断点时，视口与邮件容器之间的宽度差也会变。
+        await expect
+          .poll(async () => {
+            const current = await measure();
+            if (current === width) return current;
+            const viewport = page.viewportSize()!;
+            await page.setViewportSize({ ...viewport, width: Math.round(viewport.width + width - current) });
+            return measure();
+          })
+          .toBe(width);
       };
       const conversation = page.locator(".hu-mail-conversation-row").first();
       await expect(conversation).toBeVisible();
@@ -874,7 +895,9 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
       await expect(conversation).toHaveAttribute("aria-current", "true");
       await page.getByRole("button", { name: "写信", exact: true }).click();
       const draftSubject = page.getByRole("form", { name: "写信" }).getByLabel("主题");
-      await draftSubject.fill("缩放时保留的草稿");
+      const subject = "缩放时保留的草稿";
+      await draftSubject.fill(subject);
+      const back = mailPane.getByTestId("mail-pane-back");
       for (const [width, layout] of [
         [699, "stack"],
         [700, "split"],
@@ -883,12 +906,27 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
       ] as const) {
         await resizeMail(width);
         await expect(mailPane).toHaveAttribute("data-layout", layout);
-        await expect(mailPane).toHaveAttribute("data-detail", "open");
+        if (layout === "stack") {
+          await expect(mailPane).toHaveAttribute("data-detail", "open");
+          await expect(back).toBeVisible();
+        } else {
+          await expect(back).toBeHidden();
+        }
+        await expect(readingMessage).toBeVisible();
         await expect(conversation).toHaveAttribute("aria-current", "true");
-        await expect(draftSubject).toHaveValue("缩放时保留的草稿");
+        await expect(draftSubject).toHaveValue(subject);
       }
       await page.getByRole("button", { name: "关闭写信" }).click();
+      const confirmation = page.getByRole("dialog", { name: "丢弃草稿？", exact: true });
+      await expect(confirmation.getByRole("button", { name: "继续编辑", exact: true })).toBeFocused();
+      await confirmation.getByRole("button", { name: "保存草稿并关闭", exact: true }).click();
+      await expect(confirmation).toBeHidden();
       await expect(draftSubject).toBeHidden();
+      await page.getByRole("button", { name: "草稿", exact: true }).click();
+      const drafts = page.getByRole("dialog", { name: "草稿", exact: true });
+      await expect(drafts.getByRole("button", { name: subject, exact: true })).toHaveCount(1);
+      await drafts.getByRole("button", { name: "关闭", exact: true }).click();
+      await expect(drafts).toBeHidden();
 
       await page.setViewportSize({ width: 480, height: 900 });
       await expect(page.getByRole("separator", { name: "调整账号栏宽度" })).toBeHidden();

@@ -9,7 +9,7 @@ import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/sett
 import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { withFixtureCleanup } from "./candidate-desktop.js";
-import { rmTree, root as desktopRoot } from "./launch.js";
+import { isolatedRuntimeDisplayArgs, rmTree, root as desktopRoot } from "./launch.js";
 
 export type Call = <T>(capability: string, input?: unknown) => Promise<T>;
 
@@ -69,6 +69,7 @@ export async function withTaskCodex(
   const coreBin = process.env["HUHU_HOMECLI_HC_BIN"] || "hc";
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "huhu-task-journey-")));
   const home = path.join(root, "provider");
+  const interactiveHome = path.join(root, "interactive-codex");
   const config = path.join(root, "config");
   const vault = path.join(root, "vault");
   const userData = path.join(root, "desktop");
@@ -82,7 +83,8 @@ export async function withTaskCodex(
     HUHU_HOMECLI_ISOLATED_CORE: "1",
     HUHU_CODEX_DISPATCH_HOME: home,
     HUHU_CODEX_DISPATCH_BIN: provider,
-    CODEX_HOME: home,
+    // The controlled profile must be disjoint from the Engine's ambient interactive profile.
+    CODEX_HOME: interactiveHome,
     CLAUDE_CONFIG_DIR: path.join(root, "claude"),
     PI_CODING_AGENT_DIR: path.join(root, "pi"),
     PI_CODING_AGENT_SESSION_DIR: path.join(root, "pi", "sessions"),
@@ -91,18 +93,18 @@ export async function withTaskCodex(
     XDG_RUNTIME_DIR: runtime,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
-  delete env.WAYLAND_DISPLAY;
   for (const key of ["HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SOCKET", "HC_SESSION", "HC_SCOPE", "HUHU_HOMECLI_CORE_ENDPOINT", "HUHU_HOMECLI_CORE_SESSION"]) delete env[key];
+  const launchArgs = [desktopRoot, "--no-sandbox", `--user-data-dir=${userData}`, ...isolatedRuntimeDisplayArgs(env)];
   let app: ElectronApplication | undefined;
   let vaultId: string | undefined;
   try {
     await mkdir(runtime, { mode: 0o700 });
-    for (const directory of [home, vault, userData, gate]) await mkdir(directory, { mode: 0o700 });
+    for (const directory of [home, interactiveHome, vault, userData, gate]) await mkdir(directory, { mode: 0o700 });
     await mkdir(path.join(config, "huhu"), { recursive: true });
     await writeFile(path.join(config, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 2, retained: 8 }));
     responses = await startCodexResponsesFixture({ step });
     await writeFile(path.join(home, "config.toml"), responses.config, { mode: 0o600 });
-    app = await electron.launch({ args: [desktopRoot, "--no-sandbox", `--user-data-dir=${userData}`], env: Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)) });
+    app = await electron.launch({ args: launchArgs, env: Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)) });
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);

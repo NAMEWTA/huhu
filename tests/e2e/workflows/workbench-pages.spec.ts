@@ -122,14 +122,19 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
     await type.selectOption("agent");
     await dialog.getByRole("combobox", { name: "工作目录（Space）" }).selectOption(space.id);
     await dialog.getByRole("combobox", { name: "任务 CLI" }).selectOption("codex");
+    const grid = dialog.locator(".hu-form-grid");
+    const bodyField = grid.getByTestId("task-body").locator("..");
+    const execution = grid.locator(".hu-form-primary").getByTestId("task-agent-fields");
+    await expect(execution).toBeVisible();
+    await expect(grid.locator(".hu-form-aside")).toHaveCount(0);
     await expect
-      .poll(() =>
-        dialog.locator(".hu-form-grid").evaluate((grid) => {
-          const primary = grid.querySelector(".hu-form-primary")!.getBoundingClientRect();
-          const aside = grid.querySelector(".hu-form-aside")!.getBoundingClientRect();
-          return { stacked: aside.top >= primary.bottom, noHorizontalScroll: grid.scrollWidth <= grid.clientWidth + 1 };
-        }),
-      )
+      .poll(async () => {
+        const [description, agent, noHorizontalScroll] = await Promise.all([bodyField.boundingBox(), execution.boundingBox(), grid.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)]);
+        return {
+          stacked: description !== null && agent !== null && agent.y >= description.y + description.height - 1 && Math.abs(agent.x - description.x) < 2,
+          noHorizontalScroll,
+        };
+      })
       .toEqual({ stacked: true, noHorizontalScroll: true });
     await fillDate(dialog.getByTestId("task-available-at"), "2026-12-17T09:30");
     await expectDate(dialog.getByTestId("task-available-at"), "2026-12-17T09:30");
@@ -149,11 +154,16 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
         type: "agent",
         execution: { provider: "codex", spaceId: space.id },
       });
-    const detail = page.getByTestId("task-detail");
+    const pane = page.getByTestId("task-pane");
+    const detail = pane.getByTestId("task-detail");
+    await expect(pane).toHaveAttribute("data-layout", "stack");
     await expect(detail.getByTestId("detail-title")).toHaveText(title);
-    await detail.getByRole("button", { name: "关闭任务详情", exact: true }).click();
+    await pane.getByRole("button", { name: "返回接下来", exact: true }).click();
+    await expect(pane).toHaveAttribute("data-detail", "closed");
     await expect(detail).toHaveCount(0);
-    await page.getByRole("button", { name: `打开任务 ${title}` }).click();
+    await expect(pane.getByRole("heading", { name: "接下来", exact: true })).toBeVisible();
+    await pane.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
     await detail.getByTestId("detail-edit").click();
     await expect(dialog.getByLabel("任务名称")).toHaveValue(title);
     await expect(body).toHaveText(text);
@@ -170,7 +180,7 @@ test("UX06：快速捕获的斜线菜单在模态框内，中文正文和来源�
   try {
     await engineReady(page);
     await navigate(page, "收件箱");
-    await page.getByRole("button", { name: "快速捕获", exact: true }).click();
+    await page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true }).click();
     const dialog = page.getByTestId("quick-capture-dialog");
     await dialog.getByRole("textbox", { name: "标题" }).fill(title);
     await dialog.getByRole("combobox", { name: "来源" }).selectOption("import");
@@ -337,8 +347,13 @@ test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原
     await navigate(web, "收件箱");
     await web.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "已整理", exact: true }).click();
     await web.getByTestId("capture-item").filter({ hasText: capture.title }).click();
-    await web.getByRole("button", { name: "归档记录", exact: true }).click();
-    await expect(web.getByText("这条记录已归档", { exact: true })).toBeVisible();
+    const record = web
+      .getByTestId("inbox-module")
+      .getByRole("article")
+      .filter({ has: web.getByRole("heading", { name: capture.title, exact: true }) });
+    await record.getByRole("button", { name: "归档记录", exact: true }).click();
+    await expect(record.getByText("已归档", { exact: true })).toBeVisible();
+    await expect(record.getByRole("button", { name: "放回收件箱", exact: true })).toBeVisible();
     expect(await captureList(web)).toMatchObject([{ id: capture.id, status: "dismissed", result: processed!.result }]);
     expect(await call<TaskDto>(web, "tasks.read", { id: task.id })).toMatchObject({ status: "open", origin: task.origin });
     expect(await call(web, "tasks.questions.list", { taskId: agentTask.id })).toMatchObject([{ runId, requestId, status: "awaiting" }]);
@@ -375,11 +390,13 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await engineReady(page);
       await page.setViewportSize({ width: 480, height: 850 });
       await navigate(page, "邮件");
-      await expect(page.getByTestId("mail-no-accounts")).toBeVisible();
-      const add = page.getByRole("button", { name: "添加第一个邮箱", exact: true });
+      const empty = page.getByTestId("mail-no-accounts");
+      await expect(empty.getByRole("heading", { name: "还没有邮箱账户", exact: true })).toBeVisible();
+      const add = empty.getByRole("button", { name: "添加第一个邮箱", exact: true });
       await add.click();
       const accountDialog = page.getByRole("dialog", { name: "添加邮箱", exact: true });
       await expect(accountDialog).toBeVisible();
+      await expect(accountDialog.getByRole("button", { name: "下一步", exact: true })).toBeInViewport({ ratio: 1 });
       await page.keyboard.press("Escape");
       await expect(add).toBeFocused();
       const settings = page.getByRole("button", { name: "邮件设置", exact: true });
@@ -402,6 +419,7 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await engineReady(page);
       await page.setViewportSize({ width: 1500, height: 900 });
       await navigate(page, "邮件");
+      await expect(empty).toHaveCount(0);
       const account = page.getByRole("button", { name: "验收邮箱", exact: true });
       await account.click();
       const panes = page.getByRole("separator", { name: "调整联系人栏宽度" });

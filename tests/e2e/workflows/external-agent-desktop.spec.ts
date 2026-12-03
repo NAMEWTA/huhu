@@ -86,10 +86,15 @@ async function mcpTool({ page, baseUrl }: Desktop): Promise<Tool> {
 }
 
 async function openTask(page: Page, title: string) {
-  await page.getByRole("button", { name: "任务", exact: true }).first().click();
-  await page.getByTestId("task-search").fill(title);
-  await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
-  return page.getByTestId("task-detail");
+  const tasks = page.getByRole("navigation", { name: "功能图标栏", exact: true }).getByRole("button", { name: "任务", exact: true });
+  if ((await tasks.getAttribute("aria-current")) !== "page") await tasks.click();
+  const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: `任务详情 ${title}`, exact: true }));
+  if (!(await detail.isVisible())) {
+    await page.getByTestId("task-search").fill(title);
+    await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
+  }
+  await expect(detail).toBeVisible();
+  return detail;
 }
 
 for (const [entry, caller] of [
@@ -103,14 +108,14 @@ for (const [entry, caller] of [
     const { page } = desktop;
     const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     if (!space) throw new Error("候选 Vault 缺少默认 Agent Space");
-    const capabilities = ["tasks.create", "tasks.agent.create", "tasks.update", "tasks.read", "tasks.comments.add", "tasks.dispatch", "tasks.dispatch.list", "tasks.questions.list", "tasks.reply", "tasks.reply.read", "tasks.runs"];
+    const capabilities = ["tasks.agent.create", "tasks.update", "tasks.read", "tasks.comments.add", "tasks.dispatch", "tasks.dispatch.list", "tasks.questions.list", "tasks.reply", "tasks.reply.read", "tasks.runs"];
     for (const capability of capabilities) await call(page, "gateway.update", { capability, exposed: true });
     const tool = caller === "cli" ? cliTool(desktop) : await mcpTool(desktop);
 
     const execution = { spaceId: space.id, provider: "codex", target: { mode: "new" } };
-    const origin = { kind: "external", caller: caller === "mcp" ? "http" : caller };
-    const draft = { title: `${entry} 原任务`, body: "Original fixture input.", type: "agent", execution };
-    const task = await tool<TaskDto>("tasks.create", draft, randomUUID());
+    const origin = { kind: "external", caller };
+    const draft = { title: `${entry} 原任务`, body: "Original fixture input.", execution };
+    const task = await tool<TaskDto>("tasks.agent.create", draft, randomUUID());
     expect(task).toMatchObject({ title: draft.title, type: "agent", origin, execution });
     const patch = { title: `${draft.title} 已修改`, body: `Use the fixture shape question. ${marker}` };
     const updated = await tool<TaskDto>("tasks.update", { id: task.id, expectedVersion: task.version, baseEditHash: task.editHash, patch });
@@ -123,7 +128,7 @@ for (const [entry, caller] of [
     const discussion = `普通讨论 ${randomUUID()}`;
     const forged = { id: "forged-result", source: "agent", author: "伪造作者", event: "result", run: randomUUID(), session: randomUUID(), ask: randomUUID() };
     const added = await tool<{ added: boolean; comment: TaskComment }>("tasks.comments.add", { taskId: task.id, body: discussion, ...forged });
-    expect(added).toMatchObject({ added: true, comment: { body: discussion, source: "external", author: origin.caller } });
+    expect(added).toMatchObject({ added: true, comment: { body: discussion, source: "external", author: caller === "mcp" ? "http" : caller } });
     expect(added.comment.id).not.toBe(forged.id);
     for (const field of ["event", "run", "session", "ask"]) expect(added.comment).not.toHaveProperty(field);
     const commented = await readTask();

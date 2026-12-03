@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { EngineProvider, requestOpenPath, takeOpenRequest, type OpenOrigin } from "@huhu/workbench";
-import { announceImageArrival, awaitImageArrival, imageArrivalKey } from "@huhu/ui";
+import { MotionProvider, announceImageArrival, awaitImageArrival, imageArrivalKey } from "@huhu/ui";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
@@ -100,7 +100,9 @@ beforeEach(() => {
 function view(path = "shots/a.png", vault = vaultName, size = 100) {
   return (
     <EngineProvider endpoint={{ baseUrl: "http://notes-image.test", vaultId: vault }}>
-      <ImageView key={vault + path} path={path} ext="png" size={size} mtimeMs={7} onOpenFile={opened} />
+      <MotionProvider preference={reduced ? "reduced" : "full"}>
+        <ImageView key={vault + path} path={path} ext="png" size={size} mtimeMs={7} onOpenFile={opened} />
+      </MotionProvider>
     </EngineProvider>
   );
 }
@@ -119,9 +121,29 @@ it("reads the image through vault.readBinary and shows it as the cover of a labe
   expect(cover()!.getAttribute("alt")).toBe("a.png");
   expect(readsOf()).toEqual(["shots/a.png"]);
   expect(container.querySelector('[role="region"]')!.getAttribute("aria-label")).toBe("a.png 图片详情");
-  expect(container.querySelector("h1")!.textContent).toBe("a.png");
+  expect(container.querySelector("h1")!.textContent).toBe("a");
+  expect(Array.from(detailPane().querySelectorAll("h2"), (heading) => heading.textContent)).toEqual(["文件信息"]);
+  expect(detailPane().querySelector(".notes-image-crumb")?.hasAttribute("data-with-description")).toBe(false);
   expect(container.textContent).toContain("shots/a.png");
   expect(button("返回图片目录")).toBeDefined();
+});
+
+it("keeps actual dimensions, metadata and linked notes in the same scrollable body as the cover", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  handlers["notes.backlinks"] = () => ok([{ path: "shots/notes.md", title: "观察手记" }]);
+  handlers["notes.read"] = () => ok({ text: "# 观察手记\n\n从步道旁看到了海湾。\n\n![[shots/a.png]]" });
+  await show(view());
+  await waitFor(() => expect(cover()).not.toBeNull());
+  Object.defineProperties(cover()!, { naturalWidth: { value: 1024 }, naturalHeight: { value: 768 } });
+  await act(() => cover()!.dispatchEvent(new Event("load")));
+  const body = detailPane().querySelector(".hu-collapsible-header-body")!;
+  await waitFor(() => expect(body.textContent).toContain("从步道旁看到了海湾。"));
+  expect(body.querySelector(".notes-image-crumb")?.hasAttribute("data-with-description")).toBe(true);
+  expect(body.querySelector("dl")?.textContent).toContain("1,024 × 768 px");
+  expect(body.querySelector("dl")?.textContent).toContain("shots/a.png");
+  expect(body.contains(button("观察手记"))).toBe(true);
+  await act(() => button("观察手记").click());
+  expect(opened).toHaveBeenCalledWith("shots/notes.md");
 });
 
 it("never shows an earlier image after a later one was opened, whichever read answers first", async () => {

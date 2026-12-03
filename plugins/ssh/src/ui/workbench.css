@@ -235,16 +235,6 @@
     border-block-end: 1px solid var(--line);
   }
 
-  .ssh-drawer-backdrop {
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    inline-size: 100%;
-    block-size: 100%;
-    border: 0;
-    background: color-mix(in srgb, var(--text) 24%, transparent);
-  }
-
   .ssh-module-status {
     flex: none;
     display: flex;
@@ -657,6 +647,21 @@
     background: var(--panel);
   }
 
+  .ssh-session-drawer.hu-slide-drawer {
+    width: min(var(--ssh-panel-width), calc(100vw - 28px));
+  }
+
+  .ssh-session-drawer > .hu-slide-drawer-body {
+    display: flex;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .ssh-session-drawer .ssh-session-panel {
+    flex: 1;
+    border: 0;
+  }
+
   .ssh-session-panel > .ssh-workspace-file-resizer {
     position: absolute;
     z-index: 1;
@@ -719,18 +724,6 @@
   }
 
   @container ssh-module (max-width: 900px) {
-    .ssh-connection-workspace[data-panel="true"] .ssh-session-body {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .ssh-session-panel:not([hidden]) {
-      position: absolute;
-      z-index: 4;
-      inset: 0 0 0 auto;
-      inline-size: min(100%, var(--ssh-panel-width));
-      box-shadow: var(--shadow-popover);
-    }
-
     .ssh-session-bar {
       display: flex;
       flex-wrap: wrap;

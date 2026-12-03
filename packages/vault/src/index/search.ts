@@ -116,10 +116,13 @@ export class SearchIndex {
       const selected = new SearchIndex(this.tokenizer);
       try {
         const insert = selected.db.prepare("INSERT INTO docs(path, kind, title, entity_id, ftitle, fbody, ftags, fpath) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        // 当次授权语料只属于这个查询，填充后一次提交再评分。
+        selected.db.exec("BEGIN");
         for (const row of this.db.prepare("SELECT path, kind, title, entity_id, ftitle, fbody, ftags, fpath FROM docs").iterate()) {
           if (typeof row.path !== "string" || !opts.allow(row.path)) continue;
           insert.run(row.path, row.kind ?? null, row.title ?? null, row.entity_id ?? null, row.ftitle ?? null, row.fbody ?? null, row.ftags ?? null, row.fpath ?? null);
         }
+        selected.db.exec("COMMIT");
         const { allow: _allow, ...query } = opts;
         return selected.query(term, query);
       } finally {

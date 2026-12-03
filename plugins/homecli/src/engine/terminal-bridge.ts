@@ -152,7 +152,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
   return async (sessionId, ws, requested) => {
     if (d.signal?.aborted) return false;
     const hcTerminal = machineTerminalId.safeParse(sessionId).success;
-    const s = hcTerminal ? undefined : d.sessions.list().find((x) => x.id === sessionId);
+    const s = hcTerminal ? undefined : d.sessions.find(sessionId);
     if (hcTerminal ? !d.machines : !s?.terminalId) return false;
     const diagnostic = process.env["HUHU_PERF_DIAGNOSTICS"] === "1" ? observeFloodBridge(sessionId) : undefined;
     const holder = controllers.get(sessionId);

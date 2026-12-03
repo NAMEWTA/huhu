@@ -1,6 +1,7 @@
 import { TaskEarlyCompletionDisclosure, type TaskBatchResult, type TaskDeletionResult, type TaskDto, type TaskFolderCopyResult, type TaskFolderDeletePreviewResult, type TaskFolderTree, type TaskStatus } from "@huhu/contracts";
-import { Banner, Button, Dialog, Field, Select } from "@huhu/ui";
+import { Banner, Button, Dialog, Field, IconButton, Select } from "@huhu/ui";
 import { CapabilityError, createRequestId, useCapability, useEngine } from "@huhu/workbench";
+import { SquareCheck } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { readableReason } from "./format.js";
@@ -54,46 +55,47 @@ export function TaskDeletionRecovery({ records, writable, onOpen }: { records: r
 }
 
 export function BatchHeader({ active, disabled, visible, picked, onToggle, onSelectAll }: { active: boolean; disabled: boolean; visible: readonly TaskDto[]; picked: readonly TaskDto[]; onToggle(): void; onSelectAll(): void }) {
-  if (!active)
-    return (
-      <Button disabled={disabled} onClick={onToggle}>
-        批量选择
-      </Button>
-    );
+  if (!active) return <IconButton icon={SquareCheck} label="批量选择" disabled={disabled} onClick={onToggle} />;
   const all = visible.length > 0 && picked.length === visible.length;
   return (
     <>
       <span role="status">已选 {picked.length} 项</span>
-      <Button disabled={!visible.length} aria-pressed={all} onClick={onSelectAll}>
-        {all ? "取消全选" : "全选"}
+      <Button disabled={!visible.length} aria-pressed={all} aria-label={all ? "全不选" : "全选"} onClick={onSelectAll}>
+        全选 / 全不选
       </Button>
-      <Button onClick={onToggle}>退出批量选择</Button>
+      <Button onClick={onToggle}>退出</Button>
     </>
   );
 }
 
 export function BatchToolbar({ tasks, completed, disabled, onAction }: { tasks: readonly TaskDto[]; completed: boolean; disabled: boolean; onAction(operation: TaskOperation): void }) {
   const empty = !tasks.length || disabled;
+  const hasOpen = tasks.some((task) => task.status === "open");
+  const hasCompleted = tasks.some((task) => task.status === "completed");
   return (
     <div className="tasks-organization-bar" role="group" aria-label="批量操作">
+      {!completed && (hasOpen || !tasks.length) ? (
+        <Button disabled={empty} onClick={() => onAction({ kind: "status", tasks, status: "completed" })}>
+          完成
+        </Button>
+      ) : null}
+      {completed || hasCompleted ? (
+        <Button disabled={empty || !hasCompleted} onClick={() => onAction({ kind: "status", tasks, status: "open" })}>
+          重开
+        </Button>
+      ) : null}
       {!completed ? (
         <>
           <Button disabled={empty || tasks.length < 2} onClick={() => onAction({ kind: "chain", tasks })}>
-            按可见顺序串联
-          </Button>
-          <Button disabled={empty || tasks.every((task) => task.status === "completed")} onClick={() => onAction({ kind: "status", tasks, status: "completed" })}>
-            批量完成
+            按顺序串联
           </Button>
           <Button disabled={empty} onClick={() => onAction({ kind: "move", tasks })}>
-            批量移动
+            移动
           </Button>
         </>
       ) : null}
-      <Button disabled={empty || tasks.every((task) => task.status === "open")} onClick={() => onAction({ kind: "status", tasks, status: "open" })}>
-        批量重开
-      </Button>
       <Button variant="danger" disabled={empty} onClick={() => onAction({ kind: "batch-delete", tasks })}>
-        批量删除
+        删除
       </Button>
     </div>
   );

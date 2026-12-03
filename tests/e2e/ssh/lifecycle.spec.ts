@@ -372,10 +372,15 @@ test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知抽屉保�
     const shells = () => desktopCall<{ id: string }[]>(page, "ssh.shells.list", { hostId });
     const before = (await shells()).map(({ id }) => id);
 
-    await ssh.getByRole("button", { name: "面板", exact: true }).click();
-    const panel = ssh.getByRole("complementary", { name: "SSH 面板" });
+    const panelButton = ssh.getByRole("button", { name: "面板", exact: true });
+    await panelButton.click();
+    const panelDialog = ssh.getByRole("dialog", { name: "SSH 面板", exact: true });
+    const panel = panelDialog.getByRole("complementary", { name: "SSH 面板", exact: true });
+    await expect(panel.getByRole("tab", { name: "监控", exact: true })).toBeVisible();
     for (const tab of ["隧道", "传输", "文件"]) await panel.getByRole("tab", { name: tab, exact: true }).click();
-    await panel.getByRole("button", { name: "收起面板" }).click();
+    await panelDialog.getByRole("button", { name: "关闭", exact: true }).click();
+    await expect(panelDialog).toBeHidden();
+    await expect(panelButton).toBeFocused();
     await directoryButton.click();
     await expect(slide).toBeVisible();
     await page.getByTestId("bell").evaluate((button: HTMLButtonElement) => button.click());

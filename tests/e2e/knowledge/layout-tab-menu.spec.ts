@@ -240,7 +240,7 @@ test("U01 窄容器数据表保留表头语义和可键盘滚动的命名区域"
   }
 });
 
-test("U01 1280×800 的 125% 缩放宽表单双栏、必填项与底栏可达", async () => {
+test("U01 125% 缩放下宽窄窗口的任务单栏表单、必填项与底栏可达", async () => {
   const { app, page, close } = await openApp();
   try {
     await engineReady(page);
@@ -252,41 +252,40 @@ test("U01 1280×800 的 125% 缩放宽表单双栏、必填项与底栏可达", 
     await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor())).toBe(1.25);
     await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
     const trigger = page.getByTestId("task-new");
-    await trigger.click();
     const dialog = page.getByTestId("task-editor");
-    await expect(dialog).toBeVisible();
     const field = dialog.getByRole("textbox", { name: "任务名称" });
+    const taskType = dialog.getByTestId("task-type");
     const save = dialog.getByTestId("task-save");
-    await expect(field).toBeInViewport({ ratio: 1 });
-    await expect(save).toBeInViewport({ ratio: 1 });
-    const formGeometry = () =>
-      dialog.locator(".hu-form-grid").evaluate((grid) => {
-        const main = grid.querySelector(".hu-form-primary")!.getBoundingClientRect();
-        const aside = grid.querySelector(".hu-form-aside")!.getBoundingClientRect();
-        const body = grid.closest(".hu-modal-body")!;
-        return {
-          columns: aside.left >= main.right && Math.abs(aside.top - main.top) < 2 ? "side by side" : aside.top >= main.bottom && Math.abs(aside.left - main.left) < 2 ? "stacked" : "overlapping",
-          bodyScroll: Math.max(0, body.scrollHeight - body.clientHeight),
-        };
-      });
-    await expect.poll(async () => (await formGeometry()).columns).toBe("side by side");
-    await expect.poll(async () => (await formGeometry()).bodyScroll).toBeLessThanOrEqual(1);
-    await save.click();
-    await expect(field).toHaveAttribute("aria-invalid", "true");
-    await page.keyboard.press("Escape");
-    await expect(trigger).toBeFocused();
+    const verifyForm = async () => {
+      await trigger.click();
+      await expect(field).toBeFocused();
+      await expect(field).toBeInViewport({ ratio: 1 });
+      await expect(save).toBeInViewport({ ratio: 1 });
+      await expect(dialog.locator(".hu-form-aside")).toHaveCount(0);
+      await expect
+        .poll(async () => {
+          const title = await field.boundingBox();
+          const type = await taskType.boundingBox();
+          return title !== null && type !== null && Math.abs(title.x - type.x) < 2 && type.y >= title.y + title.height;
+        })
+        .toBe(true);
+      await expect.poll(() => dialog.locator(".hu-modal-body").evaluate((body) => body.scrollWidth - body.clientWidth)).toBeLessThanOrEqual(1);
+      await save.click();
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      await expect(field).toHaveAccessibleDescription("请填写任务名称");
+      await expect(field).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    };
+    await verifyForm();
 
     await app.evaluate(({ BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows()[0]!;
       win.setMinimumSize(440, 560);
       win.setContentSize(720, 800);
     });
-    await trigger.click();
-    await expect.poll(async () => (await formGeometry()).columns).toBe("stacked");
-    await expect(field).toBeInViewport({ ratio: 1 });
-    await expect(save).toBeInViewport({ ratio: 1 });
-    await page.keyboard.press("Escape");
-    await expect(trigger).toBeFocused();
+    await verifyForm();
   } finally {
     await close();
   }

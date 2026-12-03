@@ -1,6 +1,6 @@
 import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView, TaskDto, TaskMcpTool } from "@huhu/contracts";
 import { Button, DataTable, Dialog } from "@huhu/ui";
-import { useCapability, useEngine } from "@huhu/workbench";
+import { CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useId, useState } from "react";
 
 const keyOf = ({ sourceId, upstreamIdentity, sourceRevision }: TaskMcpTool) => JSON.stringify([sourceId, upstreamIdentity, sourceRevision]);
@@ -11,7 +11,7 @@ export function TaskMcpAuthorization({ task, close, refresh }: { task: TaskDto; 
   const catalog = useCapability<McpCatalogView>("mcp.catalog.list");
   const sources = useCapability<McpSourcesView>("mcp.sources.list");
   const [selected, setSelected] = useState(task.mcpAuthorization?.tools ?? []);
-  const [expectedVersion] = useState(task.version);
+  const [initial] = useState(() => ({ version: task.version, authorizationRevision: task.mcpAuthorization?.revision }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const formId = useId();
@@ -41,7 +41,18 @@ export function TaskMcpAuthorization({ task, close, refresh }: { task: TaskDto; 
     setSaving(true);
     setError(undefined);
     try {
-      await engine.call("tasks.mcp.authorize", { id: task.id, expectedVersion, tools }, { write: true });
+      const write = (expectedVersion: string) => engine.call("tasks.mcp.authorize", { id: task.id, expectedVersion, tools }, { write: true });
+      await write(initial.version).catch(async (failure: unknown) => {
+        if (tools.length || !initial.authorizationRevision || !(failure instanceof CapabilityError) || failure.code !== "VERSION_CONFLICT") throw failure;
+        // Dispatch activity can change the file version without changing the grant being revoked.
+        const current = await engine.call<TaskDto>("tasks.read", { id: task.id });
+        if (!current.mcpAuthorization) return;
+        if (current.mcpAuthorization.revision !== initial.authorizationRevision) {
+          await refresh();
+          throw new Error("任务工具授权已变化，请重新打开授权对话框核对。", { cause: failure });
+        }
+        await write(current.version);
+      });
       await refresh();
       close();
     } catch (failure) {

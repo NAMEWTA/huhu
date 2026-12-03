@@ -167,7 +167,6 @@ export const t = {
     path: "文件",
     cancel: "取消",
     fileProblems: "文件问题（任务不可派发）",
-    blocked: "暂不可派发",
     references: "引用",
     missing: "未找到",
     timeline: "时间线",

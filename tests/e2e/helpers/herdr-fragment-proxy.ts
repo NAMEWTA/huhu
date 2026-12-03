@@ -100,10 +100,17 @@ export async function fragmentHerdrEvents(directory: string, binary: string, mar
     `#!${process.execPath}
 const { spawnSync } = require("node:child_process");
 const { createConnection } = require("node:net");
-const address = process.env.HC_SOCKET;
-const upstreamPath = address.replace(/\\.sock$/, "-r.sock");
 const args = process.argv.slice(2);
 const binary = ${JSON.stringify(binary)};
+if (args.length === 1 && args[0] === "--version") {
+  process.exit(spawnSync(binary, args, { stdio: "inherit" }).status ?? 1);
+}
+const address = process.env.HC_SOCKET;
+if (!address) {
+  console.error("The Herdr relay requires a fixture HC_SOCKET");
+  process.exit(1);
+}
+const upstreamPath = address.replace(/\\.sock$/, "-r.sock");
 const env = { ...process.env, HC_SOCKET: upstreamPath };
 const result = spawnSync(binary, args, { env, stdio: "inherit" });
 if (result.status !== 0 || args[0] !== "server" || args[1] !== "start") process.exit(result.status ?? 1);

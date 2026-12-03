@@ -16,10 +16,13 @@ export interface DialogProps {
   /** 底部操作区（按钮）。 */
   actions?: ReactNode;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** 关闭后优先聚焦的控件，例如已收起菜单的入口。 */
   returnFocusRef?: RefObject<HTMLElement | null>;
   testId?: string;
   className?: string;
   wide?: boolean;
+  /** Compact prototype spacing with a scrollable body and persistent actions. */
+  compact?: boolean;
   dismissOnBackdrop?: boolean;
   /** 对话框内操作失败的提示：显示在对话框里（页面上的提示会被遮罩盖住）。 */
   error?: string | null | undefined;
@@ -30,7 +33,15 @@ export interface DialogProps {
   onKeyDown?: KeyboardEventHandler<HTMLDialogElement>;
 }
 
-const isUnfocused = (active: Element | null, within: HTMLElement) => !active || active === document.body || active === document.documentElement || within.contains(active);
+const isUnfocused = (active: Element | null, dialog: HTMLDialogElement) => !active || active === dialog.ownerDocument.body || active === dialog.ownerDocument.documentElement || dialog.contains(active);
+
+function restoreFocus(dialog: HTMLDialogElement, explicit: HTMLElement | null | undefined, invoker: Element | null) {
+  const active = dialog.ownerDocument.activeElement;
+  const usable = (target: Element | null | undefined): target is HTMLElement => target instanceof HTMLElement && target.isConnected && !target.closest("[inert], [hidden], :disabled");
+  // Native close restores its invoker. An explicit target can point to the control that owned a now-closed menu.
+  const target = usable(explicit) ? explicit : isUnfocused(active, dialog) && usable(invoker) ? invoker : null;
+  if (target && target !== active) target.focus({ preventScroll: true });
+}
 
 /**
  * 模态对话框（原型 .modal 结构）：基于原生 <dialog>，焦点陷阱、Esc、背景惰性由浏览器提供。
@@ -50,6 +61,7 @@ export function Dialog({
   testId,
   className,
   wide = false,
+  compact = false,
   dismissOnBackdrop = false,
   error,
   busy = false,
@@ -98,7 +110,7 @@ export function Dialog({
       d.removeAttribute("inert");
       const wasOpen = d.open;
       if (!wasOpen) {
-        invoker.current ??= latest.current.returnFocusRef?.current ?? d.ownerDocument.activeElement;
+        invoker.current ??= d.ownerDocument.activeElement;
         d.showModal();
       }
       if (reopening || !wasOpen) {
@@ -130,9 +142,7 @@ export function Dialog({
       d.removeAttribute("data-closing");
       d.removeAttribute("inert");
       setPresent(false);
-      const target = invoker.current;
-      // 原生 close() 通常已把焦点交还；触发器在 showModal 之前就失焦或被异步替换时补一次，且不抢走用户已转移的焦点。
-      if (active && target instanceof HTMLElement && target.isConnected && !target.closest("[inert]") && isUnfocused(d.ownerDocument.activeElement, d)) target.focus({ preventScroll: true });
+      if (active) restoreFocus(d, latest.current.returnFocusRef?.current, invoker.current);
       if (!open) {
         invoker.current = null;
         latest.current.onClosed?.();
@@ -182,13 +192,14 @@ export function Dialog({
       run.current++;
       for (const animation of animations.current) animation.cancel();
       const d = node.current;
-      if (!d) return;
-      const wasOpen = d.open;
-      if (wasOpen) d.close();
+      if (!d?.open) return;
+      const explicit = latest.current.returnFocusRef?.current;
       const target = invoker.current;
+      d.close();
+      const restored = d.ownerDocument.activeElement;
       queueMicrotask(() => {
         const active = d.ownerDocument.activeElement;
-        if (wasOpen && !d.open && target instanceof HTMLElement && target.isConnected && active !== target && (active === d.ownerDocument.body || d.contains(active))) target.focus();
+        if (!d.open && (active === restored || isUnfocused(active, d))) restoreFocus(d, explicit, target);
       });
     };
   }, []);
@@ -201,7 +212,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={`hu-modal${wide ? " hu-modal-wide" : ""}${className ? ` ${className}` : ""}`}
+      className={`hu-modal${wide ? " hu-modal-wide" : ""}${compact ? " hu-modal-compact" : ""}${className ? ` ${className}` : ""}`}
       aria-labelledby={ariaLabel ? undefined : titleId}
       aria-label={ariaLabel}
       aria-busy={busy || undefined}

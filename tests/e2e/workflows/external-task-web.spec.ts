@@ -124,7 +124,7 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
     }
     await expect.poll(() => Boolean(eventSocket)).toBe(true);
     const initialSocket = eventSocket!;
-    const nextCount = web.getByTestId("task-nav-next").locator("small");
+    const nextCount = web.getByTestId("task-nav-next").locator(".tasks-count");
     const previousCount = Number(await nextCount.textContent());
     const search = web.getByTestId("task-search");
     await search.fill("MCP");
@@ -146,10 +146,15 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
     await expect(draft).toHaveValue("尚未提交的本地草稿");
     await expect(search).toHaveValue("MCP");
     await expect(web.getByTestId("detail-props").getByText(folder.name, { exact: true })).toHaveCount(1);
-    await expect(web.getByTestId("task-dependencies").getByRole("heading", { name: "后续任务", includeHidden: true })).toHaveCount(0);
     await editor.getByRole("button", { name: "取消", exact: true }).click();
     await editor.getByRole("button", { name: "放弃修改", exact: true }).click();
     await expect(nextCount).toHaveText(String(previousCount + 1));
+    const regraphed = await mcp<{ graphVersion: string }>("tasks.dependencies.graph", {});
+    expect(regraphed.structuredContent!.data.graphVersion).not.toBe(graph.structuredContent!.data.graphVersion);
+    for (const surface of [page, web]) {
+      await expect(surface.getByTestId("task-dependencies")).toBeVisible();
+      await expect(surface.getByTestId("task-dependencies").getByRole("button", { name: child.title, exact: true })).toHaveCount(0);
+    }
     suppressReplay = false;
 
     const completion = value(await cli<TaskDto>("tasks", "status", created.id, "completed"));

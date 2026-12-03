@@ -9,7 +9,7 @@ export interface SharedImageTransitionOptions {
   source: HTMLImageElement | null | undefined;
   /**
    * 更新界面，并返回更新后与 source 同一文件的那张 <img>（头图或回到原入口的缩略图）。
-   * 无论是否播放过渡，它都恰好执行一次；返回 null 表示这一侧没有可对应的图，过渡退化为普通交叉淡入。
+   * 无论是否播放过渡，它都恰好执行一次；返回 null 表示这一侧没有可对应的图，源图原地淡出，界面其余部分直接切换（根元素不参与视图过渡）。
    * 视图过渡路径下可以返回 Promise：浏览器等它完成再截取新状态，所以界面框架异步提交也能对上目标图。
    */
   update(): MaybePromise<HTMLImageElement | null | undefined | void>;
@@ -119,7 +119,7 @@ export function runSharedImageTransition({ source, update, reduced }: SharedImag
 
 /**
  * 共享图片过渡的交接：过渡需要「新界面里对应的那张图」，而新界面由框架异步提交（可能是另一个模块或另一个标签里的查看器）。
- * 发起方先 await 登记，新界面提交后用 announceImageArrival 报到；超时则当作没有对应图，过渡退化为普通交叉淡入。
+ * 发起方先 await 登记，新界面提交后用 announceImageArrival 报到；超时则当作没有对应图，源图原地淡出。
  * 双方用同一个 imageArrivalKey 约定「哪个界面里的哪张图」，所以来源和目标不必互相引用。
  */
 export type ImageArrivalScene = "detail" | "tile" | "record";

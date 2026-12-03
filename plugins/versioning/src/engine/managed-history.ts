@@ -20,6 +20,7 @@ const version = z.strictObject({
 type Version = z.infer<typeof version>;
 const hash = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 const summary = ({ body: _body, bytesHash: _hash, ...entry }: Version): HistoryEntry => entry;
+const newestFirst = (left: Version, right: Version) => right.at.localeCompare(left.at) || right.id.localeCompare(left.id);
 
 export class ManagedHistory {
   constructor(
@@ -31,20 +32,18 @@ export class ManagedHistory {
     return MANAGED_VERSIONS + KnowledgeId.parse(id);
   }
 
-  private versions(id: string): Version[] {
+  private *versions(id: string): Generator<Version> {
     const directory = this.directory(id);
-    if (!this.files.exists(directory)) return [];
-    return readdirSync(this.files.abs(directory), { withFileTypes: true })
-      .flatMap((entry) => {
-        if (!entry.isFile() || !/^[a-f0-9]{64}\.json$/.test(entry.name)) return [];
-        const file = this.files.read(directory + "/" + entry.name);
-        return file ? [version.parse(JSON.parse(file.bytes.toString("utf8")))] : [];
-      })
-      .sort((left, right) => right.at.localeCompare(left.at) || right.id.localeCompare(left.id));
+    if (!this.files.exists(directory)) return;
+    for (const entry of readdirSync(this.files.abs(directory), { withFileTypes: true })) {
+      if (!entry.isFile() || !/^[a-f0-9]{64}\.json$/.test(entry.name)) continue;
+      const file = this.files.read(directory + "/" + entry.name);
+      if (file) yield version.parse(JSON.parse(file.bytes.toString("utf8")));
+    }
   }
 
   timeline(id: string) {
-    return this.versions(id).map(summary);
+    return [...this.versions(id)].sort(newestFirst).map(summary);
   }
 
   async record(entityId: string, relative: string, bytes: Uint8Array, source: HistorySource, title: string | null, intent?: string) {
@@ -54,7 +53,10 @@ export class ManagedHistory {
     const id = hash(JSON.stringify([entityId, intent ?? randomUUID(), bytesHash]));
     const path = this.directory(entityId) + "/" + id + ".json";
     if (this.files.exists(path)) return null;
-    const last = this.versions(entityId)[0];
+    let last: Version | undefined;
+    for (const row of this.versions(entityId)) {
+      if (!last || newestFirst(row, last) < 0) last = row;
+    }
     if (!title && last?.bytesHash === bytesHash && last.path === relative) return null;
     const row = version.parse({ id, at, source, title, path: relative, size: body.length, bytesHash, body: body.toString("base64") });
     await this.files.write(path, Buffer.from(JSON.stringify(row)), { expectedVersion: null });
@@ -76,7 +78,7 @@ export class ManagedHistory {
     for (const id of ids) {
       const directory = this.directory(id);
       if (!this.files.exists(directory)) continue;
-      for (const row of this.versions(id)) {
+      for (const row of [...this.versions(id)].sort(newestFirst)) {
         aliases.add(row.path);
         const relative = directory + "/" + row.id + ".json";
         const object = this.files.abs(relative);

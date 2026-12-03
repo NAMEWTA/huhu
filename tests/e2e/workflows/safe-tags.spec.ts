@@ -11,7 +11,7 @@ const draft = "放弃标记5c61";
 const privateNote = "私人备注5c61";
 const privateEmail = "account5c61@example.test";
 const secretWord = "password-only-5c61";
-type ClipboardCleanup = { restoreFixtureText?: () => void };
+type ClipboardFixture = { restoreFixtureText?: () => Promise<void>; stopObservingWrites?: () => number };
 
 async function setup(page: Page) {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -205,12 +205,12 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
     const masked = page.getByTestId("secret-value");
     await expect(masked).toHaveText("••••••••");
     await app.evaluate(
-      ({ clipboard }, fixtureTexts) => {
-        const previousText = clipboard.readText();
-        const fixtureClipboard = clipboard as typeof clipboard & ClipboardCleanup;
-        fixtureClipboard.restoreFixtureText = () => {
-          if (!fixtureTexts.includes(clipboard.readText())) return;
-          if (previousText) clipboard.writeText(previousText);
+      async ({ clipboard }, fixtureTexts) => {
+        const previousText = await clipboard.readText();
+        const fixtureClipboard = clipboard as typeof clipboard & ClipboardFixture;
+        fixtureClipboard.restoreFixtureText = async () => {
+          if (!fixtureTexts.includes(await clipboard.readText())) return;
+          if (previousText) await clipboard.writeText(previousText);
           else clipboard.clear();
         };
       },
@@ -228,13 +228,6 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
     await paste.press(process.platform === "darwin" ? "Meta+V" : "Control+V");
     await expect(paste).toHaveValue(value);
     await paste.evaluate((input) => input.remove());
-    expect(
-      await app.evaluate(({ clipboard }, text) => {
-        clipboard.writeText(text);
-        return clipboard.readText() === text;
-      }, sentinel),
-    ).toBe(true);
-
     await app.evaluate(({ clipboard }) => {
       const write = clipboard.writeText;
       clipboard.writeText = (...args) => {
@@ -245,6 +238,29 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
     await copy.click();
     await expect(page.getByText("无法复制密码。可重试，或选择「显示密码」后手动复制。")).toBeVisible();
     await expect(masked).toHaveText("••••••••");
+    await app.evaluate(async ({ clipboard }, text) => {
+      await clipboard.writeText(text);
+      const writeText = clipboard.writeText;
+      const clear = clipboard.clear;
+      const fixture = clipboard as typeof clipboard & ClipboardFixture;
+      let writes = 0;
+      clipboard.writeText = (...args) => {
+        writes++;
+        return writeText.call(clipboard, ...args);
+      };
+      clipboard.clear = (...args) => {
+        writes++;
+        clear.call(clipboard, ...args);
+      };
+      fixture.stopObservingWrites = () => {
+        clipboard.writeText = writeText;
+        clipboard.clear = clear;
+        delete fixture.stopObservingWrites;
+        return writes;
+      };
+    }, sentinel);
+    const hasSentinel = () => app.evaluate(async ({ clipboard }, text) => (await clipboard.readText()) === text, sentinel);
+    await expect.poll(hasSentinel).toBe(true);
     let responseReady: boolean | undefined;
     const release = Promise.withResolvers<void>();
     const finished = Promise.withResolvers<void>();
@@ -266,16 +282,19 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
       const current = await call<{ instanceId: string; generation: number }>("safe.status");
       await call("safe.lock", { session: { instanceId: current.instanceId, generation: current.generation } });
       await expect(page.getByTestId("safe-locked")).toBeVisible();
+      expect(await hasSentinel(), "锁定后、延迟回复放行前，剪贴板应保持原样").toBe(true);
     } finally {
       release.resolve();
     }
     await finished.promise;
-    expect(await app.evaluate(({ clipboard }, text) => clipboard.readText() === text, sentinel)).toBe(true);
+    expect(await app.evaluate(({ clipboard }) => (clipboard as typeof clipboard & ClipboardFixture).stopObservingWrites!())).toBe(0);
+    expect(await hasSentinel(), "延迟回复放行后，剪贴板应保持原样").toBe(true);
   } finally {
     await app
-      .evaluate(({ clipboard }) => {
-        const fixtureClipboard = clipboard as typeof clipboard & ClipboardCleanup;
-        fixtureClipboard.restoreFixtureText?.();
+      .evaluate(async ({ clipboard }) => {
+        const fixtureClipboard = clipboard as typeof clipboard & ClipboardFixture;
+        fixtureClipboard.stopObservingWrites?.();
+        await fixtureClipboard.restoreFixtureText?.();
         delete fixtureClipboard.restoreFixtureText;
       })
       .catch(() => undefined);

@@ -1,6 +1,7 @@
 import { type TaskDispatchSummary, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
 import { Banner, Button, CrossfadeSwitch, MasterDetailPane, WorkbenchToaster, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
+import { ArrowUpDown, SquareCheck } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { indexDependencies } from "../shared/dependency-index.js";
 import type { TaskDraft } from "../shared/draft.js";
@@ -117,7 +118,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const [editor, setEditor] = useState<EditorState | null>(null);
   const editorSession = useRef(0);
   const [folderEdit, setFolderEdit] = useState<{ edit: FolderEdit; open: boolean; savedId?: string } | null>(null);
-  const [folderMenu, setFolderMenu] = useState<{ folder: Folder | null; afterClose?: (() => void) | null } | null>(null);
+  const [folderMenu, setFolderMenu] = useState<{ folder: Folder | null; listView?: boolean; afterClose?: (() => void) | null } | null>(null);
   const [filtering, setFiltering] = useState<"open" | "closing" | null>(null);
   const [deleting, setDeleting] = useState<(RowDeletion & { accepted?: boolean }) | null>(null);
   const [removed, setRemoved] = useState<(RowDeletion & { settled?: boolean }) | null>(null);
@@ -178,7 +179,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const folderGraph = page === "folder" && !searching;
   const graphTasks = folderView === "graph" ? tasks : listTasks;
   const index = useMemo(() => (folderGraph ? indexDependencies(graphTasks) : null), [folderGraph, graphTasks]);
-  const openIds = useMemo(() => new Set(tasks.filter((task) => task.status === "open").map(({ id }) => id)), [tasks]);
+  const taskById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
 
   const sections = useMemo(() => nextSections(tasks, today, filter, folders), [tasks, today, filter, folders]);
   const visibleSections = useMemo(
@@ -375,7 +376,8 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     preview: previewOf,
     pending: (task) => pending.has(task.id),
     summary: (task) => summaries.get(summaryKey(task)),
-    hasFollowing: (task) => task.dependentIds.some((id) => openIds.has(id)),
+    taskById: (id) => taskById.get(id),
+    hasFollowing: (task) => task.dependentIds.some((id) => taskById.get(id)?.status === "open"),
     selectedId,
     selection,
     removing: new Set(removed?.view === rowView && !removed.settled ? [removed.task.id] : []),
@@ -446,26 +448,32 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const folder = page === "folder" && folderId !== null ? folders.find(({ id }) => id === folderId) : undefined;
   const readOnlyBanner = !writable && vault.data ? <Banner tone="warning">{t.readOnlyVault}</Banner> : null;
 
+  const batchDisabled = !writable || status.loading || Boolean(status.error) || ordering.busy;
+  function toggleBatch() {
+    if (picks) {
+      setPicks(null);
+    } else {
+      setSelectedId(null);
+      setTaskRequest(null);
+      setManualSorting(false);
+      setPicks(new Set());
+    }
+    focusTitle();
+  }
   const batchHeader = (
-    <BatchHeader
-      active={Boolean(selection)}
-      disabled={!writable || status.loading || Boolean(status.error) || ordering.busy}
-      visible={visible}
-      picked={picked}
-      onToggle={() => {
-        if (picks) {
-          setPicks(null);
-          return;
-        }
-        setSelectedId(null);
-        setTaskRequest(null);
-        setManualSorting(false);
-        setPicks(new Set());
-      }}
-      onSelectAll={() => setPicks(picked.length === visible.length ? new Set() : new Set(visible.map(({ id }) => id)))}
-    />
+    <div className="tasks-batch-head">
+      <BatchHeader
+        active={Boolean(selection)}
+        disabled={batchDisabled}
+        visible={visible}
+        picked={picked}
+        onToggle={toggleBatch}
+        onSelectAll={() => setPicks(picked.length === visible.length ? new Set() : new Set(visible.map(({ id }) => id)))}
+      />
+    </div>
   );
   const toolbar = selection ? <BatchToolbar tasks={picked} completed={page === "completed"} disabled={!writable || ordering.busy} onAction={openOrganization} /> : null;
+  const selectionTitle = selection ? `已选 ${picked.length} 项` : pageTitle;
 
   function openOrganization(operation: TaskOperation) {
     setOrganization({ operation });
@@ -523,7 +531,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     );
   } else if (page === "completed") {
     pageNode = (
-      <PageShell page="completed" crumb={longDate(today)} title={pageTitle} navButton={navButton} actions={batchHeader} busy={isLoading}>
+      <PageShell page="completed" crumb={longDate(today)} title={selectionTitle} navButton={navButton} actions={batchHeader} busy={isLoading}>
         <CompletedBody days={dayGroups} today={today} ctx={ctx} folds={folds} status={status} toolbar={toolbar} />
       </PageShell>
     );
@@ -538,7 +546,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       <PageShell
         page="folder"
         crumb={folder ? folder.path.slice(0, -1).join(" / ") || t.folderRoot : t.title}
-        title={pageTitle}
+        title={selectionTitle}
         navButton={navButton}
         actions={
           selection ? (
@@ -552,15 +560,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
                   setFolderView(view);
                 }}
               />
-              {folderView === "list" ? (
-                <>
-                  {batchHeader}
-                  <Button aria-pressed={manualSorting} disabled={!writable || ordering.busy || folderRows.open.length < 2} onClick={() => setManualSorting(!manualSorting)}>
-                    手工排序
-                  </Button>
-                </>
-              ) : null}
-              <FolderMenuButton disabled={!writable || !tree || ordering.busy} onMenu={() => setFolderMenu({ folder: folder ?? null })} />
+              <FolderMenuButton disabled={!writable || !tree || ordering.busy} onMenu={() => setFolderMenu({ folder: folder ?? null, listView: folderView === "list" })} />
             </>
           )
         }
@@ -576,17 +576,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
                 node:
                   folderView === "graph" ? (
                     <GraphPage status={status}>
-                      <GraphBody
-                        folderId={folderId}
-                        index={index}
-                        selectedId={selectedId}
-                        surfaceActive={!(narrow && navOpen) && (tier === "wide" || !selected)}
-                        across={!narrow}
-                        writable={writable}
-                        today={today}
-                        onOpen={open}
-                        onChanged={refresh}
-                      />
+                      <GraphBody folderId={folderId} index={index} selectedId={selectedId} surfaceActive={!(narrow && navOpen) && (tier === "wide" || !selected)} across={!narrow} writable={writable} onOpen={open} onChanged={refresh} />
                     </GraphPage>
                   ) : (
                     <div className="tasks-scroll" tabIndex={-1} aria-busy={isLoading} data-testid="task-list">
@@ -706,6 +696,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
                   id={detailId}
                   task={selected}
                   tasks={tasks}
+                  today={today}
                   writable={writable && canOrganize(selected)}
                   destination={taskRequest?.taskId === selected.id ? taskRequest.destination : undefined}
                   pending={pending.has(selected.id)}
@@ -793,6 +784,18 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       {folderMenu && tree ? (
         <TaskFolderMenu
           folder={folderMenu.folder}
+          listActions={
+            folderMenu.listView ? (
+              <>
+                <Button icon={SquareCheck} disabled={batchDisabled} onClick={() => closeFolderMenu(toggleBatch)}>
+                  批量选择
+                </Button>
+                <Button icon={ArrowUpDown} aria-pressed={manualSorting} disabled={batchDisabled || (!manualSorting && folderRows.open.length < 2)} onClick={() => closeFolderMenu(() => setManualSorting((current) => !current))}>
+                  手工排序
+                </Button>
+              </>
+            ) : null
+          }
           open={folderMenu.afterClose === undefined}
           onClosed={() => {
             if (folderMenu.afterClose === undefined) return;

@@ -3,7 +3,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
+import { stopCandidateCore } from "../helpers/candidate-desktop.js";
+import { candidateEnvironment, candidateHostHc, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
 import { root as desktopRoot, rmTree } from "../helpers/launch.js";
 
 const fixture = process.env["HUHU_AGENT_LINUX_PROBE"];
@@ -45,6 +46,8 @@ test.skip(process.platform !== "linux" || process.arch !== "x64" || !fixture || 
 test.afterAll(disposeCandidate);
 
 async function startDesktop(protection: boolean) {
+  const coreExecutable = await candidateHostHc();
+  if (!coreExecutable) throw new Error("Linux Agent 验收需要官方 HC");
   const directory = mkdtempSync(path.join(tmpdir(), "huhu-agent-e2e-"));
   for (const dir of ["vault", "home", "runtime", "desktop", "config", "data", "state", "cache"]) {
     mkdirSync(path.join(directory, dir), { mode: 0o700 });
@@ -55,6 +58,7 @@ async function startDesktop(protection: boolean) {
   chmodSync(program, 0o700);
   const env = {
     ...candidateEnvironment(),
+    HUHU_HOMECLI_HC_BIN: coreExecutable,
     HOME: path.join(directory, "home"),
     XDG_RUNTIME_DIR: path.join(directory, "runtime"),
     XDG_CONFIG_HOME: path.join(directory, "config"),
@@ -65,7 +69,10 @@ async function startDesktop(protection: boolean) {
     HUHU_VAULT: path.join(directory, "vault"),
     ...(!protection && { DBUS_SESSION_BUS_ADDRESS: "unix:path=" + path.join(directory, "unavailable-bus") }),
     ...(!packaged && { HUHU_AGENT_PTY_HOST: protection ? nativePath : path.join(directory, "unavailable-helper") }),
-    ...(!packaged && process.env["HUHU_HOMECLI_HC_BIN"] && { HUHU_HOMECLI_HC_BIN: process.env["HUHU_HOMECLI_HC_BIN"] }),
+  };
+  const cleanCore = async () => {
+    await stopCandidateCore(env, coreExecutable);
+    rmTree(directory);
   };
   const args = ["--no-sandbox", "--user-data-dir=" + path.join(directory, "desktop")];
   try {
@@ -85,7 +92,7 @@ async function startDesktop(protection: boolean) {
           try {
             await app.close();
           } finally {
-            rmTree(directory);
+            await cleanCore();
           }
         },
       };
@@ -94,7 +101,7 @@ async function startDesktop(protection: boolean) {
       throw error;
     }
   } catch (error) {
-    rmTree(directory);
+    await cleanCore();
     throw error;
   }
 }
@@ -126,8 +133,8 @@ function observe(proof: string): Observation[] {
 }
 
 async function preview(page: Page, profile: Profile) {
-  await page.locator(".agent-add-cli").click();
-  await page.getByRole("button", { name: "使用启动环境…" }).click();
+  await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+  await page.getByTestId("launch-menu").getByRole("button", { name: "使用启动环境…", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "使用启动环境", exact: true });
   await dialog.getByRole("combobox", { name: "启动环境", exact: true }).selectOption(profile.id);
   await dialog.getByRole("button", { name: "预览启动" }).click();
@@ -181,7 +188,7 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await page.getByRole("button", { name: "设置", exact: true }).first().click();
     await page.getByTestId("settings-nav-homecli").click();
     const settings = page.getByTestId("homecli-environment-settings");
-    await settings.getByRole("button", { name: "编辑启动环境 " + profile.name }).click();
+    await settings.getByRole("button", { name: "编辑启动环境 " + profile.name, exact: true }).press("Enter");
     const edit = page.getByRole("dialog", { name: "编辑启动环境" });
     await expect(edit.getByLabel("变量值", { exact: true }).nth(1)).toHaveValue("original");
     await edit.getByLabel("变量值", { exact: true }).nth(1).fill("fixture-ordinary");

@@ -32,6 +32,7 @@ const context = (patch: Partial<RowContext> = {}): RowContext => ({
   preview: () => undefined,
   pending: () => false,
   summary: () => undefined,
+  taskById: () => undefined,
   hasFollowing: () => false,
   selectedId: null,
   removing: new Set(),
@@ -160,6 +161,21 @@ test("后续展开：先列 8 项，其余折成「还有 N 项」，展开点�
   expect(lines()).toHaveLength(10);
   await act(async () => lines()[0]!.querySelector("button")!.click());
   expect(ctx.onOpenTask).toHaveBeenCalledWith("n0");
+});
+
+test("链式行显示简短状态和日期，保留完整前置原因", async () => {
+  fixture.dependents = [
+    { id: "preview", title: "生成预览", reasons: ["完成后可做"], unlocksOnCompletion: true },
+    { id: "publish", title: "发布预览", reasons: ["另需前置「生成预览」（preview）"], unlocksOnCompletion: false },
+    { id: "close", title: "收尾", reasons: ["另需前置「跨分类复核」（outside）"], unlocksOnCompletion: false },
+  ];
+  const publish = makeTask("publish", { due: "2026-12-05" });
+  ctx = context({ hasFollowing: () => true, taskById: (id) => (id === publish.id ? publish : undefined) });
+  await mount(<TaskRow task={baseTask} ctx={ctx} showChain />);
+  await act(async () => rowOf("t1").querySelector<HTMLButtonElement>('[data-testid="task-chain-toggle"]')!.click());
+  const labels = [...host.querySelectorAll(".tasks-chain-line small")];
+  expect(labels.map((label) => label.textContent)).toEqual(["完成后可做", "12月5日", "另需 1 项"]);
+  expect(labels[2]?.getAttribute("title")).toBe("另需前置「跨分类复核」");
 });
 
 test("触屏右滑超过 90px 走完成，不足不触发；没有触摸的滚动（鼠标拖拽）不触发", async () => {

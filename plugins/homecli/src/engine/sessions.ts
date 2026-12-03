@@ -386,17 +386,23 @@ export class SessionsService {
     return receipt.vaultId === this.d.vaultId && receipt.machineId === this.d.spaces.machineId;
   }
 
+  private localSessionFile(name: string): SessionRecord | undefined {
+    let session: SessionRecord;
+    try {
+      session = this.readSessionFile(name);
+    } catch {
+      return undefined;
+    }
+    if (!session.launchReceipt || this.localReceipt(session.launchReceipt)) return session;
+  }
+
   list(spaceId?: string): SessionRecord[] {
-    return this.sessionFiles()
-      .flatMap((f) => {
-        try {
-          return [this.readSessionFile(f)];
-        } catch {
-          return [];
-        }
-      }) // 单个记录损坏不拖垮整个列表
-      .filter((s) => (!s.launchReceipt || this.localReceipt(s.launchReceipt)) && (!spaceId || s.spaceId === spaceId))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const sessions: SessionRecord[] = [];
+    for (const name of this.sessionFiles()) {
+      const session = this.localSessionFile(name);
+      if (session && (!spaceId || session.spaceId === spaceId)) sessions.push(session);
+    }
+    return sessions.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
   listWithHistoryIdentities(spaceId?: string): SessionRecord[] {
@@ -413,8 +419,13 @@ export class SessionsService {
     });
   }
 
+  find(id: string): SessionRecord | undefined {
+    const name = `${id}.json`;
+    if (this.sessionFiles().includes(name)) return this.localSessionFile(name);
+  }
+
   get(id: string): SessionRecord {
-    const s = this.list().find((x) => x.id === id);
+    const s = this.find(id);
     if (!s) throw errors.notFound("会话不存在");
     return s;
   }
@@ -1645,7 +1656,7 @@ export class SessionsService {
   }
 
   reviewInputPending(id: string): boolean {
-    return this.list().some((s) => s.id === id && s.reviewComments?.some((comment) => comment.sending));
+    return this.find(id)?.reviewComments?.some((comment) => comment.sending) ?? false;
   }
 
   private async controlTerminal(session: SessionRecord, method: string, generation?: string): Promise<void> {

@@ -1,4 +1,4 @@
-import { Button, Dialog, Field, StepFlow } from "@huhu/ui";
+import { Button, Dialog, Field, Select, StepFlow } from "@huhu/ui";
 import { CapabilityError, host, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import type { MailAccountSettings, MailFolder } from "../engine/account-definition.js";
@@ -37,7 +37,7 @@ export function MailField({ label, control, error, errorId }: { label: string; c
 
 function ServerFields({ label, endpoint, onChange, disabled }: { label: string; endpoint: EndpointFields; onChange(value: EndpointFields): void; disabled?: boolean }) {
   return (
-    <fieldset className="hu-mail-group" disabled={disabled}>
+    <fieldset className="hu-mail-group" disabled={disabled} hidden={disabled}>
       <legend>{label}</legend>
       <div className="hu-mail-server">
         <MailField
@@ -51,11 +51,11 @@ function ServerFields({ label, endpoint, onChange, disabled }: { label: string; 
         <MailField
           label={`${label} 安全模式`}
           control={(id) => (
-            <select id={id} name={`${label}-security`} value={endpoint.security} onChange={(e) => onChange({ ...endpoint, security: e.target.value as MailEndpoint["security"] })}>
+            <Select id={id} name={`${label}-security`} value={endpoint.security} onChange={(e) => onChange({ ...endpoint, security: e.target.value as MailEndpoint["security"] })}>
               <option value="tls">TLS</option>
               <option value="starttls">STARTTLS</option>
               <option value="none">无加密</option>
-            </select>
+            </Select>
           )}
         />
       </div>
@@ -294,7 +294,7 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
   );
   const folderList = connection && !repair && (
     <fieldset className="hu-mail-group">
-      <legend>已发现的文件夹</legend>
+      <legend>订阅文件夹</legend>
       {connection.folders.map((folder) => (
         <label className="hu-mail-check" key={folder.path}>
           <input
@@ -389,20 +389,16 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
   return (
     <Dialog
       open
+      compact
+      busy={busy === "save"}
       title="添加邮箱"
       onClose={close}
-      wide
       error={error}
       actions={
         <>
-          <Button disabled={busy === "save"} onClick={close}>
-            取消
+          <Button disabled={busy === "save"} onClick={step === 0 ? close : back}>
+            {step === 0 ? "收起" : "上一步"}
           </Button>
-          {step > 0 && (
-            <Button disabled={busy === "save"} onClick={back}>
-              上一步
-            </Button>
-          )}
           {primary}
         </>
       }
@@ -425,64 +421,75 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
         <fieldset className="hu-mail-fields" disabled={busy === "save"}>
           <legend className="hu-mail-visually-hidden">邮箱配置</legend>
           <StepFlow
+            compact
             steps={steps}
             activeStep={step}
             ariaLabel="添加邮箱的步骤"
             focusTarget={(index) => (index === 0 && authError ? credentialInput.current : undefined)}
             renderStep={(current) =>
               current.id === "info" ? (
-                <div ref={infoPanel} className="hu-mail-step">
+                <div ref={infoPanel} className="hu-mail-step hu-mail-step-info">
+                  <MailField
+                    label="邮箱地址（必填）"
+                    control={(id) => <input id={id} name="email" type="email" autoComplete="username" spellCheck={false} autoCapitalize="none" required value={form.email} onChange={(e) => changeEmail(e.target.value)} />}
+                  />
+                  <MailField label="显示名称" control={(id) => <input id={id} name="label" value={form.label} maxLength={80} onChange={(e) => change({ ...form, label: e.target.value })} />} />
                   <MailField
                     label="邮箱提供商"
                     control={(id) => (
-                      <select id={id} name="provider" value={form.provider} onChange={(e) => change(defaults(e.target.value as MailProvider, form.email, form.label))}>
+                      <Select id={id} name="provider" value={form.provider} onChange={(e) => change(defaults(e.target.value as MailProvider, form.email, form.label))}>
                         {mailProviderSchema.options.map((provider) => (
                           <option key={provider} value={provider}>
                             {mailPreset(provider).label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     )}
-                  />
-                  <MailField label="显示名称" control={(id) => <input id={id} name="label" value={form.label} maxLength={80} onChange={(e) => change({ ...form, label: e.target.value })} />} />
-                  <MailField
-                    label="邮箱地址（必填）"
-                    control={(id) => <input id={id} name="email" type="email" autoComplete="username" spellCheck={false} autoCapitalize="none" required value={form.email} onChange={(e) => changeEmail(e.target.value)} />}
                   />
                   <MailField
                     label="认证方式"
                     control={(id) => (
-                      <select id={id} name="auth" value={form.auth} onChange={(e) => change({ ...form, auth: e.target.value as AccountForm["auth"] })}>
+                      <Select id={id} name="auth" value={form.auth} onChange={(e) => change({ ...form, auth: e.target.value as AccountForm["auth"] })}>
                         {preset.credentials.map((option) => (
                           <option key={option.method} value={option.method}>
                             {option.label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     )}
                   />
-                  {credentialField}
-                  {form.auth !== "oauth2" && (
-                    <details ref={serverDetails} open={form.provider === "custom_imap"}>
-                      <summary>收发服务器</summary>
-                      <ServerFields label="IMAP" endpoint={form.imap} onChange={(imap) => change({ ...form, imap })} />
+                  <div className="hu-mail-step-connection">
+                    {credentialField}
+                    {form.auth !== "oauth2" && (
+                      <details ref={serverDetails} open={form.provider === "custom_imap"}>
+                        <summary>收发服务器</summary>
+                        <div className="hu-mail-step-server-settings">
+                          <ServerFields label="IMAP" endpoint={form.imap} onChange={(imap) => change({ ...form, imap })} />
+                          <label className="hu-mail-check">
+                            <input type="checkbox" name="smtpEnabled" checked={form.smtpEnabled} onChange={(e) => change({ ...form, smtpEnabled: e.target.checked })} />
+                            启用 SMTP 发送
+                          </label>
+                          <ServerFields label="SMTP" endpoint={form.smtp} disabled={!form.smtpEnabled} onChange={(smtp) => change({ ...form, smtp })} />
+                        </div>
+                      </details>
+                    )}
+                    {oauthProvider && (
                       <label className="hu-mail-check">
-                        <input type="checkbox" name="smtpEnabled" checked={form.smtpEnabled} onChange={(e) => change({ ...form, smtpEnabled: e.target.checked })} />
-                        启用 SMTP 发送
+                        <input type="checkbox" checked={form.smtpEnabled} onChange={(event) => change({ ...form, smtpEnabled: event.currentTarget.checked })} />
+                        授权包含发送权限时启用发送
                       </label>
-                      <ServerFields label="SMTP" endpoint={form.smtp} disabled={!form.smtpEnabled} onChange={(smtp) => change({ ...form, smtp })} />
+                    )}
+                    <details>
+                      <summary>配置指南</summary>
+                      {guide}
                     </details>
-                  )}
-                  {oauthProvider && (
-                    <label className="hu-mail-check">
-                      <input type="checkbox" checked={form.smtpEnabled} onChange={(event) => change({ ...form, smtpEnabled: event.currentTarget.checked })} />
-                      授权包含发送权限时启用发送
-                    </label>
-                  )}
-                  {guide}
+                  </div>
                 </div>
               ) : current.id === "verify" ? (
-                <div className="hu-mail-step">
+                <div className="hu-mail-step hu-mail-step-verify">
+                  <h3 data-step-focus tabIndex={-1}>
+                    测试连接
+                  </h3>
                   <dl className="hu-mail-summary">
                     <dt>邮箱地址</dt>
                     <dd>{form.email}</dd>
@@ -511,8 +518,8 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
                   )}
                 </div>
               ) : (
-                <div className="hu-mail-step">
-                  <p role="status">{connection ? "IMAP 连接成功。选择要同步的文件夹。" : ""}</p>
+                <div className="hu-mail-step hu-mail-step-folders">
+                  {connection && <p role="status">IMAP 连接成功。</p>}
                   {folderList}
                 </div>
               )

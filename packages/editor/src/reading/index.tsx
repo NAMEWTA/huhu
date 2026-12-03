@@ -5,7 +5,7 @@ import "./compact-view.css";
 
 const FullView = lazy(() => import("../rich/index").then((module) => ({ default: module.CompactMarkdownView })));
 
-function ParagraphView({ paragraphs }: { paragraphs: readonly string[] }) {
+function ParagraphView({ paragraphs, className }: { paragraphs: readonly string[]; className: string }) {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const body = root.current;
@@ -50,7 +50,7 @@ function ParagraphView({ paragraphs }: { paragraphs: readonly string[] }) {
   }, []);
 
   return (
-    <div className="ok-root editor-ok-compact-view">
+    <div className={`ok-root ${className}`}>
       <div className="editor-ok-compact-scroll">
         <div className="editor-ok-compact-grid">
           <div className="editor-ok-compact-column">
@@ -67,10 +67,11 @@ function ParagraphView({ paragraphs }: { paragraphs: readonly string[] }) {
 }
 
 /** Synchronous read-only projection with the original OK reader as the fallback. */
-export function CompactMarkdownReader({ renderFallback, ...props }: CompactMarkdownReaderProps) {
+export function CompactMarkdownReader({ variant, renderFallback, ...props }: CompactMarkdownReaderProps) {
+  const className = variant ? `editor-ok-compact-view editor-ok-compact-view-${variant}` : "editor-ok-compact-view";
   const paragraphs = readParagraphs(props.value);
   // Key both render paths to the record so selection and suspended work cannot be reused across records.
-  if (paragraphs) return <ParagraphView key={props.id} paragraphs={paragraphs} />;
-  const view = { ...props, className: "editor-ok-compact-view" };
+  if (paragraphs) return <ParagraphView key={props.id} paragraphs={paragraphs} className={className} />;
+  const view = { ...props, className };
   return <Suspense fallback={null}>{renderFallback ? renderFallback(view) : <FullView key={props.id} {...view} />}</Suspense>;
 }

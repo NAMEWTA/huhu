@@ -154,6 +154,26 @@
     padding: 0;
     border: 0;
   }
+  .safe-entry-create-dialog {
+    width: 560px;
+    max-height: min(78dvh, 680px);
+  }
+  .safe-entry-create-dialog .safe-editor-fields {
+    gap: 8px;
+  }
+  .safe-entry-create-dialog :is(.safe-account-card, .safe-tag-editor) {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .safe-entry-create-dialog .hu-form-body > [role="status"]:empty {
+    margin: 0;
+  }
+  .safe-editor-add-account {
+    justify-self: start;
+  }
+  .safe-editor-lock {
+    margin-inline-end: auto;
+  }
   .safe-form-pair {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));

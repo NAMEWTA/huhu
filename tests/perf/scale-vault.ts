@@ -62,10 +62,9 @@ export async function createScaleVault(root: string, o: ScaleOptions = {}): Prom
       folderIds.push(folder.id);
     }
     for (let i = 0; i < tasks; i++) {
-      await service.create(
-        { title: `任务 ${i} ${WORDS[i % WORDS.length]}`, type: "human", body: `任务正文 ${i}`, tags: [WORDS[i % WORDS.length] as string], due: null, folderId: folderIds[i % folderIds.length]!, execution: null },
-        { kind: "desktop" },
-      );
+      const word = WORDS[i % WORDS.length];
+      const input = TaskWritableSchema.parse({ title: `任务 ${i} ${word}`, body: `任务正文 ${i}`, tags: [word], folderId: folderIds[i % folderIds.length] });
+      await service.create(input, { kind: "desktop" });
     }
   });
   // 档案 = Archives/<类型>/<名称>/ 下的文件夹笔记：类型的 index.md 是字段模板，档案的 index.md 存字段值

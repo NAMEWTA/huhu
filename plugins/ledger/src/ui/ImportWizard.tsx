@@ -1,4 +1,4 @@
-import { Button, DataTable, Dialog, Select, StepFlow, useRetainedValue } from "@huhu/ui";
+import { Button, DataTable, Dialog, Field, Select, StepFlow, useRetainedValue } from "@huhu/ui";
 import { createRequestId, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { AccountsView } from "../shared/entries.js";
@@ -158,12 +158,10 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
 
   function renderSource() {
     return (
-      <form id={stepForm("source")} className="hu-stack" onSubmit={submit}>
-        <h3 data-step-focus tabIndex={-1}>
-          选择账单
-        </h3>
+      <form id={stepForm("source")} className="ledger-import-source" onSubmit={submit}>
         <LedgerField label="账单来源">
           <Select
+            data-step-focus
             value={source}
             onChange={(event) => {
               setSource(event.currentTarget.value as BillSource);
@@ -188,15 +186,24 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
             ))}
           </Select>
         </LedgerField>
-        <Button type="button" variant="ghost" disabled={sourceZone === null} onClick={() => setSourceZone(null)}>
-          跟随全局
-        </Button>
-        <p className="muted">仅用于解释外部无时区原始记录</p>
+        <div className="ledger-import-zone-hint">
+          <small className="muted">仅用于解释外部无时区原始记录</small>
+          {sourceZone !== null && (
+            <Button type="button" variant="ghost" onClick={() => setSourceZone(null)}>
+              跟随全局
+            </Button>
+          )}
+        </div>
         <WorkbenchTimeZoneStatus status={settings} />
-        <LedgerField label="账单文件">
-          <input type="file" key={source} accept={source === "wechat" ? ".xlsx" : ".csv,text/csv"} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
-        </LedgerField>
-        {file && <p>{file.name}</p>}
+        <Field label="账单文件" htmlFor={`${formId}-file`}>
+          <div className="ledger-import-file">
+            <span className="hu-btn ledger-import-file-picker">
+              <span aria-hidden="true">选择文件</span>
+              <input id={`${formId}-file`} type="file" key={source} accept={source === "wechat" ? ".xlsx" : ".csv,text/csv"} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
+            </span>
+            {file ? <span className="ledger-import-file-name">{file.name}</span> : null}
+          </div>
+        </Field>
         {source === "csv" && (
           <label>
             <input type="checkbox" checked={custom} onChange={(event) => setCustom(event.currentTarget.checked)} /> 手工映射列和类型
@@ -359,7 +366,8 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
   return (
     <Dialog
       open
-      wide
+      compact
+      wide={!choosingSource && !result}
       title="导入账单"
       busy={busy}
       error={action.error}
@@ -389,6 +397,7 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
       }
     >
       <StepFlow
+        compact
         steps={steps}
         activeStep={activeStep}
         ariaLabel="导入步骤"

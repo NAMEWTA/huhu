@@ -988,6 +988,23 @@ describe("变更审查意见", () => {
     writeFileSync(path.join(dir, "sess-broken.json"), "{坏的");
     expect(svc.list(space.id)).toHaveLength(1);
   });
+  test("按 ID 读会话沿用列表的文件身份和 Vault 边界，并读取最新内容", async () => {
+    const { svc, space, sessionsDir } = setup(fakeClient().client);
+    const entry = await svc.launch(req(space));
+    expect(svc.find(entry.id)).toEqual(svc.list()[0]);
+    writeFileSync(path.join(sessionsDir, "mismatched.json"), JSON.stringify(entry));
+    expect(svc.find("mismatched")).toBeUndefined();
+    expect(svc.find(`../sessions/${entry.id}`)).toBeUndefined();
+    const file = path.join(sessionsDir, `${entry.id}.json`);
+    writeFileSync(file, JSON.stringify({ ...entry, terminalId: null }));
+    expect(svc.get(entry.id).terminalId).toBeNull();
+    writeFileSync(file, JSON.stringify({ ...entry, launchReceipt: { ...entry.launchReceipt, vaultId: "another-vault" } }));
+    expect(svc.list()).toEqual([]);
+    expect(() => svc.get(entry.id)).toThrow(expect.objectContaining({ code: "NOT_FOUND" }));
+    writeFileSync(file, "{");
+    expect(svc.find(entry.id)).toBeUndefined();
+    expect(svc.reviewInputPending(entry.id)).toBe(false);
+  });
   test("意见正文里的 C0/C1 控制字符被替换成空格（不会作为转义序列进入终端）", async () => {
     const f = fakeClient();
     const { svc, space } = setup(f.client);

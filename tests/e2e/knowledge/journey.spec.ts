@@ -399,11 +399,14 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
     // 鼠标拖动手柄：电话拖到生日下面；拖动途中 Esc 只取消拖动，不关闭对话框
     const handle = dialog.getByRole("button", { name: "调整电话的位置" });
     const target = dialog.getByRole("button", { name: "调整生日的位置" });
+    // 方向键已提交 DOM 顺序，等对话框和排序动画停下后再记录拖动前的坐标。
+    await expect.poll(() => dialog.evaluate((element) => element.getAnimations({ subtree: true }).some((animation) => animation.pending || animation.playState === "running"))).toBe(false);
     const from = (await handle.boundingBox())!;
     const to = (await target.boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(to.x + to.width / 2, to.y + to.height + 12, { steps: 8 });
+    await expect(dialog.locator("[data-sortable-lifted]").getByRole("button", { name: "调整电话的位置" })).toHaveCount(1);
     await page.keyboard.press("Escape");
     await page.mouse.up();
     await expect(dialog).toBeVisible();

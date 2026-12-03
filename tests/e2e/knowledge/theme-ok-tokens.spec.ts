@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
 import { openNoteProperties, treeItem, treeSettled } from "../helpers/tree.js";
@@ -143,12 +143,19 @@ test("F08：四主题的明暗色、紧凑与减少动效", async () => {
 });
 
 test("OP-D05：加载 OK 样式保持根变量，并在编辑器和浮层隔离控件重置", async () => {
-  const { page, vault, close } = await openApp();
-  try {
+  const { page, close } = await openApp({}, (vault) => {
+    mkdirSync(path.join(vault, ".huhu"));
+    writeFileSync(path.join(vault, ".huhu", "settings.json"), JSON.stringify({ appearance: { theme: "notion", mode: "dark" } }));
     writeFileSync(path.join(vault, "样式隔离.md"), "# 样式隔离\n\n编辑器主题对照\n");
+  });
+  try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
+    // Engine readiness can precede applying this Vault's appearance over the startup cache.
+    const root = page.locator("html");
+    await expect(root).toHaveAttribute("data-theme", "notion");
+    await expect(root).toHaveAttribute("data-mode", "dark");
     const rootTokens = () =>
-      page.locator("html").evaluate((element) => {
+      root.evaluate((element) => {
         const style = getComputedStyle(element);
         const tokens = ["--bg", "--text", "--muted", "--accent", "--font-mono", "--radius-lg", "--shadow-sm", "--background", "--color-primary"];
         return Object.fromEntries(tokens.map((name) => [name, style.getPropertyValue(name).trim()]));
@@ -172,6 +179,7 @@ test("OP-D05：加载 OK 样式保持根变量，并在编辑器和浮层隔离�
     await page.keyboard.type("/h2");
     const portal = page.locator(".ok-root.editor-ok-portal").filter({ has: page.getByRole("listbox", { name: /斜杠命令|Slash commands/ }) });
     await expect(portal).toBeVisible();
+    expect(await rootTokens()).toEqual(before);
     for (const scope of [editor, portal, page.locator("body")]) {
       const styles = await scope.evaluate((scope) => {
         const probe = document.createElement("div");

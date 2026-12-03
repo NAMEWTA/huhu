@@ -251,7 +251,7 @@
     block-size: clamp(12rem, 40vh, 26rem);
   }
 
-  .homecli-workspace-pane-body > .hu-terminal-wrap {
+  .homecli-workspace-pane-body .hu-terminal-wrap {
     min-block-size: 0;
   }
   .homecli-workspace-empty {

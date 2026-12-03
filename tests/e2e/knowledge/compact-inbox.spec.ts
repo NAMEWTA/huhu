@@ -423,6 +423,8 @@ test("MO02 收件箱状态分类：点击、方向键、横向拖动与减少动
 
     // 横向拖动分类栏：吸附到最近的分类，拖动后的点击不会误选
     await page.getByRole("tab", { name: /待处理/ }).click();
+    await expect(categories.getByRole("tabpanel", { includeHidden: true })).toHaveCount(1);
+    await expect(categories.getByRole("tabpanel")).toHaveAttribute("data-value", "pending");
     const bar = (await tabs.boundingBox())!;
     const y = bar.y + bar.height / 2;
     await page.mouse.move(bar.x + bar.width * 0.2, y);

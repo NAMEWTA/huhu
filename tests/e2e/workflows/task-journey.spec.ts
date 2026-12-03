@@ -28,12 +28,12 @@ import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstre
 import { patchFrontmatter } from "../../../packages/vault/src/semantic/frontmatter.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
-import { leaves, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
+import { leaves, placeSession, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import { huhuMcpStep, huhuMcpTools, startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import type { TaskQuestionView } from "../../../plugins/tasks/src/engine/receipt-inbox.js";
-import { candidatePackage, candidateEnvironment, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
-import { openCandidateDesktop, withFixtureCleanup, withFixtureDeadline } from "../helpers/candidate-desktop.js";
+import { candidateHostHc, candidatePackage, candidateEnvironment, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
+import { candidateCoreEndpoint, openCandidateDesktop, stopCandidateCore, withFixtureCleanup, withFixtureDeadline } from "../helpers/candidate-desktop.js";
 import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-persistent-source.js";
 import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, rmTree } from "../helpers/launch.js";
@@ -55,12 +55,19 @@ async function listDispatches(call: Call, taskId: string) {
 
 async function openTask(page: Page, title: string) {
   await page.getByRole("button", { name: "任务", exact: true }).first().click();
-  await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
-  return page.getByTestId("task-detail");
+  const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: `任务详情 ${title}`, exact: true }));
+  // Clicking the selected task again closes its detail, and a restarted workbench restores the detail it had open.
+  if (!(await detail.isVisible())) await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
+  await expect(detail).toBeVisible();
+  return detail;
 }
 
 async function openRun(page: Page, title: string) {
-  const run = (await openTask(page, title)).getByTestId("managed-task-run");
+  const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: `任务详情 ${title}`, exact: true }));
+  // Clicking the selected task again closes its detail.
+  if (!(await detail.isVisible())) await openTask(page, title);
+  await expect(detail).toBeVisible();
+  const run = detail.getByTestId("managed-task-run");
   await expect(run).toHaveCount(1);
   const expand = run.getByRole("button", { name: "展开结果", exact: true });
   if (await expand.isVisible()) await expand.click();
@@ -69,60 +76,87 @@ async function openRun(page: Page, title: string) {
 
 test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定位受阻子运行", async ({ browserName }, testInfo) => {
   void browserName; // Electron tests still require Playwright’s fixture parameter.
-  const { page, close, vault } = await openApp();
-  try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const call = caller(page);
-    await pauseRules(call);
-    const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
-    await call("settings.update", { patch: { dateTime: { zone: "UTC" } } });
-    const { at, trigger } = schedule(18);
-    const task = await call<TaskDto>("tasks.create", {
-      title: "后台派遣的原任务",
-      body: "只使用本任务固定的原会话。",
-      type: "agent",
-      tags: ["journey"],
-      availableAt: new Date(at.getTime() - 2_000).toISOString(),
-      execution: { spaceId: space!.id, target: { mode: "existing", sessionId: "fixture-closed-session" } },
-    });
-    const draft = await call<Rule>("automations.create", {
-      title: "任务旅程定时规则",
-      trigger,
-      action: { kind: "agent", input: { source: "tasks", tags: ["journey"], maxConcurrent: 1 } },
-    });
-    const rule = await call<Rule>("automations.setEnabled", { id: draft.id, enabled: true, expectedVersion: draft.version });
-    const manualIntent = { id: rule.id, expectedVersion: rule.version, intentId: randomUUID() };
-    const early = await call<{ activationId: string; summary: { processed: number } }>("automations.runNow", manualIntent);
-    expect(early.summary.processed).toBe(0);
-    expect(await listDispatches(call, task.id)).toEqual([]);
-    expect(await call("automations.runNow", manualIntent)).toEqual(early);
+  await withTaskCodex(
+    async () => ({ error: "受阻派遣不能提交模型请求" }),
+    async ({ desktop: { page, vault }, call, responses }) => {
+      const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
+      const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
+      // The scanner can find the installed CLI. Custom arguments invalidate its controlled launch at dispatch time.
+      await call("homecli.runtime.settings.update", {
+        ...settings,
+        expectedRevision: settings.revision,
+        agents: { ...settings.agents, codex: { ...settings.agents["codex"], args: ["--help"] } },
+      });
+      expect(await call("tasks.dispatch.targets", { spaceId: space!.id })).toEqual(expect.arrayContaining([expect.objectContaining({ mode: "new", provider: "codex", available: false, reason: "provider_acceptance_unavailable" })]));
+      await call("settings.update", { patch: { dateTime: { zone: "UTC" } } });
+      const { at, trigger } = schedule(18);
+      const availableAt = new Date(at.getTime() - 2_000).toISOString();
+      const task = await call<TaskDto>("tasks.create", {
+        title: "后台派遣的原任务",
+        body: "受理后核验受控启动条件。",
+        type: "agent",
+        tags: ["journey"],
+        availableAt,
+        execution: { spaceId: space!.id, provider: "codex", target: { mode: "new" } },
+      });
+      const missing = await call<TaskDto>("tasks.create", {
+        title: "原会话不存在的任务",
+        body: "只允许通过指定的已有会话派遣。",
+        type: "agent",
+        tags: ["journey"],
+        availableAt,
+        execution: { spaceId: space!.id, target: { mode: "existing", sessionId: "fixture-closed-session" } },
+      });
+      const draft = await call<Rule>("automations.create", {
+        title: "任务旅程定时规则",
+        trigger,
+        action: { kind: "agent", input: { source: "tasks", tags: ["journey"], maxConcurrent: 1 } },
+      });
+      const rule = await call<Rule>("automations.setEnabled", { id: draft.id, enabled: true, expectedVersion: draft.version });
+      const manualIntent = { id: rule.id, expectedVersion: rule.version, intentId: randomUUID() };
+      expect(Date.now()).toBeLessThan(Date.parse(availableAt));
+      const early = await call<{ activationId: string; summary: { processed: number } }>("automations.runNow", manualIntent);
+      expect(early.summary.processed).toBe(0);
+      expect(await listDispatches(call, task.id)).toEqual([]);
+      expect(await listDispatches(call, missing.id)).toEqual([]);
+      expect(await call("automations.runNow", manualIntent)).toEqual(early);
 
-    const activations = () => call<Activation[]>("automations.activations");
-    await expect.poll(async () => (await activations()).find((row) => row.ruleId === rule.id && row.scheduledFor === at.toISOString()), { timeout: 30_000 }).toMatchObject({ summary: { processed: 1 } });
-    const scheduled = (await activations()).find((row) => row.ruleId === rule.id && row.scheduledFor === at.toISOString())!;
-    const [dispatch] = await listDispatches(call, task.id);
-    expect(await call("automations.activations.dispatches", { ruleId: rule.id, activationId: scheduled.activationId })).toEqual({
-      dispatches: [{ taskId: task.id, dispatchId: dispatch!.dispatchId, runId: dispatch!.runId, state: "accepted" }],
-    });
-    const detail = await openTask(page, task.title);
-    const managed = detail.getByTestId("managed-task-run");
-    await expect(managed).toHaveAttribute("data-run-id", dispatch!.runId);
-    await expect(managed).toContainText("原会话未连接或已不可用", { timeout: 12_000 });
-    expect(await call("homecli.sessions.list", { spaceId: space!.id })).toEqual([]);
-    expect(await readdir(vault)).not.toContain("Task Runs");
-    await detail.getByTestId("task-status").click();
-    await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status, { timeout: 10_000 }).toBe("completed");
-    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByRole("button", { name: "激活记录", exact: true }).click();
-    await page.getByRole("combobox", { name: /^发生状态/ }).selectOption("attention");
-    const attention = page.getByTestId("activation-row").filter({ hasText: "任务旅程定时规则" });
-    await expect(attention).toContainText("子运行待处理");
-    await attention.getByRole("button", { name: "任务旅程定时规则" }).click();
-    await expect(page.getByTestId("occurrence-child-run")).toContainText("无法派遣");
-    await testInfo.attach("dispatch-identities", { body: JSON.stringify({ occurrenceId: scheduled.activationId, taskId: task.id, dispatch }), contentType: "application/json" });
-  } finally {
-    await close();
-  }
+      const scheduledOccurrence = async () => (await call<Activation[]>("automations.activations")).find((row) => row.ruleId === rule.id && row.scheduledFor === at.toISOString());
+      await expect.poll(scheduledOccurrence, { timeout: 30_000 }).toMatchObject({ trigger: "schedule", summary: { processed: 1, skipped: 1 } });
+      const scheduled = (await scheduledOccurrence())!;
+      const dispatches = await listDispatches(call, task.id);
+      expect(dispatches).toHaveLength(1);
+      const dispatch = dispatches[0]!;
+      expect(await call("automations.activations.dispatches", { ruleId: rule.id, activationId: scheduled.activationId })).toEqual({
+        dispatches: [{ taskId: task.id, dispatchId: dispatch.dispatchId, runId: dispatch.runId, state: "accepted" }],
+      });
+      expect(await call("automations.preview", { id: rule.id, expectedVersion: rule.version })).toMatchObject({
+        skipped: expect.arrayContaining([expect.objectContaining({ taskId: missing.id, reason: "session-unavailable", detail: "session_unavailable" })]),
+      });
+      expect(await listDispatches(call, missing.id)).toEqual([]);
+      await expect.poll(() => listDispatches(call, task.id), { timeout: 12_000 }).toMatchObject([{ runId: dispatch.runId, state: "blocked", reason: "target_unsupported" }]);
+      const detail = await openTask(page, task.title);
+      const managed = detail.getByTestId("managed-task-run");
+      await expect(managed).toHaveAttribute("data-run-id", dispatch.runId);
+      await expect(managed).toContainText("此 Agent 或会话目标不支持受控派遣");
+      expect(await call("homecli.sessions.list", { spaceId: space!.id })).toEqual([]);
+      expect(responses.requests).toHaveLength(0);
+      expect(await readdir(vault)).not.toContain("Task Runs");
+      await detail.getByTestId("task-status").click();
+      await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status, { timeout: 10_000 }).toBe("completed");
+      await page.getByRole("button", { name: "自动化", exact: true }).first().click();
+      await page.getByRole("button", { name: "激活记录", exact: true }).click();
+      await page.getByRole("combobox", { name: /^发生状态/ }).selectOption("attention");
+      const attention = page.getByTestId("activation-row").filter({ hasText: "任务旅程定时规则" });
+      await expect(attention).toHaveCount(1);
+      await expect(attention).toContainText("按排期触发");
+      await expect(attention).toContainText("子运行待处理");
+      await attention.getByRole("button", { name: "任务旅程定时规则" }).click();
+      await expect(page.getByTestId("occurrence-child-run")).toContainText("无法派遣");
+      await testInfo.attach("dispatch-identities", { body: JSON.stringify({ occurrenceId: scheduled.activationId, taskId: task.id, missingTaskId: missing.id, dispatch }), contentType: "application/json" });
+    },
+    { requireProvider: true },
+  );
 });
 
 test("完成与重开独立于 Agent 回执", async ({ browserName }) => {
@@ -228,11 +262,7 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
     const configHome = path.join(runtime, "config");
     await mkdir(path.join(configHome, "huhu"), { recursive: true });
     await writeFile(path.join(configHome, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 1, retained: 2 }));
-    desktop = await openApp(
-      { HUHU_CODEX_DISPATCH_HOME: privateHome, HUHU_CODEX_DISPATCH_BIN: provider, HUHU_HOMECLI_HC_BIN: coreBin, XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: configHome, WAYLAND_DISPLAY: undefined },
-      undefined,
-      process.env["HUHU_C01_DESKTOP_APP"],
-    );
+    desktop = await openApp({ HUHU_CODEX_DISPATCH_HOME: privateHome, HUHU_CODEX_DISPATCH_BIN: provider, HUHU_HOMECLI_HC_BIN: coreBin, XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: configHome }, undefined, process.env["HUHU_C01_DESKTOP_APP"]);
     const { app, page } = desktop;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(960, 600));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -301,6 +331,9 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
     const tasks = await call<TaskDto[]>("tasks.list", { category: "all" });
     const task = tasks.find((row) => row.title === title)!;
     expect(task.execution).toMatchObject({ provider: "codex", spaceId: space!.id, target: { mode: "resume", nativeSessionId: b.id, history: { spaceId: space!.id } } });
+    const detail = page.getByRole("tabpanel", { name: "任务", exact: true }).getByRole("region", { name: `任务详情 ${title}`, exact: true });
+    await expect(detail).toBeVisible();
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
     const changedA = oldA + "\n";
     await writeFile(a.file, changedA);
     await expect(
@@ -323,7 +356,6 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
       const id = randomUUID();
       await writeFile(path.join(unrelated, `rollout-2099-01-01T00-00-00-${id}.jsonl`), JSON.stringify({ type: "session_meta", payload: { id, cwd: other } }) + "\n");
     }
-    const detail = await openTask(page, title);
     const [submitted] = await Promise.all([
       page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "tasks.dispatch"),
       detail.getByRole("button", { name: "立即派遣", exact: true }).click(),
@@ -721,6 +753,8 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
   expect(expectedSha).toBeTruthy();
   expect(provider).toBeTruthy();
   const { executablePath, sha } = await candidatePackage();
+  const coreExecutable = await candidateHostHc();
+  if (!coreExecutable) throw new Error("候选验收需要官方 HC");
   const sandbox = await mkdtemp(path.join(tmpdir(), "huhu-task-journey-"));
   const vault = path.join(sandbox, "vault");
   const userData = path.join(sandbox, "desktop");
@@ -731,6 +765,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
   const responses = await startCodexResponsesFixture({ seedReply: "READY", result: "TASK-JOURNEY-RESULT You chose Circle." });
   const env: Record<string, string> = {
     ...candidateEnvironment(),
+    HUHU_HOMECLI_HC_BIN: coreExecutable,
     HUHU_VAULT: vault,
     HOME: home,
     USERPROFILE: home,
@@ -746,27 +781,20 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
     HUHU_CODEX_DISPATCH_HOME: providerHome,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
-  delete env.WAYLAND_DISPLAY;
-  for (const key of ["HUHU_HOMECLI_HC_BIN", "HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SOCKET", "HC_SESSION", "HC_SCOPE"]) delete env[key];
-  let coreBin: string | undefined;
-  let vaultId: string | undefined;
   try {
     for (const dir of [vault, userData, home, providerHome, runtime, gate]) await mkdir(dir, { mode: 0o700 });
     await writeFile(path.join(providerHome, "config.toml"), responses.config, { mode: 0o600 });
     const app = await electron.launch({ executablePath, args: ["--no-sandbox", `--user-data-dir=${userData}`], env });
     try {
-      coreBin = path.join(await app.evaluate(() => process.resourcesPath), "herdr", `${process.platform}-${process.arch}`, process.platform === "win32" ? "herdr-core.exe" : "herdr-core");
       const page = await app.firstWindow();
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 25_000 });
       const candidateIdentity = await confirmCandidate(app, page);
       const call = caller(page);
-      ({ id: vaultId } = await call<{ id: string }>("vault.info"));
       await pauseRules(call);
       const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
-      const seed = await call<TaskDto>("tasks.create", {
+      const seed = await call<TaskDto>("tasks.agent.create", {
         title: "原会话夹具",
         body: "Reply only with READY. Do not run tools.",
-        type: "agent",
         execution: { spaceId: space!.id, provider: "codex" },
       });
       const seedDetail = await openTask(page, seed.title);
@@ -782,10 +810,9 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       await call("settings.update", { patch: { dateTime: { zone } } });
       const { at, trigger } = schedule(33);
       const day = (instant: string) => new Date(instant).toISOString().slice(0, 10);
-      const task = await call<TaskDto>("tasks.create", {
+      const task = await call<TaskDto>("tasks.agent.create", {
         title: "原生问答任务旅程",
         body: "在回复之前必须使用原生 request_user_input 请求选择，只提供 Circle 和 Square 两个选项。用户选定后，以 TASK-JOURNEY-RESULT 开头给出唯一的最终结果。",
-        type: "agent",
         tags: ["native-journey"],
         availableAt: at.toISOString(),
         execution: { spaceId: space!.id, target: { mode: "existing", sessionId: session.id } },
@@ -890,6 +917,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       const restoredDetail = await openTask(page, task.title);
       const visibleResult = restoredDetail.getByTestId("task-timeline").locator(`[data-comment-id="${result.id}"]`);
       await expect(visibleResult).toHaveCount(1);
+      await expect(visibleResult).toBeVisible();
       await expect(visibleResult).toContainText(responses.result);
       expect((await timeline()).filter(({ event }) => event === "result")).toHaveLength(1);
       await restoredDetail.getByTestId("task-status").click();
@@ -976,10 +1004,10 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
     }
   } finally {
     try {
-      if (coreBin) await stopFixtureCore(coreBin, runtime, env, vaultId);
+      await stopCandidateCore(env, coreExecutable);
+      rmTree(sandbox);
     } finally {
       await responses.close();
-      rmTree(sandbox);
     }
   }
 });
@@ -995,6 +1023,8 @@ test("W8.2/W8.3 候选安装包：跨 Space 分栏、原生会话重连、消费
   expect(expectedSha).toBeTruthy();
   expect(provider).toBeTruthy();
   const { executablePath, sha } = await candidatePackage();
+  const coreExecutable = await candidateHostHc();
+  if (!coreExecutable) throw new Error("候选验收需要官方 HC");
 
   const sandbox = await mkdtemp(path.join(tmpdir(), "huhu-w8-workspace-"));
   const vault = path.join(sandbox, "vault");
@@ -1008,6 +1038,7 @@ test("W8.2/W8.3 候选安装包：跨 Space 分栏、原生会话重连、消费
   const responses = await startCodexResponsesFixture();
   const env: Record<string, string> = {
     ...candidateEnvironment(),
+    HUHU_HOMECLI_HC_BIN: coreExecutable,
     HUHU_VAULT: vault,
     HOME: fixtureHome,
     USERPROFILE: fixtureHome,
@@ -1023,16 +1054,11 @@ test("W8.2/W8.3 候选安装包：跨 Space 分栏、原生会话重连、消费
     HUHU_CODEX_DISPATCH_HOME: providerHome,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
-  delete env.WAYLAND_DISPLAY;
-  delete env["HUHU_HOMECLI_HC_BIN"];
-  delete env["HC_TERMINAL_ID"];
   type Space = { id: string; name: string };
   type Session = { id: string; terminalId: string; nativeSessionId?: string; state: string };
   let app: ElectronApplication | undefined;
-  let coreBin: string | undefined;
   const launch = async () => {
     app = await electron.launch({ executablePath, args: ["--no-sandbox", `--user-data-dir=${userData}`], env });
-    coreBin = path.join(await app.evaluate(() => process.resourcesPath), "herdr", "linux-x64", "herdr-core");
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 25_000 });
     await confirmCandidate(app, page);
@@ -1083,30 +1109,35 @@ esac
     const workspace = (spaceId: string) => call<WorkspaceView>("homecli.layout.local.get", { spaceId });
     const agent = () => page.getByRole("button", { name: "homecli", exact: true }).first().click();
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${id}"]`));
+    const newTerminal = () => page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true });
     const startShell = async (trigger: ReturnType<Page["getByTestId"]>, count: number) => {
       await trigger.click();
       await page.getByTestId("launch-shell").click();
       await expect(page.getByTestId("terminal-view")).toHaveCount(count, { timeout: 15_000 });
     };
     await agent();
-    await startShell(page.getByTestId("workspace-pane-launch"), 1);
+    await startShell(newTerminal(), 1);
     const [anchor] = await sessions(homeSpace!.id);
     for (const [index, direction] of ["right", "up", "down", "left"].entries()) {
-      await startShell(pane(anchor!.id).getByTestId(`workspace-split-${direction}`), index + 2);
+      const fromMenu = direction === "up" || direction === "left";
+      if (fromMenu) await pane(anchor!.id).getByRole("button", { name: "分栏更多操作", exact: true }).click();
+      const controls = fromMenu ? page.getByRole("dialog", { name: "分栏更多操作", exact: true }) : pane(anchor!.id);
+      await startShell(controls.getByTestId(`workspace-split-${direction}`), index + 2);
     }
     const originalLayout = await workspace(homeSpace!.id);
     await page.getByTestId("space-new").click();
-    await page.getByLabel("Space 名称").fill("W8 第二工作区");
-    await page.getByLabel("工作目录", { exact: true }).fill(other);
-    await page.getByTestId("space-save").click();
+    const newSpace = page.getByRole("dialog", { name: "新建 Space", exact: true });
+    await newSpace.getByLabel("Space 名称").fill("W8 第二工作区");
+    await newSpace.getByLabel("工作目录", { exact: true }).fill(other);
+    await newSpace.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "W8 第二工作区" })).toHaveAttribute("aria-pressed", "true");
-    await startShell(page.getByTestId("workspace-pane-launch"), 1);
+    await startShell(newTerminal(), 1);
     const otherSpace = (await call<Space[]>("homecli.workspaces.local.list")).find(({ name }) => name === "W8 第二工作区")!;
     const otherLayout = await workspace(otherSpace.id);
     expect((await workspace(homeSpace!.id)).layout).toEqual(originalLayout.layout);
 
     const title = "W8 单次受控派遣";
-    const task = await call<TaskDto>("tasks.create", { title, body: "Use the fixture shape question.", type: "agent", execution: { spaceId: homeSpace!.id, provider: "codex" } });
+    const task = await call<TaskDto>("tasks.agent.create", { title, body: "Use the fixture shape question.", execution: { spaceId: homeSpace!.id, provider: "codex" } });
     const taskDetail = await openTask(page, title);
     await taskDetail.getByRole("button", { name: "立即派遣", exact: true }).click();
     await expect.poll(() => listDispatches(call, task.id)).toMatchObject([{ runId: expect.any(String), attempt: 1 }]);
@@ -1120,16 +1151,27 @@ esac
     expect((await listDispatches(call, task.id))[0]).toMatchObject({ runId: run.runId, dispatchId, attempt: 1, session: { id: session.id, spaceId: homeSpace!.id } });
     const detail = await openRun(page, title);
     await detail.getByRole("button", { name: "定位原会话" }).click();
-    await page.getByTestId("workspace-session-preview").getByRole("button", { name: "放入当前标签", exact: true }).click();
+    const preview = page.getByTestId("workspace-session-preview");
+    await expect(preview.getByTestId("terminal-observer")).toBeVisible();
+    await expect(preview.getByRole("button", { name: "放入当前标签", exact: true })).toBeDisabled();
+    const [originTab] = originalLayout.layout.tabs;
+    const originalLeaves = leaves(originTab!.pane);
+    const anchorLeaf = originalLeaves.find(({ sessionId }) => sessionId === anchor!.id)!;
+    // Bind a viewer to the existing tab without changing the Task terminal's keep or input ownership.
+    const placement = placeSession(originalLayout.layout, { kind: "leaf", tab: originTab!.id, leaf: anchorLeaf.id, direction: "right" }, session.id, randomUUID());
+    expect(placement).not.toBeNull();
+    await call("homecli.layout.local.save", { spaceId: homeSpace!.id, baseVersion: originalLayout.version, layout: placement!.layout });
+    await (await openRun(page, title)).getByRole("button", { name: "定位原会话" }).click();
     await expect(pane(session.id).getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
+    await expect(pane(session.id).getByTestId("terminal-observer")).toBeVisible();
     const claimed = await workspace(homeSpace!.id);
     expect(claimed.layout.tabs.map(({ id }) => id)).toEqual(originalLayout.layout.tabs.map(({ id }) => id));
-    const [originTab] = originalLayout.layout.tabs;
     const currentLeaves = leaves(claimed.layout.tabs[0]!.pane);
-    expect(currentLeaves).toEqual(expect.arrayContaining([...leaves(originTab!.pane), expect.objectContaining({ sessionId: session.id })]));
-    expect(currentLeaves).toHaveLength(leaves(originTab!.pane).length + 1);
+    expect(currentLeaves).toEqual(expect.arrayContaining([...originalLeaves, expect.objectContaining({ sessionId: session.id })]));
+    expect(currentLeaves).toHaveLength(originalLeaves.length + 1);
     await expect(pane(anchor!.id).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
-    await pane(session.id).getByTestId("homecli-review-toggle").click();
+    await pane(session.id).getByRole("button", { name: "分栏更多操作", exact: true }).click();
+    await page.getByRole("dialog", { name: "分栏更多操作", exact: true }).getByTestId("homecli-review-toggle").click();
     await expect(page.getByTestId("review-panel").getByTestId("review-file").filter({ hasText: "w8-review.md" })).toBeVisible();
 
     await app!.close();
@@ -1202,8 +1244,12 @@ esac
     const currentTask = await openRun(page, title);
     await currentTask.getByRole("button", { name: "定位原会话" }).click();
     await pane(session.id).getByTestId("workspace-pane-close").click();
-    await page.getByRole("button", { name: "终止并关闭" }).click();
+    const closing = page.getByTestId("workspace-pane-close-dialog");
+    await expect(closing).toContainText("受控 Task · 保留运行");
+    await closing.getByRole("button", { name: "收起分栏", exact: true }).click();
     await expect(pane(session.id)).toHaveCount(0);
+    expect(await sessions(homeSpace!.id)).toContainEqual(expect.objectContaining({ id: session.id, terminalId: session.terminalId, state: "running" }));
+    await call("homecli.sessions.kill", { id: session.id });
     await expect.poll(async () => (await sessions(homeSpace!.id)).filter(({ id, state }) => id === session.id && state === "running")).toEqual([]);
     const finalTask = await openTask(page, title);
     await finalTask.getByTestId("task-status").click();
@@ -1213,15 +1259,17 @@ esac
     await agent();
     await page.getByTestId("homecli-space-item").filter({ hasText: homeSpace!.name }).click();
     await openAgentHistory(page);
-    const history = page.getByTestId("history-item").filter({ hasText: "W8 原历史" });
-    await history.getByTestId("history-resume").click();
+    // 恢复按钮在所选记录的预览区（history-transcript），不在列表行内。
+    await page.getByTestId("history-item").filter({ hasText: "W8 原历史" }).getByTestId("history-view").click();
+    await page.getByTestId("history-transcript").getByTestId("history-resume").click();
     await page.getByTestId("history-launch").getByRole("button", { name: "恢复会话" }).click();
     await expect.poll(() => sessions(homeSpace!.id)).toContainEqual(expect.objectContaining({ nativeSessionId: "fixture-w8-pi-history", state: "running" }));
     await expect.poll(() => readFile(piLaunch, "utf8").catch(() => "")).toBe(`${vault}\n${source}\n`);
     expect(await readFile(source, "utf8")).toBe(original);
-    const next = await call<TaskDto>("tasks.create", { title: "W8 已关闭目标", type: "agent", body: "只用原会话", execution: { spaceId: homeSpace!.id, target: { mode: "existing", sessionId: session.id } } });
-    await call("tasks.dispatch", { taskId: next.id, dispatchId: randomUUID(), expectedVersion: next.version, inputRevision: next.inputRevision, inputHash: next.inputHash });
-    await expect.poll(() => listDispatches(call, next.id)).toMatchObject([{ state: "blocked", reason: "target_unavailable" }]);
+    const next = await call<TaskDto>("tasks.agent.create", { title: "W8 已关闭目标", body: "只用原会话", execution: { spaceId: homeSpace!.id, target: { mode: "existing", sessionId: session.id } } });
+    // 派发准入在受理前核对目标会话：已结束的原会话直接拒绝，不生成派遣记录。
+    await expect(call("tasks.dispatch", { taskId: next.id, dispatchId: randomUUID(), expectedVersion: next.version, inputRevision: next.inputRevision, inputHash: next.inputHash })).rejects.toThrow("所选会话已结束");
+    expect(await listDispatches(call, next.id)).toEqual([]);
     await expect.poll(comments).toHaveLength(1);
     const core = await call<{ version: string }>("homecli.runtime.coreStatus");
     const codexVersion = execFileSync(provider!, ["--version"], { env, encoding: "utf8" }).trim();
@@ -1246,10 +1294,10 @@ esac
       await app?.close();
     } finally {
       try {
-        if (coreBin) await stopFixtureCore(coreBin, runtime, env);
+        await stopCandidateCore(env, coreExecutable);
+        rmTree(sandbox);
       } finally {
         await responses.close();
-        rmTree(sandbox);
       }
     }
   }
@@ -1279,7 +1327,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
       .getByTestId("homecli-space-item")
       .filter({ has: page.getByText(space.name, { exact: true }) })
       .click();
-    await page.getByTestId("workspace-pane-launch").click();
+    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveCount(1, { timeout: 15_000 });
     await page.getByTestId("workspace-split-right").click();
@@ -1297,6 +1345,9 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     expect(await call<WorkspaceView>("homecli.layout.local.get", { spaceId: space.id })).toEqual(original);
     const restoredPage = target.page;
     const read = caller(restoredPage);
+    // 恢复数据包本身不启动 Core；打开 homecli 时按 #19 的首屏准备核对宿主 HC，不属于隐式启动会话。
+    expect(await read("homecli.runtime.coreStatus")).toMatchObject({ state: "idle" });
+    await expect(lstat(candidateCoreEndpoint(target.env))).rejects.toMatchObject({ code: "ENOENT" });
     await restoredPage.getByRole("button", { name: "homecli", exact: true }).first().click();
     await restoredPage
       .getByTestId("homecli-space-item")
@@ -1314,8 +1365,8 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     await restoredPage.getByTestId("homecli-space-item").filter({ hasText: "原外部目录" }).click();
     expect(await read("homecli.workspaces.local.list")).toContainEqual(expect.objectContaining({ id: outside.id, root: "", binding: { status: "needs-binding", reason: "external" } }));
     await expect(restoredPage.getByText("请在此 Vault 中重新选择外部工作目录。", { exact: false })).toBeVisible();
-    await expect(restoredPage.getByTestId("workspace-pane-launch")).toBeDisabled();
-    expect(await read("homecli.runtime.coreStatus")).toMatchObject({ state: "idle" });
+    await expect(restoredPage.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true })).toBeDisabled();
+    expect(await read("homecli.sessions.list", { spaceId: space.id })).toEqual([]);
     await expect(lstat(path.join(targetDir, ".huhu/runtime", machineId(), "herdr"))).rejects.toMatchObject({ code: "ENOENT" });
     await testInfo.attach("workspace-package-restore", { contentType: "application/json", body: JSON.stringify({ exported, original: { version: original.version, panes: before.length }, restored }) });
   }, [
@@ -1726,21 +1777,47 @@ test("前置解锁、有效截止与循环拒绝", async () => {
     const read = (id: string) => call<TaskDto>("tasks.read", { id });
     const next = () => call<TaskDto[]>("tasks.list", { category: "next" });
     await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
-    const row = (id: string) => page.getByTestId("task-list").locator(`[data-task-id="${id}"]`);
+    const active = page.locator('.tasks-views > [data-layer="active"]');
+    const row = (id: string) => active.getByTestId("task-list").locator(`[data-task-id="${id}"]`);
     await row(b.id).getByRole("button", { name: "打开任务 生成首页预览" }).click();
     const panel = page.getByTestId("task-dependencies");
-    await panel.getByLabel("选择前置任务").selectOption(a.id);
-    await panel.getByRole("button", { name: "添加前置" }).click();
+    const dependencyPicker = page.getByTestId("detail-dependency-add");
+    await panel.getByRole("button", { name: "添加前置", exact: true }).click();
+    await dependencyPicker.getByLabel("选择任务").selectOption(a.id);
+    await dependencyPicker.getByRole("button", { name: "添加", exact: true }).click();
+    await expect(dependencyPicker).toBeHidden();
     await expect(page.getByTestId("task-readiness-reasons")).toContainText("等待前置「核对首页文案」");
+
+    await panel.getByRole("button", { name: a.title, exact: true }).click();
+    const removeLink = () => panel.getByRole("button", { name: `移除关联 ${b.title}`, exact: true }).click();
+    const confirmation = page.getByTestId("detail-dependency-remove");
+    await removeLink();
+    await expect(confirmation.locator("dd")).toHaveText([a.title, b.title]);
+    const cancel = confirmation.getByRole("button", { name: "取消", exact: true });
+    await expect(cancel).toBeFocused();
+    await cancel.click();
+    await expect(confirmation).toBeHidden();
+    expect((await read(b.id)).prerequisiteIds).toEqual([a.id]);
+    await removeLink();
+    await confirmation.getByRole("button", { name: "删除依赖", exact: true }).click();
+    await expect(confirmation).toBeHidden();
+    await expect.poll(async () => (await read(b.id)).prerequisiteIds).toEqual([]);
+    await panel.getByRole("button", { name: "添加后续", exact: true }).click();
+    await dependencyPicker.getByLabel("选择任务").selectOption(b.id);
+    await dependencyPicker.getByRole("button", { name: "添加", exact: true }).click();
+    await expect(dependencyPicker).toBeHidden();
+    await expect.poll(async () => (await read(b.id)).prerequisiteIds).toEqual([a.id]);
     await page.getByRole("button", { name: "关闭任务详情" }).click();
 
     const graph = await call<{ graphVersion: string; edges: [string, string][] }>("tasks.dependencies.graph");
     expect(graph.edges).toEqual([[a.id, b.id]]);
     await expect(call("tasks.dependencies.add", { beforeId: b.id, afterId: a.id, expectedGraphVersion: graph.graphVersion })).rejects.toThrow("任务依赖不能成环");
-    const list = page.getByRole("navigation", { name: "任务筛选" });
-    await list.getByRole("button", { name: /接下来/ }).click();
+    const nextNav = page.getByRole("navigation", { name: "任务导航", exact: true }).getByTestId("task-nav-next");
+    if (!(await nextNav.isVisible())) await page.getByTestId("task-nav-toggle").click();
+    await nextNav.click();
+    await expect(active.getByTestId("task-page-title")).toHaveText("接下来");
     await expect(row(b.id)).toHaveCount(0);
-    await expect(row(a.id)).toContainText(`后续 ${due}`);
+    await expect(row(a.id)).toContainText("后续 今天");
     await expect(row(a.id)).toContainText("解锁 1 项");
     expect(await next()).toMatchObject([{ id: a.id, due: null, effectiveDue: due, effectiveDueSourceId: b.id, nextGroup: "today" }]);
 
@@ -1790,10 +1867,12 @@ test("复制分类、批量串联和删除恢复", async () => {
     const active = page.locator('.tasks-views > [data-layer="active"]');
     const menu = page.getByTestId("tasks-module").getByTestId("task-folder-menu");
     const action = (name: string) => active.getByRole("button", { name, exact: true });
+    const bulk = (name: string) => active.getByRole("group", { name: "批量操作", exact: true }).getByRole("button", { name, exact: true });
     const row = (id: string) => active.getByTestId("task-list").locator(`[data-task-id="${id}"]`);
     const confirm = (testId: string) => page.getByTestId(testId).getByRole("button", { name: "确认", exact: true }).click();
     const startBatch = async () => {
-      await action("批量选择").click();
+      await active.getByTestId("task-folder-menu-open").click();
+      await menu.getByRole("button", { name: "批量选择", exact: true }).click();
       await action("全选").click();
     };
     await showTasks();
@@ -1824,7 +1903,7 @@ test("复制分类、批量串联和删除恢复", async () => {
     await expect(row(first.id).getByRole("checkbox")).toBeChecked();
     await expect(row(second.id).getByRole("checkbox")).toBeChecked();
     await expect(row(historical.id).getByRole("checkbox")).toHaveCount(0);
-    await action("按可见顺序串联").click();
+    await bulk("按顺序串联").click();
     await confirm("task-chain-dialog");
     await expect.poll(async () => (await read(second.id)).prerequisiteIds).toEqual([first.id]);
     await expect(row(second.id)).toHaveAttribute("data-state", "wait");
@@ -1832,23 +1911,23 @@ test("复制分类、批量串联和删除恢复", async () => {
     await ended.click();
     await startBatch();
     await expect(row(historical.id).getByRole("checkbox")).toBeChecked();
-    await action("批量完成").click();
+    await bulk("完成").click();
     const early = page.getByTestId("task-status-dialog");
     await expect(early).toContainText("等待前置「批量甲」");
     await early.getByRole("button", { name: "取消", exact: true }).click();
     await expect(early).toBeHidden();
     expect((await read(second.id)).status).toBe("open");
-    await action("批量完成").click();
+    await bulk("完成").click();
     await confirm("task-status-dialog");
     await expect.poll(async () => (await read(second.id)).status).toBe("completed");
     await expect(row(second.id)).toHaveAttribute("data-state", "done");
     await startBatch();
-    await action("批量重开").click();
+    await bulk("重开").click();
     await confirm("task-status-dialog");
     await expect.poll(async () => (await read(first.id)).status).toBe("open");
     await expect(row(first.id)).toHaveAttribute("data-state", "ready");
     await startBatch();
-    await action("批量移动").click();
+    await bulk("移动").click();
     await page.getByTestId("task-move-dialog").getByLabel("目标分类").selectOption("");
     await confirm("task-move-dialog");
     await expect.poll(async () => (await read(first.id)).folderId).toBeNull();
@@ -1972,8 +2051,11 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
       });
       await row(agent.id).getByTestId("task-open").click();
       const dependencies = page.getByTestId("task-dependencies");
-      await dependencies.getByLabel("选择前置任务").selectOption(before.id);
       await dependencies.getByRole("button", { name: "添加前置", exact: true }).click();
+      const dependencyPicker = page.getByTestId("detail-dependency-add");
+      await dependencyPicker.getByLabel("选择任务").selectOption(before.id);
+      await dependencyPicker.getByRole("button", { name: "添加", exact: true }).click();
+      await expect(dependencyPicker).toBeHidden();
       await expect(page.getByTestId("task-readiness-reasons")).toContainText(`等待前置「${before.title}」`);
       await page.getByTestId("detail-close").click();
       await expect(row(agent.id)).toHaveCount(0);

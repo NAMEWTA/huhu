@@ -1,8 +1,8 @@
 import { DASHBOARD_COLUMNS, type HomeWidgetDefinition } from "@huhu/contracts";
-import { useSortable, type SortableItemControls, type UseSortableOptions } from "@huhu/ui";
+import { useCrossfadePaneActive, useSortable, type SortableItemControls, type UseSortableOptions } from "@huhu/ui";
 import { calcGridItemPosition, cloneLayout, GridLayout, noCompactor, type EventCallback, type Layout, type LayoutItem } from "react-grid-layout";
 import { defaultConstraints, transformStrategy, type LayoutConstraint, type PositionStrategy } from "react-grid-layout/core";
-import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type TouchEvent as ReactTouchEvent } from "react";
+import { cloneElement, memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type TouchEvent as ReactTouchEvent } from "react";
 import { movePlacement, orderPlacements, samePlacement, type Placement } from "./dashboard-layout.js";
 
 export const DASHBOARD_NARROW_WIDTH = 620;
@@ -49,7 +49,12 @@ interface DashboardGridProps {
   renderTile(placement: Placement, sort: SortableItemControls | undefined): ReactElement<{ style?: CSSProperties }>;
 }
 
-export function DashboardGrid({ width, narrow, editable, items, definitionFor, onChange, onCancel, sorting, renderTile }: DashboardGridProps) {
+export function DashboardGrid(props: DashboardGridProps) {
+  const active = useCrossfadePaneActive();
+  return <DashboardGridContent {...props} editable={active && props.editable} />;
+}
+
+const DashboardGridContent = memo(function DashboardGridContent({ width, narrow, editable, items, definitionFor, onChange, onCancel, sorting, renderTile }: DashboardGridProps) {
   const canvas = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [preview, setPreview] = useState<{ id: string; kind: Gesture["kind"]; drop?: LayoutItem } | null>(null);
@@ -212,4 +217,4 @@ export function DashboardGrid({ width, narrow, editable, items, definitionFor, o
       {dropPosition && <div aria-hidden className="hu-dashboard-drop-preview" style={transformStrategy.calcStyle(dropPosition)} />}
     </div>
   );
-}
+});

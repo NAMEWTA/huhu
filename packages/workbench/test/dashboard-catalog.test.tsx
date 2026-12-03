@@ -2,6 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { defaultDashboardBoard, homeWidgetType, kernelHomeWidgets, type HomeWidgetDefinition } from "@huhu/contracts";
+import { MotionProvider } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DashboardCatalog } from "../src/home/DashboardCatalog.js";
@@ -17,7 +18,6 @@ let reduced = false;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   reduced = false;
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") ? reduced : false, addEventListener() {}, removeEventListener() {} }));
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.setAttribute("open", "");
@@ -53,7 +53,13 @@ async function open(overrides: Partial<Parameters<typeof DashboardCatalog>[0]> =
     onClose: vi.fn(),
     ...overrides,
   };
-  await act(async () => root.render(<DashboardCatalog {...props} />));
+  await act(async () =>
+    root.render(
+      <MotionProvider preference={reduced ? "reduced" : "full"}>
+        <DashboardCatalog {...props} />
+      </MotionProvider>,
+    ),
+  );
   return props;
 }
 
@@ -61,7 +67,7 @@ const card = (name: string) => [...container.querySelectorAll<HTMLElement>("arti
 const trigger = (name: string) => card(name).querySelector<HTMLButtonElement>(".hu-dashboard-flip-trigger")!;
 const faces = (name: string) => [...card(name).querySelectorAll<HTMLElement>(".hu-dashboard-flip-face")] as [HTMLElement, HTMLElement];
 
-test("默认显示正面；点击触发器翻到背面，来源、推荐尺寸和可用性在背面，只有当前面对读屏可见", async () => {
+test("默认显示正面；点击触发器翻到背面查看来源和推荐尺寸，只有当前面对读屏可见", async () => {
   await open();
   const [front, back] = faces("专注");
   expect(card("专注").dataset["flipped"]).toBeUndefined();
@@ -81,7 +87,6 @@ test("默认显示正面；点击触发器翻到背面，来源、推荐尺寸�
   expect(back.getAttribute("aria-hidden")).toBeNull();
   expect(back.textContent).toContain("来源 工作台");
   expect(back.textContent).toContain("推荐尺寸 3 × 2");
-  expect(back.textContent).toContain("当前可用");
   // The trigger is outside both faces, so one focus stop survives the flip and the label does not change.
   expect(document.activeElement).toBe(trigger("专注"));
   expect(trigger("专注").getAttribute("aria-label")).toBe("查看 专注 的参数");

@@ -1,7 +1,7 @@
 import { isTaskAvailable, type TaskDispatchSummary, type TaskDto } from "@huhu/contracts";
 import { Badge, Button, Dialog, Field } from "@huhu/ui";
 import { CapabilityError, createRequestId, host, requestOpenAgentSession, requestOpenMailDelivery, useCapability, useEngine, useQueryClient, type ModuleProps, type TaskDestination } from "@huhu/workbench";
-import { History } from "lucide-react";
+import { Bot, CalendarClock, Info, Send } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { z } from "zod";
 import type { DispatchInput, DispatchReceipt, RetryDispatch, StopReceipt, TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
@@ -10,10 +10,12 @@ import type { TaskReplyView, TaskSupplementView } from "../engine/native-replies
 import type { TaskQuestionView } from "../engine/receipt-inbox.js";
 import type { resultDeliveryDescriptors } from "../engine/result-delivery.js";
 import { TaskRunMarkdownView } from "./compact.js";
+import { formatInstant, readableReason } from "./format.js";
 import { t } from "./i18n.js";
 import { TaskMcpAuthorization } from "./TaskMcpAuthorization.js";
 import { NewTaskRoundDialog } from "./NewTaskRoundDialog.js";
 import { useReferenceIndex } from "./references.js";
+import { TASK_DISPATCH_LABEL } from "./TaskRows.js";
 
 type Reply = z.infer<typeof TaskReplyView>;
 type Question = z.infer<typeof TaskQuestionView> & { reply?: Reply };
@@ -128,6 +130,21 @@ export function TaskDispatchPanel({
   const showNewRound = task.status === "open" && !task.readOnly && (task.execution?.target?.mode ?? "new") === "new" && hasEndedRound === true;
   const canStartRound = showNewRound && ready && !request && !submitting;
   const early = !isTaskAvailable(task.availableAt, new Date());
+  const readinessReasons = new Set([...task.dependencyProblems, ...task.waitingReasons]);
+  const blockers = [...new Set([...readinessReasons, ...task.dispatchBlockers].map((reason) => (readinessReasons.has(reason) ? readableReason(reason, zone ?? "UTC") : reason)))];
+  const mark = summary ? TASK_DISPATCH_LABEL[summary.state] : "—";
+  let eligibility = "正在读取";
+  if (task.status === "completed") eligibility = "任务已完成";
+  else if (task.readOnly) eligibility = "只读任务";
+  else if (task.dependencyProblems.length) eligibility = "前置关系有问题";
+  else if (task.waitingReasons.some((reason) => reason.startsWith("等待前置"))) eligibility = "等待前置";
+  else if (task.waitingReasons.length) eligibility = "未到可做时间";
+  else if (blockers.length) eligibility = "暂不可派发";
+  else if (summary?.occupiedByOtherInput) eligibility = "上一版输入仍占用任务";
+  else if (summaryError || readError) eligibility = "读取失败";
+  else if (summary && !firstDispatch) eligibility = mark;
+  else if (early) eligibility = "未到最早派发时间";
+  else if (ready) eligibility = "可派发";
 
   useEffect(() => {
     if (!busyTask) return;
@@ -187,10 +204,40 @@ export function TaskDispatchPanel({
   }
 
   return (
-    <section ref={runList} className="hu-tw-detail-section" aria-label="Agent 派遣">
-      <h3>
-        <History size={14} aria-hidden /> Agent 派遣
-      </h3>
+    <section ref={runList} aria-label="Agent 派遣">
+      <div className="tasks-detail-card tasks-dispatch-card" data-testid="task-dispatch-card">
+        <dl>
+          {[
+            { icon: Bot, label: "派发标记", value: mark },
+            { icon: CalendarClock, label: "最早派发", value: task.availableAt ? <time dateTime={task.availableAt}>{formatInstant(task.availableAt, zone ?? "UTC")}</time> : "未设置" },
+            { icon: Info, label: "执行资格", value: eligibility },
+          ].map(({ icon: Icon, label, value }) => (
+            <div className="tasks-prop" key={label}>
+              <dt>
+                <Icon size={16} aria-hidden />
+                {label}
+              </dt>
+              <dd className="tasks-prop-value">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {request ? (
+          <Button className="tasks-dispatch-submit" loading={submitting} onClick={() => void submit(request)}>
+            核对原请求
+          </Button>
+        ) : task.status === "open" && (summary === undefined || firstDispatch) ? (
+          <Button className="tasks-dispatch-submit" icon={Send} variant="primary" disabled={!canDispatch || submitting} onClick={() => (early ? setEarlyDialog(true) : void submit(newRequest(false)))}>
+            {canDispatch ? (early ? "提前派遣" : "立即派遣") : "派发给 Agent"}
+          </Button>
+        ) : null}
+        {task.status === "open" && blockers.length ? (
+          <ul className="tasks-reasons" data-testid="task-readiness-reasons">
+            {blockers.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
       <TaskResources zone={zone} />
       {task.mcpAuthorization || (task.execution?.provider === "codex" && (task.execution.target?.mode ?? "new") === "new") ? (
         <div className="row">
@@ -199,17 +246,6 @@ export function TaskDispatchPanel({
         </div>
       ) : null}
       {mcpOpen ? <TaskMcpAuthorization task={task} close={() => setMcpOpen(false)} refresh={refresh} /> : null}
-      {request ? (
-        <Button loading={submitting} onClick={() => void submit(request)}>
-          核对原请求
-        </Button>
-      ) : task.status === "open" && (summary === undefined || firstDispatch) ? (
-        <div className="row">
-          <Button variant="primary" disabled={!canDispatch || submitting} onClick={() => (early ? setEarlyDialog(true) : void submit(newRequest(false)))}>
-            {early ? "提前派遣" : "立即派遣"}
-          </Button>
-        </div>
-      ) : null}
       {summaryError ? <p role="status">暂时无法读取派遣摘要。</p> : null}
       {summary?.occupiedByOtherInput ? <p role="status">旧输入仍有派遣占用。</p> : null}
       {showNewRound ? (

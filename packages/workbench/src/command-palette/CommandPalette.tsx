@@ -1,5 +1,5 @@
-import { FileIcon, IconButton } from "@huhu/ui";
-import { ArrowUpRight, Command, Search } from "lucide-react";
+import { IconButton } from "@huhu/ui";
+import { Search } from "lucide-react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
@@ -180,7 +180,6 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
               groupLabel: groupOf(h.archive ? "archive" : h.kind).label,
               title: h.title || h.path,
               hint: h.path,
-              icon: <FileIcon name={h.path} dir={h.kind === "dir"} size={18} />,
               isCurrent: isLatest,
               run: () => onOpenResult?.(h),
             },
@@ -207,18 +206,16 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         group: "module",
         title: m.title,
         hint: "打开模块",
-        icon: m.icon,
         run: () => {
           void s.openModule(m.id, { onOpen: () => focusOpenedModule(ui, m.id) });
         },
       })),
-      ...commands.map((c): PaletteItem => ({ id: `cmd:${c.id}`, group: "command", title: c.title, hint: "命令", icon: <Command size={18} aria-hidden />, run: c.run })),
+      ...commands.map((c): PaletteItem => ({ id: `cmd:${c.id}`, group: "command", title: c.title, hint: "命令", run: c.run })),
       ...pluginCommands.map((c): PaletteItem => ({
         id: `ext:${c.pluginId}:${c.id}`,
         group: "command",
         title: c.title,
         hint: `扩展 · ${c.pluginId}`,
-        icon: <Command size={18} aria-hidden />,
         run: () => void (client && runExternalCommand(client, c).catch(() => undefined)),
       })),
     ],
@@ -233,8 +230,6 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         group: "result",
         groupLabel: "知识库",
         title: "在知识库检索",
-        hint: query,
-        icon: <Search size={18} aria-hidden />,
         run: () => {
           void ui.getState().openModule("notes", {
             onOpen: () => {
@@ -332,6 +327,11 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
             <kbd>ESC</kbd>
           </div>
           <div className="shell-search-popover">
+            {(items.length === 0 || (items.length === 1 && items[0]?.id === "search:knowledge")) && (
+              <p className="shell-command-empty" role="status">
+                {searching ? "搜索中…" : "没有找到结果"}
+              </p>
+            )}
             <div id={listId} className="shell-command-results" role="listbox" aria-label="搜索结果">
               {items.map((it, i) => (
                 <Fragment key={it.id}>
@@ -340,33 +340,16 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
                       {it.groupLabel}
                     </div>
                   ) : null}
-                  <button
-                    id={`${listId}-option-${i}`}
-                    type="button"
-                    role="option"
-                    tabIndex={-1}
-                    aria-selected={i === sel}
-                    className={i === sel ? "selected" : ""}
-                    data-testid="palette-item"
-                    data-group={it.group}
-                    onPointerMove={() => setSel(i)}
-                    onClick={() => run(it)}
-                  >
-                    <span className="shell-command-icon">{it.icon ?? <Command size={18} aria-hidden />}</span>
-                    <span className="hu-flex-fill">
-                      <strong>{it.title}</strong>
-                      {it.hint ? <small>{it.hint}</small> : null}
-                    </span>
-                    <ArrowUpRight size={15} aria-hidden />
+                  <button id={`${listId}-option-${i}`} type="button" role="option" tabIndex={-1} aria-selected={i === sel} data-testid="palette-item" data-group={it.group} onPointerMove={() => setSel(i)} onClick={() => run(it)}>
+                    <strong>{it.title}</strong>
+                    {it.hint ? <small>{it.hint}</small> : null}
                   </button>
                 </Fragment>
               ))}
-              {items.length === 0 ? <p className="shell-tw-empty-group">{searching ? "搜索中…" : "没有找到结果"}</p> : null}
             </div>
             <div className="shell-palette-foot">
               <span>↑ ↓ 选择 · Enter 打开</span>
               <span>ESC 关闭</span>
-              <span>所有结果遵循当前插件状态</span>
             </div>
           </div>
         </div>

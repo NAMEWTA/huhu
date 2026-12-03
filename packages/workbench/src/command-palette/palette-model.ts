@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 export interface PaletteItem {
   id: string;
   group: "module" | "command" | "result";
@@ -7,7 +5,6 @@ export interface PaletteItem {
   groupLabel?: string;
   title: string;
   hint?: string;
-  icon?: ReactNode;
   isCurrent?(): boolean;
   run(): void;
 }

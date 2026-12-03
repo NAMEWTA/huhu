@@ -13,17 +13,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("没有 Worker 的环境回退到同线程排版：横排按层向右，竖排按层向下，每条依赖有曲线路径", async () => {
+test("没有 Worker 的环境回退到同线程排版：横排按层向右，竖排按层向下，每条依赖由直线段组成", async () => {
   const across = await layout(ids, edges, node, true, new AbortController().signal);
   expect(across.at.get("b")!.x).toBeGreaterThan(across.at.get("a")!.x);
   expect(across.at.get("c")!.x).toBeGreaterThan(across.at.get("b")!.x);
   expect(across.node).toEqual(node);
   expect([...across.paths.keys()].sort()).toEqual(["a>b", "b>c"]);
-  expect(across.paths.get("a>b")).toMatch(/^M[\d. -]+ C/);
+  expect(across.paths.get("a>b")).toMatch(/^M[\d. -]+( L[\d. -]+)+$/);
   const down = await layout(ids, edges, node, false, new AbortController().signal);
   expect(down.at.get("b")!.y).toBeGreaterThan(down.at.get("a")!.y);
   expect(down.at.get("b")!.x).toBe(down.at.get("a")!.x);
   expect(down.height).toBeGreaterThan(across.height);
+});
+
+test.each([
+  { across: true, gap: 26 },
+  { across: false, gap: 20 },
+])("三节点链应用原型的 14px 内边距及 $gap px 间距", async ({ across, gap }) => {
+  const size = { width: across ? 150 : 116, height: 54 };
+  const result = await layout(["a", "b", "c"], edges, size, across, new AbortController().signal);
+  expect(result.at.get("a")).toEqual({ x: 14, y: 14 });
+  const axis = across ? "x" : "y";
+  const step = (across ? size.width : size.height) + gap;
+  expect(result.at.get("b")![axis]).toBeCloseTo(14 + step);
+  expect(result.at.get("c")![axis]).toBeCloseTo(14 + step * 2);
+  expect(across ? result.width : result.height).toBeCloseTo(28 + step * 2 + (across ? size.width : size.height));
 });
 
 // ELK's real message protocol is shared by the bundled implementation and the worker.
@@ -82,6 +96,7 @@ test.each(["error", "messageerror"] as const)("Worker 异步 %s 事件触发同�
   expect(result.at.get("b")!.x).toBeGreaterThan(result.at.get("a")!.x);
 });
 
+// 回退路径在主线程加载完整 ELK 包；全量单测并行时加载可超过默认 5 秒。
 test("静默 Worker 超时后回退，含环的关系仍能排版并保留两条边", async () => {
   const workers = await fakeWorkers();
   vi.useFakeTimers();
@@ -102,4 +117,4 @@ test("静默 Worker 超时后回退，含环的关系仍能排版并保留两条
   expect(workers[0]!.terminate).toHaveBeenCalledOnce();
   expect([...result.at.keys()]).toEqual(expect.arrayContaining(["a", "b"]));
   expect([...result.paths.values()]).toEqual([expect.stringMatching(/^M/), expect.stringMatching(/^M/)]);
-});
+}, 30_000);

@@ -22,6 +22,14 @@
 
 执行 `node .agents/skills/dev-formal-verify-huhu-domains/check.mjs`。程序调用真实注册表、VaultFiles、SQLite 和知识快照。故障变体写入临时目录，捕获预期反例后重跑正常实现。P1–P5 有有限机器检查，P6–P8 采用上面的等式替换和穷尽分支推导，用定向应用或单测核对实现映射。四种故障变体分别涉及跨插件所有者、恢复时的等时槽、重复发生标识、非前缀匹配。[可执行检查与漂移处理](../../../skills/dev-formal-verify-huhu-domains/SKILL.md)
 
+**T2 · Tasks 依赖图。** 对同一真实路径上的 Vault、任意合法且标识唯一的有限初态 DAG、任意受支持 Tasks 写入序列，取当前可读任务为顶点，`indexDependencies().edges` 为图的边。对同一图版本发起的 A→B 和 B→A 并发新增，至多一次提交关系变化。任一发布或恢复前缀的图保持无环，每条可查询边的两个端点都存在。单边新增持 Vault 图队列读版本、核对端点和从 B 到 A 的可达性，再在替换前复核图版本。新环必须经过新边，因此等价于此前存在 B 到 A 的路径。删边、删点或暂时看不到有效任务只会取子图。新建任务在新 ID 上接入存在的前置。批量串联验证最终图，每个写入前缀是该图的子图。分类副本为源子图的一组新 ID，按拓扑序发布，回滚按逆序撤回。因而在这些写入规则和 Vault 单写者前提下，可按每次发布归纳。单文件以替换或独占创建为发布点，多文件以 `OperationLog` 的准备、逐步发布和提交记录为恢复边界。
+
+执行检查驱动真实 `TasksService`、`SemanticRepository` 和 `OperationLog`，覆盖三任务 25 个可达 DAG 的 450 条增删转移、两个相反队列次序，以及单边 2、串联 8、复制 14、删除 11 个中断与重开切点。移除生产环检查后，A→B 已提交时按新版本重试 B→A 出现反例。按 S2，系统回收站已移除 A 但删除尚待确认时，B 文件可保留 A 的 ID。查询图过滤该失踪端点，恢复日志冻结 B 的派发，核实后才清除引用。原始 Markdown 在这个窗口内存在悬空引用。外部编辑、磁盘损坏、断电、系统回收站真实实现，以及持久日志之间的底层原语切点另验。[关系写入](../../../../plugins/tasks/src/engine/service.ts#L329-L359) · [Vault 图队列与环检查](../../../../plugins/tasks/src/engine/task-dependencies.ts#L10-L19) · [边枚举](../../../../plugins/tasks/src/shared/dependency-index.ts#L18-L55) · [批量串联与复制](../../../../plugins/tasks/src/engine/task-batch.ts#L224) · [删除确认与清边](../../../../plugins/tasks/src/engine/task-deletion.ts#L264-L384) · [持久操作与恢复](../../../../packages/vault/src/operations.ts#L191-L272)
+
+**T3 · 首发准入与派发身份。** 对同一 Vault 的任意未送达首次执行输入 `(taskId,inputRevision,inputHash)` 和任意 `dispatchId`，在最终开始提交输入时，前置必须仍完成、`startAt` 已到且配置仍有效。忽略目标可靠确认未送达的尝试，每个 `dispatchId` 至多发生一次送达。扫描计划在冻结发生前重读候选，Tasks 受理、领取和进入 `sending` 再查同一输入，执行端在提交前调用 `finalAdmission`。受理将 ID 映射到唯一事件文件并验证请求摘要，合法重交返回原运行。`sending` 先于执行器调用持久化。进程中断后对 `sending/unknown` 查询原身份，确认未送达才回到 `claimed`。确认送达后状态保持原绑定，回执接受校验完整绑定和载荷，重复 ACK 以及任务结果消息使用原标识。以此对任意受理、重放、重开和回执交错归纳，送达次数只可能在发出首份输入时从零增加为一。归纳依赖同一 Vault 单写者、回执身份与执行端的 `not_sent` 证据真实，以及执行端从最终检查到提交使用同一有效输入。
+
+执行检查组合真实 Automations 冻结与重放、Tasks 派发和回执文件，以及可观察执行端。覆盖 36 种前置重开、`startAt` 推迟和配置失效与受理前、`pending`、`claimed` 重开和最终准入的交错，另有 11 个派发与回执切点、4 个扫描切点和 1 个冻结后撤销。移除执行端准入复核会放行已重开的前置，把对账改回发送会使同一 ID 送达两次。迟到结果在绑定建立前拒绝，在绑定恢复后按原身份接收，重复结果只写一次。实际 HomeCLI 目标、原生进程及远端传输未驱动，进程断点以同目录重开重放，未验证操作系统断电持久性或远端提供者的外部幂等。[扫描选择](../../../../plugins/automations/src/engine/service.ts#L374-L403) · [发生落盘与受理](../../../../plugins/automations/src/engine/task-scan-occurrences.ts#L391-L423) · [初次受理](../../../../plugins/tasks/src/engine/dispatch.ts#L723-L815) · [领取、发送、对账](../../../../plugins/tasks/src/engine/dispatch.ts#L1405-L1588) · [回执收件箱](../../../../plugins/tasks/src/engine/receipt-inbox.ts#L159) · [本机输入提交](../../../../plugins/homecli/src/engine/sessions.ts#L1621-L1653)
+
 ## 其他已发现的义务
 
 以下是待证明的实现级义务。现有回归或应用验收为可信的代码映射和重放入口。“目标”表示预期合同，遇到可重放反例须保留差异和修复决定。
@@ -45,6 +53,8 @@
 | S2 | 同槽实时触发与补跑按原身份对账；手动发生有独立身份；未知外部结果重启后仍可核实 | Scheduler、periodic plans、reminder deliveries、task-scan occurrences。模拟睡眠/跨时区、动作已送达但回执丢失与暂停恢复 |
 | S3 | 来源页与中心查同一计划；停用来源不制造私有计划，来源恢复后仅按有效窗口安排 | 5 个 `PeriodicPlanSource` 和任务跟进/提醒。清点动态端口并测双页面旧修订冲突；工作台全局时区、源业务账期、DST 和日期回拨分项建模 |
 | T1 | Tasks 的输入修订、执行与回执身份相配，旧回执或重复回执不能改写另一次任务 | Tasks `dispatch.ts`、`receipt-inbox.ts`、homecli 回执端口。用两个任务、两个 dispatch、乱序答复/取消与重启做状态搜索 |
+| T2 | 同一 Vault 中反向并发新增至多一个提交，任一可查询图的边都在现存端点间且无环 | 真实 Tasks 图、批量、系统删除端口与恢复日志。删除待核实的存储引用保留并门控派发。见 T2 证明 |
+| T3 | 首发前重验前置、`startAt` 与配置，同一 `dispatchId` 至多送达一次 | 真实发生、派发与回执日志，执行端证据与最终提交相邻性是证明前提。见 T3 证明 |
 | H1 | homecli 的 Vault、机器、Space、终端和附着租约一致；关闭一个观察者不终止其他使用者 | `terminal-bridge.ts`、`target-workspaces.ts`、`herdr-client`。交错共享附着、失联与重开，用终端尾序号及存活进程校验 |
 | H2 | SSH 信任和资源授权按连接主体执行；流分片保持字节/顺序，重连、慢读和关闭回收拥有的资源 | SSH manager、terminal bridge、文件/转发/monitor 端口。记录身份绑定、序号、文件散列、FD 和外部进程；协议/OS 层行为标明假设 |
 | L1 | 同一已入账身份不能重复记账；金额、币种和业务日期在导入、汇总、冲销中一致 | Ledger recurring、imports、reconciliation、reports 的数据库事务。用相同发生叠加重试，校验明细、余额和报表守恒 |

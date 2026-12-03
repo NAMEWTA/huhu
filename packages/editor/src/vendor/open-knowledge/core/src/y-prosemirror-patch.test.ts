@@ -1,5 +1,6 @@
 import type { Dirent } from 'node:fs';
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -217,15 +218,16 @@ describe('R13 patch verification (y-prosemirror + @tiptap/y-tiptap)', () => {
     expectYmarkEncoding(patchContent);
   });
 
-  test('dep-tree invariant: no destructive delete in any shipped bundle', () => {
+  // Huhu 适配：依赖树扫描读取数千个文件，冷缓存时可达数十秒；改为异步读取，避免阻塞 Vitest worker 的 RPC 心跳。
+  test('dep-tree invariant: no destructive delete in any shipped bundle', async () => {
     const offending: Array<{ path: string; line: number }> = [];
     const reachedPackages = new Set<string>();
 
-    function scanArtifactDir(dir: string, depth: number) {
+    async function scanArtifactDir(dir: string, depth: number): Promise<void> {
       if (depth > MAX_ARTIFACT_DEPTH) return;
       let entries: Dirent[];
       try {
-        entries = readdirSync(dir, { withFileTypes: true });
+        entries = await readdir(dir, { withFileTypes: true });
       } catch {
         return;
       }
@@ -233,13 +235,13 @@ describe('R13 patch verification (y-prosemirror + @tiptap/y-tiptap)', () => {
         if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
         const full = join(dir, entry.name);
         if (entry.isDirectory()) {
-          scanArtifactDir(full, depth + 1);
+          await scanArtifactDir(full, depth + 1);
           continue;
         }
         if (!/\.(?:js|cjs|mjs)$/.test(entry.name)) continue;
         let src: string;
         try {
-          src = readFileSync(full, 'utf8');
+          src = await readFile(full, 'utf8');
         } catch {
           continue;
         }
@@ -250,17 +252,24 @@ describe('R13 patch verification (y-prosemirror + @tiptap/y-tiptap)', () => {
       }
     }
 
-    function scanPackageDir(pkgDir: string) {
-      reachedPackages.add(basename(pkgDir));
-      for (const artifactRoot of ARTIFACT_ROOTS) {
-        scanArtifactDir(join(pkgDir, artifactRoot), 0);
-      }
-    }
-
+    const packageDirs: string[] = [];
     const visited = new Set<string>();
     for (const root of installedPackageRoots()) {
-      walkInstalledPackageDirs(root, scanPackageDir, visited);
+      walkInstalledPackageDirs(root, (pkgDir) => packageDirs.push(pkgDir), visited);
     }
+    // 有限并发扫描：全量 vendor 套件并行时单线程逐包读取会逼近超时。
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: 16 }, async () => {
+        while (next < packageDirs.length) {
+          const pkgDir = packageDirs[next++]!;
+          reachedPackages.add(basename(pkgDir));
+          for (const artifactRoot of ARTIFACT_ROOTS) {
+            await scanArtifactDir(join(pkgDir, artifactRoot), 0);
+          }
+        }
+      }),
+    );
 
     for (const guarded of ['y-tiptap']) {
       expect(
@@ -281,5 +290,5 @@ describe('R13 patch verification (y-prosemirror + @tiptap/y-tiptap)', () => {
           `broadcast the delete to all peers (see PRECEDENTS.md precedent #9):\n${details}`,
       );
     }
-  }, 120_000);
+  }, 300_000);
 });

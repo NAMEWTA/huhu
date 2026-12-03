@@ -62,7 +62,13 @@ function Harness({ initial = ["a", "b", "c"], disabled = false }: { initial?: st
 
 async function mount(props: Parameters<typeof Harness>[0] = {}) {
   moves.length = 0;
-  await act(async () => root.render(<Harness {...props} />));
+  await act(async () =>
+    root.render(
+      <MotionProvider preference={reduced ? "reduced" : "full"}>
+        <Harness {...props} />
+      </MotionProvider>,
+    ),
+  );
   // Layout is not computed by jsdom: rows are 50px high with a 10px gap, starting well inside the viewport.
   for (const item of host.querySelectorAll<HTMLElement>("[data-sortable-id]")) {
     item.getBoundingClientRect = () => {

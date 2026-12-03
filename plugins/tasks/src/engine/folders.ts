@@ -186,7 +186,7 @@ export class TaskFolders {
     return current;
   }
 
-  private place(tree: TaskFolderSnapshot, folder: TaskFolder, placement: Placement, at: string) {
+  place(tree: TaskFolderSnapshot, folder: TaskFolder, placement: Placement, at: string) {
     tree.assertFolder(folder.parentId);
     const siblings = tree.ordered.filter(({ id, parentId }) => id !== folder.id && parentId === folder.parentId);
     if (siblings.some(({ name }) => name === folder.name)) throw errors.nameConflict(folder.name);

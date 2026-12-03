@@ -1,6 +1,6 @@
 import type { SystemDeletionResult } from "@huhu/contracts";
 import { Button, Dialog } from "@huhu/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useEngine } from "../engine-client/react.js";
 
 type Refusal = Extract<SystemDeletionResult, { status: "confirm-permanent" }>;
@@ -8,6 +8,7 @@ type Removal = Extract<SystemDeletionResult, { status: "removed" }>;
 
 interface Entry {
   path: string;
+  title?: string;
   input: Record<string, unknown>;
   refusal?: Refusal;
 }
@@ -21,11 +22,12 @@ interface Props {
   /** Runs after each submission, including a refusal that opens the permanent confirmation. */
   onSettled?(): void;
   description?: string;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   testId?: string;
   confirmTestId?: string;
 }
 
-export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete, onRemoved, onSettled, description, testId, confirmTestId }: Props) {
+export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete, onRemoved, onSettled, description, returnFocusRef, testId, confirmTestId }: Props) {
   const engine = useEngine();
   const [remaining, setRemaining] = useState(entries);
   const [error, setError] = useState("");
@@ -72,14 +74,13 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
     }
   }
 
-  const actionSize = { minInlineSize: "8rem" };
   const cancelAction = (
-    <Button key="cancel" ref={cancel} onClick={() => setOpen(false)} disabled={busy} style={actionSize}>
+    <Button key="cancel" ref={cancel} variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
       取消
     </Button>
   );
   const deleteAction = (
-    <Button key="delete" variant="danger" onClick={() => void submit()} disabled={busy} loading={busy} data-testid={confirmTestId} style={actionSize}>
+    <Button key="delete" variant="danger" onClick={() => void submit()} disabled={busy} loading={busy} data-testid={confirmTestId}>
       {permanent ? "永久删除" : "移到系统回收站"}
     </Button>
   );
@@ -87,29 +88,34 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
   return (
     <Dialog
       open={open}
+      compact
       busy={busy}
       onClosed={onClose}
       {...(testId && { testId })}
       title={permanent ? "永久删除？" : "移到系统回收站？"}
-      description={permanent ? "无法放入回收站，将永久删除下列路径。" : "确认后将下列路径移到系统回收站。"}
       error={error}
       initialFocusRef={cancel}
+      {...(returnFocusRef && { returnFocusRef })}
       onClose={() => {
         if (!active.current) setOpen(false);
       }}
       actions={[cancelAction, deleteAction]}
     >
-      <ul aria-label="删除路径">
-        {remaining.map((entry) => (
-          <li key={entry.path}>{entry.refusal?.path ?? entry.path}</li>
-        ))}
-      </ul>
-      {description && <p>{description}</p>}
       {permanent && (
         <p role="alert" className="hu-field-error">
-          此操作无法撤销
+          回收站不可用。此操作无法撤销。
         </p>
       )}
+      {!permanent && <p>{description ?? "确认后将所选对象移到系统回收站。"}</p>}
+      <div className="shell-delete-targets" role="group" aria-label="删除对象">
+        {remaining.map(({ title, path, refusal }) => (
+          <div key={path}>
+            <strong>{title || refusal?.path || path}</strong>
+            {permanent && title ? <small>{refusal?.path ?? path}</small> : null}
+          </div>
+        ))}
+      </div>
+      {permanent && description && <p>{description}</p>}
     </Dialog>
   );
 }

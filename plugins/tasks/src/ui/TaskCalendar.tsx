@@ -1,10 +1,10 @@
 import type { TaskDto } from "@huhu/contracts";
 import { Button, IconButton } from "@huhu/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { monthGrid, projectCalendar, shiftMonth } from "../shared/calendar.js";
 import { t } from "./i18n.js";
-import { TaskRow, type RowContext } from "./TaskRows.js";
+import { TaskGroup, TaskRow, type RowContext } from "./TaskRows.js";
 
 export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskDto[]; day: string; ctx: RowContext; onDay(day: string | null): void }) {
   const ym = day.slice(0, 7);
@@ -13,6 +13,7 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
   const title = t.calendar.month(year, month);
   const byDay = useMemo(() => projectCalendar(tasks, ctx.zone), [tasks, ctx.zone]);
   const selected = byDay.get(day) ?? [];
+  const [foldedDays, setFoldedDays] = useState<ReadonlySet<string>>(() => new Set());
   return (
     <>
       <div className="tasks-calendar" data-testid="task-calendar">
@@ -21,7 +22,9 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
           <strong data-testid="calendar-month" aria-live="polite">
             {title}
           </strong>
-          <Button onClick={() => onDay(null)}>回到今天</Button>
+          <Button variant="ghost" className="tasks-calendar-today" onClick={() => onDay(null)}>
+            今天
+          </Button>
           <IconButton icon={ChevronRight} label={t.calendar.next} onClick={() => onDay(`${shiftMonth(ym, 1)}-01`)} />
         </div>
         <table className="tasks-calendar-grid" aria-label={title}>
@@ -53,9 +56,9 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
                           onClick={() => onDay(date)}
                         >
                           {Number(date.slice(8))}
-                          <span className="tasks-calendar-marks" aria-hidden="true">
-                            {due ? <span data-calendar-mark="due">●</span> : null}
-                            {completed ? <span data-calendar-mark="completed">✓</span> : null}
+                          <span className="tasks-calendar-dots" aria-hidden="true">
+                            {due ? <span data-calendar-mark="due" /> : null}
+                            {completed ? <span data-calendar-mark="completed" /> : null}
                           </span>
                         </button>
                       ) : null}
@@ -67,26 +70,41 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
           </tbody>
         </table>
       </div>
-      <section className="tasks-calendar-day" aria-label={`${day} 的任务`} data-testid="calendar-day">
-        <h2>{day}</h2>
+      <div data-testid="calendar-day">
         {selected.length ? (
-          selected.map(({ task, due, completed }) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              ctx={ctx}
-              calendar={
-                <>
-                  {due ? <span data-calendar-mark="due">● 截止</span> : null}
-                  {completed ? <span data-calendar-mark="completed">✓ 完成</span> : null}
-                </>
-              }
-            />
-          ))
+          <TaskGroup
+            id={`cal-${day}`}
+            label={day}
+            count={selected.length}
+            collapsed={foldedDays.has(day)}
+            onToggle={() =>
+              setFoldedDays((current) => {
+                const next = new Set(current);
+                if (!next.delete(day)) next.add(day);
+                return next;
+              })
+            }
+          >
+            {selected.map(({ task, due, completed }) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                ctx={ctx}
+                calendar={
+                  <>
+                    {due ? <span data-calendar-mark="due">截止</span> : null}
+                    {completed ? <span data-calendar-mark="completed">完成</span> : null}
+                  </>
+                }
+              />
+            ))}
+          </TaskGroup>
         ) : (
-          <p className="tasks-hint">这一天没有截止或完成的任务。</p>
+          <div className="tasks-empty">
+            <p>{day} 没有截止或完成的任务。</p>
+          </div>
         )}
-      </section>
+      </div>
     </>
   );
 }

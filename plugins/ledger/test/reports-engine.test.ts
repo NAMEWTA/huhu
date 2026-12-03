@@ -132,6 +132,9 @@ test("chart months fill empty periods, isolate currencies and reconcile loan and
     ...(await version()),
     definition: { name: "分期贷款", accountId: bank.id, currency: "CNY", principalMinor: "6000", annualRatePercent: "0", months: 3, method: "equal-principal", startOn: "2026-04-01" },
   });
+  const futureLoanScope = { bookId: book.id, from: "2026-03-01", to: "2026-03-31", chartDetail: true, currency: "CNY" };
+  const beforeLoan = await engine.call<ReportView>("ledger.reports.query", futureLoanScope);
+  expect(beforeLoan.series[0]?.charts?.netWorth.at(-1)).toMatchObject({ liabilitiesMinor: "5000" });
   const scope = { bookId: book.id, from: "2025-12-01", to: "2026-05-10", chartDetail: true };
   const result = await engine.call<ReportView>("ledger.reports.query", scope);
   const cny = result.series.find(({ currency }) => currency === "CNY")!;

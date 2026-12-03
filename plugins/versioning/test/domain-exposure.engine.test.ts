@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
@@ -230,7 +231,23 @@ describe.each(["cli", "mcp"] as const)("%s Versioning and Safe audit", (entry) =
       expect(f.engine().registry.get(row.name)?.defaultExposed).toBe(false);
     }
     const core = vi.spyOn(HerdrCore.prototype, "ensure");
-    const gitCalls = vi.spyOn(GitRunner.prototype, "run");
+    // The Vault watcher can flush an earlier edit while a read is waiting for its reply.
+    // Attribute Git commands to the actual gateway invocation on the server side.
+    const gitCommandsByCapability = new Map<string, string[]>();
+    const invocationGitCommands = new AsyncLocalStorage<string[]>();
+    const dispatcher = f.engine().dispatcher;
+    const dispatch = dispatcher.call.bind(dispatcher);
+    vi.spyOn(dispatcher, "call").mockImplementation((...args) => {
+      const { capability } = args[1];
+      const commands = gitCommandsByCapability.get(capability) ?? [];
+      gitCommandsByCapability.set(capability, commands);
+      return invocationGitCommands.run(commands, () => dispatch(...args));
+    });
+    const runGit = GitRunner.prototype.run;
+    vi.spyOn(GitRunner.prototype, "run").mockImplementation(function (this: GitRunner, ...args) {
+      invocationGitCommands.getStore()?.push(args[0][0]!);
+      return runGit.apply(this, args);
+    });
     const reads = new Set<string>();
     const replay: Array<{ id: string; input: object; key: string | undefined; reply: Reply }> = [];
     let network = () => 0;
@@ -259,7 +276,6 @@ describe.each(["cli", "mcp"] as const)("%s Versioning and Safe audit", (entry) =
       if (entry === "mcp" && key) expect(discovered?._meta).toMatchObject({ "huhu.dev/intent-key": "required" });
       const before = state();
       const beforeNetwork = network();
-      const beforeGit = gitCalls.mock.calls.length;
       if (key) {
         expect(await f.invoke(id, input), id).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
         expect(network()).toBe(beforeNetwork);
@@ -273,7 +289,7 @@ describe.each(["cli", "mcp"] as const)("%s Versioning and Safe audit", (entry) =
       if (scope === "read") {
         expect(network(), id).toBe(beforeNetwork);
         expect(state(), id).toEqual(before);
-        if (["sync.get", "sync.auth.get", "sync.status", "conflicts.list", "safe.audit.list"].includes(id)) expect(gitCalls.mock.calls.length, id).toBe(beforeGit);
+        if (["sync.get", "sync.auth.get", "sync.status", "conflicts.list", "safe.audit.list"].includes(id)) expect(gitCommandsByCapability.get(id), id).toEqual([]);
       } else {
         expect(await f.invoke(id, input, key), id).toEqual(reply);
         const after = state();

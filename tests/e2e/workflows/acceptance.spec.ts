@@ -801,7 +801,7 @@ test("首页看板：宽屏拖动与缩放预览保持草稿，退出拖动恢�
     const move = focus.getByRole("button", { name: "移动 专注", exact: true });
     const resize = focus.locator(".react-resizable-handle-se");
     const grid = board.locator(".hu-dashboard-grid");
-    const placeholder = board.locator(".hu-dashboard-drop-preview, .hu-dashboard-grid .placeholder-resizing");
+    const placeholder = board.locator(".hu-dashboard-drop-preview");
     const stride = await grid.evaluate((element) => (element.getBoundingClientRect().width + 12) / 6);
     const original = (await focus.boundingBox())!;
     const tile = (await focus.elementHandle())!;
@@ -1509,7 +1509,7 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await section.getByRole("button", { name: "改期", exact: true }).click();
     await fillDate(timestamp, "2099-11-01T03:45");
     await editor.getByRole("button", { name: "保存跟进" }).click();
-    await expect(section.locator("time")).toHaveAttribute("datetime", "2099-11-01T08:45:00.000Z");
+    await expect(section.locator("time").first()).toHaveAttribute("datetime", "2099-11-01T08:45:00.000Z");
     const rescheduled = (await call("automations.followUps.get", { taskId })).data;
     expect(rescheduled).toMatchObject({ taskId, scheduledFor: "2099-11-01T08:45:00.000Z", state: "scheduled" });
     expect(rescheduled.followUpId).not.toBe(first.followUpId);
@@ -1982,8 +1982,10 @@ test("F32：桌面和两个获邀 Web 页面切离专注卡片后由 Engine 到�
     const { planId, revision } = view.data.plan;
     const rows = [];
     for (const client of clients) {
+      const focusCard = client.getByTestId("card-focus");
+      await expect(focusCard).toBeVisible();
       await client.getByRole("button", { name: "自动化", exact: true }).first().click();
-      await expect(client.getByTestId("card-focus")).toHaveCount(0);
+      await expect(focusCard).toBeHidden();
       await client.getByRole("button", { name: "计划", exact: true }).click();
       const row = client.getByTestId("plan-directory").locator(`[data-plan-id="${planId}"]`);
       await expect(row).toContainText("专注计时");
@@ -2075,25 +2077,36 @@ test("命令面板：搜索结果按来源分组（笔记 / 任务 / 档案 / �
   }
 });
 
-test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带井号的笔记", async () => {
+test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带井号的笔记", async ({ browserName: _browserName }, testInfo) => {
   test.setTimeout(65_000);
   const { page, close } = await openApp();
   let browser: Browser | undefined;
   const titles = ["定位任务甲", "定位任务乙", "定位收件甲", "定位收件乙"];
+  const taskIds = new Map<string, string>();
   async function choose(view: Page, title: string, query = title) {
     await view.getByTestId("window-titlebar").getByRole("button", { name: "搜索与命令", exact: true }).click();
     const palette = view.getByTestId("command-palette");
     await palette.getByRole("combobox").fill(query);
     await palette
       .getByRole("option")
-      .filter({ has: view.getByText(title, { exact: true }) })
+      .filter({ has: view.locator("strong").and(view.getByText(title, { exact: true })) })
       .click();
     await expect(palette).toBeHidden();
   }
-  async function verify(view: Page) {
+  async function verify(view: Page, host: "desktop" | "web") {
     for (const title of titles.slice(0, 2)) {
       await choose(view, title);
-      await expect(view.getByTestId("task-detail").getByRole("heading", { name: title })).toBeVisible();
+      const active = view.locator('.shell-page-surface > [data-layer="active"]');
+      try {
+        await expect(active).toHaveAttribute("data-pane", "tasks");
+        const detail = active.getByTestId("task-detail");
+        await expect(detail).toHaveAttribute("data-detail-task-id", taskIds.get(title)!);
+        await expect(detail.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      } catch (error) {
+        const snapshot = await active.ariaSnapshot({ timeout: 1_000 }).catch(() => "未找到工作台活动页面");
+        await testInfo.attach(`${host}-${title}`, { body: snapshot, contentType: "text/plain" });
+        throw error;
+      }
     }
     for (const title of titles.slice(2)) {
       await choose(view, title);
@@ -2105,10 +2118,14 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     const call = await caller(page);
-    for (const title of titles.slice(0, 2)) expect((await call("tasks.create", { title, type: "human" })).ok).toBe(true);
+    for (const title of titles.slice(0, 2)) {
+      const result = await call("tasks.create", { title, type: "human" });
+      expect(result.ok).toBe(true);
+      taskIds.set(title, result.data.id);
+    }
     for (const title of titles.slice(2)) expect((await call("inbox.capture", { title, body: title })).ok).toBe(true);
     expect((await call("notes.create", { name: "带井号#笔记" })).ok).toBe(true);
-    await verify(page);
+    await verify(page, "desktop");
 
     expect(await call("web.share.start", { mode: "local", port: 0 })).toMatchObject({ ok: true, data: { state: "running" } });
     const invite = await call("web.invitations.create");
@@ -2116,7 +2133,7 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 1280, height: 950 } });
     await web.goto(invite.data.links[0]);
-    await verify(web);
+    await verify(web, "web");
   } finally {
     await browser?.close();
     await close();
@@ -2240,15 +2257,24 @@ test("知识库查看器：文本 / JSON（带语法诊断）/ 图片 / SVG 直�
     await expect(page.getByTestId("file-open-external")).toBeVisible();
     await open("数据");
     await expect(page.getByTestId("file-diagnostic")).toContainText("JSON 语法错误");
+    await expect(page.getByTestId("file-open-external")).toBeVisible();
     await open("图");
     await expect(page.getByTestId("file-image")).toBeVisible();
     await expect.poll(() => page.getByTestId("file-image").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-    await open("矢量");
+    await expect(page.getByTestId("file-open-external")).toBeVisible();
+    const returnToPictures = page.getByRole("button", { name: "返回图片目录" });
+    await returnToPictures.click();
+    await page.getByTestId("image-catalog").locator('[data-image-path="矢量.svg"]').click();
     await expect(page.getByTestId("file-image")).toBeVisible();
+    await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "矢量.svg");
+    await expect.poll(() => page.getByTestId("file-image").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(10);
     expect(await page.evaluate(() => (window as unknown as { __svgpwn?: number }).__svgpwn)).toBeUndefined(); // SVG 里的脚本不会执行
+    await expect(page.getByTestId("file-open-external")).toBeVisible();
+    await returnToPictures.click();
     await open("二进制");
     await expect(page.getByTestId("file-size")).toHaveText("6 B");
     await expect(page.getByTestId("file-text-view")).toHaveCount(0);
+    await expect(page.getByTestId("file-open-external")).toBeVisible();
   } finally {
     await close();
   }

@@ -142,8 +142,13 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
       if (visible !== null) reveal(visible);
       measure();
     };
-    update();
-    if (typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") {
+      update();
+      return;
+    }
+    // A new observer reports every observed box once after the next layout, before paint. Reading geometry there
+    // keeps the active tab revealed in the same frame without forcing style and layout inside the input task that
+    // switched tabs (a newly shown workspace can be thousands of elements).
     const observer = new ResizeObserver(update);
     observer.observe(scroll);
     for (const tab of scroll.children) observer.observe(tab);
@@ -169,8 +174,11 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
     void Promise.resolve(result).then(
       (allowed) => {
         if (allowed === false) return;
-        reveal(id);
-        tabElement(id)?.focus({ preventScroll: true });
+        // A newly activated tab is revealed by the layout observer after the next layout. Measuring here would force
+        // style and layout for the workspace the activation has just shown, inside the input task.
+        if (id === activeId) reveal(id);
+        const tab = tabElement(id);
+        if (tab && tab.ownerDocument.activeElement !== tab) tab.focus({ preventScroll: true });
       },
       () => undefined,
     );

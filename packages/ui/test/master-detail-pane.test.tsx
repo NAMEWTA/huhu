@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { MasterDetailPane, MotionProvider, type MasterDetailLayout } from "../src/index.js";
+import { CrossfadeSwitch, MasterDetailPane, MotionProvider, type MasterDetailLayout } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -141,6 +141,9 @@ test("narrow: the detail is pushed in from the right while the master slides 7% 
   expect(masterEl().getAttribute("aria-hidden")).toBe("true");
   expect(detailEl().hasAttribute("inert")).toBe(false);
   expect(back()?.textContent).toBe("返回收件箱");
+  // Focus follows once the push is on screen, not inside the press.
+  expect(document.activeElement).not.toBe(host.querySelector("[data-testid=title]"));
+  await act(async () => undefined);
   expect(document.activeElement).toBe(host.querySelector("[data-testid=title]"));
 
   const push = animations.find((animation) => animation.target === detailEl())!;
@@ -163,7 +166,9 @@ test("back plays the push in reverse, keeps the old detail while leaving and ret
   await settle();
   animations.length = 0;
 
+  const readStyle = vi.spyOn(window, "getComputedStyle");
   click(back()!);
+  expect(readStyle.mock.calls.some(([element]) => element === detailEl())).toBe(false);
   expect(pane().dataset.detail).toBe("closed");
   expect(pane().dataset.moving).toBe("closing");
   expect(detailEl().hasAttribute("inert")).toBe(true);
@@ -352,6 +357,61 @@ test("Esc inside the detail goes back, except from a dialog or while composing",
   expect(onBack).toHaveBeenCalledTimes(1);
 });
 
+const pressEscape = (target: EventTarget) => {
+  const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  act(() => void target.dispatchEvent(event));
+  return event.defaultPrevented;
+};
+
+test("document Esc skips a leaving or hidden pane and goes back once the pane is active again", async () => {
+  const onBack = vi.fn();
+  const panes = [
+    { key: "inbox", node: <Harness initial="b" onBackSpy={onBack} /> },
+    {
+      key: "other",
+      node: (
+        <button type="button" data-other>
+          其他模块
+        </button>
+      ),
+    },
+  ];
+  const show = (activeKey: string) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="full">
+          <CrossfadeSwitch activeKey={activeKey} panes={panes} />
+        </MotionProvider>,
+      ),
+    );
+  await show("inbox");
+  resize(700);
+  expect(pane().dataset.detail).toBe("open");
+
+  await show("other");
+  const other = host.querySelector("[data-other]")!;
+  expect(pane().closest("[data-pane]")?.getAttribute("data-layer")).toBe("leaving");
+  expect(pressEscape(other)).toBe(false);
+  await settle();
+  expect(pane().closest("[data-pane]")?.getAttribute("data-layer")).toBe("hidden");
+  expect(pressEscape(other)).toBe(false);
+  expect(onBack).not.toHaveBeenCalled();
+  expect(pane().dataset.detail).toBe("open");
+
+  await show("inbox");
+  expect(pressEscape(document.body)).toBe(true);
+  expect(onBack).toHaveBeenCalledOnce();
+  expect(pane().dataset.detail).toBe("closed");
+});
+
+test("document Esc goes back when there is no CrossfadeSwitch parent", async () => {
+  const onBack = vi.fn();
+  await act(() => root.render(<Harness initial="b" onBackSpy={onBack} />));
+  resize(700);
+  expect(pressEscape(document.body)).toBe(true);
+  expect(onBack).toHaveBeenCalledOnce();
+});
+
 test("Esc does nothing in the split layout", async () => {
   const onBack = vi.fn();
   await act(() => root.render(<Harness initial="a" onBackSpy={onBack} />));
@@ -395,7 +455,31 @@ test("widening while the back button is focused hands focus to the detail's focu
 
 test("widening with focus in the detail's field keeps it", async () => {
   await act(() => root.render(<Harness initial="b" />));
-  host.querySelector<HTMLInputElement>("input[aria-label=note]")!.focus();
+  resize(700);
+  const field = host.querySelector<HTMLInputElement>("input[aria-label=note]")!;
+  field.focus();
   resize(1000);
-  expect(document.activeElement).toBe(host.querySelector("input[aria-label=note]"));
+  expect(document.activeElement).toBe(field);
+});
+
+test("a second press on the exposed background during a push keeps focus in the detail through widening", async () => {
+  await act(() => root.render(<Harness />));
+  resize(700);
+  row("b").focus();
+  click(row("b"));
+  const title = host.querySelector<HTMLElement>("[data-testid=title]")!;
+  expect(pane().dataset.moving).toBe("opening");
+  await act(async () => undefined);
+  expect(document.activeElement).toBe(title);
+
+  // The master is inert, so a press on the area still uncovered by the detail hits the pane background.
+  const secondPress = new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, detail: 2 });
+  act(() => {
+    if (pane().dispatchEvent(secondPress)) title.blur();
+  });
+  expect(document.activeElement).toBe(title);
+
+  resize(1000);
+  expect(pane().dataset.layout).toBe("split");
+  expect(document.activeElement).toBe(title);
 });

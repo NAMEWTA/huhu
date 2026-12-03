@@ -175,7 +175,13 @@ export function apply(_ctx: Context, api: HuhuApi, opts: InboxOptions): InboxSer
     ),
   );
   api.defineCapability(
-    bindCapability(inboxCapabilityDescriptors.convert, (c, i) => change(c, i, undefined, async () => view(c, await svc.convert(i.id, i.target, i.fields, { expectedVersion: i.expectedVersion, resume: i.resume, signal: c.signal })), false)),
+    bindCapability(inboxCapabilityDescriptors.convert, (c, i) => {
+      // The nested call receives the Inbox plugin identity. Check the original caller before forwarding Agent fields.
+      if (i.target === "task" && (i.fields["type"] === "agent" || i.fields["execution"] != null) && !isWorkbenchCaller(c.caller)) {
+        throw errors.permissionDenied("收件项转 Agent 任务，请使用工作台或 tasks.agent.create");
+      }
+      return change(c, i, undefined, async () => view(c, await svc.convert(i.id, i.target, i.fields, { expectedVersion: i.expectedVersion, resume: i.resume, signal: c.signal })), false);
+    }),
   );
   api.defineCapability(bindCapability(inboxCapabilityDescriptors.dismiss, (c, i) => change(c, i, undefined, async () => view(c, await svc.dismiss(i.id)))));
   api.defineCapability(bindCapability(inboxCapabilityDescriptors.restore, (c, i) => change(c, i, "dismissed", async () => view(c, await svc.restore(i.id)))));

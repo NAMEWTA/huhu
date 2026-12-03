@@ -1,5 +1,5 @@
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -9,6 +9,24 @@ export function rmTree(p: string): void {
     rmSync(p, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   } catch (e) {
     if (process.platform !== "win32") throw e;
+  }
+}
+
+/**
+ * The desktop only detaches from its private Herdr Core on quit, so terminals survive a restart. A throwaway test
+ * Vault has no next start: end every process still carrying it (the Core, its holder and their sessions) before the
+ * Vault goes, or each launch leaves an idle Core behind. Linux only; it reads the environment from /proc.
+ */
+export function stopVaultProcesses(vault: string): void {
+  if (process.platform !== "linux") return;
+  const marker = `HUHU_VAULT=${vault}`;
+  for (const pid of readdirSync("/proc")) {
+    if (!/^\d+$/.test(pid) || Number(pid) === process.pid) continue;
+    try {
+      if (readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(marker)) process.kill(Number(pid), "SIGTERM");
+    } catch {
+      // Gone already, or another user's process.
+    }
   }
 }
 
@@ -57,6 +75,12 @@ export function testEnv(): Record<string, string | undefined> {
   return { ...process.env, ...isolatedHistory(), HUHU_HOMECLI_ISOLATED_CORE: "1" };
 }
 
+/** A private runtime directory cannot resolve the inherited Wayland socket. */
+export function isolatedRuntimeDisplayArgs(env: NodeJS.ProcessEnv): string[] {
+  for (const key of ["WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XDG_SESSION_TYPE", "EGL_PLATFORM", "ELECTRON_OZONE_PLATFORM_HINT"]) delete env[key];
+  return process.platform === "linux" && env.DISPLAY ? ["--ozone-platform=x11"] : [];
+}
+
 /** 以临时 Vault 启动桌面应用；返回应用、首个窗口与清理函数。 */
 export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (vault: string) => void, applicationRoot = root): Promise<{ app: ElectronApplication; page: Page; vault: string; close(): Promise<void> }> {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
@@ -65,10 +89,13 @@ export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (
   try {
     prepareVault?.(vault);
     clearProfileZoom();
-    app = await electron.launch({ args: [applicationRoot, "--no-sandbox", USER_DATA_ARG], env: { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv } });
+    const env = { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv };
+    const displayArgs = extraEnv.XDG_RUNTIME_DIR === undefined ? [] : isolatedRuntimeDisplayArgs(env);
+    app = await electron.launch({ args: [applicationRoot, "--no-sandbox", USER_DATA_ARG, ...displayArgs], env });
     page = await app.firstWindow();
   } catch (error) {
     await app?.close().catch(() => {});
+    stopVaultProcesses(vault);
     rmTree(vault);
     throw error;
   }
@@ -82,6 +109,7 @@ export async function openApp(extraEnv: NodeJS.ProcessEnv = {}, prepareVault?: (
       // while Playwright closes the context, and the desktop correctly keeps the window open.
       await Promise.all(application.windows().map((window) => window.unrouteAll({ behavior: "ignoreErrors" }).catch(() => undefined)));
       await application.close();
+      stopVaultProcesses(vault);
       rmTree(vault);
     },
   };

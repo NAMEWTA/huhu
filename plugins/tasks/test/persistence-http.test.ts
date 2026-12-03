@@ -1528,6 +1528,35 @@ test("持久验收原回执后才 ACK，重开补送原评论一次且不重新�
   }
 });
 
+test("工作台转 Agent 任务保留收件来源，拒绝无效目标和外部代建", async () => {
+  const engine = await start(tempVault(), true);
+  const title = "整理研究资料";
+  const { data: capture } = await call<{ id: string; version: string }>(engine, "inbox.capture", { title });
+  const {
+    data: [space],
+  } = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
+  const execution = { spaceId: space!.id, provider: "codex", target: { mode: "new" } };
+  const conversion = { id: capture.id, expectedVersion: capture.version, target: "task", fields: { title, body: "原收件正文", type: "agent", execution } };
+  expect(await call(engine, "gateway.update", { capability: "inbox.convert", exposed: true })).toMatchObject({ ok: true });
+  expect(await call(engine, "inbox.convert", conversion, engine.cliToken, randomUUID(), randomUUID())).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+  for (const invalid of [
+    { ...execution, target: { mode: "existing" } },
+    { ...execution, spaceId: "missing" },
+  ]) {
+    expect(await call(engine, "inbox.convert", { ...conversion, fields: { ...conversion.fields, execution: invalid } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  }
+  expect(await call(engine, "tasks.list", {})).toMatchObject({ ok: true, data: [] });
+  expect(await call(engine, "inbox.list", { status: "pending" })).toMatchObject({ ok: true, data: [{ id: capture.id, pendingConversion: null }] });
+
+  const result = await call<{ result: { kind: string; id: string } }>(engine, "inbox.convert", conversion);
+  expect(result).toMatchObject({ ok: true, data: { status: "processed", result: { kind: "task", id: expect.any(String) } } });
+  expect(await call(engine, "inbox.convert", conversion)).toEqual(result);
+  expect(await call(engine, "tasks.read", { id: result.data.result.id })).toMatchObject({
+    ok: true,
+    data: { title, type: "agent", body: "原收件正文", execution, origin: { kind: "inbox", captureId: capture.id } },
+  });
+});
+
 test("UX06 / TW8 转换保留原捕获身份，待回答问题通过原运行投影", async () => {
   const engine = await start(tempVault(), true);
   const title = "待处理源任务";

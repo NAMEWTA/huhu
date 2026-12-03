@@ -1,5 +1,5 @@
 import type { FocusView } from "@huhu/contracts";
-import { Badge, Button, IconButton } from "@huhu/ui";
+import { Badge, Button, IconButton, useCrossfadePaneActive } from "@huhu/ui";
 import { Flame, Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
@@ -15,6 +15,7 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
   const engine = useEngine();
   const qc = useQueryClient();
   const focus = useCapability<FocusView>("home.focus.get", {});
+  const active = useCrossfadePaneActive();
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const v = focus.data;
@@ -30,10 +31,11 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
   }
 
   useEffect(() => {
-    if (!v?.running) return;
+    if (!active || !v?.running) return;
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(id);
-  }, [v?.running]);
+  }, [active, v?.running]);
 
   const remaining = v ? (v.running && v.endsAt ? Math.max(0, Math.ceil((Date.parse(v.endsAt) - now) / 1000)) : v.remainingSec) : 0;
 

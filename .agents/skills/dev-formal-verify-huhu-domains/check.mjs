@@ -3,12 +3,15 @@ import { createRequire } from "node:module";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { checkTaskInvariants, checkTaskMutants, taskProofModules } from "./task-invariants.mjs";
 
 // Use the project's installed TypeScript loader, so the checks call the production classes.
 const root = path.resolve(import.meta.dirname, "../../..");
 const require = createRequire(path.join(root, "package.json"));
-const { tsImport } = createRequire(require.resolve("vitest/package.json"))("tsx/esm/api");
-const load = (file) => tsImport(file, import.meta.url);
+const { register } = createRequire(require.resolve("vitest/package.json"))("tsx/esm/api");
+// Tasks and Automations must share the same instanceof HuhuError boundary.
+const loader = register({ namespace: "huhu-domain-proof" });
+const load = (file) => loader.import(file, import.meta.url);
 const gateFile = path.join(root, "plugins/automations/src/engine/schedule-gate.ts");
 const journalFile = path.join(root, "plugins/automations/src/engine/periodic-occurrences.ts");
 const publicationFile = path.join(root, "plugins/notes/src/engine/knowledge/publication.ts");
@@ -173,7 +176,8 @@ const scratch = mkdtempSync(path.join(tmpdir(), "huhu-domain-proof-"));
 try {
   const files = new VaultFiles(scratch);
   const items = manifests();
-  const baseline = async () => ({ owners: checkOwners(items), scheduling: await checkGate(ScheduleGate, scratch), occurrences: checkOccurrences(PeriodicOccurrences, scratch), knowledge: checkSnapshots(KnowledgeSnapshot, files) });
+  const taskModules = await taskProofModules(load, root);
+  const baseline = async () => ({ owners: checkOwners(items), scheduling: await checkGate(ScheduleGate, scratch), occurrences: checkOccurrences(PeriodicOccurrences, scratch), knowledge: checkSnapshots(KnowledgeSnapshot, files), tasks: await checkTaskInvariants(taskModules, scratch) });
   const result = await baseline();
   const changed = structuredClone(items);
   changed[1].contributes.capabilities.push(changed[0].contributes.capabilities[0]);
@@ -184,8 +188,10 @@ try {
   assert.throws(() => checkOccurrences(occurrences.PeriodicOccurrences, scratch), /claim claim:a → claim:a/);
   const notes = await mutant(scratch, "notes", publicationFile, "file.logicalPath.startsWith(prefix)", "file.logicalPath.includes(prefix)", ["normalize-source.ts"]);
   assert.throws(() => checkSnapshots(notes.KnowledgeSnapshot, files), /entries order=/);
+  const taskMutants = await checkTaskMutants(load, root, scratch);
   assert.deepEqual(await baseline(), result);
-  console.log(JSON.stringify({ ...result, rejectedMutants: ["cross-plugin owner", "admit equal slot", "duplicate occurrence", "substring enumeration"], recheck: "passed" }, null, 2));
+  console.log(JSON.stringify({ ...result, rejectedMutants: ["cross-plugin owner", "admit equal slot", "duplicate occurrence", "substring enumeration"], taskMutants, recheck: "passed" }, null, 2));
 } finally {
   rmSync(scratch, { recursive: true, force: true });
+  await loader.unregister();
 }

@@ -1,12 +1,11 @@
 import { FileIcon } from "@huhu/ui";
 import { MermaidBlock } from "@huhu/editor";
 import type { ProtectedKind, VaultListOutput } from "@huhu/contracts";
-import { host, useEngine, type OpenOrigin } from "@huhu/workbench";
-import { FolderSearch } from "lucide-react";
+import { useEngine, type OpenOrigin } from "@huhu/workbench";
 import { Suspense, lazy, useEffect, useState } from "react";
 import "./viewers.css";
 import { chooseViewer, humanSize } from "./dispatch.js";
-import { FileToolbar } from "./FileChrome.js";
+import { FileRevealVault, FileToolbar } from "./FileChrome.js";
 import { HtmlView } from "./HtmlPreview.js";
 import { ImageView, UnknownView } from "./ImageAndUnknown.js";
 import { TextFileView } from "./TextFileView.js";
@@ -55,19 +54,17 @@ export function FileViewer({ path, size, mtimeMs, ownsCommands, onOpenFile, orig
           <PdfViewWithChrome path={path} ownsCommands={ownsCommands} />
         </Suspense>
       ) : choice.kind === "image" ? (
-        <ImageView key={path} path={path} ext={choice.ext} size={size} mtimeMs={mtimeMs} origin={origin} {...(onOpenFile && { onOpenFile })} {...(onLeaveOrigin && { onLeaveOrigin })} />
+        <ImageView key={path} path={path} ext={choice.ext} size={size} mtimeMs={mtimeMs} active={ownsCommands} origin={origin} {...(onOpenFile && { onOpenFile })} {...(onLeaveOrigin && { onLeaveOrigin })} />
       ) : (
         <UnknownView path={path} size={size} mtimeMs={mtimeMs} reason={choice.reason ?? "unsupported"} ext={choice.ext} />
       )}
-      <div className="row small muted" style={{ padding: "6px 12px", gap: 12 }}>
-        <span data-testid="file-size-footer">{humanSize(size)}</span>
-        <span>{new Date(mtimeMs).toLocaleString("zh-CN", { hour12: false })}</span>
-        {host()?.revealVault ? (
-          <button type="button" className="shell-link-button" onClick={() => void host()?.revealVault()}>
-            <FolderSearch size={12} aria-hidden /> {v.showVault}
-          </button>
-        ) : null}
-      </div>
+      {choice.kind !== "image" ? (
+        <div className="row small muted" style={{ padding: "6px 12px", gap: 12 }}>
+          <span data-testid="file-size-footer">{humanSize(size)}</span>
+          <span>{new Date(mtimeMs).toLocaleString("zh-CN", { hour12: false })}</span>
+          <FileRevealVault />
+        </div>
+      ) : null}
     </section>
   );
 }

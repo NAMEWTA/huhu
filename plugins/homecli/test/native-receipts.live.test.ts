@@ -343,7 +343,7 @@ test.skipIf(!bin)(
       token = await issueMcpCredential(engine);
       mcpSession = await openMcpSession(mcpEndpoint(), token);
       const task = await mcpTool<TaskDto>("tasks.agent.create", { title: "Fixture production Tasks", body: "Isolated native receipt for the Tasks inbox.", execution: { spaceId: space!.id, provider: "codex" } });
-      expect(task.origin).toEqual({ kind: "external", caller: "http" });
+      expect(task.origin).toEqual({ kind: "external", caller: "mcp" });
       const key = { taskId: task.id, dispatchId: "fixture-w63-compose" };
       const run = await cliTool<{ runId: string; attempt: number }>("tasks.dispatch", { ...key, expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash });
       const eventLog = path.join(sandbox, "native-events.log");
@@ -567,19 +567,19 @@ test.skipIf(!bin).each(["CLI-only", "HTTP MCP-only"] as const)("%s creates, edit
     const denied = { ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } };
     const mismatch = { ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } };
     const intent = "external-agent-task-create";
-    const origin = { kind: "external", caller: cliOnly ? "cli" : "http" };
-    const draft = { title: `${entry} fixture task`, type: "agent", body: "Original fixture input.", execution: { spaceId: space.id, provider: "codex" } };
-    expect(await invoke("tasks.create", draft, intent)).toMatchObject(denied);
+    const origin = { kind: "external", caller: cliOnly ? "cli" : "mcp" };
+    const draft = { title: `${entry} fixture task`, body: "Original fixture input.", execution: { spaceId: space.id, provider: "codex" } };
+    expect(await invoke("tasks.agent.create", draft, intent)).toMatchObject(denied);
     await grant("tasks.create");
-    expect(await invoke("tasks.create", draft)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+    expect(await invoke("tasks.create", { ...draft, type: "agent" })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
     await grant("tasks.agent.create");
-    const created = await invoke<TaskDto>("tasks.create", draft, intent);
-    if (!created.ok) throw new Error(`tasks.create: ${JSON.stringify(created.error)}`);
+    const created = await invoke<TaskDto>("tasks.agent.create", draft, intent);
+    if (!created.ok) throw new Error(`tasks.agent.create: ${JSON.stringify(created.error)}`);
     expect(created.opId).toEqual(expect.any(String));
     const task = created.data;
     expect(task).toMatchObject({ type: "agent", origin, title: draft.title, execution: draft.execution });
-    expect(await invoke("tasks.create", draft, intent)).toEqual(created);
-    expect(await invoke("tasks.create", { ...draft, body: "Conflicting fixture input." }, intent)).toMatchObject(mismatch);
+    expect(await invoke("tasks.agent.create", draft, intent)).toEqual(created);
+    expect(await invoke("tasks.agent.create", { ...draft, body: "Conflicting fixture input." }, intent)).toMatchObject(mismatch);
     await grant("tasks.list");
     expect(await tool("tasks.list", { type: "agent" })).toMatchObject([{ id: task.id }]);
 
@@ -701,7 +701,7 @@ test.skipIf(!bin).each(["CLI-only", "HTTP MCP-only"] as const)("%s creates, edit
 
     expect(await tool("tasks.reply", reply)).toEqual(accepted);
     expect(await tool("tasks.dispatch", dispatch)).toMatchObject(run);
-    expect(await invoke("tasks.create", draft, intent)).toEqual(created);
+    expect(await invoke("tasks.agent.create", draft, intent)).toEqual(created);
     await grant("tasks.dispatch.list");
     expect(await tool("tasks.dispatch.list", { taskId: task.id })).toMatchObject([{ ...run, session: { id: sessionId, spaceId: space.id } }]);
     await grant("tasks.runs");

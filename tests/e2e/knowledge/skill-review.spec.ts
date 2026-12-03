@@ -30,7 +30,7 @@ test("M10 工作台审核固定技能 hash，修改工作副本与撤证有可�
       .fill(["## 适用场景\n验证发布。", "## 环境与前提\n使用测试环境。", "## 步骤\n检查工作目录。", "## 禁用条件\n缺少只读权限时停止。", "## 验证与成功判据\n检查退出状态。", "## 失败案例\n失败时读取检查报告。"].join("\n\n"));
     await form.getByRole("button", { name: "提交草案" }).click();
     await expect(form).toBeHidden();
-    const detail = memory.getByRole("complementary", { name: "技能审核详情" });
+    const detail = memory.getByRole("region", { name: "技能审核详情", exact: true });
     await expect(detail.getByRole("heading", { name: "本地检查" })).toBeVisible();
     await detail.getByRole("button", { name: "打开证据 1" }).click();
     await expect(detail.getByText(privateText, { exact: true })).toBeVisible();

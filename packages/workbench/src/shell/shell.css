@@ -922,7 +922,7 @@
     z-index: 2;
   }
   .shell-search-panel {
-    --shell-search-width: min(380px, calc(100cqi - 24px));
+    --shell-search-width: min(330px, calc(100cqi - 24px));
     position: absolute;
     top: 0;
     right: 0;
@@ -970,11 +970,13 @@
     background: var(--elevated);
     box-shadow: var(--shadow-dialog);
     overflow: hidden;
+    padding: 6px;
   }
   .shell-search-popover > .shell-palette-foot {
     flex-wrap: wrap;
-    gap: 4px 16px;
-    padding: 7px 14px;
+    gap: 4px 10px;
+    padding: 6px 9px 1px;
+    font-size: 11px;
   }
   @media (prefers-reduced-motion: no-preference) {
     html:not([data-motion="reduced"]) .shell-search-panel > .hu-palette-search {
@@ -989,25 +991,24 @@
       clip-path: inset(0 round 8px);
     }
   }
+  .shell-workbench-drawer.hu-slide-drawer {
+    width: min(300px, 84vw);
+    background: var(--elevated);
+    border-color: var(--line-strong);
+  }
+  .shell-workbench-drawer > .hu-slide-drawer-head {
+    padding: 20px 22px 8px;
+    border: 0;
+  }
+  .shell-workbench-drawer > .hu-slide-drawer-head h2 {
+    font: var(--title-weight) 23px/1.3 var(--font-display);
+  }
+  .shell-workbench-drawer > .hu-slide-drawer-body {
+    padding: 10px 22px 20px;
+  }
   .shell-drawer-nav {
     display: grid;
-    gap: 4px;
-  }
-  .shell-drawer-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 10px 12px;
-    border-radius: var(--radius-control);
-    color: var(--text);
-    text-align: left;
-  }
-  .shell-drawer-item:hover {
-    background: var(--muted-bg);
-  }
-  .shell-drawer-item[aria-current="page"] {
-    background: var(--accent-soft);
+    gap: 5px;
   }
   .shell-drawer-item svg {
     flex: none;
@@ -1197,49 +1198,27 @@
   .shell-command-results {
     max-height: min(48dvh, 480px);
     overflow: auto;
-    padding: 8px;
+    overscroll-behavior: contain;
   }
-  .shell-command-results > button {
-    display: flex;
-    gap: 11px;
-    align-items: center;
-    text-align: left;
-    width: 100%;
-    padding: 9px 12px;
-    border-radius: 7px;
-  }
-  .shell-command-results > button:hover {
-    background: var(--muted-bg);
-  }
-  .shell-command-icon {
-    width: 33px;
-    height: 33px;
-    background: var(--muted-bg);
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    display: grid;
-    place-items: center;
+  .shell-command-empty {
+    padding: 7px 10px;
     color: var(--muted);
   }
   .shell-command-results strong {
-    font-size: 12px;
     font-weight: 500;
   }
   .shell-command-results small {
     display: block;
-    font-size: 12px;
+    font-size: 11px;
     color: var(--muted);
     margin-top: 2px;
-  }
-  .shell-command-results > button > svg {
-    color: var(--faint);
   }
   .shell-palette-foot {
     padding: 9px 20px;
     border-top: 1px solid var(--line);
     display: flex;
     gap: 20px;
-    font-size: 12px;
+    font-size: 11px;
     color: var(--faint);
   }
   .shell-notice-item {
@@ -1765,7 +1744,6 @@
   }
   @media (max-width: 700px) {
     .shell-palette-foot {
-      font-size: 12px;
       gap: 10px;
     }
   }
@@ -3367,22 +3345,6 @@
     line-height: 20px;
     min-width: 0;
   }
-  .shell-command-results {
-    padding: 8px;
-  }
-  .shell-command-results > button {
-    min-height: 48px;
-    border-radius: 7px;
-    font-size: 13px;
-  }
-  .shell-command-results strong {
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .shell-command-results small,
-  .shell-palette-foot {
-    font-size: 12px;
-  }
   .shell-knowledge-file-menu {
     border-radius: 10px;
     box-shadow: var(--shadow-popover);
@@ -3593,7 +3555,7 @@
     height: 28px;
   }
   .shell-command-results .shell-command-group {
-    padding: 8px 14px 4px;
+    padding: 4px 10px 2px;
     font-size: 11px;
     font-weight: 600;
     color: var(--muted);
@@ -3763,7 +3725,6 @@
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
-    scrollbar-width: none;
     border-radius: var(--radius-card);
   }
   .shell-tour-pager::-webkit-scrollbar {
@@ -3805,8 +3766,13 @@
   }
   .shell-tour-dots {
     display: flex;
-    justify-content: center;
-    margin-top: 14px;
+    margin-inline-end: auto;
+  }
+  .shell-tour-dialog > .hu-modal-body {
+    padding-block-end: 0;
+  }
+  .shell-tour-dialog > .hu-modal-footer {
+    padding-block-start: 18px;
   }
   .shell-tour-dot {
     min-width: 25px;
@@ -3822,8 +3788,6 @@
     background: var(--line-strong);
   }
   .shell-tour-dot[data-active]::before {
-    width: 9px;
-    height: 9px;
     background: var(--accent);
   }
   .shell-tour-live {
@@ -3839,6 +3803,56 @@
   }
 }
 @layer components {
+  /* The renderer may discover the shell layer before the shared button and scrollbar defaults. */
+  .shell-drawer-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--radius-control);
+    color: var(--text);
+    text-align: left;
+  }
+  .shell-command-results > button {
+    display: block;
+    text-align: left;
+    width: 100%;
+    padding: 7px 10px;
+    border-block-end: 1px solid var(--line);
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+  .shell-command-results > button:last-child {
+    border-block-end: 0;
+  }
+  .shell-drawer-item:hover,
+  .shell-command-results > button:hover {
+    background: var(--muted-bg);
+  }
+  .shell-drawer-item[aria-current="page"] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  .shell-command-results > button[aria-selected="true"] {
+    background: var(--accent-soft);
+    color: var(--text);
+    border-block-end-color: transparent;
+    border-radius: var(--radius-control);
+  }
+  .shell-tour-pager {
+    scrollbar-width: none;
+  }
+  .shell-delete-targets {
+    display: grid;
+    gap: 8px;
+    margin-block-start: 10px;
+    overflow-wrap: anywhere;
+  }
+  .shell-delete-targets small {
+    display: block;
+    color: var(--muted);
+  }
   :is(input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])), select, textarea).hu-input {
     background: var(--bg);
     color: var(--text);

@@ -166,7 +166,7 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
     await pane.getByRole("button", { name: "应用处理" }).click();
     await expect(pane.getByRole("status")).toContainText("1 跳过");
     await pane.getByRole("button", { name: "返回修改文件来源" }).click();
-    await expect(pane.getByRole("heading", { name: "选择账单" })).toBeFocused();
+    await expect(pane.getByRole("combobox", { name: "账单来源", exact: true })).toBeFocused();
     await pane.getByRole("button", { name: "返回核对" }).click();
     await expect(pane.getByRole("status")).toContainText("1 跳过");
     const checked = pane.getByRole("checkbox", { name: "导入第 4 行" });
@@ -1555,11 +1555,13 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
 });
 
 test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", async () => {
-  const { app, page: desktop, close } = await openApp();
+  const { page: desktop, close } = await openApp();
   let browser: Browser | undefined;
   try {
     await engineReady(desktop);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1400, 900));
+    // 筛选响应的是渲染器的可用宽度，原生窗口尺寸会受到 Linux 显示环境限制。
+    await desktop.setViewportSize({ width: 1400, height: 900 });
+    await expect.poll(() => desktop.evaluate(() => window.innerWidth)).toBe(1400);
     await enterLedger(desktop);
     const desktopLedger = activeLedgerSection(desktop);
     await desktopLedger.getByRole("button", { name: "创建第一个账本" }).click();
@@ -1599,6 +1601,7 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
 
     async function pick(page: Page, ledger: Locator, label: string, choices: string[]) {
       const trigger = ledger.getByRole("button", { name: `按${label}筛选`, exact: true });
+      await expect(trigger).toBeVisible();
       await trigger.click();
       const dialog = page.getByRole("dialog", { name: `按${label}筛选`, exact: true });
       await expect(dialog.getByRole("checkbox").first()).toBeFocused();
@@ -1608,9 +1611,12 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
       await expect(trigger).toBeFocused();
     }
 
+    const recordsWidth = (ledger: Locator) => ledger.getByRole("region", { name: "流水", exact: true }).evaluate((element) => element.getBoundingClientRect().width);
+
     async function filter(page: Page, ledger: Locator) {
       await page.getByTestId("ledger-nav-records").click();
       await expect(ledger.getByRole("heading", { name: "流水", exact: true, level: 1 })).toBeVisible();
+      await expect.poll(() => recordsWidth(ledger)).toBeGreaterThan(760);
       await pick(page, ledger, "类型", ["收入", "转账"]);
       await pick(page, ledger, "账户", ["银行", "钱包"]);
       await ledger.getByRole("button", { name: "应用筛选", exact: true }).click();
@@ -1654,26 +1660,33 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
     await expect(table.getByRole("cell", { name: "现金收入", exact: true })).toBeVisible();
     await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toBeVisible();
 
-    await web.setViewportSize({ width: 580, height: 900 });
-    const selected = table.getByRole("checkbox", { name: "选择第 1 行", exact: true });
-    await selected.check();
-    await webLedger.getByRole("button", { name: "筛选", exact: true }).click();
-    const filters = web.getByRole("dialog", { name: "筛选流水", exact: true });
-    await pick(web, filters, "类型", ["转账"]);
-    await pick(web, filters, "账户", ["钱包"]);
-    await filters.getByLabel("搜索流水").fill("无匹配事项");
-    await filters.getByRole("button", { name: "清除筛选", exact: true }).click();
-    await expect(filters.getByLabel("搜索流水")).toHaveValue("");
-    await web.keyboard.press("Escape");
-    await expect(filters).toBeHidden();
-    await expect(selected).toBeChecked();
-    await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toBeVisible();
-    await webLedger.getByRole("button", { name: "筛选", exact: true }).click();
-    await pick(web, filters, "类型", ["转账"]);
-    await filters.getByRole("button", { name: "应用筛选", exact: true }).click();
-    await expect(table.getByRole("cell", { name: "账户间转账", exact: true })).toBeVisible();
-    await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toHaveCount(0);
-    await expect(selected).not.toBeChecked();
+    await test.step("独立 Web 窄窗取消或应用筛选草稿", async () => {
+      await web.setViewportSize({ width: 580, height: 900 });
+      await web.getByRole("button", { name: "收起导航", exact: true }).click();
+      await expect(web.getByRole("complementary", { name: "模块侧栏", exact: true })).toBeHidden();
+      await expect.poll(() => recordsWidth(webLedger)).toBeLessThanOrEqual(760);
+      const openFilters = webLedger.getByRole("button", { name: "筛选", exact: true });
+      await expect(openFilters).toBeVisible();
+      const selected = table.getByRole("checkbox", { name: "选择第 1 行", exact: true });
+      await selected.check();
+      await openFilters.click();
+      const filters = web.getByRole("dialog", { name: "筛选流水", exact: true });
+      await pick(web, filters, "类型", ["转账"]);
+      await pick(web, filters, "账户", ["钱包"]);
+      await filters.getByLabel("搜索流水").fill("无匹配事项");
+      await filters.getByRole("button", { name: "清除筛选", exact: true }).click();
+      await expect(filters.getByLabel("搜索流水")).toHaveValue("");
+      await web.keyboard.press("Escape");
+      await expect(filters).toBeHidden();
+      await expect(selected).toBeChecked();
+      await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toBeVisible();
+      await openFilters.click();
+      await pick(web, filters, "类型", ["转账"]);
+      await filters.getByRole("button", { name: "应用筛选", exact: true }).click();
+      await expect(table.getByRole("cell", { name: "账户间转账", exact: true })).toBeVisible();
+      await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toHaveCount(0);
+      await expect(selected).not.toBeChecked();
+    });
   } finally {
     await browser?.close().catch(() => undefined);
     await close();

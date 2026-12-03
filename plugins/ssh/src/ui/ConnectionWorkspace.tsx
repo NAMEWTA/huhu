@@ -1,4 +1,4 @@
-import { Badge, Button, CrossfadeSwitch, EmptyState, IconButton, Segmented } from "@huhu/ui";
+import { Badge, Button, CrossfadeSwitch, EmptyState, IconButton, Segmented, SlideDrawer } from "@huhu/ui";
 import { ArrowLeftRight, Maximize, Minimize, PanelRight, Plus, Terminal, Unplug, X } from "lucide-react";
 import { host as desktopHost, queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -123,8 +123,8 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
 }
 
 /**
- * Esc 逐层退出：原生 Popover、回退菜单、模态对话框与正在编辑的输入框先响应，工作区只在它们之外才收抽屉或还原最大化。
- * 终端自己的隐藏输入框不算：它的 Esc 仍交给工作区的取消最大化与收抽屉。
+ * Esc 逐层退出：浮层与正在编辑的输入框先响应，工作区只在它们之外还原最大化。
+ * 终端自己的隐藏输入框不拦截还原最大化。
  */
 function innerLayerOpen(doc: Document) {
   let popover = false;
@@ -268,21 +268,93 @@ export function ConnectionWorkspace({
     setOrder(ids);
   }
 
+  const panelContent = (
+    <aside id={panelId} className="ssh-session-panel" aria-label="SSH 面板" hidden={!narrow && !panelOpen}>
+      {!narrow && <FileColumnResize label="面板" panelSide="right" width={preview ?? width} preview={setPreview} save={setWidth} />}
+      <div className="ssh-panel-heading">
+        <Segmented<PanelTab> label={narrow ? "面板页签" : "右侧面板"} value={panelTab} onChange={setPanelTab} options={panelTabs} />
+        {!narrow && (
+          <IconButton
+            icon={X}
+            label="收起面板"
+            onClick={() => {
+              showPanel(false);
+              panelButton.current?.focus();
+            }}
+          />
+        )}
+      </div>
+      <CrossfadeSwitch
+        activeKey={panelTab}
+        className="ssh-panel-transition"
+        panes={[
+          {
+            key: "files",
+            node: (
+              <div className="ssh-panel-scroll" data-panel="files">
+                {connected && shellReady ? (
+                  <AttachedFiles key={status.connectionId ?? status.attemptId} hostId={host.id} shellId={selected ?? null} onOpen={onFiles} onSession={setFiles} onSftpReady={setSftpReady} followDirectory compact />
+                ) : (
+                  <EmptyState title={connected ? "正在绑定文件会话…" : "连接已断开，文件操作已停用"} />
+                )}
+              </div>
+            ),
+          },
+          {
+            key: "tunnels",
+            node: <div className="ssh-panel-scroll">{tunnels}</div>,
+          },
+          ...(panelOpen && panelTab === "monitor"
+            ? [
+                {
+                  key: "monitor",
+                  node: (
+                    <div className="ssh-panel-scroll" data-panel="monitor">
+                      {connected && selected ? (
+                        <MonitorSidebar key={selected} hostId={host.id} shellId={selected} name={panes.find(({ id }) => id === selected)?.name ?? host.name} shown={active} />
+                      ) : (
+                        <EmptyState title={connected ? "没有可监控的终端" : "连接已断开，监控已停用"} />
+                      )}
+                    </div>
+                  ),
+                },
+              ]
+            : []),
+          ...(panelOpen && panelTab === "transfers"
+            ? [
+                {
+                  key: "transfers",
+                  node: (
+                    <div className="ssh-panel-scroll" data-panel="transfers">
+                      {desktop ? <TransferCenter onOrigin={onTransferOrigin} /> : <EmptyState title="浏览器文件传输" hint="在「文件」页签上传和下载。桌面应用提供传输队列、断点续传和批量传输。" />}
+                    </div>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
+      <footer className="ssh-panel-footer" hidden={panelTab !== "files"}>
+        <span>{connected && sftpReady ? "SFTP 子系统可用" : "SFTP 尚未就绪"}</span>
+        {desktop && (
+          <Button variant="ghost" onClick={onTransfers}>
+            传输中心
+          </Button>
+        )}
+      </footer>
+    </aside>
+  );
+
   return (
     <div
       className="ssh-connection-workspace"
       ref={workspace}
-      data-panel={panelOpen}
+      data-panel={panelOpen && !narrow}
       onKeyDownCapture={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
         if (innerLayerOpen(event.currentTarget.ownerDocument)) return;
         if (max) {
           maximize(undefined);
-          event.preventDefault();
-          event.stopPropagation();
-        } else if (narrow && panelOpen) {
-          showPanel(false);
-          panelButton.current?.focus();
           event.preventDefault();
           event.stopPropagation();
         }
@@ -387,89 +459,13 @@ export function ConnectionWorkspace({
             </section>
           ))}
         </div>
-        {narrow && panelOpen && (
-          <button
-            type="button"
-            className="ssh-drawer-backdrop"
-            aria-label="关闭右侧面板"
-            onClick={() => {
-              showPanel(false);
-              panelButton.current?.focus();
-            }}
-          />
+        {narrow ? (
+          <SlideDrawer open={active && panelOpen} title="SSH 面板" side="left" className="ssh-session-drawer" returnFocusRef={panelButton} onClose={() => showPanel(false)} keepMounted>
+            {panelContent}
+          </SlideDrawer>
+        ) : (
+          panelContent
         )}
-        <aside id={panelId} className="ssh-session-panel" aria-label="SSH 面板" hidden={!panelOpen}>
-          {!narrow && <FileColumnResize label="面板" panelSide="right" width={preview ?? width} preview={setPreview} save={setWidth} />}
-          <div className="ssh-panel-heading">
-            <Segmented<PanelTab> label="右侧面板" value={panelTab} onChange={setPanelTab} options={panelTabs} />
-            <IconButton
-              icon={X}
-              label="收起面板"
-              onClick={() => {
-                showPanel(false);
-                panelButton.current?.focus();
-              }}
-            />
-          </div>
-          <CrossfadeSwitch
-            activeKey={panelTab}
-            className="ssh-panel-transition"
-            panes={[
-              {
-                key: "files",
-                node: (
-                  <div className="ssh-panel-scroll" data-panel="files">
-                    {connected && shellReady ? (
-                      <AttachedFiles key={status.connectionId ?? status.attemptId} hostId={host.id} shellId={selected ?? null} onOpen={onFiles} onSession={setFiles} onSftpReady={setSftpReady} followDirectory compact />
-                    ) : (
-                      <EmptyState title={connected ? "正在绑定文件会话…" : "连接已断开，文件操作已停用"} />
-                    )}
-                  </div>
-                ),
-              },
-              {
-                key: "tunnels",
-                node: <div className="ssh-panel-scroll">{tunnels}</div>,
-              },
-              ...(panelOpen && panelTab === "monitor"
-                ? [
-                    {
-                      key: "monitor",
-                      node: (
-                        <div className="ssh-panel-scroll" data-panel="monitor">
-                          {connected && selected ? (
-                            <MonitorSidebar key={selected} hostId={host.id} shellId={selected} name={panes.find(({ id }) => id === selected)?.name ?? host.name} shown={active} />
-                          ) : (
-                            <EmptyState title={connected ? "没有可监控的终端" : "连接已断开，监控已停用"} />
-                          )}
-                        </div>
-                      ),
-                    },
-                  ]
-                : []),
-              ...(panelOpen && panelTab === "transfers"
-                ? [
-                    {
-                      key: "transfers",
-                      node: (
-                        <div className="ssh-panel-scroll" data-panel="transfers">
-                          {desktop ? <TransferCenter onOrigin={onTransferOrigin} /> : <EmptyState title="浏览器文件传输" hint="在「文件」页签上传和下载。桌面应用提供传输队列、断点续传和批量传输。" />}
-                        </div>
-                      ),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-          <footer className="ssh-panel-footer" hidden={panelTab !== "files"}>
-            <span>{connected && sftpReady ? "SFTP 子系统可用" : "SFTP 尚未就绪"}</span>
-            {desktop && (
-              <Button variant="ghost" onClick={onTransfers}>
-                传输中心
-              </Button>
-            )}
-          </footer>
-        </aside>
       </div>
     </div>
   );

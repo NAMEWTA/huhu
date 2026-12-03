@@ -2,8 +2,6 @@ export const t = {
   title: "收件箱",
   statuses: { pending: "待处理", processed: "已整理", dismissed: "已归档" },
   placeholder: "此刻脑海里有什么？写下来，按 Enter 收好…",
-  capture: "快速捕获",
-  next: "这条想法，接下来应该去哪里？",
   toTask: "转为任务",
   toNote: "转为笔记",
   toArchive: "转为档案",

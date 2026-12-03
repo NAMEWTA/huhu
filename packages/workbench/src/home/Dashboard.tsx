@@ -1,8 +1,7 @@
 import { DASHBOARD_COLUMNS, defaultDashboardBoard, homeWidgetConfigSchema, homeWidgetType, type DashboardBoard, type DashboardRepairChange, type HomeWidgetDefinition } from "@huhu/contracts";
 import { Button, Dialog, IconButton } from "@huhu/ui";
 import { ChevronDown, ChevronUp, Copy, Grip, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
-import { Component, useId, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useContainerWidth } from "react-grid-layout";
+import { Component, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createRequestId } from "../engine-client/client.js";
 import { DashboardCatalog } from "./DashboardCatalog.js";
 import { DashboardGrid, DASHBOARD_NARROW_WIDTH } from "./DashboardGrid.js";
@@ -76,6 +75,7 @@ const repairReasons: Record<DashboardRepairChange["reasons"][number], string> = 
 
 interface DashboardProps {
   state: Controller;
+  onEditingSession(): void;
   definitions: ReadonlyMap<string, HomeWidgetDefinition>;
   definitionsReady: boolean;
   allowed(type: string): boolean;
@@ -85,7 +85,7 @@ interface DashboardProps {
   configureWidget?(instance: Instance, onChange: (config: Instance["config"]) => void, disabled: boolean): ReactNode;
 }
 
-export function Dashboard({ state, definitions, definitionsReady, allowed, unavailableReason, sourceName, renderWidget, configureWidget }: DashboardProps) {
+export function Dashboard({ state, onEditingSession, definitions, definitionsReady, allowed, unavailableReason, sourceName, renderWidget, configureWidget }: DashboardProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
@@ -93,7 +93,28 @@ export function Dashboard({ state, definitions, definitionsReady, allowed, unava
   const backupPicker = useId();
   const layoutHelp = useId();
   const [feedback, setFeedback] = useState("");
-  const { width, mounted: gridReady, containerRef } = useContainerWidth({ measureBeforeMount: true });
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const initialWidth = Number.parseFloat(getComputedStyle(container).width);
+    setWidth(Math.round(Number.isFinite(initialWidth) ? initialWidth : container.clientWidth));
+    if (typeof ResizeObserver === "undefined") return;
+    let frame: number | undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      const measured = Math.round(entry?.contentRect.width ?? 0);
+      // A hidden dashboard has no box. Keep its last real track width until layout reports a new one.
+      if (measured <= 0) return;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setWidth(measured));
+    });
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, []);
   const narrow = width <= DASHBOARD_NARROW_WIDTH;
   const view = state.snapshot.data;
   const editing = state.draft !== undefined;
@@ -233,7 +254,13 @@ export function Dashboard({ state, definitions, definitionsReady, allowed, unava
             </Button>
           ) : null}
           {view.writable || view.source === "invalid" ? (
-            <Button onClick={() => setBackupOpen(true)} disabled={locked || editing}>
+            <Button
+              onClick={() => {
+                onEditingSession();
+                setBackupOpen(true);
+              }}
+              disabled={locked || editing}
+            >
               恢复布局备份
             </Button>
           ) : null}
@@ -262,7 +289,7 @@ export function Dashboard({ state, definitions, definitionsReady, allowed, unava
           </p>
         </>
       ) : null}
-      {gridReady && board && (
+      {width > 0 && board && (
         <DashboardGrid
           width={width}
           narrow={narrow}

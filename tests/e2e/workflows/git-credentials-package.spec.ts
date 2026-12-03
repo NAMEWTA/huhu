@@ -217,7 +217,12 @@ test("P10.2 候选安装包：Safe 锁定及停用后 Git 按远端绑定使用�
     commits["second-push"] = head(secondRepo);
     expect(head(firstRepo)).toBe(commits["safe-disabled"]);
 
-    await panel.getByRole("button", { name: "清除认证" }).click();
+    await panel.getByRole("button", { name: "清除认证", exact: true }).click();
+    const confirmation = page.getByRole("dialog", { name: "清除认证？", exact: true });
+    await expect(confirmation.getByRole("button", { name: "取消", exact: true })).toBeFocused();
+    expect(await auth()).toEqual(configured);
+    await confirmation.getByRole("button", { name: "清除认证", exact: true }).click();
+    await expect(confirmation).toBeHidden();
     await expect(authState).toHaveText("尚未配置认证");
     expect(await auth()).toMatchObject({ state: "unconfigured" });
     const afterClear = secondary.requests.length;

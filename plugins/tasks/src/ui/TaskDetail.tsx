@@ -1,15 +1,15 @@
 import type { RichEditorPort } from "@huhu/editor/rich";
-import type { TaskDto, TaskStatus } from "@huhu/contracts";
+import type { PlanSummary, TaskDto, TaskStatus } from "@huhu/contracts";
 import { Badge, Button, IconButton } from "@huhu/ui";
-import { requestOpenPath, SystemDeleteDialog, useCapability, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
-import { AlertTriangle, Bell, CalendarClock, CalendarDays, Copy, Folder, Pencil, Trash2, X } from "lucide-react";
+import { requestOpenPath, SystemDeleteDialog, useCapability, useDiscoveredCapabilities, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
+import { Bell, CalendarClock, CalendarDays, Copy, Folder, Paperclip, Pencil, Trash2, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { t } from "./i18n.js";
-import { TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
+import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
 import { TaskCompletion } from "./TaskRows.js";
 import { confirmsComposition, MAX_TITLE, titleProblem } from "./TaskQuickAdd.js";
-import { formatInstant } from "./format.js";
+import { formatInstant, readableReason, relativeDay } from "./format.js";
 import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
 import { TaskDispatchPanel } from "./TaskDispatchPanel.js";
 import { TaskFollowUp } from "./TaskFollowUp.js";
@@ -111,7 +111,7 @@ function DetailTitle({ task, writable, onChanged, onMessage }: { task: TaskDto; 
     }
   };
   return (
-    <h2 className="tasks-detail-heading" data-testid="detail-title">
+    <h2 className="tasks-detail-heading" data-testid="detail-title" data-detail-focus tabIndex={-1}>
       {editing ? (
         <textarea
           ref={field}
@@ -177,6 +177,7 @@ export function TaskDetail({
   id,
   task,
   tasks,
+  today,
   writable,
   destination,
   pending,
@@ -197,6 +198,7 @@ export function TaskDetail({
   id: string;
   task: TaskDto;
   tasks: readonly TaskDto[];
+  today: string;
   writable: boolean;
   destination?: TaskDestination | undefined;
   pending: boolean;
@@ -222,6 +224,9 @@ export function TaskDetail({
   const space = agent ? (spaces.data ?? []).find((s) => s.id === agent.spaceId) : undefined;
   const file = useCapability<{ text: string }>("vault.readFile", { path: task.path }, { enabled: source });
   const zone = useCapability<{ dateTime: { zone: string } }>("settings.get", {}).data?.dateTime.zone;
+  const canListReminders = useDiscoveredCapabilities().data?.some(({ name }) => name === "automations.plans.list");
+  const plans = useCapability<{ plans: PlanSummary[]; nextCursor: string | null }>("automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: task.id } } }, { enabled: canListReminders !== false }).data;
+  const reminderCount = plans?.plans.filter(({ action, trigger }) => action.capability === "notifications.create" || action.capability === "automations.runNow" || trigger.kind === "observe").length;
   const refs = useReferenceIndex();
   const reminders = useRef<HTMLDivElement>(null);
   const openWiki = (target: string) => {
@@ -231,7 +236,7 @@ export function TaskDetail({
   const previewing = previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
   return (
-    <section id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail">
+    <section id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail" data-detail-task-id={task.id}>
       <div className="tasks-detail-scroll">
         <div className="tasks-detail-head">
           <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable} onStatus={onStatus} />
@@ -241,15 +246,10 @@ export function TaskDetail({
               <span className={`tasks-state${task.status === "open" && task.readiness !== "ready" && !previewing ? " is-wait" : ""}`} data-testid="detail-state">
                 {stateLabel(task, previewStatus)}
               </span>
-              <Badge>{task.type === "agent" ? t.agent : t.manual}</Badge>
-              {task.tags.map((tag) => (
-                <span key={tag} className="tasks-tag" data-testid="detail-tag">
-                  {tag}
-                </span>
-              ))}
+              <span className="tasks-detail-type">{task.type === "agent" ? "Agent 任务" : "人工任务"}</span>
             </div>
           </div>
-          <IconButton icon={X} label={t.detail.close} data-detail-focus data-testid="detail-close" onClick={onClose} />
+          <IconButton icon={X} label={t.detail.close} className="tasks-detail-close" data-testid="detail-close" onClick={onClose} />
         </div>
         {problems.length > 0 ? (
           <div role="alert" className="hu-callout danger" data-testid="detail-problems">
@@ -273,94 +273,86 @@ export function TaskDetail({
             onClick={onEdit}
             disabled={!writable || task.readOnly}
           />
-          <Prop icon={CalendarDays} name={t.detail.due} value={task.due ?? t.detail.dueNone} onClick={onEdit} disabled={!writable || task.readOnly} />
-          <Prop icon={Bell} name={t.detail.reminders} value={t.detail.reminderManage} onClick={() => reminders.current?.scrollIntoView?.({ block: "nearest" })} />
+          <Prop icon={CalendarDays} name="截止" value={task.due ?? t.detail.dueNone} onClick={onEdit} disabled={!writable || task.readOnly} />
+          <Prop
+            icon={Bell}
+            name={t.detail.reminders}
+            value={reminderCount === undefined || plans?.nextCursor ? t.detail.reminderManage : reminderCount === 0 ? t.detail.dueNone : `${reminderCount} 个计划`}
+            onClick={() => reminders.current?.scrollIntoView?.({ block: "nearest" })}
+          />
         </div>
         {task.effectiveDue && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.status === "open" ? (
           <p className="tasks-effective-due" data-testid="detail-effective-due">
-            {t.detail.effectiveDue}
-            <Button variant="ghost" onClick={() => onOpenRelated(task.effectiveDueSourceId!)}>
+            后续「
+            <button type="button" onClick={() => onOpenRelated(task.effectiveDueSourceId!)}>
               {tasks.find(({ id }) => id === task.effectiveDueSourceId)?.title ?? task.effectiveDueSourceId}
-            </Button>
-            <time dateTime={task.effectiveDue}>{task.effectiveDue}</time>
+            </button>
+            」<time dateTime={task.effectiveDue}>{relativeDay(task.effectiveDue, today)}</time>截止
           </p>
         ) : null}
-        {reasons.length > 0 ? (
+        {task.type === "human" && reasons.length > 0 ? (
           <ul className="tasks-reasons" data-testid="task-readiness-reasons">
             {reasons.map((reason) => (
-              <li key={reason}>{reason}</li>
+              <li key={reason}>{readableReason(reason, zone ?? "UTC")}</li>
             ))}
           </ul>
         ) : null}
-        {task.type === "agent" && task.status === "open" && task.dispatchBlockers.length > 0 ? (
-          <div role="status" className="hu-callout" data-testid="detail-blockers">
-            <p>
-              <AlertTriangle size={14} aria-hidden /> <strong>{t.detail.blocked}</strong>
-            </p>
-            <ul>
-              {task.dispatchBlockers.map((b) => (
-                <li key={b}>{b}</li>
+        <section className="tasks-detail-section">
+          <div className="tasks-detail-section-head">
+            <h3>描述</h3>
+            <Button icon={Pencil} variant="ghost" aria-label={t.detail.edit} data-testid="detail-edit" disabled={!writable || task.readOnly} onClick={onEdit}>
+              编辑
+            </Button>
+          </div>
+          <div className="tasks-detail-card tasks-detail-description" data-testid="detail-body">
+            <TaskDescriptionView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} refs={refs} onOpen={openWiki} />
+          </div>
+        </section>
+        {task.references.length > 0 ? (
+          <section className="tasks-detail-section" data-testid="detail-references">
+            <div className="tasks-detail-section-head">
+              <h3>相关资源</h3>
+            </div>
+            <ul className="tasks-detail-card tasks-detail-links">
+              {task.references.map((r) => (
+                <li key={`${r.from}:${r.path}`} className={`tasks-reference${r.exists ? "" : " is-missing"}`} title={r.path}>
+                  <Button icon={Paperclip} variant="ghost" disabled={!r.exists} onClick={() => openWiki(r.path)}>
+                    {r.path}
+                  </Button>
+                  {!r.exists ? <small data-testid="reference-missing">{t.detail.missing}</small> : null}
+                </li>
               ))}
             </ul>
-          </div>
-        ) : null}
-        <div className="hu-tw-content-tabs">
-          <button type="button" aria-pressed={!source} onClick={() => setSource(false)}>
-            {t.detail.content}
-          </button>
-          <button type="button" aria-pressed={source} onClick={() => setSource(true)}>
-            {t.detail.markdown}
-          </button>
-        </div>
-        {source ? (
-          <pre className="hu-tw-source-preview" data-testid="detail-source">
-            {file.data?.text ?? ""}
-          </pre>
-        ) : (
-          <div className="automations-markdown" data-testid="detail-body">
-            <TaskMarkdownView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} refs={refs} onOpen={openWiki} />
-          </div>
-        )}
-        {task.references.length > 0 ? (
-          <section className="hu-tw-detail-section" data-testid="detail-references">
-            <h3>{t.detail.references}</h3>
-            {task.references.map((r) => (
-              <p key={`${r.from}:${r.path}`} className={`tasks-reference${r.exists ? "" : " is-missing"}`} title={r.path}>
-                <button type="button" disabled={!r.exists} onClick={() => openWiki(r.path)}>
-                  {r.path}
-                </button>
-                {!r.exists ? <small data-testid="reference-missing">{t.detail.missing}</small> : null}
-              </p>
-            ))}
           </section>
+        ) : null}
+        {task.tags.length ? (
+          <div className="tasks-detail-tags">
+            {task.tags.map((tag) => (
+              <span key={tag} className="tasks-tag" data-testid="detail-tag">
+                {tag}
+              </span>
+            ))}
+          </div>
         ) : null}
         <TaskDependencyPanel task={task} tasks={tasks} writable={writable} onOpen={onOpenRelated} onChanged={onChanged} />
         <div ref={reminders}>
           <TaskReminderPlans task={task} writable={writable} onNavigate={onNavigate} />
         </div>
-        {agent ? (
-          <section className="hu-tw-detail-section" data-testid="detail-agent">
-            <h3>{t.detail.agentSection}</h3>
-            <dl className="tasks-detail-facts">
-              <div>
-                <dt>{t.detail.availableAt}</dt>
-                <dd>
-                  {task.availableAt ? (
-                    <time dateTime={task.availableAt}>
-                      {fmt(task.availableAt, zone ?? "UTC")} · {zone ?? "UTC"}
-                    </time>
-                  ) : (
-                    t.detail.none
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>{t.detail.execution}</dt>
-                <dd>{t.detail.targetAgent(space ? `${space.name} · ${space.root}` : (agent.spaceId ?? t.detail.none), agent.provider ?? t.detail.none)}</dd>
-              </div>
-            </dl>
-            <TaskFollowUp task={task} onNavigate={onNavigate} />
+        {task.type === "agent" ? (
+          <section className="tasks-detail-section" data-testid="detail-agent">
+            <div className="tasks-detail-section-head">
+              <h3>{t.detail.agentSection}</h3>
+            </div>
             <RunRecords task={task} zone={zone} destination={destination} onOpenAgent={onOpenAgent} onNavigate={onNavigate} />
+            {agent ? (
+              <dl className="tasks-detail-facts">
+                <div>
+                  <dt>{t.detail.execution}</dt>
+                  <dd>{t.detail.targetAgent(space ? `${space.name} · ${space.root}` : (agent.spaceId ?? t.detail.none), agent.provider ?? t.detail.none)}</dd>
+                </div>
+              </dl>
+            ) : null}
+            <TaskFollowUp task={task} onNavigate={onNavigate} />
           </section>
         ) : null}
         <Timeline task={task} zone={zone} refs={refs} onOpen={openWiki} />
@@ -385,11 +377,14 @@ export function TaskDetail({
               <dd className="tasks-path-text">{task.path}</dd>
             </div>
           </dl>
+          <details className="tasks-detail-source" onToggle={(event) => setSource(event.currentTarget.open)}>
+            <summary>查看 Markdown 原文</summary>
+            <pre className="hu-tw-source-preview" data-testid="detail-source">
+              {file.data?.text ?? ""}
+            </pre>
+          </details>
         </section>
         <div className="tasks-detail-actions">
-          <Button icon={Pencil} data-testid="detail-edit" disabled={!writable || task.readOnly} onClick={onEdit}>
-            {t.detail.edit}
-          </Button>
           <Button icon={Copy} disabled={!writable || task.readOnly} onClick={onDuplicate}>
             {t.detail.duplicate}
           </Button>

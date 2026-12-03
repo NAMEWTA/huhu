@@ -10,6 +10,10 @@
 
 ## 当前接续点
 
+**2026-12-04 阶段二签收（X4）。** ef21 在阶段二候选 `7ce75818` 上验收通过：完整套件全绿，D12 视觉、交互与动效重放与阶段一一致；三项效率目标整体未达到，已如实结算。签收提交是该候选的直接后继，只改文档与 `scripts/smoke-linux.sh` 的进程组清理（同一 AppImage 复测）。阶段三 `homecli-persistent-spaces` 以此为唯一代码基线。[ef21](../2026-12-01-whole-project-efficiency/evidences/21-integration.md) · [效率整体验收](../2026-12-01-whole-project-efficiency/evidence.md)
+
+**2026-12-03 阶段一签收（X3）。** nx10 与 mo11 在同一候选 7 `9b593014` 上验收通过，只改验收脚本计数的 `9eb5a629` 为阶段一基线。阶段二在该提交上结算。[nx10](../2026-12-02-tasks-nexttodo/evidences/10-integrated-acceptance.md) · [mo11](../2026-12-02-workbench-interaction-motion/evidences/11-integration.md)
+
 2026-12-03，按用户指示将 [homecli-persistent-spaces](../2026-12-03-homecli-persistent-spaces/plan.md)（`hc`，10 票）编排为本批次最后一个 Change（阶段三），排在已有阶段一、阶段二及其在途开发之后独立推进，无需与前两阶段组合；同日用户已确认原型 v5（`fd8aa7a8…`）。当前没有待用户决定的事项。[批次决定 Q5 / Q6 / B9](decisions.md#q5)
 
 - **阶段一与阶段二（已在途推进，保持原计划不变）：** 2026-12-02 的原型 v2 与 Q1–Q4 均已确认，原起步动作 0 已完成（`af60d6a8`、`9489bc4d` 均已入 `main`）。截至 2026-12-03，阶段一与阶段二正在集成分支 `feat/tasks-motion-efficiency`（`/home/wta/projects/huhu-program-work`，HEAD `e585700f`）与验收检出 `.agents/dev/worktree/huhu-s1` 推进：`nx01–09`、`mo01–10` 已落地并存有验收草稿，`ef01–20` 域优化在途，`nx10`、`mo11`、`ef21` 尚待最终签收。具体执行接续以该分支工作树与[主题记录](../../../system/herdr-core/2026-12-02-tasks-motion-efficiency-program/topic.md)为准。
@@ -25,7 +29,7 @@
 | --- | --- | --- | --- |
 | [tasks-nexttodo](../2026-12-02-tasks-nexttodo/plan.md)（nx） | 一 | 10 票：二态完成、多级分类取代 `project`、前置与可做清单、接下来工作区、关系图、复制与批量、派发准入、月历与提醒、外部入口、整体验收 | 原型 v2（`022fdffd`）已确认；`nx01–09` 实施与草稿报告在 `feat/tasks-motion-efficiency`，`nx10` 候选验收待收口。[进度](../2026-12-02-tasks-nexttodo/progress.md) |
 | [workbench-interaction-motion](../2026-12-02-workbench-interaction-motion/plan.md)（mo） | 一 | 11 票：01–07 首批落地，并把各项交互交付为 `packages/ui` 原语；08–10 接入其余模块；11 整合 | 原型 v2（`05a7806c`）已确认；`mo01–10` 实施与草稿报告在 `feat/tasks-motion-efficiency`，`mo11` 候选验收待收口。[走查](../2026-12-02-workbench-interaction-motion/prototype-review.md) |
-| [whole-project-efficiency](../2026-12-01-whole-project-efficiency/plan.md)（ef） | 二 | 21 票：以阶段一提交为基线的清点、基线、各领域优化、证明闭合与结算 | `d210277e` 四处优化为前期证据；阶段二域优化在 `huhu-program-work` 推进中，`ef21` 待结算（[ef D10](../2026-12-01-whole-project-efficiency/decisions.md)、[D12](../2026-12-01-whole-project-efficiency/decisions.md)） |
+| [whole-project-efficiency](../2026-12-01-whole-project-efficiency/plan.md)（ef） | 二 | 21 票：以阶段一提交为基线的清点、基线、各领域优化、证明闭合与结算 | 阶段二候选 `7ce75818` 验收通过（X4），三项目标整体未达到。[整体验收](../2026-12-01-whole-project-efficiency/evidence.md) |
 | [homecli-persistent-spaces](../2026-12-03-homecli-persistent-spaces/plan.md)（hc） | 三 | 10 票：机器持久 Space 与识别色／机器行／菜单（01）、Git 项目与多 worktree（02）、检出可靠启动（03）、外部 HC 归属与会话筛选／色标（04）、跨树分栏与焦点（05）、收起／中断／终止与租约（06）、远端断线重连与一键检测更新 HC（07）、全项目文件树与图标（09）、共用 Orca 提交图谱与 Vault 同步对比（10）、双机／桌面／邀请 Web 组合验收（08） | 规格 v5、设计与 10 票齐备（`9489bc4d`），原型 v5（`fd8aa7a8`）已确认，产品代码未动，排在阶段二之后独立实施。[走查](../2026-12-03-homecli-persistent-spaces/prototype-review.md) |
 
 ## 顺序与依据
