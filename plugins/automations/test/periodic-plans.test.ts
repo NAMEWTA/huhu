@@ -2,10 +2,51 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { PeriodicPlanSource, PeriodicPlanSpec } from "@huhu/contracts";
+import type { PeriodicPlanSource, PeriodicPlanSpec, PlanOccurrence } from "@huhu/contracts";
 import { VaultFiles } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
+import { PeriodicOccurrences } from "../src/engine/periodic-occurrences.js";
 import { PeriodicPlans } from "../src/engine/periodic-plans.js";
+
+test("occurrence reads see a newly opened journal and the latest committed rows", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-occurrence-queries-"));
+  const writer = new PeriodicOccurrences(new VaultFiles(root));
+  const reader = new PeriodicOccurrences(new VaultFiles(root, undefined, true));
+  const at = "2026-11-25T00:00:00.000Z";
+  const first = {
+    occurrenceId: `periodic-${"f".repeat(64)}`,
+    plan: { planId: "fixture-periodic", revision: "00000000-0000-4000-8000-000000000001" },
+    timing: { trigger: "manual" },
+    state: "running",
+    acceptedAt: at,
+    frozenInput: { revision: 0, digest: "fixture", input: null },
+    execution: null,
+    effects: [],
+  } satisfies PlanOccurrence;
+  try {
+    const id = first.plan.planId;
+    expect(reader.latest(id)).toBeNull();
+    expect(reader.read(first.occurrenceId)).toBeNull();
+    expect(writer.claim(first)).toBe(true);
+    expect(reader.latest(id)).toBe(first.occurrenceId);
+    expect(reader.read(first.occurrenceId)).toEqual(first);
+
+    const second = { ...first, occurrenceId: `periodic-${"0".repeat(64)}` };
+    const completed = { ...first, state: "completed" } as const;
+    expect(writer.claim(second)).toBe(true);
+    writer.settle(completed);
+    expect(reader.latest(id)).toBe(second.occurrenceId);
+    expect(reader.read(first.occurrenceId)).toEqual(completed);
+    expect(reader.read(second.occurrenceId)).toEqual(second);
+    reader.close();
+    expect(reader.read(first.occurrenceId)).toBeNull();
+    expect(reader.latest(id)).toBeNull();
+  } finally {
+    reader.close();
+    writer.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("managed periods serialize admission, preserve tombstones and fence each occurrence to its owner and revision", async () => {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-periodic-plans-"));

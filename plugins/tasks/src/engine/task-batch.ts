@@ -16,7 +16,7 @@ import {
 import { buildTaskBody, parseTaskBody, type Entity, type OpStep } from "@huhu/vault";
 import type { z } from "zod";
 import { compareTaskOrder } from "../shared/folders.js";
-import { findCycle, indexDependencies } from "../shared/dependency-index.js";
+import { findCycle, indexDependencies, topologicalIds } from "../shared/dependency-index.js";
 import { TASK_MUTATION_PREFIX } from "./task-recovery.js";
 import type { TasksDeps, TasksService } from "./service.js";
 import type { DependencySnapshot } from "./task-dependencies.js";
@@ -297,16 +297,18 @@ export class TaskBatch {
         const affected = graph.entities.filter(({ id }) => mappings.has(graph.board.index.byId.get(id)?.folderId ?? ""));
         if (affected.some(({ id, readOnly }) => readOnly || graph.recovery.all || graph.recovery.ids.has(id))) throw new HuhuError("WRITE_PARTIAL", "源分类中有只读或待恢复任务");
         const taskIds = new Map(affected.map(({ id }) => [id, newId("task")]));
-        const cycle = findCycle(
-          indexDependencies(
-            affected.map(({ id }) => {
-              const node = graph.board.index.byId.get(id)!;
-              return { ...node, prerequisiteIds: node.prerequisiteIds.filter((before) => taskIds.has(before)) };
-            }),
-          ),
+        const copyGraph = indexDependencies(
+          affected.map(({ id }) => {
+            const node = graph.board.index.byId.get(id)!;
+            return { ...node, prerequisiteIds: node.prerequisiteIds.filter((before) => taskIds.has(before)) };
+          }),
         );
+        const cycle = findCycle(copyGraph);
         if (cycle) throw new HuhuError("INVALID_INPUT", "源分类中的任务依赖存在循环", { details: { cycle } });
-        const steps = affected.map((entity) => {
+        const affectedById = new Map(affected.map((entity) => [entity.id, entity]));
+        // A recoverable publication prefix must contain each copied prerequisite before its dependents.
+        const steps = topologicalIds(copyGraph).map((id) => {
+          const entity = affectedById.get(id)!;
           const task = this.service.project(entity, tree, graph);
           const parsed = parseTaskBody(entity.body);
           if (parsed.task === null || parsed.problems.length) throw errors.invalidInput(`无法复制任务 ${task.id} 的正文`);

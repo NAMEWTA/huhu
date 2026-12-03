@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { errors, HuhuError, TaskPrerequisiteIdsSchema, TaskStartAtSchema, type TaskDependencyEditSchema } from "@huhu/contracts";
-import { idFromFilename, parseTaskBody, versionOf, type Entity, type SemanticRepository } from "@huhu/vault";
+import { idFromFilename, parseTaskBody, versionOf, type Entity, type SemanticRepository, type TaskRegions } from "@huhu/vault";
 import type { z } from "zod";
 import { wouldCreateCycle, type TaskGraphNode } from "../shared/dependency-index.js";
 import { computeTaskBoard } from "../shared/task-board.js";
@@ -18,11 +18,13 @@ export function withTaskGraphWrite<T>(key: string, write: () => Promise<T>): Pro
   return graphWrites.run(key, write);
 }
 
-function node(entity: Entity): TaskGraphNode {
+function node(entity: Entity, parsedBodies: Map<string, TaskRegions> | undefined): TaskGraphNode {
   const { data, id, readOnly, body } = entity;
   const prerequisites = TaskPrerequisiteIdsSchema.safeParse(data["prerequisiteIds"] ?? []);
   const start = TaskStartAtSchema.nullable().safeParse(data["startAt"] ?? null);
-  const problem = readOnly ? "无法验证更新版本的任务文件" : parseTaskBody(body).problems.length ? "任务文件的结构有问题" : null;
+  const parsed = readOnly ? undefined : parseTaskBody(body);
+  if (parsed) parsedBodies?.set(id, parsed);
+  const problem = readOnly ? "无法验证更新版本的任务文件" : parsed?.problems.length ? "任务文件的结构有问题" : null;
   return {
     id,
     title: typeof data["title"] === "string" ? data["title"] : id,
@@ -63,9 +65,9 @@ export class TaskDependencies {
     return this.recovery.displayEntities(graph?.entities ?? this.repo.list("task"), graph?.recovery);
   }
 
-  snapshot(now = this.clock()) {
+  snapshot(now = this.clock(), parsedBodies?: Map<string, TaskRegions>) {
     const entities = this.repo.list("task");
-    const nodes = entities.map(node);
+    const nodes = entities.map((entity) => node(entity, parsedBodies));
     const unavailable = this.repo
       .problemList()
       .filter(({ kind }) => kind === "task")

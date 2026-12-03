@@ -11,9 +11,12 @@ import { renameNoReplace } from "./rename.js";
 import { readAsset } from "./read-asset.js";
 import { ReceiptLog } from "./receipts.js";
 
+const sha256Of = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+const versionFromDigest = (sha256: string): string => sha256.slice(0, 16);
+
 /** 文件版本：字节 SHA-256 前 16 位。 */
 export function versionOf(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  return versionFromDigest(sha256Of(bytes));
 }
 
 export interface WriteOptions {
@@ -58,11 +61,15 @@ export class VaultFiles {
     return existsSync(this.abs(rel));
   }
 
-  read(rel: string): { bytes: Buffer; version: string } | null {
+  read(rel: string, result: "sha256"): { bytes: Buffer; version: string; sha256: string } | null;
+  read(rel: string): { bytes: Buffer; version: string } | null;
+  read(rel: string, result?: "sha256"): { bytes: Buffer; version: string; sha256?: string } | null {
     const p = this.abs(rel);
     if (!existsSync(p) || !statSync(p).isFile()) return null;
     const bytes = readFileSync(p);
-    return { bytes, version: versionOf(bytes) };
+    const sha256 = sha256Of(bytes);
+    const version = versionFromDigest(sha256);
+    return result === "sha256" ? { bytes, version, sha256 } : { bytes, version };
   }
 
   currentVersion(rel: string): string | null {

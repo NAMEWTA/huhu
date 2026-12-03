@@ -42,6 +42,29 @@ const agentExec = { spaceId: "space-1", provider: "codex", model: null, effort: 
 const w = (over: Partial<TaskWritable> = {}): TaskWritable => ({ title: "A", type: "human", body: "", tags: [], due: null, folderId: null, prerequisiteIds: [], execution: null, ...over });
 
 describe("TasksService（schema 3）", () => {
+  test("列表与详情共享正文规则，外部编辑后仍按当前版本解析", async () => {
+    const { svc, root } = setup();
+    const task = await svc.create(w({ body: "第一行\n```md\n</task>\n```\n[[引用.md]]" }), desktop);
+    await svc.addComment(task.id, { id: "human-comment", at: "2026-11-10T12:01:00Z", source: "human", body: "保留评论" });
+    const file = path.join(root, task.path);
+    const before = readFileSync(file, "utf8");
+    expect(svc.list()).toEqual([svc.read(task.id)]);
+    expect(svc.list()[0]).toMatchObject({ comments: [{ id: "human-comment", body: "保留评论" }], problems: [], references: [{ path: "引用.md" }] });
+
+    const edited = before.replace("第一行", "外部编辑").replace(/\n/g, "\r\n");
+    writeFileSync(file, edited);
+    expect(svc.list({ query: "外部编辑" })).toEqual([svc.read(task.id)]);
+    expect(svc.read(task.id).version).not.toBe(task.version);
+
+    const broken = edited.replace(/\r\n<\/task>\r\n(?=<comments>|\r\n<comments>)/, "\r\n");
+    expect(broken).not.toBe(edited);
+    writeFileSync(file, broken);
+    const detail = svc.read(task.id);
+    expect(detail.problems.length).toBeGreaterThan(0);
+    expect(svc.list()).toEqual([detail]);
+    expect(readFileSync(file, "utf8")).toBe(broken);
+  });
+
   test("只改任务分类时保留自定义物理文件名及原双链", async () => {
     const { svc, root } = setup();
     const task = await svc.create(w({ title: "归档材料" }), desktop);

@@ -8,6 +8,7 @@ import * as crypto from "../src/engine/crypto.js";
 import { deriveKek, keyCheck, newKdf, open, seal, SealError } from "../src/engine/crypto.js";
 import { CreateEntry } from "../src/engine/personal.js";
 import { Safe } from "../src/engine/safe.js";
+import { SafeStore } from "../src/engine/store.js";
 import { writeLegacyItem } from "./legacy-fixture.js";
 import { signal } from "./signal.js";
 
@@ -92,6 +93,21 @@ describe("密码学", () => {
   test("每次封装 IV 不同", async () => {
     const key = Buffer.alloc(32, 7);
     expect(seal(key, Buffer.from("x"), "a").equals(seal(key, Buffer.from("x"), "a"))).toBe(false);
+  });
+  test("锁定后导出登记的散列仍逐项对应原密文字节，损坏信封会拒绝导出", async () => {
+    const { dir, files, safe } = setup();
+    await safe.setup(PW);
+    await safe.createEntry(personalEntry(safe, "synthetic backup secret"), local);
+    safe.lock();
+    const store = new SafeStore(files, dir);
+    const originals = store.currentFileBytes();
+    expect(originals.size).toBe(3);
+    const expected = [...originals].map(([file, bytes]) => [file, createHash("sha256").update(bytes).digest("hex")]);
+    expect([...store.packageFiles()]).toEqual(expected);
+    expect([...store.packageFiles()]).toEqual(expected);
+    const encryptedEntry = [...originals.keys()].find((file) => file.endsWith(".bin"))!;
+    writeFileSync(files.abs(encryptedEntry), "invalid envelope");
+    expect(() => store.packageFiles()).toThrow(/备份所需的保险箱文件/);
   });
 });
 

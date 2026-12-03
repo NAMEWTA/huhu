@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { errors, PlanOccurrenceSchema, type PlanOccurrence } from "@huhu/contracts";
 import type { VaultFiles } from "@huhu/vault";
 
@@ -9,6 +9,8 @@ const databaseFile = "automations/periodic-occurrences.sqlite";
 /** Keep the occurrence history of short sampling periods in one indexed journal. */
 export class PeriodicOccurrences {
   private database?: DatabaseSync;
+  private readById: StatementSync | undefined;
+  private latestByPlan: StatementSync | undefined;
   private closed = false;
 
   constructor(private readonly files: VaultFiles) {}
@@ -47,7 +49,8 @@ export class PeriodicOccurrences {
   }
 
   read(id: string): PlanOccurrence | null {
-    const payload = this.open()?.prepare("SELECT payload FROM occurrences WHERE id = ?").get(id)?.["payload"];
+    const query = (this.readById ??= this.open()?.prepare("SELECT payload FROM occurrences WHERE id = ?"));
+    const payload = query?.get(id)?.["payload"];
     return typeof payload === "string" ? PlanOccurrenceSchema.parse(JSON.parse(payload)) : null;
   }
 
@@ -60,7 +63,8 @@ export class PeriodicOccurrences {
   }
 
   latest(planId: string): string | null {
-    const id = this.open()?.prepare("SELECT id FROM occurrences WHERE plan = ? ORDER BY sequence DESC LIMIT 1").get(planId)?.["id"];
+    const query = (this.latestByPlan ??= this.open()?.prepare("SELECT id FROM occurrences WHERE plan = ? ORDER BY sequence DESC LIMIT 1"));
+    const id = query?.get(planId)?.["id"];
     return typeof id === "string" ? id : null;
   }
 
@@ -77,5 +81,7 @@ export class PeriodicOccurrences {
     this.closed = true;
     this.database?.close();
     delete this.database;
+    this.readById = undefined;
+    this.latestByPlan = undefined;
   }
 }

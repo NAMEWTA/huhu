@@ -5,6 +5,7 @@ import path from "node:path";
 import { VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test } from "vitest";
 import { FileHistory } from "../src/engine/history.js";
+import { MANAGED_VERSIONS } from "../src/engine/managed-history.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -24,6 +25,35 @@ const put = (root: string, rel: string, text: string) => {
 };
 
 describe("文件历史", () => {
+  test("受管历史同一时间按标识选择最新版本，且仍核验其余历史对象", async () => {
+    const { root, files } = setup();
+    const rel = "Memories/记录.md";
+    const entityId = "mem-history01";
+    const history = new FileHistory(
+      files,
+      () => new Date("2026-11-10T12:00:00Z"),
+      () => ({ id: entityId, blocked: false }),
+    );
+    const first = "第一版\r\n";
+    const second = "第二版\n";
+    put(root, rel, first);
+    await history.record(rel, "checkpoint", "第一个检查点");
+    put(root, rel, second);
+    await history.record(rel, "checkpoint", "第二个检查点");
+
+    const [latest, older] = await history.timeline(rel);
+    expect(latest!.at).toBe(older!.at);
+    expect(latest!.id.localeCompare(older!.id)).toBeGreaterThan(0);
+    const latestText = await history.read(latest!);
+    put(root, rel, latestText);
+    expect(await history.record(rel, "external")).toBeNull();
+    expect(await history.timeline(rel)).toEqual([latest, older]);
+
+    put(root, `${MANAGED_VERSIONS}${entityId}/${older!.id}.json`, "{broken");
+    await expect(history.record(rel, "external")).rejects.toBeInstanceOf(SyntaxError);
+    expect(readFileSync(path.join(root, rel), "utf8")).toBe(latestText);
+  });
+
   test("记录版本；内容未变不产生新版本；时间线最新在前；读取历史内容", async () => {
     const { root, h } = setup();
     put(root, "n.md", "v1");

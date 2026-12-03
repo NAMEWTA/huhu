@@ -50,4 +50,48 @@ describe("全文检索", () => {
     ix.clear();
     expect(ix.query("研究")).toEqual([]);
   });
+
+  test("授权语料的分数、同分顺序和回收与独立索引一致", () => {
+    const ix = new SearchIndex();
+    const expected = new SearchIndex();
+    const note = { kind: "note", title: "研究", body: "研究进展 整理", tags: "主题" };
+    const visible = ["z.md", "a.md", "b.md"].map((path) => ({ ...note, path, id: path }));
+    try {
+      for (const row of visible) {
+        ix.upsert(row);
+        expected.upsert(row);
+      }
+      const allowed = new Set(visible.map(({ path }) => path));
+      const allow = (path: string) => allowed.has(path);
+      const query = (index: SearchIndex, filter?: typeof allow) => index.query("研究 主题 不存在", { kind: "note", limit: 2, relaxed: true, ...(filter && { allow: filter }) });
+      const initial = query(expected);
+      expect(initial.map(({ path }) => path)).toEqual(["z.md", "a.md"]);
+      expect(query(ix, allow)).toEqual(initial);
+      for (let i = 0; i < 128; i++) {
+        ix.upsert({ ...note, path: `secret/${i}.md`, body: `研究 主题 ${i} ${"额外词语 ".repeat(i % 5)}` });
+      }
+      expect(query(ix, allow)).toEqual(initial);
+      for (const index of [ix, expected]) index.upsert({ ...visible[0]!, title: "其他", body: "内容", tags: "" });
+      expect(query(ix, allow)).toEqual(query(expected));
+      allowed.delete("a.md");
+      expected.removePath("a.md");
+      expect(query(ix, allow)).toEqual(query(expected));
+
+      const failure = new Error("授权检查失败");
+      let seen = 0;
+      expect(() =>
+        ix.query("", {
+          allow: () => {
+            if (seen++ === 0) return true;
+            throw failure;
+          },
+        }),
+      ).toThrow(failure);
+      expect(query(ix, allow)).toEqual(query(expected));
+      expect(ix.query("研究", { allow: () => false })).toEqual([]);
+    } finally {
+      ix.close();
+      expected.close();
+    }
+  });
 });

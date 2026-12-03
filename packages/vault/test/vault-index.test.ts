@@ -42,6 +42,28 @@ function vault(files: Record<string, string>) {
   return root;
 }
 
+test("首树为共享父目录、兄弟分支和根文件各保留一份正确条目", async () => {
+  const files = {
+    "根文件.md": "根",
+    "A/下层/甲.md": "甲",
+    "A/下层/乙.md": "乙",
+    "A/另一层/丙.md": "丙",
+    "A1/丁.md": "丁",
+    ...Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`A/下层/批次-${i}.md`, `第 ${i} 篇`])),
+  };
+  const root = vault(files);
+  mkdirSync(path.join(root, "空目录"));
+  const ix = new VaultIndex(root);
+  const pending = ix.build();
+  expect(ix.indexing).toBe(true);
+  const paths = ix.entries();
+  expect(paths.filter((entry) => entry.type === "dir")).toEqual(["A", "A/下层", "A/另一层", "A1"].sort((a, b) => a.localeCompare(b)).map((path) => ({ path, type: "dir", size: 0, mtimeMs: 0 })));
+  expect(Object.fromEntries(paths.filter((entry) => entry.type === "file").map((entry) => [entry.path, entry.size]))).toEqual(Object.fromEntries(Object.entries(files).map(([rel, bytes]) => [rel, Buffer.byteLength(bytes)])));
+  expect(ix.treeRevision).toBe(1);
+  await expect(pending).resolves.toBe(true);
+  expect(ix.entries()).toEqual(paths);
+});
+
 describe("VaultIndex.refreshPaths", () => {
   test.each([
     { from: "notes/readme.md", to: "notes/README.md", children: [""], dirsRead: ["", "notes"] },

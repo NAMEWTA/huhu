@@ -36,6 +36,7 @@ import {
   type SemanticRepository,
   type SystemDeletion,
   type DeletionOptions,
+  type TaskRegions,
   type VaultFiles,
 } from "@huhu/vault";
 import { inCategory, type TaskCategory } from "../shared/categories.js";
@@ -132,9 +133,8 @@ function taskInputHash(body: string, execution: TaskDto["execution"]): string {
 }
 
 /** 任务文件 → DTO：区段解析、引用解析、不可派发原因都是派生值，不写回文件。 */
-function toDto(e: Entity, pathKind: TasksDeps["pathKind"], tree: TaskFolderSnapshot, graph: DependencySnapshot): TaskDto {
+function toDto(e: Entity, pathKind: TasksDeps["pathKind"], tree: TaskFolderSnapshot, graph: DependencySnapshot, r = parseTaskBody(e.body)): TaskDto {
   const d = e.data as unknown as TaskData;
-  const r = parseTaskBody(e.body);
   const body = r.task ?? "";
   const problems = r.problems;
   const comments: TaskComment[] = r.comments.map(({ range: _range, ...c }) => c);
@@ -279,8 +279,8 @@ export class TasksService {
     return this.withTaskWrite(taskId, () => withRetry(write));
   }
 
-  project(e: Entity, tree = this.folders.snapshot(), graph = this.dependencies.snapshot()): TaskDto {
-    return toDto(this.d.files.readOnly ? { ...e, readOnly: true } : e, this.d.pathKind, tree, graph);
+  project(e: Entity, tree = this.folders.snapshot(), graph = this.dependencies.snapshot(), parsed?: TaskRegions): TaskDto {
+    return toDto(this.d.files.readOnly ? { ...e, readOnly: true } : e, this.d.pathKind, tree, graph, parsed);
   }
 
   folderTree(): TaskFolderTree {
@@ -295,7 +295,9 @@ export class TasksService {
 
   /** 列表、看板和自动化“选择任务”共用的筛选（标签是“全部匹配”）。 */
   list(q: ListQuery = {}, now = this.d.now()): TaskDto[] {
-    const graph = this.dependencies.snapshot(now);
+    // Recovery may project the old folder and order, but it keeps the same task body.
+    const parsedBodies = new Map<string, TaskRegions>();
+    const graph = this.dependencies.snapshot(now, parsedBodies);
     const category = q.category ?? "all";
     const rank: Record<TaskStatus, number> = { open: 0, completed: 1 };
     const tree = this.folders.snapshot();
@@ -304,7 +306,7 @@ export class TasksService {
     const folderRank = new Map<string | null, number>([[null, 0], ...tree.ordered.map(({ id }, index): [string, number] => [id, index + 1])]);
     const tasks = this.dependencies
       .listEntities(graph)
-      .map((entity) => this.project(entity, tree, graph))
+      .map((entity) => this.project(entity, tree, graph, parsedBodies.get(entity.id)))
       .filter((t) => folderId === undefined || tree.includes(folderId, t.folderId, q.includeDescendants ?? false))
       .filter((t) => inCategory(t, category, graph.board.today))
       .filter((t) => !q.status || q.status.length === 0 || q.status.includes(t.status))

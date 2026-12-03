@@ -66,7 +66,7 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
 
 describe("终端桥：同一会话只有一个视图可输入（ACC-AG-09）", () => {
   const bridge = createTerminalBridge({
-    sessions: { list: () => [{ id: "s1", terminalId: "t1" }], terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }) } as never,
+    sessions: { find: () => ({ id: "s1", terminalId: "t1" }), terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }) } as never,
     core: { ensure: async () => undefined, endpoint: {} } as never,
   });
 
@@ -137,7 +137,7 @@ test("远端中继断流通知跨帧时关闭局部附着，停止旧流输入",
 describe("Core 传输丢失与进程退出的区分", () => {
   const managed = () =>
     createTerminalBridge({
-      sessions: { list: () => [{ id: "s1", terminalId: "t1" }], terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }) } as never,
+      sessions: { find: () => ({ id: "s1", terminalId: "t1" }), terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }) } as never,
       core: { ensure: async () => undefined, endpoint: {} } as never,
     });
 

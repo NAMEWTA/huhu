@@ -328,14 +328,14 @@ export class SafeStore {
   }
 
   packageFiles(): ReadonlyMap<string, string> {
-    return this.collectCurrentFiles((bytes) => createHash("sha256").update(bytes).digest("hex"), "备份");
+    return this.collectCurrentFiles(({ sha256 }) => sha256, "备份");
   }
 
   currentFileBytes(): ReadonlyMap<string, Buffer> {
-    return this.collectCurrentFiles((bytes) => bytes, "Git 同步");
+    return this.collectCurrentFiles(({ bytes }) => bytes, "Git 同步");
   }
 
-  private collectCurrentFiles<T>(capture: (bytes: Buffer) => T, forOperation: "备份" | "Git 同步"): ReadonlyMap<string, T> {
+  private collectCurrentFiles<T>(capture: (snapshot: { bytes: Buffer; sha256: string }) => T, forOperation: "备份" | "Git 同步"): ReadonlyMap<string, T> {
     const state = this.load();
     if (state.kind === "corrupt") throw corruptStore(state.file);
     if (state.kind === "empty") return new Map();
@@ -343,9 +343,9 @@ export class SafeStore {
     const required = new Map<string, T>();
     for (const file of currentPaths(this.relativeDir, state.manifest)) {
       if (!entryAt(this.files.abs(file))?.isFile()) throw corruptStore(`${forOperation}所需的保险箱文件`);
-      const snapshot = this.files.read(file);
+      const snapshot = this.files.read(file, "sha256");
       if (!snapshot || (file.endsWith(".bin") && !hasSealedEnvelope(snapshot.bytes))) throw corruptStore(`${forOperation}所需的保险箱文件`);
-      required.set(file, capture(snapshot.bytes));
+      required.set(file, capture(snapshot));
     }
     this.assertVersion(state);
     return required;

@@ -68,7 +68,7 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
         {
           provider: "custom_imap",
           email: `fixture-${index}@example.test`,
-          label: `Fixture ${index}`,
+          label: "Fixture",
           auth: "password",
           imap: { host: "127.0.0.1", port: fixture.port, security: "none" },
           smtpEnabled: false,
@@ -92,6 +92,15 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
     const key = (message: typeof first.message) => ({ accountId: message.accountId, folder: message.folder, localMessageId: message.localMessageId });
     const mark = (running: RunningEngine, message: typeof first.message) => call(running, "mail.messages.markRead", key(message));
     expect(await call(engine, "mail.messages.loadBody", key(first.message))).toMatchObject({ ok: true, data: { state: "ready", body: { text: "first account 邮件\r\n", untrustedHtml: null, attachments: [] } } });
+    const cacheFile = mailboxCacheFile(a.accountId, a.folder);
+    const cached = engine.vault.files.read(cacheFile);
+    assert(cached);
+    const text = cached.bytes.toString("utf8");
+    expect(text).toBe(JSON.stringify(JSON.parse(text)) + "\n");
+    expect(JSON.parse(text)).toMatchObject({ message: { summary: first.message, source: Buffer.from(synthA.source).toString("base64") } });
+    const reread = await refresh(engine, a);
+    expect(reread.message).toEqual(first.message);
+    expect(engine.vault.files.read(cacheFile)).toEqual(cached);
     const remoteImageCapability = "mail.messages.loadRemoteImages";
     const approved = { ...key(first.message), sourceDigest: createHash("sha256").update(synthA.source).digest("hex"), view: "mailbox" };
     expect(await call(engine, remoteImageCapability, approved)).toEqual({ ok: true, data: { images: [], failed: 0 } });
@@ -100,6 +109,7 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
     expect(await call(engine, remoteImageCapability, { ...approved, accountId: b.accountId })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(synthA.seen).toBe(false);
     expect(await call(engine, mailMessageSourceDescriptor.name, { ...a, localMessageId: other.message.localMessageId })).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
+    expect(await call(engine, "mail.messages.loadBody", { ...a, localMessageId: other.message.localMessageId })).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
     const manifest = await exportPackage(vaultPath, path.join(root, "mail.zip"));
     expect(manifest.files.some(({ path: file }) => file.startsWith(".huhu/cache/mail/"))).toBe(false);
 
@@ -157,6 +167,7 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
     expect(changed.message.localMessageId).not.toBe(first.message.localMessageId);
     expect(await call(engine, mailMessageSourceDescriptor.name, { ...a, localMessageId: first.message.localMessageId })).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
     expect(await call(engine, "mail.messages.loadBody", key(first.message))).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
+    expect(engine.vault.files.read(cacheFile)?.version).not.toBe(cached.version);
     expect(await call(engine, remoteImageCapability, approved)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     await checkSource(engine, changed.message, synthA.source);
     await checkSource(engine, other.message, synthB.source);
