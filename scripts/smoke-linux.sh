@@ -8,9 +8,9 @@ PID=$!
 # timeout 自成进程组（PID 即组号）。只结束 timeout 会留下已解包的应用继续运行，所以按组结束，必要时强制结束。
 # 先结束应用再删目录，避免它重新创建文件。
 cleanup() {
-  kill -TERM -- "-$PID" 2>/dev/null
+  kill -TERM "-$PID" 2>/dev/null
   sleep 2
-  kill -KILL -- "-$PID" 2>/dev/null
+  kill -KILL "-$PID" 2>/dev/null
   wait "$PID" 2>/dev/null
   rm -rf "$V"
 }
