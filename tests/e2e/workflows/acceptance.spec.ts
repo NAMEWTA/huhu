@@ -363,7 +363,7 @@ test("ACC-KN-09 阅读模式：<script> 与 javascript: 链接不会执行，也
   }
 });
 
-test("ACC-AG-11 本机没有任何受支持 CLI：新建菜单提供“新终端”，智能体显示“未检测到”且不可启动", async () => {
+test("ACC-AG-11 本机没有任何受支持 CLI：新建会话默认选中 Shell，未安装的智能体不可启动", async () => {
   const home = mkdtempSync(path.join(tmpdir(), "huhu-nohome-")); // 检测会回退到各 CLI 的默认安装目录（~/.local/bin 等）：用空的 HOME 才算“本机没有”
   // Windows 上把 USERPROFILE 指到空目录会让 Electron 起不来；那里 PATH 指向不存在的目录就足够（CI 机器上没有这些 CLI）
   const { page, close } = await openApp(process.platform === "win32" ? { PATH: "/nonexistent-huhu-bin" } : { PATH: "/nonexistent-huhu-bin", HOME: home, USERPROFILE: home });
@@ -371,13 +371,13 @@ test("ACC-AG-11 本机没有任何受支持 CLI：新建菜单提供“新终端
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByRole("button", { name: "新终端" }).first().click();
-    const menu = page.getByRole("dialog", { name: "启动 Agent" });
+    const menu = page.getByRole("dialog", { name: "新建会话" });
     await expect(menu).toBeVisible();
-    await expect(menu.getByTestId("launch-shell")).toBeEnabled();
-    const claude = menu.locator('[data-agent="claude"]');
-    await expect(claude).toBeDisabled();
-    await expect(claude).toContainText("未检测到");
-    await expect(menu.getByTestId("launch-open-settings")).toBeVisible();
+    await expect(menu.getByRole("radio", { name: "Shell", exact: true })).toBeChecked();
+    await expect(menu.getByRole("button", { name: "启动会话", exact: true })).toBeEnabled();
+    await expect(menu.getByRole("radio", { name: /Claude Code.*未安装/u })).toBeDisabled();
+    await menu.getByText("启动选项", { exact: true }).click();
+    await expect(menu.getByRole("button", { name: "智能体设置…", exact: true })).toBeVisible();
   } finally {
     await close();
   }
@@ -1771,7 +1771,7 @@ test("终端规则在桌面配置和清除受保护环境，Safe 停用后仍可
   }
 });
 
-test("homecli 新建菜单：悬停智能体打开子菜单，选模型 / 附加提示词后启动，参数带上所选项与完全访问参数（假 Claude 记录 argv）", async () => {
+test("homecli 新建会话：选择智能体及模型、附加提示词后启动，参数带上所选项与完全访问参数（假 Claude 记录 argv）", async () => {
   test.skip(process.platform === "win32", "假 Claude 是 POSIX shell 脚本");
   const fs = await import("node:fs");
   const bin = mkdtempSync(path.join(tmpdir(), "huhu-launch-bin-"));
@@ -1783,14 +1783,13 @@ test("homecli 新建菜单：悬停智能体打开子菜单，选模型 / 附加
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByRole("button", { name: "新终端" }).first().click();
-    const menu = page.getByTestId("launch-menu");
-    await menu.locator('[data-agent="claude"]').hover();
-    const sub = page.getByTestId("launch-submenu");
-    await expect(sub).toBeVisible();
-    await sub.getByRole("searchbox", { name: "搜索模型" }).fill("opus");
-    await sub.getByRole("radio", { name: "Opus", exact: true }).check();
-    await sub.getByLabel("附加提示词").fill("整理周报");
-    await sub.getByTestId("launch-submenu-start").click();
+    const menu = page.getByRole("dialog", { name: "新建会话" });
+    await menu.getByRole("group", { name: "程序" }).getByRole("radio", { name: "Claude Code", exact: true }).check();
+    await expect(menu.getByText("启动选项", { exact: true })).toBeVisible();
+    await menu.getByRole("searchbox", { name: "搜索模型" }).fill("opus");
+    await menu.getByRole("radio", { name: "Opus", exact: true }).check();
+    await menu.getByLabel("附加提示词").fill("整理周报");
+    await menu.getByRole("button", { name: "启动会话", exact: true }).click();
     await expect.poll(() => (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : ""), { timeout: 20_000 }).toContain("整理周报");
     const argv = fs.readFileSync(log, "utf8");
     expect(argv).toMatch(/--model\s+opus/i);
@@ -1820,9 +1819,11 @@ test("homecli 智能体设置页：列出检测状态，设置默认模型并持
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
-    // 经新建菜单底部的“智能体设置…”进入插件设置页
+    // 从启动选项进入插件设置页。
     await page.getByRole("button", { name: "新终端" }).first().click();
-    await page.getByTestId("launch-open-settings").click();
+    const launcher = page.getByRole("dialog", { name: "新建会话" });
+    await launcher.getByText("启动选项", { exact: true }).click();
+    await launcher.getByRole("button", { name: "智能体设置…", exact: true }).click();
     const settingsPage = page.getByTestId("homecli-settings");
     await expect(settingsPage).toBeVisible();
     const row = settingsPage.locator('[data-provider="claude"]');

@@ -516,8 +516,10 @@ async function homecli({ page }: Desktop, save: Checkpoint) {
     const launch = strip.getByRole("button", { name: "新终端", exact: true });
     await reachWithTab(page, launch);
     await launch.press("Enter");
-    const shellAction = page.getByTestId("launch-shell");
-    await save("W1-homecli-launcher-" + count, page.getByRole("dialog", { name: "启动 Agent" }), shellAction);
+    const launcher = page.getByRole("dialog", { name: "新建会话" });
+    await expect(launcher.getByRole("radio", { name: "Shell", exact: true })).toBeChecked();
+    const shellAction = launcher.getByRole("button", { name: "启动会话", exact: true });
+    await save("W1-homecli-launcher-" + count, launcher, shellAction);
     await shellAction.press("Enter");
     await expect(strip.getByRole("tab")).toHaveCount(count);
     const pane = page.getByTestId("workspace-pane").filter({ visible: true });

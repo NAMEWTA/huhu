@@ -205,7 +205,14 @@ export class TargetWorkspaces {
   }
 
   private gitRead(target: TargetMachine): GitDirectoryRead {
-    return (cwd, args) => target.run(["git", "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", ...args], cwd);
+    return async (cwd, args) => {
+      try {
+        return await target.run(["git", "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", ...args], cwd);
+      } catch (error) {
+        if (error instanceof HerdrError && error.kind === "spawn_failed" && /^cannot start git: .+\(os error 2\)$/u.test(error.message)) return { code: 127, stdout: "", stderr: "" };
+        throw error;
+      }
+    };
   }
 
   private async checkout(input: CheckoutSelection, signal?: AbortSignal) {

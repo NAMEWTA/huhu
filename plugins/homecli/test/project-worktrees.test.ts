@@ -11,6 +11,32 @@ import { SessionsService } from "../src/engine/sessions.js";
 import { registerWorkspaceFiles } from "../src/engine/workspace-files.js";
 import { registerWorkspaceWorktrees } from "../src/engine/workspace-worktrees.js";
 
+test("本机普通目录保存原目录，只探测是否在 Git 工作树", async () => {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-plain-space-")));
+  try {
+    const folder = path.join(root, "notes");
+    mkdirSync(folder);
+    const spaces = new SpaceStore(path.join(root, "spaces"), "local");
+    const git = localGit();
+    const commands: string[][] = [];
+    const registered = await registrationProject(
+      (directory, args) => {
+        commands.push(args);
+        return git(directory, args);
+      },
+      spaces.localDirectory(folder),
+      path,
+      localWorktreeDirectory,
+    );
+    const saved = spaces.save({ name: "笔记目录", root: registered.root }, true);
+    expect(registered).toEqual({ root: folder });
+    expect(spaces.validateForLaunch(saved.id, saved.revision)).toMatchObject({ root: folder, name: "笔记目录" });
+    expect(commands).toEqual([["rev-parse", "--is-inside-work-tree"]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("本机项目收下仓库之外的工作树，独立 clone 维持同名分支，取消移除保留原盘面", async () => {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-project-worktrees-")));
   try {

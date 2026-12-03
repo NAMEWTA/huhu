@@ -90,6 +90,28 @@ async function workspaceFixture() {
   }
 }
 
+test("远端普通目录保存和重新打开后可读文件和启动 Shell，无需查询 Git 项目身份", async () => {
+  const { fake, workspaces, box, close } = await workspaceFixture();
+  try {
+    fake.write("host-box", "temp/readme.txt", "普通目录");
+    const before = fake.calls.length;
+    const input = { machineId: box.machineId, name: "普通目录", directory: "/srv/temp" };
+    const saved = await workspaces.save(input);
+    expect(saved).toMatchObject({ machineId: box.machineId, root: "/srv/temp" });
+    expect(saved).not.toHaveProperty("worktree");
+    expect(await workspaces.save(input)).toEqual(saved);
+    expect(await workspaces.file(scope(saved), "readme.txt")).toEqual({ kind: "text", text: "普通目录" });
+    expect(await workspaces.launch({ ...scope(saved), baseVersion: 0, target: { kind: "tab" }, provider: "shell", id: requestId(105) })).toMatchObject({ receipt: { spaceId: saved.id, checkoutRoot: "/srv/temp" } });
+    const git = fake.calls.slice(before).filter(({ method, params }) => method === "machine.exec" && Array.isArray(params.argv) && params.argv[0] === "git");
+    expect(git.map(({ params }) => (params.argv as string[]).slice(5))).toEqual([
+      ["rev-parse", "--is-inside-work-tree"],
+      ["rev-parse", "--is-inside-work-tree"],
+    ]);
+  } finally {
+    await close();
+  }
+});
+
 test("两个目标使用同名目录各自读取文件、探测 CLI、开启终端，断线不补跑", async () => {
   const fixture = await workspaceFixture();
   try {

@@ -11,6 +11,9 @@ export function startHcHistoryCore() {
     if (method !== "machine.exec") return undefined;
     if (!machineIds.some((id) => id === params.on)) return { error: { kind: "unavailable", message: "an explicit host is required" } };
     const argv = params.argv as string[];
+    if (argv[0] === "git") {
+      return { result: { code: 128, stdout: "", stderr: Buffer.from("fatal: not a git repository\n").toString("base64"), truncated: false, timed_out: false } };
+    }
     const body = Buffer.from(line({ type: "session_meta", payload: { id: session, cwd: "/srv/app" } }) + line(event(`${params.on} 原句`, "e0")) + line(event("第二条", "e1")));
     const script = argv[2] ?? "";
     let output: string;

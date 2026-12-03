@@ -47,11 +47,15 @@ export function assertLocalCheckoutAllowed(root: string) {
   return root;
 }
 
+function missingGitWorktree(stderr: string) {
+  return !stderr.trim() || /not a git repository|must be run in a work tree|not found|not recognized/iu.test(stderr);
+}
+
 export async function gitProject(git: GitDirectoryRead, directory: string, paths: Paths, signal?: AbortSignal) {
   const result = await git(directory, ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"]);
   signal?.throwIfAborted();
   if (result.code !== 0) {
-    if (!result.stderr.trim() || /not a git repository|must be run in a work tree|not found|not recognized/iu.test(result.stderr)) return null;
+    if (missingGitWorktree(result.stderr)) return null;
     throw errors.invalidInput(result.stderr.trim().slice(0, 700));
   }
   const [root, commonDir, ...extra] = result.stdout.replace(/\r?\n$/u, "").split(/\r?\n/u);
@@ -84,8 +88,17 @@ export async function gitWorktrees(git: GitDirectoryRead, root: string, paths: P
 }
 
 export async function registrationProject(git: GitDirectoryRead, directory: string, paths: Paths, canonical?: (directory: string) => string | null, signal?: AbortSignal) {
+  const probe = await git(directory, ["rev-parse", "--is-inside-work-tree"]);
+  signal?.throwIfAborted();
+  if (probe.code !== 0) {
+    if (missingGitWorktree(probe.stderr)) return { root: directory };
+    throw errors.invalidInput(probe.stderr.trim().slice(0, 700));
+  }
+  const inside = probe.stdout.trim();
+  if (inside === "false") return { root: directory };
+  if (inside !== "true") throw errors.invalidInput("Git 未返回可核对的工作树状态");
   const project = await gitProject(git, directory, paths, signal);
-  if (!project) return { root: directory };
+  if (!project) throw errors.invalidInput("所选目录的 Git 项目身份已变化");
   const worktrees = await gitWorktrees(git, project.root, paths, canonical, signal);
   const selected = worktrees.find(({ root, availability }) => availability === "available" && paths.relative(root, project.root) === "");
   const primary = worktrees.find(({ primary, availability }) => primary && availability === "available");

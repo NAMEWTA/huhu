@@ -236,10 +236,13 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     const workbench = page.getByTestId("homecli-module");
     for (const name of ["box", "lab"]) {
-      await workbench
-        .getByTestId("homecli-space-item")
-        .filter({ hasText: `历史 ${name}` })
-        .click();
+      const project = workbench.getByTestId("homecli-space-item").filter({ hasText: `历史 ${name}` });
+      await project.click();
+      await project.click({ button: "right" });
+      const actions = page.getByRole("menu", { name: `历史 ${name} 的 Space 操作` });
+      await expect(actions).toBeVisible();
+      await expect(actions.getByRole("menuitem", { name: "新建 Git 工作树…" })).toHaveCount(0);
+      await page.keyboard.press("Escape");
       if (name === "box") await workbench.getByRole("button", { name: "历史", exact: true }).click();
       const history = workbench.getByRole("region", { name: "目标机会话历史" });
       await expect(history.getByRole("tablist", { name: "历史提供方" }).getByRole("tab")).toHaveText(["全部", "Claude Code", "Codex", "Pi", "Antigravity (agy)"]);
@@ -844,7 +847,9 @@ test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Sp
     const listBefore = core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"]);
     const initialRuns = core.terminals.size;
     await save("box", "App", "/srv/box-review");
-    await expect(module.locator(".homecli-space-heading")).toContainText("box · /srv/box-review");
+    const heading = module.locator(".homecli-space-heading");
+    await expect(heading.getByRole("heading", { name: "App", exact: true })).toBeVisible();
+    await expect(heading.getByText("box · /srv/box-review · feat/review", { exact: true })).toBeVisible();
     await save("box", "重复 App", "/srv/app");
     await save("box", "Atlas", "/srv/atlas");
     await save("lab", "App", "/srv/box-review");
@@ -859,7 +864,8 @@ test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Sp
     const atlasReview = atlasTree.locator('[data-checkout-root="/srv/atlas-review"]');
     await expect(atlasReview).toContainText("feat/review");
     await atlasReview.click();
-    await expect(module.locator(".homecli-space-heading")).toContainText("box · /srv/atlas-review");
+    await expect(heading.getByRole("heading", { name: "Atlas", exact: true })).toBeVisible();
+    await expect(heading.getByText("box · /srv/atlas-review · feat/review", { exact: true })).toBeVisible();
     await expect(module.getByRole("button", { name: "启动第一个会话" })).toBeEnabled();
     expect(core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"])).toBe(listBefore);
     expect(core.terminals.size).toBe(initialRuns);
@@ -930,7 +936,7 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await tools.getByLabel("新分支").fill("feat/review");
     await tools.getByLabel("目标绝对目录").fill("/srv/review");
     await tools.getByRole("button", { name: "建立 worktree" }).click();
-    await expect(module.locator(".homecli-space-heading")).toContainText("/srv/review");
+    await expect(module.locator(".homecli-space-heading").getByText("box · /srv/review · feat/review", { exact: true })).toBeVisible();
     await expect(region.getByTestId("homecli-space-item")).toHaveCount(1);
     expect(core.terminals.size).toBe(1);
     core.write("host-box", "review/readme.txt", "review only");
@@ -997,7 +1003,9 @@ test("hc02 本机关联工作树添加后只保存主 Space，分离 HEAD 可直
     await creation.getByLabel("工作目录").fill(linked);
     await creation.getByTestId("space-save").click();
     await expect(creation).toBeHidden();
-    await expect(module.locator(".homecli-space-heading")).toContainText(linked);
+    const heading = module.locator(".homecli-space-heading");
+    await expect(heading.getByRole("heading", { name: "本机项目", exact: true })).toBeVisible();
+    await expect(heading.getByText(`本机 · ${linked} · 分离 HEAD · ${shortHead}`, { exact: true })).toBeVisible();
     await sidebar.getByRole("button", { name: "展开 本机项目 项目", exact: true }).click();
     await expect(sidebar.getByRole("button", { name: new RegExp(`分离 HEAD · ${shortHead}`) })).toHaveAttribute("aria-pressed", "true");
     await module.getByRole("button", { name: "Files", exact: true }).click();

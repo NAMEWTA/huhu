@@ -1218,13 +1218,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   const formMachine = spaceForm?.machine && hosts.data?.machines.find(({ id }) => id === spaceForm.machine?.id);
   const currentSavedSpace = liveTerminal?.owner && "revision" in liveTerminal.owner ? allSpaces.find(({ id }) => id === liveTerminal.owner.id) : toolSpace;
+  const headingCheckout = currentSavedSpace?.id === toolSpace?.id ? currentCheckout : undefined;
   const spaceHeader = currentSavedSpace && (
     <header className="homecli-space-heading">
       <SpaceMark slot={currentSavedSpace.colorSlot} open />
       <div>
-        <strong>{currentSavedSpace.name}</strong>
+        <h2>{currentSavedSpace.name}</h2>
         <small>
-          {hosts.data?.machines.find(({ id }) => id === currentSavedSpace.machineId)?.name ?? (isTargetSpace(currentSavedSpace) ? "机器待绑定" : "本机")} · {currentSavedSpace.root || "目录待绑定"}
+          {hosts.data?.machines.find(({ id }) => id === currentSavedSpace.machineId)?.name ?? (isTargetSpace(currentSavedSpace) ? "机器待绑定" : "本机")} · {headingCheckout?.root ?? (currentSavedSpace.root || "目录待绑定")}
+          {headingCheckout && ` · ${worktreeLabel(headingCheckout)}`}
         </small>
       </div>
       {checkoutUnavailable && <small role="status">工作树目录已移动、移除或待核对</small>}

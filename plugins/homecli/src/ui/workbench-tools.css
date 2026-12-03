@@ -314,7 +314,12 @@
     flex: 1;
     min-inline-size: 0;
   }
-  .homecli-space-heading :is(strong, small),
+  .homecli-space-heading h2 {
+    margin: 0;
+    font: inherit;
+    font-weight: bold;
+  }
+  .homecli-space-heading :is(h2, small),
   .homecli-space-menu-title :is(strong, code),
   .homecli-space-menu-machine :is(strong, small) {
     display: block;

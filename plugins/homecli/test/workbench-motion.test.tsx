@@ -254,7 +254,7 @@ test("当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选
   rememberSpaceSelection("other-vault", space.id);
   const module = (key: string) => mount(<HomecliModule key={key} section="" onSection={() => {}} />);
   await module("reopen");
-  expect(outer.querySelector(".homecli-space-heading strong")?.textContent).toBe("另一个项目");
+  expect(outer.querySelector(".homecli-space-heading h2")?.textContent).toBe("另一个项目");
   expect(outer.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain("第二终端");
   expect(readSpaceSelection("other-vault")).toBe(space.id);
   expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
@@ -269,6 +269,29 @@ test("当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选
   await module("unbound");
   expect(outer.querySelector(".homecli-space-heading")).toBeNull();
   expect(outer.textContent).toContain("另一个项目");
+});
+
+test("Space 标题保留项目名，选择关联检出后更新目录和分支", async () => {
+  const primary = { root: space.root, branch: "main", head: null, primary: true, availability: "available" };
+  const checkout = { ...primary, root: "/work/review", branch: "feat/review", primary: false };
+  fake.desktop = true;
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
+  fake.data.set("homecli.workspaces.local.gitSummary", { branch: "main", ahead: 0, behind: 0, linked: false });
+  fake.data.set("homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [primary, checkout] });
+  fake.call.mockResolvedValue({ spaceId: space.id, spaceRevision: space.revision, worktree: checkout });
+  rememberSpaceSelection("fixture", space.id);
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  await click(button("展开 开发 项目"));
+  const header = outer.querySelector(".homecli-space-heading")!;
+  expect(header.querySelector("small")?.textContent).toContain("本机 · /work/example");
+  await click(outer.querySelector<HTMLElement>('[data-checkout-root="/work/review"]')!);
+  expect(header.querySelector("small")?.textContent).toContain("本机 · /work/review");
+  expect(header.querySelector("small")?.textContent).toContain("feat/review");
+  expect(header.querySelector("h2")?.textContent).toBe("开发");
+  expect(header.querySelector('[aria-label="开发 的 Space 操作"]')).not.toBeNull();
 });
 
 test("新建环境只保留普通值和保护变量名称，提交后清空", async () => {
