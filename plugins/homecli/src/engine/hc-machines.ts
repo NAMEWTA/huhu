@@ -609,10 +609,11 @@ export class HcMachines {
       this.revokeTerminal(id);
       return { pane: { ...base, connection: "invalid" } };
     }
-    if (terminal.state === "finished") return { pane: { ...base, connection: "ended", exitCode: terminal.exit_code ?? null }, terminal };
+    const generation = this.generation(record);
+    if (terminal.state === "finished") return { pane: { ...base, generation, connection: "ended", exitCode: terminal.exit_code ?? null }, terminal };
     try {
       this.assertBinding(record, terminal, base.address);
-      return { pane: { ...base, connection: "live" }, terminal };
+      return { pane: { ...base, generation, connection: "live" }, terminal };
     } catch {
       return { pane: { ...base, connection: "unknown" } };
     }

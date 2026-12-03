@@ -2,7 +2,7 @@ import { Button, DirectoryFileTree, IconButton, fileTreeAncestors, type LoadFile
 import type { VaultListOutput } from "@huhu/contracts";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { ArrowLeft, RefreshCw } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 import type { Space } from "../shared/space.js";
 
 type FileView = {
@@ -14,6 +14,7 @@ export interface WorkspaceFileBrowsing {
   expanded: ReadonlySet<string>;
   selected: string | null;
   preview: boolean;
+  linkRequest?: string | undefined;
 }
 
 export function WorkspaceFilesPanel({
@@ -23,26 +24,32 @@ export function WorkspaceFilesPanel({
   initialPath,
   suspended = false,
   browsing,
+  paneKey,
 }: {
   space: Space;
   remote: boolean;
   checkoutRoot?: string | undefined;
-  initialPath?: { path: string; line?: number };
+  initialPath?: { path: string; line?: number; request: string };
   suspended?: boolean;
   browsing: Map<string, WorkspaceFileBrowsing>;
+  paneKey?: string | undefined;
 }) {
   const engine = useEngine();
   const root = checkoutRoot ?? space.root;
-  const source = JSON.stringify([engine.vaultId, space.machineId, space.id, root]);
+  const source = paneKey ?? JSON.stringify([engine.vaultId, space.machineId, space.id, root]);
   const [view, setView] = useState<WorkspaceFileBrowsing>(() => {
     const saved = browsing.get(source);
-    if (!initialPath && saved) return saved;
+    if (saved && (!initialPath || saved.linkRequest === initialPath.request)) return saved;
     return {
       selected: initialPath?.path ?? null,
       preview: !!initialPath,
       expanded: new Set([...(saved?.expanded ?? []), ...fileTreeAncestors(initialPath?.path ?? "")]),
+      linkRequest: initialPath?.request,
     };
   });
+  useLayoutEffect(() => {
+    browsing.set(source, view);
+  }, [browsing, source, view]);
   const [refresh, setRefresh] = useState(0);
   const [message, setMessage] = useState<{ path: string; text: string }>();
   const { id: spaceId, revision: spaceRevision } = space;
@@ -72,7 +79,6 @@ export function WorkspaceFilesPanel({
     [engine, remote, spaceId, spaceRevision, checkoutRoot],
   );
   function browse(next: WorkspaceFileBrowsing) {
-    browsing.set(source, next);
     setView(next);
   }
 

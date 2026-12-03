@@ -133,6 +133,60 @@ async function shellLine(page: Page, view: Locator, command: string) {
   await page.keyboard.press("Enter");
 }
 
+test("hc05 窄窗收起辅助栏、键盘换栏和交换后保留终端，重载找回最后焦点", async () => {
+  const { page, close } = await openApp();
+  try {
+    const { read } = await createTabs(page, 1);
+    const panes = page.getByTestId("workspace-pane");
+    await panes.getByTestId("workspace-split-right").click();
+    await page.getByTestId("launch-shell").click();
+    await expect(panes).toHaveCount(2);
+    const ids = await panes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-pane-id")!));
+    const pane = (id: string) => panes.and(page.locator(`[data-pane-id="${id}"]`));
+    const textarea = (id: string) => pane(id).locator(".xterm-helper-textarea");
+    const left = ids[0]!;
+    const right = ids[1]!;
+    const marker = ["draft-left-hc05", "draft-right-hc05"];
+    const handles = [];
+    for (const [index, id] of ids.entries()) {
+      await expect(pane(id).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+      await textarea(id).focus();
+      await page.keyboard.type(marker[index]!);
+      await expect(pane(id).locator(".xterm-rows")).toContainText(marker[index]!);
+      handles.push(await pane(id).getByTestId("terminal-view").elementHandle());
+    }
+    const prior = await read();
+    await page.setViewportSize({ width: 650, height: 620 });
+    await page.getByRole("button", { name: "Files", exact: true }).click();
+    await expect(page.getByRole("complementary", { name: "工作区文件" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("complementary", { name: "工作区文件" })).toBeHidden();
+    await textarea(right).focus();
+    await page.keyboard.press("Alt+ArrowLeft");
+    await expect(pane(left)).toHaveAttribute("data-active", "true");
+    await page.keyboard.press("Alt+Shift+ArrowRight");
+    await expect.poll(async () => (await read()).version).toBe(prior.version + 1);
+    for (const [index, id] of ids.entries()) {
+      expect(
+        await pane(id)
+          .getByTestId("terminal-view")
+          .evaluate((node, previous) => node === previous, handles[index]),
+      ).toBe(true);
+      await expect(pane(id).locator(".xterm-rows")).toContainText(marker[index]!);
+    }
+    await textarea(right).focus();
+    await expect(pane(right)).toHaveAttribute("data-active", "true");
+    const session = await pane(right).getAttribute("data-session-id");
+    await page.reload();
+    await engineReady(page);
+    if (!(await page.getByTestId("homecli-workspace-tabstrip").isVisible())) await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await expect(pane(right)).toHaveAttribute("data-active", "true");
+    await expect(pane(right)).toHaveAttribute("data-session-id", session!);
+  } finally {
+    await close();
+  }
+});
+
 test("A6 收起接回原 Shell，中断前台后单独确认终止", async () => {
   const { page, close } = await openApp();
   try {

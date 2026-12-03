@@ -1,4 +1,4 @@
-export type SpaceFocus = { tab: string; leaf: string };
+export type SpaceFocus = { tab: string; leaf: string; sessionId: string | null };
 
 function read(vault: string, key: string): unknown {
   try {
@@ -31,8 +31,8 @@ export function restoreSpaceSelection(saved: string | null, spaces: readonly { i
 
 export function readSpaceFocus(vault: string, id: string): SpaceFocus | undefined {
   const value = read(vault, id);
-  if (value && typeof value === "object" && "tab" in value && typeof value.tab === "string" && "leaf" in value && typeof value.leaf === "string") {
-    return { tab: value.tab, leaf: value.leaf };
+  if (value && typeof value === "object" && "tab" in value && typeof value.tab === "string" && "leaf" in value && typeof value.leaf === "string" && "sessionId" in value && (value.sessionId === null || typeof value.sessionId === "string")) {
+    return { tab: value.tab, leaf: value.leaf, sessionId: value.sessionId };
   }
 }
 

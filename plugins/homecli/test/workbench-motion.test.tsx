@@ -20,6 +20,7 @@ import { emptyAgentSettings } from "../src/shared/settings.js";
 import { rememberSpaceFocus, rememberSpaceSelection, readSpaceSelection } from "../src/ui/space-navigation.js";
 import { TargetHistory } from "../src/ui/TargetHistory.js";
 import { HistoryPanel } from "../src/ui/history/HistoryPanel.js";
+import { locatePane, paneCheckout, paneToolKey, resolveSavedFocus } from "../src/ui/pane-tools.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
@@ -140,6 +141,119 @@ test("新建会话按原型排列程序，使用 HC 返回的可用模板", asyn
   expect(dialog().querySelector<HTMLSelectElement>('select[name="template"]')?.value).toBe("reviewer");
   await click(button("启动会话"));
   expect(launch).toHaveBeenCalledExactlyOnceWith({ target: { kind: "tab" }, provider: "template", options: { template: "reviewer" } });
+});
+
+test("保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态", () => {
+  const pane = { kind: "leaf", id: "leaf", sessionId: "managed" } as const;
+  const layout = { tabs: [{ id: "new-tab", pane }] };
+  expect(resolveSavedFocus(layout, { tab: "old-tab", leaf: "leaf", sessionId: "managed" })).toEqual({ tab: "new-tab", leaf: "leaf" });
+  expect(resolveSavedFocus(layout, { tab: "new-tab", leaf: "leaf", sessionId: "replaced" })).toBeUndefined();
+  expect(locatePane({ tabs: [...layout.tabs, { id: "duplicate", pane }] }, "managed")).toBeUndefined();
+
+  const review = { root: "/work/review", branch: "review", head: "1234567", availability: "available", primary: false } as const;
+  expect(paneCheckout(space.root, "/work/review/src", [review])).toMatchObject({ checkoutRoot: review.root, unavailable: false });
+  expect(paneCheckout(space.root, "/work/review-other", [review]).unavailable).toBe(true);
+  expect(paneCheckout(space.root, "/work/review/src", [{ ...review, availability: "missing" }]).unavailable).toBe(true);
+  const key = (leaf: string, generation: string, root?: string) => paneToolKey("fixture", space, { leaf, sessionId: "managed", generation }, root);
+  expect(new Set([key("leaf", "one"), key("other", "one"), key("leaf", "two"), key("leaf", "one", review.root)]).size).toBe(4);
+});
+
+test("在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿", async () => {
+  fake.desktop = true;
+  const main = space.root;
+  const review = "/work/review";
+  const left = { kind: "leaf", id: "left", sessionId: "one" };
+  const right = { kind: "leaf", id: "right", sessionId: "two" };
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "mixed", pane: { kind: "split", id: "divider", axis: "columns", ratio: 0.5, first: left, second: right } }] } });
+  fake.data.set("homecli.sessions.list", [
+    { id: "one", spaceId: space.id, name: "左终端", cwd: main, provider: "shell", terminalId: "t1", state: "running" },
+    { id: "two", spaceId: space.id, name: "右终端", cwd: review, provider: "shell", terminalId: "t2", state: "running" },
+  ]);
+  fake.data.set("homecli.workspaces.local.gitSummary", { branch: "main" });
+  fake.data.set("homecli.workspaces.local.worktree.list", {
+    worktrees: [
+      { root: main, branch: "main", head: "1234567", availability: "available", primary: true },
+      { root: review, branch: "review", head: "1234568", availability: "available", primary: false },
+    ],
+  });
+  fake.data.set("homecli.workspaces.local.changes", { revision: "status", branch: "main", files: [{ path: "same.md", state: "M" }] });
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+  let release!: (value: unknown) => void;
+  let initial = true;
+  const head = { id: "1".repeat(40), parents: ["2".repeat(40)], author: "A", at: "2026-12-01", subject: "右侧 HEAD" };
+  const parent = { ...head, id: head.parents[0], parents: [], subject: "右侧前一提交" };
+  fake.call.mockImplementation(async (name, value) => {
+    if (name === "homecli.workspaces.local.gitHistory") {
+      const { request, checkoutRoot } = value as { request: { kind: string; id?: string }; checkoutRoot?: string };
+      if (checkoutRoot !== review) return {};
+      if (request.kind === "history") return { kind: "history", head: head.id, branch: "refs/heads/review", commits: [head, parent], refs: [], more: false };
+      if (request.kind === "commit") return { kind: "commit", commit: request.id === parent.id ? parent : head, changes: [{ path: "source.md", oldPath: null, status: "A" }], truncated: false };
+      return { kind: "file", before: { kind: "absent" }, after: { kind: "text", text: "图谱中的版本" } };
+    }
+    if (name === "homecli.workspaces.local.commit") return { commit: "abc123" };
+    if (name !== "homecli.workspaces.local.files.list") return {};
+    const input = value as { checkoutRoot?: string; directory: string };
+    if (!input.checkoutRoot && initial) {
+      initial = false;
+      return new Promise((resolve) => {
+        release = resolve;
+      });
+    }
+    if (input.checkoutRoot) return { entries: [{ path: "right.md", kind: "file" }] };
+    return { entries: input.directory ? [{ path: "src/main.md", kind: "file" }] : [{ path: "src", kind: "dir" }] };
+  });
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  const pane = (id: string) => outer.querySelector<HTMLElement>(`[data-pane-id="${id}"]`)!;
+  const focus = (id: string) => act(async () => pane(id).focus());
+  const row = (path: string) => outer.querySelector("file-tree-container")?.shadowRoot?.querySelector<HTMLElement>(`[data-item-path="${path}"]`);
+  await click(button("Files"));
+  await vi.waitFor(() => expect(release).toBeDefined());
+  await focus("right");
+  await vi.waitFor(() => expect(row("right.md")).toBeTruthy());
+  expect(capability("homecli.workspaces.local.files.list").at(-1)?.[1]).toMatchObject({ checkoutRoot: review });
+  await act(async () => release({ entries: [{ path: "late-left.md", kind: "file" }] }));
+  expect(row("late-left.md")).toBeNull();
+  await focus("left");
+  await vi.waitFor(() => expect(row("src/")).toBeTruthy());
+  await click(row("src/")!);
+  await vi.waitFor(() => expect(row("src/main.md")).toBeTruthy());
+  await focus("right");
+  await focus("left");
+  await vi.waitFor(() => expect(row("src/main.md")).toBeTruthy());
+
+  await click(button("Changes"));
+  const draft = () => outer.querySelector<HTMLInputElement>('input[name="message"]')!;
+  await fill(draft(), "左栏草稿");
+  await focus("right");
+  expect(draft().value).toBe("");
+  await fill(draft(), "右栏草稿");
+  await focus("left");
+  expect(draft().value).toBe("左栏草稿");
+  await focus("right");
+  expect(draft().value).toBe("右栏草稿");
+  await click(button("提交…"));
+  expect(dialog().textContent).toContain(review);
+  await focus("left");
+  expect(dialog()).toBeNull();
+  await focus("right");
+  await click(button("提交所选 1 个文件"));
+  expect(capability("homecli.workspaces.local.commit")).toEqual([
+    ["homecli.workspaces.local.commit", { spaceId: space.id, spaceRevision: space.revision, checkoutRoot: review, paths: ["same.md"], message: "右栏草稿", revision: "status" }, { write: true }],
+  ]);
+
+  await click(button("打开图谱"));
+  await vi.waitFor(() => expect(button("右侧前一提交")).toBeDefined());
+  await click(button("右侧前一提交"));
+  await vi.waitFor(() => expect(dialog().querySelector('[aria-label="差异 source.md"]')?.textContent).toContain("图谱中的版本"));
+  await click(button("返回工作区变更"));
+  await focus("left");
+  await focus("right");
+  await click(button("打开图谱"));
+  await vi.waitFor(() => expect(button("右侧前一提交")?.getAttribute("aria-pressed")).toBe("true"));
+  await click(button("返回工作区变更"));
+  await click(button("历史"));
+  expect(fake.historyReads).toHaveBeenLastCalledWith(expect.objectContaining({ checkoutRoot: review }));
 });
 
 test("Escape 先收起可见的工作树提示，回到目录行后关闭文件面板", async () => {
@@ -547,7 +661,7 @@ test("接回的终端中断后，只在工作台底栏播报一次", async () =>
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
   });
 
-  expect(capability("homecli.sessions.interrupt")).toEqual([["homecli.sessions.interrupt", { id: "session", controlId: "lease" }, { write: true }]]);
+  await vi.waitFor(() => expect(capability("homecli.sessions.interrupt")).toEqual([["homecli.sessions.interrupt", { id: "session", controlId: "lease" }, { write: true }]]));
   const notices = [...outer.querySelectorAll('[role="status"]')].filter(({ textContent }) => textContent === message);
   expect(notices).toHaveLength(1);
   expect(notices[0]).toBe(footerStatus);
@@ -623,7 +737,7 @@ test("当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选
     { id: "two", spaceId: another.id, name: "第二终端", provider: "shell" },
   ]);
   rememberSpaceSelection("fixture", another.id);
-  rememberSpaceFocus("fixture", another.id, { tab: "second", leaf: "second-pane" });
+  rememberSpaceFocus("fixture", another.id, { tab: "second", leaf: "second-pane", sessionId: "two" });
   rememberSpaceSelection("other-vault", space.id);
   const module = (key: string) => mount(<HomecliModule key={key} section="" onSection={() => {}} />);
   await module("reopen");

@@ -1,8 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { tmpdir } from "node:os";
 import { expect, test } from "@playwright/test";
 import { openApp } from "../helpers/launch.js";
+import { desktopCall } from "../ssh/workbench.js";
+import type { WorkspaceLaunchView, WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 
 test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路径且不回车", async () => {
   const { page, close } = await openApp();
@@ -80,5 +84,261 @@ test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", asyn
     expect(git(vault, "status", "--porcelain", "--", "reviewed.txt")).toBe("M reviewed.txt");
   } finally {
     await close();
+  }
+});
+
+test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动跟随原窗格", async () => {
+  test.setTimeout(90_000);
+  let review = "";
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
+  const { page, vault, close } = await openApp({}, (root) => {
+    review = `${root}-review`;
+    git(root, "init", "-b", "main", "--template=");
+    mkdirSync(path.join(root, "src"));
+    writeFileSync(path.join(root, "src", "same.md"), "共同版本\n");
+    git(root, "add", "src/same.md");
+    git(root, "commit", "-m", "共同提交");
+    git(root, "worktree", "add", "-b", "review", review);
+    writeFileSync(path.join(review, "review.md"), "仅右栏的提交\n");
+    git(review, "add", "review.md");
+    git(review, "commit", "-m", "右侧提交");
+    writeFileSync(path.join(root, "src", "same.md"), "左栏未提交\n");
+    writeFileSync(path.join(review, "src", "same.md"), "右栏未提交\n");
+  });
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(page, "homecli.workspaces.local.list");
+    const space = spaces.find(({ root }) => root === vault)!;
+    const scope = { spaceId: space.id, spaceRevision: space.revision };
+    const basis = await desktopCall<WorkspaceView>(page, "homecli.layout.local.get", { spaceId: space.id });
+    const start = (name: string, baseVersion: number, target: object, checkoutRoot?: string) =>
+      desktopCall<WorkspaceLaunchView>(page, "homecli.sessions.launchInWorkspace", { ...scope, requestId: randomUUID(), baseVersion, name, target, checkoutRoot, provider: "shell" });
+    const left = await start("hc05-main-shell", basis.version, { kind: "tab" });
+    const right = await start("hc05-review-shell", left.workspace.version, { kind: "leaf", ...left.placement!, direction: "right" }, review);
+    expect(right.placement?.tab).toBe(left.placement?.tab);
+    expect(right.receipt.checkoutRoot).toBe(review);
+
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${id}"]`));
+    for (const item of [left, right]) await expect(pane(item.sessionId).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+    const focus = (session: WorkspaceLaunchView) => pane(session.sessionId).locator(".xterm-helper-textarea").focus();
+    const file = page.getByRole("complementary", { name: "工作区文件", exact: true });
+    await page
+      .getByTestId("space-session")
+      .and(page.locator(`[data-session-id="${left.sessionId}"]`))
+      .click();
+    await expect(pane(left.sessionId)).toHaveAttribute("data-active", "true");
+    await page.getByRole("button", { name: "Files", exact: true }).click();
+    await file.getByRole("treeitem", { name: "src", exact: true }).press("ArrowRight");
+    await file.getByRole("treeitem", { name: "same.md", exact: true }).press("Enter");
+    await expect(file.getByRole("region", { name: "所选文件" })).toContainText("左栏未提交");
+    await focus(right);
+    await file.getByRole("treeitem", { name: "src", exact: true }).press("ArrowRight");
+    await file.getByRole("treeitem", { name: "same.md", exact: true }).press("Enter");
+    await expect(file.getByRole("region", { name: "所选文件" })).toContainText("右栏未提交");
+    await page.getByRole("button", { name: "转到工作区或 Agent（Ctrl+K）" }).click();
+    const search = page.getByRole("searchbox", { name: "搜索工作区或 Agent" });
+    await search.fill("hc05-main-shell");
+    await page
+      .getByRole("dialog", { name: "转到工作区或 Agent" })
+      .getByRole("button", { name: /hc05-main-shell/ })
+      .click();
+    await expect(pane(left.sessionId)).toHaveAttribute("data-active", "true");
+    await expect(file.getByRole("region", { name: "所选文件" })).toContainText("左栏未提交");
+    await focus(right);
+
+    await page.getByRole("button", { name: "Changes", exact: true }).click();
+    const changes = page.getByRole("complementary", { name: "工作区变更", exact: true });
+    await changes.getByRole("treeitem", { name: /same\.md/ }).press("Enter");
+    await expect(changes.getByRole("region", { name: "差异 src/same.md" })).toContainText("右栏未提交");
+    await changes.getByRole("button", { name: "打开图谱" }).click();
+    const graph = page.getByTestId("commit-graph");
+    await graph.getByRole("button", { name: "右侧提交", exact: true }).click();
+    await graph.getByRole("treeitem", { name: /review\.md/ }).press("Enter");
+    await expect(graph.getByRole("region", { name: "差异 review.md" })).toContainText("仅右栏的提交");
+    await graph.getByRole("button", { name: "共同提交", exact: true }).click();
+    await graph.getByRole("treeitem", { name: /same\.md/ }).press("Enter");
+    await expect(graph.getByRole("region", { name: "差异 src/same.md" })).toContainText("共同版本");
+    await graph.getByRole("button", { name: "返回工作区变更" }).click();
+    await focus(left);
+    await changes.getByRole("treeitem", { name: /same\.md/ }).press("Enter");
+    await expect(changes.getByRole("region", { name: "差异 src/same.md" })).toContainText("左栏未提交");
+    await focus(right);
+    await changes.getByRole("button", { name: "打开图谱" }).click();
+    await expect(graph.getByRole("button", { name: "共同提交", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(graph.getByRole("region", { name: "差异 src/same.md" })).toContainText("共同版本");
+    await graph.getByRole("button", { name: "返回工作区变更" }).click();
+    const reviewPanel = page.getByTestId("review-panel");
+    for (const [session, label] of [
+      [left, "左栏未提交"],
+      [right, "右栏未提交"],
+    ] as const) {
+      await pane(session.sessionId).getByTestId("workspace-pane-menu").click();
+      await page.getByTestId("homecli-review-toggle").click();
+      await reviewPanel.getByTestId("review-file").filter({ hasText: "same.md" }).click();
+      await expect(reviewPanel).toContainText(label);
+      await pane(session.sessionId).getByTestId("workspace-pane-menu").click();
+      await page.getByTestId("homecli-review-toggle").click();
+      await expect(reviewPanel).toBeHidden();
+    }
+    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+    await expect(page.getByLabel("目标工作树")).toHaveValue(review);
+    const unchanged = await desktopCall<WorkspaceView>(page, "homecli.layout.local.get", { spaceId: space.id });
+    expect(unchanged.version).toBe(right.workspace.version);
+    expect(unchanged.layout).toEqual(right.workspace.layout);
+    await page.keyboard.press("Escape");
+    if (process.platform !== "win32") {
+      git(vault, "worktree", "move", review, review + "-moved");
+      await page.getByRole("button", { name: "Files", exact: true }).click();
+      await expect(file.getByRole("status")).toHaveText("原工作树目录不可用。请选择有效工作树。");
+      await expect(file.locator("code")).toHaveText(review);
+      await expect(file.getByRole("button", { name: "选择工作树" })).toBeEnabled();
+    }
+  } finally {
+    await close();
+    rmSync(review, { recursive: true, force: true });
+    rmSync(review + "-moved", { recursive: true, force: true });
+  }
+});
+
+test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", async () => {
+  test.skip(process.platform === "win32", "测试使用 POSIX 的 Pi CLI 替身");
+  const config = mkdtempSync(path.join(tmpdir(), "huhu-hc05-history-"));
+  const command = path.join(config, "pi-fixture");
+  const historyId = "hc05-linked-history";
+  let review = "";
+  let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
+  try {
+    writeFileSync(command, "#!/bin/sh\ncase \"$1\" in --version) echo 'pi 1.0.0';; --help) echo '  --session PATH';; *) echo 'hc05 Pi ready'; cat;; esac\n", { mode: 0o755 });
+    fixture = await openApp({ PI_CODING_AGENT_DIR: config, PI_CODING_AGENT_SESSION_DIR: config }, (root) => {
+      review = root + "-history";
+      git(root, "init", "-b", "main", "--template=");
+      git(root, "commit", "--allow-empty", "-m", "共同提交");
+      git(root, "worktree", "add", "-b", "review-history", review);
+      mkdirSync(path.join(review, "src"));
+      const timestamp = "2026-12-01T10:00:00.000Z";
+      const rows = [
+        { type: "session", version: 3, id: historyId, timestamp, cwd: path.join(review, "src") },
+        { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: "右侧工作树原始会话" } },
+      ];
+      writeFileSync(path.join(config, historyId + ".jsonl"), rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
+    });
+    const { page, vault } = fixture;
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await desktopCall(page, "homecli.runtime.settings.update", { expectedRevision: 0, defaultAgent: null, agents: { pi: { command } } });
+    const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(page, "homecli.workspaces.local.list");
+    const space = spaces.find(({ root }) => root === vault)!;
+    const basis = await desktopCall<WorkspaceView>(page, "homecli.layout.local.get", { spaceId: space.id });
+    const shell = await desktopCall<WorkspaceLaunchView>(page, "homecli.sessions.launchInWorkspace", {
+      spaceId: space.id,
+      spaceRevision: space.revision,
+      baseVersion: basis.version,
+      requestId: randomUUID(),
+      target: { kind: "tab" },
+      checkoutRoot: review,
+      provider: "shell",
+    });
+    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator('[data-session-id="' + id + '"]'));
+    await expect(pane(shell.sessionId).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+    await pane(shell.sessionId).locator(".xterm-helper-textarea").focus();
+    await page.getByRole("button", { name: "历史", exact: true }).click();
+    const history = page.getByRole("complementary", { name: "会话历史", exact: true });
+    await history.getByTestId("history-item").filter({ hasText: "右侧工作树原始会话" }).getByTestId("history-view").click();
+    await history.getByTestId("history-resume").click();
+    await page.getByTestId("history-launch").getByRole("button", { name: "恢复会话" }).click();
+    const sessions = () => desktopCall<{ id: string; nativeSessionId?: string; cwd: string }[]>(page, "homecli.sessions.list");
+    await expect.poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === historyId)).toMatchObject({ cwd: path.join(review, "src") });
+    const restored = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === historyId)!;
+    expect(restored.id).not.toBe(shell.sessionId);
+    await expect(pane(restored.id).locator(".xterm-rows")).toContainText("hc05 Pi ready");
+    await history.getByTestId("history-item").filter({ hasText: "右侧工作树原始会话" }).getByTestId("history-view").click();
+    await history.getByTestId("history-locate").click();
+    await expect(history).toBeHidden();
+    await expect(pane(restored.id)).toHaveAttribute("data-active", "true");
+  } finally {
+    await fixture?.close();
+    if (review) rmSync(review, { recursive: true, force: true });
+    rmSync(config, { recursive: true, force: true });
+  }
+});
+
+test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文件和原终端", async () => {
+  const scratch = mkdtempSync(path.join(tmpdir(), "huhu-hc05-sync-"));
+  const remote = path.join(scratch, "vault.git");
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
+  let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    git(scratch, "init", "--bare", "-q", "-b", "main", remote);
+    fixture = await openApp({}, (root) => {
+      git(root, "init", "-q", "-b", "main", "--template=");
+      writeFileSync(path.join(root, "local.md"), "本地初始版本\n");
+      git(root, "add", "local.md");
+      git(root, "commit", "-qm", "共同提交");
+      git(root, "switch", "-qc", "fixture-remote");
+      writeFileSync(path.join(root, "a-first.md"), "远端首个文件\n");
+      writeFileSync(path.join(root, "b-selected.md"), "远端选中的版本\n");
+      git(root, "add", "a-first.md", "b-selected.md");
+      git(root, "commit", "-qm", "远端新增两份文件");
+      git(root, "push", "-q", remote, "HEAD:main");
+      git(root, "switch", "-q", "main");
+      writeFileSync(path.join(root, "local.md"), "原窗格的本地草稿\n");
+    });
+    const { page, vault } = fixture;
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    let previewRequests = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/call" && request.postDataJSON()?.capability === "sync.preview") previewRequests++;
+    });
+    await desktopCall(page, "sync.update", { remote, branch: "main" });
+
+    const home = page.getByRole("button", { name: "homecli", exact: true }).first();
+    const versioning = page.getByRole("button", { name: "版本历史", exact: true }).first();
+    await home.click();
+    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByTestId("launch-shell").click();
+    const pane = page.getByTestId("workspace-pane");
+    const terminal = pane.getByTestId("terminal-view");
+    await expect(terminal).toHaveAttribute("data-state", "open");
+    const originalTerminal = await terminal.elementHandle();
+    const originalSession = await pane.getAttribute("data-session-id");
+    await terminal.locator(".xterm-helper-textarea").pressSequentially("draft-hc05-sync");
+    await expect(terminal.locator(".xterm-rows")).toContainText("draft-hc05-sync");
+    await page.getByRole("button", { name: "Changes", exact: true }).click();
+    const changes = page.getByRole("complementary", { name: "工作区变更", exact: true });
+    await changes.getByRole("treeitem", { name: /local\.md/ }).press("Enter");
+    const localDiff = changes.getByRole("region", { name: "差异 local.md", exact: true });
+    await expect(localDiff).toContainText("原窗格的本地草稿");
+
+    await versioning.click();
+    await page.getByTestId("versioning-nav-sync").click();
+    await page.getByTestId("sync-preview").click();
+    const sync = page.getByTestId("sync-preview-result");
+    const pull = sync.getByRole("tab", { name: "待拉取 · 2", exact: true });
+    const selected = sync.getByRole("treeitem", { name: "b-selected.md", exact: true });
+    await pull.click();
+    await selected.click();
+    const remoteDiff = sync.getByRole("region", { name: "差异 b-selected.md", exact: true });
+    await expect(remoteDiff).toContainText("远端选中的版本");
+    const originalHead = git(vault, "rev-parse", "HEAD");
+
+    await home.click();
+    await expect(page.getByTestId("versioning-module")).toHaveCount(0);
+    await expect(pane).toHaveAttribute("data-session-id", originalSession!);
+    await expect(terminal.locator(".xterm-rows")).toContainText("draft-hc05-sync");
+    expect(await terminal.evaluate((node, previous) => node === previous, originalTerminal)).toBe(true);
+    await expect(localDiff).toContainText("原窗格的本地草稿");
+
+    await versioning.click();
+    await expect(page.getByTestId("versioning-nav-sync")).toHaveAttribute("aria-pressed", "true");
+    await expect(pull).toHaveAttribute("aria-selected", "true");
+    await expect(selected).toHaveAttribute("aria-selected", "true");
+    await expect(remoteDiff).toContainText("远端选中的版本");
+    expect(previewRequests).toBe(1);
+    expect(git(vault, "rev-parse", "HEAD")).toBe(originalHead);
+  } finally {
+    await fixture?.close();
+    rmSync(scratch, { recursive: true, force: true });
   }
 });

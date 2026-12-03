@@ -52,6 +52,7 @@ export const targetPaneTerminal = machineTerminalView.extend({
   attention: z.string().optional(),
   provider: z.string().optional(),
   cwd: z.string().optional(),
+  generation: z.string().optional(),
 });
 export type TargetPaneTerminal = z.infer<typeof targetPaneTerminal>;
 

@@ -53,7 +53,7 @@ import { InteractiveEnvironment } from "./interactive-environment.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { registerWorkspaceFiles } from "./workspace-files.js";
 import { registerWorkspaceWorktrees } from "./workspace-worktrees.js";
-import { localGit, localWorktreeDirectory, registrationProject } from "./project-worktrees.js";
+import { localGit, localWorktreeDirectory, registrationProject, verifyLocalCheckout } from "./project-worktrees.js";
 import { ExternalSessionOwnership } from "./external-session-ownership.js";
 import { registerWorkbenchAgents } from "./workbench-agents.js";
 import { registerWorkbenchChanges } from "./workbench-changes.js";
@@ -310,9 +310,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   };
   const sessionView = (c: CapabilityContext, session: SessionRecord) => {
     const view = publicSession(session);
-    if (!isAgentTool(c.caller)) return view;
-    const { command: _command, error: _error, waiting: _waiting, reviewComments: _comments, ...safe } = view;
     const generation = sessionGeneration(session);
+    if (!isAgentTool(c.caller)) return { ...view, ...(generation && { generation }) };
+    const { command: _command, error: _error, waiting: _waiting, reviewComments: _comments, ...safe } = view;
     const name = session.command && safe.name.startsWith("命令：") ? "终端命令" : safe.name;
     return { ...safe, name, ...(generation && { generation }), spaceRevision: spaces.get(session.spaceId).revision, revision: launchHash(session) };
   };
@@ -626,7 +626,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   const resuming = new Map<string, { requestId: string; count: number }>();
   const historyProjection = new HistoryProjection(lifetime.signal);
   const nativeHistory = new NativeHistory(historyFiles({ core, spaces, projection: historyProjection, vaultId, env: historyScanEnvironment, ...(opts.history?.home && { home: opts.history.home }) }));
-  registerNativeHistory(api, nativeHistory, core, spaces, machines, targetWorkspaces, pins);
+  registerNativeHistory(api, nativeHistory, core, spaces, targetWorkspaces, pins);
   const workbenchAgents = registerWorkbenchAgents(api, sessions, spaces, core, machines, targetWorkspaces, externalOwnership);
   registerTargetWorkspaces(api, targetWorkspaces, { worktreesChanged: refreshExternalOwnership, hasActiveSpace: workbenchAgents.hasActiveSpace });
   registerWorkbenchTemplates(api, spaces, core, workspaceLayout);
@@ -655,6 +655,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
         ].sort()
       : [sp.root];
   };
+  async function historyReadRoots(i: z.infer<typeof HistoryScope>, caller: CapabilityContext["caller"], signal: AbortSignal) {
+    if (!i.checkoutRoot) return historyRoots(i);
+    if (caller !== "desktop" || i.allSpaces) throw errors.permissionDenied("请在本机桌面选择一个工作树读取历史");
+    const space = spaceOf(i.spaceId);
+    const selected = await verifyLocalCheckout(space.root, i.checkoutRoot, signal);
+    spaces.validateForLaunch(i.spaceId, space.revision);
+    return [selected.root];
+  }
   function historyScanEnvironment() {
     const settings = settingsStore.get();
     const env = { ...(opts.history?.env ?? process.env) };
@@ -886,10 +894,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     const external = isAgentTool(c.caller);
     if (external && (!i.historyId || !i.historyRevision || i.allSpaces)) throw errors.invalidInput("请选择指定 Space 内的历史记录及其版本");
     if (!isValidNativeId(i.nativeSessionId)) throw errors.invalidInput("会话 id 无效");
-    const { selected, matches } = await historyProjection.resolve(historyScope(historyRoots(i)), i, fresh);
+    const roots = await historyReadRoots(i, c.caller, c.signal);
+    const { selected, matches } = await historyProjection.resolve(historyScope(roots), i, fresh);
     c.signal.throwIfAborted();
     if (!selected) throw errors.notFound(matches > 1 ? "会话标识不唯一，请重新选择历史记录" : "历史文件或其原工作目录已不可用，请重新查询");
-    if (!historyRoots(i).some((root) => isWithin(root, selected.cwd))) throw errors.notFound("历史会话已不在所选 Space，请重新查询");
+    if (!(await historyReadRoots(i, c.caller, c.signal)).some((root) => isWithin(root, selected.cwd))) throw errors.notFound("历史会话已不在所选工作树，请重新查询");
     if ((external || launch) && !launch?.sent && selected.revision !== i.historyRevision) throw errors.versionConflict(selected.revision);
     if (external) vaultWorkspaceDirectory(spaceOf(i.spaceId).root, selected.cwd);
     return { selected, unique: matches === 1 };
@@ -907,12 +916,22 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     const profile = hit.provider !== "pi" ? nativeHistoryProfile(hit.provider, historyScanEnvironment(), opts.history?.home) : undefined;
     const sourceBlocked = historySourceBlocked(hit, profile);
     if (sourceBlocked) throw errors.invalidInput(sourceBlocked);
-    const cwd = i.action === "fork" && hit.provider === "pi" ? sp.root : hit.cwd;
+    const root = i.checkoutRoot ?? sp.root;
+    const cwd = i.action === "fork" && hit.provider === "pi" ? root : hit.cwd;
     const history = { ...historyArgs(hit, i.action, i.requestId, profile), revision: i.historyRevision };
-    const launchInput = { spaceId: sp.id, spaceRevision: i.spaceRevision, provider: hit.provider, requestId: i.requestId, history, cwd, ...(!sent && { historySelection: selection }) };
+    const launchInput = {
+      spaceId: sp.id,
+      spaceRevision: i.spaceRevision,
+      provider: hit.provider,
+      requestId: i.requestId,
+      history,
+      cwd,
+      ...(i.checkoutRoot && { checkoutRoot: i.checkoutRoot }),
+      ...(!sent && { historySelection: selection }),
+    };
     if (sent) return launch(launchInput); // Legacy Pi launch records predate the frozen history reference.
     spaces.validateForLaunch(i.spaceId, i.spaceRevision);
-    if (!isWithin(sp.root, cwd)) throw errors.invalidInput("原目录不在目标 Space 内，请选择原 Space");
+    if (!isWithin(root, cwd)) throw errors.invalidInput("原目录不在目标工作树内，请选择原工作树");
     await sessions.reconcile();
     c.signal.throwIfAborted();
     const result = await claimHistory<T | null>(hit, i.requestId, null, () => launch(launchInput));
@@ -923,7 +942,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     bindCapability(mainAgentDescriptors.historyList, async ({ caller, signal }, i) => {
       const external = isAgentTool(caller);
       if (external && i.allSpaces) throw errors.invalidInput("请选择一个 Space 来查询历史");
-      const roots = historyRoots(i);
+      const roots = await historyReadRoots(i, caller, signal);
       const live = new Map<string, SessionRecord[]>();
       const records = isWorkbenchCaller(caller) && !api.vault.files.readOnly ? sessions.listWithHistoryIdentities() : sessions.list();
       for (const session of records) {
@@ -939,8 +958,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       signal.throwIfAborted();
       const pinned = pins.list(i.spaceId);
       const available = !external && r.entries.some((entry) => entry.provider === "pi" || entry.provider === "agy" || isUuidHistoryId(entry.nativeSessionId)) ? await detector.detect() : detector.snapshot();
-      if (JSON.stringify(historyRoots(i)) !== JSON.stringify(roots)) throw errors.notFound("Space 目录已变化，请重新查询历史");
-      const targetRoot = spaceOf(i.spaceId).root;
+      if (JSON.stringify(await historyReadRoots(i, caller, signal)) !== JSON.stringify(roots)) throw errors.notFound("工作树目录已变化，请重新查询历史");
+      const targetRoot = i.checkoutRoot ?? spaceOf(i.spaceId).root;
       const profiles = { claude: nativeHistoryProfile("claude", env, opts.history?.home), codex: nativeHistoryProfile("codex", env, opts.history?.home), agy: nativeHistoryProfile("agy", env, opts.history?.home) };
       const counts = new Map<string, number>();
       for (const entry of r.entries) counts.set(nativeKey(entry), (counts.get(nativeKey(entry)) ?? 0) + 1);
@@ -1010,7 +1029,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       const view = execution && !execution.finished && (await workspaceLayout.read(session.spaceId, !external));
       const placement = view && sessionPlacement(view.layout, session.id);
       if (!placement || execution?.binding.coreAddress !== session.terminalId) throw errors.notFound("原会话的分栏已变化，请重新查询");
-      return { spaceId: session.spaceId, sessionId: session.id, terminalId: session.terminalId, ...placement };
+      return { spaceId: session.spaceId, sessionId: session.id, terminalId: session.terminalId, generation: execution.binding.processGeneration, ...placement };
     }),
   );
   const diffs = new Map<string, { stamp: string; view: Awaited<ReturnType<typeof reviewDiff>> & { observedAt: string; diffRevision: string } }>();
@@ -1020,8 +1039,17 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     return snapshot.view;
   };
   api.defineCapability(
-    bindCapability(mainAgentDescriptors.reviewDiff, async ({ caller, signal }, { spaceId, spaceRevision }) => {
+    bindCapability(mainAgentDescriptors.reviewDiff, async ({ caller, signal }, { spaceId, spaceRevision, checkoutRoot }) => {
       const space = spaceOf(spaceId);
+      if (checkoutRoot) {
+        if (caller !== "desktop" || spaceRevision === undefined) throw errors.permissionDenied("请在本机桌面选择工作树审查变更");
+        spaces.validateForLaunch(spaceId, spaceRevision);
+        const tree = await verifyLocalCheckout(space.root, checkoutRoot, signal);
+        spaces.validateForLaunch(spaceId, spaceRevision);
+        const diff = await reviewDiff(tree.root);
+        signal.throwIfAborted();
+        return diff;
+      }
       if (isAgentTool(caller)) {
         if (spaceRevision !== space.revision) throw errors.versionConflict(String(space.revision));
         vaultWorkspaceDirectory(space.root, space.root);

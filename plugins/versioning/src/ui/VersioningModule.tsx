@@ -33,12 +33,23 @@ interface Commit {
 
 type Tab = "history" | "git" | "sync" | "conflicts";
 const TAB_ICON = { history: History, git: GitBranch, sync: Cloud } as const;
+const lastTabByEngine = new WeakMap<ReturnType<typeof useEngine>, Tab>();
 
 /** 版本历史（原型 version-v9）：顶部三个功能（文件历史 / Git / 同步）+ 左侧资源栏 + 主区。 */
-export function VersioningModule({ onNavigate }: ModuleProps) {
-  const [tab, setTab] = useState<Tab>("history");
-  const [visited, setVisited] = useState<ReadonlySet<Tab>>(() => new Set(["history"]));
+export function VersioningModule(props: ModuleProps) {
+  const engine = useEngine();
+  return <VersioningView key={engine.connectionGeneration} {...props} />;
+}
+
+function VersioningView({ onNavigate }: ModuleProps) {
+  const engine = useEngine();
+  const [tab, setTab] = useState<Tab>(() => lastTabByEngine.get(engine) ?? "history");
+  const [visited, setVisited] = useState<ReadonlySet<Tab>>(() => new Set([tab]));
   if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
+  const selectTab = (next: Tab) => {
+    lastTabByEngine.set(engine, next);
+    setTab(next);
+  };
   const syncStatus = useCapability<{ name: string; detail: string }>("sync.status", {});
   const state = syncStatus.data?.name ?? "idle";
   return (
@@ -52,7 +63,7 @@ export function VersioningModule({ onNavigate }: ModuleProps) {
           {(["history", "git", "sync"] as const).map((k) => {
             const Icon = TAB_ICON[k];
             return (
-              <button key={k} type="button" aria-pressed={tab === k || (k === "sync" && tab === "conflicts")} data-testid={`versioning-nav-${k}`} onClick={() => setTab(k)}>
+              <button key={k} type="button" aria-pressed={tab === k || (k === "sync" && tab === "conflicts")} data-testid={`versioning-nav-${k}`} onClick={() => selectTab(k)}>
                 <Icon size={14} aria-hidden /> {t.nav[k]}
                 {k === "sync" && state !== "idle" && state !== "not-configured" ? <Badge tone={state === "conflict" || state === "auth-failed" ? "danger" : "warning"}>{t.sync.state[state] ?? state}</Badge> : null}
               </button>
@@ -73,7 +84,9 @@ export function VersioningModule({ onNavigate }: ModuleProps) {
             ) : (
               <div className="version-body">
                 <main className="hu-version-v9-main">
-                  <div className="version-sync-main">{key === "sync" ? <SyncPage onResolve={() => setTab("conflicts")} onOpenSettings={() => onNavigate?.("settings", "versioning")} /> : <ConflictView onBack={() => setTab("sync")} />}</div>
+                  <div className="version-sync-main">
+                    {key === "sync" ? <SyncPage onResolve={() => selectTab("conflicts")} onOpenSettings={() => onNavigate?.("settings", "versioning")} /> : <ConflictView onBack={() => selectTab("sync")} />}
+                  </div>
                 </main>
               </div>
             ),

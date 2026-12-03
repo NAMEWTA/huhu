@@ -6,6 +6,8 @@ import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { t } from "./i18n.js";
 import { ScopedTerminal, type TerminalWorkspace } from "./ScopedTerminal.js";
+import type { Worktree } from "../engine/project-worktrees.js";
+import { worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
 
 export function hasPane(pane: Pane) {
   return pane.kind === "split" || Boolean(pane.sessionId || pane.unbound);
@@ -19,6 +21,7 @@ export interface WorkspaceSession {
   state: string;
   terminalId: string | null;
   cwd?: string;
+  generation?: string | undefined;
   exitCode?: number | null;
   error?: string;
   waiting?: { active: boolean; n?: number; kind: string | null; msg: string | null; taskRun?: { taskId: string; runId: string } };
@@ -119,6 +122,7 @@ interface CanvasProps {
   retained: PaneLeaf | null;
   cached?: PaneLeaf[];
   sessions: WorkspaceSession[];
+  worktrees?: readonly Worktree[] | undefined;
   endpoint: { baseUrl: string; token?: string | undefined };
   workspace?: TerminalWorkspace | undefined;
   editable: boolean;
@@ -155,6 +159,7 @@ export function WorkspaceCanvas({
   retained,
   cached,
   sessions,
+  worktrees,
   endpoint,
   workspace,
   editable,
@@ -323,6 +328,7 @@ export function WorkspaceCanvas({
       <div className="homecli-workspace-surface" style={size}>
         {cells.map(({ pane: leaf, bounds }, index) => {
           const session = sessions.find(({ id }) => id === leaf.sessionId);
+          const checkout = worktreeForDirectory(worktrees ?? [], session?.cwd);
           const name = session?.name ?? (leaf.sessionId ? "原会话" : leaf.unbound ? "未绑定终端" : "空分栏");
           const hidden = index >= paneCount || Boolean(zoom && zoom !== leaf.id);
           const isSource = retained?.id === leaf.id;
@@ -359,7 +365,7 @@ export function WorkspaceCanvas({
                 <div className="homecli-pane-drag-handle">
                   <AgentIcon id={session?.provider ?? "shell"} name={name} size={14} />
                   <strong title={name}>{name}</strong>
-                  {session?.terminalId && <small title={session.cwd}>{[session.cwd?.split(/[/\\]/u).filter(Boolean).at(-1), session.terminalId].filter(Boolean).join(" · ")}</small>}
+                  {session?.terminalId && <small title={session.cwd}>{[checkout ? worktreeLabel(checkout) : session.cwd?.split(/[/\\]/u).filter(Boolean).at(-1), session.terminalId].filter(Boolean).join(" · ")}</small>}
                 </div>
                 {session ? status(session) : null}
                 {leaf.sessionId ? (

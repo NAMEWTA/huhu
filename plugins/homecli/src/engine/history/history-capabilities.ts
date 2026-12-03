@@ -6,7 +6,6 @@ import { WorkbenchHistoryRow, WorkbenchHistorySource, WorkbenchHistoryTarget, Wo
 import { WorkspaceViewSchema } from "../../shared/workspace-layout.js";
 import { machineTerminalId, machineTerminalView } from "../../shared/machines.js";
 import { launchHash } from "../launch-binding.js";
-import type { HcMachines } from "../hc-machines.js";
 import type { PinStore } from "../pins.js";
 import type { SpaceStore } from "../spaces.js";
 import { selectTargetMachine, TargetMachine } from "../target-machine.js";
@@ -46,7 +45,7 @@ export const nativeHistoryDescriptors = {
   }),
 };
 
-export function registerNativeHistory(api: HuhuApi, service: NativeHistory, core: HerdrCore, spaces: SpaceStore, machines: HcMachines, workspaces: TargetWorkspaces, pins: PinStore) {
+export function registerNativeHistory(api: HuhuApi, service: NativeHistory, core: HerdrCore, spaces: SpaceStore, workspaces: TargetWorkspaces, pins: PinStore) {
   const reader: NativeHistoryReader = {
     async read(input, authorize, signal) {
       return NativeHistoryWindow.parse(await service.read(input, () => authorize(input.source), signal));
@@ -110,15 +109,8 @@ export function registerNativeHistory(api: HuhuApi, service: NativeHistory, core
       } else {
         throw errors.invalidInput(`目标机的 ${source.provider} 未报告此历史操作支持`);
       }
-      const basis = { spaceId: source.spaceId, spaceRevision: source.spaceRevision, baseVersion: input.baseVersion };
-      const view = await workspaces.layout(basis, signal);
-      if (!view.writable || view.version !== input.baseVersion) throw errors.versionConflict(String(view.version));
-      const terminal = await machines.launchProgram({ id: source.machineId, name: selected.machine.name }, found.row.cwd, input.id, program, signal, {
-        id: source.spaceId,
-        assertCurrent: () => spaces.remote(source.spaceId, source.spaceRevision),
-      });
-      const workspace = await workspaces.attachTerminal(basis, terminal.id, { kind: "tab" }, signal);
-      return { terminal, workspace };
+      const basis = { spaceId: source.spaceId, spaceRevision: source.spaceRevision, checkoutRoot: source.checkoutRoot, baseVersion: input.baseVersion };
+      return workspaces.launchHistory(basis, input.id, found.row.cwd, program, signal);
     }),
   );
 }

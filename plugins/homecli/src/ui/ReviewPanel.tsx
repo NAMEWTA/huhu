@@ -41,7 +41,23 @@ interface Comment {
 }
 
 /** 变更审查：工作树相对 HEAD 的差异（含未跟踪文件）；在行上加意见；把未发送的意见写回会话终端。 */
-export function ReviewPanel({ spaceId, sessionId, running, provider, control }: { spaceId: string; sessionId: string; running: boolean; provider: string; control: TerminalControl | undefined }) {
+export function ReviewPanel({
+  spaceId,
+  spaceRevision,
+  checkoutRoot,
+  sessionId,
+  running,
+  provider,
+  control,
+}: {
+  spaceId: string;
+  spaceRevision: number;
+  checkoutRoot?: string | undefined;
+  sessionId: string;
+  running: boolean;
+  provider: string;
+  control: TerminalControl | undefined;
+}) {
   const engine = useEngine();
   const [diff, setDiff] = useState<Diff | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -59,12 +75,12 @@ export function ReviewPanel({ spaceId, sessionId, running, provider, control }: 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setDiff(await engine.call<Diff>("homecli.workspaces.review.diff", { spaceId }));
+      setDiff(await engine.call<Diff>("homecli.workspaces.review.diff", { spaceId, spaceRevision, checkoutRoot }));
       setComments(await engine.call<Comment[]>("homecli.workspaces.review.comments", { sessionId }));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, [engine, spaceId, sessionId]);
+  }, [engine, spaceId, spaceRevision, checkoutRoot, sessionId]);
   useEffect(() => {
     void load();
   }, [load]);

@@ -24,6 +24,7 @@ const selection = z.strictObject({ spaceId: identifier, spaceRevision: z.int().p
 const layoutBasis = selection.extend({ baseVersion: z.int().nonnegative() });
 const checkoutSelection = selection.extend({ checkoutRoot: path.optional() });
 const gitChange = z.object({ path: z.string(), state: z.string() });
+const terminalContext = machineTerminalView.extend({ cwd: z.string().optional(), generation: z.string() });
 const removePreview = z.object({ root: z.string(), dirty: z.array(z.string()), unpushed: z.array(z.string()), revision: z.string() });
 const file = z.discriminatedUnion("kind", [z.object({ kind: z.literal("text"), text: z.string() }), z.object({ kind: z.literal("unsupported"), reason: z.enum(["size", "encoding"]) })]);
 
@@ -117,7 +118,7 @@ export const targetWorkspaceDescriptors = {
     }),
     output: z.object({ ok: z.literal(true) }),
   }),
-  parked: defineCapabilityDescriptor({ ...read, name: "homecli.layout.parked", title: "读取已收起的目标终端", description: "核对同一目标工作区内可放回的原进程。", input: selection, output: z.array(machineTerminalView) }),
+  parked: defineCapabilityDescriptor({ ...read, name: "homecli.layout.parked", title: "读取已收起的目标终端", description: "核对同一目标工作区内可放回的原进程。", input: selection, output: z.array(terminalContext) }),
   place: defineCapabilityDescriptor({
     ...write,
     name: "homecli.layout.place",
@@ -135,13 +136,13 @@ export const targetWorkspaceDescriptors = {
     output: z.object({ directory: z.string(), entries: z.array(z.object({ path: z.string(), name: z.string(), directory: z.boolean() })), truncated: z.boolean() }),
   }),
   file: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.file", title: "预览目标文件", description: "用 HC 的 file.read 预览有界文本。", input: checkoutSelection.extend({ path }), output: file }),
-  summary: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.gitSummary", title: "读取目标分支", description: "读取目标机的分支、上游差异和 worktree 类型。", input: selection, output: workbenchGitSummarySchema }),
+  summary: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.gitSummary", title: "读取目标分支", description: "读取目标机的分支、上游差异和 worktree 类型。", input: checkoutSelection, output: workbenchGitSummarySchema }),
   history: defineCapabilityDescriptor({
     ...read,
     name: "homecli.workspaces.gitHistory",
     title: "读取目标提交图谱",
     description: "读取选定机器检出的引用、提交、父提交和文件版本。",
-    input: selection.extend({ request: gitHistoryRequest }),
+    input: checkoutSelection.extend({ request: gitHistoryRequest }),
     output: gitHistoryResponse,
   }),
   changes: defineCapabilityDescriptor({
@@ -149,16 +150,23 @@ export const targetWorkspaceDescriptors = {
     name: "homecli.workspaces.changes",
     title: "读取目标 Git 变更",
     description: "读取选定仓库的变更、分支和当前修订。",
-    input: selection,
+    input: checkoutSelection,
     output: z.object({ files: z.array(gitChange), branch: z.string(), revision: z.string() }),
   }),
-  diff: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.diff", title: "读取目标 Git 差异", description: "读取选定仓库中单个文件的差异。", input: selection.extend({ path, revision: identifier }), output: z.string() }),
+  diff: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.diff",
+    title: "读取目标 Git 差异",
+    description: "读取选定仓库中单个文件的差异。",
+    input: checkoutSelection.extend({ path, revision: identifier }),
+    output: z.string(),
+  }),
   commit: defineCapabilityDescriptor({
     ...write,
     name: "homecli.workspaces.commit",
     title: "提交所选文件",
     description: "在原目标仓库仅提交已选择的文件。",
-    input: selection.extend({ paths: z.array(path).min(1).max(500), message: z.string().trim().min(1).max(2048), revision: z.string() }),
+    input: checkoutSelection.extend({ paths: z.array(path).min(1).max(500), message: z.string().trim().min(1).max(2048), revision: z.string() }),
     output: z.object({ commit: z.string() }),
   }),
   worktrees: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.worktrees", title: "列出目标 worktree", description: "从选定仓库读取 worktree。", input: selection, output: WorktreeListingSchema }),

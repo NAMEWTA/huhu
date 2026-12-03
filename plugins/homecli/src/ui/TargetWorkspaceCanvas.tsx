@@ -7,12 +7,13 @@ import { leaves, movePane, replacePane, sessionPlacement, type ManagedLaunchRece
 import { emptyAgentSettings } from "../shared/index.js";
 import type { Worktree } from "../engine/project-worktrees.js";
 import { LaunchMenu, type LaunchFormSelection, type LaunchDestination, type LaunchOptions } from "./LaunchMenu.js";
-import { CheckoutLaunch, worktreeForDirectory } from "./WorkspaceWorktrees.js";
+import { CheckoutLaunch } from "./WorkspaceWorktrees.js";
 import { SessionMarker } from "./SessionMarker.js";
 import type { Activity } from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { readSpaceFocus, rememberSpaceFocus } from "./space-navigation.js";
+import { locatePane, paneCheckout, resolveSavedFocus, type PaneContext } from "./pane-tools.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
 import { ParkedWorkspaceNotice } from "./ParkedWorkspaceNotice.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession } from "./WorkspaceCanvas.js";
@@ -26,6 +27,7 @@ type CloseRequest = Scope & { baseVersion: number; selection: CloseSelection; co
 type Closing = { input: CloseRequest; preview: ClosePreview };
 type TerminalStatus = TargetPaneTerminal;
 type TerminalInventory = { ready: boolean; terminals: TerminalStatus[] };
+type ParkedTerminal = MachineTerminalView & { cwd?: string; generation: string };
 
 function openLink(url: string) {
   const external = host()?.openExternal;
@@ -54,7 +56,7 @@ export function TargetWorkspaceCanvas({
   connectionName,
   requestedSession,
   onPaneFocus,
-  onDirectoryFocus,
+  onPaneContext,
   checkoutRoot,
   checkoutUnavailable,
   checkoutLanding,
@@ -82,7 +84,7 @@ export function TargetWorkspaceCanvas({
   connected: boolean;
   connectionName?: string | undefined;
   onPaneFocus?(sessionId: string): void;
-  onDirectoryFocus?(cwd: string | undefined, fromPane?: boolean): void;
+  onPaneContext?(context: PaneContext | undefined): void;
   checkoutRoot?: string | undefined;
   checkoutUnavailable?: boolean;
   checkoutLanding?: Worktree | undefined;
@@ -94,11 +96,9 @@ export function TargetWorkspaceCanvas({
 }) {
   const engine = useEngine();
   const idBase = useId();
-  const [tabId, setTab] = useState(() => readSpaceFocus(engine.vaultId, scope.spaceId)?.tab);
-  const [focus, setFocus] = useState<Record<string, string>>(() => {
-    const saved = readSpaceFocus(engine.vaultId, scope.spaceId);
-    return saved ? { [saved.tab]: saved.leaf } : {};
-  });
+  const [restored] = useState(() => resolveSavedFocus(view.layout, readSpaceFocus(engine.vaultId, scope.spaceId)));
+  const [tabId, setTab] = useState(restored?.tab);
+  const [focus, setFocus] = useState<Record<string, string>>(() => (restored ? { [restored.tab]: restored.leaf } : {}));
   const [zoomByTab, setZoom] = useState<Record<string, string | null>>({});
   const [focusTarget, setFocusTarget] = useState<string>();
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
@@ -106,14 +106,15 @@ export function TargetWorkspaceCanvas({
   const [launcher, setLauncher] = useState<LaunchForm>();
   const [moving, setMoving] = useState<{ tab: string; version: number; pane: PaneLeaf }>();
   const [terminals, setTerminals] = useState<Record<string, TerminalStatus>>({});
-  const [parked, setParked] = useState<MachineTerminalView[]>([]);
-  const [parkPreview, setParkPreview] = useState<MachineTerminalView>();
+  const [parked, setParked] = useState<ParkedTerminal[]>([]);
+  const [parkPreview, setParkPreview] = useState<ParkedTerminal>();
   const [controls, setControls] = useState<Record<string, TerminalControl | undefined>>({});
   const [closing, setClosing] = useState<Closing>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [rename, setRename] = useState<{ id: string; name: string }>();
   const trigger = useRef<HTMLElement | null>(null);
+  const resolvedRequest = useRef<string | undefined>(undefined);
   const settledAttention = useRef(new Map<string, Map<string, string>>());
   const root = useRef<HTMLElement>(null);
   const { spaceId, spaceRevision } = scope;
@@ -133,18 +134,24 @@ export function TargetWorkspaceCanvas({
     .map(({ id }) => id);
   const settledTabs = settled.filter((id) => !waitingTabs.includes(id));
   const tabs = view.layout.tabs.filter(({ id }) => !settledTabs.includes(id));
-  const tab = tabs.find(({ id }) => id === tabId) ?? tabs[0];
+  const tab = tabs.find(({ id }) => id === tabId) ?? tabs.find(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId !== null)) ?? tabs[0];
   const active = tab && (leaves(tab.pane).find(({ id }) => id === focus[tab.id]) ?? leaves(tab.pane)[0]);
   useEffect(() => {
-    if (tab && active) rememberSpaceFocus(engine.vaultId, spaceId, { tab: tab.id, leaf: active.id });
-  }, [engine.vaultId, spaceId, tab?.id, active?.id]);
-  const activeDirectory = active?.sessionId ? terminals[active.sessionId]?.cwd : undefined;
-  const directoryChanged = useRef(onDirectoryFocus);
+    if (tab && active) rememberSpaceFocus(engine.vaultId, spaceId, { tab: tab.id, leaf: active.id, sessionId: active.sessionId });
+  }, [engine.vaultId, spaceId, tab?.id, active?.id, active?.sessionId]);
+  const terminal = parkPreview ? (parked.find(({ id }) => id === parkPreview.id) ?? parkPreview) : active?.sessionId ? terminals[active.sessionId] : undefined;
+  const activeDirectory = terminal?.cwd;
+  const activeGeneration = terminal?.generation;
+  const activeSession = parkPreview?.id ?? active?.sessionId;
+  const activeLeaf = parkPreview ? `preview:${parkPreview.id}` : active?.id;
+  const paneChanged = useRef(onPaneContext);
   useLayoutEffect(() => {
-    directoryChanged.current = onDirectoryFocus;
-  }, [onDirectoryFocus]);
-  useEffect(() => directoryChanged.current?.(activeDirectory), [active?.id, activeDirectory]);
-  const requestedPane = requestedSession && sessionPlacement(view.layout, requestedSession.id)?.leaf;
+    paneChanged.current = onPaneContext;
+  }, [onPaneContext]);
+  useLayoutEffect(() => {
+    paneChanged.current?.(activeLeaf ? { leaf: activeLeaf, sessionId: activeSession ?? null, cwd: activeDirectory, generation: activeGeneration } : undefined);
+  }, [activeLeaf, activeSession, activeDirectory, activeGeneration]);
+  const requestedPane = requestedSession && locatePane(view.layout, requestedSession.id)?.leaf;
   const zoom = tab ? (zoomByTab[tab.id] ?? null) : null;
   const connectionKey = connected ? `${connectionName ?? machine}:${spaceRevision}` : null;
   const [verifiedKey, setVerifiedKey] = useState<string | null>(null);
@@ -181,7 +188,7 @@ export function TargetWorkspaceCanvas({
       try {
         const result = await engine.call<TerminalInventory>("homecli.layout.terminals", { spaceId, spaceRevision }, { signal: controller.signal });
         if (!controller.signal.aborted) {
-          setTerminals((previous) => Object.fromEntries(result.terminals.map((row) => [row.id, { ...previous[row.id], ...row }])));
+          setTerminals((previous) => Object.fromEntries(result.terminals.map((row) => [row.id, row.connection === "unknown" ? { ...previous[row.id], ...row } : row])));
           setVerifiedKey(result.ready ? connectionKey : null);
           if (!result.ready) setControls({});
         }
@@ -207,7 +214,7 @@ export function TargetWorkspaceCanvas({
     if (!connectionKey) return;
     const controller = new AbortController();
     void engine
-      .call<MachineTerminalView[]>("homecli.layout.parked", { spaceId, spaceRevision }, { signal: controller.signal })
+      .call<ParkedTerminal[]>("homecli.layout.parked", { spaceId, spaceRevision }, { signal: controller.signal })
       .then((items) => {
         if (!controller.signal.aborted) setParked(items);
       })
@@ -264,7 +271,7 @@ export function TargetWorkspaceCanvas({
 
   function focusTerminal(workspace: WorkspaceView, id: string) {
     onView(workspace);
-    const location = sessionPlacement(workspace.layout, id);
+    const location = locatePane(workspace.layout, id);
     if (!location) return;
     select(location.tab);
     setFocus((items) => ({ ...items, [location.tab]: location.leaf }));
@@ -272,30 +279,33 @@ export function TargetWorkspaceCanvas({
   }
 
   useEffect(() => {
-    if (!requestedSession) return;
-    const location = sessionPlacement(view.layout, requestedSession.id);
+    if (!requestedSession || resolvedRequest.current === requestedSession.request) return;
+    const location = locatePane(view.layout, requestedSession.id);
     if (location) {
+      resolvedRequest.current = requestedSession.request;
       select(location.tab);
       setFocus((items) => ({ ...items, [location.tab]: location.leaf }));
       setFocusTarget(location.leaf);
     } else {
       const terminal = parked.find(({ id }) => id === requestedSession.id);
-      if (terminal) setParkPreview(terminal);
+      if (terminal) {
+        resolvedRequest.current = requestedSession.request;
+        setParkPreview(terminal);
+      }
     }
-  }, [requestedSession, parked]);
+  }, [requestedSession, parked, view.layout]);
 
   function chooseLaunch(target: WorkspaceTarget, trigger: HTMLElement | null, template?: string) {
     if (checkoutUnavailable || !editable) return;
     const split = target.kind === "leaf" && target.direction ? target : tab && active?.sessionId ? { kind: "leaf" as const, tab: tab.id, leaf: active.id } : null;
     const pane = target.kind === "leaf" && tab?.id === target.tab ? leaves(tab.pane).find(({ id }) => id === target.leaf) : undefined;
     const cwd = pane?.sessionId ? terminals[pane.sessionId]?.cwd : undefined;
-    const tree = cwd && worktreeForDirectory(worktrees ?? [], cwd);
-    if (cwd && worktrees?.length && !tree) {
+    const selected = cwd ? paneCheckout(rootDirectory, cwd, worktrees) : undefined;
+    if (selected?.unavailable || (pane?.sessionId && !cwd)) {
       setError("原分栏的工作树目录待核对");
       return;
     }
-    const selected = tree ? (tree.root === rootDirectory ? undefined : tree.root) : checkoutRoot;
-    setLauncher({ trigger, target, baseVersion: view.version, spaceRevision, split, checkoutRoot: selected, template });
+    setLauncher({ trigger, target, baseVersion: view.version, spaceRevision, split, checkoutRoot: selected ? selected.checkoutRoot : checkoutRoot, template });
   }
 
   useEffect(() => {
@@ -318,13 +328,14 @@ export function TargetWorkspaceCanvas({
       try {
         const result = await engine.call<{ terminal: MachineTerminalView; receipt: ManagedLaunchReceipt; workspace: WorkspaceView; live: boolean }>("homecli.workspaces.launch", request, { write: true });
         onRecovery(request, false);
-        setTerminals((items) => ({ ...items, [id]: { ...result.terminal, connection: result.live ? "live" : "ended", cwd: result.receipt.checkoutRoot, provider: request.provider } }));
+        const terminal = { ...result.terminal, cwd: result.receipt.checkoutRoot, generation: result.receipt.processGeneration, provider: request.provider };
+        setTerminals((items) => ({ ...items, [id]: { ...terminal, connection: result.live ? "live" : "ended" } }));
         focusTerminal(result.workspace, id);
         if (!sessionPlacement(result.workspace.layout, id)) {
           setNotice(result.live ? `原终端 ${result.receipt.address} 已核对。可将它保留到工作区。` : `原终端 ${result.receipt.address} 已退出。`);
           if (result.live) {
-            setParked((items) => [...items.filter((item) => item.id !== id), result.terminal]);
-            setParkPreview(result.terminal);
+            setParked((items) => [...items.filter((item) => item.id !== id), terminal]);
+            setParkPreview(terminal);
           }
         }
       } catch (error) {
@@ -356,8 +367,9 @@ export function TargetWorkspaceCanvas({
       await engine.call("homecli.layout.paneAction", { ...scope, sessionId: id, controlId, operation }, { write: true });
       if (operation.kind === "interrupt") onNotice("已向原进程发送中断。");
       const result = await engine.call<TerminalInventory>("homecli.layout.terminals", scope);
-      setTerminals((previous) => Object.fromEntries(result.terminals.map((row) => [row.id, { ...previous[row.id], ...row }])));
+      setTerminals((previous) => Object.fromEntries(result.terminals.map((row) => [row.id, row.connection === "unknown" ? { ...previous[row.id], ...row } : row])));
       setVerifiedKey(result.ready ? connectionKey : null);
+      if (!result.ready) setControls({});
     });
   }
 
@@ -467,13 +479,7 @@ export function TargetWorkspaceCanvas({
               icon: <AgentIcon id={sessions.find(({ id }) => id === leaves(item.pane)[0]?.sessionId)?.provider ?? "shell"} size={14} />,
             }))}
           activeId={parkPreview || !tab || !hasPane(tab.pane) ? null : tab.id}
-          onActivate={(id) => {
-            select(id);
-            const entry = tabs.find((item) => item.id === id);
-            const panes = entry ? leaves(entry.pane) : [];
-            const active = panes.find(({ id: leaf }) => leaf === focus[id]) ?? panes[0];
-            if (active?.sessionId) onDirectoryFocus?.(terminals[active.sessionId]?.cwd, true);
-          }}
+          onActivate={select}
           {...(editable && !moving && { onClose: (ids: readonly string[]) => requestClose({ kind: "tabs", ids: [...ids] }) })}
           extraActions={(item) => [
             {
@@ -596,16 +602,14 @@ export function TargetWorkspaceCanvas({
             cached={cached}
             retained={moving?.pane ?? null}
             sessions={sessions}
+            worktrees={worktrees}
             endpoint={engine.endpoint}
             editable={editable}
             launchable={editable}
             showReview={false}
             onFocus={(leaf, sessionId) => {
-              if (sessionId) {
-                onPaneFocus?.(sessionId);
-                onDirectoryFocus?.(terminals[sessionId]?.cwd, true);
-              }
-              if (tab) setFocus((items) => ({ ...items, [tab.id]: leaf }));
+              if (sessionId) onPaneFocus?.(sessionId);
+              if (tab) setFocus((items) => (items[tab.id] === leaf ? items : { ...items, [tab.id]: leaf }));
             }}
             onRequest={(trigger, leaf, direction) => {
               if (!tab) return;

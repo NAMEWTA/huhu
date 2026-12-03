@@ -94,9 +94,8 @@ export function GitFileComparison({ path, before, after, labels }: { path: strin
   );
 }
 
-function CommitDetails({ id, load, onParent }: { id: string; load: LoadGitHistory; onParent(id: string): void }) {
+function CommitDetails({ id, load, selected, onSelect, onParent }: { id: string; load: LoadGitHistory; selected?: string | undefined; onSelect(path: string): void; onParent(id: string): void }) {
   const detail = useGraphRead<"commit">({ kind: "commit", id }, load);
-  const [selected, setSelected] = useState<string>();
   const data = detail?.data;
   const file = data?.changes.find(({ path }) => path === selected) ?? data?.changes[0];
   const version = useGraphRead<"file">(file ? { kind: "file", id, path: file.path, oldPath: file.oldPath } : null, load);
@@ -129,7 +128,7 @@ function CommitDetails({ id, load, onParent }: { id: string; load: LoadGitHistor
       {data.comparisonError ? (
         <p role="status">{data.comparisonError}</p>
       ) : (
-        <ChangeFileTree title="文件" files={data.changes.map((change) => ({ ...change, id: change.path }))} selected={file?.path} onSelect={setSelected} empty="这个提交相对比较基线没有文件变更。" />
+        <ChangeFileTree title="文件" files={data.changes.map((change) => ({ ...change, id: change.path }))} selected={file?.path} onSelect={onSelect} empty="这个提交相对比较基线没有文件变更。" />
       )}
       {file && !version ? <p role="status">正在读取文件版本…</p> : null}
       {version?.error ? <p role="alert">{version.error}</p> : null}
@@ -140,12 +139,36 @@ function CommitDetails({ id, load, onParent }: { id: string; load: LoadGitHistor
   );
 }
 
-export function CommitGraph({ root, source, returnLabel, load, onClose }: { root: string; source: string; returnLabel: string; load: LoadGitHistory; onClose(): void }) {
-  const [ref, setRef] = useState("*");
-  const [limit, setLimit] = useState(100);
+export type CommitGraphSelection = { ref: string; limit: number; commit?: string | undefined; file?: { commit: string; path: string } | undefined; width: number };
+const initialSelection: CommitGraphSelection = { ref: "*", limit: 100, width: 132 };
+
+export function CommitGraph({
+  root,
+  source,
+  returnLabel,
+  load,
+  selection,
+  onSelectionChange,
+  onClose,
+}: {
+  root: string;
+  source: string;
+  returnLabel: string;
+  load: LoadGitHistory;
+  selection?: CommitGraphSelection | undefined;
+  onSelectionChange?: (selection: CommitGraphSelection) => void;
+  onClose(): void;
+}) {
+  const [uncontrolled, setSelection] = useState(initialSelection);
+  const current = selection ?? uncontrolled;
+  const { ref, limit, commit: requested, file, width } = current;
+  function change(patch: Partial<CommitGraphSelection>) {
+    const next = { ...current, ...patch };
+    if (onSelectionChange) onSelectionChange(next);
+    else setSelection(next);
+  }
+  const select = (commit: string) => change({ commit, file: undefined });
   const [revision, setRevision] = useState(0);
-  const [requested, select] = useState<string>();
-  const [width, setWidth] = useState(132);
   const gesture = useRef<{ x: number; width: number } | null>(null);
   const result = useGraphRead<"history">({ kind: "history", ref, limit }, load, revision);
   const data = result?.data;
@@ -162,7 +185,7 @@ export function CommitGraph({ root, source, returnLabel, load, onClose }: { root
   const rows = useMemo(() => graphRows(data?.commits ?? [], refs, data?.head ?? null), [data, refs]);
   const selected = data && commitSelection(data.commits, data.head, requested);
   function resize(next: number) {
-    setWidth(Math.max(44, Math.min(220, Math.round(next))));
+    change({ width: Math.max(44, Math.min(220, Math.round(next))) });
   }
   return (
     <Dialog open title="Git 提交图谱" wide onClose={onClose} testId="commit-graph" className="hu-commit-graph-dialog">
@@ -181,14 +204,7 @@ export function CommitGraph({ root, source, returnLabel, load, onClose }: { root
           <label>
             <ListFilter size={14} aria-hidden />
             范围{" "}
-            <select
-              value={ref}
-              onChange={(event) => {
-                setRef(event.target.value);
-                select(undefined);
-                setLimit(100);
-              }}
-            >
+            <select value={ref} onChange={(event) => change({ ref: event.target.value, commit: undefined, file: undefined, limit: 100 })}>
               <option value="*">全部分支</option>
               <option value="@head">当前分支</option>
               {refs.map(({ id, name }) => (
@@ -284,7 +300,7 @@ export function CommitGraph({ root, source, returnLabel, load, onClose }: { root
                 </tbody>
               </table>
               {data.more && limit < 1000 ? (
-                <Button variant="ghost" onClick={() => setLimit((value) => value + 100)}>
+                <Button variant="ghost" onClick={() => change({ limit: limit + 100 })}>
                   加载更多
                 </Button>
               ) : null}
@@ -292,7 +308,7 @@ export function CommitGraph({ root, source, returnLabel, load, onClose }: { root
               {!rows.length ? <p>当前范围没有提交。</p> : null}
             </div>
             <aside className="hu-graph-details" aria-label="所选提交详情">
-              {selected ? <CommitDetails key={selected} id={selected} load={load} onParent={select} /> : null}
+              {selected ? <CommitDetails key={selected} id={selected} load={load} selected={file?.commit === selected ? file.path : undefined} onSelect={(path) => change({ file: { commit: selected, path } })} onParent={select} /> : null}
             </aside>
           </div>
         ) : null}
