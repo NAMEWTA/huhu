@@ -239,7 +239,8 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
   await focus("right");
   expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
-  expect(terminalTab.textContent).toBe("左终端 · 2 栏");
+  expect(terminalTab.lastElementChild?.textContent).toBe("左终端 · 2 栏");
+  expect(terminalTab.querySelector('[data-testid="session-waiting"]')?.textContent).toBe("需要处理");
   expect(terminalTab.getAttribute("title")).toBe("左终端 · 2 栏 · 右终端 · t2 · 需要你操作");
   expect(terminalTab.querySelector("[data-provider-icon]")?.getAttribute("data-provider-icon")).toBe("shell");
   expect(pane("right").textContent).toContain("需要处理");
@@ -1112,6 +1113,33 @@ test("接回的终端中断后，只在工作台底栏播报一次", async () =>
   const notices = [...outer.querySelectorAll('[role="status"]')].filter(({ textContent }) => textContent === message);
   expect(notices).toHaveLength(1);
   expect(notices[0]).toBe(footerStatus);
+});
+
+test("本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开", async () => {
+  const first = { id: "one", spaceId: space.id, name: "第一终端", provider: "shell", terminalId: "t1", state: "running" };
+  const second = { ...first, id: "two", name: "第二终端", terminalId: "t2" };
+  const tabs = [first, second].map(({ id }) => ({ id, pane: { kind: "leaf", id: `pane-${id}`, sessionId: id } }));
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs } });
+  fake.data.set("homecli.sessions.list", [first, second]);
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  await render();
+  const tab = (name: string) => outer.querySelector<HTMLButtonElement>(`[data-testid="workspace-tab"][aria-label="${name}"]`)!;
+  expect(tab(first.name).querySelector(".homecli-session-status")?.textContent).toBe("运行中");
+  const firstPane = outer.querySelector('[data-pane-id="pane-one"]')!;
+  expect(firstPane.querySelector('[data-testid="homecli-pty"]')).not.toBeNull();
+
+  fake.data.set("homecli.sessions.list", [{ ...first, state: "exited", exitCode: 7, waiting: { active: true, kind: "permission", msg: null } }, second]);
+  await render();
+  expect(tab(first.name).querySelector(".homecli-session-status")?.textContent).toBe("已结束");
+  expect(tab(first.name).title).toContain("已结束");
+  expect(tab(first.name).querySelector('[data-testid="session-waiting"]')).toBeNull();
+  expect(firstPane.textContent).toContain("这个会话已经结束（退出码 7）");
+  expect(firstPane.querySelector('[data-testid="homecli-pty"]')).toBeNull();
+
+  expect(tab(second.name).querySelector(".homecli-session-status")?.textContent).toBe("运行中");
+  await click(tab(second.name));
+  expect(outer.querySelector('[data-pane-id="pane-two"] [data-testid="homecli-pty"]')).not.toBeNull();
 });
 
 test.each(["full", "reduced"] as const)("切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（%s）", async (motion) => {

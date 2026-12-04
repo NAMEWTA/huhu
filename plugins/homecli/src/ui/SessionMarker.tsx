@@ -1,6 +1,6 @@
 import { activityLabels, type Activity } from "../shared/workbench-agents.js";
 
-export function SessionMarker({ activity, text = false, decorative = false, label = activityLabels[activity] }: { activity: Activity; text?: boolean; decorative?: boolean; label?: string | undefined }) {
+export function SessionMarker({ activity, text = false, decorative = false, label = activityLabels[activity], testId }: { activity: Activity; text?: boolean; decorative?: boolean; label?: string | undefined; testId?: string | undefined }) {
   const icon = <span className="homecli-session-marker" data-state={activity} aria-hidden="true" />;
   if (decorative) return icon;
   if (!text)
@@ -10,7 +10,7 @@ export function SessionMarker({ activity, text = false, decorative = false, labe
       </span>
     );
   return (
-    <span className="homecli-session-status">
+    <span className="homecli-session-status" data-testid={testId}>
       {icon}
       {label}
     </span>

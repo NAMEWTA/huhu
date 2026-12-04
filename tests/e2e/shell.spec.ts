@@ -2972,11 +2972,16 @@ test("homecli：shell 里 exit 之后，会话标记为已结束（带退出码�
       await page.getByRole("button", { name: "homecli" }).first().click();
       await expect(page.getByTestId("workspace-tab").filter({ hasText: "已结束" })).toHaveCount(1, { timeout: 2000 });
     }).toPass({ timeout: 20_000, intervals: [2500] });
-    await page.getByTestId("workspace-tab").filter({ hasText: "已结束" }).click();
+    const ended = page.getByTestId("workspace-tab").filter({ hasText: "已结束" });
+    const endedStatus = ended.getByText("已结束", { exact: true });
+    await expect(endedStatus).toBeVisible();
+    await expect(endedStatus).toHaveCSS("white-space", "nowrap");
+    await ended.click();
     await expect(page.getByText("这个会话已经结束（退出码 7）")).toBeVisible();
     await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveCount(0);
     const remaining = page.getByTestId("workspace-tab").filter({ hasText: "运行中" });
     await expect(remaining).toHaveCount(1);
+    await expect(remaining.getByText("运行中", { exact: true })).toBeVisible();
     await remaining.click();
     await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
   } finally {

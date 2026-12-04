@@ -51,6 +51,7 @@
   }
   .homecli-tabs .hu-tabstrip-item {
     min-inline-size: 0;
+    max-inline-size: min(16rem, 100%);
     block-size: auto;
     min-block-size: 30px;
     border: 1px solid transparent;
@@ -67,6 +68,9 @@
   }
   .homecli-tabs [role="tab"] > :is(.homecli-icon, .homecli-icon-fallback) {
     flex: none;
+  }
+  .homecli-tabs [role="tab"] > .homecli-session-status {
+    order: 1;
   }
   .homecli-tabs [role="tab"] > span:last-child {
     min-inline-size: 0;

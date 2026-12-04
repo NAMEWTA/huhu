@@ -1059,14 +1059,22 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const selected = entry.id === tab?.id ? currentLeaf : (leavesInTab.find(({ id }) => id === focusByTab.current.get(entry.id)?.leaf) ?? first);
     const firstSession = list.find(({ id }) => id === first?.sessionId);
     const session = list.find(({ id }) => id === selected?.sessionId);
+    const status = session && sessionStatus(session);
+    const waiting = session?.state === "running" && session.waiting?.active;
     const label = workspaceTabLabel(entry.pane, (id) => list.find((item) => item.id === id)?.name ?? "原会话");
     return {
       id: entry.id,
       label,
-      ...(firstSession && { icon: <AgentIcon id={firstSession.provider} size={14} name={firstSession.name} /> }),
-      ...(session && {
-        title: [label, firstSession?.id !== session.id ? session.name : null, session.terminalId ?? "待核对", session.waiting?.active ? t.needsYou : sessionStatus(session).label].filter(Boolean).join(" · "),
-      }),
+      icon: (
+        <>
+          {firstSession && <AgentIcon id={firstSession.provider} size={14} name={firstSession.name} />}
+          {status && <SessionMarker {...status} text testId={waiting ? "session-waiting" : undefined} />}
+        </>
+      ),
+      ...(session &&
+        status && {
+          title: [label, firstSession?.id !== session.id ? session.name : null, session.terminalId ?? "待核对", waiting ? t.needsYou : status.label].filter(Boolean).join(" · "),
+        }),
     };
   }
 
