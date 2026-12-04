@@ -1,9 +1,11 @@
-import { Loader2, Search, X, type LucideIcon } from "lucide-react";
+import { Inbox, Loader2, Search, X, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode, Ref } from "react";
 
+type ControlSize = "standard" | "compact" | "micro";
+
 /** Native select semantics, shared workbench styling for the control and its picker. */
-export function Select({ className = "", ...props }: ComponentProps<"select">) {
-  return <select {...props} className={`hu-select ${className}`.trimEnd()} />;
+export function Select({ className = "", controlSize, ...props }: ComponentProps<"select"> & { controlSize?: ControlSize }) {
+  return <select {...props} className={`hu-select ${className}`.trimEnd()} data-control-size={controlSize} />;
 }
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -13,22 +15,29 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   loading?: boolean;
   icon?: LucideIcon;
+  controlSize?: ControlSize;
 }
 
 /** loading 期间禁止重复触发。 */
-export function Button({ variant = "secondary", loading = false, icon: Icon, disabled, onClick, className = "", children, ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", loading = false, icon, controlSize, disabled, onClick, className = "", children, ...rest }: ButtonProps) {
+  const Icon = loading ? Loader2 : icon;
   return (
     <button
       type="button"
       {...rest}
       className={`hu-btn${variant === "secondary" ? "" : ` hu-btn-${variant}`} ${className}`.trim()}
+      data-control-size={controlSize}
       disabled={disabled || loading}
-      aria-busy={loading || undefined}
-      onClick={(e) => {
-        if (!loading) onClick?.(e);
+      aria-busy={loading || rest["aria-busy"]}
+      onClick={(event) => {
+        if (rest["aria-disabled"] === true || rest["aria-disabled"] === "true") {
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
       }}
     >
-      {loading ? <Loader2 size={14} className="hu-spin" aria-hidden /> : Icon ? <Icon size={14} aria-hidden /> : null}
+      {Icon ? <Icon className={loading ? "hu-control-icon hu-spin" : "hu-control-icon"} aria-hidden /> : null}
       {children}
     </button>
   );
@@ -39,14 +48,30 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   icon: LucideIcon;
   /** 无障碍名称，同时作为悬停提示。 */
   label: string;
+  controlSize?: ControlSize;
+  /** Explicit glyph size for app-specific symbols such as the 12px tab close. */
   size?: number;
 }
 
-/** 图标按钮（原型 .icon-btn，32×32）：只有图标，所以必须给 label。 */
-export function IconButton({ icon: Icon, label, size = 16, className = "", ...rest }: IconButtonProps) {
+/** 图标按钮的可操作名称独立于 glyph 和反馈状态。 */
+export function IconButton({ icon: Icon, label, size, controlSize, className = "", onClick, ...rest }: IconButtonProps) {
   return (
-    <button type="button" {...rest} className={`hu-icon-btn ${className}`.trim()} aria-label={label} title={label}>
-      <Icon size={size} aria-hidden />
+    <button
+      type="button"
+      {...rest}
+      className={`hu-icon-btn ${className}`.trim()}
+      data-control-size={controlSize}
+      aria-label={label}
+      title={rest.title ?? label}
+      onClick={(event) => {
+        if (rest["aria-disabled"] === true || rest["aria-disabled"] === "true") {
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
+      }}
+    >
+      <Icon {...(size === undefined ? { className: "hu-control-icon" } : { size })} aria-hidden />
     </button>
   );
 }
@@ -91,11 +116,11 @@ export function Banner({ tone = "warning", children, action, "data-testid": test
   );
 }
 
-export function EmptyState({ title, hint, action, icon: Icon = Search }: { title: string; hint?: string | undefined; action?: ReactNode; icon?: LucideIcon }) {
+export function EmptyState({ title, hint, action, icon: Icon = Inbox, variant = "compact" }: { title: string; hint?: string | undefined; action?: ReactNode; icon?: LucideIcon; variant?: "compact" | "page" }) {
   return (
-    <div className="hu-empty-state">
+    <div className="hu-empty-state" data-variant={variant}>
       <div className="hu-empty-icon">
-        <Icon size={26} aria-hidden />
+        <Icon size={variant === "page" ? 30 : 22} aria-hidden />
       </div>
       <h3>{title}</h3>
       {hint ? <p>{hint}</p> : null}
@@ -126,6 +151,7 @@ export function SearchBox({
   placeholder = "搜索…",
   label = placeholder,
   className = "",
+  controlSize,
   inputRef,
   maxLength,
   "data-testid": testId,
@@ -135,17 +161,25 @@ export function SearchBox({
   placeholder?: string;
   label?: string;
   className?: string;
+  controlSize?: ControlSize;
   inputRef?: ComponentProps<"input">["ref"];
   maxLength?: number;
   "data-testid"?: string;
 }) {
   return (
-    <div className={`hu-search-box ${className}`.trim()}>
-      <Search size={15} aria-hidden />
+    <div className={`hu-search-box ${className}`.trim()} data-control-size={controlSize}>
+      <Search className="hu-control-icon" aria-hidden />
       <input ref={inputRef} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} data-testid={testId} />
       {value ? (
-        <button type="button" aria-label="清空搜索" onClick={() => onChange("")}>
-          <X size={13} aria-hidden />
+        <button
+          type="button"
+          aria-label="清空搜索"
+          onClick={(event) => {
+            event.currentTarget.parentElement?.querySelector("input")?.focus();
+            onChange("");
+          }}
+        >
+          <X size={12} aria-hidden />
         </button>
       ) : null}
     </div>

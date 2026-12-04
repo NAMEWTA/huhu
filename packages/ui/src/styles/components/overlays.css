@@ -422,3 +422,11 @@ dialog.hu-modal[data-closing] {
     opacity: 0;
   }
 }
+.hu-tooltip[data-state] {
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+/* The input focus ring follows the outer border of the search box. */
+.hu-search-box:has(> input:focus-visible) {
+  outline-offset: -2px;
+}

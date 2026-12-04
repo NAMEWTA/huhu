@@ -46,7 +46,7 @@ function restoreFocus(dialog: HTMLDialogElement, explicit: HTMLElement | null | 
 
 /**
  * 模态对话框（原型 .modal 结构）：基于原生 <dialog>，焦点陷阱、Esc、背景惰性由浏览器提供。
- * 居中微缩放淡入（scale .96 + opacity .5 → 1，进入时长），退出为 scale .98 + opacity .1（离开时长）后才 close()；
+ * 200ms 居中淡入淡出，缩放在 .98 和 1 之间；退出播放完才 close()。
  * 遮罩同步淡入淡出。减少动效（含播放途中翻转）直达终态。需要退出动画的调用方让 Dialog 保持挂载并切换 open。
  */
 export function Dialog({
@@ -123,11 +123,11 @@ export function Dialog({
       setPresent(true);
       play(
         [
-          { opacity: 0.5, transform: "scale(0.96)" },
+          { opacity: 0, transform: "scale(0.98)" },
           { opacity: 1, transform: "none" },
         ],
         [{ opacity: 0 }, { opacity: 1 }],
-        { duration: MOTION_TOKENS.enter, easing: MOTION_TOKENS.easeOut },
+        { duration: MOTION_TOKENS.peer, easing: MOTION_TOKENS.easeOut },
       );
       return;
     }
@@ -161,10 +161,10 @@ export function Dialog({
     const exit = play(
       [
         { opacity: 1, transform: "none" },
-        { opacity: 0.1, transform: "scale(0.98)" },
+        { opacity: 0, transform: "scale(0.98)" },
       ],
       [{ opacity: 1 }, { opacity: 0 }],
-      { duration: MOTION_TOKENS.exit, easing: MOTION_TOKENS.easeInOut, fill: "forwards" },
+      { duration: MOTION_TOKENS.peer, easing: MOTION_TOKENS.easeInOut, fill: "forwards" },
     );
     if (exit.length > 0) void Promise.allSettled(exit.map((animation) => animation.finished)).then(finish);
     else finish();
@@ -264,7 +264,11 @@ export function Dialog({
           ) : null}
           {children}
         </div>
-        {actions ? <div className="hu-modal-footer">{actions}</div> : null}
+        {actions ? (
+          <div className="hu-modal-footer" data-control-toolbar="">
+            {actions}
+          </div>
+        ) : null}
       </NativeDialogActive.Provider>
     </dialog>
   );
