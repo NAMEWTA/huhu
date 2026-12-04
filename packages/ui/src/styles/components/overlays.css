@@ -13,7 +13,6 @@
   max-height: calc(100dvh - 56px);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 14px;
   box-shadow: var(--shadow-dialog);
   overflow: auto;
 }
@@ -54,7 +53,8 @@
   gap: 8px;
   border-top: 1px solid var(--line);
   background: var(--sidebar);
-  border-radius: 0 0 14px 14px;
+  --modal-inner-radius: max(0px, calc(var(--radius-popover) - 1px));
+  border-radius: 0 0 var(--modal-inner-radius) var(--modal-inner-radius);
 }
 .toast {
   display: flex;
@@ -166,7 +166,7 @@
 }
 .hu-modal {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-popover);
   box-shadow: var(--shadow-dialog);
   background: var(--panel);
   max-width: calc(100vw - 32px);
@@ -252,7 +252,6 @@ dialog.hu-modal[open]:is(.hu-modal-compact, :has(> .hu-modal-body > .hu-form-col
   max-width: calc(100vw - 28px);
   max-height: min(86dvh, 760px);
   border-color: var(--line-strong);
-  border-radius: var(--radius-popover);
   background: var(--elevated);
 }
 .hu-modal-compact > .hu-modal-head {
