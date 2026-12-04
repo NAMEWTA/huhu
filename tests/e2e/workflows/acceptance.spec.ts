@@ -2,12 +2,13 @@ import { calendarTrigger, dateSegment, fillDate } from "../helpers/date-fields.j
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { TaskDto } from "../../../packages/contracts/src/index.js";
 import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import { openApp, rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
+import { candidateHostHc } from "../helpers/candidate-package.js";
 import { openAgentHistory } from "../helpers/homecli-tools.js";
 import type { PendingCapture } from "../helpers/inbox-task.js";
 import { withTaskCodex } from "../helpers/task-codex.js";
@@ -364,9 +365,15 @@ test("ACC-KN-09 阅读模式：<script> 与 javascript: 链接不会执行，也
 });
 
 test("ACC-AG-11 本机没有任何受支持 CLI：新建会话默认选中 Shell，未安装的智能体不可启动", async () => {
-  const home = mkdtempSync(path.join(tmpdir(), "huhu-nohome-")); // 检测会回退到各 CLI 的默认安装目录（~/.local/bin 等）：用空的 HOME 才算“本机没有”
-  // Windows 上把 USERPROFILE 指到空目录会让 Electron 起不来；那里 PATH 指向不存在的目录就足够（CI 机器上没有这些 CLI）
-  const { page, close } = await openApp(process.platform === "win32" ? { PATH: "/nonexistent-huhu-bin" } : { PATH: "/nonexistent-huhu-bin", HOME: home, USERPROFILE: home });
+  const core = await candidateHostHc();
+  if (!core) throw new Error("验收 Shell 回退需要宿主 Herdr Core，请配置 HUHU_HOMECLI_HC_BIN");
+  using home = mkdtempDisposableSync(path.join(tmpdir(), "huhu-nohome-"));
+  // Keep the runtime available while hiding agent CLIs. Electron still needs the system profile on Windows.
+  const { page, close } = await openApp({
+    HUHU_HOMECLI_HC_BIN: core,
+    PATH: path.join(home.path, "bin"),
+    ...(process.platform !== "win32" && { HOME: home.path, USERPROFILE: home.path }),
+  });
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();

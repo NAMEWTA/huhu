@@ -335,9 +335,9 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
 
 test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知抽屉保留原终端", async () => {
   const server = await startFakeSsh({ password: "pw" });
-  const { app, page, close } = await openApp();
+  const { page, close } = await openApp();
   try {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(830, 740));
+    await page.setViewportSize({ width: 819, height: 740 });
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const { hostId } = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {
       name: "动效回环",
@@ -348,7 +348,8 @@ test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知抽屉保�
       expectedRevision: null,
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
-    await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
+    await page.getByTestId("workbench-nav-button").click();
+    await page.getByTestId("workbench-drawer").getByTestId("drawer-module-ssh").click();
     const ssh = page.getByTestId("ssh-module");
     const directoryButton = ssh.getByRole("button", { name: "主机目录", exact: true });
     await directoryButton.click();
