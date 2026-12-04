@@ -6,6 +6,35 @@
     scrollbar-gutter: stable;
   }
 
+  .shell-home-welcome {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-4);
+    margin-block-end: var(--space-4);
+    padding: var(--space-4);
+  }
+
+  .shell-home-welcome > .shell-home-welcome-mark {
+    inline-size: 40px;
+    block-size: 40px;
+  }
+
+  .shell-home-welcome h2 {
+    font-size: var(--fs-section);
+    margin: 0;
+  }
+
+  .shell-home-welcome p {
+    margin: var(--space-1) 0 0;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .shell-home-welcome .hu-btn {
+    margin-block-start: var(--space-3);
+  }
+
   .hu-dashboard {
     container-type: inline-size;
   }

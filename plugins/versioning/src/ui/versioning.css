@@ -266,12 +266,6 @@
     border-top: 1px solid var(--line);
     margin: 0;
   }
-  .version-empty {
-    font-size: 12px;
-    color: var(--muted);
-    padding: 20px 8px;
-    line-height: 1.8;
-  }
   .version-diff-labels {
     display: flex;
     justify-content: space-around;

@@ -1,4 +1,4 @@
-import { Badge, Button, DataTable, EmptyState, IconButton, PageHead, SearchBox } from "@huhu/ui";
+import { Badge, Button, DataTable, Dialog, EmptyState, IconButton, PageHead, SearchBox } from "@huhu/ui";
 import { AlertTriangle, Bell, CheckCircle2, ChevronRight, Download, HeartPulse, RefreshCw, ShieldCheck, Square, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
@@ -50,6 +50,7 @@ const DEFAULT_ACTION: Record<string, { label: string; target: string; section?: 
 };
 const UNCHECKED = ["插件", "文件", "索引", "文件监听", "Herdr Core", "保险箱"];
 const STATE_TEXT = { ok: "正常", warning: "需留意", error: "需处理" } as const;
+const EVENT_STATE = { error: "故障", success: "成功", neutral: "记录" } as const;
 
 /** 健康中心（原型 Health）：系统状态（诊断）/ 事件日志 / 通知中心。 */
 export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & { ui: StoreApi<UiState>; onOpenNotification?: OpenNotification }) {
@@ -60,6 +61,9 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
   const [state, setState] = useState<"idle" | "running" | "done" | "cancelled" | "failed">("idle");
   const [confirmAction, setConfirmAction] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [eventDetail, setEventDetail] = useState<EventRow | null>(null);
+  const [eventOpen, setEventOpen] = useState(false);
+  const eventSearch = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const token = useRef(0);
   const running = state === "running";
@@ -141,10 +145,10 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
           description="理解系统当前的状态，并从问题现场直接恢复。"
           actions={
             <>
-              <Button icon={Download} data-testid="health-export" onClick={() => void exportDiagnostics()}>
+              <Button icon={Download} controlSize="compact" data-testid="health-export" onClick={() => void exportDiagnostics()}>
                 导出诊断
               </Button>
-              <Button variant="primary" icon={running ? Square : RefreshCw} onClick={runDiagnostics} data-testid="health-run">
+              <Button variant="primary" icon={running ? Square : RefreshCw} controlSize="compact" onClick={runDiagnostics} data-testid="health-run">
                 {running ? "取消检查" : result || state === "cancelled" ? tHome.health.run : "运行诊断"}
               </Button>
             </>
@@ -182,7 +186,7 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                     >
                       查看
                     </Button>
-                    <IconButton icon={Trash2} label="删除通知" onClick={() => void call("notifications.delete", { ids: [n.id] }).then(() => refresh("notifications.list"))} />
+                    <IconButton icon={Trash2} size={16} label="删除通知" onClick={() => void call("notifications.delete", { ids: [n.id] }).then(() => refresh("notifications.list"))} />
                   </div>
                 ))
               ) : (
@@ -191,13 +195,61 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
             </section>
           ) : section === "logs" ? (
             <>
-              <SearchBox value={query} onChange={setQuery} placeholder="搜索事件内容或来源…" />
+              <div data-control-toolbar="">
+                <SearchBox inputRef={eventSearch} value={query} onChange={setQuery} placeholder="搜索事件内容或来源…" />
+              </div>
               <section className="hu-panel-frame shell-system-section">
                 <DataTable
                   label="事件日志"
-                  rows={events.data?.events ?? []}
+                  rows={events.isError ? [] : (events.data?.events ?? [])}
+                  loading={events.isPending}
                   rowKey={(e) => String(e.id)}
                   rowTestId="event-row"
+                  empty={
+                    events.isError ? (
+                      <div role="alert">
+                        <EmptyState
+                          title="无法读取事件日志"
+                          action={
+                            <Button controlSize="compact" onClick={() => void events.refetch()}>
+                              重试读取
+                            </Button>
+                          }
+                        />
+                      </div>
+                    ) : (
+                      <EmptyState
+                        title={query ? "没有匹配的事件" : "还没有事件记录"}
+                        action={
+                          query ? (
+                            <Button
+                              variant="ghost"
+                              controlSize="compact"
+                              onClick={() => {
+                                setQuery("");
+                                eventSearch.current?.focus();
+                              }}
+                            >
+                              清除筛选
+                            </Button>
+                          ) : null
+                        }
+                      />
+                    )
+                  }
+                  rowActionsWidth={104}
+                  rowActions={(event) => (
+                    <Button
+                      variant="ghost"
+                      controlSize="compact"
+                      onClick={() => {
+                        setEventDetail(event);
+                        setEventOpen(true);
+                      }}
+                    >
+                      查看详情
+                    </Button>
+                  )}
                   columns={[
                     { id: "time", header: "时间", width: 170, className: "mono", cell: (e) => fmt(e.time) },
                     { id: "module", header: "来源", width: 140, cell: (e) => e.module },
@@ -206,12 +258,21 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                       id: "tone",
                       header: "状态",
                       width: 90,
-                      cell: (e) => <Badge tone={e.tone === "error" ? "danger" : e.tone === "success" ? "success" : "neutral"}>{e.tone === "error" ? "故障" : e.tone === "success" ? "成功" : "记录"}</Badge>,
+                      cell: (e) => <Badge tone={e.tone === "error" ? "danger" : e.tone}>{EVENT_STATE[e.tone]}</Badge>,
                     },
                   ]}
                 />
-                {(events.data?.events ?? []).length === 0 ? <EmptyState title="还没有事件记录" /> : null}
               </section>
+              <Dialog open={eventOpen} title="事件详情" onClose={() => setEventOpen(false)} onClosed={() => setEventDetail(null)} actions={<Button onClick={() => setEventOpen(false)}>完成</Button>}>
+                {eventDetail ? (
+                  <div className="hu-stack">
+                    <p>{eventDetail.message}</p>
+                    <p>
+                      {eventDetail.module} · <time dateTime={eventDetail.time}>{fmt(eventDetail.time)}</time> · {EVENT_STATE[eventDetail.tone]}
+                    </p>
+                  </div>
+                ) : null}
+              </Dialog>
             </>
           ) : (
             <>
@@ -221,9 +282,21 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                 </div>
                 <div>
                   <h1 data-testid="health-overall">{running ? "正在检查Vault…" : state === "cancelled" ? "已取消" : state === "failed" ? "诊断没有运行成功" : overall ? tHome.health.overall[overall] : "尚未检查"}</h1>
-                  <p>{state === "done" ? "检查已完成。" : state === "cancelled" ? "检查已取消，之前的结果不再有效。" : "还没有运行过诊断；运行后这里显示每一项的真实状态。"}</p>
+                  <p role="status">
+                    {state === "done"
+                      ? "检查已完成。"
+                      : state === "cancelled"
+                        ? "检查已取消，之前的结果不再有效。"
+                        : state === "failed"
+                          ? "请重试运行诊断。"
+                          : running
+                            ? "正在读取诊断结果…"
+                            : "还没有运行过诊断，运行后这里显示每一项的状态。"}
+                  </p>
                 </div>
-                <Badge tone={running ? "warning" : overall === "error" ? "danger" : overall === "warning" ? "warning" : overall ? "success" : "neutral"}>{running ? "检查中" : overall ? "LOCAL READY" : "未检查"}</Badge>
+                <Badge tone={running ? "warning" : overall ? STATE[overall] : state === "failed" ? "danger" : "neutral"}>
+                  {running ? "检查中" : overall ? STATE_TEXT[overall] : state === "failed" ? "检查失败" : state === "cancelled" ? "已取消" : "未检查"}
+                </Badge>
               </div>
               <section className="hu-panel-frame shell-system-section">
                 {result === null
@@ -249,7 +322,7 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                     </div>
                     <Badge tone={STATE[c.status]}>{STATE_TEXT[c.status]}</Badge>
                     {(c.action ?? DEFAULT_ACTION[c.id]) ? (
-                      <Button variant="ghost" onClick={() => void runAction((c.action ?? DEFAULT_ACTION[c.id])!)}>
+                      <Button variant="ghost" controlSize="compact" onClick={() => void runAction((c.action ?? DEFAULT_ACTION[c.id])!)}>
                         {(c.action ?? DEFAULT_ACTION[c.id])?.capability && confirmAction === (c.action ?? DEFAULT_ACTION[c.id])?.capability ? "确认（会中断运行中的终端）" : (c.action ?? DEFAULT_ACTION[c.id])?.label}{" "}
                         <ChevronRight size={14} aria-hidden />
                       </Button>

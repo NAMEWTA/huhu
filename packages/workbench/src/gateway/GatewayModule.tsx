@@ -1,12 +1,13 @@
 import { McpLocalPortSchema, type CapabilityCatalogEntry, type GatewayMcpStatus, type McpEntryKind, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Badge, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead, Segmented } from "@huhu/ui";
-import { Activity, Blocks, Code2, Command, Copy, Database, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
+import { Badge, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead, Segmented } from "@huhu/ui";
+import { Activity, Blocks, Code2, Command, Database, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ModuleProps } from "../contributions.js";
 import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { tGateway as g } from "../i18n/zh-CN.js";
+import { host } from "../settings/host.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
 import { CliSection } from "./CliSection.js";
 import { SshHostGrants } from "./SshHostGrants.js";
@@ -79,7 +80,6 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
   const [invalidPort, setInvalidPort] = useState(false);
   const portId = useId();
   const portInput = useRef<HTMLInputElement>(null);
-  const [copied, setCopied] = useState<"ok" | "failed" | null>(null);
   async function configurePort(): Promise<void> {
     if (!mcp) return;
     const port = McpLocalPortSchema.safeParse(Number(portDraft));
@@ -93,16 +93,11 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
     if (status) setConfigOpen(false);
   }
   async function copyClientConfig() {
-    if (!mcp?.enabled || !mcp.url) return;
+    if (!mcp?.enabled || !mcp.url) return false;
     const cfg = { mcpServers: { huhu: { url: mcp.url, headers: { Authorization: "Bearer <在“服务端”里创建的令牌>" } } } };
     const text = JSON.stringify(cfg, null, 2);
-    const host = (window as unknown as { huhuHost?: { copyText?(v: string): Promise<void> } }).huhuHost;
-    try {
-      await (host?.copyText ? host.copyText(text) : navigator.clipboard.writeText(text));
-      setCopied("ok");
-    } catch {
-      setCopied("failed");
-    }
+    const desktop = host();
+    await (desktop?.copyText ? desktop.copyText(text) : navigator.clipboard.writeText(text));
   }
   const all = caps.data ?? [];
   const open = all.filter((c) => c.exposed).length;
@@ -427,7 +422,7 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                             重启 Engine 后将使用端口 {mcp.configuredPort}。
                           </p>
                         )}
-                        <div className="shell-gateway-meta">
+                        <div className="shell-gateway-meta" data-control-toolbar="">
                           <button
                             type="button"
                             data-testid="gateway-mcp-config"
@@ -441,18 +436,21 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                           >
                             <Settings size={14} aria-hidden /> 配置本机端点
                           </button>
-                          <button type="button" data-testid="gateway-mcp-copy" disabled={!mcp?.enabled || !mcp.url} onClick={() => void copyClientConfig()}>
-                            <Copy size={14} aria-hidden /> 复制客户端配置
-                          </button>
+                          <div data-testid="gateway-mcp-copy">
+                            <CopyFeedbackButton
+                              key={mcp?.enabled ? mcp.url : undefined}
+                              label="复制客户端配置"
+                              text="复制客户端配置"
+                              disabled={!mcp?.enabled || !mcp.url}
+                              onCopy={copyClientConfig}
+                              successMessage="客户端配置已复制"
+                              errorMessage="复制失败：剪贴板不可用"
+                            />
+                          </div>
                           <button type="button" onClick={() => ui.getState().openModule("plugins")}>
                             <Blocks size={14} aria-hidden /> 管理所属插件
                           </button>
                         </div>
-                        {copied ? (
-                          <p role="status" className="small muted">
-                            {copied === "ok" ? "客户端配置已复制" : "复制失败：剪贴板不可用"}
-                          </p>
-                        ) : null}
                       </section>
                       <Dialog
                         open={configOpen}
