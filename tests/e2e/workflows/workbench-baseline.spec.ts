@@ -130,18 +130,33 @@ async function expectNarrowForm(dialog: Locator, name: string) {
     .toEqual({ narrow: true, stacked: true });
 }
 
+async function openWorkbenchModule(page: Page, name: string) {
+  const rail = page.getByRole("navigation", { name: "功能图标栏" });
+  if (await rail.isVisible()) {
+    await rail.getByRole("button", { name, exact: true }).click();
+    return;
+  }
+  const drawer = page.getByTestId("workbench-drawer");
+  await page.getByTestId("workbench-nav-button").click();
+  await drawer.getByRole("button", { name, exact: true }).click();
+  await expect(drawer).toHaveCount(0);
+}
+
 async function openSettingsPage(page: Page, section: string) {
-  const settings = page.locator('[data-region="rail"]').getByRole("button", { name: "设置", exact: true });
-  if ((await settings.getAttribute("aria-current")) !== "page") await settings.click();
-  await expect(settings).toHaveAttribute("aria-current", "page");
+  const current = page.getByTestId("workbench-tabs").getByRole("tab", { name: "设置", exact: true, selected: true });
+  if (!(await current.isVisible())) await openWorkbenchModule(page, "设置");
+  await expect(current).toBeVisible();
+  const trigger = page.getByTestId("section-nav-button");
+  if ((await trigger.getAttribute("aria-haspopup")) === "dialog") {
+    await trigger.click();
+    const drawer = page.getByTestId("section-nav-drawer");
+    await drawer.getByTestId(`settings-nav-${section}`).click();
+    await expect(drawer).toHaveCount(0);
+    return;
+  }
   const sidebar = page.locator('[data-region="sidebar"]');
   if (!(await sidebar.isVisible())) await page.getByRole("button", { name: "展开导航", exact: true }).click();
   await sidebar.getByTestId(`settings-nav-${section}`).click();
-}
-
-async function collapseSettingsNavigation(page: Page) {
-  await page.getByRole("button", { name: "收起导航", exact: true }).click();
-  await expect(page.locator('[data-region="sidebar"]')).toBeHidden();
 }
 
 test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info) => {
@@ -150,11 +165,10 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
     info,
     async (page, name, vault) => {
       const file = path.join(vault, noteName);
-      await page.getByRole("button", { name: "设置", exact: true }).first().click();
-      await page.getByTestId("settings-nav-editor").click();
+      await openSettingsPage(page, "editor");
       const autosave = page.getByRole("switch", { name: "自动保存" });
       if (await autosave.isChecked()) await autosave.click();
-      await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+      await openWorkbenchModule(page, "知识库");
       await page.getByTestId("notes-section-all").click();
       await treeItem(page, noteName).click();
       const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
@@ -210,7 +224,7 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
 test("U0 快速捕获对话框的 slash 命中与层次", async ({ browserName }, info) => {
   void browserName;
   await runOnHosts(info, async (page, name) => {
-    await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
+    await openWorkbenchModule(page, "收件箱");
     await page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "快速捕获" });
     const editor = dialog.locator(".ProseMirror");
@@ -245,7 +259,7 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     await page.getByRole("tab", { name: "深色" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
 
-    await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
+    await openWorkbenchModule(page, "收件箱");
     const capture = page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true });
     await capture.click();
     const inbox = page.getByRole("dialog", { name: "快速捕获" });
@@ -272,7 +286,7 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
         await call(page, "tasks.folders.create", { parentId: null, name: `UX12 分类${String(index).padStart(2, "0")}` });
       }
     }
-    await page.getByRole("button", { name: "任务", exact: true }).first().click();
+    await openWorkbenchModule(page, "任务");
     const taskNew = page.getByTestId("task-new");
     await taskNew.click();
     const task = page.getByTestId("task-editor");
@@ -362,7 +376,7 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
       document.documentElement.lang = "zh-CN";
     });
 
-    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
+    await openWorkbenchModule(page, "自动化");
     const ruleNew = page.getByTestId("rule-new");
     await ruleNew.click();
     const rule = page.getByTestId("rule-dialog");
@@ -411,7 +425,7 @@ test("UX15 同步表单按容器重排，保存后从原计划继续管理", asy
       await expect(settings).toBeVisible();
       await expect.poll(columns).toBe(2);
       await page.setViewportSize({ width: 480, height: 800 });
-      await collapseSettingsNavigation(page);
+      await expect(page.locator('[data-region="sidebar"]')).toHaveCount(0);
       await expect.poll(columns).toBe(1);
       await settings.getByTestId("sync-remote").fill(remote);
       await settings.getByTestId("sync-branch").fill(branch);
@@ -584,7 +598,7 @@ test("UX17 外观按工作区重排四套主题，窄窗切换并重开保留", 
     await page.setViewportSize({ width: 1200, height: 850 });
     await expect.poll(metrics).toMatchObject({ columns: 2, pageFits: true, lastColumnFillsGrid: true });
     await page.setViewportSize({ width: 490, height: 830 });
-    await collapseSettingsNavigation(page);
+    await expect(page.locator('[data-region="sidebar"]')).toHaveCount(0);
     await expect.poll(metrics).toMatchObject({ columns: 1, pageFits: true });
     const theme = name === "electron" ? "vercel" : "notion";
     const mode = name === "electron" ? "dark" : "light";
@@ -801,7 +815,7 @@ test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢�
     await expect(palette).toBeHidden();
     await expect(opener).toBeFocused();
 
-    await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
+    await openWorkbenchModule(page, "收件箱");
     await page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true }).click();
     const outer = page.getByRole("dialog", { name: "快速捕获" });
     const title = outer.getByRole("textbox", { name: "标题" });
@@ -828,7 +842,7 @@ test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢�
 });
 
 async function showAgent(page: Page) {
-  await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+  await openWorkbenchModule(page, "homecli");
   await expect(page.getByTestId("homecli-module")).toBeVisible();
 }
 

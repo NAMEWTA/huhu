@@ -87,6 +87,26 @@ test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居�
   expect(options()).toEqual(["收件箱", "邮件"]);
 });
 
+test("命令行提供固定图槽和选中项的 Enter 提示，Esc 回到实际入口", async () => {
+  await mount(null);
+  const opener = document.body.appendChild(document.createElement("button"));
+  try {
+    opener.focus();
+    await modK(opener);
+    const rows = [...panel()!.querySelectorAll<HTMLButtonElement>('[role="option"]')];
+    expect(rows.map((row) => row.querySelector(".shell-command-icon")?.getAttribute("aria-hidden"))).toEqual(["true", "true"]);
+    const shortcuts = () => rows.map((row) => row.querySelector("kbd")?.textContent);
+    expect(shortcuts()).toEqual(["Enter", ""]);
+    await key(input(), { key: "ArrowDown" });
+    expect(shortcuts()).toEqual(["", "Enter"]);
+    await key(input(), { key: "Escape" });
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  } finally {
+    opener.remove();
+  }
+});
+
 test("Mod+K 展开、再按收起并把焦点还给放大镜；被模态对话框遮住或在编辑器链接快捷键里时忽略", async () => {
   await mount();
   await modK();
