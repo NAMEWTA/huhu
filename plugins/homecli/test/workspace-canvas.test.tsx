@@ -60,7 +60,8 @@ const input = () => leaf().querySelector("textarea")!;
 const render = (axis: "columns" | "rows", active = "original") => act(() => root.render(<WorkspaceCanvas {...props} pane={split(axis)} active={active} />));
 
 beforeEach(() => {
-  canvasHeight = 340;
+  // 两个 150px 窗格加分隔线需要 306px：画布矮 14px，让下方窗格超出可视区。
+  canvasHeight = 292;
   props.onFocus.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("CSS", { escape: (value: string) => value });
@@ -151,7 +152,7 @@ test("reordering and shrinking keep the focused terminal visible without remount
   await render("rows");
   expect(canvas().scrollTop).toBe(14);
 
-  canvasHeight = 332;
+  canvasHeight = 284;
   await act(() => notifyResize());
   expect(canvas().scrollTop).toBe(22);
   expect(leaf().getBoundingClientRect().bottom).toBe(canvas().getBoundingClientRect().bottom);
