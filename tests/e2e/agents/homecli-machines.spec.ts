@@ -793,7 +793,12 @@ test("hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都�
     await expect(row).toBeFocused();
 
     await page.setViewportSize({ width: 560, height: 620 });
-    await page.keyboard.press("Shift+F10");
+    const navigationToggle = module.getByRole("button", { name: "会话导航", exact: true });
+    const drawer = page.getByTestId("homecli-sidebar-drawer");
+    const narrowRemotes = drawer.getByRole("region", { name: "box", exact: true });
+    const narrowRow = narrowRemotes.getByTestId("homecli-space-item");
+    await navigationToggle.click();
+    await narrowRow.press("Shift+F10");
     await expect(menu).toBeVisible();
     const bounds = await menu.boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -804,26 +809,28 @@ test("hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都�
     await expect(editor.getByLabel("工作目录")).toHaveValue("/srv/app");
     await editor.getByLabel("Space 名称").fill("放弃的修改");
     await editor.getByRole("button", { name: "取消" }).click();
-    await expect(row).toBeFocused();
+    await expect(navigationToggle).toBeFocused();
     await expect(module.locator(".homecli-space-heading")).toContainText("本机");
-    await expect(row).toContainText("同名");
     await expect(localPane).toHaveAttribute("data-pane-id", paneId!);
 
-    await row.press("Shift+F10");
+    await navigationToggle.click();
+    await expect(narrowRow).toContainText("同名");
+    await narrowRow.press("Shift+F10");
     await menu.getByRole("menuitem", { name: "收起全部视图…" }).click();
     const close = page.getByTestId("workspace-hide-all-dialog");
     await expect(close).toContainText("box");
     await expect(close.getByRole("button", { name: "取消" })).toBeFocused();
     await close.getByRole("button", { name: "取消" }).click();
-    await expect(row).toBeFocused();
+    await expect(navigationToggle).toBeFocused();
     await expect(localPane).toHaveAttribute("data-pane-id", paneId!);
 
-    await remotes.getByRole("button", { name: "同名 的 Space 操作" }).click();
+    await navigationToggle.click();
+    await narrowRemotes.getByRole("button", { name: "同名 的 Space 操作" }).click();
     await menu.getByRole("menuitem", { name: "管理机器 box" }).click();
     const management = page.getByRole("dialog", { name: "机器管理" });
     await expect(management.locator('[data-machine-id="host-box"] details')).toHaveAttribute("open", "");
     await page.keyboard.press("Escape");
-    await expect(remotes.getByRole("button", { name: "同名 的 Space 操作" })).toBeFocused();
+    await expect(navigationToggle).toBeFocused();
     await module.locator(".homecli-space-heading").getByRole("button", { name: "同名 的 Space 操作" }).click();
     await menu.getByRole("menuitem", { name: "删除 Space 配置…" }).click();
     await expect(page.getByTestId("space-delete-dialog")).toContainText("本机");
@@ -1342,7 +1349,10 @@ test("hc04 A15 A18 全部会话组合筛选、分组计数、原终端定位与�
     await expect(page.getByTestId("homecli-live-terminal")).toContainText("box/t3");
     await expect.poll(() => core.attached.at(-1)).toBe("box/t3");
 
-    await openAll.click();
+    await page.getByTestId("homecli-module").getByRole("button", { name: "会话导航", exact: true }).click();
+    const drawer = page.getByTestId("homecli-sidebar-drawer");
+    await drawer.getByRole("button", { name: "全部会话", exact: true }).click();
+    await expect(drawer).toBeHidden();
     await toggle.press("Enter");
     await all.getByRole("button", { name: "清除筛选", exact: true }).click();
     await expect(search).toHaveValue("修订");
