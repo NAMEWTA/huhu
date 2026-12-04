@@ -28,32 +28,35 @@ const MODULES = ["工作台", "任务", "知识库", "收件箱", "保险箱", "
 export const SCREENS: Screen[] = [
   ...MODULES.map((m) => ({ id: `m-${m}`, enter: rail(m) })),
   {
-    id: "tasks-list",
+    id: "tasks-next",
     enter: async (p) => {
       await rail("任务")(p);
-      await p.getByTestId("task-views").getByRole("tab", { name: "列表" }).click();
+      await p.getByTestId("task-nav-next").click();
+      await p.waitForTimeout(300);
     },
   },
   {
-    id: "tasks-board",
+    id: "tasks-folder",
     enter: async (p) => {
       await rail("任务")(p);
-      await p.getByTestId("task-views").getByRole("tab", { name: "看板" }).click();
+      await p.getByTestId("task-folder-link").filter({ hasText: "日常" }).first().click();
+      await expect(p.getByTestId("task-row").first()).toBeVisible();
     },
   },
   {
     id: "tasks-calendar",
     enter: async (p) => {
       await rail("任务")(p);
-      await p.getByTestId("task-views").getByRole("tab", { name: "月历" }).click();
+      await p.getByTestId("task-nav-calendar").click();
+      await p.waitForTimeout(300);
     },
   },
   {
     id: "task-detail",
     enter: async (p) => {
       await rail("任务")(p);
-      await p.getByTestId("task-views").getByRole("tab", { name: "列表" }).click();
-      await p.getByTestId("task-row").filter({ hasText: "整理本周计划" }).click();
+      await p.getByTestId("task-folder-link").filter({ hasText: "日常" }).first().click();
+      await p.getByTestId("task-row").filter({ hasText: "整理本周计划" }).first().getByTestId("task-open").click();
       await expect(p.getByTestId("task-detail")).toBeVisible();
     },
     leave: esc,
