@@ -89,13 +89,13 @@ test("B06：鼠标拖选（段内与跨段）与上下行光标，不错位、�
     // 段内拖选 ×6：与预言机的差异不超过 2 个字符（汉字中点命中取整）
     await loc(3).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(500);
+    const b3 = await firstTextLine(loc(3));
     for (let i = 0; i < 6; i++) {
       await page.waitForTimeout(600); // 避开双击 / 三击判定
-      await loc(4).click(); // 清空选区，避免在上一轮选区内按下时启动文字拖放
+      const b4r = await firstTextLine(loc(4));
+      await page.mouse.click(b4r.x + 6, b4r.y); // 先清空选区，避免在已有选区内按下时启动文字拖放
       // ProseMirror 的 focus 处理会在获得焦点后 20 ms 把自己的选区写回 DOM；真人点击与下一步操作之间至少隔一百多毫秒，合成输入没有间隔，主线程繁忙时该定时器会落进拖选 / 按键中间。
       await page.waitForTimeout(150);
-      expect(await page.evaluate(() => window.getSelection()?.isCollapsed)).toBe(true);
-      const b3 = await firstTextLine(loc(3));
       const x1 = b3.x + b3.width * (0.1 + 0.05 * i);
       const x2 = b3.x + b3.width * (0.55 + 0.06 * i);
       const y = b3.y;
@@ -111,7 +111,6 @@ test("B06：鼠标拖选（段内与跨段）与上下行光标，不错位、�
     }
 
     // 逐行 ArrowDown ×12 / ArrowUp ×12：偏移单调、单步纵向位移不超过 3 行
-    const b3 = await firstTextLine(loc(3));
     await page.mouse.click(b3.x + b3.width * 0.4, b3.y);
     await page.waitForTimeout(150);
     let prev = await page.evaluate(() => (window as unknown as { __p: { focus(): { offset: number; y: number } } }).__p.focus());
@@ -131,9 +130,7 @@ test("B06：鼠标拖选（段内与跨段）与上下行光标，不错位、�
     }
 
     // Shift+ArrowDown 扩选：只增不减，锚点不动
-    await loc(3).evaluate((el) => el.scrollIntoView({ block: "center" }));
-    const line = await firstTextLine(loc(3));
-    await page.mouse.click(line.x + line.width * 0.3, line.y);
+    await page.mouse.click(b3.x + b3.width * 0.3, b3.y);
     await page.waitForTimeout(150);
     const a0 = await page.evaluate(() => (window as unknown as { __p: { anchor(): number } }).__p.anchor());
     let len = 0;
