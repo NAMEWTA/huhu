@@ -113,16 +113,15 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
     try {
       writeFileSync(path.join(vault, `${other}.md`), "# 另一篇笔记\n");
       writeFileSync(path.join(vault, `${name}.md`), "# 中文标题\n\n用于验收的笔记正文。\n");
-      const size = await app.evaluate(({ BrowserWindow }, w) => {
-        const win = BrowserWindow.getAllWindows()[0]!;
+      await gotoNotes(page);
+      const window = await app.browserWindow(page);
+      await window.evaluate((win, w) => {
         // 允许 Electron 按矩阵请求的窗口宽度调整大小。
         win.setMinimumSize(1, 1);
         win.setSize(w, 960);
         win.webContents.setZoomFactor(1);
-        return win.getSize()[0];
       }, width);
-      expect(size).toBe(width);
-      await gotoNotes(page);
+      await expect.poll(() => window.evaluate((win) => win.getSize()[0]), { message: "原生窗口达到矩阵要求的宽度" }).toBe(width);
       // 标签是测试前置状态，矩阵中真实点击的是工具栏和详情控件。
       for (const title of [other, name]) {
         await treeFileRows(page).filter({ hasText: title }).press("Enter");
