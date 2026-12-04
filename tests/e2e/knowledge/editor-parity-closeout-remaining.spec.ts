@@ -224,11 +224,8 @@ test("Huhu 笔记工具栏显示路径并切换编辑模式，DocTab 可聚焦�
   const folder = path.join(vault, "资料", "子目录");
   const local = "---\ntitle: 属性甲\n---\n\n# 第一份\n";
   try {
-    await app.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows()[0];
-      window?.setSize(1440, 800);
-      window?.webContents.setZoomFactor(1);
-    });
+    // 路径只在宽视口显示。用渲染器视口固定宽度，避免宿主显示器限制窗口大小。
+    await page.setViewportSize({ width: 1440, height: 800 });
     mkdirSync(folder, { recursive: true });
     writeFileSync(path.join(vault, "资料", "目录说明.md"), "目录说明");
     writeFileSync(path.join(folder, "第一份.md"), local);
