@@ -198,12 +198,17 @@ export function MasterDetailPane({
     // While the push plays, focus moves once it has started on screen. Focusing inside the input task would force a
     // style recalculation of both layers (the master turning inert, the detail turning visible) ahead of the frame
     // that has to compute the same styles anyway, and make the press itself a long task on large lists.
-    if (open && !finished)
+    if (open && !finished) {
+      const focusBeforePush = detailElement.ownerDocument.activeElement;
       void Promise.all(running.map((animation) => animation.ready)).then(
-        () => live && settled.current && focusDetail(detailElement),
+        () => {
+          if (!live || !settled.current) return;
+          const active = detailElement.ownerDocument.activeElement;
+          if (!detailElement.contains(active) && (active === focusBeforePush || isUnfocused(active, detailElement))) focusDetail(detailElement);
+        },
         () => undefined,
       );
-    else if (open) focusDetail(detailElement);
+    } else if (open) focusDetail(detailElement);
     else focusReturn();
     if (finished) {
       setMoving(null);
