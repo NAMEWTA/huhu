@@ -12,7 +12,7 @@ import { openImapFixture } from "../../plugins/mail/test/fixtures/imap.js";
 import { createScaleVault, seedTaskScrollVault } from "../perf/scale-vault.js";
 import { withFixtureCleanup, withFixtureDeadline } from "./helpers/candidate-desktop.js";
 import { expectHomecliCoreConnected, openAgentHistory } from "./helpers/homecli-tools.js";
-import { openApp, rmTree, root, USER_DATA_ARG } from "./helpers/launch.js";
+import { isolatedRuntimeDisplayArgs, openApp, rmTree, root, USER_DATA_ARG } from "./helpers/launch.js";
 import { observeTaskPerformance, observeTaskQuit, observeTerminalFlood, observeTerminalFloodBridge, readTerminalFloodTail } from "./helpers/perf-diagnostics.js";
 import { observePluginPerformance } from "./helpers/plugin-perf-diagnostics.js";
 import { treeFileRows, treeFolder, treeItem, treeSettled } from "./helpers/tree.js";
@@ -458,9 +458,10 @@ const terminalPerfTest = test.extend<{ terminalPerf: TerminalPerfFixture }>({
         coreStarted: false,
         async launch() {
           teardown.signal.throwIfAborted();
+          const env = { ...process.env, HUHU_VAULT: vault, HUHU_HOMECLI_HC_BIN: HERDR, XDG_RUNTIME_DIR: runtime };
           launch = electron.launch({
-            args: [root, "--no-sandbox", USER_DATA_ARG],
-            env: { ...process.env, HUHU_VAULT: vault, HUHU_HOMECLI_HC_BIN: HERDR, XDG_RUNTIME_DIR: runtime },
+            args: [root, "--no-sandbox", USER_DATA_ARG, ...isolatedRuntimeDisplayArgs(env)],
+            env,
             timeout: info.timeout,
           });
           const app = await launch;

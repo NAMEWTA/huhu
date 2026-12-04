@@ -1145,6 +1145,7 @@ test("保险箱：窄窗创建三账号，保存回执丢失与编辑冲突", as
     await expect(master).toHaveAttribute("inert", "");
     await expect(master).toHaveAttribute("aria-hidden", "true");
     await page.getByRole("button", { name: "返回条目" }).press("Enter");
+    await expect(pane).toHaveAttribute("data-detail", "closed");
     await expect(row).toBeFocused();
     await row.press("Enter");
     await expect(page.getByTestId("safe-unlocked")).toBeVisible();
@@ -2766,9 +2767,10 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
     expect(new Set(idsBefore).size).toBe(6);
 
     await page.getByTestId("space-new").click();
-    await page.getByLabel("Space 名称").fill("分栏的另一工作区");
-    await page.getByLabel("工作目录").fill(outside);
-    await page.getByTestId("space-save").click();
+    const spaceDialog = page.getByRole("dialog", { name: "新建 Space", exact: true });
+    await spaceDialog.getByLabel("Space 名称", { exact: true }).fill("分栏的另一工作区");
+    await spaceDialog.getByLabel("工作目录", { exact: true }).fill(outside);
+    await spaceDialog.getByTestId("space-save").click();
     await expect(spaces.filter({ hasText: "分栏的另一工作区" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("terminal-view")).toHaveCount(0);
     await start(newTerminal, 1);
