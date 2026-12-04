@@ -209,18 +209,31 @@ const searches = () => calls.filter((call) => call.capability === "knowledge.sea
 const submit = () => click([...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.trim() === "检索")!);
 
 test("知识检索视图 03：文档结果与会话结果互相淡入淡出，减少动效时直接替换", async () => {
-  handlers["knowledge.search"] = () => ok(result("深色主题"));
-  handlers["knowledge.sessions.search"] = () => ok(sessions);
+  const documents = Promise.withResolvers<Response>();
+  const history = Promise.withResolvers<Response>();
+  handlers["knowledge.search"] = () => documents.promise;
+  handlers["knowledge.sessions.search"] = () => history.promise;
   await act(async () => root.render(wrap(<KnowledgeSearch open={() => undefined} />)));
+  const results = () => container.querySelector<HTMLElement>(".notes-kn-results")!;
+  const loading = () => results().querySelector('[data-layer="active"] p[role="status"]');
+  const expectLoadingMessage = () => {
+    expect(loading()?.textContent).toBe("正在检索授权范围内的候选…");
+    expect(loading()?.children).toHaveLength(0);
+  };
   await type(container.querySelector<HTMLInputElement>('input[aria-label="知识查询"]')!, "主题");
   await submit();
+  await waitFor(expectLoadingMessage);
+  await act(async () => documents.resolve(ok(result("深色主题"))));
   await waitFor(() => expect(container.textContent).toContain("深色主题"));
-  const results = () => container.querySelector<HTMLElement>(".notes-kn-results")!;
+  expect(loading()).toBeNull();
   expect(layers(results())).toEqual(["active"]);
 
   await click(tab("会话"));
   await submit();
+  await waitFor(expectLoadingMessage);
+  await act(async () => history.resolve(ok(sessions)));
   await waitFor(() => expect(container.textContent).toContain("dev · s1"));
+  expect(loading()).toBeNull();
   expect(animate).toHaveBeenCalled();
   expect(layers(results()).sort()).toEqual(["active", "leaving"]);
   await release();
