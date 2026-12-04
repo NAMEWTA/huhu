@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider, defaultScheduler, notifyManager } fro
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SettingsPagesContext, type SettingsPageContribution } from "../src/contributions.js";
-import { queryKey } from "../src/engine-client/query.js";
+import { invalidateForEvent, queryKey } from "../src/engine-client/query.js";
 import { AppearancePage } from "../src/settings/AppearancePage.js";
 import { SettingsModule } from "../src/settings/SettingsModule.js";
 
@@ -17,6 +17,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 
 const fixtures = vi.hoisted(() => ({
   persisted: new Map<string, Settings>(),
+  read: vi.fn<(vaultId: string) => Promise<Settings>>(),
   write: vi.fn<(vaultId: string, patch: unknown) => Promise<Settings>>(),
   engine: { vaultId: "a", endpoint: {}, call: vi.fn<(capability: string, input: { patch: unknown }) => Promise<Settings>>() },
 }));
@@ -25,7 +26,7 @@ vi.mock("../src/engine-client/react.js", async () => {
   const { useQuery, useQueryClient } = await import("@tanstack/react-query");
   return {
     useEngine: () => fixtures.engine,
-    useCapability: (name: string, input: unknown) => useQuery({ queryKey: queryKey(fixtures.engine.vaultId, name, input), queryFn: async () => fixtures.persisted.get(fixtures.engine.vaultId)! }),
+    useCapability: (name: string, input: unknown) => useQuery({ queryKey: queryKey(fixtures.engine.vaultId, name, input), queryFn: () => fixtures.read(fixtures.engine.vaultId) }),
     useQueryClient,
   };
 });
@@ -49,6 +50,7 @@ beforeEach(() => {
   notifyManager.setScheduler(queueMicrotask);
   fixtures.persisted.clear();
   fixtures.persisted.set("a", defaults);
+  fixtures.read.mockReset().mockImplementation(async (vault) => fixtures.persisted.get(vault)!);
   fixtures.write.mockReset();
   switchEngine("a");
   queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -124,20 +126,28 @@ test("写入失败回到已保存档位，保持焦点并提示原因，重试�
   expect(fixtures.persisted.get("a")?.appearance.density).toBe("touch");
 });
 
-test("连续按方向键切换密度，失败回退选中值并保留触摸档焦点", async () => {
-  fixtures.write.mockImplementationOnce(async (vault, patch) => persist(vault, patch)).mockRejectedValueOnce(new Error("当前 Vault 只读"));
+test("保存回执赶上设置刷新时，保留正在操作的单选和焦点", async () => {
+  const write = deferredSettings();
+  const read = deferredSettings();
+  fixtures.write.mockReturnValueOnce(write.promise);
+  fixtures.read.mockReturnValue(read.promise);
   await mount();
-  const right = (from: HTMLInputElement) => act(async () => from.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })));
-  radio("default").focus();
-  await right(radio("default"));
-  expect(document.activeElement).toBe(radio("compact"));
-  expect(radio("compact").checked).toBe(true);
-  await right(radio("compact"));
-  expect(document.activeElement).toBe(radio("touch"));
-  expect(radio("compact").checked).toBe(true);
-  expect(appliedDensity()).toBe("compact");
-  expect(status()).toContain("当前 Vault 只读");
-  expect(fixtures.write).toHaveBeenCalledTimes(2);
+  const compact = radio("compact");
+  await choose("compact");
+  await act(async () => {
+    void invalidateForEvent(queries, "a", { type: "entity.changed", payload: { kind: "settings", id: "settings", op: "updated" } });
+  });
+  expect(fixtures.read).toHaveBeenCalled();
+  const saved = persist("a", { appearance: { density: "compact" } });
+  try {
+    await act(async () => write.resolve(saved));
+    expect(radio("compact")).toBe(compact);
+    expect(document.activeElement).toBe(compact);
+    expect(compact.checked).toBe(true);
+  } finally {
+    await act(async () => read.resolve(saved));
+  }
+  expect(document.activeElement).toBe(compact);
 });
 
 test("快速改选会按顺序写入，中途成功回执不覆盖更新的选项", async () => {

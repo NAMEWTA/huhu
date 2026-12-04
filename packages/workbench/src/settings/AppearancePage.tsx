@@ -1,27 +1,13 @@
 import { APPEARANCE_DENSITIES, SettingsSchema } from "@huhu/contracts";
 import { Button, Segmented, SettingsGroup, SettingsRow, THEMES, resolveMode, themeList, type ThemeId } from "@huhu/ui";
 import { Check, Moon, Sun } from "lucide-react";
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useState } from "react";
 import { t } from "../i18n/zh-CN.js";
 import { RangeField } from "./RangeField.js";
 import { useSettingsData } from "./SettingsModule.js";
 import "./appearance.css";
 
 const prefersDark = (): boolean => typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
-
-function moveDensityFocus(event: KeyboardEvent<HTMLFieldSetElement>) {
-  const { key, currentTarget, target } = event;
-  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
-  if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key) || !(target instanceof HTMLInputElement)) return;
-  const radios = [...currentTarget.querySelectorAll<HTMLInputElement>('input[type="radio"]:enabled')];
-  const index = radios.indexOf(target);
-  if (index < 0) return;
-  const forward = key === "ArrowDown" || key === (getComputedStyle(currentTarget).direction === "rtl" ? "ArrowLeft" : "ArrowRight");
-  const next = radios[(index + (forward ? 1 : -1) + radios.length) % radios.length]!;
-  event.preventDefault();
-  next.focus();
-  next.click();
-}
 
 /** 主题预览卡：用局部 data-theme / data-mode 套用对应主题，渲染一个迷你工作台；不使用任何硬编码的预览色。 */
 function ThemeMini({ theme, mode }: { theme: ThemeId; mode: "light" | "dark" }) {
@@ -101,7 +87,7 @@ export function AppearancePage() {
       <SettingsGroup title="字体与密度">
         <SettingsRow title={t.settings.density} description={t.settings.densityNote}>
           <div className="appearance-density-control">
-            <fieldset className="appearance-density" onKeyDown={moveDensityFocus}>
+            <fieldset className="appearance-density">
               <legend>{t.settings.density}</legend>
               {APPEARANCE_DENSITIES.map((density) => (
                 <label key={density} className="appearance-density-option">

@@ -99,7 +99,8 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
         if (view.active) {
           if (saved) {
             const key = queryKey(engine.vaultId, "settings.get", {});
-            void qc.cancelQueries({ queryKey: key, exact: true }, { revert: false });
+            // 取消旧读取时保留可用查询状态，避免迟到的取消错误卸载正在操作的设置页。
+            void qc.cancelQueries({ queryKey: key, exact: true });
             qc.setQueryData(key, saved);
           }
           if (writes.densityResult) setDensitySave(writes.densityResult);
