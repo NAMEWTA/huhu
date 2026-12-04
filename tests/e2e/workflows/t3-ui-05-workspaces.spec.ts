@@ -17,7 +17,8 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
     await call(page, "homecli.workspaces.local.save", { name: "布局与复制验收", root: directory });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
-    await module.getByTestId("homecli-space-item").filter({ hasText: "布局与复制验收" }).click();
+    const space = module.getByTestId("homecli-space-item").filter({ hasText: "布局与复制验收" });
+    await space.click();
     await module.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     const terminal = module.getByTestId("terminal-view");
@@ -26,8 +27,14 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
       element.dataset["t3Continuity"] = "original";
     });
 
-    await module.getByRole("button", { name: "展开 布局与复制验收 项目", exact: true }).click();
-    const session = module.getByTestId("space-session").first();
+    const project = space.locator("xpath=ancestor::li[1]");
+    const collapse = project.getByRole("button", { name: "收起 布局与复制验收 项目", exact: true });
+    await expect(collapse).toHaveAttribute("aria-expanded", "true");
+    await collapse.click();
+    const expand = project.getByRole("button", { name: "展开 布局与复制验收 项目", exact: true });
+    await expect(expand).toHaveAttribute("aria-expanded", "false");
+    await expand.click();
+    const session = project.getByTestId("space-session").first();
     await expect(session).toHaveAccessibleName(/^打开会话 .+/u);
     await expect(session.locator("time")).toHaveAttribute("datetime", /\d{4}-\d{2}-\d{2}/u);
     await module.getByRole("button", { name: "打开工作区工具", exact: true }).click();
@@ -70,7 +77,7 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
       await expect(row.locator(".hu-copy-feedback")).toHaveAttribute("data-status", "idle");
     }
     await module.getByRole("button", { name: "会话导航", exact: true }).click();
-    await expect(module.getByTestId("homecli-sidebar-drawer")).toBeVisible();
+    await expect(page.getByTestId("homecli-sidebar-drawer")).toBeVisible();
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 820, height: 760, deviceScaleFactor: 1, mobile: false });
     await expect(page.getByTestId("homecli-sidebar-drawer")).toHaveCount(0);
     await expect(module.getByRole("complementary", { name: "Home CLI 导航" })).toBeVisible();
