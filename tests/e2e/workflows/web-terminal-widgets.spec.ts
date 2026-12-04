@@ -335,6 +335,10 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
   await printShellPid(webTerminal, "current-controller");
   await expect(webRows).toContainText(`current-controller:${pid}`);
   await expect(webRows).not.toContainText(`former-controller:${pid}`);
+  // A waiting desktop observer is first in line when the Web controller leaves; close it so the reload reclaims input.
+  await page.getByRole("button", { name: "工作台", exact: true }).first().click();
+  await page.getByTestId("workbench-tabs").getByRole("button", { name: "关闭homecli标签", exact: true }).click();
+  await expect(desktopTerminal).toHaveCount(0);
 
   await web.reload();
   await expect(web.getByTestId("home-dashboard")).toBeVisible();

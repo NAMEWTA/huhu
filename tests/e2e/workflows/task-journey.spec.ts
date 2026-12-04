@@ -1171,7 +1171,16 @@ esac
     await expect(pane(anchor!.id).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     await pane(session.id).getByRole("button", { name: "分栏更多操作", exact: true }).click();
     await page.getByRole("dialog", { name: "分栏更多操作", exact: true }).getByTestId("homecli-review-toggle").click();
-    await expect(page.getByTestId("review-panel").getByRole("treeitem", { name: /w8-review\.md/ })).toBeVisible();
+    // The shared tree mounts visible rows only; the root file follows the generated .agents and .huhu folders.
+    const reviewTree = page.getByTestId("review-panel").getByRole("tree", { name: "变更的文件" });
+    await expect(reviewTree.getByRole("treeitem").first()).toBeVisible();
+    await page
+      .getByTestId("review-panel")
+      .locator("[data-file-tree-virtualized-scroll]")
+      .evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+    await expect(reviewTree.getByRole("treeitem", { name: /w8-review\.md/ })).toBeVisible();
 
     await app!.close();
     app = undefined;
