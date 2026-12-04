@@ -216,6 +216,7 @@ test("hc08 A3 A6 A9 归入目录外的远端 Shell 后，文件等待明确检�
   await inbox.getByRole("button", { name: new RegExp(name) }).click();
 
   const terminal = page.getByRole("region", { name: "当前终端", exact: true });
+  const workingDirectory = page.getByTestId("homecli-current-directory").locator("code");
   await expect(terminal.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
   await page.getByRole("button", { name: "归入 Space", exact: true }).click();
   const assign = page.getByRole("dialog", { name: "归入 Space", exact: true });
@@ -223,7 +224,8 @@ test("hc08 A3 A6 A9 归入目录外的远端 Shell 后，文件等待明确检�
   await assign.getByRole("button", { name: "继续", exact: true }).click();
   await expect(assign).toBeHidden();
   await expect(terminal).toContainText(address);
-  await expect(terminal.getByText(external, { exact: true })).toBeVisible();
+  await expect(workingDirectory).toBeVisible();
+  await expect(workingDirectory).toHaveAttribute("title", external);
   await expect(terminal.getByRole("button", { name: "分栏更多操作", exact: true })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "文件", exact: true }).click();
@@ -243,7 +245,8 @@ test("hc08 A3 A6 A9 归入目录外的远端 Shell 后，文件等待明确检�
   await search.fill(address);
   await all.getByRole("button", { name: new RegExp(name) }).click();
   await expect(terminal).toContainText(address);
-  await expect(terminal.getByText(external, { exact: true })).toBeVisible();
+  await expect(workingDirectory).toBeVisible();
+  await expect(workingDirectory).toHaveAttribute("title", external);
   expect(await identities(remote)).toEqual(before);
   expect(await identities(local)).toHaveLength(0);
   expect(readFileSync(path.join(external, "scope.txt"), "utf8")).toBe("来自实际终端目录");
