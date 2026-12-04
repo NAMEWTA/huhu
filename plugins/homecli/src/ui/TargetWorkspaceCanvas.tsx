@@ -90,7 +90,7 @@ export function TargetWorkspaceCanvas({
   checkoutRoot?: string | undefined;
   checkoutUnavailable?: boolean;
   checkoutLanding?: Worktree | undefined;
-  requestedSession?: { id: string; request: string } | undefined;
+  requestedSession?: { id: string; request: string; retainNavigationFocus?: boolean } | undefined;
   onOpenLink?(link: string): void;
   onLaunchReadiness(spaceId: string | undefined): void;
   activeSessions?: { count: number; open(): void };
@@ -593,7 +593,7 @@ export function TargetWorkspaceCanvas({
             remote
             visible={!!tab && !parkPreview}
             active={active?.id ?? null}
-            terminalFocus={requestedSession && requestedPane ? { leaf: requestedPane, request: requestedSession.request } : undefined}
+            terminalFocus={requestedSession && requestedPane && !requestedSession.retainNavigationFocus ? { leaf: requestedPane, request: requestedSession.request } : undefined}
             zoom={leaves(activePane.pane).some(({ id }) => id === zoom) ? zoom : null}
             cached={cached}
             retained={moving?.pane ?? null}

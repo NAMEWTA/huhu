@@ -49,6 +49,7 @@ export function ReviewPanel({
   running,
   provider,
   control,
+  onCommentCount,
 }: {
   spaceId: string;
   spaceRevision: number;
@@ -57,6 +58,7 @@ export function ReviewPanel({
   running: boolean;
   provider: string;
   control: TerminalControl | undefined;
+  onCommentCount?(count: number | undefined): void;
 }) {
   const engine = useEngine();
   const [diff, setDiff] = useState<Diff | null>(null);
@@ -76,11 +78,13 @@ export function ReviewPanel({
     setError(null);
     try {
       setDiff(await engine.call<Diff>("homecli.workspaces.review.diff", { spaceId, spaceRevision, checkoutRoot }));
-      setComments(await engine.call<Comment[]>("homecli.workspaces.review.comments", { sessionId }));
+      const currentComments = await engine.call<Comment[]>("homecli.workspaces.review.comments", { sessionId });
+      setComments(currentComments);
+      onCommentCount?.(currentComments.length);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, [engine, spaceId, spaceRevision, checkoutRoot, sessionId]);
+  }, [engine, spaceId, spaceRevision, checkoutRoot, sessionId, onCommentCount]);
   useEffect(() => {
     void load();
   }, [load]);

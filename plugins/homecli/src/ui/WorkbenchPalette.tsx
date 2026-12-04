@@ -1,5 +1,5 @@
 import { Dialog, IconButton } from "@huhu/ui";
-import { X } from "lucide-react";
+import { ChevronDown, PanelRight, X, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { SpaceLayout } from "../shared/workspace-layout.js";
 
@@ -138,8 +138,9 @@ export function WorkbenchAuxiliary({
         }
       }}
     >
-      <header className="homecli-tools-section-head">
-        <strong>{title}</strong>
+      <header className="homecli-panel-heading" data-control-toolbar>
+        <PanelRight className="homecli-panel-icon" size={14} aria-hidden />
+        <strong>工作区工具</strong>
         {actions}
         <IconButton icon={X} label={`关闭 ${regionLabel}`} onClick={onClose} />
       </header>
@@ -155,6 +156,20 @@ export function WorkbenchAuxiliary({
         {children}
       </div>
     </aside>
+  );
+}
+
+export function WorkbenchToolGroup({ icon: Icon, label, count, expanded, onToggle, children }: { icon: LucideIcon; label: string; count?: number | undefined; expanded: boolean; onToggle?: (() => void) | undefined; children?: ReactNode }) {
+  return (
+    <section className="homecli-tool-group">
+      <button type="button" className="homecli-tool-group-head" aria-expanded={expanded} disabled={!onToggle} onClick={onToggle}>
+        <Icon size={14} aria-hidden />
+        <strong>{label}</strong>
+        <span className="homecli-tool-group-count">{count}</span>
+        <ChevronDown size={12} aria-hidden />
+      </button>
+      {expanded && children}
+    </section>
   );
 }
 

@@ -717,15 +717,14 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await openAgentHistory(page);
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
     const togglePin = async (expectedLabel: string) => {
-      await page.getByRole("button", { name: "查看记录 较旧的提问" }).click();
-      const pinButton = page.getByTestId("history-transcript").getByRole("button", { name: expectedLabel, exact: true });
+      const pinButton = page.getByTestId("homecli-history").getByRole("button", { name: `${expectedLabel} 较旧的提问`, exact: true });
       await expect(pinButton).toBeVisible();
       await pinButton.click();
     };
     await togglePin("取消固定");
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
     expect(JSON.parse(readFileSync(pinsFile, "utf8"))).toEqual({ [spaceId]: [] });
-    await page.getByTestId("history-transcript").getByRole("button", { name: "固定会话", exact: true }).click();
+    await togglePin("固定会话");
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]); // 固定项置顶
     expect(JSON.parse(readFileSync(pinsFile, "utf8"))).toEqual({ [spaceId]: [selected.historyId] });
     await page.reload();
@@ -734,6 +733,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await page.getByTestId("homecli-space-item").filter({ hasText: "项目" }).click();
     await openAgentHistory(page);
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
+    await page.getByRole("button", { name: "查看记录 较旧的提问" }).click();
     await togglePin("取消固定");
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
     await expect(page.getByTestId("history-transcript")).toBeVisible();

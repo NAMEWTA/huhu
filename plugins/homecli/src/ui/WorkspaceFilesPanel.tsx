@@ -24,6 +24,7 @@ export function WorkspaceFilesPanel({
   suspended = false,
   browsing,
   paneKey,
+  onEntryCount,
 }: {
   space: Space;
   remote: boolean;
@@ -32,6 +33,7 @@ export function WorkspaceFilesPanel({
   suspended?: boolean;
   browsing: Map<string, WorkspaceFileBrowsing>;
   paneKey?: string | undefined;
+  onEntryCount?(count: number | undefined): void;
 }) {
   const engine = useEngine();
   const root = checkoutRoot ?? space.root;
@@ -59,12 +61,14 @@ export function WorkspaceFilesPanel({
       const scope = { spaceId, spaceRevision, ...(checkoutRoot && { checkoutRoot }) };
       if (remote) {
         const result = await engine.call<FolderView>("homecli.workspaces.files", { ...scope, directory }, { signal });
+        if (!directory && !signal.aborted) onEntryCount?.(result.truncated ? undefined : result.entries.length);
         return {
           entries: result.entries.map((entry) => ({ path: entry.path, kind: entry.directory ? "directory" : "file" })),
           truncated: result.truncated,
         };
       }
       const result = await engine.call<VaultListOutput>("homecli.workspaces.local.files.list", { ...scope, directory, ...(cursor && { cursor }) }, { signal });
+      if (!directory && !cursor && !signal.aborted) onEntryCount?.(result.nextCursor ? undefined : result.entries.length);
       return {
         entries: result.entries.map(({ path, kind }) => ({
           path,
@@ -74,7 +78,7 @@ export function WorkspaceFilesPanel({
         nextCursor: result.nextCursor,
       };
     },
-    [engine, remote, spaceId, spaceRevision, checkoutRoot],
+    [engine, remote, spaceId, spaceRevision, checkoutRoot, onEntryCount],
   );
   function browse(next: WorkspaceFileBrowsing) {
     setView(next);

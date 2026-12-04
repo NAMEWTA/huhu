@@ -38,6 +38,7 @@ export const machineStateLabel: Record<string, string> = {
 export function HcMachinesDialog({
   desktop,
   inline = false,
+  showTrigger = true,
   requestedMachine,
   onChanged,
   onSpace,
@@ -45,7 +46,8 @@ export function HcMachinesDialog({
 }: {
   desktop: boolean;
   inline?: boolean;
-  requestedMachine?: { id: string; request: string } | undefined;
+  showTrigger?: boolean;
+  requestedMachine?: { id?: string; request: string } | undefined;
   onChanged?(): void;
   onSpace?(space: Space): void;
   returnFocusRef?: RefObject<HTMLElement | null>;
@@ -80,11 +82,18 @@ export function HcMachinesDialog({
     if (open && adding) addKind.current?.focus();
   }, [open, adding]);
   useEffect(() => {
-    if (!desktop || !requestedMachine) return;
+    if (!requestedMachine || (requestedMachine.id && !desktop)) return;
     setWorkspaceMachine(undefined);
     setExpandedMachine(requestedMachine.id);
     setAdding(false);
+    setSelection(undefined);
     setOpen(true);
+    if (!requestedMachine.id && desktop) {
+      void action(async () => {
+        setOptions(await engine.call<Options>("homecli.machines.options", {}));
+        await engine.call("homecli.machines.open", {}, { write: true });
+      });
+    }
   }, [desktop, requestedMachine]);
 
   const requestedRowAvailable = requestedMachine?.id === "local" || !!snapshot?.machines.some(({ id }) => id === requestedMachine?.id);
@@ -379,7 +388,7 @@ export function HcMachinesDialog({
           {machineRows}
         </section>
       ) : (
-        addButton
+        showTrigger && addButton
       )}
       <Dialog
         open={open}

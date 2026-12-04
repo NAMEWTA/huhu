@@ -22,6 +22,7 @@ function Choice({ name, label, value, selected, onSelect }: { name: string; labe
 
 export function SessionBrowser({
   page,
+  focusHeading = true,
   machines,
   spaces,
   directories,
@@ -30,6 +31,7 @@ export function SessionBrowser({
   footer,
 }: {
   page: SessionPage | undefined;
+  focusHeading?: boolean;
   machines: (Machine & { state?: string })[];
   spaces: Space[];
   directories: DerivedSpace[];
@@ -55,8 +57,8 @@ export function SessionBrowser({
   const inboxGroups = page?.kind === "inbox" ? directories.filter(({ machineId }) => (machineId ?? "local") === page.machine.id).map((directory) => ({ directory, rows: agents.filter(({ spaceId }) => spaceId === directory.id) })) : [];
   const inboxCount = inboxGroups.reduce((count, { rows }) => count + rows.length, 0);
   useEffect(() => {
-    if (page) heading.current?.focus({ preventScroll: true });
-  }, [page]);
+    if (page && focusHeading) heading.current?.focus({ preventScroll: true });
+  }, [focusHeading, page]);
   const ownerNames = new Map(spaces.map(({ id, name }) => [id, name]));
   const groups = all ? sessionGroups(agents, ownerNames, { query, machine, attention, grouping: grouping === "priority" ? "priority" : "space" }, (provider) => agentById(provider)?.displayName ?? provider) : [];
   const total = groups.reduce((count, group) => count + group.count, 0);

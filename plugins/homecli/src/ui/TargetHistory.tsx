@@ -106,7 +106,7 @@ export function TargetHistory({
         {visible?.length === 0 ? <p role="status">当前 Space 没有匹配的会话。</p> : null}
         <ul className="homecli-history-rows" aria-busy={connected && !panelRows}>
           {visible?.map((row) => (
-            <li key={row.sourceId} data-testid="history-item">
+            <li key={row.sourceId} className="homecli-history-list-row" data-testid="history-item">
               <button type="button" className="homecli-history-entry" aria-expanded={selected === row.sourceId} onClick={() => setSelected(selected === row.sourceId ? undefined : row.sourceId)}>
                 <AgentIcon id={row.provider} />
                 <strong data-testid="history-title">
@@ -115,9 +115,36 @@ export function TargetHistory({
                 </strong>
                 <Badge tone={row.partial ? "warning" : "success"}>{row.partial ? "部分" : "完整"}</Badge>
                 <small title={row.cwd}>
-                  {machine} · {row.nativeSessionId} · <time dateTime={row.updatedAt}>{new Date(row.updatedAt).toLocaleString("zh-CN")}</time>
+                  {machine} · {row.nativeSessionId}
                 </small>
               </button>
+              <span className="homecli-history-tail">
+                <time dateTime={row.updatedAt} title={new Date(row.updatedAt).toLocaleString("zh-CN")}>
+                  {new Date(row.updatedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
+                </time>
+                <IconButton
+                  icon={row.pinned ? PinOff : Pin}
+                  label={row.pinned ? `取消固定 ${row.title}` : `固定会话 ${row.title}`}
+                  aria-pressed={row.pinned}
+                  controlSize="compact"
+                  disabled={!view?.writable || busy}
+                  onClick={() =>
+                    void perform(async () => {
+                      const pinned = !row.pinned;
+                      await engine.call("homecli.history.pin", { source: sourceOf(row), pinned }, { write: true });
+                      setCatalog((prior) => {
+                        if (prior?.scope !== catalogScope) return prior;
+                        const categories = { ...prior.categories };
+                        for (const category of ["", row.provider] as const) {
+                          const panel = categories[category];
+                          if (panel) categories[category] = { ...panel, rows: panel.rows.map((candidate) => (candidate.sourceId === row.sourceId ? { ...candidate, pinned } : candidate)) };
+                        }
+                        return { ...prior, categories };
+                      });
+                    })
+                  }
+                />
+              </span>
             </li>
           ))}
         </ul>
@@ -125,26 +152,6 @@ export function TargetHistory({
           <div className="homecli-history-preview" data-testid="history-transcript">
             <header className="homecli-tools-section-head">
               <strong>{entry.title}</strong>
-              <IconButton
-                icon={entry.pinned ? PinOff : Pin}
-                label={entry.pinned ? "取消固定" : "固定会话"}
-                disabled={!view?.writable || busy}
-                onClick={() =>
-                  void perform(async () => {
-                    const pinned = !entry.pinned;
-                    await engine.call("homecli.history.pin", { source: sourceOf(entry), pinned }, { write: true });
-                    setCatalog((prior) => {
-                      if (prior?.scope !== catalogScope) return prior;
-                      const categories = { ...prior.categories };
-                      for (const category of ["", entry.provider] as const) {
-                        const panel = categories[category];
-                        if (panel) categories[category] = { ...panel, rows: panel.rows.map((row) => (row.sourceId === entry.sourceId ? { ...row, pinned } : row)) };
-                      }
-                      return { ...prior, categories };
-                    });
-                  })
-                }
-              />
             </header>
             <small>{entry.cwd}</small>
             {preview.isFetching ? <p role="status">正在读取原句…</p> : null}

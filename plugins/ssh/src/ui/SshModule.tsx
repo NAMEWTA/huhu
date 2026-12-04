@@ -1,5 +1,5 @@
-import { MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, type DateRange } from "@huhu/ui";
-import { Folder, List, Play } from "lucide-react";
+import { MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
+import { Folder, List, PanelLeft, Play } from "lucide-react";
 import { createRequestId, host as desktopHost, queryKey, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { z } from "zod";
@@ -115,8 +115,9 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const root = useRef<HTMLDivElement>(null);
   const drawerButton = useRef<HTMLButtonElement>(null);
   const tabsId = useId();
-  const [drawer, setDrawer] = useState(false);
-  const [narrow, setNarrow] = useState(false);
+  const [drawer, setDrawer] = useState<"open" | "closing" | null>(null);
+  const afterDirectoryClose = useRef<(() => void) | null>(null);
+  const narrow = useNarrowNavigation();
   const [directoryHost, setDirectoryHost] = useState<string>();
   const directoryRef = useRef<HTMLElement>(null);
   const directoryReturnFocus = useRef<DirectoryReturnFocus>(null);
@@ -212,19 +213,25 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   }, [connections.data, tabs.length]);
 
   useLayoutEffect(() => {
-    const element = root.current;
-    if (!element) return;
-    const measure = () => {
-      if (!element.clientWidth) return;
-      setNarrow(element.clientWidth <= 900);
-      if (element.clientWidth > 900) setDrawer(false);
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+    if ((narrow && active) || !drawer) return;
+    setDrawer(null);
+    afterDirectoryClose.current = null;
+    if (active) root.current?.querySelector<HTMLElement>(".ssh-sidebar [aria-current='true']")?.focus({ preventScroll: true });
+  }, [active, drawer, narrow]);
+
+  function closeDirectory() {
+    setDrawer((current) => (current === "open" ? "closing" : current));
+  }
+
+  function fromDirectory(action: () => void) {
+    if (drawer === "closing") return;
+    if (drawer !== "open") {
+      action();
+      return;
+    }
+    afterDirectoryClose.current = action;
+    closeDirectory();
+  }
 
   useEffect(() => {
     if (!active) return;
@@ -266,7 +273,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   });
 
   function openSetting(page: Setting) {
-    setDrawer(false);
     setSettings(page);
     setLastSetting(page);
     if (page !== "tools" || lastSetting !== "tools") setTool(undefined);
@@ -285,7 +291,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     activateTab(tab.id);
     select(tab.hostId);
     setSettings(undefined);
-    setDrawer(false);
     setError("");
   }
 
@@ -293,7 +298,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     select(host.id);
     activateTab(tabs.some(({ id }) => id === host.id) ? host.id : null);
     setSettings(undefined);
-    setDrawer(false);
     setError("");
   }
 
@@ -738,6 +742,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           ) : null
         }
         onConnect={(host) => void connect(host)}
+        onSelect={chooseHost}
         onFiles={(host) => void openHostFiles(host)}
         onAction={setHostAction}
         onImport={
@@ -754,7 +759,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
 
   const sidebar = (
     <HostSidebar
-      temporary={tabs.flatMap((tab) => (tab.quick ? [{ id: tab.id, name: tab.quick.endpoint, selected: !settings && activeTab === tab.id, activate: () => openTab(tab) }] : []))}
+      temporary={tabs.flatMap((tab) => (tab.quick ? [{ id: tab.id, name: tab.quick.endpoint, selected: !settings && activeTab === tab.id, activate: () => fromDirectory(() => openTab(tab)) }] : []))}
       hosts={hosts}
       directory={directory.data}
       statuses={byHost}
@@ -762,39 +767,33 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       recent={recent}
       selected={settings ? undefined : currentHost?.id}
       settings={Boolean(settings)}
-      onSelect={chooseHost}
-      onConnect={(host) => void connect(host)}
-      onAction={(action) => {
-        setDrawer(false);
-        setHostAction(action);
-      }}
-      onQuick={() => {
-        setDrawer(false);
-        setQuickTarget("");
-      }}
-      onSettings={() => {
-        setDrawer(false);
-        openSetting(lastSetting ?? "grants");
-      }}
-      onCommands={() => {
-        setCommandQuery("");
-        setDrawer(false);
-        showPalette(true);
-      }}
+      onSelect={(host) => fromDirectory(() => chooseHost(host))}
+      onConnect={(host) => fromDirectory(() => void connect(host))}
+      onAction={(action) => fromDirectory(() => setHostAction(action))}
+      onQuick={() => fromDirectory(() => setQuickTarget(""))}
+      onSettings={() => fromDirectory(() => openSetting(lastSetting ?? "grants"))}
+      onCommands={() =>
+        fromDirectory(() => {
+          setCommandQuery("");
+          showPalette(true);
+        })
+      }
     />
   );
 
-  const reviewAllowed = active && !transfers && !palette && !execHost && !currentTab?.quick && !settings && !hostAction && !importOpen && quickTarget === undefined && Boolean(activeTab || openingFiles);
+  const reviewAllowed = active && !drawer && !transfers && !palette && !execHost && !currentTab?.quick && !settings && !hostAction && !importOpen && quickTarget === undefined && Boolean(activeTab || openingFiles);
   return (
     <div ref={root} className="ssh-workbench" data-testid="ssh-module" data-narrow={narrow}>
       <div className="ssh-workbench-grid">
         {!narrow && sidebar}
         <main className="ssh-workbench-main">
-          <div className="ssh-sidebar-toggle">
-            <Button ref={drawerButton} icon={List} aria-expanded={drawer} aria-haspopup="dialog" onClick={() => setDrawer(true)}>
-              主机目录
-            </Button>
-          </div>
+          {narrow && (
+            <div className="ssh-sidebar-toggle" data-control-toolbar>
+              <Button ref={drawerButton} icon={PanelLeft} aria-expanded={drawer === "open"} aria-haspopup="dialog" onClick={() => setDrawer("open")}>
+                主机目录
+              </Button>
+            </div>
+          )}
           {tabs.length > 0 && (
             <TabStrip
               label="已打开的连接"
@@ -879,9 +878,26 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           </div>
         </main>
       </div>
-      <SlideDrawer open={narrow && drawer} onClose={() => setDrawer(false)} title="主机目录" returnFocusRef={drawerButton} testId="ssh-sidebar-drawer" closeLabel="关闭主机目录">
-        {sidebar}
-      </SlideDrawer>
+      {narrow && (
+        <SlideDrawer
+          open={active && drawer === "open"}
+          variant="navigation"
+          onClose={closeDirectory}
+          onClosed={() => {
+            setDrawer(null);
+            const action = afterDirectoryClose.current;
+            afterDirectoryClose.current = null;
+            if (active && narrow) action?.();
+          }}
+          title="主机目录"
+          returnFocusRef={drawerButton}
+          testId="ssh-sidebar-drawer"
+          closeLabel="关闭主机目录"
+          keepMounted
+        >
+          {sidebar}
+        </SlideDrawer>
+      )}
       <footer className="ssh-module-status">
         <span className="ssh-dot" data-tone={connections.isError ? "off" : connections.isPending ? "busy" : "on"} />
         <span>{connections.isError ? "引擎不可用" : connections.isPending ? "正在读取引擎" : "引擎就绪"}</span>

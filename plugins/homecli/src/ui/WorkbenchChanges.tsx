@@ -1,6 +1,6 @@
 import { Button, ChangeFileTree, CommitGraph, Dialog, Field, IconButton, ReviewDiff, type CommitGraphDevice, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
-import { useCallback, useId, useMemo } from "react";
+import { useCallback, useEffect, useId, useMemo } from "react";
 import { GitBranch, RotateCw } from "lucide-react";
 import type { Space } from "../shared/space.js";
 
@@ -63,6 +63,7 @@ export function WorkbenchChanges({
   browsing,
   remember,
   onOpenGraph,
+  onChangeCount,
 }: {
   space: Space;
   remote: boolean;
@@ -71,6 +72,7 @@ export function WorkbenchChanges({
   browsing?: WorkspaceChangeBrowsing | undefined;
   remember(patch: WorkspaceChangeBrowsing): void;
   onOpenGraph(trigger: HTMLButtonElement): void;
+  onChangeCount?(count: number | undefined): void;
 }) {
   const engine = useEngine();
   const qc = useQueryClient();
@@ -80,6 +82,7 @@ export function WorkbenchChanges({
   const root = checkoutRoot ?? space.root;
   const keys = remote ? (["homecli.workspaces.changes", "homecli.workspaces.diff", "homecli.workspaces.commit"] as const) : (["homecli.workspaces.local.changes", "homecli.workspaces.local.diff", "homecli.workspaces.local.commit"] as const);
   const changes = useCapability<Status>(keys[0], scope);
+  useEffect(() => onChangeCount?.(changes.data?.files.length), [changes.data, onChangeCount]);
   const files = useMemo(() => changes.data?.files.map(({ path, state }) => ({ id: path, path, status: state })) ?? [], [changes.data]);
   const { selected, message = "", confirm, receipt, busy = false, error } = browsing ?? {};
   const file = changes.data?.files.find(({ path }) => path === selected);

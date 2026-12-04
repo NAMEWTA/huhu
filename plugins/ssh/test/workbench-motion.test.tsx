@@ -121,6 +121,39 @@ async function render(node: ReactNode) {
 const order = () => [...container.querySelectorAll<HTMLElement>("[data-sortable-id]")].map((item) => item.dataset["sortableId"]);
 const handle = () => container.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-handle]')!;
 
+test("SSH 主机目录跨共享断点恢复桌面并保留已连接的终端", async () => {
+  const media = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal("matchMedia", (query: string) => (query === "(width < 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  fixtures.data.set("ssh.hosts.list", hosts);
+  fixtures.data.set("ssh.workspace.runs.list", []);
+  fixtures.data.set("ssh.shells.list", [{ id: "shell", name: "终端", state: "running", hostId: "a" }]);
+  await render(<SshModule />);
+  await click(button("连接"));
+  fixtures.data.set("ssh.connections.status", [{ state: "connected", hostId: "a", connectionId: "connection" }]);
+  await render(<SshModule />);
+  const terminal = container.querySelector('[data-testid="ssh-pty"]');
+  expect(terminal).not.toBeNull();
+  const changeWidth = (narrow: boolean) =>
+    act(() => {
+      media.matches = narrow;
+      media.dispatchEvent(new Event("change"));
+    });
+  await changeWidth(true);
+  const trigger = button("主机目录");
+  await click(trigger);
+  const drawer = container.querySelector<HTMLDialogElement>('[data-testid="ssh-sidebar-drawer"]')!;
+  expect(drawer.open).toBe(true);
+  const selected = drawer.querySelector<HTMLButtonElement>('button[aria-current="true"]')!;
+  expect(document.activeElement).toBe(selected);
+  await click(selected);
+  expect(drawer.open).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  await click(trigger);
+  await changeWidth(false);
+  expect(drawer.isConnected).toBe(false);
+  expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
+});
+
 test("远端目录树保留唯一根节点，更多菜单同步切换目录与文件表的隐藏项", async () => {
   const key = "huhu.ssh.device-preferences.v1";
   const before = localStorage.getItem(key);
