@@ -512,7 +512,6 @@
     border-radius: 50%;
     background: var(--faint);
   }
-  .homecli-status-dot[data-state="connected"],
   .homecli-status-dot[data-state="running"] {
     background: var(--success-text);
   }
@@ -941,30 +940,46 @@
   .homecli-machine-summary-name > svg {
     flex: none;
   }
-  .homecli-machine-summary-state .homecli-status-dot {
+  .homecli-machine-connection {
+    --homecli-connection-ring: var(--faint);
+    --homecli-connection-online: var(--success-text);
+    --homecli-connection-failed: var(--danger-text);
+    --homecli-connection-progress: var(--warning-text);
+    --homecli-connection-notch: var(--panel);
+    --homecli-connection-fill: transparent;
+    --homecli-connection-border: 1px solid var(--homecli-connection-ring);
+  }
+  .homecli-machine-connection[data-state="connected"] {
+    --homecli-connection-fill: var(--homecli-connection-online);
+    --homecli-connection-border: 1px solid var(--homecli-connection-online);
+  }
+  .homecli-machine-connection[data-state="connecting"] {
+    --homecli-connection-border: 1px dashed var(--homecli-connection-progress);
+  }
+  .homecli-machine-connection:is([data-state="failed"], [data-state="unreachable"]) {
+    --homecli-connection-fill: linear-gradient(var(--homecli-connection-notch), var(--homecli-connection-notch)) center / 4px 1px no-repeat var(--homecli-connection-failed);
+    --homecli-connection-border: 1px solid var(--homecli-connection-failed);
+  }
+  .homecli-machine-connection > .homecli-machine-dot,
+  .homecli-graph-main.homecli-machine-connection .hu-graph-connection::before {
+    display: inline-block;
+    flex: none;
     inline-size: 8px;
     block-size: 8px;
-    background: transparent;
-    border: 1px solid var(--faint);
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: var(--homecli-connection-fill);
+    border: var(--homecli-connection-border);
+    forced-color-adjust: none;
   }
-  .homecli-machine-summary-state .homecli-status-dot[data-state="connected"] {
-    background: var(--success-text);
-    border-color: var(--success-text);
-  }
-  .homecli-machine-summary-state .homecli-status-dot[data-state="connecting"] {
-    border: 1px dashed var(--warning-text);
-  }
-  .homecli-machine-summary-state .homecli-status-dot:is([data-state="failed"], [data-state="unreachable"]) {
-    position: relative;
-    background: var(--danger-text);
-    border-color: var(--danger-text);
-  }
-  .homecli-machine-summary-state .homecli-status-dot:is([data-state="failed"], [data-state="unreachable"])::after {
-    position: absolute;
-    inset: calc(50% - 0.5px) 1px auto;
-    block-size: 1px;
-    background: var(--panel);
-    content: "";
+  @media (forced-colors: active) {
+    .homecli-machine-connection {
+      --homecli-connection-ring: CanvasText;
+      --homecli-connection-online: Highlight;
+      --homecli-connection-failed: CanvasText;
+      --homecli-connection-progress: CanvasText;
+      --homecli-connection-notch: Canvas;
+    }
   }
   .homecli-machine-entry details[open] .homecli-machine-summary-name > svg {
     rotate: 90deg;

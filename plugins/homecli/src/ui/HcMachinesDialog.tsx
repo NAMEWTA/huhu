@@ -270,8 +270,8 @@ export function HcMachinesDialog({
                   <ChevronRight size={12} aria-hidden />
                 </span>
                 <code>{target}</code>
-                <span className="homecli-machine-summary-state">
-                  <i aria-hidden className="homecli-status-dot" data-state={state} />
+                <span className="homecli-machine-summary-state homecli-machine-connection" data-state={state}>
+                  <span className="homecli-machine-dot" aria-hidden />
                   <span>{status}</span>
                 </span>
               </summary>

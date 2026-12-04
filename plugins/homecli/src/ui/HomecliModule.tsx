@@ -1428,7 +1428,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const headingMachine = hosts.data?.machines.find(({ id }) => id === currentSavedSpace?.machineId);
   const headingRemote = !!currentSavedSpace && isTargetSpace(currentSavedSpace);
   const headingOnline = headingRemote ? remoteOnline && !liveOffline : core.data?.state === "connected";
-  const headingStatus = headingOnline ? "已连接" : headingMachine && headingMachine.state !== "connected" ? (machineStateLabel[headingMachine.state] ?? "需要更新") : "未连接";
+  const headingMachineState = headingOnline ? "connected" : headingMachine && headingMachine.state !== "connected" ? headingMachine.state : "disconnected";
   const headingBranch = headingCheckout ? worktreeLabel(headingCheckout) : branches.data?.branch;
   const HeadingDevice = headingRemote ? Server : Monitor;
 
@@ -1454,9 +1454,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           <span>{headingMachine?.name ?? (headingRemote ? "机器待绑定" : "本机")}</span>
           <span aria-hidden>/</span>
           <span>Space</span>
-          <small className="homecli-space-connection">
-            <span className="homecli-status-dot" data-state={headingOnline ? "connected" : undefined} aria-hidden />
-            {headingStatus}
+          <small className="homecli-space-connection homecli-machine-connection" data-state={headingMachineState}>
+            <span className="homecli-machine-dot" aria-hidden />
+            {machineStateLabel[headingMachineState] ?? "需要更新"}
           </small>
         </div>
         <div className="homecli-space-title">
@@ -2242,7 +2242,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           </div>
         </section>
         {graphShown && toolSpace && (
-          <div className="homecli-graph-main">
+          <div className="homecli-graph-main homecli-machine-connection" data-state={graphMachineState}>
             <WorkspaceChangeGraph
               key={toolKey}
               space={toolSpace}
