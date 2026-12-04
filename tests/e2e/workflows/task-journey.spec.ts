@@ -151,7 +151,7 @@ test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定
       await expect(attention).toHaveCount(1);
       await expect(attention).toContainText("按排期触发");
       await expect(attention).toContainText("子运行待处理");
-      await attention.getByRole("button", { name: "任务旅程定时规则" }).click();
+      await attention.getByRole("button", { name: "任务旅程定时规则", exact: true }).click();
       await expect(page.getByTestId("occurrence-child-run")).toContainText("无法派遣");
       await testInfo.attach("dispatch-identities", { body: JSON.stringify({ occurrenceId: scheduled.activationId, taskId: task.id, missingTaskId: missing.id, dispatch }), contentType: "application/json" });
     },
