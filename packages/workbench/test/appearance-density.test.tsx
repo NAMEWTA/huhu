@@ -85,7 +85,7 @@ function mount() {
 }
 
 const radio = (density: AppearanceDensity) => container.querySelector<HTMLInputElement>(`input[type="radio"][value="${density}"]`)!;
-const status = () => container.querySelector('[role="status"].appearance-density-status')?.textContent;
+const status = () => container.querySelector('[role="status"].shell-appearance-density-status')?.textContent;
 const appliedDensity = () => document.documentElement.dataset["density"];
 
 async function choose(density: AppearanceDensity) {

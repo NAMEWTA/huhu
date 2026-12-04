@@ -1,12 +1,12 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer shell {
-  .appearance-density-control {
+  .shell-appearance-density-control {
     display: grid;
     justify-items: start;
   }
 
-  .appearance-density {
+  .shell-appearance-density {
     display: inline-flex;
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -15,7 +15,7 @@
     margin: 0;
   }
 
-  .appearance-density legend {
+  .shell-appearance-density legend {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -25,11 +25,11 @@
     white-space: nowrap;
   }
 
-  .appearance-density-option {
+  .shell-appearance-density-option {
     position: relative;
   }
 
-  .appearance-density-option > input {
+  .shell-appearance-density-option > input {
     position: absolute;
     inset: 0;
     inline-size: 100%;
@@ -39,7 +39,7 @@
     cursor: pointer;
   }
 
-  .appearance-density-option > span {
+  .shell-appearance-density-option > span {
     display: grid;
     place-items: center;
     min-inline-size: var(--control-hit-size, 44px);
@@ -50,46 +50,46 @@
     white-space: nowrap;
   }
 
-  .appearance-density-option:first-of-type > span {
+  .shell-appearance-density-option:first-of-type > span {
     border-start-start-radius: var(--radius-control);
     border-end-start-radius: var(--radius-control);
   }
 
-  .appearance-density-option:last-of-type > span {
+  .shell-appearance-density-option:last-of-type > span {
     border-start-end-radius: var(--radius-control);
     border-end-end-radius: var(--radius-control);
   }
 
-  .appearance-density-option + .appearance-density-option > span {
+  .shell-appearance-density-option + .shell-appearance-density-option > span {
     border-inline-start-width: 0;
   }
 
-  .appearance-density-option > input:checked + span {
+  .shell-appearance-density-option > input:checked + span {
     background: var(--accent-soft);
     color: var(--accent-text);
   }
 
-  .appearance-density-option > input:focus-visible + span {
+  .shell-appearance-density-option > input:focus-visible + span {
     outline: 2px solid var(--focus);
     outline-offset: -2px;
   }
 
-  :root[data-density="touch"] .appearance-density-option > span {
+  :root[data-density="touch"] .shell-appearance-density-option > span {
     min-block-size: max(44px, var(--control-h, 44px));
   }
 
   @media (pointer: coarse) {
-    .appearance-density-option {
+    .shell-appearance-density-option {
       padding-block: max(0px, calc((var(--control-hit-size, 44px) - 32px) / 2));
     }
 
-    :root[data-density="touch"] .appearance-density-option {
+    :root[data-density="touch"] .shell-appearance-density-option {
       padding-block: 0;
     }
   }
 
   @media (forced-colors: active) {
-    .appearance-density-option > input:checked + span {
+    .shell-appearance-density-option > input:checked + span {
       border-color: Highlight;
       color: Highlight;
       forced-color-adjust: none;
@@ -97,16 +97,16 @@
     }
   }
 
-  .appearance-density-status {
+  .shell-appearance-density-status {
     margin: 0;
     color: var(--muted);
   }
 
-  .appearance-density-status:not(:empty) {
+  .shell-appearance-density-status:not(:empty) {
     margin-block-start: 5px;
   }
 
-  .appearance-density-status.hu-field-error {
+  .shell-appearance-density-status.hu-field-error {
     color: var(--danger-text);
   }
 }

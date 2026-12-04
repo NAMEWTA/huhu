@@ -86,17 +86,17 @@ export function AppearancePage() {
       </SettingsGroup>
       <SettingsGroup title="字体与密度">
         <SettingsRow title={t.settings.density} description={t.settings.densityNote}>
-          <div className="appearance-density-control">
-            <fieldset className="appearance-density">
+          <div className="shell-appearance-density-control">
+            <fieldset className="shell-appearance-density">
               <legend>{t.settings.density}</legend>
               {APPEARANCE_DENSITIES.map((density) => (
-                <label key={density} className="appearance-density-option">
+                <label key={density} className="shell-appearance-density-option">
                   <input type="radio" name={densityName} value={density} checked={(densitySave?.phase === "pending" ? densitySave.value : a.density) === density} onChange={() => void updateAppearance({ density })} />
                   <span>{t.settings.densityOptions[density]}</span>
                 </label>
               ))}
             </fieldset>
-            <p className={densitySave?.phase === "error" ? "appearance-density-status hu-field-error" : "appearance-density-status"} role="status">
+            <p className={densitySave?.phase === "error" ? "shell-appearance-density-status hu-field-error" : "shell-appearance-density-status"} role="status">
               {densitySave?.phase === "error" ? t.settings.densitySaveFailed(densitySave.message) : densitySave?.phase === "saved" ? t.settings.densitySaved : null}
             </p>
           </div>
