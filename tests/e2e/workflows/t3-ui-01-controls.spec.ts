@@ -107,10 +107,45 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
       const adjacent = strip.getByRole("button", { name: "打开功能标签", exact: true });
       const targets = await Promise.all([layout.boundingBox(), adjacent.boundingBox()]);
       expect(targets[1]!.x + targets[1]!.width / 2 - (targets[0]!.x + targets[0]!.width / 2)).toBeGreaterThanOrEqual(44);
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [hit.points[0]!] });
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await expect(layout).toHaveAttribute("aria-expanded", "true");
-      await expect(menu).toBeVisible();
+      const tapPoint = hit.points[0]!;
+      const trace = await layout.evaluateHandle((button) => {
+        const events: { type: string; target: string | null; pointerType: string | null }[] = [];
+        const previousExpanded: (string | null)[] = [];
+        const listeners = new AbortController();
+        const observer = new MutationObserver((records) => previousExpanded.push(...records.map((record) => record.oldValue)));
+        observer.observe(button, { attributes: true, attributeFilter: ["aria-expanded"], attributeOldValue: true });
+        function record(event: Event) {
+          const target = event.target instanceof Element ? (event.target.closest("button") ?? event.target) : null;
+          events.push({
+            type: event.type,
+            target: target?.getAttribute("aria-label") ?? target?.tagName ?? null,
+            pointerType: event instanceof PointerEvent ? event.pointerType : null,
+          });
+        }
+        for (const type of ["pointerdown", "touchstart", "pointerup", "touchend", "pointercancel", "touchcancel", "click"]) {
+          document.addEventListener(type, record, { capture: true, passive: true, signal: listeners.signal });
+        }
+        return {
+          result: () => ({ events, previousExpanded, expanded: button.getAttribute("aria-expanded"), devicePixelRatio, viewportScale: visualViewport?.scale }),
+          stop: () => {
+            listeners.abort();
+            observer.disconnect();
+          },
+        };
+      });
+      try {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [tapPoint] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await expect(layout).toHaveAttribute("aria-expanded", "true");
+        await expect(menu).toBeVisible();
+      } catch (error) {
+        const result = await trace.evaluate((probe) => probe.result());
+        await test.info().attach("标签排列触摸事件", { body: JSON.stringify({ tapPoint, ...result }, null, 2), contentType: "application/json" });
+        throw error;
+      } finally {
+        await trace.evaluate((probe) => probe.stop());
+        await trace.dispose();
+      }
       await page.keyboard.press("Escape");
       await expect(layout).toBeFocused();
     } finally {
