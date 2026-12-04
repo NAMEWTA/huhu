@@ -235,6 +235,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   const terminalTab = outer.querySelector('[data-testid="homecli-workspace-tabstrip"] [role="tab"]')!;
   const focus = (id: string) => act(async () => pane(id).focus());
   const row = (path: string) => outer.querySelector("file-tree-container")?.shadowRoot?.querySelector<HTMLElement>(`[data-item-path="${path}"]`);
+  const activeToolCount = () => outer.querySelector('.homecli-tool-group-head[aria-expanded="true"] .homecli-tool-group-count')?.textContent;
   await click(toolTab("文件"));
   await vi.waitFor(() => expect(release).toBeDefined());
   expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
@@ -249,6 +250,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   expect(terminalTab.querySelector("[data-provider-icon]")?.getAttribute("data-provider-icon")).toBe("shell");
   expect(pane("right").textContent).toContain("需要处理");
   await vi.waitFor(() => expect(row("right.md")).toBeTruthy());
+  expect(activeToolCount()).toBe("1");
   expect(capability("homecli.workspaces.local.files.list").at(-1)?.[1]).toMatchObject({ checkoutRoot: review });
   await act(async () => release({ entries: [{ path: "late-left.md", kind: "file" }] }));
   expect(row("late-left.md")).toBeNull();
@@ -267,6 +269,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   await vi.waitFor(() => expect(row("src/main.md")).toBeTruthy());
 
   await click(toolTab("变更"));
+  expect(activeToolCount()).toBe("1");
   const draft = () => dialog().querySelector<HTMLInputElement>('input[name="message"]')!;
   await click(button("提交…"));
   await fill(draft(), "左栏草稿");
@@ -292,7 +295,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
 
   const graph = () => outer.querySelector<HTMLElement>('[data-testid="commit-graph"]')!;
   const changes = () => outer.querySelector<HTMLElement>('aside[aria-label="工作区变更"]')!;
-  expect(changes().querySelector("header strong")?.textContent).toBe("变更");
+  expect(changes().querySelector("header strong")?.textContent).toBe("工作区工具");
   expect(changes().querySelector(".homecli-tools-scope strong")?.textContent).toBe("工作区变更");
   const terminal = pane("right").querySelector('[data-testid="homecli-pty"]');
   const graphTrigger = button("打开图谱");
@@ -386,7 +389,8 @@ test("Space 工具可用方向键切换焦点，打开与关闭辅助栏时保�
   await click(filesTab);
   expect(filesTab.getAttribute("aria-selected")).toBe("true");
   const filesPanel = outer.querySelector('aside[aria-label="工作区文件"]');
-  expect(filesPanel?.querySelector("header strong")?.textContent).toBe("文件");
+  expect(filesPanel?.querySelector("header strong")?.textContent).toBe("工作区工具");
+  expect([...filesPanel!.querySelectorAll(".homecli-tool-group-head strong")].map((heading) => heading.textContent)).toEqual(["工作区文件", "Git 变更", "预览与审查"]);
   expect(filesPanel?.querySelector('[role="tabpanel"]')?.getAttribute("aria-label")).toBe("文件");
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
   await click(toolTab("历史"));
@@ -395,6 +399,35 @@ test("Space 工具可用方向键切换焦点，打开与关闭辅助栏时保�
   await click(terminalTab);
   expect(terminalTab.getAttribute("aria-selected")).toBe("true");
   expect(outer.querySelector('aside[aria-label="会话历史"]')).toBeNull();
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+});
+
+test("手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点", async () => {
+  const media = Object.assign(new EventTarget(), { matches: true });
+  vi.stubGlobal("matchMedia", (query: string) => (query === "(width < 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "leaf", sessionId: "shell" } }] } });
+  fake.data.set("homecli.sessions.list", [{ id: "shell", spaceId: space.id, name: "原终端", cwd: space.root, provider: "shell", terminalId: "t1", state: "running" }]);
+  fake.data.set("homecli.sessions.agents", [{ id: "agent", sessionId: "shell", spaceId: space.id, title: "原终端", provider: "shell", address: "t1", parentId: null, cwd: space.root, activity: "running", controlled: true }]);
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  const terminal = outer.querySelector('[data-testid="homecli-pty"]');
+  expect(terminal).not.toBeNull();
+  const trigger = button("会话导航");
+  await click(trigger);
+  const current = dialog().querySelector<HTMLButtonElement>('[data-testid="space-session"][aria-current="true"]')!;
+  expect(document.activeElement).toBe(current);
+  await click(current);
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+
+  await click(trigger);
+  await act(() => {
+    media.matches = false;
+    media.dispatchEvent(new Event("change"));
+  });
+  expect(outer.querySelector('[data-testid="homecli-sidebar-drawer"]')).toBeNull();
+  expect(outer.querySelector('aside[aria-label="Home CLI 导航"]')).not.toBeNull();
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
 });
 
@@ -796,7 +829,7 @@ test("远端未连接显示空心点和离线提示，同代接回采用实际�
   expect(connection().getAttribute("data-state")).toBe("unreachable");
   const notice = frame.querySelector(".homecli-relay-notice")!;
   expect(notice.previousElementSibling?.classList.contains("homecli-space-heading")).toBe(true);
-  expect(notice.nextElementSibling?.getAttribute("aria-label")).toBe("Space 工具");
+  expect(notice.nextElementSibling?.querySelector('[aria-label="Space 工具"]')).not.toBeNull();
   const retry = notice.querySelector("button")!;
   expect(notice.querySelector('[role="status"]')?.nextElementSibling).toBe(retry);
   expect(retry.textContent).toBe("重新连接");

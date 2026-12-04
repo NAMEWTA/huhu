@@ -374,7 +374,7 @@ export function ConnectionWorkspace({
             <li key={index}>{label}</li>
           ))}
         </ol>
-        <div className="ssh-session-actions">
+        <div className="ssh-session-actions" data-control-toolbar>
           <ActionMenu
             label="分栏"
             actions={[
@@ -389,7 +389,7 @@ export function ConnectionWorkspace({
               </Button>
             )}
           </ActionMenu>
-          <Button ref={panelButton} icon={PanelRight} aria-expanded={panelOpen} aria-controls={panelId} onClick={() => showPanel(!panelOpen)}>
+          <Button ref={panelButton} icon={PanelRight} aria-expanded={panelOpen} aria-pressed={panelOpen} aria-controls={panelId} onClick={() => showPanel(!panelOpen)}>
             面板
           </Button>
           <Button variant="ghost" icon={Unplug} onClick={connected ? onDisconnect : onReconnect}>

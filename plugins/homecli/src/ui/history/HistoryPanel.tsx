@@ -102,7 +102,7 @@ export function HistoryPanel({
         ) : null}
         <ul className="homecli-history-rows" aria-busy={loading}>
           {data?.entries.map((item) => (
-            <li key={item.historyId} data-testid="history-item">
+            <li key={item.historyId} className="homecli-history-list-row" data-testid="history-item">
               <button
                 type="button"
                 className="homecli-history-entry"
@@ -114,10 +114,27 @@ export function HistoryPanel({
                 <AgentIcon id={item.provider} />
                 <strong data-testid="history-title">{item.title}</strong>
                 <Badge tone={item.partial ? "warning" : "success"}>{item.partial ? "部分" : "完整"}</Badge>
-                <small title={item.cwd}>
-                  本机 · {agentById(item.provider)?.displayName} · <time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleString("zh-CN")}</time>
-                </small>
+                <small title={item.cwd}>本机 · {agentById(item.provider)?.displayName}</small>
               </button>
+              <span className="homecli-history-tail">
+                <time dateTime={item.updatedAt} title={new Date(item.updatedAt).toLocaleString("zh-CN")}>
+                  {new Date(item.updatedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
+                </time>
+                <IconButton
+                  icon={item.pinned ? PinOff : Pin}
+                  label={item.pinned ? `取消固定 ${item.title}` : `固定会话 ${item.title}`}
+                  aria-pressed={item.pinned}
+                  controlSize="compact"
+                  data-testid="history-pin"
+                  disabled={!writable || busy}
+                  onClick={() =>
+                    void perform(async () => {
+                      await engine.call("homecli.history.local.pin", { spaceId: space.id, checkoutRoot, ...reference(item), pinned: !item.pinned }, { write: true });
+                      await qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && queryKey[1] === "homecli.history.local.list" });
+                    })
+                  }
+                />
+              </span>
             </li>
           ))}
         </ul>
@@ -161,18 +178,6 @@ export function HistoryPanel({
           >
             <header className="homecli-tools-section-head">
               <strong>{entry.title}</strong>
-              <IconButton
-                icon={entry.pinned ? PinOff : Pin}
-                label={entry.pinned ? "取消固定" : "固定会话"}
-                data-testid="history-pin"
-                disabled={!writable || busy}
-                onClick={() =>
-                  void perform(async () => {
-                    await engine.call("homecli.history.local.pin", { spaceId: space.id, checkoutRoot, ...reference(entry), pinned: !entry.pinned }, { write: true });
-                    await qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && queryKey[1] === "homecli.history.local.list" });
-                  })
-                }
-              />
             </header>
             <small title={entry.cwd}>
               {entry.cwd} · {entry.nativeSessionId}

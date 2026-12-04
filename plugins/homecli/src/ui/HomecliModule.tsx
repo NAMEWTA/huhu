@@ -1,7 +1,7 @@
 import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanSummary } from "@huhu/contracts";
-import { Button, ChoiceSegmented, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, TabStrip, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
-import { Activity, Files, FolderOpen, GitBranch, GitPullRequest, History, Monitor, PanelLeft, PanelLeftClose, Plus, Search, Server, SquareTerminal, X } from "lucide-react";
+import { Button, ChoiceSegmented, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, SlideDrawer, TabStrip, stripTabId, useNarrowNavigation, type StripTab, type TerminalControl } from "@huhu/ui";
+import { Activity, FileText, FolderOpen, FolderTree, GitBranch, History, Monitor, PanelBottom, PanelLeft, PanelLeftClose, PanelRight, Plus, Search, Server, SquareTerminal, X } from "lucide-react";
 import {
   AutomationPlanLink,
   CapabilityError,
@@ -28,11 +28,12 @@ import { ProtectedLaunchDialog } from "./ProtectedLaunchDialog.js";
 import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
 import { ParkedWorkspaceNotice } from "./ParkedWorkspaceNotice.js";
 import { WorkspaceFilesPanel, type WorkspaceFileBrowsing } from "./WorkspaceFilesPanel.js";
+import { WorkspaceDirectory } from "./WorkspaceDirectory.js";
 import { CheckoutLaunch, WorkspaceWorktrees, useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
 import type { RegisteredSpace, WorktreeLocation } from "../engine/project-worktrees.js";
 import { useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./WorkbenchAgentTree.js";
 import { onWorkbenchCommand } from "./workbench-command.js";
-import { WorkbenchAuxiliary, WorkbenchPalette, readPreset, storePreset, type WorkbenchCommand } from "./WorkbenchPalette.js";
+import { WorkbenchAuxiliary, WorkbenchPalette, WorkbenchToolGroup, readPreset, storePreset, type WorkbenchCommand } from "./WorkbenchPalette.js";
 import { WorkbenchChanges, WorkspaceChangeGraph, type WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
 import { locatePane, paneCheckout, paneToolKey, resolveSavedFocus, workspaceTabLabel, type PaneContext } from "./pane-tools.js";
 import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "./TargetWorkspaceCanvas.js";
@@ -71,12 +72,13 @@ interface LaunchIntent {
 }
 type ViewSelection = { tab: string; leaf: string; zoom: string | null };
 const spaceViews = [
-  { id: "terminal", label: "终端", icon: SquareTerminal },
-  { id: "files", label: "文件", icon: Files },
-  { id: "changes", label: "变更", icon: GitPullRequest },
+  { id: "terminal", label: "终端", icon: PanelBottom },
+  { id: "files", label: "文件", icon: FolderOpen },
+  { id: "changes", label: "变更", icon: GitBranch },
   { id: "history", label: "历史", icon: History },
 ] as const;
 type AuxiliaryView = Exclude<(typeof spaceViews)[number]["id"], "terminal">;
+type CountedTool = "files" | "changes" | "review";
 type HistoryLocation = { spaceId: string; sessionId: string; terminalId: string; generation: string; tab: string; leaf: string };
 type LaunchParameters = LaunchOptions & { history?: HistorySelection & { action: HistoryAction } };
 
@@ -158,8 +160,32 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [spaceError, setSpaceError] = useState<string | null>(null);
   const [aux, setAux] = useState<AuxiliaryView | null>(null);
   const [sidebarHidden, setSidebarHidden] = useState(false);
+  const narrow = useNarrowNavigation();
+  const [navigationDrawer, setNavigationDrawer] = useState<"open" | "closing" | null>(null);
+  const navigationButton = useRef<HTMLButtonElement>(null);
+  const desktopNavigation = useRef<HTMLElement>(null);
+  const mobileNavigation = useRef<HTMLDivElement>(null);
+  const afterNavigationClose = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if ((narrow && workspaceActive) || !navigationDrawer) return;
+    afterNavigationClose.current = null;
+    setNavigationDrawer(null);
+    if (workspaceActive) desktopNavigation.current?.querySelector<HTMLElement>("[aria-current='true'], [aria-current='page'], [aria-pressed='true']")?.focus({ preventScroll: true });
+  }, [narrow, navigationDrawer, workspaceActive]);
+  function closeNavigation() {
+    setNavigationDrawer((current) => (current === "open" ? "closing" : current));
+  }
+  function fromNavigation(action: () => void) {
+    if (navigationDrawer === "closing") return;
+    if (navigationDrawer !== "open") {
+      action();
+      return;
+    }
+    afterNavigationClose.current = action;
+    closeNavigation();
+  }
   const [remoteId, setRemoteId] = useState<string | null>(null);
-  const [machinePicker, setMachinePicker] = useState<{ id: string; request: string }>();
+  const [machinePicker, setMachinePicker] = useState<{ id?: string; request: string }>();
   const [sessionPage, setSessionPage] = useState<SessionPage>();
   const [assigning, setAssigning] = useState<LiveTerminalSelection>();
   const assignTrigger = useRef<HTMLElement | null>(null);
@@ -171,7 +197,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const liveCloseFocus = useRef<HTMLElement | null>(null);
   const savingSpace = useRef(false);
   const [isSavingSpace, setSavingSpace] = useState(false);
-  const [remoteFocus, setRemoteFocus] = useState<{ id: string; request: string }>();
+  const [remoteFocus, setRemoteFocus] = useState<{ id: string; request: string; retainNavigationFocus?: boolean }>();
   const [palette, setPalette] = useState<"commands" | "search" | null>(null);
   const [searchAgents, setSearchAgents] = useState<AgentSelection[]>([]);
   const [presetStatus, setPresetStatus] = useState<string>();
@@ -351,6 +377,18 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     requestAnimationFrame(() => graphTrigger.current?.focus({ preventScroll: true }));
   }
   const currentToolKey = useRef(toolKey);
+  const [toolCounts, setToolCounts] = useState<Partial<Record<CountedTool, { scope: string; count: number | undefined }>>>({});
+  const rememberToolCount = useCallback(
+    (tool: CountedTool, count: number | undefined) => {
+      if (currentToolKey.current !== toolKey) return;
+      setToolCounts((previous) => (previous[tool]?.scope === toolKey && previous[tool].count === count ? previous : { ...previous, [tool]: { scope: toolKey, count } }));
+    },
+    [toolKey],
+  );
+  const countFiles = useCallback((count: number | undefined) => rememberToolCount("files", count), [rememberToolCount]);
+  const countChanges = useCallback((count: number | undefined) => rememberToolCount("changes", count), [rememberToolCount]);
+  const countReviewComments = useCallback((count: number | undefined) => rememberToolCount("review", count), [rememberToolCount]);
+  const countFor = (tool: CountedTool) => (toolCounts[tool]?.scope === toolKey ? toolCounts[tool].count : undefined);
   useLayoutEffect(() => {
     currentToolKey.current = toolKey;
   }, [toolKey]);
@@ -1110,9 +1148,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     return candidates.find(({ id }) => id === liveTerminal?.agent.id) ?? candidates.find(({ sessionId }) => activeId && sessionId === activeId) ?? candidates.find(({ id }) => id === lastLiveBySpace.current.get(item.id)) ?? candidates[0];
   }
 
-  function openSpace(item: Space | DerivedSpace) {
+  function openSpace(item: Space | DerivedSpace, retainNavigationFocus = false) {
     const agent = lastLive(item);
-    if (agent) chooseAgent(agent, item, true);
+    if (agent) chooseAgent(agent, item, true, retainNavigationFocus);
     else if ("revision" in item) selectWorkbenchSpace(item);
   }
 
@@ -1131,7 +1169,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       });
   }
 
-  function chooseAgent(agent: WorkbenchAgent, owner: Space | DerivedSpace | null = [...allSpaces, ...derivedSpaces].find(({ id }) => id === agent.spaceId) ?? toolSpace, fromSpace = false) {
+  function chooseAgent(agent: WorkbenchAgent, owner: Space | DerivedSpace | null = [...allSpaces, ...derivedSpaces].find(({ id }) => id === agent.spaceId) ?? toolSpace, fromSpace = false, retainNavigationFocus = false) {
     if (!owner) return;
     setSessionPage(undefined);
     if (!desktop && !agent.sessionId) {
@@ -1141,8 +1179,20 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const request = createRequestId();
     lastLiveBySpace.current.set(owner.id, agent.id);
     liveCloseFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (retainNavigationFocus && !liveTerminal && owner.id === toolSpace?.id && agent.sessionId) {
+      const layout = remote ? targetView.data?.layout : view?.layout;
+      const location = layout && locatePane(layout, agent.sessionId);
+      if (location) {
+        if (remote) setRemoteFocus({ id: agent.sessionId, request, retainNavigationFocus: true });
+        else {
+          setSettledTabs((prior) => new Set([...prior].filter((id) => id !== location.tab)));
+          tabFocus(location.tab, location.leaf, agent.sessionId, location.leaf === currentLeaf?.id ? zoom : null);
+        }
+        return;
+      }
+    }
     if (liveTerminal?.agent.id === agent.id && liveTerminal.owner.id === owner.id) {
-      setLiveTerminal({ ...liveTerminal, request });
+      setLiveTerminal({ ...liveTerminal, request, retainNavigationFocus });
       return;
     }
     if ("revision" in owner) selectWorkbenchSpace(owner);
@@ -1156,6 +1206,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       request,
       coreId: liveAgents.data?.coreId ?? null,
       connection: createRequestId(),
+      retainNavigationFocus,
       ...(fromSpace && { fromSpace: true }),
       ...("revision" in owner ? { resolvingLayout: !!agent.sessionId || fromSpace } : { derivedId: owner.id }),
       ...(!desktop && agent.sessionId && { sessionId: agent.sessionId }),
@@ -1172,11 +1223,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const location = sessionId && query.data ? locatePane(query.data.layout, sessionId) : null;
     if (location && sessionId) {
       clearLiveTerminal();
-      if (remote) setRemoteFocus({ id: sessionId, request: liveTerminal.request });
+      if (remote) setRemoteFocus({ id: sessionId, request: liveTerminal.request, retainNavigationFocus: Boolean(liveTerminal.retainNavigationFocus) });
       else {
         setSettledTabs((prior) => new Set([...prior].filter((id) => id !== location.tab)));
         tabFocus(location.tab, location.leaf, sessionId);
-        setLivePaneFocus({ leaf: location.leaf, request: liveTerminal.request });
+        if (!liveTerminal.retainNavigationFocus) setLivePaneFocus({ leaf: location.leaf, request: liveTerminal.request });
       }
       return;
     }
@@ -1322,7 +1373,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         ]
       : []),
     ...(!remote && editable ? [{ id: "shell", label: "新建 Shell", run: () => newShell.current() }] : []),
-    { id: "sidebar", label: sidebarHidden ? "显示侧栏" : "收起侧栏", run: () => setSidebarHidden(!sidebarHidden) },
+    { id: "sidebar", label: narrow ? "会话导航" : sidebarHidden ? "显示侧栏" : "收起侧栏", run: () => (narrow ? setNavigationDrawer("open") : setSidebarHidden(!sidebarHidden)) },
     { id: "settings", label: "智能体与 HC 设置", run: () => onNavigate?.("settings", "homecli") },
     { id: "appearance", label: "字体、颜色和主题", run: () => onNavigate?.("settings", "appearance") },
     { id: "notifications", label: "终端与任务通知", run: () => onNavigate?.("health", "notifications") },
@@ -1352,42 +1403,47 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     ...quickActions.filter(({ id }) => id === "history"),
   ];
   const spaceActions: SpaceActions = {
-    select: openSpace,
-    visibility: (item, hidden) => void setSpaceVisibility(item, hidden),
-    closeAllViews: (item, from) => void requestCloseAllViews(item, from),
-    remove: (item, invoker) => {
-      spaceActionInvoker.current = invoker;
-      setSpaceDelete(item);
-      setSpaceError(null);
-    },
-    edit: (item, invoker) => {
-      spaceActionInvoker.current = invoker;
-      const machine = hosts.data?.machines.find(({ id }) => id === item.machineId);
-      setSpaceError(null);
-      setSpaceForm({ id: item.id, revision: item.revision, name: item.name, folder: item.root, ...(machine && { machine }) });
-    },
-    manage: (id, invoker) => {
-      spaceActionInvoker.current = invoker;
-      setMachinePicker({ id, request: createRequestId() });
-    },
-    worktree: (item) => {
-      if (toolSpace?.id !== item.id) selectWorkbenchSpace(item);
-      showWorktrees(item.id);
-      setAux("files");
-    },
-    checkout: (item, worktree) => {
-      const started = navigation.current;
-      const target = isTargetSpace(item);
-      void engine.call<WorktreeLocation>(target ? "homecli.workspaces.worktree.open" : "homecli.workspaces.local.worktree.open", { spaceId: item.id, spaceRevision: item.revision, root: worktree.root }, { write: !target }).then(
-        (location) => {
-          if (navigation.current === started) openCheckout(location, item);
-        },
-        (failure: Error) => {
-          if (navigation.current === started) setError(failure.message);
-        },
-      );
-    },
-    session: (item, agent) => chooseAgent(agent, item),
+    select: (item) => fromNavigation(() => openSpace(item, navigationDrawer === "open")),
+    visibility: (item, hidden) => fromNavigation(() => void setSpaceVisibility(item, hidden)),
+    closeAllViews: (item, from) => fromNavigation(() => void requestCloseAllViews(item, narrow ? navigationButton.current : from)),
+    remove: (item, invoker) =>
+      fromNavigation(() => {
+        spaceActionInvoker.current = narrow && navigationButton.current ? navigationButton.current : invoker;
+        setSpaceDelete(item);
+        setSpaceError(null);
+      }),
+    edit: (item, invoker) =>
+      fromNavigation(() => {
+        spaceActionInvoker.current = narrow && navigationButton.current ? navigationButton.current : invoker;
+        const machine = hosts.data?.machines.find(({ id }) => id === item.machineId);
+        setSpaceError(null);
+        setSpaceForm({ id: item.id, revision: item.revision, name: item.name, folder: item.root, ...(machine && { machine }) });
+      }),
+    manage: (id, invoker) =>
+      fromNavigation(() => {
+        spaceActionInvoker.current = narrow && navigationButton.current ? navigationButton.current : invoker;
+        setMachinePicker({ id, request: createRequestId() });
+      }),
+    worktree: (item) =>
+      fromNavigation(() => {
+        if (toolSpace?.id !== item.id) selectWorkbenchSpace(item);
+        showWorktrees(item.id);
+        setAux("files");
+      }),
+    checkout: (item, worktree) =>
+      fromNavigation(() => {
+        const started = navigation.current;
+        const target = isTargetSpace(item);
+        void engine.call<WorktreeLocation>(target ? "homecli.workspaces.worktree.open" : "homecli.workspaces.local.worktree.open", { spaceId: item.id, spaceRevision: item.revision, root: worktree.root }, { write: !target }).then(
+          (location) => {
+            if (navigation.current === started) openCheckout(location, item);
+          },
+          (failure: Error) => {
+            if (navigation.current === started) setError(failure.message);
+          },
+        );
+      }),
+    session: (item, agent) => fromNavigation(() => chooseAgent(agent, item, false, navigationDrawer === "open")),
   };
   function openCheckout(location: WorktreeLocation, item: Space | null = toolSpace) {
     if (!item || item.id !== location.spaceId || item.revision !== location.spaceRevision) return;
@@ -1586,22 +1642,42 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }
 
   const toolsDisabled = !spaceCanLaunch(toolSpace) || (!!remote && !machine);
+  const canReviewPane = !remote && !liveTerminal && !!cur && !!space && (preview || active === currentLeaf?.sessionId);
+  const reviewOpen = Boolean(canReviewPane && showReview);
+  const toolsOpen = Boolean(aux || reviewOpen);
+  function selectTool(view: AuxiliaryView | null) {
+    if (view === "files" && aux !== "files") {
+      setFileLink(undefined);
+      setWorktreeSpace(undefined);
+    }
+    setAux(view);
+  }
   const mainTools = (
-    <ChoiceSegmented
-      className="homecli-space-views"
-      label="Space 工具"
-      items={spaceViews.map((item) => ({ ...item, disabled: item.id !== "terminal" && toolsDisabled }))}
-      value={aux ?? "terminal"}
-      onChange={(id) => {
-        const view = spaceViews.find((item) => item.id === id);
-        if (!view) return;
-        if (view.id === "files" && aux !== "files") {
-          setFileLink(undefined);
-          setWorktreeSpace(undefined);
-        }
-        setAux(view.id === "terminal" ? null : view.id);
-      }}
-    />
+    <div className="homecli-space-toolbar" data-control-toolbar>
+      <ChoiceSegmented
+        className="homecli-space-views"
+        label="Space 工具"
+        items={spaceViews.map((item) => ({ ...item, disabled: item.id !== "terminal" && toolsDisabled }))}
+        value={aux ?? "terminal"}
+        onChange={(id) => {
+          const view = spaceViews.find((item) => item.id === id);
+          if (view) selectTool(view.id === "terminal" ? null : view.id);
+        }}
+      />
+      <IconButton
+        icon={PanelRight}
+        label={toolsOpen ? "关闭工作区工具" : "打开工作区工具"}
+        aria-expanded={toolsOpen}
+        aria-pressed={toolsOpen}
+        disabled={toolsDisabled}
+        onClick={() => {
+          if (toolsOpen) {
+            setShowReview(false);
+            selectTool(null);
+          } else selectTool("files");
+        }}
+      />
+    </div>
   );
 
   const focusedTargetSession = remote && focusedTargetPane?.spaceId === remote.id ? focusedTargetPane.pane.sessionId : remoteFocus?.id;
@@ -1640,69 +1716,223 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     </footer>
   );
 
+  const sidebarContent = (
+    <>
+      <div className="homecli-side-intro">
+        <Button
+          variant="ghost"
+          icon={Activity}
+          className="homecli-sidebar-link"
+          aria-label="全部会话"
+          aria-current={sessionPage?.kind === "all" ? "page" : undefined}
+          data-autofocus={sessionPage?.kind === "all" || undefined}
+          onClick={() => fromNavigation(() => setSessionPage({ kind: "all" }))}
+        >
+          <span>全部会话</span>
+        </Button>
+      </div>
+      <div className="homecli-tools-sidebar-scroll">
+        <WorkbenchSpaces
+          local={availableSpaces}
+          target={remoteSpaces.data ?? []}
+          looseCounts={looseCounts}
+          hosts={hosts.data?.machines ?? []}
+          selected={sessionPage ? undefined : (liveTerminal?.owner.id ?? toolSpace?.id)}
+          selectedSession={sessionPage ? null : (liveTerminal?.agent.id ?? (remote ? focusedTargetSession : currentSession) ?? null)}
+          selectedRoot={currentCheckout?.root}
+          active={workspaceActive}
+          agents={visibleAgents}
+          sessionStarts={new Map(allSessions.flatMap(({ id, spaceId, createdAt }) => (createdAt ? [[JSON.stringify([spaceId, id]), createdAt] as const] : [])))}
+          localConnected={core.data?.state === "connected"}
+          localHcVersion={hosts.data?.core?.version ?? core.data?.version}
+          localKeep={hosts.data?.local?.keepsRunningAfterLogout}
+          desktop={desktop}
+          writable={localWritable}
+          collapsed={!narrow && sidebarHidden}
+          navigation={narrow}
+          readOnly={vault.data?.readOnly === true}
+          onNew={(machine) => fromNavigation(() => openNewSpace(machine))}
+          onInbox={(machine) => fromNavigation(() => setSessionPage({ kind: "inbox", machine }))}
+          actions={spaceActions}
+        />
+        {liveAgents.isError || scopedAgents.isError ? (
+          <p role="status" className="homecli-tools-muted">
+            无法核对会话 · {liveAgents.error?.message ?? scopedAgents.error?.message}
+          </p>
+        ) : null}
+      </div>
+      <footer className="homecli-sidebar-footer">
+        <Button
+          icon={Server}
+          variant="ghost"
+          className="homecli-sidebar-link"
+          aria-label="机器管理"
+          onClick={(event) => {
+            const trigger = event.currentTarget;
+            fromNavigation(() => {
+              spaceActionInvoker.current = narrow ? navigationButton.current : trigger;
+              setMachinePicker({ request: createRequestId() });
+            });
+          }}
+        >
+          <span>机器管理</span>
+        </Button>
+      </footer>
+    </>
+  );
+  const paneAgent = paneContext?.sessionId && visibleAgents.find(({ sessionId, spaceId }) => sessionId === paneContext.sessionId && spaceId === toolSpace?.id);
+  const currentDirectory = liveTerminal ? (attachedAgent?.currentCwd ?? attachedAgent?.cwd ?? liveTerminal.agent.currentCwd ?? liveTerminal.agent.cwd) : (paneAgent && paneAgent.currentCwd) || observedDirectory;
+  const toolContent =
+    aux && toolSpace ? (
+      checkoutUnavailable && (aux !== "files" || worktreeSpace !== toolSpace.id) ? (
+        <div className="homecli-tools-panel-section">
+          <p role="status">{checkoutPending ? "正在核对原分栏的工作树…" : "原工作树目录不可用。请选择有效工作树。"}</p>
+          <code title={observedDirectory ?? currentCheckout?.root ?? toolSpace.root}>{observedDirectory ?? currentCheckout?.root ?? toolSpace.root}</code>
+          {!checkoutPending && desktop && (
+            <Button
+              onClick={() => {
+                setAux("files");
+                showWorktrees(toolSpace.id);
+              }}
+            >
+              选择工作树
+            </Button>
+          )}
+        </div>
+      ) : aux === "files" ? (
+        <>
+          <div hidden={worktreeSpace === toolSpace.id}>
+            {checkoutUnavailable ? (
+              <p role="status">原工作树目录不可用。</p>
+            ) : (
+              <WorkspaceFilesPanel
+                key={JSON.stringify([toolKey, selectedLink?.request])}
+                paneKey={toolKey}
+                browsing={workspaceFileBrowsing.current}
+                space={toolSpace}
+                remote={!!remote}
+                suspended={worktreeSpace === toolSpace.id}
+                checkoutRoot={checkoutRoot}
+                onEntryCount={countFiles}
+                {...(selectedLink && { initialPath: selectedLink })}
+              />
+            )}
+          </div>
+          {worktreeSpace === toolSpace.id && (
+            <WorkspaceWorktrees
+              key={toolSpace.id}
+              space={toolSpace}
+              machine={machine?.name ?? "本机"}
+              remote={!!remote}
+              connected={!remote || remoteOnline}
+              writable={desktop && localWritable && (!remote || remoteOnline)}
+              checkout={currentCheckout}
+              onOpen={openCheckout}
+              onBack={returnToFiles}
+              onRemoved={(root) => {
+                if (currentCheckout?.root === root) setCheckoutSelection(undefined);
+              }}
+            />
+          )}
+        </>
+      ) : aux === "changes" ? (
+        <WorkbenchChanges
+          key={toolKey}
+          space={toolSpace}
+          remote={!!remote}
+          checkoutRoot={checkoutRoot}
+          browsing={workspaceChangeBrowsing[toolKey]}
+          onChangeCount={countChanges}
+          onOpenGraph={(trigger) => {
+            graphTrigger.current = trigger;
+            setGraphScope(toolKey);
+          }}
+          remember={(patch) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [toolKey]: { ...previous[toolKey], ...patch } }))}
+          writable={desktop && (remote ? remoteOnline && targetView.data?.writable === true : view?.writable === true)}
+        />
+      ) : remote ? (
+        <TargetHistory
+          key={toolKey}
+          target={{ machineId: remote.machineId, spaceId: remote.id, spaceRevision: remote.revision, checkoutRoot }}
+          machine={machine?.name ?? remote.machineId}
+          connected={remoteOnline}
+          view={targetView.data}
+          onTerminal={(saved, id) => {
+            qc.setQueryData(queryKey(engine.vaultId, "homecli.layout.get", scope), saved);
+            if (currentToolKey.current === toolKey) setRemoteFocus({ id, request: createRequestId() });
+          }}
+        />
+      ) : (
+        <HistoryPanel key={toolKey} space={toolSpace} checkoutRoot={checkoutRoot} writable={Boolean(view?.writable)} canLaunch={editable} planLaunch={planHistory} onLocate={locateHistory} />
+      )
+    ) : null;
   return (
     <div className="homecli-workbench-root">
+      <HcMachinesDialog
+        desktop={desktop}
+        showTrigger={false}
+        requestedMachine={machinePicker}
+        returnFocusRef={spaceActionInvoker}
+        onSpace={selectTarget}
+        onChanged={() => {
+          void hosts.refetch();
+          void remoteSpaces.refetch();
+        }}
+      />
+      {narrow && (
+        <SlideDrawer
+          open={workspaceActive && navigationDrawer === "open"}
+          title="会话导航"
+          variant="navigation"
+          testId="homecli-sidebar-drawer"
+          closeLabel="关闭会话导航"
+          initialFocusRef={{
+            get current() {
+              return mobileNavigation.current?.querySelector<HTMLElement>("[aria-current='true'], [aria-current='page']") ?? mobileNavigation.current?.querySelector<HTMLElement>(".homecli-space-item[aria-pressed='true']") ?? null;
+            },
+          }}
+          returnFocusRef={navigationButton}
+          onClose={closeNavigation}
+          onClosed={() => {
+            setNavigationDrawer(null);
+            const action = afterNavigationClose.current;
+            afterNavigationClose.current = null;
+            if (workspaceActive && narrow) action?.();
+          }}
+          keepMounted
+        >
+          <div ref={mobileNavigation} className="homecli-spaces homecli-drawer-spaces">
+            {sidebarContent}
+          </div>
+        </SlideDrawer>
+      )}
       <div
-        className={`hu-module-layout homecli-layout${!sessionPage && !graphShown && aux && toolSpace ? " homecli-aux-open" : ""}${sidebarHidden ? " homecli-sidebar-hidden" : ""}`}
+        className={`hu-module-layout homecli-layout${!sessionPage && !graphShown && toolsOpen && toolSpace ? " homecli-aux-open" : ""}${narrow ? " homecli-mobile-layout" : sidebarHidden ? " homecli-sidebar-hidden" : ""}`}
         data-testid="homecli-module"
         data-session-view={sessionPage?.kind}
       >
-        <aside className="homecli-spaces" aria-label="Home CLI 导航">
-          <header className="homecli-brand">
-            <span className="homecli-brand-mark">
-              <SquareTerminal size={15} aria-hidden />
-            </span>
-            <strong>Home CLI</strong>
-            <IconButton icon={Search} label="转到工作区或 Agent（Ctrl+K）" className="homecli-chrome-button" onClick={() => setPalette("search")} />
-            <IconButton icon={sidebarHidden ? PanelLeft : PanelLeftClose} label={sidebarHidden ? "显示侧栏" : "收起侧栏"} className="homecli-chrome-button" aria-expanded={!sidebarHidden} onClick={() => setSidebarHidden(!sidebarHidden)} />
-          </header>
-          <div className="homecli-side-intro">
-            <Button variant="ghost" icon={Activity} className="homecli-sidebar-link" aria-label="全部会话" aria-current={sessionPage?.kind === "all" ? "page" : undefined} onClick={() => setSessionPage({ kind: "all" })}>
-              <span>全部会话</span>
+        {!narrow && (
+          <aside ref={desktopNavigation} className="homecli-spaces" aria-label="Home CLI 导航">
+            <header className="homecli-brand">
+              <span className="homecli-brand-mark">
+                <SquareTerminal size={15} aria-hidden />
+              </span>
+              <strong>Home CLI</strong>
+              <IconButton icon={Search} label="转到工作区或 Agent（Ctrl+K）" className="homecli-chrome-button" onClick={() => setPalette("search")} />
+              <IconButton icon={sidebarHidden ? PanelLeft : PanelLeftClose} label={sidebarHidden ? "显示侧栏" : "收起侧栏"} className="homecli-chrome-button" aria-expanded={!sidebarHidden} onClick={() => setSidebarHidden(!sidebarHidden)} />
+            </header>
+            {sidebarContent}
+          </aside>
+        )}
+        {narrow && (
+          <div className="homecli-mobile-navigation" data-control-toolbar>
+            <Button ref={navigationButton} icon={PanelLeft} aria-haspopup="dialog" aria-expanded={navigationDrawer === "open"} onClick={() => setNavigationDrawer("open")}>
+              会话导航
             </Button>
+            <IconButton icon={Search} label="转到工作区或 Agent（Ctrl+K）" onClick={() => setPalette("search")} />
           </div>
-          <div className="homecli-tools-sidebar-scroll">
-            <WorkbenchSpaces
-              local={availableSpaces}
-              target={remoteSpaces.data ?? []}
-              looseCounts={looseCounts}
-              hosts={hosts.data?.machines ?? []}
-              selected={sessionPage ? undefined : (liveTerminal?.owner.id ?? toolSpace?.id)}
-              selectedSession={sessionPage ? null : (liveTerminal?.agent.id ?? (remote ? focusedTargetSession : currentSession) ?? null)}
-              selectedRoot={currentCheckout?.root}
-              active={workspaceActive}
-              agents={visibleAgents}
-              localConnected={core.data?.state === "connected"}
-              localHcVersion={hosts.data?.core?.version ?? core.data?.version}
-              localKeep={hosts.data?.local?.keepsRunningAfterLogout}
-              desktop={desktop}
-              writable={localWritable}
-              collapsed={sidebarHidden}
-              readOnly={vault.data?.readOnly === true}
-              onNew={openNewSpace}
-              onInbox={(machine) => setSessionPage({ kind: "inbox", machine })}
-              actions={spaceActions}
-            />
-            {liveAgents.isError || scopedAgents.isError ? (
-              <p role="status" className="homecli-tools-muted">
-                无法核对会话 · {liveAgents.error?.message ?? scopedAgents.error?.message}
-              </p>
-            ) : null}
-          </div>
-          <footer className="homecli-sidebar-footer">
-            <HcMachinesDialog
-              desktop={desktop}
-              requestedMachine={machinePicker}
-              returnFocusRef={spaceActionInvoker}
-              onSpace={selectTarget}
-              onChanged={() => {
-                void hosts.refetch();
-                void remoteSpaces.refetch();
-              }}
-            />
-          </footer>
-        </aside>
-        <SessionBrowser page={sessionPage} machines={sessionMachines} spaces={allSpaces} directories={derivedSpaces} agents={visibleAgents} onOpen={chooseAgent} footer={footer} />
+        )}
+        <SessionBrowser page={sessionPage} focusHeading={!narrow} machines={sessionMachines} spaces={allSpaces} directories={derivedSpaces} agents={visibleAgents} onOpen={chooseAgent} footer={footer} />
         <section className="homecli-main" aria-label={liveTerminal?.owner.name ?? toolSpace?.name} hidden={!!sessionPage || graphShown}>
           {currentSavedSpace && (
             <div className="homecli-space-frame">
@@ -1710,6 +1940,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               {offlineNotice}
               {mainTools}
             </div>
+          )}
+          {workspaceActive && !sessionPage && !graphShown && currentDirectory && (
+            <WorkspaceDirectory directory={currentDirectory} scope={JSON.stringify([toolKey, paneContext?.leaf, paneContext?.sessionId, paneContext?.generation, liveTerminal?.request, aux, reviewOpen])} />
           )}
           <div className="homecli-space-body">
             {liveTerminal ? (
@@ -1729,7 +1962,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                   offline={liveOffline}
                   currentAddress={attachedAgent?.address}
                   activity={attachedAgent ? agentActivity(attachedAgent) : undefined}
-                  currentDirectory={attachedAgent?.currentCwd ?? attachedAgent?.cwd ?? liveTerminal.agent.currentCwd ?? liveTerminal.agent.cwd}
                   onAssign={
                     desktop && localWritable && attachedAgent?.external && !attachedAgent.offline
                       ? (element) => {
@@ -2121,118 +2353,74 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     正在读取工作区…
                   </p>
                 ) : null}
-                {showReview && cur && space && (preview || active === currentLeaf?.sessionId) ? (
-                  checkoutUnavailable ? (
-                    <p role="status">{observedDirectory} · 请选择有效工作树后重开审查。</p>
-                  ) : (
-                    <ReviewPanel key={toolKey} spaceId={space.id} spaceRevision={space.revision} checkoutRoot={checkoutRoot} sessionId={cur.id} running={cur.state === "running"} provider={cur.provider} control={reviewControl} />
-                  )
-                ) : null}
                 {footer}
               </div>
             )}
-            {aux && toolSpace ? (
+            {toolsOpen && toolSpace ? (
               <WorkbenchAuxiliary
                 hidden={graphShown}
-                title={aux === "history" ? "会话历史" : aux === "files" ? "文件" : "变更"}
+                title={aux === "history" ? "会话历史" : aux === "files" ? "文件" : aux === "changes" ? "变更" : "预览与审查"}
                 regionLabel={aux === "files" ? "工作区文件" : aux === "changes" ? "工作区变更" : undefined}
                 panelLabel={spaceViews.find(({ id }) => id === aux)?.label}
                 bodyRef={auxiliaryBody}
                 scrollMemory={{ key: JSON.stringify([toolKey, aux, worktreeSpace === toolSpace.id]), positions: auxiliaryScroll.current }}
                 onClose={() => {
                   if (aux === "files" && worktreeSpace === toolSpace.id) returnToFiles();
-                  else setAux(null);
+                  else {
+                    setAux(null);
+                    if (!aux) setShowReview(false);
+                  }
                 }}
                 onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
                 actions={
                   aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || remoteOnline) && localWritable && worktreeSpace !== toolSpace.id ? (
                     <Hint label={<span data-homecli-worktree-hint>新建 Git 工作树</span>}>
                       <button ref={fileWorktreeTrigger} type="button" className="hu-icon-btn" aria-label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)}>
-                        <GitBranch size={17} aria-hidden />
+                        <FolderTree size={16} aria-hidden />
                       </button>
                     </Hint>
                   ) : undefined
                 }
               >
-                {checkoutUnavailable && (aux !== "files" || worktreeSpace !== toolSpace.id) ? (
-                  <div className="homecli-tools-panel-section">
-                    <p role="status">{checkoutPending ? "正在核对原分栏的工作树…" : "原工作树目录不可用。请选择有效工作树。"}</p>
-                    <code title={observedDirectory ?? currentCheckout?.root ?? toolSpace.root}>{observedDirectory ?? currentCheckout?.root ?? toolSpace.root}</code>
-                    {!checkoutPending && desktop && (
-                      <Button
-                        onClick={() => {
-                          setAux("files");
-                          showWorktrees(toolSpace.id);
-                        }}
-                      >
-                        选择工作树
-                      </Button>
-                    )}
-                  </div>
-                ) : aux === "files" ? (
-                  <>
-                    <div hidden={worktreeSpace === toolSpace.id}>
-                      {checkoutUnavailable ? (
-                        <p role="status">原工作树目录不可用。</p>
-                      ) : (
-                        <WorkspaceFilesPanel
-                          key={JSON.stringify([toolKey, selectedLink?.request])}
-                          paneKey={toolKey}
-                          browsing={workspaceFileBrowsing.current}
-                          space={toolSpace}
-                          remote={!!remote}
-                          suspended={worktreeSpace === toolSpace.id}
-                          checkoutRoot={checkoutRoot}
-                          {...(selectedLink && { initialPath: selectedLink })}
-                        />
-                      )}
-                    </div>
-                    {worktreeSpace === toolSpace.id && (
-                      <WorkspaceWorktrees
-                        key={toolSpace.id}
-                        space={toolSpace}
-                        machine={machine?.name ?? "本机"}
-                        remote={!!remote}
-                        connected={!remote || remoteOnline}
-                        writable={desktop && localWritable && (!remote || remoteOnline)}
-                        checkout={currentCheckout}
-                        onOpen={openCheckout}
-                        onBack={returnToFiles}
-                        onRemoved={(root) => {
-                          if (currentCheckout?.root === root) setCheckoutSelection(undefined);
-                        }}
+                <WorkbenchToolGroup
+                  icon={FolderOpen}
+                  label="工作区文件"
+                  count={aux === "files" ? countFor("files") : undefined}
+                  expanded={aux === "files"}
+                  onToggle={!toolsDisabled ? () => selectTool(aux === "files" ? null : "files") : undefined}
+                >
+                  {aux === "files" && toolContent}
+                </WorkbenchToolGroup>
+                <WorkbenchToolGroup
+                  icon={GitBranch}
+                  label="Git 变更"
+                  count={aux === "changes" ? countFor("changes") : undefined}
+                  expanded={aux === "changes"}
+                  onToggle={!toolsDisabled ? () => selectTool(aux === "changes" ? null : "changes") : undefined}
+                >
+                  {aux === "changes" && toolContent}
+                </WorkbenchToolGroup>
+                <WorkbenchToolGroup icon={FileText} label="预览与审查" count={reviewOpen ? countFor("review") : undefined} expanded={reviewOpen} onToggle={canReviewPane ? () => setShowReview(!showReview) : undefined}>
+                  {reviewOpen &&
+                    cur &&
+                    space &&
+                    (checkoutUnavailable ? (
+                      <p role="status">请选择有效工作树后重开审查。</p>
+                    ) : (
+                      <ReviewPanel
+                        key={toolKey}
+                        spaceId={space.id}
+                        spaceRevision={space.revision}
+                        checkoutRoot={checkoutRoot}
+                        sessionId={cur.id}
+                        running={cur.state === "running"}
+                        provider={cur.provider}
+                        control={reviewControl}
+                        onCommentCount={countReviewComments}
                       />
-                    )}
-                  </>
-                ) : aux === "changes" ? (
-                  <WorkbenchChanges
-                    key={toolKey}
-                    space={toolSpace}
-                    remote={!!remote}
-                    checkoutRoot={checkoutRoot}
-                    browsing={workspaceChangeBrowsing[toolKey]}
-                    onOpenGraph={(trigger) => {
-                      graphTrigger.current = trigger;
-                      setGraphScope(toolKey);
-                    }}
-                    remember={(patch) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [toolKey]: { ...previous[toolKey], ...patch } }))}
-                    writable={desktop && (remote ? remoteOnline && targetView.data?.writable === true : view?.writable === true)}
-                  />
-                ) : remote ? (
-                  <TargetHistory
-                    key={toolKey}
-                    target={{ machineId: remote.machineId, spaceId: remote.id, spaceRevision: remote.revision, checkoutRoot }}
-                    machine={machine?.name ?? remote.machineId}
-                    connected={remoteOnline}
-                    view={targetView.data}
-                    onTerminal={(saved, id) => {
-                      qc.setQueryData(queryKey(engine.vaultId, "homecli.layout.get", scope), saved);
-                      if (currentToolKey.current === toolKey) setRemoteFocus({ id, request: createRequestId() });
-                    }}
-                  />
-                ) : (
-                  <HistoryPanel key={toolKey} space={toolSpace} checkoutRoot={checkoutRoot} writable={Boolean(view?.writable)} canLaunch={editable} planLaunch={planHistory} onLocate={locateHistory} />
-                )}
+                    ))}
+                </WorkbenchToolGroup>
+                {aux === "history" && toolContent}
               </WorkbenchAuxiliary>
             ) : null}
           </div>

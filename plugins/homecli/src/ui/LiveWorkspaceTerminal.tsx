@@ -18,6 +18,7 @@ export type LiveTerminalSelection = {
   sessionId?: string | undefined;
   resolvingLayout?: boolean | undefined;
   fromSpace?: boolean | undefined;
+  retainNavigationFocus?: boolean;
   error?: string | undefined;
 };
 
@@ -31,7 +32,6 @@ export function LiveWorkspaceTerminal({
   invalid = false,
   currentAddress,
   activity,
-  currentDirectory,
   onSave,
   onAssign,
   onBack,
@@ -49,7 +49,6 @@ export function LiveWorkspaceTerminal({
   invalid?: boolean;
   currentAddress?: string | null | undefined;
   activity?: WorkbenchAgent["activity"] | undefined;
-  currentDirectory?: string | undefined;
   onSave?: (() => void) | undefined;
   onAssign?: ((element: HTMLElement) => void) | undefined;
   onBack?: (() => void) | undefined;
@@ -112,7 +111,6 @@ export function LiveWorkspaceTerminal({
           <strong>{agent.title}</strong>
           <SessionMarker activity={finished || invalid ? "ended" : disconnected ? "unknown" : (activity ?? agentActivity(agent))} text />
           <span className="homecli-live-address">{currentAddress ?? agent.address}</span>
-          {currentDirectory && <code title={currentDirectory}>{currentDirectory}</code>}
           {agent.external && <Badge>外部</Badge>}
           {state === "open" && !finished && !disconnected && !invalid && control?.canInput && onInterrupt && onTerminate && (
             <WorkbenchMenu label="分栏更多操作" testId="live-terminal-menu">
@@ -149,7 +147,7 @@ export function LiveWorkspaceTerminal({
             paused={offline}
             ariaLabel={`${agent.address ?? agent.title} 终端`}
             displayOptions={display}
-            focusRequest={request}
+            {...(!selection.retainNavigationFocus && { focusRequest: request })}
             onConnectionStateChange={setState}
             onTerminalControl={setControl}
           />

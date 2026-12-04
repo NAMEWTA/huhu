@@ -5,6 +5,7 @@ import { act, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Pane, PaneLeaf } from "../src/shared/workspace-layout.js";
 import { hasPane, WorkspaceCanvas } from "../src/ui/WorkspaceCanvas.js";
+import { WorkspaceDirectory } from "../src/ui/WorkspaceDirectory.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
@@ -91,6 +92,37 @@ afterEach(async () => {
   outer.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+test("工作目录复制仅在宿主写入成功后反馈，旧会话回执不会点亮新会话", async () => {
+  vi.useFakeTimers();
+  let completeFirst!: () => void;
+  const first = new Promise<void>((resolve) => {
+    completeFirst = resolve;
+  });
+  const copyText = vi.fn<(path: string) => Promise<void>>().mockReturnValueOnce(first).mockRejectedValueOnce(new Error("剪贴板不可用")).mockResolvedValueOnce(undefined);
+  vi.stubGlobal("huhuHost", { copyText });
+  const directory = "/tmp/很长的工作区目录/当前工作树";
+  const show = (scope: string, path: string) => act(() => root.render(<WorkspaceDirectory scope={scope} directory={path} />));
+  const copy = () => outer.querySelector<HTMLButtonElement>('[aria-label="复制工作目录"]')!;
+  const feedback = () => outer.querySelector<HTMLElement>(".hu-copy-feedback")!;
+  await show("旧会话", directory);
+  await act(() => copy().click());
+  expect(copyText).toHaveBeenLastCalledWith(directory);
+  expect(feedback().dataset.status).toBe("pending");
+  expect(outer.querySelector(".homecli-directory-tail")?.textContent).toBe("当前工作树");
+  await show("新会话", "/tmp/新目录");
+  await act(() => completeFirst());
+  expect(feedback().dataset.status).toBe("idle");
+  await act(() => copy().click());
+  expect(copyText).toHaveBeenLastCalledWith("/tmp/新目录");
+  expect(feedback().dataset.status).toBe("error");
+  expect(outer.querySelector('[role="status"]')?.textContent).toContain("可重试");
+  await act(() => copy().click());
+  expect(feedback().dataset.status).toBe("success");
+  await act(() => void vi.advanceTimersByTime(1000));
+  expect(feedback().dataset.status).toBe("idle");
 });
 
 test("远端窗格待核对时保留原终端，原进程失效后移除", async () => {

@@ -1,5 +1,5 @@
 import { Button, EmptyState, IconButton, type TerminalControl } from "@huhu/ui";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Folder, GitBranch, Maximize, Minimize, Pencil, Plus, Rows2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Folder, GitBranch, Maximize2, Minimize2, Pencil, Plus, Rows2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { leaves, type Pane, type PaneDrop, type PaneLeaf, type SplitDirection } from "../shared/workspace-layout.js";
 import { AgentIcon } from "./AgentIcon.js";
@@ -20,6 +20,7 @@ export interface WorkspaceSession {
   name: string;
   state: string;
   terminalId: string | null;
+  createdAt?: string;
   cwd?: string;
   generation?: string | undefined;
   exitCode?: number | null;
@@ -361,7 +362,7 @@ export function WorkspaceCanvas({
               onPointerDown={() => onFocus(leaf.id, leaf.sessionId)}
             >
               <header
-                className="homecli-workspace-pane-header"
+                className="homecli-workspace-pane-header homecli-panel-heading"
                 onPointerDown={(event) => {
                   if (!editable || !event.isPrimary || event.button !== 0 || !host.current || (event.target as HTMLElement).closest("button")) return;
                   moving.current = { leaf, pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false };
@@ -400,7 +401,7 @@ export function WorkspaceCanvas({
                 ) : (
                   <IconButton icon={Plus} label="在此处新建" className="homecli-chrome-button" disabled={!editable || !launchable} data-testid="workspace-pane-launch" onClick={(event) => onRequest(event.currentTarget, leaf.id)} />
                 )}
-                {paneCount > 1 ? <IconButton icon={zoom ? Minimize : Maximize} label={zoom ? "还原分栏" : "放大分栏"} className="homecli-chrome-button" onClick={() => onZoom(leaf.id)} /> : null}
+                {paneCount > 1 ? <IconButton icon={zoom ? Minimize2 : Maximize2} label={zoom ? "还原分栏" : "放大分栏"} aria-pressed={Boolean(zoom)} className="homecli-chrome-button" onClick={() => onZoom(leaf.id)} /> : null}
                 {leaf.sessionId || retained ? (
                   <WorkbenchMenu label="分栏更多操作" testId="workspace-pane-menu">
                     {(close) => (
