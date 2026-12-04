@@ -67,9 +67,9 @@ export function WorkspaceCloseDialog({
           <p>
             {space.name} 的 {preview.tabs} 个标签将收起。{space.running} 个活跃会话仍可从侧栏打开。
           </p>
-          <p>
+          <small className="homecli-close-space-context">
             {preview.machine} · <code>{space.root}</code>
-          </p>
+          </small>
         </>
       ) : single ? (
         <p>{canTerminate ? "HC 会结束以下进程，Space 与项目目录保留。" : "可以收起视图，或先从原任务入口处理受保护的终端。"}</p>

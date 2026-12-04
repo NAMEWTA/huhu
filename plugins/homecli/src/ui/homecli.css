@@ -73,26 +73,37 @@
     display: block;
     color: var(--muted);
   }
-  .homecli-close-dialog.hu-modal-compact > .hu-modal-head {
-    padding: 16px 18px 5px;
+  :is(.homecli-close-dialog, .homecli-launch-dialog).hu-modal-compact > .hu-modal-head {
+    padding: 16px 18px 8px;
   }
-  .homecli-close-dialog.hu-modal-compact > .hu-modal-head h2 {
-    font-size: 19px;
+  :is(.homecli-close-dialog, .homecli-launch-dialog).hu-modal-compact > .hu-modal-head h2 {
+    font: 700 18px/1.35 var(--font-ui);
+  }
+  .homecli-launch-dialog.hu-modal-compact > .hu-modal-body {
+    padding: 0 18px;
+  }
+  .homecli-launch-dialog .hu-form-primary {
+    gap: 10px;
   }
   .homecli-close-dialog.hu-modal-compact > .hu-modal-body {
-    padding: 6px 18px 4px;
+    padding: 0 18px;
   }
   .homecli-close-dialog.hu-modal-compact .hu-modal-body > p {
-    margin: 6px 0;
+    margin: 4px 0;
+  }
+  .homecli-close-space-context {
+    display: block;
+    overflow-wrap: anywhere;
+    color: var(--muted);
   }
   .homecli-close-dialog.hu-modal-compact .homecli-close-impacts {
-    margin: 10px 0 0;
+    margin: 8px 0 0;
   }
-  .homecli-close-dialog.hu-modal-compact > .hu-modal-footer {
+  :is(.homecli-close-dialog, .homecli-launch-dialog).hu-modal-compact > .hu-modal-footer {
     gap: 6px;
     padding: 8px 18px 16px;
   }
-  .homecli-close-dialog.hu-modal-compact .hu-modal-footer > .hu-btn {
+  :is(.homecli-close-dialog, .homecli-launch-dialog).hu-modal-compact .hu-modal-footer > .hu-btn {
     min-block-size: 31px;
     padding: 4px 8px;
   }
@@ -241,8 +252,12 @@
     min-block-size: 0;
   }
   .homecli-workspace-empty > .hu-empty-state {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    min-block-size: 0;
     align-items: flex-start;
     gap: 8px;
+    padding: 0;
     text-align: start;
   }
   .homecli-workspace-empty > .hu-empty-state h3 {
@@ -260,7 +275,9 @@
   .homecli-workspace-empty {
     display: grid;
     flex: 1;
-    place-items: center;
+    min-block-size: 0;
+    place-items: safe center;
+    overflow: auto;
     padding: 12px;
     color: var(--muted);
     text-align: center;

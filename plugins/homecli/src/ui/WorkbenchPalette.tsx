@@ -87,6 +87,7 @@ export function WorkbenchPalette({ mode, actions, onClose }: { mode: "commands" 
 
 export function WorkbenchAuxiliary({
   title,
+  regionLabel = title,
   panelLabel,
   hidden = false,
   onClose,
@@ -97,6 +98,7 @@ export function WorkbenchAuxiliary({
   children,
 }: {
   title: string;
+  regionLabel?: string | undefined;
   panelLabel?: string | undefined;
   hidden?: boolean;
   onClose(): void;
@@ -128,7 +130,7 @@ export function WorkbenchAuxiliary({
       tabIndex={-1}
       hidden={hidden}
       className="homecli-workbench-auxiliary"
-      aria-label={title}
+      aria-label={regionLabel}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && !document.querySelector("dialog[open]")) {
           event.stopPropagation();
@@ -139,7 +141,7 @@ export function WorkbenchAuxiliary({
       <header className="homecli-tools-section-head">
         <strong>{title}</strong>
         {actions}
-        <IconButton icon={X} label={`关闭 ${title}`} onClick={onClose} />
+        <IconButton icon={X} label={`关闭 ${regionLabel}`} onClick={onClose} />
       </header>
       <div
         ref={body}

@@ -132,6 +132,7 @@ test("新建会话按原型排列程序，使用 HC 返回的可用模板", asyn
       />,
     );
   await render([]);
+  expect(button("取消").classList.contains("hu-btn-ghost")).toBe(true);
   const choices = [...dialog().querySelectorAll<HTMLInputElement>('input[name="provider"]')];
   expect(choices.map(({ value }) => value)).toEqual(["codex", "claude", "pi", "agy", "shell", "template"]);
   expect(choices.find(({ value }) => value === "shell")?.checked).toBe(true);
@@ -227,11 +228,14 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   });
   await mount(<HomecliModule section="" onSection={() => {}} />);
   const pane = (id: string) => outer.querySelector<HTMLElement>(`[data-pane-id="${id}"]`)!;
+  const terminalTab = outer.querySelector('[data-testid="homecli-workspace-tabstrip"] [role="tab"]')!;
   const focus = (id: string) => act(async () => pane(id).focus());
   const row = (path: string) => outer.querySelector("file-tree-container")?.shadowRoot?.querySelector<HTMLElement>(`[data-item-path="${path}"]`);
   await click(toolTab("文件"));
   await vi.waitFor(() => expect(release).toBeDefined());
+  expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
   await focus("right");
+  expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
   await vi.waitFor(() => expect(row("right.md")).toBeTruthy());
   expect(capability("homecli.workspaces.local.files.list").at(-1)?.[1]).toMatchObject({ checkoutRoot: review });
   await act(async () => release({ entries: [{ path: "late-left.md", kind: "file" }] }));
@@ -344,7 +348,9 @@ test("Space 工具可用方向键切换焦点，打开与关闭辅助栏时保�
   expect(terminalTab.getAttribute("aria-selected")).toBe("true");
   await click(filesTab);
   expect(filesTab.getAttribute("aria-selected")).toBe("true");
-  expect(outer.querySelector('aside[aria-label="工作区文件"]')).not.toBeNull();
+  const filesPanel = outer.querySelector('aside[aria-label="工作区文件"]');
+  expect(filesPanel?.querySelector("header strong")?.textContent).toBe("文件");
+  expect(filesPanel?.querySelector('[role="tabpanel"]')?.getAttribute("aria-label")).toBe("文件");
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
   await click(toolTab("历史"));
   expect(outer.querySelector('aside[aria-label="会话历史"]')).not.toBeNull();
