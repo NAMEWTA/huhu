@@ -1,6 +1,6 @@
 import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanSummary } from "@huhu/contracts";
-import { Badge, Button, ChoiceSegmented, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
+import { Button, ChoiceSegmented, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
 import { Activity, Files, FolderOpen, GitBranch, GitPullRequest, History, Monitor, PanelLeft, PanelLeftClose, Plus, Search, Server, SquareTerminal, X } from "lucide-react";
 import {
   AutomationPlanLink,
@@ -39,7 +39,7 @@ import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "./TargetWorkspa
 import { TargetHistory } from "./TargetHistory.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
 import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
-import { agentActivity, type DerivedSpace, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import { activityLabels, agentActivity, type DerivedSpace, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
 import { describeCloseResults, WorkspaceCloseDialog, type CloseSelection, type ClosePreview } from "./WorkspaceCloseDialog.js";
@@ -655,11 +655,13 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     });
   }
 
-  const stateBadge = (s: Session) => {
+  function sessionStatus(s: Session) {
     const agent = agentRows.find(({ sessionId }) => sessionId === s.id);
     const activity = s.state === "exited" || s.state === "failed" ? "ended" : agent ? agentActivity(agent) : s.waiting?.active ? "action" : s.state === "running" ? "running" : "unknown";
-    return <SessionMarker activity={activity} label={s.state === "failed" ? t.failed : undefined} text />;
-  };
+    return { activity, label: s.state === "failed" ? t.failed : activityLabels[activity] };
+  }
+
+  const stateBadge = (s: Session) => <SessionMarker {...sessionStatus(s)} text />;
 
   function tabFocus(tabId: string, leafId: string, sessionId: string | null, zoomId: string | null = null) {
     if (space && sessionId) focusedSessionBySpace.current.set(space.id, sessionId);
@@ -1052,25 +1054,17 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   function tabDisplay(entry: SpaceLayout["tabs"][number]): StripTab {
     const leavesInTab = leaves(entry.pane);
-    const selected = entry.id === tab?.id ? currentLeaf : (leavesInTab.find(({ id }) => id === focusByTab.current.get(entry.id)?.leaf) ?? leavesInTab[0]);
+    const first = leavesInTab.find(({ sessionId }) => sessionId);
+    const selected = entry.id === tab?.id ? currentLeaf : (leavesInTab.find(({ id }) => id === focusByTab.current.get(entry.id)?.leaf) ?? first);
+    const firstSession = list.find(({ id }) => id === first?.sessionId);
     const session = list.find(({ id }) => id === selected?.sessionId);
+    const label = workspaceTabLabel(entry.pane, (id) => list.find((item) => item.id === id)?.name ?? "原会话");
     return {
       id: entry.id,
-      label: workspaceTabLabel(entry.pane, (id) => list.find((item) => item.id === id)?.name ?? "原会话"),
+      label,
+      ...(firstSession && { icon: <AgentIcon id={firstSession.provider} size={14} name={firstSession.name} /> }),
       ...(session && {
-        icon: (
-          <span className="homecli-tab-icon">
-            <AgentIcon id={session.provider} name={session.name} />
-            {session.waiting?.active ? (
-              <Badge tone="warning" data-testid="session-waiting">
-                {t.needsYou}
-              </Badge>
-            ) : (
-              stateBadge(session)
-            )}
-          </span>
-        ),
-        title: `${session.name} · ${session.terminalId ?? "待核对"}`,
+        title: [label, firstSession?.id !== session.id ? session.name : null, session.terminalId ?? "待核对", session.waiting?.active ? t.needsYou : sessionStatus(session).label].filter(Boolean).join(" · "),
       }),
     };
   }

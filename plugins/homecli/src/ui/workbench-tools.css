@@ -233,6 +233,7 @@
   .homecli-project-checkouts,
   .homecli-project-sessions {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px;
     margin: 0 0 0 12px;
     padding: 0;
@@ -308,6 +309,7 @@
   }
   .homecli-space-item > span:not(.homecli-status-dot, .homecli-space-mark) {
     flex: 1;
+    min-inline-size: 0;
   }
   .homecli-space-item > small {
     max-inline-size: 4.5rem;

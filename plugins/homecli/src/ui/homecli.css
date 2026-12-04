@@ -30,13 +30,10 @@
   .homecli-chip-input {
     min-width: 180px;
   }
-  .homecli-workspace-move,
-  .homecli-tab-icon {
+  .homecli-workspace-move {
     display: flex;
     align-items: center;
     gap: 4px;
-  }
-  .homecli-workspace-move {
     padding: 3px 12px;
   }
   .homecli-tabs {
@@ -67,6 +64,15 @@
     align-self: stretch;
     block-size: auto;
     padding-inline: 8px;
+  }
+  .homecli-tabs [role="tab"] > :is(.homecli-icon, .homecli-icon-fallback) {
+    flex: none;
+  }
+  .homecli-tabs [role="tab"] > span:last-child {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .homecli-tabs .hu-tabstrip-item > [role="tab"]:focus-visible {
     outline-offset: -3px;

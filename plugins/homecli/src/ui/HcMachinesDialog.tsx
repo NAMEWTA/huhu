@@ -347,7 +347,7 @@ export function HcMachinesDialog({
   );
   const addButton = (
     <Button
-      icon={Plus}
+      icon={inline ? Plus : Server}
       variant={inline ? "secondary" : "ghost"}
       className={inline ? undefined : "homecli-sidebar-link"}
       onClick={() => {

@@ -251,7 +251,12 @@ async function splitProject(surface: Surface) {
     await expect(review.getByText("需要处理", { exact: true })).toBeVisible();
   }
   await review.locator(".xterm").click();
-  await expect(page.getByTestId("homecli-workspace-tabstrip").getByRole("tab", { name: "开发环境 · 2 栏", exact: true, selected: true })).toBeVisible();
+  const tab = page.getByTestId("homecli-workspace-tabstrip").getByRole("tab", { name: "开发环境 · 2 栏", exact: true, selected: true });
+  await expect(tab).toHaveText("开发环境 · 2 栏");
+  const label = tab.locator(":scope > span:last-child");
+  await expect(label).toHaveCSS("white-space", "nowrap");
+  await expect.poll(() => label.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  if (!core) await expect(tab).toHaveAccessibleDescription(/需要你操作|需要处理/);
   return { owner, first, review };
 }
 
@@ -361,13 +366,17 @@ async function expectGraphReady(page: Page) {
 
 const localCore = { localCore: true };
 const remoteCore = { remoteCore: true };
-const workbench = async (surface: Surface) => {
+const workbench = async (surface: Surface, { preview = false } = {}) => {
   const { page, checkout } = surface;
   const { review } = await splitProject(surface);
-  await showWorkspaceFiles(page, checkout);
+  await showWorkspaceFiles(page, checkout, { preview });
   const terminalInput = review.locator(".xterm-helper-textarea");
   await terminalInput.focus();
   await expect(terminalInput).toBeFocused();
+  if (preview) {
+    const files = aside(page, "工作区文件");
+    await expect(files.getByRole("tree", { name: "目录内容" }).locator('[data-item-path="src/workspace.ts"]')).toHaveAttribute("aria-selected", "true");
+  }
 };
 
 capture("stage3-workbench", localCore, workbench);
@@ -421,14 +430,17 @@ capture("stage3-parked", localCore, async (surface) => {
   await showWorkspaceFiles(page, surface.checkout);
   await (await scopeMenu(page, owner)).getByRole("menuitem", { name: "收起全部视图…", exact: true }).click();
   await button(page.getByTestId("workspace-hide-all-dialog"), "仅收起视图").click();
-  await expect(page.getByRole("heading", { name: "视图已收起", exact: true })).toBeVisible();
+  const parkedHeading = page.getByRole("heading", { name: "视图已收起", exact: true });
+  await expect(parkedHeading).toBeVisible();
   await expect(button(page, "打开原终端")).toBeVisible();
   await showWorkspaceFiles(page, surface.vault);
+  await parkedHeading.click();
+  const tree = aside(page, "工作区文件").getByRole("tree", { name: "目录内容" });
+  await expect(tree.locator('[data-item-path="src/ui/"]')).not.toBeFocused();
+  const machineTree = aside(page, "Home CLI 导航").locator(".homecli-tools-sidebar-scroll");
+  await expect.poll(() => machineTree.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
-const fileWorkbench = async (surface: Surface) => {
-  await splitProject(surface);
-  await showWorkspaceFiles(surface.page, surface.checkout, { preview: true });
-};
+const fileWorkbench = (surface: Surface) => workbench(surface, { preview: true });
 capture("stage3-files", localCore, fileWorkbench);
 capture("stage3-files-dark", localCore, fileWorkbench);
 capture("stage3-changes", localCore, async (surface) => {

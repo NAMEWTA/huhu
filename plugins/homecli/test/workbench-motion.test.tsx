@@ -172,14 +172,14 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "mixed", pane: { kind: "split", id: "divider", axis: "columns", ratio: 0.5, first: left, second: right } }] } });
   fake.data.set("homecli.sessions.list", [
     { id: "one", spaceId: space.id, name: "左终端", cwd: main, provider: "shell", terminalId: "t1", state: "running" },
-    { id: "two", spaceId: space.id, name: "右终端", cwd: review, provider: "shell", terminalId: "t2", state: "running" },
+    { id: "two", spaceId: space.id, name: "右终端", cwd: review, provider: "codex", terminalId: "t2", state: "running", waiting: { active: true, kind: "permission", msg: "待核对" } },
   ]);
   fake.data.set("homecli.sessions.live", {
     coreId: "fixture-core",
     spaces: [],
     agents: [
       { id: "agent-one", sessionId: "one", parentId: null, spaceId: space.id, title: "左栏终端的实时标题", address: "t1", cwd: main, provider: "shell", activity: "running" },
-      { id: "agent-two", sessionId: "two", parentId: null, spaceId: space.id, title: "右栏终端的实时标题", address: "t2", cwd: review, provider: "shell", activity: "running" },
+      { id: "agent-two", sessionId: "two", parentId: null, spaceId: space.id, title: "右栏终端的实时标题", address: "t2", cwd: review, provider: "codex", activity: "action" },
     ],
   });
   fake.data.set("homecli.workspaces.local.gitSummary", { branch: "main" });
@@ -238,6 +238,10 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
   await focus("right");
   expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
+  expect(terminalTab.textContent).toBe("左终端 · 2 栏");
+  expect(terminalTab.getAttribute("title")).toBe("左终端 · 2 栏 · 右终端 · t2 · 需要你操作");
+  expect(terminalTab.querySelector("[data-provider-icon]")?.getAttribute("data-provider-icon")).toBe("shell");
+  expect(pane("right").textContent).toContain("需要处理");
   await vi.waitFor(() => expect(row("right.md")).toBeTruthy());
   expect(capability("homecli.workspaces.local.files.list").at(-1)?.[1]).toMatchObject({ checkoutRoot: review });
   await act(async () => release({ entries: [{ path: "late-left.md", kind: "file" }] }));
@@ -884,7 +888,9 @@ test("机器管理在收起的本机行提供检测图标", async () => {
     return {};
   });
   await mount(<HcMachinesDialog desktop />);
-  await click(button("机器管理"));
+  const manage = button("机器管理");
+  expect(manage.querySelector("svg.lucide-server")).not.toBeNull();
+  await click(manage);
   const row = dialog().querySelector('[data-machine-id="local"]')!;
   expect(row.querySelector("details")?.open).toBe(false);
   expect(row.querySelector("summary")?.textContent).toContain("本地 HC");
