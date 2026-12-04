@@ -420,6 +420,7 @@
     overscroll-behavior: contain;
     padding: 5px;
     background: var(--elevated);
+    box-shadow: var(--shadow-dialog);
   }
   .homecli-space-menu-title {
     display: flex;
@@ -430,7 +431,15 @@
     border-block-end: 1px solid var(--line);
   }
   .homecli-space-menu-title > .homecli-space-mark {
-    flex: none;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 24px;
+    block-size: 22px;
+    border-radius: var(--radius-control);
+    background: color-mix(in srgb, var(--space-light) 12%, transparent);
+  }
+  [data-mode="dark"] .homecli-space-menu-title > .homecli-space-mark {
+    background: color-mix(in srgb, var(--space-dark) 14%, transparent);
   }
   .homecli-space-menu-title > div,
   .homecli-space-menu-machine > span {
@@ -504,6 +513,9 @@
   @media (forced-colors: active) {
     .homecli-space-mark {
       color: ButtonText;
+    }
+    .homecli-space-menu-title > .homecli-space-mark {
+      border: 1px solid CanvasText;
     }
     .homecli-space-row:has([aria-pressed="true"]),
     .homecli-collapsed-spaces > .hu-btn[aria-pressed="true"] {

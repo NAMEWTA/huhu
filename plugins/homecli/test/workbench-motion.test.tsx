@@ -337,7 +337,7 @@ test("Space 工具可用方向键切换焦点，打开与关闭辅助栏时保�
   fake.data.set("homecli.workspaces.local.list", [space]);
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "leaf", sessionId: "shell" } }] } });
   fake.data.set("homecli.sessions.list", [{ id: "shell", spaceId: space.id, name: "原终端", cwd: space.root, provider: "shell", terminalId: "t1", state: "running" }]);
-  fake.data.set("homecli.sessions.agents", [{ id: "agent", sessionId: "shell", spaceId: space.id, title: "原终端", provider: "shell", address: "t1", parentId: null, cwd: space.root, activity: "running" }]);
+  fake.data.set("homecli.sessions.agents", [{ id: "agent", sessionId: "shell", spaceId: space.id, title: "原终端", provider: "shell", address: "t1", parentId: null, cwd: space.root, activity: "running", controlled: true }]);
   await mount(<HomecliModule section="" onSection={() => {}} />);
   const terminal = outer.querySelector('[data-testid="homecli-pty"]');
   expect(terminal).not.toBeNull();
@@ -346,7 +346,10 @@ test("Space 工具可用方向键切换焦点，打开与关闭辅助栏时保�
   expect(sidebar.querySelector('section[aria-label="机器与 Space"]')).not.toBeNull();
   expect(sidebar.querySelector('[data-testid="homecli-space-item"]')?.getAttribute("aria-description")).toBe("1 个会话");
   await click(button("展开 开发 项目"));
-  expect(sidebar.querySelector('[data-session-id="shell"]')?.getAttribute("aria-current")).toBe("true");
+  const row = sidebar.querySelector('[data-session-id="shell"]');
+  expect(row?.getAttribute("aria-current")).toBe("true");
+  expect(row?.getAttribute("aria-label")).toBe("打开会话 原终端 · 受控任务 · 运行中");
+  expect(row?.querySelector("small")?.textContent).toBe("受控任务");
 
   const press = (node: HTMLElement, key: string) => act(() => void node.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
   const terminalTab = toolTab("终端");
@@ -724,8 +727,8 @@ test("全部会话组合条件、折叠摘要与两种清除操作保留所选�
   const open = vi.fn();
   const agents: WorkbenchAgent[] = [
     { id: "one", parentId: null, sessionId: "s1", provider: "codex", address: "t1", spaceId: space.id, title: "修订本机", activity: "action" },
-    { id: "two", parentId: null, sessionId: null, provider: "Claude-Code", address: "box/t2", machine: "box", machineId: "box", title: "修订目标机", activity: "action" },
-    { id: "three", parentId: "two", sessionId: null, provider: "pi", address: "box/t3", machine: "box", machineId: "box", title: "等待", activity: "waiting" },
+    { id: "two", parentId: null, sessionId: null, provider: "Claude-Code", address: "box/t2", machine: "box", machineId: "box", title: "修订目标机", activity: "action", external: true },
+    { id: "three", parentId: "two", sessionId: null, provider: "pi", address: "box/t3", machine: "box", machineId: "box", title: "等待", activity: "waiting", controlled: true },
   ];
   await mount(
     <SessionBrowser
@@ -749,6 +752,9 @@ test("全部会话组合条件、折叠摘要与两种清除操作保留所选�
   expect([...outer.querySelectorAll<HTMLElement>("[data-provider-icon]")].map(({ dataset }) => dataset.providerIcon).sort()).toEqual(["claude", "codex", "pi"]);
   expect(outer.querySelector('[data-agent-id="two"] .homecli-session-branch')).toBeNull();
   expect(outer.querySelector('[data-agent-id="three"] .homecli-session-branch')?.getAttribute("aria-hidden")).toBe("true");
+  expect(outer.querySelector('[data-agent-id="one"]')?.textContent).not.toContain("受控任务");
+  expect(outer.querySelector('[data-agent-id="two"]')?.textContent).toContain("外部");
+  expect(outer.querySelector('[data-agent-id="three"]')?.textContent).toContain("受控任务");
   await fill(search, "修订");
   await click(button("筛选会话 · 筛选"));
   await pick("action");

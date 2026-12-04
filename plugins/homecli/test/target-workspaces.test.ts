@@ -7,10 +7,11 @@ import { exportPackage, importPackage, machineId, Vault } from "@huhu/vault";
 import type { CapabilityDefinition, HuhuApi } from "@huhu/kernel";
 import { expect, test, vi } from "vitest";
 import { HcMachines } from "../src/engine/hc-machines.js";
+import { identifyCore, launchLabels, type LaunchReceipt } from "../src/engine/launch-binding.js";
 import { createTerminalBridge, hasRemoteTerminalControl } from "../src/engine/terminal-bridge.js";
 import { SpaceStore } from "../src/engine/spaces.js";
 import { readAcceptedTargetLayout, TargetWorkspaces, targetDocument } from "../src/engine/target-workspaces.js";
-import type { LiveTerminals } from "../src/shared/workbench-agents.js";
+import { LiveTerminalsSchema, WorkbenchAgentSchema, type LiveTerminals } from "../src/shared/workbench-agents.js";
 import { terminalDirectory, directoryKey, containsTerminalDirectory } from "../src/engine/workbench-spaces.js";
 import { registerWorkbenchAgents } from "../src/engine/workbench-agents.js";
 import { registerWorkbenchTransfer } from "../src/engine/workbench-transfer.js";
@@ -642,6 +643,66 @@ test("target paths preserve roots, use Windows separators and case, and match wh
   expect(terminalDirectory("win32", "//Host/Share")).toBe("\\\\Host\\Share\\");
   expect(containsTerminalDirectory("win32", "c:/Users/HUHU", "C:/users/huhu/project")).toBe(true);
   expect(terminalDirectory("win32", "\\unknown-volume")).toBeNull();
+});
+
+test("会话行只投影与原进程代次匹配的受控归属", async () => {
+  const fixture = await workspaceFixture();
+  try {
+    const { root, vault, core, fake, machines, spaces, workspaces, box, deviceId } = fixture;
+    const local = spaces.save({ name: "本机", root }, true);
+    const identity = await identifyCore(await core.ensure());
+    const remote = await machines.launchProgram({ id: box.machineId, name: "box" }, box.root, requestId(201), { argv: ["/bin/sh"], controlled: true });
+    const manual = await workspaces.launch({ ...scope(box), baseVersion: 0, target: { kind: "tab" }, provider: "shell", id: requestId(202) });
+    const rootFacts = { state: "live", finished_ms: null, exit_code: null, pid: 7120, created_ms: 1_796_024_000_000 };
+    const localRows = [{ controlled: "codex" as const }, { dispatchOwned: true as const }].map((origin, i) => {
+      const address = `t${8 + i}`;
+      const launchReceipt: LaunchReceipt = {
+        vaultId: vault.id,
+        machineId: deviceId,
+        intentHash: "intent",
+        executionHash: "execution",
+        argvHash: null,
+        attempt: { id: `attempt-${i}`, core: identity, binding: { address, pid: rootFacts.pid, createdMs: rootFacts.created_ms } },
+      };
+      const record = { id: `sess-local-${i}`, name: address, provider: "codex", requestId: `request-${i}`, spaceId: local.id, state: "running", launchReceipt, ...origin };
+      const terminal = { ...rootFacts, address, cwd: root, labels: launchLabels(vault.id, record) };
+      fake.terminals.set(address, terminal);
+      return { record, terminal };
+    });
+    const { api, capabilities } = capabilityFixture(vault.files, root, vault.id);
+    const sessions = {
+      find: (id: string) => localRows.find(({ record }) => record.id === id)?.record,
+      workspaceTerminalFacts: async () => ({
+        roots: new Map(localRows.map((row) => [row.record.id, row])),
+        terminals: new Map(localRows.map(({ terminal }) => [terminal.address, terminal])),
+      }),
+    };
+    registerWorkbenchAgents(api, sessions as never, spaces, core, machines, workspaces);
+    const caller = { caller: "desktop", signal: new AbortController().signal } as never;
+    const read = async () => LiveTerminalsSchema.parse(await capabilities.get("homecli.sessions.live")!.handler(caller, {})).agents;
+    fake.terminals.set("box/t9", { ...rootFacts, address: "box/t9", cwd: box.root, parent: remote.address, die_with_parent: true, labels: {} });
+
+    const before = await read();
+    expect(
+      before
+        .filter(({ controlled }) => controlled)
+        .map(({ address }) => address)
+        .sort(),
+    ).toEqual([remote.address, "t8", "t9"].sort());
+    expect(before.find(({ address }) => address === manual.terminal.address)).toMatchObject({ external: false });
+    expect(before.find(({ address }) => address === "box/t9")).toMatchObject({ parentId: before.find(({ address }) => address === remote.address)?.id, external: true });
+    const scoped = WorkbenchAgentSchema.array().parse(await capabilities.get("homecli.sessions.agents")!.handler(caller, scope(local)));
+    expect(scoped.map(({ controlled }) => controlled)).toEqual([true, true]);
+
+    fake.terminals.get(remote.address)!.created_ms++;
+    fake.terminals.set("t8", { ...localRows[0]!.terminal, pid: rootFacts.pid + 1 });
+    const after = await read();
+    expect(after.find(({ address }) => address === remote.address)).not.toHaveProperty("controlled");
+    expect(after.find(({ address }) => address === "t8")).not.toHaveProperty("controlled");
+    expect(after.find(({ address }) => address === "t9")?.controlled).toBe(true);
+  } finally {
+    await fixture.close();
+  }
 });
 
 test("live discovery groups every process by same-machine longest root and saves only on confirmation", async () => {

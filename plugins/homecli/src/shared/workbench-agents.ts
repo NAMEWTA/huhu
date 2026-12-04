@@ -26,6 +26,7 @@ export const WorkbenchAgentSchema = z.object({
   checkoutRoot: z.string().optional(),
   branch: z.string().optional(),
   external: z.boolean().optional(),
+  controlled: z.literal(true).optional(),
 });
 export type WorkbenchAgent = z.infer<typeof WorkbenchAgentSchema>;
 
