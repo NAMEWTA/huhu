@@ -203,26 +203,24 @@ export function ReviewPanel({
       {diff.files.length === 0 ? (
         <EmptyState title={c.clean} />
       ) : (
-        <div className="hu-row" style={{ alignItems: "flex-start" }}>
-          <div style={{ flex: "0 1 18rem", minWidth: 0 }}>
-            <ChangeFileTree
-              title={c.files}
-              files={diff.files.map((entry) => ({
-                id: entry.path,
-                path: entry.path,
-                oldPath: entry.oldPath,
-                status: entry.status,
-                statusLabel: statusLabel[entry.status],
-                detail: entry.binary ? "二进制" : `+${entry.additions} −${entry.deletions}`,
-              }))}
-              selected={file?.path}
-              onSelect={(path) => {
-                setSel(path);
-                setDraft(null);
-              }}
-            />
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="hu-stack">
+          <ChangeFileTree
+            title={c.files}
+            files={diff.files.map((entry) => ({
+              id: entry.path,
+              path: entry.path,
+              oldPath: entry.oldPath,
+              status: entry.status,
+              statusLabel: statusLabel[entry.status],
+              detail: entry.binary ? "二进制" : `+${entry.additions} −${entry.deletions}`,
+            }))}
+            selected={file?.path}
+            onSelect={(path) => {
+              setSel(path);
+              setDraft(null);
+            }}
+          />
+          <div>
             {file ? (
               <>
                 <h3 data-testid="review-file-title">{file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}</h3>
