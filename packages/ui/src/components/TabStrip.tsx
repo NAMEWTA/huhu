@@ -62,6 +62,12 @@ interface CloseRequest {
   status: "confirming" | "cancelled" | "confirmed";
 }
 
+interface CloseFocus {
+  trigger: HTMLElement;
+  focused: Element | null;
+  neighbours: string[];
+}
+
 function moveMenuFocus(event: KeyboardEvent<HTMLDivElement>) {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
   const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
@@ -94,12 +100,29 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
   const [closeError, setCloseError] = useState<string | null>(null);
   const [pending, setPending] = useState<CloseRequest | null>(null);
   const closing = useRef(false);
+  const closeFocus = useRef<CloseFocus | null>(null);
   const activation = useRef(0);
   const resultsId = useId();
   const generatedTabBase = useId();
   const tabBase = idBase ?? generatedTabBase;
 
   const tabElement = (id: string) => list.current?.querySelector<HTMLButtonElement>(`[data-strip-tab="${CSS.escape(id)}"]`);
+
+  useLayoutEffect(() => {
+    const request = closeFocus.current;
+    if (!request || request.trigger.isConnected) return;
+    closeFocus.current = null;
+    const { activeElement, body, documentElement } = request.trigger.ownerDocument;
+    if (activeElement !== request.focused && activeElement !== body && activeElement !== documentElement) return;
+    for (const id of request.neighbours) {
+      const neighbour = tabElement(id);
+      if (!neighbour) continue;
+      neighbour.focus();
+      return;
+    }
+    const selected = list.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+    (selected ?? layoutButton.current ?? list.current?.querySelector<HTMLButtonElement>("[data-strip-tab]"))?.focus();
+  });
 
   function reveal(id: string) {
     const scroll = list.current;
@@ -196,29 +219,25 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
   async function commitClose(ids: readonly string[], trigger: HTMLElement) {
     if (closing.current) return;
     closing.current = true;
+    const triggerId = trigger.dataset.stripTab ?? trigger.dataset.closeTab;
+    const index = tabs.findIndex(({ id }) => id === triggerId);
+    const focus =
+      index >= 0 && triggerId && ids.includes(triggerId)
+        ? {
+            trigger,
+            focused: trigger.ownerDocument.activeElement,
+            neighbours: [...tabs.slice(index + 1), ...tabs.slice(0, index).reverse()].map(({ id }) => id).filter((id) => !ids.includes(id)),
+          }
+        : null;
+    // 父组件可以晚于下一帧提交标签删除，归焦要等触发点实际离开 DOM。
+    closeFocus.current = focus;
+    let accepted = false;
     try {
-      const triggerId = trigger.dataset.stripTab ?? trigger.dataset.closeTab;
-      const index = tabs.findIndex(({ id }) => id === triggerId);
-      const neighbours = index < 0 ? [] : [...tabs.slice(index + 1), ...tabs.slice(0, index).reverse()];
-      const focused = trigger.ownerDocument.activeElement;
-      if ((await onClose?.(ids)) === false) return;
-      requestAnimationFrame(() => {
-        if (trigger.isConnected) return;
-        const active = trigger.ownerDocument.activeElement;
-        if (active !== focused && active !== trigger.ownerDocument.body) return;
-        for (const { id } of neighbours) {
-          if (ids.includes(id)) continue;
-          const neighbour = tabElement(id);
-          if (!neighbour) continue;
-          neighbour.focus();
-          return;
-        }
-        const selected = list.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
-        (selected ?? layoutButton.current ?? list.current?.querySelector<HTMLButtonElement>("[data-strip-tab]"))?.focus();
-      });
+      accepted = (await onClose?.(ids)) !== false;
     } catch (error) {
       setCloseError(error instanceof Error ? error.message : String(error));
     } finally {
+      if (!accepted && closeFocus.current === focus) closeFocus.current = null;
       closing.current = false;
     }
   }

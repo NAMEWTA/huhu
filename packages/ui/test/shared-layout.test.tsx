@@ -235,6 +235,32 @@ test("终端标签关闭前列出后果，取消保持标签、确认后调用�
   expect(onClose).toHaveBeenCalledExactlyOnceWith(["build"]);
 });
 
+test("确认关闭后，等调用方移除标签再聚焦右侧标签", async () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+  const onClose = vi.fn();
+  const left = { id: "left", label: "左侧" };
+  const dirty = { id: "dirty", label: "编辑中", dirty: true };
+  const right = { id: "right", label: "右侧" };
+  const render = (tabs: (typeof left)[], activeId: string) => act(async () => root.render(<TabStrip label="打开的文档" tabs={tabs} activeId={activeId} onActivate={() => undefined} onClose={onClose} />));
+
+  await render([left, dirty, right], dirty.id);
+  const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="关闭 编辑中"]')!;
+  await act(async () => {
+    trigger.focus();
+    trigger.click();
+  });
+  await act(async () => host.querySelector<HTMLButtonElement>("dialog .hu-btn-danger")!.click());
+  expect(onClose).toHaveBeenCalledExactlyOnceWith([dirty.id]);
+
+  // 调用方的下一次提交可以晚于对话框关闭后的下一帧。
+  await act(async () => frames.splice(0).forEach((callback) => callback(0)));
+  expect(document.activeElement).toBe(trigger);
+  await render([left, right], right.id);
+
+  expect(document.activeElement).toBe(host.querySelector('[role="tab"][aria-label="右侧"]'));
+});
+
 test("折叠的纵向标签仍参加全部关闭和后果确认", async () => {
   const onClose = vi.fn();
   await act(async () =>
