@@ -1670,6 +1670,7 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
     const confirm = page.getByTestId("history-launch");
     const historyRow = (title: string) => page.getByTestId("history-item").filter({ hasText: title });
     const search = page.getByRole("searchbox", { name: "搜索会话历史" });
+    const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${id}"]`));
     const sessions = () => call<{ id: string; nativeSessionId?: string; state: string; cwd: string }[]>("homecli.sessions.list", { spaceId: space!.id });
     for (const original of [
       { title: "Claude 原始历史", id: claudeId },
@@ -1688,7 +1689,8 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
       }
       expect(childId).not.toBe(original.id);
       await expect.poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === childId)).toMatchObject({ state: "running", cwd });
-      // 恢复与定位按钮在所选记录的预览区（history-transcript），不在列表行内；分支后预览仍保持打开。
+      const child = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === childId)!;
+      // 分支启动后，当前分栏的历史面板可能已重新挂载。
       const transcript = page.getByTestId("history-transcript");
       if (!(await transcript.isVisible())) await historyRow(original.title).getByTestId("history-view").click();
       await transcript.getByTestId("history-resume").click();
@@ -1696,9 +1698,20 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
       await confirm.getByRole("button", { name: "恢复会话" }).click();
       await expect.poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === original.id)).toMatchObject({ state: "running", cwd });
       const restored = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === original.id)!;
-      await transcript.getByTestId("history-locate").click();
-      await expect(search).toBeHidden(); // 定位请求完成后才收起历史，分栏可能已经处于选中状态。
-      await expect(page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${restored.id}"]`))).toHaveAttribute("data-active", "true");
+      expect(restored.id).not.toBe(child.id);
+      const restoredPane = pane(restored.id);
+      await expect(restoredPane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+      await expect(restoredPane).toHaveAttribute("data-active", "true");
+      await pane(child.id).locator(".xterm-helper-textarea").focus();
+      await expect(pane(child.id)).toHaveAttribute("data-active", "true");
+
+      // 历史预览随分栏重新挂载，需要在当前分栏重选原生记录。
+      await openAgentHistory(page);
+      await search.fill(original.id);
+      await historyRow(original.title).getByTestId("history-view").click();
+      await transcript.getByRole("button", { name: "前往会话", exact: true }).click();
+      await expect(search).toBeHidden();
+      await expect(restoredPane).toHaveAttribute("data-active", "true");
       await openAgentHistory(page);
       await expect(search).toBeVisible();
       await search.clear();

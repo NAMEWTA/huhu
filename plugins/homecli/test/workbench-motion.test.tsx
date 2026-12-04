@@ -473,6 +473,36 @@ test.each([false, true])("关闭启动表单后等待入口恢复可用，尊重
   expect(document.activeElement).toBe(focusElsewhere ? settings : trigger);
 });
 
+test("在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口", async () => {
+  fake.desktop = true;
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  const fork = { kind: "leaf", id: "fork", sessionId: "child" };
+  const restored = { kind: "leaf", id: "restored", sessionId: "source" };
+  const pane = { kind: "split", id: "split", axis: "columns", ratio: 0.5, first: fork, second: restored };
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "tab", pane }] } });
+  fake.data.set(
+    "homecli.sessions.list",
+    [fork, restored].map(({ sessionId }) => ({ id: sessionId, spaceId: space.id, cwd: space.root, name: sessionId, provider: "claude", state: "running" })),
+  );
+  const entry = { historyId: "original", title: "Claude 原始历史", provider: "claude", nativeSessionId: "native", cwd: space.root, updatedAt: "2026-12-01", active: false, canResume: true };
+  const readHistory = (active: boolean) => fake.data.set("homecli.history.local.list", { entries: [{ ...entry, active }], total: 1, nextOffset: null });
+  readHistory(false);
+  rememberSpaceSelection("fixture", space.id);
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  await render();
+  await click(button("历史"));
+  await click(button("查看记录 Claude 原始历史"));
+  expect(button("在原目录恢复")).toBeDefined();
+
+  readHistory(true);
+  await act(() => outer.querySelector<HTMLElement>('[data-pane-id="restored"]')!.focus());
+  expect(outer.querySelector('[data-testid="history-transcript"]')).toBeNull();
+  await click(button("查看记录 Claude 原始历史"));
+  expect(button("前往会话")).toBeDefined();
+});
+
 function swipeHistory() {
   const bar = outer.querySelector<HTMLElement>('[aria-label="历史提供方"]')!;
   bar.getBoundingClientRect = () => new DOMRect(0, 0, 500, 40);
