@@ -92,7 +92,9 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
     try {
       await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
       await expect.poll(() => page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
-      await expect(layout).toHaveCSS("height", "28px");
+      await expect(layout).toHaveCSS("height", "44px");
+      await expect(layout).toHaveCSS("width", "44px");
+      expect(await layout.evaluate((control) => getComputedStyle(control, "::before").blockSize)).toBe("28px");
       const hit = await layout.evaluate((control) => {
         const { x, y, width, height } = control.getBoundingClientRect();
         const points = [-21, 21].flatMap((dx) => [-21, 21].map((dy) => ({ x: x + width / 2 + dx, y: y + height / 2 + dy })));

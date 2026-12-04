@@ -122,7 +122,7 @@
   :where([data-control-toolbar], .hu-tabstrip-tools) .hu-btn:not(:where(.hu-control-group *)) {
     min-inline-size: var(--control-hit-size);
   }
-  :where([data-control-toolbar], .hu-tabstrip-tools) :is(.hu-btn, .hu-icon-btn):not(:where(.hu-control-group *))::after {
+  :where([data-control-toolbar], .hu-tabstrip-tools) :is(.hu-btn, .hu-icon-btn):not(:where(.hu-control-group *, .hu-tabstrip-tools > .hu-icon-btn[aria-haspopup]))::after {
     position: absolute;
     inset: 50% auto auto 50%;
     translate: -50% -50%;
