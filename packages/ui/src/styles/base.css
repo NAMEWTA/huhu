@@ -61,6 +61,8 @@ b {
 }
 .hu-terminal-wrap {
   position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 240px;
   padding: var(--space-2);
@@ -72,7 +74,8 @@ b {
   min-height: 0; /* 分屏的格子由网格决定高度，不要被 240px 的下限撑出格子 */
 }
 .hu-terminal {
-  height: 100%;
+  flex: 1 1 0;
+  min-block-size: 0;
   font-size: calc(var(--font-size, 14px) - 1px);
 }
 .hu-terminal-highlight-layer {
@@ -95,13 +98,24 @@ b {
   color: var(--text);
   text-align: center;
 }
+.hu-terminal-wrap[data-state="paused"] > .hu-terminal-overlay {
+  pointer-events: none;
+  text-align: start;
+}
+/* 浮在终端右上角：打开或关闭查找都不改变终端网格，原进程不会因查找收到尺寸变化。 */
 .hu-terminal-search {
   position: absolute;
   inset-block-start: var(--space-2);
   inset-inline-end: var(--space-2);
   z-index: 2;
+  min-inline-size: 0;
   max-inline-size: calc(100% - 2 * var(--space-2));
   color: var(--text);
+}
+.hu-terminal-search > .hu-icon-btn {
+  --icon-control-size: 24px;
+  padding: 0;
+  background: var(--chrome);
 }
 .hu-terminal-search :is(form, button, input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"]))) {
   border-radius: var(--radius-control);
@@ -115,11 +129,16 @@ b {
   gap: var(--space-2);
   padding: var(--space-2);
 }
-.hu-terminal-search :is(button, input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"]))) {
+.hu-terminal-search form :is(button, input[type="search"]) {
   border: 1px solid var(--line);
   padding: var(--space-1) var(--space-2);
 }
+.hu-terminal-search input[type="search"] {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
 .hu-terminal-search p {
   flex-basis: 100%;
+  min-block-size: 1lh; /* 结果出现前预留一行，读屏的状态区域保持在场 */
   margin: 0;
 }

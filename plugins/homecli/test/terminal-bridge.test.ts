@@ -96,6 +96,27 @@ describe("终端桥：同一会话只有一个视图可输入（ACC-AG-09）", (
     const c = new FakeWs();
     await bridge("s1", c as never, { cols: 80, rows: 24, observe: false });
     expect(attaches[2]?.observe).toBe(false);
+    a.emit("message", Buffer.from("former writer\n"), true);
+    b.emit("message", Buffer.from("observer\n"), true);
+    c.emit("message", Buffer.from("new writer\n"), true);
+    expect(attaches[0]?.writes.map(String)).toEqual(["ls\n"]);
+    expect(attaches[1]?.writes).toEqual([]);
+    expect(attaches[2]?.writes.map(String)).toEqual(["new writer\n"]);
+    c.close();
+  });
+
+  test("受控任务派遣的终端连接只能观察", async () => {
+    attaches.length = 0;
+    const bridge = createTerminalBridge({
+      sessions: { find: () => ({ id: "task", terminalId: "t1", dispatchOwned: true }), terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }) } as never,
+      core: { ensure: async () => undefined, endpoint: {} } as never,
+    });
+    const viewer = new FakeWs();
+    await bridge("task", viewer as never, { cols: 80, rows: 24, observe: false });
+    expect(attaches[0]?.observe).toBe(true);
+    viewer.emit("message", Buffer.from("blocked\n"), true);
+    expect(attaches[0]?.writes).toEqual([]);
+    viewer.close();
   });
 });
 
@@ -132,6 +153,30 @@ test("远端中继断流通知跨帧时关闭局部附着，停止旧流输入",
   expect(machines.terminal.mock.calls).toHaveLength(2);
   expect(attaches[1]!.writes).toEqual([]);
   next.close();
+});
+
+test("核对期间收到机器撤销通知，旧 WebSocket 不取得输入租约也不发起附着", async () => {
+  const id = "hc-terminal-0123456789abcdef0123456789abcdef";
+  const original = { view: { id, address: "box/t3", machineId: "host-box" }, identity: { processGeneration: "first" } };
+  const withoutStream = vi.fn();
+  const machines = {
+    allowsInput: () => true,
+    terminal: async () => ({
+      ...original,
+      watchRelay: (revoke: () => void) => {
+        revoke();
+        return withoutStream;
+      },
+    }),
+  };
+  const bridge = createTerminalBridge({ sessions: {} as never, core: { endpoint: "fixture" } as never, machines: machines as never });
+  const before = attaches.length;
+  const ws = new FakeWs();
+  await expect(bridge(id, ws as never, { cols: 80, rows: 24, observe: false })).resolves.toBe(true);
+  expect(attaches).toHaveLength(before);
+  expect(ws.closes).toEqual([{ code: 1011, reason: "Core transport disconnected" }]);
+  expect(ws.sent.some((data) => typeof data === "string" && JSON.parse(data).mode === "control")).toBe(false);
+  expect(hasRemoteTerminalControl(machines as never, original as never, "anything")).toBe(false);
 });
 
 describe("Core 传输丢失与进程退出的区分", () => {

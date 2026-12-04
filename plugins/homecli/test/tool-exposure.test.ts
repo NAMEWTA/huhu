@@ -17,6 +17,7 @@ import { WaitingWatcher } from "../src/engine/waiting.js";
 import { agentById } from "../src/shared/catalog.js";
 import { emptyLayout, type WorkspaceView } from "../src/shared/workspace-layout.js";
 import type { Space } from "../src/shared/space.js";
+import type { WorktreeLocation } from "../src/engine/project-worktrees.js";
 
 const roots: string[] = [];
 const engines = new Set<RunningEngine>();
@@ -770,6 +771,11 @@ test.each(entries)("%s Pi 历史绑定指定 Space 和来源版本，重开按�
     expect(core.peek).toHaveBeenCalledTimes(peek);
     expect(core.ensure).toHaveBeenCalledTimes(ensure);
   });
+  const location = unwrap(await manage<{ sessionId: string; terminalId: string; generation: string }>("homecli.history.locate", reference));
+  expect(location).toMatchObject({ sessionId: workspace.sessionId, generation: expect.any(String), ...workspace.placement });
+  const desktopSessions = unwrap(await manage<SessionView[]>("homecli.sessions.list", { spaceId: space.id }));
+  expect(desktopSessions.find(({ id }) => id === workspace.sessionId)).toMatchObject({ state: "running", terminalId: location.terminalId, generation: location.generation });
+
   writeFileSync(source, bytes + "\n");
   await withTool("homecli.history.workspaceLaunch", launched, async () => {
     expect(await tool.call("homecli.history.workspaceLaunch", launched)).toMatchObject({ ok: true, data: { sessionId: workspace.sessionId } });
@@ -818,13 +824,13 @@ test.each(entries)("%s worktree 创建与打开只作用于授权仓库和真实
     create,
     async (key) => {
       expect(await tool.call("homecli.workspaces.local.worktree.create", { ...create, dir: outside }, "outside-worktree")).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-      const [one, two] = await Promise.all([tool.call<Space>("homecli.workspaces.local.worktree.create", create, key), tool.call<Space>("homecli.workspaces.local.worktree.create", create, key)]);
+      const [one, two] = await Promise.all([tool.call<WorktreeLocation>("homecli.workspaces.local.worktree.create", create, key), tool.call<WorktreeLocation>("homecli.workspaces.local.worktree.create", create, key)]);
       expect(two).toEqual(one);
       return unwrap(one);
     },
     keyFor("homecli.workspaces.local.worktree.create"),
   );
-  expect(created.root).toBe(destination);
+  expect(created).toMatchObject({ ...selection, worktree: { root: destination, branch: create.branch } });
   expect(
     git("worktree", "list", "--porcelain")
       .split("\n")
@@ -837,13 +843,15 @@ test.each(entries)("%s worktree 创建与打开只作用于授权仓库和真实
     open,
     async (key) => {
       expect(await tool.call("homecli.workspaces.local.worktree.open", { ...open, root: root }, "nonmember-worktree")).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-      const [one, two] = await Promise.all([tool.call<Space>("homecli.workspaces.local.worktree.open", open, key), tool.call<Space>("homecli.workspaces.local.worktree.open", open, key)]);
+      const [one, two] = await Promise.all([tool.call<WorktreeLocation>("homecli.workspaces.local.worktree.open", open, key), tool.call<WorktreeLocation>("homecli.workspaces.local.worktree.open", open, key)]);
       expect(two).toEqual(one);
       return unwrap(one);
     },
     keyFor("homecli.workspaces.local.worktree.open"),
   );
-  expect(unwrap(await manage<Space[]>("homecli.workspaces.local.list")).filter(({ root }) => root === linked)).toEqual([bound]);
+  expect(bound).toMatchObject({ ...selection, worktree: { root: linked, branch: null, head: expect.any(String) } });
+  expect(unwrap(await manage<Space[]>("homecli.workspaces.local.list")).map(({ id }) => id)).toContain(space.id);
+  expect(unwrap(await manage<Space[]>("homecli.workspaces.local.list")).every(({ root }) => root !== linked && root !== destination)).toBe(true);
   await reopen();
   expect(
     git("worktree", "list", "--porcelain")

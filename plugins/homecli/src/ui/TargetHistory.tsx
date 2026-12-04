@@ -20,17 +20,17 @@ export function TargetHistory({
   connected,
   onTerminal,
 }: {
-  target: { machineId: string; spaceId: string; spaceRevision: number };
+  target: { machineId: string; spaceId: string; spaceRevision: number; checkoutRoot?: string | undefined };
   machine: string;
   view?: WorkspaceView | undefined;
   connected: boolean;
   onTerminal(view: WorkspaceView, id: string): void;
 }) {
   const engine = useEngine();
-  const { machineId, spaceId, spaceRevision } = target;
+  const { machineId, spaceId, spaceRevision, checkoutRoot } = target;
   const [provider, setProvider] = useState<AgentId | "">("");
   const [query, setQuery] = useState("");
-  const catalogScope = JSON.stringify([engine.vaultId, machineId, spaceId, spaceRevision]);
+  const catalogScope = JSON.stringify([engine.vaultId, machineId, spaceId, spaceRevision, checkoutRoot]);
   const [catalog, setCatalog] = useState<{ scope: string; categories: Partial<Record<AgentId | "", Catalog>> }>();
   const categories = connected && catalog?.scope === catalogScope ? catalog.categories : undefined;
   const current = categories?.[provider];
@@ -52,7 +52,7 @@ export function TargetHistory({
     void Promise.allSettled(
       (provider ? [provider] : agentIds).map(async (id) => ({
         id,
-        ...(await engine.call<{ entries: Row[]; limited: boolean }>("homecli.history.list", { machineId, spaceId, spaceRevision, provider: id }, { signal: controller.signal })),
+        ...(await engine.call<{ entries: Row[]; limited: boolean }>("homecli.history.list", { machineId, spaceId, spaceRevision, checkoutRoot, provider: id }, { signal: controller.signal })),
       })),
     ).then((results) => {
       if (controller.signal.aborted) return;
@@ -71,7 +71,7 @@ export function TargetHistory({
       });
     });
     return () => controller.abort();
-  }, [engine, connected, machineId, spaceId, spaceRevision, provider, reload, catalogScope]);
+  }, [engine, connected, machineId, spaceId, spaceRevision, checkoutRoot, provider, reload, catalogScope]);
 
   async function perform(action: () => Promise<void>) {
     if (busy) return;

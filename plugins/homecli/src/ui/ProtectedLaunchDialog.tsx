@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { AGENT_CATALOG } from "../shared/catalog.js";
 import type { AgentEnvironmentProfile } from "../engine/launch-environment.js";
 import type { AgentEnvironmentApproval } from "../engine/interactive-environment.js";
+import type { LaunchOptions } from "./LaunchMenu.js";
 
 interface EnvironmentPreview {
   environment: AgentEnvironmentApproval;
@@ -13,7 +14,23 @@ interface EnvironmentPreview {
   protectedNames: string[];
 }
 
-export function ProtectedLaunchDialog({ spaceId, spaceRevision, onClose, onLaunch }: { spaceId: string; spaceRevision: number; onClose(): void; onLaunch(provider: string, environment: AgentEnvironmentApproval): void }) {
+export function ProtectedLaunchDialog({
+  spaceId,
+  spaceRevision,
+  checkoutRoot,
+  provider,
+  options,
+  onClose,
+  onLaunch,
+}: {
+  spaceId: string;
+  spaceRevision: number;
+  checkoutRoot?: string | undefined;
+  provider: string;
+  options: Omit<LaunchOptions, "template" | "environment">;
+  onClose(): void;
+  onLaunch(provider: string, environment: AgentEnvironmentApproval): void;
+}) {
   const engine = useEngine();
   const profiles = useCapability<{ localAvailable: boolean; nativeAvailable: boolean; profiles: AgentEnvironmentProfile[] }>("homecli.sessions.environments.list", {});
   const [id, setId] = useState("");
@@ -22,7 +39,8 @@ export function ProtectedLaunchDialog({ spaceId, spaceRevision, onClose, onLaunc
   const [error, setError] = useState<string | null>(null);
   const fieldId = useId();
   const statusId = useId();
-  const selected = profiles.data?.profiles.find((profile) => profile.id === id);
+  const available = profiles.data?.profiles.filter((profile) => provider === "shell" || profile.provider === provider);
+  const selected = available?.find((profile) => profile.id === id);
   const needsProtection = (selected?.protectedNames.length ?? 0) > 0;
   const missingHost = needsProtection && profiles.data?.nativeAvailable === false;
   const configured = selected?.protectedNames.every((name) => selected.states[name] === "configured") ?? false;
@@ -39,6 +57,8 @@ export function ProtectedLaunchDialog({ spaceId, spaceRevision, onClose, onLaunc
       const result = await engine.call<EnvironmentPreview>("homecli.sessions.environments.preview", {
         spaceId,
         spaceRevision,
+        ...(checkoutRoot && { checkoutRoot }),
+        ...options,
         provider: selected.provider,
         environment: { id: selected.id, revision: selected.revision },
       });
@@ -66,7 +86,7 @@ export function ProtectedLaunchDialog({ spaceId, spaceRevision, onClose, onLaunc
           }}
         >
           <option value="">请选择环境</option>
-          {profiles.data?.profiles.map((profile) => (
+          {available?.map((profile) => (
             <option key={profile.id} value={profile.id}>
               {profile.name} · {AGENT_CATALOG.find((entry) => entry.id === profile.provider)?.displayName ?? "终端"}
             </option>

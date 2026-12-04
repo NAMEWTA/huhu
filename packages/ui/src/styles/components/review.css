@@ -210,3 +210,93 @@
 [data-mode="dark"] .hu-review-count-remove {
   color: var(--tag-2);
 }
+
+.hu-review-comparison {
+  margin-block: 8px;
+  border-color: var(--line-strong);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.hu-review-comparison .hu-review-header {
+  display: block;
+  padding: 0;
+  background: var(--muted-bg);
+}
+.hu-review-comparison .hu-review-file {
+  padding: 7px 8px;
+}
+.hu-review-comparison-modes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 3px 6px;
+  border-block-start: 1px solid var(--line);
+  background: var(--panel);
+}
+.hu-review-comparison-modes small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.hu-review-comparison-modes > .hu-segmented-alt {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.hu-review-comparison-modes > .hu-segmented-alt > button {
+  min-block-size: 24px;
+  padding: 2px 6px;
+  font-size: 11px;
+}
+.hu-review-comparison-modes .hu-segmented-indicator {
+  inset-block: 0;
+  background: var(--muted-bg);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.hu-review-comparison .hu-review-file strong {
+  font-size: 12px;
+}
+.hu-review-comparison .hu-review-body {
+  min-block-size: 0;
+  scrollbar-gutter: auto;
+}
+.hu-review-comparison :is(.hu-review-side, .hu-review-unified-row) {
+  min-block-size: 0;
+}
+.hu-review-comparison .hu-review-column-labels > span {
+  padding: 3px 6px;
+  font-size: 11px;
+}
+.hu-review-comparison .hu-review-side.added,
+.hu-review-comparison .hu-review-unified-row.add {
+  background: var(--success-bg);
+}
+.hu-review-comparison .hu-review-side.removed,
+.hu-review-comparison .hu-review-unified-row.remove {
+  background: var(--danger-bg);
+}
+.hu-review-comparison :is(.hu-review-side.added, .hu-review-unified-row.add) :is(code, i) {
+  color: var(--success-text);
+}
+.hu-review-comparison :is(.hu-review-side.removed, .hu-review-unified-row.remove) :is(code, i) {
+  color: var(--danger-text);
+}
+.hu-review-comparison .hu-review-word-added,
+.hu-review-comparison .hu-review-word-removed {
+  background: transparent;
+}
+.hu-review-comparison .hu-review-side code,
+.hu-review-comparison .hu-review-unified-row code {
+  padding: 2px 6px 2px 2px;
+  font: 11px/1.55 var(--font-mono);
+}
+.hu-review-comparison i {
+  flex: 0 0 14px;
+  padding-block: 2px;
+  font: 11px/1.55 var(--font-mono);
+  text-align: center;
+}
+.hu-review-comparison > p {
+  padding-inline: 7px;
+}

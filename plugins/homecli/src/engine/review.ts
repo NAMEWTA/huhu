@@ -39,7 +39,7 @@ export const LIMITS = { files: 500, filePatchBytes: 256 * 1024, totalPatchBytes:
 const EMPTY_TREE_SHA1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const EMPTY_TREE_SHA256 = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
 
-function git(root: string, args: string[], signal?: AbortSignal, input?: string): Promise<{ code: number; stdout: string; stderr: string }> {
+function git(root: string, args: string[], signal?: AbortSignal, input?: string, envOverrides?: NodeJS.ProcessEnv): Promise<{ code: number; stdout: string; stderr: string }> {
   const env = { ...process.env };
   for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE"]) delete env[name];
   return new Promise((resolve) => {
@@ -54,7 +54,7 @@ function git(root: string, args: string[], signal?: AbortSignal, input?: string)
         maxBuffer: 32 * 1024 * 1024,
         windowsHide: true,
         ...(signal && { signal }),
-        env: { ...env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0", GIT_PAGER: "cat", GIT_EXTERNAL_DIFF: "" },
+        env: { ...env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0", GIT_PAGER: "cat", GIT_EXTERNAL_DIFF: "", ...envOverrides },
       },
       (err, stdout, stderr) => {
         const code = err ? (typeof (err as { code?: unknown }).code === "number" ? (err as { code: number }).code : 1) : 0;

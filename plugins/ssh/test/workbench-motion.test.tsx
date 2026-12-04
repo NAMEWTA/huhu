@@ -5,6 +5,8 @@ import { CrossfadeSwitch, MotionProvider, SORTABLE_LONG_PRESS_MS } from "@huhu/u
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
+import { saveDevicePreferences } from "../src/ui/device-preferences.js";
+import { FilesPanel } from "../src/ui/FilesPanel.js";
 import { HostDirectory } from "../src/ui/HostDirectory.js";
 import { HostImportDialog } from "../src/ui/HostImportDialog.js";
 import { MonitorDashboard } from "../src/ui/MonitorDashboard.js";
@@ -118,6 +120,63 @@ async function render(node: ReactNode) {
 }
 const order = () => [...container.querySelectorAll<HTMLElement>("[data-sortable-id]")].map((item) => item.dataset["sortableId"]);
 const handle = () => container.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-handle]')!;
+
+test("远端目录树保留唯一根节点，更多菜单同步切换目录与文件表的隐藏项", async () => {
+  const key = "huhu.ssh.device-preferences.v1";
+  const before = localStorage.getItem(key);
+  const session = { fileSessionId: "a1111111-1111-4111-8111-111111111111", connectionId: "connection", hostId: "a", name: "A", host: "a.test", user: "fixture", port: 22, state: "ready" } as const;
+  const roots = [
+    { name: "home", type: "dir" },
+    { name: ".hidden-dir", type: "dir" },
+  ];
+  const names = [
+    { name: "visible.txt", type: "file" },
+    { name: ".hidden.txt", type: "file" },
+  ];
+  const stats = { mode: "rwxr-xr-x", size: 0, mtime: 0 };
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(280);
+  saveDevicePreferences({ showFileTree: true, showDotFiles: true });
+
+  try {
+    await fixtures.call.withImplementation(
+      async (capability, input) => {
+        if (capability !== "ssh.sftp.list") return { ok: true };
+        if ((input as { path: string }).path === "/") return { path: "/", entries: roots.map((entry) => ({ ...entry, ...stats })) };
+        return { path: "/home/test", entries: names.map((entry) => ({ ...entry, ...stats })) };
+      },
+      async () => {
+        await render(<FilesPanel session={session} />);
+        const tree = () => container.querySelector("file-tree-container")?.shadowRoot;
+        const rootRows = () => tree()?.querySelectorAll<HTMLButtonElement>('[role="treeitem"][aria-label="根目录"]');
+        const hiddenDir = () => tree()?.querySelector('[role="treeitem"][aria-label=".hidden-dir"]');
+        await vi.waitFor(() => expect(rootRows()).toHaveLength(1));
+        await click(rootRows()![0]!);
+        await vi.waitFor(() => expect(hiddenDir()).not.toBeNull());
+        expect(rootRows()).toHaveLength(1);
+        expect(rootRows()![0]!.getAttribute("aria-expanded")).toBe("true");
+        expect(button(".hidden.txt")).toBeDefined();
+
+        const hiddenToggle = () => [...container.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')].find(({ textContent }) => textContent?.includes("显示隐藏文件"))!;
+        await click(button("更多"));
+        expect(hiddenToggle().getAttribute("aria-checked")).toBe("true");
+        await act(async () => hiddenToggle().click());
+        await vi.waitFor(() => expect(hiddenDir()).toBeNull());
+        expect(button(".hidden.txt")).toBeUndefined();
+
+        await click(button("更多"));
+        expect(hiddenToggle().getAttribute("aria-checked")).toBe("false");
+        await act(async () => hiddenToggle().click());
+        await vi.waitFor(() => expect(hiddenDir()).not.toBeNull());
+        expect(button(".hidden.txt")).toBeDefined();
+        expect(rootRows()).toHaveLength(1);
+        expect(fixtures.call.mock.calls.filter(([, input]) => (input as { path?: string } | undefined)?.path === "/")).toHaveLength(1);
+      },
+    );
+  } finally {
+    if (before === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, before);
+  }
+});
 
 test.each(["full", "reduced"] as const)("切离保活的 SSH 时立即退出模态并保留终端与主机草稿（%s）", async (motion) => {
   const animations = installFakeAnimate();

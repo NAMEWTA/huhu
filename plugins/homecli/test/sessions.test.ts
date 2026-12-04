@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -159,6 +160,28 @@ describe("原生历史启动", () => {
     const entry = readHistoryEntry("claude", file);
     return { file, projects, profile, row, history: { nativeId, file, profile, sourceId: entry!.historyId, revision: entry!.revision, sourceCwd: entry!.cwd } };
   }
+
+  test("恢复关联工作树内的原生会话，使用原子目录并在重试时保留工作树身份", async () => {
+    const core = fakeClient();
+    const { svc, reopen, space, work } = setup(core.client);
+    const git = (...args: string[]) => execFileSync("git", ["-C", work, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "ignore" });
+    git("init", "-b", "main", "--template=");
+    git("commit", "--allow-empty", "-m", "初始提交");
+    const checkoutRoot = realpathSync(tmp());
+    git("worktree", "add", "-b", "review", checkoutRoot);
+    const cwd = path.join(checkoutRoot, "src");
+    mkdirSync(cwd);
+    const { history } = source(cwd);
+    const input = { ...req(space), provider: "claude" as const, cwd, checkoutRoot, history: { ...history, mode: "resume" as const }, historySelection: "linked-history" };
+    const session = await svc.launch(input);
+    expect(session).toMatchObject({ cwd, nativeSessionId: nativeId, state: "running", launchReceipt: { checkoutRoot } });
+    expect(core.runs).toEqual([{ cwd, argv: [expect.any(String), "--resume", nativeId] }]);
+    const restarted = reopen();
+    const replay = restarted.historyLaunchReplay(input.requestId, input.historySelection)!;
+    expect(replay).toMatchObject({ cwd, checkoutRoot });
+    await expect(restarted.launch(replay)).resolves.toMatchObject({ id: session.id });
+    expect(core.runs).toHaveLength(1);
+  });
 
   test("Claude 分支异步确认只在登记子 UUID 后通知一次，仍能重放原请求", async () => {
     const core = fakeClient({ failRun: "throw-after-create" });

@@ -1,11 +1,13 @@
 import { Button, EmptyState, IconButton, type TerminalControl } from "@huhu/ui";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Maximize, Minimize, Pencil, Plus, Rows2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Folder, GitBranch, Maximize, Minimize, Pencil, Plus, Rows2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { leaves, type Pane, type PaneDrop, type PaneLeaf, type SplitDirection } from "../shared/workspace-layout.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { t } from "./i18n.js";
 import { ScopedTerminal, type TerminalWorkspace } from "./ScopedTerminal.js";
+import type { Worktree } from "../engine/project-worktrees.js";
+import { worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
 
 export function hasPane(pane: Pane) {
   return pane.kind === "split" || Boolean(pane.sessionId || pane.unbound);
@@ -19,9 +21,10 @@ export interface WorkspaceSession {
   state: string;
   terminalId: string | null;
   cwd?: string;
+  generation?: string | undefined;
   exitCode?: number | null;
   error?: string;
-  waiting?: { active: boolean; n?: number; kind: string | null; msg: string | null };
+  waiting?: { active: boolean; n?: number; kind: string | null; msg: string | null; taskRun?: { taskId: string; runId: string } };
 }
 
 const directions = [
@@ -32,7 +35,8 @@ const directions = [
 ] as const;
 
 const gap = 6;
-const minPane = { width: 230, height: 174 };
+// 窗格标题与目录行约 57px；150px 仍留四行终端，并让 700px 高的 Web 视口里上下分栏可调。
+const minPane = { width: 230, height: 150 };
 type Size = { width: number; height: number };
 type Bounds = Size & { left: number; top: number };
 type Cell = { pane: PaneLeaf; bounds: Bounds };
@@ -113,12 +117,14 @@ function neighbor(cells: Cell[], active: string, direction: SplitDirection) {
 interface CanvasProps {
   pane: Pane;
   visible?: boolean;
+  remote?: boolean;
   active: string | null;
   terminalFocus?: { leaf: string; request: string } | undefined;
   zoom: string | null;
   retained: PaneLeaf | null;
   cached?: PaneLeaf[];
   sessions: WorkspaceSession[];
+  worktrees?: readonly Worktree[] | undefined;
   endpoint: { baseUrl: string; token?: string | undefined };
   workspace?: TerminalWorkspace | undefined;
   editable: boolean;
@@ -139,20 +145,24 @@ interface CanvasProps {
   onResize(id: string, ratio: number): void;
   onReview?(id: string): void;
   onRename?(id: string): void;
+  onTerminalLost?(sessionId: string): void;
   onTerminalControl(leafId: string, control: TerminalControl | undefined): void;
-  onInterrupt?(id: string): void;
+  onInterrupt?(id: string, leaf: string): void;
+  onTerminate?(leaf: string, trigger: HTMLButtonElement): void;
   status(session: WorkspaceSession): ReactNode;
 }
 
 export function WorkspaceCanvas({
   pane,
   visible = true,
+  remote = false,
   active,
   terminalFocus,
   zoom,
   retained,
   cached,
   sessions,
+  worktrees,
   endpoint,
   workspace,
   editable,
@@ -174,7 +184,9 @@ export function WorkspaceCanvas({
   onReview,
   onRename,
   onTerminalControl,
+  onTerminalLost,
   onInterrupt,
+  onTerminate,
   status,
 }: CanvasProps) {
   const host = useRef<HTMLDivElement>(null);
@@ -319,6 +331,10 @@ export function WorkspaceCanvas({
       <div className="homecli-workspace-surface" style={size}>
         {cells.map(({ pane: leaf, bounds }, index) => {
           const session = sessions.find(({ id }) => id === leaf.sessionId);
+          const paused = remote && session?.state === "unknown";
+          const paneStatus = session ? status(session) : null;
+          const checkout = worktreeForDirectory(worktrees ?? [], session?.cwd);
+          const directory = checkout?.root ?? session?.cwd;
           const name = session?.name ?? (leaf.sessionId ? "原会话" : leaf.unbound ? "未绑定终端" : "空分栏");
           const hidden = index >= paneCount || Boolean(zoom && zoom !== leaf.id);
           const isSource = retained?.id === leaf.id;
@@ -355,9 +371,13 @@ export function WorkspaceCanvas({
                 <div className="homecli-pane-drag-handle">
                   <AgentIcon id={session?.provider ?? "shell"} name={name} size={14} />
                   <strong title={name}>{name}</strong>
-                  {session?.terminalId && <small title={session.cwd}>{[session.cwd?.split(/[/\\]/u).filter(Boolean).at(-1), session.terminalId].filter(Boolean).join(" · ")}</small>}
+                  {paneStatus}
                 </div>
-                {session ? status(session) : null}
+                {session?.terminalId && (
+                  <code className="homecli-pane-address" title={session.terminalId}>
+                    {session.terminalId}
+                  </code>
+                )}
                 {leaf.sessionId ? (
                   <>
                     <IconButton
@@ -382,9 +402,18 @@ export function WorkspaceCanvas({
                 )}
                 {paneCount > 1 ? <IconButton icon={zoom ? Minimize : Maximize} label={zoom ? "还原分栏" : "放大分栏"} className="homecli-chrome-button" onClick={() => onZoom(leaf.id)} /> : null}
                 {leaf.sessionId || retained ? (
-                  <WorkbenchMenu label="分栏更多操作">
+                  <WorkbenchMenu label="分栏更多操作" testId="workspace-pane-menu">
                     {(close) => (
                       <>
+                        <Button
+                          disabled={!editable}
+                          onClick={(event) => {
+                            onClose(leaf.id, event.currentTarget);
+                            close();
+                          }}
+                        >
+                          收起视图，保留进程
+                        </Button>
                         {directions
                           .filter(({ id }) => retained || id === "left" || id === "up")
                           .map(({ id, label, icon }) => (
@@ -452,18 +481,31 @@ export function WorkspaceCanvas({
                                   onPark(leaf.id);
                                 }}
                               >
-                                收起到 Agents
+                                仅收起分栏
                               </Button>
                             )}
-                            {onInterrupt && (
+                            {onInterrupt && canControl?.(leaf.id) && (
                               <Button
-                                disabled={canControl?.(leaf.id) === false}
+                                disabled={!editable}
                                 onClick={() => {
                                   close();
-                                  onInterrupt(session.id);
+                                  onInterrupt(session.id, leaf.id);
                                 }}
                               >
                                 {t.interrupt}
+                              </Button>
+                            )}
+                            {onTerminate && canControl?.(leaf.id) && (
+                              <Button
+                                disabled={!editable}
+                                onClick={() => {
+                                  const anchor = host.current?.querySelector<HTMLButtonElement>(`[data-pane-id="${CSS.escape(leaf.id)}"] [data-testid="workspace-pane-menu"]`);
+                                  close(() => {
+                                    if (anchor) onTerminate(leaf.id, anchor);
+                                  });
+                                }}
+                              >
+                                终止进程…
                               </Button>
                             )}
                             {onReview && (
@@ -495,10 +537,17 @@ export function WorkspaceCanvas({
                     )}
                   </WorkbenchMenu>
                 ) : null}
-                <IconButton icon={X} label="关闭分栏" className="homecli-chrome-button" data-testid="workspace-pane-close" disabled={!editable} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
+                <IconButton icon={X} label="收起视图" className="homecli-chrome-button" data-testid="workspace-pane-close" disabled={!editable} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
               </header>
+              {directory && (
+                <div className="homecli-pane-directory">
+                  {checkout ? <GitBranch aria-hidden size={12} /> : <Folder aria-hidden size={12} />}
+                  {checkout && <strong>{worktreeLabel(checkout)}</strong>}
+                  <code title={directory}>{directory}</code>
+                </div>
+              )}
               <div className="homecli-workspace-pane-body">
-                {session?.state === "running" ? (
+                {session && (session.state === "running" || paused) ? (
                   <ScopedTerminal
                     key={session.id}
                     workspace={workspace}
@@ -507,10 +556,14 @@ export function WorkspaceCanvas({
                     sessionId={session.id}
                     {...(terminalFocus?.leaf === leaf.id && { focusRequest: terminalFocus.request })}
                     visible={visible && !hidden}
+                    paused={paused}
                     scrollbackSearch
                     {...(onOpenLink && { onOpenLink })}
                     ariaLabel={paneCount === 1 ? t.terminalLabel : `${t.terminalLabel} ${session.name}`}
                     onTerminalControl={(control) => onTerminalControl(leaf.id, control)}
+                    onExit={(reason) => {
+                      if (reason === "lost") onTerminalLost?.(session.id);
+                    }}
                   />
                 ) : leaf.sessionId ? (
                   <EmptyState title={session?.state === "exited" ? t.exitedTitle(session.exitCode ?? null) : (session?.error ?? "原会话当前不可用")} />

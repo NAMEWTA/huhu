@@ -1,0 +1,30 @@
+@layer modules {
+  .hu-sync-page {
+    block-size: 100%;
+    min-inline-size: 0;
+  }
+  .hu-sync-source {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    padding-block: 7px;
+    border-block-end: 1px solid var(--line);
+  }
+  .hu-sync-source :is(code, span) {
+    overflow-wrap: anywhere;
+  }
+  .hu-sync-source > button {
+    margin-inline-start: auto;
+    min-block-size: 25px;
+    padding: 2px 8px;
+  }
+  .hu-sync-comparison {
+    max-inline-size: 860px;
+  }
+
+  .version-sync-main:has(.hu-commit-graph-page) {
+    padding: 0;
+    overflow: hidden;
+  }
+}

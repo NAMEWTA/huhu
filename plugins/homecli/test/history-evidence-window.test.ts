@@ -1,4 +1,5 @@
 import { appendFile, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createNativeHistoryConsumerFixture, NativeHistorySource, type NativeHistoryProvider } from "@huhu/contracts";
@@ -23,6 +24,37 @@ function header(provider: NativeHistoryProvider, cwd: string) {
   if (provider === "pi") return line({ type: "session", id: session, cwd });
   return "";
 }
+
+test("原生历史按已核实的关联检出过滤，所选来源保留检出身份", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "huhu-native-checkout-"));
+  const workspace = path.join(root, "main");
+  const review = path.join(root, "review");
+  const home = path.join(root, "home");
+  const git = (...args: string[]) => execFileSync("git", ["-C", workspace, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
+  try {
+    await mkdir(workspace);
+    git("init", "-b", "main");
+    git("commit", "--allow-empty", "-m", "initial");
+    git("worktree", "add", "-b", "review", review);
+    const directory = path.join(home, ".codex", "sessions");
+    await mkdir(directory, { recursive: true });
+    await writeFile(path.join(directory, "rollout-main.jsonl"), header("codex", workspace) + line(event("codex", "主树原句", 0, workspace)));
+    await writeFile(path.join(directory, "rollout-review.jsonl"), header("codex", review) + line(event("codex", "关联检出原句", 0, review)));
+    const core = new HerdrCore({ bin: process.execPath, vaultId: "vault-fixture", machineId: "local", runtimeDir: root, borrowedEndpoint: path.join(root, "absent.sock") });
+    const spaces = new SpaceStore(path.join(root, ".huhu", "homecli", "spaces"), "local", undefined, { vaultRoot: root });
+    const space = spaces.save({ name: "项目", root: workspace });
+    const history = new NativeHistory(historyFiles({ core, spaces, projection: new HistoryProjection(), vaultId: "vault-fixture", env: () => ({}), home }));
+    const input = { machineId: "local", spaceId: space.id, spaceRevision: space.revision, provider: "codex" } as const;
+    expect((await history.list(input)).entries.map(({ cwd }) => cwd)).toEqual([workspace]);
+    const [row] = (await history.list({ ...input, checkoutRoot: review })).entries;
+    expect(row).toMatchObject({ cwd: review, checkoutRoot: review });
+    const { title: _title, cwd: _cwd, updatedAt: _updatedAt, partial: _partial, ...source } = row!;
+    await expect(history.read({ source }, () => true)).resolves.toMatchObject({ state: "exact", fragments: [{ quote: "关联检出原句" }] });
+    await expect(history.read({ source: { ...source, checkoutRoot: workspace } }, () => true)).resolves.toMatchObject({ state: "missing" });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 for (const provider of ["codex", "claude", "pi"] as const) {
   test(`${provider} 源读取超出预览上限的原句，识别未结束行、追加、轮转与缺源`, async () => {

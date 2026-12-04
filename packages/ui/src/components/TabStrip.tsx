@@ -14,6 +14,7 @@ export interface StripTab {
   label: string;
   title?: string;
   icon?: ReactNode;
+  status?: ReactNode;
   kind?: string;
   groupHeading?: ReactNode;
   /** Omitted from navigation while its group is collapsed. Bulk operations still include it. */
@@ -342,7 +343,8 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
                       }}
                     >
                       {tab.icon}
-                      <span>{tab.label}</span>
+                      <span className="hu-tabstrip-label">{tab.label}</span>
+                      {tab.status}
                       {tab.running || tab.dirty ? <span className="hu-tabstrip-status" role="img" aria-label={tab.running ? "运行中" : "有未保存的更改"} /> : null}
                     </button>
                   </RovingFocus.Item>

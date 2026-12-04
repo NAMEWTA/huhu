@@ -2,6 +2,7 @@ import path from "node:path";
 import { HuhuError } from "@huhu/contracts";
 import { HerdrError, verifyCoreHello, type HerdrCore } from "@huhu/herdr-client";
 import { z } from "zod";
+import type { GitDirectoryRead } from "./project-worktrees.js";
 
 export const targetPlatform = z.enum(["linux", "darwin", "win32"]);
 export type TargetPlatform = z.infer<typeof targetPlatform>;
@@ -32,9 +33,9 @@ export class TargetMachine {
     return this.binding.machine.id;
   }
 
-  async run(argv: string[], cwd?: string, timeout = 8, input?: string) {
+  async run(argv: string[], cwd?: string, timeout = 8, input?: string, env?: Readonly<Record<string, string>>) {
     const { client, machine } = this.binding;
-    const result = execResult.parse(await client.call("machine.exec", { on: machine.id, argv, ...(cwd && { cwd }), ...(input !== undefined && { input: Buffer.from(input).toString("base64") }), timeout }, this.signal));
+    const result = execResult.parse(await client.call("machine.exec", { on: machine.id, argv, ...(cwd && { cwd }), ...(env && { env }), ...(input !== undefined && { input: Buffer.from(input).toString("base64") }), timeout }, this.signal));
     if (result.timed_out) throw new HuhuError("HERDR_UNAVAILABLE", `目标机 ${machine.name} 执行超时`);
     if (result.truncated) throw new HuhuError("INVALID_INPUT", "目标机返回的数据超出工作区读取上限");
     return { code: result.code, stdout: Buffer.from(result.stdout, "base64").toString("utf8"), stderr: Buffer.from(result.stderr, "base64").toString("utf8") };
@@ -119,4 +120,15 @@ export function targetRelative(value: string) {
   const parts = value.split("/");
   if (!value || parts.some((part) => !part || part === "." || part === ".." || /[\\:\p{Cc}]/u.test(part))) throw new HuhuError("INVALID_INPUT", "请选择工作区内的相对路径");
   return parts.join("/");
+}
+
+export function targetGit(target: TargetMachine): GitDirectoryRead {
+  return async (cwd, args) => {
+    try {
+      return await target.run(["git", "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", ...args], cwd);
+    } catch (error) {
+      if (error instanceof HerdrError && error.kind === "spawn_failed" && /^cannot start git: .+\(os error 2\)$/u.test(error.message)) return { code: 127, stdout: "", stderr: "" };
+      throw error;
+    }
+  };
 }

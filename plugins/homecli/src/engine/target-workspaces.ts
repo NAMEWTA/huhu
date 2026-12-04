@@ -1,3 +1,5 @@
+import { protectedKindOf } from "@huhu/vault";
+import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/ui/git-history";
 import { agentById, type AgentId } from "../shared/catalog.js";
 import { worktreeContent } from "./worktree-content.js";
 import { isDeepStrictEqual } from "node:util";
@@ -5,18 +7,22 @@ import { HuhuError, errors } from "@huhu/contracts";
 import { HerdrError, type HerdrClient, type HerdrCore } from "@huhu/herdr-client";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
-import { emptyLayout, leaves, placeSession, sessionPlacement, SpaceLayoutSchema, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
+import { leaves, placeSession, sessionPlacement, SpaceLayoutSchema, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
 import { machineTerminalId, type MachineTerminalView } from "../shared/machines.js";
+import { spaceCanLaunch } from "../shared/space.js";
 import { launchHash, processBinding, type Terminal } from "./launch-binding.js";
-import type { HcMachines } from "./hc-machines.js";
+import { workspaceParkedLabel as parkedLabel, type HcMachines } from "./hc-machines.js";
 import { hasRemoteTerminalControl } from "./terminal-bridge.js";
-import { affectedChildren, closeSelection, scopedParent, type CloseEffect, type closeInput, type closePreview, type placementInput } from "./workspace-layout.js";
+import { affectedChildren, childImpact, closeResults, closeSelection, previewHideAll, scopedParent, type CloseEffect, type closeInput, type closePreview, type placementInput } from "./workspace-layout.js";
 import type { SpaceStore } from "./spaces.js";
-import { assertInside, selectTargetMachine, TargetMachine, targetRelative, targetPath, type TargetPlatform } from "./target-machine.js";
+import { assertInside, selectTargetMachine, TargetMachine, targetGit, targetRelative, targetPath, type TargetPlatform } from "./target-machine.js";
 
 import { resolveAgentLaunch, type ResolveInput } from "./launch.js";
 import { emptyAgentSettings } from "../shared/settings.js";
 import { workbenchGit, workbenchGitStatus, workbenchGitSummary } from "./workbench-git.js";
+import { containsTerminalDirectory, terminalDirectory } from "./workbench-spaces.js";
+import { gitProject, gitWorktrees, registrationProject, verifyGitCheckout } from "./project-worktrees.js";
+import { targetTemplates } from "./workbench-templates.js";
 
 const providers = ["codex", "claude", "pi", "agy"] as const satisfies readonly AgentId[];
 export const TargetProvider = z.enum(["shell", ...providers]);
@@ -24,18 +30,24 @@ export const targetLayoutDocument = z.strictObject({ version: z.int().nonnegativ
 const accepted = z.strictObject({ document: z.string(), revision: z.int().nonnegative(), layout: SpaceLayoutSchema });
 const cachedPath = (device: string, document: string) => `.huhu/runtime/${device}/homecli-layout/${document}.json`;
 // HC uses its 32-character terminal name limit for documents as well.
-export const targetDocument = (vault: string, host: string, core: string, space: string, root: string) => `h-${launchHash(["homecli", vault, host, core, space, root]).slice(0, 30)}`;
+export const targetDocument = (vault: string, host: string, core: string, space: string) => `h-${launchHash(["homecli", vault, host, core, space]).slice(0, 30)}`;
 export type TargetSelection = { spaceId: string; spaceRevision: number };
+type CheckoutSelection = TargetSelection & { checkoutRoot?: string | undefined };
 type TerminalFacts = Awaited<ReturnType<HcMachines["terminal"]>>;
 type LayoutBasis = TargetSelection & { baseVersion: number };
+type TargetLaunch = LayoutBasis &
+  CheckoutSelection & {
+    provider: z.infer<typeof TargetProvider> | "template";
+    id: string;
+    target: WorkspaceTarget;
+    name?: string | undefined;
+    template?: string | undefined;
+    options?: Pick<ResolveInput, "model" | "effort" | "fast" | "prompt" | "args"> | undefined;
+  };
+type TargetLaunchResult = NonNullable<Awaited<ReturnType<HcMachines["recoverWorkspaceLaunch"]>>> & { workspace: WorkspaceView };
 type CloseRequest = LayoutBasis & z.infer<typeof closePreview>;
 type RemoteRow = Terminal & { status?: { state?: string; app?: string }; status_ms?: number };
-const parkedLabel = "huhu.workspace.parked";
 const terminalIdLabel = "huhu.hc-terminal";
-
-function childImpact(child: Terminal) {
-  return [processBinding(child), scopedParent(child), child.labels?.[terminalIdLabel], child.labels?.["huhu.session"], child.labels?.["huhu.vault"]];
-}
 
 export function readAcceptedTargetLayout(files: VaultFiles, device: string, document: string) {
   const entry = files.read(cachedPath(device, document));
@@ -43,6 +55,8 @@ export function readAcceptedTargetLayout(files: VaultFiles, device: string, docu
 }
 
 export class TargetWorkspaces {
+  private readonly launching = new Map<string, { intent: string; result: Promise<TargetLaunchResult> }>();
+
   constructor(
     private readonly core: HerdrCore,
     private readonly machines: HcMachines,
@@ -65,7 +79,44 @@ export class TargetWorkspaces {
     this.machines.rememberPlatform(target, { os, arch });
     if (!targetPath(os).isAbsolute(input.directory)) throw errors.invalidInput("请使用目标机上的绝对目录");
     const root = await target.directory(os, input.directory);
-    return this.spaces.saveRemote(input, { machineId: input.machineId, coreId: target.binding.coreId, root, os, arch }, !!discoveredCoreId);
+    const existing = input.id && this.spaces.listRemote().find(({ id }) => id === input.id);
+    if (existing && existing.binding?.status !== "needs-binding" && existing.machineId !== input.machineId) {
+      const listing = await this.machines.list(false, signal, false);
+      if (listing.machines.some(({ id }) => id === existing.machineId)) throw errors.invalidInput("请在原机器编辑 Space 目录");
+    }
+    const project = await registrationProject(targetGit(target), root, targetPath(os), undefined, signal);
+    const projectRoot = targetPath(os).relative(root, project.root) ? await target.directory(os, project.root) : root;
+    signal?.throwIfAborted();
+    const saved = this.spaces.saveRemote(input, { machineId: input.machineId, coreId: target.binding.coreId, root: projectRoot, os, arch }, !input.id);
+    return { ...saved, ...(project.worktree && { worktree: project.worktree }) };
+  }
+
+  async delete(input: TargetSelection, signal?: AbortSignal) {
+    this.files.assertWritable();
+    const { space, target } = await this.target(input, signal, false);
+    const document = this.docKey(space);
+    const view = await this.layout(input, signal);
+    if (!view.writable) throw errors.invalidInput("原机器或会话状态待核对，请重连后再删除");
+    const ids = new Set(view.layout.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))));
+    const inventory = await this.inventory(target.binding.client, signal);
+    const rows = [...inventory.values()].filter(({ address }) => address.startsWith(`${target.binding.machine.name}/`));
+    const siblings = this.spaces.listRemote(space.machineId).filter((item) => item.id !== space.id && spaceCanLaunch(item));
+    const active = rows.some((row) => {
+      if (row.state === "finished" || (row.labels?.["huhu.vault"] && row.labels["huhu.vault"] !== this.vaultId)) return false;
+      const id = row.labels?.[terminalIdLabel];
+      if (row.labels?.["huhu.space"] === space.id || row.labels?.[parkedLabel] === document || (id && ids.has(id))) return true;
+      if (row.labels?.["huhu.space"]) return false;
+      const cwd = terminalDirectory(space.os, row.cwd);
+      return cwd && containsTerminalDirectory(space.os, space.root, cwd) && !siblings.some(({ root }) => root.length > space.root.length && containsTerminalDirectory(space.os, root, cwd));
+    });
+    const ended = new Set(rows.filter(({ state }) => state === "finished").map(({ labels }) => labels?.[terminalIdLabel]));
+    const launches = this.machines.workspaceLaunches(space.id, space.coreId, space.machineId);
+    if (active || [...ids].some((id) => !ended.has(id)) || launches.some(({ id, binding }) => !binding || !ended.has(id))) {
+      throw errors.invalidInput("这个 Space 还有运行中或待核实的会话，请先核对再删除");
+    }
+    signal?.throwIfAborted();
+    this.spaces.deleteRemote(space.id, space.revision);
+    return { ok: true as const };
   }
 
   private async target(input: TargetSelection, signal?: AbortSignal, verifyRoot = true) {
@@ -77,23 +128,33 @@ export class TargetWorkspaces {
   }
 
   private docKey(space: ReturnType<SpaceStore["remote"]>) {
-    return targetDocument(this.vaultId, space.machineId, space.coreId, space.id, space.root);
+    return targetDocument(this.vaultId, space.machineId, space.coreId, space.id);
   }
 
   async layout(input: TargetSelection, signal?: AbortSignal): Promise<WorkspaceView> {
     const space = this.spaces.remote(input.spaceId, input.spaceRevision);
     const document = this.docKey(space);
-    const fallback = this.restored(space.id) ?? emptyLayout(space.id);
-    const client = await this.core.peek(signal);
-    if (client && client !== "absent") {
-      const hello = await client.call<{ core: { id: string } }>("hello", { generation: 1 }, signal);
-      if (hello.core?.id === space.coreId) {
-        const current = targetLayoutDocument.parse(await client.call("doc.get", { name: document }, signal));
-        if (current.value) await this.remember(document, current.version, current.value);
-        const { machines } = z.object({ machines: z.array(z.object({ id: z.string(), state: z.string() })) }).parse(await client.call("machine.list", {}, signal));
-        return { spaceId: space.id, version: current.version, layout: current.value ?? fallback, writable: !this.files.readOnly && machines.some(({ id, state }) => id === space.machineId && state === "connected") };
+    const fallback = this.restored(space.id) ?? { tabs: [] };
+    try {
+      const client = await this.core.peek(signal);
+      if (client && client !== "absent") {
+        const hello = await client.call<{ core: { id: string } }>("hello", { generation: 1 }, signal);
+        if (hello.core?.id === space.coreId) {
+          const current = targetLayoutDocument.parse(await client.call("doc.get", { name: document }, signal));
+          if (current.value) await this.remember(document, current.version, current.value);
+          const { machines } = z.object({ machines: z.array(z.object({ id: z.string(), state: z.string() })) }).parse(await client.call("machine.list", {}, signal));
+          return { spaceId: space.id, version: current.version, layout: current.value ?? fallback, writable: !this.files.readOnly && machines.some(({ id, state }) => id === space.machineId && state === "connected") };
+        }
       }
+    } catch (failure) {
+      signal?.throwIfAborted();
+      if (!(failure instanceof HerdrError) && !(failure instanceof HuhuError && failure.code === "HERDR_UNAVAILABLE")) throw failure;
     }
+    return this.cachedLayout(space, fallback);
+  }
+
+  private cachedLayout(space: ReturnType<SpaceStore["remote"]>, fallback = this.restored(space.id) ?? { tabs: [] }): WorkspaceView {
+    const document = this.docKey(space);
     const candidate = readAcceptedTargetLayout(this.files, this.spaces.machineId, document);
     const cached = candidate?.document === document ? candidate : undefined;
     return { spaceId: space.id, version: cached?.revision ?? 0, layout: cached?.layout ?? fallback, writable: false };
@@ -141,9 +202,19 @@ export class TargetWorkspaces {
     }
   }
 
-  async cli(input: TargetSelection, signal?: AbortSignal) {
+  async cli(input: CheckoutSelection, signal?: AbortSignal) {
+    const { space, target, cwd } = await this.checkout(input, signal);
+    return this.detect(target, space.os, cwd);
+  }
+
+  private async checkout(input: CheckoutSelection, signal?: AbortSignal) {
     const { space, target } = await this.target(input, signal);
-    return this.detect(target, space.os, space.root);
+    const selected = input.checkoutRoot;
+    if (!selected) return { space, target, cwd: space.root };
+    const tree = await verifyGitCheckout(targetGit(target), space.root, selected, targetPath(space.os), undefined, signal);
+    if (targetPath(space.os).relative(tree.root, await target.directory(space.os, tree.root))) throw errors.versionConflict("目标工作树目录已变化");
+    this.spaces.remote(space.id, space.revision);
+    return { space, target, cwd: tree.root };
   }
 
   private async detect(target: TargetMachine, os: TargetPlatform, cwd: string) {
@@ -167,34 +238,67 @@ export class TargetWorkspaces {
     return view;
   }
 
-  async launch(input: LayoutBasis & { provider: z.infer<typeof TargetProvider>; id: string; target: WorkspaceTarget; options?: Pick<ResolveInput, "model" | "effort" | "fast" | "prompt"> | undefined }, signal?: AbortSignal) {
+  async launch(input: TargetLaunch, signal?: AbortSignal): Promise<TargetLaunchResult> {
     this.files.assertWritable();
-    const { space, target } = await this.target(input, signal);
-    const current = await this.layout(input, signal);
-    const existing = sessionPlacement(current.layout, input.id);
-    if (existing) await this.workspaceTerminal(space, input.id, signal);
-    else if (current.version !== input.baseVersion) throw errors.versionConflict(String(current.version));
-    const placement = existing ? null : placeSession(current.layout, input.target, input.id, input.id);
-    if (!existing && (!placement || !SpaceLayoutSchema.safeParse(placement.layout).success)) throw errors.invalidInput("工作区没有可用的分栏");
-    const selection = { id: space.machineId, name: target.binding.machine.name };
-    const executable = input.provider === "shell" ? null : (await this.detect(target, space.os, space.root)).find((row) => row.provider === input.provider)?.path;
-    if (input.provider !== "shell" && !executable) throw errors.notFound(`目标机未安装 ${input.provider}`);
-    const resolved =
-      executable && input.options
-        ? resolveAgentLaunch({ settings: { ...emptyAgentSettings(), agents: { [input.provider]: { args: [] } } }, locatedCommand: executable, platform: space.os }, { agentId: input.provider, mode: "interactive", ...input.options })
-        : undefined;
-    const program = executable ? { argv: [executable, ...(resolved?.argv ?? [])] } : undefined;
-    const terminal = await this.machines.launchProgram(selection, space.root, input.id, program, signal);
-    if (!placement) return { terminal, workspace: current };
-    try {
-      const workspace = await this.publishLayout(input, current.version, placement.layout, signal, terminal.id);
-      return { terminal, workspace };
-    } catch (error) {
-      if (!(error instanceof HuhuError) || error.code !== "VERSION_CONFLICT") throw error;
-      const workspace = await this.layout(input, signal);
-      if (sessionPlacement(workspace.layout, terminal.id)) return { terminal, workspace };
-      throw new HuhuError("RUN_UNKNOWN", `终端 ${terminal.address} 已启动。刷新布局后可用原请求放置。`, { details: { sessionId: terminal.id } });
+    const intent = launchHash(input);
+    const pending = this.launching.get(input.id);
+    if (pending) {
+      if (pending.intent !== intent) throw errors.idempotencyMismatch();
+      return pending.result;
     }
+    const result = this.launchInLayout(input, intent, signal).finally(() => {
+      this.launching.delete(input.id);
+    });
+    this.launching.set(input.id, { intent, result });
+    return result;
+  }
+
+  private async launchInLayout(input: TargetLaunch, intent: string, signal?: AbortSignal): Promise<TargetLaunchResult> {
+    const space = this.spaces.remote(input.spaceId, input.spaceRevision);
+    const key = { spaceId: space.id, machineId: space.machineId, coreId: space.coreId, intent };
+    const recover = () => this.machines.recoverWorkspaceLaunch(input.id, key, signal);
+    let launched = await recover();
+    const current = launched ? await this.layout(input, signal).catch(() => this.cachedLayout(space)) : await this.atVersion(input, signal);
+    const existing = sessionPlacement(current.layout, input.id);
+    const placement = !existing && current.writable && current.version === input.baseVersion && placeSession(current.layout, input.target, input.id, input.id);
+    const valid = placement && SpaceLayoutSchema.safeParse(placement.layout).success;
+    if (!launched) {
+      if (!valid) throw errors.invalidInput("工作区没有可用的分栏");
+      const { target, cwd } = await this.checkout(input, signal);
+      const program = await this.program(input, target, space.os, cwd);
+      try {
+        await this.machines.launchProgram({ id: space.machineId, name: target.binding.machine.name }, cwd, input.id, program, signal, {
+          id: space.id,
+          assertCurrent: () => this.spaces.remote(space.id, space.revision),
+          launch: { intent, coreId: space.coreId, document: this.docKey(space), name: input.name ?? input.template },
+        });
+      } catch (error) {
+        launched = await recover();
+        if (!launched) throw error;
+      }
+      launched ??= await recover();
+    }
+    if (!launched) throw new HuhuError("RUN_UNKNOWN", "启动结果待核对，请使用原请求");
+    if (!placement || !valid || !launched.live) return { ...launched, workspace: current };
+    try {
+      return { ...launched, workspace: await this.publishLayout(input, current.version, placement.layout, signal, launched.terminal.id) };
+    } catch {
+      return { ...launched, workspace: await this.layout(input, signal).catch(() => current) };
+    }
+  }
+
+  private async program(input: TargetLaunch, target: TargetMachine, os: TargetPlatform, cwd: string) {
+    if (input.provider === "shell") return undefined;
+    if (input.provider === "template") {
+      const templates = await targetTemplates(target, cwd);
+      if (!input.template || !templates.some(({ name, error }) => name === input.template && !error)) throw errors.notFound("所选目标的 HC 模板不可用");
+      return { argv: [input.template] };
+    }
+    const executable = (await this.detect(target, os, cwd)).find(({ provider }) => provider === input.provider)?.path;
+    if (!executable) throw errors.notFound(`目标机未安装 ${agentById(input.provider)?.displayName ?? input.provider}`);
+    if (!input.options) return { argv: [executable] };
+    const resolved = resolveAgentLaunch({ settings: { ...emptyAgentSettings(), agents: { [input.provider]: { args: [] } } }, locatedCommand: executable, platform: os }, { agentId: input.provider, mode: "interactive", ...input.options });
+    return { argv: [executable, ...resolved.argv] };
   }
 
   async attachTerminal(input: LayoutBasis, terminalId: string, position: WorkspaceTarget, signal?: AbortSignal) {
@@ -206,6 +310,27 @@ export class TargetWorkspaces {
     const next = placeSession(current.layout, position, terminalId, terminalId);
     if (!next || !SpaceLayoutSchema.safeParse(next.layout).success) throw errors.invalidInput("工作区没有可用的分栏");
     return this.publishLayout(input, current.version, next.layout, signal, terminalId);
+  }
+
+  async launchHistory(input: LayoutBasis & CheckoutSelection, id: string, directory: string, program: { argv: string[]; env?: Record<string, string> }, signal: AbortSignal) {
+    const { space, target, cwd: root } = await this.checkout(input, signal);
+    const cwd = await target.directory(space.os, directory);
+    assertInside(space.os, root, cwd);
+    const intent = launchHash(["history", space.id, space.revision, root, cwd, program]);
+    const recover = () => this.machines.recoverWorkspaceLaunch(id, { spaceId: space.id, coreId: space.coreId, machineId: space.machineId, intent }, signal);
+    const previous = await recover();
+    const current = await this.layout(input, signal);
+    if (previous && sessionPlacement(current.layout, previous.terminal.id)) return { terminal: previous.terminal, workspace: current };
+    if (!current.writable || current.version !== input.baseVersion) throw errors.versionConflict(String(current.version));
+    const terminal =
+      previous?.terminal ??
+      (await this.machines.launchProgram({ id: space.machineId, name: target.binding.machine.name }, cwd, id, program, signal, {
+        id: space.id,
+        assertCurrent: () => this.spaces.remote(space.id, space.revision),
+        launch: { intent, coreId: space.coreId, document: this.docKey(space) },
+      }));
+    const workspace = await this.attachTerminal(input, terminal.id, { kind: "tab" }, signal);
+    return { terminal, workspace };
   }
 
   private async workspaceTerminal(space: ReturnType<SpaceStore["remote"]>, id: string, signal?: AbortSignal) {
@@ -220,8 +345,7 @@ export class TargetWorkspaces {
     return new Map(terminals.map((row) => [row.address, row]));
   }
 
-  private verifiedRow(terminal: TerminalFacts, inventory: ReadonlyMap<string, RemoteRow>) {
-    const row = inventory.get(terminal.view.address);
+  private verifiedRow(terminal: TerminalFacts, row: RemoteRow | undefined) {
     if (!row) return undefined;
     try {
       terminal.verifyTerminal(row);
@@ -232,30 +356,36 @@ export class TargetWorkspaces {
   }
 
   async terminals(input: TargetSelection, signal?: AbortSignal) {
-    const { target, space } = await this.target(input, signal, false);
-    const { client } = target.binding;
-    const current = targetLayoutDocument.parse(await client.call("doc.get", { name: this.docKey(space) }, signal));
-    if (!current.value) return [];
-    const ids = current.value.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : [])));
-    const inventory = await this.inventory(client, signal);
-    const rows = await Promise.all(
-      ids.map(async (id) => {
-        const facts = await this.workspaceTerminal(space, id, signal).catch(() => undefined);
-        if (!facts) return undefined;
-        const row = this.verifiedRow(facts, inventory);
-        const status = row?.status?.state;
-        const attention =
-          facts.state === "finished" ? `finished:${facts.identity.processGeneration}` : status === "blocked" || status === "error" || status === "done" ? `${status}:${row?.status_ms ?? facts.identity.processGeneration}` : undefined;
-        const executable = row?.argv?.[0]
-          ?.split(/[/\\]/u)
-          .at(-1)
-          ?.replace(/\.(exe|cmd|bat)$/iu, "");
-        const provider = row?.status?.app || (executable && agentById(executable)?.id);
-        return { ...facts.view, ...(attention && { attention }), ...(provider && { provider }), ...(row?.cwd && { cwd: row.cwd }) };
-      }),
-    );
-    signal?.throwIfAborted();
-    return rows.filter((item) => item !== undefined);
+    const space = this.spaces.remote(input.spaceId, input.spaceRevision);
+    const ids = (layout: SpaceLayout) => [...new Set(layout.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))))];
+    const cached = () => ({ ready: false, terminals: ids(this.cachedLayout(space).layout).map((id) => this.machines.cachedWorkspacePane(id, space.machineId, space.coreId)) });
+    try {
+      const { target } = await this.target(input, signal, false);
+      const { client } = target.binding;
+      const current = targetLayoutDocument.parse(await client.call("doc.get", { name: this.docKey(space) }, signal));
+      if (!current.value) return { ready: true, terminals: [] };
+      const inventory = await this.inventory(client, signal);
+      const rows = await Promise.all(
+        ids(current.value).map(async (id) => {
+          const { pane, terminal } = await this.machines.reviewWorkspacePane(id, target.binding, inventory, signal);
+          const row = terminal ? inventory.get(terminal.address) : undefined;
+          const status = row?.status?.state;
+          const attention = pane.connection === "ended" ? `finished:${terminal?.created_ms ?? ""}` : status === "blocked" || status === "error" || status === "done" ? `${status}:${row?.status_ms ?? terminal?.created_ms ?? ""}` : undefined;
+          const executable = row?.argv?.[0]
+            ?.split(/[/\\]/u)
+            .at(-1)
+            ?.replace(/\.(exe|cmd|bat)$/iu, "");
+          const provider = row?.status?.app || (executable && agentById(executable)?.id);
+          return { ...pane, ...(attention && { attention }), ...(provider && { provider }), ...(terminal?.cwd && { cwd: terminal.cwd }) };
+        }),
+      );
+      signal?.throwIfAborted();
+      return { ready: true, terminals: rows };
+    } catch (failure) {
+      signal?.throwIfAborted();
+      if (failure instanceof HerdrError || (failure instanceof HuhuError && (failure.code === "HERDR_UNAVAILABLE" || failure.code === "VERSION_CONFLICT"))) return cached();
+      throw failure;
+    }
   }
 
   private async selectedEffects(input: CloseRequest, current: WorkspaceView, signal?: AbortSignal) {
@@ -264,9 +394,11 @@ export class TargetWorkspaces {
     const { target, space } = await this.target(input, signal, false);
     const client = target.binding.client;
     const ids = new Set(selected.leaves.flatMap(({ sessionId }) => (sessionId ? [sessionId] : [])));
+    if (input.selection.kind === "session") ids.add(input.selection.id);
     const index = await this.inventory(client, signal);
     const effects = new Map<string, CloseEffect>();
     const roots = new Map<string, { terminal: TerminalFacts; children: Terminal[] }>();
+    const descendants = new Map<string, Terminal[]>();
     for (const id of ids) {
       const terminal = await this.workspaceTerminal(space, id, signal).catch(() => undefined);
       signal?.throwIfAborted();
@@ -275,11 +407,12 @@ export class TargetWorkspaces {
       const manual = terminal && !input.observers?.includes(id) && hasRemoteTerminalControl(this.machines, terminal, input.controls?.[id]);
       const ownership = terminal?.identity.controlled ? "task" : manual ? "manual" : "observer";
       const children = state === "running" ? affectedChildren(address, index) : [];
+      descendants.set(address, children);
       const blocked = children.some((child) => {
         const childId = child.labels?.[terminalIdLabel];
         return !processBinding(child) || !!child.labels?.["huhu.session"] || (!!childId && !ids.has(childId)) || (!!child.labels?.["huhu.vault"] && child.labels["huhu.vault"] !== this.vaultId);
       });
-      const action = state === "ended" ? "closed" : terminal && state === "running" && manual && !blocked && this.verifiedRow(terminal, index)?.state === "live" ? "terminate" : "hide";
+      const action = state === "ended" ? "closed" : terminal && state === "running" && manual && !blocked && this.verifiedRow(terminal, index.get(terminal.view.address))?.state === "live" ? "terminate" : "hide";
       if (action === "terminate" && terminal) roots.set(address, { terminal, children });
       effects.set(address, {
         address,
@@ -297,38 +430,58 @@ export class TargetWorkspaces {
       }
     }
     const cascaded = new Set<string>();
-    for (const [address, root] of roots) {
-      for (const child of root.children) {
-        cascaded.add(child.address);
+    for (const [address, children] of descendants) {
+      for (const child of children) {
+        const terminate = roots.has(address);
+        if (terminate) cascaded.add(child.address);
         const parent = scopedParent(child) ?? address;
         const existing = effects.get(child.address);
-        if (existing) existing.parent = parent;
-        else effects.set(child.address, { address: child.address, name: child.name ?? child.address, state: "running", action: "terminate", ownership: "manual", parent, generation: launchHash(processBinding(child)) });
+        if (existing) {
+          existing.parent = parent;
+          if (terminate) existing.action = "terminate";
+        } else
+          effects.set(child.address, {
+            address: child.address,
+            name: child.name ?? child.address,
+            state: "running",
+            action: terminate ? "terminate" : "hide",
+            ownership: child.labels?.["huhu.session"] ? "task" : terminate ? "manual" : "observer",
+            parent,
+            generation: launchHash(processBinding(child)),
+          });
       }
     }
     const impacts = [...effects.values()].sort((a, b) => a.address.localeCompare(b.address));
     const preview = {
       confirmation: launchHash({ spaceId: input.spaceId, spaceRevision: input.spaceRevision, version: current.version, selection: input.selection, impacts }),
+      machine: target.binding.machine.name,
+      tabs: current.layout.tabs.length - selected.layout.tabs.length,
       terminals: impacts,
       closesTab: selected.layout.tabs.length !== current.layout.tabs.length,
       closesSpace: selected.layout.tabs.length === 0,
     };
-    return { client, space, layout: selected.layout, preview, roots: [...roots].filter(([address]) => !cascaded.has(address)) };
+    return { client, space, layout: selected.layout, preview, index, roots: [...roots].filter(([address]) => !cascaded.has(address)) };
   }
 
   async previewClose(input: CloseRequest, signal?: AbortSignal) {
-    return (await this.selectedEffects(input, await this.atVersion(input, signal), signal)).preview;
+    const current = await this.atVersion(input, signal);
+    if (input.selection.kind === "space") {
+      const { target } = await this.target(input, signal, false);
+      return previewHideAll(current, target.binding.machine.name, input.spaceRevision);
+    }
+    return (await this.selectedEffects(input, current, signal)).preview;
   }
 
   async close(input: LayoutBasis & z.infer<typeof closeInput>, signal?: AbortSignal) {
     const current = await this.atVersion(input, signal);
+    if (input.selection.kind === "space" && (input.terminate || input.confirmation !== previewHideAll(current, "", input.spaceRevision).confirmation)) throw errors.versionConflict(String(current.version));
     if (!input.terminate) {
       const selected = closeSelection(current.layout, input.selection);
       if (!selected) throw errors.versionConflict(String(current.version));
-      return this.publishLayout(input, current.version, selected.layout, signal);
+      return { ...(await this.publishLayout(input, current.version, selected.layout, signal)), results: [] };
     }
     const plan = await this.selectedEffects(input, current, signal);
-    if (input.confirmation !== plan.preview.confirmation) throw errors.versionConflict(String(current.version));
+    if (input.confirmation !== plan.preview.confirmation) throw new HuhuError("VERSION_CONFLICT", "终止影响已变化，请重新预览后确认。");
     const workspace = await this.publishLayout(input, current.version, plan.layout, signal);
     for (const [address, root] of plan.roots) {
       try {
@@ -338,7 +491,7 @@ export class TargetWorkspaces {
         if (
           terminal.state !== "live" ||
           terminal.identity.processGeneration !== root.terminal.identity.processGeneration ||
-          this.verifiedRow(terminal, inventory)?.state !== "live" ||
+          this.verifiedRow(terminal, inventory.get(terminal.view.address))?.state !== "live" ||
           !isDeepStrictEqual(children.map(childImpact), root.children.map(childImpact)) ||
           !hasRemoteTerminalControl(this.machines, terminal, input.controls?.[terminal.view.id])
         )
@@ -353,10 +506,10 @@ export class TargetWorkspaces {
         const result = await plan.client.call<Terminal>("terminal.kill", { terminal: address }, signal);
         if (result.state !== "finished") throw errors.permissionDenied("远端终止结果尚未核实");
       } catch {
-        throw new HuhuError("RUN_UNKNOWN", `分栏已关闭，远端终端 ${address} 的退出尚未核实。`);
+        break;
       }
     }
-    return workspace;
+    return { ...workspace, results: await closeResults(plan.client, plan.preview.terminals, plan.index) };
   }
 
   async paneAction(input: TargetSelection & { sessionId: string; controlId: string; operation: { kind: "interrupt" } | { kind: "rename"; name: string } }, signal?: AbortSignal) {
@@ -369,18 +522,21 @@ export class TargetWorkspaces {
     return { ok: true as const };
   }
 
-  async parked(input: TargetSelection, signal?: AbortSignal): Promise<MachineTerminalView[]> {
+  async parked(input: TargetSelection, signal?: AbortSignal) {
     const { target, space } = await this.target(input, signal, false);
     const document = this.docKey(space);
     const view = await this.layout(input, signal);
     const { terminals } = await target.binding.client.call<{ terminals: Terminal[] }>("terminal.list", { labels: { [parkedLabel]: document } }, signal);
-    const result: MachineTerminalView[] = [];
+    const result: (MachineTerminalView & { cwd?: string; generation: string })[] = [];
     for (const candidate of terminals) {
       const id = machineTerminalId.safeParse(candidate.labels?.[terminalIdLabel]);
       if (!id.success || candidate.labels?.[parkedLabel] !== document || sessionPlacement(view.layout, id.data)) continue;
       const terminal = await this.workspaceTerminal(space, id.data, signal).catch(() => undefined);
       signal?.throwIfAborted();
-      if (terminal?.state === "live" && terminal.view.address === candidate.address) result.push(terminal.view);
+      if (terminal?.state === "live" && terminal.view.address === candidate.address) {
+        const row = this.verifiedRow(terminal, candidate);
+        if (row) result.push({ ...terminal.view, generation: terminal.identity.processGeneration, ...(row.cwd && { cwd: row.cwd }) });
+      }
     }
     return result;
   }
@@ -426,11 +582,11 @@ export class TargetWorkspaces {
     return workspace;
   }
 
-  async filesList(input: TargetSelection, directory: string, signal?: AbortSignal) {
-    const { space, target } = await this.target(input, signal);
+  async filesList(input: CheckoutSelection, directory: string, signal?: AbortSignal) {
+    const { space, target, cwd: root } = await this.checkout(input, signal);
     const relative = directory ? targetRelative(directory) : ".";
-    const cwd = await target.directory(space.os, relative, space.root);
-    assertInside(space.os, space.root, cwd);
+    const cwd = await target.directory(space.os, relative, root);
+    assertInside(space.os, root, cwd);
     const raw = await target.command(
       space.os,
       'n=0; for f in ./* ./.[!.]* ./..?*; do [ -e "$f" ] || continue; [ ! -L "$f" ] || continue; if [ -d "$f" ]; then k=d; elif [ -f "$f" ]; then k=f; else continue; fi; printf "%s\\0%s\\0" "$k" "${f#./}"; n=$((n+1)); [ "$n" -lt 501 ] || break; done',
@@ -449,76 +605,88 @@ export class TargetWorkspaces {
     return { directory, entries, truncated: fields.length > 1001 };
   }
 
-  async file(input: TargetSelection, path: string, signal?: AbortSignal) {
-    const { space, target } = await this.target(input, signal);
-    return target.readFile(space.os, space.root, targetRelative(path));
+  async file(input: CheckoutSelection, path: string, signal?: AbortSignal) {
+    const { space, target, cwd } = await this.checkout(input, signal);
+    return target.readFile(space.os, cwd, targetRelative(path));
   }
 
-  private async gitContext(input: TargetSelection, signal?: AbortSignal) {
-    const { space, target } = await this.target(input, signal);
-    const git = (argv: string[], cwd = space.root) => target.expect(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], cwd);
+  private async gitContext(input: CheckoutSelection, signal?: AbortSignal) {
+    const { space, target, cwd } = await this.checkout(input, signal);
+    const git = (argv: string[], directory = cwd) => target.expect(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], directory);
     const root = (await git(["rev-parse", "--show-toplevel"])).trim();
-    if (targetPath(space.os).relative(root, space.root) !== "") throw errors.invalidInput("请选中该 Git 仓库的根目录");
-    return { space, target, git };
+    if (targetPath(space.os).relative(root, cwd) !== "") throw errors.invalidInput("请选中该 Git 仓库的根目录");
+    return { space, target, cwd, git };
   }
 
-  private async reviewedGit(input: TargetSelection, signal?: AbortSignal) {
-    const { target, space } = await this.gitContext(input, signal);
+  private async reviewedGit(input: CheckoutSelection, signal?: AbortSignal) {
+    const { target, space, cwd } = await this.gitContext(input, signal);
     const git = (argv: string[], stdin?: string) =>
-      target.run(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], space.root, 30, stdin);
-    return workbenchGit(git, [space.machineId, space.coreId, space.root]);
+      target.run(["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, ...argv], cwd, 30, stdin);
+    return workbenchGit(git, [space.machineId, space.coreId, cwd]);
   }
 
-  async gitSummary(input: TargetSelection, signal?: AbortSignal) {
-    const { target, space } = await this.target(input, signal);
-    return workbenchGitSummary((argv) => target.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", ...argv], space.root));
+  async gitSummary(input: CheckoutSelection, signal?: AbortSignal) {
+    const { target, cwd } = await this.checkout(input, signal);
+    return workbenchGitSummary((argv) => target.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", ...argv], cwd));
   }
 
-  async changes(input: TargetSelection, signal?: AbortSignal) {
+  async gitHistory(input: CheckoutSelection, request: GitHistoryRequest, signal?: AbortSignal) {
+    const { cwd, target } = await this.gitContext(input, signal);
+    const git = (args: string[]) => target.run(["git", "-c", "core.fsmonitor=false", ...args], cwd, 15, undefined, gitHistoryEnvironment);
+    return readGitHistory(git, request, (name) => !protectedKindOf(name));
+  }
+
+  async changes(input: CheckoutSelection, signal?: AbortSignal) {
     return (await this.reviewedGit(input, signal)).status();
   }
 
-  async diff(input: TargetSelection, path: string, revision: string, signal?: AbortSignal) {
+  async diff(input: CheckoutSelection, path: string, revision: string, signal?: AbortSignal) {
     return (await this.reviewedGit(input, signal)).diff(targetRelative(path), revision);
   }
 
-  async commit(input: TargetSelection, paths: string[], message: string, revision: string, signal?: AbortSignal) {
+  async commit(input: CheckoutSelection, paths: string[], message: string, revision: string, signal?: AbortSignal) {
     this.files.assertWritable();
     return (await this.reviewedGit(input, signal)).commit(paths.map(targetRelative), message, revision, signal);
   }
 
   async worktrees(input: TargetSelection, signal?: AbortSignal) {
-    const { git, space } = await this.gitContext(input, signal);
-    const raw = await git(["worktree", "list", "--porcelain", "-z"]);
-    return raw.split("\0\0").flatMap((record, index) => {
-      const [root, ...fields] = record.split("\0");
-      if (!root?.startsWith("worktree ") || fields.includes("bare")) return [];
-      const branch = fields.find((field) => field.startsWith("branch refs/heads/"))?.slice("branch refs/heads/".length) ?? null;
-      return [{ root: targetPath(space.os).normalize(root.slice("worktree ".length)), branch, primary: index === 0 }];
-    });
+    const { space, target } = await this.target(input, signal);
+    const git = targetGit(target);
+    const paths = targetPath(space.os);
+    const project = await gitProject(git, space.root, paths, signal);
+    if (!project || paths.relative(project.root, space.root)) throw errors.invalidInput("请选择 Git 仓库的根目录");
+    const worktrees = await gitWorktrees(git, project.root, paths, undefined, signal);
+    this.spaces.remote(space.id, space.revision);
+    return { repository: project.root, worktrees };
   }
 
   async openWorktree(input: TargetSelection, root: string, signal?: AbortSignal) {
-    const { space } = await this.target(input, signal);
-    const tree = (await this.worktrees(input, signal)).find((item) => item.root === root);
-    if (!tree) throw errors.notFound("目标机上找不到此 worktree");
-    return this.spaces.listRemote(space.machineId).find((item) => item.root === root) ?? this.save({ name: tree.branch ?? targetPath(space.os).basename(root), machineId: space.machineId, directory: root }, signal);
+    const { space, target } = await this.target(input, signal);
+    const worktree = await verifyGitCheckout(targetGit(target), space.root, root, targetPath(space.os), undefined, signal);
+    if (targetPath(space.os).relative(worktree.root, await target.directory(space.os, worktree.root))) throw errors.versionConflict("目标工作树目录已变化");
+    this.spaces.remote(space.id, space.revision);
+    return { spaceId: space.id, spaceRevision: space.revision, worktree };
   }
 
-  async createWorktree(input: TargetSelection, root: string, branch: string, signal?: AbortSignal) {
+  async createWorktree(input: CheckoutSelection, root: string, branch: string, signal?: AbortSignal) {
     this.files.assertWritable();
-    const { git, space } = await this.gitContext(input, signal);
-    if (!targetPath(space.os).isAbsolute(root) || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/u.test(branch)) throw errors.invalidInput("请选择目标机的绝对路径与有效分支");
-    await git(["check-ref-format", "--branch", branch]);
-    const directory = targetPath(space.os).normalize(root);
+    const { space, target, cwd } = await this.checkout(input, signal);
+    const paths = targetPath(space.os);
+    if (!paths.isAbsolute(root) || root.split(/[\\/]/u).includes("..") || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/u.test(branch)) throw errors.invalidInput("请选择目标机的绝对路径与有效分支");
+    const git = (args: string[]) => target.expect(["git", "-c", "core.fsmonitor=false", "-c", `core.hooksPath=${space.os === "win32" ? "NUL" : "/dev/null"}`, "-c", "submodule.recurse=false", ...args], cwd);
+    if ((await git(["check-ref-format", "--branch", branch])).trim() !== branch) throw errors.invalidInput("新分支名无效");
+    const directory = paths.normalize(root);
+    signal?.throwIfAborted();
+    this.spaces.remote(space.id, space.revision);
     await git(["worktree", "add", "-b", branch, "--", directory]);
     return this.openWorktree(input, directory, signal);
   }
 
   async removePreview(input: TargetSelection, root: string, signal?: AbortSignal) {
     const { git, target, space } = await this.gitContext(input, signal);
-    const tree = (await this.worktrees(input, signal)).find((entry) => entry.root === root && !entry.primary);
-    if (!tree || (await target.directory(space.os, root)) !== root) throw errors.invalidInput("请选择目标机的有效关联 worktree");
+    const { worktree } = await this.openWorktree(input, root, signal);
+    if (worktree.primary || targetPath(space.os).relative(space.root, worktree.root) === "") throw errors.invalidInput("请选择目标机的有效关联 worktree");
+    root = worktree.root;
     const status = await workbenchGitStatus(async (argv) => ({ code: 0, stdout: await git(argv, root) }));
     const ignored = (await git(["ls-files", "--others", "--ignored", "--exclude-standard", "-z"], root)).split("\0").filter(Boolean);
     const dirty = [...new Set([...status.map(({ path }) => path), ...ignored])].sort();
@@ -537,9 +705,8 @@ export class TargetWorkspaces {
     const preview = await this.removePreview(input, root, signal);
     if (preview.revision !== revision) throw errors.versionConflict(preview.revision);
     signal?.throwIfAborted();
-    await git(["worktree", "remove", ...(preview.dirty.length ? ["--force"] : []), "--", root]);
-    const owned = this.spaces.listRemote(source.machineId).filter((space) => space.root === root);
-    for (const space of owned) if (this.spaces.remote(space.id, space.revision).coreId === source.coreId) this.spaces.deleteRemote(space.id, space.revision);
+    this.spaces.remote(source.id, source.revision);
+    await git(["worktree", "remove", ...(preview.dirty.length ? ["--force"] : []), "--", preview.root]);
     return { removed: true as const };
   }
 }

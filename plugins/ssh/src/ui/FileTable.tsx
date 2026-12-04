@@ -158,7 +158,7 @@ export function FileTable({
                   <td className="ssh-file-value">
                     {entry.type === "dir" || actions ? (
                       <button type="button" className="hu-nav-item ssh-file-name" disabled={disabled} aria-current={current === entry.name ? "location" : undefined} onClick={() => onOpen(entry)} data-testid="files-open">
-                        <FileIcon name={entry.name} dir={entry.type === "dir"} size={15} />
+                        <FileIcon name={entry.name} dir={entry.type === "dir"} />
                         <span>{entry.name}</span>
                       </button>
                     ) : (

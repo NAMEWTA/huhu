@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,6 +14,65 @@ import { boot, type RunningEngine } from "../src/boot.js";
 import { WORKSPACE_DOCUMENT, emptyLayout, leaves, placeSession, splitPane, type SpaceLayout, type WorkspaceLaunchView, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 
 const coreBinary = process.env["HUHU_AGENT_LAUNCH_TEST_BIN"];
+
+test.skipIf(process.platform === "win32")("桌面历史使用关联工作树的 Pi 资料，主树没有该条记录", async () => {
+  const fixture = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-pi-")));
+  const vault = path.join(fixture, "vault");
+  const checkout = path.join(fixture, "review");
+  const cwd = path.join(checkout, "src");
+  const profile = path.join(fixture, "pi");
+  const nativeSessionId = "hc05-linked-history";
+  const title = "右侧工作树原始会话";
+  const command = path.join(profile, "pi-fixture");
+  const git = (...args: string[]) => execFileSync("git", ["-C", vault, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "ignore" });
+  const listen = vi.spyOn(kernel, "startEngineServer").mockResolvedValue({ port: 0, close: async () => {} } as kernel.RunningServer);
+  const peek = vi.spyOn(HerdrCore.prototype, "peek").mockResolvedValue("absent");
+  let engine: RunningEngine | undefined;
+  const data = async (capability: string, input: unknown) => {
+    const reply = await engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    assert(reply.ok, JSON.stringify(reply));
+    return reply.data;
+  };
+  try {
+    mkdirSync(vault);
+    mkdirSync(profile);
+    git("init", "-b", "main", "--template=");
+    git("commit", "--allow-empty", "-m", "共同提交");
+    git("worktree", "add", "-b", "review", checkout);
+    mkdirSync(cwd);
+    writeFileSync(command, "#!/bin/sh\ncase \"$1\" in --version) echo 'pi 1.0.0';; --help) echo '  --session PATH';; esac\n", { mode: 0o755 });
+    const timestamp = "2026-12-01T10:00:00.000Z";
+    const rows = [
+      { type: "session", version: 3, id: nativeSessionId, timestamp, cwd },
+      { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: title } },
+    ];
+    writeFileSync(path.join(profile, nativeSessionId + ".jsonl"), rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
+    for (const key of ["ANTIGRAVITY_CLI_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_SESSION_DIR"]) vi.stubEnv(key, path.join(fixture, "empty-profile"));
+    engine = await boot({ vaultPath: vault, create: true });
+    await data("homecli.runtime.settings.update", {
+      expectedRevision: 0,
+      defaultAgent: null,
+      agents: {
+        pi: { command, env: { PI_CODING_AGENT_SESSION_DIR: profile } },
+        claude: { enabled: false },
+        codex: { enabled: false },
+        agy: { enabled: false },
+      },
+    });
+    const [space] = (await data("homecli.workspaces.local.list", {})) as { id: string; root: string }[];
+    expect(space?.root).toBe(vault);
+    const selection = { spaceId: space!.id, allSpaces: false, query: "", filter: "all", offset: 0, limit: 50 };
+    const linked = await data("homecli.history.local.list", { ...selection, checkoutRoot: checkout });
+    expect(linked).toMatchObject({ entries: [{ nativeSessionId, cwd, title, canResume: true }], total: 1 });
+    expect(await data("homecli.history.local.list", { ...selection, provider: "pi" })).toMatchObject({ entries: [], total: 0 });
+  } finally {
+    await engine?.shutdown();
+    vi.unstubAllEnvs();
+    peek.mockRestore();
+    listen.mockRestore();
+    rmSync(fixture, { recursive: true, force: true });
+  }
+});
 
 test("桌面数据包恢复已保存分栏且不恢复终端身份或启动目标 Core", async () => {
   const fixture = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-backup-")));
@@ -152,7 +212,7 @@ test("冷导出核对落盘修订，取消和连接无法核对后仍可重试�
   try {
     mkdirSync(catalog, { recursive: true });
     mkdirSync(docs, { recursive: true });
-    writeFileSync(path.join(catalog, `${spaceId}.json`), JSON.stringify({ format: 2, id: spaceId, name: "Fixture", createdAt: "2026-11-21", revision: 1, directory: { kind: "vault" } }));
+    writeFileSync(path.join(catalog, `${spaceId}.json`), JSON.stringify({ format: 3, id: spaceId, name: "Fixture", createdAt: "2026-11-21", revision: 1, colorSlot: 0, hidden: false, directory: { kind: "vault" } }));
     writeFileSync(sourceFile, sourceState);
     await expect(workspacePackageSnapshot(vault, new AbortController().signal)).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE", retryable: true });
     peek.mockResolvedValue("absent");
@@ -302,7 +362,7 @@ test.skipIf(!coreBinary)(
       const newCoreDir = path.join(engine.vault.runtimeDir, "herdr");
       expect(await data("homecli.runtime.coreStatus", {})).toMatchObject({ state: "idle" });
       expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: source.id })).toMatchObject({ version: 0, layout: { tabs: [] } });
-      expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: outside.id })).toMatchObject({ version: 0, layout: emptyLayout(outside.id) });
+      expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: outside.id })).toMatchObject({ version: 0, layout: { tabs: [] } });
       const pendingSpace = (await spaces()).find((space) => space.id === outside.id)!;
       expect(await call("homecli.sessions.launchInWorkspace", { spaceId: outside.id, spaceRevision: pendingSpace.revision, provider: "shell", requestId: randomUUID(), baseVersion: 0, target: { kind: "tab" } })).toMatchObject({
         ok: false,
@@ -350,11 +410,11 @@ test.skipIf(!coreBinary)(
       const b = await data<{ id: string }>("homecli.workspaces.local.save", { name: "隔离目录", root: other });
       const openedA = await data<WorkspaceView>("homecli.layout.local.get", { spaceId: a!.id });
       const openedB = await data<WorkspaceView>("homecli.layout.local.get", { spaceId: b.id });
-      expect(openedA).toMatchObject({ version: 0, layout: emptyLayout(a!.id), writable: true });
-      expect(openedB).toMatchObject({ version: 0, layout: emptyLayout(b.id), writable: true });
+      expect(openedA).toMatchObject({ version: 0, layout: { tabs: [] }, writable: true });
+      expect(openedB).toMatchObject({ version: 0, layout: { tabs: [] }, writable: true });
       expect(await call("homecli.layout.local.get", { spaceId: a!.id }, "cli")).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
 
-      const initial = openedA.layout.tabs[0]!;
+      const initial: SpaceLayout["tabs"][number] = { id: "tab-a", pane: { kind: "leaf", id: "pane-a", sessionId: null, unbound: true } };
       const aLayout = { tabs: [{ ...initial, pane: splitPane(initial.pane, initial.pane.id, "left", "edge-a", { kind: "leaf", id: "left-a", sessionId: null }) }] };
       const confirmed = await data<WorkspaceView>("homecli.layout.local.save", { spaceId: a!.id, baseVersion: 0, layout: aLayout });
       expect(confirmed).toMatchObject({ version: 1, layout: aLayout });
@@ -420,7 +480,7 @@ test.skipIf(!coreBinary)(
 );
 
 test.skipIf(!coreBinary)(
-  "真实 Core 在旧分栏版本下既不会启动，也不会终止已收起的会话",
+  "真实 Core 在旧布局版本下既不会启动，也不会终止已收起的会话",
   async () => {
     const fixture = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-workspace-guard-")));
     vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
@@ -438,25 +498,25 @@ test.skipIf(!coreBinary)(
       const [space] = await data<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {});
       assert(space);
       const opened = await data<WorkspaceView>("homecli.layout.local.get", { spaceId: space.id });
-      const [tab] = opened.layout.tabs;
-      assert(tab);
+      expect(opened).toMatchObject({ version: 0, layout: { tabs: [] } });
       const originalLaunch = {
         spaceId: space.id,
         spaceRevision: space.revision,
         baseVersion: 0,
         requestId: randomUUID(),
-        target: { kind: "leaf", tab: tab.id, leaf: tab.pane.id },
+        target: { kind: "tab" },
         provider: "shell",
       };
-      const otherWindow = await data<WorkspaceView>("homecli.layout.local.close", { spaceId: space.id, baseVersion: 0, selection: { kind: "pane", tab: tab.id, leaf: tab.pane.id }, terminate: false });
-      expect(otherWindow.layout.tabs).toEqual([]);
+      const otherWindow = await data<WorkspaceView>("homecli.layout.local.save", { spaceId: space.id, baseVersion: 0, layout: { tabs: [] } });
+      expect(otherWindow).toMatchObject({ version: 1, layout: { tabs: [] } });
       expect(await call("homecli.sessions.launchInWorkspace", originalLaunch)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
       expect(await data<unknown[]>("homecli.sessions.list", { spaceId: space.id })).toEqual([]);
 
-      const intended = { ...originalLaunch, baseVersion: 1, target: { kind: "tab" } };
+      const intended = { ...originalLaunch, baseVersion: 1 };
       const start = await data<WorkspaceLaunchView>("homecli.sessions.launchInWorkspace", intended);
       assert(start.placement);
       expect(start.workspace.version).toBe(2);
+      expect(start.workspace.layout.tabs).toEqual([{ id: start.placement.tab, pane: { kind: "leaf", id: start.placement.leaf, sessionId: start.sessionId } }]);
       const replay = await data<WorkspaceLaunchView>("homecli.sessions.launchInWorkspace", intended);
       expect(replay).toEqual(start);
       expect(await call("homecli.sessions.launchInWorkspace", { ...intended, baseVersion: 2 })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
@@ -464,7 +524,8 @@ test.skipIf(!coreBinary)(
       const parked = await data<WorkspaceView>("homecli.layout.local.close", { ...close, terminate: false });
       expect(parked).toMatchObject({ version: 3, layout: { tabs: [] } });
       expect(await call("homecli.layout.local.close", { ...close, terminate: true })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-      expect(await data<WorkspaceLaunchView>("homecli.sessions.launchInWorkspace", intended)).toEqual({ sessionId: start.sessionId, workspace: parked, placement: null });
+      const afterClose = await data<WorkspaceView>("homecli.layout.local.get", { spaceId: space.id });
+      expect(await data<WorkspaceLaunchView>("homecli.sessions.launchInWorkspace", intended)).toEqual({ ...start, workspace: afterClose, placement: null });
       expect(await data<unknown[]>("homecli.sessions.list", { spaceId: space.id })).toMatchObject([{ id: start.sessionId, state: "running" }]);
       const priorTerminal = await data<{ terminalId: string }>("homecli.sessions.recover", { id: start.sessionId });
       expect(priorTerminal).toMatchObject({ id: start.sessionId, requestId: intended.requestId, state: "running" });

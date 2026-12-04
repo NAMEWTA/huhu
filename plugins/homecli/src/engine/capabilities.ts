@@ -3,7 +3,8 @@ import { defineCapabilityDescriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
 import { AgentSettingsEntry, AgentSettingsFile } from "../shared/settings.js";
 import { SpaceSchema } from "../shared/space.js";
-import { WorkspaceLaunchViewSchema, WorkspaceTargetSchema } from "../shared/workspace-layout.js";
+import { RegisteredSpaceSchema } from "./project-worktrees.js";
+import { LaunchArgumentsSchema, LaunchDisplayNameSchema, WorkspaceLaunchViewSchema, WorkspaceTargetSchema } from "../shared/workspace-layout.js";
 import { agentEnvironmentDescriptors } from "./launch-environment.js";
 import { publicAgentTool } from "./tool-access.js";
 import { agentWorkspaceFileDescriptors } from "./workspace-files.js";
@@ -49,8 +50,12 @@ const LaunchTarget = z.object({
 });
 const EnvironmentSelection = z.strictObject({ id: z.uuidv4(), revision: z.uuidv4() });
 const ApprovedEnvironment = EnvironmentSelection.extend({ approval: z.string().regex(/^[0-9a-f]{64}$/) });
-const InteractiveTarget = LaunchTarget.omit({ command: true, shell: true });
-const WorkspaceLaunch = InteractiveTarget.extend({
+const InteractiveTarget = LaunchTarget.omit({ command: true, shell: true }).extend({ checkoutRoot: z.string().min(1).max(4096).optional() });
+const WorkspaceProgram = InteractiveTarget.extend({
+  name: LaunchDisplayNameSchema.optional(),
+  args: LaunchArgumentsSchema.optional(),
+});
+const WorkspaceLaunch = WorkspaceProgram.extend({
   requestId: z.string().regex(/^[A-Za-z0-9_-]{8,110}$/),
   baseVersion: z.int().nonnegative(),
   target: WorkspaceTargetSchema,
@@ -96,7 +101,7 @@ const Ok = z.object({ ok: z.literal(true) });
 export const SessionSelection = z.object({ spaceId: z.string().optional(), spaceRevision: z.int().positive().optional(), generation: z.string().optional(), expectedRevision: z.string().optional() });
 const CoreStatus = z.object({ state: z.string(), version: z.string().nullable(), coreId: z.string().optional(), pid: z.int().positive().optional(), error: z.string().optional() });
 const HistoryProvider = z.enum(agentIds);
-export const HistoryScope = z.object({ spaceId: z.string(), allSpaces: z.boolean().default(false) });
+export const HistoryScope = z.object({ spaceId: z.string(), allSpaces: z.boolean().default(false), checkoutRoot: z.string().min(1).max(4096).optional() });
 export const HistoryReference = HistoryScope.extend({
   provider: HistoryProvider,
   nativeSessionId: z.string(),
@@ -166,7 +171,7 @@ export const mainAgentDescriptors = {
     description: "在获准的工作目录创建或更新 Space。",
     ...durableExternal,
     input: z.object({ id: z.string().optional(), name: z.string(), root: z.string(), expectedRevision: z.number().optional() }),
-    output: SpaceSchema,
+    output: RegisteredSpaceSchema,
   }),
   dispatchWriteApproval: defineCapabilityDescriptor({
     plugin: "homecli",
@@ -190,6 +195,18 @@ export const mainAgentDescriptors = {
     ...durableExternal,
     input: Id.extend({ expectedRevision: z.int().positive().optional() }),
     output: z.object({ ok: z.literal(true) }),
+  }),
+  spaceVisibility: defineCapabilityDescriptor({
+    plugin: "homecli",
+    name: "homecli.workspaces.visibility",
+    title: "设置 Space 可见性",
+    description: "隐藏或恢复当前 Vault 的 Space。",
+    scope: "write",
+    risk: "normal",
+    exposable: false,
+    defaultExposed: false,
+    input: z.strictObject({ id: z.string(), revision: z.int().positive(), hidden: z.boolean() }),
+    output: SpaceSchema,
   }),
   catalogDetect: defineCapabilityDescriptor({
     ...publicAgentTool,
@@ -242,7 +259,7 @@ export const mainAgentDescriptors = {
     title: "预览启动环境",
     description: "查看已有的本机启动计划。",
     desktopOnly: true,
-    input: InteractiveTarget.extend({ environment: EnvironmentSelection }).strict(),
+    input: WorkspaceProgram.extend({ environment: EnvironmentSelection }).strict(),
     output: z.strictObject({ environment: ApprovedEnvironment.partial({ approval: true }), cwd: z.string(), argv: z.array(z.string()), ordinaryNames: z.array(z.string()), protectedNames: z.array(z.string()) }),
   }),
   launchResolve: defineCapabilityDescriptor({
@@ -346,7 +363,7 @@ export const mainAgentDescriptors = {
     title: "中断 Agent 会话",
     description: "中断仍绑定到原进程的会话。",
     ...durableExternal,
-    input: Id.extend(SessionSelection.shape),
+    input: Id.extend({ ...SessionSelection.shape, controlId: z.string().uuid().optional() }),
     output: Ok,
   }),
   sessionsKill: defineCapabilityDescriptor({
@@ -461,7 +478,7 @@ export const mainAgentDescriptors = {
     title: "定位历史会话",
     description: "查看已核实的会话及其原分栏。",
     input: HistoryReference,
-    output: z.object({ spaceId: z.string(), sessionId: z.string(), terminalId: z.string(), tab: z.string(), leaf: z.string() }),
+    output: z.object({ spaceId: z.string(), sessionId: z.string(), terminalId: z.string(), generation: z.string(), tab: z.string(), leaf: z.string() }),
   }),
   reviewDiff: defineCapabilityDescriptor({
     ...publicAgentTool,
@@ -471,7 +488,7 @@ export const mainAgentDescriptors = {
     title: "读取变更审查快照",
     description: "查看工作台最近读取的 Git 变更。",
     timeoutMs: 60_000,
-    input: z.object({ spaceId: z.string(), spaceRevision: z.int().positive().optional() }),
+    input: z.object({ spaceId: z.string(), spaceRevision: z.int().positive().optional(), checkoutRoot: z.string().min(1).max(4096).optional() }),
     output: z.object({ isRepo: z.boolean(), hasHead: z.boolean(), truncated: z.boolean(), files: z.array(ReviewFile), observedAt: z.string().optional(), diffRevision: z.string().optional() }),
   }),
   reviewComments: defineCapabilityDescriptor({

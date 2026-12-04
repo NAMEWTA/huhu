@@ -9,6 +9,8 @@ export const SpaceSchema = z.object({
   machineId: z.string(),
   createdAt: z.string(),
   revision: z.number(),
+  colorSlot: z.int().nonnegative(),
+  hidden: z.boolean(),
   binding: SpaceBindingSchema.optional(),
 });
 

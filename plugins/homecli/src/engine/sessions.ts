@@ -12,6 +12,7 @@ import { matchesProtectedDirectory, type ProtectedDirectory, type ProtectedLaunc
 import type { HistoryLaunch, ResolvedLaunch, ResolveInput } from "./launch.js";
 import { hasLaunchLabels, identifyCore, launchHash, launchLabels, processBinding, sameCore, sameProcess, type LaunchAttempt, type LaunchReceipt, type ProcessBinding, type Terminal } from "./launch-binding.js";
 import type { SpaceStore } from "./spaces.js";
+import { verifyLocalCheckout } from "./project-worktrees.js";
 import type { InputOwnership } from "./input-ownership.js";
 import type { CodexDispatch, TaskMcpDispatch } from "./codex-dispatch.js";
 import type { DeviceDispatchBudget } from "@huhu/vault";
@@ -31,7 +32,7 @@ export interface SessionRecord {
   exitedAt?: string;
   requestId: string;
   launchReceipt?: LaunchReceipt;
-  historyLaunch?: { history: NonNullable<LaunchInput["history"]>; spaceRevision: number; selection: string; cwd: string; codex?: CodexHistoryReceipt; dispatch?: { id: string; configurationId: string } };
+  historyLaunch?: { history: NonNullable<LaunchInput["history"]>; spaceRevision: number; selection: string; cwd: string; checkoutRoot?: string; codex?: CodexHistoryReceipt; dispatch?: { id: string; configurationId: string } };
   controlled?: "codex";
   writableDispatch?: true;
   dispatchOwned?: true;
@@ -145,12 +146,17 @@ export interface LaunchInput {
   requestId: string;
   /** 分栏发起的启动只可使用首次接受的工作区操作重查。 */
   workspaceIntent?: string;
+  name?: string | undefined;
+  /** Only accepted through the desktop template capability. */
+  template?: string | undefined;
   /** 恢复历史会话（仅内部调用：id 来自对历史的扫描结果，不由外部直接传入）。 */
   resumeSessionId?: string | undefined;
   history?: (HistoryLaunch & { sourceId: string; revision?: string; sourceCwd?: string }) | undefined;
   historySelection?: string;
   /** 显式 cwd 必须是 Space 范围内的现有绝对目录。 */
   cwd?: string | undefined;
+  checkoutRoot?: string | undefined;
+  args?: string[] | undefined;
   /** 终端命令（只与 provider=shell 一起用）：以 `argv = [shell, -c, command]` 运行，能拿到退出码。 */
   command?: string | undefined;
   shell?: ShellName | undefined;
@@ -476,7 +482,7 @@ export class SessionsService {
     const previous = this.recordedLaunch(input.requestId, intent);
     if (previous) this.verifyIntent(previous, intent);
     if (previous?.launchReceipt?.nativeCancelledBeforeStart) throw this.nativeCancellation(previous);
-    if (previous?.launchReceipt?.attempt && input.history) return this.doLaunch(input, intent, undefined, undefined, signal, undefined);
+    if (previous?.launchReceipt?.attempt && (input.history || input.workspaceIntent)) return this.doLaunch(input, intent, undefined, undefined, signal, undefined);
 
     const canTrackPi = input.provider === "pi" && !input.environment && !input.history && !input.resumeSessionId && !input.expectedConfigurationId;
     const newPiId = canTrackPi ? `huhu-${launchHash([this.d.vaultId, input.spaceId, input.requestId])}` : undefined;
@@ -485,7 +491,7 @@ export class SessionsService {
     let native: NativeDelivery | undefined;
     let environmentApproval: string | undefined;
     try {
-      prepared = await this.prepareLaunch(input, trackPi);
+      prepared = await this.prepareLaunch(input, trackPi, undefined, signal);
       if (previous?.launchReceipt?.attempt && trackPi && prepared.nativeSessionId !== trackPi) {
         // The original process is still authoritative when the current Pi probe cannot reconstruct its command.
         prepared = undefined;
@@ -553,10 +559,13 @@ export class SessionsService {
     throw errors.invalidInput("启动目录必须是 Space 内现有的绝对目录");
   }
 
-  private async prepareLaunch(input: Omit<LaunchInput, "requestId">, newPiId?: string, historyCandidates?: ReadonlyMap<string, string | null>) {
+  private async prepareLaunch(input: Omit<LaunchInput, "requestId">, newPiId?: string, historyCandidates?: ReadonlyMap<string, string | null>, signal = this.d.signal) {
     const space = this.d.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
     // cmd.exe 把盘符的扩展路径当作 UNC。常规长度的本机路径可用普通盘符形式启动。
-    const cwd = localDrivePath(this.launchDirectory(space.root, input.cwd));
+    if (!input.history && input.checkoutRoot && input.cwd !== undefined && input.cwd !== input.checkoutRoot) throw errors.invalidInput("启动目录与所选工作树不一致");
+    const checkout = input.checkoutRoot ? (await verifyLocalCheckout(space.root, input.checkoutRoot, signal)).root : space.root;
+    const directory = this.launchDirectory(checkout, input.cwd);
+    const cwd = localDrivePath(directory);
     const approvedDirectory = input.approvedDirectory;
     if (approvedDirectory && !matchesProtectedDirectory(cwd, approvedDirectory)) throw this.approvedDirectoryChanged();
     if (process.platform === "win32" && cwd.length > MAX_WINDOWS_CORE_CWD) {
@@ -590,12 +599,26 @@ export class SessionsService {
         throw new HuhuError("PERMISSION_DENIED", "当前工作区版本尚未批准 Agent 写入", { details: { reason: "workspace_write_approval_required" } });
       }
       controlled = await this.d.codex.prepare(input, approval);
+    } else if (input.template) {
+      if (input.provider !== "shell" || input.environment || input.command !== undefined) throw errors.invalidInput("HC 模板的启动方式无效");
+      argv = [input.template];
     } else if (input.command !== undefined) {
       if (input.provider !== "shell") throw errors.invalidInput("command 只能与终端（shell）一起用");
       argv = input.approvedShell?.argv ?? shellCommand(input.shell ?? "default", input.command);
       if (input.env && Object.keys(input.env).length > 0) env = input.env;
     } else if (input.provider !== "shell") {
-      const r = await this.d.resolve({ agentId: input.provider, mode: "interactive", model: input.model, effort: input.effort, fast: input.fast, prompt: input.prompt, resume: input.resumeSessionId, history: input.history, newPiId });
+      const r = await this.d.resolve({
+        agentId: input.provider,
+        mode: "interactive",
+        model: input.model,
+        effort: input.effort,
+        fast: input.fast,
+        prompt: input.prompt,
+        args: input.args,
+        resume: input.resumeSessionId,
+        history: input.history,
+        newPiId,
+      });
       argv = [r.command, ...r.argv];
       env = Object.keys(r.env).length > 0 ? r.env : undefined;
       nativeSessionId = r.nativeSessionId;
@@ -608,7 +631,7 @@ export class SessionsService {
       }
     }
     if (approvedDirectory && (input.provider !== "shell" || !(env || input.approvedShell) || !argv)) throw errors.invalidInput("批准的工作目录仅用于受保护终端命令");
-    return { space, cwd, argv, env, controlled, nativeSessionId, codexHistory };
+    return { space, cwd, checkoutRoot: localDrivePath(checkout), argv, env, controlled, nativeSessionId, codexHistory };
   }
 
   private currentHistorySource(input: Pick<LaunchInput, "provider" | "history">, cwd: string, candidates?: ReadonlyMap<string, string | null>): boolean {
@@ -764,7 +787,8 @@ export class SessionsService {
       intentHash: intent.resolvedHash,
       literalIntentHash: intent.literalHash,
       executionHash,
-      argvHash: argv ? launchHash(argv) : null,
+      argvHash: argv && !input.template ? launchHash(argv) : null,
+      checkoutRoot: prepared.checkoutRoot,
     };
     const history = input.history;
     const nativeSessionId = history
@@ -782,7 +806,7 @@ export class SessionsService {
       state: "launching",
       requestId: input.requestId,
       terminalId: null,
-      name: input.command !== undefined ? "命令：" + input.command.replace(/\s+/g, " ").slice(0, 40) : input.provider === "shell" ? "终端" : (agentById(input.provider)?.displayName ?? input.provider),
+      name: input.name ?? input.template ?? (input.command !== undefined ? "命令：" + input.command.replace(/\s+/g, " ").slice(0, 40) : input.provider === "shell" ? "终端" : (agentById(input.provider)?.displayName ?? input.provider)),
       ...(input.command !== undefined ? { command: input.command } : {}),
       ...(input.approvedShell || redactEnv ? { hasEnv: true } : {}),
       cwd,
@@ -833,6 +857,19 @@ export class SessionsService {
         throw error;
       }
     }
+    if (input.template) {
+      const { templates } = await client.call<{ templates: { name: string; error?: string }[] }>("templates.list", {}, signal);
+      if (!templates.some(({ name, error }) => name === input.template && !error)) throw errors.notFound("所选目标的 HC 模板不可用");
+    }
+    if (input.checkoutRoot) {
+      try {
+        await verifyLocalCheckout(space.root, input.checkoutRoot, signal);
+      } catch {
+        const current = this.currentLaunch(session, intent, executionHash);
+        if (current.launchReceipt?.attempt) return this.findLaunch(current, signal);
+        throw this.confirmNotCreated(current, receipt, "run", "所选工作树已移动或变化，启动请求尚未发送");
+      }
+    }
     // The Vault writer makes this read, claim and synchronous RPC submission a single turn.
     // Another service may have claimed the same request while this connection was opening.
     const current = this.currentLaunch(session, intent, executionHash);
@@ -840,7 +877,7 @@ export class SessionsService {
     this.d.spaces.validateForLaunch(space.id, input.spaceRevision);
     if (history) {
       try {
-        if (localDrivePath(this.launchDirectory(space.root, cwd)) !== cwd || !this.currentHistorySource(input, cwd)) throw errors.invalidInput("原生会话来源已变化");
+        if (localDrivePath(this.launchDirectory(prepared.checkoutRoot, cwd)) !== cwd || !this.currentHistorySource(input, cwd)) throw errors.invalidInput("原生会话来源已变化");
       } catch {
         throw this.confirmNotCreated(current, receipt, "run", "原生会话来源已变化，启动请求尚未发送");
       }
@@ -872,6 +909,7 @@ export class SessionsService {
             spaceRevision: input.spaceRevision,
             selection: input.historySelection ?? "",
             cwd: input.cwd ?? cwd,
+            ...(input.checkoutRoot && { checkoutRoot: input.checkoutRoot }),
             ...(codexHistoryStage && { codex: codexHistoryStage.receipt }),
             ...(input.resumeDispatchId && input.expectedConfigurationId && { dispatch: { id: input.resumeDispatchId, configurationId: input.expectedConfigurationId } }),
           }
@@ -1151,6 +1189,14 @@ export class SessionsService {
     return this.recordedLaunch(requestId)?.launchReceipt?.attempt !== undefined;
   }
 
+  hasWorkspaceLaunchAttempt(spaceId: string, requestId: string): boolean {
+    const index = this.readRequestIndex(requestId);
+    if (!index || "nativeCancelledBeforeStart" in index) return false;
+    const record = this.recordedLaunch(requestId, undefined, index);
+    if (record?.spaceId !== spaceId) throw errors.idempotencyMismatch();
+    return record.launchReceipt?.attempt !== undefined;
+  }
+
   historyLaunchReplay(requestId: string, selection: string): LaunchInput | undefined {
     const session = this.recordedLaunch(requestId);
     const frozen = session?.historyLaunch;
@@ -1162,6 +1208,7 @@ export class SessionsService {
       spaceRevision: frozen.spaceRevision,
       provider: session.provider,
       cwd: frozen.cwd,
+      ...(frozen.checkoutRoot && { checkoutRoot: frozen.checkoutRoot }),
       history: frozen.history,
       historySelection: selection,
       ...(frozen.dispatch && { controlled: "codex", resumeDispatchId: frozen.dispatch.id, expectedConfigurationId: frozen.dispatch.configurationId }),
@@ -1659,12 +1706,13 @@ export class SessionsService {
     return this.find(id)?.reviewComments?.some((comment) => comment.sending) ?? false;
   }
 
-  private async controlTerminal(session: SessionRecord, method: string, generation?: string): Promise<void> {
+  private async controlTerminal(session: SessionRecord, method: string, generation?: string, controlId?: string): Promise<void> {
     if (generation !== undefined && sessionGeneration(session) !== generation) throw new HuhuError("VERSION_CONFLICT", "会话进程代次已变化");
     if (this.d.inputOwnership?.hasTask(session.id)) throw errors.invalidInput("该会话由任务持有输入权");
     const client = await this.terminalClient(session);
     this.d.signal?.throwIfAborted();
     if (this.d.inputOwnership?.hasTask(session.id)) throw errors.invalidInput("该会话由任务持有输入权");
+    if (controlId !== undefined && this.workspaceControl(session.id, controlId) !== "manual") throw errors.permissionDenied("原终端的输入控制权已变化");
     if (generation !== undefined && sessionGeneration(this.get(session.id)) !== generation) throw new HuhuError("VERSION_CONFLICT", "会话进程代次已变化");
     const release = generation === undefined ? undefined : this.d.inputOwnership?.take(session.id, "manual");
     if (generation !== undefined && this.d.inputOwnership && !release) throw errors.invalidInput("该会话的输入权当前已被占用");
@@ -1772,10 +1820,10 @@ export class SessionsService {
     return true;
   }
 
-  async interrupt(id: string, generation?: string): Promise<void> {
+  async interrupt(id: string, generation?: string, controlId?: string): Promise<void> {
     const s = this.get(id);
     if (!s.terminalId) throw errors.invalidInput("会话没有终端");
-    await this.controlTerminal(s, "terminal.interrupt", generation);
+    await this.controlTerminal(s, "terminal.interrupt", generation, controlId);
   }
 
   async kill(id: string, generation?: string): Promise<void> {

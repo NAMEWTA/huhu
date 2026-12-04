@@ -89,8 +89,8 @@
   width: 14px;
   height: 14px;
 }
-.hu-tabstrip-item > [role="tab"] > span:first-of-type {
-  min-width: 0;
+.hu-tabstrip-item > [role="tab"] > .hu-tabstrip-label {
+  min-inline-size: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

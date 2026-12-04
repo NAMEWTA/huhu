@@ -9,6 +9,7 @@ import { withHostMaintenance } from "@huhu/vault";
 const releases = "https://releases.herdr.dev/core";
 const requiredMethods = ["terminal.run", "terminal.get", "terminal.attach", "terminal.list", "doc.get", "doc.set", "events.subscribe", "machine.list", "machine.add", "machine.exec", "file.read"];
 const unavailable = (message: string) => new HuhuError("HERDR_UNAVAILABLE", message, { retryable: true });
+export const parseHcVersion = (output: string) => versionPattern.exec(output.trim())?.[1];
 const versionPattern = /^hc (\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?)$/u;
 export type HcExecutable = { path: string; version: string; source: "configured" | "path" | "install" | "login"; manager: string | null };
 export type HcPreparation = "idle" | "checking" | "waiting" | "download" | "install" | "handshake" | "ready" | "failed" | "cancelled";
@@ -63,7 +64,7 @@ export async function discoverHc(input: { configured?: string; home: string; env
       if (checked.has(candidate) || !runnable(candidate, platform)) continue;
       checked.add(candidate);
       try {
-        const version = versionPattern.exec(await output(candidate, ["--version"], env, signal))?.[1];
+        const version = parseHcVersion(await output(candidate, ["--version"], env, signal));
         if (!version) continue;
         const physical = await realpath(candidate);
         let manager = managerOf(physical, candidate);
@@ -206,14 +207,23 @@ export class HcHostRuntime {
     return executable;
   }
 
-  private async install(signal: AbortSignal) {
-    this.phase = "download";
-    const platform = this.host.platform;
-    if (platform !== "linux" && platform !== "darwin" && platform !== "win32") throw unavailable("此宿主没有官方 HC 安装器");
+  async latestRelease(signal: AbortSignal) {
     const manifest = await this.download(`${releases}/latest.json`, { signal, redirect: "error" });
     if (!manifest.ok) throw unavailable("无法读取官方 HC 稳定版，请检查 Engine 宿主网络后重试");
     const release = (await manifest.json()) as { generation?: number; version?: string };
     if (release.generation !== 1 || !release.version || !/^\d+\.\d+\.\d+$/u.test(release.version)) throw unavailable("官方稳定版的协议代次超出 Huhu 支持范围，请先更新 Huhu");
+    return release.version;
+  }
+
+  inspectExecutable(signal: AbortSignal) {
+    return discoverHc({ ...this.host, ...(this.configured !== undefined && { configured: this.configured }), signal });
+  }
+
+  private async install(signal: AbortSignal) {
+    this.phase = "download";
+    const platform = this.host.platform;
+    if (platform !== "linux" && platform !== "darwin" && platform !== "win32") throw unavailable("此宿主没有官方 HC 安装器");
+    const version = await this.latestRelease(signal);
     const file = platform === "win32" ? "install.ps1" : "install.sh";
     const response = await this.download(`${releases}/${file}`, { signal, redirect: "error" });
     if (!response.ok) throw unavailable("无法下载官方 HC 安装器，请重试");
@@ -224,7 +234,7 @@ export class HcHostRuntime {
       const script = path.join(temporary, file);
       await writeFile(script, bytes, { flag: "wx", mode: 0o600 });
       this.phase = "install";
-      const env = { ...this.host.env, HOME: this.host.home, HC_VERSION: release.version };
+      const env = { ...this.host.env, HOME: this.host.home, HC_VERSION: version };
       delete (env as NodeJS.ProcessEnv)["HERDR_RELEASES_URL"];
       delete (env as NodeJS.ProcessEnv)["HC_SOCKET"];
       delete (env as NodeJS.ProcessEnv)["HC_SESSION"];
@@ -251,7 +261,7 @@ export class HcHostRuntime {
     }
   }
 
-  update(core: HerdrCore) {
+  update(core: HerdrCore, version?: string) {
     return this.within("update", async (signal) =>
       withHostMaintenance(path.join(this.host.home, ".huhu", "hc-maintenance"), signal, async (lease) => {
         const found = await this.discover(lease);
@@ -260,7 +270,7 @@ export class HcHostRuntime {
         this.phase = "install";
         const env = { ...this.host.env, ...core.commandEnvironment() };
         delete env["HERDR_RELEASES_URL"];
-        await this.execute(found.path, ["update", "--json"], env, lease);
+        await this.execute(found.path, ["update", "--json", ...(version ? ["--version", version] : [])], env, lease);
         const updated = await this.discover(lease);
         if (!updated) throw unavailable("更新命令已退出，请检查 HC 安装并重新检测");
         return this.selected(updated);

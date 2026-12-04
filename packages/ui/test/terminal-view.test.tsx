@@ -3,13 +3,13 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { expect, test, vi } from "vitest";
-import { TerminalView } from "../src/components/TerminalView.js";
+import { TerminalView, type TerminalViewProps } from "../src/components/TerminalView.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
-const xterm = vi.hoisted(() => ({ input: undefined as ((value: string) => void) | undefined, write: vi.fn(), focus: vi.fn() }));
+const xterm = vi.hoisted(() => ({ input: undefined as ((value: string) => void) | undefined, write: vi.fn(), focus: vi.fn(), dispose: vi.fn() }));
 vi.mock("@xterm/xterm", () => ({
   Terminal: class {
     cols = 80;
@@ -18,7 +18,7 @@ vi.mock("@xterm/xterm", () => ({
     loadAddon() {}
     open() {}
     focus = xterm.focus;
-    write(value: Uint8Array, done?: () => void) {
+    write(value: Uint8Array | string, done?: () => void) {
       xterm.write(value, done);
     }
     onData(callback: (value: string) => void) {
@@ -34,8 +34,9 @@ vi.mock("@xterm/xterm", () => ({
     onSelectionChange() {
       return { dispose() {} };
     }
+    clearSelection() {}
     attachCustomKeyEventHandler() {}
-    dispose() {}
+    dispose = xterm.dispose;
   },
 }));
 vi.mock("@xterm/addon-fit", () => ({
@@ -47,16 +48,15 @@ vi.mock("@xterm/addon-fit", () => ({
   },
 }));
 
-test.each([
-  { name: "SSH", acknowledgeOutput: true },
-  { name: "HomeCLI", acknowledgeOutput: undefined },
-])("$name retains a hidden terminal without accepting input or reconnecting its socket", async ({ acknowledgeOutput }) => {
+function terminalFixture() {
   const sockets: Socket[] = [];
   class Socket {
     static readonly OPEN = 1;
     readonly readyState = 1;
     readonly send = vi.fn();
     readonly close = vi.fn();
+    onopen?: () => void;
+    onclose?: () => void;
     onmessage?: (event: { data: string | ArrayBufferLike }) => void;
     constructor() {
       sockets.push(this);
@@ -81,14 +81,32 @@ test.each([
   const el = document.createElement("div");
   document.body.append(el);
   const root = createRoot(el);
-  const render = (visible: boolean) =>
-    act(() => root.render(<TerminalView baseUrl="http://127.0.0.1" token={undefined} sessionId="ssh-fixture" ariaLabel="Terminal fixture" {...(acknowledgeOutput && { acknowledgeOutput })} visible={visible} />));
+  const render = (props: Partial<TerminalViewProps> = {}) => act(() => root.render(<TerminalView baseUrl="http://127.0.0.1" token={undefined} sessionId="terminal-fixture" ariaLabel="Terminal fixture" scrollbackSearch {...props} />));
+  const fit = () => act(() => frames.splice(0).forEach((frame) => frame(0)));
+  const close = async () => {
+    await act(() => root.unmount());
+    el.remove();
+    Reflect.deleteProperty(document, "fonts");
+    vi.restoreAllMocks();
+    xterm.write.mockClear();
+    xterm.focus.mockClear();
+    xterm.dispose.mockClear();
+    vi.unstubAllGlobals();
+  };
+  return { el, sockets, render, fit, close };
+}
+
+test.each([
+  { name: "SSH", acknowledgeOutput: true },
+  { name: "HomeCLI", acknowledgeOutput: false },
+])("$name retains a hidden terminal without accepting input or reconnecting its socket", async ({ acknowledgeOutput }) => {
+  const { el, sockets, render, fit, close } = terminalFixture();
   try {
-    await render(true);
-    await act(() => frames.splice(0).forEach((frame) => frame(0)));
+    await render({ acknowledgeOutput });
+    await fit();
     const socket = sockets[0]!;
     expect(sockets).toHaveLength(1);
-    await render(false);
+    await render({ acknowledgeOutput, visible: false });
     xterm.input?.("hidden");
     expect(socket.send).not.toHaveBeenCalled();
     const bytes = Uint8Array.of(1, 2, 3);
@@ -107,18 +125,85 @@ test.each([
           ]
         : [],
     );
-    await render(true);
+    await render({ acknowledgeOutput });
     xterm.input?.("shown");
     expect(socket.send).toHaveBeenLastCalledWith(new TextEncoder().encode("shown"));
     expect(sockets).toHaveLength(1);
     expect(xterm.focus).not.toHaveBeenCalled();
+
+    const button = el.querySelector<HTMLButtonElement>('button[aria-label="查找终端回滚"]')!;
+    const output = el.querySelector('[role="application"]')!;
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(button.closest(".hu-terminal-search")?.nextElementSibling).toBe(output);
+    await act(() => button.click());
+    const input = el.querySelector<HTMLInputElement>('input[aria-label="查找终端回滚"]')!;
+    expect(document.activeElement).toBe(input);
+    await act(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    expect(el.querySelector('[role="search"]')).toBeNull();
+    expect(xterm.focus).toHaveBeenCalledOnce();
+    expect(sockets).toHaveLength(1);
   } finally {
-    await act(() => root.unmount());
-    el.remove();
-    Reflect.deleteProperty(document, "fonts");
-    vi.restoreAllMocks();
-    xterm.write.mockClear();
-    xterm.focus.mockClear();
-    vi.unstubAllGlobals();
+    await close();
+  }
+});
+
+test("pausing keeps the renderer and its output, then resumes only through a fresh control frame", async () => {
+  const { el, sockets, render, fit, close } = terminalFixture();
+  const control = vi.fn();
+  const exit = vi.fn();
+  const show = (paused: boolean) => render({ paused, onTerminalControl: control, onExit: exit });
+  const response = (id: string) => ({ data: JSON.stringify({ type: "mode", mode: "control", controlId: id }) });
+  const first = Uint8Array.of(1, 2, 3);
+  try {
+    await show(false);
+    await fit();
+    const renderer = el.querySelector(".hu-terminal");
+    const oldSocket = sockets[0]!;
+    await act(() => {
+      oldSocket.onopen?.();
+      oldSocket.onmessage?.(response("old-control"));
+      oldSocket.onmessage?.({ data: first.buffer });
+    });
+    expect(control).toHaveBeenLastCalledWith({ id: "old-control", canInput: true });
+    expect(xterm.write).toHaveBeenLastCalledWith(first, undefined);
+    await show(true);
+    await fit();
+    expect(oldSocket.close).toHaveBeenCalledOnce();
+    expect(control).toHaveBeenLastCalledWith(undefined);
+    expect(sockets).toHaveLength(1);
+    expect(el.querySelector(".hu-terminal")).toBe(renderer);
+    expect(el.querySelector("[data-state=paused]")?.hasAttribute("inert")).toBe(true);
+    expect(xterm.dispose).not.toHaveBeenCalled();
+    await act(() => {
+      xterm.input?.("offline-input");
+      oldSocket.onmessage?.({ data: Uint8Array.of(4).buffer });
+      oldSocket.onmessage?.(response("stale-control"));
+    });
+    expect(oldSocket.send).not.toHaveBeenCalled();
+    expect(xterm.write).toHaveBeenCalledTimes(1);
+    expect(control).toHaveBeenLastCalledWith(undefined);
+
+    await show(false);
+    await fit();
+    expect(sockets).toHaveLength(2);
+    const freshSocket = sockets[1]!;
+    await act(() => freshSocket.onopen?.());
+    xterm.input?.("before-grant");
+    expect(freshSocket.send).not.toHaveBeenCalled();
+    expect(xterm.write).toHaveBeenCalledTimes(1);
+    const snapshot = Uint8Array.of(8, 9);
+    await act(() => {
+      freshSocket.onmessage?.({ data: snapshot.buffer });
+      freshSocket.onmessage?.(response("new-control"));
+      oldSocket.onclose?.();
+    });
+    expect(xterm.write.mock.calls.map(([data]) => data)).toEqual([first, "\x1bc", snapshot]);
+    expect(el.querySelector(".hu-terminal")).toBe(renderer);
+    expect(control).toHaveBeenLastCalledWith({ id: "new-control", canInput: true });
+    expect(exit).not.toHaveBeenCalled();
+    xterm.input?.("after-grant");
+    expect(freshSocket.send.mock.calls).toEqual([[new TextEncoder().encode("after-grant")]]);
+  } finally {
+    await close();
   }
 });

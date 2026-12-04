@@ -7,6 +7,7 @@ import path from "node:path";
 import { HerdrClient, HerdrCore } from "../../packages/herdr-client/src/index.js";
 import { machineId } from "../../packages/vault/src/vault.js";
 import { fixtureProcessRunning } from "../../plugins/homecli/test/fixtures/core-cli.js";
+import { coreSockets, stopScopedCore } from "./helpers/core-cleanup.js";
 import { openImapFixture } from "../../plugins/mail/test/fixtures/imap.js";
 import { createScaleVault, seedTaskScrollVault } from "../perf/scale-vault.js";
 import { withFixtureCleanup, withFixtureDeadline } from "./helpers/candidate-desktop.js";
@@ -315,31 +316,33 @@ async function stopTerminalPerfCore(vault: string, runtime: string, coreStarted:
   const core = new HerdrCore({ bin: HERDR, vaultId, machineId: machine, runtimeDir: path.join(vault, ".huhu", "runtime", machine, "herdr") });
   const filename = path.basename(core.endpoint);
   const endpoint = path.join(runtime, filename);
-  const holderPrefix = `${path.basename(filename, ".sock")}.holder`;
   const socket = lstatSync(endpoint, { throwIfNoEntry: false });
-  if (coreStarted && !socket) throw new Error("已连接的终端性能夹具缺少 Core socket，无法确认停止");
   const pids: number[] = [];
-  if (socket) {
-    if (!socket.isSocket() || socket.uid !== process.getuid?.()) throw new Error("终端性能夹具的 Core socket 类型或所有者不符");
-    const client = new HerdrClient({ endpoint });
-    const deadline = AbortSignal.timeout(8_000);
-    try {
-      await client.connect(deadline);
-      const status = await client.call<{ pid: number; holders: { pid: number }[] }>("server.status", {}, deadline);
-      if (!Array.isArray(status.holders)) throw new Error("缺少终端性能夹具的 holder 身份");
-      pids.push(status.pid, ...status.holders.map(({ pid }) => pid));
-      if (pids.some((pid) => !Number.isSafeInteger(pid) || pid <= 0)) throw new Error("终端性能夹具返回无效的 Core 或 holder PID");
-      if (process.platform === "linux") expect(readlinkSync(`/proc/${status.pid}/exe`), "终端性能夹具的 Core 可执行文件").toBe(realpathSync(HERDR));
-      expect(await client.call("server.stop", {}, deadline), "终端性能夹具的 Core 停止回执").toMatchObject({ stopped: true });
-    } finally {
-      client.close();
+  try {
+    if (coreStarted && !socket) throw new Error("已连接的终端性能夹具缺少 Core socket，无法确认停止");
+    if (socket) {
+      if (!socket.isSocket() || socket.uid !== process.getuid?.()) throw new Error("终端性能夹具的 Core socket 类型或所有者不符");
+      const client = new HerdrClient({ endpoint });
+      const deadline = AbortSignal.timeout(8_000);
+      try {
+        await client.connect(deadline);
+        const status = await client.call<{ pid: number; holders: { pid: number }[] }>("server.status", {}, deadline);
+        if (!Array.isArray(status.holders)) throw new Error("缺少终端性能夹具的 holder 身份");
+        pids.push(status.pid, ...status.holders.map(({ pid }) => pid));
+        if (pids.some((pid) => !Number.isSafeInteger(pid) || pid <= 0)) throw new Error("终端性能夹具返回无效的 Core 或 holder PID");
+        if (process.platform === "linux") expect(readlinkSync(`/proc/${status.pid}/exe`), "终端性能夹具的 Core 可执行文件").toBe(realpathSync(HERDR));
+      } finally {
+        client.close();
+      }
     }
+  } finally {
+    await stopScopedCore(HERDR, { ...process.env, ...core.commandEnvironment(), XDG_RUNTIME_DIR: runtime }, endpoint);
   }
   await expect
     .poll(
       () => ({
         pids: pids.filter(fixtureProcessRunning),
-        sockets: readdirSync(runtime).filter((name) => name === filename || name === `${holderPrefix}.sock` || (name.startsWith(`${holderPrefix}.`) && name.endsWith(".sock"))),
+        sockets: coreSockets(endpoint),
       }),
       { timeout: 8_000, message: "终端性能夹具的 Core 与 holder 已退出" },
     )
@@ -536,7 +539,7 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   signal.throwIfAborted();
   await page.getByRole("button", { name: "homecli" }).first().click();
   signal.throwIfAborted();
-  await page.getByRole("button", { name: "新终端", exact: true }).click();
+  await page.getByRole("button", { name: "新建会话", exact: true }).click();
   signal.throwIfAborted();
   await page.getByTestId("launch-shell").click();
   signal.throwIfAborted();

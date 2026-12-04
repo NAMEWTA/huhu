@@ -1,9 +1,11 @@
 import { Dialog, IconButton } from "@huhu/ui";
 import { X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { SpaceLayout } from "../shared/workspace-layout.js";
 
-export type WorkbenchCommand = { id: string; label: string; detail?: string; run(): void };
+import { SpaceMark } from "./SpaceActionsMenu.js";
+
+export type WorkbenchCommand = { id: string; label: string; detail?: string; colorSlot?: number; run(): void };
 const key = "huhu.homecli.recent-commands";
 function recent() {
   try {
@@ -67,7 +69,10 @@ export function WorkbenchPalette({ mode, actions, onClose }: { mode: "commands" 
           {results.map((action, index) => (
             <li key={action.id}>
               <button type="button" className="homecli-tools-item" data-agent-command-active={index === active} onClick={() => choose(action)}>
-                <span>{action.label}</span>
+                <span className="homecli-command-space-label">
+                  {action.colorSlot !== undefined && <SpaceMark slot={action.colorSlot} />}
+                  {action.label}
+                </span>
                 <small>{action.detail}</small>
               </button>
             </li>
@@ -80,8 +85,37 @@ export function WorkbenchPalette({ mode, actions, onClose }: { mode: "commands" 
   );
 }
 
-export function WorkbenchAuxiliary({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
+export function WorkbenchAuxiliary({
+  title,
+  regionLabel = title,
+  panelLabel,
+  hidden = false,
+  onClose,
+  onEscape = onClose,
+  actions,
+  bodyRef,
+  scrollMemory,
+  children,
+}: {
+  title: string;
+  regionLabel?: string | undefined;
+  panelLabel?: string | undefined;
+  hidden?: boolean;
+  onClose(): void;
+  onEscape?: (() => void) | undefined;
+  actions?: ReactNode;
+  bodyRef?: RefObject<HTMLDivElement | null>;
+  scrollMemory?: { key: string; positions: Map<string, number> };
+  children: ReactNode;
+}) {
   const panel = useRef<HTMLElement>(null);
+  const internalBody = useRef<HTMLDivElement>(null);
+  const body = bodyRef ?? internalBody;
+  const scrollKey = scrollMemory?.key;
+  const positions = scrollMemory?.positions;
+  useLayoutEffect(() => {
+    if (body.current && scrollKey !== undefined) body.current.scrollTop = positions?.get(scrollKey) ?? 0;
+  }, [body, positions, scrollKey]);
   useLayoutEffect(() => {
     const active = document.activeElement;
     const element = panel.current;
@@ -94,20 +128,32 @@ export function WorkbenchAuxiliary({ title, onClose, children }: { title: string
     <aside
       ref={panel}
       tabIndex={-1}
+      hidden={hidden}
       className="homecli-workbench-auxiliary"
-      aria-label={title}
+      aria-label={regionLabel}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.nativeEvent.isComposing && !document.querySelector("dialog[open]")) {
+        if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && !document.querySelector("dialog[open]")) {
           event.stopPropagation();
-          onClose();
+          onEscape();
         }
       }}
     >
       <header className="homecli-tools-section-head">
         <strong>{title}</strong>
-        <IconButton icon={X} label={`关闭 ${title}`} onClick={onClose} />
+        {actions}
+        <IconButton icon={X} label={`关闭 ${regionLabel}`} onClick={onClose} />
       </header>
-      <div className="homecli-tools-scroll">{children}</div>
+      <div
+        ref={body}
+        role={panelLabel ? "tabpanel" : undefined}
+        aria-label={panelLabel}
+        className="homecli-tools-scroll"
+        onScroll={(event) => {
+          if (scrollKey !== undefined) positions?.set(scrollKey, event.currentTarget.scrollTop);
+        }}
+      >
+        {children}
+      </div>
     </aside>
   );
 }

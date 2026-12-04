@@ -63,8 +63,33 @@ export const WorkspaceViewSchema = z.strictObject({ spaceId: id, version: z.int(
 export const WorkspaceEditSchema = z.strictObject({ spaceId: id, baseVersion: z.int().nonnegative(), layout: SpaceLayoutSchema });
 export const WorkspaceTargetSchema = z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("tab") }), z.strictObject({ kind: z.literal("leaf"), tab: id, leaf: id, direction: z.enum(["up", "down", "left", "right"]).optional() })]);
 export type WorkspaceTarget = z.infer<typeof WorkspaceTargetSchema>;
+export const LaunchDisplayNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[^\p{Cc}]+$/u);
+export const LaunchArgumentsSchema = z
+  .array(
+    z
+      .string()
+      .min(1)
+      .max(1024)
+      .regex(/^[^\p{Cc}]+$/u),
+  )
+  .max(32);
+export const ManagedLaunchReceiptSchema = z.strictObject({
+  machineId: id,
+  coreId: z.string().min(1),
+  address: z.string().min(1),
+  processGeneration: z.string().min(1),
+  spaceId: id,
+  checkoutRoot: z.string().min(1),
+});
+export type ManagedLaunchReceipt = z.infer<typeof ManagedLaunchReceiptSchema>;
 export const WorkspaceLaunchViewSchema = z.strictObject({
   sessionId: id,
+  receipt: ManagedLaunchReceiptSchema,
   workspace: WorkspaceViewSchema,
   placement: z.strictObject({ tab: id, leaf: id }).nullable(),
 });

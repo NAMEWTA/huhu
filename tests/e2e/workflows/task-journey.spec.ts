@@ -37,7 +37,7 @@ import { candidateCoreEndpoint, openCandidateDesktop, stopCandidateCore, withFix
 import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-persistent-source.js";
 import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, rmTree } from "../helpers/launch.js";
-import { caller, pauseRules, stopFixtureCore, withTaskCodex, type Call } from "../helpers/task-codex.js";
+import { caller, pauseRules, withTaskCodex, type Call } from "../helpers/task-codex.js";
 
 test.afterAll(disposeCandidate);
 
@@ -484,7 +484,6 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
   }, [
     ["关闭独立浏览器", () => withFixtureDeadline(10_000, async () => browser?.close())],
     ["停止桌面引擎", () => withFixtureDeadline(22_000, async () => desktop?.page.evaluate(() => window.huhuHost.vault.close()))],
-    ["回收独立 Core", () => stopFixtureCore(coreBin, runtime, process.env)],
     [
       "关闭桌面",
       async () => {
@@ -1109,7 +1108,7 @@ esac
     const workspace = (spaceId: string) => call<WorkspaceView>("homecli.layout.local.get", { spaceId });
     const agent = () => page.getByRole("button", { name: "homecli", exact: true }).first().click();
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${id}"]`));
-    const newTerminal = () => page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true });
+    const newTerminal = () => page.getByRole("button", { name: "新建会话", exact: true });
     const startShell = async (trigger: ReturnType<Page["getByTestId"]>, count: number) => {
       await trigger.click();
       await page.getByTestId("launch-shell").click();
@@ -1172,7 +1171,16 @@ esac
     await expect(pane(anchor!.id).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     await pane(session.id).getByRole("button", { name: "分栏更多操作", exact: true }).click();
     await page.getByRole("dialog", { name: "分栏更多操作", exact: true }).getByTestId("homecli-review-toggle").click();
-    await expect(page.getByTestId("review-panel").getByTestId("review-file").filter({ hasText: "w8-review.md" })).toBeVisible();
+    // The shared tree mounts visible rows only; the root file follows the generated .agents and .huhu folders.
+    const reviewTree = page.getByTestId("review-panel").getByRole("tree", { name: "变更的文件" });
+    await expect(reviewTree.getByRole("treeitem").first()).toBeVisible();
+    await page
+      .getByTestId("review-panel")
+      .locator("[data-file-tree-virtualized-scroll]")
+      .evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+    await expect(reviewTree.getByRole("treeitem", { name: /w8-review\.md/ })).toBeVisible();
 
     await app!.close();
     app = undefined;
@@ -1243,10 +1251,9 @@ esac
 
     const currentTask = await openRun(page, title);
     await currentTask.getByRole("button", { name: "定位原会话" }).click();
+    // The pane × only collapses the view: no termination dialog, and the controlled Task keeps running.
     await pane(session.id).getByTestId("workspace-pane-close").click();
-    const closing = page.getByTestId("workspace-pane-close-dialog");
-    await expect(closing).toContainText("受控 Task · 保留运行");
-    await closing.getByRole("button", { name: "收起分栏", exact: true }).click();
+    await expect(page.getByTestId("workspace-pane-close-dialog")).toHaveCount(0);
     await expect(pane(session.id)).toHaveCount(0);
     expect(await sessions(homeSpace!.id)).toContainEqual(expect.objectContaining({ id: session.id, terminalId: session.terminalId, state: "running" }));
     await call("homecli.sessions.kill", { id: session.id });
@@ -1327,7 +1334,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
       .getByTestId("homecli-space-item")
       .filter({ has: page.getByText(space.name, { exact: true }) })
       .click();
-    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveCount(1, { timeout: 15_000 });
     await page.getByTestId("workspace-split-right").click();
@@ -1365,7 +1372,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     await restoredPage.getByTestId("homecli-space-item").filter({ hasText: "原外部目录" }).click();
     expect(await read("homecli.workspaces.local.list")).toContainEqual(expect.objectContaining({ id: outside.id, root: "", binding: { status: "needs-binding", reason: "external" } }));
     await expect(restoredPage.getByText("请在此 Vault 中重新选择外部工作目录。", { exact: false })).toBeVisible();
-    await expect(restoredPage.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true })).toBeDisabled();
+    await expect(restoredPage.getByRole("button", { name: "新建会话", exact: true })).toBeDisabled();
     expect(await read("homecli.sessions.list", { spaceId: space.id })).toEqual([]);
     await expect(lstat(path.join(targetDir, ".huhu/runtime", machineId(), "herdr"))).rejects.toMatchObject({ code: "ENOENT" });
     await testInfo.attach("workspace-package-restore", { contentType: "application/json", body: JSON.stringify({ exported, original: { version: original.version, panes: before.length }, restored }) });

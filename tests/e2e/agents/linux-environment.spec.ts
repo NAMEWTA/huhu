@@ -133,8 +133,10 @@ function observe(proof: string): Observation[] {
 }
 
 async function preview(page: Page, profile: Profile) {
-  await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
-  await page.getByTestId("launch-menu").getByRole("button", { name: "使用启动环境…", exact: true }).click();
+  await page.getByRole("button", { name: "新建会话", exact: true }).click();
+  const launcher = page.getByRole("dialog", { name: "新建会话" });
+  await launcher.getByText("启动选项", { exact: true }).click();
+  await launcher.getByRole("button", { name: "使用启动环境…", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "使用启动环境", exact: true });
   await dialog.getByRole("combobox", { name: "启动环境", exact: true }).selectOption(profile.id);
   await dialog.getByRole("button", { name: "预览启动" }).click();

@@ -4,9 +4,10 @@ import { agentIds } from "./catalog.js";
 
 // The #18 reader keeps its shared contract. The workbench can browse the full homecli catalog.
 const provider = z.enum(agentIds);
-export const WorkbenchHistoryTarget = NativeHistoryTarget.extend({ provider });
-export const WorkbenchHistorySource = NativeHistorySource.extend({ provider });
-export const WorkbenchHistoryRow = NativeHistoryRow.extend({ provider, partial: z.boolean().optional() });
+const checkoutRoot = z.string().min(1).max(4096).optional();
+export const WorkbenchHistoryTarget = NativeHistoryTarget.extend({ provider, checkoutRoot });
+export const WorkbenchHistorySource = NativeHistorySource.extend({ provider, checkoutRoot });
+export const WorkbenchHistoryRow = NativeHistoryRow.extend({ provider, checkoutRoot, partial: z.boolean().optional() });
 export const WorkbenchHistoryWindowInput = NativeHistoryWindowInput.extend({ source: WorkbenchHistorySource, tail: z.boolean().optional() });
 export const WorkbenchHistoryWindow = NativeHistoryWindow.extend({ source: WorkbenchHistorySource });
 

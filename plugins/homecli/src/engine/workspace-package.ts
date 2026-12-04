@@ -127,7 +127,7 @@ export async function workspacePackageSnapshot(vault: Pick<Vault, "id" | "files"
     const hello = bound.length && client !== "absent" ? await client.call<{ core: { id: string } }>("hello", { generation: 1 }, signal) : undefined;
     for (const space of bound) {
       const remote = store.remote(space.id, space.revision);
-      const document = targetDocument(vault.id, remote.machineId, remote.coreId, space.id, remote.root);
+      const document = targetDocument(vault.id, remote.machineId, remote.coreId, space.id);
       const cached = readAcceptedTargetLayout(vault.files, options.machineId, document);
       const known = cached?.document === document ? cached : undefined;
       const persisted = cold?.[document];

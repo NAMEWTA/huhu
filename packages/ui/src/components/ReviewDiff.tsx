@@ -1,6 +1,7 @@
-import { createTwoFilesPatch, diffLines, diffWordsWithSpace } from "diff";
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Copy, Download, FileText, Folder, GitCompareArrows } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { createTwoFilesPatch, diffLines, diffWordsWithSpace, parsePatch } from "diff";
+import { ArrowDown, ArrowUp, Check, Copy, Download, GitCompareArrows } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FileIcon } from "./FileIcon.js";
 import { Dialog } from "./Dialog.js";
 import { Segmented } from "./Segmented.js";
 import { Badge, Button } from "./ui.js";
@@ -31,53 +32,80 @@ const lines = (value: string): string[] => {
   return a;
 };
 
+function diffRowBuilder() {
+  const result: DiffResult = { split: [], unified: [], added: 0, removed: 0 };
+  let left = 1;
+  let right = 1;
+  return {
+    result,
+    seek(oldStart: number, newStart: number) {
+      left = oldStart;
+      right = newStart;
+    },
+    same(text: string) {
+      result.split.push({ kind: "same", left, right, old: text, new: text });
+      result.unified.push({ kind: "same", left: left++, right: right++, text });
+    },
+    change(before: readonly string[], after: readonly string[]) {
+      result.removed += before.length;
+      result.added += after.length;
+      before.forEach((text, index) => result.unified.push({ kind: "remove", left: left + index, text }));
+      after.forEach((text, index) => result.unified.push({ kind: "add", right: right + index, text }));
+      for (let index = 0; index < Math.max(before.length, after.length); index++) {
+        const old = before[index];
+        const next = after[index];
+        result.split.push({
+          kind: old === undefined ? "add" : next === undefined ? "remove" : "change",
+          left: old === undefined ? null : left++,
+          right: next === undefined ? null : right++,
+          old,
+          new: next,
+        });
+      }
+    },
+  };
+}
+
 /** 行级差异（并排 + 统一两种行表）。逻辑取自原型 review-components.jsx。 */
 export function buildDiffRows(before: string, after: string, ignoreWhitespace = false): DiffResult {
   const parts = diffLines(before, after, { ignoreWhitespace, maxEditLength: 12000 });
   if (!parts) throw new Error("差异超过计算预算，请导出两个版本后使用本地差异工具查看。");
-  const split: SplitRow[] = [];
-  const unified: UnifiedRow[] = [];
-  let left = 1;
-  let right = 1;
-  let added = 0;
-  let removed = 0;
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i]!;
-    const rows = lines(part.value);
-    if (!part.added && !part.removed) {
-      for (const text of rows) {
-        split.push({ kind: "same", left, right, old: text, new: text });
-        unified.push({ kind: "same", left: left++, right: right++, text });
+  const rows = diffRowBuilder();
+  for (let index = 0; index < parts.length; index++) {
+    const part = parts[index]!;
+    if (part.removed) rows.change(lines(part.value), parts[index + 1]?.added ? lines(parts[++index]!.value) : []);
+    else if (part.added) rows.change([], lines(part.value));
+    else lines(part.value).forEach(rows.same);
+  }
+  return rows.result;
+}
+
+/** 只渲染 Git 提供的 hunk，保留原文件行号和 hunk 之间的空档。 */
+export function buildPatchRows(patch: string): DiffResult {
+  const rows = diffRowBuilder();
+  for (const file of parsePatch(patch)) {
+    for (const hunk of file.hunks) {
+      rows.seek(hunk.oldStart, hunk.newStart);
+      const before: string[] = [];
+      const after: string[] = [];
+      function flush() {
+        rows.change(before, after);
+        before.length = 0;
+        after.length = 0;
       }
-      continue;
-    }
-    if (part.removed) {
-      const old = rows;
-      let next: string[] = [];
-      if (parts[i + 1]?.added) next = lines(parts[++i]!.value);
-      removed += old.length;
-      added += next.length;
-      const leftStart = left;
-      const rightStart = right;
-      old.forEach((text, n) => unified.push({ kind: "remove", left: leftStart + n, text }));
-      next.forEach((text, n) => unified.push({ kind: "add", right: rightStart + n, text }));
-      for (let n = 0; n < Math.max(old.length, next.length); n++)
-        split.push({
-          kind: old[n] !== undefined && next[n] !== undefined ? "change" : old[n] !== undefined ? "remove" : "add",
-          left: old[n] !== undefined ? left++ : null,
-          right: next[n] !== undefined ? right++ : null,
-          old: old[n],
-          new: next[n],
-        });
-    } else {
-      added += rows.length;
-      for (const text of rows) {
-        split.push({ kind: "add", right, new: text });
-        unified.push({ kind: "add", right: right++, text });
+      for (const line of hunk.lines) {
+        const text = line.slice(1);
+        if (line.startsWith("-")) before.push(text);
+        else if (line.startsWith("+")) after.push(text);
+        else if (line.startsWith(" ")) {
+          flush();
+          rows.same(text);
+        }
       }
+      flush();
     }
   }
-  return { split, unified, added, removed };
+  return rows.result;
 }
 
 function Inline({ oldText, newText, side }: { oldText: string | undefined; newText: string | undefined; side: "old" | "new" }) {
@@ -104,16 +132,15 @@ const save = (name: string, text: string): void => {
   URL.revokeObjectURL(a.href);
 };
 
-export interface ReviewDiffProps {
-  before?: string;
-  after?: string;
+type Comparison = { labels: readonly [string, string]; notes?: readonly string[] };
+export type ReviewDiffProps = {
   path?: string;
   mode?: "split" | "unified";
   onLineSelect?(s: { side: "old" | "new"; line: number; path: string }): void;
-}
+} & ({ gitPatch?: never; comparison?: Comparison; before?: string; after?: string } | { gitPatch: string; comparison: Comparison; before?: never; after?: never });
 
 /** 差异审查（原型 ReviewDiff）：并排 / 统一，忽略空白，折叠未更改上下文，逐处跳转，选择行号，复制 / 导出补丁。 */
-export function ReviewDiff({ before = "", after = "", path = "document.md", mode = "split", onLineSelect }: ReviewDiffProps) {
+export function ReviewDiff({ before = "", after = "", path = "document.md", mode = "split", comparison, gitPatch, onLineSelect }: ReviewDiffProps) {
   const [layout, setLayout] = useState<"split" | "unified">(mode);
   const [ignoreWhitespace, setIgnore] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -128,15 +155,16 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
     setExpanded({});
     setSelected(null);
     setCursor(-1);
-  }, [before, after, path]);
+  }, [before, after, path, gitPatch]);
   const result = useMemo<DiffResult | { error: string }>(() => {
     try {
+      if (gitPatch !== undefined) return buildPatchRows(gitPatch);
       if (before.length + after.length > 800000) return { error: "文档较大，双版本合计超过 800,000 字符；请下载原文，使用本地差异工具审阅。" };
       return buildDiffRows(before, after, ignoreWhitespace);
     } catch (e) {
-      return { error: e instanceof Error ? e.message : String(e) };
+      return { error: gitPatch !== undefined ? "Git 差异超出预览范围或格式不完整。" : e instanceof Error ? e.message : String(e) };
     }
-  }, [before, after, ignoreWhitespace]);
+  }, [before, after, ignoreWhitespace, gitPatch]);
   const error = "error" in result ? result.error : null;
   const ok = "error" in result ? null : result;
   const rows: (SplitRow | UnifiedRow)[] = ok ? ok[layout] : [];
@@ -170,64 +198,104 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
     onLineSelect?.({ side, line, path });
   };
   const fileName = path.split("/").at(-1) ?? path;
+  const empty = gitPatch && /^(?:Binary files |GIT binary patch)/mu.test(gitPatch) ? "二进制文件，可查看路径和状态。" : gitPatch ? "只有文件属性或路径发生变化。" : "没有文本差异。";
+  const labels = comparison?.labels;
+  const modeControl = (
+    <Segmented<"split" | "unified">
+      label="差异布局"
+      value={layout}
+      onChange={(value) => {
+        setLayout(value);
+        setCursor(-1);
+      }}
+      options={
+        comparison
+          ? [
+              { value: "unified", label: "统一" },
+              { value: "split", label: "并排" },
+            ]
+          : [
+              { value: "split", label: "并排" },
+              { value: "unified", label: "统一" },
+            ]
+      }
+    />
+  );
   return (
-    <section className="hu-review-diff" aria-label={`差异审查 ${path}`} ref={host}>
+    <section className={`hu-review-diff${comparison ? " hu-review-comparison" : ""}`} aria-label={comparison ? `差异 ${path}` : `差异审查 ${path}`} ref={host}>
       <header className="hu-review-header">
         <div className="hu-review-file">
-          <GitCompareArrows size={16} aria-hidden />
+          {comparison ? <FileIcon name={path} /> : <GitCompareArrows size={16} aria-hidden />}
           <strong title={path}>{path}</strong>
-          <span className="hu-review-count-add">+{ok?.added ?? 0}</span>
-          <span className="hu-review-count-remove">−{ok?.removed ?? 0}</span>
-          {!error && !changed.length ? <Badge>无差异</Badge> : null}
+          {!comparison && !error ? (
+            <>
+              <span className="hu-review-count-add">+{ok?.added ?? 0}</span>
+              <span className="hu-review-count-remove">−{ok?.removed ?? 0}</span>
+              {!changed.length ? <Badge>无差异</Badge> : null}
+            </>
+          ) : null}
         </div>
-        <Segmented<"split" | "unified">
-          label="差异布局"
-          value={layout}
-          onChange={(v) => {
-            setLayout(v);
-            setCursor(-1);
-          }}
-          options={[
-            { value: "split", label: "并排" },
-            { value: "unified", label: "统一" },
-          ]}
-        />
+        {comparison ? (
+          <div className="hu-review-comparison-modes">
+            <small>
+              {comparison.labels[0]} → {comparison.labels[1]}
+            </small>
+            {modeControl}
+          </div>
+        ) : (
+          modeControl
+        )}
       </header>
-      <div className="hu-review-toolbar">
-        <label className="hu-review-check">
-          <input type="checkbox" checked={ignoreWhitespace} onChange={(e) => setIgnore(e.target.checked)} />
-          忽略行首尾空白
-        </label>
-        <label className="hu-review-check">
-          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
-          显示全部上下文
-        </label>
-        <div className="hu-flex-fill" />
-        <Button variant="ghost" icon={ArrowUp} disabled={!changed.length} onClick={() => jump(-1)} title="上一处更改">
-          上一处
-        </Button>
-        <Button variant="ghost" icon={ArrowDown} disabled={!changed.length} onClick={() => jump(1)}>
-          下一处
-        </Button>
-      </div>
+      {!comparison && (
+        <div className="hu-review-toolbar">
+          <label className="hu-review-check">
+            <input type="checkbox" checked={ignoreWhitespace} onChange={(e) => setIgnore(e.target.checked)} />
+            忽略行首尾空白
+          </label>
+          <label className="hu-review-check">
+            <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
+            显示全部上下文
+          </label>
+          <div className="hu-flex-fill" />
+          <Button variant="ghost" icon={ArrowUp} disabled={!changed.length} onClick={() => jump(-1)} title="上一处更改">
+            上一处
+          </Button>
+          <Button variant="ghost" icon={ArrowDown} disabled={!changed.length} onClick={() => jump(1)}>
+            下一处
+          </Button>
+        </div>
+      )}
+      {comparison?.notes?.map((message) => (
+        <p key={message} role="status">
+          {message}
+        </p>
+      ))}
       {error ? (
         <div className="hu-review-large" role="alert">
           <p>{error}</p>
-          <Button onClick={() => save(`before-${fileName}`, before)}>下载旧版本</Button>
-          <Button onClick={() => save(`after-${fileName}`, after)}>下载新版本</Button>
+          {gitPatch === undefined ? (
+            <>
+              <Button onClick={() => save(`before-${fileName}`, before)}>下载旧版本</Button>
+              <Button onClick={() => save(`after-${fileName}`, after)}>下载新版本</Button>
+            </>
+          ) : null}
         </div>
+      ) : comparison && !rows.length ? (
+        <p role="status">{empty}</p>
       ) : (
         <div className={`hu-review-body hu-review-${layout}`}>
-          <div className="hu-review-column-labels">
-            {layout === "split" ? (
-              <>
-                <span>修改前</span>
-                <span>修改后</span>
-              </>
-            ) : (
-              <span>统一差异 · − 删除 / + 新增</span>
-            )}
-          </div>
+          {!comparison || layout === "split" ? (
+            <div className="hu-review-column-labels">
+              {layout === "split" ? (
+                <>
+                  <span>{labels?.[0] ?? "修改前"}</span>
+                  <span>{labels?.[1] ?? "修改后"}</span>
+                </>
+              ) : (
+                <span>统一差异 · − 删除 / + 新增</span>
+              )}
+            </div>
+          ) : null}
           {visible.map((v) => {
             if ("fold" in v)
               return (
@@ -241,17 +309,25 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
               return (
                 <div className={`hu-review-split-row ${r.kind} ${changed[cursor] === index ? "hu-review-current" : ""}`} key={index} data-review-row={index}>
                   <div className={`hu-review-side ${r.old === undefined ? "hu-review-void" : ""} ${r.kind === "remove" || r.kind === "change" ? "removed" : ""}`}>
-                    <button type="button" className={selected?.side === "old" && selected.line === r.left ? "selected" : ""} onClick={() => choose("old", r.left)} disabled={!r.left} aria-label={`旧版本第 ${r.left || 0} 行`}>
-                      {r.left || ""}
-                    </button>
+                    {comparison ? (
+                      <i aria-hidden="true">{r.old !== undefined && r.kind !== "same" ? "−" : " "}</i>
+                    ) : (
+                      <button type="button" className={selected?.side === "old" && selected.line === r.left ? "selected" : ""} onClick={() => choose("old", r.left)} disabled={!r.left} aria-label={`旧版本第 ${r.left || 0} 行`}>
+                        {r.left || ""}
+                      </button>
+                    )}
                     <code>
                       <Inline oldText={r.old} newText={r.new} side="old" />
                     </code>
                   </div>
                   <div className={`hu-review-side ${r.new === undefined ? "hu-review-void" : ""} ${r.kind === "add" || r.kind === "change" ? "added" : ""}`}>
-                    <button type="button" className={selected?.side === "new" && selected.line === r.right ? "selected" : ""} onClick={() => choose("new", r.right)} disabled={!r.right} aria-label={`新版本第 ${r.right || 0} 行`}>
-                      {r.right || ""}
-                    </button>
+                    {comparison ? (
+                      <i aria-hidden="true">{r.new !== undefined && r.kind !== "same" ? "+" : " "}</i>
+                    ) : (
+                      <button type="button" className={selected?.side === "new" && selected.line === r.right ? "selected" : ""} onClick={() => choose("new", r.right)} disabled={!r.right} aria-label={`新版本第 ${r.right || 0} 行`}>
+                        {r.right || ""}
+                      </button>
+                    )}
                     <code>
                       <Inline oldText={r.old} newText={r.new} side="new" />
                     </code>
@@ -262,10 +338,12 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
             const r = row as UnifiedRow;
             return (
               <div className={`hu-review-unified-row ${r.kind} ${changed[cursor] === index ? "hu-review-current" : ""}`} data-review-row={index} key={index}>
-                <button type="button" onClick={() => choose(r.kind === "remove" ? "old" : "new", r.kind === "remove" ? r.left : r.right)} aria-label={`差异第 ${r.right || r.left} 行`}>
-                  <span>{r.left || ""}</span>
-                  <span>{r.right || ""}</span>
-                </button>
+                {comparison ? null : (
+                  <button type="button" onClick={() => choose(r.kind === "remove" ? "old" : "new", r.kind === "remove" ? r.left : r.right)} aria-label={`差异第 ${r.right || r.left} 行`}>
+                    <span>{r.left || ""}</span>
+                    <span>{r.right || ""}</span>
+                  </button>
+                )}
                 <i>{r.kind === "add" ? "+" : r.kind === "remove" ? "−" : " "}</i>
                 <code>{r.text || " "}</code>
               </div>
@@ -273,31 +351,33 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
           })}
         </div>
       )}
-      <footer className="hu-review-footer">
-        <span>
-          {selected ? `${selected.side === "old" ? "旧" : "新"}版本 · 第 ${selected.line} 行` : "选择行号定位审查位置"}
-          {cursor >= 0 && changed.length ? ` · 更改 ${cursor + 1}/${changed.length}` : ""}
-        </span>
-        <div className="hu-flex-fill" />
-        <Button
-          icon={copy ? Check : Copy}
-          disabled={!!error}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(patch());
-              setCopy(true);
-              setTimeout(() => setCopy(false), 1800);
-            } catch {
-              setCopyDialog(true);
-            }
-          }}
-        >
-          {copy ? "已复制" : "复制补丁"}
-        </Button>
-        <Button icon={Download} disabled={!!error} onClick={() => save(`${path.replaceAll("/", "_")}.patch`, patch())}>
-          导出补丁
-        </Button>
-      </footer>
+      {comparison ? null : (
+        <footer className="hu-review-footer">
+          <span>
+            {selected ? `${selected.side === "old" ? "旧" : "新"}版本 · 第 ${selected.line} 行` : "选择行号定位审查位置"}
+            {cursor >= 0 && changed.length ? ` · 更改 ${cursor + 1}/${changed.length}` : ""}
+          </span>
+          <div className="hu-flex-fill" />
+          <Button
+            icon={copy ? Check : Copy}
+            disabled={!!error}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(patch());
+                setCopy(true);
+                setTimeout(() => setCopy(false), 1800);
+              } catch {
+                setCopyDialog(true);
+              }
+            }}
+          >
+            {copy ? "已复制" : "复制补丁"}
+          </Button>
+          <Button icon={Download} disabled={!!error} onClick={() => save(`${path.replaceAll("/", "_")}.patch`, patch())}>
+            导出补丁
+          </Button>
+        </footer>
+      )}
       {copyDialog ? (
         <Dialog open title="复制差异补丁" onClose={() => setCopyDialog(false)} actions={<Button onClick={() => setCopyDialog(false)}>关闭</Button>}>
           <textarea className="hu-review-copy" aria-label="差异补丁文本" readOnly value={patch()} onFocus={(e) => e.target.select()} />
@@ -307,57 +387,29 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
     </section>
   );
 }
-
-export interface ChangeFile {
-  id: string;
-  path: string;
-  status?: string;
-  decision?: string;
-}
-
-/** 变更文件导航（原型 ChangeFileTree）：按目录分组的文件列表，带状态标记。 */
-export function ChangeFileTree({ files = [], onSelect, selected }: { files?: ChangeFile[]; onSelect?(id: string): void; selected?: string | null }) {
-  const [closed, setClosed] = useState<Record<string, boolean>>({});
-  const groups = useMemo(() => {
-    const m = new Map<string, ChangeFile[]>();
-    for (const f of files) {
-      const i = f.path.lastIndexOf("/");
-      const folder = i < 0 ? "" : f.path.slice(0, i);
-      m.set(folder, [...(m.get(folder) ?? []), f]);
-    }
-    return [...m];
-  }, [files]);
+/** 已有 Git 补丁提供统一视图，保留 hunk 标记与文件状态。 */
+export function ReviewPatch({ patch, label = "Git 差异" }: { patch: string; label?: string }) {
+  let inHunk = false;
+  const rows = patch.split("\n").map((line) => {
+    if (line.startsWith("diff --git ")) inHunk = false;
+    if (line.startsWith("@@ ")) inHunk = true;
+    const kind = inHunk && line.startsWith("+") ? "add" : inHunk && line.startsWith("-") ? "remove" : "same";
+    return { kind, line };
+  });
   return (
-    <div className="hu-change-file-tree" aria-label="变更文件导航">
-      <div className="hu-change-tree-title">
-        <Folder size={15} aria-hidden />
-        <strong>变更文件</strong>
-        <Badge>{files.length}</Badge>
+    <section className="hu-review-diff" aria-label={label}>
+      <div className="hu-review-body">
+        <div className="hu-review-column-labels">
+          <span>统一差异 · − 删除 / + 新增</span>
+        </div>
+        {rows.map(({ kind, line }, index) => (
+          <div key={index} className={`hu-review-unified-row ${kind}`}>
+            <span aria-hidden="true" />
+            <i>{kind === "add" ? "+" : kind === "remove" ? "−" : " "}</i>
+            <code>{kind === "same" ? line || " " : line.slice(1) || " "}</code>
+          </div>
+        ))}
       </div>
-      {!files.length ? <p className="muted small">没有待审查的文件。</p> : null}
-      {groups.map(([folder, list]) => (
-        <section key={folder || "/"}>
-          {folder ? (
-            <button type="button" className="hu-change-tree-folder" aria-expanded={!closed[folder]} onClick={() => setClosed({ ...closed, [folder]: !closed[folder] })}>
-              {closed[folder] ? <ChevronRight size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
-              <Folder size={14} aria-hidden />
-              <span title={folder}>{folder}</span>
-              <small>{list.length}</small>
-            </button>
-          ) : null}
-          {!folder || !closed[folder] ? (
-            <Fragment>
-              {list.map((f) => (
-                <button type="button" className={`hu-change-tree-file ${selected === f.id ? "active" : ""}`} key={f.id} onClick={() => onSelect?.(f.id)} aria-current={selected === f.id ? "true" : undefined} title={f.path}>
-                  <FileText size={14} aria-hidden />
-                  <span>{f.path.split("/").at(-1)}</span>
-                  {f.decision === "accepted" ? <Check size={13} className="accepted" aria-hidden /> : <small className={f.status === "added" ? "accepted" : "modified"}>{f.status === "added" ? "A" : "M"}</small>}
-                </button>
-              ))}
-            </Fragment>
-          ) : null}
-        </section>
-      ))}
-    </div>
+    </section>
   );
 }

@@ -26,6 +26,7 @@ export default defineConfig({
           "@huhu/cosmokit",
           "@huhu/cordis-timer",
           "@huhu/plugin-tasks",
+          "@huhu/ui",
         ],
       },
       outDir: "out/main",

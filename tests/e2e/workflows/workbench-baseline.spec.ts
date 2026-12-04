@@ -1,14 +1,13 @@
 import { calendarTrigger, dateSegment, expectDate, fillDate } from "../helpers/date-fields.js";
 import { chromium, expect, test, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { release, tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { openApp, rmTree, root } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
-import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { fragmentHerdrEvents } from "../helpers/herdr-fragment-proxy.js";
 import type { DashboardView } from "../../../packages/contracts/src/home.js";
 import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
@@ -97,15 +96,7 @@ async function runOnHosts(
       try {
         await desktop?.close();
       } finally {
-        try {
-          if (existsSync(core))
-            for (const socket of readdirSync(runtime).filter((name) => /^huhu-[a-z0-9]{8}-[a-z0-9]{4}\.sock$/u.test(name))) {
-              const cli = fixtureCoreCli(core, { ...process.env, HC_SESSION: "huhu", HC_SOCKET: path.join(runtime, socket) });
-              if (cli("server", "status").status === 0) expect(cli("server", "stop").status).toBe(0);
-            }
-        } finally {
-          rmTree(runtime);
-        }
+        rmTree(runtime);
       }
     }
   }
@@ -842,7 +833,7 @@ async function showAgent(page: Page) {
 }
 
 function newTerminalButton(page: Page) {
-  return page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true });
+  return page.getByRole("button", { name: "新建会话", exact: true });
 }
 
 async function launchWorkspacePane(page: Page, launch: Locator) {
@@ -1128,9 +1119,10 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
       }
       const handle = page.getByRole("separator", { name: "上下分栏高度" });
       if (name === "web") {
-        // Keep the narrow viewport for all four moves. Give the minimum-size panes room to drag afterward.
+        // Keep the narrow viewport for all four moves. Give the minimum-size panes room to drag afterward;
+        // the Space heading from prototype v5 leaves 700px too little room for one more terminal row.
         const beforeResize = grid();
-        await page.setViewportSize({ width: 800, height: 700 });
+        await page.setViewportSize({ width: 800, height: 760 });
         // The taller viewport reaches the PTY through ResizeObserver and a frame; sample only after the grid moves.
         await expect.poll(grid).not.toEqual(beforeResize);
       }
@@ -1231,8 +1223,7 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
       const panes = page.getByTestId("workspace-pane");
       const top = page.getByTestId("homecli-workspace-tabstrip");
       const items = top.getByRole("tab");
-      const spaces = page.getByRole("region", { name: "Spaces", exact: true }).getByRole("region", { name: "本机", exact: true });
-      const agents = page.getByRole("region", { name: "Agents", exact: true });
+      const spaces = page.getByRole("region", { name: "机器与 Space", exact: true }).getByRole("region", { name: "本机", exact: true });
       if (name === "electron") {
         const start = async () => {
           await newTerminalButton(page).click();
@@ -1272,7 +1263,6 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
       expect(new Set(groups.map(({ tab }) => tab)).size).toBe(2);
       const bySession = (id: string) => page.locator(`[data-session-id="${id}"]`);
       const verify = async ({ spaceId, sessions, tab }: (typeof groups)[number]) => {
-        // The invited Web page lists the Agents of its current Space.
         const space = spaces.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`));
         await space.click();
         await expect(space).toHaveAttribute("aria-pressed", "true");
@@ -1280,7 +1270,7 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
         await expect(items).toHaveAttribute("data-strip-tab", tab);
         await expect(panes).toHaveCount(2);
         for (const { id } of sessions) {
-          const treeItem = agents.getByTestId("space-session").and(bySession(id));
+          const treeItem = spaces.getByTestId("space-session").and(bySession(id));
           const pane = panes.and(bySession(id));
           await treeItem.click();
           await expect(treeItem).toHaveAttribute("aria-current", "true");
@@ -1291,8 +1281,8 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
         }
       };
       for (const group of [...groups, ...groups]) await verify(group);
-      await spaces.getByRole("button", { name: "收起 本机", exact: true }).click();
-      await expect(spaces.getByRole("button", { name: "展开 本机", exact: true })).toHaveAttribute("aria-expanded", "false");
+      await spaces.getByRole("button", { name: "本机", exact: true }).click();
+      await expect(spaces.getByRole("button", { name: "本机", exact: true })).toHaveAttribute("aria-expanded", "false");
       await expect(spaces.getByTestId("homecli-space-item")).toHaveCount(0);
       await expect(items).toHaveCount(1);
       await page.reload();
@@ -1341,52 +1331,58 @@ while IFS= read -r line; do :; done
         await trigger.focus();
         await expect(trigger).toBeFocused();
         await page.keyboard.press("Enter");
-        const menu = page.getByRole("dialog", { name: "启动 Agent" });
+        const menu = page.getByRole("dialog", { name: "新建会话" });
         await expect(menu).toBeVisible();
-        const provider = menu.getByTestId("launch-agent").filter({ hasText: "Claude Code" });
-        const setup = menu.getByTestId("launch-submenu");
-        const search = setup.getByRole("searchbox", { name: "搜索模型" });
+        const provider = menu.getByRole("group", { name: "程序" }).getByRole("radio", { name: "Claude Code", exact: true });
+        const advanced = menu.getByText("启动选项", { exact: true });
+        const search = menu.getByRole("searchbox", { name: "搜索模型" });
+        const submit = menu.getByRole("button", { name: "启动会话", exact: true });
+        await expect(menu.getByRole("radio", { name: "Shell", exact: true })).toBeChecked();
         await expect(provider).toBeEnabled();
-        await expect(setup).toHaveCount(0);
+        await expect(search).toBeHidden();
         const compact = await menu.boundingBox();
         await provider.focus();
-        await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("Space");
+        await expect(provider).toBeChecked();
+        await advanced.focus();
+        await page.keyboard.press("Tab");
         await expect(search).toBeFocused();
         await search.fill("opus");
         await page.keyboard.press("Enter");
-        await expect(setup.getByRole("radio", { name: "Opus", exact: true })).toBeChecked();
-        await setup.getByLabel("推理档位").selectOption("high");
-        await expect(setup.getByRole("checkbox", { name: /Fast/u })).toBeVisible();
+        await expect(menu.getByRole("radio", { name: "Opus", exact: true })).toBeChecked();
+        await menu.getByLabel("推理档位").selectOption("high");
+        await expect(menu.getByRole("checkbox", { name: /Fast/u })).toBeVisible();
         await search.fill("haiku");
         await page.keyboard.press("Enter");
-        await expect(setup.getByRole("radio", { name: "Haiku", exact: true })).toBeChecked();
-        await expect(setup.getByLabel("推理档位")).toHaveCount(0);
-        await expect(setup.getByRole("checkbox", { name: /Fast/u })).toHaveCount(0);
-        await page.keyboard.press("Escape");
-        await expect(setup).toHaveCount(0);
-        await expect(provider).toBeFocused();
+        await expect(menu.getByRole("radio", { name: "Haiku", exact: true })).toBeChecked();
+        await expect(menu.getByLabel("推理档位")).toHaveCount(0);
+        await expect(menu.getByRole("checkbox", { name: /Fast/u })).toHaveCount(0);
+        await advanced.focus();
+        await page.keyboard.press("Enter");
+        await expect(search).toBeHidden();
+        await expect(advanced).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(menu).toHaveCount(0);
         await expect(trigger).toBeFocused();
 
         await trigger.click();
-        await provider.click();
+        await provider.check();
         await search.fill("opus");
-        await setup.getByRole("radio", { name: "Opus", exact: true }).check();
-        await expect(setup.getByLabel("推理档位")).toHaveValue("");
-        await setup.getByLabel("推理档位").selectOption("high");
+        await menu.getByRole("radio", { name: "Opus", exact: true }).check();
+        await expect(menu.getByLabel("推理档位")).toHaveValue("");
+        await menu.getByLabel("推理档位").selectOption("high");
         const prompt = `ux10-prompt-${name}`;
-        await setup.getByLabel("附加提示词").fill(prompt);
+        await menu.getByLabel("附加提示词").fill(prompt);
         const bounds = await menu.evaluate((node) => {
           const box = node.getBoundingClientRect();
           return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, viewport: { width: innerWidth, height: innerHeight } };
         });
-        expect(bounds.width).toBeGreaterThan(compact!.width);
+        await expect(submit).toBeInViewport({ ratio: 1 });
         expect(bounds.left).toBeGreaterThanOrEqual(0);
         expect(bounds.top).toBeGreaterThanOrEqual(0);
         expect(bounds.right).toBeLessThanOrEqual(bounds.viewport.width);
         expect(bounds.bottom).toBeLessThanOrEqual(bounds.viewport.height);
-        const pane = await launchWorkspacePane(page, setup.getByRole("button", { name: "启动", exact: true }));
+        const pane = await launchWorkspacePane(page, submit);
         await expect(menu).toHaveCount(0);
         await expect.poll(readArgv).toContain(prompt);
         const argv = readArgv();

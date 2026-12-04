@@ -1,0 +1,286 @@
+.hu-commit-graph-page {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  block-size: 100%;
+  background: var(--panel);
+}
+.hu-graph-page-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "crumb back"
+    "title back"
+    "source back";
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 16px;
+  border-block-end: 1px solid var(--line);
+}
+.hu-graph-context-heading {
+  grid-template-areas:
+    "crumb crumb"
+    "title back"
+    "source source";
+}
+.hu-graph-crumb {
+  grid-area: crumb;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.hu-graph-crumb > small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.hu-graph-connection {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.hu-graph-connection::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.hu-graph-connection[data-connected="true"]::before {
+  background: var(--success-text);
+}
+.hu-graph-page-heading h2 {
+  grid-area: title;
+  margin: 3px 0;
+  font-size: clamp(21px, 2vw, 30px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.hu-graph-page-heading > button {
+  grid-area: back;
+  justify-self: end;
+}
+.hu-graph-source,
+.hu-graph-repository,
+.hu-graph-toolbar,
+.hu-graph-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.hu-graph-source {
+  grid-area: source;
+}
+.hu-graph-context-heading .hu-graph-source {
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.hu-graph-repository {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+.hu-graph-toolbar {
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  border-block-end: 1px solid var(--line);
+}
+.hu-graph-source svg {
+  flex: none;
+}
+.hu-graph-source code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hu-graph-toolbar > button {
+  margin-inline-start: auto;
+}
+.hu-graph-toolbar select {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  padding: 4px 6px;
+  font: inherit;
+}
+.hu-commit-graph {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  --lane-0: var(--tag-1);
+  --lane-1: var(--tag-2);
+  --lane-2: var(--tag-3);
+  --lane-3: var(--tag-4);
+  --lane-4: var(--tag-5);
+}
+.hu-graph-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(225px, 30cqi, 320px);
+  flex: 1;
+  min-height: 0;
+}
+.hu-graph-list,
+.hu-graph-details {
+  min-width: 0;
+  overflow: auto;
+}
+.hu-graph-details {
+  border-inline-start: 1px solid var(--line);
+  padding: 12px;
+}
+.hu-graph-details h2 {
+  font-size: 15px;
+}
+.hu-graph-details dd {
+  margin-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+.hu-graph-details dt,
+.hu-graph-details p,
+.hu-graph-toolbar small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.hu-graph-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: 100%;
+  min-width: calc(430px + var(--graph-width));
+  font-size: 12px;
+}
+.hu-graph-table .hu-graph-col-refs {
+  width: 135px;
+}
+.hu-graph-table .hu-graph-col-lanes {
+  width: var(--graph-width);
+}
+.hu-graph-table .hu-graph-col-author {
+  width: 105px;
+}
+.hu-graph-table .hu-graph-col-date {
+  width: 88px;
+}
+.hu-graph-table th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  color: var(--muted);
+  background: var(--panel);
+  border-block-end: 1px solid var(--line);
+  padding: 6px;
+  text-align: start;
+}
+.hu-graph-table td {
+  height: 24px;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0 6px;
+}
+.hu-graph-table [data-selected="true"] td {
+  background: var(--muted-bg);
+}
+.hu-graph-table [data-selected="true"] td > button {
+  font-weight: 600;
+}
+.hu-graph-table td.hu-graph-lanes {
+  padding: 0;
+}
+.hu-graph-lanes svg {
+  display: block;
+}
+.hu-graph-table td > button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  width: 100%;
+  text-align: start;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hu-graph-ref {
+  display: inline-block;
+  margin-inline-end: 3px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding-inline: 4px;
+  color: var(--lane-0);
+  font-size: 11px;
+}
+.hu-graph-ref[data-kind="remote"] {
+  color: var(--lane-1);
+}
+.hu-graph-ref[data-kind="tag"] {
+  color: var(--lane-2);
+}
+.hu-graph-resize {
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-end: 0;
+  width: 8px;
+  border-inline-end: 1px solid var(--line-strong);
+  cursor: col-resize;
+  touch-action: none;
+}
+.hu-graph-resize:focus-visible,
+.hu-graph-table td > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@container (max-width: 44rem) {
+  .hu-graph-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(140px, 40%) minmax(0, 1fr);
+  }
+  .hu-graph-details {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+  }
+}
+@media (forced-colors: active) {
+  .hu-commit-graph {
+    --lane-0: CanvasText;
+    --lane-1: CanvasText;
+    --lane-2: CanvasText;
+    --lane-3: CanvasText;
+    --lane-4: CanvasText;
+    --panel: Canvas;
+  }
+  .hu-graph-lanes svg {
+    forced-color-adjust: none;
+  }
+  .hu-graph-table [data-selected="true"] td:first-child {
+    border-inline-start: 2px solid Highlight;
+  }
+  .hu-graph-resize:focus-visible,
+  .hu-graph-table td > button:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+.hu-graph-toolbar label {
+  white-space: nowrap;
+}
+.hu-graph-details dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-block: 8px 12px;
+}
+.hu-graph-details dd > .hu-btn {
+  min-block-size: 20px;
+  padding: 1px 4px;
+  font: 11px var(--font-mono);
+}

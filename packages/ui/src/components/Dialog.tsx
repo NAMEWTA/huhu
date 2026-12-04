@@ -15,6 +15,7 @@ export interface DialogProps {
   children: ReactNode;
   /** 底部操作区（按钮）。 */
   actions?: ReactNode;
+  titleActions?: ReactNode;
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** 关闭后优先聚焦的控件，例如已收起菜单的入口。 */
   returnFocusRef?: RefObject<HTMLElement | null>;
@@ -56,6 +57,7 @@ export function Dialog({
   onClose,
   children,
   actions,
+  titleActions,
   initialFocusRef,
   returnFocusRef,
   testId,
@@ -245,7 +247,14 @@ export function Dialog({
             <h2 id={titleId}>{title}</h2>
             {description ? <p>{description}</p> : null}
           </div>
-          <IconButton icon={X} label="关闭" onClick={request} disabled={busy} />
+          {titleActions ? (
+            <div className="hu-modal-head-actions">
+              {titleActions}
+              <IconButton icon={X} label="关闭" onClick={request} disabled={busy} />
+            </div>
+          ) : (
+            <IconButton icon={X} label="关闭" onClick={request} disabled={busy} />
+          )}
         </div>
         <div className="hu-modal-body">
           {error ? (

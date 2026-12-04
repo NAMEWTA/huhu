@@ -6,8 +6,9 @@ import { publicAgentTool } from "./tool-access.js";
 import { filesystemIdentity, listDir, protectedKindOf, resolveReadableAsset } from "@huhu/vault";
 import { z } from "zod";
 import type { SpaceStore } from "./spaces.js";
+import { verifyLocalCheckout } from "./project-worktrees.js";
 
-const target = z.strictObject({ spaceId: z.string().min(1).max(128), spaceRevision: z.int().nonnegative() });
+const target = z.strictObject({ spaceId: z.string().min(1).max(128), spaceRevision: z.int().nonnegative(), checkoutRoot: z.string().min(1).max(4096).optional() });
 const limit = 256 * 1024;
 
 const details = z.strictObject({ path: z.string(), relativeToVault: z.string().nullable(), size: z.number().nonnegative() });
@@ -80,21 +81,26 @@ function readPreview(root: string, relative: string) {
 
 export function registerWorkspaceFiles(api: HuhuApi, spaces: SpaceStore) {
   const vault = api.vault.files.root;
-  const bound = (caller: string, input: z.infer<typeof target>) => {
+  const bound = async (caller: string, input: z.infer<typeof target>, signal: AbortSignal) => {
     const space = spaces.validateForLaunch(input.spaceId, input.spaceRevision);
-    const inside = insideRoot(vault, space.root);
+    if (input.checkoutRoot && caller !== "desktop") throw errors.permissionDenied("在桌面选择 Git 工作树");
+    const root = input.checkoutRoot ? (await verifyLocalCheckout(space.root, input.checkoutRoot, signal)).root : space.root;
+    if (input.checkoutRoot) spaces.validateForLaunch(input.spaceId, input.spaceRevision);
+    const inside = insideRoot(vault, root);
     if (inside === null && caller !== "desktop") throw errors.permissionDenied("在桌面打开 Vault 外的工作区文件");
-    const archivePath = inside ?? space.root.split(path.sep).slice(1).join("/");
+    const archivePath = inside ?? root.split(path.sep).slice(1).join("/");
     if (protectedKindOf(archivePath)) throw errors.permissionDenied("工作区根位于受保护目录");
-    return { space, inside };
+    return { root, inside };
   };
   api.defineCapability(
-    bindCapability(agentWorkspaceFileDescriptors.workspaceFilesList, ({ caller }, input) => listDir(bound(caller, input).space.root, input.directory, { limit: 100, ...(input.cursor === undefined ? {} : { cursor: input.cursor }) })),
+    bindCapability(agentWorkspaceFileDescriptors.workspaceFilesList, async ({ caller, signal }, input) =>
+      listDir((await bound(caller, input, signal)).root, input.directory, { limit: 100, ...(input.cursor === undefined ? {} : { cursor: input.cursor }) }),
+    ),
   );
   api.defineCapability(
-    bindCapability(agentWorkspaceFileDescriptors.workspaceFilesOpen, ({ caller }, input) => {
-      const { space, inside } = bound(caller, input);
-      const preview = readPreview(space.root, input.path);
+    bindCapability(agentWorkspaceFileDescriptors.workspaceFilesOpen, async ({ caller, signal }, input) => {
+      const { root, inside } = await bound(caller, input, signal);
+      const preview = readPreview(root, input.path);
       return { ...preview, relativeToVault: inside === null ? null : insideRoot(vault, preview.path) };
     }),
   );

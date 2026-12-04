@@ -15,6 +15,8 @@ const metadata = {
   name: z.string().trim().min(1),
   createdAt: z.string(),
   revision: z.int().positive(),
+  colorSlot: z.int().nonnegative(),
+  hidden: z.boolean(),
 };
 const directorySchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("vault") }),
@@ -22,7 +24,7 @@ const directorySchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("external"), bindingId: z.uuid() }),
   z.strictObject({ kind: z.literal("remote"), bindingId: z.uuid() }),
 ]);
-const portableRecord = z.strictObject({ format: z.literal(2), ...metadata, directory: directorySchema });
+const portableRecord = z.strictObject({ format: z.literal(3), ...metadata, directory: directorySchema });
 const localBinding = z.strictObject({ vault: z.string(), vaultStamp: z.string(), spaceId: metadata.id, root: z.string(), rootStamp: z.string() });
 const remoteBinding = z.strictObject({
   vault: z.string(),
@@ -204,6 +206,13 @@ export class SpaceStore {
     return record.directory.kind === "remote";
   }
 
+  private nextColorSlot() {
+    const occupied = new Set(this.records().map(({ colorSlot }) => colorSlot));
+    let slot = 0;
+    while (occupied.has(slot)) slot++;
+    return slot;
+  }
+
   list(includeRemote = false): Space[] {
     return this.records()
       .filter((record) => includeRemote || !this.isRemote(record))
@@ -248,17 +257,19 @@ export class SpaceStore {
     if (previous && (previous.directory.kind !== "remote" || input.revision !== previous.revision)) throw errors.versionConflict(String(previous.revision));
     const duplicate = this.listRemote(remote.machineId).find((space) => space.id !== input.id && spaceCanLaunch(space) && targetPath(remote.os).relative(space.root, remote.root) === "");
     if (duplicate) {
-      if (reuseBinding && this.remote(duplicate.id, duplicate.revision).coreId === remote.coreId) return duplicate;
+      if (!previous && reuseBinding && this.remote(duplicate.id, duplicate.revision).coreId === remote.coreId) return duplicate;
       throw errors.nameConflict("目标机的这个目录已有工作区");
     }
     const id = previous?.id ?? newId("space");
     const bindingId = randomUUID();
     const next: PortableRecord = {
-      format: 2,
+      format: 3,
       id,
       name: input.name.trim(),
       createdAt: previous?.createdAt ?? this.now().toISOString(),
       revision: (previous?.revision ?? 0) + 1,
+      colorSlot: previous?.colorSlot ?? this.nextColorSlot(),
+      hidden: previous?.hidden ?? false,
       directory: { kind: "remote", bindingId },
     };
     const binding = remoteBinding.parse({ ...remote, spaceId: id, vault: anchor.root, vaultStamp: anchor.stamp });
@@ -285,6 +296,16 @@ export class SpaceStore {
     return this.view(record);
   }
 
+  setHidden(id: string, revision: number, hidden: boolean): Space {
+    if (this.anchor.readOnly) throw errors.readOnlyVault();
+    const record = this.record(id);
+    if (record.revision !== revision) throw errors.versionConflict(String(record.revision));
+    if (record.hidden === hidden) return this.view(record);
+    const next = { ...record, hidden, revision: revision + 1 };
+    this.write(this.file(id), JSON.stringify(next));
+    return this.view(next);
+  }
+
   private write(destination: string, contents: string) {
     if (this.anchor.readOnly) throw errors.readOnlyVault();
     const directory = path.dirname(destination);
@@ -301,28 +322,34 @@ export class SpaceStore {
     }
   }
 
-  save(input: SaveInput, reuseBinding = false): Space {
-    if (this.anchor.readOnly) throw errors.readOnlyVault();
-    if (!input.name.trim()) throw errors.invalidInput("Space 名称必填");
-    if (!path.isAbsolute(input.root)) throw errors.invalidInput("工作目录必须是绝对路径");
+  localDirectory(directory: string): string {
+    if (!path.isAbsolute(directory)) throw errors.invalidInput("工作目录必须是绝对路径");
     const anchor = this.anchor;
-    const requested = path.resolve(input.root);
+    const requested = path.resolve(directory);
     const member = relativeWithin(anchor.requested, requested) ?? relativeWithin(anchor.root, requested);
     const target = member !== null ? path.join(anchor.root, member) : null;
-    if (input.root.split(/[\\/]/).includes("..") || (target !== null && !this.safeDirectory(target))) throw errors.pathOutsideVault(input.root);
+    if (directory.split(/[\\/]/).includes("..") || (target !== null && !this.safeDirectory(target))) throw errors.pathOutsideVault(directory);
     let root: string;
     try {
-      root = canonicalDirectory(input.root);
+      root = canonicalDirectory(directory);
     } catch {
       throw errors.invalidInput("工作目录不存在或不是文件夹");
     }
-    if (target !== null && relativeUnder(anchor.root, root) === null) throw errors.pathOutsideVault(input.root);
+    if (target !== null && relativeUnder(anchor.root, root) === null) throw errors.pathOutsideVault(directory);
+    return root;
+  }
+
+  save(input: SaveInput, reuseBinding = false): Space {
+    if (this.anchor.readOnly) throw errors.readOnlyVault();
+    if (!input.name.trim()) throw errors.invalidInput("Space 名称必填");
+    const anchor = this.anchor;
+    const root = this.localDirectory(input.root);
     const previous = input.id ? this.record(input.id) : undefined;
     if (previous && this.isRemote(previous)) throw errors.invalidInput("在目标机工作区中修改此绑定");
     if (previous && input.expectedRevision !== undefined && input.expectedRevision !== previous.revision) throw errors.versionConflict(String(previous.revision));
     const duplicate = this.list().find((space) => space.id !== input.id && path.relative(space.root, root) === "" && spaceCanLaunch(space));
     if (duplicate) {
-      if (reuseBinding) return duplicate;
+      if (!previous && reuseBinding) return duplicate;
       throw errors.nameConflict("这个目录已有 Space，请从左侧打开");
     }
     const info = { id: previous?.id ?? newId("space"), name: input.name.trim(), createdAt: previous?.createdAt ?? this.now().toISOString(), revision: (previous?.revision ?? 0) + 1 };
@@ -335,7 +362,7 @@ export class SpaceStore {
       const local: Binding = { vault: anchor.root, vaultStamp: anchor.stamp, spaceId: info.id, root, rootStamp: directoryStamp(root) };
       this.write(path.join(anchor.bindings, `${newBinding}.json`), JSON.stringify(local));
     }
-    const next: PortableRecord = { format: 2, ...info, directory };
+    const next: PortableRecord = { format: 3, ...info, colorSlot: previous?.colorSlot ?? this.nextColorSlot(), hidden: previous?.hidden ?? false, directory };
     try {
       this.write(this.file(info.id), JSON.stringify(next, null, 2));
     } catch (error) {

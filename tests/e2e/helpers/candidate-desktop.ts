@@ -1,6 +1,6 @@
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
@@ -12,6 +12,7 @@ import { emptyAgentSettings } from "../../../plugins/homecli/src/shared/settings
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { candidateEnvironment, candidateHostHc, candidatePackage, confirmCandidate } from "./candidate-package.js";
+import { coreSockets, stopScopedCore } from "./core-cleanup.js";
 
 type CleanupStep = readonly [label: string, run: () => unknown];
 
@@ -94,25 +95,19 @@ export function candidateCoreEndpoint(env: NodeJS.ProcessEnv) {
   return endpoint;
 }
 
-function coreSockets(endpoint: string) {
-  const directory = path.dirname(endpoint);
-  if (!existsSync(directory)) return [];
-  const base = path.basename(endpoint, ".sock");
-  return readdirSync(directory)
-    .filter((name) => name === path.basename(endpoint) || name === `${base}.holder.sock` || (name.startsWith(`${base}.holder.`) && name.endsWith(".sock")))
-    .map((name) => path.join(directory, name));
-}
-
 export async function stopCandidateCore(env: NodeJS.ProcessEnv, executable: string) {
   const endpoint = candidateCoreEndpoint(env);
-  const pids = existsSync(endpoint)
-    ? await withCoreSocket(endpoint, async (client, deadline) => {
+  let pids: number[] = [];
+  try {
+    if (existsSync(endpoint)) {
+      pids = await withCoreSocket(endpoint, async (client, deadline) => {
         const core = await readCoreIdentity(client, endpoint, executable, deadline);
-        const receipt = await client.call<{ stopped: boolean }>("server.stop", {}, deadline);
-        expect(receipt?.stopped).toBe(true);
         return [core.pid, ...core.holderPids];
-      })
-    : [];
+      });
+    }
+  } finally {
+    await stopScopedCore(executable, env, endpoint);
+  }
   await expect.poll(() => ({ pids: pids.filter(fixtureProcessRunning), sockets: coreSockets(endpoint) }), { timeout: 10_000 }).toEqual({ pids: [], sockets: [] });
 }
 
@@ -250,23 +245,11 @@ export async function openCandidateDesktop(options: { identityAttachment: string
         },
       ],
       [
-        "接收本夹具 Core 的停止回执",
+        "停止本夹具的 Core 与 holder",
         async () => {
-          if (!existsSync(coreEndpoint) || (core && !fixtureProcessRunning(core.pid))) return;
-          const knownCore = core;
-          let requestedStop = false;
-          try {
-            await withCoreSocket(coreEndpoint, async (client, deadline) => {
-              await captureCore(client, coreEndpoint, deadline);
-              requestedStop = true;
-              const receipt = await client.call<{ stopped: boolean }>("server.stop", {}, deadline);
-              stopped = receipt?.stopped === true;
-              expect(stopped).toBe(true);
-            });
-          } catch (error) {
-            // A Core may exit between checking the socket and making the stop request.
-            if (requestedStop || !knownCore || !coreGone()) throw error;
-          }
+          if (!coreSockets(coreEndpoint).length) return;
+          if (!coreExecutable) throw new Error("未取得宿主 HC 路径");
+          stopped = await stopScopedCore(coreExecutable, env, coreEndpoint);
         },
       ],
       [

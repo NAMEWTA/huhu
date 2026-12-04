@@ -34,12 +34,14 @@ type Transcript = { messages: { role: "user" | "assistant"; text: string; at: st
 
 export function HistoryPanel({
   space,
+  checkoutRoot,
   writable,
   canLaunch,
   planLaunch,
   onLocate,
 }: {
   space: Space;
+  checkoutRoot?: string | undefined;
   writable: boolean;
   canLaunch: boolean;
   planLaunch(selection: HistorySelection, action: HistoryAction): LaunchPlan | null;
@@ -56,13 +58,13 @@ export function HistoryPanel({
   const [error, setError] = useState<string>();
   const [confirmation, setConfirmation] = useState<{ entry: Entry; action: HistoryAction; plan: LaunchPlan }>();
   const [destination, setDestination] = useState<"tab" | "pane">("tab");
-  const historyScope = JSON.stringify([engine.vaultId, space.id, query]);
-  const historyInput = (category: AgentId | "", pageOffset: number) => ({ spaceId: space.id, allSpaces: false, query, filter: "all", provider: category || undefined, offset: pageOffset, limit: pageSize });
+  const historyScope = JSON.stringify([engine.vaultId, space.id, checkoutRoot, query]);
+  const historyInput = (category: AgentId | "", pageOffset: number) => ({ spaceId: space.id, checkoutRoot, allSpaces: false, query, filter: "all", provider: category || undefined, offset: pageOffset, limit: pageSize });
   const cachedPage = (category: AgentId | "", pageOffset: number) => qc.getQueryData<Browse>(queryKey(engine.vaultId, "homecli.history.local.list", historyInput(category, pageOffset)));
   const history = useCapability<Browse>("homecli.history.local.list", historyInput(provider, offset));
   const currentPage = history.data ?? cachedPage(provider, offset);
   const entry = currentPage?.entries.find(({ historyId }) => historyId === chosen);
-  const preview = useCapability<Transcript>("homecli.history.local.read", { spaceId: space.id, ...(entry && reference(entry)) }, { enabled: !!entry });
+  const preview = useCapability<Transcript>("homecli.history.local.read", { spaceId: space.id, checkoutRoot, ...(entry && reference(entry)) }, { enabled: !!entry });
 
   async function perform(action: () => Promise<void>) {
     setError(undefined);
@@ -166,7 +168,7 @@ export function HistoryPanel({
                 disabled={!writable || busy}
                 onClick={() =>
                   void perform(async () => {
-                    await engine.call("homecli.history.local.pin", { spaceId: space.id, ...reference(entry), pinned: !entry.pinned }, { write: true });
+                    await engine.call("homecli.history.local.pin", { spaceId: space.id, checkoutRoot, ...reference(entry), pinned: !entry.pinned }, { write: true });
                     await qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && queryKey[1] === "homecli.history.local.list" });
                   })
                 }
@@ -249,7 +251,7 @@ export function HistoryPanel({
           }
         >
           <p>
-            {space.name} · {confirmation.action === "fork" && confirmation.entry.provider === "pi" ? space.root : confirmation.entry.cwd}
+            {space.name} · {confirmation.action === "fork" && confirmation.entry.provider === "pi" ? (checkoutRoot ?? space.root) : confirmation.entry.cwd}
           </p>
           <label>
             打开位置{" "}

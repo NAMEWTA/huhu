@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { attachTerminal, HerdrCore } from "@huhu/herdr-client";
 import { Vault } from "@huhu/vault";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { HcMachineUpdates } from "../src/engine/hc-machine-updates.js";
+import type { HcHostRuntime } from "../src/engine/hc-host-runtime.js";
 import { HcMachines, machineAddArgs } from "../src/engine/hc-machines.js";
 import { processBinding, type Terminal } from "../src/engine/launch-binding.js";
 import { SpaceStore } from "../src/engine/spaces.js";
@@ -15,9 +17,9 @@ import { homecliBaseline } from "./fixtures/homecli-baseline.js";
 const requestId = (digit: number) => `hc-terminal-${String(digit).padStart(32, "0")}`;
 const via = '"C:\\Program Files\\浏览 器\\relay.exe" "a\\\"b"';
 
-async function prepare(ssh = true) {
+async function prepare(ssh = true, respond?: Parameters<typeof startHcMachineCore>[0]) {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-hc-machine-test-"));
-  const fake = await startHcMachineCore();
+  const fake = await startHcMachineCore(respond);
   const core = new HerdrCore({
     bin: process.execPath,
     vaultId: homecliBaseline.vaultId,
@@ -47,6 +49,64 @@ async function prepare(ssh = true) {
     },
   };
 }
+
+test("同机检测共享一次在途更新，复读该目标版本并隔离本机和其他机器", async () => {
+  const versions = new Map([
+    ["host-box", "0.1.22"],
+    ["host-lab", "0.1.22"],
+  ]);
+  const f = await prepare(true, ({ method, params }) => {
+    if (method !== "machine.exec") return;
+    const id = String(params.on);
+    const argv = params.argv as string[];
+    if (argv[0] !== "hc" || !versions.has(id)) return;
+    if (argv[1] === "update") {
+      versions.set(id, argv.at(-1)!);
+      f.fake.machines.get("box")!.state = "unreachable";
+      return { error: { kind: "unavailable", message: "目标更新后重启了中继" } };
+    }
+    const stdout = argv[1] === "--version" ? `hc ${versions.get(id)}` : JSON.stringify({ now: versions.get(id) });
+    return { result: { code: 0, stdout: Buffer.from(stdout).toString("base64"), stderr: "", truncated: false, timed_out: false } };
+  });
+  try {
+    for (const name of ["box", "lab"]) await f.machines.add({ kind: "via", name, command: via }, requestId(name === "box" ? 95 : 96), false);
+    const latestRelease = vi.fn(async () => "0.1.25");
+    const inspectExecutable = vi.fn(async () => ({ version: "0.1.25" }));
+    const update = vi.fn();
+    const runtime = { latestRelease, inspectExecutable, update } as unknown as HcHostRuntime;
+    const operations = new HcMachineUpdates(f.core, runtime, f.machines, new AbortController().signal);
+    const box = { id: "host-box", name: "box" };
+    const check = operations.check(box);
+    expect(operations.snapshot()[box.id]?.phase).toBe("checking");
+    expect(operations.check(box)).toBe(check);
+    await expect(check).resolves.toEqual({ phase: "updated", version: "0.1.25", latest: "0.1.25" });
+    expect(f.fake.calls.filter(({ method, params }) => method === "machine.exec" && (params.argv as string[])[1] === "update").map(({ params }) => params.on)).toEqual(["host-box"]);
+    expect(versions.get("host-lab")).toBe("0.1.22");
+    expect(update).not.toHaveBeenCalled();
+    expect(inspectExecutable).not.toHaveBeenCalled();
+    await expect(operations.check(box)).resolves.toMatchObject({ phase: "latest" });
+    await expect(operations.check()).resolves.toMatchObject({ phase: "latest", version: "0.1.25" });
+    expect(latestRelease).toHaveBeenCalledTimes(3);
+    inspectExecutable.mockResolvedValueOnce({ version: "0.1.26" });
+    await expect(operations.check()).resolves.toMatchObject({ phase: "ahead", version: "0.1.26", latest: "0.1.25" });
+    latestRelease.mockRejectedValueOnce(new Error("发行源不可达"));
+    await expect(operations.check(box)).resolves.toMatchObject({ phase: "failed", reason: "发行源不可达", version: "0.1.25" });
+    await expect(operations.check(box)).resolves.toMatchObject({ phase: "latest" });
+    f.fake.machines.get("box")!.state = "needs_login";
+    await expect(operations.check(box)).resolves.toMatchObject({ phase: "failed", version: "0.1.25" });
+    expect(f.fake.calls.filter(({ method, params }) => method === "machine.exec" && (params.argv as string[])[1] === "update")).toHaveLength(1);
+    f.fake.machines.get("box")!.state = "needs_update";
+    const repair = operations.check(box);
+    await expect.poll(() => f.fake.calls.some(({ method, params }) => method === "terminal.run" && (params.argv as string[]).includes("update"))).toBe(true);
+    const maintenance = [...f.fake.terminals.values()].find(({ argv }) => argv?.includes("update"))!;
+    f.fake.machines.get("box")!.state = "unreachable";
+    Object.assign(maintenance, { state: "finished", pid: null, finished_ms: maintenance.created_ms + 1, exit_code: 0 });
+    await expect(repair).resolves.toMatchObject({ phase: "latest", version: "0.1.25" });
+    expect(f.fake.calls.filter(({ method, params }) => method === "machine.exec" && (params.argv as string[])[1] === "update")).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
 
 test("只读借用连接不启动服务，保留独立 Core 和进程", async () => {
   const f = await prepare();
@@ -253,7 +313,7 @@ test.runIf(process.platform === "linux" && Boolean(realHc))(
       const { terminal: launched } = await workspaces.launch({ ...selection, baseVersion: 0, target: { kind: "tab" }, id: requestId(2), provider: "shell" });
       const originClient = await origin.ensure();
       const binding = spaces.remote(workspace.id, workspace.revision);
-      const name = targetDocument(vault.id, binding.machineId, binding.coreId, workspace.id, directory);
+      const name = targetDocument(vault.id, binding.machineId, binding.coreId, workspace.id);
       expect(await originClient.call("doc.get", { name })).toMatchObject({ version: 1 });
       expect(launched.address).toMatch(/^box\/t[0-9a-z]+$/u);
       const borrowed = new HerdrCore({

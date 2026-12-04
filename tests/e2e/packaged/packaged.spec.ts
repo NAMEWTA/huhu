@@ -9,12 +9,14 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
-import { fixtureCoreCli } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { FileDocument, FileSession } from "../../../plugins/ssh/src/shared/files.js";
 import type { ForwardRule, ForwardRun } from "../../../plugins/ssh/src/shared/forwarding.js";
 import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
+import { candidateCoreEndpoint } from "../helpers/candidate-desktop.js";
+import { stopScopedCore } from "../helpers/core-cleanup.js";
+import { stopVaultCore } from "../helpers/launch.js";
 import { desktopCall, sshTool } from "../ssh/workbench.js";
 
 /**
@@ -103,18 +105,10 @@ async function start(
         while (alive() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
         expect(alive(), "Engine 进程在退出后 10 秒内仍存在").toBe(false);
       }
-      if (process.platform === "linux") {
+      await stopVaultCore(vault, env);
+      if (process.platform !== "win32") {
         const installedCore = path.join(env["HOME"]!, ".local/bin/hc");
-        const core = existsSync(installedCore) ? installedCore : "hc";
-        for (const file of readdirSync(env["XDG_RUNTIME_DIR"]!)) {
-          if (!/^huhu-[a-z0-9]{8}-[a-z0-9]{4}\.sock$/u.test(file)) continue;
-          const cli = fixtureCoreCli(core, { ...env, HC_SESSION: "huhu", HC_SOCKET: path.join(env["XDG_RUNTIME_DIR"]!, file) });
-          expect(cli("server", "stop").status).toBe(0);
-        }
-        const defaultSocket = path.join(env["XDG_RUNTIME_DIR"]!, "herdr-core", "default.sock");
-        if (existsSync(defaultSocket)) {
-          expect(fixtureCoreCli(core, { ...env, HC_SOCKET: defaultSocket })("server", "stop").status).toBe(0);
-        }
+        await stopScopedCore(existsSync(installedCore) ? installedCore : "hc", env, candidateCoreEndpoint(env));
       }
       // Windows 上 Herdr Core 等后台进程可能还占着 Vault 里的文件（EPERM）：重试，仍不行就留给系统清理
       try {

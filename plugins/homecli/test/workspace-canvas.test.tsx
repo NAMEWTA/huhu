@@ -12,7 +12,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 
 vi.mock("@huhu/ui", async (original) => ({
   ...(await original<typeof import("@huhu/ui")>()),
-  TerminalView: ({ ariaLabel, visible }: { ariaLabel: string; visible: boolean }) => <textarea className="xterm-helper-textarea" aria-label={ariaLabel} data-interactive={visible} />,
+  TerminalView: ({ ariaLabel, visible, paused }: { ariaLabel: string; visible: boolean; paused?: boolean }) => <textarea className="xterm-helper-textarea" aria-label={ariaLabel} data-interactive={visible && !paused} data-paused={paused} />,
 }));
 
 const original: PaneLeaf = { kind: "leaf", id: "original", sessionId: "original-session" };
@@ -60,7 +60,8 @@ const input = () => leaf().querySelector("textarea")!;
 const render = (axis: "columns" | "rows", active = "original") => act(() => root.render(<WorkspaceCanvas {...props} pane={split(axis)} active={active} />));
 
 beforeEach(() => {
-  canvasHeight = 340;
+  // 两个 150px 窗格加分隔线需要 306px：画布矮 14px，让下方窗格超出可视区。
+  canvasHeight = 292;
   props.onFocus.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("CSS", { escape: (value: string) => value });
@@ -92,6 +93,40 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+test("远端窗格待核对时保留原终端，原进程失效后移除", async () => {
+  const renderState = (state: string) =>
+    act(() => root.render(<WorkspaceCanvas {...props} pane={original} active={original.id} remote sessions={[{ ...props.sessions[0]!, state }]} status={() => <span data-testid="pane-status">待核对</span>} />));
+  await renderState("running");
+  const renderer = input();
+  await renderState("unknown");
+  expect(input()).toBe(renderer);
+  expect(renderer.dataset.paused).toBe("true");
+  expect(renderer.dataset.interactive).toBe("false");
+  expect(leaf().querySelector('.homecli-pane-drag-handle [data-testid="pane-status"]')).not.toBeNull();
+  await renderState("running");
+  expect(input()).toBe(renderer);
+  expect(renderer.dataset.paused).toBe("false");
+  await renderState("invalid");
+  expect(input()).toBeNull();
+});
+
+test("窗格将 HC 地址与工作树分开显示，切换焦点保留终端实例", async () => {
+  const checkout = { root: "/work/review", branch: "review", head: null, primary: false, availability: "available" } as const;
+  const sessions = [{ ...props.sessions[0]!, cwd: "/work/review/packages/ui" }, props.sessions[1]!];
+  const renderPanes = (active: string) => act(() => root.render(<WorkspaceCanvas {...props} pane={split("columns")} active={active} sessions={sessions} worktrees={[checkout]} />));
+  await renderPanes(original.id);
+  const address = leaf().querySelector("header code");
+  const directory = leaf().querySelector(".homecli-pane-directory");
+  expect(address?.textContent).toBe("t1");
+  expect(directory?.querySelector("strong")?.textContent).toBe(checkout.branch);
+  expect(directory?.querySelector("code")?.textContent).toBe(checkout.root);
+  expect(leaf().dataset.active).toBe("true");
+  const renderer = input();
+  await renderPanes(sibling.id);
+  expect(leaf().dataset.active).toBe("false");
+  expect(input()).toBe(renderer);
+});
+
 test("focusing the lower terminal reveals its bottom inside the canvas", async () => {
   await render("rows", sibling.id);
   expect(leaf().getBoundingClientRect().bottom).toBeGreaterThan(canvas().getBoundingClientRect().bottom);
@@ -117,7 +152,7 @@ test("reordering and shrinking keep the focused terminal visible without remount
   await render("rows");
   expect(canvas().scrollTop).toBe(14);
 
-  canvasHeight = 332;
+  canvasHeight = 284;
   await act(() => notifyResize());
   expect(canvas().scrollTop).toBe(22);
   expect(leaf().getBoundingClientRect().bottom).toBe(canvas().getBoundingClientRect().bottom);
