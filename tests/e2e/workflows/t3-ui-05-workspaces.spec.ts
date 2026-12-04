@@ -56,7 +56,10 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
       if (width === 390) await drawer.getByRole("button", { name: "关闭会话导航" }).click();
       if (width === 819) {
         await expect.poll(async () => (await drawer.boundingBox())!.x).toBeCloseTo(0, 0);
-        await page.mouse.click(width - 4, 24);
+        const { x, y, width: drawerWidth, height } = (await drawer.boundingBox())!;
+        const right = x + drawerWidth;
+        expect(right).toBeLessThan(width);
+        await page.mouse.click((right + width) / 2, y + height / 2);
       }
       await expect(drawer).toBeHidden();
       await expect(trigger).toBeFocused();
