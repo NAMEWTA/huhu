@@ -58,28 +58,45 @@ test("T3 外观三档密度重开、换 Vault 与失败回退", async () => {
     await expect(html).toHaveAttribute("data-density", "compact");
     await expect.poll(() => readDensity(vault)).toBe("compact");
 
-    let reject = true;
-    await page.route("**/api/v1/call", async (route) => {
-      const request = route.request().postDataJSON() as { capability?: string; input?: { patch?: { appearance?: { density?: string } } } };
-      if (reject && request.capability === "settings.update" && request.input?.patch?.appearance?.density === "touch") {
-        reject = false;
-        await route.fulfill({ json: { ok: false, error: { code: "VALIDATION", message: "测试 Vault 暂时无法写入" } } });
-      } else {
-        await route.continue();
-      }
-    });
-    await page.keyboard.press("ArrowRight");
-    await expect(appearance.getByRole("status")).toContainText("测试 Vault 暂时无法写入");
-    await expect(touch).toBeFocused();
-    await expect(compact).toBeChecked();
-    await expect(html).toHaveAttribute("data-density", "compact");
-    expect(readDensity(vault)).toBe("compact");
+    const failureMessage = "测试 Vault 暂时无法写入";
+    const failure = await page.evaluateHandle(async (message) => {
+      const { baseUrl } = await window.huhuHost.engine();
+      const fetch = window.fetch;
+      let intercepted = false;
+      window.fetch = async (input, init) => {
+        if (!intercepted && input === `${baseUrl}/api/v1/call` && init?.method === "POST" && typeof init.body === "string") {
+          const request = JSON.parse(init.body) as { capability?: string; input?: { patch?: { appearance?: { density?: string } } } };
+          if (request.capability === "settings.update" && request.input?.patch?.appearance?.density === "touch") {
+            intercepted = true;
+            return Response.json({ ok: false, error: { code: "VALIDATION", message } });
+          }
+        }
+        return fetch.call(window, input, init);
+      };
+      return {
+        intercepted: () => intercepted,
+        restore: () => {
+          window.fetch = fetch;
+        },
+      };
+    }, failureMessage);
+    try {
+      await page.keyboard.press("ArrowRight");
+      await expect(touch).toBeFocused();
+      await expect.poll(() => failure.evaluate((probe) => probe.intercepted())).toBe(true);
+      await expect(appearance.getByRole("status")).toContainText(failureMessage);
+      await expect(compact).toBeChecked();
+      await expect(html).toHaveAttribute("data-density", "compact");
+      expect(readDensity(vault)).toBe("compact");
+    } finally {
+      await failure.evaluate((probe) => probe.restore());
+      await failure.dispose();
+    }
 
     await touch.click();
     await expect(html).toHaveAttribute("data-density", "touch");
     await expect(touch).toBeChecked();
     await expect.poll(() => readDensity(vault)).toBe("touch");
-    await page.unroute("**/api/v1/call");
 
     await page.reload();
     await engineReady(page);
