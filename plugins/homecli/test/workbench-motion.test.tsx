@@ -164,6 +164,7 @@ test("保存的焦点按会话定位移动后的唯一窗格，检出和进程�
 
 test("在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿", async () => {
   fake.desktop = true;
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
   const main = space.root;
   const review = "/work/review";
   const left = { kind: "leaf", id: "left", sessionId: "one" };
@@ -294,10 +295,18 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   await click(graphTrigger);
   expect(graph().tagName).toBe("SECTION");
   expect(graph().closest(".homecli-graph-main")).toBeTruthy();
+  expect(graph().querySelector("header .hu-graph-crumb small")?.textContent).toBe("本机/Home CLI / 工作区变更");
+  expect(graph().querySelector("header [role='status']")?.textContent).toBe("已连接");
+  expect(graph().querySelector("header .hu-graph-source strong")?.textContent).toBe(space.name);
+  expect(graph().querySelector("header .hu-graph-source code")?.textContent).toBe(review);
   expect(changes().hidden).toBe(true);
   expect(pane("right").querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
   const comparison = () => graph().querySelector('[aria-label="差异 src/source.md"]');
   await vi.waitFor(() => expect(comparison()?.textContent).toContain("图谱中的版本"));
+  expect(graph().querySelector("header .hu-graph-source")?.textContent).toContain("review");
+  fake.data.set("homecli.runtime.coreStatus", { state: "disconnected", version: null });
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  expect(graph().querySelector("header [role='status']")?.textContent).toBe("未连接");
   const graphTree = graph().querySelector("file-tree-container")?.shadowRoot;
   await vi.waitFor(() => expect(graphTree?.querySelector('[role="treeitem"][data-item-path="src/"]')?.getAttribute("aria-expanded")).toBe("true"));
   expect(graphTree?.querySelector('[role="treeitem"][data-item-path="src/source.md"]')?.getAttribute("aria-selected")).toBe("true");

@@ -2628,10 +2628,16 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     const files = page.getByRole("complementary", { name: "工作区文件", exact: true });
     const verify = async (directory: string, contents: string) => {
       await expect(files.getByText(realpathSync(directory), { exact: true })).toBeVisible();
-      await files.getByRole("treeitem", { name: "same.txt", exact: true }).click();
+      const file = files.getByRole("treeitem", { name: "same.txt", exact: true });
+      await file.click();
       const selected = files.getByRole("region", { name: "所选文件" });
       await expect(selected.getByRole("heading", { name: "same.txt", exact: true })).toBeVisible();
       await expect(selected.locator("pre")).toHaveText(contents);
+      await page.keyboard.press("Escape");
+      await expect(selected).toBeHidden();
+      await expect(files).toBeVisible();
+      await expect(file).toHaveAttribute("aria-selected", "true");
+      await expect(file).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(files).toBeHidden();
       await expect(trigger).toBeFocused();
