@@ -816,7 +816,8 @@ test("首页看板：宽屏拖动与缩放预览保持草稿，退出拖动恢�
       await expect.poll(async () => Math.abs(((await element.boundingBox())?.[axis] ?? Infinity) - value)).toBeLessThanOrEqual(2);
     };
     const begin = async (handle: typeof move) => {
-      await handle.scrollIntoViewIfNeeded();
+      // Keep horizontal drag and resize away from the grid's automatic scroll zone.
+      await handle.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
       const bounds = (await handle.boundingBox())!;
       const x = bounds.x + bounds.width / 2;
       const y = bounds.y + bounds.height / 2;
@@ -916,12 +917,13 @@ test("首页看板：触摸中断回滚，下一次拖动可保存并在重载�
       const placeholder = board.locator(".hu-dashboard-drop-preview");
       const save = board.getByTestId("home-dashboard-save");
       const file = path.join(vault, ".huhu/home/widgets.json");
-      await move.scrollIntoViewIfNeeded();
       const tile = (await focus.elementHandle())!;
       const origin = (await focus.boundingBox())!.x;
       const stride = await grid.evaluate((element) => (element.getBoundingClientRect().width + 12) / 6);
       const expectX = (x: number) => expect.poll(async () => Math.abs(((await focus.boundingBox())?.x ?? Infinity) - x)).toBeLessThanOrEqual(2);
       const drag = async (end: "touchCancel" | "touchEnd") => {
+        // Cancellation feedback can push the handle down before the next gesture.
+        await move.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
         const handle = (await move.boundingBox())!;
         const x = handle.x + handle.width / 2;
         const y = handle.y + handle.height / 2;
