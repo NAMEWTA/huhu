@@ -40,7 +40,7 @@ describe.each(THEME_IDS.flatMap((id) => MODES.map((mode) => [id, mode] as const)
     on("accent-fg", ["accent-strong"], 4.5);
     on("danger-fg", ["danger"], 4.5);
     on("link", ["bg", "panel"], 4.5);
-    on("accent-text", ["bg", "panel"], 4.5);
+    on("accent-text", ["bg", "panel", "accent-soft"], 4.5);
   });
   test("焦点环实线与输入框边框可辨", () => {
     on("focus", ["bg", "panel"], 3);

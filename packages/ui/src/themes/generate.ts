@@ -48,8 +48,9 @@ export function modeVars(m: ModeTokens, mode: ModeName): VarMap {
 
   // 实色危险按钮上的文字：白字够清楚就用白，否则用近黑（亮红底上白字对比度不足）
   v["danger-fg"] = contrast("#ffffff", hex(c.danger)) >= 4.5 ? "#ffffff" : "#111111";
-  v["accent-soft"] = mix(c.accent, bg, 0.14);
-  v["accent-text"] = readable(c.accent, text, [bg, panel]);
+  const accentSoft = m.overrides?.["accent-soft"];
+  v["accent-soft"] = accentSoft ? hex(accentSoft) : mix(c.accent, bg, 0.14);
+  v["accent-text"] = readable(c.accent, text, [bg, panel, v["accent-soft"]]);
   v["accent-pressed"] = mix(c.accentStrong, text, 0.85);
   v["selection"] = mix(c.accent, bg, 0.22);
   v["chrome-glass"] = alpha(c.chrome, 0.8);
