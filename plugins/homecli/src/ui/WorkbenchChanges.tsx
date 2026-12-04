@@ -1,4 +1,4 @@
-import { Button, ChangeFileTree, CommitGraph, Dialog, Field, IconButton, ReviewDiff, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
+import { Button, ChangeFileTree, CommitGraph, Dialog, Field, IconButton, ReviewDiff, type CommitGraphDevice, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useCallback, useId, useMemo } from "react";
 import { GitBranch, RotateCw } from "lucide-react";
@@ -20,6 +20,7 @@ export type WorkspaceChangeBrowsing = {
 export function WorkspaceChangeGraph({
   space,
   remote,
+  device,
   checkoutRoot,
   selection,
   onSelectionChange,
@@ -27,6 +28,7 @@ export function WorkspaceChangeGraph({
 }: {
   space: Space;
   remote: boolean;
+  device: CommitGraphDevice;
   checkoutRoot: string | undefined;
   selection: CommitGraphSelection | undefined;
   onSelectionChange(selection: CommitGraphSelection): void;
@@ -38,7 +40,19 @@ export function WorkspaceChangeGraph({
     (request, signal) => engine.call(remote ? "homecli.workspaces.gitHistory" : "homecli.workspaces.local.gitHistory", { spaceId, spaceRevision, checkoutRoot, request }, { signal }),
     [engine, remote, spaceId, spaceRevision, checkoutRoot],
   );
-  return <CommitGraph key={engine.connectionGeneration} root={checkoutRoot ?? space.root} source="工作区变更" returnLabel="返回工作区变更" load={load} selection={selection} onSelectionChange={onSelectionChange} onClose={onClose} />;
+  return (
+    <CommitGraph
+      key={engine.connectionGeneration}
+      root={checkoutRoot ?? space.root}
+      source="Home CLI / 工作区变更"
+      context={{ name: space.name, device }}
+      returnLabel="返回工作区变更"
+      load={load}
+      selection={selection}
+      onSelectionChange={onSelectionChange}
+      onClose={onClose}
+    />
+  );
 }
 
 export function WorkbenchChanges({

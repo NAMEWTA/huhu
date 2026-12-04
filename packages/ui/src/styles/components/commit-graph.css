@@ -8,35 +8,82 @@
   background: var(--panel);
 }
 .hu-graph-page-heading {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "crumb back"
+    "title back"
+    "source back";
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  column-gap: 12px;
   padding: 12px 16px;
   border-block-end: 1px solid var(--line);
 }
+.hu-graph-context-heading {
+  grid-template-areas:
+    "crumb crumb"
+    "title back"
+    "source source";
+}
+.hu-graph-crumb {
+  grid-area: crumb;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.hu-graph-crumb > small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.hu-graph-connection {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.hu-graph-connection::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.hu-graph-connection[data-connected="true"]::before {
+  background: var(--success-text);
+}
 .hu-graph-page-heading h2 {
+  grid-area: title;
   margin: 3px 0;
   font-size: clamp(21px, 2vw, 30px);
   line-height: 1.25;
   letter-spacing: -0.04em;
   overflow-wrap: anywhere;
 }
-.hu-graph-page-heading > div {
-  min-inline-size: 0;
-}
-.hu-graph-page-heading small {
-  color: var(--muted);
-}
 .hu-graph-page-heading > button {
-  flex: none;
+  grid-area: back;
+  justify-self: end;
 }
 .hu-graph-source,
+.hu-graph-repository,
 .hu-graph-toolbar,
 .hu-graph-toolbar label {
   display: flex;
   align-items: center;
   gap: 7px;
+}
+.hu-graph-source {
+  grid-area: source;
+}
+.hu-graph-context-heading .hu-graph-source {
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.hu-graph-repository {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 .hu-graph-toolbar {
   flex-wrap: wrap;

@@ -342,6 +342,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [graphScope, setGraphScope] = useState<string>();
   const graphTrigger = useRef<HTMLButtonElement>(null);
   const graphShown = !!graphScope && graphScope === toolKey && !sessionPage && aux === "changes" && !checkoutUnavailable;
+  const graphConnected = remote ? remoteOnline : !core.isError && core.data?.state === "connected";
+  const graphMachineState = graphConnected ? "connected" : machine && machine.state !== "connected" ? machine.state : "disconnected";
   useLayoutEffect(() => {
     if (graphScope && !graphShown) setGraphScope(undefined);
   }, [graphScope, graphShown]);
@@ -2246,6 +2248,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               key={toolKey}
               space={toolSpace}
               remote={!!remote}
+              device={{
+                name: machine?.name ?? (remote ? "机器待绑定" : "本机"),
+                icon: remote ? Server : Monitor,
+                connected: graphConnected,
+                status: machineStateLabel[graphMachineState] ?? "需要更新",
+              }}
               checkoutRoot={checkoutRoot}
               selection={workspaceChangeBrowsing[toolKey]?.graph}
               onSelectionChange={(graph) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [toolKey]: { ...previous[toolKey], graph } }))}

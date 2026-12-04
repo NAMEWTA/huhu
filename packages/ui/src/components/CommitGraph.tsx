@@ -1,4 +1,4 @@
-import { ArrowLeft, GitBranch, ListFilter, RotateCw } from "lucide-react";
+import { ArrowLeft, Folder, GitBranch, ListFilter, RotateCw, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { GitHistoryRequest, GitHistoryResponse, HistoryFileContent } from "../git-history/read.js";
 import { ChangeFileTree } from "./ChangeFileTree.js";
@@ -146,11 +146,13 @@ function CommitDetails({ id, load, selected, onSelect, onParent }: { id: string;
 }
 
 export type CommitGraphSelection = { ref: string; limit: number; commit?: string | undefined; file?: { commit: string; path: string } | undefined; width: number };
+export type CommitGraphDevice = { name: string; icon: LucideIcon; connected: boolean; status: string };
 const initialSelection: CommitGraphSelection = { ref: "*", limit: 100, width: 132 };
 
 export function CommitGraph({
   root,
   source,
+  context,
   returnLabel,
   load,
   selection,
@@ -159,6 +161,7 @@ export function CommitGraph({
 }: {
   root: string;
   source: string;
+  context?: { name: string; device: CommitGraphDevice };
   returnLabel: string;
   load: LoadGitHistory;
   selection?: CommitGraphSelection | undefined;
@@ -181,6 +184,7 @@ export function CommitGraph({
   const gesture = useRef<{ x: number; width: number } | null>(null);
   const result = useGraphRead<"history">({ kind: "history", ref, limit }, load, revision);
   const data = result?.data;
+  const Device = context?.device.icon;
   const refs = useMemo(() => graphRefs(data?.refs ?? [], data?.branch ?? null), [data]);
   const refsByCommit = useMemo(() => {
     const lookup = new Map<string, typeof refs>();
@@ -207,20 +211,45 @@ export function CommitGraph({
         onClose();
       }}
     >
-      <header className="hu-graph-page-heading">
-        <div>
-          <small>{source}</small>
-          <h2 id={heading}>Git 提交图谱</h2>
-          <div className="hu-graph-source">
-            <GitBranch size={15} aria-hidden />
-            <code title={root}>{root}</code>
-            {data?.branch ? <strong>{data.branch.replace(/^refs\/heads\//u, "")}</strong> : null}
-            {data?.head && !data.branch ? <span>分离 HEAD</span> : null}
-          </div>
+      <header className={`hu-graph-page-heading${context ? " hu-graph-context-heading" : ""}`}>
+        <div className="hu-graph-crumb">
+          <small>
+            {context && Device ? (
+              <>
+                <Device size={14} aria-hidden />
+                <span>{context.device.name}</span>
+                <span aria-hidden>/</span>
+              </>
+            ) : null}
+            <span>{source}</span>
+          </small>
+          {context ? (
+            <small className="hu-graph-connection" role="status" data-connected={context.device.connected}>
+              {context.device.status}
+            </small>
+          ) : null}
         </div>
+        <h2 id={heading}>Git 提交图谱</h2>
         <Button ref={back} icon={ArrowLeft} onClick={onClose}>
           {returnLabel}
         </Button>
+        <div className="hu-graph-source">
+          {context ? (
+            <span className="hu-graph-repository">
+              <Folder size={14} aria-hidden />
+              <strong>{context.name}</strong>
+            </span>
+          ) : (
+            <GitBranch size={15} aria-hidden />
+          )}
+          <code title={root}>{root}</code>
+          {data?.branch || data?.head ? (
+            <span className="hu-graph-repository">
+              {context && <GitBranch size={14} aria-hidden />}
+              {data.branch ? <strong>{data.branch.replace(/^refs\/heads\//u, "")}</strong> : <span>分离 HEAD</span>}
+            </span>
+          ) : null}
+        </div>
       </header>
       <div className="hu-commit-graph">
         <div className="hu-graph-toolbar">
