@@ -314,7 +314,9 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   await desktopCall(page, "homecli.workspaces.launch", { ...remoteScope, baseVersion: (await remoteLayout()).version, target: { kind: "tab" }, provider: "shell", id: requestId() });
   await openWorkbench(page);
   await spaceRow(page, localSpace).click();
-  await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+  const workspace = page.getByRole("region", { name, exact: true });
+  await expect(workspace.getByRole("heading", { name: "这个 Space 还没有终端", exact: true })).toBeVisible();
+  await workspace.getByRole("button", { name: "新建会话", exact: true }).click();
   await page.getByTestId("launch-shell").click();
   const panes = page.getByTestId("workspace-pane");
   await expect(panes.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
