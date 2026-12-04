@@ -29,9 +29,15 @@
   --page-gutter: 28px;
 
   /* 尺寸 */
-  --control-h: 36px;
-  --icon-control-size: 32px;
-  --row-h: 40px;
+  --control-default-h: 36px;
+  --control-h: var(--control-default-h);
+  --control-icon-size: 18px;
+  --control-compact-h: 28px;
+  --control-compact-icon-size: 14px;
+  --control-micro-h: 20px;
+  --control-micro-icon-size: 12px;
+  --control-hit-size: 44px;
+  --row-h: 36px;
   --rail-w: 56px;
   --sidebar-w: 220px;
   --detail-w: 400px;
@@ -56,6 +62,13 @@
   --motion-stagger: 30ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+:root[data-density="compact"] {
+  --row-h: 32px;
+}
+:root[data-density="touch"] {
+  --control-default-h: 44px;
+  --row-h: 44px;
 }
 @media (max-width: 1279px) {
   :root {

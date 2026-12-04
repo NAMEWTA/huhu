@@ -1563,10 +1563,6 @@ textarea,
     box-shadow var(--motion-base) var(--ease-out),
     transform var(--motion-fast) var(--ease-out);
 }
-button:not(:disabled):active,
-[role="tab"]:active {
-  transform: scale(0.97);
-}
 /* The page sections after the head enter in a short stagger. The child-index bound comes first in each compound so
    that a long sibling list (the 1,000-row inbox) is rejected by index instead of scanning back over every earlier
    sibling for the head: an unbounded `.hu-page-head ~ *` made each style recalculation quadratic in the list length. */

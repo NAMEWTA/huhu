@@ -1,7 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import { ChevronDown, List, X } from "lucide-react";
-import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "./Dialog.js";
 import { invokerOverlayContainer } from "./host-ui.js";
 import { Button, IconButton } from "./ui.js";
@@ -59,6 +59,7 @@ interface CloseRequest {
   ids: string[];
   impacts: { id: string; label: string; message: string }[];
   label: string;
+  status: "confirming" | "cancelled" | "confirmed";
 }
 
 function moveMenuFocus(event: KeyboardEvent<HTMLDivElement>) {
@@ -84,6 +85,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
   const returnFocus = useRef<HTMLElement | null>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [leadingFade, setLeadingFade] = useState(0);
   const [popup, setPopup] = useState<Popup | null>(null);
   const [query, setQuery] = useState("");
   const [option, setOption] = useState(0);
@@ -92,6 +94,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
   const [closeError, setCloseError] = useState<string | null>(null);
   const [pending, setPending] = useState<CloseRequest | null>(null);
   const closing = useRef(false);
+  const activation = useRef(0);
   const resultsId = useId();
   const generatedTabBase = useId();
   const tabBase = idBase ?? generatedTabBase;
@@ -122,13 +125,17 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
     const viewport = scroll.getBoundingClientRect();
     const more = moreButton.current;
     const reserved = more && more.parentElement ? more.offsetWidth + (parseFloat(getComputedStyle(more.parentElement).columnGap) || 0) : 0;
-    const next =
-      !vertical && layout === "single" && scroll.clientWidth && scroll.scrollWidth > scroll.clientWidth + reserved
-        ? Array.from(scroll.querySelectorAll<HTMLButtonElement>("[data-strip-tab]")).flatMap((button) => {
-            const bounds = button.parentElement!.getBoundingClientRect();
-            return bounds.left < viewport.left - 1 || bounds.right > viewport.right + 1 ? [button.dataset.stripTab!] : [];
-          })
-        : [];
+    const next: string[] = [];
+    let fade = 0;
+    if (!vertical && layout === "single" && scroll.clientWidth && scroll.scrollWidth > scroll.clientWidth + reserved) {
+      for (const button of scroll.querySelectorAll<HTMLButtonElement>("[data-strip-tab]")) {
+        const bounds = button.parentElement!.getBoundingClientRect();
+        const id = button.dataset.stripTab!;
+        if (bounds.left < viewport.left - 1 || bounds.right > viewport.right + 1) next.push(id);
+        if (bounds.left < viewport.left - 1 && bounds.right > viewport.left) fade = Math.min(14, Math.floor(bounds.right - viewport.left));
+      }
+    }
+    setLeadingFade(fade);
     setHidden((previous) => (previous.length === next.length && previous.every((id, index) => id === next[index]) ? previous : next));
   }
 
@@ -171,10 +178,11 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
   }, [layout, vertical]);
 
   function activate(id: string) {
+    const request = ++activation.current;
     const result = onActivate(id);
     void Promise.resolve(result).then(
       (allowed) => {
-        if (allowed === false) return;
+        if (allowed === false || request !== activation.current) return;
         // A newly activated tab is revealed by the layout observer after the next layout. Measuring here would force
         // style and layout for the workspace the activation has just shown, inside the input task.
         if (id === activeId) reveal(id);
@@ -189,11 +197,24 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
     if (closing.current) return;
     closing.current = true;
     try {
+      const triggerId = trigger.dataset.stripTab ?? trigger.dataset.closeTab;
+      const index = tabs.findIndex(({ id }) => id === triggerId);
+      const neighbours = index < 0 ? [] : [...tabs.slice(index + 1), ...tabs.slice(0, index).reverse()];
+      const focused = trigger.ownerDocument.activeElement;
       if ((await onClose?.(ids)) === false) return;
       requestAnimationFrame(() => {
-        if (trigger.isConnected && !ids.includes(trigger.dataset.stripTab ?? "")) return;
+        if (trigger.isConnected) return;
+        const active = trigger.ownerDocument.activeElement;
+        if (active !== focused && active !== trigger.ownerDocument.body) return;
+        for (const { id } of neighbours) {
+          if (ids.includes(id)) continue;
+          const neighbour = tabElement(id);
+          if (!neighbour) continue;
+          neighbour.focus();
+          return;
+        }
         const selected = list.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
-        (selected ?? layoutButton.current)?.focus();
+        (selected ?? layoutButton.current ?? list.current?.querySelector<HTMLButtonElement>("[data-strip-tab]"))?.focus();
       });
     } catch (error) {
       setCloseError(error instanceof Error ? error.message : String(error));
@@ -232,7 +253,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
       return;
     }
     returnFocus.current = trigger;
-    setPending({ ids: ordered, impacts, label: first.label });
+    setPending({ ids: ordered, impacts, label: first.label, status: "confirming" });
   }
 
   function openPopup(next: Popup) {
@@ -277,7 +298,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
   return (
     <div className={`hu-tabstrip ${className}`.trimEnd()} data-layout={layout} data-orientation={orientation} data-testid={testId}>
       <RovingFocus.Root asChild orientation={orientation} loop>
-        <div className="hu-tabstrip-list" ref={list} onScroll={measure}>
+        <div className="hu-tabstrip-list" ref={list} onScroll={measure} data-fade-start={leadingFade > 0 || undefined} style={leadingFade > 0 ? ({ "--tab-leading-fade": `${leadingFade}px` } as CSSProperties) : undefined}>
           {/* The visual rows also contain the separate close buttons. */}
           {visibleTabs.length > 0 ? <div className="hu-tabstrip-semantics" role="tablist" aria-label={label} aria-orientation={orientation} aria-owns={visibleTabs.map(({ id }) => stripTabId(tabBase, id)).join(" ")} /> : null}
           {visibleTabs.map((tab) => {
@@ -349,7 +370,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
                     </button>
                   </RovingFocus.Item>
                   {onClose && (
-                    <IconButton icon={X} size={12} className="hu-tabstrip-close" label={closeLabel?.(tab) ?? `关闭 ${tab.label}`} tabIndex={-1} onClick={(event) => void requestClose([tab.id], tabElement(tab.id) ?? event.currentTarget)} />
+                    <IconButton icon={X} size={12} className="hu-tabstrip-close" label={closeLabel?.(tab) ?? `关闭 ${tab.label}`} tabIndex={-1} data-close-tab={tab.id} onClick={(event) => void requestClose([tab.id], event.currentTarget)} />
                   )}
                 </div>
               </Fragment>
@@ -362,6 +383,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
           <Button
             ref={moreButton}
             variant="ghost"
+            controlSize="compact"
             icon={ChevronDown}
             className="hu-tabstrip-more"
             aria-label={`另有 ${hidden.length} 个标签被收起`}
@@ -498,24 +520,22 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
       ) : null}
       {pending && stillPending ? (
         <Dialog
-          open
+          open={pending.status === "confirming"}
           title={pending.ids.length > 1 ? `关闭 ${pending.ids.length} 个标签？` : `关闭「${pending.label}」？`}
           initialFocusRef={cancelButton}
           returnFocusRef={returnFocus}
-          onClose={() => setPending(null)}
+          onClose={() => setPending({ ...pending, status: "cancelled" })}
+          onClosed={() => {
+            setPending(null);
+            const trigger = returnFocus.current;
+            if (pending.status === "confirmed" && trigger) void commitClose(pending.ids, trigger);
+          }}
           actions={
             <>
-              <Button ref={cancelButton} onClick={() => setPending(null)}>
+              <Button ref={cancelButton} onClick={() => setPending({ ...pending, status: "cancelled" })}>
                 取消
               </Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  setPending(null);
-                  const trigger = returnFocus.current;
-                  if (trigger) void commitClose(pending.ids, trigger);
-                }}
-              >
+              <Button variant="danger" onClick={() => setPending({ ...pending, status: "confirmed" })}>
                 {pending.ids.length > 1 ? "全部关闭" : "关闭"}
               </Button>
             </>

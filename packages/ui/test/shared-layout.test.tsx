@@ -170,6 +170,7 @@ test("终端标签关闭前列出后果，取消保持标签、确认后调用�
   expect(document.activeElement).toBe(button("取消"));
   await act(async () => button("取消").click());
   expect(host.querySelector("dialog")).toBeNull();
+  expect(document.activeElement).toBe(tab);
   expect(onClose).not.toHaveBeenCalled();
   await request();
   const close = host.querySelector<HTMLButtonElement>("dialog .hu-btn-danger")!;
@@ -207,4 +208,30 @@ test("折叠的纵向标签仍参加全部关闭和后果确认", async () => {
   expect(document.activeElement).toBe(button("取消"));
   await act(async () => host.querySelector<HTMLButtonElement>("dialog .hu-btn-danger")!.click());
   expect(onClose).toHaveBeenCalledExactlyOnceWith(["first", "second"]);
+});
+
+test("快速启动两次标签切换，先前迟到的结果不会移回焦点", async () => {
+  let finishOlder!: (allowed: boolean) => void;
+  const older = new Promise<boolean>((resolve) => {
+    finishOlder = resolve;
+  });
+  await act(async () =>
+    root.render(
+      <TabStrip
+        label="会话"
+        tabs={[
+          { id: "initial", label: "初始标签" },
+          { id: "older", label: "上一次请求" },
+          { id: "latest", label: "当前请求" },
+        ]}
+        activeId="initial"
+        onActivate={(id) => (id === "older" ? older : true)}
+      />,
+    ),
+  );
+  await act(async () => button("上一次请求").click());
+  await act(async () => button("当前请求").click());
+  expect(document.activeElement).toBe(button("当前请求"));
+  await act(async () => finishOlder(true));
+  expect(document.activeElement).toBe(button("当前请求"));
 });
