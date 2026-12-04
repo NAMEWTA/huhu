@@ -124,6 +124,22 @@ test("写入失败回到已保存档位，保持焦点并提示原因，重试�
   expect(fixtures.persisted.get("a")?.appearance.density).toBe("touch");
 });
 
+test("连续按方向键切换密度，失败回退选中值并保留触摸档焦点", async () => {
+  fixtures.write.mockImplementationOnce(async (vault, patch) => persist(vault, patch)).mockRejectedValueOnce(new Error("当前 Vault 只读"));
+  await mount();
+  const right = (from: HTMLInputElement) => act(async () => from.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })));
+  radio("default").focus();
+  await right(radio("default"));
+  expect(document.activeElement).toBe(radio("compact"));
+  expect(radio("compact").checked).toBe(true);
+  await right(radio("compact"));
+  expect(document.activeElement).toBe(radio("touch"));
+  expect(radio("compact").checked).toBe(true);
+  expect(appliedDensity()).toBe("compact");
+  expect(status()).toContain("当前 Vault 只读");
+  expect(fixtures.write).toHaveBeenCalledTimes(2);
+});
+
 test("快速改选会按顺序写入，中途成功回执不覆盖更新的选项", async () => {
   const first = deferredSettings();
   const second = deferredSettings();
