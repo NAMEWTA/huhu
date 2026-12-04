@@ -377,9 +377,11 @@
     margin: 0;
     min-inline-size: 0;
     overflow-wrap: anywhere;
+    font-family: var(--font-ui);
     font-size: clamp(21px, 2cqi, 30px);
     font-weight: 700;
     line-height: 1.25;
+    letter-spacing: -0.04em;
   }
   .homecli-space-actions-row {
     gap: 5px;

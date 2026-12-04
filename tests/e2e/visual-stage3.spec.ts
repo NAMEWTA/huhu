@@ -119,7 +119,13 @@ function capture(id: string, setup: Setup, enter: (surface: Surface) => Promise<
       mkdirSync(bin);
       writeFileSync(
         path.join(bin, "codex"),
-        '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "codex-cli 0.110.0"; exit 0; fi\nprintf "接口调整\\n  已检查 Space 与关联工作树。\\n  等待核对文件预览。\\n"\nwhile IFS= read -r line; do :; done\n',
+        [
+          "#!/bin/sh",
+          'if [ "$1" = "--version" ]; then echo "codex-cli 0.110.0"; exit 0; fi',
+          'printf "接口调整\\n  已检查 Space 与关联工作树。\\n  等待核对文件预览。\\n"',
+          "printf '\\033]7501;state=blocked:kind=permission:app=codex\\a'",
+          "while IFS= read -r line; do :; done\n",
+        ].join("\n"),
         { mode: 0o700 },
       );
       const launchEnv: NodeJS.ProcessEnv = {
@@ -210,11 +216,11 @@ async function launchLocal(page: Page, owner: Space, name: string, provider: "sh
 }
 
 async function splitProject(surface: Surface) {
-  const { page, checkout } = surface;
+  const { page, checkout, core } = surface;
   const owner = await localProject(surface);
   const first = await launchLocal(page, owner, "开发环境", "shell");
   const second = await launchLocal(page, owner, "接口调整", "codex", { kind: "leaf", ...first, direction: "right" }, checkout);
-  // 重新进入工作台，用已保存的布局装入两个真实终端。
+  // 重新进入工作台，从已保存的布局装入两个终端。
   await page.reload();
   await engineReady(page);
   await rail(page, "homecli");
@@ -222,14 +228,20 @@ async function splitProject(surface: Surface) {
   const shell = pane(page, first.leaf);
   const review = pane(page, second.leaf);
   for (const view of [shell, review]) await expect(view.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
-  await shell.locator(".xterm-helper-textarea").focus();
-  await page.keyboard.type("printf '开发环境 · main\\n'");
-  await page.keyboard.press("Enter");
-  await expect(shell.locator(".xterm-rows")).toContainText("开发环境 · main");
-  await expect(review.locator(".xterm-rows")).toContainText("已检查 Space 与关联工作树");
+  if (core) {
+    // 机器管理使用能同时应答本机终端请求与远程机器请求的隔离端点。
+    for (const view of [shell, review]) await expect(view.locator(".xterm-rows")).toContainText("fixture-ready");
+  } else {
+    await shell.locator(".xterm-helper-textarea").focus();
+    await page.keyboard.type("printf '开发环境 · main\\n'");
+    await page.keyboard.press("Enter");
+    await expect(shell.locator(".xterm-rows")).toContainText("开发环境 · main");
+    await expect(review.locator(".xterm-rows")).toContainText("已检查 Space 与关联工作树");
+    await expect(review.getByText("需要处理", { exact: true })).toBeVisible();
+  }
   await review.locator(".xterm").click();
   await expect(page.getByTestId("homecli-workspace-tabstrip").getByRole("tab", { name: "开发环境 · 2 栏", exact: true, selected: true })).toBeVisible();
-  return { owner, first };
+  return { owner, first, review };
 }
 
 async function addMachine(page: Page, name: string, target: string) {
@@ -267,6 +279,7 @@ async function scopeMenu(page: Page, owner: Space) {
 async function showWorkspaceFiles(page: Page, checkout: string, { preview = false } = {}) {
   const files = tool(page, "文件");
   if ((await files.getAttribute("aria-selected")) !== "true") await files.click();
+  await expect(files).toHaveAttribute("aria-selected", "true");
   const panel = aside(page, "工作区文件");
   await expect(panel.locator("header").getByText("文件", { exact: true })).toBeVisible();
   await expect(panel.getByText(checkout, { exact: true })).toBeVisible();
@@ -338,8 +351,12 @@ async function expectGraphReady(page: Page) {
 const localCore = { localCore: true };
 const remoteCore = { remoteCore: true };
 const workbench = async (surface: Surface) => {
-  await splitProject(surface);
-  await showWorkspaceFiles(surface.page, surface.checkout);
+  const { page, checkout } = surface;
+  const { review } = await splitProject(surface);
+  await showWorkspaceFiles(page, checkout);
+  const terminalInput = review.locator(".xterm-helper-textarea");
+  await terminalInput.focus();
+  await expect(terminalInput).toBeFocused();
 };
 
 capture("stage3-workbench", localCore, workbench);
@@ -353,8 +370,8 @@ capture("stage3-empty", localCore, async ({ page, vault }) => {
   const heading = page.locator(".homecli-space-heading");
   await expect(heading.getByRole("heading", { name: "发布清单", exact: true })).toBeVisible();
   await expect(heading.locator("code")).toHaveText(release);
-  await expect(page.getByRole("heading", { name: "这个 Space 还没有终端" })).toBeVisible();
-  await expect(button(page, "启动第一个会话")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "这个 Space 还没有终端" })).toHaveCSS("font-size", "19px");
+  await expect(button(page, "启动第一个会话")).toHaveCSS("min-height", "30px");
   await expect(button(page, "新建会话")).toBeEnabled();
   await expect.poll(async () => (await call<{ phase: string }>(page, "homecli.runtime.status", {})).phase).toBe("ready");
   await expect(page.getByRole("progressbar", { name: "HC 准备步骤" })).toBeHidden();
@@ -366,7 +383,7 @@ capture("stage3-empty", localCore, async ({ page, vault }) => {
   expect(Math.abs(area.y + area.height / 2 - (group.y + group.height / 2))).toBeLessThanOrEqual(2);
 });
 capture("stage3-launch", localCore, async (surface) => {
-  await splitProject(surface);
+  await workbench(surface);
   await button(surface.page, "新建会话").click();
   await expect(dialog(surface.page, "新建会话").getByRole("radio", { name: "Shell", exact: true })).toBeChecked();
 });
@@ -383,7 +400,9 @@ capture("stage3-close-all", localCore, async (surface) => {
   const { owner } = await splitProject(surface);
   await showWorkspaceFiles(surface.page, surface.checkout);
   await (await scopeMenu(surface.page, owner)).getByRole("menuitem", { name: "收起全部视图…", exact: true }).click();
-  await expect(surface.page.getByTestId("workspace-hide-all-dialog")).toContainText("1 个标签将收起");
+  const confirmation = surface.page.getByTestId("workspace-hide-all-dialog");
+  await expect(confirmation).toContainText("1 个标签将收起");
+  await expect(confirmation.locator(".homecli-close-space-context")).toHaveCount(0);
 });
 capture("stage3-parked", localCore, async (surface) => {
   const { owner } = await splitProject(surface);
@@ -426,19 +445,23 @@ capture("stage3-notes", { notes: true }, async ({ page }) => {
 });
 capture("stage3-space-menu", localCore, async (surface) => {
   const { owner } = await splitProject(surface);
+  const activeTab = surface.page.getByTestId("homecli-workspace-tabstrip").locator(".hu-tabstrip-item[data-selected]");
+  await expect(activeTab).toHaveCSS("border-top-left-radius", "8px");
+  await expect(activeTab).toHaveCSS("box-shadow", "none");
   await scopeMenu(surface.page, owner);
 });
 capture("stage3-remote-menu", remoteCore, async (surface) => {
   const { owner } = await remoteProject(surface);
   await scopeMenu(surface.page, owner);
 });
-capture("stage3-machines", remoteCore, async ({ page, core }) => {
+capture("stage3-machines", remoteCore, async (surface) => {
+  const { page, core } = surface;
   await addMachine(page, "box", "ssh://dev@192.0.2.26:2222");
   await addMachine(page, "alias", "dev-server");
   await addMachine(page, "staging", "ssh://dev@staging.example.test:2202");
   core!.machines.get("staging")!.state = "unreachable";
   core!.machines.get("staging")!.why = "连接超时（测试机）";
-  await rail(page, "homecli");
+  await workbench(surface);
   await button(page, "机器管理").click();
   await machine(page, "host-staging").locator("summary").click();
   await expect(button(machine(page, "host-staging"), "重试连接 staging")).toBeVisible();
@@ -507,7 +530,11 @@ async function offlineScenarios(surface: Surface, reconnect: boolean) {
   await expect(button(workspace, "新建会话")).toBeDisabled();
   const reconnectButton = button(workspace, "重新连接");
   await expect(reconnectButton).toBeEnabled();
+  const activeTab = workspace.getByTestId("homecli-workspace-tabstrip").locator(".hu-tabstrip-item[data-selected]");
+  await expect(activeTab).toHaveCSS("border-top-left-radius", "8px");
+  await expect(activeTab).toHaveCSS("box-shadow", "none");
   if (!reconnect) return;
+  core!.terminals.get(address)!.status = { state: "done" };
   await reconnectButton.click();
   await expect(offline).toBeHidden();
   await expect(terminal).toHaveAttribute("data-state", "open");
@@ -515,6 +542,7 @@ async function offlineScenarios(surface: Surface, reconnect: boolean) {
   await expect(savedPane).toHaveAttribute("data-session-id", sessionId);
   await expect.poll(() => core!.attached.length).toBeGreaterThan(originalAttachments);
   await expect.poll(() => core!.attached.at(-1)).toBe(address);
+  await expect(savedPane.getByText("待命", { exact: true })).toBeVisible();
 }
 capture("stage3-offline", remoteCore, (surface) => offlineScenarios(surface, false));
 capture("stage3-reconnected", remoteCore, (surface) => offlineScenarios(surface, true));

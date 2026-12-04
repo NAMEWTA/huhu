@@ -641,6 +641,35 @@ test.each([false, true])("Space 菜单按来源预览并仅收起原 Space 的�
   expect([...titleMenu.querySelectorAll("button")].find((item) => item.textContent?.trim() === "删除 Space 配置…")).toMatchObject({ disabled: false, title: "" });
 });
 
+test.each([false, true])("收起当前 Space 时仅在名称相同时补充机器和目录（同名=%s）", async (duplicate) => {
+  const current = { ...space, machineId: "ab12cd34ef56" };
+  const other = { ...current, id: "another", root: "/work/another", name: duplicate ? current.name : "另一个 Space" };
+  const layout = { spaceId: current.id, version: 2, layout: { tabs: [{ id: "tab", pane: { id: "pane", kind: "leaf", sessionId: "session" }, createdAt: current.createdAt }] }, writable: true };
+  fake.desktop = true;
+  fake.data.set("homecli.workspaces.local.list", [current, other]);
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
+  fake.data.set("homecli.layout.local.get", layout);
+  rememberSpaceSelection("fixture", current.id);
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.layout.local.get") return layout;
+    if (name === "homecli.layout.local.closePreview") return { machine: "fixture", tabs: 1, terminals: [], confirmation: "reviewed", closesTab: true, closesSpace: true };
+    return {};
+  });
+
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  const heading = outer.querySelector(".homecli-space-heading")!;
+  await click(heading.querySelector<HTMLButtonElement>('button[aria-label="开发 的 Space 操作"]')!);
+  const menu = document.querySelector('[role="menu"][aria-label="开发 的 Space 操作"]')!;
+  await click([...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((entry) => entry.textContent?.trim() === "收起全部视图…")!);
+  await act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
+  expect(dialog()?.dataset.testid).toBe("workspace-hide-all-dialog");
+  expect(dialog().textContent).toContain("开发 的 1 个标签将收起。0 个活跃会话仍可从侧栏打开。");
+  expect(dialog().querySelector(".homecli-close-space-context")?.textContent).toBe(duplicate ? `fixture · ${current.root}` : undefined);
+});
+
 test("未连接远端的 Space 菜单禁用收起和删除并展示连接原因", async () => {
   const target = { ...space, id: "offline", name: "离线项目", machineId: "host-box" };
   fake.desktop = true;

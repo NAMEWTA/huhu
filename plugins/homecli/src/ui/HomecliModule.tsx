@@ -1420,6 +1420,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   const formMachine = spaceForm?.machine && hosts.data?.machines.find(({ id }) => id === spaceForm.machine?.id);
   const currentSavedSpace = liveTerminal ? ("revision" in liveTerminal.owner ? allSpaces.find(({ id }) => id === liveTerminal.owner.id) : undefined) : toolSpace;
+  const showHideAllLocation = hideAll && (hideAll.space.id !== currentSavedSpace?.id || allSpaces.some(({ id, name }) => id !== hideAll.space.id && name === hideAll.space.name));
   const headingCheckout = currentSavedSpace?.id === toolSpace?.id ? currentCheckout : undefined;
   const headingMachine = hosts.data?.machines.find(({ id }) => id === currentSavedSpace?.machineId);
   const headingRemote = !!currentSavedSpace && isTargetSpace(currentSavedSpace);
@@ -2277,7 +2278,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         {hideAll && (
           <WorkspaceCloseDialog
             kind="space"
-            space={{ name: hideAll.space.name, root: hideAll.space.root, running: agentRows.filter(({ spaceId, activity }) => spaceId === hideAll.space.id && activity !== "ended" && activity !== "unknown").length }}
+            space={{
+              name: hideAll.space.name,
+              ...(showHideAllLocation && { root: hideAll.space.root }),
+              running: agentRows.filter(({ spaceId, activity }) => spaceId === hideAll.space.id && activity !== "ended" && activity !== "unknown").length,
+            }}
             preview={hideAll.preview}
             trigger={hideAllTrigger}
             busy={busy}

@@ -44,6 +44,38 @@
     flex: none;
     min-inline-size: 0;
   }
+  .homecli-tabs .hu-tabstrip {
+    --hu-tab-height: 38px;
+  }
+  .homecli-tabs .hu-tabstrip-list {
+    align-items: center;
+    gap: 3px;
+    padding: 4px 10px;
+  }
+  .homecli-tabs .hu-tabstrip-item {
+    min-inline-size: 0;
+    block-size: auto;
+    min-block-size: 30px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+  }
+  .homecli-tabs .hu-tabstrip-item[data-selected] {
+    border-color: var(--line-strong);
+    box-shadow: none;
+  }
+  .homecli-tabs .hu-tabstrip-item > [role="tab"] {
+    align-self: stretch;
+    block-size: auto;
+    padding-inline: 8px;
+  }
+  .homecli-tabs .hu-tabstrip-item > [role="tab"]:focus-visible {
+    outline-offset: -3px;
+  }
+  @media (forced-colors: active) {
+    .homecli-tabs .hu-tabstrip-item[data-selected] {
+      border-color: Highlight;
+    }
+  }
   .homecli-target-canvas {
     display: flex;
     flex-direction: column;
@@ -283,7 +315,14 @@
   .homecli-workspace-empty > .hu-empty-state h3 {
     margin: 0;
     color: var(--text);
-    font-size: var(--fs-section);
+    font-family: var(--font-ui);
+    font-size: calc(var(--font-size) + 5px);
+    font-weight: 700;
+  }
+  .homecli-workspace-empty > .hu-empty-state .hu-btn {
+    min-block-size: 30px;
+    padding: 4px 8px;
+    line-height: 1.35;
   }
   .homecli-workspace-empty > .hu-empty-state .hu-empty-icon {
     inline-size: auto;
