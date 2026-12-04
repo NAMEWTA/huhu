@@ -252,10 +252,19 @@ async function splitProject(surface: Surface) {
   }
   await review.locator(".xterm").click();
   const tab = page.getByTestId("homecli-workspace-tabstrip").getByRole("tab", { name: "开发环境 · 2 栏", exact: true, selected: true });
-  await expect(tab).toHaveText("开发环境 · 2 栏");
-  const label = tab.locator(":scope > span:last-child");
+  const label = tab.locator(":scope > .hu-tabstrip-label");
+  const status = tab.locator(":scope > .homecli-session-status");
+  await expect(label).toHaveText("开发环境 · 2 栏");
+  await expect(status).toHaveText(core ? "运行中" : "需要处理");
+  await expect(status).toBeVisible();
   await expect(label).toHaveCSS("white-space", "nowrap");
   await expect.poll(() => label.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await expect
+    .poll(async () => {
+      const [name, activity] = await Promise.all([label.boundingBox(), status.boundingBox()]);
+      return !!(name && activity && activity.x >= name.x + name.width && Math.abs(name.y + name.height / 2 - (activity.y + activity.height / 2)) <= 1);
+    })
+    .toBe(true);
   if (!core) await expect(tab).toHaveAccessibleDescription(/需要你操作|需要处理/);
   return { owner, first, review };
 }

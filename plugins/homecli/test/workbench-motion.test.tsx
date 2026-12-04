@@ -240,8 +240,11 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
   await focus("right");
   expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
-  expect(terminalTab.lastElementChild?.textContent).toBe("左终端 · 2 栏");
-  expect(terminalTab.querySelector('[data-testid="session-waiting"]')?.textContent).toBe("需要处理");
+  const tabLabel = terminalTab.querySelector(".hu-tabstrip-label")!;
+  const tabStatus = terminalTab.querySelector('[data-testid="session-waiting"]')!;
+  expect(tabLabel.textContent).toBe("左终端 · 2 栏");
+  expect(tabStatus.textContent).toBe("需要处理");
+  expect(tabLabel.nextElementSibling).toBe(tabStatus);
   expect(terminalTab.getAttribute("title")).toBe("左终端 · 2 栏 · 右终端 · t2 · 需要你操作");
   expect(terminalTab.querySelector("[data-provider-icon]")?.getAttribute("data-provider-icon")).toBe("shell");
   expect(pane("right").textContent).toContain("需要处理");

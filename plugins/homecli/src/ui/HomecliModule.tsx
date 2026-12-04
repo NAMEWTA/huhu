@@ -1065,12 +1065,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     return {
       id: entry.id,
       label,
-      icon: (
-        <>
-          {firstSession && <AgentIcon id={firstSession.provider} size={14} name={firstSession.name} />}
-          {status && <SessionMarker {...status} text testId={waiting ? "session-waiting" : undefined} />}
-        </>
-      ),
+      icon: firstSession && <AgentIcon id={firstSession.provider} size={14} name={firstSession.name} />,
+      status: status && <SessionMarker {...status} text testId={waiting ? "session-waiting" : undefined} />,
       ...(session &&
         status && {
           title: [label, firstSession?.id !== session.id ? session.name : null, session.terminalId ?? "待核对", waiting ? t.needsYou : status.label].filter(Boolean).join(" · "),
