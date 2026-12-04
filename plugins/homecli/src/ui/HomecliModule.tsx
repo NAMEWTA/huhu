@@ -184,6 +184,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     afterNavigationClose.current = action;
     closeNavigation();
   }
+  function spaceActionReturnTarget(invoker: HTMLElement | null) {
+    return navigationDrawer === "open" ? (navigationButton.current ?? invoker) : invoker;
+  }
   const [remoteId, setRemoteId] = useState<string | null>(null);
   const [machinePicker, setMachinePicker] = useState<{ id?: string; request: string }>();
   const [sessionPage, setSessionPage] = useState<SessionPage>();
@@ -1405,23 +1408,23 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const spaceActions: SpaceActions = {
     select: (item) => fromNavigation(() => openSpace(item, navigationDrawer === "open")),
     visibility: (item, hidden) => fromNavigation(() => void setSpaceVisibility(item, hidden)),
-    closeAllViews: (item, from) => fromNavigation(() => void requestCloseAllViews(item, narrow ? navigationButton.current : from)),
+    closeAllViews: (item, from) => fromNavigation(() => void requestCloseAllViews(item, spaceActionReturnTarget(from))),
     remove: (item, invoker) =>
       fromNavigation(() => {
-        spaceActionInvoker.current = narrow && navigationButton.current ? navigationButton.current : invoker;
+        spaceActionInvoker.current = spaceActionReturnTarget(invoker);
         setSpaceDelete(item);
         setSpaceError(null);
       }),
     edit: (item, invoker) =>
       fromNavigation(() => {
-        spaceActionInvoker.current = narrow && navigationButton.current ? navigationButton.current : invoker;
+        spaceActionInvoker.current = spaceActionReturnTarget(invoker);
         const machine = hosts.data?.machines.find(({ id }) => id === item.machineId);
         setSpaceError(null);
         setSpaceForm({ id: item.id, revision: item.revision, name: item.name, folder: item.root, ...(machine && { machine }) });
       }),
     manage: (id, invoker) =>
       fromNavigation(() => {
-        spaceActionInvoker.current = narrow && navigationButton.current ? navigationButton.current : invoker;
+        spaceActionInvoker.current = spaceActionReturnTarget(invoker);
         setMachinePicker({ id, request: createRequestId() });
       }),
     worktree: (item) =>

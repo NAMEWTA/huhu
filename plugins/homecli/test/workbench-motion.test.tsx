@@ -431,6 +431,37 @@ test("手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实�
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
 });
 
+test("窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮", async () => {
+  const media = Object.assign(new EventTarget(), { matches: true });
+  vi.stubGlobal("matchMedia", (query: string) => (query === "(width < 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  fake.desktop = true;
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+
+  const menuButton = 'button[aria-label="开发 的 Space 操作"]';
+  const cancelDelete = async (trigger: HTMLButtonElement) => {
+    await click(trigger);
+    const remove = [...document.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')].find((item) => item.textContent?.trim() === "删除 Space 配置…")!;
+    await click(remove);
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
+    expect(dialog()?.dataset.testid).toBe("space-delete-dialog");
+    await dismiss("escape");
+    expect(dialog()).toBeNull();
+  };
+
+  const navigation = button("会话导航");
+  await click(navigation);
+  await cancelDelete(dialog().querySelector<HTMLButtonElement>(menuButton)!);
+  expect(document.activeElement).toBe(navigation);
+
+  const heading = outer.querySelector<HTMLButtonElement>(`.homecli-space-heading ${menuButton}`)!;
+  await cancelDelete(heading);
+  expect(document.activeElement).toBe(heading);
+});
+
 test("Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板", async () => {
   fake.desktop = true;
   fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
