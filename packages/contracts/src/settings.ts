@@ -4,6 +4,9 @@ import { z } from "zod";
 export const THEME_IDS = ["claude", "apple", "notion", "vercel"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 export const DEFAULT_THEME: ThemeId = "claude";
+export const APPEARANCE_DENSITIES = ["default", "compact", "touch"] as const;
+export type AppearanceDensity = (typeof APPEARANCE_DENSITIES)[number];
+export const DEFAULT_DENSITY: AppearanceDensity = "default";
 
 export const MAIL_PANE_WIDTHS = {
   accountWidth: { min: 220, max: 440, default: 260 },
@@ -18,11 +21,11 @@ export const SettingsSchema = z.object({
       theme: z.enum(THEME_IDS).catch(DEFAULT_THEME),
       mode: z.enum(["light", "dark", "system"]).catch("system"),
       fontSize: z.number().int().min(12).max(18).catch(14),
-      density: z.enum(["comfortable", "compact"]).catch("comfortable"),
+      density: z.enum(APPEARANCE_DENSITIES).catch(DEFAULT_DENSITY),
       motion: z.enum(["system", "standard", "reduced"]).catch("system"),
       navWidth: z.number().int().min(176).max(300).catch(220),
     })
-    .catch({ theme: DEFAULT_THEME, mode: "system", fontSize: 14, density: "comfortable", motion: "system", navWidth: 220 }),
+    .catch({ theme: DEFAULT_THEME, mode: "system", fontSize: 14, density: DEFAULT_DENSITY, motion: "system", navWidth: 220 }),
   editor: z
     .object({
       fontSize: z.number().int().min(14).max(20).catch(16),

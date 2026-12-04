@@ -1,4 +1,4 @@
-import { Badge, Banner, Button, Dialog, IconButton } from "@huhu/ui";
+import { Badge, Banner, Button, Dialog, IconButton, SettingsGroup, SettingsRow } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Pause, Play } from "lucide-react";
 import { useRef, useState } from "react";
@@ -91,9 +91,10 @@ export function AutomaticRunControl({ compact = false }: { compact?: boolean }) 
 
 export function AutomaticRunSettings() {
   return (
-    <section className="hu-settings-section hu-card">
-      <h2>自动运行</h2>
-      <AutomaticRunControl />
-    </section>
+    <SettingsGroup title="计划运行">
+      <SettingsRow title="自动运行">
+        <AutomaticRunControl />
+      </SettingsRow>
+    </SettingsGroup>
   );
 }

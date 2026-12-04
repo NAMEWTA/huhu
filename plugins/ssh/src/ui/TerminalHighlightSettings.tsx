@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button, Dialog, SortableControls, SortableList, SwipeActionRow, validTerminalPattern } from "@huhu/ui";
+import { SettingsRow, Button, Dialog, SortableControls, SortableList, SwipeActionRow, validTerminalPattern } from "@huhu/ui";
 import { maxHighlightRules, type DevicePreferences } from "./device-preferences.js";
 
 type Rules = DevicePreferences["terminalHighlightRules"];
@@ -62,19 +62,16 @@ export function TerminalHighlightSettings({ label, rules, change }: { label: str
             >
               <fieldset className="hu-stack" disabled={exit?.row.id === rule.id}>
                 <legend>规则 {index + 1}</legend>
-                <label className="hu-setting-row">
-                  启用
+                <SettingsRow label title="启用">
                   <input type="checkbox" checked={rule.enabled} onChange={(event) => patch(rule.id, { enabled: event.currentTarget.checked })} />
-                </label>
-                <label className="hu-setting-row">
-                  匹配方式
+                </SettingsRow>
+                <SettingsRow label title="匹配方式">
                   <select value={rule.mode} onChange={(event) => patch(rule.id, { mode: event.currentTarget.value === "regex" ? "regex" : "literal" })}>
                     <option value="literal">字面文本</option>
                     <option value="regex">正则表达式</option>
                   </select>
-                </label>
-                <label className="hu-setting-row">
-                  规则内容
+                </SettingsRow>
+                <SettingsRow label title="规则内容">
                   <textarea
                     required
                     rows={2}
@@ -84,7 +81,7 @@ export function TerminalHighlightSettings({ label, rules, change }: { label: str
                     aria-describedby={error ? errorId : undefined}
                     onChange={(event) => patch(rule.id, { pattern: event.currentTarget.value })}
                   />
-                </label>
+                </SettingsRow>
                 {error && <p id={errorId}>请输入有效的匹配内容。</p>}
                 <SortableControls controls={controls} label={name} />
               </fieldset>

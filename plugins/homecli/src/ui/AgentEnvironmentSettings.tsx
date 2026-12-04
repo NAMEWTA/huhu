@@ -1,4 +1,4 @@
-import { Button, Dialog, SwipeActionRow } from "@huhu/ui";
+import { Button, Dialog, SettingsGroup, SettingsRow, SwipeActionRow } from "@huhu/ui";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -59,13 +59,15 @@ export function AgentEnvironmentSettings() {
     }
   }
   return (
-    <section className="hu-settings-section hu-card" data-testid="homecli-environment-settings">
-      <div className="row">
-        <h2 className="hu-flex-fill">启动环境</h2>
+    <SettingsGroup
+      title="启动环境"
+      data-testid="homecli-environment-settings"
+      actions={
         <Button icon={Plus} disabled={!list.data?.localAvailable} onClick={() => setEditing("new")}>
           新建启动环境
         </Button>
-      </div>
+      }
+    >
       {list.isError ? <p role="alert">{list.error.message}</p> : null}
       {list.data && !list.data.localAvailable ? <p className="hu-hint-text">当前 Vault 的本机凭据保护不可用。</p> : null}
       {rows.map((profile) => (
@@ -80,22 +82,25 @@ export function AgentEnvironmentSettings() {
             setDeleting(profile);
           }}
         >
-          <div className="hu-setting-row">
-            <div>
-              <strong>{profile.name}</strong>
-              <p>{providers.find(({ id }) => id === profile.provider)?.label ?? profile.provider}</p>
-              {profile.protectedNames.map((name) => (
-                <p key={name}>
-                  {name} · {labels[profile.states[name] ?? "unconfigured"]}
-                </p>
-              ))}
-            </div>
+          <SettingsRow
+            title={profile.name}
+            description={
+              <>
+                <p>{providers.find(({ id }) => id === profile.provider)?.label ?? profile.provider}</p>
+                {profile.protectedNames.map((name) => (
+                  <p key={name}>
+                    {name} · {labels[profile.states[name] ?? "unconfigured"]}
+                  </p>
+                ))}
+              </>
+            }
+          >
             <div className="row">
               <Button onClick={() => setEditing(profile)} aria-label={`编辑启动环境 ${profile.name}`}>
                 编辑
               </Button>
             </div>
-          </div>
+          </SettingsRow>
         </SwipeActionRow>
       ))}
       {editing ? (
@@ -137,7 +142,7 @@ export function AgentEnvironmentSettings() {
           <p>删除此配置及其本机保护值。</p>
         </Dialog>
       ) : null}
-    </section>
+    </SettingsGroup>
   );
 }
 

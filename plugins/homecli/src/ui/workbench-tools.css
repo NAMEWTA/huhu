@@ -868,11 +868,6 @@
     inline-size: 100%;
     min-inline-size: 0;
   }
-  .homecli-settings > .hu-settings-section {
-    inline-size: 100%;
-    max-inline-size: none;
-    min-inline-size: 0;
-  }
   .homecli-machine-list {
     display: grid;
     padding: 0;

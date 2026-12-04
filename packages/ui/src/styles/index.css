@@ -22,6 +22,7 @@
 @import "./components/toggle.css" layer(components);
 @import "./components/mini-etc.css" layer(components);
 @import "./components/core.css" layer(components);
+@import "./components/settings.css" layer(components);
 @import "./components/view-etc.css" layer(components);
 @import "./components/overlays.css" layer(components);
 @import "./components/data.css" layer(components);
