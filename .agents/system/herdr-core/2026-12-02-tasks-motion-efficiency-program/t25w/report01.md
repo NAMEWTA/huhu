@@ -132,5 +132,5 @@ openModule(id, request?: { onOpen?(): void; origin?: NavigationOrigin; isCurrent
 
 ---
 ## Lead 阶段核验（2026-12-02 13:32）
-- 清单决定：`task01.md` 阶段实施验收通过（`786366ba`），待阶段一整合候选在 Linux 实机运行 E2E 与截图并排验收后再回填 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/01-shell.md`。
+- 清单决定：`task01.md` 阶段实施验收通过（`786366ba`），待阶段一整合候选在 Linux 实机运行 E2E 与截图并排验收后再回填 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/01-shell.md`。
 - 后续安排：已记录第 5 节指出的 4 处旧命令面板 E2E 断言调整清单，整合时统一更新；继续在同一终端 `t25w` 派发 `task02.md`（`mo02`）。

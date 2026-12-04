@@ -10,9 +10,9 @@
 ## 审查方法（只读，禁止修改任何代码或文件）
 按 `.agents/skills/dev-review/SKILL.md` 执行**规格符合性**与**项目规范**两轴审查，对照以下权威文档核查真实 diff 与调用方：
 1. 规格与任务票：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 01、03、04、05、06、07、08、09、13、15 及一致性与验收）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/01-shell.md`、`02-inbox-navigation.md`、`03-inbox-actions.md`
-   - `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md`（重点 B1、B2、B5、Q3、Q4）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 01、03、04、05、06、07、08、09、13、15 及一致性与验收）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/01-shell.md`、`02-inbox-navigation.md`、`03-inbox-actions.md`
+   - `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md`（重点 B1、B2、B5、Q3、Q4）
 2. 项目规范：`AGENTS.md`、`.agents/dev/notes/context/design-system.md`。
 3. 重点排查：
    - **mo01（03/04/06/08）**：`CrossfadeSwitch` 双层 200ms 交叉渐变与 `zoom` 图标中心展开（含离场 `inert`、快速连续切换、Notes 保留挂载、偏好中途翻转）；`SlideDrawer` 原生 dialog、同屏互斥、焦点恢复；顶栏展开搜索（IME、LatestOnly 竞态、旧 Vault 响应丢弃、不遮挡原生窗控、编辑器 Mod+K 保护）；

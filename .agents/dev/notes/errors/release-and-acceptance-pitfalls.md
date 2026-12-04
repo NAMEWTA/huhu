@@ -1,6 +1,6 @@
 # 候选验收与发布的重复陷阱
 
-核对：2026-11-29，main `b423453d`。来源为 issue-inventory 的 11 轮全量候选与 0.0.3-rc.1 发布中实际发生的失败。发布步骤本身见 [GitHub runbook](../../deploy/github/runbook.md)。
+核对：2026-11-29，main `b423453d`；2026-12-04 按阶段三最终候选（`d16f1475`，合入 `6178646a`）补充后三行。来源为 issue-inventory 的 11 轮全量候选与 0.0.3-rc.1 发布中实际发生的失败。发布步骤本身见 [GitHub runbook](../../deploy/github/runbook.md)。
 
 | 现象 | 原因 | 做法 |
 | --- | --- | --- |
@@ -14,3 +14,6 @@
 | 标签工作流的 Linux CLI 冒烟失败 `CAPABILITY_NOT_EXPOSED` | `scripts/smoke-cli.sh` 调用未开放的 `vault.info` | 已在 `scripts/smoke-cli.sh` 中先往临时 Vault 的 `.huhu/gateway/tool-access.json` 开放 `vault.info` 再调用；写新冒烟脚本同样要显式开放所需能力 |
 | `gh release create` 上传大文件报 HTTP 408 | 上传连接空闲超时 | 用 API 确认附件是否已存在，再逐个补传；公开前用 Release API 核对每个附件的 `uploaded`、大小和 `digest` |
 | Codex worker 无法建 worktree、装依赖或写记录 | 以 `-s workspace-write` 沙箱启动时 `.git` 和 `.agents` 是只读挂载，pnpm 打不开 store 锁 | 按 `system-herdr-core` 默认带 `--no-daemon --dangerously-bypass-approvals-and-sandbox` 启动（用户 2026-11-30 确认）；若受环境限制仍用沙箱，则由 Lead 负责建 worktree、跑候选与写 `.agents` 记录 |
+| 打包版 Linux 冒烟「25 秒内 Engine 没有启动」，开发版 E2E 全绿 | Engine 新引用的工作区包（`@huhu/ui/git-history`）在 `electron.vite.config.ts` 中仍被当作外部依赖，安装包里没有它 | Engine 新增对工作区包的引用时，同步把包名加入 `externalizeDeps.exclude`（`6e55a899`）；改了依赖关系的候选，至少跑一次 `smoke-linux` |
+| 只改了验收用例，旧安装包上所有打包验收都失败 | 打包版内嵌构建提交，`confirmCandidate` 要求它等于 `HUHU_CANDIDATE_GIT_SHA`，脚本又要求等于 HEAD | 用例修好并提交后重新 build、dist，再跑全部打包验收；完整套件可以保留在产品代码相同的上一个提交上，报告写明差异只在用例 |
+| 全量跑完后多出几个 `hc-serve-*`/`hc-hold-*` 单元 | Playwright worker 关闭超时，失败用例的夹具清理没有执行，私有 Core 留了下来 | 全量结束后比对单元数，按环境变量（`HUHU_VAULT` 在 `/tmp/huhu-e2e-*` 或 `/tmp/huhu-auto-*`）确认是本任务留下的，再按单元名和 PID 停止；默认 Core 不动 |

@@ -5,7 +5,7 @@
 - `tests/e2e/visual-stage1.spec.ts` 可能有多名 worker 同时改不同状态块：每次编辑前重读文件，只改自己状态的块，用精确字符串替换。
 - **可写范围**：plugins/tasks 的新建表单、提醒、月历、分类树（TasksNav/FolderGlyph 及样式）、plugins/ledger 导入弹窗的文件选择控件、visual-stage1.spec.ts 中 tasks-* 夹具/采集与 tasks-new-*、tasks-calendar、tasks-reminder、tasks-empty、motion-ledger-import 状态块，以及对应单测。
 1. **tasks-new-agent（P0）**：原型首屏可见「Agent 执行目标」及已选值。收紧表单节奏使其与原型一致（字段间距、标签输入高度、正文初始高度），并在采集中把执行目标滚入可见区（表单本身可滚动是规格允许的）；终态须能看见已选 Space／CLI。
-2. **分类树彩色图标（b1/b2 多条 P1）**：产品已支持文件夹外观（FolderGlyph icon/color）。在视觉夹具里按原型 `.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/model.js` 的文件夹外观设置同等图标与颜色（用产品现有外观集合中最接近的值，报告列出映射）；若 FolderGlyph 渲染与原型样式（彩色填充图标）不同，按原型修。
+2. **分类树彩色图标（b1/b2 多条 P1）**：产品已支持文件夹外观（FolderGlyph icon/color）。在视觉夹具里按原型 `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/model.js` 的文件夹外观设置同等图标与颜色（用产品现有外观集合中最接近的值，报告列出映射）；若 FolderGlyph 渲染与原型样式（彩色填充图标）不同，按原型修。
 3. **tasks-empty / tasks-rails**：选中分类行不常显行操作组，仅悬停或键盘聚焦时出现（保证键盘可达）。
 4. **tasks-calendar**：快速添加与月历间多出的日期提示行，按原型移除或并入（保留「快速添加带入所选日」语义，可用 placeholder 或现有胶囊表达）。
 5. **tasks-reminder**：日期输入焦点描边与原型一致；提交按钮为实色主按钮（若因未改动禁用，采集时填好值使其为可用态，或说明）。

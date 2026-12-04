@@ -4,11 +4,11 @@
 - **工作目录**：`/home/wta/projects/huhu-program-work`（分支 `feat/tasks-motion-efficiency`，HEAD `dd60c31b29e9d275a887703e76d57061d099ea6b` = 阶段一候选 4 = 效率 Change 正式基线）。另有四个 worker 在同一目录做 ef03–ef19，Lead 在 `.agents/dev/changes/` 写证据。**不要** git commit/stash/reset/checkout/clean，不改别人领域的文件。
 
 ## 背景
-- 批次决定 B7（`/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md#b7`）：不变量登记表新增两项，由 ef20 出证据：
+- 批次决定 B7（`/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md#b7`）：不变量登记表新增两项，由 ef20 出证据：
   - **T2**：同一 Vault 中 A→B 与 B→A 并发至多一个提交，任何时刻依赖图无环、无孤儿边（来源 tasks-nexttodo spec S3/S7）；
   - **T3**：一份执行输入在前置重开、`startAt` 未到或配置失效时不会首发；同一 `dispatchId` 至多投递一次（来源 tasks-nexttodo S5、ef T1）。
 - 现有证明工具：`.agents/skills/dev-formal-verify-huhu-domains/`（`check.mjs` 已在新基线通过：647 项能力归属、9,792 次时间槽、65 条发生转移、520 次前缀差分、4 个故障变体被拒）。方法见 `.agents/skills/dev-formal-verify/SKILL.md`。
-- 登记表：`/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-01-whole-project-efficiency/invariants.md`（本票你是 T2/T3 两行及其证明段落的唯一写者）；票据 `/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-01-whole-project-efficiency/tasks/20-proof-closure.md`，验收报告 `evidences/20-proof-closure.md`（Lead 写）。
+- 登记表：`/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/invariants.md`（本票你是 T2/T3 两行及其证明段落的唯一写者）；票据 `/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/tasks/20-proof-closure.md`，验收报告 `evidences/20-proof-closure.md`（Lead 写）。
 - 实现位置：`plugins/tasks/src/engine/`（依赖、文件夹、批量、派发准入、回执）、`plugins/automations/src/engine/`（任务扫描、发生、受理）、`packages/vault`（操作日志/锁/事务）。相关测试在 `plugins/tasks/test/`、`plugins/automations/test/`。
 
 ## 要求

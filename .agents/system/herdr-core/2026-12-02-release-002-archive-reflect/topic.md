@@ -18,7 +18,7 @@
    - 仓库仅存在主检出 `main`，无额外 worktree、未合并分支或 stash。
    - 提交效率 Change 已完成切片为 `d210277e`，执行 `scripts/sync-version.mjs` 将版本从 `0.0.1` 递增至 `0.0.2`（34 文件，提交 `ff0d8ec3`），快进推送至 `origin/main`，未创建 `v0.0.2` 标签。
 2. **变更归档与修链**（Lead 执行）：
-   - 将 6 项已完成 Change 迁入 `.agents/dev/archive/changes/implemented/`：`feature_2026-11-29-issue-18-knowledge-memory`、`feature_2026-11-30-issue-19-homecli`、`feature_2026-11-30-issue-20-ssh-workbench`、`bug-fix_2026-11-30-workbench-ux-repair`、`bug-fix_2026-12-01-v001-ux-repair`、`feature_2026-11-30-program-workbench-wave`；保留进行中的 `.agents/dev/changes/2026-12-01-whole-project-efficiency/`。
+   - 将 6 项已完成 Change 迁入 `.agents/dev/archive/changes/implemented/`：`feature_2026-11-29-issue-18-knowledge-memory`、`feature_2026-11-30-issue-19-homecli`、`feature_2026-11-30-issue-20-ssh-workbench`、`bug-fix_2026-11-30-workbench-ux-repair`、`bug-fix_2026-12-01-v001-ux-repair`、`feature_2026-11-30-program-workbench-wave`；保留进行中的 `.agents/dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/`。
    - 重写 206 个 Markdown 文件的相对路径，重新生成 `THIRD_PARTY_NOTICES.md`，保留所有固定提交 GitHub URL 不动，断链核验零新增断链。
 3. **会话反思与长期知识沉淀**（Lead 执行）：
    - 复盘 2026-11-30 至 12-02 的 16 个 Claude Code 会话、27 个 Huhu Codex 会话、13 个 Huhu Pi 会话及 2 个 Antigravity 主会话（`eb1258bb`、`cf2005e3`），形成归档复盘 [process_2026-12-02-session-reflection/evidence.md](../../../dev/archive/changes/implemented/process_2026-12-02-session-reflection/evidence.md)。

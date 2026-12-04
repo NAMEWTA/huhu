@@ -99,5 +99,5 @@
 
 ---
 ## Lead 阶段核验（2026-12-02 14:35）
-- 清单决定：`task03.md` 阶段实施验收通过（`e0602f56`，16 个单测文件 322 通过、6 个单包 typecheck 退出 0、上游 11 项 board fixture 全过），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/03-task-dependencies.md`。
+- 清单决定：`task03.md` 阶段实施验收通过（`e0602f56`，16 个单测文件 322 通过、6 个单包 typecheck 退出 0、上游 11 项 board fixture 全过），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/03-task-dependencies.md`。
 - 后续安排：`nx01`–`nx03` 后端基础全部就绪；继续在同一终端 `t25v` 派发 `task04.md`（`nx07` 派发准入与发送前复核 + `nx06` 后端分类复制/跨边删除/批量写能力）。

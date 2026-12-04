@@ -5,7 +5,7 @@
 - 派发单与回执 — `t261/task05.md`、`t261/report05.md`
 - 审查范围 — `.agents/dev/worktree/wave-tasks` 的 `cee8bc12d8c6c66047e38e834cc1d822bcb6cefe..c33f644190aaea38faf884a3c8ed920a708b4238`，含 `e7bd9199` 与 `c33f6441`。代码行号取自目标提交，标记为依赖源码的行号取自该工作区的固定版本依赖。
 - 执行结果 — `done`。发现 **4 项 P1、6 项 P2**，未发现 P0。建议先修复关系写入和 Worker 生命周期问题，再进入候选验收。
-- 审查依据 — S3/S4/S7、动效一致性、批次 B8 和已确认的 v2。重算九个原型文件，指纹与 v2 的 `022fdffd2baf0d07a1817063aa99077914c6a9d1db04e93ef019894ea4886c02` 一致。派发单中的 `05-folder-graph.md` 在固定提交和主检出均缺失，使用同一 Change 的 05 原票与同名验收记录。现有验收记录仍标为「未验证」。[规格](../../../../dev/changes/2026-12-02-tasks-nexttodo/spec.md) · [设计](../../../../dev/changes/2026-12-02-tasks-nexttodo/design.md) · [批次 B8](../../../../dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md#b8) · [原型确认](../../../../dev/changes/2026-12-02-tasks-nexttodo/prototype-review.md) · [原票](../../../../dev/changes/2026-12-02-tasks-nexttodo/tasks/05-relations-view.md) · [同名验收记录](../../../../dev/changes/2026-12-02-tasks-nexttodo/evidences/05-relations-view.md)
+- 审查依据 — S3/S4/S7、动效一致性、批次 B8 和已确认的 v2。重算九个原型文件，指纹与 v2 的 `022fdffd2baf0d07a1817063aa99077914c6a9d1db04e93ef019894ea4886c02` 一致。派发单中的 `05-folder-graph.md` 在固定提交和主检出均缺失，使用同一 Change 的 05 原票与同名验收记录。现有验收记录仍标为「未验证」。[规格](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md) · [设计](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/design.md) · [批次 B8](../../../../dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md#b8) · [原型确认](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype-review.md) · [原票](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/05-relations-view.md) · [同名验收记录](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/05-relations-view.md)
 
 ## 规格轴 · 必须修复
 
@@ -27,7 +27,7 @@
 
 9. **P2 · S4 / 03 · 列表切图时页头与分段控件被替换，宽态关详情时焦点也丢失图节点锚点。** 页头与分段控件一起位于按视图切换的 `PageShell` 内。按键切换视图后，旧分段控件立即 inert，新控件没有接收原焦点的路径。宽态由图节点打开详情再关闭时，返焦逻辑虽然能找到带任务 ID 的图按钮，却只查它内部的 `task-open`，最后回到页标题。应保持标题和视图切换控件为稳定节点，并让图节点成为同任务详情的合法返焦目标。见 `plugins/tasks/src/ui/TaskPages.tsx:55`、`:65`，`plugins/tasks/src/ui/TasksModule.tsx:192`、`:331`、`:357`、`:426`，`plugins/tasks/src/ui/TaskGraphView.tsx:418`。
 
-10. **P2 · 动效一致性 · 图内平移无减少动效路径，删边确认直接卸载跳过共享离场。** 选中视野外节点触发固定 300ms 自动平移，未使用工作台的动效偏好。节点和边高亮也有固定过渡。删边弹窗只在 `unlinking` 有值时挂载，取消、确认成功或失败都直接卸载，跳过共享 Dialog 的退出与状态收尾。应采用动效偏好控制自动平移和样式过渡，让普通确认关闭经共享的受控离场。见 `plugins/tasks/src/ui/TaskGraphView.tsx:107`、`:162`、`:292`，`plugins/tasks/src/ui/task-graph.css:70`，`packages/ui/src/components/Dialog.tsx:94`、`:125`、`:130`。[工作台动效规格](../../../../dev/changes/2026-12-02-workbench-interaction-motion/spec.md)
+10. **P2 · 动效一致性 · 图内平移无减少动效路径，删边确认直接卸载跳过共享离场。** 选中视野外节点触发固定 300ms 自动平移，未使用工作台的动效偏好。节点和边高亮也有固定过渡。删边弹窗只在 `unlinking` 有值时挂载，取消、确认成功或失败都直接卸载，跳过共享 Dialog 的退出与状态收尾。应采用动效偏好控制自动平移和样式过渡，让普通确认关闭经共享的受控离场。见 `plugins/tasks/src/ui/TaskGraphView.tsx:107`、`:162`、`:292`，`plugins/tasks/src/ui/task-graph.css:70`，`packages/ui/src/components/Dialog.tsx:94`、`:125`、`:130`。[工作台动效规格](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md)
 
 ## 项目规范轴 · 已核对与规则违反
 

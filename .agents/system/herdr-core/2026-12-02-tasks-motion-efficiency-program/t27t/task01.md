@@ -2,7 +2,7 @@
 
 - **终端**：`t27t`；**报告**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t27t/report01.md`（只写执行状态与结论指针）；**结论文件**：`/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/reviews/b3.md`。
 - **只读任务**：不改代码、不跑命令以外的构建或测试；不派发其他 agent。
-- **输入**：`/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/batches/b3.txt` 列出的每张 `*.pair.jpg`（左：已确认原型 v2；右：Linux Electron 实机，同一状态）。状态定义见 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/states.md`；原型确认范围见 `.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype-review.md` 与 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype-review.md`。
+- **输入**：`/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/batches/b3.txt` 列出的每张 `*.pair.jpg`（左：已确认原型 v2；右：Linux Electron 实机，同一状态）。状态定义见 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/states.md`；原型确认范围见 `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype-review.md` 与 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype-review.md`。
 
 ## 判定方法
 逐张打开图片，对照左原型判断右侧实机是否按原型落位。只判可见画面，不判交互。

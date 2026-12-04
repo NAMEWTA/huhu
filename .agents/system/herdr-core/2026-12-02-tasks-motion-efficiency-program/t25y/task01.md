@@ -10,8 +10,8 @@
 ## 审查方法（只读，禁止修改任何代码或文件）
 按 `.agents/skills/dev-review/SKILL.md` 执行**规格符合性**与**项目规范**两轴审查，对照以下权威文档核查真实 diff 与调用方：
 1. 规格与任务票：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 02、11、12、14、16 及一致性与验收）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/05-home.md`、`07-mail.md`、`04-photo.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 02、11、12、14、16 及一致性与验收）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/05-home.md`、`07-mail.md`、`04-photo.md`
 2. 项目规范：`AGENTS.md`（不做兼容、Electron/Web 宿主分离、CSS 规范与主题 token）、`.agents/dev/notes/context/design-system.md`。
 3. 重点排查：
    - **mo05（12/14）**：`SortableList`/`useSortable` 的 280ms 长按、提前滑动取消、Esc/`pointercancel`/`lostpointercapture`、多指保护、FLIP/reduced-motion、Dashboard 宽窄单列衔接与草稿取消/重试；翻卡正反面焦点/inert/读屏与插件不可用兜底；

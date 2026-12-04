@@ -413,7 +413,7 @@ const inboxPane = (page: Page) => page.getByTestId("inbox-pane");
 const inboxRecord = (page: Page, name = coastTitle) => inboxPane(page).getByRole("tabpanel").getByTestId("capture-item").filter({ hasText: name });
 const seedCoast: Setup = {
   seed(vault) {
-    const assets = path.resolve(import.meta.dirname, "../../.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype/assets");
+    const assets = path.resolve(import.meta.dirname, "../../.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/assets");
     copyFileSync(path.join(assets, "jungle-coast.jpg"), path.join(vault, imageName));
     copyFileSync(path.join(assets, "watery-view.jpg"), path.join(vault, "隔水望岸.jpg"));
     copyFileSync(path.join(assets, "view-from-the-sky.jpg"), path.join(vault, "高处的水湾.jpg"));

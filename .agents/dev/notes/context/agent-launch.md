@@ -1,6 +1,6 @@
 # Agent 与 homecli
 
-2026-12-02 按 main `ff0d8ec3` 核对（#19 与 v0.0.1 P04 已取代原 `plugins/agent-cli/` 与随包 HC 实现，归档见 [#19](../../archive/changes/implemented/feature_2026-11-30-issue-19-homecli/evidence.md) · [P04](../../archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P04-homecli-derived-spaces-live-terminal.md)）。
+2026-12-04 按 main `6178646a` 补核 Space、工作树与会话部分（阶段三 [持久 Space](../../archive/changes/implemented/feature_2026-12-03-homecli-persistent-spaces/evidence.md)）；其余条目仍为 2026-12-02 按 main `ff0d8ec3` 核对（#19 与 v0.0.1 P04 已取代原 `plugins/agent-cli/` 与随包 HC 实现，归档见 [#19](../../archive/changes/implemented/feature_2026-11-30-issue-19-homecli/evidence.md) · [P04](../../archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P04-homecli-derived-spaces-live-terminal.md)）。
 
 ## 运行时与边界
 
@@ -15,6 +15,15 @@
 - **Space 作用域原生历史**：右侧 Orca 风格「会话历史」栏随当前 Space 自动切换，只读解析 `pi`、`codex`、`claude`、`agy` 四个 provider 并支持点击恢复启动；AGY 优先读取 `transcript_full.jsonl` 并在回退紧凑日志时标注降级。Core 会话与原生历史各自保持独立身份，恢复/分支前重新核验原生文件、资料目录与 cwd。 [原生历史扫描](../../../../plugins/homecli/src/engine/history/scanner.ts) · [目标历史栏](../../../../plugins/homecli/src/ui/TargetHistory.tsx) · [布局包](../../../../plugins/homecli/src/engine/workspace-package.ts)
 - **受保护环境**：普通环境进入 Core 启动参数；受保护值由 homecli 或 Automations 各自管理，经审批走本机受保护启动通道，不进入预览或布局快照。 [交互环境](../../../../plugins/homecli/src/engine/interactive-environment.ts) · [受保护启动](../../../../plugins/homecli/src/engine/protected-launch.ts)
 
+## 持久 Space、工作树与会话（2026-12-04 起）
+
+- **Space 绑定机器并长期保存**：记录为 `format: 3`，按机器、绝对目录保存，带稳定识别色位 `colorSlot`（重名、隐藏、断线、重开都不变）。删除只删配置，不动目录。 [Space 存储](../../../../plugins/homecli/src/engine/spaces.ts) · [目录匹配](../../../../plugins/homecli/src/engine/workbench-spaces.ts)
+- **一个 Git 项目收纳全部工作树**：在目标机上用 `git rev-parse --git-common-dir` 识别项目，按规范检出根区分工作树。文件标题栏的分支图标进入既有的 worktree 工具。 [项目与检出](../../../../plugins/homecli/src/engine/project-worktrees.ts) · [worktree 工具](../../../../plugins/homecli/src/engine/workspace-worktrees.ts)
+- **外部 HC 会话的归属**：命令行直接 `hc run` 的进程按同机最深目录匹配到 Space 和检出，匹配不到的进入该机的「未归类」。用户可以保存整个目录，也可以只归入单个进程；归入不改变终止权限。 [外部归属](../../../../plugins/homecli/src/engine/external-session-ownership.ts) · [会话集合](../../../../plugins/homecli/src/engine/workbench-agents.ts)
+- **收起、中断与终止分开**：窗格「×」只收起视图（受控 Task 也不弹确认），终止走「终止进程」确认框。输入沿用单写者租约：等待中的观察者在控制者离开后先接管；只有任务实际持有输入权时，才拒绝结束会话。 [终端桥](../../../../plugins/homecli/src/engine/terminal-bridge.ts) · [会话操作](../../../../plugins/homecli/src/engine/sessions.ts) · [关闭确认](../../../../plugins/homecli/src/ui/WorkspaceCloseDialog.tsx)
+- **断线与「检测与更新」**：离线时保留最后一屏并撤销旧输入；重连按机器、Core 和进程代次核对。Space 菜单和机器行共用一次针对所选机器的检测，结果分最新、超前和更新三种。 [机器管理](../../../../plugins/homecli/src/engine/hc-machines.ts) · [检测与更新](../../../../plugins/homecli/src/engine/hc-machine-updates.ts)
+- **共享文件树与提交图谱**：笔记、Home CLI、SSH 和变更树共用 `@huhu/ui` 的文件树与图标。树是虚拟滚动的，E2E 定位视口外的行需要先滚动。Home CLI 变更和 Vault 同步预览共用 `CommitGraph`；Vault 同步仍留在「版本管理 → 同步」。 [文件树](../../../../packages/ui/src/components/FileTree.tsx) · [提交图谱](../../../../packages/ui/src/components/CommitGraph.tsx)
+
 ## 验证边界
 
-Linux 候选已验证双隔离 HC、宿主全局 Core 不误关、派生 Space 持久布局、实时 PTY 附着/断线重连、10 MiB 终端吞吐（p95 31.9 ms）与原生历史恢复。三平台安装包、真实远程 HC 机器、真实 OpenSSH 登录与多 pane 正式跨版性能基线留待用户自测。任务派遣和回执见 [任务与自动化](tasks-and-automations.md)。
+Linux 候选已验证双隔离 HC、宿主全局 Core 不误关、派生 Space 持久布局、实时 PTY 附着/断线重连、10 MiB 终端吞吐（p95 31.9 ms）与原生历史恢复。三平台安装包、真实远程 HC 机器、真实 OpenSSH 登录与多 pane 正式跨版性能基线留待用户自测。阶段三另在两台隔离 HC 上验证了 A1–A18；真实独立服务器、HC 官方发行升级与系统强制颜色截图未验证。任务派遣和回执见 [任务与自动化](tasks-and-automations.md)。

@@ -2,7 +2,7 @@
 
 - 状态 **复审完成，候选仍存缺口**。12 项清单中 9 项已闭环、3 项仍存缺口。另在已闭环的冲突错误路径旁发现迟到成功回执问题。合计发现 4 项 P2，未发现新的 P0 或 P1。建议修复这 4 项后复审。
 - 基线 `825cd5eb9d08b047e283057e827a021991746632`，目标 `8367b52c90939b8d0ca62ceb7b672c4616602ea9`。直接父链为 `825cd5eb → 874ccde9 → 8367b52c`，共 46 个差异文件。代码、规格和行号均取自固定 Git 对象，以下行号默认为目标提交。
-- 契约来自目标树中的工作台动效规格 01、03、05、07、09、13、15 及一致性条款，08、10 票据和 v2 确认。前置发现及交付范围以派发引用的回执定位。[规格](../../../../dev/changes/2026-12-02-workbench-interaction-motion/spec.md) · [v2 确认](../../../../dev/changes/2026-12-02-workbench-interaction-motion/prototype-review.md) · [前置 mo08 审查](../t261/report03.md) · [mo10 外壳回执](../t264/report01.md) · [前置 mo10 审查](../t26b/report01.md) · [修复回执一](../t26c/report01.md) · [修复回执二](../t26c/report02.md)
+- 契约来自目标树中的工作台动效规格 01、03、05、07、09、13、15 及一致性条款，08、10 票据和 v2 确认。前置发现及交付范围以派发引用的回执定位。[规格](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md) · [v2 确认](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype-review.md) · [前置 mo08 审查](../t261/report03.md) · [mo10 外壳回执](../t264/report01.md) · [前置 mo10 审查](../t26b/report01.md) · [修复回执一](../t26c/report01.md) · [修复回执二](../t26c/report02.md)
 
 ## 规格轴 · 发现
 

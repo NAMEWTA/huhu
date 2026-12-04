@@ -6,15 +6,15 @@
 - **派发单**：`task01.md`（基于最新 `main@b355660a`，含全部 `@huhu/ui` 动效原语）
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25z/report01.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-motion-adopt`（分支 `feat/wave-motion-adopt`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/09-mail-automations-ledger-safe.md`
-- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/09-mail-automations-ledger-safe.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/09-mail-automations-ledger-safe.md`
+- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/09-mail-automations-ledger-safe.md`
 
 ## 强制前置步骤
 1. 先按 `.agents/skills/zh-modern-web-guidance/SKILL.md` 检查本票新增涉及的现代 Web 能力（尤其注意 Safe 锁库敏感快照清除与无障碍焦点），在 `report01.md` 末尾写 `### Modern Web Guidance`。
 2. 阅读权威规格、适用规则、任务票及 `@huhu/ui` 原语签名：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 `全工作台适用规则` 与 01/03/05/07/09/11/13/14/15）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/design.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/09-mail-automations-ledger-safe.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 `全工作台适用规则` 与 01/03/05/07/09/11/13/14/15）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/design.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/09-mail-automations-ledger-safe.md`
    - 阅读 `packages/ui/src/components/{CrossfadeSwitch,MasterDetailPane,SwipeCategoryBar,SwipeActionRow,SortableList,StepFlow,Dialog}.tsx` 的真实导出签名。
 
 ## 目标与要求

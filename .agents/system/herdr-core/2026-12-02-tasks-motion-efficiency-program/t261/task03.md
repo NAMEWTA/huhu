@@ -11,7 +11,7 @@
 
 ## 审查方法（完全只读，禁止修改任何文件）
 按 `.agents/skills/dev-review/SKILL.md` 执行**规格符合性**与**项目规范**两轴审查：
-1. 对照 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（全工作台适用规则）及 `tasks/08-notes.md`、`tasks/09-mail-automations-ledger-safe.md`。
+1. 对照 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（全工作台适用规则）及 `tasks/08-notes.md`、`tasks/09-mail-automations-ledger-safe.md`。
 2. 重点排查：
    - 是否**只调用 `@huhu/ui` 已交付原语**，有没有私自重复实现过渡/抽屉/手势，有没有删干净旧实现（不做兼容）；
    - **mo08**：编辑中切检查器分区是否保持编辑器选区与 IME、档案列表/记录页 `ArchiveBrowser` 进退焦点与列表删除防回弹、知识记忆/技能旧抽屉是否彻底删除、知识筛选居中表单是否只在应用生效、档案字段 `SortableList` 改名后重排/删除与 Esc 仅取消拖动不关弹窗；

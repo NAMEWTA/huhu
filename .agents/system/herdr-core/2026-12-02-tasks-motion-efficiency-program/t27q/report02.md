@@ -13,7 +13,7 @@ Pass 5 中打开「发布上线」右侧详情后再进入连线，「补充素�
 ## 修复
 
 - 进入连线时按当前画布和 ELK 图范围立即取景。关系重排或画布尺寸变化时更新取景，点选前置不主动重置平移。取景沿用 React Flow，缩放下限仍为 0.35，超过取景容量的图可继续平移。 [TaskGraphView.tsx](/home/wta/projects/huhu-program-work/plugins/tasks/src/ui/TaskGraphView.tsx:126)
-- 按原型将连线状态提示放在画布上方，使提示和节点各有空间，避免取景后提示覆盖节点。 [task-graph.css](/home/wta/projects/huhu-program-work/plugins/tasks/src/ui/task-graph.css:62) · [v2 连线原型](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/app.js:393)
+- 按原型将连线状态提示放在画布上方，使提示和节点各有空间，避免取景后提示覆盖节点。 [task-graph.css](/home/wta/projects/huhu-program-work/plugins/tasks/src/ui/task-graph.css:62) · [v2 连线原型](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/app.js:393)
 - 原 E2E 增加两个端点完整进入浏览器视口的断言，保留真实鼠标点击、写入回读、环路拒绝和 Esc 后详情仍在的断言。 [tasks-layout.spec.ts](/home/wta/projects/huhu-program-work/tests/e2e/workflows/tasks-layout.spec.ts:238)
 
 ## 验证

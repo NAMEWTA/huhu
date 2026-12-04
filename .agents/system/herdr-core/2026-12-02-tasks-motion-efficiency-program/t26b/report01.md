@@ -31,7 +31,7 @@
 
 - **T2。** 删除及恢复仍按图锁→分类树锁进入。清边步骤只从当前前置集合减边，并在提交时核对图版本。分类树最终移除还在发布前复核树版本和子树为空。比较范围未改动添加边的成环检查和 Git 候选图校验。见 `plugins/tasks/src/engine/task-deletion.ts:48`、`:336`、`:354`、`:386`，`plugins/tasks/src/engine/task-dependencies.ts:54`、`:89`，`plugins/tasks/src/engine/task-sync-validation.ts:7`、`:26`。
 - **T3。** 同一受理 ID 仍串行匹配请求摘要和原回执。两阶段预检回锁后重新读任务及占用，正式提交再次检查准入，`beforeCommit` 与回执独占创建处于同一同步发布路径。规则在受理探测中改期、停用或删除时，回调在发布前拒绝旧计划，旧已受理项保留原回执。领取、发送前复核和执行器的宿主最后校验仍在原路径。静态审查未见新增首发绕过、重复投递或图锁反向获取。见 `plugins/tasks/src/engine/dispatch.ts:723`、`:802`、`:1407`、`:1455`、`:1495`、`:1506`，`plugins/tasks/src/engine/dispatch-store.ts:398`，`packages/vault/src/write.ts:152`、`:289`，`plugins/automations/src/engine/task-scan-occurrences.ts:273`、`:479`。
-- **证明状态。** 以上结论限于本 diff 与已追踪调用链。T2/T3 的全域证明与故障变体仍按整合票重验。原派发预留落盘到拒绝回执持久化之间的中断仍待真实宿主取证，已有路径按原执行核实。 [证明闭合票](../../../../dev/changes/2026-12-01-whole-project-efficiency/tasks/20-proof-closure.md)
+- **证明状态。** 以上结论限于本 diff 与已追踪调用链。T2/T3 的全域证明与故障变体仍按整合票重验。原派发预留落盘到拒绝回执持久化之间的中断仍待真实宿主取证，已有路径按原执行核实。 [证明闭合票](../../../../dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/tasks/20-proof-closure.md)
 
 ## 二、mo09 修复
 
@@ -58,7 +58,7 @@
 
 ## 三、mo10 SSH、HomeCLI 与系统页
 
-依据固定树中的工作台规格 01/03/05/06/07/09/11/13/14/15、票据 10 和 v2 确认。票据的 `evidences/10-ssh-homecli-system.md:3` 在目标仍标「未验证」。实施回执另记录 7 组共 42 项定向单测及静态/单包检查通过，产品 E2E 尚未运行。外壳跨模块终端保活与旧通知 CSS 已由 Lead 派给 t26c，此处未计为发现。[规格](../../../../dev/changes/2026-12-02-workbench-interaction-motion/spec.md) · [票据](../../../../dev/changes/2026-12-02-workbench-interaction-motion/tasks/10-ssh-homecli-system.md) · [验收记录](../../../../dev/changes/2026-12-02-workbench-interaction-motion/evidences/10-ssh-homecli-system.md) · [v2 确认](../../../../dev/changes/2026-12-02-workbench-interaction-motion/prototype-review.md)
+依据固定树中的工作台规格 01/03/05/06/07/09/11/13/14/15、票据 10 和 v2 确认。票据的 `evidences/10-ssh-homecli-system.md:3` 在目标仍标「未验证」。实施回执另记录 7 组共 42 项定向单测及静态/单包检查通过，产品 E2E 尚未运行。外壳跨模块终端保活与旧通知 CSS 已由 Lead 派给 t26c，此处未计为发现。[规格](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md) · [票据](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/10-ssh-homecli-system.md) · [验收记录](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/10-ssh-homecli-system.md) · [v2 确认](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype-review.md)
 
 ### 规格轴 · P1
 

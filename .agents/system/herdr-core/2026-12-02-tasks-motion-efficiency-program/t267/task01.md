@@ -8,12 +8,12 @@
 
 ## 任务目标
 
-完整修复独立审查 `t261/report03.md` 中关于 `mo09`（`.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/09-mail-automations-ledger-safe.md`）的全部 **7 项缺陷（1 P1 + 6 P2）** 及 **1 项样式清理**，补齐针对性回归单测并更新对应 Playwright E2E spec（E2E 只写不跑），在 `feat/wave-motion-adopt` 上提交一个清晰、干净的修复提交。
+完整修复独立审查 `t261/report03.md` 中关于 `mo09`（`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/09-mail-automations-ledger-safe.md`）的全部 **7 项缺陷（1 P1 + 6 P2）** 及 **1 项样式清理**，补齐针对性回归单测并更新对应 Playwright E2E spec（E2E 只写不跑），在 `feat/wave-motion-adopt` 上提交一个清晰、干净的修复提交。
 
 ## 必读依据
 
 1. `.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t261/report03.md`（第 4–10 项及「项目规范轴」中 Safe 样式说明）
-2. `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md` 与 `tasks/09-mail-automations-ledger-safe.md`
+2. `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md` 与 `tasks/09-mail-automations-ledger-safe.md`
 3. `.agents/skills/zh-modern-web-guidance/SKILL.md`（涉及 HTML/CSS/客户端 TS，先按规范完成 search/retrieve，再确定实现）
 4. `AGENTS.md`（未发布阶段不做兼容，清理冗余代码与样式；单测逐文件通过共享锁串行运行；不跑 E2E/构建/全仓检查）
 

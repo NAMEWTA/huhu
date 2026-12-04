@@ -5,7 +5,7 @@
 ## 改动与依据
 
 1. **`tasks-new-agent`（P0）**。新建表单采用 8px 字段间距、32px 控件基准和更紧凑的标签输入。富文本框初始 78px，可纵向调整，执行目标接在正文之后。采集选择实际本机 Space 和 Codex，最小幅度滚到 CLI，断言执行目标标题、Space 和 CLI 完整入镜及选值正确。依据 `reviews-r2/b1.md:18`、Tasks v2 的 `prototype/actions.js:136–150` 和 `prototype/style.css:723–736`。实现见 `plugins/tasks/src/ui/tasks.css:162–225`、`plugins/tasks/src/ui/TaskEditor.tsx:387–395`、`tests/e2e/visual-stage1.spec.ts:291–324`。
-2. **分类树彩色图标**。采集通过已有分类创建能力写入外观，根分类和「待整理」使用默认外观。侧栏图标采用原型的 18px 尺寸、1.7 描边和 76% 色彩混合。原型 SVG 用 `fill="none"`，彩色来自描边，见 `prototype/icons.js:41,67`、`prototype/style.css:275–278`。夹具依据 `.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/model.js:36–42`，产品预设见 `plugins/tasks/src/shared/folder-look.ts:4–36`。实现见 `tests/e2e/visual-stage1.spec.ts:130–142`、`plugins/tasks/src/ui/TasksNav.tsx:121`、`plugins/tasks/src/ui/tasks.css:668–678`。审查依据见 `reviews-r2/b1.md:7–10,13,15` 与 `reviews-r2/b2.md:7,10`。
+2. **分类树彩色图标**。采集通过已有分类创建能力写入外观，根分类和「待整理」使用默认外观。侧栏图标采用原型的 18px 尺寸、1.7 描边和 76% 色彩混合。原型 SVG 用 `fill="none"`，彩色来自描边，见 `prototype/icons.js:41,67`、`prototype/style.css:275–278`。夹具依据 `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/model.js:36–42`，产品预设见 `plugins/tasks/src/shared/folder-look.ts:4–36`。实现见 `tests/e2e/visual-stage1.spec.ts:130–142`、`plugins/tasks/src/ui/TasksNav.tsx:121`、`plugins/tasks/src/ui/tasks.css:668–678`。审查依据见 `reviews-r2/b1.md:7–10,13,15` 与 `reviews-r2/b2.md:7,10`。
 
    | 分类 | 原型外观 | 产品预设 |
    | --- | --- | --- |
@@ -17,9 +17,9 @@
    | 灵感 | Lightbulb / amber | `lightbulb` / `amber` |
 
 3. **`tasks-empty`、`tasks-rails`**。桌面行操作在指针悬停、键盘可见焦点或排序拾起时显示。按钮保留在 Tab 顺序内，无悬停能力的设备可直接点击。为 `tasks-folder-more` 定义 24px 目标按钮样式。两张采集均将指针移到分类外，并要求选中行的操作组透明。依据 `reviews-r2/b1.md:9`、`reviews-r2/b2.md:10`。实现见 `plugins/tasks/src/ui/TasksNav.tsx:124–129`、`plugins/tasks/src/ui/tasks.css:642–664`、`tests/e2e/visual-stage1.spec.ts:217–224,363–369`。
-4. **`tasks-calendar`**。选中日并入快速添加输入框 placeholder，读屏说明关联输入框，创建请求继续带该日 `due`。依据 `reviews-r2/b1.md:13` 和 `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md:41,44`。实现见 `plugins/tasks/src/ui/TaskQuickAdd.tsx:119–164`、`tests/e2e/visual-stage1.spec.ts:258–262`。回归断言核对输入提示、可访问说明和实际写入，见 `plugins/tasks/test/tasks-module.test.tsx:921–934`。
+4. **`tasks-calendar`**。选中日并入快速添加输入框 placeholder，读屏说明关联输入框，创建请求继续带该日 `due`。依据 `reviews-r2/b1.md:13` 和 `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md:41,44`。实现见 `plugins/tasks/src/ui/TaskQuickAdd.tsx:119–164`、`tests/e2e/visual-stage1.spec.ts:258–262`。回归断言核对输入提示、可访问说明和实际写入，见 `plugins/tasks/test/tasks-module.test.tsx:921–934`。
 5. **`tasks-reminder`**。日期段有键盘可见焦点时，整个日期输入框用主题焦点色描边。采集填写次日 09:30，确认「保存提醒」可用，再将焦点放回年份段，停在未保存表单。依据 `reviews-r2/b1.md:14`、`states.md:18`。实现见 `plugins/tasks/src/ui/tasks.css:248–261`、`tests/e2e/visual-stage1.spec.ts:263–271`。
-6. **`tasks-new-personal`**。Tasks S4 规定时间编辑和工作台时区解释。新建表单的最早可做时间为空且正常时隐藏时区说明，有值或有状态说明时与标签同一行。时区解析沿用工作台现有逻辑。个人表单采用紧凑字段和 78px 正文框，采集要求正文框整体入镜。依据 `reviews-r2/b1.md:17`、`.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md:39–44,69`、`prototype/actions.js:136–139`。实现见 `plugins/tasks/src/ui/TaskEditor.tsx:373–391`、`plugins/tasks/src/ui/tasks.css:162–225`、`tests/e2e/visual-stage1.spec.ts:319–324`。
+6. **`tasks-new-personal`**。Tasks S4 规定时间编辑和工作台时区解释。新建表单的最早可做时间为空且正常时隐藏时区说明，有值或有状态说明时与标签同一行。时区解析沿用工作台现有逻辑。个人表单采用紧凑字段和 78px 正文框，采集要求正文框整体入镜。依据 `reviews-r2/b1.md:17`、`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md:39–44,69`、`prototype/actions.js:136–139`。实现见 `plugins/tasks/src/ui/TaskEditor.tsx:373–391`、`plugins/tasks/src/ui/tasks.css:162–225`、`tests/e2e/visual-stage1.spec.ts:319–324`。
 7. **`motion-ledger-import`**。来源步骤用项目 `hu-btn` 样式显示「选择文件」。透明原生 file input 覆盖按钮，绑定「账单文件」标签，保留 Tab、焦点描边和系统选择器。选定后显示文件名，长文件名可折行。空账本采集停在尚未选择文件的来源步骤。依据 `reviews-r2/b4.md:6`、`states.md:55`。实现见 `plugins/ledger/src/ui/ImportWizard.tsx:198–212`、`plugins/ledger/src/ui/ledger.css:14–38`、`tests/e2e/visual-stage1.spec.ts:689–704`。单测检查原生标签、Tab 可达性、中文触发文案和文件名，见 `plugins/ledger/test/motion-adoption.test.tsx:168–186`。
 
 ## 已运行的验证

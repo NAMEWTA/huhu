@@ -9,7 +9,7 @@
 
 ## UX05 窄窗口返回后重新打开任务
 
-- **根因判断。** `temp/dev/stage1-e2e-pass8/wb-pages.log:12–26` 与 `r/wb-pages/workflows-workbench-pages--3f0ee-文、多个标签与-Agent-日期字段，保存后可重新打开/error-context.md:12–18` 显示表单已保存，读取新任务和详情标题后一直等旧的「关闭任务详情」。对应 `trace.zip` 的 `test.trace:239–245,250` 记录同一序列。第三轮窄窗详情对照将共享返回控件放至标题右侧，见兄弟终端 `t27q/report06.md:15`。当前窄窗样式在 `plugins/tasks/src/ui/tasks.css:1257–1289` 放置共享返回按钮，并隐藏分栏用的关闭按钮。`packages/ui/src/components/MasterDetailPane.tsx:269–275` 以「返回」加来源页标题作为可达名称，`plugins/tasks/src/ui/TasksModule.tsx:305–310,680–690` 的返回处理只清除详情选择并交回列表焦点。该返回语义符合 Tasks `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md:42`。
+- **根因判断。** `temp/dev/stage1-e2e-pass8/wb-pages.log:12–26` 与 `r/wb-pages/workflows-workbench-pages--3f0ee-文、多个标签与-Agent-日期字段，保存后可重新打开/error-context.md:12–18` 显示表单已保存，读取新任务和详情标题后一直等旧的「关闭任务详情」。对应 `trace.zip` 的 `test.trace:239–245,250` 记录同一序列。第三轮窄窗详情对照将共享返回控件放至标题右侧，见兄弟终端 `t27q/report06.md:15`。当前窄窗样式在 `plugins/tasks/src/ui/tasks.css:1257–1289` 放置共享返回按钮，并隐藏分栏用的关闭按钮。`packages/ui/src/components/MasterDetailPane.tsx:269–275` 以「返回」加来源页标题作为可达名称，`plugins/tasks/src/ui/TasksModule.tsx:305–310,680–690` 的返回处理只清除详情选择并交回列表焦点。该返回语义符合 Tasks `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md:42`。
 - **修改。** 验证窄窗为堆叠详情，点击准确可达名称「返回接下来」，核对详情关闭且来源列表可见，再重开相同任务并确认稳定 ID。保留重开编辑后的标题、富文本和两个日期回读。见 `tests/e2e/workflows/workbench-pages.spec.ts:157–171`。
 
 ## 验证与 Lead 重跑

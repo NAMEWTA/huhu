@@ -12,9 +12,9 @@
 
 ## 审查依据
 
-1. `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`（S2、S4 月历/批量、S6 提醒、S7）
-2. `.agents/dev/changes/2026-12-02-tasks-nexttodo/design.md`、`prototype-review.md` 与已确认原型 v2
-3. `.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md` 与 `tasks/08-calendar-reminders.md`
+1. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`（S2、S4 月历/批量、S6 提醒、S7）
+2. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/design.md`、`prototype-review.md` 与已确认原型 v2
+3. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md` 与 `tasks/08-calendar-reminders.md`
 4. `.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t261/report01.md` 第 8 项（`useTaskToday.ts`）
 5. `AGENTS.md`（未发布不做兼容、复用 `@huhu/ui` 共享原语、样式分层、无硬编码颜色）
 

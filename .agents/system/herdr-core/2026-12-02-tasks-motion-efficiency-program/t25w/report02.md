@@ -137,5 +137,5 @@ export function SwipeCategoryBar<T extends string = string>(props: SwipeCategory
 
 ---
 ## Lead 阶段核验（2026-12-02 14:04）
-- 清单决定：`task02.md` 阶段实施验收通过（`7308c2ae`，3 个单测文件 35 通过、oxlint/oxfmt/stylelint 及 5 项 CSS 静态检查全过），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/02-inbox-navigation.md`。
+- 清单决定：`task02.md` 阶段实施验收通过（`7308c2ae`，3 个单测文件 35 通过、oxlint/oxfmt/stylelint 及 5 项 CSS 静态检查全过），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/02-inbox-navigation.md`。
 - 后续安排：继续在同一终端 `t25w` 派发 `task03.md`（`mo03` 居中弹窗动效、SystemDeleteDialog、SwipeActionRow 原语与收件箱操作）。

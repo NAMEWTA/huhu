@@ -3,7 +3,7 @@
 **结果：建议暂缓合入。** 规格轴发现 3 项 P1、4 项 P2。项目规范轴发现 2 项违反，另有 1 项可由固定源码确认的 E2E 断言错误。
 
 - 基准 `c8098fe5d34cdf5e099d53f5c9fe19d62999ee5a`，目标 `d3b5f0a3db78c7acc02e61a20c0d2e8ec86b4294`。基准为目标的祖先，范围包含一个提交、26 个文件。下文代码及行号均取目标 Git 对象，固定范围之外的工作区改动未纳入。
-- 规格依据为目标提交的 `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`、`design.md`、`prototype-review.md`、票据 06/08 及相关动效规格。按仓库指纹算法从 Git 对象重算原型 v2 的九个文件，匹配 `022fdffd2baf0d07a1817063aa99077914c6a9d1db04e93ef019894ea4886c02`。只对照固定原型源码与已记录的确认范围。
+- 规格依据为目标提交的 `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`、`design.md`、`prototype-review.md`、票据 06/08 及相关动效规格。按仓库指纹算法从 Git 对象重算原型 v2 的九个文件，匹配 `022fdffd2baf0d07a1817063aa99077914c6a9d1db04e93ef019894ea4886c02`。只对照固定原型源码与已记录的确认范围。
 - [派发单](task01.md) · [交付回执](../t269/report01.md) · [上轮审查第 8 项](../t261/report01.md)。交付回执中的运行结果是实施方记录，本轮证据为独立静态核对。
 
 ## 规格轴

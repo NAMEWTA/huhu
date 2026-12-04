@@ -9,7 +9,7 @@
 - **报告**：逐状态列出修前问题、修改（文件:行号）、对应原型依据、单测结果，以及需要 Lead 重采的状态 ID。
 
 - **可写范围**：`plugins/inbox/src/ui/**`、`plugins/notes/src/ui/**` 中图片/附件详情相关文件、`packages/ui/src/components/{MasterDetailPane,CrossfadeSwitch,SwipeActionRow,SwipeCategoryBar,CollapsibleHeader,SharedElement}*`（以实际存在为准）及对应 css 与单测、`tests/e2e/knowledge/compact-inbox.spec.ts`（20 分钟后）。
-- **原型**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype/`（inbox.js、library.js、workbench.css、views.css）。
+- **原型**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/`（inbox.js、library.js、workbench.css、views.css）。
 
 ## 状态与审查结论
 - **motion-01-inbox-push（P0）**：原型窄栏推入后是独立详情（返回、状态/来源/时间、大标题、正文、附件大图与文件条、归档/删除）。实机在推入态仍把「收件箱」页头、快速捕获输入、待处理事项挤在详情上方，图片缺失为空条。

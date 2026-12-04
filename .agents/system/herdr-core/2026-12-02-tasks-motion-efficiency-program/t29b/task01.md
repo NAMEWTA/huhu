@@ -4,7 +4,7 @@
 - **工作目录**：`/home/wta/projects/huhu-program-work`（HEAD `dd60c31b29e9d275a887703e76d57061d099ea6b` = 阶段一候选 4，正在 `/home/wta/projects/huhu/.agents/dev/worktree/huhu-s1` 跑全量验收）。另有五个 worker 在同一目录做效率 Change（只改代码与 `2026-12-01-whole-project-efficiency/`）。你只写本任务指定的文件；**不要** git commit/stash/reset/checkout/clean，不改代码与测试。**不运行**任何测试、构建或 E2E（本任务是纯文档与分析）。
 
 ## 输入
-- 两个阶段一 Change：`/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/`（spec.md、design.md、decisions.md、prototype-review.md、tasks/、evidences/）与 `/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/`（同上）；批次 `/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/program.md`、`decisions.md`。
+- 两个阶段一 Change：`/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/`（spec.md、design.md、decisions.md、prototype-review.md、tasks/、evidences/）与 `/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/`（同上）；批次 `/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/program.md`、`decisions.md`。
 - 第 4 轮视觉对照：并排图 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/pairs/*.pair.jpg`（左为已确认原型 v2，右为 Linux 实机），评审结论 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/reviews-r4/b1.md`…`b5.md`，状态清单 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/states.md`，截图脚本 `tests/e2e/visual-stage1.spec.ts`。
 - 候选 3（8a8df618）的全量 E2E 日志 `/home/wta/projects/huhu/temp/dev/2026-12-02-tasks-motion-efficiency-program/runs/s1/attempt4/e2e.log`（list reporter，669 通过/2 失败/397 跳过，便于查哪些用例实际执行、哪些被门控跳过）。
 
@@ -17,7 +17,7 @@
 不要轻信评审文字，以画面和规格为准；评审误判要写明理由。
 
 ### B. 待最终候选复验项映射
-逐个读 `/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/01…09` 与 `/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/01…10` 的「未验证/待最终候选复验」段，以及 nx10、mo11 的 tasks 文件验收判据。对每一条待复验项，找出当前仓库中覆盖它的自动化用例（spec 路径:行 + 完整用例名），并说明：该用例在候选 3 日志中是执行通过、失败还是被门控跳过（写出门控变量）；无用例覆盖的项单列（这些需要 Lead 手工或补测）。注意证据文件中已标出的过期定位（如 external-task-web.spec.ts 的计数定位、ssh/lifecycle.spec.ts 的「收起面板」定位）是否已在当前代码中修正。
+逐个读 `/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/01…09` 与 `/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/01…10` 的「未验证/待最终候选复验」段，以及 nx10、mo11 的 tasks 文件验收判据。对每一条待复验项，找出当前仓库中覆盖它的自动化用例（spec 路径:行 + 完整用例名），并说明：该用例在候选 3 日志中是执行通过、失败还是被门控跳过（写出门控变量）；无用例覆盖的项单列（这些需要 Lead 手工或补测）。注意证据文件中已标出的过期定位（如 external-task-web.spec.ts 的计数定位、ssh/lifecycle.spec.ts 的「收起面板」定位）是否已在当前代码中修正。
 
 ## 交付
 - 判定表写到 `/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/reviews-r4/justification.md`（表格：对照图｜评审结论｜判定｜依据链接｜说明）。

@@ -6,17 +6,17 @@
 - **派发单**：`task01.md`
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25x/report01.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-motion-b`（分支 `feat/wave-motion-b`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/05-home.md`
-- **关联验收报告（只读参考，勿直接编辑，由 Lead 验收后写入）**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/05-home.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/05-home.md`
+- **关联验收报告（只读参考，勿直接编辑，由 Lead 验收后写入）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/05-home.md`
 
 ## 强制前置步骤（不可跳过）
 1. 阅读并执行 `.agents/skills/zh-modern-web-guidance/SKILL.md`：使用 `pnpx modern-web-guidance@latest search` 与 `retrieve` 检查本票涉及的 Web 平台能力（如 pointer events drag reorder / 3d card flip reduced motion / aria live announcements / keyboard reordering），遵循回退策略（Electron 捆绑 Chromium 152，独立 Web 按 Baseline Widely available），并在 `report01.md` 末尾包含 `### Modern Web Guidance` 章节。
 2. 阅读权威规格、设计与已确认原型 v2：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 12、14、全工作台适用规则、一致性与验收）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/design.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype-review.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/05-home.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype/dashboard.js`、`views.css`、`index.html`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 12、14、全工作台适用规则、一致性与验收）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/design.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype-review.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/05-home.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/dashboard.js`、`views.css`、`index.html`
    - `.agents/dev/notes/context/design-system.md`
 
 ## 目标与要求

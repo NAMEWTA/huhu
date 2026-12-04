@@ -6,7 +6,7 @@
 - 执行结果 — `done`。建议修复后再合入。
 - 审查工作区 — `/home/wta/projects/huhu/.agents/dev/worktree/wave-tasks`
 - 固定范围 — `b355660ae1cc5c434ef3710a56b41db90bde48d2..cee8bc12d8c6c66047e38e834cc1d822bcb6cefe`。以下产品代码位置均取自目标提交。
-- 行为依据 — S1、S3、S4、S7 和批次 B1、B2、Q1、Q3、Q4。重新计算九个原型文件的指纹，与用户确认的 v2 `022fdffd2baf0d07a1817063aa99077914c6a9d1db04e93ef019894ea4886c02` 一致。[规格](../../../../dev/changes/2026-12-02-tasks-nexttodo/spec.md) · [设计](../../../../dev/changes/2026-12-02-tasks-nexttodo/design.md) · [原型确认](../../../../dev/changes/2026-12-02-tasks-nexttodo/prototype-review.md) · [nx04](../../../../dev/changes/2026-12-02-tasks-nexttodo/tasks/04-next-workspace.md) · [同名验收记录](../../../../dev/changes/2026-12-02-tasks-nexttodo/evidences/04-next-workspace.md)
+- 行为依据 — S1、S3、S4、S7 和批次 B1、B2、Q1、Q3、Q4。重新计算九个原型文件的指纹，与用户确认的 v2 `022fdffd2baf0d07a1817063aa99077914c6a9d1db04e93ef019894ea4886c02` 一致。[规格](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md) · [设计](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/design.md) · [原型确认](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype-review.md) · [nx04](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/04-next-workspace.md) · [同名验收记录](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/04-next-workspace.md)
 
 ## 规格轴 · 必须修复
 
@@ -20,7 +20,7 @@
 
 4. **P2 · S1/B1 · 普通离开 Tasks 的提交依赖动画最终卸载，失败时也无反馈。** 从 Tasks 切换至同级模块，旧实例作为离场层保留。如果在 200ms 渐变内返回，原 key 的任务面仍可复用，卸载回调不会发生，已经离开过 Tasks 的预览仍可撤销。正常离场后才卸载的情况下，清理把 `mounted` 置为 false，后台 flush 出错也不会显示保存失败。应从工作台的模块离开生命周期提交，保留单次写入保护，并让离场失败通过仍可见的反馈渠道返回。见 `packages/workbench/src/shell/AppShell.tsx:208`、`:226`、`:467`，`packages/ui/src/components/CrossfadeSwitch.tsx:126`、`:135`，`plugins/tasks/src/ui/useTaskStatusChanges.ts:42`、`:57`。
 
-5. **P2 · Q3/B1 · 筛选和详细新建能居中进入，退出时跳过共享离场，也没有恢复详细新建草稿的路径。** 取消、应用或保存直接清空外层状态并卸载 `Dialog` 或 `FormDialog`。共享组件明确把这种卸载处理为直接关闭，只有挂载期间从 open 切到关闭才播放退出。详细新建改过字段后会要求放弃；关闭并重开只带胶囊标题和归属，原详细字段消失。应沿用 mo05 的受控离场和新建草稿恢复，筛选仍只在应用时生效。见 `plugins/tasks/src/ui/TasksModule.tsx:431`、`:438`、`:491`，`plugins/tasks/src/ui/TaskFilterDialog.tsx:47`，`plugins/tasks/src/ui/TaskEditor.tsx:124`、`:163`、`:239`，`packages/ui/src/components/Dialog.tsx:98`、`:130`。[工作台动效规格 05](../../../../dev/changes/2026-12-02-workbench-interaction-motion/spec.md)
+5. **P2 · Q3/B1 · 筛选和详细新建能居中进入，退出时跳过共享离场，也没有恢复详细新建草稿的路径。** 取消、应用或保存直接清空外层状态并卸载 `Dialog` 或 `FormDialog`。共享组件明确把这种卸载处理为直接关闭，只有挂载期间从 open 切到关闭才播放退出。详细新建改过字段后会要求放弃；关闭并重开只带胶囊标题和归属，原详细字段消失。应沿用 mo05 的受控离场和新建草稿恢复，筛选仍只在应用时生效。见 `plugins/tasks/src/ui/TasksModule.tsx:431`、`:438`、`:491`，`plugins/tasks/src/ui/TaskFilterDialog.tsx:47`，`plugins/tasks/src/ui/TaskEditor.tsx:124`、`:163`、`:239`，`packages/ui/src/components/Dialog.tsx:98`、`:130`。[工作台动效规格 05](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md)
 
 6. **P2 · S4 · 窄屏关闭导航时焦点会留在被隐藏的控制区，详情的兜底也会选隐藏的行。** 在单栏打开导航使搜索框获得焦点，未输入时按 Esc，或按搜索表单的 Enter 回列表。两条路径只关闭导航，没有把焦点交回页面标题或导航按钮。详情打开后若原行消失，兜底从整个工作区找第一条任务标题，可能取得折叠组中的隐藏行；共享组件仅以连接状态、inert 和 disabled 判定可用，调用 focus 后没有再试可见标题。应在切换时交接焦点，并优先选原行或可见的相邻行，最后回到页面标题。见 `plugins/tasks/src/ui/TasksModule.tsx:199`、`:266`、`:322`、`:347`、`:366`，`plugins/tasks/src/ui/TasksNav.tsx:110`，`plugins/tasks/src/ui/TaskRows.tsx:241`，`packages/ui/src/components/MasterDetailPane.tsx:44`、`:125`，原型 `actions.js:717`。
 

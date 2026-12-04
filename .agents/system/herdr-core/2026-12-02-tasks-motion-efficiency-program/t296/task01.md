@@ -2,11 +2,11 @@
 
 - **终端**：`t296`；**报告**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t296/report01.md`（先写完整临时稿，再以不覆盖已有文件的方式发布终稿）。共享根与连接见 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/topic.md`。
 - **工作目录**：`/home/wta/projects/huhu-program-work`（分支 `feat/tasks-motion-efficiency`，HEAD `dd60c31b29e9d275a887703e76d57061d099ea6b` = 阶段一候选 4，正在 `/home/wta/projects/huhu/.agents/dev/worktree/huhu-s1` 跑全量验收）。另有三个 worker 在同一工作目录做其他效率票，Lead 也会在 `.agents/dev/changes/` 下写阶段一证据。只改你负责领域的文件；**不要** git commit、stash、reset、checkout、clean，不要改别人领域的文件。必须改公共文件（如 `packages/kernel`、共享 helper）时先在报告中写明理由与影响面。
-- **你的票**（权威定义在 `/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-01-whole-project-efficiency/tasks/<票>.md`，验收报告在同名 `evidences/<票>.md`）：`04-automations`、`05-inbox-conversion`、`11-tasks`、`16-versioning`。
+- **你的票**（权威定义在 `/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/tasks/<票>.md`，验收报告在同名 `evidences/<票>.md`）：`04-automations`、`05-inbox-conversion`、`11-tasks`、`16-versioning`。
 
 ## 必读
-1. `/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-01-whole-project-efficiency/spec.md`（R1–R8、行为等价、**D12 界面与体验不可削弱**）、`decisions.md`（D10 基线、D12）、`plan.md`「怎样决定下一轮做什么」、`measurement.md`、`invariants.md`、`boundaries.md`、`audit.md`，以及你每张票的 tasks/ 与 evidences/ 文件。
-2. 批次约束：`/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/program.md` 与 `decisions.md` 的 B5（懒加载不得拖慢图标展开等转场，不等待 import()，首次反馈 P95 ≤100ms）、B7。
+1. `/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/spec.md`（R1–R8、行为等价、**D12 界面与体验不可削弱**）、`decisions.md`（D10 基线、D12）、`plan.md`「怎样决定下一轮做什么」、`measurement.md`、`invariants.md`、`boundaries.md`、`audit.md`，以及你每张票的 tasks/ 与 evidences/ 文件。
+2. 批次约束：`/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/program.md` 与 `decisions.md` 的 B5（懒加载不得拖慢图标展开等转场，不等待 import()，首次反馈 P95 ≤100ms）、B7。
 3. 根 `AGENTS.md`（未发布不做兼容、资源与测试规则、复用优先）。
 
 ## 目标

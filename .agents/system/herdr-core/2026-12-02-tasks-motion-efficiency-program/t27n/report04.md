@@ -3,7 +3,7 @@
 - 主题 — `2026-12-02-tasks-motion-efficiency-program`。任务为 `t27n/task04.md`，执行者为 `HC_TERMINAL_ID=t27n`。
 - 工作树 — `/home/wta/projects/huhu-program-work`，`feat/tasks-motion-efficiency`，实施基线 `58fcab16c41c1c77f9c1cf7bed2fefe1d0919cb6`。工作树交 Lead 统一提交。
 - 执行结果 — `done`。7 项状态已在授权范围内实现，6 个定向单测文件共 79 项通过。视觉复验和 E2E 由 Lead 执行。
-- 视觉基准 — v2 目录指纹 `05a7806cf8306c398d28a3be2b52a83d327cbb561050bcf1265bb250c7e14aed`，对应 2026-12-02 用户确认。对照了 6 张并排图、motion-15 实机失败诊断图及 b2/b3 审查。原型的照片文字、关联与演练数据由产品实际记录、文件元信息和笔记反链填充。[确认记录](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype-review.md) · [实现规格](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md)
+- 视觉基准 — v2 目录指纹 `05a7806cf8306c398d28a3be2b52a83d327cbb561050bcf1265bb250c7e14aed`，对应 2026-12-02 用户确认。对照了 6 张并排图、motion-15 实机失败诊断图及 b2/b3 审查。原型的照片文字、关联与演练数据由产品实际记录、文件元信息和笔记反链填充。[确认记录](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype-review.md) · [实现规格](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md)
 
 ## 逐状态交付
 

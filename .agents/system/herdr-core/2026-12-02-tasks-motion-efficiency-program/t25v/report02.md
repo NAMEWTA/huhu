@@ -90,5 +90,5 @@
 
 ---
 ## Lead 阶段核验（2026-12-02 14:04）
-- 清单决定：`task02.md` 阶段实施验收通过（`fa856d60`，15 个单测文件 312 通过、6 个单包 typecheck 退出 0），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/02-folder-library.md`。
+- 清单决定：`task02.md` 阶段实施验收通过（`fa856d60`，15 个单测文件 312 通过、6 个单包 typecheck 退出 0），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/02-folder-library.md`。
 - 后续安排：继续在同一终端 `t25v` 派发 `task03.md`（`nx03` 前置依赖、DAG 防环、可做清单与有效截止计算）。

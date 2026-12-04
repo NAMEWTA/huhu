@@ -8,8 +8,8 @@
 
 为批次阶段一的两个已确认原型 v2 建立「同状态并排截图」采集，供 Lead 在 Linux 上运行并交给视觉审查：
 
-1. `.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/index.html`（确认见同目录上级 `prototype-review.md`、`spec.md`；原件参考截图见 `source/`）。
-2. `.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype/index.html`（16 项交互，确认见 `prototype-review.md`、`spec.md`）。
+1. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/index.html`（确认见同目录上级 `prototype-review.md`、`spec.md`；原件参考截图见 `source/`）。
+2. `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/index.html`（16 项交互，确认见 `prototype-review.md`、`spec.md`）。
 
 ## 交付
 

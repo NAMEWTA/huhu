@@ -20,4 +20,4 @@ description: 在 Huhu 能力清单、自动化门控或发生日志、知识快�
 
 T2/T3 的切点映射以阶段一 `dd60c31b29e9d275a887703e76d57061d099ea6b` 和同批已验证的任务、Vault 写入改动为依据。`task-invariants.mjs` 对真实日志完成的写入和文件发布取样，在同一目录上用新实例重开，保留 inode 以调用实际恢复。检查未模拟断电、任意外部文件改写或原生和远端收到输入。更新时核对三处源码变体均被属性断言捕获，撤回变体后计数一致。
 
-各属性的推导、外部假设和后续证明义务在 Change 内维护。[属性与代码映射](../../dev/changes/2026-12-01-whole-project-efficiency/invariants.md) · [检查程序](check.mjs)
+各属性的推导、外部假设和后续证明义务在 Change 内维护。[属性与代码映射](../../dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/invariants.md) · [检查程序](check.mjs)

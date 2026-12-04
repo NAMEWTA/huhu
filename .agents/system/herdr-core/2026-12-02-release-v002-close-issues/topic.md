@@ -11,7 +11,7 @@
   4. 正式发布确认无误后，按完成原因关闭 GitHub Issue `#18`、`#19`、`#20` 并附上包含发布链接、归档证据链接与用户自测项说明的结单说明。
   5. 由 Lead 补记 `.agents/dev/deploy/github/releases/2026-12-02-0.0.2.md`、更新 `.agents/dev/deploy/github/runbook.md` 并回收临时 worker。
 - **约束**：
-  - 严禁触碰、暂存、提交、推送或删除其他会话留下的本地未推送提交 `6938a945`（`2026-12-02-workbench-interaction-motion`）与未跟踪目录 `.agents/dev/changes/2026-12-02-tasks-nexttodo/`。
+  - 严禁触碰、暂存、提交、推送或删除其他会话留下的本地未推送提交 `6938a945`（`2026-12-02-workbench-interaction-motion`）与未跟踪目录 `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/`。
   - 若 `release.yml` 任一平台失败，不得公开草稿、不得关闭 Issue、不得擅自删改标签或改代码；收集完整日志与根因按 `blocked` 交回 Lead。
   - 本机不重复跑重型构建/E2E；所有原始日志/API 快照存放在被忽略的 `temp/system/herdr-core/2026-12-02-release-v002-close-issues/`。
 

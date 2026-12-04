@@ -6,16 +6,16 @@
 - **派发单**：`task01.md`
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25v/report01.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-tasks`（分支 `feat/wave-tasks`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/01-binary-completion.md`
-- **关联验收报告（只读参考，勿直接编辑，由 Lead 验收后写入）**：`.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/01-binary-completion.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/01-binary-completion.md`
+- **关联验收报告（只读参考，勿直接编辑，由 Lead 验收后写入）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/01-binary-completion.md`
 
 ## 必读权威资料
 1. 根项目指令：`AGENTS.md`（未发布不做任何兼容、直接删旧代码、测试与资源规则）
 2. 行为规格与基线：
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`（重点 S1、S5 状态隔离、S7）
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/baseline.md`
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/decisions.md`
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/01-binary-completion.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`（重点 S1、S5 状态隔离、S7）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/baseline.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/decisions.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/01-binary-completion.md`
 
 ## 目标与要求
 实现 **nx01：把一项任务勾完，再重新打开**，将 Tasks 切换到 **schema 3** 二态完成模型（`open` / `completed`），并彻底隔离「任务完成状态」与「Agent 派发/执行状态」：

@@ -6,15 +6,15 @@
 - **派发单**：`task07.md`（已同步最新 `main@b355660a`）
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25w/report07.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-motion`（分支 `feat/wave-motion`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/08-notes.md`
-- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/08-notes.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/08-notes.md`
+- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/08-notes.md`
 
 ## 强制前置步骤
 1. 先按 `.agents/skills/zh-modern-web-guidance/SKILL.md` 检查本票新增涉及的现代 Web 能力（若均复用既有 `@huhu/ui` 原语无新增原生 API，也在 `report07.md` 的 `### Modern Web Guidance` 明确说明）。
 2. 阅读权威规格、适用规则与任务票：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 `全工作台适用规则` 表与 01/03/05/07/13/14/15）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/design.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/08-notes.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 `全工作台适用规则` 表与 01/03/05/07/13/14/15）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/design.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/08-notes.md`
 
 ## 目标与要求
 严格按「只调用 `packages/ui` 已交付原语，不另写过渡、抽屉或手势」原则，完成 **mo08（知识库、档案与查看器接入）**：

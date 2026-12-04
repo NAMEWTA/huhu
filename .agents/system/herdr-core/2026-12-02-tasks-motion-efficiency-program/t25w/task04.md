@@ -6,15 +6,15 @@
 - **派发单**：`task04.md`（承接 `task03.md` / `48e3c845`）
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25w/report04.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-motion`（分支 `feat/wave-motion`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/06-tour.md`
-- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/06-tour.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/06-tour.md`
+- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/06-tour.md`
 
 ## 强制前置步骤
 1. 执行 `.agents/skills/zh-modern-web-guidance/SKILL.md`：检索横向整页吸附分页（CSS scroll-snap carousel / `scrollend` 事件及其回退 / `aria-current` / reduced motion）最佳实践，并在 `report04.md` 末尾保留 `### Modern Web Guidance` 章节。
 2. 阅读权威资料与原型 v2：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 10）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/06-tour.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype/setup.js`（`tour / seek / settle`）、`views.css`、`index.html`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 10）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/06-tour.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/setup.js`（`tour / seek / settle`）、`views.css`、`index.html`
    - `packages/workbench/src/launch/LaunchPage.tsx`、`packages/workbench/src/shell/AppShell.tsx`、`apps/desktop/src/renderer/workbench.tsx`、`apps/desktop/src/web/main.tsx`
 
 ## 目标与要求

@@ -10,16 +10,16 @@
 
 ## 逐票草稿
 
-- [01-shell.md](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/01-shell.md)
-- [02-inbox-navigation.md](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/02-inbox-navigation.md)
-- [03-inbox-actions.md](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/03-inbox-actions.md)
-- [04-photo.md](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/04-photo.md)
-- [05-home.md](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/05-home.md)
-- [06-tour.md](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/06-tour.md)
-- [07-mail.md](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/07-mail.md)
-- [08-notes.md](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/08-notes.md)
-- [09-mail-automations-ledger-safe.md](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/09-mail-automations-ledger-safe.md)
-- [10-ssh-homecli-system.md](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/10-ssh-homecli-system.md)
+- [01-shell.md](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/01-shell.md)
+- [02-inbox-navigation.md](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/02-inbox-navigation.md)
+- [03-inbox-actions.md](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/03-inbox-actions.md)
+- [04-photo.md](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/04-photo.md)
+- [05-home.md](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/05-home.md)
+- [06-tour.md](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/06-tour.md)
+- [07-mail.md](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/07-mail.md)
+- [08-notes.md](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/08-notes.md)
+- [09-mail-automations-ledger-safe.md](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/09-mail-automations-ledger-safe.md)
+- [10-ssh-homecli-system.md](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/10-ssh-homecli-system.md)
 
 ## 核对结果
 

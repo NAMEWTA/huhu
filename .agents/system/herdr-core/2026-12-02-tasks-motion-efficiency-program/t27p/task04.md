@@ -9,7 +9,7 @@
 - **报告**：逐状态列出修前问题、修改（文件:行号）、对应原型依据、单测结果，以及需要 Lead 重采的状态 ID。
 
 - **可写范围**：`packages/workbench/src/{home,launch,command-palette,shell}/**`（`shell/AppShell.tsx` 仅限抽屉呈现）、`packages/ui/src/components/{Dialog,FormDialog,Stepper,ConfirmDialog,Drawer,Select}*`（以实际存在为准，改共享原语要确认不破坏其他模块）、`packages/workbench/src/resources/SystemDeleteDialog.tsx`、`plugins/mail/src/ui/**`、`plugins/safe/src/ui/**`、`plugins/ledger/src/ui/**` 中导入向导、`plugins/ssh/src/ui/**` 中文件抽屉、`plugins/homecli/src/ui/**` 中新建 Space，及对应 css 与单测。
-- **原型**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype/`（dashboard.js、workbench.js、setup.js、review.js、workbench.css、views.css）。
+- **原型**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/`（dashboard.js、workbench.js、setup.js、review.js、workbench.css、views.css）。
 
 ## 状态与审查结论
 - **motion-12-flip（P0）**：首页翻卡后的卡片目录底缘截掉最后一排卡片的操作按钮——目录需完整可见或可滚动到底；同时对照原型翻卡背面样式。

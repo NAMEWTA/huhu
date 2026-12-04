@@ -15,7 +15,7 @@
 
 ## 真实视觉缺陷
 
-- **390px 的 Tasks 关系图添加目标不可清楚辨认。** 「网站改版」被显示为「工作 / 网…」。当前完整路径作为按钮可见文字，在窄版被截断且丢失可辨识的末级名。期望窄档优先显示实际目标夹名，继续通过可访问名称及选择器取得完整路径。用同父、同前缀的分类验证能区分提交目标，添加栏仍无横向溢出。[并排图](/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/pairs/tasks-graph-narrow.pair.jpg) · [S4 快速添加](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md#L41) · [目标按钮](/home/wta/projects/huhu-program-work/plugins/tasks/src/ui/TaskQuickAdd.tsx#L151) · [窄版 CSS](/home/wta/projects/huhu-program-work/plugins/tasks/src/ui/tasks.css#L1559)
+- **390px 的 Tasks 关系图添加目标不可清楚辨认。** 「网站改版」被显示为「工作 / 网…」。当前完整路径作为按钮可见文字，在窄版被截断且丢失可辨识的末级名。期望窄档优先显示实际目标夹名，继续通过可访问名称及选择器取得完整路径。用同父、同前缀的分类验证能区分提交目标，添加栏仍无横向溢出。[并排图](/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/pairs/tasks-graph-narrow.pair.jpg) · [S4 快速添加](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md#L41) · [目标按钮](/home/wta/projects/huhu-program-work/plugins/tasks/src/ui/TaskQuickAdd.tsx#L151) · [窄版 CSS](/home/wta/projects/huhu-program-work/plugins/tasks/src/ui/tasks.css#L1559)
 
 ## 缺少直接自动化覆盖的复验项
 
@@ -42,7 +42,7 @@
 
 - **nx09 两处仍需更正。** 第 127 行还用 `small` 查询计数，生产标记是 `span.tasks-count`。第 149 行断言不存在「后续任务」标题，产品详情实际始终用「后续」标题。后一断言即使删边未刷新也可能通过。应核对具体后续按钮消失和权威图/任务读回。安装包联验在候选 3 被 `HUHU_EXTERNAL_TASK_WEB_ACCEPTANCE=1` 门控跳过。[计数断言](/home/wta/projects/huhu-program-work/tests/e2e/workflows/external-task-web.spec.ts#L127) · [计数标记](/home/wta/projects/huhu-program-work/plugins/tasks/src/ui/TasksNav.tsx#L18) · [删边断言](/home/wta/projects/huhu-program-work/tests/e2e/workflows/external-task-web.spec.ts#L149) · [详情关系行](/home/wta/projects/huhu-program-work/plugins/tasks/src/ui/TaskDependencyPanel.tsx#L79)
 - **已更正。** nx08 月历文字、mo09 账本 L3 来源焦点、mo10 SSH 窄窗抽屉关闭都已采用当前定位，并在候选 3 通过。mo05 翻卡已改为核对来源、推荐尺寸及生产添加操作，包级复验受 `HUHU_DASHBOARD_APPEARANCE_ACCEPTANCE=1` 门控。[月历](/home/wta/projects/huhu-program-work/tests/e2e/workflows/automation-center.spec.ts#L990) · [账本](/home/wta/projects/huhu-program-work/tests/e2e/workflows/ledger.spec.ts#L169) · [SSH](/home/wta/projects/huhu-program-work/tests/e2e/ssh/lifecycle.spec.ts#L375) · [首页](/home/wta/projects/huhu-program-work/tests/e2e/workflows/dashboard-appearance-package.spec.ts#L143)
-- **应刷新历史描述。** nx01 整例缺记录、nx04 的旧双栏结果、nx05 的 Pass 6 宽文本命中均有候选 3 新结果，分别为 #787、#805–806 和 #803 通过。nx10 票注明拟增的「CLI 创建到派发回执与人工完成」已经存在且通过（#801）。批次总纲第 12、24–25 行仍是实施前快照。mo11 整合票列的 perf.spec.ts 是常规入口，阶段一的专门量测用例位于 motion-perf.spec.ts:289。[候选 3 任务旅程与布局日志](/home/wta/projects/huhu/temp/dev/2026-12-02-tasks-motion-efficiency-program/runs/s1/attempt4/e2e.log#L839) · [批次总纲](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/program.md#L12) · [动效用例](/home/wta/projects/huhu-program-work/tests/e2e/motion-perf.spec.ts#L289)
+- **应刷新历史描述。** nx01 整例缺记录、nx04 的旧双栏结果、nx05 的 Pass 6 宽文本命中均有候选 3 新结果，分别为 #787、#805–806 和 #803 通过。nx10 票注明拟增的「CLI 创建到派发回执与人工完成」已经存在且通过（#801）。批次总纲第 12、24–25 行仍是实施前快照。mo11 整合票列的 perf.spec.ts 是常规入口，阶段一的专门量测用例位于 motion-perf.spec.ts:289。[候选 3 任务旅程与布局日志](/home/wta/projects/huhu/temp/dev/2026-12-02-tasks-motion-efficiency-program/runs/s1/attempt4/e2e.log#L839) · [批次总纲](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/program.md#L12) · [动效用例](/home/wta/projects/huhu-program-work/tests/e2e/motion-perf.spec.ts#L289)
 
 ## 阻碍与接续
 

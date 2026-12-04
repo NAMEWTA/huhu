@@ -6,15 +6,15 @@
 - **派发单**：`task03.md`（承接 `task02.md` / `9f6eb650`）
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25x/report03.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-motion-b`（分支 `feat/wave-motion-b`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/04-photo.md`
-- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/04-photo.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/04-photo.md`
+- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/04-photo.md`
 
 ## 强制前置步骤
 1. 执行 `.agents/skills/zh-modern-web-guidance/SKILL.md`：检索并获取 SPA View Transitions（共享元素图片展开与回退）、scroll-driven animations / collapsible sticky header（及其在独立 Web Baseline 下的回退策略）指南，并在 `report03.md` 末尾写 `### Modern Web Guidance` 章节。
 2. 阅读权威资料、原型 v2 与参考实现：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 02、16、全工作台适用规则）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/design.md`、`reuse.md`、`tasks/04-photo.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype/library.js`、`views.css`、`index.html`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 02、16、全工作台适用规则）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/design.md`、`reuse.md`、`tasks/04-photo.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/library.js`、`views.css`、`index.html`
    - `/home/wta/projects/huhu/temp/sources/mdn-dom-examples/view-transitions/spa/script.js`
    - `plugins/notes/src/ui/viewers/FileViewer.tsx`、`ImageAndUnknown.tsx`、`dispatch.ts`（以及 Notes 图片缩略图/附件入口）
 

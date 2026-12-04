@@ -10,9 +10,9 @@
 ## 审查方法（完全只读，禁止修改任何文件）
 按 `.agents/skills/dev-review/SKILL.md` 执行**规格符合性**与**项目规范**两轴审查：
 1. 对照权威文档：
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`（S2 复制/删除、S4 批量/实时刷新、S5 派发与准入点、S6 外部入口、S7 一致性与边界）
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md`、`07-dispatch-admission.md`、`09-external-entry.md`
-   - `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md`（B7 不变量 T2/T3）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`（S2 复制/删除、S4 批量/实时刷新、S5 派发与准入点、S6 外部入口、S7 一致性与边界）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md`、`07-dispatch-admission.md`、`09-external-entry.md`
+   - `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md`（B7 不变量 T2/T3）
    - `.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25y/report03.md`（确认原 7 项 Tasks 问题均已真正闭合无回归）
 2. 重点排查：
    - **T3 三道派发准入**：预览、发生冻结、首发前（含本机 HomeCLI 写入回调与远端提交前）是否真正防住前置重开、关闭、`startAt` 未来、配置失效与恢复冻结；`allowEarly` 是否绝不越过前置或 `startAt`；人工与扫描并发争领、同 `dispatchId` 幂等、重启对账；

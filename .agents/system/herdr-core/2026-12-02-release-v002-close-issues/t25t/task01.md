@@ -12,7 +12,7 @@
 
 ## 严格边界与禁令
 
-1. **严禁触碰无关本地改动**：当前本地 `main` 领先 `origin/main` 1 个其他会话提交（`6938a945`），且工作区存在其他会话未跟踪目录 `.agents/dev/changes/2026-12-02-tasks-nexttodo/`。严禁 `git push origin main`、严禁暂存/提交/修改/删除任何工作区代码或文档文件、严禁切换分支。
+1. **严禁触碰无关本地改动**：当前本地 `main` 领先 `origin/main` 1 个其他会话提交（`6938a945`），且工作区存在其他会话未跟踪目录 `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/`。严禁 `git push origin main`、严禁暂存/提交/修改/删除任何工作区代码或文档文件、严禁切换分支。
 2. **仅推送版本标签**：只能对已推送的 `origin/main` 归档提交 `df59a4262ebfc7c8edba386fc43aaeb1f005f4d6` 创建附注标签 `v0.0.2`，并仅执行 `git push origin refs/tags/v0.0.2`。
 3. **不在本机跑重型构建/单测/E2E**：三平台构建、测试与打包由 `.github/workflows/release.yml` 在 GitHub Actions 执行。
 4. **失败即停并报 blocked**：若 `release.yml` 任一 job 失败，**严禁**公开草稿、**严禁**关闭 `#18/#19/#20`、**严禁**删除/覆盖 `v0.0.2` 标签、**严禁**改代码；收集完整失败日志与根因写入附件目录和 `report01.md`（结果标 `blocked`）交回 Lead。

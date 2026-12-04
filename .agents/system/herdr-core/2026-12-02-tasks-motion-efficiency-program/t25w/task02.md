@@ -6,17 +6,17 @@
 - **派发单**：`task02.md`（承接已提交的 `task01.md` / `786366ba`）
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25w/report02.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-motion`（分支 `feat/wave-motion`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/02-inbox-navigation.md`
-- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/02-inbox-navigation.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/02-inbox-navigation.md`
+- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/02-inbox-navigation.md`
 
 ## 强制前置步骤
 1. 执行 `.agents/skills/zh-modern-web-guidance/SKILL.md`：针对本票涉及的新特性（如 container queries / pointer gesture / swipe tabs / focus restoration / ARIA tablist）运行 `pnpx modern-web-guidance@latest search` 与 `retrieve`，在 `report02.md` 末尾保留 `### Modern Web Guidance` 章节。
 2. 阅读权威规格、原型 v2 与现有收件箱实现：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 01、09、15、全工作台适用规则）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/design.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/02-inbox-navigation.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype/inbox.js`、`views.css`、`index.html`
-   - `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md`（重点 B1）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 01、09、15、全工作台适用规则）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/design.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/02-inbox-navigation.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/inbox.js`、`views.css`、`index.html`
+   - `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md`（重点 B1）
    - `plugins/inbox/src/ui/InboxModule.tsx`、`plugins/inbox/src/ui/inbox.css`
 
 ## 目标与要求

@@ -12,10 +12,10 @@
 
 ## 审查依据
 
-1. `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`（S3、S4、S7）
-2. `.agents/dev/changes/2026-12-02-tasks-nexttodo/design.md` 与 `decisions.md`（含 B8 React Flow + ELK 懒加载与 CSP 同源 Worker 要求）
-3. `.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/05-folder-graph.md` 与 `evidences/05-folder-graph.md`
-4. `.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype-review.md` 与已确认原型 v2
+1. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`（S3、S4、S7）
+2. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/design.md` 与 `decisions.md`（含 B8 React Flow + ELK 懒加载与 CSP 同源 Worker 要求）
+3. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/05-folder-graph.md` 与 `evidences/05-folder-graph.md`
+4. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype-review.md` 与已确认原型 v2
 5. `AGENTS.md`（无兼容、样式分层、无硬编码颜色、共享原语）
 
 ## 审查重点

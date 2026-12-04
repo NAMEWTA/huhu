@@ -6,10 +6,10 @@
 - **Lead 身份**：当前外部 Antigravity 主会话（`HC_TERMINAL_ID=<unset>`），外部 Lead 通过轮询 `hc get`/`hc read` 及验收回执 `reportNN.md` 收取结果。
 - **Core 连接上下文**：本机 `wta-ubuntu` 本地 `herdr-core`（`hc 0.1.22`）。
 - **关联 Change**：
-  - 批次总纲：`.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/program.md`
-  - 成员一（阶段一）：`.agents/dev/changes/2026-12-02-tasks-nexttodo/plan.md`（nx01–nx10）
-  - 成员二（阶段一）：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/plan.md`（mo01–mo11）
-  - 成员三（阶段二）：`.agents/dev/changes/2026-12-01-whole-project-efficiency/plan.md`（ef01–ef21）
+  - 批次总纲：`.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/program.md`
+  - 成员一（阶段一）：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/plan.md`（nx01–nx10）
+  - 成员二（阶段一）：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/plan.md`（mo01–mo11）
+  - 成员三（阶段二）：`.agents/dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/plan.md`（ef01–ef21）
 - **团队配置**：`.agents/dev/context/team/huhu-development.md`（Codex 额度耗尽时自动按规则切换 `.agents/dev/context/team/huhu-development-claude.md` 并记录）。
 - **共享重负载串行锁**：所有 worker 在运行单个受影响单测前，必须通过 `flock /home/wta/projects/huhu/temp/dev/verify.lock pnpm exec vitest run <单测文件>` 串行执行，遵守本机一次仅 1 项验证/重负载任务上限。
 

@@ -6,16 +6,16 @@
 - **派发单**：`task03.md`（承接 `task02.md` / `7308c2ae`）
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25w/report03.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-motion`（分支 `feat/wave-motion`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/03-inbox-actions.md`
-- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/03-inbox-actions.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/03-inbox-actions.md`
+- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/03-inbox-actions.md`
 
 ## 强制前置步骤
 1. 执行 `.agents/skills/zh-modern-web-guidance/SKILL.md`：检索并获取居中原生 `<dialog>` 微缩放过渡、确认对话框焦点、`swipe-to-reveal` 行操作与行高收缩动画指南，在 `report03.md` 末尾保留 `### Modern Web Guidance` 章节。
 2. 阅读权威资料与原型 v2：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 05、07、13、全工作台适用规则）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/03-inbox-actions.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype/inbox.js`、`workbench.js`、`views.css`
-   - `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md`（重点 B2、Q3、Q4）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 05、07、13、全工作台适用规则）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/03-inbox-actions.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/inbox.js`、`workbench.js`、`views.css`
+   - `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md`（重点 B2、Q3、Q4）
    - `packages/ui/src/components/Dialog.tsx`、`packages/ui/src/styles/components/overlays.css`
    - `packages/workbench/src/resources/SystemDeleteDialog.tsx`
    - `plugins/inbox/src/ui/InboxModule.tsx`、`plugins/inbox/src/ui/inbox.css`

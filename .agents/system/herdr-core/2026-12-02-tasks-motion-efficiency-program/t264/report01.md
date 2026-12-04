@@ -6,7 +6,7 @@
 - 回执 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t264/report01.md`
 - 工作树 — `/home/wta/projects/huhu/.agents/dev/worktree/wave-motion`
 - 分支与版本 — `feat/wave-motion`，基线 `7d525c2f`，交付提交 `825cd5eb9d08b047e283057e827a021991746632`
-- 业务验收 — `.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/10-ssh-homecli-system.md`
+- 业务验收 — `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/10-ssh-homecli-system.md`
 - 执行结果 — **blocked**。白名单内的实现已提交，外壳生命周期与通知旧 CSS 清理有范围冲突。
 
 ## 成果与运行指针

@@ -7,13 +7,13 @@
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25v/report04.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-tasks`（分支 `feat/wave-tasks`）
 - **关联业务票**：
-  - `.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/07-dispatch-admission.md`
-  - `.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md`（后端/契约/存储/恢复部分；UI 交互将由后续前端票对接）
+  - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/07-dispatch-admission.md`
+  - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md`（后端/契约/存储/恢复部分；UI 交互将由后续前端票对接）
 
 ## 必读权威资料与上游复刻源码
-1. `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`（重点 S2 复制/删除、S4 批量、S5 派发与准入点、S7 并发/恢复日志）
-2. `.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md`、`07-dispatch-admission.md`
-3. `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md`（重点 B7 新增不变量 T3）
+1. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`（重点 S2 复制/删除、S4 批量、S5 派发与准入点、S7 并发/恢复日志）
+2. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md`、`07-dispatch-admission.md`
+3. `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md`（重点 B7 新增不变量 T3）
 4. 上游 NextTodo 固定源码（`/home/wta/projects/huhu/temp/sources/nexttodo`，commit `6d9f9316`）：
    - `apps/web/src/domain/copy.ts`（`copyFolder` 子树复制与重名「副本」「副本 2」逻辑）
 

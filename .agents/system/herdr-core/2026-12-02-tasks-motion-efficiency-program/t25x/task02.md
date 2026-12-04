@@ -6,16 +6,16 @@
 - **派发单**：`task02.md`（承接已提交的 `task01.md` / `30fdb57e`）
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25x/report02.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-motion-b`（分支 `feat/wave-motion-b`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/07-mail.md`
-- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/07-mail.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/07-mail.md`
+- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/07-mail.md`
 
 ## 强制前置步骤
 1. 执行 `.agents/skills/zh-modern-web-guidance/SKILL.md`：检查多步表单（stepper / multi-step wizard / focus management / live announcements / reduced motion）最佳实践，并在 `report02.md` 末尾写 `### Modern Web Guidance` 章节。
 2. 阅读权威规格、原型 v2 与现有邮箱实现：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 11、全工作台适用规则）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/design.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/07-mail.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype/setup.js`、`views.css`、`index.html`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 11、全工作台适用规则）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/design.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/07-mail.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/setup.js`、`views.css`、`index.html`
    - `plugins/mail/src/ui/MailAccountDialog.tsx`、`MailOAuthControls.tsx`、`MailModule.tsx`
    - `plugins/mail/src/engine/account-setup.ts`
 

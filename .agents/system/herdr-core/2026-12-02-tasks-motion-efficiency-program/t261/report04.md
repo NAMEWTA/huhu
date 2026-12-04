@@ -5,7 +5,7 @@
 - 派发单与回执 — `t261/task04.md`、`t261/report04.md`
 - 固定范围 — 主仓库 `main` 的 `b355660ae1cc5c434ef3710a56b41db90bde48d2..2e5576cb45f734c942f6a1bbaeb319a1bce51a18`，范围内只有修复提交 `2e5576cb`。下列行号取自目标提交，历史证据单独注明。
 - 执行结果 — `done`。原 7 项有 6 项在原触发场景下闭环，第 3 项的恢复路径仍有 P1 缺口。另发现 3 项 P2，其中 2 项由本轮接入引入，1 项在基线已有。AW6 AU17 的既有断言漂移另列。未发现 P0。
-- 依据 — 原审查、Tasks S2/S3/S5/S7、批次 B7 的 T2/T3。[原审查](report01.md) · [Tasks 规格](../../../../dev/changes/2026-12-02-tasks-nexttodo/spec.md) · [分类与批量](../../../../dev/changes/2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md) · [派发准入](../../../../dev/changes/2026-12-02-tasks-nexttodo/tasks/07-dispatch-admission.md) · [T2/T3](../../../../dev/changes/2026-12-01-whole-project-efficiency/tasks/20-proof-closure.md)
+- 依据 — 原审查、Tasks S2/S3/S5/S7、批次 B7 的 T2/T3。[原审查](report01.md) · [Tasks 规格](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md) · [分类与批量](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md) · [派发准入](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/07-dispatch-admission.md) · [T2/T3](../../../../dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/tasks/20-proof-closure.md)
 
 ## 原报告第 1–7 项
 

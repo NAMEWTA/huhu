@@ -6,13 +6,13 @@
 - **派发单**：`task02.md`（承接已提交的 `task01.md` / `a8d27ead`）
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25v/report02.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-tasks`（分支 `feat/wave-tasks`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/02-folder-library.md`
-- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/02-folder-library.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/02-folder-library.md`
+- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/02-folder-library.md`
 
 ## 必读权威资料与上游复刻源码
-1. `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`（重点 S2、S4 分类路径、S7 `tasks.folders.*` 与 `tasks.list`）
-2. `.agents/dev/changes/2026-12-02-tasks-nexttodo/design.md`（分类操作尺度与颜色/图标）
-3. `.agents/dev/changes/2026-12-02-tasks-nexttodo/reuse.md` 与 `tasks/02-folder-library.md`
+1. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`（重点 S2、S4 分类路径、S7 `tasks.folders.*` 与 `tasks.list`）
+2. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/design.md`（分类操作尺度与颜色/图标）
+3. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/reuse.md` 与 `tasks/02-folder-library.md`
 4. 上游 NextTodo 固定源码（`/home/wta/projects/huhu/temp/sources/nexttodo`，commit `6d9f9316`）：
    - `apps/web/src/api/types/Folder.ts`
    - `apps/web/src/views/folder-look.tsx`（14 预设色、自定义色与 40 图标定义）

@@ -6,15 +6,15 @@
 - **派发单**：`task01.md`
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t264/report01.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-motion`（分支 `feat/wave-motion`，基于 `7d525c2f`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/10-ssh-homecli-system.md`
-- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/10-ssh-homecli-system.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/10-ssh-homecli-system.md`
+- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/10-ssh-homecli-system.md`
 
 ## 强制前置步骤
 1. 按 `.agents/skills/zh-modern-web-guidance/SKILL.md` 检查本票涉及的现代 Web 能力（尤其注意 PTY 终端实例保活不重建与模态抽屉互斥），在 `report01.md` 末尾保留 `### Modern Web Guidance` 章节。
 2. 阅读权威资料与 `@huhu/ui` 现有原语签名：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 `全工作台适用规则` 与 01/03/05/06/07/09/11/13/14/15）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/design.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/10-ssh-homecli-system.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 `全工作台适用规则` 与 01/03/05/06/07/09/11/13/14/15）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/design.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/10-ssh-homecli-system.md`
    - `packages/ui/src/components/{CrossfadeSwitch,SlideDrawer,MasterDetailPane,SwipeCategoryBar,SwipeActionRow,SortableList,StepFlow,Dialog}.tsx`
 
 ## 目标与要求

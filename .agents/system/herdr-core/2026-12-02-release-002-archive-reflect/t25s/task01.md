@@ -13,7 +13,7 @@
    - 若发现任何未合入的分支或额外 worktree，先按 `dev-worktree` 解决冲突以 `--no-ff` 合入 `main` 并清理；若已全部合入仅剩 `main`，在回执中如实记录。
 
 2. **工作区待提交改动核验与提交**
-   - 检查当前工作区未暂存的 12 个修改文件（`apps/engine/src/boot.ts`、`packages/vault/...`、`plugins/inbox/...`、`plugins/notes/...`、`plugins/tasks/...`、`.agents/dev/notes/context/knowledge-editor.md`）与 2 个未跟踪目录（`.agents/dev/changes/2026-12-01-whole-project-efficiency/`、`.agents/skills/dev-formal-verify-huhu-domains/`）。
+   - 检查当前工作区未暂存的 12 个修改文件（`apps/engine/src/boot.ts`、`packages/vault/...`、`plugins/inbox/...`、`plugins/notes/...`、`plugins/tasks/...`、`.agents/dev/notes/context/knowledge-editor.md`）与 2 个未跟踪目录（`.agents/dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/`、`.agents/skills/dev-formal-verify-huhu-domains/`）。
    - **不要暂存** `.agents/system/herdr-core/2026-12-02-release-002-archive-reflect/`（留到最终步骤统一提交）。
    - 将上述 12 个修改文件与 2 个目录暂存（`git add`），在 `flock /home/wta/projects/huhu/temp/dev/verify.lock` 内运行：
      - `node scripts/check-development-evidence.mjs`

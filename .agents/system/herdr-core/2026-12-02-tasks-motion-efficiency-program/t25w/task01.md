@@ -6,18 +6,18 @@
 - **派发单**：`task01.md`
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25w/report01.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-motion`（分支 `feat/wave-motion`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/01-shell.md`
-- **关联验收报告（只读参考，勿直接编辑，由 Lead 验收后写入）**：`.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/01-shell.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/01-shell.md`
+- **关联验收报告（只读参考，勿直接编辑，由 Lead 验收后写入）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/01-shell.md`
 
 ## 强制前置步骤（不可跳过）
 1. 阅读并执行 `.agents/skills/zh-modern-web-guidance/SKILL.md`：使用 `pnpx modern-web-guidance@latest search` 与 `retrieve` 检查本票涉及的 Web 平台能力（如 Web Animations / view transition / modal dialog / inert / combobox / reduced motion / focus management），遵循回退策略（Electron 捆绑 Chromium 152，独立 Web 按 Baseline Widely available），并在 `report01.md` 末尾包含 `### Modern Web Guidance` 章节。
 2. 阅读权威规格、设计与已确认原型 v2：
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（重点 03、04、06、08、全工作台适用规则、一致性与验收）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/design.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype-review.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/01-shell.md`
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/prototype/workbench.js`、`workbench.css`、`index.html`
-   - `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md`（重点 B1、B5、Q1、Q3）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（重点 03、04、06、08、全工作台适用规则、一致性与验收）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/design.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype-review.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/01-shell.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/workbench.js`、`workbench.css`、`index.html`
+   - `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md`（重点 B1、B5、Q1、Q3）
    - `.agents/dev/notes/context/design-system.md`
 
 ## 目标与要求

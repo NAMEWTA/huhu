@@ -6,19 +6,19 @@
 - **派发单**：`task01.md`（基于最新 `main@b355660a`，已含全部 `nx01`–`03`/`06-BE`/`07`/`09` 后端能力和全部 `@huhu/ui` 动效原语！）
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t260/report01.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-tasks`（分支 `feat/wave-tasks`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/04-next-workspace.md`
-- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/04-next-workspace.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/04-next-workspace.md`
+- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/04-next-workspace.md`
 
 ## 强制前置步骤（不可跳过）
 1. 阅读并执行 `.agents/skills/zh-modern-web-guidance/SKILL.md`：检索并获取本票涉及的现代 Web 能力（splitter / resize separator keyboard accessibility、IME-safe Enter submit、container queries、dialog focus 等），在 `report01.md` 末尾保留 `### Modern Web Guidance` 章节。
 2. **严格按已确认原型 v2（`022fdffd`）和上游 NextTodo（`temp/sources/nexttodo` `6d9f9316`）落地，绝不自创偏离布局**：
    - 完整阅读：
-     - `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`（重点 S1、S3 呈现、S4 全部场景含触屏行手势 Q4）
-     - `.agents/dev/changes/2026-12-02-tasks-nexttodo/design.md`（三栏尺寸、断点 680/980、动效落点、配色与行层次）
-     - `.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype-review.md`
-     - `.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/04-next-workspace.md`
-     - `.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/{index.html,style.css,app.js,actions.js,motion.js}`
-     - `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md`（B1、B2、Q1、Q3、Q4）
+     - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`（重点 S1、S3 呈现、S4 全部场景含触屏行手势 Q4）
+     - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/design.md`（三栏尺寸、断点 680/980、动效落点、配色与行层次）
+     - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype-review.md`
+     - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/04-next-workspace.md`
+     - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/{index.html,style.css,app.js,actions.js,motion.js}`
+     - `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md`（B1、B2、Q1、Q3、Q4）
      - 上游源码 `/home/wta/projects/huhu/temp/sources/nexttodo/apps/web/src/views/{Desktop.tsx,columns.ts,lists.tsx,rows.tsx,chain.tsx,quick-add.tsx,Detail.tsx}`
    - 检查 `@huhu/ui` 已导出原语：`CrossfadeSwitch`、`MasterDetailPane`、`Dialog`/`FormDialog`、`SwipeActionRow`（已自带 `swipeRight` 供 Q4 方案 A！）、`SortableList`/`useSortable`。
    - 检查 `plugins/tasks/src/shared/` 和 `plugins/tasks/src/engine/` 已有完整能力（`tasks.list(next|completed|all|today)`、`tasks.folders.*`、`tasks.dependencies.*`、`tasks.dispatch.summaries`、`computeNextGroups`、`FOLDER_COLORS`/`FOLDER_ICONS`）。

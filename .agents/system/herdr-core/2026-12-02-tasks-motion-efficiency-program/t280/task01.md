@@ -2,7 +2,7 @@
 
 - **终端**：`t280`；**报告**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t280/report01.md`（写完整临时稿后以不覆盖方式发布；内容见「输出」）。
 - **工作目录**：`/home/wta/projects/huhu-program-work`（分支 `feat/tasks-motion-efficiency`，HEAD `214c808b9e87ead2aeceba67417a7b069af11243`）。另有两个 worker 在同一工作目录并行修其他失败，只改与你的失败相关的文件；不要 git commit、stash、reset、checkout，不要改别人正在改的文件。若必须改公共文件（如共享 E2E helper），在报告中写明。
-- **基线对照**：main = `662f6b8f`。本分支相对 main 的全部改动：`git diff 662f6b8f..HEAD`。阶段一需求见 `.agents/dev/changes/2026-12-02-tasks-nexttodo/` 与 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/`（spec.md、design.md、prototype-review.md、确认原型 prototype/），批次约束见 `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/program.md`。
+- **基线对照**：main = `662f6b8f`。本分支相对 main 的全部改动：`git diff 662f6b8f..HEAD`。阶段一需求见 `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/` 与 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/`（spec.md、design.md、prototype-review.md、确认原型 prototype/），批次约束见 `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/program.md`。
 
 ## 输入
 候选 `214c808b9e87ead2aeceba67417a7b069af11243` 在验收检出 `/home/wta/projects/huhu/.agents/dev/worktree/huhu-s1` 跑了全量 Playwright（1 worker）。日志：`/home/wta/projects/huhu/temp/dev/2026-12-02-tasks-motion-efficiency-program/runs/s1/e2e.log`（按编号「  N) tests/e2e/...」找失败块）；每个失败的 error-context.md、截图、trace.zip 在 `/home/wta/projects/huhu/temp/dev/2026-12-02-tasks-motion-efficiency-program/runs/s1/tr-e2e/<测试目录>/`（可用 `pnpm exec playwright show-trace` 之外的方式读取，例如 unzip trace.zip 查看 *.trace / 资源）。

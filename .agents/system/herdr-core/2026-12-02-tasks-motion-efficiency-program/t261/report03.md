@@ -4,9 +4,9 @@
 - 终端 — `t261`（`codex-review-p1b`）
 - 派发单与回执 — `t261/task03.md`、`t261/report03.md`
 - 执行结果 — `done`。发现 2 项 P1、8 项 P2，未发现 P0。建议两票修复后再合入。下列问题依据固定提交的静态调用链，浏览器验收另列。
-- mo08 — `.agents/dev/worktree/wave-motion`，`b355660ae1cc5c434ef3710a56b41db90bde48d2..7d525c2f7cd4b2a2f7d10d0311099a946c971afe`。[票据](../../../../dev/changes/2026-12-02-workbench-interaction-motion/tasks/08-notes.md) · [验收记录](../../../../dev/changes/2026-12-02-workbench-interaction-motion/evidences/08-notes.md)
-- mo09 — `.agents/dev/worktree/wave-motion-adopt`，`b355660ae1cc5c434ef3710a56b41db90bde48d2..56a8373f15fc6f74dbbc0ba9cd98070a854ecec1`。[票据](../../../../dev/changes/2026-12-02-workbench-interaction-motion/tasks/09-mail-automations-ledger-safe.md) · [验收记录](../../../../dev/changes/2026-12-02-workbench-interaction-motion/evidences/09-mail-automations-ledger-safe.md)
-- 依据 — 工作台动效规格 01/03/05/07/11/13/14/15 及一致性与验收条款，项目的共享原语、无兼容和样式分层规则。[工作台规格](../../../../dev/changes/2026-12-02-workbench-interaction-motion/spec.md)
+- mo08 — `.agents/dev/worktree/wave-motion`，`b355660ae1cc5c434ef3710a56b41db90bde48d2..7d525c2f7cd4b2a2f7d10d0311099a946c971afe`。[票据](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/08-notes.md) · [验收记录](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/08-notes.md)
+- mo09 — `.agents/dev/worktree/wave-motion-adopt`，`b355660ae1cc5c434ef3710a56b41db90bde48d2..56a8373f15fc6f74dbbc0ba9cd98070a854ecec1`。[票据](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/09-mail-automations-ledger-safe.md) · [验收记录](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/09-mail-automations-ledger-safe.md)
+- 依据 — 工作台动效规格 01/03/05/07/11/13/14/15 及一致性与验收条款，项目的共享原语、无兼容和样式分层规则。[工作台规格](../../../../dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md)
 
 ## 规格轴 · 必须修复
 

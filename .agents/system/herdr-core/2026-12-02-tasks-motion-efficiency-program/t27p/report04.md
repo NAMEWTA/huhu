@@ -11,7 +11,7 @@
 
 ## 逐状态成果
 
-源码依据均相对于 .agents/dev/changes/2026-12-02-workbench-interaction-motion/。已查看任务所列并排图，参照 prototype-review.md:5 确认的 v2。截图、单测及后续真实操作证据各有独立验收范围。
+源码依据均相对于 .agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/。已查看任务所列并排图，参照 prototype-review.md:5 确认的 v2。截图、单测及后续真实操作证据各有独立验收范围。
 
 | 状态 | 修前问题与处理 | 原型或规格依据 |
 | --- | --- | --- |

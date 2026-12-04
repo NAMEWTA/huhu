@@ -40,4 +40,4 @@
 
 1. **沉淀 `dev-archive` 归档修链与校验脚本**：2026-11-29（452 文件）与 2026-12-02（206 文件）两次归档均临时手写脚本重算相对路径并校验断链；建议交 `dev-skill-authoring` 在 `.agents/skills/dev-archive/scripts/` 增加标准化的迁移与断链校验脚本。
 2. **下次正式打标签发布时的用户实机与 CI 复核**：本次仅递增代码版本至 `0.0.2` 并推送 `origin/main`，未打 `v0.0.2` 标签；下次正式打标签时，借 CI 复核 `scripts/smoke-cli.sh` 的 `vault.info` 修复及三平台安装包，并完成归档证据中单列的用户实机自测项（Windows DWM/DPI 与透明 `titleBarOverlay` 浅色失焦对比度、macOS 交通灯/全屏、真实 SSH/密钥、真实远端 HC 与真实外部模型对照）。
-3. **继续推进活跃的效率治理 Change**：`.agents/dev/changes/2026-12-01-whole-project-efficiency/` 仍有未完成票据（07、08、11–19、21），本次按 `dev-archive` 规则保留在活跃目录，待全部交付后再归档。
+3. **继续推进活跃的效率治理 Change**：`.agents/dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/` 仍有未完成票据（07、08、11–19、21），本次按 `dev-archive` 规则保留在活跃目录，待全部交付后再归档。

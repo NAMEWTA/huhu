@@ -29,3 +29,5 @@
 | Chromium 152 `appearance: base-select` 的布局或键盘断言失败 | flex/grid 子项把 `inline-flex` 块化成 `flex`、`margin-inline-start: auto` 在 `getComputedStyle` 中解析为像素、关闭态 `ArrowDown` 打开菜单而非直接改值 | 核对实际计算像素与交互状态；验证原生回退时显式注入 `appearance: auto` |
 | Playwright 仅用 `testInfo` 时静态检查报错 | Playwright AST 拒绝 `(_fixtures, testInfo)`，oxlint 拒绝空解构 `({}, testInfo)` | 统一写成 `({ browserName: _browserName }, testInfo)` |
 | 菜单项选中态或头像首字母污染无障碍名称（a11y 断言失败） | CSS `::before { content: "✓" }` 与未加 `aria-hidden` 的装饰字符被计入可访问名称 | 装饰性勾号与头像首字母用 `<span aria-hidden="true">`（`da0ac341`、`10e28897`） |
+| 文件树里的某个文件 `toBeVisible` 找不到，截图里也没有 | 共享文件树（`@pierre/trees`）是虚拟滚动，只挂载视口内的行；目录排在文件前，根目录文件常在末尾 | 先把 `[data-file-tree-virtualized-scroll]` 滚到目标处，或用键盘 End 移动后再定位（`9046be45`、`homecli-machines.spec.ts`） |
+| 刷新 Web 页面后终端无法输入 | 单写者规则：控制者离开时，等待中的观察者（如重新打开的桌面视图）会先接管 | 需要刷新后的页面拿回输入时，先关闭其他观察者视图；断言前想清楚谁排在接管队列的前面（`9046be45`） |

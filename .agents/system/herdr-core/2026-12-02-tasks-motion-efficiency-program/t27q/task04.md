@@ -10,7 +10,7 @@
 
 - **前置**：先完成 task03（采集脚本），再做本任务。
 - **可写范围**：`plugins/tasks/src/ui/` 中 TaskGraphView*、task-graph*、TaskDetail*、TasksModule.tsx（页头、批量模式、列表/关系图切换区）、链式行与轨道行组件，及其 css 区块和单测；`tests/e2e/workflows/tasks-layout.spec.ts`（20 分钟后）。不改 TaskEditor/提醒/月历/分类树（t27v 负责）。
-- **原型**：`.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/`（app.js、actions.js、style.css）。
+- **原型**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/`（app.js、actions.js、style.css）。
 
 ## 状态与审查结论
 - **tasks-graph / tasks-graph-narrow（P0）**：原型节点紧贴工具条下方从左起排（窄屏竖排同样从左上起），图框高度随内容，不是大块空画布居中；图下有「查看连线 (N)」折叠入口（可读的连线列表）；节点样式：可做=绿底描边、等待=灰描边，标签「可做/等待」。工具条为「连线」「显示已完成」图标文字按钮。保持 React Flow + ELK（B8、D12：关系图不能砍），只改取景/尺寸/样式/补齐折叠列表。

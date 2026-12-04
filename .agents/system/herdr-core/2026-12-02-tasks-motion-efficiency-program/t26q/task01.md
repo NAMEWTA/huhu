@@ -14,9 +14,9 @@
 
 ## 必读依据
 
-1. `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/program.md`（第 44、83–91 行，阶段一整体验收与组合场景）
-2. `.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/10-integrated-acceptance.md`（`nx10` 场景「CLI 创建到派发回执与人工完成」）
-3. `.agents/dev/changes/2026-12-02-workbench-interaction-motion/design.md`（第 36–41 行「性能与可访问性验收协议」）与 `tasks/11-integration.md`
+1. `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/program.md`（第 44、83–91 行，阶段一整体验收与组合场景）
+2. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/10-integrated-acceptance.md`（`nx10` 场景「CLI 创建到派发回执与人工完成」）
+3. `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/design.md`（第 36–41 行「性能与可访问性验收协议」）与 `tasks/11-integration.md`
 4. 实际组件实现：`packages/workbench/src/command-palette/CommandPalette.tsx`、`plugins/tasks/src/ui/{TasksModule,TaskPages,TaskRows,TaskQuickAdd,TaskOrganization}.tsx`、`packages/ui/src/components/{CrossfadeSwitch,SlideDrawer,MasterDetailPane,SwipeCategoryBar,Dialog,SortableList}.tsx`
 
 ## 必须完成的四项工作

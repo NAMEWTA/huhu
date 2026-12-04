@@ -8,6 +8,6 @@
 
 - **授权扩展的可写范围（仅本任务）**：`packages/ui/src/theme.ts`、`packages/ui/src/components/motion.tsx`、`packages/workbench/src/shell/AppShell.tsx`、`apps/desktop/src/main/index.ts`（仅剪贴板 IPC 段）及其对应单测。**本任务不改 `tests/e2e/**`**（Lead 正在用当前 spec 跑 E2E）。
 
-1. **动效模式双写**（你在 report02 发现）：`theme.ts:41` 把未解析的设置值写回与 `motion.tsx` 解析结果相同的 DOM 属性；`AppShell.tsx:279` 固定传 `system`。按 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/design.md` 的动效设置语义，让一个状态源负责解析后的有效模式（system→随系统 reduce 与否解析为 reduced/full；standard/完整、减少按设置），删除重复写入，所有调用方同批修改。补单测覆盖：系统未要求减少时 system→full、系统要求减少时任意设置→reduced（若规格如此）、切换设置即时生效。
+1. **动效模式双写**（你在 report02 发现）：`theme.ts:41` 把未解析的设置值写回与 `motion.tsx` 解析结果相同的 DOM 属性；`AppShell.tsx:279` 固定传 `system`。按 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/design.md` 的动效设置语义，让一个状态源负责解析后的有效模式（system→随系统 reduce 与否解析为 reduced/full；standard/完整、减少按设置），删除重复写入，所有调用方同批修改。补单测覆盖：系统未要求减少时 system→full、系统要求减少时任意设置→reduced（若规格如此）、切换设置即时生效。
 2. **剪贴板 IPC 未等待异步写入**：`apps/desktop/src/main/index.ts:688–691`。Electron 44 的 clipboard 读写返回 Promise，复制 IPC 需等待写入结果，失败时把拒绝传回渲染器，使「无法复制密码」反馈和 30 秒清理基于真实结果。核对清理计时器的「剪贴板仍是原密码」判断也按异步读取。补可行的单测。
 3. 报告写明 Lead 需复验的 E2E（至少 motion-perf mo11、safe-tags 第三账号、shell.spec 中动效设置相关用例名）。

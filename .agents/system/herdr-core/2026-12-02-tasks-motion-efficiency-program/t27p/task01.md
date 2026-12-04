@@ -6,7 +6,7 @@
 - **硬约束**：
   1. 未发布阶段不做兼容（根 `AGENTS.md`），直接替换旧实现，删除被替代的代码。
   2. 修改 HTML/CSS/客户端 TS 前，先按 `.agents/skills/zh-modern-web-guidance/SKILL.md` 执行 search/retrieve。
-  3. 不得通过放宽、删除或跳过断言让用例变绿。用例与已确认规格/原型（`.agents/dev/changes/2026-12-02-tasks-nexttodo/`、`.agents/dev/changes/2026-12-02-workbench-interaction-motion/`）一致时修产品；用例自身选择器或时序错误时修用例，并在报告写明依据。
+  3. 不得通过放宽、删除或跳过断言让用例变绿。用例与已确认规格/原型（`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/`、`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/`）一致时修产品；用例自身选择器或时序错误时修用例，并在报告写明依据。
   4. 每次只跑 1 个受影响的 Vitest 文件，且必须串行加锁：`flock /home/wta/projects/huhu/temp/dev/verify.lock pnpm exec vitest run <单个测试文件>`。禁止运行 E2E、构建、打包、全仓 typecheck、lint、knip。需要 E2E 复现时把精确命令写进报告，由 Lead 运行。
   5. 不派发其他 agent，不改 `.agents/`（报告除外）。
 - **交付**：报告写明每项的根因（含文件:行号证据）、改动文件、定向单测命令与结果、需 Lead 复验的 E2E 用例（`pnpm e2e <spec> -g '<用例名>'`）。报告写完后在终端输出一行 `DONE t27p`。

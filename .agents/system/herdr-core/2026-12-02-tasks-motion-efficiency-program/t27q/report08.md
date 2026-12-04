@@ -5,7 +5,7 @@
 
 ## 依据与改动
 
-第三轮宽屏和窄屏并排图的实机画布近似纯色。原型的径向渐变以 0.8px 为实色半径，每 15px 重复。现有 React Flow 的 `Background` 将 `size` 当作直径，旧值 0.8 只渲染出半径 0.4px 的圆点。把 `size` 改为 1.6，原始缩放下得到半径 0.8px、横纵均为 15px 的点阵。继续使用原型的 `--line-strong`，浅色和深色由工作台主题分别解析。保留现有点阵随画布平移、缩放的行为。 [第三轮审查](/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/reviews-r3/b1.md:10) · [原型尺寸](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/style.css:903) · [原型主题](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/theme.css:2) · [生产组件](/home/wta/projects/huhu-program-work/plugins/tasks/src/ui/TaskGraphView.tsx:347)
+第三轮宽屏和窄屏并排图的实机画布近似纯色。原型的径向渐变以 0.8px 为实色半径，每 15px 重复。现有 React Flow 的 `Background` 将 `size` 当作直径，旧值 0.8 只渲染出半径 0.4px 的圆点。把 `size` 改为 1.6，原始缩放下得到半径 0.8px、横纵均为 15px 的点阵。继续使用原型的 `--line-strong`，浅色和深色由工作台主题分别解析。保留现有点阵随画布平移、缩放的行为。 [第三轮审查](/home/wta/projects/huhu-program-work/temp/dev/stage1-visual/reviews-r3/b1.md:10) · [原型尺寸](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/style.css:903) · [原型主题](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/theme.css:2) · [生产组件](/home/wta/projects/huhu-program-work/plugins/tasks/src/ui/TaskGraphView.tsx:347)
 
 ## 验证与重采
 

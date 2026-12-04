@@ -12,9 +12,9 @@
 ## 审查方法（只读，禁止修改任何代码或文件）
 按 `.agents/skills/dev-review/SKILL.md` 执行**规格符合性**与**项目规范**两轴审查：
 1. 对照权威文档：
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`（S1、S2、S3、S5 状态隔离、S7）与 `tasks/01-binary-completion.md`、`02-folder-library.md`、`03-task-dependencies.md`
-   - `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md`（B7 不变量 T2）
-   - `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`（10）与 `tasks/06-tour.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`（S1、S2、S3、S5 状态隔离、S7）与 `tasks/01-binary-completion.md`、`02-folder-library.md`、`03-task-dependencies.md`
+   - `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md`（B7 不变量 T2）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`（10）与 `tasks/06-tour.md`
    - `AGENTS.md`（未发布不做兼容、删旧字段与旧分支）
 2. 重点排查：
    - **nx01**：二态 `open`/`completed` 与 `completedAt` 一致性、重复提交幂等（无重复事件/不刷新 `completedAt`）、过期版本拒绝、活动/未知运行重开保原绑定、执行器受理不改任务状态、旧 schema 1/2 文件原字节保留并进文件问题、旧提醒字段彻底清理；

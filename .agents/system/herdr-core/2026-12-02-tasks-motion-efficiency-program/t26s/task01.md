@@ -6,7 +6,7 @@
 - **硬约束**：
   1. 未发布阶段不做兼容（`AGENTS.md`）。
   2. **禁止运行 E2E、Vitest、构建、打包、全仓 typecheck/lint/knip**（`AGENTS.md`：E2E 只写不跑，全部由 Lead 串行执行）。
-  3. **绝不削弱验收覆盖**：所有断言对齐必须严格忠于 Stage 1 两个 Change 的已确认规格（`.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`、`.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`、`tasks/11-e2e-motion-and-perf.md`）。
+  3. **绝不削弱验收覆盖**：所有断言对齐必须严格忠于 Stage 1 两个 Change 的已确认规格（`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`、`.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`、`tasks/11-e2e-motion-and-perf.md`）。
   4. **禁止**碰 `.agents/dev/context/team/` 或生产源码。
   5. 所有修复在分支 `fix/s1-e2e` 上清晰 commit，报告写入 `report01.md` 并列出全部需 Lead 复验的 E2E spec 与用例名。
 
@@ -14,7 +14,7 @@
 
 ### 1. `tests/e2e/perf.spec.ts`（Playwright 解析报错 `Cannot use({ trace }) in a describe group`）
 - `perf.spec.ts:1354-1355` 在 `test.describe()` 里调用了 `test.use({ trace: "off", screenshot: "off", video: "off" })`，Playwright 禁止在 describe 内修改 worker-level 选项。
-- 核对 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/tasks/11-e2e-motion-and-perf.md`：将 `mo11` 拆到独立的 `tests/e2e/motion-perf.spec.ts`（顶层 `test.use({ trace: "off", screenshot: "off", video: "off" })`）或核查 `perf.spec.ts` 顶层是否已有 `test.use` 决定最干净无冲突的方案（独立 `tests/e2e/motion-perf.spec.ts` 可以既不破坏 `perf.spec.ts` 其余用例的失败 trace，又保证 `mo11` 零 trace 干扰；请核查 `package.json` / `playwright.config.ts` / `mo11` 规格确认不会漏跑）。
+- 核对 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/tasks/11-e2e-motion-and-perf.md`：将 `mo11` 拆到独立的 `tests/e2e/motion-perf.spec.ts`（顶层 `test.use({ trace: "off", screenshot: "off", video: "off" })`）或核查 `perf.spec.ts` 顶层是否已有 `test.use` 决定最干净无冲突的方案（独立 `tests/e2e/motion-perf.spec.ts` 可以既不破坏 `perf.spec.ts` 其余用例的失败 trace，又保证 `mo11` 零 trace 干扰；请核查 `package.json` / `playwright.config.ts` / `mo11` 规格确认不会漏跑）。
 
 ### 2. `tests/e2e/workflows/task-journey.spec.ts`（`nx10` `CLI 创建到派发回执与人工完成` Wayland 崩溃）
 - 查看 `/home/wta/projects/huhu/temp/dev/stage1-e2e/task-journey-nx10.log` 与 `tests/e2e/workflows/task-journey.spec.ts` 中 `withTaskCodex`（约第 1390 行）。
@@ -75,7 +75,7 @@
 ### 13. `tests/e2e/workflows/acceptance.spec.ts` 与 `tests/e2e/workflows/automation-center.spec.ts`
 - **`acceptance.spec.ts:1494`（#3 一次性跟进）**：`section.getByRole("status")` 匹配到 2 个（保存反馈 + `schedule-summary`），收窄为 `section.getByText("一次性跟进已保存。")`。
 - **关于 `acceptance.spec.ts:1409`（#2 提前派遣）、`acceptance.spec.ts:1516`（#4 工作流 W-A）、`automation-center.spec.ts:890`（#1 任务解锁至自动派发仅受理一次）**：
-  - 先只读核对 `git show 804aa80b`、`git show 850f0072`、`.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md` 与 `plugins/tasks/src/engine/dispatch.ts:785-850`、`plugins/automations/src/engine/service.ts`：
+  - 先只读核对 `git show 804aa80b`、`git show 850f0072`、`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md` 与 `plugins/tasks/src/engine/dispatch.ts:785-850`、`plugins/automations/src/engine/service.ts`：
   - `nx07` T3 严格要求 `mode: "existing"` 在受理前预检，不存在的会话（如 `fixture-closed-session`、`fixture-missing-original-session`、`fixture-missing-automation-target`）必须在预检阶段被拒绝，绝不入库为伪造的 `pending` 派发记录！
   - 因此这三个旧 E2E 用假 `existing` sessionId 绕开 CLI 启动的写法已与新的 T3 契约冲突。请核查如何按 **T3 新契约** 正确修复这三个用例：
     - `acceptance.spec.ts:1409`（提前派遣先核对原目标）：验证点击「确认提前派遣」后，预检拒绝不可用的 `existing` 目标并给出可读错误提示（`所选会话已失效或无法使用`），且不创建伪造的 `tasks.dispatch.list` 记录、不创建任何 `homecli.sessions.list` 会话（如果规格仍要求保留某种 blocked 记录路径请核查源码确认，按源码真实契约对齐！）。

@@ -137,5 +137,5 @@ export function SwipeActionRow(props: SwipeActionRowProps): JSX.Element;
 
 ---
 ## Lead 阶段核验（2026-12-02 14:35）
-- 清单决定：`task03.md` 阶段实施验收通过（`48e3c845`，5 个单测文件 56 通过、静态检查全绿），待独立审查与阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/03-inbox-actions.md`。
+- 清单决定：`task03.md` 阶段实施验收通过（`48e3c845`，5 个单测文件 56 通过、静态检查全绿），待独立审查与阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/03-inbox-actions.md`。
 - 后续安排：派发独立 Codex 审查 `feat/wave-motion`（`t25y/task02.md`），同时在 `t25w` 继续派发 `task04.md`（`mo06` 初次使用导览）。

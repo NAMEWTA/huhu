@@ -6,20 +6,20 @@
 - **派发单**：`task02.md`（承接 `task01.md` / `cee8bc12`，且 Lead 已为 `@huhu/plugin-tasks` 安装好 `@xyflow/react@12.12.0` 与 `elkjs@0.12.1`）
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t260/report02.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-tasks`（分支 `feat/wave-tasks`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/05-relations-view.md`
-- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/05-relations-view.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/05-relations-view.md`
+- **关联验收报告（只读参考，勿直接编辑）**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/05-relations-view.md`
 
 ## 强制前置步骤
 1. 按 `.agents/skills/zh-modern-web-guidance/SKILL.md` 检查图形交互无障碍/键盘操作/懒加载最佳实践，并在 `report02.md` 末尾保留 `### Modern Web Guidance` 章节。
 2. 严格复刻上游 NextTodo 固定提交 `6d9f9316` 与已确认原型 v2（`022fdffd`）：
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`（S2 夹内次序、S3 列表轨道与关系图）
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/design.md`、`reuse.md`、`tasks/05-relations-view.md`
-   - `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md`（**重点 B8**：沿用 `@xyflow/react` 12.12.0 和 `elkjs` 0.12.1，ELK 在 worker 中排版，**仅在打开关系图时按需加载**！）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`（S2 夹内次序、S3 列表轨道与关系图）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/design.md`、`reuse.md`、`tasks/05-relations-view.md`
+   - `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md`（**重点 B8**：沿用 `@xyflow/react` 12.12.0 和 `elkjs` 0.12.1，ELK 在 worker 中排版，**仅在打开关系图时按需加载**！）
    - 上游 NextTodo 固定源码（`/home/wta/projects/huhu/temp/sources/nexttodo`）：
      - `apps/web/src/views/Graph.tsx`、`graph-layout.ts`、`elk-worker.ts`（或 ELK worker 入口）
      - `apps/web/src/domain/graph.ts`、`rail.ts`
      - `apps/web/src/styles/lists.css`（轨道与关系图样式）
-   - 原型 v2：`.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/{app.js,actions.js,style.css}`
+   - 原型 v2：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/{app.js,actions.js,style.css}`
    - 本仓库已移植好的共享算法：`plugins/tasks/src/shared/{task-graph.ts,task-rail.ts}`（`topologicalFolderTasks`、`buildGraphScene`、`transitiveReduction`、`railLayout`、`plainRail`）。
 
 ## 目标与要求

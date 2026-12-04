@@ -10,11 +10,11 @@
 ## 审查方法（完全只读，禁止修改任何文件）
 按 `.agents/skills/dev-review/SKILL.md` 执行**规格符合性**与**项目规范**两轴审查：
 1. 对照权威文档与已确认原型 v2：
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`（S1、S3 呈现、S4、S7 实时刷新）
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/design.md`（三栏尺寸/断点 680/980、中栏 ≥320px、动效落点、配色）
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/04-next-workspace.md`
-   - `.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/{index.html,style.css,app.js,actions.js,motion.js}`
-   - `.agents/dev/changes/2026-12-02-tasks-motion-efficiency-program/decisions.md`（B1、B2、Q1、Q3、Q4）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`（S1、S3 呈现、S4、S7 实时刷新）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/design.md`（三栏尺寸/断点 680/980、中栏 ≥320px、动效落点、配色）
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/04-next-workspace.md`
+   - `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/{index.html,style.css,app.js,actions.js,motion.js}`
+   - `.agents/dev/archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md`（B1、B2、Q1、Q3、Q4）
 2. 重点排查：
    - 容器断点（≥980 三栏、680–979 左树+列表/详情推入、<680 单栏）与分隔线拖动/双击/方向键 16px/Home 复位/中栏 ≥320px 保底；
    - 视图切换 200ms `CrossfadeSwitch`、筛选与详细新建居中弹窗、窄屏 `MasterDetailPane` 返回保留筛选/滚动/焦点；

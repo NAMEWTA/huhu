@@ -147,5 +147,5 @@ export function recallImage(vaultId: string, path: string, size: number, mtimeMs
 
 ---
 ## Lead 阶段核验（2026-12-02 14:23）
-- 清单决定：`task03.md` 阶段实施验收通过（`323f7cb0`，5 个单测文件 47 通过、静态检查全绿），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/04-photo.md`。
+- 清单决定：`task03.md` 阶段实施验收通过（`323f7cb0`，5 个单测文件 47 通过、静态检查全绿），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/04-photo.md`。
 - 后续安排：`feat/wave-motion-b`（`mo05` + `mo07` + `mo04`）全部实施完毕；回收临时终端 `t25x`，转入独立 Codex Diff 审查及后续合并回 `main`；记录 Inbox 关联图片共享过渡在整合时检查衔接。

@@ -6,7 +6,7 @@
 - 回执 — `t261/report01.md`
 - 执行结果 — `done`。审查交回 Lead，建议暂缓合入。
 - 工作区 — `/home/wta/projects/huhu`。固定范围 `e0602f56af0f4e495153cc5ef80ab4b2b16ec2c3..6a5e6ebd6dbdaa4b20514e59f74dcb3b8849287f`，包含 `30d1eedc`。以下代码行号均以目标提交为准。
-- 业务验收记录 — nx [06](../../../../dev/changes/2026-12-02-tasks-nexttodo/evidences/06-folders-and-batch.md)、[07](../../../../dev/changes/2026-12-02-tasks-nexttodo/evidences/07-dispatch-admission.md)、[09](../../../../dev/changes/2026-12-02-tasks-nexttodo/evidences/09-external-entry.md)。
+- 业务验收记录 — nx [06](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/06-folders-and-batch.md)、[07](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/07-dispatch-admission.md)、[09](../../../../dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/09-external-entry.md)。
 
 ## 规格轴 · 合入前须修复
 

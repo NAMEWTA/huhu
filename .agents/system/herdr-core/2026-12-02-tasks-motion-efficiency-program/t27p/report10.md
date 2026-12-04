@@ -20,9 +20,9 @@
 
 ## 改动和边界
 
-- 沿用收件箱的首次访问挂载机制，把普通浏览的工作台留在打开的标签内。切走时立即 inert，200ms 同级渐变结束后 hidden。焦点仍由顶部标签控制。已有网格直接用于切回，ResizeObserver 忽略隐藏时的 0 宽度，收到新的正宽度后仍按实际断点排版。首次进入仍先实测容器宽度。[外壳生命周期](/home/wta/projects/huhu-program-work/packages/workbench/src/shell/AppShell.tsx:79) · [看板测宽](/home/wta/projects/huhu-program-work/packages/workbench/src/home/Dashboard.tsx:97) · [MO03](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md:11)
+- 沿用收件箱的首次访问挂载机制，把普通浏览的工作台留在打开的标签内。切走时立即 inert，200ms 同级渐变结束后 hidden。焦点仍由顶部标签控制。已有网格直接用于切回，ResizeObserver 忽略隐藏时的 0 宽度，收到新的正宽度后仍按实际断点排版。首次进入仍先实测容器宽度。[外壳生命周期](/home/wta/projects/huhu-program-work/packages/workbench/src/shell/AppShell.tsx:79) · [看板测宽](/home/wta/projects/huhu-program-work/packages/workbench/src/home/Dashboard.tsx:97) · [MO03](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md:11)
 - 编辑、恢复及备份会话按原有离开守卫流程处理，回到工作台重新建立这类会话的初始界面。离场网格释放排序的交互资格，专注卡暂停每 500ms 的界面刷新，激活后按引擎的结束时间重新计算显示。后台备份读取完成时会确认工作台仍活动，再打开保存界面。[首页会话](/home/wta/projects/huhu-program-work/packages/workbench/src/home/HomeModule.tsx:27) · [网格激活](/home/wta/projects/huhu-program-work/packages/workbench/src/home/DashboardGrid.tsx:52) · [专注界面](/home/wta/projects/huhu-program-work/packages/workbench/src/home/FocusCard.tsx:32) · [备份](/home/wta/projects/huhu-program-work/packages/workbench/src/home/useDashboard.ts:245)
-- 每个工作台、每个当前 Vault 最多额外保留一份已访问的工作台树。加上 task07 的一份收件箱，本批新增的保活模块上限为 2 个。Home 标签关闭后释放，正在播放离场则等该动画结束。切换 Vault、引擎离开 ready 或外壳卸载时释放整树。其他模块按原有规则。卡片与查询订阅仍随当前布局和数据量占用内存，需阶段二测隐藏期间的内存差量。[内存相关设计](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-workbench-interaction-motion/design.md:40)
+- 每个工作台、每个当前 Vault 最多额外保留一份已访问的工作台树。加上 task07 的一份收件箱，本批新增的保活模块上限为 2 个。Home 标签关闭后释放，正在播放离场则等该动画结束。切换 Vault、引擎离开 ready 或外壳卸载时释放整树。其他模块按原有规则。卡片与查询订阅仍随当前布局和数据量占用内存，需阶段二测隐藏期间的内存差量。[内存相关设计](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/design.md:40)
 
 ## 验证
 

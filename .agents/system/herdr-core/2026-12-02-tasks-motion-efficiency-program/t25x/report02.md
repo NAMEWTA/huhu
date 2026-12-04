@@ -126,5 +126,5 @@ export function MailAccountDialog(props: { repair?: MailAccount; onClose(): void
 
 ---
 ## Lead 阶段核验（2026-12-02 14:04）
-- 清单决定：`task02.md` 阶段实施验收通过（`9f6eb650`，3 个单测文件 33 通过、oxlint/stylelint 及 6 项静态检查全过），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/07-mail.md`。
+- 清单决定：`task02.md` 阶段实施验收通过（`9f6eb650`，3 个单测文件 33 通过、oxlint/stylelint 及 6 项静态检查全过），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/07-mail.md`。
 - 后续安排：继续在同一终端 `t25x` 派发 `task03.md`（`mo04` 图片共享元素展开与折叠头图原语）。

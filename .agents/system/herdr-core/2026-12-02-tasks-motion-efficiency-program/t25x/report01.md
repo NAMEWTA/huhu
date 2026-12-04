@@ -148,5 +148,5 @@ export function SortableList<T>(props: SortableListProps<T>): JSX.Element;
 
 ---
 ## Lead 阶段核验（2026-12-02 13:39）
-- 清单决定：`task01.md` 阶段实施验收通过（`30fdb57e`，5 个单测文件 34 通过、CSS 规则核验通过），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/05-home.md`。
+- 清单决定：`task01.md` 阶段实施验收通过（`30fdb57e`，5 个单测文件 34 通过、CSS 规则核验通过），待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/05-home.md`。
 - 后续安排：继续在同一终端 `t25x` 派发 `task02.md`（`mo07` 邮箱三步接入与 `StepFlow` 原语）。

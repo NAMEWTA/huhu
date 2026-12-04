@@ -20,10 +20,10 @@
 
 ## 必读依据
 
-1. `.agents/dev/changes/2026-12-02-tasks-nexttodo/spec.md`（S2、S4 月历/批量、S6 提醒、S7）
-2. `.agents/dev/changes/2026-12-02-tasks-nexttodo/design.md` 与 `prototype-review.md`
-3. 已确认原型 v2（`.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/{index.html,app.js,actions.js,model.js,style.css}`）
-4. `.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md` 与 `tasks/08-calendar-reminders.md`
+1. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/spec.md`（S2、S4 月历/批量、S6 提醒、S7）
+2. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/design.md` 与 `prototype-review.md`
+3. 已确认原型 v2（`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/{index.html,app.js,actions.js,model.js,style.css}`）
+4. `.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/06-folders-and-batch.md` 与 `tasks/08-calendar-reminders.md`
 5. `.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t261/report01.md` 第 8 项（`useTaskToday.ts`）
 6. `.agents/skills/zh-modern-web-guidance/SKILL.md`（涉及 HTML/CSS/客户端 TS，先执行 `search` / `retrieve`，将检索记录写入报告）
 7. `AGENTS.md`（未发布阶段不做兼容；所有动效/对话框/排序复用 `@huhu/ui` 共享原语；单测逐文件通过共享锁串行运行；不跑 E2E/构建/全仓检查）

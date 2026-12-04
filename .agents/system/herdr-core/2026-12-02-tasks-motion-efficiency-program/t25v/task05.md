@@ -6,7 +6,7 @@
 - **派发单**：`task05.md`（承接 `task04.md` / `30d1eedc`）
 - **回执路径**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25v/report05.md`
 - **代码工作目录**：`/home/wta/projects/huhu/.agents/dev/worktree/wave-tasks`（分支 `feat/wave-tasks`）
-- **关联业务票**：`.agents/dev/changes/2026-12-02-tasks-nexttodo/tasks/09-external-entry.md`
+- **关联业务票**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/tasks/09-external-entry.md`
 - **参考审查报告**：`/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t25y/report03.md`
 
 ## 目标与要求

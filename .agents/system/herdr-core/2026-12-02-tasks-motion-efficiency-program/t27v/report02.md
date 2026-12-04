@@ -6,21 +6,21 @@
 
 ## 已交付
 
-- [01 二态完成](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/01-binary-completion.md)
-- [02 分类树](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/02-folder-library.md)
-- [03 前置与可做清单](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/03-task-dependencies.md)
-- [04 接下来工作台](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/04-next-workspace.md)
-- [05 关系图](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/05-relations-view.md)
-- [06 分类批量与恢复](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/06-folders-and-batch.md)
-- [07 派发准入](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/07-dispatch-admission.md)
-- [08 月历与提醒](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/08-calendar-reminders.md)
-- [09 外部入口](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/09-external-entry.md)
+- [01 二态完成](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/01-binary-completion.md)
+- [02 分类树](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/02-folder-library.md)
+- [03 前置与可做清单](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/03-task-dependencies.md)
+- [04 接下来工作台](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/04-next-workspace.md)
+- [05 关系图](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/05-relations-view.md)
+- [06 分类批量与恢复](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/06-folders-and-batch.md)
+- [07 派发准入](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/07-dispatch-admission.md)
+- [08 月历与提醒](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/08-calendar-reminders.md)
+- [09 外部入口](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/09-external-entry.md)
 
 ## Lead 复验记录
 
-- 关系图 Pass 6 在删边后的详情断言失败，权威任务读回已移除对应边。后续工作树更新了断言，详情刷新另有调查票，待实机重跑。 [关系图草稿](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/05-relations-view.md)
-- 月历和多提醒有 Pass 2 的通过记录。当前用例仍断言旧日期标记字形，应与新 UI 的标记契约对齐后复跑。 [月历与提醒草稿](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/08-calendar-reminders.md)
-- 外部 CLI/MCP 在安装包专用入口的记录为跳过。该用例的计数定位仍查询 `small`，当前产品标记为 `span.tasks-count`。 [外部入口草稿](/home/wta/projects/huhu-program-work/.agents/dev/changes/2026-12-02-tasks-nexttodo/evidences/09-external-entry.md)
+- 关系图 Pass 6 在删边后的详情断言失败，权威任务读回已移除对应边。后续工作树更新了断言，详情刷新另有调查票，待实机重跑。 [关系图草稿](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/05-relations-view.md)
+- 月历和多提醒有 Pass 2 的通过记录。当前用例仍断言旧日期标记字形，应与新 UI 的标记契约对齐后复跑。 [月历与提醒草稿](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/08-calendar-reminders.md)
+- 外部 CLI/MCP 在安装包专用入口的记录为跳过。该用例的计数定位仍查询 `small`，当前产品标记为 `span.tasks-count`。 [外部入口草稿](/home/wta/projects/huhu-program-work/.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/09-external-entry.md)
 - 全量单测、全量 E2E、打包和实机并排视觉验收待最终候选。
 
 ## 交付核对

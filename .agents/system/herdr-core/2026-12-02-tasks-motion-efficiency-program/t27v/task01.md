@@ -9,7 +9,7 @@
 - **报告**：逐状态列出修前问题、修改（文件:行号）、对应原型依据、单测结果，以及需要 Lead 重采的状态 ID。
 
 - **可写范围**：`plugins/tasks/src/ui/` 中 TaskEditor*、TaskReminder*、TaskCalendar*、分类文件夹树（侧栏 TaskFolder*/folder tree）、TaskFilter* 及其 css 区块和单测。不改 TaskGraphView/TaskDetail/TasksModule 页头与批量（t27q 负责）。
-- **原型**：`.agents/dev/changes/2026-12-02-tasks-nexttodo/prototype/`（app.js、actions.js、style.css、icons.js）。
+- **原型**：`.agents/dev/archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/prototype/`（app.js、actions.js、style.css、icons.js）。
 
 ## 状态与审查结论
 - **tasks-new-personal / tasks-new-agent（P1，结构差异大）**：原型是窄单列表单，字段顺序：标题、分类、类型（个人/Agent）、标签、日期、描述；Agent 执行目标放在通用字段末尾。实机为宽双列、日期挪到右列、底部「高级」折叠。按原型改为单列窄弹窗与原型字段顺序（功能字段全部保留；原型没有的字段放在原型对应分组的末尾，并在报告说明）。

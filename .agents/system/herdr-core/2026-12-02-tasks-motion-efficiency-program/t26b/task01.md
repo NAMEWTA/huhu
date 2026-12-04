@@ -23,7 +23,7 @@
   5. `CrossfadeSwitch` / `MasterDetailPane` / `SwipeActionRow` / `CollapsibleRow` 对其他模块是否无破坏性回归。
 
 ### 三、全量独立审查 `mo10` 提交 `7d525c2f..825cd5eb`（`feat/wave-motion`）
-- 对照 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/spec.md`、`tasks/10-ssh-homecli-system.md`、`evidences/10-ssh-homecli-system.md` 及 `t264/report01.md`。
+- 对照 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/spec.md`、`tasks/10-ssh-homecli-system.md`、`evidences/10-ssh-homecli-system.md` 及 `t264/report01.md`。
 - 重点核对：
   1. SSH（01/15 主机目录→概览、03 右侧工具区渐变不碰终端 DOM、05 主机/转发居中弹窗、06 左侧抽屉、07/13 密钥/已知主机/转发/快捷文本/高亮规则确认与收行、09 传输分类、11 导入两步往返、14 五处排序拖动/键盘一致）；
   2. HomeCLI（05 Space/机器/环境弹窗、07 机器/Space/审查意见安全焦点确认、09 历史筛选、13 环境滑动删除、终端标签切换不卸载实例）；

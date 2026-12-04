@@ -73,5 +73,5 @@
 
 ---
 ## Lead 阶段核验（2026-12-02 14:48）
-- 清单决定：`task04.md` 阶段实施验收通过（`ca1a1e93`，3 个单测文件 22 通过、静态检查全绿），已交由独立审查者 `t25y/task03.md` 一并复核；待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/changes/2026-12-02-workbench-interaction-motion/evidences/06-tour.md`。
+- 清单决定：`task04.md` 阶段实施验收通过（`ca1a1e93`，3 个单测文件 22 通过、静态检查全绿），已交由独立审查者 `t25y/task03.md` 一并复核；待阶段一整合候选实机跑通 E2E 与截图验收后再回填 `.agents/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/evidences/06-tour.md`。
 - 后续安排：已将 `feat/wave-motion-b`（`mo05`/`mo07`/`mo04`）无冲突合入 `feat/wave-motion`，现继续在 `t25w` 派发 `task05.md` 集中修复独立审查报告 `t25y/report01.md` 与 `t25y/report02.md` 全部 15 项问题。
