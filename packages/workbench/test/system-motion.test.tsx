@@ -318,7 +318,10 @@ test("卸载扩展写入期间冻结操作，失败后显示错误并允许重�
   let reject!: (reason: unknown) => void;
   fixtures.call.mockReturnValueOnce(new Promise<unknown>((_resolve, fail) => (reject = fail)));
   await mount(<PluginCenterModule section="installed" onSection={noop} />);
-  await click(container.querySelector<HTMLElement>(".shell-plugin-origin-tabs button:nth-child(2)")!);
+  const origins = container.querySelector('[role="tablist"][aria-label="插件来源"]')!;
+  const external = button("外部 1", origins);
+  await click(external);
+  expect(external.getAttribute("aria-selected")).toBe("true");
   await click(button("卸载扩展"));
   const confirm = () => button("卸载", dialog());
   const erase = () => dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
