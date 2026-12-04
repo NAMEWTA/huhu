@@ -200,7 +200,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
       const { request, checkoutRoot } = value as { request: { kind: string; id?: string }; checkoutRoot?: string };
       if (checkoutRoot !== review) return {};
       if (request.kind === "history") return { kind: "history", head: head.id, branch: "refs/heads/review", commits: [head, parent], refs: [], more: false };
-      if (request.kind === "commit") return { kind: "commit", commit: request.id === parent.id ? parent : head, changes: [{ path: "source.md", oldPath: null, status: "A" }], truncated: false };
+      if (request.kind === "commit") return { kind: "commit", commit: request.id === parent.id ? parent : head, changes: [{ path: "src/source.md", oldPath: null, status: "A" }], truncated: false };
       return { kind: "file", before: { kind: "absent" }, after: { kind: "text", text: "图谱中的版本" } };
     }
     if (name === "homecli.workspaces.review.diff") {
@@ -282,6 +282,8 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
 
   const graph = () => outer.querySelector<HTMLElement>('[data-testid="commit-graph"]')!;
   const changes = () => outer.querySelector<HTMLElement>('aside[aria-label="工作区变更"]')!;
+  expect(changes().querySelector("header strong")?.textContent).toBe("变更");
+  expect(changes().querySelector(".homecli-tools-scope strong")?.textContent).toBe("工作区变更");
   const terminal = pane("right").querySelector('[data-testid="homecli-pty"]');
   const graphTrigger = button("打开图谱");
   expect(graphTrigger.closest("header")?.textContent).toContain("未提交变更");
@@ -290,15 +292,18 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   expect(graph().closest(".homecli-graph-main")).toBeTruthy();
   expect(changes().hidden).toBe(true);
   expect(pane("right").querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
-  const comparison = () => graph().querySelector('[aria-label="差异 source.md"]');
+  const comparison = () => graph().querySelector('[aria-label="差异 src/source.md"]');
   await vi.waitFor(() => expect(comparison()?.textContent).toContain("图谱中的版本"));
+  const graphTree = graph().querySelector("file-tree-container")?.shadowRoot;
+  await vi.waitFor(() => expect(graphTree?.querySelector('[role="treeitem"][data-item-path="src/"]')?.getAttribute("aria-expanded")).toBe("true"));
+  expect(graphTree?.querySelector('[role="treeitem"][data-item-path="src/source.md"]')?.getAttribute("aria-selected")).toBe("true");
   const modeTabs = comparison()?.querySelectorAll<HTMLButtonElement>('header [aria-label="差异布局"] [role="tab"]') ?? [];
   const split = [...modeTabs].find((tab) => tab.textContent?.trim() === "并排")!;
   await click(split);
   expect(split.getAttribute("aria-selected")).toBe("true");
   await vi.waitFor(() => expect(button("右侧前一提交")).toBeDefined());
   await click(button("右侧前一提交"));
-  await vi.waitFor(() => expect(graph().querySelector('[aria-label="差异 source.md"]')?.textContent).toContain("图谱中的版本"));
+  await vi.waitFor(() => expect(comparison()?.textContent).toContain("图谱中的版本"));
   await click(button("返回工作区变更"));
   expect(changes().hidden).toBe(false);
   expect(pane("right").dataset.active).toBe("true");
@@ -370,20 +375,22 @@ test("Space 工具可用方向键切换焦点，打开与关闭辅助栏时保�
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
 });
 
-test("Escape 先收起可见的工作树提示，回到目录行后关闭文件面板", async () => {
+test("Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板", async () => {
   fake.desktop = true;
   fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
   fake.data.set("homecli.workspaces.list", []);
   fake.data.set("homecli.workspaces.local.list", [space]);
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
   fake.data.set("homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [{ root: space.root, branch: "main", head: null, primary: true, availability: "available" }] });
-  fake.call.mockResolvedValue({ entries: [{ path: "empty", kind: "dir" }] });
+  fake.data.set("homecli.workspaces.local.files.open", { kind: "text", text: "预览内容" });
+  fake.call.mockResolvedValue({ entries: [{ path: "readme.md", kind: "file" }] });
   rememberSpaceSelection("fixture", space.id);
   const escape = (target: HTMLElement) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true })));
   await mount(<HomecliModule section="" onSection={() => {}} />);
   await act(() => toolTab("文件").focus());
   await click(toolTab("文件"));
   const panel = () => outer.querySelector('aside[aria-label="工作区文件"]');
+  expect(panel()?.querySelector('[aria-label="刷新目录"]')).toBeNull();
   const worktree = button("新建 Git 工作树");
   await act(() => worktree.focus());
   const hint = () => document.querySelector(".hu-tooltip [data-homecli-worktree-hint]");
@@ -393,9 +400,17 @@ test("Escape 先收起可见的工作树提示，回到目录行后关闭文件�
   expect(panel()).not.toBeNull();
 
   const shadow = outer.querySelector("file-tree-container")?.shadowRoot;
-  const row = () => shadow?.querySelector<HTMLButtonElement>('[data-item-path="empty/"]');
+  const row = () => shadow?.querySelector<HTMLButtonElement>('[data-item-path="readme.md"]');
   await vi.waitFor(() => expect(row()).toBeDefined());
   await act(() => row()!.focus());
+  await click(row()!);
+  const preview = () => panel()?.querySelector('[aria-label="所选文件"]');
+  expect(preview()?.textContent).toContain("预览内容");
+  expect(preview()?.querySelector('[aria-label="返回文件树"]')).toBeNull();
+  await escape(row()!);
+  expect(panel()).not.toBeNull();
+  expect(preview()).toBeNull();
+  expect(row()!.getAttribute("aria-selected")).toBe("true");
   expect(shadow?.activeElement).toBe(row());
   await escape(row()!);
   expect(panel()).toBeNull();

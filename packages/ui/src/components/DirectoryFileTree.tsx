@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { FileTree } from "./FileTree.js";
 import { createFileTreeDirectories, type FileTreeEntry, type LoadFileTreePage } from "./file-tree-directory.js";
 import { Button } from "./ui.js";
@@ -14,7 +14,6 @@ export function DirectoryFileTree({
   onExpanded,
   onSelect,
   onOpenDirectory,
-  refresh,
   loadPage,
   showEntry,
 }: {
@@ -25,7 +24,6 @@ export function DirectoryFileTree({
   onExpanded(paths: ReadonlySet<string>): void;
   onSelect?: (path: string) => void;
   onOpenDirectory?: (path: string) => void;
-  refresh?: number;
   loadPage: LoadFileTreePage;
   showEntry?: (entry: FileTreeEntry) => boolean;
 }) {
@@ -47,14 +45,6 @@ export function DirectoryFileTree({
   useEffect(() => {
     for (const path of visible) void directories.read(path, loadPage, "open");
   }, [directories, loadPage, visible]);
-  const refreshVisible = useEffectEvent(() => {
-    for (const path of visible) {
-      if (directories.getSnapshot().has(path)) void directories.read(path, loadPage, "refresh");
-    }
-  });
-  useEffect(() => {
-    if (refresh) refreshVisible();
-  }, [refresh]);
 
   const treeEntries = useMemo(() => {
     const entries: FileTreeEntry[] = entriesRoot ? [{ path: entriesRoot, kind: "directory" }] : [];

@@ -1,7 +1,6 @@
-import { Button, DirectoryFileTree, FileIcon, IconButton, fileTreeAncestors, type LoadFileTreePage } from "@huhu/ui";
+import { Button, DirectoryFileTree, FileIcon, fileTreeAncestors, type LoadFileTreePage } from "@huhu/ui";
 import type { VaultListOutput } from "@huhu/contracts";
 import { host, useCapability, useEngine } from "@huhu/workbench";
-import { ArrowLeft, RefreshCw } from "lucide-react";
 import { useCallback, useLayoutEffect, useState } from "react";
 import type { Space } from "../shared/space.js";
 
@@ -50,7 +49,6 @@ export function WorkspaceFilesPanel({
   useLayoutEffect(() => {
     browsing.set(source, view);
   }, [browsing, source, view]);
-  const [refresh, setRefresh] = useState(0);
   const [message, setMessage] = useState<{ path: string; text: string }>();
   const { id: spaceId, revision: spaceRevision } = space;
   const selected = view.preview ? view.selected : null;
@@ -83,11 +81,23 @@ export function WorkspaceFilesPanel({
   }
 
   return (
-    <section className="homecli-tools-panel-section" aria-label="文档与目录">
-      <div className="homecli-tools-scope homecli-tools-file-scope">
+    <section
+      className="homecli-tools-panel-section"
+      aria-label="文档与目录"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !selected || event.defaultPrevented || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        const tree = event.currentTarget.querySelector("file-tree-container")?.shadowRoot;
+        if (!tree?.activeElement) {
+          const row = tree?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]');
+          (row ?? event.currentTarget.closest("aside"))?.focus();
+        }
+        browse({ ...view, preview: false });
+      }}
+    >
+      <div className="homecli-tools-scope">
         <strong>工作区文件</strong>
         <code title={root}>{root}</code>
-        <IconButton icon={RefreshCw} label="刷新目录" onClick={() => setRefresh((value) => value + 1)} />
       </div>
       <DirectoryFileTree
         key={JSON.stringify([engine.connectionGeneration, source, spaceRevision, remote])}
@@ -99,7 +109,6 @@ export function WorkspaceFilesPanel({
           setMessage(undefined);
           browse({ ...view, selected: path, preview: true });
         }}
-        refresh={refresh}
         loadPage={loadPage}
       />
       {selected ? (
@@ -107,7 +116,6 @@ export function WorkspaceFilesPanel({
           <header className="homecli-file-preview-heading">
             <FileIcon name={selected} />
             <h3 title={selected}>{selected}</h3>
-            <IconButton icon={ArrowLeft} label="返回文件树" onClick={() => browse({ ...view, preview: false })} />
           </header>
           {preview.isError ? <p role="alert">{preview.error.message}</p> : null}
           {preview.isFetching && !preview.data ? <p role="status">正在打开文件…</p> : null}
