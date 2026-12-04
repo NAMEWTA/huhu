@@ -1,17 +1,20 @@
 .hu-icon-btn {
-  height: 32px;
-  width: 32px;
-  min-height: 32px;
-  border-radius: 6px;
-  color: var(--muted);
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
+  width: var(--control-h);
+  height: var(--control-h);
+  min-height: var(--control-h);
   padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--muted);
 }
-.hu-icon-btn:hover {
-  background: var(--muted-bg);
-  color: var(--text);
+@media (hover: hover) {
+  .hu-icon-btn:where(:hover:not(:disabled, [aria-disabled="true"])) {
+    background: var(--muted-bg);
+    color: var(--text);
+  }
 }
 .badge-neutral {
   background: var(--muted-bg);
@@ -51,21 +54,6 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-.hu-icon-btn:hover:not(:disabled) {
-  background: var(--muted-bg);
-  color: var(--text);
-}
-.hu-icon-btn {
-  width: var(--icon-control-size);
-  height: var(--icon-control-size);
-  min-height: var(--icon-control-size);
-  border-radius: 6px;
-  flex-shrink: 0;
-  transition:
-    background-color var(--motion-fast, 120ms) var(--ease-out, ease-out),
-    color var(--motion-fast, 120ms) var(--ease-out, ease-out),
-    scale var(--motion-fast, 120ms) var(--ease-out, ease-out);
 }
 .hu-field-label {
   font-size: var(--fs-list);

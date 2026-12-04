@@ -2,6 +2,7 @@ import React, { createContext, forwardRef, useContext, useLayoutEffect, useRef, 
 import * as Tooltip from "@radix-ui/react-tooltip";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import * as Switch from "@radix-ui/react-switch";
+import { overlayContainer } from "./host-ui.js";
 
 const HasTooltipProvider = createContext(false);
 
@@ -18,14 +19,24 @@ export function ControlsProvider({ children }: { children: ReactNode }) {
 
 export function Hint({ label, children, side = "bottom" }: { label: ReactNode; children: ReactElement; side?: "top" | "right" | "bottom" | "left" }) {
   const provided = useContext(HasTooltipProvider);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [container, setContainer] = useState<HTMLElement | null>(null);
   const content = (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
-      <Tooltip.Portal>
-        <Tooltip.Content className="hu-tooltip" side={side} sideOffset={7} collisionPadding={10}>
-          {label}
-        </Tooltip.Content>
-      </Tooltip.Portal>
+    <Tooltip.Root
+      onOpenChange={(open) => {
+        if (open && trigger.current) setContainer(overlayContainer(trigger.current.ownerDocument.body, trigger.current));
+      }}
+    >
+      <Tooltip.Trigger asChild ref={trigger}>
+        {children}
+      </Tooltip.Trigger>
+      {container && (
+        <Tooltip.Portal container={container}>
+          <Tooltip.Content className="hu-tooltip" side={side} sideOffset={7} collisionPadding={10}>
+            {label}
+          </Tooltip.Content>
+        </Tooltip.Portal>
+      )}
     </Tooltip.Root>
   );
   return provided ? content : <ControlsProvider>{content}</ControlsProvider>;
@@ -40,7 +51,7 @@ export interface ActionButtonProps extends ButtonHTMLAttributes<HTMLButtonElemen
 export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(function ActionButton({ variant = "default", icon: Icon, children, className = "", ...props }, ref) {
   return (
     <button ref={ref} type="button" className={`hu-btn hu-btn-${variant} ${className}`} {...props}>
-      {Icon && <Icon size={16} aria-hidden />} {children}
+      {Icon && <Icon className="hu-control-icon" aria-hidden />} {children}
     </button>
   );
 });
@@ -53,7 +64,7 @@ export interface IconActionButtonProps extends ButtonHTMLAttributes<HTMLButtonEl
 export const IconActionButton = forwardRef<HTMLButtonElement, IconActionButtonProps>(function IconActionButton({ icon: Icon, label, className = "", ...props }, ref) {
   const button = (
     <button ref={ref} type="button" className={`hu-icon-btn ${className}`} aria-label={label} title={props.disabled ? label : undefined} {...props}>
-      <Icon size={17} aria-hidden />
+      <Icon className="hu-control-icon" aria-hidden />
     </button>
   );
   return props.disabled ? button : <Hint label={label}>{button}</Hint>;
@@ -94,7 +105,7 @@ export function ChoiceSegmented({ items, value, onChange, className = "", label 
   };
   return (
     <RovingFocus.Root orientation="horizontal" loop asChild>
-      <div ref={root} className={`hu-segmented-alt hu-segmented ${className}`} role="tablist" aria-label={label} data-measured={indicator.width > 0 ? "true" : undefined}>
+      <div ref={root} className={`hu-segmented-alt hu-segmented hu-control-group ${className}`} role="tablist" aria-label={label} data-measured={indicator.width > 0 ? "true" : undefined}>
         <span className="hu-segmented-indicator" style={style} aria-hidden="true" />
         {items.map((item) => {
           const Icon = item.icon;
@@ -102,7 +113,7 @@ export function ChoiceSegmented({ items, value, onChange, className = "", label 
           return (
             <RovingFocus.Item key={item.id} focusable={!item.disabled} active={selected} asChild>
               <button type="button" role="tab" aria-selected={selected} className={selected ? "active" : ""} disabled={item.disabled} onClick={() => onChange(item.id)}>
-                {Icon && <Icon size={14} aria-hidden />} {item.label}
+                {Icon && <Icon className="hu-control-icon" aria-hidden />} {item.label}
               </button>
             </RovingFocus.Item>
           );
