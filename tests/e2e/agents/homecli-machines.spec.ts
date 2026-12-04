@@ -736,7 +736,8 @@ test("hc01 A14 窄窗的机器行展开完整 SSH 目标与原因，键盘重试
     box.why = "连接超时，测试机返回的完整失败原因";
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.setViewportSize({ width: 520, height: 640 });
-    await page.getByRole("button", { name: "机器管理", exact: true }).click();
+    await page.getByTestId("homecli-module").getByRole("button", { name: "会话导航", exact: true }).click();
+    await page.getByTestId("homecli-sidebar-drawer").getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
     await expect(dialog.getByRole("button", { name: "添加 HC 机器" })).toBeVisible();
     const row = dialog.locator('[data-machine-id="host-box"]');
