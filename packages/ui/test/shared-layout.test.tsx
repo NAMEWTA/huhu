@@ -81,7 +81,64 @@ test("表格分组、两档密度、空组、加载、操作槽与表头多选",
   await act(async () => root.render(<Sample density="compact" loading />));
   expect(region.querySelector("table")?.dataset.density).toBe("compact");
   expect(region.querySelector("table")?.getAttribute("aria-busy")).toBe("true");
-  expect(region.querySelectorAll(".hu-data-table-skeleton")).toHaveLength(3);
+  expect(host.querySelector(".hu-data-table-message[role='status']")?.textContent).toBe("正在读取记录…");
+  expect(region.querySelector("tbody tr")).toBeNull();
+});
+
+test("列表滚动区用 F2 进入列宽调整，改变列宽后 Esc 归焦", async () => {
+  await act(async () =>
+    root.render(
+      <DataTable
+        label="对照"
+        rows={[{ id: "first" }]}
+        rowKey={({ id }) => id}
+        columns={[
+          { id: "name", header: "名称", width: 160, cell: ({ id }) => id },
+          { id: "state", header: "状态", width: 98, cell: () => "完成" },
+        ]}
+      />,
+    ),
+  );
+  const region = host.querySelector<HTMLElement>(".hu-data-table-scroll")!;
+  const [name, state] = host.querySelectorAll<HTMLButtonElement>(".hu-col-resizer");
+  const press = (target: HTMLElement, key: string) => act(async () => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+  region.focus();
+  expect(name?.tabIndex).toBe(-1);
+  await press(region, "F2");
+  expect(document.activeElement).toBe(name);
+  await press(name!, "ArrowDown");
+  expect(document.activeElement).toBe(state);
+  await press(state!, "ArrowRight");
+  expect(host.querySelectorAll<HTMLElement>("col")[1]?.style.width).toBe("106px");
+  await press(state!, "Escape");
+  expect(document.activeElement).toBe(region);
+});
+
+test("分组标题与空组提示计入 199、200、201 展示行阈值", async () => {
+  for (const count of [199, 200, 201]) {
+    await act(async () =>
+      root.render(
+        <DataTable
+          label="发生记录"
+          columns={[{ id: "title", header: "名称", cell: ({ label }) => label }]}
+          rowKey={({ id }) => id}
+          groups={[
+            {
+              id: "available",
+              label: "已完成",
+              rows: Array.from({ length: count - 3 }, (_, index) => ({ id: String(index), label: `完成 ${index + 1}` })),
+            },
+            { id: "wait", label: "等待", rows: [], empty: "暂无等待项" },
+          ]}
+        />,
+      ),
+    );
+    const region = host.querySelector<HTMLElement>(".hu-data-table-scroll")!;
+    const table = region.querySelector("table");
+    expect(region.dataset.virtual).toBe(count === 201 ? "true" : undefined);
+    expect(table?.getAttribute("aria-rowcount")).toBe(count === 201 ? "202" : null);
+    if (count <= 200) expect(region.querySelectorAll("tbody tr")).toHaveLength(count);
+  }
 });
 
 test("页面骨架、结构化卡片与示例表单固定底栏", async () => {
