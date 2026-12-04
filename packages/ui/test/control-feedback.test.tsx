@@ -73,6 +73,33 @@ test("返回失败或拒绝时给出错误，重试成功后清除错误", async
   expect(status?.textContent).toBe("已复制");
 });
 
+test("带文字的按钮支持原生禁用和局部成功、拒绝文案", async () => {
+  const denied = new DOMException("denied", "NotAllowedError");
+  const onCopy = vi.fn<() => Promise<void>>().mockRejectedValueOnce(denied).mockResolvedValueOnce(undefined);
+  const errorMessage = vi.fn(() => "剪贴板权限不足。");
+  const render = (disabled: boolean) => root.render(<CopyFeedbackButton label="复制地址" text="本机地址" disabled={disabled} onCopy={onCopy} successMessage="已复制地址。" errorMessage={errorMessage} />);
+  await act(async () => render(true));
+  const button = host.querySelector("button")!;
+  const status = host.querySelector('[role="status"]')!;
+  expect(button.textContent).toBe("本机地址");
+  expect(button.getAttribute("aria-label")).toBe("复制地址");
+  expect(button.disabled).toBe(true);
+  await act(async () => button.click());
+  expect(onCopy).not.toHaveBeenCalled();
+
+  await act(async () => render(false));
+  button.focus();
+  await act(async () => button.click());
+  expect(errorMessage).toHaveBeenCalledWith(denied);
+  expect(status.textContent).toBe("剪贴板权限不足。");
+  expect(status.hasAttribute("data-visible")).toBe(true);
+  await act(async () => button.click());
+  expect(status.textContent).toBe("已复制地址。");
+  expect(status.hasAttribute("data-visible")).toBe(true);
+  expect(document.activeElement).toBe(button);
+  expect(button.querySelector(".lucide-check")).not.toBeNull();
+});
+
 test("卸载清理复位计时，迟到的成功不为随后挂载的按钮显示对勾", async () => {
   const write = pendingWrite();
   await act(async () => root.render(<CopyFeedbackButton key="first" label="复制路径" onCopy={() => write.result} />));

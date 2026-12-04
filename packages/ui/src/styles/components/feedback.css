@@ -40,15 +40,28 @@
   display: inline-grid;
   justify-items: center;
   vertical-align: middle;
+  max-inline-size: 100%;
 }
-.hu-copy-feedback[data-status="success"] > .hu-icon-btn {
+.hu-copy-feedback[data-local-feedback] {
+  justify-items: start;
+}
+.hu-copy-feedback > .hu-btn {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hu-copy-feedback[data-status="success"] > :is(.hu-icon-btn, .hu-btn),
+.hu-copy-feedback[data-status="success"] > .hu-copy-feedback-status {
   color: var(--success-text);
 }
 .hu-copy-feedback[data-status="error"] > .hu-copy-feedback-status {
   color: var(--danger-text);
-  font-size: var(--fs-meta);
 }
-.hu-copy-feedback:not([data-status="error"]) > .hu-copy-feedback-status {
+.hu-copy-feedback-status[data-visible] {
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+.hu-copy-feedback-status:not([data-visible]) {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;

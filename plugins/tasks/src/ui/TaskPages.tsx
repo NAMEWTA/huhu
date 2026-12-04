@@ -1,6 +1,6 @@
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
-import { Banner, Button, IconButton } from "@huhu/ui";
-import { Ellipsis, PanelLeft, SlidersHorizontal } from "lucide-react";
+import { Banner, Button, EmptyState, IconButton } from "@huhu/ui";
+import { Ellipsis, ListTodo, PanelLeft, SlidersHorizontal } from "lucide-react";
 import { type ReactNode } from "react";
 import { FolderGlyph } from "./FolderGlyph.js";
 import type { DependencyIndex } from "../shared/dependency-index.js";
@@ -54,7 +54,7 @@ export function PageShell({
           {navButton}
           <span className="tasks-crumb">{crumb}</span>
         </div>
-        <div className="tasks-headingline">
+        <div className="tasks-headingline" data-control-toolbar="">
           <h1 tabIndex={-1} data-testid="task-page-title">
             {title}
           </h1>
@@ -90,9 +90,8 @@ function Skeleton() {
 
 export function EmptyNote({ text, action }: { text: string; action?: ReactNode }) {
   return (
-    <div className="tasks-empty" data-testid="task-empty">
-      <p>{text}</p>
-      {action}
+    <div data-testid="task-empty">
+      <EmptyState icon={ListTodo} title={text} action={action} />
     </div>
   );
 }
@@ -107,7 +106,7 @@ function Content({ status, children }: { status: ListStatus; children: ReactNode
         <EmptyNote
           text={t.loadFailed}
           action={
-            <Button className="tasks-text-button" onClick={status.retry}>
+            <Button controlSize="compact" onClick={status.retry}>
               {t.retry}
             </Button>
           }
@@ -156,9 +155,9 @@ export function NextBody({
           text={filtered ? t.nextEmptyFiltered : t.nextEmpty}
           action={
             filtered ? (
-              <button type="button" className="tasks-text-button" data-testid="task-filter-clear" onClick={onClearFilter}>
+              <Button variant="ghost" controlSize="compact" data-testid="task-filter-clear" onClick={onClearFilter}>
                 {t.seeAll}
-              </button>
+              </Button>
             ) : null
           }
         />
@@ -209,9 +208,9 @@ export function SearchBody({ results, query, ctx, folds, status, onClear }: { re
         <EmptyNote
           text={t.searchEmpty(query.trim())}
           action={
-            <button type="button" className="tasks-text-button" onClick={onClear}>
+            <Button variant="ghost" controlSize="compact" onClick={onClear}>
               {t.clearSearch}
-            </button>
+            </Button>
           }
         />
       ) : (

@@ -228,7 +228,7 @@ test("an empty category shows its own empty state and a cleared detail", async (
   click(tab("dismissed"));
   expect(rows()).toHaveLength(0);
   expect(host.textContent).toContain("暂无记录");
-  expect(host.textContent).toContain("一张清爽的工作桌");
+  expect(host.textContent).toContain("选择一条收集内容");
 });
 
 test("narrow: the list stays in front, a row pushes the detail and back restores the trigger row", async () => {

@@ -1,7 +1,7 @@
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { Badge, Button, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
+import { Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
 import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient } from "@huhu/workbench";
-import { ChevronRight, Copy, Eye, EyeOff, KeyRound, Plus } from "lucide-react";
+import { ChevronRight, Eye, EyeOff, KeyRound, Plus } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { EntryDetail, EntryIndex, SafeSession, Tag, TagList, UpdateEntryReceipt } from "../engine/personal.js";
@@ -359,7 +359,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
                   </h2>
                   <IconButton icon={Plus} label="新建条目" disabled={!catalog} data-testid="safe-new" onClick={() => catalog && openEditor({ kind: "create", revision: catalog.revision })} />
                 </div>
-                <div ref={search} className="hu-system-pane-search">
+                <div ref={search} className="hu-system-pane-search" data-control-toolbar="">
                   <SearchBox value={query} onChange={setQuery} placeholder="搜索名称、账号、标签或备注…" />
                 </div>
                 {catalog ? (
@@ -387,7 +387,27 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
                     正在读取条目…
                   </p>
                 ) : null}
-                {catalog && !list.length ? <EmptyState icon={KeyRound} title={catalog.entries.length ? "没有符合条件的条目" : "还没有个人条目"} /> : null}
+                {catalog && !loadError && !list.length ? (
+                  <EmptyState
+                    icon={KeyRound}
+                    title={term || tagFilter?.length !== 0 ? "没有符合条件的条目" : "还没有个人条目"}
+                    action={
+                      term || tagFilter?.length !== 0 ? (
+                        <Button
+                          variant="ghost"
+                          controlSize="compact"
+                          onClick={() => {
+                            setQuery("");
+                            filterTags([]);
+                            search.current?.querySelector("input")?.focus();
+                          }}
+                        >
+                          清除筛选
+                        </Button>
+                      ) : null
+                    }
+                  />
+                ) : null}
                 {list.map(({ item, hit, hitIndex }) => (
                   <SwipeActionRow
                     key={item.entryId}
@@ -627,18 +647,18 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
   }, [visible]);
 
   async function act(action: "reveal" | "copy") {
-    if (!visible || active.current) return;
+    if (!visible || active.current) return false;
     if (action === "reveal" && password !== null) {
       setPassword(null);
       return;
     }
     const sessionSignal = getSessionSignal();
-    if (!sessionSignal || sessionSignal.aborted) return;
+    if (!sessionSignal || sessionSignal.aborted) return false;
     const desktop = action === "copy" ? host() : undefined;
     const clipboard = action === "copy" && !desktop ? navigator.clipboard : undefined;
     if (action === "copy" && !desktop && typeof clipboard?.writeText !== "function") {
-      setFeedback("当前页面无法访问剪贴板。可选择「显示密码」后手动复制。");
-      return;
+      setFeedback("");
+      throw new DOMException("Clipboard unavailable", "NotSupportedError");
     }
     const controller = new AbortController();
     const signal = AbortSignal.any([sessionSignal, controller.signal]);
@@ -670,13 +690,13 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
         signal.throwIfAborted();
         await clipboard!.writeText(value);
       }
-      if (!signal.aborted) setFeedback("已复制密码。");
+      return !signal.aborted;
     } catch (cause) {
-      if (signal.aborted) return;
+      if (signal.aborted) return false;
       if (sessionEnded(cause)) onSessionEnded();
       else if (action === "reveal") setFeedback("无法显示当前账号的密码，请重试。");
-      else if (cause instanceof DOMException && cause.name === "NotAllowedError") setFeedback("剪贴板访问被拒绝。可选择「显示密码」后手动复制。");
-      else setFeedback("无法复制密码。可重试，或选择「显示密码」后手动复制。");
+      else throw cause;
+      return false;
     } finally {
       controller.abort();
       if (active.current === controller) {
@@ -688,16 +708,27 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
 
   return (
     <>
-      <div className="hu-secret-value">
+      <div className="hu-secret-value" data-control-toolbar="">
         <code data-testid="secret-value">{hasPassword ? (password === null ? "••••••••" : password || "未设置") : "未设置"}</code>
-        <Button type="button" icon={password === null ? Eye : EyeOff} disabled={!hasPassword || pending === "copy"} loading={pending === "reveal"} onClick={() => void act("reveal")}>
+        <Button controlSize="compact" icon={password === null ? Eye : EyeOff} disabled={!hasPassword || pending === "copy"} loading={pending === "reveal"} onClick={() => void act("reveal")}>
           {pending === "reveal" ? "正在读取" : password === null ? "显示密码" : "隐藏密码"}
         </Button>
-        <Button type="button" icon={Copy} disabled={!hasPassword || pending === "reveal"} loading={pending === "copy"} onClick={() => void act("copy")}>
-          复制密码
-        </Button>
+        {visible && (
+          <CopyFeedbackButton
+            label="复制密码"
+            text="复制密码"
+            disabled={!hasPassword || pending === "reveal"}
+            onCopy={() => act("copy")}
+            successMessage="已复制密码。"
+            errorMessage={(cause) => {
+              if (cause instanceof DOMException && cause.name === "NotSupportedError") return "当前页面无法访问剪贴板。可选择「显示密码」后手动复制。";
+              if (cause instanceof DOMException && cause.name === "NotAllowedError") return "剪贴板访问被拒绝。可选择「显示密码」后手动复制。";
+              return "无法复制密码。可重试，或选择「显示密码」后手动复制。";
+            }}
+          />
+        )}
       </div>
-      <div role="status">{feedback}</div>
+      <div role="status">{visible ? feedback : ""}</div>
     </>
   );
 }
