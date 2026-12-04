@@ -38,6 +38,7 @@ import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-p
 import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { caller, pauseRules, withTaskCodex, type Call } from "../helpers/task-codex.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 
 test.afterAll(disposeCandidate);
 
@@ -54,7 +55,13 @@ async function listDispatches(call: Call, taskId: string) {
 }
 
 async function openTask(page: Page, title: string) {
-  await page.getByRole("button", { name: "任务", exact: true }).first().click();
+  const rail = page.getByRole("navigation", { name: "功能图标栏", exact: true });
+  if (await rail.isVisible()) {
+    await rail.getByRole("button", { name: "任务", exact: true }).click();
+  } else {
+    await openModuleFromDrawer(page, "任务");
+  }
+  await expect(page.getByTestId("tasks-module")).toBeVisible();
   const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: `任务详情 ${title}`, exact: true }));
   // Clicking the selected task again closes its detail, and a restarted workbench restores the detail it had open.
   if (!(await detail.isVisible())) await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
