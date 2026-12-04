@@ -97,7 +97,7 @@
 :is(button.hu-btn, button.hu-icon-btn, select.hu-select, .hu-search-box > button):focus-visible {
   outline-offset: -2px;
 }
-:is(h1, h2, h3, h4, h5, h6):not(:where(.ok-root *))[tabindex="-1"]:focus {
+:is(h1, h2, h3, h4, h5, h6):where(:not([class~="ok-root"] *))[tabindex="-1"]:focus {
   outline: none;
 }
 :where(.hu-btn, .hu-icon-btn):not(:disabled, [aria-disabled="true"]):active {
