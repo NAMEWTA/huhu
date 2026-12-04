@@ -42,7 +42,12 @@ test("T3 Tasks、Inbox、Mail 的列表操作、空态与窄屏回焦", async ()
       await expect(detail).toBeVisible();
       await page.getByTestId("task-pane-back").click();
       await expect(title).toBeFocused();
-      await row.getByTestId("task-status").click();
+      await page.clock.install();
+      const status = row.getByTestId("task-status");
+      await status.click();
+      await expect(status).toHaveAccessibleName(/^撤销完成 /u);
+      expect((await call<{ status: string }>(page, "tasks.read", { id: task.id })).status).toBe("open");
+      await page.clock.fastForward(5000);
       await expect.poll(async () => (await call<{ status: string }>(page, "tasks.read", { id: task.id })).status).toBe("completed");
 
       await openModule(page, "收件箱");
