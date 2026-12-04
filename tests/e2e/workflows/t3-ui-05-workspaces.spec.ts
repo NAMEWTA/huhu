@@ -61,7 +61,7 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
         expect(right).toBeLessThan(width);
         await page.mouse.click((right + width) / 2, y + height / 2);
       }
-      await expect(drawer).toBeHidden();
+      await expect(drawer, `${width}px 的会话导航应关闭`).toBeHidden();
       await expect(trigger).toBeFocused();
       await expect(terminal).toHaveAttribute("data-t3-continuity", "original");
       if (width !== 390) continue;

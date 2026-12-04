@@ -2,7 +2,7 @@ import React, { createContext, forwardRef, useContext, useLayoutEffect, useRef, 
 import * as Tooltip from "@radix-ui/react-tooltip";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import * as Switch from "@radix-ui/react-switch";
-import { overlayContainer } from "./host-ui.js";
+import { overlayContainer, requestDialogClose } from "./host-ui.js";
 
 const HasTooltipProvider = createContext(false);
 
@@ -32,7 +32,19 @@ export function Hint({ label, children, side = "bottom" }: { label: ReactNode; c
       </Tooltip.Trigger>
       {container && (
         <Tooltip.Portal container={container}>
-          <Tooltip.Content className="hu-tooltip" side={side} sideOffset={7} collisionPadding={10}>
+          <Tooltip.Content
+            className="hu-tooltip"
+            side={side}
+            sideOffset={7}
+            collisionPadding={10}
+            onEscapeKeyDown={(event) => {
+              if (event.defaultPrevented || !(container instanceof HTMLDialogElement) || !container.matches('dialog[open][data-variant="navigation"]')) return;
+              if (!(event.target instanceof Element) || event.target.closest("dialog[open]") !== container) return;
+              // The focused navigation item can open a hint. Route its Escape through the drawer's cancel handler.
+              event.preventDefault();
+              if (!event.isComposing && event.keyCode !== 229) requestDialogClose(container);
+            }}
+          >
             {label}
           </Tooltip.Content>
         </Tooltip.Portal>

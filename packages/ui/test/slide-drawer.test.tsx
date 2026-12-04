@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, createRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { MotionProvider, SlideDrawer, type SlideDrawerProps } from "../src/index.js";
+import { Hint, MotionProvider, SlideDrawer, type SlideDrawerProps } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -307,4 +307,33 @@ test("导航抽屉将当前项滚入视口，并在原生归焦后回到指定�
   await settle();
   expect(document.activeElement).toBe(trigger);
   expect(onClosed).toHaveBeenCalledTimes(1);
+});
+
+test("导航抽屉的当前项显示提示时，Esc 仍请求关闭抽屉", async () => {
+  const current = createRef<HTMLButtonElement>();
+  const onClose = vi.fn();
+  await act(() =>
+    root.render(
+      <MotionProvider preference="full">
+        <SlideDrawer {...base} open variant="navigation" initialFocusRef={current} onClose={onClose}>
+          <Hint label="当前会话">
+            <button type="button" ref={current}>
+              会话
+            </button>
+          </Hint>
+        </SlideDrawer>
+      </MotionProvider>,
+    ),
+  );
+  expect(document.activeElement).toBe(current.current);
+  expect(dialog()!.querySelector('[role="tooltip"]')?.textContent).toBe("当前会话");
+
+  await act(() => {
+    current.current!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, isComposing: true }));
+  });
+  expect(onClose).not.toHaveBeenCalled();
+  await act(() => {
+    current.current!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
