@@ -212,7 +212,9 @@ test("T3 插件中心、网关及健康中心的入口和状态", async () => {
     await expect(center.getByRole("textbox", { name: "搜索外部扩展…" })).toHaveValue("");
     await expect(center.getByRole("tab", { name: "全部" })).toHaveAttribute("aria-selected", "true");
     await builtin.click();
-    await center.getByTestId("plugin-row").and(center.locator('[data-plugin="safe"]')).filter({ visible: true }).click();
+    await expect(builtin).toHaveAttribute("aria-selected", "true");
+    const availablePlugins = center.getByRole("tabpanel", { name: "全部", exact: true });
+    await availablePlugins.locator('[data-testid="plugin-row"][data-plugin="safe"]').click();
     const safeSwitch = center.getByRole("switch", { name: /保险箱/ });
     await expect(safeSwitch).toBeChecked();
     await safeSwitch.click();
