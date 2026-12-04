@@ -10,6 +10,7 @@ import { mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession } from ".
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
 import { loopbackOAuth } from "../../../packages/kernel/test/fixtures/mcp-oauth.js";
 import { openApp, root, rmTree, USER_DATA_ARG } from "../helpers/launch.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 
@@ -103,7 +104,7 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 800, height: 600 } });
     await web.goto(links[0]!);
-    await web.getByRole("button", { name: "能力网关", exact: true }).click();
+    await openModuleFromDrawer(web, "能力网关");
     await web.getByRole("textbox", { name: "筛选能力" }).fill("notes.list");
     const webPolicy = web.getByRole("region", { name: "工具开放策略" });
     await expect(webPolicy.getByText(/请在桌面工作台更改授权/)).toBeVisible();

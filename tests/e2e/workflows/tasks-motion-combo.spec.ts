@@ -4,6 +4,7 @@ import path from "node:path";
 import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
 import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, stubSystemTrash } from "../helpers/launch.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function expectCentered(dialog: Locator) {
@@ -52,7 +53,7 @@ test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与 Inbo
     await page.waitForTimeout(1_100);
     for (let index = 1; index <= 14; index++) await complete(await create(`完成历史 ${index}`, keep.id));
 
-    const enter = (name: string) => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name, exact: true }).click();
+    const enter = (name: string) => openModuleFromDrawer(page, name);
     await enter("任务");
     const workspace = page.getByTestId("task-workspace");
     await expect(workspace).toHaveAttribute("data-tier", "narrow");
