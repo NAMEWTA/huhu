@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useRef, useState, type ReactNode } from "react";
@@ -306,7 +307,9 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   expect(graph().querySelector("header .hu-graph-source")?.textContent).toContain("review");
   fake.data.set("homecli.runtime.coreStatus", { state: "disconnected", version: null });
   await mount(<HomecliModule section="" onSection={() => {}} />);
-  expect(graph().querySelector("header [role='status']")?.textContent).toBe("未连接");
+  const graphConnection = graph().querySelector("header [role='status']")!;
+  expect(graphConnection.textContent).toBe("未连接");
+  expect(graphConnection.closest(".homecli-machine-connection")?.getAttribute("data-state")).toBe("disconnected");
   const graphTree = graph().querySelector("file-tree-container")?.shadowRoot;
   await vi.waitFor(() => expect(graphTree?.querySelector('[role="treeitem"][data-item-path="src/"]')?.getAttribute("aria-expanded")).toBe("true"));
   expect(graphTree?.querySelector('[role="treeitem"][data-item-path="src/source.md"]')?.getAttribute("aria-selected")).toBe("true");
@@ -758,7 +761,10 @@ test("侧栏仅显示机器状态，Space 离线提示可打开登录入口", as
   expect(dialog().querySelector('section[aria-label="登录 box"] [data-testid="homecli-pty"]')).not.toBeNull();
 });
 
-test("远端离线提示位于工具页签上方，同代接回采用实际活动状态", async () => {
+test("远端未连接显示空心点和离线提示，同代接回采用实际活动状态", async ({ onTestFinished }) => {
+  const style = document.head.appendChild(document.createElement("style"));
+  style.textContent = readFileSync(new FileURL("../src/ui/workbench-tools.css", import.meta.url), "utf8") + "\n:root { --faint: #666; --success-text: #080; }";
+  onTestFinished(() => style.remove());
   const target = { ...space, id: "offline", machineId: "host-box" };
   fake.desktop = true;
   fake.data.set("homecli.workspaces.local.list", [space]);
@@ -782,6 +788,8 @@ test("远端离线提示位于工具页签上方，同代接回采用实际活�
   expect(sidebar.querySelector("header")?.textContent).toContain("连接失败");
   expect(sidebar.textContent).not.toMatch(/连接超时|在终端中登录|立即重试/);
   const frame = outer.querySelector(".homecli-space-frame")!;
+  const connection = () => frame.querySelector(".homecli-space-connection")!;
+  expect(connection().getAttribute("data-state")).toBe("unreachable");
   const notice = frame.querySelector(".homecli-relay-notice")!;
   expect(notice.previousElementSibling?.classList.contains("homecli-space-heading")).toBe(true);
   expect(notice.nextElementSibling?.getAttribute("aria-label")).toBe("Space 工具");
@@ -795,15 +803,27 @@ test("远端离线提示位于工具页签上方，同代接回采用实际活�
   expect(document.activeElement).toBe(retry);
   await click(retry);
   expect(capability("homecli.machines.connect")).toEqual([["homecli.machines.connect", { id: machine.id, name: machine.name }, { write: true }]]);
-  const paneLabel = () => outer.querySelector(".homecli-workspace-pane-header .homecli-session-status")?.textContent;
-  expect(paneLabel()).toBe("待核对");
+  fake.data.set("homecli.machines.list", { machines: [{ id: target.machineId, name: "box", state: "disconnected" }] });
+  await render();
+  const sidebarState = sidebar.querySelector(".homecli-machine-state");
+  expect(sidebarState?.textContent).toBe("未连接");
+  expect(sidebarState?.childElementCount).toBe(0);
+  expect(connection().textContent).toBe("未连接");
+  expect(connection().getAttribute("data-state")).toBe("disconnected");
+  const dot = () => connection().querySelector('.homecli-machine-dot[aria-hidden="true"]')!;
+  expect(getComputedStyle(dot())).toMatchObject({ backgroundColor: "rgba(0, 0, 0, 0)", borderTopStyle: "solid", borderTopWidth: "1px" });
+  const paneStatus = () => outer.querySelector(".homecli-workspace-pane-header .homecli-session-status")!;
+  expect(paneStatus().textContent).toBe("待核对");
+  expect(paneStatus().querySelector('.homecli-session-marker[data-state="unknown"]')).not.toBeNull();
   const renderer = outer.querySelector('[data-testid="homecli-pty"]');
 
   ready = true;
   fake.data.set("homecli.machines.list", { machines: [{ id: target.machineId, name: "box", state: "connected" }] });
   await render();
   expect(frame.querySelector(".homecli-relay-notice")).toBeNull();
-  expect(paneLabel()).toBe("待命");
+  expect(connection().textContent).toBe("已连接");
+  expect(getComputedStyle(dot()).backgroundColor).toBe("rgb(0, 136, 0)");
+  expect(paneStatus().textContent).toBe("待命");
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(renderer);
 
   fake.data.set("homecli.sessions.live", {
@@ -812,7 +832,7 @@ test("远端离线提示位于工具页签上方，同代接回采用实际活�
     agents: [{ id: "agent", sessionId: terminal.id, parentId: null, address: terminal.address, provider: "shell", title: terminal.label, activity: "running", machineId: target.machineId, spaceId: target.id }],
   });
   await render();
-  expect(paneLabel()).toBe("运行中");
+  expect(paneStatus().textContent).toBe("运行中");
 });
 
 test("归入 Space 对话框为目标选择器提供原型文案与关联标签", async () => {
@@ -919,7 +939,10 @@ test("未归类标明外部发现和程序，行末箭头与原终端共用入�
   await click(row);
   expect(open).toHaveBeenCalledExactlyOnceWith(agent);
   await render("disconnected");
-  expect(outer.querySelector('.homecli-inbox-heading-row [role="status"]')?.textContent).toBe("未连接");
+  const connection = outer.querySelector('.homecli-inbox-heading-row [role="status"]')!;
+  expect(connection.textContent).toBe("未连接");
+  expect(connection.getAttribute("data-state")).toBe("disconnected");
+  expect(connection.querySelector('.homecli-machine-dot[aria-hidden="true"]')).not.toBeNull();
   expect(outer.querySelector(".homecli-inbox-summary")?.textContent).toContain("1 个上次可见 · 待核对");
 });
 

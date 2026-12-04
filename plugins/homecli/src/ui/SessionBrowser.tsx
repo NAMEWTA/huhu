@@ -175,8 +175,8 @@ export function SessionBrowser({
                 {page.machine.id === "local" ? <Monitor aria-hidden size={14} /> : <Server aria-hidden size={14} />}
                 {page.machine.name} <span aria-hidden>/</span> 外部发现
               </p>
-              <span className="homecli-machine-summary-state" role="status">
-                <i aria-hidden className="homecli-status-dot" data-state={inboxState} />
+              <span className="homecli-machine-summary-state homecli-machine-connection" role="status" data-state={inboxState}>
+                <span className="homecli-machine-dot" aria-hidden />
                 <span>{machineStateLabel[inboxState] ?? "未连接"}</span>
               </span>
             </div>
