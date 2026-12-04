@@ -121,14 +121,19 @@
     overflow: hidden;
     min-inline-size: 0;
     border: 1px solid var(--line);
-    border-radius: var(--radius-control);
+    border-block-start-width: 2px;
     background: var(--panel);
   }
   .homecli-workspace-leaf[hidden] {
     display: none;
   }
   .homecli-workspace-leaf[data-active="true"] {
-    border-color: var(--focus);
+    border-block-start-color: var(--accent-strong);
+  }
+  @media (forced-colors: active) {
+    .homecli-workspace-leaf[data-active="true"] {
+      border-block-start-color: Highlight;
+    }
   }
   .homecli-workspace-leaf[data-drop-edge]::after {
     content: attr(data-drop-label);
@@ -183,10 +188,10 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
     min-inline-size: 0;
-    min-block-size: 27px;
-    padding-inline: 5px;
+    min-block-size: 32px;
+    padding-inline: 7px;
     border-block-end: 1px solid var(--line);
     font-size: 12px;
     touch-action: none;
@@ -200,7 +205,9 @@
     cursor: grab;
     touch-action: none;
   }
-  .homecli-pane-drag-handle :is(strong, small) {
+  .homecli-pane-drag-handle > strong,
+  .homecli-pane-directory :is(strong, code),
+  .homecli-pane-address {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -208,16 +215,29 @@
   .homecli-pane-drag-handle > .homecli-session-status {
     flex: none;
   }
-  .homecli-pane-drag-handle small {
-    margin-inline-start: 0;
+  .homecli-pane-address {
+    flex: 0 1 auto;
+    max-inline-size: 30%;
     font-size: 11px;
     color: var(--muted);
   }
-  .homecli-workspace-pane-header > .hu-badge {
-    max-inline-size: 5.5rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .homecli-pane-directory {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-inline-size: 0;
+    gap: 6px;
+    padding: 3px 7px;
+    border-block-end: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .homecli-pane-directory > svg {
+    flex: none;
+  }
+  .homecli-pane-directory > strong {
+    max-inline-size: 40%;
+    color: var(--accent-text);
   }
   .homecli-workspace-pane-body {
     flex: 1 1 auto;

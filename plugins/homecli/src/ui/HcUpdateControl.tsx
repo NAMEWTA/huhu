@@ -1,6 +1,6 @@
 import { Button, IconButton } from "@huhu/ui";
 import { queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
-import { RotateCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import type { MachineSelection, MachineStatus, MachineUpdateState } from "../shared/machines.js";
 import { usePolling } from "./WorkbenchAgentTree.js";
@@ -76,7 +76,7 @@ export function HcUpdateControl({
         )}
         <IconButton
           {...(menuTarget && { role: "menuitem", tabIndex: -1 })}
-          icon={RotateCw}
+          icon={RefreshCw}
           label="检测与更新"
           className="homecli-hc-check"
           aria-description={`${machine?.name ?? "本机"} 的 HC`}
@@ -96,7 +96,7 @@ export function HcUpdateControl({
 
   return (
     <div className="homecli-hc-update">
-      <Button variant="ghost" icon={RotateCw} aria-label="检测与更新" title="检测与更新" aria-disabled={busy} onClick={() => void check()}>
+      <Button variant="ghost" icon={RefreshCw} aria-label="检测与更新" title="检测与更新" aria-disabled={busy} onClick={() => void check()}>
         检测与更新
       </Button>
       {showResult && result}

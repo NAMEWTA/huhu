@@ -1,5 +1,5 @@
 import { Button, EmptyState, IconButton, type TerminalControl } from "@huhu/ui";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Maximize, Minimize, Pencil, Plus, Rows2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Folder, GitBranch, Maximize, Minimize, Pencil, Plus, Rows2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { leaves, type Pane, type PaneDrop, type PaneLeaf, type SplitDirection } from "../shared/workspace-layout.js";
 import { AgentIcon } from "./AgentIcon.js";
@@ -333,6 +333,7 @@ export function WorkspaceCanvas({
           const paused = remote && session?.state === "unknown";
           const paneStatus = session ? status(session) : null;
           const checkout = worktreeForDirectory(worktrees ?? [], session?.cwd);
+          const directory = checkout?.root ?? session?.cwd;
           const name = session?.name ?? (leaf.sessionId ? "原会话" : leaf.unbound ? "未绑定终端" : "空分栏");
           const hidden = index >= paneCount || Boolean(zoom && zoom !== leaf.id);
           const isSource = retained?.id === leaf.id;
@@ -369,10 +370,13 @@ export function WorkspaceCanvas({
                 <div className="homecli-pane-drag-handle">
                   <AgentIcon id={session?.provider ?? "shell"} name={name} size={14} />
                   <strong title={name}>{name}</strong>
-                  {remote && paneStatus}
-                  {session?.terminalId && <small title={session.cwd}>{[checkout ? worktreeLabel(checkout) : session.cwd?.split(/[/\\]/u).filter(Boolean).at(-1), session.terminalId].filter(Boolean).join(" · ")}</small>}
+                  {paneStatus}
                 </div>
-                {!remote && paneStatus}
+                {session?.terminalId && (
+                  <code className="homecli-pane-address" title={session.terminalId}>
+                    {session.terminalId}
+                  </code>
+                )}
                 {leaf.sessionId ? (
                   <>
                     <IconButton
@@ -534,6 +538,13 @@ export function WorkspaceCanvas({
                 ) : null}
                 <IconButton icon={X} label="收起视图" className="homecli-chrome-button" data-testid="workspace-pane-close" disabled={!editable} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
               </header>
+              {directory && (
+                <div className="homecli-pane-directory">
+                  {checkout ? <GitBranch aria-hidden size={12} /> : <Folder aria-hidden size={12} />}
+                  {checkout && <strong>{worktreeLabel(checkout)}</strong>}
+                  <code title={directory}>{directory}</code>
+                </div>
+              )}
               <div className="homecli-workspace-pane-body">
                 {session && (session.state === "running" || paused) ? (
                   <ScopedTerminal

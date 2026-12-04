@@ -109,6 +109,23 @@ test("远端窗格待核对时保留原终端，原进程失效后移除", async
   expect(input()).toBeNull();
 });
 
+test("窗格将 HC 地址与工作树分开显示，切换焦点保留终端实例", async () => {
+  const checkout = { root: "/work/review", branch: "review", head: null, primary: false, availability: "available" } as const;
+  const sessions = [{ ...props.sessions[0]!, cwd: "/work/review/packages/ui" }, props.sessions[1]!];
+  const renderPanes = (active: string) => act(() => root.render(<WorkspaceCanvas {...props} pane={split("columns")} active={active} sessions={sessions} worktrees={[checkout]} />));
+  await renderPanes(original.id);
+  const address = leaf().querySelector("header code");
+  const directory = leaf().querySelector(".homecli-pane-directory");
+  expect(address?.textContent).toBe("t1");
+  expect(directory?.querySelector("strong")?.textContent).toBe(checkout.branch);
+  expect(directory?.querySelector("code")?.textContent).toBe(checkout.root);
+  expect(leaf().dataset.active).toBe("true");
+  const renderer = input();
+  await renderPanes(sibling.id);
+  expect(leaf().dataset.active).toBe("false");
+  expect(input()).toBe(renderer);
+});
+
 test("focusing the lower terminal reveals its bottom inside the canvas", async () => {
   await render("rows", sibling.id);
   expect(leaf().getBoundingClientRect().bottom).toBeGreaterThan(canvas().getBoundingClientRect().bottom);

@@ -1,9 +1,10 @@
 import { Button, EmptyState } from "@huhu/ui";
-import { ChevronDown, Inbox, ListFilter, Monitor, PanelsTopLeft, Search, Server, Terminal } from "lucide-react";
+import { Cable, ChevronDown, Inbox, ListFilter, Monitor, PanelsTopLeft, Search, Server, Terminal } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { agentById } from "../shared/catalog.js";
 import type { Space } from "../shared/space.js";
 import { agentBranches, sessionGroups, type DerivedSpace, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import { machineStateLabel } from "./HcMachinesDialog.js";
 import { SessionMarker } from "./SessionMarker.js";
 import { AgentRow } from "./WorkbenchAgentTree.js";
 
@@ -29,7 +30,7 @@ export function SessionBrowser({
   footer,
 }: {
   page: SessionPage | undefined;
-  machines: Machine[];
+  machines: (Machine & { state?: string })[];
   spaces: Space[];
   directories: DerivedSpace[];
   agents: WorkbenchAgent[];
@@ -49,6 +50,10 @@ export function SessionBrowser({
   const filtered = !!(machine || attention);
   const caption = [attention && "待处理", machines.find(({ id }) => id === machine)?.name].filter(Boolean).join(" · ") || "筛选";
   const all = page?.kind === "all";
+  const inboxMachine = page?.kind === "inbox" ? machines.find(({ id }) => id === page.machine.id) : undefined;
+  const inboxState = inboxMachine?.state ?? "disconnected";
+  const inboxGroups = page?.kind === "inbox" ? directories.filter(({ machineId }) => (machineId ?? "local") === page.machine.id).map((directory) => ({ directory, rows: agents.filter(({ spaceId }) => spaceId === directory.id) })) : [];
+  const inboxCount = inboxGroups.reduce((count, { rows }) => count + rows.length, 0);
   useEffect(() => {
     if (page) heading.current?.focus({ preventScroll: true });
   }, [page]);
@@ -79,7 +84,16 @@ export function SessionBrowser({
                   <input ref={search} type="search" name="search" aria-label="搜索会话名称、目录或 HC 地址" placeholder="搜索会话" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
                 </label>
                 <div className="homecli-session-controls">
-                  <Button variant="ghost" icon={ListFilter} ref={filterToggle} aria-label={`筛选会话 · ${caption}`} aria-expanded={expanded} aria-controls={`${id}-filters`} onClick={() => setExpanded(!expanded)}>
+                  <Button
+                    className="homecli-session-filter"
+                    data-applied={filtered || undefined}
+                    icon={ListFilter}
+                    ref={filterToggle}
+                    aria-label={`筛选会话 · ${caption}`}
+                    aria-expanded={expanded}
+                    aria-controls={`${id}-filters`}
+                    onClick={() => setExpanded(!expanded)}
+                  >
                     {caption} <ChevronDown aria-hidden size={14} />
                   </Button>
                   <fieldset className="homecli-session-grouping">
@@ -156,34 +170,42 @@ export function SessionBrowser({
       {page?.kind === "inbox" && (
         <section className="homecli-main homecli-session-page" aria-label={`${page.machine.name} / 未归类`}>
           <header className="homecli-session-heading">
-            <p className="homecli-session-crumb">
-              {page.machine.id === "local" ? <Monitor aria-hidden size={14} /> : <Server aria-hidden size={14} />}
-              {page.machine.name} <span aria-hidden>/</span> 外部发现
-            </p>
+            <div className="homecli-inbox-heading-row">
+              <p className="homecli-session-crumb">
+                {page.machine.id === "local" ? <Monitor aria-hidden size={14} /> : <Server aria-hidden size={14} />}
+                {page.machine.name} <span aria-hidden>/</span> 外部发现
+              </p>
+              <span className="homecli-machine-summary-state" role="status">
+                <i aria-hidden className="homecli-status-dot" data-state={inboxState} />
+                <span>{machineStateLabel[inboxState] ?? "未连接"}</span>
+              </span>
+            </div>
             <h2 ref={heading} tabIndex={-1}>
               未归类
             </h2>
             <p className="homecli-session-scope">在这台机器发现的终端按目录显示。</p>
           </header>
           <div className="homecli-session-scroll">
-            {directories
-              .filter(({ machineId }) => (machineId ?? "local") === page.machine.id)
-              .map((directory) => {
-                const rows = agents.filter(({ spaceId }) => spaceId === directory.id);
-                return (
-                  <section key={directory.id} className="homecli-session-group" data-testid="homecli-derived-space">
-                    <h3>
-                      {directory.root ?? "目录待确认"} <small>{rows.length} 个会话</small>
-                    </h3>
-                    <ul className="homecli-tools-tree">
-                      {agentBranches(rows, false).map((node) => (
-                        <AgentRow key={node.agent.id} node={node} selected={null} spaces={[]} onOpen={onOpen} address showScope={false} showProgram />
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
-            {!directories.some(({ machineId }) => (machineId ?? "local") === page.machine.id) && <EmptyState icon={Inbox} title="未归类已清空" hint="新的外部终端会在核对归属后出现。" />}
+            {inboxGroups.map(({ directory, rows }) => (
+              <section key={directory.id} className="homecli-session-group" data-testid="homecli-derived-space">
+                <h3>
+                  {directory.root ?? "目录待确认"} <small>{rows.length} 个会话</small>
+                </h3>
+                <ul className="homecli-tools-tree">
+                  {agentBranches(rows, false).map((node) => (
+                    <AgentRow key={node.agent.id} node={node} selected={null} spaces={[]} onOpen={onOpen} address showScope={false} showProgram />
+                  ))}
+                </ul>
+              </section>
+            ))}
+            {!inboxGroups.length && <EmptyState icon={Inbox} title="未归类已清空" hint="新的外部终端会在核对归属后出现。" />}
+            <footer className="homecli-inbox-summary">
+              <Cable aria-hidden size={14} />
+              <span>HC · {page.machine.name}</span>
+              <span aria-hidden>／</span>
+              <span>{inboxState === "connected" ? `${inboxCount} 个活跃会话` : `${inboxCount} 个上次可见 · 待核对`}</span>
+              <span>当前 Vault</span>
+            </footer>
           </div>
           {footer}
         </section>

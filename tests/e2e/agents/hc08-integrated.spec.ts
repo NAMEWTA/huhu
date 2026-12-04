@@ -359,7 +359,8 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   await close.getByRole("button", { name: "取消", exact: true }).click();
   await expect(row).toBeFocused();
   await expect(spaceRow(page, localSpace)).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("tab", { name: "终端", exact: true })).toHaveAttribute("aria-selected", "true");
+  const tools = workspace.getByRole("tablist", { name: "Space 工具", exact: true });
+  await expect(tools.getByRole("tab", { name: "终端", exact: true })).toHaveAttribute("aria-selected", "true");
   expect(await panes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-pane-id")))).toEqual(paneIds);
   expect([await localLayout(), await remoteLayout()]).toEqual(layouts);
 

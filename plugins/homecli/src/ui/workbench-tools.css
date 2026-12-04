@@ -68,9 +68,15 @@
     border-block-end: 1px solid var(--line);
   }
 
-  .homecli-side-intro button[aria-current="page"] {
+  .homecli-side-intro > .homecli-sidebar-link[aria-current="page"] {
     color: var(--accent-text);
     background: var(--accent-soft);
+    font-weight: 650;
+  }
+  @media (forced-colors: active) {
+    .homecli-side-intro > .homecli-sidebar-link[aria-current="page"] {
+      border-color: Highlight;
+    }
   }
 
   .homecli-tools-section-head {
@@ -472,9 +478,12 @@
     border: 0;
     border-block-start: 1px solid var(--line);
   }
-  .homecli-space-actions .homecli-space-menu-delete,
+  .homecli-space-actions.homecli-action-popover > .homecli-space-menu-delete,
   .homecli-hc-check-status[data-failed="true"] {
     color: var(--danger-text);
+  }
+  .homecli-space-actions.homecli-action-popover > .homecli-space-menu-delete:is(:focus, :hover):not(:disabled) {
+    background: var(--danger-bg);
   }
   .homecli-hc-check-announcement {
     position: absolute;
@@ -684,8 +693,6 @@
 
   .homecli-tools-tree-children {
     margin-inline-start: 1rem;
-    padding-inline-start: 0.25rem;
-    border-inline-start: 1px solid var(--line);
   }
   .homecli-tools-tree-row {
     display: flex;
@@ -913,8 +920,7 @@
   .homecli-machine-entry details[open] > .homecli-machine-summary {
     background: var(--muted-bg);
   }
-  .homecli-machine-summary:focus-visible,
-  .homecli-machine-entry details[open] > .homecli-machine-summary {
+  .homecli-machine-summary:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: -2px;
   }
@@ -1009,6 +1015,9 @@
   .homecli-machine-entry > .homecli-hc-check {
     grid-column: 3;
   }
+  .homecli-machine-entry > :is(.homecli-machine-connect, .homecli-hc-check) {
+    color: var(--muted);
+  }
   .homecli-hc-check {
     position: relative;
     inline-size: 30px;
@@ -1050,7 +1059,7 @@
       grid-template-columns: 15px minmax(40px, 0.75fr) minmax(0, 1.25fr) 10px;
       gap: 5px;
     }
-    .homecli-machine-summary-state > span {
+    .homecli-machine-summary .homecli-machine-summary-state > span {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
@@ -1223,12 +1232,42 @@
     font-size: 12px;
   }
 
+  .homecli-inbox-heading-row,
+  .homecli-inbox-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .homecli-inbox-heading-row {
+    margin-block-end: 8px;
+  }
+
+  .homecli-inbox-heading-row > .homecli-session-crumb {
+    margin: 0;
+  }
+
+  .homecli-inbox-summary {
+    justify-content: start;
+    margin-block-start: 14px;
+    padding-block: 6px;
+    border-block-start: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .homecli-inbox-summary > :last-child {
+    margin-inline-start: auto;
+  }
+
   .homecli-session-page .homecli-tools-item {
     min-block-size: 48px;
     border-block-end: 1px solid var(--line);
   }
 
-  .homecli-session-page .homecli-session-enter {
+  .homecli-session-page :is(.homecli-session-enter, .homecli-session-branch) {
     flex: none;
     color: var(--muted);
   }
@@ -1253,6 +1292,23 @@
     justify-content: space-between;
     padding-block-end: 10px;
     border-block-end: 1px solid var(--line);
+  }
+
+  .homecli-session-controls > .homecli-session-filter {
+    min-block-size: 32px;
+    gap: 5px;
+    border-color: var(--line-strong);
+    background: var(--panel);
+    font-size: 12px;
+  }
+
+  .homecli-session-controls > .homecli-session-filter[data-applied="true"] {
+    border-color: var(--accent-strong);
+    background: var(--accent-soft);
+  }
+
+  .homecli-session-filter[aria-expanded="true"] > svg:last-child {
+    rotate: 180deg;
   }
 
   .homecli-session-search {
@@ -1390,13 +1446,30 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    margin: 6px 10px;
+    min-inline-size: 0;
+    padding: 5px clamp(8px, 1.7cqi, 18px);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    font-size: 12px;
   }
   .homecli-relay-notice > span {
-    flex: 1 1 10rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
-  .homecli-relay-notice small {
-    display: block;
+  .homecli-relay-notice > svg {
+    flex: none;
+  }
+  .homecli-relay-notice > button {
+    min-block-size: 27px;
+    padding: 2px 7px;
+    border-color: color-mix(in oklab, var(--warning-text) 35%, var(--warning-bg));
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+  }
+  .homecli-relay-notice > small {
+    flex-basis: 100%;
+    padding-inline-start: 24px;
     overflow-wrap: anywhere;
   }
 }

@@ -1,6 +1,6 @@
 import { IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, CornerDownRight } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { Space } from "../shared/space.js";
 import { agentById } from "../shared/catalog.js";
@@ -43,6 +43,7 @@ export function AgentRow({
   address = false,
   showScope = true,
   showProgram = false,
+  nested = false,
 }: {
   node: AgentBranch;
   selected: string | null;
@@ -51,6 +52,7 @@ export function AgentRow({
   address?: boolean;
   showScope?: boolean;
   showProgram?: boolean;
+  nested?: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
   const id = useId();
@@ -70,6 +72,7 @@ export function AgentRow({
           onClick={() => onOpen(agent)}
           title={[agent.title, agent.address].filter(Boolean).join(" · ")}
         >
+          {nested && <CornerDownRight className="homecli-session-branch" size={14} aria-hidden />}
           <AgentIcon id={agent.provider} name={agent.title} />
           <span className="homecli-tree-details">
             <strong>{agent.title}</strong>
@@ -93,7 +96,7 @@ export function AgentRow({
       {children.length > 0 ? (
         <ul id={id} className="homecli-tools-tree homecli-tools-tree-children" hidden={!expanded}>
           {children.map((child) => (
-            <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} address={address} showScope={showScope} showProgram={showProgram} />
+            <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} address={address} showScope={showScope} showProgram={showProgram} nested />
           ))}
         </ul>
       ) : null}

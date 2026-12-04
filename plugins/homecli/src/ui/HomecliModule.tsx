@@ -242,7 +242,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const machineId = agent.spaceId && directoryMachines.get(agent.spaceId);
     if (machineId) looseCounts.set(machineId, (looseCounts.get(machineId) ?? 0) + 1);
   }
-  const sessionMachines = [{ id: "local", name: "本机" }, ...(hosts.data?.machines ?? []).map(({ id, name }) => ({ id, name }))];
+  const sessionMachines = [{ id: "local", name: "本机", state: core.data?.state === "connected" ? "connected" : "disconnected" }, ...(hosts.data?.machines ?? []).map(({ id, name, state }) => ({ id, name, state }))];
   const branches = useCapability<{ branch: string } | null>(
     remote ? "homecli.workspaces.gitSummary" : "homecli.workspaces.local.gitSummary",
     { spaceId: toolSpace?.id, spaceRevision: toolSpace?.revision },
@@ -1583,34 +1583,31 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   const focusedTargetSession = remote && focusedTargetPane?.spaceId === remote.id ? focusedTargetPane.pane.sessionId : remoteFocus?.id;
   const terminalPanel = currentSavedSpace && !aux ? { role: "tabpanel", "aria-label": "终端" } : {};
-  const remoteNotice = remote && (
-    <>
-      {!remoteOnline && (
-        <MachineOfflineNotice
-          machine={machine}
-          hasLayout={!!targetView.data}
-          onConnect={desktop && vault.data?.readOnly !== true && machine ? () => reconnectMachine(machine) : undefined}
-          checkUpdate={desktop && vault.data?.readOnly !== true && machine ? <HcUpdateControl machine={machine} onChanged={() => void refresh()} /> : undefined}
-          onManage={desktop ? () => spaceActions.manage(machine?.id ?? "local", document.activeElement as HTMLElement | null) : undefined}
-        />
-      )}
-      {error || presetStatus ? <p role="status">{error ?? presetStatus}</p> : null}
-      {targetView.isError ? <p role="alert">{targetView.error.message}</p> : null}
-    </>
+  const offlineMachine = liveTerminal ? liveMachine : machine;
+  const offlineNotice = (liveTerminal ? liveOffline : remote && !remoteOnline) && (
+    <MachineOfflineNotice
+      machine={offlineMachine}
+      hasLayout={!liveTerminal && !!targetView.data?.layout.tabs.length}
+      onConnect={desktop && vault.data?.readOnly !== true && offlineMachine ? () => reconnectMachine(offlineMachine) : undefined}
+      checkUpdate={desktop && vault.data?.readOnly !== true && offlineMachine ? <HcUpdateControl machine={offlineMachine} onChanged={() => void refresh()} /> : undefined}
+      onManage={desktop ? () => spaceActions.manage(offlineMachine?.id ?? "local", document.activeElement as HTMLElement | null) : undefined}
+    />
   );
   const footer = (
     <footer className="homecli-workbench-footer" data-testid="core-status">
-      <small>
-        <Monitor size={12} aria-hidden /> {(liveTerminal ? liveTerminal.agent.machine : machine?.name) ?? "本机"}
-        {!liveTerminal?.derivedId && branches.data?.branch && (
-          <>
-            {" "}
-            · <GitBranch size={12} aria-hidden /> {branches.data.branch}
-          </>
-        )}
-        {" · "}
-        {selectedAgents.length} 个 agent{needsAttention ? `（${needsAttention} 个需要处理）` : ""}
-      </small>
+      {sessionPage?.kind !== "inbox" && (
+        <small>
+          <Monitor size={12} aria-hidden /> {(liveTerminal ? liveTerminal.agent.machine : machine?.name) ?? "本机"}
+          {!liveTerminal?.derivedId && branches.data?.branch && (
+            <>
+              {" "}
+              · <GitBranch size={12} aria-hidden /> {branches.data.branch}
+            </>
+          )}
+          {" · "}
+          {selectedAgents.length} 个 agent{needsAttention ? `（${needsAttention} 个需要处理）` : ""}
+        </small>
+      )}
       <span role="status" className="homecli-footer-notice" title={notice ?? undefined}>
         {notice}
       </span>
@@ -1689,6 +1686,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           {currentSavedSpace && (
             <div className="homecli-space-frame">
               {spaceHeader()}
+              {offlineNotice}
               {mainTools}
             </div>
           )}
@@ -1698,14 +1696,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 {error && <p role="status">{error}</p>}
                 {taskRunLink(liveTerminal.agent.sessionId)}
                 {liveTerminal.agent.sessionId && modules.automations && onNavigate && <SessionPlanLinks sessionId={liveTerminal.agent.sessionId} onNavigate={onNavigate} />}
-                {liveOffline && (
-                  <MachineOfflineNotice
-                    machine={liveMachine}
-                    onConnect={desktop && vault.data?.readOnly !== true && liveMachine ? () => reconnectMachine(liveMachine) : undefined}
-                    checkUpdate={desktop && vault.data?.readOnly !== true && liveMachine ? <HcUpdateControl machine={liveMachine} onChanged={() => void refresh()} /> : undefined}
-                    onManage={desktop ? () => spaceActions.manage(liveMachine?.id ?? "local", document.activeElement as HTMLElement | null) : undefined}
-                  />
-                )}
+                {!currentSavedSpace && offlineNotice}
                 <LiveWorkspaceTerminal
                   key={`${liveTerminal.connection}:${attachedAgent?.address ?? liveTerminal.agent.address ?? ""}`}
                   selection={liveTerminal}
@@ -1771,7 +1762,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               </div>
             ) : remote ? (
               <div className="homecli-space-content" {...terminalPanel}>
-                {remoteNotice}
+                {error || presetStatus ? <p role="status">{error ?? presetStatus}</p> : null}
+                {targetView.isError ? <p role="alert">{targetView.error.message}</p> : null}
                 {targetView.data ? (
                   <TargetWorkspaceCanvas
                     key={remote.id}
