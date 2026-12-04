@@ -2434,8 +2434,14 @@ test("版本与同步：文件历史查看/恢复；Git 页初始化、暂存、
     await page.getByTestId("history-entry").filter({ hasText: "第一版" }).click();
     await expect(page.getByTestId("history-content")).toContainText("第一版");
     await page.getByRole("button", { name: "恢复到此版本" }).click();
+    const restore = page.getByRole("dialog", { name: "恢复到此版本", exact: true });
+    await expect(restore.getByRole("button", { name: "取消", exact: true })).toBeFocused();
+    const notePath = path.join(vault, "历史笔记.md");
+    expect(readFileSync(notePath, "utf8")).toContain("第二版");
+    await restore.getByRole("button", { name: "确认恢复", exact: true }).click();
+    await expect(restore).toBeHidden();
     await expect(page.getByText("已恢复，恢复前的内容已保存为一个版本")).toBeVisible({ timeout: 10_000 });
-    await expect.poll(() => readFileSync(path.join(vault, "历史笔记.md"), "utf8")).toContain("第一版");
+    await expect.poll(() => readFileSync(notePath, "utf8")).toContain("第一版");
     await expect(page.getByTestId("history-entry").filter({ hasText: "恢复前" })).toHaveCount(1);
 
     await page.getByRole("button", { name: "Git", exact: true }).click();
@@ -3979,14 +3985,17 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(page.getByTestId("token-row")).toHaveCount(0);
 
     await page.getByRole("tab", { name: "MCP" }).click();
-    await page.getByRole("textbox", { name: "测试台" }).fill("tasks.create");
-    await page.getByRole("button", { name: "检查" }).click();
+    const tester = page.locator("#capability-tester");
+    const capabilityInput = tester.getByRole("textbox", { name: "测试台", exact: true });
+    const check = tester.getByRole("button", { name: "检查", exact: true });
+    await capabilityInput.fill("tasks.create");
+    await check.click();
     await expect(page.getByTestId("bench-row").first()).toHaveAttribute("data-allowed", "false"); // 刚才关掉了
-    await page.getByRole("textbox", { name: "测试台" }).fill("gateway.tokens.create");
-    await page.getByRole("button", { name: "检查" }).click();
+    await capabilityInput.fill("gateway.tokens.create");
+    await check.click();
     await expect(page.getByTestId("bench-row").first()).toContainText("永不对外");
-    await page.getByRole("textbox", { name: "测试台" }).fill("no.such.cap");
-    await page.getByRole("button", { name: "检查" }).click();
+    await capabilityInput.fill("no.such.cap");
+    await check.click();
     await expect(page.getByTestId("bench-notfound")).toBeVisible();
 
     const mcpToggle = page.getByRole("switch", { name: "启用 MCP 服务" });
