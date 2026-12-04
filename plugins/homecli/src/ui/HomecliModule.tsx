@@ -1,6 +1,6 @@
 import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanSummary } from "@huhu/contracts";
-import { Badge, Button, ChoiceSegmented, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, TabStrip, TerminalView, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
+import { Badge, Button, ChoiceSegmented, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, TabStrip, stripTabId, type StripTab, type TerminalControl } from "@huhu/ui";
 import { Activity, Files, FolderOpen, GitBranch, GitPullRequest, History, Monitor, PanelLeft, PanelLeftClose, Plus, Search, Server, SquareTerminal, X } from "lucide-react";
 import {
   AutomationPlanLink,
@@ -38,7 +38,7 @@ import { locatePane, paneCheckout, paneToolKey, resolveSavedFocus, workspaceTabL
 import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "./TargetWorkspaceCanvas.js";
 import { TargetHistory } from "./TargetHistory.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
-import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
+import type { MachineStatus } from "../shared/machines.js";
 import { agentActivity, type DerivedSpace, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
@@ -174,7 +174,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [remoteFocus, setRemoteFocus] = useState<{ id: string; request: string }>();
   const [palette, setPalette] = useState<"commands" | "search" | null>(null);
   const [searchAgents, setSearchAgents] = useState<AgentSelection[]>([]);
-  const [machineTerminal, setMachineTerminal] = useState<MachineTerminalView>();
   const [presetStatus, setPresetStatus] = useState<string>();
   const workspaceFileBrowsing = useRef(new Map<string, WorkspaceFileBrowsing>());
   const [workspaceChangeBrowsing, setWorkspaceChangeBrowsing] = useState<Record<string, WorkspaceChangeBrowsing>>({});
@@ -1682,8 +1681,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               readOnly={vault.data?.readOnly === true}
               onNew={openNewSpace}
               onInbox={(machine) => setSessionPage({ kind: "inbox", machine })}
-              onMachineTerminal={setMachineTerminal}
-              onChanged={() => void hosts.refetch()}
               actions={spaceActions}
             />
             {liveAgents.isError || scopedAgents.isError ? (
@@ -2448,13 +2445,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           />
         ) : null}
         {palette ? <WorkbenchPalette key={palette} mode={palette} actions={palette === "commands" ? quickActions : searchActions} onClose={() => setPalette(null)} /> : null}
-        {machineTerminal && (
-          <Dialog open wide title={`${machineTerminal.label} · ${machineTerminal.address}`} onClose={() => setMachineTerminal(undefined)}>
-            <div className="homecli-workbench-template">
-              <TerminalView baseUrl={engine.endpoint.baseUrl} token={engine.endpoint.token} sessionId={machineTerminal.id} ariaLabel="目标终端" scrollbackSearch onOpenLink={terminalLink} />
-            </div>
-          </Dialog>
-        )}
       </div>
     </div>
   );

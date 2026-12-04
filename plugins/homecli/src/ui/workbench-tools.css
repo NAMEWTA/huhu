@@ -182,29 +182,6 @@
     margin: 3px 0 5px 25px;
     color: var(--muted);
   }
-  .homecli-machine-help {
-    display: grid;
-    gap: 4px;
-    padding: 6px;
-    margin: 2px 3px 6px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    background: var(--muted-bg);
-    overflow-wrap: anywhere;
-  }
-  .homecli-machine-help p {
-    margin: 0;
-  }
-  .homecli-machine-help-actions {
-    display: flex;
-    gap: 3px;
-    flex-wrap: wrap;
-  }
-  .homecli-machine-help-actions > .hu-btn {
-    font-size: 11px;
-    min-block-size: 22px;
-    padding: 2px 5px;
-  }
   .homecli-space-group {
     list-style: none;
     margin: 0 0 0 9px;
@@ -1125,12 +1102,6 @@
     .homecli-workbench-root > .hu-module-layout.homecli-layout:not(.homecli-sidebar-hidden) {
       --agent-sidebar-width: 10rem;
     }
-  }
-}
-
-@layer modules {
-  .homecli-workbench-root .homecli-workbench-template {
-    min-height: 50vh;
   }
 }
 

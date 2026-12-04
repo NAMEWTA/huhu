@@ -1,11 +1,10 @@
 import { Button, IconButton } from "@huhu/ui";
-import { createRequestId, useCapability, useEngine } from "@huhu/workbench";
+import { useCapability } from "@huhu/workbench";
 import { ChevronDown, ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import type { MachineStatus, MachineTerminalView } from "../shared/machines.js";
+import type { MachineStatus } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { activityLabels, agentActivity, agentBranches, type AgentBranch, type WorkbenchAgent } from "../shared/workbench-agents.js";
-import { HcUpdateControl } from "./HcUpdateControl.js";
 import { machineStateLabel } from "./HcMachinesDialog.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
 import { useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
@@ -212,61 +211,6 @@ function SpaceRow({
   );
 }
 
-function MachineHelp({ machine, desktop, onTerminal, onChanged }: { machine: MachineStatus; desktop: boolean; onTerminal(terminal: MachineTerminalView): void; onChanged(): void }) {
-  const engine = useEngine();
-  const [pending, setPending] = useState(false);
-  const [feedback, setFeedback] = useState<string>();
-  const needsUpdate = machine.state === "needs_update" || machine.state === "incompatible" || machine.state === "hc_missing";
-  const verb = needsUpdate ? "update" : "login";
-  const command = `hc machine ${verb} ${machine.name}`;
-  async function act(action: "retry" | "copy" | "login") {
-    setPending(true);
-    setFeedback(undefined);
-    try {
-      const target = { id: machine.id, name: machine.name };
-      if (action === "copy") {
-        await navigator.clipboard.writeText(command);
-        setFeedback("已复制");
-      } else if (action === "retry") {
-        await engine.call("homecli.machines.connect", target, { write: true });
-      } else {
-        onTerminal(await engine.call<MachineTerminalView>("homecli.machines.maintenance", { target, id: `hc-terminal-${createRequestId()}`, action }, { write: true }));
-      }
-      onChanged();
-    } catch (failure) {
-      setFeedback(failure instanceof Error ? failure.message : String(failure));
-    } finally {
-      setPending(false);
-    }
-  }
-  return (
-    <div className="homecli-machine-help">
-      <p>{machine.why ?? (needsUpdate ? "更新目标机的 HC 后重新连接。" : "请核对目标机连接。")}</p>
-      <code>{command}</code>
-      <div className="homecli-machine-help-actions">
-        <Button disabled={pending} onClick={() => void act("copy")}>
-          复制
-        </Button>
-        {desktop && (
-          <>
-            {needsUpdate ? (
-              <HcUpdateControl machine={machine} onChanged={onChanged} />
-            ) : (
-              <Button disabled={pending} onClick={() => void act("login")}>
-                在终端中登录
-              </Button>
-            )}
-            <Button disabled={pending} onClick={() => void act("retry")}>
-              立即重试
-            </Button>
-          </>
-        )}
-      </div>
-      {feedback ? <p role="status">{feedback}</p> : null}
-    </div>
-  );
-}
-
 export function WorkbenchSpaces({
   local,
   target,
@@ -287,8 +231,6 @@ export function WorkbenchSpaces({
   actions,
   onNew,
   onInbox,
-  onMachineTerminal,
-  onChanged,
 }: {
   local: Space[];
   target: Space[];
@@ -309,8 +251,6 @@ export function WorkbenchSpaces({
   actions: SpaceActions;
   onNew(machine?: MachineStatus): void;
   onInbox(machine: { id: string; name: string }): void;
-  onMachineTerminal(terminal: MachineTerminalView): void;
-  onChanged(): void;
 }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
   const bySpace = new Map<string, WorkbenchAgent[]>();
@@ -388,7 +328,6 @@ export function WorkbenchSpaces({
               </header>
               {open ? (
                 <>
-                  {machine && !connected ? <MachineHelp machine={machine} desktop={desktop && !readOnly} onTerminal={onMachineTerminal} onChanged={onChanged} /> : null}
                   <ul className="homecli-space-group">
                     {entries.map((row) => (
                       <SpaceRow

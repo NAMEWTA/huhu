@@ -705,17 +705,59 @@ test("未连接远端的 Space 菜单禁用收起和删除并展示连接原因"
   }
 });
 
+test("侧栏仅显示机器状态，Space 离线提示可打开登录入口", async () => {
+  const target = { ...space, id: "offline", machineId: "host-box" };
+  const machine = { id: target.machineId, name: "box", state: "needs_login", why: "SSH 凭证过期" };
+  const machines = { core: { version: "0.1.22" }, machines: [machine], recent: [], engineHost: "fixture" };
+  fake.desktop = true;
+  fake.data.set("homecli.workspaces.local.list", []);
+  fake.data.set("homecli.workspaces.list", [target]);
+  fake.data.set("homecli.machines.list", machines);
+  fake.call.mockImplementation(async (name, input) => {
+    if (name === "homecli.machines.list") return machines;
+    if (name === "homecli.machines.maintenance") return { id: (input as { id: string }).id, label: "登录 box", address: "t1", machineId: null };
+    return {};
+  });
+  rememberSpaceSelection("fixture", target.id);
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+
+  const sidebar = outer.querySelector('aside[aria-label="Home CLI 导航"] section[aria-label="box"]')!;
+  expect(sidebar.querySelector("header")?.textContent).toContain("需要登录");
+  expect(sidebar.textContent).not.toMatch(/SSH 凭证过期|在终端中登录|立即重试/);
+  const notice = outer.querySelector(".homecli-relay-notice")!;
+  expect(notice.textContent).toContain("SSH 凭证过期");
+  const manage = notice.querySelector("button")!;
+  expect(manage.textContent).toBe("机器管理");
+  expect(manage.tabIndex).toBe(0);
+  manage.focus();
+  expect(document.activeElement).toBe(manage);
+  await click(manage);
+
+  const machineRow = dialog().querySelector('[data-machine-id="host-box"]')!;
+  expect(document.activeElement).toBe(machineRow.querySelector("summary"));
+  expect(machineRow.querySelector(".homecli-machine-failure")?.textContent).toBe("SSH 凭证过期");
+  const login = button("登录");
+  expect(login.tabIndex).toBe(0);
+  login.focus();
+  expect(document.activeElement).toBe(login);
+  await click(login);
+  expect(capability("homecli.machines.maintenance")).toEqual([["homecli.machines.maintenance", { target: { id: machine.id, name: machine.name }, action: "login", id: expect.any(String) }, { write: true }]]);
+  expect(dialog().querySelector('section[aria-label="登录 box"] [data-testid="homecli-pty"]')).not.toBeNull();
+});
+
 test("远端离线提示位于工具页签上方，同代接回采用实际活动状态", async () => {
   const target = { ...space, id: "offline", machineId: "host-box" };
   fake.desktop = true;
   fake.data.set("homecli.workspaces.local.list", [space]);
   fake.data.set("homecli.workspaces.list", [target]);
   fake.data.set("homecli.layout.get", { spaceId: target.id, version: 1, layout: { tabs: [{ id: "tab", pane: { kind: "leaf", id: "leaf", sessionId: "shell" } }] }, writable: false });
-  fake.data.set("homecli.machines.list", { machines: [{ id: target.machineId, name: "box", state: "unreachable", why: "连接超时" }] });
+  const machine = { id: target.machineId, name: "box", state: "unreachable", why: "连接超时" };
+  fake.data.set("homecli.machines.list", { machines: [machine] });
   const terminal = { id: "shell", machineId: target.machineId, label: "构建检查", address: "box/t1", cwd: target.root };
   let ready = false;
   fake.call.mockImplementation(async (name) => {
     if (name === "homecli.layout.terminals") return { ready, terminals: [{ ...terminal, connection: ready ? "live" : "unknown", ...(ready && { attention: "done:7" }) }] };
+    if (name === "homecli.machines.connect") return machine;
     if (name.startsWith("homecli.layout.")) return [];
     return {};
   });
@@ -723,13 +765,23 @@ test("远端离线提示位于工具页签上方，同代接回采用实际活�
 
   const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
   await render();
+  const sidebar = outer.querySelector('aside[aria-label="Home CLI 导航"] section[aria-label="box"]')!;
+  expect(sidebar.querySelector("header")?.textContent).toContain("连接失败");
+  expect(sidebar.textContent).not.toMatch(/连接超时|在终端中登录|立即重试/);
   const frame = outer.querySelector(".homecli-space-frame")!;
   const notice = frame.querySelector(".homecli-relay-notice")!;
   expect(notice.previousElementSibling?.classList.contains("homecli-space-heading")).toBe(true);
   expect(notice.nextElementSibling?.getAttribute("aria-label")).toBe("Space 工具");
-  expect(notice.querySelector('[role="status"]')?.nextElementSibling?.textContent).toBe("重新连接");
+  const retry = notice.querySelector("button")!;
+  expect(notice.querySelector('[role="status"]')?.nextElementSibling).toBe(retry);
+  expect(retry.textContent).toBe("重新连接");
   expect(notice.textContent).toContain("显示上次布局，终端状态待核对。");
   expect(notice.textContent).toContain("连接超时");
+  expect(retry.tabIndex).toBe(0);
+  retry.focus();
+  expect(document.activeElement).toBe(retry);
+  await click(retry);
+  expect(capability("homecli.machines.connect")).toEqual([["homecli.machines.connect", { id: machine.id, name: machine.name }, { write: true }]]);
   const paneLabel = () => outer.querySelector(".homecli-workspace-pane-header .homecli-session-status")?.textContent;
   expect(paneLabel()).toBe("待核对");
   const renderer = outer.querySelector('[data-testid="homecli-pty"]');
