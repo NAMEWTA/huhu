@@ -35,6 +35,12 @@ export function useLiveAgents(enabled: boolean) {
   return result;
 }
 
+export function sessionOriginLabel(agent: WorkbenchAgent) {
+  if (agent.controlled) return "受控任务";
+  if (agent.external) return "外部";
+  return null;
+}
+
 export function AgentRow({
   node,
   selected,
@@ -57,6 +63,7 @@ export function AgentRow({
   const [expanded, setExpanded] = useState(true);
   const id = useId();
   const { agent, children } = node;
+  const origin = sessionOriginLabel(agent);
   const space = spaces.find(({ id }) => id === agent.spaceId);
   const program = showProgram && (agent.provider === "shell" ? "Shell" : (agentById(agent.provider)?.displayName ?? agent.provider));
   return (
@@ -78,7 +85,7 @@ export function AgentRow({
             <strong>{agent.title}</strong>
             {(showScope || address) && <small>{[...(showScope ? [agent.machine ?? "本机", space?.name ?? "未归类"] : []), program, agent.branch, address && agent.address].filter(Boolean).join(" · ")}</small>}
           </span>
-          {agent.external && <small>外部</small>}
+          {origin && <small>{origin}</small>}
           <SessionMarker activity={agentActivity(agent)} text={address} />
           {address && <ChevronRight className="homecli-session-enter" size={14} aria-hidden />}
         </button>

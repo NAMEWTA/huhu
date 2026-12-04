@@ -132,6 +132,7 @@ function project(identity: [string, string], roots: AgentRoot[], terminals: Map<
       provider: root.provider,
       title: cleanTitle(terminal?.title || root.title) || root.title,
       activity,
+      ...(root.controlled && { controlled: root.controlled }),
       ...root.location,
       ...(terminal.cwd && { cwd: terminal.cwd }),
       ...(terminal.foreground?.cwd && { currentCwd: terminal.foreground.cwd }),
@@ -210,6 +211,7 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
         title: record.name,
         state: record.state,
         waiting: record.waiting?.active ?? false,
+        controlled: Boolean(record.controlled || record.dispatchOwned),
         location: { spaceId: local.id, checkoutRoot: record.launchReceipt?.checkoutRoot ?? local.root },
         terminal,
       }));
@@ -234,8 +236,17 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
     const roots = [];
     for (const sessionId of ids) {
       const raw = [...terminals.values()].find((terminal) => terminal.labels?.["huhu.hc-terminal"] === sessionId);
-      if (raw && machines.matchingLaunch(sessionId, remote.coreId, remote.machineId, raw)) {
-        roots.push({ sessionId, provider: providerOf(raw) ?? "shell", title: raw.name ?? raw.address, state: raw.state ?? "unknown", terminal: raw, location: { spaceId: remote.id, machineId: remote.machineId, machine: machine.name } });
+      const launch = raw && machines.matchingLaunch(sessionId, remote.coreId, remote.machineId, raw);
+      if (raw && launch) {
+        roots.push({
+          sessionId,
+          provider: providerOf(raw) ?? "shell",
+          title: raw.name ?? raw.address,
+          state: raw.state ?? "unknown",
+          terminal: raw,
+          controlled: launch.controlled === true,
+          location: { spaceId: remote.id, machineId: remote.machineId, machine: machine.name },
+        });
       }
     }
     return project([remote.machineId, remote.id], roots, terminals);

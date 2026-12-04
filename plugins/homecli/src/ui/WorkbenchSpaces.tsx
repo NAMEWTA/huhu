@@ -9,7 +9,7 @@ import { HcUpdateControl } from "./HcUpdateControl.js";
 import { machineStateLabel } from "./HcMachinesDialog.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
 import { useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
-import { usePolling } from "./WorkbenchAgentTree.js";
+import { sessionOriginLabel, usePolling } from "./WorkbenchAgentTree.js";
 import { SessionMarker } from "./SessionMarker.js";
 import { AgentIcon } from "./AgentIcon.js";
 import type { Worktree } from "../engine/project-worktrees.js";
@@ -19,26 +19,30 @@ function SpaceSessions({ rows, selected, onSelect, nested }: { rows: AgentBranch
   if (!rows.length) return null;
   return (
     <ul className="homecli-project-sessions">
-      {rows.map(({ agent, children }) => (
-        <li key={agent.id}>
-          <button
-            type="button"
-            aria-current={selected === agent.id || (selected !== null && selected === agent.sessionId) ? "true" : undefined}
-            aria-label={`打开会话 ${agent.title} · ${agent.external ? "外部 · " : ""}${activityLabels[agentActivity(agent)]}`}
-            title={[agent.title, agent.address].filter(Boolean).join(" · ")}
-            data-testid="space-session"
-            data-session-id={agent.sessionId ?? undefined}
-            onClick={() => onSelect(agent)}
-          >
-            {nested && <CornerDownRight size={12} aria-hidden />}
-            <AgentIcon id={agent.provider} name={agent.title} />
-            <span>{agent.title}</span>
-            {agent.external && <small>外部</small>}
-            <SessionMarker activity={agentActivity(agent)} decorative />
-          </button>
-          <SpaceSessions rows={children} selected={selected} onSelect={onSelect} nested />
-        </li>
-      ))}
+      {rows.map(({ agent, children }) => {
+        const origin = sessionOriginLabel(agent);
+        const activity = agentActivity(agent);
+        return (
+          <li key={agent.id}>
+            <button
+              type="button"
+              aria-current={selected === agent.id || (selected !== null && selected === agent.sessionId) ? "true" : undefined}
+              aria-label={[`打开会话 ${agent.title}`, origin, activityLabels[activity]].filter(Boolean).join(" · ")}
+              title={[agent.title, agent.address].filter(Boolean).join(" · ")}
+              data-testid="space-session"
+              data-session-id={agent.sessionId ?? undefined}
+              onClick={() => onSelect(agent)}
+            >
+              {nested && <CornerDownRight size={12} aria-hidden />}
+              <AgentIcon id={agent.provider} name={agent.title} />
+              <span>{agent.title}</span>
+              {origin && <small>{origin}</small>}
+              <SessionMarker activity={activity} decorative />
+            </button>
+            <SpaceSessions rows={children} selected={selected} onSelect={onSelect} nested />
+          </li>
+        );
+      })}
     </ul>
   );
 }
