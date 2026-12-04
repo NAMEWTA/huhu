@@ -92,6 +92,8 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
     try {
       await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
       await expect.poll(() => page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+      await expect(strip).toHaveCSS("padding-block-start", "8px");
+      await expect(strip).toHaveCSS("padding-block-end", "8px");
       await expect(layout).toHaveCSS("height", "44px");
       await expect(layout).toHaveCSS("width", "44px");
       expect(await layout.evaluate((control) => getComputedStyle(control, "::before").blockSize)).toBe("28px");
@@ -138,6 +140,7 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
         await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
         await expect(layout).toHaveAttribute("aria-expanded", "true");
         await expect(menu).toBeVisible();
+        await expect(page.getByTestId("search-toggle")).toHaveAttribute("aria-expanded", "false");
       } catch (error) {
         const result = await trace.evaluate((probe) => probe.result());
         await test.info().attach("标签排列触摸事件", { body: JSON.stringify({ tapPoint, ...result }, null, 2), contentType: "application/json" });

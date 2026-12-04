@@ -3281,6 +3281,10 @@
     .shell-window-titlebar-controls {
       gap: 12px;
     }
+    /* Leave space between the two rows of touch targets, including their corners. */
+    .shell-tab-strip {
+      padding-block: var(--space-2);
+    }
   }
   .shell-contribution-grid > * {
     min-height: 0;
