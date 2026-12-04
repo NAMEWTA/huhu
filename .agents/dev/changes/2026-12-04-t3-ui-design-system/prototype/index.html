@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="vercel" data-mode="light" data-motion="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Huhu 工作台 · 设计系统走查</title>
+  <link rel="icon" href="assets/huhu-mark.svg">
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="assets/themes.generated.css">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/btn.css">
+  <link rel="stylesheet" href="assets/data.css">
+  <link rel="stylesheet" href="assets/tabs.css">
+  <link rel="stylesheet" href="assets/toggle.css">
+  <link rel="stylesheet" href="workbench.css">
+  <link rel="stylesheet" href="scenes.css">
+  <script defer src="icons.js"></script>
+  <script defer src="registry.js"></script>
+  <script defer src="model.js"></script>
+  <script defer src="views.js"></script>
+  <script defer src="review.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#stage">跳到工作区</a>
+  <header class="review">
+    <div class="review-heading">
+      <strong>设计系统走查</strong>
+      <span class="muted">Issue #22 · 模拟数据</span>
+      <label class="scene-control">场景 <select id="scene"></select></label>
+      <details class="walkthrough">
+        <summary>走查提示</summary>
+        <p id="hint"></p>
+      </details>
+    </div>
+    <form id="controls" aria-label="演示控制">
+      <label>主题 <select name="theme"><option value="vercel">Vercel</option><option value="claude">Claude</option><option value="apple">Apple</option><option value="notion">Notion</option></select></label>
+      <label>明暗 <select name="mode"><option value="light">浅色</option><option value="dark">深色</option></select></label>
+      <label>密度 <select name="density"><option value="standard">默认</option><option value="compact">紧凑</option><option value="touch">触摸</option></select></label>
+      <label>字号 <select name="size"><option value="12">12 px</option><option value="14" selected>14 px</option><option value="18">18 px</option></select></label>
+      <label>视口 <select name="width"><option value="auto">当前窗口</option><option>320</option><option>390</option><option>819</option><option>820</option><option>1280</option><option>1440</option></select></label>
+      <label>对照 <select name="version"><option value="compare">并排</option><option value="target">目标设计</option><option value="current">当前 huhu</option></select></label>
+      <label class="check"><input type="checkbox" name="reduced">减少动态</label>
+      <label class="check"><input type="checkbox" name="measure">测量标注</label>
+      <button type="reset" class="hu-btn hu-btn-ghost">重置</button>
+    </form>
+    <div id="scene-controls" class="scene-controls" role="group" aria-label="场景控制" hidden></div>
+    <details class="changes" open>
+      <summary>本页变化 <span id="change-summary"></span></summary>
+      <div id="changes"></div>
+    </details>
+  </header>
+  <div id="preview-gallery">
+    <section class="comparison-pane" id="current-pane" aria-labelledby="current-label" hidden>
+      <h2 class="pane-label" id="current-label">当前 huhu</h2>
+      <iframe id="current-frame" title="当前 huhu 对照工作区"></iframe>
+    </section>
+    <section class="comparison-pane" aria-labelledby="target-label">
+      <h2 class="pane-label" id="target-label" hidden>目标设计</h2>
+      <div class="preview-scroll">
+        <div id="preview" data-version="target" data-density="standard">
+          <div id="workbench">
+            <header class="titlebar">
+              <button id="rail-trigger" class="tool" aria-label="打开工作台导航" aria-haspopup="dialog"></button>
+              <button class="brand" data-scene="home" aria-label="工作台首页"><img src="assets/huhu-mark.svg" alt=""><b>huhu</b><span>workbench</span></button>
+              <span class="vault">田野手记</span>
+              <div class="title-drag" aria-hidden="true"></div>
+              <button id="palette-trigger" class="tool title-search" aria-label="打开命令面板" aria-haspopup="dialog"><span>搜索与命令</span><kbd>Ctrl K</kbd></button>
+              <div class="window-controls" aria-hidden="true"></div>
+            </header>
+            <div class="shell">
+              <nav id="rail" aria-label="功能图标栏"></nav>
+              <div class="workspace">
+                <div class="tabbar" id="work-tabs"></div>
+                <aside id="measure-sheet" aria-label="五项距离对照" hidden></aside>
+                <main id="stage" tabindex="-1" aria-label="工作区"></main>
+              </div>
+            </div>
+            <footer class="statusbar"><span><span class="status-dot"></span>田野手记 · 示例 Vault</span><span id="status-view">目标设计</span></footer>
+            <div id="navigation-layer" hidden>
+              <dialog id="navigation-drawer" aria-labelledby="navigation-title"></dialog>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div id="announcer" role="status" class="sr-only"></div>
+  <dialog id="overlay" aria-labelledby="overlay-title"></dialog>
+  <div id="floating" hidden></div>
+</body>
+</html>
