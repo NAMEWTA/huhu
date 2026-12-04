@@ -471,7 +471,6 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                         ref={on ? currentNavItemRef : undefined}
                         type="button"
                         data-press
-                        className="shell-drawer-item"
                         data-testid={`drawer-module-${m.id}`}
                         aria-current={on ? "page" : undefined}
                         onClick={() => {
@@ -496,7 +495,6 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                     <button
                       type="button"
                       data-press
-                      className="shell-drawer-item"
                       data-testid="drawer-tour"
                       onClick={() => {
                         afterNavClosed.current = onOpenTour;

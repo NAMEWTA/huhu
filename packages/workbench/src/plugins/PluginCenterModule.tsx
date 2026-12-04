@@ -347,7 +347,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                         {origin === "builtin" ? "内置功能" : "外部扩展"} · {visible.length} 项
                       </p>
                       {current ? (
-                        <article className="shell-plugin-detail hu-card" data-testid="plugin-detail">
+                        <article className="hu-card" data-testid="plugin-detail">
                           <div className="hu-plugin-detail-top">
                             <span className="shell-plugin-hero-icon">{icons[current.id] ?? <Blocks size={28} aria-hidden />}</span>
                             <div className="hu-flex-fill">

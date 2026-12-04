@@ -524,7 +524,7 @@ test("06 工作台导航：左缘抽屉列出全部模块并标记当前页，Es
   await click(trigger);
   expect(drawer()!.hasAttribute("open")).toBe(true);
   expect(drawer()!.dataset.side).toBe("left");
-  const items = [...drawer()!.querySelectorAll<HTMLElement>(".shell-drawer-item")];
+  const items = [...drawer()!.querySelectorAll<HTMLButtonElement>('nav[aria-label="工作台导航"] > button')];
   expect(items.map((item) => item.textContent)).toEqual(["首页", "收件箱", "邮件", "知识库", "设置"]);
   expect(items.filter((item) => item.getAttribute("aria-current") === "page").map((item) => item.textContent)).toEqual(["首页"]);
   expect(document.activeElement).toBe(items[0]);
