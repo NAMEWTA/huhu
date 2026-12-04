@@ -140,6 +140,7 @@ export function LaunchMenu({
     <FormDialog
       open
       compact
+      className="homecli-launch-dialog"
       title="新建会话"
       returnFocusRef={invoker}
       testId="launch-menu"
@@ -157,7 +158,7 @@ export function LaunchMenu({
       }}
       actions={(form) => (
         <>
-          <Button type="button" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
             取消
           </Button>
           <Button type="submit" form={form} variant="primary" data-testid={provider === "shell" ? "launch-shell" : "launch-submenu-start"} disabled={busy || !available || !!unavailable || !selected}>

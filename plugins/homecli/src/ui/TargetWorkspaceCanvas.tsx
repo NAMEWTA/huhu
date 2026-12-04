@@ -13,7 +13,7 @@ import type { Activity } from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { readSpaceFocus, rememberSpaceFocus } from "./space-navigation.js";
-import { locatePane, paneCheckout, resolveSavedFocus, type PaneContext } from "./pane-tools.js";
+import { locatePane, paneCheckout, resolveSavedFocus, workspaceTabLabel, type PaneContext } from "./pane-tools.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
 import { ParkedWorkspaceNotice } from "./ParkedWorkspaceNotice.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession } from "./WorkspaceCanvas.js";
@@ -439,9 +439,8 @@ export function TargetWorkspaceCanvas({
     );
   }
 
-  function title({ id, pane }: SpaceLayout["tabs"][number]) {
-    const selected = leaves(pane).find((leaf) => leaf.id === focus[id]) ?? leaves(pane)[0];
-    return selected?.sessionId ? (terminals[selected.sessionId]?.label ?? "目标终端") : "终端";
+  function title({ pane }: SpaceLayout["tabs"][number]) {
+    return workspaceTabLabel(pane, (id) => terminals[id]?.label ?? "目标终端");
   }
 
   if (tab && !visited.has(tab.id)) setVisited(new Set([...visited, tab.id]));

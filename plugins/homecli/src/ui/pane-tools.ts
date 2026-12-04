@@ -1,10 +1,18 @@
 import type { Worktree } from "../engine/project-worktrees.js";
 import type { Space } from "../shared/space.js";
-import { leaves, type SpaceLayout } from "../shared/workspace-layout.js";
+import { leaves, type Pane, type SpaceLayout } from "../shared/workspace-layout.js";
 import { worktreeForDirectory } from "./WorkspaceWorktrees.js";
 import type { SpaceFocus } from "./space-navigation.js";
 
 export type PaneContext = { leaf: string; sessionId: string | null; cwd?: string | undefined; generation?: string | undefined };
+
+export function workspaceTabLabel(pane: Pane, sessionLabel: (id: string) => string) {
+  const sessions = leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []));
+  const first = sessions[0];
+  if (!first) return "终端";
+  const title = sessionLabel(first);
+  return sessions.length > 1 ? `${title} · ${sessions.length} 栏` : title;
+}
 
 export function paneToolKey(vault: string, space: Space, context: PaneContext | undefined, checkoutRoot: string | undefined) {
   return JSON.stringify([vault, space.machineId, space.id, space.revision, context?.leaf ?? null, context?.sessionId ?? null, context?.generation ?? null, checkoutRoot ?? space.root]);

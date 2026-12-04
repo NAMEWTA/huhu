@@ -34,7 +34,7 @@ import { useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./
 import { onWorkbenchCommand } from "./workbench-command.js";
 import { WorkbenchAuxiliary, WorkbenchPalette, readPreset, storePreset, type WorkbenchCommand } from "./WorkbenchPalette.js";
 import { WorkbenchChanges, WorkspaceChangeGraph, type WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
-import { locatePane, paneCheckout, paneToolKey, resolveSavedFocus, type PaneContext } from "./pane-tools.js";
+import { locatePane, paneCheckout, paneToolKey, resolveSavedFocus, workspaceTabLabel, type PaneContext } from "./pane-tools.js";
 import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "./TargetWorkspaceCanvas.js";
 import { TargetHistory } from "./TargetHistory.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
@@ -1054,10 +1054,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const leavesInTab = leaves(entry.pane);
     const selected = entry.id === tab?.id ? currentLeaf : (leavesInTab.find(({ id }) => id === focusByTab.current.get(entry.id)?.leaf) ?? leavesInTab[0]);
     const session = list.find(({ id }) => id === selected?.sessionId);
-    const label = session?.name ?? (selected?.sessionId ? "原会话" : "终端");
     return {
       id: entry.id,
-      label,
+      label: workspaceTabLabel(entry.pane, (id) => list.find((item) => item.id === id)?.name ?? "原会话"),
       ...(session && {
         icon: (
           <span className="homecli-tab-icon">
@@ -1071,7 +1070,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             )}
           </span>
         ),
-        title: `${label} · ${session.terminalId ?? "待核对"}`,
+        title: `${session.name} · ${session.terminalId ?? "待核对"}`,
       }),
     };
   }
@@ -2145,7 +2144,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             {aux && toolSpace ? (
               <WorkbenchAuxiliary
                 hidden={graphShown}
-                title={aux === "history" ? "会话历史" : aux === "files" ? "工作区文件" : "工作区变更"}
+                title={aux === "history" ? "会话历史" : aux === "files" ? "文件" : "工作区变更"}
+                regionLabel={aux === "files" ? "工作区文件" : undefined}
                 panelLabel={spaceViews.find(({ id }) => id === aux)?.label}
                 bodyRef={auxiliaryBody}
                 scrollMemory={{ key: JSON.stringify([toolKey, aux, worktreeSpace === toolSpace.id]), positions: auxiliaryScroll.current }}
