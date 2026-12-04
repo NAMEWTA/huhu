@@ -18,7 +18,7 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
     const directory = page.getByRole("region", { name: "SSH 主机目录", exact: true });
     const rows = directory.locator(".ssh-directory-controls");
     const input = directory.getByTestId("ssh-directory-search");
-    const search = directory.locator(".hu-search-box").filter({ has: input });
+    const search = directory.locator(".hu-search-box").filter({ has: page.getByTestId("ssh-directory-search") });
     const select = directory.getByRole("combobox", { name: "按主机分组筛选" });
     const create = directory.getByRole("button", { name: "新建分组", exact: true });
     await expect(create).toBeEnabled();
