@@ -69,12 +69,16 @@ export function HcMachinesDialog({
   const [maintenanceMachine, setMaintenanceMachine] = useState<string>();
   const requestedRow = useRef<HTMLDetailsElement>(null);
   const [adding, setAdding] = useState(false);
+  const addKind = useRef<HTMLSelectElement>(null);
   const [connecting, setConnecting] = useState<string>();
   const [workspaceMachine, setWorkspaceMachine] = useState<string>();
   const [terminal, setTerminal] = useState<MachineTerminalView>();
   const [attachVersion, setAttachVersion] = useState(0);
   const [lost, setLost] = useState(false);
   const aliases = useId();
+  useEffect(() => {
+    if (open && adding) addKind.current?.focus();
+  }, [open, adding]);
   useEffect(() => {
     if (!desktop || !requestedMachine) return;
     setWorkspaceMachine(undefined);
@@ -393,11 +397,13 @@ export function HcMachinesDialog({
               icon={Plus}
               label="添加 HC 机器"
               disabled={busy}
+              aria-expanded={adding}
+              aria-controls={`${aliases}-add`}
               onClick={() => {
-                setAdding(true);
+                setAdding(!adding);
                 setWorkspaceMachine(undefined);
                 setSelection(undefined);
-                void engine.call<Options>("homecli.machines.options", {}).then(setOptions, () => undefined);
+                if (!adding) void engine.call<Options>("homecli.machines.options", {}).then(setOptions, () => undefined);
               }}
             />
           )
@@ -440,14 +446,13 @@ export function HcMachinesDialog({
           </form>
         ) : null}
         {desktop ? (
-          <details open={adding} onToggle={(event) => setAdding(event.currentTarget.open)}>
-            <summary>添加机器</summary>
+          <section id={`${aliases}-add`} hidden={!adding}>
             {options?.sshAvailable === false ? <p role="status">Engine 宿主缺少 OpenSSH 客户端。安装 OpenSSH 后可使用 SSH 目标，也可使用自定义命令。</p> : null}
             {options?.platform === "win32" ? <p>Windows 的 SSH 登录支持密钥或 ssh-agent。</p> : null}
             <form className="homecli-hc-machine-form" aria-label="添加机器" onSubmit={submitAdd} onChange={() => setInteractive(undefined)}>
               <div className="hu-field">
                 <label htmlFor={`${aliases}-kind`}>连接方式</label>
-                <select id={`${aliases}-kind`} className="hu-input" value={kind} onChange={(event) => setKind(event.target.value === "via" ? "via" : "ssh")}>
+                <select id={`${aliases}-kind`} ref={addKind} className="hu-input" value={kind} onChange={(event) => setKind(event.target.value === "via" ? "via" : "ssh")}>
                   <option value="ssh">OpenSSH</option>
                   <option value="via">自定义命令 --via</option>
                 </select>
@@ -498,7 +503,7 @@ export function HcMachinesDialog({
                 ) : null}
               </div>
             </form>
-          </details>
+          </section>
         ) : (
           <p>请在 Engine 宿主的桌面应用维护机器。</p>
         )}

@@ -662,19 +662,14 @@ export function TargetWorkspaceCanvas({
             onInterrupt={(id) => paneAction(id, { kind: "interrupt" })}
             onReview={onReview}
             onRename={(id) => setRename({ id, name: terminals[id]?.label ?? "" })}
-            status={(session) => (
-              <SessionMarker
-                label={session.state === "invalid" ? "原进程已失效" : undefined}
-                activity={
-                  session.state === "exited" || session.state === "invalid"
-                    ? "ended"
-                    : session.state !== "running"
-                      ? "unknown"
-                      : (activities?.get(session.id) ?? (terminals[session.id]?.attention?.startsWith("blocked") ? "action" : "running"))
-                }
-                text
-              />
-            )}
+            status={(session) => {
+              if (session.state === "invalid") return <SessionMarker activity="ended" label="原进程已失效" text />;
+              if (session.state === "exited") return <SessionMarker activity="ended" text />;
+              if (session.state !== "running") return <SessionMarker activity="unknown" text />;
+              const attention = terminals[session.id]?.attention;
+              const activity = activities?.get(session.id) ?? (attention?.startsWith("blocked:") ? "action" : attention?.startsWith("done:") ? "waiting" : "running");
+              return <SessionMarker activity={activity} text />;
+            }}
           />
         </div>
       ) : !parkPreview && !checkoutLanding ? (
