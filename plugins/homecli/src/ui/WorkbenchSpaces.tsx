@@ -329,7 +329,7 @@ export function WorkbenchSpaces({
               <header className="homecli-machine-row">
                 <button type="button" className="homecli-machine-name" aria-expanded={open} onClick={toggle}>
                   <ChevronDown size={12} aria-hidden />
-                  {machine ? <Server size={15} aria-hidden /> : <Monitor size={15} aria-hidden />}
+                  {machine ? <Server size={16} aria-hidden /> : <Monitor size={16} aria-hidden />}
                   <span>{name}</span>
                 </button>
                 <small className="homecli-machine-state" data-state={machine?.state}>
@@ -337,7 +337,7 @@ export function WorkbenchSpaces({
                 </small>
                 {(machine ? machine.keepsRunningAfterLogout : localKeep) === false && (
                   <span title="登出后可能停止">
-                    <TriangleAlert size={13} aria-label="登出后可能停止" />
+                    <TriangleAlert size={12} aria-label="登出后可能停止" />
                   </span>
                 )}
                 <IconButton

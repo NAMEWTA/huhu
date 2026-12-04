@@ -486,6 +486,7 @@
   }
   .homecli-space-actions.homecli-action-popover > .hu-btn,
   .homecli-space-menu-scope > .homecli-space-menu-machine {
+    --control-icon-size: var(--control-compact-icon-size);
     justify-content: start;
     min-block-size: 31px;
     min-inline-size: 0;
@@ -1433,6 +1434,7 @@
   }
 
   .homecli-session-controls > .homecli-session-filter {
+    --control-icon-size: var(--control-compact-icon-size);
     min-block-size: 32px;
     gap: 5px;
     border-color: var(--line-strong);
