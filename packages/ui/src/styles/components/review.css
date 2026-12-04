@@ -226,22 +226,20 @@
   padding: 7px 8px;
 }
 .hu-review-comparison-modes {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 2px 6px;
+  column-gap: 6px;
   padding: 3px 6px;
   border-block-start: 1px solid var(--line);
   background: var(--panel);
 }
 .hu-review-comparison-modes small {
-  flex: 1 1 auto;
   color: var(--muted);
   overflow-wrap: anywhere;
   font-size: 11px;
 }
 .hu-review-comparison-modes > .hu-segmented-alt {
-  margin-inline-start: auto;
   padding: 0;
   border: 0;
   background: transparent;

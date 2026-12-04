@@ -61,7 +61,11 @@ test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切�
     await markdown.press("Enter");
     await expect(markdown).toHaveAttribute("aria-selected", "true");
     await expect(files.getByRole("region", { name: "所选文件" })).toContainText("文件内容 readme.md");
-    await files.getByRole("button", { name: "返回文件树" }).click();
+    await expect(markdown).toHaveCSS("outline-width", "2px");
+    await expect(markdown).toHaveCSS("border-inline-start-width", "1px");
+    await page.keyboard.press("Escape");
+    await expect(files.getByRole("region", { name: "所选文件" })).toHaveCount(0);
+    await expect(markdown).toBeFocused();
     await expect(markdown).toHaveAttribute("aria-selected", "true");
     await files.getByRole("button", { name: /Git worktree|新建 Git 工作树/ }).click();
     await files.getByRole("button", { name: "返回文件", exact: true }).click();

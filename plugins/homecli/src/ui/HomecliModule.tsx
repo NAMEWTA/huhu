@@ -2137,8 +2137,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             {aux && toolSpace ? (
               <WorkbenchAuxiliary
                 hidden={graphShown}
-                title={aux === "history" ? "会话历史" : aux === "files" ? "文件" : "工作区变更"}
-                regionLabel={aux === "files" ? "工作区文件" : undefined}
+                title={aux === "history" ? "会话历史" : aux === "files" ? "文件" : "变更"}
+                regionLabel={aux === "files" ? "工作区文件" : aux === "changes" ? "工作区变更" : undefined}
                 panelLabel={spaceViews.find(({ id }) => id === aux)?.label}
                 bodyRef={auxiliaryBody}
                 scrollMemory={{ key: JSON.stringify([toolKey, aux, worktreeSpace === toolSpace.id]), positions: auxiliaryScroll.current }}

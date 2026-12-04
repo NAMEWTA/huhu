@@ -63,7 +63,7 @@ export const fileTreeRowCSS = `
     border-inline-start: 1px solid transparent;
   }
   [data-item-selected="true"] {
-    border-inline-start-color: var(--accent);
+    border-inline-start-color: var(--accent-strong);
   }
   [data-item-section="icon"] {
     display: inline-flex;

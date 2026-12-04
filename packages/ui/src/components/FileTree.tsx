@@ -21,11 +21,17 @@ export function FileTreeSurface({ style, ...props }: PierreTreeProps) {
 
 const panelSelectionStyle = {
   "--trees-selected-bg-override": "var(--muted-bg)",
-  "--trees-selected-focused-border-color-override": "transparent",
 } as CSSProperties;
 const panelRowCSS = `${fileTreeRowCSS}
-  [data-type="item"][data-item-selected="true"]:focus-visible {
-    box-shadow: inset 0 -2px var(--focus);
+  [data-type="item"]::before {
+    outline: none;
+  }
+  [data-type="item"]:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  @media (forced-colors: active) {
+    [data-type="item"]:focus-visible { outline-color: Highlight; }
   }
 `;
 
