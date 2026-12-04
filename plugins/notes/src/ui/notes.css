@@ -1496,7 +1496,7 @@
   [data-editor-mode] [class~="tiptap-editor-portal-content"] > .ProseMirror:where(.ok-root *) pre {
     overflow-wrap: normal;
   }
-  [data-editor-mode="preview"] .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"] .tableWrapper {
+  [data-editor-mode="preview"] .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"] [class~="tableWrapper"] {
     margin-block: var(--space-3) var(--space-4);
   }
   [data-editor-mode="preview"] .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"] table {
