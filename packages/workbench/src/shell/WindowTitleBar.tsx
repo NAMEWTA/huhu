@@ -52,7 +52,7 @@ export function WindowTitleBar({ onHome, navigation, center, actions }: { onHome
           : undefined
       }
     >
-      <div className="shell-window-titlebar-content">
+      <div className="shell-window-titlebar-content" data-control-toolbar>
         <div className="shell-window-titlebar-controls">
           {navigation}
           <AppMenuButton />

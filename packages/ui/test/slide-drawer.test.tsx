@@ -266,3 +266,45 @@ test("互斥：前一只正在播放退出时，后一只打开会立刻结束�
   expect(onClosed).toHaveBeenCalledTimes(1);
   expect(openDialogs()).toHaveLength(1);
 });
+
+test("导航抽屉将当前项滚入视口，并在原生归焦后回到指定入口", async () => {
+  const initial = createRef<HTMLButtonElement>();
+  const scroll = vi.fn();
+  const previous = host.appendChild(document.createElement("button"));
+  const onClosed = vi.fn();
+  vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementationOnce(function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+    previous.focus();
+  });
+
+  const show = (open: boolean) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="full">
+          <SlideDrawer {...base} open={open} variant="navigation" initialFocusRef={initial} returnFocusRef={{ current: trigger }} onClosed={onClosed}>
+            <button
+              type="button"
+              ref={(button) => {
+                initial.current = button;
+                if (button) button.scrollIntoView = scroll;
+              }}
+            >
+              当前项
+            </button>
+          </SlideDrawer>
+        </MotionProvider>,
+      ),
+    );
+
+  previous.focus();
+  await show(true);
+  expect(document.activeElement).toBe(initial.current);
+  expect(scroll).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+  expect(animations.at(-1)!.options.duration).toBe(220);
+  await settle();
+  await show(false);
+  expect(animations.at(-1)!.options.duration).toBe(200);
+  await settle();
+  expect(document.activeElement).toBe(trigger);
+  expect(onClosed).toHaveBeenCalledTimes(1);
+});

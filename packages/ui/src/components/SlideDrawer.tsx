@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { NativeDialogActive } from "./host-ui.js";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
@@ -14,6 +14,8 @@ export interface SlideDrawerProps {
   title: string;
   description?: string;
   side?: "left" | "right";
+  /** Shared presentation and focus behavior for workbench and module navigation. */
+  variant?: "navigation";
   children: ReactNode;
   footer?: ReactNode;
   initialFocusRef?: RefObject<HTMLElement | null>;
@@ -43,15 +45,47 @@ const openDrawers = new Set<DrawerHandle>();
  */
 const nativeOpen = new Set<DrawerHandle>();
 
+const navigationQuery = "(width < 820px)";
+const navigationMedia = () => (typeof window === "undefined" ? undefined : window.matchMedia?.(navigationQuery));
+const isNarrowNavigation = () => navigationMedia()?.matches ?? false;
+
+export function useNarrowNavigation(): boolean {
+  return useSyncExternalStore(subscribeToNavigationWidth, isNarrowNavigation, () => false);
+}
+
+function subscribeToNavigationWidth(onChange: () => void) {
+  const media = navigationMedia();
+  media?.addEventListener("change", onChange);
+  return () => media?.removeEventListener("change", onChange);
+}
+
 const offscreen = (side: "left" | "right") => `translateX(${side === "left" ? "-100%" : "100%"})`;
 const isUnfocused = (active: Element | null, within: HTMLElement) => !active || active === document.body || active === document.documentElement || within.contains(active);
+const tabStops = 'button, a[href], input:not([type="hidden"]), select, textarea, [tabindex], [contenteditable="true"]';
 
 /**
  * A modal edge drawer on the native <dialog>: the browser owns the inert background, focus containment and Esc.
  * It slides in over the enter token and out over the exit token, and lands in the final state at once when
  * motion is reduced, including when the preference flips mid-flight.
  */
-export function SlideDrawer({ open, onClose, onClosed, title, description, side = "left", children, footer, initialFocusRef, returnFocusRef, busy = false, className, testId, closeLabel = "关闭", keepMounted = false }: SlideDrawerProps) {
+export function SlideDrawer({
+  open,
+  onClose,
+  onClosed,
+  title,
+  description,
+  side = "left",
+  variant,
+  children,
+  footer,
+  initialFocusRef,
+  returnFocusRef,
+  busy = false,
+  className,
+  testId,
+  closeLabel = "关闭",
+  keepMounted = false,
+}: SlideDrawerProps) {
   const { reduced } = useMotionPolicy();
   const paneActive = useCrossfadePaneActive();
   const parentActive = useContext(NativeDialogActive);
@@ -61,12 +95,15 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
   const descriptionId = useId();
   const [present, setPresent] = useState(false);
 
-  const latest = useRef({ onClose, onClosed, busy, side, reduced, initialFocusRef, returnFocusRef });
+  const latest = useRef({ onClose, onClosed, busy, side, reduced, initialFocusRef, returnFocusRef, variant });
   useLayoutEffect(() => {
-    latest.current = { onClose, onClosed, busy, side, reduced, initialFocusRef, returnFocusRef };
+    latest.current = { onClose, onClosed, busy, side, reduced, initialFocusRef, returnFocusRef, variant };
   });
   const run = useRef(0);
   const pendingFinish = useRef<(() => void) | null>(null);
+  const animation = useRef<Animation | null>(null);
+  const invoker = useRef<HTMLElement | null>(null);
+  const pointerStartedOutside = useRef(false);
   const handle = useRef<DrawerHandle>({
     requestClose() {
       if (!latest.current.busy) latest.current.onClose();
@@ -83,18 +120,19 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
       animation.current?.cancel();
       animation.current = null;
       dialog.close();
+      dialog.removeAttribute("data-closing");
       nativeOpen.delete(handle.current);
     },
   });
-  const animation = useRef<Animation | null>(null);
-  const invoker = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     const token = ++run.current;
+    const interrupted = animation.current?.playState === "running" ? getComputedStyle(dialog).transform : null;
     animation.current?.cancel();
     animation.current = null;
+    pointerStartedOutside.current = false;
     const play = (frames: Keyframe[], options: KeyframeAnimationOptions) => {
       if (latest.current.reduced || typeof dialog.animate !== "function") return null;
       const next = dialog.animate(frames, options);
@@ -121,8 +159,15 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
         nativeOpen.add(handle.current);
       }
       setPresent(true);
-      (latest.current.initialFocusRef?.current ?? dialog.querySelector<HTMLElement>("[data-autofocus]"))?.focus({ preventScroll: true });
-      play([{ transform: offscreen(latest.current.side) }, { transform: "none" }], { duration: MOTION_TOKENS.enter, easing: MOTION_TOKENS.easeOut });
+      const target = latest.current.initialFocusRef?.current ?? dialog.querySelector<HTMLElement>("[data-autofocus]");
+      if (target && dialog.contains(target)) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }
+      play([{ transform: interrupted || offscreen(latest.current.side) }, { transform: "none" }], {
+        duration: latest.current.variant === "navigation" ? MOTION_TOKENS.move : MOTION_TOKENS.enter,
+        easing: MOTION_TOKENS.easeOut,
+      });
       return;
     }
 
@@ -137,12 +182,13 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
       pendingFinish.current = null;
       animation.current?.cancel();
       animation.current = null;
+      const restoreFocus = active && isUnfocused(dialog.ownerDocument.activeElement, dialog);
       dialog.close();
       nativeOpen.delete(handle.current);
       dialog.removeAttribute("data-closing");
       setPresent(false);
       const target = latest.current.returnFocusRef?.current ?? invoker.current;
-      if (active && target?.isConnected && !target.closest("[inert]") && isUnfocused(dialog.ownerDocument.activeElement, dialog)) target.focus({ preventScroll: true });
+      if (restoreFocus && target?.isConnected && !target.closest("[inert]")) target.focus({ preventScroll: true });
       if (!open) {
         invoker.current = null;
         latest.current.onClosed?.();
@@ -154,14 +200,20 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
       return;
     }
     dialog.setAttribute("data-closing", "");
-    const exit = play([{ transform: "none" }, { transform: offscreen(latest.current.side) }], { duration: MOTION_TOKENS.exit, easing: MOTION_TOKENS.easeInOut, fill: "forwards" });
+    const exit = play([{ transform: interrupted || "none" }, { transform: offscreen(latest.current.side) }], {
+      duration: latest.current.variant === "navigation" ? MOTION_TOKENS.peer : MOTION_TOKENS.exit,
+      easing: MOTION_TOKENS.easeInOut,
+      fill: "forwards",
+    });
     if (exit) void exit.finished.then(finish, () => undefined);
     else finish();
   }, [open, active]);
 
   // A preference change in flight must not leave the drawer half-way.
   useLayoutEffect(() => {
-    if (reduced) animation.current?.finish();
+    if (!reduced) return;
+    if (pendingFinish.current) pendingFinish.current();
+    else animation.current?.cancel();
   }, [reduced]);
 
   useLayoutEffect(
@@ -169,13 +221,15 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
       openDrawers.delete(handle.current);
       nativeOpen.delete(handle.current);
       run.current++;
+      pendingFinish.current = null;
+      animation.current?.cancel();
+      animation.current = null;
       const dialog = dialogRef.current;
       if (dialog?.open) dialog.close();
     },
     [],
   );
 
-  const pointerStartedOutside = useRef(false);
   const outside = (event: { clientX: number; clientY: number }, dialog: HTMLDialogElement) => {
     const { left, right, top, bottom } = dialog.getBoundingClientRect();
     return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
@@ -187,29 +241,47 @@ export function SlideDrawer({ open, onClose, onClosed, title, description, side 
       ref={dialogRef}
       className={`hu-slide-drawer${className ? ` ${className}` : ""}`}
       data-side={side}
+      data-variant={variant}
       data-testid={testId}
+      {...{ closedby: "any" }}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       aria-busy={busy || undefined}
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        handle.current.requestClose();
+        if (open) handle.current.requestClose();
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
+        if (variant !== "navigation" || event.key !== "Tab" || event.defaultPrevented || (event.target instanceof Element && event.target.closest("dialog") !== event.currentTarget)) return;
+        // The native modal blocks the page. Wrap its edges so Tab also stays out of the browser chrome.
+        const stops = [...event.currentTarget.querySelectorAll<HTMLElement>(tabStops)].filter(
+          (element) => element.tabIndex >= 0 && !element.matches(":disabled") && !element.closest("[inert]") && element.getClientRects().length > 0 && getComputedStyle(element).visibility === "visible",
+        );
+        const first = stops[0];
+        const last = stops.at(-1);
+        if (event.shiftKey ? event.target === first : event.target === last) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
       }}
       onPointerDown={(event) => {
+        if ("closedBy" in event.currentTarget) return;
         pointerStartedOutside.current = event.target === event.currentTarget && outside(event, event.currentTarget);
       }}
       onPointerUp={(event) => {
+        if ("closedBy" in event.currentTarget) return;
         const started = pointerStartedOutside.current;
         pointerStartedOutside.current = false;
-        if (started && event.target === event.currentTarget && outside(event, event.currentTarget)) handle.current.requestClose();
+        if (open && started && event.target === event.currentTarget && outside(event, event.currentTarget)) handle.current.requestClose();
+      }}
+      onPointerCancel={() => {
+        pointerStartedOutside.current = false;
       }}
     >
       <NativeDialogActive.Provider value={active && open && present}>
-        <header className="hu-slide-drawer-head">
+        <header className="hu-slide-drawer-head" data-control-toolbar={variant === "navigation" || undefined}>
           <div>
             <h2 id={titleId}>{title}</h2>
             {description ? <p id={descriptionId}>{description}</p> : null}

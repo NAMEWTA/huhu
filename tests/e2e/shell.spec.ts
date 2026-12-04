@@ -767,7 +767,13 @@ const safeMaster = "safe playwright fixture";
 
 async function setupPersonalSafe(page: Page) {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-  await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
+  const rail = page.getByRole("navigation", { name: "功能图标栏" });
+  if (await rail.isVisible()) {
+    await rail.getByRole("button", { name: "保险箱", exact: true }).click();
+  } else {
+    await page.getByTestId("workbench-nav-button").click();
+    await page.getByTestId("workbench-drawer").getByRole("button", { name: "保险箱", exact: true }).click();
+  }
   await expect(page.getByTestId("safe-setup")).toBeVisible();
   const submit = page.getByRole("button", { name: "创建保险箱" });
   await page.getByLabel("主密码", { exact: true }).fill(safeMaster);
@@ -3716,13 +3722,14 @@ test("08 Notes 编辑态：选区内 Mod+K 编辑链接，编辑器外与源码�
     await expect(panel).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    await page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" }).focus();
+    const detail = page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" });
+    await detail.focus();
     await page.keyboard.press("Control+K");
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("combobox")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
-    await expect(page.getByTestId("window-titlebar").getByTestId("search-toggle")).toBeFocused();
+    await expect(detail).toBeFocused();
 
     await page.getByTestId("note-toolbar").getByRole("tab", { name: "源码" }).click();
     const source = editor.locator(".cm-content[contenteditable]");
