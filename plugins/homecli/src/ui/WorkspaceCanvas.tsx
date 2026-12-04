@@ -35,7 +35,8 @@ const directions = [
 ] as const;
 
 const gap = 6;
-const minPane = { width: 230, height: 174 };
+// 窗格标题与目录行约 57px；150px 仍留四行终端，并让 700px 高的 Web 视口里上下分栏可调。
+const minPane = { width: 230, height: 150 };
 type Size = { width: number; height: number };
 type Bounds = Size & { left: number; top: number };
 type Cell = { pane: PaneLeaf; bounds: Bounds };

@@ -41,6 +41,8 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
         { kind, name, type },
       );
       await expect(pane.getByRole("status")).toContainText("已插入 1 个目标路径");
+      // 上一轮的同文案状态仍在场：以终端回显的新路径确认本轮已插入，再回车。
+      await expect(screen).toContainText(new RegExp(`file-[\\w-]+\\.${name.split(".")[1]}`));
       await expect(screen).not.toContainText(new RegExp(`${marker}:/`));
       await terminal.locator(".xterm-helper-textarea").press("Enter");
       await expect(screen).toContainText(new RegExp(`${marker}:/`));

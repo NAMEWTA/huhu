@@ -1708,7 +1708,7 @@ export class SessionsService {
 
   private async controlTerminal(session: SessionRecord, method: string, generation?: string, controlId?: string): Promise<void> {
     if (generation !== undefined && sessionGeneration(session) !== generation) throw new HuhuError("VERSION_CONFLICT", "会话进程代次已变化");
-    if (session.controlled || session.dispatchOwned || this.d.inputOwnership?.hasTask(session.id)) throw errors.invalidInput("该会话由任务持有输入权");
+    if (this.d.inputOwnership?.hasTask(session.id)) throw errors.invalidInput("该会话由任务持有输入权");
     const client = await this.terminalClient(session);
     this.d.signal?.throwIfAborted();
     if (this.d.inputOwnership?.hasTask(session.id)) throw errors.invalidInput("该会话由任务持有输入权");

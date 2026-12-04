@@ -571,7 +571,7 @@ export function TerminalView({
               <button type="button" onClick={closeSearch}>
                 关闭搜索
               </button>
-              {searchResult && <p role="status">{searchResult}</p>}
+              <p role="status">{searchResult}</p>
             </form>
           ) : (
             <IconButton icon={Search} size={14} label="查找终端回滚" onClick={() => setSearching(true)} />

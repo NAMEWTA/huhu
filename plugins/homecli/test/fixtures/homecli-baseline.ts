@@ -11,7 +11,7 @@ export const homecliBaseline = {
     ubuntu26: {
       host: { id: "host-ubuntu26", machine: "ubuntu26" },
       core: { id: "core-ubuntu26", session: "huhu-demo", generation: 1, ownership: "borrowed" },
-      space: { id: "space-ubuntu26", name: "app", root: cwd, machineId: "host-ubuntu26", revision: 4, createdAt: "2026-11-30T00:00:00Z" },
+      space: { id: "space-ubuntu26", name: "app", root: cwd, machineId: "host-ubuntu26", colorSlot: 0, hidden: false, revision: 4, createdAt: "2026-11-30T00:00:00Z" },
       view: {
         spaceId: "space-ubuntu26",
         version: 7,
@@ -35,7 +35,7 @@ export const homecliBaseline = {
     box: {
       host: { id: "host-box", machine: "box" },
       core: { id: "core-box", session: "huhu-demo", generation: 1, ownership: "borrowed" },
-      space: { id: "space-box", name: "app", root: cwd, machineId: "host-box", revision: 4, createdAt: "2026-11-30T00:00:00Z" },
+      space: { id: "space-box", name: "app", root: cwd, machineId: "host-box", colorSlot: 1, hidden: false, revision: 4, createdAt: "2026-11-30T00:00:00Z" },
       view: {
         spaceId: "space-box",
         version: 7,

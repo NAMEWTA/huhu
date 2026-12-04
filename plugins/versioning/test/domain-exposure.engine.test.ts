@@ -223,7 +223,15 @@ describe.each(["cli", "mcp"] as const)("%s Versioning and Safe audit", (entry) =
     const catalog = z
       .array(z.object({ name: z.string(), plugin: z.string(), scope: z.string().nullable(), risk: z.string().optional(), availability: z.string(), exposable: z.boolean(), selected: z.boolean().nullable() }))
       .parse(await f.callDesktop("capabilities.list"));
-    const reviewed = catalog.filter((row) => row.plugin === "versioning" || row.name === "safe.audit.list");
+    const versioning = catalog.filter((row) => row.plugin === "versioning" || row.name === "safe.audit.list");
+    // 图谱与同步预览只服务本机工作台，不进入外部授权目录。
+    expect(
+      versioning
+        .filter((row) => !row.exposable)
+        .map((row) => row.name)
+        .sort(),
+    ).toEqual(["git.history", "sync.preview.file"]);
+    const reviewed = versioning.filter((row) => row.exposable);
     expect(reviewed).toHaveLength(23);
     for (const row of reviewed) {
       expect(row).toMatchObject({ availability: "active", exposable: true, selected: false });

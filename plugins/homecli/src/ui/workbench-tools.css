@@ -198,7 +198,6 @@
   }
   .homecli-space-row:has([aria-pressed="true"]) {
     background: var(--accent-soft);
-    color: var(--accent-text);
   }
   .homecli-space-row > .homecli-space-item[aria-pressed="true"] {
     color: inherit;

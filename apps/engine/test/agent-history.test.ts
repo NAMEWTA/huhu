@@ -189,11 +189,11 @@ else if (args[0] === "app-server") {
       expect(terminals[0]).toMatchObject({ state: "finished", exit_code: 1, stderr: expect.stringContaining("Codex resolved a different history source") });
       expect(readFileSync(rpcLog, "utf8")).not.toContain("thread/fork");
       rmSync(wrongSourceMarker);
-      const claudeFork = select("claude", "fork", 1);
+      const claudeFork = select("claude", "fork", 0);
       const claude = await get<{ sessionId: string; placement: object }>("homecli.history.workspaceLaunch", claudeFork);
       expect(claude.placement).toBeTruthy();
       expect(terminals[1]?.argv.slice(1, 4)).toEqual(["--resume", claudeId, "--fork-session"]);
-      const codexFork = select("codex", "fork", 2);
+      const codexFork = select("codex", "fork", 1);
       delayForkReceipt = true;
       const codex = await get<{ sessionId: string; placement: object }>("homecli.history.workspaceLaunch", codexFork);
       expect(codex.placement).toBeTruthy();
@@ -204,7 +204,7 @@ else if (args[0] === "app-server") {
       const rpcCount = rpc.mock.calls.length;
       expect((await listSessions()).find(({ id }) => id === codex.sessionId)).toMatchObject({ nativeSessionId: codexChild, cwd: work });
       expect(rpc).toHaveBeenCalledTimes(rpcCount);
-      const [claudeResume, codexResume] = [select("claude", "resume", 3), select("codex", "resume", 4)];
+      const [claudeResume, codexResume] = [select("claude", "resume", 2), select("codex", "resume", 3)];
       const restored: { sessionId: string }[] = [];
       for (const ref of [claudeResume, codexResume]) restored.push(await get<{ sessionId: string }>("homecli.history.workspaceLaunch", ref));
       const records = await get<{ id: string; nativeSessionId?: string; cwd: string }[]>("homecli.sessions.list", { spaceId: space.id });

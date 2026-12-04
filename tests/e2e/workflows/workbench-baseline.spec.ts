@@ -1119,9 +1119,10 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
       }
       const handle = page.getByRole("separator", { name: "上下分栏高度" });
       if (name === "web") {
-        // Keep the narrow viewport for all four moves. Give the minimum-size panes room to drag afterward.
+        // Keep the narrow viewport for all four moves. Give the minimum-size panes room to drag afterward;
+        // the Space heading from prototype v5 leaves 700px too little room for one more terminal row.
         const beforeResize = grid();
-        await page.setViewportSize({ width: 800, height: 700 });
+        await page.setViewportSize({ width: 800, height: 760 });
         // The taller viewport reaches the PTY through ResizeObserver and a frame; sample only after the grid moves.
         await expect.poll(grid).not.toEqual(beforeResize);
       }
