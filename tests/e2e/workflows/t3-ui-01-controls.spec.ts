@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
@@ -120,12 +120,14 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
 });
 
 test("T3 标签关闭槽、390px 滚入与取消归焦", async () => {
-  const { app, page, vault, close } = await openApp();
   const names = ["左边", "编辑中的长标题用来检查超出时只截断文字", "右边"];
   const dirty = names[1]!;
+  const original = "# 原始内容\n\n保留这行\n";
   const change = "暂存中的手动草稿";
+  const { app, page, vault, close } = await openApp({}, (vault) => {
+    for (const name of names) writeFileSync(path.join(vault, `${name}.md`), original);
+  });
   try {
-    for (const name of names) writeFileSync(path.join(vault, `${name}.md`), "# 原始内容\n\n保留这行\n");
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800));
     const rail = page.getByRole("navigation", { name: "功能图标栏" });
@@ -139,24 +141,32 @@ test("T3 标签关闭槽、390px 滚入与取消归焦", async () => {
     for (const name of names) await treeItem(page, name).click();
 
     const tabs = page.getByTestId("document-tabs");
-    const editedTab = tabs.getByRole("tab", { name: dirty, exact: true });
+    const edited = page.getByRole("tab", { name: dirty, exact: true });
+    const editedTab = tabs.locator(edited);
     const next = tabs.getByRole("tab", { name: names[2]!, exact: true });
     const layout = tabs.getByRole("button", { name: "标签排列", exact: true });
     await layout.click();
     await page.getByRole("menuitemradio", { name: /^单行/ }).click();
     await editedTab.click();
+    await expect(editedTab).toHaveAttribute("aria-selected", "true");
     const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
     await editor.getByText("保留这行", { exact: true }).click();
     await page.keyboard.press("End");
     await page.keyboard.insertText(change);
-    await next.click();
-    await editedTab.click();
     await expect(editor).toContainText(change);
+    await expect(page.getByTestId("save-state")).toHaveText("未保存修改");
+    await next.click();
+    await expect(next).toHaveAttribute("aria-selected", "true");
+    await editedTab.click();
+    // 手动保存的笔记切出时停放草稿，切回后从恢复入口继续编辑。
+    await page.getByTestId("note-draft-restore").click();
+    await expect(editor).toContainText(change);
+    expect(readFileSync(path.join(vault, `${dirty}.md`), "utf8")).toBe(original);
 
     await page.setViewportSize({ width: 390, height: 800 });
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(390);
     await expect(editedTab).toHaveAttribute("aria-selected", "true");
-    const item = tabs.locator(".hu-tabstrip-item").filter({ has: editedTab });
+    const item = tabs.locator(".hu-tabstrip-item").filter({ has: edited });
     const closeTab = item.getByRole("button", { name: `关闭 ${dirty}`, exact: true });
     await expect
       .poll(() =>
