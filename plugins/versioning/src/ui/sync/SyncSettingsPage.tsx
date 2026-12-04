@@ -1,4 +1,4 @@
-import { Button } from "@huhu/ui";
+import { Button, SettingsGroup, SettingsRow } from "@huhu/ui";
 import { AutomationPlanLink, host, useCapability, type ModuleProps } from "@huhu/workbench";
 import { useId, useState } from "react";
 import { canSendAuthentication } from "../../shared/git-auth.js";
@@ -90,19 +90,15 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
         aria-label={t.sync.settings}
       >
         <div className="hu-sync-settings-grid">
-          <section className="hu-settings-section hu-card hu-sync-fields">
-            <h2>连接信息</h2>
-            <label>
-              {t.sync.remote}
+          <SettingsGroup title="连接信息">
+            <SettingsRow label title={t.sync.remote}>
               <input className="hu-input" data-testid="sync-remote" disabled={busy || readOnly} value={remote} onChange={(e) => setRemote(e.target.value)} placeholder="https://… 或 /path/to/repo.git" />
-            </label>
-            <label>
-              {t.sync.branch}
+            </SettingsRow>
+            <SettingsRow label title={t.sync.branch}>
               <input className="hu-input" data-testid="sync-branch" disabled={busy || readOnly} value={branch} onChange={(e) => setBranch(e.target.value)} />
-            </label>
-          </section>
-          <section className="hu-settings-section hu-card">
-            <h2>同步行为</h2>
+            </SettingsRow>
+          </SettingsGroup>
+          <SettingsGroup title="同步行为">
             <fieldset className="hu-sync-fields" disabled={busy || readOnly || !cfg.periodics}>
               <legend>{t.sync.mode}</legend>
               <div role="radiogroup" aria-label={t.sync.mode} className="hu-sync-actions">
@@ -159,16 +155,13 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
               {cfg.periodics?.pull && cfg.periodics.pull.intent !== "deleted" && <AutomationPlanLink planId={cfg.periodics.pull.planId} onNavigate={onNavigate} label="管理 Git 拉取计划" />}
               {cfg.periodics?.sync && cfg.periodics.sync.intent !== "deleted" && <AutomationPlanLink planId={cfg.periodics.sync.planId} onNavigate={onNavigate} label="管理 Git 同步计划" />}
             </div>
-          </section>
+          </SettingsGroup>
         </div>
-        <section className="hu-settings-section hu-card hu-sync-fields">
-          <h2>排除规则</h2>
-          <p className="hu-hint-text">默认排除记忆、证据、核心索引和技能草案。去掉这些规则后，遗忘只能清理本机，无法撤回已经推送的远端副本。</p>
-          <label>
-            {t.sync.exclude}
+        <SettingsGroup title="排除规则" description="默认排除记忆、证据、核心索引和技能草案。去掉这些规则后，遗忘只能清理本机，无法撤回已经推送的远端副本。">
+          <SettingsRow label title={t.sync.exclude}>
             <textarea className="hu-input" data-testid="sync-exclude" rows={5} disabled={busy || readOnly} value={exclude} onChange={(e) => setExclude(e.target.value)} />
-          </label>
-        </section>
+          </SettingsRow>
+        </SettingsGroup>
         <div className="hu-sync-actions">
           <Button type="submit" variant="primary" disabled={!canSave} loading={busy} data-testid="sync-save">
             {t.sync.save}

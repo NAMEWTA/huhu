@@ -1,4 +1,4 @@
-import { DataTable } from "@huhu/ui";
+import { DataTable, SettingsGroup } from "@huhu/ui";
 import { useEffect, useState } from "react";
 import { SHORTCUTS, displayKeys } from "../shortcuts.js";
 import { t } from "../i18n/zh-CN.js";
@@ -18,10 +18,7 @@ export function ShortcutsPage() {
   const c = t.settings.shortcuts;
   return (
     <div data-testid="settings-shortcuts">
-      <section className="hu-panel-frame">
-        <div className="shell-card-head">
-          <h2>{c.title}</h2>
-        </div>
+      <SettingsGroup title={c.title} description={c.note}>
         <DataTable
           label={c.title}
           rows={SHORTCUTS}
@@ -33,8 +30,7 @@ export function ShortcutsPage() {
             { id: "scope", header: c.scope, width: 160, cell: (s) => s.scope },
           ]}
         />
-        <p className="hu-hint-text">{c.note}</p>
-      </section>
+      </SettingsGroup>
     </div>
   );
 }

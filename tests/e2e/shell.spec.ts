@@ -2102,7 +2102,7 @@ test("网关·命令行：开发运行时说明没有打包好的启动脚本，
   }
 });
 
-test("设置：编辑器页的开关真正生效（关闭自动保存 → 只在点“保存”时写入；行号、字号、宽度）；外观的导航宽度与紧凑布局", async () => {
+test("设置：编辑器页的开关真正生效（关闭自动保存 → 只在点“保存”时写入；行号、字号、宽度）；外观的导航宽度与紧凑密度", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   try {
@@ -2111,8 +2111,8 @@ test("设置：编辑器页的开关真正生效（关闭自动保存 → 只在
     await page.getByRole("button", { name: "设置" }).first().click();
     await page.getByLabel("导航栏宽度", { exact: true }).fill("280");
     await expect(page.locator("html")).toHaveCSS("--sidebar-w", "280px");
-    await page.getByRole("switch", { name: "紧凑显示" }).click();
-    await expect(page.getByRole("switch", { name: "紧凑显示" })).toBeChecked();
+    await page.getByRole("radio", { name: "紧凑", exact: true }).click();
+    await expect(page.getByRole("radio", { name: "紧凑", exact: true })).toBeChecked();
     await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
 
     await page.getByTestId("settings-nav-editor").click();

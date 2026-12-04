@@ -68,7 +68,7 @@ test("宽度矩阵 / compact / 减少动效的计算样式", async () => {
             const d = document.documentElement.dataset;
             d["theme"] = "claude";
             d["mode"] = "light";
-            d["density"] = "comfortable";
+            d["density"] = "default";
             d["motion"] = "standard";
             for (const [k, val] of Object.entries(attrs as Record<string, string>)) d[k] = val;
           },

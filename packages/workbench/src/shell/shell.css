@@ -2348,22 +2348,6 @@
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
-  @container appearance-settings (max-width: 36rem) {
-    .shell-appearance .hu-setting-row {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 8px;
-    }
-    .shell-appearance .hu-setting-row > div:first-child {
-      flex-basis: auto;
-    }
-    .shell-appearance .hu-setting-row > .row {
-      max-inline-size: 100%;
-    }
-    .shell-appearance .hu-setting-row > .row > input[type="range"] {
-      min-inline-size: 0;
-    }
-  }
   .shell-theme-option {
     display: flex;
     flex-direction: column;
@@ -3613,13 +3597,6 @@
     display: flex;
     gap: var(--space-2);
     margin-bottom: var(--space-4);
-  }
-  :root[data-density="compact"] {
-    --row-h: 32px;
-    --control-h: 30px;
-  }
-  :root[data-density="compact"] .hu-row {
-    height: 36px;
   }
   .hu-preview {
     max-width: 760px;

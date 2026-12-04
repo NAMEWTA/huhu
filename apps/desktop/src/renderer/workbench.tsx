@@ -303,16 +303,26 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
   }, [browser, ui]);
 
   // 引擎就绪后应用该 Vault 保存的外观设置
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!client) return;
+    const appearanceRead = new AbortController();
+    const appearance = appearanceController();
+    const initialAppearance = appearance.get();
+    const releaseVaultAppearance = appearance.bindVault(client.endpoint);
     void client
-      .call<{ appearance: Record<string, unknown> }>("settings.get")
-      .then((settings) => appearanceController().set(settings.appearance))
+      .call<{ appearance: Record<string, unknown> }>("settings.get", {}, { signal: appearanceRead.signal })
+      .then((settings) => {
+        if (!appearanceRead.signal.aborted && appearance.get() === initialAppearance) appearance.setForVault(client.endpoint, settings.appearance);
+      })
       .catch(() => undefined);
     void client
       .call<{ name: string }>("vault.info")
       .then((vault) => setVaultName(vault.name))
       .catch(() => undefined);
+    return () => {
+      appearanceRead.abort();
+      releaseVaultAppearance();
+    };
   }, [client]);
 
   const shellState: EngineState = endpoint ? state : state === "ready" ? "starting" : state;

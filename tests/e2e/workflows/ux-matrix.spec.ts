@@ -75,7 +75,7 @@ async function applyRendererMetrics(page: Page, cell: MatrixCell) {
 async function configureMatrix({ app, page }: Desktop, info: TestInfo, cell: MatrixCell) {
   await engineReady(page);
   await call(page, "settings.update", {
-    patch: { appearance: { theme: "claude", mode: cell.mode, fontSize: 14, motion: "reduced", density: "comfortable" } },
+    patch: { appearance: { theme: "claude", mode: cell.mode, fontSize: 14, motion: "reduced", density: "default" } },
   });
   await page.reload();
   await engineReady(page);

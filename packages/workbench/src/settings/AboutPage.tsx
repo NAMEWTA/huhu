@@ -1,4 +1,4 @@
-import { Badge } from "@huhu/ui";
+import { SettingsGroup, SettingsRow, Badge } from "@huhu/ui";
 import { BookOpen, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useCapability } from "../engine-client/react.js";
@@ -26,15 +26,12 @@ export function AboutPage() {
   }, []);
   const c = t.settings.about;
   const row = (label: string, value: string, testid: string) => (
-    <div className="hu-setting-row" key={testid}>
-      <div>
-        <strong>{label}</strong>
-      </div>
+    <SettingsRow key={testid} title={label}>
       <code data-testid={testid}>{value}</code>
-    </div>
+    </SettingsRow>
   );
   return (
-    <div data-testid="settings-about">
+    <div className="hu-settings-stack" data-testid="settings-about">
       <section className="hu-card shell-about-hero">
         <BrandMark className="shell-about-mark" />
         <div>
@@ -47,8 +44,7 @@ export function AboutPage() {
           </div>
         </div>
       </section>
-      <section className="hu-settings-section hu-card">
-        <h2>{c.title}</h2>
+      <SettingsGroup title={c.title}>
         {unavailable ? (
           <p className="hu-hint-text">{c.hostOnly}</p>
         ) : !info ? (
@@ -64,9 +60,8 @@ export function AboutPage() {
             {row("Herdr Core", core.data?.state === "connected" && core.data.version ? core.data.version : c.coreUnavailable, "about-herdr")}
           </>
         )}
-      </section>
-      <section className="hu-settings-section hu-card">
-        <h2>学习与复用来源</h2>
+      </SettingsGroup>
+      <SettingsGroup title="学习与复用来源">
         <p>完整路径、固定提交与采用边界见随应用的开源声明与架构文档。</p>
         <div className="shell-source-link-list">
           {SOURCES.map(([label, url]) => (
@@ -80,9 +75,8 @@ export function AboutPage() {
             </a>
           ))}
         </div>
-      </section>
-      <section className="hu-settings-section hu-card">
-        <h2>{c.notices}</h2>
+      </SettingsGroup>
+      <SettingsGroup title={c.notices}>
         {notices === null ? (
           <p>{t.loading}</p>
         ) : notices === "" ? (
@@ -93,7 +87,7 @@ export function AboutPage() {
             <pre className="hu-tw-source-preview">{notices}</pre>
           </details>
         )}
-      </section>
+      </SettingsGroup>
     </div>
   );
 }

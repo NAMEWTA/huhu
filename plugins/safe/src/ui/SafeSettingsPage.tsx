@@ -1,4 +1,4 @@
-import { Button, ChoiceSwitch, Field } from "@huhu/ui";
+import { SettingsGroup, SettingsRow, Button, ChoiceSwitch, Field } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Info, Settings } from "lucide-react";
 import { useState } from "react";
@@ -52,14 +52,9 @@ function LockSettings({ st, act, error }: { st: Status; act<T>(c: string, i: Rec
   const [newPw, setNewPw] = useState("");
   const [note, setNote] = useState<string | null>(null);
   return (
-    <div data-testid="safe-settings">
-      <section className="hu-settings-section hu-card">
-        <h2>锁定策略</h2>
-        <div className="hu-setting-row">
-          <div>
-            <strong>自动锁定</strong>
-            <p>在此保险箱页面没有交互达到指定时间后锁定。</p>
-          </div>
+    <div className="hu-settings-stack" data-testid="safe-settings">
+      <SettingsGroup title="锁定策略">
+        <SettingsRow title="自动锁定" description="在此保险箱页面没有交互达到指定时间后锁定。">
           <select aria-label="自动锁定" value={String(st.autoLockMinutes)} onChange={(e) => void act("safe.settings.update", { autoLockMinutes: Number(e.target.value) })}>
             {[1, 5, 15, 30].map((m) => (
               <option key={m} value={m}>
@@ -67,17 +62,12 @@ function LockSettings({ st, act, error }: { st: Status; act<T>(c: string, i: Rec
               </option>
             ))}
           </select>
-        </div>
-        <div className="hu-setting-row">
-          <div>
-            <strong>离开页面时锁定</strong>
-            <p>离开保险箱后，临时解锁状态立即销毁。</p>
-          </div>
+        </SettingsRow>
+        <SettingsRow title="离开页面时锁定" description="离开保险箱后，临时解锁状态立即销毁。">
           <ChoiceSwitch checked={st.lockOnLeave} onChange={(v) => void act("safe.settings.update", { lockOnLeave: v })} label="离开页面时锁定" />
-        </div>
-      </section>
-      <section className="hu-settings-section hu-card">
-        <h2>修改主密码</h2>
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title="修改主密码">
         <p>需要先解锁；新主密码至少 10 个字符。忘记主密码无法恢复已保存的秘密。</p>
         <form
           className="hu-form-body"
@@ -114,7 +104,7 @@ function LockSettings({ st, act, error }: { st: Status; act<T>(c: string, i: Rec
             {error}
           </p>
         ) : null}
-      </section>
+      </SettingsGroup>
       <div className="hu-callout shell-system-note">
         <Info size={17} aria-hidden />
         <p>访问记录只记录动作、凭据引用与主体，不记录秘密内容。</p>
