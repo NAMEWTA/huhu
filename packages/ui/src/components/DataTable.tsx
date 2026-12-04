@@ -1,6 +1,6 @@
 import { getCoreRowModel, useReactTable, type ColumnDef, type Row } from "@tanstack/react-table";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 export interface DataTableColumn<T> {
   id: string;
@@ -39,10 +39,13 @@ interface DataTableOptions<T> {
   selection?: DataTableSelection;
   toolbar?: ReactNode;
   rowActions?(row: T): ReactNode;
+  /** Width reserved for the actions column, including cell padding. */
+  rowActionsWidth?: number;
   rowTestId?: string;
   rowAttrs?(row: T): Record<`data-${string}`, string>;
   empty?: ReactNode;
   loading?: boolean;
+  loadingLabel?: string;
   density?: "compact" | "standard";
   /** Virtualize once this many rows are exceeded. */
   virtualizeAfter?: number;
@@ -53,7 +56,11 @@ export type DataTableProps<T> = DataTableOptions<T> & ({ rows: readonly T[]; gro
 
 type DisplayRow<T> = { kind: "data"; row: Row<T> } | { kind: "group" | "empty"; key: string; content: ReactNode };
 
-const ROW_HEIGHT = { compact: 32, standard: 36 };
+const HEADER_HEIGHT = 40;
+
+function displayKey<T>(entry: DisplayRow<T>) {
+  return entry.kind === "data" ? `row:${entry.row.id}` : entry.key;
+}
 
 function SelectAll({ checked, mixed, disabled, onChange }: { checked: boolean; mixed: boolean; disabled: boolean; onChange(): void }) {
   const ref = useRef<HTMLInputElement>(null);
@@ -76,10 +83,12 @@ export function DataTable<T>({
   selection,
   toolbar,
   rowActions,
+  rowActionsWidth,
   rowTestId,
   rowAttrs,
   empty,
   loading = false,
+  loadingLabel = "正在读取记录…",
   density = "standard",
   virtualizeAfter = 200,
   height = 480,
@@ -91,14 +100,17 @@ export function DataTable<T>({
         id: column.id,
         header: column.header,
         size: column.width ?? 160,
-        minSize: 60,
+        minSize: Math.min(60, column.width ?? 60),
         meta: column,
       })),
     [columns],
   );
   const table = useReactTable<T>({ data, columns: defs, getCoreRowModel: getCoreRowModel(), getRowId: rowKey, columnResizeMode: "onChange", enableColumnResizing: true });
   const scroller = useRef<HTMLDivElement>(null);
+  const tableElement = useRef<HTMLTableElement>(null);
+  const focusRequest = useRef(0);
   const [focusedRow, setFocusedRow] = useState<string | null>(null);
+  const [rowHeight, setRowHeight] = useState(36);
   const body = table.getRowModel().rows;
   const shownBody = useMemo<DisplayRow<T>[]>(() => {
     if (!groups) return body.map((row) => ({ kind: "data", row }));
@@ -110,17 +122,47 @@ export function DataTable<T>({
     });
   }, [body, groups]);
   const virtual = !loading && shownBody.length > virtualizeAfter;
-  const rowHeight = ROW_HEIGHT[density];
-  const virt = useVirtualizer({ count: virtual ? shownBody.length : 0, getScrollElement: () => scroller.current, estimateSize: () => rowHeight, overscan: 12 });
+  const focusedIndex = useMemo(() => (focusedRow === null ? -1 : shownBody.findIndex((entry) => entry.kind === "data" && entry.row.id === focusedRow)), [focusedRow, shownBody]);
+  const itemKeys = useMemo(() => shownBody.map(displayKey), [shownBody]);
+  const itemKey = useCallback((index: number) => itemKeys[index]!, [itemKeys]);
+  const visibleIndexes = useCallback(
+    (range: Parameters<typeof defaultRangeExtractor>[0]) => {
+      const indexes = defaultRangeExtractor(range);
+      // A focused row also owns its controls and a dialog's return target.
+      if (focusedIndex < 0 || indexes.includes(focusedIndex)) return indexes;
+      return [...indexes, focusedIndex].sort((a, b) => a - b);
+    },
+    [focusedIndex],
+  );
+  const virt = useVirtualizer({
+    count: virtual ? shownBody.length : 0,
+    getScrollElement: () => scroller.current,
+    getItemKey: itemKey,
+    estimateSize: () => rowHeight,
+    paddingStart: HEADER_HEIGHT,
+    scrollPaddingStart: HEADER_HEIGHT,
+    overscan: 12,
+    rangeExtractor: visibleIndexes,
+  });
+  useLayoutEffect(() => {
+    const element = tableElement.current;
+    if (!virtual || !element) return;
+    const readDensity = () => {
+      const size = Number.parseFloat(getComputedStyle(element).getPropertyValue("--table-row-height"));
+      if (size > 0) setRowHeight(size);
+    };
+    readDensity();
+    const observer = new MutationObserver(readDensity);
+    observer.observe(element.ownerDocument.documentElement, { attributes: true, attributeFilter: ["data-density"] });
+    return () => observer.disconnect();
+  }, [density, virtual]);
   useLayoutEffect(() => {
     if (virtual) virt.measure();
   }, [rowHeight, virtual, virt]);
   const items = virtual ? virt.getVirtualItems() : [];
-  const first = items[0];
   const last = items.at(-1);
-  const padTop = first?.start ?? 0;
-  const padBottom = last ? virt.getTotalSize() - last.end : 0;
-  const shown = virtual ? items.map(({ index }) => ({ entry: shownBody[index]!, index })) : shownBody.map((entry, index) => ({ entry, index }));
+  const padBottom = virtual ? virt.getTotalSize() - (last?.end ?? HEADER_HEIGHT) : 0;
+  const shown = virtual ? items.map(({ index, start }, position) => ({ entry: shownBody[index]!, index, gap: start - (items[position - 1]?.end ?? HEADER_HEIGHT) })) : shownBody.map((entry, index) => ({ entry, index, gap: 0 }));
   const firstVisibleRow = shown.find(({ entry }) => entry.kind === "data")?.entry;
   const focusedVisible = shown.some(({ entry }) => entry.kind === "data" && entry.row.id === focusedRow);
   const tabbable = focusedVisible ? focusedRow : firstVisibleRow?.kind === "data" ? firstVisibleRow.row.id : null;
@@ -132,8 +174,22 @@ export function DataTable<T>({
       const column = header.column.columnDef.meta as DataTableColumn<T>;
       return total + (column.width !== undefined || table.getState().columnSizing[header.id] !== undefined ? header.getSize() : 60);
     },
-    Number(!!selection) * 36 + Number(!!rowActions) * 96,
+    Number(!!selection) * 36 + (rowActions ? (rowActionsWidth ?? 96) : 0),
   );
+  const resized = Object.keys(table.getState().columnSizing).length > 0;
+  const fixedActions = Boolean(rowActions && rowActionsWidth !== undefined);
+
+  function measuredWidths() {
+    return Object.fromEntries(Array.from(tableElement.current?.querySelectorAll<HTMLTableCellElement>("th[data-column]") ?? [], (cell) => [cell.dataset.column!, cell.getBoundingClientRect().width]));
+  }
+
+  function spacer(size: number) {
+    return size > 0 ? (
+      <tr aria-hidden style={{ height: size }}>
+        <td className="hu-data-table-spacer" colSpan={columnCount} />
+      </tr>
+    ) : null;
+  }
 
   function selectRow(id: string) {
     if (!selection) return;
@@ -157,12 +213,15 @@ export function DataTable<T>({
       const step = event.key === "ArrowUp" || event.key === "End" ? -1 : 1;
       let next = event.key === "Home" ? 0 : event.key === "End" ? shownBody.length - 1 : index + step;
       while (shownBody[next] && shownBody[next]?.kind !== "data") next += step;
-      if (shownBody[next]?.kind !== "data") return;
+      const target = shownBody[next];
+      if (target?.kind !== "data") return;
       if (virtual) virt.scrollToIndex(next);
+      const request = ++focusRequest.current;
       let tries = 0;
       const focusRow = () => {
-        const element = scroller.current?.querySelector<HTMLElement>(`[data-row-index="${next}"]`);
-        if (element) element.focus();
+        if (request !== focusRequest.current || !scroller.current) return;
+        const element = scroller.current.querySelector<HTMLElement>(`[data-row-index="${next}"]`);
+        if (element?.dataset.rowKey === target.row.id) element.focus();
         else if (tries++ < 5) requestAnimationFrame(focusRow);
       };
       requestAnimationFrame(focusRow);
@@ -179,139 +238,203 @@ export function DataTable<T>({
       ) : (
         toolbar
       )}
-      <div ref={scroller} className="hu-data-table-scroll" style={virtual ? { maxHeight: height } : undefined} data-virtual={virtual || undefined} role="region" aria-label={scrollLabel ?? `滚动查看${label}`} tabIndex={0}>
-        <table className="hu-table hu-data-table" data-density={density} aria-label={label} aria-rowcount={virtual ? shownBody.length + 1 : undefined} aria-busy={loading || undefined} style={{ minWidth }}>
-          <thead>
-            <tr>
-              {selection ? (
-                <th scope="col" className="hu-data-table-check">
-                  <SelectAll
-                    checked={body.length > 0 && selectedCount === body.length}
-                    mixed={selectedCount > 0 && selectedCount < body.length}
-                    disabled={loading || !body.length}
-                    onChange={() => {
-                      const keys = new Set(selection.keys);
-                      for (const row of body) {
-                        if (selectedCount === body.length) keys.delete(row.id);
-                        else keys.add(row.id);
-                      }
-                      selection.onChange(keys);
-                    }}
-                  />
-                </th>
-              ) : null}
-              {headers.map((header) => {
+      <div className="hu-data-table-frame">
+        <div
+          ref={scroller}
+          className="hu-data-table-scroll"
+          style={virtual || fixedActions ? { maxHeight: height } : undefined}
+          data-virtual={virtual || undefined}
+          role="region"
+          aria-label={scrollLabel ?? `滚动查看${label}`}
+          aria-description="按 F2 进入列宽调整。上下切换列，左右调整宽度，Esc 返回表格。"
+          aria-keyshortcuts="F2"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.target !== event.currentTarget || event.key !== "F2") return;
+            const resize = tableElement.current?.querySelector<HTMLButtonElement>(".hu-col-resizer");
+            if (!resize) return;
+            event.preventDefault();
+            resize.focus();
+          }}
+        >
+          <table
+            ref={tableElement}
+            className="hu-table hu-data-table"
+            data-density={density}
+            data-fixed-actions={fixedActions || undefined}
+            aria-label={label}
+            aria-rowcount={virtual ? shownBody.length + 1 : undefined}
+            aria-busy={loading || undefined}
+            style={resized ? { minWidth, width: minWidth, tableLayout: "fixed" } : { minWidth, ...(fixedActions && { tableLayout: "fixed" }) }}
+          >
+            <colgroup>
+              {selection ? <col style={{ width: 36 }} /> : null}
+              {headers.map((header, index) => {
                 const column = header.column.columnDef.meta as DataTableColumn<T>;
-                const sized = table.getState().columnSizing[header.id] !== undefined || column.width !== undefined;
-                return (
-                  <th key={header.id} scope="col" data-compact={column.compact || undefined} style={sized ? { width: header.getSize() } : undefined}>
-                    {column.headerContent ?? column.header}
-                    <span
-                      className="hu-col-resizer"
-                      data-testid="col-resizer"
-                      role="separator"
-                      aria-orientation="vertical"
-                      aria-label={`调整“${column.header}”列宽`}
-                      onMouseDown={header.getResizeHandler()}
-                      onTouchStart={header.getResizeHandler()}
+                const width = table.getState().columnSizing[header.id] ?? column.width;
+                // The first data column absorbs free space so the explicit actions width stays fixed.
+                const flexible = fixedActions && !resized && index === 0;
+                return <col key={header.id} style={width !== undefined && !flexible ? { width: header.getSize() } : undefined} />;
+              })}
+              {rowActions ? <col style={{ width: rowActionsWidth ?? 96 }} /> : null}
+            </colgroup>
+            <thead>
+              <tr>
+                {selection ? (
+                  <th scope="col" className="hu-data-table-check">
+                    <SelectAll
+                      checked={body.length > 0 && selectedCount === body.length}
+                      mixed={selectedCount > 0 && selectedCount < body.length}
+                      disabled={loading || !body.length}
+                      onChange={() => {
+                        const keys = new Set(selection.keys);
+                        for (const row of body) {
+                          if (selectedCount === body.length) keys.delete(row.id);
+                          else keys.add(row.id);
+                        }
+                        selection.onChange(keys);
+                      }}
                     />
                   </th>
-                );
-              })}
-              {rowActions ? <th scope="col" className="hu-data-table-action-cell" aria-label="行操作" /> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {loading
-              ? Array.from({ length: 3 }, (_, index) => (
-                  <tr key={index} className="hu-data-table-state">
-                    <td colSpan={columnCount}>
-                      <span className="hu-data-table-skeleton" role={index === 0 ? "status" : undefined} aria-label={index === 0 ? "加载中" : undefined} aria-hidden={index !== 0 || undefined} />
-                    </td>
-                  </tr>
-                ))
-              : null}
-            {!loading && !shownBody.length ? (
-              <tr className="hu-data-table-state">
-                <td colSpan={columnCount}>{empty ?? "暂无数据"}</td>
-              </tr>
-            ) : null}
-            {padTop > 0 ? (
-              <tr aria-hidden style={{ height: padTop }}>
-                <td className="hu-data-table-spacer" colSpan={columnCount} />
-              </tr>
-            ) : null}
-            {!loading
-              ? shown.map(({ entry, index }) => {
-                  const rowIndex = virtual ? index + 2 : undefined;
-                  if (entry.kind !== "data")
-                    return (
-                      <tr key={entry.key} className={entry.kind === "group" ? "hu-data-table-group" : "hu-data-table-state"} aria-rowindex={rowIndex} ref={virtual ? virt.measureElement : undefined} data-index={virtual ? index : undefined}>
-                        {entry.kind === "group" ? (
-                          <th colSpan={columnCount} scope="row">
-                            {entry.content}
-                          </th>
-                        ) : (
-                          <td colSpan={columnCount}>{entry.content}</td>
-                        )}
-                      </tr>
-                    );
-                  const { row } = entry;
-                  const selected = selectedKey === row.id || selection?.keys.has(row.id) === true;
+                ) : null}
+                {headers.map((header) => {
+                  const column = header.column.columnDef.meta as DataTableColumn<T>;
                   return (
-                    <tr
-                      key={row.id}
-                      data-row-index={index}
-                      ref={virtual ? virt.measureElement : undefined}
-                      data-index={virtual ? index : undefined}
-                      data-testid={rowTestId}
-                      {...rowAttrs?.(row.original)}
-                      data-selected={selected || undefined}
-                      aria-rowindex={rowIndex}
-                      tabIndex={tabbable === row.id ? 0 : -1}
-                      onFocus={(event) => {
-                        if (event.target === event.currentTarget) setFocusedRow(row.id);
-                      }}
-                      onKeyDown={(event) => onKey(event, row, index)}
-                      onClick={() => onSelect?.(row.original)}
-                      onDoubleClick={() => onOpen?.(row.original)}
-                    >
-                      {selection ? (
-                        <td className="hu-data-table-check">
-                          <input
-                            type="checkbox"
-                            aria-label={`选择第 ${row.index + 1} 行`}
-                            checked={selection.keys.has(row.id)}
-                            onChange={() => selectRow(row.id)}
-                            onClick={(event) => event.stopPropagation()}
-                            onDoubleClick={(event) => event.stopPropagation()}
-                          />
-                        </td>
-                      ) : null}
-                      {row.getVisibleCells().map((cell) => {
-                        const column = cell.column.columnDef.meta as DataTableColumn<T>;
-                        return (
-                          <td key={cell.id} data-compact={column.compact || undefined} className={column.className}>
-                            {column.cell(row.original)}
-                          </td>
-                        );
-                      })}
-                      {rowActions ? (
-                        <td className="hu-data-table-action-cell" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-                          <div className="hu-data-table-actions">{rowActions(row.original)}</div>
-                        </td>
-                      ) : null}
-                    </tr>
+                    <th key={header.id} scope="col" aria-label={column.header} data-column={header.id} data-compact={column.compact || undefined}>
+                      {column.headerContent ?? column.header}
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        className="hu-col-resizer"
+                        data-testid="col-resizer"
+                        aria-label={`调整“${column.header}”列宽`}
+                        title="拖动或用左右方向键调整列宽"
+                        onPointerDown={() => {
+                          if (!resized) table.setColumnSizing(measuredWidths());
+                        }}
+                        onMouseDown={header.getResizeHandler()}
+                        onTouchStart={header.getResizeHandler()}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            scroller.current?.focus({ preventScroll: true });
+                            return;
+                          }
+                          if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                            event.preventDefault();
+                            const handles = Array.from(tableElement.current?.querySelectorAll<HTMLButtonElement>(".hu-col-resizer") ?? []);
+                            handles[handles.indexOf(event.currentTarget) + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+                            return;
+                          }
+                          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                          event.preventDefault();
+                          const widths = measuredWidths();
+                          const direction = event.key === "ArrowRight" ? 1 : -1;
+                          widths[header.id] = Math.max(header.column.columnDef.minSize ?? 60, (widths[header.id] || header.getSize()) + direction * 8);
+                          table.setColumnSizing(widths);
+                        }}
+                      />
+                    </th>
                   );
-                })
-              : null}
-            {padBottom > 0 ? (
-              <tr aria-hidden style={{ height: padBottom }}>
-                <td className="hu-data-table-spacer" colSpan={columnCount} />
+                })}
+                {rowActions ? (
+                  <th scope="col" className="hu-data-table-action-cell">
+                    操作
+                  </th>
+                ) : null}
               </tr>
-            ) : null}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {!loading
+                ? shown.map(({ entry, index, gap }) => {
+                    const rowIndex = virtual ? index + 2 : undefined;
+                    const final = index === shownBody.length - 1;
+                    if (entry.kind !== "data")
+                      return (
+                        <Fragment key={entry.key}>
+                          {spacer(gap)}
+                          <tr
+                            className={entry.kind === "group" ? "hu-data-table-group" : "hu-data-table-state"}
+                            aria-rowindex={rowIndex}
+                            ref={virtual ? virt.measureElement : undefined}
+                            data-index={virtual ? index : undefined}
+                            data-last={final || undefined}
+                          >
+                            {entry.kind === "group" ? (
+                              <th colSpan={columnCount} scope="row">
+                                {entry.content}
+                              </th>
+                            ) : (
+                              <td colSpan={columnCount}>{entry.content}</td>
+                            )}
+                          </tr>
+                        </Fragment>
+                      );
+                    const { row } = entry;
+                    const selected = selectedKey === row.id || selection?.keys.has(row.id) === true;
+                    return (
+                      <Fragment key={displayKey(entry)}>
+                        {spacer(gap)}
+                        <tr
+                          data-row-index={index}
+                          ref={virtual ? virt.measureElement : undefined}
+                          data-index={virtual ? index : undefined}
+                          data-testid={rowTestId}
+                          {...rowAttrs?.(row.original)}
+                          data-row-key={row.id}
+                          data-selected={selected || undefined}
+                          data-last={final || undefined}
+                          aria-rowindex={rowIndex}
+                          tabIndex={tabbable === row.id ? 0 : -1}
+                          onFocus={(event) => {
+                            if (virtual || event.target === event.currentTarget) setFocusedRow(row.id);
+                          }}
+                          onKeyDown={(event) => onKey(event, row, index)}
+                          onClick={() => onSelect?.(row.original)}
+                          onDoubleClick={() => onOpen?.(row.original)}
+                        >
+                          {selection ? (
+                            <td className="hu-data-table-check">
+                              <input
+                                type="checkbox"
+                                aria-label={`选择第 ${row.index + 1} 行`}
+                                checked={selection.keys.has(row.id)}
+                                onChange={() => selectRow(row.id)}
+                                onClick={(event) => event.stopPropagation()}
+                                onDoubleClick={(event) => event.stopPropagation()}
+                              />
+                            </td>
+                          ) : null}
+                          {row.getVisibleCells().map((cell) => {
+                            const column = cell.column.columnDef.meta as DataTableColumn<T>;
+                            return (
+                              <td key={cell.id} data-compact={column.compact || undefined} className={column.className}>
+                                {column.cell(row.original)}
+                              </td>
+                            );
+                          })}
+                          {rowActions ? (
+                            <td className="hu-data-table-action-cell" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+                              <div className="hu-data-table-actions">{rowActions(row.original)}</div>
+                            </td>
+                          ) : null}
+                        </tr>
+                      </Fragment>
+                    );
+                  })
+                : null}
+              {spacer(padBottom)}
+            </tbody>
+          </table>
+        </div>
+        {loading ? (
+          <p className="hu-data-table-message" role="status">
+            {loadingLabel}
+          </p>
+        ) : !shownBody.length ? (
+          <div className="hu-data-table-message">{empty ?? "暂无数据"}</div>
+        ) : null}
       </div>
     </div>
   );

@@ -22,8 +22,8 @@
 .hu-table td .row {
   gap: 7px;
 }
-.hu-table th:first-child,
-.hu-table td:first-child {
+.hu-table:where(:not(.hu-data-table)) th:first-child,
+.hu-table:where(:not(.hu-data-table)) td:first-child {
   padding-left: 20px;
 }
 .hu-table button {
@@ -50,33 +50,64 @@
 .hu-data-table-root {
   min-width: 0;
 }
+.hu-data-table-root + .hu-data-table-root {
+  margin-block-start: var(--space-6);
+}
+.hu-data-table-frame {
+  --table-header-height: 40px;
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
 .hu-data-table-scroll {
   overflow: auto;
   position: relative;
+  max-inline-size: 100%;
+  scroll-padding-block-start: var(--table-header-height);
+  border-radius: inherit;
 }
 .hu-data-table-scroll:focus-visible {
   outline-offset: -2px;
 }
 .hu-data-table {
-  --hu-row-height: 36px;
+  --table-row-height: var(--row-h);
+  --table-cell-block-padding: var(--space-2);
+  border-collapse: separate;
+  border-spacing: 0;
 }
-.hu-data-table[data-density="compact"] {
-  --hu-row-height: 32px;
+:root:not([data-density="touch"]) .hu-data-table[data-density="compact"] {
+  --table-row-height: 32px;
 }
-.hu-data-table :is(th, td) {
-  height: var(--hu-row-height);
-  padding: 0 var(--space-3);
+:root[data-density="compact"] .hu-data-table,
+:root:not([data-density="touch"]) .hu-data-table[data-density="compact"] {
+  --table-cell-block-padding: var(--space-1);
+}
+.hu-data-table tbody :is(th, td) {
+  height: var(--table-row-height);
+  padding: var(--table-cell-block-padding) var(--space-2);
+  border-block-end: 0;
+  box-shadow: inset 0 -1px var(--line);
+  overflow-wrap: anywhere;
+}
+.hu-data-table tbody tr[data-last] > :is(td, th) {
+  box-shadow: none;
 }
 .hu-data-table thead th {
   position: sticky;
   z-index: 1;
-  top: 0;
-  background: var(--panel);
+  inset-block-start: 0;
+  height: var(--table-header-height);
+  padding: 0 var(--space-2);
+  background: var(--sidebar);
 }
 .hu-data-table [data-compact] {
-  width: 1%;
   white-space: nowrap;
   text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.hu-data-table td[data-compact],
+.hu-data-table th[data-compact]:not([data-column]) {
+  width: 1%;
 }
 .hu-data-table tbody tr:focus-visible {
   outline: 2px solid var(--accent);
@@ -100,33 +131,32 @@
   height: 0;
   padding: 0;
   border: 0;
+  box-shadow: none;
 }
 .hu-data-table .hu-data-table-check {
   width: 36px;
   text-align: center;
 }
 .hu-data-table .hu-data-table-action-cell {
-  width: 96px;
+  padding-block: 0;
+  text-align: end;
 }
 .hu-data-table-actions {
   display: flex;
   align-items: center;
   justify-content: end;
   gap: var(--space-1);
-  opacity: 0;
-  pointer-events: none;
 }
-/* A modal opened from a row still receives pointer events when the pointer leaves the row. */
-.hu-data-table tr:hover .hu-data-table-actions,
-.hu-data-table tr:focus-within .hu-data-table-actions,
-.hu-data-table-actions:has(dialog[open]) {
-  opacity: 1;
-  pointer-events: auto;
+@media (hover: hover) {
+  .hu-data-table:not([data-fixed-actions]) tr:not(:hover, :focus-within) .hu-data-table-actions:not(:has(dialog[open])) {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
-@media (hover: none) {
-  .hu-data-table-actions {
-    opacity: 1;
-    pointer-events: auto;
+@media (pointer: coarse) {
+  .hu-data-table-actions :is(.hu-btn, .hu-icon-btn) {
+    min-block-size: var(--control-hit-size);
+    min-inline-size: var(--control-hit-size);
   }
 }
 .hu-data-table-bulk {
@@ -138,24 +168,25 @@
   border-block-end: 1px solid var(--line);
   background: var(--accent-soft);
 }
-.hu-data-table-skeleton {
-  display: block;
-  width: 66%;
-  height: var(--space-2);
-  margin-inline: auto;
-  border-radius: var(--radius-control);
-  background: var(--muted-bg);
+.hu-data-table-message {
+  margin: 0;
+  padding: var(--space-2);
+  text-align: center;
+  color: var(--muted);
 }
 .hu-col-resizer {
   position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: 6px;
+  inset-inline-end: 0;
+  inset-block: 0;
+  inline-size: var(--space-2);
+  padding: 0;
   cursor: col-resize;
   user-select: none;
   touch-action: none;
 }
-.hu-col-resizer:hover {
+.hu-col-resizer:is(:hover, :focus-visible) {
   background: var(--line);
+}
+.hu-col-resizer:focus-visible {
+  outline-offset: -2px;
 }

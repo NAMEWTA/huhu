@@ -1,7 +1,7 @@
 import { ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
-import { Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, DataTable, Dialog, FormDialog, Select, SortableControls, SortableList, type DateRange } from "@huhu/ui";
+import { Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, DataTable, Dialog, EmptyState, FormDialog, Select, SortableControls, SortableList, type DateRange } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
-import { ListFilter, Plus } from "lucide-react";
+import { CircleAlert, ListFilter, Plus, RotateCcw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
@@ -314,11 +314,17 @@ export function RecordsSection({
       </>
     ) : null;
 
+  const displayBook = data?.book ?? book;
+  const canAdd = !locked && view.accounts.some(({ status }) => status === "active");
+  const createRecord = () => setEditor({ book: view.book });
+  const editRecord = (row: RecordView) => setEditor({ book: displayBook, row });
+  const filtered = Object.keys(filters).length > 0;
+
   return (
     <LedgerLayout
       title="流水"
       actions={
-        <Button icon={Plus} variant="primary" disabled={locked || !view.accounts.some(({ status }) => status === "active")} onClick={() => setEditor({ book: view.book })}>
+        <Button icon={Plus} variant="primary" disabled={!canAdd} onClick={createRecord}>
           记一笔
         </Button>
       }
@@ -377,126 +383,161 @@ export function RecordsSection({
         </form>
       )}
       {((!draft && localError) || (!batchAction && action.error)) && <Banner tone="danger">{(!draft && localError) || action.error}</Banner>}
-      {records.isPending ? (
-        <Banner tone="blue">正在读取流水…</Banner>
-      ) : records.isError ? (
-        <Banner tone="danger">{records.error.message}</Banner>
-      ) : (
-        data && (
-          <>
-            <div className="hu-toolbar">
-              <h3>流水明细</h3>
-              <p role="status">{data.total} 笔</p>
-            </div>
-            {data.totals.length > 0 && (
-              <ul className="ledger-record-totals" aria-label="筛选汇总">
-                {data.totals.map((total) => (
-                  <li key={total.currency}>
-                    {total.currency} · 收入 {displayMoney(total.incomeMinor, total.currency)} · 支出 {displayMoney(total.expenseMinor, total.currency)}
-                    {" · 净收入 "}
-                    {displayMoney(total.netMinor, total.currency)} · 转入 {displayMoney(total.transferInMinor, total.currency)} · 转出 {displayMoney(total.transferOutMinor, total.currency)}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <DataTable
-              label="流水明细"
-              rows={data.rows}
-              rowKey={(row) => row.record.id}
-              empty={<p>{Object.keys(filters).length ? "没有匹配的流水。" : "还没有流水。"}</p>}
-              {...(!locked && {
-                selection: {
-                  keys: new Set(selection.map(({ record }) => record.id)),
-                  onChange: changeSelection,
-                  actions: bulkActions,
-                },
-              })}
-              columns={[
-                {
-                  id: "title",
-                  header: "事项",
-                  className: "ledger-record-title",
-                  cell: (row) => (
-                    <span>
-                      {row.title}
-                      {row.offset ? " · 已平账" : ""}
-                      {row.legacyOffset ? " · 旧报表排除" : ""}
-                    </span>
-                  ),
-                },
-                { id: "date", header: "业务日", className: "ledger-nowrap", cell: (row) => row.businessDate },
-                { id: "type", header: "类型", className: "ledger-nowrap", cell: ({ record }) => recordKinds[record.type] },
-                {
-                  id: "account",
-                  header: "资金账户",
-                  className: "ledger-nowrap",
-                  cell: ({ record }) => {
-                    const name = (id: string) => view.accounts.find((row) => row.id === id)?.name ?? "原账户已缺失";
-                    return record.type === "transfer" ? name(record.fromAccountId) + " → " + name(record.toAccountId) : name(record.accountId);
-                  },
-                },
-                { id: "amount", header: "金额", compact: true, className: "ledger-amount", cell: ({ record }) => amount(record) },
-                {
-                  id: "actions",
-                  header: "操作",
-                  compact: true,
-                  cell: (row) => (
-                    <div className="hu-toolbar ledger-row-actions">
-                      <Button disabled={locked} aria-label={`编辑 ${row.title}`} onClick={() => setEditor({ book: data.book, row })}>
-                        编辑
-                      </Button>
-                      <Button
-                        disabled={locked || action.working}
-                        aria-label={`复制 ${row.title}`}
-                        onClick={() =>
-                          void action.run("ledger.records.clone", {
-                            ...bookVersion(data.book),
-                            recordId: row.record.id,
-                            recordRevision: row.record.revision,
-                          })
-                        }
-                      >
-                        复制
-                      </Button>
-                      <Button aria-label={`凭证 ${row.title}`} onClick={() => setAttachment(row.record.id)}>
-                        凭证{row.attachments.some(({ missing }) => missing) ? " · 缺失" : row.attachments.length ? ` ${row.attachments.length}` : ""}
-                      </Button>
-                      <FinancialNotesButton book={book} owner={{ kind: "record", id: row.record.id }} title={row.title} readOnly={readOnly} openResource={openResource} />
-                      {row.record.type !== "transfer" && (
-                        <Button disabled={locked} aria-label={`${row.offset ? "撤销平账" : "平账"} ${row.title}`} onClick={() => setReconciliation({ mode: row.offset ? "undo" : "offset", recordId: row.record.id })}>
-                          {row.offset ? "撤销平账" : "平账"}
-                        </Button>
-                      )}
-                      {row.legacyOffset && (
-                        <Button
-                          disabled={locked || action.working}
-                          onClick={() =>
-                            void action.run("ledger.reconciliation.clearLegacyOffset", {
-                              ...bookVersion(data.book),
-                              recordId: row.record.id,
-                            })
-                          }
-                        >
-                          清除旧平账标记
-                        </Button>
-                      )}
-                    </div>
-                  ),
-                },
-              ]}
-            />
-            <div className="hu-toolbar" aria-label="分页">
-              <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                上一页
+      <section className="ledger-record-table">
+        <div className="hu-toolbar">
+          <h3>流水明细</h3>
+          {data && !records.isError ? <p role="status">{data.total} 笔</p> : null}
+        </div>
+        {data?.totals.length && !records.isError ? (
+          <ul className="ledger-record-totals" aria-label="筛选汇总">
+            {data.totals.map((total) => (
+              <li key={total.currency}>
+                {total.currency} · 收入 {displayMoney(total.incomeMinor, total.currency)} · 支出 {displayMoney(total.expenseMinor, total.currency)}
+                {" · 净收入 "}
+                {displayMoney(total.netMinor, total.currency)} · 转入 {displayMoney(total.transferInMinor, total.currency)} · 转出 {displayMoney(total.transferOutMinor, total.currency)}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <DataTable
+          label="流水明细"
+          rows={records.isError ? [] : (data?.rows ?? [])}
+          rowKey={(row) => row.record.id}
+          loading={records.isPending}
+          loadingLabel="正在读取流水…"
+          empty={
+            records.error ? (
+              <EmptyState
+                icon={CircleAlert}
+                title={records.error.message}
+                action={
+                  <Button icon={RotateCcw} controlSize="compact" variant="ghost" onClick={() => void records.refetch()}>
+                    重试
+                  </Button>
+                }
+              />
+            ) : filtered ? (
+              <EmptyState
+                title="没有匹配的流水。"
+                action={
+                  <Button icon={X} controlSize="compact" variant="ghost" onClick={clearFilters}>
+                    清除筛选
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                title="尚无账本流水。"
+                action={
+                  canAdd && (
+                    <Button icon={Plus} controlSize="compact" variant="ghost" onClick={createRecord}>
+                      记一笔
+                    </Button>
+                  )
+                }
+              />
+            )
+          }
+          {...(!locked && {
+            onOpen: editRecord,
+            selection: {
+              keys: new Set(selection.map(({ record }) => record.id)),
+              onChange: changeSelection,
+              actions: bulkActions,
+            },
+          })}
+          columns={[
+            {
+              id: "title",
+              header: "事项",
+              width: 176,
+              cell: (row) => (
+                <span>
+                  {row.title}
+                  {row.offset ? " · 已平账" : ""}
+                  {row.legacyOffset ? " · 旧报表排除" : ""}
+                </span>
+              ),
+            },
+            { id: "date", header: "业务日", width: 112, className: "ledger-nowrap", cell: (row) => row.businessDate },
+            { id: "type", header: "类型", width: 80, className: "ledger-nowrap", cell: ({ record }) => recordKinds[record.type] },
+            {
+              id: "account",
+              header: "资金账户",
+              width: 124,
+              cell: ({ record }) => {
+                const name = (id: string) => view.accounts.find((row) => row.id === id)?.name ?? "原账户已缺失";
+                return record.type === "transfer" ? name(record.fromAccountId) + " → " + name(record.toAccountId) : name(record.accountId);
+              },
+            },
+            { id: "amount", header: "金额", width: 132, compact: true, className: "ledger-amount", cell: ({ record }) => amount(record) },
+          ]}
+          rowActionsWidth={300}
+          rowActions={(row) => (
+            <div className="ledger-record-actions">
+              <Button disabled={locked} variant="ghost" controlSize="compact" aria-label={`编辑 ${row.title}`} onClick={() => editRecord(row)}>
+                编辑
               </Button>
-              <span>第 {page} 页</span>
-              <Button disabled={page * pageSize >= data.total} onClick={() => setPage(page + 1)}>
-                下一页
+              <Button
+                disabled={locked || action.working}
+                variant="ghost"
+                controlSize="compact"
+                aria-label={`复制 ${row.title}`}
+                onClick={() =>
+                  void action.run("ledger.records.clone", {
+                    ...bookVersion(displayBook),
+                    recordId: row.record.id,
+                    recordRevision: row.record.revision,
+                  })
+                }
+              >
+                复制
               </Button>
+              <Button variant="ghost" controlSize="compact" aria-label={`凭证 ${row.title}`} onClick={() => setAttachment(row.record.id)}>
+                凭证{row.attachments.some(({ missing }) => missing) ? " · 缺失" : row.attachments.length ? ` ${row.attachments.length}` : ""}
+              </Button>
+              <FinancialNotesButton book={book} owner={{ kind: "record", id: row.record.id }} title={row.title} readOnly={readOnly} openResource={openResource} />
+              {row.record.type !== "transfer" && (
+                <Button
+                  variant="ghost"
+                  controlSize="compact"
+                  disabled={locked}
+                  aria-label={`${row.offset ? "撤销平账" : "平账"} ${row.title}`}
+                  onClick={() => setReconciliation({ mode: row.offset ? "undo" : "offset", recordId: row.record.id })}
+                >
+                  {row.offset ? "撤销平账" : "平账"}
+                </Button>
+              )}
+              {row.legacyOffset && (
+                <Button
+                  disabled={locked || action.working}
+                  variant="ghost"
+                  controlSize="compact"
+                  onClick={() =>
+                    void action.run("ledger.reconciliation.clearLegacyOffset", {
+                      ...bookVersion(displayBook),
+                      recordId: row.record.id,
+                    })
+                  }
+                >
+                  清除旧平账标记
+                </Button>
+              )}
             </div>
-          </>
-        )
-      )}
+          )}
+        />
+        {data && !records.isError ? (
+          <div className="hu-toolbar" aria-label="分页">
+            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              上一页
+            </Button>
+            <span>第 {page} 页</span>
+            <Button disabled={page * pageSize >= data.total} onClick={() => setPage(page + 1)}>
+              下一页
+            </Button>
+          </div>
+        ) : null}
+      </section>
       {editor && <RecordEditor book={editor.book} view={view} {...(editor.row && { row: editor.row })} onClose={() => setEditor(undefined)} />}
       <FormDialog
         open={draft !== null}

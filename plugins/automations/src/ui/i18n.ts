@@ -4,7 +4,7 @@ export const t = {
   runs: {
     terminal: "终端会话",
     openTerminal: "查看 / 接管终端",
-    none: "还没有运行记录",
+    none: "尚无运行记录。",
     detail: "运行详情",
     status: "状态",
     started: "开始",
