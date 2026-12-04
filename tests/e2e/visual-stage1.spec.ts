@@ -70,7 +70,7 @@ function capture(id: string, enter: (surface: Surface) => Promise<void>, setup: 
       await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
       await engineReady(page);
       await call(page, "settings.update", {
-        patch: { appearance: { theme: "claude", mode, fontSize: 14, motion: "reduced", density: "comfortable" }, dateTime: { zone } },
+        patch: { appearance: { theme: "claude", mode, fontSize: 14, motion: "reduced", density: "default" }, dateTime: { zone } },
       });
       await page.reload();
       await engineReady(page);

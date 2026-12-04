@@ -1,4 +1,4 @@
-import { Button, ChoiceSwitch } from "@huhu/ui";
+import { Button, ChoiceSwitch, SettingsGroup, SettingsRow } from "@huhu/ui";
 import { host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { ChevronDown, ChevronRight, ExternalLink, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -82,58 +82,57 @@ export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string
           {loaded.data.warning}
         </div>
       ) : null}
-      <section className="hu-settings-section hu-card">
-        <div className="row">
-          <div className="hu-flex-fill">
-            <h2>已安装智能体</h2>
-            <p className="hu-hint-text" data-testid="homecli-detect-summary">
+      <div className="hu-settings-stack">
+        <SettingsGroup
+          title="已安装智能体"
+          description={
+            <span data-testid="homecli-detect-summary">
               {found.length} 个已检测{checkedAt ? ` · 检测于 ${hhmm(checkedAt)}` : ""}
-            </p>
-          </div>
-          <Button icon={RefreshCw} disabled={busy} data-testid="homecli-redetect" onClick={() => void call("homecli.runtime.catalog.refresh", {})}>
-            刷新
-          </Button>
-        </div>
-        <label className="hu-setting-row">
-          <div>
-            <strong>默认智能体</strong>
-            <p>新建菜单里排第一，Ctrl+T 之外的快速启动也用它。</p>
-          </div>
-          <select
-            aria-label="默认智能体"
-            data-testid="homecli-default"
-            value={settings.defaultAgent ?? ""}
-            disabled={busy}
-            onChange={(e) => void save({ defaultAgent: (e.target.value || null) as AgentSettingsFile["defaultAgent"], agents: settings.agents })}
-          >
-            <option value="">自动（第一个可用）</option>
-            {enabledEntries.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.displayName}
-              </option>
+            </span>
+          }
+          actions={
+            <Button icon={RefreshCw} disabled={busy} data-testid="homecli-redetect" onClick={() => void call("homecli.runtime.catalog.refresh", {})}>
+              刷新
+            </Button>
+          }
+        >
+          <SettingsRow label title="默认智能体" description="新建菜单里排第一，Ctrl+T 之外的快速启动也用它。">
+            <select
+              aria-label="默认智能体"
+              data-testid="homecli-default"
+              value={settings.defaultAgent ?? ""}
+              disabled={busy}
+              onChange={(e) => void save({ defaultAgent: (e.target.value || null) as AgentSettingsFile["defaultAgent"], agents: settings.agents })}
+            >
+              <option value="">自动（第一个可用）</option>
+              {enabledEntries.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.displayName}
+                </option>
+              ))}
+            </select>
+          </SettingsRow>
+          <div className="homecli-rows">
+            {AGENT_CATALOG.map((e) => (
+              <AgentRow
+                key={e.id}
+                entry={e}
+                det={detected.data?.find((d) => d.id === e.id)}
+                user={entryOf(settings, e.id)}
+                enabled={isEnabled(settings, e.id)}
+                isDefault={settings.defaultAgent === e.id}
+                open={open === e.id}
+                busy={busy}
+                onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
+                onCommit={(patch) => void commit(e.id, patch)}
+                preview={(draft, mode) => engine.call<Resolved>("homecli.sessions.resolveLaunch", { agentId: e.id, mode, draft, preview: true })}
+              />
             ))}
-          </select>
-        </label>
-        <div className="homecli-rows">
-          {AGENT_CATALOG.map((e) => (
-            <AgentRow
-              key={e.id}
-              entry={e}
-              det={detected.data?.find((d) => d.id === e.id)}
-              user={entryOf(settings, e.id)}
-              enabled={isEnabled(settings, e.id)}
-              isDefault={settings.defaultAgent === e.id}
-              open={open === e.id}
-              busy={busy}
-              onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
-              onCommit={(patch) => void commit(e.id, patch)}
-              preview={(draft, mode) => engine.call<Resolved>("homecli.sessions.resolveLaunch", { agentId: e.id, mode, draft, preview: true })}
-            />
-          ))}
-        </div>
-      </section>
-      <TerminalPreferences {...(onNavigate && { onNavigate })} />
-      <AgentEnvironmentSettings />
+          </div>
+        </SettingsGroup>
+        <TerminalPreferences {...(onNavigate && { onNavigate })} />
+        <AgentEnvironmentSettings />
+      </div>
       <HcMachinesDialog desktop={Boolean(host())} inline />
       <HcRuntimeStatus desktop={Boolean(host())} />
     </div>

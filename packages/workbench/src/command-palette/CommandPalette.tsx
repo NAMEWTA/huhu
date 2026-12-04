@@ -1,5 +1,5 @@
 import { IconButton } from "@huhu/ui";
-import { Search } from "lucide-react";
+import { Command, FileText, LayoutGrid, Search } from "lucide-react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
@@ -71,7 +71,8 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   const buttonRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  /** Esc、再次点放大镜和 Mod+K 把焦点还给放大镜；点外部、失焦和执行结果不抢焦点。 */
+  const openerRef = useRef<HTMLElement | null>(null);
+  /** Esc、再次点放大镜和 Mod+K 把焦点还给入口；点外部、失焦和执行结果不抢焦点。 */
   const restoreFocus = useRef(false);
   const close = useCallback(
     (restore: boolean) => {
@@ -92,6 +93,12 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     () =>
       ui.subscribe((state, previous) => {
         if (state.paletteOpen === previous.paletteOpen) return;
+        if (state.paletteOpen) {
+          const focused = document.activeElement;
+          openerRef.current = focused instanceof HTMLElement && focused !== document.body && !rootRef.current?.contains(focused) ? focused : buttonRef.current;
+          restoreFocus.current = false;
+          pendingAction.current = null;
+        }
         resetSearch();
         setQ("");
       }),
@@ -120,7 +127,9 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     }
     if (!restoreFocus.current) return;
     restoreFocus.current = false;
-    buttonRef.current?.focus({ preventScroll: true });
+    const opener = openerRef.current;
+    if (opener?.isConnected && !opener.closest("[inert]")) opener.focus({ preventScroll: true });
+    if (document.activeElement !== opener) buttonRef.current?.focus({ preventScroll: true });
   }, [open]);
   // 点击外部或焦点离开面板：干净收起。窗口失焦（relatedTarget 为空）不算离开。
   useEffect(() => {
@@ -180,6 +189,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
               groupLabel: groupOf(h.archive ? "archive" : h.kind).label,
               title: h.title || h.path,
               hint: h.path,
+              icon: <FileText />,
               isCurrent: isLatest,
               run: () => onOpenResult?.(h),
             },
@@ -205,16 +215,17 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         id: `mod:${m.id}`,
         group: "module",
         title: m.title,
-        hint: "打开模块",
+        icon: m.icon ?? <LayoutGrid />,
         run: () => {
           void s.openModule(m.id, { onOpen: () => focusOpenedModule(ui, m.id) });
         },
       })),
-      ...commands.map((c): PaletteItem => ({ id: `cmd:${c.id}`, group: "command", title: c.title, hint: "命令", run: c.run })),
+      ...commands.map((c): PaletteItem => ({ id: `cmd:${c.id}`, group: "command", title: c.title, icon: <Command />, run: c.run })),
       ...pluginCommands.map((c): PaletteItem => ({
         id: `ext:${c.pluginId}:${c.id}`,
         group: "command",
         title: c.title,
+        icon: <Command />,
         hint: `扩展 · ${c.pluginId}`,
         run: () => void (client && runExternalCommand(client, c).catch(() => undefined)),
       })),
@@ -230,6 +241,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         group: "result",
         groupLabel: "知识库",
         title: "在知识库检索",
+        icon: <Search />,
         run: () => {
           void ui.getState().openModule("notes", {
             onOpen: () => {
@@ -265,7 +277,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
       // 命令没有把焦点交给别处时，回到放大镜而不是落在 body。
       requestAnimationFrame(() => {
         const active = document.activeElement;
-        if (!active || active === document.body) buttonRef.current?.focus({ preventScroll: true });
+        if (!ui.getState().paletteOpen && (!active || active === document.body)) buttonRef.current?.focus({ preventScroll: true });
       });
     };
     close(false);
@@ -284,7 +296,22 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         close(true);
       }}
     >
-      <IconButton ref={buttonRef} icon={Search} label="搜索与命令" aria-expanded={open} aria-controls={open ? listId : undefined} data-testid="search-toggle" onClick={() => (open ? close(true) : setOpen(true))} />
+      <IconButton
+        ref={buttonRef}
+        icon={Search}
+        label="搜索与命令"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        data-testid="search-toggle"
+        onClick={(event) => {
+          if (open) close(true);
+          else {
+            setOpen(true);
+            openerRef.current = event.currentTarget;
+          }
+        }}
+      />
       {open ? (
         <div className="shell-search-panel" role="search" aria-label="搜索与命令" data-testid="command-palette">
           <div className="hu-palette-search">
@@ -341,15 +368,27 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
                     </div>
                   ) : null}
                   <button id={`${listId}-option-${i}`} type="button" role="option" tabIndex={-1} aria-selected={i === sel} data-testid="palette-item" data-group={it.group} onPointerMove={() => setSel(i)} onClick={() => run(it)}>
-                    <strong>{it.title}</strong>
-                    {it.hint ? <small>{it.hint}</small> : null}
+                    <span className="shell-command-icon" aria-hidden>
+                      {it.icon}
+                    </span>
+                    <span className="shell-command-name" title={it.hint ? `${it.title} · ${it.hint}` : it.title}>
+                      <strong>{it.title}</strong>
+                      {it.hint ? <small>{it.hint}</small> : null}
+                    </span>
+                    <kbd className="shell-command-shortcut" aria-hidden>
+                      {i === sel ? "Enter" : ""}
+                    </kbd>
                   </button>
                 </Fragment>
               ))}
             </div>
             <div className="shell-palette-foot">
-              <span>↑ ↓ 选择 · Enter 打开</span>
-              <span>ESC 关闭</span>
+              <span>
+                <kbd>↑ ↓</kbd> 选择 · <kbd>Enter</kbd> 打开
+              </span>
+              <span>
+                <kbd>Esc</kbd> 关闭
+              </span>
             </div>
           </div>
         </div>

@@ -767,7 +767,13 @@ const safeMaster = "safe playwright fixture";
 
 async function setupPersonalSafe(page: Page) {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-  await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
+  const rail = page.getByRole("navigation", { name: "功能图标栏" });
+  if (await rail.isVisible()) {
+    await rail.getByRole("button", { name: "保险箱", exact: true }).click();
+  } else {
+    await page.getByTestId("workbench-nav-button").click();
+    await page.getByTestId("workbench-drawer").getByRole("button", { name: "保险箱", exact: true }).click();
+  }
   await expect(page.getByTestId("safe-setup")).toBeVisible();
   const submit = page.getByRole("button", { name: "创建保险箱" });
   await page.getByLabel("主密码", { exact: true }).fill(safeMaster);
@@ -2102,7 +2108,7 @@ test("网关·命令行：开发运行时说明没有打包好的启动脚本，
   }
 });
 
-test("设置：编辑器页的开关真正生效（关闭自动保存 → 只在点“保存”时写入；行号、字号、宽度）；外观的导航宽度与紧凑布局", async () => {
+test("设置：编辑器页的开关真正生效（关闭自动保存 → 只在点“保存”时写入；行号、字号、宽度）；外观的导航宽度与紧凑密度", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   try {
@@ -2111,8 +2117,8 @@ test("设置：编辑器页的开关真正生效（关闭自动保存 → 只在
     await page.getByRole("button", { name: "设置" }).first().click();
     await page.getByLabel("导航栏宽度", { exact: true }).fill("280");
     await expect(page.locator("html")).toHaveCSS("--sidebar-w", "280px");
-    await page.getByRole("switch", { name: "紧凑显示" }).click();
-    await expect(page.getByRole("switch", { name: "紧凑显示" })).toBeChecked();
+    await page.getByRole("radio", { name: "紧凑", exact: true }).click();
+    await expect(page.getByRole("radio", { name: "紧凑", exact: true })).toBeChecked();
     await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
 
     await page.getByTestId("settings-nav-editor").click();
@@ -3716,13 +3722,14 @@ test("08 Notes 编辑态：选区内 Mod+K 编辑链接，编辑器外与源码�
     await expect(panel).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    await page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" }).focus();
+    const detail = page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" });
+    await detail.focus();
     await page.keyboard.press("Control+K");
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("combobox")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
-    await expect(page.getByTestId("window-titlebar").getByTestId("search-toggle")).toBeFocused();
+    await expect(detail).toBeFocused();
 
     await page.getByTestId("note-toolbar").getByRole("tab", { name: "源码" }).click();
     const source = editor.locator(".cm-content[contenteditable]");

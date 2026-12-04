@@ -129,7 +129,7 @@ describe("DS-05 扩展：自定义主题只覆盖部分字段", () => {
 
 describe("外观应用", () => {
   test("非法值回退到默认主题与跟随系统", () => {
-    expect(normalizeAppearance({ theme: "pearl", mode: "x", fontSize: 99, density: "tight" })).toMatchObject({ theme: "claude", mode: "system", fontSize: 14, density: "comfortable", motion: "system" });
+    expect(normalizeAppearance({ theme: "pearl", mode: "x", fontSize: 99, density: "tight" })).toMatchObject({ theme: "claude", mode: "system", fontSize: 14, density: "default", motion: "system" });
     expect(normalizeAppearance({ theme: "vercel", mode: "dark", fontSize: 16, density: "compact", motion: "reduced" })).toMatchObject({ theme: "vercel", mode: "dark", fontSize: 16, density: "compact", motion: "reduced" });
   });
   test("system 按系统偏好解析", () => {
@@ -141,9 +141,9 @@ describe("外观应用", () => {
     const attrs: Record<string, string> = {};
     const vars: Record<string, string> = {};
     const root = { dataset: attrs, style: { setProperty: (k: string, v: string) => (vars[k] = v) } } as unknown as HTMLElement;
-    const appearance = normalizeAppearance({ theme: "apple", mode: "system", fontSize: 15, navWidth: 999, density: "compact" });
+    const appearance = normalizeAppearance({ theme: "apple", mode: "system", fontSize: 15, navWidth: 999, density: "touch" });
     applyAppearance(root, appearance, true, resolveMotionPreference("system", false));
-    expect(attrs).toMatchObject({ theme: "apple", mode: "dark", motion: "full", motionPreference: "system", density: "compact" });
+    expect(attrs).toMatchObject({ theme: "apple", mode: "dark", motion: "full", motionPreference: "system", density: "touch" });
     expect(vars).toMatchObject({ "--font-size": "15px", "--sidebar-w": "220px" });
   });
 

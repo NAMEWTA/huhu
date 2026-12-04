@@ -54,8 +54,8 @@ describe("NotificationStore", () => {
 describe("设置", () => {
   test("缺省补全；非法值回退默认；深度合并只改补丁里的键", () => {
     const d = SettingsSchema.parse({});
-    expect(d.appearance).toMatchObject({ theme: "claude", mode: "system", fontSize: 14, density: "comfortable" });
-    expect(SettingsSchema.parse({ appearance: { fontSize: 99, theme: "nope" } }).appearance).toMatchObject({ fontSize: 14, theme: "claude" });
+    expect(d.appearance).toMatchObject({ theme: "claude", mode: "system", fontSize: 14, density: "default" });
+    expect(SettingsSchema.parse({ appearance: { fontSize: 99, theme: "nope", density: "tight" } }).appearance).toMatchObject({ fontSize: 14, theme: "claude", density: "default" });
     const next = mergeSettings(d, { appearance: { theme: "apple" }, editor: { autosave: false } });
     expect(next.appearance).toMatchObject({ theme: "apple", fontSize: 14 });
     expect(next.editor.autosave).toBe(false);
@@ -76,12 +76,12 @@ describe("设置", () => {
       grantedPermissions: () => [],
       pluginOrigin: () => "external",
     });
-    const r = await d.call("desktop", { capability: "settings.update", input: { patch: { appearance: { theme: "vercel", mode: "dark" } } }, requestId: "r", idempotencyKey: "key-settings-1" });
+    const r = await d.call("desktop", { capability: "settings.update", input: { patch: { appearance: { theme: "vercel", mode: "dark", density: "touch" } } }, requestId: "r", idempotencyKey: "key-settings-1" });
     expect(r.ok).toBe(true);
-    expect(JSON.parse(readFileSync(file, "utf8")).appearance).toMatchObject({ theme: "vercel", mode: "dark" });
+    expect(JSON.parse(readFileSync(file, "utf8")).appearance).toMatchObject({ theme: "vercel", mode: "dark", density: "touch" });
     expect(existsSync(file)).toBe(true);
     const got = await d.call("desktop", { capability: "settings.get", input: {}, requestId: "r" });
-    expect(got.ok && (got.data as { appearance: { mode: string } }).appearance.mode).toBe("dark");
+    expect(got.ok && got.data).toMatchObject({ appearance: { theme: "vercel", mode: "dark", density: "touch" } });
     const ext = await d.call("cli", { capability: "notifications.list", input: {}, requestId: "r" });
     expect(!ext.ok && ext.error.code).toBe("CAPABILITY_NOT_EXPOSED");
   });

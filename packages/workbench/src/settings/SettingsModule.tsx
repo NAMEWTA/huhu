@@ -1,18 +1,40 @@
-import { Button, ChoiceSwitch, CrossfadeSwitch, PageHead, Select, WorkbenchToaster, appearanceController, useWorkbenchFeedback } from "@huhu/ui";
+import { SettingsGroup, SettingsRow, Button, ChoiceSwitch, CrossfadeSwitch, PageHead, Select, WorkbenchToaster, appearanceController, useWorkbenchFeedback } from "@huhu/ui";
 import { RangeField } from "./RangeField.js";
-import type { Settings } from "@huhu/contracts";
+import type { AppearanceDensity, Settings } from "@huhu/contracts";
 import { NotebookPen } from "lucide-react";
-import { createContext, useContext, useId, useState } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useMemo, useState } from "react";
 import { useSettingsPages, type ModuleProps } from "../contributions.js";
+import type { EngineClient } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
-import { invalidateForEvent } from "../engine-client/query.js";
+import { invalidateForEvent, queryKey } from "../engine-client/query.js";
 import { t } from "../i18n/zh-CN.js";
 import { workbenchTimeZoneOptions } from "./WorkbenchTimeZone.js";
 
 export interface SettingsData {
   s: Settings;
   update(patch: Record<string, unknown>): Promise<void>;
+  updateAppearance(patch: Partial<Settings["appearance"]>): Promise<void>;
+  densitySave: DensitySave | null;
 }
+type DensitySave = { phase: "pending"; value: AppearanceDensity } | { phase: "saved" } | { phase: "error"; message: string };
+
+interface SettingsWrites {
+  latest: number;
+  tail: Promise<void>;
+  saved: Settings | null;
+  densityResult: DensitySave | null;
+}
+const settingsWrites = new WeakMap<EngineClient, SettingsWrites>();
+
+function writesFor(engine: EngineClient) {
+  let writes = settingsWrites.get(engine);
+  if (!writes) {
+    writes = { latest: 0, tail: Promise.resolve(), saved: null, densityResult: null };
+    settingsWrites.set(engine, writes);
+  }
+  return writes;
+}
+
 const SettingsDataContext = createContext<SettingsData | null>(null);
 /** 系统设置页读取当前设置与保存函数（插件设置页各自管理自己的存储，不使用它）。 */
 export function useSettingsData(): SettingsData {
@@ -31,7 +53,18 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
   const qc = useQueryClient();
   const settings = useCapability<Settings>("settings.get", {});
   const [error, setError] = useState<string | null>(null);
+  const [densitySave, setDensitySave] = useState<DensitySave | null>(null);
   const feedback = useWorkbenchFeedback("settings");
+  const writes = writesFor(engine);
+  const view = useMemo(() => ({ active: false }), [engine]);
+  useLayoutEffect(() => {
+    view.active = true;
+    setError(null);
+    setDensitySave(null);
+    return () => {
+      view.active = false;
+    };
+  }, [view]);
   if (settings.isError)
     return (
       <div role="alert" className="hu-field-error">
@@ -42,31 +75,61 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
   if (!settings.data) return <p>{t.loading}</p>;
   const s = settings.data;
 
-  async function update(patch: Record<string, unknown>) {
+  function update(patch: Record<string, unknown>, density?: AppearanceDensity) {
     setError(null);
-    try {
-      const next = await engine.call<Settings>("settings.update", { patch }, { write: true });
-      appearanceController().set(next.appearance);
-      const zoneChanged = next.dateTime.zone !== s.dateTime.zone;
-      await invalidateForEvent(qc, engine.vaultId, { type: "entity.changed", payload: { kind: "settings", id: zoneChanged ? "date-time-zone" : "settings", op: "updated" } });
-      if (zoneChanged) feedback(`全局时区已设为 ${next.dateTime.zone}，规则预览与账本归集已重算`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
+    if (density !== undefined) setDensitySave({ phase: "pending", value: density });
+    const request = ++writes.latest;
+    let refresh = Promise.resolve();
+    // 串行提交，确保 Vault 文件按选择顺序保存。
+    const submitted = writes.tail.then(async () => {
+      let errorMessage: string | null = null;
+      let zoneChanged = false;
+      try {
+        const next = await engine.call<Settings>("settings.update", { patch }, { write: true });
+        zoneChanged = next.dateTime.zone !== (writes.saved ?? s).dateTime.zone;
+        writes.saved = next;
+      } catch (e) {
+        errorMessage = e instanceof Error ? e.message : String(e);
+      }
+      if (density !== undefined) writes.densityResult = errorMessage === null ? { phase: "saved" } : { phase: "error", message: errorMessage };
+
+      const saved = writes.saved;
+      if (request === writes.latest) {
+        if (saved) appearanceController().setForVault(engine.endpoint, saved.appearance);
+        if (view.active) {
+          if (saved) {
+            const key = queryKey(engine.vaultId, "settings.get", {});
+            void qc.cancelQueries({ queryKey: key, exact: true }, { revert: false });
+            qc.setQueryData(key, saved);
+          }
+          if (writes.densityResult) setDensitySave(writes.densityResult);
+          if (density === undefined) setError(errorMessage);
+        }
+        writes.saved = null;
+        writes.densityResult = null;
+      }
+      if (errorMessage === null && saved) {
+        refresh = invalidateForEvent(qc, engine.vaultId, { type: "entity.changed", payload: { kind: "settings", id: zoneChanged ? "date-time-zone" : "settings", op: "updated" } }).then(() => {
+          if (view.active && zoneChanged) feedback(`全局时区已设为 ${saved.dateTime.zone}，规则预览与账本归集已重算`);
+        });
+      }
+    });
+    writes.tail = submitted;
+    return submitted.then(() => refresh);
   }
 
   return (
     <div className="hu-module-layout" data-testid="settings-module">
       <WorkbenchToaster scope="settings" />
       <div className="hu-view-content">
-        <PageHead title={page?.title ?? "设置"} description="修改立即生效，随当前 Vault 独立保存。" />
+        <PageHead title={page?.title ?? "设置"} description={page?.id === "appearance" ? "调整工作台的主题、文字和反馈。" : "修改立即生效，随当前 Vault 独立保存。"} />
         <div className="shell-system-scroll hu-scroll shell-settings-content">
           {error ? (
             <div role="alert" className="hu-field-error">
               {error}
             </div>
           ) : null}
-          <SettingsDataContext.Provider value={{ s, update }}>
+          <SettingsDataContext.Provider value={{ s, update, updateAppearance: (patch) => update({ appearance: patch }, patch.density), densitySave }}>
             <CrossfadeSwitch activeKey={page?.id ?? null} paneClassName="hu-stack" panes={pages.filter(({ id }) => visited.has(id)).map(({ id, component: Page }) => ({ key: id, node: <Page {...(onNavigate && { onNavigate })} /> }))} />
           </SettingsDataContext.Provider>
         </div>
@@ -81,10 +144,8 @@ export function EditorPage() {
   const set = (patch: Record<string, unknown>) => void update({ editor: patch });
   return (
     <div data-testid="settings-editor">
-      <section className="hu-settings-section hu-card">
-        <h2>阅读与编辑</h2>
-        <div className="hu-setting-row">
-          <label htmlFor="knowledge-editor-language">知识库编辑器语言</label>
+      <SettingsGroup title="阅读与编辑">
+        <SettingsRow title={<label htmlFor="knowledge-editor-language">知识库编辑器语言</label>}>
           <select id="knowledge-editor-language" value={e.knowledgeLocale} onChange={(ev) => set({ knowledgeLocale: ev.target.value })}>
             <option value="zh-Hans" lang="zh-Hans">
               简体中文
@@ -93,19 +154,11 @@ export function EditorPage() {
               English
             </option>
           </select>
-        </div>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.editorFontSize}</strong>
-            <p>同步到 Markdown 编辑与阅读区域。</p>
-          </div>
+        </SettingsRow>
+        <SettingsRow title={t.settings.editorFontSize} description="同步到 Markdown 编辑与阅读区域。">
           <RangeField label={t.settings.editorFontSize} value={e.fontSize} min={14} max={20} onCommit={(n) => set({ fontSize: n })} />
-        </div>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.editorLineHeight}</strong>
-            <p>调整阅读节奏。</p>
-          </div>
+        </SettingsRow>
+        <SettingsRow title={t.settings.editorLineHeight} description="调整阅读节奏。">
           <select aria-label={t.settings.editorLineHeight} value={String(e.lineHeight)} onChange={(ev) => set({ lineHeight: Number(ev.target.value) })}>
             {[1.5, 1.65, 1.8, 2].map((v) => (
               <option key={v} value={String(v)}>
@@ -113,55 +166,35 @@ export function EditorPage() {
               </option>
             ))}
           </select>
-        </div>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.editorWidth}</strong>
-            <p>阅读区域的最大宽度。</p>
-          </div>
+        </SettingsRow>
+        <SettingsRow title={t.settings.editorWidth} description="阅读区域的最大宽度。">
           <select aria-label={t.settings.editorWidth} value={e.readableWidth} onChange={(ev) => set({ readableWidth: ev.target.value })}>
             <option value="680">680</option>
             <option value="760">760</option>
             <option value="880">880</option>
             <option value="full">{t.settings.widthFull}</option>
           </select>
-        </div>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.autosave}</strong>
-            <p>{t.settings.autosaveNote}</p>
-          </div>
+        </SettingsRow>
+        <SettingsRow title={t.settings.autosave} description={t.settings.autosaveNote}>
           <ChoiceSwitch checked={e.autosave} onChange={(v) => set({ autosave: v })} label={t.settings.autosave} />
-        </div>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.lineNumbers}</strong>
-            <p>只影响 Markdown 源码视图。</p>
-          </div>
+        </SettingsRow>
+        <SettingsRow title={t.settings.lineNumbers} description="只影响 Markdown 源码视图。">
           <ChoiceSwitch checked={e.lineNumbers} onChange={(v) => set({ lineNumbers: v })} label={t.settings.lineNumbers} />
-        </div>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.spellcheck}</strong>
-            <p>使用浏览器当前语言的拼写检查。</p>
-          </div>
+        </SettingsRow>
+        <SettingsRow title={t.settings.spellcheck} description="使用浏览器当前语言的拼写检查。">
           <ChoiceSwitch checked={e.spellcheck} onChange={(v) => set({ spellcheck: v })} label={t.settings.spellcheck} />
-        </div>
+        </SettingsRow>
         {typeof window !== "undefined" && "huhuHost" in window ? (
-          <div className="hu-setting-row">
-            <div>
-              <strong>{t.settings.linkPreviews}</strong>
-              <p>{t.settings.linkPreviewsNote}</p>
-            </div>
+          <SettingsRow title={t.settings.linkPreviews} description={t.settings.linkPreviewsNote}>
             <ChoiceSwitch checked={e.linkPreviews} onChange={(v) => set({ linkPreviews: v })} label={t.settings.linkPreviews} />
-          </div>
+          </SettingsRow>
         ) : null}
         <div className="row">
           <Button icon={NotebookPen} variant="ghost" onClick={() => set({ fontSize: 16, lineHeight: 1.8, readableWidth: "full", autosave: true, lineNumbers: true, spellcheck: false, linkPreviews: false, knowledgeLocale: "zh-Hans" })}>
             {t.settings.resetEditor}
           </Button>
         </div>
-      </section>
+      </SettingsGroup>
     </div>
   );
 }
@@ -187,11 +220,9 @@ export function DateTimePage() {
     }
   };
   return (
-    <div data-testid="settings-datetime">
-      <section className="hu-settings-section hu-card">
-        <h2>工作台全局时区</h2>
-        <div className="hu-stack">
-          <label htmlFor={zoneId}>{t.settings.zone}</label>
+    <div className="hu-settings-stack" data-testid="settings-datetime">
+      <SettingsGroup title="工作台全局时区">
+        <SettingsRow title={<label htmlFor={zoneId}>{t.settings.zone}</label>}>
           <div className="row">
             <Select id={zoneId} data-testid="settings-zone" value={s.dateTime.zone} disabled={pending} onChange={(event) => void changeZone(event.currentTarget.value)}>
               {list.map((zone) => (
@@ -204,16 +235,15 @@ export function DateTimePage() {
               {t.settings.resetZone}
             </Button>
           </div>
-        </div>
+        </SettingsRow>
         <div className="shell-date-format-samples">
           <div>
             <span>此刻</span>
             <code data-testid="settings-zone-now">{t.settings.todayIn(today(s.dateTime.zone))}</code>
           </div>
         </div>
-      </section>
-      <section className="hu-settings-section hu-card">
-        <h2>统一交互规范</h2>
+      </SettingsGroup>
+      <SettingsGroup title="统一交互规范">
         <div className="shell-date-help-grid">
           <div>
             <strong>日期</strong>
@@ -224,7 +254,7 @@ export function DateTimePage() {
             <p>24 小时制，时／分逐项输入；提醒按所选时区保存为绝对时间。</p>
           </div>
         </div>
-      </section>
+      </SettingsGroup>
     </div>
   );
 }

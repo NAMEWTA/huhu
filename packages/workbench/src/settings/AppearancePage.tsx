@@ -1,9 +1,11 @@
-import { Button, ChoiceSwitch, Segmented, THEMES, resolveMode, themeList, type Appearance, type ThemeId } from "@huhu/ui";
+import { APPEARANCE_DENSITIES, SettingsSchema } from "@huhu/contracts";
+import { Button, Segmented, SettingsGroup, SettingsRow, THEMES, resolveMode, themeList, type ThemeId } from "@huhu/ui";
 import { Check, Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { t } from "../i18n/zh-CN.js";
 import { RangeField } from "./RangeField.js";
 import { useSettingsData } from "./SettingsModule.js";
+import "./appearance.css";
 
 const prefersDark = (): boolean => typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
 
@@ -31,9 +33,9 @@ function ThemeMini({ theme, mode }: { theme: ThemeId; mode: "light" | "dark" }) 
 
 /** 外观：主题（Claude / Apple / Notion / Vercel）、明暗、字号、密度、动效、导航宽度。 */
 export function AppearancePage() {
-  const { s, update } = useSettingsData();
-  const a = s.appearance as Appearance;
-  const set = (patch: Record<string, unknown>) => void update({ appearance: patch });
+  const { s, updateAppearance, densitySave } = useSettingsData();
+  const a = s.appearance;
+  const densityName = useId();
   // 预览卡的明暗跟随当前设置；选“跟随系统”时随系统变化
   const [dark, setDark] = useState(prefersDark());
   useEffect(() => {
@@ -45,92 +47,84 @@ export function AppearancePage() {
   }, []);
   const mode = resolveMode(a.mode, dark);
   return (
-    <div className="shell-appearance" data-testid="settings-appearance">
-      <section className="hu-settings-section hu-card">
-        <h2>主题与色彩</h2>
-        <p>四套主题都有浅色和深色，统一列表、编辑器、日历和弹层的色彩、字体与形状。</p>
-        <div className="shell-theme-options" role="group" aria-label={t.settings.theme}>
-          {themeList().map((th) => (
-            <button
-              key={th.id}
-              type="button"
-              className={`shell-theme-option ${a.theme === th.id ? "selected" : ""}`}
-              aria-pressed={a.theme === th.id}
-              aria-label={`${t.settings.theme} ${th.name}`}
-              data-testid={`theme-${th.id}`}
-              onClick={() => set({ theme: th.id })}
-            >
-              <ThemeMini theme={th.id} mode={mode} />
-              <strong>
-                {th.name}
-                {a.theme === th.id ? <Check size={14} aria-hidden /> : null}
-              </strong>
-              <small>{th.description}</small>
-            </button>
-          ))}
-        </div>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.mode}</strong>
-            <p>日期弹层、表格与编辑区域同步切换。</p>
-          </div>
+    <div className="shell-appearance hu-settings-stack" data-testid="settings-appearance">
+      <SettingsGroup title="主题与色彩">
+        <SettingsRow title="明暗" description="日期弹层、表格与编辑区域同步切换。">
           <Segmented
             label={t.settings.mode}
             value={a.mode}
-            onChange={(v) => set({ mode: v })}
+            onChange={(v) => void updateAppearance({ mode: v })}
             options={[
               { value: "system", label: t.settings.modeSystem },
               { value: "light", label: t.settings.modeLight, icon: Sun },
               { value: "dark", label: t.settings.modeDark, icon: Moon },
             ]}
           />
-        </div>
-      </section>
-      <section className="hu-settings-section hu-card">
-        <h2>字体与密度</h2>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.fontSize}</strong>
-            <p>字体随主题而定，已内嵌；中文使用系统字体回退。</p>
+        </SettingsRow>
+        <SettingsRow title="使用主题" description="调整面板、边界和焦点反馈。" fullWidth>
+          <div className="shell-theme-options" role="group" aria-label={t.settings.theme}>
+            {themeList().map((th) => (
+              <button
+                key={th.id}
+                type="button"
+                className={`shell-theme-option ${a.theme === th.id ? "selected" : ""}`}
+                aria-pressed={a.theme === th.id}
+                aria-label={`${t.settings.theme} ${th.name}`}
+                data-testid={`theme-${th.id}`}
+                onClick={() => void updateAppearance({ theme: th.id })}
+              >
+                <ThemeMini theme={th.id} mode={mode} />
+                <strong>
+                  {th.name}
+                  {a.theme === th.id ? <Check size={14} aria-hidden /> : null}
+                </strong>
+                <small>{th.description}</small>
+              </button>
+            ))}
           </div>
-          <RangeField label={t.settings.fontSize} value={a.fontSize} min={12} max={18} onCommit={(n) => set({ fontSize: n })} />
-        </div>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.compact}</strong>
-            <p>减少列表行的纵向留白。</p>
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title="字体与密度">
+        <SettingsRow title={t.settings.density} description={t.settings.densityNote}>
+          <div className="appearance-density-control">
+            <fieldset className="appearance-density">
+              <legend>{t.settings.density}</legend>
+              {APPEARANCE_DENSITIES.map((density) => (
+                <label key={density} className="appearance-density-option">
+                  <input type="radio" name={densityName} value={density} checked={(densitySave?.phase === "pending" ? densitySave.value : a.density) === density} onChange={() => void updateAppearance({ density })} />
+                  <span>{t.settings.densityOptions[density]}</span>
+                </label>
+              ))}
+            </fieldset>
+            <p className={densitySave?.phase === "error" ? "appearance-density-status hu-field-error" : "appearance-density-status"} role="status">
+              {densitySave?.phase === "error" ? t.settings.densitySaveFailed(densitySave.message) : densitySave?.phase === "saved" ? t.settings.densitySaved : null}
+            </p>
           </div>
-          <ChoiceSwitch checked={a.density === "compact"} onChange={(v) => set({ density: v ? "compact" : "comfortable" })} label={t.settings.compact} />
-        </div>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.motion}</strong>
-            <p>跟随系统或减少动态效果。系统要求减少时，标准模式也会遵循。</p>
-          </div>
+        </SettingsRow>
+        <SettingsRow title={t.settings.fontSize} description="按外观选择 12 至 18 px。">
+          <RangeField label={t.settings.fontSize} value={a.fontSize} min={12} max={18} onCommit={(n) => void updateAppearance({ fontSize: n })} />
+        </SettingsRow>
+        <SettingsRow title={t.settings.motion} description="跟随系统或减少动态效果。系统要求减少时，标准模式也会遵循。">
           <Segmented
             label={t.settings.motion}
             value={a.motion}
-            onChange={(v) => set({ motion: v })}
+            onChange={(v) => void updateAppearance({ motion: v })}
             options={[
               { value: "system", label: t.settings.motionSystem },
               { value: "standard", label: t.settings.motionStandard },
               { value: "reduced", label: t.settings.motionReduced },
             ]}
           />
-        </div>
-        <div className="hu-setting-row">
-          <div>
-            <strong>{t.settings.navWidth}</strong>
-            <p>仅影响此类分类导航，不增加重复栏位。</p>
-          </div>
-          <RangeField label={t.settings.navWidth} value={a.navWidth} min={176} max={300} step={4} onCommit={(n) => set({ navWidth: n })} />
-        </div>
+        </SettingsRow>
+        <SettingsRow title={t.settings.navWidth} description="仅影响此类分类导航，不增加重复栏位。">
+          <RangeField label={t.settings.navWidth} value={a.navWidth} min={176} max={300} step={4} onCommit={(n) => void updateAppearance({ navWidth: n })} />
+        </SettingsRow>
         <div className="row">
-          <Button variant="ghost" onClick={() => set({ theme: "claude", mode: "system", fontSize: 14, motion: "system", navWidth: 220, density: "comfortable" })}>
+          <Button variant="ghost" onClick={() => void updateAppearance(SettingsSchema.shape.appearance.parse(undefined))}>
             {t.settings.reset}
           </Button>
         </div>
-      </section>
+      </SettingsGroup>
     </div>
   );
 }

@@ -1,51 +1,31 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer shell {
   .shell-plugin-origin-tabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
-    padding: 0 12px 12px;
+    margin: 0 var(--space-3) var(--space-3);
+    align-self: stretch;
   }
   .shell-plugin-origin-tabs > button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 34px;
-    border: 1px solid transparent;
-    border-radius: 7px;
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .shell-plugin-origin-tabs > button.active {
-    background: var(--panel);
-    border-color: var(--line);
-    box-shadow: var(--shadow-card);
-    color: var(--text);
-  }
-  .shell-plugin-origin-tabs small {
-    font-size: 12px;
-    color: var(--faint);
+    flex: 1 1 0;
   }
   .shell-plugin-origin-explainer {
     display: flex;
-    gap: 12px;
+    gap: var(--space-3);
     background: var(--sidebar);
     border: 1px solid var(--line);
-    border-radius: 9px;
-    padding: 16px;
+    border-radius: var(--radius-card);
+    padding: var(--space-4);
   }
   .shell-plugin-origin-explainer > svg {
-    margin-top: 3px;
+    flex: none;
     color: var(--muted);
   }
   .shell-plugin-origin-explainer strong {
-    font-size: 13px;
+    font-size: var(--fs-list);
   }
   .shell-plugin-origin-explainer p {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     color: var(--muted);
-    margin-top: 5px;
+    margin-top: var(--space-1);
     line-height: 1.7;
   }
   .shell-plugin-bundled-note {
@@ -54,9 +34,6 @@
     gap: 6px;
     font-size: 12px;
     color: var(--faint);
-  }
-  .shell-plugin-v3 .shell-plugin-detail h1 {
-    font-size: 22px;
   }
   .shell-plugin-v3 .hu-plugin-detail-actions {
     flex-wrap: wrap;
@@ -643,10 +620,40 @@
       overflow: auto;
     }
   }
+  .hu-app {
+    container: app-shell / inline-size;
+    min-inline-size: 0;
+  }
+  .hu-app > .workbench {
+    --page-gutter: var(--space-6);
+  }
+  @container app-shell (inline-size < 820px) {
+    .hu-app > .workbench {
+      --page-gutter: var(--space-5);
+    }
+  }
+  @container app-shell (inline-size < 530px) {
+    .hu-app > .workbench {
+      --page-gutter: var(--space-3);
+    }
+    .hu-app .shell-window-titlebar {
+      --shell-title-inset: 6px;
+    }
+  }
+  .workbench :is(.hu-page-head, .hu-module-local-tabs) {
+    padding-inline: var(--page-gutter);
+  }
+  .shell-home-scroll {
+    padding: 0 var(--page-gutter) var(--space-6);
+  }
+  .shell-system-scroll {
+    padding: var(--space-6) var(--page-gutter);
+  }
   .shell-window-titlebar {
     /* The expanded search floats over the module area; keep it above the module surfaces. */
     position: relative;
     z-index: var(--z-palette);
+    --shell-title-inset: var(--space-3);
     --shell-title-x: 0px;
     --shell-title-y: 0px;
     --shell-title-width: 100%;
@@ -663,7 +670,7 @@
     --shell-title-height: max(var(--shell-window-height, 40px), env(titlebar-area-height, 0px));
   }
   .shell-window-titlebar-content {
-    container: window-title / inline-size;
+    container: window-title toolbar / inline-size;
     display: flex;
     gap: 6px;
     align-items: center;
@@ -671,7 +678,7 @@
     min-block-size: var(--shell-title-height);
     /* The system overlay gives a physical rectangle from the left edge. */
     margin-left: var(--shell-title-x);
-    padding-inline: 12px;
+    padding-inline: var(--shell-title-inset);
   }
   .shell-window-titlebar-controls {
     display: flex;
@@ -709,8 +716,8 @@
     gap: 9px;
     align-items: center;
     font-size: 17px;
-    font-weight: 700;
-    letter-spacing: -0.7px;
+    font-weight: 600;
+    letter-spacing: -0.4px;
     padding: 0;
   }
   .shell-brand-mark {
@@ -730,17 +737,17 @@
   }
   .shell-brand-suffix {
     font-size: 12px;
-    font-weight: 450;
+    font-weight: 500;
     margin-left: 9px;
     color: var(--muted);
-    letter-spacing: 1.1px;
+    letter-spacing: 0.8px;
   }
   .rail {
-    width: 52px;
-    flex: 0 0 52px;
+    inline-size: var(--rail-w);
+    flex: 0 0 var(--rail-w);
     background: var(--sidebar);
-    border-right: 1px solid var(--line);
-    padding: 10px 7px 9px;
+    border-inline-end: 1px solid var(--line);
+    padding-block: var(--space-2);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -749,7 +756,8 @@
   .hu-rail-scroll {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    gap: var(--space-1);
     overflow-y: auto;
     scrollbar-width: none;
     min-height: 0;
@@ -761,9 +769,10 @@
     align-items: center;
   }
   .shell-rail-item {
-    width: 36px;
-    min-height: 36px;
-    border-radius: 6px;
+    flex: none;
+    inline-size: 40px;
+    block-size: 40px;
+    border-radius: var(--radius-control);
     display: grid;
     place-items: center;
     position: relative;
@@ -777,14 +786,13 @@
     background: var(--accent-soft);
     color: var(--text);
   }
-  .shell-rail-item.active:before {
+  .shell-rail-item[aria-current="page"]::before {
     content: "";
     position: absolute;
-    left: -7px;
-    top: 9px;
-    bottom: 9px;
-    width: 2px;
-    background: var(--text);
+    inset-inline-start: calc((40px - var(--rail-w)) / 2 + 1px);
+    inset-block: 11px;
+    inline-size: 2px;
+    background: var(--accent-strong);
     border-radius: 0 2px 2px 0;
   }
   .shell-rail-dot {
@@ -804,7 +812,7 @@
     flex-direction: column;
     min-height: 0;
     overflow: auto;
-    padding: 13px 10px 10px;
+    padding: var(--space-5) var(--space-3) var(--space-3);
   }
   .hu-nav-heading {
     display: flex;
@@ -818,41 +826,50 @@
   .hu-nav-heading svg {
     width: 13px;
   }
-  .shell-section-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
+  :is(.shell-section-nav, .shell-drawer-nav) {
+    display: grid;
+    gap: var(--space-1);
   }
-  .shell-section-nav > button {
-    display: flex;
+  :is(.shell-section-nav, .shell-drawer-nav) > button {
+    display: grid;
+    grid-template-columns: var(--control-icon-size, 18px) minmax(0, 1fr);
     align-items: center;
-    gap: 9px;
-    min-height: 34px;
-    padding: 6px 9px;
-    text-align: start;
+    gap: var(--space-2);
+    inline-size: 100%;
+    min-block-size: var(--row-h);
+    padding: 6px var(--space-2);
     border-radius: var(--radius-control);
     font-size: var(--fs-list);
-    line-height: 20px;
+    text-align: start;
     color: var(--muted);
-    min-width: 0;
   }
-  .shell-section-nav > button > svg {
-    flex: none;
-  }
-  .shell-section-nav > button:hover {
+  :is(.shell-section-nav, .shell-drawer-nav) > button:hover {
     background: var(--muted-bg);
     color: var(--text);
   }
-  .shell-section-nav > button > span:first-of-type {
-    flex: 1;
-    white-space: nowrap;
+  :is(.shell-section-nav, .shell-drawer-nav) > button[aria-current="page"] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  :is(.shell-nav-icon, .shell-command-icon) {
+    display: grid;
+    place-items: center;
+  }
+  :is(.shell-nav-icon, .shell-command-icon) > svg {
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 1;
+  }
+  .shell-nav-label {
     overflow: hidden;
+    white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .shell-section-nav > button[aria-current="page"] {
-    color: var(--accent-text);
-    background: var(--accent-soft);
-    font-weight: 600;
+  @media (pointer: coarse) {
+    :is(.shell-section-nav, .shell-drawer-nav) > button {
+      min-block-size: var(--control-hit-size, 44px);
+    }
   }
   .shell-nav-bottom {
     margin-top: auto;
@@ -934,8 +951,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    block-size: 32px;
-    padding-inline: 10px 38px;
+    block-size: var(--control-h);
+    padding-inline: 10px calc(var(--control-h) + var(--space-2));
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-control);
     background: var(--elevated);
@@ -953,12 +970,12 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--fs-list);
   }
   .shell-search-panel kbd {
     flex: none;
-    font-size: 10px;
-    color: var(--faint);
+    font-size: var(--fs-meta);
+    color: var(--muted);
   }
   .shell-search-popover {
     position: absolute;
@@ -972,12 +989,6 @@
     overflow: hidden;
     padding: 6px;
   }
-  .shell-search-popover > .shell-palette-foot {
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    padding: 6px 9px 1px;
-    font-size: 11px;
-  }
   @media (prefers-reduced-motion: no-preference) {
     html:not([data-motion="reduced"]) .shell-search-panel > .hu-palette-search {
       animation: shell-search-expand var(--motion-enter) var(--ease-out);
@@ -985,36 +996,44 @@
   }
   @keyframes shell-search-expand {
     from {
-      clip-path: inset(0 0 0 calc(100% - 32px) round 8px);
+      clip-path: inset(0 0 0 calc(100% - var(--control-h)) round var(--radius-control));
     }
     to {
-      clip-path: inset(0 round 8px);
+      clip-path: inset(0 round var(--radius-control));
     }
   }
-  .shell-workbench-drawer.hu-slide-drawer {
-    width: min(300px, 84vw);
+  .hu-slide-drawer[data-variant="navigation"] {
+    inline-size: min(380px, 90vw);
+    border: 0;
+    border-inline-end: 1px solid var(--line);
+    border-radius: 0 var(--radius-popover) var(--radius-popover) 0;
+    background: var(--elevated);
+  }
+  .hu-slide-drawer[data-variant="navigation"]::backdrop {
+    --motion-enter: var(--motion-move);
+    --motion-exit: var(--motion-peer);
+    background: color-mix(in srgb, var(--shadow-ink) 36%, transparent);
+  }
+  .hu-slide-drawer[data-variant="navigation"] > .hu-slide-drawer-body {
+    padding: var(--space-2);
+  }
+  .shell-workbench-drawer:not([data-variant]) {
+    inline-size: min(300px, 84vw);
     background: var(--elevated);
     border-color: var(--line-strong);
   }
-  .shell-workbench-drawer > .hu-slide-drawer-head {
+  .shell-workbench-drawer:not([data-variant]) > .hu-slide-drawer-head {
     padding: 20px 22px 8px;
     border: 0;
   }
-  .shell-workbench-drawer > .hu-slide-drawer-head h2 {
+  .shell-workbench-drawer:not([data-variant]) > .hu-slide-drawer-head h2 {
     font: var(--title-weight) 23px/1.3 var(--font-display);
   }
-  .shell-workbench-drawer > .hu-slide-drawer-body {
+  .shell-workbench-drawer:not([data-variant]) > .hu-slide-drawer-body {
     padding: 10px 22px 20px;
   }
-  .shell-drawer-nav {
-    display: grid;
-    gap: 5px;
-  }
-  .shell-drawer-item svg {
-    flex: none;
-  }
   .shell-tab-strip {
-    --hu-tab-height: 38px;
+    --hu-tab-height: max(38px, var(--control-h));
   }
   .hu-main-shell {
     flex: 1;
@@ -1030,7 +1049,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 0 14px;
+    padding-inline: var(--page-gutter);
+    background: var(--panel);
     border-bottom: 1px solid var(--line);
   }
   .hu-breadcrumb {
@@ -1044,9 +1064,6 @@
   }
   .hu-breadcrumb .current {
     color: var(--muted);
-  }
-  .hu-breadcrumb-bar .row {
-    gap: 4px;
   }
   .shell-quiet-button {
     display: flex;
@@ -1183,43 +1200,71 @@
     font-size: 12px;
     color: var(--muted);
   }
-  .shell-drawer-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--line);
-    min-height: 54px;
-    gap: 10px;
-  }
-  .shell-drawer-head h3 {
-    font-size: 13px;
-  }
   .shell-command-results {
-    max-height: min(48dvh, 480px);
+    max-block-size: min(48dvh, 480px);
     overflow: auto;
     overscroll-behavior: contain;
+  }
+  .shell-command-results > button {
+    display: grid;
+    grid-template-columns: var(--control-icon-size, 18px) minmax(0, 1fr) 5ch;
+    align-items: center;
+    gap: var(--space-2);
+    inline-size: 100%;
+    min-block-size: var(--control-h);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-control);
+    font-size: var(--fs-list);
+    text-align: start;
+  }
+  .shell-command-results > button:hover {
+    background: var(--muted-bg);
+  }
+  .shell-command-results > button[aria-selected="true"] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  .shell-command-name {
+    display: flex;
+    align-items: baseline;
+    min-inline-size: 0;
+    gap: var(--space-2);
+    white-space: nowrap;
+  }
+  .shell-command-name > :is(strong, small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .shell-command-name > strong {
+    flex: 0 1 auto;
+    font-weight: 500;
+  }
+  .shell-command-name > small {
+    flex: 1 1 25%;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .shell-command-shortcut {
+    justify-self: end;
   }
   .shell-command-empty {
     padding: 7px 10px;
     color: var(--muted);
   }
-  .shell-command-results strong {
-    font-weight: 500;
-  }
-  .shell-command-results small {
-    display: block;
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 2px;
-  }
   .shell-palette-foot {
-    padding: 9px 20px;
-    border-top: 1px solid var(--line);
     display: flex;
-    gap: 20px;
-    font-size: 11px;
-    color: var(--faint);
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-2);
+    padding: 6px 8px 2px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  @media (pointer: coarse) {
+    .shell-command-results > button {
+      min-block-size: var(--control-hit-size, 44px);
+    }
   }
   .shell-notice-item {
     display: flex;
@@ -1249,9 +1294,6 @@
   }
   .shell-notice-item.shell-unread .shell-notice-dot {
     background: var(--tag-4);
-  }
-  .shell-home-scroll {
-    padding: 0 28px 0;
   }
   .shell-home-grid {
     display: grid;
@@ -1580,25 +1622,6 @@
       grid-template-columns: minmax(0, 2fr) 300px;
     }
   }
-  @media (min-width: 1700px) {
-    .shell-home-scroll {
-      padding-left: 38px;
-      padding-right: 38px;
-    }
-  }
-  @media (max-width: 1280px) {
-    /* stylelint-disable declaration-no-important -- 覆盖元素上的内联 width（AppShell 的 style 属性按侧栏宽度设置） */
-    .hu-primary-nav {
-      width: 184px !important;
-    }
-    /* stylelint-enable declaration-no-important */
-  }
-  @media (max-width: 1280px) {
-    .shell-home-scroll {
-      padding-left: 21px;
-      padding-right: 21px;
-    }
-  }
   @media (max-width: 1280px) {
     .shell-home-grid {
       gap: 14px;
@@ -1618,13 +1641,6 @@
     }
   }
   @media (max-width: 1080px) {
-    /* stylelint-disable declaration-no-important -- 覆盖元素上的内联 width（AppShell 的 style 属性按侧栏宽度设置） */
-    .hu-primary-nav {
-      width: 184px !important;
-    }
-    /* stylelint-enable declaration-no-important */
-  }
-  @media (max-width: 1080px) {
     .shell-quiet-button span {
       display: none;
     }
@@ -1633,13 +1649,6 @@
     .shell-home-grid {
       grid-template-columns: minmax(0, 1.6fr) minmax(215px, 1fr);
     }
-  }
-  @media (max-width: 900px) {
-    /* stylelint-disable declaration-no-important -- 覆盖元素上的内联 width（AppShell 的 style 属性按侧栏宽度设置） */
-    .hu-primary-nav {
-      width: 174px !important;
-    }
-    /* stylelint-enable declaration-no-important */
   }
   @media (max-width: 900px) {
     .shell-home-grid {
@@ -1684,67 +1693,13 @@
     }
   }
   @media (max-width: 700px) {
-    /* stylelint-disable declaration-no-important -- 覆盖元素上的内联 width（AppShell 的 style 属性按侧栏宽度设置） */
-    .hu-primary-nav {
-      position: absolute;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      width: 210px !important;
-      z-index: 35;
-      box-shadow: var(--shadow-dialog);
-      border-right: 1px solid var(--line);
-    }
-    /* stylelint-enable declaration-no-important */
-  }
-  @media (max-width: 700px) {
-    .shell-column-resizer {
-      display: none;
-    }
-  }
-  @media (max-width: 700px) {
     .shell-home-side-column {
       grid-template-columns: 1fr 1fr;
     }
   }
   @media (max-width: 700px) {
-    .shell-home-scroll {
-      padding: 0 16px;
-    }
-  }
-  @media (max-width: 700px) {
-    .hu-breadcrumb-bar {
-      padding: 0 10px;
-    }
-  }
-  @media (max-width: 700px) {
-    .rail {
-      padding-top: 7px;
-    }
-  }
-  @media (max-width: 700px) {
-    .shell-rail-item {
-      min-height: 33px;
-    }
-  }
-  @media (max-width: 700px) {
-    .hu-rail-scroll {
-      gap: 2px;
-    }
-  }
-  @media (max-width: 700px) {
-    .hu-rail-bottom {
-      gap: 2px;
-    }
-  }
-  @media (max-width: 700px) {
     .shell-status-bar .row:first-child button:nth-of-type(2) {
       display: none;
-    }
-  }
-  @media (max-width: 700px) {
-    .shell-palette-foot {
-      gap: 10px;
     }
   }
   @media (max-width: 520px) {
@@ -1761,11 +1716,6 @@
   @media (max-width: 520px) {
     .hu-home-task-row {
       padding: 11px;
-    }
-  }
-  @media (max-width: 520px) {
-    .shell-home-scroll {
-      padding: 0 12px;
     }
   }
   @media (max-width: 520px) {
@@ -1850,11 +1800,6 @@
     border: 0;
     background: var(--line);
     margin: 4px;
-  }
-  .shell-system-scroll {
-    padding: 0 28px 28px;
-    flex: 1;
-    min-height: 0;
   }
   .shell-system-section {
     margin-top: 20px;
@@ -1962,12 +1907,15 @@
     border-radius: 13px;
   }
   .hu-plugin-detail-top p {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     color: var(--muted);
-    margin-top: 7px;
+    margin-top: var(--space-1);
   }
   .hu-plugin-detail-top h1 {
-    font-size: 21px;
+    font-size: var(--fs-page);
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
   }
   .shell-plugin-meta {
     display: flex;
@@ -2348,22 +2296,6 @@
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
-  @container appearance-settings (max-width: 36rem) {
-    .shell-appearance .hu-setting-row {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 8px;
-    }
-    .shell-appearance .hu-setting-row > div:first-child {
-      flex-basis: auto;
-    }
-    .shell-appearance .hu-setting-row > .row {
-      max-inline-size: 100%;
-    }
-    .shell-appearance .hu-setting-row > .row > input[type="range"] {
-      min-inline-size: 0;
-    }
-  }
   .shell-theme-option {
     display: flex;
     flex-direction: column;
@@ -2456,12 +2388,6 @@
     font-size: calc(var(--font-size) - 2px);
   }
   @media (max-width: 1250px) {
-    .shell-system-scroll {
-      padding-left: 22px;
-      padding-right: 22px;
-    }
-  }
-  @media (max-width: 1250px) {
     .shell-system-layout .hu-resource-pane {
       width: 200px;
       flex-basis: 200px;
@@ -2513,12 +2439,6 @@
     .shell-system-layout .hu-resource-pane {
       width: 176px;
       flex-basis: 176px;
-    }
-  }
-  @media (max-width: 1000px) {
-    .shell-system-scroll {
-      padding-left: 18px;
-      padding-right: 18px;
     }
   }
   @media (max-width: 1000px) {
@@ -2638,11 +2558,6 @@
     }
   }
   @media (max-width: 760px) {
-    .hu-plugin-detail-top h1 {
-      font-size: 18px;
-    }
-  }
-  @media (max-width: 760px) {
     .shell-plugin-hero-icon {
       width: 42px;
       height: 42px;
@@ -2666,11 +2581,6 @@
   @media (max-width: 760px) {
     .shell-plugin-detail-body .hu-field-grid {
       grid-template-columns: 1fr;
-    }
-  }
-  @media (max-width: 760px) {
-    .shell-system-scroll {
-      padding: 0 15px 22px;
     }
   }
   @media (max-width: 760px) {
@@ -2804,16 +2714,6 @@
     }
   }
   @media (max-width: 520px) {
-    .hu-plugin-detail-top h1 {
-      font-size: 17px;
-    }
-  }
-  @media (max-width: 520px) {
-    .hu-plugin-detail-top p {
-      font-size: 12px;
-    }
-  }
-  @media (max-width: 520px) {
     .shell-plugin-hero-icon {
       display: none;
     }
@@ -2878,17 +2778,11 @@
     background: var(--muted-bg);
     color: var(--text);
   }
-  .hu-primary-nav {
-    padding: 20px 12px 12px;
-  }
   .hu-primary-nav .hu-nav-heading {
     color: var(--text);
     padding: 0 8px 12px;
     font-size: var(--fs-list);
     font-weight: 600;
-  }
-  .hu-primary-nav .shell-section-nav {
-    gap: 3px;
   }
   .shell-nav-module-description {
     font-size: 12px;
@@ -2904,20 +2798,11 @@
   .hu-breadcrumb button:hover {
     color: var(--text);
   }
-  .hu-breadcrumb-bar {
-    height: 39px;
-  }
   .hu-module-nav-hidden .shell-system-layout > .hu-resource-pane {
     display: none;
   }
   .shell-main-body {
     min-width: 0;
-  }
-  .shell-system-scroll {
-    padding: 24px 28px;
-  }
-  .shell-home-scroll {
-    padding: 0 36px 32px;
   }
   .shell-home-grid {
     gap: 20px;
@@ -2982,44 +2867,14 @@
     text-decoration-thickness: 1.5px;
   }
   @media (max-width: 1180px) {
-    .shell-system-scroll {
-      padding: 20px;
-    }
-  }
-  @media (max-width: 1180px) {
-    .shell-home-scroll {
-      padding: 0 24px 24px;
-    }
-  }
-  @media (max-width: 1180px) {
     .shell-system-layout .hu-resource-pane {
       width: 220px;
       flex-basis: 220px;
     }
   }
   @media (max-width: 780px) {
-    /* stylelint-disable declaration-no-important -- 覆盖元素上的内联 width（AppShell 的 style 属性按侧栏宽度设置） */
-    .hu-primary-nav {
-      width: 180px !important;
-    }
-    /* stylelint-enable declaration-no-important */
-  }
-  @media (max-width: 780px) {
     .shell-date-help-grid {
       grid-template-columns: 1fr;
-    }
-  }
-  @media (max-width: 780px) {
-    .shell-home-scroll {
-      padding: 0 16px 20px;
-    }
-  }
-  @media (max-width: 780px) {
-    .rail {
-      width: 48px;
-      flex-basis: 48px;
-      padding-left: 6px;
-      padding-right: 5px;
     }
   }
   @media (max-width: 780px) {
@@ -3050,59 +2905,9 @@
   .shell-source-full-url + svg {
     flex-shrink: 0;
   }
-  .brand {
-    font-weight: 600;
-    letter-spacing: -0.4px;
-  }
-  .shell-brand-suffix {
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.8px;
-    color: var(--muted);
-  }
-  .rail {
-    width: var(--rail-w);
-    flex: 0 0 var(--rail-w);
-    padding: 12px 8px 10px;
-    background: var(--sidebar);
-  }
-  .hu-rail-scroll {
-    gap: 5px;
-  }
-  .shell-rail-item {
-    width: 40px;
-    min-height: 40px;
-    height: 40px;
-    border-radius: 8px;
-    color: var(--muted);
-  }
-  .shell-rail-item.active {
-    background: var(--accent-soft);
-    color: var(--text);
-  }
-  .shell-rail-item.active::before {
-    left: -8px;
-    width: 2px;
-    top: 12px;
-    bottom: 12px;
-    border-radius: 0 2px 2px 0;
-    background: var(--accent-strong);
-    height: 20px;
-  }
-  .hu-primary-nav {
-    padding: 20px 12px 12px;
-    background: var(--sidebar);
-  }
   .shell-nav-module-description {
     font-size: var(--fs-meta);
     line-height: 1.65;
-  }
-  .hu-breadcrumb-bar {
-    min-height: 40px;
-    height: 40px;
-    gap: 12px;
-    padding: 0 16px;
-    background: var(--panel);
   }
   .hu-breadcrumb,
   .hu-breadcrumb button {
@@ -3164,9 +2969,6 @@
     min-width: 0;
     min-height: 0;
   }
-  .shell-system-scroll {
-    padding: 24px var(--page-gutter);
-  }
   .shell-card-head {
     padding: 16px 20px;
     gap: 12px;
@@ -3179,9 +2981,6 @@
   .shell-link-button {
     font-size: var(--fs-meta);
     font-weight: 500;
-  }
-  .shell-home-scroll {
-    padding: 0 36px 32px;
   }
   .shell-home-grid {
     grid-template-columns: minmax(0, 1fr) minmax(256px, 30%);
@@ -3334,17 +3133,6 @@
     border-radius: 0;
     padding: 20px 0 0;
   }
-  .shell-drawer-head {
-    min-height: 56px;
-    padding: 12px 20px;
-    gap: 12px;
-  }
-  .shell-drawer-head h3 {
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 20px;
-    min-width: 0;
-  }
   .shell-knowledge-file-menu {
     border-radius: 10px;
     box-shadow: var(--shadow-popover);
@@ -3375,12 +3163,6 @@
     font-size: 12px;
   }
   @media (max-width: 1440px) {
-    .shell-home-scroll {
-      padding-left: 28px;
-      padding-right: 28px;
-    }
-  }
-  @media (max-width: 1440px) {
     .shell-home-grid {
       gap: 24px;
       grid-template-columns: minmax(0, 1fr) minmax(248px, 30%);
@@ -3399,12 +3181,6 @@
     }
   }
   @media (max-width: 1080px) {
-    .shell-home-scroll {
-      padding-left: 24px;
-      padding-right: 24px;
-    }
-  }
-  @media (max-width: 1080px) {
     .shell-status-bar {
       gap: 12px;
     }
@@ -3416,35 +3192,8 @@
     }
   }
   @media (max-width: 780px) {
-    .rail {
-      padding: 10px 5px 8px;
-    }
-  }
-  @media (max-width: 780px) {
-    .shell-rail-item {
-      width: 38px;
-      height: 38px;
-      min-height: 38px;
-    }
-  }
-  @media (max-width: 780px) {
-    .shell-rail-item.active::before {
-      left: -5px;
-    }
-  }
-  @media (max-width: 780px) {
-    .hu-breadcrumb-bar {
-      padding: 0 12px;
-    }
-  }
-  @media (max-width: 780px) {
     .hu-breadcrumb {
       gap: 7px;
-    }
-  }
-  @media (max-width: 780px) {
-    .shell-home-scroll {
-      padding: 0 16px 24px;
     }
   }
   @media (max-width: 780px) {
@@ -3496,7 +3245,6 @@
     }
   }
   .hu-focus-card > p,
-  .shell-plugin-origin-explainer,
   .shell-contribution-grid span,
   .shell-nav-module-description,
   .shell-home-footnote,
@@ -3510,27 +3258,29 @@
     box-shadow: var(--shadow-popover);
     border-color: var(--line-strong);
   }
-  .shell-rail-item {
-    position: relative;
-    border-radius: 10px;
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion="reduced"]) .shell-rail-item svg {
+      transition: transform var(--motion-base) var(--ease-out);
+    }
+    html:not([data-motion="reduced"]) .shell-rail-item:hover svg {
+      transform: scale(1.1);
+    }
   }
-  .shell-rail-item svg {
-    transition: transform var(--motion-base) var(--ease-out);
-  }
-  .shell-rail-item:hover svg {
-    transform: scale(1.1);
-  }
-  .shell-rail-item::before {
-    content: "";
-    position: absolute;
-    left: -8px;
-    top: 50%;
-    width: 3px;
-    height: 0;
-    border-radius: 0 3px 3px 0;
-    background: var(--accent-strong);
-    transform: translateY(-50%);
-    transition: height var(--motion-base) var(--ease-out);
+  @media (pointer: coarse) {
+    .shell-rail-item {
+      min-inline-size: var(--control-hit-size, 44px);
+      min-block-size: var(--control-hit-size, 44px);
+    }
+    .shell-rail-item[aria-current="page"]::before {
+      inset-inline-start: -5px;
+    }
+    .shell-window-titlebar-content {
+      min-block-size: max(var(--shell-title-height), var(--control-hit-size, 44px));
+      gap: 12px;
+    }
+    .shell-window-titlebar-controls {
+      gap: 12px;
+    }
   }
   .shell-contribution-grid > * {
     min-height: 0;
@@ -3614,13 +3364,6 @@
     gap: var(--space-2);
     margin-bottom: var(--space-4);
   }
-  :root[data-density="compact"] {
-    --row-h: 32px;
-    --control-h: 30px;
-  }
-  :root[data-density="compact"] .hu-row {
-    height: 36px;
-  }
   .hu-preview {
     max-width: 760px;
     line-height: 1.8;
@@ -3641,12 +3384,6 @@
   }
   .shell-section-nav-group:first-child {
     padding-top: 2px;
-  }
-  @media (max-width: 520px) {
-    .hu-primary-nav[aria-label="模块侧栏"] .shell-section-nav > button > span:first-of-type,
-    .hu-primary-nav .shell-section-nav-group {
-      display: none;
-    }
   }
 
   /* 外观页的主题预览卡：局部套用 data-theme / data-mode，只使用主题 token */
@@ -3803,43 +3540,6 @@
   }
 }
 @layer components {
-  /* The renderer may discover the shell layer before the shared button and scrollbar defaults. */
-  .shell-drawer-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 10px 12px;
-    border-radius: var(--radius-control);
-    color: var(--text);
-    text-align: left;
-  }
-  .shell-command-results > button {
-    display: block;
-    text-align: left;
-    width: 100%;
-    padding: 7px 10px;
-    border-block-end: 1px solid var(--line);
-    overflow-wrap: anywhere;
-    font-size: 13px;
-  }
-  .shell-command-results > button:last-child {
-    border-block-end: 0;
-  }
-  .shell-drawer-item:hover,
-  .shell-command-results > button:hover {
-    background: var(--muted-bg);
-  }
-  .shell-drawer-item[aria-current="page"] {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-  }
-  .shell-command-results > button[aria-selected="true"] {
-    background: var(--accent-soft);
-    color: var(--text);
-    border-block-end-color: transparent;
-    border-radius: var(--radius-control);
-  }
   .shell-tour-pager {
     scrollbar-width: none;
   }

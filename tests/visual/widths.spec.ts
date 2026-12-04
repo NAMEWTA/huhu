@@ -16,7 +16,7 @@ import { collectDefault, diffSnap, type Snap } from "./snapshot.js";
 const NAME = process.env["VISUAL_NAME"] ?? "scratch";
 const MODE = process.env["VISUAL_MODE"] === "compare" ? "compare" : "baseline";
 const DIR = path.resolve(import.meta.dirname, "../../.visual", NAME, "snap-widths");
-const WIDTHS = [1920, 1440, 1280, 1100, 1000, 900, 760, 700, 620, 520];
+const WIDTHS = [1920, 1440, 1280, 1100, 1000, 900, 820, 819, 760, 700, 620, 520, 390, 320, 300];
 const ONLY = process.env["VISUAL_SCREENS"]?.split(",").filter(Boolean);
 const FIXED_TIME = new Date("2026-11-14T08:00:00Z");
 
@@ -68,7 +68,7 @@ test("宽度矩阵 / compact / 减少动效的计算样式", async () => {
             const d = document.documentElement.dataset;
             d["theme"] = "claude";
             d["mode"] = "light";
-            d["density"] = "comfortable";
+            d["density"] = "default";
             d["motion"] = "standard";
             for (const [k, val] of Object.entries(attrs as Record<string, string>)) d[k] = val;
           },

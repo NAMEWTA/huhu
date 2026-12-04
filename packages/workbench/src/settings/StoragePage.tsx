@@ -1,4 +1,4 @@
-import { Badge, Button, ChoiceSwitch, Dialog, EmptyState, Field, IconButton, SearchBox, Segmented } from "@huhu/ui";
+import { SettingsGroup, SettingsRow, Badge, Button, ChoiceSwitch, Dialog, EmptyState, Field, IconButton, SearchBox, Segmented } from "@huhu/ui";
 import { Braces, CheckCircle2, Copy, Database, Download, FileText, Folder, FolderOpen, PackageOpen, RefreshCw, Search, ShieldCheck, Upload, ChevronRight } from "lucide-react";
 import type { Settings } from "@huhu/contracts";
 import { useMemo, useRef, useState } from "react";
@@ -196,8 +196,7 @@ export function StoragePage() {
       {tab === "files" ? <FileBrowser files={files.data?.files ?? []} loading={!files.data} error={files.isError ? (files.error instanceof Error ? files.error.message : String(files.error)) : null} /> : null}
       {tab === "index" ? (
         <div className="shell-storage-two-cards">
-          <section className="hu-settings-section hu-card">
-            <h2>{c.indexTitle}</h2>
+          <SettingsGroup title={c.indexTitle}>
             <p data-testid="storage-counts">
               {c.counts(info.data.counts["files"] ?? 0, info.data.counts["notes"] ?? 0)}
               {indexing ? `（${c.indexing}）` : ""}
@@ -223,7 +222,7 @@ export function StoragePage() {
                 清除搜索索引
               </Button>
             </div>
-          </section>
+          </SettingsGroup>
 
           <Dialog
             open={confirmClear}
@@ -246,8 +245,7 @@ export function StoragePage() {
             <p>搜索将暂时没有结果，可从原始文件重建索引。</p>
           </Dialog>
 
-          <section className="hu-settings-section hu-card" data-testid="storage-pending-ops">
-            <h2>未完成的操作</h2>
+          <SettingsGroup title="未完成的操作" data-testid="storage-pending-ops">
             {(pending.data ?? []).length === 0 ? (
               <p className="hu-hint-text">没有未完成的操作。</p>
             ) : (
@@ -261,9 +259,8 @@ export function StoragePage() {
               </ul>
             )}
             <p className="hu-hint-text">多文件操作（如重命名带链接的笔记）写到一半被中断时会记在这里；启动时会尝试回滚，无法回滚的需要你确认文件内容。</p>
-          </section>
-          <section className="hu-settings-section hu-card">
-            <h2>保存与恢复的边界</h2>
+          </SettingsGroup>
+          <SettingsGroup title="保存与恢复的边界">
             <ol className="shell-storage-steps">
               <li>
                 <strong>先检测外部修改</strong>
@@ -280,13 +277,12 @@ export function StoragePage() {
                 <p>写入失败时保留内存中的修改，可以导出后再按备份恢复。</p>
               </li>
             </ol>
-          </section>
+          </SettingsGroup>
         </div>
       ) : null}
       {tab === "export" ? (
-        <>
-          <section className="hu-settings-section hu-card">
-            <h2>{c.exportTitle}</h2>
+        <div className="hu-settings-stack">
+          <SettingsGroup title={c.exportTitle}>
             <p>{c.exportNote}</p>
             <div className="shell-storage-export-grid">
               <div>
@@ -316,19 +312,12 @@ export function StoragePage() {
               ]}
             />
             {purpose === "share" && <p>仅导出允许分享的当前知识内容，去掉知识治理、受管版本和受遗忘限制的原文。</p>}
-            <div className="hu-setting-row">
-              <div>
-                <strong>{c.attachments}</strong>
-              </div>
+            <SettingsRow title={c.attachments}>
               <ChoiceSwitch checked={attachments} onChange={setAttachments} label={c.attachments} />
-            </div>
-            <div className="hu-setting-row">
-              <div>
-                <strong>关闭前提示导出数据包</strong>
-                <p className="hu-hint-text">关闭或切换 Vault 时先弹出导出步骤，确认备份可用后再继续。默认关闭。</p>
-              </div>
+            </SettingsRow>
+            <SettingsRow title="关闭前提示导出数据包" description={<p className="hu-hint-text">关闭或切换 Vault 时先弹出导出步骤，确认备份可用后再继续。默认关闭。</p>}>
               <ChoiceSwitch checked={settings.data?.storage.promptBackupBeforeClose ?? false} onChange={(v) => void setPrompt(v)} label="关闭前提示导出数据包" />
-            </div>
+            </SettingsRow>
             <Field label={c.exportPath}>
               <div className="row">
                 <input aria-label={c.exportPath} data-testid="storage-export-path" value={dest} placeholder="/…/HUHU-备份.zip" onChange={(e) => setDest(e.target.value)} />
@@ -366,10 +355,9 @@ export function StoragePage() {
                 </div>
               </div>
             ) : null}
-          </section>
+          </SettingsGroup>
 
-          <section className="hu-settings-section hu-card">
-            <h2>{c.importTitle}</h2>
+          <SettingsGroup title={c.importTitle}>
             <p>{c.importNote}</p>
             <Field label={c.zipPath}>
               <div className="row">
@@ -412,17 +400,15 @@ export function StoragePage() {
                 {imported.knowledge?.warning && <p>{imported.knowledge.warning}</p>}
               </div>
             ) : null}
-          </section>
+          </SettingsGroup>
 
-          <section className="hu-settings-section hu-card">
-            <h2>{c.backupTitle}</h2>
+          <SettingsGroup title={c.backupTitle}>
             <p>{c.backupNote}</p>
-          </section>
-        </>
+          </SettingsGroup>
+        </div>
       ) : null}
       {tab === "rules" ? (
-        <section className="hu-settings-section hu-card">
-          <h2>整个工作台共同遵守</h2>
+        <SettingsGroup title="整个工作台共同遵守">
           <table className="hu-table shell-storage-rules" data-testid="storage-rules">
             <thead>
               <tr>
@@ -447,7 +433,7 @@ export function StoragePage() {
               ))}
             </tbody>
           </table>
-        </section>
+        </SettingsGroup>
       ) : null}
     </div>
   );
