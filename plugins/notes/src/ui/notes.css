@@ -318,9 +318,6 @@
     margin: 7px 0;
     line-height: 1.85;
   }
-  .notes-reading-pane .markdown table {
-    font-size: 12px;
-  }
   .notes-source-pane {
     display: flex;
     flex-direction: column;
@@ -716,11 +713,6 @@
     .notes-reading-pane .markdown h2 {
       font-size: 17px;
       margin-top: 28px;
-    }
-  }
-  @media (max-width: 620px) {
-    .notes-reading-pane .markdown table {
-      font-size: 12px;
     }
   }
   @media (max-width: 620px) {
@@ -1503,6 +1495,39 @@
   }
   [data-editor-mode] [class~="tiptap-editor-portal-content"] > .ProseMirror:where(.ok-root *) pre {
     overflow-wrap: normal;
+  }
+  .notes-editor-surface[data-editor-mode="preview"] .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"] {
+    .tableWrapper {
+      margin-block: var(--space-3) var(--space-4);
+    }
+    table {
+      table-layout: auto;
+      font-size: var(--fs-body);
+    }
+    table tr > :is(th, td) {
+      position: static;
+      border: 0;
+      border-block-end: 1px solid var(--line);
+      padding: 7.2px var(--space-3);
+      vertical-align: top;
+      text-align: start;
+      overflow-wrap: anywhere;
+      background: transparent;
+    }
+    table tr > :is(th, td):first-child {
+      padding-inline-start: 0;
+    }
+    table tr > :is(th, td):last-child {
+      padding-inline-end: 0;
+    }
+    table :is(thead tr, tbody tr:first-child) > th {
+      padding-block: 8.8px;
+      font-weight: 600;
+    }
+    table :is(th, td) :is(code, a) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
   }
   /* 笔记视图不出现整栏横向滚动条：滚动容器的 overflow 是编辑器内联样式，只能压住横向轴；代码块与表格仍在各自容器内横向滚动。 */
   [data-editor-mode] [data-testid="editor-scroll-container"]:where(.ok-root *) {

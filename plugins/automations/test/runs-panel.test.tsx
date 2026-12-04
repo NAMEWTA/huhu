@@ -6,12 +6,17 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   zone: "Asia/Taipei" as string | null,
-  terminalRows: [{ id: "run-1", state: "completed", title: "终端自动化", startedAt: "2026-12-01T04:05:00Z" }],
+  terminalRows: [{ id: "run-1", state: "completed", title: "终端自动化", startedAt: "2026-12-01T04:05:00Z" as string | null }],
+  terminalError: null as Error | null,
+  tasksError: null as Error | null,
+  pending: false,
+  retry: vi.fn(),
 }));
 
 vi.mock("@huhu/workbench", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@huhu/workbench")>()),
-  useCapability: (name: string) => ({ data: name === "automations.runs.list" ? mocks.terminalRows : [], error: null, isPending: false, refetch: vi.fn() }),
+  useCapability: (name: string) =>
+    name === "automations.runs.list" ? { data: mocks.terminalRows, error: mocks.terminalError, isPending: mocks.pending, refetch: mocks.retry } : { data: [], error: mocks.tasksError, isPending: false, refetch: mocks.retry },
   useEngine: () => ({}),
   useTaskAutomationViews: () => undefined,
   useWorkbenchTimeZone: () => ({ zone: mocks.zone, lastKnownZone: mocks.zone, error: null, retry: vi.fn() }),
@@ -19,6 +24,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => ({
 }));
 
 const { RunsPanel } = await import("../src/ui/RunsPanel.js");
+const { CapabilityError } = await import("@huhu/workbench");
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
@@ -28,6 +34,12 @@ let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  mocks.zone = "Asia/Taipei";
+  mocks.terminalRows = [{ id: "run-1", state: "completed", title: "终端自动化", startedAt: "2026-12-01T04:05:00Z" }];
+  mocks.terminalError = null;
+  mocks.tasksError = null;
+  mocks.pending = false;
+  mocks.retry.mockClear();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -39,7 +51,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const rowTime = () => container.querySelector('[data-testid="run-row"] > span:last-child')?.textContent;
+const rowTime = () => container.querySelector('[data-testid="run-row"] time')?.textContent;
 
 test("运行列表按工作台全局时区显示开始时间，不用浏览器时区", () => {
   mocks.zone = "Asia/Taipei";
@@ -54,4 +66,43 @@ test("全局时区未取得时不显示任何本地换算的时间", () => {
   mocks.zone = null;
   act(() => root.render(<RunsPanel />));
   expect(rowTime()).toBe("—");
+});
+
+test("加载、失败重试、原始空和恢复正常使用各自的表格状态", () => {
+  const onCreatePlan = vi.fn();
+  const render = () => act(() => root.render(<RunsPanel onCreatePlan={onCreatePlan} />));
+  const message = () => container.querySelector(".hu-data-table-message")?.textContent;
+  mocks.terminalRows = [];
+  mocks.pending = true;
+  render();
+  expect(message()).toBe("正在读取运行记录…");
+  mocks.pending = false;
+  mocks.terminalError = new Error("读取终端失败");
+  render();
+  expect(message()).toContain("读取终端失败");
+  act(() => container.querySelector<HTMLButtonElement>(".hu-data-table-message button")!.click());
+  expect(mocks.retry).toHaveBeenCalledOnce();
+
+  mocks.terminalError = null;
+  render();
+  expect(message()).toContain("尚无运行记录");
+  act(() => container.querySelector<HTMLButtonElement>(".hu-data-table-message button")!.click());
+  expect(onCreatePlan).toHaveBeenCalledOnce();
+
+  mocks.terminalRows = [{ id: "run-2", state: "completed", title: "已恢复的运行", startedAt: null }];
+  render();
+  expect(message()).toBeUndefined();
+  expect(container.querySelectorAll('[data-testid="run-row"]')).toHaveLength(1);
+});
+
+test("任务来源单独失败或停用时仍可查看终端运行", () => {
+  mocks.tasksError = new Error("任务来源暂不可用");
+  act(() => root.render(<RunsPanel />));
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("任务来源暂不可用");
+  expect(container.querySelectorAll('[data-testid="run-row"]')).toHaveLength(1);
+  mocks.tasksError = new CapabilityError("PLUGIN_DISABLED", "任务已停用");
+  act(() => root.render(<RunsPanel />));
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.querySelector('[role="status"]')?.textContent).toContain("任务插件已停用");
+  expect(container.querySelectorAll('[data-testid="run-row"]')).toHaveLength(1);
 });

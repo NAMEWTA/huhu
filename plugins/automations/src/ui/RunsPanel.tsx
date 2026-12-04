@@ -1,7 +1,8 @@
 import type { RecentTaskRun, TaskDto } from "@huhu/contracts";
-import { Badge, Button, Dialog, EmptyState } from "@huhu/ui";
+import { Badge, Banner, Button, DataTable, Dialog, EmptyState, SearchBox, type BadgeTone } from "@huhu/ui";
 import { CapabilityError, requestOpenTask, useCapability, useEngine, useTaskAutomationViews, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
-import { useState } from "react";
+import { ArrowUpRight, CircleAlert, Plus, RotateCcw, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { formatMoment } from "./plan-presentation.js";
 
@@ -27,55 +28,138 @@ type Navigate = ((module: string) => void) | undefined;
 const fmt = (v: string | null, zone: string | null): string => (v && zone ? formatMoment(v, zone) : "—");
 const disabled = (error: Error | null) => error instanceof CapabilityError && error.code === "PLUGIN_DISABLED";
 
-export function RunsPanel({ onNavigate }: { onNavigate?: Navigate }) {
+const runTone: Record<string, BadgeTone> = {
+  succeeded: "success",
+  completed: "success",
+  failed: "danger",
+  running: "warning",
+  waiting_input: "warning",
+};
+
+export function RunsPanel({ onNavigate, onCreatePlan }: { onNavigate?: Navigate; onCreatePlan?: () => void }) {
   const tasks = useCapability<RecentTaskRun[]>("tasks.dispatch.recent");
   const terminal = useCapability<TerminalRunRow[]>("automations.runs.list");
   const views = useTaskAutomationViews();
   const timeZone = useWorkbenchTimeZone();
   const [selection, setSelection] = useState<Selection | null>(null);
-  const taskRuns = tasks.error ? [] : (tasks.data ?? []);
-  const taskRows = taskRuns.map(({ dispatch, run, title }) => ({
-    id: dispatch.runId,
-    kind: "task" as const,
-    title,
-    state: views?.taskRunLabel(dispatch, run) ?? run?.state ?? dispatch.state,
-    at: dispatch.acceptedAt,
-  }));
-  const terminalRows = (terminal.data ?? []).map((row) => ({
-    id: row.id,
-    kind: "terminal" as const,
-    title: row.title,
-    state: t.runs.state[row.state] ?? row.state,
-    at: row.startedAt,
-  }));
-  const rows = [...taskRows, ...terminalRows].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
-  const task = taskRuns.find(({ dispatch }) => dispatch.runId === selection?.id);
-  const selected = rows.find(({ id, kind }) => id === selection?.id && kind === selection.kind);
-  const error = terminal.error ?? (disabled(tasks.error) ? null : tasks.error);
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const tasksDisabled = disabled(tasks.error);
+  const runs = useMemo(() => {
+    const taskRows = (tasks.error ? [] : (tasks.data ?? [])).map(({ dispatch, run, title }) => ({
+      id: dispatch.runId,
+      kind: "task" as const,
+      title,
+      state: run?.state ?? dispatch.state,
+      label: views?.taskRunLabel(dispatch, run) ?? run?.state ?? dispatch.state,
+      at: dispatch.acceptedAt,
+    }));
+    const terminalRows = (terminal.data ?? []).map(({ id, title, state, startedAt }) => ({
+      id,
+      kind: "terminal" as const,
+      title,
+      state,
+      label: t.runs.state[state] ?? state,
+      at: startedAt,
+    }));
+    return [...taskRows, ...terminalRows].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+  }, [tasks.data, tasks.error, terminal.data, views]);
+  const needle = query.trim().toLocaleLowerCase();
+  const rows = needle ? runs.filter(({ title }) => title.toLocaleLowerCase().includes(needle)) : runs;
+  const task = (tasks.error ? undefined : tasks.data)?.find(({ dispatch }) => selection?.kind === "task" && dispatch.runId === selection.id);
+  const selected = runs.find(({ id, kind }) => id === selection?.id && kind === selection.kind);
+  const taskError = tasksDisabled ? null : tasks.error;
+  const terminalError = terminal.error;
+  const failure = [taskError && `任务运行：${taskError.message}`, terminalError && `终端运行：${terminalError.message}`].filter(Boolean).join("；");
+  const pending = tasks.isPending || terminal.isPending;
+  const retry = (
+    <Button
+      icon={RotateCcw}
+      variant="ghost"
+      controlSize="compact"
+      onClick={() => {
+        if (taskError) void tasks.refetch();
+        if (terminalError) void terminal.refetch();
+      }}
+    >
+      重试
+    </Button>
+  );
+  const empty =
+    failure && !runs.length ? (
+      <EmptyState icon={CircleAlert} title={`读取运行记录失败。${failure}`} action={retry} />
+    ) : needle ? (
+      <EmptyState
+        title="没有匹配的运行记录。"
+        action={
+          <Button
+            icon={X}
+            variant="ghost"
+            controlSize="compact"
+            onClick={() => {
+              setQuery("");
+              searchRef.current?.focus({ preventScroll: true });
+            }}
+          >
+            清除筛选
+          </Button>
+        }
+      />
+    ) : (
+      <EmptyState
+        title={t.runs.none}
+        action={
+          onCreatePlan && (
+            <Button icon={Plus} variant="ghost" controlSize="compact" onClick={onCreatePlan}>
+              新建计划
+            </Button>
+          )
+        }
+      />
+    );
   return (
     <>
-      {error ? (
-        <p role="alert" className="hu-field-error">
-          {error.message}
-        </p>
+      {failure && runs.length ? (
+        <Banner tone="danger" action={retry}>
+          {failure}
+        </Banner>
       ) : null}
-      {disabled(tasks.error) ? <p role="status">任务插件已停用，暂时无法查看任务运行。</p> : null}
+      {tasksDisabled ? <p role="status">任务插件已停用，暂时无法查看任务运行。</p> : null}
       <WorkbenchTimeZoneStatus status={timeZone} />
-      {rows.length ? (
-        <div role="list" aria-label={t.nav.runs}>
-          {rows.map((row) => (
-            <div key={`${row.kind}:${row.id}`} role="listitem" className="hu-row" data-testid="run-row">
-              <button type="button" className="hu-nav-item" aria-haspopup="dialog" onClick={() => setSelection(row)}>
+      <div className="automations-table-toolbar" data-control-toolbar="">
+        <SearchBox inputRef={searchRef} label="筛选运行记录" placeholder="筛选记录" value={query} onChange={setQuery} />
+      </div>
+      <DataTable
+        label="运行记录"
+        rows={rows}
+        rowKey={({ kind, id }) => `${kind}:${id}`}
+        rowTestId="run-row"
+        onOpen={(row) => setSelection(row)}
+        selectedKey={selection && `${selection.kind}:${selection.id}`}
+        loading={pending && !failure && runs.length === 0}
+        loadingLabel="正在读取运行记录…"
+        empty={empty}
+        columns={[
+          {
+            id: "title",
+            header: "名称",
+            width: 198,
+            cell: (row) => (
+              <button className="automations-table-title" type="button" aria-haspopup="dialog" onClick={() => setSelection(row)}>
                 {row.title}
               </button>
-              <Badge>{row.state}</Badge>
-              <span>{fmt(row.at, timeZone.zone)}</span>
-            </div>
-          ))}
-        </div>
-      ) : !error && !terminal.isPending && !tasks.isPending ? (
-        <EmptyState title={t.runs.none} />
-      ) : null}
+            ),
+          },
+          { id: "time", header: "时间", width: 184, className: "automations-table-time", cell: (row) => <time dateTime={row.at ?? undefined}>{fmt(row.at, timeZone.zone)}</time> },
+          { id: "state", header: "状态", width: 88, cell: (row) => <Badge tone={runTone[row.state] ?? "neutral"}>{row.label}</Badge> },
+        ]}
+        rowActionsWidth={96}
+        rowActions={(row) => (
+          <Button icon={ArrowUpRight} variant="ghost" controlSize="compact" aria-haspopup="dialog" aria-label={`查看 ${row.title}`} onClick={() => setSelection(row)}>
+            查看
+          </Button>
+        )}
+      />
       <Dialog open={selection !== null} title={selected?.title ?? t.runs.detail} wide testId="run-detail" onClose={() => setSelection(null)}>
         {selection?.kind === "task" && task ? <ManagedRun key={selection.id} row={task} onNavigate={onNavigate} /> : null}
         {selection?.kind === "terminal" ? <TerminalRun key={selection.id} id={selection.id} onNavigate={onNavigate} /> : null}
