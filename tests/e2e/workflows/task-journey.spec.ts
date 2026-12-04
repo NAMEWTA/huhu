@@ -1251,10 +1251,9 @@ esac
 
     const currentTask = await openRun(page, title);
     await currentTask.getByRole("button", { name: "定位原会话" }).click();
+    // The pane × only collapses the view: no termination dialog, and the controlled Task keeps running.
     await pane(session.id).getByTestId("workspace-pane-close").click();
-    const closing = page.getByTestId("workspace-pane-close-dialog");
-    await expect(closing).toContainText("受控 Task · 保留运行");
-    await closing.getByRole("button", { name: "收起分栏", exact: true }).click();
+    await expect(page.getByTestId("workspace-pane-close-dialog")).toHaveCount(0);
     await expect(pane(session.id)).toHaveCount(0);
     expect(await sessions(homeSpace!.id)).toContainEqual(expect.objectContaining({ id: session.id, terminalId: session.terminalId, state: "running" }));
     await call("homecli.sessions.kill", { id: session.id });
