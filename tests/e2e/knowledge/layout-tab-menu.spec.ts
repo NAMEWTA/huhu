@@ -219,8 +219,12 @@ test("U01 窄容器数据表保留表头语义和可键盘滚动的命名区域"
     });
     await page.getByTestId("workbench-nav-button").click();
     await page.getByTestId("workbench-drawer").getByTestId("drawer-module-settings").click();
-    await page.getByTestId("section-nav-button").click();
-    await page.getByTestId("section-nav-drawer").getByTestId("settings-nav-shortcuts").click();
+    const section = page.getByTestId("section-nav-button");
+    const drawer = page.getByTestId("section-nav-drawer");
+    await section.click();
+    await drawer.getByTestId("settings-nav-shortcuts").click();
+    await expect(drawer).toHaveCount(0);
+    await expect(section).toBeFocused();
     const panel = page.getByTestId("settings-shortcuts");
     const table = panel.getByRole("table");
     const label = await table.getAttribute("aria-label");
