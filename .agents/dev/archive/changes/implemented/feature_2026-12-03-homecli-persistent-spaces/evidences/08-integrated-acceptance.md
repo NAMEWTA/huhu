@@ -84,6 +84,8 @@
 
 全量 E2E 中有两次 worker 关闭超时（C06 切 Vault 失败之后，以及「自动化终端命令」与 D01 Web 之后），对应用例的夹具清理没有执行，留下 3 个私有 `herdr-core serve`（含 2 个 holder）。它们的工作目录是已删除的验收检出，Vault 位于 `/tmp/huhu-e2e-*`、`/tmp/huhu-auto-*`。Lead 按单元名与 PID 停止了这些进程，`hc-serve-*`/`hc-hold-*` 回到运行前的 2 个，默认 Core（PID 6109）未受影响。
 
+推送 `main` 后，GitHub CI 的 ubuntu 单测发现 hc05 新增的跨检出提交用例依赖本机全局 Git 身份，已由 `282f968e` 改为在夹具仓库内配置身份。之后 ubuntu 单测只剩 `engine.test.ts` 中两项派遣候选用例失败，原因是运行器上没有 Agent CLI（`cli-missing`）。这两项在阶段二合入的 CI（run 47187028680）中已经失败，因此 ubuntu 的 E2E 与打包步骤没有在 CI 上执行；macOS 类型检查异常退出、Windows 单测失败也是阶段二起就存在的问题。CI 三平台出包需要另行修复，本次未处理。
+
 ## 未验证
 
 - 真实独立测试服务器（本轮以两台隔离 HC 代替）上的 A1、A3、A9 与 `hc get` 核对。
