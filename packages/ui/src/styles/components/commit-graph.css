@@ -114,18 +114,11 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  --lane-0: #007acc;
-  --lane-1: #8752c4;
-  --lane-2: #906300;
-  --lane-3: #b2216c;
-  --lane-4: #247f78;
-}
-[data-mode="dark"] .hu-commit-graph {
-  --lane-0: #65acff;
-  --lane-1: #b982ff;
-  --lane-2: #ffb000;
-  --lane-3: #fa79ae;
-  --lane-4: #68c6bd;
+  --lane-0: var(--tag-1);
+  --lane-1: var(--tag-2);
+  --lane-2: var(--tag-3);
+  --lane-3: var(--tag-4);
+  --lane-4: var(--tag-5);
 }
 .hu-graph-layout {
   display: grid;
@@ -163,16 +156,16 @@
   min-width: calc(430px + var(--graph-width));
   font-size: 12px;
 }
-.hu-graph-table .refs {
+.hu-graph-table .hu-graph-col-refs {
   width: 135px;
 }
-.hu-graph-table .lanes {
+.hu-graph-table .hu-graph-col-lanes {
   width: var(--graph-width);
 }
-.hu-graph-table .author {
+.hu-graph-table .hu-graph-col-author {
   width: 105px;
 }
-.hu-graph-table .date {
+.hu-graph-table .hu-graph-col-date {
   width: 88px;
 }
 .hu-graph-table th {

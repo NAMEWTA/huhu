@@ -71,6 +71,7 @@
 - P-S5-07 `core/src/schemas/api/document-read.ts`、`app/src/components/file-tree-utils.ts`：目录列举保留受保护类别、链接失效和祖先链接循环标记。
 - P-S5-08 `app/src/components/file-tree-operations.ts`：复制普通文件后用原资产条目更新树。
 - P-S5-09 `app/src/components/file-tree-icon-sprite.ts`、`app/src/components/file-tree-extension-badge.ts`：由共享图标表生成树的 sprite、扩展名类别和文件夹图形，保留 OK 的扩展名角标。受限标识使用本地锁图形。
+- P-HC09-01 `app/src/components/FileTree.tsx`、`app/src/components/file-tree-icon-sprite.ts`、`app/src/components/file-tree-extension-badge.ts`：笔记树改用 `@huhu/ui` 的 `FileTreeSurface`、`fileTreeDensity`、`fileTreeIcons`、`fileTreeRowCSS` 与 `applyFileTreeFolderIcon`，与 Home CLI、SSH 和变更树共用同一行样式、密度、图标和文件夹图形（homecli-persistent-spaces hc09 A10）。本地只保留链接、Agent 与受限装饰图形。
 
 ## S3（编辑行为对等与性能 F09）补丁
 

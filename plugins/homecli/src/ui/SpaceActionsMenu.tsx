@@ -114,7 +114,7 @@ export function SpaceActionsMenu({
     >
       {row?.({ onContextMenu: context, onKeyDown: keyboard })}
       <Popover.Trigger asChild>
-        <IconButton ref={trigger} icon={Ellipsis} label={label} aria-haspopup="menu" className={`homecli-chrome-button${row ? " homecli-space-more" : ""}`} onContextMenu={context} onKeyDown={keyboard} />
+        <IconButton ref={trigger} icon={Ellipsis} label={label} aria-haspopup="menu" className="homecli-chrome-button" onContextMenu={context} onKeyDown={keyboard} />
       </Popover.Trigger>
       {anchor && <Popover.Anchor aria-hidden style={{ position: "fixed", left: anchor.x, top: anchor.y, width: 0, height: 0, pointerEvents: "none" }} />}
       <Popover.Portal>

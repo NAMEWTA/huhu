@@ -398,7 +398,7 @@ export function ReviewPatch({ patch, label = "Git 差异" }: { patch: string; la
   });
   return (
     <section className="hu-review-diff" aria-label={label}>
-      <div className="hu-review-body hu-review-unified">
+      <div className="hu-review-body">
         <div className="hu-review-column-labels">
           <span>统一差异 · − 删除 / + 新增</span>
         </div>

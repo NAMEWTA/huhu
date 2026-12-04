@@ -67,7 +67,7 @@ function ProjectCheckout({
   const label = worktreeLabel(item);
   const missing = item.availability === "missing";
   return (
-    <li className="homecli-project-checkout">
+    <li>
       <div className="homecli-project-checkout-row">
         <IconButton icon={open ? ChevronDown : ChevronRight} size={13} className="homecli-chrome-button" label={`${open ? "收起" : "展开"} ${label} 的会话`} aria-expanded={open} onClick={() => setOpen(!open)} />
         <button

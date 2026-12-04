@@ -278,11 +278,11 @@ export function CommitGraph({
             <div className="hu-graph-list">
               <table aria-label="Git 提交历史" className="hu-graph-table" style={{ "--graph-width": `${width}px` } as CSSProperties}>
                 <colgroup>
-                  <col className="refs" />
-                  <col className="lanes" />
+                  <col className="hu-graph-col-refs" />
+                  <col className="hu-graph-col-lanes" />
                   <col />
-                  <col className="author" />
-                  <col className="date" />
+                  <col className="hu-graph-col-author" />
+                  <col className="hu-graph-col-date" />
                 </colgroup>
                 <thead>
                   <tr>

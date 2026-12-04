@@ -1016,15 +1016,13 @@
     grid-row: 1;
     align-self: start;
     margin-block-start: 4px;
+    color: var(--muted);
   }
   .homecli-machine-entry > .homecli-machine-connect {
     grid-column: 2;
   }
   .homecli-machine-entry > .homecli-hc-check {
     grid-column: 3;
-  }
-  .homecli-machine-entry > :is(.homecli-machine-connect, .homecli-hc-check) {
-    color: var(--muted);
   }
   .homecli-hc-check {
     position: relative;

@@ -95,7 +95,7 @@ export function HcUpdateControl({
   }
 
   return (
-    <div className="homecli-hc-update">
+    <div>
       <Button variant="ghost" icon={RefreshCw} aria-label="检测与更新" title="检测与更新" aria-disabled={busy} onClick={() => void check()}>
         检测与更新
       </Button>
