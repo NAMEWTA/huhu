@@ -100,7 +100,10 @@ test("T3 双表 390px 五种状态与固定操作列", async () => {
 
     const automation = await openRuns(page);
     await sizePage(page, 390);
-    const runMessage = automation.locator(".hu-data-table-message");
+    const runMessage = automation
+      .locator(".hu-data-table-frame")
+      .filter({ has: page.getByRole("table", { name: "运行记录", exact: true }) })
+      .locator(".hu-data-table-message");
     await expect(runMessage).toHaveText("正在读取运行记录…");
     releaseRuns();
     await expect(runMessage).toContainText("运行来源暂不可用");
