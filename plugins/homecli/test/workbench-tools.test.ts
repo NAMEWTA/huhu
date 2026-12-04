@@ -81,6 +81,9 @@ test("Git file previews and confirmation revisions are bound to the verified che
   const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" }).trim();
   try {
     git(root, "init", "-b", "main");
+    // The engine commits with the repository's own identity; CI runners have no global Git user.
+    git(root, "config", "user.name", "Fixture");
+    git(root, "config", "user.email", "fixture@example.invalid");
     await writeFile(path.join(root, "same.md"), "共同基线\n");
     git(root, "add", "same.md");
     git(root, "commit", "-m", "initial");
