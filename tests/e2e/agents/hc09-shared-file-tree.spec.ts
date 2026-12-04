@@ -85,9 +85,9 @@ test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切�
     await changed.press("Enter");
     await expect(changed).toHaveAttribute("aria-selected", "true");
     await expect(spriteGlyph(changed, "code")).toHaveCount(1);
-    await changes.getByRole("tab", { name: "列表", exact: true }).click();
+    await changes.getByRole("button", { name: "切换为路径列表", exact: true }).click();
     await expect(changes.getByRole("button", { name: /source\/nested\/main\.ts/ })).toHaveAttribute("aria-pressed", "true");
-    await changes.getByRole("tab", { name: "树形", exact: true }).click();
+    await changes.getByRole("button", { name: "切换为目录树", exact: true }).click();
     await page.emulateMedia({ forcedColors: "active" });
     await expect(changed).toHaveAttribute("aria-selected", "true");
     await expect(changed).toHaveCSS("border-inline-start-width", "3px");

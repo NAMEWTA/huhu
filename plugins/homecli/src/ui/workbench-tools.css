@@ -1435,10 +1435,28 @@
     background: var(--muted-bg);
     border-radius: 4px;
   }
+  .homecli-change-branch > svg {
+    flex: none;
+  }
+  .homecli-change-branch > strong {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
   .homecli-change-actions {
     display: flex;
-    gap: 5px;
-    justify-content: flex-end;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: auto;
+  }
+  .homecli-change-actions > button,
+  .homecli-change-open-graph {
+    min-block-size: 24px;
+    padding: 2px 6px;
+  }
+  .homecli-change-actions > .hu-icon-btn {
+    inline-size: 24px;
+    block-size: 24px;
   }
 
   .homecli-file-preview {

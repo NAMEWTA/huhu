@@ -1,7 +1,8 @@
+import { Folder, ListFilter } from "lucide-react";
 import { FileIcon } from "./FileIcon.js";
 import { FileTree } from "./FileTree.js";
 import { Segmented } from "./Segmented.js";
-import { Badge } from "./ui.js";
+import { Badge, IconButton } from "./ui.js";
 import { useMemo, useState, type ReactNode } from "react";
 
 export interface ChangeFile {
@@ -31,6 +32,7 @@ export function ChangeFileTree({
   empty = "没有待审查的文件。",
   itemTestId,
   initialView = "tree",
+  compactView = false,
   renderAction,
   actions,
 }: {
@@ -42,9 +44,11 @@ export function ChangeFileTree({
   actions?: ReactNode;
   itemTestId?: string | undefined;
   initialView?: "tree" | "list";
+  compactView?: boolean;
   renderAction?: (file: ChangeFile) => ReactNode;
 }) {
   const [view, setView] = useState(initialView);
+  const flat = view === "list";
   const active = files.find((file) => file.id === selected);
   const entries = useMemo(
     () =>
@@ -67,12 +71,21 @@ export function ChangeFileTree({
 
   return (
     <section className="hu-change-file-tree" aria-label={title}>
-      <div className="hu-change-tree-title">
+      <header className={`hu-change-tree-title${compactView ? " hu-change-tree-title-compact" : ""}`}>
         <strong>{title}</strong>
         <Badge>{files.length}</Badge>
-        {files.length > 0 && <Segmented<"tree" | "list"> label="文件显示方式" value={view} options={changeViews} onChange={setView} />}
-        {actions}
-      </div>
+        {files.length > 0 || actions ? (
+          <div className="hu-change-tree-controls">
+            {files.length > 0 &&
+              (compactView ? (
+                <IconButton icon={flat ? Folder : ListFilter} label={flat ? "切换为目录树" : "切换为路径列表"} size={14} onClick={() => setView(flat ? "tree" : "list")} />
+              ) : (
+                <Segmented<"tree" | "list"> label="文件显示方式" value={view} options={changeViews} onChange={setView} />
+              ))}
+            {actions}
+          </div>
+        ) : null}
+      </header>
       {files.length ? (
         <>
           <div hidden={view !== "tree"}>
@@ -89,7 +102,7 @@ export function ChangeFileTree({
             />
             {active && renderAction?.(active)}
           </div>
-          {view === "list" ? (
+          {flat ? (
             <ul className="hu-file-path-list">
               {files.map((file, index) => {
                 const entry = entries[index]!;

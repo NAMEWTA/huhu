@@ -235,16 +235,18 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
             </>
           ) : null}
         </div>
-        {comparison ? null : modeControl}
+        {comparison ? (
+          <div className="hu-review-comparison-modes">
+            <small>
+              {comparison.labels[0]} → {comparison.labels[1]}
+            </small>
+            {modeControl}
+          </div>
+        ) : (
+          modeControl
+        )}
       </header>
-      {comparison ? (
-        <div className="hu-review-comparison-modes">
-          <small>
-            {comparison.labels[0]} → {comparison.labels[1]}
-          </small>
-          {modeControl}
-        </div>
-      ) : (
+      {!comparison && (
         <div className="hu-review-toolbar">
           <label className="hu-review-check">
             <input type="checkbox" checked={ignoreWhitespace} onChange={(e) => setIgnore(e.target.checked)} />

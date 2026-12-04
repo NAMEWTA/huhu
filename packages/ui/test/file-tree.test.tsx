@@ -137,18 +137,19 @@ test("可通过 End 到达尚未挂载的目录列表末尾并预览文件", asy
   expect(onSelect).toHaveBeenCalledWith("readme.txt");
 });
 
-test("变更树切成完整路径列表时保留重命名状态与当前文件", async () => {
+test.each([false, true])("变更树切成完整路径列表时保留重命名状态与当前文件（紧凑=%s）", async (compactView) => {
   const change = { id: "renamed", path: "src/next.ts", oldPath: "src/old.ts", status: "renamed" };
-  await act(async () => root.render(<ChangeFileTree files={[change]} selected={change.id} />));
+  await act(async () => root.render(<ChangeFileTree files={[change]} selected={change.id} compactView={compactView} />));
   await vi.waitFor(() => expect(row(change.path)?.title).toBe("src/old.ts → src/next.ts"));
   expect(row(change.path).getAttribute("aria-selected")).toBe("true");
   const mode = (name: string) => Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((button) => button.textContent?.trim() === name)!;
-  await act(async () => mode("列表").click());
+  const toggle = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+  await act(async () => (compactView ? toggle("切换为路径列表") : mode("列表")).click());
   const selected = host.querySelector('button[aria-pressed="true"]');
   expect(selected?.textContent).toContain("src/old.ts → src/next.ts");
   expect(selected?.querySelector('[data-file-icon="code"]')).not.toBeNull();
   expect(selected?.querySelector('[aria-label="已重命名"]')?.textContent).toBe("R");
-  await act(async () => mode("树形").click());
+  await act(async () => (compactView ? toggle("切换为目录树") : mode("树形")).click());
   expect(row(change.path).getAttribute("aria-selected")).toBe("true");
 });
 

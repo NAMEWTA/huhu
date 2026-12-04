@@ -1,7 +1,7 @@
-import { Button, ChangeFileTree, CommitGraph, Dialog, Field, ReviewDiff, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
+import { Button, ChangeFileTree, CommitGraph, Dialog, Field, IconButton, ReviewDiff, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useCallback, useId, useMemo } from "react";
-import { GitBranch } from "lucide-react";
+import { GitBranch, RotateCw } from "lucide-react";
 import type { Space } from "../shared/space.js";
 
 type Status = { files: { path: string; state: string }[]; revision: string; branch: string };
@@ -99,16 +99,32 @@ export function WorkbenchChanges({
         <div className="homecli-change-branch">
           <GitBranch size={15} aria-hidden />
           <strong>{changes.data.branch || "分离 HEAD"}</strong>
+          <div className="homecli-change-actions">
+            {writable && changes.data.files.length > 0 ? (
+              <Button
+                variant="ghost"
+                disabled={changes.isFetching || busy}
+                onClick={() => {
+                  if (!changes.data) return;
+                  remember({ error: undefined, confirm: { scope, root, status: changes.data, paths: changes.data.files.map(({ path }) => path) } });
+                }}
+              >
+                提交…
+              </Button>
+            ) : null}
+            <IconButton icon={RotateCw} label="刷新" size={14} disabled={changes.isFetching} onClick={() => void changes.refetch()} />
+          </div>
         </div>
       ) : null}
       <ChangeFileTree
         title="未提交变更"
+        compactView
         files={files}
         selected={selected}
         onSelect={(path) => remember({ selected: path })}
         empty={changes.data ? "工作树干净，没有未提交的变更。" : null}
         actions={
-          <Button icon={GitBranch} onClick={(event) => onOpenGraph(event.currentTarget)}>
+          <Button className="homecli-change-open-graph" icon={GitBranch} onClick={(event) => onOpenGraph(event.currentTarget)}>
             打开图谱
           </Button>
         }
@@ -121,24 +137,6 @@ export function WorkbenchChanges({
         ) : (
           <ReviewDiff path={file.path} gitPatch={diff.data} comparison={{ labels: ["HEAD", "工作树"] }} mode="unified" />
         )
-      ) : null}
-      {changes.data ? (
-        <div className="homecli-change-actions">
-          {writable && changes.data.files.length > 0 ? (
-            <Button
-              disabled={changes.isFetching || busy}
-              onClick={() => {
-                if (!changes.data) return;
-                remember({ error: undefined, confirm: { scope, root, status: changes.data, paths: changes.data.files.map(({ path }) => path) } });
-              }}
-            >
-              提交…
-            </Button>
-          ) : null}
-          <Button variant="ghost" disabled={changes.isFetching} onClick={() => void changes.refetch()}>
-            刷新
-          </Button>
-        </div>
       ) : null}
       {confirm && writable ? (
         <Dialog

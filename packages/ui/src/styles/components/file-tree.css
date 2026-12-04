@@ -27,8 +27,20 @@
   margin-block-end: 4px;
   font-size: 12px;
 }
-.hu-change-tree-title > [role="tablist"] {
+.hu-change-tree-title-compact {
+  min-block-size: 36px;
+  border-block-end: 1px solid var(--line);
+}
+.hu-change-tree-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-inline-start: auto;
+}
+.hu-change-tree-title-compact .hu-icon-btn {
+  inline-size: 24px;
+  block-size: 24px;
+  min-block-size: 24px;
 }
 .hu-file-path-list {
   list-style: none;

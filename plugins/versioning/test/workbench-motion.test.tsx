@@ -74,7 +74,7 @@ const mount = () =>
     ),
   );
 const unit = { path: "draft.md", kind: "blocks", blocks: 1 };
-const button = (label: string, within: ParentNode = container) => [...within.querySelectorAll("button")].find((item) => item.textContent?.trim() === label)!;
+const button = (label: string, within: ParentNode = container) => [...within.querySelectorAll("button")].find((item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label)!;
 const clickButton = (element: HTMLButtonElement) => act(async () => element.click());
 const dialog = () => container.querySelector<HTMLDialogElement>("dialog[open]")!;
 const render = (node: ReactNode) => act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
@@ -163,7 +163,7 @@ test("离开版本管理后恢复同步子页、原预览与非首个文件，�
   await click("sync-preview");
   const preview = () => container.querySelector('[data-testid="sync-preview-result"]')!;
   await clickButton(button("待拉取 · 2", preview()));
-  await clickButton(button("列表", preview()));
+  await clickButton(button("切换为路径列表", preview()));
   await clickButton(preview().querySelector<HTMLButtonElement>(`button[title="${path}"]`)!);
   expect(preview().querySelector(`[aria-label="差异 ${path}"]`)?.textContent).toContain("远端选中版本");
 
@@ -212,7 +212,7 @@ test("重开仍在预览中的同步页时共用原请求，旧配置的响应�
   call.mockResolvedValueOnce(response("after", "new.md"));
   await click("sync-preview");
   expect(preview()?.querySelector('[role="status"]')).not.toBeNull();
-  await clickButton(button("列表", preview()!));
+  await clickButton(button("切换为路径列表", preview()!));
   expect(preview()?.querySelector('button[title="new.md"][aria-pressed="true"]')).not.toBeNull();
   await act(async () => finishOld(response("before", "old.md")));
   expect(preview()?.querySelector('button[title="new.md"][aria-pressed="true"]')).not.toBeNull();

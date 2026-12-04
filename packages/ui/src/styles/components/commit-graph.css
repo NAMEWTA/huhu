@@ -17,6 +17,10 @@
 }
 .hu-graph-page-heading h2 {
   margin: 3px 0;
+  font-size: clamp(21px, 2vw, 30px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
 }
 .hu-graph-page-heading > div {
   min-inline-size: 0;

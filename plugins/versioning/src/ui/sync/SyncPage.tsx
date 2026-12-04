@@ -2,6 +2,7 @@ import "./sync-page.css";
 import { Badge, Banner, Button, ChangeFileTree, CommitGraph, GitFileComparison, Segmented, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
 import type { GitHistoryResponse } from "@huhu/ui/git-history";
 import { useCapability, useEngine } from "@huhu/workbench";
+import { GitBranch } from "lucide-react";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
@@ -192,10 +193,10 @@ function SyncActions({
           </div>
         ) : null}
 
-        <div className="hu-row">
+        <div className="hu-sync-source">
           <code title={root}>{root}</code>
           {configured ? <span>origin/{branch}</span> : <span>未配置远端引用</span>}
-          <Button ref={graphTrigger} onClick={() => setGraphOpen(true)}>
+          <Button ref={graphTrigger} icon={GitBranch} onClick={() => setGraphOpen(true)}>
             打开图谱
           </Button>
         </div>
@@ -238,7 +239,7 @@ function SyncComparisonView({
   const skipReason = group === "skip" && skipped.find(({ id }) => id === selected?.id)?.detail;
   const read = useCapability<Extract<GitHistoryResponse, { kind: "file" }>>("sync.preview.file", { comparison: preview.comparison, direction: group, path: selected?.path }, { enabled: !!selected && (group === "push" || group === "pull") });
   return (
-    <section data-testid="sync-preview-result" aria-label="Vault 同步对比">
+    <section className="hu-sync-comparison" data-testid="sync-preview-result" aria-label="Vault 同步对比">
       <p>
         {t.sync.ahead} {preview.ahead} · {t.sync.behind} {preview.behind}
       </p>
@@ -262,6 +263,7 @@ function SyncComparisonView({
       ) : (
         <ChangeFileTree
           title={group === "push" ? t.sync.willPush : group === "pull" ? t.sync.willPull : t.sync.skipped}
+          compactView
           files={entries}
           selected={selected?.id}
           onSelect={onPath}

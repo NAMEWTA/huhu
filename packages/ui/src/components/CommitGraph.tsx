@@ -84,8 +84,10 @@ export function GitFileComparison({ path, before, after, labels }: { path: strin
   return (
     <section className="hu-review-diff hu-review-comparison" aria-label={`差异 ${path}`}>
       <header className="hu-review-header">
-        <FileIcon name={path} />
-        <strong>{path}</strong>
+        <div className="hu-review-file">
+          <FileIcon name={path} />
+          <strong title={path}>{path}</strong>
+        </div>
       </header>
       {missing.map((message) => (
         <p key={message} role="status">
@@ -132,7 +134,7 @@ function CommitDetails({ id, load, selected, onSelect, onParent }: { id: string;
       {data.comparisonError ? (
         <p role="status">{data.comparisonError}</p>
       ) : (
-        <ChangeFileTree title="文件" files={data.changes.map((change) => ({ ...change, id: change.path }))} selected={file?.path} onSelect={onSelect} empty="这个提交相对比较基线没有文件变更。" />
+        <ChangeFileTree title="文件" compactView files={data.changes.map((change) => ({ ...change, id: change.path }))} selected={file?.path} onSelect={onSelect} empty="这个提交相对比较基线没有文件变更。" />
       )}
       {file && !version ? <p role="status">正在读取文件版本…</p> : null}
       {version?.error ? <p role="alert">{version.error}</p> : null}
