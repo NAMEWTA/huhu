@@ -82,6 +82,7 @@ const pointer = (element: Element, type: string, x: number, y = 0) =>
   });
 
 test("SSH、通知中心与工作台导航共用互斥 SlideDrawer，Esc 归还焦点且旧弹层无挂载", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(width < 820px)" && width < 820 }));
   function Shell() {
     const [nav, setNav] = useState(false);
     return (
@@ -103,10 +104,13 @@ test("SSH、通知中心与工作台导航共用互斥 SlideDrawer，Esc 归还�
   expect(dialog().dataset["testid"]).toBe("workbench-drawer");
   await click(button("主机目录"));
   expect(dialog().dataset["testid"]).toBe("ssh-sidebar-drawer");
+  const sshDrawer = dialog();
+  expect(container.querySelector('[data-testid="workbench-drawer"]')).toBeNull();
   expect(container.querySelector(".ssh-sidebar-backdrop")).toBeNull();
   const bell = container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!;
   await click(bell);
   expect(dialog().dataset["testid"]).toBe("notification-panel");
+  expect(sshDrawer.hasAttribute("open")).toBe(false);
   expect(container.querySelectorAll("dialog[open]")).toHaveLength(1);
   await esc();
   expect(container.querySelector("dialog[open]")).toBeNull();
