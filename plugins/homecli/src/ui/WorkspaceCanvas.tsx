@@ -116,6 +116,7 @@ function neighbor(cells: Cell[], active: string, direction: SplitDirection) {
 interface CanvasProps {
   pane: Pane;
   visible?: boolean;
+  remote?: boolean;
   active: string | null;
   terminalFocus?: { leaf: string; request: string } | undefined;
   zoom: string | null;
@@ -153,6 +154,7 @@ interface CanvasProps {
 export function WorkspaceCanvas({
   pane,
   visible = true,
+  remote = false,
   active,
   terminalFocus,
   zoom,
@@ -328,6 +330,8 @@ export function WorkspaceCanvas({
       <div className="homecli-workspace-surface" style={size}>
         {cells.map(({ pane: leaf, bounds }, index) => {
           const session = sessions.find(({ id }) => id === leaf.sessionId);
+          const paused = remote && session?.state === "unknown";
+          const paneStatus = session ? status(session) : null;
           const checkout = worktreeForDirectory(worktrees ?? [], session?.cwd);
           const name = session?.name ?? (leaf.sessionId ? "原会话" : leaf.unbound ? "未绑定终端" : "空分栏");
           const hidden = index >= paneCount || Boolean(zoom && zoom !== leaf.id);
@@ -365,9 +369,10 @@ export function WorkspaceCanvas({
                 <div className="homecli-pane-drag-handle">
                   <AgentIcon id={session?.provider ?? "shell"} name={name} size={14} />
                   <strong title={name}>{name}</strong>
+                  {remote && paneStatus}
                   {session?.terminalId && <small title={session.cwd}>{[checkout ? worktreeLabel(checkout) : session.cwd?.split(/[/\\]/u).filter(Boolean).at(-1), session.terminalId].filter(Boolean).join(" · ")}</small>}
                 </div>
-                {session ? status(session) : null}
+                {!remote && paneStatus}
                 {leaf.sessionId ? (
                   <>
                     <IconButton
@@ -471,7 +476,7 @@ export function WorkspaceCanvas({
                                   onPark(leaf.id);
                                 }}
                               >
-                                收起到 Agents
+                                仅收起分栏
                               </Button>
                             )}
                             {onInterrupt && canControl?.(leaf.id) && (
@@ -530,7 +535,7 @@ export function WorkspaceCanvas({
                 <IconButton icon={X} label="收起视图" className="homecli-chrome-button" data-testid="workspace-pane-close" disabled={!editable} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
               </header>
               <div className="homecli-workspace-pane-body">
-                {session?.state === "running" ? (
+                {session && (session.state === "running" || paused) ? (
                   <ScopedTerminal
                     key={session.id}
                     workspace={workspace}
@@ -539,6 +544,7 @@ export function WorkspaceCanvas({
                     sessionId={session.id}
                     {...(terminalFocus?.leaf === leaf.id && { focusRequest: terminalFocus.request })}
                     visible={visible && !hidden}
+                    paused={paused}
                     scrollbackSearch
                     {...(onOpenLink && { onOpenLink })}
                     ariaLabel={paneCount === 1 ? t.terminalLabel : `${t.terminalLabel} ${session.name}`}

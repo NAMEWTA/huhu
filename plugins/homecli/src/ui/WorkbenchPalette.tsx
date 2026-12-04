@@ -87,6 +87,7 @@ export function WorkbenchPalette({ mode, actions, onClose }: { mode: "commands" 
 
 export function WorkbenchAuxiliary({
   title,
+  panelLabel,
   hidden = false,
   onClose,
   onEscape = onClose,
@@ -96,6 +97,7 @@ export function WorkbenchAuxiliary({
   children,
 }: {
   title: string;
+  panelLabel?: string | undefined;
   hidden?: boolean;
   onClose(): void;
   onEscape?: (() => void) | undefined;
@@ -141,6 +143,8 @@ export function WorkbenchAuxiliary({
       </header>
       <div
         ref={body}
+        role={panelLabel ? "tabpanel" : undefined}
+        aria-label={panelLabel}
         className="homecli-tools-scroll"
         onScroll={(event) => {
           if (scrollKey !== undefined) positions?.set(scrollKey, event.currentTarget.scrollTop);

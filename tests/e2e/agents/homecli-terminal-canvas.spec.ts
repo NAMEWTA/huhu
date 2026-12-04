@@ -10,7 +10,7 @@ async function createTabs(page: Page, total = 2) {
   await page.getByRole("button", { name: "homecli", exact: true }).first().click();
   const strip = page.getByTestId("homecli-workspace-tabstrip");
   for (let count = 1; count <= total; count++) {
-    await strip.getByRole("button", { name: "新终端" }).click();
+    await page.getByRole("button", { name: "新建会话" }).click();
     await page.getByTestId("launch-shell").click();
     await expect(strip.getByRole("tab")).toHaveCount(count);
     await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
@@ -157,7 +157,7 @@ test("hc05 窄窗收起辅助栏、键盘换栏和交换后保留终端，重载
     }
     const prior = await read();
     await page.setViewportSize({ width: 650, height: 620 });
-    await page.getByRole("button", { name: "Files", exact: true }).click();
+    await page.getByRole("tab", { name: "文件", exact: true }).click();
     await expect(page.getByRole("complementary", { name: "工作区文件" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("complementary", { name: "工作区文件" })).toBeHidden();
@@ -201,7 +201,11 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
     await page.getByTestId("workspace-pane-close").click();
     await expect(tabs).toHaveCount(0);
     await expect(page.getByTestId("workspace-pane-close-dialog")).toHaveCount(0);
-    await page
+    const project = page.getByRole("listitem").filter({
+      has: page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`)),
+    });
+    await project.getByRole("button", { name: /^展开 .+ 项目$/ }).click();
+    await project
       .getByTestId("space-session")
       .and(page.locator(`[data-session-id="${original!.id}"]`))
       .click();
@@ -263,7 +267,7 @@ test("A6 批量终止显示原 Shell 的逐项退出结果", async () => {
 test("A16 从非当前 Space 收起全部视图保留两个 Space 的原进程和当前工作位置", async () => {
   const { page, close, vault } = await openApp();
   try {
-    const { strip, spaceId, read } = await createTabs(page, 2);
+    const { spaceId, read } = await createTabs(page, 2);
     const source = page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`));
     const projects = await call<{ id: string; name: string; root: string }[]>(page, "homecli.workspaces.local.list", {});
     const sourceSpace = projects.find(({ id }) => id === spaceId)!;
@@ -277,7 +281,7 @@ test("A16 从非当前 Space 收起全部视图保留两个 Space 的原进程�
     await creation.getByTestId("space-save").click();
     const currentRow = page.getByTestId("homecli-space-item").filter({ hasText: "当前项目" });
     await expect(currentRow).toHaveAttribute("aria-pressed", "true");
-    await strip.getByRole("button", { name: "新终端" }).click();
+    await page.getByRole("button", { name: "新建会话" }).click();
     await page.getByTestId("launch-shell").click();
     const currentPane = page.getByTestId("workspace-pane").getByTestId("terminal-view");
     await expect(currentPane).toHaveAttribute("data-state", "open");

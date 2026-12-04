@@ -39,7 +39,7 @@ test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
-    const trigger = page.getByRole("button", { name: "Files", exact: true });
+    const trigger = page.getByRole("tab", { name: "文件", exact: true });
     const files = page.getByRole("complementary", { name: "工作区文件" });
     await trigger.click();
     const tree = files.getByRole("tree", { name: "目录内容" });

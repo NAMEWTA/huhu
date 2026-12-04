@@ -1108,7 +1108,7 @@ esac
     const workspace = (spaceId: string) => call<WorkspaceView>("homecli.layout.local.get", { spaceId });
     const agent = () => page.getByRole("button", { name: "homecli", exact: true }).first().click();
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${id}"]`));
-    const newTerminal = () => page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true });
+    const newTerminal = () => page.getByRole("button", { name: "新建会话", exact: true });
     const startShell = async (trigger: ReturnType<Page["getByTestId"]>, count: number) => {
       await trigger.click();
       await page.getByTestId("launch-shell").click();
@@ -1326,7 +1326,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
       .getByTestId("homecli-space-item")
       .filter({ has: page.getByText(space.name, { exact: true }) })
       .click();
-    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true }).click();
+    await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveCount(1, { timeout: 15_000 });
     await page.getByTestId("workspace-split-right").click();
@@ -1364,7 +1364,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     await restoredPage.getByTestId("homecli-space-item").filter({ hasText: "原外部目录" }).click();
     expect(await read("homecli.workspaces.local.list")).toContainEqual(expect.objectContaining({ id: outside.id, root: "", binding: { status: "needs-binding", reason: "external" } }));
     await expect(restoredPage.getByText("请在此 Vault 中重新选择外部工作目录。", { exact: false })).toBeVisible();
-    await expect(restoredPage.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "新终端", exact: true })).toBeDisabled();
+    await expect(restoredPage.getByRole("button", { name: "新建会话", exact: true })).toBeDisabled();
     expect(await read("homecli.sessions.list", { spaceId: space.id })).toEqual([]);
     await expect(lstat(path.join(targetDir, ".huhu/runtime", machineId(), "herdr"))).rejects.toMatchObject({ code: "ENOENT" });
     await testInfo.attach("workspace-package-restore", { contentType: "application/json", body: JSON.stringify({ exported, original: { version: original.version, panes: before.length }, restored }) });

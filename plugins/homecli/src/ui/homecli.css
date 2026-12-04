@@ -44,11 +44,6 @@
     flex: none;
     min-inline-size: 0;
   }
-  @container homecli-tabs (max-width: 22em) {
-    .homecli-main-tools > .hu-btn > span {
-      display: none;
-    }
-  }
   .homecli-target-canvas {
     display: flex;
     flex-direction: column;
@@ -210,6 +205,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .homecli-pane-drag-handle > .homecli-session-status {
+    flex: none;
+  }
   .homecli-pane-drag-handle small {
     margin-inline-start: 0;
     font-size: 11px;
@@ -241,6 +239,23 @@
 
   .homecli-workspace-pane-body .hu-terminal-wrap {
     min-block-size: 0;
+  }
+  .homecli-workspace-empty > .hu-empty-state {
+    align-items: flex-start;
+    gap: 8px;
+    text-align: start;
+  }
+  .homecli-workspace-empty > .hu-empty-state h3 {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--fs-section);
+  }
+  .homecli-workspace-empty > .hu-empty-state .hu-empty-icon {
+    inline-size: auto;
+    block-size: auto;
+    border: 0;
+    background: transparent;
+    color: var(--accent-text);
   }
   .homecli-workspace-empty {
     display: grid;

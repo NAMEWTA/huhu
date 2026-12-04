@@ -539,7 +539,7 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   signal.throwIfAborted();
   await page.getByRole("button", { name: "homecli" }).first().click();
   signal.throwIfAborted();
-  await page.getByRole("button", { name: "新终端", exact: true }).click();
+  await page.getByRole("button", { name: "新建会话", exact: true }).click();
   signal.throwIfAborted();
   await page.getByTestId("launch-shell").click();
   signal.throwIfAborted();

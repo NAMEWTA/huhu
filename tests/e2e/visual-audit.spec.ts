@@ -598,8 +598,7 @@ test.describe("已确认工作台修复", () => {
 });
 
 const home = (page: Page) => page.getByTestId("homecli-module");
-const agents = (page: Page) => home(page).getByRole("region", { name: "Agents", exact: true });
-const spaces = (page: Page) => home(page).getByRole("region", { name: "Spaces", exact: true });
+const spaces = (page: Page) => home(page).getByRole("region", { name: "机器与 Space", exact: true });
 const homeCli = (page: Page) => enterModule(page, "homecli");
 const homeTitle = "Herdr-core workbench wave report02";
 const homeDirectory = "/home/wta/projects/huhu";
@@ -708,7 +707,7 @@ test.describe("#19 homecli", () => {
         await page.keyboard.press(state === "commands" ? "Control+Shift+p" : "Control+k");
         await confirm(dialog(page, state === "commands" ? "工作台命令" : "转到工作区或 Agent"));
       } else {
-        await confirm(agents(page));
+        await confirm(spaces(page));
       }
     });
   }
@@ -733,7 +732,8 @@ test.describe("#19 homecli", () => {
           .click();
         await confirm(dialog(page, "新建 Space"));
       } else if (state === "runtime") {
-        await button(home(page), "设置").click();
+        await page.keyboard.press("Control+Shift+p");
+        await button(dialog(page, "工作台命令"), "智能体与 HC 设置").click();
         await confirm(page.getByTestId("homecli-core-row"));
       } else if (state === "gate-offline") {
         await confirm(button(spaces(page), "edge-pi"));
@@ -760,17 +760,15 @@ test.describe("#19 homecli", () => {
         .getByTestId("homecli-space-item")
         .filter({ hasText: state === "same-path" ? "项目 lab" : "项目 box" })
         .click();
-      if (state === "agents" || state === "history") {
-        await button(agents(page), /会话历史与排序|排序与会话历史/).click();
-        if (state === "history") {
-          await button(page, "会话历史…").click();
-          await confirm(page.getByRole("complementary", { name: "会话历史" }));
-        } else {
-          await confirm(button(page, "按 Space 分组"));
-        }
+      if (state === "agents") {
+        await button(home(page), "全部会话").click();
+        await confirm(home(page).getByRole("region", { name: "全部会话", exact: true }));
+      } else if (state === "history") {
+        await home(page).getByRole("tab", { name: "历史", exact: true }).click();
+        await confirm(page.getByRole("complementary", { name: "会话历史" }));
       } else if (state === "agent-terminal") {
-        await button(agents(page), /原 Agent 的子项/).click();
-        await confirm(home(page).getByRole("region", { name: "Peek" }));
+        await button(spaces(page).getByRole("region", { name: "box", exact: true }), /原 Agent 的子项/).click();
+        await confirm(home(page).getByTestId("homecli-live-terminal"));
       } else if (state === "worktree") {
         const item = home(page).getByTestId("homecli-space-item").filter({ hasText: "项目 box" });
         await item.click({ button: "right" });
@@ -778,7 +776,9 @@ test.describe("#19 homecli", () => {
         await confirm(page.getByRole("complementary", { name: "工作区文件" }));
         await confirm(page.getByLabel(/新分支|分支名称/));
       } else if (state === "files" || state === "changes" || state === "changes-confirm") {
-        await button(home(page), state === "files" ? "Files" : "Changes").click();
+        await home(page)
+          .getByRole("tab", { name: state === "files" ? "文件" : "变更", exact: true })
+          .click();
         const panel = page.getByRole("complementary", { name: state === "files" ? "工作区文件" : "工作区变更" });
         await confirm(panel);
         if (state === "changes-confirm") {
@@ -788,12 +788,12 @@ test.describe("#19 homecli", () => {
         }
       } else if (state === "same-path") {
         await confirm(home(page).getByRole("region", { name: "项目 lab", exact: true }));
-        await confirm(agents(page).locator('[title="同名 Agent · lab/t3"]'));
+        await confirm(spaces(page).locator('[title="同名 Agent · lab/t3"]'));
       } else if (state === "launch-menu") {
-        await button(home(page), "新建目标标签").click();
+        await button(home(page), "新建会话").click();
         await confirm(page.getByTestId("launch-shell"));
       } else if (state === "close") {
-        await home(page).getByRole("tab", { selected: true }).press("Shift+F10");
+        await home(page).getByTestId("homecli-workspace-tabstrip").getByRole("tab", { selected: true }).press("Shift+F10");
         await menuItem(page, "全部关闭").click();
         await confirm(page.getByTestId("workspace-close-dialog"));
       } else if (state === "split") {
@@ -810,7 +810,7 @@ test.describe("#19 homecli", () => {
     "h19-local-terminal",
     async ({ page }) => {
       await homeCli(page);
-      await button(home(page).getByTestId("homecli-workspace-tabstrip"), "新终端").click();
+      await button(home(page), "新建会话").click();
       await page.getByTestId("launch-shell").click();
       await expect(home(page).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     },
@@ -1551,12 +1551,15 @@ test.describe("v001 修复", () => {
         await addMachine(page, "ubuntu26");
         seedLive(core);
         await homeCli(page);
-        const derived = spaces(page).getByTestId("homecli-derived-space").filter({ hasText: "huhu" });
+        const host = spaces(page).getByRole("region", { name: "ubuntu26", exact: true });
+        const inbox = host.getByRole("button", { name: /^未归类/ });
+        await inbox.click();
+        const derived = home(page).getByTestId("homecli-derived-space").filter({ hasText: "huhu" });
         await confirm(derived);
         if (state === "derived") return;
         const currentTerminal = home(page).getByTestId("homecli-live-terminal");
         if (state === "space-terminal" || state === "saved") {
-          await derived.click();
+          await button(derived, new RegExp(homeTitle)).click();
           if (state === "saved") {
             await button(home(page), "保存为常用 Space").first().click();
             const save = dialog(page, "保存为常用 Space");
@@ -1567,7 +1570,8 @@ test.describe("v001 修复", () => {
             return;
           }
         } else {
-          await button(agents(page), new RegExp(homeTitle)).click();
+          await button(home(page), "全部会话").click();
+          await button(home(page).getByRole("region", { name: "全部会话", exact: true }), new RegExp(homeTitle)).click();
         }
         await confirm(currentTerminal);
         const terminal = currentTerminal.getByTestId("terminal-view");
@@ -1583,7 +1587,7 @@ test.describe("v001 修复", () => {
           Object.assign(line, { state: "finished", finished_ms: Date.now(), exit_code: 0 });
           core.dropRelay("ubuntu26");
           await confirm(currentTerminal.getByText(/终端已结束/).first());
-          await expect(derived).toHaveCount(0);
+          await expect(inbox).toHaveCount(0);
         } else {
           core.machines.get("ubuntu26")!.state = "offline";
           core.dropRelay("ubuntu26");
