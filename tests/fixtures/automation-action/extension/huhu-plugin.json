@@ -1,0 +1,239 @@
+{
+  "id": "automation-fixture",
+  "title": "Automation receipt fixture",
+  "description": "A test action whose durable domain effect is a real Vault note.",
+  "version": "1.0.0",
+  "origin": "external",
+  "defaultEnabled": false,
+  "main": "main.mjs",
+  "dependsOn": ["notes"],
+  "permissions": ["automations.register", "notes.read", "notes.write"],
+  "contributes": {
+    "commandDescriptors": [
+      {
+        "owner": "automation-fixture",
+        "commandId": "preflight",
+        "title": "Check fixture target",
+        "description": "Check fixture target",
+        "scope": "read",
+        "risk": "normal",
+        "retry": "read-only",
+        "dependencies": ["notes.create"],
+        "input": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "id"],
+              "additionalProperties": false
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "probeWrite": {
+              "type": "boolean"
+            }
+          },
+          "required": ["target", "params"],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "safeSummary": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": ["kind"],
+          "additionalProperties": false
+        }
+      },
+      {
+        "owner": "automation-fixture",
+        "commandId": "execute",
+        "title": "Accept fixture effect",
+        "description": "Accept fixture effect",
+        "scope": "write",
+        "risk": "normal",
+        "retry": "durable-steps",
+        "dependencies": ["notes.create"],
+        "input": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "id"],
+              "additionalProperties": false
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "operationRef": {
+              "type": "string"
+            }
+          },
+          "required": ["target", "params", "operationRef"],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string"
+            },
+            "operationRef": {
+              "type": "string"
+            },
+            "domainRef": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "id"],
+              "additionalProperties": false
+            },
+            "safeSummary": {
+              "type": "string"
+            }
+          },
+          "required": ["state", "operationRef", "domainRef", "safeSummary"],
+          "additionalProperties": false
+        }
+      },
+      {
+        "owner": "automation-fixture",
+        "commandId": "inspect",
+        "title": "Inspect fixture receipt",
+        "description": "Inspect fixture receipt",
+        "scope": "read",
+        "risk": "normal",
+        "retry": "read-only",
+        "dependencies": ["notes.read", "notes.create"],
+        "input": {
+          "type": "object",
+          "properties": {
+            "operationRef": {
+              "type": "string"
+            },
+            "probeWrite": {
+              "type": "boolean"
+            }
+          },
+          "required": ["operationRef"],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "effect": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string"
+                },
+                "operationRef": {
+                  "type": "string"
+                },
+                "domainRef": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["kind", "id"],
+                  "additionalProperties": false
+                },
+                "safeSummary": {
+                  "type": "string"
+                }
+              },
+              "required": ["state", "operationRef", "domainRef", "safeSummary"],
+              "additionalProperties": false
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": ["kind"],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "automationActions": [
+      {
+        "definition": {
+          "actionId": "automation-fixture.record",
+          "version": "1",
+          "title": "Record fixture effect",
+          "description": "Accept one effect per operation reference.",
+          "triggers": ["once", "interval"],
+          "fields": [],
+          "selectors": [
+            {
+              "selectorId": "fixture-object",
+              "kind": "fixture-object",
+              "label": "Fixture object"
+            }
+          ],
+          "targetSelectorId": "fixture-object",
+          "missed": {
+            "allowed": [
+              {
+                "kind": "skip"
+              }
+            ],
+            "default": {
+              "kind": "skip"
+            }
+          },
+          "overlap": "skip",
+          "redeliver": "idempotent",
+          "externalUse": "none"
+        },
+        "executeCommandId": "execute",
+        "preflightCommandId": "preflight",
+        "inspectCommandId": "inspect"
+      }
+    ]
+  }
+}

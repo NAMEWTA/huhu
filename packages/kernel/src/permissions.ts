@@ -27,6 +27,7 @@ export const PERMISSION_TABLE: Readonly<Record<string, readonly string[]>> = {
   "inbox.write": ["inbox.capture"],
   "vault.read": ["vault.info", "vault.indexEntries", "vault.list", "vault.search", "vault.readFile"],
   "automations.read": ["automations.list", "automations.read", "automations.activations", "automations.runs.read"],
+  "automations.register": [],
   "history.read": ["history.timeline", "history.read"],
 };
 

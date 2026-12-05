@@ -27,6 +27,7 @@ import { registerTaskScanTools, TaskScanAction, taskScanAuthorization, taskScanT
 import { registerTerminalEnvironments, type AutomationCredentialHost } from "./terminal-environment.js";
 
 export { AutomationsService } from "./service.js";
+export { ActionRegistry, AUTOMATIONS_HOST_SERVICE, type AutomationRegistration, type RegisteredAutomationAction } from "./action-registry.js";
 export { DEFAULT_TASK_SCAN_RULE_ID } from "./default-task-scan.js";
 export { Scheduler } from "./scheduler.js";
 export { taskScanToolDescriptors, type TaskScanPrincipalCheck } from "./task-scan-tools.js";

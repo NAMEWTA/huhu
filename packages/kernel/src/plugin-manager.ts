@@ -1,12 +1,14 @@
 import { findDependencyCycle, HuhuError, type PluginManifest } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
-import type { EventBus, HuhuApi } from "./context.js";
+import type { EventBus, HuhuApi, PluginFacade } from "./context.js";
 
 export type PluginState = "active" | "disabled" | "failed";
 
 export interface PluginEntry {
   manifest: PluginManifest;
   apply: (ctx: Context, api: HuhuApi) => void | Promise<void>;
+  /** Host-supplied current grants for an external plugin. */
+  grantedPermissions?: () => readonly string[];
   /** 确认由 Engine 托管的设备资源已停止。可在停用状态下重试。 */
   confirmStopped?: () => Promise<void>;
 }
@@ -28,7 +30,7 @@ export class PluginManager {
 
   constructor(
     private readonly root: Context,
-    private readonly facade: (pluginId: string, ctx: Context) => HuhuApi,
+    private readonly facade: PluginFacade,
     private readonly events: EventBus,
   ) {}
 
@@ -109,7 +111,8 @@ export class PluginManager {
       name: id,
       apply: async (scoped: Context) => {
         try {
-          await rt.entry.apply(scoped, this.facade(id, scoped));
+          const { origin, permissions } = rt.entry.manifest;
+          await rt.entry.apply(scoped, this.facade(id, scoped, { origin, grants: () => (origin === "builtin" ? permissions : (rt.entry.grantedPermissions?.() ?? [])) }));
         } catch (e) {
           applyError = e;
           throw e;
