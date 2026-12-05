@@ -1,7 +1,12 @@
-import { PluginManifestSchema } from "@huhu/contracts";
+import { mkdtempDisposableSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { desiredEnabled, PluginManifestSchema } from "@huhu/contracts";
+import { Vault } from "@huhu/vault";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { CapabilityRegistry, EventBus, PluginManager, createHuhuContext, defineCapability, type PluginEntry } from "../src/index.js";
+import { PLUGIN_PREFERENCES_FILE, PluginPreferences } from "../src/plugin-preferences.js";
 
 function manifest(id: string, dependsOn: string[] = []) {
   return PluginManifestSchema.parse({ id, title: id, description: "", version: "1.0.0", origin: "builtin", dependsOn });
@@ -18,6 +23,92 @@ function setup() {
 const cap = (name: string, plugin: string) => defineCapability({ name, plugin, scope: "read", input: z.object({}), output: z.unknown(), exposable: true, defaultExposed: true, handler: () => 1 });
 
 describe("PluginManager", () => {
+  test.each([
+    ["child", "base"],
+    ["base", "child"],
+  ] as const)("按 %s、%s 登记时只启动获准的硬依赖，重复协调不叠加资源", async (first, second) => {
+    using directory = mkdtempDisposableSync(join(tmpdir(), "huhu-plugin-dependencies-"));
+    const vault = await Vault.open(directory.path, { create: true });
+    const { registry, pm, events } = setup();
+    try {
+      const preferences = new PluginPreferences(vault.files);
+      await preferences.update(new Map([["base", false]]));
+      const file = vault.files.abs(PLUGIN_PREFERENCES_FILE);
+      const original = readFileSync(file);
+      const applied: string[] = [];
+      const hits: string[] = [];
+      const timers: string[] = [];
+      const entries = new Map<string, PluginEntry["manifest"]>([
+        ["base", { ...manifest("base"), defaultEnabled: true }],
+        ["child", { ...manifest("child", ["base"]), defaultEnabled: true }],
+        ["orphan", { ...manifest("orphan", ["missing"]), defaultEnabled: true }],
+        ["default-off", { ...manifest("default-off"), defaultEnabled: false }],
+        ["default-omitted", manifest("default-omitted")],
+      ]);
+      const order = [first, second, "orphan", "default-off", "default-omitted"];
+      for (const id of order) {
+        pm.register({
+          manifest: entries.get(id)!,
+          apply: (ctx, api) => {
+            applied.push(id);
+            api.defineCapability(cap(`${id}.ping`, id));
+            api.events.subscribe((event) => {
+              if (event.type === "engine.closing") hits.push(id);
+            });
+            ctx.effect(() => {
+              timers.push(id);
+              const timer = setInterval(() => undefined, 60_000);
+              return () => clearInterval(timer);
+            });
+          },
+        });
+      }
+      pm.shouldEnable = (id) => {
+        const registered = pm.list().find((plugin) => plugin.id === id);
+        return registered ? desiredEnabled(registered.manifest, preferences.selection(id)) : false;
+      };
+
+      expect(pm.list().map(({ id }) => id)).toEqual(order);
+      expect(applied).toEqual([]);
+      expect(timers).toEqual([]);
+      events.publish("engine.closing", {});
+      expect(hits).toEqual([]);
+      expect(pm.shouldEnable("child")).toBe(true);
+      expect(pm.shouldEnable("base")).toBe(false);
+      expect(pm.shouldEnable("default-off")).toBe(false);
+      expect(pm.shouldEnable("default-omitted")).toBe(false);
+      expect(readFileSync(file)).toEqual(original);
+
+      await pm.enableAll();
+      expect(await pm.enable("child")).toBe("failed");
+      expect(applied).toEqual([]);
+      expect(pm.isEnabled("child")).toBe(false);
+      expect(pm.error("child")).toContain("base");
+      expect(pm.isEnabled("orphan")).toBe(false);
+      expect(pm.error("orphan")).toMatch(/缺少.*missing/);
+      expect(pm.state("base")).toBe("disabled");
+      expect(registry.list()).toEqual([]);
+      expect(timers).toEqual([]);
+      expect(readFileSync(file)).toEqual(original);
+
+      await preferences.update(new Map([["base", true]]));
+      const updated = readFileSync(file);
+      await Promise.all([pm.enableAll(), pm.enableAll()]);
+      await pm.enableAll();
+      expect(applied).toEqual(["base", "child"]);
+      expect(timers).toEqual(["base", "child"]);
+      events.publish("engine.closing", {});
+      expect(hits).toEqual(["base", "child"]);
+      expect(registry.get("base.ping")).toBeDefined();
+      expect(registry.get("child.ping")).toBeDefined();
+      expect(pm.error("child")).toBeUndefined();
+      expect(readFileSync(file)).toEqual(updated);
+    } finally {
+      await pm.disposeAll();
+      await vault.close();
+    }
+  });
+
   test("启用/停用：能力、事件监听、定时器随作用域释放", async () => {
     const { registry, pm, root } = setup();
     let ticks = 0;
@@ -75,11 +166,13 @@ describe("PluginManager", () => {
     const { registry, pm } = setup();
     pm.register({ manifest: manifest("base"), apply: (_c, api) => api.defineCapability(cap("base.x", "base")) });
     pm.register({ manifest: manifest("top", ["base"]), apply: (_c, api) => api.defineCapability(cap("top.x", "top")) });
-    expect(await pm.enable("top")).toBe("active");
+    await pm.enableAll();
+    expect(pm.state("top")).toBe("active");
     expect(pm.state("base")).toBe("active");
     expect(await pm.disable("base")).toEqual(["top", "base"]);
     expect(registry.list()).toHaveLength(0);
-    expect(await pm.enable("top")).toBe("active");
+    await pm.enableAll();
+    expect(pm.state("top")).toBe("active");
   });
 
   test("依赖缺失或依赖失败 → 不启用并说明", async () => {
@@ -94,8 +187,77 @@ describe("PluginManager", () => {
       },
     });
     pm.register({ manifest: manifest("child", ["dead"]), apply: () => undefined });
+    expect(await pm.enable("dead")).toBe("failed");
     expect(await pm.enable("child")).toBe("failed");
     expect(pm.error("child")).toContain("dead");
+  });
+
+  test("父插件等待同批显式启动的依赖，单独启用父插件不会启动依赖", async () => {
+    const { pm } = setup();
+    const applied: string[] = [];
+    pm.register({ manifest: manifest("child", ["base"]), apply: () => void applied.push("child") });
+    pm.register({ manifest: manifest("base"), apply: () => void applied.push("base") });
+    try {
+      expect(await pm.enable("child")).toBe("failed");
+      expect(applied).toEqual([]);
+      expect(await Promise.all([pm.enable("child"), pm.enable("base")])).toEqual(["active", "active"]);
+      expect(applied).toEqual(["base", "child"]);
+    } finally {
+      await pm.disposeAll();
+    }
+  });
+
+  test("自动协调等待按需硬依赖，独立启动后才能推进父插件", async () => {
+    const { pm } = setup();
+    const applied: string[] = [];
+    pm.register({ manifest: manifest("child", ["ondemand"]), apply: () => void applied.push("child") });
+    pm.register({ manifest: { ...manifest("ondemand"), activation: "on-demand" }, apply: () => void applied.push("ondemand") });
+    try {
+      await pm.enableAll();
+      expect(applied).toEqual([]);
+      expect(pm.error("child")).toContain("ondemand");
+      await pm.enable("ondemand");
+      await pm.enableAll();
+      expect(applied).toEqual(["ondemand", "child"]);
+    } finally {
+      await pm.disposeAll();
+    }
+  });
+
+  test("父插件初始化中硬依赖停用时回滚父插件作用域", async () => {
+    const { pm, registry } = setup();
+    let enter!: () => void;
+    let finish!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      enter = resolve;
+    });
+    const release = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    pm.register({ manifest: manifest("base"), apply: () => undefined });
+    pm.register({
+      manifest: manifest("child", ["base"]),
+      apply: async (_, api) => {
+        api.defineCapability(cap("child.ping", "child"));
+        enter();
+        await release;
+      },
+    });
+    await pm.enable("base");
+    const activating = pm.enable("child");
+    try {
+      await entered;
+      expect(await pm.disable("base")).toEqual(["base"]);
+      finish();
+      expect(await activating).toBe("failed");
+      expect(pm.error("child")).toContain("base");
+      expect(pm.isEnabled("child")).toBe(false);
+      expect(registry.get("child.ping")).toBeUndefined();
+    } finally {
+      finish();
+      await activating;
+      await pm.disposeAll();
+    }
   });
 
   test("循环依赖在注册时被拒绝", () => {
@@ -303,7 +465,7 @@ describe("PluginManager", () => {
         seen = api.service("svc");
       },
     });
-    await pm.enable("cons");
+    await pm.enableAll();
     expect(seen).toEqual({ hello: 1 });
     await pm.disable("prov");
     let after: unknown = "unset";

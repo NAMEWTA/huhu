@@ -78,6 +78,7 @@ async function setup(entry: Entry) {
   ] as const) {
     plugins.register({ manifest: PluginManifestSchema.parse({ id, title: id, description: "", version: "1.0.0", origin: "builtin", dependsOn }), apply: () => undefined });
   }
+  await plugins.enable("base");
   await plugins.enable("dependent");
   const index = new VaultIndex(root);
   await index.build();

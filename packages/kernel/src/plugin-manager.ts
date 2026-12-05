@@ -1,4 +1,4 @@
-import { findDependencyCycle, HuhuError, type PluginManifest } from "@huhu/contracts";
+import { findDependencyCycle, HuhuError, type PluginManifest, type PluginReasonCode } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
 import type { EventBus, HuhuApi, PluginFacade } from "./context.js";
 
@@ -19,6 +19,16 @@ interface Runtime {
   error?: string;
   dispose?: () => Promise<void>;
   cleanupError?: HuhuError;
+}
+
+interface DependencyBlock {
+  reasonCode: Extract<PluginReasonCode, "missing-dependency" | "dependency-disabled">;
+  missingOrDisabledDeps: string[];
+}
+
+function dependencyError(block: DependencyBlock): string {
+  const ids = block.missingOrDisabledDeps.join("、");
+  return block.reasonCode === "missing-dependency" ? `缺少必要依赖插件（未满足：${ids}）` : `依赖插件未能启用：${ids}`;
 }
 
 /** 按 dependsOn 拓扑启停插件；停用先拒绝新调用，再释放作用域。 */
@@ -81,30 +91,45 @@ export class PluginManager {
     return [...this.plugins.values()].map((p) => ({ id: p.entry.manifest.id, state: p.state, manifest: p.entry.manifest, ...(p.error ? { error: p.error } : {}) }));
   }
 
-  /** 启用插件及其硬依赖。依赖缺失或未能启用则该插件不启用并写明原因。 */
+  /** 启用单个插件，要求其硬依赖已经运行。 */
   enable(id: string): Promise<PluginState> {
     if (this.unregistering.has(id)) return Promise.resolve("disabled");
     const running = this.enabling.get(id);
     if (running) return running;
-    const p = this.doEnable(id).finally(() => this.enabling.delete(id));
+    // Capture the preceding stop. A later stop waits for this enable to settle.
+    const disabling = this.disabling.get(id);
+    const p = Promise.resolve()
+      .then(() => this.doEnable(id, disabling))
+      .finally(() => this.enabling.delete(id));
     this.enabling.set(id, p);
     return p;
   }
 
-  private async doEnable(id: string): Promise<PluginState> {
+  private dependencyBlock(manifest: PluginManifest): DependencyBlock | undefined {
+    let missing = false;
+    const unavailable = new Set<string>();
+    for (const dep of manifest.dependsOn) {
+      if (!this.plugins.has(dep)) missing = true;
+      else if (this.isEnabled(dep) && !this.disabling.has(dep) && this.shouldEnable(dep)) continue;
+      unavailable.add(dep);
+    }
+    if (unavailable.size) return { reasonCode: missing ? "missing-dependency" : "dependency-disabled", missingOrDisabledDeps: [...unavailable] };
+  }
+
+  private async doEnable(id: string, disabling: Promise<string[]> | undefined): Promise<PluginState> {
     const rt = this.plugins.get(id);
     if (!rt) throw new Error(`未知插件：${id}`);
-    const disabling = this.disabling.get(id);
     if (disabling) await disabling;
     if (rt.state === "active") return "active";
     if (rt.cleanupError) {
       await this.confirmStopped(rt);
       if (rt.cleanupError) return "disabled";
     }
-    for (const dep of rt.entry.manifest.dependsOn) {
-      if (!this.plugins.has(dep)) return this.fail(rt, `缺少依赖插件：${dep}`);
-      if ((await this.enable(dep)) !== "active") return this.fail(rt, `依赖插件 ${dep} 未能启用`);
-    }
+    // Independently requested enables can already be in flight in the same batch.
+    const pending = rt.entry.manifest.dependsOn.map((dep) => this.enabling.get(dep)).filter((enable) => enable !== undefined);
+    if (pending.length) await Promise.allSettled(pending);
+    const block = this.dependencyBlock(rt.entry.manifest);
+    if (block) return this.fail(rt, dependencyError(block));
     let applyError: unknown;
     const ctx = this.root;
     const fiber = ctx.plugin({
@@ -122,6 +147,11 @@ export class PluginManager {
     const dispose = () => fiber.dispose();
     try {
       await fiber.await?.();
+      if (!applyError) {
+        // A dependency can stop while the plugin's async apply is running.
+        const lostDependency = this.dependencyBlock(rt.entry.manifest);
+        if (lostDependency) applyError = new Error(dependencyError(lostDependency));
+      }
     } catch (e) {
       applyError ??= e;
     }
@@ -217,12 +247,29 @@ export class PluginManager {
   onInstallConfirmed?: (id: string) => void;
   onUnregister?: (id: string) => void;
 
-  /** 返回 false 的插件在 enableAll 时保持停用（用户偏好）。 */
+  /** 当前启动选择，同时约束硬依赖的使用。 */
   shouldEnable: (id: string) => boolean = () => true;
+
+  private dependencyOrder(): string[] {
+    const visited = new Set<string>();
+    const order: string[] = [];
+    const visit = (id: string) => {
+      const rt = this.plugins.get(id);
+      if (!rt || visited.has(id)) return;
+      visited.add(id);
+      for (const dep of rt.entry.manifest.dependsOn) visit(dep);
+      order.push(id);
+    };
+    for (const id of this.plugins.keys()) visit(id);
+    return order;
+  }
 
   /** 按依赖顺序启用全部 activation=vault-open 的插件。 */
   async enableAll(): Promise<void> {
-    for (const [id, rt] of this.plugins) if (rt.entry.manifest.activation === "vault-open" && this.shouldEnable(id)) await this.enable(id);
+    for (const id of this.dependencyOrder()) {
+      const rt = this.plugins.get(id);
+      if (rt?.entry.manifest.activation === "vault-open" && this.shouldEnable(id)) await this.enable(id);
+    }
   }
 
   async disposeAll(): Promise<void> {
