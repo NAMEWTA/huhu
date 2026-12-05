@@ -8,6 +8,7 @@ import { PluginManifestSchema } from "@huhu/contracts";
 import { OperationLog, SemanticRepository, SystemDeletion, Vault, VaultIndex } from "@huhu/vault";
 import { Hono } from "hono";
 import { expect, onTestFinished, test } from "vitest";
+import { z } from "zod";
 import notesManifest from "../../../plugins/notes/huhu-plugin.json";
 import * as notes from "../../../plugins/notes/src/engine/index.js";
 import {
@@ -172,13 +173,11 @@ async function fixture(sessionTtl = 30 * 60_000) {
       headers: { origin, "content-type": "application/json", ...(authenticated && { cookie }) },
       body: JSON.stringify({ requestId: randomUUID(), capability, input }),
     });
-  const saved = await (await call("notes.read", { path: documentPath })).json();
-  expect(saved).toMatchObject({ ok: true, data: { path: documentPath, text: document } });
-  const input = { path: documentPath, expectedVersion: saved.data.version as string, resources: [scriptPath, imagePath] };
+  const saved = z.object({ ok: z.literal(true), data: z.object({ path: z.literal(documentPath), text: z.literal(document), version: z.string() }) }).parse(await (await call("notes.read", { path: documentPath })).json());
+  const input = { path: documentPath, expectedVersion: saved.data.version, resources: [scriptPath, imagePath] };
   const grant = async () => {
     const result = await (await call("notes.preview.grant", input)).json();
-    expect(result).toMatchObject({ ok: true, data: { url: /^\/preview\/[0-9a-f]{32}\//, expiresAt: expect.any(String) } });
-    return result.data as { url: string; expiresAt: string };
+    return z.object({ ok: z.literal(true), data: z.object({ url: z.string().regex(/^\/preview\/[0-9a-f]{32}\//), expiresAt: z.iso.datetime() }) }).parse(result).data;
   };
   return {
     origin,
