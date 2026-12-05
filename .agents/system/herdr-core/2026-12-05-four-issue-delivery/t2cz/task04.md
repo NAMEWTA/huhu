@@ -1,0 +1,5 @@
+# #21 04 公开 Host 配置与实际监听生命周期
+
+本机 t2cz，Lead t2cw，主检出 /home/wta/projects/huhu，共享根 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery。依据 [#21 04](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/04-public-host-routing.md)、设计 D04/D11，以及 `82cea674dcd6610289c0244a36ea12d57cb128f9` 的 PublicHostConfigSchema。实现可独立准备的 PublicHostConfigService。核实当前 WebListener、WebShareService 与 Vault 物理根/实例、runtimeDir 的真实接口，复用既有监听和错误处理。
+
+唯一写者对当前机器的 public-host.json 版本、Vault 及物理根绑定、权限、原子保存、实际监听状态负责。串行重配与关闭，区分 requested 配置和实际运行，覆盖真实 ephemeral 端口、冲突/资源缺失、只读、重开、换物理目录、失败清理和 required/optional 启动语义。测试从真实本地监听入口看状态，请求处理可注入本票现有服务边界。实现位于 packages/kernel/src/server 的独立公开 Host 配置模块及对应定向测试；若集成需要修改现有 WebListener，请保全现有入口的已测行为。提供下一票的导入位置。t2cy 独占 http-app、MCP handler/registries，Kernel 包根导出统一由 Lead 补入，避免共享写冲突。boot、GatewayTokens、公开 HTTP 路由和新界面交后续实际接线。只用 runs/unit-one 单文件串行验证，不操作 Git、不另开会话。报告 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report04.md，完成后告知 t2cw。

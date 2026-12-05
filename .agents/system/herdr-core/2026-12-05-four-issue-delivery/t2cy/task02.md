@@ -1,0 +1,5 @@
+# #24 01 与 #21 01 的主体契约联验修正
+
+本地 t2cy，Lead t2cw。共享根 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery，工作目录 /home/wta/projects/huhu。接续 [首次回执](report01.md)，参见 [#24 01](../../../../dev/changes/2026-12-05-issue-24-automations-refactor/tasks/01-contracts-policy-engine.md)、[#24 04 主体接线](../../../../dev/changes/2026-12-05-issue-24-automations-refactor/tasks/04-tasks-chain.md) 与已合入的 [#21 01](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/01-shared-principal-and-contracts.md)。
+
+Lead 发现实际输入输出冲突。#21 stablePrincipal("plugin:tasks", "task-dispatch") 返回 ["plugin:tasks", "task-dispatch"]。当前 #24 PlanPrincipalSchema 只收独立的 "plugin"，且 canRead 将 subject 当作插件 ID。04 规定直接使用 [vaultInstance, ...stablePrincipal(caller, subject)]，当前 schema 会拒绝有效的真实调用者。请修复 #24 的 DTO、验证策略及样本，按认证 caller 的插件段限制来源，原 subject 原样保留。关联现有 #21 实物样本证明 Web 与全部非 Web 分支可直接作为 #24 的持久归属，各插件自有来源及内部 scheduler 仍按规格处理。检查 ID 的长度边界可容纳实际 MCP 表达，不丢真实 subject，也不复制 stablePrincipal 的归一化逻辑。只改本票文件。定向验证按上一票串行入口，报告命令、路径、实际结果到 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cy/report02.md，回告 t2cw。不得创建 worktree、提交或再派发。

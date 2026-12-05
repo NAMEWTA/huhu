@@ -16,9 +16,11 @@
 
 ## 验收
 
-- [ ] 输入相同 Tasks 来源的两种计划，输出正确管理类型与操作。默认扫描准许频率 15/30/60，提醒准许改时刻，二者固定字段均给出理由。
-- [ ] 同一请求包含合法频率与非法 owner、未知嵌套键或非法对象时，整包无有效写集，逐字段返回 `fixed / unknown / invalid / out-of-range / not-owned / forbidden` 中适用原因。
-- [ ] 外部不可执行、仅可读、只读 Vault、插件停用时返回相应操作集合。带敏感信息的固定字段只导出安全引用/摘要。恢复默认只适用于允许覆盖的内置字段。
-- [ ] 这组契约可表达文本/枚举/对象引用的虚拟第三种动作。增加声明时无需增加动作名分支。
+- [x] 输入相同 Tasks 来源的两种计划，输出正确管理类型与操作。默认扫描准许频率 15/30/60，提醒准许改时刻，二者固定字段均给出理由。
+- [x] 同一请求包含合法频率与非法 owner、未知嵌套键或非法对象时，整包无有效写集，逐字段返回 `fixed / unknown / invalid / out-of-range / not-owned / forbidden` 中适用原因。
+- [x] 外部不可执行、仅可读、只读 Vault、插件停用时返回相应操作集合。带敏感信息的固定字段只导出安全引用/摘要。恢复默认只适用于允许覆盖的内置字段。
+- [x] 这组契约可表达文本/枚举/对象引用的虚拟第三种动作。增加声明时无需增加动作名分支。
 
 **验证入口**　实施者在仓根分别运行单文件 `pnpm exec vitest run packages/contracts/test/automation-plan.test.ts`、`pnpm exec vitest run plugins/automations/test/plan-policy.test.ts`（后者拟新增），一次一个。真实跨入口写入在 02 验、端到端在 09 由 Lead 验。
+
+[本票实际提交与验收](../evidences/01-contracts-policy-engine.md)

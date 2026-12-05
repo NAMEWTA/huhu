@@ -1,0 +1,5 @@
+# #21 05 公开 origin 上的远程 CLI
+
+上游 [04](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/04-public-host-routing.md) 的公开分流和实际 Tool 请求端口已在 `eaf0812035f15d53d9c8a93cc43e7449b1ec7d6c` 提交，唯一配置 `dc37cbeef466f4cc698bc8cca5364c85d6434283`、共享 MCP `5126fdeb28e8ce237a5c763d76d46332766c4a57`。承接 [05](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/05-headless-cli-and-control.md) 的 C06 远程 CLI 分项。六处现有 --engine 调用按 D12 区分明确的本机回环隧道与公开 HTTP(S) 根 origin，公开端用 HUHU_ACCESS_KEY 和 redirect:error，凭据拒绝不可尝试本机令牌或外传。无 --engine 命令和实际回环隧道按票保有既定语义。核实真实 Commander 参数、CLI help、engine-client、SSH 的上传/下载/取消调用方与错误输出。在受控真实端口检查结果、原回执、权限拒绝和重定向，不打印 Key，不发真实外网。可用新公开 handler 的接点与现有能力处理器，不复制新的 HTTP 业务实现。当前尚无 boot 的公开启动，单列正式端到端验证。05 的前台 serve、控制 socket、Key 管理部分另等相关交接。
+
+写入范围为 apps/cli 的真实命令、帮助、受影响调用点和对应 CLI 定向单测。Kernel/Engine、发布配置和 UI 不在本次写入中。先核对 CLI 进程与现有成熟实现，再编码。只以 runs/unit-one 逐文件验证，不执行构建或 E2E；若需已编译 CLI，向 Lead 提供入口和条件。主检出共享根 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery，完成后提交 t2cz/report06.md 通知 t2cw。禁止操作 Git 或再派发。

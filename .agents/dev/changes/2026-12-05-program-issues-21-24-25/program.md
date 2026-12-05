@@ -16,8 +16,13 @@
 实施基线为 `1a02b18e6fd98f59c9db23369a3e3cb8bea6487c`。四个来源 Issue 的正文均与快照吻合，均为 OPEN、零评论。四份原型指纹和冻结 ZIP 已复算。已向用户合并征求 #21 P1、P2、#24、#25、#27 的确认及产品取舍。
 
 - #21 01 已在 `82cea674dcd6610289c0244a36ea12d57cb128f9` 交付共享主体、Host/Key 契约和 15 项路由。67 项定向用例通过。#24 04 的主体前置已满足。[单票证据](../2026-12-05-issue-21-web-h5-unified-host/evidences/01-shared-principal-and-contracts.md)
-- #27 01 已在 `d9a01b768d39900a8d3eec41c52163010830e805` 交付子树范围、直接相邻的图节点与根计数。44 项定向用例通过。#27 02 已接手树存储文件，#27 03 仍需 02 及界面确认。[单票证据](../2026-12-05-issue-27-task-tree-and-detail/evidences/01-subtree-scope.md)
-- #24 01 在实现计划与字段策略。#25 01 在实现 P01/P02，十一项内置默认矩阵与 P03 等待 K2。当前写者与回执见[实施协调记录](../../../system/herdr-core/2026-12-05-four-issue-delivery/topic.md)。
+- #27 01 已在 `d9a01b768d39900a8d3eec41c52163010830e805` 交付子树范围、直接相邻的图节点与根计数。44 项定向用例通过。02 已在 `f456ee71bc21b8bcca021e38ef51bfe02f85c272` 交付新树存储和色号，270 项定向用例与 Tasks 包类型检查通过。03 的界面仍待确认。#24 04 的 Tasks 引擎注册文件已交接。[范围](../2026-12-05-issue-27-task-tree-and-detail/evidences/01-subtree-scope.md) · [存储](../2026-12-05-issue-27-task-tree-and-detail/evidences/02-folder-color-allocation.md)
+- #25 01 的 P01/P02 和共享诊断已在 `8edc33d4631e62c8af10a0fdc22a87e04ee283a6` 交付。02 的 Vault 偏好存取已在 `ac85bc5e284d37a20415d223bd7d267600ae8435` 交付。两个分项分别通过 33、15 项定向用例。十一项内置默认值、P03 及用实际矩阵启动仍待 K2。[清单](../2026-12-05-issue-25-plugin-default-enabled/evidences/01-manifest-default-contract.md) · [偏好](../2026-12-05-issue-25-plugin-default-enabled/evidences/02-preferences-and-startup-reconcile.md)
+- #24 01 已在 `8bfa7eef0ac67682e8931f26eaa317787086f4cc` 交付动作/计划 DTO 和字段策略，用 #21 的八组实际主体查验计划归属。三个文件共 100 项通过，Automations 包类型检查通过。02 的作用域与动作登记已提交 `1be283079e0ccffa370c592e56f0314a7cde7d47`，56 项定向用例通过。D10 及 #25 的外部装配仍为计划存储和实际安装的前置。[登记及固定扩展](../2026-12-05-issue-24-automations-refactor/evidences/02-registry-builtin-plan-store.md)[单票证据](../2026-12-05-issue-24-automations-refactor/evidences/01-contracts-policy-engine.md)
+- #21 02 共享 Vite 配置与 #21 06 已有根密钥下的服务端凭据存取已分别提交。独立 Web 装配等待 #25 03，服务端初始化方式等待 D05。[构建配置](../2026-12-05-issue-21-web-h5-unified-host/evidences/02-standalone-web-assembly.md) · [凭据](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md)
+
+- #21 03 的 WebSessions 已在 `bd7d0f965febdcf9f85c05a4cf3a4edf4f8c05ae` 提交。04 的共享 MCP 处理器和公开监听配置分别在 `5126fdeb`、`dc37cbee` 提交。实际 Key 和公开协议路由继续实施，生产 boot 依次接 #25 和 #24。[会话](../2026-12-05-issue-21-web-h5-unified-host/evidences/03-access-keys-and-browser-sessions.md) · [公开监听](../2026-12-05-issue-21-web-h5-unified-host/evidences/04-public-host-routing.md)
+- Linux Electron 实际通过 #27 的分类配色、移动和 #21 的 PDF、离线 emoji 四个用例。Linux Chromium 实际 LAN 的 ID 和离线资源回归在 `94f193fb` 验证通过。独立新包和移动真机仍待验。
 
 打开[批次原型导航](prototypes.html)，先走 [#27 任务分类原型](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) 的父分类 A、T2 行与详情。下文的原型表可直接进入其余三个成员。可按具体页面和版本分别确认，确认结果回写各自的 `prototype-review.md`。
 
@@ -51,7 +56,7 @@
 | **#25 K2 / D02** | 11 个内置插件 `defaultEnabled` 矩阵 | `tasks`、`notes`、`automations` 为 `true`；其余 8 个（`homecli`、`inbox`、`ledger`、`mail`、`safe`、`ssh`、`versioning`、`mcp`）显式写 `false`。 | 改选更新 `#25 01` 清单/契约测试与 `#25 07` 夹具；若调整 `automations` 或 `mcp`，须同步核对 `#24` 全新 Vault 演示、`#21` CLI/MCP 实测及批次组合旅程前置。 |
 | **#24 D03** | SSH 监控面板内置实例粒度与工作台专注倒计时归类 | SSH 监控推荐每监控面板一条内置实例（由计划驱动，UI 租约仅 `wake`）；专注倒计时推荐继续公开为用户创建计划。 | 改选仅影响 `#24 06`、对应 UI 及 `AW4/AU16` 回归。 |
 | **#24 D10** | 计划权威存储位置（本地 SQLite vs Vault 实体） | 单一 `<vault.root>/.huhu/automations/automations.sqlite`（DELETE 日志，干净关库后只读直开原文件，数据包排除库及伴随文件。用户计划存于本机）。 | 若要求计划随 Git 同步，改为 Vault 实体 + SQLite 可重建索引，影响 `#24 02/03`。 |
-| **#21 D02** | Web 会话有效期与限流默认阈值 | 24 小时绝对有效期、每 Key 至多 16 会话、全实例 256 会话、同源 5 分钟 10 次与全局每分钟 120 次失败限流。 | 低影响参数调整，只改 `#21 03` 常量与对应单测。 |
+| **#21 D02** | Web 会话有效期与限流默认阈值 | 24 小时绝对有效期、每 Key 至多 16 会话、全实例 256 会话、同一来源地址 5 分钟 10 次与全局每分钟 120 次失败限流。 | 低影响参数调整，只改 `#21 03` 常量与对应单测。 |
 | **#21 D05** | Linux Headless 凭据根密钥初始化方式 | 显式 `huhu host init-credentials --state-dir <dir>`（`0600`），缺失时 `huhu serve` fail-closed 退出。 | 若改为“首次 `serve` 无已包裹条目时自动创建”，仅改 `#21 06` 启动分支与部署文档。 |
 | **#21 D07** | Web 端 Mail OAuth 回调适用条件 | 仅在 HTTPS `publicOrigin` + 部署方自备 Web OAuth 客户端时可用；HTTP LAN 下提示在桌面添加 OAuth 账户（IMAP 密码账户不受限）。 | 退路为本期 Web 不支持新建 OAuth 账户（仅保留桌面已添账户的 Web 收发），仅改 `#21 08`。 |
 | **#27 D4** | 任务详情的保存与离开 | 采用 Issue 建议的面板内保存和取消。带修改切任务、关闭或窄屏返回时提供保存、放弃、继续编辑。 | 体验以 [#27 原型](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) 待确认，影响 #27 05 和 #21 09 的 Tasks 返回接入。 |
