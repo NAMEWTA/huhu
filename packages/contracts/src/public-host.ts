@@ -95,6 +95,14 @@ export const WebBootstrapSchema = z.strictObject({
 });
 export type WebBootstrap = z.infer<typeof WebBootstrapSchema>;
 
+export type DesktopWorkbenchEndpoint = { baseUrl: string; vaultId: string; host: { kind: "desktop"; token: string } };
+export type BrowserWorkbenchEndpoint = {
+  baseUrl: string;
+  vaultId: string;
+  host: { kind: "browser"; sessionId: string; draftScopeId: string; generation: string };
+};
+export type WorkbenchEndpoint = DesktopWorkbenchEndpoint | BrowserWorkbenchEndpoint;
+
 /** 浏览器导航与服务端应用壳回退共用的模块登记。 */
 export const WEB_MODULE_ROUTES = [
   { module: "home", segment: "home" },
