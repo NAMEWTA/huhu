@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, fstatSync, linkSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, copyFileSync, existsSync, fstatSync, linkSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { LocalProtectionError, ModuleCredentials, type LocalCredentialProtection } from "@huhu/kernel";
 import { Vault } from "@huhu/vault";
@@ -8,13 +7,14 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { createModuleCredentialHost } from "../src/module-credential-host.js";
 import { ServerCredentialProtection } from "../src/server-credential-protection.js";
+import { serverCredentialFixture } from "./fixtures/server-credentials.js";
 
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
   return { ...fs, fstatSync: vi.fn(fs.fstatSync), linkSync: vi.fn(fs.linkSync) };
 });
 
-const roots: ReturnType<typeof mkdtempDisposableSync>[] = [];
+const roots: ReturnType<typeof serverCredentialFixture>["directory"][] = [];
 const unavailable = { name: "Error", reason: "unavailable", message: "unavailable" };
 
 afterEach(() => {
@@ -24,16 +24,9 @@ afterEach(() => {
 });
 
 function fixture() {
-  const directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-server-credentials-"));
-  roots.push(directory);
-  const state = path.join(directory.path, "state");
-  const vault = path.join(directory.path, "vault");
-  const rootFile = path.join(directory.path, "provided-root.key");
-  const protectedDirectory = path.join(state, "module-credentials", "protected");
-  mkdirSync(state, { mode: 0o700 });
-  mkdirSync(vault, { mode: 0o700 });
-  writeFileSync(rootFile, randomBytes(32), { flag: "wx", mode: 0o600 });
-  return { state, vault, rootFile, protectedDirectory, provider: () => new ServerCredentialProtection(state, rootFile) };
+  const opened = serverCredentialFixture();
+  roots.push(opened.directory);
+  return opened;
 }
 
 function entryPath(directory: string, keyId: string): string {

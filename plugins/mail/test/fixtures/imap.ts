@@ -28,8 +28,14 @@ export async function openImapFixture(
   const storeRequests: string[] = [];
   const sockets = new Set<Socket>();
   const idleSockets = new Set<Socket>();
-  const listed = Promise.withResolvers<void>();
-  const disconnected = Promise.withResolvers<void>();
+  let markListed!: () => void;
+  let markDisconnected!: () => void;
+  const listed = new Promise<void>((resolve) => {
+    markListed = resolve;
+  });
+  const disconnected = new Promise<void>((resolve) => {
+    markDisconnected = resolve;
+  });
   const server = createServer((socket) => {
     let selected = "INBOX";
     const uidOf = (message: FixtureImapMessage) => message.uid ?? 42;
@@ -58,7 +64,7 @@ export async function openImapFixture(
     socket.once("close", () => {
       idleSockets.delete(socket);
       sockets.delete(socket);
-      if (sockets.size === 0) disconnected.resolve();
+      if (sockets.size === 0) markDisconnected();
     });
     const capabilities = () => `IMAP4rev1 NAMESPACE${options.allowIdle ? " IDLE" : ""}${options.acceptOAuth ? " AUTH=XOAUTH2 SASL-IR" : ""}`;
     socket.write(`* OK [CAPABILITY ${capabilities()}] loopback fixture\r\n`);
@@ -94,7 +100,7 @@ export async function openImapFixture(
         case "LIST": {
           const request = line.slice(`${tag} ${verb} `.length);
           listRequests.push(request);
-          listed.resolve();
+          markListed();
           if (options.stallList) return;
           if (options.disconnectDuringList) return socket.destroy();
           if (options.rejectList) return socket.write(`${tag} NO listing unavailable\r\n`);
@@ -180,8 +186,8 @@ export async function openImapFixture(
     listRequests,
     fetchRequests,
     storeRequests,
-    listed: listed.promise,
-    disconnected: disconnected.promise,
+    listed,
+    disconnected,
     idleCount: () => idleSockets.size,
     announceExists(count: number) {
       for (const socket of idleSockets) socket.write(`* ${count} EXISTS\r\n`);
