@@ -5,6 +5,7 @@ import { ArrowUpDown, SquareCheck } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { indexDependencies } from "../shared/dependency-index.js";
 import type { TaskDraft } from "../shared/draft.js";
+import { taskFolderScope } from "../shared/folders.js";
 import { topologicalFolderTasks } from "../shared/task-graph.js";
 import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
 import { COLUMN_WIDTHS, MID_SIDEBAR, resolveColumns, tierOf, useColumnWidths, useElementWidth } from "./columns.js";
@@ -24,7 +25,7 @@ import { TaskQuickAdd, useTaskQuickDrafts } from "./TaskQuickAdd.js";
 import { isOpenSelect } from "./task-keys.js";
 import type { RowContext } from "./TaskRows.js";
 import { AutomationsLink, TasksNav, type PageKey } from "./TasksNav.js";
-import { completedDays, folderTasks, isFiltered, NO_FILTER, nextCount, nextSections, searchTasks } from "./task-lists.js";
+import { batchTaskSelection, completedDays, folderTasks, isFiltered, NO_FILTER, nextCount, nextSections, searchTasks } from "./task-lists.js";
 import { BatchHeader, BatchToolbar, canOrganize, TaskDeletionRecovery, TaskOrganizationDialog, type OrganizationOutcome, type TaskDeleteReceipt, type TaskOperation } from "./TaskOrganization.js";
 import { useTaskOrdering } from "./useTaskOrdering.js";
 import { TASK_STATUS_FEEDBACK, useTaskStatusChanges } from "./useTaskStatusChanges.js";
@@ -329,18 +330,25 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const folderRows = useMemo(() => folderTasks(folderGraph ? listTasks : EMPTY_TASKS, folderId), [listTasks, folderGraph, folderId]);
   const folderOpen = useMemo(() => (index ? keepRowPosition(topologicalFolderTasks(index, folderRows.open), retained) : folderRows.open), [index, folderRows, retained]);
   const folderKey = folderId ?? "root";
-  const selectable = picks !== null && writable && !searching && !error && !isLoading;
-  const visible = selectable
-    ? (page === "completed"
-        ? dayGroups.flatMap(({ day: completed, tasks: rows }) => (folds.isCollapsed(`done-${completed}`) ? [] : rows))
-        : [...(folds.isCollapsed(`active-${folderKey}`) ? [] : folderOpen), ...(folds.isCollapsed(`ended-${folderKey}`, true) ? [] : folderRows.done)]
-      ).filter((task) => canOrganize(task) && !pending.has(task.id) && !previewOf(task))
-    : [];
-  const picked = visible.filter((task) => picks?.has(task.id));
+  const selectable = picks !== null && writable && !searching && !error && !isLoading && (page === "completed" || (folderGraph && folderView === "list" && Boolean(tree)));
+  const { visible, picked } = selectable
+    ? batchTaskSelection(
+        page === "completed"
+          ? dayGroups.flatMap(({ day: completed, tasks: rows }) => (folds.isCollapsed(`done-${completed}`) ? [] : rows))
+          : [...(folds.isCollapsed(`active-${folderKey}`) ? [] : folderOpen), ...(folds.isCollapsed(`ended-${folderKey}`, true) ? [] : folderRows.done)],
+        page === "folder" ? taskFolderScope(folders, folderId, tasks).folderIds : undefined,
+        picks,
+        (task) => taskById.has(task.id) && canOrganize(task) && !pending.has(task.id) && !previewOf(task),
+      )
+    : { visible: [], picked: [] };
+  const selectedIds = new Set(picked.map(({ id }) => id));
+  // A folded group or refreshed classification can make a previously checked task ineligible.
+  if (selectable && selectedIds.size !== picks.size) setPicks(selectedIds);
   const selection = selectable
     ? {
-        selected: new Set(picked.map(({ id }) => id)),
+        selected: selectedIds,
         toggle(task: TaskDto) {
+          if (!visible.some(({ id }) => id === task.id)) return;
           setPicks((current) => {
             if (!current) return null;
             const next = new Set(current);

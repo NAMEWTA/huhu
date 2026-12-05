@@ -104,6 +104,17 @@ export function folderTasksInScope(index: DependencyIndex<TaskDto>, folderIds: R
   return splitFolderTasks(topologicalFolderTasks(index, members));
 }
 
+/** Preserve rendered order for batch commands, including commands with just one checked task. */
+export function batchTaskSelection(rendered: readonly TaskDto[], folderIds: ReadonlySet<string | null> | undefined, checked: ReadonlySet<string>, canPick: (task: TaskDto) => boolean) {
+  const visible = new Map<string, TaskDto>();
+  for (const task of rendered) {
+    if (folderIds && !folderIds.has(task.folderId)) continue;
+    if (canPick(task) && !visible.has(task.id)) visible.set(task.id, task);
+  }
+  const rows = [...visible.values()];
+  return { visible: rows, picked: rows.filter(({ id }) => checked.has(id)) };
+}
+
 export interface FolderNode {
   folder: Folder;
   children: FolderNode[];

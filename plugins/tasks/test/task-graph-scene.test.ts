@@ -6,7 +6,7 @@ import { TaskFolderSnapshot } from "../src/engine/folders.js";
 import { indexDependencies } from "../src/shared/dependency-index.js";
 import { taskFolderScope } from "../src/shared/folders.js";
 import { lineage, nodeSize, sceneOf, widest } from "../src/ui/graph-scene.js";
-import { folderTasksInScope } from "../src/ui/task-lists.js";
+import { batchTaskSelection, folderTasksInScope } from "../src/ui/task-lists.js";
 import { makeTask } from "./ui-task-fixture.js";
 
 const tasks = [
@@ -82,6 +82,28 @@ test("跨分类前置排在后续之前，图只补直接外部邻居", () => {
     ["T2", "T1"],
     ["T5", "T4"],
   ]);
+});
+
+test("批选只保留范围内、已渲染且当前可操作的勾选项", () => {
+  const sampleIndex = indexDependencies(sample);
+  const folders = sampleTree.list([]).folders;
+  const scope = taskFolderScope(folders, "A", sample).folderIds;
+  const scene = sceneOf(sampleIndex, scope, false);
+  const checked = new Set(["T2", "T3", "T4", "T5"]);
+  const canPick = ({ id }: { id: string }) => id !== "T4";
+  const parent = batchTaskSelection([...scene.tasks, t2], scope, checked, canPick);
+  expect(parent.visible.map(({ id }) => id)).toEqual(["T2", "T1"]);
+  expect(parent.picked).toEqual([t2]);
+
+  const parentPicks = new Set(parent.picked.map(({ id }) => id));
+  const childScope = taskFolderScope(folders, "a1", sample).folderIds;
+  const child = folderTasksInScope(sampleIndex, childScope);
+  expect(batchTaskSelection([...child.open, ...child.done], childScope, parentPicks, canPick).picked).toEqual([t2]);
+
+  const otherScope = taskFolderScope(folders, "B", sample).folderIds;
+  const other = batchTaskSelection(scene.tasks, otherScope, parentPicks, canPick);
+  expect(other.visible.map(({ id }) => id)).toEqual(["T5"]);
+  expect(other.picked).toEqual([]);
 });
 
 test("根纳入分类不可用的任务且只计一次，直属根和其他分类的计数各自独立", () => {

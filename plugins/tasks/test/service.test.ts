@@ -716,6 +716,28 @@ describe("TasksService（schema 3）", () => {
     expect(repo.operations.list("tasks-mutation-")).toMatchObject([{ kind: "tasks-batch-reorder", state: "committed" }]);
   });
 
+  test("跨分类重排拒绝且原件字节不变，单项批更新只写所选任务", async () => {
+    const { svc, repo, root } = setup();
+    const { folder: a } = await svc.folders.create({ parentId: null, name: "A" });
+    const { folder: child } = await svc.folders.create({ parentId: a.id, name: "a1" });
+    const t1 = await svc.create(w({ title: "直属 A", folderId: a.id }), desktop);
+    const t2 = await svc.create(w({ title: "直属 a1", folderId: child.id }), desktop);
+    const sibling = await svc.create(w({ title: "A 内另一项", folderId: a.id }), desktop);
+    const inputs = [t1, t2].map(({ id, version }) => ({ id, expectedVersion: version }));
+    const originals = [t1, t2, sibling].map((task) => {
+      const file = path.join(root, task.path);
+      return { id: task.id, file, bytes: readFileSync(file) };
+    });
+
+    await expect(svc.batch.reorder({ folderId: a.id, tasks: inputs, movedId: t2.id })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    for (const { file, bytes } of originals) expect(readFileSync(file)).toEqual(bytes);
+    expect(repo.operations.list("tasks-mutation-")).toEqual([]);
+
+    await expect(svc.batch.setStatus({ tasks: inputs.filter(({ id }) => id === t2.id), status: "completed" })).resolves.toMatchObject({ changedIds: [t2.id] });
+    expect(svc.read(t2.id)).toMatchObject({ status: "completed", folderId: child.id });
+    for (const { file, bytes } of originals.filter(({ id }) => id !== t2.id)) expect(readFileSync(file)).toEqual(bytes);
+  });
+
   test("排序提交过程中邻项发生外部变化时回滚全部本次改动", async () => {
     const { svc, repo, root } = setup();
     const a = await svc.create(w({ title: "甲", order: 5 }), desktop);

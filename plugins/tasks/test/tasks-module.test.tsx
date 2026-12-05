@@ -817,6 +817,30 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
   expect(get("task-delete-receipt").textContent).toContain("已移入回收站");
 });
 
+test("分类批选剔除折叠后失去资格的勾选，只提交仍勾选的一项", async () => {
+  organizeFolders([folderFixture("a"), folderFixture("a1", { parentId: "a" }), folderFixture("b")]);
+  const t2 = makeTask("t2", { folderId: "a1", version: "t2-version" });
+  const done = makeTask("done", { folderId: "a1", status: "completed", readiness: "completed", completedAt: "2026-12-01T23:00:00Z" });
+  fixture.tasks = [makeTask("t1", { folderId: "a" }), t2, makeTask("unchecked", { folderId: "a1" }), done, makeTask("outside", { folderId: "b" })];
+  fixture.engine.call.mockResolvedValueOnce({ changedIds: [t2.id] });
+
+  render();
+  await openFolder("a1");
+  const foldCompleted = () => click(group("ended-a1").querySelector("button")!);
+  await foldCompleted();
+  await openMenu("批量选择");
+  await click(row(t2.id).querySelector<HTMLInputElement>('input[type="checkbox"]')!);
+  await click(row(done.id).querySelector<HTMLInputElement>('input[type="checkbox"]')!);
+  expect(pickedIds()).toEqual([t2.id, done.id]);
+  await foldCompleted();
+  await foldCompleted();
+  expect(pickedIds()).toEqual([t2.id]);
+
+  await click(button("完成", element('[aria-label="批量操作"]')));
+  await click(button("确认", get("task-status-dialog")));
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.batch.setStatus", { tasks: [{ id: t2.id, expectedVersion: t2.version }], status: "completed" }, { write: true, intentKey: "intent" });
+});
+
 const sortable = (id: string) => element(`[data-sortable-id="${id}"]`);
 const handle = (id: string) => sortable(id).querySelector<HTMLButtonElement>("[data-sortable-handle]")!;
 const pointer = async (type: string, id: string, y: number, pointerType = "mouse") => {
