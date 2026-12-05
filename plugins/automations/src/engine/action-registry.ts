@@ -1,4 +1,14 @@
-import { ActionDefinitionSchema, AutomationObjectRefSchema, BuiltinPlanDefinitionSchema, errors, type ActionDefinition, type AutomationActionHandlers, type BuiltinPlanDefinition } from "@huhu/contracts";
+import {
+  ActionDefinitionSchema,
+  AutomationObjectRefSchema,
+  BuiltinPlanDefinitionSchema,
+  errors,
+  type ActionDefinition,
+  type AutomationActionHandlers,
+  type AutomationObjectRef,
+  type BuiltinPlanDefinition,
+  type PlanRef,
+} from "@huhu/contracts";
 import type { HuhuApi, ScopedServiceBinding } from "@huhu/kernel";
 import { actionRegistrationProblems, builtinRegistrationProblems, type VerifyPlanObject } from "./policy.js";
 
@@ -9,17 +19,24 @@ export interface AutomationRegistration {
   registerBuiltin(definition: BuiltinPlanDefinition): () => void;
 }
 
+interface BuiltinPlanLifecycle {
+  ensureBuiltin(definitionId: string, object: AutomationObjectRef): Promise<PlanRef>;
+  retireBuiltin(definitionId: string, object: AutomationObjectRef): PlanRef | null;
+}
+
+export type AutomationPlanHost = AutomationRegistration & BuiltinPlanLifecycle;
+
 export interface RegisteredAutomationAction {
   readonly definition: ActionDefinition;
   readonly pluginId: string;
   readonly signal: AbortSignal;
   readonly handlers: AutomationActionHandlers;
   readonly verifyObject: VerifyPlanObject;
+  assertCurrent(): void;
 }
 
 interface ActionEntry extends RegisteredAutomationAction {
   readonly binding: ScopedServiceBinding;
-  assertCurrent(): void;
 }
 
 interface BuiltinEntry {
@@ -34,12 +51,13 @@ export class ActionRegistry {
 
   constructor(private readonly vaultId: string) {}
 
-  provide(api: HuhuApi): () => void | Promise<void> {
+  provide(api: HuhuApi, lifecycle?: (binding: ScopedServiceBinding) => BuiltinPlanLifecycle): () => void | Promise<void> {
     return api.provideScoped<AutomationRegistration>(AUTOMATIONS_HOST_SERVICE, (binding) => {
       this.assertRegistration(binding);
       return {
         registerAction: (definition, handlers) => this.registerAction(binding, definition, handlers),
         registerBuiltin: (definition) => this.registerBuiltin(binding, definition),
+        ...lifecycle?.(binding),
       };
     });
   }
@@ -47,8 +65,8 @@ export class ActionRegistry {
   getAction(id: string): RegisteredAutomationAction | undefined {
     const entry = this.actions.get(id);
     if (!entry || !this.isCurrent(entry)) return undefined;
-    const { definition, pluginId, signal, handlers, verifyObject } = entry;
-    return { definition: structuredClone(definition), pluginId, signal, handlers: { ...handlers }, verifyObject };
+    const { definition, pluginId, signal, handlers, verifyObject, assertCurrent } = entry;
+    return { definition: structuredClone(definition), pluginId, signal, handlers: { ...handlers }, verifyObject, assertCurrent };
   }
 
   listActions(): RegisteredAutomationAction[] {
@@ -58,6 +76,25 @@ export class ActionRegistry {
   getBuiltin(id: string): BuiltinPlanDefinition | undefined {
     const entry = this.builtins.get(id);
     return entry && this.isCurrent(entry.action) ? structuredClone(entry.definition) : undefined;
+  }
+
+  listBuiltinVersions(): Array<readonly [string, string]> {
+    return [...this.builtins.values()].filter(({ action }) => this.isCurrent(action)).map(({ definition }) => [definition.definitionId, definition.version]);
+  }
+
+  builtinFor(binding: ScopedServiceBinding, id: string) {
+    this.assertRegistration(binding);
+    const entry = this.builtins.get(id);
+    if (binding.consumer.origin !== "builtin" || entry?.action.binding.consumer !== binding.consumer || entry.action.binding.provider !== binding.provider) {
+      throw errors.permissionDenied(id);
+    }
+    const assertCurrent = () => {
+      this.assertRegistration(binding);
+      if (this.builtins.get(id) !== entry) throw errors.permissionDenied(id);
+      entry.action.assertCurrent();
+    };
+    assertCurrent();
+    return { definition: structuredClone(entry.definition), action: this.getAction(entry.definition.actionId)!, assertCurrent };
   }
 
   private isCurrent(entry: ActionEntry): boolean {

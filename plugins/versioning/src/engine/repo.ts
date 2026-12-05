@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/ui/git-history";
 import { errors } from "@huhu/contracts";
-import { CREATION_STAGE_PREFIX, directoryInstance, normalizeRelPath, protectedKindOf, resolveInVault } from "@huhu/vault";
+import { AUTOMATION_DATABASE_FILES, CREATION_STAGE_PREFIX, directoryInstance, isAutomationDatabasePath, normalizeRelPath, protectedKindOf, resolveInVault } from "@huhu/vault";
 import { GitRunner } from "./git.js";
 
 export interface GitFileStatus {
@@ -45,7 +45,8 @@ export function assertToolPath(root: string, value: string): string {
   return rel;
 }
 
-export const DEFAULT_GITIGNORE = [".huhu/runtime/", ".huhu/cache/", ".huhu/ui/", ".huhu/history/", ".huhu/diagnostics/", ""].join("\n");
+export const DEFAULT_GITIGNORE = [".huhu/runtime/", ".huhu/cache/", ".huhu/ui/", ".huhu/history/", ".huhu/diagnostics/", ...AUTOMATION_DATABASE_FILES.map((file) => `/${file}`), ""].join("\n");
+const localDatabaseExclusions = AUTOMATION_DATABASE_FILES.map((file) => `:(top,literal,icase,exclude)${file}`);
 const toolReadOptions = { env: { GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_COUNT: undefined, GIT_CONFIG_PARAMETERS: undefined } };
 
 /** Vault 根目录下用户自己的 Git 仓库（与文件历史的 shadow 仓库无关）。 */
@@ -168,8 +169,12 @@ export class VaultGit {
 
   async stage(paths: string[]): Promise<void> {
     this.assertRepo();
-    if (paths.length === 0) return;
-    await this.git.run(["add", "-A", "--", ...paths.map(normalizeRelPath)]);
+    const selected = paths.map(normalizeRelPath).filter((relative) => !isAutomationDatabasePath(relative));
+    // With only exclude pathspecs Git would stage everything else in the repository.
+    if (selected.length === 0) return;
+    await this.git.run(["add", "-A", "--", ...selected.map((relative) => `:(top,literal)${relative}`), ...localDatabaseExclusions], {
+      env: { GIT_LITERAL_PATHSPECS: "0", GIT_GLOB_PATHSPECS: "0", GIT_NOGLOB_PATHSPECS: "0", GIT_ICASE_PATHSPECS: "0" },
+    });
   }
 
   async unstage(paths: string[]): Promise<void> {

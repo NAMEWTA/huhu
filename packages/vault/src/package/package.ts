@@ -4,7 +4,7 @@ import path from "node:path";
 import { errors, newVaultId } from "@huhu/contracts";
 import { Zip, ZipDeflate, unzipSync } from "fflate";
 import { z } from "zod";
-import { CREATION_STAGE_PREFIX, normalizeRelPath } from "../paths.js";
+import { CREATION_STAGE_PREFIX, isAutomationDatabasePath, normalizeRelPath } from "../paths.js";
 import { renameNoReplace } from "../rename.js";
 import { HUHU_DIR, VaultJsonSchema } from "../vault.js";
 import { VaultFiles } from "../write.js";
@@ -39,7 +39,12 @@ function localState(relative: string): boolean {
   if (root !== HUHU_DIR) return false;
   // Skip the retired namespace without opening files that can contain machine paths or credentials.
   if (directory === "agent-cli") return true;
-  return EXCLUDED_HUHU.has(directory ?? "") || (directory === "history" && detail !== undefined && detail !== "managed-versions") || (directory === "homecli" && HOMECLI_LOCAL_STATE.has(detail ?? ""));
+  return (
+    EXCLUDED_HUHU.has(directory ?? "") ||
+    (directory === "history" && detail !== undefined && detail !== "managed-versions") ||
+    (directory === "homecli" && HOMECLI_LOCAL_STATE.has(detail ?? "")) ||
+    (directory === "automations" && isAutomationDatabasePath(relative))
+  );
 }
 
 function collect(root: string, includeAttachments: boolean, includeFile?: (relative: string) => boolean): string[] {

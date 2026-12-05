@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { unzipSync, zipSync } from "fflate";
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, test } from "vitest";
@@ -67,6 +68,43 @@ describe("数据包", () => {
   test("不含附件", async () => {
     const m = await exportPackage(makeVault(), path.join(tmp(), "o.zip"), { includeAttachments: false });
     expect(m.files.map((f) => f.path)).not.toContain("pic.png");
+  });
+  test("导出时跳过正在写入的计划主库和回滚日志，导入时过滤全部 SQLite 本机条目", async () => {
+    const root = makeVault();
+    const relative = ".huhu/automations/automations.sqlite";
+    const file = path.join(root, relative);
+    mkdirSync(path.dirname(file));
+    writeFileSync(path.join(root, ".huhu/automations/scripts.json"), "{}");
+    const db = new DatabaseSync(file);
+    try {
+      expect(db.prepare("PRAGMA journal_mode=DELETE").get()).toMatchObject({ journal_mode: "delete" });
+      db.exec("CREATE TABLE plans (id TEXT); BEGIN IMMEDIATE; INSERT INTO plans VALUES ('local-only')");
+      expect(existsSync(file + "-journal")).toBe(true);
+      const destination = path.join(tmp(), "export.zip");
+      const manifest = await exportPackage(root, destination);
+      expect(manifest.files.some(({ path }) => path.startsWith(relative))).toBe(false);
+      expect(Object.keys(unzipSync(readFileSync(destination))).some((name) => name.startsWith(relative))).toBe(false);
+      const restored = path.join(tmp(), "restored");
+      importPackage(destination, restored);
+      expect(readdirSync(path.join(restored, ".huhu/automations"))).toEqual(["scripts.json"]);
+      expect(readFileSync(path.join(restored, "笔记.md"), "utf8")).toBe("# 笔记\n");
+      expect(existsSync(file + "-journal")).toBe(true);
+    } finally {
+      db.close();
+    }
+    const supplied = evilZip({
+      ".huhu/vault.json": VJ,
+      ".huhu/AUTOMATIONS/Automations.sqlite": "machine-local",
+      [relative + "-journal"]: "rollback",
+      [relative + "-wal"]: "WAL",
+      [relative + "-shm"]: "WAL index",
+      ".huhu/automations/scripts.json": "{}",
+      "笔记.md": "# 哨兵",
+    });
+    const target = path.join(tmp(), "filtered");
+    expect(importPackage(supplied, target).files).toBe(3);
+    expect(readdirSync(path.join(target, ".huhu/automations"))).toEqual(["scripts.json"]);
+    expect(readFileSync(path.join(target, "笔记.md"), "utf8")).toBe("# 哨兵");
   });
   test("导入只还原业务定义，忽略旧包内的本地 Core 状态与会话回执", () => {
     const file = evilZip({

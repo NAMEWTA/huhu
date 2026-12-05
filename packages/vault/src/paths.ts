@@ -7,6 +7,14 @@ const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 /** Staging entries are reserved and must not enter workspace projections. */
 export const CREATION_STAGE_PREFIX = ".huhu-create-";
 
+export const AUTOMATION_DATABASE_PATH = ".huhu/automations/automations.sqlite";
+export const AUTOMATION_DATABASE_FILES = ["", "-journal", "-wal", "-shm"].map((suffix) => AUTOMATION_DATABASE_PATH + suffix);
+
+export function isAutomationDatabasePath(relative: string): boolean {
+  const normalized = relative.toLowerCase();
+  return AUTOMATION_DATABASE_FILES.some((file) => normalized === file || normalized.startsWith(`${file}/`));
+}
+
 const protectedNames = new Map<string, ProtectedKind>([
   [".huhu", "internal"],
   [".git", "git"],

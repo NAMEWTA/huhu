@@ -18,6 +18,8 @@ const put = (root: string, rel: string, text: string) => {
   mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
   writeFileSync(path.join(root, rel), text);
 };
+const automationDatabaseFiles = [".huhu/automations/automations.sqlite", ".huhu/automations/automations.sqlite-journal", ".huhu/automations/automations.sqlite-wal", ".huhu/automations/automations.sqlite-shm"];
+const indexed = (root: string) => execFileSync("git", ["-C", root, "ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
 
 describe("VaultGit（ACC-VS-07）", () => {
   test("不是仓库：isRepo=false；init 创建仓库与默认 .gitignore，且不覆盖已有 .gitignore", async () => {
@@ -33,6 +35,37 @@ describe("VaultGit（ACC-VS-07）", () => {
     put(other, ".gitignore", "mine\n");
     await new VaultGit(other).init();
     expect(readFileSync(path.join(other, ".gitignore"), "utf8")).toBe("mine\n");
+  });
+
+  test("新仓库忽略计划 SQLite 及伴随文件，Git 仍暂存同目录的业务文件", async () => {
+    const root = tmp();
+    await new VaultGit(root).init();
+    for (const file of automationDatabaseFiles) put(root, file, "本机状态");
+    const portable = [".huhu/automations/automations.sqlite.notes", ".huhu/automations/scripts.json", "Notes/automations.sqlite"];
+    for (const file of portable) put(root, file, "保留");
+    execFileSync("git", ["-C", root, "add", "-A"]);
+    expect(indexed(root)).toEqual([".gitignore", ...portable]);
+  });
+
+  test("已有仓库的手动暂存从文件和父目录排除计划库，其他路径仍按字面暂存", async () => {
+    const root = tmp();
+    const g = new VaultGit(root);
+    put(root, ".gitignore", "# 已有规则\n");
+    await g.init();
+    const local = automationDatabaseFiles.map((file) => (file.endsWith("-wal") ? file.replace("automations.sqlite", "Automations.sqlite") : file));
+    for (const file of local) put(root, file, "本机状态");
+    const script = ".huhu/automations/scripts.json";
+    const adjacent = ".huhu/automations/automations.sqlite.notes";
+    const literal = "settings[1].json";
+    for (const file of [script, adjacent, literal, "settings1.json"]) put(root, file, "保留");
+    await g.stage(local);
+    expect(indexed(root)).toEqual([]);
+    await g.stage([local[0]!, script]);
+    expect(indexed(root)).toEqual([script]);
+    await g.stage([".huhu", literal]);
+    expect(indexed(root)).toEqual([adjacent, script, literal]);
+    for (const file of local) expect(readFileSync(path.join(root, file), "utf8")).toBe("本机状态");
+    expect(readFileSync(path.join(root, ".gitignore"), "utf8")).toBe("# 已有规则\n");
   });
 
   test("工作区/暂存区状态、暂存与取消暂存（含首个提交之前）、提交、日志与差异", async () => {
