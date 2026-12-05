@@ -54,6 +54,26 @@ async function readOutcome(provider: LocalCredentialProtection, keyId: string): 
 }
 
 describe.skipIf(process.getuid === undefined)("server credential protection", () => {
+  test("foreground startup validates the existing root without creating keys or envelopes", () => {
+    const { state, rootFile, protectedDirectory } = fixture();
+    vi.stubEnv("HUHU_CREDENTIAL_KEY_FILE", rootFile);
+    try {
+      expect(ServerCredentialProtection.open(state).stateRoot).toBe(state);
+      expect(existsSync(protectedDirectory)).toBe(false);
+      chmodSync(rootFile, 0o644);
+      expect(() => ServerCredentialProtection.open(state)).toThrow();
+      chmodSync(rootFile, 0o600);
+      writeFileSync(rootFile, Buffer.alloc(3));
+      expect(() => ServerCredentialProtection.open(state)).toThrow();
+      expect(statSync(rootFile).size).toBe(3);
+      unlinkSync(rootFile);
+      expect(() => ServerCredentialProtection.open(state)).toThrow();
+      expect(existsSync(rootFile)).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test("wraps the key privately, opens it from a new provider, and returns caller-owned bytes", async () => {
     const { rootFile, protectedDirectory, provider } = fixture();
     chmodSync(rootFile, 0o400);

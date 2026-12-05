@@ -146,6 +146,17 @@ export class ServerCredentialProtection implements LocalCredentialProtection {
     }
   }
 
+  /** Validate the configured root before a foreground service advertises readiness. */
+  static open(stateDir?: string): { stateRoot: string; protection: ServerCredentialProtection } {
+    const { stateRoot, rootKeyFile } = serverCredentialPaths(stateDir);
+    assertOutsideVault(stateRoot);
+    assertOutsideVault(path.dirname(rootKeyFile));
+    const protection = new ServerCredentialProtection(stateRoot, rootKeyFile);
+    protection.protectedDirectory(false);
+    protection.readRoot().fill(0);
+    return { stateRoot, protection };
+  }
+
   async read(keyId: string): Promise<Buffer | null> {
     return this.withWrappingKey(keyId, (entryId, wrappingKey, context) => {
       const directory = this.protectedDirectory(false);
@@ -211,22 +222,27 @@ export class ServerCredentialProtection implements LocalCredentialProtection {
     });
   }
 
+  private readRoot(): Buffer {
+    const root = readPrivateFile(this.rootKeyFile, this.uid, KEY_BYTES);
+    if (root?.bytes.length === KEY_BYTES) return root.bytes;
+    root?.bytes.fill(0);
+    throw unavailable();
+  }
+
   private withWrappingKey<T>(keyId: string, use: (entryId: string, wrappingKey: Buffer, context: Buffer) => T): T {
     try {
-      const root = readPrivateFile(this.rootKeyFile, this.uid, KEY_BYTES);
-      if (!root) throw unavailable();
+      const root = this.readRoot();
       try {
-        if (root.bytes.length !== KEY_BYTES) throw unavailable();
         const entryId = createHash("sha256").update(keyId).digest("hex");
         const context = Buffer.from(JSON.stringify([NAMESPACE, entryId]));
-        const wrappingKey = Buffer.from(hkdfSync("sha256", root.bytes, "", context, KEY_BYTES));
+        const wrappingKey = Buffer.from(hkdfSync("sha256", root, "", context, KEY_BYTES));
         try {
           return use(entryId, wrappingKey, context);
         } finally {
           wrappingKey.fill(0);
         }
       } finally {
-        root.bytes.fill(0);
+        root.fill(0);
       }
     } catch {
       throw unavailable();
