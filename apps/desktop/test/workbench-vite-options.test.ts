@@ -1,4 +1,5 @@
 import { loadConfigFromFile as loadElectronConfig } from "electron-vite";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadConfigFromFile as loadWebConfig, type ConfigEnv } from "vite";
 import { expect, test, vi } from "vitest";
@@ -32,11 +33,16 @@ test("Vite 和 electron-vite 从仓库根加载同一套编辑器与本地资源
     const web = await loadWebConfig(production, resolve(desktopRoot, "vite.config.ts"), desktopRoot);
     if (!web) throw new Error("Web 构建配置未加载");
     await expectSharedOptions(web.config);
+    const webHtml = readFileSync(resolve(desktopRoot, web.config.root!, "index.html"), "utf8");
+    expect(webHtml).toMatch(/\bframe-src 'self'(?:;|")/);
+    expect(webHtml).toMatch(/\bconnect-src 'self'(?:;|")/);
 
     delete process.env.LINGUI_CONFIG;
     const electron = await loadElectronConfig(production, resolve(desktopRoot, "electron.vite.config.ts"), desktopRoot);
     if (!electron.config.renderer) throw new Error("桌面渲染构建配置未加载");
     await expectSharedOptions(electron.config.renderer);
+    const desktopHtml = readFileSync(resolve(desktopRoot, electron.config.renderer.root!, "index.html"), "utf8");
+    expect(desktopHtml).toMatch(/\bframe-src huhu-preview:(?:;|")/);
   } finally {
     vi.unstubAllEnvs();
   }
