@@ -1,0 +1,3 @@
+# #27 03 真实树、图与批选接线
+
+用户于 2026-12-06 确认 #27 固定原型 811a1dc4561e 与 D4，凭据在 99e66069。01 d9a01b76、02 f456ee71 已由 Lead 验收。你为 #27 03 唯一写者。以 .agents/dev/changes/2026-12-05-issue-27-task-tree-and-detail/ 的 tasks/03-tree-graph-and-selection.md、spec、design、prototype-review 和已确认原型为准，完成整张票的生产入口、回归及需要的 E2E 源。清除分类手动排序与旧直属逻辑，按 ID 未知根、同名、折叠/选中、图邻居、单分类批选与写拒绝均按原票。先做 zh-modern-web-guidance 的 search/retrieve，再改前端。共享主检出，独占 03 指定的 Tasks 源和受影响测试；Tasks 详情/提醒段仍归 #24 08，不修改。若需服务端特定段先报告。04 与 05 单独接续。交付前核对真实调用和验收选择器，回执交 task 同目录 report01.md，汇报精确文件与完整结果。Lead 接管 Electron/E2E/视觉、类型、构建及提交。每次一个受影响的 Vitest，仅经 temp/dev/2026-12-05-program-issues-21-24-25/runs/unit-one；不得派发或提交。

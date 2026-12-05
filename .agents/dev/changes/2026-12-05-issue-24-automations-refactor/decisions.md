@@ -3,7 +3,7 @@
 > Change：本目录。来源：[source/issue-24.md](source/issue-24.md)（Issue #24，Issue 声明基线 `5eee0e9e`，本记录按 `main@b391f0a6` 核对）。
 > 输入：[brief.md](brief.md)、[research.md](research.md)、[reuse.md](reuse.md)，以及批次协作 topic 中 Lead 锁定的八项跨 Change 契约（共享根 `.agents/system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md`）。
 > 下游：[design.md](design.md)（结构与权衡）、[spec.md](spec.md)（行为契约）、[plan.md](plan.md)（实施票据）。
-> 状态词：**已定**＝本 Change 按此实施；**已确认**＝按推荐实施，实施前由 Lead 向用户核对，用户改选时只影响所注明的票据。
+> 状态词：**已定**＝本 Change 按此实施；**已确认**＝用户已确认推荐基线及相应票据范围。
 
 ## 索引
 
@@ -197,7 +197,7 @@
 - 只读 Vault 从 `vault.root` 定位原库，用 `DatabaseSync(file, { readOnly: true })` 查询。该路径完全缺库时呈现空视图。目录不可写且没有任何伴随文件时，已干净关闭的 DELETE 库须能显示原计划和历史。遇到需要回滚的热日志、异常 WAL 格式、权限错误或损坏，显示存储不可用及原因，保全原件。只有取得可写 Vault 的正常所有权后才可由 SQLite 恢复热日志。Automations 在只读路径零创建、零日志模式切换、零领取与递送，原库和 Vault 提供的 scratch 中均不写运行文件。保留文件锁，不使用 `immutable=1`。[SQLite 热日志与只读查询](https://www.sqlite.org/lockingv3.html#dealing_with_hot_journals)
 - `packages/vault/src/package/package.ts` 的 `localState` 在枚举、计算条目和解包恢复中统一排除同目录的 `automations.sqlite` 和其 `-journal`、`-wal`、`-shm`。导出不读取这些字节，即使事务正在写入。[#21 08](../2026-12-05-issue-21-web-h5-unified-host/tasks/08-browser-file-transfer-and-preview.md) 复用同一过滤。旧发生库及旧计划文件由用户保管，新版仅消费新库。
 - 旧 Vault 内 `automation-rule` Markdown 文件是用户项目文件：**不读取、不删除**。删除 `automation-rule` 实体种类注册后，[07](tasks/07-legacy-removal-and-lint-gate.md) 核对 Vault 索引对未注册种类文件的处理（不报错、不阻塞启动即可），并在实现说明中列出“需按新版重建的旧规则”及查看方法。
-- 代价：用户计划不再作为 Vault 正文随 Git 同步；跨设备复制计划不在本 Change 范围。**待用户确认**此取舍。若用户要求计划随 Vault 同步，改为“计划正文存 Vault 实体＋SQLite 作可重建索引”，影响 [02](tasks/02-registry-builtin-plan-store.md) 与 [03](tasks/03-clock-journal-recovery.md) 的存储层，不影响契约与策略。
+- 代价：用户计划不再作为 Vault 正文随 Git 同步；跨设备复制计划不在本 Change 范围。用户已确认此取舍，[02](tasks/02-registry-builtin-plan-store.md) 和 [03](tasks/03-clock-journal-recovery.md) 共用同一本 SQLite。
 
 ## D11 触发模型收敛
 
@@ -216,7 +216,7 @@
 
 **事实。** 仓库已有 `v0.0.1`–`v0.0.3` 发布标签（提交 `5eee0e9e` 记录 v0.0.3 正式发布）。
 
-**决定（已定；仅确认重建说明范围）。** Issue #24 原文与 `AGENTS.md`「未发布阶段：不做任何兼容」一致，本 Change 的现行可执行范围固定为**零兼容切换**：不迁移旧规则、周期计划、提醒、跟进与旧发生，不把旧草稿或未确认旧操作当新任务递交，不在当前计划内预留兼容开关。已安装旧版的用户升级后按新版重建计划；领域中已受理但未完成的结果（Tasks 派遣、Outbox 投递）仍可在各自模块查看。实施前只需向用户核对升级说明覆盖对象与措辞；若未来用户明确变更项目级兼容政策，再另立独立 Change 授权。
+**决定（已定；仅确认重建说明范围）。** Issue #24 原文与 `AGENTS.md`「未发布阶段：不做任何兼容」一致，本 Change 的现行可执行范围固定为**零兼容切换**：不迁移旧规则、周期计划、提醒、跟进与旧发生，不把旧草稿或未确认旧操作当新任务递交，不在当前计划内预留兼容开关。已安装旧版的用户升级后按新版重建计划；领域中已受理但未完成的结果（Tasks 派遣、Outbox 投递）仍可在各自模块查看。用户已确认上述重建说明范围。
 
 ## D14 整合分支与中间不可运行点
 

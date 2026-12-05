@@ -139,7 +139,7 @@
 6. 初始化只能显式进行：`huhu host init-credentials --state-dir <dir>` 以 `O_EXCL` 创建根密钥。文件已存在时拒绝。`huhu serve` 发现根密钥缺失时以明确错误退出，提示上述命令。
 7. 桌面继续使用 `SystemCredentialProtection`（系统钥匙串），`desktopUserData` 路径不变。`boot` 新增 `moduleCredentialRoot` 选项：由 `--state-dir` 或 `HUHU_DESKTOP_USER_DATA` 二选一提供，provider 由宿主决定，不按平台猜测。Safe 主密码模型不变。
 
-**2026-12-06 已确认**：根密钥是否改为“首次 `serve` 发现不存在且无任何已包裹条目时自动创建”。默认按显式初始化实施；备份文档必须写明丢失根密钥后已保存的模块凭据无法恢复，只能重新录入。
+**2026-12-06 用户确认显式初始化。** 备份文档必须写明丢失根密钥后已保存的模块凭据无法恢复，只能重新录入。
 
 <span id="d06"></span>
 
@@ -180,7 +180,7 @@
 3. **需部署方操作**：在 Google Cloud Console／Microsoft Entra 为该客户端注册精确回调 URL `https://<你的域名>/mail/oauth/callback`，并通过环境变量 `HUHU_MAIL_GOOGLE_WEB_CLIENT_ID`、`HUHU_MAIL_GOOGLE_WEB_CLIENT_SECRET`、`HUHU_MAIL_MICROSOFT_WEB_CLIENT_ID`（变量名在 [06](tasks/06-server-credentials-and-linux-release.md) 文档中定稿）提供。HTTP LAN 与未配置 `publicOrigin` 时，Web 账户页显示“此 Host 未配置 Web OAuth 回调”及配置指引。IMAP 密码类账户不受影响。
 4. 不把手机或浏览器的 `localhost` 当回调地址，不在公开 Host 上开放 `127.0.0.1` 回调监听。
 
-**需用户确认**：是否接受“Web 中 OAuth 邮箱只在 HTTPS `publicOrigin` + 部署方自备 Web 客户端时可用，HTTP LAN 下只支持桌面端添加 OAuth 账户”。拒绝时可选的退路是本期 Web 不支持新建 OAuth 账户（已在桌面添加的账户在 Web 中照常收发）。
+**2026-12-06 用户确认 OAuth 范围。** Web 新增 OAuth 邮箱要求 HTTPS `publicOrigin` 与部署方自备 Web 客户端。HTTP LAN 用户可在桌面添加 OAuth 账户，随后在 Web 收发邮件。
 
 <span id="d08"></span>
 
