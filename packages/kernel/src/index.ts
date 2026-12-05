@@ -27,6 +27,7 @@ export * from "./capabilities/external-plugins.js";
 export { ModuleCredentials, type CredentialAction, type CredentialOwner, type CredentialState, type CredentialSummary } from "./credentials/module-credentials.js";
 export { CredentialError, LocalProtectionError, type CredentialErrorCode, type LocalCredentialProtection } from "./credentials/protection.js";
 export { WebShareService } from "./server/web-share.js";
+export { PublicHostConfigService, type PublicHostOptions, type PublicHostStartMode, type PublicHostStatus } from "./server/public-host-config.js";
 export { registerWebShareCapabilities } from "./capabilities/web-share.js";
 export * from "./knowledge-access.js";
 export { modelEndpoint, postModelJson, type ModelOperation, type ModelTransportResult } from "./model-transport.js";

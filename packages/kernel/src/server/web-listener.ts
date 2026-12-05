@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type RequestListener, type Server } from "node:http";
-import { type AddressInfo } from "node:net";
+import { isIP, type AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import { errors } from "@huhu/contracts";
 import { BlockedHttpPort, closeHttp, listenHttp } from "./listen-http.js";
@@ -11,6 +11,14 @@ export interface WebListenerConfig {
   port: number;
 }
 
+export interface ExplicitWebListenerConfig {
+  mode: "explicit";
+  bind: string;
+  port: number;
+}
+
+type ListenerConfig = WebListenerConfig | ExplicitWebListenerConfig;
+
 interface WebAddress {
   url: string;
   interfaceName: string | null;
@@ -18,17 +26,20 @@ interface WebAddress {
 
 type ListenerError = "port-in-use" | "address-unavailable" | "permission-denied" | "browser-blocked-port" | "bind-failed";
 
-export type WebListenerStatus = { state: "stopped" } | { state: "error"; config: WebListenerConfig; reason: ListenerError } | { state: "running"; config: WebListenerConfig; generation: string; port: number; addresses: WebAddress[] };
+export type WebListenerStatus<C extends ListenerConfig = WebListenerConfig> =
+  | { state: "stopped" }
+  | { state: "error"; config: C; reason: ListenerError }
+  | { state: "running"; config: C; generation: string; port: number; addresses: WebAddress[] };
 
-interface Binding {
+interface Binding<C extends ListenerConfig> {
   server: Server;
-  config: WebListenerConfig;
+  config: C;
   generation: string;
   address: AddressInfo;
   closeStreams?: () => void;
 }
 
-async function bind(handler: RequestListener, port: number, host: string): Promise<Pick<Binding, "server" | "address">> {
+async function bind(handler: RequestListener, port: number, host: string): Promise<{ server: Server; address: AddressInfo }> {
   const server = createServer(handler);
   const address = await listenHttp(server, host, port);
   return { server, address };
@@ -36,7 +47,7 @@ async function bind(handler: RequestListener, port: number, host: string): Promi
 
 function bindError(error: unknown): ListenerError {
   if (error instanceof BlockedHttpPort) return "browser-blocked-port";
-  switch ((error as NodeJS.ErrnoException).code) {
+  switch ((error as NodeJS.ErrnoException | null)?.code) {
     case "EADDRINUSE":
       return "port-in-use";
     case "EADDRNOTAVAIL":
@@ -51,9 +62,9 @@ function bindError(error: unknown): ListenerError {
 }
 
 /** Web 监听与回环控制端口独立。宿主提供 Web 路由，启用和关闭均按请求序列执行。 */
-export class WebListener {
-  private binding: Binding | undefined;
-  private failure: { config: WebListenerConfig; reason: ListenerError } | undefined;
+export class WebListener<C extends ListenerConfig = WebListenerConfig> {
+  private binding: Binding<C> | undefined;
+  private failure: { config: C; reason: ListenerError } | undefined;
   private pending: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -62,12 +73,16 @@ export class WebListener {
     private readonly onBound?: (server: Server, generation: string) => () => void,
   ) {}
 
-  status(): WebListenerStatus {
+  status(): WebListenerStatus<C> {
     const active = this.binding;
     if (!active) return this.failure ? { state: "error", config: { ...this.failure.config }, reason: this.failure.reason } : { state: "stopped" };
-    const { port, family } = active.address;
+    const { port, family, address } = active.address;
+    if (active.config.mode === "explicit" && address !== "::" && address !== "0.0.0.0") {
+      const host = family === "IPv6" ? `[${address}]` : address;
+      return { state: "running", config: { ...active.config }, generation: active.generation, port, addresses: [{ url: `http://${host}:${port}`, interfaceName: null }] };
+    }
     const addresses: WebAddress[] = [{ url: `http://127.0.0.1:${port}`, interfaceName: null }];
-    if (active.config.mode === "lan") {
+    if (active.config.mode !== "local") {
       if (family === "IPv6") addresses.push({ url: `http://[::1]:${port}`, interfaceName: null });
       for (const [interfaceName, entries] of Object.entries(this.interfaces())) {
         for (const ip of entries ?? []) {
@@ -80,13 +95,15 @@ export class WebListener {
     return { state: "running", config: { ...active.config }, generation: active.generation, port, addresses };
   }
 
-  async start(config: WebListenerConfig): Promise<WebListenerStatus> {
+  async start(config: C): Promise<WebListenerStatus<C>> {
     const options = { ...config };
-    if (options.mode !== "local" && options.mode !== "lan") throw errors.invalidInput("Web 监听范围无效");
+    if (options.mode === "explicit") {
+      if (isIP(options.bind) === 0) throw errors.invalidInput("Web 监听 IP 地址无效");
+    } else if (options.mode !== "local" && options.mode !== "lan") throw errors.invalidInput("Web 监听范围无效");
     if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535) throw errors.invalidInput("Web 服务端口无效");
     return this.enqueue(async () => {
       const active = this.binding;
-      if (active?.config.mode === options.mode && active.config.port === options.port) return this.status();
+      if (active?.config.mode === options.mode && active.config.port === options.port && (options.mode !== "explicit" || (active.config.mode === "explicit" && active.config.bind === options.bind))) return this.status();
       await this.stopBinding();
       try {
         const bound = await this.bindMode(options);
@@ -105,14 +122,15 @@ export class WebListener {
     });
   }
 
-  stop(): Promise<WebListenerStatus> {
+  stop(): Promise<WebListenerStatus<C>> {
     return this.enqueue(async () => {
       await this.stopBinding();
       return this.status();
     });
   }
 
-  private async bindMode(config: WebListenerConfig): Promise<Pick<Binding, "server" | "address">> {
+  private async bindMode(config: C): Promise<{ server: Server; address: AddressInfo }> {
+    if (config.mode === "explicit") return bind(this.handler, config.port, config.bind);
     if (config.mode === "local") return bind(this.handler, config.port, "127.0.0.1");
     try {
       return await bind(this.handler, config.port, "::");
