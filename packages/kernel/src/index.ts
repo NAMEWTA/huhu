@@ -32,6 +32,8 @@ export { createPublicHostHttpHandler, createPublicMcpHttpHandler, type PublicHos
 export { checkPublicIngress, type PublicIngressMatch } from "./server/public-ingress.js";
 export { createPublicWebSessionHttp, type PublicWebSessionHttp, type PublicWebSessionHttpOptions } from "./server/public-web-session-http.js";
 export { WebSessions, type WebSessionGeneration, type WebSessionPolicy, type WebSessionPrincipal } from "./server/web-sessions.js";
+export { TransferHandles, type AuthorizedDownload, type AuthorizedUpload, type StagedUpload } from "./server/transfer-handles.js";
+export { createTransferHttpHandler, type TransferHttpOptions } from "./server/transfer-http.js";
 export { registerWebShareCapabilities } from "./capabilities/web-share.js";
 export * from "./knowledge-access.js";
 export { modelEndpoint, postModelJson, type ModelOperation, type ModelTransportResult } from "./model-transport.js";
