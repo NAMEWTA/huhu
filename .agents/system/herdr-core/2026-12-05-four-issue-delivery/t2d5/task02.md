@@ -1,0 +1,3 @@
+# #24 03 单时钟、发生账本、恢复
+
+Lead 已核对 02 的单库、工作单元和真实只读/打包/Git 边界，六份定向文件 71 项通过。31e56c9beeac67efb602f96519f4d91e0b5232a1 提供数据库、服务、receipt，既有 plan-clock 时区和时隙逻辑继续复用。用户已确认 D03/D10/D13。按 .agents/dev/changes/2026-12-05-issue-24-automations-refactor/tasks/03-clock-journal-recovery.md 完成真实时钟+SQLite 账本、领取与递送、三断点恢复、手动立即运行、取消/并发、只读和可用状态处理，本票正常入口及定向用例。目标是 04–07 可以直接消费并移交执行权的真实调度核心。独占 plugins/automations 03 的服务/时钟/对应测试，包括刚移交的 plan-* 需要的字段与事务。#25 03→04 仍独占 Engine boot 与 Dispatcher/external.ts；在独立模块完成本票装配并提供真实工厂，获得后续 SHA 再统一接入 Engine。#21/07 只调整尚存旧 PlanDirectory 的端点连接判断，请避开 UI 文件。单测每次一个受影响文件只用 runs/unit-one；不运行 E2E、构建或提交。回执写同目录 report02.md，标明严格重送判据、来源 04 的可用 API 与未运行的验证。

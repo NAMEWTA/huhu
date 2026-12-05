@@ -100,7 +100,7 @@ Web Mail OAuth 依赖 HTTPS `publicOrigin`、自备 Web 客户端、精确注册
 
 电脑沿用现有多栏，<820px 复用 `useNarrowNavigation`、`SlideDrawer`、`data-control-toolbar`、`DataTable` 与 `appearance.density`（default/compact/touch）。CSS 层顺序为 `theme, tokens, base, vendor, components, shell, modules`。手机在约 360–430px 竖屏和横屏可走列表、详情、返回及抽屉焦点/滚动恢复。Notes 单栏编辑/预览可达全部主要工具。Tasks/Inbox 创建、转换、评论。Ledger/Safe、Mail 读写、SSH/Homecli 独立终端均有触摸等价操作。表格/看板局部滚动，触摸可完成 hover/右键/拖动动作。终端控制条含 Ctrl、Esc、Tab、方向和粘贴，适配输入法、软键盘、尺寸改变、前后台重连。验收涵盖安全区、字体缩放、暗色、读屏、减少动效，保留页面缩放。
 
-P1 覆盖登录/限流/冻结恢复、注销选择、Host 与 Key 设置。P2 覆盖数据包去向、OAuth 提示、H5 主从/抽屉和终端控制条。对应新界面在 `dev-prototype` 产出可交互版本并取得用户针对固定内容指纹的确认后实施。记录以 `prototype-review.md` 的页面/状态及确认范围为准，当前两份确认均待取得。前端每次实施前执行 `zh-modern-web-guidance` 的 search/retrieve。Web 以 Baseline Widely available 和目标真机为准，Electron 按捆绑 Chromium 核对。[D08](decisions.md#d08) · [D09](decisions.md#d09) · [T3 设计系统](../../notes/context/design-system.md)
+P1 覆盖登录/限流/冻结恢复、注销选择、Host 与 Key 设置。P2 覆盖数据包去向、OAuth 提示、H5 主从/抽屉和终端控制条。对应新界面在 `dev-prototype` 产出可交互版本并取得用户针对固定内容指纹的确认后实施。记录以 `prototype-review.md` 的页面/状态及确认范围为准，用户已于 2026-12-06 确认 P1 和 P2 的固定版本。前端每次实施前执行 `zh-modern-web-guidance` 的 search/retrieve。Web 以 Baseline Widely available 和目标真机为准，Electron 按捆绑 Chromium 核对。[D08](decisions.md#d08) · [D09](decisions.md#d09) · [T3 设计系统](../../notes/context/design-system.md)
 
 <a id="acceptance"></a>
 

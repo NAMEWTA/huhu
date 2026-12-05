@@ -2,6 +2,8 @@
 
 凭据存取分项提交 `1a95ea9e731d3a2c04477d68d936d1061fc8d2df`。在 Linux 临时 Vault 通过真实模块服务保存、重开、读取和移除凭据。覆盖同时创建、包裹文件被改、根改变、文件类型与权限、失败保全已有内容，以及另一模块仍可读取。15 项定向用例通过。根文件的属主不匹配场景使用注入的 stat 结果。[实现与日志](../../../../system/herdr-core/2026-12-05-four-issue-delivery/t2cx/report04.md)
 
-D05 的根初始化方式待用户确认。服务前台进程、Mail/SSH 真实业务、服务包、systemd、Compose、反代和恢复演练依赖 05/06 后续装配及 Linux 验收。[原票](../tasks/06-server-credentials-and-linux-release.md)
+用户已确认 D05 通过本机显式初始化私有根密钥。服务前台进程、Mail/SSH 真实业务、服务包、systemd、Compose、反代和恢复演练依赖 05/06 后续装配及 Linux 验收。[原票](../tasks/06-server-credentials-and-linux-release.md)
 
 在 `509777266fc64fd2f229d9ffa1a5c96f85d10d03`，测试通过 Engine 私有 HTTP 入口建立真实 Mail、SSH 与 Safe 记录，关闭全部连接后用同一个 Vault 和根文件再次 boot。IMAP 使用已保存凭据取到关机后才加入的新邮件。SMTP 夹具完成认证并在收件人阶段返回 550，投递数据为零。SSH 对回环协议服务重新完成密码认证。Safe 保持锁定直至输入自己的主密码，原数据可读。独立 Linux 检出去掉 DISPLAY、WAYLAND_DISPLAY 和 DBUS_SESSION_BUS_ADDRESS 后通过。测试在同一 Node 进程中启动两次 Engine，服务根为受控夹具。正式 serve CLI、Compose、systemd 和发布制品仍待验收。[真实协议回执](../../../../system/herdr-core/2026-12-05-four-issue-delivery/t2cx/report09.md) · [Linux 独立复验](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-50977726-credentials.log)
+
+2026-12-06，提交 `1332781e` 交付 Linux 命令 `huhu host init-credentials`。首次运行以专属权限原子创建根密钥，再次运行保全已有字节。实际 CLI 覆盖 Vault 内路径、权限过宽和同时初始化。三个 CLI 用例与十五个凭据提供器用例通过。 [修复前](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/host-init-before.log) · [实际 CLI](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/host-init-final.log) · [存取回归](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/host-root-provider.log)
