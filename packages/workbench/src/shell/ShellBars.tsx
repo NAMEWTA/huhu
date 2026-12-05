@@ -1,3 +1,4 @@
+import type { PluginStatus } from "@huhu/contracts";
 import { IconButton } from "@huhu/ui";
 import { appearanceController, type ThemeId } from "@huhu/ui";
 import { Command, Keyboard, Moon, Sun } from "lucide-react";
@@ -37,10 +38,10 @@ export function ThemeToggle() {
 
 /** 底部状态栏（原型 status-bar）：Vault 状态 / 插件数 / MCP 开关 / 命令面板 / 快捷键。 */
 export function ShellStatusBar({ ui }: { ui: StoreApi<UiState> }) {
-  const plugins = useCapability<{ id: string; state: string }[]>("plugins.list", {});
+  const plugins = useCapability<PluginStatus[]>("plugins.list", {});
   const gw = useCapability<{ mcp: { enabled: boolean } }>("gateway.get", {});
   const open = (id: string) => ui.getState().openModule(id);
-  const active = (plugins.data ?? []).filter((p) => p.state === "active").length;
+  const active = (plugins.data ?? []).filter((p) => p.runtimeState === "active").length;
   return (
     <>
       <div className="row">
@@ -50,7 +51,7 @@ export function ShellStatusBar({ ui }: { ui: StoreApi<UiState> }) {
         </button>
         <span className="shell-status-divider" />
         <button type="button" onClick={() => open("plugins")}>
-          {active} 个插件
+          {plugins.data ? `${active} 个插件` : "插件状态"}
         </button>
         <button type="button" onClick={() => open("gateway")}>
           MCP {gw.data?.mcp.enabled ? "已开启" : "已关闭"}

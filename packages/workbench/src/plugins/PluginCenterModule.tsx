@@ -1,28 +1,21 @@
+import { hasPluginContributions, type PluginStatus } from "@huhu/contracts";
 import { Badge, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, PageHead, SearchBox, Segmented, SwipeCategoryBar } from "@huhu/ui";
 import { Blocks, Command, ExternalLink, Info, Lock, Monitor, PackageOpen, Plug, RefreshCw, Settings2, ShieldCheck } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useModuleIcons, useSettingsPages, type ModuleProps } from "../contributions.js";
+import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { t } from "../i18n/zh-CN.js";
 import { DiscoverPanel } from "./DiscoverPanel.js";
 import { runExternalCommand } from "./run-command.js";
 
-interface PluginInfo {
-  id: string;
-  title: string;
-  description: string;
-  version: string;
-  origin: string;
-  state: "active" | "disabled" | "failed";
-  error?: string;
-  dependsOn: string[];
-  permissions: string[];
-  contributes?: { modules: string[]; settingsPages: string[]; capabilities: string[] };
-}
+type PluginToggle = { id: string; enabled: boolean; expectedVersion: string; alsoEnabled?: string[]; alsoDisabled?: string[] };
+const stringList = (value: unknown): string[] => Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+
 type Filter = "all" | "enabled" | "disabled";
 
 const TITLE: Record<string, string> = { installed: "插件中心", discover: "发现外部扩展", runtime: "插件运行时", permissions: "权限与依赖" };
-const tone = (s: PluginInfo["state"]) => (s === "failed" ? "danger" : s === "active" ? "success" : "neutral");
+const tone = (s: PluginStatus["runtimeState"]) => (s === "failed" ? "danger" : s === "active" ? "success" : "neutral");
 
 /** 插件中心（原型 PluginCenterV3）：左侧资源列表（内置 / 外部）+ 详情；运行时与权限清单。启用 / 停用走统一生命周期，停用前列出会被一并停用的插件。 */
 export function PluginCenterModule({ section, onSection, onNavigate }: ModuleProps) {
@@ -31,7 +24,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
   const settingsPageOf = (plugin: string) => settingsPages.find((p) => p.plugin === plugin);
   const engine = useEngine();
   const qc = useQueryClient();
-  const list = useCapability<PluginInfo[]>("plugins.list", {});
+  const list = useCapability<PluginStatus[]>("plugins.list", {});
   const [origin, setOrigin] = useState<"builtin" | "external">("builtin");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -41,7 +34,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
   const uninstallPending = useRef(false);
   const [uninstalling, setUninstalling] = useState(false);
   const [uninstallError, setUninstallError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<{ id: string; alsoDisabled: string[] } | null>(null);
+  const [confirm, setConfirm] = useState<PluginToggle | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uninstall, setUninstall] = useState<{ id: string; title: string; erase: boolean } | null>(null);
@@ -52,26 +45,31 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
 
   const byOrigin = useMemo(() => plugins.filter((p) => (origin === "builtin" ? p.origin === "builtin" : p.origin !== "builtin")), [plugins, origin]);
   const term = query.trim().toLowerCase();
-  const visibleFor = (status: Filter) => byOrigin.filter((p) => (status === "all" || (status === "enabled" ? p.state === "active" : p.state !== "active")) && `${p.title}${p.id}${p.description}`.toLowerCase().includes(term));
+  const visibleFor = (status: Filter) => byOrigin.filter((p) => (status === "all" || (status === "enabled" ? p.desiredEnabled : !p.desiredEnabled)) && `${p.title}${p.id}${p.description}`.toLowerCase().includes(term));
   const visible = visibleFor(filter);
   const current = visible.find((p) => p.id === selectedId) ?? visible[0] ?? null;
+  const currentCommands = current && hasPluginContributions(current) ? (commands.data ?? []).filter(({ pluginId }) => pluginId === current.id) : [];
   const installedSection = section === "installed" || !TITLE[section];
   const counts = { builtin: plugins.filter((p) => p.origin === "builtin").length, external: plugins.filter((p) => p.origin !== "builtin").length };
 
-  async function setEnabled(id: string, enabled: boolean) {
+  async function setEnabled(change: PluginToggle) {
     setError(null);
     setBusy(true);
     try {
-      await engine.call("plugins.setEnabled", { id, enabled }, { write: true });
+      await engine.call("plugins.setEnabled", change, { write: true });
       setConfirm(null);
-      await refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      await refresh();
+    } catch (error) {
+      if (error instanceof CapabilityError && error.details?.["reason"] === "dependency-confirmation") {
+        setConfirm({ ...change, alsoEnabled: stringList(error.details["alsoEnabled"]), alsoDisabled: stringList(error.details["alsoDisabled"]) });
+      } else {
+        setError(error instanceof Error ? error.message : String(error));
+      }
     } finally {
+      await refresh();
       setBusy(false);
     }
   }
+
   function closeUninstall() {
     if (!uninstallPending.current) setUninstall(null);
   }
@@ -92,25 +90,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
       setUninstalling(false);
     }
   }
-  /** 依赖它的、当前启用的插件（传递闭包）。 */
-  const dependents = (id: string): string[] => {
-    const out = new Set<string>();
-    const walk = (x: string) => {
-      for (const p of plugins)
-        if (p.state === "active" && p.dependsOn.includes(x) && !out.has(p.id)) {
-          out.add(p.id);
-          walk(p.id);
-        }
-    };
-    walk(id);
-    return [...out];
-  };
-  const toggle = (p: PluginInfo, on: boolean) => {
-    if (on) return void setEnabled(p.id, true);
-    const d = dependents(p.id);
-    if (d.length) setConfirm({ id: p.id, alsoDisabled: d });
-    else void setEnabled(p.id, false);
-  };
+  const toggle = ({ id, version }: PluginStatus, enabled: boolean) => void setEnabled({ id, enabled, expectedVersion: version });
 
   function renderPluginList(status: Filter) {
     const rows = status === filter ? visible : visibleFor(status);
@@ -141,7 +121,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
               <strong>{p.title}</strong>
               <small>{p.id}</small>
             </span>
-            <span className={`shell-tiny-status ${p.state === "active" ? "on" : p.state === "failed" ? "failed" : ""}`} aria-label={t.plugins.states[p.state]} />
+            <span className={`shell-tiny-status ${p.runtimeState === "active" ? "on" : p.runtimeState === "failed" ? "failed" : ""}`} aria-label={t.plugins.states[p.runtimeState]} />
           </button>
         ))}
         {rows.length === 0 ? (
@@ -264,11 +244,11 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                           <span>已安装外部扩展</span>
                         </div>
                         <div>
-                          <strong>{plugins.filter((p) => p.state === "active").length}</strong>
+                          <strong>{plugins.filter((p) => p.runtimeState === "active").length}</strong>
                           <span>活动插件</span>
                         </div>
                         <div>
-                          <strong>{plugins.filter((p) => p.state === "failed").length}</strong>
+                          <strong>{plugins.filter((p) => p.runtimeState === "failed").length}</strong>
                           <span>隔离故障</span>
                         </div>
                       </div>
@@ -285,15 +265,15 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                           columns={[
                             { id: "title", header: "插件", width: 200, cell: (p) => <strong>{p.title}</strong> },
                             { id: "origin", header: "来源", width: 90, cell: (p) => (p.origin === "builtin" ? "内置" : "外部") },
-                            { id: "state", header: "状态", width: 120, cell: (p) => <Badge tone={tone(p.state)}>{t.plugins.states[p.state]}</Badge> },
-                            { id: "contrib", header: "贡献", width: 100, cell: (p) => (p.state === "active" ? "已注册" : "已撤销") },
+                            { id: "state", header: "状态", width: 120, cell: (p) => <Badge tone={tone(p.runtimeState)}>{t.plugins.states[p.runtimeState]}</Badge> },
+                            { id: "contrib", header: "贡献", width: 100, cell: (p) => (p.runtimeState === "active" ? "已注册" : "已撤销") },
                             {
                               id: "action",
                               header: "操作",
                               width: 140,
                               cell: (p) =>
-                                p.state === "failed" ? (
-                                  <Button variant="ghost" disabled={busy} onClick={() => void setEnabled(p.id, true)}>
+                                p.runtimeState === "failed" ? (
+                                  <Button variant="ghost" disabled={busy} onClick={() => void toggle(p, true)}>
                                     重试恢复
                                   </Button>
                                 ) : null,
@@ -336,7 +316,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                               cell: (p) => <div className="shell-permission-tags">{p.permissions.length ? p.permissions.map((x) => <code key={x}>{x}</code>) : <span className="muted">无</span>}</div>,
                             },
                             { id: "deps", header: "依赖", width: 160, cell: (p) => p.dependsOn.join(", ") || "无" },
-                            { id: "state", header: "状态", width: 120, cell: (p) => <Badge tone={tone(p.state)}>{t.plugins.states[p.state]}</Badge> },
+                            { id: "state", header: "状态", width: 120, cell: (p) => <Badge tone={tone(p.runtimeState)}>{t.plugins.states[p.runtimeState]}</Badge> },
                           ]}
                         />
                       </section>
@@ -354,7 +334,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                               <div className="row">
                                 <h1>{current.title}</h1>
                                 <Badge>{current.origin === "builtin" ? "内置功能" : "外部扩展"}</Badge>
-                                <Badge tone={tone(current.state)}>{t.plugins.states[current.state]}</Badge>
+                                <Badge tone={tone(current.runtimeState)}>{t.plugins.states[current.runtimeState]}</Badge>
                               </div>
                               <p>{current.description}</p>
                               <div className="shell-plugin-meta">
@@ -364,15 +344,15 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                               </div>
                               {current.error ? <p className="hu-field-error">{current.error}</p> : null}
                             </div>
-                            <ChoiceSwitch checked={current.state === "active"} disabled={busy} label={`${current.state === "active" ? t.plugins.disable : t.plugins.enable} ${current.title}`} onChange={(on) => toggle(current, on)} />
+                            <ChoiceSwitch checked={current.desiredEnabled} disabled={busy || current.reasonCode === "invalid-manifest"} label={`${current.desiredEnabled ? t.plugins.disable : t.plugins.enable} ${current.title}`} onChange={(on) => toggle(current, on)} />
                           </div>
                           <div className="hu-plugin-detail-actions" data-control-toolbar="">
-                            {current.state === "active" && (current.contributes?.modules.length ?? 0) > 0 && onNavigate ? (
+                            {hasPluginContributions(current) && (current.contributes?.modules.length ?? 0) > 0 && onNavigate ? (
                               <Button icon={ExternalLink} controlSize="compact" data-testid="plugin-open" onClick={() => onNavigate(current.contributes!.modules[0]!)}>
                                 打开 {current.title}
                               </Button>
                             ) : null}
-                            {current.state === "active" && settingsPageOf(current.id) && onNavigate ? (
+                            {hasPluginContributions(current) && settingsPageOf(current.id) && onNavigate ? (
                               <Button icon={Settings2} controlSize="compact" data-testid="plugin-settings" onClick={() => onNavigate("settings", settingsPageOf(current.id)!.id)}>
                                 插件设置
                               </Button>
@@ -427,24 +407,22 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                             {current.origin !== "builtin" ? (
                               <div data-testid="plugin-commands">
                                 <h3>扩展命令</h3>
-                                {(commands.data ?? []).filter((c) => c.pluginId === current.id).length === 0 ? <p className="muted">{current.state === "active" ? "这个扩展没有注册命令。" : "启用后可运行它的命令。"}</p> : null}
-                                {(commands.data ?? [])
-                                  .filter((c) => c.pluginId === current.id)
-                                  .map((c) => (
-                                    <div key={c.id} className="row">
-                                      <span className="hu-flex-fill">{c.title}</span>
-                                      <Button
-                                        data-testid="plugin-command-run"
-                                        onClick={() =>
-                                          void runExternalCommand(engine, c)
-                                            .then((m) => (setRan(m), setError(null), refresh()))
-                                            .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
-                                        }
-                                      >
-                                        运行
-                                      </Button>
-                                    </div>
-                                  ))}
+                                {currentCommands.length === 0 ? <p className="muted">{hasPluginContributions(current) ? "这个扩展没有可运行的命令。" : "启用后可运行它的命令。"}</p> : null}
+                                {currentCommands.map((c) => (
+                                  <div key={c.id} className="row">
+                                    <span className="hu-flex-fill">{c.title}</span>
+                                    <Button
+                                      data-testid="plugin-command-run"
+                                      onClick={() =>
+                                        void runExternalCommand(engine, c)
+                                          .then((m) => (setRan(m), setError(null), refresh()))
+                                          .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+                                      }
+                                    >
+                                      运行
+                                    </Button>
+                                  </div>
+                                ))}
                                 {ran ? (
                                   <p role="status" className="small muted" data-testid="plugin-command-result">
                                     {ran}
@@ -523,7 +501,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
       {confirm ? (
         <Dialog
           open
-          title={t.plugins.confirmTitle}
+          title={confirm.enabled ? "确认同时启用依赖" : t.plugins.confirmTitle}
           onClose={() => setConfirm(null)}
           error={error}
           testId="plugin-confirm"
@@ -532,13 +510,13 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
               <Button autoFocus onClick={() => setConfirm(null)}>
                 {t.plugins.cancel}
               </Button>
-              <Button variant="danger" onClick={() => void setEnabled(confirm.id, false)}>
-                {t.plugins.disable}
+              <Button variant="danger" disabled={busy} onClick={() => void setEnabled(confirm)}>
+                {confirm.enabled ? t.plugins.enable : t.plugins.disable}
               </Button>
             </>
           }
         >
-          <p className="hu-confirm-description">{t.plugins.confirmBody(confirm.alsoDisabled)}</p>
+          <p className="hu-confirm-description">{confirm.enabled ? `将一并启用：${confirm.alsoEnabled?.join("、")}` : t.plugins.confirmBody(confirm.alsoDisabled ?? [])}</p>
         </Dialog>
       ) : null}
     </div>

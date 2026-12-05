@@ -26,11 +26,14 @@ interface DependencyBlock {
   missingOrDisabledDeps: string[];
 }
 
+type InvalidManifest = Pick<PluginStatus, "id" | "title" | "version" | "error">;
+
 export type PluginAdmission = Extract<PluginReasonCode, "untrusted" | "hash-mismatch" | "read-only">;
 
 interface PluginPolicy {
   selection(id: string): PluginSelection;
   admission?(id: string): PluginAdmission | null;
+  contentDigest?(id: string): string | undefined;
 }
 
 interface ReconcileScope {
@@ -41,7 +44,9 @@ interface ReconcileScope {
 /** 按 dependsOn 拓扑启停插件；停用先拒绝新调用，再释放作用域。 */
 export class PluginManager {
   private readonly plugins = new Map<string, Runtime>();
+  private readonly invalidManifests = new Map<string, InvalidManifest>();
   private readonly enabling = new Map<string, Promise<PluginState>>();
+  private readonly onDemand = new Map<string, Promise<PluginRuntimeState>>();
   private readonly disabling = new Map<string, Promise<string[]>>();
   private readonly unregistering = new Map<string, Promise<void>>();
   private reconciliation: Promise<void> = Promise.resolve();
@@ -60,6 +65,38 @@ export class PluginManager {
     if (cycle) throw new Error(`插件依赖成环：${cycle.join(" → ")}`);
     this.onRegister?.(entry.manifest, pendingInstall);
     this.plugins.set(id, { entry, state: "disabled" });
+    this.invalidManifests.delete(id);
+  }
+
+  /** 已安装扩展的清单无法读取时，保留可管理的记录。 */
+  reportInvalidManifest(info: InvalidManifest): void {
+    if (!this.plugins.has(info.id)) this.invalidManifests.set(info.id, info);
+  }
+
+  private invalidManifestStatus(id: string): PluginStatus | undefined {
+    const info = this.invalidManifests.get(id);
+    if (!info) return;
+    const selection = this.policy.selection(id);
+    return {
+      ...info,
+      description: "",
+      origin: "external",
+      activation: "vault-open",
+      dependsOn: [],
+      optionalDeps: [],
+      permissions: [],
+      contributes: { modules: [], settingsPages: [], capabilities: [] },
+      defaultEnabled: false,
+      selectionSource: selection.source,
+      desiredEnabled: desiredEnabled({ defaultEnabled: false }, selection),
+      runtimeState: "inactive",
+      reasonCode: "invalid-manifest",
+      missingOrDisabledDeps: [],
+    };
+  }
+
+  removeInvalidManifest(id: string): void {
+    this.invalidManifests.delete(id);
   }
 
   state(id: string): PluginState | undefined {
@@ -84,12 +121,27 @@ export class PluginManager {
   }
 
   isEnabled(id: string): boolean {
-    return id === "kernel" || this.plugins.get(id)?.state === "active";
+    return id === "kernel" || this.isRunning(id, new Set());
+  }
+
+  isAwaitingActivation(id: string): boolean {
+    const rt = this.plugins.get(id);
+    if (!rt || rt.state !== "disabled" || rt.cleanupError || this.disabling.has(id) || this.unregistering.has(id)) return false;
+    const { manifest } = rt.entry;
+    return manifest.activation === "on-demand" && !this.policyBlock(manifest, this.wantsEnabled(manifest), this.dependencyBlock(manifest));
+  }
+
+  private isRunning(id: string, visited: Set<string>): boolean {
+    if (visited.has(id)) return true;
+    const rt = this.plugins.get(id);
+    if (!rt || rt.state !== "active" || this.disabling.has(id) || this.unregistering.has(id)) return false;
+    visited.add(id);
+    return rt.entry.manifest.dependsOn.every((dep) => this.isRunning(dep, visited));
   }
 
   status(id: string): PluginStatus | undefined {
     const rt = this.plugins.get(id);
-    if (!rt) return;
+    if (!rt) return this.invalidManifestStatus(id);
     const manifest = rt.entry.manifest;
     const { title, description, version, origin, activation, dependsOn, optionalDeps, permissions, defaultEnabled = false } = manifest;
     const { modules, settingsPages, capabilities } = manifest.contributes;
@@ -97,11 +149,14 @@ export class PluginManager {
     const desired = desiredEnabled(manifest, selection);
     const deps = this.dependencyBlock(manifest);
     let reasonCode: PluginReasonCode | undefined;
-    if (rt.state !== "active") {
+    const active = this.isEnabled(id);
+    if (!active) {
+      const canWait = activation === "on-demand" && !this.disabling.has(id) && !this.unregistering.has(id);
       reasonCode = rt.cleanupError
         ? "cleanup-unconfirmed"
-        : this.policyBlock(manifest, desired, deps) ?? (rt.state === "failed" ? "activation-failed" : activation === "on-demand" ? "awaiting-activation" : undefined);
+        : this.policyBlock(manifest, desired, deps) ?? (rt.state === "failed" ? "activation-failed" : canWait ? "awaiting-activation" : undefined);
     }
+    const contentDigest = origin === "external" && reasonCode !== "read-only" ? this.policy.contentDigest?.(id) : undefined;
     return {
       id,
       title,
@@ -116,15 +171,53 @@ export class PluginManager {
       defaultEnabled,
       selectionSource: selection.source,
       desiredEnabled: desired,
-      runtimeState: rt.state === "active" ? "active" : reasonCode === "activation-failed" ? "failed" : "inactive",
+      runtimeState: active ? "active" : reasonCode === "activation-failed" ? "failed" : "inactive",
       ...(reasonCode && { reasonCode }),
       missingOrDisabledDeps: deps?.missingOrDisabledDeps ?? [],
       ...(rt.error && { error: rt.error }),
+      ...(contentDigest && { contentDigest }),
     };
   }
 
   list(): PluginStatus[] {
-    return Array.from(this.plugins.keys(), (id) => this.status(id)!);
+    return [...this.plugins.keys(), ...this.invalidManifests.keys()].map((id) => this.status(id)!);
+  }
+
+  selectionPlan(id: string, next: boolean | null) {
+    const target = this.plugins.get(id);
+    if (!target) return;
+    const enabled = next ?? target.entry.manifest.defaultEnabled ?? false;
+    const alsoEnabled: string[] = [];
+    const alsoDisabled: string[] = [];
+    const affected = new Set([id]);
+    if (enabled) {
+      const visit = (plugin: string) => {
+        const rt = this.plugins.get(plugin);
+        if (!rt) return;
+        for (const dep of rt.entry.manifest.dependsOn) {
+          if (affected.has(dep)) continue;
+          affected.add(dep);
+          visit(dep);
+          const dependency = this.plugins.get(dep);
+          if (dependency && !this.wantsEnabled(dependency.entry.manifest)) alsoEnabled.push(dep);
+        }
+      };
+      visit(id);
+    }
+    const changes = new Set([id, ...alsoEnabled]);
+    for (const candidate of this.dependencyOrder()) {
+      const rt = this.plugins.get(candidate)!;
+      if (!rt.entry.manifest.dependsOn.some((dep) => changes.has(dep))) continue;
+      changes.add(candidate);
+      const running = rt.state === "active" || this.enabling.has(candidate) || rt.cleanupError !== undefined;
+      if (!enabled && running) alsoDisabled.push(candidate);
+      if (running || (enabled && this.wantsEnabled(rt.entry.manifest))) affected.add(candidate);
+    }
+    return { enabled, affected, alsoEnabled: alsoEnabled.sort(), alsoDisabled: alsoDisabled.sort() };
+  }
+
+  selectionChanged(ids: Iterable<string>): void {
+    for (const id of ids) this.events.publish("entity.changed", { kind: "plugins", id, op: "updated" });
   }
 
   private wantsEnabled(manifest: PluginManifest): boolean {
@@ -137,13 +230,19 @@ export class PluginManager {
   }
 
   /** 已授权调用才可触发；并发请求共用同一次启动。 */
-  async activateOnDemand(id: string): Promise<PluginRuntimeState> {
+  activateOnDemand(id: string): Promise<PluginRuntimeState> {
+    const running = this.onDemand.get(id);
+    if (running) return running;
     const rt = this.plugins.get(id);
-    if (!rt) return "inactive";
-    if (rt.entry.manifest.activation === "on-demand" && (await this.start(id, true)) === "active") {
-      await this.reconcile({ ids: [id] });
-    }
-    return this.status(id)?.runtimeState ?? "inactive";
+    if (rt?.entry.manifest.activation !== "on-demand") return Promise.resolve(this.status(id)?.runtimeState ?? "inactive");
+    const pending = this.start(id, true)
+      .then(async (state) => {
+        if (state === "active") await this.reconcile({ ids: [id] });
+        return this.status(id)?.runtimeState ?? "inactive";
+      })
+      .finally(() => this.onDemand.delete(id));
+    this.onDemand.set(id, pending);
+    return pending;
   }
 
   /** 启用单个插件，要求其硬依赖已经运行。 */
@@ -169,8 +268,8 @@ export class PluginManager {
     const unavailable = new Set<string>();
     for (const dep of manifest.dependsOn) {
       const target = this.plugins.get(dep);
-      if (!target) missing = true;
-      else if (target.state === "active" && !this.disabling.has(dep) && this.wantsEnabled(target.entry.manifest)) continue;
+      if (!target && !this.invalidManifests.has(dep)) missing = true;
+      else if (target && this.isEnabled(dep) && this.wantsEnabled(target.entry.manifest)) continue;
       unavailable.add(dep);
     }
     if (unavailable.size) return { reasonCode: missing ? "missing-dependency" : "dependency-disabled", missingOrDisabledDeps: [...unavailable] };
@@ -184,7 +283,7 @@ export class PluginManager {
     const { manifest } = rt.entry;
     if (!this.wantsEnabled(manifest) || (!onDemand && manifest.activation === "on-demand")) return "disabled";
     if (rt.cleanupError) {
-      await this.confirmStopped(rt);
+      await this.releaseResources(rt);
       if (rt.cleanupError) return "disabled";
     }
     // Independently requested enables can already be in flight in the same batch.
@@ -212,12 +311,14 @@ export class PluginManager {
       applyError ??= e instanceof Error ? e : new Error(String(e));
     }
     if (applyError) {
-      await dispose(); // 回滚已注册的资源
+      rt.dispose = dispose;
+      await this.releaseResources(rt);
       return this.fail(rt, applyError.message);
     }
     // apply 可能等待异步资源，此时依赖或准入条件可能已变化。
     if (this.policyBlock(manifest, this.wantsEnabled(manifest), this.dependencyBlock(manifest))) {
-      await dispose();
+      rt.dispose = dispose;
+      await this.releaseResources(rt);
       return "disabled";
     }
     rt.dispose = dispose;
@@ -229,40 +330,45 @@ export class PluginManager {
 
   /** 停用插件；依赖它的插件先被停用，返回被一并停用的 id（含自身）。 */
   disable(id: string): Promise<string[]> {
+    return this.stop(id);
+  }
+
+  private stop(id: string, failure?: string): Promise<string[]> {
     const running = this.disabling.get(id);
     if (running) return running;
-    const pending = this.doDisable(id).finally(() => this.disabling.delete(id));
+    const enabling = this.enabling.get(id);
+    const pending = Promise.resolve().then(() => this.doDisable(id, enabling, failure)).finally(() => this.disabling.delete(id));
     this.disabling.set(id, pending);
     return pending;
   }
 
-  private async doDisable(id: string): Promise<string[]> {
+  private async doDisable(id: string, enabling: Promise<PluginState> | undefined, failure: string | undefined): Promise<string[]> {
     const rt = this.plugins.get(id);
     if (!rt) throw new Error(`未知插件：${id}`);
-    await this.enabling.get(id)?.catch(() => undefined); // 等进行中的启用结束，再停用
+    await enabling?.catch(() => undefined);
     const stopped: string[] = [];
     for (const [otherId, other] of this.plugins) {
       if (other.state === "active" && other.entry.manifest.dependsOn.includes(id)) stopped.push(...(await this.disable(otherId)));
     }
     const changed = rt.state !== "disabled";
-    if (changed) {
-      // 先标记为非活动（Dispatcher 据此拒绝新调用），再释放作用域
-      rt.state = "disabled";
-      await rt.dispose?.();
-      delete rt.dispose;
-      if (!rt.cleanupError) delete rt.error;
-    }
+    rt.state = failure === undefined ? "disabled" : "failed";
     const hadCleanupError = rt.cleanupError !== undefined;
-    if (rt.entry.confirmStopped) await this.confirmStopped(rt);
-    if (changed || hadCleanupError || rt.cleanupError) {
-      this.events.publish("plugin.stateChanged", { id, state: "disabled", ...(rt.cleanupError && { error: rt.cleanupError.message }) });
+    await this.releaseResources(rt);
+    if (!rt.cleanupError) {
+      if (failure !== undefined) rt.error = failure;
+      else delete rt.error;
+    }
+    if (changed || failure !== undefined || hadCleanupError || rt.cleanupError) {
+      this.events.publish("plugin.stateChanged", { id, state: rt.state, ...(rt.error && { error: rt.error }) });
       stopped.push(id);
     }
     return stopped;
   }
 
-  private async confirmStopped(rt: Runtime): Promise<void> {
+  private async releaseResources(rt: Runtime): Promise<void> {
     try {
+      await rt.dispose?.();
+      delete rt.dispose;
       await rt.entry.confirmStopped?.();
       if (rt.cleanupError) {
         delete rt.cleanupError;
@@ -278,11 +384,7 @@ export class PluginManager {
   async markFailed(id: string, error: string): Promise<void> {
     const rt = this.plugins.get(id);
     if (!rt || rt.state !== "active") return;
-    rt.state = "failed";
-    rt.error = error;
-    await rt.dispose?.();
-    delete rt.dispose;
-    this.events.publish("plugin.stateChanged", { id, state: "failed", error });
+    await this.stop(id, error);
   }
 
   /** 卸载外部扩展时移除注册（先停用）。 */
@@ -341,6 +443,8 @@ export class PluginManager {
           if (ownsResources || (block === "plugin-disabled" && rt.state === "failed")) await this.disable(id);
         } else if (rt.state !== "active" && manifest.activation === "vault-open") {
           await this.enable(id);
+        } else if (rt.cleanupError || (ids?.has(id) && rt.state === "failed")) {
+          await this.disable(id);
         }
       }
     });
@@ -355,7 +459,7 @@ export class PluginManager {
 
   private fail(rt: Runtime, message: string): PluginState {
     rt.state = "failed";
-    rt.error = message;
+    rt.error = rt.cleanupError?.message ?? message;
     this.events.publish("plugin.stateChanged", { id: rt.entry.manifest.id, state: "failed", error: message });
     return "failed";
   }

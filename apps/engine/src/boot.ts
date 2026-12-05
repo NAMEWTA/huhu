@@ -322,6 +322,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const plugins: PluginManager = new PluginManager(cordisRoot, facade, events, {
     selection: (id) => preferences.selection(id),
     admission: (id): PluginAdmission | null => external.admission(id),
+    contentDigest: (id): string | undefined => external.contentDigest(id),
   });
   plugins.onRegister = (m, pendingInstall) => {
     if (m.origin === "external") external.declare(m, pendingInstall);
@@ -630,6 +631,11 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         },
       },
     },
+    {
+      admission: (id) => external.admission(id),
+      contentDigest: (id) => external.contentDigest(id),
+      trust: (id, digest) => external.trust(id, digest),
+    },
   );
   plugins.register({
     manifest: PluginManifestSchema.parse(automationsManifest),
@@ -714,6 +720,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         },
       }),
     isPluginEnabled: (id) => plugins.isEnabled(id),
+    isAwaitingActivation: (id) => plugins.isAwaitingActivation(id),
+    activateOnDemand: (id) => plugins.activateOnDemand(id),
     toolAccess: () => exposure.snapshot(),
     sshManagementHostIds: () => ssh.savedSshHostIds(vault.files),
     grantedPermissions: (id) => (plugins.originOf(id) === "external" ? external.grantsOf(id) : plugins.permissionsOf(id)),

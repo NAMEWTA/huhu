@@ -1382,9 +1382,9 @@ const exerciseOAuthEngine = async (
     expect(concurrentReplay).toEqual(generation);
     expect(opened).toHaveLength(beforeReplay + 3);
     const oldListener = opened.at(-1)!;
-    expect(await call("plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({ state: "disabled" });
+    expect(await call("plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({ runtimeState: "inactive" });
     expect(await http(a.token, "mail.oauth.begin", inputA, generationKey)).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
-    expect(await call("plugins.setEnabled", { id: "mail", enabled: true })).toMatchObject({ state: "active" });
+    expect(await call("plugins.setEnabled", { id: "mail", enabled: true })).toMatchObject({ runtimeState: "active" });
     expect(await statusOf(a.token, "mail.oauth.begin", inputA, generationKey)).toMatchObject({ sessionId: generation.sessionId, phase: "cancelled", reason: "cancelled" });
     expect(await status(configuredSlot)).toEqual(configuredSlot);
     expect(

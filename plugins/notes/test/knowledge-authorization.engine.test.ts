@@ -49,9 +49,9 @@ test("Engine protects a published source across Notes stop and damaged policy st
     const { revision, catalogRevision } = preview.data as { revision: number; catalogRevision: string };
     expect(await request("desktop", "gateway.policy.update", { resources, expectedRevision: revision, catalogRevision })).toMatchObject({ ok: true, data: { changed: true } });
     expect(await request("web:fixture", "notes.read", { path: file })).toMatchObject({ ok: true, data: { text } });
-    expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
+    expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
     expect(await request("web:fixture", "vault.readFile", { path: file })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-    expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: true })).toMatchObject({ ok: true, data: { state: "active" } });
+    expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
     f.put(".huhu/knowledge/publication.json", "{");
     expect(await request("web:fixture", "vault.readRange", { path: file, offset: 0, length: 12 })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
   } finally {

@@ -281,7 +281,7 @@ engineTest(
         for (const { release } of gates.values()) release.resolve();
         pause.mockRestore();
       }
-      expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
+      expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
       expect(await call(engine, "mail.drafts.list", {})).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
       expect(mailAttachmentPackagePaths(files)).toEqual(new Set([sharedPath]));
       await exportAndVerify("disabled");
@@ -300,7 +300,7 @@ engineTest(
     await fixture(async (root, vaultPath, open) => {
       const engine = await open({ create: true });
       const draft = await newDraft(engine);
-      expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
+      expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
       const dest = path.join(root, "before-mail-enabled.zip");
       const entering = Promise.withResolvers<void>();
       const resume = Promise.withResolvers<void>();
@@ -315,7 +315,7 @@ engineTest(
       let reading = false;
       let adding: ReturnType<MailDraftAttachments["addAttachment"]> | undefined;
       try {
-        expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: true })).toMatchObject({ ok: true, data: { state: "active" } });
+        expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
         adding = service(engine).addAttachment(
           { draftId: draft.draftId, expectedRevision: draft.revision },
           {

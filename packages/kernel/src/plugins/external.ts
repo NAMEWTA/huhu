@@ -166,8 +166,23 @@ export class ExternalPlugins {
     const r = Object.hasOwn(all, id) ? all[id] : undefined;
     const trusted = this.trusted();
     if (!r || !Object.hasOwn(trusted, id)) return "untrusted";
-    const key = this.trustKey(id, r.version);
-    return !key.endsWith(":unreadable") && trusted[id] === key ? null : "hash-mismatch";
+    const key = this.contentDigest(id);
+    return key && trusted[id] === key ? null : "hash-mismatch";
+  }
+
+  contentDigest(id: string): string | undefined {
+    const records = this.records();
+    const record = Object.hasOwn(records, id) ? records[id] : undefined;
+    if (!record) return;
+    const key = this.trustKey(id, record.version);
+    if (!key.endsWith(":unreadable")) return key;
+  }
+
+  trust(id: string, expectedDigest: string): void {
+    this.d.assertWritable();
+    const digest = this.contentDigest(id);
+    if (!digest || digest !== expectedDigest) throw errors.versionConflict(digest ?? "");
+    this.writeJson(this.trustFile, { ...this.trusted(), [id]: digest });
   }
   /** 信任绑定版本 + 包内容哈希：同版本的文件被替换后不再自动运行。 */
   private trustKey(id: string, version: string): string {
@@ -415,7 +430,17 @@ export class ExternalPlugins {
   }
 
   commands(): ExternalCommand[] {
-    return [...this.hosts.entries()].flatMap(([pluginId, host]) => (this.d.plugins.isEnabled(pluginId) ? [...host.commands.values()].map(({ commandId, capability }) => ({ pluginId, id: commandId, title: capability.title })) : []));
+    const { plugins, registry } = this.d;
+    const available = new Map<string, boolean>();
+    return registry.knownNames().flatMap((name) => {
+      const descriptor = registry.getDescriptor(name);
+      if (!descriptor || typeof descriptor.commandInvocation !== "object") return [];
+      const { plugin: pluginId, title } = descriptor;
+      const prefix = `extensions.${pluginId}.`;
+      if (!name.startsWith(prefix)) return [];
+      if (!available.has(pluginId)) available.set(pluginId, plugins.isEnabled(pluginId) || plugins.isAwaitingActivation(pluginId));
+      return available.get(pluginId) ? [{ pluginId, id: name.slice(prefix.length), title }] : [];
+    });
   }
 
   async forwardCommand(context: CapabilityContext, pluginId: string, commandId: string, input: unknown) {

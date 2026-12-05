@@ -6,6 +6,8 @@ import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import { WorkbenchApp } from "@huhu/workbench-app";
 
+vi.mock("@huhu/plugin-notes/ui", () => ({ DocumentSessionConnection: () => null, contributions: {} }));
+
 test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确认贡献", async () => {
   const sockets: Socket[] = [];
   class Socket {
@@ -29,12 +31,16 @@ test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确�
   const pluginRequests: { baseUrl: string; signal: AbortSignal | null | undefined; respond(data: unknown): void }[] = [];
   const calls: string[] = [];
   const activeSsh = [
-    { id: "ssh", state: "active", title: "远程连接" },
-    { id: "ledger", state: "disabled", title: "账本" },
+    { id: "ssh", runtimeState: "active", desiredEnabled: true, title: "远程连接" },
+    { id: "ledger", runtimeState: "inactive", desiredEnabled: false, title: "账本" },
   ];
   const activeLedger = [
-    { id: "ssh", state: "disabled", title: "远程连接" },
-    { id: "ledger", state: "active", title: "账本" },
+    { id: "ssh", runtimeState: "inactive", desiredEnabled: false, title: "远程连接" },
+    { id: "ledger", runtimeState: "active", desiredEnabled: true, title: "账本" },
+  ];
+  const coldSsh = [
+    { id: "ssh", runtimeState: "inactive", desiredEnabled: true, reasonCode: "awaiting-activation", title: "远程连接" },
+    activeSsh[1]!,
   ];
   vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
     const { origin, pathname } = new URL(url);
@@ -91,18 +97,27 @@ test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确�
     expectPending();
     expect(calls).not.toContain("ssh.hosts.list");
 
-    await respond(0, activeSsh);
+    await respond(0, coldSsh);
     expect(document.documentElement.dataset).toMatchObject({ mode: "light", density: "compact" });
     expect(rail("远程连接")).not.toBeNull();
     expect(rail("账本")).toBeNull();
+    expect(widget()).toBeNull();
+    expect(pinnedCard()?.textContent).toContain("卡片所需的插件等待按需启动");
+    expect(calls).not.toContain("ssh.hosts.list");
+
+    const pluginEvent = (seq: number) =>
+      act(async () => {
+        sockets[0]!.onmessage?.({ data: JSON.stringify({ type: "entity.changed", vaultId: endpoint.vaultId, seq, payload: { kind: "plugins", id: "ssh", op: "updated" } }) });
+        await advance();
+      });
+    await pluginEvent(1);
+    expect(pluginRequests).toHaveLength(2);
+    await respond(1, activeSsh);
     expect(widget()).not.toBeNull();
     expect(calls).toContain("ssh.hosts.list");
 
-    await act(async () => {
-      sockets[0]!.onmessage?.({ data: JSON.stringify({ type: "plugin.stateChanged", vaultId: endpoint.vaultId, seq: 1, payload: { id: "ssh", state: "disabled" } }) });
-      await advance();
-    });
-    expect(pluginRequests).toHaveLength(2);
+    await pluginEvent(2);
+    expect(pluginRequests).toHaveLength(3);
     expect(rail("远程连接")).not.toBeNull();
     expect(widget()).not.toBeNull();
 
@@ -112,11 +127,11 @@ test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确�
       sockets[1]!.onopen?.();
       await advance();
     });
-    expect(pluginRequests[1]?.signal?.aborted).toBe(true);
+    expect(pluginRequests[2]?.signal?.aborted).toBe(true);
     expectPending();
-    await respond(1, activeSsh);
+    await respond(2, activeSsh);
     expectPending();
-    await respond(2, activeLedger);
+    await respond(3, activeLedger);
     expect(rail("账本")).not.toBeNull();
     expect(rail("远程连接")).toBeNull();
     expect(pinnedCard()?.textContent).toContain("卡片所需的插件已停用");

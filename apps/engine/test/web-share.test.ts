@@ -166,7 +166,7 @@ test("停用 Agent 且缺少 HC 和原生 PTY 时，SSH 仍可执行并分别释
       if (!result.ok) throw new Error(capability + " " + result.error.code + " " + result.error.message);
       return result.data as T;
     };
-    expect(await call("plugins.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", state: "disabled" })]));
+    expect(await call("plugins.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", runtimeState: "inactive" })]));
     const catalog = await call<{ name: string }[]>("capabilities.list", { includeInactive: true });
     expect(catalog.some(({ name }) => name.startsWith("ssh.local."))).toBe(false);
     const { hostId } = await call<{ hostId: string }>("ssh.hosts.configure", {

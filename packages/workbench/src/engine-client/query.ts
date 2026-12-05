@@ -184,6 +184,7 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
   const periodic = entityKind === "periodic-plan" || entityKind === "periodic-occurrence";
   if (e.type === "entity.changed") {
     prefixes.push(...(ENTITY_CAPS[entityKind] ?? []));
+    if (entityKind === "plugins") prefixes.push("plugins.", "capabilities.");
     if (periodic && typeof p["sourcePlugin"] === "string" && Object.hasOwn(PERIODIC_SOURCE_CAPS, p["sourcePlugin"])) {
       prefixes.push(...PERIODIC_SOURCE_CAPS[p["sourcePlugin"]]!);
     }
@@ -211,7 +212,7 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
     predicate: ({ queryKey: [id, capability] }) => id === vaultId && typeof capability === "string" && prefixes.some((prefix) => capability.startsWith(prefix)),
   });
   const summaries = ["home.", "health."];
-  if (e.type === "plugin.stateChanged" || (e.type === "entity.changed" && entityKind === "tool-access")) {
+  if (e.type === "plugin.stateChanged" || (e.type === "entity.changed" && (entityKind === "tool-access" || entityKind === "plugins"))) {
     const permissions = qc.invalidateQueries(matches(prefixes));
     const derived = refreshQueries(qc, matches(summaries), [signal]);
     return waitForRefresh(

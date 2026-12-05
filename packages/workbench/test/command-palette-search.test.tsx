@@ -87,6 +87,21 @@ test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居�
   expect(options()).toEqual(["收件箱", "邮件"]);
 });
 
+test("扩展命令等待当前 Vault 的列表，停用时从已打开的搜索面板移除", async () => {
+  const call = vi.fn(async (name: string) => name === "plugins.commands.list" ? [{ pluginId: "sample", id: "clip", title: "样例命令" }] : { result: "完成" });
+  await mount({ vaultId: "vault-a", call } as unknown as EngineClient);
+  await modK();
+  expect(call).not.toHaveBeenCalled();
+  expect(options()).not.toContain("样例命令");
+
+  await act(async () => registry.setEnabledPlugins(["sample"]));
+  expect(call).toHaveBeenCalledWith("plugins.commands.list", {});
+  expect(options()).toContain("样例命令");
+  await act(async () => registry.setEnabledPlugins([]));
+  expect(options()).not.toContain("样例命令");
+  expect(call.mock.calls.every(([name]) => name === "plugins.commands.list")).toBe(true);
+});
+
 test("命令行提供固定图槽和选中项的 Enter 提示，Esc 回到实际入口", async () => {
   await mount(null);
   const opener = document.body.appendChild(document.createElement("button"));
@@ -271,11 +286,14 @@ test("换了客户端：旧端点的扩展命令立刻消失，新清单回来�
     vaultId: "vault-b",
     call: vi.fn((method: string) => (method === "plugins.commands.list" ? new Promise((resolve) => (release = resolve)) : Promise.resolve([]))),
   } as unknown as EngineClient;
+  registry.setEnabledPlugins(["demo"]);
   await mount(first);
   await modK();
   expect(options()).toContain("旧端点命令");
+  await act(async () => registry.setEnabledPlugins("pending"));
   await mount(second);
   expect(options()).not.toContain("旧端点命令");
+  await act(async () => registry.setEnabledPlugins(["demo"]));
   await act(async () => release([]));
   expect(options()).not.toContain("旧端点命令");
 });

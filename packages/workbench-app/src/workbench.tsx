@@ -1,6 +1,6 @@
 import "@huhu/ui/styles.css";
 import "@huhu/workbench/shell.css";
-import { parseWebLocation } from "@huhu/contracts";
+import { hasPluginContributions, parseWebLocation, type PluginStatus } from "@huhu/contracts";
 import { appearanceController, EmptyState } from "@huhu/ui";
 import { contributions as automationsUi, InboxScheduleDialog, PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
 import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
@@ -50,7 +50,7 @@ import {
   type EngineEndpoint,
 } from "@huhu/workbench";
 import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Plug, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
 const taskAutomationViews = { InboxScheduleDialog, PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
@@ -59,19 +59,20 @@ const taskAutomationViews = { InboxScheduleDialog, PlanScheduleControls, TaskRun
 function PluginFilter({ registry, resetList }: { registry: ContributionRegistry; resetList: RefObject<(() => void) | null> }) {
   const { vaultId } = useEngine();
   const qc = useQueryClient();
-  const plugins = useCapability<{ id: string; state: string }[]>("plugins.list");
+  const plugins = useCapability<PluginStatus[]>("plugins.list");
   useLayoutEffect(() => {
     resetList.current = () => {
-      registry.setEnabledPlugins(null);
+      registry.setEnabledPlugins("pending");
       // Cancel a pre-disconnect request so its response cannot republish the previous list.
       void qc.resetQueries({ queryKey: queryKey(vaultId, "plugins.list"), exact: true });
     };
     return () => {
       resetList.current = null;
+      registry.setEnabledPlugins("pending");
     };
   }, [qc, registry, resetList, vaultId]);
   useLayoutEffect(() => {
-    registry.setEnabledPlugins(plugins.data?.filter((p) => p.state === "active").map((p) => p.id) ?? null);
+    registry.setEnabledPlugins(plugins.data?.filter(hasPluginContributions).map(({ id }) => id) ?? "pending");
   }, [plugins.data, registry]);
   return null;
 }
@@ -351,6 +352,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
   }, [client]);
 
   const shellState: EngineState = endpoint ? state : state === "ready" ? "starting" : state;
+  const visibleModules = useSyncExternalStore(registry.subscribe, registry.getSnapshot).modules;
   const [tourOpen, setTourOpen] = useState(false);
   const shell = (
     <>
@@ -380,7 +382,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
       {endpoint?.token && !browser ? <SshStartup /> : null}
       {shell}
       {endpoint ? <PluginFilter registry={registry} resetList={resetPluginList} /> : null}
-      {endpoint ? <QuickCapture /> : null}
+      {endpoint && visibleModules.some(({ id }) => id === "inbox") ? <QuickCapture /> : null}
       {endpoint ? <FocusPauseOnClose /> : null}
       {endpoint ? (
         <ReminderToasts

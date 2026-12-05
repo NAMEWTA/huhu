@@ -24,6 +24,7 @@ const fixtures = vi.hoisted(() => ({
 vi.mock("../src/engine-client/react.js", () => ({
   useEngine: () => ({ vaultId: "fixture", endpoint: { baseUrl: "http://localhost", token: "fixture", vaultId: "fixture" }, call: fixtures.call }),
   useCapability: (name: string) => ({ data: fixtures.data.get(name), isSuccess: fixtures.data.has(name), refetch: async () => undefined }),
+  useDiscoveredCapabilities: () => ({ data: [{ name: "ssh.quickConnections.start" }], isPending: false, isError: false }),
   useEngineEvents: () => undefined,
   useQueryClient: () => ({ invalidateQueries: fixtures.invalidateQueries }),
 }));
@@ -269,8 +270,8 @@ test("设置仅保留已访问页的 DOM，减少动效时可即时返回未保�
 });
 
 test("插件中心状态可用方向键筛选，发现详情返回原卡片并在减少动效下直接落位", async () => {
-  const one = { id: "one", title: "甲", description: "甲说明", version: "1", origin: "builtin", state: "active", dependsOn: [], permissions: [] };
-  fixtures.data.set("plugins.list", [one, { ...one, id: "two", title: "乙", state: "disabled" }]);
+  const one = { id: "one", title: "甲", description: "甲说明", version: "1", origin: "builtin", runtimeState: "active", desiredEnabled: true, dependsOn: [], permissions: [] };
+  fixtures.data.set("plugins.list", [one, { ...one, id: "two", title: "乙", runtimeState: "inactive", desiredEnabled: false }]);
   const example = { id: one.id, manifest: one, publisher: "Huhu", tags: [], installed: true, source: "sample" };
   const neighbour = { ...example, id: "two", manifest: { ...one, id: "two", title: "乙" } };
   fixtures.data.set("plugins.examples", [example, neighbour]);
@@ -313,7 +314,7 @@ test("插件中心状态可用方向键筛选，发现详情返回原卡片并�
 });
 
 test("卸载扩展写入期间冻结操作，失败后显示错误并允许重试", async () => {
-  const extension = { id: "one", title: "扩展甲", description: "", version: "1", origin: "external", state: "active", dependsOn: [], permissions: [] };
+  const extension = { id: "one", title: "扩展甲", description: "", version: "1", origin: "external", runtimeState: "active", desiredEnabled: true, dependsOn: [], permissions: [] };
   fixtures.data.set("plugins.list", [extension]);
   let reject!: (reason: unknown) => void;
   fixtures.call.mockReturnValueOnce(new Promise<unknown>((_resolve, fail) => (reject = fail)));

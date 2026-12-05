@@ -1,4 +1,4 @@
-import { errors, isWorkbenchCaller } from "@huhu/contracts";
+import { errors, isWorkbenchCaller, PluginStatusSchema } from "@huhu/contracts";
 import { z } from "zod";
 import type { EventLog } from "../event-log.js";
 import type { PluginManager } from "../plugin-manager.js";
@@ -127,7 +127,7 @@ export function registerHealthCapabilities(registry: CapabilityRegistry, d: Heal
     output: z.object({
       time: z.string(),
       vault: z.object({ id: z.string(), readOnly: z.boolean(), counts: z.record(z.string(), z.number()) }),
-      plugins: z.array(z.object({ id: z.string(), version: z.string(), state: z.string(), error: z.string().optional() })),
+      plugins: z.array(z.object({ id: z.string(), version: z.string(), runtimeState: PluginStatusSchema.shape.runtimeState, reasonCode: PluginStatusSchema.shape.reasonCode, error: z.string().optional() })),
       overall: z.string(),
       checks: z.array(CheckDto),
       events: z.array(z.object({ time: z.string(), module: z.string(), message: z.string(), tone: z.string() })),
@@ -140,7 +140,7 @@ export function registerHealthCapabilities(registry: CapabilityRegistry, d: Heal
       return {
         time: new Date().toISOString(),
         vault: { id: d.vault.id, readOnly: d.vault.readOnly, counts: d.index.counts() },
-        plugins: d.plugins.list().map((p) => ({ id: p.id, version: p.version, state: d.plugins.state(p.id)!, ...(workbench && p.error ? { error: p.error } : {}) })),
+        plugins: d.plugins.list().map(({ id, version, runtimeState, reasonCode, error }) => ({ id, version, runtimeState, reasonCode, ...(workbench && error && { error }) })),
         overall: r.overall,
         checks: workbench ? r.checks : publicChecks(r.checks),
         events: events.map(({ time, module, message, tone }) => ({ time, module, message, tone })),

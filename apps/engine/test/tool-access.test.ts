@@ -80,7 +80,7 @@ test("两个 Vault 分开保存工具选择，重启保持版本，未配置的�
     }
     expect((await mcpRequest(url(a, "/mcp"), http, initializeMcp)).status).toBe(404);
 
-    expect(await data(call(a, "plugins.setEnabled", { id: "mcp", enabled: true }))).toMatchObject({ state: "active" });
+    expect(await data(call(a, "plugins.setEnabled", { id: "mcp", enabled: true }))).toMatchObject({ runtimeState: "active" });
     expect(await data(call(a, "gateway.mcp.update", { enabled: true }))).toMatchObject({ enabled: true });
     let httpSession = await openMcpSession(url(a, "/mcp"), http);
     expect(await mcp(a, http, httpSession, "tools/list")).toMatchObject({ result: { tools: [] } });

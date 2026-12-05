@@ -71,7 +71,7 @@ engineTest(
       expect(issued.ok).toBe(true);
       const { token } = z.object({ token: z.string() }).parse(issued.ok ? issued.data : undefined);
       expect(await discovered(token)).toEqual([]);
-      expect(await call("plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
+      expect(await call("plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
       expect(await entries(false)).toEqual([]);
       expect(await entries(true)).toEqual(active.map((entry) => ({ ...entry, availability: "plugin-disabled" })));
       for (const name of names) expect(await call("gateway.update", { capability: name, exposed: true })).toMatchObject({ ok: true });
@@ -83,7 +83,7 @@ engineTest(
       const selected = active.map((entry) => ({ ...entry, selected: true }));
       expect(await entries(true)).toEqual(selected.map((entry) => ({ ...entry, availability: "plugin-disabled" })));
       expect(await discovered(token)).toEqual([]);
-      expect(await call("plugins.setEnabled", { id: "mail", enabled: true })).toMatchObject({ ok: true, data: { state: "active" } });
+      expect(await call("plugins.setEnabled", { id: "mail", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
       expect(await entries(true)).toEqual(selected.map((entry) => ({ ...entry, exposed: true })));
       expect(await discovered(token)).toEqual(names);
       expect(await call("mail.oauth.availability", {}, token)).toMatchObject({ ok: true, data: { gmail: false, outlook: false } });

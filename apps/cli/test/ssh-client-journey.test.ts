@@ -106,7 +106,7 @@ test.skipIf(process.platform === "win32").each(["CLI", "MCP"] as const)("%s owns
   const peer = new Client({ name: "distinct-session", version: "1" });
   try {
     const desktop: Invoke = async (capability, input = {}) => engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }) as Promise<CapabilityResult<never>>;
-    expect(use(await desktop("plugins.list"))).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", state: "disabled" })]));
+    expect(use(await desktop("plugins.list"))).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", runtimeState: "inactive" })]));
     const cli: Invoke = async (capability, input = {}) => {
       const output: string[] = [];
       await run(["call", capability, "--vault", vaultPath, "--json", "--input-json", JSON.stringify(input)], {

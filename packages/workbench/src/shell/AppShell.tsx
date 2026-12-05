@@ -167,7 +167,7 @@ const ENGINE_TEXT = { ready: "引擎就绪", starting: "引擎启动中", stoppe
 
 /** 应用外壳（原型 App）：窗口栏 → 左侧图标栏 + 主区（标签条 → 面包屑栏 → 模块页面）。模块各自带自己的导航栏。 */
 export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine, statusSlot, statusBar, version, search, onOpenTour }: AppShellProps) {
-  const { modules, settingsPages } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
+  const { modules, settingsPages, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const s = useStore(ui);
   const vaultId = useOptionalEngine()?.vaultId;
   const moduleTabId = useId();
@@ -207,9 +207,10 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
       mounted = false;
     };
   }, []);
+  const notesActive = s.activeModule === "notes" && modules.some(({ id }) => id === "notes");
   useEffect(() => {
-    void host()?.appMenu?.update(engineState === "ready", s.activeModule === "notes", vaultWritable);
-  }, [engineState, s.activeModule, vaultWritable]);
+    void host()?.appMenu?.update(engineState === "ready", notesActive, vaultWritable);
+  }, [engineState, notesActive, vaultWritable]);
   const requestVaultSwitch = useCallback((target?: { path: string; name: string }) => {
     void checkExitParticipants(localExitRequest("vault")).then((allowed) => {
       if (!allowed) return;
@@ -383,9 +384,17 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     }
   }
   if (!active) {
+    const installedModule = s.activeModule !== null && registry.hasModule(s.activeModule);
     panes.push({
       key: EMPTY_PANE,
-      node: (
+      node: installedModule && pluginsPending ? (
+        <div role="status"><EmptyState title="正在读取插件…" /></div>
+      ) : installedModule ? (
+        <EmptyState
+          title="此功能当前不可用"
+          action={<button type="button" className="hu-btn" onClick={() => void s.openModule("plugins")}>打开插件中心</button>}
+        />
+      ) : (
         <EmptyState
           title="没有打开的功能"
           hint={narrow ? "从工作台导航选择模块。" : "选择左侧的模块开始。"}

@@ -104,7 +104,7 @@ export class ContributionRegistry {
   private widgets = new Map<HomeWidgetType, HomeWidgetContribution>();
   private settingsPages = new Map<string, SettingsPageContribution>();
   private listeners = new Set<() => void>();
-  private enabled: ReadonlySet<string> | null = null;
+  private enabled: ReadonlySet<string> | "pending" = "pending";
   private snapshotCache: ContributionSnapshot | null = null;
 
   register(c: Contributions): () => void {
@@ -150,10 +150,10 @@ export class ContributionRegistry {
     });
   }
 
-  /** 按当前 Vault 的可用列表过滤贡献。等待列表时（null）只展示 `kernel`。 */
-  setEnabledPlugins(ids: Iterable<string> | null): void {
-    if (ids === null && this.enabled === null) return;
-    this.enabled = ids === null ? null : new Set(ids);
+  /** 按当前 Vault 的可用列表过滤贡献。等待列表时（pending）只展示 `kernel`。 */
+  setEnabledPlugins(ids: Iterable<string> | "pending"): void {
+    if (ids === "pending" && this.enabled === "pending") return;
+    this.enabled = ids === "pending" ? "pending" : new Set(ids);
     this.changed();
   }
 
@@ -166,8 +166,12 @@ export class ContributionRegistry {
     this.changed();
   }
 
-  private visible(plugin: string): boolean {
-    return plugin === "kernel" || this.enabled?.has(plugin) === true;
+  hasModule(id: string): boolean {
+    return this.modules.has(id);
+  }
+
+  hasVisiblePlugin(plugin: string): boolean {
+    return plugin === "kernel" || (this.enabled !== "pending" && this.enabled.has(plugin));
   }
 
   private changed(): void {
@@ -183,12 +187,12 @@ export class ContributionRegistry {
   /** 稳定引用的快照（useSyncExternalStore 要求未变化时返回同一对象）。 */
   getSnapshot = (): ContributionSnapshot => {
     this.snapshotCache ??= {
-      pluginsPending: this.enabled === null,
-      modules: [...this.modules.values()].filter((m) => this.visible(m.plugin)).sort((a, b) => GROUP_RANK[a.group] - GROUP_RANK[b.group] || a.order - b.order),
-      commands: [...this.commands.values()].filter((c) => this.visible(c.plugin)),
-      homeWidgets: [...this.widgets.values()].filter((w) => this.visible(w.plugin)).sort((a, b) => a.order - b.order),
+      pluginsPending: this.enabled === "pending",
+      modules: [...this.modules.values()].filter((m) => this.hasVisiblePlugin(m.plugin)).sort((a, b) => GROUP_RANK[a.group] - GROUP_RANK[b.group] || a.order - b.order),
+      commands: [...this.commands.values()].filter((c) => this.hasVisiblePlugin(c.plugin)),
+      homeWidgets: [...this.widgets.values()].filter((w) => this.hasVisiblePlugin(w.plugin)).sort((a, b) => a.order - b.order),
       // 系统页在前（按 order），插件页在后（先按插件在 modules 中的顺序，再按 order）
-      settingsPages: [...this.settingsPages.values()].filter((p) => this.visible(p.plugin)).sort((a, b) => Number(a.plugin !== "kernel") - Number(b.plugin !== "kernel") || a.order - b.order || a.id.localeCompare(b.id)),
+      settingsPages: [...this.settingsPages.values()].filter((p) => this.hasVisiblePlugin(p.plugin)).sort((a, b) => Number(a.plugin !== "kernel") - Number(b.plugin !== "kernel") || a.order - b.order || a.id.localeCompare(b.id)),
     };
     return this.snapshotCache;
   };

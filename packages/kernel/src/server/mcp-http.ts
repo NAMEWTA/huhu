@@ -212,7 +212,7 @@ export class McpSessions {
         };
         const detachTools = this.deps.externalMcpTools?.()?.subscribe(notify);
         const detachEvents = this.deps.events.subscribe((event) => {
-          if (event.type === "plugin.stateChanged" || (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "tool-access")) notify(MCP_ENTRY_KINDS);
+          if (event.type === "plugin.stateChanged" || (event.type === "entity.changed" && "kind" in event.payload && (event.payload.kind === "tool-access" || event.payload.kind === "plugins"))) notify(MCP_ENTRY_KINDS);
         });
         signal.addEventListener(
           "abort",

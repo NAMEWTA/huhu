@@ -149,7 +149,7 @@ test("四种入口共享 homecli 能力与 Space 修订，撤权后拒绝原意�
   expect(await mcp.call(capability, mcpEdit, mcpIntent)).toMatchObject(noExposure);
   expect(unwrap(await manage("web.invitations.revoke", { id: invitation.id }))).toEqual({ revoked: true });
   expect((await web(capability, webEdit, webIntent)).status).toBe(401);
-  expect(unwrap(await manage("plugins.setEnabled", { id: "homecli", enabled: false }))).toMatchObject({ state: "disabled" });
+  expect(unwrap(await manage("plugins.setEnabled", { id: "homecli", enabled: false }))).toMatchObject({ runtimeState: "inactive" });
   expect(await manage(capability, changed(byMcp, "Disabled"))).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
 });
 

@@ -101,7 +101,7 @@ test.skipIf(process.platform !== "linux")("Mail and SSH authenticate after an En
     const vaultId = initial.vault.id;
     const instance = initial.moduleCredentialHost?.localVaultInstanceId;
     for (const id of ["mail", "ssh", "safe"]) {
-      expect(await call(initial, "plugins.setEnabled", { id, enabled: true })).toMatchObject({ state: "active" });
+      expect(await call(initial, "plugins.setEnabled", { id, enabled: true })).toMatchObject({ runtimeState: "active" });
     }
     expect(statSync(rootFile).mode & 0o777).toBe(0o600);
     expect(statSync(state).mode & 0o777).toBe(0o700);

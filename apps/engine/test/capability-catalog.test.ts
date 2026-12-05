@@ -96,7 +96,7 @@ test("静态目录在 SSH 停用、重启和重新启用后保留描述，由同
     expect(names).toContain("web.share.start");
     expect(await call(engine, "ssh.hosts.list", {}, engine.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
 
-    expect(await call(engine, "plugins.setEnabled", { id: "ssh", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
+    expect(await call(engine, "plugins.setEnabled", { id: "ssh", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
     const inactive = published.map((entry) => ({ ...entry, availability: "plugin-disabled" }));
     expect((await directory(engine, true)).filter((entry) => entry.plugin === "ssh")).toEqual(inactive);
     expect((await directory(engine, false)).some((entry) => entry.plugin === "ssh")).toBe(false);
@@ -121,7 +121,7 @@ test("静态目录在 SSH 停用、重启和重新启用后保留描述，由同
 
     const restarted = desktopDiscovery(engine);
     expect(await discoveredNames(...restarted)).not.toContain("ssh.hosts.list");
-    expect(await call(engine, "plugins.setEnabled", { id: "ssh", enabled: true })).toMatchObject({ ok: true, data: { state: "active" } });
+    expect(await call(engine, "plugins.setEnabled", { id: "ssh", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
     expect(await discoveredNames(...restarted)).toContain("ssh.hosts.list");
     expect((await directory(engine, true)).filter((entry) => entry.plugin === "ssh")).toEqual(published);
     expect(await call(engine, "ssh.hosts.list")).toEqual({ ok: true, data: [] });
@@ -145,13 +145,13 @@ test("任务插件停用时可预配置静态工具，重开与启用沿用相�
     const entry = (await directory(engine, true)).find((item) => item.name === capability)!;
     expect(entry).toMatchObject({ plugin: "tasks", scope: "write", availability: "active", exposed: false, input: { properties: { title: { type: "string" } } } });
     expect(await call(engine, capability, input, engine.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
-    expect(await call(engine, "plugins.setEnabled", { id: "tasks", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
+    expect(await call(engine, "plugins.setEnabled", { id: "tasks", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
     expect(await call(engine, "gateway.update", { capability, exposed: true })).toMatchObject({ ok: true });
     await engine.shutdown();
     engine = await boot({ vaultPath: dir });
     expect((await directory(engine, true)).find((item) => item.name === capability)).toEqual({ ...entry, selected: true, exposed: false, availability: "plugin-disabled" });
     expect(await call(engine, capability, input, engine.cliToken)).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
-    expect(await call(engine, "plugins.setEnabled", { id: "tasks", enabled: true })).toMatchObject({ ok: true, data: { state: "active" } });
+    expect(await call(engine, "plugins.setEnabled", { id: "tasks", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
     expect((await directory(engine, true)).find((item) => item.name === capability)).toEqual({ ...entry, selected: true, exposed: true, availability: "active" });
     const created = await call(engine, capability, input, engine.cliToken, "static-catalog-create");
     expect(created, JSON.stringify(created)).toMatchObject({ ok: true, data: input });
@@ -247,11 +247,11 @@ test("MCP 来源管理按插件生命周期加载，显式停用关闭唯一 HTT
     const endpoint = `http://127.0.0.1:${engine.port}/mcp`;
     const token = await issueMcpCredential(engine);
     const handle = await openMcpSession(endpoint, token);
-    expect(await call(engine, "plugins.setEnabled", { id: "mcp", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
+    expect(await call(engine, "plugins.setEnabled", { id: "mcp", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
     expect((await mcpRequest(endpoint, token, mcpRpc("tools/list"), handle)).status).toBe(404);
     expect(await call(engine, "mcp.sources.list")).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
     expect((await directory(engine, true)).find(({ name }) => name === "mcp.sources.create")).toMatchObject({ availability: "plugin-disabled", exposed: false });
-    expect(await call(engine, "plugins.setEnabled", { id: "mcp", enabled: true })).toMatchObject({ ok: true, data: { state: "active" } });
+    expect(await call(engine, "plugins.setEnabled", { id: "mcp", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
     expect(await call(engine, "gateway.get")).toMatchObject({ ok: true, data: { mcp: { enabled: false } } });
     expect(await call(engine, "mcp.sources.list")).toMatchObject({ ok: true, data: { sources: [{ source: { namespace: "fixture", enabled: false } }] } });
   } finally {

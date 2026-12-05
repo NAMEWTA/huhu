@@ -50,7 +50,7 @@ const readRecents = (): string[] => {
  * 展开状态仍由 UI store 的 `paletteOpen` 持有，其他入口（功能标签「+」、应用菜单）照旧调用 `setPaletteOpen(true)`。
  */
 export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPaletteProps) {
-  const { modules, commands } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
+  const { modules, commands, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const s = useStore(ui);
   const open = s.paletteOpen;
   const setOpen = s.setPaletteOpen;
@@ -147,14 +147,14 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     perform();
   }, [open]);
 
-  // 外部扩展注册的命令：打开面板时读取（扩展启停后下次打开即更新）
+  // 展开时读取声明，并随当前 Vault 的贡献刷新。
   const [pluginCommands, setPluginCommands] = useState<ExternalCommandRef[]>([]);
   // 换了客户端（切 Vault / 端点）就立刻放掉旧端点的命令，新清单回来之前不显示也不执行它们
   useLayoutEffect(() => {
     setPluginCommands([]);
-  }, [client]);
+  }, [client, pluginsPending]);
   useEffect(() => {
-    if (!open || !client) return;
+    if (!open || !client || pluginsPending) return;
     let alive = true;
     client
       .call<ExternalCommandRef[]>("plugins.commands.list", {})
@@ -163,7 +163,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     return () => {
       alive = false;
     };
-  }, [open, client]);
+  }, [open, client, commands, pluginsPending]);
 
   // Invalidate the previous generation before painting, including empty queries and replacement clients.
   useLayoutEffect(() => {
@@ -221,16 +221,17 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         },
       })),
       ...commands.map((c): PaletteItem => ({ id: `cmd:${c.id}`, group: "command", title: c.title, icon: <Command />, run: c.run })),
-      ...pluginCommands.map((c): PaletteItem => ({
+      ...pluginCommands.filter((c) => registry.hasVisiblePlugin(c.pluginId)).map((c): PaletteItem => ({
         id: `ext:${c.pluginId}:${c.id}`,
         group: "command",
         title: c.title,
         icon: <Command />,
         hint: `扩展 · ${c.pluginId}`,
+        isCurrent: () => currentClient.current === client && registry.hasVisiblePlugin(c.pluginId),
         run: () => void (client && runExternalCommand(client, c).catch(() => undefined)),
       })),
     ],
-    [modules, commands, pluginCommands, client, s, ui],
+    [modules, commands, pluginCommands, client, registry, s, ui],
   );
   const items = useMemo(() => {
     const items = [...rankItems(base, q, recents), ...results];

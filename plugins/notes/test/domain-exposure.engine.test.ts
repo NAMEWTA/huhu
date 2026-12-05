@@ -722,11 +722,11 @@ test("disabled domain plugins retain static declarations and existing choices", 
     await f.choose(capability, true);
     const declared = f.engine().registry.getDescriptor(capability);
     expect(declared).toBeDefined();
-    expect(await f.callDesktop("plugins.setEnabled", { id: plugin, enabled: false })).toMatchObject({ state: "disabled" });
+    expect(await f.callDesktop("plugins.setEnabled", { id: plugin, enabled: false })).toMatchObject({ runtimeState: "inactive" });
     expect(f.engine().registry.get(capability)).toBeUndefined();
     expect(await f.callDesktop("capabilities.list", { includeInactive: true })).toEqual(expect.arrayContaining([expect.objectContaining({ name: capability, availability: "plugin-disabled", selected: true, exposable: true })]));
     expect(await f.invoke(capability, input)).toMatchObject({ error: { code: "PLUGIN_DISABLED" } });
-    expect(await f.callDesktop("plugins.setEnabled", { id: plugin, enabled: true })).toMatchObject({ state: "active" });
+    expect(await f.callDesktop("plugins.setEnabled", { id: plugin, enabled: true })).toMatchObject({ runtimeState: "active" });
     expect(f.engine().registry.getDescriptor(capability)).toBe(declared);
     expect(await f.invoke(capability, input)).toMatchObject({ ok: true });
   }

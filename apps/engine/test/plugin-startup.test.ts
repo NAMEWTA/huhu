@@ -1,9 +1,12 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { AccessKeyCreateResultSchema } from "@huhu/contracts";
 import * as kernel from "@huhu/kernel";
 import { afterEach, expect, test, vi } from "vitest";
+import { z } from "zod";
+import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 
@@ -26,18 +29,28 @@ async function open(vaultPath: string, options: Partial<Parameters<typeof boot>[
   return engine;
 }
 
-type FixtureManifest = { defaultEnabled?: boolean; activation?: "on-demand"; dependsOn?: string[] };
+type FixtureManifest = { defaultEnabled?: boolean; activation?: "on-demand"; dependsOn?: string[]; echo?: true };
 
 function preparePackages(vault: string, marker: string, packages: Record<string, FixtureManifest>): void {
   const state = path.join(vault, ".huhu");
   const records: Record<string, { version: string; grants: string[] }> = {};
   const trust: Record<string, string> = {};
-  for (const [id, properties] of Object.entries(packages)) {
+  for (const [id, { echo, ...properties }] of Object.entries(packages)) {
     const version = "1.0.0";
     const root = path.join(state, "plugins", "external", id, version);
-    const manifest = JSON.stringify({ id, title: id, description: "", origin: "external", main: "main.mjs", version, ...properties });
+    const commandDescriptors = echo
+      ? [{
+          owner: id, commandId: "echo", title: "Echo", description: "Return the request text.", scope: "read", retry: "read-only", risk: "normal", dependencies: [],
+          input: { type: "object", properties: { text: { type: "string" } }, required: ["text"], additionalProperties: false },
+          output: { type: "string" },
+        }]
+      : undefined;
+    const manifest = JSON.stringify({ id, title: id, description: "", origin: "external", main: "main.mjs", version, ...properties, ...(commandDescriptors && { contributes: { commandDescriptors } }) });
     const script = `import { appendFileSync } from "node:fs";
-      export function activate() { appendFileSync(${JSON.stringify(marker)}, ${JSON.stringify(id + "\n")}); }`;
+      export function activate(api) {
+        appendFileSync(${JSON.stringify(marker)}, ${JSON.stringify(id + "\n")});
+        ${echo ? 'api.registerCommand("echo", ({ text }) => text);' : ""}
+      }`;
     mkdirSync(root, { recursive: true });
     writeFileSync(path.join(root, "huhu-plugin.json"), manifest);
     writeFileSync(path.join(root, "main.mjs"), script);
@@ -203,4 +216,84 @@ test("a conflicting preference write leaves the running Engine's resources untou
   expect(getManager().status("tasks")).toMatchObject({ desiredEnabled: false, runtimeState: "active" });
   expect(engine.registry.get("tasks.list")).toBeDefined();
   expect(order(marker).filter((id) => id === "tasks")).toEqual(["tasks"]);
+});
+
+test("stopping a Task reminder source suspends delivery and keeps the original plan for reopening", async () => {
+  const engine = await open(directory());
+  const call = (capability: string, input: object, intentKey?: string) =>
+    engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: intentKey ?? randomUUID(), ...(intentKey && { intentKey }) });
+  const task = await call("tasks.create", { title: "停用期间待发的提醒", type: "human" });
+  expect(task).toMatchObject({ ok: true, data: { id: expect.any(String) } });
+  if (!task.ok) throw new Error(task.error.message);
+  const { id: taskId } = task.data as { id: string };
+  const dueAt = Date.now() + 1_200;
+  const scheduledFor = new Date(dueAt).toISOString();
+  const intentId = randomUUID();
+  const created = await call("automations.plans.createTaskReminder", { taskId, scheduledFor, intentId }, intentId);
+  expect(created).toMatchObject({ ok: true, data: { planId: expect.any(String), revision: expect.any(String) } });
+  if (!created.ok) throw new Error(created.error.message);
+  const { planId, revision } = created.data as { planId: string; revision: string };
+  const read = () => call("automations.plans.read", { planId });
+  const toggle = (enabled: boolean) => call("plugins.setEnabled", { id: "tasks", enabled });
+
+  expect(await toggle(false)).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
+  expect(await read()).toMatchObject({ ok: true, data: { planId, revision, intent: "enabled", availability: { state: "blocked", reason: "plugin-disabled" }, nextAt: null, lastOccurrence: null } });
+  await new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, dueAt - Date.now()) + 600));
+  expect(await call("notifications.list", {})).toMatchObject({ ok: true, data: [] });
+
+  expect(await toggle(true)).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+  expect(await toggle(true)).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+  await expect.poll(read, { timeout: 5_000 }).toMatchObject({ ok: true, data: { planId, revision, intent: "enabled", availability: { state: "ready" }, lastOccurrence: { state: "completed" } } });
+  const notifications = await call("notifications.list", {});
+  expect(notifications).toMatchObject({ ok: true, data: [{ title: "任务提醒：停用期间待发的提醒", module: "tasks" }] });
+  expect(await call("tasks.read", { id: taskId })).toMatchObject({ ok: true, data: { status: "open" } });
+}, 10_000);
+
+test("real HTTP and MCP discovery project a cold declaration without starting the extension", async () => {
+  const vault = directory();
+  const marker = path.join(directory(), "demand.log");
+  const id = "external-demand";
+  const name = `extensions.${id}.echo`;
+  seedPluginPreferences(vault, { mcp: true });
+  preparePackages(vault, marker, { [id]: { defaultEnabled: true, activation: "on-demand", echo: true } });
+  const engine = await open(vault);
+  const origin = `http://127.0.0.1:${engine.port}`;
+  const endpoint = origin + "/mcp";
+  const http = (capability: string, input: object, token = engine.rendererToken) => fetch(origin + "/api/v1/call", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }),
+  }).then((reply) => reply.json());
+  const discover = (token: string) => fetch(origin + "/api/v1/capabilities", {
+    headers: { authorization: `Bearer ${token}` },
+  }).then((reply) => reply.json() as Promise<{ name: string }[]>);
+  expect((await discover(engine.rendererToken)).some((entry) => entry.name === name)).toBe(true);
+  expect((await discover(engine.cliToken)).some((entry) => entry.name === name)).toBe(false);
+  expect(await http("plugins.commands.list", {})).toMatchObject({ ok: true, data: [{ pluginId: id, id: "echo", title: "Echo" }] });
+  expect(await http(name, { text: "denied" }, engine.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+  expect(await http(name, {})).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(existsSync(marker)).toBe(false);
+
+  expect(await http("gateway.update", { capability: name, exposed: true })).toMatchObject({ ok: true });
+  expect(await http("gateway.mcp.update", { enabled: true })).toMatchObject({ ok: true });
+  const key = z.object({ ok: z.literal(true), data: AccessKeyCreateResultSchema.omit({ purpose: true }) }).parse(await http("gateway.tokens.create", { name: "demand fixture" }));
+  const { token } = key.data;
+  const session = await openMcpSession(endpoint, token);
+  const tool = name.replaceAll(".", "_");
+  const list = () => mcpRequest(endpoint, token, mcpRpc("tools/list"), session).then((reply) => reply.json());
+  expect(await list()).toMatchObject({ result: { tools: expect.arrayContaining([expect.objectContaining({ name: tool })]) } });
+  expect(existsSync(marker)).toBe(false);
+
+  const [proxy, ...results] = await Promise.all([
+    http("plugins.commands.run", { pluginId: id, commandId: "echo", args: { text: "workbench" } }),
+    ...["one", "two", "three"].map((text) => http(name, { text }, engine.cliToken)),
+  ]);
+  expect(proxy).toMatchObject({ ok: true, data: { result: "workbench" } });
+  expect(results).toEqual(["one", "two", "three"].map((data) => ({ ok: true, data })));
+  expect(order(marker)).toEqual([id]);
+  expect(await http("plugins.setEnabled", { id, enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
+  expect(await http(name, { text: "stale" }, engine.cliToken)).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+  expect(await http("plugins.commands.list", {})).toMatchObject({ ok: true, data: [] });
+  expect(await list()).toMatchObject({ result: { tools: [] } });
+  expect(order(marker)).toEqual([id]);
 });

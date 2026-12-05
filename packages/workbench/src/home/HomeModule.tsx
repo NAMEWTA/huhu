@@ -1,4 +1,4 @@
-import { homeWidgetType, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition, type Settings } from "@huhu/contracts";
+import { hasPluginContributions, homeWidgetType, type PluginStatus, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition, type Settings } from "@huhu/contracts";
 import { Button, PageHead, useCrossfadePaneActive } from "@huhu/ui";
 import { Activity, CheckCircle2, ChevronRight, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw, SquareTerminal } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -42,19 +42,19 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
   const available = useDiscoveredCapabilities();
   const vault = useCapability<{ name: string }>("vault.info");
   const hasWorkspace = modules.some(({ id }) => id === "homecli");
-  const plugins = useCapability<{ id: string; state: string; title: string }[]>("plugins.list");
+  const plugins = useCapability<PluginStatus[]>("plugins.list");
   const previousPlugins = useRef(plugins.data);
   const { refetch: refreshCapabilities } = available;
   useEffect(() => {
     const previous = previousPlugins.current;
     previousPlugins.current = plugins.data;
-    if (plugins.data && previous && plugins.data.some(({ id, state }) => state === "active" && !previous.some((plugin) => plugin.id === id && plugin.state === "active"))) {
+    if (plugins.data && previous && plugins.data.some((plugin) => hasPluginContributions(plugin) && !previous.some((prior) => prior.id === plugin.id && hasPluginContributions(prior)))) {
       // A discovery request can finish before the plugin list observes activation.
       void refreshCapabilities();
     }
   }, [plugins.data, refreshCapabilities]);
   const capabilities = new Set(available.data?.map(({ name }) => name));
-  const pluginStates = new Map(plugins.data?.map(({ id, state }) => [id, state]));
+  const statuses = new Map(plugins.data?.map((plugin) => [plugin.id, plugin]));
   const pluginTitles = new Map(plugins.data?.map(({ id, title }) => [id, title]));
   const widgets = new Map<string, HomeWidgetContribution>(contributed.map((widget) => [homeWidgetType(widget.plugin, widget.id), widget]));
   const allDefinitions = [...Object.values(kernelHomeWidgets), ...registry.getHomeWidgetCatalog(capabilities).map(({ definition }) => definition)];
@@ -62,15 +62,16 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
   const allowed = (type: string) => {
     const definition = definitions.get(type);
     if (!definition) return false;
-    if (definition.owner !== "kernel" && !widgets.has(type)) return false;
+    if (definition.owner !== "kernel" && (!widgets.has(type) || statuses.get(definition.owner)?.runtimeState !== "active")) return false;
     return definition.capabilities.every(({ name, required }) => !required || (available.isSuccess && capabilities.has(name)));
   };
   const unavailableReason = (type: string) => {
     const owner = type.split(":")[1];
     if (owner && owner !== "kernel" && pluginsPending) return plugins.isError && !plugins.data ? "暂时无法读取插件状态" : "正在读取卡片目录…";
-    const state = owner ? pluginStates.get(owner) : undefined;
-    if (state === "disabled") return "卡片所需的插件已停用";
-    if (state === "failed") return "卡片所需的插件启动失败";
+    const plugin = owner ? statuses.get(owner) : undefined;
+    if (plugin?.reasonCode === "awaiting-activation") return "卡片所需的插件等待按需启动";
+    if (plugin?.runtimeState === "failed") return "卡片所需的插件启动失败";
+    if (plugin && !hasPluginContributions(plugin)) return plugin.desiredEnabled ? "卡片所需的插件暂不可用" : "卡片所需的插件已停用";
     if (!definitions.has(type)) return "缺少此卡片的定义";
     if (available.isPending) return "正在检查卡片权限…";
     if (available.isError) return "暂时无法读取可用能力";
@@ -121,7 +122,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
               <Button icon={LayoutGrid} aria-pressed={Boolean(dashboard.draft)} disabled={!dashboard.snapshot.data?.writable || Boolean(dashboard.draft)} data-testid="home-customize" onClick={dashboard.start}>
                 {tHome.customize.open}
               </Button>
-              <Button variant="primary" icon={Plus} onClick={() => navigate("notes")}>
+              <Button variant="primary" icon={Plus} disabled={!modules.some(({ id }) => id === "notes")} onClick={() => navigate("notes")}>
                 {tHome.newItem}
               </Button>
             </>

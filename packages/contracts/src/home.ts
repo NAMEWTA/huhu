@@ -160,10 +160,11 @@ export function assertHomeWidgetDefinitions(source: HomeWidgetSource, definition
 }
 
 /** 每次按当前宿主的插件快照和当前调用者的能力授权计算目录。 */
-export function projectHomeWidget(definition: HomeWidgetDefinition, enabledPlugins: ReadonlySet<string> | null, allowedCapabilities: ReadonlySet<string>) {
-  const enabled = definition.owner === "kernel" || enabledPlugins?.has(definition.owner) === true;
+export function projectHomeWidget(definition: HomeWidgetDefinition, enabledPlugins: ReadonlySet<string> | "pending", allowedCapabilities: ReadonlySet<string>) {
+  const pending = definition.owner !== "kernel" && enabledPlugins === "pending";
+  const enabled = definition.owner === "kernel" || (enabledPlugins !== "pending" && enabledPlugins.has(definition.owner));
   const capabilities = definition.capabilities.map((capability) => ({ ...capability, allowed: enabled && allowedCapabilities.has(capability.name) }));
-  const status = !enabled ? "disabled" : capabilities.some(({ required, allowed }) => required && !allowed) ? "unauthorized" : "available";
+  const status = pending ? "pending" : !enabled ? "disabled" : capabilities.some(({ required, allowed }) => required && !allowed) ? "unauthorized" : "available";
   return { widgetType: homeWidgetType(definition.owner, definition.id), definition, status, capabilities } as const;
 }
 

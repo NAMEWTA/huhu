@@ -1,3 +1,4 @@
+import type { PluginStatus } from "@huhu/contracts";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useRef } from "react";
 import type { WorkspaceRun } from "../shared/workspace.js";
@@ -6,9 +7,9 @@ import { readStartupPreferences, restoredRuns } from "./startup-preferences.js";
 
 export function SshStartup() {
   const engine = useEngine();
-  const plugins = useCapability<{ id: string; state: string }[]>("plugins.list", {});
+  const plugins = useCapability<PluginStatus[]>("plugins.list", {});
   const started = useRef<typeof engine>(undefined);
-  const enabled = plugins.data?.some(({ id, state }) => id === "ssh" && state === "active");
+  const enabled = plugins.data?.some(({ id, runtimeState }) => id === "ssh" && runtimeState === "active");
   useEffect(() => {
     if (!enabled || started.current === engine) return;
     started.current = engine;

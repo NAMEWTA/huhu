@@ -13,6 +13,7 @@ import {
   type McpSessionIdentity,
   type ToolAccessSnapshot,
   type HuhuEvent,
+  type PluginRuntimeState,
 } from "@huhu/contracts";
 import type { CapabilityContext, CapabilityDefinition, CapabilityRegistry } from "./capabilities/define.js";
 import { activeSshManagementGrant, toolResourceIds, toolSelection } from "./exposure.js";
@@ -26,6 +27,8 @@ export interface DispatcherDeps {
   registry: CapabilityRegistry;
   /** 插件是否已启用。 */
   isPluginEnabled(plugin: string): boolean;
+  isAwaitingActivation?(plugin: string): boolean;
+  activateOnDemand?(plugin: string): Promise<PluginRuntimeState>;
   /** 来自当前 Vault 的工具开放策略。 */
   toolAccess(): ToolAccessSnapshot;
   sshManagementHostIds?(): readonly string[];
@@ -52,9 +55,11 @@ type Invocation = {
   recovered?: true;
   taskScoped?: true;
   forwarder?: CapabilityDefinition | undefined;
+  commandContext?: CapabilityContext;
   delegatedBy?: CapabilityContext["delegatedBy"];
 };
 type ActiveContext = Invocation & { def: CapabilityDefinition; request: CapabilityRequest };
+type CapabilityContract = Omit<CapabilityDefinition, "handler">;
 
 const intentDigest = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex");
 
@@ -81,10 +86,22 @@ export class Dispatcher {
     this.closing = true;
   }
 
-  discover(caller: Caller): CapabilityDefinition[] {
+  discover(caller: Caller): CapabilityContract[] {
     const policy = isWorkbenchCaller(caller) || caller.startsWith("plugin:") ? undefined : this.d.toolAccess();
     if (policy?.state === "error") return [];
-    return this.d.registry.list().filter((def) => this.d.isPluginEnabled(def.plugin) && (!this.closing || def.scope === "read") && !this.authorize(caller, def, policy));
+    const awaitingActivation = new Map<string, boolean>();
+    return this.d.registry.knownNames().sort((a, b) => a.localeCompare(b)).flatMap((name) => {
+      const owner = this.d.registry.knownPlugin(name)!;
+      let def: CapabilityContract | undefined;
+      if (this.d.isPluginEnabled(owner)) {
+        def = this.d.registry.get(name);
+      } else {
+        if (!awaitingActivation.has(owner)) awaitingActivation.set(owner, this.d.isAwaitingActivation?.(owner) === true);
+        if (awaitingActivation.get(owner)) def = this.d.registry.getDescriptor(name);
+      }
+      if (!def || (this.closing && def.scope !== "read") || this.authorize(caller, def, policy)) return [];
+      return [def];
+    });
   }
 
   capabilityDescription(name: string) {
@@ -92,7 +109,7 @@ export class Dispatcher {
     return descriptor && { title: descriptor.title, description: descriptor.description };
   }
 
-  supportsDurableIntent(def: CapabilityDefinition): boolean {
+  supportsDurableIntent(def: CapabilityContract): boolean {
     return (def.idempotency === "durable" || def.commandInvocation === "forward") && this.d.operations?.ledger.available === true;
   }
 
@@ -297,7 +314,7 @@ export class Dispatcher {
     return this.authorize(caller, def);
   }
 
-  private targetDenial(caller: Caller, command: CapabilityDefinition, target: CapabilityDefinition | undefined, name: string): HuhuError | null {
+  private targetDenial(caller: Caller, command: CapabilityContract, target: CapabilityDefinition | undefined, name: string): HuhuError | null {
     if (
       !target?.exposable ||
       target.desktopOnly ||
@@ -311,7 +328,7 @@ export class Dispatcher {
     return this.currentAuthorization(caller, target);
   }
 
-  private commandDependencies(caller: Caller, def: CapabilityDefinition): HuhuError | null {
+  private commandDependencies(caller: Caller, def: CapabilityContract): HuhuError | null {
     if (typeof def.commandInvocation !== "object") return null;
     for (const name of def.commandInvocation.dependencies) {
       const denied = this.targetDenial(caller, def, this.d.registry.get(name), name);
@@ -347,7 +364,7 @@ export class Dispatcher {
     // A desktop command has the user's authorization to run, but its child has only
     // the external grant. This also prevents workbench-only input variants.
     const actor = isWorkbenchCaller(caller) ? (`plugin:${def.plugin}` as const) : caller;
-    const delegated: Invocation = { ...prior, caller: actor, delegatedBy: { pluginId: def.plugin, command: def.name, caller, subject: prior.subject, vaultInstance } };
+    const delegated: Invocation = { ...prior, caller: actor, commandContext: context, delegatedBy: { pluginId: def.plugin, command: def.name, caller, subject: prior.subject, vaultInstance } };
     if (target.scope === "read" && step === undefined) return this.execute(target, delegated, req, parsed.data, signal, parentOperationId);
     const slot = CapabilityIntentKeySchema.safeParse(step);
     if (!parentOperationId || !slot.success) return this.fail(errors.invalidInput("持久步骤需要写入命令的父意图和稳定的步骤标识"));
@@ -366,33 +383,50 @@ export class Dispatcher {
 
   private async run(invocation: Invocation, req: CapabilityRequest, signal: AbortSignal): Promise<CapabilityResult<unknown>> {
     const { caller, subject, forwarder } = invocation;
-    const def = this.d.registry.get(req.capability);
-    if (!def) {
-      const owner = this.d.registry.knownPlugin(req.capability);
-      if (!owner) return this.fail(errors.capabilityNotFound(req.capability));
-      if (!this.d.isPluginEnabled(owner)) return this.fail(errors.pluginDisabled(owner));
-      return this.fail(new HuhuError("CAPABILITY_NOT_FOUND", `能力处理函数尚未注册：${req.capability}`, { details: { reason: "handler-missing", plugin: owner } }));
-    }
-    if (!this.d.isPluginEnabled(def.plugin)) return this.fail(errors.pluginDisabled(def.plugin));
+    const plugin = this.d.registry.knownPlugin(req.capability);
+    if (!plugin) return this.fail(errors.capabilityNotFound(req.capability));
+    const alreadyActive = this.d.isPluginEnabled(plugin);
+    const declaration = !alreadyActive && this.d.isAwaitingActivation?.(plugin) && this.d.registry.getDescriptor(req.capability);
+    if (!alreadyActive && !declaration) return this.fail(errors.pluginDisabled(plugin));
+    const contract = declaration || this.d.registry.get(req.capability);
+    if (!contract) return this.handlerMissing(req.capability, plugin);
 
-    const denied = (forwarder && this.currentAuthorization(caller, forwarder)) || this.authorize(caller, def) || this.commandDependencies(caller, def);
+    const denied = (forwarder && this.currentAuthorization(caller, forwarder)) || this.authorize(caller, contract) || this.commandDependencies(caller, contract);
     if (denied) return this.fail(denied);
 
-    if (this.closing && def.scope !== "read") return this.fail(errors.engineClosing());
+    if (this.closing && contract.scope !== "read") return this.fail(errors.engineClosing());
 
-    const parsed = def.input.safeParse(req.input);
+    const parsed = contract.input.safeParse(req.input);
     if (signal.aborted) return this.cancelled();
     if (!parsed.success) return this.fail(errors.invalidInput("输入不符合要求", parsed.error.issues));
-    const resources = bindKnowledgeResources(def.name, parsed.data, def.scope !== "read");
+    const resources = bindKnowledgeResources(contract.name, parsed.data, contract.scope !== "read");
     const guard = this.d.knowledgeAccess?.guard(invocation);
-    const knowledge = resources && guard && ((resources.purpose === "export" && guard.active) || def.name.startsWith("memory.")) ? { ...resources, stamp: resources.purpose === "export" ? guard.stamp : guard.policyStamp } : resources;
+    const knowledge = resources && guard && ((resources.purpose === "export" && guard.active) || contract.name.startsWith("memory.")) ? { ...resources, stamp: resources.purpose === "export" ? guard.stamp : guard.policyStamp } : resources;
     try {
       guard?.assert(knowledge);
     } catch (error) {
       return this.fail(error instanceof HuhuError ? error : errors.notFound("资料不存在或不可访问"));
     }
-    if (def.externalIntentRequired && req.intentKey === undefined && !isWorkbenchCaller(caller) && !caller.startsWith("plugin:")) {
+    if (contract.externalIntentRequired && req.intentKey === undefined && !isWorkbenchCaller(caller) && !caller.startsWith("plugin:")) {
       return this.fail(errors.invalidInput('此能力的外部调用必须提供稳定意图键：CLI 使用 --intent-key，MCP 使用 _meta["huhu.dev/intent-key"]'));
+    }
+    if (declaration) {
+      if (this.d.readOnly && contract.scope !== "read") return this.fail(errors.readOnlyVault());
+      if (invocation.recovered && (contract.scope !== "read" || req.intentKey !== undefined)) return this.uncertain();
+      if (req.intentKey !== undefined && contract.commandInvocation !== "forward" && contract.idempotency !== "durable") return this.fail(errors.invalidInput("此能力未启用通用持久意图，请使用业务入口的操作标识"));
+      if (NEEDS_IDEMPOTENCY.has(contract.scope) && req.idempotencyKey === undefined && req.intentKey === undefined) return this.fail(errors.invalidInput("写入与执行类能力必须提供 idempotencyKey"));
+      const runtime = await this.d.activateOnDemand?.(plugin);
+      if (signal.aborted) return this.cancelled();
+      if (runtime !== "active") return this.fail(errors.pluginDisabled(plugin));
+    }
+    const def = this.d.registry.get(req.capability);
+    if (!this.d.isPluginEnabled(plugin)) return this.fail(errors.pluginDisabled(plugin));
+    if (!def) return this.handlerMissing(req.capability, plugin);
+    if (declaration) {
+      if (this.d.registry.getDescriptor(req.capability) !== declaration) return this.fail(errors.capabilityNotFound(req.capability));
+      const currentDenial = (forwarder && this.currentAuthorization(caller, forwarder)) || this.currentAuthorization(caller, def) || this.commandDependencies(caller, def);
+      if (currentDenial) return this.fail(currentDenial);
+      if (this.closing && def.scope !== "read") return this.fail(errors.engineClosing());
     }
     const command = typeof def.commandInvocation === "object" ? def.commandInvocation : undefined;
     if (invocation.recovered && def.commandInvocation !== "forward" && (def.scope !== "read" || req.intentKey !== undefined)) {
@@ -459,7 +493,11 @@ export class Dispatcher {
     }
   }
 
-  private authorize(caller: Caller, def: CapabilityDefinition, policy?: ToolAccessSnapshot): HuhuError | null {
+  private handlerMissing(name: string, plugin: string) {
+    return this.fail(new HuhuError("CAPABILITY_NOT_FOUND", `能力处理函数尚未注册：${name}`, { details: { reason: "handler-missing", plugin } }));
+  }
+
+  private authorize(caller: Caller, def: CapabilityContract, policy?: ToolAccessSnapshot): HuhuError | null {
     if (isWorkbenchCaller(caller)) return def.desktopOnly && caller !== "desktop" ? errors.permissionDenied(def.name) : null;
     if (caller.startsWith("plugin:")) {
       const id = caller.slice("plugin:".length);
@@ -514,7 +552,9 @@ export class Dispatcher {
       ...(this.d.knowledgeAccess && { currentKnowledge: () => this.d.knowledgeAccess!.guard(invocation) }),
       assertCapabilityCurrent: () => {
         ac.signal.throwIfAborted();
-        const denied = (invocation.forwarder && this.currentAuthorization(caller, invocation.forwarder)) || this.currentAuthorization(caller, def) || this.commandDependencies(caller, def);
+        const { commandContext, forwarder } = invocation;
+        if (commandContext) this.assertCommandCurrent(commandContext);
+        const denied = (!commandContext && forwarder && this.currentAuthorization(caller, forwarder)) || this.currentAuthorization(caller, def) || this.commandDependencies(caller, def);
         if (denied) throw denied;
         this.d.knowledgeAccess?.guard(invocation).assert(binding);
       },
@@ -527,7 +567,12 @@ export class Dispatcher {
     this.contexts.set(context, { ...invocation, def, request: req });
     try {
       if (outer.aborted) return this.cancelled(parentOperationId);
-      knowledge?.assert(binding);
+      try {
+        context.assertCapabilityCurrent?.();
+      } catch (error) {
+        if (!(error instanceof HuhuError)) throw error;
+        return this.fail(new HuhuError(error.code, error.message, { retryable: error.retryable, details: { ...error.details, outcome: "not-accepted" } }));
+      }
       const data = await Promise.race([Promise.resolve(def.handler(context, input)), timeout]);
       const domainReceipt =
         /^(?:memory\.(?:remember|propose|review|correct|forget)|memory\.core\.remove|memory\.skills\.(?:propose|update|review)|knowledge\.jobs\.(?:run|cancel)|knowledge\.sources\.(?:configure|ingest)|knowledge\.cite|knowledge\.restore\.approve)$/.test(

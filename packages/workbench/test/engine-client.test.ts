@@ -214,7 +214,7 @@ describe("查询失效", () => {
 
   test.each([
     { source: "工具权限", event: { type: "entity.changed", payload: { kind: "tool-access", id: "policy", op: "updated" } } as const, capabilities: ["gateway.get", "capabilities.list"] },
-    { source: "插件状态", event: { type: "plugin.stateChanged", payload: { id: "tasks", state: "disabled" } } as const, capabilities: ["plugins.list", "capabilities.list", "capabilities.discovered"] },
+    { source: "插件状态", event: { type: "plugin.stateChanged", payload: { id: "tasks", runtimeState: "inactive" } } as const, capabilities: ["plugins.list", "capabilities.list", "capabilities.discovered"] },
   ])("$source变化立即重查权限，首页和健康汇总继续合并", async ({ event, capabilities }) => {
     const qc = new QueryClient();
     let version = 0;
@@ -643,7 +643,7 @@ describe("插件启停", () => {
     qc.setQueryData(queryKey("v", "home.summary"), {});
     qc.setQueryData(queryKey("v", "health.run"), {});
     qc.setQueryData(queryKey("v", "plugins.list"), []);
-    await invalidateForEvent(qc, "v", { type: "plugin.stateChanged", payload: { id: "tasks", state: "disabled" } });
+    await invalidateForEvent(qc, "v", { type: "plugin.stateChanged", payload: { id: "tasks", runtimeState: "inactive" } });
     for (const k of ["home.summary", "health.run", "plugins.list"]) expect(qc.getQueryState(queryKey("v", k))?.isInvalidated).toBe(true);
   });
 
@@ -653,7 +653,7 @@ describe("插件启停", () => {
     for (const vault of ["local", "other"]) {
       for (const capability of capabilities) qc.setQueryData(queryKey(vault, capability), {});
     }
-    await invalidateForEvent(qc, "local", { type: "plugin.stateChanged", payload: { id: "tasks", state: "disabled" } });
+    await invalidateForEvent(qc, "local", { type: "plugin.stateChanged", payload: { id: "tasks", runtimeState: "inactive" } });
     for (const capability of capabilities) {
       expect(qc.getQueryState(queryKey("local", capability))?.isInvalidated).toBe(true);
       expect(qc.getQueryState(queryKey("other", capability))?.isInvalidated).toBe(false);

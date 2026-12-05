@@ -845,18 +845,18 @@ describe("Engine 启动与关闭", () => {
     type R = { ok: boolean; data: unknown; error?: { code: string } };
     const call = (e: RunningEngine, capability: string, input: unknown): Promise<R> =>
       post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
-    expect((await call(e1, "plugins.setEnabled", { id: "tasks", enabled: false })).data).toMatchObject({ state: "disabled" });
+    expect((await call(e1, "plugins.setEnabled", { id: "tasks", enabled: false })).data).toMatchObject({ runtimeState: "inactive" });
     expect((await call(e1, "tasks.list", {})).error?.code).toBe("PLUGIN_DISABLED");
     expect(JSON.parse(readFileSync(path.join(dir, ".huhu/plugins.json"), "utf8")).overrides.tasks).toEqual({ enabled: false });
-    expect((await call(e1, "plugins.setEnabled", { id: "kernel", enabled: false })).data).toMatchObject({ state: "active" });
+    expect(await call(e1, "plugins.setEnabled", { id: "kernel", enabled: false })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     await e1.shutdown();
     const e2 = await boot({ vaultPath: dir });
     engines.push(e2);
     expect((await call(e2, "tasks.list", {})).error?.code).toBe("PLUGIN_DISABLED");
-    const list = (await call(e2, "plugins.list", {})).data as { id: string; state: string }[];
-    expect(list.find((p) => p.id === "tasks")?.state).toBe("disabled");
-    expect(list.find((p) => p.id === "notes")?.state).toBe("active");
-    expect((await call(e2, "plugins.setEnabled", { id: "tasks", enabled: true })).data).toMatchObject({ state: "active" });
+    const list = (await call(e2, "plugins.list", {})).data as { id: string; runtimeState: string }[];
+    expect(list.find((p) => p.id === "tasks")?.runtimeState).toBe("inactive");
+    expect(list.find((p) => p.id === "notes")?.runtimeState).toBe("active");
+    expect((await call(e2, "plugins.setEnabled", { id: "tasks", enabled: true })).data).toMatchObject({ runtimeState: "active" });
     expect((await call(e2, "tasks.list", {})).ok).toBe(true);
   }, 30_000);
   test("ACC-SY-04：诊断数据（health.run / health.events / plugins.list）不含笔记正文与保险箱的标记文本", async () => {

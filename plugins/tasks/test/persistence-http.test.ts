@@ -2219,7 +2219,7 @@ test("原轮停止先保存意图，重开只核实同一次停止", { timeout: 
 test("Automations 停用后，人工受理、两规则竞争及任务正文快照在重开后沿用一个 run", { timeout: 60_000 }, async () => {
   const root = tempVault({ homecli: true });
   const engine = await start(root, true);
-  expect(await call(engine, "plugins.setEnabled", { id: "automations", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
+  expect(await call(engine, "plugins.setEnabled", { id: "automations", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
   const task = await createDispatchable(engine);
   expect(await call(engine, "tasks.comments.add", { taskId: task.id, body: "讨论不会作为输入" })).toMatchObject({ ok: true });
   const request = intent(task);
@@ -2276,7 +2276,7 @@ test("超过网关 24 小时，同 dispatchId 仍重交原记录且异载荷冲�
   fixture.now = new Date("2030-01-01T00:00:00Z");
   const root = tempVault({ homecli: true });
   const engine = await start(root, true);
-  expect(await call(engine, "plugins.setEnabled", { id: "automations", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
+  expect(await call(engine, "plugins.setEnabled", { id: "automations", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
   const task = await createDispatchable(engine);
   const request = intent(task);
   const key = randomUUID();
@@ -2896,11 +2896,11 @@ test("包验收先阻止接收，停用后恢复只丢一次 ACK，重交沿用�
   expect(await submitReceipt(engine, input)).toMatchObject({ ok: false, error: { code: "INTERNAL" } });
   expect(JSON.parse(readFileSync(path.join(gate, "pending.json"), "utf8"))).toEqual(input);
   expect(records()).toEqual([]);
-  expect(await call(engine, "plugins.setEnabled", { id: "tasks", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
+  expect(await call(engine, "plugins.setEnabled", { id: "tasks", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
   writeFileSync(path.join(gate, "consume-release"), "");
   expect((await submitReceipt(engine, input)).ok).toBe(false);
   expect(records()).toEqual([]);
-  expect(await call(engine, "plugins.setEnabled", { id: "tasks", enabled: true })).toMatchObject({ ok: true, data: { state: "active" } });
+  expect(await call(engine, "plugins.setEnabled", { id: "tasks", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
   expect(await submitReceipt(engine, input)).toMatchObject({ ok: false, error: { code: "INTERNAL" } });
   const held = JSON.parse(readFileSync(path.join(gate, "held.json"), "utf8"));
   expect(records()).toHaveLength(1);

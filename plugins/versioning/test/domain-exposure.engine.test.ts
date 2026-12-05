@@ -595,12 +595,12 @@ test("a disabled Versioning plugin preserves the catalog and the selected policy
   const descriptor = f.engine().registry.getDescriptor(name);
   expect(descriptor).toBeDefined();
   await f.choose(name, true);
-  expect(await f.callDesktop("plugins.setEnabled", { id: "versioning", enabled: false })).toMatchObject({ state: "disabled" });
+  expect(await f.callDesktop("plugins.setEnabled", { id: "versioning", enabled: false })).toMatchObject({ runtimeState: "inactive" });
   expect(f.engine().registry.getDescriptor(name)).toBe(descriptor);
   expect(f.engine().registry.get(name)).toBeUndefined();
   expect(await f.callDesktop("capabilities.list", { includeInactive: true })).toEqual(expect.arrayContaining([expect.objectContaining({ name, availability: "plugin-disabled", selected: true, exposable: true })]));
   expect(await f.invoke(name, {})).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
-  expect(await f.callDesktop("plugins.setEnabled", { id: "versioning", enabled: true })).toMatchObject({ state: "active" });
+  expect(await f.callDesktop("plugins.setEnabled", { id: "versioning", enabled: true })).toMatchObject({ runtimeState: "active" });
   expect(f.engine().registry.getDescriptor(name)).toBe(descriptor);
   expect(await f.invoke(name, {})).toMatchObject({ ok: true });
 });

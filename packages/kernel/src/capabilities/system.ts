@@ -6,6 +6,9 @@ import {
   CapabilityCatalogEntrySchema,
   GatewayMcpStatusSchema,
   McpLocalPortSchema,
+  PluginSelectionResultSchema,
+  PluginStatusSchema,
+  type PluginStatus,
   ToolAccessResourcesSchema,
   ToolAccessSnapshotSchema,
   errors,
@@ -20,12 +23,13 @@ import {
   type ToolAccessResources,
 } from "@huhu/contracts";
 import { z } from "zod";
-import { bindCapability, defineCapabilityDescriptor, type CapabilityDefinition, type CapabilityRegistry } from "./define.js";
+import { bindCapability, defineCapabilityDescriptor, type CapabilityContext, type CapabilityDefinition, type CapabilityRegistry } from "./define.js";
 import { activeSshManagementGrant, sshManagementChanges, toolResourceChanges, toolResourceIds, toolSelection, type ExposureStore } from "../exposure.js";
 import { auditRecordSchema, type AuditRecord } from "../gateway-audit.js";
 import type { GatewayTokens } from "../gateway-tokens.js";
 import type { PluginManager } from "../plugin-manager.js";
 import type { PluginPreferences } from "../plugin-preferences.js";
+import type { ExternalPlugins } from "../plugins/external.js";
 
 /** Kernel tools are bound for the life of a Vault. Declare their metadata from the same definition as the handler. */
 export function registerKernelCapability<I, O>(registry: CapabilityRegistry, definition: CapabilityDefinition<I, O> & { risk?: CapabilityRisk; title?: string }): () => void {
@@ -37,18 +41,21 @@ export function registerKernelCapability<I, O>(registry: CapabilityRegistry, def
 
 export const durableExternal = { idempotency: "durable", externalIntentRequired: true } as const;
 
-const PluginInfo = z.object({
+const pluginConfirmation = z.strictObject({
   id: z.string(),
-  title: z.string(),
-  description: z.string(),
-  version: z.string(),
-  origin: z.string(),
-  state: z.enum(["active", "disabled", "failed"]),
-  error: z.string().optional(),
-  dependsOn: z.array(z.string()),
-  permissions: z.array(z.string()),
-  contributes: z.object({ modules: z.array(z.string()), settingsPages: z.array(z.string()), capabilities: z.array(z.string()) }),
+  expectedVersion: z.string().optional(),
+  alsoEnabled: z.array(z.string()).optional(),
+  alsoDisabled: z.array(z.string()).optional(),
+  trustContent: z.string().optional(),
 });
+
+function publicPluginStatus(caller: string, { error, contentDigest, ...status }: PluginStatus): PluginStatus {
+  return isWorkbenchCaller(caller) ? { ...status, ...(error && { error }), ...(contentDigest && { contentDigest }) } : status;
+}
+
+function matchesConfirmation(actual: readonly string[], confirmation: readonly string[] = []): boolean {
+  return actual.length === confirmation.length && [...confirmation].sort().every((id, i) => id === actual[i]);
+}
 
 const unavailableReasons = {
   "not-found": "能力不存在或插件未安装",
@@ -88,14 +95,15 @@ export function registerSystemCapabilities(
     };
     tokens: Pick<GatewayTokens, "list" | "create" | "revoke">;
   },
+  external?: Pick<ExternalPlugins, "admission" | "contentDigest" | "trust">,
 ): () => void {
   const toolKeys = () => gateway?.tokens.list().filter(({ purpose }) => purpose === "tool") ?? [];
-  const availabilityOf = (owner: string | undefined, handlerBound: boolean): CapabilityAvailability | "not-found" => {
-    const state = owner === "kernel" ? "active" : owner && plugins.state(owner);
-    if (!state) return "not-found";
-    if (state === "disabled") return "plugin-disabled";
-    if (state === "failed") return "plugin-failed";
-    return handlerBound ? "active" : "handler-missing";
+  const availabilityOf = (owner: string | undefined, handlerBound: boolean, declared: boolean): CapabilityAvailability | "not-found" => {
+    if (!owner) return "not-found";
+    if (plugins.isEnabled(owner)) return handlerBound ? "active" : "handler-missing";
+    if (declared && plugins.isAwaitingActivation(owner)) return "active";
+    const state = plugins.state(owner);
+    return state === "failed" ? "plugin-failed" : state ? "plugin-disabled" : "not-found";
   };
   function catalog() {
     const entries = new Map(
@@ -106,7 +114,7 @@ export function registerSystemCapabilities(
           const handler = registry.get(name);
           const descriptor = registry.getDescriptor(name);
           const cap = descriptor ?? handler;
-          const availability = availabilityOf(cap?.plugin, !!handler);
+          const availability = availabilityOf(cap?.plugin, !!handler, !!descriptor);
           if (!cap?.exposable || availability === "not-found") return [];
           return [[name, { cap, availability, title: descriptor?.title ?? name, risk: descriptor?.risk ?? (cap.scope === "read" ? "normal" : "high"), individualExposure: descriptor?.individualExposure }]] as const;
         }),
@@ -153,6 +161,60 @@ export function registerSystemCapabilities(
   }
 
   let pluginChanges: Promise<unknown> = Promise.resolve();
+  const changeSelection = (context: CapabilityContext, choice: boolean | null, confirmation: z.infer<typeof pluginConfirmation>) => {
+    const run = pluginChanges.then(async () => {
+      context.signal.throwIfAborted();
+      context.assertCapabilityCurrent?.();
+      assertWritable();
+      const { id, expectedVersion, trustContent } = confirmation;
+      if (id === "kernel") throw errors.invalidInput("内核始终运行");
+      const target = plugins.status(id);
+      if (!target) throw errors.notFound("插件");
+      const plan = plugins.selectionPlan(id, choice);
+      if (!plan) throw errors.invalidInput("插件清单无效");
+      const workbench = isWorkbenchCaller(context.caller);
+      if (!workbench && [...plan.affected].some((pluginId) => plugins.status(pluginId)?.origin === "external")) {
+        throw errors.permissionDenied("外部入口只能启停内置插件");
+      }
+      if ((!workbench || expectedVersion !== undefined) && expectedVersion !== target.version) throw errors.versionConflict(target.version);
+      const { alsoEnabled, alsoDisabled } = plan;
+      if (!matchesConfirmation(alsoEnabled, confirmation.alsoEnabled) || !matchesConfirmation(alsoDisabled, confirmation.alsoDisabled)) {
+        throw new HuhuError("INVALID_INPUT", "应确认连带启停的插件集合", { details: { reason: "dependency-confirmation", alsoEnabled, alsoDisabled } });
+      }
+      const admission = plan.enabled && target.origin === "external" ? external?.admission(id) : null;
+      const requiresTrust = admission === "untrusted" || admission === "hash-mismatch";
+      if (requiresTrust || trustContent !== undefined) {
+        if (!workbench || !external || !plan.enabled || target.origin !== "external") throw errors.permissionDenied("确认外部插件内容");
+        const digest = external.contentDigest(id);
+        if (trustContent !== undefined && digest !== trustContent) throw errors.versionConflict(digest ?? "");
+        if (!digest || trustContent === undefined) {
+          throw new HuhuError("INVALID_INPUT", "请确认当前外部插件内容", { details: { reason: admission ?? "untrusted" } });
+        }
+      }
+      const changes = new Map<string, boolean | null>([[id, choice], ...alsoEnabled.map((dep) => [dep, true] as const)]);
+      await preferences.update(changes);
+      try {
+        if (trustContent !== undefined) external!.trust(id, trustContent);
+        if (!plan.enabled && id === "mcp" && gateway?.mcp?.status().enabled) gateway.mcp.update({ enabled: false });
+      } finally {
+        try {
+          await plugins.reconcile({ ids: [...changes.keys()] });
+        } finally {
+          plugins.selectionChanged(plan.affected);
+        }
+      }
+      for (const pluginId of plan.affected) {
+        const error = plugins.cleanupError(pluginId);
+        if (error) throw new HuhuError(error.code, `插件未接单，尚无法确认设备资源已清理。${error.message}`, { retryable: false, details: { outcome: "unknown", runtimeState: "inactive", pluginId } });
+      }
+      const status = plugins.status(id);
+      if (!status) throw errors.notFound("插件");
+      return { ...publicPluginStatus(context.caller, status), alsoEnabled, alsoDisabled };
+    });
+    pluginChanges = run.catch(() => undefined);
+    return run;
+  };
+
   const offs = [
     registerKernelCapability(registry, {
       name: "plugins.list",
@@ -160,21 +222,19 @@ export function registerSystemCapabilities(
       scope: "read",
       exposable: true,
       defaultExposed: false,
-      input: z.object({}),
-      output: z.array(PluginInfo),
-      handler: ({ caller }) =>
-        plugins.list().map((p) => ({
-          id: p.id,
-          title: p.title,
-          description: p.description,
-          version: p.version,
-          origin: p.origin,
-          state: plugins.state(p.id)!,
-          ...(isWorkbenchCaller(caller) && p.error ? { error: p.error } : {}),
-          dependsOn: p.dependsOn,
-          permissions: p.permissions,
-          contributes: p.contributes,
-        })),
+      input: z.strictObject({}),
+      output: z.array(PluginStatusSchema),
+      handler: ({ caller }) => plugins.list().map((plugin) => publicPluginStatus(caller, plugin)),
+    }),
+    registerKernelCapability(registry, {
+      name: "plugins.preferences.status",
+      plugin: "kernel",
+      scope: "read",
+      exposable: true,
+      defaultExposed: false,
+      input: z.strictObject({}),
+      output: z.object({ state: z.enum(["ready", "missing", "unrecognized"]), revision: z.int().nonnegative() }),
+      handler: () => preferences.status(),
     }),
     registerKernelCapability(registry, {
       name: "plugins.setEnabled",
@@ -184,53 +244,21 @@ export function registerSystemCapabilities(
       ...durableExternal,
       exposable: true,
       defaultExposed: false,
-      input: z.strictObject({ id: z.string(), enabled: z.boolean(), expectedVersion: z.string().optional(), alsoDisabled: z.array(z.string()).optional() }),
-      output: z.object({ state: z.string(), alsoDisabled: z.array(z.string()) }),
-      handler: (context, input) => {
-        const next = pluginChanges.then(async () => {
-          context.signal.throwIfAborted();
-          assertWritable();
-          const { id, enabled } = input;
-          if (id === "kernel" && isWorkbenchCaller(context.caller)) return { state: "active", alsoDisabled: [] };
-          const installed = plugins.list();
-          const target = installed.find((plugin) => plugin.id === id);
-          if (!target) throw errors.notFound("插件");
-          if (!isWorkbenchCaller(context.caller)) {
-            if (target.origin !== "builtin") throw errors.permissionDenied("外部入口只能启停内置插件");
-            if (input.expectedVersion !== target.version) throw errors.versionConflict(target.version);
-            const affected = new Set([id]);
-            for (let size = 0; size !== affected.size;) {
-              size = affected.size;
-              for (const plugin of installed) {
-                if (enabled) {
-                  if (affected.has(plugin.id)) for (const dep of plugin.dependsOn) affected.add(dep);
-                } else if (plugin.runtimeState === "active" && plugin.dependsOn.some((dep) => affected.has(dep))) {
-                  affected.add(plugin.id);
-                }
-              }
-            }
-            if (installed.some((plugin) => affected.has(plugin.id) && plugin.origin !== "builtin")) throw errors.permissionDenied("涉及未受信插件");
-            affected.delete(id);
-            if (!enabled && JSON.stringify([...affected].sort()) !== JSON.stringify([...(input.alsoDisabled ?? [])].sort())) {
-              throw errors.invalidInput("应确认连带停用的插件集合");
-            }
-          }
-          const confirmCleanup = (pluginIds: readonly string[]) => {
-            for (const pluginId of pluginIds) {
-              const error = plugins.cleanupError(pluginId);
-              if (error) throw new HuhuError(error.code, `插件已停用。${error.message}`, { retryable: false, details: { outcome: "unknown", state: "disabled", pluginId } });
-            }
-          };
-          await preferences.update(new Map([[id, enabled]]));
-          if (!enabled && id === "mcp" && gateway?.mcp?.status().enabled) gateway.mcp.update({ enabled: false });
-          await plugins.reconcile({ ids: [id] });
-          const stopped = installed.filter((plugin) => plugin.id !== id && plugin.runtimeState === "active" && !plugins.isEnabled(plugin.id)).map((plugin) => plugin.id);
-          confirmCleanup([id, ...stopped]);
-          return { state: plugins.state(id) ?? "disabled", alsoDisabled: stopped };
-        });
-        pluginChanges = next.catch(() => undefined);
-        return next;
-      },
+      input: pluginConfirmation.extend({ enabled: z.boolean() }),
+      output: PluginSelectionResultSchema,
+      handler: (context, { enabled, ...confirmation }) => changeSelection(context, enabled, confirmation),
+    }),
+    registerKernelCapability(registry, {
+      name: "plugins.resetToDefault",
+      plugin: "kernel",
+      scope: "admin",
+      risk: "high",
+      ...durableExternal,
+      exposable: true,
+      defaultExposed: false,
+      input: pluginConfirmation,
+      output: PluginSelectionResultSchema,
+      handler: (context, confirmation) => changeSelection(context, null, confirmation),
     }),
     registerKernelCapability(registry, {
       name: "gateway.get",
@@ -426,9 +454,10 @@ export function registerSystemCapabilities(
         identities: z.array(z.object({ identity: z.enum(["cli", "mcp", "http"]), allowed: z.boolean(), reason: z.string() })),
       }),
       handler: (_c, i) => {
-        const cap = registry.get(i.capability);
+        const handler = registry.get(i.capability);
         const descriptor = registry.getDescriptor(i.capability);
-        const availability = availabilityOf(registry.knownPlugin(i.capability), !!cap);
+        const cap = handler ?? descriptor;
+        const availability = availabilityOf(registry.knownPlugin(i.capability), !!handler, !!descriptor);
         const policy = exposure.snapshot();
         const verdict = (identity: "cli" | "mcp" | "http"): { allowed: boolean; reason: string } => {
           if (availability !== "active") return { allowed: false, reason: unavailableReasons[availability] };
@@ -461,15 +490,15 @@ export function registerSystemCapabilities(
       output: z.array(CapabilityCatalogEntrySchema),
       handler: (_c, i) => {
         const policy = exposure.snapshot();
-        const names = i.includeInactive ? registry.knownNames().sort((a, b) => a.localeCompare(b)) : registry.list().map((cap) => cap.name);
+        const names = registry.knownNames().sort((a, b) => a.localeCompare(b));
         const entries: CapabilityCatalogEntry[] = [];
         for (const name of names) {
           const plugin = registry.knownPlugin(name);
           if (!plugin) continue;
           const active = registry.get(name);
-          const availability = availabilityOf(plugin, !!active);
-          if (availability === "not-found" || (!i.includeInactive && availability !== "active")) continue;
           const descriptor = registry.getDescriptor(name);
+          const availability = availabilityOf(plugin, !!active, !!descriptor);
+          if (availability === "not-found" || (!i.includeInactive && availability !== "active")) continue;
           const definition = descriptor ?? (availability === "active" ? active : undefined);
           const selected = toolSelection(policy, name);
           entries.push({

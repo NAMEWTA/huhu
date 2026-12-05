@@ -23,6 +23,7 @@ import {
   TokenTable,
   WebShareService,
   createHuhuContext,
+  defineCapability,
   mcpToolName,
   registerHealthCapabilities,
   registerHomeCapabilities,
@@ -253,6 +254,7 @@ const readCases: [name: string, risk: "normal" | "high", input: GetInput][] = [
   ["home.dashboard.backup", "normal", savedBoard],
   ["home.dashboard.recovery.preview", "normal", recoveryIntent],
   ["plugins.list", "normal", none],
+  ["plugins.preferences.status", "normal", none],
   ["gateway.get", "normal", none],
   ["gateway.tokens.list", "high", none],
   ["gateway.policy.preview", "normal", policyPreview],
@@ -306,6 +308,7 @@ const writeCases: [name: string, scope: "write" | "admin", risk: "normal" | "hig
     },
   ],
   ["plugins.setEnabled", "admin", "high", () => ({ id: "base", expectedVersion: "1.0.0", enabled: false, alsoDisabled: ["dependent"] })],
+  ["plugins.resetToDefault", "admin", "high", () => ({ id: "base", expectedVersion: "1.0.0" })],
   ["notifications.markRead", "write", "normal", ({ mark }) => ({ ids: [mark.id] })],
   ["notifications.delete", "write", "high", ({ discard }) => ({ ids: [discard.id] })],
   ["notifications.clearRead", "write", "high", ({ clear }) => ({ ids: [clear.id] })],
@@ -580,13 +583,113 @@ test("插件启停检查版本与完整连带停用集合，索引清理拒绝�
   const input = { id: "base", expectedVersion: "1.0.0", enabled: false };
   expect(await fixture.external("plugins.setEnabled", input, randomUUID())).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   expect(fixture.plugins.state("dependent")).toBe("active");
-  expect(await fixture.read("plugins.setEnabled", { ...input, alsoDisabled: ["dependent"] }, randomUUID())).toEqual({ state: "disabled", alsoDisabled: ["dependent"] });
+  expect(await fixture.read("plugins.setEnabled", { ...input, alsoDisabled: ["dependent"] }, randomUUID())).toMatchObject({ runtimeState: "inactive", alsoDisabled: ["dependent"] });
   expect(fixture.plugins.state("dependent")).toBe("disabled");
   const original = await indexInput(fixture);
   expect(await fixture.via("vault.reindex", original, randomUUID())).toMatchObject({ completed: true, runId: expect.any(String) });
   await fixture.select("vault.clearIndex", true);
   expect(await fixture.external("vault.clearIndex", original, randomUUID())).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
   expect(await fixture.read("vault.clearIndex", await indexInput(fixture), randomUUID())).toEqual({ cleared: true });
+});
+
+test("管理调用核对双向连带集合并原子保存，连带停用者保留原意图", async () => {
+  const f = await setup("http");
+  const add = (id: string, dependsOn: string[], optionalDeps: string[] = []) =>
+    f.plugins.register({
+      manifest: PluginManifestSchema.parse({ id, title: id, version: "1.0.0", description: "", origin: "builtin", dependsOn, optionalDeps }),
+      apply: () => undefined,
+    });
+  add("middle", ["base"]);
+  add("leaf", ["middle"], ["missing-optional"]);
+  add("orphan", ["missing-required"]);
+
+  expect(await f.desktop("plugins.preferences.status")).toMatchObject({ ok: true, data: { state: "missing", revision: 0 } });
+  const stopBase = { id: "base", enabled: false };
+  const enableLeaf = { id: "leaf", enabled: true };
+  const confirmation = { reason: "dependency-confirmation", alsoEnabled: ["base", "middle"], alsoDisabled: [] };
+  expect(await f.desktop("plugins.setEnabled", stopBase)).toMatchObject({
+    ok: false, error: { details: { reason: "dependency-confirmation", alsoDisabled: ["dependent"] } },
+  });
+  expect(await f.desktop("plugins.setEnabled", { ...stopBase, alsoDisabled: ["dependent"] })).toMatchObject({ ok: true });
+  for (const alsoEnabled of [undefined, ["middle"], ["base", "middle", "middle"], ["base", "middle", "orphan"]]) {
+    expect(await f.desktop("plugins.setEnabled", { ...enableLeaf, alsoEnabled })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", details: confirmation } });
+  }
+  expect(await f.desktop("plugins.preferences.status")).toMatchObject({ ok: true, data: { state: "ready", revision: 1 } });
+  await f.select("plugins.setEnabled", true);
+  for (const expectedVersion of [undefined, "0.0.0"]) {
+    expect(await f.external("plugins.setEnabled", { ...enableLeaf, expectedVersion, alsoEnabled: ["base", "middle"] }, randomUUID())).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  }
+  expect(await f.external("plugins.setEnabled", { ...enableLeaf, expectedVersion: "1.0.0", alsoEnabled: ["middle", "base"] }, randomUUID())).toMatchObject({
+    ok: true, data: { selectionSource: "user", desiredEnabled: true, runtimeState: "active", alsoEnabled: ["base", "middle"] },
+  });
+  expect(await f.desktop("plugins.preferences.status")).toMatchObject({ ok: true, data: { state: "ready", revision: 2 } });
+  expect(await f.desktop("plugins.setEnabled", { id: "orphan", enabled: true })).toMatchObject({
+    ok: true, data: { runtimeState: "inactive", desiredEnabled: true, reasonCode: "missing-dependency", missingOrDisabledDeps: ["missing-required"] },
+  });
+  expect(await f.desktop("plugins.resetToDefault", { id: "middle" })).toMatchObject({ ok: false, error: { details: { alsoDisabled: ["leaf"] } } });
+  expect(await f.desktop("plugins.resetToDefault", { id: "middle", alsoDisabled: ["leaf"] })).toMatchObject({
+    ok: true, data: { selectionSource: "default", runtimeState: "inactive", alsoDisabled: ["leaf"] },
+  });
+  expect(f.plugins.status("leaf")).toMatchObject({ selectionSource: "user", desiredEnabled: true, reasonCode: "dependency-disabled" });
+  expect(await f.desktop("plugins.setEnabled", { id: "middle", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+  expect(f.plugins.status("leaf")).toMatchObject({ selectionSource: "user", desiredEnabled: true, runtimeState: "active" });
+});
+
+test("管理投影保留损坏扩展与启动失败，非工作台收不到原始诊断", async () => {
+  const f = await setup("http");
+  f.plugins.reportInvalidManifest({ id: "broken-extension", title: "损坏扩展", version: "1.0.0", error: secretMarker });
+  f.plugins.register({
+    manifest: PluginManifestSchema.parse({ id: "failed-builtin", title: "无法启动", version: "1.0.0", description: "", origin: "builtin" }),
+    apply: () => { throw new Error(secretMarker); },
+  });
+  expect(await f.desktop("plugins.setEnabled", { id: "failed-builtin", enabled: true })).toMatchObject({
+    ok: true, data: { desiredEnabled: true, runtimeState: "failed", reasonCode: "activation-failed", error: secretMarker },
+  });
+  const diagnostic = { id: "broken-extension", origin: "external", runtimeState: "inactive", reasonCode: "invalid-manifest" };
+  expect(await f.desktop("plugins.list")).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ ...diagnostic, error: secretMarker })]) });
+  const visible = await f.via("plugins.list");
+  expect(visible).toEqual(expect.arrayContaining([expect.objectContaining(diagnostic)]));
+  expect(JSON.stringify(visible)).not.toContain(secretMarker);
+  expect(await f.desktop("plugins.resetToDefault", { id: "failed-builtin" })).toMatchObject({
+    ok: true, data: { desiredEnabled: false, selectionSource: "default", runtimeState: "inactive", reasonCode: "plugin-disabled" },
+  });
+});
+
+test("慢回收第一步即拒绝旧调用，重试再次确认设备停止", async () => {
+  const f = await setup("http");
+  const started = Promise.withResolvers<void>();
+  const unblock = Promise.withResolvers<void>();
+  const entered = vi.fn(() => true);
+  let stopConfirmed = false;
+  f.plugins.register({
+    manifest: PluginManifestSchema.parse({ id: "slow-cleanup", title: "设备资源", version: "1.0.0", description: "", origin: "builtin" }),
+    apply: (ctx, api) => {
+      ctx.effect(() => async () => {
+        started.resolve();
+        await unblock.promise;
+      });
+      api.defineCapability(defineCapability({ name: "slow-cleanup.peek", plugin: "slow-cleanup", scope: "read", exposable: true, defaultExposed: false, input: z.strictObject({}), output: z.boolean(), handler: entered }));
+    },
+    confirmStopped: async () => {
+      if (!stopConfirmed) throw new Error("fixture device pending");
+    },
+  });
+  expect(await f.desktop("plugins.setEnabled", { id: "slow-cleanup", enabled: true })).toMatchObject({ ok: true });
+  await f.select("slow-cleanup.peek", true);
+  const stopping = f.desktop("plugins.setEnabled", { id: "slow-cleanup", enabled: false });
+  try {
+    await started.promise;
+    expect(await f.external("slow-cleanup.peek")).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+    expect(entered).not.toHaveBeenCalled();
+  } finally {
+    unblock.resolve();
+  }
+  expect(await stopping).toMatchObject({ ok: false, error: { details: { outcome: "unknown", runtimeState: "inactive" } } });
+  expect(f.plugins.status("slow-cleanup")).toMatchObject({ desiredEnabled: false, runtimeState: "inactive", reasonCode: "cleanup-unconfirmed" });
+  stopConfirmed = true;
+  expect(await f.desktop("plugins.setEnabled", { id: "slow-cleanup", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+  expect(await f.external("slow-cleanup.peek")).toMatchObject({ ok: true, data: true });
+  expect(entered).toHaveBeenCalledTimes(1);
 });
 
 test("包导出不接受 Engine 路径，恢复要求摘要，目标隔离且同恢复 ID 无法覆盖", async () => {

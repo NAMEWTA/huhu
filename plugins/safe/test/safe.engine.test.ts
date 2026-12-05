@@ -109,7 +109,7 @@ test.each(["disable", "shutdown"] as const)(
     let shutdown: Promise<void> | undefined;
     try {
       if (action === "disable") {
-        expect(await call(engine, "plugins.setEnabled", { id: "safe", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
+        expect(await call(engine, "plugins.setEnabled", { id: "safe", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
         expect(await call(engine, "safe.status")).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
       } else {
         const closing = signal();
@@ -126,7 +126,7 @@ test.each(["disable", "shutdown"] as const)(
     expect(await unlocking).toMatchObject({ ok: false, error: { code: "SAFE_LOCKED" } });
     await shutdown;
     const next = action === "shutdown" ? await start(engine.vault.root, false) : engine;
-    if (action === "disable") expect(await call(next, "plugins.setEnabled", { id: "safe", enabled: true })).toMatchObject({ ok: true, data: { state: "active" } });
+    if (action === "disable") expect(await call(next, "plugins.setEnabled", { id: "safe", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
     expect(await status(next)).toMatchObject({ initialized: true, locked: true });
     expect((await status(next)).instanceId).not.toBe(instanceId);
     expect(await call(next, "safe.unlock", { password: PASSWORD })).toMatchObject({ ok: true });

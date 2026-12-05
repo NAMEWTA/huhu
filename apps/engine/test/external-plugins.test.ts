@@ -145,11 +145,11 @@ describe("外部扩展（W16.2）", () => {
     const ok = await call(e, "plugins.install", { source: src, grants: ["inbox.write"] });
     expect(ok.ok).toBe(true);
     const list = await call(e, "plugins.list");
-    expect(list.data.find((p: { id: string }) => p.id === "quick-clip")).toMatchObject({ origin: "external", state: "active" });
+    expect(list.data.find((p: { id: string }) => p.id === "quick-clip")).toMatchObject({ origin: "external", runtimeState: "active" });
     const cmds = await call(e, "plugins.commands.list");
     expect(cmds.data).toEqual([{ pluginId: "quick-clip", id: "clip", title: "快速剪藏：收集一条想法" }]);
     const run = await call(e, "plugins.commands.run", { pluginId: "quick-clip", commandId: "clip", args: { text: "路上的想法" } });
-    expect(run.ok).toBe(true);
+    expect(run.ok, JSON.stringify(run)).toBe(true);
     const inbox = await call(e, "inbox.list", {});
     expect(inbox.data).toHaveLength(1);
     expect(inbox.data[0]).toMatchObject({ source: "plugin:quick-clip", title: "路上的想法" });
@@ -227,14 +227,14 @@ describe("外部扩展（W16.2）", () => {
     // 同版本、文件被换掉：信任绑定内容哈希，重启后不自动运行
     writeFileSync(path.join(vault, ".huhu/plugins/external/quick-clip/1.0.0/main.mjs"), "export function activate() {}");
     e = await start(vault);
-    expect(((await call(e, "plugins.list")).data as { id: string; state: string }[]).find((p) => p.id === "quick-clip")?.state).toBe("disabled");
+    expect(((await call(e, "plugins.list")).data as { id: string; runtimeState: string }[]).find((p) => p.id === "quick-clip")?.runtimeState).toBe("inactive");
   });
 
   test("激活失败后仍保留已经确认的安装；`constructor` 不会被误判为已安装", async () => {
     const e = await start(tmp());
     const dir = fixture("broken", [], "export function activate() { throw new Error('boom'); }", { defaultEnabled: true });
     expect(await call(e, "plugins.install", { source: dir, grants: [] })).toMatchObject({ ok: true, data: { id: "broken" } });
-    expect((await call(e, "plugins.list")).data).toEqual(expect.arrayContaining([expect.objectContaining({ id: "broken", state: "failed", error: expect.stringContaining("boom") })]));
+    expect((await call(e, "plugins.list")).data).toEqual(expect.arrayContaining([expect.objectContaining({ id: "broken", runtimeState: "failed", error: expect.stringContaining("boom") })]));
     expect((await call(e, "plugins.uninstall", { id: "constructor" })).ok).toBe(false);
   });
 
@@ -345,10 +345,10 @@ describe("外部扩展（W16.2）", () => {
     const dir = fixture("crasher", [], `export function activate(api) { api.registerCommand("die", async () => { setTimeout(() => process.exit(3), 10); return "bye"; }); }`, declared(command("crasher", "die")));
     await call(e, "plugins.install", { source: dir, grants: [] });
     await call(e, "plugins.commands.run", { pluginId: "crasher", commandId: "die" });
-    await expect.poll(async () => ((await call(e, "plugins.list")).data as { id: string; state: string }[]).find((p) => p.id === "crasher")?.state, { timeout: 5000 }).toBe("failed");
+    await expect.poll(async () => ((await call(e, "plugins.list")).data as { id: string; runtimeState: string }[]).find((p) => p.id === "crasher")?.runtimeState, { timeout: 5000 }).toBe("failed");
     expect((await call(e, "vault.info")).ok).toBe(true);
     // 重试：重新启用
-    expect((await call(e, "plugins.setEnabled", { id: "crasher", enabled: true })).data.state).toBe("active");
+    expect((await call(e, "plugins.setEnabled", { id: "crasher", enabled: true })).data.runtimeState).toBe("active");
   });
 
   test("重启后保持启用；同步来的（本机未信任）扩展以停用状态加载", async () => {
@@ -359,15 +359,20 @@ describe("外部扩展（W16.2）", () => {
     await e.shutdown();
     engines.splice(engines.indexOf(e), 1);
     e = await start(vault);
-    expect(((await call(e, "plugins.list")).data as { id: string; state: string }[]).find((p) => p.id === "quick-clip")?.state).toBe("active");
+    expect(((await call(e, "plugins.list")).data as { id: string; runtimeState: string }[]).find((p) => p.id === "quick-clip")?.runtimeState).toBe("active");
     await e.shutdown();
     engines.splice(engines.indexOf(e), 1);
     rmSync(path.join(vault, ".huhu/local/external-trust.json"));
     e = await start(vault);
-    expect(((await call(e, "plugins.list")).data as { id: string; state: string }[]).find((p) => p.id === "quick-clip")?.state).toBe("disabled");
+    expect(((await call(e, "plugins.list")).data as { id: string; runtimeState: string }[]).find((p) => p.id === "quick-clip")?.runtimeState).toBe("inactive");
     // 偏好与本机信任各自保存。
-    expect((await call(e, "plugins.setEnabled", { id: "quick-clip", enabled: true })).data.state).toBe("disabled");
+    const list = await call(e, "plugins.list");
+    const plugin = list.data.find((row: { id: string }) => row.id === "quick-clip");
+    expect(plugin).toMatchObject({ reasonCode: "untrusted", contentDigest: expect.any(String) });
+    expect(await call(e, "plugins.setEnabled", { id: "quick-clip", enabled: true })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     expect(existsSync(path.join(vault, ".huhu/local/external-trust.json"))).toBe(false);
+    expect(await call(e, "plugins.setEnabled", { id: "quick-clip", enabled: true, trustContent: "stale-digest" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    expect(await call(e, "plugins.setEnabled", { id: "quick-clip", enabled: true, trustContent: plugin.contentDigest })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
   });
 
   for (const scratch of [true, false]) {
@@ -412,7 +417,7 @@ describe("外部扩展（W16.2）", () => {
         expect(reader.vault.readOnly).toBe(true);
         expect(runtimeStateDir !== stateDir).toBe(scratch);
         const listing = await call(reader, "plugins.list");
-        const row = { id, version: "1.0.0", origin: "external", permissions: grants, state: "disabled" };
+        const row = { id, version: "1.0.0", origin: "external", permissions: grants, runtimeState: "inactive", reasonCode: "read-only" };
         expect(listing.ok).toBe(true);
         expect(listing.data.find((plugin: { id: string }) => plugin.id === id)).toMatchObject(row);
         expect(await call(reader, "plugins.commands.list")).toMatchObject({ ok: true, data: [] });

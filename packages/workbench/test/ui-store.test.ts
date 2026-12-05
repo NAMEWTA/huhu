@@ -192,7 +192,7 @@ describe("ContributionRegistry", () => {
     expectContributors(true, ["kernel"]);
     r.setEnabledPlugins(["p1"]);
     expectContributors(false, ["kernel", "p1"]);
-    r.setEnabledPlugins(null);
+    r.setEnabledPlugins("pending");
     expectContributors(true, ["kernel"]);
     r.setEnabledPlugins([]);
     expectContributors(false, ["kernel"]);

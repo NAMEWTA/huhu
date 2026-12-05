@@ -108,7 +108,7 @@ test.skipIf(process.platform !== "linux")("candidate sampler drives a full small
     engine = await boot({ vaultPath: vault, desktopUserData: device, moduleCredentialProtection: new TestProtection(device), create: true });
     const endpoint = "http://127.0.0.1:" + engine.port;
     const client = new EngineClient({ baseUrl: endpoint, token: engine.rendererToken, vaultId: engine.vault.id });
-    expect(await client.call("plugins.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", state: "disabled" })]));
+    expect(await client.call("plugins.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", runtimeState: "inactive" })]));
     let hostId: string | undefined;
     for (const { name, host, port, user, password } of topology.nodes) {
       const result: { hostId: string } = await client.call(

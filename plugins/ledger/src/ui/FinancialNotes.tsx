@@ -1,4 +1,4 @@
-import type { ArchiveDto } from "@huhu/contracts";
+import type { ArchiveDto, PluginStatus } from "@huhu/contracts";
 import { Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -12,15 +12,15 @@ type ResourceKind = Reference["resource"]["kind"];
 type PickedResource = z.infer<typeof SetReference>["resource"];
 type Resource = Reference["resource"] & { title: string };
 type NoteEntry = { id: string | null; title: string; path: string };
-type PluginEntry = { id: string; state: "active" | "disabled" | "failed" };
 type OpenResource = (path: string) => void;
 const kindLabels = { note: "笔记", archive: "档案" };
 const ownerLabels = { book: "账本", budget: "预算", record: "流水" };
 const resourceKey = ({ kind, documentId, path }: Reference["resource"]) => JSON.stringify([kind, documentId, documentId === null ? path : null]);
 
 function useNotesState() {
-  const query = useCapability<PluginEntry[]>("plugins.list", {});
-  return { ...query, available: query.data?.find(({ id }) => id === "notes")?.state === "active" };
+  const query = useCapability<PluginStatus[]>("plugins.list", {});
+  const notes = query.data?.find(({ id }) => id === "notes");
+  return { ...query, available: notes?.runtimeState === "active" };
 }
 
 export function FinancialNotesButton({ book, owner, title, readOnly, openResource }: { book: Book; owner: ReferenceOwner; title: string; readOnly: boolean; openResource: OpenResource }) {
