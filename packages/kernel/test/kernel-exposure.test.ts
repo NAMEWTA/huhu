@@ -95,7 +95,7 @@ async function setup(entry: Entry) {
   log.append({ module: secretMarker, message: secretMarker, tone: "error" });
   const probe = vi.fn(() => [{ id: "herdr", title: "Herdr Core", status: "ok" as const, detail: secretMarker }]);
   registerHealthCapabilities(registry, { vault, plugins, index, events: log, fileProblems: () => [{ path: secretMarker, kind: "note", code: "BAD", message: secretMarker }], watcherMode: () => "native", extra: probe });
-  registerSystemCapabilities(registry, plugins, exposure, {
+  registerSystemCapabilities(registry, plugins, exposure, () => vault.files.assertWritable(), {
     audit,
     tokens: gateway,
     resourceValidators: {

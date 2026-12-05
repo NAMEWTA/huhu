@@ -597,6 +597,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         if (knowledgeAccess.guard({ caller: "desktop", subject: "desktop" }).active) events.publish("knowledge.policyChanged", {});
       },
     },
+    () => vault.files.assertWritable(),
     {
       tokens: gatewayTokens,
       mcp: {
@@ -681,9 +682,9 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       );
     },
   });
+  // 外部包、授权和本机信任从 Vault 原目录读取，运行状态回退临时目录时也一样。
   const external = new ExternalPlugins({
     root: vault.root,
-    stateDir: vault.stateDir,
     plugins,
     registry,
     dispatcher: () => dispatcherRef.current!,

@@ -4,6 +4,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rea
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors, HuhuError, PluginManifestSchema, type CapabilityResult, type PluginManifest } from "@huhu/contracts";
+import { HUHU_DIR } from "@huhu/vault";
 import { unzipSync } from "fflate";
 import type { PluginEntry, PluginManager } from "../plugin-manager.js";
 import { BUILTIN_ONLY_PERMISSIONS, PERMISSION_TABLE } from "../permissions.js";
@@ -44,8 +45,6 @@ export interface ExternalCommand {
 export interface ExternalDeps {
   /** Vault 根目录。 */
   root: string;
-  /** 状态目录；缺省为 `<root>/.huhu`。 */
-  stateDir?: string;
   plugins: PluginManager;
   registry: CapabilityRegistry;
   dispatcher(): Dispatcher;
@@ -54,8 +53,8 @@ export interface ExternalDeps {
   nodeBin?: string;
   /** 随应用提供的示例扩展目录。 */
   examplesDir?: string;
-  /** 只读 Vault 不能安装 / 卸载。 */
-  assertWritable?(): void;
+  /** 只读 Vault 不能修改或运行外部扩展。 */
+  assertWritable(): void;
 }
 
 /** 宿主进程只拿到运行 Node 所需的最小环境：不把 Engine 进程里的 API 密钥等环境变量带给扩展。 */
@@ -113,24 +112,24 @@ export class ExternalPlugins {
 
   constructor(private readonly d: ExternalDeps) {}
 
-  private get stateDir(): string {
-    return this.d.stateDir ?? path.join(this.d.root, ".huhu");
+  private get storageDir(): string {
+    return path.join(this.d.root, HUHU_DIR);
   }
 
   private get recordFile(): string {
-    return path.join(this.stateDir, "plugins", "external.json");
+    return path.join(this.storageDir, "plugins", "external.json");
   }
   private get trustFile(): string {
-    return path.join(this.stateDir, "local", "external-trust.json");
+    return path.join(this.storageDir, "local", "external-trust.json");
   }
   private pkgDir(id: string, version: string): string {
-    const base = path.join(this.stateDir, "plugins", "external");
+    const base = path.join(this.storageDir, "plugins", "external");
     const dir = path.join(base, id, version);
     if (!dir.startsWith(path.join(base, id) + path.sep)) throw errors.invalidInput("扩展版本号不合法");
     return dir;
   }
   dataDir(id: string): string {
-    return path.join(this.stateDir, "plugins", "data", id);
+    return path.join(this.storageDir, "plugins", "data", id);
   }
   private readJson<T>(file: string, fallback: T): T {
     try {
@@ -173,7 +172,7 @@ export class ExternalPlugins {
   }
   /** 用户在本机显式启用 / 停用：启用即视为信任这个版本。 */
   setEnabled(id: string, enabled: boolean): void {
-    this.d.assertWritable?.();
+    this.d.assertWritable();
     const all = this.records();
     const r = Object.hasOwn(all, id) ? all[id] : undefined;
     if (!r) return;
@@ -195,7 +194,7 @@ export class ExternalPlugins {
   }
 
   setGrants(id: string, grants: string[]): void {
-    this.d.assertWritable?.();
+    this.d.assertWritable();
     const all = this.records();
     if (!Object.hasOwn(all, id)) throw errors.notFound("扩展授权");
     const declared = this.d.plugins.permissionsOf(id);
@@ -355,7 +354,7 @@ export class ExternalPlugins {
   }
 
   async install(source: string, grants: string[]): Promise<{ id: string }> {
-    this.d.assertWritable?.();
+    this.d.assertWritable();
     const info = this.inspect(source);
     try {
       const want = [...info.manifest.permissions].sort().join(",");
@@ -383,7 +382,7 @@ export class ExternalPlugins {
 
   private async rollback(id: string, eraseData: boolean): Promise<void> {
     await this.d.plugins.unregister(id).catch(() => undefined);
-    rmSync(path.join(this.stateDir, "plugins", "external", id), { recursive: true, force: true });
+    rmSync(path.join(this.storageDir, "plugins", "external", id), { recursive: true, force: true });
     const records = this.records();
     if (Object.hasOwn(records, id)) {
       delete records[id];
@@ -399,12 +398,12 @@ export class ExternalPlugins {
 
   /** 卸载：默认保留数据目录（ACC-PL-04）；eraseData 单独选择。 */
   async uninstall(id: string, eraseData: boolean): Promise<void> {
-    this.d.assertWritable?.();
+    this.d.assertWritable();
     const records = this.records();
     const r = Object.hasOwn(records, id) ? records[id] : undefined;
     if (!r) throw errors.notFound(`不是已安装的外部扩展：${id}`);
     await this.d.plugins.unregister(id);
-    rmSync(path.join(this.stateDir, "plugins", "external", id), { recursive: true, force: true });
+    rmSync(path.join(this.storageDir, "plugins", "external", id), { recursive: true, force: true });
     delete records[id];
     this.writeJson(this.recordFile, records);
     const trust = this.trusted();
@@ -521,6 +520,7 @@ export class ExternalPlugins {
   }
 
   private spawnHost(id: string, dir: string, main: string, descriptors: ExternalCommandDescriptor[]): Promise<Host> {
+    this.d.assertWritable();
     mkdirSync(this.dataDir(id), { recursive: true });
     const nodeBin = this.d.nodeBin ?? (process.env["HUHU_NODE_BIN"] || process.execPath);
     const child = spawn(nodeBin, ["--input-type=module", "-e", PLUGIN_HOST_SCRIPT, "--", dir, main, this.dataDir(id)], {

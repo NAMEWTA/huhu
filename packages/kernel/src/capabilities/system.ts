@@ -76,6 +76,7 @@ export function registerSystemCapabilities(
   registry: CapabilityRegistry,
   plugins: PluginManager,
   exposure: Pick<ExposureStore, "snapshot" | "setMany"> & { setPluginEnabled?(id: string, enabled: boolean): void; publishPolicyChange?(): void },
+  assertWritable: () => void,
   gateway?: {
     resourceValidators?: Partial<Record<ToolAccessIdGroup, (ids: readonly string[]) => boolean>>;
     audit?: { list(): AuditRecord[]; clear(): void };
@@ -186,6 +187,7 @@ export function registerSystemCapabilities(
       handler: (context, input) => {
         const next = pluginChanges.then(async () => {
           context.signal.throwIfAborted();
+          assertWritable();
           const { id, enabled } = input;
           if (!isWorkbenchCaller(context.caller)) {
             const installed = plugins.list();

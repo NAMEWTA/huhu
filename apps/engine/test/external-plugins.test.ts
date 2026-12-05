@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/no-explicit-any */
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { HuhuError } from "@huhu/contracts";
@@ -12,6 +12,7 @@ import { run as runCli } from "../../cli/src/main.js";
 import { PLUGIN_PREFERENCES_FILE } from "../../../packages/kernel/src/plugin-preferences.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { boot, type RunningEngine } from "../src/boot.js";
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 
 const EXAMPLES = path.resolve(import.meta.dirname, "../../../examples/plugins");
 interface Reply {
@@ -356,6 +357,81 @@ describe("外部扩展（W16.2）", () => {
     expect((await call(e, "plugins.setEnabled", { id: "quick-clip", enabled: true })).data.state).toBe("active");
     expect(readdirSync(path.join(vault, ".huhu/local"))).toContain("external-trust.json");
   });
+
+  for (const scratch of [true, false]) {
+    test.skipIf(scratch && (process.platform === "win32" || process.getuid?.() === 0))(`只读 Vault ${scratch ? "回退临时运行目录" : "沿用原运行目录"}时仍列出外部包，拒绝运行和修改`, async () => {
+      const vault = tmp();
+      const id = "readonly-ext";
+      const grants = ["inbox.write"];
+      const source = fixture(
+        id,
+        grants,
+        `import { appendFileSync } from "node:fs";
+           import path from "node:path";
+           export function activate(api) {
+             appendFileSync(path.join(api.dataDir, "started.txt"), "started\\n");
+             api.registerCommand("check", () => "ready");
+           }`,
+        declared(command(id, "check")),
+      );
+      const writable = await start(vault);
+      const stateDir = writable.vault.stateDir;
+      expect(await call(writable, "plugins.install", { source, grants })).toMatchObject({ ok: true, data: { id } });
+      expect((await call(writable, "plugins.commands.list")).data).toEqual([{ pluginId: id, id: "check", title: "check" }]);
+      await writable.shutdown();
+      engines.splice(engines.indexOf(writable), 1);
+      seedPluginPreferences(vault, { [id]: true });
+
+      const installed = `plugins/external/${id}/1.0.0`;
+      const startMarker = `plugins/data/${id}/started.txt`;
+      const protectedFiles = ["plugins/external.json", "local/external-trust.json", "plugins.json", `${installed}/huhu-plugin.json`, `${installed}/main.mjs`, startMarker];
+      const originalBytes = () => protectedFiles.map((file) => readFileSync(path.join(stateDir, file)));
+      const before = originalBytes();
+      expect(readFileSync(path.join(stateDir, startMarker), "utf8")).toBe("started\n");
+      expect(JSON.parse(readFileSync(path.join(stateDir, "plugins/external.json"), "utf8"))).toMatchObject({ [id]: { version: "1.0.0", grants } });
+
+      const mode = statSync(stateDir).mode & 0o777;
+      if (scratch) chmodSync(stateDir, 0o555);
+      try {
+        const reader = await boot({ vaultPath: vault, readOnly: true });
+        engines.push(reader);
+        const runtimeStateDir = reader.vault.stateDir;
+        if (runtimeStateDir !== stateDir) dirs.push(path.dirname(runtimeStateDir));
+        expect(reader.vault.readOnly).toBe(true);
+        expect(runtimeStateDir !== stateDir).toBe(scratch);
+        const listing = await call(reader, "plugins.list");
+        const row = { id, version: "1.0.0", origin: "external", permissions: grants, state: "disabled" };
+        expect(listing.ok).toBe(true);
+        expect(listing.data.find((plugin: { id: string }) => plugin.id === id)).toMatchObject(row);
+        expect(await call(reader, "plugins.commands.list")).toMatchObject({ ok: true, data: [] });
+        const listener = (await call(reader, "gateway.get")).data.mcp;
+
+        const operations = [
+          { capability: "plugins.install", input: { source, grants } },
+          { capability: "plugins.grants.update", input: { id, grants: [] } },
+          { capability: "plugins.setEnabled", input: { id, enabled: false } },
+          { capability: "plugins.setEnabled", input: { id, enabled: true } },
+          { capability: "plugins.setEnabled", input: { id: "mcp", enabled: false } },
+          { capability: "plugins.uninstall", input: { id, eraseData: true } },
+        ];
+        for (const { capability, input } of operations) {
+          expect(await call(reader, capability, input), `${capability} ${JSON.stringify(input)}`).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+        }
+
+        expect(await call(reader, "plugins.commands.list")).toMatchObject({ ok: true, data: [] });
+        expect((await call(reader, "plugins.list")).data).toEqual(listing.data);
+        expect((await call(reader, "gateway.get")).data.mcp).toEqual(listener);
+        expect(originalBytes()).toEqual(before);
+        if (scratch) {
+          for (const file of ["plugins", "plugins.json", "local/external-trust.json"]) {
+            expect(existsSync(path.join(runtimeStateDir, file)), file).toBe(false);
+          }
+        }
+      } finally {
+        if (scratch) chmodSync(stateDir, mode);
+      }
+    });
+  }
 
   test("扩展令牌随停用撤销；其他身份不能调用 plugins.install", async () => {
     const e = await start(tmp());
