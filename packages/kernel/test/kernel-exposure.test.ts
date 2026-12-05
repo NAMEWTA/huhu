@@ -128,7 +128,7 @@ async function setup(entry: Entry) {
   await exposure.initialize(registry.knownNames());
 
   const desktopToken = tokens.issue("desktop");
-  const externalToken = entry === "http" ? tokens.issue("cli") : gateway.create("kernel-test").token;
+  const externalToken = entry === "http" ? tokens.issue("cli") : gateway.create({ name: "kernel-test", purpose: "tool" }).token;
   gateway.setMcp(true);
   const serve = async (current: Dispatcher) => {
     const running = await startEngineServer({ dispatcher: current, registry, tokens, events, mcpHttp: { enabled: () => true }, vaultInstance: vault.id });

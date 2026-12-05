@@ -23,6 +23,7 @@ import { z } from "zod";
 import { bindCapability, defineCapabilityDescriptor, type CapabilityDefinition, type CapabilityRegistry } from "./define.js";
 import { activeSshManagementGrant, sshManagementChanges, toolResourceChanges, toolResourceIds, toolSelection, type ExposureStore } from "../exposure.js";
 import { auditRecordSchema, type AuditRecord } from "../gateway-audit.js";
+import type { GatewayTokens } from "../gateway-tokens.js";
 import type { PluginManager } from "../plugin-manager.js";
 
 /** Kernel tools are bound for the life of a Vault. Declare their metadata from the same definition as the handler. */
@@ -82,13 +83,10 @@ export function registerSystemCapabilities(
       status(): GatewayMcpStatus;
       update(settings: { enabled: boolean; port?: number }): GatewayMcpStatus;
     };
-    tokens: {
-      list(): { id: string; name: string; createdAt: string }[];
-      create(name: string): { id: string; token: string };
-      revoke(id: string): boolean;
-    };
+    tokens: Pick<GatewayTokens, "list" | "create" | "revoke">;
   },
 ): () => void {
+  const toolKeys = () => gateway?.tokens.list().filter(({ purpose }) => purpose === "tool") ?? [];
   const availabilityOf = (owner: string | undefined, handlerBound: boolean): CapabilityAvailability | "not-found" => {
     const state = owner === "kernel" ? "active" : owner && plugins.state(owner);
     if (!state) return "not-found";
@@ -143,7 +141,7 @@ export function registerSystemCapabilities(
     if (caller !== "desktop" && resources?.["ssh.management"]) throw errors.permissionDenied("SSH 配置管理授权");
     const grants = sshManagementChanges(policy, resources)?.added.filter(({ subject }) => subject !== "cli");
     if (grants?.length) {
-      const subjects = new Set(gateway?.tokens.list().map(({ id }) => `mcp:${id}`));
+      const subjects = new Set(toolKeys().map(({ id }) => `mcp:${id}`));
       if (grants.some(({ subject }) => !subjects.has(subject))) throw errors.invalidInput("SSH 管理授权主体不存在");
     }
     for (const { group, added } of toolResourceChanges(policy, resources)) {
@@ -255,7 +253,7 @@ export function registerSystemCapabilities(
               }
             : policy;
         const mcp = gateway?.mcp?.status() ?? { enabled: false, url: null, activePort: null, configuredPort: null, restartRequired: false };
-        return { mcp, tokens: gateway?.tokens.list().length ?? 0, toolAccess };
+        return { mcp, tokens: toolKeys().length, toolAccess };
       },
     }),
     registerKernelCapability(registry, {
@@ -283,7 +281,9 @@ export function registerSystemCapabilities(
       input: z.object({}),
       output: z.array(z.object({ id: z.string(), name: z.string(), createdAt: z.string() })),
       handler: ({ caller, subject, session }) =>
-        (gateway?.tokens.list() ?? []).filter(({ id }) => isWorkbenchCaller(caller) || caller === "cli" || (caller === "http" && id === (session?.credentialId ?? subject))).map(({ id, name, createdAt }) => ({ id, name, createdAt })),
+        toolKeys()
+          .filter(({ id }) => isWorkbenchCaller(caller) || caller === "cli" || (caller === "http" && id === (session?.credentialId ?? subject)))
+          .map(({ id, name, createdAt }) => ({ id, name, createdAt })),
     }),
     registerKernelCapability(registry, {
       name: "gateway.tokens.create",
@@ -296,7 +296,7 @@ export function registerSystemCapabilities(
       output: z.object({ id: z.string(), token: z.string() }),
       handler: (_c, i) => {
         if (!gateway) throw errors.invalidInput("HTTP 服务未启用");
-        return gateway.tokens.create(i.name);
+        return gateway.tokens.create({ name: i.name, purpose: "tool" });
       },
     }),
     registerKernelCapability(registry, {
@@ -308,7 +308,7 @@ export function registerSystemCapabilities(
       defaultExposed: false,
       input: z.object({ id: z.string() }),
       output: z.object({ revoked: z.boolean() }),
-      handler: (_c, i) => ({ revoked: gateway?.tokens.revoke(i.id) ?? false }),
+      handler: (_c, i) => ({ revoked: gateway && toolKeys().some(({ id }) => id === i.id) ? gateway.tokens.revoke(i.id) : false }),
     }),
     registerKernelCapability(registry, {
       name: "gateway.update",

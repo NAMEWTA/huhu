@@ -1,27 +1,54 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, type Stats } from "node:fs";
 import path from "node:path";
-import { newId } from "@huhu/contracts";
+import { AccessKeyCreateInputSchema, AccessKeyMetadataSchema, HuhuError, errors, newId, type AccessKeyCreateInput, type AccessKeyCreateResult, type AccessKeyMetadata } from "@huhu/contracts";
+import { z } from "zod";
 import { TokenTable } from "./server/tokens.js";
+import type { AuthenticatedAccessKey } from "./server/web-sessions.js";
 
-export interface HttpToken {
-  id: string;
-  name: string;
-  hash: string;
-  createdAt: string;
+const StoredKey = AccessKeyMetadataSchema.extend({ hash: z.string().regex(/^[a-f0-9]{64}$/) });
+const GatewayDocument = z
+  .strictObject({
+    format: z.literal(2),
+    tokens: z.array(StoredKey),
+    mcp: z.strictObject({ enabled: z.boolean(), generation: z.uuidv4() }).optional(),
+  })
+  .refine(({ tokens }) => new Set(tokens.map(({ id }) => id)).size === tokens.length && new Set(tokens.map(({ hash }) => hash)).size === tokens.length);
+type GatewayDocument = z.infer<typeof GatewayDocument>;
+type StoredKey = z.infer<typeof StoredKey>;
+type Snapshot = { document: GatewayDocument; entry: Stats | undefined };
+
+const fileMessages = {
+  unreadable: "无法读取 gateways.json，请在本机检查文件权限",
+  "unsafe-file": "gateways.json 必须是当前用户所有的私有普通文件，权限不得宽于 0600",
+  "unsupported-format": "gateways.json 使用旧版或未知格式，请备份后在本机删除该文件并重新创建 Key",
+  "invalid-format": "gateways.json 的格式 2 内容无效，请修复或在本机备份并删除后重新创建 Key",
+  changed: "gateways.json 已在本次操作期间被修改，请重试",
+  unwritable: "无法保存 gateways.json，请在本机检查目录及写入权限",
+};
+type FileProblemReason = keyof typeof fileMessages;
+
+class GatewayFileProblem extends HuhuError {
+  constructor(reason: FileProblemReason) {
+    super(reason === "changed" ? "VERSION_CONFLICT" : "INVALID_INPUT", fileMessages[reason], { details: { reason } });
+  }
 }
 
-interface StoredMcp {
-  enabled: boolean;
-  /** Read only for an existing installation. Saving an HTTP setting drops this field. */
-  transport?: "stdio" | "http";
-  generation?: string;
+function sameEntry(a: Stats | undefined, b: Stats | undefined): boolean {
+  if (!a || !b) return a === b;
+  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
 }
 
-type GatewayFile = { tokens: HttpToken[]; mcp?: StoredMcp } & Record<string, unknown>;
+function assertPrivateFile(entry: Stats): void {
+  const uid = process.getuid?.();
+  if (!entry.isFile() || (uid !== undefined && (entry.uid !== uid || (entry.mode & 0o7177) !== 0))) {
+    throw new GatewayFileProblem("unsafe-file");
+  }
+}
 
-/** HTTP 服务令牌：`gateways.json` 只保存哈希；明文只在创建时返回一次，身份为 `http`。 */
+/** One Vault writer owns the Key file. Active authorizations only derive from validated, persisted records. */
 export class GatewayTokens {
+  private readonly webKeys = new Map<string, { id: string; lifetime: AbortController }>();
   private mcpLifetime = new AbortController();
 
   constructor(
@@ -29,90 +56,139 @@ export class GatewayTokens {
     private readonly table: TokenTable,
     private readonly now: () => Date = () => new Date(),
   ) {
-    try {
-      for (const t of this.load().tokens ?? []) this.table.addHash(t.hash, "http", t.id);
-    } catch {
-      // 文件损坏：启动时不加载任何 HTTP 令牌（不会覆盖原文件）
-    }
+    // A broken store leaves the workbench available for repair. Management reads expose its exact error.
+    const document = this.availableDocument();
+    for (const key of document?.tokens ?? []) this.activate(key);
   }
 
-  private load(): GatewayFile {
-    if (!existsSync(this.file)) return { tokens: [] };
-    try {
-      return JSON.parse(readFileSync(this.file, "utf8")) as GatewayFile;
-    } catch {
-      // 不静默当作空表：随后的写入会覆盖掉原文件，让所有令牌无声失效
-      throw new Error("gateways.json 无法解析，请修复或删除后重试");
-    }
+  list(): AccessKeyMetadata[] {
+    return this.read().document.tokens.map(({ hash: _hash, ...metadata }) => metadata);
   }
 
-  /** MCP 服务配置：与令牌同在 gateways.json；默认关闭。 */
+  create(input: AccessKeyCreateInput): AccessKeyCreateResult {
+    const draft = AccessKeyCreateInputSchema.safeParse(input);
+    if (!draft.success) throw errors.invalidInput("创建访问 Key 需要名称和明确用途");
+    const previous = this.read();
+    const token = `huhu_${randomBytes(24).toString("base64url")}`;
+    const key: StoredKey = {
+      ...draft.data,
+      id: newId("cap").replace(/^cap-/, "tok-"),
+      createdAt: this.now().toISOString(),
+      hash: TokenTable.hashHex(token),
+    };
+    this.write({ ...previous.document, tokens: [...previous.document.tokens, key] }, previous.entry);
+    this.activate(key);
+    return { id: key.id, purpose: key.purpose, token };
+  }
+
+  /** WebSessions uses this verifier. Tool credentials are resolved through TokenTable. */
+  authenticateKey(bearer: string): AuthenticatedAccessKey | null {
+    const key = this.webKeys.get(TokenTable.hashHex(bearer));
+    return key ? { id: key.id, purpose: "web", signal: key.lifetime.signal } : null;
+  }
+
+  revoke(id: string): boolean {
+    const previous = this.read();
+    const key = previous.document.tokens.find((entry) => entry.id === id);
+    if (!key) return false;
+    this.write({ ...previous.document, tokens: previous.document.tokens.filter((entry) => entry.id !== id) }, previous.entry);
+    if (key.purpose === "tool") {
+      this.table.removeHash(key.hash);
+    } else {
+      const active = this.webKeys.get(key.hash);
+      this.webKeys.delete(key.hash);
+      active?.lifetime.abort();
+    }
+    return true;
+  }
+
   mcp(): { enabled: boolean } {
-    try {
-      const m = this.load().mcp;
-      return { enabled: m?.enabled === true && (m.transport === undefined || m.transport === "http") };
-    } catch {
-      return { enabled: false };
-    }
+    return { enabled: this.availableDocument()?.mcp?.enabled === true };
   }
 
-  /** Retained across Engine restarts and rotated on an MCP setting change. */
   mcpRecoveryGeneration(): string | undefined {
-    try {
-      const mcp = this.load().mcp;
-      if (mcp?.enabled !== true || (mcp.transport !== undefined && mcp.transport !== "http")) return undefined;
-      if (mcp.generation === undefined) return "legacy";
-      return typeof mcp.generation === "string" && mcp.generation ? mcp.generation : undefined;
-    } catch {
-      return undefined;
-    }
+    const mcp = this.availableDocument()?.mcp;
+    return mcp?.enabled ? mcp.generation : undefined;
   }
 
   setMcp(enabled: boolean): void {
-    const all = this.load();
-    const prior = this.mcp();
-    const changed = prior.enabled !== enabled;
-    const generation = changed ? randomUUID() : (all.mcp?.generation ?? "legacy");
-    this.write({ ...all, mcp: { enabled, generation } });
-    if (changed) {
-      const lifetime = this.mcpLifetime;
-      this.mcpLifetime = new AbortController();
-      lifetime.abort();
-    }
+    const previous = this.read();
+    if ((previous.document.mcp?.enabled ?? false) === enabled) return;
+    this.write({ ...previous.document, mcp: { enabled, generation: randomUUID() } }, previous.entry);
+    const lifetime = this.mcpLifetime;
+    this.mcpLifetime = new AbortController();
+    lifetime.abort();
   }
 
   mcpSignal(): AbortSignal {
     return this.mcpLifetime.signal;
   }
 
-  list(): Omit<HttpToken, "hash">[] {
-    return (this.load().tokens ?? []).map(({ hash: _h, ...rest }) => rest);
+  private activate(key: StoredKey): void {
+    if (key.purpose === "tool") this.table.addHash(key.hash, "http", key.id);
+    else this.webKeys.set(key.hash, { id: key.id, lifetime: new AbortController() });
   }
 
-  create(name: string): { id: string; token: string } {
-    const all = this.load();
-    const token = `huhu_${randomBytes(24).toString("base64url")}`;
-    const hash = TokenTable.hashHex(token);
-    const rec: HttpToken = { id: newId("cap").replace("cap", "tok"), name, hash, createdAt: this.now().toISOString() };
-    this.write({ ...all, tokens: [...(all.tokens ?? []), rec] });
-    this.table.addHash(hash, "http", rec.id);
-    return { id: rec.id, token };
+  private availableDocument(): GatewayDocument | null {
+    try {
+      return this.read().document;
+    } catch (error) {
+      if (error instanceof GatewayFileProblem) return null;
+      throw error;
+    }
   }
 
-  /** 撤销：从持久化与内存令牌表中移除。 */
-  revoke(id: string): boolean {
-    const all = this.load();
-    const rec = (all.tokens ?? []).find((t) => t.id === id);
-    if (!rec) return false;
-    this.write({ ...all, tokens: all.tokens.filter((t) => t.id !== id) });
-    this.table.removeHash(rec.hash);
-    return true;
+  private read(): Snapshot {
+    let entry: Stats;
+    let bytes: Buffer;
+    try {
+      const original = lstatSync(this.file, { throwIfNoEntry: false });
+      if (!original) return { document: { format: 2, tokens: [] }, entry: undefined };
+      assertPrivateFile(original);
+      const fd = openSync(this.file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+      try {
+        entry = fstatSync(fd);
+        assertPrivateFile(entry);
+        if (!sameEntry(entry, original)) throw new GatewayFileProblem("changed");
+        bytes = readFileSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+    } catch (error) {
+      if (error instanceof GatewayFileProblem) throw error;
+      throw new GatewayFileProblem("unreadable");
+    }
+    let raw: unknown;
+    try {
+      raw = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    } catch {
+      throw new GatewayFileProblem("invalid-format");
+    }
+    if (raw && typeof raw === "object" && !Array.isArray(raw) && (!("format" in raw) || raw.format !== 2)) {
+      throw new GatewayFileProblem("unsupported-format");
+    }
+    const result = GatewayDocument.safeParse(raw);
+    if (!result.success) throw new GatewayFileProblem("invalid-format");
+    return { document: result.data, entry };
   }
 
-  private write(v: unknown): void {
-    mkdirSync(path.dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(v, null, 2), { flush: true });
-    renameSync(tmp, this.file); // 原子替换
+  private write(document: GatewayDocument, expected: Stats | undefined): void {
+    const next = GatewayDocument.safeParse(document);
+    if (!next.success) throw new GatewayFileProblem("invalid-format");
+    const temporary = `${this.file}.${randomUUID()}.tmp`;
+    try {
+      mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
+      writeFileSync(temporary, JSON.stringify(next.data, null, 2) + "\n", { flag: "wx", mode: 0o600, flush: true });
+      if (!sameEntry(expected, lstatSync(this.file, { throwIfNoEntry: false }))) throw new GatewayFileProblem("changed");
+      renameSync(temporary, this.file);
+    } catch (error) {
+      try {
+        rmSync(temporary, { force: true });
+      } catch {
+        // A failed cleanup cannot publish the staged file or change any active authorization.
+      }
+      if (error instanceof GatewayFileProblem) throw error;
+      throw new GatewayFileProblem("unwritable");
+    }
   }
 }

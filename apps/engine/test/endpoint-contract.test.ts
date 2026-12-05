@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult } from "@huhu/contracts";
@@ -164,17 +164,53 @@ test("修改端口标记待重启，端口占用时启动明确失败，原令�
   expect(readLiveEndpoint(reopened.vault)).toMatchObject({ port: fixed, vaultId: first.vault.id });
 });
 
-test("旧 stdio 启用标记保留关闭状态，明确开启 HTTP 后才接受持久令牌", async () => {
+test("旧 Key 文件在 Engine 中被拒绝并保全，新文件重开后只接受新 Tool Key", async () => {
   const root = newVault();
   const first = await start(root, { create: true });
   const file = path.join(first.vault.stateDir, "gateways.json");
-  const { token } = await capability<{ token: string }>(`http://127.0.0.1:${first.port}`, first.rendererToken, "gateway.tokens.create", { name: "保留授权" });
+  const { id, token } = await capability<{ id: string; token: string }>(`http://127.0.0.1:${first.port}`, first.rendererToken, "gateway.tokens.create", { name: "旧格式夹具" });
   await stop(first);
-  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), mcp: { enabled: true, transport: "stdio" } }));
-  const reopened = await start(root);
-  const base = `http://127.0.0.1:${reopened.port}`;
+  const oldBytes = Buffer.from(
+    JSON.stringify({
+      tokens: [{ id, name: "旧格式夹具", createdAt: "2026-12-05T00:00:00.000Z", hash: TokenTable.hashHex(token) }],
+      mcp: { enabled: true, transport: "stdio" },
+    }),
+  );
+  writeFileSync(file, oldBytes);
+  const blocked = await start(root);
+  const base = `http://127.0.0.1:${blocked.port}`;
   expect((await mcpRequest(`${base}/mcp`, token, initializeMcp)).status).toBe(404);
-  await capability(base, reopened.rendererToken, "gateway.mcp.update", { enabled: true });
-  await openMcpSession(`${base}/mcp`, token);
-  expect(JSON.parse(readFileSync(file, "utf8")).mcp).toEqual({ enabled: true, generation: expect.any(String) });
+  expect((await fetch(`${base}/api/v1/capabilities`, { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
+  const lookup = await fetch(`${base}/api/v1/call`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${blocked.rendererToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ capability: "gateway.tokens.list", input: {}, requestId: randomUUID() }),
+  });
+  expect(await lookup.json()).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT", message: expect.stringContaining("重新创建 Key"), details: { reason: "unsupported-format" } },
+  });
+  await expect(capability(base, blocked.rendererToken, "gateway.tokens.create", { name: "不得覆盖" })).rejects.toThrow("INVALID_INPUT");
+  expect(readFileSync(file)).toEqual(oldBytes);
+  await stop(blocked);
+
+  const archived = file + ".fixture-archive";
+  renameSync(file, archived);
+  const clean = await start(root);
+  const cleanBase = `http://127.0.0.1:${clean.port}`;
+  const fresh = await capability<{ id: string; token: string }>(cleanBase, clean.rendererToken, "gateway.tokens.create", { name: "格式 2 Tool" });
+  await capability(cleanBase, clean.rendererToken, "gateway.mcp.update", { enabled: true });
+  const saved = JSON.parse(readFileSync(file, "utf8"));
+  expect(saved).toEqual({
+    format: 2,
+    tokens: [{ id: fresh.id, name: "格式 2 Tool", purpose: "tool", createdAt: expect.any(String), hash: TokenTable.hashHex(fresh.token) }],
+    mcp: { enabled: true, generation: expect.any(String) },
+  });
+  await stop(clean);
+
+  const reopened = await start(root);
+  const endpoint = `http://127.0.0.1:${reopened.port}/mcp`;
+  await openMcpSession(endpoint, fresh.token);
+  expect((await mcpRequest(endpoint, token, initializeMcp)).status).toBe(401);
+  expect(readFileSync(archived)).toEqual(oldBytes);
 });
