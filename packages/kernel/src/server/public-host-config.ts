@@ -2,23 +2,20 @@ import { randomUUID } from "node:crypto";
 import { accessSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import type { RequestListener, Server } from "node:http";
 import path from "node:path";
-import { errors, HuhuError, PublicHostConfigSchema, type PublicHostConfig } from "@huhu/contracts";
+import { errors, HuhuError, PublicHostConfigSchema, type PublicHostConfig, type PublicHostState, type PublicHostStatus } from "@huhu/contracts";
 import { endpointRootBinding, type Vault } from "@huhu/vault";
 import { z } from "zod";
 import { webEntryAssetsAvailable } from "./web-assets.js";
-import { WebListener, type ExplicitWebListenerConfig, type WebListenerStatus } from "./web-listener.js";
+import { WebListener, type ExplicitWebListenerConfig } from "./web-listener.js";
 
 const Settings = z.strictObject({ format: z.literal(1), vaultId: z.string().min(1), rootBinding: z.string().min(1), config: PublicHostConfigSchema });
 const SETTINGS_FILE = "public-host.json";
 
-type ListenerStatus = WebListenerStatus<ExplicitWebListenerConfig>;
-type BindFailure = Extract<ListenerStatus, { state: "error" }>["reason"];
-type HostFailure = BindFailure | "read-only" | "vault-mismatch" | "settings-unavailable" | "settings-invalid" | "assets-unavailable" | "close-failed";
-type StopReason = "not-configured" | "disabled" | "closed";
-type InactiveHost = { state: "stopped"; reason: StopReason } | { state: "starting" | "closing" } | { state: "error"; reason: HostFailure; message: string };
-type ActiveHost = Pick<Extract<ListenerStatus, { state: "running" }>, "state" | "generation" | "port" | "addresses"> & { bind: string; publicOrigin?: string };
+type InactiveHost = Exclude<PublicHostState, { state: "running" }>;
+type HostFailure = Extract<InactiveHost, { state: "error" }>["reason"];
+type StopReason = Extract<InactiveHost, { state: "stopped" }>["reason"];
 
-export type PublicHostStatus = { requested: PublicHostConfig | null } & (InactiveHost | ActiveHost);
+export type { PublicHostStatus } from "@huhu/contracts";
 export type PublicHostStartMode = "required" | "optional";
 
 export interface PublicHostOptions {

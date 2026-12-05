@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import path from "node:path";
 import { ENGINE_PORT_CONFLICT_EXIT, PublicHostConfigSchema } from "@huhu/contracts";
-import { findVaultRoot, probeEngine, readEngineEndpoint, type EngineEndpointRecord, type EngineMode, type EngineStatus } from "@huhu/vault";
+import { engineHostControl, findVaultRoot, probeEngine, readEngineEndpoint, type EngineEndpointRecord, type EngineMode, type EngineStatus } from "@huhu/vault";
 import { setTimeout as delay } from "node:timers/promises";
 import desktopPackage from "../../desktop/package.json" with { type: "json" };
 
@@ -112,6 +112,11 @@ export async function connect(vaultOpt: string | undefined, opts: StartOptions =
   const d = await findOrStart(locateVault(vaultOpt), opts);
   if (d.instance) await control(d);
   return { baseUrl: `http://127.0.0.1:${d.port}`, token: d.cliToken, vaultId: d.vaultId };
+}
+
+export async function connectHostControl(vaultOpt?: string) {
+  if (!process.getuid) throw new ConnectError("此平台请通过桌面设置管理 Host 和访问 Key");
+  return engineHostControl(await findOrStart(locateVault(vaultOpt), {}));
 }
 
 /** An explicit endpoint uses its own credentials and does not open a local Vault. */

@@ -1,4 +1,4 @@
-import { initializeServerCredentials } from "@huhu/engine/server-credentials";
+import { registerHostCommands } from "./commands/host.js";
 import { Command, CommanderError, Option } from "commander";
 import { callCapability, discoverCapabilities, readCallFile, readCapabilityOperation, render } from "./commands/call.js";
 import { downloadSshFile, uploadSshFile } from "./commands/ssh-files.js";
@@ -38,20 +38,7 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
   let downloadInterrupted = false;
   const explicitEngine = () => new Option("--engine <origin>", "访问公开 HTTP(S) 根 origin，使用 HUHU_ACCESS_KEY 中的 Tool Key，仅调用已开放能力。http://127.0.0.1:<port> 回环隧道使用 HUHU_CLI_TOKEN").conflicts("vault");
 
-  const host = program.command("host").description("管理本机 Host");
-  host
-    .command("init-credentials")
-    .description("为无桌面服务创建私有模块凭据根文件")
-    .option("--state-dir <dir>", "位于 Vault 外的私有状态绝对路径")
-    .action((options: { stateDir?: string }) => {
-      try {
-        initializeServerCredentials(options.stateDir);
-        io.out("服务凭据根文件已创建，请将其与私有状态目录一起备份。");
-      } catch (error) {
-        io.err(error instanceof Error ? error.message : String(error));
-        code = 1;
-      }
-    });
+  if (process.getuid) registerHostCommands(program, io, (value) => (code = value));
 
   const engine = program.command("engine").description("管理所选 Vault 的本机 Engine。计划只在机器和 Engine 在线时运行");
   for (const [action, description] of [

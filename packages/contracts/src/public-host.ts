@@ -40,6 +40,47 @@ export const PublicHostConfigSchema = z.strictObject({
 });
 export type PublicHostConfig = z.infer<typeof PublicHostConfigSchema>;
 
+const HostFailureSchema = z.enum([
+  "port-in-use",
+  "address-unavailable",
+  "permission-denied",
+  "browser-blocked-port",
+  "bind-failed",
+  "read-only",
+  "vault-mismatch",
+  "settings-unavailable",
+  "settings-invalid",
+  "assets-unavailable",
+  "close-failed",
+]);
+export const PublicHostStateSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("stopped"), reason: z.enum(["not-configured", "disabled", "closed"]) }),
+  z.object({ state: z.literal("starting") }),
+  z.object({ state: z.literal("closing") }),
+  z.object({ state: z.literal("error"), reason: HostFailureSchema, message: z.string() }),
+  z.object({
+    state: z.literal("running"),
+    generation: z.string().min(1),
+    port: z.int().min(1).max(65535),
+    bind: PublicHostConfigSchema.shape.bind,
+    publicOrigin: PublicOriginSchema.optional(),
+    addresses: z.array(z.object({ url: PublicOriginSchema, interfaceName: z.string().nullable() })),
+  }),
+]);
+export type PublicHostState = z.infer<typeof PublicHostStateSchema>;
+export const PublicHostStatusSchema = PublicHostStateSchema.and(z.object({ requested: PublicHostConfigSchema.nullable() }));
+export type PublicHostStatus = z.infer<typeof PublicHostStatusSchema>;
+
+/** Give a generated login link the configured root origin or a reachable listener address. */
+export function webKeyLink(status: PublicHostStatus, token: string): string | undefined {
+  if (status.state !== "running") return undefined;
+  const origin = status.publicOrigin ?? status.addresses.find((address) => address.interfaceName !== null)?.url ?? status.addresses[0]?.url;
+  if (!origin) return undefined;
+  const url = new URL(origin);
+  url.hash = new URLSearchParams({ key: token }).toString();
+  return url.href;
+}
+
 /** 已认证浏览器的引导数据。会话凭据只通过 HttpOnly cookie 传输。 */
 export const WebBootstrapSchema = z.strictObject({
   vaultId: z.string().min(1),

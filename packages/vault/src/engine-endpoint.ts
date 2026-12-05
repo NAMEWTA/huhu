@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { request } from "node:http";
 import path from "node:path";
+import { AccessKeyCreateResultSchema, AccessKeyMetadataSchema, PublicHostStatusSchema, type AccessKeyCreateInput, type PublicHostConfig } from "@huhu/contracts";
 import { z } from "zod";
 import { endpointRootBinding } from "./identity.js";
 import { HUHU_DIR, machineId, VaultJsonSchema } from "./vault.js";
@@ -61,24 +62,38 @@ export function engineControlSocket(rootBinding: string, create = false): string
   return path.join(dir, `${name}.sock`);
 }
 
-export async function probeEngine(endpoint: EngineEndpointRecord, action: "status" | "attach" | "stop" = "status"): Promise<{ status: EngineStatus; rendererToken?: string }> {
+async function controlRequest(endpoint: EngineEndpointRecord, method: string, pathname: string, body?: unknown) {
   if (!endpoint.instance) throw new Error("此 Engine 没有本机管理入口，请从启动它的宿主退出");
   const socketPath = engineControlSocket(endpoint.rootBinding);
+  const encoded = body === undefined ? undefined : JSON.stringify(body);
   const data = await new Promise<unknown>((resolve, reject) => {
     const req = request(
-      { socketPath, path: `/${action}`, method: action === "status" ? "GET" : "POST", headers: { authorization: `Bearer ${endpoint.cliToken}` }, signal: AbortSignal.timeout(action === "attach" ? 60_000 : 2_000) },
+      {
+        socketPath,
+        path: pathname,
+        method,
+        headers: {
+          authorization: `Bearer ${endpoint.cliToken}`,
+          "x-huhu-engine-instance": endpoint.instance,
+          ...(encoded !== undefined && { "content-type": "application/json", "content-length": Buffer.byteLength(encoded) }),
+        },
+        signal: AbortSignal.timeout(pathname === "/attach" ? 60_000 : pathname === "/host/configure" ? 15_000 : 2_000),
+      },
       (res) => {
-        let body = "";
+        let raw = "";
         res.setEncoding("utf8");
         res.on("error", reject);
         res.on("data", (chunk: string) => {
-          body += chunk;
-          if (body.length > 8192) req.destroy(new Error("Engine 管理响应过大"));
+          raw += chunk;
+          if (raw.length > (pathname === "/access/keys" && method === "GET" ? 8 * 1024 * 1024 : 8192)) req.destroy(new Error("Engine 管理响应过大"));
         });
         res.once("end", () => {
           try {
-            if (res.statusCode !== 200) throw new Error("Engine 拒绝本机管理请求");
-            resolve(JSON.parse(body));
+            if (res.statusCode !== 200) {
+              const detail = raw && z.object({ error: z.string() }).safeParse(JSON.parse(raw));
+              throw new Error(detail && detail.success ? detail.data.error : "Engine 拒绝本机管理请求");
+            }
+            resolve(JSON.parse(raw));
           } catch (error) {
             reject(error);
           }
@@ -86,12 +101,28 @@ export async function probeEngine(endpoint: EngineEndpointRecord, action: "statu
       },
     );
     req.once("error", reject);
-    req.end();
+    req.end(encoded);
   });
-  const result = z.object({ status: EngineStatusSchema, rendererToken: z.string().optional() }).parse(data);
+  const result = z.object({ status: EngineStatusSchema, rendererToken: z.string().optional(), result: z.unknown().optional() }).parse(data);
   const { pid, port, vaultId, rootBinding, instance, mode } = result.status;
   if (pid !== endpoint.pid || port !== endpoint.port || vaultId !== endpoint.vaultId || rootBinding !== endpoint.rootBinding || instance !== endpoint.instance || mode !== endpoint.mode) {
     throw new Error("Engine 管理响应与本机发现记录的身份不符");
   }
+  return result;
+}
+
+export async function probeEngine(endpoint: EngineEndpointRecord, action: "status" | "attach" | "stop" = "status"): Promise<{ status: EngineStatus; rendererToken?: string }> {
+  const result = await controlRequest(endpoint, action === "status" ? "GET" : "POST", `/${action}`);
   return { status: result.status, ...(result.rendererToken !== undefined && { rendererToken: result.rendererToken }) };
+}
+
+/** Local administration stays on the current writer's Unix socket. */
+export function engineHostControl(endpoint: EngineEndpointRecord) {
+  return {
+    status: async () => PublicHostStatusSchema.parse((await controlRequest(endpoint, "GET", "/host")).result),
+    configure: async (config: PublicHostConfig) => PublicHostStatusSchema.parse((await controlRequest(endpoint, "POST", "/host/configure", config)).result),
+    list: async () => z.array(AccessKeyMetadataSchema).parse((await controlRequest(endpoint, "GET", "/access/keys")).result),
+    create: async (key: AccessKeyCreateInput) => AccessKeyCreateResultSchema.extend({ url: z.url().optional() }).parse((await controlRequest(endpoint, "POST", "/access/keys", key)).result),
+    revoke: async (id: string) => z.object({ revoked: z.boolean() }).parse((await controlRequest(endpoint, "DELETE", `/access/keys/${encodeURIComponent(id)}`)).result),
+  };
 }
