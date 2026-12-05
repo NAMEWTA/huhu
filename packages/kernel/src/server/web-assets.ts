@@ -1,7 +1,51 @@
+import { accessSync, constants, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { WEB_MODULE_ROUTES } from "@huhu/contracts";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { getRequestListener } from "@hono/node-server";
 import { Hono } from "hono";
+
+const bundleDirectory = "assets";
+const assetDirectories = [bundleDirectory, "cmaps", "standard_fonts", "wasm"];
+const emojiPaths = ["en", "zh"].flatMap((language) => ["data", "messages"].map((name) => `/api/local-emoji/${language}/${name}.json`));
+const spaPaths = ["/", "/index.html", ...WEB_MODULE_ROUTES.flatMap(({ segment }) => [`/${segment}`, `/${segment}/*`])];
+const buildOrigin = "http://workbench.invalid";
+
+export function isWebEmojiAssetPath(pathname: string): boolean {
+  return emojiPaths.includes(pathname);
+}
+
+/** Check the entry scripts and styles linked by the generated Vite index. */
+export function webEntryAssetsAvailable(root: string | undefined): boolean {
+  if (!root) return false;
+  try {
+    const index = path.join(root, "index.html");
+    if (!statSync(index, { throwIfNoEntry: false })?.isFile()) return false;
+    const html = readFileSync(index, "utf8");
+    const bundleRoot = path.resolve(root, bundleDirectory);
+    for (const [, element, source] of html.matchAll(/<!--[\s\S]*?-->|<(script|link)\b([^<>]*)>/gi)) {
+      if (!element || !source) continue;
+      const attributes = new Map<string, string>();
+      for (const [, name, doubleQuoted, singleQuoted, unquoted] of source.matchAll(/([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g)) {
+        attributes.set(name!.toLowerCase(), doubleQuoted ?? singleQuoted ?? unquoted ?? "");
+      }
+      const script = element.toLowerCase() === "script";
+      const stylesheet = attributes.get("rel")?.toLowerCase().split(/\s+/).includes("stylesheet");
+      const ref = script ? attributes.get("src") : stylesheet ? attributes.get("href") : undefined;
+      if (!ref) continue;
+      const url = new URL(ref, buildOrigin);
+      const extension = script ? /\.m?js$/i : /\.css$/i;
+      if (url.origin !== buildOrigin || !url.pathname.startsWith(`/${bundleDirectory}/`) || !extension.test(url.pathname)) continue;
+
+      const file = path.resolve(root, `.${decodeURIComponent(url.pathname)}`);
+      if (!file.startsWith(`${bundleRoot}${path.sep}`) || !statSync(file, { throwIfNoEntry: false })?.isFile()) return false;
+      accessSync(file, constants.R_OK);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** `root` 指向随包交付的 Renderer 构建目录。其中只有公开构建资源。 */
 export function webAssetRoutes(root: string) {
@@ -17,14 +61,12 @@ export function webAssetRoutes(root: string) {
 
   const asset = serveStatic({ root });
   const missingAsset = (c: Parameters<typeof asset>[0]) => c.text("Web 资源不存在", 404);
-  for (const directory of ["assets", "cmaps", "standard_fonts", "wasm", "api/local-emoji"]) {
-    app.on(["GET", "HEAD"], `/${directory}/*`, asset, missingAsset);
-  }
+  app.on(["GET", "HEAD"], [...emojiPaths, ...assetDirectories.map((directory) => `/${directory}/*`)], asset, missingAsset);
 
   const index = serveStatic({ root, path: "index.html" });
   app.on(
     ["GET", "HEAD"],
-    ["/", "/index.html", "/notes", "/notes/*", "/tasks", "/tasks/*"],
+    spaPaths,
     async (c, next) => {
       c.header("Cache-Control", "no-store");
       return index(c, next);

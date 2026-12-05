@@ -130,6 +130,37 @@ test("已保存请求在资源缺失时进入失败状态，资源恢复后重�
   await expect(service.start("required")).rejects.toMatchObject({ details: { reason: "disabled" } });
 });
 
+test.each(["index-Workshop7.js", "workbench-Run91.css"])("保留 Vite index 但缺少直接引用的 %s 时，optional 和 required 启动均失败直到恢复", async (missing) => {
+  const { service, assetRoot } = await fixture();
+  const index = path.join(assetRoot, "index.html");
+  const assets = path.join(assetRoot, "assets");
+  mkdirSync(assets);
+  writeFileSync(
+    index,
+    `<!doctype html>
+    <script type="module" crossorigin src="/assets/index-Workshop7.js"></script>
+    <link href='./assets/workbench-Run91.css?rev=1' crossorigin rel="stylesheet">
+    <link rel="modulepreload" href="/assets/preload-only.js">
+    <link rel="icon" href="/assets/favicon.svg">
+    <!-- <script src="/assets/commented.js"></script> -->`,
+  );
+  writeFileSync(path.join(assets, "index-Workshop7.js"), "export {};");
+  writeFileSync(path.join(assets, "workbench-Run91.css"), "body {} ");
+  const first = running(await service.configure(configured));
+  const file = path.join(assets, missing);
+  renameSync(file, `${file}.saved`);
+  expect(statSync(index).isFile()).toBe(true);
+
+  expect(await service.start("optional")).toMatchObject({ requested: configured, state: "error", reason: "assets-unavailable" });
+  await expect(service.start("required")).rejects.toMatchObject({ details: { reason: "assets-unavailable" } });
+  await expect(get(url(first.port))).rejects.toThrow();
+
+  renameSync(`${file}.saved`, file);
+  const restored = running(await service.start("required"));
+  expect(restored.generation).not.toBe(first.generation);
+  expect(await (await get(url(restored.port))).text()).toBe("public workbench");
+});
+
 test("绑定回调失败释放真实端口，清退回调失败也释放连接", async () => {
   let port = 0;
   let failOnBound = true;

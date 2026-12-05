@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { accessSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import type { RequestListener, Server } from "node:http";
 import path from "node:path";
 import { errors, HuhuError, PublicHostConfigSchema, type PublicHostConfig } from "@huhu/contracts";
 import { endpointRootBinding, type Vault } from "@huhu/vault";
 import { z } from "zod";
+import { webEntryAssetsAvailable } from "./web-assets.js";
 import { WebListener, type ExplicitWebListenerConfig, type WebListenerStatus } from "./web-listener.js";
 
 const Settings = z.strictObject({ format: z.literal(1), vaultId: z.string().min(1), rootBinding: z.string().min(1), config: PublicHostConfigSchema });
@@ -173,7 +174,7 @@ export class PublicHostConfigService {
       await this.transition(hostError("settings-unavailable"));
       return;
     }
-    if (!this.assetsAvailable()) {
+    if (!webEntryAssetsAvailable(this.options.assetRoot)) {
       await this.transition(hostError("assets-unavailable"));
       return;
     }
@@ -187,18 +188,6 @@ export class PublicHostConfigService {
     const state = await listener.start({ mode: "explicit", bind: config.bind, port: config.port });
     if (state.state === "running") this.binding = { listener, config };
     else this.inactive = hostError(state.state === "error" ? state.reason : "bind-failed");
-  }
-
-  private assetsAvailable(): boolean {
-    if (!this.options.assetRoot) return false;
-    try {
-      const index = path.join(this.options.assetRoot, "index.html");
-      if (!statSync(index, { throwIfNoEntry: false })?.isFile()) return false;
-      accessSync(index, constants.R_OK);
-      return true;
-    } catch {
-      return false;
-    }
   }
 
   private async transition(state: InactiveHost) {
