@@ -1,7 +1,9 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, unlinkSync, type BigIntStats } from "node:fs";
+import { closeSync, constants, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, unlinkSync, writeFileSync, type BigIntStats } from "node:fs";
 import { open } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
+import { findVaultRoot } from "@huhu/vault";
 import { LocalProtectionError, type LocalCredentialProtection } from "@huhu/kernel";
 import { z } from "zod";
 
@@ -24,6 +26,57 @@ function unavailable(): LocalProtectionError {
 
 function codeOf(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | null)?.code;
+}
+
+export function serverCredentialPaths(stateDir?: string): { stateRoot: string; rootKeyFile: string } {
+  const stateRoot = stateDir ?? process.env["HUHU_STATE_DIR"] ?? path.join(process.env["XDG_STATE_HOME"] || path.join(homedir(), ".local", "state"), "huhu");
+  const rootKeyFile = process.env["HUHU_CREDENTIAL_KEY_FILE"] ?? path.join(stateRoot, "credential-root.key");
+  if (!path.isAbsolute(stateRoot) || !path.isAbsolute(rootKeyFile)) throw new Error("服务凭据目录和根文件需要使用绝对路径");
+  return { stateRoot: path.normalize(stateRoot), rootKeyFile: path.normalize(rootKeyFile) };
+}
+
+function assertOutsideVault(directory: string): void {
+  let existing = directory;
+  while (!lstatSync(existing, { throwIfNoEntry: false })) existing = path.dirname(existing);
+  if (findVaultRoot(directory) || findVaultRoot(realpathSync.native(existing))) throw new Error("服务凭据必须保存在 Vault 外");
+}
+
+/** Only the local administration command creates this root. A second publisher cannot replace it. */
+export function initializeServerCredentials(stateDir?: string): void {
+  const uid = process.getuid?.();
+  if (uid === undefined) throw new Error("服务凭据初始化需要 Unix 属主与权限支持");
+  const { stateRoot, rootKeyFile } = serverCredentialPaths(stateDir);
+  const parent = path.dirname(rootKeyFile);
+  assertOutsideVault(stateRoot);
+  assertOutsideVault(parent);
+  mkdirSync(stateRoot, { mode: 0o700, recursive: true });
+  const state = lstatSync(stateRoot);
+  if (!state.isDirectory() || state.uid !== uid || (state.mode & 0o022) !== 0) throw new Error("服务状态目录需由当前用户拥有且只允许该用户写入");
+  if (lstatSync(rootKeyFile, { throwIfNoEntry: false })) throw new Error("凭据根文件已存在");
+  const stage = path.join(parent, `.credential-root-${randomUUID()}.tmp`);
+  const handle = openSync(stage, "wx", 0o600);
+  try {
+    try {
+      const key = randomBytes(KEY_BYTES);
+      try {
+        fchmodSync(handle, 0o600);
+        writeFileSync(handle, key);
+        fsyncSync(handle);
+      } finally {
+        key.fill(0);
+      }
+    } finally {
+      closeSync(handle);
+    }
+    try {
+      linkSync(stage, rootKeyFile);
+    } catch (error) {
+      if (codeOf(error) === "EEXIST") throw new Error("凭据根文件已存在");
+      throw error;
+    }
+  } finally {
+    unlinkSync(stage);
+  }
 }
 
 function readPrivateFile(file: string, uid: bigint, limit: number): { bytes: Buffer; stat: BigIntStats } | null {

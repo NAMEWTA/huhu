@@ -326,6 +326,9 @@ importers:
       '@huhu/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@huhu/engine':
+        specifier: workspace:*
+        version: link:../engine
       '@huhu/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel
@@ -339,9 +342,6 @@ importers:
         specifier: ^15.1.0
         version: 15.1.0
     devDependencies:
-      '@huhu/engine':
-        specifier: workspace:*
-        version: link:../engine
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
