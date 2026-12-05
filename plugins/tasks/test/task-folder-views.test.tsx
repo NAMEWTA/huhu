@@ -7,8 +7,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { indexDependencies } from "../src/shared/dependency-index.js";
-import { topologicalFolderTasks } from "../src/shared/task-graph.js";
-import { folderTasks } from "../src/ui/task-lists.js";
+import { folderTasksInScope } from "../src/ui/task-lists.js";
 import { FolderBody, type FoldState } from "../src/ui/TaskPages.js";
 import type { RowContext } from "../src/ui/TaskRows.js";
 import { makeTask } from "./ui-task-fixture.js";
@@ -78,30 +77,15 @@ const ctx = (): RowContext => ({
 });
 const folds: FoldState = { isCollapsed: (_key, defaultClosed = false) => defaultClosed, toggle: () => undefined };
 const status = { loading: false, error: null, retry: () => undefined };
+const folderIds = new Set([folder.id]);
 
 async function mountBody(tasks: TaskDto[], lanes: number) {
   const index = indexDependencies(tasks);
-  const { open, done } = folderTasks(tasks, folder.id);
+  const { open, done } = folderTasksInScope(index, folderIds);
   await act(async () =>
     root.render(
       <MotionProvider preference="full">
-        <FolderBody
-          folder={folder}
-          children={[]}
-          open={topologicalFolderTasks(index, open)}
-          done={done}
-          manual={open}
-          toolbar={null}
-          sorting={false}
-          onReorder={vi.fn()}
-          index={index}
-          lanes={lanes}
-          ctx={ctx()}
-          folds={folds}
-          status={status}
-          onOpenFolder={vi.fn()}
-          onGraph={onGraph}
-        />
+        <FolderBody scopeKey={folder.id} open={open} done={done} toolbar={null} index={index} lanes={lanes} ctx={ctx()} folds={folds} status={status} onGraph={onGraph} />
       </MotionProvider>,
     ),
   );
@@ -188,13 +172,13 @@ test("关系图按需加载：渲染列表时不加载；打开后先显示加�
   await mountBody([mk("a")], 5);
   expect(fixture.loads).toBe(0);
   const index = indexDependencies([mk("a")]);
-  await act(async () => root.render(<GraphBody folderId="f" index={index} selectedId="a" surfaceActive across writable onOpen={vi.fn()} onChanged={vi.fn()} />));
+  await act(async () => root.render(<GraphBody folderIds={folderIds} includeCompleted onToggleCompleted={vi.fn()} index={index} selectedId="a" surfaceActive across writable onOpen={vi.fn()} onChanged={vi.fn()} />));
   expect(host.querySelector('[data-testid="task-graph-loading"]')?.textContent).toContain("正在载入关系图");
   await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 80))));
   expect(host.querySelector('[data-testid="task-graph-loading"]')).toBeNull();
   expect(host.querySelector('[data-testid="graph-view-stub"]')).not.toBeNull();
   expect(fixture.loads).toBe(1);
-  expect(fixture.graphProps.at(-1)).toMatchObject({ folderId: "f", selectedId: "a", across: true, writable: true });
+  expect(fixture.graphProps.at(-1)).toMatchObject({ folderIds, includeCompleted: true, selectedId: "a", across: true, writable: true });
 });
 
 test("恢复中的前置依服务端投影显示等待，轨道线不点亮", async () => {
@@ -205,7 +189,7 @@ test("恢复中的前置依服务端投影显示等待，轨道线不点亮", as
 
 test("组件异常可重挂图，资源载入失败提供工作台重新加载", async () => {
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  const graph = <GraphBody folderId="f" index={indexDependencies([mk("a")])} selectedId={null} surfaceActive across writable onOpen={vi.fn()} onChanged={vi.fn()} />;
+  const graph = <GraphBody folderIds={folderIds} includeCompleted onToggleCompleted={vi.fn()} index={indexDependencies([mk("a")])} selectedId={null} surfaceActive across writable onOpen={vi.fn()} onChanged={vi.fn()} />;
   fixture.failRender = true;
   await act(async () => root.render(graph));
   const failure = () => host.querySelector<HTMLElement>('[data-testid="task-graph-failed"]');

@@ -25,6 +25,7 @@ export type TaskOperation =
 
 export interface TaskSelection {
   selected: ReadonlySet<string>;
+  eligible: ReadonlySet<string>;
   toggle(task: TaskDto): void;
 }
 

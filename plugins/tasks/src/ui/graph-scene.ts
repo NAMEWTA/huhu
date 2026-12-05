@@ -1,6 +1,4 @@
-import type { TaskDto } from "@huhu/contracts";
-import type { DependencyEdge, DependencyIndex } from "../shared/dependency-index.js";
-import { buildGraphScene } from "../shared/task-graph.js";
+import type { DependencyEdge } from "../shared/dependency-index.js";
 
 /** 关系图用到的纯函数。不引入 @xyflow/react 与 elkjs：这两个只在打开关系图后才加载。 */
 export interface Size {
@@ -10,12 +8,6 @@ export interface Size {
 
 export const NODE_HEIGHT = 60;
 export const edgeKey = ([before, after]: DependencyEdge) => `${before}>${after}`;
-
-/** 范围内的任务以及紧邻的外部任务。显式依赖仍保留在索引中。 */
-export function sceneOf(index: DependencyIndex<TaskDto>, folder: string | null | ReadonlySet<string | null>, includeCompleted: boolean) {
-  const folderIds = typeof folder === "string" || folder === null ? new Set([folder]) : folder;
-  return buildGraphScene(index, folderIds, includeCompleted);
-}
 
 /** id 之前的全部前置与之后的全部后续（直接或间接）。 */
 export function lineage(edges: readonly DependencyEdge[], id: string): { up: Set<string>; down: Set<string> } {

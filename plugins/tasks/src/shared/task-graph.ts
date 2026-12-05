@@ -122,5 +122,6 @@ export function buildGraphScene<T extends TaskGraphNode>(index: DependencyIndex<
       if (!ids.has(id) && neighbor && visible(neighbor)) outside.set(id, neighbor);
     }
   }
-  return { tasks: [...own, ...outside.values()], outside: new Set(outside.keys()), edges: edgesAmong(index, new Set([...ids, ...outside.keys()])) };
+  const edges = index.edges.filter(([before, after]) => (ids.has(before) && (ids.has(after) || outside.has(after))) || (outside.has(before) && ids.has(after)));
+  return { tasks: [...own, ...outside.values()], outside: new Set(outside.keys()), edges: transitiveReduction(edges) };
 }

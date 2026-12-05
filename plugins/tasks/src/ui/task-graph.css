@@ -131,6 +131,28 @@
   .tasks-gnode.is-dim {
     opacity: 0.45;
   }
+  .tasks-gnode.is-pickable {
+    padding-inline-start: 44px;
+  }
+  .tasks-gnode-pick {
+    position: absolute;
+    z-index: 1;
+    inset-block: 3px;
+    inset-inline-start: 1px;
+    display: grid;
+    place-items: center;
+    inline-size: 40px;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .tasks-gnode-pick > input {
+    inline-size: 18px;
+    block-size: 18px;
+    margin: 0;
+    accent-color: var(--accent-strong);
+    cursor: inherit;
+  }
+  .tasks-gnode-pick > input:focus-visible,
   .tasks-gnode:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;

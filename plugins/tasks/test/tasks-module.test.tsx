@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "../../../packages/ui/test/fake-animate.js";
 import { requestOpenTask } from "../../../packages/workbench/src/state/open-request.js";
 import { filterStorageKey } from "../src/ui/device-prefs.js";
+import type { TaskGraphViewProps } from "../src/ui/TaskGraphView.js";
 import { deferred, makeTask } from "./ui-task-fixture.js";
 
 const fixture = vi.hoisted(() => ({
@@ -81,10 +82,19 @@ vi.mock("@huhu/workbench", async () => ({
 }));
 vi.mock("../src/ui/TaskReminderPlans.js", () => ({ TaskReminderPlans: () => null }));
 vi.mock("../src/ui/TaskGraphView.js", () => ({
-  default: (props: { folderId: string | null; across: boolean; selectedId: string | null; surfaceActive: boolean; onOpen(task: TaskDto): void; onChanged(): void }) => (
-    <div data-testid="graph-stub" data-folder={String(props.folderId)} data-across={String(props.across)} data-selected={String(props.selectedId)} data-surface-active={String(props.surfaceActive)}>
+  default: (props: TaskGraphViewProps) => (
+    <div
+      data-testid="graph-stub"
+      data-folder={[...props.folderIds].join(",")}
+      data-across={String(props.across)}
+      data-selected={String(props.selectedId)}
+      data-surface-active={String(props.surfaceActive)}
+      data-checked={[...(props.selection?.selected ?? [])].join(",")}
+      data-eligible={[...(props.selection?.eligible ?? [])].join(",")}
+    >
       <button data-testid="graph-node" data-task-id={fixture.tasks[0]?.id} onClick={() => props.onOpen(fixture.tasks[0]!)} />
       <button data-testid="graph-refresh" onClick={props.onChanged} />
+      <button data-testid="graph-done-toggle" onClick={props.onToggleCompleted} />
     </div>
   ),
 }));
@@ -454,7 +464,7 @@ test.each(["导航", "堆叠详情"] as const)("窄屏%s覆盖关系图时，Esc
   fixture.tasks = [makeTask("a", { title: "甲", folderId: "f" })];
   render();
   await click(get("task-nav-toggle"));
-  await click(element<HTMLElement>('[data-folder-drop="f"]'));
+  await click(folderLine("f").querySelector<HTMLElement>('[data-testid="task-folder-link"]')!);
   await settle();
   await click(button("关系图", get("task-folder-view")));
   await act(() => vi.advanceTimersByTimeAsync(50));
@@ -594,7 +604,9 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
   const child = folderFixture("子", { parentId: source.id, path: [source.name, "子"] });
   const destination = folderFixture("目标");
   const duplicate = folderFixture("同名", { name: source.name, parentId: destination.id, path: [destination.name, source.name] });
-  organizeFolders([source, child, destination, duplicate]);
+  const existing = folderFixture("目标里的子分类", { parentId: duplicate.id, path: [...duplicate.path, "目标里的子分类"] });
+  const copiedRoot = folderFixture("new-root", { name: "源 副本" });
+  organizeFolders([source, child, destination, duplicate, existing]);
   const task = makeTask("inside", { folderId: source.id, recoveryProblem: "任务相关的写入或删除正在恢复，派发已暂停" });
   fixture.tasks = [task];
   const preview = {
@@ -621,8 +633,13 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
   };
   fixture.engine.call.mockImplementation(async (capability: string) => {
     if (capability === "tasks.folders.copy") {
-      organizeFolders([source, child, destination, duplicate, folderFixture("new-root", { name: "源 副本" })]);
+      organizeFolders([source, child, destination, duplicate, existing, copiedRoot]);
       return { folderId: "new-root", name: "源 副本", folderCount: 2, taskCount: 1 };
+    }
+    if (capability === "tasks.folders.move") {
+      const moved = { ...source, parentId: duplicate.id, path: [...duplicate.path, source.name] };
+      organizeFolders([destination, duplicate, existing, moved, { ...child, path: [...moved.path, child.name] }, copiedRoot]);
+      return { folder: moved };
     }
     if (capability === "tasks.folders.delete") {
       fixture.deletions = [receipt];
@@ -647,22 +664,24 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
   expect(copied.hasAttribute("data-closing")).toBe(true);
   await settle();
 
-  await openMenu("移动到…", source.id);
+  await click(button("折叠 目标 / 源", folderLine(duplicate.id)));
+  expect(folderLine(existing.id)).toBeNull();
+  await openMenu("移到另一父分类", source.id);
   const parent = [...host.querySelectorAll<HTMLSelectElement>("dialog select")][0]!;
-  expect([...parent.options].map((option) => option.value)).not.toContain(child.id);
+  expect([...parent.options].map((option) => option.value)).toEqual(["", destination.id, duplicate.id, existing.id, copiedRoot.id]);
+  expect(button("保存分类").disabled).toBe(true);
+  expect(host.querySelector('dialog select[name="before"]')).toBeNull();
   change(parent, destination.id);
   await click(button("保存分类"));
   expect(host.textContent).toContain("目标分类已有同名子分类");
   expect(fixture.engine.call).toHaveBeenCalledTimes(1);
   change(parent, duplicate.id);
   await click(button("保存分类"));
-  expect(fixture.engine.call).toHaveBeenLastCalledWith(
-    "tasks.folders.move",
-    { id: source.id, parentId: duplicate.id, expectedVersion: source.version, expectedTreeVersion: "tree-v1", placement: { beforeId: null } },
-    { write: true, intentKey: "intent" },
-  );
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", { id: source.id, parentId: duplicate.id, expectedVersion: source.version, expectedTreeVersion: "tree-v1" }, { write: true, intentKey: "intent" });
 
   await settle();
+  expect(folderLine(source.id).querySelector('[data-testid="task-folder-link"]')?.getAttribute("title")).toBe("目标 / 源 / 源");
+  expect(folderLine(child.id).querySelector('[data-testid="task-folder-link"]')?.getAttribute("title")).toBe("目标 / 源 / 源 / 子");
   await openFolder(source.id);
   expect(row(task.id).textContent).toContain(task.recoveryProblem);
   await openMenu("删除分类");
@@ -714,18 +733,9 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
     .mockResolvedValueOnce({ changedIds: ["a", "b"] });
   render();
   await openFolder("f");
-  expect(button("批量选择")).toBeUndefined();
-  expect(button("手工排序")).toBeUndefined();
   const bulk = (name: string) => button(name, element('[aria-label="批量操作"]'));
-  const select = async (completed = false) => {
-    if (completed) {
-      const start = button("批量选择");
-      expect(start.textContent).toBe("");
-      expect(start.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-      await click(start);
-    } else {
-      await openMenu("批量选择");
-    }
+  const select = async () => {
+    await click(button("批量选择"));
     await click(button("全选"));
   };
   await select();
@@ -796,7 +806,7 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
   await settle();
   await click(get("task-nav-completed"));
   await settle();
-  await select(true);
+  await select();
   const actions = element('[aria-label="批量操作"]');
   expect([...actions.querySelectorAll("button")].map((entry) => entry.textContent)).toEqual(["重开", "删除"]);
   await click(bulk("删除"));
@@ -817,21 +827,33 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
   expect(get("task-delete-receipt").textContent).toContain("已移入回收站");
 });
 
-test("分类批选剔除折叠后失去资格的勾选，只提交仍勾选的一项", async () => {
+test("父分类批选在列表和图切换时保留可见勾选，只提交仍勾选的一项", async () => {
   organizeFolders([folderFixture("a"), folderFixture("a1", { parentId: "a" }), folderFixture("b")]);
   const t2 = makeTask("t2", { folderId: "a1", version: "t2-version" });
   const done = makeTask("done", { folderId: "a1", status: "completed", readiness: "completed", completedAt: "2026-12-01T23:00:00Z" });
-  fixture.tasks = [makeTask("t1", { folderId: "a" }), t2, makeTask("unchecked", { folderId: "a1" }), done, makeTask("outside", { folderId: "b" })];
+  fixture.tasks = [makeTask("t1", { folderId: "a" }), t2, makeTask("unchecked", { folderId: "a1", prerequisiteIds: ["outside"] }), done, makeTask("outside", { folderId: "b" })];
   fixture.engine.call.mockResolvedValueOnce({ changedIds: [t2.id] });
 
   render();
-  await openFolder("a1");
-  const foldCompleted = () => click(group("ended-a1").querySelector("button")!);
+  await openFolder("a");
+  const foldCompleted = () => click(group("ended-a").querySelector("button")!);
   await foldCompleted();
-  await openMenu("批量选择");
+  await click(button("批量选择"));
   await click(row(t2.id).querySelector<HTMLInputElement>('input[type="checkbox"]')!);
   await click(row(done.id).querySelector<HTMLInputElement>('input[type="checkbox"]')!);
   expect(pickedIds()).toEqual([t2.id, done.id]);
+  await click(button("关系图", get("task-folder-view")));
+  await settle();
+  expect(get("graph-stub").dataset).toMatchObject({ folder: "a,a1", checked: "t2,done" });
+  expect(get("graph-stub").dataset["eligible"]!.split(",").sort()).toEqual(["done", "t1", "t2", "unchecked"]);
+  await click(get("graph-done-toggle"));
+  expect(get("graph-stub").dataset["checked"]).toBe(t2.id);
+  await click(get("graph-done-toggle"));
+  expect(get("graph-stub").dataset["checked"]).toBe(t2.id);
+  await click(button("列表", get("task-folder-view")));
+  await settle();
+  expect(pickedIds()).toEqual([t2.id]);
+  await click(row(done.id).querySelector<HTMLInputElement>('input[type="checkbox"]')!);
   await foldCompleted();
   await foldCompleted();
   expect(pickedIds()).toEqual([t2.id]);
@@ -841,67 +863,74 @@ test("分类批选剔除折叠后失去资格的勾选，只提交仍勾选的�
   expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.batch.setStatus", { tasks: [{ id: t2.id, expectedVersion: t2.version }], status: "completed" }, { write: true, intentKey: "intent" });
 });
 
-const sortable = (id: string) => element(`[data-sortable-id="${id}"]`);
-const handle = (id: string) => sortable(id).querySelector<HTMLButtonElement>("[data-sortable-handle]")!;
-const pointer = async (type: string, id: string, y: number, pointerType = "mouse") => {
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: 20, clientY: y });
-  Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: pointerType }, isPrimary: { value: true } });
-  await act(async () => void handle(id).dispatchEvent(event));
-};
-const press = (target: EventTarget, key: string) => act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+test("按 ID 聚合分类、同名分支分开，折叠选中分类只改变导航", async () => {
+  const a = folderFixture("A", { openCount: 3, directOpenCount: 1 });
+  const a1 = folderFixture("a1", { parentId: a.id, path: ["A", "a1"], openCount: 1, directOpenCount: 1 });
+  const deep = folderFixture("deep", { parentId: a1.id, path: ["A", "a1", "deep"] });
+  const a2 = folderFixture("a2", { parentId: a.id, path: ["A", "a2"], openCount: 1, directOpenCount: 1 });
+  const a3 = folderFixture("a3", { parentId: a.id, path: ["A", "a3"] });
+  const b = folderFixture("B", { openCount: 1 });
+  const b1 = folderFixture("b1", { parentId: b.id, name: "a1", path: ["B", "a1"], openCount: 1, directOpenCount: 1 });
+  const c = folderFixture("C");
+  organizeFolders([a, a1, deep, a2, a3, b, b1, c]);
+  fixture.tree!.root.openCount = 6;
+  const t2 = makeTask("T2", { folderId: a1.id });
+  fixture.tasks = [
+    makeTask("T1", { folderId: a.id }),
+    t2,
+    makeTask("T3", { folderId: deep.id, status: "completed", completedAt: "2026-12-02T00:00:00Z" }),
+    makeTask("T4", { folderId: a2.id, readiness: "waiting", prerequisiteIds: ["T5"] }),
+    makeTask("T5", { folderId: b1.id }),
+    makeTask("T6"),
+    makeTask("missing", { folderId: "unknown", folderProblem: "任务的分类不存在（unknown）" }),
+  ];
 
-function positionRows() {
-  for (const item of host.querySelectorAll<HTMLElement>("[data-sortable-id]")) {
-    item.getBoundingClientRect = () => {
-      const top = 200 + [...item.parentElement!.children].indexOf(item) * 60;
-      return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200, x: 0, y: top, toJSON: () => ({}) };
-    };
-  }
-}
-
-test("夹内手工顺序用共享长按排序，Esc / pointercancel 不提交，方向键和按钮均按版本写入", async () => {
-  organizeFolders([folderFixture("f")]);
-  fixture.tasks = [makeTask("a", { folderId: "f", order: 10 }), makeTask("b", { folderId: "f", order: 20 }), makeTask("c", { folderId: "f", order: 30 })];
-  fixture.engine.call.mockResolvedValue({});
+  const rows = () =>
+    all("task-row")
+      .filter((item) => !item.closest("[hidden], [inert]"))
+      .map((item) => item.dataset["taskId"])
+      .sort();
   render();
-  await openFolder("f");
-  await openMenu("手工排序");
-  positionRows();
-  await pointer("pointerdown", "a", 225, "touch");
-  await act(() => vi.advanceTimersByTimeAsync(279));
-  expect(sortable("a").hasAttribute("data-sortable-lifted")).toBe(false);
-  await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(sortable("a").hasAttribute("data-sortable-lifted")).toBe(true);
-  await pointer("pointermove", "a", 290, "touch");
-  await press(document, "Escape");
-  await pointer("pointerup", "a", 290, "touch");
+  await openFolder(a.id);
+  expect(rows()).toEqual(["T1", "T2", "T4"]);
+  expect(folderLine(a.id).textContent).toContain("3");
+  expect(get("task-quick-target").textContent).toContain("A");
+  expect(get("task-subfolder")).toBeNull();
+  expect(host.querySelector("[data-sortable-handle], [data-sortable-move]")).toBeNull();
 
-  await pointer("pointerdown", "a", 225);
-  await pointer("pointermove", "a", 290);
-  await pointer("pointercancel", "a", 290);
-  await pointer("pointerup", "a", 290);
+  const fold = button("折叠 A", folderLine(a.id));
+  act(() => fold.focus());
+  await click(fold);
+  expect(document.activeElement).toBe(fold);
+  expect(fold.getAttribute("aria-expanded")).toBe("false");
+  expect(folderLine(a.id).querySelector('[aria-current="page"]')).not.toBeNull();
+  expect(folderLine(a1.id)).toBeNull();
+  expect(rows()).toEqual(["T1", "T2", "T4"]);
+  await click(fold);
+  await click(group("ended-A").querySelector("button")!);
+  expect(rows()).toEqual(["T1", "T2", "T3", "T4"]);
+  await openFolder(a1.id);
+  expect(rows()).toEqual(["T2"]);
+  await openFolder(b1.id);
+  expect(rows()).toEqual(["T5"]);
+  expect(folderLine(b1.id).querySelector('[aria-current="page"]')?.getAttribute("aria-label")).toContain("B / a1");
+  await openFolder(deep.id);
+  await click(group("ended-deep").querySelector("button")!);
+  expect(rows()).toEqual(["T3"]);
+  for (const empty of [a3.id, c.id]) {
+    await openFolder(empty);
+    expect(rows()).toEqual([]);
+    expect(get("task-empty")).not.toBeNull();
+  }
+  await openFolder("@root");
+  expect(rows()).toEqual(["T1", "T2", "T4", "T5", "T6", "missing"]);
+  expect(row("missing").textContent).toContain("分类不可用");
+  expect(row("missing").querySelector('[data-testid="task-path"]')).toBeNull();
   expect(fixture.engine.call).not.toHaveBeenCalled();
-
-  await pointer("pointerdown", "a", 225);
-  await pointer("pointermove", "a", 290);
-  await pointer("pointerup", "a", 290);
-  const update = { write: true, intentKey: "intent" };
-  const reorder = (movedId: string, ids: string[]) => ({ folderId: "f", movedId, tasks: ids.map((id) => ({ id, expectedVersion: "v1" })) });
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.reorder", reorder("a", ["b", "a", "c"]), update);
-  await press(handle("b"), "ArrowDown");
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.reorder", reorder("b", ["a", "c", "b"]), update);
-  await click(sortable("c").querySelector<HTMLButtonElement>('[data-sortable-move="up"]')!);
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.reorder", reorder("c", ["a", "c", "b"]), update);
-  fixture.engine.call.mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "邻项已变化"));
-  await press(handle("a"), "ArrowDown");
-  expect(fixture.engine.call).toHaveBeenCalledTimes(4);
-  expect(host.textContent).toContain("邻项已变化");
-  expect(fixture.refetch).toHaveBeenCalled();
 });
 
-test("同级分类拖拽、方向键和按钮提交相同的同级锚点，拖到分类名内可跨父移动", async () => {
-  organizeFolders([folderFixture("a", { colorSlot: 3, icon: "briefcase" }), folderFixture("b", { order: 1, colorSlot: 4 }), folderFixture("c", { order: 2, colorSlot: 8 })]);
-  fixture.engine.call.mockResolvedValue({});
+test("树保留分类颜色、同级顺序与改父级入口", async () => {
+  organizeFolders([folderFixture("c", { order: 2, colorSlot: 8 }), folderFixture("a", { colorSlot: 3, icon: "briefcase" }), folderFixture("b", { order: 1, colorSlot: 4 })]);
   render();
   const glyph = folderLine("a").querySelector<HTMLElement>(".tasks-folder-glyph")!;
   expect(glyph.style.getPropertyValue("--tasks-folder-ink-light")).toBe("var(--tag-4-text)");
@@ -909,31 +938,13 @@ test("同级分类拖拽、方向键和按钮提交相同的同级锚点，拖�
   const extended = folderLine("c").querySelector<HTMLElement>(".tasks-folder-glyph")!;
   expect(extended.style.getPropertyValue("--tasks-folder-ink-light")).toBe("hsl(24 52% 33%)");
   expect(extended.style.getPropertyValue("--tasks-folder-ink-dark")).toBe("hsl(24 59% 73%)");
-  positionRows();
-  const moved = { id: "a", expectedVersion: "version-a", expectedTreeVersion: "tree-v1" };
-  const expected = { ...moved, parentId: null, placement: { beforeId: "c" } };
-  const options = { write: true, intentKey: "intent" };
-  await press(handle("a"), "ArrowDown");
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", expected, options);
-  await click(sortable("a").querySelector<HTMLButtonElement>('[data-sortable-move="down"]')!);
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", expected, options);
-  await pointer("pointerdown", "a", 225);
-  await pointer("pointermove", "a", 290);
-  await pointer("pointerup", "a", 290);
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", expected, options);
-  expect(fixture.engine.call).toHaveBeenCalledTimes(3);
+  expect(all("task-folder-link").map((link) => link.closest("[data-folder-id]")?.getAttribute("data-folder-id"))).toEqual(["@root", "a", "b", "c"]);
 
-  handle("a").hasPointerCapture = () => true;
-  Object.defineProperty(document, "elementsFromPoint", { configurable: true, value: () => [folderLine("b").querySelector("[data-folder-drop]")] });
-  try {
-    await pointer("pointerdown", "a", 225);
-    await pointer("pointermove", "a", 290);
-    await pointer("pointerup", "a", 290);
-    expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", { ...moved, parentId: "b", placement: { beforeId: null } }, options);
-    expect(fixture.engine.call).toHaveBeenCalledTimes(4);
-  } finally {
-    Reflect.deleteProperty(document, "elementsFromPoint");
-  }
+  await act(async () => folderLine("a").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+  const menu = get("task-folder-menu");
+  expect(menu.textContent).not.toMatch(/手工排序|置顶|上移|下移/);
+  expect(button("移到另一父分类", menu)).toBeDefined();
+  expect(fixture.engine.call).not.toHaveBeenCalled();
 });
 
 test("月历跨月、工作台时区切换与选日预填，截止完成同日只列一行", async () => {
@@ -1404,7 +1415,7 @@ test.each(["新增等待项", "同项新增等待原因"] as const)("批量完�
     .mockResolvedValueOnce({ changedIds: ["a", "b"] });
   render();
   await openFolder("f");
-  await openMenu("批量选择");
+  await click(button("批量选择"));
   await click(button("全选"));
   await click(button("完成", element('[aria-label="批量操作"]')));
   const dialog = get("task-status-dialog");

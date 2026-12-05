@@ -2,7 +2,7 @@ import type { TaskStatus } from "@huhu/contracts";
 
 export const t = {
   title: "任务",
-  folderMissing: "分类不存在",
+  folderMissing: "分类不可用",
   categories: { all: "全部任务", next: "接下来", today: "今日", completed: "已完成", calendar: "日历" },
   tagAllMatch: "选中多个标签时，任务需要同时包含它们",
   create: "新建任务",
@@ -20,7 +20,6 @@ export const t = {
   searchResults: "搜索结果",
   searchTitle: "搜索",
   clearSearch: "清除搜索",
-  subfolders: "子文件夹",
   openGroup: "未完成",
   loadFailed: "任务读取失败。",
   readOnlyVault: "当前 Vault 为只读，任务不能修改。",
@@ -99,7 +98,7 @@ export const t = {
       remove: (title: string) => `移除与 ${title} 的依赖`,
     },
   },
-  folderMenu: { title: "文件夹操作", create: "新建子文件夹", edit: "改名与外观", move: "移动到…" },
+  folderMenu: { title: "文件夹操作", create: "新建子分类", edit: "改名与外观", move: "移到另一父分类" },
   filter: { open: "筛选分类和任务", title: "筛选任务", folders: "分类", all: "全部分类", type: "任务类型", anyType: "全部", tags: "普通标签（全部匹配）", apply: "应用", clear: "清除筛选" },
   quick: {
     label: "添加任务标题",

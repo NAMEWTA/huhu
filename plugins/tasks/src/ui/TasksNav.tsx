@@ -1,7 +1,7 @@
 import type { TaskFolderTree } from "@huhu/contracts";
-import { IconButton, SortableControls, SortableList, type SortableItemControls } from "@huhu/ui";
+import { IconButton } from "@huhu/ui";
 import { ArrowUpRight, CalendarDays, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, FolderPlus, History, ListChecks, Search, Workflow, X } from "lucide-react";
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useId, useMemo, type CSSProperties, type ReactNode } from "react";
 import { FolderGlyph } from "./FolderGlyph.js";
 import { folderTree, type FolderNode } from "./task-lists.js";
 import { t } from "./i18n.js";
@@ -17,6 +17,62 @@ function NavLink({ icon: Icon, label, count, active, onClick, testId }: { icon: 
       <span className="tasks-truncate">{label}</span>
       {count === undefined ? null : <span className="tasks-count">{count}</span>}
     </button>
+  );
+}
+
+interface FolderNavigation {
+  activeId: string | null | undefined;
+  collapsed: ReadonlySet<string>;
+  toggle(key: string): void;
+  onFolder(id: string | null): void;
+  onMenu?(folder: Folder | null): void;
+}
+
+function FolderBranch({ folder, count, children, depth, navigation }: { folder: Folder | null; count: number; children: FolderNode[]; depth: number; navigation: FolderNavigation }) {
+  const branchId = useId();
+  const id = folder?.id ?? null;
+  const key = id ?? ROOT_KEY;
+  const path = folder?.path.join(" / ") ?? t.folderRoot;
+  const active = navigation.activeId === id;
+  const expanded = !navigation.collapsed.has(key);
+  return (
+    <li>
+      <div
+        className={`tasks-folderline${active ? " active" : ""}`}
+        style={{ "--depth": Math.min(depth, 8) } as CSSProperties}
+        data-folder-id={key}
+        onContextMenu={
+          navigation.onMenu
+            ? (event) => {
+                event.preventDefault();
+                event.currentTarget.querySelector<HTMLButtonElement>(".tasks-folder-more")?.focus();
+                navigation.onMenu?.(folder);
+              }
+            : undefined
+        }
+      >
+        {children.length ? (
+          <IconButton icon={expanded ? ChevronDown : ChevronRight} size={14} label={expanded ? t.nav.fold(path) : t.nav.unfold(path)} aria-expanded={expanded} aria-controls={branchId} onClick={() => navigation.toggle(key)} />
+        ) : (
+          <span className="tasks-fold-space" />
+        )}
+        <button type="button" className="tasks-navlink" aria-current={active ? "page" : undefined} aria-label={`${path}，未完成 ${count} 项`} data-testid="task-folder-link" title={path} onClick={() => navigation.onFolder(id)}>
+          <FolderGlyph icon={folder?.icon ?? null} colorSlot={folder?.colorSlot ?? null} root={id === null} size={18} />
+          <span className="tasks-truncate">{folder?.name ?? t.folderRoot}</span>
+          <span className="tasks-count">{count}</span>
+        </button>
+        {navigation.onMenu ? (
+          <div className="tasks-folder-actions">
+            <IconButton icon={Ellipsis} size={14} className="tasks-folder-more" label={t.nav.folderMenu(path)} aria-haspopup="dialog" onClick={() => navigation.onMenu?.(folder)} />
+          </div>
+        ) : null}
+      </div>
+      {children.length ? (
+        <ul id={branchId} className="tasks-tree" hidden={!expanded}>
+          {expanded ? children.map((child) => <FolderBranch key={child.folder.id} folder={child.folder} count={child.folder.openCount} children={child.children} depth={depth + 1} navigation={navigation} />) : null}
+        </ul>
+      ) : null}
+    </li>
   );
 }
 
@@ -41,7 +97,6 @@ export function TasksNav({
   onCollapsed,
   onNewFolder,
   onFolderMenu,
-  onMoveFolder,
   onClose,
 }: {
   id: string;
@@ -62,90 +117,24 @@ export function TasksNav({
   onCollapsed(next: ReadonlySet<string>): void;
   onNewFolder(parentId: string | null): void;
   onFolderMenu(folder: Folder | null): void;
-  onMoveFolder(folder: Folder, parentId: string | null, beforeId: string | null, onMoved?: () => void): void;
   onClose(): void;
 }) {
   const nodes = useMemo(() => folderTree(tree?.folders ?? []), [tree]);
   const folders = tree?.folders ?? [];
-  const activeFolder = (key: string | null) => !searching && page === "folder" && folderId === key;
   const toggle = (key: string) => {
     const next = new Set(collapsed);
     if (!next.delete(key)) next.add(key);
     onCollapsed(next);
   };
-  const parents = [ROOT_KEY, ...folders.filter((folder) => folders.some((child) => child.parentId === folder.id)).map((folder) => folder.id)];
+  const parents = [...new Set(folders.map((folder) => folder.parentId ?? ROOT_KEY))];
   const allFolded = parents.every((key) => collapsed.has(key));
 
-  const line = (key: string | null, depth: number, name: string, count: number, children: FolderNode[], look?: Folder, controls?: SortableItemControls): ReactNode => {
-    const k = key ?? ROOT_KEY;
-    const open = !collapsed.has(k);
-    const actions =
-      controls && look
-        ? {
-            ...controls,
-            handleProps: {
-              ...controls.handleProps,
-              onPointerUp(event: Parameters<typeof controls.handleProps.onPointerUp>[0]) {
-                const hit =
-                  controls.lifted &&
-                  event.currentTarget.hasPointerCapture?.(event.pointerId) &&
-                  event.currentTarget.ownerDocument
-                    .elementsFromPoint?.(event.clientX, event.clientY)
-                    .flatMap((element) => element.closest<HTMLElement>("[data-folder-drop]") ?? [])
-                    .find((element) => element.dataset["folderDrop"] !== look.id);
-                const parent = hit ? (hit.dataset["folderDrop"] === ROOT_KEY ? null : hit.dataset["folderDrop"]!) : look.parentId;
-                if (!hit || parent === look.parentId) {
-                  controls.handleProps.onPointerUp(event);
-                  return;
-                }
-                // Commit either a cross-parent drop or a local reorder through the shared handle.
-                controls.handleProps.onPointerCancel(event);
-                onMoveFolder(look, parent, null, () => {
-                  const next = new Set(collapsed);
-                  if (next.delete(parent ?? ROOT_KEY)) onCollapsed(next);
-                });
-              },
-            },
-          }
-        : null;
-    return (
-      <>
-        <div
-          className={`tasks-folderline${activeFolder(key) ? " active" : ""}`}
-          style={{ "--depth": depth } as CSSProperties}
-          data-folder-id={k}
-          onContextMenu={writable ? (event) => (event.preventDefault(), onFolderMenu(look ?? null)) : undefined}
-        >
-          {children.length ? <IconButton icon={open ? ChevronDown : ChevronRight} size={14} label={open ? t.nav.fold(name) : t.nav.unfold(name)} aria-expanded={open} onClick={() => toggle(k)} /> : <span className="tasks-fold-space" />}
-          <button type="button" className="tasks-navlink" aria-current={activeFolder(key) ? "page" : undefined} data-testid="task-folder-link" data-folder-drop={k} onClick={() => onFolder(key)}>
-            <FolderGlyph icon={look?.icon ?? null} colorSlot={look?.colorSlot ?? null} root={key === null} size={18} />
-            <span className="tasks-truncate">{name}</span>
-            <span className="tasks-count">{count}</span>
-          </button>
-          {writable ? (
-            <div className="tasks-folder-actions">
-              {actions ? <SortableControls controls={actions} label={name} /> : null}
-              <IconButton icon={Ellipsis} size={14} className="tasks-folder-more" label={t.nav.folderMenu(name)} aria-haspopup="dialog" onClick={() => onFolderMenu(look ?? null)} />
-            </div>
-          ) : null}
-        </div>
-        {children.length && open ? (
-          <SortableList
-            className="tasks-tree"
-            aria-label={name}
-            items={children}
-            getId={(child) => child.folder.id}
-            getLabel={(child) => child.folder.name}
-            disabled={!writable}
-            onReorder={(ids, { id, to }) => {
-              const entry = children.find(({ folder }) => folder.id === id);
-              if (entry) onMoveFolder(entry.folder, key, ids[to + 1] ?? null);
-            }}
-            renderItem={({ folder: child, children: descendants }, item) => line(child.id, depth + 1, child.name, child.openCount, descendants, child, item)}
-          />
-        ) : null}
-      </>
-    );
+  const navigation: FolderNavigation = {
+    activeId: !searching && page === "folder" ? folderId : undefined,
+    collapsed,
+    toggle,
+    onFolder,
+    ...(writable && { onMenu: onFolderMenu }),
   };
 
   return (
@@ -185,7 +174,7 @@ export function TasksNav({
       </div>
       {tree ? (
         <ul className="tasks-tree" aria-label={t.nav.folders}>
-          <li>{line(null, 0, t.folderRoot, tree.root.openCount, nodes)}</li>
+          <FolderBranch folder={null} count={tree.root.openCount} children={nodes} depth={0} navigation={navigation} />
         </ul>
       ) : null}
       <div className="tasks-nav-bottom">

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import type { TaskDto } from "@huhu/contracts";
 import { CrossfadeSwitch, MotionProvider } from "@huhu/ui";
-import { act, useMemo, type ReactNode } from "react";
+import { act, useMemo, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { indexDependencies } from "../src/shared/dependency-index.js";
@@ -127,13 +127,30 @@ afterEach(async () => {
 });
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
-const fullProps = (props: Partial<TaskGraphViewProps> = {}): TaskGraphViewProps => ({ folderId: "work", index, selectedId: null, surfaceActive: true, across: true, writable: true, onOpen, onChanged, ...props });
+const workScope = new Set(["work"]);
+const fullProps = (props: Partial<TaskGraphViewProps> = {}): TaskGraphViewProps => ({
+  folderIds: workScope,
+  includeCompleted: false,
+  onToggleCompleted: () => undefined,
+  index,
+  selectedId: null,
+  surfaceActive: true,
+  across: true,
+  writable: true,
+  onOpen,
+  onChanged,
+  ...props,
+});
+function GraphHarness(props: TaskGraphViewProps) {
+  const [includeCompleted, setIncludeCompleted] = useState(props.includeCompleted);
+  return <TaskGraphView {...props} includeCompleted={includeCompleted} onToggleCompleted={() => setIncludeCompleted((shown) => !shown)} />;
+}
 async function mount(props: Partial<TaskGraphViewProps> = {}, preference: "reduced" | "full" = "full") {
   const full = fullProps(props);
   await act(async () =>
     root.render(
       <MotionProvider preference={preference}>
-        <TaskGraphView key={preference} {...full} />
+        <GraphHarness key={preference} {...full} />
       </MotionProvider>,
     ),
   );
@@ -188,6 +205,25 @@ test("显示已完成开关：打开后加入已完成节点并重新排版", as
   expect(toggle.getAttribute("aria-pressed")).toBe("true");
   expect(node("d").className).toContain("is-done");
   expect(fixture.layouts.at(-1)!.ids).toContain("d");
+});
+
+test("关系图只为当前范围内可批选的节点提供复选框", async () => {
+  const toggle = vi.fn();
+  const nested = makeTask("nested", { title: "子分类任务", folderId: "deep" });
+  await mount({
+    index: indexDependencies([...tasks, nested]),
+    folderIds: new Set(["work", "deep"]),
+    selection: { eligible: new Set(["nested", "a", "z"]), selected: new Set(["nested"]), toggle },
+  });
+  expect(node("z").dataset["scope"]).toBe("outside");
+  expect(node("z").textContent).toContain("外部依赖");
+  expect(node("nested").dataset["scope"]).toBe("inside");
+  const checks = [...host.querySelectorAll<HTMLInputElement>(".tasks-gnode-pick input")];
+  expect(checks.map((check) => check.getAttribute("aria-label")).sort()).toEqual(["选择 子分类任务", "选择 甲"]);
+  expect(checks.find((check) => check.getAttribute("aria-label") === "选择 子分类任务")?.checked).toBe(true);
+  await click(checks.find((check) => check.getAttribute("aria-label") === "选择 甲")!);
+  expect(toggle).toHaveBeenCalledExactlyOnceWith(tasks.find(({ id }) => id === "a"));
+  expect(onOpen).not.toHaveBeenCalled();
 });
 
 test("宽屏横排、窄屏竖排；竖排节点变窄", async () => {
@@ -351,7 +387,7 @@ test("展开连线列表后可以用双方标题核对删除，再走同一个�
 });
 
 test("空文件夹显示空状态而不渲染画布", async () => {
-  await mount({ folderId: "empty" });
+  await mount({ folderIds: new Set(["empty"]) });
   expect(get("graph-empty")).not.toBeNull();
   expect(host.querySelector(".react-flow")).toBeNull();
 });

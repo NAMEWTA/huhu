@@ -1,17 +1,14 @@
-import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
+import type { TaskDto } from "@huhu/contracts";
 import { Banner, Button, EmptyState, IconButton } from "@huhu/ui";
 import { Ellipsis, ListTodo, PanelLeft, SlidersHorizontal } from "lucide-react";
 import { type ReactNode } from "react";
-import { FolderGlyph } from "./FolderGlyph.js";
 import type { DependencyIndex } from "../shared/dependency-index.js";
-import { ManualTaskList, RailList, RailNote, useRail } from "./TaskFolderViews.js";
+import { RailList, RailNote, useRail } from "./TaskFolderViews.js";
 import { TaskCalendar } from "./TaskCalendar.js";
 import { TaskGroup, TaskRow, type RowContext } from "./TaskRows.js";
 import { relativeDay } from "./format.js";
 import { type CompletedDay, type NextSection } from "./task-lists.js";
 import { t } from "./i18n.js";
-
-type Folder = TaskFolderTree["folders"][number];
 
 /** 分组折叠状态：默认展开的组记录“被折叠”，默认折叠的组记录“被展开”。 */
 export interface FoldState {
@@ -224,71 +221,50 @@ export function SearchBody({ results, query, ctx, folds, status, onClear }: { re
   );
 }
 
-/** 文件夹页：直接子夹、本层未完成任务和默认折叠的已完成任务。 */
+/** 分类子树的未完成任务和默认折叠的已完成任务。 */
 export function FolderBody({
-  folder,
-  children,
+  scopeKey,
   open,
   done,
-  manual,
   index,
   lanes,
   ctx,
   folds,
   status,
   toolbar,
-  sorting,
-  onReorder,
-  onOpenFolder,
   onGraph,
 }: {
-  folder: Folder | null;
-  children: readonly Folder[];
+  scopeKey: string;
   open: readonly TaskDto[];
   done: readonly TaskDto[];
-  manual: readonly TaskDto[];
   index: DependencyIndex<TaskDto>;
   lanes: number;
   ctx: RowContext;
   folds: FoldState;
   status: ListStatus;
   toolbar: ReactNode;
-  sorting: boolean;
-  onReorder(ids: readonly string[], id: string): void;
-  onOpenFolder(id: string): void;
   onGraph(): void;
 }) {
-  const key = folder?.id ?? "root";
   const rail = useRail(open, index, lanes);
-  const empty = children.length === 0 && open.length === 0 && done.length === 0;
+  const active = `active-${scopeKey}`;
+  const ended = `ended-${scopeKey}`;
   return (
     <Content status={status}>
       {toolbar}
-      {!sorting && open.length > 0 && rail === null && !ctx.selection ? <RailNote onGraph={onGraph} /> : null}
-      {children.length > 0 ? (
-        <TaskGroup id={`folders-${key}`} label={t.subfolders} count={children.length} collapsed={folds.isCollapsed(`folders-${key}`)} onToggle={() => folds.toggle(`folders-${key}`)}>
-          {children.map((child) => (
-            <button key={child.id} type="button" className="tasks-folder-child" data-testid="task-subfolder" disabled={Boolean(ctx.selection)} onClick={() => onOpenFolder(child.id)}>
-              <FolderGlyph icon={child.icon} colorSlot={child.colorSlot} />
-              <span className="tasks-truncate">{child.name}</span>
-              <span className="tasks-count">{child.openCount}</span>
-            </button>
-          ))}
-        </TaskGroup>
-      ) : null}
+      {open.length > 0 && rail === null && !ctx.selection ? <RailNote onGraph={onGraph} /> : null}
       {open.length > 0 ? (
-        <TaskGroup id={`active-${key}`} label={t.openGroup} count={open.length} collapsed={folds.isCollapsed(`active-${key}`)} onToggle={() => folds.toggle(`active-${key}`)}>
-          {sorting ? <ManualTaskList tasks={manual} ctx={ctx} onReorder={onReorder} /> : <RailList tasks={open} rail={rail} ctx={ctx} />}
+        <TaskGroup id={active} label={t.openGroup} count={open.length} collapsed={folds.isCollapsed(active)} onToggle={() => folds.toggle(active)}>
+          <RailList tasks={open} rail={rail} ctx={ctx} />
         </TaskGroup>
       ) : null}
       {done.length > 0 ? (
-        <TaskGroup id={`ended-${key}`} label={t.categories.completed} count={done.length} collapsed={folds.isCollapsed(`ended-${key}`, true)} onToggle={() => folds.toggle(`ended-${key}`)}>
+        <TaskGroup id={ended} label={t.categories.completed} count={done.length} collapsed={folds.isCollapsed(ended, true)} onToggle={() => folds.toggle(ended)}>
           {done.map((task) => (
             <TaskRow key={task.id} task={task} ctx={ctx} showPath={false} />
           ))}
         </TaskGroup>
       ) : null}
-      {empty ? <EmptyNote text={t.folderEmpty} /> : null}
+      {open.length === 0 && done.length === 0 ? <EmptyNote text={t.folderEmpty} /> : null}
     </Content>
   );
 }

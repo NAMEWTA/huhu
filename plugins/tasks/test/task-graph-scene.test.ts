@@ -5,7 +5,8 @@ import { expect, test } from "vitest";
 import { TaskFolderSnapshot } from "../src/engine/folders.js";
 import { indexDependencies } from "../src/shared/dependency-index.js";
 import { taskFolderScope } from "../src/shared/folders.js";
-import { lineage, nodeSize, sceneOf, widest } from "../src/ui/graph-scene.js";
+import { buildGraphScene } from "../src/shared/task-graph.js";
+import { lineage, nodeSize, widest } from "../src/ui/graph-scene.js";
 import { batchTaskSelection, folderTasksInScope } from "../src/ui/task-lists.js";
 import { makeTask } from "./ui-task-fixture.js";
 
@@ -19,6 +20,7 @@ const tasks = [
   makeTask("far", { folderId: "elsewhere", prerequisiteIds: ["z"] }),
 ];
 const index = indexDependencies(tasks);
+const workScope = new Set(["work"]);
 
 const folder = (id: string, parentId: string | null, colorSlot: number, name = id): TaskFolder => ({
   id,
@@ -41,27 +43,27 @@ const sample = [
   makeTask("T1", { folderId: "A", prerequisiteIds: ["T2"] }),
   t2,
   makeTask("T3", { folderId: "deep", status: "completed", completedAt: "2026-12-03T00:00:00Z" }),
-  makeTask("T4", { folderId: "a2", prerequisiteIds: ["T5"], readiness: "waiting" }),
+  makeTask("T4", { folderId: "a2", prerequisiteIds: ["T3", "T5"], readiness: "waiting" }),
   makeTask("T5", { folderId: "b1", prerequisiteIds: ["T6"] }),
   makeTask("T6"),
 ];
 
 test.each([
-  { selectedId: "A", openIds: ["T1", "T2", "T4"], doneIds: ["T3"], directOpenCount: 1, outsideIds: ["T5"] },
-  { selectedId: "a1", openIds: ["T2"], doneIds: ["T3"], directOpenCount: 1, outsideIds: ["T1"] },
-  { selectedId: "deep", openIds: [], doneIds: ["T3"], directOpenCount: 0, outsideIds: [] },
-  { selectedId: "a3", openIds: [], doneIds: [], directOpenCount: 0, outsideIds: [] },
-  { selectedId: "C", openIds: [], doneIds: [], directOpenCount: 0, outsideIds: [] },
-  { selectedId: null, openIds: ["T1", "T2", "T4", "T5", "T6"], doneIds: ["T3"], directOpenCount: 1, outsideIds: [] },
-])("$selectedId 的列表、关系图内部节点和未完成数一致", ({ selectedId, openIds, doneIds, directOpenCount, outsideIds }) => {
+  { selectedId: "A", openIds: ["T1", "T2", "T4"], doneIds: ["T3"], directOpenCount: 1, outsideIds: ["T5"], fullOutsideIds: ["T5"] },
+  { selectedId: "a1", openIds: ["T2"], doneIds: ["T3"], directOpenCount: 1, outsideIds: ["T1"], fullOutsideIds: ["T1", "T4"] },
+  { selectedId: "deep", openIds: [], doneIds: ["T3"], directOpenCount: 0, outsideIds: [], fullOutsideIds: ["T4"] },
+  { selectedId: "a3", openIds: [], doneIds: [], directOpenCount: 0, outsideIds: [], fullOutsideIds: [] },
+  { selectedId: "C", openIds: [], doneIds: [], directOpenCount: 0, outsideIds: [], fullOutsideIds: [] },
+  { selectedId: null, openIds: ["T1", "T2", "T4", "T5", "T6"], doneIds: ["T3"], directOpenCount: 1, outsideIds: [], fullOutsideIds: [] },
+])("$selectedId 的列表、关系图内部节点和未完成数一致", ({ selectedId, openIds, doneIds, directOpenCount, outsideIds, fullOutsideIds }) => {
   const sampleIndex = indexDependencies([...sample, { ...t2 }]);
   const uniqueTasks = [...sampleIndex.byId.values()];
   const snapshot = sampleTree.list(uniqueTasks.filter(({ status }) => status === "open").map(({ folderId }) => folderId));
   const { folderIds } = taskFolderScope(snapshot.folders, selectedId, uniqueTasks);
   const rows = folderTasksInScope(sampleIndex, folderIds);
   const nodeCount = selectedId === null ? snapshot.root : snapshot.folders.find(({ id }) => id === selectedId);
-  const openGraph = sceneOf(sampleIndex, folderIds, false);
-  const fullGraph = sceneOf(sampleIndex, folderIds, true);
+  const openGraph = buildGraphScene(sampleIndex, folderIds, false);
+  const fullGraph = buildGraphScene(sampleIndex, folderIds, true);
 
   expect(rows.open.map(({ id }) => id).sort()).toEqual(openIds);
   expect(rows.done.map(({ id }) => id)).toEqual(doneIds);
@@ -69,26 +71,34 @@ test.each([
   expect(openGraph.tasks.filter(({ id }) => !openGraph.outside.has(id))).toEqual(rows.open);
   expect(fullGraph.tasks.filter(({ id }) => !fullGraph.outside.has(id))).toEqual([...rows.open, ...rows.done]);
   expect([...openGraph.outside]).toEqual(outsideIds);
-  expect([...fullGraph.outside]).toEqual(outsideIds);
+  expect([...fullGraph.outside]).toEqual(fullOutsideIds);
 });
 
 test("跨分类前置排在后续之前，图只补直接外部邻居", () => {
   const sampleIndex = indexDependencies(sample);
   const { folderIds } = taskFolderScope(sampleTree.list([]).folders, "A", sample);
-  const scene = sceneOf(sampleIndex, folderIds, false);
+  const scene = buildGraphScene(sampleIndex, folderIds, false);
   expect(scene.tasks.map(({ id }) => id)).toEqual(["T4", "T2", "T1", "T5"]);
   expect([...scene.outside]).toEqual(["T5"]);
   expect(scene.edges).toEqual([
     ["T2", "T1"],
     ["T5", "T4"],
   ]);
+  expect(buildGraphScene(sampleIndex, folderIds, true).edges).toContainEqual(["T3", "T4"]);
+});
+
+test("两个外部节点各自与范围内任务直连时，不绘制外部节点之间的边", () => {
+  const scene = buildGraphScene(indexDependencies([...sample, makeTask("another-neighbor", { folderId: "C", prerequisiteIds: ["T2", "T5"] })]), new Set(["A", "a1", "a2", "a3", "deep"]), true);
+  expect([...scene.outside].sort()).toEqual(["T5", "another-neighbor"]);
+  expect(scene.edges).toContainEqual(["T2", "another-neighbor"]);
+  expect(scene.edges).not.toContainEqual(["T5", "another-neighbor"]);
 });
 
 test("批选只保留范围内、已渲染且当前可操作的勾选项", () => {
   const sampleIndex = indexDependencies(sample);
   const folders = sampleTree.list([]).folders;
   const scope = taskFolderScope(folders, "A", sample).folderIds;
-  const scene = sceneOf(sampleIndex, scope, false);
+  const scene = buildGraphScene(sampleIndex, scope, false);
   const checked = new Set(["T2", "T3", "T4", "T5"]);
   const canPick = ({ id }: { id: string }) => id !== "T4";
   const parent = batchTaskSelection([...scene.tasks, t2], scope, checked, canPick);
@@ -114,7 +124,7 @@ test("根纳入分类不可用的任务且只计一次，直属根和其他分�
   const snapshot = sampleTree.list(uniqueTasks.filter(({ status }) => status === "open").map(({ folderId }) => folderId));
   const root = taskFolderScope(snapshot.folders, null, uniqueTasks);
   const rows = folderTasksInScope(sampleIndex, root.folderIds);
-  const graph = sceneOf(sampleIndex, root.folderIds, true);
+  const graph = buildGraphScene(sampleIndex, root.folderIds, true);
   const removed = taskFolderScope(snapshot.folders, "removed", uniqueTasks);
 
   expect(root.folderIds).toContain(null);
@@ -127,11 +137,11 @@ test("根纳入分类不可用的任务且只计一次，直属根和其他分�
   expect(graph.tasks).toEqual([...rows.open, ...rows.done]);
   expect(graph.outside.size).toBe(0);
   expect(folderTasksInScope(sampleIndex, removed.folderIds)).toEqual({ open: [], done: [] });
-  expect(sceneOf(sampleIndex, removed.folderIds, true).tasks).toEqual([]);
+  expect(buildGraphScene(sampleIndex, removed.folderIds, true).tasks).toEqual([]);
 });
 
 test("关系图场景：文件夹节点加紧邻的跨夹节点，隐去传递冗余边，默认不含已完成", () => {
-  const scene = sceneOf(index, "work", false);
+  const scene = buildGraphScene(index, workScope, false);
   expect(scene.tasks.map(({ id }) => id).sort()).toEqual(["a", "b", "c", "z"]);
   expect([...scene.outside]).toEqual(["z"]);
   expect(scene.edges.map(([x, y]) => `${x}>${y}`).sort()).toEqual(["a>b", "b>c", "z>a"]);
@@ -140,12 +150,12 @@ test("关系图场景：文件夹节点加紧邻的跨夹节点，隐去传递�
 });
 
 test("显隐已完成项", () => {
-  expect(sceneOf(index, "work", true).tasks.map(({ id }) => id)).toContain("d");
-  expect(sceneOf(index, "work", false).tasks.map(({ id }) => id)).not.toContain("d");
+  expect(buildGraphScene(index, workScope, true).tasks.map(({ id }) => id)).toContain("d");
+  expect(buildGraphScene(index, workScope, false).tasks.map(({ id }) => id)).not.toContain("d");
 });
 
 test("选中节点的血缘：前置链与后续链，其余可淡化", () => {
-  const edges = sceneOf(index, "work", false).edges;
+  const edges = buildGraphScene(index, workScope, false).edges;
   const chain = lineage(edges, "b");
   expect([...chain.up].sort()).toEqual(["a", "z"]);
   expect([...chain.down]).toEqual(["c"]);
@@ -189,7 +199,7 @@ test("React Flow 与 ELK 只被懒加载的关系图文件引用，首屏代码�
 
 test("含环文件仍展示任务和显式边，超长链也无需递归", () => {
   const cyclic = indexDependencies([makeTask("a", { prerequisiteIds: ["b"] }), makeTask("b", { prerequisiteIds: ["a"] })]);
-  const scene = sceneOf(cyclic, null, false);
+  const scene = buildGraphScene(cyclic, new Set([null]), false);
   expect(scene.tasks.map(({ id }) => id).sort()).toEqual(["a", "b"]);
   expect(scene.edges).toEqual(
     expect.arrayContaining([

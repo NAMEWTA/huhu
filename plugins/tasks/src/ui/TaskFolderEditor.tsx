@@ -21,7 +21,7 @@ export function FolderOptions({ folders }: { folders: readonly Folder[] }) {
   );
 }
 
-export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved }: { edit: FolderEdit; open: boolean; tree: TaskFolderTree; onClose(): void; onClosed(): void; onSaved(id: string): void }) {
+export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved }: { edit: FolderEdit; open: boolean; tree: TaskFolderTree; onClose(): void; onClosed(): void; onSaved(folder: TaskFolderWriteResult["folder"]): void }) {
   const engine = useEngine();
   const treeVersion = useRef(tree.treeVersion).current;
   const folder = edit.mode === "create" ? undefined : edit.folder;
@@ -32,26 +32,24 @@ export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved 
   const intent = useRef<{ input: string; key: string } | null>(null);
   const nameId = useId();
   const parentLabelId = useId();
-  const orderId = useId();
   const iconId = useId();
   const blocked = edit.mode === "move" ? folderScope(tree.folders, edit.folder.id, true) : undefined;
   const parents = tree.folders.filter(({ id }) => !blocked?.has(id));
   const duplicate = (name: string) => tree.folders.some((entry) => entry.id !== folder?.id && entry.parentId === parentId && entry.name === name.trim());
-  const peers = tree.folders.filter((entry) => entry.id !== folder?.id && entry.parentId === parentId);
+  const sameParent = edit.mode === "move" && parentId === edit.folder.parentId;
   const title = edit.mode === "create" ? "新建分类" : edit.mode === "edit" ? "编辑分类" : "移动分类";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!open || writing.current) return;
+    if (!open || writing.current || sameParent) return;
     const data = new FormData(event.currentTarget);
     const details = { name: String(data.get("name") ?? ""), icon: String(data.get("icon") ?? "") || null };
     if (duplicate(edit.mode === "move" ? edit.folder.name : details.name)) {
       setError("目标分类已有同名子分类。");
       return;
     }
-    const placement = { beforeId: String(data.get("before") ?? "") || null };
     const preconditions = folder ? { id: folder.id, expectedVersion: folder.version, expectedTreeVersion: treeVersion } : { expectedTreeVersion: treeVersion };
-    const input = edit.mode === "create" ? { ...preconditions, parentId, ...details, placement } : edit.mode === "edit" ? { ...preconditions, patch: details } : { ...preconditions, parentId, placement };
+    const input = edit.mode === "create" ? { ...preconditions, parentId, ...details } : edit.mode === "edit" ? { ...preconditions, patch: details } : { ...preconditions, parentId };
     const encoded = JSON.stringify(input);
     if (intent.current?.input !== encoded) intent.current = { input: encoded, key: createRequestId() };
     writing.current = true;
@@ -59,7 +57,7 @@ export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved 
     setBusy(true);
     try {
       const result = await engine.call<TaskFolderWriteResult>(edit.mode === "edit" ? "tasks.folders.update" : `tasks.folders.${edit.mode}`, input, { write: true, intentKey: intent.current.key });
-      onSaved(result.folder.id);
+      onSaved(result.folder);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -81,7 +79,7 @@ export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved 
           <Button onClick={onClose} disabled={busy}>
             取消
           </Button>
-          <Button type="submit" form={form} variant="primary" loading={busy}>
+          <Button type="submit" form={form} variant="primary" disabled={sameParent} loading={busy}>
             保存分类
           </Button>
         </>
@@ -107,25 +105,11 @@ export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved 
             </>
           ) : null}
           {edit.mode !== "edit" ? (
-            <>
-              <Field label="父级分类" htmlFor={parentLabelId}>
-                <Select id={parentLabelId} value={parentId ?? ""} onChange={(event) => setParent(event.currentTarget.value || null)}>
-                  <FolderOptions folders={parents} />
-                </Select>
-              </Field>
-              {peers.length ? (
-                <Field label="排序位置" htmlFor={orderId}>
-                  <Select key={parentId} id={orderId} name="before" defaultValue="">
-                    <option value="">末尾</option>
-                    {peers.map(({ id, name }) => (
-                      <option key={id} value={id}>
-                        在{name}之前
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ) : null}
-            </>
+            <Field label="父级分类" htmlFor={parentLabelId}>
+              <Select id={parentLabelId} value={parentId ?? ""} autoFocus={edit.mode === "move"} onChange={(event) => setParent(event.currentTarget.value || null)}>
+                <FolderOptions folders={parents} />
+              </Select>
+            </Field>
           ) : null}
         </>
       }

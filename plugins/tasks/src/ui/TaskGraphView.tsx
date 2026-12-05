@@ -5,13 +5,15 @@ import type { TaskDto } from "@huhu/contracts";
 import { Banner, Button, Dialog, IconButton, Select, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import { Background, BackgroundVariant, BaseEdge, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type EdgeProps, type Node, type NodeHandle, type NodeProps, type Viewport } from "@xyflow/react";
 import { Check, CheckCheck, GitBranch, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { wouldCreateCycle, type DependencyEdge, type DependencyIndex } from "../shared/dependency-index.js";
+import { buildGraphScene } from "../shared/task-graph.js";
 import { useDependencyEdit } from "./dependency-edit.js";
 import { layout, type Layout } from "./graph-layout.js";
-import { edgeKey, lineage, nodeSize, sceneOf, widest, type Size } from "./graph-scene.js";
+import { edgeKey, lineage, nodeSize, widest, type Size } from "./graph-scene.js";
 import { t } from "./i18n.js";
 import { isOpenSelect } from "./task-keys.js";
+import type { TaskSelection } from "./TaskOrganization.js";
 import "./task-graph.css";
 
 /** 首屏最多缩小到这个倍数以显示全部，标题仍可读。 */
@@ -26,8 +28,11 @@ function frameGraph(width: number, height: number, graph: Size, minZoom: number)
 }
 
 export interface TaskGraphViewProps {
-  folderId: string | null;
+  folderIds: ReadonlySet<string | null>;
   index: DependencyIndex<TaskDto>;
+  includeCompleted: boolean;
+  onToggleCompleted(): void;
+  selection?: TaskSelection | undefined;
   selectedId: string | null;
   surfaceActive: boolean;
   /** 横排（桌面与 ≥680 的容器）或竖排（更窄）。 */
@@ -43,6 +48,7 @@ interface NodeData extends Record<string, unknown> {
   task: TaskDto;
   state: NodeState;
   outside: boolean;
+  pick?: { checked: boolean; toggle(): void };
   selected: boolean;
   dim: boolean;
   source: boolean;
@@ -63,7 +69,7 @@ export default function TaskGraphView(props: TaskGraphViewProps) {
   );
 }
 
-function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, onOpen, onChanged }: TaskGraphViewProps) {
+function Canvas({ folderIds, index, includeCompleted, onToggleCompleted, selection, selectedId, surfaceActive, across, writable, onOpen, onChanged }: TaskGraphViewProps) {
   const flow = useReactFlow();
   const active = useCrossfadePaneActive();
   const { reduced } = useMotionPolicy();
@@ -72,7 +78,6 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
   const pan = useRef<{ target: Viewport; endsAt: number } | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const unlinkRequest = useRef<symbol | null>(null);
-  const [done, setDone] = useState(false);
   const [connect, setConnect] = useState<{ from: string | null } | null>(null);
   const [notice, setNotice] = useState("");
   const [unlinking, setUnlinking] = useState<{
@@ -90,7 +95,7 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
   const [layoutError, setLayoutError] = useState("");
   const edits = useDependencyEdit(onChanged);
 
-  const scene = useMemo(() => sceneOf(index, folderId, done), [index, folderId, done]);
+  const scene = useMemo(() => buildGraphScene(index, folderIds, includeCompleted), [index, folderIds, includeCompleted]);
   const inScene = (id: string | null): id is string => id !== null && scene.tasks.some((task) => task.id === id);
   const ids = scene.tasks.map((task) => task.id).sort();
   const sorted = [...scene.edges].sort((a, b) => (edgeKey(a) < edgeKey(b) ? -1 : 1));
@@ -263,15 +268,17 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
     if (!at || !laid) continue;
     const outside = scene.outside.has(task.id);
     const state: NodeState = task.status === "completed" ? "done" : task.readiness === "ready" ? "ready" : "wait";
-    const meta = outside ? task.folderPath.join(" / ") || t.folderRoot : state === "done" ? t.graph.done : state === "wait" ? t.graph.waiting : t.graph.ready;
+    const path = task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot;
+    const meta = outside ? `外部依赖 · ${path}` : task.folderProblem ? t.folderMissing : state === "done" ? t.graph.done : state === "wait" ? t.graph.waiting : t.graph.ready;
     const label = connect ? (source ? t.graph.asAfter(task.title) : t.graph.asBefore(task.title)) : t.openTask(task.title);
+    const pick = !outside && selection?.eligible.has(task.id) ? { checked: selection.selected.has(task.id), toggle: () => selection.toggle(task) } : undefined;
     nodes.push({
       id: task.id,
       type: "task",
       position: at,
       ...laid.node,
       handles,
-      data: { task, state, outside, selected: task.id === hl, dim: !inChain(task.id), source: source === task.id, meta, label, onClick: () => tap(task) },
+      data: { task, state, outside, ...(pick && { pick }), selected: task.id === hl, dim: !inChain(task.id), source: source === task.id, meta, label, onClick: () => tap(task) },
     });
   }
   const edges: DepEdge[] = scene.edges.flatMap((edge) => {
@@ -291,8 +298,8 @@ function Canvas({ folderId, index, selectedId, surfaceActive, across, writable, 
             {connect ? t.graph.endConnect : t.graph.connect}
           </Button>
         ) : null}
-        <Button variant="ghost" icon={CheckCheck} className="tasks-graph-chip" aria-pressed={done} data-testid="graph-done-toggle" onClick={() => setDone((value) => !value)}>
-          {done ? "隐藏已完成" : t.graph.showDone}
+        <Button variant="ghost" icon={CheckCheck} className="tasks-graph-chip" aria-pressed={includeCompleted} data-testid="graph-done-toggle" onClick={onToggleCompleted}>
+          {includeCompleted ? "隐藏已完成" : t.graph.showDone}
         </Button>
       </div>
       {notice ? (
@@ -493,24 +500,34 @@ function GraphPicker({ candidates, kind, label, busy, onCommit }: { candidates: 
 }
 
 function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
-  const cls = ["tasks-gnode", `is-${data.state}`, data.outside && "is-outside", data.selected && "is-selected", data.dim && "is-dim", data.source && "is-source"].filter(Boolean).join(" ");
+  const metaId = useId();
+  const cls = ["tasks-gnode", `is-${data.state}`, data.outside && "is-outside", data.pick && "is-pickable", (data.selected || data.pick?.checked) && "is-selected", data.dim && "is-dim", data.source && "is-source"].filter(Boolean).join(" ");
   return (
     <>
       <Handle type="target" position={Position.Top} isConnectable={false} />
+      {data.pick ? (
+        <label className="tasks-gnode-pick nodrag nopan">
+          <input type="checkbox" aria-label={`选择 ${data.task.title}`} checked={data.pick.checked} onChange={data.pick.toggle} />
+        </label>
+      ) : null}
       <button
         type="button"
         className={cls}
         style={{ width, height }}
         aria-label={data.label}
+        aria-describedby={metaId}
         aria-current={data.selected ? "true" : undefined}
         aria-pressed={data.source || undefined}
         title={data.task.title}
         data-testid="graph-node"
         data-task-id={data.task.id}
+        data-scope={data.outside ? "outside" : "inside"}
         onClick={data.onClick}
       >
         <span className="tasks-gnode-title">{data.task.title}</span>
-        <span className="tasks-gnode-meta tasks-truncate">{data.meta}</span>
+        <span id={metaId} className="tasks-gnode-meta tasks-truncate">
+          {data.meta}
+        </span>
       </button>
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
     </>

@@ -299,6 +299,8 @@ test("分类轨道与关系图共用依赖", async () => {
 
     // 显隐已完成项；窄屏竖排。
     await call(page, "tasks.setStatus", { id: draft.id, status: "completed", expectedVersion: (await read(draft.id)).version });
+    await expect(graph.getByTestId("graph-node")).toHaveCount(4);
+    await graph.getByTestId("graph-done-toggle").click();
     await expect(graph.getByTestId("graph-node")).toHaveCount(3);
     await graph.getByTestId("graph-done-toggle").click();
     await expect(graph.getByTestId("graph-node")).toHaveCount(4);
@@ -574,6 +576,136 @@ test("分类色号自动分配，前八项取主题色且第九项使用扩展�
   }
 });
 
+test("父分类聚合与批选", async () => {
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
+    const create = async (name: string, parentId: string | null = null) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId })).folder;
+    const a = await create("A");
+    const a1 = await create("a1", a.id);
+    const deep = await create("deep", a1.id);
+    const a2 = await create("a2", a.id);
+    const a3 = await create("a3", a.id);
+    const b = await create("B");
+    const b1 = await create("a1", b.id);
+    const c = await create("C");
+    const make = (title: string, folderId: string | null) => call<TaskDto>(page, "tasks.create", { title, folderId });
+    const [t1, t2, t3, t4, t5, t6] = [await make("T1", a.id), await make("T2", a1.id), await make("T3", deep.id), await make("T4", a2.id), await make("T5", b1.id), await make("T6", null)];
+    const read = ({ id }: TaskDto) => call<TaskDto>(page, "tasks.read", { id });
+    for (const before of [t3, t5]) {
+      await call(page, "tasks.dependencies.add", { beforeId: before.id, afterId: t4.id, expectedGraphVersion: (await read(before)).graphVersion });
+    }
+    await call(page, "tasks.setStatus", { id: t3.id, status: "completed", expectedVersion: (await read(t3)).version });
+
+    await openTasks(page);
+    const folderLine = (id: string) => page.getByTestId("task-nav").locator(`[data-folder-id="${id}"]`);
+    const folderLink = (id: string) => folderLine(id).getByTestId("task-folder-link");
+    const list = activeList(page);
+    const rows = list.locator('[data-testid="task-row"]:visible');
+    const expectRows = async (tasks: TaskDto[]) => {
+      await expect(rows).toHaveCount(tasks.length);
+      await expect.poll(() => rows.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-task-id")).sort())).toEqual(tasks.map(({ id }) => id).sort());
+    };
+    const group = (id: string) => list.locator(`[data-group="ended-${id}"]`).getByRole("button", { name: /已完成/ });
+    const count = (id: string) => folderLink(id).locator(".tasks-count");
+    const viewSwitch = activeView(page).getByTestId("task-folder-view");
+    const view = (name: string) => viewSwitch.getByRole("tab", { name, exact: true });
+
+    await folderLink(a.id).press("Enter");
+    await expect(folderLink(a.id)).toHaveAttribute("aria-current", "page");
+    await expect(count(a.id)).toHaveText("3");
+    await expectRows([t1, t2, t4]);
+    const fold = folderLine(a.id).getByRole("button", { name: "折叠 A", exact: true });
+    await fold.press("Enter");
+    const unfold = folderLine(a.id).getByRole("button", { name: "展开 A", exact: true });
+    await expect(unfold).toBeFocused();
+    await expect(unfold).toHaveAttribute("aria-expanded", "false");
+    await expect(folderLink(a1.id)).toHaveCount(0);
+    await expectRows([t1, t2, t4]);
+    await unfold.press("Enter");
+    await group(a.id).click();
+    await expectRows([t1, t2, t3, t4]);
+    await folderLink(a1.id).click();
+    await expectRows([t2]);
+    await folderLink(b1.id).click();
+    await expectRows([t5]);
+    await folderLink(deep.id).click();
+    await group(deep.id).click();
+    await expectRows([t3]);
+    for (const empty of [a3, c]) {
+      await folderLink(empty.id).click();
+      await expect(list.getByTestId("task-empty")).toBeVisible();
+    }
+    await folderLink("@root").click();
+    await expect(count("@root")).toHaveText("5");
+    await expectRows([t1, t2, t4, t5, t6]);
+
+    await folderLink(a.id).click();
+    await view("关系图").click();
+    const graph = list.getByTestId("task-graph");
+    const graphNode = (task: TaskDto) => graph.locator(`[data-testid="graph-node"][data-task-id="${task.id}"]`);
+    await expect(graph.getByTestId("graph-node")).toHaveCount(5);
+    for (const task of [t1, t2, t3, t4]) await expect(graphNode(task)).toHaveAttribute("data-scope", "inside");
+    await expect(graphNode(t5)).toHaveAttribute("data-scope", "outside");
+    await expect(graphNode(t5)).toContainText("外部依赖");
+    const relations = graph.getByTestId("graph-relations");
+    await expect(relations).toContainText("T3 → T4");
+    await expect(relations).toContainText("T5 → T4");
+    const done = graph.getByTestId("graph-done-toggle");
+    await done.click();
+    await expect(graphNode(t3)).toHaveCount(0);
+    await expect(relations).not.toContainText("T3 → T4");
+    await done.click();
+    await expect(graphNode(t3)).toHaveCount(1);
+
+    await activeView(page).getByRole("button", { name: "批量选择", exact: true }).click();
+    await expect(graph.getByRole("checkbox", { name: "选择 T5", exact: true })).toHaveCount(0);
+    await graph.getByRole("checkbox", { name: "选择 T2", exact: true }).check();
+    await view("列表").click();
+    await expect(list.getByRole("checkbox", { name: "选择 T2", exact: true })).toBeChecked();
+    await expect(activeView(page).getByTestId("task-page-title")).toHaveText("已选 1 项");
+    const beforeT4 = await read(t4);
+    const beforeT5 = await read(t5);
+    await list.getByRole("button", { name: "移动", exact: true }).click();
+    const move = page.getByTestId("task-move-dialog");
+    await move.locator("select").selectOption(c.id);
+    await move.getByRole("button", { name: "确认", exact: true }).click();
+    await expect.poll(async () => (await read(t2)).folderId).toBe(c.id);
+    await expect(count(a.id)).toHaveText("2");
+    expect(await read(t4)).toMatchObject({ version: beforeT4.version, folderId: a2.id, prerequisiteIds: expect.arrayContaining([t3.id, t5.id]) });
+    expect(await read(t5)).toMatchObject({ version: beforeT5.version, folderId: b1.id });
+
+    await folderLink(a1.id).click({ button: "right" });
+    const menu = page.getByTestId("task-folder-menu");
+    await expect(menu.getByRole("button", { name: /手工排序|置顶|上移|下移/ })).toHaveCount(0);
+    await menu.getByRole("button", { name: "移到另一父分类" }).click();
+    const editor = page.getByRole("dialog", { name: "移动分类" });
+    const parent = editor.getByLabel("父级分类");
+    const save = editor.getByRole("button", { name: "保存分类" });
+    await expect(save).toBeDisabled();
+    await expect(editor.getByLabel("排序位置")).toHaveCount(0);
+    await expect(parent.locator(`option[value="${a1.id}"], option[value="${deep.id}"]`)).toHaveCount(0);
+    const tree = () => call<TaskFolderTree>(page, "tasks.folders.list", {});
+    const beforeRejectedMove = await tree();
+    await parent.selectOption(b.id);
+    await save.click();
+    await expect(editor.getByText("目标分类已有同名子分类。")).toBeVisible();
+    expect(await tree()).toEqual(beforeRejectedMove);
+    await parent.selectOption(c.id);
+    await save.click();
+    await expect(editor).toBeHidden();
+    await expect.poll(async () => (await tree()).folders.find(({ id }) => id === a1.id)).toMatchObject({ parentId: c.id, colorSlot: a1.colorSlot });
+    await expect.poll(async () => (await read(t3)).folderPath).toEqual(["C", "a1", "deep"]);
+    await folderLink(c.id).click();
+    await expect(count(c.id)).toHaveText("1");
+    await group(c.id).click();
+    await expectRows([t2, t3]);
+  } finally {
+    await close();
+  }
+});
+
 test("多级分类与任务移动", async () => {
   const { page, close } = await openApp();
   try {
@@ -630,16 +762,14 @@ test("多级分类与任务移动", async () => {
     // 用 Tab 显示行操作，再从键盘将「网站」移到「资料库」。
     const siteLink = folderLink("网站");
     const siteActions = siteLink.locator("..").locator(".tasks-folder-actions");
-    const siteMenu = siteActions.getByRole("button", { name: "文件夹操作 网站", exact: true });
+    const siteMenu = siteActions.getByRole("button", { name: "文件夹操作 团队 / 网站", exact: true });
     await page.mouse.move(0, 0);
     await expect(siteActions).toHaveCSS("opacity", "0");
     await siteLink.press("Tab");
-    await expect(siteActions.getByRole("button", { name: "调整网站的位置", exact: true })).toBeFocused();
-    await expect(siteActions).toHaveCSS("opacity", "1");
-    await page.keyboard.press("Tab");
     await expect(siteMenu).toBeFocused();
+    await expect(siteActions).toHaveCSS("opacity", "1");
     await page.keyboard.press("Enter");
-    await page.getByRole("dialog", { name: "文件夹操作" }).getByRole("button", { name: "移动到…" }).click();
+    await page.getByRole("dialog", { name: "文件夹操作" }).getByRole("button", { name: "移到另一父分类" }).click();
     const move = page.getByRole("dialog", { name: "移动分类" });
     await move.getByLabel("父级分类").selectOption({ label: "资料库" });
     await move.getByRole("button", { name: "保存分类" }).click();

@@ -1,5 +1,5 @@
 import type { TaskDto } from "@huhu/contracts";
-import { Banner, Button, Segmented, SortableControls, SortableList } from "@huhu/ui";
+import { Banner, Button, Segmented } from "@huhu/ui";
 import { List, Network } from "lucide-react";
 import { Component, lazy, Suspense, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { plainRail, railLayout } from "../shared/task-rail.js";
@@ -52,27 +52,6 @@ export function RailList({ tasks, rail, ctx }: { tasks: readonly TaskDto[]; rail
         <TaskRow key={task.id} task={task} ctx={ctx} showPath={false} railX={layout.x(task)} />
       ))}
     </div>
-  );
-}
-
-export function ManualTaskList({ tasks, ctx, onReorder }: { tasks: readonly TaskDto[]; ctx: RowContext; onReorder(ids: readonly string[], id: string): void }) {
-  return (
-    <SortableList
-      as="div"
-      aria-label="夹内手工顺序"
-      items={tasks}
-      getId={(task) => task.id}
-      getLabel={(task) => task.title}
-      disabled={ctx.readOnly}
-      itemClassName="tasks-manual-row"
-      onReorder={(ids, move) => onReorder(ids, move.id)}
-      renderItem={(task, controls) => (
-        <>
-          <TaskRow task={task} ctx={ctx} showPath={false} />
-          <SortableControls controls={controls} label={task.title} />
-        </>
-      )}
-    />
   );
 }
 

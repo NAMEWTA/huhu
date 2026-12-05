@@ -486,7 +486,6 @@
   .tasks-text-button,
   .tasks-prop,
   .tasks-title-button,
-  .tasks-folder-child,
   .tasks-chain-line > button,
   .tasks-filter-chip,
   .tasks-quick-send {
@@ -504,7 +503,6 @@
   .tasks-text-button:focus-visible,
   .tasks-prop:focus-visible,
   .tasks-title-button:focus-visible,
-  .tasks-folder-child:focus-visible,
   .tasks-chain-line > button:focus-visible,
   .tasks-filter-chip:focus-visible,
   .tasks-quick-send:focus-visible {
@@ -640,25 +638,18 @@
     align-items: center;
     justify-content: flex-end;
   }
-  .tasks-folder-actions > .hu-sortable-controls {
-    gap: 0;
-  }
-  .tasks-folder-actions > .tasks-folder-more,
-  .tasks-folder-actions > .hu-sortable-controls .hu-icon-btn {
+  .tasks-folder-actions > .tasks-folder-more {
     inline-size: 24px;
     block-size: 24px;
     min-block-size: 24px;
     padding: 0;
   }
   @media (hover: hover) {
-    .tasks-folderline:not(:hover, :has(:focus-visible), [data-sortable-lifted] > *) > .tasks-folder-actions {
+    .tasks-folderline:not(:hover, :has(:focus-visible)) > .tasks-folder-actions {
       inline-size: 0;
       opacity: 0;
       pointer-events: none;
     }
-  }
-  .tasks-tree[data-sortable-sorting] [data-folder-drop]:hover {
-    background: var(--selection);
   }
   .tasks-folder-glyph {
     --tasks-folder-ink: var(--tasks-folder-ink-light, currentColor);
@@ -1055,11 +1046,6 @@
   .tasks-organization-bar[aria-label="批量操作"] .hu-btn:hover:not(:disabled) {
     background: var(--muted-bg);
   }
-  .tasks-manual-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
   .tasks-row-note {
     color: var(--muted);
     font-size: var(--fs-meta);
@@ -1145,18 +1131,6 @@
   }
   .tasks-chain-note.is-danger {
     color: var(--danger-text);
-  }
-  .tasks-folder-child {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    inline-size: 100%;
-    min-height: 40px;
-    padding: 6px 12px;
-    text-align: start;
-  }
-  .tasks-folder-child:hover {
-    background: var(--muted-bg);
   }
   .tasks-empty {
     max-inline-size: 32em;
@@ -1645,6 +1619,9 @@
     flex-direction: column;
     padding: 0;
     overflow: hidden;
+  }
+  .tasks-scroll.is-fill > .tasks-organization-bar {
+    padding-inline: clamp(14px, 3%, 32px);
   }
   .tasks-graph-loading {
     display: grid;

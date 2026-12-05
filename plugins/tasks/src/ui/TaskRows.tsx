@@ -86,10 +86,14 @@ function RowMeta({ task, ctx, showPath, showInherited, done }: { task: TaskDto; 
   const prerequisites = task.waitingReasons.filter((reason) => reason.startsWith("等待前置")).length;
   const pendingStart = task.startAt && task.waitingReasons.includes(startTimeWaitingReason(task.startAt)) ? task.startAt : null;
   const path = task.folderPath.join(" / ") || t.folderRoot;
-  const problem = task.folderProblem ?? task.dependencyProblems[0];
+  const problem = task.dependencyProblems[0];
   return (
     <div className="tasks-row-meta">
-      {showPath ? (
+      {task.folderProblem ? (
+        <Piece icon={Folder} title={task.folderProblem}>
+          {t.folderMissing}
+        </Piece>
+      ) : showPath ? (
         <button type="button" className="tasks-path-link" data-testid="task-path" onClick={() => ctx.onOpenFolder(task.folderId)}>
           <Folder size={13} aria-hidden />
           <span>{path}</span>
@@ -128,7 +132,7 @@ function RowMeta({ task, ctx, showPath, showInherited, done }: { task: TaskDto; 
       ) : null}
       {problem ? (
         <Piece icon={Bell} tone="warn" title={problem}>
-          {task.folderProblem ? t.folderMissing : t.dependencyProblem}
+          {t.dependencyProblem}
         </Piece>
       ) : null}
     </div>
@@ -219,7 +223,7 @@ export function TaskRow({
   const readOnly = ctx.readOnly || !canOrganize(task);
   const selection = ctx.selection;
   const chosen = selection?.selected.has(task.id) ?? false;
-  const canPick = !readOnly && !ctx.pending(task) && !preview;
+  const canPick = selection?.eligible.has(task.id) ?? false;
   const canSwipeComplete = !done && !ctx.pending(task) && !readOnly;
   const state = done ? "done" : task.readiness === "ready" ? "ready" : "wait";
   const row = (

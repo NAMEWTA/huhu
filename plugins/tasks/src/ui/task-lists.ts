@@ -90,14 +90,6 @@ function splitFolderTasks(tasks: readonly TaskDto[]): { open: TaskDto[]; done: T
   };
 }
 
-/** 直属任务供分类页的手动顺序使用。 */
-export function folderTasks(tasks: readonly TaskDto[], folderId: string | null): { open: TaskDto[]; done: TaskDto[] } {
-  const rows = splitFolderTasks(tasks.filter((task) => task.folderId === folderId));
-  rows.open.sort(compareTaskOrder);
-  rows.done.sort((a, b) => Date.parse(b.completedAt ?? "") - Date.parse(a.completedAt ?? "") || a.id.localeCompare(b.id));
-  return rows;
-}
-
 /** 子树未完成项统一按拓扑排序，已完成项按完成时间倒序。 */
 export function folderTasksInScope(index: DependencyIndex<TaskDto>, folderIds: ReadonlySet<string | null>): { open: TaskDto[]; done: TaskDto[] } {
   const members = [...index.byId.values()].filter(({ folderId }) => folderIds.has(folderId));
@@ -120,15 +112,13 @@ export interface FolderNode {
   children: FolderNode[];
 }
 
-/** 把父优先的平铺分类列表变成树，同级按顺序键、ID 排序。 */
+/** 把平铺分类变成树，同级按顺序键、ID 排序。 */
 export function folderTree(folders: readonly Folder[]): FolderNode[] {
   const nodes = new Map(folders.map((folder) => [folder.id, { folder, children: [] as FolderNode[] }]));
   const roots: FolderNode[] = [];
   for (const node of nodes.values()) (node.folder.parentId === null ? roots : (nodes.get(node.folder.parentId)?.children ?? roots)).push(node);
-  const sort = (list: FolderNode[]) => {
-    list.sort((a, b) => compareTaskOrder(a.folder, b.folder));
-    for (const node of list) sort(node.children);
-  };
-  sort(roots);
+  const byOrder = (a: FolderNode, b: FolderNode) => compareTaskOrder(a.folder, b.folder);
+  roots.sort(byOrder);
+  for (const node of nodes.values()) node.children.sort(byOrder);
   return roots;
 }
