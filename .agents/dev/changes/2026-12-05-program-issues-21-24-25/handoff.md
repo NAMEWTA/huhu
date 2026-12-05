@@ -1,0 +1,46 @@
+# 四项补丁交付接续记录
+
+2026-12-05，Linux 主机 `wta-ubuntu`。32 张票中有 4 张整票交付。最近的实现提交是 `81aa9be7eaac9f87a3c1ff9bf3646c42e05c7be1`，在本机 `main`。远端 `origin/main` 核对为 `1a02b18e6fd98f59c9db23369a3e3cb8bea6487c`。四个成员均在实施中。最新正式版本为 v0.0.3，本批次尚无发布候选、正式标签、制品或归档提交。[批次及共享文件归属](program.md) · [全 GPT 团队](../../context/team/huhu-development-gpt.md) · [当前正式版](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.3)
+
+| Change | 已核对的交付 | 继续实施所需的输入 |
+| --- | --- | --- |
+| #21 Web/H5 统一 Host | 01 整票完成。02–06、08–09 已有分项提交。公开会话、CLI、受管凭据、预览、传输、终端和 15 项深链的证据已随票保留。普通 LAN 已验证 UUID 与离线资源。 | P1 确认后接 03/04 的登录、草稿与设置。P2 确认后接 08/09 的文件与手机 UI。D02、D05、D07 分别决定会话参数、根密钥初始化、OAuth 部署范围。独立 Web 包和生产 Host 等上游交接。[已验证入口](../2026-12-05-issue-21-web-h5-unified-host/evidences/) |
+| #24 Automations | 01 整票完成。02 的动作登记、03 的时隙计算和 04 的 Tasks 扫描意图重登回执已验证。 | D10 决定计划与发生账本存储。D03 决定 SSH 监控及专注倒计时归属。02–07 需接入真实启动与消费方，08 的来源视图待原型确认，09 待综合回归。[分项证据](../2026-12-05-issue-24-automations-refactor/evidences/) |
+| #25 插件默认启停 | 01 已交 P01/P02，02 已交 Vault 偏好存取、隔离夹具与硬依赖守卫。05 交付固定指纹候选。 | K2 确认后，把 11 项实际声明及 P03 纳入 01，然后交给 02 的真实启动协调，再交 03/04。05 的用户确认才能解锁 06 的插件中心。07 保全共享 E2E 的首屏与零投递断言。[分项证据](../2026-12-05-issue-25-plugin-default-enabled/evidences/) |
+| #27 任务分类与详情 | 01、02 整票完成。子树范围、未完成计数、跨分类图投影、新树存储和自动配色已交付。03 的批操作已限定为范围内实际勾选项。 | 固定原型解锁 03/04 的树、图、卡片及创建。D4 与 #24 08 的提醒视图决定 05 的详情、保存、取消及离开。06 等 #21 09 窄屏返回接好。[分项证据](../2026-12-05-issue-27-task-tree-and-detail/evidences/) |
+
+## 待用户确认
+
+四份原型都可离线打开。#21 的 P1 和 P2 共用目录指纹，须分别记录确认。四份走查记录目前均为待确认。表内为 SHA-256 前 12 位，各自走查文件载有完整值。[原型导航](prototypes.html) · [冻结原型 ZIP](recovery/huhu-previews-f250c3e65322.zip)
+
+| 原型 | 指纹 | 待确认的界面 |
+| --- | --- | --- |
+| #21 | `9ea7d6ddbf62` | P1 访问、草稿、Host/Key 设置。P2 手机主从返回、终端操作与文件去向。[打开](../2026-12-05-issue-21-web-h5-unified-host/prototype/index.html) · [走查](../2026-12-05-issue-21-web-h5-unified-host/prototype-review.md) |
+| #24 | `2bcb489c7590` | 自动化中心、锁定字段、发生历史、Tasks/Mail 来源。[打开](../2026-12-05-issue-24-automations-refactor/prototype/index.html) · [走查](../2026-12-05-issue-24-automations-refactor/prototype-review.md) |
+| #25 | `9f6ebd0ae2d2` | 插件中心的启停、运行原因、恢复默认及安装信任。[打开](../2026-12-05-issue-25-plugin-default-enabled/prototype/index.html) · [走查](../2026-12-05-issue-25-plugin-default-enabled/prototype-review.md) |
+| #27 | `811a1dc4561e` | 分类 A 的聚合、行和分类消歧、T2 的编辑与离开。[打开](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) · [走查](../2026-12-05-issue-27-task-tree-and-detail/prototype-review.md) |
+
+推荐的产品规则如下，确认结果分别回填对应的 `decisions.md`。直接替换旧格式已由项目指令确定。#25 K1 与 #24 D13 只涉及如何向用户说明重新配置或重建。[待确认项与改选影响范围](program.md#实施前待用户确认开关汇总)
+
+- **#25 K2**　Tasks、Notes、Automations 默认开，其余八个内置项含 MCP 默认关。
+- **#24 D03 / D10**　每个 SSH 监控面板一条内置计划，专注倒计时归用户计划。计划使用当前 Vault 下的单一本地 SQLite 库，备份包和 Git 排除数据库及伴随文件。
+- **#21 D02 / D05 / D07**　Web 会话绝对有效期 24 小时，每 Key 最多 16 个，全实例 256 个。同一来源 5 分钟最多 10 次失败，全局每分钟 120 次。通过显式命令初始化模式 0600 的根密钥，缺失时阻止服务启动。Web 新增 Mail OAuth 账户要求 HTTPS 与部署方提供的客户端。
+- **#27 D4**　详情面板内保存、取消。带修改离开时可保存、放弃或继续编辑。
+
+## 接线顺序与已复现的启动失败
+
+1. 用户确认 K2 后，先完成 #25 01 的实际清单与断言，交给 #25 02。#25 的 02→03→04 完成后登记 `boot.ts` 第一个交接 SHA，再让 #24 接，最后由 #21 接公开 Host。#21 01 的主体提交 `82cea674`、#27 02 的引擎交接提交 `f456ee71` 均已被核对。#25 03 交出首屏过滤组件后即可接 #21 02。[共享文件明细](program.md#跨-change-共享契约与文件唯一写者)
+2. 共享 Tasks 详情沿 #24 08 → #27 05 → #21 09 交接。每次保留同一个 T2、planId、提醒与草稿，并核对提交和实际运行结果。[组合旅程](program.md#顺序与跨-change-写入归属)
+3. Linux 在普通 `umask 0002` 下，Engine 创建的运行目录是 0775。公开 Host 的所有者权限检查随后返回 `settings-unavailable`。在上述启动文件交接处为新建目录指定 0700，用同一真实 Engine 入口复验，并保留对已有不安全目录的拒绝。真实 Mail 装配还须向 `mail.apply` 提供当前公开代次的会话查询。[Engine 目录创建](../../../../apps/engine/src/boot.ts) · [失败日志](../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-real-boot-runtime-mode.log) · [Mail 接线回执](../../../system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report10.md)
+
+## Linux 证据与发布条件
+
+Linux Electron 已通过分类配色/移动和 PDF/离线 emoji 的定向场景。真实 LAN 与 TLS 反代已验证公开登录、Notes 沙箱、9 MiB 邮件附件与会话额度回收，Linux Chromium 经真实 PTY 验证了终端归属。40 MiB 浏览器原生下载与约 33 MiB 实际 SFTP 流已分别核对 SHA-256。这些分项在各自记录的实现提交运行。部分浏览器控件及 Host 装配由夹具提供。[桌面构建与资源](../2026-12-05-issue-21-web-h5-unified-host/evidences/02-standalone-web-assembly.md) · [公开 Host 与终端](../2026-12-05-issue-21-web-h5-unified-host/evidences/04-public-host-routing.md) · [预览与传输](../2026-12-05-issue-21-web-h5-unified-host/evidences/08-browser-file-transfer-and-preview.md)
+
+最终候选的全量单测、逐包类型检查、全量 E2E、七条组合旅程、原型视觉对照、无图形栈的发行版 `huhu serve` 与 Linux 打包验收均待执行。Android Chrome、iPhone Safari 真机未验证。正式候选应由 Lead 串行验收、绑定 SHA，再核对远端最新正式版与未占用标签。v0.0.3 的下一补丁为 v0.0.4。推送代码及正式标签后按手册核验 CI、三个桌面架构、Linux amd64 服务/Web 与附件 SHA-256。公开 Release 后归档四个 Change、推送归档提交，再逐个关闭 Issue。[发布手册](../../deploy/github/runbook.md) · [#21](https://github.com/NAMEWTA/huhu/issues/21) · [#24](https://github.com/NAMEWTA/huhu/issues/24) · [#25](https://github.com/NAMEWTA/huhu/issues/25) · [#27](https://github.com/NAMEWTA/huhu/issues/27)
+
+## 资源与恢复
+
+12 月 5 日 22:32（台北），本批三名临时 worker 已回收。验收 worktree 在相同实现 SHA 上经检查干净后移除，剩一个主检出，Herdr Core 仅 Lead 活跃。本批测试、浏览器、Electron、临时 Core 与开发服务均已退出。磁盘可用约 116 GiB，inode 使用约 16%。复跑前按根指令重新核对资源。大型原件在本机忽略目录，跨机接续须另带所需日志与复现脚本。回执、实现 SHA 和主要结果随 Git 保存。[回收记录](../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/resource-cleanup.log) · [本地原件](../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/) · [派发与回执](../../../system/herdr-core/2026-12-05-four-issue-delivery/manifest.tsv)
+
+**建议使用的技能**　接续时以 `dev-huhu-mode` 和 `dev-program` 核对当前票据、指纹与授权，再用 `dev-build` 实施已解锁的票。前端实施先完成 `zh-modern-web-guidance`，Linux 整体验收用 `dev-verify`。核实公开 Release 与全部制品后再用 `dev-archive` 归档。

@@ -13,6 +13,8 @@
 
 ## 当前接续点
 
+已交付的整票、待确认的原型与产品规则、Linux 启动失败及资源回收集中在[四项补丁交付接续记录](handoff.md)。
+
 实施基线为 `1a02b18e6fd98f59c9db23369a3e3cb8bea6487c`。四个来源 Issue 的正文均与快照吻合，均为 OPEN、零评论。四份原型指纹和冻结 ZIP 已复算。已向用户合并征求 #21 P1、P2、#24、#25、#27 的确认及产品取舍。
 
 - #21 01 已在 `82cea674dcd6610289c0244a36ea12d57cb128f9` 交付共享主体、Host/Key 契约和 15 项路由。67 项定向用例通过。#24 04 的主体前置已满足。[单票证据](../2026-12-05-issue-21-web-h5-unified-host/evidences/01-shared-principal-and-contracts.md)
