@@ -13,32 +13,70 @@ import {
   IdempotencyStore,
   PluginManager,
   PublicHostConfigService,
+  RENDERER_ORIGIN,
   TokenTable,
   TransferHandles,
   WebSessions,
+  attachPublicWorkbenchStreams,
   createHuhuContext,
   createPublicHostHttpHandler,
   createPublicWebSessionHttp,
   createTransferHttpHandler,
+  startEngineServer,
+  type PublicTerminalAccess,
   type WebSessionGeneration,
   type WebSessionPrincipal,
 } from "@huhu/kernel";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { WebSocket } from "ws";
 import { createModuleCredentialHost } from "../../../apps/engine/src/module-credential-host.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { OperationLog, SemanticRepository, SystemDeletion, Vault, VaultIndex, endpointRootBinding } from "../../../packages/vault/src/index.js";
 import manifestJson from "../huhu-plugin.json" with { type: "json" };
-import { apply, sshCapabilityDescriptors, type SshManager } from "../src/engine/index.js";
+import { apply, SSH_PUBLIC_TERMINAL_ACCESS, sshCapabilityDescriptors, type SshManager } from "../src/engine/index.js";
+import type { VaultPreferencesSnapshot } from "../src/shared/preferences.js";
 import { startFakeSsh, type FakeSshOptions } from "./fake-server.js";
 
 const remotePath = "/home/test/浏览器传输.bin";
 const requestPath = (handle: string) => `/api/v1/transfers/${handle}`;
+const terminalPath = (id: string) => `/ws/terminal/${id}`;
 const downloadGrant = "ssh.sftp.download.grant";
 const manifest = PluginManifestSchema.parse(manifestJson);
 
 function data<T>(result: CapabilityResult<unknown>): T {
   if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
   return result.data as T;
+}
+
+function connectTerminal(url: string, headers: Record<string, string> = {}, protocols: string[] = []) {
+  const socket = new WebSocket(url, protocols, { headers, handshakeTimeout: 5_000 });
+  socket.on("error", () => undefined);
+  const closed = new Promise<void>((resolve) => socket.once("close", () => resolve()));
+  const messages: string[] = [];
+  socket.on("message", (message) => messages.push(message.toString()));
+  onTestFinished(() => socket.terminate());
+  return { socket, closed, messages };
+}
+
+function upgradeStatus(socket: WebSocket): Promise<number> {
+  return new Promise((resolve, reject) => {
+    socket.once("unexpected-response", (_request, response) => {
+      response.resume();
+      resolve(response.statusCode ?? 0);
+      socket.terminate();
+    });
+    socket.once("open", () => {
+      resolve(101);
+      socket.terminate();
+    });
+    socket.once("error", reject);
+  });
+}
+
+async function echo(client: ReturnType<typeof connectTerminal>, text: string) {
+  await expect.poll(() => client.messages).toContain('{"type":"mode","mode":"control"}');
+  client.socket.send(Buffer.from(text));
+  await expect.poll(() => client.messages.join("")).toContain(`ECHO:${text}`);
 }
 
 async function fixture(options: FakeSshOptions = {}) {
@@ -67,7 +105,11 @@ async function fixture(options: FakeSshOptions = {}) {
   const registry = new CapabilityRegistry();
   registry.declareDescriptors(manifest.id, Object.values(sshCapabilityDescriptors), manifest.contributes.capabilities);
   const events = new EventBus(() => vault.id);
-  const { root: context, facade } = createHuhuContext({
+  const {
+    root: context,
+    facade,
+    getService,
+  } = createHuhuContext({
     registry,
     events,
     vault: {
@@ -97,15 +139,19 @@ async function fixture(options: FakeSshOptions = {}) {
     if (event.type !== "ssh.hostKeyPrompt") return;
     const prompt = EVENT_PAYLOADS["ssh.hostKeyPrompt"].safeParse(event.payload);
     if (!prompt.success) return;
-    const { attemptId, hop } = prompt.data;
-    queueMicrotask(() => manager.decide(attemptId, hop, true, undefined, false));
+    const { attemptId, hop, hostId, fingerprint } = prompt.data;
+    if (fingerprint !== ssh.fingerprint) return;
+    queueMicrotask(() => {
+      const status = hostId.startsWith("host-quick-") ? manager.quickStatus(hostId.slice("host-quick-".length))?.status : manager.connectionStatuses().find((item) => item.attemptId === attemptId);
+      if (status?.state === "waiting" && status.prompt.hop === hop) manager.decide(attemptId, hop, true, status.prompt.promptId, false);
+    });
   });
   plugins.register({
     manifest,
     apply(ctx, api) {
       ({ manager } = apply(ctx, api, { vault, ...credentials }, undefined, {
+        webPrincipal: (caller, subject) => activeGeneration?.principal(caller, subject) ?? null,
         browserDownload: {
-          principal: (caller, subject) => activeGeneration?.principal(caller, subject) ?? null,
           issue: (grant) => handles.issue(grant),
         },
       }));
@@ -122,12 +168,16 @@ async function fixture(options: FakeSshOptions = {}) {
   const service = new PublicHostConfigService(vault, {
     assetRoot,
     handler,
-    onBound(_server, id) {
+    onBound(server, id) {
+      const terminal = getService<PublicTerminalAccess>(SSH_PUBLIC_TERMINAL_ACCESS);
+      if (!terminal) throw new Error("Public SSH terminal access was not provided");
       const generation = sessions.openGeneration(id);
       activeGeneration = generation;
+      const streams = attachPublicWorkbenchStreams(server, { events, generation: id, hostStatus: () => service.status(), webSessions, terminal });
       return () => {
         generation.close();
         activeGeneration = undefined;
+        streams.close();
       };
     },
   });
@@ -169,14 +219,26 @@ async function fixture(options: FakeSshOptions = {}) {
     }),
   );
   data(await call("ssh.connect", { hostId }));
-  const { fileSessionId } = data<{ fileSessionId: string }>(await call("ssh.fileSessions.open", { hostId, attached: true }));
+  const { fileSessionId, connectionId } = data<{ fileSessionId: string; connectionId: string }>(await call("ssh.fileSessions.open", { hostId, attached: true }));
   const selection = async (actor: WebSessionPrincipal = browser.principal) => {
     const { revision } = data<{ revision: string }>(await call("ssh.fileSessions.properties", { fileSessionId, path: remotePath }, actor));
     return { fileSessionId, remotePath, expectedRevision: revision };
   };
   const grant = async (actor: WebSessionPrincipal = browser.principal) => data<{ handle: string }>(await call(downloadGrant, await selection(actor), actor)).handle;
   const logout = (cookie: string) => request("/api/v1/session", { method: "DELETE", headers: { origin, cookie } });
-  return { ...browser, ssh, plugins, dispatcher, fileSessionId, request, login, logout, call, invoke, selection, grant };
+  const publicTerminal = (id: string, cookie = browser.cookie) => connectTerminal(origin.replace("http:", "ws:") + terminalPath(id), { cookie, origin });
+  const privateTerminals = async () => {
+    const desktopTokens = new TokenTable();
+    const token = desktopTokens.issue("desktop");
+    const terminal = getService<NonNullable<Parameters<typeof startEngineServer>[0]["terminal"]>>("terminalBridge:ssh");
+    if (!terminal) throw new Error("Private SSH terminal bridge was not provided");
+    const server = await startEngineServer({ dispatcher, registry, tokens: desktopTokens, events, terminal });
+    onTestFinished(() => server.close());
+    return (id: string) => connectTerminal(`ws://127.0.0.1:${server.port}` + terminalPath(id), { origin: RENDERER_ORIGIN }, [`bearer.${token}`]);
+  };
+  const openShell = async (actor: WebSessionPrincipal = browser.principal) => data<{ id: string }>(await call("ssh.shells.open", { hostId }, actor)).id;
+  const terminalAccess = () => getService<PublicTerminalAccess>(SSH_PUBLIC_TERMINAL_ACCESS);
+  return { ...browser, ssh, plugins, dispatcher, fileSessionId, request, login, logout, call, invoke, selection, grant, manager, hostId, connectionId, publicTerminal, privateTerminals, openShell, terminalAccess };
 }
 
 test("真实 SFTP 文件通过公开 Web 句柄下载超过 32 MiB，边读边校验摘要", { timeout: 45_000 }, async () => {
@@ -289,4 +351,102 @@ test("客户端取消真实 SFTP 下载后原通道被释放", async () => {
   } finally {
     blocked.abort();
   }
+});
+
+test("公开 WS 仅允许开壳会话附着和重连，注销只清退该会话的连接", async () => {
+  const f = await fixture();
+  const other = await f.login();
+  expect(other.principal.subject).toBe(f.principal.subject);
+  const firstShell = await f.openShell();
+  const otherShell = await f.openShell(other.principal);
+  const terminal = f.terminalAccess();
+  expect(terminal?.ownerOf(firstShell, f.principal)).toEqual({ caller: f.principal.caller, subject: f.principal.subject });
+  expect(terminal?.ownerOf(firstShell, { ...f.principal, subject: "different-key" })).toBeUndefined();
+  expect(terminal?.ownerOf(firstShell, { ...f.principal, signal: new AbortController().signal })).toBeUndefined();
+  expect(await upgradeStatus(f.publicTerminal(firstShell, other.cookie).socket)).toBe(404);
+
+  const first = f.publicTerminal(firstShell);
+  await echo(first, "first web socket");
+  first.socket.close();
+  await first.closed;
+  const retry = f.publicTerminal(firstShell);
+  const peer = f.publicTerminal(otherShell, other.cookie);
+  await echo(retry, "same web session retry");
+  await echo(peer, "second web session");
+
+  expect((await f.logout(f.cookie)).status).toBe(204);
+  await retry.closed;
+  expect(terminal?.ownerOf(firstShell, f.principal)).toBeUndefined();
+  expect(f.manager.shellInfo(firstShell)?.state).toBe("running");
+  expect(await upgradeStatus(f.publicTerminal(firstShell).socket)).toBe(401);
+  expect(await upgradeStatus(f.publicTerminal(firstShell, other.cookie).socket)).toBe(404);
+  await echo(peer, "second session after peer logout");
+  expect(f.manager.closeShell(otherShell)).toBe(true);
+  await peer.closed;
+  expect(terminal?.ownerOf(otherShell, other.principal)).toBeUndefined();
+});
+
+test("公开 WS 拒绝桌面、快速和工具终端，原私有桌面桥仍可收发", async () => {
+  const f = await fixture();
+  const desktopShell = data<{ id: string }>(await f.invoke("desktop", "ssh.shells.open", { hostId: f.hostId })).id;
+  const tool = await f.manager.openToolShell(f.hostId, desktopShell, f.connectionId, "sleep 5", new AbortController().signal);
+  const quickId = randomUUID();
+  const quick = f.manager.startQuick(quickId, { user: "fixture", host: "127.0.0.1", port: f.ssh.port }, "pw");
+  await expect.poll(() => f.manager.quickStatus(quickId)?.shellId).toMatch(/^ssh-quick-/);
+  const quickShell = f.manager.quickStatus(quickId)?.shellId;
+  if (!quickShell) throw new Error("SSH quick fixture did not open a shell");
+  expect(tool.state).toBe("running");
+  expect(await upgradeStatus(f.publicTerminal(desktopShell).socket)).toBe(404);
+  expect(await upgradeStatus(f.publicTerminal(tool.id).socket)).toBe(404);
+  expect(await upgradeStatus(f.publicTerminal(quickShell).socket)).toBe(404);
+  expect(await f.call("ssh.shells.open", { hostId: quick.hostId })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+
+  const privateTerminal = await f.privateTerminals();
+  await echo(privateTerminal(desktopShell), "desktop private terminal");
+});
+
+test("独立连接打开后若原 Web 会话在请求完成前注销，不会留下公有终端", async () => {
+  const f = await fixture();
+  const settings = data<VaultPreferencesSnapshot>(await f.invoke("desktop", "ssh.settings.get", {}));
+  data(await f.invoke("desktop", "ssh.settings.update", { expectedRevision: settings.revision, change: { section: "connection", values: { ...settings.values.connection, shareConnections: false } } }));
+  let openedShell!: (id: string) => void;
+  let release!: () => void;
+  const opened = new Promise<string>((resolve) => {
+    openedShell = resolve;
+  });
+  const proceed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const openShell = f.manager.openShell.bind(f.manager);
+  vi.spyOn(f.manager, "openShell").mockImplementationOnce(async (...args) => {
+    const shell = await openShell(...args);
+    openedShell(shell.id);
+    await proceed;
+    return shell;
+  });
+  const pending = f.call("ssh.shells.open", { hostId: f.hostId });
+  let id: string;
+  try {
+    id = await Promise.race([
+      opened,
+      pending.then((result) => {
+        throw new Error(result.ok ? "Shell opening returned before the test barrier" : result.error.message);
+      }),
+    ]);
+    expect(f.terminalAccess()?.ownerOf(id, f.principal)).toBeUndefined();
+    expect((await f.logout(f.cookie)).status).toBe(204);
+  } finally {
+    release();
+  }
+  expect(await pending).toMatchObject({ ok: false });
+  expect(f.manager.shellInfo(id)?.state).toBe("ended");
+  const other = await f.login();
+  expect(await upgradeStatus(f.publicTerminal(id, other.cookie).socket)).toBe(404);
+  const retried = await f.openShell(other.principal);
+  expect(retried).not.toBe(id);
+  const socket = f.publicTerminal(retried, other.cookie);
+  await echo(socket, "new session dedicated terminal");
+  expect((await f.logout(other.cookie)).status).toBe(204);
+  await socket.closed;
+  expect(f.manager.shellInfo(retried)?.state).toBe("running");
 });

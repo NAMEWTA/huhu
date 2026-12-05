@@ -1,10 +1,12 @@
-import type { HuhuApi } from "@huhu/kernel";
+import type { HuhuApi, PublicTerminalAccess, WebSessionPrincipal } from "@huhu/kernel";
 import type { WebSocket } from "ws";
 import { z } from "zod";
 import type { SshManager } from "./manager.js";
 import { MAX_WORKSPACE_PANES } from "../shared/workspace.js";
 
 export type SshTerminalAttacher = Pick<SshManager, "attachShell">["attachShell"];
+export type SshWebPrincipalLookup = (caller: string, subject: string) => WebSessionPrincipal | null;
+export const SSH_PUBLIC_TERMINAL_ACCESS = "publicTerminalAccess:ssh";
 type View = { cols: number; rows: number; observe: boolean; allowHandoff?: boolean };
 const HandoffId = z.uuidv4();
 type Claim = { socket: WebSocket; resize(): void };
@@ -217,9 +219,23 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
   };
 }
 
-export function registerSshTerminalBridge(api: HuhuApi, manager: SshManager): void {
-  api.provide(
-    "terminalBridge:ssh",
-    makeSshTerminalBridge((id, view) => manager.attachShell(id, view)),
-  );
+export function registerSshTerminalBridge(api: HuhuApi, manager: SshManager, webPrincipal?: SshWebPrincipalLookup): void {
+  const bridge = makeSshTerminalBridge((id, view) => manager.attachShell(id, view));
+  api.provide("terminalBridge:ssh", bridge);
+  if (!webPrincipal) return;
+
+  const ownerOf: PublicTerminalAccess["ownerOf"] = (id, viewer) => {
+    const owner = manager.workbenchShellOwner(id);
+    if (!owner || owner.caller !== viewer.caller || owner.subject !== viewer.subject || owner.signal !== viewer.signal || viewer.signal.aborted) return undefined;
+    if (webPrincipal(owner.caller, owner.subject) !== owner) return undefined;
+    return { caller: owner.caller, subject: owner.subject };
+  };
+  const access: PublicTerminalAccess = {
+    ownerOf,
+    bridge(id, socket, view, viewer) {
+      if (!ownerOf(id, viewer)) return false;
+      return bridge(id, socket, { ...view, allowHandoff: false });
+    },
+  };
+  api.provide(SSH_PUBLIC_TERMINAL_ACCESS, access);
 }

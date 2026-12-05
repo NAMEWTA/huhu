@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { Context } from "@huhu/cordis";
 import { errors, HuhuError, isWorkbenchCaller, periodicPlanSourceService, type PeriodicPlanSource } from "@huhu/contracts";
-import { bindCapability, OperationReceipts, type AuthorizedDownload, type CapabilityContext, type HuhuApi, type WebSessionPrincipal } from "@huhu/kernel";
+import { bindCapability, OperationReceipts, type AuthorizedDownload, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { ForwardRuleReceipt, MonitorPanelReceipt, sshCapabilityDescriptors, WorkspaceTemplateReceipt } from "./capabilities.js";
 import type { WorkspaceTemplate } from "../shared/workspace.js";
 import { SaveForward } from "../shared/forwarding.js";
@@ -52,7 +52,7 @@ import { PublicTransfers } from "./public-transfers.js";
 import { PublicWorkspaces } from "./public-workspaces.js";
 import { registerSshProxyShare } from "./proxy-share.js";
 import { registerShortcuts } from "./shortcuts.js";
-import { registerSshTerminalBridge } from "./terminal-bridge.js";
+import { registerSshTerminalBridge, type SshWebPrincipalLookup } from "./terminal-bridge.js";
 import { registerSshRecordings } from "./terminal-recordings.js";
 import { registerScp } from "./scp-capabilities.js";
 import { registerPrivilegedFiles } from "./privileged-file-capabilities.js";
@@ -64,6 +64,7 @@ import * as sftp from "./sftp.js";
 
 export { sshCapabilityDescriptors } from "./capabilities.js";
 export { SshManager } from "./manager.js";
+export { SSH_PUBLIC_TERMINAL_ACCESS } from "./terminal-bridge.js";
 
 export function hasSavedSshHosts(files: HuhuApi["vault"]["files"], ids: readonly string[]): boolean {
   return readPortableHosts(files, new Set(ids)).length === ids.length;
@@ -78,8 +79,8 @@ export function sshPortablePackageFiles(files: HuhuApi["vault"]["files"]) {
 }
 
 export interface SshOptions {
+  webPrincipal?: SshWebPrincipalLookup;
   browserDownload?: {
-    principal(caller: string, subject: string): WebSessionPrincipal | null;
     issue(download: AuthorizedDownload): string;
   };
 }
@@ -89,8 +90,14 @@ export function apply(
   api: HuhuApi,
   credentialHost?: SshCredentialHost,
   execJobs?: { runtimeDir: string; vaultInstance: string; retainActivity?: RetainActivity },
-  { browserDownload }: SshOptions = {},
+  { webPrincipal, browserDownload }: SshOptions = {},
 ): { manager: SshManager } {
+  const requireWebSession = ({ caller, subject, delegatedBy }: CapabilityContext) => {
+    if (!caller.startsWith("web:") || !subject || delegatedBy) throw errors.permissionDenied("SSH 工作台 Web 会话");
+    const session = webPrincipal?.(caller, subject);
+    if (!session || session.caller !== caller || session.subject !== subject || session.signal.aborted) throw errors.permissionDenied("SSH 工作台 Web 会话");
+    return session;
+  };
   const root = path.join(api.vault.stateDir, "ssh");
   const relativeState = path.relative(api.vault.files.root, root);
   const stateInVault = !path.isAbsolute(relativeState) && relativeState !== ".." && !relativeState.startsWith(`..${path.sep}`);
@@ -1117,17 +1124,15 @@ export function apply(
       return publicFiles.download(context, input);
     }),
   );
-  if (browserDownload) {
+  if (browserDownload && webPrincipal) {
     api.defineCapability(
       bindCapability(sshCapabilityDescriptors.sftpDownloadGrant, async (context, input) => {
-        const { caller, subject, signal } = context;
-        if (!caller.startsWith("web:") || !subject || context.delegatedBy) throw errors.permissionDenied("SSH 浏览器下载");
-        const session = browserDownload.principal(caller, subject);
-        if (!session || session.caller !== caller || session.subject !== subject || session.signal.aborted) throw errors.permissionDenied("SSH 浏览器下载会话");
+        const session = requireWebSession(context);
+        const { signal } = context;
         const download = await workbenchDownloads.prepareBrowserDownload(session, input, signal);
         signal.throwIfAborted();
         context.assertCapabilityCurrent?.();
-        if (browserDownload.principal(caller, subject) !== session) throw errors.permissionDenied("SSH 浏览器下载会话");
+        if (webPrincipal(session.caller, session.subject) !== session) throw errors.permissionDenied("SSH 浏览器下载会话");
         return { handle: browserDownload.issue(download) };
       }),
     );
@@ -1191,7 +1196,10 @@ export function apply(
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.shellsOpen, (context, input) => {
-      if (isWorkbenchCaller(context.caller)) return manager.openWorkbenchShell(input.hostId, { cols: input.cols, rows: input.rows }, context.signal);
+      if (isWorkbenchCaller(context.caller)) {
+        const owner = webPrincipal && context.caller !== "desktop" ? requireWebSession(context) : undefined;
+        return manager.openWorkbenchShell(input.hostId, { cols: input.cols, rows: input.rows }, context.signal, owner);
+      }
       if (!("attemptId" in input)) throw errors.invalidInput("打开外部 SSH 终端需要连接和意图键");
       return publicShells.open(context, input);
     }),
@@ -1212,6 +1220,6 @@ export function apply(
   api.defineCapability(bindCapability(sshCapabilityDescriptors.shellsRead, (context, input) => publicShells.read(context, input)));
   api.defineCapability(bindCapability(sshCapabilityDescriptors.shellsWrite, (context, input) => publicShells.write(context, input)));
   api.defineCapability(bindCapability(sshCapabilityDescriptors.shellsResize, (context, input) => publicShells.resize(context, input)));
-  registerSshTerminalBridge(api, manager);
+  registerSshTerminalBridge(api, manager, webPrincipal);
   return { manager };
 }

@@ -4,7 +4,7 @@ import path from "node:path";
 import { HuhuError, errors, newId, type EventPayload, type EventType } from "@huhu/contracts";
 import { Readable, type Duplex } from "node:stream";
 import { Client, type AuthHandlerMiddleware, type ClientChannel, type SFTPWrapper } from "ssh2";
-import type { HuhuApi } from "@huhu/kernel";
+import type { HuhuApi, WebSessionPrincipal } from "@huhu/kernel";
 import type { ConnectionHop, ConnectionStatus, HostKeyPrompt, KnownHostAuthority, KnownHostKey, SshAuthenticationPrompt } from "../shared/trust.js";
 import * as sftp from "./sftp.js";
 import { KnownHosts, fingerprintSha256, knownHostRouteScope, type TrustBlock } from "./known-hosts.js";
@@ -149,6 +149,7 @@ export interface ShellInfo {
 }
 interface ShellRec extends ShellInfo {
   channel: ClientChannel;
+  webOwner?: WebSessionPrincipal;
   directory?: ShellDirectory;
   buffer: Buffer[];
   bufferSize: number;
@@ -1307,6 +1308,13 @@ export class SshManager {
     const shell = this.shells.get(id);
     return shell && this.info(shell);
   }
+  workbenchShellOwner(id: string): WebSessionPrincipal | undefined {
+    const shell = this.shells.get(id);
+    if (!shell) return undefined;
+    const owner = shell.webOwner;
+    if (!owner || owner.signal.aborted || !shell.channel.writable || !this.runningShellConnection(shell.hostId, id)) return undefined;
+    return owner;
+  }
   listShells(hostId?: string): ShellInfo[] {
     return [...this.shells.values()].filter((s) => !isQuickHost(s.hostId) && (!hostId || s.hostId === hostId)).map((s) => this.info(s));
   }
@@ -1430,22 +1438,45 @@ export class SshManager {
     }
   }
 
-  async openWorkbenchShell(hostId: string, size: { cols: number; rows: number }, signal: AbortSignal): Promise<ShellInfo> {
-    if (this.d.connectionPreferences?.().shareConnections !== false) return this.openShell(hostId, size);
+  async openWorkbenchShell(hostId: string, size: { cols: number; rows: number }, signal: AbortSignal, webOwner?: WebSessionPrincipal): Promise<ShellInfo> {
+    const active = webOwner ? AbortSignal.any([signal, webOwner.signal]) : signal;
+    if (webOwner && isQuickHost(hostId)) throw errors.permissionDenied("快速 SSH 终端");
+    if (this.d.connectionPreferences?.().shareConnections !== false) {
+      if (!webOwner) return this.openShell(hostId, size);
+      active.throwIfAborted();
+      return this.finishWorkbenchShell(await this.openShell(hostId, size), active, webOwner);
+    }
     const slot = newId("cap");
     try {
-      const { connection } = await this.begin(hostId, signal, true, undefined, undefined, undefined, { slot, purpose: "shell" }).promise;
-      signal.throwIfAborted();
+      const { connection } = await this.begin(hostId, active, true, undefined, undefined, undefined, { slot, purpose: "shell" }).promise;
+      active.throwIfAborted();
       const shell = await this.openShell(hostId, size, connection, () => this.releaseOwnedConnection(slot));
-      if (signal.aborted) {
-        this.closeShell(shell.id);
-        signal.throwIfAborted();
-      }
-      return shell;
+      return this.finishWorkbenchShell(shell, active, webOwner);
     } catch (error) {
       this.closeOwnedConnection(slot);
       throw error;
     }
+  }
+
+  private finishWorkbenchShell(shell: ShellInfo, signal: AbortSignal, webOwner?: WebSessionPrincipal): ShellInfo {
+    if (signal.aborted) {
+      this.closeShell(shell.id);
+      signal.throwIfAborted();
+    }
+    if (webOwner) {
+      const record = this.shells.get(shell.id);
+      if (!record?.channel.writable || !this.runningShellConnection(shell.hostId, shell.id)) throw new HuhuError("SSH_DISCONNECTED", "该主机的原终端已结束");
+      record.webOwner = webOwner;
+      // Revocation ends public ownership. The shell itself retains its normal lifetime.
+      const revoke = () => {
+        delete record.webOwner;
+        webOwner.signal.removeEventListener("abort", revoke);
+        record.closers.delete(revoke);
+      };
+      webOwner.signal.addEventListener("abort", revoke, { once: true });
+      record.closers.add(revoke);
+    }
+    return shell;
   }
 
   private scheduleReconnect(connection: Conn): void {
