@@ -11,6 +11,10 @@
 - 本次 #27 与四项原型的派发、验收和回收见[本轮协调记录](../../../system/herdr-core/2026-12-05-issue-27-batch-prototypes/topic.md)。
 - 项目约束与资源预算：[项目指令](../../../../AGENTS.md) · [环境记录](../../context/environment.md) · [混合团队分工](../../context/team/huhu-development.md) · [全 GPT 兜底分工](../../context/team/huhu-development-gpt.md)
 
+## 用户确认记录
+
+2026-12-06，用户在本批次 Lead 会话答复“原型全部确认设计到需求”，并确认其余涉及的产品规则。#21 的 P1 和 P2 分别登记；#24、#25、#27 的确认绑定此前提交的完整 SHA-256。Lead 复算四份目录，均与冻结指纹一致。用户同时确认 K1/K2、D03/D10/D13、D02/D05/D07 和 D4 所列基线。#25 05 原型整票完成。五个界面的产品确认已经齐备，各票继续沿直接代码依赖交接。Android Chrome、iPhone Safari 的实际运行结果仍为待验。[指纹实测](../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/confirmed-prototype-hashes.log) · [#21 P1 与 P2](../2026-12-05-issue-21-web-h5-unified-host/prototype-review.md#用户确认) · [#24](../2026-12-05-issue-24-automations-refactor/prototype-review.md#用户确认) · [#25](../2026-12-05-issue-25-plugin-default-enabled/prototype-review.md#用户确认) · [#27](../2026-12-05-issue-27-task-tree-and-detail/prototype-review.md#用户确认)
+
 ## 当前接续点
 
 已交付的整票、待确认的原型与产品规则、Linux 启动失败及资源回收集中在[四项补丁交付接续记录](handoff.md)。

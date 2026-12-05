@@ -4,7 +4,7 @@
 
 - 基线：`main@b391f0a6993dc616db1ba985c9532411cac8a6f2`（2026-12-05）。Issue 调研基线 `ab05a941` 到 HEAD 的漂移见 [research.md §2](research.md#2-基线漂移对账ab05a941b391f0a6)。
 - 来源：[Issue 快照](source/issue-21.md)、[需求简报](brief.md)、[复用台账](reuse.md)、[项目指令](../../../../AGENTS.md)，以及 Lead 在 `.agents/system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md` 锁定的八项跨 Change 契约（下称“跨 Change 契约 N”）。
-- 决定人：架构方案角色（Claude Code `claude-opus-5-5` high）按 Issue 已定方向与跨 Change 契约推导，Lead 验收。标“⚠ 实施前确认”的条目改变部署方操作、外部服务注册或安全默认值，必须在对应票开工前取得用户确认；确认结果写回本文件同一条目。
+- 决定人：架构方案角色（Claude Code `claude-opus-5-5` high）按 Issue 已定方向与跨 Change 契约推导，Lead 验收。标“2026-12-06 已确认”的条目改变部署方操作、外部服务注册或安全默认值，必须在对应票开工前取得用户确认；确认结果写回本文件同一条目。
 - 项目规则优先：Issue 或参考材料中出现兼容、迁移或保留旧入口的表述时，按 [AGENTS.md「未发布阶段：不做任何兼容」](../../../../AGENTS.md) 执行，本文件逐条注明。
 
 ## 总览
@@ -64,7 +64,7 @@
 
 **理由**：Issue §5 已定“简单 Key，不建账号”，用途区分保持现有“完整工作台”与“仅开放工具”的边界。只让 Tool Key 进入 `TokenTable`，类型层面就排除了“Web Key 冒充 Tool Bearer”。
 
-**⚠ 实施前确认（低影响默认值）**：24 小时绝对有效期、每 Key 16 会话、两档限流阈值。用户未另行指定时按上述值实施。
+**2026-12-06 已确认（低影响默认值）**：24 小时绝对有效期、每 Key 16 会话、两档限流阈值。用户未另行指定时按上述值实施。
 
 <span id="d03"></span>
 
@@ -139,7 +139,7 @@
 6. 初始化只能显式进行：`huhu host init-credentials --state-dir <dir>` 以 `O_EXCL` 创建根密钥。文件已存在时拒绝。`huhu serve` 发现根密钥缺失时以明确错误退出，提示上述命令。
 7. 桌面继续使用 `SystemCredentialProtection`（系统钥匙串），`desktopUserData` 路径不变。`boot` 新增 `moduleCredentialRoot` 选项：由 `--state-dir` 或 `HUHU_DESKTOP_USER_DATA` 二选一提供，provider 由宿主决定，不按平台猜测。Safe 主密码模型不变。
 
-**⚠ 实施前确认**：根密钥是否改为“首次 `serve` 发现不存在且无任何已包裹条目时自动创建”。默认按显式初始化实施；备份文档必须写明丢失根密钥后已保存的模块凭据无法恢复，只能重新录入。
+**2026-12-06 已确认**：根密钥是否改为“首次 `serve` 发现不存在且无任何已包裹条目时自动创建”。默认按显式初始化实施；备份文档必须写明丢失根密钥后已保存的模块凭据无法恢复，只能重新录入。
 
 <span id="d06"></span>
 
@@ -173,7 +173,7 @@
 3. 工作台 `apps/web/index.html` 的 CSP `frame-src` 改为 `'self'`，`connect-src` 去掉 `127.0.0.1` 条目。预览不接收 postMessage 指令，父页不向预览传 cookie、Key 或会话信息。
 4. 桌面继续使用 `huhu-preview://` 协议。桌面与 Web 共用的纯函数（路径解析、MIME、CSP 字符串）抽到一个共享模块，两端各自只保留传输层。
 
-**Mail OAuth 决定 ⚠ 实施前确认**
+**Mail OAuth 决定 2026-12-06 已确认**
 
 1. 桌面不变：loopback 回调（`plugins/mail/src/engine/oauth-sessions.ts` 在 `127.0.0.1` 随机端口监听 `/mail/oauth/callback`），由 Electron 打开系统浏览器。
 2. Web 会话中发起 OAuth 时，只有配置了 HTTPS `publicOrigin` 且部署方提供“Web 应用”类型 OAuth 客户端时才可用。回调地址固定为 `<publicOrigin>/mail/oauth/callback`，由公开 Host 路由交给 Mail 插件的 OAuth 会话处理，沿用现有 PKCE、`state` 校验与会话期限。授权页由浏览器在用户手势中直接打开（`window.open`），不经 Engine 的 `openBrowser`。
@@ -236,3 +236,7 @@
 4. Windows 不提供 `host`／`access` CLI（control 依赖 `process.getuid` 与 Unix socket），桌面设置页负责管理。帮助文本如实说明。
 5. 远程 `--engine <origin>` 扩展到配置的 `http(s)` origin，凭据只从 `HUHU_ACCESS_KEY` 读取 Tool Key，作为 Bearer 访问公开 Capability HTTP 与 `/api/v1/operations`，身份为 `http`。不读取本机端点文件中的 cliToken 发往远端，`fetch` 使用 `redirect: "error"`，不带凭据跨 origin 跳转。原有回环隧道写法不变。
 6. 运行包自动定位编译后的 Engine 与 `apps/web/dist`（相对 CLI 入口的固定布局），正常部署不需要 `HUHU_ENGINE_ENTRY` 或 `HUHU_WEB_ASSETS_DIR`；两个变量仍可用于开发。
+
+## 2026-12-06 用户确认
+
+用户确认 D02 Web 会话有效期 24 小时，每 Key 16、每实例 256，同一来源每 5 分钟 10 次失败、全局每分钟 120 次。D05 采用显式 `huhu host init-credentials`，根文件 0600，缺根时阻止服务启动。D07 采用 HTTPS 与部署方自备 Web OAuth 客户端。 [原型确认记录](prototype-review.md#用户确认)

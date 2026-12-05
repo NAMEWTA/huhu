@@ -1,6 +1,8 @@
 # 四项补丁交付接续记录
 
-2026-12-05，Linux 主机 `wta-ubuntu`。32 张票中有 5 张整票交付。独立 Web 装配提交为 `85858721c50a2b1012e889fc9c6f1ebb9d4bf796`，最近的业务实现是只读扩展修复 `2ae885964ca471c9bfd26f85874f27277209a4d7`，均在本机 `main`。23:41 核对远端 `origin/main` 为 `1a02b18e6fd98f59c9db23369a3e3cb8bea6487c`，四个 Issue 均为 OPEN，评论数均为零。四个成员均在实施中。最新正式版本为 v0.0.3，本批次已有局部验收使用的 Linux AppImage。正式候选、发布与归档提交、正式制品仍待四项 Change 达到发布条件。[批次及共享文件归属](program.md) · [全 GPT 团队](../../context/team/huhu-development-gpt.md) · [当前正式版](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.3)
+2026-12-05 验收记录，Linux 主机 `wta-ubuntu`。32 张票中有 5 张整票交付。独立 Web 装配提交为 `85858721c50a2b1012e889fc9c6f1ebb9d4bf796`，最近的业务实现是只读扩展修复 `2ae885964ca471c9bfd26f85874f27277209a4d7`，均在本机 `main`。23:41 核对远端 `origin/main` 为 `1a02b18e6fd98f59c9db23369a3e3cb8bea6487c`，四个 Issue 均为 OPEN，评论数均为零。四个成员均在实施中。最新正式版本为 v0.0.3，本批次已有局部验收使用的 Linux AppImage。正式候选、发布与归档提交、正式制品仍待四项 Change 达到发布条件。[批次及共享文件归属](program.md) · [全 GPT 团队](../../context/team/huhu-development-gpt.md) · [当前正式版](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.3)
+
+2026-12-06 已恢复实施。用户确认本表涉及的全部原型及产品基线，#25 05 原型整票完成。下面保留上一验收提交的交接状态。 [当前批次记录](program.md#用户确认记录)
 
 | Change | 已核对的交付 | 继续实施所需的输入 |
 | --- | --- | --- |
@@ -9,18 +11,18 @@
 | #25 插件默认启停 | 01 已交 P01/P02，02 已交 Vault 偏好存取、隔离夹具与硬依赖守卫。03 已修正首屏和重连期间短暂显示已停用插件的问题。04 已交付外部包预览及只读 Vault 的安装发现、零启动与拒写。05 交付固定指纹候选。 | K2 确认后，把 11 项实际声明及 P03 纳入 01，然后交给 02 的真实启动协调，再交 03/04。05 的用户确认才能解锁 06 的插件中心。07 保全共享 E2E 的首屏与零投递断言。[分项证据](../2026-12-05-issue-25-plugin-default-enabled/evidences/) |
 | #27 任务分类与详情 | 01、02 整票完成。子树范围、未完成计数、跨分类图投影、新树存储和自动配色已交付。03 的批操作已限定为范围内实际勾选项。 | 固定原型解锁 03/04 的树、图、卡片及创建。D4 与 #24 08 的提醒视图决定 05 的详情、保存、取消及离开。06 等 #21 09 窄屏返回接好。[分项证据](../2026-12-05-issue-27-task-tree-and-detail/evidences/) |
 
-## 待用户确认
+## 已确认的设计与需求
 
-四份原型都可离线打开。#21 的 P1 和 P2 共用目录指纹，须分别记录确认。23:44 用项目指纹工具复核四份资源，全部与走查记录匹配。四份走查记录目前均为待确认。表内为 SHA-256 前 12 位，各自走查文件载有完整值。[原型导航](prototypes.html) · [冻结原型 ZIP](recovery/huhu-previews-f250c3e65322.zip)
+四份原型都可离线打开。#21 的 P1 和 P2 共用目录指纹，须分别记录确认。23:44 用项目指纹工具复核四份资源，全部与走查记录匹配。2026-12-06 用户已确认四份原型，其中 #21 的 P1 和 P2 分别登记。表内为 SHA-256 前 12 位，各自走查文件载有完整值。[原型导航](prototypes.html) · [冻结原型 ZIP](recovery/huhu-previews-f250c3e65322.zip)
 
-| 原型 | 指纹 | 待确认的界面 |
+| 原型 | 指纹 | 已确认的界面 |
 | --- | --- | --- |
 | #21 | `9ea7d6ddbf62` | P1 访问、草稿、Host/Key 设置。P2 手机主从返回、终端操作与文件去向。[打开](../2026-12-05-issue-21-web-h5-unified-host/prototype/index.html) · [走查](../2026-12-05-issue-21-web-h5-unified-host/prototype-review.md) |
 | #24 | `2bcb489c7590` | 自动化中心、锁定字段、发生历史、Tasks/Mail 来源。[打开](../2026-12-05-issue-24-automations-refactor/prototype/index.html) · [走查](../2026-12-05-issue-24-automations-refactor/prototype-review.md) |
 | #25 | `9f6ebd0ae2d2` | 插件中心的启停、运行原因、恢复默认及安装信任。[打开](../2026-12-05-issue-25-plugin-default-enabled/prototype/index.html) · [走查](../2026-12-05-issue-25-plugin-default-enabled/prototype-review.md) |
 | #27 | `811a1dc4561e` | 分类 A 的聚合、行和分类消歧、T2 的编辑与离开。[打开](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) · [走查](../2026-12-05-issue-27-task-tree-and-detail/prototype-review.md) |
 
-推荐的产品规则如下，确认结果分别回填对应的 `decisions.md`。直接替换旧格式已由项目指令确定。#25 K1 与 #24 D13 只涉及如何向用户说明重新配置或重建。[待确认项与改选影响范围](program.md#实施前待用户确认开关汇总)
+用户已确认以下产品规则，结果已写入各 Change 的 `decisions.md`。直接替换旧格式已由项目指令确定。#25 K1 与 #24 D13 只涉及如何向用户说明重新配置或重建。[待确认项与改选影响范围](program.md#实施前待用户确认开关汇总)
 
 - **#25 K2**　Tasks、Notes、Automations 默认开，其余八个内置项含 MCP 默认关。
 - **#24 D03 / D10**　每个 SSH 监控面板一条内置计划，专注倒计时归用户计划。计划使用当前 Vault 下的单一本地 SQLite 库，备份包和 Git 排除数据库及伴随文件。

@@ -3,7 +3,7 @@
 > Change：本目录。来源：[source/issue-24.md](source/issue-24.md)（Issue #24，Issue 声明基线 `5eee0e9e`，本记录按 `main@b391f0a6` 核对）。
 > 输入：[brief.md](brief.md)、[research.md](research.md)、[reuse.md](reuse.md)，以及批次协作 topic 中 Lead 锁定的八项跨 Change 契约（共享根 `.agents/system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md`）。
 > 下游：[design.md](design.md)（结构与权衡）、[spec.md](spec.md)（行为契约）、[plan.md](plan.md)（实施票据）。
-> 状态词：**已定**＝本 Change 按此实施；**已定·待用户确认**＝按推荐实施，实施前由 Lead 向用户核对，用户改选时只影响所注明的票据。
+> 状态词：**已定**＝本 Change 按此实施；**已确认**＝按推荐实施，实施前由 Lead 向用户核对，用户改选时只影响所注明的票据。
 
 ## 索引
 
@@ -11,14 +11,14 @@
 | --- | --- | --- | --- |
 | [D01](#d01-动作注册与生命周期归属) | 动作注册、内置定义与插件生命周期归属 | 已定 | 1、2 |
 | [D02](#d02-单一调度核心与存储收敛) | 单一调度核心、存储收敛与旧代码删除 | 已定 | 5、6 |
-| [D03](#d03-现役消费者分类定案) | 全部现役消费者分类 | 已定；SSH 粒度、专注倒计时待用户确认 | 3、4 |
+| [D03](#d03-现役消费者分类定案) | 全部现役消费者分类 | 已确认，每个 SSH 面板一条内置计划，专注归用户 | 3、4 |
 | [D04](#d04-字段级策略引擎与锁定一致性) | 字段级策略引擎与锁定一致性 | 已定 | — |
 | [D05](#d05-时间dst错过窗口与崩溃恢复) | 时间、DST、错过窗口与三断点恢复 | 已定 | 7（部分） |
 | [D06](#d06-稳定-web-主体归一化) | 跨 #21 稳定 Web 主体 | 已定 | 8 |
 | [D07](#d07-lint-scheduling-门禁补强) | `lint-scheduling` 箭头函数自调度门禁 | 已定 | — |
 | [D08](#d08-ui-原型前置门禁) | UI 原型前置门禁 | 已定 | — |
 | [D09](#d09-上游固定提交的诚实边界) | 上游固定提交的诚实边界 | 已定 | 9 |
-| [D10](#d10-计划存储位置与旧规则文件) | 计划存储位置与旧 `automation-rule` 文件 | 已定·待用户确认 | 6 |
+| [D10](#d10-计划存储位置与旧规则文件) | 计划存储位置与旧 `automation-rule` 文件 | 已确认 | 6 |
 | [D11](#d11-触发模型收敛) | 触发模型收敛（once / interval / calendar / cron） | 已定 | — |
 | [D12](#d12-mail-指定版本草稿的版本绑定) | Mail 指定版本草稿的版本绑定 | 已定 | 7 |
 | [D13](#d13-已发布标签与不兼容切换) | 已发布标签与不兼容切换 | 已定（仅确认重建说明范围） | 6 |
@@ -106,22 +106,22 @@
 | Notes 用户显式新建的同类计划 | 用户 | 复用上面两个动作 | 用户所选阶段/范围 | 排期、参数 | 动作 | 同动作默认 | 06 |
 | Ledger 固定收支（`recurring.ts`） | 用户 | 动作 `ledger.recurring.generate` | 对象＝固定收支条目 | 日历由账本条目编辑驱动（中心显示并跳回来源修改） | 账本、条目、动作 | 有限窗口逐次补跑（按业务日期幂等） | 06 |
 | SSH 端口转发断线恢复（`forward-plans.ts`） | 用户 | 动作 `ssh.forward.recover` | 对象＝转发规则 | 间隔（30–3600 秒）、暂停/恢复、删除 | 规则、动作 | 跳过 | 06 |
-| SSH 监控面板采样（`monitor-plans.ts` ＋ `monitors.ts` 租约 `setTimeout`） | **内置·粒度待用户确认** | 定义 `ssh.monitor-sample` → 动作 `ssh.monitor.sample` | 推荐：每**监控面板**一条（面板绑定目标与间隔）；备选：每**目标主机**一条 | 间隔（`PANEL_INTERVALS`，2–60 秒）、暂停/恢复 | 面板/目标、动作 | 跳过 | 06 |
+| SSH 监控面板采样（`monitor-plans.ts` ＋ `monitors.ts` 租约 `setTimeout`） | **内置·每个面板一条** | 定义 `ssh.monitor-sample` → 动作 `ssh.monitor.sample` | 推荐：每**监控面板**一条（面板绑定目标与间隔）；备选：每**目标主机**一条 | 间隔（`PANEL_INTERVALS`，2–60 秒）、暂停/恢复 | 面板/目标、动作 | 跳过 | 06 |
 | homecli 会话 / HC 机器状态观察（`observations.ts`） | 用户 | 动作 `homecli.observe.status` | 对象＝会话 / 机器 | 间隔、暂停、删除 | 对象、动作 | 跳过 | 06 |
 | Tasks 活动观察（`observations.ts` 中 `kind: task`） | 用户 | 动作 `tasks.observe.activity` | 对象＝Task | 间隔、暂停、删除 | 对象、动作 | 跳过 | 06 |
 | Automations 通用提醒 / Inbox 提醒模板（`RuleDraftDialog` `inboxReminderTemplate`） | 用户 | 动作 `automations.reminder.notify`（通知 / 建任务 / 两者） | 可选关联 Task | 排期、文本、模式 | 动作 | 过期记“错过” | 06 |
 | Automations 固定提示词 Agent 规则 | 用户（仅工作台） | 动作 `automations.agent.prompt` | Space | 排期、提示词、模型参数 | 动作 | 宽限内补最近一次 | 06 |
 | Automations 获准终端规则 | 用户（仅工作台，保留固定目标批准） | 动作 `automations.terminal.run` | Space | 排期、命令（改命令须重新批准） | 动作 | 跳过 | 06 |
-| 工作台专注倒计时（`focus-deadline.ts`，来源 `kernel`） | **用户·待用户确认** | 动作 `automations.focus.settle`（实现仍调用 `FocusDeadlinePort`） | 每 Vault 至多一条活动实例 | 时间、暂停、删除 | 动作 | 过期即结算 | 06 |
+| 工作台专注倒计时（`focus-deadline.ts`，来源 `kernel`） | **用户·已确认** | 动作 `automations.focus.settle`（实现仍调用 `FocusDeadlinePort`） | 每 Vault 至多一条活动实例 | 时间、暂停、删除 | 动作 | 过期即结算 | 06 |
 | homecli 回执 ACK / 排空（`execution-receipts.ts:160`、`index.ts:640`、`waiting.ts`） | 技术定时，不进入计划 | — | — | — | — | — | 07 复核豁免注释 |
 | Safe 自动锁定（`safe.ts:320-330`） | 技术定时（安全），不进入计划 | — | — | — | — | — | — |
 | Tasks 派遣恢复检查（`dispatch.ts:1095-1104`） | 技术定时（协议恢复），补豁免注释 | — | — | — | — | — | 07 |
 | Tasks 午夜刷新（`ui/useTaskToday.ts:15`）、Versioning 防抖（`pending-history.ts:165`） | 技术定时（UI / 防抖） | — | — | — | — | — | — |
 | Tasks 结果邮件递送（`result-delivery.ts`） | 领域回执，不是计划 | — | — | — | — | — | — |
 
-**SSH 监控（brief 待决 3，已定·粒度待用户确认）。** 现状两条采样路径：计划 `ssh.monitor.panels.run`（周期引擎）与 `monitors.ts:498-520` 由 UI 租约驱动的箭头函数自调度 `setTimeout`。决定：**全部采样由内置计划驱动**，UI 租约不再自行排期；面板打开时，租约只通过句柄 `wake(planId)` 请求立即执行当前时隙（不改变排期、不新增 timer），租约过期即停止唤醒。推荐粒度为每监控面板一条内置实例（与现有面板对象、`PANEL_INTERVALS` 一致；创建面板＝对象建立 → `ensureBuiltin`，删除面板 → `retireBuiltin`）。用户若选择“每目标一条”，只影响 [06](tasks/06-remaining-consumers.md) 的实例键与对象选择器。
+**SSH 监控（brief 待决 3，已定·每个面板一条）。** 现状两条采样路径：计划 `ssh.monitor.panels.run`（周期引擎）与 `monitors.ts:498-520` 由 UI 租约驱动的箭头函数自调度 `setTimeout`。决定：**全部采样由内置计划驱动**，UI 租约不再自行排期；面板打开时，租约只通过句柄 `wake(planId)` 请求立即执行当前时隙（不改变排期、不新增 timer），租约过期即停止唤醒。推荐粒度为每监控面板一条内置实例（与现有面板对象、`PANEL_INTERVALS` 一致；创建面板＝对象建立 → `ensureBuiltin`，删除面板 → `retireBuiltin`）。用户若选择“每目标一条”，只影响 [06](tasks/06-remaining-consumers.md) 的实例键与对象选择器。
 
-**工作台专注倒计时（brief 待决 4，已定·待用户确认）。** 推荐继续作为公开业务计划并归**用户创建**（由用户开始专注产生，来源显示 `kernel / focus-session`），沿用同一 planId 提供倒计时与历史。备选：退出业务计划列表，改由 Kernel 内部技术定时；用户改选备选时，06 删除该动作并由 Kernel 自持截止时刻，现有 E2E “AW4 AU16 专注来源与中心共享计划修订和下次时间”随之删除。
+**工作台专注倒计时（brief 待决 4，已确认）。** 推荐继续作为公开业务计划并归**用户创建**（由用户开始专注产生，来源显示 `kernel / focus-session`），沿用同一 planId 提供倒计时与历史。备选：退出业务计划列表，改由 Kernel 内部技术定时；用户改选备选时，06 删除该动作并由 Kernel 自持截止时刻，现有 E2E “AW4 AU16 专注来源与中心共享计划修订和下次时间”随之删除。
 
 ## D04 字段级策略引擎与锁定一致性
 
@@ -192,7 +192,7 @@
 
 **问题。** 现状规则是 Vault 语义仓库中的 `automation-rule` 实体（Markdown 正文承载提示词，`service.ts:247-321`），周期计划与提醒在状态目录 JSON，周期发生在状态目录 SQLite（`periodic-occurrences.ts`）。
 
-**决定（已定·待用户确认）。**
+**决定（已确认）。**
 - `plans`、`occurrences`、`effects`、`intents` 共用原 Vault 的 `<vault.root>/.huhu/automations/automations.sqlite`，修订检查和领取同事务。复用 `node:sqlite` 和现有普通文件检查。可写连接选用并核对 `PRAGMA journal_mode=DELETE`。单写者短事务完成提交，正常关闭后只需主库文件。读取方用 SQLite 的普通锁取得一致视图。[SQLite 日志模式](https://www.sqlite.org/pragma.html#pragma_journal_mode)
 - 只读 Vault 从 `vault.root` 定位原库，用 `DatabaseSync(file, { readOnly: true })` 查询。该路径完全缺库时呈现空视图。目录不可写且没有任何伴随文件时，已干净关闭的 DELETE 库须能显示原计划和历史。遇到需要回滚的热日志、异常 WAL 格式、权限错误或损坏，显示存储不可用及原因，保全原件。只有取得可写 Vault 的正常所有权后才可由 SQLite 恢复热日志。Automations 在只读路径零创建、零日志模式切换、零领取与递送，原库和 Vault 提供的 scratch 中均不写运行文件。保留文件锁，不使用 `immutable=1`。[SQLite 热日志与只读查询](https://www.sqlite.org/lockingv3.html#dealing_with_hot_journals)
 - `packages/vault/src/package/package.ts` 的 `localState` 在枚举、计算条目和解包恢复中统一排除同目录的 `automations.sqlite` 和其 `-journal`、`-wal`、`-shm`。导出不读取这些字节，即使事务正在写入。[#21 08](../2026-12-05-issue-21-web-h5-unified-host/tasks/08-browser-file-transfer-and-preview.md) 复用同一过滤。旧发生库及旧计划文件由用户保管，新版仅消费新库。
@@ -221,3 +221,7 @@
 ## D14 整合分支与中间不可运行点
 
 **决定（已定）。** 01–03 可分别合入整合分支：新核心与旧路径并存，但新核心**不持执行权**（未注册任何生产动作）。自 [04](tasks/04-tasks-chain.md) 起切换执行权：04–08 在同一整合分支推进，允许中间提交出现“来源视图 UI 尚未接新接口”等不可运行状态，这些中间点不可部署。整合点为 [07](tasks/07-legacy-removal-and-lint-gate.md) 与 [08](tasks/08-workbench-ui-and-source-views.md) 均完成之后，由 [09](tasks/09-registration-scale-e2e.md) 与 Lead 的最终验收在同一候选版本上验证。任何时刻同一消费者只有一个调度实现持有执行权：消费者票迁入时同批停用旧循环中对应部分，07 删除旧核心。
+
+## 2026-12-06 用户确认
+
+用户确认 D10 使用 `<vault.root>/.huhu/automations/automations.sqlite` 单一本地 SQLite，备份和 Git 排除主库与伴随文件。D03 每个 SSH 监控面板一条内置计划，工作台专注倒计时归用户创建。D13 沿已列出的直接替换和重建说明实施。 [原型确认记录](prototype-review.md#用户确认)

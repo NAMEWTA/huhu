@@ -60,6 +60,6 @@ worker 另执行所有原型脚本和 Playwright 流程脚本的 `node --check`�
 - 刷新重建内存状态，保留当前深链。冻结草稿恢复、剪贴板模拟和试用新建 Key 需在同一页内存中走完。模拟的 Key 创建日期和系统状态使用固定样本。
 - Chromium 脚本未逐项验证所有深链刷新与前进、未跑 819/820 临界和所有主题/字号、未跑真机软键盘、输入法、读屏或缩放。P1 的并发会话、全局限流、实际注销导出和撤销，P2 的 HTTPS OAuth、传输失败/取消及其它模块交互可继续按上述路径走查。生产 Cookie、持久权限、服务端资源、流式传输、HTML 隔离、OAuth 和真实 SSH 由相应票据验收。[03](tasks/03-access-keys-and-browser-sessions.md) · [04](tasks/04-public-host-routing.md) · [08](tasks/08-browser-file-transfer-and-preview.md) · [09](tasks/09-deep-links-and-h5.md)
 
-## 待用户确认
+## 用户确认
 
-本指纹的 P1、P2 用户确认均待取得。P1 请确认 Host 状态与 Key 提示、不同身份下的草稿选择、注销三种选择。P2 请确认手机主从返回、Notes 工具和阅读、两个终端操作条、数据包位置用语以及 OAuth 条件提示。Lead 浏览器复跑已通过的场景记录于上文。已确认的范围将绑定可恢复快照，供对应 UI 票据实施时比对。
+2026-12-06，用户在四项批次的 Lead 会话中确认全部原型的设计与需求。P1 的访问、身份与草稿恢复、Host 与 Key 设置已确认。P2 的手机主从返回、Notes 工具、SSH 和 Homecli 终端操作、文件去向与 OAuth 提示已确认。两项确认绑定同一目录指纹。03/04 与 08/09 在各自技术依赖就位后按此版本实施。 [批次确认与指纹](../2026-12-05-program-issues-21-24-25/program.md#用户确认记录)
