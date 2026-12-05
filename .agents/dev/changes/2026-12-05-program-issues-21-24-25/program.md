@@ -31,6 +31,7 @@
 - #25 02 的硬依赖启动守卫（`d52828b6`）和 #24 04 的手动扫描稳定意图（`95836d9e`）均已从现有业务入口验证。实际插件矩阵仍待 K2，新计划存储及执行权仍待 D10 与上游交接。[插件启动](../2026-12-05-issue-25-plugin-default-enabled/evidences/02-preferences-and-startup-reconcile.md) · [任务扫描](../2026-12-05-issue-24-automations-refactor/evidences/04-tasks-chain.md)
 
 - #21 04/08 的公开 WebSocket、SSH 和 Homecli 会话归属、流式 SFTP、浏览器邮件附件及 Notes 隔离预览已有 Linux 分项结果。公开 Host 在真实 Engine、umask 0002 的运行目录初始化仍有失败，留在原定共享启动文件交接处处理。[Host 和终端](../2026-12-05-issue-21-web-h5-unified-host/evidences/04-public-host-routing.md) · [传输及预览](../2026-12-05-issue-21-web-h5-unified-host/evidences/08-browser-file-transfer-and-preview.md)
+- #21 07 的账本、SSH 八处 UUID 调用已在 `9ffd5104` 交付。Linux Chromium 在普通 LAN HTTP 创建、启用固定收支，保存 SSH 高亮，刷新后两者仍可读。#25 03 的首屏与重连等待已在 `0cd957c9` 交付，Electron 和 LAN 浏览器均验证已停用插件从首屏起就隐藏。两项共 122 个不同的定向用例通过。#25 03 的按需激活投影仍须等真实启动协调，之后再交接 #21 02。[LAN 业务证据](../2026-12-05-issue-21-web-h5-unified-host/evidences/07-http-lan-browser-capabilities.md) · [插件首屏证据](../2026-12-05-issue-25-plugin-default-enabled/evidences/03-management-projection-and-dependencies.md)
 
 打开[批次原型导航](prototypes.html)，先走 [#27 任务分类原型](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) 的父分类 A、T2 行与详情。下文的原型表可直接进入其余三个成员。可按具体页面和版本分别确认，确认结果回写各自的 `prototype-review.md`。
 
