@@ -28,6 +28,8 @@
 - #21 公开会话 HTTP（`20bef4a2`）完成真实网卡 Chromium 登录、TLS 反代与跨入口撤销。六个远程 CLI 入口（`7313daf2`）在隔离检出通过子进程回归及构建。[会话](../2026-12-05-issue-21-web-h5-unified-host/evidences/03-access-keys-and-browser-sessions.md) · [CLI](../2026-12-05-issue-21-web-h5-unified-host/evidences/05-headless-cli-and-control.md)
 - #25 02 的硬依赖启动守卫（`d52828b6`）和 #24 04 的手动扫描稳定意图（`95836d9e`）均已从现有业务入口验证。实际插件矩阵仍待 K2，新计划存储及执行权仍待 D10 与上游交接。[插件启动](../2026-12-05-issue-25-plugin-default-enabled/evidences/02-preferences-and-startup-reconcile.md) · [任务扫描](../2026-12-05-issue-24-automations-refactor/evidences/04-tasks-chain.md)
 
+- #21 04/08 的公开 WebSocket、SSH 和 Homecli 会话归属、流式 SFTP、浏览器邮件附件及 Notes 隔离预览已有 Linux 分项结果。公开 Host 在真实 Engine、umask 0002 的运行目录初始化仍有失败，留在原定共享启动文件交接处处理。[Host 和终端](../2026-12-05-issue-21-web-h5-unified-host/evidences/04-public-host-routing.md) · [传输及预览](../2026-12-05-issue-21-web-h5-unified-host/evidences/08-browser-file-transfer-and-preview.md)
+
 打开[批次原型导航](prototypes.html)，先走 [#27 任务分类原型](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) 的父分类 A、T2 行与详情。下文的原型表可直接进入其余三个成员。可按具体页面和版本分别确认，确认结果回写各自的 `prototype-review.md`。
 
 依赖图的六张起始票如下。#25 05 的候选已制作，待用户确认。产品票按所涉决策与用户授权分别启动。
