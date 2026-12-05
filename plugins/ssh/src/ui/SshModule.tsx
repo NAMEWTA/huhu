@@ -1,6 +1,6 @@
 import { MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
 import { Folder, List, PanelLeft, Play } from "lucide-react";
-import { createRequestId, host as desktopHost, queryKey, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
+import { createRequestId, host as desktopHost, queryKey, randomUuidV4, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import type { ConfigureHost } from "../engine/auth-profile.js";
@@ -418,7 +418,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   }
 
   async function connectTemporary(input: ConfigureHost, password: string | undefined) {
-    const id = crypto.randomUUID();
+    const id = randomUuidV4();
     const endpoint = input.user + "@" + hostEndpoint(input);
     try {
       const { hostId } = await engine.call<{ hostId: string }>(

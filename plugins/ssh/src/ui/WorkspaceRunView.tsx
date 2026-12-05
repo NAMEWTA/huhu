@@ -1,6 +1,6 @@
 import { Button, Dialog, IconButton, Select, type PrepareTerminalHandoff, type TabMenuAction, type TerminalInput } from "@huhu/ui";
 import { Maximize, Minimize, Settings2 } from "lucide-react";
-import { queryKey, useEngine, useQueryClient } from "@huhu/workbench";
+import { queryKey, randomUuidV4, useEngine, useQueryClient } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MAX_WORKSPACE_PANES, splitTree, type ChangeWorkbenchWorkspaceRun, type WorkspaceLayout, type WorkspaceRun, type WorkspaceRunPane } from "../shared/workspace.js";
 import { LAYOUT_LABELS } from "./WorkspaceLayout.js";
@@ -93,7 +93,7 @@ export function WorkspaceRunView({
 
   async function moveWorkspace() {
     if (!desktop || !activePane || !canMove || saving || moving) return;
-    const handoffId = crypto.randomUUID();
+    const handoffId = randomUuidV4();
     const unlisten = desktop.onSshWorkspaceDetached((id) => {
       if (id === handoffId) setDetached(true);
     });

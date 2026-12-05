@@ -1,5 +1,5 @@
 import { Badge, Button, Dialog, PageHead } from "@huhu/ui";
-import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
+import { randomUuidV4, useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { parseQuickEndpoint } from "../shared/quick-connection.js";
 import type { ConnectionStatus, HostKeyPrompt } from "../shared/trust.js";
@@ -36,7 +36,7 @@ export function QuickConnectionDialog({ initial, onClose, onStarted }: { initial
       return;
     }
     const password = String(new FormData(event.currentTarget).get("password") ?? "");
-    const id = crypto.randomUUID();
+    const id = randomUuidV4();
     request.current = id;
     setBusy(true);
     setError(undefined);

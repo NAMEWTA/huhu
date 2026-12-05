@@ -14,6 +14,7 @@ const harness = vi.hoisted(() => ({
   cancelFailure: false,
   recordQueries: [] as unknown[],
   records: undefined as unknown,
+  accountId: "a1",
 }));
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
@@ -33,12 +34,15 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         if (harness.cancelFailure) throw new Error("暂时无法取消预览");
         return { cancelled: true };
       }
+      if (capability === "ledger.recurring.create") return { plan: {} };
       return null;
     },
   };
   const cycles: Record<string, unknown> = {
     "ledger.recurring.list": { revision: "r1", rows: [] },
-    "ledger.accounts.list": { book: { id: "b1" }, accounts: [{ id: "a1", name: "现金", status: "active", currency: "CNY" }], zone: "UTC", businessDate: "2026-12-02", dictionary: [] },
+    get "ledger.accounts.list"() {
+      return { book: { id: "b1" }, accounts: [{ id: harness.accountId, name: "现金", status: "active", currency: "CNY" }], zone: "UTC", businessDate: "2026-12-02", dictionary: [] };
+    },
   };
   return {
     ...actual,
@@ -123,6 +127,7 @@ beforeEach(() => {
   harness.cancelFailure = false;
   harness.saved = undefined;
   harness.recordQueries = [];
+  harness.accountId = "a1";
   harness.records = {
     book: (view as { book: unknown }).book,
     total: 50,
@@ -264,6 +269,26 @@ test("固定收支与贷款用滑动分类：点击与方向键走同一条选�
   expect(document.querySelector('[role="tabpanel"]')?.textContent).toContain("贷款面板");
   await act(async () => void tabs()[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })));
   expect(tabs()[0]?.getAttribute("aria-selected")).toBe("true");
+});
+
+test("普通 HTTP 可从固定收支页面提交通用 UUID v4 草稿", async () => {
+  vi.stubGlobal("crypto", { getRandomValues: (bytes: Uint8Array) => bytes.fill(0xa5) });
+  harness.accountId = "21111111-1111-4111-8111-111111111111";
+  await act(() => root.render(cycleHost()));
+
+  await click(button("新建固定收支"));
+  const form = host.querySelector<HTMLFormElement>("dialog[open] form")!;
+  form.querySelector<HTMLInputElement>('input[name="title"]')!.value = "房租";
+  form.querySelector<HTMLInputElement>('input[name="amount"]')!.value = "12.50";
+  await click(button("创建暂停计划"));
+
+  expect(harness.calls).toMatchObject([
+    {
+      capability: "ledger.recurring.create",
+      input: { bookId: "b1", expectedRevision: "r1", rule: { id: "a5a5a5a5-a5a5-45a5-a5a5-a5a5a5a5a5a5", title: "房租" } },
+    },
+  ]);
+  expect(host.textContent).toContain("固定收支已创建，计划为暂停状态。");
 });
 
 test("总览卡片排序：上/下移按钮改写草稿顺序，取消还原由调用方草稿负责", async () => {

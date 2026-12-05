@@ -1,6 +1,6 @@
 import { ledgerBusinessDate, ledgerDecimalToMinor, type PlanSummary, type PlanWrite, type PlanWriteResult } from "@huhu/contracts";
 import { Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Select, SwipeCategoryBar } from "@huhu/ui";
-import { useCapability, useEngine, useTaskAutomationViews, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
+import { randomUuidV4, useCapability, useEngine, useTaskAutomationViews, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
 import type { AccountsView } from "../shared/entries.js";
@@ -187,7 +187,7 @@ export function LedgerRecurringPage({
                         planId: plan.planId,
                         expectedRevision: plan.revision,
                         intent: plan.intent === "enabled" ? "paused" : "enabled",
-                        intentId: crypto.randomUUID(),
+                        intentId: randomUuidV4(),
                       })
                     }
                   >
@@ -229,7 +229,7 @@ export function LedgerRecurringPage({
             disabled={!formAccounts.length}
             onClick={() => {
               action.clearError();
-              setDraft({ id: crypto.randomUUID(), revision: result.data!.revision });
+              setDraft({ id: randomUuidV4(), revision: result.data!.revision });
             }}
           >
             新建固定收支
@@ -274,7 +274,7 @@ export function LedgerRecurringPage({
                       change: "delete",
                       planId: deleting.planId,
                       expectedRevision: deleting.revision,
-                      intentId: crypto.randomUUID(),
+                      intentId: randomUuidV4(),
                     },
                   )
                 }

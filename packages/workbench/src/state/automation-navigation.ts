@@ -1,10 +1,9 @@
 import { PlanOccurrenceLinkSchema, type PlanOccurrenceLink, type PlanSummary } from "@huhu/contracts";
-import { createRequestId } from "../engine-client/client.js";
+import { randomUuidV4 } from "../engine-client/client.js";
 export type { PlanOccurrenceLink } from "@huhu/contracts";
 
 export function createPlanIntentId(): string {
-  const id = createRequestId();
-  return id.length === 32 ? `${id.slice(0, 8)}-${id.slice(8, 12)}-4${id.slice(13, 16)}-8${id.slice(17, 20)}-${id.slice(20)}` : id;
+  return randomUuidV4();
 }
 
 export function readAutomationPlanLink(vaultId: string): string | null {

@@ -1,5 +1,5 @@
 import { Button, IconButton, PageHead, type PrepareTerminalHandoff, type TerminalViewProps } from "@huhu/ui";
-import { host, useEngine } from "@huhu/workbench";
+import { host, randomUuidV4, useEngine } from "@huhu/workbench";
 import { ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { SshTerminalWindowHost, SshTerminalWindowTarget } from "../shared/terminal-window.js";
@@ -19,7 +19,7 @@ export function MovableSshTerminal({ name, visible = true, disabled = false, too
     setMoving(true);
     setError("");
     try {
-      const handoffId = crypto.randomUUID();
+      const handoffId = randomUuidV4();
       if (!(await prepare(handoffId))) throw new Error("原终端未能授权输入交接，请重试。");
       await open({ vaultId: engine.vaultId, shellId: props.sessionId, name, handoffId });
     } catch (cause) {

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { SettingsRow, Button, Dialog, SortableControls, SortableList, SwipeActionRow, validTerminalPattern } from "@huhu/ui";
+import { randomUuidV4 } from "@huhu/workbench";
 import { maxHighlightRules, type DevicePreferences } from "./device-preferences.js";
 
 type Rules = DevicePreferences["terminalHighlightRules"];
@@ -111,7 +112,7 @@ export function TerminalHighlightSettings({ label, rules, change }: { label: str
         </Dialog>
       )}
       <div>
-        <Button ref={addButton} type="button" disabled={rules.length >= maxHighlightRules} onClick={() => change([...rules, { id: crypto.randomUUID(), pattern: "", mode: "literal", enabled: true }])}>
+        <Button ref={addButton} type="button" disabled={rules.length >= maxHighlightRules} onClick={() => change([...rules, { id: randomUuidV4(), pattern: "", mode: "literal", enabled: true }])}>
           添加高亮规则
         </Button>
       </div>

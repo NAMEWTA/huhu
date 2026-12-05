@@ -347,6 +347,19 @@ test.each(lists)("$name 触屏长按拖动、方向键和下移按钮产生相�
   expect(result()).toEqual([["b", "a"]]);
 });
 
+test("普通 HTTP 可以添加带 UUID v4 的高亮规则草稿", async () => {
+  vi.stubGlobal("crypto", { getRandomValues: (bytes: Uint8Array) => bytes.fill(0xff) });
+  const change = vi.fn();
+  await render(<HighlightFixture change={change} />);
+
+  await click(button("添加高亮规则"));
+
+  const id = "ffffffff-ffff-4fff-bfff-ffffffffffff";
+  expect(change).toHaveBeenCalledExactlyOnceWith([...preferences, { id, pattern: "", mode: "literal", enabled: true }]);
+  expect(order()).toEqual(["a", "b", id]);
+  expect(fixtures.call).not.toHaveBeenCalled();
+});
+
 test("高亮规则的行尾入口要求确认，取消和 Esc 无写入", async () => {
   const change = vi.fn();
   await render(<HighlightFixture change={change} />);

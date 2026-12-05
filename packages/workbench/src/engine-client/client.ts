@@ -9,10 +9,26 @@ export interface EngineEndpoint {
   browserSessionId?: string;
 }
 
-/** 同一工作台也会运行在普通 LAN HTTP，`randomUUID` 在那里不可用。 */
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** 普通请求 ID 在 LAN HTTP 上使用 32 位十六进制。 */
 export function createRequestId(): string {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+}
+
+/** 生成 UUID v4，包括 `randomUUID` 不可用的普通 LAN HTTP。 */
+export function randomUuidV4(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  // 按 RFC 9562 §5.4 设置版本与变体位，保留 122 个随机位。
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = bytesToHex(bytes);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export interface CallOptions {

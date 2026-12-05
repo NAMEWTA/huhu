@@ -1,8 +1,41 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, test, vi } from "vitest";
-import { CapabilityError, EngineClient, EventStream, createRequestId, invalidateForEvent, invalidateVaultQueries, queryKey } from "../src/index.js";
+import { CapabilityError, EngineClient, EventStream, createPlanIntentId, createRequestId, invalidateForEvent, invalidateVaultQueries, queryKey, randomUuidV4 } from "../src/index.js";
 
 const endpoint = { baseUrl: "http://127.0.0.1:1", token: "t", vaultId: "vault-a" };
+
+describe("工作台 ID", () => {
+  test("原生 randomUUID 可用时生成业务 UUID 和普通请求 ID", () => {
+    const nativeId = "350df30a-8ffb-4016-a6b1-070a67e5ac71";
+    const webCrypto = { randomUUID: vi.fn(() => nativeId), getRandomValues: vi.fn() };
+    vi.stubGlobal("crypto", webCrypto);
+    try {
+      expect(randomUuidV4()).toBe(nativeId);
+      expect(createPlanIntentId()).toBe(nativeId);
+      expect(createRequestId()).toBe(nativeId);
+      expect(webCrypto.randomUUID.mock.contexts).toEqual([webCrypto, webCrypto, webCrypto]);
+      expect(webCrypto.getRandomValues).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test.each([
+    [0x00, "00000000-0000-4000-8000-000000000000"],
+    [0x12, "12121212-1212-4212-9212-121212121212"],
+    [0xa5, "a5a5a5a5-a5a5-45a5-a5a5-a5a5a5a5a5a5"],
+    [0xff, "ffffffff-ffff-4fff-bfff-ffffffffffff"],
+  ])("普通 HTTP 生成 UUID v4 时只覆盖版本与变体位（输入字节 %i）", (byte, expected) => {
+    vi.stubGlobal("crypto", { getRandomValues: (bytes: Uint8Array) => bytes.fill(byte) });
+    try {
+      expect(randomUuidV4()).toBe(expected);
+      expect(createPlanIntentId()).toBe(expected);
+      expect(createRequestId()).toBe(byte.toString(16).padStart(2, "0").repeat(16));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 describe("EngineClient", () => {
   test("成功返回 data；写入带幂等键；业务错误抛 CapabilityError", async () => {
