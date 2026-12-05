@@ -20,6 +20,7 @@ import {
   TokenTable,
   WebSessions,
   bearerFrom,
+  createPublicCapabilityHttpHandler,
   createPublicHostHttpHandler,
   createPublicWebSessionHttp,
   defineCapability,
@@ -30,7 +31,6 @@ import { Vault, endpointRootBinding } from "@huhu/vault";
 import { expect, onTestFinished, test } from "vitest";
 import { z } from "zod";
 import { closeHttp, listenHttp } from "../../../packages/kernel/src/server/listen-http.js";
-import { createPublicCapabilityHttpHandler } from "../../../packages/kernel/src/server/public-workbench.js";
 
 const cliRequire = createRequire(import.meta.url);
 const tsx = pathToFileURL(cliRequire.resolve("tsx")).href;
@@ -178,7 +178,7 @@ async function fixture() {
     });
   const service = new PublicHostConfigService(vault, {
     assetRoot,
-    handler: publicRoutes(() => service.status()),
+    handler: publicRoutes((): PublicHostStatus => service.status()),
     onBound(_server, id) {
       const generation = sessions.openGeneration(id);
       sessionGeneration = generation;

@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PluginManifestSchema, type Caller, type CapabilityResult } from "@huhu/contracts";
+import { EVENT_PAYLOADS, PluginManifestSchema, type Caller, type CapabilityResult } from "@huhu/contracts";
 import {
   CapabilityRegistry,
   Dispatcher,
@@ -95,8 +95,10 @@ async function fixture(options: FakeSshOptions = {}) {
   }
   events.subscribe((event) => {
     if (event.type !== "ssh.hostKeyPrompt") return;
-    const { attemptId, hop, promptId } = event.payload as { attemptId: string; hop: number; promptId: string };
-    queueMicrotask(() => manager.decide(attemptId, hop, true, promptId, false));
+    const prompt = EVENT_PAYLOADS["ssh.hostKeyPrompt"].safeParse(event.payload);
+    if (!prompt.success) return;
+    const { attemptId, hop } = prompt.data;
+    queueMicrotask(() => manager.decide(attemptId, hop, true, undefined, false));
   });
   plugins.register({
     manifest,
