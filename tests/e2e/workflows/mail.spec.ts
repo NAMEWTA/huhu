@@ -21,7 +21,7 @@ async function desktopMailCalls(page: Page) {
   return async <T>(capability: string, input: unknown = {}) => {
     const result = await fetch(`${endpoint.baseUrl}/api/v1/call`, {
       method: "POST",
-      headers: { authorization: `Bearer ${endpoint.token}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${endpoint.host.token}`, "content-type": "application/json" },
       body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
     }).then((response) => response.json());
     expect(result, capability).toMatchObject({ ok: true });

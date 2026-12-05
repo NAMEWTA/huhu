@@ -26,7 +26,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
   const engine = {
     vaultId: "vault-safe",
-    endpoint: { baseUrl: "http://localhost" },
+    endpoint: { baseUrl: "http://localhost", vaultId: "fixture", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } },
     call: async (capability: string, input: Record<string, unknown>, options?: { signal: AbortSignal }) => {
       harness.calls.push({ capability, input });
       switch (capability) {

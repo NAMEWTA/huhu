@@ -29,7 +29,7 @@ test("SSH default settings are revisioned per Vault and drive the next handshake
     if (create) seedPluginPreferences(vaultPath, { ssh: true });
     const engine = await boot({ vaultPath, desktopUserData: data, moduleCredentialProtection: new TestProtection(data), create });
     engines.push(engine);
-    return new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
+    return new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, host: { kind: "desktop", token: engine.rendererToken }, vaultId: engine.vault.id });
   }
   const get = (client: EngineClient) => client.call<VaultPreferencesSnapshot>("ssh.settings.get");
   const update = (client: EngineClient, expectedRevision: string | null, change: UpdateVaultPreferences["change"]) => client.call<VaultPreferencesSnapshot>("ssh.settings.update", { expectedRevision, change }, { write: true });
@@ -96,7 +96,7 @@ test("saved auto-reconnect and recording preferences change subsequent transport
   seedPluginPreferences(vaultPath, { ssh: true });
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
   const server = await startFakeSsh();
-  const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
+  const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, host: { kind: "desktop", token: engine.rendererToken }, vaultId: engine.vault.id });
   const write = { write: true };
   try {
     const { hostId } = await client.call<{ hostId: string }>(

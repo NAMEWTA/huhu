@@ -13,7 +13,7 @@ const fixture = vi.hoisted(() => ({
   setQueryData: vi.fn(),
 }));
 vi.mock("../src/engine-client/react.js", () => ({
-  useEngine: () => ({ call: fixture.call, vaultId: "vault-1", endpoint: { token: "token" } }),
+  useEngine: () => ({ call: fixture.call, vaultId: "vault-1", endpoint: { baseUrl: "http://dashboard.test", vaultId: "vault-1", host: { kind: "desktop", token: "token" } } }),
   useQueryClient: () => ({ cancelQueries: async () => undefined, setQueryData: fixture.setQueryData }),
   useCapability: (name: string) => ({ data: name === "home.dashboard.get" ? fixture.view : name === "plugins.list" ? [] : undefined, isSuccess: true, isError: false, refetch: vi.fn() }),
   useDiscoveredCapabilities: () => ({ data: [], isSuccess: true, refetch: vi.fn() }),

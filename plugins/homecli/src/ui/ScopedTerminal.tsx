@@ -1,5 +1,5 @@
-import { Button, TerminalView, type TerminalControl, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
-import { useEngine } from "@huhu/workbench";
+import { Button, readClipboardText, TerminalView, useTextCopy, type TerminalControl, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
+import { host, useEngine } from "@huhu/workbench";
 import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -17,7 +17,8 @@ function encoded(bytes: Uint8Array) {
 }
 
 export function ScopedTerminal({ workspace, ...props }: TerminalViewProps & { workspace?: TerminalWorkspace | undefined }) {
-  return workspace ? <ControlledScopedTerminal workspace={workspace} {...props} /> : <TerminalView {...props} />;
+  const writeClipboard = host()?.copyText;
+  return workspace ? <ControlledScopedTerminal workspace={workspace} {...props} writeClipboard={writeClipboard} /> : <TerminalView {...props} writeClipboard={writeClipboard} />;
 }
 
 function ControlledScopedTerminal({ workspace, onTerminalControl, ...props }: TerminalViewProps & { workspace: TerminalWorkspace }) {
@@ -27,6 +28,8 @@ function ControlledScopedTerminal({ workspace, onTerminalControl, ...props }: Te
   const input = useRef<TerminalInput | undefined>(undefined);
   const control = useRef<TerminalControl | undefined>(undefined);
   const [feedback, setFeedback] = useState<string>();
+  const [pasteFocus, setPasteFocus] = useState(0);
+  const clipboard = useTextCopy(props.writeClipboard);
   const busy = useRef(false);
   const [menu, setMenu] = useState<{ x: number; y: number; selection: string }>();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -105,6 +108,7 @@ function ControlledScopedTerminal({ workspace, onTerminalControl, ...props }: Te
     >
       <TerminalView
         {...props}
+        {...(pasteFocus > 0 && { focusRequest: JSON.stringify([props.focusRequest, pasteFocus]) })}
         displayOptions={display}
         {...(preferences.bell && { onBell: () => setFeedback("终端响铃") })}
         referenceLinks
@@ -132,7 +136,7 @@ function ControlledScopedTerminal({ workspace, onTerminalControl, ...props }: Te
           <Button
             disabled={!menu.selection}
             onClick={() => {
-              void navigator.clipboard?.writeText(menu.selection).catch(() => setFeedback("无法写入剪贴板。"));
+              void clipboard.copy(menu.selection).then((result) => setFeedback(result === "copied" ? "已复制选区。" : undefined));
               setMenu(undefined);
             }}
           >
@@ -143,16 +147,12 @@ function ControlledScopedTerminal({ workspace, onTerminalControl, ...props }: Te
             onClick={() => {
               const original = input.current;
               setMenu(undefined);
-              if (!navigator.clipboard?.readText) {
-                setFeedback("请使用终端的系统粘贴快捷键。");
-                return;
-              }
-              void navigator.clipboard
-                .readText()
-                .then((text) => {
-                  if (original !== input.current || original?.(text, false) !== "sent") setFeedback("粘贴未送达。");
-                })
-                .catch(() => setFeedback("请使用终端的系统粘贴快捷键。"));
+              void readClipboardText().then((result) => {
+                if (result.status !== "read") {
+                  setFeedback(result.status === "denied" ? "剪贴板访问被拒绝，请使用终端的系统粘贴快捷键。" : "当前页面无法读取剪贴板，请使用终端的系统粘贴快捷键。");
+                  setPasteFocus((value) => value + 1);
+                } else if (original !== input.current || original?.(result.text, false) !== "sent") setFeedback("粘贴未送达。");
+              });
             }}
           >
             粘贴文本
@@ -164,6 +164,7 @@ function ControlledScopedTerminal({ workspace, onTerminalControl, ...props }: Te
           {feedback}
         </p>
       )}
+      {clipboard.dialog}
     </div>
   );
 }

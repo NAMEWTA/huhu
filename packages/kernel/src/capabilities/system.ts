@@ -267,7 +267,7 @@ export function registerSystemCapabilities(
       exposable: true,
       defaultExposed: false,
       input: z.object({}),
-      output: z.object({ mcp: GatewayMcpStatusSchema, tokens: z.number(), toolAccess: ToolAccessSnapshotSchema }),
+      output: z.object({ mcp: GatewayMcpStatusSchema, tokens: z.number(), toolAccess: ToolAccessSnapshotSchema, canManageToolPolicy: z.boolean() }),
       handler: ({ caller }) => {
         const policy = exposure.snapshot();
         const toolAccess =
@@ -280,7 +280,7 @@ export function registerSystemCapabilities(
               }
             : policy;
         const mcp = gateway?.mcp?.status() ?? { enabled: false, url: null, activePort: null, configuredPort: null, restartRequired: false };
-        return { mcp, tokens: toolKeys().length, toolAccess };
+        return { mcp, tokens: toolKeys().length, toolAccess, canManageToolPolicy: caller === "desktop" };
       },
     }),
     registerKernelCapability(registry, {

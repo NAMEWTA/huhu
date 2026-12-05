@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@huhu/contracts": "workspace:*",
     "@huhu/ui": "workspace:*",
     "@huhu/workbench": "workspace:*",
     "@huhu/workbench-app": "workspace:*",

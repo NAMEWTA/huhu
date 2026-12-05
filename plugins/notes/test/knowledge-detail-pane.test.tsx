@@ -134,7 +134,11 @@ const setWidth = (width: number) => {
 };
 const wrap = (node: ReactNode) => (
   <MotionProvider preference={preference}>
-    <EngineProvider endpoint={{ baseUrl: "http://knowledge-detail.test", vaultId: "knowledge-detail-" + ++serial }}>{node}</EngineProvider>
+    <EngineProvider
+      endpoint={{ baseUrl: "http://knowledge-detail.test", vaultId: "knowledge-detail-" + ++serial, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}
+    >
+      {node}
+    </EngineProvider>
   </MotionProvider>
 );
 const click = (element: Element) => act(async () => (element as HTMLElement).click());

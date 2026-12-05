@@ -74,9 +74,9 @@ test("H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效"
       await settings.getByRole("button", { name: "恢复本类默认", exact: true }).click();
       await settings.getByRole("button", { name: "保存设置", exact: true }).click();
 
-      const token = await page.evaluate(async () => (await window.huhuHost.engine()).token);
+      const token = await page.evaluate(async () => (await window.huhuHost.engine()).host.token);
       expect(await page.evaluate((vault) => window.huhuHost.vault.open(vault), fixture.vault)).toMatchObject({ ok: true });
-      await expect.poll(async () => await page.evaluate(async () => (await window.huhuHost.engine()).token).catch(() => token), { timeout: 25_000 }).not.toBe(token);
+      await expect.poll(async () => await page.evaluate(async () => (await window.huhuHost.engine()).host.token).catch(() => token), { timeout: 25_000 }).not.toBe(token);
       await expect.poll(async () => (await current()).find(({ hostId }) => hostId === direct.hostId)?.state).toBe("waiting");
       await expect.poll(async () => (await view())?.panes[0]?.phase).toBe("ready");
       expect((await view())?.generation).toBe(2);

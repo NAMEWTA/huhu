@@ -24,7 +24,7 @@ function caller(page: Page) {
         const endpoint = await window.huhuHost.engine();
         const response = await fetch(`${endpoint.baseUrl}/api/v1/call`, {
           method: "POST",
-          headers: { authorization: `Bearer ${endpoint.token}`, "content-type": "application/json" },
+          headers: { authorization: `Bearer ${endpoint.host.token}`, "content-type": "application/json" },
           body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
         });
         return response.json();

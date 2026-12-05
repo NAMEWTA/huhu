@@ -1,4 +1,4 @@
-import { SettingsGroup, SettingsRow, Button, Field } from "@huhu/ui";
+import { SettingsGroup, SettingsRow, Button, Field, useTextCopy } from "@huhu/ui";
 import { Copy, Folder, FolderOpen } from "lucide-react";
 import { useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
@@ -56,9 +56,7 @@ export function VaultPage() {
         }
       }}
       onCopied={(ok) => {
-        setError(null);
         setNote(ok ? t.settings.vault.copied : null);
-        if (!ok) setError(t.settings.vault.copyFailed);
       }}
     />
   );
@@ -89,6 +87,7 @@ function VaultForm({
   const dirty = name !== info.name || desc !== description;
   const valid = name.trim().length > 0 && name.trim().length <= 80 && desc.trim().length <= 500;
   const c = t.settings.vault;
+  const clipboard = useTextCopy(host()?.copyText);
   return (
     <div className="hu-settings-stack" data-testid="settings-vault">
       {info.readOnly ? (
@@ -152,20 +151,12 @@ function VaultForm({
             </p>
           }
         >
-          <Button
-            icon={Copy}
-            onClick={() => {
-              navigator.clipboard.writeText(info.id).then(
-                () => onCopied(true),
-                () => onCopied(false),
-              );
-            }}
-            data-testid="svault-copy"
-          >
+          <Button icon={Copy} onClick={() => void clipboard.copy(info.id).then((result) => onCopied(result === "copied"))} data-testid="svault-copy">
             {c.copy}
           </Button>
         </SettingsRow>
       </SettingsGroup>
+      {clipboard.dialog}
       <SettingsGroup title={c.overview}>
         <div className="shell-metric-grid" data-testid="svault-counts">
           <div>

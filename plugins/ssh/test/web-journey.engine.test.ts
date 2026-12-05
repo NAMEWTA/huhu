@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CapabilityResult } from "@huhu/contracts";
+import { WebBootstrapSchema, type AccessKeyCreateResult, type CapabilityResult, type PublicHostStatus } from "@huhu/contracts";
 import { expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
 import { boot } from "../../../apps/engine/src/boot.js";
@@ -47,16 +47,17 @@ test.skipIf(process.platform === "win32")("invited Web creates a four-hop SSH ro
   }
   const desktop = <T = unknown>(capability: string, input?: object) => raw<T>(engineUrl, { authorization: "Bearer " + engine.rendererToken }, capability, input);
   try {
-    const origin = data(await desktop<{ addresses: { url: string }[] }>("web.share.start", { mode: "local" })).addresses[0]!.url;
-    const invitation = data(await desktop<{ links: string[] }>("web.invitations.create")).links[0]!;
-    const token = new URLSearchParams(new URL(invitation).hash.slice(1)).get("invite");
+    const status = data(await desktop<PublicHostStatus>("host.configure", { enabled: true, bind: "127.0.0.1", port: 0 }));
+    if (status.state !== "running") throw new Error("公开 Host 未启动");
+    const origin = `http://127.0.0.1:${status.port}`;
+    const { token } = data(await desktop<AccessKeyCreateResult>("access.keys.create", { name: "SSH 测试", purpose: "web" }));
     expect((await fetch(origin + "/api/v1/capabilities")).status).toBe(401);
     const joined = await fetch(origin + "/api/v1/session", { method: "POST", headers: { origin, authorization: "Bearer " + token } });
     expect(joined.status).toBe(204);
     const cookie = joined.headers.get("set-cookie")!.split(";")[0]!;
     const headers = { origin, cookie };
     const web = <T = unknown>(capability: string, input?: object) => raw<T>(origin, headers, capability, input);
-    const discovery = (await (await fetch(origin + "/api/v1/capabilities", { headers })).json()) as { name: string }[];
+    const discovery = (await (await fetch(origin + "/api/v1/capabilities?view=names", { headers })).json()) as { name: string }[];
     expect(discovery.map(({ name }) => name)).toContain("ssh.hosts.configure");
     expect(discovery.map(({ name }) => name)).not.toContain("ssh.quickConnections.start");
     expect(await web("ssh.hosts.list")).toMatchObject({ ok: true, data: [] });
@@ -124,7 +125,8 @@ test.skipIf(process.platform === "win32")("invited Web creates a four-hop SSH ro
     const large = Buffer.alloc(300 * 1024, 91);
     const largePath = "/home/test/多块.bin";
     remote.fs.files.set(largePath, large);
-    const client = new EngineClient({ baseUrl: origin, vaultId: engine.vault.id }, (url, init) => {
+    const { vaultId, sessionId, generation, draftScopeId } = WebBootstrapSchema.parse(await (await fetch(`${origin}/api/v1/bootstrap`, { headers })).json());
+    const client = new EngineClient({ baseUrl: origin, vaultId, host: { kind: "browser", sessionId, generation, draftScopeId } }, (url, init) => {
       const sessionHeaders = new Headers(init?.headers);
       for (const [name, value] of Object.entries(headers)) sessionHeaders.set(name, value);
       return fetch(url, { ...init, headers: sessionHeaders });

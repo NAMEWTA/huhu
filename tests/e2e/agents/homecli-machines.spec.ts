@@ -531,7 +531,7 @@ test("P04 外部终端交互、租约和代次重连", async () => {
     const second = await page.evaluateHandle(async (id) => {
       const endpoint = await window.huhuHost.engine();
       const url = new URL(`/ws/terminal/${id}?cols=80&rows=24`, endpoint.baseUrl.replace(/^http/, "ws"));
-      const socket = new WebSocket(url, [`bearer.${endpoint.token}`]);
+      const socket = new WebSocket(url, [`bearer.${endpoint.host.token}`]);
       const waitMode = (mode: string) =>
         new Promise<void>((resolve, reject) => {
           socket.addEventListener("message", function check(event) {

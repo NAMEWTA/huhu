@@ -29,7 +29,8 @@ const fixture = vi.hoisted(() => ({
 
 vi.mock("@huhu/workbench", () => ({
   CapabilityError: fixture.CapabilityError,
-  useEngine: () => ({ call: fixture.call, vaultId: "fixture", endpoint: { token: "desktop-fixture" } }),
+  useEngine: () => ({ call: fixture.call, vaultId: "fixture", endpoint: { baseUrl: "http://tasks.test", vaultId: "fixture", host: { kind: "desktop", token: "desktop-fixture" } } }),
+  useHasCapability: (name: string) => name === "tasks.mcp.authorize",
   useQueryClient: () => fixture.queries,
   useCapability: (name: string) => ({
     data: name === "tasks.dispatch.resources" ? fixture.resources : name === "tasks.dispatch.summaries" ? [{ state: fixture.summaryState, occupied: false }] : fixture.mcpCatalogs[name],

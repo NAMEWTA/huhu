@@ -99,14 +99,14 @@ export function useDashboard(ui: StoreApi<UiState>, onEditingSession?: () => voi
 
   const dirty = draft !== undefined && !matchLayout(draft.base, draft.board);
   useEffect(() => {
-    if (!dirty || engine.endpoint.token) return;
+    if (!dirty || engine.endpoint.host.kind === "desktop") return;
     const onUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", onUnload);
     return () => window.removeEventListener("beforeunload", onUnload);
-  }, [dirty, engine.endpoint.token]);
+  }, [dirty, engine.endpoint.host.kind]);
 
   function start() {
     if (!snapshot.data?.writable || liveDraft.current) return;

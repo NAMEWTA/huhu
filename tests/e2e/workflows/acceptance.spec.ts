@@ -25,7 +25,7 @@ async function caller(page: Page): Promise<Call> {
       async ([e, cap, inp, intentKey]) => {
         const r = await fetch(`${e.baseUrl}/api/v1/call`, {
           method: "POST",
-          headers: { authorization: `Bearer ${e.token}`, "content-type": "application/json" },
+          headers: { authorization: `Bearer ${e.host.token}`, "content-type": "application/json" },
           body: JSON.stringify({ capability: cap, input: inp, requestId: crypto.randomUUID(), idempotencyKey: intentKey ?? crypto.randomUUID(), intentKey }),
         });
         return r.json();
@@ -133,7 +133,7 @@ test("W05-W06 旧看板任务卡保留独立筛选、时区与布局，冲突后
     await page.route("**/api/v1/call", async (route) => {
       if (route.request().postDataJSON()?.capability !== "tasks.setStatus") return route.continue();
       const response = await route.fetch({
-        headers: { authorization: `Bearer ${endpoint.token}`, "content-type": "application/json" },
+        headers: { authorization: `Bearer ${endpoint.host.token}`, "content-type": "application/json" },
         postData: { capability: "tasks.update", input: { id: eastTask.id, expectedVersion: eastTask.version, patch: { tags: ["已核对"] } }, requestId: "task-concurrent-edit", idempotencyKey: "task-concurrent-edit" },
       });
       expect(await response.json()).toMatchObject({ ok: true });

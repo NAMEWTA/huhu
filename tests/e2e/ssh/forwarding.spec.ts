@@ -19,7 +19,10 @@ async function ruleAction(row: Locator, action: string) {
 async function createHost(page: Page, port: number, password: string) {
   const result = await page.evaluate(
     async ({ name, port, password }) => {
-      const { baseUrl, token } = await window.huhuHost.engine();
+      const {
+        baseUrl,
+        host: { token },
+      } = await window.huhuHost.engine();
       const response = await fetch(`${baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },

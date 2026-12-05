@@ -99,7 +99,7 @@ beforeEach(() => {
 
 function view(path = "shots/a.png", vault = vaultName, size = 100) {
   return (
-    <EngineProvider endpoint={{ baseUrl: "http://notes-image.test", vaultId: vault }}>
+    <EngineProvider endpoint={{ baseUrl: "http://notes-image.test", vaultId: vault, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
       <MotionProvider preference={reduced ? "reduced" : "full"}>
         <ImageView key={vault + path} path={path} ext="png" size={size} mtimeMs={7} onOpenFile={opened} />
       </MotionProvider>
@@ -408,7 +408,7 @@ it("works the same when the browser has no view transitions", async () => {
 
 function originView(origin: OpenOrigin | undefined, onLeaveOrigin = vi.fn(), path = "shots/a.png", vault = vaultName) {
   return (
-    <EngineProvider endpoint={{ baseUrl: "http://notes-image.test", vaultId: vault }}>
+    <EngineProvider endpoint={{ baseUrl: "http://notes-image.test", vaultId: vault, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
       <ImageView key={vault + path} path={path} ext="png" size={100} mtimeMs={7} onOpenFile={opened} origin={origin} onLeaveOrigin={onLeaveOrigin} />
     </EngineProvider>
   );

@@ -45,7 +45,7 @@ contextBridge.exposeInMainWorld("huhuHost", {
     },
   } satisfies AppMenuHost,
   appInfo: (): Promise<AppInfo> => ipcRenderer.invoke("huhu:appInfo"),
-  engine: (): Promise<{ baseUrl: string; token: string; vaultId: string }> => ipcRenderer.invoke("huhu:engine"),
+  engine: (): Promise<import("@huhu/contracts").DesktopWorkbenchEndpoint> => ipcRenderer.invoke("huhu:engine"),
   engineState: (): Promise<EngineState> => ipcRenderer.invoke("huhu:engineState"),
   revealVault: (): Promise<void> => ipcRenderer.invoke("huhu:revealVault"),
   openVaultFile: (rel: string, reveal?: boolean): Promise<"opened" | "revealed" | "denied" | "missing" | "failed"> => ipcRenderer.invoke("huhu:openVaultFile", rel, reveal === true),

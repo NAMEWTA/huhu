@@ -15,11 +15,7 @@ function examplesDir(): string {
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
 
-export interface EngineEndpoint {
-  baseUrl: string;
-  token: string;
-  vaultId: string;
-}
+export type EngineEndpoint = import("@huhu/contracts").DesktopWorkbenchEndpoint;
 
 interface ReadyMessage {
   type: "ready";
@@ -123,7 +119,7 @@ export class EngineSupervisor {
   }
 
   private ready(port: number, token: string, vaultId: string): void {
-    this.endpoint = { baseUrl: `http://127.0.0.1:${port}`, token, vaultId };
+    this.endpoint = { baseUrl: `http://127.0.0.1:${port}`, host: { kind: "desktop", token }, vaultId };
     this.set("ready");
     for (const waiter of this.waiters.splice(0)) waiter(this.endpoint);
   }
@@ -303,7 +299,7 @@ export class EngineSupervisor {
     try {
       await fetch(`${ep.baseUrl}/api/v1/call`, {
         method: "POST",
-        headers: { authorization: `Bearer ${ep.token}`, "content-type": "application/json" },
+        headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
         body: JSON.stringify({ capability, input, requestId: `main-${Date.now().toString(36)}`, idempotencyKey: `main-${capability}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` }),
       });
     } catch {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { SettingsSchema, mergeSettings, type AppearanceDensity, type Settings } from "@huhu/contracts";
+import { SettingsSchema, mergeSettings, type AppearanceDensity, type DesktopWorkbenchEndpoint, type Settings } from "@huhu/contracts";
 import { MotionProvider, appearanceController } from "@huhu/ui";
 import { QueryClient, QueryClientProvider, defaultScheduler, notifyManager } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
@@ -19,7 +19,11 @@ const fixtures = vi.hoisted(() => ({
   persisted: new Map<string, Settings>(),
   read: vi.fn<(vaultId: string) => Promise<Settings>>(),
   write: vi.fn<(vaultId: string, patch: unknown) => Promise<Settings>>(),
-  engine: { vaultId: "a", endpoint: {}, call: vi.fn<(capability: string, input: { patch: unknown }) => Promise<Settings>>() },
+  engine: {
+    vaultId: "a",
+    endpoint: { baseUrl: "http://appearance.test", vaultId: "a", host: { kind: "desktop", token: "fixture" } } satisfies DesktopWorkbenchEndpoint,
+    call: vi.fn<(capability: string, input: { patch: unknown }) => Promise<Settings>>(),
+  },
 }));
 
 vi.mock("../src/engine-client/react.js", async () => {
@@ -39,7 +43,7 @@ let queries: QueryClient;
 let releaseVaultAppearance: (() => void) | undefined;
 
 function switchEngine(vaultId: string) {
-  const endpoint = {};
+  const endpoint = { ...fixtures.engine.endpoint, vaultId };
   fixtures.engine = { vaultId, endpoint, call: vi.fn((_name, { patch }) => fixtures.write(vaultId, patch)) };
   releaseVaultAppearance?.();
   releaseVaultAppearance = appearanceController().bindVault(endpoint);

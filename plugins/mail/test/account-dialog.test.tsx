@@ -12,7 +12,7 @@ import { MailAccountDialog } from "../src/ui/MailAccountDialog.js";
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
-const endpoint = { baseUrl: "http://mail-dialog.test", vaultId: "mail-dialog-test" };
+const endpoint = { baseUrl: "http://mail-dialog.test", vaultId: "mail-dialog-test", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } };
 const ok = (data: unknown) => Response.json({ ok: true, data });
 const fail = (code: string, message: string, details?: Record<string, unknown>) => Response.json({ ok: false, error: { code, message, ...(details && { details }) } });
 const folders = [

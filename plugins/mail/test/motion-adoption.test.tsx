@@ -17,11 +17,12 @@ const conversations = [conversation("c1", "张三", "周报"), conversation("c2"
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
-  const engine = { vaultId: "vault-mail", endpoint: {}, call: async () => null };
+  const engine = { vaultId: "vault-mail", endpoint: { baseUrl: "http://mail.test", vaultId: "vault-mail", host: { kind: "desktop", token: "fixture" } }, call: async () => null };
   const result = (data: unknown) => ({ data, error: null, isPending: false, isError: false, isFetching: false, isSuccess: true, refetch: async () => undefined });
   return {
     ...actual,
     useEngine: () => engine,
+    useHasCapability: () => false,
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
     useEngineEvents: () => undefined,
     useCapability: (name: string) => (name === "mail.conversations.list" ? result({ conversations, nextOffset: null }) : result(undefined)),

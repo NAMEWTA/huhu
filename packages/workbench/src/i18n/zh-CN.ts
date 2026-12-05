@@ -44,7 +44,6 @@ export const t = {
       id: "标识",
       copy: "复制",
       copied: "已复制标识",
-      copyFailed: "复制失败，请手动选择文本复制",
       overview: "概况",
       indexing: "正在建立索引",
       counts: (files: number, notes: number, tasks: number, inbox: number) => `${files} 个文件 · ${notes} 篇笔记 · ${tasks} 个未完成任务 · ${inbox} 条待整理`,

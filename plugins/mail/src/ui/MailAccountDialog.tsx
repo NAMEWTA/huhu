@@ -1,4 +1,4 @@
-import { Button, Dialog, Field, Select, StepFlow } from "@huhu/ui";
+import { CopyFeedbackButton, Button, Dialog, Field, Select, StepFlow } from "@huhu/ui";
 import { CapabilityError, host, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import type { MailAccountSettings, MailFolder } from "../engine/account-definition.js";
@@ -80,7 +80,6 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
   const [busy, setBusy] = useState<"test" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [guideFeedback, setGuideFeedback] = useState("");
 
   function cancelActivity() {
     const controller = testing.current;
@@ -251,24 +250,13 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
   const guide = (
     <div className="hu-mail-help">
       {!repair && preset.hint}{" "}
-      {desktopHost ? (
-        <Button
-          variant="ghost"
-          onClick={() =>
-            void desktopHost.copyText(preset.guideUrl).then(
-              () => setGuideFeedback("配置指南链接已复制。"),
-              () => setGuideFeedback(preset.guideUrl),
-            )
-          }
-        >
-          复制配置指南链接
-        </Button>
+      {desktopHost?.copyText ? (
+        <CopyFeedbackButton label="复制配置指南链接" text="复制配置指南链接" value={preset.guideUrl} writeText={desktopHost.copyText} successMessage="配置指南链接已复制。" />
       ) : (
         <a href={preset.guideUrl} target="_blank" rel="noopener noreferrer">
           邮箱配置指南
         </a>
       )}
-      <div role="status">{guideFeedback}</div>
     </div>
   );
   const credentialField = form.auth !== "oauth2" && (

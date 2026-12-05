@@ -7,7 +7,7 @@ import { EngineClient, EventStream } from "../../../packages/workbench/src/engin
 import { EngineProvider } from "../../../packages/workbench/src/engine-client/react.js";
 import { McpSourcesPanel } from "../../../packages/workbench/src/gateway/McpSourcesPanel.js";
 
-const endpoint = { baseUrl: "http://127.0.0.1:1", token: "fixture", vaultId: "vault-a" };
+const endpoint = { baseUrl: "http://127.0.0.1:1", host: { kind: "desktop" as const, token: "fixture" }, vaultId: "vault-a" };
 const source = {
   sourceId: "target",
   revision: 9,

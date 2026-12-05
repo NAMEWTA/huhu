@@ -1,8 +1,9 @@
 import { createTwoFilesPatch, diffLines, diffWordsWithSpace, parsePatch } from "diff";
-import { ArrowDown, ArrowUp, Check, Copy, Download, GitCompareArrows } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, GitCompareArrows } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileIcon } from "./FileIcon.js";
-import { Dialog } from "./Dialog.js";
+import { CopyFeedbackButton } from "./feedback.js";
+import type { ClipboardWriter } from "./clipboard.js";
 import { Segmented } from "./Segmented.js";
 import { Badge, Button } from "./ui.js";
 
@@ -135,20 +136,19 @@ const save = (name: string, text: string): void => {
 type Comparison = { labels: readonly [string, string]; notes?: readonly string[] };
 export type ReviewDiffProps = {
   path?: string;
+  writeClipboard?: ClipboardWriter | undefined;
   mode?: "split" | "unified";
   onLineSelect?(s: { side: "old" | "new"; line: number; path: string }): void;
 } & ({ gitPatch?: never; comparison?: Comparison; before?: string; after?: string } | { gitPatch: string; comparison: Comparison; before?: never; after?: never });
 
 /** 差异审查（原型 ReviewDiff）：并排 / 统一，忽略空白，折叠未更改上下文，逐处跳转，选择行号，复制 / 导出补丁。 */
-export function ReviewDiff({ before = "", after = "", path = "document.md", mode = "split", comparison, gitPatch, onLineSelect }: ReviewDiffProps) {
+export function ReviewDiff({ before = "", after = "", path = "document.md", mode = "split", comparison, gitPatch, onLineSelect, writeClipboard }: ReviewDiffProps) {
   const [layout, setLayout] = useState<"split" | "unified">(mode);
   const [ignoreWhitespace, setIgnore] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [selected, setSelected] = useState<{ side: "old" | "new"; line: number } | null>(null);
   const [cursor, setCursor] = useState(-1);
-  const [copy, setCopy] = useState(false);
-  const [copyDialog, setCopyDialog] = useState(false);
   const host = useRef<HTMLElement>(null);
   useEffect(() => setLayout(mode), [mode]);
   useEffect(() => {
@@ -358,32 +358,12 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
             {cursor >= 0 && changed.length ? ` · 更改 ${cursor + 1}/${changed.length}` : ""}
           </span>
           <div className="hu-flex-fill" />
-          <Button
-            icon={copy ? Check : Copy}
-            disabled={!!error}
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(patch());
-                setCopy(true);
-                setTimeout(() => setCopy(false), 1800);
-              } catch {
-                setCopyDialog(true);
-              }
-            }}
-          >
-            {copy ? "已复制" : "复制补丁"}
-          </Button>
+          <CopyFeedbackButton label="复制补丁" text="复制补丁" value={patch} writeText={writeClipboard} disabled={!!error} successMessage="已复制补丁。" />
           <Button icon={Download} disabled={!!error} onClick={() => save(`${path.replaceAll("/", "_")}.patch`, patch())}>
             导出补丁
           </Button>
         </footer>
       )}
-      {copyDialog ? (
-        <Dialog open title="复制差异补丁" onClose={() => setCopyDialog(false)} actions={<Button onClick={() => setCopyDialog(false)}>关闭</Button>}>
-          <textarea className="hu-review-copy" aria-label="差异补丁文本" readOnly value={patch()} onFocus={(e) => e.target.select()} />
-          <p>选择文本后按 Ctrl / ⌘ + C。</p>
-        </Dialog>
-      ) : null}
     </section>
   );
 }

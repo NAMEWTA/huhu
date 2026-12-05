@@ -942,7 +942,7 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await revealAfter(page, async () => {
       const endpoint = await page.evaluate(() => window.huhuHost.engine());
       const response = await page.request.post(`${endpoint.baseUrl}/api/v1/call`, {
-        headers: { authorization: `Bearer ${endpoint.token}` },
+        headers: { authorization: `Bearer ${endpoint.host.token}` },
         data: { capability: "safe.lock", input: {}, requestId: "external-safe-lock" },
       });
       expect(await response.json()).toMatchObject({ ok: true });
@@ -976,7 +976,7 @@ test("保险箱：按指定账号删除，最后一个账号单独确认并可�
     const endpoint = await page.evaluate(() => window.huhuHost.engine());
     async function call<T>(capability: string, input: object): Promise<T> {
       const result = await page.request.post(`${endpoint.baseUrl}/api/v1/call`, {
-        headers: { authorization: `Bearer ${endpoint.token}` },
+        headers: { authorization: `Bearer ${endpoint.host.token}` },
         data: { capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() },
       });
       const reply = (await result.json()) as { ok: boolean; data: T };
@@ -1159,7 +1159,7 @@ test("保险箱：窄窗创建三账号，保存回执丢失与编辑冲突", as
       if (!commitCompetingEdit || body?.capability !== "safe.entries.update") return route.fallback();
       commitCompetingEdit = false;
       const response = await page.request.post(`${endpoint.baseUrl}/api/v1/call`, {
-        headers: { authorization: `Bearer ${endpoint.token}` },
+        headers: { authorization: `Bearer ${endpoint.host.token}` },
         data: { ...body, requestId: "safe-test-competing-edit", input: { ...body.input, name: "另一窗口已保存" } },
       });
       expect(await response.json()).toMatchObject({ ok: true });
@@ -1467,7 +1467,7 @@ test("homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史�
         await (
           await fetch(`${ep.baseUrl}/api/v1/call`, {
             method: "POST",
-            headers: { authorization: `Bearer ${ep.token}`, "content-type": "application/json" },
+            headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
             body: JSON.stringify({ capability: "homecli.workspaces.local.list", input: {}, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
           })
         ).json()
@@ -1475,7 +1475,7 @@ test("homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史�
       const sp = spaces[0] as { id: string; revision: number };
       const r = await fetch(`${ep.baseUrl}/api/v1/call`, {
         method: "POST",
-        headers: { authorization: `Bearer ${ep.token}`, "content-type": "application/json" },
+        headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
         body: JSON.stringify({
           capability: "homecli.history.resume",
           input: { spaceId: sp.id, spaceRevision: sp.revision, provider: "claude", nativeSessionId: "不存在的会话", requestId: crypto.randomUUID() },
@@ -1658,7 +1658,7 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
           const id = crypto.randomUUID();
           const response = await fetch(`${ep.baseUrl}/api/v1/call`, {
             method: "POST",
-            headers: { authorization: `Bearer ${ep.token}`, "content-type": "application/json" },
+            headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
             body: JSON.stringify({ capability, input, requestId: id, idempotencyKey: id }),
           });
           return (await response.json()) as CapabilityResult<unknown>;
@@ -1764,7 +1764,7 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
           return (await (
             await fetch(`${ep.baseUrl}/api/v1/call`, {
               method: "POST",
-              headers: { authorization: `Bearer ${ep.token}`, "content-type": "application/json" },
+              headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
               body: JSON.stringify({ capability, input, requestId: id, idempotencyKey: id }),
             })
           ).json()) as { ok: boolean; data: T; error?: { code: string; message: string } };
@@ -1893,7 +1893,7 @@ test("同步设置用 Versioning 凭据补配旧 HTTPS 目标，换目标后明�
       const ep = await window.huhuHost.engine();
       const response = await fetch(`${ep.baseUrl}/api/v1/call`, {
         method: "POST",
-        headers: { authorization: `Bearer ${ep.token}`, "content-type": "application/json" },
+        headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
         body: JSON.stringify({ capability: "plugins.setEnabled", input: { id: "safe", enabled: false }, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
       });
       if (!(await response.json()).ok) throw new Error("Synthetic Vault could not disable Safe");
@@ -2413,7 +2413,7 @@ test("版本与同步：文件历史查看/恢复；Git 页初始化、暂存、
       const call = async (capability: string, input: unknown) => {
         const r = await fetch(`${ep.baseUrl}/api/v1/call`, {
           method: "POST",
-          headers: { authorization: `Bearer ${ep.token}`, "content-type": "application/json" },
+          headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
           body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
         });
         const j = (await r.json()) as { ok: boolean; data: any; error?: unknown }; // eslint-disable-line
@@ -2525,7 +2525,7 @@ test("Agent 受保护启动在 Safe 未初始化、锁定和停用时接入真�
           const endpoint = await window.huhuHost.engine();
           const response = await fetch(endpoint.baseUrl + "/api/v1/call", {
             method: "POST",
-            headers: { authorization: "Bearer " + endpoint.token, "content-type": "application/json" },
+            headers: { authorization: "Bearer " + endpoint.host.token, "content-type": "application/json" },
             body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
           });
           const result = (await response.json()) as { ok: boolean; data: T; error?: { code?: string; message?: string } };
@@ -3075,7 +3075,7 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
       const call = async (capability: string, input: unknown) => {
         const r = await fetch(`${ep.baseUrl}/api/v1/call`, {
           method: "POST",
-          headers: { authorization: `Bearer ${ep.token}`, "content-type": "application/json" },
+          headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
           body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
         });
         const j = (await r.json()) as { ok: boolean; data: any; error?: unknown }; // eslint-disable-line
@@ -3375,7 +3375,7 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
           const endpoint = await window.huhuHost.engine();
           const response = await fetch(`${endpoint.baseUrl}/api/v1/call`, {
             method: "POST",
-            headers: { authorization: `Bearer ${endpoint.token}`, "content-type": "application/json" },
+            headers: { authorization: `Bearer ${endpoint.host.token}`, "content-type": "application/json" },
             body: JSON.stringify({ capability: cap, input: payload, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
           });
           return response.json();

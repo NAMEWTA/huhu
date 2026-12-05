@@ -8,6 +8,7 @@ import { searchTerminal, terminalHttpUrl, terminalLinks, terminalReference } fro
 import type { TerminalHighlightPattern } from "./terminal-highlight-patterns.js";
 import { observeTerminalHighlights } from "./terminal-highlights.js";
 import { IconButton } from "./ui.js";
+import { copyText, type ClipboardWriter } from "./clipboard.js";
 
 /** Input is sent only through the socket currently controlling this terminal. */
 export type TerminalInput = ((text: string, enter: boolean) => "sent" | "unavailable" | ShortcutPasteError) & { sendKeys?(keys: string): void };
@@ -54,6 +55,7 @@ export interface TerminalViewProps {
   onHandoffControl?(): void;
   onTerminalKey?(keys: string): void;
   copyOnSelect?: boolean;
+  writeClipboard?: ClipboardWriter | undefined;
   highlightRules?: readonly TerminalHighlightPattern[];
   onCompletionRequest?: (() => void) | undefined;
   onBell?: (() => void) | undefined;
@@ -98,6 +100,7 @@ export function TerminalView({
   onHandoffControl,
   onTerminalKey,
   copyOnSelect,
+  writeClipboard,
   highlightRules,
   onCompletionRequest,
   onBell,
@@ -109,6 +112,7 @@ export function TerminalView({
   const [searching, setSearching] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [searchResult, setSearchResult] = useState("");
+  const [clipboardMessage, setClipboardMessage] = useState("");
   const search = useRef<{ find(text: string, direction: "next" | "previous"): boolean; close(): void }>(undefined);
   const searchInput = useRef<HTMLInputElement>(null);
   const openLink = useRef(onOpenLink);
@@ -151,6 +155,8 @@ export function TerminalView({
   terminalKey.current = onTerminalKey;
   const clipboardSelection = useRef(copyOnSelect);
   clipboardSelection.current = copyOnSelect;
+  const clipboardWriter = useRef(writeClipboard);
+  clipboardWriter.current = writeClipboard;
   const completion = useRef(onCompletionRequest);
   completion.current = onCompletionRequest;
   const bellNotice = useRef(onBell);
@@ -199,7 +205,12 @@ export function TerminalView({
     const bell = term.onBell(() => bellNotice.current?.());
     const selection = term.onSelectionChange(() => {
       const selected = clipboardSelection.current && term.getSelection();
-      if (selected) void navigator.clipboard?.writeText(selected).catch(() => undefined);
+      if (selected) {
+        void copyText(selected, clipboardWriter.current).then((result) => {
+          if (term.getSelection() !== selected) return;
+          setClipboardMessage(result === "copied" ? "" : result === "denied" ? "剪贴板访问被拒绝，请使用系统复制命令。" : "当前页面无法访问剪贴板，请使用系统复制命令。");
+        });
+      } else setClipboardMessage("");
     });
     const highlights = supportsHighlight ? observeTerminalHighlights(term, el, () => rules.current ?? []) : undefined;
     refreshHighlights.current = highlights?.update;
@@ -579,6 +590,11 @@ export function TerminalView({
         </div>
       )}
       <div ref={host} className="hu-terminal" role="application" aria-label={ariaLabel} />
+      {visible && !paused && clipboardMessage ? (
+        <div className="hu-terminal-overlay" role="status" style={{ inset: "auto auto 8px 8px", padding: "2px 8px", pointerEvents: "none" }}>
+          {clipboardMessage}
+        </div>
+      ) : null}
       {!paused && (observe || demoted) ? (
         <div className="hu-terminal-overlay" data-testid="terminal-observer" style={{ inset: "auto 8px 8px auto", padding: "2px 8px", pointerEvents: "none" }}>
           观察模式 · 不能输入

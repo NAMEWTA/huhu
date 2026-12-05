@@ -1,4 +1,4 @@
-import { SwipeActionRow, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
+import { useTextCopy, SwipeActionRow, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { KeyRound } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -110,17 +110,12 @@ export function KeyLibraryPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const clipboard = useTextCopy(desktopHost()?.copyText);
+
   async function copy(key: SshKeySummary) {
-    setStatus("");
     setError("");
-    try {
-      const desktop = desktopHost();
-      if (desktop) await desktop.copyText(key.publicKey);
-      else await navigator.clipboard.writeText(key.publicKey);
-      setStatus(`已复制「${key.name}」的公钥`);
-    } catch {
-      setError("无法复制公钥。");
-    }
+    setStatus("");
+    if ((await clipboard.copy(key.publicKey)) === "copied") setStatus(`已复制「${key.name}」的公钥`);
   }
 
   async function removeKey(key: SshKeySummary) {
@@ -216,6 +211,7 @@ export function KeyLibraryPanel() {
           {error && <p role="alert">{error}</p>}
         </Dialog>
       )}
+      {clipboard.dialog}
     </section>
   );
 }

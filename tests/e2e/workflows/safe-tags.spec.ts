@@ -36,7 +36,7 @@ async function desktopCall(page: Page) {
   expect(new URL(endpoint.baseUrl).hostname).toBe("127.0.0.1");
   return async <T>(capability: string, input: unknown = {}): Promise<T> => {
     const response = await page.request.post(`${endpoint.baseUrl}/api/v1/call`, {
-      headers: { authorization: `Bearer ${endpoint.token}` },
+      headers: { authorization: `Bearer ${endpoint.host.token}` },
       data: { capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() },
     });
     try {

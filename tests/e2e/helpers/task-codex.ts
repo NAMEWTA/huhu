@@ -17,7 +17,7 @@ export function caller(page: Page): Call {
         const endpoint = await window.huhuHost.engine();
         const request = await fetch(`${endpoint.baseUrl}/api/v1/call`, {
           method: "POST",
-          headers: { authorization: `Bearer ${endpoint.token}`, "content-type": "application/json" },
+          headers: { authorization: `Bearer ${endpoint.host.token}`, "content-type": "application/json" },
           body: JSON.stringify({ capability: cap, input: payload, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
         });
         return request.json();

@@ -36,7 +36,7 @@ function invoke<T>(page: Page, capability: string, input: unknown): Promise<Capa
     async ({ capability, input }) => {
       const host = typeof window.huhuHost === "undefined" ? undefined : await window.huhuHost.engine();
       const headers = new Headers({ "content-type": "application/json" });
-      if (host) headers.set("authorization", `Bearer ${host.token}`);
+      if (host) headers.set("authorization", `Bearer ${host.host.token}`);
       const requestId = crypto.randomUUID();
       const result = await fetch(`${host?.baseUrl ?? location.origin}/api/v1/call`, {
         method: "POST",

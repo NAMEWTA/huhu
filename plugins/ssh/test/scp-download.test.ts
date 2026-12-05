@@ -39,7 +39,7 @@ test.skipIf(process.platform !== "linux" || !existsSync("/usr/bin/scp"))("deskto
     },
   });
   try {
-    const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
+    const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, host: { kind: "desktop", token: engine.rendererToken }, vaultId: engine.vault.id });
     const options = { write: true };
     const { hostId } = await client.call<{ hostId: string }>(
       "ssh.hosts.configure",

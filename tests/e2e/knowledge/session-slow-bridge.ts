@@ -65,7 +65,7 @@ export async function call<T>(page: Page, capability: string, input: object, int
       const signal = requestTimeoutMs === undefined ? undefined : AbortSignal.timeout(requestTimeoutMs);
       const res = await fetch(`${endpoint?.baseUrl ?? ""}/api/v1/call`, {
         method: "POST",
-        headers: { ...(endpoint?.token && { authorization: `Bearer ${endpoint.token}` }), "content-type": "application/json" },
+        headers: { ...(endpoint?.host.token && { authorization: `Bearer ${endpoint.host.token}` }), "content-type": "application/json" },
         body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID(), intentKey }),
         ...(signal && { signal }),
       });

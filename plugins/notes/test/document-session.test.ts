@@ -1196,7 +1196,7 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     const saves: { text?: string; expectedVersion?: string }[] = [];
     let disk = { path, text: "X", version: "1" };
     let draft: unknown = null;
-    const engine = new EngineClient({ baseUrl: "http://127.0.0.1:1", vaultId: "v" }, async (_url, init) => {
+    const engine = new EngineClient({ baseUrl: "http://127.0.0.1:1", vaultId: "v", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }, async (_url, init) => {
       const { capability, input } = JSON.parse(String(init?.body)) as { capability: string; input: { text?: string; expectedVersion?: string } };
       if (capability === "notes.save") {
         saves.push(input);
@@ -2118,7 +2118,7 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
       pluginOrigin: () => "builtin",
     });
     let saveReply: unknown;
-    const engine = new EngineClient({ baseUrl: "http://127.0.0.1:1", vaultId: "v" }, async (_url, init) => {
+    const engine = new EngineClient({ baseUrl: "http://127.0.0.1:1", vaultId: "v", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }, async (_url, init) => {
       const request = JSON.parse(String(init?.body)) as Parameters<Dispatcher["call"]>[1];
       if (request.capability === "notes.save") {
         saveReply = await dispatcher.call("desktop", request);

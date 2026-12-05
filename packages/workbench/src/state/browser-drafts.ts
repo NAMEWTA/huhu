@@ -1,47 +1,85 @@
 import type { EngineEndpoint } from "../engine-client/client.js";
 
-type DraftScope = Pick<EngineEndpoint, "vaultId" | "browserSessionId">;
-const PREFIX = "huhu:note-draft:";
-const ACTIVE = "huhu:active-draft-scope";
-const revoked = new Set<string>();
+const PREFIX = "huhu:web-draft:";
+const PREVIOUS = "huhu:previous-draft-scope";
+let active: EngineEndpoint | null = null;
 
-function scopeOf(endpoint: DraftScope): string | undefined {
-  if (!endpoint.browserSessionId) return undefined;
-  return PREFIX + encodeURIComponent(JSON.stringify([endpoint.vaultId, endpoint.browserSessionId])) + ":";
+function scopeOf(endpoint: EngineEndpoint): string | undefined {
+  return endpoint.host.kind === "browser" ? PREFIX + JSON.stringify([endpoint.vaultId, endpoint.host.draftScopeId]) + ":" : undefined;
 }
 
-export function browserDraftStorage(endpoint: DraftScope, path: string): { read(): string | null; write(value: string): void; remove(): void } | undefined {
+export function browserDraftStorage(endpoint: EngineEndpoint, resource: string): { read(): string | null; write(value: string): void; remove(): void } | undefined {
   const scope = scopeOf(endpoint);
   if (!scope) return undefined;
-  const key = scope + encodeURIComponent(path);
+  const key = scope + encodeURIComponent(resource);
   return {
-    read: () => (revoked.has(scope) ? null : localStorage.getItem(key)),
+    read: () => (active === endpoint ? localStorage.getItem(key) : null),
     write: (value) => {
-      if (!revoked.has(scope)) localStorage.setItem(key, value);
+      if (active === endpoint) localStorage.setItem(key, value);
     },
-    remove: () => localStorage.removeItem(key),
+    remove: () => {
+      if (active === endpoint) localStorage.removeItem(key);
+    },
   };
 }
 
-function clearScope(scope: string): void {
-  if (!scope.startsWith(PREFIX)) return;
-  revoked.add(scope);
-  for (let i = localStorage.length - 1; i >= 0; i--) {
-    const key = localStorage.key(i);
-    if (key?.startsWith(scope)) localStorage.removeItem(key);
+function storedKeys(scope: string): string[] {
+  return Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => key !== null && key.startsWith(scope));
+}
+
+function previousScope(): string | null {
+  const scope = sessionStorage.getItem(PREVIOUS);
+  if (!scope?.startsWith(PREFIX) || !scope.endsWith(":")) return null;
+  try {
+    const parts: unknown = JSON.parse(scope.slice(PREFIX.length, -1));
+    if (Array.isArray(parts) && parts.length === 2 && parts.every((part) => typeof part === "string" && part.length > 0) && scope === PREFIX + JSON.stringify(parts) + ":") return scope;
+  } catch {
+    // A damaged tab record cannot authorize deletion of a broader prefix.
+  }
+  return null;
+}
+
+/** Only an authenticated bootstrap exposes the matching draft namespace. Expiry freezes every stale editor. */
+export function switchBrowserDraftScope(current: EngineEndpoint | null): (() => void) | undefined {
+  if (current?.host.kind !== "browser") {
+    active = null;
+    return;
+  }
+  active = current;
+  try {
+    const previous = previousScope();
+    const scope = scopeOf(current)!;
+    sessionStorage.setItem(PREVIOUS, scope);
+    if (previous && previous !== scope && storedKeys(previous).length) {
+      return () => {
+        if (active === current) for (const key of storedKeys(previous)) localStorage.removeItem(key);
+      };
+    }
+  } catch {
+    // An unavailable tab store does not affect online authentication.
   }
 }
 
-/** Called only after authenticated bootstrap or confirmed session expiry. */
-export function switchBrowserDraftScope(current: DraftScope | null, previous?: DraftScope): void {
-  const next = current ? scopeOf(current) : undefined;
-  const knownPrevious = previous ? scopeOf(previous) : undefined;
+export function browserDraftEntries(endpoint: EngineEndpoint): { resource: string; value: string }[] {
+  const scope = scopeOf(endpoint);
+  if (!scope || active !== endpoint) return [];
+  return storedKeys(scope).map((key) => ({ resource: decodeURIComponent(key.slice(scope.length)), value: localStorage.getItem(key) ?? "" }));
+}
+
+/** The signed-out tab can discard its previous local drafts without revealing any draft contents. */
+export function clearBrowserDrafts(endpoint?: EngineEndpoint): void {
+  if (endpoint && endpoint !== active) return;
+  const scope = endpoint ? scopeOf(endpoint) : !active && previousScope();
+  if (!scope) return;
+  for (const key of storedKeys(scope)) localStorage.removeItem(key);
+  if (!active) sessionStorage.removeItem(PREVIOUS);
+}
+
+export function hasPreviousBrowserDrafts(): boolean {
   try {
-    const prior = knownPrevious ?? sessionStorage.getItem(ACTIVE);
-    if (prior && prior !== next) clearScope(prior);
-    if (next) sessionStorage.setItem(ACTIVE, next);
-    else sessionStorage.removeItem(ACTIVE);
+    const scope = !active && previousScope();
+    return !!scope && storedKeys(scope).length > 0;
   } catch {
-    // Storage availability is checked when a document actually writes a checkpoint.
+    return false;
   }
 }

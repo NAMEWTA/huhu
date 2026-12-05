@@ -29,7 +29,7 @@ async function fixture() {
   seedPluginPreferences(vaultPath, { ssh: true });
   const open = (create: boolean) => boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create });
   let engine = await open(true);
-  const clientFor = () => new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
+  const clientFor = () => new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, host: { kind: "desktop", token: engine.rendererToken }, vaultId: engine.vault.id });
   return {
     client: clientFor(),
     webCall: (capability: string, input: unknown = {}) => engine.dispatcher.call("web:monitor-fixture", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }),

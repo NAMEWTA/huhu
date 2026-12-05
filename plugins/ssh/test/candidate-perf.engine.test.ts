@@ -107,7 +107,7 @@ test.skipIf(process.platform !== "linux")("candidate sampler drives a full small
     for (let i = 0; i < 8; i++) topology.nodes[3]!.server.fs.files.set(`/home/test/entry-${String(i).padStart(5, "0")}`, Buffer.alloc(1));
     engine = await boot({ vaultPath: vault, desktopUserData: device, moduleCredentialProtection: new TestProtection(device), create: true });
     const endpoint = "http://127.0.0.1:" + engine.port;
-    const client = new EngineClient({ baseUrl: endpoint, token: engine.rendererToken, vaultId: engine.vault.id });
+    const client = new EngineClient({ baseUrl: endpoint, host: { kind: "desktop", token: engine.rendererToken }, vaultId: engine.vault.id });
     expect(await client.call("plugins.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", runtimeState: "inactive" })]));
     let hostId: string | undefined;
     for (const { name, host, port, user, password } of topology.nodes) {

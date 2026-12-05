@@ -1,8 +1,13 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, test, vi } from "vitest";
-import { CapabilityError, EngineClient, EventStream, createPlanIntentId, createRequestId, invalidateForEvent, invalidateVaultQueries, queryKey, randomUuidV4 } from "../src/index.js";
+import { browserSessionLifetime, CapabilityError, EngineClient, EventStream, createPlanIntentId, createRequestId, invalidateForEvent, invalidateVaultQueries, queryKey, randomUuidV4 } from "../src/index.js";
 
-const endpoint = { baseUrl: "http://127.0.0.1:1", token: "t", vaultId: "vault-a" };
+const endpoint = { baseUrl: "http://127.0.0.1:1", host: { kind: "desktop" as const, token: "t" }, vaultId: "vault-a" };
+const browserEndpoint = {
+  baseUrl: "http://192.168.1.2:8080",
+  vaultId: endpoint.vaultId,
+  host: { kind: "browser" as const, sessionId: "session", draftScopeId: "scope", generation: "generation" },
+};
 
 describe("工作台 ID", () => {
   test("原生 randomUUID 可用时生成业务 UUID 和普通请求 ID", () => {
@@ -38,6 +43,33 @@ describe("工作台 ID", () => {
 });
 
 describe("EngineClient", () => {
+  test.each([
+    [endpoint, "Bearer t"],
+    [browserEndpoint, null],
+  ] as const)("按当前入口发现能力，使用对应凭据", async (entry, authorization) => {
+    const request = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => Response.json([{ name: "notes.list" }]));
+    const client = new EngineClient(entry, request);
+    const signal = new AbortController().signal;
+    expect(await client.capabilities(signal)).toEqual([{ name: "notes.list" }]);
+    const [url, init] = request.mock.calls[0]!;
+    expect(url).toBe(`${entry.baseUrl}/api/v1/capabilities?view=names`);
+    expect(new Headers(init?.headers).get("authorization")).toBe(authorization);
+    expect(init?.signal?.aborted).toBe(false);
+    request.mockResolvedValueOnce(Response.json([{ id: "not-a-capability-name" }]));
+    await expect(client.capabilities(signal)).rejects.toThrow("无效的能力目录");
+  });
+
+  test("浏览器能力发现返回 401 时冻结该会话，之后的业务写入不会发出", async () => {
+    const entry = { ...browserEndpoint };
+    const lifetime = browserSessionLifetime(entry)!;
+    const request = vi.fn(async () => new Response(null, { status: 401 }));
+    const client = new EngineClient(entry, request);
+    await expect(client.capabilities(new AbortController().signal)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(lifetime.signal.aborted).toBe(true);
+    await expect(client.call("tasks.create", {}, { write: true })).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   test("成功返回 data；写入带幂等键；业务错误抛 CapabilityError", async () => {
     const calls: { body: Record<string, unknown> }[] = [];
     const f = vi.fn(async (_u: unknown, init?: RequestInit) => {
@@ -101,7 +133,7 @@ class FakeWS {
   onclose: (() => void) | null = null;
   constructor(
     public url: string,
-    public protocols: string[],
+    public protocols?: string[],
   ) {
     FakeWS.instances.push(this);
   }
@@ -111,6 +143,18 @@ class FakeWS {
 }
 
 describe("EventStream", () => {
+  test("浏览器事件流使用同源 cookie 建连", () => {
+    FakeWS.instances = [];
+    const stream = new EventStream(browserEndpoint, { onEvent: () => {}, onResync: () => {}, WebSocketImpl: FakeWS as never });
+    stream.start();
+    try {
+      expect(FakeWS.instances[0]?.url).toBe("ws://192.168.1.2:8080/ws/events");
+      expect(FakeWS.instances[0]?.protocols).toBeUndefined();
+    } finally {
+      stream.close();
+    }
+  });
+
   test("丢弃其他 Vault 的事件；重连带 lastSeq/epoch；resync 触发回调", async () => {
     FakeWS.instances = [];
     const events: unknown[] = [];
@@ -214,7 +258,7 @@ describe("查询失效", () => {
 
   test.each([
     { source: "工具权限", event: { type: "entity.changed", payload: { kind: "tool-access", id: "policy", op: "updated" } } as const, capabilities: ["gateway.get", "capabilities.list"] },
-    { source: "插件状态", event: { type: "plugin.stateChanged", payload: { id: "tasks", runtimeState: "inactive" } } as const, capabilities: ["plugins.list", "capabilities.list", "capabilities.discovered"] },
+    { source: "插件状态", event: { type: "plugin.stateChanged", payload: { id: "tasks", state: "disabled" } } as const, capabilities: ["plugins.list", "capabilities.list", "capabilities.discovered"] },
   ])("$source变化立即重查权限，首页和健康汇总继续合并", async ({ event, capabilities }) => {
     const qc = new QueryClient();
     let version = 0;
@@ -643,7 +687,7 @@ describe("插件启停", () => {
     qc.setQueryData(queryKey("v", "home.summary"), {});
     qc.setQueryData(queryKey("v", "health.run"), {});
     qc.setQueryData(queryKey("v", "plugins.list"), []);
-    await invalidateForEvent(qc, "v", { type: "plugin.stateChanged", payload: { id: "tasks", runtimeState: "inactive" } });
+    await invalidateForEvent(qc, "v", { type: "plugin.stateChanged", payload: { id: "tasks", state: "disabled" } });
     for (const k of ["home.summary", "health.run", "plugins.list"]) expect(qc.getQueryState(queryKey("v", k))?.isInvalidated).toBe(true);
   });
 
@@ -653,7 +697,7 @@ describe("插件启停", () => {
     for (const vault of ["local", "other"]) {
       for (const capability of capabilities) qc.setQueryData(queryKey(vault, capability), {});
     }
-    await invalidateForEvent(qc, "local", { type: "plugin.stateChanged", payload: { id: "tasks", runtimeState: "inactive" } });
+    await invalidateForEvent(qc, "local", { type: "plugin.stateChanged", payload: { id: "tasks", state: "disabled" } });
     for (const capability of capabilities) {
       expect(qc.getQueryState(queryKey("local", capability))?.isInvalidated).toBe(true);
       expect(qc.getQueryState(queryKey("other", capability))?.isInvalidated).toBe(false);

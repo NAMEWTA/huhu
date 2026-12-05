@@ -20,7 +20,7 @@ import { startWorkbenchTopology } from "./workbench-topology.js";
 async function api(vaultPath: string, desktopUserData: string, create: boolean) {
   if (create) seedPluginPreferences(vaultPath, { ssh: true });
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create });
-  const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
+  const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, host: { kind: "desktop", token: engine.rendererToken }, vaultId: engine.vault.id });
   return { engine, client };
 }
 
@@ -195,7 +195,7 @@ test("four forwarding configurations persist by revision without opening a socke
       await expect(live.client.call("ssh.forwarding.rules.save", invalid, { write: true })).rejects.toMatchObject({ code: "INVALID_INPUT" });
     }
     await expect(live.client.call("ssh.hosts.remove", { hostId: host.hostId, expectedRevision: host.revision }, { write: true })).rejects.toThrow(/转发规则引用/);
-    const cli = new EngineClient({ ...live.client.endpoint, token: engine.cliToken });
+    const cli = new EngineClient({ ...live.client.endpoint, host: { kind: "desktop", token: engine.cliToken } });
     await expect(cli.call("ssh.forwarding.rules.list")).rejects.toMatchObject({ code: "CAPABILITY_NOT_EXPOSED" });
     expect(await engine.dispatcher.call("web:synthetic", { capability: "ssh.forwarding.rules.list", requestId: "forwarding-test", input: {} })).toMatchObject({ ok: true, data: expect.arrayContaining([modified]) });
     await engine.shutdown();

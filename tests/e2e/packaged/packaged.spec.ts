@@ -67,7 +67,7 @@ async function start(
       async ([e, cap, inp]) => {
         const r = await fetch(`${e.baseUrl}/api/v1/call`, {
           method: "POST",
-          headers: { authorization: `Bearer ${e.token}`, "content-type": "application/json" },
+          headers: { authorization: `Bearer ${e.host.token}`, "content-type": "application/json" },
           body: JSON.stringify({ capability: cap, input: inp, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
         });
         return r.json();
@@ -166,7 +166,7 @@ test("打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell
     const out = await s.page.evaluate(
       async ([e, id]) =>
         new Promise<string>((resolve) => {
-          const ws = new WebSocket(`${e.baseUrl.replace(/^http/, "ws")}/ws/terminal/${id}?cols=80&rows=24`, [`bearer.${e.token}`]);
+          const ws = new WebSocket(`${e.baseUrl.replace(/^http/, "ws")}/ws/terminal/${id}?cols=80&rows=24`, [`bearer.${e.host.token}`]);
           ws.binaryType = "arraybuffer";
           let text = "";
           // Windows 的 shell 是 PowerShell（启动 / PSReadLine 初始化更慢，输入太早会被吞）：等久一点，并用 PowerShell 的写法

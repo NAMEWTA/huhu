@@ -1,5 +1,5 @@
 import { Button, PageHead } from "@huhu/ui";
-import { useCapability, useEngine } from "@huhu/workbench";
+import { terminalToken, useCapability, useEngine } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import type { SshWorkspaceWindowTarget } from "../shared/terminal-window.js";
 import type { WorkspaceRun } from "../shared/workspace.js";
@@ -60,7 +60,7 @@ function MovedWorkspace({ run, target }: { run: WorkspaceRun; target: SshWorkspa
               <SshTerminal
                 sessionId={pane.sessionId!}
                 baseUrl={endpoint.baseUrl}
-                token={endpoint.token}
+                token={terminalToken(endpoint)}
                 ariaLabel={`${pane.label} 终端`}
                 attachWhenHidden
                 visible={ready && visible}

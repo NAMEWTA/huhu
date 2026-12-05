@@ -1,5 +1,5 @@
 import { Button, IconButton, PageHead, type PrepareTerminalHandoff, type TerminalViewProps } from "@huhu/ui";
-import { host, randomUuidV4, useEngine } from "@huhu/workbench";
+import { terminalToken, host, randomUuidV4, useEngine } from "@huhu/workbench";
 import { ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { SshTerminalWindowHost, SshTerminalWindowTarget } from "../shared/terminal-window.js";
@@ -75,7 +75,7 @@ export function SshTerminalWindow({ target }: { target: SshTerminalWindowTarget 
       <SshTerminal
         sessionId={target.shellId}
         baseUrl={endpoint.baseUrl}
-        token={endpoint.token}
+        token={terminalToken(endpoint)}
         ariaLabel={`${target.name} 终端`}
         attachWhenHidden
         visible={ready}

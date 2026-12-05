@@ -51,7 +51,7 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
   useEffect(() => {
     // 引擎重启后端点（令牌/端口）变化：新事件流没有旧序号，无法补发，必须让全部缓存失效
     void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === endpoint.vaultId });
-  }, [endpoint.baseUrl, endpoint.token, endpoint.vaultId, qc]);
+  }, [endpoint, qc]);
   useEffect(() => {
     const { vaultId } = endpoint;
     let refreshes: AbortController | undefined = new AbortController();
@@ -67,7 +67,7 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
         for (const l of listeners) l(e);
       },
       onResync: () => {
-        if (endpoint.browserSessionId) {
+        if (endpoint.host.kind === "browser") {
           qc.removeQueries({ predicate: ({ queryKey: [id, capability] }) => id === vaultId && typeof capability === "string" && /^(?:notes|vault|archives|knowledge|memory|wiki)\./.test(capability) });
           const event = { id: "knowledge-resync", vaultId, at: new Date().toISOString(), type: "knowledge.policyChanged", payload: {} } as const;
           for (const l of listeners) l(event);
@@ -109,7 +109,12 @@ export function useCapability<T>(capability: string, input: unknown = {}, option
 
 export function useDiscoveredCapabilities() {
   const engine = useEngine();
-  return useQuery({ queryKey: queryKey(engine.vaultId, "capabilities.discovered"), queryFn: ({ signal }) => engine.capabilities(signal, "names") });
+  return useQuery({ queryKey: queryKey(engine.vaultId, "capabilities.discovered", { connection: engine.connectionGeneration }), queryFn: ({ signal }) => engine.capabilities(signal) });
+}
+
+export function useHasCapability(name: string): boolean {
+  const { data, isError } = useDiscoveredCapabilities();
+  return !isError && data?.some((entry) => entry.name === name) === true;
 }
 
 export function useCapabilityMutation<T, V>(capability: (v: V) => { name: string; input: unknown }, opts: Omit<UseMutationOptions<T, Error, V>, "mutationFn"> = {}) {

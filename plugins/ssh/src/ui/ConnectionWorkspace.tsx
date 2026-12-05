@@ -1,6 +1,6 @@
 import { Badge, Button, CrossfadeSwitch, EmptyState, IconButton, Segmented, SlideDrawer } from "@huhu/ui";
 import { ArrowLeftRight, Maximize, Minimize, PanelRight, Plus, Terminal, Unplug, X } from "lucide-react";
-import { host as desktopHost, queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { terminalToken, host as desktopHost, queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { FileSession } from "../shared/files.js";
 import type { ForwardRun } from "../shared/forwarding.js";
@@ -440,7 +440,7 @@ export function ConnectionWorkspace({
                 name={name}
                 visible={active && (!max || max === id)}
                 baseUrl={endpoint.baseUrl}
-                token={endpoint.token}
+                token={terminalToken(endpoint)}
                 sessionId={id}
                 observe={!connected}
                 ariaLabel={t.terminalLabel}

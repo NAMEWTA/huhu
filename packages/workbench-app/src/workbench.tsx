@@ -378,8 +378,8 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
   );
   const withFilter = (
     <>
-      {endpoint?.token ? <DocumentSessionConnection /> : null}
-      {endpoint?.token && !browser ? <SshStartup /> : null}
+      {endpoint?.host.kind === "desktop" ? <DocumentSessionConnection /> : null}
+      {endpoint && !browser && host() ? <SshStartup /> : null}
       {shell}
       {endpoint ? <PluginFilter registry={registry} resetList={resetPluginList} /> : null}
       {endpoint && visibleModules.some(({ id }) => id === "inbox") ? <QuickCapture /> : null}

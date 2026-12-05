@@ -1,3 +1,4 @@
+import { terminalToken, type EngineEndpoint } from "@huhu/workbench";
 import { Button, EmptyState, IconButton, type TerminalControl } from "@huhu/ui";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Folder, GitBranch, Maximize2, Minimize2, Pencil, Plus, Rows2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
@@ -126,7 +127,7 @@ interface CanvasProps {
   cached?: PaneLeaf[];
   sessions: WorkspaceSession[];
   worktrees?: readonly Worktree[] | undefined;
-  endpoint: { baseUrl: string; token?: string | undefined };
+  endpoint: EngineEndpoint;
   workspace?: TerminalWorkspace | undefined;
   editable: boolean;
   launchable: boolean;
@@ -553,7 +554,7 @@ export function WorkspaceCanvas({
                     key={session.id}
                     workspace={workspace}
                     baseUrl={endpoint.baseUrl}
-                    token={endpoint.token}
+                    token={terminalToken(endpoint)}
                     sessionId={session.id}
                     {...(terminalFocus?.leaf === leaf.id && { focusRequest: terminalFocus.request })}
                     visible={visible && !hidden}

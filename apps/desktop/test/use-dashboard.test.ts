@@ -9,7 +9,7 @@ import { EngineProvider, useQueryClient } from "../../../packages/workbench/src/
 import { useDashboard } from "../../../packages/workbench/src/home/useDashboard.js";
 import { createUiStore } from "../../../packages/workbench/src/state/ui-store.js";
 
-const endpoint = { baseUrl: "http://127.0.0.1:1", token: "fixture", vaultId: "vault-a" };
+const endpoint = { baseUrl: "http://127.0.0.1:1", host: { kind: "desktop" as const, token: "fixture" }, vaultId: "vault-a" };
 const capability = "home.dashboard.get";
 const key = queryKey(endpoint.vaultId, capability);
 

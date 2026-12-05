@@ -17,7 +17,7 @@ test("bound SFTP properties, mutations, conflict and denial stay on the original
   await Promise.all([mkdir(vaultPath), mkdir(desktopUserData)]);
   seedPluginPreferences(vaultPath, { ssh: true });
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
-  const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
+  const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, host: { kind: "desktop", token: engine.rendererToken }, vaultId: engine.vault.id });
   const primary = await startFakeSsh({ denySetAttributes: (file) => file.endsWith("/protected") });
   const other = await startFakeSsh({
     noSftp: true,

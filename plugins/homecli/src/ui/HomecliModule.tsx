@@ -2,8 +2,7 @@ import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanSummary } from "@huhu/contracts";
 import { Button, ChoiceSegmented, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, SlideDrawer, TabStrip, stripTabId, useNarrowNavigation, type StripTab, type TerminalControl } from "@huhu/ui";
 import { Activity, FileText, FolderOpen, FolderTree, GitBranch, History, Monitor, PanelBottom, PanelLeft, PanelLeftClose, PanelRight, Plus, Search, Server, SquareTerminal, X } from "lucide-react";
-import {
-  AutomationPlanLink,
+import { terminalToken, AutomationPlanLink,
   CapabilityError,
   createRequestId,
   host,
@@ -2227,7 +2226,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                           key={preview.id}
                           workspace={space ?? undefined}
                           baseUrl={engine.endpoint.baseUrl}
-                          token={engine.endpoint.token}
+                          token={terminalToken(engine.endpoint)}
                           sessionId={preview.id}
                           visible={workspaceActive && !graphShown}
                           scrollbackSearch

@@ -29,7 +29,7 @@ const split = (axis: "rows" | "columns"): Pane => ({
 const props = {
   zoom: null,
   retained: null,
-  endpoint: { baseUrl: "http://127.0.0.1" },
+  endpoint: { baseUrl: "http://127.0.0.1", vaultId: "fixture", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } },
   editable: true,
   launchable: true,
   showReview: false,
@@ -66,6 +66,12 @@ beforeEach(() => {
   props.onFocus.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("CSS", { escape: (value: string) => value });
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close ??= function () {
+    this.removeAttribute("open");
+  };
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -119,6 +125,11 @@ test("工作目录复制仅在宿主写入成功后反馈，旧会话回执不�
   expect(copyText).toHaveBeenLastCalledWith("/tmp/新目录");
   expect(feedback().dataset.status).toBe("error");
   expect(outer.querySelector('[role="status"]')?.textContent).toContain("可重试");
+  const dialog = outer.querySelector<HTMLDialogElement>('dialog[data-testid="manual-copy"]')!;
+  expect(dialog.open).toBe(true);
+  expect(dialog.querySelector("textarea")?.value).toBe("/tmp/新目录");
+  await act(() => dialog.querySelector("button")!.click());
+  expect(dialog.open).toBe(false);
   await act(() => copy().click());
   expect(feedback().dataset.status).toBe("success");
   await act(() => void vi.advanceTimersByTime(1000));

@@ -21,7 +21,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 };
 const fixtures = vi.hoisted(() => ({ data: new Map<string, unknown>(), call: vi.fn(async (_cap: string, _input?: unknown): Promise<unknown> => ({ ok: true })) }));
 vi.mock("@huhu/workbench", async (original) => {
-  const engine = { vaultId: "vault", endpoint: { baseUrl: "http://127.0.0.1", token: "fixture" }, call: fixtures.call };
+  const engine = { vaultId: "vault", endpoint: { baseUrl: "http://127.0.0.1", host: { kind: "desktop" as const, token: "fixture" } }, call: fixtures.call };
   const refetch = async () => undefined;
   const qc = { invalidateQueries: refetch };
   return {

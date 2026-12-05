@@ -15,11 +15,18 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 
 const hostState = vi.hoisted(() => ({ desktop: true }));
 const call = vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({}));
-const engine = { call, vaultId: "vault", endpoint: { baseUrl: "http://127.0.0.1:1", token: "token" } };
+const engine = { call, vaultId: "vault", endpoint: { baseUrl: "http://127.0.0.1:1", vaultId: "vault", host: { kind: "desktop" as const, token: "token" } } };
 const data = new Map<string, unknown>();
 const queries = { invalidateQueries: async () => undefined, setQueryData: () => undefined };
-vi.mock("@huhu/workbench", () => ({
-  useEngine: () => engine,
+vi.mock("@huhu/workbench", async (original) => ({
+  terminalToken: (await original<typeof import("@huhu/workbench")>()).terminalToken,
+  useEngine: () =>
+    hostState.desktop
+      ? engine
+      : {
+          ...engine,
+          endpoint: { ...engine.endpoint, host: { kind: "browser", sessionId: "session", draftScopeId: "scope", generation: "generation" } },
+        },
   useEngineEvents: () => undefined,
   useQueryClient: () => queries,
   queryKey: (...parts: unknown[]) => parts,

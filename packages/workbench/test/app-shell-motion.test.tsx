@@ -121,7 +121,7 @@ const mount = ({ vaultId, ...props }: Partial<Pick<AppShellProps, "engineState" 
         {...props}
       />
     );
-    root.render(vaultId ? <EngineProvider endpoint={{ baseUrl: "http://terminal-tabs.test", vaultId }}>{shell}</EngineProvider> : shell);
+    root.render(vaultId ? <EngineProvider endpoint={{ baseUrl: "http://terminal-tabs.test", vaultId, host: { kind: "desktop", token: "fixture" } }}>{shell}</EngineProvider> : shell);
   });
 const surface = () => host.querySelector<HTMLElement>(".shell-page-surface")!;
 const panes = () => Object.fromEntries([...surface().querySelectorAll<HTMLElement>("[data-pane]")].map((pane) => [pane.dataset.pane, pane.dataset.layer]));

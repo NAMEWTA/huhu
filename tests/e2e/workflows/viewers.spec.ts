@@ -401,8 +401,11 @@ test("F05：HTML 预览无 Engine 凭据，预览来源的下载由主进程取�
     expect(visible.canReadParent).toBe(false);
     // The token remains in the trusted workbench and stays outside both URLs.
     const trusted = await page.evaluate(async ({ url, referrer }) => {
-      const host = Reflect.get(window, "huhuHost") as { engine(): Promise<{ baseUrl: string; token: string }> };
-      const { token, baseUrl } = await host.engine();
+      const host = Reflect.get(window, "huhuHost") as { engine(): Promise<{ baseUrl: string; host: { kind: "desktop"; token: string } }> };
+      const {
+        host: { token },
+        baseUrl,
+      } = await host.engine();
       return { present: Boolean(token && baseUrl), exposed: [url, referrer].some((value) => value.includes(token) || value.includes(baseUrl)) };
     }, visible);
     expect(trusted).toEqual({ present: true, exposed: false });

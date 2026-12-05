@@ -11,7 +11,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
   const engine = {
     vaultId: "vault-mail",
-    endpoint: {},
+    endpoint: { baseUrl: "http://mail-fixture.test", vaultId: "vault-mail", host: { kind: "browser", sessionId: "fixture", draftScopeId: "fixture", generation: "fixture" } },
     call: async (capability: string, input: unknown) => {
       harness.calls.push({ capability, input });
       if (capability === "mail.drafts.removeAttachment") {
@@ -21,7 +21,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       return null;
     },
   };
-  return { ...actual, useEngine: () => engine, useQueryClient: () => ({ invalidateQueries: async () => undefined }) };
+  return { ...actual, useHasCapability: () => true, useEngine: () => engine, useQueryClient: () => ({ invalidateQueries: async () => undefined }) };
 });
 
 const { MailComposer } = await import("../src/ui/MailComposer.js");

@@ -1,4 +1,4 @@
-import { Button } from "@huhu/ui";
+import { Button, useTextCopy } from "@huhu/ui";
 import { SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { tCli as c } from "../i18n/zh-CN.js";
@@ -16,6 +16,7 @@ interface Status {
 /** 网关 → 命令行：安装状态；点击并确认后创建符号链接（macOS/Linux）或加入用户 PATH（Windows）；常用命令速查。 */
 export function CliSection() {
   const h = host();
+  const clipboard = useTextCopy(h?.copyText);
   const [st, setSt] = useState<Status | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -113,11 +114,12 @@ export function CliSection() {
       </div>
       <div className="shell-cli-suggestions">
         {c.cheat.map((l) => (
-          <button key={l} type="button" onClick={() => void navigator.clipboard.writeText(l)} title="点击复制">
+          <button key={l} type="button" onClick={() => void clipboard.copy(l).then((result) => setMsg(result === "copied" ? { kind: "ok", text: "已复制命令。" } : null))} title="点击复制">
             <code>{l}</code>
           </button>
         ))}
       </div>
+      {clipboard.dialog}
     </section>
   );
 }

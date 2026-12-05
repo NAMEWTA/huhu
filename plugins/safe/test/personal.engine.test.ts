@@ -38,7 +38,7 @@ async function openEngine(root?: string) {
   if (create) seedPluginPreferences(root, { safe: true });
   const engine = await boot({ vaultPath: root, create });
   engines.push(engine);
-  const client = new SafeTestClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
+  const client = new SafeTestClient({ baseUrl: `http://127.0.0.1:${engine.port}`, host: { kind: "desktop", token: engine.rendererToken }, vaultId: engine.vault.id });
   return { engine, client, root, current: path.join(root, ".huhu", "safe", "current") };
 }
 
@@ -446,7 +446,7 @@ test("桌面工作台一次保存三个账号，重开逐项读回且磁盘与�
     const reveal = await reopened.client.call<{ password: string }>("safe.accounts.reveal", { session: next, entryId: receipt.entryId, accountId: receipt.accountIds[i] });
     expect(reveal.password === expected.password).toBe(true);
   }
-  const cli = new EngineClient({ ...reopened.client.endpoint, token: reopened.engine.cliToken });
+  const cli = new EngineClient({ ...reopened.client.endpoint, host: { kind: "desktop", token: reopened.engine.cliToken } });
   expect(await codeOf(cli.call("safe.accounts.reveal", { session: next, entryId: receipt.entryId, accountId: receipt.accountIds[0] }))).toBe("CAPABILITY_NOT_EXPOSED");
   expect((await reopened.client.call<{ hits: unknown[] }>("vault.search", { query: data.marker })).hits).toEqual([]);
   const receipts = path.join(reopened.engine.vault.runtimeDir, "idempotency.ndjson");

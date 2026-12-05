@@ -32,7 +32,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
   const engine = {
     vaultId: "vault-auto",
-    endpoint: {},
+    endpoint: { baseUrl: "http://automations.test", vaultId: "vault-auto", host: { kind: "desktop", token: "fixture" } },
     call: (capability: string, input: unknown) => {
       harness.calls.push({ capability, input });
       if (capability === "automations.plans.updateObservation") return new Promise((resolve) => (harness.release = () => resolve(null)));

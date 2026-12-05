@@ -1,6 +1,6 @@
 import { PlainTextEditor, diagnoseJson, detectPlainFormat, lineSeparatorFor, type PlainTextEditorHandle } from "@huhu/editor";
 import { Banner, Button, Dialog, ReviewDiff } from "@huhu/ui";
-import { useCapability } from "@huhu/workbench";
+import { host, useCapability } from "@huhu/workbench";
 import { Braces, Save } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDocumentSession } from "../documents/useDocumentSession.js";
@@ -135,7 +135,7 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
       ) : null}
       {diffOf !== null ? (
         <Dialog open wide title={v.diffTitle} onClose={() => setDiffOf(null)} testId="note-diff-dialog" actions={<Button onClick={() => setDiffOf(null)}>{v.close}</Button>}>
-          <ReviewDiff before={diffOf} after={session?.currentText() ?? ""} path={path} />
+          <ReviewDiff before={diffOf} after={session?.currentText() ?? ""} path={path} writeClipboard={host()?.copyText} />
         </Dialog>
       ) : null}
       {snap.draft ? (

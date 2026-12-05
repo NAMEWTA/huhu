@@ -5,7 +5,7 @@ import { useId, useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ModuleProps } from "../contributions.js";
 import { CapabilityError } from "../engine-client/client.js";
-import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
+import { useCapability, useHasCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { tGateway as g } from "../i18n/zh-CN.js";
 import { host } from "../settings/host.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
@@ -36,9 +36,12 @@ const TITLE: Record<string, string> = { mcp: "HUHU MCP 服务", cli: "CLI 命令
 /** 能力网关（原型 Interfaces）：MCP / CLI / 服务端 / 桌面宿主四个分区。不可开放的能力（保险箱明文、Agent/SSH 执行）没有开关。 */
 export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiState> }) {
   const engine = useEngine();
+  const canUpdatePolicy = useHasCapability("gateway.policy.update");
+  const canManageShare = useHasCapability("web.share.start");
   const qc = useQueryClient();
   const caps = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
-  const gw = useCapability<{ mcp: GatewayMcpStatus; tokens: number; toolAccess: ToolAccessSnapshot }>("gateway.get", {});
+  const gw = useCapability<{ mcp: GatewayMcpStatus; tokens: number; toolAccess: ToolAccessSnapshot; canManageToolPolicy: boolean }>("gateway.get", {});
+  const canManagePolicy = canUpdatePolicy && gw.data?.canManageToolPolicy === true;
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const tokens = useCapability<{ id: string; name: string; createdAt: string }[]>("gateway.tokens.list", {});
   const [name, setName] = useState("");
@@ -70,7 +73,7 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
   const canEditVault = vault.data?.readOnly === false;
   const toolPolicyRestriction = vault.data?.readOnly
     ? "Vault 以只读方式打开，可以查看已有授权。"
-    : !engine.endpoint.token
+    : !canManagePolicy
       ? "当前浏览器连接可以查看内置工具授权。请在桌面工作台更改授权。"
       : canEditVault
         ? undefined
@@ -92,13 +95,7 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
     const status = await act<GatewayMcpStatus>("gateway.mcp.update", { enabled: mcp.enabled, port: port.data });
     if (status) setConfigOpen(false);
   }
-  async function copyClientConfig() {
-    if (!mcp?.enabled || !mcp.url) return false;
-    const cfg = { mcpServers: { huhu: { url: mcp.url, headers: { Authorization: "Bearer <在“服务端”里创建的令牌>" } } } };
-    const text = JSON.stringify(cfg, null, 2);
-    const desktop = host();
-    await (desktop?.copyText ? desktop.copyText(text) : navigator.clipboard.writeText(text));
-  }
+  const clientConfig = mcp?.enabled && mcp.url ? JSON.stringify({ mcpServers: { huhu: { url: mcp.url, headers: { Authorization: "Bearer <在“服务端”里创建的令牌>" } } } }, null, 2) : "";
   const all = caps.data ?? [];
   const open = all.filter((c) => c.exposed).length;
   const eligible = all.filter((c) => c.exposable).length;
@@ -228,7 +225,7 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                     <CliSection />
                   ) : section === "server" ? (
                     <>
-                      {engine.endpoint.token ? <WebSharePanel /> : null}
+                      {canManageShare ? <WebSharePanel /> : null}
                       <section className="hu-card hu-gateway-overview">
                         <div className="row">
                           <span className="shell-plugin-large-icon">
@@ -442,7 +439,8 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                               label="复制客户端配置"
                               text="复制客户端配置"
                               disabled={!mcp?.enabled || !mcp.url}
-                              onCopy={copyClientConfig}
+                              value={clientConfig}
+                              writeText={host()?.copyText}
                               successMessage="客户端配置已复制"
                               errorMessage="复制失败：剪贴板不可用"
                             />
@@ -504,7 +502,7 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                         kind={MCP_KIND[mcpTab]}
                         published={mcp?.enabled ?? false}
                         builtin={{ entries: caps.data, catalogFailed: caps.isError, policy: gw.data?.toolAccess, restriction: toolPolicyRestriction }}
-                        resourcePanels={<SshHostGrants policy={gw.data?.toolAccess} writable={canEditVault} desktop={!!engine.endpoint.token} tokens={tokens.data} />}
+                        resourcePanels={<SshHostGrants policy={gw.data?.toolAccess} writable={canEditVault && canUpdatePolicy} desktop={canManagePolicy} tokens={tokens.data} />}
                       />
                       <div className="hu-callout shell-system-note">
                         <ShieldCheck size={17} aria-hidden />

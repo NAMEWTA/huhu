@@ -64,7 +64,7 @@ test("冷启动到工作台可交互 ≤ 3 s；插件停用/启用 ≤ 300 ms；
         async ([e, cap, inp]) => {
           const r = await fetch(`${e.baseUrl}/api/v1/call`, {
             method: "POST",
-            headers: { authorization: `Bearer ${e.token}`, "content-type": "application/json" },
+            headers: { authorization: `Bearer ${e.host.token}`, "content-type": "application/json" },
             body: JSON.stringify({ capability: cap, input: inp, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
           });
           return r.json();
@@ -798,7 +798,7 @@ test("scale-vault（10,000 篇笔记 / 1,000 任务 / 1,000 档案）：打开�
         async ([e, cap, inp]) => {
           const r = await fetch(`${e.baseUrl}/api/v1/call`, {
             method: "POST",
-            headers: { authorization: `Bearer ${e.token}`, "content-type": "application/json" },
+            headers: { authorization: `Bearer ${e.host.token}`, "content-type": "application/json" },
             body: JSON.stringify({ capability: cap, input: inp, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
           });
           return r.json();

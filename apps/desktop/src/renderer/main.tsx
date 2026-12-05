@@ -1,6 +1,7 @@
 import { APPEARANCE_CHANGED, appearanceController, Button, EmptyState, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
-import { checkExitParticipants, runFlushers, LaunchPage, WindowTitleBar, type EngineEndpoint, type VaultHostState } from "@huhu/workbench";
+import { checkExitParticipants, runFlushers, LaunchPage, WindowTitleBar, type VaultHostState } from "@huhu/workbench";
 import { WorkbenchApp, type EngineState } from "@huhu/workbench-app";
+import type { DesktopWorkbenchEndpoint } from "@huhu/contracts";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { exitSaveMessage, isExitSaveReceipt, type PrepareExit, type ReleaseExit } from "../exit-ipc.js";
@@ -29,9 +30,9 @@ function subscribeWindowChromeColors() {
 }
 
 function DesktopApp() {
-  const [endpoint, setEndpointRaw] = useState<EngineEndpoint | null>(null);
+  const [endpoint, setEndpointRaw] = useState<DesktopWorkbenchEndpoint | null>(null);
   // 同一端点重复到达时保持引用不变，避免重建连接
-  const setEndpoint = (e: EngineEndpoint | null) => setEndpointRaw((cur) => (cur && e && cur.baseUrl === e.baseUrl && cur.token === e.token && cur.vaultId === e.vaultId ? cur : e));
+  const setEndpoint = (e: DesktopWorkbenchEndpoint | null) => setEndpointRaw((cur) => (cur && e && cur.baseUrl === e.baseUrl && cur.host.token === e.host.token && cur.vaultId === e.vaultId ? cur : e));
   const [state, setState] = useState<EngineState>("starting");
   const [version, setVersion] = useState<string | undefined>(undefined);
   useEffect(() => {

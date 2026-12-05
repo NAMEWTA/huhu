@@ -3,18 +3,19 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CapabilityOperationLookup, CapabilityResult, TaskDto } from "@huhu/contracts";
+import { WebBootstrapSchema, type AccessKeyCreateResult, type CapabilityOperationLookup, type CapabilityResult, type PublicHostStatus, type TaskDto } from "@huhu/contracts";
 import { OperationReceipts } from "@huhu/kernel";
 import { directoryInstance, OperationLog } from "@huhu/vault";
 import { expect, test } from "vitest";
 import { EngineClient, type EngineEndpoint } from "../../../packages/workbench/src/engine-client/client.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 
-type Entry = { endpoint: EngineEndpoint; headers: Record<string, string> };
+type Entry = { endpoint: Pick<EngineEndpoint, "baseUrl" | "vaultId">; headers: Record<string, string> };
+type WorkbenchEntry = Entry & { endpoint: EngineEndpoint };
 
-function desktop(engine: RunningEngine): Entry {
+function desktop(engine: RunningEngine): WorkbenchEntry {
   return {
-    endpoint: { baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id },
+    endpoint: { baseUrl: `http://127.0.0.1:${engine.port}`, host: { kind: "desktop", token: engine.rendererToken }, vaultId: engine.vault.id },
     headers: { authorization: `Bearer ${engine.rendererToken}` },
   };
 }
@@ -44,17 +45,19 @@ async function lookup(entry: Entry, identity: CapabilityOperationLookup): Promis
 
 const noReceipt = { ok: false, error: { code: "NOT_FOUND" } };
 
-async function invite(host: Entry): Promise<Entry> {
-  const addresses = committed(await call<{ addresses: { url: string }[] }>(host, "web.share.start", { mode: "local" })).addresses;
-  const [link] = committed(await call<{ links: string[] }>(host, "web.invitations.create", {})).links;
-  const origin = new URL(addresses[0]!.url).origin;
-  const inviteToken = new URLSearchParams(new URL(link!).hash.slice(1)).get("invite");
-  const joined = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${inviteToken}` } });
+async function browser(host: Entry): Promise<WorkbenchEntry> {
+  const status = committed(await call<PublicHostStatus>(host, "host.configure", { enabled: true, bind: "127.0.0.1", port: 0 }));
+  if (status.state !== "running") throw new Error("公开 Host 未启动");
+  const origin = `http://127.0.0.1:${status.port}`;
+  const key = committed(await call<AccessKeyCreateResult>(host, "access.keys.create", { name: "C12 测试", purpose: "web" }));
+  const joined = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${key.token}` } });
   expect(joined.status).toBe(204);
-  return { endpoint: { baseUrl: origin, vaultId: host.endpoint.vaultId }, headers: { origin, cookie: joined.headers.get("set-cookie")!.split(";")[0]! } };
+  const headers = { origin, cookie: joined.headers.get("set-cookie")!.split(";")[0]! };
+  const { vaultId, sessionId, generation, draftScopeId } = WebBootstrapSchema.parse(await (await fetch(`${origin}/api/v1/bootstrap`, { headers })).json());
+  return { endpoint: { baseUrl: origin, vaultId, host: { kind: "browser", sessionId, generation, draftScopeId } }, headers };
 }
 
-function clientWithoutReply(entry: Entry, intentKey?: string) {
+function clientWithoutReply(entry: WorkbenchEntry, intentKey?: string) {
   return new EngineClient(entry.endpoint, async (input, init) => {
     const headers = new Headers(init?.headers);
     for (const [key, value] of Object.entries(entry.headers)) headers.set(key, value);
@@ -75,10 +78,10 @@ test("C12base 桌面和 Web 按原路径、计划修订及派遣标识核实写�
     mkdirSync(vaultPath);
     mkdirSync(webAssetsDir);
     writeFileSync(path.join(webAssetsDir, "index.html"), "<!doctype html><title>Workbench fixture</title>");
-    seedPluginPreferences(vaultPath, { homecli: true });
+    seedPluginPreferences(vaultPath, { notes: true, tasks: true, automations: true, homecli: true });
     engine = await boot({ vaultPath, webAssetsDir, create: true, taskDispatchExecutor: null });
     const local = desktop(engine);
-    const web = await invite(local);
+    const web = await browser(local);
     const [space] = committed(await call<{ id: string }[]>(local, "homecli.workspaces.local.list", {}));
     const log = new OperationLog(engine.vault.files, path.join(engine.vault.stateDir, "operations"));
 
@@ -153,7 +156,7 @@ test("C12base HTTP 主体在重启后以原意图区分未受理、已提交和�
     const owner = committed(await call<{ id: string; token: string }>(local, "gateway.tokens.create", { name: "owner" }));
     const stranger = committed(await call<{ id: string; token: string }>(local, "gateway.tokens.create", { name: "stranger" }));
     const http = (host: RunningEngine, credential: { token: string }): Entry => ({
-      endpoint: { baseUrl: `http://127.0.0.1:${host.port}`, token: credential.token, vaultId: host.vault.id },
+      endpoint: { baseUrl: `http://127.0.0.1:${host.port}`, vaultId: host.vault.id },
       headers: { authorization: `Bearer ${credential.token}` },
     });
     const submitted = { capability, intentKey: randomUUID() };

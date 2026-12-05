@@ -49,11 +49,14 @@ export function registerDirtyDoc(doc: DirtyDoc): () => void {
   };
 }
 
+/** Take the in-memory editor snapshot synchronously, before a session unmounts. */
+export function checkpointBrowserDrafts(): void {
+  for (const item of dirtyDocs) item.checkpoint?.();
+}
+
 export function installBrowserDraftGuard(win: Window = window, doc: Document = document): () => void {
   const currentDocs = () => [...dirtyDocs].filter((item) => item.checkpoint);
-  const checkpoint = () => {
-    for (const item of currentDocs()) item.checkpoint?.();
-  };
+  const checkpoint = checkpointBrowserDrafts;
   const unload = (event: BeforeUnloadEvent) => {
     checkpoint();
     if (currentDocs().some((item) => item.isDirty())) {

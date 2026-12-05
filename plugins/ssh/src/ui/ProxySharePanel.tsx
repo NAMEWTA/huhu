@@ -1,4 +1,4 @@
-import { Button, PageHead } from "@huhu/ui";
+import { useTextCopy, Button, PageHead } from "@huhu/ui";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useState, type FormEvent } from "react";
 import { proxyShareText, type ProxyShareStatus } from "../shared/proxy-share.js";
@@ -41,16 +41,12 @@ export function ProxySharePanel({ hosts, connections, onBack }: { hosts: readonl
       setBusy(false);
     }
   }
+  const clipboard = useTextCopy(desktopHost()?.copyText);
+
   async function copy(text: string) {
-    try {
-      const desktop = desktopHost();
-      if (desktop) await desktop.copyText(text);
-      else await navigator.clipboard.writeText(text);
-      setMessage("已复制配置文本。");
-    } catch {
-      setMessage("无法复制配置。");
-    }
+    setMessage((await clipboard.copy(text)) === "copied" ? "已复制配置文本。" : "");
   }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     void change("start");
@@ -148,6 +144,7 @@ export function ProxySharePanel({ hosts, connections, onBack }: { hosts: readonl
           <Button onClick={() => void copy(examples.shellRestore)}>复制 Shell 还原命令</Button>
         </section>
       )}
+      {clipboard.dialog}
     </section>
   );
 }

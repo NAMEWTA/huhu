@@ -16,8 +16,25 @@ import {
   useNarrowNavigation,
   type CrossfadePane,
 } from "@huhu/ui";
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Compass, Folder, LayoutGrid, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
-import { Component, Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Compass, Folder, LayoutGrid, LogOut, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
+import {
+  Component,
+  Fragment,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ErrorInfo,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { ModuleIconsContext, SettingsPagesContext, type ContributionRegistry, type ModuleContribution } from "../contributions.js";
@@ -31,6 +48,8 @@ import { VaultSwitchDialog } from "./VaultSwitchDialog.js";
 import { registerModuleLeaveGuard, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type UiState } from "../state/ui-store.js";
 import { collectDirtyDocs } from "../state/flushers.js";
 import { checkExitParticipants, localExitRequest } from "../state/exit-participants.js";
+
+export const BrowserLogoutContext = createContext<(() => void) | undefined>(undefined);
 
 class ModuleBoundary extends Component<{ children: ReactNode; moduleId: string }, { error: Error | null }> {
   override state = { error: null as Error | null };
@@ -167,6 +186,7 @@ const ENGINE_TEXT = { ready: "引擎就绪", starting: "引擎启动中", stoppe
 
 /** 应用外壳（原型 App）：窗口栏 → 左侧图标栏 + 主区（标签条 → 面包屑栏 → 模块页面）。模块各自带自己的导航栏。 */
 export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine, statusSlot, statusBar, version, search, onOpenTour }: AppShellProps) {
+  const requestLogout = useContext(BrowserLogoutContext);
   const { modules, settingsPages, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const s = useStore(ui);
   const vaultId = useOptionalEngine()?.vaultId;
@@ -444,6 +464,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                 }
                 actions={
                   <>
+                    {requestLogout && <IconButton icon={LogOut} label="退出登录" onClick={requestLogout} />}
                     {search}
                     {version ? (
                       <span className="shell-window-titlebar-version">

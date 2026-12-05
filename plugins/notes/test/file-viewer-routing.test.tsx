@@ -64,7 +64,9 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const wrap = (node: ReactNode) => <EngineProvider endpoint={{ baseUrl: "http://viewer-routing.test", vaultId: vault }}>{node}</EngineProvider>;
+const wrap = (node: ReactNode) => (
+  <EngineProvider endpoint={{ baseUrl: "http://viewer-routing.test", vaultId: vault, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>{node}</EngineProvider>
+);
 const show = (node: ReactNode) => act(() => root.render(wrap(node)));
 const flush = () => act(() => delay(0));
 const reads = () => calls.filter((call) => call.capability === "vault.readBinary").map((call) => call.input.path);

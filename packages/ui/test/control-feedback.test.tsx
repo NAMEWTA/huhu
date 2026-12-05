@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { copyDeferredText, readClipboardText } from "../src/components/clipboard.js";
 import { CopyFeedbackButton } from "../src/components/feedback.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -14,6 +15,12 @@ let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close ??= function () {
+    this.removeAttribute("open");
+  };
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
@@ -31,6 +38,58 @@ function pendingWrite() {
   });
   return { result, finish };
 }
+
+test.each([
+  [undefined, "当前页面无法访问剪贴板"],
+  [
+    {
+      writeText: async () => {
+        throw new DOMException("denied", "NotAllowedError");
+      },
+    },
+    "剪贴板访问被拒绝",
+  ],
+] as const)("页面无法写入剪贴板时提供可选中文本（%s）", async (clipboard, description) => {
+  vi.stubGlobal("navigator", { clipboard });
+  await act(async () => root.render(<CopyFeedbackButton label="复制路径" value="Notes/联验.md" />));
+  await act(async () => host.querySelector("button")!.click());
+  const dialog = document.querySelector('[data-testid="manual-copy"]');
+  const text = dialog?.querySelector("textarea");
+  expect(dialog?.textContent).toContain(description);
+  expect(text?.readOnly).toBe(true);
+  expect(text?.value).toBe("Notes/联验.md");
+  expect(document.activeElement).toBe(text);
+  expect(text?.selectionStart).toBe(0);
+  expect(text?.selectionEnd).toBe(text?.value.length);
+  expect(host.querySelector(".lucide-check")).toBeNull();
+});
+
+test("浏览器缺少剪贴板时不读取秘密，原生复制等待写入完成", async () => {
+  vi.stubGlobal("navigator", {});
+  const read = vi.fn(async () => "合成密码");
+  await expect(copyDeferredText(read)).resolves.toBe("unavailable");
+  expect(read).not.toHaveBeenCalled();
+  await expect(readClipboardText()).resolves.toEqual({ status: "unavailable" });
+  vi.stubGlobal("navigator", {
+    clipboard: {
+      readText: async () => {
+        throw new DOMException("denied", "NotAllowedError");
+      },
+    },
+  });
+  await expect(readClipboardText()).resolves.toEqual({ status: "denied" });
+
+  const write = pendingWrite();
+  const native = vi.fn(() => write.result);
+  const settled = vi.fn();
+  const result = copyDeferredText(read, native).then(settled);
+  await Promise.resolve();
+  expect(native).toHaveBeenCalledWith("合成密码");
+  expect(settled).not.toHaveBeenCalled();
+  write.finish();
+  await result;
+  expect(settled).toHaveBeenCalledWith("copied");
+});
 
 test("等待真实结果，重复触发只执行一次，成功使用原槽并停留 1000ms", async () => {
   const write = pendingWrite();

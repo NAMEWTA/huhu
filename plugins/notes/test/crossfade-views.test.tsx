@@ -106,7 +106,9 @@ async function waitFor(assert: () => void) {
 }
 const wrap = (node: ReactNode) => (
   <MotionProvider preference={preference}>
-    <EngineProvider endpoint={{ baseUrl: "http://crossfade.test", vaultId: "crossfade-" + ++serial }}>{node}</EngineProvider>
+    <EngineProvider endpoint={{ baseUrl: "http://crossfade.test", vaultId: "crossfade-" + ++serial, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
+      {node}
+    </EngineProvider>
   </MotionProvider>
 );
 const click = (element: Element) => act(async () => (element as HTMLElement).click());

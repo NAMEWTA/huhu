@@ -13,6 +13,7 @@ export { MonthCalendar } from "./components/MonthCalendar.js";
 export { dismissChildOnEscape, HostDateField, invokerOverlayContainer, overlayContainer, requestDialogClose } from "./components/host-ui.js";
 export * from "./components/controls.js";
 export * from "./components/feedback.js";
+export * from "./components/clipboard.js";
 export * from "./components/motion.js";
 export * from "./components/CrossfadeSwitch.js";
 export * from "./components/SlideDrawer.js";

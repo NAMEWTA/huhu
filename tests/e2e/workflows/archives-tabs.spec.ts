@@ -15,7 +15,7 @@ async function caller(page: Page): Promise<Call> {
       async ([e, cap, inp]) => {
         const r = await fetch(`${e.baseUrl}/api/v1/call`, {
           method: "POST",
-          headers: { authorization: `Bearer ${e.token}`, "content-type": "application/json" },
+          headers: { authorization: `Bearer ${e.host.token}`, "content-type": "application/json" },
           body: JSON.stringify({ capability: cap, input: inp, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
         });
         return r.json();

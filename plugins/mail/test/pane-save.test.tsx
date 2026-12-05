@@ -15,7 +15,7 @@ import { MailModule } from "../src/ui/MailModule.js";
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
-const endpoint = { baseUrl: "http://mail-pane.test", vaultId: "mail-pane-test" };
+const endpoint = { baseUrl: "http://mail-pane.test", vaultId: "mail-pane-test", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } };
 const settingsKey = queryKey(endpoint.vaultId, "settings.get");
 const defaults = SettingsSchema.parse({});
 const ok = (data: unknown) => Response.json({ ok: true, data });
@@ -75,7 +75,10 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
   let draft: Draft | null = null;
   let cache: ReturnType<typeof useQueryClient> | undefined;
 
-  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (String(url).endsWith("/api/v1/capabilities?view=names")) {
+      return Response.json((options.desktop ? ["mail.accounts.save", "mail.ai.saveSettings"] : ["mail.drafts.beginAttachmentUpload"]).map((name) => ({ name })));
+    }
     const { capability, input } = JSON.parse(String(init.body)) as { capability: string; input: { patch: { mail: Partial<Settings["mail"]> }; draftId: string; draft: Draft } };
     switch (capability) {
       case "vault.info":
@@ -121,7 +124,7 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
   const render = (active: boolean) =>
     act(() =>
       root.render(
-        <EngineProvider endpoint={options.desktop ? { ...endpoint, token: "mail-test-token" } : endpoint}>
+        <EngineProvider endpoint={options.desktop ? { ...endpoint, host: { kind: "desktop", token: "mail-test-token" } } : endpoint}>
           <Workspace active={active} />
         </EngineProvider>,
       ),

@@ -358,7 +358,7 @@ export function NoteDocument(props: NoteDocumentProps) {
       ) : null}
       {diffOf !== null ? (
         <Dialog open wide title={n.diffTitle} onClose={() => setDiffOf(null)} testId="note-diff-dialog" actions={<Button onClick={() => setDiffOf(null)}>关闭</Button>}>
-          <ReviewDiff before={diffOf} after={session?.currentText() ?? ""} path={path} />
+          <ReviewDiff before={diffOf} after={session?.currentText() ?? ""} path={path} writeClipboard={host()?.copyText} />
         </Dialog>
       ) : null}
       {draft ? (

@@ -25,7 +25,10 @@ export async function localWebLink(page: Page) {
 export async function desktopCall<T>(page: Page, capability: string, input: unknown = {}): Promise<T> {
   const response = await page.evaluate(
     async ({ capability, input }) => {
-      const { baseUrl, token } = await (window as unknown as { huhuHost: { engine(): Promise<{ baseUrl: string; token: string }> } }).huhuHost.engine();
+      const {
+        baseUrl,
+        host: { token },
+      } = await (window as unknown as { huhuHost: { engine(): Promise<{ baseUrl: string; host: { kind: "desktop"; token: string } }> } }).huhuHost.engine();
       const res = await fetch(`${baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },

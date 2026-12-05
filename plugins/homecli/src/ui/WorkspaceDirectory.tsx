@@ -12,17 +12,7 @@ export function WorkspaceDirectory({ directory, scope }: { directory: string; sc
         <span className="homecli-directory-prefix">{prefix}</span>
         <span className="homecli-directory-tail">{tail}</span>
       </code>
-      <CopyFeedbackButton
-        key={JSON.stringify([scope, directory])}
-        className="homecli-directory-copy"
-        label="复制工作目录"
-        errorMessage="剪贴板写入失败，可重试"
-        onCopy={async () => {
-          const desktop = host();
-          if (desktop?.copyText) await desktop.copyText(directory);
-          else await navigator.clipboard.writeText(directory);
-        }}
-      />
+      <CopyFeedbackButton key={JSON.stringify([scope, directory])} className="homecli-directory-copy" label="复制工作目录" errorMessage="剪贴板写入失败，可重试" value={directory} writeText={host()?.copyText} />
     </div>
   );
 }

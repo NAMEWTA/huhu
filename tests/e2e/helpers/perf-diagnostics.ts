@@ -126,7 +126,7 @@ export function readTerminalFloodTail(page: Page, sessionId: string, tail: strin
       const endpoint = await window.huhuHost.engine();
       const response = await fetch(`${endpoint.baseUrl}/api/v1/call`, {
         method: "POST",
-        headers: { authorization: `Bearer ${endpoint.token}`, "content-type": "application/json" },
+        headers: { authorization: `Bearer ${endpoint.host.token}`, "content-type": "application/json" },
         body: JSON.stringify({ capability: "homecli.sessions.output", input: { id: sessionId, lines: 40 }, requestId: crypto.randomUUID() }),
         signal: AbortSignal.timeout(3_000),
       });

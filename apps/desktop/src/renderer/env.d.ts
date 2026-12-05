@@ -29,7 +29,7 @@ declare global {
       cliUninstall(): Promise<unknown>;
       notices(): Promise<string>;
       vault: import("@huhu/workbench").VaultHostApi;
-      engine(): Promise<{ baseUrl: string; token: string; vaultId: string }>;
+      engine(): Promise<import("@huhu/contracts").DesktopWorkbenchEndpoint>;
       engineState(): Promise<EngineState>;
       restartEngine(): Promise<void>;
       readExitSave(vaultPath: string): Promise<unknown>;

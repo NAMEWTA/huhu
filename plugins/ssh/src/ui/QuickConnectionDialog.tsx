@@ -1,5 +1,5 @@
 import { Badge, Button, Dialog, PageHead } from "@huhu/ui";
-import { randomUuidV4, useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
+import { terminalToken, randomUuidV4, useCapability, useEngine, useEngineEvents, useDiscoveredCapabilities } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { parseQuickEndpoint } from "../shared/quick-connection.js";
 import type { ConnectionStatus, HostKeyPrompt } from "../shared/trust.js";
@@ -12,6 +12,8 @@ export type QuickSession = { id: string; hostId: string; endpoint: string };
 
 export function QuickConnectionDialog({ initial, onClose, onStarted }: { initial: string; onClose(): void; onStarted(session: QuickSession): void }) {
   const engine = useEngine();
+  const capabilities = useDiscoveredCapabilities();
+  const allowed = !capabilities.isError && capabilities.data?.some(({ name }) => name === "ssh.quickConnections.start") === true;
   const form = useId();
   const hint = useId();
   const request = useRef<string>(undefined);
@@ -29,7 +31,7 @@ export function QuickConnectionDialog({ initial, onClose, onStarted }: { initial
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (request.current) return;
+    if (request.current || !allowed) return;
     const target = endpoint.trim();
     if (!parseQuickEndpoint(target)) {
       setError("请输入 user@host[:port] 格式的 SSH 目标。");
@@ -62,12 +64,13 @@ export function QuickConnectionDialog({ initial, onClose, onStarted }: { initial
       actions={
         <>
           <Button onClick={cancel}>取消</Button>
-          <Button type="submit" form={form} variant="primary" loading={busy}>
+          <Button type="submit" form={form} variant="primary" loading={busy} disabled={!allowed}>
             连接
           </Button>
         </>
       }
     >
+      {!allowed ? <p role="status">{capabilities.isPending ? "正在读取可用能力…" : capabilities.isError ? "无法读取当前连接的能力。" : "当前连接无权临时连接，请使用已授权的 SSH 主机。"}</p> : null}
       <form id={form} method="post" className="hu-stack" onSubmit={(event) => void submit(event)}>
         <label className="hu-field">
           SSH 目标
@@ -133,7 +136,7 @@ export function QuickConnectionView({ session, active, onEnd, onRetry, onReview 
       </PageHead>
       {shellId && !ended ? (
         <div className="ssh-quick-terminal">
-          <SshTerminal baseUrl={engine.endpoint.baseUrl} token={engine.endpoint.token} sessionId={shellId} ariaLabel="临时 SSH 终端" />
+          <SshTerminal baseUrl={engine.endpoint.baseUrl} token={terminalToken(engine.endpoint)} sessionId={shellId} ariaLabel="临时 SSH 终端" />
         </div>
       ) : (
         <div className="ssh-module-notice hu-stack">

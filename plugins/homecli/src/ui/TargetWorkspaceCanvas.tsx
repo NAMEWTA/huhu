@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { FolderOpen, Plus } from "lucide-react";
 import { Button, Dialog, EmptyState, Field, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
-import { CapabilityError, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
+import { terminalToken, CapabilityError, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
 import type { MachineTerminalView, TargetPaneTerminal } from "../shared/machines.js";
 import { leaves, movePane, replacePane, sessionPlacement, type ManagedLaunchReceipt, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
 import { emptyAgentSettings } from "../shared/index.js";
@@ -575,7 +575,7 @@ export function TargetWorkspaceCanvas({
           <ScopedTerminal
             workspace={{ id: spaceId, revision: spaceRevision }}
             baseUrl={engine.endpoint.baseUrl}
-            token={engine.endpoint.token}
+            token={terminalToken(engine.endpoint)}
             sessionId={parkPreview.id}
             paused={!parkedVerified}
             ariaLabel={parkPreview.label}

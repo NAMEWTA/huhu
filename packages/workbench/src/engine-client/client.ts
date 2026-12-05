@@ -1,12 +1,21 @@
-import type { CapabilityResult, HuhuEvent } from "@huhu/contracts";
+import type { CapabilityResult, HuhuEvent, WorkbenchEndpoint } from "@huhu/contracts";
 
-export interface EngineEndpoint {
-  baseUrl: string;
-  /** 桌面使用回环令牌，浏览器由同源会话 cookie 鉴权。 */
-  token?: string;
-  vaultId: string;
-  /** Scope for local drafts. This identifier does not authenticate requests. */
-  browserSessionId?: string;
+export type EngineEndpoint = WorkbenchEndpoint;
+
+export function terminalToken(endpoint: EngineEndpoint): string | undefined {
+  return endpoint.host.kind === "desktop" ? endpoint.host.token : undefined;
+}
+
+const browserSessionControllers = new WeakMap<EngineEndpoint, AbortController>();
+
+export function browserSessionLifetime(endpoint: EngineEndpoint): AbortController | undefined {
+  if (endpoint.host.kind !== "browser") return undefined;
+  let lifetime = browserSessionControllers.get(endpoint);
+  if (!lifetime) {
+    lifetime = new AbortController();
+    browserSessionControllers.set(endpoint, lifetime);
+  }
+  return lifetime;
 }
 
 function bytesToHex(bytes: Uint8Array): string {
@@ -66,27 +75,44 @@ export class EngineClient {
     return this.endpoint.vaultId;
   }
 
-  async capabilities(signal: AbortSignal, view?: "names"): Promise<{ name: string }[]> {
+  private signalFor(signal?: AbortSignal): AbortSignal | undefined {
+    const lifetime = browserSessionLifetime(this.endpoint);
+    if (lifetime?.signal.aborted) throw new CapabilityError("UNAUTHENTICATED", "浏览器会话已失效");
+    return lifetime && signal ? AbortSignal.any([lifetime.signal, signal]) : (lifetime?.signal ?? signal);
+  }
+
+  private rejectExpired(response: Response) {
+    if (response.status !== 401) return;
+    browserSessionLifetime(this.endpoint)?.abort();
+    throw new CapabilityError("UNAUTHENTICATED", this.endpoint.host.kind === "desktop" ? "引擎令牌失效" : "浏览器会话已失效");
+  }
+
+  async capabilities(signal: AbortSignal): Promise<{ name: string }[]> {
     const headers = new Headers();
-    if (this.endpoint.token) headers.set("authorization", `Bearer ${this.endpoint.token}`);
-    const search = view ? `?${new URLSearchParams({ view })}` : "";
-    const response = await this.fetchImpl(`${this.endpoint.baseUrl}/api/v1/capabilities${search}`, { headers, signal });
+    if (this.endpoint.host.kind === "desktop") headers.set("authorization", `Bearer ${this.endpoint.host.token}`);
+    const response = await this.fetchImpl(`${this.endpoint.baseUrl}/api/v1/capabilities?view=names`, { headers, signal: this.signalFor(signal)! });
+    this.rejectExpired(response);
     if (!response.ok) throw new Error("无法读取当前会话的能力目录");
-    return (await response.json()) as { name: string }[];
+    const result: unknown = await response.json();
+    if (!Array.isArray(result) || !result.every((entry): entry is { name: string } => typeof entry === "object" && entry !== null && "name" in entry && typeof entry.name === "string" && entry.name.length > 0)) {
+      throw new Error("引擎返回了无效的能力目录");
+    }
+    return result.map(({ name }) => ({ name }));
   }
 
   async call<T>(capability: string, input: unknown = {}, opts: CallOptions = {}): Promise<T> {
+    const signal = this.signalFor(opts.signal);
     const idempotencyKey = opts.idempotencyKey ?? (opts.write ? createRequestId() : undefined);
     const body = { capability, input, requestId: createRequestId(), idempotencyKey, intentKey: opts.intentKey };
     const headers = new Headers({ "content-type": "application/json" });
-    if (this.endpoint.token) headers.set("authorization", `Bearer ${this.endpoint.token}`);
+    if (this.endpoint.host.kind === "desktop") headers.set("authorization", `Bearer ${this.endpoint.host.token}`);
     const res = await this.fetchImpl(`${this.endpoint.baseUrl}/api/v1/call`, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
-      ...(opts.signal ? { signal: opts.signal } : {}),
+      ...(signal ? { signal } : {}),
     });
-    if (res.status === 401) throw new CapabilityError("UNAUTHENTICATED", this.endpoint.token ? "引擎令牌失效" : "浏览器会话已失效");
+    this.rejectExpired(res);
     let json: CapabilityResult<T>;
     try {
       json = (await res.json()) as CapabilityResult<T>;
@@ -136,7 +162,7 @@ export class EventStream {
     const url = new URL(this.endpoint.baseUrl.replace(/^http/, "ws") + "/ws/events");
     if (this.lastSeq !== null) url.searchParams.set("lastSeq", String(this.lastSeq));
     if (this.epoch !== null) url.searchParams.set("epoch", this.epoch);
-    const ws = new WS(url.toString(), this.endpoint.token ? [`bearer.${this.endpoint.token}`] : undefined);
+    const ws = new WS(url.toString(), this.endpoint.host.kind === "desktop" ? [`bearer.${this.endpoint.host.token}`] : undefined);
     this.ws = ws;
     ws.onopen = () => {
       this.attempt = 0;

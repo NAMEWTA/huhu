@@ -1,6 +1,6 @@
 import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView, TaskDto, TaskMcpTool } from "@huhu/contracts";
 import { Button, DataTable, Dialog } from "@huhu/ui";
-import { CapabilityError, useCapability, useEngine } from "@huhu/workbench";
+import { useHasCapability, CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useId, useState } from "react";
 
 const keyOf = ({ sourceId, upstreamIdentity, sourceRevision }: TaskMcpTool) => JSON.stringify([sourceId, upstreamIdentity, sourceRevision]);
@@ -15,7 +15,8 @@ export function TaskMcpAuthorization({ task, close, refresh }: { task: TaskDto; 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const formId = useId();
-  const writable = !task.readOnly && !!engine.endpoint.token;
+  const canAuthorize = useHasCapability("tasks.mcp.authorize");
+  const writable = !task.readOnly && canAuthorize;
   const eligible = task.execution?.provider === "codex" && (task.execution.target?.mode ?? "new") === "new";
   const choices = new Map<string, { tool: TaskMcpTool; name: string; source: string; available: boolean }>();
   for (const capability of caps.data ?? []) {

@@ -15,7 +15,8 @@ import {
   type ReferenceCandidate,
   type RichEditorPort,
 } from "@huhu/editor/rich";
-import { useCapability, useEngine, useEngineEvents, requestOpenPath, useReferenceIndex } from "@huhu/workbench";
+import { useTextCopy } from "@huhu/ui";
+import { host, useCapability, useEngine, useEngineEvents, requestOpenPath, useReferenceIndex } from "@huhu/workbench";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { extensionOf, hasProtectedSegment, MAX_ATTACH_BYTES } from "../../shared/attachments.js";
 import { attachFile } from "../attach.js";
@@ -174,6 +175,8 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
       downloadScope.current = null;
     };
   }, [engine, props.path]);
+  const clipboard = useTextCopy(host()?.copyText);
+  const copyPath = clipboard.copy;
   const assetActions = useMemo<EditorAssetActions>(
     () => ({
       resolve: (path, kind) => {
@@ -184,12 +187,9 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
       },
       open: (path) => onOpen.current(path),
       reveal: requestFileTreeReveal,
-      copy: (path) => {
-        const host = (window as Window & { huhuHost?: { copyText?(value: string): Promise<void> } }).huhuHost;
-        void (host?.copyText ? host.copyText(path) : navigator.clipboard.writeText(path));
-      },
+      copy: (path) => void copyPath(path),
     }),
-    [],
+    [copyPath],
   );
   const documentHost = useMemo(() => {
     const readAsset = async (path: string, requestSignal?: AbortSignal) => {
@@ -226,7 +226,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
     };
     return {
       readAsset,
-      ...(engine.endpoint.browserSessionId
+      ...(engine.endpoint.host.kind === "browser"
         ? {
             inlineImages: {
               documentPath: props.path,
@@ -301,6 +301,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
         {...(props.fontSize ? { fontSize: props.fontSize } : {})}
         {...(props.contentWidth !== undefined ? { contentWidth: props.contentWidth } : {})}
       />
+      {clipboard.dialog}
     </OkRoot>
   );
 }

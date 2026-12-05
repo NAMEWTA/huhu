@@ -1,5 +1,5 @@
 import { Button, Dialog, PageHead } from "@huhu/ui";
-import { useEngine } from "@huhu/workbench";
+import { terminalToken, useEngine } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { MonitorTool, MonitorToolResult } from "../shared/monitoring.js";
 import { SshTerminal } from "./SshTerminal.js";
@@ -182,7 +182,7 @@ export function MonitorTools({ hostId, shellId, name, onClose }: { hostId: strin
           }}
         >
           <div className="ssh-console-panel" style={{ height: "48vh" }}>
-            <SshTerminal key={container.id} baseUrl={engine.endpoint.baseUrl} token={engine.endpoint.token} sessionId={container.id} ariaLabel="Docker 容器终端" />
+            <SshTerminal key={container.id} baseUrl={engine.endpoint.baseUrl} token={terminalToken(engine.endpoint)} sessionId={container.id} ariaLabel="Docker 容器终端" />
           </div>
         </Dialog>
       )}

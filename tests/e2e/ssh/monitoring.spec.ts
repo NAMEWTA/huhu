@@ -12,7 +12,10 @@ import { browserBinary, localWebLink, sshTool } from "./workbench.js";
 async function call<T>(page: Page, capability: string, input: unknown) {
   const result = await page.evaluate(
     async ({ capability, input }) => {
-      const { baseUrl, token } = await window.huhuHost.engine();
+      const {
+        baseUrl,
+        host: { token },
+      } = await window.huhuHost.engine();
       const response = await fetch(`${baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },

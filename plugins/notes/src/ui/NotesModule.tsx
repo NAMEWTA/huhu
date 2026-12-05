@@ -1,5 +1,5 @@
-import { SystemDeleteDialog } from "@huhu/workbench";
-import { Button, Dialog, EmptyState, stripTabId } from "@huhu/ui";
+import { useHasCapability, SystemDeleteDialog } from "@huhu/workbench";
+import { useTextCopy, Button, Dialog, EmptyState, stripTabId } from "@huhu/ui";
 import type { EventPayload, KnowledgeCapabilityOutput, KnowledgeRef, Settings, VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { host, onOpenRequest, takeAutomationSource, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
@@ -45,7 +45,6 @@ export type DialogState =
   | { kind: "move"; note: NoteRef }
   | { kind: "delete"; paths: string[] }
   | { kind: "version"; note: NoteRef }
-  | { kind: "copyPath"; path: string }
   | { kind: "daily"; date: string }
   | null;
 
@@ -77,7 +76,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const [knowledgeView, setKnowledgeView] = useState<"files" | "wiki" | "memory">("files");
   const [wikiPage, setWikiPage] = useState<string | null>(null);
   const [wikiProject, setWikiProject] = useState("");
-  const writable = !engine.endpoint.browserSessionId;
+  const writable = useHasCapability("knowledge.sources.configure");
   const memoryBadges = useCapability<KnowledgeCapabilityOutput<"knowledge.search">>("knowledge.search", { view: "memory", query: "*" });
   const wikiBadges = useCapability<WikiPages>("wiki.pages", wikiProject.trim() ? { scope: { projectId: wikiProject.trim() } } : {});
   const pendingMemories = memoryBadges.error ? 0 : (memoryBadges.data?.hits.filter(({ trust }) => trust.status === "candidate").length ?? 0);
@@ -376,15 +375,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
     if (pendingArchive.current?.key === key) pendingArchive.current = null;
     dispatch({ type: "close", key });
   };
-  async function copyTabPath(path: string) {
-    const desktop = host();
-    try {
-      await (desktop ? desktop.copyText(path) : navigator.clipboard.writeText(path));
-    } catch (error) {
-      if (desktop) setError(String(error));
-      else setDialog({ kind: "copyPath", path });
-    }
-  }
+  const clipboard = useTextCopy(host()?.copyText);
   useEffect(() => {
     if (!reveal || !notesRoot.current) return;
     const root = notesRoot.current;
@@ -719,10 +710,10 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             {rememberError}
           </p>
         )}
-        {!engine.endpoint.browserSessionId && <KnowledgeRestoreNotice writable={vault.data?.readOnly === false} />}
+        {writable && <KnowledgeRestoreNotice writable={vault.data?.readOnly === false} />}
         {knowledgeView === "wiki" && (
           <KnowledgeWiki
-            writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false}
+            writable={writable && vault.data?.readOnly === false}
             selectedFile={selected}
             pageId={wikiPage}
             select={setWikiPage}
@@ -736,7 +727,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
           <KnowledgeMemoryPanel
             key={memoryPanelVersion}
             sourceAction={manageKnowledgeSource}
-            writable={!engine.endpoint.browserSessionId && vault.data?.readOnly === false}
+            writable={writable && vault.data?.readOnly === false}
             pendingCount={pendingMemories}
             selection={memoryRef}
             searchRequest={searchRequest?.vaultId === vaultId ? searchRequest : undefined}
@@ -753,7 +744,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             activeKey={shell.tabs.activeKey}
             onFocus={focusTab}
             onCloseMany={(keys) => keys.forEach(closeTab)}
-            onCopyPath={(path) => void copyTabPath(path)}
+            onCopyPath={(path) => void clipboard.copy(path)}
             onRevealPath={(path) => {
               setSection("all");
               setQuery("");
@@ -1046,11 +1037,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
           confirmTestId="notes-delete-confirm"
         />
       ) : null}
-      {dialog?.kind === "copyPath" ? (
-        <Dialog open title="复制路径" description="已选中路径，可以使用浏览器的复制命令。" onClose={() => setDialog(null)}>
-          <input aria-label="文件路径" value={dialog.path} readOnly onFocus={(event) => event.currentTarget.select()} />
-        </Dialog>
-      ) : null}
+      {clipboard.dialog}
     </div>
   );
 }

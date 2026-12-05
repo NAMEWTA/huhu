@@ -40,7 +40,11 @@ const fake = vi.hoisted(() => ({
 
 vi.mock("@huhu/workbench", async (original) => {
   const actual = await original<typeof import("@huhu/workbench")>();
-  const engine = { vaultId: "fixture", endpoint: { baseUrl: "http://127.0.0.1" }, call: fake.call };
+  const engine = {
+    vaultId: "fixture",
+    endpoint: { baseUrl: "http://127.0.0.1", vaultId: "fixture", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } },
+    call: fake.call,
+  };
   return {
     ...actual,
     host: () => (fake.desktop ? {} : undefined),
@@ -1143,7 +1147,7 @@ test("临时附着断线后保留原终端画面，重新连接等待新的控�
       <LiveWorkspaceTerminal
         selection={{ agent, owner: space, connection: "same", sessionId: "session", request: "focus", coreId: "core" }}
         visible
-        endpoint={{ baseUrl: "http://127.0.0.1", vaultId: "fixture" }}
+        endpoint={{ baseUrl: "http://127.0.0.1", vaultId: "fixture", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}
         ended={false}
         offline={offline}
         onClose={() => undefined}

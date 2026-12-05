@@ -45,14 +45,14 @@ async function fixture() {
   vi.stubEnv("GIT_CONFIG_GLOBAL", privateGitConfig);
   git(vaultPath, "init", "--quiet", "--initial-branch=main");
   for (const name of ["a.git", "b.git"]) git(remoteRoot, "init", "--bare", "--quiet", "--initial-branch=main", name);
-  seedPluginPreferences(vaultPath, { versioning: true });
+  seedPluginPreferences(vaultPath, { versioning: true, safe: true });
   const engine = await boot({ vaultPath, desktopUserData: profile, moduleCredentialProtection: new TestProtection(profile), create: true });
   const client = clientFor(engine);
   return { root, vaultPath, profile, remoteRoot, engine, client, privateGitConfig };
 }
 
 function clientFor(engine: RunningEngine) {
-  const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
+  const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, host: { kind: "desktop" as const, token: engine.rendererToken }, vaultId: engine.vault.id });
   engines.push({ engine, client });
   return client;
 }
@@ -452,7 +452,7 @@ engineTest(
     await choose(first);
     const input = { remote: first, expectedRevision: null, credential: { action: "replace", username: user, token } };
     const saved = await live.client.call<Auth>("sync.auth.configure", input);
-    const cli = new EngineClient({ ...live.client.endpoint, token: live.engine.cliToken });
+    const cli = new EngineClient({ ...live.client.endpoint, host: { kind: "desktop", token: live.engine.cliToken } });
     expect(await capture(cli.call("sync.auth.configure", input))).toBe("CAPABILITY_NOT_EXPOSED");
     const web = await live.engine.dispatcher.call("web:fixture", { capability: "sync.auth.configure", input, requestId: randomUUID() });
     expect(web).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });

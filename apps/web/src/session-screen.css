@@ -1,0 +1,36 @@
+@layer shell {
+  .web-access {
+    display: grid;
+    min-block-size: 100dvh;
+    align-content: start;
+    justify-items: center;
+    padding: clamp(24px, 10vh, 82px) 12px 24px;
+    background: var(--bg);
+  }
+  .web-access-card {
+    box-sizing: border-box;
+    inline-size: min(100%, 420px);
+    padding: clamp(14px, 4vw, 26px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+  }
+  [data-mode="dark"] .web-access-card img { filter: invert(1); }
+  .web-access-card h1 {
+    margin-block: 0.75rem 0.25rem;
+  }
+  .web-access-card p {
+    color: var(--muted);
+  }
+  .web-access-card form,
+  .web-draft-policy {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .web-access-card form {
+    margin-block: 1rem;
+  }
+  .web-access-card input {
+    inline-size: 100%;
+  }
+}

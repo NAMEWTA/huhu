@@ -1,5 +1,5 @@
 import type { CapabilityCatalogEntry, GatewayMcpStatus, ToolAccessSnapshot } from "@huhu/contracts";
-import { Badge, Button, SearchBox, Segmented } from "@huhu/ui";
+import { useTextCopy, Badge, Button, SearchBox, Segmented } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
 import { useState } from "react";
 
@@ -65,7 +65,8 @@ export function SshSharedTools() {
   const gateway = useCapability<Gateway>("gateway.get", {});
   const catalog = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
   const audit = useCapability<Activity[]>("gateway.audit.list", {});
-  const [notice, setNotice] = useState<"copied" | "failed">();
+  const [copied, setCopied] = useState(false);
+  const clipboard = useTextCopy(bridge?.copyText);
   const [filter, setFilter] = useState("");
   const [tab, setTab] = useState<SharedTab>("catalog");
 
@@ -87,13 +88,7 @@ export function SshSharedTools() {
   const http = mcp.url ? JSON.stringify({ mcpServers: { huhu: { url: mcp.url, headers: { Authorization: "Bearer <在能力网关创建的令牌>" } } } }, null, 2) : null;
 
   async function copy(text: string) {
-    try {
-      if (bridge) await bridge.copyText(text);
-      else await navigator.clipboard.writeText(text);
-      setNotice("copied");
-    } catch {
-      setNotice("failed");
-    }
+    setCopied((await clipboard.copy(text)) === "copied");
   }
 
   return (
@@ -155,8 +150,7 @@ export function SshSharedTools() {
               复制 HTTP 示例
             </Button>
           </div>
-          {notice === "copied" && <p role="status">已复制配置示例。</p>}
-          {notice === "failed" && <p role="alert">无法复制配置示例。</p>}
+          {copied && <p role="status">已复制配置示例。</p>}
         </section>
       )}
       {tab === "gateway" && (
@@ -181,6 +175,7 @@ export function SshSharedTools() {
           )}
         </section>
       )}
+      {clipboard.dialog}
     </section>
   );
 }

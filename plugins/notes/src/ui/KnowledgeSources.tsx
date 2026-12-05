@@ -1,6 +1,6 @@
 import { KnowledgePurpose, type KnowledgeCapabilityOutput, type KnowledgeSource } from "@huhu/contracts";
 import { Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, FormDialog, Select, type BadgeTone, type DataTableColumn } from "@huhu/ui";
-import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { useHasCapability, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Database, Plus, RefreshCw } from "lucide-react";
 import { useId, useState } from "react";
 import type { WikiPages } from "../shared/wiki.js";
@@ -42,7 +42,8 @@ type SessionSource = Source & { locator: Extract<Source["locator"], { kind: "ses
 
 export function KnowledgeSources({ writable, path }: { writable: boolean; path?: string | undefined }) {
   const api = useEngine();
-  const canWrite = writable && !api.endpoint.browserSessionId;
+  const canConfigure = useHasCapability("knowledge.sources.configure");
+  const canWrite = writable && canConfigure;
   const cache = useQueryClient();
   const [cursor, setCursor] = useState<string>();
   const [selected, setSelected] = useState<string>();

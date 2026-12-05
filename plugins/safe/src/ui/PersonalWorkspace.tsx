@@ -1,5 +1,5 @@
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
+import { copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
 import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient } from "@huhu/workbench";
 import { ChevronRight, Eye, EyeOff, KeyRound, Plus } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
@@ -655,11 +655,6 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
     const sessionSignal = getSessionSignal();
     if (!sessionSignal || sessionSignal.aborted) return false;
     const desktop = action === "copy" ? host() : undefined;
-    const clipboard = action === "copy" && !desktop ? navigator.clipboard : undefined;
-    if (action === "copy" && !desktop && typeof clipboard?.writeText !== "function") {
-      setFeedback("");
-      throw new DOMException("Clipboard unavailable", "NotSupportedError");
-    }
     const controller = new AbortController();
     const signal = AbortSignal.any([sessionSignal, controller.signal]);
     active.current = controller;
@@ -677,19 +672,8 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
         setPassword(value);
         return;
       }
-      if (desktop) {
-        const value = await readPassword();
-        signal.throwIfAborted();
-        await desktop.copyText(value, { clearAfterMs: 30_000 });
-      } else if (clipboard && typeof clipboard.write === "function" && typeof ClipboardItem === "function") {
-        // Some browsers require the write to start within the click, before the Engine replies.
-        const data = readPassword().then((value) => new Blob([value], { type: "text/plain" }));
-        await Promise.all([data, clipboard.write([new ClipboardItem({ "text/plain": data })])]);
-      } else {
-        const value = await readPassword();
-        signal.throwIfAborted();
-        await clipboard!.writeText(value);
-      }
+      const result = await copyDeferredText(readPassword, desktop?.copyText ? (value) => desktop.copyText(value, { clearAfterMs: 30_000 }) : undefined);
+      if (result !== "copied") throw new DOMException("Clipboard write failed", result === "unavailable" ? "NotSupportedError" : "NotAllowedError");
       return !signal.aborted;
     } catch (cause) {
       if (signal.aborted) return false;

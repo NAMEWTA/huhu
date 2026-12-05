@@ -22,7 +22,7 @@ test("事件流重连无需收到重放事件，即可用原查询身份重读�
       this.onclose?.();
     }
   }
-  const endpoint = { baseUrl: "http://127.0.0.1:1", token: "t", vaultId: "vault-a" };
+  const endpoint = { baseUrl: "http://127.0.0.1:1", host: { kind: "desktop" as const, token: "t" }, vaultId: "vault-a" };
   const task = "task-a";
   const receipt = { taskId: task, dispatchId: "dispatch-a" };
   const requests = vi.fn(async (_url: string, options: RequestInit) => {

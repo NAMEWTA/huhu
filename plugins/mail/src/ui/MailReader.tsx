@@ -1,4 +1,4 @@
-import { Banner, Button, Dialog } from "@huhu/ui";
+import { CopyFeedbackButton, useTextCopy, Banner, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, host, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ReplySeed } from "../engine/prepare-reply.js";
@@ -72,7 +72,8 @@ export function MailReader({
   const [marking, setMarking] = useState(false);
   const [markError, setMarkError] = useState(false);
   const [linkFeedback, setLinkFeedback] = useState("");
-  const [copyFeedback, setCopyFeedback] = useState("");
+  const clipboard = useTextCopy(host()?.copyText);
+  const copyLink = clipboard.copy;
   const [images, setImages] = useState<{ digest: string; sources: ReadonlyMap<string, string>; failed: number }>();
   const [imageFeedback, setImageFeedback] = useState("");
   const [loadingImages, setLoadingImages] = useState(false);
@@ -228,52 +229,43 @@ export function MailReader({
     }
   }
 
-  const link = useCallback((href: string, children: ReactNode) => {
-    const desktop = host();
-    if (!desktop)
+  const link = useCallback(
+    (href: string, children: ReactNode) => {
+      const desktop = host();
+      if (!desktop?.openExternal)
+        return (
+          <a href={href} target="_blank" rel="noopener noreferrer">
+            {children}
+          </a>
+        );
       return (
-        <a href={href} target="_blank" rel="noopener noreferrer">
+        <button
+          type="button"
+          className="hu-mail-copy-link"
+          title={href}
+          onClick={() =>
+            void (async () => {
+              try {
+                if (desktop.openExternal && (await desktop.openExternal(href))) return;
+                if ((await copyLink(href)) === "copied") setLinkFeedback("已复制链接。");
+              } catch {
+                setLinkFeedback(href);
+              }
+            })()
+          }
+        >
           {children}
-        </a>
+        </button>
       );
-    return (
-      <button
-        type="button"
-        className="hu-mail-copy-link"
-        title={href}
-        onClick={() =>
-          void (async () => {
-            try {
-              if (desktop.openExternal && (await desktop.openExternal(href))) return;
-              await desktop.copyText(href);
-              setLinkFeedback("已复制链接。");
-            } catch {
-              setLinkFeedback(href);
-            }
-          })()
-        }
-      >
-        {children}
-      </button>
-    );
-  }, []);
+    },
+    [copyLink],
+  );
   const displayedImages = !stale && readResult !== "needs-refresh" && images?.digest === currentDigest ? images : undefined;
   const prepared = useMemo(() => (body?.untrustedHtml ? prepareMailHtml(body.untrustedHtml, link, displayedImages?.sources) : null), [body?.untrustedHtml, displayedImages, link]);
   const state = readResult ?? message.readState;
   const changed = stale || state === "needs-refresh";
   const currentText = body?.text ?? prepared?.text ?? "";
   const canCompose = !!body && !changed && !readOnly;
-
-  async function copyBody() {
-    try {
-      const desktop = host();
-      if (desktop?.copyText) await desktop.copyText(currentText);
-      else await navigator.clipboard.writeText(currentText);
-      setCopyFeedback("已复制邮件内容。");
-    } catch {
-      setCopyFeedback("无法复制邮件内容。");
-    }
-  }
 
   async function showRemoteImages() {
     if (!currentDigest || changed || imageRequest.current) return;
@@ -389,18 +381,14 @@ export function MailReader({
         >
           {showSource ? "收起原文" : "查看原文"}
         </Button>
-        {currentText && (host()?.copyText || navigator.clipboard) && (
-          <Button type="button" onClick={() => void copyBody()}>
-            复制邮件内容
-          </Button>
-        )}
+        {currentText ? <CopyFeedbackButton label="复制邮件内容" text="复制邮件内容" value={currentText} writeText={host()?.copyText} successMessage="已复制邮件内容。" /> : null}
         {prepared && (
           <Button aria-pressed={plain} onClick={() => setPlain(!plain)}>
             {plain ? "HTML 显示" : "纯文本显示"}
           </Button>
         )}
       </div>
-      {copyFeedback && <p role="status">{copyFeedback}</p>}
+      {clipboard.dialog}
       {showSource && sourceError && (
         <Banner tone="danger" action={<Button onClick={() => void viewSource()}>重试读取原文</Button>}>
           无法读取邮件原文。

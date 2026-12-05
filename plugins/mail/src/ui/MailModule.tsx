@@ -1,6 +1,7 @@
 import type { Settings } from "@huhu/contracts";
 import { Banner, Button, CopyFeedbackButton, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, useCrossfadePaneActive, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
 import {
+  useHasCapability,
   CapabilityError,
   host,
   onOpenMailDeliveryRequest,
@@ -217,7 +218,8 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const operation = deliveries.data?.operations.find((row) => row.operationId === operationId) ?? deliveries.data?.operations[0];
   const activeOperationId = operationId ?? operation?.operationId;
   const readOnly = access.data?.readOnly !== false;
-  const desktop = !!engine.endpoint.token;
+  const accountSetup = useHasCapability("mail.accounts.save");
+  const aiSettings = useHasCapability("mail.ai.saveSettings");
   const scheduledSync = new Map(syncSettings.data?.accounts.map((state) => [state.accountId, state]));
   const isSyncing = (id: string) => rowSync.get(id)?.busy || scheduledSync.get(id)?.phase === "refreshing";
   const canRefreshAll = !readOnly && rows.some((row) => canRefreshAccount(row) && !isSyncing(row.accountId));
@@ -488,7 +490,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
     changed("投递请求已受理，请查看逐收件人结果。", "info");
   }
 
-  const accountSetupAvailable = desktop && !readOnly && accounts.data?.available;
+  const accountSetupAvailable = accountSetup && !readOnly && accounts.data?.available;
   const accountNames = useMemo(() => new Map(rows.map((row) => [row.accountId, accountTitle(row)])), [rows]);
   const libraryQuery = library === "drafts" ? drafts : deliveries;
   const libraryError = library && error;
@@ -591,7 +593,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
         >
           <div className="hu-mail-settings">
             <MailSyncSettings readOnly={readOnly} accountNames={accountNames} settings={syncSettings} onNavigate={onNavigate} {...(settingsFromPlan && { openInitially: true, summaryRef: syncSummary })} />
-            <MailAiSettings key={engine.endpoint.baseUrl} readOnly={readOnly} desktop={desktop} />
+            <MailAiSettings key={engine.endpoint.baseUrl} readOnly={readOnly} desktop={aiSettings} />
             <MailCacheSettings readOnly={readOnly} />
             <MailSubsetSettings readOnly={readOnly} canRestore={accounts.data?.available === true} accounts={accountNames} />
           </div>
@@ -743,7 +745,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
                 icon={Mail}
                 variant="page"
                 title="还没有邮箱账户"
-                hint={!desktop ? "请在桌面端添加邮箱。" : readOnly ? "此 Vault 为只读。" : accounts.data?.available ? "添加账户后，在这里查看已接入的邮箱。" : "此主机的本机邮箱凭据存储不可用。"}
+                hint={!accountSetup ? "请在桌面端添加邮箱。" : readOnly ? "此 Vault 为只读。" : accounts.data?.available ? "添加账户后，在这里查看已接入的邮箱。" : "此主机的本机邮箱凭据存储不可用。"}
               />
             </div>
             {pendingRemovals}
@@ -1352,12 +1354,6 @@ function ConversationTimeline({
     return () => observer.disconnect();
   }, [page.isSuccess]);
 
-  async function copy(address: string) {
-    const desktop = host();
-    if (desktop?.copyText) await desktop.copyText(address);
-    else await navigator.clipboard.writeText(address);
-  }
-
   function movePage(next: number, trigger: HTMLButtonElement) {
     onOpen(null, trigger);
     setOffset(next);
@@ -1370,10 +1366,10 @@ function ConversationTimeline({
         <h3 tabIndex={-1} ref={heading}>
           往来 · {conversation.count} 封邮件
         </h3>
-        {(host()?.copyText || navigator.clipboard) && (
+        {conversation.participants.length > 0 && (
           <div className="hu-mail-row" aria-label="公开参与者" role="group" data-control-toolbar="">
             {conversation.participants.map((address) => (
-              <CopyFeedbackButton key={address} text={address} label={`复制 ${address}`} onCopy={() => copy(address)} successMessage="已复制地址。" errorMessage="无法复制地址。" />
+              <CopyFeedbackButton key={address} text={address} label={`复制 ${address}`} value={address} writeText={host()?.copyText} successMessage="已复制地址。" errorMessage="无法复制地址。" />
             ))}
           </div>
         )}

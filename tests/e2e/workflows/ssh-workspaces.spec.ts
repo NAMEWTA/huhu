@@ -28,7 +28,7 @@ async function sshCall<T>(page: Page, capability: string, input: unknown = {}): 
     async ({ engine, capability, input }) => {
       const response = await fetch(`${engine.baseUrl}/api/v1/call`, {
         method: "POST",
-        headers: { authorization: `Bearer ${engine.token}`, "content-type": "application/json" },
+        headers: { authorization: `Bearer ${engine.host.token}`, "content-type": "application/json" },
         body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
       });
       return response.json();

@@ -131,7 +131,8 @@ export function PlanDirectory({
   const detail = useCapability<PlanSummary | null>("automations.plans.read", { planId: selected }, { enabled: active && selected !== null });
   const selectedPlan = detail.data?.intent === "deleted" ? null : detail.data;
   const empty = useCapability<Page>("automations.plans.list", { limit: 1 }, { enabled: active && Boolean(filter.plugin || filter.action || filter.state || filter.query) });
-  const capabilities = discovered.data?.map(({ name }) => name);
+  const capabilities = discovered.isError ? undefined : discovered.data?.map(({ name }) => name);
+  const canReadSshPanel = capabilities?.includes("ssh.monitor.panels.list") && capabilities.includes("ssh.monitor.panels.run");
   const writable = vault.data?.readOnly === false;
   const canCreate = writable && Boolean(capabilities?.includes("automations.create"));
   const canObserve = writable && Boolean(capabilities?.includes("automations.plans.createObservation"));
@@ -280,7 +281,7 @@ export function PlanDirectory({
       onNavigate?.("ledger", "recurring");
     } else if (plugin === "versioning") onNavigate?.("settings", "versioning");
     else {
-      if (plugin === "mail" || plugin === "notes" || (plugin === "ssh" && !engine.endpoint.browserSessionId && object.kind === "ssh-monitor-panel")) {
+      if (plugin === "mail" || plugin === "notes" || (plugin === "ssh" && canReadSshPanel && object.kind === "ssh-monitor-panel")) {
         requestAutomationSource(engine.vaultId, plan);
       }
       onNavigate?.(plugin === "kernel" ? "home" : plugin);
@@ -529,7 +530,7 @@ export function PlanDirectory({
                       onSource={
                         onNavigate &&
                         selectedPlan.source.plugin !== "automations" &&
-                        (selectedPlan.source.plugin !== "ssh" || !engine.endpoint.browserSessionId) &&
+                        (selectedPlan.source.plugin !== "ssh" || (canReadSshPanel && selectedPlan.source.object.kind === "ssh-monitor-panel")) &&
                         (selectedPlan.source.plugin === "kernel" || modules[selectedPlan.source.plugin])
                           ? () => void openSource(selectedPlan)
                           : undefined
@@ -839,7 +840,7 @@ const submittingRuleRuns = new Set<string>();
 
 function RuleRun({ rule, plan, onOccurrence, refresh }: { rule: EditableRule; plan: PlanSummary; onOccurrence(id: string): void; refresh(): Promise<unknown> }) {
   const engine = useEngine();
-  const scope = JSON.stringify([engine.vaultId, engine.endpoint.browserSessionId ?? "desktop", rule.id]);
+  const scope = JSON.stringify([engine.vaultId, engine.endpoint.host.kind === "browser" ? engine.endpoint.host.draftScopeId : "desktop", rule.id]);
   const [pending, setPending] = useState(() => pendingRuleRuns.get(scope) ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

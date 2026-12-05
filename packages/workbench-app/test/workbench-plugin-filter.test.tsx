@@ -22,8 +22,8 @@ test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确�
     }
   }
 
-  const endpoint: EngineEndpoint = { baseUrl: "http://localhost:4000", vaultId: "vault-a" };
-  const nextVault: EngineEndpoint = { baseUrl: "http://localhost:4002", vaultId: "vault-b" };
+  const endpoint: EngineEndpoint = { baseUrl: "http://localhost:4000", vaultId: "vault-a", host: { kind: "desktop", token: "fixture-a" } };
+  const nextVault: EngineEndpoint = { baseUrl: "http://localhost:4002", vaultId: "vault-b", host: { kind: "desktop", token: "fixture-b" } };
   const board = defaultDashboardBoard();
   board.instances.push({ instanceId: "pinned-ssh", widgetType: "widget:ssh:hosts", config: {}, hidden: false });
   board.layout.push({ instanceId: "pinned-ssh", x: 3, y: 4, w: 3, h: 3 });

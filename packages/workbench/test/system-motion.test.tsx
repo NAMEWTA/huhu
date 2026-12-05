@@ -22,8 +22,9 @@ const fixtures = vi.hoisted(() => ({
   invalidateQueries: vi.fn(async (): Promise<void> => undefined),
 }));
 vi.mock("../src/engine-client/react.js", () => ({
-  useEngine: () => ({ vaultId: "fixture", endpoint: { baseUrl: "http://localhost", token: "fixture", vaultId: "fixture" }, call: fixtures.call }),
+  useEngine: () => ({ vaultId: "fixture", endpoint: { baseUrl: "http://localhost", host: { kind: "desktop" as const, token: "fixture" }, vaultId: "fixture" }, call: fixtures.call }),
   useCapability: (name: string) => ({ data: fixtures.data.get(name), isSuccess: fixtures.data.has(name), refetch: async () => undefined }),
+  useHasCapability: (name: string) => ["gateway.policy.update", "web.share.start"].includes(name),
   useDiscoveredCapabilities: () => ({ data: [{ name: "ssh.quickConnections.start" }], isPending: false, isError: false }),
   useEngineEvents: () => undefined,
   useQueryClient: () => ({ invalidateQueries: fixtures.invalidateQueries }),
@@ -351,7 +352,9 @@ test("卸载扩展写入期间冻结操作，失败后显示错误并允许重�
 });
 
 test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择，应用才刷新结果", async () => {
-  fixtures.data.set("gateway.get", { toolAccess: { state: "ready", revision: 1 }, mcp: { enabled: false } });
+  const gateway = { canManageToolPolicy: true, toolAccess: { state: "ready", revision: 1 }, mcp: { enabled: false } };
+  fixtures.data.set("gateway.get", gateway);
+  fixtures.data.set("vault.info", { readOnly: false });
   const ui = createUiStore();
   const render = (section: string) => mount(<GatewayModule section={section} onSection={noop} ui={ui} />);
   await render("mcp");
@@ -359,7 +362,11 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
   const selectTab = (label: string) => click([...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent?.trim() === label)!);
   await selectTab("Resources");
   expect(container.querySelector('[data-pane="resource"][data-layer="active"]')).not.toBeNull();
+  expect(container.textContent).toContain("允许外部工具访问的 SSH 主机");
+  fixtures.data.set("gateway.get", { ...gateway, canManageToolPolicy: false });
+  await render("mcp");
   await selectTab("Tools");
+  expect(container.textContent).toContain("当前浏览器连接可以查看内置工具授权");
   await click(button("状态"));
   const box = () => dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   await click(box());

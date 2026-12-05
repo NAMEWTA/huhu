@@ -72,8 +72,15 @@ class BrowserDownloads {
 
 async function downloadClientFile(engine: EngineClient, session: FileSession, remotePath: string, { id: transferId, name, size }: Download, signal: AbortSignal, show: (change: Partial<Download>) => void) {
   const picker = (window as Window & { showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
-  if (!picker && size > fallbackBytes) throw new Error("此浏览器可下载至多 32 MiB 的单个文件。更大的文件请用桌面端，或在支持浏览器文件保存的安全来源中打开。");
-  const file = picker ? await picker.call(window, { suggestedName: name }) : undefined;
+  let file: FileSystemFileHandle | undefined;
+  if (typeof picker === "function") {
+    try {
+      file = await picker.call(window, { suggestedName: name });
+    } catch (error) {
+      if (!(error instanceof DOMException) || !["SecurityError", "NotAllowedError", "NotSupportedError"].includes(error.name)) throw error;
+    }
+  }
+  if (!file && size > fallbackBytes) throw new Error("此浏览器可下载至多 32 MiB 的单个文件。更大的文件请用桌面端，或在支持浏览器文件保存的安全来源中打开。");
   signal.throwIfAborted();
   const writer = file ? await file.createWritable() : undefined;
   let copy: FileSession | undefined;

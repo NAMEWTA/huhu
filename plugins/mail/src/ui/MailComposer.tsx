@@ -1,6 +1,6 @@
 import { Banner, Button, CollapsibleRow, Dialog } from "@huhu/ui";
 import type { CapabilityResult } from "@huhu/contracts";
-import { CapabilityError, createRequestId, host, useEngine, type ModuleProps } from "@huhu/workbench";
+import { CapabilityError, createRequestId, host, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -171,9 +171,10 @@ export function MailComposer({
     (group?.querySelector<HTMLButtonElement>("button:not([disabled])") ?? group ?? recipientControl.current)?.focus();
   }, [busy, forward]);
 
-  const desktop = !!engine.endpoint.token;
-  const picker = desktop ? (host() as { mailDraftAttachments?: DesktopDraftAttachmentHost } | undefined)?.mailDraftAttachments : undefined;
-  const attachmentEnabled = !readOnly && (!desktop || !!picker);
+  const picker = (host() as { mailDraftAttachments?: DesktopDraftAttachmentHost } | undefined)?.mailDraftAttachments;
+  const canUpload = useHasCapability("mail.drafts.beginAttachmentUpload");
+  const browserUpload = engine.endpoint.host.kind === "browser" && canUpload;
+  const attachmentEnabled = !readOnly && (!!picker || browserUpload);
   function acceptDraftState(saved: DraftAttachmentState) {
     revisionRef.current = saved.revision;
     setRevision(saved.revision);
@@ -598,7 +599,7 @@ export function MailComposer({
                     添加附件
                   </Button>
                 )}
-                {attachmentEnabled && !desktop && (
+                {attachmentEnabled && !picker && (
                   <input
                     ref={attachmentInput}
                     type="file"
@@ -614,7 +615,7 @@ export function MailComposer({
                   {attachmentNotice}
                 </span>
               </div>
-              {desktop && !readOnly && !picker && <p className="hu-mail-help">当前桌面宿主暂不支持选择附件。</p>}
+              {!readOnly && !attachmentEnabled && <p className="hu-mail-help">当前连接未提供附件选择或上传。</p>}
               {shownAttachments.length > 0 && (
                 <ul aria-label="已有附件" role="list">
                   {shownAttachments.map(({ digest, name, size, state }) => (
@@ -652,7 +653,7 @@ export function MailComposer({
         </fieldset>
       </div>
       {/* Outside the busy fieldset, which would otherwise disable it during the upload it cancels. */}
-      {!desktop && busy === "attach" && (
+      {!picker && busy === "attach" && (
         <Button type="button" onClick={() => selection.current?.abort()}>
           取消上传
         </Button>

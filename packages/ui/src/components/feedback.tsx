@@ -2,13 +2,16 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { Toaster, toast as sonnerToast, type ExternalToast } from "sonner";
 import { Check, CheckCircle2, AlertCircle, Copy, Info, LoaderCircle, X } from "lucide-react";
 import { Button, IconButton } from "./ui.js";
+import { useTextCopy, type ClipboardWriter } from "./clipboard.js";
 
 export type FeedbackKind = "success" | "error" | "info" | "warning";
 
-/** The caller owns the clipboard write. Resolve after the write, return false or reject on failure. */
+/** Copy a value with a manual fallback, or report the outcome of a caller-owned write. */
 export function CopyFeedbackButton({
   label,
   onCopy,
+  value,
+  writeText,
   text,
   disabled,
   successMessage,
@@ -16,18 +19,18 @@ export function CopyFeedbackButton({
   className = "",
 }: {
   label: string;
-  onCopy(): void | boolean | Promise<void | boolean>;
   text?: string;
   disabled?: boolean;
   successMessage?: string;
   errorMessage?: string | ((cause: unknown) => string);
   className?: string;
-}) {
+} & ({ value: string | (() => string); writeText?: ClipboardWriter | undefined; onCopy?: never } | { value?: never; writeText?: never; onCopy(): void | boolean | Promise<void | boolean> })) {
   const [status, setStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
   const [failure, setFailure] = useState("");
   const operation = useRef<symbol | null>(null);
   const reset = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pending = status === "pending";
+  const clipboard = useTextCopy(writeText);
 
   useLayoutEffect(
     () => () => {
@@ -46,7 +49,7 @@ export function CopyFeedbackButton({
     let succeeded: boolean;
     let cause: unknown;
     try {
-      succeeded = (await onCopy()) !== false;
+      succeeded = value === undefined ? (await onCopy()) !== false : (await clipboard.copy(typeof value === "function" ? value() : value)) === "copied";
     } catch (error) {
       succeeded = false;
       cause = error;
@@ -79,6 +82,7 @@ export function CopyFeedbackButton({
       <span role="status" className="hu-copy-feedback-status" data-visible={showStatus || undefined}>
         {status === "error" ? failure : status === "success" ? (successMessage ?? "已复制") : pending ? "正在复制…" : ""}
       </span>
+      {clipboard.dialog}
     </div>
   );
 }

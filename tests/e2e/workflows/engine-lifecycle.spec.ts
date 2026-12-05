@@ -118,7 +118,7 @@ test("AW7 AU18 桌面和获邀 Web 全部关闭后，同一常驻 Engine 按原�
     const readPlan = async () => {
       const result = await fetch(`${endpoint.baseUrl}/api/v1/call`, {
         method: "POST",
-        headers: { authorization: `Bearer ${endpoint.token}`, "content-type": "application/json" },
+        headers: { authorization: `Bearer ${endpoint.host.token}`, "content-type": "application/json" },
         body: JSON.stringify({ requestId: randomUUID(), capability: "automations.plans.read", input: planInput }),
       });
       const reply = (await result.json()) as { ok: true; data: PlanSummary } | { ok: false; error: { code: string } };

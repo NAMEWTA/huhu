@@ -500,6 +500,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@huhu/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@huhu/ui':
         specifier: workspace:*
         version: link:../../packages/ui

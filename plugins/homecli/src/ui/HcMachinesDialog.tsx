@@ -3,7 +3,7 @@ import { Button, Dialog, IconButton, TerminalView } from "@huhu/ui";
 import { Cable, ChevronRight, Monitor, Plus, RotateCcw, Server } from "lucide-react";
 import { HcUpdateControl } from "./HcUpdateControl.js";
 import { TargetWorkspacePanel } from "./TargetWorkspacePanel.js";
-import { createRequestId, useCapability, useEngine } from "@huhu/workbench";
+import { host, terminalToken, createRequestId, useCapability, useEngine } from "@huhu/workbench";
 import type { Space } from "../shared/space.js";
 import { machineAddInput, type MachineAddInput, type MachineStatus, type MachineTerminalView } from "../shared/machines.js";
 
@@ -534,9 +534,10 @@ export function HcMachinesDialog({
             ) : (
               <div className="homecli-hc-machine-terminal">
                 <TerminalView
+                  writeClipboard={host()?.copyText}
                   key={`${terminal.id}:${attachVersion}`}
                   baseUrl={engine.endpoint.baseUrl}
-                  token={engine.endpoint.token}
+                  token={terminalToken(engine.endpoint)}
                   sessionId={terminal.id}
                   ariaLabel={terminal.label}
                   onExit={(reason) => {

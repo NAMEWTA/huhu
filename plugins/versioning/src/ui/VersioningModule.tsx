@@ -1,6 +1,6 @@
 import { Badge, Button, ChangeFileTree, Combobox, CrossfadeSwitch, Dialog, EmptyState, ReviewDiff, ReviewPatch, Segmented, buildDiffRows } from "@huhu/ui";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
-import { CapabilityError, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
+import { CapabilityError, host, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import { ConflictView } from "./conflicts/ConflictView.js";
 import { t } from "./i18n.js";
@@ -311,7 +311,7 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
                 />
               </div>
             ) : diffBefore !== null && diffAfter !== null ? (
-              <ReviewDiff before={diffBefore} after={diffAfter} path={file ?? "document.md"} />
+              <ReviewDiff before={diffBefore} after={diffAfter} path={file ?? "document.md"} writeClipboard={host()?.copyText} />
             ) : (
               <p role="status">正在读取版本差异…</p>
             )}

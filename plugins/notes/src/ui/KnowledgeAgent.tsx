@@ -1,20 +1,22 @@
 import type { CapabilityCatalogEntry, GatewayMcpStatus, KnowledgeCapabilityOutput, KnowledgeRef, ToolAccessSnapshot } from "@huhu/contracts";
 import { Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field } from "@huhu/ui";
-import { createRequestId, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { createRequestId, useCapability, useEngine, useEngineEvents, useHasCapability, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Play, Server, Terminal } from "lucide-react";
 import { useId, useState } from "react";
 import { KnowledgeReference } from "./KnowledgeSearch.js";
 
-type Gateway = { mcp: GatewayMcpStatus; tokens: number; toolAccess: ToolAccessSnapshot };
+type Gateway = { mcp: GatewayMcpStatus; tokens: number; toolAccess: ToolAccessSnapshot; canManageToolPolicy: boolean };
 type Search = KnowledgeCapabilityOutput<"knowledge.search">;
 type Read = KnowledgeCapabilityOutput<"knowledge.read">;
 type Preview = { revision: number; catalogRevision: string };
 
 export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; openGateway?(): void }) {
   const api = useEngine();
+  const canUpdatePolicy = useHasCapability("gateway.policy.update");
   const cache = useQueryClient();
   const id = useId();
   const gateway = useCapability<Gateway>("gateway.get", {});
+  const canChangePolicy = canUpdatePolicy && gateway.data?.canManageToolPolicy === true;
   const catalog = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
   const [diagnose, setDiagnose] = useState(false);
   const [fetchContext, setFetchContext] = useState(false);
@@ -40,7 +42,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
   const tools = catalog.error ? [] : (catalog.data?.filter(({ name }) => /^(knowledge|memory|wiki)\./.test(name)) ?? []);
 
   async function toggle(capability: string, exposed: boolean) {
-    if (changing || status?.toolAccess.state !== "ready") return;
+    if (!canChangePolicy || changing || status?.toolAccess.state !== "ready") return;
     setChanging(capability);
     setError("");
     const changes = [{ capability, exposed }];
@@ -108,7 +110,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
                       <ChoiceSwitch
                         checked={tool.selected === true}
                         label={"开放 " + tool.name}
-                        disabled={!writable || !api.endpoint.token || tool.availability !== "active" || status?.toolAccess.state !== "ready" || !!changing}
+                        disabled={!writable || !canChangePolicy || tool.availability !== "active" || status?.toolAccess.state !== "ready" || !!changing}
                         onChange={(value) => void toggle(tool.name, value)}
                       />
                     ) : (

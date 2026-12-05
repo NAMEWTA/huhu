@@ -1,3 +1,4 @@
+import { host, terminalToken } from "@huhu/workbench";
 import { Badge, Button, IconButton, TerminalView, type TerminalConnectionState, type TerminalControl } from "@huhu/ui";
 import type { EngineEndpoint } from "@huhu/workbench";
 import { ArrowLeft, Folder, X } from "lucide-react";
@@ -140,8 +141,9 @@ export function LiveWorkspaceTerminal({
         ) : null}
         {sessionId && !invalid && (
           <TerminalView
+            writeClipboard={host()?.copyText}
             baseUrl={endpoint.baseUrl}
-            token={endpoint.token}
+            token={terminalToken(endpoint)}
             sessionId={sessionId}
             visible={visible && !finished}
             paused={offline}

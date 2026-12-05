@@ -72,7 +72,7 @@ test("桌面邮件 AI 只提交确认片段，采纳回复后使用原有编辑�
     async function call<T>(capability: string, input: unknown = {}): Promise<T> {
       const response = await fetch(`${engine.baseUrl}/api/v1/call`, {
         method: "POST",
-        headers: { authorization: `Bearer ${engine.token}`, "content-type": "application/json" },
+        headers: { authorization: `Bearer ${engine.host.token}`, "content-type": "application/json" },
         body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
       });
       const result = await response.json();
@@ -184,7 +184,7 @@ test("桌面和 Web 工作台批准外部邮件 AI 请求，工具只能发送�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const engine = await page.evaluate(() => window.huhuHost.engine());
-    async function call(capability: string, input: unknown = {}, token = engine.token) {
+    async function call(capability: string, input: unknown = {}, token = engine.host.token) {
       const response = await fetch(`${engine.baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },

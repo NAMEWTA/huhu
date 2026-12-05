@@ -1,5 +1,5 @@
-import { SettingsGroup, SettingsRow, Badge, Button, ChoiceSwitch, Dialog, EmptyState, Field, IconButton, SearchBox, Segmented } from "@huhu/ui";
-import { Braces, CheckCircle2, Copy, Database, Download, FileText, Folder, FolderOpen, PackageOpen, RefreshCw, Search, ShieldCheck, Upload, ChevronRight } from "lucide-react";
+import { CopyFeedbackButton, SettingsGroup, SettingsRow, Badge, Button, ChoiceSwitch, Dialog, EmptyState, Field, IconButton, SearchBox, Segmented } from "@huhu/ui";
+import { Braces, CheckCircle2, Database, Download, FileText, Folder, FolderOpen, PackageOpen, RefreshCw, Search, ShieldCheck, Upload, ChevronRight } from "lucide-react";
 import type { Settings } from "@huhu/contracts";
 import { useMemo, useRef, useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
@@ -518,7 +518,7 @@ function FilePreview({ file }: { file: ManagedFile }) {
       <div className="shell-storage-preview-head">
         <code title={file.path}>{file.path}</code>
         <div className="row">
-          <IconButton icon={Copy} label="复制文件内容" disabled={!content.data} onClick={() => void (h ? h.copyText(text) : navigator.clipboard.writeText(text))} />
+          <CopyFeedbackButton label="复制文件内容" disabled={!content.data} value={text} writeText={h?.copyText} successMessage="已复制文件内容。" />
           {h?.openVaultFile ? <IconButton icon={FolderOpen} label="在文件管理器中显示" data-testid="storage-reveal" onClick={() => void h.openVaultFile?.(file.path, true)} /> : null}
         </div>
       </div>

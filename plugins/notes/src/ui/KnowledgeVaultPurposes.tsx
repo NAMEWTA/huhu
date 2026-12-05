@@ -1,6 +1,6 @@
 import { KnowledgePurpose, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeVaultPurposeRule } from "@huhu/contracts";
 import { Badge, Button, DataTable, Dialog, Field, Select, type DataTableColumn } from "@huhu/ui";
-import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { useHasCapability, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 
 type Policy = KnowledgeCapabilityOutput<"knowledge.policy.read">;
@@ -31,14 +31,14 @@ const columns: DataTableColumn<KnowledgeVaultPurposeRule>[] = [
 export function KnowledgeVaultPurposes({ writable }: { writable: boolean }) {
   const api = useEngine();
   const cache = useQueryClient();
-  const desktop = !api.endpoint.browserSessionId;
-  const policy = useCapability<Policy>("knowledge.policy.read", {}, { enabled: desktop });
+  const allowed = useHasCapability("knowledge.policy.read");
+  const policy = useCapability<Policy>("knowledge.policy.read", {}, { enabled: allowed });
   const [editing, setEditing] = useState<{ rule?: KnowledgeVaultPurposeRule; revision: string }>();
   const refresh = () => void cache.invalidateQueries({ queryKey: [api.vaultId, "knowledge.policy.read"] });
   useEngineEvents((event) => {
-    if (event.type === "knowledge.policyChanged" && desktop) refresh();
+    if (event.type === "knowledge.policyChanged" && allowed) refresh();
   });
-  if (!desktop) return null;
+  if (!allowed) return null;
   const data = policy.error ? undefined : policy.data;
   const rules = data?.vaultRules;
   const rows = rules ? [rules.find((rule) => rule.path === null) ?? vaultRule, ...rules.filter((rule) => rule.path !== null)] : [];

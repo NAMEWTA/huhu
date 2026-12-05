@@ -27,7 +27,7 @@ async function start(vaultPath: string, desktopUserData: string, create = false,
   const protection = new TestProtection(desktopUserData);
   if (create) seedPluginPreferences(vaultPath, { ssh: true, ...choices });
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create });
-  const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
+  const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, host: { kind: "desktop", token: engine.rendererToken }, vaultId: engine.vault.id });
   engines.push({ engine, client });
   return { engine, client, protection };
 }
@@ -377,7 +377,7 @@ engineTest(
     await live.client.call("plugins.setEnabled", { id: "mcp", enabled: true }, { write: true });
     await live.client.call("gateway.mcp.update", { enabled: true }, { write: true });
     const mcp = await openFixtureMcp(live.engine);
-    const cli = new EngineClient({ ...live.client.endpoint, token: live.engine.cliToken });
+    const cli = new EngineClient({ ...live.client.endpoint, host: { kind: "desktop", token: live.engine.cliToken } });
     expect(await code(cli.call("ssh.hosts.configure", input))).toBe("CAPABILITY_NOT_EXPOSED");
     expect(await mcp.call("ssh.hosts.configure", input)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
     const web = await live.engine.dispatcher.call("web:synthetic", {

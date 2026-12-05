@@ -1,6 +1,6 @@
 import { Button, Dialog, IconButton, Select, type PrepareTerminalHandoff, type TabMenuAction, type TerminalInput } from "@huhu/ui";
 import { Maximize, Minimize, Settings2 } from "lucide-react";
-import { queryKey, randomUuidV4, useEngine, useQueryClient } from "@huhu/workbench";
+import { terminalToken, queryKey, randomUuidV4, useEngine, useQueryClient } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MAX_WORKSPACE_PANES, splitTree, type ChangeWorkbenchWorkspaceRun, type WorkspaceLayout, type WorkspaceRun, type WorkspaceRunPane } from "../shared/workspace.js";
 import { LAYOUT_LABELS } from "./WorkspaceLayout.js";
@@ -411,7 +411,7 @@ export function WorkspaceRunView({
                                 attachWhenHidden={Boolean(desktop)}
                                 ariaLabel={`${pane.label} 终端`}
                                 baseUrl={endpoint.baseUrl}
-                                token={endpoint.token}
+                                token={terminalToken(endpoint)}
                                 sessionId={pane.sessionId}
                                 observe={Boolean(locked[pane.paneId])}
                                 onTerminalHandoff={(prepare) => setPreparations((current) => (current[pane.sessionId!] === prepare ? current : { ...current, [pane.sessionId!]: prepare }))}

@@ -27,7 +27,11 @@ const fake = vi.hoisted(() => {
 });
 vi.mock("@huhu/workbench", async (original) => {
   const workbench = await original<typeof import("@huhu/workbench")>();
-  const engine = { vaultId: "fixture", endpoint: { baseUrl: "http://127.0.0.1" }, call: fake.call };
+  const engine = {
+    vaultId: "fixture",
+    endpoint: { baseUrl: "http://127.0.0.1", vaultId: "fixture", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } },
+    call: fake.call,
+  };
   return {
     ...workbench,
     host: () => undefined,

@@ -82,6 +82,7 @@ export function SshTerminal(props: TerminalViewProps) {
         <div className="ssh-terminal-scale" style={style} data-font={font}>
           <TerminalView
             {...props}
+            writeClipboard={host()?.copyText}
             acknowledgeOutput
             displayOptions={displayOptions}
             scrollbackSearch
