@@ -115,17 +115,6 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
   const resultView = active?.view ?? "idle";
   const documentResults = (
     <>
-      {loading && !data && (
-        <div className="notes-kn-stack" role="status">
-          <span className="notes-kn-meta">正在检索授权范围内的候选…</span>
-          {[0, 1, 2].map((item) => (
-            <div className="notes-kn-card" key={item}>
-              <span className="hu-data-table-skeleton" />
-              <span className="hu-data-table-skeleton" />
-            </div>
-          ))}
-        </div>
-      )}
       {data && (
         <>
           <div className="notes-kn-card" role="status">
@@ -192,17 +181,6 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
   );
   const sessionResults = (
     <>
-      {loading && !sessions && (
-        <div className="notes-kn-stack" role="status">
-          <span className="notes-kn-meta">正在检索授权范围内的候选…</span>
-          {[0, 1, 2].map((item) => (
-            <div className="notes-kn-card" key={item}>
-              <span className="hu-data-table-skeleton" />
-              <span className="hu-data-table-skeleton" />
-            </div>
-          ))}
-        </div>
-      )}
       {sessions && (
         <>
           <Banner tone="blue">
@@ -309,7 +287,21 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
         className="notes-kn-results"
         paneClassName="notes-kn-results-pane"
         activeKey={resultView}
-        panes={[{ key: resultView, node: resultView === "sessions" ? sessionResults : documentResults }]}
+        panes={[
+          {
+            key: resultView,
+            node: (
+              <>
+                {loading && !data && !sessions && (
+                  <p className="notes-kn-meta" role="status">
+                    正在检索授权范围内的候选…
+                  </p>
+                )}
+                {resultView === "sessions" ? sessionResults : documentResults}
+              </>
+            ),
+          },
+        ]}
       />
       {active && next && (
         <Button

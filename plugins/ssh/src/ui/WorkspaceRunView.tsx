@@ -83,11 +83,13 @@ export function WorkspaceRunView({
   const activePane = run.panes.find(({ paneId }) => paneId === active) ?? run.panes[0];
   const activeIndex = run.panes.indexOf(activePane!);
   const canMove = Boolean(activePane && run.panes.length > 1 && run.panes.every(({ phase, sessionId, paneId }) => phase === "ready" && sessionId && preparations[sessionId] && !locked[paneId]));
+  const awaitingInput = activePane?.phase === "ready" && Boolean(activePane.sessionId && !inputs[activePane.sessionId]);
   useLayoutEffect(() => {
-    if (!restoreFocus || !shown || detached) return;
+    // The destination can close before the terminal bridge returns input control.
+    if (!restoreFocus || !shown || detached || awaitingInput) return;
     root.current?.querySelector<HTMLElement>('[data-active="true"] .xterm-helper-textarea')?.focus({ preventScroll: true });
     setRestoreFocus(false);
-  }, [restoreFocus, shown, detached]);
+  }, [restoreFocus, shown, detached, awaitingInput]);
 
   async function moveWorkspace() {
     if (!desktop || !activePane || !canMove || saving || moving) return;

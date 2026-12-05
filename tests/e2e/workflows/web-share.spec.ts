@@ -230,7 +230,12 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
       });
     }
     await addresses.getByRole("button", { name: `复制访问地址 ${url}` }).click();
-    await expect(share.getByRole("status")).toContainText("已复制访问地址。");
+    await expect(
+      addresses
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("link", { name: url, exact: true }) })
+        .getByRole("status"),
+    ).toHaveText("已复制访问地址。");
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(url);
     await app.evaluate(({ dialog, shell }) => {
       const opened: string[] = [];

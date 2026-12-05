@@ -449,24 +449,32 @@ test("B07 键盘操作列表、代码块和表格，并原生拖放正文", asyn
     await page.keyboard.press("Enter");
     await expect(editor.getByRole("row")).toHaveCount(3);
 
-    await editor.getByText("拖动文字", { exact: true }).click();
+    const source = editor.getByText("拖动文字", { exact: true });
+    const target = editor.getByText("文字目标", { exact: true });
+    await target.scrollIntoViewIfNeeded();
+    await source.click();
     await page.keyboard.press("Home");
     await page.keyboard.press("Shift+End");
-    const drag = await page.evaluate(() => {
+    const drag = await source.evaluate((element) => {
       const selected = window.getSelection();
-      if (selected?.toString() !== "拖动文字") throw new Error("拖放起始选区不正确");
+      if (selected?.toString() !== "拖动文字" || !element.contains(selected.anchorNode)) throw new Error("拖放起始选区不正确");
       const rect = selected.getRangeAt(0).getBoundingClientRect();
       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     });
-    const drop = await editor.getByText("文字目标", { exact: true }).evaluate((element) => {
+    const drop = await target.evaluate((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
       const rect = range.getBoundingClientRect();
-      return { x: rect.right + 3, y: rect.y + rect.height / 2 };
+      const x = rect.right + 3;
+      const y = rect.y + rect.height / 2;
+      if (!element.contains(document.elementFromPoint(x, y))) throw new Error("拖放目标段落末尾无法接收指针事件");
+      return { x, y };
     });
     await page.mouse.move(drag.x, drag.y);
     await page.mouse.down();
     await page.mouse.move(drop.x, drop.y, { steps: 16 });
+    // 在目标处再发送一次移动，确保 Chromium 派发 dragover。
+    await page.mouse.move(drop.x, drop.y);
     await page.mouse.up();
     await expect(editor).toContainText("文字目标拖动文字");
     await expect.poll(() => readFileSync(file, "utf8")).toContain("文字目标拖动文字");

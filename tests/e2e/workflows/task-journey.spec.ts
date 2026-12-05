@@ -38,6 +38,7 @@ import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-p
 import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { caller, pauseRules, withTaskCodex, type Call } from "../helpers/task-codex.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 
 test.afterAll(disposeCandidate);
 
@@ -54,7 +55,13 @@ async function listDispatches(call: Call, taskId: string) {
 }
 
 async function openTask(page: Page, title: string) {
-  await page.getByRole("button", { name: "任务", exact: true }).first().click();
+  const rail = page.getByRole("navigation", { name: "功能图标栏", exact: true });
+  if (await rail.isVisible()) {
+    await rail.getByRole("button", { name: "任务", exact: true }).click();
+  } else {
+    await openModuleFromDrawer(page, "任务");
+  }
+  await expect(page.getByTestId("tasks-module")).toBeVisible();
   const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: `任务详情 ${title}`, exact: true }));
   // Clicking the selected task again closes its detail, and a restarted workbench restores the detail it had open.
   if (!(await detail.isVisible())) await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
@@ -151,7 +158,7 @@ test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定
       await expect(attention).toHaveCount(1);
       await expect(attention).toContainText("按排期触发");
       await expect(attention).toContainText("子运行待处理");
-      await attention.getByRole("button", { name: "任务旅程定时规则" }).click();
+      await attention.getByRole("button", { name: "任务旅程定时规则", exact: true }).click();
       await expect(page.getByTestId("occurrence-child-run")).toContainText("无法派遣");
       await testInfo.attach("dispatch-identities", { body: JSON.stringify({ occurrenceId: scheduled.activationId, taskId: task.id, missingTaskId: missing.id, dispatch }), contentType: "application/json" });
     },

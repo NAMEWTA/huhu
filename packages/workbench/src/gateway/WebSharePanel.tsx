@@ -1,5 +1,5 @@
-import { Badge, Button, Dialog, Field, IconButton } from "@huhu/ui";
-import { Copy, Globe } from "lucide-react";
+import { Badge, Button, CopyFeedbackButton, Dialog, Field } from "@huhu/ui";
+import { Globe } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCapability, useEngine } from "../engine-client/react.js";
 import { host } from "../settings/host.js";
@@ -34,7 +34,6 @@ export function WebSharePanel() {
   const cancelStop = useRef<HTMLButtonElement>(null);
   const [stopping, setStopping] = useState(false);
   const [notice, setNotice] = useState("");
-  const [copyStatus, setCopyStatus] = useState("");
   const [error, setError] = useState("");
   const active = status.data?.state === "running" ? status.data : null;
   const generation = active?.generation;
@@ -86,7 +85,6 @@ export function WebSharePanel() {
 
   async function showLinks(id?: string) {
     if (!generation) return;
-    setCopyStatus("");
     const entry = id ? await operation<InvitationLinks>("web.invitations.get", { id }, false) : await operation<InvitationLinks>("web.invitations.create");
     if (entry) {
       setLinks({ ...entry, generation });
@@ -103,17 +101,10 @@ export function WebSharePanel() {
     setNotice(result.revoked ? "已撤销选中的邀请及其浏览器会话。" : "这份邀请已失效。");
   }
 
-  async function copy(text: string, kind: "访问地址" | "邀请链接") {
-    const feedback = kind === "邀请链接" ? setCopyStatus : setNotice;
-    feedback("");
-    try {
-      const desktop = host();
-      if (desktop?.copyText) await desktop.copyText(text);
-      else await navigator.clipboard.writeText(text);
-      feedback(`已复制${kind}。`);
-    } catch {
-      feedback(`剪贴板不可用，可手动复制${kind}。`);
-    }
+  async function copy(text: string) {
+    const desktop = host();
+    if (desktop?.copyText) await desktop.copyText(text);
+    else await navigator.clipboard.writeText(text);
   }
 
   return (
@@ -161,7 +152,7 @@ export function WebSharePanel() {
                   <code>{url}</code>
                 </a>
                 <span>{interfaceName ?? "本机"}</span>
-                <IconButton type="button" icon={Copy} label={`复制访问地址 ${url}`} onClick={() => void copy(url, "访问地址")} />
+                <CopyFeedbackButton key={generation} label={`复制访问地址 ${url}`} onCopy={() => copy(url)} successMessage="已复制访问地址。" errorMessage="剪贴板不可用，可手动复制访问地址。" />
               </li>
             ))}
           </ul>
@@ -257,13 +248,10 @@ export function WebSharePanel() {
             <Field label={new URL(link).host} key={link}>
               <div className="row">
                 <input aria-label={`邀请链接 ${new URL(link).host}`} className="hu-flex-fill" value={link} readOnly onFocus={(event) => event.target.select()} />
-                <Button type="button" icon={Copy} onClick={() => void copy(link, "邀请链接")}>
-                  复制链接
-                </Button>
+                <CopyFeedbackButton label="复制链接" text="复制链接" onCopy={() => copy(link)} successMessage="已复制邀请链接。" errorMessage="剪贴板不可用，可手动复制邀请链接。" />
               </div>
             </Field>
           ))}
-          <p role="status">{copyStatus}</p>
         </div>
       </Dialog>
       <Dialog

@@ -107,7 +107,7 @@ function capture(id: string, enter: Surface, setup: Setup = {}) {
       const { page } = desktop;
       await useSurface(page);
       await engineReady(page);
-      await call(page, "settings.update", { patch: { appearance: { theme: "claude", mode: "light", fontSize: 14, motion: "reduced", density: "comfortable" } } });
+      await call(page, "settings.update", { patch: { appearance: { theme: "claude", mode: "light", fontSize: 14, motion: "reduced", density: "default" } } });
       await page.reload();
       await engineReady(page);
       await expect(page.locator("html")).toHaveAttribute("data-theme", "claude");

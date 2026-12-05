@@ -108,10 +108,13 @@ test("renders visible loading and empty states for sources", async () => {
   await waitFor(() => expect(panel.textContent).toContain("还没有外部来源。添加服务或导入已有配置。"));
   const sourceList = panel.querySelector('[aria-label="外部 MCP 服务列表"]')!.closest("section")!;
   expect(sourceList.querySelector('[role="status"]')).toBeNull();
-  expect(panel.querySelector('[role="status"][aria-label="加载中"]')).not.toBeNull();
+  const catalogTable = () => panel.querySelector('table[aria-label="MCP 能力目录"]')!;
+  expect(catalogTable().getAttribute("aria-busy")).toBe("true");
+  expect(catalogTable().closest(".hu-data-table-frame")?.querySelector('[role="status"]')?.textContent).toBe("正在读取记录…");
   catalog.resolve(emptyCatalog);
   await waitFor(() => {
     expect(panel.textContent).toContain("来源尚无已发现的能力");
+    expect(catalogTable().hasAttribute("aria-busy")).toBe(false);
     expect(panel.querySelector('[role="status"]')).toBeNull();
   });
 });

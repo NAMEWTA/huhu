@@ -1264,7 +1264,7 @@ test("工作台命令从首页打开邮件缓存搜索并交接焦点", async ()
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByLabel("搜索模块、命令和内容").fill("搜索已缓存邮件");
-    await page.getByRole("option", { name: "搜索已缓存邮件 命令", exact: true }).click();
+    await page.getByRole("listbox", { name: "搜索结果", exact: true }).getByRole("option", { name: "搜索已缓存邮件", exact: true }).click();
     const search = page.getByRole("dialog", { name: "搜索已缓存邮件" });
     await expect(search).toBeVisible();
     await expect(search.getByRole("combobox", { name: "主题、联系人或正文" })).toBeFocused();
@@ -1391,7 +1391,8 @@ test("窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证�
     browser = await chromium.launch({ executablePath, headless: true });
     const web = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await web.goto(links[0]!);
-    await web.getByRole("button", { name: "邮件", exact: true }).first().click();
+    await web.getByTestId("workbench-nav-button").click();
+    await web.getByTestId("workbench-drawer").getByRole("button", { name: "邮件", exact: true }).click();
     await web.getByRole("button", { name: "写信", exact: true }).click();
     const composer = web.getByRole("form", { name: "写信" });
     await composer.getByLabel("主题").fill(subject);

@@ -1,7 +1,7 @@
-import { Badge, Button, ChangeFileTree, Combobox, CrossfadeSwitch, EmptyState, ReviewDiff, ReviewPatch, Segmented, buildDiffRows } from "@huhu/ui";
+import { Badge, Button, ChangeFileTree, Combobox, CrossfadeSwitch, Dialog, EmptyState, ReviewDiff, ReviewPatch, Segmented, buildDiffRows } from "@huhu/ui";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { CapabilityError, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ConflictView } from "./conflicts/ConflictView.js";
 import { t } from "./i18n.js";
 import { SyncPage } from "./sync/SyncPage.js";
@@ -112,27 +112,34 @@ function useAct() {
       return null;
     }
   };
-  return { engine, act, error };
+  return { engine, act, error, clearError: () => setError(null) };
 }
 
 function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] }) {
-  const { engine, act, error } = useAct();
+  const { engine, act, error, clearError } = useAct();
   const notes = useCapability<NoteRef[]>("notes.list", { filter: "all" });
   const [path, setPath] = useState<string | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [ok, setOk] = useState(false);
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const keepVersion = useRef<HTMLButtonElement>(null);
+  const chosenRow = useRef<HTMLButtonElement>(null);
   const file = path ?? notes.data?.[0]?.path ?? null;
-  const timeline = useCapability<Entry[]>("history.timeline", file ? { path: file } : { path: "x.md" });
+  const timeline = useCapability<Entry[]>("history.timeline", { path: file ?? "" }, { enabled: file !== null });
   const entries = file ? (timeline.data ?? []) : [];
   const chosen = entries.find((e) => e.id === sel) ?? entries[0] ?? null;
-  const content = useCapability<{ text: string }>("history.read", chosen && file ? { path: chosen.path, entryId: chosen.id } : { path: "x.md", entryId: "0".repeat(40) });
-  const current = useCapability<{ text: string }>("notes.read", file ? { path: file } : { path: "x.md" });
+  const content = useCapability<{ text: string }>("history.read", { path: chosen?.path, entryId: chosen?.id }, { enabled: chosen !== null });
+  const current = useCapability<{ text: string }>("notes.read", { path: file }, { enabled: file !== null });
   // 对比基准（规格：与前一版 / 与当前内容）：前一版 = 时间线里比所选版本更早的那一项；最早的一版与空文件比
   const [base, setBase] = useState<"current" | "previous">("current");
   const chosenIndex = chosen ? entries.findIndex((e) => e.id === chosen.id) : -1;
   const previous = chosenIndex >= 0 ? (entries[chosenIndex + 1] ?? null) : null;
-  const previousContent = useCapability<{ text: string }>("history.read", previous && base === "previous" ? { path: previous.path, entryId: previous.id } : { path: "x.md", entryId: "0".repeat(40) });
+  const previousContent = useCapability<{ text: string }>("history.read", { path: previous?.path, entryId: previous?.id }, { enabled: previous !== null && base === "previous" });
+  const comparison = base === "current" ? current : previous ? previousContent : null;
+  const failedRead = content.isError ? content : comparison?.isError ? comparison : null;
   const baseText = base === "current" ? (current.data?.text ?? null) : previous ? (previousContent.data?.text ?? null) : "";
   // 与当前比：历史版本 → 当前内容；与前一版比：前一版 → 所选版本（这一版改了什么）。头部的 +n −m 与下面的差异视图同一份数据
   const diffBefore = base === "current" ? (content.data?.text ?? null) : baseText;
@@ -140,10 +147,19 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
   const stats = chosen && diffBefore !== null && diffAfter !== null ? buildDiffRows(diffBefore, diffAfter) : null;
 
   async function restore() {
-    if (!file || !chosen) return;
-    const cur = await engine.call<{ version: string }>("notes.read", { path: file });
-    const r = await act("history.restore", { path: file, entryId: chosen.id, expectedCurrentVersion: cur.version });
-    setOk(r !== null);
+    if (!file || !chosen || restoring) return;
+    setRestoring(true);
+    setRestoreError(null);
+    try {
+      const cur = await engine.call<{ version: string }>("notes.read", { path: file });
+      const result = await act("history.restore", { path: file, entryId: chosen.id, expectedCurrentVersion: cur.version });
+      setOk(result !== null);
+      if (result !== null) setConfirmRestore(false);
+    } catch (failure) {
+      setRestoreError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setRestoring(false);
+    }
   }
   return (
     <div className="version-body" data-testid="file-history">
@@ -172,7 +188,7 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
           }}
         >
           <input aria-label={t.checkpointName} placeholder={t.checkpointName} value={name} onChange={(e) => setName(e.target.value)} />
-          <Button type="submit" icon={Plus} disabled={!file || !name.trim()}>
+          <Button type="submit" icon={Plus} controlSize="compact" disabled={!file || !name.trim()}>
             {t.checkpoint}
           </Button>
         </form>
@@ -180,6 +196,7 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
           {entries.map((e) => (
             <button
               key={e.id}
+              ref={chosen?.id === e.id ? chosenRow : undefined}
               type="button"
               className={chosen?.id === e.id ? "active" : ""}
               aria-current={chosen?.id === e.id}
@@ -198,7 +215,8 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
               </span>
             </button>
           ))}
-          {entries.length === 0 ? <p className="version-empty">{t.noHistory}</p> : null}
+          {file && timeline.isPending ? <p role="status">正在读取版本历史…</p> : null}
+          {file && timeline.isSuccess && entries.length === 0 ? <EmptyState icon={History} title={t.noHistory} /> : null}
         </div>
         <p className="version-note">每条历史属于一个文件。恢复前保留当前有效正文；查看差异不会改写内容。</p>
       </aside>
@@ -218,7 +236,7 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
             <FileText size={15} aria-hidden />
             <strong title={file ?? ""}>{file ?? "—"}</strong>
           </div>
-          <div className="row">
+          <div className="row" data-control-toolbar="">
             <Segmented<"current" | "previous">
               label="对比基准"
               value={base}
@@ -234,16 +252,38 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
               </span>
             ) : null}
             {onNavigate ? (
-              <Button variant="ghost" icon={Pencil} data-testid="history-edit-current" onClick={() => onNavigate("notes")}>
+              <Button variant="ghost" icon={Pencil} controlSize="compact" data-testid="history-edit-current" onClick={() => onNavigate("notes")}>
                 编辑当前文件
               </Button>
             ) : null}
-            <Button variant="ghost" icon={RotateCcw} disabled={!chosen || content.data?.text === current.data?.text} onClick={() => void restore()}>
+            <Button
+              variant="ghost"
+              icon={RotateCcw}
+              controlSize="compact"
+              disabled={!chosen || !content.isSuccess || !current.isSuccess || content.data.text === current.data.text}
+              onClick={() => {
+                clearError();
+                setRestoreError(null);
+                setConfirmRestore(true);
+              }}
+            >
               {t.restore}
             </Button>
           </div>
         </div>
-        {chosen ? (
+        {notes.isError || (file && timeline.isError) ? (
+          <div role="alert">
+            <EmptyState
+              icon={History}
+              title="无法读取版本历史"
+              action={
+                <Button controlSize="compact" onClick={() => void (notes.isError ? notes.refetch() : timeline.refetch())}>
+                  重试读取
+                </Button>
+              }
+            />
+          </div>
+        ) : chosen ? (
           <div className="hu-version-v9-diff" data-testid="history-content">
             <div className="version-diff-labels" data-testid="version-diff-labels">
               {base === "current" ? (
@@ -258,12 +298,52 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
                 </>
               )}
             </div>
-            <ReviewDiff before={diffBefore ?? ""} after={diffAfter ?? ""} path={file ?? "document.md"} />
+            {failedRead ? (
+              <div role="alert">
+                <EmptyState
+                  icon={History}
+                  title="无法读取版本差异"
+                  action={
+                    <Button controlSize="compact" onClick={() => void failedRead.refetch()}>
+                      重试读取
+                    </Button>
+                  }
+                />
+              </div>
+            ) : diffBefore !== null && diffAfter !== null ? (
+              <ReviewDiff before={diffBefore} after={diffAfter} path={file ?? "document.md"} />
+            ) : (
+              <p role="status">正在读取版本差异…</p>
+            )}
           </div>
-        ) : (
-          <EmptyState icon={History} title="选择文件查看历史" hint="查看和预览不会改写文件。" />
+        ) : notes.isPending ? (
+          <p role="status">正在读取笔记…</p>
+        ) : file ? null : (
+          <EmptyState icon={History} variant="page" title="暂无可查看历史的笔记" />
         )}
       </main>
+      <Dialog
+        open={confirmRestore}
+        title={t.restore}
+        description="恢复前会保留当前有效正文。"
+        initialFocusRef={keepVersion}
+        returnFocusRef={chosenRow}
+        onClose={() => setConfirmRestore(false)}
+        busy={restoring}
+        error={confirmRestore ? (restoreError ?? error) : null}
+        actions={
+          <>
+            <Button ref={keepVersion} disabled={restoring} onClick={() => setConfirmRestore(false)}>
+              取消
+            </Button>
+            <Button variant="primary" loading={restoring} onClick={() => void restore()}>
+              确认恢复
+            </Button>
+          </>
+        }
+      >
+        <p>{file}</p>
+      </Dialog>
     </div>
   );
 }
@@ -286,7 +366,21 @@ function GitPage() {
   const target = area === "commits" ? null : (shown.find((f) => f.path === selPath) ?? shown[0] ?? null);
   const commit = (log.data ?? []).find((c) => c.id === selCommit) ?? (log.data ?? [])[0] ?? null;
   const diff = useCapability<{ diff: string }>("git.diff", area === "commits" ? (commit ? { commit: commit.id } : {}) : target ? { path: target.path, staged: area === "staged" } : {});
-  if (!status.data) return <p>…</p>;
+  if (status.isError)
+    return (
+      <div role="alert">
+        <EmptyState
+          icon={GitBranch}
+          title="无法读取 Git 状态"
+          action={
+            <Button controlSize="compact" onClick={() => void status.refetch()}>
+              重试读取
+            </Button>
+          }
+        />
+      </div>
+    );
+  if (!status.data) return <p role="status">正在读取 Git 状态…</p>;
   if (status.data.installed === false) {
     return (
       <div className="version-body" data-testid="git-missing">
@@ -379,7 +473,24 @@ function GitPage() {
               }
             />
           )}
-          {area === "commits" && (log.data ?? []).length === 0 ? <p className="version-empty">尚无提交</p> : null}
+          {area === "commits" &&
+            (log.isPending ? (
+              <p role="status">正在读取提交历史…</p>
+            ) : log.isError ? (
+              <div role="alert">
+                <EmptyState
+                  icon={GitBranch}
+                  title="无法读取提交历史"
+                  action={
+                    <Button controlSize="compact" onClick={() => void log.refetch()}>
+                      重试读取
+                    </Button>
+                  }
+                />
+              </div>
+            ) : log.data.length === 0 ? (
+              <EmptyState icon={GitBranch} title="尚无提交" />
+            ) : null)}
         </div>
         <p className="version-note">工作区、暂存区和提交分别保存。暂存后的新编辑仍留在工作区。</p>
       </aside>

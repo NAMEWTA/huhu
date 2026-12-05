@@ -7,6 +7,10 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:*; frame-src huhu-preview:"
     />
+    <!-- Vite 可将组件样式分块并先加载，入口先固定层顺序。 -->
+    <style>
+      @layer theme, tokens, base, vendor, components, shell, modules;
+    </style>
     <base href="/" />
     <title>HUHU</title>
   </head>

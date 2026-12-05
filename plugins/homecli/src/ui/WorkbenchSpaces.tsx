@@ -1,6 +1,6 @@
-import { Button, IconButton } from "@huhu/ui";
+import { Button, EmptyState, Hint, IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { ChevronDown, ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
+import { ChevronDown, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { MachineStatus } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
@@ -14,31 +14,43 @@ import { AgentIcon } from "./AgentIcon.js";
 import type { Worktree } from "../engine/project-worktrees.js";
 
 type GitSummary = { branch: string };
-function SpaceSessions({ rows, selected, onSelect, nested }: { rows: AgentBranch[]; selected: string | null; onSelect(agent: WorkbenchAgent): void; nested?: boolean }) {
+function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { rows: AgentBranch[]; selected: string | null; onSelect(agent: WorkbenchAgent): void; sessionStarts: ReadonlyMap<string, string>; nested?: boolean }) {
   if (!rows.length) return null;
   return (
     <ul className="homecli-project-sessions">
       {rows.map(({ agent, children }) => {
         const origin = sessionOriginLabel(agent);
         const activity = agentActivity(agent);
+        const started = sessionStarts.get(JSON.stringify([agent.spaceId, agent.sessionId]));
         return (
           <li key={agent.id}>
-            <button
-              type="button"
-              aria-current={selected === agent.id || (selected !== null && selected === agent.sessionId) ? "true" : undefined}
-              aria-label={[`打开会话 ${agent.title}`, origin, activityLabels[activity]].filter(Boolean).join(" · ")}
-              title={[agent.title, agent.address].filter(Boolean).join(" · ")}
-              data-testid="space-session"
-              data-session-id={agent.sessionId ?? undefined}
-              onClick={() => onSelect(agent)}
-            >
-              {nested && <CornerDownRight size={12} aria-hidden />}
-              <AgentIcon id={agent.provider} name={agent.title} />
-              <span>{agent.title}</span>
-              {origin && <small>{origin}</small>}
-              <SessionMarker activity={activity} decorative />
-            </button>
-            <SpaceSessions rows={children} selected={selected} onSelect={onSelect} nested />
+            <Hint label={agent.title} side="right">
+              <button
+                type="button"
+                aria-current={selected === agent.id || (selected !== null && selected === agent.sessionId) ? "true" : undefined}
+                aria-label={[`打开会话 ${agent.title}`, origin, activityLabels[activity]].filter(Boolean).join(" · ")}
+                title={[agent.title, agent.address].filter(Boolean).join(" · ")}
+                data-testid="space-session"
+                data-session-id={agent.sessionId ?? undefined}
+                onClick={() => onSelect(agent)}
+              >
+                <span className="homecli-session-glyph">
+                  {nested && <CornerDownRight size={12} aria-hidden />}
+                  <AgentIcon id={agent.provider} name={agent.title} size={14} />
+                </span>
+                <span className="homecli-session-title">{agent.title}</span>
+                <span className="homecli-session-end">
+                  {origin && <small>{origin}</small>}
+                  {started && (
+                    <time dateTime={started} title={new Date(started).toLocaleString("zh-CN")}>
+                      {new Date(started).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
+                    </time>
+                  )}
+                  <SessionMarker activity={activity} decorative />
+                </span>
+              </button>
+            </Hint>
+            <SpaceSessions rows={children} selected={selected} onSelect={onSelect} sessionStarts={sessionStarts} nested />
           </li>
         );
       })}
@@ -51,6 +63,7 @@ function ProjectCheckout({
   agents,
   selected,
   selectedSession,
+  sessionStarts,
   online,
   space,
   actions,
@@ -59,6 +72,7 @@ function ProjectCheckout({
   agents: WorkbenchAgent[];
   selected: boolean;
   selectedSession: string | null;
+  sessionStarts: ReadonlyMap<string, string>;
   online: boolean;
   space: Space;
   actions: SpaceActions;
@@ -69,7 +83,7 @@ function ProjectCheckout({
   return (
     <li>
       <div className="homecli-project-checkout-row">
-        <IconButton icon={open ? ChevronDown : ChevronRight} size={13} className="homecli-chrome-button" label={`${open ? "收起" : "展开"} ${label} 的会话`} aria-expanded={open} onClick={() => setOpen(!open)} />
+        <IconButton icon={ChevronDown} controlSize="compact" className="homecli-chrome-button homecli-tree-toggle" label={`${open ? "收起" : "展开"} ${label} 的会话`} aria-expanded={open} onClick={() => setOpen(!open)} />
         <button
           type="button"
           className="homecli-space-item"
@@ -89,7 +103,7 @@ function ProjectCheckout({
           </small>
         </button>
       </div>
-      {open && <SpaceSessions rows={agentBranches(agents, false)} selected={selectedSession} onSelect={(agent) => actions.session(space, agent)} />}
+      {open && <SpaceSessions rows={agentBranches(agents, false)} selected={selectedSession} onSelect={(agent) => actions.session(space, agent)} sessionStarts={sessionStarts} />}
     </li>
   );
 }
@@ -108,6 +122,8 @@ function SpaceRow({
   agents,
   selectedRoot,
   selectedSession,
+  navigation,
+  sessionStarts,
 }: {
   space: Space;
   remote: boolean;
@@ -122,8 +138,11 @@ function SpaceRow({
   agents: WorkbenchAgent[];
   selectedRoot?: string | undefined;
   selectedSession: string | null;
+  navigation: boolean;
+  sessionStarts: ReadonlyMap<string, string>;
 }) {
-  const [open, setOpen] = useState(false);
+  const [expanded, setOpen] = useState<boolean>();
+  const open = expanded ?? (navigation && selected);
   const online = !machine || machine.state === "connected";
   const git = useCapability<GitSummary | null>(machine ? "homecli.workspaces.gitSummary" : "homecli.workspaces.local.gitSummary", { spaceId: space.id, spaceRevision: space.revision }, { enabled: online && spaceCanLaunch(space) });
   const branch = git.data?.branch;
@@ -145,7 +164,7 @@ function SpaceRow({
   return (
     <li>
       <div className="homecli-space-row">
-        <IconButton icon={open ? ChevronDown : ChevronRight} label={`${open ? "收起" : "展开"} ${space.name} 项目`} size={13} className="homecli-chrome-button" aria-expanded={open} onClick={() => setOpen(!open)} />
+        <IconButton icon={ChevronDown} label={`${open ? "收起" : "展开"} ${space.name} 项目`} controlSize="compact" className="homecli-chrome-button homecli-tree-toggle" aria-expanded={open} onClick={() => setOpen(!open)} />
         <SpaceActionsMenu
           space={space}
           remote={remote}
@@ -196,6 +215,7 @@ function SpaceRow({
                   key={item.root}
                   selected={selected && (selectedRoot ?? space.root) === item.root}
                   selectedSession={selectedSession}
+                  sessionStarts={sessionStarts}
                   online={online && !listing.isError}
                   space={space}
                   actions={actions}
@@ -204,7 +224,7 @@ function SpaceRow({
             </ul>
           ) : null}
           {checkouts?.length && other.length ? <small className="homecli-checkout-notice">其他目录</small> : null}
-          <SpaceSessions rows={agentBranches(other, false)} selected={selectedSession} onSelect={(agent) => actions.session(space, agent)} />
+          <SpaceSessions rows={agentBranches(other, false)} selected={selectedSession} onSelect={(agent) => actions.session(space, agent)} sessionStarts={sessionStarts} />
         </>
       )}
     </li>
@@ -221,12 +241,14 @@ export function WorkbenchSpaces({
   selectedSession,
   active,
   agents,
+  sessionStarts,
   localConnected,
   localHcVersion,
   localKeep,
   desktop,
   writable,
   collapsed,
+  navigation = false,
   readOnly,
   actions,
   onNew,
@@ -241,12 +263,14 @@ export function WorkbenchSpaces({
   selectedSession: string | null;
   active: boolean;
   agents: WorkbenchAgent[];
+  sessionStarts: ReadonlyMap<string, string>;
   localConnected: boolean;
   localHcVersion?: string | null | undefined;
   localKeep?: boolean | null | undefined;
   desktop: boolean;
   writable: boolean;
   collapsed: boolean;
+  navigation?: boolean;
   readOnly: boolean;
   actions: SpaceActions;
   onNew(machine?: MachineStatus): void;
@@ -304,8 +328,8 @@ export function WorkbenchSpaces({
             <section key={id} aria-label={name}>
               <header className="homecli-machine-row">
                 <button type="button" className="homecli-machine-name" aria-expanded={open} onClick={toggle}>
-                  {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
-                  {machine ? <Server size={15} aria-hidden /> : <Monitor size={15} aria-hidden />}
+                  <ChevronDown size={12} aria-hidden />
+                  {machine ? <Server size={16} aria-hidden /> : <Monitor size={16} aria-hidden />}
                   <span>{name}</span>
                 </button>
                 <small className="homecli-machine-state" data-state={machine?.state}>
@@ -313,7 +337,7 @@ export function WorkbenchSpaces({
                 </small>
                 {(machine ? machine.keepsRunningAfterLogout : localKeep) === false && (
                   <span title="登出后可能停止">
-                    <TriangleAlert size={13} aria-label="登出后可能停止" />
+                    <TriangleAlert size={12} aria-label="登出后可能停止" />
                   </span>
                 )}
                 <IconButton
@@ -345,6 +369,8 @@ export function WorkbenchSpaces({
                         agents={bySpace.get(row.id) ?? []}
                         selectedRoot={selectedRoot}
                         selectedSession={selectedSession}
+                        navigation={navigation}
+                        sessionStarts={sessionStarts}
                       />
                     ))}
                   </ul>
@@ -353,7 +379,7 @@ export function WorkbenchSpaces({
                       未归类 · {loose}
                     </Button>
                   )}
-                  {!spaces.length && <p className="homecli-machine-empty">暂无 Space</p>}
+                  {!spaces.length && <EmptyState variant="compact" icon={Inbox} title="暂无 Space" />}
                   {tucked.length ? (
                     <details className="homecli-hidden-spaces">
                       <summary>已隐藏 {tucked.length}</summary>

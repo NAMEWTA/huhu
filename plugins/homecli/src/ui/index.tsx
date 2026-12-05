@@ -2,7 +2,7 @@ import "./homecli.css";
 import "./workbench-tools.css";
 import { PluginManifestSchema } from "@huhu/contracts";
 import { defineHomeWidgetContribution, type CommandContribution, type ModuleContribution, type SettingsPageContribution } from "@huhu/workbench";
-import { SquareTerminal } from "lucide-react";
+import { Bot, SquareTerminal } from "lucide-react";
 import { HomecliModule } from "./HomecliModule.js";
 import { HomecliSettingsPage } from "./HomecliSettingsPage.js";
 import manifest from "../../huhu-plugin.json" with { type: "json" };
@@ -21,7 +21,7 @@ export function createHomecliContributions(open?: () => boolean | void | Promise
   ];
   return {
     modules: [{ id: "homecli", plugin: "homecli", title: t.title, group: "execution", order: 10, icon: <SquareTerminal size={18} aria-hidden />, component: HomecliModule }] satisfies ModuleContribution[],
-    settingsPages: [{ id: "homecli", plugin: "homecli", title: "智能体", icon: <SquareTerminal size={16} aria-hidden />, order: 40, component: HomecliSettingsPage }] satisfies SettingsPageContribution[],
+    settingsPages: [{ id: "homecli", plugin: "homecli", title: "智能体", icon: <Bot size={16} aria-hidden />, order: 40, component: HomecliSettingsPage }] satisfies SettingsPageContribution[],
     homeWidgets: [defineHomeWidgetContribution(homecliEntryHomeWidget, 13, HomecliEntryHomeWidget)],
     homeWidgetSource: PluginManifestSchema.parse(manifest),
     commands: commands.map(([command, title]) => ({

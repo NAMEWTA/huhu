@@ -8,13 +8,13 @@
 - 新增 / 自定义配色：加一个主题文件并登记到 `themes/index.ts` 与 `contracts/settings.ts` 的 `THEME_IDS`，`pnpm gen:themes`，对比度测试（`packages/ui/test/theme.test.ts`）会检查：正文 ≥ 7、次要文字与 faint ≥ 4.5（在 bg / panel / sidebar / muted-bg 上）、按钮与链接文字 ≥ 4.5、危险按钮文字 ≥ 4.5。
 - 外观由 `AppearanceController`（`packages/ui/src/theme.ts`）统一管理：`<html data-theme data-mode>`，跟随系统实时生效，首帧用 localStorage 缓存避免闪烁。
 
-## 样式（最终规范，2026-11-14）
+## 样式
 
 ### 层与文件
 - 层序：`@layer theme, tokens, base, vendor, components, shell, modules;`（每个分层文件第一行重复这条声明，层序不依赖导入顺序）。
   - `theme`、`tokens`、`base`：生成的主题、共享 token、重置与全局基础。
   - `vendor`：**静态**第三方 CSS（xterm、katex，由使用它的包以 `@import … layer(vendor)` 引入）。
-  - `components`：共享组件样式 `packages/ui/src/styles/components/*.css`（16 个文件，在 `index.css` 里按拓扑顺序导入，**导入顺序不能随意调整**），以及 33 条“优先级依赖原特异性、无法放进更高层”的规则（登记在 `temp/dev/feature_2026-11-14-design-system-completion/integration/legacy-7984bff4/s3-stay-in-components.json`，它们分散在 `shell.css` 与各插件 CSS 末尾的 `@layer components` 块里）。
+  - `components` 是共享组件层，由样式入口按依赖顺序导入。分层调整前核对现有覆盖关系。 [样式入口](../../../../packages/ui/src/styles/index.css)
   - `shell`：工作台（`packages/workbench/src/shell/shell.css`）；`modules`：插件 `plugins/<id>/src/ui/<id>.css` 与编辑器 `packages/editor/src/editor.css`。
   - **`vendor.ok-*` 子层（知识库编辑器重构，2026-11-18）**：OK 编辑器随源码带来的 Tailwind v4 样式只存在于 `packages/editor/src/ok/ok-globals.css`（由 `scripts/ok-css-build.mjs` 从上游 `globals.css` 生成，**不要手改**），放在 `vendor` 的子层 `vendor.ok-theme / ok-base / ok-utilities / ok-rules`，因此排在 Huhu 的 `components` / `shell` / `modules` 之前、不会压过它们。Tailwind 的 `@theme` 变量、shadcn 变量与 OK 的元素选择器 base 规则**全部限定在 `.ok-root` 内**（不输出到 `:root`，不引入全局 preflight）；OK 渲染的根与所有 Radix portal 都挂在 `.ok-root`（`#ok-portal-root`）。`packages/editor/src/rich/token-map.css` 把 OK 变量映射到 Huhu token（按语义，不按名字：`--muted` 在 Huhu 是文字色、在 shadcn 是背景色）。
 - **不分层白名单**（现仅一个）：`packages/ui/src/styles/vendor-overrides.css`（覆盖 sonner）。原因：sonner 在**运行时**注入无层样式，不分层的普通声明永远压过分层声明，覆盖规则放进层里会失效，只能写第三方选择器。（原第二个白名单 `packages/editor/src/editor-cm.css` 随旧 CodeMirror 编辑器在知识库编辑器重构中删除；`PlainTextEditor` 的 CodeMirror 样式用 `EditorView.theme` 写在组件里。）
@@ -28,7 +28,30 @@
 ### 桌面窗控与原生 Select（2026-12-02 按 `ff0d8ec3` 核对，P01）
 
 - **透明 `titleBarOverlay`**：`apps/desktop/src/main/window-chrome.ts` 将桌面窗控背景设为 `#00000000`，仅按明暗主题与窗口聚焦态调整 `symbolColor`，确保全屏 `Dialog` 遮罩覆盖整个窗口且不出现不透明矩形补丁；浅色主题失焦下对比度与 Windows 原生 DWM 命中纳入用户实机核验，若触发异常按 R1 决策启用二号方案。
-- **可定制 `<select>` 与回退**：Chromium 152 的 `@supports (appearance: base-select)` 规则集中在 `packages/ui/src/styles/components/view-etc.css`，统一垂直居中与图标间距；不支持该特性的浏览器走 `packages/ui/src/styles/components/core.css` 中 `@supports not (appearance: base-select)` 的 25px 原生回退，日期选择器月/年下拉（`DateFields.tsx`）同样复用此契约。改动 `<select>` 样式时须同时核对两端（Electron Chromium 与独立 Web）。
+- 可定制 `<select>` 在支持 `appearance: base-select` 的环境使用共享样式及 picker。原生下拉与日期字段各有实际打开路径，在桌面捆绑的 Chromium 与独立 Web 都要核对。 [共享控件](../../../../packages/ui/src/components/ui.tsx) · [控件样式](../../../../packages/ui/src/styles/components/btn.css) · [日期字段](../../../../packages/ui/src/components/DateFields.tsx)
+
+### 控件、密度与焦点
+
+- 界面密度控制列表行高，默认 36px、紧凑 32px、触摸 44px。按钮、搜索和选择框以控件角色取尺寸，标准 36px／18px，紧凑 28px／14px，微型 20px／12px。触摸档的标准控件高 44px。应用字号独立通过共享字阶派生。 [尺寸与字阶](../../../../packages/ui/src/styles/tokens.css)
+- 给有可用宽度的工具区标记 `data-control-toolbar`。容器在 820px 起采用其宽布局档，粗指针下控件及分段选项保留 44px 命中区。使用控件的可访问名称和可见焦点，分段用共享 `Segmented` 的标签、方向键和选中指示。窄屏对话框及抽屉关合后把焦点交还给触发点或明确的返回行。 [控件样式](../../../../packages/ui/src/styles/components/btn.css) · [分段选择](../../../../packages/ui/src/components/Segmented.tsx) · [模态焦点](../../../../packages/ui/src/components/Dialog.tsx)
+- 用 Lucide 图槽标记操作，保持图标和可访问名称各自稳定。插件中心打开设置及账本设置区使用 `Settings2`。首页欢迎区复用静态 `BrandMark`，按当前注册入口提供 homecli 导航。 [插件中心](../../../../packages/workbench/src/plugins/PluginCenterModule.tsx) · [账本注册](../../../../plugins/ledger/src/ui/index.tsx) · [首页](../../../../packages/workbench/src/home/HomeModule.tsx)
+
+### 设置、表格与阅读
+
+- 设置按标题和说明分组，组块采用 12px 圆角及行间分隔，行内边距为 12px。行内容跟所在容器走，达到 32rem 后说明与控件并排。 [设置样式](../../../../packages/ui/src/styles/components/settings.css)
+- 数据表复用 `DataTable`。表头高 40px 并在表容器内吸顶，单元格采用共享 8px 横向内缩，列表行高由密度控制。超过 200 行默认虚拟化，分组标题和各组空内容由表组件插入。搜索/批量操作用表工具栏，空载和失败占据表内对应位置。窄屏横滚留给表容器。 [DataTable](../../../../packages/ui/src/components/DataTable.tsx) · [表格样式](../../../../packages/ui/src/styles/components/data.css)
+- 知识库阅读表格的基准正文为 14px，数据格内边距 7.2px × 12px，列头纵向内边距 8.8px、字重 600。规则限定于预览中 `.ok-root` 内的只读 ProseMirror。 [知识库阅读样式](../../../../plugins/notes/src/ui/notes.css)
+- 用紧凑空态填局部列表或分栏，用页面空态处理整个首次使用页面。已经有明确主入口时沿用该入口。读取中用状态文本，失败保留真实原因或可执行的重试路径，筛选无结果提供清除条件。 [空态](../../../../packages/ui/src/components/ui.tsx) · [健康事件日志](../../../../packages/workbench/src/health/HealthModule.tsx)
+
+### 动效与异步反馈
+
+- 使用共享 motion token 和 reduced-motion 策略。按压保留在普通按钮，弹出菜单触发器和减少动效模式按各自规则呈现。焦点需在转场结束时可达，停留期间的结果由原操作更新。 [动效策略](../../../../packages/ui/src/components/motion.tsx) · [按压和焦点样式](../../../../packages/ui/src/styles/components/btn.css)
+- 复制按钮在实际写入完成后于同一图槽显示 Check，默认保留 1000ms。错误与调用方指定的成功文案在触发点附近显示。业务视图持有剪贴板、授权和取消策略，秘密值按条目和会话生命周期清除。 [复制反馈](../../../../packages/ui/src/components/feedback.tsx) · [保险箱](../../../../plugins/safe/src/ui/PersonalWorkspace.tsx)
+
+### 模块局部尺寸
+
+- 保险箱的 768px／480px 两级分栏断点分别处理条目和账号，保证窄栏返回到正确的选择层。邮件联系人栏保留用户可拖动的宽度，700px 断点保留目录与当前会话。 [保险箱分栏](../../../../plugins/safe/src/ui/PersonalWorkspace.tsx) · [邮件分栏](../../../../plugins/mail/src/ui/MailModule.tsx)
+- 版本历史按差异阅读区可用宽度换行，保留对比基准和变更摘要。首页看板网格保留稳定滚动槽，进入编辑态时卡片宽度稳定。 [差异视图](../../../../plugins/versioning/src/ui/versioning.css) · [看板](../../../../packages/workbench/src/home/dashboard.css)
 
 ### 样式守护
 
@@ -36,9 +59,10 @@
 
 `check-css-layers`、`check-css-classes`、`check-ui-colors` 跳过 `packages/editor/src/vendor/open-knowledge/` 与生成的 `ok-globals.css`，Huhu 自有代码仍受层级、类名、颜色字面量规则约束。其余检查涵盖样式归属与 `shared.css`、重复选择器基线 `scripts/css-duplicates-baseline.json` 及 stylelint 的 `declaration-no-important`。
 
-### 迁移样式的唯一可靠办法：渲染等价性验证
+### A09 渲染验收
+
 - `pnpm visual:baseline <name> [--themes a,b]` / `pnpm visual:compare <name>`：固定 Vault（`tests/visual/fixture.ts`），逐元素比较计算样式（含悬停 / 焦点 / 按下状态的整棵子树与祖先链）、10 个宽度、compact、reduced-motion，并做像素比对（`tests/visual/masks.ts` 里有容差与遮罩的原因）。基线保存在 `.visual/<name>/`（不进 git）。
-- 经验：**层序先于特异性**，把规则分进更高的层会让低特异性规则赢过高特异性规则——这是上一轮回归的原因之一；运行时注入的无层样式是另一个。分层、归位、改名、拆文件每一步都必须与冻结基线比对为零差异。
+- 样式整理以冻结基线核对意外差异。涉及设计变化时，运行 `pnpm visual:baseline t3-ui` 与 `pnpm visual:compare t3-ui`，按页面、状态和触发路径记录有意差异，再更新基线。候选覆盖四主题的浅深、三档密度、12／14／18 字号及窄屏、触摸和减少动效。真实操作另用 E2E 验证。 [固定数据](../../../../tests/visual/fixture.ts) · [模块接入用例](../../../../tests/e2e/workflows/t3-ui-06-modules.spec.ts)
 - 嵌套在别的视图里的对话框会继承外层的后代选择器：写 `.x h2` 这类后代选择器要限定到直接子元素或专用容器。
 
 ### 拆文件与去重的方法（可复用）

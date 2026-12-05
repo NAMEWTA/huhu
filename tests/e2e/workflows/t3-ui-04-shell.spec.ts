@@ -1,0 +1,152 @@
+import { chromium, expect, test, type Page } from "@playwright/test";
+import { openApp, root } from "../helpers/launch.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+
+async function withSharedWorkbench(run: (page: Page) => Promise<void>) {
+  const desktop = await openApp({}, undefined, process.env["HUHU_U0_DESKTOP_APP"] ?? root);
+  try {
+    await engineReady(desktop.page);
+    await call(desktop.page, "web.share.start", { mode: "local", port: 0 });
+    const { links } = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 390, height: 700 } });
+      await page.goto(links[0]!);
+      await expect(page.getByTestId("home-dashboard")).toBeVisible();
+      await run(page);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await desktop.close();
+  }
+}
+
+test("T3 工作台及设置左抽屉 819／820、归焦与减少动态", async () => {
+  await withSharedWorkbench(async (page) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const rail = page.getByRole("navigation", { name: "功能图标栏" });
+    const nav = page.getByTestId("workbench-nav-button");
+    const workbench = page.getByTestId("workbench-drawer");
+    const section = page.getByTestId("section-nav-button");
+    const settings = page.getByTestId("section-nav-drawer");
+    const sidebar = page.locator('[data-region="sidebar"]');
+    const search = page.getByTestId("search-toggle");
+    const breadcrumb = page.locator(".hu-breadcrumb-bar");
+    for (const width of [320, 390, 819]) {
+      await page.setViewportSize({ width, height: 700 });
+      await expect(rail).toHaveCount(0);
+      await expect(breadcrumb).toHaveCSS("padding-left", width < 530 ? "12px" : "20px");
+      await nav.click();
+      await expect(workbench.locator('[aria-current="page"]')).toBeFocused();
+      const dialog = await workbench.evaluate((element) => ({
+        modal: element.matches(":modal"),
+        animations: element.getAnimations().length,
+        left: element.getBoundingClientRect().left,
+        width: element.getBoundingClientRect().width,
+      }));
+      expect(dialog).toMatchObject({ modal: true, animations: 0, left: 0 });
+      expect(dialog.width).toBeCloseTo(Math.min(380, width * 0.9), 0);
+      const first = workbench.getByRole("button").first();
+      const last = workbench.getByRole("button").last();
+      await last.focus();
+      await page.keyboard.press("Tab");
+      await expect(first).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(last).toBeFocused();
+      await search.evaluate((element) => element.focus());
+      await expect(last).toBeFocused();
+      const searchBox = (await search.boundingBox())!;
+      const searchCenter = searchBox.x + searchBox.width / 2;
+      expect(searchCenter).toBeGreaterThan(dialog.width);
+      await page.mouse.click(searchCenter, searchBox.y + searchBox.height / 2);
+      await expect(workbench).toHaveCount(0);
+      await expect(nav).toBeFocused();
+      await expect(page.getByTestId("command-palette")).toHaveCount(0);
+
+      await nav.click();
+      await workbench.getByTestId("drawer-module-settings").click();
+      await expect(nav).toBeFocused();
+      await expect(sidebar).toHaveCount(0);
+      await section.click();
+      await expect(settings.locator('[aria-current="page"]')).toBeFocused();
+      await expect(settings).toHaveAttribute("data-variant", "navigation");
+      await settings.getByTestId("settings-nav-shortcuts").click();
+      await expect(settings).toHaveCount(0);
+      await expect(section).toBeFocused();
+      await expect(page.getByTestId("settings-module").getByRole("heading", { name: "快捷键", exact: true }).first()).toBeVisible();
+
+      await section.click();
+      await expect(settings.getByTestId("settings-nav-shortcuts")).toBeFocused();
+      await settings.getByRole("button", { name: "关闭", exact: true }).click();
+      await expect(section).toBeFocused();
+      await section.click();
+      await page.keyboard.press("Escape");
+      await expect(settings).toHaveCount(0);
+      await expect(section).toBeFocused();
+    }
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await section.click();
+    await expect(settings).toBeVisible();
+    await page.setViewportSize({ width: 820, height: 700 });
+    await expect(settings).toHaveCount(0);
+    await expect(section).toBeFocused();
+    await expect(rail).toHaveCSS("width", "56px");
+    await expect(breadcrumb).toHaveCSS("padding-left", "24px");
+    await expect(sidebar.getByTestId("settings-nav-shortcuts")).toHaveAttribute("aria-current", "page");
+    await section.click();
+    await expect(sidebar).toHaveCount(0);
+    await page.setViewportSize({ width: 819, height: 700 });
+    await section.click();
+    await expect(settings.getByTestId("settings-nav-shortcuts")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(section).toBeFocused();
+    await section.click();
+    await expect(settings).toBeVisible();
+    await page.setViewportSize({ width: 820, height: 700 });
+    await expect(settings).toHaveCount(0);
+    await expect(sidebar).toHaveCount(0);
+  });
+});
+
+test("T3 命令面板图槽、输入法与焦点恢复", async () => {
+  await withSharedWorkbench(async (page) => {
+    const plus = page.getByRole("button", { name: "打开功能标签", exact: true });
+    const palette = page.getByTestId("command-palette");
+    const input = palette.getByRole("combobox");
+    await plus.click();
+    await expect(input).toBeFocused();
+    const rows = palette.getByRole("option");
+    const columns = await rows.evaluateAll((elements) =>
+      elements.slice(0, 3).map((element) =>
+        [".shell-command-icon", ".shell-command-name", ".shell-command-shortcut"].map((selector) => {
+          const box = element.querySelector(selector)!.getBoundingClientRect();
+          return { left: Math.round(box.left), right: Math.round(box.right), width: Math.round(box.width) };
+        }),
+      ),
+    );
+    expect(columns).toHaveLength(3);
+    for (const row of columns) {
+      expect(row[0]).toEqual(columns[0]![0]);
+      expect(row[1]).toEqual(columns[0]![1]);
+      expect(row[2]!.right).toBe(columns[0]![2]!.right);
+    }
+    await page.keyboard.press("ArrowDown");
+    await expect(rows.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(rows.nth(1).locator("kbd")).toHaveText("Enter");
+    await input.fill("任务");
+    await input.dispatchEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true });
+    await expect(input).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(plus).toBeFocused();
+
+    await plus.click();
+    await input.fill("没有匹配项的测试查询");
+    await expect(palette.getByRole("status")).toHaveText("没有找到结果");
+    await input.fill("任务");
+    await page.keyboard.press("Enter");
+    await expect(palette).toHaveCount(0);
+    await expect(page.getByTestId("workbench-tabs").getByRole("tab", { name: "任务", exact: true })).toBeFocused();
+  });
+});

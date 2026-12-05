@@ -20,7 +20,7 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    padding: 0 9px;
+    padding-inline: var(--space-2);
     border-right: 1px solid var(--line);
     background: var(--bg);
   }
@@ -40,12 +40,11 @@
   .hu-tw-navigation nav button {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
     border: 0;
-    border-radius: 7px;
+    border-radius: var(--radius-control);
     background: transparent;
-    padding: 10px;
+    padding: var(--space-2) 10px;
     text-align: left;
     font-size: 12px;
   }
@@ -67,32 +66,6 @@
     font-size: 11px;
     line-height: 1.8;
     color: var(--muted);
-  }
-  .hu-tw-heading {
-    padding: 24px 28px 20px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-    border-bottom: 1px solid var(--line);
-    flex-shrink: 0;
-  }
-  .hu-tw-heading h1 {
-    font-size: 22px;
-    letter-spacing: -0.025em;
-    font-weight: 600;
-    margin: 0;
-  }
-  .hu-tw-heading p {
-    font-size: 12px;
-    color: var(--muted);
-    margin: 8px 0 0;
-  }
-  .automations-task-content {
-    min-height: 0;
-    flex: 1;
-    overflow: auto;
-    padding: 0 24px 22px;
   }
   .automations-markdown .markdown {
     font-size: 13px;
@@ -190,15 +163,18 @@
     max-height: 300px;
     overflow: auto;
     border: 1px solid var(--line);
-    border-radius: 7px;
+    border-radius: var(--radius-card);
   }
   .automations-scan-list > div {
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 12px;
+    gap: var(--space-2);
+    padding: var(--space-3);
     font-size: 12px;
     border-bottom: 1px solid var(--line);
+  }
+  .automations-scan-list > div:last-child {
+    border-block-end: 0;
   }
   .automations-scan-list strong {
     font-size: 12px;
@@ -213,40 +189,16 @@
     background: var(--bg);
     color: var(--muted);
   }
-  .hu-tw-workbench button:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
   @media (max-width: 1250px) {
     .hu-tw-navigation {
       width: 158px;
       flex-basis: 158px;
     }
   }
-  @media (max-width: 1250px) {
-    .hu-tw-heading {
-      padding: 22px;
-    }
-  }
-  @media (max-width: 1250px) {
-    .automations-task-content {
-      padding: 0 18px 20px;
-    }
-  }
   @media (max-width: 1000px) {
     .hu-tw-navigation {
       width: 138px;
       flex-basis: 138px;
-    }
-  }
-  @media (max-width: 1000px) {
-    .hu-tw-heading {
-      padding: 18px 16px;
-    }
-  }
-  @media (max-width: 1000px) {
-    .hu-tw-heading h1 {
-      font-size: 20px;
     }
   }
   @media (max-width: 780px) {
@@ -419,53 +371,31 @@
     font-size: 10px;
     color: var(--muted);
   }
-  .automations-occurrence-list {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: 24px;
+  .automations-table-title {
+    padding: 0;
+    color: var(--text);
+    text-align: start;
+    overflow-wrap: anywhere;
   }
-  .automations-occurrence {
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    margin-bottom: 16px;
-    overflow: hidden;
+  .automations-table-title:hover {
+    text-decoration: underline;
   }
-  .automations-occurrence > header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--line);
-    background: var(--bg);
-    font-size: 12px;
+  .automations-table-time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
-  .automations-occurrence > header strong {
-    font-weight: 550;
-  }
-  .automations-occurrence > header time {
-    margin-left: auto;
-    font-size: 11px;
+  .automations-occurrence-counts {
     color: var(--muted);
+    font-size: var(--fs-meta);
+    margin: var(--space-1) 0 0;
   }
-  .automations-occurrence > button {
+  .automations-occurrence-status {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    border: 0;
-    border-top: 1px solid var(--line);
-    background: transparent;
-    padding: 13px 16px;
-    text-align: left;
-    font-size: 12px;
+    flex-wrap: wrap;
+    gap: var(--space-1);
   }
-  .automations-occurrence > button > span:nth-child(2) {
-    flex: 1;
-  }
-  .automations-occurrence > button > small {
-    font-size: 11px;
-    color: var(--muted);
+  .automations-table-toolbar {
+    max-inline-size: 24rem;
   }
   .automations-scan-list > p {
     padding: 15px;
@@ -513,12 +443,6 @@
     .automations-rule-flow span {
       padding: 4px;
     }
-    .automations-occurrence > header {
-      flex-wrap: wrap;
-    }
-    .automations-occurrence > header time {
-      margin-left: 0;
-    }
     .automations-scan-list > div {
       flex-wrap: wrap;
     }
@@ -551,7 +475,7 @@
   .automations-plan-heading h1,
   .automations-plan-history h1 {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: var(--fs-page);
   }
 
   .automations-plan-heading .row,
@@ -735,7 +659,11 @@
     margin: 0;
   }
   .automations-plan-history {
-    padding: 1rem;
+    display: grid;
+    align-content: start;
+    min-inline-size: 0;
+    gap: var(--space-3);
+    padding: var(--space-6);
   }
 }
 
@@ -815,6 +743,9 @@
   @container automation-workbench (max-width: 42rem) {
     .automations-workbench {
       flex-direction: column;
+    }
+    .automations-plan-history {
+      padding: var(--space-3);
     }
 
     .automations-workbench .hu-tw-navigation {

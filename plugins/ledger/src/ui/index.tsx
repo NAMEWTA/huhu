@@ -1,6 +1,6 @@
 import { Banner, Button, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
 import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleContribution, type ModuleProps } from "@huhu/workbench";
-import { BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings, Target, Wallet } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings2, Target, Wallet } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Book, BookList, RemovalPreview } from "../shared/books.js";
 import { AccountsSection } from "./Accounts.js";
@@ -23,7 +23,7 @@ const ledgerSections = [
   { id: "recurring", label: "固定收支与贷款", icon: <Repeat2 size={16} aria-hidden /> },
   { id: "calendar", label: "日历", icon: <CalendarDays size={16} aria-hidden /> },
   { id: "reports", label: "报表", icon: <BarChart3 size={16} aria-hidden /> },
-  { id: "books", label: "账本设置", icon: <Settings size={16} aria-hidden /> },
+  { id: "books", label: "账本设置", icon: <Settings2 size={16} aria-hidden /> },
   { id: "backups", label: "导入与恢复", icon: <Download size={16} aria-hidden /> },
 ];
 type Editor = { mode: "create" } | { mode: "rename"; book: Book } | { mode: "remove"; preview: RemovalPreview };

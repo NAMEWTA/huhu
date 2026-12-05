@@ -9,6 +9,7 @@ import { operationIdFor, OutboxStorage } from "../../../plugins/mail/src/engine/
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { seedAttentionQuestion } from "../../../plugins/tasks/test/attention-fixture.js";
 import { openApp } from "../helpers/launch.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const navigate = (page: Page, name: string) => page.locator('[data-region="rail"]').getByRole("button", { name, exact: true }).click();
@@ -75,7 +76,7 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
       win.setMinimumSize(400, 560);
       win.setContentSize(460, 640);
     });
-    await navigate(page, "任务");
+    await openModuleFromDrawer(page, "任务");
     await page.getByTestId("task-new").click();
     const dialog = page.getByTestId("task-editor");
     const type = dialog.getByTestId("task-type");
@@ -389,7 +390,7 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
     try {
       await engineReady(page);
       await page.setViewportSize({ width: 480, height: 850 });
-      await navigate(page, "邮件");
+      await openModuleFromDrawer(page, "邮件");
       const empty = page.getByTestId("mail-no-accounts");
       await expect(empty.getByRole("heading", { name: "还没有邮箱账户", exact: true })).toBeVisible();
       const add = empty.getByRole("button", { name: "添加第一个邮箱", exact: true });
@@ -489,7 +490,7 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       );
       await page.reload();
       await engineReady(page);
-      await navigate(page, "邮件");
+      await openModuleFromDrawer(page, "邮件");
       await page.getByRole("button", { name: "发件箱", exact: true }).click();
       await page.getByRole("complementary", { name: "投递记录列表" }).getByRole("button", { name: "部分送达的邮件 · 部分接受", exact: true }).click();
       await expect(page.getByText(messageId, { exact: true })).toBeVisible();

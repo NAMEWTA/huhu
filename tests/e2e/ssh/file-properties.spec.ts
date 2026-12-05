@@ -432,7 +432,6 @@ test("A07 从未连接主机打开独立文件管理并单独释放原连接", a
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await page.getByTestId("ssh-module").getByRole("button", { name: "更多操作", exact: true }).click();
     await page.getByRole("button", { name: "打开独立文件管理", exact: true }).click();
     await page.getByTestId("hostkey-dialog").getByRole("button", { name: "信任并连接" }).click();
     await expect(page.getByText("independent.txt", { exact: true })).toBeVisible();

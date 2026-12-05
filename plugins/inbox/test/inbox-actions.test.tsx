@@ -395,9 +395,16 @@ test("a read-only vault also blocks the detail delete and the empty-list capture
 
   store.rows = [];
   await act(async () => store.notify());
-  const capture = byText("捕获新想法");
-  expect(capture.disabled).toBe(true);
-  click(capture);
+  expect(host.querySelector('[role="tabpanel"]:not([inert])')?.textContent).toContain("收件箱已清空");
+  expect(byText("捕获新想法")).toBeUndefined();
+  const newCapture = byLabel("新建收集条目");
+  const quickCapture = host.querySelector<HTMLInputElement>('input[aria-label="快速捕获想法"]')!;
+  const submit = quickCapture.form!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  expect(newCapture.disabled).toBe(true);
+  expect(quickCapture.disabled).toBe(true);
+  expect(submit.disabled).toBe(true);
+  click(newCapture);
+  click(submit);
   expect(quick()).toBeNull();
   expect(store.captures).toHaveLength(0);
 });

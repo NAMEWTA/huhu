@@ -213,7 +213,7 @@ test("AU13 重试原建任务效果，保留通知和任务身份", async ({ bro
 
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByRole("button", { name: "激活记录", exact: true }).click();
-    await page.getByTestId("activation-row").getByRole("button", { name: title }).click();
+    await page.getByTestId("activation-row").getByRole("button", { name: title, exact: true }).click();
     const detail = page.getByTestId("occurrence-inspector");
     await expect(detail).toContainText("创建任务 · 失败");
     await detail.getByRole("button", { name: "重试该效果" }).click();
@@ -434,7 +434,8 @@ test("AW3：独立 Web 窄容器保留编辑内容和返回焦点", async () => 
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await web.goto(invitation.links[0]!);
-    await web.getByRole("button", { name: "自动化", exact: true }).first().click();
+    await web.getByTestId("workbench-nav-button").click();
+    await web.getByTestId("workbench-drawer").getByRole("button", { name: "自动化", exact: true }).click();
     const row = web.getByTestId("rule-row").first();
     await row.click();
     await web.getByTestId("rule-edit").click();
@@ -474,7 +475,7 @@ test("AW5：筛选原发生和逐项效果，重新读取不会再次发送通�
     await page.getByRole("searchbox", { name: "搜索发生" }).fill("检查原通知");
     const row = page.getByTestId("activation-row");
     await expect(row).toHaveCount(1);
-    const open = row.getByRole("button", { name: "检查原通知效果" });
+    const open = row.getByRole("button", { name: "检查原通知效果", exact: true });
     await open.click();
     const detail = page.getByTestId("occurrence-inspector");
     await expect(detail.getByRole("listitem").filter({ hasText: "通知" })).toContainText("已完成");
@@ -816,7 +817,7 @@ test("旧提醒候选取消，评论效果中断后按原发生核实", async ()
       await openPlanDirectory(client);
       await client.getByRole("button", { name: "激活记录", exact: true }).click();
       await client.getByRole("searchbox", { name: "搜索发生" }).fill("观察后的原评论");
-      await client.getByTestId("activation-row").getByRole("button", { name: "观察后的原评论" }).click();
+      await client.getByTestId("activation-row").getByRole("button", { name: "观察后的原评论", exact: true }).click();
       const panel = client.getByTestId("occurrence-inspector");
       await expect(panel).toContainText("写入任务评论 · 待核实");
       await panel.getByText("计划与冻结输入", { exact: true }).click();

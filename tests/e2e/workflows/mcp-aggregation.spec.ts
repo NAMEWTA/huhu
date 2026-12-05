@@ -10,6 +10,7 @@ import { mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession } from ".
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
 import { loopbackOAuth } from "../../../packages/kernel/test/fixtures/mcp-oauth.js";
 import { openApp, root, rmTree, USER_DATA_ARG } from "../helpers/launch.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 
@@ -103,7 +104,7 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 800, height: 600 } });
     await web.goto(links[0]!);
-    await web.getByRole("button", { name: "能力网关", exact: true }).click();
+    await openModuleFromDrawer(web, "能力网关");
     await web.getByRole("textbox", { name: "筛选能力" }).fill("notes.list");
     const webPolicy = web.getByRole("region", { name: "工具开放策略" });
     await expect(webPolicy.getByText(/请在桌面工作台更改授权/)).toBeVisible();
@@ -161,7 +162,9 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
     await expect(directory.locator('[data-tool-source^="external:"]')).toHaveCount(0);
     const filter = panel.getByRole("textbox", { name: "筛选能力" });
     await filter.fill("u08-不存在");
-    await expect(directory.getByText("没有匹配的能力")).toBeVisible();
+    await expect(directory.getByRole("columnheader", { name: "能力名称", exact: true })).toBeVisible();
+    await expect(directory.getByTestId("cap-row")).toHaveCount(0);
+    await expect(panel.getByText("没有匹配的能力", { exact: true })).toBeVisible();
     await panel.getByRole("button", { name: "清除筛选", exact: true }).click();
 
     async function addSource(index: number) {
@@ -775,7 +778,7 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 430, height: 680 } });
     await web.goto(invite!);
-    await web.getByRole("button", { name: "能力网关", exact: true }).first().click();
+    await openModuleFromDrawer(web, "能力网关");
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0]!;
       window.setSize(960, 720);

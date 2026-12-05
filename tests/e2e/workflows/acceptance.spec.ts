@@ -2,12 +2,13 @@ import { calendarTrigger, dateSegment, fillDate } from "../helpers/date-fields.j
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { TaskDto } from "../../../packages/contracts/src/index.js";
 import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import { openApp, rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
+import { candidateHostHc } from "../helpers/candidate-package.js";
 import { openAgentHistory } from "../helpers/homecli-tools.js";
 import type { PendingCapture } from "../helpers/inbox-task.js";
 import { withTaskCodex } from "../helpers/task-codex.js";
@@ -364,9 +365,15 @@ test("ACC-KN-09 阅读模式：<script> 与 javascript: 链接不会执行，也
 });
 
 test("ACC-AG-11 本机没有任何受支持 CLI：新建会话默认选中 Shell，未安装的智能体不可启动", async () => {
-  const home = mkdtempSync(path.join(tmpdir(), "huhu-nohome-")); // 检测会回退到各 CLI 的默认安装目录（~/.local/bin 等）：用空的 HOME 才算“本机没有”
-  // Windows 上把 USERPROFILE 指到空目录会让 Electron 起不来；那里 PATH 指向不存在的目录就足够（CI 机器上没有这些 CLI）
-  const { page, close } = await openApp(process.platform === "win32" ? { PATH: "/nonexistent-huhu-bin" } : { PATH: "/nonexistent-huhu-bin", HOME: home, USERPROFILE: home });
+  const core = await candidateHostHc();
+  if (!core) throw new Error("验收 Shell 回退需要宿主 Herdr Core，请配置 HUHU_HOMECLI_HC_BIN");
+  using home = mkdtempDisposableSync(path.join(tmpdir(), "huhu-nohome-"));
+  // Keep the runtime available while hiding agent CLIs. Electron still needs the system profile on Windows.
+  const { page, close } = await openApp({
+    HUHU_HOMECLI_HC_BIN: core,
+    PATH: path.join(home.path, "bin"),
+    ...(process.platform !== "win32" && { HOME: home.path, USERPROFILE: home.path }),
+  });
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
@@ -717,15 +724,14 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await openAgentHistory(page);
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
     const togglePin = async (expectedLabel: string) => {
-      await page.getByRole("button", { name: "查看记录 较旧的提问" }).click();
-      const pinButton = page.getByTestId("history-transcript").getByRole("button", { name: expectedLabel, exact: true });
+      const pinButton = page.getByTestId("homecli-history").getByRole("button", { name: `${expectedLabel} 较旧的提问`, exact: true });
       await expect(pinButton).toBeVisible();
       await pinButton.click();
     };
     await togglePin("取消固定");
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
     expect(JSON.parse(readFileSync(pinsFile, "utf8"))).toEqual({ [spaceId]: [] });
-    await page.getByTestId("history-transcript").getByRole("button", { name: "固定会话", exact: true }).click();
+    await togglePin("固定会话");
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]); // 固定项置顶
     expect(JSON.parse(readFileSync(pinsFile, "utf8"))).toEqual({ [spaceId]: [selected.historyId] });
     await page.reload();
@@ -734,6 +740,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await page.getByTestId("homecli-space-item").filter({ hasText: "项目" }).click();
     await openAgentHistory(page);
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
+    await page.getByRole("button", { name: "查看记录 较旧的提问" }).click();
     await togglePin("取消固定");
     await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
     await expect(page.getByTestId("history-transcript")).toBeVisible();
@@ -809,7 +816,8 @@ test("首页看板：宽屏拖动与缩放预览保持草稿，退出拖动恢�
       await expect.poll(async () => Math.abs(((await element.boundingBox())?.[axis] ?? Infinity) - value)).toBeLessThanOrEqual(2);
     };
     const begin = async (handle: typeof move) => {
-      await handle.scrollIntoViewIfNeeded();
+      // Keep horizontal drag and resize away from the grid's automatic scroll zone.
+      await handle.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
       const bounds = (await handle.boundingBox())!;
       const x = bounds.x + bounds.width / 2;
       const y = bounds.y + bounds.height / 2;
@@ -909,12 +917,13 @@ test("首页看板：触摸中断回滚，下一次拖动可保存并在重载�
       const placeholder = board.locator(".hu-dashboard-drop-preview");
       const save = board.getByTestId("home-dashboard-save");
       const file = path.join(vault, ".huhu/home/widgets.json");
-      await move.scrollIntoViewIfNeeded();
       const tile = (await focus.elementHandle())!;
       const origin = (await focus.boundingBox())!.x;
       const stride = await grid.evaluate((element) => (element.getBoundingClientRect().width + 12) / 6);
       const expectX = (x: number) => expect.poll(async () => Math.abs(((await focus.boundingBox())?.x ?? Infinity) - x)).toBeLessThanOrEqual(2);
       const drag = async (end: "touchCancel" | "touchEnd") => {
+        // Cancellation feedback can push the handle down before the next gesture.
+        await move.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
         const handle = (await move.boundingBox())!;
         const x = handle.x + handle.width / 2;
         const y = handle.y + handle.height / 2;

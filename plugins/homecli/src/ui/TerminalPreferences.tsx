@@ -1,4 +1,4 @@
-import { Button, Field, type TerminalViewProps } from "@huhu/ui";
+import { Button, SettingsGroup, SettingsRow, type TerminalViewProps } from "@huhu/ui";
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
@@ -66,9 +66,8 @@ export function terminalDisplay(preferences: Preferences): NonNullable<TerminalV
 export function TerminalPreferences({ onNavigate }: { onNavigate?(module: string, section?: string): void }) {
   const preferences = useTerminalPreferences();
   return (
-    <section className="hu-settings-section hu-card" aria-label="终端显示">
-      <h2>终端显示</h2>
-      <Field label="等宽字体">
+    <SettingsGroup title="终端显示" aria-label="终端显示">
+      <SettingsRow label title="等宽字体">
         <select
           value={preferences.font}
           onChange={(event) => {
@@ -81,34 +80,34 @@ export function TerminalPreferences({ onNavigate }: { onNavigate?(module: string
             <option key={family}>{family}</option>
           ))}
         </select>
-      </Field>
-      <Field label="字号">
+      </SettingsRow>
+      <SettingsRow label title="字号">
         <input type="range" min={10} max={26} value={preferences.size} onChange={(event) => save({ size: event.target.valueAsNumber })} />
-      </Field>
-      <Field label="字重">
+      </SettingsRow>
+      <SettingsRow label title="字重">
         <select value={preferences.weight} onChange={(event) => save({ weight: event.target.value === "bold" ? "bold" : "normal" })}>
           <option value="normal">常规</option>
           <option value="bold">粗体</option>
         </select>
-      </Field>
-      <Field label="行高">
+      </SettingsRow>
+      <SettingsRow label title="行高">
         <input type="range" min={1} max={1.6} step={0.1} value={preferences.line} onChange={(event) => save({ line: event.target.valueAsNumber })} />
-      </Field>
-      <Field label="字符间距">
+      </SettingsRow>
+      <SettingsRow label title="字符间距">
         <input type="range" min={0} max={4} value={preferences.spacing} onChange={(event) => save({ spacing: event.target.valueAsNumber })} />
-      </Field>
-      <Field label="回滚行数">
+      </SettingsRow>
+      <SettingsRow label title="回滚行数">
         <input type="range" min={1000} max={50_000} step={1000} value={preferences.scrollback} onChange={(event) => save({ scrollback: event.target.valueAsNumber })} />
-      </Field>
-      <label>
-        <input type="checkbox" checked={preferences.bell} onChange={(event) => save({ bell: event.target.checked })} /> 显示终端响铃提示
-      </label>
+      </SettingsRow>
+      <SettingsRow label title="显示终端响铃提示">
+        <input type="checkbox" checked={preferences.bell} onChange={(event) => save({ bell: event.target.checked })} />
+      </SettingsRow>
       {onNavigate && (
         <div className="row">
           <Button onClick={() => onNavigate("settings", "appearance")}>终端颜色与工作台主题</Button>
           <Button onClick={() => onNavigate("health", "notifications")}>通知中心</Button>
         </div>
       )}
-    </section>
+    </SettingsGroup>
   );
 }

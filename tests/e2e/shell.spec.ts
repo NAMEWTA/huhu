@@ -767,7 +767,13 @@ const safeMaster = "safe playwright fixture";
 
 async function setupPersonalSafe(page: Page) {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-  await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
+  const rail = page.getByRole("navigation", { name: "功能图标栏" });
+  if (await rail.isVisible()) {
+    await rail.getByRole("button", { name: "保险箱", exact: true }).click();
+  } else {
+    await page.getByTestId("workbench-nav-button").click();
+    await page.getByTestId("workbench-drawer").getByRole("button", { name: "保险箱", exact: true }).click();
+  }
   await expect(page.getByTestId("safe-setup")).toBeVisible();
   const submit = page.getByRole("button", { name: "创建保险箱" });
   await page.getByLabel("主密码", { exact: true }).fill(safeMaster);
@@ -1139,6 +1145,7 @@ test("保险箱：窄窗创建三账号，保存回执丢失与编辑冲突", as
     await expect(master).toHaveAttribute("inert", "");
     await expect(master).toHaveAttribute("aria-hidden", "true");
     await page.getByRole("button", { name: "返回条目" }).press("Enter");
+    await expect(pane).toHaveAttribute("data-detail", "closed");
     await expect(row).toBeFocused();
     await row.press("Enter");
     await expect(page.getByTestId("safe-unlocked")).toBeVisible();
@@ -2102,7 +2109,7 @@ test("网关·命令行：开发运行时说明没有打包好的启动脚本，
   }
 });
 
-test("设置：编辑器页的开关真正生效（关闭自动保存 → 只在点“保存”时写入；行号、字号、宽度）；外观的导航宽度与紧凑布局", async () => {
+test("设置：编辑器页的开关真正生效（关闭自动保存 → 只在点“保存”时写入；行号、字号、宽度）；外观的导航宽度与紧凑密度", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   try {
@@ -2111,8 +2118,8 @@ test("设置：编辑器页的开关真正生效（关闭自动保存 → 只在
     await page.getByRole("button", { name: "设置" }).first().click();
     await page.getByLabel("导航栏宽度", { exact: true }).fill("280");
     await expect(page.locator("html")).toHaveCSS("--sidebar-w", "280px");
-    await page.getByRole("switch", { name: "紧凑显示" }).click();
-    await expect(page.getByRole("switch", { name: "紧凑显示" })).toBeChecked();
+    await page.getByRole("radio", { name: "紧凑", exact: true }).click();
+    await expect(page.getByRole("radio", { name: "紧凑", exact: true })).toBeChecked();
     await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
 
     await page.getByTestId("settings-nav-editor").click();
@@ -2428,8 +2435,14 @@ test("版本与同步：文件历史查看/恢复；Git 页初始化、暂存、
     await page.getByTestId("history-entry").filter({ hasText: "第一版" }).click();
     await expect(page.getByTestId("history-content")).toContainText("第一版");
     await page.getByRole("button", { name: "恢复到此版本" }).click();
+    const restore = page.getByRole("dialog", { name: "恢复到此版本", exact: true });
+    await expect(restore.getByRole("button", { name: "取消", exact: true })).toBeFocused();
+    const notePath = path.join(vault, "历史笔记.md");
+    expect(readFileSync(notePath, "utf8")).toContain("第二版");
+    await restore.getByRole("button", { name: "确认恢复", exact: true }).click();
+    await expect(restore).toBeHidden();
     await expect(page.getByText("已恢复，恢复前的内容已保存为一个版本")).toBeVisible({ timeout: 10_000 });
-    await expect.poll(() => readFileSync(path.join(vault, "历史笔记.md"), "utf8")).toContain("第一版");
+    await expect.poll(() => readFileSync(notePath, "utf8")).toContain("第一版");
     await expect(page.getByTestId("history-entry").filter({ hasText: "恢复前" })).toHaveCount(1);
 
     await page.getByRole("button", { name: "Git", exact: true }).click();
@@ -2754,9 +2767,10 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
     expect(new Set(idsBefore).size).toBe(6);
 
     await page.getByTestId("space-new").click();
-    await page.getByLabel("Space 名称").fill("分栏的另一工作区");
-    await page.getByLabel("工作目录").fill(outside);
-    await page.getByTestId("space-save").click();
+    const spaceDialog = page.getByRole("dialog", { name: "新建 Space", exact: true });
+    await spaceDialog.getByLabel("Space 名称", { exact: true }).fill("分栏的另一工作区");
+    await spaceDialog.getByLabel("工作目录", { exact: true }).fill(outside);
+    await spaceDialog.getByTestId("space-save").click();
     await expect(spaces.filter({ hasText: "分栏的另一工作区" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("terminal-view")).toHaveCount(0);
     await start(newTerminal, 1);
@@ -3716,13 +3730,14 @@ test("08 Notes 编辑态：选区内 Mod+K 编辑链接，编辑器外与源码�
     await expect(panel).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    await page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" }).focus();
+    const detail = page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" });
+    await detail.focus();
     await page.keyboard.press("Control+K");
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("combobox")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
-    await expect(page.getByTestId("window-titlebar").getByTestId("search-toggle")).toBeFocused();
+    await expect(detail).toBeFocused();
 
     await page.getByTestId("note-toolbar").getByRole("tab", { name: "源码" }).click();
     const source = editor.locator(".cm-content[contenteditable]");
@@ -3972,14 +3987,17 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(page.getByTestId("token-row")).toHaveCount(0);
 
     await page.getByRole("tab", { name: "MCP" }).click();
-    await page.getByRole("textbox", { name: "测试台" }).fill("tasks.create");
-    await page.getByRole("button", { name: "检查" }).click();
+    const tester = page.locator("#capability-tester");
+    const capabilityInput = tester.getByRole("textbox", { name: "测试台", exact: true });
+    const check = tester.getByRole("button", { name: "检查", exact: true });
+    await capabilityInput.fill("tasks.create");
+    await check.click();
     await expect(page.getByTestId("bench-row").first()).toHaveAttribute("data-allowed", "false"); // 刚才关掉了
-    await page.getByRole("textbox", { name: "测试台" }).fill("gateway.tokens.create");
-    await page.getByRole("button", { name: "检查" }).click();
+    await capabilityInput.fill("gateway.tokens.create");
+    await check.click();
     await expect(page.getByTestId("bench-row").first()).toContainText("永不对外");
-    await page.getByRole("textbox", { name: "测试台" }).fill("no.such.cap");
-    await page.getByRole("button", { name: "检查" }).click();
+    await capabilityInput.fill("no.such.cap");
+    await check.click();
     await expect(page.getByTestId("bench-notfound")).toBeVisible();
 
     const mcpToggle = page.getByRole("switch", { name: "启用 MCP 服务" });

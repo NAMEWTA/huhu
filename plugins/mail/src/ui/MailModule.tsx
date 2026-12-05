@@ -1,5 +1,5 @@
 import type { Settings } from "@huhu/contracts";
-import { Banner, Button, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, useCrossfadePaneActive, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
+import { Banner, Button, CopyFeedbackButton, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, useCrossfadePaneActive, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
 import {
   CapabilityError,
   host,
@@ -741,6 +741,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
             <div className="hu-mail-account-empty-card">
               <EmptyState
                 icon={Mail}
+                variant="page"
                 title="还没有邮箱账户"
                 hint={!desktop ? "请在桌面端添加邮箱。" : readOnly ? "此 Vault 为只读。" : accounts.data?.available ? "添加账户后，在这里查看已接入的邮箱。" : "此主机的本机邮箱凭据存储不可用。"}
               />
@@ -1211,7 +1212,19 @@ export function Mailbox({
                     );
                   })}
                 </ul>
-                {list.data && !conversations.length && <p>{period === "all" ? "此邮箱暂无已缓存的公开对话。" : "所选时间没有缓存对话，可切换到全部时间。"}</p>}
+                {list.isSuccess && !conversations.length && (
+                  <EmptyState
+                    icon={Mail}
+                    title={period === "all" ? "此邮箱暂无已缓存的公开对话。" : "所选时间没有缓存对话"}
+                    action={
+                      period === "all" ? null : (
+                        <Button variant="ghost" controlSize="compact" onClick={() => onPeriod("all")}>
+                          查看全部时间
+                        </Button>
+                      )
+                    }
+                  />
+                )}
                 {list.data && (offset > 0 || list.data.nextOffset !== null) && (
                   <nav className="hu-mail-row" aria-label="联系人分页">
                     <Button disabled={!offset} onClick={() => changePage(Math.max(0, offset - conversationPageSize))}>
@@ -1287,7 +1300,6 @@ function ConversationTimeline({
   onRevoked(): void;
 }) {
   const [offset, setOffset] = useState(location?.messageOffset ?? 0);
-  const [copyStatus, setCopyStatus] = useState("");
   const [highlighted, setHighlighted] = useState(false);
   const [atEnd, setAtEnd] = useState(true);
   const timeline = useRef<HTMLDivElement>(null);
@@ -1341,14 +1353,9 @@ function ConversationTimeline({
   }, [page.isSuccess]);
 
   async function copy(address: string) {
-    try {
-      const desktop = host();
-      if (desktop?.copyText) await desktop.copyText(address);
-      else await navigator.clipboard.writeText(address);
-      setCopyStatus(`已复制 ${address}`);
-    } catch {
-      setCopyStatus("无法复制地址。");
-    }
+    const desktop = host();
+    if (desktop?.copyText) await desktop.copyText(address);
+    else await navigator.clipboard.writeText(address);
   }
 
   function movePage(next: number, trigger: HTMLButtonElement) {
@@ -1364,15 +1371,12 @@ function ConversationTimeline({
           往来 · {conversation.count} 封邮件
         </h3>
         {(host()?.copyText || navigator.clipboard) && (
-          <div className="hu-mail-row" aria-label="公开参与者" role="group">
+          <div className="hu-mail-row" aria-label="公开参与者" role="group" data-control-toolbar="">
             {conversation.participants.map((address) => (
-              <Button key={address} type="button" variant="ghost" aria-label={`复制 ${address}`} onClick={() => void copy(address)}>
-                {address}
-              </Button>
+              <CopyFeedbackButton key={address} text={address} label={`复制 ${address}`} onCopy={() => copy(address)} successMessage="已复制地址。" errorMessage="无法复制地址。" />
             ))}
           </div>
         )}
-        {copyStatus && <p role="status">{copyStatus}</p>}
       </header>
       {page.isPending && <p role="status">正在读取缓存邮件。</p>}
       {page.isError && (

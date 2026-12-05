@@ -135,6 +135,7 @@ test("SSH 模块只有用户发起连接才添加会话页签", async () => {
 });
 
 test.each([false, true])("SSH 窄屏返回保留目录节点与同组焦点，即使邻项移动：%s", async (moveNeighbour) => {
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(width < 820px)" }));
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(740);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 740, 500));
   fake.data.set("ssh.hosts.list", hosts);

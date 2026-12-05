@@ -81,7 +81,64 @@ test("表格分组、两档密度、空组、加载、操作槽与表头多选",
   await act(async () => root.render(<Sample density="compact" loading />));
   expect(region.querySelector("table")?.dataset.density).toBe("compact");
   expect(region.querySelector("table")?.getAttribute("aria-busy")).toBe("true");
-  expect(region.querySelectorAll(".hu-data-table-skeleton")).toHaveLength(3);
+  expect(host.querySelector(".hu-data-table-message[role='status']")?.textContent).toBe("正在读取记录…");
+  expect(region.querySelector("tbody tr")).toBeNull();
+});
+
+test("列表滚动区用 F2 进入列宽调整，改变列宽后 Esc 归焦", async () => {
+  await act(async () =>
+    root.render(
+      <DataTable
+        label="对照"
+        rows={[{ id: "first" }]}
+        rowKey={({ id }) => id}
+        columns={[
+          { id: "name", header: "名称", width: 160, cell: ({ id }) => id },
+          { id: "state", header: "状态", width: 98, cell: () => "完成" },
+        ]}
+      />,
+    ),
+  );
+  const region = host.querySelector<HTMLElement>(".hu-data-table-scroll")!;
+  const [name, state] = host.querySelectorAll<HTMLButtonElement>(".hu-col-resizer");
+  const press = (target: HTMLElement, key: string) => act(async () => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+  region.focus();
+  expect(name?.tabIndex).toBe(-1);
+  await press(region, "F2");
+  expect(document.activeElement).toBe(name);
+  await press(name!, "ArrowDown");
+  expect(document.activeElement).toBe(state);
+  await press(state!, "ArrowRight");
+  expect(host.querySelectorAll<HTMLElement>("col")[1]?.style.width).toBe("106px");
+  await press(state!, "Escape");
+  expect(document.activeElement).toBe(region);
+});
+
+test("分组标题与空组提示计入 199、200、201 展示行阈值", async () => {
+  for (const count of [199, 200, 201]) {
+    await act(async () =>
+      root.render(
+        <DataTable
+          label="发生记录"
+          columns={[{ id: "title", header: "名称", cell: ({ label }) => label }]}
+          rowKey={({ id }) => id}
+          groups={[
+            {
+              id: "available",
+              label: "已完成",
+              rows: Array.from({ length: count - 3 }, (_, index) => ({ id: String(index), label: `完成 ${index + 1}` })),
+            },
+            { id: "wait", label: "等待", rows: [], empty: "暂无等待项" },
+          ]}
+        />,
+      ),
+    );
+    const region = host.querySelector<HTMLElement>(".hu-data-table-scroll")!;
+    const table = region.querySelector("table");
+    expect(region.dataset.virtual).toBe(count === 201 ? "true" : undefined);
+    expect(table?.getAttribute("aria-rowcount")).toBe(count === 201 ? "202" : null);
+    if (count <= 200) expect(region.querySelectorAll("tbody tr")).toHaveLength(count);
+  }
 });
 
 test("页面骨架、结构化卡片与示例表单固定底栏", async () => {
@@ -170,11 +227,38 @@ test("终端标签关闭前列出后果，取消保持标签、确认后调用�
   expect(document.activeElement).toBe(button("取消"));
   await act(async () => button("取消").click());
   expect(host.querySelector("dialog")).toBeNull();
+  expect(document.activeElement).toBe(tab);
   expect(onClose).not.toHaveBeenCalled();
   await request();
   const close = host.querySelector<HTMLButtonElement>("dialog .hu-btn-danger")!;
   await act(async () => close.click());
   expect(onClose).toHaveBeenCalledExactlyOnceWith(["build"]);
+});
+
+test("确认关闭后，等调用方移除标签再聚焦右侧标签", async () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+  const onClose = vi.fn();
+  const left = { id: "left", label: "左侧" };
+  const dirty = { id: "dirty", label: "编辑中", dirty: true };
+  const right = { id: "right", label: "右侧" };
+  const render = (tabs: (typeof left)[], activeId: string) => act(async () => root.render(<TabStrip label="打开的文档" tabs={tabs} activeId={activeId} onActivate={() => undefined} onClose={onClose} />));
+
+  await render([left, dirty, right], dirty.id);
+  const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="关闭 编辑中"]')!;
+  await act(async () => {
+    trigger.focus();
+    trigger.click();
+  });
+  await act(async () => host.querySelector<HTMLButtonElement>("dialog .hu-btn-danger")!.click());
+  expect(onClose).toHaveBeenCalledExactlyOnceWith([dirty.id]);
+
+  // 调用方的下一次提交可以晚于对话框关闭后的下一帧。
+  await act(async () => frames.splice(0).forEach((callback) => callback(0)));
+  expect(document.activeElement).toBe(trigger);
+  await render([left, right], right.id);
+
+  expect(document.activeElement).toBe(host.querySelector('[role="tab"][aria-label="右侧"]'));
 });
 
 test("折叠的纵向标签仍参加全部关闭和后果确认", async () => {
@@ -207,4 +291,30 @@ test("折叠的纵向标签仍参加全部关闭和后果确认", async () => {
   expect(document.activeElement).toBe(button("取消"));
   await act(async () => host.querySelector<HTMLButtonElement>("dialog .hu-btn-danger")!.click());
   expect(onClose).toHaveBeenCalledExactlyOnceWith(["first", "second"]);
+});
+
+test("快速启动两次标签切换，先前迟到的结果不会移回焦点", async () => {
+  let finishOlder!: (allowed: boolean) => void;
+  const older = new Promise<boolean>((resolve) => {
+    finishOlder = resolve;
+  });
+  await act(async () =>
+    root.render(
+      <TabStrip
+        label="会话"
+        tabs={[
+          { id: "initial", label: "初始标签" },
+          { id: "older", label: "上一次请求" },
+          { id: "latest", label: "当前请求" },
+        ]}
+        activeId="initial"
+        onActivate={(id) => (id === "older" ? older : true)}
+      />,
+    ),
+  );
+  await act(async () => button("上一次请求").click());
+  await act(async () => button("当前请求").click());
+  expect(document.activeElement).toBe(button("当前请求"));
+  await act(async () => finishOlder(true));
+  expect(document.activeElement).toBe(button("当前请求"));
 });

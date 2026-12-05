@@ -2,7 +2,7 @@
   "id": "safe",
   "title": "保险箱",
   "description": "主密码加密的凭据与秘密",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "origin": "builtin",
   "dependsOn": [],
   "optionalDeps": [],

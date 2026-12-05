@@ -1,11 +1,12 @@
 import { homeWidgetType, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition, type Settings } from "@huhu/contracts";
 import { Button, PageHead, useCrossfadePaneActive } from "@huhu/ui";
-import { Activity, CheckCircle2, ChevronRight, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw } from "lucide-react";
+import { Activity, CheckCircle2, ChevronRight, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw, SquareTerminal } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContributionRegistry, HomeWidgetContribution } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
+import { BrandMark } from "../shell/BrandMark.js";
 import type { UiState } from "../state/ui-store.js";
 import { FocusCard } from "./FocusCard.js";
 import { HabitsCard } from "./HabitsCard.js";
@@ -36,9 +37,11 @@ function HomeVisit(props: HomeProps) {
 }
 
 const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSession }: HomeProps & { onEditingSession(): void }) {
-  const contributed = useSyncExternalStore(registry.subscribe, registry.getSnapshot).homeWidgets;
+  const { homeWidgets: contributed, modules } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const dashboard = useDashboard(ui, onEditingSession);
   const available = useDiscoveredCapabilities();
+  const vault = useCapability<{ name: string }>("vault.info");
+  const hasWorkspace = modules.some(({ id }) => id === "homecli");
   const plugins = useCapability<{ id: string; state: string; title: string }[]>("plugins.list");
   const previousPlugins = useRef(plugins.data);
   const { refetch: refreshCapabilities } = available;
@@ -125,6 +128,21 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
           }
         />
         <div className="shell-home-scroll hu-scroll">
+          <section className="shell-home-welcome hu-card" aria-labelledby="home-welcome-title">
+            <BrandMark className="shell-brand-mark shell-home-welcome-mark" />
+            <div className="hu-flex-fill" data-control-toolbar="">
+              <h2 id="home-welcome-title">欢迎使用 huhu</h2>
+              <p>
+                继续整理{vault.data?.name ? `「${vault.data.name}」` : "当前 Vault"}
+                {hasWorkspace ? "，或打开一个工作区。" : "。"}
+              </p>
+              {hasWorkspace ? (
+                <Button variant="primary" icon={SquareTerminal} controlSize="compact" onClick={() => navigate("homecli")}>
+                  打开 homecli
+                </Button>
+              ) : null}
+            </div>
+          </section>
           <Dashboard
             state={dashboard}
             onEditingSession={onEditingSession}

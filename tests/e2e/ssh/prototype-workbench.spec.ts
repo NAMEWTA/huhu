@@ -242,7 +242,7 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
   }
 });
 
-test("SSH 窄容器主机目录有独立开关并可按 Escape 关闭", async () => {
+test("SSH 主机目录在 819px 左侧打开并可按 Escape 关闭，820px 恢复桌面", async () => {
   const { app, page, close } = await openApp();
   try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(820, 660));
@@ -250,6 +250,10 @@ test("SSH 窄容器主机目录有独立开关并可按 Escape 关闭", async ()
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     const module = page.getByTestId("ssh-module");
     const drawer = module.getByRole("button", { name: "主机目录", exact: true });
+    await expect(drawer).toHaveCount(0);
+    await expect(module.getByRole("complementary", { name: "远程连接" })).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 819, height: 660, deviceScaleFactor: 1, mobile: false });
     await expect(drawer).toHaveAttribute("aria-expanded", "false");
     const sidebar = await sshSidebar(page);
     await expect(sidebar).toBeVisible();

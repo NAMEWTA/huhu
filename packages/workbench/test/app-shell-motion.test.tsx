@@ -524,7 +524,7 @@ test("06 工作台导航：左缘抽屉列出全部模块并标记当前页，Es
   await click(trigger);
   expect(drawer()!.hasAttribute("open")).toBe(true);
   expect(drawer()!.dataset.side).toBe("left");
-  const items = [...drawer()!.querySelectorAll<HTMLElement>(".shell-drawer-item")];
+  const items = [...drawer()!.querySelectorAll<HTMLButtonElement>('nav[aria-label="工作台导航"] > button')];
   expect(items.map((item) => item.textContent)).toEqual(["首页", "收件箱", "邮件", "知识库", "设置"]);
   expect(items.filter((item) => item.getAttribute("aria-current") === "page").map((item) => item.textContent)).toEqual(["首页"]);
   expect(document.activeElement).toBe(items[0]);
@@ -569,4 +569,57 @@ test("打开导航会收起展开中的搜索；搜索槽位位于顶栏右侧",
   await act(async () => ui.getState().setPaletteOpen(true));
   await click(host.querySelector('[data-testid="workbench-nav-button"]')!);
   expect(ui.getState().paletteOpen).toBe(false);
+});
+
+test("手机工作台和设置共用左抽屉，选择后归焦，820px 恢复桌面侧栏", async () => {
+  const media = Object.assign(new EventTarget(), { matches: true });
+  vi.stubGlobal("matchMedia", (query: string) => (query === "(width < 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  registry.register({
+    modules: [{ ...module("settings", "设置", 9, "system"), nav: "shell" }],
+    settingsPages: [
+      { id: "appearance", plugin: "kernel", title: "外观", order: 1, icon: null, component: () => null },
+      { id: "shortcuts", plugin: "kernel", title: "快捷键", order: 2, icon: null, component: () => null },
+    ],
+  });
+  await mount();
+  const trigger = host.querySelector<HTMLButtonElement>('[data-testid="workbench-nav-button"]')!;
+  const settingsTrigger = () => host.querySelector<HTMLButtonElement>('[data-testid="section-nav-button"]')!;
+  const settingsDrawer = () => host.querySelector<HTMLDialogElement>('[data-testid="section-nav-drawer"]');
+  expect(host.querySelector('[data-region="rail"]')).toBeNull();
+  await click(trigger);
+  expect(drawer()!.dataset.variant).toBe("navigation");
+  await click(drawer()!.querySelector('[data-testid="drawer-module-settings"]')!);
+  await settle();
+  expect(ui.getState().activeModule).toBe("settings");
+  expect(document.activeElement).toBe(trigger);
+
+  await click(settingsTrigger());
+  expect(settingsDrawer()!.dataset.variant).toBe("navigation");
+  expect(document.activeElement).toBe(settingsDrawer()!.querySelector('[data-testid="settings-nav-appearance"]'));
+  await click(settingsDrawer()!.querySelector('[data-testid="settings-nav-shortcuts"]')!);
+  await settle();
+  expect(ui.getState().sections.settings).toBe("shortcuts");
+  expect(document.activeElement).toBe(settingsTrigger());
+
+  await click(settingsTrigger());
+  expect(document.activeElement).toBe(settingsDrawer()!.querySelector('[data-testid="settings-nav-shortcuts"]'));
+  await act(() => void settingsDrawer()!.dispatchEvent(new Event("cancel", { cancelable: true })));
+  expect(settingsDrawer()!.hasAttribute("data-closing")).toBe(true);
+  await act(() => {
+    media.matches = false;
+    media.dispatchEvent(new Event("change"));
+  });
+  await settle();
+  expect(settingsDrawer()).toBeNull();
+  expect(document.activeElement).toBe(settingsTrigger());
+  expect(host.querySelector('[data-region="rail"]')).not.toBeNull();
+  expect(host.querySelector('[data-region="sidebar"] [aria-current="page"]')?.textContent).toBe("快捷键");
+  expect(ui.getState().sidebarCollapsed).toBe(false);
+
+  await act(() => {
+    media.matches = true;
+    media.dispatchEvent(new Event("change"));
+  });
+  expect(settingsDrawer()).toBeNull();
+  expect(settingsTrigger().getAttribute("aria-expanded")).toBe("false");
 });

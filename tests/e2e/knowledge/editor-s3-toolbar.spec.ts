@@ -8,7 +8,8 @@ import { treeFileRows, treeSettled } from "../helpers/tree.js";
 
 async function gotoNotes(page: Page): Promise<void> {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
-  await page.getByRole("button", { name: "知识库" }).first().click();
+  await page.getByTestId("workbench-nav-button").click();
+  await page.getByTestId("workbench-drawer").getByTestId("drawer-module-notes").click();
   await expect(page.getByTestId("notes-module")).toBeVisible();
   await treeSettled(page); // 树在文件事件合并后会重新列举；稳定后再点
 }
@@ -50,10 +51,7 @@ for (const zoom of [1.25, 1.5, 2]) {
         w?.webContents.setZoomFactor(z);
       }, zoom);
       await gotoNotes(page);
-      // 150% / 200% 下 Playwright 的指针点击会被计数条“拦截”（原因未查明：可能是缩放下的命中坐标，也可能是真实的重叠；见 evidence/s3/parity-closeout.md），所以这里用 DOM click 打开文件，只断言工具栏本身
-      await treeFileRows(page)
-        .first()
-        .evaluate((el) => (el as HTMLElement).click());
+      await treeFileRows(page).first().press("Enter");
       await expect(page.getByTestId("note-document")).toBeVisible({ timeout: 30_000 });
       const bar = page.getByTestId("note-toolbar");
       await expect(bar).toBeVisible();
@@ -115,16 +113,15 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
     try {
       writeFileSync(path.join(vault, `${other}.md`), "# 另一篇笔记\n");
       writeFileSync(path.join(vault, `${name}.md`), "# 中文标题\n\n用于验收的笔记正文。\n");
-      const size = await app.evaluate(({ BrowserWindow }, w) => {
-        const win = BrowserWindow.getAllWindows()[0]!;
-        // 桌面默认最小宽度为 960px，验收还要覆盖渲染器在 800px 的布局。
+      await gotoNotes(page);
+      const window = await app.browserWindow(page);
+      await window.evaluate((win, w) => {
+        // 允许 Electron 按矩阵请求的窗口宽度调整大小。
         win.setMinimumSize(1, 1);
         win.setSize(w, 960);
         win.webContents.setZoomFactor(1);
-        return win.getSize()[0];
       }, width);
-      expect(size).toBe(width);
-      await gotoNotes(page);
+      await expect.poll(() => window.evaluate((win) => win.getSize()[0]), { message: "原生窗口达到矩阵要求的宽度" }).toBe(width);
       // 标签是测试前置状态，矩阵中真实点击的是工具栏和详情控件。
       for (const title of [other, name]) {
         await treeFileRows(page).filter({ hasText: title }).press("Enter");

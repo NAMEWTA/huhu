@@ -6,6 +6,7 @@ import { OperationLog, SemanticRepository, VaultFiles } from "../../packages/vau
 import { openApp } from "./helpers/launch.js";
 import { sampleMotion, traceMotion } from "./helpers/motion-perf.js";
 import { treeItem } from "./helpers/tree.js";
+import { openModuleFromDrawer } from "./helpers/workbench-navigation.js";
 import { call as engineCall, engineReady } from "./knowledge/session-slow-bridge.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -72,7 +73,8 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
       references: ["02", "16"],
       setup: async () => {
         await resize(inboxLayout === "split" ? 1100 : 640);
-        await enter("收件箱");
+        if (inboxLayout === "split") await enter("收件箱");
+        else await openModuleFromDrawer(page, "收件箱");
         await expect(inbox).toHaveAttribute("data-layout", inboxLayout);
         await expect(inbox.getByRole("tabpanel").getByTestId("capture-item")).toHaveCount(recordCount);
         if (inboxLayout === "split") {
@@ -107,7 +109,7 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
       references: ["02", "16"],
       setup: async () => {
         await resize(640);
-        await enter("知识库");
+        await openModuleFromDrawer(page, "知识库");
         if (!(await image.isVisible())) await treeItem(page, motionImage).click();
         await expect(image).toHaveAttribute("alt", motionImage);
         await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
@@ -161,7 +163,7 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
       references: ["12", "14"],
       setup: async () => {
         await resize(640);
-        await enter("工作台");
+        await openModuleFromDrawer(page, "工作台");
         await expect(page.getByTestId("home-customize")).toBeEnabled();
       },
       run: async () => {

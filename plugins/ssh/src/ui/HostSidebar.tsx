@@ -1,5 +1,5 @@
-import { Button, IconButton, Popover, SearchBox } from "@huhu/ui";
-import { ChevronDown, ChevronRight, Clock, Command, MoreHorizontal, Play, Plus, Settings, Zap } from "lucide-react";
+import { Button, EmptyState, IconButton, Popover, SearchBox } from "@huhu/ui";
+import { ChevronDown, Clock, Command, Ellipsis, Play, Plus, Server, Settings2, Zap } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { directoryGroupPath, hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
 import type { ConnectionStatus } from "../shared/trust.js";
@@ -29,7 +29,7 @@ export function ActionMenu({ label, actions, children }: { label: string; action
       ) : (
         <Popover.Trigger asChild>
           <IconButton
-            icon={MoreHorizontal}
+            icon={Ellipsis}
             label={label}
             onClick={(event) => {
               invoker.current = event.currentTarget;
@@ -157,6 +157,7 @@ export function HostSidebar({
               type="button"
               className="ssh-host-select"
               aria-current={selected === host.id}
+              data-autofocus={selected === host.id || undefined}
               aria-label={`${host.name} ${host.host} · ${state}`}
               onClick={() => onSelect(host)}
               onKeyDown={(event) => {
@@ -182,7 +183,7 @@ export function HostSidebar({
   }
   return (
     <aside className="ssh-sidebar" aria-label="远程连接">
-      <div className="ssh-sidebar-head">
+      <div className="ssh-sidebar-head" data-control-toolbar>
         <h2>远程连接</h2>
         <IconButton icon={Zap} label="快速连接" onClick={onQuick} />
         <IconButton icon={Plus} label="新建主机" className="ssh-add-host" onClick={() => onAction({ kind: "create" })} />
@@ -200,7 +201,6 @@ export function HostSidebar({
         {[...lists].map(([groupId, list]) => {
           const key = groupId ?? "";
           const expanded = terms.length > 0 || !collapsed.has(key);
-          const Chevron = expanded ? ChevronDown : ChevronRight;
           return (
             <section key={key}>
               <button
@@ -216,7 +216,7 @@ export function HostSidebar({
                   })
                 }
               >
-                <Chevron size={13} aria-hidden />
+                <ChevronDown size={12} aria-hidden />
                 <span>{directoryGroupPath(groups, groupId) || "未分组"}</span>
                 <span className="ssh-group-count">{list.length}</span>
               </button>
@@ -230,7 +230,7 @@ export function HostSidebar({
             <ul>
               {temporary.map(({ id, name, selected, activate }) => (
                 <li className="ssh-host-row" key={id} data-selected={selected}>
-                  <button type="button" className="ssh-host-select" aria-current={selected} onClick={activate}>
+                  <button type="button" className="ssh-host-select" aria-current={selected} data-autofocus={selected || undefined} onClick={activate}>
                     <span className="ssh-dot" data-tone="idle" />
                     <strong>{name}</strong>
                   </button>
@@ -240,14 +240,16 @@ export function HostSidebar({
           </section>
         )}
         {lists.size === 0 && (terms.length > 0 || temporary.length === 0) && (
-          <div className="ssh-tree-empty">
-            <p>{terms.length ? "没有匹配的主机" : "还没有主机"}</p>
-            {terms.length > 0 && <Button onClick={() => search("")}>清除搜索</Button>}
-          </div>
+          <EmptyState
+            variant="compact"
+            icon={Server}
+            title={terms.length ? "没有匹配的主机" : "还没有主机"}
+            action={terms.length > 0 ? <Button onClick={() => search("")}>清除搜索</Button> : <Button onClick={() => onAction({ kind: "create" })}>新建</Button>}
+          />
         )}
       </nav>
       <div className="ssh-sidebar-foot">
-        <Button variant="ghost" icon={Settings} aria-current={settings} onClick={onSettings}>
+        <Button variant="ghost" icon={Settings2} aria-current={settings} data-autofocus={settings || undefined} onClick={onSettings}>
           设置
         </Button>
         <Button variant="ghost" icon={Command} onClick={onCommands}>

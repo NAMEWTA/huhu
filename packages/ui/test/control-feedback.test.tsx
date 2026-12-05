@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { CopyFeedbackButton } from "../src/components/feedback.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function pendingWrite() {
+  let finish!: () => void;
+  const result = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  return { result, finish };
+}
+
+test("等待真实结果，重复触发只执行一次，成功使用原槽并停留 1000ms", async () => {
+  const write = pendingWrite();
+  const onCopy = vi.fn(() => write.result);
+  await act(async () => root.render(<CopyFeedbackButton label="复制路径" onCopy={onCopy} />));
+  const button = host.querySelector("button")!;
+  button.focus();
+  await act(async () => {
+    button.click();
+    button.click();
+  });
+  expect(onCopy).toHaveBeenCalledTimes(1);
+  expect(button.getAttribute("aria-busy")).toBe("true");
+  expect(button.querySelector(".lucide-copy")).not.toBeNull();
+  expect(host.querySelector('[role="status"]')?.textContent).toContain("正在复制");
+  await act(async () => vi.advanceTimersByTime(1200));
+  expect(button.querySelector(".lucide-check")).toBeNull();
+
+  await act(async () => write.finish());
+  expect(host.querySelector("button")).toBe(button);
+  expect(document.activeElement).toBe(button);
+  expect(button.querySelector(".lucide-check")).not.toBeNull();
+  expect(host.querySelector('[role="status"]')?.textContent).toContain("已复制");
+  await act(async () => vi.advanceTimersByTime(999));
+  expect(button.querySelector(".lucide-check")).not.toBeNull();
+  await act(async () => vi.advanceTimersByTime(1));
+  expect(button.querySelector(".lucide-copy")).not.toBeNull();
+});
+
+test("返回失败或拒绝时给出错误，重试成功后清除错误", async () => {
+  const onCopy = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false).mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce(true);
+  await act(async () => root.render(<CopyFeedbackButton label="复制路径" onCopy={onCopy} />));
+  const button = host.querySelector("button")!;
+  const status = host.querySelector('[role="status"]');
+  await act(async () => button.click());
+  expect(status?.textContent).toBe("复制失败，可重试");
+  await act(async () => button.click());
+  expect(status?.textContent).toBe("复制失败，可重试");
+  await act(async () => button.click());
+  expect(status?.textContent).toBe("已复制");
+});
+
+test("带文字的按钮支持原生禁用和局部成功、拒绝文案", async () => {
+  const denied = new DOMException("denied", "NotAllowedError");
+  const onCopy = vi.fn<() => Promise<void>>().mockRejectedValueOnce(denied).mockResolvedValueOnce(undefined);
+  const errorMessage = vi.fn(() => "剪贴板权限不足。");
+  const render = (disabled: boolean) => root.render(<CopyFeedbackButton label="复制地址" text="本机地址" disabled={disabled} onCopy={onCopy} successMessage="已复制地址。" errorMessage={errorMessage} />);
+  await act(async () => render(true));
+  const button = host.querySelector("button")!;
+  const status = host.querySelector('[role="status"]')!;
+  expect(button.textContent).toBe("本机地址");
+  expect(button.getAttribute("aria-label")).toBe("复制地址");
+  expect(button.disabled).toBe(true);
+  await act(async () => button.click());
+  expect(onCopy).not.toHaveBeenCalled();
+
+  await act(async () => render(false));
+  button.focus();
+  await act(async () => button.click());
+  expect(errorMessage).toHaveBeenCalledWith(denied);
+  expect(status.textContent).toBe("剪贴板权限不足。");
+  expect(status.hasAttribute("data-visible")).toBe(true);
+  await act(async () => button.click());
+  expect(status.textContent).toBe("已复制地址。");
+  expect(status.hasAttribute("data-visible")).toBe(true);
+  expect(document.activeElement).toBe(button);
+  expect(button.querySelector(".lucide-check")).not.toBeNull();
+});
+
+test("卸载清理复位计时，迟到的成功不为随后挂载的按钮显示对勾", async () => {
+  const write = pendingWrite();
+  await act(async () => root.render(<CopyFeedbackButton key="first" label="复制路径" onCopy={() => write.result} />));
+  await act(async () => host.querySelector("button")!.click());
+  await act(async () => root.render(<CopyFeedbackButton key="next" label="复制名称" onCopy={() => true} />));
+  await act(async () => write.finish());
+  expect(vi.getTimerCount()).toBe(0);
+  expect(host.querySelector(".lucide-check")).toBeNull();
+
+  await act(async () => host.querySelector("button")!.click());
+  expect(vi.getTimerCount()).toBe(1);
+  await act(async () => root.render(null));
+  expect(vi.getTimerCount()).toBe(0);
+});

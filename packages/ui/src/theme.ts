@@ -1,10 +1,10 @@
+import { APPEARANCE_DENSITIES, DEFAULT_DENSITY, type AppearanceDensity } from "@huhu/contracts";
 import { DEFAULT_THEME, THEME_IDS, type ThemeId } from "./themes/schema.js";
 
 export const MODES = ["light", "dark", "system"] as const;
 export type Mode = (typeof MODES)[number];
 export type Motion = "system" | "standard" | "reduced";
 export type MotionPreference = "system" | "reduced" | "full";
-export type Density = "comfortable" | "compact";
 
 export interface MotionPolicy {
   preference: MotionPreference;
@@ -17,7 +17,7 @@ export interface Appearance {
   mode: Mode;
   motion: Motion;
   fontSize: number;
-  density: Density;
+  density: AppearanceDensity;
   /** 导航栏宽度（176–300）。 */
   navWidth: number;
 }
@@ -31,7 +31,7 @@ export function normalizeAppearance(a: Raw): Appearance {
     mode: MODES.includes(a.mode as Mode) ? (a.mode as Mode) : "system",
     motion: a.motion === "standard" || a.motion === "reduced" ? a.motion : "system",
     fontSize: typeof a.fontSize === "number" && a.fontSize >= 12 && a.fontSize <= 18 ? Math.round(a.fontSize) : 14,
-    density: a.density === "compact" ? "compact" : "comfortable",
+    density: APPEARANCE_DENSITIES.find((density) => density === a.density) ?? DEFAULT_DENSITY,
     navWidth: typeof a.navWidth === "number" && a.navWidth >= 176 && a.navWidth <= 300 ? Math.round(a.navWidth) : 220,
   };
 }
@@ -79,6 +79,7 @@ export function readCachedAppearance(): Appearance | null {
  */
 export class AppearanceController {
   private current: Appearance;
+  private vaultConnection: object | undefined;
   private motionPolicy: MotionPolicy;
   private readonly colorMedia: MediaQueryList | null;
   private readonly motionMedia: MediaQueryList | null;
@@ -112,6 +113,16 @@ export class AppearanceController {
   set(a: Raw): void {
     this.current = normalizeAppearance(a);
     this.apply();
+  }
+  /** 设置页离开后仍可接收保存回执，直到所属 Vault 连接失效。 */
+  bindVault(connection: object): () => void {
+    this.vaultConnection = connection;
+    return () => {
+      if (this.vaultConnection === connection) this.vaultConnection = undefined;
+    };
+  }
+  setForVault(connection: object, a: Raw): void {
+    if (this.vaultConnection === connection) this.set(a);
   }
   get(): Appearance {
     return this.current;

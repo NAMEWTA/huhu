@@ -1,5 +1,5 @@
-import { Badge, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, PageHead, SearchBox, SwipeCategoryBar } from "@huhu/ui";
-import { Blocks, Command, ExternalLink, Info, Lock, Monitor, PackageOpen, Plug, RefreshCw, Settings as SettingsIcon, ShieldCheck } from "lucide-react";
+import { Badge, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, PageHead, SearchBox, Segmented, SwipeCategoryBar } from "@huhu/ui";
+import { Blocks, Command, ExternalLink, Info, Lock, Monitor, PackageOpen, Plug, RefreshCw, Settings2, ShieldCheck } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useModuleIcons, useSettingsPages, type ModuleProps } from "../contributions.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
@@ -36,6 +36,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const cancelUninstall = useRef<HTMLButtonElement>(null);
   const uninstallPending = useRef(false);
   const [uninstalling, setUninstalling] = useState(false);
@@ -50,7 +51,8 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
 
   const byOrigin = useMemo(() => plugins.filter((p) => (origin === "builtin" ? p.origin === "builtin" : p.origin !== "builtin")), [plugins, origin]);
-  const visibleFor = (status: Filter) => byOrigin.filter((p) => (status === "all" || (status === "enabled" ? p.state === "active" : p.state !== "active")) && `${p.title}${p.id}${p.description}`.toLowerCase().includes(query.toLowerCase()));
+  const term = query.trim().toLowerCase();
+  const visibleFor = (status: Filter) => byOrigin.filter((p) => (status === "all" || (status === "enabled" ? p.state === "active" : p.state !== "active")) && `${p.title}${p.id}${p.description}`.toLowerCase().includes(term));
   const visible = visibleFor(filter);
   const current = visible.find((p) => p.id === selectedId) ?? visible[0] ?? null;
   const installedSection = section === "installed" || !TITLE[section];
@@ -113,6 +115,23 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
   function renderPluginList(status: Filter) {
     const rows = status === filter ? visible : visibleFor(status);
     const selected = rows.find((p) => p.id === selectedId) ?? rows[0];
+    const filtered = Boolean(term) || status !== "all";
+    const icon = origin === "builtin" ? ShieldCheck : PackageOpen;
+    if (list.isPending) return <p role="status">正在读取插件…</p>;
+    if (list.isError)
+      return (
+        <div role="alert">
+          <EmptyState
+            icon={icon}
+            title="无法读取插件"
+            action={
+              <Button controlSize="compact" onClick={() => void list.refetch()}>
+                重试读取
+              </Button>
+            }
+          />
+        </div>
+      );
     return (
       <div className="hu-resource-list shell-system-resource-list">
         {rows.map((p) => (
@@ -125,7 +144,27 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
             <span className={`shell-tiny-status ${p.state === "active" ? "on" : p.state === "failed" ? "failed" : ""}`} aria-label={t.plugins.states[p.state]} />
           </button>
         ))}
-        {rows.length === 0 ? <EmptyState icon={origin === "builtin" ? ShieldCheck : PackageOpen} title={query ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "此筛选下没有插件"} /> : null}
+        {rows.length === 0 ? (
+          <EmptyState
+            icon={icon}
+            title={filtered ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "没有内置插件"}
+            action={
+              filtered ? (
+                <Button
+                  controlSize="compact"
+                  variant="ghost"
+                  onClick={() => {
+                    setQuery("");
+                    setFilter("all");
+                    searchRef.current?.focus();
+                  }}
+                >
+                  清除筛选
+                </Button>
+              ) : null
+            }
+          />
+        ) : null}
       </div>
     );
   }
@@ -137,16 +176,22 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
           <span>插件与扩展</span>
           <Badge>{plugins.length}</Badge>
         </div>
-        <div className="shell-plugin-origin-tabs">
-          <button type="button" className={origin === "builtin" ? "active" : ""} onClick={() => (setOrigin("builtin"), setQuery(""), setFilter("all"))}>
-            <ShieldCheck size={14} aria-hidden /> 内置 <small>{counts.builtin}</small>
-          </button>
-          <button type="button" className={origin === "external" ? "active" : ""} onClick={() => (setOrigin("external"), setQuery(""), setFilter("all"))}>
-            <PackageOpen size={14} aria-hidden /> 外部 <small>{counts.external}</small>
-          </button>
-        </div>
-        <div className="hu-system-pane-search">
-          <SearchBox value={query} onChange={setQuery} placeholder={origin === "builtin" ? "搜索内置功能…" : "搜索外部扩展…"} />
+        <Segmented<"builtin" | "external">
+          className="shell-plugin-origin-tabs"
+          label="插件来源"
+          value={origin}
+          options={[
+            { value: "builtin", label: `内置 ${counts.builtin}`, icon: ShieldCheck },
+            { value: "external", label: `外部 ${counts.external}`, icon: PackageOpen },
+          ]}
+          onChange={(next) => {
+            setOrigin(next);
+            setQuery("");
+            setFilter("all");
+          }}
+        />
+        <div className="hu-system-pane-search" data-control-toolbar="">
+          <SearchBox inputRef={searchRef} value={query} onChange={setQuery} placeholder={origin === "builtin" ? "搜索内置功能…" : "搜索外部扩展…"} />
         </div>
         {installedSection ? (
           <SwipeCategoryBar<Filter>
@@ -175,7 +220,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
           description={section === "discover" ? "扩展在独立进程里运行，只能调用你授权的 Huhu 能力。卸载默认保留扩展数据。" : "内置功能随应用交付，外部扩展独立管理。两类插件均使用统一的权限与生命周期。"}
           actions={
             <>
-              <Button icon={RefreshCw} onClick={() => void refresh()}>
+              <Button icon={RefreshCw} controlSize="compact" onClick={() => void refresh()}>
                 刷新
               </Button>
               {section !== "discover" ? (
@@ -302,7 +347,7 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                         {origin === "builtin" ? "内置功能" : "外部扩展"} · {visible.length} 项
                       </p>
                       {current ? (
-                        <article className="shell-plugin-detail hu-card" data-testid="plugin-detail">
+                        <article className="hu-card" data-testid="plugin-detail">
                           <div className="hu-plugin-detail-top">
                             <span className="shell-plugin-hero-icon">{icons[current.id] ?? <Blocks size={28} aria-hidden />}</span>
                             <div className="hu-flex-fill">
@@ -321,14 +366,14 @@ export function PluginCenterModule({ section, onSection, onNavigate }: ModulePro
                             </div>
                             <ChoiceSwitch checked={current.state === "active"} disabled={busy} label={`${current.state === "active" ? t.plugins.disable : t.plugins.enable} ${current.title}`} onChange={(on) => toggle(current, on)} />
                           </div>
-                          <div className="hu-plugin-detail-actions">
+                          <div className="hu-plugin-detail-actions" data-control-toolbar="">
                             {current.state === "active" && (current.contributes?.modules.length ?? 0) > 0 && onNavigate ? (
-                              <Button icon={ExternalLink} data-testid="plugin-open" onClick={() => onNavigate(current.contributes!.modules[0]!)}>
+                              <Button icon={ExternalLink} controlSize="compact" data-testid="plugin-open" onClick={() => onNavigate(current.contributes!.modules[0]!)}>
                                 打开 {current.title}
                               </Button>
                             ) : null}
                             {current.state === "active" && settingsPageOf(current.id) && onNavigate ? (
-                              <Button icon={SettingsIcon} data-testid="plugin-settings" onClick={() => onNavigate("settings", settingsPageOf(current.id)!.id)}>
+                              <Button icon={Settings2} controlSize="compact" data-testid="plugin-settings" onClick={() => onNavigate("settings", settingsPageOf(current.id)!.id)}>
                                 插件设置
                               </Button>
                             ) : null}

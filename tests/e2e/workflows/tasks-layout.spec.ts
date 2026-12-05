@@ -302,15 +302,10 @@ test("分类轨道与关系图共用依赖", async () => {
     await expect(graph.getByTestId("graph-node")).toHaveCount(3);
     await graph.getByTestId("graph-done-toggle").click();
     await expect(graph.getByTestId("graph-node")).toHaveCount(4);
-    // The production window starts with an 800px minimum. Lower it only for this resize fixture.
+    // Exercise the renderer below Electron's native minimum width.
     const narrowWidth = 620;
-    await app.evaluate(({ BrowserWindow }, width) => {
-      const window = BrowserWindow.getAllWindows()[0]!;
-      const [, minHeight] = window.getMinimumSize();
-      window.setMinimumSize(width, minHeight);
-      window.setContentSize(width, 800);
-    }, narrowWidth);
-    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getContentSize()[0])).toBe(narrowWidth);
+    await page.setViewportSize({ width: narrowWidth, height: 800 });
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(narrowWidth);
     const workspace = page.getByTestId("task-workspace");
     await expect.poll(() => workspace.evaluate((element) => element.clientWidth)).toBeLessThan(680);
     await expect(workspace).toHaveAttribute("data-tier", "narrow");

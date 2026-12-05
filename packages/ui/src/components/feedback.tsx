@@ -1,8 +1,87 @@
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Toaster, toast as sonnerToast, type ExternalToast } from "sonner";
-import { CheckCircle2, AlertCircle, Info, LoaderCircle, X } from "lucide-react";
+import { Check, CheckCircle2, AlertCircle, Copy, Info, LoaderCircle, X } from "lucide-react";
+import { Button, IconButton } from "./ui.js";
 
 export type FeedbackKind = "success" | "error" | "info" | "warning";
+
+/** The caller owns the clipboard write. Resolve after the write, return false or reject on failure. */
+export function CopyFeedbackButton({
+  label,
+  onCopy,
+  text,
+  disabled,
+  successMessage,
+  errorMessage = "复制失败，可重试",
+  className = "",
+}: {
+  label: string;
+  onCopy(): void | boolean | Promise<void | boolean>;
+  text?: string;
+  disabled?: boolean;
+  successMessage?: string;
+  errorMessage?: string | ((cause: unknown) => string);
+  className?: string;
+}) {
+  const [status, setStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
+  const [failure, setFailure] = useState("");
+  const operation = useRef<symbol | null>(null);
+  const reset = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pending = status === "pending";
+
+  useLayoutEffect(
+    () => () => {
+      operation.current = null;
+      clearTimeout(reset.current);
+    },
+    [],
+  );
+
+  async function copy() {
+    if (disabled || operation.current) return;
+    const current = Symbol();
+    operation.current = current;
+    clearTimeout(reset.current);
+    setStatus("pending");
+    let succeeded: boolean;
+    let cause: unknown;
+    try {
+      succeeded = (await onCopy()) !== false;
+    } catch (error) {
+      succeeded = false;
+      cause = error;
+    }
+    if (operation.current !== current) return;
+    operation.current = null;
+    if (!succeeded) setFailure(typeof errorMessage === "function" ? errorMessage(cause) : errorMessage);
+    setStatus(succeeded ? "success" : "error");
+    if (succeeded) reset.current = setTimeout(() => setStatus("idle"), 1000);
+  }
+
+  const button = {
+    icon: status === "success" ? Check : Copy,
+    disabled,
+    "aria-busy": pending || undefined,
+    "aria-disabled": pending || undefined,
+    title: status === "success" ? (successMessage ?? "已复制") : label,
+    onClick: () => void copy(),
+  };
+  const showStatus = status === "error" || (status === "success" && successMessage !== undefined);
+  return (
+    <div className={`hu-copy-feedback ${className}`.trimEnd()} data-status={status} data-local-feedback={text !== undefined || successMessage !== undefined || undefined}>
+      {text === undefined ? (
+        <IconButton {...button} controlSize="micro" label={label} />
+      ) : (
+        <Button {...button} variant="ghost" controlSize="compact" aria-label={label}>
+          <span>{text}</span>
+        </Button>
+      )}
+      <span role="status" className="hu-copy-feedback-status" data-visible={showStatus || undefined}>
+        {status === "error" ? failure : status === "success" ? (successMessage ?? "已复制") : pending ? "正在复制…" : ""}
+      </span>
+    </div>
+  );
+}
 
 /** Feedback owned by the target toaster, for operations that outlive the calling pane. */
 export function showWorkbenchFeedback(scope: string, message: string, kind: FeedbackKind = "success", options: ExternalToast = {}) {

@@ -1,7 +1,7 @@
 import { Button, Dialog } from "@huhu/ui";
-import { ArrowUpRight, List, Workflow } from "lucide-react";
-import { AUTOMATION_OCCURRENCE_NAVIGATION, readAutomationOccurrenceLink, useEngine, writeAutomationOccurrenceLink, type ModuleProps } from "@huhu/workbench";
-import { useEffect, useState } from "react";
+import { ArrowUpRight, CalendarClock, List, Workflow } from "lucide-react";
+import { AUTOMATION_OCCURRENCE_NAVIGATION, readAutomationOccurrenceLink, useCapability, useDiscoveredCapabilities, useEngine, writeAutomationOccurrenceLink, type ModuleProps } from "@huhu/workbench";
+import { useCallback, useEffect, useState } from "react";
 import { PlanDirectory } from "./PlanDirectory.js";
 import { OccurrenceHistory } from "./OccurrenceHistory.js";
 import { OccurrenceDetail } from "./OccurrenceDetail.js";
@@ -21,7 +21,15 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
   const [view, setView] = useState<View>("plans");
   const [historyPlan, setHistoryPlan] = useState<string | null>(null);
   const [occurrence, setOccurrence] = useState(() => readAutomationOccurrenceLink(vaultId));
-  const [requestedPlan, setRequestedPlan] = useState<{ id: string } | null>(null);
+  const [requestedPlan, setRequestedPlan] = useState<{ id: string | null } | null>(null);
+  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const capabilities = useDiscoveredCapabilities();
+  const canCreatePlan = vault.data?.readOnly === false && capabilities.data?.some(({ name }) => name === "automations.create");
+  const clearPlanRequest = useCallback(() => setRequestedPlan(null), []);
+  function openNewPlan() {
+    setRequestedPlan({ id: null });
+    setView("plans");
+  }
 
   useEffect(() => {
     const sync = () => setOccurrence(readAutomationOccurrenceLink(vaultId));
@@ -55,6 +63,7 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
                   if (id === "activations") setHistoryPlan(null);
                 }}
               >
+                {id === "plans" ? <CalendarClock size={16} aria-hidden /> : null}
                 {views[id]}
               </button>
             ))}
@@ -73,16 +82,17 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
             onNavigate={onNavigate}
             registerLeaveGuard={registerLeaveGuard}
             requestedPlan={requestedPlan}
+            onPlanRequestHandled={clearPlanRequest}
             onOpenRuns={(plan) => {
               setHistoryPlan(plan);
               setView("activations");
             }}
           />
-          {view === "activations" ? <OccurrenceHistory key={historyPlan ?? ""} planId={historyPlan} back={() => setView("plans")} onNavigate={onNavigate} /> : null}
+          {view === "activations" ? <OccurrenceHistory key={historyPlan ?? ""} planId={historyPlan} back={() => setView("plans")} onNavigate={onNavigate} {...(canCreatePlan && { onCreatePlan: openNewPlan })} /> : null}
           {view === "runs" ? (
-            <div className="automations-task-content automations-plan-history">
+            <div className="automations-plan-history">
               <h1>运行记录</h1>
-              <RunsPanel {...(onNavigate && { onNavigate })} />
+              <RunsPanel {...(onNavigate && { onNavigate })} {...(canCreatePlan && { onCreatePlan: openNewPlan })} />
             </div>
           ) : null}
         </main>

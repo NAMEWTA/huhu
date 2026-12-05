@@ -5,29 +5,69 @@
   justify-content: center;
   text-align: center;
   width: 100%;
-  color: var(--muted);
-  min-height: 220px;
-  padding: 40px 24px;
-  gap: 12px;
+  min-height: 105px;
+  padding: var(--space-3);
+  gap: var(--space-1);
+}
+.hu-empty-state[data-variant="page"] {
+  flex: 1;
+  min-height: 155px;
+  padding: var(--space-5) var(--space-3);
+  gap: 6px;
 }
 .hu-empty-state h3 {
-  font-size: 15px;
   color: var(--text);
+  font-size: var(--fs-list);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.hu-empty-state[data-variant="page"] h3 {
+  font-size: var(--fs-body);
+  font-weight: 600;
 }
 .hu-empty-state p {
-  font-size: 12px;
-  max-width: 360px;
+  max-width: 400px;
+  color: var(--muted);
+  font-size: var(--fs-list);
+  line-height: 1.5;
 }
 .hu-empty-icon {
-  background: var(--muted-bg);
-  border: 1px solid var(--line);
-  width: 54px;
-  height: 54px;
-  border-radius: 14px;
   display: grid;
   place-items: center;
-  color: var(--faint);
-  margin-bottom: 3px;
+  color: var(--muted);
+}
+.hu-copy-feedback {
+  display: inline-grid;
+  justify-items: center;
+  vertical-align: middle;
+  max-inline-size: 100%;
+}
+.hu-copy-feedback[data-local-feedback] {
+  justify-items: start;
+}
+.hu-copy-feedback > .hu-btn {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hu-copy-feedback[data-status="success"] > :is(.hu-icon-btn, .hu-btn),
+.hu-copy-feedback[data-status="success"] > .hu-copy-feedback-status {
+  color: var(--success-text);
+}
+.hu-copy-feedback[data-status="error"] > .hu-copy-feedback-status {
+  color: var(--danger-text);
+}
+.hu-copy-feedback-status[data-visible] {
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+.hu-copy-feedback-status:not([data-visible]) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .hu-callout {
   display: flex;
@@ -73,23 +113,4 @@
   .hu-health-check > .hu-btn {
     margin-left: 0;
   }
-}
-.hu-empty-state h3 {
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.5;
-}
-.hu-empty-state p {
-  max-width: 400px;
-  font-size: var(--fs-list);
-  line-height: 1.7;
-  color: var(--muted);
-}
-.hu-empty-state .hu-empty-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: var(--sidebar);
-  color: var(--muted);
-  box-shadow: none;
 }

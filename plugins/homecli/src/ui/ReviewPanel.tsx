@@ -49,6 +49,7 @@ export function ReviewPanel({
   running,
   provider,
   control,
+  onCommentCount,
 }: {
   spaceId: string;
   spaceRevision: number;
@@ -57,6 +58,7 @@ export function ReviewPanel({
   running: boolean;
   provider: string;
   control: TerminalControl | undefined;
+  onCommentCount?(count: number | undefined): void;
 }) {
   const engine = useEngine();
   const [diff, setDiff] = useState<Diff | null>(null);
@@ -76,11 +78,13 @@ export function ReviewPanel({
     setError(null);
     try {
       setDiff(await engine.call<Diff>("homecli.workspaces.review.diff", { spaceId, spaceRevision, checkoutRoot }));
-      setComments(await engine.call<Comment[]>("homecli.workspaces.review.comments", { sessionId }));
+      const currentComments = await engine.call<Comment[]>("homecli.workspaces.review.comments", { sessionId });
+      setComments(currentComments);
+      onCommentCount?.(currentComments.length);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, [engine, spaceId, spaceRevision, checkoutRoot, sessionId]);
+  }, [engine, spaceId, spaceRevision, checkoutRoot, sessionId, onCommentCount]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -199,26 +203,24 @@ export function ReviewPanel({
       {diff.files.length === 0 ? (
         <EmptyState title={c.clean} />
       ) : (
-        <div className="hu-row" style={{ alignItems: "flex-start" }}>
-          <div style={{ flex: "0 1 18rem", minWidth: 0 }}>
-            <ChangeFileTree
-              title={c.files}
-              files={diff.files.map((entry) => ({
-                id: entry.path,
-                path: entry.path,
-                oldPath: entry.oldPath,
-                status: entry.status,
-                statusLabel: statusLabel[entry.status],
-                detail: entry.binary ? "二进制" : `+${entry.additions} −${entry.deletions}`,
-              }))}
-              selected={file?.path}
-              onSelect={(path) => {
-                setSel(path);
-                setDraft(null);
-              }}
-            />
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="hu-stack">
+          <ChangeFileTree
+            title={c.files}
+            files={diff.files.map((entry) => ({
+              id: entry.path,
+              path: entry.path,
+              oldPath: entry.oldPath,
+              status: entry.status,
+              statusLabel: statusLabel[entry.status],
+              detail: entry.binary ? "二进制" : `+${entry.additions} −${entry.deletions}`,
+            }))}
+            selected={file?.path}
+            onSelect={(path) => {
+              setSel(path);
+              setDraft(null);
+            }}
+          />
+          <div>
             {file ? (
               <>
                 <h3 data-testid="review-file-title">{file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}</h3>

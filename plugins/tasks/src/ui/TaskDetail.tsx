@@ -146,10 +146,10 @@ function DetailTitle({ task, writable, onChanged, onMessage }: { task: TaskDto; 
   );
 }
 
-function Prop({ icon: Icon, name, value, onClick, disabled }: { icon: typeof Folder; name: string; value: ReactNode; onClick?: (() => void) | undefined; disabled?: boolean }) {
+function Prop({ icon: Icon, iconSize = 16, name, value, onClick, disabled }: { icon: typeof Folder; iconSize?: number; name: string; value: ReactNode; onClick?: (() => void) | undefined; disabled?: boolean }) {
   const content = (
     <>
-      <Icon size={16} aria-hidden />
+      <Icon size={iconSize} aria-hidden />
       <span>{name}</span>
       <span className="tasks-prop-value">{value}</span>
     </>
@@ -249,7 +249,7 @@ export function TaskDetail({
               <span className="tasks-detail-type">{task.type === "agent" ? "Agent 任务" : "人工任务"}</span>
             </div>
           </div>
-          <IconButton icon={X} label={t.detail.close} className="tasks-detail-close" data-testid="detail-close" onClick={onClose} />
+          <IconButton icon={X} size={16} label={t.detail.close} className="tasks-detail-close" data-testid="detail-close" onClick={onClose} />
         </div>
         {problems.length > 0 ? (
           <div role="alert" className="hu-callout danger" data-testid="detail-problems">
@@ -268,6 +268,7 @@ export function TaskDetail({
           <Prop icon={Folder} name={t.detail.folder} value={task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot} onClick={task.folderProblem ? undefined : () => onOpenFolder(task.folderId)} />
           <Prop
             icon={CalendarClock}
+            iconSize={14}
             name={t.detail.startAt}
             value={task.startAt ? <time dateTime={task.startAt}>{zone ? formatInstant(task.startAt, zone) : task.startAt}</time> : t.detail.dueNone}
             onClick={onEdit}
@@ -384,11 +385,11 @@ export function TaskDetail({
             </pre>
           </details>
         </section>
-        <div className="tasks-detail-actions">
-          <Button icon={Copy} disabled={!writable || task.readOnly} onClick={onDuplicate}>
+        <div className="tasks-detail-actions" data-control-toolbar="">
+          <Button icon={Copy} controlSize="compact" disabled={!writable || task.readOnly} onClick={onDuplicate}>
             {t.detail.duplicate}
           </Button>
-          <Button variant="danger" icon={Trash2} data-testid="detail-delete" disabled={!writable || task.readOnly} onClick={() => setConfirmDelete(true)}>
+          <Button variant="danger" icon={Trash2} controlSize="compact" data-testid="detail-delete" disabled={!writable || task.readOnly} onClick={() => setConfirmDelete(true)}>
             {t.detail.delete}
           </Button>
         </div>

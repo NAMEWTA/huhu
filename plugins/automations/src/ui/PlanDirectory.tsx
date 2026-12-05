@@ -85,12 +85,14 @@ export function PlanDirectory({
   onOpenRuns,
   registerLeaveGuard,
   requestedPlan,
+  onPlanRequestHandled,
 }: {
   active: boolean;
   onNavigate: ModuleProps["onNavigate"];
   registerLeaveGuard: ModuleProps["registerLeaveGuard"];
   onOpenRuns(planId: string): void;
-  requestedPlan: { id: string } | null;
+  requestedPlan: { id: string | null } | null;
+  onPlanRequestHandled?(): void;
 }) {
   const engine = useEngine();
   const { zone } = useWorkbenchTimeZone();
@@ -108,6 +110,7 @@ export function PlanDirectory({
   const submitted = useRef(false);
   const detailRef = useRef<HTMLHeadingElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const createRef = useRef<HTMLButtonElement>(null);
   const sourceLookup = useRef<AbortController | null>(null);
   const focusDetail = useRef(selected !== null);
   const cursor = cursors.at(-1);
@@ -124,7 +127,7 @@ export function PlanDirectory({
     },
     { enabled: active },
   );
-  const rows = plans.data?.plans ?? [];
+  const rows = plans.error ? [] : (plans.data?.plans ?? []);
   const detail = useCapability<PlanSummary | null>("automations.plans.read", { planId: selected }, { enabled: active && selected !== null });
   const selectedPlan = detail.data?.intent === "deleted" ? null : detail.data;
   const empty = useCapability<Page>("automations.plans.list", { limit: 1 }, { enabled: active && Boolean(filter.plugin || filter.action || filter.state || filter.query) });
@@ -141,11 +144,20 @@ export function PlanDirectory({
   }, [selectedPlan]);
   useEffect(() => () => sourceLookup.current?.abort(), [active, selected]);
   useEffect(() => {
-    if (!requestedPlan) return;
-    focusDetail.current = true;
-    setSelected(requestedPlan.id);
-    writeAutomationPlanLink(engine.vaultId, requestedPlan.id);
-  }, [requestedPlan, engine.vaultId]);
+    if (!active || !requestedPlan) return;
+    if (requestedPlan.id === null) {
+      if (canCreate) {
+        createRef.current?.focus({ preventScroll: true });
+        setError("");
+        setSheet({ kind: "rule" });
+      }
+    } else {
+      focusDetail.current = true;
+      setSelected(requestedPlan.id);
+      writeAutomationPlanLink(engine.vaultId, requestedPlan.id);
+    }
+    onPlanRequestHandled?.();
+  }, [active, requestedPlan, engine.vaultId, canCreate, onPlanRequestHandled]);
 
   function select(planId: string | null) {
     setSelected(planId);
@@ -291,13 +303,12 @@ export function PlanDirectory({
           <Button icon={Plus} disabled={!canObserve} onClick={() => openSheet({ kind: "observation" })}>
             新建状态观察
           </Button>
-          <Button variant="primary" icon={Plus} disabled={!canCreate} onClick={() => openSheet({ kind: "rule" })} data-testid="rule-new">
+          <Button ref={createRef} variant="primary" icon={Plus} disabled={!canCreate} onClick={() => openSheet({ kind: "rule" })} data-testid="rule-new">
             新建计划
           </Button>
         </div>
       </div>
       {vault.data?.readOnly ? <Banner>当前 Vault 为只读。</Banner> : null}
-      {plans.error ? <Banner tone="danger">{plans.error.message}</Banner> : null}
       {error && !sheet ? <Banner tone="danger">{error}</Banner> : null}
       {write && !sheet ? (
         <Button disabled={busy} onClick={() => void submit(write)}>
@@ -373,7 +384,43 @@ export function PlanDirectory({
                 rowKey={(plan) => plan.planId}
                 rowAttrs={(plan) => ({ "data-plan-id": plan.planId })}
                 selectedKey={selected}
-                empty={!plans.isError ? <EmptyState icon={Workflow} title={allEmpty ? "尚无计划" : "没有匹配的计划"} hint={allEmpty ? "可新建计划，或从模板开始。" : "调整筛选条件或返回上一页。"} /> : "暂时无法读取计划"}
+                empty={
+                  plans.isError ? (
+                    <EmptyState
+                      title={plans.error.message}
+                      action={
+                        <Button variant="ghost" controlSize="compact" onClick={() => void plans.refetch()}>
+                          重试
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={Workflow}
+                      title={allEmpty ? "尚无计划" : "没有匹配的计划"}
+                      action={
+                        allEmpty
+                          ? canCreate && (
+                              <Button variant="ghost" controlSize="compact" onClick={() => openSheet({ kind: "rule" })}>
+                                新建计划
+                              </Button>
+                            )
+                          : filtersActive && (
+                              <Button
+                                variant="ghost"
+                                controlSize="compact"
+                                onClick={() => {
+                                  filterBy(initialFilter);
+                                  searchRef.current?.focus();
+                                }}
+                              >
+                                清除筛选
+                              </Button>
+                            )
+                      }
+                    />
+                  )
+                }
                 columns={[
                   {
                     id: "title",

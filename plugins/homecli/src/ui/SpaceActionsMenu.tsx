@@ -1,5 +1,5 @@
 import { Button, IconButton, Popover, identityColor } from "@huhu/ui";
-import { ChevronRight, Ellipsis, Eye, Folder, FolderOpen, GitBranch, Monitor, PanelLeftClose, Pencil, Server, Trash2 } from "lucide-react";
+import { ChevronRight, Ellipsis, Eye, Folder, FolderOpen, FolderTree, Monitor, PanelLeftClose, Pencil, Server, Trash2 } from "lucide-react";
 import { useRef, useState, type CSSProperties, type MouseEvent, type KeyboardEvent, type ReactNode } from "react";
 import type { Space } from "../shared/space.js";
 import type { WorkbenchAgent } from "../shared/workbench-agents.js";
@@ -58,6 +58,7 @@ export function SpaceActionsMenu({
   row?(bindings: Bindings): ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [portal, setPortal] = useState<HTMLElement>();
   const [anchor, setAnchor] = useState<{ x: number; y: number }>();
   const invoker = useRef<HTMLElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -70,6 +71,7 @@ export function SpaceActionsMenu({
   const buttons = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)')];
   function show(element: HTMLButtonElement, point?: { x: number; y: number }) {
     invoker.current = element;
+    setPortal(element.closest("dialog") ?? undefined);
     element.focus({ preventScroll: true });
     setAnchor(point);
     setOpen(true);
@@ -107,6 +109,7 @@ export function SpaceActionsMenu({
       onOpenChange={(next) => {
         if (next) {
           invoker.current = trigger.current;
+          setPortal(trigger.current?.closest("dialog") ?? undefined);
           setAnchor(undefined);
         }
         setOpen(next);
@@ -117,7 +120,7 @@ export function SpaceActionsMenu({
         <IconButton ref={trigger} icon={Ellipsis} label={label} aria-haspopup="menu" className="homecli-chrome-button" onContextMenu={context} onKeyDown={keyboard} />
       </Popover.Trigger>
       {anchor && <Popover.Anchor aria-hidden style={{ position: "fixed", left: anchor.x, top: anchor.y, width: 0, height: 0, pointerEvents: "none" }} />}
-      <Popover.Portal>
+      <Popover.Portal {...(portal && { container: portal })}>
         <Popover.Content
           role="menu"
           aria-label={label}
@@ -168,7 +171,7 @@ export function SpaceActionsMenu({
             编辑名称与目录…
           </Button>
           {branch && (
-            <Button role="menuitem" tabIndex={-1} icon={GitBranch} variant="ghost" disabled={!actionable} title={reason} onClick={() => run(() => actions.worktree(space))}>
+            <Button role="menuitem" tabIndex={-1} icon={FolderTree} variant="ghost" disabled={!actionable} title={reason} onClick={() => run(() => actions.worktree(space))}>
               新建 Git 工作树…
             </Button>
           )}

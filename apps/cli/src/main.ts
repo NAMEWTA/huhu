@@ -8,7 +8,7 @@ import path from "node:path";
 import { guideManual, readSkillBundle } from "@huhu/vault/bundled-skills";
 import type { EngineMode } from "@huhu/vault";
 
-export const VERSION = "0.0.2";
+export const VERSION = "0.0.3";
 
 /** 运行 CLI，返回退出码。 */
 export async function run(argv: string[], io: { out: (s: string) => void; err: (s: string) => void } = { out: (s) => process.stdout.write(s + "\n"), err: (s) => process.stderr.write(s + "\n") }): Promise<number> {

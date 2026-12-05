@@ -108,12 +108,24 @@
     font-size: var(--fs-meta);
     list-style: none;
   }
-  /* 流水表：日期、类型、金额、操作各占一行，不折行撑高；超出宽度由表格滚动区承接。 */
-  .ledger-nowrap {
-    white-space: nowrap;
+  .ledger-record-table {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-2);
   }
-  .ledger-record-title {
-    min-inline-size: 8rem;
+  .ledger-record-table .ledger-nowrap {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .ledger-record-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-1);
+  }
+  .ledger-record-actions > .hu-btn:not([data-control-size]) {
+    --control-h: var(--control-compact-h);
+    padding-inline: 7px;
   }
   .ledger-row-actions {
     flex-wrap: nowrap;

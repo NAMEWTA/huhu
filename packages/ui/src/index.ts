@@ -6,6 +6,7 @@ export * from "./components/TerminalView.js";
 export { validTerminalPattern, type TerminalHighlightPattern } from "./components/terminal-highlight-patterns.js";
 export * from "./components/Dialog.js";
 export * from "./components/Segmented.js";
+export * from "./components/SettingsGroup.js";
 export * from "./components/DateFields.js";
 export * from "./components/ScheduleSummary.js";
 export { MonthCalendar } from "./components/MonthCalendar.js";

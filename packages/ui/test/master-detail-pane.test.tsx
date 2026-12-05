@@ -185,6 +185,21 @@ test("back plays the push in reverse, keeps the old detail while leaving and ret
   expect(host.querySelector("[data-testid=title]")).toBeNull();
 });
 
+test("the push keeps focus on Back when it was focused before the first animation frame", async () => {
+  await act(() => root.render(<Harness />));
+  resize(700);
+  row("b").focus();
+  click(row("b"));
+  const backButton = back()!;
+  backButton.focus();
+
+  await act(async () => undefined);
+  expect(document.activeElement).toBe(backButton);
+  click(backButton);
+  expect(pane().dataset.detail).toBe("closed");
+  expect(document.activeElement).toBe(row("b"));
+});
+
 test("when the trigger row is gone focus lands on the owner's fallback, never on the body", async () => {
   await act(() => root.render(<Harness />));
   resize(700);

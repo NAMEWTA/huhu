@@ -223,6 +223,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const [reading, setReading] = useState(false);
   const [layout, setLayout] = useState<MasterDetailLayout>("split");
   const rootRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const noteRef = useRef<HTMLDivElement>(null);
@@ -456,6 +457,21 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   };
   const renderList = (s: Status) => {
     const list = lists[s];
+    if (every.isPending) return <p role="status">正在读取收件箱…</p>;
+    if (every.isError)
+      return (
+        <div role="alert">
+          <EmptyState
+            icon={Inbox}
+            title="无法读取收件箱"
+            action={
+              <Button controlSize="compact" onClick={() => void every.refetch()}>
+                重试读取
+              </Button>
+            }
+          />
+        </div>
+      );
     return (
       <div className="inbox-knowledge-inbox-panel">
         {checked.size > 0 && s === status ? (
@@ -490,18 +506,20 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                 query || source ? (
                   <Button
                     variant="ghost"
+                    controlSize="compact"
                     onClick={() => {
                       setQuery("");
                       setSource("");
+                      searchRef.current?.focus();
                     }}
                   >
                     {query ? "清空搜索" : "清除筛选"}
                   </Button>
-                ) : (
-                  <Button variant="ghost" disabled={readOnly} title={readOnly ? "当前 Vault 为只读" : undefined} onClick={() => openDialog({ kind: "edit", item: null })}>
+                ) : s === "pending" && !readOnly ? (
+                  <Button variant="ghost" controlSize="compact" onClick={() => openDialog({ kind: "edit", item: null })}>
                     捕获新想法
                   </Button>
-                )
+                ) : null
               }
             />
           ) : null}
@@ -571,8 +589,8 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
               }}
               categories={STATUSES.map((s) => ({ value: s, label: t.statuses[s], count: lists[s].length }))}
               toolbar={
-                <div className="inbox-knowledge-inbox-filters">
-                  <SearchBox value={query} onChange={setQuery} placeholder="搜索收集内容…" />
+                <div className="inbox-knowledge-inbox-filters" data-control-toolbar="">
+                  <SearchBox inputRef={searchRef} value={query} onChange={setQuery} placeholder="搜索收集内容…" />
                   {source ? (
                     <button type="button" className="inbox-knowledge-inbox-source-chip" aria-label={`清除来源筛选：${source}`} onClick={() => setSource("")}>
                       <span>来源：{source}</span>
@@ -687,7 +705,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                 ) : null}
               </article>
             ) : (
-              <EmptyState icon={Inbox} title="一张清爽的工作桌" hint="新的灵感可以先放在这里，再从容地整理。" />
+              <EmptyState icon={Inbox} title="选择一条收集内容" />
             )}
           </section>
         }

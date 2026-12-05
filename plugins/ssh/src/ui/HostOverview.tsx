@@ -1,6 +1,7 @@
-import { Badge, Button, EmptyState, PageHead } from "@huhu/ui";
-import { Pencil, Play, Plus, Server } from "lucide-react";
-import type { ReactNode } from "react";
+import { Badge, Button, EmptyState, PageHead, SearchBox, Select } from "@huhu/ui";
+import { Clock, FolderOpen, Globe, Pencil, Play, Plus, Server } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
 import type { OutboundProxySummary } from "../shared/outbound-proxy.js";
 import { routeForHost } from "../shared/route.js";
 import type { ConnectionStatus } from "../shared/trust.js";
@@ -72,6 +73,7 @@ export function HostOverview({
   extra,
   onAction,
   onConnect,
+  onSelect,
   onFiles,
   onImport,
 }: {
@@ -85,9 +87,11 @@ export function HostOverview({
   extra: ReactNode;
   onAction(action: HostAction): void;
   onConnect(host: Host): void;
+  onSelect(host: Host): void;
   onFiles(host: Host): void;
   onImport?: (() => void) | undefined;
 }) {
+  const [query, setQuery] = useState("");
   if (!host)
     return (
       <div className="ssh-empty-host">
@@ -129,39 +133,63 @@ export function HostOverview({
   ];
   if (host.tags.length) rows.push({ label: "标签", value: host.tags.join("、") });
   const recent = audit.filter((entry) => entry.hostId === host.id && ["connect", "disconnect"].includes(entry.action)).slice(0, 6);
+  const terms = hostSearchTerms(query);
+  const matchingHosts = hosts.filter((candidate) => matchesHostSearch(candidate, terms));
   return (
     <div className="ssh-host-overview">
-      <PageHead
-        title={host.name}
-        actions={
-          <>
-            <Button icon={Pencil} data-testid="ssh-host-edit" onClick={() => onAction({ kind: "edit", host })}>
-              编辑
-            </Button>
-            <ActionMenu
-              label="更多操作"
-              actions={[
-                { label: "打开独立文件管理", run: () => onFiles(host) },
-                { label: "复制主机", run: () => onAction({ kind: "copy", host }) },
-                { label: "删除…", danger: true, run: () => onAction({ kind: "remove", host }) },
-              ]}
-            />
-            <Button variant="primary" icon={Play} onClick={() => onConnect(host)}>
-              {connected ? "切换到连接" : "连接"}
-            </Button>
-          </>
-        }
-      >
+      <PageHead title={host.name}>
         <div className="ssh-host-subtitle">
           <code className="muted">
+            <Globe size={14} aria-hidden />
             {host.user}@{hostEndpoint(host)}
           </code>
           <Badge tone={connected ? "success" : failed ? "danger" : "neutral"}>{status}</Badge>
         </div>
       </PageHead>
+      <div role="group" aria-label="SSH 工具" className="ssh-toolbar ssh-host-tools" data-control-toolbar>
+        <Button variant="primary" icon={Play} onClick={() => onConnect(host)}>
+          {connected ? "切换到连接" : "连接"}
+        </Button>
+        <Select
+          aria-label="主机"
+          value={host.id}
+          onChange={(event) => {
+            const next = hosts.find(({ id }) => id === event.target.value);
+            if (next) onSelect(next);
+          }}
+        >
+          {!matchingHosts.some(({ id }) => id === host.id) && <option value={host.id}>{host.name}</option>}
+          {matchingHosts.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </Select>
+        <SearchBox value={query} onChange={setQuery} placeholder="搜索主机" />
+        <Button icon={FolderOpen} aria-label="打开独立文件管理" onClick={() => onFiles(host)}>
+          SFTP
+        </Button>
+        <Button icon={Pencil} data-testid="ssh-host-edit" onClick={() => onAction({ kind: "edit", host })}>
+          编辑
+        </Button>
+        <ActionMenu
+          label="更多操作"
+          actions={[
+            { label: "复制主机", run: () => onAction({ kind: "copy", host }) },
+            { label: "删除…", danger: true, run: () => onAction({ kind: "remove", host }) },
+          ]}
+        />
+      </div>
+      {terms.length > 0 && matchingHosts.length === 0 && (
+        <p className="ssh-host-filter-empty" role="status">
+          没有匹配的主机
+        </p>
+      )}
       <div className="ssh-host-grid">
         <section className="hu-card ssh-host-card">
-          <h2>连接信息</h2>
+          <h2 className="ssh-host-summary-heading">
+            <Server size={14} aria-hidden /> 连接信息
+          </h2>
           <dl className="ssh-host-details">
             {rows.map(({ label, value }) => (
               <div key={label}>
@@ -194,7 +222,9 @@ export function HostOverview({
           {tunnels}
         </section>
         <section className="hu-card ssh-host-card ssh-host-wide">
-          <h2>最近会话</h2>
+          <h2 className="ssh-host-summary-heading">
+            <Clock size={14} aria-hidden /> 最近会话
+          </h2>
           {recent.length ? (
             <ul className="ssh-connection-log">
               {recent.map((entry, i) => (
