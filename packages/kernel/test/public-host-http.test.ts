@@ -271,7 +271,7 @@ test("公开 Host 将邮件二进制附件交给签发会话，保留 JSON 请�
   const login = await request(sessionPath, { method: "POST", headers: { origin: base, authorization: `Bearer ${key.token}` } });
   const cookie = issuedCookie(login.headers.get("set-cookie"));
   const bootstrap = WebBootstrapSchema.parse(await (await request(bootstrapPath, { headers: { cookie } })).json());
-  const upload = (headers: Record<string, string>, body: BodyInit) =>
+  const upload = (headers: Record<string, string>, body: NonNullable<RequestInit["body"]>) =>
     request(`/api/v1/mail/attachments/${handle}`, { method: "POST", headers: { origin: base, "content-type": "application/octet-stream", ...headers }, body });
   const bytes = new Uint8Array(9 * 1024 * 1024).fill(52);
   const response = await upload({ cookie }, bytes);
