@@ -110,8 +110,13 @@ test("静默 Worker 超时后回退，含环的关系仍能排版并保留两条
     true,
     new AbortController().signal,
   );
+  let settled = false;
+  void pending.finally(() => {
+    settled = true;
+  });
   await vi.advanceTimersByTimeAsync(10_000);
-  await vi.runOnlyPendingTimersAsync();
+  // 回退的 ELK 包何时加载完取决于机器负载，它在假时钟下排的计时器要继续推进，直到排版结束。
+  await vi.waitFor(() => expect(settled).toBe(true), { timeout: 25_000, interval: 20 });
   vi.useRealTimers();
   const result = await pending;
   expect(workers[0]!.terminate).toHaveBeenCalledOnce();

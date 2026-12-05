@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 import { AutomationsService } from "@huhu/plugin-automations/engine";
 import { OperationLog, SemanticRepository } from "@huhu/vault";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { boot, readLiveEndpoint, type RunningEngine } from "../src/boot.js";
 
@@ -27,6 +27,21 @@ const tmp = () => {
   const d = mkdtempSync(path.join(tmpdir(), "huhu-e-"));
   dirs.push(d);
   return d;
+};
+/** 派遣候选要求本机有可无头运行的 CLI。用 PATH 最前面的假 codex 让结果不依赖运行器装了什么，返回恢复函数。 */
+const withFakeCodex = (): (() => void) => {
+  const bin = tmp();
+  if (process.platform === "win32") writeFileSync(path.join(bin, "codex.cmd"), "@echo codex-cli 0.0.0\r\n");
+  else {
+    writeFileSync(path.join(bin, "codex"), "#!/bin/sh\necho codex-cli 0.0.0\n");
+    chmodSync(path.join(bin, "codex"), 0o755);
+  }
+  const previous = process.env["PATH"];
+  process.env["PATH"] = [bin, previous].filter(Boolean).join(path.delimiter);
+  return () => {
+    if (previous === undefined) delete process.env["PATH"];
+    else process.env["PATH"] = previous;
+  };
 };
 const post = (e: RunningEngine, token: string, body: unknown) =>
   fetch(`http://127.0.0.1:${e.port}/api/v1/call`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json() as Promise<Reply>);
@@ -540,6 +555,7 @@ describe("Engine 启动与关闭", () => {
     90_000,
   );
   test("Agent 任务自动化的预览和立即运行使用同一持久发生与派遣记录", async () => {
+    onTestFinished(withFakeCodex());
     const dir = tmp();
     const e = await boot({ vaultPath: dir, create: true, taskDispatchExecutor: null });
     engines.push(e);
@@ -577,6 +593,7 @@ describe("Engine 启动与关闭", () => {
     expect(await call("homecli.sessions.list", { spaceId: space!.id })).toMatchObject({ ok: true, data: [] });
   }, 30_000);
   test("恢复 Engine 时只查询新任务派遣，旧监督记录保留原字节", async () => {
+    onTestFinished(withFakeCodex());
     const dir = tmp();
     let engine = await boot({ vaultPath: dir, create: true, taskDispatchExecutor: null });
     engines.push(engine);
