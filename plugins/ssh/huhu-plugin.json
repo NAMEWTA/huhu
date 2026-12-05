@@ -92,6 +92,7 @@
       "ssh.sftp.cancel",
       "ssh.sftp.delete",
       "ssh.sftp.download",
+      "ssh.sftp.download.grant",
       "ssh.sftp.list",
       "ssh.sftp.mkdir",
       "ssh.sftp.read",

@@ -1166,6 +1166,16 @@ export const sshCapabilityDescriptors = {
     input: z.union([DownloadBytes, FileSessionId.extend({ remotePath: z.string(), localPath: z.string(), overwrite: z.boolean().default(false) })]),
     output: z.union([DownloadPage, Size]),
   }),
+  sftpDownloadGrant: defineCapabilityDescriptor({
+    ...ssh,
+    name: "ssh.sftp.download.grant",
+    title: "签发浏览器下载句柄",
+    description: "为当前 Web 会话的已选远端文件签发一次性下载句柄，绑定原文件修订。",
+    scope: "read",
+    risk: "normal",
+    input: FileSessionId.extend({ remotePath: RemoteFilePath, expectedRevision: TargetRevision }),
+    output: z.strictObject({ handle: z.uuidv4() }),
+  }),
   sftpCancel: defineCapabilityDescriptor({
     ...resource,
     name: "ssh.sftp.cancel",

@@ -1,14 +1,17 @@
-import { createHash, type Hash } from "node:crypto";
+import { createHash, randomUUID, type Hash } from "node:crypto";
 import type { SFTPWrapper } from "ssh2";
 import { HuhuError, errors } from "@huhu/contracts";
+import type { AuthorizedDownload, WebSessionPrincipal } from "@huhu/kernel";
 import type { z } from "zod";
 import type { FileSessions } from "./file-sessions.js";
 import type { SshManager } from "./manager.js";
-import type { DownloadBytes, TransferHandle } from "./public-files.js";
-import { downloadChunk } from "./sftp.js";
+import { DownloadBytes, type TransferHandle } from "./public-files.js";
+import { downloadChunk, properties, SFTP_TRANSFER_MAX } from "./sftp.js";
 
 type Request = z.output<typeof DownloadBytes>;
 type Page = Awaited<ReturnType<typeof downloadChunk>>;
+type BrowserDownloadInput = { fileSessionId: string; remotePath: string; expectedRevision: string };
+const browserChunkBytes = DownloadBytes.shape.limit.parse(undefined);
 type Session = {
   fileSessionId: string;
   remotePath: string;
@@ -31,6 +34,43 @@ export class WorkbenchDownloads {
     private readonly manager: SshManager,
     private readonly files: FileSessions,
   ) {}
+
+  /** The Engine supplies the authenticated Web principal and a Workbench file selection. */
+  async prepareBrowserDownload(session: WebSessionPrincipal, input: BrowserDownloadInput, signal: AbortSignal): Promise<AuthorizedDownload> {
+    const active = AbortSignal.any([session.signal, signal]);
+    const source = this.files.source(input);
+    if (source.externalClient) throw errors.permissionDenied("SSH 工作台文件会话");
+    const file = await this.manager.withSftp(source, "client-download-prepare", input.remotePath, (channel) => properties(channel, input.remotePath), { signal: active });
+    active.throwIfAborted();
+    if (file.type !== "file" || file.size === null) throw errors.invalidInput("只能下载普通文件");
+    if (file.revision !== input.expectedRevision) throw errors.versionConflict(file.revision);
+    if (file.size > SFTP_TRANSFER_MAX) throw errors.invalidInput("文件超过 512 MiB 传输上限");
+    const selection = { fileSessionId: source.fileSessionId, remotePath: file.path, expectedRevision: file.revision };
+    return {
+      direction: "download",
+      session,
+      filename: file.name,
+      size: file.size,
+      resourceSignal: source.signal,
+      read: (transferSignal: AbortSignal) => this.browserChunks(session.caller, selection, transferSignal),
+    };
+  }
+
+  private async *browserChunks(caller: string, { fileSessionId, remotePath, expectedRevision }: BrowserDownloadInput, signal: AbortSignal) {
+    const transferId = randomUUID();
+    let offset = 0;
+    try {
+      for (;;) {
+        const page = await this.read(caller, { transferId, fileSessionId, remotePath, offset, limit: browserChunkBytes, ...(offset > 0 && { expectedRevision }) }, signal);
+        if (page.revision !== expectedRevision) throw errors.versionConflict(page.revision);
+        yield Buffer.from(page.dataBase64, "base64");
+        if (page.eof) return;
+        offset = page.nextOffset;
+      }
+    } finally {
+      await this.cancel(caller, { fileSessionId, transferId });
+    }
+  }
 
   private open(caller: string, input: Request, key: string): Session {
     if (input.offset !== 0 || input.expectedRevision !== undefined) throw errors.invalidInput("下载需要从首块开始");

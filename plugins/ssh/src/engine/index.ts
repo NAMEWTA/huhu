@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { Context } from "@huhu/cordis";
 import { errors, HuhuError, isWorkbenchCaller, periodicPlanSourceService, type PeriodicPlanSource } from "@huhu/contracts";
-import { bindCapability, OperationReceipts, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
+import { bindCapability, OperationReceipts, type AuthorizedDownload, type CapabilityContext, type HuhuApi, type WebSessionPrincipal } from "@huhu/kernel";
 import { ForwardRuleReceipt, MonitorPanelReceipt, sshCapabilityDescriptors, WorkspaceTemplateReceipt } from "./capabilities.js";
 import type { WorkspaceTemplate } from "../shared/workspace.js";
 import { SaveForward } from "../shared/forwarding.js";
@@ -77,7 +77,20 @@ export function sshPortablePackageFiles(files: HuhuApi["vault"]["files"]) {
   return [hostPackageFile(files), keyLibraryPackageFile(files), ...outboundProxyPackageFiles(files)];
 }
 
-export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredentialHost, execJobs?: { runtimeDir: string; vaultInstance: string; retainActivity?: RetainActivity }): { manager: SshManager } {
+export interface SshOptions {
+  browserDownload?: {
+    principal(caller: string, subject: string): WebSessionPrincipal | null;
+    issue(download: AuthorizedDownload): string;
+  };
+}
+
+export function apply(
+  ctx: Context,
+  api: HuhuApi,
+  credentialHost?: SshCredentialHost,
+  execJobs?: { runtimeDir: string; vaultInstance: string; retainActivity?: RetainActivity },
+  { browserDownload }: SshOptions = {},
+): { manager: SshManager } {
   const root = path.join(api.vault.stateDir, "ssh");
   const relativeState = path.relative(api.vault.files.root, root);
   const stateInVault = !path.isAbsolute(relativeState) && relativeState !== ".." && !relativeState.startsWith(`..${path.sep}`);
@@ -1104,6 +1117,21 @@ export function apply(ctx: Context, api: HuhuApi, credentialHost?: SshCredential
       return publicFiles.download(context, input);
     }),
   );
+  if (browserDownload) {
+    api.defineCapability(
+      bindCapability(sshCapabilityDescriptors.sftpDownloadGrant, async (context, input) => {
+        const { caller, subject, signal } = context;
+        if (!caller.startsWith("web:") || !subject || context.delegatedBy) throw errors.permissionDenied("SSH 浏览器下载");
+        const session = browserDownload.principal(caller, subject);
+        if (!session || session.caller !== caller || session.subject !== subject || session.signal.aborted) throw errors.permissionDenied("SSH 浏览器下载会话");
+        const download = await workbenchDownloads.prepareBrowserDownload(session, input, signal);
+        signal.throwIfAborted();
+        context.assertCapabilityCurrent?.();
+        if (browserDownload.principal(caller, subject) !== session) throw errors.permissionDenied("SSH 浏览器下载会话");
+        return { handle: browserDownload.issue(download) };
+      }),
+    );
+  }
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.sftpCancel, (context, input) => {
       if ("transferId" in input) return isWorkbenchCaller(context.caller) ? workbenchDownloads.cancel(context.caller, input) : publicFiles.cancelTransfer(context, input);
