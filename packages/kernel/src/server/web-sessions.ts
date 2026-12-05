@@ -60,6 +60,8 @@ export interface WebSessionGeneration {
   readonly generation: string;
   login(request: WebSessionLogin): WebSessionLoginResult;
   authenticate(token: string | undefined): WebSessionPrincipal | null;
+  /** For trusted Engine code that already received an authenticated caller and subject. */
+  principal(caller: string, subject: string): WebSessionPrincipal | null;
   logout(token: string | undefined): boolean;
   close(): void;
 }
@@ -103,6 +105,14 @@ export class WebSessions {
       generation: id,
       login: (request) => this.login(generation, request),
       authenticate: (token) => this.find(generation, token)?.principal ?? null,
+      principal: (caller, subject) => {
+        for (const session of this.byKey.get(subject) ?? []) {
+          if (session.generation === generation && session.principal.caller === caller) {
+            return this.current(session)?.principal ?? null;
+          }
+        }
+        return null;
+      },
       logout: (token) => {
         const session = this.find(generation, token);
         if (!session) return false;
@@ -199,6 +209,10 @@ export class WebSessions {
     if (!token || !sessionToken.test(token)) return undefined;
     const session = this.sessions.get(TokenTable.hashHex(token));
     if (!session || session.generation !== generation) return undefined;
+    return this.current(session, now);
+  }
+
+  private current(session: Session, now = Date.now()): Session | undefined {
     if (session.principal.expiresAt <= now) session.controller.abort();
     return session.principal.signal.aborted ? undefined : session;
   }

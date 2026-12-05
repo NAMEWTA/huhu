@@ -81,6 +81,9 @@ test("三份会话的主动到期、主动退出与 Key 撤销分别取消各自
     generation: "one",
   });
   expect(one.authenticate(first.token)).not.toHaveProperty("token");
+  expect(one.principal(first.principal.caller, first.principal.subject)).toBe(first.principal);
+  expect(one.principal(first.principal.caller, third.principal.subject)).toBeNull();
+  expect(one.principal("web:unknown", first.principal.subject)).toBeNull();
 
   vi.advanceTimersByTime(1_999);
   expect(one.authenticate(first.token)).toBe(first.principal);
@@ -89,6 +92,7 @@ test("三份会话的主动到期、主动退出与 Key 撤销分别取消各自
   expect(first.principal.signal.aborted).toBe(true);
   await expect(firstCall).resolves.toBe("cancelled");
   expect(one.authenticate(first.token)).toBeNull();
+  expect(one.principal(first.principal.caller, first.principal.subject)).toBeNull();
   expect(second.principal.signal.aborted).toBe(false);
   expect(thirdCancelled).not.toHaveBeenCalled();
 
@@ -138,6 +142,7 @@ test("监听代次各管会话并跨代次收回同 Key 最早的一个会话", 
   const second = login(two, "web-secret-a", first.token);
   expect(one.authenticate(second.token)).toBeNull();
   expect(two.authenticate(first.token)).toBeNull();
+  expect(two.principal(first.principal.caller, first.principal.subject)).toBeNull();
   expect(two.logout(first.token)).toBe(false);
   expect(first.principal.signal.aborted).toBe(false);
 
@@ -151,6 +156,7 @@ test("监听代次各管会话并跨代次收回同 Key 最早的一个会话", 
 
   const independent = login(one, "web-secret-b");
   two.close();
+  expect(two.principal(second.principal.caller, second.principal.subject)).toBeNull();
   expect(second.principal.signal.aborted).toBe(true);
   expect(fourth.principal.signal.aborted).toBe(true);
   expect(independent.principal.signal.aborted).toBe(false);
