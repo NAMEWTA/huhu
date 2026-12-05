@@ -30,6 +30,7 @@ export { WebShareService } from "./server/web-share.js";
 export { PublicHostConfigService, type PublicHostOptions, type PublicHostStartMode, type PublicHostStatus } from "./server/public-host-config.js";
 export { createPublicHostHttpHandler, createPublicMcpHttpHandler, type PublicHostHttpOptions } from "./server/public-host-http.js";
 export { checkPublicIngress, type PublicIngressMatch } from "./server/public-ingress.js";
+export { createPublicWebSessionHttp, type PublicWebSessionHttp, type PublicWebSessionHttpOptions } from "./server/public-web-session-http.js";
 export { WebSessions, type WebSessionGeneration, type WebSessionPolicy, type WebSessionPrincipal } from "./server/web-sessions.js";
 export { registerWebShareCapabilities } from "./capabilities/web-share.js";
 export * from "./knowledge-access.js";

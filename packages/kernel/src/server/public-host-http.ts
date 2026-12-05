@@ -4,6 +4,7 @@ import { createMcpHttpHandler, type McpSessions } from "./http-app.js";
 import { bearerFrom } from "./ingress.js";
 import type { PublicHostStatus } from "./public-host-config.js";
 import { checkPublicIngress, type PublicIngressMatch } from "./public-ingress.js";
+import type { PublicWebSessionHttp } from "./public-web-session-http.js";
 import type { TokenTable } from "./tokens.js";
 import { isWebEmojiAssetPath, webAssets } from "./web-assets.js";
 
@@ -17,9 +18,8 @@ export interface PublicHostHttpOptions {
   enginePhase(): EnginePhase;
   /** Select the handler that belongs to the active public listener. */
   mcpHandler?(generation: string): RequestListener | undefined;
-  /** Check the configured cookie name even when the cookie's session is no longer valid. */
-  hasSessionCookie(cookie: string | undefined, ingress: PublicIngressMatch): boolean;
-  handlers?: Partial<Record<RouteKind, PublicRouteHandler>>;
+  webSessions: PublicWebSessionHttp;
+  handlers?: Partial<Record<Exclude<RouteKind, "session">, PublicRouteHandler>>;
 }
 
 type Route = { kind: RouteKind; methods: readonly string[]; json: boolean };
@@ -107,7 +107,8 @@ export function createPublicHostHttpHandler(options: PublicHostHttpOptions): Req
         res.setHeader("allow", route.methods.join(", "));
         return send(res, 405, "方法不受支持", route.json);
       }
-      if (route.kind === "capabilities" && bearer && options.hasSessionCookie(req.headers.cookie, ingress)) return send(res, 400, "ambiguous-credentials", true);
+      if (route.kind === "session") return options.webSessions.handle(req, res, ingress);
+      if (route.kind === "capabilities" && bearer && options.webSessions.hasSessionCookie(req.headers.cookie, ingress)) return send(res, 400, "ambiguous-credentials", true);
       const handler = options.handlers?.[route.kind];
       if (!handler) return send(res, 404, "路径不存在", route.json);
       return handler(req, res, ingress);
