@@ -69,6 +69,7 @@ export function resolveJsxRenderProps(
 ): Record<string, unknown> {
   const translatedProps =
     descriptor.surface === 'compat' ? descriptor.translateProps(primitiveProps) : primitiveProps;
+  if (descriptor.name === 'WikiEmbedImage') return { ...translatedProps, literalSrc: true };
   return normalizeDocRelativeMediaRenderProps(descriptor.name, translatedProps, sourceDocName);
 }
 

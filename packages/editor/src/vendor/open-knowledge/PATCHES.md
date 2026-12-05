@@ -660,3 +660,8 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 - `app/src/editor/extensions/shared.ts`：紧凑编辑器退出时沿宿主表单的 Tab 顺序移动，使用现有扩展作用域跳过文档编辑器的 `TabFocusTrap`。固定上游及文档模式来源沿用原登记。
 - `app/src/editor/extensions/shared.dom.test.tsx`：验证两个方向的 Tab 在紧凑编辑器中交回表单，文档编辑器继续处理键盘操作。
+
+## #21 普通 HTTP 下的笔记附图
+
+- `app/src/editor/components/Image.tsx`、`app/src/components/ui/loading-image.tsx`：Notes Web 宿主用受权的附件读取渲染 Vault 图片，切换或卸载时取消读取并释放对象 URL。加载与错误反馈沿用原组件，错误显示原引用地址。
+- `app/src/editor/extensions/WikiLinkEmbedImageView.tsx`、`app/src/editor/extensions/jsx-render-contract.ts`：行内和块级 Wiki 图片都按 Wiki 的字面路径读取，保留文件名中的百分号序列。

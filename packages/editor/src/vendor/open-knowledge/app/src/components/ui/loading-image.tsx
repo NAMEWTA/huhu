@@ -6,6 +6,8 @@ import { OPT_OUT_ATTR } from '@/editor/clipboard/clipboard-sanitize';
 import type { ImageTargetExistence } from '@/editor/components/image-target-existence';
 import { cn } from '@/lib/utils';
 
+type ImageErrorKind = 'not-found' | 'undisplayable';
+
 type LoadingImageProps = ImgHTMLAttributes<HTMLImageElement> & {
   width?: number | string;
   height?: number | string;
@@ -13,9 +15,9 @@ type LoadingImageProps = ImgHTMLAttributes<HTMLImageElement> & {
   slotTestId?: string;
   slotClassName?: string;
   targetExistence?: ImageTargetExistence;
+  sourceLabel?: string;
+  sourceError?: ImageErrorKind;
 };
-
-type ImageErrorKind = 'not-found' | 'undisplayable' | null;
 
 function hasIntrinsicDimensions(
   width: number | string | undefined,
@@ -49,9 +51,12 @@ export function LoadingImage({
   onLoad,
   onError,
   src,
+  srcSet,
   style,
   alt = '',
   targetExistence = 'unknown',
+  sourceLabel,
+  sourceError,
   ...imgProps
 }: LoadingImageProps) {
   const { t } = useLingui();
@@ -62,10 +67,10 @@ export function LoadingImage({
   const intrinsic = hasIntrinsicDimensions(width, height);
   const slotStyle = computeSlotStyle(width, height, style);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: src + reloadNonce drive the reactive trigger; the effect body reads imgRef.current so biome flags them as unused.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadNonce drives the reactive trigger; the effect body reads imgRef.current so biome flags it as unused.
   useLayoutEffect(() => {
     const img = imgRef.current;
-    if (img?.complete) {
+    if ((src || srcSet) && img?.complete) {
       setLoaded(true);
       setHasError(false);
       if (typeof img.decode === 'function') {
@@ -84,7 +89,7 @@ export function LoadingImage({
       setLoaded(false);
       setHasError(false);
     }
-  }, [src, reloadNonce]);
+  }, [src, srcSet, reloadNonce]);
 
   const prevExistenceRef = useRef(targetExistence);
   useEffect(() => {
@@ -97,10 +102,11 @@ export function LoadingImage({
     }
   }, [targetExistence]);
 
-  const errorKind: ImageErrorKind =
-    targetExistence === 'missing' ? 'not-found' : hasError ? 'undisplayable' : null;
+  const errorKind = sourceError ??
+    (targetExistence === 'missing' ? 'not-found' : hasError ? 'undisplayable' : null);
 
-  const errorLabel = alt && alt.length > 0 ? alt : (src ?? '');
+  const target = sourceLabel ?? src;
+  const errorLabel = alt || target || '';
   const errorMessage =
     errorKind === 'not-found' ? t`Image not found` : t`Image couldn't be displayed`;
   const errorAriaLabel =
@@ -134,6 +140,7 @@ export function LoadingImage({
         key={reloadNonce}
         ref={imgRef}
         src={src}
+        srcSet={srcSet}
         alt={alt}
         width={width}
         height={height}
@@ -164,12 +171,12 @@ export function LoadingImage({
           <ImageOff aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           <span className="min-w-0">
             <span className="ok-image-error-message block text-xs font-medium">{errorMessage}</span>
-            {src ? (
+            {target ? (
               <span
                 className="ok-image-error-target block max-w-[24ch] truncate font-mono text-xs"
-                title={src}
+                title={target}
               >
-                {src}
+                {target}
               </span>
             ) : null}
           </span>

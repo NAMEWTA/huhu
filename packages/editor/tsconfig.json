@@ -19,6 +19,7 @@
     "src/reading/reader.test.tsx",
     "src/source",
     "test/host-files.test.ts",
+    "test/document-images.test.tsx",
     "test/core-routes.test.ts",
     "test/host-feedback.test.tsx",
     "test/host-fetch-scope.test.tsx",

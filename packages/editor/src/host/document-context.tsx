@@ -29,6 +29,10 @@ export interface DocumentContextValue {
   docPanelAgentId: string | null;
   systemProvider: HocuspocusProvider | null;
   readAsset?: (path: string) => Promise<Blob>;
+  inlineImages?: {
+    documentPath: string;
+    read(path: string, signal: AbortSignal): Promise<Blob>;
+  };
   openDocument: (docName: string) => void;
   openDocumentTransition: (docName: string) => void;
   openTarget: (target: ResolvedNavigationTarget, options?: OpenTargetOptions) => void;
@@ -77,8 +81,12 @@ export function DocumentProvider({ children, host }: { children: ReactNode; host
   return <DocumentContext value={value}>{children}</DocumentContext>;
 }
 
+export function useOptionalDocumentContext(): DocumentContextValue | null {
+  return use(DocumentContext);
+}
+
 export function useDocumentContext(): DocumentContextValue {
-  const ctx = use(DocumentContext);
+  const ctx = useOptionalDocumentContext();
   if (!ctx) throw new Error("useDocumentContext must be used within <DocumentProvider />");
   return ctx;
 }

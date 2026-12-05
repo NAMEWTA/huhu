@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "97ae7aa5dc2074bd5083b9324aab4ab84bd7ca625990f8fdc67c697d6f75eab3",
+      "sha256": "b37d1f69088c83ad70712953b62de06c2f487d981bc21de27d367c68edd151ce",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -1980,8 +1980,9 @@
       "target": "app/src/components/ui/loading-image.tsx",
       "upstream": "packages/app/src/components/ui/loading-image.tsx",
       "blob": "3308dcb79540bc1f2770835f2ecdae392ecfe0a5",
-      "sha256": "f0f1384b4cec5160f33e636f455b31b1891983eae0a123cb886b92805ba7d3cb",
-      "method": "copy"
+      "sha256": "e930d0dd0ad52551d962c6674f0ecb74124d34cc08aefa5a3a71bdc5a377e935",
+      "method": "patch",
+      "description": "PATCHES.md:666 - `app/src/editor/components/Image.tsx`、`app/src/components/ui/loading-image.tsx`：Notes Web 宿主用受权的附件读取渲染 Vault 图片，切换或卸载时取消读取并释放对象 URL。加载与错误反馈沿用原组件，错误显示原引用地址。"
     },
     {
       "target": "app/src/components/ui/pane-card.dom.test.tsx",
@@ -3049,7 +3050,7 @@
       "target": "app/src/editor/components/Image.tsx",
       "upstream": "packages/app/src/editor/components/Image.tsx",
       "blob": "0a37de560170fd8d12f1f351fe992c0fead3cfd0",
-      "sha256": "50031bb2469fc6245992f4a6837fa9e83abb1f89286032ee9b80a9bed47ecc0c",
+      "sha256": "cafa743d48dbf5a1e1b2319012a522c0df441e2374583a2cda5a1d8e21c5a409",
       "method": "patch",
       "description": "PATCHES.md:329 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
@@ -3672,8 +3673,9 @@
       "target": "app/src/editor/extensions/WikiLinkEmbedImageView.tsx",
       "upstream": "packages/app/src/editor/extensions/WikiLinkEmbedImageView.tsx",
       "blob": "311d3fe7474cbc2852ca01b6e6e872bdd5f1acdd",
-      "sha256": "815c733692abd0b902b86802b1a5ec0cc5559dc4350780eaf56fdac9280200a5",
-      "method": "copy"
+      "sha256": "e2cb610def035b1981d874173453fe5b880f357c60ad78aefad0845c7d0d9653",
+      "method": "patch",
+      "description": "PATCHES.md:667 - `app/src/editor/extensions/WikiLinkEmbedImageView.tsx`、`app/src/editor/extensions/jsx-render-contract.ts`：行内和块级 Wiki 图片都按 Wiki 的字面路径读取，保留文件名中的百分号序列。"
     },
     {
       "target": "app/src/editor/extensions/WikiLinkPropPanel.dom.test.tsx",
@@ -3983,8 +3985,9 @@
       "target": "app/src/editor/extensions/jsx-render-contract.ts",
       "upstream": "packages/app/src/editor/extensions/jsx-render-contract.ts",
       "blob": "0b823e7190dd20c9839dd7ced63c3ac4f5784f08",
-      "sha256": "608197af903c531541e3e04da859d552c14c7fecb14133ecf11a6896f304fe21",
-      "method": "copy"
+      "sha256": "8658d0dec45864ce9018d1c1e927ed275c30272c131dd8c8650b3d05b196b9d9",
+      "method": "patch",
+      "description": "PATCHES.md:667 - `app/src/editor/extensions/WikiLinkEmbedImageView.tsx`、`app/src/editor/extensions/jsx-render-contract.ts`：行内和块级 Wiki 图片都按 Wiki 的字面路径读取，保留文件名中的百分号序列。"
     },
     {
       "target": "app/src/editor/extensions/link-edit-autoopen.test.ts",

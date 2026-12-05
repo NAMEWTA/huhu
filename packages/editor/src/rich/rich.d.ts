@@ -124,6 +124,10 @@ export interface OkRootProps {
   };
   documentHost?: {
     readAsset?(path: string): Promise<Blob>;
+    inlineImages?: {
+      documentPath: string;
+      read(path: string, signal: AbortSignal): Promise<Blob>;
+    };
     openDocument?(docName: string): void;
     openTarget?(target: { kind: string; docName?: string; folderPath?: string; assetPath?: string }): void;
   };

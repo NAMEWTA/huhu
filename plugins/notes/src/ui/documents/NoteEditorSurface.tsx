@@ -17,10 +17,11 @@ import {
 } from "@huhu/editor/rich";
 import { useCapability, useEngine, useEngineEvents, requestOpenPath, useReferenceIndex } from "@huhu/workbench";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { hasProtectedSegment, MAX_ATTACH_BYTES } from "../../shared/attachments.js";
+import { extensionOf, hasProtectedSegment, MAX_ATTACH_BYTES } from "../../shared/attachments.js";
 import { attachFile } from "../attach.js";
 import { useCommentsBridge } from "../comments/useCommentsBridge.js";
 import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
+import { IMAGE_MIME } from "../viewers/dispatch.js";
 import { documentProviderScope, documentSessions } from "./useDocumentSession.js";
 import type { MarkdownEquivalence } from "./DocumentSession.js";
 
@@ -190,40 +191,53 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
     }),
     [],
   );
-  const documentHost = useMemo(
-    () => ({
-      readAsset: async (path: string, requestSignal?: AbortSignal) => {
-        if (hasProtectedSegment(path)) throw new Error("附件位于受保护的目录");
-        const length = 4 * 1024 * 1024;
-        const parts: BlobPart[] = [];
-        let offset = 0;
-        const scopeSignal = downloadScope.current?.signal;
-        if (!scopeSignal) throw new DOMException("下载已取消", "AbortError");
-        const signal = requestSignal ? AbortSignal.any([scopeSignal, requestSignal]) : scopeSignal;
-        let expectedVersion: string | undefined;
-        let expectedSize: number | undefined;
-        while (true) {
-          signal.throwIfAborted();
-          const chunk = await engine.call<VaultReadRangeOutput & { version: string }>("vault.readRange", { path, offset, length, expectedVersion }, { signal }).catch((error: unknown) => {
-            if ((error as { code?: string })?.code === "VERSION_CONFLICT") throw new Error("附件在读取期间发生变化，请重新下载", { cause: error });
-            throw error;
-          });
-          signal.throwIfAborted();
-          expectedVersion ??= chunk.version;
-          expectedSize ??= chunk.size;
-          if (expectedSize > MAX_ATTACH_BYTES) throw new Error("附件超过下载上限");
-          const bytes = Uint8Array.from(atob(chunk.base64), (char) => char.charCodeAt(0));
-          if (!expectedVersion || chunk.version !== expectedVersion || chunk.size !== expectedSize || chunk.offset !== offset || bytes.length !== chunk.length || offset + chunk.length > expectedSize || (chunk.length === 0 && !chunk.eof)) {
-            throw new Error("附件在读取期间发生变化，请重新下载");
-          }
-          parts.push(bytes);
-          offset += chunk.length;
-          if (chunk.eof) {
-            if (offset !== expectedSize) throw new Error("附件在读取期间发生变化，请重新下载");
-            return new Blob(parts, { type: "application/octet-stream" });
-          }
+  const documentHost = useMemo(() => {
+    const readAsset = async (path: string, requestSignal?: AbortSignal) => {
+      if (hasProtectedSegment(path)) throw new Error("附件位于受保护的目录");
+      const length = 4 * 1024 * 1024;
+      const parts: BlobPart[] = [];
+      let offset = 0;
+      const scopeSignal = downloadScope.current?.signal;
+      if (!scopeSignal) throw new DOMException("下载已取消", "AbortError");
+      const signal = requestSignal ? AbortSignal.any([scopeSignal, requestSignal]) : scopeSignal;
+      let expectedVersion: string | undefined;
+      let expectedSize: number | undefined;
+      while (true) {
+        signal.throwIfAborted();
+        const chunk = await engine.call<VaultReadRangeOutput & { version: string }>("vault.readRange", { path, offset, length, expectedVersion }, { signal }).catch((error: unknown) => {
+          if ((error as { code?: string })?.code === "VERSION_CONFLICT") throw new Error("附件在读取期间发生变化，请重新下载", { cause: error });
+          throw error;
+        });
+        signal.throwIfAborted();
+        expectedVersion ??= chunk.version;
+        expectedSize ??= chunk.size;
+        if (expectedSize > MAX_ATTACH_BYTES) throw new Error("附件超过下载上限");
+        const bytes = Uint8Array.from(atob(chunk.base64), (char) => char.charCodeAt(0));
+        if (!expectedVersion || chunk.version !== expectedVersion || chunk.size !== expectedSize || chunk.offset !== offset || bytes.length !== chunk.length || offset + chunk.length > expectedSize || (chunk.length === 0 && !chunk.eof)) {
+          throw new Error("附件在读取期间发生变化，请重新下载");
         }
-      },
+        parts.push(bytes);
+        offset += chunk.length;
+        if (chunk.eof) {
+          if (offset !== expectedSize) throw new Error("附件在读取期间发生变化，请重新下载");
+          return new Blob(parts, { type: "application/octet-stream" });
+        }
+      }
+    };
+    return {
+      readAsset,
+      ...(engine.endpoint.browserSessionId
+        ? {
+            inlineImages: {
+              documentPath: props.path,
+              read: async (path: string, signal: AbortSignal) => {
+                const asset = await readAsset(path, signal);
+                const type = IMAGE_MIME[extensionOf(path)];
+                return typeof type === "string" ? asset.slice(0, asset.size, type) : asset;
+              },
+            },
+          }
+        : {}),
       openDocument: (docName: string) => {
         // OK 的文档名不带扩展名；Huhu 里同名可能是 `名.md`，也可能是文件夹笔记 `名/index.md`（档案 / 文件夹笔记）
         const have = new Set(notes.current.map((x) => x.path));
@@ -238,9 +252,8 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
         } else if (t.kind === "folder" && t.folderPath) requestOpenPath(`${t.folderPath}/`);
         else if (t.kind === "asset" && t.assetPath) onOpen.current(t.assetPath);
       },
-    }),
-    [engine],
-  );
+    };
+  }, [engine, props.path]);
 
   const localReferences = useMemo(
     () => ({
