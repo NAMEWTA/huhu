@@ -1,7 +1,9 @@
 import { matchesTags, type TaskDto, type TaskFolderTree, type TaskNextGroup } from "@huhu/contracts";
+import type { DependencyIndex } from "../shared/dependency-index.js";
 import { NEXT_GROUPS, compareNextTasks, taskNextGroup } from "../shared/task-board.js";
 import { compareTaskOrder, folderScope } from "../shared/folders.js";
 import { matchesQuery } from "../shared/search.js";
+import { topologicalFolderTasks } from "../shared/task-graph.js";
 import { dayInZone } from "./format.js";
 
 type Folder = TaskFolderTree["folders"][number];
@@ -20,7 +22,7 @@ export function filterScope(folders: readonly Folder[], selected: readonly strin
   const known = selected.filter((id) => folders.some((folder) => folder.id === id));
   if (known.length === 0) return undefined;
   const scope = new Set<string | null>();
-  for (const id of known) for (const member of folderScope([...folders], id, true)) scope.add(member);
+  for (const id of known) for (const member of folderScope(folders, id, true)) scope.add(member);
   return scope;
 }
 
@@ -81,13 +83,25 @@ export function searchTasks(tasks: readonly TaskDto[], query: string): TaskDto[]
   return tasks.filter((task) => matchesQuery(task, query)).sort((a, b) => Number(a.status === "completed") - Number(b.status === "completed"));
 }
 
-/** 文件夹页：本层未完成按手动顺序，已完成新到旧。 */
-export function folderTasks(tasks: readonly TaskDto[], folderId: string | null): { open: TaskDto[]; done: TaskDto[] } {
-  const here = tasks.filter((task) => task.folderId === folderId);
+function splitFolderTasks(tasks: readonly TaskDto[]): { open: TaskDto[]; done: TaskDto[] } {
   return {
-    open: here.filter((task) => task.status === "open").sort(compareTaskOrder),
-    done: here.filter((task) => task.status === "completed").sort((a, b) => Date.parse(b.completedAt ?? "") - Date.parse(a.completedAt ?? "") || a.id.localeCompare(b.id)),
+    open: tasks.filter((task) => task.status === "open"),
+    done: tasks.filter((task) => task.status === "completed"),
   };
+}
+
+/** 直属任务供分类页的手动顺序使用。 */
+export function folderTasks(tasks: readonly TaskDto[], folderId: string | null): { open: TaskDto[]; done: TaskDto[] } {
+  const rows = splitFolderTasks(tasks.filter((task) => task.folderId === folderId));
+  rows.open.sort(compareTaskOrder);
+  rows.done.sort((a, b) => Date.parse(b.completedAt ?? "") - Date.parse(a.completedAt ?? "") || a.id.localeCompare(b.id));
+  return rows;
+}
+
+/** 子树未完成项统一按拓扑排序，已完成项按完成时间倒序。 */
+export function folderTasksInScope(index: DependencyIndex<TaskDto>, folderIds: ReadonlySet<string | null>): { open: TaskDto[]; done: TaskDto[] } {
+  const members = [...index.byId.values()].filter(({ folderId }) => folderIds.has(folderId));
+  return splitFolderTasks(topologicalFolderTasks(index, members));
 }
 
 export interface FolderNode {

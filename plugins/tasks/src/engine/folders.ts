@@ -71,15 +71,19 @@ export class TaskFolderSnapshot {
 
   list(openTasks: Iterable<string | null>): TaskFolderTree {
     const counts = new Map<string | null, number>();
-    for (const id of openTasks) counts.set(id, (counts.get(id) ?? 0) + 1);
+    let openCount = 0;
+    for (const id of openTasks) {
+      openCount++;
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
     const totals = new Map(counts);
     for (let i = this.ordered.length - 1; i >= 0; i--) {
       const { id, parentId } = this.ordered[i]!;
-      totals.set(parentId, (totals.get(parentId) ?? 0) + (totals.get(id) ?? 0));
+      if (parentId !== null) totals.set(parentId, (totals.get(parentId) ?? 0) + (totals.get(id) ?? 0));
     }
     return {
       treeVersion: this.treeVersion,
-      root: { id: null, openCount: totals.get(null) ?? 0, directOpenCount: counts.get(null) ?? 0 },
+      root: { id: null, openCount, directOpenCount: counts.get(null) ?? 0 },
       folders: this.ordered.map((folder) => ({ ...folder, path: [...this.paths.get(folder.id)!.path], openCount: totals.get(folder.id) ?? 0, directOpenCount: counts.get(folder.id) ?? 0 })),
     };
   }

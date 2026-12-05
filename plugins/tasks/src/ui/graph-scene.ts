@@ -11,9 +11,10 @@ export interface Size {
 export const NODE_HEIGHT = 60;
 export const edgeKey = ([before, after]: DependencyEdge) => `${before}>${after}`;
 
-/** 文件夹的节点，加上紧邻的跨夹节点；传递冗余的边已隐去（显式边仍在数据里，详情可逐一查看）。 */
-export function sceneOf(index: DependencyIndex<TaskDto>, folderId: string | null, includeCompleted: boolean) {
-  return buildGraphScene(index, new Set([folderId]), includeCompleted);
+/** 范围内的任务以及紧邻的外部任务。显式依赖仍保留在索引中。 */
+export function sceneOf(index: DependencyIndex<TaskDto>, folder: string | null | ReadonlySet<string | null>, includeCompleted: boolean) {
+  const folderIds = typeof folder === "string" || folder === null ? new Set([folder]) : folder;
+  return buildGraphScene(index, folderIds, includeCompleted);
 }
 
 /** id 之前的全部前置与之后的全部后续（直接或间接）。 */

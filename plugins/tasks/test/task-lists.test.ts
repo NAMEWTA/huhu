@@ -1,6 +1,8 @@
 import type { TaskFolderTree } from "@huhu/contracts";
 import { expect, test } from "vitest";
-import { completedDays, folderTree, isFiltered, nextCount, nextSections, NO_FILTER } from "../src/ui/task-lists.js";
+import { indexDependencies } from "../src/shared/dependency-index.js";
+import { taskFolderScope } from "../src/shared/folders.js";
+import { completedDays, folderTasksInScope, folderTree, isFiltered, nextCount, nextSections, NO_FILTER } from "../src/ui/task-lists.js";
 import { makeTask } from "./ui-task-fixture.js";
 
 const folder = (id: string, parentId: string | null, order: number): TaskFolderTree["folders"][number] => ({
@@ -78,4 +80,28 @@ test("文件夹树父优先、同级按顺序键排列", () => {
   const tree = folderTree([folder("b", null, 1), folder("a", null, 0), folder("a2", "a", 1), folder("a1", "a", 0)]);
   expect(tree.map(({ folder: { id } }) => id)).toEqual(["a", "b"]);
   expect(tree[0]?.children.map(({ folder: { id } }) => id)).toEqual(["a1", "a2"]);
+});
+
+test("分类列表保留已完成倒序和同时间 ID 顺序，空分类没有任务", () => {
+  const tasks = [
+    makeTask("older", { folderId: "work", status: "completed", completedAt: "2026-12-01T00:00:00Z" }),
+    makeTask("tie-z", { folderId: "work", status: "completed", completedAt: "2026-12-02T00:00:00Z" }),
+    makeTask("tie-a", { folderId: "work-a", status: "completed", completedAt: "2026-12-02T00:00:00Z" }),
+  ];
+  const index = indexDependencies(tasks);
+  const work = taskFolderScope(folders, "work", tasks);
+  const home = taskFolderScope(folders, "home", tasks);
+  expect(folderTasksInScope(index, work.folderIds).done.map(({ id }) => id)).toEqual(["tie-a", "tie-z", "older"]);
+  expect(folderTasksInScope(index, home.folderIds)).toEqual({ open: [], done: [] });
+});
+
+test("父优先的深层分类可直接聚合到祖先，保留任务的直属分类", () => {
+  const folderIds = Array.from({ length: 20_000 }, (_, i) => `level-${i}`);
+  const deepTree = folderIds.map((id, i) => folder(id, folderIds[i - 1] ?? null, 0));
+  const task = makeTask("deep", { folderId: folderIds.at(-1)! });
+  const scope = taskFolderScope(deepTree, folderIds[0]!, [task]);
+  expect(scope.folderIds.size).toBe(folderIds.length);
+  const rows = folderTasksInScope(indexDependencies([task]), scope.folderIds);
+  expect(rows.open).toHaveLength(1);
+  expect(rows.open[0]).toBe(task);
 });

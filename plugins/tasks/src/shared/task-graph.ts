@@ -112,10 +112,8 @@ export function edgesAmong(index: DependencyIndex, ids: ReadonlySet<string>): De
 /** NextTodo graph.ts scene: shown tasks in the selected folders plus direct connections elsewhere. */
 export function buildGraphScene<T extends TaskGraphNode>(index: DependencyIndex<T>, folderIds: ReadonlySet<string | null>, includeCompleted = false): { tasks: T[]; outside: Set<string>; edges: DependencyEdge[] } {
   const visible = (task: T) => includeCompleted || task.status === "open";
-  const own = [...folderIds].flatMap((folderId) => {
-    const members = [...index.byId.values()].filter((task) => task.folderId === folderId && visible(task));
-    return topologicalFolderTasks(index, members);
-  });
+  const members = [...index.byId.values()].filter((task) => folderIds.has(task.folderId) && visible(task));
+  const own = topologicalFolderTasks(index, members);
   const ids = new Set(own.map(({ id }) => id));
   const outside = new Map<string, T>();
   for (const task of own) {
