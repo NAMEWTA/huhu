@@ -54,6 +54,8 @@ jobs:
       - if: runner.os == 'Linux'
         run: node scripts/sync-version.mjs --check # 各包版本与根 package.json 一致
       - run: pnpm typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
       - run: pnpm test
       - run: pnpm build
       - if: runner.os == 'Linux'
