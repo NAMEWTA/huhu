@@ -351,6 +351,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@huhu/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@huhu/editor':
         specifier: workspace:*
         version: link:../../packages/editor
