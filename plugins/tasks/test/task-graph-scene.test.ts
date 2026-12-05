@@ -31,16 +31,11 @@ const folder = (id: string, parentId: string | null, colorSlot: number, name = i
   updatedAt: "2026-12-01T00:00:00Z",
   version: "v1",
 });
-const sampleTree = new TaskFolderSnapshot("tree-v1", [
-  folder("A", null, 0),
-  folder("a1", "A", 1),
-  folder("deep", "a1", 2),
-  folder("a2", "A", 3),
-  folder("a3", "A", 4),
-  folder("B", null, 5),
-  folder("b1", "B", 6, "a1"),
-  folder("C", null, 7),
-], 8);
+const sampleTree = new TaskFolderSnapshot(
+  "tree-v1",
+  [folder("A", null, 0), folder("a1", "A", 1), folder("deep", "a1", 2), folder("a2", "A", 3), folder("a3", "A", 4), folder("B", null, 5), folder("b1", "B", 6, "a1"), folder("C", null, 7)],
+  8,
+);
 const t2 = makeTask("T2", { folderId: "a1", tags: ["待审"], order: 10 });
 const sample = [
   makeTask("T1", { folderId: "A", prerequisiteIds: ["T2"] }),
@@ -83,7 +78,10 @@ test("跨分类前置排在后续之前，图只补直接外部邻居", () => {
   const scene = sceneOf(sampleIndex, folderIds, false);
   expect(scene.tasks.map(({ id }) => id)).toEqual(["T4", "T2", "T1", "T5"]);
   expect([...scene.outside]).toEqual(["T5"]);
-  expect(scene.edges).toEqual([["T2", "T1"], ["T5", "T4"]]);
+  expect(scene.edges).toEqual([
+    ["T2", "T1"],
+    ["T5", "T4"],
+  ]);
 });
 
 test("根纳入分类不可用的任务且只计一次，直属根和其他分类的计数各自独立", () => {
@@ -148,7 +146,7 @@ test("竖排节点宽度随一层最多的节点数和容器宽度收窄，横�
 });
 
 test("React Flow 与 ELK 只被懒加载的关系图文件引用，首屏代码不静态导入", () => {
-  const dir = new URL("../src/ui/", import.meta.url).pathname;
+  const dir = join(import.meta.dirname, "../src/ui");
   const lazyOnly = new Set(["TaskGraphView.tsx", "graph-layout.ts", "task-graph.css"]);
   const offenders: string[] = [];
   for (const name of readdirSync(dir)) {
