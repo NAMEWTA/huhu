@@ -125,6 +125,7 @@ async function fixture() {
   host = listener;
   const status = await listener.start("required", { enabled: true, bind: "127.0.0.1", port: 0 });
   assert(status.state === "running" && generation);
+  const generationId = status.generation;
   const origin = `http://127.0.0.1:${status.port}`;
   privateServer = await startEngineServer({ dispatcher, registry, tokens, events, terminal });
   const privateOrigin = `ws://127.0.0.1:${privateServer.port}`;
@@ -134,7 +135,7 @@ async function fixture() {
     expect(response.status).toBe(204);
     const cookie = response.headers.get("set-cookie")?.split(";", 1)[0];
     assert(cookie);
-    const principal = web.authenticate(cookie, { origin, generation: status.generation, via: "direct" });
+    const principal = web.authenticate(cookie, { origin, generation: generationId, via: "direct" });
     assert(principal);
     return { cookie, principal };
   }
