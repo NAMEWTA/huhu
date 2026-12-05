@@ -28,6 +28,9 @@ const schema = `
     state TEXT NOT NULL CHECK (state IN ('scheduled', 'paused', 'blocked', 'finished', 'retired')),
     next_at TEXT,
     next_at_ms INTEGER,
+    next_slot_key TEXT,
+    schedule_zone TEXT,
+    suspended INTEGER NOT NULL DEFAULT 0 CHECK (suspended IN (0, 1)),
     created_at TEXT NOT NULL,
     search_text TEXT NOT NULL,
     payload TEXT NOT NULL
@@ -35,6 +38,8 @@ const schema = `
   CREATE UNIQUE INDEX builtin_instance ON plans (definition_id, scope_key, object_kind, object_id) WHERE management_kind = 'builtin';
   CREATE INDEX plans_due ON plans (next_at_ms, plan_id) WHERE next_at_ms IS NOT NULL;
   CREATE INDEX plans_owner_due ON plans (owner_scope, owner_machine, owner_connection, next_at_ms, plan_id) WHERE next_at_ms IS NOT NULL;
+  CREATE INDEX plans_suspend ON plans (action_id, suspended, plan_id) WHERE next_at_ms IS NOT NULL;
+  CREATE INDEX plans_wall_clock ON plans (schedule_zone, plan_id) WHERE schedule_zone IS NOT NULL;
   CREATE INDEX plans_directory ON plans (vault_instance, created_at DESC, plan_id DESC) WHERE state <> 'retired';
   CREATE INDEX plans_source ON plans (vault_instance, source_plugin, created_at DESC, plan_id DESC) WHERE state <> 'retired';
   CREATE INDEX plans_object ON plans (vault_instance, object_kind, object_id, created_at DESC, plan_id DESC) WHERE state <> 'retired';
@@ -54,19 +59,25 @@ const schema = `
     phase TEXT NOT NULL CHECK (phase IN ('claimed', 'dispatched', 'acknowledged')),
     state TEXT NOT NULL CHECK (state IN ('waiting', 'running', 'completed', 'no-change', 'skipped', 'missed', 'cancelled', 'failed', 'unknown')),
     operation_ref TEXT NOT NULL UNIQUE,
+    frozen_input TEXT NOT NULL,
+    retry_at_ms INTEGER NOT NULL DEFAULT 0,
+    coalesced INTEGER NOT NULL DEFAULT 0 CHECK (coalesced IN (0, 1)),
     payload TEXT NOT NULL,
     CHECK ((slot_key IS NULL) <> (manual_key IS NULL)),
     UNIQUE (plan_id, revision, slot_key)
   ) STRICT;
   CREATE INDEX occurrences_by_plan ON occurrences (plan_id, at DESC, occurrence_id DESC);
   CREATE INDEX occurrences_by_time ON occurrences (at DESC, occurrence_id DESC);
-  CREATE INDEX occurrences_pending ON occurrences (phase, state, sequence) WHERE state IN ('waiting', 'running', 'unknown');
+  CREATE INDEX occurrences_pending ON occurrences (retry_at_ms, sequence) WHERE state IN ('waiting', 'running', 'unknown');
+  CREATE INDEX occurrences_plan_pending ON occurrences (plan_id, sequence) WHERE state IN ('waiting', 'running', 'unknown');
+  CREATE UNIQUE INDEX occurrences_coalesced ON occurrences (plan_id) WHERE coalesced = 1 AND phase = 'claimed' AND state = 'waiting';
 
   CREATE TABLE effects (
     effect_id TEXT PRIMARY KEY NOT NULL,
     occurrence_id TEXT NOT NULL REFERENCES occurrences (occurrence_id),
     operation_ref TEXT NOT NULL,
-    payload TEXT NOT NULL
+    payload TEXT NOT NULL,
+    UNIQUE (occurrence_id, operation_ref)
   ) STRICT;
   CREATE INDEX effects_by_occurrence ON effects (occurrence_id, effect_id);
   CREATE INDEX effects_by_operation ON effects (operation_ref, occurrence_id);

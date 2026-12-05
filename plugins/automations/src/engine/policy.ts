@@ -42,6 +42,7 @@ export interface PolicyPrincipal {
   readonly visibleFields?: ReadonlySet<string>;
   readonly writableFields?: ReadonlySet<string>;
   readonly actingPlugin?: string;
+  readonly trustedBuiltinRun?: true;
 }
 export type VerifyPlanObject = (selector: PlanObjectSelector, reference: AutomationObjectRef, principal: PolicyPrincipal) => "allowed" | "invalid" | "not-owned" | "forbidden" | Promise<"allowed" | "invalid" | "not-owned" | "forbidden">;
 
@@ -128,7 +129,19 @@ function hasWriteGrant(action: Pick<ActionDescriptor, "externalUse" | "workbench
 }
 
 export function canReplayPlanMutation(input: PlanPolicyInput, operation: "createUser" | PlanOperation): boolean {
-  return canRead(input) && hasWriteGrant(input.plan.actionSnapshot, input.principal, operation) && (!input.action || hasWriteGrant(input.action, input.principal, operation));
+  return canRead(input) && (allowsBuiltinRun(input, operation) || (hasWriteGrant(input.plan.actionSnapshot, input.principal, operation) && (!input.action || hasWriteGrant(input.action, input.principal, operation))));
+}
+
+function allowsBuiltinRun({ plan, principal }: PlanPolicyInput, operation: "createUser" | PlanOperation): boolean {
+  return (
+    operation === "runNow" &&
+    plan.managementKind === "builtin" &&
+    principal.trustedBuiltinRun === true &&
+    principal.identity[1] === `plugin:${plan.source.plugin}` &&
+    principal.actingPlugin === plan.source.plugin &&
+    principal.permissions.includes("runNow") &&
+    !principal.vaultReadOnly
+  );
 }
 
 function activeDefinition({ plan, definition }: PlanPolicyInput): BuiltinPlanDefinition | null {
@@ -138,7 +151,7 @@ function activeDefinition({ plan, definition }: PlanPolicyInput): BuiltinPlanDef
 
 function mayUseOperation(input: PlanPolicyInput, operation: PlanOperation): boolean {
   const { plan, action, principal, availability } = input;
-  if (!canRead(input) || plan.retiredAt || !hasWriteGrant(action ?? plan.actionSnapshot, principal, operation)) return false;
+  if (!canRead(input) || plan.retiredAt || !(allowsBuiltinRun(input, operation) || hasWriteGrant(action ?? plan.actionSnapshot, principal, operation))) return false;
   if (action && action.actionId !== plan.actionId) return false;
   const actionOperations = (action ?? plan.actionSnapshot).operations ?? userOperations;
   if (operation !== "restoreDefaults" && !actionOperations.some((item) => item === operation)) return false;

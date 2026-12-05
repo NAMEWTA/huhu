@@ -24,7 +24,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import extensionManifest from "../../../tests/fixtures/automation-action/extension/huhu-plugin.json";
 import { AUTOMATIONS_HOST_SERVICE, type AutomationPlanHost } from "../src/engine/action-registry.js";
 import { applyPlanManagement, planManagementDescriptors } from "../src/engine/plan-management.js";
-import { saveIntent } from "../src/engine/plan-records.js";
+import { insertOccurrence, updateOccurrence } from "../src/engine/plan-journal.js";
+import { getPlan, saveIntent } from "../src/engine/plan-records.js";
 import type { PlanService, PlanServiceOptions } from "../src/engine/plan-service.js";
 import type { VerifyPlanObject } from "../src/engine/policy.js";
 
@@ -189,39 +190,16 @@ function completed(result: ReturnType<typeof PlanMutationResultSchema.parse>) {
 }
 
 function addOccurrence(plans: PlanService, ref: PlanRef, phase: Occurrence["phase"], state: Occurrence["state"]) {
-  const slotKey = randomUUID();
-  const occurrence: Occurrence = {
-    occurrenceId: randomUUID(),
-    plan: { planId: ref.planId, revision: ref.revision },
-    actionVersion: "1",
-    definitionVersion: null,
-    createdBy: plans.database.read((db) => JSON.parse(String(db.prepare("SELECT payload FROM plans WHERE plan_id = ?").get(ref.planId)?.["payload"])).createdBy),
-    timing: { trigger: "scheduled", slotKey, scheduledFor: instant },
-    effectiveZone: "UTC",
-    actualAt: instant,
-    frozenInputRef: "fixture-input",
-    phase,
-    state,
-    reason: null,
-    operationRef: randomUUID(),
-  };
-  const effect: Effect | undefined =
-    state === "completed" ? { effectId: randomUUID(), occurrenceId: occurrence.occurrenceId, operationRef: "fixture-domain", state: "completed", domainRef: first, safeSummary: "fixture delivered" } : undefined;
-  plans.database.write((db) => {
-    db.prepare("INSERT INTO occurrences (occurrence_id, plan_id, revision, slot_key, at, phase, state, operation_ref, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
-      occurrence.occurrenceId,
-      ref.planId,
-      ref.revision,
-      slotKey,
-      instant,
-      phase,
-      state,
-      occurrence.operationRef,
-      JSON.stringify(occurrence),
-    );
+  return plans.database.write((db) => {
+    const record = getPlan(db, ref.planId)!;
+    const claimed = insertOccurrence(db, record.plan, baseline.defaults, null, record.plan.createdBy, { trigger: "scheduled", slotKey: randomUUID(), scheduledFor: instant }, "UTC", Date.parse(instant))!;
+    const occurrence: Occurrence = { ...claimed, actualAt: instant, phase, state };
+    updateOccurrence(db, claimed, occurrence);
+    const effect: Effect | undefined =
+      state === "completed" ? { effectId: randomUUID(), occurrenceId: occurrence.occurrenceId, operationRef: "fixture-domain", state: "completed", domainRef: first, safeSummary: "fixture delivered" } : undefined;
     if (effect) db.prepare("INSERT INTO effects (effect_id, occurrence_id, operation_ref, payload) VALUES (?, ?, ?, ?)").run(effect.effectId, occurrence.occurrenceId, effect.operationRef, JSON.stringify(effect));
+    return { occurrence, effects: effect ? [effect] : [] };
   });
-  return { occurrence, effects: effect ? [effect] : [] };
 }
 
 test("scoped ensures share one revision per object and upgrades preserve overrides, pause, history and object isolation", async () => {

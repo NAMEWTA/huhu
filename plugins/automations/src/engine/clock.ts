@@ -2,13 +2,15 @@ import { anchoredMonthDate, localClock, matchingClockTimes, type PlanPreviewSche
 import type { z } from "zod";
 import { nextIntervalAt, pausedCron } from "../shared/cron.js";
 
-type PlanSlot = { scheduledFor: string; slotKey: string };
+export type PlanSlot = { scheduledFor: string; slotKey: string };
 type PlanPreview = z.infer<typeof PlanPreviewSchema>;
 type CalendarSchedule = Extract<PlanSchedule, { kind: "calendar" }>;
 
 const intervalUnitMs = { seconds: 1_000, minutes: 60_000, hours: 3_600_000 } as const;
 const lastInstant = Date.parse("9999-12-31T23:59:59.999Z");
 const subMillisecond = (utc: string) => utc.match(/\.\d{3}(\d+)/)?.[1]?.replace(/0+$/, "") ?? "";
+/** A clock reading in milliseconds must reach the full UTC instant before a slot is due. */
+export const slotDueAt = (utc: string) => Date.parse(utc) + Number(subMillisecond(utc).length > 0);
 const utcSlot = (scheduledFor: string): PlanSlot => ({ scheduledFor, slotKey: scheduledFor });
 
 function planCron(expression: string) {

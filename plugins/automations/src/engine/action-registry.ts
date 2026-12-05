@@ -5,32 +5,48 @@ import {
   errors,
   type ActionDefinition,
   type AutomationActionHandlers,
+  type AutomationActionReceipt,
   type AutomationObjectRef,
   type BuiltinPlanDefinition,
   type PlanRef,
+  type PlanMutationResultSchema,
+  type PlanOperationInput,
 } from "@huhu/contracts";
 import type { HuhuApi, ScopedServiceBinding } from "@huhu/kernel";
+import type { z } from "zod";
 import { actionRegistrationProblems, builtinRegistrationProblems, type VerifyPlanObject } from "./policy.js";
 
 export const AUTOMATIONS_HOST_SERVICE = "automations.host";
 
 export interface AutomationRegistration {
-  registerAction(definition: ActionDefinition, handlers: AutomationActionHandlers & { verifyObject: VerifyPlanObject }): () => void;
+  registerAction(definition: ActionDefinition, handlers: ActionRegistrationHandlers): () => void;
   registerBuiltin(definition: BuiltinPlanDefinition): () => void;
 }
 
 interface BuiltinPlanLifecycle {
   ensureBuiltin(definitionId: string, object: AutomationObjectRef): Promise<PlanRef>;
   retireBuiltin(definitionId: string, object: AutomationObjectRef): PlanRef | null;
+  runNow(input: PlanOperationInput): z.infer<typeof PlanMutationResultSchema>;
 }
 
 export type AutomationPlanHost = AutomationRegistration & BuiltinPlanLifecycle;
 
+export type RegisteredAutomationHandlers = Omit<AutomationActionHandlers, "execute"> & {
+  execute(...args: Parameters<AutomationActionHandlers["execute"]>): Promise<AutomationActionReceipt & { outcome?: "no-change" }>;
+};
+type ActionRegistrationHandlers = RegisteredAutomationHandlers & {
+  verifyObject: VerifyPlanObject;
+  /** Supplied by the trusted external host from the installed command bindings. */
+  commandRevision?: string;
+};
+
 export interface RegisteredAutomationAction {
   readonly definition: ActionDefinition;
   readonly pluginId: string;
+  readonly origin: ScopedServiceBinding["consumer"]["origin"];
+  readonly commandRevision: string | null;
   readonly signal: AbortSignal;
-  readonly handlers: AutomationActionHandlers;
+  readonly handlers: RegisteredAutomationHandlers;
   readonly verifyObject: VerifyPlanObject;
   assertCurrent(): void;
 }
@@ -65,8 +81,8 @@ export class ActionRegistry {
   getAction(id: string): RegisteredAutomationAction | undefined {
     const entry = this.actions.get(id);
     if (!entry || !this.isCurrent(entry)) return undefined;
-    const { definition, pluginId, signal, handlers, verifyObject, assertCurrent } = entry;
-    return { definition: structuredClone(definition), pluginId, signal, handlers: { ...handlers }, verifyObject, assertCurrent };
+    const { definition, pluginId, origin, commandRevision, signal, handlers, verifyObject, assertCurrent } = entry;
+    return { definition: structuredClone(definition), pluginId, origin, commandRevision, signal, handlers: { ...handlers }, verifyObject, assertCurrent };
   }
 
   listActions(): RegisteredAutomationAction[] {
@@ -114,7 +130,7 @@ export class ActionRegistry {
     }
   }
 
-  private registerAction(binding: ScopedServiceBinding, raw: ActionDefinition, callbacks: AutomationActionHandlers & { verifyObject: VerifyPlanObject }): () => void {
+  private registerAction(binding: ScopedServiceBinding, raw: ActionDefinition, callbacks: ActionRegistrationHandlers): () => void {
     this.assertRegistration(binding);
     const parsed = ActionDefinitionSchema.safeParse(raw);
     if (!parsed.success) throw errors.invalidInput("动作声明无效", parsed.error.issues);
@@ -151,6 +167,8 @@ export class ActionRegistry {
     const entry: ActionEntry = {
       definition,
       pluginId,
+      origin: binding.consumer.origin,
+      commandRevision: callbacks.commandRevision || null,
       signal,
       binding,
       assertCurrent,
@@ -158,14 +176,14 @@ export class ActionRegistry {
         preflight: (input, context) =>
           run(context.signal, (active) => {
             assertTarget(input.target);
-            return preflight(input, { ...context, signal: active });
+            return preflight(structuredClone(input), { principal: [...context.principal], signal: active });
           }),
         execute: (input, context) =>
           run(context.signal, (active) => {
             assertTarget(input.target);
-            return execute(input, { ...context, signal: active });
+            return execute(structuredClone(input), { principal: [...context.principal], occurrence: structuredClone(context.occurrence), signal: active });
           }),
-        ...(inspect && { inspect: (operationRef, context) => run(context.signal, (active) => inspect(operationRef, { ...context, signal: active })) }),
+        ...(inspect && { inspect: (operationRef, context) => run(context.signal, (active) => inspect(operationRef, { principal: [...context.principal], signal: active })) }),
       },
       verifyObject: async (selector, reference, principal) => {
         assertCurrent();
@@ -173,7 +191,7 @@ export class ActionRegistry {
         const declared = definition.selectors.find(({ selectorId }) => selectorId === selector.selectorId);
         const parsed = AutomationObjectRefSchema.safeParse(reference);
         if (!declared || !parsed.success || parsed.data.kind !== declared.kind) return "invalid";
-        const result = await verifyObject(structuredClone(declared), parsed.data, principal);
+        const result = await verifyObject(structuredClone(declared), parsed.data, structuredClone(principal));
         assertCurrent();
         return result;
       },

@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLOutputValue, SQLInputValue } from "node:sqlite";
 import { z } from "zod";
 import { AutomationPlanSummarySchema, EffectSchema, OccurrenceSchema, PlanMutationResultSchema, PlanSchema, type AutomationObjectRef, type Plan, type PlanListInputSchema } from "@huhu/contracts";
+import { slotDueAt, type PlanSlot } from "./clock.js";
 
 type Summary = z.infer<typeof AutomationPlanSummarySchema>;
 type ListInput = z.infer<typeof PlanListInputSchema>;
@@ -10,6 +11,9 @@ type Receipt = Exclude<MutationResult, { outcome: "not-accepted" }>;
 export type PlanRecord = {
   plan: Plan;
   nextAt: string | null;
+  slotKey: string | null;
+  scheduleZone: string | null;
+  suspended: boolean;
   state: Summary["state"];
 };
 export type CurrentPlanSources = {
@@ -24,25 +28,29 @@ export type CurrentPlanSources = {
   externalDenied: readonly string[];
 };
 
-const decodeRecord = (row: Record<string, SQLOutputValue>): PlanRecord => ({
+const recordColumns = "payload, next_at, next_slot_key, schedule_zone, suspended, state";
+const decodePlanRecord = (row: Record<string, SQLOutputValue>): PlanRecord => ({
   plan: PlanSchema.parse(JSON.parse(String(row["payload"]))),
   nextAt: z.iso.datetime().nullable().parse(row["next_at"]),
+  slotKey: z.string().nullable().parse(row["next_slot_key"]),
+  scheduleZone: z.string().nullable().parse(row["schedule_zone"]),
+  suspended: row["suspended"] === 1,
   state: AutomationPlanSummarySchema.shape.state.parse(row["state"]),
 });
 
 export function getPlan(database: DatabaseSync, id: string): PlanRecord | undefined {
-  const row = database.prepare("SELECT payload, next_at, state FROM plans WHERE plan_id = ?").get(id);
-  return row && decodeRecord(row);
+  const row = database.prepare(`SELECT ${recordColumns} FROM plans WHERE plan_id = ?`).get(id);
+  return row && decodePlanRecord(row);
 }
 
 export function getBuiltinPlan(database: DatabaseSync, id: string, scopeKey: string, object: AutomationObjectRef): PlanRecord | undefined {
   const row = database
     .prepare(`
-    SELECT payload, next_at, state FROM plans
+    SELECT ${recordColumns} FROM plans
     WHERE management_kind = 'builtin' AND definition_id = ? AND scope_key = ? AND object_kind = ? AND object_id = ?
   `)
     .get(id, scopeKey, object.kind, object.id);
-  return row && decodeRecord(row);
+  return row && decodePlanRecord(row);
 }
 
 export function readPlanPage(database: DatabaseSync, input: ListInput, key: { at: string; id: string } | undefined, sources: CurrentPlanSources): PlanRecord[] {
@@ -88,12 +96,12 @@ export function readPlanPage(database: DatabaseSync, input: ListInput, key: { at
   }
   return database
     .prepare(`
-    SELECT payload, next_at, state FROM plans
+    SELECT ${recordColumns} FROM plans
     WHERE ${where.join(" AND ")}
     ORDER BY created_at DESC, plan_id DESC LIMIT ?
   `)
     .all(...args, input.limit + 1)
-    .map(decodeRecord);
+    .map(decodePlanRecord);
 }
 
 const retiredObjectPredicate = `management_kind = 'user' AND EXISTS (
@@ -119,10 +127,8 @@ export function hasRetiredSourceObject(database: DatabaseSync, plan: Plan): bool
   );
 }
 
-const argsForPlan = ({ plan, nextAt, state }: PlanRecord) => {
+const argsForPlan = ({ plan, nextAt, slotKey, scheduleZone, suspended, state }: PlanRecord) => {
   const owner = plan.owner;
-  // Round sub-millisecond slots up for the millisecond due index so they cannot be selected early.
-  const nextAtMs = nextAt === null ? null : Date.parse(nextAt) + Number(/\.\d{3}\d*[1-9]\d*Z$/.test(nextAt));
   return [
     plan.revision,
     plan.actionSnapshot.version,
@@ -130,7 +136,10 @@ const argsForPlan = ({ plan, nextAt, state }: PlanRecord) => {
     plan.intent,
     state,
     nextAt,
-    nextAtMs,
+    nextAt === null ? null : slotDueAt(nextAt),
+    slotKey,
+    scheduleZone,
+    Number(suspended),
     [plan.actionSnapshot.title, plan.source.plugin, plan.source.object.kind, plan.source.object.id, plan.actionId].join("\n").toLowerCase(),
     JSON.stringify(PlanSchema.parse(plan)),
     owner.scope,
@@ -142,9 +151,9 @@ export function insertPlan(database: DatabaseSync, record: PlanRecord): void {
   const owner = plan.owner;
   database
     .prepare(`
-    INSERT INTO plans (revision, action_version, definition_version, intent, state, next_at, next_at_ms, search_text, payload, owner_scope,
+    INSERT INTO plans (revision, action_version, definition_version, intent, state, next_at, next_at_ms, next_slot_key, schedule_zone, suspended, search_text, payload, owner_scope,
       plan_id, management_kind, vault_instance, source_plugin, object_kind, object_id, action_id, definition_id, scope_key, owner_machine, owner_connection, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
     .run(
       ...argsForPlan(record),
@@ -167,7 +176,7 @@ export function replacePlan(database: DatabaseSync, expectedRevision: string, re
   const { plan } = record;
   const changed = database
     .prepare(`
-    UPDATE plans SET revision = ?, action_version = ?, definition_version = ?, intent = ?, state = ?, next_at = ?, next_at_ms = ?, search_text = ?, payload = ?, owner_scope = ?
+    UPDATE plans SET revision = ?, action_version = ?, definition_version = ?, intent = ?, state = ?, next_at = ?, next_at_ms = ?, next_slot_key = ?, schedule_zone = ?, suspended = ?, search_text = ?, payload = ?, owner_scope = ?
     WHERE plan_id = ? AND revision = ?
   `)
     .run(...argsForPlan(record), plan.planId, expectedRevision);
@@ -178,6 +187,15 @@ export function replacePlan(database: DatabaseSync, expectedRevision: string, re
     WHERE plan_id = ? AND revision = ? AND phase = 'claimed' AND state = 'waiting'
   `)
     .run(plan.planId, expectedRevision);
+}
+
+export function advanceSchedule(database: DatabaseSync, plan: Plan, slot: PlanSlot | null, scheduleZone: string | null): void {
+  database
+    .prepare(`
+    UPDATE plans SET next_at = ?, next_at_ms = ?, next_slot_key = ?, schedule_zone = ?, suspended = 0, state = ?
+    WHERE plan_id = ? AND revision = ? AND intent = 'enabled' AND state IN ('scheduled', 'finished')
+  `)
+    .run(slot?.scheduledFor ?? null, slot ? slotDueAt(slot.scheduledFor) : null, slot?.slotKey ?? null, scheduleZone, slot ? "scheduled" : "finished", plan.planId, plan.revision);
 }
 
 const receiptPlanId = (result: Receipt) => (result.outcome === "completed" ? result.plan.planId : result.occurrence.plan.planId);
