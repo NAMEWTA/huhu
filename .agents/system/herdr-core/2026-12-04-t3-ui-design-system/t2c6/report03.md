@@ -9,7 +9,7 @@
 
 ## 成果与运行指针
 
-`t3/frame` 提交 `5ef6b909`，仅修改 `tests/e2e/workflows/acceptance.spec.ts` 与 `automation-center.spec.ts`。基线为 `23e6baf1`，前轮候选 `1cf89f5d` 和 `cccf8ef2` 的全量日志中八例均通过。 [本轮全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [前轮候选日志](../../../../../temp/dev/2026-12-03-homecli-persistent-spaces/runs/s3/cand/e2e.log) · [D3 和 D4](../../../../dev/changes/2026-12-04-t3-ui-design-system/decisions.md)
+`t3/frame` 提交 `5ef6b909`，仅修改 `tests/e2e/workflows/acceptance.spec.ts` 与 `automation-center.spec.ts`。基线为 `23e6baf1`，前轮候选 `1cf89f5d` 和 `cccf8ef2` 的全量日志中八例均通过。 [本轮全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [前轮候选日志](../../../../../temp/dev/2026-12-03-homecli-persistent-spaces/runs/s3/cand/e2e.log) · [D3 和 D4](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/decisions.md)
 
 | 序号与用例 | 类别、证据和修正 | 提交 |
 | --- | --- | --- |

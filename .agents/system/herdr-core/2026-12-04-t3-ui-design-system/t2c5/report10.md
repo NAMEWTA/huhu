@@ -9,7 +9,7 @@
 
 ## 成果与运行指针
 
-在集成分支 `t3/frame` 提交 `e696206673040e1d03975b820f7c05683137e137`，只改动 `tests/e2e/workflows/ledger.spec.ts`。三处共性分别是流水空态动作产生同名按钮、窄屏导航改走抽屉，以及 DataTable 将空态移到表格外。#772 在固定缩放下还进入了流水的窄版筛选。 [全量 E2E 日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [D3、D7](../../../../dev/changes/2026-12-04-t3-ui-design-system/decisions.md) · [票 03](../../../../dev/changes/2026-12-04-t3-ui-design-system/tasks/03-data-and-reading-tables.md) · [票 04](../../../../dev/changes/2026-12-04-t3-ui-design-system/tasks/04-shell-and-navigation.md)
+在集成分支 `t3/frame` 提交 `e696206673040e1d03975b820f7c05683137e137`，只改动 `tests/e2e/workflows/ledger.spec.ts`。三处共性分别是流水空态动作产生同名按钮、窄屏导航改走抽屉，以及 DataTable 将空态移到表格外。#772 在固定缩放下还进入了流水的窄版筛选。 [全量 E2E 日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [D3、D7](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/decisions.md) · [票 03](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/03-data-and-reading-tables.md) · [票 04](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/04-shell-and-navigation.md)
 
 | 编号及用例 | 根因、证据及处理 | 提交 |
 | --- | --- | --- |

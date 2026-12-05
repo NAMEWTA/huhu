@@ -9,7 +9,7 @@
 
 ## 成果与运行指针
 
-提交 `d6988ceb` 位于 `t3/frame`，由五份 E2E spec 与共用的工作台抽屉导航测试辅助函数组成。基线 `23e6baf1` 的 Shell 在窄窗口仍渲染功能图标栏。票 04（`7b987308`）按 D3 在外壳低于 820 CSS px 时改用工作台模态抽屉。前轮候选 `1cf89f5d` 上本批涉及八例均通过。 [本轮全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [前轮候选日志](../../../../../temp/dev/2026-12-03-homecli-persistent-spaces/runs/s3/cand/e2e.log) · [D3 与 A08 规格](../../../../dev/changes/2026-12-04-t3-ui-design-system/spec.md)
+提交 `d6988ceb` 位于 `t3/frame`，由五份 E2E spec 与共用的工作台抽屉导航测试辅助函数组成。基线 `23e6baf1` 的 Shell 在窄窗口仍渲染功能图标栏。票 04（`7b987308`）按 D3 在外壳低于 820 CSS px 时改用工作台模态抽屉。前轮候选 `1cf89f5d` 上本批涉及八例均通过。 [本轮全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [前轮候选日志](../../../../../temp/dev/2026-12-03-homecli-persistent-spaces/runs/s3/cand/e2e.log) · [D3 与 A08 规格](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/spec.md)
 
 | 序号与用例 | 类别、证据与修正 | 提交 |
 | --- | --- | --- |

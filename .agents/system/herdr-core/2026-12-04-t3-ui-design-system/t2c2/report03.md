@@ -5,7 +5,7 @@
 - task — task03.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/task03.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/report03.md
-- 业务票据 — /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/tasks/06-module-adoption-and-standards.md
+- 业务票据 — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/06-module-adoption-and-standards.md
 - 执行结果 — done
 
 ## 成果与运行指针
@@ -77,4 +77,4 @@ E2E、真实桌面／获邀 Web 的键盘与触摸、全宽度／主题／字号
 
 ## Lead 验收
 
-- 2026-12-05 Lead 审阅 `4f86b3e2`、`541d6b8d` 通过，manifest 记 `done`。业务验收见 [evidences/06-module-adoption-and-standards.md](../../../../dev/changes/2026-12-04-t3-ui-design-system/evidences/06-module-adoption-and-standards.md)。A 检出票据全部完成，回收 `t2c2`；homecli 图标尺寸遗留移交集成修正 `t2c5`。
+- 2026-12-05 Lead 审阅 `4f86b3e2`、`541d6b8d` 通过，manifest 记 `done`。业务验收见 [evidences/06-module-adoption-and-standards.md](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/evidences/06-module-adoption-and-standards.md)。A 检出票据全部完成，回收 `t2c2`；homecli 图标尺寸遗留移交集成修正 `t2c5`。

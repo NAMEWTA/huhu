@@ -5,7 +5,7 @@
 - task — task01.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c4/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c4/report01.md
-- 业务票据 — /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/tasks/04-shell-and-navigation.md
+- 业务票据 — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/04-shell-and-navigation.md
 - 执行结果 — done
 
 ## 成果与运行指针
@@ -48,6 +48,6 @@
 
 ## Lead 验收
 
-- 2026-12-05 Lead 审阅 `7b987308` 通过，manifest 记 `done`。业务验收见 [evidences/04-shell-and-navigation.md](../../../../dev/changes/2026-12-04-t3-ui-design-system/evidences/04-shell-and-navigation.md)。
+- 2026-12-05 Lead 审阅 `7b987308` 通过，manifest 记 `done`。业务验收见 [evidences/04-shell-and-navigation.md](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/evidences/04-shell-and-navigation.md)。
 - Lead 已在 `t3/shell` 合入已验收的 01（`f499c113`），并复制 vendor 类型产物，`@huhu/workbench` 单包类型检查可直接运行。
 - 后续：同终端接 task02 = 票 05。

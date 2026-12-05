@@ -9,7 +9,7 @@
 
 ## 成果与运行指针
 
-`t3/frame` 从 `3f8c29aa` 修正至 `a24ba8d4`，工作区干净。以下用例和修正依据对应 [Lead 失败日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-124-e2e.log)、[回放原件](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-124-results/) 和 [确认规格](../../../../dev/changes/2026-12-04-t3-ui-design-system/spec.md)。回放 ZIP 的 `test.trace` 记录了动作和断言，附件提供失败时的无障碍快照。
+`t3/frame` 从 `3f8c29aa` 修正至 `a24ba8d4`，工作区干净。以下用例和修正依据对应 [Lead 失败日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-124-e2e.log)、[回放原件](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-124-results/) 和 [确认规格](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/spec.md)。回放 ZIP 的 `test.trace` 记录了动作和断言，附件提供失败时的无障碍快照。
 
 | Lead 复跑用例 | 根因与修正 | 提交 |
 | --- | --- | --- |

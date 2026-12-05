@@ -10,7 +10,7 @@
 - 当前任务 — task01.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c1/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c1/report01.md
-- 业务 Change — /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system（本任务的全部业务产物写在这里）
+- 业务 Change — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system（本任务的全部业务产物写在这里）
 - Lead 回告方式 — 回执发布后在终端最后输出一行 `DONE t2c1 task01`，然后等待
 - 工作目录 — /home/wta/projects/huhu（主检出 `main`，基线 `ee8eb4b6`）；不开 worktree、不切分支、不提交（Lead 审核后统一提交）
 - 接续依据 — 无
@@ -19,7 +19,7 @@
 
 用户原话：读取 Issue #22，创建新的 Change，把这个设计系统 Issue 全面梳理，生成 spec 和**完整的原型**，让用户能够**直观地确认整体设计改动是否符合要求和想法**。你负责文件与原型的实现，Lead 做最终审核，之后交用户确认。
 
-Issue 已拉取：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/source/issue-22.md`（正文）与 `issue-22.json`（原始 JSON，无评论）。Issue 中图片均为上游公开链接，需要时下载到 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/source/images/` 并在 `source/README.md` 记录出处 URL（网络失败就记录缺口，不阻塞）。
+Issue 已拉取：`/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/source/issue-22.md`（正文）与 `issue-22.json`（原始 JSON，无评论）。Issue 中图片均为上游公开链接，需要时下载到 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/source/images/` 并在 `source/README.md` 记录出处 URL（网络失败就记录缺口，不阻塞）。
 
 本任务是**确认阶段**：只写 Change 文档与原型，不改产品代码（`packages/`、`plugins/`、`apps/`、`tests/` 一律不动）。plan/tasks 待用户确认原型后由 Lead 另行安排，本次不写。
 
@@ -37,7 +37,7 @@ Issue 已拉取：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-
 - T3 Code 固定提交 `5c9b36d97d1b41777f054ab7707557b455fa5771` — `/home/wta/projects/huhu/temp/sources/t3code-pin-5c9b36d`（Lead 正在下载解包，文件 `.source-commit` 存在即就绪；若仍为空，先用 `/home/wta/projects/huhu/temp/sources/t3code-latest`（`9c5dea3b`，2026-11-30）阅读，并在文档中把引用统一写成 Issue 给出的 `5c9b36d` 固定 URL，凡是只在 latest 核对过的数值注明“仅在 9c5dea3 核对”）。
 - huhu 当前代码以 `main` `ee8eb4b6` 为准。Issue 的调查基线是 `9b054b1`；凡 Issue 引用的 huhu 数值（tokens、btn.css、data.css、DataTable、automations.css、shell.css、主题、motion.tsx、BrandMark、AppShell 等）逐项在 `ee8eb4b6` 重新核对，变化的列入差异。
 
-## 产物（全部在 /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/）
+## 产物（全部在 /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/）
 
 1. `brief.md` — dev-intake 简报。
 2. `research.md` — **全面梳理**（这是用户最看重的部分之一）：
@@ -52,7 +52,7 @@ Issue 已拉取：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-
 5. `spec.md` — 可认领实施与验收的行为规格：范围/非范围、各组件与页面的可观察行为、状态矩阵、触摸 44×44、无障碍名称、减少动态、四主题、宽度矩阵（现有 10 个桌面宽度 + 320/390/819/820/1280/1440）、DataTable 199/200/201 虚拟化阈值、性能预算（P95 ≤100ms 等，标为后续测量）、视觉基线命令 `pnpm visual:baseline t3-ui` / `visual:compare t3-ui`、Issue 全部“可观察的完成条件”逐条映射为验收条目（编号）。被替换的样式/代码同批删除。
 6. `reuse.md` — 复用台账：每项复刻来源的固定提交 URL、huhu 现有可复用实现、采用方式。
 7. `prototype/` — **完整可交互的确认原型**（见下节）。
-8. `prototype-review.md` — 按 dev-prototype 模板：入口、打开方式、版本指纹（`node /home/wta/projects/huhu/.agents/skills/dev-prototype/scripts/fingerprint.mjs /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/prototype`，输出不要写进 prototype 目录）、需求覆盖表（每条需求 → 原型场景/控件/CSS/JS 定位）、walkthrough、模拟边界、你实际做过的检查、**待用户确认**的事项。确认结论留空，绝不写“用户已确认”。
+8. `prototype-review.md` — 按 dev-prototype 模板：入口、打开方式、版本指纹（`node /home/wta/projects/huhu/.agents/skills/dev-prototype/scripts/fingerprint.mjs /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/prototype`，输出不要写进 prototype 目录）、需求覆盖表（每条需求 → 原型场景/控件/CSS/JS 定位）、walkthrough、模拟边界、你实际做过的检查、**待用户确认**的事项。确认结论留空，绝不写“用户已确认”。
 9. `source/README.md` — 来源说明（Issue URL、拉取时间、两个固定提交、图片出处）。
 
 ## 原型要求（用户要“直观确认整体设计改动”）
@@ -77,7 +77,7 @@ Issue 已拉取：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-
 ## 读写范围
 
 - 可读 — 整个仓库、`temp/sources`、上游公开网页。
-- 可写 — `/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/**`、`/home/wta/projects/huhu/temp/dev/2026-12-04-t3-ui-design-system/**`、本回执。
+- 可写 — `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/**`、`/home/wta/projects/huhu/temp/dev/2026-12-04-t3-ui-design-system/**`、本回执。
 - 禁止 — 产品代码、`.agents/skills/**`（含用户未提交的 dev-ui-design 改动）、`.agents/dev/context/team/**`、其他 Change/archive、`.agents/system/` 下除本回执外的文件；不提交、不推送、不切分支；不用 `pkill`/`killall` 按名匹配结束进程。
 
 ## worker 执行约定

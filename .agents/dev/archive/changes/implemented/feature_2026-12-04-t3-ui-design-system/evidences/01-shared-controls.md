@@ -3,7 +3,7 @@
 - 票据 — [01-shared-controls.md](../tasks/01-shared-controls.md)
 - 实施 — Codex `gpt-6.2-sol` xhigh（Core `t2c2`），分支 `t3/ui`，检出 `.agents/dev/worktree/wave-t3-ui`
 - 交回提交 — `ed6a0839` feat(ui): 统一共享控件尺寸与交互反馈；`4bbf2994` fix(ui): 对齐浮层行高与对话框圆角
-- 执行回执 — [t2c2/report01.md](../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/report01.md)
+- 执行回执 — [t2c2/report01.md](../../../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/report01.md)
 
 ## 票据阶段结论（2026-12-05，Lead）
 

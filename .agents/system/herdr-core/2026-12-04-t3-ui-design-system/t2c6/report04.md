@@ -9,7 +9,7 @@
 
 ## 成果与运行指针
 
-`t3/frame` 上提交 `b8510d25`，改动范围为 `tests/e2e/workflows/mail.spec.ts`。两例均对照了基线 `23e6baf1`、票 04 的工作台与命令契约及先前通过的候选 `1cf89f5d`。 [本轮全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log#L834) · [前轮候选日志](../../../../../temp/dev/2026-12-03-homecli-persistent-spaces/runs/s3/cand/e2e.log#L867) · [Change 规格](../../../../dev/changes/2026-12-04-t3-ui-design-system/spec.md)
+`t3/frame` 上提交 `b8510d25`，改动范围为 `tests/e2e/workflows/mail.spec.ts`。两例均对照了基线 `23e6baf1`、票 04 的工作台与命令契约及先前通过的候选 `1cf89f5d`。 [本轮全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log#L834) · [前轮候选日志](../../../../../temp/dev/2026-12-03-homecli-persistent-spaces/runs/s3/cand/e2e.log#L867) · [Change 规格](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/spec.md)
 
 | 序号与用例 | 根因、证据和修正 | 提交 |
 | --- | --- | --- |

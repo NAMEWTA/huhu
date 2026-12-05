@@ -3,7 +3,7 @@
 - 票据 — [02-appearance-settings.md](../tasks/02-appearance-settings.md)
 - 实施 — Codex `gpt-6.2-sol` xhigh（Core `t2c3`），分支 `t3/settings`，检出 `.agents/dev/worktree/wave-t3-settings`
 - 交回提交 — `43133f59` feat(ui): 增加三档界面密度并统一设置分组
-- 执行回执 — [t2c3/report01.md](../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c3/report01.md)
+- 执行回执 — [t2c3/report01.md](../../../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c3/report01.md)
 
 ## 票据阶段结论（2026-12-05，Lead）
 

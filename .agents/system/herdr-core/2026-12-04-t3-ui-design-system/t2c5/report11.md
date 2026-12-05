@@ -9,12 +9,12 @@
 
 ## 成果与运行指针
 
-在 `t3/frame` 提交 `2a63f3a0907d314e8f8dd480c1c9aef9314a7cf9`，仅更新 `tests/e2e/workflows/mcp-aggregation.spec.ts` 的两个派发用例。t2c6 先完成 #1105 和抽屉辅助函数的提交 `d6988ceb`，本提交沿用该入口。 [全量 E2E 日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [D3、D7](../../../../dev/changes/2026-12-04-t3-ui-design-system/decisions.md)
+在 `t3/frame` 提交 `2a63f3a0907d314e8f8dd480c1c9aef9314a7cf9`，仅更新 `tests/e2e/workflows/mcp-aggregation.spec.ts` 的两个派发用例。t2c6 先完成 #1105 和抽屉辅助函数的提交 `d6988ceb`，本提交沿用该入口。 [全量 E2E 日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [D3、D7](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/decisions.md)
 
 | 编号及用例 | 根因、证据及处理 | 提交 |
 | --- | --- | --- |
-| #1106 · U08 统一目录多选来源与状态，开关失败回滚，混合批量与 CLI 和 MCP 结果一致 | 测试沿用原 DataTable 空态位置。日志第 2376–2397 行显示输入无匹配关键词后，用例在「MCP 能力目录」表格内找不到提示。基线 `23e6baf1` 的空态在 `tbody`，票 03 的 `c5bf3104` 把它移到表格旁。现在核对「能力名称」表头和零匹配行，在「工具开放策略」区域核对可见提示并清除筛选。保留后续来源和状态多选、失败回滚、批量保存、撤销、CLI 与 MCP 校核。 [票 03](../../../../dev/changes/2026-12-04-t3-ui-design-system/tasks/03-data-and-reading-tables.md) | `2a63f3a0` |
-| #1114 · 桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊断，键盘可取消并恢复焦点 | 测试沿用旧工作台栏。全量日志第 2401–2405 行记整例 60 秒超时，测试文件关闭了 trace。源码对照显示旧夹具在获邀 Web 的 430px 视口直接点击工作台栏的「能力网关」，而 `7b987308` 按 D3 在该宽度仅把该入口放进工作台导航抽屉。改为通过现有抽屉辅助函数进入网关，保留桌面和 Web 的大字号、键盘横向滚动、诊断、删除影响、Esc 取消及归焦断言。该例的实际停止位置和修正后的完整链路待 Lead 复跑确认。 [票 04](../../../../dev/changes/2026-12-04-t3-ui-design-system/tasks/04-shell-and-navigation.md) | `2a63f3a0` |
+| #1106 · U08 统一目录多选来源与状态，开关失败回滚，混合批量与 CLI 和 MCP 结果一致 | 测试沿用原 DataTable 空态位置。日志第 2376–2397 行显示输入无匹配关键词后，用例在「MCP 能力目录」表格内找不到提示。基线 `23e6baf1` 的空态在 `tbody`，票 03 的 `c5bf3104` 把它移到表格旁。现在核对「能力名称」表头和零匹配行，在「工具开放策略」区域核对可见提示并清除筛选。保留后续来源和状态多选、失败回滚、批量保存、撤销、CLI 与 MCP 校核。 [票 03](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/03-data-and-reading-tables.md) | `2a63f3a0` |
+| #1114 · 桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊断，键盘可取消并恢复焦点 | 测试沿用旧工作台栏。全量日志第 2401–2405 行记整例 60 秒超时，测试文件关闭了 trace。源码对照显示旧夹具在获邀 Web 的 430px 视口直接点击工作台栏的「能力网关」，而 `7b987308` 按 D3 在该宽度仅把该入口放进工作台导航抽屉。改为通过现有抽屉辅助函数进入网关，保留桌面和 Web 的大字号、键盘横向滚动、诊断、删除影响、Esc 取消及归焦断言。该例的实际停止位置和修正后的完整链路待 Lead 复跑确认。 [票 04](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/04-shell-and-navigation.md) | `2a63f3a0` |
 
 ## 已运行的验证
 

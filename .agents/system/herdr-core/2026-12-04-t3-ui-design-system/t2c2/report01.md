@@ -5,7 +5,7 @@
 - task — task01.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/report01.md
-- 业务票据 — /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/tasks/01-shared-controls.md
+- 业务票据 — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/01-shared-controls.md
 - 执行结果 — done
 
 ## 成果与运行指针
@@ -28,7 +28,7 @@
 3. **标签（A05、A06、A07）** · `TabStrip.tsx` 与 `tabs.css` 将 12px 关闭图保在固定槽内，悬停、键盘与触摸改变图形可见性。溢出时完整揭示活跃标签，只淡出前缘被截部分。关闭确认取消还给实际触发按钮，成功关闭优先找相邻可用标签，迟到的激活结果不会把焦点拉回。保留草稿和业务关闭边界。
 4. **结果、空态和浮层（D7、A02、A05、A07、A08）** · `CopyFeedbackButton` 由调用者执行实际复制，成功原槽显示 12px Check 共 1000ms，错误有近场文案并可重试，卸载清理待回执和计时。 `EmptyState` 支持 `compact` 和 `page`。`Hint` 仍用 Radix 锚定和避边，在原生模态中挂入其顶层范围。共享菜单保留原 Portal；原生 `Dialog` 复用 MotionProvider，进出 200ms、透明度 0↔1、缩放 .98↔1。减少动态、Esc、取消、嵌套浮层和焦点恢复有定向测试。
 
-确认原型指纹为 `8654faf4da7942cb7e9cb9002a81129a46814f442af84968c0ac545563280877`。[原型确认记录](/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/prototype-review.md#用户确认结论)
+确认原型指纹为 `8654faf4da7942cb7e9cb9002a81129a46814f442af84968c0ac545563280877`。[原型确认记录](/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/prototype-review.md#用户确认结论)
 
 复刻参考固定在 T3 Code `5c9b36d97d1b41777f054ab7707557b455fa5771`。采用共享按压与尺寸、组边、同槽关闭、回执、空态和对话时序，适配 Huhu 的现有组件与宿主接口。[固定提交](https://github.com/pingdotgg/t3code/commit/5c9b36d97d1b41777f054ab7707557b455fa5771) · [Button](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/components/ui/button.tsx#L8-L62) · [Group](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/components/ui/group.tsx#L7-L19) · [关闭槽](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/components/ui/panel-tab-close-button.tsx#L18-L31) · [复制回执](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/components/DiffFilePathCopyButton.tsx#L18-L44) · [Tooltip](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/components/ui/tooltip.tsx#L162-L175) · [空态](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/components/ui/empty.tsx#L5-L52) · [对话框](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/components/ui/dialog-styles.ts#L1-L14)
 
@@ -55,5 +55,5 @@ Modern Web Guidance 用于核对尺寸容器查询、触摸留白、键盘焦点
 
 ## Lead 验收
 
-- 2026-12-05 Lead 审阅提交 `ed6a0839`、`4bbf2994` 通过，manifest 记 `done`。业务验收见 [evidences/01-shared-controls.md](../../../../dev/changes/2026-12-04-t3-ui-design-system/evidences/01-shared-controls.md)。E2E 与视觉在集成分支由 Lead 运行。
+- 2026-12-05 Lead 审阅提交 `ed6a0839`、`4bbf2994` 通过，manifest 记 `done`。业务验收见 [evidences/01-shared-controls.md](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/evidences/01-shared-controls.md)。E2E 与视觉在集成分支由 Lead 运行。
 - 后续：同终端接 task02 = 票 03，沿 `t3/ui` 继续。

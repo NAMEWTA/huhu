@@ -5,7 +5,7 @@
 - 共享根 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system；topic、manifest 同主题
 - terminal_address — t2c5（本机默认 Core）；Lead 为 `t2br`
 - 当前任务 — task08.md；任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c5/task08.md；回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c5/report08.md
-- 工作目录 — /home/wta/projects/huhu/.agents/dev/worktree/wave-t3-settings（集成分支 `t3/frame`，六票与集成修正、0.0.3 版本号均已在内）。Change：/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system（spec、decisions D1–D7、tasks 01–06、evidences、确认原型 `prototype/` 指纹 `8654faf4…`）。
+- 工作目录 — /home/wta/projects/huhu/.agents/dev/worktree/wave-t3-settings（集成分支 `t3/frame`，六票与集成修正、0.0.3 版本号均已在内）。Change：/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system（spec、decisions D1–D7、tasks 01–06、evidences、确认原型 `prototype/` 指纹 `8654faf4…`）。
 - 回告 — 回执发布后终端最后输出一行 `DONE t2c5 task08` 并等待；上下文高时 /compact 继续
 
 ## 背景

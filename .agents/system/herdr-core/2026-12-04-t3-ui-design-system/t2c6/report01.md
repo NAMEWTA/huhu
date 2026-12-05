@@ -9,7 +9,7 @@
 
 ## 成果与运行指针
 
-提交 `5629c521` 在 `t3/frame` 上，只改三个 knowledge spec。开始时的全量日志到 #207，通过失败产物确认范围内有六例。逐例对照基线 `23e6baf1`、现有验收日志和本 Change 的规格。 [本轮全量 E2E 日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [Change 规格](../../../../dev/changes/2026-12-04-t3-ui-design-system/spec.md) · [前轮候选日志](../../../../../temp/dev/2026-12-03-homecli-persistent-spaces/runs/s3/cand/e2e.log)
+提交 `5629c521` 在 `t3/frame` 上，只改三个 knowledge spec。开始时的全量日志到 #207，通过失败产物确认范围内有六例。逐例对照基线 `23e6baf1`、现有验收日志和本 Change 的规格。 [本轮全量 E2E 日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [Change 规格](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/spec.md) · [前轮候选日志](../../../../../temp/dev/2026-12-03-homecli-persistent-spaces/runs/s3/cand/e2e.log)
 
 | 全量序号与用例 | 类别、证据与改动 | 提交 |
 | --- | --- | --- |

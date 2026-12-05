@@ -9,7 +9,7 @@
 
 ## 成果与运行指针
 
-[离线原型](../../../../dev/changes/2026-12-04-t3-ui-design-system/prototype/index.html) · [走查记录](../../../../dev/changes/2026-12-04-t3-ui-design-system/prototype-review.md) · [设计](../../../../dev/changes/2026-12-04-t3-ui-design-system/design.md) · [规格](../../../../dev/changes/2026-12-04-t3-ui-design-system/spec.md) · [调查](../../../../dev/changes/2026-12-04-t3-ui-design-system/research.md)
+[离线原型](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/prototype/index.html) · [走查记录](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/prototype-review.md) · [设计](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/design.md) · [规格](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/spec.md) · [调查](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/research.md)
 
 | 项目 | 修改位置 | 自检 |
 | --- | --- | --- |
@@ -27,7 +27,7 @@
 
 ## 需要用户拍板的问题
 
-沿用 D1–D7 的用户确认范围。该轮增加可比条件，并保留相关候选。[设计决定](../../../../dev/changes/2026-12-04-t3-ui-design-system/decisions.md)
+沿用 D1–D7 的用户确认范围。该轮增加可比条件，并保留相关候选。[设计决定](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/decisions.md)
 
 ## 阻碍与接续
 

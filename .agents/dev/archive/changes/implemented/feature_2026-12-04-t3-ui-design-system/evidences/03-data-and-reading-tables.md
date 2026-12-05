@@ -3,7 +3,7 @@
 - 票据 — [03-data-and-reading-tables.md](../tasks/03-data-and-reading-tables.md)
 - 实施 — Codex `gpt-6.2-sol` xhigh（Core `t2c2`），分支 `t3/ui`（接续 01 的 `4bbf2994`）
 - 交回提交 — `c5bf3104` feat(ui): 统一数据表尺寸与虚拟滚动；`1e13c089` feat(ui): 对齐运行记录、账本流水与笔记阅读表；`f70a8db9` fix(notes): 收紧阅读表的 OK 样式作用域
-- 执行回执 — [t2c2/report02.md](../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/report02.md)
+- 执行回执 — [t2c2/report02.md](../../../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/report02.md)
 
 ## 票据阶段结论（2026-12-05，Lead）
 

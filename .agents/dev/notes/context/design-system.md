@@ -11,7 +11,7 @@
 ## 样式
 
 ### 层与文件
-- 层序：`@layer theme, tokens, base, vendor, components, shell, modules;`（每个分层文件第一行重复这条声明，层序不依赖导入顺序）。
+- 层序：`@layer theme, tokens, base, vendor, components, shell, modules;`。桌面与 Web 入口 `index.html` 的 `<head>` 先内联这条声明，每个分层文件第一行也重复它，因此层序与样式表和按需分块的加载顺序无关（[错误经验 15](../errors/css-layering-and-refactor-pitfalls.md)）。
   - `theme`、`tokens`、`base`：生成的主题、共享 token、重置与全局基础。
   - `vendor`：**静态**第三方 CSS（xterm、katex，由使用它的包以 `@import … layer(vendor)` 引入）。
   - `components` 是共享组件层，由样式入口按依赖顺序导入。分层调整前核对现有覆盖关系。 [样式入口](../../../../packages/ui/src/styles/index.css)

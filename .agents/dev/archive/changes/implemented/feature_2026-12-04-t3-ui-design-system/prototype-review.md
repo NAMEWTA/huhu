@@ -11,7 +11,7 @@
 - task05 候选资源 SHA-256 为 `8654faf4da7942cb7e9cb9002a81129a46814f442af84968c0ac545563280877`（40 文件）。
 
 ```sh
-node /home/wta/projects/huhu/.agents/skills/dev-prototype/scripts/fingerprint.mjs /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/prototype
+node /home/wta/projects/huhu/.agents/skills/dev-prototype/scripts/fingerprint.mjs /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/prototype
 ```
 
 ## 需求与场景覆盖
@@ -48,7 +48,7 @@ node /home/wta/projects/huhu/.agents/skills/dev-prototype/scripts/fingerprint.mj
 
 ## 实际走查
 
-2026-12-04 在 Chromium 158.0.8127.18 打开 `file://`。以 `flock /home/wta/projects/huhu/temp/dev/verify.lock` 串行运行 [verify-task02.mjs](../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task02.mjs)，启动前可用内存约 26 GiB，相关卷约 119 GiB 空闲。八个主场景 × 六个预设、四套主题浅/深、粗指针模拟、Tab 与 Esc、复制/保存回滚、DataTable 五状态和 199/200/201 均重新走查。页面与控制台错误 0，资源加载失败 0，场景级横溢出 0。
+2026-12-04 在 Chromium 158.0.8127.18 打开 `file://`。以 `flock /home/wta/projects/huhu/temp/dev/verify.lock` 串行运行 [verify-task02.mjs](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task02.mjs)，启动前可用内存约 26 GiB，相关卷约 119 GiB 空闲。八个主场景 × 六个预设、四套主题浅/深、粗指针模拟、Tab 与 Esc、复制/保存回滚、DataTable 五状态和 199/200/201 均重新走查。页面与控制台错误 0，资源加载失败 0，场景级横溢出 0。
 
 | Lead 复核项 | 实际检查及结果 |
 | --- | --- |
@@ -59,13 +59,13 @@ node /home/wta/projects/huhu/.agents/skills/dev-prototype/scripts/fingerprint.mj
 | R5 390px | 路径同一行，末段完整且复制同行。实滚自动化表格至末端后「状态」「操作」完整落在表容器内，列与列头保留。 |
 | R6 SSH | 1280px 目标工具同排高度 32px，当前对照出现两档尺寸。目标摘要逐项检查 Server、Globe、Clock，图谱也登记这三项。 |
 
-[运行结果](../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task02-result.json) · [homecli 并排](../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task02-compare-homecli.png) · [SSH 并排](../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task02-compare-ssh.png) · [homecli 390px](../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task02-homecli-390.png) · [表格 390px 滚动后](../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task02-tables-390-scrolled.png)
+[运行结果](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task02-result.json) · [homecli 并排](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task02-compare-homecli.png) · [SSH 并排](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task02-compare-ssh.png) · [homecli 390px](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task02-homecli-390.png) · [表格 390px 滚动后](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task02-tables-390-scrolled.png)
 
-task03 复跑原型走查并验证场景与详情标题仍获得焦点且不画框，Tab 和方向键可达控件仍显示 2px 焦点环。页面、控制台及资源加载均无错误。[实际结果](../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task03-result.json) · [SSH 焦点截图](../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task03-ssh-tab-focus.png)
+task03 复跑原型走查并验证场景与详情标题仍获得焦点且不画框，Tab 和方向键可达控件仍显示 2px 焦点环。页面、控制台及资源加载均无错误。[实际结果](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task03-result.json) · [SSH 焦点截图](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task03-ssh-tab-focus.png)
 
-task04 在 Chromium 158.0.8127.18 以共享锁复跑，页面错误、控制台错误、资源失败和场景级横溢出均为 0。走查覆盖 320/390/819px 抽屉初始焦点、模态及归焦，820px 桌面侧栏，四主题明暗的 12px，实际工具容器 819/820px，三档密度双向同步、触摸尺寸与粗指针独立命中，静态欢迎、定案图标和空态动作。[自检脚本](../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task04.mjs) · [自检结果](../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task04-result.json) · [左抽屉截图](../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task04-homecli-left-drawer.png) · [390px 设置抽屉](../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task04-settings-drawer-mobile-390.png)
+task04 在 Chromium 158.0.8127.18 以共享锁复跑，页面错误、控制台错误、资源失败和场景级横溢出均为 0。走查覆盖 320/390/819px 抽屉初始焦点、模态及归焦，820px 桌面侧栏，四主题明暗的 12px，实际工具容器 819/820px，三档密度双向同步、触摸尺寸与粗指针独立命中，静态欢迎、定案图标和空态动作。[自检脚本](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task04.mjs) · [自检结果](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task04-result.json) · [左抽屉截图](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task04-homecli-left-drawer.png) · [390px 设置抽屉](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task04-settings-drawer-mobile-390.png)
 
-task05 按 Lead 走查修正设备框遮罩范围与当前侧外观。Chromium 验证 320/390/819px 和并排窄宽的抽屉边界、独立交互、现有开关，以及焦点、Esc、遮罩和选择关闭。页面、控制台和资源错误为 0。[脚本](../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task05.mjs) · [结果](../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task05-result.json) · [390px 设备框抽屉](../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task05-settings-390-drawer-in-frame.png) · [界面密度对照](../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task05-settings-compare-density.png)
+task05 按 Lead 走查修正设备框遮罩范围与当前侧外观。Chromium 验证 320/390/819px 和并排窄宽的抽屉边界、独立交互、现有开关，以及焦点、Esc、遮罩和选择关闭。页面、控制台和资源错误为 0。[脚本](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task05.mjs) · [结果](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/verify-task05-result.json) · [390px 设备框抽屉](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task05-settings-390-drawer-in-frame.png) · [界面密度对照](../../../../../../temp/dev/2026-12-04-t3-ui-design-system/screens/task05-settings-compare-density.png)
 
 ## 模拟与尚未执行的验证
 

@@ -5,7 +5,7 @@
 - task — task01.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c3/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c3/report01.md
-- 业务票据 — /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/tasks/02-appearance-settings.md
+- 业务票据 — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/02-appearance-settings.md
 - 执行结果 — done
 
 ## 成果与运行指针
@@ -41,5 +41,5 @@
 
 ## Lead 验收
 
-- 2026-12-05 Lead 审阅 `43133f59` 通过，manifest 记 `done`。业务验收见 [evidences/02-appearance-settings.md](../../../../dev/changes/2026-12-04-t3-ui-design-system/evidences/02-appearance-settings.md)。
+- 2026-12-05 Lead 审阅 `43133f59` 通过，manifest 记 `done`。业务验收见 [evidences/02-appearance-settings.md](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/evidences/02-appearance-settings.md)。
 - 后续：B 检出无后续票，回收 `t2c3`；检出 `wave-t3-settings` 改作集成分支 `t3/frame`。

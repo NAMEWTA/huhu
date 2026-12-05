@@ -5,7 +5,7 @@
 - task — task02.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/task02.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/report02.md
-- 业务票据 — /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/tasks/03-data-and-reading-tables.md
+- 业务票据 — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/03-data-and-reading-tables.md
 - 执行结果 — done
 
 ## 成果与运行指针
@@ -30,7 +30,7 @@
 3. **五种状态和领域入口（D7、A02、A05、A07）** · `RunsPanel` 保留任务与终端两源、复合键、全局时区占位、插件停用提示、部分失败和原详情。 `OccurrenceHistory` 保留分页、触发方式、子运行摘要和原详情。运行／账本分别有纯文字加载、原始空、过滤空、错误重试和真实数据行。账本保留记录编辑、克隆、凭证、财务笔记、平账及分页权限。摘要和空态没有模拟写入。
 4. **Notes 阅读表（A01、A04、A07）** · `notes.css` 在 `vendor.ok-host` 内用 `data-editor-mode="preview"`、OK 作用域属性和 `contenteditable="false"` 限定每条选择器。默认字号 14px，正文单元上下 7.2px、内列水平 12px、表头上下 8.8px 及字重 600，首末列贴正文，长路径可换行。编辑模式的表结构、列操作、会话和保存代码沿现有路径。浏览器操作与保存重开由新增 E2E 及既有 Notes 用例联验。
 
-确认原型指纹为 `8654faf4da7942cb7e9cb9002a81129a46814f442af84968c0ac545563280877`。复用 Huhu 的 DataTable、EmptyState、现有业务入口及编辑器。对照固定提交的表格、末行分隔与阅读表内距。[原型确认记录](/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/prototype-review.md#用户确认结论) · [T3 固定提交](https://github.com/pingdotgg/t3code/commit/5c9b36d97d1b41777f054ab7707557b455fa5771) · [T3 业务表](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/components/ui/table.tsx#L5-L68) · [T3 文档阅读表](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/index.css#L2348-L2389)
+确认原型指纹为 `8654faf4da7942cb7e9cb9002a81129a46814f442af84968c0ac545563280877`。复用 Huhu 的 DataTable、EmptyState、现有业务入口及编辑器。对照固定提交的表格、末行分隔与阅读表内距。[原型确认记录](/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/prototype-review.md#用户确认结论) · [T3 固定提交](https://github.com/pingdotgg/t3code/commit/5c9b36d97d1b41777f054ab7707557b455fa5771) · [T3 业务表](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/components/ui/table.tsx#L5-L68) · [T3 文档阅读表](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/index.css#L2348-L2389)
 
 Modern Web Guidance 用于核对原生表格语义、具名且可键盘滚动的容器、粘性表头及局部滚动。主检出 Electron 44.9.1 二进制包含 Chromium 152.0.7977.167。CSS 本票新增 `hover: hover` 和 `pointer: coarse` 能力查询，窄屏沿用既有 `automation-workbench` 的 42rem 容器查询，无新增数字宽度断点。
 
@@ -55,5 +55,5 @@ Modern Web Guidance 用于核对原生表格语义、具名且可键盘滚动的
 
 ## Lead 验收
 
-- 2026-12-05 Lead 审阅 `c5bf3104`、`1e13c089`、`f70a8db9` 通过，manifest 记 `done`。业务验收见 [evidences/03-data-and-reading-tables.md](../../../../dev/changes/2026-12-04-t3-ui-design-system/evidences/03-data-and-reading-tables.md)。
+- 2026-12-05 Lead 审阅 `c5bf3104`、`1e13c089`、`f70a8db9` 通过，manifest 记 `done`。业务验收见 [evidences/03-data-and-reading-tables.md](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/evidences/03-data-and-reading-tables.md)。
 - 后续：Lead 把集成分支已验收内容合入 `t3/ui`，同终端接 task03 = 票 06。

@@ -1,9 +1,11 @@
 # Issue #22 设计系统 — 整体验收
 
 - 规格 — [spec.md](spec.md) · 计划 — [plan.md](plan.md) · 确认原型 — [prototype-review.md](prototype-review.md)（指纹 `8654faf4da7942cb7e9cb9002a81129a46814f442af84968c0ac545563280877`）
-- 实施 — Herdr Core 全 GPT 团队（Codex `gpt-6.2-sol` xhigh：t2c1–t2c6），Lead `t2br`。协作记录：[topic](../../../system/herdr-core/2026-12-04-t3-ui-design-system/topic.md) · [manifest](../../../system/herdr-core/2026-12-04-t3-ui-design-system/manifest.tsv)
+- 实施 — Herdr Core 全 GPT 团队（Codex `gpt-6.2-sol` xhigh：t2c1–t2c6），Lead `t2br`。协作记录：[topic](../../../../../system/herdr-core/2026-12-04-t3-ui-design-system/topic.md) · [manifest](../../../../../system/herdr-core/2026-12-04-t3-ui-design-system/manifest.tsv)
 - 集成分支 `t3/frame`（检出 `.agents/dev/worktree/wave-t3-settings`），依次合入 01→02→04→03→05→06（`3ac7b464`、`b9a127fe`、`3f8c29aa`、`a8c138a1`、`8c380c8c`、`4ffda3d6`），随后为全量验收修正。版本同步为 0.0.3（`0559f477`）。
 - 最终候选 — `55d4e8b6acdf0d6a0c709f42ad3f39c3df8cfd07`，相对 `main@23e6baf1` 70 个提交、192 个文件 +6822/−2800。
+
+- 归档 — 2026-12-05 按 `implemented` / `feature` 由 `.agents/dev/changes/2026-12-04-t3-ui-design-system/` 移至本目录；随 v0.0.3 发布。
 
 ## 票据验收
 
@@ -31,7 +33,7 @@
 
 唯一失败为 `editor-s3-parity.spec.ts`「B06：鼠标拖选…」，在实施前的 `main@23e6baf1` 上同样失败，非本 Change 引入，未处理。跳过项为需要安装包（`HUHU_U0_DESKTOP_APP`/候选安装包）或其他平台前置的用例，安装包级验收由发布 CI 的 `e2e:packaged` 承担。
 
-前两轮全量（`final/` 候选 `4ffda3d6` 系列、`final2/` 候选 `94459d23`）暴露的失败均已根因修复并在最终候选复验：样式层顺序（入口页内联 `@layer`）、设置刷新并发导致密度单选失焦、触摸档行距、抽屉 Esc、详情转场抢焦（`MasterDetailPane`）、homecli 审查在辅助栏的差异列挤压（改为纵向 `hu-stack`）、accent-soft 对比度、homecli/SSH 归焦，以及大量窄窗测试改走 D3 抽屉入口。逐项记录见 [t2c5](../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c5/) 与 [t2c6](../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c6/) 的 task/report。
+前两轮全量（`final/` 候选 `4ffda3d6` 系列、`final2/` 候选 `94459d23`）暴露的失败均已根因修复并在最终候选复验：样式层顺序（入口页内联 `@layer`）、设置刷新并发导致密度单选失焦、触摸档行距、抽屉 Esc、详情转场抢焦（`MasterDetailPane`）、homecli 审查在辅助栏的差异列挤压（改为纵向 `hu-stack`）、accent-soft 对比度、homecli/SSH 归焦，以及大量窄窗测试改走 D3 抽屉入口。逐项记录见 [t2c5](../../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c5/) 与 [t2c6](../../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c6/) 的 task/report。
 
 ## 完成条件逐项
 
@@ -44,11 +46,11 @@
 | [A05](spec.md#a05) 键盘/鼠标/触摸、复制回执、抽屉 | 通过（Linux） | `t3-ui-04-shell`、`t3-ui-05`、`t3-ui-06` E2E 与相关回归在最终候选通过；真实剪贴板经 Electron 宿主。Windows/macOS 实机触摸与原生窗控未验 |
 | [A06](spec.md#a06) 宽度矩阵 | 通过 | `tests/visual/widths.spec.ts` 矩阵扩为 1920…300（含 819/820、390、320）；H5 部署与手机服务连通按 spec 由 #21 负责，未验 |
 | [A07](spec.md#a07) DataTable 与工作区无回归 | 通过（Linux） | `t3-ui-03` E2E（199/200/201 阈值、滚底、列宽、粘头）、homecli/SSH/编辑器全量 E2E 通过（B06 为基线既有） |
-| [A08](spec.md#a08) 性能 | 部分 | 既有性能预算 `perf.spec.ts`（终端 10 MiB 期间输入 p95 32.6ms ≤100ms）与 `motion-perf.spec.ts` 在最终候选通过。spec 要求的每场景 20 次 Chrome trace（首反馈 P95、>33.4ms 帧占比、长任务）未单独采集，记为未验 |
+| [A08](spec.md#a08) 性能 | 部分通过 | 最终候选 `55d4e8b6` 的 `motion-perf.spec.ts` 按 A08 口径采集 Chromium trace：60Hz、预热后每旅程 20 次，Electron 与 Web × 小/大夹具 × 5 个旅程（收件箱三条记录、共享图片往返、三个工作台标签切换、首页翻转与拖动、导航与通知抽屉）共 20 组全部达标：首反馈 P95 最大 59.5ms（≤100），>33.4ms 帧占比最大 0.96%（<5%），动效长任务 0。终端 10 MiB 期间输入 p95 32.6ms。表格滚动与主题/密度切换未单独成旅程采样，记为未验。指标与 trace 保存于 `temp/dev/2026-12-04-t3-ui-design-system/motion-perf-final3/` |
 | [A09](spec.md#a09) 视觉 | 通过 | 实施前 `main` 建 `t3-ui` 基线，整合候选 `visual:compare` 的差异为有意设计变化，Lead 逐页对照确认原型后建立新基线 `t3-after`。两套基线与原型截图保存于 `temp/dev/2026-12-04-t3-ui-design-system/visual/`。与原型的已知差别：设置页保留主题预览卡和字号滑块（原型未列为变更）；原型首页为简化场景 |
 
 ## 未验与边界
 
-- A08 的专项 trace 测量；Windows/macOS 实机缩放、触摸与原生窗控；H5 部署连通（#21）。
+- A08 中表格滚动与主题/密度切换两类场景的专项 trace；120Hz 样本；Windows/macOS 实机缩放、触摸与原生窗控；H5 部署连通（#21）。
 - 虎虎动物动效按 D4 暂缓，首页使用静态 BrandMark。
 - 三平台安装包与安装包级 E2E 由 v0.0.3 发布 CI 产出与验证，结果见发布记录。

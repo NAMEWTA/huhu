@@ -14,8 +14,8 @@
 
 [用户确认的 task05](../prototype-review.md#用户确认结论)。[index.html](../prototype/index.html) 的 `#workbench`、`#rail`。[app.js](../prototype/app.js) 的 `openNavigationDrawer`、`selectNavigationItem`、`openPalette`。[scenes.css](../prototype/scenes.css) 的 `#navigation-layer`、`.palette`。[workbench.css](../prototype/workbench.css) 的 `.titlebar`、`@container workbench`。原型遮罩限于设备框，产品遮罩覆盖视口。
 
-- [AppShell](../../../../../packages/workbench/src/shell/AppShell.tsx#L110) 及 [现有导航抽屉](../../../../../packages/workbench/src/shell/AppShell.tsx#L333)、[模块分类与标签](../../../../../packages/workbench/src/shell/AppShell.tsx#L425)。[WindowTitleBar](../../../../../packages/workbench/src/shell/WindowTitleBar.tsx#L6)、[BrandMark](../../../../../packages/workbench/src/shell/BrandMark.tsx#L1)、[shell.css 分类](../../../../../packages/workbench/src/shell/shell.css#L799)、[抽屉专用样式](../../../../../packages/workbench/src/shell/shell.css#L994)。
-- [SlideDrawer](../../../../../packages/ui/src/components/SlideDrawer.tsx#L54) 已支持左右方向、initialFocusRef、returnFocusRef、onClosed 和减少动态。复用真实模态行为，替换冲突的局部抽屉管理。[CommandPalette](../../../../../packages/workbench/src/command-palette/CommandPalette.tsx#L52) 已接宿主搜索并按结果种类激活，保持非模态搜索与快捷键交接。
+- [AppShell](../../../../../../../packages/workbench/src/shell/AppShell.tsx#L110) 及 [现有导航抽屉](../../../../../../../packages/workbench/src/shell/AppShell.tsx#L333)、[模块分类与标签](../../../../../../../packages/workbench/src/shell/AppShell.tsx#L425)。[WindowTitleBar](../../../../../../../packages/workbench/src/shell/WindowTitleBar.tsx#L6)、[BrandMark](../../../../../../../packages/workbench/src/shell/BrandMark.tsx#L1)、[shell.css 分类](../../../../../../../packages/workbench/src/shell/shell.css#L799)、[抽屉专用样式](../../../../../../../packages/workbench/src/shell/shell.css#L994)。
+- [SlideDrawer](../../../../../../../packages/ui/src/components/SlideDrawer.tsx#L54) 已支持左右方向、initialFocusRef、returnFocusRef、onClosed 和减少动态。复用真实模态行为，替换冲突的局部抽屉管理。[CommandPalette](../../../../../../../packages/workbench/src/command-palette/CommandPalette.tsx#L52) 已接宿主搜索并按结果种类激活，保持非模态搜索与快捷键交接。
 
 ## 验收
 
@@ -26,5 +26,5 @@
 
 ## 验证入口与风险
 
-- 实施者逐个加锁跑 `pnpm exec vitest run packages/ui/test/slide-drawer.test.tsx`、`packages/workbench/test/app-shell-motion.test.tsx`、`packages/workbench/test/command-palette-search.test.tsx`。Lead 跑拟新增 `tests/e2e/workflows/t3-ui-04-shell.spec.ts`，用例「T3 工作台及设置左抽屉 819／820、归焦与减少动态」「T3 命令面板图槽、输入法与焦点恢复」。回归 [workbench-baseline.spec.ts](../../../../../tests/e2e/workflows/workbench-baseline.spec.ts#L782) 的「F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢复」。
+- 实施者逐个加锁跑 `pnpm exec vitest run packages/ui/test/slide-drawer.test.tsx`、`packages/workbench/test/app-shell-motion.test.tsx`、`packages/workbench/test/command-palette-search.test.tsx`。Lead 跑拟新增 `tests/e2e/workflows/t3-ui-04-shell.spec.ts`，用例「T3 工作台及设置左抽屉 819／820、归焦与减少动态」「T3 命令面板图槽、输入法与焦点恢复」。回归 [workbench-baseline.spec.ts](../../../../../../../tests/e2e/workflows/workbench-baseline.spec.ts#L782) 的「F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢复」。
 - 产品原生窗口、模态跨大小变化及背景实际 inert 由 Lead 通过 Electron 实包与共享 Web 验证。保留保密区域与角色限定的命令权限，避免抽屉关闭时既有 onClosed 抢焦。[验证职责](../plan.md#验证与发布)

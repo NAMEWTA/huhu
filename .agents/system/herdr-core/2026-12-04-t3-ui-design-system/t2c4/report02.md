@@ -5,7 +5,7 @@
 - task — task02.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c4/task02.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c4/report02.md
-- 业务票据 — /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/tasks/05-homecli-ssh-workspaces.md
+- 业务票据 — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/05-homecli-ssh-workspaces.md
 - 执行结果 — done
 
 ## 成果与运行指针
@@ -58,4 +58,4 @@ Vitest 报告了 workspace 配置弃用、jsdom 对 `<search>` 的提示及 SSH 
 
 ## Lead 验收
 
-- 2026-12-05 Lead 审阅 `dbc4c49a` 通过，manifest 记 `done`。业务验收见 [evidences/05-homecli-ssh-workspaces.md](../../../../dev/changes/2026-12-04-t3-ui-design-system/evidences/05-homecli-ssh-workspaces.md)。C 检出无后续票，回收 `t2c4`。
+- 2026-12-05 Lead 审阅 `dbc4c49a` 通过，manifest 记 `done`。业务验收见 [evidences/05-homecli-ssh-workspaces.md](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/evidences/05-homecli-ssh-workspaces.md)。C 检出无后续票，回收 `t2c4`。

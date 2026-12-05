@@ -16,7 +16,7 @@
 | 外观密度 | 把 `appearance.css`、`AppearancePage.tsx` 和单测中的密度类统一为 `shell-appearance-density*`。样式选择器与 JSX 同批切换。代码与测试已无旧选择器，现行 E2E 通过单选角色、名称及密度状态定位。 | `d1b054d5` |
 | Notes 阅读表格 | 在 `vendor.ok-host` 内用 `[class~="tableWrapper"]` 匹配 vendor 表格包装层。属性与原类选择器的特异性相同，仍由阅读模式、非可编辑节点与零特异性的 `:where([class~="ok-root"] *)` 限定。 | `914badfa` |
 | 插件详情和工作台导航 | 删除旧类 `shell-plugin-detail` 与 `shell-drawer-item`。当前插件详情由 `hu-card` 和 `hu-plugin-detail-top` 提供样式，导航行由 `.shell-drawer-nav > button` 提供网格、当前项和粗指针热区。对照原型中的详情卡和导航行格局，沿用现行共享样式。抽屉单测在命名导航内验证按钮顺序、当前项及焦点。 | `37a57701` |
-| 知识检索加载 | 文档和会话检索共用一条纯文字 `p[role="status"]`，复用 DataTable 的状态呈现方式和知识页已有的辅助文字样式。删除两个渲染分支中的骨架占位，各结果的淡入淡出、缓存命中及错误提示仍沿原查询路径。单测分别延迟文档、会话回执，检查加载提示为纯文字并在结果返回后清除。 [票 03](../../../../dev/changes/2026-12-04-t3-ui-design-system/tasks/03-data-and-reading-tables.md) · [D7](../../../../dev/changes/2026-12-04-t3-ui-design-system/decisions.md) | `ef04777a` |
+| 知识检索加载 | 文档和会话检索共用一条纯文字 `p[role="status"]`，复用 DataTable 的状态呈现方式和知识页已有的辅助文字样式。删除两个渲染分支中的骨架占位，各结果的淡入淡出、缓存命中及错误提示仍沿原查询路径。单测分别延迟文档、会话回执，检查加载提示为纯文字并在结果返回后清除。 [票 03](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/03-data-and-reading-tables.md) · [D7](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/decisions.md) | `ef04777a` |
 
 ### 已运行的验证
 

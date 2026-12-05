@@ -3,7 +3,7 @@
 - 票据 — [05-homecli-ssh-workspaces.md](../tasks/05-homecli-ssh-workspaces.md)
 - 实施 — Codex `gpt-6.2-sol` xhigh（Core `t2c4`），分支 `t3/shell`（04 + Lead 合入的 01）
 - 交回提交 — `dbc4c49a` feat(ui): 对齐 Home CLI 与 SSH 工作区
-- 执行回执 — [t2c4/report02.md](../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c4/report02.md)
+- 执行回执 — [t2c4/report02.md](../../../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c4/report02.md)
 
 ## 票据阶段结论（2026-12-05，Lead）
 

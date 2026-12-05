@@ -3,7 +3,7 @@
 - 票据 — [06-module-adoption-and-standards.md](../tasks/06-module-adoption-and-standards.md)
 - 实施 — Codex `gpt-6.2-sol` xhigh（Core `t2c2`），分支 `t3/ui`（01、03 + Lead 合入的 `t3/frame@3f8c29aa`）
 - 交回提交 — `4f86b3e2` feat(ui): 支持带文字和局部文案的复制回执；`541d6b8d` feat(workbench): 接入模块控件、状态和设计系统规范
-- 执行回执 — [t2c2/report03.md](../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/report03.md)
+- 执行回执 — [t2c2/report03.md](../../../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c2/report03.md)
 
 ## 票据阶段结论（2026-12-05，Lead）
 

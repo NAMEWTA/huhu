@@ -10,7 +10,7 @@
 ## 成果与运行指针
 
 - #833「C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生问答（TW3 Engine 重开与 Web） · 两个获邀页面共用设备名额与原生等待」。上轮全量因缺少固定 provider 跳过。当前 trace 已通过二进制指纹、两个本地会话的种子回复、选择历史 B、恢复后产生原生问题、重开 Engine 保留同一等待状态、重放派遣身份，以及两个邀请页面的导航。1280px 的首个页面已打开任务并展开运行详情。 [上轮全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [本轮全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final2/e2e.log)
-- 根因为测试沿用旧工作台栏。失败 trace 的 `2-trace.trace` 是 800×700 的 peer，上有「工作台导航」入口，页面未渲染功能图标栏。第 405 行 `openRun(peer, title)` 进入第 57 行，等待图标栏的「任务」按钮约 167 秒，直到整例 180 秒超时。票 04 按 D3 在小于 820px 时将功能入口移入抽屉。此轮 Codex 与本地模型夹具已运行到问答等待，阻塞点在第二个 Web 页的模块入口。 [失败 trace](../../../../dev/worktree/wave-t3-settings/test-results/workflows-task-journey-C01-8f28d-开与-Web）-·-两个获邀页面共用设备名额与原生等待/trace.zip) · [D3](../../../../dev/changes/2026-12-04-t3-ui-design-system/decisions.md)
+- 根因为测试沿用旧工作台栏。失败 trace 的 `2-trace.trace` 是 800×700 的 peer，上有「工作台导航」入口，页面未渲染功能图标栏。第 405 行 `openRun(peer, title)` 进入第 57 行，等待图标栏的「任务」按钮约 167 秒，直到整例 180 秒超时。票 04 按 D3 在小于 820px 时将功能入口移入抽屉。此轮 Codex 与本地模型夹具已运行到问答等待，阻塞点在第二个 Web 页的模块入口。 [失败 trace](../../../../dev/worktree/wave-t3-settings/test-results/workflows-task-journey-C01-8f28d-开与-Web）-·-两个获邀页面共用设备名额与原生等待/trace.zip) · [D3](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/decisions.md)
 - 提交 `55d4e8b6acdf0d6a0c709f42ad3f39c3df8cfd07` 仅更新 `tests/e2e/workflows/task-journey.spec.ts`。打开任务时，有功能图标栏则点击其「任务」，否则复用 `openModuleFromDrawer`。确认任务模块可见后沿用既有的详情恢复和打开逻辑。保留双页面设备名额、原生回答、刷新恢复及持久历史身份的所有断言和 180 秒预算。
 
 ## 已运行的验证

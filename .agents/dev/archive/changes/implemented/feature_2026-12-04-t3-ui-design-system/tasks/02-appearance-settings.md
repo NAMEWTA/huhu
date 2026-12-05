@@ -15,9 +15,9 @@
 
 [用户确认的 task05](../prototype-review.md#用户确认结论)。目标态 [views.js](../prototype/views.js) 的 `settingsView`、`densitySelector`、`settingsNavigation`，[scenes.css](../prototype/scenes.css) 的 `.setting-group`、`@container setting`，[app.js](../prototype/app.js) 的 `saveDensity`。原型「当前 huhu」保留旧控件用于对照。
 
-- [AppearancePage](../../../../../packages/workbench/src/settings/AppearancePage.tsx#L88) 当前为 ChoiceSwitch。重置约在 129 行。[SettingsModule 更新](../../../../../packages/workbench/src/settings/SettingsModule.tsx#L45) 以成功响应更新 AppearanceController。
-- [settings.ts](../../../../../packages/contracts/src/settings.ts#L13) 处理解析与默认，[theme.ts](../../../../../packages/ui/src/theme.ts#L28) 正规化并在 52–61 行写根属性，[AppearanceController](../../../../../packages/ui/src/theme.ts#L80) 负责缓存与订阅，[settings.update](../../../../../packages/kernel/src/capabilities/system.ts#L634) 保存 Vault 设置。
-- 图标来自 [system-pages](../../../../../packages/workbench/src/settings/system-pages.tsx#L13)、[homecli 贡献](../../../../../plugins/homecli/src/ui/index.tsx#L24)、[SSH 贡献](../../../../../plugins/ssh/src/ui/index.tsx#L23)。旧布局见 [core.css](../../../../../packages/ui/src/styles/components/core.css#L907) 与 [shell.css](../../../../../packages/workbench/src/shell/shell.css#L2328)。
+- [AppearancePage](../../../../../../../packages/workbench/src/settings/AppearancePage.tsx#L88) 当前为 ChoiceSwitch。重置约在 129 行。[SettingsModule 更新](../../../../../../../packages/workbench/src/settings/SettingsModule.tsx#L45) 以成功响应更新 AppearanceController。
+- [settings.ts](../../../../../../../packages/contracts/src/settings.ts#L13) 处理解析与默认，[theme.ts](../../../../../../../packages/ui/src/theme.ts#L28) 正规化并在 52–61 行写根属性，[AppearanceController](../../../../../../../packages/ui/src/theme.ts#L80) 负责缓存与订阅，[settings.update](../../../../../../../packages/kernel/src/capabilities/system.ts#L634) 保存 Vault 设置。
+- 图标来自 [system-pages](../../../../../../../packages/workbench/src/settings/system-pages.tsx#L13)、[homecli 贡献](../../../../../../../plugins/homecli/src/ui/index.tsx#L24)、[SSH 贡献](../../../../../../../plugins/ssh/src/ui/index.tsx#L23)。旧布局见 [core.css](../../../../../../../packages/ui/src/styles/components/core.css#L907) 与 [shell.css](../../../../../../../packages/workbench/src/shell/shell.css#L2328)。
 
 ## 验收
 
@@ -28,5 +28,5 @@
 ## 验证入口与风险
 
 - 实施者逐个加锁跑 `pnpm exec vitest run packages/ui/test/theme.test.ts`、`packages/kernel/test/notifications.test.ts`。拟新增 `packages/workbench/test/appearance-density.test.tsx` 验证保存失败与竞态。
-- Lead 跑拟新增 `tests/e2e/workflows/t3-ui-02-appearance.spec.ts`，用例「T3 外观三档密度重开、换 Vault 与失败回退」「T3 四主题设置组 12px 与 32rem 断点」。回归 [workbench-baseline.spec.ts](../../../../../tests/e2e/workflows/workbench-baseline.spec.ts#L557) 的「UX17 外观按工作区重排四套主题，窄窗切换并重开保留」。
+- Lead 跑拟新增 `tests/e2e/workflows/t3-ui-02-appearance.spec.ts`，用例「T3 外观三档密度重开、换 Vault 与失败回退」「T3 四主题设置组 12px 与 32rem 断点」。回归 [workbench-baseline.spec.ts](../../../../../../../tests/e2e/workflows/workbench-baseline.spec.ts#L557) 的「UX17 外观按工作区重排四套主题，窄窗切换并重开保留」。
 - 风险是首屏缓存与 Vault 回执顺序、模块仍引用旧选择器和跨票文件重叠。按 [共享契约与文件交接](../plan.md#接口约定) 逐项核对，保全 Vault 文件与宿主权限。

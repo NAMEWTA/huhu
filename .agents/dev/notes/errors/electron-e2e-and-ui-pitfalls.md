@@ -1,6 +1,6 @@
 # Electron e2e 与 UI 联动的重复陷阱
 
-核对：2026-11-13，`tests/e2e/**`、`packages/workbench/src`，来源为 0.0.1 实施期间实际踩过的失败。2026-11-29 补入 issue-inventory 全量候选中的失败（`b423453d`）；2026-12-02 补入工作台第二波与 v0.0.1 全量 Linux E2E / 视觉验收中的失败（`10e28897` / `ff0d8ec3`）。
+核对：2026-11-13，`tests/e2e/**`、`packages/workbench/src`，来源为 0.0.1 实施期间实际踩过的失败。2026-11-29 补入 issue-inventory 全量候选中的失败（`b423453d`）；2026-12-02 补入工作台第二波与 v0.0.1 全量 Linux E2E / 视觉验收中的失败（`10e28897` / `ff0d8ec3`）；2026-12-05 补入 Issue #22 设计系统最终候选全量中的失败（`55d4e8b6`）。
 
 | 现象 | 原因 | 做法 |
 | --- | --- | --- |
@@ -30,4 +30,6 @@
 | Playwright 仅用 `testInfo` 时静态检查报错 | Playwright AST 拒绝 `(_fixtures, testInfo)`，oxlint 拒绝空解构 `({}, testInfo)` | 统一写成 `({ browserName: _browserName }, testInfo)` |
 | 菜单项选中态或头像首字母污染无障碍名称（a11y 断言失败） | CSS `::before { content: "✓" }` 与未加 `aria-hidden` 的装饰字符被计入可访问名称 | 装饰性勾号与头像首字母用 `<span aria-hidden="true">`（`da0ac341`、`10e28897`） |
 | 文件树里的某个文件 `toBeVisible` 找不到，截图里也没有 | 共享文件树（`@pierre/trees`）是虚拟滚动，只挂载视口内的行；目录排在文件前，根目录文件常在末尾 | 先把 `[data-file-tree-virtualized-scroll]` 滚到目标处，或用键盘 End 移动后再定位（`9046be45`、`homecli-machines.spec.ts`） |
+| 窄窗（<820px）用例等功能图标栏的「任务」「能力网关」等按钮直到超时 | Issue #22 D3 起，外壳 ≤819px 时把功能和设置分类导航移入左侧抽屉，图标栏不再渲染 | 窄窗经 `tests/e2e/helpers/workbench-navigation.ts` 的 `openModuleFromDrawer` 进入模块；同一用例可能跨宽窄页面时先判断图标栏是否存在（`55d4e8b6`） |
+| 夹具换用私有 `XDG_RUNTIME_DIR` 后 Electron 报 `Failed to connect to Wayland display` 退出 | 宿主 Wayland 变量仍被继承，但私有 runtime 中没有 Wayland socket | 启动参数复用 `tests/e2e/helpers/launch.ts` 的 `isolatedRuntimeDisplayArgs`，改走 Xvfb 提供的 X11（`6195ace6`） |
 | 刷新 Web 页面后终端无法输入 | 单写者规则：控制者离开时，等待中的观察者（如重新打开的桌面视图）会先接管 | 需要刷新后的页面拿回输入时，先关闭其他观察者视图；断言前想清楚谁排在接管队列的前面（`9046be45`） |

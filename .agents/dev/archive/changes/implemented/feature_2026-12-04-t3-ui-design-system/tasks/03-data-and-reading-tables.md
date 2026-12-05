@@ -14,9 +14,9 @@
 
 [用户确认的 task05](../prototype-review.md#用户确认结论)。[views.js](../prototype/views.js) 的 `tablePage`、`tableBody`、`notesView`，[app.js](../prototype/app.js) 的 `paintTable` 和 [scenes.css](../prototype/scenes.css) 的 `.data-pair`、`.table-scroll`、`.reading-table`。原型双表同页是度量对照，产品从各自模块进入。
 
-- [DataTable](../../../../../packages/ui/src/components/DataTable.tsx#L56) 的行高、[展示行口径与虚拟器](../../../../../packages/ui/src/components/DataTable.tsx#L84)、[measureElement](../../../../../packages/ui/src/components/DataTable.tsx#L249)。[data.css](../../../../../packages/ui/src/styles/components/data.css#L25) 有首列 20px。
-- [RunsPanel](../../../../../plugins/automations/src/ui/RunsPanel.tsx#L31) 合并任务及终端运行，现为列表和独立详情。保留两源状态、任务停用提示、复合行键、时区未就绪占位、打开原任务。账本 [Records](../../../../../plugins/ledger/src/ui/Records.tsx#L402) 已使用 DataTable。复用现有「新建计划」「记一笔」入口。
-- [NoteDocument](../../../../../plugins/notes/src/ui/NoteDocument.tsx#L407) 用同一编辑器切阅读，[notes.css](../../../../../plugins/notes/src/ui/notes.css#L321) 和 [窄屏规则](../../../../../plugins/notes/src/ui/notes.css#L722) 是阅读表定位点。
+- [DataTable](../../../../../../../packages/ui/src/components/DataTable.tsx#L56) 的行高、[展示行口径与虚拟器](../../../../../../../packages/ui/src/components/DataTable.tsx#L84)、[measureElement](../../../../../../../packages/ui/src/components/DataTable.tsx#L249)。[data.css](../../../../../../../packages/ui/src/styles/components/data.css#L25) 有首列 20px。
+- [RunsPanel](../../../../../../../plugins/automations/src/ui/RunsPanel.tsx#L31) 合并任务及终端运行，现为列表和独立详情。保留两源状态、任务停用提示、复合行键、时区未就绪占位、打开原任务。账本 [Records](../../../../../../../plugins/ledger/src/ui/Records.tsx#L402) 已使用 DataTable。复用现有「新建计划」「记一笔」入口。
+- [NoteDocument](../../../../../../../plugins/notes/src/ui/NoteDocument.tsx#L407) 用同一编辑器切阅读，[notes.css](../../../../../../../plugins/notes/src/ui/notes.css#L321) 和 [窄屏规则](../../../../../../../plugins/notes/src/ui/notes.css#L722) 是阅读表定位点。
 
 ## 验收
 
@@ -28,5 +28,5 @@
 ## 验证入口与风险
 
 - 实施者逐个加锁跑 `pnpm exec vitest run packages/ui/test/shared-layout.test.tsx`、`plugins/automations/test/runs-panel.test.tsx`。在既有测试补分组阈值、状态和原时区回归。Notes 的编辑与阅读隔离走真实入口。
-- Lead 跑拟新增 `tests/e2e/workflows/t3-ui-03-tables.spec.ts`，用例「T3 双表 390px 五种状态与固定操作列」「T3 DataTable 199／200／201 阈值、滚底与焦点」「T3 Notes 阅读表对齐并保留编辑行为」。回归 [layout-tab-menu.spec.ts](../../../../../tests/e2e/knowledge/layout-tab-menu.spec.ts#L211) 的「U01 窄容器数据表保留表头语义和可键盘滚动的命名区域」和 [editor-parity-closeout.spec.ts](../../../../../tests/e2e/knowledge/editor-parity-closeout.spec.ts#L614) 的「B02 同一混合笔记的编辑、阅读与保存重开保留结构与内容」。
+- Lead 跑拟新增 `tests/e2e/workflows/t3-ui-03-tables.spec.ts`，用例「T3 双表 390px 五种状态与固定操作列」「T3 DataTable 199／200／201 阈值、滚底与焦点」「T3 Notes 阅读表对齐并保留编辑行为」。回归 [layout-tab-menu.spec.ts](../../../../../../../tests/e2e/knowledge/layout-tab-menu.spec.ts#L211) 的「U01 窄容器数据表保留表头语义和可键盘滚动的命名区域」和 [editor-parity-closeout.spec.ts](../../../../../../../tests/e2e/knowledge/editor-parity-closeout.spec.ts#L614) 的「B02 同一混合笔记的编辑、阅读与保存重开保留结构与内容」。
 - 风险是行高估算漂移、复合行键混淆、虚拟滚动丢焦、编辑与阅读样式串扰。固定真实夹具及宽度，把测量日志交 Lead。[验证职责](../plan.md#验证与发布)

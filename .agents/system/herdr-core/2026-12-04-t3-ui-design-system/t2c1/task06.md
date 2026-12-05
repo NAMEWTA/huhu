@@ -13,7 +13,7 @@
 
 ## 要求
 
-加载 `dev-plan` 技能，按其方法依据 `spec.md`、`design.md`、`research.md`、`decisions.md` 与已确认原型，写 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/plan.md` 与 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/tasks/NN-<slug>.md`。**切分、写者与依赖按下表，不要另行重切**；你负责把每张票写成可独立认领：目标、写入范围（具体文件/目录）、不得改动、承接的 spec 条目（A01–A09 与场景）、原型定位（文件+选择器/函数）、现有代码起点（文件:行，以 `main` 为准）、需删除的被替代代码、验收条件（可观察、可测）、定向单测与需 Lead 运行的 E2E spec/用例名、风险。
+加载 `dev-plan` 技能，按其方法依据 `spec.md`、`design.md`、`research.md`、`decisions.md` 与已确认原型，写 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/plan.md` 与 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/tasks/NN-<slug>.md`。**切分、写者与依赖按下表，不要另行重切**；你负责把每张票写成可独立认领：目标、写入范围（具体文件/目录）、不得改动、承接的 spec 条目（A01–A09 与场景）、原型定位（文件+选择器/函数）、现有代码起点（文件:行，以 `main` 为准）、需删除的被替代代码、验收条件（可观察、可测）、定向单测与需 Lead 运行的 E2E spec/用例名、风险。
 
 | 票 | 内容 | 主要写入范围 | 检出/写者 | 依赖 |
 | --- | --- | --- | --- | --- |

@@ -9,7 +9,7 @@
 
 ## 成果与运行指针
 
-`t3/frame` 从 `a8c138a1` 修正至 `a9343107`，五个提交均带 `Refs: Issue #22 集成修正`，工作区干净。Lead 的 [T3 日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-1234-t3.log) 和 [回归日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-1234-reg.log) 是本轮复查的运行证据。[回放目录](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-1234-results/) 可读到窄表回归的 trace 和快照。T3 四例在该目录没有独立 trace，根因复核使用失败日志、源码、[规格](../../../../dev/changes/2026-12-04-t3-ui-design-system/spec.md) 和定向测试。
+`t3/frame` 从 `a8c138a1` 修正至 `a9343107`，五个提交均带 `Refs: Issue #22 集成修正`，工作区干净。Lead 的 [T3 日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-1234-t3.log) 和 [回归日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-1234-reg.log) 是本轮复查的运行证据。[回放目录](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-1234-results/) 可读到窄表回归的 trace 和快照。T3 四例在该目录没有独立 trace，根因复核使用失败日志、源码、[规格](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/spec.md) 和定向测试。
 
 | Lead 复跑用例 | 判定与修正 | 提交 |
 | --- | --- | --- |

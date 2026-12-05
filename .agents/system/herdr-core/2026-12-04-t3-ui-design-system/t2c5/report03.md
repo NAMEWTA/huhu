@@ -9,7 +9,7 @@
 
 ## 成果与运行指针
 
-`t3/frame` 从 `8c380c8c` 推进至 `e94dd67b`，工作区干净。以下核对依据为 [T3 复跑日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-12345-t3.log)、[回归日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-12345-reg.log)、[回归 trace 与快照](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-12345-results/) 及 [规格](../../../../dev/changes/2026-12-04-t3-ui-design-system/spec.md)。复跑目录保留了两例回归的 trace，T3 三例在该目录仅有日志指针。
+`t3/frame` 从 `8c380c8c` 推进至 `e94dd67b`，工作区干净。以下核对依据为 [T3 复跑日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-12345-t3.log)、[回归日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-12345-reg.log)、[回归 trace 与快照](../../../../../temp/dev/2026-12-04-t3-ui-design-system/frame-12345-results/) 及 [规格](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/spec.md)。复跑目录保留了两例回归的 trace，T3 三例在该目录仅有日志指针。
 
 | Lead 复跑用例 | 判定及修正 | 提交 |
 | --- | --- | --- |

@@ -9,7 +9,7 @@
 
 ## 成果与运行指针
 
-本轮从 `ef04777a` 开始，提交 `4eefe740`、`56c842ff`、`7eb8bf4c`。交回时 `t3/frame` 的 HEAD 为 `7eb8bf4c`，工作区干净。启动快照的全量日志已记录到第 199 例，范围内七个失败为第 1、2、4、6、29、37、44 例。2026-12-04 Change 的设计决定 D3 与 A02、A04、A05 用于判定。 [全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [设计决定](../../../../dev/changes/2026-12-04-t3-ui-design-system/decisions.md) · [规格](../../../../dev/changes/2026-12-04-t3-ui-design-system/spec.md)
+本轮从 `ef04777a` 开始，提交 `4eefe740`、`56c842ff`、`7eb8bf4c`。交回时 `t3/frame` 的 HEAD 为 `7eb8bf4c`，工作区干净。启动快照的全量日志已记录到第 199 例，范围内七个失败为第 1、2、4、6、29、37、44 例。2026-12-04 Change 的设计决定 D3 与 A02、A04、A05 用于判定。 [全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [设计决定](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/decisions.md) · [规格](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/spec.md)
 
 | 编号及用例 | 根因、证据及处理 | 提交 |
 | --- | --- | --- |

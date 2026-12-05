@@ -7,7 +7,7 @@
 - terminal_address — t2c5（本机 wta-ubuntu 默认 Core，`HC_TERMINAL_ID` 应为 t2c5）；Lead 为 `t2br`
 - 当前任务 — task01.md；任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c5/task01.md；回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c5/report01.md
 - 工作目录 — /home/wta/projects/huhu/.agents/dev/worktree/wave-t3-settings（集成分支 `t3/frame`，当前 HEAD 为 Lead 合入 01、02、04 后的提交；依赖已安装，vendor 类型产物已就位）
-- Change — /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system（plan.md、spec.md、decisions.md、tasks/01、02、04 票据与 evidences/01、02、04；确认原型 `/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system/prototype/`，指纹 `8654faf4…`）
+- Change — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system（plan.md、spec.md、decisions.md、tasks/01、02、04 票据与 evidences/01、02、04；确认原型 `/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/prototype/`，指纹 `8654faf4…`）
 - 回告 — 回执发布后终端最后输出一行 `DONE t2c5 task01` 并等待；上下文高时 /compact 后继续，不换会话
 
 ## 背景

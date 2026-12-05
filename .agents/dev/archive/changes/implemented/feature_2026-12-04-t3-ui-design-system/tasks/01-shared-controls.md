@@ -14,8 +14,8 @@
 
 [用户确认的 task05](../prototype-review.md#用户确认结论)。[组件样板](../prototype/views.js) 的 `componentView`、`.demo-matrix`、`.empty-pair`，[样式](../prototype/workbench.css) 的 `.tab-item`、`.tab-close`、`@container toolbar`，[反馈与浮层](../prototype/app.js) 的 `copyPath`、`showFloating`、`openSampleDialog`，[圆角](../prototype/scenes.css) 的 `.round-example`。
 
-- 现有 [尺寸 token](../../../../../packages/ui/src/styles/tokens.css#L32)、[按压规则](../../../../../packages/ui/src/styles/components/btn.css#L45)、[Button 与输入](../../../../../packages/ui/src/components/ui.tsx#L11)、[Hint 与分段](../../../../../packages/ui/src/components/controls.tsx#L19)、[搜索框盒](../../../../../packages/ui/src/styles/components/core.css#L234)。
-- [TabStrip](../../../../../packages/ui/src/components/TabStrip.tsx#L75) 管选择、菜单、关闭与回焦，[tabs.css](../../../../../packages/ui/src/styles/components/tabs.css#L58) 管选中色及关闭位。[feedback](../../../../../packages/ui/src/components/feedback.tsx#L8)、[EmptyState](../../../../../packages/ui/src/components/ui.tsx#L94)、[Dialog](../../../../../packages/ui/src/components/Dialog.tsx#L37) 为共享起点。没有本 Change 的通用 Copy→Check 同槽反馈，复用反馈模块承接异步结果，由模块负责真实剪贴板写入。
+- 现有 [尺寸 token](../../../../../../../packages/ui/src/styles/tokens.css#L32)、[按压规则](../../../../../../../packages/ui/src/styles/components/btn.css#L45)、[Button 与输入](../../../../../../../packages/ui/src/components/ui.tsx#L11)、[Hint 与分段](../../../../../../../packages/ui/src/components/controls.tsx#L19)、[搜索框盒](../../../../../../../packages/ui/src/styles/components/core.css#L234)。
+- [TabStrip](../../../../../../../packages/ui/src/components/TabStrip.tsx#L75) 管选择、菜单、关闭与回焦，[tabs.css](../../../../../../../packages/ui/src/styles/components/tabs.css#L58) 管选中色及关闭位。[feedback](../../../../../../../packages/ui/src/components/feedback.tsx#L8)、[EmptyState](../../../../../../../packages/ui/src/components/ui.tsx#L94)、[Dialog](../../../../../../../packages/ui/src/components/Dialog.tsx#L37) 为共享起点。没有本 Change 的通用 Copy→Check 同槽反馈，复用反馈模块承接异步结果，由模块负责真实剪贴板写入。
 
 ## 验收
 
@@ -27,5 +27,5 @@
 ## 验证入口与风险
 
 - 实施者逐个加锁跑 `pnpm exec vitest run packages/ui/test/dialog-motion.test.tsx`、`packages/ui/test/shared-layout.test.tsx`。拟新增 `packages/ui/test/control-feedback.test.tsx` 复核回执失败、复位计时、卸载后迟到结果。E2E 只写。
-- Lead 跑拟新增 `tests/e2e/workflows/t3-ui-01-controls.spec.ts`，用例「T3 共享控件容器断点、焦点与粗指针命中」「T3 标签关闭槽、390px 滚入与取消归焦」。回归 [layout-tab-menu.spec.ts](../../../../../tests/e2e/knowledge/layout-tab-menu.spec.ts#L134) 的「U01 工作台 12 个标签单行溢出、多行稳定与重开保留」。真实剪贴板由 05、06 联验。
+- Lead 跑拟新增 `tests/e2e/workflows/t3-ui-01-controls.spec.ts`，用例「T3 共享控件容器断点、焦点与粗指针命中」「T3 标签关闭槽、390px 滚入与取消归焦」。回归 [layout-tab-menu.spec.ts](../../../../../../../tests/e2e/knowledge/layout-tab-menu.spec.ts#L134) 的「U01 工作台 12 个标签单行溢出、多行稳定与重开保留」。真实剪贴板由 05、06 联验。
 - 防止全局选择器波及富文本编辑器、焦点被压住及浮层误关闭。覆盖四主题明暗与字号上下限。[验证职责](../plan.md#验证与发布)

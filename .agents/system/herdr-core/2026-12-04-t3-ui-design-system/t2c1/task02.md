@@ -6,7 +6,7 @@
 - terminal_address — t2c1；当前任务 — task02.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c1/task02.md；回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system/t2c1/report02.md
 - 前序 — task01.md / report01.md（Lead 验收段已写审核结论）
-- 业务 Change — /home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system；工作目录、读写范围、禁止项、验证约束与 task01 相同（只写 Change 与 `temp/dev/2026-12-04-t3-ui-design-system/`，不改产品代码，不提交）
+- 业务 Change — /home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system；工作目录、读写范围、禁止项、验证约束与 task01 相同（只写 Change 与 `temp/dev/2026-12-04-t3-ui-design-system/`，不改产品代码，不提交）
 - Lead 审核截图 — `/home/wta/projects/huhu/temp/dev/2026-12-04-t3-ui-design-system/lead-review/`（`*-target.png` / `*-current.png` / `*-390.png` / `homecli-panels.png` / `tabs-hover.png`）
 - 回告 — 回执发布后终端输出 `DONE t2c1 task02`。上下文超过约 70% 时先 /compact 再继续。
 

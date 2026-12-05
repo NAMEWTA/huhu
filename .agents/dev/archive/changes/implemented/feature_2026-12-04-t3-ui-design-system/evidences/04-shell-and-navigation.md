@@ -3,7 +3,7 @@
 - 票据 — [04-shell-and-navigation.md](../tasks/04-shell-and-navigation.md)
 - 实施 — Codex `gpt-6.2-sol` xhigh（Core `t2c4`），分支 `t3/shell`，检出 `.agents/dev/worktree/wave-t3-shell`
 - 交回提交 — `7b987308` feat(ui): 统一工作台移动导航与命令面板
-- 执行回执 — [t2c4/report01.md](../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c4/report01.md)
+- 执行回执 — [t2c4/report01.md](../../../../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c4/report01.md)
 
 ## 票据阶段结论（2026-12-05，Lead）
 

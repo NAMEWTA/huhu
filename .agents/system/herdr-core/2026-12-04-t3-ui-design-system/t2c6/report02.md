@@ -9,7 +9,7 @@
 
 ## 成果与运行指针
 
-工作目录为 `wave-t3-settings`，分支为 `t3/frame`。基线为 `23e6baf1`，前轮候选 `1cf89f5d` 和 `cccf8ef2` 的全量日志中这三例均通过。 [本轮全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [前轮候选日志](../../../../../temp/dev/2026-12-03-homecli-persistent-spaces/runs/s3/cand/e2e.log) · [D3 手机导航决定](../../../../dev/changes/2026-12-04-t3-ui-design-system/decisions.md)
+工作目录为 `wave-t3-settings`，分支为 `t3/frame`。基线为 `23e6baf1`，前轮候选 `1cf89f5d` 和 `cccf8ef2` 的全量日志中这三例均通过。 [本轮全量日志](../../../../../temp/dev/2026-12-04-t3-ui-design-system/final/e2e.log) · [前轮候选日志](../../../../../temp/dev/2026-12-03-homecli-persistent-spaces/runs/s3/cand/e2e.log) · [D3 手机导航决定](../../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/decisions.md)
 
 | 全量序号与用例 | 根因、证据与修正 | 提交 |
 | --- | --- | --- |

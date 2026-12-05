@@ -4,7 +4,7 @@
 
 ## 票据与依赖
 
-Lead 通过 Herdr Core 按全 GPT 团队配置派发。W1、W2、W3 分别是 A、B、C 的唯一写者，每个检出同一时刻只有一张活动票。当前可并行开始 01、02、04 的契约内工作，04 的共享组件联验等待 01。03 在 01 完成后进入 A，05 在 01、04 完成后进入 C，06 在 01、03 完成后进入 A。票据写入实际进度及合入点，运行有结果后使用对应的 `evidences/NN-<slug>.md`。资源准入由 Lead 在活动任务登记中统一核对。[团队](../../context/team/huhu-development-gpt.md) · [环境](../../context/environment.md) · [项目指令](../../../../AGENTS.md)
+Lead 通过 Herdr Core 按全 GPT 团队配置派发。W1、W2、W3 分别是 A、B、C 的唯一写者，每个检出同一时刻只有一张活动票。当前可并行开始 01、02、04 的契约内工作，04 的共享组件联验等待 01。03 在 01 完成后进入 A，05 在 01、04 完成后进入 C，06 在 01、03 完成后进入 A。票据写入实际进度及合入点，运行有结果后使用对应的 `evidences/NN-<slug>.md`。资源准入由 Lead 在活动任务登记中统一核对。[团队](../../../../context/team/huhu-development-gpt.md) · [环境](../../../../context/environment.md) · [项目指令](../../../../../../AGENTS.md)
 
 | 票据 | 交付结果 | 写者与分支 | 直接前置 |
 | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ Lead 通过 Herdr Core 按全 GPT 团队配置派发。W1、W2、W3 分别是 A�
 - **共享 UI。** 01 写通用 token、按钮/焦点、Dialog、TabStrip、Segmented、反馈和动效。02 写设置组件的新文件、`theme.ts`、设置契约及设置专用样式。02 登记新设置组件的两处入口，并删除原 `core.css` 中设置布局块。01、04 优先从现有导出模块暴露接口，涉及 `packages/ui/src/index.ts` 或 `styles/index.css` 时由唯一写者 02 排入同批。避免多工同时改入口。03 独占 DataTable 与 `data.css`。04 独占 SlideDrawer 及相关新增文件。普通对话和左抽屉共享的 CSS 基础由 01，04 将抽屉专属规则放在自己的样式文件或外壳层。
 - **外壳 CSS。** `packages/workbench/src/shell/shell.css` 由 04 统筹写入。02 需要同批清理外观专用的旧设置行容器及 `:root[data-density="compact"]` 中被替代的 30px 工具、32px 行高覆盖（基线约 2351、3617 行）。Lead 先预约并移交这两处有明确边界的改动给 02，02 交回后 04 再编辑同文件。04 可先做独立 JSX、抽屉和命令逻辑。02 不扩展外壳样式范围，04 不另写一套设置布局。这是文件交接，未给两票新增产物依赖。
 - **模块文件。** 02 独占设置贡献和设置页面。03 负责自动化／账本／Notes 的相关表格、自动化局部值和已定计划目录图形。05 负责 homecli、SSH 行、工具与导航，以及相关已定动作图。06 写八模块采用、首页、剩余动作图与长期文档。其中插件 JSX 与 04 的 `shell.css` 插件中心规则协作。特殊场景需同改一个文件时由 Lead 指定一个写者串行提交。另一票以验收为准。专属 E2E 文件按票分开，既有回归入口由各票引用。
-- **验证资源。** 四个已查明的本机检出是主检出及 A、B、C，所有分支当前基于同一提交。一次仅跑一项验证、构建、打包、安装或独立开发服务，检查锁和资源。不得额外为集成、复现或审查开第五个检出。协调上线另由 Lead 执行。[环境与资源规则](../../../../AGENTS.md#本机资源硬限制)
+- **验证资源。** 四个已查明的本机检出是主检出及 A、B、C，所有分支当前基于同一提交。一次仅跑一项验证、构建、打包、安装或独立开发服务，检查锁和资源。不得额外为集成、复现或审查开第五个检出。协调上线另由 Lead 执行。[环境与资源规则](../../../../../../AGENTS.md#本机资源硬限制)
 
 ## 合并与联验
 
@@ -64,6 +64,6 @@ Lead 通过 Herdr Core 按全 GPT 团队配置派发。W1、W2、W3 分别是 A�
 ## 验证与发布
 
 - **实施者。** 前端改动先按项目规则执行 `zh-modern-web-guidance` 的 search/retrieve，Electron 核对实际捆绑 Chromium，Web 以 Baseline Widely available 为准。每次只跑一个受影响单测文件，使用 `flock /home/wta/projects/huhu/temp/dev/verify.lock pnpm exec vitest run <测试文件>`。需要时只对改动包加锁执行 `pnpm --filter <包名> typecheck`（有该命令的包）。E2E 只写，由 Lead 运行。实施者不做视觉截图取证、构建、打包、全仓检查。每份回执单列未运行项。
-- **Lead 的视觉与用户流程。** 在实施前的 `main` 跑 A09 的 `pnpm visual:baseline t3-ui`，在整合候选跑 `pnpm visual:compare t3-ui`。当前 [visual 脚本](../../../../scripts/visual.mjs#L9) 在未传 `--themes` 时会滤掉首个位置参数，两条命令均显式追加 `--themes claude,apple,notion,vercel` 并加锁。基线保存在执行检出的 `.visual/t3-ui/`，若更换检出保全并复用同一份基线，不重写它掩盖差异。固定同 Vault、数据、字体、DPR、缩放及显示环境。若采集脚本需先随现有页面入口修正，保留该脚本版本并让基线与候选使用同一采集逻辑。现有 [宽度矩阵](../../../../tests/visual/widths.spec.ts#L18) 为 1920/1440/1280/1100/1000/900/760/700/620/520，加测 320/390/819/820。Linux 实际应用截图与确认原型逐页并排，对照表说明所有有意差异。缺真实应用或安装包证据时保留为未验。逐票执行各 E2E spec 的所列用例，再在最终候选串行运行完整套件。[前端复刻验收方法](../../../skills/dev-huhu-mode/SKILL.md#前端复刻的验收)
+- **Lead 的视觉与用户流程。** 在实施前的 `main` 跑 A09 的 `pnpm visual:baseline t3-ui`，在整合候选跑 `pnpm visual:compare t3-ui`。当前 [visual 脚本](../../../../../../scripts/visual.mjs#L9) 在未传 `--themes` 时会滤掉首个位置参数，两条命令均显式追加 `--themes claude,apple,notion,vercel` 并加锁。基线保存在执行检出的 `.visual/t3-ui/`，若更换检出保全并复用同一份基线，不重写它掩盖差异。固定同 Vault、数据、字体、DPR、缩放及显示环境。若采集脚本需先随现有页面入口修正，保留该脚本版本并让基线与候选使用同一采集逻辑。现有 [宽度矩阵](../../../../../../tests/visual/widths.spec.ts#L18) 为 1920/1440/1280/1100/1000/900/760/700/620/520，加测 320/390/819/820。Linux 实际应用截图与确认原型逐页并排，对照表说明所有有意差异。缺真实应用或安装包证据时保留为未验。逐票执行各 E2E spec 的所列用例，再在最终候选串行运行完整套件。[前端复刻验收方法](../../../../../skills/dev-huhu-mode/SKILL.md#前端复刻的验收)
 - **Lead 的整合质量门。** 重负载启动可用内存及各级有限 cgroup 余量 ≥20 GiB，定向单测 ≥12 GiB。相关卷空闲 ≥40 GiB，磁盘和 inode 分别不高于 85% 和 90%。先回收完成的 worker，再串行执行全量的`pnpm test`（Vitest ≤3 workers）、按根流程先准备 vendor 类型并逐包 `typecheck`、`pnpm e2e`（1 worker）、`pnpm build`。各项共用 `verify.lock` 串行，避免在 visual 自带构建上再并跑构建。性能按 A08 在工具响应、抽屉／命令、表格滚动、工作区切换及主题／密度切换取样。同机、同夹具、60Hz，预热后每场景 20 次，首反馈 P95 ≤100ms，>33.4ms 帧占比 <5%，动效引起 >50ms 主线程长任务为 0。120Hz 样本另记。用真实终端、读屏/键盘、失败和减少动态补齐原型模拟边界。证据与候选 SHA 一起保存，差异、未跑项及阻碍单列。
-- **Lead 的打包发布。** 实包核对静态品牌资源、窗控、原生入口、数据与权限和上述关键场景。按现有发布流程将各包版本同步至 0.0.3，以包含版本变更的正式候选验收。核对 tag 指向已验收的 main 提交，并与包内版本一致。由 release CI 产出 Linux x64（AppImage/deb）、Windows x64（exe）、macOS arm64（dmg），核对每平台打包验收、校验和、附件可下载及发布状态。CI 草稿验证后才完成正式发布。[发布工作流](../../../../.github/workflows/release.yml) · [发布运行手册](../../deploy/github/runbook.md) · [既有发布风险](../../notes/errors/release-and-acceptance-pitfalls.md)
+- **Lead 的打包发布。** 实包核对静态品牌资源、窗控、原生入口、数据与权限和上述关键场景。按现有发布流程将各包版本同步至 0.0.3，以包含版本变更的正式候选验收。核对 tag 指向已验收的 main 提交，并与包内版本一致。由 release CI 产出 Linux x64（AppImage/deb）、Windows x64（exe）、macOS arm64（dmg），核对每平台打包验收、校验和、附件可下载及发布状态。CI 草稿验证后才完成正式发布。[发布工作流](../../../../../../.github/workflows/release.yml) · [发布运行手册](../../../../deploy/github/runbook.md) · [既有发布风险](../../../../notes/errors/release-and-acceptance-pitfalls.md)

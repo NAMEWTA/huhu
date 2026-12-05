@@ -2,7 +2,7 @@
 
 ## 目标与验收
 
-- 目标 — 依据 [Issue #22](https://github.com/NAMEWTA/huhu/issues/22)（快照 `.agents/dev/changes/2026-12-04-t3-ui-design-system/source/`）建立 Change `2026-12-04-t3-ui-design-system`，完成全面梳理、`spec.md` 与可完整交互的确认原型，供用户直观确认整体设计改动。
+- 目标 — 依据 [Issue #22](https://github.com/NAMEWTA/huhu/issues/22)（快照 `.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/source/`）建立 Change `2026-12-04-t3-ui-design-system`，完成全面梳理、`spec.md` 与可完整交互的确认原型，供用户直观确认整体设计改动。
 - 验收 — Lead（本机 Claude Code 主会话）审阅文档并在浏览器实际走查原型；用户确认前不进入产品实施。worker 回执不替代审阅。
 - 约束 — 根 `AGENTS.md`（资源上限、测试分工、未发布不兼容、复用优先、前端先走 zh-modern-web-guidance）。本主题只写文档与原型，不改产品代码。
 
@@ -12,7 +12,7 @@
 - Core 连接 — 本机 `wta-ubuntu` 默认 `herdr-core`（`hc 0.1.22`）。
 - 共享根 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-04-t3-ui-design-system`
 - 目录规则 — `encodeURIComponent(terminal_address)`
-- 协调项目根 — `/home/wta/projects/huhu`（Change：`/home/wta/projects/huhu/.agents/dev/changes/2026-12-04-t3-ui-design-system`）
+- 协调项目根 — `/home/wta/projects/huhu`（Change：`/home/wta/projects/huhu/.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system`）
 - 共享验证锁 — `/home/wta/projects/huhu/temp/dev/verify.lock`
 - 工作目录 — 主检出 `/home/wta/projects/huhu`（`main`，基线 `ee8eb4b6`），只写 Change 目录，不开额外 worktree。
 
@@ -40,4 +40,6 @@
 
 视觉基线 `.visual/t3-ui` 在主检出 `main` 上取（修正 `tests/visual/screens.ts` 任务页入口后）。
 
-2026-12-05 收尾：最终候选 `55d4e8b6` 全量通过（E2E 唯一失败 B06 为基线既有），Lead 验收见 [evidence.md](../../../dev/changes/2026-12-04-t3-ui-design-system/evidence.md)。`t2c5`、`t2c6` 已回收，manifest 全部 `done`；`t3/frame` 以 `--no-ff` 合入 `main`，随后发布 v0.0.3 并回收检出与分支。
+2026-12-05 收尾：最终候选 `55d4e8b6` 全量通过（E2E 唯一失败 B06 为基线既有），Lead 验收见 [evidence.md](../../../dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/evidence.md)。`t2c5`、`t2c6` 已回收，manifest 全部 `done`；`t3/frame` 以 `--no-ff` 合入 `main`，随后发布 v0.0.3 并回收检出与分支。
+
+注：worker 回执里指向集成检出 `test-results/`、`temp/` 的链接是运行产物，随 `wave-t3-settings` 回收而失效；最终候选的 motion-perf 指标与视觉基线已另存到主检出 `temp/dev/2026-12-04-t3-ui-design-system/`（不入库）。Change 已归档至 `.agents/dev/archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/`。
