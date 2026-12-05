@@ -10,9 +10,9 @@
 | --- | --- | --- | --- |
 | Huhu 基线 | ab05a941 | 本地仓库存在该提交 | 漂移对账见 research.md §2 |
 | DeepSeek Harness | 841f76d3c51966375ebed9b25512ebce4ac02079 | temp/sources/deepseek-harness 存在该提交（2026-11-28 合并提交 #9462 的父链） | 9 个 D 系列路径全部存在；符号见下表 |
-| Magpie | a8371c0b93818a180e5e8888ca0ea8aab349f4b3 | temp/sources/magpie 为浅克隆（bare，HEAD 指向未出生的 master），本地对象库中不存在 a8371c0b；可见引用为 refs/huhu-research/issue12（700f4127）与 tag v0.1.4676（8bfa23dd） | 7 个 M 系列路径无法按固定提交核对；旁证：700f4127 中 7 个路径全部存在，且 onePort、webGuard、lanGuard、mcpKeyGuard、runMCP、mcpProxy 等符号可见。700f4127 不是固定版本，不能作为规格引用 |
+| Magpie | a8371c0b93818a180e5e8888ca0ea8aab349f4b3 | GitHub commit API 返回 tree `82e286d9325deb99ea4a798eb86d5d7f9679fee9`。原件位于 `temp/sources/pinned/magpie-a8371c0b/` | 七个引用路径逐项以固定 ref 读取。文件长度与 Git blob ID 已从原始字节复算。 |
 
-行动项：实施前由 Lead 拉取 a8371c0b（或修订 Issue 引用），再重新核对 M 系列路径与行号。未重新核对前，规格中不得把 Magpie 符号写成已在 a8371c0b 验证。
+实施核验清单位于 `temp/dev/2026-12-05-program-issues-21-24-25/runs/pin-magpie.json`，记录 commit、tree、每个路径、blob 和 SHA-256。固定版本的 `internal/gui/web.go` 在第 278 行定义 webGuard，第 607 行调用 onePort，第 791 行定义 onePort。其余入口为 lan.go 第 559 行的 lanGuard、mcp_key.go 第 182 行的 mcpKeyGuard、mcp.go 第 51、75 行的 runMCP 和 mcpProxy。[固定提交](https://github.com/yetone/magpie/commit/a8371c0b93818a180e5e8888ca0ea8aab349f4b3)
 
 ## 2. 复用台账
 
@@ -23,7 +23,7 @@
 | 静态前端与深链回退 | packages/kernel/src/server/web-assets.ts（serveStatic；回退列表 /、/index.html、/notes、/notes/*、/tasks、/tasks/*）、web-share.ts 的 webAssetRoutes | [packages/host/frontend-static/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/host/frontend-static/src/index.ts)（apply，第 130 行） | 复用 web-assets；回退列表改为由模块 URL 映射表生成 | DSH 的 inject 声明 |
 | 浏览器一次性链接与 cookie 会话 | apps/desktop/src/renderer/web-host.ts 的 joinBrowserWorkbench（读取 #invite= 并 replaceState 清除）、packages/kernel/src/server/web-session-http.ts（POST /api/v1/session，HttpOnly、SameSite=Strict、Path=/） | [packages/host/authentication-token/src/browser-auth.ts](https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/host/authentication-token/src/browser-auth.ts)（BrowserAuth 类，第 261 行）；[packages/host/authentication-token/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/host/authentication-token/src/index.ts)（apply，第 31 行） | 借鉴“链接引导、清除 URL、cookie 承载会话”的流程；保留 Huhu 的 fragment 与 POST 方式 | DSH 的 token 持久化与插件注入 |
 | 持久访问 Key 与用途区分 | packages/kernel/src/gateway-tokens.ts（哈希保存、稳定 keyId、撤销 abort，无 purpose）、packages/kernel/src/server/tokens.ts（TokenTable，11 个引用）、web-invitations.ts | [internal/gateway/mcp_key.go](https://github.com/yetone/magpie/blob/a8371c0b93818a180e5e8888ca0ea8aab349f4b3/internal/gateway/mcp_key.go) 中 mcpKeyGuard（Key 只能访问其 MCP 列表）；[internal/gui/web.go](https://github.com/yetone/magpie/blob/a8371c0b93818a180e5e8888ca0ea8aab349f4b3/internal/gui/web.go) 中 webGuard（?k= 换 cookie 后清除 URL） | 在 GatewayTokens 增加 purpose（web 或 tool），Web Key 不能作为工具身份，Tool Key 不能换取工作台会话；借鉴分用途规则 | Magpie 的通用 query key 回退与本机任意 key 例外（Issue §10.3 已排除） |
-| 同一对外端口的 API、MCP、WS 分流 | packages/kernel/src/server/http-app.ts、web-share.ts、capability-http.ts 的 registerCapabilityHttp、mcp-http.ts 的 McpSessions、ws-workbench.ts 的 attachWorkbenchStreams | [internal/gui/web.go](https://github.com/yetone/magpie/blob/a8371c0b93818a180e5e8888ca0ea8aab349f4b3/internal/gui/web.go) 中 onePort（第 410 行调用） | 直接在 Huhu 的同一 Hono 应用上挂载 /mcp 与 Capability HTTP，不做跨进程代理 | Go 的 gateway 与本机反向代理接管机制 |
+| 同一对外端口的 API、MCP、WS 分流 | packages/kernel/src/server/http-app.ts、web-share.ts、capability-http.ts 的 registerCapabilityHttp、mcp-http.ts 的 McpSessions、ws-workbench.ts 的 attachWorkbenchStreams | [internal/gui/web.go](https://github.com/yetone/magpie/blob/a8371c0b93818a180e5e8888ca0ea8aab349f4b3/internal/gui/web.go) 中 onePort（第 607 行调用，第 791 行定义） | 直接在 Huhu 的同一 Hono 应用上挂载 /mcp 与 Capability HTTP，不做跨进程代理 | Go 的 gateway 与本机反向代理接管机制 |
 | MCP Streamable HTTP | mcp-http.ts（McpSessions）、packages/kernel/src/mcp.ts（createMcpServer）、@modelcontextprotocol/sdk 1.32.2（packages/kernel/package.json 与 pnpm-lock.yaml 第 2719 行） | [packages/mcp/README.md](https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/mcp/README.md) 仅描述外部 MCP 连接，不是标准 /mcp Server 的来源；[internal/gateway/mcp.go](https://github.com/yetone/magpie/blob/a8371c0b93818a180e5e8888ca0ea8aab349f4b3/internal/gateway/mcp.go) 中 runMCP、mcpProxy 为中继 | 复用 Huhu 现有 MCP 实现与 SDK 1.32.2；不采用中继设计 | 不把 DSH 的外部 MCP 连接写成公开 /mcp 的参考实现；不升级 MCP 规范版本（Issue §4.2） |
 | 独立 Web 装配 | apps/desktop/src/web/main.tsx、apps/desktop/src/renderer/workbench.tsx（WorkbenchApp，376 行）、renderer/web-host.ts | 无 | 按 Issue §3.1 抽薄装配包，迁移而非复制两套 WorkbenchApp | — |
 | 浏览器能力回退（UUID、剪贴板） | packages/workbench/src/engine-client/client.ts（createRequestId，已有 getRandomValues 回退）、packages/workbench/src/state/automation-navigation.ts（createPlanIntentId）、StoragePage 与 NoteEditorSurface 的宿主 copyText 回退、Safe 的手动复制回退 | 无 | 抽命名准确的 UUID 与复制 helper，由现有函数调用；不新增 uuid 依赖 | createRequestId 输出 32 位 hex，不能替换 z.uuid() 字段 |
@@ -48,7 +48,7 @@
 
 ## 5. 验证记录
 
-- 上游路径：git cat-file -e 841f76d3:<path> 对 D 系列 9 个路径全部成功；git cat-file -e a8371c0b:<path> 对 M 系列全部失败（对象缺失）；git cat-file -e 700f4127:<path> 对 M 系列 7 个路径全部成功。
-- 上游符号：git grep 在 841f76d3 中命中 profile-boot.ts 的 runProfile、webserver 的 WebServer 与 isWildcardHost/bindUrlHost、authentication-token 的 BrowserAuth；在 700f4127 中命中 web.go 的 webGuard 与 onePort 调用、lan.go 的 lanGuard、mcp_key.go 的 mcpKeyGuard、mcp.go 的 runMCP 与 mcpProxy。
+- 实施期已读取 DeepSeek Harness 指定提交中 #21 和 #25 引用的全部 14 个文件。Git tree 为 `f8773521e7b44d33968e3f3e4d53ee09e12b7417`，逐文件核验清单在同一原件目录的 `pin-deepseek-harness.json`。
+- Magpie 的七份固定源码可按第一节定位。最初规格阶段曾用 `700f4127` 作旁证，实施采用 `a8371c0b`。
 - Huhu 符号：git grep HEAD 下逐一命中（见 §3）。
 

@@ -21,4 +21,4 @@ flowchart LR
   T05 --> T06["06 整合验收"]
 ```
 
-**接续点**　规格与原型可供确认。用户授权产品实施后，01 与 02 的契约/引擎工作可先开工。02 先移交 TaskFolderEditor.tsx 和 TasksNav.tsx 的新契约 SHA，03 再接手树导航和排序。02 同一提交的 Tasks 注册文件交 #24 04。05 交出的公共离开处理供 #21 09 的 Tasks 接入。06 将结果移交 #21 10。后续 E2E 在现有 `tasks-layout.spec.ts` 增加「父分类聚合与批选」「分类色号与移动」「直接编辑与未保存返回」等命名用例，由 Lead 串行运行；其余单测和验收方式见各票。产品观察原件留于 `temp/dev/2026-12-05-issue-27-task-tree-and-detail/`。
+**接续点**　01 在 `d9a01b768d39900a8d3eec41c52163010830e805` 验收，02 接手分类树存储和色号契约。树、卡片和详情界面仍待用户确认对应原型。[01 证据](evidences/01-subtree-scope.md) 02 先移交 TaskFolderEditor.tsx 和 TasksNav.tsx 的新契约 SHA，03 再接手树导航和排序。02 同一提交的 Tasks 注册文件交 #24 04。05 交出的公共离开处理供 #21 09 的 Tasks 接入。06 将结果移交 #21 10。后续 E2E 在现有 `tasks-layout.spec.ts` 增加「父分类聚合与批选」「分类色号与移动」「直接编辑与未保存返回」等命名用例，由 Lead 串行运行；其余单测和验收方式见各票。产品观察原件留于 `temp/dev/2026-12-05-issue-27-task-tree-and-detail/`。

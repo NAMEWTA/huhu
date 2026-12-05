@@ -2,9 +2,9 @@
 
 四项 Change 在同一个 Vault 工作台交付，分别覆盖 [#25 插件启停](../2026-12-05-issue-25-plugin-default-enabled/brief.md)、[#24 通用定时](../2026-12-05-issue-24-automations-refactor/brief.md)、[#21 Web/H5 统一 Host](../2026-12-05-issue-21-web-h5-unified-host/brief.md)、[#27 任务分类和详情](../2026-12-05-issue-27-task-tree-and-detail/brief.md)。本批次沿用原目录名，成员和依赖以下表为准。
 
-**本轮交付至实施前。** 四个成员均有规格和计划，共 32 张票。四套本地交互原型供用户逐项确认，#21 可分 P1/P2 反馈。原先三项的历史审查对应当时的 26 张票，新增范围另记在[审查记录](review.md)。
+四个成员共 32 张票。四套本地交互原型供用户逐项确认，#21 分 P1/P2 记录。原先三项的历史审查对应当时的 26 张票，新增范围见[审查记录](review.md)。
 
-**产品实施需另获授权。** 未来在同一整合候选验证四项能力和组合旅程，最终交付到 `main`，沿用 Windows x64、macOS arm64、Linux x64 桌面安装包及 Linux amd64 服务与 Web 制品矩阵。
+**本批次已获实施与发布授权。** Lead 按[全 GPT 团队](../../context/team/huhu-development-gpt.md)实施，在同一候选上完成 Linux 整体验收。远端交付到 `origin/main`。CI 产出 Windows x64、macOS arm64、Linux x64 桌面安装包及 Linux amd64 服务与 Web 制品。公开补丁版本并核实附件后，归档四个成员并关闭对应 Issue。
 
 - 源码核验基线：`main@b391f0a6993dc616db1ba985c9532411cac8a6f2`（2026-12-05）
 - 协调记录与跨 Change 契约：[Herdr Core 协作主题](../../../system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md)
@@ -12,6 +12,12 @@
 - 项目约束与资源预算：[项目指令](../../../../AGENTS.md) · [环境记录](../../context/environment.md) · [混合团队分工](../../context/team/huhu-development.md) · [全 GPT 兜底分工](../../context/team/huhu-development-gpt.md)
 
 ## 当前接续点
+
+实施基线为 `1a02b18e6fd98f59c9db23369a3e3cb8bea6487c`。四个来源 Issue 的正文均与快照吻合，均为 OPEN、零评论。四份原型指纹和冻结 ZIP 已复算。已向用户合并征求 #21 P1、P2、#24、#25、#27 的确认及产品取舍。
+
+- #21 01 已在 `82cea674dcd6610289c0244a36ea12d57cb128f9` 交付共享主体、Host/Key 契约和 15 项路由。67 项定向用例通过。#24 04 的主体前置已满足。[单票证据](../2026-12-05-issue-21-web-h5-unified-host/evidences/01-shared-principal-and-contracts.md)
+- #27 01 已在 `d9a01b768d39900a8d3eec41c52163010830e805` 交付子树范围、直接相邻的图节点与根计数。44 项定向用例通过。#27 02 已接手树存储文件，#27 03 仍需 02 及界面确认。[单票证据](../2026-12-05-issue-27-task-tree-and-detail/evidences/01-subtree-scope.md)
+- #24 01 在实现计划与字段策略。#25 01 在实现 P01/P02，十一项内置默认矩阵与 P03 等待 K2。当前写者与回执见[实施协调记录](../../../system/herdr-core/2026-12-05-four-issue-delivery/topic.md)。
 
 打开[批次原型导航](prototypes.html)，先走 [#27 任务分类原型](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) 的父分类 A、T2 行与详情。下文的原型表可直接进入其余三个成员。可按具体页面和版本分别确认，确认结果回写各自的 `prototype-review.md`。
 
@@ -63,7 +69,9 @@
 
 ## 原型版本与恢复
 
-四个入口均支持离线直接打开。[原型导航](prototypes.html) 汇总场景。下载[冻结原型包](prototype-versions/huhu-previews-f250c3e65322.zip)后完整解压，打开根目录的 `index.html`。ZIP SHA-256 为 `f250c3e6532206ace206db428512b8caf33d31671903b258960ee56760d59891`。将各成员目录中的 `prototype/` 与对应确认记录的目录指纹核对即可恢复本次候选。
+四个入口均支持离线直接打开。[原型导航](prototypes.html) 汇总场景。下载[冻结原型包](recovery/huhu-previews-f250c3e65322.zip)后完整解压，打开根目录的 `index.html`。ZIP SHA-256 为 `f250c3e6532206ace206db428512b8caf33d31671903b258960ee56760d59891`。将各成员目录中的 `prototype/` 与对应确认记录的目录指纹核对即可恢复本次候选。
+
+开工时 Linux CI 在证据结构检查中拒绝原先保存于 `prototype-versions/` 的两份 ZIP。两个冻结包已移入该检查认可的 `recovery/`，其 SHA-256 仍分别为 `0f8919ef55414345c72c620cec84d83fe57a74b873dc28f27c0418473dcd18be` 与上述 `f250c3e65322…`。本机重跑同一检查通过，四个成员的原型入口和内容指纹均保持原值。[基线 Linux CI](https://github.com/NAMEWTA/huhu/actions/runs/47517643986/job/145666646825)
 
 ## 顺序与跨 Change 写入归属
 
@@ -194,8 +202,8 @@ flowchart LR
 | 上游仓库 | 固定提交 | 当前本地核验状态 | 实施前动作 |
 | --- | --- | --- | --- |
 | DeepSeek Harness | `841f76d3c51966375ebed9b25512ebce4ac02079` | **已在 `temp/sources/deepseek-harness` 核验**（#25 与 #21 共 9+ 个路径与符号） | 可直接参照复用台账实施 |
-| Magpie | `a8371c0b93818a180e5e8888ca0ea8aab349f4b3` | 本地浅克隆缺失该对象（仅 `700f4127` 旁证） | `#21` 涉及复刻细节前先 `git fetch` 核对并补记 `reuse.md` |
-| Orca / T3 Code / Cronicle / Kestra | `272f5641` / `6a00740f` / `58594f35` / `61fba498` | 本地未克隆或缺失该对象，仅依 Issue #24 固定 URL 引用 | `#24` 若复制具体上游代码，先拉取对应提交核验并补记 `reuse.md` |
+| Magpie | `a8371c0b93818a180e5e8888ca0ea8aab349f4b3` | GitHub commit API 与按该 SHA 读取的 7 个 blob 均已核验 | 实施引用已落盘的固定快照。[来源及符号](../2026-12-05-issue-21-web-h5-unified-host/reuse.md) |
+| Orca / T3 Code / Cronicle / Kestra | `272f5641` / `6a00740f` / `58594f35` / `61fba498` | GitHub commit API、共 10 个文件的 Git blob ID 及引用行号均已核验 | 实施引用已落盘的固定快照。[文件与行号](../2026-12-05-issue-24-automations-refactor/reuse.md) |
 
 ## 资源与派发治理
 

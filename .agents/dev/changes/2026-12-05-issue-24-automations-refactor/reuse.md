@@ -16,38 +16,24 @@
 | 声明式字段表单 | `CronScheduleFields.tsx`、`PlanScheduleControls.tsx`（已有排期控件） | 见 ②（Orca 的 cron 面板）、见 ④（Cronicle 字段声明） | — | — | 复用排期控件；参数表单由动作定义的 schema 驱动，需新写 |
 | 管理类型与字段策略 | 无 | 无 | 无 | Cronicle 参数定义（固定 URL 见第 3 节）、Orca 插件 API `creationKey`（固定 URL 见第 3 节） | **自行设计（⑥）**：未发现现成实现；参考 ② 与 ④ 的做法，并以 Huhu 的契约风格落地 |
 | 动作注册（`registerAction`） | 无统一注册；各来源以 `api.provide(periodicPlanSourceService(...))` 提供 `PeriodicPlanSource` | 无 | — | — | 基于现有 `PeriodicPlanSource` 小范围适配（⑤） |
-| 错过策略 | `catchUp: "enabled-windows"`、`missedRunGraceMinutes` | — | — | Kestra 恢复选项（固定 URL 见第 3 节，本地未克隆） | 复用现有；按动作声明 skip / 最近一次 / 有限窗口 |
+| 错过策略 | `catchUp: "enabled-windows"`、`missedRunGraceMinutes` | — | — | Kestra 恢复选项（固定文件与行号见第 2、3 节） | 复用现有；按动作声明 skip / 最近一次 / 有限窗口 |
 | 执行与结果核对 | 各领域回执（Tasks `acceptRule`、Mail `outbox.submit`） | — | — | T3Code 挂起发生 E2E（见 ②） | 复用领域回执，计划层只存关联 ID |
 | 工作台“计划”视图的 E2E | `tests/e2e/workflows/automation-center.spec.ts` | — | — | — | 复用并扩充 |
 
-## 2. ② temp/sources 本地核实（HEAD 与路径）
+## 2. 实施时的固定提交核验
 
-| 克隆 | 本地 HEAD | 说明 | Issue 引用的固定提交 | 本地是否可读 |
-| --- | --- | --- | --- | --- |
-| `temp/sources/orca` | `7041ea02` | 独立 git 仓库 | Orca `272f5641` | **否**：`git cat-file` 失败（禁止惰性拉取时） |
-| `temp/sources/orca-latest` | `33751fd037` | 独立 git 仓库 | 同上 | 同上 |
-| `temp/sources/t3code-latest` | `9c5dea3b0` | 独立 git 仓库 | T3Code `6a00740f` | **否** |
-| `temp/sources/t3code-pin-5c9b36d` | 无 | **不是 git 仓库**（`git` 上溯到 Huhu 仓库，不能用作上游提交证据）；目录内含文件，mtime 为 2026-12-04 | 名称暗示 `5c9b36d`，与 Issue 的 `6a00740f` 不一致 | 文件可读，提交归属无法证明 |
-| `temp/sources/t3code` | 无 | 空仓库：`master` 无提交，`FETCH_HEAD` 存在，惰性拉取失败 | — | 不可用 |
-| Cronicle | — | 本地无克隆（`temp/sources/cronicle` 不存在） | 固定 URL 见第 3 节 | **未读取**，仅依据 Issue 引用 |
-| Kestra | — | 本地无克隆 | 固定 URL 见第 3 节 | **未读取**，仅依据 Issue 引用 |
+Lead 从 GitHub 按完整 commit SHA 读取 commit、tree 和原 Issue 给出的每个文件，按 Git blob 编码复算对象 ID，逐一核对源文件中的引用行范围。以下快照位于 `temp/sources/pinned/`，路径按上游保留。
 
-### 路径存在性核对（按 HEAD 或指定版本）
-
-| 路径 | 所在克隆 | 结果 |
+| 来源及固定提交 | Git tree | 快照与文件数 |
 | --- | --- | --- |
-| `src/renderer/src/components/automations/listing/AutomationListTableHeader.tsx` | orca @ `7041ea02` | 存在 |
-| `src/renderer/src/components/automations/authoring/AutomationCustomCronPanel.tsx` | orca @ `7041ea02` | 存在 |
-| `docs/reference/plugin-host-api.md` | orca @ `7041ea02` | 存在 |
-| `src/renderer/src/components/automations/details/AutomationDetailActions.tsx` | orca @ `7041ea02` | **不存在**；在 orca-latest `33751fd0` 中存在 |
-| `src/main/automations/automation-trigger-runs.ts` | orca @ `7041ea02` | **不存在**；在 orca-latest `33751fd0` 中存在 |
-| `src/renderer/src/components/automations/details/AutomationDetail.tsx` | orca-latest `33751fd0` | 存在 |
-| `apps/web/src/components/chat/ThreadAutomationsPanel.tsx` | t3code-latest `9c5dea3b0` | 存在 |
-| `scripts/scenarios/held-scheduled-occurrence.e2e.ts` | t3code-latest `9c5dea3b0` | 存在 |
+| [Orca](https://github.com/stablyai/orca/commit/272f5641458f6f26b3ea95ee154dda1f0f550b61) | `99009ec69f6e622f01ccd19741ed79400183a346` | `orca-272f5641/`，5 个 |
+| [T3 Code](https://github.com/pingdotgg/t3code/commit/6a00740f738fc6e1b762aee17eeff1673e6a7a54) | `18045d759d94fe9e7e2e47d8f71ad8f380f50fb3` | `t3code-6a00740f/`，2 个 |
+| [Cronicle](https://github.com/jhuckaby/Cronicle/commit/58594f350f695e82b4ef43f1879367540025db71) | `e5ea03ce75ece4da13ca85b59cef09de6c83c423` | `Cronicle-58594f35/`，2 个 |
+| [Kestra](https://github.com/kestra-io/kestra/commit/61fba4983b322a669bff428aa0f31e49db423a80) | `37b5d4bfee25be6c3c83ef470eb9f5b7cd15f0f4` | `kestra-61fba498/`，1 个 |
 
-**结论**：Issue 引用的固定提交与行号无法在本地核对；只能确认 HEAD 上的同名文件存在。规格中的固定 URL 在实施前应以 `git ls-remote` 或联网读取补核，本次未联网，未核对。
+原件目录 `temp/dev/2026-12-05-program-issues-21-24-25/runs/` 中的 `pin-*.json` 记录路径、blob、SHA-256、行数与锚点。实施引用下表范围时可以直接读取原文。[Issue 固定引用](source/issue-24.md)
 
-## 3. ④ 固定 URL（来自 Issue #24，未在本地读取其内容）
+## 3. 已核验的引用位置
 
 - Orca（`272f5641`）：列表 `AutomationListTableHeader.tsx` L19–43；详情 `AutomationDetailActions.tsx` L45–100；cron 编辑器 `AutomationCustomCronPanel.tsx` L28–65；到期处理 `automation-trigger-runs.ts` L53–98；插件 API `plugin-host-api.md` L346–375。
 - T3Code（`6a00740f`）：局部面板 `ThreadAutomationsPanel.tsx` L76–102；挂起 E2E `held-scheduled-occurrence.e2e.ts` L57–75。

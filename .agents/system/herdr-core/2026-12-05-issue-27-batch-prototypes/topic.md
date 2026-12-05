@@ -4,6 +4,6 @@
 
 [#27 规格](../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/spec.md)覆盖 T01–T13，拆成六张实施票。[批次计划](../../../dev/changes/2026-12-05-program-issues-21-24-25/program.md)共 32 张票、59 条直接依赖。共享任务详情按 #24 08、#27 05、#21 09 依次交接，#27 06 的结果汇入 #21 10。
 
-四项界面可从[原型首页](../../../dev/changes/2026-12-05-program-issues-21-24-25/prototypes.html)进入，也可从[离线包](../../../dev/changes/2026-12-05-program-issues-21-24-25/prototype-versions/huhu-previews-f250c3e65322.zip)解压恢复。Lead 用 Chromium 在桌面和手机视口复核交互、T2 提醒深链、四个首页及解压版本。独立复核已验收，[五项修订](t2cv/report02.md)全部解除。用户对四项候选的确认均待取得。[审查及验证记录](../../../dev/changes/2026-12-05-program-issues-21-24-25/review.md#本轮增补审查与原型验收)
+四项界面可从[原型首页](../../../dev/changes/2026-12-05-program-issues-21-24-25/prototypes.html)进入，也可从[离线包](../../../dev/changes/2026-12-05-program-issues-21-24-25/recovery/huhu-previews-f250c3e65322.zip)解压恢复。Lead 用 Chromium 在桌面和手机视口复核交互、T2 提醒深链、四个首页及解压版本。独立复核已验收，[五项修订](t2cv/report02.md)全部解除。用户对四项候选的确认均待取得。[审查及验证记录](../../../dev/changes/2026-12-05-program-issues-21-24-25/review.md#本轮增补审查与原型验收)
 
 四个本轮临时终端均已回收，`hc ls --all` 复查没有本轮地址。Git 只保留原主检出；磁盘余量 117 GiB，inode 使用率 16%。

@@ -26,4 +26,4 @@
 
 ## Lead 验收
 
-首轮报告已收讫。三项源码与数据契约修订已核对，五项后续发现逐项修订并由[第二次派发](task02.md)复核。首轮原型可从[当时的冻结包](../../../../dev/changes/2026-12-05-program-issues-21-24-25/prototype-versions/huhu-previews-0f8919ef5541.zip)恢复。
+首轮报告已收讫。三项源码与数据契约修订已核对，五项后续发现逐项修订并由[第二次派发](task02.md)复核。首轮原型可从[当时的冻结包](../../../../dev/changes/2026-12-05-program-issues-21-24-25/recovery/huhu-previews-0f8919ef5541.zip)恢复。
