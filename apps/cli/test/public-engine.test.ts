@@ -49,8 +49,9 @@ function cli(cwd: string, args: string[], credentials: { accessKey?: string; cli
   if (credentials.caFile !== undefined) env["NODE_EXTRA_CA_CERTS"] = credentials.caFile;
   return new Promise<{ code: number; out: string; err: string }>((resolve, reject) => {
     execFile(process.execPath, ["--import", tsx, bin, ...args], { cwd, env, timeout: 10_000 }, (error, out, err) => {
-      if (error && typeof error.code !== "number") return reject(new Error(`CLI 进程没有正常退出（${error.code ?? error.signal}）`));
-      resolve({ code: error?.code ?? 0, out, err });
+      const code = error ? error.code : 0;
+      if (typeof code !== "number") return reject(new Error(`CLI 进程没有正常退出（${code ?? error?.signal}）`));
+      resolve({ code, out, err });
     });
   });
 }
