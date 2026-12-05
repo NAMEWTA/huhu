@@ -1,6 +1,6 @@
 import { defineConfig } from "electron-vite";
 import { resolve } from "node:path";
-import { workbenchViteOptions } from "./scripts/workbench-vite-options";
+import { workbenchViteOptions } from "../../scripts/workbench-vite-options.js";
 
 export default defineConfig({
   main: {
@@ -40,7 +40,7 @@ export default defineConfig({
   },
   preload: { build: { outDir: "out/preload", rollupOptions: { input: { index: "src/preload/index.ts" }, output: { format: "cjs", entryFileNames: "[name].cjs" } } } },
   renderer: {
-    ...workbenchViteOptions(resolve(import.meta.dirname, "../../packages/editor")),
+    ...workbenchViteOptions(resolve(import.meta.dirname, "../..")),
     root: "src/renderer",
     build: { outDir: "out/renderer", rollupOptions: { input: "src/renderer/index.html" } },
   },

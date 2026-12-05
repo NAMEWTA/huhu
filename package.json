@@ -26,8 +26,13 @@
     "css:purge": "node scripts/css-purge.mjs"
   },
   "devDependencies": {
+    "@lingui/babel-plugin-lingui-macro": "^6.12.0",
+    "@lingui/vite-plugin": "^6.12.0",
     "@playwright/test": "^1.65.0",
+    "@rolldown/plugin-babel": "^0.2.4",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.0.0",
+    "@vitejs/plugin-react": "^6.3.0",
     "axe-core": "^4.14.0",
     "electron": "44.9.1",
     "knip": "^6.44.2",
@@ -38,6 +43,7 @@
     "purgecss": "8.0.0",
     "stylelint": "^16.26.1",
     "typescript": "^5.9.0",
+    "vite": "^8.3.7",
     "vitest": "^3.2.0",
     "zod": "^4.6.7"
   },

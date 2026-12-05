@@ -31,7 +31,7 @@
 | 服务凭据保护（无桌面环境） | apps/engine/src/module-credential-host.ts（LocalCredentialProtection 接口、SystemCredentialProtection，@napi-rs/keyring + secret-service） | 无 | 新增 server provider，读取受保护的根密钥文件，实现同一接口 | 不回退明文；不引入 KMS |
 | 桌面能力的统一入口 | packages/workbench/src/settings/host.ts 的 host()（读取 globalThis.huhuHost） | 无 | 保持；浏览器不注入 huhuHost，各能力按有无宿主降级 | — |
 | 窄屏抽屉、触摸控件、数据表 | SlideDrawer、useNarrowNavigation、data-control-toolbar、DataTable（T3 已落地） | 无 | 直接复用，不新建 H5 布局组件 | — |
-| Vite 构建选项与资源规则 | apps/desktop/vite.config.ts（11 行）、apps/desktop/scripts/workbench-vite-options.ts（22 行） | 无 | 迁入共用 helper（Issue §3.2） | — |
+| Vite 构建选项与资源规则 | `apps/desktop/vite.config.ts` 与 `apps/desktop/electron.vite.config.ts` 共用 `scripts/workbench-vite-options.ts` | [ORCA 固定提交的 PDF.js 资源插件](https://github.com/stablyai/orca/blob/7041ea022826ec19d627cd3a129b665822e7bf0a/config/build-plugins/pdfjs-viewer-assets.ts) | 同一配置保留编辑器别名、Lingui、PDF.js、离线 emoji 与 CSS 规则。PDF.js 从 Notes 插件解析，共享构建插件从仓库根解析。 | — |
 | 二维码展示（可选） | 未找到现成组件的核实记录 | 无 | 本次不作结论，按 Issue 的可选项处理，不阻塞主线 | — |
 
 ## 3. 对 Issue §10.1 复用清单的核对

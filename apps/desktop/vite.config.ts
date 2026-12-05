@@ -1,9 +1,9 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
-import { workbenchViteOptions } from "./scripts/workbench-vite-options";
+import { workbenchViteOptions } from "../../scripts/workbench-vite-options.js";
 
 export default defineConfig({
-  ...workbenchViteOptions(resolve(import.meta.dirname, "../../packages/editor")),
+  ...workbenchViteOptions(resolve(import.meta.dirname, "../..")),
   root: resolve(import.meta.dirname, "src/web"),
   // 深链使用相同 HTML，静态资源仍从分享服务的根路径加载。
   base: "/",

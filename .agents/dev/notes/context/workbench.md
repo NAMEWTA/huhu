@@ -40,7 +40,7 @@ Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓�
 
 2026-11-23 收尾补齐独立浏览器入口。`apps/desktop` 的 `build:web` 用独立 Vite 配置产出 `out/web`。桌面 `build` 同时构建两端，Engine 从 `out/web` 提供公开静态资源和深链。两端共享 `WorkbenchApp`，浏览器通过邀请与同源 bootstrap 连接，桌面通过 preload 取得 Engine。MCP 由 kernel 的统一能力网关承接。12 月阶段三的组合验收覆盖桌面和获准的邀请 Web。#21 的独立 Host 与 H5 部署仍在实施前阶段。[共享工作台](../../../../apps/desktop/src/renderer/workbench.tsx) · [Web 配置](../../../../apps/desktop/vite.config.ts) · [Engine 宿主](../../../../apps/desktop/src/main/engine-supervisor.ts) · [阶段三验收](../../archive/changes/implemented/feature_2026-12-03-homecli-persistent-spaces/evidences/08-integrated-acceptance.md) · [#21 规格](../../changes/2026-12-05-issue-21-web-h5-unified-host/spec.md)
 
-共享构建选项接受调用者显式传入的编辑器目录。electron-vite 会打包配置模块，不能假定被内联 helper 的 `import.meta.dirname` 仍是原文件目录；两个构建入口分别验证，单独 Web 成功不足以证明 Electron 配置可用。[构建选项](../../../../apps/desktop/scripts/workbench-vite-options.ts)
+共享构建选项接受调用者显式传入的仓库根目录。Babel 插件从根工作区解析，PDF.js 从 Notes 插件解析。Vite 与 electron-vite 各自加载入口配置以核对依赖和本地资源。[构建选项](../../../../scripts/workbench-vite-options.ts)
 
 ## 看板与关窗
 

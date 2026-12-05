@@ -160,7 +160,7 @@ const ORCA = {
 
 const ORCA_RELATED = new Map([
   ["config/patches/pdfjs-dist@6.3.289.patch", ["patches/pdfjs-dist@6.3.289.patch", "R-44 PDF.js 局部渲染补丁"]],
-  ["config/build-plugins/pdfjs-viewer-assets.ts", ["apps/desktop/scripts/pdfjs-viewer-assets.ts", "R-44 调整依赖解析根"]],
+  ["config/build-plugins/pdfjs-viewer-assets.ts", ["scripts/pdfjs-viewer-assets.ts", "R-44 调整依赖解析根"]],
   [`${orcaEditor}/file-view-preference-storage.ts`, ["plugins/notes/src/vendor/orca/pdf/pdf-scale-preference-storage.ts", "P-S7-04 合并偏好存储逻辑"]],
   [`${orcaEditor}/pdf-orca-media-range-transport.test.ts`, ["plugins/notes/test/orca-pdf-range-transport.test.ts", "范围读适配"]],
   [`${orcaEditor}/pdf-scale-preference.test.ts`, ["plugins/notes/test/orca-pdf-scale-preference.test.ts", "本地缩放偏好适配"]],

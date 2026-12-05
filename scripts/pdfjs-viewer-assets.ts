@@ -12,10 +12,6 @@ function isAssetDirectory(value: string | undefined): value is (typeof PDFJS_VIE
   return value !== undefined && PDFJS_VIEWER_ASSET_DIRS.some((directory) => directory === value);
 }
 
-function pdfjsRoot(): string {
-  return dirname(createRequire(join(import.meta.dirname, "../../../plugins/notes/package.json")).resolve("pdfjs-dist/package.json"));
-}
-
 function assetPath(root: string, pathname: string): string | undefined {
   let decoded: string;
   try {
@@ -53,7 +49,9 @@ function copyAssets(root: string, outputDir: string): void {
   }
 }
 
-export function createPdfjsViewerAssetsPlugin(root = pdfjsRoot()): Plugin {
+export function createPdfjsViewerAssetsPlugin(workspaceRoot: string): Plugin {
+  const require = createRequire(resolve(workspaceRoot, "plugins/notes/package.json"));
+  const root = dirname(require.resolve("pdfjs-dist/package.json"));
   return {
     name: "pdfjs-viewer-assets",
     configureServer(server) {

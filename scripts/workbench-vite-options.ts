@@ -1,0 +1,24 @@
+import linguiMacro from "@lingui/babel-plugin-lingui-macro";
+import { lingui } from "@lingui/vite-plugin";
+import babel from "@rolldown/plugin-babel";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { resolve } from "node:path";
+import type { UserConfig } from "vite";
+import { okAliases } from "../packages/editor/build/aliases.mjs";
+import { offlineEmojiAssets } from "../packages/editor/build/offline-emoji.mjs";
+import okScopePlugin from "../packages/editor/build/ok-scope-plugin.mjs";
+import { createPdfjsViewerAssetsPlugin } from "./pdfjs-viewer-assets.js";
+
+/** 用调用者提供的仓库根定位配置与依赖，支持 Vite 和 electron-vite 的配置打包。 */
+export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "css" | "plugins" | "resolve"> {
+  const editorRoot = resolve(workspaceRoot, "packages/editor");
+  const configPath = resolve(editorRoot, "lingui.config.ts");
+  process.env.LINGUI_CONFIG ??= configPath;
+  return {
+    // OK 的 Tailwind 产出由 okScopePlugin 限定到 .ok-root 和 vendor.ok-* 子层。
+    plugins: [react(), offlineEmojiAssets(), createPdfjsViewerAssetsPlugin(workspaceRoot), babel({ plugins: [linguiMacro], presets: [] } as never), lingui({ configPath }), tailwindcss()],
+    css: { postcss: { plugins: [okScopePlugin()] } },
+    resolve: { alias: okAliases(editorRoot) },
+  };
+}
