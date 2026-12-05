@@ -73,3 +73,38 @@ export const WEB_MODULE_ROUTES = [
   { module: "settings", segment: "settings" },
 ] as const;
 export type WebModule = (typeof WEB_MODULE_ROUTES)[number]["module"];
+
+export interface WebLocation {
+  module: WebModule;
+  /** Decoded module target, for example a Vault-relative Notes path. */
+  target?: string;
+}
+
+function validWebTarget(module: WebModule, parts: string[]): boolean {
+  if (module === "mail" && parts[0] === "oauth" && parts[1] === "callback") return false;
+  return parts.every((part) => part !== "." && part !== ".." && !/[/\\\p{Cc}]/u.test(part));
+}
+
+/** Parse a browser pathname. Unknown modules, reserved protocols and malformed encodings have no workbench location. */
+export function parseWebLocation(pathname: string): WebLocation | null {
+  if (pathname === "/") return { module: "home" };
+  if (!pathname.startsWith("/") || /[?#]/.test(pathname)) return null;
+  const [segment, ...raw] = pathname.slice(1).split("/");
+  const route = WEB_MODULE_ROUTES.find((entry) => entry.segment === segment);
+  if (!route) return null;
+  try {
+    const parts = raw.filter(Boolean).map(decodeURIComponent);
+    if (!validWebTarget(route.module, parts)) return null;
+    return parts.length ? { module: route.module, target: parts.join("/") } : { module: route.module };
+  } catch {
+    return null;
+  }
+}
+
+/** Encode each target component separately so nested selections keep their path in browser history. */
+export function formatWebLocation({ module, target }: WebLocation): string {
+  const route = WEB_MODULE_ROUTES.find((entry) => entry.module === module);
+  const parts = target?.split("/").filter(Boolean) ?? [];
+  if (!route || !validWebTarget(module, parts)) throw new TypeError("无效的工作台路径");
+  return "/" + [route.segment, ...parts.map(encodeURIComponent)].join("/");
+}

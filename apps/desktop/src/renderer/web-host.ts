@@ -29,16 +29,3 @@ export async function joinBrowserWorkbench(signal: AbortSignal): Promise<Browser
   }
   return browserEndpoint(signal);
 }
-
-export function browserLocation(pathname: string): { module: "tasks" | "notes"; target?: string } | null {
-  const match = /^\/(tasks|notes)(?:\/(.*))?$/.exec(pathname);
-  if (!match) return null;
-  const module = match[1] === "tasks" ? "tasks" : "notes";
-  const path = match[2];
-  if (!path) return { module };
-  try {
-    return { module, target: decodeURIComponent(path) };
-  } catch {
-    return { module };
-  }
-}

@@ -49,7 +49,7 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
         expect(await response.json()).toEqual({ language, dataset });
       }
     }
-    for (const route of ["/assets/missing.js", "/assets/missing.css", "/api/local-emoji/zh/missing.json", "/api/v1/bootstrap", "/mcp", "/ws/events"]) {
+    for (const route of ["/assets/missing.js", "/assets/missing.css", "/api/local-emoji/zh/missing.json", "/api/v1/bootstrap", "/mcp", "/ws/events", "/mail/oauth/callback", "/notes/unfinished%2"]) {
       expect((await fetch(base + route)).status).toBe(404);
     }
     rmSync(path.join(root, "index.html"));

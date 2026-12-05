@@ -5,6 +5,8 @@ import {
   PublicHostConfigSchema,
   WEB_MODULE_ROUTES,
   WebBootstrapSchema,
+  formatWebLocation,
+  parseWebLocation,
   stablePrincipal,
   type AccessKeyCreateInput,
   type PublicHostConfig,
@@ -143,5 +145,26 @@ describe("WEB_MODULE_ROUTES", () => {
       expect(segment).toMatch(/^[a-z][a-z0-9-]*$/);
       expect(reserved.has(segment)).toBe(false);
     }
+  });
+
+  test("round-trips every module and nested Unicode targets through browser pathnames", () => {
+    expect(parseWebLocation("/")).toEqual({ module: "home" });
+    for (const { module, segment } of WEB_MODULE_ROUTES) {
+      expect(formatWebLocation({ module })).toBe(`/${segment}`);
+      expect(parseWebLocation(`/${segment}/`)).toEqual({ module });
+      const location = { module, target: "东港/预算 #1?50%.md" };
+      const pathname = formatWebLocation(location);
+      expect(new URL(pathname, "https://huhu.invalid").pathname).toBe(pathname);
+      expect(parseWebLocation(pathname)).toEqual(location);
+    }
+    expect(parseWebLocation("/notes/%252F.md")).toEqual({ module: "notes", target: "%2F.md" });
+  });
+
+  test("keeps unknown, malformed and protocol paths outside workbench navigation", () => {
+    for (const path of ["/unknown", "/api/v1/session", "/mcp", "/mail/oauth/callback", "/mail/oauth/callback/extra", "/notes/unfinished%2", "/tasks/id?other=1"]) {
+      expect(parseWebLocation(path)).toBeNull();
+    }
+    expect(() => formatWebLocation({ module: "mail", target: "oauth/callback" })).toThrow();
+    expect(parseWebLocation("/mail/accounts")).toEqual({ module: "mail", target: "accounts" });
   });
 });

@@ -1,5 +1,6 @@
 import "@huhu/ui/styles.css";
 import "@huhu/workbench/shell.css";
+import { parseWebLocation } from "@huhu/contracts";
 import { appearanceController, EmptyState } from "@huhu/ui";
 import { contributions as automationsUi, InboxScheduleDialog, PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
 import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
@@ -47,7 +48,6 @@ import {
 } from "@huhu/workbench";
 import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Plug, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { browserLocation } from "./web-host.js";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
 const taskAutomationViews = { InboxScheduleDialog, PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
@@ -137,7 +137,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
     currentEndpoint.current = endpoint;
   }, [endpoint]);
   const ui = useMemo(() => {
-    const active = (browser && browserLocation(location.pathname)?.module) || "home";
+    const active = (browser && parseWebLocation(location.pathname)?.module) || "home";
     return createUiStore({ activeModule: active, openTabs: active === "home" ? ["home"] : ["home", active] });
   }, [browser]);
   const openNotification = useCallback<OpenNotification>(
@@ -288,10 +288,10 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
   useEffect(() => {
     if (!browser) return;
     const openLocation = () => {
-      const link = browserLocation(location.pathname);
+      const link = parseWebLocation(location.pathname);
       if (link?.target) {
         if (link.module === "tasks") requestOpenTask(link.target);
-        else requestOpenPath(link.target, true);
+        else if (link.module === "notes") requestOpenPath(link.target, true);
       }
       const current = currentEndpoint.current;
       const active = current && readAutomationOccurrenceLink(current.vaultId) ? "automations" : (link?.module ?? "home");

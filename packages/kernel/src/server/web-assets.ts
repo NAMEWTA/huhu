@@ -1,6 +1,6 @@
 import { accessSync, constants, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { WEB_MODULE_ROUTES } from "@huhu/contracts";
+import { formatWebLocation, parseWebLocation, WEB_MODULE_ROUTES } from "@huhu/contracts";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { getRequestListener } from "@hono/node-server";
 import { Hono } from "hono";
@@ -8,7 +8,8 @@ import { Hono } from "hono";
 const bundleDirectory = "assets";
 const assetDirectories = [bundleDirectory, "cmaps", "standard_fonts", "wasm"];
 const emojiPaths = ["en", "zh"].flatMap((language) => ["data", "messages"].map((name) => `/api/local-emoji/${language}/${name}.json`));
-const spaPaths = ["/", "/index.html", ...WEB_MODULE_ROUTES.flatMap(({ segment }) => [`/${segment}`, `/${segment}/*`])];
+const modulePaths = WEB_MODULE_ROUTES.map(({ module }) => formatWebLocation({ module }));
+const spaPaths = ["/", "/index.html", ...modulePaths.flatMap((base) => [base, `${base}/*`])];
 const buildOrigin = "http://workbench.invalid";
 
 export function isWebEmojiAssetPath(pathname: string): boolean {
@@ -68,6 +69,8 @@ export function webAssetRoutes(root: string) {
     ["GET", "HEAD"],
     spaPaths,
     async (c, next) => {
+      const pathname = new URL(c.req.url).pathname;
+      if (pathname !== "/index.html" && !parseWebLocation(pathname)) return c.notFound();
       c.header("Cache-Control", "no-store");
       return index(c, next);
     },
