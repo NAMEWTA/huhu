@@ -1,0 +1,5 @@
+# 08 一次性浏览器传输与预览
+
+在 `6d29cf1316c929f68615dd8a75e97c4b27162be0`，公开代次可通过已认证的 caller 和 subject 查询同一活会话。`124f4d1acc31905375af53bc6a1dc4e905d7abc6` 加入按会话与方向一次领取的传输句柄以及有背压的 GET、私有暂存的 PUT。HTTP 测试覆盖两次领取、跨会话、过期、断开、撤销、大小、文件名及真实包导入核心。磁盘满使用故障注入。[原票](../tasks/08-browser-file-transfer-and-preview.md) · [实施与定向证据](../../../../system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report07.md) · [隔离检出复验](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-124f4d1a-transfer-http.log)
+
+Linux Chromium 158 在本机真实 LAN IP 上加载编译的工作台，isSecureContext=false，showSaveFilePicker 不可用。经同源 Web Key 登录，浏览器原生下载管理器分别将 4,194,321 和 41,943,057 字节保存至磁盘，长度、UTF-8 名称及 SHA-256 均正确。40 MiB 样本的 SHA-256 为 `5ea9a886b89c4d31970f7a5cf340b0d4b35d0671167ea389438f1369646a4c64`。该次 17 个渲染器采样中，JS 堆相对起点增长最多 67,164 字节，backing storage 增长最多 70 字节。两项下载之后再次领取都返回 404。此次只采样渲染器内存，文件由受控流提供，锚点由验收夹具挂到编译工作台。真实 SFTP 分项另测，实际前端按钮、数据包两种去向、手机真机和 Mail OAuth 待上游交接。[下载日志](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-124f4d1a-browser-download.log) · [浏览器脚本](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/browser-files.mjs)

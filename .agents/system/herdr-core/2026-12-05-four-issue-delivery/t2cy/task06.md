@@ -1,0 +1,5 @@
+# #21 03 新公开 Host 上的真实 Web 会话 HTTP
+
+三个直接产物均已集成。格式 2 唯一 Key 来源 `29a6a8502f373479f039bbea2b05e2d8521805f7`，WebSessions `bd7d0f965febdcf9f85c05a4cf3a4edf4f8c05ae`，公开 HTTP Router `eaf0812035f15d53d9c8a93cc43e7449b1ec7d6c`。按 [#21 03](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/03-access-keys-and-browser-sessions.md) 与 D02/D03 在新公开协议的真实 session/bootstrap 分支接入服务原件，替换该分支之前用于协议测试的注入/占位。每代接口使用真正的 WebSessionGeneration，唯一 Key 来源与取消沿已提交接口。不启动另一组邀请或会话。固定生产阈值等待产品决定，当前服务使用构造器的 policy。
+
+由真实打开的 Vault 与持久 GatewayTokens、真实监听、新会话服务及匹配过的 ingress 构建 cookie 和 bootstrap。按来源协议、同源认证、hostTag、过期/撤销/重登、DELETE 清 cookie、Retry-After、draftScopeId 定义推进。版本、实际能力/授权通过现有发现入口或窄小注入供 boot 传入；不要虚构默认能力或宿主信息。公开 handler 对业务端点混用凭据判定复用完全相同的 cookie 命名；有无旧 cookie 的登录应符合规格。测试真实进程内组合，留后续 #25/#24 交接装配的唯一入口。本轮不改 boot、Dispatcher、P1 UI、原邀请客户端、共享 E2E 文件或其它正在改的 CLI/Automations。原邀请全套退役与正常工作台切换按既有交接同批进行。若有不可避免的共享修改先说明。可以补针对正式公共入口的 Playwright spec，但不得改名 #25 仍要用的 web-share。每次一个定向文件走 runs/unit-one，不做构建、打包、E2E。主检出共享根 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery，回执 t2cy/report06.md，通知 t2cw。不得操作 Git 或再派发。

@@ -1,12 +1,12 @@
 # 03 以同一时钟预览、领取并从三个断点恢复
 
-父项为 [Huhu #24 · 重构 Automations 通用定时插件](../source/issue-24.md)。[时钟与恢复](../spec.md#时钟与恢复) · [表与索引](../design.md#数据库与分页) · [D05](../decisions.md#d05-时间dst错过窗口与崩溃恢复)
+父项为 [Huhu #24 · 调度语义、数据与切换](../source/issue-24.md#调度语义数据与切换)。[触发契约](../../../../../packages/contracts/src/automation-plan-fields.ts) · [时钟与恢复](../spec.md#时钟与恢复) · [表与索引](../design.md#数据库与分页) · [D05](../decisions.md#d05-时间dst错过窗口与崩溃恢复)
 
 **直接依赖**　[02](02-registry-builtin-plan-store.md) 的同库事务/计划和意图表、带作用域处理器、可查询内置/用户实例及权限守卫。
 
 **交付**　在有已注册测试动作的 Engine 中，无副作用预览与真实领取得到同一时隙，用可重开的 SQLite 验证已登记未送、已送未确认、有回执的恢复。生产动作此时仍由旧机制驱动。
 
-**写入边界**　负责新时钟/PlanScheduler、预览、发生与效果日志、索引、手动运行与恢复/分页，接入 02 的库与策略。复用 croner、`ScheduleGate`、间隔函数与现有 SQLite 唯一领取。向 04 提供在一个消费者交接时启用新执行权的装配点。旧核心最终移除归 07。[现有排期函数](../../../../../plugins/automations/src/shared/cron.ts) · [全局暂停](../../../../../plugins/automations/src/engine/schedule-gate.ts) · [SQLite 日志](../../../../../plugins/automations/src/engine/periodic-occurrences.ts)
+**写入边界**　负责新时钟/PlanScheduler、预览、发生与效果日志、索引、手动运行与恢复/分页，接入 02 的库与策略。复用 croner、`ScheduleGate`、间隔函数与现有 SQLite 唯一领取。向 04 提供在一个消费者交接时启用新执行权的装配点。旧核心最终移除归 07。[纯时钟与预览](../../../../../plugins/automations/src/engine/clock.ts) · [现有排期函数](../../../../../plugins/automations/src/shared/cron.ts) · [全局暂停](../../../../../plugins/automations/src/engine/schedule-gate.ts) · [SQLite 日志](../../../../../plugins/automations/src/engine/periodic-occurrences.ts)
 
 ## 实施要点
 
@@ -24,4 +24,4 @@
 
 承接 [02 的已安装外部包](02-registry-builtin-plan-store.md) 及 `tests/fixtures/automation-action/receipts.ts` 的交接 SHA 和内容指纹，03 只消费该版本。分别在父命令已记 accepted、领域尚未受理以及领域已受理、发生尚未确认两处中断 Engine。前者即使 inspect 明确未受理也保持待核实，核对后新增执行与领域效果均为零。后者只读关联原领域回执，效果总数为一。在另案中以匹配的 paused 回执证明沿原父 ID 与步骤键恢复。将观察交 [09](09-registration-scale-e2e.md) 做实际安装入口联验。
 
-**验证入口**　实施者在仓根分别运行 `pnpm exec vitest run plugins/automations/test/plan-clock.test.ts`、`pnpm exec vitest run plugins/automations/test/plan-journal-recovery.test.ts`（均拟新增，一次一文件）。移除旧日志前对照当前 [项目已有有限状态检查范围](../../../../skills/dev-formal-verify-huhu-domains/SKILL.md)，让对应的实际库/暂停检查跟随新入口。模型或单测均不能代替 09 的真实领域验证。
+**验证入口**　实施者在仓根分别运行 [纯时钟与预览用例](../../../../../plugins/automations/test/plan-clock.test.ts) 和 `plugins/automations/test/plan-journal-recovery.test.ts`（恢复用例待实现，一次一文件）。移除旧日志前对照当前 [项目已有有限状态检查范围](../../../../skills/dev-formal-verify-huhu-domains/SKILL.md)，让对应的实际库/暂停检查跟随新入口。模型或单测均不能代替 09 的真实领域验证。

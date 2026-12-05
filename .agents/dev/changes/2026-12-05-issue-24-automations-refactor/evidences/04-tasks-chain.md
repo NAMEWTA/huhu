@@ -1,0 +1,7 @@
+# 04 手动任务扫描按物理 Vault 和已认证主体重查
+
+在真实 WebSessions 中同一 Key 重登会产生新 caller。修正前，两次提交同一意图产生两条扫描发生，第二条将已派遣的任务记为跳过。提交 `95836d9e553636c9552db6b31598f3ed5e349d98` 使扫描与模板采用物理 Vault、共享 stablePrincipal 及意图计算发生 ID。外部扫描的撤权检查和已有派遣的本机归属检查仍各自生效。正常入口的回归通过实际 Dispatcher、Key、Web 会话和 Tasks 受理，观察到相同 Key 取回同一发生和派遣，换 Key 得到独立发生。测试的执行端为可观察的传输夹具。[原票](../tasks/04-tasks-chain.md) · [修正前](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/web-scan-replay-red.log) · [55 项扫描回归](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/web-scan-replay-fixed.log) · [49 项服务回归](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/web-scan-service.log)
+
+扫描与模板的持久发生和新计划核心的直接对接、调度执行权交接、默认计划及来源页按 02/03 的存储与事务入口继续，生产 boot 仍按批次顺序移交。
+
+在隔离检出对 `95836d9e` 运行现有领域形式化检查。T3 覆盖 36 种准入、11 处派遣/回执中断、4 处扫描中断和 1 次撤权，三个 Tasks 故障变体均命中，撤回变体后复验一致。稳定 Web 主体另由实际扫描回归验证。在 `b5ad8a32` 从工作台身份守卫构造类型，复跑三个受影响包的类型检查及扫描回归通过。[有限状态结果](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-95836d9e-formal-domains.log) · [Automations 类型检查](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-b5ad8a32-types-plugin-automations.log) · [工作台回归](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-b5ad8a32-web-scan.log)
