@@ -13,7 +13,7 @@ import {
   type PlanSchedule,
 } from "@huhu/contracts";
 import { isDeepStrictEqual } from "node:util";
-import { validateSchedule } from "../shared/cron.js";
+import { validatePlanCron } from "./clock.js";
 
 type FieldValue = PlanParams[string];
 type TriggerKind = PlanSchedule["kind"];
@@ -134,8 +134,7 @@ export function scheduleProblem(value: unknown, action: ActionDefinition): PlanF
   if (!action.triggers.includes(parsed.data.kind)) return [fieldError("trigger.kind", "out-of-range")];
   if (parsed.data.kind === "cron") {
     try {
-      if (parsed.data.expression.startsWith("@every")) return [fieldError("trigger.expression", "invalid")];
-      validateSchedule(parsed.data.expression, "UTC");
+      validatePlanCron(parsed.data.expression);
     } catch {
       return [fieldError("trigger.expression", "invalid")];
     }

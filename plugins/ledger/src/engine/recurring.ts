@@ -1,4 +1,5 @@
 import {
+  anchoredMonthDate,
   errors,
   isHuhuError,
   ledgerBusinessDate,
@@ -14,7 +15,6 @@ import {
 import { canonicalJson, type CapabilityContext } from "@huhu/kernel";
 import type { z } from "zod";
 import { recurringLabels, recurringPlanId, type OpenRecurring, type RecurringList, type RecurringPeriod, type RecurringPreview, type RecurringRule, type RetryRecurring } from "../shared/recurring.js";
-import { anchoredMonthDate } from "../shared/monthly-date.js";
 import { requireActiveBook, validateLedgerAccount } from "./accounts.js";
 import { saveRecord } from "./records.js";
 import type { BookState, LedgerStore, StoredBookState } from "./store.js";

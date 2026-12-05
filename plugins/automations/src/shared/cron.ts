@@ -18,12 +18,16 @@ export function nextIntervalAt(duration: number, from: number): number {
   return (Math.floor(from / duration) + 1) * duration;
 }
 
+export function pausedCron(expression: string, zone: string) {
+  return new Cron(expression, { timezone: zone, paused: true });
+}
+
 /** 校验 cron + 时区；非法抛 Error（含面向用户的说明）。 */
 export function validateSchedule(cron: string, zone: string): void {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: zone }); // 非法时区在这里抛 RangeError
     if (intervalMinutes(cron) !== null) return;
-    const job = new Cron(cron, { timezone: zone, paused: true });
+    const job = pausedCron(cron, zone);
     job.nextRun(); // 触发 cron 表达式与时区的完整解析
     job.stop();
   } catch (e) {
@@ -39,7 +43,7 @@ export function nextRuns(cron: string, zone: string, n: number, from: Date = new
     const next = nextIntervalAt(duration, from.getTime());
     return Array.from({ length: n }, (_, index) => new Date(next + index * duration).toISOString());
   }
-  const job = new Cron(cron, { timezone: zone, paused: true });
+  const job = pausedCron(cron, zone);
   const out = job.nextRuns(n, from).map((d) => d.toISOString());
   job.stop();
   return out;
@@ -58,7 +62,7 @@ export function missedRun(cron: string, zone: string, lastActivatedFor: Date | n
     const duration = minutes * 60_000;
     latest = new Date(nextIntervalAt(duration, end) - duration);
   } else {
-    const job = new Cron(cron, { timezone: zone, paused: true });
+    const job = pausedCron(cron, zone);
     // Croner searches strictly before the reference and truncates to whole seconds.
     const reference = new Date(Math.floor(end / 1000) * 1000 + 1000);
     try {
