@@ -7,7 +7,7 @@
 | 工作区包和清单 | `plugins/inbox/package.json`、`plugins/inbox/huhu-plugin.json` | 在 `plugins/<id>/` 创建工作区包，使用 `@huhu/plugin-<id>` 和 `origin: "builtin"`。按实际用途导出 `./manifest`、`./engine`、`./ui` 和需要共享的 `./shared`。清单的 `contributes` 列出实际提供的模块、设置页、命令、卡片或能力 ID。 |
 | 业务能力 | `plugins/inbox/src/engine/index.ts` | 用 `defineCapabilityDescriptor` 声明能力名、插件归属、作用域、风险、开放策略和 Zod 输入输出。在 `apply(ctx, api)` 中用 `api.defineCapability(bindCapability(描述符, 处理函数))` 绑定同一个描述符。业务逻辑可像 Inbox 一样放在服务中。 |
 | Engine 启动 | `apps/engine/src/boot.ts`、`apps/engine/package.json` | 引入工作区依赖，先用 `registry.declareDescriptors` 登记描述符，再用 `plugins.register` 注册解析后的清单及 `apply`。由传入的 `api` 使用 Vault、事件和插件服务。为插件自建的监听器、定时器等用 `ctx.effect` 返回清理函数。 |
-| 工作台注册 | `plugins/inbox/src/ui/index.tsx`、`apps/desktop/src/renderer/workbench.tsx` | 导出与清单一致的 `contributions` 并在工作台的 `ContributionRegistry` 注册。按目标检索已有 `modules`、`settingsPages` 或 `homeWidgets` 贡献。桌面包补上工作区依赖，并核对 `apps/desktop/electron.vite.config.ts` 的源码打包列表。 |
+| 工作台注册 | `plugins/inbox/src/ui/index.tsx`、`packages/workbench-app/src/workbench.tsx` | 导出与清单一致的 `contributions` 并在工作台的 `ContributionRegistry` 注册。按目标检索已有 `modules`、`settingsPages` 或 `homeWidgets` 贡献。在 `@huhu/workbench-app` 声明插件依赖，并核对 `apps/desktop/electron.vite.config.ts` 的 Engine 源码打包列表。 |
 | 首页卡片（如需） | `plugins/inbox/src/shared/home-widget.ts` | 用 `defineHomeWidget` 定义卡片 ID、归属、尺寸、配置和所用能力。Engine 将共享定义传给 `registerHomeCapabilities`，UI 用 `defineHomeWidgetContribution` 绑定组件，并提供解析过的清单作为 `homeWidgetSource`。 |
 
 在清单中用 JSON 布尔值声明 `defaultEnabled`。省略或写 `false` 时，跟随默认的 Vault 会关闭该插件。需要开箱即用且无需额外配置的功能才写 `true`，并说明理由。当前 Vault 的手动启停优先于清单，恢复插件默认后才重新随清单取值。

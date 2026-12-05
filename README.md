@@ -18,7 +18,7 @@ HUHU 是一个本地优先的 Electron 工作台，用本机目录作为 Vault�
 | 保险箱 | 保存网站和应用账号，用标签整理登录项。 | [Safe](plugins/safe/) |
 | 首页看板 | 添加插件提供的卡片，拖动或缩放卡片并保存布局。 | [首页](packages/workbench/src/home/) |
 | 能力网关 | 为 CLI 和 MCP 选择可调用的内置能力，把选定的外部 MCP 工具、资源和提示通过一个 HTTP 入口提供给客户端。 | [网关](packages/workbench/src/gateway/) · [MCP 接入](docs/mcp.md) |
-| Web 工作台 | 从能力网关的「服务端」开启 Web 分享，通过邀请链接在本机或局域网浏览器中打开当前工作台。 | [Web 入口](apps/desktop/src/web/) · [Engine](apps/engine/) |
+| Web 工作台 | 从能力网关的「服务端」开启 Web 分享，通过邀请链接在本机或局域网浏览器中打开当前工作台。 | [Web 入口](apps/web/) · [Engine](apps/engine/) |
 
 ## 下载与安装
 
@@ -59,7 +59,8 @@ pnpm dev
 
 | 命令 | 用途 |
 | --- | --- |
-| `pnpm build` | 构建工作区，检查桌面编辑器 CSS 类名冲突。 |
+| `pnpm build` | 构建 CLI、Web 和桌面应用，检查桌面编辑器 CSS 类名冲突。 |
+| `pnpm --filter @huhu/web build` | 独立构建 `apps/web/dist`。Engine 通过 `HUHU_WEB_ASSETS_DIR` 取得资源，桌面安装包将它放在 `resources/web`。 |
 | `pnpm typecheck` | 生成 vendor 类型声明，再逐包检查类型。 |
 | `pnpm lint` | 运行 JavaScript、TypeScript 和 CSS 检查及项目规则。 |
 | `pnpm format:check` | 检查仓库配置覆盖的文件格式。 |
@@ -71,7 +72,7 @@ pnpm dev
 | 目录 | 内容 |
 | --- | --- |
 | [`apps/`](apps/) | Electron 桌面端及 Web 入口、Engine 与 CLI。 |
-| [`packages/`](packages/) | 共享契约、Vault、Kernel、编辑器、UI、工作台与 Herdr 客户端。 |
+| [`packages/`](packages/) | 共享契约、Vault、Kernel、编辑器、UI、[基础工作台](packages/workbench/)与[两端共用的工作台装配](packages/workbench-app/)，以及 Herdr 客户端。 |
 | [`plugins/`](plugins/) | 知识库、任务、自动化、SSH、账本等内置模块。 |
 | [`skills/`](skills/) | 随应用分发的 Agent 技能，包含 CLI / MCP 操作指南和带可运行示例的插件开发指南。 |
 | [`native/`](native/) | Linux 原生 PTY 辅助程序。 |

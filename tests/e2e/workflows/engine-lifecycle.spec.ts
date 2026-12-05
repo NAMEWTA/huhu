@@ -17,7 +17,7 @@ const tsx = createRequire(import.meta.url).resolve("tsx/cli");
 
 function residentFixture() {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-engine-lifecycle-"));
-  const env = { ...process.env, HUHU_VAULT: vault, HUHU_ENGINE_ENTRY: entry, HUHU_WEB_ASSETS_DIR: path.join(root, "out", "web") };
+  const env = { ...process.env, HUHU_VAULT: vault, HUHU_ENGINE_ENTRY: entry, HUHU_WEB_ASSETS_DIR: path.resolve(root, "../web/dist") };
   const command = async (action: string) => {
     const { stdout } = await promisify(execFile)(process.execPath, [tsx, cli, "engine", action, "--vault", vault, "--json"], { env, timeout: 20_000 });
     return JSON.parse(stdout) as { mode?: string; state: string; port?: number; pid?: number; vaultId?: string };

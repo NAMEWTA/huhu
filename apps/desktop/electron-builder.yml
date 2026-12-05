@@ -9,12 +9,17 @@ npmRebuild: false # 没有需要针对 Electron ABI 编译的模块（@parcel/wa
 asarUnpack:
   - "**/keyring.*.node"
 files:
-  - out/**
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
+  - out/build-info.json
   - package.json
   - "!**/*.{test,spec,test-helper,test-helpers}.*"
   - "!**/{__tests__,__fixtures__,test-utils,test-results,test,tests}/**"
   - "!**/open-knowledge/**/{test,tests,fixtures}/**"
 extraResources:
+  - from: ../web/dist
+    to: web
   - from: ../../plugins/homecli/src/engine/codex-dispatch-helper.cjs
     to: codex-dispatch/helper.cjs
   - from: ../../plugins/homecli/src/engine/protected-launch-helper.cjs

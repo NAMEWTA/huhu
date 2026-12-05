@@ -39,6 +39,7 @@ test("邮箱授权只由在线 Engine 请求，并只打开预期的提供商及
   const engine = new EngineSupervisor("fixture-vault", {}, () => undefined, "fixture-engine.js");
   engine.start();
   expect(fork.mock.calls[0]?.[2].env.HUHU_KNOWLEDGE_VECTOR_RESOURCES).toBe(path.join("fixture-app", "resources"));
+  expect(fork.mock.calls[0]?.[2].env.HUHU_WEB_ASSETS_DIR).toBe(path.resolve("fixture-app", "../web/dist"));
   const authorize = (provider: string, callback: string) => {
     const u = new URL(provider);
     u.search = new URLSearchParams({ response_type: "code", redirect_uri: callback, code_challenge_method: "S256" }).toString();
@@ -103,6 +104,7 @@ test("安装资源缺失时不向 Engine 传递开发用受保护宿主", () => 
     new EngineSupervisor("fixture-vault", {}, () => undefined, "fixture-engine.js").start();
     expect(Object.keys(fork.mock.calls[0]?.[2].env).map((name) => name.toUpperCase())).not.toContain("HUHU_AGENT_PTY_HOST");
     expect(fork.mock.calls[0]?.[2].env.HUHU_KNOWLEDGE_VECTOR_RESOURCES).toBe(fixture);
+    expect(fork.mock.calls[0]?.[2].env.HUHU_WEB_ASSETS_DIR).toBe(path.join(fixture, "web"));
   } finally {
     if (previous) Object.defineProperty(process, "resourcesPath", previous);
     else Reflect.deleteProperty(process, "resourcesPath");

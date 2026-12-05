@@ -143,7 +143,7 @@ async function openGraphWorkbench() {
       vaultPath,
       desktopUserData: appData,
       create: true,
-      webAssetsDir: path.join(desktopRoot, "out", "web"),
+      webAssetsDir: path.resolve(desktopRoot, "../web/dist"),
       moduleCredentialProtection: new TestProtection(protection),
       mailOAuth: runtime,
     });

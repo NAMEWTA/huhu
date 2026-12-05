@@ -1,0 +1,35 @@
+{
+  "name": "@huhu/workbench-app",
+  "version": "0.0.3",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/workbench.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@huhu/contracts": "workspace:*",
+    "@huhu/plugin-automations": "workspace:*",
+    "@huhu/plugin-homecli": "workspace:*",
+    "@huhu/plugin-inbox": "workspace:*",
+    "@huhu/plugin-ledger": "workspace:*",
+    "@huhu/plugin-mail": "workspace:*",
+    "@huhu/plugin-notes": "workspace:*",
+    "@huhu/plugin-safe": "workspace:*",
+    "@huhu/plugin-ssh": "workspace:*",
+    "@huhu/plugin-tasks": "workspace:*",
+    "@huhu/plugin-versioning": "workspace:*",
+    "@huhu/ui": "workspace:*",
+    "@huhu/workbench": "workspace:*",
+    "lucide-react": "^1.70.0",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.0.0",
+    "react-dom": "^19.3.1"
+  }
+}

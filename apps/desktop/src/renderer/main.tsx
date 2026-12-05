@@ -1,9 +1,9 @@
 import { APPEARANCE_CHANGED, appearanceController, Button, EmptyState, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
 import { checkExitParticipants, runFlushers, LaunchPage, WindowTitleBar, type EngineEndpoint, type VaultHostState } from "@huhu/workbench";
+import { WorkbenchApp, type EngineState } from "@huhu/workbench-app";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { exitSaveMessage, isExitSaveReceipt, type PrepareExit, type ReleaseExit } from "../exit-ipc.js";
-import { WorkbenchApp, type EngineState } from "./workbench.js";
 
 // 首帧：用 localStorage 里缓存的最近一次外观（没有就是默认主题 + 跟随系统），打开 Vault 后再以 Vault 的设置为准
 appearanceController().refresh();

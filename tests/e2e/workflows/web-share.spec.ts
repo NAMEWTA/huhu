@@ -199,10 +199,11 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
     await test.step("分享服务从独立 Web 制品提供入口、深链和脚本", async () => {
       const output = await app.evaluate(({ app }) => {
         const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
-        const out = `${app.getAppPath()}/out`;
+        const path = process.getBuiltinModule("node:path") as typeof import("node:path");
+        const web = app.isPackaged ? path.join(process.resourcesPath, "web") : path.resolve(app.getAppPath(), "../web/dist");
         return {
-          web: fs.readFileSync(`${out}/web/index.html`, "utf8"),
-          desktop: fs.readFileSync(`${out}/renderer/index.html`, "utf8"),
+          web: fs.readFileSync(path.join(web, "index.html"), "utf8"),
+          desktop: fs.readFileSync(path.join(app.getAppPath(), "out", "renderer", "index.html"), "utf8"),
         };
       });
       expect(output.web).not.toBe(output.desktop);

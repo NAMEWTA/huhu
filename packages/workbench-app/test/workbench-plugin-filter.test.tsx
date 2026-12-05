@@ -4,7 +4,7 @@ import type { EngineEndpoint } from "@huhu/workbench";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
-import { WorkbenchApp } from "../src/renderer/workbench.js";
+import { WorkbenchApp } from "@huhu/workbench-app";
 
 test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确认贡献", async () => {
   const sockets: Socket[] = [];
@@ -48,7 +48,7 @@ test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确�
     }
     if (capability === "home.dashboard.get") return Promise.resolve(response({ vaultId: origin === nextVault.baseUrl ? nextVault.vaultId : endpoint.vaultId, board, writable: true, source: "stored" }));
     if (capability === "vault.info") return Promise.resolve(response({ name: "测试 Vault" }));
-    if (capability === "settings.get") return Promise.resolve(response({ appearance: { mode: "light" } }));
+    if (capability === "settings.get") return Promise.resolve(response({ appearance: origin === nextVault.baseUrl ? { mode: "dark", density: "touch" } : { mode: "light", density: "compact" } }));
     if (capability === "ssh.hosts.list") return Promise.resolve(response([]));
     return Promise.resolve(new Response(JSON.stringify({ ok: false, error: { code: "NOT_FOUND", message: capability } })));
   });
@@ -92,6 +92,7 @@ test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确�
     expect(calls).not.toContain("ssh.hosts.list");
 
     await respond(0, activeSsh);
+    expect(document.documentElement.dataset).toMatchObject({ mode: "light", density: "compact" });
     expect(rail("远程连接")).not.toBeNull();
     expect(rail("账本")).toBeNull();
     expect(widget()).not.toBeNull();
@@ -130,6 +131,7 @@ test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确�
       expect(rail("远程连接")).not.toBeNull();
       expect(rail("账本")).toBeNull();
     }
+    expect(document.documentElement.dataset).toMatchObject({ mode: "dark", density: "touch" });
   } finally {
     await act(() => root.unmount());
     container.remove();

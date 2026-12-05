@@ -357,18 +357,9 @@ importers:
       '@huhu/editor':
         specifier: workspace:*
         version: link:../../packages/editor
-      '@huhu/plugin-automations':
-        specifier: workspace:*
-        version: link:../../plugins/automations
       '@huhu/plugin-homecli':
         specifier: workspace:*
         version: link:../../plugins/homecli
-      '@huhu/plugin-inbox':
-        specifier: workspace:*
-        version: link:../../plugins/inbox
-      '@huhu/plugin-ledger':
-        specifier: workspace:*
-        version: link:../../plugins/ledger
       '@huhu/plugin-mail':
         specifier: workspace:*
         version: link:../../plugins/mail
@@ -381,12 +372,6 @@ importers:
       '@huhu/plugin-ssh':
         specifier: workspace:*
         version: link:../../plugins/ssh
-      '@huhu/plugin-tasks':
-        specifier: workspace:*
-        version: link:../../plugins/tasks
-      '@huhu/plugin-versioning':
-        specifier: workspace:*
-        version: link:../../plugins/versioning
       '@huhu/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -408,9 +393,6 @@ importers:
       koffi:
         specifier: ^3.3.8
         version: 3.3.8
-      lucide-react:
-        specifier: ^1.70.0
-        version: 1.70.0(@types/react@19.3.0)(react@19.3.1)
       nodemailer:
         specifier: 10.6.0
         version: 10.6.0
@@ -418,6 +400,9 @@ importers:
         specifier: ^1.17.0
         version: 1.17.0(patch_hash=40faf1f9cf66454e88cc3acc7e842a5f82acbace4255fd39b3171fe5997ec56e)
     devDependencies:
+      '@huhu/workbench-app':
+        specifier: workspace:*
+        version: link:../../packages/workbench-app
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
@@ -512,6 +497,34 @@ importers:
       ws:
         specifier: ^8.22.2
         version: 8.22.2
+
+  apps/web:
+    dependencies:
+      '@huhu/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@huhu/workbench':
+        specifier: workspace:*
+        version: link:../../packages/workbench
+      '@huhu/workbench-app':
+        specifier: workspace:*
+        version: link:../../packages/workbench-app
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      vite:
+        specifier: ^8.3.7
+        version: 8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
   packages/contracts:
     dependencies:
@@ -1213,6 +1226,67 @@ importers:
       jsdom:
         specifier: ^31.0.0
         version: 31.0.0(@napi-rs/canvas@1.1.1)(@noble/hashes@2.4.0)
+
+  packages/workbench-app:
+    dependencies:
+      '@huhu/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@huhu/plugin-automations':
+        specifier: workspace:*
+        version: link:../../plugins/automations
+      '@huhu/plugin-homecli':
+        specifier: workspace:*
+        version: link:../../plugins/homecli
+      '@huhu/plugin-inbox':
+        specifier: workspace:*
+        version: link:../../plugins/inbox
+      '@huhu/plugin-ledger':
+        specifier: workspace:*
+        version: link:../../plugins/ledger
+      '@huhu/plugin-mail':
+        specifier: workspace:*
+        version: link:../../plugins/mail
+      '@huhu/plugin-notes':
+        specifier: workspace:*
+        version: link:../../plugins/notes
+      '@huhu/plugin-safe':
+        specifier: workspace:*
+        version: link:../../plugins/safe
+      '@huhu/plugin-ssh':
+        specifier: workspace:*
+        version: link:../../plugins/ssh
+      '@huhu/plugin-tasks':
+        specifier: workspace:*
+        version: link:../../plugins/tasks
+      '@huhu/plugin-versioning':
+        specifier: workspace:*
+        version: link:../../plugins/versioning
+      '@huhu/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@huhu/workbench':
+        specifier: workspace:*
+        version: link:../workbench
+      lucide-react:
+        specifier: ^1.70.0
+        version: 1.70.0(@types/react@19.3.0)(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      jsdom:
+        specifier: ^31.0.0
+        version: 31.0.0(@napi-rs/canvas@1.1.1)(@noble/hashes@2.4.0)
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
 
   plugins/automations:
     dependencies:

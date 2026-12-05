@@ -10,10 +10,10 @@ import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
 import { contributions as tasksUi } from "@huhu/plugin-tasks/ui";
 import versioningManifest from "@huhu/plugin-versioning/manifest" with { type: "json" };
 import { contributions as versioningUi } from "@huhu/plugin-versioning/ui";
-import { ContributionRegistry, type SettingsPageContribution } from "@huhu/workbench";
+import { ContributionRegistry } from "@huhu/workbench";
 import { describe, expect, test } from "vitest";
 
-const plugins: { id: string; manifest: { id: string; contributes: { settingsPages: string[] } }; ui: { settingsPages?: SettingsPageContribution[] } }[] = [
+const plugins: { id: string; manifest: { id: string; contributes: { settingsPages: string[] } }; ui: Parameters<ContributionRegistry["register"]>[0] }[] = [
   { id: "homecli", manifest: homecliManifest, ui: homecliUi },
   { id: "automations", manifest: automationsManifest, ui: automationsUi },
   { id: "notes", manifest: notesManifest, ui: notesUi },

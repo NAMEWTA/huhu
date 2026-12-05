@@ -8,6 +8,7 @@ import type { workbenchViteOptions } from "../../../scripts/workbench-vite-optio
 
 const desktopRoot = resolve(import.meta.dirname, "..");
 const editorRoot = resolve(desktopRoot, "../../packages/editor");
+const webRoot = resolve(desktopRoot, "../web");
 const production: ConfigEnv = { command: "build", mode: "production" };
 
 async function expectSharedOptions(config: ReturnType<typeof workbenchViteOptions>) {
@@ -30,10 +31,14 @@ async function expectSharedOptions(config: ReturnType<typeof workbenchViteOption
 test("Vite 和 electron-vite 从仓库根加载同一套编辑器与本地资源规则", async () => {
   vi.stubEnv("LINGUI_CONFIG", undefined);
   try {
-    const web = await loadWebConfig(production, resolve(desktopRoot, "vite.config.ts"), desktopRoot);
+    const web = await loadWebConfig(production, resolve(webRoot, "vite.config.ts"), webRoot);
     if (!web) throw new Error("Web 构建配置未加载");
     await expectSharedOptions(web.config);
-    const webHtml = readFileSync(resolve(desktopRoot, web.config.root!, "index.html"), "utf8");
+    expect(web.config.root).toBe(webRoot);
+    expect(resolve(webRoot, web.config.build!.outDir!)).toBe(resolve(webRoot, "dist"));
+    const webHtml = readFileSync(resolve(webRoot, "index.html"), "utf8");
+    expect(webHtml).toContain('src="/src/main.tsx"');
+    expect(webHtml).toContain("@layer theme, tokens, base, vendor, components, shell, modules;");
     expect(webHtml).toMatch(/\bframe-src 'self'(?:;|")/);
     expect(webHtml).toMatch(/\bconnect-src 'self'(?:;|")/);
 

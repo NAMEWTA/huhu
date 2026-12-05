@@ -20,6 +20,7 @@ import {
   focusOpenedModule,
   FocusPauseOnClose,
   HealthModule,
+  host,
   HomeModule,
   CommandPalette,
   type CommandPaletteProps,
@@ -304,7 +305,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
 
   useEffect(() => {
     if (browser || !endpoint) return;
-    return window.huhuHost?.onAutomationNotification(({ vaultId, id, occurrence }) => {
+    return host()?.onAutomationNotification?.(({ vaultId, id, occurrence }) => {
       if (vaultId === endpoint.vaultId) openNotification({ id, module: "automations", occurrence }, endpoint);
     });
   }, [browser, endpoint, openNotification]);
@@ -385,7 +386,12 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
         <ReminderToasts
           onOpenTasks={() => ui.getState().openModule("tasks")}
           onOpenNotification={openNotification}
-          {...(!browser && { onDesktopNotification: (notice, vaultId) => void window.huhuHost?.showAutomationNotification(notice, vaultId).catch(() => undefined) })}
+          {...(!browser && {
+            onDesktopNotification: (notice, vaultId) =>
+              void host()
+                ?.showAutomationNotification?.(notice, vaultId)
+                .catch(() => undefined),
+          })}
         />
       ) : null}
     </>

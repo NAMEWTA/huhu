@@ -1,6 +1,6 @@
 import { expect, test, type JSHandle } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readlink, rename, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readlink, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import type { UtilityProcess } from "electron";
 import type { CapabilityResult } from "../../../packages/contracts/src/index.js";
@@ -20,9 +20,8 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
   const held = path.join(root, "index.html.held");
   const archive = path.join(resources, "app.asar");
   const relativeEntry = "out/main/engine.js";
-  const relativeIndex = "out/web/index.html";
   const entry = path.join(archive, relativeEntry);
-  const source = path.join(archive, relativeIndex);
+  const source = path.join(resources, "web");
   const env = {
     PATH: "/usr/bin:/bin",
     HOME: path.join(root, "home"),
@@ -37,12 +36,11 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
   let childExited = false;
 
   await withFixtureCleanup(async () => {
-    for (const dir of [assets, vault, env.HOME, env.XDG_RUNTIME_DIR, env.XDG_CONFIG_HOME, env.XDG_DATA_HOME, env.XDG_STATE_HOME, env.XDG_CACHE_HOME]) await mkdir(dir, { mode: 0o700 });
+    for (const dir of [vault, env.HOME, env.XDG_RUNTIME_DIR, env.XDG_CONFIG_HOME, env.XDG_DATA_HOME, env.XDG_STATE_HOME, env.XDG_CACHE_HOME]) await mkdir(dir, { mode: 0o700 });
+    await cp(source, assets, { recursive: true, force: false, errorOnExist: true });
     utility = await app.evaluateHandle(
-      ({ app: electronApp, utilityProcess }, { archive, source, index, entry, vault, env }): UtilityState => {
+      ({ app: electronApp, utilityProcess }, { archive, entry, vault, env }): UtilityState => {
         if (electronApp.getAppPath() !== archive) throw new Error("当前桌面未使用已校验的候选 ASAR");
-        const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
-        fs.writeFileSync(index, fs.readFileSync(source), { mode: 0o600, flag: "wx" });
         const child = utilityProcess.fork(entry, ["--vault", vault, "--create"], { cwd: vault, env, stdio: "ignore", serviceName: "huhu-web-assets-fixture" });
         const state: UtilityState = { child, pid: child.pid };
         child.once("spawn", () => {
@@ -65,7 +63,7 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
         });
         return state;
       },
-      { archive, source, index, entry, vault, env },
+      { archive, entry, vault, env },
     );
     const identity = () =>
       utility!.evaluate(({ pid, ready, exitCode }) => {
@@ -115,7 +113,17 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
     expect(await identity()).toEqual({ pid, port, vaultId });
     await test.info().attach("gateway-web-assets-fixture", {
       contentType: "application/json",
-      body: JSON.stringify({ archive, engineEntry: relativeEntry, indexSource: relativeIndex, assetRoot: assets, indexSha256: createHash("sha256").update(expectedIndex).digest("hex"), pid, vaultId, origin, statuses: [200, 503, 200] }),
+      body: JSON.stringify({
+        archive,
+        engineEntry: relativeEntry,
+        indexSource: path.join(source, "index.html"),
+        assetRoot: assets,
+        indexSha256: createHash("sha256").update(expectedIndex).digest("hex"),
+        pid,
+        vaultId,
+        origin,
+        statuses: [200, 503, 200],
+      }),
     });
   }, [
     [

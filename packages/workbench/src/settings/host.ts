@@ -1,3 +1,5 @@
+import type { PlanOccurrenceLink } from "../state/automation-navigation.js";
+
 export type AppMenuAction = { kind: "vault" | "palette" | "focus" } | { kind: "save" | "close-document"; document: string };
 
 export interface AppMenuHost {
@@ -23,6 +25,8 @@ export interface WindowChromeHost {
 export interface HostApi {
   appMenu?: AppMenuHost;
   windowChrome?: WindowChromeHost;
+  showAutomationNotification?(notice: { id: string; title: string; occurrence: PlanOccurrenceLink }, vaultId: string): Promise<void>;
+  onAutomationNotification?(callback: (notice: { vaultId: string; id: string; occurrence: PlanOccurrenceLink }) => void): () => void;
   appInfo(): Promise<{ name: string; version: string; commit?: string; builtAt?: string; platform: string; arch: string; electron: string; chrome: string; node: string }>;
   revealVault(): Promise<void>;
   /** 用系统应用打开 Vault 里的文件（主进程校验路径在 Vault 内并按扩展名白名单放行；其余只在文件夹中显示）。 */

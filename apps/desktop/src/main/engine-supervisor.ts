@@ -194,7 +194,7 @@ export class EngineSupervisor {
         ...(mailGoogleClientSecret && { HUHU_MAIL_GOOGLE_CLIENT_SECRET: mailGoogleClientSecret }),
         HUHU_EXAMPLES_DIR: examplesDir(),
         ...(app.isPackaged && { HUHU_BUNDLED_SKILLS_DIR: path.join(process.resourcesPath, "skills") }),
-        HUHU_WEB_ASSETS_DIR: path.join(import.meta.dirname, "../web"),
+        HUHU_WEB_ASSETS_DIR: app.isPackaged ? path.join(process.resourcesPath, "web") : path.resolve(app.getAppPath(), "../web/dist"),
         HUHU_DESKTOP_USER_DATA: app.getPath("userData"),
         HUHU_KNOWLEDGE_VECTOR_RESOURCES: app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), "resources"),
         ...((process.platform === "win32" || process.platform === "linux") && process.arch === "x64" && existsSync(protectedPty) ? { HUHU_AGENT_PTY_HOST: protectedPty } : {}),

@@ -1,9 +1,10 @@
 import { appearanceController, Button, EmptyState } from "@huhu/ui";
 import { installBrowserDraftGuard, switchBrowserDraftScope } from "@huhu/workbench";
+import { WorkbenchApp } from "@huhu/workbench-app";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { browserEndpoint, joinBrowserWorkbench, type BrowserEndpoint } from "../renderer/web-host.js";
-import { WorkbenchApp } from "../renderer/workbench.js";
+import { version } from "../package.json";
+import { browserEndpoint, joinBrowserWorkbench, type BrowserEndpoint } from "./web-host.js";
 
 appearanceController().refresh();
 
@@ -47,7 +48,12 @@ function BrowserRoot() {
     [endpoint],
   );
 
-  if (session.status === "ready") return <WorkbenchApp key={session.endpoint.generation} endpoint={session.endpoint} state="ready" browser onConnection={checkSession} />;
+  if (session.status === "ready") {
+    const { endpoint } = session;
+    const webVersion = `Web ${version}`;
+    const versions = endpoint.hostVersion ? `${webVersion} · Host ${endpoint.hostVersion}` : webVersion;
+    return <WorkbenchApp key={endpoint.generation} endpoint={endpoint} state="ready" browser version={versions} onConnection={checkSession} />;
+  }
   if (session.status === "loading") return <EmptyState title="正在连接工作台" />;
   return <EmptyState title={session.status === "expired" ? "浏览器会话不可用" : "无法连接工作台"} hint="打开桌面端提供的有效邀请链接。" action={<Button onClick={() => location.reload()}>重新连接</Button>} />;
 }

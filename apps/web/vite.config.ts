@@ -4,8 +4,8 @@ import { workbenchViteOptions } from "../../scripts/workbench-vite-options.js";
 
 export default defineConfig({
   ...workbenchViteOptions(resolve(import.meta.dirname, "../..")),
-  root: resolve(import.meta.dirname, "src/web"),
+  root: import.meta.dirname,
   // 深链使用相同 HTML，静态资源仍从分享服务的根路径加载。
   base: "/",
-  build: { outDir: resolve(import.meta.dirname, "out/web"), emptyOutDir: true },
+  build: { outDir: "dist" },
 });

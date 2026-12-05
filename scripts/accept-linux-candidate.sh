@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Run one final candidate acceptance in a fresh display and Secret Service session.
 set -euo pipefail
-mode=${1:?usage: accept-linux-candidate.sh tasks|workspace|credentials|native|web|rule|tools-web|git|web-terminal|package|ssh|gateway|close|external-agent|dashboard|homecli APPIMAGE SHA256 GIT_SHA CODEX [LINUX_PROBE]}
+mode=${1:?usage: accept-linux-candidate.sh tasks|workspace|credentials|native|web|standalone-web|rule|tools-web|git|web-terminal|package|ssh|gateway|close|external-agent|dashboard|homecli APPIMAGE SHA256 GIT_SHA CODEX [LINUX_PROBE]}
 artifact=$(realpath -e "${2:?AppImage required}")
 artifact_sha=${3:?SHA-256 required}
 candidate_commit=${4:?full Git SHA required}
 provider=$(realpath -e "${5:?pinned Codex required}")
-case "$mode" in tasks|workspace|credentials|native|web|rule|tools-web|git|web-terminal|package|ssh|gateway|close|external-agent|dashboard|homecli) ;; *) exit 64 ;; esac
+case "$mode" in tasks|workspace|credentials|native|web|standalone-web|rule|tools-web|git|web-terminal|package|ssh|gateway|close|external-agent|dashboard|homecli) ;; *) exit 64 ;; esac
 [[ $(uname -sm) == 'Linux x86_64' ]]
 [[ $(git rev-parse HEAD) == "$candidate_commit" ]]
 [[ -z $(git status --porcelain) ]]
@@ -87,6 +87,9 @@ env -i PATH="$(dirname "$node_binary"):/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-
       web)
         export HUHU_WEB_SHARE_ACCEPTANCE=1
         xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/web-share.spec.ts ;;
+      standalone-web)
+        export HUHU_STANDALONE_WEB_ACCEPTANCE=1
+        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/standalone-web.spec.ts ;;
       dashboard)
         export HUHU_DASHBOARD_APPEARANCE_ACCEPTANCE=1
         xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/dashboard-appearance-package.spec.ts ;;
