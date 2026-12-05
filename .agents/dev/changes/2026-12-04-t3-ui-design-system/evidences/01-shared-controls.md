@@ -20,3 +20,7 @@ worker 实际运行：`dialog-motion` 16、`shared-layout` 5、`control-feedback
 - `tests/e2e/workflows/t3-ui-01-controls.spec.ts`：「T3 共享控件容器断点、焦点与粗指针命中」「T3 标签关闭槽、390px 滚入与取消归焦」
 - 回归 `tests/e2e/knowledge/layout-tab-menu.spec.ts`「U01 工作台 12 个标签单行溢出、多行稳定与重开保留」
 - 四主题视觉对比、真实宿主剪贴板（与 05、06 联验）、A08 性能
+
+## 集成验收（Lead，2026-12-05）
+
+通过。上列待集成验收项在整合分支 `t3/frame` 的最终候选 `55d4e8b6` 全量运行中通过，汇总见 [evidence.md](../evidence.md)。

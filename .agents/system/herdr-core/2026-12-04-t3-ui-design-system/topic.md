@@ -21,3 +21,23 @@
 - 2026-12-04 用户指定实施者为 Codex `gpt-6.2-sol`，推理强度 `high`；Lead 负责文件与原型的最终审核。
 - 2026-12-04 task01（文档与原型）→ task02（并排对照、变化清单、homecli 三种对齐等返工）→ task03（标题焦点框）均经 Lead 复审通过；候选原型指纹 `fb681de3db8a1119dcf6f56dd84c60250bd877cc2e543481a5def9f772b14dd9`，待用户确认。`t2c1` 暂留，用于按用户反馈修订。
 - 2026-12-04 用户答复 D1–D7（D2/D5/D7 授权 Lead 决定，D4 虎虎动画暂缓）→ task04 按定案修订，task05 修正抽屉范围与当前侧控件；Lead 复审通过，候选指纹 `8654faf4da7942cb7e9cb9002a81129a46814f442af84968c0ac545563280877`，待用户确认。
+
+## 实施阶段（2026-12-05 起）
+
+用户确认文档与原型并授权按全 GPT 团队实施、合回 main、清理并发布 0.0.3。实施者 Codex `gpt-6.2-sol` `xhigh`（团队文件）。
+
+| 检出 | 分支 | worker | 票 |
+| --- | --- | --- | --- |
+| `/home/wta/projects/huhu/.agents/dev/worktree/wave-t3-ui` | `t3/ui` | `t2c2` codex-t3-ui | 01 → 03 → 06 |
+| `/home/wta/projects/huhu/.agents/dev/worktree/wave-t3-settings` | `t3/settings` | `t2c3` codex-t3-settings | 02 |
+| `/home/wta/projects/huhu/.agents/dev/worktree/wave-t3-shell` | `t3/shell` | `t2c4` codex-t3-shell | 04 → 05 |
+
+集成分支 `t3/frame` 由 Lead 按 01→02→03→04→05→06 合入。交接给 06 的事项：04→06：PluginCenterModule.tsx 来源两按钮改为现有 Segmented（className="shell-plugin-origin-tabs"），复用 origin/setOrigin、清空 query 与重置 filter，保留两个来源计数（04 已删旧按钮样式）。；04→06：首页欢迎区使用现有 BrandMark 静态图（首页 JSX 属 06）。
+
+2026-12-05 `t2c1`（文档与原型）全部任务验收后回收；`t2c3` 完成 02 后回收，检出 `wave-t3-settings` 改作集成分支 `t3/frame`（自 `23e6baf1`，已合 01、02、04；04 先于 03 合入，因 03 尚在实施且两者文件不重叠）。集成修正 worker `t2c5` codex-t3-frame 在该检出处理 Lead 复跑 E2E 的失败。
+
+2026-12-05 全量验收：`t3/frame` 上 `pnpm test`、typecheck、knip、build 通过；lint 的类名检查由 t2c5 task07 修正；全量 E2E 失败按目录分给 `t2c5`（非 knowledge）与新开 `t2c6` codex-t3-editor-fix（knowledge），两人共用集成检出、只按具体文件提交。
+
+视觉基线 `.visual/t3-ui` 在主检出 `main` 上取（修正 `tests/visual/screens.ts` 任务页入口后）。
+
+2026-12-05 收尾：最终候选 `55d4e8b6` 全量通过（E2E 唯一失败 B06 为基线既有），Lead 验收见 [evidence.md](../../../dev/changes/2026-12-04-t3-ui-design-system/evidence.md)。`t2c5`、`t2c6` 已回收，manifest 全部 `done`；`t3/frame` 以 `--no-ff` 合入 `main`，随后发布 v0.0.3 并回收检出与分支。
