@@ -10,6 +10,10 @@
 | 工作台注册 | `plugins/inbox/src/ui/index.tsx`、`apps/desktop/src/renderer/workbench.tsx` | 导出与清单一致的 `contributions` 并在工作台的 `ContributionRegistry` 注册。按目标检索已有 `modules`、`settingsPages` 或 `homeWidgets` 贡献。桌面包补上工作区依赖，并核对 `apps/desktop/electron.vite.config.ts` 的源码打包列表。 |
 | 首页卡片（如需） | `plugins/inbox/src/shared/home-widget.ts` | 用 `defineHomeWidget` 定义卡片 ID、归属、尺寸、配置和所用能力。Engine 将共享定义传给 `registerHomeCapabilities`，UI 用 `defineHomeWidgetContribution` 绑定组件，并提供解析过的清单作为 `homeWidgetSource`。 |
 
+在清单中用 JSON 布尔值声明 `defaultEnabled`。省略或写 `false` 时，跟随默认的 Vault 会关闭该插件。需要开箱即用且无需额外配置的功能才写 `true`，并说明理由。当前 Vault 的手动启停优先于清单，恢复插件默认后才重新随清单取值。
+
+`activation` 控制期望开启后的启动时机。默认 `vault-open` 会在打开 Vault 时协调启动，`on-demand` 等到获准调用插件声明的能力时才启动。CLI 或 MCP 的工具开放由能力网关单独管理。
+
 改渲染进程或共享前端前，按 Huhu 根 `AGENTS.md` 的 Web 指南核对目标环境。组件沿用 `@huhu/ui` 和工作台的 Engine 客户端。桌面专用操作走已有的 `window.huhuHost` preload 接口，共享界面通过现有宿主封装判断能力是否可用。
 
 在插件的 `test/` 下覆盖变更的业务行为，按根 `AGENTS.md` 定向运行具体测试文件。在实际入口核对清单、能力和界面能一起启用，停用后命令、视图和事件订阅均撤下。首页卡片还要核对能添加到看板，桌面与 Web 共享的行为分别从两个入口验证。

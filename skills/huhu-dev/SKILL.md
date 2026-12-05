@@ -15,7 +15,7 @@ description: 为 Huhu 工作台编写、修改和验证可从文件夹或 zip �
    cp -R .agents/skills/huhu-dev/assets/meeting-inbox ./meeting-inbox
    ```
 
-2. 在 Huhu 桌面版打开一个可写的测试 Vault。进入「插件中心 → 发现插件 → 从文件夹安装…」，选择刚复制的 `meeting-inbox` 文件夹。确认弹窗显示 `inbox.write` 对应 `inbox.capture`，点击「安装并启用」。
+2. 在 Huhu 桌面版打开一个可写的测试 Vault。在插件中心启用收件箱。进入「发现插件 → 从文件夹安装…」，选择刚复制的 `meeting-inbox` 文件夹。确认弹窗显示 `inbox.write` 对应 `inbox.capture`。示例默认关闭，勾选「安装后启用」再确认安装。
 3. 在「外部 → 会后跟进 → 扩展命令」点击「运行」。打开收件箱，应看到一条「整理本次会议的行动项」。这次桌面调用的来源是 `plugin:meeting-inbox`。也可以按 Ctrl+K（macOS 用 Cmd+K）搜索命令标题。
 
 ## 改成自己的插件

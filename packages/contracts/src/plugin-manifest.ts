@@ -33,6 +33,7 @@ export const PluginManifestSchema = z.object({
   dependsOn: z.array(PluginId).default([]),
   optionalDeps: z.array(PluginId).default([]),
   permissions: z.array(z.string()).default([]),
+  defaultEnabled: z.boolean().optional(),
   activation: z.enum(["vault-open", "on-demand"]).default("vault-open"),
   contributes: z
     .object({

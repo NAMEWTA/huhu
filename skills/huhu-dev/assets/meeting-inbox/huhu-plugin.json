@@ -4,6 +4,7 @@
   "description": "把会议行动项收集到当前 Vault 的收件箱。",
   "version": "1.0.0",
   "origin": "external",
+  "defaultEnabled": false,
   "main": "main.mjs",
   "dependsOn": ["inbox"],
   "permissions": ["inbox.write"],

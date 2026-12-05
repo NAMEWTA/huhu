@@ -2,9 +2,9 @@
 
 ## 从桌面和 CLI 验证同一个插件
 
-先用桌面在测试 Vault 安装「会后跟进」并运行默认命令。扩展进程具有本机用户的系统权限，安装时核对发布者、包内容和请求的 Huhu 权限。授权弹窗列出的权限组约束插件对 Engine 的调用。
+在可写的测试 Vault 中启用收件箱，再安装「会后跟进」。示例清单默认关闭。安装时选择「安装后启用」，或安装完成后在插件中心启用它。扩展进程具有本机用户的系统权限，安装时核对发布者、包内容和请求的 Huhu 权限。授权弹窗列出的权限组约束插件对 Engine 的调用。
 
-要验证带参数的调用，在已安装的桌面版打开「能力网关 → CLI」，选择「安装到终端」。到「能力网关 → MCP → Tools」分别开放 `extensions.meeting-inbox.capture` 和 `inbox.capture`。CLI 和 MCP 共用这组开放设置，扩展命令默认关闭。在这个测试 Vault 的根目录运行下面的命令。
+要验证带参数的调用，在已安装的桌面版打开「能力网关 → CLI」，选择「安装到终端」。到「能力网关 → MCP → Tools」分别开放 `extensions.meeting-inbox.capture` 和 `inbox.capture`。CLI 和 MCP 使用同一组工具开放设置，并分别检查调用方是否获准访问这些能力。在这个测试 Vault 的根目录运行下面的命令。
 
 ```sh
 huhu capabilities list --json
@@ -14,7 +14,7 @@ huhu operation --capability extensions.meeting-inbox.capture --intent-key meetin
 
 第一个命令能查到扩展命令和子能力的名称及输入输出。第二个命令应得到 `ok: true`、`opId` 和包含收件项 `id`、`title` 的 `data`。第三个命令应返回 `data.state` 为 `completed`。原样重复第二个命令，应该拿到同一个收件项 ID，收件箱里只有一条「发出会议纪要」。收集另一条行动项时使用新的意图键。在其他目录执行时，给每条命令加 `--vault <测试 Vault 的路径>`。
 
-通过 MCP 使用时，在能力网关的「服务端」给客户端签发令牌，到「MCP」启用服务并复制连接配置。连接当前 Vault 后，用 `tools/list` 查找 `extensions_meeting-inbox_capture`。工具名把能力名中的点替换成下划线，保留原有连字符。用 `tools/call` 传 `arguments: {"text":"发出会议纪要"}`。需要重试写入时，在同一会话沿用 `params._meta["huhu.dev/intent-key"]` 和原输入。若客户端选用转发能力 `plugins.commands.run`，还要开放该能力。转发时 Huhu 仍会检查具体命令及其每个依赖。
+通过 MCP 使用时，先在插件中心启用 MCP 插件。然后在能力网关的「服务端」给客户端签发令牌，到「MCP」启用服务并复制连接配置。连接当前 Vault 后，用 `tools/list` 查找 `extensions_meeting-inbox_capture`。工具名把能力名中的点替换成下划线，保留原有连字符。用 `tools/call` 传 `arguments: {"text":"发出会议纪要"}`。需要重试写入时，在同一会话沿用 `params._meta["huhu.dev/intent-key"]` 和原输入。若客户端选用转发能力 `plugins.commands.run`，还要开放该能力。转发时 Huhu 仍会检查具体命令及其每个依赖。
 
 ## 打包和更新
 
@@ -24,7 +24,7 @@ huhu operation --capability extensions.meeting-inbox.capture --intent-key meetin
 zip ../meeting-inbox.zip huhu-plugin.json main.mjs
 ```
 
-在新测试 Vault 的「发现插件 → 从 zip 安装…」选择这个文件，核对相同的授权和运行结果。清单可以位于 zip 根，也可以位于唯一的顶层目录。包内最多 300 个文件，zip 条目数也以 300 为限，zip 本身和解包后的总大小各不超过 8 MiB。使用包内相对路径和普通文件，有依赖时随包交付运行所需的代码。加载器会拒绝含符号链接的源目录。
+在新测试 Vault 的「发现插件 → 从 zip 安装…」选择这个文件。按前述步骤启用收件箱和「会后跟进」，核对授权和运行结果。清单可以位于 zip 根，也可以位于唯一的顶层目录。包内最多 300 个文件，zip 条目数也以 300 为限，zip 本身和解包后的总大小各不超过 8 MiB。使用包内相对路径和普通文件，有依赖时随包交付运行所需的代码。加载器会拒绝含符号链接的源目录。
 
 安装会把包复制进当前 Vault。修改开发目录里的代码后，先在测试 Vault 卸载同 ID 的扩展，再重新选择修改后的目录安装。分发新版时更新 `version`。默认卸载会保留 `api.dataDir` 中的配置和数据，单独勾选「同时擦除扩展数据」才会清除它们。Huhu 根据版本和内容摘要记录本机信任，从别处同步过来的包需要在本机核对并启用。
 

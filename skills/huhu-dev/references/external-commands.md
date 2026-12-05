@@ -4,11 +4,15 @@
 
 在包根放 `huhu-plugin.json`，包含 `id`、`title`、`description`、`version` 和 `origin: "external"`。版本号可用 `1.0.0`。入口 `main` 默认是 `main.mjs`，也可指定包内的相对 `.mjs` 或 `.js` 文件。用 TypeScript 开发时，把编译后的 JavaScript 和运行时所需文件装进包里。`publisher` 和字符串数组 `tags` 可选。
 
+`defaultEnabled` 可省略或填写 JSON 布尔值。「会后跟进」显式填写 `false`，省略也会默认关闭。希望插件在跟随默认的 Vault 中启用时，填写 `true`。用户可以在当前 Vault 手动覆盖该默认值，外部扩展仍需本机信任和所请求的权限。
+
+`activation` 默认是 `"vault-open"`。插件期望开启且满足启动条件后，`"on-demand"` 会等到收到获准的能力调用才加载入口。开放给 CLI 或 MCP 的工具在能力网关另行配置。
+
 在「会后跟进」示例中，三个名字各回答一个开发问题。
 
 | 清单位置 | 示例 | 作用 |
 | --- | --- | --- |
-| 插件的 `dependsOn` | `["inbox"]` | 启用这个插件时，Huhu 会先启用哪些插件？填插件 ID。没有硬依赖时可省略。 |
+| 插件的 `dependsOn` | `["inbox"]` | 填写必须先运行的插件 ID。需要连带开启依赖时由用户确认。没有硬依赖时可省略。 |
 | 插件的 `permissions` | `["inbox.write"]` | 安装时用户需要授予哪些权限组？纯计算命令可填空数组。 |
 | 命令的 `dependencies` | `["inbox.capture"]` | 这个处理函数会调用哪些具体能力？逐项列全，纯计算命令填空数组。 |
 
