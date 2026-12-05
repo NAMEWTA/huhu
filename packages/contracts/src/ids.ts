@@ -1,14 +1,19 @@
-import { randomInt } from "node:crypto";
-
 export const ID_PREFIXES = ["note", "task", "run", "rule", "arun", "cap", "cmt", "space", "host", "item", "src", "evd", "clm", "frag", "scope", "mem", "wiki"] as const;
 export type IdPrefix = (typeof ID_PREFIXES)[number];
 
 const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
+const UNBIASED_LIMIT = 256 - (256 % ALPHABET.length);
 
 function randomSuffix(len: number): string {
-  let s = "";
-  for (let i = 0; i < len; i++) s += ALPHABET[randomInt(ALPHABET.length)];
-  return s;
+  let suffix = "";
+  const bytes = new Uint8Array(len);
+  while (suffix.length < len) {
+    for (const byte of crypto.getRandomValues(bytes.subarray(0, len - suffix.length))) {
+      // Discard the incomplete group so each base-36 character is equally likely.
+      if (byte < UNBIASED_LIMIT) suffix += ALPHABET[byte % ALPHABET.length];
+    }
+  }
+  return suffix;
 }
 
 /** 生成 `<前缀>-<base36 时间戳><4 位随机>`。 */

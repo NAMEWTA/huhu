@@ -13,6 +13,11 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
   writeFileSync(path.join(root, "index.html"), index);
   writeFileSync(path.join(root, "assets/main.js"), "export const loaded = true;");
   writeFileSync(path.join(root, "assets/main.css"), "body { margin: 0; }");
+  for (const language of ["en", "zh"]) {
+    const directory = path.join(root, "api", "local-emoji", language);
+    mkdirSync(directory, { recursive: true });
+    for (const dataset of ["data", "messages"]) writeFileSync(path.join(directory, `${dataset}.json`), JSON.stringify({ language, dataset }));
+  }
   const web = new WebListener(webAssets(root));
 
   try {
@@ -36,7 +41,15 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
     expect(css.headers.get("content-type")).toMatch(/^text\/css\b/);
     expect(await css.text()).toBe("");
 
-    for (const route of ["/assets/missing.js", "/assets/missing.css", "/api/v1/bootstrap", "/mcp", "/ws/events"]) {
+    for (const language of ["en", "zh"]) {
+      for (const dataset of ["data", "messages"]) {
+        const response = await fetch(`${base}/api/local-emoji/${language}/${dataset}.json`);
+        expect(response.status).toBe(200);
+        expect(response.headers.get("content-type")).toMatch(/application\/json/);
+        expect(await response.json()).toEqual({ language, dataset });
+      }
+    }
+    for (const route of ["/assets/missing.js", "/assets/missing.css", "/api/local-emoji/zh/missing.json", "/api/v1/bootstrap", "/mcp", "/ws/events"]) {
       expect((await fetch(base + route)).status).toBe(404);
     }
     rmSync(path.join(root, "index.html"));

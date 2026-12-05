@@ -17,7 +17,7 @@ export function webAssetRoutes(root: string) {
 
   const asset = serveStatic({ root });
   const missingAsset = (c: Parameters<typeof asset>[0]) => c.text("Web 资源不存在", 404);
-  for (const directory of ["assets", "cmaps", "standard_fonts", "wasm"]) {
+  for (const directory of ["assets", "cmaps", "standard_fonts", "wasm", "api/local-emoji"]) {
     app.on(["GET", "HEAD"], `/${directory}/*`, asset, missingAsset);
   }
 
