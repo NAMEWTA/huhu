@@ -13,7 +13,7 @@ type RouteKind = "session" | "capabilities" | "mailAttachment" | "transfer" | "m
 type PublicRouteHandler = (req: IncomingMessage, res: ServerResponse, ingress: PublicIngressMatch) => void;
 
 export interface PublicHostHttpOptions {
-  assetRoot: string;
+  assetRoot?: string;
   hostStatus(): PublicHostStatus;
   enginePhase(): EnginePhase;
   /** Select the handler that belongs to the active public listener. */
@@ -67,7 +67,7 @@ export function createPublicMcpHttpHandler(sessions: McpSessions, tokens: Pick<T
 
 /** The public Node listener routes protocols before serving files or the workbench shell. */
 export function createPublicHostHttpHandler(options: PublicHostHttpOptions): RequestListener {
-  const assets = webAssets(options.assetRoot);
+  const assets = options.assetRoot && webAssets(options.assetRoot);
   return (req, res) => {
     const pathname = req.url?.split("?", 1)[0];
     if (!pathname?.startsWith("/") || pathname.startsWith("//")) return send(res, 404, "路径不存在");
@@ -117,6 +117,7 @@ export function createPublicHostHttpHandler(options: PublicHostHttpOptions): Req
     if (isApi && !emoji) return send(res, 404, "路径不存在", true);
     if (pathname.startsWith(`${MCP_HTTP_PATH}/`)) return send(res, 404, "路径不存在", true);
     if (pathname.startsWith("/mail/oauth/callback/")) return send(res, 404, "路径不存在");
-    return assets(req, res);
+    if (assets) return assets(req, res);
+    return send(res, 503, "Web 工作台构建资源不可用");
   };
 }

@@ -29,6 +29,7 @@ export { ModuleCredentials, type CredentialAction, type CredentialOwner, type Cr
 export { CredentialError, LocalProtectionError, type CredentialErrorCode, type LocalCredentialProtection } from "./credentials/protection.js";
 export { WebShareService } from "./server/web-share.js";
 export { PublicHostConfigService, type PublicHostOptions, type PublicHostStartMode, type PublicHostStatus } from "./server/public-host-config.js";
+export { registerPublicHostCapabilities } from "./capabilities/public-host.js";
 export { createPublicHostHttpHandler, createPublicMcpHttpHandler, type PublicHostHttpOptions } from "./server/public-host-http.js";
 export { PublicHtmlPreviews, type PublicHtmlPreviewOptions } from "./server/public-preview-http.js";
 export { checkPublicIngress, type PublicIngressMatch } from "./server/public-ingress.js";
