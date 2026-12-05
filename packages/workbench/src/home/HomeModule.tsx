@@ -37,7 +37,7 @@ function HomeVisit(props: HomeProps) {
 }
 
 const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSession }: HomeProps & { onEditingSession(): void }) {
-  const { homeWidgets: contributed, modules } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
+  const { homeWidgets: contributed, modules, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const dashboard = useDashboard(ui, onEditingSession);
   const available = useDiscoveredCapabilities();
   const vault = useCapability<{ name: string }>("vault.info");
@@ -62,15 +62,15 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
   const allowed = (type: string) => {
     const definition = definitions.get(type);
     if (!definition) return false;
-    if (definition.owner !== "kernel" && pluginStates.get(definition.owner) !== "active") return false;
+    if (definition.owner !== "kernel" && !widgets.has(type)) return false;
     return definition.capabilities.every(({ name, required }) => !required || (available.isSuccess && capabilities.has(name)));
   };
   const unavailableReason = (type: string) => {
-    const state = pluginStates.get(type.split(":")[1] ?? "");
+    const owner = type.split(":")[1];
+    if (owner && owner !== "kernel" && pluginsPending) return plugins.isError && !plugins.data ? "暂时无法读取插件状态" : "正在读取卡片目录…";
+    const state = owner ? pluginStates.get(owner) : undefined;
     if (state === "disabled") return "卡片所需的插件已停用";
     if (state === "failed") return "卡片所需的插件启动失败";
-    if (plugins.isPending) return "正在读取卡片目录…";
-    if (plugins.isError) return "暂时无法读取插件状态";
     if (!definitions.has(type)) return "缺少此卡片的定义";
     if (available.isPending) return "正在检查卡片权限…";
     if (available.isError) return "暂时无法读取可用能力";
@@ -147,7 +147,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
             state={dashboard}
             onEditingSession={onEditingSession}
             definitions={definitions}
-            definitionsReady={available.isSuccess && plugins.isSuccess}
+            definitionsReady={available.isSuccess && !pluginsPending}
             allowed={allowed}
             unavailableReason={unavailableReason}
             sourceName={(owner) => (owner === "kernel" ? "工作台" : (pluginTitles.get(owner) ?? owner))}

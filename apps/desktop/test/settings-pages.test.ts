@@ -38,11 +38,15 @@ describe("设置页：清单与 UI 注册对齐（SF-06）", () => {
     r.register(safeUi);
     r.register(versioningUi);
     r.register({ settingsPages: [{ id: "appearance", plugin: "kernel", title: "外观", icon: null, order: 10, component: () => null }] });
+    expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance"]);
+    r.setEnabledPlugins(["safe", "versioning"]);
     expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance", "safe", "versioning"]);
     r.setEnabledPlugins(["versioning"]);
     expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance", "versioning"]);
     r.setEnabledPlugins(null);
+    expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance"]);
     r.removePlugin("safe");
-    expect(r.getSnapshot().settingsPages.map((p) => p.id)).not.toContain("safe");
+    r.setEnabledPlugins(["safe", "versioning"]);
+    expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance", "versioning"]);
   });
 });

@@ -40,23 +40,37 @@ import {
   SettingsModule,
   systemSettingsPages,
   TaskAutomationViewsContext,
+  queryKey,
   useCapability,
   useEngine,
+  useQueryClient,
   WorkbenchTourDialog,
   createUiStore,
   type EngineEndpoint,
 } from "@huhu/workbench";
 import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Plug, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
 const taskAutomationViews = { InboxScheduleDialog, PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
 
 /** 按插件启用状态过滤 rail / 标签 / 命令（启停无需刷新页面）。 */
-function PluginFilter({ registry }: { registry: ContributionRegistry }) {
-  const plugins = useCapability<{ id: string; state: string }[]>("plugins.list", {});
-  useEffect(() => {
-    if (plugins.data) registry.setEnabledPlugins(plugins.data.filter((p) => p.state === "active").map((p) => p.id));
+function PluginFilter({ registry, resetList }: { registry: ContributionRegistry; resetList: RefObject<(() => void) | null> }) {
+  const { vaultId } = useEngine();
+  const qc = useQueryClient();
+  const plugins = useCapability<{ id: string; state: string }[]>("plugins.list");
+  useLayoutEffect(() => {
+    resetList.current = () => {
+      registry.setEnabledPlugins(null);
+      // Cancel a pre-disconnect request so its response cannot republish the previous list.
+      void qc.resetQueries({ queryKey: queryKey(vaultId, "plugins.list"), exact: true });
+    };
+    return () => {
+      resetList.current = null;
+    };
+  }, [qc, registry, resetList, vaultId]);
+  useLayoutEffect(() => {
+    registry.setEnabledPlugins(plugins.data?.filter((p) => p.state === "active").map((p) => p.id) ?? null);
   }, [plugins.data, registry]);
   return null;
 }
@@ -133,9 +147,18 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
   const [vaultName, setVaultName] = useState("HUHU");
   const currentEndpoint = useRef(endpoint);
   const notificationRequest = useRef(0);
+  const resetPluginList = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     currentEndpoint.current = endpoint;
   }, [endpoint]);
+  const handleConnection = useCallback<NonNullable<AppProps["onConnection"]>>(
+    (status) => {
+      if (currentEndpoint.current !== endpoint) return;
+      if (status === "reconnecting") resetPluginList.current?.();
+      onConnection?.(status);
+    },
+    [endpoint, onConnection],
+  );
   const ui = useMemo(() => {
     const active = (browser && parseWebLocation(location.pathname)?.module) || "home";
     return createUiStore({ activeModule: active, openTabs: active === "home" ? ["home"] : ["home", active] });
@@ -159,6 +182,8 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
     },
     [ui],
   );
+  const client = useMemo(() => (endpoint ? new EngineClient(endpoint) : null), [endpoint]);
+  // A new endpoint has a fresh registry and query cache. The navigation store stays with the shell.
   const registry = useMemo(() => {
     const r = new ContributionRegistry();
     r.register(notesUi);
@@ -269,8 +294,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
       ],
     });
     return r;
-  }, [openNotification, ui]);
-  const client = useMemo(() => (endpoint ? new EngineClient(endpoint) : null), [endpoint]);
+  }, [client, openNotification, ui]);
 
   useEffect(() => {
     if (endpoint && readAutomationOccurrenceLink(endpoint.vaultId) && ui.getState().activeModule !== "automations") {
@@ -354,7 +378,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
       {endpoint?.token ? <DocumentSessionConnection /> : null}
       {endpoint?.token && !browser ? <SshStartup /> : null}
       {shell}
-      {endpoint ? <PluginFilter registry={registry} /> : null}
+      {endpoint ? <PluginFilter registry={registry} resetList={resetPluginList} /> : null}
       {endpoint ? <QuickCapture /> : null}
       {endpoint ? <FocusPauseOnClose /> : null}
       {endpoint ? (
@@ -366,8 +390,8 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
       ) : null}
     </>
   );
-  return endpoint ? (
-    <EngineProvider endpoint={endpoint} {...(onConnection ? { onConnection } : {})}>
+  return client ? (
+    <EngineProvider key={client.connectionGeneration} endpoint={client.endpoint} onConnection={handleConnection}>
       <TaskAutomationViewsContext.Provider value={taskAutomationViews}>{withFilter}</TaskAutomationViewsContext.Provider>
     </EngineProvider>
   ) : (

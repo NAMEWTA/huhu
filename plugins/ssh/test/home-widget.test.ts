@@ -138,6 +138,7 @@ describe("SSH 首页小组件贡献", () => {
     expect(registry.getSnapshot().modules).toEqual([]);
     registry.removePlugin("ssh");
     const unregisterLatest = registry.register(contributions);
+    registry.setEnabledPlugins(["ssh"]);
     unregister();
     expect(registry.getSnapshot().homeWidgets).toHaveLength(1);
     unregisterLatest();

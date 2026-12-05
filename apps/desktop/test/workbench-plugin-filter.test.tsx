@@ -1,0 +1,134 @@
+// @vitest-environment jsdom
+import { defaultDashboardBoard } from "@huhu/contracts";
+import type { EngineEndpoint } from "@huhu/workbench";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, test, vi } from "vitest";
+import { WorkbenchApp } from "../src/renderer/workbench.js";
+
+test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确认贡献", async () => {
+  const sockets: Socket[] = [];
+  class Socket {
+    onopen?: () => void;
+    onclose?: () => void;
+    onmessage?: (message: { data: string }) => void;
+    constructor() {
+      sockets.push(this);
+    }
+    close() {
+      this.onclose?.();
+    }
+  }
+
+  const endpoint: EngineEndpoint = { baseUrl: "http://localhost:4000", vaultId: "vault-a" };
+  const nextVault: EngineEndpoint = { baseUrl: "http://localhost:4002", vaultId: "vault-b" };
+  const board = defaultDashboardBoard();
+  board.instances.push({ instanceId: "pinned-ssh", widgetType: "widget:ssh:hosts", config: {}, hidden: false });
+  board.layout.push({ instanceId: "pinned-ssh", x: 3, y: 4, w: 3, h: 3 });
+  const response = (data: unknown) => new Response(JSON.stringify({ ok: true, data }));
+  const pluginRequests: { baseUrl: string; signal: AbortSignal | null | undefined; respond(data: unknown): void }[] = [];
+  const calls: string[] = [];
+  const activeSsh = [{ id: "ssh", state: "active", title: "远程连接" }, { id: "ledger", state: "disabled", title: "账本" }];
+  const activeLedger = [{ id: "ssh", state: "disabled", title: "远程连接" }, { id: "ledger", state: "active", title: "账本" }];
+  vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
+    const { origin, pathname } = new URL(url);
+    if (pathname === "/api/v1/capabilities") return Promise.resolve(new Response(JSON.stringify([{ name: "ssh.hosts.list" }])));
+    const { capability } = JSON.parse(String(options?.body)) as { capability: string };
+    calls.push(capability);
+    if (capability === "plugins.list") {
+      return new Promise<Response>((resolve) => {
+        pluginRequests.push({ baseUrl: origin, signal: options?.signal, respond: (data) => resolve(response(data)) });
+      });
+    }
+    if (capability === "home.dashboard.get") return Promise.resolve(response({ vaultId: origin === nextVault.baseUrl ? nextVault.vaultId : endpoint.vaultId, board, writable: true, source: "stored" }));
+    if (capability === "vault.info") return Promise.resolve(response({ name: "测试 Vault" }));
+    if (capability === "settings.get") return Promise.resolve(response({ appearance: { mode: "light" } }));
+    if (capability === "ssh.hosts.list") return Promise.resolve(response([]));
+    return Promise.resolve(new Response(JSON.stringify({ ok: false, error: { code: "NOT_FOUND", message: capability } })));
+  });
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("WebSocket", Socket);
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(prefers-reduced-motion: reduce)" }));
+  vi.useFakeTimers();
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const advance = (ms = 20) => vi.advanceTimersByTimeAsync(ms);
+  const show = (target: EngineEndpoint) =>
+    act(async () => {
+      root.render(<WorkbenchApp endpoint={target} state="ready" browser />);
+    });
+  const rail = (label: string) => container.querySelector(`.shell-rail-item[aria-label="${label}"]`);
+  const widget = () => container.querySelector('[data-testid="card-ssh-hosts"]');
+  const pinnedCard = () => container.querySelector('[data-instance-id="pinned-ssh"]');
+  const expectPending = () => {
+    expect(rail("插件中心")).not.toBeNull();
+    expect(rail("远程连接")).toBeNull();
+    expect(rail("账本")).toBeNull();
+    expect(widget()).toBeNull();
+    expect(pinnedCard()?.textContent).toContain("正在读取卡片目录…");
+  };
+  const respond = (index: number, data: unknown) =>
+    act(async () => {
+      pluginRequests[index]!.respond(data);
+      await advance();
+    });
+
+  try {
+    await show(endpoint);
+    await act(async () => {
+      sockets[0]!.onopen?.();
+      await advance();
+    });
+    expect(pluginRequests).toHaveLength(1);
+    expectPending();
+    expect(calls).not.toContain("ssh.hosts.list");
+
+    await respond(0, activeSsh);
+    expect(rail("远程连接")).not.toBeNull();
+    expect(rail("账本")).toBeNull();
+    expect(widget()).not.toBeNull();
+    expect(calls).toContain("ssh.hosts.list");
+
+    await act(async () => {
+      sockets[0]!.onmessage?.({ data: JSON.stringify({ type: "plugin.stateChanged", vaultId: endpoint.vaultId, seq: 1, payload: { id: "ssh", state: "disabled" } }) });
+      await advance();
+    });
+    expect(pluginRequests).toHaveLength(2);
+    expect(rail("远程连接")).not.toBeNull();
+    expect(widget()).not.toBeNull();
+
+    await act(async () => {
+      sockets[0]!.close();
+      await advance(500);
+      sockets[1]!.onopen?.();
+      await advance();
+    });
+    expect(pluginRequests[1]?.signal?.aborted).toBe(true);
+    expectPending();
+    await respond(1, activeSsh);
+    expectPending();
+    await respond(2, activeLedger);
+    expect(rail("账本")).not.toBeNull();
+    expect(rail("远程连接")).toBeNull();
+    expect(pinnedCard()?.textContent).toContain("卡片所需的插件已停用");
+
+    for (const next of [{ ...endpoint, baseUrl: "http://localhost:4001" }, nextVault]) {
+      const index = pluginRequests.length;
+      await show(next);
+      await act(() => advance());
+      expect(pluginRequests[index]?.baseUrl).toBe(next.baseUrl);
+      expectPending();
+      await respond(index, activeSsh);
+      expect(rail("远程连接")).not.toBeNull();
+      expect(rail("账本")).toBeNull();
+    }
+  } finally {
+    await act(() => root.unmount());
+    container.remove();
+    width.mockRestore();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

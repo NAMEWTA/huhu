@@ -162,6 +162,7 @@ describe("ContributionRegistry", () => {
     let notified = 0;
     r.subscribe(() => notified++);
     const off = r.register({ modules: [mod("b", "p2", 2), mod("a", "p1", 1)] });
+    r.setEnabledPlugins(["p1", "p2"]);
     const snap = r.getSnapshot();
     expect(snap.modules.map((m) => m.id)).toEqual(["a", "b"]);
     expect(r.getSnapshot()).toBe(snap);
@@ -169,6 +170,31 @@ describe("ContributionRegistry", () => {
     expect(r.getSnapshot().modules.map((m) => m.id)).toEqual(["b"]);
     off();
     expect(r.getSnapshot().modules).toEqual([]);
-    expect(notified).toBe(3);
+    expect(notified).toBe(4);
+  });
+
+  test("等待插件列表时只公开 kernel 的模块、命令与可执行卡片", () => {
+    const r = new ContributionRegistry();
+    for (const plugin of ["kernel", "p1"]) {
+      r.register({
+        modules: [mod(plugin, plugin, 1)],
+        commands: [{ id: plugin, plugin, title: plugin, run: () => undefined }],
+        homeWidgets: [{ id: "sample", plugin, title: plugin, order: 1, component: () => null }],
+      });
+    }
+    const expectContributors = (pluginsPending: boolean, plugins: string[]) => {
+      const snapshot = r.getSnapshot();
+      expect(snapshot.pluginsPending).toBe(pluginsPending);
+      expect(snapshot.modules.map(({ plugin }) => plugin)).toEqual(plugins);
+      expect(snapshot.commands.map(({ plugin }) => plugin)).toEqual(plugins);
+      expect(snapshot.homeWidgets.map(({ plugin }) => plugin)).toEqual(plugins);
+    };
+    expectContributors(true, ["kernel"]);
+    r.setEnabledPlugins(["p1"]);
+    expectContributors(false, ["kernel", "p1"]);
+    r.setEnabledPlugins(null);
+    expectContributors(true, ["kernel"]);
+    r.setEnabledPlugins([]);
+    expectContributors(false, ["kernel"]);
   });
 });
