@@ -1,0 +1,71 @@
+import { z } from "zod";
+import { CapabilityDiscoveryEntrySchema, isBlockedHttpPort } from "./capability.js";
+
+export const AccessKeyPurposeSchema = z.enum(["web", "tool"]);
+export type AccessKeyPurpose = z.infer<typeof AccessKeyPurposeSchema>;
+
+export const AccessKeyMetadataSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().min(1).max(60),
+  createdAt: z.iso.datetime(),
+  purpose: AccessKeyPurposeSchema,
+});
+export type AccessKeyMetadata = z.infer<typeof AccessKeyMetadataSchema>;
+
+export const AccessKeyCreateInputSchema = AccessKeyMetadataSchema.pick({ name: true, purpose: true });
+export type AccessKeyCreateInput = z.infer<typeof AccessKeyCreateInputSchema>;
+
+/** 创建时一次返回明文。列表使用 AccessKeyMetadataSchema。 */
+export const AccessKeyCreateResultSchema = AccessKeyMetadataSchema.pick({ id: true, purpose: true }).extend({ token: z.string().min(1) });
+export type AccessKeyCreateResult = z.infer<typeof AccessKeyCreateResultSchema>;
+
+// 先限制为原始根地址，避免 URL 解析将点路径、反斜杠等归一化成合法输入。
+const PublicOriginSchema = z.string().trim().regex(/^https?:\/\/[^/?#\\\s@]+\/?$/i, "公开 Origin 只能包含 HTTP(S) 协议、主机和可选端口").pipe(z.url());
+
+export const PublicHostConfigSchema = z.strictObject({
+  enabled: z.boolean(),
+  bind: z.union([z.ipv4(), z.ipv6()]),
+  // 端口 0 由系统分配。实际端口仍由监听器检查。
+  port: z
+    .int()
+    .min(0)
+    .max(65_535)
+    .refine((port) => !isBlockedHttpPort(port), "此端口被浏览器禁止用于 HTTP"),
+  /** 比较请求来源时，使用 URL.origin 的标准序列化。 */
+  publicOrigin: PublicOriginSchema.optional(),
+});
+export type PublicHostConfig = z.infer<typeof PublicHostConfigSchema>;
+
+/** 已认证浏览器的引导数据。会话凭据只通过 HttpOnly cookie 传输。 */
+export const WebBootstrapSchema = z.strictObject({
+  vaultId: z.string().min(1),
+  vaultInstance: z.string().min(1),
+  sessionId: z.string().min(1),
+  generation: z.string().min(1),
+  hostVersion: z.string().min(1),
+  webVersion: z.string().min(1),
+  capabilities: z.array(z.strictObject({ name: CapabilityDiscoveryEntrySchema.shape.name.min(1) })),
+  /** SHA-256(["huhu-draft", vaultInstance, webKeyId] 的 JSON) 的无填充 base64url。 */
+  draftScopeId: z.base64url().length(43),
+});
+export type WebBootstrap = z.infer<typeof WebBootstrapSchema>;
+
+/** 浏览器导航与服务端应用壳回退共用的模块登记。 */
+export const WEB_MODULE_ROUTES = [
+  { module: "home", segment: "home" },
+  { module: "notes", segment: "notes" },
+  { module: "tasks", segment: "tasks" },
+  { module: "inbox", segment: "inbox" },
+  { module: "ledger", segment: "ledger" },
+  { module: "mail", segment: "mail" },
+  { module: "safe", segment: "safe" },
+  { module: "homecli", segment: "homecli" },
+  { module: "ssh", segment: "ssh" },
+  { module: "automations", segment: "automations" },
+  { module: "versioning", segment: "versioning" },
+  { module: "gateway", segment: "gateway" },
+  { module: "health", segment: "health" },
+  { module: "plugins", segment: "plugins" },
+  { module: "settings", segment: "settings" },
+] as const;
+export type WebModule = (typeof WEB_MODULE_ROUTES)[number]["module"];

@@ -7,6 +7,11 @@ export type WorkbenchCaller = "desktop" | `web:${string}`;
 /** 调用者身份由已认证的宿主或连接确定。 */
 export type Caller = (typeof CALLER_KINDS)[number] | `plugin:${string}` | WorkbenchCaller;
 
+/** 持久归属的主体部分。Web 的 subject 由认证传输提供，为 Web Key ID。 */
+export function stablePrincipal(caller: Caller, subject: string): readonly [kind: string, subject: string] {
+  return [caller.startsWith("web:") ? "web" : caller, subject];
+}
+
 /** Supplied by the authenticated Engine transport. Never decoded from capability input. */
 export interface McpSessionIdentity {
   readonly caller: "http";
