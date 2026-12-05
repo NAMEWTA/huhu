@@ -1,0 +1,1 @@
+Lead 在独立检出以实际包 tsconfig 查到 plugins/ssh/test/browser-transfer.test.ts:98 的 TS2352。请在已独占的 SSH 路径把事件的真实 payload 用既有 schema 或实际字段守卫校验，消除断言。修好后告诉我重跑包类型检查。定向测试仍一次一文件。原日志在 temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-preview-corrected-plugin-ssh-types.log。
