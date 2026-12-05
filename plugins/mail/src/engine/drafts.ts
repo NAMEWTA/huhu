@@ -13,7 +13,7 @@ import { MAIL_OUTBOX_SERVICE, MailOutbox, outboxReceipt, outboxRetryInput, outbo
 import { isOutboxRecordPath, OutboxStorage } from "./outbox-storage.js";
 import { forwardSource, sourceDigest } from "./prepare-forward.js";
 import type { MailSmtpTransport } from "./smtp.js";
-import { MAIL_WEB_ATTACHMENTS_SERVICE, registerWebAttachmentUploads } from "./web-attachments.js";
+import { MAIL_WEB_ATTACHMENTS_SERVICE, registerWebAttachmentUploads, type MailWebPrincipalLookup } from "./web-attachments.js";
 
 import { mailUnknown, type MailIntents } from "./tool-intents.js";
 
@@ -528,13 +528,15 @@ export const draftDescriptors = {
   }),
 };
 
-export function registerDrafts(api: HuhuApi, accounts: MailAccounts | undefined, lifetime: AbortSignal, transport: MailSmtpTransport | undefined, removals: AccountRemovals, once: MailIntents) {
+export function registerDrafts(api: HuhuApi, accounts: MailAccounts | undefined, lifetime: AbortSignal, transport: MailSmtpTransport | undefined, removals: AccountRemovals, once: MailIntents, webPrincipal?: MailWebPrincipalLookup) {
   const drafts = new MailDrafts(api.vault.files, accounts, lifetime, removals);
   const outbox = new MailOutbox(api.vault.files, drafts, accounts, transport, lifetime);
-  api.provide(
-    MAIL_WEB_ATTACHMENTS_SERVICE,
-    registerWebAttachmentUploads(api, drafts, lifetime, (digest) => drafts.sweepUnreferenced(() => outbox.attachmentDigests(), undefined, new Set([digest]))),
-  );
+  if (webPrincipal) {
+    api.provide(
+      MAIL_WEB_ATTACHMENTS_SERVICE,
+      registerWebAttachmentUploads(api, drafts, lifetime, webPrincipal, (digest) => drafts.sweepUnreferenced(() => outbox.attachmentDigests(), undefined, new Set([digest]))),
+    );
+  }
   api.provide(MAIL_DRAFT_ATTACHMENTS_SERVICE, {
     addAttachment: drafts.addAttachment.bind(drafts),
     removeAttachment: drafts.removeAttachment.bind(drafts),

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { errors, HuhuError } from "@huhu/contracts";
-import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
+import { bindCapability, defineCapabilityDescriptor, type CapabilityContext, type HuhuApi, type WebSessionPrincipal } from "@huhu/kernel";
 import { z } from "zod";
 import { attachmentName, attachmentSize } from "./draft-attachments.js";
 import { uuid } from "./draft-content.js";
@@ -10,7 +10,8 @@ const transfer = { plugin: "mail", exposable: false, defaultExposed: false, risk
 const handleInput = z.strictObject({ handle: uuid });
 const uploadInput = z.strictObject({ draftId: uuid, expectedRevision: uuid, name: attachmentName, size: attachmentSize });
 type Upload = z.infer<typeof uploadInput>;
-type Slot = { input: Upload; caller: string; controller: AbortController; timer: NodeJS.Timeout; claimed: boolean };
+export type MailWebPrincipalLookup = (caller: string, subject: string) => WebSessionPrincipal | null;
+type Slot = { input: Upload; session: WebSessionPrincipal; onSessionEnd: () => void; controller: AbortController; timer: NodeJS.Timeout; claimed: boolean };
 export const MAIL_WEB_ATTACHMENTS_SERVICE = "mail.webAttachments";
 export const webAttachmentDescriptors = {
   begin: defineCapabilityDescriptor({
@@ -31,9 +32,16 @@ export const webAttachmentDescriptors = {
   }),
 };
 
-export function registerWebAttachmentUploads(api: HuhuApi, drafts: MailDrafts, lifetime: AbortSignal, sweep: (digest: string) => Promise<unknown>) {
+export function registerWebAttachmentUploads(api: HuhuApi, drafts: MailDrafts, lifetime: AbortSignal, webPrincipal: MailWebPrincipalLookup, sweep: (digest: string) => Promise<unknown>) {
   const slots = new Map<string, Slot>();
+  function requireSession({ caller, subject, delegatedBy }: CapabilityContext, capability: string) {
+    if (!caller.startsWith("web:") || !subject || delegatedBy) throw errors.permissionDenied(capability);
+    const session = webPrincipal(caller, subject);
+    if (!session || session.caller !== caller || session.subject !== subject || session.signal.aborted) throw errors.permissionDenied(capability);
+    return session;
+  }
   function retire(handle: string, slot: Slot) {
+    slot.session.signal.removeEventListener("abort", slot.onSessionEnd);
     clearTimeout(slot.timer);
     slots.delete(handle);
     slot.controller.abort();
@@ -51,34 +59,36 @@ export function registerWebAttachmentUploads(api: HuhuApi, drafts: MailDrafts, l
   );
 
   api.defineCapability(
-    bindCapability(webAttachmentDescriptors.begin, ({ caller, signal }, input) => {
-      if (!caller.startsWith("web:")) throw errors.permissionDenied(webAttachmentDescriptors.begin.name);
+    bindCapability(webAttachmentDescriptors.begin, (context, input) => {
+      const session = requireSession(context, webAttachmentDescriptors.begin.name);
       api.vault.files.assertWritable();
-      signal.throwIfAborted();
+      context.signal.throwIfAborted();
       lifetime.throwIfAborted();
       const draft = drafts.get(input.draftId);
       if (!draft) throw errors.notFound("邮件草稿不存在");
       if (draft.revision !== input.expectedRevision) throw errors.versionConflict(draft.revision);
-      if (slots.size >= 8 || [...slots.values()].filter((slot) => slot.caller === caller).length >= 2) {
+      if (slots.size >= 8 || [...slots.values()].filter((slot) => slot.session.caller === session.caller).length >= 2) {
         throw errors.invalidInput("正在处理其他附件，请稍后重试。");
       }
       const handle = randomUUID();
       const slot: Slot = {
         input,
-        caller,
+        session,
+        onSessionEnd: () => cancel(handle, slot),
         controller: new AbortController(),
         claimed: false,
         timer: setTimeout(() => cancel(handle, slot), 90_000).unref(),
       };
       slots.set(handle, slot);
+      session.signal.addEventListener("abort", slot.onSessionEnd, { once: true });
       return { handle };
     }),
   );
   api.defineCapability(
-    bindCapability(webAttachmentDescriptors.cancel, ({ caller }, { handle }) => {
-      if (!caller.startsWith("web:")) throw errors.permissionDenied(webAttachmentDescriptors.cancel.name);
+    bindCapability(webAttachmentDescriptors.cancel, (context, { handle }) => {
+      const session = requireSession(context, webAttachmentDescriptors.cancel.name);
       const slot = slots.get(handle);
-      if (slot?.caller !== caller) return { cancelled: false };
+      if (slot?.session !== session) return { cancelled: false };
       cancel(handle, slot);
       return { cancelled: true };
     }),
@@ -86,9 +96,9 @@ export function registerWebAttachmentUploads(api: HuhuApi, drafts: MailDrafts, l
 
   return async (caller: string, handle: string, body: ReadableStream<Uint8Array>, contentLength: number | undefined, signal: AbortSignal) => {
     const slot = slots.get(handle);
-    if (!slot || slot.caller !== caller || slot.claimed || slot.controller.signal.aborted) throw errors.notFound("上传句柄不可用。");
+    if (!slot || slot.session.caller !== caller || slot.session.signal.aborted || slot.claimed || slot.controller.signal.aborted) throw errors.notFound("上传句柄不可用。");
     slot.claimed = true;
-    const active = AbortSignal.any([signal, slot.controller.signal, lifetime]);
+    const active = AbortSignal.any([signal, slot.session.signal, slot.controller.signal, lifetime]);
     const { draftId, expectedRevision, name, size } = slot.input;
     try {
       if (contentLength !== undefined && contentLength !== size) throw new HuhuError("INVALID_INPUT", "附件大小与登记时不符。");

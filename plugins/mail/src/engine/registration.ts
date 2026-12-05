@@ -18,7 +18,7 @@ import { makeMailSearchText } from "./search-text.js";
 import { subsetDescriptors, registerMailSubset } from "./subset-data.js";
 import { mailTool, requireMailCaller } from "./tool-access.js";
 import { mailIntents } from "./tool-intents.js";
-import { webAttachmentDescriptors } from "./web-attachments.js";
+import { webAttachmentDescriptors, type MailWebPrincipalLookup } from "./web-attachments.js";
 
 const { provider, email, label, auth, smtpEnabled } = accountSettingsSchema.shape;
 const toolAccountDefinition = z.strictObject({
@@ -59,15 +59,12 @@ export const mailCapabilityDescriptors = [
   ...Object.values(syncScheduleDescriptors),
 ];
 
-export async function apply(
-  ctx: Context,
-  api: HuhuApi,
-  owner?: MailAccountOwner,
-  transport?: MailSmtpTransport,
-  syncOptions: MailSyncOptions = {},
-  oauthRuntime?: MailOAuthRuntime,
-  options: { aiCatalogDeclared?: boolean } = {},
-): Promise<void> {
+export interface MailOptions {
+  aiCatalogDeclared?: boolean;
+  webPrincipal?: MailWebPrincipalLookup;
+}
+
+export async function apply(ctx: Context, api: HuhuApi, owner?: MailAccountOwner, transport?: MailSmtpTransport, syncOptions: MailSyncOptions = {}, oauthRuntime?: MailOAuthRuntime, options: MailOptions = {}): Promise<void> {
   const lifetime = new AbortController();
   const once = mailIntents(owner && !owner.vault.readOnly ? new OperationReceipts(path.join(owner.vault.runtimeDir, "mail-tool-intents.ndjson")) : undefined);
   const removals = new AccountRemovals(api.vault.files);
@@ -104,7 +101,7 @@ export async function apply(
   const intents = owner && !owner.vault.readOnly ? { ledger: new OperationReceipts(path.join(owner.vault.runtimeDir, "mail-oauth-intents.ndjson")), vaultInstance: owner.localVaultInstanceId } : undefined;
   const drainOAuth = registerMailOAuth(api, accounts, oauthRuntime, lifetime.signal, intents);
   const drainAi = await registerMailAi(api, owner, lifetime.signal, options.aiCatalogDeclared === true, accounts, removals, once);
-  const { drafts, outbox, drain: drainDrafts } = registerDrafts(api, accounts, lifetime.signal, transport, removals, once);
+  const { drafts, outbox, drain: drainDrafts } = registerDrafts(api, accounts, lifetime.signal, transport, removals, once, options.webPrincipal);
   const searchText = makeMailSearchText();
   const messages = registerMessageCache(api, accounts, lifetime.signal, removals, drafts, searchText, once, syncOptions.notify);
   const drainSync = registerMailSyncSchedule(api, accounts, messages, lifetime.signal, syncOptions, once);
