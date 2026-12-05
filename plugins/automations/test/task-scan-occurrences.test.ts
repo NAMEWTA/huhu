@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors, type CapabilityCatalogEntry, type PlanOccurrence, type PlanSummary, type PlanWrite, type TaskDto, type TaskRuleDispatch } from "@huhu/contracts";
-import { NotificationStore, OperationReceipts, type HuhuApi } from "@huhu/kernel";
-import { exportPackage, filesystemIdentity, importPackage, machineId, VaultFiles } from "@huhu/vault";
+import { GatewayTokens, NotificationStore, OperationReceipts, TokenTable, WebSessions, type HuhuApi, type WebSessionPrincipal } from "@huhu/kernel";
+import { directoryInstance, exportPackage, filesystemIdentity, importPackage, machineId, VaultFiles } from "@huhu/vault";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { run as runCli } from "../../../apps/cli/src/main.js";
@@ -1438,6 +1438,46 @@ test("工作台立即运行绑定规则版本，编辑及重开后重传仍投�
     dispatches: [{ taskId: task.id, dispatchId: occurrence!.items[0]!.dispatchId, state: "accepted" }],
   });
   expect(dispatchRecords(reopened.engine)).toHaveLength(1);
+});
+
+test("同一 Web Key 重登后取回原扫描与派遣，另一个 Key 的相同意图独立", async () => {
+  const { engine, scans } = await start();
+  const rule = await createRule(engine, "Web 扫描");
+  const task = await createTask(engine, "可核对的原派遣");
+  const input = { id: rule.id, expectedVersion: rule.version, intentId: randomUUID() };
+  const keys = new GatewayTokens(path.join(engine.vault.stateDir, "gateways.json"), new TokenTable());
+  const firstKey = keys.create({ name: "A", purpose: "web" });
+  const secondKey = keys.create({ name: "B", purpose: "web" });
+  const vaultInstance = JSON.stringify([engine.vault.id, ...directoryInstance(engine.vault.root)!]);
+  const sessions = new WebSessions({
+    vaultId: engine.vault.id,
+    vaultInstance,
+    authenticateKey: (bearer) => keys.authenticateKey(bearer),
+    policy: { ttlMs: 60_000, maxSessionsPerKey: 2, maxSessions: 4, failuresPerAddress: { attempts: 2, windowMs: 1000 }, failuresGlobal: { attempts: 4, windowMs: 1000 } },
+  });
+  const generation = sessions.openGeneration(randomUUID());
+  const login = (key: string) => {
+    const result = generation.login({ webKey: key, remoteAddress: "127.0.0.1" });
+    if (!result.ok) throw new Error("测试会话未建立");
+    return result;
+  };
+  const run = (p: WebSessionPrincipal) => engine.dispatcher.call(p.caller, { capability: "automations.runNow", input, requestId: randomUUID(), idempotencyKey: randomUUID() }, p.signal, p.subject);
+  try {
+    const before = login(firstKey.token);
+    const accepted = await run(before.principal);
+    expect(accepted).toMatchObject({ ok: true, data: { activationId: expect.stringMatching(/^inv-wb-/), summary: { processed: 1 } } });
+    expect(generation.logout(before.token)).toBe(true);
+    const after = login(firstKey.token);
+    expect(after.principal.caller).not.toBe(before.principal.caller);
+    expect(await run(after.principal)).toEqual(accepted);
+    expect(scans.list()).toHaveLength(1);
+    expect(dispatchRecords(engine).map(({ receipt }) => receipt.taskId)).toEqual([task.id]);
+    expect(await run(login(secondKey.token).principal)).toMatchObject({ ok: true });
+    expect(scans.list()).toHaveLength(2);
+    expect(dispatchRecords(engine)).toHaveLength(1);
+  } finally {
+    sessions.close();
+  }
 });
 
 test("工作台模板规则以原意图重查一次真实任务和一次派遣", async () => {

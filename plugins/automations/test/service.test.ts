@@ -990,9 +990,10 @@ describe("agent 动作：任务输入", () => {
     const executor = createAgentDispatchExecutor({ vault: { vaultId: "vault" }, call }, machineId);
     const { root, svc } = setup({ tasks: [saved], cliAvailable: false, targetEligibility: executor.targetEligibility! });
     const id = await scanRule(svc);
+    const files = new VaultFiles(root);
     const scans = new TaskScanOccurrences(
-      new VaultFiles(root),
-      "vault",
+      files,
+      { vaultId: "vault", files },
       svc,
       () => undefined,
       () => terminalSlot,

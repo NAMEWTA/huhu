@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readdirSync, statSync } from "node:fs";
-import { AgentInputSchema, AutomationRuleFrontmatterSchema, errors, HuhuError, isHuhuError, type PlanOccurrence } from "@huhu/contracts";
-import { filesystemIdentity, machineId, type VaultFiles } from "@huhu/vault";
+import { readdirSync } from "node:fs";
+import { AgentInputSchema, AutomationRuleFrontmatterSchema, errors, HuhuError, isHuhuError, stablePrincipal, type Caller, type PlanOccurrence, type TaskRuleDispatch } from "@huhu/contracts";
+import type { VaultServices } from "@huhu/kernel";
+import { directoryInstance, machineId, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
-import type { TaskRuleDispatch } from "@huhu/contracts";
 import { isTaskScanRule, TASK_SCAN_INSTRUCTIONS_LIMIT, type ActivationRecord, type AutomationsService, type TaskScanRule, type TaskScanSelection } from "./service.js";
 
 const dir = "automations/task-scan-occurrences";
@@ -47,6 +47,7 @@ type Item = z.infer<typeof Item>;
 type Stored = { occurrence: Occurrence; version: string };
 type Acceptance = Awaited<ReturnType<TaskRuleDispatch["acceptRule"]>>;
 type ManualIntent = { ruleId: string; expectedVersion: string; intentId: string };
+type ScanPrincipal = { caller: Caller; subject: string };
 type ScanTrigger = { ruleId: string; at: string | null; assertCurrent?: () => void };
 
 function digest(parts: readonly string[]): string {
@@ -82,19 +83,23 @@ export class TaskScanOccurrences {
   private readonly active = new Map<string, Promise<Occurrence | null>>();
   private readonly shutdown = new AbortController();
   private readonly owner: string | null;
+  private readonly vaultId: string;
+  private readonly vaultInstance: string | null;
 
   constructor(
     private readonly files: VaultFiles,
-    private readonly vaultId: string,
+    vault: Pick<VaultServices, "vaultId" | "files">,
     private readonly rules: Pick<AutomationsService, "rule" | "withRuleConfiguration" | "withTaskScanSelection" | "refreshTaskScanTargets" | "templateIssue">,
     private readonly taskDispatch: () => TaskRuleDispatch | undefined,
     private readonly now: () => Date,
     private readonly onChanged?: (activation: ActivationRecord) => void,
     private readonly allowsSchedule: (slot: string) => boolean = () => true,
   ) {
-    const stat = statSync(files.root, { bigint: true });
-    const directory = filesystemIdentity(stat);
-    this.owner = directory && stat.birthtimeNs > 0n ? digest([machineId(), directory, String(stat.birthtimeNs)]) : null;
+    this.vaultId = vault.vaultId;
+    const root = directoryInstance(vault.files.root);
+    this.vaultInstance = root && JSON.stringify([vault.vaultId, ...root]);
+    const state = directoryInstance(files.root);
+    this.owner = state && digest([machineId(), ...state]);
   }
 
   scheduled(ruleId: string, scheduledFor: Date, assertCurrent?: () => void): Promise<Occurrence | null> {
@@ -108,29 +113,31 @@ export class TaskScanOccurrences {
     return occurrence;
   }
 
-  async invokeExternal(input: ManualIntent, principal: { caller: string; subject: string }, authorize: () => void): Promise<Occurrence> {
+  async invokeExternal(input: ManualIntent, principal: ScanPrincipal, authorize: () => void): Promise<Occurrence> {
     return this.invokeIntent(input, principal, "ext", authorize);
   }
 
-  async invokeWorkbench(input: ManualIntent, principal: { caller: string; subject: string }, signal: AbortSignal): Promise<Occurrence> {
+  async invokeWorkbench(input: ManualIntent, principal: ScanPrincipal, signal: AbortSignal): Promise<Occurrence> {
     return this.invokeIntent(input, principal, "wb", () => signal.throwIfAborted());
   }
 
-  hasWorkbenchIntent(intentId: string, principal: { caller: string; subject: string }): boolean {
-    return this.owner !== null && this.load(this.intentId(intentId, principal, "wb", this.owner)) !== null;
+  hasWorkbenchIntent(intentId: string, principal: ScanPrincipal): boolean {
+    const id = this.intentId(intentId, principal, "wb");
+    return this.owner !== null && id !== null && this.load(id) !== null;
   }
 
-  private intentId(intentId: string, principal: { caller: string; subject: string }, kind: "ext" | "wb", owner: string): string {
-    return `inv-${kind}-${digest([owner, this.vaultId, principal.caller, principal.subject, intentId])}`;
+  private intentId(intentId: string, principal: ScanPrincipal, kind: "ext" | "wb"): string | null {
+    if (!this.vaultInstance) return null;
+    return `inv-${kind}-${digest([this.vaultInstance, ...stablePrincipal(principal.caller, principal.subject), intentId])}`;
   }
 
-  private async invokeIntent(input: ManualIntent, principal: { caller: string; subject: string }, kind: "ext" | "wb", authorize: () => void): Promise<Occurrence> {
+  private async invokeIntent(input: ManualIntent, principal: ScanPrincipal, kind: "ext" | "wb", authorize: () => void): Promise<Occurrence> {
     authorize();
     const signal = this.shutdown.signal;
     signal.throwIfAborted();
     const owner = this.owner;
-    if (owner === null) throw errors.invalidInput("无法验证当前 Vault 的本机扫描归属");
-    const id = this.intentId(input.intentId, principal, kind, owner);
+    const id = this.intentId(input.intentId, principal, kind);
+    if (owner === null || id === null) throw errors.invalidInput("无法验证当前 Vault 的本机扫描归属");
     const checkReceipt = ({ occurrence }: Stored) => {
       if (!this.owns(occurrence)) throw errors.notFound("扫描发生");
       if (occurrence.ruleId !== input.ruleId || occurrence.ruleVersion !== input.expectedVersion) throw errors.idempotencyMismatch();

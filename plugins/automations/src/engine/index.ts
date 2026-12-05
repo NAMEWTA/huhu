@@ -325,7 +325,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     if (finishedAt) api.events.publish("entity.changed", { kind: "automation-activation", id: activationId, op: "updated" });
     else api.events.publish("automation.activated", { ruleId, activationId, trigger });
   };
-  const scans = new TaskScanOccurrences(stateFiles, api.vault.vaultId, svc, () => api.service("taskDispatch"), now, publishActivation, gate.allows);
+  const scans = new TaskScanOccurrences(stateFiles, api.vault, svc, () => api.service("taskDispatch"), now, publishActivation, gate.allows);
   if (opts.taskScanPrincipalCurrent) registerTaskScanTools(api, svc, scans, opts.taskScanPrincipalCurrent);
   api.provide("taskScanOccurrences", scans);
   ctx.effect(() => () => scans.close());

@@ -533,7 +533,7 @@ function openScan(modules, root, external, now) {
     acceptRule: (...args) => dispatch.acceptRule(...args),
     readAcceptedRule: (...args) => dispatch.readAcceptedRule(...args),
   };
-  scans = new modules.TaskScanOccurrences(vault.stateFiles, vaultId, rules, () => dispatchPort, now);
+  scans = new modules.TaskScanOccurrences(vault.stateFiles, { vaultId, files: vault.files }, rules, () => dispatchPort, now);
   return { ...vault, rules, scans };
 }
 
