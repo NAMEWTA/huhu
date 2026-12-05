@@ -1,21 +1,25 @@
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type IncomingMessage, type RequestListener, type Server } from "node:http";
 import { MCP_HTTP_PATH, type Caller } from "@huhu/contracts";
 import { Hono } from "hono";
 import { getRequestListener } from "@hono/node-server";
 import type { CapabilityRegistry } from "../capabilities/define.js";
 import type { Dispatcher } from "../dispatcher.js";
 import type { EventBus } from "../context.js";
-import { resolveMcpToolName, type ExternalMcpTools } from "../mcp.js";
+import type { ExternalMcpTools } from "../mcp.js";
 import { registerCapabilityHttp, type CapabilityHttpEnv } from "./capability-http.js";
 import { RENDERER_ORIGIN, bearerFrom, checkIngress } from "./ingress.js";
 import { closeHttp, listenHttp } from "./listen-http.js";
-import { McpSessions, type McpRecoveryOptions } from "./mcp-http.js";
-import type { TaskMcpCredentials } from "./task-mcp.js";
+import { McpSessions } from "./mcp-http.js";
+import { McpSessionResources, type McpPrincipalRegistry, type McpSessionResourceOptions } from "./mcp-registries.js";
+import type { TaskMcpCredential, TaskMcpCredentials } from "./task-mcp.js";
 import type { TokenTable } from "./tokens.js";
 import type { EventReplay } from "./ws-events.js";
 import { attachWorkbenchStreams, type TerminalBridge } from "./ws-workbench.js";
 
-export interface EngineServerDeps {
+export { McpSessions, type McpSessionDeps } from "./mcp-http.js";
+export { McpRegistries, McpSessionResources, type McpPrincipalRegistry } from "./mcp-registries.js";
+
+export interface EngineServerDeps extends McpSessionResourceOptions {
   dispatcher: Dispatcher;
   registry: CapabilityRegistry;
   tokens: TokenTable;
@@ -32,10 +36,8 @@ export interface EngineServerDeps {
   externalMcpTools?(): ExternalMcpTools | undefined;
   /** Lifetime of the admitted MCP service configuration. */
   mcpSignal?(): AbortSignal;
-  /** Stable Vault binding, when available. A listener still owns one Vault without it. */
-  vaultInstance?: string;
-  /** Local runtime storage and the current persisted Gateway MCP generation. */
-  mcpRecovery?: McpRecoveryOptions;
+  /** Supply the same owner to every MCP listener for this Engine, including every rebound public generation. */
+  mcpResources?: McpSessionResources;
   /** 测试/嵌入时指定端口，默认随机。 */
   port?: number;
 }
@@ -46,10 +48,32 @@ export interface RunningServer {
   replay: EventReplay;
   /** 当前 WebSocket 连接数。 */
   activeConnections(): number;
+  mcpRegistry: McpPrincipalRegistry;
   hasMcpPrincipal(caller: Caller, subject: string): boolean;
   /** 最近一次 HTTP/WS 活动的时间戳。 */
   lastActivity(): number;
   close(): Promise<void>;
+}
+
+export type McpHttpAdmission = { ok: true; credential: TaskMcpCredential } | { ok: false; status: number; reason: string };
+
+/** Mount only on /mcp after routing. Each ingress supplies its own host and credential admission. */
+export function createMcpHttpHandler({ sessions, admit }: { sessions: McpSessions; admit(req: IncomingMessage): McpHttpAdmission }): RequestListener {
+  return async (req, res) => {
+    const refuse = (status: number, message: string) => {
+      res.writeHead(status, { "cache-control": "no-store", "content-type": "application/json" });
+      res.end(JSON.stringify({ error: message }));
+    };
+    try {
+      if (!sessions.enabled()) return refuse(404, "MCP 服务未启用");
+      const grant = admit(req);
+      if (!grant.ok) return refuse(grant.status, grant.reason);
+      if (grant.credential.caller !== "http") return refuse(403, "该令牌身份不能使用 MCP 服务");
+      await sessions.handle(grant.credential, req, res);
+    } catch {
+      if (!res.headersSent && !res.destroyed) refuse(500, "MCP 请求失败");
+    }
+  };
 }
 
 /** 在 127.0.0.1 上启动 HTTP + WS 服务（interfaces.md §6）。 */
@@ -57,9 +81,17 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
   const inflight = new Map<Caller, number>();
   let lastActivity = Date.now();
   let port = 0;
-  const resolveTool = (name: string) => resolveMcpToolName(d.registry.knownNames(), name);
-
-  const sessions = new McpSessions(d, resolveTool);
+  const sessions = new McpSessions(d, d.mcpResources ?? new McpSessionResources(d));
+  const mcpHandler = createMcpHttpHandler({
+    sessions,
+    admit(req) {
+      const verdict = checkIngress(req.headers, port);
+      if (!verdict.ok) return verdict;
+      const bearer = bearerFrom(req.headers["authorization"]);
+      const credential = d.taskMcp?.principal(bearer) ?? d.tokens.principal(bearer);
+      return credential ? { ok: true, credential } : { ok: false, status: 401, reason: "未授权" };
+    },
+  });
   const app = new Hono<CapabilityHttpEnv>();
   app.get("/healthz", (c) => c.text("ok"));
 
@@ -98,24 +130,8 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
   const server = createServer((req, res) => {
     lastActivity = Date.now();
     const path = req.url?.split("?")[0];
-    if (path !== MCP_HTTP_PATH) {
-      void listener(req, res);
-      return;
-    }
-    const refuse = (status: number, message: string) => {
-      res.writeHead(status, { "cache-control": "no-store", "content-type": "application/json" });
-      res.end(JSON.stringify({ error: message }));
-    };
-    if (!sessions.enabled()) return refuse(404, "MCP 服务未启用");
-    const verdict = checkIngress(req.headers, port);
-    if (!verdict.ok) return refuse(verdict.status, verdict.reason);
-    const bearer = bearerFrom(req.headers["authorization"]);
-    const credential = d.taskMcp?.principal(bearer) ?? d.tokens.principal(bearer);
-    if (!credential) return refuse(401, "未授权");
-    if (credential.caller !== "http") return refuse(403, "该令牌身份不能使用 MCP 服务");
-    void sessions.handle(credential, req, res).catch(() => {
-      if (!res.headersSent && !res.destroyed) refuse(500, "MCP 请求失败");
-    });
+    if (path === MCP_HTTP_PATH) mcpHandler(req, res);
+    else void listener(req, res);
   });
   const streams = attachWorkbenchStreams(server, {
     events: d.events,
@@ -142,6 +158,7 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
   try {
     port = (await listenHttp(server, "127.0.0.1", d.port ?? 0)).port;
   } catch (error) {
+    sessions.close();
     streams.close();
     throw error;
   }
@@ -152,6 +169,7 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
     server,
     replay: streams.replay,
     activeConnections: streams.activeConnections,
+    mcpRegistry: sessions,
     hasMcpPrincipal: (caller, subject) => sessions.hasPrincipal(caller, subject),
     lastActivity: () => lastActivity,
     close: () =>
