@@ -3,10 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request as httpRequest, type IncomingMessage, type RequestOptions, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { getRequestListener } from "@hono/node-server";
 import { WEB_MODULE_ROUTES, WebBootstrapSchema } from "@huhu/contracts";
 import { directoryInstance, Vault } from "@huhu/vault";
-import { Hono } from "hono";
 import { expect, onTestFinished, test } from "vitest";
 import { z } from "zod";
 import {
@@ -17,13 +15,12 @@ import {
   GatewayTokens,
   IdempotencyStore,
   WebSessions,
-  bearerFrom,
+  createPublicCapabilityHttpHandler,
   createPublicWebSessionHttp,
   defineCapability,
   type WebSessionGeneration,
   type WebSessionPolicy,
 } from "../src/index.js";
-import { registerCapabilityHttp, type CapabilityHttpEnv } from "../src/server/capability-http.js";
 import { McpSessions } from "../src/server/mcp-http.js";
 import { McpSessionResources } from "../src/server/mcp-registries.js";
 import { PublicHostConfigService } from "../src/server/public-host-config.js";
@@ -174,22 +171,7 @@ async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { poli
   });
   let activeWeb: WebSessionGeneration | undefined;
   const webSessions = createPublicWebSessionHttp({ vaultInstance, dispatcher, hostVersion, webVersion, generation: (id) => (activeWeb?.generation === id ? activeWeb : undefined) });
-  const capabilityApp = new Hono<CapabilityHttpEnv>();
-  const matchedIngress = new WeakMap<IncomingMessage, PublicIngressMatch>();
-  registerCapabilityHttp(capabilityApp, dispatcher, (c) => {
-    const incoming = c.env.incoming;
-    const ingress = matchedIngress.get(incoming);
-    const bearer = bearerFrom(incoming.headers.authorization);
-    if (bearer) {
-      const principal = tokens.principal(bearer);
-      if (principal?.caller === "http") return principal;
-    } else if (ingress) {
-      const principal = webSessions.authenticate(incoming.headers.cookie, ingress);
-      if (principal) return principal;
-    }
-    return c.json({ error: "未授权" }, 401);
-  });
-  const capabilities = getRequestListener(capabilityApp.fetch);
+  const capabilities = createPublicCapabilityHttpHandler({ dispatcher, tokens, webSessions });
   const tasks = new TaskMcpCredentials();
   const resources = new McpSessionResources({ vaultInstance });
   const serviceLifetime = new AbortController();
@@ -203,10 +185,7 @@ async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { poli
     mcpHandler: (generation) => (activeMcp?.generation === generation ? activeMcp.handler : undefined),
     webSessions,
     handlers: {
-      capabilities(req, res, ingress) {
-        matchedIngress.set(req, ingress);
-        void capabilities(req, res);
-      },
+      capabilities,
       ...options.handlers,
     },
   });

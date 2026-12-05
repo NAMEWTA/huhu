@@ -31,6 +31,8 @@ export { PublicHostConfigService, type PublicHostOptions, type PublicHostStartMo
 export { createPublicHostHttpHandler, createPublicMcpHttpHandler, type PublicHostHttpOptions } from "./server/public-host-http.js";
 export { PublicHtmlPreviews, type PublicHtmlPreviewOptions } from "./server/public-preview-http.js";
 export { checkPublicIngress, type PublicIngressMatch } from "./server/public-ingress.js";
+export { attachPublicWorkbenchStreams, createPublicCapabilityHttpHandler, type PublicTerminalAccess } from "./server/public-workbench.js";
+export type { WorkbenchStreamPrincipal } from "./server/ws-workbench.js";
 export { createPublicWebSessionHttp, type PublicWebSessionHttp, type PublicWebSessionHttpOptions } from "./server/public-web-session-http.js";
 export { WebSessions, type WebSessionGeneration, type WebSessionPolicy, type WebSessionPrincipal } from "./server/web-sessions.js";
 export { TransferHandles, type AuthorizedDownload, type AuthorizedUpload, type StagedUpload } from "./server/transfer-handles.js";

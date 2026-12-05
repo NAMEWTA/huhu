@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { createServer, type RequestListener } from "node:http";
+import { createServer } from "node:http";
 import { createServer as createTlsServer } from "node:https";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -23,13 +23,14 @@ import {
   createPublicHostHttpHandler,
   createPublicWebSessionHttp,
   defineCapability,
+  type PublicHostStatus,
   type WebSessionGeneration,
 } from "@huhu/kernel";
 import { Vault, endpointRootBinding } from "@huhu/vault";
 import { expect, onTestFinished, test } from "vitest";
 import { z } from "zod";
-import { registerCapabilityHttp } from "../../../packages/kernel/src/server/capability-http.js";
 import { closeHttp, listenHttp } from "../../../packages/kernel/src/server/listen-http.js";
+import { createPublicCapabilityHttpHandler } from "../../../packages/kernel/src/server/public-workbench.js";
 
 const cliRequire = createRequire(import.meta.url);
 const tsx = pathToFileURL(cliRequire.resolve("tsx")).href;
@@ -58,20 +59,6 @@ function cli(cwd: string, args: string[], credentials: { accessKey?: string; cli
 
 function noCredentials(result: { out: string; err: string }, ...values: string[]) {
   expect(values.some((value) => `${result.out}${result.err}`.includes(value))).toBe(false);
-}
-
-function capabilityApp(dispatcher: Dispatcher, tokens: TokenTable): RequestListener {
-  // Use Kernel's installed HTTP adapter and the same capability routes as the Engine.
-  type CapabilityApp = Parameters<typeof registerCapabilityHttp>[0];
-  const kernelRequire = createRequire(cliRequire.resolve("@huhu/kernel"));
-  const { Hono } = kernelRequire("hono") as { Hono: new () => CapabilityApp };
-  const { getRequestListener } = kernelRequire("@hono/node-server") as { getRequestListener: (fetch: CapabilityApp["fetch"]) => RequestListener };
-  const app = new Hono();
-  registerCapabilityHttp(app, dispatcher, (c) => {
-    const principal = tokens.principal(bearerFrom(c.env.incoming.headers.authorization));
-    return principal?.caller === "http" ? principal : c.json({ error: "未授权" }, 401);
-  });
-  return getRequestListener(app.fetch);
 }
 
 async function fixture() {
@@ -163,7 +150,6 @@ async function fixture() {
     grantedPermissions: () => [],
     pluginOrigin: () => "external",
   });
-  const capabilities = capabilityApp(dispatcher, tokens);
   const requests: { path: string | undefined; auth: "tool" | "private" | "other" }[] = [];
   let redirect: string | undefined;
   let sessionGeneration: WebSessionGeneration | undefined;
@@ -174,23 +160,25 @@ async function fixture() {
     hostVersion: "fixture-host",
     webVersion: "fixture-web",
   });
-  const handler = createPublicHostHttpHandler({
-    assetRoot,
-    hostStatus: () => service.status(),
-    enginePhase: () => "ready",
-    webSessions,
-    handlers: {
-      capabilities(req, res) {
-        const bearer = bearerFrom(req.headers.authorization);
-        requests.push({ path: req.url, auth: bearer === tool ? "tool" : bearer === privateToken ? "private" : "other" });
-        if (redirect) return res.writeHead(307, { location: redirect }).end();
-        return capabilities(req, res);
+  const capabilities = createPublicCapabilityHttpHandler({ dispatcher, tokens, webSessions });
+  const publicRoutes = (hostStatus: () => PublicHostStatus) =>
+    createPublicHostHttpHandler({
+      assetRoot,
+      hostStatus,
+      enginePhase: () => "ready",
+      webSessions,
+      handlers: {
+        capabilities(req, res, ingress) {
+          const bearer = bearerFrom(req.headers.authorization);
+          requests.push({ path: req.url, auth: bearer === tool ? "tool" : bearer === privateToken ? "private" : "other" });
+          if (redirect) return res.writeHead(307, { location: redirect }).end();
+          capabilities(req, res, ingress);
+        },
       },
-    },
-  });
+    });
   const service = new PublicHostConfigService(vault, {
     assetRoot,
-    handler,
+    handler: publicRoutes(() => service.status()),
     onBound(_server, id) {
       const generation = sessions.openGeneration(id);
       sessionGeneration = generation;
@@ -217,7 +205,8 @@ async function fixture() {
     tool,
     web,
     privateToken,
-    capabilities,
+    publicRoutes,
+    hostStatus: () => service.status(),
     requests,
     transfers,
     run,
@@ -344,13 +333,19 @@ test("重定向后的另一个受控 origin 没有收到请求，原回环隧道
 });
 
 test("HTTPS 即使使用 127.0.0.1 也按公开 origin 读取 Tool Key", { timeout: 15_000 }, async () => {
-  const { client, tool, privateToken, capabilities } = await fixture();
+  const { client, tool, privateToken, publicRoutes, hostStatus } = await fixture();
   const tlsFixtures = path.resolve(import.meta.dirname, "../../../plugins/mail/test/fixtures");
   const cert = path.join(tlsFixtures, "loopback-cert.pem");
-  const target = createTlsServer({ cert: readFileSync(cert), key: readFileSync(path.join(tlsFixtures, "loopback-key.pem")) }, capabilities);
+  let publicOrigin: string | undefined;
+  const handler = publicRoutes(() => {
+    const host = hostStatus();
+    return host.state === "running" && publicOrigin ? { ...host, publicOrigin } : { requested: null, state: "starting" };
+  });
+  const target = createTlsServer({ cert: readFileSync(cert), key: readFileSync(path.join(tlsFixtures, "loopback-key.pem")) }, handler);
   const { port } = await listenHttp(target, "127.0.0.1", 0);
+  publicOrigin = `https://127.0.0.1:${port}`;
   onTestFinished(() => closeHttp(target));
-  const result = await cli(client, ["capabilities", "list", "--engine", `https://127.0.0.1:${port}`, "--json"], { accessKey: tool, cliToken: privateToken, caFile: cert });
+  const result = await cli(client, ["capabilities", "list", "--engine", publicOrigin, "--json"], { accessKey: tool, cliToken: privateToken, caFile: cert });
   noCredentials(result, tool, privateToken);
   expect(result.code).toBe(0);
   expect(value(result)).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ name: capability })]) });

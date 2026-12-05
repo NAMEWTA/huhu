@@ -1,12 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import type { IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { getRequestListener } from "@hono/node-server";
 import { PluginManifestSchema } from "@huhu/contracts";
 import { OperationLog, SemanticRepository, SystemDeletion, Vault, VaultIndex } from "@huhu/vault";
-import { Hono } from "hono";
 import { expect, onTestFinished, test } from "vitest";
 import { z } from "zod";
 import notesManifest from "../../../plugins/notes/huhu-plugin.json";
@@ -14,6 +11,7 @@ import * as notes from "../../../plugins/notes/src/engine/index.js";
 import {
   CapabilityRegistry,
   createHuhuContext,
+  createPublicCapabilityHttpHandler,
   createPublicHostHttpHandler,
   createPublicWebSessionHttp,
   Dispatcher,
@@ -26,10 +24,8 @@ import {
   PublicHostConfigService,
   TokenTable,
   WebSessions,
-  type PublicIngressMatch,
   type WebSessionGeneration,
 } from "../src/index.js";
-import { registerCapabilityHttp, type CapabilityHttpEnv } from "../src/server/capability-http.js";
 import { PublicHtmlPreviews } from "../src/server/public-preview-http.js";
 
 const documentPath = "Docs/保存预览.html";
@@ -89,7 +85,8 @@ async function fixture(sessionTtl = 30 * 60_000) {
     toolAccess: () => ({ state: "ready", revision: 0, choices: { "notes.preview.grant": true } }),
     knowledgeAccess: knowledge,
   });
-  const keys = new GatewayTokens(path.join(vault.stateDir, "gateways.json"), new TokenTable());
+  const tokens = new TokenTable();
+  const keys = new GatewayTokens(path.join(vault.stateDir, "gateways.json"), tokens);
   const key = keys.create({ name: "Preview", purpose: "web" });
   const sessions = new WebSessions({
     vaultId: vault.id,
@@ -118,15 +115,7 @@ async function fixture(sessionTtl = 30 * 60_000) {
     webVersion: "fixture-web-1",
     generation: (id) => (current?.generation === id ? current : undefined),
   });
-  const capabilityApp = new Hono<CapabilityHttpEnv>();
-  const matches = new WeakMap<IncomingMessage, PublicIngressMatch>();
-  registerCapabilityHttp(capabilityApp, dispatcher, (c) => {
-    const req = c.env.incoming;
-    const ingress = matches.get(req);
-    const principal = ingress && webSessions.authenticate(req.headers.cookie, ingress);
-    return principal || c.json({ error: "未授权" }, 401);
-  });
-  const capabilities = getRequestListener(capabilityApp.fetch);
+  const capabilities = createPublicCapabilityHttpHandler({ dispatcher, tokens, webSessions });
   const handler = createPublicHostHttpHandler({
     assetRoot,
     hostStatus: () => service.status(),
@@ -134,10 +123,7 @@ async function fixture(sessionTtl = 30 * 60_000) {
     webSessions,
     handlers: {
       preview: previews.handle,
-      capabilities(req, res, ingress) {
-        matches.set(req, ingress);
-        void capabilities(req, res);
-      },
+      capabilities,
     },
   });
   const service = new PublicHostConfigService(vault, {

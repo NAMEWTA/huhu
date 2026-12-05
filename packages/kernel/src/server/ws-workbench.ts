@@ -1,18 +1,30 @@
 import type { IncomingMessage, Server } from "node:http";
+import type { Duplex } from "node:stream";
 import { isWorkbenchCaller, type Caller, type HuhuEvent } from "@huhu/contracts";
 import { WebSocket, WebSocketServer } from "ws";
 import type { EventBus } from "../context.js";
 import { EventReplay, EVENT_SOCKET_BYTES, eventFrame, type EventFrame } from "./ws-events.js";
 
-export type TerminalBridge = (sessionId: string, ws: WebSocket, opts: { cols: number; rows: number; observe: boolean; allowHandoff?: boolean }) => Promise<boolean> | boolean;
+export interface WorkbenchStreamPrincipal {
+  readonly caller: Caller;
+  readonly subject: string;
+  readonly signal: AbortSignal;
+}
+
+export type TerminalBridge = (terminalId: string, ws: WebSocket, opts: { cols: number; rows: number; observe: boolean; allowHandoff?: boolean }) => Promise<boolean> | boolean;
+export type AuthenticatedTerminalBridge = (...args: [...Parameters<TerminalBridge>, principal: WorkbenchStreamPrincipal]) => ReturnType<TerminalBridge>;
 
 interface StreamOptions {
   events: EventBus;
-  terminal?: TerminalBridge;
-  authorize(req: IncomingMessage, terminal: boolean): { caller: Caller; signal: AbortSignal } | { status: number };
+  terminal?: AuthenticatedTerminalBridge;
+  authorize(req: IncomingMessage, terminal: boolean): (Omit<WorkbenchStreamPrincipal, "subject"> & { subject?: string }) | { status: number };
+  authorizeTerminal?(terminalId: string, principal: WorkbenchStreamPrincipal): boolean;
   bearerProtocol?: boolean;
-  filterEvent?(caller: Caller, event: HuhuEvent): HuhuEvent | null;
+  filterEvent?(caller: Caller, event: HuhuEvent, principal: WorkbenchStreamPrincipal): HuhuEvent | null;
 }
+
+type EventJournal = { principal: WorkbenchStreamPrincipal; replay: EventReplay; dispose?(): void };
+const journalKey = ({ caller, signal }: WorkbenchStreamPrincipal) => (caller === "desktop" ? caller : signal);
 
 /**
  * /ws/events returns raw workbench events to desktop or invited Web sessions.
@@ -22,8 +34,8 @@ interface StreamOptions {
  */
 export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
   const replay = new EventReplay();
-  const eventClients = new Map<WebSocket, Caller>();
-  const scoped = new Map<Caller, EventReplay>();
+  const eventClients = new Map<WebSocket, WorkbenchStreamPrincipal>();
+  const scoped = new Map<ReturnType<typeof journalKey>, EventJournal>();
   const credentials = new Map<AbortSignal, { clients: Set<WebSocket>; revoke: () => void }>();
   const wss = new WebSocketServer({
     noServer: true,
@@ -41,6 +53,21 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
     ws.send(frame.text);
   };
   const resync = (journal: EventReplay) => eventFrame({ type: "resync", seq: journal.lastSeq, epoch: journal.epoch });
+  const project = (principal: WorkbenchStreamPrincipal, event: HuhuEvent): HuhuEvent | null => {
+    if (principal.signal.aborted) return null;
+    try {
+      return options.filterEvent ? options.filterEvent(principal.caller, event, principal) : event;
+    } catch {
+      return null;
+    }
+  };
+  const canAttachTerminal = (id: string, principal: WorkbenchStreamPrincipal) => {
+    try {
+      return !principal.signal.aborted && (options.authorizeTerminal?.(id, principal) ?? true);
+    } catch {
+      return false;
+    }
+  };
   const unsubscribe = options.events.subscribe((event) => {
     if (!options.filterEvent) {
       const { frame } = replay.push(event);
@@ -48,27 +75,35 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
       return;
     }
     const reset = event.type === "knowledge.policyChanged" || (event.type === "plugin.stateChanged" && (event.payload as { id?: string }).id === "notes");
-    for (const [caller, prior] of scoped) {
-      const filtered = options.filterEvent(caller, event);
+    for (const [key, scope] of scoped) {
+      if (scope.principal.signal.aborted) {
+        // Desktop credentials share a journal. Use a surviving authenticated socket.
+        const active = key === "desktop" && [...eventClients.values()].find((p) => p.caller === key && !p.signal.aborted);
+        if (!active) continue;
+        scope.principal = active;
+      }
+      const filtered = project(scope.principal, event);
       if (!filtered && !reset) continue;
-      const journal = reset ? new EventReplay() : prior;
-      if (reset) scoped.set(caller, journal);
+      if (reset) scope.replay = new EventReplay();
+      const journal = scope.replay;
       const frame = reset ? resync(journal) : (journal.push(filtered!).frame ?? resync(journal));
-      for (const [ws, identity] of eventClients) if (identity === caller) send(ws, frame);
+      for (const [ws, principal] of eventClients) if (!principal.signal.aborted && journalKey(principal) === key) send(ws, frame);
     }
   });
 
-  server.on("upgrade", (req, socket, head) => {
+  const upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const reject = (status: number) => socket.end(`HTTP/1.1 ${status} Rejected\r\nConnection: close\r\n\r\n`);
     // 只解释本监听器的 absolute-path 目标。
     if (!req.url?.startsWith("/") || req.url.startsWith("//")) return reject(404);
     const url = new URL(`http://127.0.0.1${req.url}`);
     const terminalId = /^\/ws\/terminal\/([A-Za-z0-9._-]{1,64})$/.exec(url.pathname)?.[1];
     if (url.pathname !== "/ws/events" && !(terminalId && options.terminal)) return reject(404);
-    const principal = options.authorize(req, terminalId !== undefined);
-    if ("status" in principal) return reject(principal.status);
-    if (principal.signal.aborted) return reject(401);
-    if (!isWorkbenchCaller(principal.caller)) return reject(403);
+    const admitted = options.authorize(req, terminalId !== undefined);
+    if ("status" in admitted) return reject(admitted.status);
+    if (admitted.signal.aborted) return reject(401);
+    if (!isWorkbenchCaller(admitted.caller)) return reject(403);
+    const principal = { ...admitted, subject: admitted.subject ?? admitted.caller };
+    if (terminalId && !canAttachTerminal(terminalId, principal)) return reject(404);
 
     wss.handleUpgrade(req, socket, head, (ws) => {
       const { signal } = principal;
@@ -104,7 +139,8 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
         void Promise.resolve()
           .then(() => {
             if (ws.readyState !== WebSocket.OPEN || signal.aborted) return true;
-            return terminal(terminalId, ws, { cols: dims("cols", 80), rows: dims("rows", 24), observe: url.searchParams.get("mode") === "observe", ...(principal.caller === "desktop" && { allowHandoff: true }) });
+            if (!canAttachTerminal(terminalId, principal)) return false;
+            return terminal(terminalId, ws, { cols: dims("cols", 80), rows: dims("rows", 24), observe: url.searchParams.get("mode") === "observe", ...(principal.caller === "desktop" && { allowHandoff: true }) }, principal);
           })
           .then((ok) => {
             if (!ok) ws.close(4404, "会话不存在");
@@ -113,17 +149,22 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
         return;
       }
 
-      const caller = principal.caller;
-      eventClients.set(ws, caller);
+      eventClients.set(ws, principal);
       let journal = replay;
       if (options.filterEvent) {
-        journal = scoped.get(caller) ?? new EventReplay();
-        if (!scoped.has(caller)) {
-          scoped.set(caller, journal);
-          // Desktop credentials share the listener's desktop journal.
-          // An invited Web session owns its journal and ends with its credential.
-          if (caller !== "desktop") signal.addEventListener("abort", () => scoped.delete(caller), { once: true });
+        const key = journalKey(principal);
+        let scope = scoped.get(key);
+        if (!scope) {
+          scope = { principal, replay: new EventReplay() };
+          scoped.set(key, scope);
+          if (key !== "desktop") {
+            const forget = () => scoped.delete(key);
+            signal.addEventListener("abort", forget, { once: true });
+            scope.dispose = () => signal.removeEventListener("abort", forget);
+          }
         }
+        scope.principal = principal;
+        journal = scope.replay;
       }
       const last = url.searchParams.get("lastSeq");
       const epoch = url.searchParams.get("epoch");
@@ -131,20 +172,30 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
         send(ws, eventFrame({ type: "hello", seq: journal.lastSeq, epoch: journal.epoch }));
       } else {
         const result = epoch !== null && epoch !== journal.epoch ? { resync: true as const } : journal.since(Number(last));
-        if (result.resync || result.events.some(({ event }) => options.filterEvent?.(caller, event) === null) || result.events.reduce((bytes, { frame }) => bytes + frame.bytes, 0) > EVENT_SOCKET_BYTES) {
-          send(ws, resync(journal));
-        } else {
-          for (const { frame } of result.events) send(ws, frame);
+        if (result.resync) return send(ws, resync(journal));
+        const frames: EventFrame[] = [];
+        let bytes = 0;
+        for (const { seq, event, frame } of result.events) {
+          const visible = project(principal, event);
+          if (!visible) return send(ws, resync(journal));
+          const authorized = visible === event ? frame : eventFrame({ seq, ...visible });
+          bytes += authorized.bytes;
+          if (bytes > EVENT_SOCKET_BYTES) return send(ws, resync(journal));
+          frames.push(authorized);
         }
+        for (const frame of frames) send(ws, frame);
       }
     });
-  });
+  };
+  server.on("upgrade", upgrade);
 
   return {
     replay,
     activeConnections: () => wss.clients.size,
     close: () => {
+      server.off("upgrade", upgrade);
       unsubscribe();
+      for (const scope of scoped.values()) scope.dispose?.();
       scoped.clear();
       for (const ws of wss.clients) ws.terminate();
       wss.close();
