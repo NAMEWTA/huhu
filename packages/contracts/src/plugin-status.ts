@@ -5,16 +5,7 @@ export type PluginSelection = { source: "default" } | { source: "user"; enabled:
 export type PluginRuntimeState = "active" | "inactive" | "failed";
 
 /** 插件中心及其他领域可共同使用的诊断。 */
-export const PluginDiagnosticReasonCodeSchema = z.enum([
-  "plugin-disabled",
-  "missing-dependency",
-  "dependency-disabled",
-  "untrusted",
-  "hash-mismatch",
-  "read-only",
-  "activation-failed",
-  "invalid-manifest",
-]);
+export const PluginDiagnosticReasonCodeSchema = z.enum(["plugin-disabled", "missing-dependency", "dependency-disabled", "untrusted", "hash-mismatch", "read-only", "activation-failed", "invalid-manifest"]);
 
 export const PluginReasonCodeSchema = z.enum([...PluginDiagnosticReasonCodeSchema.options, "awaiting-activation", "cleanup-unconfirmed"]);
 export type PluginReasonCode = z.infer<typeof PluginReasonCodeSchema>;

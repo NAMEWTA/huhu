@@ -15,13 +15,10 @@ describe.each([
     { selection: { source: "default" }, expected: { selectionSource: "default", desiredEnabled: defaultValue } },
     { selection: { source: "user", enabled: true }, expected: { selectionSource: "user", desiredEnabled: true } },
     { selection: { source: "user", enabled: false }, expected: { selectionSource: "user", desiredEnabled: false } },
-  ] satisfies { selection: PluginSelection; expected: Pick<PluginStatus, "selectionSource" | "desiredEnabled"> }[])(
-    "keeps the choice and source $selection with result $expected",
-    ({ selection, expected }) => {
-      const actual = { selectionSource: selection.source, desiredEnabled: desiredEnabled(manifest, selection) } satisfies Pick<PluginStatus, "selectionSource" | "desiredEnabled">;
-      expect(actual).toEqual(expected);
-    },
-  );
+  ] satisfies { selection: PluginSelection; expected: Pick<PluginStatus, "selectionSource" | "desiredEnabled"> }[])("keeps the choice and source $selection with result $expected", ({ selection, expected }) => {
+    const actual = { selectionSource: selection.source, desiredEnabled: desiredEnabled(manifest, selection) } satisfies Pick<PluginStatus, "selectionSource" | "desiredEnabled">;
+    expect(actual).toEqual(expected);
+  });
 });
 
 describe.each(["builtin", "external"] as const)("%s plugin manifest parsing", (origin) => {

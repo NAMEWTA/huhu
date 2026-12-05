@@ -20,7 +20,11 @@ export const AccessKeyCreateResultSchema = AccessKeyMetadataSchema.pick({ id: tr
 export type AccessKeyCreateResult = z.infer<typeof AccessKeyCreateResultSchema>;
 
 // 先限制为原始根地址，避免 URL 解析将点路径、反斜杠等归一化成合法输入。
-const PublicOriginSchema = z.string().trim().regex(/^https?:\/\/[^/?#\\\s@]+\/?$/i, "公开 Origin 只能包含 HTTP(S) 协议、主机和可选端口").pipe(z.url());
+const PublicOriginSchema = z
+  .string()
+  .trim()
+  .regex(/^https?:\/\/[^/?#\\\s@]+\/?$/i, "公开 Origin 只能包含 HTTP(S) 协议、主机和可选端口")
+  .pipe(z.url());
 
 export const PublicHostConfigSchema = z.strictObject({
   enabled: z.boolean(),

@@ -107,7 +107,8 @@ export const taskToolDescriptors = {
     name: "tasks.list",
     plugin: "tasks",
     title: "列出任务",
-    description: "查询全部（all）、当前可做（next）、自身截止是今天（today）或已完成（completed）的任务。以 null 选择根目录，开启 includeDescendants 时纳入全部分类及原分类已不可用的任务。选择具体分类时可开启 includeDescendants 纳入其子分类。",
+    description:
+      "查询全部（all）、当前可做（next）、自身截止是今天（today）或已完成（completed）的任务。以 null 选择根目录，开启 includeDescendants 时纳入全部分类及原分类已不可用的任务。选择具体分类时可开启 includeDescendants 纳入其子分类。",
     risk: "normal",
     scope: "read",
     exposable: true,

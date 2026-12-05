@@ -101,7 +101,12 @@ test("keeps opposite choices on two Vaults and removes only the requested overri
 
   const firstChoices = new PluginPreferences(firstVault.files);
   const secondChoices = new PluginPreferences(secondVault.files);
-  await firstChoices.update(new Map([[pluginId, true], ["other-plugin", false]]));
+  await firstChoices.update(
+    new Map([
+      [pluginId, true],
+      ["other-plugin", false],
+    ]),
+  );
   await secondChoices.update(new Map([[pluginId, false]]));
   expect(firstChoices.selection(pluginId)).toEqual({ source: "user", enabled: true });
   expect(desiredEnabled(currentManifest, firstChoices.selection(pluginId))).toBe(true);
@@ -129,8 +134,18 @@ test("serializes one owner's requests and commits each whole batch in one write"
   const vault = await open(root);
   const preferences = new PluginPreferences(vault.files);
   const write = vi.spyOn(vault.files, "write");
-  const first = preferences.update(new Map([["first", true], ["reset-me", true]]));
-  const second = preferences.update(new Map<string, boolean | null>([["second", false], ["reset-me", null]]));
+  const first = preferences.update(
+    new Map([
+      ["first", true],
+      ["reset-me", true],
+    ]),
+  );
+  const second = preferences.update(
+    new Map<string, boolean | null>([
+      ["second", false],
+      ["reset-me", null],
+    ]),
+  );
 
   expect(await Promise.all([first, second])).toEqual([{ revision: 1 }, { revision: 2 }]);
   expect(write).toHaveBeenCalledTimes(2);
@@ -143,8 +158,18 @@ test("a concurrent create conflicts and the winner's complete batch stays on dis
   const vault = await open(root);
   const first = new PluginPreferences(vault.files);
   const second = new PluginPreferences(vault.files);
-  const winner = first.update(new Map([["first", true], ["first-extra", false]]));
-  const contender = second.update(new Map([["second", false], ["second-extra", true]]));
+  const winner = first.update(
+    new Map([
+      ["first", true],
+      ["first-extra", false],
+    ]),
+  );
+  const contender = second.update(
+    new Map([
+      ["second", false],
+      ["second-extra", true],
+    ]),
+  );
 
   await expect(contender).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   await expect(winner).resolves.toEqual({ revision: 1 });
@@ -164,7 +189,14 @@ test("preserves an external replacement made during publication even when the re
   writeFileSync(replaceFrom, external);
   changeBeforePublication(vault.files, () => renameSync(replaceFrom, preferencePath(root)));
 
-  await expect(preferences.update(new Map([["fresh", true], ["other", false]]))).rejects.toMatchObject({ code: "VERSION_CONFLICT", details: { currentVersion: versionOf(external) } });
+  await expect(
+    preferences.update(
+      new Map([
+        ["fresh", true],
+        ["other", false],
+      ]),
+    ),
+  ).rejects.toMatchObject({ code: "VERSION_CONFLICT", details: { currentVersion: versionOf(external) } });
   expect(readFileSync(preferencePath(root))).toEqual(external);
   expect(preferences.status()).toEqual({ state: "ready", revision: 1 });
   expect(preferences.selection("external")).toEqual({ source: "user", enabled: false });
@@ -177,10 +209,19 @@ test("reports a concurrent deletion without recreating the file or leaving stage
   const vault = await open(root);
   const preferences = new PluginPreferences(vault.files);
   const removed = preferencePath(root);
-  const before = readdirSync(path.dirname(removed)).filter((name) => name !== path.basename(removed)).sort();
+  const before = readdirSync(path.dirname(removed))
+    .filter((name) => name !== path.basename(removed))
+    .sort();
   changeBeforePublication(vault.files, () => unlinkSync(removed));
 
-  await expect(preferences.update(new Map([["fresh", true], ["other", false]]))).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  await expect(
+    preferences.update(
+      new Map([
+        ["fresh", true],
+        ["other", false],
+      ]),
+    ),
+  ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   expect(existsSync(removed)).toBe(false);
   expect(readdirSync(path.dirname(removed)).sort()).toEqual(before);
   expect(preferences.status()).toEqual({ state: "missing", revision: 0 });
@@ -195,9 +236,18 @@ test("failed publication leaves the previous bytes and revision intact and unblo
   const bytes = readFileSync(file);
   const entries = readdirSync(path.dirname(file)).sort();
   const failure = Object.assign(new Error("injected publication failure"), { code: "EIO" });
-  changeBeforePublication(vault.files, () => { throw failure; });
+  changeBeforePublication(vault.files, () => {
+    throw failure;
+  });
 
-  await expect(preferences.update(new Map([["fresh", true], ["other", false]]))).rejects.toBe(failure);
+  await expect(
+    preferences.update(
+      new Map([
+        ["fresh", true],
+        ["other", false],
+      ]),
+    ),
+  ).rejects.toBe(failure);
   expect(readFileSync(file)).toEqual(bytes);
   expect(readdirSync(path.dirname(file)).sort()).toEqual(entries);
   expect(preferences.status()).toEqual({ state: "ready", revision: 1 });

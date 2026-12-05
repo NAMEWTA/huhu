@@ -560,7 +560,11 @@ test("分类色号自动分配，前八项取主题色且第九项使用扩展�
     await form.getByLabel("分类名称").fill("测试分类 8");
     await form.getByRole("button", { name: "保存分类" }).click();
     await expect(form).toBeHidden();
-    const glyph = (slot: number) => page.getByTestId("task-folder-link").filter({ hasText: `测试分类 ${slot}` }).locator(".tasks-folder-glyph");
+    const glyph = (slot: number) =>
+      page
+        .getByTestId("task-folder-link")
+        .filter({ hasText: `测试分类 ${slot}` })
+        .locator(".tasks-folder-glyph");
     await expect(glyph(7)).toHaveAttribute("style", /--tasks-folder-ink-light: var\(--tag-8-text\)/);
     await expect(glyph(8)).toHaveAttribute("style", /--tasks-folder-ink-dark: hsl\(/);
     const tree = await call<TaskFolderTree>(page, "tasks.folders.list", {});
