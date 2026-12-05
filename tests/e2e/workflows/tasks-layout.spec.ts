@@ -545,6 +545,31 @@ test("P03 键盘完成与只读行", async () => {
   }
 });
 
+test("分类色号自动分配，前八项取主题色且第九项使用扩展色", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    for (let slot = 0; slot < 8; slot++) {
+      await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: `测试分类 ${slot}` });
+    }
+    await openTasks(page);
+    await page.getByTestId("task-folder-new").click();
+    const form = page.getByRole("dialog", { name: "新建分类" });
+    await expect(form.getByLabel("颜色", { exact: true })).toHaveCount(0);
+    await expect(form.getByLabel("自定义颜色")).toHaveCount(0);
+    await form.getByLabel("分类名称").fill("测试分类 8");
+    await form.getByRole("button", { name: "保存分类" }).click();
+    await expect(form).toBeHidden();
+    const glyph = (slot: number) => page.getByTestId("task-folder-link").filter({ hasText: `测试分类 ${slot}` }).locator(".tasks-folder-glyph");
+    await expect(glyph(7)).toHaveAttribute("style", /--tasks-folder-ink-light: var\(--tag-8-text\)/);
+    await expect(glyph(8)).toHaveAttribute("style", /--tasks-folder-ink-dark: hsl\(/);
+    const tree = await call<TaskFolderTree>(page, "tasks.folders.list", {});
+    expect(tree.folders.map(({ colorSlot }) => colorSlot)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  } finally {
+    await close();
+  }
+});
+
 test("多级分类与任务移动", async () => {
   const { page, close } = await openApp();
   try {
@@ -591,7 +616,7 @@ test("多级分类与任务移动", async () => {
     await page.getByRole("dialog", { name: "文件夹操作" }).getByRole("button", { name: "改名与外观" }).click();
     const edit = page.getByRole("dialog", { name: "编辑分类" });
     await edit.getByLabel("分类名称").fill("团队");
-    await edit.getByLabel("颜色").selectOption("teal");
+    await expect(edit.getByLabel("颜色", { exact: true })).toHaveCount(0);
     await edit.getByLabel("图标").selectOption("briefcase");
     await edit.getByRole("button", { name: "保存分类" }).click();
     await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -616,7 +641,7 @@ test("多级分类与任务移动", async () => {
     await move.getByRole("button", { name: "保存分类" }).click();
     await expect(row.getByRole("button", { name: "资料库 / 网站 / 草稿" })).toBeVisible();
     const tree = await call<TaskFolderTree>(page, "tasks.folders.list", {});
-    expect(tree.folders.find(({ id }) => id === work.id)).toMatchObject({ name: "团队", color: "teal", icon: "briefcase", openCount: 0 });
+    expect(tree.folders.find(({ id }) => id === work.id)).toMatchObject({ name: "团队", colorSlot: work.colorSlot, icon: "briefcase", openCount: 0 });
     expect(tree.folders.find(({ id }) => id === draft.id)).toMatchObject({ directOpenCount: 1, openCount: 1 });
     expect(await read()).toMatchObject({ id: task.id, path: task.path, folderPath: ["资料库", "网站", "草稿"] });
 

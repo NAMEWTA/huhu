@@ -17,7 +17,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 };
 const { TaskQuickAdd, useTaskQuickDrafts } = await import("../src/ui/TaskQuickAdd.js");
 
-const folder = { version: "v1", createdAt: "", updatedAt: "", color: null, icon: null, id: "work", parentId: null, name: "工作", order: 0, openCount: 0, directOpenCount: 0, path: ["工作"] };
+const folder = { version: "v1", createdAt: "", updatedAt: "", colorSlot: 0, icon: null, id: "work", parentId: null, name: "工作", order: 0, openCount: 0, directOpenCount: 0, path: ["工作"] };
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const onCreated = vi.fn();

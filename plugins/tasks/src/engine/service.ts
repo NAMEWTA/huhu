@@ -315,7 +315,7 @@ export class TasksService {
       .filter((t) => !q.query || matchesQuery(t, q.query));
     if (category === "next") return tasks.sort((a, b) => compareNextTasks(a, b, folderRank));
     if (category === "completed") return tasks.sort((a, b) => Date.parse(b.completedAt!) - Date.parse(a.completedAt!) || a.id.localeCompare(b.id));
-    if (folderId !== undefined) return tasks.sort((a, b) => folderRank.get(a.folderId)! - folderRank.get(b.folderId)! || compareTaskOrder(a, b));
+    if (folderId !== undefined) return tasks.sort((a, b) => (folderRank.get(a.folderId) ?? folderRank.size) - (folderRank.get(b.folderId) ?? folderRank.size) || compareTaskOrder(a, b));
     return tasks.sort((a, b) => rank[a.status] - rank[b.status] || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.title.localeCompare(b.title));
   }
 

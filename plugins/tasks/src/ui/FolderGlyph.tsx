@@ -1,3 +1,4 @@
+import { identityColor } from "@huhu/ui";
 import {
   Baby,
   Bike,
@@ -44,7 +45,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { CSSProperties } from "react";
-import { FOLDER_ICONS, folderColorHex } from "../shared/folder-look.js";
+import { FOLDER_ICONS } from "../shared/folder-look.js";
 
 const ICONS: Record<(typeof FOLDER_ICONS)[number][2], LucideIcon> = {
   Briefcase,
@@ -91,11 +92,18 @@ const ICONS: Record<(typeof FOLDER_ICONS)[number][2], LucideIcon> = {
 const byId = new Map<string, LucideIcon>(FOLDER_ICONS.map(([id, , name]) => [id, ICONS[name]]));
 
 /** 分类图标与颜色（外观来自分类自身；根目录用打开的文件夹）。颜色只作用于图标，名称和计数保持主题文字色。 */
-export function FolderGlyph({ icon, color, root = false, size = 14 }: { icon?: string | null; color?: string | null; root?: boolean; size?: number }) {
+export function FolderGlyph({ icon, colorSlot = null, root = false, size = 14 }: { icon?: string | null; colorSlot?: number | null; root?: boolean; size?: number }) {
   const Icon = root ? FolderOpen : ((icon ? byId.get(icon) : undefined) ?? Folder);
-  const ink = folderColorHex(color ?? null);
+  let style: CSSProperties | undefined;
+  if (colorSlot !== null) {
+    if (colorSlot < 8) style = { "--tasks-folder-ink-light": `var(--tag-${colorSlot + 1}-text)` } as CSSProperties;
+    else {
+      const [, light, dark] = identityColor(colorSlot);
+      style = { "--tasks-folder-ink-light": light, "--tasks-folder-ink-dark": dark } as CSSProperties;
+    }
+  }
   return (
-    <span className="tasks-folder-glyph" style={ink ? ({ "--tasks-folder-ink": ink } as CSSProperties) : undefined} aria-hidden>
+    <span className="tasks-folder-glyph" style={style} aria-hidden>
       <Icon size={size} />
     </span>
   );

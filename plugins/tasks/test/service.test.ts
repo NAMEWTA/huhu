@@ -5,7 +5,7 @@ import path from "node:path";
 import { newId, TaskBatchReorderInput, TaskDtoSchema, type TaskOrigin, type TaskWritable } from "@huhu/contracts";
 import { OperationLog, patchFrontmatter, SemanticRepository, SystemDeletion, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { TaskFolders } from "../src/engine/folders.js";
+import { TASK_FOLDERS_PATH, TaskFolders } from "../src/engine/folders.js";
 import { agentDispatchBlocker, TasksService, type TasksDeps } from "../src/engine/service.js";
 
 const dirs: string[] = [];
@@ -325,7 +325,7 @@ describe("TasksService（schema 3）", () => {
         { id: otherSite.id, directOpenCount: 1, openCount: 1 },
       ],
     });
-    await svc.folders.update({ id: site.id, expectedVersion: site.version, patch: { name: "网站改版", color: "FB7C05", icon: "code" } });
+    await svc.folders.update({ id: site.id, expectedVersion: site.version, patch: { name: "网站改版", icon: "code" } });
     const { folder: renamed } = await svc.folders.update({ id: work.id, expectedVersion: work.version, patch: { name: "设计" } });
     await svc.folders.move({ id: work.id, expectedVersion: renamed.version, parentId: home.id });
     expect(svc.read(first.id)).toMatchObject({ folderPath: ["家庭", "设计", "网站改版"] });
@@ -355,6 +355,89 @@ describe("TasksService（schema 3）", () => {
     expect(svc.list({ folderId: a.id }).map(({ id }) => id)).toEqual([...[a2.id, a3.id].sort(), a1.id]);
     await svc.update(a1.id, a1.version, { order: 0 });
     expect(svc.list({ folderId: a.id })[0]?.id).toBe(a1.id);
+  });
+
+  test("连续九次创建分配 0–8，重新打开、改名及移动保持各自色号", async () => {
+    const { svc, deps, root, events } = setup();
+    const created = [];
+    for (let slot = 0; slot < 9; slot++) created.push((await svc.folders.create({ name: `分类 ${slot}`, parentId: null })).folder);
+    expect(created.map(({ colorSlot }) => colorSlot)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+
+    const reopened = new TasksService(deps);
+    const first = created[0]!;
+    const ninth = created[8]!;
+    expect(reopened.folderTree().folders.map(({ colorSlot }) => colorSlot)).toEqual(created.map(({ colorSlot }) => colorSlot));
+    const renamed = await reopened.folders.update({ id: ninth.id, expectedVersion: ninth.version, patch: { name: "改名" } });
+    const moved = await reopened.folders.move({ id: ninth.id, parentId: first.id, expectedVersion: renamed.folder.version });
+    expect(moved.folder.colorSlot).toBe(8);
+    expect(svc.folderTree().folders.find(({ id }) => id === ninth.id)).toMatchObject({ path: [first.name, "改名"], colorSlot: 8 });
+    expect(JSON.parse(readFileSync(path.join(root, TASK_FOLDERS_PATH), "utf8"))).toMatchObject({ nextColorSlot: 9 });
+    expect(events.at(-1)).toEqual(["entity.changed", { kind: "task-folder", id: ninth.id, op: "updated" }]);
+  });
+
+  test("失败和版本冲突不耗号，并发用相同树版本只成功一次", async () => {
+    const { svc, root, events } = setup();
+    const { treeVersion } = await svc.folders.create({ name: "起点", parentId: null });
+    const file = path.join(root, TASK_FOLDERS_PATH);
+    const before = readFileSync(file);
+    const create = (name: string) => svc.folders.create({ name, parentId: null, expectedTreeVersion: treeVersion });
+
+    await expect(create("起点")).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+    const rejected = svc.folders.create({ name: "写入失败", parentId: null, expectedTreeVersion: treeVersion }, () => {
+      throw new Error("写入失败");
+    });
+    await expect(rejected).rejects.toThrow("写入失败");
+    expect(readFileSync(file)).toEqual(before);
+    expect(events).toHaveLength(1);
+
+    const [accepted, stale] = await Promise.allSettled([create("先写入"), create("稍后重试")]);
+    expect(accepted).toMatchObject({ status: "fulfilled", value: { folder: { colorSlot: 1 } } });
+    expect(stale).toMatchObject({ status: "rejected", reason: { code: "VERSION_CONFLICT" } });
+    expect(svc.folders.snapshot().nextColorSlot).toBe(2);
+    const retry = await svc.folders.create({ name: "稍后重试", parentId: null, expectedTreeVersion: svc.folderTree().treeVersion });
+    expect(retry.folder.colorSlot).toBe(2);
+    expect(svc.folders.snapshot().nextColorSlot).toBe(3);
+  });
+
+  test("仅存在旧索引时根保留原归属，在新树建立后只因显式归类改任务", async () => {
+    const { svc, deps, root } = setup();
+    const task = await svc.create(w(), desktop);
+    const taskPath = path.join(root, task.path);
+    const oldFolder = { id: "old-work", name: "旧分类", parentId: null, order: 0, color: "blue", icon: null, version: "v1", createdAt: task.createdAt, updatedAt: task.updatedAt };
+    const oldIndex = ".huhu/tasks/folders.json";
+    const indexBytes = Buffer.from(JSON.stringify({ schema: 1, folders: [oldFolder] }) + "\n");
+    await deps.files.write(oldIndex, indexBytes, { expectedVersion: null });
+    const taskBytes = Buffer.from(readFileSync(taskPath, "utf8").replace("folderId: null", `folderId: ${oldFolder.id}`));
+    writeFileSync(taskPath, taskBytes);
+
+    expect(svc.folderTree()).toEqual({ treeVersion: null, root: { id: null, openCount: 1, directOpenCount: 0 }, folders: [] });
+    expect(svc.list({ folderId: null, includeDescendants: true })).toMatchObject([{ id: task.id, folderId: oldFolder.id }]);
+    const orphan = svc.read(task.id);
+    expect(orphan).toMatchObject({ folderId: oldFolder.id, folderPath: [], folderProblem: expect.stringContaining(oldFolder.id) });
+    const { folder } = await svc.folders.create({ name: oldFolder.name, parentId: null });
+    expect(folder.colorSlot).toBe(0);
+    expect(folder.id).not.toBe(oldFolder.id);
+    expect(readFileSync(taskPath)).toEqual(taskBytes);
+    expect(svc.list({ folderId: folder.id, includeDescendants: true })).toEqual([]);
+    expect(await svc.update(task.id, orphan.version, { folderId: folder.id })).toMatchObject({ folderId: folder.id, folderPath: [oldFolder.name], folderProblem: null });
+    expect(readFileSync(path.join(root, oldIndex))).toEqual(indexBytes);
+  });
+
+  test("重读察觉分类文件版本变化，损坏新树在读取和写入时都保全原字节", async () => {
+    const { svc, root } = setup();
+    const { folder, treeVersion } = await svc.folders.create({ name: "初始分类", parentId: null });
+    const file = path.join(root, TASK_FOLDERS_PATH);
+    const changed = { schema: 1, nextColorSlot: 1, folders: [{ ...folder, name: "外部改名" }] };
+    writeFileSync(file, JSON.stringify(changed));
+    const refreshed = svc.folderTree();
+    expect(refreshed.treeVersion).not.toBe(treeVersion);
+    expect(refreshed.folders).toMatchObject([{ path: ["外部改名"], colorSlot: 0 }]);
+    for (const contents of ["{broken", JSON.stringify({ ...changed, nextColorSlot: 0 }), JSON.stringify({ ...changed, folders: [...changed.folders, { ...folder, id: "second", name: "另一分类" }] })]) {
+      writeFileSync(file, contents);
+      expect(() => svc.folderTree()).toThrow(expect.objectContaining({ code: "WRITE_PARTIAL", details: { path: TASK_FOLDERS_PATH, reason: expect.any(String) } }));
+      await expect(svc.folders.create({ name: "拒绝覆盖", parentId: null })).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+      expect(readFileSync(file, "utf8")).toBe(contents);
+    }
   });
 
   test("同 Vault 的两个服务并发互连只提交一条边，幂等重交保持磁盘字节和事件数", async () => {
@@ -441,7 +524,7 @@ describe("TasksService（schema 3）", () => {
 
   test("复制分类子树仅复制普通模板与内部边，编号重名，隔离授权、评论和运行", async () => {
     const { svc, repo, root } = setup();
-    const { folder } = await svc.folders.create({ parentId: null, name: "流程", color: "teal", icon: "code" });
+    const { folder } = await svc.folders.create({ parentId: null, name: "流程", icon: "code" });
     const { folder: nextFolder } = await svc.folders.create({ parentId: null, name: "后面的同级分类" });
     const { folder: inner } = await svc.folders.create({ parentId: folder.id, name: "交付" });
     const outside = await svc.create(w({ title: "外部前置" }), desktop);
@@ -460,7 +543,7 @@ describe("TasksService（schema 3）", () => {
     const firstCopy = await svc.batch.copy({ folderId: folder.id }, desktop, () => {});
     const laterCopy = await svc.batch.copy({ folderId: folder.id }, desktop, () => {});
     expect(firstCopy).toMatchObject({ name: "流程 副本", folderCount: 2, taskCount: 2 });
-    expect(svc.folders.snapshot().byId.get(firstCopy.folderId)).toMatchObject({ name: "流程 副本", color: "teal", icon: "code" });
+    expect(svc.folders.snapshot().byId.get(firstCopy.folderId)).toMatchObject({ name: "流程 副本", colorSlot: 3, icon: "code" });
     expect(svc.folders.snapshot().byId.get(laterCopy.folderId)?.name).toBe("流程 副本 2");
     expect(
       svc.folders
@@ -718,7 +801,7 @@ describe("TasksService（schema 3）", () => {
 
   test("分类系统删除按已移除项清边，确认时沿用同操作且不重复请求回收", async () => {
     const calls: string[] = [];
-    const { svc } = setup(undefined, {
+    const { svc, deps } = setup(undefined, {
       trash: async (absolute) => {
         calls.push(absolute);
         if (path.basename(absolute).startsWith("Keep")) return false;
@@ -743,12 +826,16 @@ describe("TasksService（schema 3）", () => {
     expect(partial).toMatchObject({ state: "partial", foldersRemoved: [] });
     expect(svc.read(keep.id)).toMatchObject({ folderId: folder.id, id: keep.id, version: keep.version });
     expect(svc.read(outside.id).prerequisiteIds).toEqual([keep.id]);
-    const finished = await svc.removal.resume({ operationId: partial.operationId, confirmations: [{ id: keep.id, confirmation: { token: confirmation.token, revision: confirmation.revision } }] }, options);
+    const restarted = new TasksService(deps);
+    const finished = await restarted.removal.resume({ operationId: partial.operationId, confirmations: [{ id: keep.id, confirmation: { token: confirmation.token, revision: confirmation.revision } }] }, options);
     expect(finished).toMatchObject({ state: "complete", foldersRemoved: [folder.id] });
     expect(svc.read(outside.id)).toMatchObject({ readiness: "ready", prerequisiteIds: [], inputRevision: outside.inputRevision });
     expect(calls.length).toBe(2);
     expect(await svc.removal.resume({ operationId: partial.operationId }, options)).toEqual(finished);
     expect(calls.length).toBe(2);
+    expect(restarted.folders.snapshot()).toMatchObject({ nextColorSlot: 1, ordered: [] });
+    const afterDelete = await new TasksService(deps).folders.create({ name: "删除后新建", parentId: null });
+    expect(afterDelete.folder.colorSlot).toBe(1);
   });
 
   test.each([false, true])("恢复分类删除时保留已移出原子树且待确认的任务（在副作用前移出 %s）", async (atCommit) => {
@@ -1032,7 +1119,6 @@ describe("TasksService（schema 3）", () => {
     for (const parentId of [work.id, site.id, "missing"]) {
       await expect(svc.folders.move({ id: work.id, expectedVersion: work.version, parentId })).rejects.toMatchObject({ code: "INVALID_INPUT" });
     }
-    await expect(svc.folders.create({ parentId: null, name: "未知颜色", color: "#123" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
     await expect(svc.folders.create({ parentId: null, name: "未知图标", icon: "invalid" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
     const readonly = new TaskFolders(
       new VaultFiles(root, undefined, true),
@@ -1052,7 +1138,7 @@ describe("TasksService（schema 3）", () => {
     const dangling = text.replace("folderId: null", "folderId: missing");
     writeFileSync(file, dangling);
     expect(svc.read(task.id)).toMatchObject({ folderId: "missing", folderPath: [], folderProblem: expect.stringContaining("missing") });
-    expect(svc.list({ folderId: null, includeDescendants: true })).toEqual([]);
+    expect(svc.list({ folderId: null, includeDescendants: true })).toMatchObject([{ id: task.id, folderId: "missing" }]);
     await expect(svc.create(w({ folderId: "missing" }), desktop)).rejects.toMatchObject({ code: "INVALID_INPUT" });
     const oldField = text.replace("folderId: null", "project: 工作");
     writeFileSync(file, oldField);

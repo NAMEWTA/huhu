@@ -60,7 +60,7 @@ export function TaskFilterDialog({
         disabled={covered.has(node.folder.id)}
         onChange={(event) => toggleFolder(node.folder.id, event.currentTarget.checked)}
       />
-      <FolderGlyph icon={node.folder.icon} color={node.folder.color} />
+      <FolderGlyph icon={node.folder.icon} colorSlot={node.folder.colorSlot} />
       <span className="tasks-truncate">{node.folder.name}</span>
     </label>,
     ...node.children.flatMap((child) => line(child, depth + 1)),

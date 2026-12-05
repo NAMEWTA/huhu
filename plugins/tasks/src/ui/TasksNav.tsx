@@ -118,7 +118,7 @@ export function TasksNav({
         >
           {children.length ? <IconButton icon={open ? ChevronDown : ChevronRight} size={14} label={open ? t.nav.fold(name) : t.nav.unfold(name)} aria-expanded={open} onClick={() => toggle(k)} /> : <span className="tasks-fold-space" />}
           <button type="button" className="tasks-navlink" aria-current={activeFolder(key) ? "page" : undefined} data-testid="task-folder-link" data-folder-drop={k} onClick={() => onFolder(key)}>
-            <FolderGlyph icon={look?.icon ?? null} color={look?.color ?? null} root={key === null} size={18} />
+            <FolderGlyph icon={look?.icon ?? null} colorSlot={look?.colorSlot ?? null} root={key === null} size={18} />
             <span className="tasks-truncate">{name}</span>
             <span className="tasks-count">{count}</span>
           </button>

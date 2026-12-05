@@ -20,27 +20,27 @@ const tasks = [
 ];
 const index = indexDependencies(tasks);
 
-const folder = (id: string, parentId: string | null, name = id): TaskFolder => ({
+const folder = (id: string, parentId: string | null, colorSlot: number, name = id): TaskFolder => ({
   id,
   parentId,
   name,
   order: 0,
-  color: null,
+  colorSlot,
   icon: null,
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
   version: "v1",
 });
 const sampleTree = new TaskFolderSnapshot("tree-v1", [
-  folder("A", null),
-  folder("a1", "A"),
-  folder("deep", "a1"),
-  folder("a2", "A"),
-  folder("a3", "A"),
-  folder("B", null),
-  folder("b1", "B", "a1"),
-  folder("C", null),
-]);
+  folder("A", null, 0),
+  folder("a1", "A", 1),
+  folder("deep", "a1", 2),
+  folder("a2", "A", 3),
+  folder("a3", "A", 4),
+  folder("B", null, 5),
+  folder("b1", "B", 6, "a1"),
+  folder("C", null, 7),
+], 8);
 const t2 = makeTask("T2", { folderId: "a1", tags: ["待审"], order: 10 });
 const sample = [
   makeTask("T1", { folderId: "A", prerequisiteIds: ["T2"] }),

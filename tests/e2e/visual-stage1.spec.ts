@@ -127,17 +127,17 @@ const previewTitle = "生成首页预览";
 const archivedTitle = "归档访谈素材";
 const siteName = "网站改版";
 const emptyName = "待整理";
-const folder = async (page: Page, name: string, parentId: string | null = null, appearance?: { icon: string; color: string }) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId, ...appearance })).folder;
+const folder = async (page: Page, name: string, parentId: string | null = null, icon?: string) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId, icon })).folder;
 
 const day = (offset = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now() + offset * 86_400_000);
 
 async function seedTasks(page: Page) {
-  const work = await folder(page, "工作", null, { icon: "briefcase", color: "blue" });
-  const site = await folder(page, siteName, work.id, { icon: "laptop", color: "green" });
-  const review = await folder(page, "周报", work.id, { icon: "file", color: "blue" });
-  const study = await folder(page, "学习", null, { icon: "book", color: "purple" });
-  const life = await folder(page, "生活", null, { icon: "coffee", color: "amber" });
-  await folder(page, "灵感", study.id, { icon: "lightbulb", color: "amber" });
+  const work = await folder(page, "工作", null, "briefcase");
+  const site = await folder(page, siteName, work.id, "laptop");
+  const review = await folder(page, "周报", work.id, "file");
+  const study = await folder(page, "学习", null, "book");
+  const life = await folder(page, "生活", null, "coffee");
+  await folder(page, "灵感", study.id, "lightbulb");
   const draft = await call<TaskDto>(page, "tasks.create", {
     title: taskTitle,
     folderId: site.id,

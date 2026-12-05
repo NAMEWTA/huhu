@@ -2,17 +2,12 @@ import { createRequire } from "node:module";
 import { describe, expect, test } from "vitest";
 import { addCalendarDays, categoryCount, inCategory, inputChanged, inputHash, isOverdue, processingKey, todayIn } from "../src/shared/index.js";
 
-import { FOLDER_COLORS, FOLDER_ICONS, folderColorHex, isFolderIcon, normalizeFolderColor, parseFolderHex } from "../src/shared/folder-look.js";
+import { FOLDER_ICONS, isFolderIcon } from "../src/shared/folder-look.js";
 
-test("分类外观采用 14 色与 40 图标，自定义色归一为 #rrggbb", () => {
-  expect(new Set(FOLDER_COLORS.map(([id]) => id)).size).toBe(14);
+test("分类保留 40 个可选图标", () => {
   expect(new Set(FOLDER_ICONS.map(([id]) => id)).size).toBe(40);
-  for (const [id, , hex] of FOLDER_COLORS) expect(folderColorHex(id)).toBe(hex);
   for (const [id] of FOLDER_ICONS) expect(isFolderIcon(id)).toBe(true);
   expect(isFolderIcon("unknown")).toBe(false);
-  expect(normalizeFolderColor(" FF320B ")).toBe("#ff320b");
-  expect(parseFolderHex("#ABCDEF")).toBe("#abcdef");
-  expect(normalizeFolderColor("#abc")).toBeNull();
 });
 
 const T = "2026-11-10";

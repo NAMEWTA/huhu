@@ -396,7 +396,7 @@ test("详情描述的 wiki 链接使用内嵌富文本阅读布局并委托宿�
 const folderTree = {
   treeVersion: "t1",
   root: { id: null, openCount: 2, directOpenCount: 0 },
-  folders: [{ id: "f", parentId: null, name: "网站", order: 0, color: null, icon: null, version: "v1", createdAt: "", updatedAt: "", path: ["网站"], openCount: 2, directOpenCount: 2 }],
+  folders: [{ id: "f", parentId: null, name: "网站", order: 0, colorSlot: 0, icon: null, version: "v1", createdAt: "", updatedAt: "", path: ["网站"], openCount: 2, directOpenCount: 2 }],
 };
 
 test("文件夹页的列表/关系图切换：默认列表（带依赖轨道），切到关系图才加载并与列表共用同一选中任务和详情", async () => {
@@ -475,7 +475,7 @@ const folderFixture = (id: string, fields: Partial<Folder> = {}): Folder => ({
   name: id,
   parentId: null,
   order: 0,
-  color: null,
+  colorSlot: 0,
   icon: null,
   version: `version-${id}`,
   path: [id],
@@ -876,12 +876,15 @@ test("夹内手工顺序用共享长按排序，Esc / pointercancel 不提交，
 });
 
 test("同级分类拖拽、方向键和按钮提交相同的同级锚点，拖到分类名内可跨父移动", async () => {
-  organizeFolders([folderFixture("a", { color: "blue", icon: "briefcase" }), folderFixture("b", { order: 1 }), folderFixture("c", { order: 2 })]);
+  organizeFolders([folderFixture("a", { colorSlot: 3, icon: "briefcase" }), folderFixture("b", { order: 1, colorSlot: 4 }), folderFixture("c", { order: 2, colorSlot: 8 })]);
   fixture.engine.call.mockResolvedValue({});
   render();
   const glyph = folderLine("a").querySelector<HTMLElement>(".tasks-folder-glyph")!;
-  expect(glyph.style.getPropertyValue("--tasks-folder-ink")).toBe("#2071f3");
+  expect(glyph.style.getPropertyValue("--tasks-folder-ink-light")).toBe("var(--tag-4-text)");
   expect(glyph.querySelector("svg")?.classList.contains("lucide-briefcase")).toBe(true);
+  const extended = folderLine("c").querySelector<HTMLElement>(".tasks-folder-glyph")!;
+  expect(extended.style.getPropertyValue("--tasks-folder-ink-light")).toBe("hsl(24 52% 33%)");
+  expect(extended.style.getPropertyValue("--tasks-folder-ink-dark")).toBe("hsl(24 59% 73%)");
   positionRows();
   const moved = { id: "a", expectedVersion: "version-a", expectedTreeVersion: "tree-v1" };
   const expected = { ...moved, parentId: null, placement: { beforeId: "c" } };

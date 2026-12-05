@@ -58,13 +58,13 @@ export function seedVault(vault: string): void {
     name,
     order,
     parentId: null,
-    color: null,
+    colorSlot: order,
     icon: null,
     version: "fixture",
     createdAt: T0,
     updatedAt: T0,
   }));
-  writeFileSync(path.join(tasksState, "folders.json"), JSON.stringify({ schema: 1, folders }));
+  writeFileSync(path.join(tasksState, "folder-tree.json"), JSON.stringify({ schema: 1, nextColorSlot: folders.length, folders }));
   for (const t of TASKS) writeFileSync(path.join(vault, "Tasks", `${t.title}--${t.id}.md`), taskFile(t));
   writeFileSync(path.join(vault, "示例笔记.md"), "# 示例笔记\n\n这是一段**固定**的正文，含 [[欢迎]] 链接与 `代码`。\n\n- 列表一\n- 列表二\n\n> 引用\n");
   writeFileSync(path.join(vault, "欢迎.md"), "# 欢迎\n\n回到 [[示例笔记]]。\n");

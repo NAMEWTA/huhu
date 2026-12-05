@@ -9,7 +9,7 @@ const folder = (id: string, parentId: string | null, order: number): TaskFolderT
   version: "v1",
   createdAt: "",
   updatedAt: "",
-  color: null,
+  colorSlot: order,
   icon: null,
   id,
   parentId,

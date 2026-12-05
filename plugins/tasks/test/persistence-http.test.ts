@@ -177,7 +177,7 @@ test("分类创建意图跨 Engine 重启重放，版本、权限与旧字段校
   const create = (input: object) => call<TaskFolderWriteResult>(engine, "tasks.folders.create", input, engine.rendererToken, randomUUID(), intentKey);
   const input = { parentId: null, name: "工作" };
   const saved = await create(input);
-  expect(saved).toMatchObject({ ok: true, data: { folder: { name: "工作", parentId: null }, treeVersion: expect.any(String) } });
+  expect(saved).toMatchObject({ ok: true, data: { folder: { name: "工作", parentId: null, colorSlot: 0 }, treeVersion: expect.any(String) } });
   await stop(engine);
   engine = await start(root);
   expect(await create(input)).toEqual(saved);
@@ -185,16 +185,21 @@ test("分类创建意图跨 Engine 重启重放，版本、权限与旧字段校
   const list = () => call<TaskFolderTree>(engine, "tasks.folders.list", {});
   expect(await list()).toMatchObject({ data: { folders: [{ id: saved.data.folder.id, openCount: 0 }] } });
   const { folder, treeVersion } = saved.data;
+  for (const invalidColor of [{ color: "teal" }, { colorSlot: 9 }]) {
+    expect(await call(engine, "tasks.folders.create", { parentId: null, name: "越权设色", ...invalidColor })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await call(engine, "tasks.folders.update", { id: folder.id, expectedVersion: folder.version, patch: invalidColor })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  }
   const { data: child } = await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { parentId: folder.id, name: "网站" });
+  expect(child.folder.colorSlot).toBe(1);
   expect(await call(engine, "tasks.folders.update", { id: folder.id, expectedVersion: folder.version, expectedTreeVersion: treeVersion, patch: { name: "不应写入" } })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
   expect(await call(engine, "tasks.folders.move", { id: child.folder.id, expectedVersion: "stale", parentId: null })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
   const withIntent = (capability: string, payload: unknown) => {
     const key = randomUUID();
     return () => call<TaskFolderWriteResult>(engine, capability, payload, engine.rendererToken, randomUUID(), key);
   };
-  const update = withIntent("tasks.folders.update", { id: folder.id, expectedVersion: folder.version, patch: { color: "teal" } });
+  const update = withIntent("tasks.folders.update", { id: folder.id, expectedVersion: folder.version, patch: { icon: "briefcase" } });
   const updated = await update();
-  expect(updated).toMatchObject({ ok: true, data: { folder: { color: "teal" } } });
+  expect(updated).toMatchObject({ ok: true, data: { folder: { icon: "briefcase", colorSlot: 0 } } });
   expect(await update()).toEqual(updated);
   const move = withIntent("tasks.folders.move", { id: child.folder.id, expectedVersion: child.folder.version, parentId: folder.id });
   const moved = await move();

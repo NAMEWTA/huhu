@@ -2,7 +2,7 @@ import type { TaskFolderTree, TaskFolderWriteResult } from "@huhu/contracts";
 import { Banner, Button, Field, FormDialog, Select } from "@huhu/ui";
 import { createRequestId, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
-import { DEFAULT_FOLDER_COLOR, FOLDER_COLORS, FOLDER_ICONS } from "../shared/folder-look.js";
+import { FOLDER_ICONS } from "../shared/folder-look.js";
 import { folderScope } from "../shared/folders.js";
 
 type Folder = TaskFolderTree["folders"][number];
@@ -26,7 +26,6 @@ export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved 
   const treeVersion = useRef(tree.treeVersion).current;
   const folder = edit.mode === "create" ? undefined : edit.folder;
   const [parentId, setParent] = useState<string | null>(edit.mode === "create" ? edit.parentId : edit.folder.parentId);
-  const [color, setColor] = useState(folder?.color?.startsWith("#") ? "custom" : (folder?.color ?? ""));
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const [error, setError] = useState("");
@@ -34,8 +33,6 @@ export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved 
   const nameId = useId();
   const parentLabelId = useId();
   const orderId = useId();
-  const colorId = useId();
-  const customColorId = useId();
   const iconId = useId();
   const blocked = edit.mode === "move" ? folderScope(tree.folders, edit.folder.id, true) : undefined;
   const parents = tree.folders.filter(({ id }) => !blocked?.has(id));
@@ -47,7 +44,7 @@ export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved 
     event.preventDefault();
     if (!open || writing.current) return;
     const data = new FormData(event.currentTarget);
-    const details = { name: String(data.get("name") ?? ""), color: color === "custom" ? String(data.get("customColor") ?? "") : color || null, icon: String(data.get("icon") ?? "") || null };
+    const details = { name: String(data.get("name") ?? ""), icon: String(data.get("icon") ?? "") || null };
     if (duplicate(edit.mode === "move" ? edit.folder.name : details.name)) {
       setError("目标分类已有同名子分类。");
       return;
@@ -97,22 +94,6 @@ export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved 
               <Field label="分类名称" htmlFor={nameId}>
                 <input id={nameId} name="name" defaultValue={folder?.name} required autoFocus />
               </Field>
-              <Field label="颜色" htmlFor={colorId}>
-                <Select id={colorId} value={color} onChange={(event) => setColor(event.currentTarget.value)}>
-                  <option value="">默认</option>
-                  {FOLDER_COLORS.map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                  <option value="custom">自定义</option>
-                </Select>
-              </Field>
-              {color === "custom" ? (
-                <Field label="自定义颜色" htmlFor={customColorId}>
-                  <input id={customColorId} name="customColor" defaultValue={folder?.color?.startsWith("#") ? folder.color : DEFAULT_FOLDER_COLOR} required />
-                </Field>
-              ) : null}
               <Field label="图标" htmlFor={iconId}>
                 <Select id={iconId} name="icon" defaultValue={folder?.icon ?? ""}>
                   <option value="">默认</option>

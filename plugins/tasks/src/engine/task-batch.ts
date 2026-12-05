@@ -262,6 +262,7 @@ export class TaskBatch {
         tree.assertFolder(parentId);
         const graph = this.service.dependencies.snapshot();
         const originals = tree.ordered.filter(({ id }) => tree.includes(source.id, id, true));
+        let nextColorSlot = tree.nextColorSlot;
         const mappings = new Map(originals.map(({ id }) => [id, `folder-${randomUUID()}`]));
         const folderId = mappings.get(source.id)!;
         const siblings = tree.ordered.filter((folder) => folder.parentId === parentId);
@@ -277,6 +278,7 @@ export class TaskBatch {
             id: folderId,
             parentId,
             name,
+            colorSlot: nextColorSlot++,
             version: randomUUID(),
             createdAt: at,
             updatedAt: at,
@@ -290,6 +292,7 @@ export class TaskBatch {
             ...folder,
             id: mappings.get(folder.id)!,
             parentId: mappings.get(folder.parentId!)!,
+            colorSlot: nextColorSlot++,
             version: randomUUID(),
             createdAt: at,
             updatedAt: at,
@@ -338,7 +341,7 @@ export class TaskBatch {
             taskIds.get(task.id)!,
           ).step;
         });
-        await this.publish("tasks-folders-copy", [...steps, this.service.folders.prepareWrite(tree, [...orderedFolders, ...nested])], graph.graphVersion, beforeCommit);
+        await this.publish("tasks-folders-copy", [...steps, this.service.folders.prepareWrite(tree, [...orderedFolders, ...nested], nextColorSlot)], graph.graphVersion, beforeCommit);
         for (const id of taskIds.values()) this.d.publish("entity.changed", { kind: "task", id, op: "created" });
         this.d.publish("entity.changed", { kind: "task-folder", id: folderId, op: "created" });
         return { folderId, name, treeVersion: this.service.folders.snapshot().treeVersion!, folderCount: originals.length, taskCount: taskIds.size };

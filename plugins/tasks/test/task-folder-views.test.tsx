@@ -34,7 +34,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 const { GraphBody, FolderViewSwitch, MAX_LANES } = await import("../src/ui/TaskFolderViews.js");
 
 type Folder = TaskFolderTree["folders"][number];
-const folder: Folder = { version: "v1", createdAt: "", updatedAt: "", color: null, icon: null, id: "f", parentId: null, name: "网站", order: 0, openCount: 0, directOpenCount: 0, path: ["网站"] };
+const folder: Folder = { version: "v1", createdAt: "", updatedAt: "", colorSlot: 0, icon: null, id: "f", parentId: null, name: "网站", order: 0, openCount: 0, directOpenCount: 0, path: ["网站"] };
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const onGraph = vi.fn();

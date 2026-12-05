@@ -75,7 +75,7 @@ export const DEFAULT_SYNC: SyncConfig = {
 };
 
 /** `.huhu/` 下默认纳入同步的路径（其余一律跳过：runtime/cache/ui/history/drafts/operations/claims 等）。 */
-const HUHU_INCLUDE = ["vault.json", "settings.json", "plugins.json", "notes/", "home/", "homecli/spaces/", "tasks/folders.json", "ssh/hosts/", "ssh/known_hosts", "automations/scripts.json"]; // sync/config.json 含本机的远端与分支设置，不随同步传播（两台设备各自配置）
+const HUHU_INCLUDE = ["vault.json", "settings.json", "plugins.json", "notes/", "home/", "homecli/spaces/", "tasks/folder-tree.json", "ssh/hosts/", "ssh/known_hosts", "automations/scripts.json"]; // sync/config.json 含本机的远端与分支设置，不随同步传播（两台设备各自配置）
 
 function globToRegex(pattern: string): RegExp {
   let p = pattern.trim();

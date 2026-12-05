@@ -661,12 +661,16 @@
     background: var(--selection);
   }
   .tasks-folder-glyph {
+    --tasks-folder-ink: var(--tasks-folder-ink-light, currentColor);
     display: inline-flex;
     flex: none;
-    color: var(--tasks-folder-ink, currentColor);
+    color: var(--tasks-folder-ink);
+  }
+  [data-mode="dark"] .tasks-folder-glyph {
+    --tasks-folder-ink: var(--tasks-folder-ink-dark, var(--tasks-folder-ink-light, currentColor));
   }
   .tasks-folderline .tasks-folder-glyph {
-    color: color-mix(in srgb, var(--tasks-folder-ink, currentColor) 76%, var(--text));
+    color: color-mix(in srgb, var(--tasks-folder-ink) 76%, var(--text));
   }
   .tasks-folderline .tasks-folder-glyph > svg {
     stroke-width: 1.7;

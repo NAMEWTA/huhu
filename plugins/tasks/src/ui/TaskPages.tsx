@@ -269,7 +269,7 @@ export function FolderBody({
         <TaskGroup id={`folders-${key}`} label={t.subfolders} count={children.length} collapsed={folds.isCollapsed(`folders-${key}`)} onToggle={() => folds.toggle(`folders-${key}`)}>
           {children.map((child) => (
             <button key={child.id} type="button" className="tasks-folder-child" data-testid="task-subfolder" disabled={Boolean(ctx.selection)} onClick={() => onOpenFolder(child.id)}>
-              <FolderGlyph icon={child.icon} color={child.color} />
+              <FolderGlyph icon={child.icon} colorSlot={child.colorSlot} />
               <span className="tasks-truncate">{child.name}</span>
               <span className="tasks-count">{child.openCount}</span>
             </button>
