@@ -35,7 +35,7 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
     .configureOutput({ writeOut: (s) => io.out(s.trimEnd()), writeErr: (s) => io.err(s.trimEnd()) });
   let code = 0;
   let downloadInterrupted = false;
-  const explicitEngine = () => new Option("--engine <url>", "通过已配置的回环隧道使用另一台机器的 Engine（从环境读取 HUHU_CLI_TOKEN）").conflicts("vault");
+  const explicitEngine = () => new Option("--engine <origin>", "访问公开 HTTP(S) 根 origin，使用 HUHU_ACCESS_KEY 中的 Tool Key，仅调用已开放能力。http://127.0.0.1:<port> 回环隧道使用 HUHU_CLI_TOKEN").conflicts("vault");
 
   const engine = program.command("engine").description("管理所选 Vault 的本机 Engine。计划只在机器和 Engine 在线时运行");
   for (const [action, description] of [

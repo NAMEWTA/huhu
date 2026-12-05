@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import path from "node:path";
-import { ENGINE_PORT_CONFLICT_EXIT } from "@huhu/contracts";
+import { ENGINE_PORT_CONFLICT_EXIT, PublicHostConfigSchema } from "@huhu/contracts";
 import { findVaultRoot, probeEngine, readEngineEndpoint, type EngineEndpointRecord, type EngineMode, type EngineStatus } from "@huhu/vault";
 import { setTimeout as delay } from "node:timers/promises";
 import desktopPackage from "../../desktop/package.json" with { type: "json" };
@@ -114,15 +114,19 @@ export async function connect(vaultOpt: string | undefined, opts: StartOptions =
   return { baseUrl: `http://127.0.0.1:${d.port}`, token: d.cliToken, vaultId: d.vaultId };
 }
 
-/** An explicit loopback tunnel reaches a remote Engine without opening a local Vault. */
+/** An explicit endpoint uses its own credentials and does not open a local Vault. */
 export async function connectCapabilityEndpoint(vault: string | undefined, endpoint: string | undefined): Promise<CapabilityConnection> {
   if (endpoint === undefined) return connect(vault);
-  const origin = URL.parse(endpoint);
-  if (!origin || origin.protocol !== "http:" || origin.hostname !== "127.0.0.1" || !origin.port || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) {
-    throw new ConnectError("--engine 需要带端口的 http://127.0.0.1 回环地址");
+  const parsed = PublicHostConfigSchema.shape.publicOrigin.safeParse(endpoint);
+  if (!parsed.success || parsed.data === undefined) {
+    throw new ConnectError("--engine 需要 HTTP(S) 根 origin，不能包含用户信息、路径、查询参数或片段");
   }
-  const token = process.env["HUHU_CLI_TOKEN"];
-  if (!token || /\s/u.test(token)) throw new ConnectError("请从受保护环境提供 HUHU_CLI_TOKEN");
+  const origin = new URL(parsed.data);
+  // Only the existing explicit 127.0.0.1 tunnel syntax can use the private CLI token.
+  const tunnel = origin.port !== "" && /^http:\/\/127\.0\.0\.1:\d+\/?$/i.test(parsed.data);
+  const credential = tunnel ? "HUHU_CLI_TOKEN" : "HUHU_ACCESS_KEY";
+  const token = process.env[credential];
+  if (!token || /\s/u.test(token)) throw new ConnectError(`请从受保护环境提供 ${credential}`);
   return { baseUrl: origin.origin, token };
 }
 
