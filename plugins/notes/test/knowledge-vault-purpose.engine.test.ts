@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { mkdtempDisposableSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,6 +29,7 @@ test("directory purposes share CAS, inherit for newly observed files and revoke 
   symlinkSync(fixture.files.abs("Project-old"), fixture.files.abs("Project/alias"), "dir");
   let engine: Awaited<ReturnType<typeof boot>> | undefined;
   try {
+    seedPluginPreferences(fixture.root, { mcp: true });
     engine = await boot({ vaultPath: fixture.root, create: true });
     const call = (caller: Caller, capability: string, input: object) => engine!.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     const desktop = async <T = unknown>(capability: string, input: object = {}) => {

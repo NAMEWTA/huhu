@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,6 +41,7 @@ test.skipIf(process.platform !== "linux" || process.arch !== "x64" || !coreBin |
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", home);
     vi.stubEnv("HUHU_CODEX_DISPATCH_HELPER", path.resolve(import.meta.dirname, "../src/engine/codex-dispatch-helper.cjs"));
     vi.stubEnv("XDG_CONFIG_HOME", config);
+    seedPluginPreferences(vaultPath, { homecli: true });
     engine = await boot({ vaultPath, desktopUserData, create: true, moduleCredentialProtection: new TestProtection(desktopUserData) });
     const mid = machineId();
     core = new HerdrCore({ bin: coreBin!, vaultId: engine.vault.id, machineId: mid, runtimeDir: path.join(engine.vault.runtimeDir, "herdr") });
@@ -113,6 +115,7 @@ test.skipIf(process.platform !== "linux" || process.arch !== "x64" || !coreBin |
       vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", codexBin);
       vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", codexHome);
       vi.stubEnv("HUHU_CODEX_DISPATCH_HELPER", path.resolve(import.meta.dirname, "../src/engine/codex-dispatch-helper.cjs"));
+      seedPluginPreferences(vaultPath, { homecli: true });
       engine = await boot({ vaultPath, desktopUserData, create: true, moduleCredentialProtection: new TestProtection(desktopUserData) });
       const mid = machineId();
       const runtimeDir = path.join(engine.vault.stateDir, "runtime", mid, "herdr");

@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -150,7 +151,7 @@ test("停用 Agent 且缺少 HC 和原生 PTY 时，SSH 仍可执行并分别释
   const vaultPath = path.join(fixture, "vault");
   const userData = path.join(fixture, "user-data");
   for (const directory of [bin, runtime, path.join(vaultPath, ".huhu"), userData]) mkdirSync(directory, { recursive: true, mode: 0o700 });
-  writeFileSync(path.join(vaultPath, ".huhu/plugins.json"), JSON.stringify({ builtin: { homecli: { enabled: false } } }));
+  seedPluginPreferences(vaultPath, { homecli: false, ssh: true });
   const fake = await startFakeSsh();
   fake.fs.files.set("/home/test/readme", Buffer.from("fixture"));
   vi.stubEnv("PATH", bin);

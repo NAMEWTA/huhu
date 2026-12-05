@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { openFixtureMcp } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -22,22 +23,23 @@ const roots: string[] = [];
 const engines: Array<{ engine: RunningEngine; client: EngineClient }> = [];
 const servers: Awaited<ReturnType<typeof startFakeSsh>>[] = [];
 
-async function start(vaultPath: string, desktopUserData: string, create = false) {
+async function start(vaultPath: string, desktopUserData: string, create = false, choices: Readonly<Record<string, boolean>> = {}) {
   const protection = new TestProtection(desktopUserData);
+  if (create) seedPluginPreferences(vaultPath, { ssh: true, ...choices });
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create });
   const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
   engines.push({ engine, client });
   return { engine, client, protection };
 }
 
-async function fixture() {
+async function fixture(choices?: Readonly<Record<string, boolean>>) {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-ssh-owner-"));
   roots.push(root);
   const vaultPath = path.join(root, "vault");
   const userData = path.join(root, "user-data");
   mkdirSync(vaultPath);
   mkdirSync(userData);
-  return { ...(await start(vaultPath, userData, true)), root, vaultPath, userData };
+  return { ...(await start(vaultPath, userData, true, choices)), root, vaultPath, userData };
 }
 
 async function server(options: Parameters<typeof startFakeSsh>[0]) {
@@ -278,7 +280,7 @@ engineTest.skipIf(!supportsFixtureAgent())("system ssh-agent signs a desktop loo
 });
 
 engineTest("旧主机文件不读取、不拨号并保留原件", async () => {
-  const live = await fixture();
+  const live = await fixture({ safe: true });
   const remote = await server({});
   const password = randomUUID();
   const vaultPassword = randomUUID();
@@ -353,7 +355,7 @@ engineTest("SFTP 拒绝仅绑定主机的旧请求，绑定原文件会话后可
 engineTest(
   "SSH 自有密码在 Safe 三种状态可用且备份只带可恢复定义",
   async () => {
-    const live = await fixture();
+    const live = await fixture({ safe: true });
     const secret = randomUUID();
     const remote = await server({ password: secret });
     const profile = { name: "loopback", host: "127.0.0.1", port: remote.port, user: "synthetic", authKind: "password", tags: ["loopback"], keepaliveIntervalSec: 0 };
@@ -372,6 +374,7 @@ engineTest(
     await live.client.call("plugins.setEnabled", { id: "safe", enabled: false }, { write: true });
     expect(await connect(live.client, live.engine, saved.hostId)).toBe("OK");
 
+    await live.client.call("plugins.setEnabled", { id: "mcp", enabled: true }, { write: true });
     await live.client.call("gateway.mcp.update", { enabled: true }, { write: true });
     const mcp = await openFixtureMcp(live.engine);
     const cli = new EngineClient({ ...live.client.endpoint, token: live.engine.cliToken });
@@ -489,7 +492,7 @@ engineTest(
 engineTest(
   "加密私钥与本机身份文件验证口令和主机信任，复制与删除不跨主机取用凭据",
   async () => {
-    const live = await fixture();
+    const live = await fixture({ safe: true });
     const passphrase = randomUUID();
     const wrong = randomUUID();
     const key = ssh2.utils.generateKeyPairSync("ecdsa", { bits: 256, passphrase, cipher: "aes256-ctr" });

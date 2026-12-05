@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,6 +41,7 @@ async function fixture(entry: Entry, refuseTrash = false) {
     renameSync(path.join(root, relative), retired);
     return true;
   };
+  seedPluginPreferences(root, { mcp: true });
   let engine = await boot({ vaultPath: root, create: true, moveToSystemTrash });
   work.set(root, engine);
   const callDesktop = async (capability: string, input: unknown = {}) => {

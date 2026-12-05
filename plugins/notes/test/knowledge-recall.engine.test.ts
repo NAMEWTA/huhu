@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -111,6 +112,7 @@ test("removing a core item preserves recall, and source settings match only the 
 test("a single MCP session charges tools, resources and bootstrap, with bounds and revocation", async () => {
   using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-recall-budget-"));
   writeFileSync(path.join(directory.path, "Budget.md"), "budget-canary " + "x".repeat(7000));
+  seedPluginPreferences(directory.path, { mcp: true });
   const engine = await boot({ vaultPath: directory.path, create: true });
   const desktop = (capability: string, input: object) => engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
   try {

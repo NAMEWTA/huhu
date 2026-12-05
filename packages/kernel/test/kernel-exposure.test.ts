@@ -19,6 +19,7 @@ import {
   NotificationStore,
   OperationReceipts,
   PluginManager,
+  PluginPreferences,
   TokenTable,
   WebShareService,
   createHuhuContext,
@@ -67,16 +68,17 @@ async function setup(entry: Entry) {
   const tokens = new TokenTable();
   const events = new EventBus(() => vault.id);
   const audit = new GatewayAudit();
-  const exposure = new ExposureStore(vault.files, path.join(vault.stateDir, "plugins.json"));
+  const exposure = new ExposureStore(vault.files);
   const gateway = new GatewayTokens(path.join(vault.stateDir, "gateways.json"), tokens);
   const { root: context, facade } = createHuhuContext({ registry, events, vault: undefined as never, call: async () => null });
-  const plugins = new PluginManager(context, facade, events);
+  const preferences = new PluginPreferences(vault.files);
+  const plugins = new PluginManager(context, facade, events, { selection: (id) => preferences.selection(id) });
   cleanup.push(() => plugins.disposeAll());
   for (const [id, dependsOn] of [
     ["base", []],
     ["dependent", ["base"]],
   ] as const) {
-    plugins.register({ manifest: PluginManifestSchema.parse({ id, title: id, description: "", version: "1.0.0", origin: "builtin", dependsOn }), apply: () => undefined });
+    plugins.register({ manifest: PluginManifestSchema.parse({ id, title: id, description: "", version: "1.0.0", origin: "builtin", defaultEnabled: true, dependsOn }), apply: () => undefined });
   }
   await plugins.enable("base");
   await plugins.enable("dependent");
@@ -95,7 +97,7 @@ async function setup(entry: Entry) {
   log.append({ module: secretMarker, message: secretMarker, tone: "error" });
   const probe = vi.fn(() => [{ id: "herdr", title: "Herdr Core", status: "ok" as const, detail: secretMarker }]);
   registerHealthCapabilities(registry, { vault, plugins, index, events: log, fileProblems: () => [{ path: secretMarker, kind: "note", code: "BAD", message: secretMarker }], watcherMode: () => "native", extra: probe });
-  registerSystemCapabilities(registry, plugins, exposure, () => vault.files.assertWritable(), {
+  registerSystemCapabilities(registry, plugins, preferences, exposure, () => vault.files.assertWritable(), {
     audit,
     tokens: gateway,
     resourceValidators: {
@@ -433,7 +435,7 @@ test.each(["ssh-first", "knowledge-first"] as const)("工具资源组预览和�
   expect(await update(second, stale)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
   const current = await preview(second);
   expect(await update(second, current)).toMatchObject({ ok: true, data: { revision: current.revision + 1, changed: true } });
-  const reopened = new ExposureStore(vault.files, path.join(vault.stateDir, "plugins.json"));
+  const reopened = new ExposureStore(vault.files);
   expect(reopened.snapshot()).toMatchObject({ resources: { ...ssh, ...knowledge } });
   const reverse = { "ssh.management": [...ssh["ssh.management"]].reverse() };
   const unchanged = await preview(reverse);

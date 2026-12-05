@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -60,6 +61,7 @@ function scratch() {
 
 async function start(vaultPath: string, create: boolean, desktopUserData?: string, webAssetsDir?: string) {
   historyHome = path.dirname(vaultPath);
+  if (create) seedPluginPreferences(vaultPath, { homecli: true, mcp: true });
   const engine = await boot({
     vaultPath,
     create,

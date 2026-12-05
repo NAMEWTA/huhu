@@ -1,7 +1,7 @@
 import { mkdtempDisposableSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { desiredEnabled, PluginManifestSchema } from "@huhu/contracts";
+import { PluginManifestSchema, type PluginSelection } from "@huhu/contracts";
 import { Vault } from "@huhu/vault";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
@@ -9,15 +9,15 @@ import { CapabilityRegistry, EventBus, PluginManager, createHuhuContext, defineC
 import { PLUGIN_PREFERENCES_FILE, PluginPreferences } from "../src/plugin-preferences.js";
 
 function manifest(id: string, dependsOn: string[] = []) {
-  return PluginManifestSchema.parse({ id, title: id, description: "", version: "1.0.0", origin: "builtin", dependsOn });
+  return PluginManifestSchema.parse({ id, title: id, description: "", version: "1.0.0", origin: "builtin", defaultEnabled: true, dependsOn });
 }
-function setup() {
+function setup(selection?: (id: string) => PluginSelection) {
   const registry = new CapabilityRegistry();
   const events = new EventBus(() => "vault-test");
   const seen: unknown[] = [];
   events.subscribe((e) => seen.push([e.type, e.payload]));
   const { root, facade } = createHuhuContext({ registry, events, vault: undefined as never, call: async () => null });
-  const pm = new PluginManager(root, facade, events);
+  const pm = new PluginManager(root, facade, events, selection && { selection });
   return { registry, events, pm, seen, root };
 }
 const cap = (name: string, plugin: string) => defineCapability({ name, plugin, scope: "read", input: z.object({}), output: z.unknown(), exposable: true, defaultExposed: true, handler: () => 1 });
@@ -29,9 +29,9 @@ describe("PluginManager", () => {
   ] as const)("按 %s、%s 登记时只启动获准的硬依赖，重复协调不叠加资源", async (first, second) => {
     using directory = mkdtempDisposableSync(join(tmpdir(), "huhu-plugin-dependencies-"));
     const vault = await Vault.open(directory.path, { create: true });
-    const { registry, pm, events } = setup();
+    const preferences = new PluginPreferences(vault.files);
+    const { registry, pm, events } = setup((id) => preferences.selection(id));
     try {
-      const preferences = new PluginPreferences(vault.files);
       await preferences.update(new Map([["base", false]]));
       const file = vault.files.abs(PLUGIN_PREFERENCES_FILE);
       const original = readFileSync(file);
@@ -43,7 +43,7 @@ describe("PluginManager", () => {
         ["child", { ...manifest("child", ["base"]), defaultEnabled: true }],
         ["orphan", { ...manifest("orphan", ["missing"]), defaultEnabled: true }],
         ["default-off", { ...manifest("default-off"), defaultEnabled: false }],
-        ["default-omitted", manifest("default-omitted")],
+        ["default-omitted", PluginManifestSchema.parse({ ...manifest("default-omitted"), defaultEnabled: undefined })],
       ]);
       const order = [first, second, "orphan", "default-off", "default-omitted"];
       for (const id of order) {
@@ -63,29 +63,24 @@ describe("PluginManager", () => {
           },
         });
       }
-      pm.shouldEnable = (id) => {
-        const registered = pm.list().find((plugin) => plugin.id === id);
-        return registered ? desiredEnabled(registered.manifest, preferences.selection(id)) : false;
-      };
-
       expect(pm.list().map(({ id }) => id)).toEqual(order);
       expect(applied).toEqual([]);
       expect(timers).toEqual([]);
       events.publish("engine.closing", {});
       expect(hits).toEqual([]);
-      expect(pm.shouldEnable("child")).toBe(true);
-      expect(pm.shouldEnable("base")).toBe(false);
-      expect(pm.shouldEnable("default-off")).toBe(false);
-      expect(pm.shouldEnable("default-omitted")).toBe(false);
+      expect(pm.status("child")?.desiredEnabled).toBe(true);
+      expect(pm.status("base")?.desiredEnabled).toBe(false);
+      expect(pm.status("default-off")?.desiredEnabled).toBe(false);
+      expect(pm.status("default-omitted")?.desiredEnabled).toBe(false);
       expect(readFileSync(file)).toEqual(original);
 
-      await pm.enableAll();
-      expect(await pm.enable("child")).toBe("failed");
+      await pm.reconcile();
+      expect(await pm.enable("child")).toBe("disabled");
       expect(applied).toEqual([]);
       expect(pm.isEnabled("child")).toBe(false);
-      expect(pm.error("child")).toContain("base");
+      expect(pm.status("child")).toMatchObject({ reasonCode: "dependency-disabled", missingOrDisabledDeps: ["base"] });
       expect(pm.isEnabled("orphan")).toBe(false);
-      expect(pm.error("orphan")).toMatch(/缺少.*missing/);
+      expect(pm.status("orphan")).toMatchObject({ reasonCode: "missing-dependency", missingOrDisabledDeps: ["missing"] });
       expect(pm.state("base")).toBe("disabled");
       expect(registry.list()).toEqual([]);
       expect(timers).toEqual([]);
@@ -93,8 +88,8 @@ describe("PluginManager", () => {
 
       await preferences.update(new Map([["base", true]]));
       const updated = readFileSync(file);
-      await Promise.all([pm.enableAll(), pm.enableAll()]);
-      await pm.enableAll();
+      await Promise.all([pm.reconcile(), pm.reconcile()]);
+      await pm.reconcile();
       expect(applied).toEqual(["base", "child"]);
       expect(timers).toEqual(["base", "child"]);
       events.publish("engine.closing", {});
@@ -166,20 +161,20 @@ describe("PluginManager", () => {
     const { registry, pm } = setup();
     pm.register({ manifest: manifest("base"), apply: (_c, api) => api.defineCapability(cap("base.x", "base")) });
     pm.register({ manifest: manifest("top", ["base"]), apply: (_c, api) => api.defineCapability(cap("top.x", "top")) });
-    await pm.enableAll();
+    await pm.reconcile();
     expect(pm.state("top")).toBe("active");
     expect(pm.state("base")).toBe("active");
     expect(await pm.disable("base")).toEqual(["top", "base"]);
     expect(registry.list()).toHaveLength(0);
-    await pm.enableAll();
+    await pm.reconcile();
     expect(pm.state("top")).toBe("active");
   });
 
   test("依赖缺失或依赖失败 → 不启用并说明", async () => {
     const { pm } = setup();
     pm.register({ manifest: manifest("orphan", ["ghost"]), apply: () => undefined });
-    expect(await pm.enable("orphan")).toBe("failed");
-    expect(pm.error("orphan")).toContain("ghost");
+    expect(await pm.enable("orphan")).toBe("disabled");
+    expect(pm.status("orphan")).toMatchObject({ reasonCode: "missing-dependency", missingOrDisabledDeps: ["ghost"] });
     pm.register({
       manifest: manifest("dead"),
       apply: () => {
@@ -188,8 +183,8 @@ describe("PluginManager", () => {
     });
     pm.register({ manifest: manifest("child", ["dead"]), apply: () => undefined });
     expect(await pm.enable("dead")).toBe("failed");
-    expect(await pm.enable("child")).toBe("failed");
-    expect(pm.error("child")).toContain("dead");
+    expect(await pm.enable("child")).toBe("disabled");
+    expect(pm.status("child")).toMatchObject({ reasonCode: "dependency-disabled", missingOrDisabledDeps: ["dead"] });
   });
 
   test("父插件等待同批显式启动的依赖，单独启用父插件不会启动依赖", async () => {
@@ -198,7 +193,7 @@ describe("PluginManager", () => {
     pm.register({ manifest: manifest("child", ["base"]), apply: () => void applied.push("child") });
     pm.register({ manifest: manifest("base"), apply: () => void applied.push("base") });
     try {
-      expect(await pm.enable("child")).toBe("failed");
+      expect(await pm.enable("child")).toBe("disabled");
       expect(applied).toEqual([]);
       expect(await Promise.all([pm.enable("child"), pm.enable("base")])).toEqual(["active", "active"]);
       expect(applied).toEqual(["base", "child"]);
@@ -213,11 +208,11 @@ describe("PluginManager", () => {
     pm.register({ manifest: manifest("child", ["ondemand"]), apply: () => void applied.push("child") });
     pm.register({ manifest: { ...manifest("ondemand"), activation: "on-demand" }, apply: () => void applied.push("ondemand") });
     try {
-      await pm.enableAll();
+      await pm.reconcile();
       expect(applied).toEqual([]);
-      expect(pm.error("child")).toContain("ondemand");
-      await pm.enable("ondemand");
-      await pm.enableAll();
+      expect(pm.status("child")).toMatchObject({ reasonCode: "dependency-disabled", missingOrDisabledDeps: ["ondemand"] });
+      expect(pm.status("ondemand")).toMatchObject({ reasonCode: "awaiting-activation", runtimeState: "inactive" });
+      expect(await Promise.all([pm.activateOnDemand("ondemand"), pm.activateOnDemand("ondemand")])).toEqual(["active", "active"]);
       expect(applied).toEqual(["ondemand", "child"]);
     } finally {
       await pm.disposeAll();
@@ -249,8 +244,8 @@ describe("PluginManager", () => {
       await entered;
       expect(await pm.disable("base")).toEqual(["base"]);
       finish();
-      expect(await activating).toBe("failed");
-      expect(pm.error("child")).toContain("base");
+      expect(await activating).toBe("disabled");
+      expect(pm.status("child")).toMatchObject({ reasonCode: "dependency-disabled", missingOrDisabledDeps: ["base"] });
       expect(pm.isEnabled("child")).toBe(false);
       expect(registry.get("child.ping")).toBeUndefined();
     } finally {
@@ -284,7 +279,7 @@ describe("PluginManager", () => {
           });
         },
       });
-    await pm.enableAll();
+    await pm.reconcile();
     await pm.disposeAll();
     expect(order).toEqual(["two", "one"]);
   });
@@ -341,7 +336,7 @@ describe("PluginManager", () => {
         api.events.publish("engine.closing", {});
       },
     });
-    await pm.enableAll();
+    await pm.reconcile();
     events.publish("engine.closing", {});
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -408,7 +403,6 @@ describe("PluginManager", () => {
   test("失败安装的作用域释放期间，另一插件不能取得 canonical 或 MCP 名", async () => {
     const { registry, pm } = setup();
     pm.onRegister = (m, installing) => registry.declare(m.id, m.contributes.capabilities, installing);
-    pm.onInstallConfirmed = (id) => registry.confirmPluginInstall(id);
     pm.onUnregister = (id) => registry.forgetPlugin(id);
     let enter!: () => void;
     let finish!: () => void;
@@ -423,35 +417,36 @@ describe("PluginManager", () => {
       manifest: PluginManifestSchema.parse({ ...manifest(id), origin: "external", contributes: { capabilities: [capability] } }),
       apply: () => undefined,
     });
-    const rollback = pm
-      .activateInstall({
-        ...entry("failed", name),
-        apply: (ctx, api) => {
-          api.defineCapability(cap(name, "failed"));
-          ctx.effect(() => async () => {
-            enter();
-            await release;
-          });
-          throw new Error("fixture activation failed");
-        },
-      })
-      .then(async (state) => {
-        expect(state).toBe("failed");
-        await pm.unregister("failed");
-      });
+    pm.register({
+      ...entry("failed", name),
+      apply: (ctx, api) => {
+        api.defineCapability(cap(name, "failed"));
+        ctx.effect(() => async () => {
+          enter();
+          await release;
+        });
+        throw new Error("fixture activation failed");
+      },
+    }, true);
+    const rollback = pm.enable("failed").then(async (state) => {
+      expect(state).toBe("failed");
+      await pm.unregister("failed");
+    });
     const challenger = entry("challenger", name);
     try {
       await Promise.race([entered, rollback]);
       expect(registry.knownPlugin(name)).toBe("failed");
-      await expect(pm.activateInstall(challenger)).rejects.toMatchObject({ code: "NAME_CONFLICT" });
-      await expect(pm.activateInstall(entry("alias", "fixture.concurrent_read"))).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+      expect(() => pm.register(challenger, true)).toThrow(expect.objectContaining({ code: "NAME_CONFLICT" }));
+      expect(() => pm.register(entry("alias", "fixture.concurrent_read"), true)).toThrow(expect.objectContaining({ code: "NAME_CONFLICT" }));
     } finally {
       finish();
       await rollback;
     }
     expect(registry.get(name)).toBeUndefined();
     expect(registry.knownPlugin(name)).toBeUndefined();
-    expect(await pm.activateInstall(challenger)).toBe("active");
+    pm.register(challenger, true);
+    registry.confirmPluginInstall("challenger");
+    expect(await pm.enable("challenger")).toBe("active");
     await pm.unregister("challenger");
   });
 
@@ -465,7 +460,7 @@ describe("PluginManager", () => {
         seen = api.service("svc");
       },
     });
-    await pm.enableAll();
+    await pm.reconcile();
     expect(seen).toEqual({ hello: 1 });
     await pm.disable("prov");
     let after: unknown = "unset";

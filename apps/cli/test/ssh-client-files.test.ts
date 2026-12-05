@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../engine/test/fixtures/plugin-preferences.js";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -66,6 +67,7 @@ test("SSH client files use the CLI process file system and MCP bounded blocks", 
       return undefined;
     },
   });
+  seedPluginPreferences(vaultPath, { ssh: true, mcp: true });
   const engine = await boot({ vaultPath, desktopUserData: device, moduleCredentialProtection: new TestProtection(device), create: true });
   const endpoint = "http://127.0.0.1:" + engine.port;
   const sdk = new Client({ name: "ssh-client-fixture", version: "1" });

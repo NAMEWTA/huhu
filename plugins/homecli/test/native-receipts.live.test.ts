@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { initializeMcp, issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -172,6 +173,7 @@ test.skipIf(!bin)(
       );
     }
     try {
+      seedPluginPreferences(vaultPath, { homecli: true });
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create: true });
       const runtimeDir = path.join(engine.vault.stateDir, "runtime", mid, "herdr");
       const core = new HerdrCore({ bin: bin!, vaultId: engine.vault.id, machineId: mid, runtimeDir });
@@ -303,6 +305,7 @@ test.skipIf(!bin)(
     let stopCore: (() => void) | undefined;
     try {
       writeFileSync(path.join(sandbox, "tasks-reply-fixture"), "");
+      seedPluginPreferences(vaultPath, { homecli: true, mcp: true });
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create: true });
       const mid = machineId();
       const runtimeDir = path.join(engine.vault.stateDir, "runtime", mid, "herdr");
@@ -499,6 +502,7 @@ test.skipIf(!bin).each(["CLI-only", "HTTP MCP-only"] as const)("%s creates, edit
     const detect = vi.spyOn(AgentDetector.prototype, "detect").mockResolvedValue([]);
     restoreDetect = () => detect.mockRestore();
     signalFixture("tasks-reply-fixture");
+    seedPluginPreferences(vaultPath, { homecli: true, mcp: true });
     engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create: true });
     const running = engine;
     const mid = machineId();
@@ -780,6 +784,7 @@ test.skipIf(!bin)(
     try {
       signalFixture("native-answer-fixture");
       signalFixture("allow-turn-ack");
+      seedPluginPreferences(vaultPath, { homecli: true });
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create: true });
       const mid = machineId();
       const runtimeDir = path.join(engine.vault.stateDir, "runtime", mid, "herdr");

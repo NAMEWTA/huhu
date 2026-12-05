@@ -2,7 +2,6 @@ import { isDeepStrictEqual } from "node:util";
 import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
 import { HerdrError, type HerdrClient } from "@huhu/herdr-client";
 import { bindCapability, defineCapabilityDescriptor, durableExternal, ExposureStore, toolSelection, type HuhuApi } from "@huhu/kernel";
-import path from "node:path";
 import { hostname } from "node:os";
 import { publicAgentTool } from "./tool-access.js";
 import { z } from "zod";
@@ -506,7 +505,7 @@ export const agentWorkspaceLayoutDescriptors = {
 
 export function registerWorkspaceLayout(api: HuhuApi, deps: WorkspaceDeps) {
   const service = new WorkspaceLayoutService(deps);
-  const exposure = new ExposureStore(api.vault.files, path.join(api.vault.stateDir, "plugins.json"));
+  const exposure = new ExposureStore(api.vault.files);
   api.defineCapability(bindCapability(agentWorkspaceLayoutDescriptors.workspaceGet, ({ caller }, { spaceId }) => service.read(spaceId, isWorkbenchCaller(caller))));
   api.defineCapability(
     bindCapability(agentWorkspaceLayoutDescriptors.workspaceSave, ({ caller, signal }, { spaceId, baseVersion, layout, spaceRevision }) => {

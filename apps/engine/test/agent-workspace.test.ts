@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -48,6 +49,7 @@ test.skipIf(process.platform === "win32")("桌面历史使用关联工作树的 
     ];
     writeFileSync(path.join(profile, nativeSessionId + ".jsonl"), rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
     for (const key of ["ANTIGRAVITY_CLI_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_SESSION_DIR"]) vi.stubEnv(key, path.join(fixture, "empty-profile"));
+    seedPluginPreferences(vault, { homecli: true });
     engine = await boot({ vaultPath: vault, create: true });
     await data("homecli.runtime.settings.update", {
       expectedRevision: 0,
@@ -97,6 +99,7 @@ test("桌面数据包恢复已保存分栏且不恢复终端身份或启动目�
   });
   const peek = vi.spyOn(HerdrCore.prototype, "peek").mockResolvedValue("absent");
   try {
+    seedPluginPreferences(source, { homecli: true });
     engine = await boot({ vaultPath: source, create: true });
     const [space] = await data<{ id: string }[]>("homecli.workspaces.local.list", {});
     assert(space);
@@ -272,6 +275,7 @@ test.skipIf(!coreBinary)(
       return reply.data as T;
     };
     try {
+      seedPluginPreferences(vaultPath, { homecli: true });
       engine = await boot({ vaultPath, create: true });
       core = new HerdrCore({ bin: coreBinary!, vaultId: engine.vault.id, machineId: machineId(), runtimeDir: path.join(engine.vault.runtimeDir, "herdr") });
       const spaces = () => data<{ id: string; root: string; revision: number; binding: unknown }[]>("homecli.workspaces.local.list", {});
@@ -403,6 +407,7 @@ test.skipIf(!coreBinary)(
       return reply.data as T;
     };
     try {
+      seedPluginPreferences(vaultPath, { homecli: true });
       engine = await boot({ vaultPath, create: true });
       const mid = machineId();
       core = new HerdrCore({ bin: coreBinary!, vaultId: engine.vault.id, machineId: mid, runtimeDir: path.join(engine.vault.runtimeDir, "herdr") });
@@ -493,6 +498,7 @@ test.skipIf(!coreBinary)(
       return reply.data as T;
     };
     try {
+      seedPluginPreferences(fixture, { homecli: true });
       engine = await boot({ vaultPath: fixture, create: true });
       core = new HerdrCore({ bin: coreBinary!, vaultId: engine.vault.id, machineId: machineId(), runtimeDir: path.join(engine.vault.runtimeDir, "herdr") });
       const [space] = await data<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {});
@@ -587,6 +593,7 @@ test("停用 Agent 后冷导出剔除不合法的 Space 数据，保留有效目
   const ensure = vi.spyOn(HerdrCore.prototype, "ensure").mockRejectedValue(new Error("cold export started Core"));
   let engine: RunningEngine | undefined;
   try {
+    seedPluginPreferences(source, { homecli: true });
     engine = await boot({ vaultPath: source, create: true });
     const call = (capability: string, input: unknown) => engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     const row = ".huhu/homecli/spaces/space-unrecognized.json";

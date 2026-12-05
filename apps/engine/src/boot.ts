@@ -10,6 +10,8 @@ import {
   CapabilityRegistry,
   Dispatcher,
   PluginManager,
+  PluginPreferences,
+  type PluginAdmission,
   defineCapability,
   createHuhuContext,
   EventBus,
@@ -316,16 +318,19 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     },
   });
   const safeRef: { current?: { status(): { corrupt: boolean; initialized: boolean; locked: boolean } } } = {};
-  const plugins = new PluginManager(cordisRoot, facade, events);
+  const preferences = new PluginPreferences(vault.files);
+  const plugins: PluginManager = new PluginManager(cordisRoot, facade, events, {
+    selection: (id) => preferences.selection(id),
+    admission: (id): PluginAdmission | null => external.admission(id),
+  });
   plugins.onRegister = (m, pendingInstall) => {
     if (m.origin === "external") external.declare(m, pendingInstall);
     else registry.declare(m.id, m.contributes.capabilities, pendingInstall);
   };
-  plugins.onInstallConfirmed = (id) => registry.confirmPluginInstall(id);
   plugins.onUnregister = (id) => registry.forgetPlugin(id);
   const serverRef: { current?: RunningServer } = {};
   const gatewayAudit = new GatewayAudit(path.join(runtime, "gateway-audit.ndjson"));
-  const exposure = new ExposureStore(vault.files, path.join(vault.stateDir, "plugins.json"));
+  const exposure = new ExposureStore(vault.files);
   let sshGrantTimer: NodeJS.Timeout | undefined;
   const publishToolAccess = () => events.publish("entity.changed", { kind: "tool-access", id: "policy", op: "updated" });
   function scheduleSshGrantExpiry() {
@@ -587,10 +592,10 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   registerSystemCapabilities(
     registry,
     plugins,
+    preferences,
     {
       snapshot: () => exposure.snapshot(),
       setMany: (changes, revision, assertCatalog, resources) => exposure.setMany(changes, revision, assertCatalog, resources),
-      setPluginEnabled: (id, v) => (external.has(id) ? external.setEnabled(id, v) : exposure.setPluginEnabled(id, v)),
       publishPolicyChange: () => {
         scheduleSshGrantExpiry();
         publishToolAccess();
@@ -683,17 +688,18 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     },
   });
   // 外部包、授权和本机信任从 Vault 原目录读取，运行状态回退临时目录时也一样。
-  const external = new ExternalPlugins({
+  const external: ExternalPlugins = new ExternalPlugins({
     root: vault.root,
     plugins,
     registry,
     dispatcher: () => dispatcherRef.current!,
     vaultInstance: rootIdentity ? JSON.stringify([vault.id, ...rootIdentity]) : vault.id,
     ...(process.env["HUHU_EXAMPLES_DIR"] ? { examplesDir: process.env["HUHU_EXAMPLES_DIR"] } : {}),
+    readOnly: vault.files.readOnly,
     assertWritable: () => vault.files.assertWritable(),
   });
   registerExternalPluginCapabilities(registry, external);
-  plugins.shouldEnable = (id) => (external.has(id) ? external.shouldEnable(id) : exposure.pluginEnabled(id));
+  external.load(plugins.list().map((p) => p.id));
   const real = new Dispatcher({
     registry,
     knowledgeAccess,
@@ -714,7 +720,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     pluginOrigin: (id) => plugins.originOf(id),
   });
   dispatcherRef.current = real;
-  await plugins.enableAll();
+  await plugins.reconcile({ origin: "builtin" });
   let lastSync = "";
   let closing = false;
   events.subscribe((e) => {
@@ -810,16 +816,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
 
   // 只读引擎不取写者锁，也不能覆盖或删除写者的端点描述
   serverRef.current = server;
-  // 外部扩展要经 HTTP 回调 Engine，所以在服务启动之后才登记并启动
-  external.load(plugins.list().map((p) => p.id));
-  // 只读 Vault 不启动扩展（它们可能写数据目录）；多个扩展并行启动，互不拖慢
-  if (!vault.files.readOnly)
-    await Promise.all(
-      plugins
-        .list()
-        .filter((p) => p.manifest.origin === "external" && external.shouldEnable(p.id))
-        .map((p) => plugins.enable(p.id)),
-    );
+  // 外部扩展可通过私有回环访问 Engine，监听就绪后才执行入口。
+  await plugins.reconcile({ origin: "external" });
   await exposure.initialize(registry.knownNames());
   const descriptorPath = endpointPath(vault);
   const lifecycle = !vault.readOnly && process.getuid ? opts.lifecycle : undefined;

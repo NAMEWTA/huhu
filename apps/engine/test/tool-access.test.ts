@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -79,6 +80,7 @@ test("两个 Vault 分开保存工具选择，重启保持版本，未配置的�
     }
     expect((await mcpRequest(url(a, "/mcp"), http, initializeMcp)).status).toBe(404);
 
+    expect(await data(call(a, "plugins.setEnabled", { id: "mcp", enabled: true }))).toMatchObject({ state: "active" });
     expect(await data(call(a, "gateway.mcp.update", { enabled: true }))).toMatchObject({ enabled: true });
     let httpSession = await openMcpSession(url(a, "/mcp"), http);
     expect(await mcp(a, http, httpSession, "tools/list")).toMatchObject({ result: { tools: [] } });
@@ -153,6 +155,7 @@ test("两个 Vault 分开保存工具选择，重启保持版本，未配置的�
 
 test("两份工具预览只有同一版本的首个提交能整批生效，发现、撤销和落盘共用策略", async () => {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-tool-batch-"));
+  seedPluginPreferences(root, { mcp: true });
   const engine = await boot({ vaultPath: root, create: true });
   const policyFile = path.join(root, TOOL_ACCESS_FILE);
   const changes = [
@@ -266,6 +269,7 @@ test("L11 账本默认关闭，选择开放后读取和恢复使用实时策略�
   const dir = mkdtempSync(path.join(tmpdir(), "huhu-ledger-access-"));
   let engine: RunningEngine | undefined;
   try {
+    seedPluginPreferences(dir, { ledger: true });
     const e = (engine = await boot({ vaultPath: dir, create: true }));
     const desktop = (capability: string, input = {}) => call(e, capability, input, e.rendererToken, randomUUID());
     const describe = async () => (await directory(e)).filter(({ plugin }) => plugin === "ledger");

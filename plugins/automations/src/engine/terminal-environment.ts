@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, realpathSync, statSync } from "node:fs";
-import path from "node:path";
 import { errors, HuhuError, type AutomationRuleFrontmatter, type AgentProtectedDirectory as ProtectedDirectory } from "@huhu/contracts";
 import { bindCapability, CredentialError, defineCapabilityDescriptor, ExposureStore, ModuleCredentials, toolSelection, type CapabilityContext, type CredentialAction, type CredentialOwner, type HuhuApi } from "@huhu/kernel";
 import { filesystemIdentity, VaultFiles } from "@huhu/vault";
@@ -203,7 +202,7 @@ export function registerTerminalEnvironments(
   const store = host && new ModuleCredentials({ ...host, pluginId: "automations", definition: Definition, targets: (definition) => Object.fromEntries(definition.names.map((name) => [name, definition.fingerprint])) });
   const local = host && new VaultFiles(host.localRoot, undefined, host.vault.readOnly);
   const receipts = host && local && automationReceipts(local.abs(`automations-terminal-approvals/${host.localVaultInstanceId}/receipts.ndjson`));
-  const exposure = new ExposureStore(api.vault.files, path.join(api.vault.stateDir, "plugins.json"));
+  const exposure = new ExposureStore(api.vault.files);
   const read = async (ruleId: string) => (await store?.list().catch(translate))?.find(({ entityId }) => entityId === ruleId);
   const portable = (ruleId: string) => {
     try {

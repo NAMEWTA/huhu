@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,6 +22,7 @@ test.skipIf(process.platform !== "linux" || !existsSync("/usr/bin/scp"))("deskto
   const wrong = path.join(root, "expected.bin");
   const bytes = Buffer.from([0x01, 0xff, 0, 127]);
   await writeFile(remote, bytes);
+  seedPluginPreferences(vaultPath, { ssh: true });
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
   const server = await startFakeSsh({
     noSftp: true,

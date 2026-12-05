@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -44,6 +45,7 @@ async function fixture() {
   vi.stubEnv("GIT_CONFIG_GLOBAL", privateGitConfig);
   git(vaultPath, "init", "--quiet", "--initial-branch=main");
   for (const name of ["a.git", "b.git"]) git(remoteRoot, "init", "--bare", "--quiet", "--initial-branch=main", name);
+  seedPluginPreferences(vaultPath, { versioning: true });
   const engine = await boot({ vaultPath, desktopUserData: profile, moduleCredentialProtection: new TestProtection(profile), create: true });
   const client = clientFor(engine);
   return { root, vaultPath, profile, remoteRoot, engine, client, privateGitConfig };

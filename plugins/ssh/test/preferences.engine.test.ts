@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
@@ -25,6 +26,7 @@ test("SSH default settings are revisioned per Vault and drive the next handshake
   async function open(name: string, create: boolean) {
     const vaultPath = path.join(root, name);
     if (create) await mkdir(vaultPath);
+    if (create) seedPluginPreferences(vaultPath, { ssh: true });
     const engine = await boot({ vaultPath, desktopUserData: data, moduleCredentialProtection: new TestProtection(data), create });
     engines.push(engine);
     return new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
@@ -91,6 +93,7 @@ test("saved auto-reconnect and recording preferences change subsequent transport
   const vaultPath = path.join(root, "vault");
   const desktopUserData = path.join(root, "device");
   await Promise.all([mkdir(vaultPath), mkdir(desktopUserData)]);
+  seedPluginPreferences(vaultPath, { ssh: true });
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
   const server = await startFakeSsh();
   const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });

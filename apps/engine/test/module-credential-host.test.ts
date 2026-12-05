@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -48,6 +49,7 @@ test("系统钥匙串中的模块凭据与 Safe 锁独立，ZIP 恢复到新目�
   }
 
   try {
+    seedPluginPreferences(vaultPath, { safe: true });
     source = await boot({ vaultPath, desktopUserData, create: true });
     assert(source.moduleCredentialHost);
     const { protection } = source.moduleCredentialHost;
@@ -184,6 +186,7 @@ test("Agent 启动环境的受保护变量随本机保存，ZIP 只保留配置"
   try {
     mkdirSync(vaultPath);
     mkdirSync(desktopUserData);
+    seedPluginPreferences(vaultPath, { homecli: true, safe: true });
     source = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
     const input = { ...publicFields, expectedRevision: null, changes: [{ name: variable, action: "replace", value: protectedValue }] };
     expect(await call(source, `${prefix}.save`, input, "cli")).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
@@ -248,6 +251,7 @@ test.skipIf(process.platform !== "win32" || process.arch !== "x64")(
     try {
       mkdirSync(vaultPath);
       mkdirSync(desktopUserData);
+      seedPluginPreferences(vaultPath, { homecli: true });
       engine = await boot({ vaultPath, desktopUserData, create: true });
       const rule = await data<{ id: string }>("automations.create", {
         title: "批准名称夹具",
@@ -351,6 +355,7 @@ test.skipIf(process.platform !== "win32" || process.arch !== "x64" || !coreBinar
       vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
       mkdirSync(vaultPath);
       mkdirSync(desktopUserData);
+      seedPluginPreferences(vaultPath, { homecli: true });
       engine = await boot({ vaultPath, desktopUserData, create: true });
       const rule = await call<{ id: string }>("automations.create", {
         title: "本机凭据修订竞态夹具",
@@ -439,6 +444,7 @@ test.skipIf(process.platform !== "win32" || process.arch !== "x64" || !coreBinar
       vi.stubEnv("HUHU_HOMECLI_HC_BIN", coreBinary!);
       mkdirSync(vaultPath);
       mkdirSync(desktopUserData);
+      seedPluginPreferences(vaultPath, { homecli: true, safe: true });
       source = await boot({ vaultPath, desktopUserData, create: true });
       core = new HerdrCore({ bin: coreBinary!, vaultId: source.vault.id, machineId: machineId(), runtimeDir: path.join(source.vault.runtimeDir, "herdr") });
       await data(source, "safe.setup", { password: "only-a-synthetic-password" });

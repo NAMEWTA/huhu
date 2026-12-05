@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +20,7 @@ afterEach(async () => {
 
 async function start(root = mkdtempSync(path.join(tmpdir(), "huhu-safe-engine-")), create = true) {
   if (create) dirs.push(root);
+  if (create) seedPluginPreferences(root, { safe: true });
   const engine = await boot({ vaultPath: root, create });
   engines.push(engine);
   return engine;

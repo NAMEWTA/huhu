@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { mkdtempDisposableSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -25,6 +26,7 @@ type Examples = {
 
 test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect, subject change and disconnect", async () => {
   using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-context-client-"));
+  seedPluginPreferences(tmp.path, { mcp: true });
   const engine = await boot({ vaultPath: tmp.path, create: true });
   const examplesPath = new URL("../../../apps/cli/examples/knowledge-context.mjs", import.meta.url).pathname;
   const { cliKnowledge, mcpKnowledge, knowledgeSession } = (await import(/* @vite-ignore */ examplesPath)) as Examples;

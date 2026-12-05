@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -74,6 +75,7 @@ test("C12base 桌面和 Web 按原路径、计划修订及派遣标识核实写�
     mkdirSync(vaultPath);
     mkdirSync(webAssetsDir);
     writeFileSync(path.join(webAssetsDir, "index.html"), "<!doctype html><title>Workbench fixture</title>");
+    seedPluginPreferences(vaultPath, { homecli: true });
     engine = await boot({ vaultPath, webAssetsDir, create: true, taskDispatchExecutor: null });
     const local = desktop(engine);
     const web = await invite(local);

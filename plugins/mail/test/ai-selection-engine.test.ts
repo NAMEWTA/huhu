@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { openFixtureMcp } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -21,6 +22,7 @@ test("邮件 AI 仅使用当次确认，拒绝重放、换 Vault 和旧目的地
   const second = await aiFixture();
   const hold = Promise.withResolvers<void>();
   const moduleCredentialProtection = new TestProtection(desktopUserData);
+  seedPluginPreferences(vaultPath, { mail: true });
   const engine = await boot({
     vaultPath,
     desktopUserData,

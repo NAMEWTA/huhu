@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { openFixtureMcp } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -78,6 +79,7 @@ async function useSandbox(run: (root: string) => Promise<void>) {
 
 test("Tasks production dispatch keeps providers without acceptance evidence unsupported", async () => {
   await useSandbox(async (root) => {
+    seedPluginPreferences(root, { mcp: true, homecli: true });
     const engine = await boot({ vaultPath: root, create: true });
     try {
       await active(engine, "automations", false);
@@ -131,6 +133,7 @@ test.skipIf(!bin)(
     await useSandbox(async (sandbox) => {
       const root = path.join(sandbox, "vault");
       mkdirSync(root);
+      seedPluginPreferences(root, { homecli: true });
       let engine = await boot({ vaultPath: root, create: true });
       const mid = machineId();
       const runtimeDir = path.join(engine.vault.stateDir, "runtime", mid, "herdr");

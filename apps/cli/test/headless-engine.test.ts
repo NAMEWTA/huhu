@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../engine/test/fixtures/plugin-preferences.js";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -79,6 +80,7 @@ test.skipIf(!secretService).each([false, true])("CLI 自启动复用桌面 SSH �
     vi.stubEnv("XDG_CONFIG_HOME", config);
     vi.stubEnv("HUHU_ENGINE_ENTRY", engineEntry);
     vi.stubEnv("HUHU_DESKTOP_USER_DATA", undefined);
+    seedPluginPreferences(vaultPath, { ssh: true, safe: locked });
     desktop = await boot({ vaultPath, create: true, desktopUserData: userData });
     descriptor = desktop.descriptorPath;
     protection = desktop.moduleCredentialHost?.protection;

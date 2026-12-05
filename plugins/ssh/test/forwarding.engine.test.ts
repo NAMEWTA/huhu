@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -17,6 +18,7 @@ import { localPosixRelayShell } from "./shell-relay-fixture.js";
 import { startWorkbenchTopology } from "./workbench-topology.js";
 
 async function api(vaultPath: string, desktopUserData: string, create: boolean) {
+  if (create) seedPluginPreferences(vaultPath, { ssh: true });
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create });
   const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
   return { engine, client };

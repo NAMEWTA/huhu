@@ -25,7 +25,7 @@ function setup() {
 }
 
 function manifest(id: string) {
-  return PluginManifestSchema.parse({ id, title: id, description: "", origin: "builtin", version: "1.0.0" });
+  return PluginManifestSchema.parse({ id, title: id, description: "", origin: "builtin", defaultEnabled: true, version: "1.0.0" });
 }
 
 function callbacks() {
@@ -121,7 +121,7 @@ test("uses current external grants and cancels an in-flight handler when its con
   };
   manager.register({ manifest: manifest("notes"), apply: () => undefined });
   manager.register({
-    manifest: parsedExtension,
+    manifest: { ...parsedExtension, defaultEnabled: true },
     grantedPermissions: () => grants,
     apply: (_, api) => {
       api.useService<AutomationRegistration>(AUTOMATIONS_HOST_SERVICE, (host) => {
@@ -138,6 +138,7 @@ test("uses current external grants and cancels an in-flight handler when its con
   });
   try {
     await manager.enable("automations");
+    await manager.enable("notes");
     await manager.enable("ungranted-fixture");
     await manager.enable(parsedExtension.id);
     await vi.waitFor(() => expect(registry.getAction(action.actionId)).toBeDefined());

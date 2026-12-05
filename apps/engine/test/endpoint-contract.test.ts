@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -47,6 +48,7 @@ async function capability<T>(baseUrl: string, token: string, name: string, input
 
 test("在现有端口启用 MCP 后，CLI 重新发现同一端点，独立客户端使用原 URL 与授权重连", async () => {
   const root = newVault();
+  seedPluginPreferences(root, { mcp: true });
   let engine = await start(root, { create: true });
   const port = engine.port;
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -108,6 +110,7 @@ test("占用固定端口时保留冲突，复制的描述文件也不能把另�
   const otherRoot = other.vault.root;
   const otherDescriptor = other.descriptorPath;
   await stop(other);
+  seedPluginPreferences(root, { mcp: true });
   const engine = await start(root, { create: true });
   await expect(
     startEngineServer({
@@ -135,7 +138,10 @@ test("占用固定端口时保留冲突，复制的描述文件也不能把另�
 
 test("修改端口标记待重启，端口占用时启动明确失败，原令牌无法访问另一 Vault", async () => {
   const root = newVault();
-  const occupied = await start(newVault(), { create: true });
+  const occupiedRoot = newVault();
+  seedPluginPreferences(occupiedRoot, { mcp: true });
+  seedPluginPreferences(root, { mcp: true });
+  const occupied = await start(occupiedRoot, { create: true });
   const fixed = occupied.port;
   const occupiedUrl = `http://127.0.0.1:${fixed}`;
   const first = await start(root, { create: true });
@@ -166,6 +172,7 @@ test("修改端口标记待重启，端口占用时启动明确失败，原令�
 
 test("旧 Key 文件在 Engine 中被拒绝并保全，新文件重开后只接受新 Tool Key", async () => {
   const root = newVault();
+  seedPluginPreferences(root, { mcp: true });
   const first = await start(root, { create: true });
   const file = path.join(first.vault.stateDir, "gateways.json");
   const { id, token } = await capability<{ id: string; token: string }>(`http://127.0.0.1:${first.port}`, first.rendererToken, "gateway.tokens.create", { name: "旧格式夹具" });

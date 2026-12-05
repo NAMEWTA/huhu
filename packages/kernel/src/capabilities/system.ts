@@ -25,6 +25,7 @@ import { activeSshManagementGrant, sshManagementChanges, toolResourceChanges, to
 import { auditRecordSchema, type AuditRecord } from "../gateway-audit.js";
 import type { GatewayTokens } from "../gateway-tokens.js";
 import type { PluginManager } from "../plugin-manager.js";
+import type { PluginPreferences } from "../plugin-preferences.js";
 
 /** Kernel tools are bound for the life of a Vault. Declare their metadata from the same definition as the handler. */
 export function registerKernelCapability<I, O>(registry: CapabilityRegistry, definition: CapabilityDefinition<I, O> & { risk?: CapabilityRisk; title?: string }): () => void {
@@ -75,7 +76,8 @@ const policyTarget = z.strictObject({
 export function registerSystemCapabilities(
   registry: CapabilityRegistry,
   plugins: PluginManager,
-  exposure: Pick<ExposureStore, "snapshot" | "setMany"> & { setPluginEnabled?(id: string, enabled: boolean): void; publishPolicyChange?(): void },
+  preferences: PluginPreferences,
+  exposure: Pick<ExposureStore, "snapshot" | "setMany"> & { publishPolicyChange?(): void },
   assertWritable: () => void,
   gateway?: {
     resourceValidators?: Partial<Record<ToolAccessIdGroup, (ids: readonly string[]) => boolean>>;
@@ -163,15 +165,15 @@ export function registerSystemCapabilities(
       handler: ({ caller }) =>
         plugins.list().map((p) => ({
           id: p.id,
-          title: p.manifest.title,
-          description: p.manifest.description,
-          version: p.manifest.version,
-          origin: p.manifest.origin,
-          state: p.state,
+          title: p.title,
+          description: p.description,
+          version: p.version,
+          origin: p.origin,
+          state: plugins.state(p.id)!,
           ...(isWorkbenchCaller(caller) && p.error ? { error: p.error } : {}),
-          dependsOn: p.manifest.dependsOn,
-          permissions: p.manifest.permissions,
-          contributes: { modules: p.manifest.contributes.modules, settingsPages: p.manifest.contributes.settingsPages, capabilities: p.manifest.contributes.capabilities },
+          dependsOn: p.dependsOn,
+          permissions: p.permissions,
+          contributes: p.contributes,
         })),
     }),
     registerKernelCapability(registry, {
@@ -189,47 +191,42 @@ export function registerSystemCapabilities(
           context.signal.throwIfAborted();
           assertWritable();
           const { id, enabled } = input;
+          if (id === "kernel" && isWorkbenchCaller(context.caller)) return { state: "active", alsoDisabled: [] };
+          const installed = plugins.list();
+          const target = installed.find((plugin) => plugin.id === id);
+          if (!target) throw errors.notFound("插件");
           if (!isWorkbenchCaller(context.caller)) {
-            const installed = plugins.list();
-            const target = installed.find((plugin) => plugin.id === id);
-            if (!target) throw errors.notFound("插件");
-            if (target.manifest.origin !== "builtin") throw errors.permissionDenied("外部入口只能启停内置插件");
-            if (input.expectedVersion !== target.manifest.version) throw errors.versionConflict(target.manifest.version);
+            if (target.origin !== "builtin") throw errors.permissionDenied("外部入口只能启停内置插件");
+            if (input.expectedVersion !== target.version) throw errors.versionConflict(target.version);
             const affected = new Set([id]);
             for (let size = 0; size !== affected.size;) {
               size = affected.size;
               for (const plugin of installed) {
                 if (enabled) {
-                  if (affected.has(plugin.id)) for (const dep of plugin.manifest.dependsOn) affected.add(dep);
-                } else if (plugin.state === "active" && plugin.manifest.dependsOn.some((dep) => affected.has(dep))) {
+                  if (affected.has(plugin.id)) for (const dep of plugin.dependsOn) affected.add(dep);
+                } else if (plugin.runtimeState === "active" && plugin.dependsOn.some((dep) => affected.has(dep))) {
                   affected.add(plugin.id);
                 }
               }
             }
-            if (installed.some((plugin) => affected.has(plugin.id) && plugin.manifest.origin !== "builtin")) throw errors.permissionDenied("涉及未受信插件");
+            if (installed.some((plugin) => affected.has(plugin.id) && plugin.origin !== "builtin")) throw errors.permissionDenied("涉及未受信插件");
             affected.delete(id);
             if (!enabled && JSON.stringify([...affected].sort()) !== JSON.stringify([...(input.alsoDisabled ?? [])].sort())) {
               throw errors.invalidInput("应确认连带停用的插件集合");
             }
           }
-          if (id === "kernel") return { state: "active", alsoDisabled: [] };
           const confirmCleanup = (pluginIds: readonly string[]) => {
             for (const pluginId of pluginIds) {
               const error = plugins.cleanupError(pluginId);
               if (error) throw new HuhuError(error.code, `插件已停用。${error.message}`, { retryable: false, details: { outcome: "unknown", state: "disabled", pluginId } });
             }
           };
-          if (enabled) {
-            const state = await plugins.enable(id);
-            confirmCleanup([id]);
-            if (state === "active") exposure.setPluginEnabled?.(id, true);
-            return { state, alsoDisabled: [] };
-          }
-          if (id === "mcp" && gateway?.mcp?.status().enabled) gateway.mcp.update({ enabled: false });
-          const stopped = await plugins.disable(id);
-          for (const stoppedId of stopped) exposure.setPluginEnabled?.(stoppedId, false);
-          confirmCleanup(stopped);
-          return { state: "disabled", alsoDisabled: stopped.filter((stoppedId) => stoppedId !== id) };
+          await preferences.update(new Map([[id, enabled]]));
+          if (!enabled && id === "mcp" && gateway?.mcp?.status().enabled) gateway.mcp.update({ enabled: false });
+          await plugins.reconcile({ ids: [id] });
+          const stopped = installed.filter((plugin) => plugin.id !== id && plugin.runtimeState === "active" && !plugins.isEnabled(plugin.id)).map((plugin) => plugin.id);
+          confirmCleanup([id, ...stopped]);
+          return { state: plugins.state(id) ?? "disabled", alsoDisabled: stopped };
         });
         pluginChanges = next.catch(() => undefined);
         return next;

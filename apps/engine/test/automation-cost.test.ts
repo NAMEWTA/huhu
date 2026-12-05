@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -112,6 +113,7 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
         let shellPid: number | undefined;
         const sockets: ReturnType<typeof subscribe>[] = [];
         try {
+          seedPluginPreferences(dir, { homecli: true });
           const running = (engine = await boot({ vaultPath: dir, create: true }));
           const [space] = (await call<{ id: string; revision: number }[]>(running, "homecli.workspaces.local.list", {})).data;
           const session = (

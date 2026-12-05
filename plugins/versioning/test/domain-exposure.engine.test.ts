@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -46,6 +47,7 @@ async function fixture(entry: Entry) {
   mkdirSync(profile);
   mkdirSync(vault);
   const protection = new TestProtection(profile);
+  seedPluginPreferences(vault, { versioning: true, mcp: true });
   let engine = await boot({ vaultPath: vault, desktopUserData: profile, moduleCredentialProtection: protection, create: true });
   work.set(root, engine);
   const callDesktop = async (capability: string, input: unknown = {}) => {

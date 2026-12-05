@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -30,6 +31,7 @@ test.skipIf(process.platform === "win32")("invited Web creates a four-hop SSH ro
   const topology = await startWorkbenchTopology({
     D: { onExec: (command) => (command === "pwd" ? { stdout: "/home/test\n" } : undefined), directTcpSocket: (host, port) => (host === "127.0.0.1" && port === 23456 ? destination : undefined) },
   });
+  seedPluginPreferences(vaultPath, { ssh: true });
   const engine = await boot({ vaultPath, webAssetsDir, desktopUserData: device, moduleCredentialProtection: new TestProtection(device), create: true });
   let terminal: WebSocket | undefined;
   let tcp: net.Socket | undefined;

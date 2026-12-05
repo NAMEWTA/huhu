@@ -330,7 +330,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   api.provide("taskScanOccurrences", scans);
   ctx.effect(() => () => scans.close());
   const { authorize: authorizeScan } = taskScanAuthorization(api, opts.taskScanPrincipalCurrent);
-  const exposure = new ExposureStore(api.vault.files, path.join(api.vault.stateDir, "plugins.json"));
+  const exposure = new ExposureStore(api.vault.files);
   const assertStillExposed = (c: CapabilityContext, capability: string) => {
     c.signal.throwIfAborted();
     if (!isWorkbenchCaller(c.caller) && toolSelection(exposure.snapshot(), capability) !== true) throw errors.capabilityNotExposed(capability);

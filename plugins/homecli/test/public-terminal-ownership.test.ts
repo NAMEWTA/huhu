@@ -91,7 +91,7 @@ async function fixture() {
   });
   manager = new PluginManager(context.root, context.facade, events);
   manager.register({
-    manifest: PluginManifestSchema.parse({ id: "homecli", title: "homecli", description: "", version: "1.0.0", origin: "builtin" }),
+    manifest: PluginManifestSchema.parse({ id: "homecli", title: "homecli", description: "", version: "1.0.0", origin: "builtin", defaultEnabled: true }),
     apply: (ctx, api) => {
       apply(ctx, api, {
         borrowedCore: { endpoint: core.endpoint, session: "fixture-session" },

@@ -1,4 +1,3 @@
-import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
 import {
@@ -243,7 +242,7 @@ export async function registerMailAi(
   const active = new Set<Promise<unknown>>();
   const approvals = new Map<string, PendingApproval>();
   const requests = new Map<string, ExternalApproval>();
-  const exposure = new ExposureStore(api.vault.files, path.join(api.vault.stateDir, "plugins.json"));
+  const exposure = new ExposureStore(api.vault.files);
   const prepareName = mailAiCapabilityDescriptors.prepare.name;
   const chatName = mailAiCapabilityDescriptors.chat.name;
   const notify = () => {

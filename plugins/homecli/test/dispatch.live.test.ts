@@ -95,7 +95,7 @@ test.skipIf(!bin)(
       });
       manager = new PluginManager(root, facade, events);
       manager.register({
-        manifest: PluginManifestSchema.parse({ id: "homecli", title: "homecli", description: "", version: "1.0.0", origin: "builtin" }),
+        manifest: PluginManifestSchema.parse({ id: "homecli", title: "homecli", description: "", version: "1.0.0", origin: "builtin", defaultEnabled: true }),
         apply: (ctx, api) => {
           apply(ctx, api, { herdrBin: bin!, history: { home: sandbox, env: {} }, waitingBackoffMs: { min: 50, max: 200 }, ...(withAdapter ? { dispatchProviders: { claude: adapter } } : {}) });
         },

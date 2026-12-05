@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -54,6 +55,7 @@ test.skipIf(!(await gitInstalled()))(
     }
     const settings = () => call<{ mode: string; revision: string; periodics: { pull: PlanSummary; sync: PlanSummary } }>("sync.get");
     try {
+      seedPluginPreferences(vaultPath, { versioning: true });
       engine = await boot({ vaultPath, create: true });
       await call("git.init");
       const before = await settings();

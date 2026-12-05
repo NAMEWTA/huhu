@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -87,6 +88,7 @@ test.skipIf(!bin)(
       }
     };
     try {
+      seedPluginPreferences(vaultPath, { homecli: true });
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create: true });
       const runtimeDir = path.join(engine.vault.stateDir, "runtime", mid, "herdr");
       const core = new HerdrCore({ bin: bin!, vaultId: engine.vault.id, machineId: mid, runtimeDir });

@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -14,6 +15,7 @@ test("bound SFTP properties, mutations, conflict and denial stay on the original
   const vaultPath = path.join(root, "vault");
   const desktopUserData = path.join(root, "device");
   await Promise.all([mkdir(vaultPath), mkdir(desktopUserData)]);
+  seedPluginPreferences(vaultPath, { ssh: true });
   const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
   const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });
   const primary = await startFakeSsh({ denySetAttributes: (file) => file.endsWith("/protected") });

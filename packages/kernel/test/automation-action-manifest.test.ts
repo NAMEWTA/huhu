@@ -98,6 +98,7 @@ test("inspects the installable fixture and observes its domain receipt from outs
   const plugins = new PluginManager(lifecycle.root, lifecycle.facade, events);
   const external = new ExternalPlugins({
     root: directory.path,
+    readOnly: files.readOnly,
     assertWritable: () => files.assertWritable(),
     registry,
     plugins,

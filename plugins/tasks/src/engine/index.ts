@@ -56,7 +56,6 @@ import { newId, type TaskFollowUpDispatch, type TaskRuleDispatch, type TaskSched
 import { AgentDispatchTargetInfoSchema } from "@huhu/plugin-homecli/engine";
 import { agentById, spaceCanLaunch, type Space } from "@huhu/plugin-homecli/shared";
 import { readFileSync, statSync } from "node:fs";
-import path from "node:path";
 import { z } from "zod";
 import { createAgentDispatchExecutor } from "./agent-dispatch-executor.js";
 import { TaskDispatch, type TaskDispatchExecutor } from "./dispatch.js";
@@ -839,7 +838,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     }),
   );
 
-  const exposure = new ExposureStore(api.vault.files, path.join(api.vault.stateDir, "plugins.json"));
+  const exposure = new ExposureStore(api.vault.files);
   const validateAgentTarget = (execution: TaskExecution | null | undefined) => {
     if (!execution) throw errors.invalidInput("请配置 Agent 任务的执行目标");
     const { spaceId, target, provider, model, effort } = execution;
@@ -1117,7 +1116,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       svc.removal.resume(input, deletionOptions(c), (kind) => {
         if (isWorkbenchCaller(c.caller)) return;
         const cap = kind === "folder" ? taskToolDescriptors.foldersDelete.name : kind === "batch" ? taskToolDescriptors.batchDelete.name : taskToolDescriptors.delete.name;
-        const access = new ExposureStore(api.vault.files, path.join(api.vault.stateDir, "plugins.json")).snapshot();
+        const access = new ExposureStore(api.vault.files).snapshot();
         if (toolSelection(access, cap) !== true) throw errors.capabilityNotExposed(cap);
       }),
     ),

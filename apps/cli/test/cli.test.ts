@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../engine/test/fixtures/plugin-preferences.js";
 import { issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
@@ -113,6 +114,7 @@ describe("CLI", () => {
 
   test("受权 CLI 和独立 MCP 会话 复用持久意图，同 Vault 不同身份不能读同一次调用", async () => {
     const vaultPath = tmp();
+    seedPluginPreferences(vaultPath, { mcp: true });
     let e = await boot({ vaultPath, create: true });
     engines.push(e);
     await allowTools(e, "tasks.create");
@@ -301,6 +303,7 @@ describe("CLI", () => {
   });
   test("同一 Engine 的扩展卸载与复装在目录、CLI 和 HTTP MCP 上一致", async () => {
     const vault = tmp();
+    seedPluginPreferences(vault, { mcp: true });
     const e = await boot({ vaultPath: vault, create: true });
     engines.push(e);
     const id = "review-catalog-example";
@@ -316,6 +319,7 @@ describe("CLI", () => {
           description: "",
           version: "1.0.0",
           origin: "external",
+          defaultEnabled: true,
           main: "main.mjs",
           contributes: { capabilities: [claimed] },
         }),
@@ -400,6 +404,7 @@ describe("CLI", () => {
       expect.soft(await install(fixture("review-alias", id + ".fixture_read"))).toMatchObject(conflict);
       await check("not-found", missing);
       expect(await install(source)).toMatchObject({ ok: true });
+      expect(await desktop("plugins.setEnabled", { id, enabled: true })).toMatchObject({ ok: true });
       await check("handler-missing", unbound);
     }
   }, 60_000);
@@ -423,6 +428,7 @@ describe("CLI", () => {
   }, 60000);
   test("便捷命令：tasks create/status/list、plugins list、capabilities list、inbox capture", async () => {
     const dir = tmp();
+    seedPluginPreferences(dir, { inbox: true });
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
     const run1 = async (...args: string[]) => {
@@ -498,6 +504,7 @@ describe("CLI", () => {
   });
   test("旧服务命令已移除，停用 HTTP MCP 后普通 CLI 仍可读取 Vault", async () => {
     const dir = tmp();
+    seedPluginPreferences(dir, { mcp: true });
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
     const endpoint = `http://127.0.0.1:${e.port}/mcp`;
@@ -523,6 +530,7 @@ describe("CLI", () => {
 
   test("ACC-PL-06 MCP：只列出对外开放的能力；调用经 Dispatcher 授权；safe 能力不出现；资源可读", async () => {
     const dir = tmp();
+    seedPluginPreferences(dir, { mcp: true, inbox: true, safe: true });
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
     await allowTools(e, "vault.info", "tasks.list", "inbox.capture", "vault.indexEntries", "notes.list", "notes.read");

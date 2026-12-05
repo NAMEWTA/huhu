@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { issueMcpCredential, mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession, recoveryInitialize } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -471,6 +472,7 @@ async function fixture() {
   const desktopUserData = path.join(root, "device");
   await Promise.all([mkdir(vaultPath), mkdir(desktopUserData)]);
   const protection = new TestProtection(desktopUserData);
+  seedPluginPreferences(vaultPath, { ssh: true, mcp: true });
   let engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create: true });
   const baseUrl = () => `http://127.0.0.1:${engine.port}`;
   const servers: Awaited<ReturnType<typeof startFakeSsh>>[] = [];

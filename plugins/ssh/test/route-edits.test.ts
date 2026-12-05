@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -284,6 +285,7 @@ test("Engine 工作台批量编辑同一主机配置目录，外部入口默认�
   const desktopUserData = path.join(root, "device");
   mkdirSync(vaultPath);
   mkdirSync(desktopUserData);
+  seedPluginPreferences(vaultPath, { ssh: true });
   const engine = await boot({ vaultPath, desktopUserData, create: true, moduleCredentialProtection: new TestProtection(desktopUserData) });
   cleanups.push(() => engine.shutdown());
   const call = (capability: string, input: unknown = {}, caller: "desktop" | "cli" = "desktop") => engine.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });

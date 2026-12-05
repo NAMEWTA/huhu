@@ -481,7 +481,7 @@ test.skipIf(process.platform !== "linux")("Linux sh 外部批准固定映像、�
     },
   } as unknown as HuhuApi;
   registerTerminalEnvironments(api, svc, { vault, localRoot, localVaultInstanceId: "linux-approved-test", protection: new TestProtection(keys) });
-  const access = new ExposureStore(vault.files, path.join(vault.stateDir, "plugins.json"));
+  const access = new ExposureStore(vault.files);
   const invoke = async <T>(name: string, input: unknown, caller = "desktop"): Promise<T> => {
     const capability = bindings.get(`automations.terminal.${name}`)!;
     const parsed = capability.input.parse(input);
@@ -664,7 +664,7 @@ test.skipIf(process.platform !== "linux").each(["resume", "rotate", "revoke", "p
     },
   } as unknown as HuhuApi;
   registerTerminalEnvironments(api, svc, { vault, localRoot, localVaultInstanceId: "delayed-approved", protection }, (_caller, subject) => principal && subject === "fixture");
-  const exposure = new ExposureStore(vault.files, path.join(vault.stateDir, "plugins.json"));
+  const exposure = new ExposureStore(vault.files);
   const invoke = async <T>(name: string, input: unknown, caller = "desktop"): Promise<T> => {
     const cap = bindings.get(`automations.terminal.${name}`)!;
     const result = await cap.handler({ signal: new AbortController().signal, caller, subject: "fixture", requestId: randomUUID() }, cap.input.parse(input));

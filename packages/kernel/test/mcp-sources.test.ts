@@ -80,7 +80,9 @@ async function fixture(directory: string, readOnly = false, options: { localRoot
       handler: () => ({ name: "fixture" }),
     }),
   );
-  const plugins = new PluginManager(lifecycle.root, lifecycle.facade, events);
+  const plugins = new PluginManager(lifecycle.root, lifecycle.facade, events, {
+    selection: (id) => id === "mcp" ? { source: "user", enabled: true } : { source: "default" },
+  });
   plugins.register(
     createMcpSourcePlugin({
       vaultInstance: identity,
@@ -93,7 +95,7 @@ async function fixture(directory: string, readOnly = false, options: { localRoot
       audit: (row) => audit.add(row),
     }),
   );
-  await plugins.enableAll();
+  await plugins.reconcile();
   const dispatcher = new Dispatcher({
     registry,
     audit,

@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { initializeMcp, issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -342,7 +343,9 @@ describe("Engine 启动与关闭", () => {
     expect((await call("notes.read", { path: "../x" }, "key-bad-path-1")).error?.code).toBe("PATH_OUTSIDE_VAULT");
   });
   test("inbox/archives：外部来源由身份决定；转换为任务/档案经插件权限调用；停用目标插件后拒绝", async () => {
-    const e = await boot({ vaultPath: tmp(), create: true });
+    const pluginVault = tmp();
+    seedPluginPreferences(pluginVault, { inbox: true });
+    const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
     type R = { ok: boolean; data: { id: string; source: string; status: string; result: { kind: string; id: string } | null; type: string }; error?: { code: string } };
     const call = (token: string, capability: string, input: unknown, key = `key-${capability}-${Math.random().toString(36).slice(2)}`) => post(e, token, { capability, input, requestId: "r", idempotencyKey: key }) as unknown as Promise<R>;
@@ -436,6 +439,7 @@ describe("Engine 启动与关闭", () => {
   }, 30_000);
   test("safe：外部 reveal 默认关闭，Vault 不存明文，锁定清除解锁代", async () => {
     const dir = tmp();
+    seedPluginPreferences(dir, { safe: true });
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
     type R = { ok: boolean; data: { entryId: string; accountIds: string[]; password: string; instanceId: string; generation: number }; error?: { code: string } };
@@ -463,6 +467,7 @@ describe("Engine 启动与关闭", () => {
   });
   test("homecli：默认 Space 指向 Vault 根；Provider 检测可调用；对外不开放", async () => {
     const dir = tmp();
+    seedPluginPreferences(dir, { homecli: true });
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
     const call = (token: string, capability: string, input: unknown) => post(e, token, { capability, input, requestId: "r" }) as unknown as Promise<{ ok: boolean; data: { root: string }[]; error?: { code: string } }>;
@@ -479,6 +484,7 @@ describe("Engine 启动与关闭", () => {
     async () => {
       process.env["HUHU_HOMECLI_HC_BIN"] = REAL_HERDR;
       const dir = tmp();
+      seedPluginPreferences(dir, { homecli: true });
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
       type R = { ok: boolean; data: { id: string; state: string; terminalId: string; revision: number; state2?: string; version: string | null } & { length?: number }; error?: { code: string } };
@@ -507,6 +513,7 @@ describe("Engine 启动与关闭", () => {
       process.env["HUHU_HOMECLI_HC_BIN"] = REAL_HERDR;
       const { execFileSync } = await import("node:child_process");
       const dir = tmp();
+      seedPluginPreferences(dir, { homecli: true });
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
       type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
@@ -557,6 +564,7 @@ describe("Engine 启动与关闭", () => {
   test("Agent 任务自动化的预览和立即运行使用同一持久发生与派遣记录", async () => {
     onTestFinished(withFakeCodex());
     const dir = tmp();
+    seedPluginPreferences(dir, { homecli: true });
     const e = await boot({ vaultPath: dir, create: true, taskDispatchExecutor: null });
     engines.push(e);
     const call = (capability: string, input: unknown, key = `test-${Math.random().toString(36)}`) => post(e, e.rendererToken, { capability, input, requestId: "fixture-rule", idempotencyKey: key });
@@ -595,6 +603,7 @@ describe("Engine 启动与关闭", () => {
   test("恢复 Engine 时只查询新任务派遣，旧监督记录保留原字节", async () => {
     onTestFinished(withFakeCodex());
     const dir = tmp();
+    seedPluginPreferences(dir, { homecli: true });
     let engine = await boot({ vaultPath: dir, create: true, taskDispatchExecutor: null });
     engines.push(engine);
     const call = (capability: string, input: unknown) => post(engine, engine.rendererToken, { capability, input, requestId: "cutover", idempotencyKey: `cutover-${Math.random().toString(36)}` });
@@ -649,7 +658,9 @@ describe("Engine 启动与关闭", () => {
     expect(readFileSync(path.join(dir, runPath))).toEqual(before);
   }, 60_000);
   test("versioning：命名版本、时间线、读取、恢复（经 HTTP）", async () => {
-    const e = await boot({ vaultPath: tmp(), create: true });
+    const pluginVault = tmp();
+    seedPluginPreferences(pluginVault, { versioning: true });
+    const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
     const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
@@ -687,7 +698,9 @@ describe("Engine 启动与关闭", () => {
     const { startFakeSsh } = await import("../../../plugins/ssh/test/fake-server.js");
     const srv = await startFakeSsh({ password: "s3cret-PW-marker" });
     const desktopUserData = tmp();
-    const e = await boot({ vaultPath: tmp(), desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
+    const pluginVault = tmp();
+    seedPluginPreferences(pluginVault, { ssh: true, safe: true });
+    const e = await boot({ vaultPath: pluginVault, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
     engines.push(e);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
     const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
@@ -834,7 +847,7 @@ describe("Engine 启动与关闭", () => {
       post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
     expect((await call(e1, "plugins.setEnabled", { id: "tasks", enabled: false })).data).toMatchObject({ state: "disabled" });
     expect((await call(e1, "tasks.list", {})).error?.code).toBe("PLUGIN_DISABLED");
-    expect(JSON.parse(readFileSync(path.join(dir, ".huhu/plugins.json"), "utf8")).builtin.tasks).toEqual({ enabled: false });
+    expect(JSON.parse(readFileSync(path.join(dir, ".huhu/plugins.json"), "utf8")).overrides.tasks).toEqual({ enabled: false });
     expect((await call(e1, "plugins.setEnabled", { id: "kernel", enabled: false })).data).toMatchObject({ state: "active" });
     await e1.shutdown();
     const e2 = await boot({ vaultPath: dir });
@@ -848,6 +861,7 @@ describe("Engine 启动与关闭", () => {
   }, 30_000);
   test("ACC-SY-04：诊断数据（health.run / health.events / plugins.list）不含笔记正文与保险箱的标记文本", async () => {
     const dir = tmp();
+    seedPluginPreferences(dir, { safe: true });
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
     const call = (capability: string, input: unknown) => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` });
@@ -876,6 +890,7 @@ describe("Engine 启动与关闭", () => {
     let e: RunningEngine;
     vi.stubEnv("HUHU_HOMECLI_HC_BIN", path.join(dir, "missing-herdr-core"));
     try {
+      seedPluginPreferences(dir, { homecli: true, safe: true });
       e = await boot({ vaultPath: dir, create: true });
     } finally {
       vi.unstubAllEnvs();
@@ -902,6 +917,7 @@ describe("Engine 启动与关闭", () => {
   }, 30_000);
   test("HTTP 服务令牌：创建后明文只返回一次、文件只存哈希；身份为 http（遵守开放规则）；撤销后 401；重启后仍有效", async () => {
     const dir = tmp();
+    seedPluginPreferences(dir, { safe: true });
     const e1 = await boot({ vaultPath: dir, create: true });
     type R = { ok: boolean; data: unknown; error?: { code: string } };
     const call = (e: RunningEngine, token: string, capability: string, input: unknown = {}) =>
@@ -958,6 +974,7 @@ describe("Engine 启动与关闭", () => {
     async () => {
       process.env["HUHU_HOMECLI_HC_BIN"] = REAL_HERDR;
       const dir = tmp();
+      seedPluginPreferences(dir, { homecli: true });
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
       type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
@@ -1020,6 +1037,7 @@ describe("Engine 启动与关闭", () => {
     async () => {
       process.env["HUHU_HOMECLI_HC_BIN"] = REAL_HERDR;
       const dir = tmp();
+      seedPluginPreferences(dir, { homecli: true });
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
       type R = { ok: boolean; data: unknown; error?: { code: string } };
@@ -1071,7 +1089,9 @@ describe("Engine 启动与关闭", () => {
     const { startFakeSsh } = await import("../../../plugins/ssh/test/fake-server.js");
     const srv = await startFakeSsh({ password: "pw-shell-1" });
     const desktopUserData = tmp();
-    const e = await boot({ vaultPath: tmp(), desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
+    const pluginVault = tmp();
+    seedPluginPreferences(pluginVault, { ssh: true });
+    const e = await boot({ vaultPath: pluginVault, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
     engines.push(e);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
     const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
@@ -1173,7 +1193,9 @@ describe("Engine 启动与关闭", () => {
     expect(await upgrade(e.rendererToken, "/ws/events")).toBe(200);
   }, 30_000);
   test("旧规则环境只需重新配置，工作台和工具拒绝旧格式启动", async () => {
-    const e = await boot({ vaultPath: tmp(), create: true });
+    const pluginVault = tmp();
+    seedPluginPreferences(pluginVault, { homecli: true });
+    const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
     const call = (capability: string, input: unknown = {}) => post(e, e.rendererToken, { capability, input, requestId: "legacy-terminal", idempotencyKey: "legacy-terminal-" + Math.random().toString(36).slice(2) });
     const repo = new SemanticRepository(e.vault.files, new OperationLog(e.vault.files, path.join(e.vault.stateDir, "operations")));
@@ -1224,7 +1246,9 @@ describe("Engine 启动与关闭", () => {
     30_000,
   );
   test("ACC-PL-01 停用 tasks：MCP 工具列表不再含 tasks_*，已缓存工具的调用得到 PLUGIN_DISABLED，重新启用后恢复", async () => {
-    const e = await boot({ vaultPath: tmp(), create: true });
+    const pluginVault = tmp();
+    seedPluginPreferences(pluginVault, { mcp: true });
+    const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
     const mcpToken = await issueMcpCredential(e);
     let session: string;
@@ -1250,7 +1274,9 @@ describe("Engine 启动与关闭", () => {
     expect((await tools()).some((n) => n.startsWith("tasks_"))).toBe(true);
   }, 30_000);
   test("MCP over HTTP：默认关闭(404)；开启后网关令牌可用，桌面/CLI 令牌 403；工具列表遵守开放规则；经 Dispatcher 授权", async () => {
-    const e = await boot({ vaultPath: tmp(), create: true });
+    const pluginVault = tmp();
+    seedPluginPreferences(pluginVault, { mcp: true, inbox: true });
+    const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
     const endpoint = `http://127.0.0.1:${e.port}/mcp`;
     const mcpToken = await issueMcpCredential(e);
@@ -1416,7 +1442,9 @@ describe("Engine 启动与关闭", () => {
   test("ACC-SY-08：导出受管数据包 → 在新目录导入：Markdown 与保险箱密文哈希一致，保险箱用原主密码解锁；导出结果的 SHA-256 与文件一致", async () => {
     const { createHash } = await import("node:crypto");
     const { mkdirSync, readdirSync, statSync } = await import("node:fs");
-    const e = await boot({ vaultPath: tmp(), create: true });
+    const pluginVault = tmp();
+    seedPluginPreferences(pluginVault, { safe: true });
+    const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
     type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
     const call = (token: string, capability: string, input: unknown): Promise<R> => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
@@ -1543,6 +1571,7 @@ describe("Engine 启动与关闭", () => {
         }),
       ).toMatchObject({ ok: true });
     };
+    seedPluginPreferences(root, { homecli: true });
     const original = await boot({ vaultPath: root, create: true });
     engines.push(original);
     await setCodex(original, false);
@@ -1588,7 +1617,9 @@ describe("Engine 启动与关闭", () => {
     expect((await call(e.rendererToken, "automations.read", { id: created.id })).data?.body ?? upd.data.body).toContain("第二版提示词");
   }, 30_000);
   test("审计回归：/mcp 受单令牌并发上限约束（超过 32 个同时进行的请求得到 429）", async () => {
-    const e = await boot({ vaultPath: tmp(), create: true });
+    const pluginVault = tmp();
+    seedPluginPreferences(pluginVault, { mcp: true });
+    const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
     await post(e, e.rendererToken, { capability: "gateway.mcp.update", input: { enabled: true }, requestId: "r", idempotencyKey: "key-mcp-enable-1" });
     const endpoint = `http://127.0.0.1:${e.port}/mcp`;

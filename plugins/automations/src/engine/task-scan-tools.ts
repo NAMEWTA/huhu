@@ -1,4 +1,3 @@
-import path from "node:path";
 import { AgentInputSchema, errors, HuhuError, type Caller } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, ExposureStore, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
@@ -101,7 +100,7 @@ export const taskScanToolDescriptors = {
 };
 
 export function taskScanAuthorization(api: HuhuApi, isPrincipalCurrent?: TaskScanPrincipalCheck) {
-  const exposure = new ExposureStore(api.vault.files, path.join(api.vault.stateDir, "plugins.json"));
+  const exposure = new ExposureStore(api.vault.files);
   const principalFor = ({ caller, subject }: CapabilityContext): { caller: ExternalCaller; subject: string } => {
     if ((caller !== "cli" && caller !== "mcp" && caller !== "http") || !subject) throw errors.permissionDenied("任务扫描工具需要已认证的外部身份");
     return { caller, subject };

@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,6 +38,7 @@ test("SSH management grants bind a named MCP credential, enforce owner receipts 
   try {
     mkdirSync(vault);
     mkdirSync(profile);
+    seedPluginPreferences(vault, { ssh: true, mcp: true });
     const launch = () => boot({ vaultPath: vault, desktopUserData: profile, moduleCredentialProtection: new TestProtection(profile), create: true });
     engine = await launch();
     const desktop = async (capability: string, input: unknown = {}) => {
@@ -210,6 +212,7 @@ test.each(["cli", "mcp"] as const)("%s SSH Vault settings are individually autho
     mkdirSync(vault);
     mkdirSync(profile);
     const protection = new TestProtection(profile);
+    seedPluginPreferences(vault, { ssh: true, mcp: true });
     engine = await boot({ vaultPath: vault, desktopUserData: profile, moduleCredentialProtection: protection, create: true });
     const desktop = (capability: string, input: unknown = {}) => engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     const success = async (capability: string, input?: unknown) => {

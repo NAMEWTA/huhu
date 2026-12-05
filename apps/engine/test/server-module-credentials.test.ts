@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -68,6 +69,7 @@ test.skipIf(process.platform !== "linux")("Mail and SSH authenticate after an En
 
   async function start(create: boolean) {
     const protection = fixture.provider();
+    if (create) seedPluginPreferences(vaultPath, { safe: true, mail: true, ssh: true });
     live = await boot({ vaultPath, desktopUserData: state, moduleCredentialProtection: protection, create, taskDispatchExecutor: null });
     expect(live.moduleCredentialHost?.protection === protection).toBe(true);
     return live;

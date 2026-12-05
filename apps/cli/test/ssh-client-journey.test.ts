@@ -1,6 +1,7 @@
+import { seedPluginPreferences } from "../../engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -82,7 +83,7 @@ test.skipIf(process.platform === "win32").each(["CLI", "MCP"] as const)("%s owns
   const device = path.join(root, "device");
   const destination = path.join(root, "destination");
   await Promise.all([mkdir(path.join(vaultPath, ".huhu"), { recursive: true }), mkdir(device)]);
-  await writeFile(path.join(vaultPath, ".huhu", "plugins.json"), JSON.stringify({ builtin: { homecli: { enabled: false } } }));
+  seedPluginPreferences(vaultPath, { homecli: false, ssh: true, ...(entry === "MCP" && { mcp: true }) });
   const target = { host: "127.0.0.1", port: 34567 };
   const makeEcho = () => net.createServer((socket) => socket.pipe(socket));
   const fromD = makeEcho();

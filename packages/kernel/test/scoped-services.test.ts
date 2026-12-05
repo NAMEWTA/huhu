@@ -9,7 +9,7 @@ function manager() {
 }
 
 function manifest(id: string, origin: "builtin" | "external" = "builtin", permissions: string[] = []) {
-  return PluginManifestSchema.parse({ id, origin, permissions, title: id, description: "", version: "1.0.0" });
+  return PluginManifestSchema.parse({ id, origin, permissions, defaultEnabled: true, title: id, description: "", version: "1.0.0" });
 }
 
 test.each([

@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { openFixtureMcp } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -46,6 +47,7 @@ test("通过 Engine HTTP 按真实主机 ID 搜索、整理和重开同一个 Va
   mkdirSync(desktopUserData);
   let engine: RunningEngine | undefined;
   try {
+    seedPluginPreferences(root, { ssh: true });
     const live = await boot({ vaultPath: root, desktopUserData, create: true });
     engine = live;
     const alice = await saveHost(live, { name: "Mirror", user: "alice", host: "mirror.invalid", tags: ["Blue"] });
@@ -174,6 +176,7 @@ test("首次及后续并发写入只有一个胜者，并沿用静态目录与�
   const root = mkdtempSync(path.join(tmpdir(), "huhu-ssh-version-"));
   let engine: RunningEngine | undefined;
   try {
+    seedPluginPreferences(root, { ssh: true, mcp: true });
     const live = await boot({ vaultPath: root, create: true });
     engine = live;
     const catalog = z.array(z.object({ name: z.string(), scope: z.string(), availability: z.string() }));
@@ -250,6 +253,7 @@ test("导入确认只创建明确选中的主机，分组失败后可按原身�
   mkdirSync(desktopUserData);
   let engine: RunningEngine | undefined;
   try {
+    seedPluginPreferences(root, { ssh: true });
     const live = await boot({ vaultPath, desktopUserData, create: true });
     engine = live;
     const existing = await saveHost(live, { name: "Mirror", user: "alice", host: "mirror.invalid" });

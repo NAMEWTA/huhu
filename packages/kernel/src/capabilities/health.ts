@@ -50,10 +50,11 @@ function publicChecks(checks: HealthCheck[]): HealthCheck[] {
 /** 健康检查：只读，汇总各子系统的真实状态。 */
 export async function runHealth(d: HealthDeps): Promise<{ overall: "ok" | "warning" | "error"; checks: HealthCheck[] }> {
   const checks: HealthCheck[] = [];
-  const failed = d.plugins.list().filter((p) => p.state === "failed");
+  const plugins = d.plugins.list();
+  const failed = plugins.filter((p) => p.runtimeState === "failed");
   checks.push(
     failed.length === 0
-      ? { id: "plugins", title: "插件", status: "ok", detail: `${d.plugins.list().filter((p) => p.state === "active").length} 个插件运行正常` }
+      ? { id: "plugins", title: "插件", status: "ok", detail: `${plugins.filter((p) => p.runtimeState === "active").length} 个插件运行正常` }
       : { id: "plugins", title: "插件", status: "error", detail: failed.map((p) => `${p.id}：${p.error ?? "启动失败"}`).join("；"), action: { label: "打开插件中心", target: "plugins" } },
   );
   const problems = d.fileProblems();
@@ -139,7 +140,7 @@ export function registerHealthCapabilities(registry: CapabilityRegistry, d: Heal
       return {
         time: new Date().toISOString(),
         vault: { id: d.vault.id, readOnly: d.vault.readOnly, counts: d.index.counts() },
-        plugins: d.plugins.list().map((p) => ({ id: p.id, version: p.manifest.version, state: p.state, ...(workbench && p.error ? { error: p.error } : {}) })),
+        plugins: d.plugins.list().map((p) => ({ id: p.id, version: p.version, state: d.plugins.state(p.id)!, ...(workbench && p.error ? { error: p.error } : {}) })),
         overall: r.overall,
         checks: workbench ? r.checks : publicChecks(r.checks),
         events: events.map(({ time, module, message, tone }) => ({ time, module, message, tone })),

@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../engine/test/fixtures/plugin-preferences.js";
 import { issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -116,6 +117,7 @@ test.skipIf(!(linux || (process.platform === "win32" && process.arch === "x64"))
       mkdirSync(userData);
       if (linux) mkdirSync(keys);
       if (linux) writeFileSync(counter, "", { mode: 0o600 });
+      seedPluginPreferences(vault, { homecli: true });
       e = await boot({ vaultPath: vault, create: true, desktopUserData: userData, ...(moduleCredentialProtection && { moduleCredentialProtection }) });
       const command = linux
         ? `test -n "$HUHU_RULE_SECRET_FIXTURE" || exit 7; printf 'executed\\n' >> '${counter.replaceAll("'", `'"'"'`)}' || exit 8; printf '%s\\n' "$HUHU_RULE_SECRET_FIXTURE" approved-fixture-ok; pwd -P`
@@ -299,6 +301,7 @@ test.skipIf(process.platform === "win32")("POSIX 拒绝向外部批准 default �
   mkdirSync(desktopUserData);
   let engine: RunningEngine | undefined;
   try {
+    seedPluginPreferences(vaultPath, { homecli: true });
     engine = await boot({ vaultPath, desktopUserData, create: true });
     const call = (capability: string, input: unknown) => engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     const created = await call("automations.create", {

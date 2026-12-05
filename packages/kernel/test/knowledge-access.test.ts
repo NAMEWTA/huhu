@@ -28,7 +28,7 @@ function data<T = unknown>(result: CapabilityResult<unknown>): T {
 test.each(["ssh-first", "knowledge-first"] as const)("resource patch CAS preserves the other group (%s)", async (order) => {
   using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-scope-cas-"));
   const vault = await Vault.open(directory.path, { create: true });
-  const store = new ExposureStore(vault.files, path.join(vault.stateDir, "plugins.json"));
+  const store = new ExposureStore(vault.files);
   try {
     await store.initialize([]);
     const ssh = { "ssh.hosts": ["host-example1"] };
@@ -44,7 +44,7 @@ test.each(["ssh-first", "knowledge-first"] as const)("resource patch CAS preserv
   }
   const reopened = await Vault.open(directory.path);
   try {
-    const actual = new ExposureStore(reopened.files, path.join(reopened.stateDir, "plugins.json"));
+    const actual = new ExposureStore(reopened.files);
     expect(actual.snapshot()).toMatchObject({ revision: 2, resources: { "ssh.hosts": ["host-example1"], "knowledge.scopes": ["scope-example1"] } });
     expect(await actual.setMany([], 2, undefined, { "knowledge.scopes": [] })).toEqual({ revision: 3, changed: true });
     expect(actual.snapshot()).toMatchObject({ revision: 3, resources: { "ssh.hosts": ["host-example1"], "knowledge.scopes": [] } });

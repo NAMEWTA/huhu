@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
 import { expect, test } from "vitest";
@@ -87,6 +88,7 @@ test("home delegates Notes reads with the current MCP credential grant", async (
   });
   let engine: Awaited<ReturnType<typeof boot>> | undefined;
   try {
+    seedPluginPreferences(f.root, { mcp: true });
     engine = await boot({ vaultPath: f.root, create: true });
     const desktop = async <T>(capability: string, input: object) => {
       const answer = await engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });

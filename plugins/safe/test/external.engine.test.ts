@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -42,14 +43,15 @@ async function request(...args: Parameters<typeof requestResponse>) {
   return CapabilityResultSchema.parse(await response.json());
 }
 
-async function fixture(run: (open: (options?: { webAssetsDir?: string }) => Promise<RunningEngine>, temp: string) => Promise<void>) {
+async function fixture(run: (open: (options?: { webAssetsDir?: string; mcp?: true }) => Promise<RunningEngine>, temp: string) => Promise<void>) {
   const parent = realpathSync.native(tmpdir());
   const temp = mkdtempSync(path.join(parent, "huhu-safe-external-"));
   const engines: RunningEngine[] = [];
   try {
-    await run(async (options = {}) => {
+    await run(async ({ mcp, ...options } = {}) => {
       const vaultPath = mkdtempSync(path.join(parent, "huhu-safe-external-vault-"));
       try {
+        seedPluginPreferences(vaultPath, { safe: true, ...(mcp && { mcp }) });
         const engine = await boot({ vaultPath, create: true, ...options });
         engines.push(engine);
         return engine;
@@ -135,7 +137,7 @@ engineTest(
       expectCode(await desktop("safe.items.save", { allowedModules: ["ssh"] }), "CAPABILITY_NOT_FOUND");
       expectCode(await desktop("safe.items.reveal", { id: legacy.id }), "CAPABILITY_NOT_FOUND");
       // Use an independently created current-format Safe for the cross-entry test.
-      const live = await open();
+      const live = await open({ mcp: true });
       const control = (name: string, input: unknown = {}) => request(live, live.rendererToken, name, input);
       const set = async (capability: string, exposed: boolean) => success(await control("gateway.update", { capability, exposed }));
       const auth = async () => success<{ token: string; id: string }>(await control("gateway.tokens.create", { name: "safe synthetic tool" }));
@@ -271,7 +273,7 @@ engineTest(
   "真实授权撤销挡住暂存写入及迟到明文，锁定后同键复查当前会话",
   async () => {
     await fixture(async (open) => {
-      const e = await open();
+      const e = await open({ mcp: true });
       const desktop = (name: string, input: unknown = {}) => request(e, e.rendererToken, name, input);
       const allow = async (name: string, exposed: boolean) => success(await desktop("gateway.update", { capability: name, exposed }));
       const master = randomUUID(),

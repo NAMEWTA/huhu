@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -52,6 +53,7 @@ test("静态目录在 SSH 停用、重启和重新启用后保留描述，由同
   let engine: RunningEngine | undefined;
   try {
     writeFileSync(notePath, note, "utf8");
+    seedPluginPreferences(dir, { ssh: true });
     engine = await boot({ vaultPath: dir, create: true });
     const active = await directory(engine, true);
     expect(active.find((entry) => entry.name === "notes.read")).toMatchObject({
@@ -73,7 +75,10 @@ test("静态目录在 SSH 停用、重启和重新启用后保留描述，由同
     const published = active.filter((entry) => entry.plugin === "ssh");
     expect(published.map((entry) => entry.name).sort()).toEqual([...sshManifest.contributes.capabilities].sort());
     expect(new Set(published.map((entry) => entry.name)).size).toBe(published.length);
-    expect(published.every((entry) => entry.title && entry.description && entry.risk && entry.input && entry.output && entry.availability === "active")).toBe(true);
+    expect(published.every((entry) => entry.title && entry.description && entry.risk && entry.input && entry.output)).toBe(true);
+    expect(published.filter(({ availability }) => availability !== "active").map(({ name, availability }) => ({ name, availability }))).toEqual([
+      { name: "ssh.sftp.download.grant", availability: "handler-missing" },
+    ]);
     expect(published.find((entry) => entry.name === "ssh.hosts.remove")).toMatchObject({
       plugin: "ssh",
       title: "移除 SSH 主机配置",
@@ -135,6 +140,7 @@ test("任务插件停用时可预配置静态工具，重开与启用沿用相�
   try {
     const input = { title: "静态目录测试任务" };
     const capability = "tasks.create";
+    seedPluginPreferences(dir, { mcp: true });
     engine = await boot({ vaultPath: dir, create: true });
     const entry = (await directory(engine, true)).find((item) => item.name === capability)!;
     expect(entry).toMatchObject({ plugin: "tasks", scope: "write", availability: "active", exposed: false, input: { properties: { title: { type: "string" } } } });
@@ -222,6 +228,7 @@ test("MCP 来源管理按插件生命周期加载，显式停用关闭唯一 HTT
   const dir = mkdtempSync(path.join(tmpdir(), "huhu-mcp-plugin-"));
   let engine: RunningEngine | undefined;
   try {
+    seedPluginPreferences(dir, { mcp: true });
     engine = await boot({ vaultPath: dir, create: true });
     expect((await directory(engine, true)).find(({ name }) => name === "mcp.sources.create")).toMatchObject({
       plugin: "mcp",

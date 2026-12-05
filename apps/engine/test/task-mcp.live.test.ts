@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -82,6 +83,7 @@ test.skipIf(process.platform !== "linux" || process.arch !== "x64" || !coreBin |
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", home);
     vi.stubEnv("HUHU_CODEX_DISPATCH_HELPER", path.resolve(import.meta.dirname, "../../../plugins/homecli/src/engine/codex-dispatch-helper.cjs"));
     vi.stubEnv("XDG_CONFIG_HOME", config);
+    seedPluginPreferences(vaultPath, { homecli: true, mcp: true });
     engine = await boot({ vaultPath, desktopUserData, create: true, moduleCredentialProtection: new TestProtection(desktopUserData) });
     const endpoint = `http://127.0.0.1:${engine.port}`;
     const mcp = endpoint + "/mcp";

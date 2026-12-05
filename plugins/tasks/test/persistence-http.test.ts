@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { TaskMcpCredentials } from "../../../packages/kernel/src/server/task-mcp.js";
 import { spawn } from "node:child_process";
@@ -155,9 +156,10 @@ async function stop(engine: RunningEngine) {
   engines.splice(engines.indexOf(engine), 1);
 }
 
-function tempVault() {
+function tempVault(choices: Readonly<Record<string, boolean>> = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "huhu-tasks-http-"));
   dirs.push(dir);
+  seedPluginPreferences(dir, choices);
   return dir;
 }
 
@@ -241,7 +243,7 @@ test("无效的真实日历日期、时区和时刻在写入前被拒绝", async
 });
 
 test("HTTP MCP 普通待办和依赖管理沿原意图重试，拒绝伪造来源、回执及执行目标", async () => {
-  const root = tempVault();
+  const root = tempVault({ homecli: true, mcp: true });
   let engine = await start(root, true);
   fixture.executor = executor();
   await call(engine, "gateway.mcp.update", { enabled: true });
@@ -397,7 +399,7 @@ test("HTTP 批量重排支持完整读集和一次发布，拒绝过期邻项及
 });
 
 test("Web 工作台复制子树时不能继承桌面选定的 workspace-write", async () => {
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true }), true);
   const {
     data: { folder },
   } = await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { parentId: null, name: "模板" });
@@ -547,7 +549,7 @@ test("inputRevision 只随持久化后的任务正文变化", { timeout: 30_000 
 });
 
 test("Human、缺配 Agent 和显式已有会话在重启后可读，保存或评论零启动", { timeout: 30_000 }, async () => {
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   const engine = await start(root, true);
   mkdirSync(path.join(root, "Notes"), { recursive: true });
   writeFileSync(path.join(root, "Notes/reference.md"), "# 测试引用\n");
@@ -678,7 +680,7 @@ function executor(): TaskDispatchExecutor {
 }
 
 test("最早派遣按显式时区保存，只有工作台可以提前派遣当前时刻", { timeout: 60_000 }, async () => {
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   fixture.now = new Date("2026-11-20T02:00:00Z");
   const fake = executor();
   const ready = vi.fn<TaskDispatchExecutor["ready"]>().mockResolvedValue("busy");
@@ -736,7 +738,7 @@ test("提前派遣只覆盖 availableAt，已领取后重新读取前置与开�
   const ready = vi.fn<TaskDispatchExecutor["ready"]>().mockResolvedValue("busy");
   fake.ready = ready;
   fixture.executor = fake;
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true }), true);
   const a = (await call<TaskDto>(engine, "tasks.create", { title: "前置" })).data;
   const [space] = (await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {})).data;
   const b = (
@@ -768,7 +770,7 @@ test("提前派遣只覆盖 availableAt，已领取后重新读取前置与开�
 test.each([false, true])("记录发送态后仍在执行器手边复核外部修改（重试 %s）", async (retrying) => {
   const fake = executor();
   fixture.executor = fake;
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true }), true);
   const prerequisite = (await call<TaskDto>(engine, "tasks.create", { title: "前置" })).data;
   const done = (await call<TaskDto>(engine, "tasks.setStatus", { id: prerequisite.id, status: "completed", expectedVersion: prerequisite.version })).data;
   const [space] = (await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {})).data;
@@ -825,7 +827,7 @@ test.each([false, true])("已进入执行器准备时，最后一道资格回调
   });
   fixture.now = new Date("2030-02-01T00:00:00Z");
   fixture.executor = fake;
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true }), true);
   const task = await createDispatchable(engine);
   try {
     let sent: DispatchReceipt;
@@ -904,7 +906,7 @@ test("排序首步落盘但未提交时，最终准入仍按当前前置状态�
     sent();
     return "accepted";
   });
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true }), true);
   const { data: before } = await call<TaskDto>(engine, "tasks.create", { title: "外部前置" });
   expect(await call(engine, "tasks.setStatus", { id: before.id, expectedVersion: before.version, status: "completed" })).toMatchObject({ ok: true });
   const [space] = (await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {})).data;
@@ -952,7 +954,7 @@ test("排序未提交时，撤销另一任务的 MCP 授权立即关闭原凭据
     await gate;
     return { state: "blocked", detail: "测试结束" };
   });
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true }), true);
   const initial = await createDispatchable(engine, "单独授权的任务");
   const tools = [{ sourceId: "builtin", upstreamIdentity: "tasks.list", sourceRevision: null }];
   try {
@@ -977,8 +979,8 @@ test("排序未提交时，撤销另一任务的 MCP 授权立即关闭原凭据
   }
 });
 
-async function startBoundRun() {
-  const root = tempVault();
+async function startBoundRun(choices: Readonly<Record<string, boolean>> = {}) {
+  const root = tempVault({ homecli: true, ...choices });
   const fake = executor();
   fixture.executor = fake;
   const engine = await start(root, true);
@@ -1012,7 +1014,7 @@ function summaries(engine: RunningEngine, ...tasks: TaskDto[]) {
 }
 
 test("排队、发送未知与迟到回执沿用原运行，完成和重开只改待办状态", async () => {
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   let engine = await start(root, true);
   const task = await createDispatchable(engine);
   const unsent = { state: "unsubmitted", occupied: false, occupiedByOtherInput: false };
@@ -1162,9 +1164,9 @@ test.skipIf(!process.getuid)("TW6 本机名额在两个 Vault 的规则之间共
   writeFileSync(path.join(config, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 1, retained: 2 }));
   const fake = executor();
   fixture.executor = fake;
-  const first = await start(tempVault(), true);
+  const first = await start(tempVault({ homecli: true }), true);
   const firstRules = fixture.rule!;
-  const second = await start(tempVault(), true);
+  const second = await start(tempVault({ homecli: true }), true);
   const secondRules = fixture.rule!;
   const a = await createDispatchable(first, "第一 Vault 的运行");
   const b = await createDispatchable(second, "第二 Vault 的运行");
@@ -1288,7 +1290,7 @@ test("目标预检明确未发送时可用原快照重试，领取前关联当�
   const fake = executor();
   vi.mocked(fake.ready).mockResolvedValue("unavailable");
   fixture.executor = fake;
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true }), true);
   const task = await createDispatchable(engine);
   const first = await acceptDispatch(engine, intent(task));
   await waitDispatch(engine, first, { state: "blocked", reason: "target_unavailable" });
@@ -1310,7 +1312,7 @@ test("明确未发送的重试受理与领取均复核前置和开始时间", as
   const fake = executor();
   vi.mocked(fake.ready).mockResolvedValue("unavailable");
   fixture.executor = fake;
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true }), true);
   const prerequisite = (await call<TaskDto>(engine, "tasks.create", { title: "前置" })).data;
   const setStatus = (task: TaskDto, status: TaskDto["status"]) => call<TaskDto>(engine, "tasks.setStatus", { id: task.id, status, expectedVersion: task.version });
   const done = (await setStatus(prerequisite, "completed")).data;
@@ -1364,7 +1366,7 @@ test("明确未发送的重试受理与领取均复核前置和开始时间", as
 });
 
 test("命令行分别授权 Agent 任务创建与派遣，不能替换工作区或提前发送", { timeout: 30_000 }, async () => {
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   const engine = await start(root, true);
   const {
     data: [space],
@@ -1534,7 +1536,7 @@ test("持久验收原回执后才 ACK，重开补送原评论一次且不重新�
 });
 
 test("工作台转 Agent 任务保留收件来源，拒绝无效目标和外部代建", async () => {
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true, inbox: true }), true);
   const title = "整理研究资料";
   const { data: capture } = await call<{ id: string; version: string }>(engine, "inbox.capture", { title });
   const {
@@ -1563,7 +1565,7 @@ test("工作台转 Agent 任务保留收件来源，拒绝无效目标和外部�
 });
 
 test("UX06 / TW8 转换保留原捕获身份，待回答问题通过原运行投影", async () => {
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true, inbox: true }), true);
   const title = "待处理源任务";
   const {
     data: { folder },
@@ -1739,7 +1741,7 @@ test("跟进改期与过期进程只针对原任务受理一次，关闭任务�
   fixture.now = new Date("2026-11-21T10:00:00.000Z");
   const fake = executor();
   fixture.executor = fake;
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   const engine = await start(root, true);
   const task = await createDispatchable(engine, "保留原任务");
   const closed = await createDispatchable(engine, "关闭后无需跟进");
@@ -1792,7 +1794,7 @@ test("统一计划目录通过正式能力管理 Cron 和一次性跟进，重�
   fixture.now = new Date("2026-11-21T10:00:00.000Z");
   const fake = executor();
   fixture.executor = fake;
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   let engine = await start(root, true);
   const task = await createDispatchable(engine, "目录中的任务");
   const schedule = await call<{ followUpId: string; revision: string }>(engine, "automations.followUps.schedule", {
@@ -2009,7 +2011,7 @@ test("同一轮只显示当代问题，完成后只关闭原生暂停", { timeou
 test("规则空出原生暂停的执行槽，并在原回答恢复时先取得槽", { timeout: 60_000 }, async () => {
   const fake = executor();
   fixture.executor = fake;
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true }), true);
   const bindings = new Map<string, Extract<ExecutionReceipt, { kind: "question"; payload: { mode: "native_deferred" } }>["execution"]>();
   fake.dispatch = vi.fn<TaskDispatchExecutor["dispatch"]>().mockImplementation(async ({ snapshot, dispatchId, runId, attempt }) => {
     const execution = {
@@ -2215,7 +2217,7 @@ test("原轮停止先保存意图，重开只核实同一次停止", { timeout: 
 });
 
 test("Automations 停用后，人工受理、两规则竞争及任务正文快照在重开后沿用一个 run", { timeout: 60_000 }, async () => {
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   const engine = await start(root, true);
   expect(await call(engine, "plugins.setEnabled", { id: "automations", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
   const task = await createDispatchable(engine);
@@ -2272,7 +2274,7 @@ test("Automations 停用后，人工受理、两规则竞争及任务正文快�
 
 test("超过网关 24 小时，同 dispatchId 仍重交原记录且异载荷冲突", { timeout: 60_000 }, async () => {
   fixture.now = new Date("2030-01-01T00:00:00Z");
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   const engine = await start(root, true);
   expect(await call(engine, "plugins.setEnabled", { id: "automations", enabled: false })).toMatchObject({ ok: true, data: { state: "disabled" } });
   const task = await createDispatchable(engine);
@@ -2311,7 +2313,7 @@ test("超过网关 24 小时，同 dispatchId 仍重交原记录且异载荷冲�
 
 test("领取落盘与发送写入之间及发送结果未落盘时，重开使用同一 run 和 attempt", { timeout: 60_000 }, async () => {
   fixture.checkMs = 60_000;
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   const fake = executor();
   fixture.executor = fake;
   const engine = await start(root, true);
@@ -2368,7 +2370,7 @@ test("领取落盘与发送写入之间及发送结果未落盘时，重开使�
 
 test("输入变化、窗口过期和任务关闭都阻止未发意图，未确认发送仍占用", { timeout: 60_000 }, async () => {
   fixture.now = new Date("2030-02-01T00:00:00Z");
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   const engine = await start(root, true);
   const edited = await createDispatchable(engine, "修改输入");
   const expiring = await createDispatchable(engine, "窗口到期");
@@ -2413,7 +2415,7 @@ test("输入变化、窗口过期和任务关闭都阻止未发意图，未确�
 });
 
 test("外部调用、只读受理及损坏记录都无法开始执行", { timeout: 60_000 }, async () => {
-  const root = tempVault();
+  const root = tempVault({ homecli: true, mcp: true });
   const engine = await start(root, true);
   const task = await createDispatchable(engine);
   const input = intent(task);
@@ -2460,7 +2462,7 @@ test("外部调用、只读受理及损坏记录都无法开始执行", { timeou
 });
 
 test("结构合法但身份损坏的记录报错，独立任务仍可重开恢复", { timeout: 60_000 }, async () => {
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   const initial = executor();
   fixture.executor = { ...initial, dispatch: vi.fn<TaskDispatchExecutor["dispatch"]>().mockResolvedValue("unknown") };
   const source = await start(root, true);
@@ -2505,7 +2507,7 @@ test("结构合法但身份损坏的记录报错，独立任务仍可重开恢�
 });
 
 test("ZIP 导入保留待派、待核实及已发历史，同 Vault 重开才会继续派遣", { timeout: 60_000 }, async () => {
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   const importedRoot = tempVault();
   const sameIdRoot = tempVault();
   const archive = path.join(tempVault(), "backup.zip");
@@ -2651,7 +2653,7 @@ test("ZIP 导入保留待派、待核实及已发历史，同 Vault 重开才会
 });
 
 test("身份未证实的旧版收据保留历史和占用，重开无需认领或补写", { timeout: 60_000 }, async () => {
-  const root = tempVault();
+  const root = tempVault({ homecli: true });
   const source = await start(root, true);
   const task = await createDispatchable(source, "旧版记录");
   const request = intent(task);
@@ -2684,7 +2686,7 @@ test("身份未证实的旧版收据保留历史和占用，重开无需认领�
 });
 
 test.each(externalEntries)("%s 逐项开放、撤销和重查任务的派遣、补充与停止", { timeout: 45_000 }, async (entry) => {
-  const { root, engine, task, fake, run, execution } = await startBoundRun();
+  const { root, engine, task, fake, run, execution } = await startBoundRun({ mcp: true });
   const configure = async (id: string, exposed: boolean, running = engine) => {
     expect(await call(running, "gateway.update", { capability: id, exposed })).toMatchObject({ ok: true, data: { exposed, revision: expect.any(Number) } });
   };
@@ -2800,7 +2802,7 @@ test.each(externalEntries)("%s 逐项开放和撤销 Tasks 目标快照，冷与
   targetProviders = {
     claude: { id: "fixture", modes: ["new", "existing"], ready: vi.fn().mockResolvedValue(true), acceptance: vi.fn().mockResolvedValue(null) },
   };
-  const engine = await start(tempVault(), true);
+  const engine = await start(tempVault({ homecli: true, mcp: true }), true);
   const [space] = (await call<{ id: string; root: string }[]>(engine, "homecli.workspaces.local.list", {})).data;
   expect(space).toBeDefined();
   const command = path.join(engine.vault.root, "fixture-agent");
@@ -3130,7 +3132,7 @@ test("TW5 邮件结果关联冷恢复沿用 Mail Outbox 原草稿版与回执", 
   const operation = { operationId: "smtp-fixture-operation", messageId: "<smtp-fixture@example.invalid>" };
   const outboxSubmit = vi.fn<NonNullable<typeof mailOutboxFixture>["submit"]>().mockRejectedValueOnce(new Error("提交后响应丢失")).mockResolvedValue(operation);
   mailOutboxFixture = { submit: outboxSubmit };
-  const { root, engine, task, execution, fake } = await startBoundRun();
+  const { root, engine, task, execution, fake } = await startBoundRun({ mail: true });
   const receipt = { version: 1, kind: "result", receiptId: "mail-task-result", execution, payload: { message: "需要邮件投递的结果" } } as const satisfies ExecutionReceipt;
   expect(await submitReceipt(engine, receipt)).toMatchObject({ ok: true });
   await expect.poll(() => call(engine, "tasks.runs", { id: task.id })).toMatchObject({ ok: true, data: [{ result: { delivery: "delivered" } }] });

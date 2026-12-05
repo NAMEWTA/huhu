@@ -255,18 +255,26 @@ describe("同步", () => {
     const { a, b, remote } = await twoVaults();
     put(a.root, "笔记/a.md", "来自 A");
     put(a.root, ".huhu/drafts/d.json", "不应同步");
+    put(a.root, ".gitignore", "# 用户自定义规则\n");
+    const databaseFiles = ["", "-journal", "-wal", "-shm"].map((suffix) => ".huhu/automations/automations.sqlite" + suffix);
+    for (const file of databaseFiles) put(a.root, file, "本机状态");
+    put(a.root, ".huhu/automations/scripts.json", "{}");
     put(a.root, "私人.md", "用户自己暂存的");
     git(a.root, "add", "私人.md"); // 用户暂存了另一个文件
     const r = await a.sync.run("sync");
     expect(r).toMatchObject({ pushed: true, committed: true });
-    expect(git(remote, "ls-tree", "-r", "--name-only", "main")).toContain("笔记/a.md");
-    expect(git(remote, "ls-tree", "-r", "--name-only", "main")).not.toContain("drafts");
+    const published = git(remote, "ls-tree", "-r", "--name-only", "main").trim().split("\n");
+    expect(published).toContain("笔记/a.md");
+    expect(published).not.toContain(".huhu/drafts/d.json");
+    expect(published).toContain(".huhu/automations/scripts.json");
+    for (const file of databaseFiles) expect(published).not.toContain(file);
     expect(git(a.root, "diff", "--cached", "--name-only")).toBe(""); // 提交后与 HEAD 对齐（私人.md 在范围内被一并提交）
     expect(git(remote, "ls-tree", "-r", "--name-only", "main")).toContain("私人.md");
     const pulled = await b.sync.run("pull");
     expect(pulled.pulled).toBe(true);
     expect(readFileSync(path.join(b.root, "笔记/a.md"), "utf8")).toBe("来自 A");
     expect(existsSync(path.join(b.root, ".huhu/drafts/d.json"))).toBe(false);
+    for (const file of databaseFiles) expect(existsSync(path.join(b.root, file))).toBe(false);
   });
 
   test("ACC-VS-05 两边改同一行：第二个副本同步 → GIT_CONFLICT，回退合并、本地文件不变、状态 conflict、附冲突文件", async () => {

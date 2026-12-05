@@ -26,7 +26,7 @@ import manifestJson from "../huhu-plugin.json" with { type: "json" };
 import { MailDrafts } from "../src/engine/drafts.js";
 import { MAIL_WEB_ATTACHMENTS_SERVICE, MAX_DRAFT_ATTACHMENT_BYTES, apply, mailCapabilityDescriptors, type MailOptions, type MailWebAttachmentUpload } from "../src/engine/index.js";
 
-const manifest = PluginManifestSchema.parse(manifestJson);
+const manifest = PluginManifestSchema.parse({ ...manifestJson, defaultEnabled: true });
 const begin = "mail.drafts.beginAttachmentUpload";
 const cancel = "mail.drafts.cancelAttachmentUpload";
 

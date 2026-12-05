@@ -15,6 +15,7 @@ import type { MailLocationTarget } from "../src/engine/conversations.js";
 import manifest from "../huhu-plugin.json" with { type: "json" };
 import { aiFixture, aiFixtureCert } from "./fixtures/ai.js";
 import { boot, type RunningEngine } from "./fixtures/engine.js";
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { openImapFixture } from "./fixtures/imap.js";
 import { loopbackSmtp } from "./fixtures/smtp.js";
 
@@ -160,8 +161,10 @@ test.each(entries)(
     try {
       const engine = await start(vaultPath, true);
       const desktop = asWorkbench(engine);
+      for (const id of ["safe", "ssh"]) unwrap(await desktop("plugins.setEnabled", { id, enabled: true }));
       const changeAccess = async (capability: string, exposed: boolean) => unwrap(await desktop("gateway.update", { capability, exposed }));
       const { token } = unwrap(await desktop<{ token: string }>("gateway.tokens.create", { name: "临时包测试" }));
+      unwrap(await desktop("plugins.setEnabled", { id: "mcp", enabled: true }));
       unwrap(await desktop("gateway.mcp.update", { enabled: true }));
       const tool = await external(entry, engine, token);
       expect(await tool.list()).not.toContain("mail.sync.refresh");
@@ -245,6 +248,7 @@ test.each(entries)(
       const exported = readText(restore.targetDir, () => true);
       for (const secret of [password, sshSecret, safePassword, ...safeSecrets]) expect(exported).not.toContain(secret);
 
+      seedPluginPreferences(restore.targetDir, { mail: true, safe: true, ssh: true });
       const reopened = asWorkbench(await start(restore.targetDir));
       expect(unwrap(await reopened<AccountList>("mail.accounts.list")).accounts).toMatchObject([{ accountId, authState: { "account-password": "needs-reconfiguration" } }]);
       expect(unwrap(await reopened("mail.drafts.get", { draftId }))).toMatchObject({ draft: { accountId, attachments: [{ digest: attachmentDigest }] } });
@@ -348,6 +352,7 @@ test.each(entries)(
       engine.events.subscribe((event) => events.push(event));
       let desktop = asWorkbench(engine);
       const { token } = unwrap(await desktop<{ token: string }>("gateway.tokens.create", { name: "Mail matrix" }));
+      unwrap(await desktop("plugins.setEnabled", { id: "mcp", enabled: true }));
       unwrap(await desktop("gateway.mcp.update", { enabled: true }));
       let tool = await external(entry, engine, token);
       const configure = async (capability: string, exposed: boolean) => unwrap(await desktop<{ revision: number }>("gateway.update", { capability, exposed }));
@@ -395,8 +400,9 @@ test.each(entries)(
       }
 
       const blocked = catalog.filter(({ exposable }) => !exposable);
-      for (const { name } of blocked) {
-        expect(await tool.call(name, {})).toMatchObject(closed);
+      for (const { name, availability } of blocked) {
+        const denied = availability === "handler-missing" ? { ok: false, error: { code: "CAPABILITY_NOT_FOUND" } } : closed;
+        expect(await tool.call(name, {}), name).toMatchObject(denied);
         expect(await desktop("gateway.update", { capability: name, exposed: true })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
       }
       const bulk = catalog.filter(({ exposable }) => exposable).map(({ name }) => ({ capability: name, exposed: true }));

@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -132,11 +133,12 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-async function start(vaultPath?: string, readOnly = false) {
+async function start(vaultPath?: string, readOnly = false, choices: Readonly<Record<string, boolean>> = {}) {
   const create = vaultPath === undefined;
   if (!vaultPath) {
     vaultPath = mkdtempSync(path.join(tmpdir(), "huhu-task-occurrences-"));
     dirs.push(vaultPath);
+    seedPluginPreferences(vaultPath, choices);
   }
   fixture.scans = undefined;
   fixture.reminders = undefined;
@@ -263,7 +265,7 @@ test("CLI 逐项开放任务扫描，写权限只保存和修改停用草稿", a
 
 test("专用规则启用后触发真实计划，保护默认规则、已启用规则和恢复保留任务", async () => {
   fixture.schedule = true;
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const scheduler = fixture.scheduler!;
   await invoke(engine, "automations.plans.defaultTaskScan", { action: "create" });
   const defaultRule = await invoke<Rule>(engine, "automations.read", { id: DEFAULT_TASK_SCAN_RULE_ID });
@@ -320,7 +322,7 @@ test("专用规则启用后触发真实计划，保护默认规则、已启用�
 }, 15_000);
 
 test("同一 MCP HTTP 会话重交手动意图，Engine 重开后的新 HTTP 会话无法认领", async () => {
-  const first = await start();
+  const first = await start(undefined, false, { homecli: true, mcp: true });
   let { engine } = first;
   const task = await createTask(engine, "唯一应执行的合成任务");
   const rule = await createRule(engine, "MCP 扫描规则");
@@ -384,7 +386,7 @@ test("同一 MCP HTTP 会话重交手动意图，Engine 重开后的新 HTTP 会
 }, 25_000);
 
 test("两枚 HTTP bearer 隔离手动意图，等待后的撤权在落盘前生效", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "Bearer 扫描规则");
   const target = { id: rule.id, expectedVersion: rule.version };
   const input = { ...target, intentId: randomUUID() };
@@ -452,7 +454,7 @@ test("两枚 HTTP bearer 隔离手动意图，等待后的撤权在落盘前生�
 }, 20_000);
 
 test("外部手动受理在派遣前丢失确认，重开仅补原名单", async () => {
-  const first = await start();
+  const first = await start(undefined, false, { homecli: true });
   const rule = await createRule(first.engine, "发生已落盘的外部扫描");
   const task = await createTask(first.engine, "原冻结任务");
   await expose(first.engine, scanTools.runNow);
@@ -480,7 +482,7 @@ test("外部手动受理在派遣前丢失确认，重开仅补原名单", async
 }, 20_000);
 
 test("公开扫描明细保留停用或删除前的派遣身份，未提交的原派遣失效", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const task = await createTask(engine, "实测待派任务");
   const rule = await createRule(engine, "挂起扫描");
   fixture.now = at("01:15:00");
@@ -656,7 +658,7 @@ test("提醒任务创建后落盘失败，重启只读回原任务和已发通�
 });
 
 test("启用提醒由引擎拒绝过去和恰好到期的时刻，已落盘原意图在到期后仍可读回", async () => {
-  const { engine } = await start();
+  const { engine } = await start(undefined, false, { homecli: true });
   const task = await createTask(engine, "按引擎时钟校验的提醒");
   const create = vi.spyOn(TaskReminderPlans.prototype, "create");
   for (const scheduledFor of [at("00:59:59").toISOString(), fixture.now.toISOString()]) {
@@ -699,7 +701,7 @@ test("启用提醒由引擎拒绝过去和恰好到期的时刻，已落盘原�
 });
 
 test.each((["reschedule", "set-intent", "delete"] as const).flatMap((change) => (["selected", "claimed"] as const).map((point) => ({ change, point }))))("关联任务提醒在 $point 时 $change，旧排期不递送", async ({ change, point }) => {
-  const { engine } = await start();
+  const { engine } = await start(undefined, false, { homecli: true });
   const task = await createTask(engine, "关联提醒的原任务");
   const selected = deferred<Parameters<ReminderDeliveries["activateTaskReminder"]>[0]>();
   const claimed = deferred<void>();
@@ -782,7 +784,7 @@ test.each((["reschedule", "set-intent", "delete"] as const).flatMap((change) => 
 });
 
 test.each(["before", "after"] as const)("观察评论在提交 %s 中断后按原效果核实，旧观察不补写", async (point) => {
-  const { engine } = await start();
+  const { engine } = await start(undefined, false, { homecli: true });
   const task = await createTask(engine, "观察评论的原任务");
   const root = engine.vault.root;
   const intentId = randomUUID();
@@ -911,7 +913,7 @@ test("只重试失败的建任务效果，并始终沿用原任务和原发生�
 });
 
 test("待处理筛选找到较早发生的子运行，无需把派遣受理改写成执行失败", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "跨发生待处理");
   const task = await createTask(engine, "目标暂不可用");
   fixture.ready.mockResolvedValue("unavailable");
@@ -943,7 +945,7 @@ function dispatchRecords(engine: RunningEngine): DispatchRecord[] {
 }
 
 test("真实两规则和工作台争同一任务，重交沿用原版本，运行长任务期间可读发生", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const a = await createRule(engine, "扫描甲");
   const b = await createRule(engine, "扫描乙");
   const task = await createTask(engine, "同一个任务");
@@ -998,7 +1000,7 @@ test("真实两规则和工作台争同一任务，重交沿用原版本，运�
 });
 
 test("写入发送边界时停用计划，原派遣从未调用 Agent", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "发送边界计划");
   await createTask(engine, "发送边界任务");
   fixture.now = at("01:15:00");
@@ -1023,7 +1025,7 @@ test("写入发送边界时停用计划，原派遣从未调用 Agent", async ()
 });
 
 test("扫描预览、发生冻结和首次受理复核已有会话与原生历史资格", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "扫描绑定目标");
   const [space] = await invoke<{ id: string; revision: number }[]>(engine, "homecli.workspaces.local.list", {});
   const existingTarget = { mode: "existing", sessionId: "synthetic-session" } as const;
@@ -1155,7 +1157,7 @@ function liveScanTarget(space: { id: string; revision: number }, sessionId: stri
 }
 
 test.each(["preview", "freeze", "accept", "retry", "rule-revoked"] as const)("慢会话预检允许并发写入并复核最新配置（%s）", async (phase) => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "慢目标扫描");
   const [space] = await invoke<{ id: string; revision: number }[]>(engine, "homecli.workspaces.local.list", {});
   const target = { mode: "existing", sessionId: "slow-session" } as const;
@@ -1229,7 +1231,7 @@ test.each(["preview", "freeze", "accept", "retry", "rule-revoked"] as const)("�
 });
 
 test("扫描为预检期间完成前置的新候选补证后再冻结", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "补查新候选");
   const [space] = await invoke<{ id: string; revision: number }[]>(engine, "homecli.workspaces.local.list", {});
   const prerequisite = await invoke<TaskDto>(engine, "tasks.create", { title: "前置任务" });
@@ -1295,7 +1297,7 @@ test("扫描为预检期间完成前置的新候选补证后再冻结", async ()
 });
 
 test("目标预检达到轮数上限时区分未核实候选与不可用目标", async () => {
-  const { engine } = await start();
+  const { engine } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "限制目标补查次数");
   const [space] = await invoke<{ id: string; revision: number }[]>(engine, "homecli.workspaces.local.list", {});
   const sessionId = "live-session";
@@ -1325,7 +1327,7 @@ test("目标预检达到轮数上限时区分未核实候选与不可用目标",
 });
 
 test("tasks.list 接下来与真实扫描预览共用前置、开始时间和损坏文件的判定", async () => {
-  const { engine } = await start();
+  const { engine } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "依赖扫描");
   const prerequisite = await invoke<TaskDto>(engine, "tasks.create", { title: "准备文件" });
   const [space] = await invoke<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
@@ -1361,7 +1363,7 @@ test("tasks.list 接下来与真实扫描预览共用前置、开始时间和损
 });
 
 test("预览后的前置重开在冻结时跳过，冻结后的失效配置在受理时跳过", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "复核发生");
   const a = await invoke<TaskDto>(engine, "tasks.create", { title: "前置" });
   const b = await createTask(engine, "有前置的扫描任务");
@@ -1389,7 +1391,7 @@ test("预览后的前置重开在冻结时跳过，冻结后的失效配置在�
 });
 
 test("冻结候选后关闭任务会明确跳过，同输入的并发人工与扫描只留一条记录", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "冻结与人工竞争");
   const closed = await createTask(engine, "冻结后关闭");
   const original = fixture.accept.getMockImplementation()!;
@@ -1410,7 +1412,7 @@ test("冻结候选后关闭任务会明确跳过，同输入的并发人工与�
 });
 
 test("工作台立即运行绑定规则版本，编辑及重开后重传仍投影原发生与派遣", async () => {
-  const first = await start();
+  const first = await start(undefined, false, { homecli: true });
   const { engine } = first;
   const rule = await createRule(engine, "工作台可重查的扫描");
   const task = await createTask(engine, "工作台派遣");
@@ -1441,7 +1443,7 @@ test("工作台立即运行绑定规则版本，编辑及重开后重传仍投�
 });
 
 test("同一 Web Key 重登后取回原扫描与派遣，另一个 Key 的相同意图独立", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "Web 扫描");
   const task = await createTask(engine, "可核对的原派遣");
   const input = { id: rule.id, expectedVersion: rule.version, intentId: randomUUID() };
@@ -1481,7 +1483,7 @@ test("同一 Web Key 重登后取回原扫描与派遣，另一个 Key 的相同
 });
 
 test("工作台模板规则以原意图重查一次真实任务和一次派遣", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const [space] = await invoke<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
   const rule = await invoke<Rule>(engine, "automations.create", {
     title: "模板旅程",
@@ -1503,7 +1505,7 @@ test("工作台模板规则以原意图重查一次真实任务和一次派遣",
 });
 
 test("刷新未完成时保留扫描资格，冻结完成后重交不再刷新", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "等待 CLI 探测");
   const task = await createTask(engine, "应当入选的任务");
   fixture.now = at("01:15:00");
@@ -1520,7 +1522,7 @@ test("刷新未完成时保留扫描资格，冻结完成后重交不再刷新",
 });
 
 test("模板任务落盘后改期，恢复保留原任务并由新时点派遣新模板", async () => {
-  const first = await start();
+  const first = await start(undefined, false, { homecli: true });
   const [space] = await invoke<{ id: string }[]>(first.engine, "homecli.workspaces.local.list", {});
   const created = await invoke<Rule>(first.engine, "automations.create", {
     title: "独立模板任务",
@@ -1581,7 +1583,7 @@ test("模板预检失败保存原因，且不会创建任务或运行", async ()
 });
 
 test.each(["occurrence", "acceptance", "finish"] as const)("%s 写入边界中断后停用，重开只核对已受理项", async (stage) => {
-  const first = await start();
+  const first = await start(undefined, false, { homecli: true });
   const rule = await createRule(first.engine, "带恢复的扫描");
   const a = await createTask(first.engine, "候选甲");
   const b = await createTask(first.engine, "候选乙");
@@ -1651,7 +1653,7 @@ test.each(["occurrence", "acceptance", "finish"] as const)("%s 写入边界中�
 });
 
 test.each([false, true])("还原的扫描名单双份 Vault ID 策略下都仅作历史 (%s)", async (regenerateId) => {
-  const first = await start();
+  const first = await start(undefined, false, { homecli: true });
   const rule = await createRule(first.engine, "归档中的扫描");
   const task = await createTask(first.engine, "尚未受理的任务");
   fixture.now = at("01:15:00");
@@ -1691,7 +1693,7 @@ test.each([false, true])("还原的扫描名单双份 Vault ID 策略下都仅�
 });
 
 test("停用期间撤回未提交的派遣，启用后只补最近一轮且手动有独立身份", async () => {
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const rule = await createRule(engine, "可启停的扫描");
   const first = await createTask(engine, "首轮任务");
   fixture.now = at("01:15:00");
@@ -1732,13 +1734,14 @@ test("停用期间撤回未提交的派遣，启用后只补最近一轮且手�
 });
 
 async function toolsFor(entry: ExternalEntry, engine: RunningEngine) {
+  await invoke(engine, "plugins.setEnabled", { id: "mcp", enabled: true });
   const { token } = await invoke<{ token: string }>(engine, "gateway.tokens.create", { name: "automations-domain-fixture" });
   await invoke(engine, "gateway.mcp.update", { enabled: true });
   return { external: await externalToolEntry(entry, engine, token), token };
 }
 
 test.each(externalEntries)("%s 逐项开放、撤销和重查任务跟进", async (entry) => {
-  let { engine } = await start();
+  let { engine } = await start(undefined, false, { homecli: true });
   const task = await createTask(engine, "跟进领域测试任务");
   const { external, token } = await toolsFor(entry, engine);
   const ids = { get: "automations.followUps.get", schedule: "automations.followUps.schedule", cancel: "automations.followUps.cancel" };
@@ -1959,7 +1962,7 @@ test.each(externalEntries)("%s 终端环境与批准能力逐项开放，本机�
 });
 
 test("AW6 AU17 同一计划区分源插件停用和只读，外部只发现批准的领域能力", async () => {
-  let { engine } = await start();
+  let { engine } = await start(undefined, false, { homecli: true });
   const task = await createTask(engine, "AW6 原任务");
   const reminderIntent = randomUUID();
   const created = await call<PlanSummary>(
@@ -2050,7 +2053,7 @@ test("AW6 AU17 同一计划区分源插件停用和只读，外部只发现批�
 
 test("切换设置时区改变任务扫描的今天和 00:15 预览，已受理项保持原身份", async () => {
   fixture.now = new Date("2026-12-01T15:00:00Z");
-  const { engine, scans } = await start();
+  const { engine, scans } = await start(undefined, false, { homecli: true });
   const changeZone = (zone: string) => invoke(engine, "settings.update", { patch: { dateTime: { zone } } });
   await changeZone("UTC");
   const draft = await invoke<Rule>(engine, "automations.create", {

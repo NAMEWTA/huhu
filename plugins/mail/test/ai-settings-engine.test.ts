@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { issueMcpCredential } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -58,6 +59,7 @@ engineTest(
     const input = { expectedRevision: null, enabled: true, endpoint: secure.url, model: "fixture-model", key: { action: "replace", value: oldKey } };
     const verify = "mail.ai.verifyConnection";
     try {
+      seedPluginPreferences(vaultPath, { mail: true });
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection, create: true });
       expect(await read()).toEqual({ available: true, revision: null, enabled: false, endpoint: "", model: "", keyState: "unconfigured" });
       expect(await call(verify, input, { token: await issueMcpCredential(engine) })).toMatchObject({ ok: false });

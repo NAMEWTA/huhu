@@ -41,7 +41,7 @@ const remotePath = "/home/test/浏览器传输.bin";
 const requestPath = (handle: string) => `/api/v1/transfers/${handle}`;
 const terminalPath = (id: string) => `/ws/terminal/${id}`;
 const downloadGrant = "ssh.sftp.download.grant";
-const manifest = PluginManifestSchema.parse(manifestJson);
+const manifest = PluginManifestSchema.parse({ ...manifestJson, defaultEnabled: true });
 
 function data<T>(result: CapabilityResult<unknown>): T {
   if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);

@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -43,6 +44,7 @@ test("desktop Changes mounts its capabilities, rejects stale confirmation and co
     await writeFile(path.join(root, "staged.txt"), "first");
     git("add", "picked.txt", "staged.txt");
     git("commit", "-m", "initial");
+    seedPluginPreferences(root, { homecli: true });
     engine = await boot({ vaultPath: root, create: true });
     const call = async <T>(capability: string, input: unknown): Promise<T> => {
       const result = await engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
@@ -93,6 +95,7 @@ test("Git file previews and confirmation revisions are bound to the verified che
     const reviewHead = git(checkout, "rev-parse", "HEAD");
     await writeFile(path.join(root, "same.md"), "主树的草稿\n");
     await writeFile(path.join(checkout, "same.md"), "审查树的草稿\n");
+    seedPluginPreferences(root, { homecli: true });
     engine = await boot({ vaultPath: root, create: true });
     const call = async <T>(capability: string, input: unknown): Promise<T> => {
       const result = await engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });

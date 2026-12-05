@@ -71,7 +71,7 @@ export function guardRestoredContent(relInput: string, restored: string, current
 export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}): { history: FileHistory } {
   const files = api.vault.files;
   const history = new FileHistory(files, undefined, opts.managedHistory?.resolve, opts.managedHistory?.permits);
-  const exposure = new ExposureStore(files, path.join(api.vault.stateDir, "plugins.json"));
+  const exposure = new ExposureStore(files);
   const external = (context: CapabilityContext) => !isWorkbenchCaller(context.caller);
   const check = (context: CapabilityContext, id: string) => {
     context.signal.throwIfAborted();

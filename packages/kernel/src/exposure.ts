@@ -1,5 +1,4 @@
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { lstatSync, readFileSync } from "node:fs";
 import { errors, sshManagementGrantActive, TOOL_ACCESS_ID_GROUPS, ToolAccessFileSchema, ToolAccessResourcesSchema, type ToolAccessIdGroup, type ToolAccessResources, type ToolAccessSnapshot } from "@huhu/contracts";
 import { versionOf, type VaultFiles } from "@huhu/vault";
 
@@ -41,14 +40,11 @@ export function sshManagementChanges(policy: ToolAccessSnapshot, patch: ToolAcce
   return added.length || previous.size !== grants.length ? { added } : undefined;
 }
 
-/** 每个 Vault 的工具开放策略。内置插件启停使用独立的 plugins.json。 */
+/** 每个 Vault 的工具开放策略。 */
 export class ExposureStore {
   private pending: Promise<unknown> = Promise.resolve();
 
-  constructor(
-    private readonly files: VaultFiles,
-    private readonly pluginFile: string,
-  ) {}
+  constructor(private readonly files: VaultFiles) {}
 
   private readPolicy(): StoredPolicy {
     let bytes: Buffer;
@@ -110,27 +106,5 @@ export class ExposureStore {
 
   private writePolicy(revision: number, choices: ReadyPolicy["choices"], expectedVersion: string | null, resources?: ToolAccessResources) {
     return this.files.write(TOOL_ACCESS_FILE, Buffer.from(JSON.stringify({ formatVersion: 1, revision, choices, resources }, null, 2) + "\n"), { expectedVersion });
-  }
-
-  private loadPlugins(): Record<string, unknown> {
-    try {
-      return JSON.parse(readFileSync(this.pluginFile, "utf8")) as Record<string, unknown>;
-    } catch {
-      return {};
-    }
-  }
-
-  /** 内置插件的用户启停偏好（`builtin.<id>.enabled`）；未记录视为启用。 */
-  pluginEnabled(id: string): boolean {
-    const b = this.loadPlugins()["builtin"] as Record<string, { enabled?: boolean }> | undefined;
-    return b?.[id]?.enabled !== false;
-  }
-
-  setPluginEnabled(id: string, enabled: boolean): void {
-    const all = this.loadPlugins();
-    const b = (all["builtin"] as Record<string, { enabled?: boolean }> | undefined) ?? {};
-    all["builtin"] = { ...b, [id]: { enabled } };
-    mkdirSync(path.dirname(this.pluginFile), { recursive: true });
-    writeFileSync(this.pluginFile, JSON.stringify(all, null, 2));
   }
 }

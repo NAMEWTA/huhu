@@ -29,7 +29,9 @@ export async function ledgerEngine(directory: string, readOnly = false, clock?: 
       throw new Error("unexpected plugin call");
     },
   });
-  const plugins = new PluginManager(lifecycle.root, lifecycle.facade, events);
+  const plugins = new PluginManager(lifecycle.root, lifecycle.facade, events, {
+    selection: (id) => id === "ledger" ? { source: "user", enabled: true } : { source: "default" },
+  });
   let tail: Promise<unknown> = Promise.resolve();
   const periodic = clock
     ? new PeriodicPlans(
@@ -76,7 +78,7 @@ export async function ledgerEngine(directory: string, readOnly = false, clock?: 
     grantedPermissions: (id) => plugins.permissionsOf(id),
     pluginOrigin: () => "builtin",
   });
-  await plugins.enableAll();
+  await plugins.reconcile();
   const invoke = (capability: string, input: unknown = {}) => dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
   async function call<T>(capability: string, input: unknown = {}): Promise<T> {
     const result = await invoke(capability, input);

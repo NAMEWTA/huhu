@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
@@ -148,6 +149,7 @@ else if (args[0] === "app-server") {
       return response.data as T;
     };
     try {
+      seedPluginPreferences(vault, { homecli: true });
       engine = await boot({ vaultPath: vault, create: true });
       const { settings } = await get<{ settings: { revision: number } }>("homecli.runtime.settings.get", {});
       await get("homecli.runtime.settings.update", {
@@ -256,6 +258,7 @@ async function withHistoryFixture(run: (root: string, work: string, other: strin
   ]);
   let engine: RunningEngine | undefined;
   try {
+    seedPluginPreferences(vault, { homecli: true });
     engine = await boot({ vaultPath: vault, create: true });
     await run(root, work, other, engine);
   } finally {

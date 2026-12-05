@@ -6,7 +6,7 @@ import path from "node:path";
 import { errors, HuhuError, PluginManifestSchema, type CapabilityResult, type PluginManifest } from "@huhu/contracts";
 import { HUHU_DIR } from "@huhu/vault";
 import { unzipSync } from "fflate";
-import type { PluginEntry, PluginManager } from "../plugin-manager.js";
+import type { PluginAdmission, PluginEntry, PluginManager } from "../plugin-manager.js";
 import { BUILTIN_ONLY_PERMISSIONS, PERMISSION_TABLE } from "../permissions.js";
 import { bindCapability, type CapabilityContext, type CapabilityRegistry } from "../capabilities/define.js";
 import type { Dispatcher } from "../dispatcher.js";
@@ -20,7 +20,6 @@ const RUN_TIMEOUT_MS = 60_000;
 
 interface Record_ {
   version: string;
-  enabled: boolean;
   grants?: string[];
 }
 export interface ExternalInfo {
@@ -54,6 +53,7 @@ export interface ExternalDeps {
   /** 随应用提供的示例扩展目录。 */
   examplesDir?: string;
   /** 只读 Vault 不能修改或运行外部扩展。 */
+  readOnly: boolean;
   assertWritable(): void;
 }
 
@@ -139,7 +139,13 @@ export class ExternalPlugins {
     }
   }
   private records(): Record<string, Record_> {
-    return this.readJson<Record<string, Record_>>(this.recordFile, {});
+    const records = this.readJson<Record<string, Record_>>(this.recordFile, {});
+    return Object.fromEntries(
+      Object.entries(records ?? {}).flatMap(([id, record]) => {
+        if (!PluginManifestSchema.shape.id.safeParse(id).success || !PluginManifestSchema.shape.version.safeParse(record?.version).success) return [];
+        return [[id, { version: record.version, ...(record.grants && { grants: record.grants }) }]];
+      }),
+    );
   }
   private writeJson(file: string, value: unknown): void {
     mkdirSync(path.dirname(file), { recursive: true });
@@ -147,17 +153,21 @@ export class ExternalPlugins {
     renameSync(file + ".tmp", file);
   }
   private trusted(): Record<string, string> {
-    return this.readJson<Record<string, string>>(this.trustFile, {});
+    return this.readJson<Record<string, string> | null>(this.trustFile, null) ?? {};
   }
 
   has(id: string): boolean {
     return Object.hasOwn(this.records(), id);
   }
-  /** 启动时是否启用：用户没停用，且在本机信任过（同步来的扩展不自动运行）。 */
-  shouldEnable(id: string): boolean {
+  /** 信任和可写性只决定扩展能否运行。用户选择由 Vault 偏好负责。 */
+  admission(id: string): PluginAdmission | null {
+    if (this.d.readOnly) return "read-only";
     const all = this.records();
     const r = Object.hasOwn(all, id) ? all[id] : undefined;
-    return r !== undefined && r.enabled && Object.hasOwn(this.trusted(), id) && this.trusted()[id] === this.trustKey(id, r.version);
+    const trusted = this.trusted();
+    if (!r || !Object.hasOwn(trusted, id)) return "untrusted";
+    const key = this.trustKey(id, r.version);
+    return !key.endsWith(":unreadable") && trusted[id] === key ? null : "hash-mismatch";
   }
   /** 信任绑定版本 + 包内容哈希：同版本的文件被替换后不再自动运行。 */
   private trustKey(id: string, version: string): string {
@@ -170,17 +180,6 @@ export class ExternalPlugins {
     }
     return `${version}:${h.digest("hex")}`;
   }
-  /** 用户在本机显式启用 / 停用：启用即视为信任这个版本。 */
-  setEnabled(id: string, enabled: boolean): void {
-    this.d.assertWritable();
-    const all = this.records();
-    const r = Object.hasOwn(all, id) ? all[id] : undefined;
-    if (!r) return;
-    all[id] = { ...r, enabled };
-    this.writeJson(this.recordFile, all);
-    if (enabled) this.writeJson(this.trustFile, { ...this.trusted(), [id]: this.trustKey(id, r.version) });
-  }
-
   permissionInfo(manifest: PluginManifest): PermissionInfo[] {
     return manifest.permissions.map((name) => ({ name, capabilities: PERMISSION_TABLE[name] ?? [] }));
   }
@@ -324,12 +323,14 @@ export class ExternalPlugins {
     return out;
   }
 
-  /** 启动时登记已安装的扩展（不启动进程；是否启用由 shouldEnable 决定）。 */
+  /** 登记已安装的扩展；由 Engine 在私有监听就绪后协调启动。 */
   load(builtinIds: Iterable<string>): void {
     this.builtinIds = new Set(builtinIds);
     for (const [id, r] of Object.entries(this.records())) {
+      if (this.d.plugins.has(id)) continue;
       try {
         const info = this.inspect(this.pkgDir(id, r.version));
+        if (info.manifest.id !== id || info.manifest.version !== r.version) continue;
         this.d.plugins.register(this.entry(info));
       } catch {
         // 包损坏：不登记，插件中心不显示；用户可重新安装
@@ -366,14 +367,15 @@ export class ExternalPlugins {
       try {
         mkdirSync(path.dirname(target), { recursive: true });
         cpSync(info.dir, target, { recursive: true, dereference: false });
-        this.writeJson(this.recordFile, { ...this.records(), [id]: { version: info.manifest.version, enabled: true, grants } });
+        this.writeJson(this.recordFile, { ...this.records(), [id]: { version: info.manifest.version, grants } });
         this.writeJson(this.trustFile, { ...this.trusted(), [id]: this.trustKey(id, info.manifest.version) });
-        const state = await this.d.plugins.activateInstall(this.entry(this.inspect(target)));
-        if (state !== "active") throw errors.invalidInput(`扩展未能启动：${this.d.plugins.error(id) ?? "未知原因"}`);
+        this.d.plugins.register(this.entry(this.inspect(target)), true);
+        this.d.registry.confirmPluginInstall(id);
       } catch (e) {
         await this.rollback(id, !hadData); // 任何一步失败都不留半安装状态（可直接再试）
         throw e;
       }
+      await this.d.plugins.reconcile({ ids: [id] });
       return { id };
     } finally {
       info.cleanup?.();

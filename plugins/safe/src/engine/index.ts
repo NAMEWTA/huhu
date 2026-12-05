@@ -110,7 +110,7 @@ export function apply(
   } = {},
 ): Safe {
   const safe = new Safe({ dir: path.join(api.vault.files.root, ".huhu", "safe"), files: api.vault.files, now: opts.now ?? Date.now, publish: (t, p) => api.events.publish(t, p), ...(opts.kdfParams ? { kdfParams: opts.kdfParams } : {}) });
-  const exposure = new ExposureStore(api.vault.files, path.join(api.vault.stateDir, "plugins.json"));
+  const exposure = new ExposureStore(api.vault.files);
   const proofKey = randomBytes(32);
   const proof = (context: CapabilityContext, { instanceId, generation }: SafeSession) =>
     createHmac("sha256", proofKey)

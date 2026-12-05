@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,6 +36,7 @@ test("skill approval pins exact bytes while source withdrawal and forgetting hid
   using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-skills-"));
   const privateText = "Synthetic private original aurora-marker-3f2.";
   writeFileSync(path.join(tmp.path, "Record.md"), privateText);
+  seedPluginPreferences(tmp.path, { mcp: true });
   const engine = await boot({ vaultPath: tmp.path, create: true });
   const call = desktop(engine);
   try {

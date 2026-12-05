@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,6 +26,7 @@ test("保存后立即退出或停用 Versioning，末次已保存版本各记录
   let engine: RunningEngine | undefined;
   try {
     writeFileSync(path.join(root, rel), "启动时的正文");
+    seedPluginPreferences(root, { versioning: true });
     engine = await boot({ vaultPath: root, create: true });
     await call(engine, "notes.save", { path: rel, text: "退出时的正文", expectedVersion: files.read(rel)!.version });
     await engine.shutdown();

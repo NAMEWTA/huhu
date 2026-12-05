@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
@@ -25,6 +26,7 @@ async function fixture() {
   const desktopUserData = path.join(root, "desktop");
   await Promise.all([mkdir(vaultPath), mkdir(desktopUserData)]);
   const servers: Awaited<ReturnType<typeof startFakeSsh>>[] = [];
+  seedPluginPreferences(vaultPath, { ssh: true });
   const open = (create: boolean) => boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create });
   let engine = await open(true);
   const clientFor = () => new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, token: engine.rendererToken, vaultId: engine.vault.id });

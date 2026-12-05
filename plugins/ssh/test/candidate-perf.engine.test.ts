@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { createHash } from "node:crypto";
 import { execFile, execFileSync } from "node:child_process";
 import { once } from "node:events";
@@ -61,7 +62,7 @@ test.skipIf(process.platform !== "linux")("candidate sampler drives a full small
     const vault = path.join(temp, "vault");
     const device = path.join(temp, "device");
     await Promise.all([mkdir(path.join(vault, ".huhu"), { recursive: true }), mkdir(device)]);
-    await writeFile(path.join(vault, ".huhu", "plugins.json"), JSON.stringify({ builtin: { homecli: { enabled: false } } }));
+    seedPluginPreferences(vault, { homecli: false, ssh: true });
     topology = await startWorkbenchTopology({
       D: {
         directTcpSocket: (host, port) => (host === forwardTarget.host && port === forwardTarget.port ? destination : undefined),

@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/no-explicit-any */
 import { randomUUID } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { HuhuError } from "@huhu/contracts";
@@ -71,7 +71,7 @@ const command = (owner: string, commandId: string, overrides: Record<string, unk
   output: textSchema,
   ...overrides,
 });
-const declared = (...commandDescriptors: ReturnType<typeof command>[]) => ({ contributes: { commandDescriptors } });
+const declared = (...commandDescriptors: ReturnType<typeof command>[]) => ({ defaultEnabled: true, contributes: { commandDescriptors } });
 
 describe("外部扩展（W16.2）", () => {
   test("发现页列出三个示例；检查清单时列出权限对应的能力", async () => {
@@ -136,7 +136,9 @@ describe("外部扩展（W16.2）", () => {
   });
 
   test("ACC-PL-03：安装快速剪藏并运行命令 → 收件箱新增 plugin:quick-clip 来源的捕获", async () => {
-    const e = await start(tmp());
+    const vault = tmp();
+    seedPluginPreferences(vault, { inbox: true, "quick-clip": true });
+    const e = await start(vault);
     const src = path.join(EXAMPLES, "quick-clip");
     const bad = await call(e, "plugins.install", { source: src, grants: [] });
     expect(bad.ok).toBe(false); // 授权必须与请求的权限一致
@@ -177,6 +179,7 @@ describe("外部扩展（W16.2）", () => {
 
   test("ACC-PL-04：卸载默认保留数据；单独选择擦除", async () => {
     const vault = tmp();
+    seedPluginPreferences(vault, { "quick-clip": true });
     const e = await start(vault);
     const src = path.join(EXAMPLES, "quick-clip");
     await call(e, "plugins.install", { source: src, grants: ["inbox.write"] });
@@ -211,6 +214,7 @@ describe("外部扩展（W16.2）", () => {
 
   test("版本号不能夹带路径（../ 穿越）；包内容被替换后不再自动运行", async () => {
     const vault = tmp();
+    seedPluginPreferences(vault, { "quick-clip": true });
     let e = await start(vault);
     const evil = fixture("evil-version", [], "export function activate() {}", { version: "1.0.0/../../../../../../outside" });
     const r = await call(e, "plugins.install", { source: evil, grants: [] });
@@ -226,43 +230,47 @@ describe("外部扩展（W16.2）", () => {
     expect(((await call(e, "plugins.list")).data as { id: string; state: string }[]).find((p) => p.id === "quick-clip")?.state).toBe("disabled");
   });
 
-  test("启动失败的扩展不留半安装状态，可直接再试；`constructor` 之类的 id 不会被误判为已安装", async () => {
+  test("激活失败后仍保留已经确认的安装；`constructor` 不会被误判为已安装", async () => {
     const e = await start(tmp());
-    const dir = fixture("broken", [], "export function activate() { throw new Error('boom'); }");
-    const r = await call(e, "plugins.install", { source: dir, grants: [] });
-    expect(r.ok).toBe(false);
-    expect(((await call(e, "plugins.list")).data as { id: string }[]).some((p) => p.id === "broken")).toBe(false);
+    const dir = fixture("broken", [], "export function activate() { throw new Error('boom'); }", { defaultEnabled: true });
+    expect(await call(e, "plugins.install", { source: dir, grants: [] })).toMatchObject({ ok: true, data: { id: "broken" } });
+    expect((await call(e, "plugins.list")).data).toEqual(expect.arrayContaining([expect.objectContaining({ id: "broken", state: "failed", error: expect.stringContaining("boom") })]));
     expect((await call(e, "plugins.uninstall", { id: "constructor" })).ok).toBe(false);
   });
 
   test("安装失败的回滚不会删掉卸载时保留的旧数据", async () => {
     const vault = tmp();
     const e = await start(vault);
-    const good = fixture("keeper", [], "export function activate() {}");
+    const good = fixture("keeper", [], "export function activate() {}", { defaultEnabled: true });
     await call(e, "plugins.install", { source: good, grants: [] });
     const keep = path.join(vault, ".huhu/plugins/data/keeper/keep.txt");
     writeFileSync(keep, "保留");
     await call(e, "plugins.uninstall", { id: "keeper" });
-    const bad = fixture("keeper", [], "export function activate() { throw new Error('boom'); }");
-    expect((await call(e, "plugins.install", { source: bad, grants: [] })).ok).toBe(false);
+    vi.spyOn(e.registry, "confirmPluginInstall").mockImplementationOnce(() => {
+      throw new HuhuError("INVALID_INPUT", "合成安装提交失败");
+    });
+    expect(await call(e, "plugins.install", { source: good, grants: [] })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message: "合成安装提交失败" } });
     expect(existsSync(keep)).toBe(true);
   });
 
-  test("启动失败后另一扩展可在同一 Engine 安装尚无历史归属的能力名", async () => {
+  test("安装提交失败后释放尚无历史归属的名称，另一扩展可在同一 Engine 使用", async () => {
     const vault = tmp();
     const e = await start(vault);
     const id = "failed-owner";
     const capability = "fixture.rollback.read";
-    const extra = { contributes: { capabilities: [capability] } };
-    const failed = fixture(id, [], "export function activate() { throw new Error('fixture activation failed'); }", extra);
+    const extra = { defaultEnabled: true, contributes: { capabilities: [capability] } };
+    const failed = fixture(id, [], "export function activate() {}", extra);
     const replacement = fixture("replacement-owner", [], "export function activate() {}", extra);
     const data = path.join(vault, ".huhu/plugins/data", id);
     mkdirSync(data, { recursive: true });
     writeFileSync(path.join(data, "keep.txt"), "保留");
 
+    vi.spyOn(e.registry, "confirmPluginInstall").mockImplementationOnce(() => {
+      throw new HuhuError("INVALID_INPUT", "合成安装提交失败");
+    });
     expect(await call(e, "plugins.install", { source: failed, grants: [] })).toMatchObject({
       ok: false,
-      error: { code: "INVALID_INPUT", message: expect.stringContaining("fixture activation failed") },
+      error: { code: "INVALID_INPUT", message: "合成安装提交失败" },
     });
     expect(existsSync(path.join(vault, ".huhu/plugins/external", id))).toBe(false);
     for (const file of [".huhu/plugins/external.json", ".huhu/local/external-trust.json"]) {
@@ -294,8 +302,11 @@ describe("外部扩展（W16.2）", () => {
     expect(await install(alias)).toMatchObject(conflict);
     expect(await call(e, "plugins.uninstall", { id })).toMatchObject({ ok: true });
 
-    const failed = fixture(id, [], "export function activate() { throw new Error('failed reinstall'); }", { contributes: { capabilities: [oldName, newName] } });
-    expect(await install(failed)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message: expect.stringContaining("failed reinstall") } });
+    const failed = fixture(id, [], "export function activate() {}", { contributes: { capabilities: [oldName, newName] } });
+    vi.spyOn(e.registry, "confirmPluginInstall").mockImplementationOnce(() => {
+      throw new HuhuError("INVALID_INPUT", "合成复装提交失败");
+    });
+    expect(await install(failed)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message: "合成复装提交失败" } });
     expect(await install(canonical)).toMatchObject(conflict);
     expect(await install(alias)).toMatchObject(conflict);
     expect(await install(good("new-owner", newName))).toMatchObject({ ok: true });
@@ -342,6 +353,7 @@ describe("外部扩展（W16.2）", () => {
 
   test("重启后保持启用；同步来的（本机未信任）扩展以停用状态加载", async () => {
     const vault = tmp();
+    seedPluginPreferences(vault, { "quick-clip": true });
     let e = await start(vault);
     await call(e, "plugins.install", { source: path.join(EXAMPLES, "quick-clip"), grants: ["inbox.write"] });
     await e.shutdown();
@@ -353,9 +365,9 @@ describe("外部扩展（W16.2）", () => {
     rmSync(path.join(vault, ".huhu/local/external-trust.json"));
     e = await start(vault);
     expect(((await call(e, "plugins.list")).data as { id: string; state: string }[]).find((p) => p.id === "quick-clip")?.state).toBe("disabled");
-    // 用户在本机显式启用 = 信任
-    expect((await call(e, "plugins.setEnabled", { id: "quick-clip", enabled: true })).data.state).toBe("active");
-    expect(readdirSync(path.join(vault, ".huhu/local"))).toContain("external-trust.json");
+    // 偏好与本机信任各自保存。
+    expect((await call(e, "plugins.setEnabled", { id: "quick-clip", enabled: true })).data.state).toBe("disabled");
+    expect(existsSync(path.join(vault, ".huhu/local/external-trust.json"))).toBe(false);
   });
 
   for (const scratch of [true, false]) {
@@ -454,7 +466,9 @@ test("扩展拒绝整份冲突、超长和不支持的 schema 声明", async () 
 });
 
 test.each(["cli", "http"] as const)("G3.4 %s 原主体、逐项转发、撤销、持久步骤和换库", { timeout: 45_000 }, async (entry) => {
-  const e = await start(tmp());
+  const vault = tmp();
+  seedPluginPreferences(vault, { mcp: true, inbox: true });
+  const e = await start(vault);
   const id = "delegation-fixture";
   const write = `extensions.${id}.write`;
   const peek = `extensions.${id}.peek`;
@@ -603,7 +617,9 @@ test.each(["cli", "http"] as const)("G3.4 %s 原主体、逐项转发、撤销�
     expect(await via("peek", {})).toMatchObject({ data: { result: "peek" } });
     expect(await invoke(write, args, key)).toMatchObject(expectError("INTERNAL"));
 
-    let other = await start(tmp());
+    const otherRoot = tmp();
+    seedPluginPreferences(otherRoot, { inbox: true, ...(entry === "http" && { mcp: true }) });
+    let other = await start(otherRoot);
     expect(await call(other, "plugins.install", { source, grants })).toMatchObject({ ok: true });
     if (entry === "http") {
       const root = other.vault.root;
@@ -638,7 +654,9 @@ test.each(["cli", "http"] as const)("G3.4 %s 原主体、逐项转发、撤销�
 });
 
 test("每日回顾保存步骤明确未受理时，重交只保存已创建的原路径", async () => {
-  const e = await start(tmp());
+  const vault = tmp();
+  seedPluginPreferences(vault, { "daily-review": true });
+  const e = await start(vault);
   const name = "extensions.daily-review.generate";
   const grants = ["tasks.read", "notes.read", "notes.write"];
   expect(await call(e, "plugins.install", { source: path.join(EXAMPLES, "daily-review"), grants })).toMatchObject({ ok: true });

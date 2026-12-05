@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../engine/test/fixtures/plugin-preferences.js";
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -48,6 +49,7 @@ test("P6 a standard MCP client uses the same configured URL for both tool origin
   const clients = new Set<Client>();
   try {
     upstream = await localUpstream("streamable-http");
+    seedPluginPreferences(root, { mcp: true });
     engine = await boot({ vaultPath: root, create: true });
     const vaultId = engine.vault.id;
     const { url } = await publishFixture(engine, upstream.url);
@@ -133,6 +135,7 @@ requires_openai_auth = false
         { mode: 0o600 },
       );
       upstream = await localUpstream("streamable-http");
+      seedPluginPreferences(vaultPath, { mcp: true });
       engine = await boot({ vaultPath, create: true });
       const { url } = await publishFixture(engine, upstream.url);
       const { token } = await desktop<Credential>(engine, "gateway.tokens.create", { name: "P6 Codex" });

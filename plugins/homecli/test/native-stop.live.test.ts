@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -105,6 +106,7 @@ test.skipIf(!bin)(
     const status = (value: NativeStopStatus) => ({ ok: true, data: { status: value } });
     try {
       signalFixture("native-stop-fixture");
+      seedPluginPreferences(vaultPath, { homecli: true });
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create: true });
       const mid = machineId();
       const runtimeDir = path.join(engine.vault.stateDir, "runtime", mid, "herdr");
