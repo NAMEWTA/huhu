@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="claude" data-mode="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>任务 · Huhu</title>
+  <link rel="icon" href="assets/huhu-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/themes.generated.css">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/btn.css">
+  <link rel="stylesheet" href="tasks.css">
+  <script src="model.js" defer></script>
+  <script src="views.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="titlebar">
+    <span class="brand"><img src="assets/huhu-mark.svg" alt="" width="20" height="20"><strong>Huhu</strong></span>
+    <span class="vault-name" id="vault-name">演示资料库</span>
+    <button class="tool icon-button" type="button" id="theme-toggle"></button>
+  </header>
+  <div class="workbench">
+    <nav class="rail" aria-label="工作台模块">
+      <button type="button" class="tool icon-button" id="rail-tasks" aria-current="page"></button>
+      <button type="button" class="tool icon-button" id="rail-automations"></button>
+    </nav>
+    <div class="workspace">
+      <header class="tabbar">
+        <button type="button" class="tool icon-button" id="navigation-toggle" aria-haspopup="dialog" aria-controls="task-navigation"></button>
+        <button type="button" class="tool work-tab" id="module-tab"></button>
+      </header>
+      <div class="tasks-module" id="tasks-module" data-tier="wide" data-detail="false">
+        <dialog class="tasks-sidebar" id="task-navigation" aria-label="任务导航">
+          <nav class="tasks-nav" aria-label="任务栏目">
+            <div class="tasks-brand">
+              <span class="tasks-brand-mark" id="tasks-brand-mark"></span>
+              <strong>任务</strong>
+              <button type="button" class="tool icon-button nav-close" id="navigation-close"></button>
+            </div>
+            <form class="tasks-search" role="search" id="search-form">
+              <span id="search-icon"></span>
+              <input type="search" id="task-search" aria-label="搜索任务" placeholder="搜索任务…" autocomplete="off">
+            </form>
+            <div id="task-nav-pages"></div>
+            <div class="tasks-nav-title">
+              <span>任务分类</span>
+              <button type="button" class="tool icon-button" id="toggle-folders"></button>
+              <button type="button" class="tool icon-button" id="new-folder" aria-haspopup="dialog"></button>
+            </div>
+            <ul class="tasks-tree" id="folder-tree" aria-label="任务分类"></ul>
+            <footer class="tasks-nav-bottom" id="tasks-nav-bottom"></footer>
+          </nav>
+        </dialog>
+        <main class="tasks-main" id="tasks-main">
+          <header class="tasks-heading" id="tasks-heading"></header>
+          <div class="tasks-entry" id="tasks-entry">
+            <form class="tasks-quick" id="quick-add">
+              <button type="button" class="tool icon-button" id="open-create" aria-haspopup="dialog"></button>
+              <input type="text" id="quick-title" aria-label="快速录入任务标题" placeholder="添加任务" maxlength="120" autocomplete="off">
+              <label class="visually-hidden" for="quick-target">新任务的直属分类</label>
+              <select class="tasks-quick-target" id="quick-target"></select>
+              <button type="submit" class="tasks-quick-send" id="quick-submit"></button>
+            </form>
+            <p class="field-error" id="quick-error" role="alert" hidden></p>
+          </div>
+          <div class="tasks-scroll" id="tasks-scroll">
+            <div id="tasks-batch"></div>
+            <div id="task-results"></div>
+          </div>
+        </main>
+        <dialog class="tasks-detail-pane" id="task-detail" aria-label="任务详情">
+          <div class="tasks-task-detail" id="detail-content"></div>
+        </dialog>
+      </div>
+      <main class="automation-page" id="automation-page" aria-label="自动化" hidden></main>
+    </div>
+  </div>
+  <footer class="review-bar" aria-label="原型场景控制">
+    <span class="review-label"><span class="status-dot"></span>原型 · 模拟数据</span>
+    <details class="review-controls" id="review-controls">
+      <summary>场景控制</summary>
+      <div class="review-menu">
+        <label for="sample-vault">演示 Vault</label>
+        <select id="sample-vault"><option value="sample">任务样例 Vault</option><option value="empty">空白 Vault</option></select>
+        <label for="theme-family">主题</label>
+        <select id="theme-family"><option value="claude">Claude</option><option value="apple">Apple</option><option value="notion">Notion</option><option value="vercel">Vercel</option></select>
+        <label for="density">界面密度</label>
+        <select id="density"><option value="default">默认</option><option value="compact">紧凑</option><option value="touch">触摸</option></select>
+        <label for="save-scenario">下一次保存详情</label>
+        <select id="save-scenario"><option value="">正常</option><option value="failure">写入失败</option><option value="conflict">版本冲突</option></select>
+        <label for="vault-read-only">资料库权限</label>
+        <select id="vault-read-only"><option value="write">可写</option><option value="read-only">只读</option></select>
+        <button type="button" class="hu-btn" id="reset">复位演示</button>
+      </div>
+    </details>
+  </footer>
+  <p id="storage-status" class="storage-status" role="alert" hidden></p>
+  <p id="notification" class="notification" role="status" aria-atomic="true"></p>
+  <dialog class="tasks-form-dialog" id="form-dialog" aria-labelledby="form-title"></dialog>
+  <dialog class="tasks-form-dialog draft-dialog" id="draft-dialog" aria-labelledby="draft-title" aria-describedby="draft-description">
+    <header><h2 id="draft-title">保留任务草稿？</h2></header>
+    <div class="dialog-body">
+      <p id="draft-description">当前任务有未保存的改动。离开前可以保存、放弃，或回到详情继续编辑。</p>
+    </div>
+    <footer class="dialog-actions">
+      <button type="button" class="hu-btn" id="discard-leave">放弃改动</button>
+      <button type="button" class="hu-btn" id="continue-edit" autofocus>继续编辑</button>
+      <button type="button" class="hu-btn hu-btn-primary" id="save-leave">保存并离开</button>
+    </footer>
+  </dialog>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="icon-sprite">
+  <symbol id="icon-ArrowLeft" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="icon-ArrowRight" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="icon-ArrowUpRight" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+  <symbol id="icon-Bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+  <symbol id="icon-Bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
+  <symbol id="icon-CalendarClock" viewBox="0 0 24 24"><path d="M16 14v2.2l1.6 1"/><path d="M16 2v3"/><path d="M21 7.338V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h2.338"/><path d="M3 9h5.859"/><path d="M8 2v3"/><circle cx="16" cy="16" r="6"/></symbol>
+  <symbol id="icon-CalendarDays" viewBox="0 0 24 24"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/></symbol>
+  <symbol id="icon-Check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="icon-ChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="icon-ChevronLeft" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="icon-ChevronRight" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="icon-ChevronsDownUp" viewBox="0 0 24 24"><path d="m7 4 5 5 5-5m-10 16 5-5 5 5"/></symbol>
+  <symbol id="icon-ChevronsUpDown" viewBox="0 0 24 24"><path d="m7 10 5-5 5 5m-10 4 5 5 5-5"/></symbol>
+  <symbol id="icon-CircleAlert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+  <symbol id="icon-Clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="icon-Database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol>
+  <symbol id="icon-Ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="icon-Folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="icon-FolderOpen" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="icon-FolderPlus" viewBox="0 0 24 24"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="icon-GitBranch" viewBox="0 0 24 24"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></symbol>
+  <symbol id="icon-History" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="icon-List" viewBox="0 0 24 24"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
+  <symbol id="icon-ListChecks" viewBox="0 0 24 24"><path d="m3 6 2 2 4-4"/><path d="M11 6h10"/><path d="m3 12 2 2 4-4"/><path d="M11 12h10"/><path d="M11 18h10"/></symbol>
+  <symbol id="icon-ListTodo" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><rect x="3" y="4" width="6" height="6" rx="1"/></symbol>
+  <symbol id="icon-LockKeyhole" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></symbol>
+  <symbol id="icon-Menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+  <symbol id="icon-Moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+  <symbol id="icon-Network" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4m-7 4v-4h14v4"/></symbol>
+  <symbol id="icon-PanelLeft" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+  <symbol id="icon-Plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="icon-Search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+  <symbol id="icon-SlidersHorizontal" viewBox="0 0 24 24"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></symbol>
+  <symbol id="icon-SquareCheck" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="icon-Sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+  <symbol id="icon-Workflow" viewBox="0 0 24 24"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></symbol>
+  <symbol id="icon-X" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+</svg>
+</body>
+</html>

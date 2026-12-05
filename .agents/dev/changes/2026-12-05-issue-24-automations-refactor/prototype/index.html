@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="vercel" data-mode="light" data-density="default">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>自动化 · Huhu 工作台</title>
+  <link rel="icon" href="assets/huhu-mark.svg">
+  <link rel="stylesheet" href="workbench.css">
+  <script defer src="assets/icons.js"></script>
+  <script defer src="assets/croner.umd.js"></script>
+  <script defer src="model.js"></script>
+  <script defer src="editor.js"></script>
+  <script defer src="workbench.js"></script>
+</head>
+<body>
+  <a href="#workspace-heading" class="skip">跳至工作区</a>
+  <div id="workbench">
+    <div class="app-frame">
+      <header class="titlebar">
+        <button id="nav-trigger" class="hu-btn hu-btn-ghost icon-button" type="button" aria-label="打开工作台导航" aria-haspopup="dialog" aria-controls="navigation-drawer"></button>
+        <div class="brand"><img src="assets/huhu-mark.svg" alt=""><b>huhu</b><span>workbench</span></div>
+        <span class="vault">田野手记</span>
+        <button id="demo-trigger" class="hu-btn hu-btn-ghost" type="button" aria-haspopup="dialog">原型场景</button>
+      </header>
+      <div class="app-shell">
+        <nav id="rail" aria-label="工作台导航"></nav>
+        <div class="workspace">
+          <nav id="work-tabs" aria-label="工作区标签"></nav>
+          <main id="stage">
+            <section id="center" class="page" aria-labelledby="workspace-heading">
+              <header class="page-title">
+                <div>
+                  <h1 id="workspace-heading" tabindex="-1">自动化</h1>
+                  <p class="muted">管理当前 Vault 的计划与运行结果</p>
+                </div>
+                <div id="center-actions" class="toolbar" data-control-toolbar></div>
+              </header>
+              <nav id="center-tabs" class="under-tabs" aria-label="自动化视图"></nav>
+              <div id="center-banner"></div>
+              <section id="directory" aria-label="计划目录">
+                <form id="plan-filters" class="filters" aria-label="筛选计划" data-control-toolbar>
+                  <div class="filter-choice" role="group" aria-label="管理类型">
+                    <button type="button" data-kind="all" aria-pressed="true">全部</button>
+                    <button type="button" data-kind="builtin" aria-pressed="false">内置</button>
+                    <button type="button" data-kind="user" aria-pressed="false">用户创建</button>
+                  </div>
+                  <div class="filter-fields">
+                    <label class="search-field"><span class="sr-only">搜索计划</span><span id="search-icon"></span><input type="search" name="query" placeholder="搜索计划"></label>
+                    <label><span class="sr-only">来源模块</span><select name="plugin" aria-label="来源模块"></select></label>
+                    <label><span class="sr-only">筛选动作</span><select name="action" aria-label="筛选动作"></select></label>
+                    <label><span class="sr-only">筛选状态</span><select name="status" aria-label="筛选状态"></select></label>
+                  </div>
+                </form>
+                <div id="plan-layout" class="master-detail">
+                  <section id="plan-master" class="list-scroll" aria-label="计划列表"></section>
+                  <aside id="plan-detail" class="detail-scroll" aria-labelledby="plan-title" hidden></aside>
+                </div>
+              </section>
+              <section id="activity" aria-label="发生与运行" hidden>
+                <div id="activity-tools" class="toolbar activity-tools" data-control-toolbar></div>
+                <div id="activity-layout" class="master-detail">
+                  <section id="activity-master" class="list-scroll" aria-label="记录列表"></section>
+                  <aside id="activity-detail" class="detail-scroll" aria-labelledby="occurrence-title" hidden></aside>
+                </div>
+              </section>
+            </section>
+            <section id="source-view" class="page source-page" aria-labelledby="source-title" hidden></section>
+          </main>
+        </div>
+      </div>
+      <footer class="statusbar">
+        <span><span class="status-dot"></span>田野手记 <span class="status-clock">· 示例 Vault</span></span>
+        <span id="footer-status">模拟数据 · Asia/Taipei</span>
+      </footer>
+    </div>
+  </div>
+  <div id="announcer" role="status" class="sr-only"></div>
+  <div id="toast" class="toast" hidden aria-hidden="true"></div>
+  <dialog id="navigation-drawer" class="nav-drawer" aria-labelledby="nav-title"></dialog>
+  <dialog id="demo-dialog" aria-labelledby="demo-title"></dialog>
+  <dialog id="editor" aria-labelledby="editor-title"></dialog>
+  <dialog id="confirmation" aria-labelledby="confirm-title"></dialog>
+</body>
+</html>

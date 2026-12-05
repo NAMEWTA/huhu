@@ -1,0 +1,12 @@
+terminal_address	task	status
+t2cc	task01.md	done
+t2cd	task01.md	done
+t2cf	task01.md	done
+t2cg	task01.md	blocked
+t2ch	task01.md	blocked
+t2cj	task01.md	blocked
+t2ck	task01.md	done
+t2cm	task01.md	done
+t2cn	task01.md	done
+t2cp	task02.md	done
+t2cq	task02.md	done

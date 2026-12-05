@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="claude" data-mode="light" data-density="default">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="referrer" content="no-referrer">
+  <title>Huhu · Host 与访问</title>
+  <style>@layer theme, tokens, base, vendor, components, shell, modules;</style>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="icons.js"></script>
+  <script defer src="model.js"></script>
+  <script defer src="ui.js"></script>
+  <script defer src="access.js"></script>
+  <script defer src="workbench.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="hu-app" id="app">
+    <header class="shell-window-titlebar" id="titlebar"></header>
+    <div class="workbench" id="workbench">
+      <nav class="rail" id="rail" aria-label="工作台模块"></nav>
+      <main id="main" tabindex="-1"></main>
+    </div>
+    <footer class="shell-status-bar" id="statusbar"></footer>
+  </div>
+  <dialog id="navigation" class="hu-drawer" aria-labelledby="navigation-title"></dialog>
+  <dialog id="modal" class="hu-dialog" aria-labelledby="modal-title"></dialog>
+  <span id="announcement" class="hu-sr-only" role="status" aria-live="polite"></span>
+</body>
+</html>
