@@ -73,7 +73,9 @@ export function attachPublicWorkbenchStreams(server: Server, { events, generatio
       const ingress = checkPublicIngress(req, hostStatus(), true);
       if (!ingress.ok) return { status: ingress.status };
       if (ingress.generation !== generation) return { status: 401 };
-      const bearerProtocol = String(req.headers["sec-websocket-protocol"] ?? "").split(",").some((value) => value.trim().startsWith("bearer."));
+      const bearerProtocol = String(req.headers["sec-websocket-protocol"] ?? "")
+        .split(",")
+        .some((value) => value.trim().startsWith("bearer."));
       if (req.headers["mcp-session-id"] !== undefined) return { status: 400 };
       if (req.headers.authorization !== undefined || bearerProtocol) {
         return { status: webSessions.hasSessionCookie(req.headers.cookie, ingress) ? 400 : 401 };

@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { once } from "node:events";
 import { WebBootstrapSchema } from "@huhu/contracts";
 import { Vault, VaultIndex, endpointRootBinding } from "@huhu/vault";
 import { assert, expect, onTestFinished, test } from "vitest";
