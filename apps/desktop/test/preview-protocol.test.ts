@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { PreviewGrants, handlePreviewRequest, handleVaultMediaRequest, isMediaRequest, nonceOf, previewCsp, resolvePreviewPath } from "../src/main/preview-protocol";
+import { previewCsp, resolvePreviewPath } from "@huhu/vault";
+import { PREVIEW_SCHEME, PreviewGrants, handlePreviewRequest, handleVaultMediaRequest, isMediaRequest, nonceOf } from "../src/main/preview-protocol";
 
 /**
  * F05 路径与协议层安全用例（主进程纯逻辑）：恶意页面能构造的任何 URL 都不能读到 Vault 之外、受保护目录或符号链接目标。
@@ -12,6 +13,7 @@ let base: string;
 let vault: string;
 let outside: string;
 const ANCESTORS = "huhu-app://workbench";
+const desktopCsp = (frameAncestors: string) => previewCsp({ resourceSource: `${PREVIEW_SCHEME}:`, frameAncestors });
 let escapedFile = "/pw-link.txt";
 let internalFile = "/%E5%86%85%E9%83%A8%E9%93%BE%E6%8E%A5.html";
 
@@ -101,15 +103,15 @@ describe("PreviewGrants 与 handlePreviewRequest", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
     const csp = res.headers.get("content-security-policy") ?? "";
-    expect(csp).toBe(previewCsp(ANCESTORS));
+    expect(csp).toBe(desktopCsp(ANCESTORS));
     expect(csp).toContain("connect-src 'none'");
     expect(csp).toContain("default-src 'none'");
     expect(csp).toContain("form-action 'none'");
     expect(csp).toContain(`frame-ancestors ${ANCESTORS}`);
   });
   test("dev 来源（http://localhost:*）只改变 frame-ancestors，其余指令不变", () => {
-    const prod = previewCsp("huhu-app://workbench");
-    const dev = previewCsp("http://localhost:5173");
+    const prod = desktopCsp("huhu-app://workbench");
+    const dev = desktopCsp("http://localhost:5173");
     expect(dev).toContain("frame-ancestors http://localhost:5173");
     expect(dev.replace("http://localhost:5173", "huhu-app://workbench")).toBe(prod);
   });

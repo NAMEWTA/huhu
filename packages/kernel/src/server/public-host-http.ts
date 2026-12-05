@@ -81,7 +81,8 @@ export function createPublicHostHttpHandler(options: PublicHostHttpOptions): Req
     const route = publicRoute(pathname);
     const bearer = route?.kind === "capabilities" ? bearerFrom(req.headers.authorization) : undefined;
     const allowedMethod = route?.methods.includes(req.method ?? "") === true;
-    const ingress = checkPublicIngress(req, host, allowedMethod && !read && !bearer);
+    const opaquePreview = route?.kind === "preview" && options.handlers?.preview !== undefined && allowedMethod && /^\/preview\/[a-f0-9]{32}\//.test(pathname);
+    const ingress = checkPublicIngress(req, host, allowedMethod && !read && !bearer, opaquePreview);
     // The two plain-text probes can still report lifecycle while the Engine has no active binding.
     if (!ingress.ok && !(probe && host.state !== "running")) return send(res, ingress.status, ingress.reason, isMcp || (isApi && !emoji));
 

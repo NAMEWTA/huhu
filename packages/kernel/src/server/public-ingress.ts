@@ -6,7 +6,7 @@ export type PublicIngressMatch = { origin: string; via: "direct" | "proxy"; gene
 type PublicIngressVerdict = ({ ok: true } & PublicIngressMatch) | { ok: false; status: 403; reason: string };
 
 /** HTTP and workbench upgrades use the same actual listener generation. */
-export function checkPublicIngress(req: IncomingMessage, host: PublicHostStatus, requireOrigin: boolean): PublicIngressVerdict {
+export function checkPublicIngress(req: IncomingMessage, host: PublicHostStatus, requireOrigin: boolean, opaquePreview = false): PublicIngressVerdict {
   if (host.state !== "running") return { ok: false, status: 403, reason: "公开 Host 未运行" };
   const { headers, headersDistinct } = req;
   if (headersDistinct.host?.length !== 1) return { ok: false, status: 403, reason: "Host 不被允许" };
@@ -17,6 +17,7 @@ export function checkPublicIngress(req: IncomingMessage, host: PublicHostStatus,
 
   const via = expected === proxy ? "proxy" : "direct";
   if (via === "direct" && hasForwardingHeaders((name) => headers[name])) return { ok: false, status: 403, reason: "不接受代理转发的请求" };
-  if ((requireOrigin || headers.origin !== undefined) && headers.origin !== expected.origin) return { ok: false, status: 403, reason: "Origin 不被允许" };
+  const fromOpaquePreview = opaquePreview && !requireOrigin && headers.origin === "null";
+  if ((requireOrigin || headers.origin !== undefined) && headers.origin !== expected.origin && !fromOpaquePreview) return { ok: false, status: 403, reason: "Origin 不被允许" };
   return { ok: true, origin: expected.origin, via, generation: host.generation };
 }

@@ -92,6 +92,7 @@
       "notes.list",
       "notes.move",
       "notes.openDaily",
+      "notes.preview.grant",
       "notes.previewEncoding",
       "notes.read",
       "notes.rename",

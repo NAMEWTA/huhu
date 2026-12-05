@@ -4,7 +4,7 @@ import { errors, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletio
 import type { Context } from "@huhu/cordis";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, systemDeletionOptions } from "@huhu/kernel";
-import { normalizeRelPath, OperationLog, protectedKindOf, resolveReadableAsset, versionOf } from "@huhu/vault";
+import { MAX_PREVIEW_RESOURCES, normalizeRelPath, OperationLog, protectedKindOf, resolveReadableAsset, versionOf } from "@huhu/vault";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -62,6 +62,21 @@ const notesReadDescriptor = descriptor({
   scope: "read",
   input: Path,
   output: z.object({ path: z.string(), text: z.string(), version: z.string() }),
+});
+
+const notesPreviewDescriptor = descriptor({
+  ...publicTool,
+  name: "notes.preview.grant",
+  title: "签发已保存 HTML 的预览地址",
+  description: "为当前 Web 会话签发只读预览地址，绑定保存版本及明确请求的相对资源。",
+  scope: "read",
+  exposable: false,
+  input: z.strictObject({
+    path: z.string().min(1).max(1_000),
+    expectedVersion: z.string().min(1),
+    resources: z.array(z.string().min(1).max(1_000)).max(MAX_PREVIEW_RESOURCES).optional(),
+  }),
+  output: z.strictObject({ url: z.string().regex(/^\/preview\/[a-f0-9]{32}\//), expiresAt: z.iso.datetime() }),
 });
 
 const Cid = z.object({ id: z.string() });
@@ -394,6 +409,7 @@ const noteTools = {
 
 export const notesCapabilityDescriptors = [
   ...Object.values(noteTools),
+  notesPreviewDescriptor,
   ...Object.values(archiveCapabilityDescriptors),
   ...knowledgePolicyDescriptors,
   ...knowledgeReadDescriptors,
@@ -408,6 +424,9 @@ export interface NotesOptions {
   zone?: () => string;
   now?: () => Date;
   credentialHost?: KnowledgeModelHost;
+  preview?: {
+    grant(actor: { caller: string; subject: string }, input: z.output<typeof notesPreviewDescriptor.input>): z.output<typeof notesPreviewDescriptor.output>;
+  };
 }
 
 /** notes 插件入口：注册笔记与文件管理能力。 */
@@ -580,6 +599,15 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
 
   api.defineCapability(bind(noteTools.list, (_c, i) => svc.list(i.filter)));
   api.defineCapability(bind(notesReadDescriptor, (c, i) => svc.read(readPath(c, i.path))));
+  const preview = opts.preview;
+  if (preview)
+    api.defineCapability(
+      bind(notesPreviewDescriptor, (c, input) => {
+        if (!c.caller.startsWith("web:") || !c.subject) throw errors.permissionDenied("Web HTML 预览");
+        c.assertCapabilityCurrent?.();
+        return preview.grant({ caller: c.caller, subject: c.subject }, input);
+      }),
+    );
   api.defineCapability(
     bind(noteTools.create, async (c, i) => {
       if (i.inboxConversionId && (c.caller !== "plugin:inbox" || c.delegatedBy)) throw errors.permissionDenied("收件转换标识");
