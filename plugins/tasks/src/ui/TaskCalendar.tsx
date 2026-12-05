@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { monthGrid, projectCalendar, shiftMonth } from "../shared/calendar.js";
 import { t } from "./i18n.js";
 import { TaskGroup, TaskRow, type RowContext } from "./TaskRows.js";
+import { folderBadgeLabels } from "./TaskBadges.js";
 
 export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskDto[]; day: string; ctx: RowContext; onDay(day: string | null): void }) {
   const ym = day.slice(0, 7);
@@ -13,6 +14,16 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
   const title = t.calendar.month(year, month);
   const byDay = useMemo(() => projectCalendar(tasks, ctx.zone), [tasks, ctx.zone]);
   const selected = byDay.get(day) ?? [];
+  const rowContext = {
+    ...ctx,
+    folderBadges: {
+      ...ctx.folderBadges,
+      labels: folderBadgeLabels(
+        selected.map(({ task }) => task),
+        ctx.folderBadges.foldersById,
+      ),
+    },
+  };
   const [foldedDays, setFoldedDays] = useState<ReadonlySet<string>>(() => new Set());
   return (
     <>
@@ -89,7 +100,7 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
               <TaskRow
                 key={task.id}
                 task={task}
-                ctx={ctx}
+                ctx={rowContext}
                 calendar={
                   <>
                     {due ? <span data-calendar-mark="due">截止</span> : null}

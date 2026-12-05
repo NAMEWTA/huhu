@@ -170,7 +170,7 @@ export function TasksNav({
       <div className="tasks-nav-title">
         <span>{t.nav.folders}</span>
         <IconButton icon={allFolded ? ChevronsUpDown : ChevronsDownUp} size={14} label={t.nav.toggleAll} disabled={!tree || folders.length === 0} onClick={() => onCollapsed(allFolded ? new Set() : new Set(parents))} />
-        <IconButton icon={FolderPlus} size={14} label={t.nav.newFolder} aria-haspopup="dialog" disabled={!tree || !writable} data-testid="task-folder-new" onClick={() => onNewFolder(folderId)} />
+        <IconButton icon={FolderPlus} size={14} label={t.nav.newFolder} aria-haspopup="dialog" disabled={!tree || !writable} data-testid="task-folder-new" onClick={() => onNewFolder(navigation.activeId ?? null)} />
       </div>
       {tree ? (
         <ul className="tasks-tree" aria-label={t.nav.folders}>

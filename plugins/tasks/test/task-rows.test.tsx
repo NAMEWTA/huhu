@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import type { TaskReachableDependent } from "@huhu/contracts";
+import type { TaskFolderTree, TaskReachableDependent } from "@huhu/contracts";
 import { MotionProvider } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
+import { folderBadgeLabels } from "../src/ui/TaskBadges.js";
 import { TaskGroup, TaskRow, type RowContext } from "../src/ui/TaskRows.js";
 import { baseTask, makeTask } from "./ui-task-fixture.js";
 
@@ -25,6 +26,21 @@ let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let ctx: RowContext;
 
+const folder = (id: string, path: string[], colorSlot: number): TaskFolderTree["folders"][number] => ({
+  id,
+  parentId: null,
+  name: path.at(-1)!,
+  colorSlot,
+  icon: null,
+  path,
+  version: "v1",
+  order: 0,
+  openCount: 0,
+  directOpenCount: 0,
+  createdAt: "",
+  updatedAt: "",
+});
+
 const context = (patch: Partial<RowContext> = {}): RowContext => ({
   today: "2026-12-02",
   zone: "Asia/Taipei",
@@ -38,7 +54,7 @@ const context = (patch: Partial<RowContext> = {}): RowContext => ({
   removing: new Set(),
   onStatus: vi.fn(),
   onOpen: vi.fn(),
-  onOpenFolder: vi.fn(),
+  folderBadges: { foldersById: new Map([["work", folder("work", ["工作", "发布"], 3)]]), labels: new Map(), onOpenFolder: vi.fn() },
   onDelete: vi.fn(),
   onRemoved: vi.fn(),
   onOpenTask: vi.fn(),
@@ -138,12 +154,48 @@ test("次行：分类路径可点进文件夹，逾期用危险色，等待前�
   });
   await mount(<TaskRow task={task} ctx={ctx} />);
   const meta = rowOf("t3").querySelector(".tasks-row-meta")!;
-  expect(meta.querySelector('[data-testid="task-path"]')?.textContent).toBe("工作 / 发布");
+  const badge = meta.querySelector<HTMLButtonElement>('[data-testid="task-path"]')!;
+  expect(badge.textContent).toBe("发布");
+  expect(badge.getAttribute("aria-label")).toBe("定位分类 工作 / 发布");
+  expect(badge.style.getPropertyValue("--tasks-chip-fill")).toBe("var(--tag-4-bg)");
   expect(meta.querySelector(".tasks-piece.is-danger")?.textContent).toBe("昨天");
   expect(meta.textContent).toContain("解锁 2 项");
   expect(meta.querySelector('[data-testid="task-agent-mark"]')?.textContent).toBe("待派发");
   await act(async () => meta.querySelector<HTMLButtonElement>('[data-testid="task-path"]')!.click());
-  expect(ctx.onOpenFolder).toHaveBeenCalledWith("work");
+  expect(ctx.folderBadges.onOpenFolder).toHaveBeenCalledWith("work");
+});
+
+test("同名分类取最短路径后缀，普通标签规范化后使用相同色号", async () => {
+  const a = folder("a", ["A", "项目", "发布"], 0);
+  const b = folder("b", ["B", "项目", "发布"], 8);
+  const c = folder("c", ["C", "文档", "发布"], 3);
+  const foldersById = new Map([a, b, c].map((entry) => [entry.id, entry]));
+  const tasks = [makeTask("first", { folderId: a.id, tags: ["## Cafe\u0301", "Café", "QA", "qa"] }), makeTask("second", { folderId: b.id, tags: ["Café"] }), makeTask("third", { folderId: c.id }), makeTask("root", { folderId: null })];
+  const labels = folderBadgeLabels(tasks, foldersById);
+  expect([...labels.values()]).toEqual(["A / 项目 / 发布", "B / 项目 / 发布", "文档 / 发布"]);
+  const toggle = vi.fn();
+  ctx = context({ folderBadges: { foldersById, labels, onOpenFolder: vi.fn() }, selection: { selected: new Set(), eligible: new Set(["first"]), toggle } });
+  await mount(tasks.map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />));
+  const badge = (id: string) => rowOf(id).querySelector<HTMLButtonElement>('[data-testid="task-path"]')!;
+  const tags = (id: string) => [...rowOf(id).querySelectorAll<HTMLElement>('[data-testid="task-tag-badge"]')];
+  expect(badge("first").textContent).toBe("A / 项目 / 发布");
+  expect(badge("second").dataset["colorSlot"]).toBe("8");
+  expect(badge("second").style.getPropertyValue("--tasks-folder-ink-dark")).toBe("hsl(24 59% 73%)");
+  expect(badge("root").textContent).toBe("未分类");
+  expect(badge("root").hasAttribute("data-color-slot")).toBe(false);
+  expect(tags("first").map((tag) => tag.textContent)).toEqual(["#Café", "#QA", "#qa"]);
+  expect(tags("first")[0]?.dataset["colorSlot"]).toBe(tags("second")[0]?.dataset["colorSlot"]);
+
+  await act(async () => {
+    badge("first").focus();
+    badge("first").click();
+    title("first").click();
+  });
+  expect(document.activeElement).toBe(badge("first"));
+  expect(ctx.folderBadges.onOpenFolder).toHaveBeenCalledExactlyOnceWith(a.id);
+  expect(ctx.onOpen).toHaveBeenCalledExactlyOnceWith(tasks[0]);
+  expect(toggle).not.toHaveBeenCalled();
+  expect(ctx.onStatus).not.toHaveBeenCalled();
 });
 
 test("后续展开：先列 8 项，其余折成「还有 N 项」，展开点击打开对应后续", async () => {

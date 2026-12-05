@@ -70,7 +70,7 @@ const ctx = (): RowContext => ({
   removing: new Set(),
   onStatus: vi.fn(),
   onOpen: vi.fn(),
-  onOpenFolder: vi.fn(),
+  folderBadges: { foldersById, labels: new Map(), onOpenFolder: vi.fn() },
   onDelete: vi.fn(),
   onRemoved: vi.fn(),
   onOpenTask: vi.fn(),
@@ -78,6 +78,7 @@ const ctx = (): RowContext => ({
 const folds: FoldState = { isCollapsed: (_key, defaultClosed = false) => defaultClosed, toggle: () => undefined };
 const status = { loading: false, error: null, retry: () => undefined };
 const folderIds = new Set([folder.id]);
+const foldersById = new Map([[folder.id, folder]]);
 
 async function mountBody(tasks: TaskDto[], lanes: number) {
   const index = indexDependencies(tasks);
@@ -129,6 +130,17 @@ test("没有依赖时只留一道空的轨道边距，不画线也不提示", as
   expect(host.querySelector('[data-testid="task-rail-note"]')).toBeNull();
 });
 
+test("标签折行后的轨道使用实际行高与完成圆圈对齐", async () => {
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this.querySelector('[data-task-id="first"]') ? 108 : 64;
+  });
+  await mountBody([mk("first", { tags: ["需翻查原始记录", "语气确认"] }), mk("second", { prerequisiteIds: ["first"] })], 5);
+  expect([...host.querySelectorAll<HTMLElement>(".tasks-row-wrap")].map((item) => item.offsetHeight)).toEqual([108, 64]);
+  const rail = host.querySelector("svg.tasks-rail")!;
+  expect(rail.getAttribute("height")).toBe("172");
+  expect(rail.querySelector("path")?.getAttribute("d")).toMatch(/^M28 54 .* L28 140$/);
+});
+
 test("桌面超过 5 道：不画连线，列表前给「前往关系图查看」入口", async () => {
   expect(MAX_LANES).toEqual({ narrow: 3, wide: 5 });
   await mountBody(bipartite(5), MAX_LANES.wide);
@@ -172,7 +184,11 @@ test("关系图按需加载：渲染列表时不加载；打开后先显示加�
   await mountBody([mk("a")], 5);
   expect(fixture.loads).toBe(0);
   const index = indexDependencies([mk("a")]);
-  await act(async () => root.render(<GraphBody folderIds={folderIds} includeCompleted onToggleCompleted={vi.fn()} index={index} selectedId="a" surfaceActive across writable onOpen={vi.fn()} onChanged={vi.fn()} />));
+  await act(async () =>
+    root.render(
+      <GraphBody folderIds={folderIds} foldersById={foldersById} onOpenFolder={vi.fn()} includeCompleted onToggleCompleted={vi.fn()} index={index} selectedId="a" surfaceActive across writable onOpen={vi.fn()} onChanged={vi.fn()} />,
+    ),
+  );
   expect(host.querySelector('[data-testid="task-graph-loading"]')?.textContent).toContain("正在载入关系图");
   await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 80))));
   expect(host.querySelector('[data-testid="task-graph-loading"]')).toBeNull();
@@ -189,7 +205,22 @@ test("恢复中的前置依服务端投影显示等待，轨道线不点亮", as
 
 test("组件异常可重挂图，资源载入失败提供工作台重新加载", async () => {
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  const graph = <GraphBody folderIds={folderIds} includeCompleted onToggleCompleted={vi.fn()} index={indexDependencies([mk("a")])} selectedId={null} surfaceActive across writable onOpen={vi.fn()} onChanged={vi.fn()} />;
+  const graph = (
+    <GraphBody
+      folderIds={folderIds}
+      foldersById={foldersById}
+      onOpenFolder={vi.fn()}
+      includeCompleted
+      onToggleCompleted={vi.fn()}
+      index={indexDependencies([mk("a")])}
+      selectedId={null}
+      surfaceActive
+      across
+      writable
+      onOpen={vi.fn()}
+      onChanged={vi.fn()}
+    />
+  );
   fixture.failRender = true;
   await act(async () => root.render(graph));
   const failure = () => host.querySelector<HTMLElement>('[data-testid="task-graph-failed"]');

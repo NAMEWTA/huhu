@@ -128,8 +128,13 @@ afterEach(async () => {
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 const workScope = new Set(["work"]);
+const foldersById: TaskGraphViewProps["foldersById"] = new Map([
+  ["lib", { id: "lib", parentId: null, name: "资料库", path: ["资料库"], colorSlot: 2, version: "v1", icon: null, order: 0, openCount: 1, directOpenCount: 1, createdAt: "", updatedAt: "" }],
+]);
 const fullProps = (props: Partial<TaskGraphViewProps> = {}): TaskGraphViewProps => ({
   folderIds: workScope,
+  foldersById,
+  onOpenFolder: () => undefined,
   includeCompleted: false,
   onToggleCompleted: () => undefined,
   index,
@@ -159,6 +164,7 @@ async function mount(props: Partial<TaskGraphViewProps> = {}, preference: "reduc
 }
 const get = <T extends HTMLElement>(id: string) => host.querySelector<T>(`[data-testid="${id}"]`)!;
 const node = (id: string) => host.querySelector<HTMLButtonElement>(`[data-testid="graph-node"][data-task-id="${id}"]`)!;
+const card = (id: string) => node(id).closest(".tasks-gnode")!;
 const click = (element: Element) => act(async () => void element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
 const escape = (target: Element = document.body) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
 const choose = (id: string, value: string) =>
@@ -184,12 +190,12 @@ test.each(["across", "down"] as const)("关系图 %s 的点阵在原始缩放下
 test("节点：文件夹内未完成项加紧邻的跨夹节点（标注分类路径），传递冗余边不进排版", async () => {
   await mount();
   expect(nodeIds()).toEqual(["a", "b", "c", "e", "z"]);
-  expect(node("z").className).toContain("is-outside");
-  expect(node("z").textContent).toContain("资料库");
-  expect(node("a").className).toContain("is-wait");
-  expect(node("e").className).toContain("is-ready");
-  expect(node("a").textContent).toContain("等待");
-  expect(node("e").textContent).toContain("可做");
+  expect(card("z").className).toContain("is-outside");
+  expect(card("z").textContent).toContain("资料库");
+  expect(card("a").className).toContain("is-wait");
+  expect(card("e").className).toContain("is-ready");
+  expect(card("a").textContent).toContain("等待");
+  expect(card("e").textContent).toContain("可做");
   expect(fixture.layouts.at(-1)!.edges.sort()).toEqual(["a>b", "b>c", "z>a"]);
   expect(host.querySelectorAll(".react-flow__edge-path")).toHaveLength(3);
   expect(host.querySelector(".react-flow__edge-path[marker-end]")).toBeNull();
@@ -203,7 +209,7 @@ test("显示已完成开关：打开后加入已完成节点并重新排版", as
   await click(toggle);
   await settle();
   expect(toggle.getAttribute("aria-pressed")).toBe("true");
-  expect(node("d").className).toContain("is-done");
+  expect(card("d").className).toContain("is-done");
   expect(fixture.layouts.at(-1)!.ids).toContain("d");
 });
 
@@ -216,7 +222,7 @@ test("关系图只为当前范围内可批选的节点提供复选框", async ()
     selection: { eligible: new Set(["nested", "a", "z"]), selected: new Set(["nested"]), toggle },
   });
   expect(node("z").dataset["scope"]).toBe("outside");
-  expect(node("z").textContent).toContain("外部依赖");
+  expect(card("z").textContent).toContain("外部依赖");
   expect(node("nested").dataset["scope"]).toBe("inside");
   const checks = [...host.querySelectorAll<HTMLInputElement>(".tasks-gnode-pick input")];
   expect(checks.map((check) => check.getAttribute("aria-label")).sort()).toEqual(["选择 子分类任务", "选择 甲"]);
@@ -241,11 +247,11 @@ test("宽屏横排、窄屏竖排；竖排节点变窄", async () => {
 
 test("点节点打开同一个详情，跨夹节点也一样；选中节点高亮整条链，其余淡化", async () => {
   await mount({ selectedId: "b" });
-  expect(node("b").className).toContain("is-selected");
+  expect(card("b").className).toContain("is-selected");
   expect(node("b").getAttribute("aria-current")).toBe("true");
-  expect(node("a").className).not.toContain("is-dim");
-  expect(node("c").className).not.toContain("is-dim");
-  expect(node("e").className).toContain("is-dim");
+  expect(card("a").className).not.toContain("is-dim");
+  expect(card("c").className).not.toContain("is-dim");
+  expect(card("e").className).toContain("is-dim");
   await click(node("z"));
   expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "z" }));
 });
@@ -256,7 +262,7 @@ test("连线：先点前置再点后续，调用 tasks.dependencies.add 并带 e
   expect(get("graph-connect-banner").textContent).toContain("请先点选前置事项");
   await click(node("e"));
   expect(get("graph-connect-banner").textContent).toContain("「戊」");
-  expect(node("e").className).toContain("is-source");
+  expect(card("e").className).toContain("is-source");
   await click(node("b"));
   expect(fixture.call).toHaveBeenCalledExactlyOnceWith("tasks.dependencies.add", { beforeId: "e", afterId: "b", expectedGraphVersion: "graph-v1" }, { write: true });
   expect(onChanged).toHaveBeenCalled();
@@ -554,7 +560,7 @@ test("布局错误独立提示，可在当前图重试并保留服务端等待�
   fixture.layoutError = null;
   await click(error.querySelector("button")!);
   expect(get("graph-layout-error")).toBeNull();
-  expect(node("blocked").className).toContain("is-wait");
+  expect(card("blocked").className).toContain("is-wait");
 });
 
 test("减少动效：视野外节点立即平移，图节点和边停止高亮过渡", async () => {

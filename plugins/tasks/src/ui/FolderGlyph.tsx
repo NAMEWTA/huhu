@@ -91,19 +91,21 @@ const ICONS: Record<(typeof FOLDER_ICONS)[number][2], LucideIcon> = {
 };
 const byId = new Map<string, LucideIcon>(FOLDER_ICONS.map(([id, , name]) => [id, ICONS[name]]));
 
+export function taskColorStyle(slot: number | null): CSSProperties | undefined {
+  if (slot === null) return undefined;
+  if (slot < 8) {
+    const token = `--tag-${slot + 1}`;
+    return { "--tasks-folder-ink-light": `var(${token}-text)`, "--tasks-chip-text": `var(${token}-text)`, "--tasks-chip-dot": `var(${token})`, "--tasks-chip-fill": `var(${token}-bg)` } as CSSProperties;
+  }
+  const [, light, dark] = identityColor(slot);
+  return { "--tasks-folder-ink-light": light, "--tasks-folder-ink-dark": dark } as CSSProperties;
+}
+
 /** 分类图标与颜色（外观来自分类自身；根目录用打开的文件夹）。颜色只作用于图标，名称和计数保持主题文字色。 */
 export function FolderGlyph({ icon, colorSlot = null, root = false, size = 14 }: { icon?: string | null; colorSlot?: number | null; root?: boolean; size?: number }) {
   const Icon = root ? FolderOpen : ((icon ? byId.get(icon) : undefined) ?? Folder);
-  let style: CSSProperties | undefined;
-  if (colorSlot !== null) {
-    if (colorSlot < 8) style = { "--tasks-folder-ink-light": `var(--tag-${colorSlot + 1}-text)` } as CSSProperties;
-    else {
-      const [, light, dark] = identityColor(colorSlot);
-      style = { "--tasks-folder-ink-light": light, "--tasks-folder-ink-dark": dark } as CSSProperties;
-    }
-  }
   return (
-    <span className="tasks-folder-glyph" style={style} aria-hidden>
+    <span className="tasks-folder-glyph" style={taskColorStyle(colorSlot)} data-color-slot={colorSlot ?? undefined} aria-hidden>
       <Icon size={size} />
     </span>
   );

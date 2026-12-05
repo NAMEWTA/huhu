@@ -1,6 +1,6 @@
 import { type TaskDispatchSummary, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
 import { Banner, Button, CrossfadeSwitch, MasterDetailPane, WorkbenchToaster, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
-import { onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
+import { createRequestId, onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { indexDependencies } from "../shared/dependency-index.js";
 import type { TaskDraft } from "../shared/draft.js";
@@ -12,6 +12,7 @@ import { useStoredCollapsed, useStoredFilter, useStoredSidebarHidden } from "./d
 import { EarlyTaskCompletionDialog } from "./EarlyTaskCompletionDialog.js";
 import { longDate } from "./format.js";
 import { t } from "./i18n.js";
+import { folderBadgeLabels } from "./TaskBadges.js";
 import { TaskDetail } from "./TaskDetail.js";
 import { TaskEditor } from "./TaskEditor.js";
 import { TaskFilterDialog } from "./TaskFilterDialog.js";
@@ -91,6 +92,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const folderQuery = useCapability<TaskFolderTree>("tasks.folders.list");
   const tree = folderQuery.data;
   const folders = tree?.folders ?? EMPTY_FOLDERS;
+  const foldersById = useMemo(() => new Map(folders.map((folder) => [folder.id, folder])), [folders]);
   const tasks = data ?? EMPTY_TASKS;
   const writable = vault.data?.readOnly === false;
 
@@ -113,6 +115,8 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
   const quickDrafts = useTaskQuickDrafts(created);
   const [detailsDrafts, setDetailsDrafts] = useState<Record<string, { draft: TaskDraft; clearQuickDraft(): void } | undefined>>({});
+  const detailedAttempts = useRef(new Map<string, { input: string; intentKey: string }>());
+  const detailedOpen = useRef(false);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
   const [editor, setEditor] = useState<EditorState | null>(null);
   const editorSession = useRef(0);
@@ -333,13 +337,16 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   const folderRows = useMemo(() => (index ? folderTasksInScope(index, folderIds) : { open: EMPTY_TASKS, done: EMPTY_TASKS }), [index, folderIds]);
   const folderOpen = keepRowPosition(folderRows.open, retained);
   const folderDone = keepRowPosition(folderRows.done, retained);
+  const searchRows = searching ? keepRowPosition(searchTasks(listTasks, query), retained) : EMPTY_TASKS;
+  const visibleDone = () => dayGroups.flatMap(({ day: completed, tasks: rows }) => (folds.isCollapsed(`done-${completed}`) ? [] : rows));
+  const visibleFolderRows = (open: boolean, done: boolean) => [...(open ? folderOpen : []), ...(done ? folderDone : [])];
   const batchDisabled = !writable || status.loading || Boolean(status.error) || (folderPage && (!tree || folderStatus.loading || Boolean(folderStatus.error)));
   const selectable = picks !== null && !batchDisabled && !searching && (page === "completed" || folderPage);
   const showOpen = folderView === "graph" || !folds.isCollapsed(`active-${folderKey}`);
   const showDone = folderView === "graph" ? graphCompleted : !folds.isCollapsed(`ended-${folderKey}`, true);
   const { visible, picked } = selectable
     ? batchTaskSelection(
-        page === "completed" ? dayGroups.flatMap(({ day: completed, tasks: rows }) => (folds.isCollapsed(`done-${completed}`) ? [] : rows)) : [...(showOpen ? folderOpen : []), ...(showDone ? folderDone : [])],
+        page === "completed" ? visibleDone() : visibleFolderRows(showOpen, showDone),
         folderPage ? folderIds : undefined,
         picks,
         (task) => taskById.has(task.id) && canOrganize(task) && !pending.has(task.id) && !previewOf(task),
@@ -384,6 +391,30 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     return () => clearTimeout(timeout);
   }, [removed, tasks]);
 
+  const badgeRows = searching
+    ? folds.isCollapsed("hits")
+      ? EMPTY_TASKS
+      : searchRows
+    : page === "completed"
+      ? visibleDone()
+      : page === "next"
+        ? visibleSections.flatMap(({ group, tasks: rows }) => (folds.isCollapsed(`next-${group}`) ? [] : rows))
+        : folderPage && folderView === "list"
+          ? visibleFolderRows(showOpen, showDone)
+          : EMPTY_TASKS;
+
+  function locateFolder(id: string | null) {
+    if (id !== null) {
+      const folder = foldersById.get(id);
+      if (!folder) return;
+      revealFolder(folder.parentId);
+    }
+    openFolder(id);
+    if (narrow) return;
+    setSidebarHidden(false);
+    requestAnimationFrame(() => workspace.current?.querySelector<HTMLElement>('[data-testid="task-folder-link"][aria-current="page"]')?.focus());
+  }
+
   const ctx: RowContext = {
     today,
     zone,
@@ -395,10 +426,10 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     hasFollowing: (task) => task.dependentIds.some((id) => taskById.get(id)?.status === "open"),
     selectedId,
     selection,
+    folderBadges: { foldersById, labels: folderBadgeLabels(badgeRows, foldersById), onOpenFolder: locateFolder },
     removing: new Set(removed?.view === rowView && !removed.settled ? [removed.task.id] : []),
     onStatus: (task, next) => changeStatus(task, next, true),
     onOpen: open,
-    onOpenFolder: openFolder,
     onDelete: (task) => {
       if (!removed)
         setDeleting({
@@ -424,12 +455,17 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       {...quick}
       folders={folders}
       readOnly={!writable}
+      onSubmit={() => {
+        if (!detailedOpen.current) void quick.onSubmit();
+      }}
       onDetailed={() => {
+        if (!writable || detailedOpen.current || quick.isSending()) return;
+        detailedOpen.current = true;
         const saved = detailsDrafts[draftScope];
         openEditor({
           mode: "new",
           scope: draftScope,
-          initial: saved?.draft ?? { title: quick.draft.trim(), folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
+          initial: saved?.draft ?? { title: quick.draft, folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
           clearQuickDraft: saved?.clearQuickDraft ?? quick.clearSubmittedText,
         });
       }}
@@ -543,7 +579,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
   if (searching) {
     pageNode = (
       <PageShell page="search" crumb={t.title} title={pageTitle} navButton={navButton} busy={isLoading}>
-        <SearchBody results={keepRowPosition(searchTasks(listTasks, query), retained)} query={query} ctx={ctx} folds={folds} status={status} onClear={() => setQuery("")} />
+        <SearchBody results={searchRows} query={query} ctx={ctx} folds={folds} status={status} onClear={() => setQuery("")} />
       </PageShell>
     );
   } else if (page === "next") {
@@ -594,6 +630,8 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
                       <GraphBody
                         folderIds={folderIds}
                         index={index}
+                        foldersById={foldersById}
+                        onOpenFolder={locateFolder}
                         includeCompleted={graphCompleted}
                         onToggleCompleted={() => setGraphCompleted((shown) => !shown)}
                         selection={selection}
@@ -862,12 +900,26 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
           task={editor.mode === "edit" ? editor.task : null}
           initial={editor.mode === "new" ? editor.initial : {}}
           folders={folders}
+          onCreate={async (input) => {
+            if (editor.mode !== "new" || !writable) throw new Error(t.readOnlyVault);
+            const encoded = JSON.stringify(input);
+            const previous = detailedAttempts.current.get(editor.scope);
+            const attempt = previous?.input === encoded ? previous : { input: encoded, intentKey: createRequestId() };
+            detailedAttempts.current.set(editor.scope, attempt);
+            const saved = await engine.call<TaskDto>("tasks.create", input, { write: true, intentKey: attempt.intentKey });
+            detailedAttempts.current.delete(editor.scope);
+            return saved;
+          }}
           onClose={(draft) => {
-            if (editor.mode === "new" && draft) setDetailsDrafts((current) => ({ ...current, [editor.scope]: { draft, clearQuickDraft: editor.clearQuickDraft } }));
+            if (editor.mode === "new") {
+              detailedOpen.current = false;
+              if (draft) setDetailsDrafts((current) => ({ ...current, [editor.scope]: { draft, clearQuickDraft: editor.clearQuickDraft } }));
+            }
             setEditor({ ...editor, open: false });
           }}
           onSaved={(saved) => {
             if (editor.mode === "new") {
+              detailedOpen.current = false;
               setDetailsDrafts((current) => ({ ...current, [editor.scope]: undefined }));
               editor.clearQuickDraft();
             }

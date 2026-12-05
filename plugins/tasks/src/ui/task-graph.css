@@ -84,19 +84,18 @@
     pointer-events: auto;
   }
   .tasks-gnode {
+    position: relative;
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 2px;
     padding: 5px 8px;
-    overflow: hidden;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-card);
     background: var(--panel);
     color: var(--text);
     font: inherit;
     text-align: start;
-    cursor: pointer;
   }
   .tasks-graph:not([data-reduced-motion]) .react-flow__edge,
   .tasks-graph:not([data-reduced-motion]) .tasks-gnode {
@@ -132,7 +131,7 @@
     opacity: 0.45;
   }
   .tasks-gnode.is-pickable {
-    padding-inline-start: 44px;
+    padding-inline-start: 36px;
   }
   .tasks-gnode-pick {
     position: absolute;
@@ -141,7 +140,7 @@
     inset-inline-start: 1px;
     display: grid;
     place-items: center;
-    inline-size: 40px;
+    inline-size: 32px;
     pointer-events: auto;
     cursor: pointer;
   }
@@ -153,9 +152,18 @@
     cursor: inherit;
   }
   .tasks-gnode-pick > input:focus-visible,
-  .tasks-gnode:focus-visible {
+  .tasks-gnode-open:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+  .tasks-gnode-open {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
   }
   .tasks-gnode-title {
     display: -webkit-box;
@@ -167,9 +175,25 @@
     -webkit-line-clamp: 2;
   }
   .tasks-gnode-meta {
-    max-inline-size: 100%;
+    display: flex;
+    align-items: center;
+    gap: 4px;
     color: var(--muted);
     font-size: max(11px, calc(var(--fs-meta) - 1px));
+  }
+  .tasks-gnode-meta .tasks-chip {
+    padding: 1px 3px;
+    gap: 3px;
+    font-size: inherit;
+  }
+  .tasks-gnode-meta .tasks-chip > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tasks-gnode-status {
+    flex: none;
+    white-space: nowrap;
   }
   .tasks-graph-relations {
     flex: none;

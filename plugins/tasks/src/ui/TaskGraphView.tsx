@@ -13,6 +13,7 @@ import { layout, type Layout } from "./graph-layout.js";
 import { edgeKey, lineage, nodeSize, widest, type Size } from "./graph-scene.js";
 import { t } from "./i18n.js";
 import { isOpenSelect } from "./task-keys.js";
+import { folderBadgeLabels, TaskFolderBadge, type FoldersById, type TaskFolderBadges } from "./TaskBadges.js";
 import type { TaskSelection } from "./TaskOrganization.js";
 import "./task-graph.css";
 
@@ -30,6 +31,8 @@ function frameGraph(width: number, height: number, graph: Size, minZoom: number)
 export interface TaskGraphViewProps {
   folderIds: ReadonlySet<string | null>;
   index: DependencyIndex<TaskDto>;
+  foldersById: FoldersById;
+  onOpenFolder(id: string | null): void;
   includeCompleted: boolean;
   onToggleCompleted(): void;
   selection?: TaskSelection | undefined;
@@ -46,6 +49,7 @@ export interface TaskGraphViewProps {
 type NodeState = "ready" | "wait" | "done";
 interface NodeData extends Record<string, unknown> {
   task: TaskDto;
+  folderBadges: TaskFolderBadges;
   state: NodeState;
   outside: boolean;
   pick?: { checked: boolean; toggle(): void };
@@ -69,7 +73,7 @@ export default function TaskGraphView(props: TaskGraphViewProps) {
   );
 }
 
-function Canvas({ folderIds, index, includeCompleted, onToggleCompleted, selection, selectedId, surfaceActive, across, writable, onOpen, onChanged }: TaskGraphViewProps) {
+function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted, onToggleCompleted, selection, selectedId, surfaceActive, across, writable, onOpen, onChanged }: TaskGraphViewProps) {
   const flow = useReactFlow();
   const active = useCrossfadePaneActive();
   const { reduced } = useMotionPolicy();
@@ -96,10 +100,11 @@ function Canvas({ folderIds, index, includeCompleted, onToggleCompleted, selecti
   const edits = useDependencyEdit(onChanged);
 
   const scene = useMemo(() => buildGraphScene(index, folderIds, includeCompleted), [index, folderIds, includeCompleted]);
+  const folderBadges = { foldersById, labels: folderBadgeLabels(scene.tasks, foldersById), onOpenFolder };
   const inScene = (id: string | null): id is string => id !== null && scene.tasks.some((task) => task.id === id);
   const ids = scene.tasks.map((task) => task.id).sort();
   const sorted = [...scene.edges].sort((a, b) => (edgeKey(a) < edgeKey(b) ? -1 : 1));
-  const node = { width: across ? 150 : Math.min(116, nodeSize(false, widest(ids, sorted), wrap.current?.clientWidth || FALLBACK_WIDTH).width), height: 54 };
+  const node = { width: across ? 150 : Math.min(116, nodeSize(false, widest(ids, sorted), wrap.current?.clientWidth || FALLBACK_WIDTH).width), height: 64 };
 
   // 只有形状变了才重新排版：标题、状态或列表顺序变化不触发。
   const shape = JSON.stringify([ids, sorted, node, across]);
@@ -268,8 +273,7 @@ function Canvas({ folderIds, index, includeCompleted, onToggleCompleted, selecti
     if (!at || !laid) continue;
     const outside = scene.outside.has(task.id);
     const state: NodeState = task.status === "completed" ? "done" : task.readiness === "ready" ? "ready" : "wait";
-    const path = task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot;
-    const meta = outside ? `外部依赖 · ${path}` : task.folderProblem ? t.folderMissing : state === "done" ? t.graph.done : state === "wait" ? t.graph.waiting : t.graph.ready;
+    const meta = outside ? "外部依赖" : state === "done" ? t.graph.done : state === "wait" ? t.graph.waiting : t.graph.ready;
     const label = connect ? (source ? t.graph.asAfter(task.title) : t.graph.asBefore(task.title)) : t.openTask(task.title);
     const pick = !outside && selection?.eligible.has(task.id) ? { checked: selection.selected.has(task.id), toggle: () => selection.toggle(task) } : undefined;
     nodes.push({
@@ -278,7 +282,7 @@ function Canvas({ folderIds, index, includeCompleted, onToggleCompleted, selecti
       position: at,
       ...laid.node,
       handles,
-      data: { task, state, outside, ...(pick && { pick }), selected: task.id === hl, dim: !inChain(task.id), source: source === task.id, meta, label, onClick: () => tap(task) },
+      data: { task, folderBadges, state, outside, ...(pick && { pick }), selected: task.id === hl, dim: !inChain(task.id), source: source === task.id, meta, label, onClick: () => tap(task) },
     });
   }
   const edges: DepEdge[] = scene.edges.flatMap((edge) => {
@@ -505,30 +509,34 @@ function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
   return (
     <>
       <Handle type="target" position={Position.Top} isConnectable={false} />
-      {data.pick ? (
-        <label className="tasks-gnode-pick nodrag nopan">
-          <input type="checkbox" aria-label={`选择 ${data.task.title}`} checked={data.pick.checked} onChange={data.pick.toggle} />
-        </label>
-      ) : null}
-      <button
-        type="button"
-        className={cls}
-        style={{ width, height }}
-        aria-label={data.label}
-        aria-describedby={metaId}
-        aria-current={data.selected ? "true" : undefined}
-        aria-pressed={data.source || undefined}
-        title={data.task.title}
-        data-testid="graph-node"
-        data-task-id={data.task.id}
-        data-scope={data.outside ? "outside" : "inside"}
-        onClick={data.onClick}
-      >
-        <span className="tasks-gnode-title">{data.task.title}</span>
-        <span id={metaId} className="tasks-gnode-meta tasks-truncate">
-          {data.meta}
-        </span>
-      </button>
+      <div className={cls} style={{ width, height }}>
+        {data.pick ? (
+          <label className="tasks-gnode-pick nodrag nopan">
+            <input type="checkbox" aria-label={`选择 ${data.task.title}`} checked={data.pick.checked} onChange={data.pick.toggle} />
+          </label>
+        ) : null}
+        <button
+          type="button"
+          className="tasks-gnode-open nodrag nopan"
+          aria-label={data.label}
+          aria-describedby={metaId}
+          aria-current={data.selected ? "true" : undefined}
+          aria-pressed={data.source || undefined}
+          title={data.task.title}
+          data-testid="graph-node"
+          data-task-id={data.task.id}
+          data-scope={data.outside ? "outside" : "inside"}
+          onClick={data.onClick}
+        >
+          <span className="tasks-gnode-title">{data.task.title}</span>
+        </button>
+        <div className="tasks-gnode-meta">
+          <TaskFolderBadge task={data.task} badges={data.folderBadges} />
+          <span id={metaId} className="tasks-gnode-status">
+            {data.meta}
+          </span>
+        </div>
+      </div>
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
     </>
   );

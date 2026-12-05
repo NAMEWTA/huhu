@@ -1,11 +1,12 @@
 import type { TaskDispatchSummary, TaskDto, TaskReachableDependent, TaskStatus } from "@huhu/contracts";
 import { IconButton, SwipeActionRow } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { Bell, Bot, CalendarClock, Check, ChevronDown, ChevronRight, Clock, CornerDownRight, Folder, GitBranch, Plus, SquareCheck } from "lucide-react";
+import { Bell, Bot, CalendarClock, Check, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch, Plus, SquareCheck } from "lucide-react";
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { startTimeWaitingReason } from "../shared/task-board.js";
 import { formatInstant, readableReason, relativeDay } from "./format.js";
 import { t } from "./i18n.js";
+import { TaskFolderBadge, TaskTagBadges, type TaskFolderBadges } from "./TaskBadges.js";
 import { canOrganize, type TaskSelection } from "./TaskOrganization.js";
 
 export interface RowContext {
@@ -22,10 +23,10 @@ export interface RowContext {
   hasFollowing(task: TaskDto): boolean;
   selectedId: string | null;
   selection?: TaskSelection | undefined;
+  folderBadges: TaskFolderBadges;
   removing: ReadonlySet<string>;
   onStatus(task: TaskDto, next: TaskStatus): void;
   onOpen(task: TaskDto): void;
-  onOpenFolder(folderId: string | null): void;
   onDelete(task: TaskDto, invoker: HTMLElement): void;
   onRemoved(task: TaskDto): void;
   onOpenTask(id: string): void;
@@ -79,26 +80,17 @@ function Piece({ icon: Icon, tone, children, title }: { icon: typeof Clock; tone
 }
 
 /** 次行信息：分类路径（可直达）、截止、等待原因、解锁数、Agent 摘要。 */
-function RowMeta({ task, ctx, showPath, showInherited, done }: { task: TaskDto; ctx: RowContext; showPath: boolean; showInherited: boolean; done: boolean }) {
+function RowMeta({ task, ctx, showInherited, done }: { task: TaskDto; ctx: RowContext; showInherited: boolean; done: boolean }) {
   const agent = task.type === "agent";
   const summary = agent ? ctx.summary(task) : undefined;
   const inherited = showInherited && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.effectiveDue !== null;
   const prerequisites = task.waitingReasons.filter((reason) => reason.startsWith("等待前置")).length;
   const pendingStart = task.startAt && task.waitingReasons.includes(startTimeWaitingReason(task.startAt)) ? task.startAt : null;
-  const path = task.folderPath.join(" / ") || t.folderRoot;
   const problem = task.dependencyProblems[0];
   return (
     <div className="tasks-row-meta">
-      {task.folderProblem ? (
-        <Piece icon={Folder} title={task.folderProblem}>
-          {t.folderMissing}
-        </Piece>
-      ) : showPath ? (
-        <button type="button" className="tasks-path-link" data-testid="task-path" onClick={() => ctx.onOpenFolder(task.folderId)}>
-          <Folder size={13} aria-hidden />
-          <span>{path}</span>
-        </button>
-      ) : null}
+      <TaskFolderBadge task={task} badges={ctx.folderBadges} />
+      <TaskTagBadges tags={task.tags} />
       {task.due ? (
         <Piece icon={Clock} tone={!done && task.due < ctx.today ? "danger" : !done && task.due === ctx.today ? "warn" : undefined}>
           <time dateTime={task.due}>{relativeDay(task.due, ctx.today)}</time>
@@ -197,7 +189,6 @@ function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
 export function TaskRow({
   task,
   ctx,
-  showPath = true,
   showChain = false,
   fresh = false,
   calendar,
@@ -205,11 +196,10 @@ export function TaskRow({
 }: {
   task: TaskDto;
   ctx: RowContext;
-  showPath?: boolean;
   showChain?: boolean;
   fresh?: boolean;
   calendar?: ReactNode;
-  /** 在依赖轨道里：圆圈放在这条横坐标上，行高固定 64px 与轨道对齐。 */
+  /** 在依赖轨道里，圆圈放在这条横坐标上。 */
   railX?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -243,17 +233,7 @@ export function TaskRow({
         <TaskCompletion task={task} status={status} previewing={previewing} pending={ctx.pending(task)} readOnly={readOnly} onStatus={ctx.onStatus} />
       )}
       <div className="tasks-row-body">
-        <button
-          type="button"
-          className="tasks-row-open"
-          data-testid="task-open"
-          aria-label={selection ? undefined : t.openTask(task.title)}
-          title={task.title}
-          aria-current={!selection && ctx.selectedId === task.id ? "true" : undefined}
-          aria-pressed={selection ? chosen : undefined}
-          disabled={Boolean(selection) && !canPick}
-          onClick={() => (selection ? selection.toggle(task) : ctx.onOpen(task))}
-        >
+        <button type="button" className="tasks-row-open" data-testid="task-open" aria-label={t.openTask(task.title)} title={task.title} aria-current={ctx.selectedId === task.id ? "true" : undefined} onClick={() => ctx.onOpen(task)}>
           <span className="tasks-row-title">{task.title}</span>
           {showChain && task.chainProgress ? (
             <small className="tasks-chain-progress">
@@ -262,7 +242,7 @@ export function TaskRow({
           ) : null}
           {attention > 0 ? <span className="tasks-attention">{t.attention(attention)}</span> : null}
         </button>
-        <RowMeta task={task} ctx={ctx} showPath={!selection && showPath} showInherited={showChain} done={done} />
+        <RowMeta task={task} ctx={ctx} showInherited={showChain} done={done} />
         {calendar ? <small className="tasks-row-note tasks-calendar-marks">{calendar}</small> : null}
         {task.recoveryProblem ? <small className="tasks-row-note">{task.recoveryProblem}</small> : null}
       </div>

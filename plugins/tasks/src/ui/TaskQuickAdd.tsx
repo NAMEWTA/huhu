@@ -1,7 +1,7 @@
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { Button, Dialog, IconButton, Select } from "@huhu/ui";
 import { createRequestId, useEngine } from "@huhu/workbench";
-import { ArrowUp, Folder, SlidersHorizontal } from "lucide-react";
+import { ArrowUp, Folder, Plus } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { FolderOptions } from "./TaskFolderEditor.js";
 import { t } from "./i18n.js";
@@ -55,6 +55,7 @@ export function useTaskQuickDrafts(onCreated: (task: TaskDto) => void) {
       folderId,
       due: draft.attempt ? draft.attempt.due : due,
       sending: Boolean(draft.sending),
+      isSending: () => inFlight.current.has(scope),
       error: draft.error ?? "",
       onDraft: (text: string) => update(scope, (current) => ({ ...current, text, revision: current.revision + 1, attempt: current.attempt?.title === text.trim() ? current.attempt : undefined, error: "" })),
       onTarget: (target: string | null) => update(scope, (current) => ({ ...current, target, revision: current.revision + 1, attempt: undefined, error: "" })),
@@ -114,6 +115,7 @@ export function TaskQuickAdd({
   onDetailed(): void;
 }) {
   const [choosing, setChoosing] = useState(false);
+  const composing = useRef(false);
   const chooser = useRef<HTMLSelectElement>(null);
   const targetId = useId();
   const errorId = useId();
@@ -132,7 +134,7 @@ export function TaskQuickAdd({
         data-testid="task-quick-add"
         onSubmit={(event) => {
           event.preventDefault();
-          onSubmit();
+          if (!readOnly && !sending && !composing.current) onSubmit();
         }}
       >
         <input
@@ -146,11 +148,17 @@ export function TaskQuickAdd({
           enterKeyHint="send"
           data-testid="task-quick-title"
           onChange={(event) => onDraft(event.currentTarget.value)}
+          onCompositionStart={() => {
+            composing.current = true;
+          }}
+          onCompositionEnd={() => {
+            composing.current = false;
+          }}
           onKeyDown={(event) => {
-            if (confirmsComposition(event)) event.preventDefault();
+            if (event.key === "Enter" && (composing.current || confirmsComposition(event))) event.preventDefault();
           }}
         />
-        <IconButton icon={SlidersHorizontal} label={t.quick.detailed} aria-haspopup="dialog" disabled={readOnly} data-testid="task-new" onClick={onDetailed} />
+        <IconButton icon={Plus} label={t.create} aria-haspopup="dialog" disabled={readOnly || sending} data-testid="task-new" onClick={() => !composing.current && onDetailed()} />
         <Button className="tasks-quick-target" icon={Folder} disabled={readOnly} aria-haspopup="dialog" aria-label={t.quick.target(targetPath)} title={targetPath} data-testid="task-quick-target" onClick={() => setChoosing(true)}>
           <span className="tasks-truncate">{targetName}</span>
         </Button>

@@ -743,6 +743,10 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
   expect(pickedIds()).toEqual(["a", "b"]);
   expect(row("a").querySelector('[data-testid="task-status"]')).toBeNull();
   await click(row("a").querySelector<HTMLElement>('[data-testid="task-open"]')!);
+  expect(get("task-detail")).not.toBeNull();
+  expect(pickedIds()).toEqual(["a", "b"]);
+  await click(get("detail-close"));
+  await click(row("a").querySelector<HTMLInputElement>('input[type="checkbox"]')!);
   expect(pickedIds()).toEqual(["b"]);
   expect(get("task-detail")).toBeNull();
   await click(button("全选"));
@@ -874,7 +878,7 @@ test("按 ID 聚合分类、同名分支分开，折叠选中分类只改变导�
   const c = folderFixture("C");
   organizeFolders([a, a1, deep, a2, a3, b, b1, c]);
   fixture.tree!.root.openCount = 6;
-  const t2 = makeTask("T2", { folderId: a1.id });
+  const t2 = makeTask("T2", { folderId: a1.id, tags: ["待审"] });
   fixture.tasks = [
     makeTask("T1", { folderId: a.id }),
     t2,
@@ -893,6 +897,8 @@ test("按 ID 聚合分类、同名分支分开，折叠选中分类只改变导�
   render();
   await openFolder(a.id);
   expect(rows()).toEqual(["T1", "T2", "T4"]);
+  expect(row("T2").querySelector('[data-testid="task-path"]')?.textContent).toBe("a1");
+  expect(row("T2").querySelector('[data-testid="task-tag-badge"]')?.textContent).toBe("#待审");
   expect(folderLine(a.id).textContent).toContain("3");
   expect(get("task-quick-target").textContent).toContain("A");
   expect(get("task-subfolder")).toBeNull();
@@ -926,6 +932,17 @@ test("按 ID 聚合分类、同名分支分开，折叠选中分类只改变导�
   expect(rows()).toEqual(["T1", "T2", "T4", "T5", "T6", "missing"]);
   expect(row("missing").textContent).toContain("分类不可用");
   expect(row("missing").querySelector('[data-testid="task-path"]')).toBeNull();
+  const badge = (id: string) => row(id).querySelector<HTMLButtonElement>('[data-testid="task-path"]')!;
+  expect(badge("T2").textContent).toBe("A / a1");
+  expect(badge("T5").textContent).toBe("B / a1");
+  expect(badge("T6").textContent).toBe("未分类");
+  await click(button("折叠 A", folderLine(a.id)));
+  await click(badge("T2"));
+  await settle();
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(rows()).toEqual(["T2"]);
+  expect(get("task-detail")).toBeNull();
+  expect(document.activeElement).toBe(folderLine(a1.id).querySelector('[aria-current="page"]'));
   expect(fixture.engine.call).not.toHaveBeenCalled();
 });
 
@@ -1321,6 +1338,74 @@ test("未修改详细表单时，重新打开使用当前快速草稿", async ()
   typeInput(quick, "当前草稿");
   await click(get("task-new"));
   expect(editorTitle().value).toBe("当前草稿");
+});
+
+test("Plus 双击保留原始标题和直属分类，创建失败后按同一意图重试", async () => {
+  const target = folderFixture("work", { name: "工作", path: ["工作"] });
+  organizeFolders([target]);
+  fixture.engine.call.mockRejectedValueOnce(new Error("连接中断")).mockResolvedValueOnce(makeTask("new", { folderId: target.id }));
+  render();
+  await openFolder(target.id);
+  const quick = get<HTMLInputElement>("task-quick-title");
+  typeInput(quick, "  待写的任务  ");
+  await act(async () => {
+    get("task-new").click();
+    get("task-new").click();
+  });
+  expect(all("task-editor")).toHaveLength(1);
+  expect(editorTitle().value).toBe("  待写的任务  ");
+  expect(get<HTMLSelectElement>("task-folder").value).toBe(target.id);
+
+  await act(async () => editorTitle().dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
+  const confirmCandidate = new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true });
+  await act(async () => editorTitle().dispatchEvent(confirmCandidate));
+  expect(confirmCandidate.defaultPrevented).toBe(true);
+  await click(get("task-save"));
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await act(async () => editorTitle().dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })));
+
+  await act(async () => {
+    get("task-save").click();
+    get("task-save").click();
+  });
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  expect(get("task-editor").textContent).toContain("连接中断");
+  expect(editorTitle().value).toBe("  待写的任务  ");
+  await click(button("取消", get("task-editor")));
+  await settle();
+  expect(quick.value).toBe("  待写的任务  ");
+  await click(get("task-new"));
+  await click(get("task-save"));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(2);
+  expect(fixture.engine.call.mock.calls[0]).toEqual(fixture.engine.call.mock.calls[1]);
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.create", expect.objectContaining({ title: "待写的任务", folderId: target.id }), { write: true, intentKey: "intent" });
+  expect(quick.value).toBe("");
+});
+
+test("当前分类下新建子分类只填名称，失败保留原输入和写入意图", async () => {
+  const parent = folderFixture("work", { name: "工作", path: ["工作"] });
+  const child = folderFixture("child", { name: "周报", parentId: parent.id, path: ["工作", "周报"], colorSlot: 1 });
+  organizeFolders([parent]);
+  fixture.engine.call.mockRejectedValueOnce(new Error("暂时无法保存")).mockImplementationOnce(async () => {
+    organizeFolders([parent, child]);
+    return { folder: child };
+  });
+  render();
+  await openFolder(parent.id);
+  await click(get("task-folder-new"));
+  const form = element("dialog[open]");
+  const name = form.querySelector<HTMLInputElement>('input[name="name"]')!;
+  const save = button("创建分类", form);
+  expect(form.textContent).toContain("父分类 · 工作");
+  expect(form.querySelectorAll("input, select")).toHaveLength(1);
+  typeInput(name, " 周报 ");
+  await click(save);
+  expect(form.textContent).toContain("暂时无法保存");
+  expect(name.value).toBe(" 周报 ");
+  await click(save);
+  expect(fixture.engine.call.mock.calls).toEqual(Array.from({ length: 2 }, () => ["tasks.folders.create", { name: "周报", parentId: parent.id, expectedTreeVersion: "tree-v1" }, { write: true, intentKey: "intent" }]));
+  await settle();
+  expect(get("task-page-title").textContent).toBe("周报");
 });
 
 test.each(["甲", "乙"])("恢复详细草稿后保存，只在胶囊仍是来源版本时清空（%s）", async (capsule) => {

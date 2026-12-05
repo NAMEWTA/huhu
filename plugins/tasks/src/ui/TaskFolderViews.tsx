@@ -1,8 +1,8 @@
 import type { TaskDto } from "@huhu/contracts";
 import { Banner, Button, Segmented } from "@huhu/ui";
 import { List, Network } from "lucide-react";
-import { Component, lazy, Suspense, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { plainRail, railLayout } from "../shared/task-rail.js";
+import { Component, lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { plainRail, railLayout, type RailRow } from "../shared/task-rail.js";
 import type { DependencyIndex } from "../shared/dependency-index.js";
 import { t } from "./i18n.js";
 import type { TaskGraphViewProps } from "./TaskGraphView.js";
@@ -35,21 +35,47 @@ export function useRail(tasks: readonly TaskDto[], index: DependencyIndex<TaskDt
 }
 type Rail = NonNullable<ReturnType<typeof useRail>>;
 
-/** 左侧是轨道（实心圆点=可做、虚线=等待，线连到后续），每行固定 64px 与轨道对齐。无轨道时只留一道空的左边距。 */
-export function RailList({ tasks, rail, ctx }: { tasks: readonly TaskDto[]; rail: Rail | null; ctx: RowContext }) {
-  if (ctx.selection) return tasks.map((task) => <TaskRow key={task.id} task={task} ctx={ctx} showPath={false} />);
-  const layout = rail ?? { ...plainRail, x: () => plainRail.x, paths: [], height: 0 };
+/** 标签折行后按实际行高绘制，轨道仍经过各行的完成圆圈。 */
+export function RailList({ tasks, rail, ctx, index, lanes }: { tasks: readonly TaskDto[]; rail: Rail | null; ctx: RowContext; index: DependencyIndex<TaskDto>; lanes: number }) {
+  const list = useRef<HTMLDivElement>(null);
+  const [heights, setHeights] = useState<number[]>([]);
+  const hasTracks = Boolean(rail?.paths.length) && !ctx.selection;
+  useLayoutEffect(() => {
+    if (!hasTracks || !list.current) return;
+    const rows = [...list.current.children].filter((element): element is HTMLElement => element instanceof HTMLElement && element.classList.contains("tasks-row-wrap"));
+    function measure() {
+      const measured = rows.map((row) => row.offsetHeight || 64);
+      setHeights((previous) => (previous.length === measured.length && previous.every((height, i) => height === measured[i]) ? previous : measured));
+    }
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    for (const row of rows) observer.observe(row);
+    return () => observer.disconnect();
+  }, [hasTracks, tasks]);
+  const measuredRail = useMemo(() => {
+    if (!hasTracks || heights.length !== tasks.length || heights.every((height) => height === 64)) return rail;
+    let top = 0;
+    const rows = heights.map((height): RailRow => {
+      const row = { top, mid: top + height / 2, bottom: top + height, clear: 12 };
+      top = row.bottom;
+      return row;
+    });
+    return railLayout(tasks, index, lanes, (i) => rows[i]!) ?? rail;
+  }, [hasTracks, heights, index, lanes, rail, tasks]);
+  if (ctx.selection) return tasks.map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />);
+  const layout = measuredRail ?? { ...plainRail, x: () => plainRail.x, paths: [], height: 0 };
   return (
-    <div className="tasks-rail-list" data-testid="task-rail-list" data-rail={rail ? "lines" : "plain"} style={{ "--gutter": `${layout.gutter}px` } as CSSProperties}>
-      {rail ? (
-        <svg className="tasks-rail" width={rail.gutter} height={rail.height} aria-hidden="true">
-          {rail.paths.map((path) => (
+    <div ref={list} className="tasks-rail-list" data-testid="task-rail-list" data-rail={rail ? "lines" : "plain"} style={{ "--gutter": `${layout.gutter}px` } as CSSProperties}>
+      {layout.paths.length > 0 ? (
+        <svg className="tasks-rail" width={layout.gutter} height={layout.height} aria-hidden="true">
+          {layout.paths.map((path) => (
             <path key={path.key} d={path.d} className={path.live ? "is-live" : undefined} />
           ))}
         </svg>
       ) : null}
       {tasks.map((task) => (
-        <TaskRow key={task.id} task={task} ctx={ctx} showPath={false} railX={layout.x(task)} />
+        <TaskRow key={task.id} task={task} ctx={ctx} railX={layout.x(task)} />
       ))}
     </div>
   );

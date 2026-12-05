@@ -104,7 +104,6 @@ export const t = {
     label: "添加任务标题",
     placeholder: "添加任务",
     readOnly: "当前 Vault 只读，不能添加任务",
-    detailed: "详细新建任务",
     send: "添加任务",
     target: (name: string) => `添加到 ${name}，点击更换`,
     targetTitle: "添加到哪个分类",

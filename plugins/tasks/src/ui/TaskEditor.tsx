@@ -9,6 +9,7 @@ import { FolderOpen, X } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
 import { t } from "./i18n.js";
+import { confirmsComposition } from "./TaskQuickAdd.js";
 import { TaskMarkdownInput } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
 
@@ -113,6 +114,7 @@ export function TaskEditor({
   folders,
   onClose,
   onClosed,
+  onCreate,
   onSaved,
 }: {
   open: boolean;
@@ -121,6 +123,7 @@ export function TaskEditor({
   folders: TaskFolderTree["folders"];
   onClose(draft?: TaskDraft): void;
   onClosed(): void;
+  onCreate(input: ReturnType<typeof draftToWritable>): Promise<TaskDto>;
   onSaved(saved: TaskDto): void;
 }) {
   const engine = useEngine();
@@ -130,6 +133,7 @@ export function TaskEditor({
   const refs = useReferenceIndex();
   const [tagInput, setTagInput] = useState("");
   const composingTag = useRef(false);
+  const composingTitle = useRef(false);
   const titleId = useId();
   const folderFieldId = useId();
   const typeId = useId();
@@ -222,7 +226,7 @@ export function TaskEditor({
   }
 
   async function save() {
-    if (!open || savingRef.current || composingTag.current || bodyPort?.isComposing()) return;
+    if (!open || savingRef.current || composingTag.current || composingTitle.current || bodyPort?.isComposing()) return;
     savingRef.current = true;
     setSaving(true);
     setFailure(null);
@@ -245,9 +249,7 @@ export function TaskEditor({
         return;
       }
       const w = draftToWritable(current);
-      const saved = start
-        ? await engine.call<TaskDto>("tasks.update", { id: start.id, expectedVersion: start.version, baseEditHash: start.editHash, patch: w }, { write: true })
-        : await engine.call<TaskDto>("tasks.create", w, { write: true });
+      const saved = start ? await engine.call<TaskDto>("tasks.update", { id: start.id, expectedVersion: start.version, baseEditHash: start.editHash, patch: w }, { write: true }) : await onCreate(w);
       onSaved(saved);
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
@@ -305,6 +307,15 @@ export function TaskEditor({
               value={draft.title}
               maxLength={200}
               onChange={(event) => set("title", event.target.value)}
+              onCompositionStart={() => {
+                composingTitle.current = true;
+              }}
+              onCompositionEnd={() => {
+                composingTitle.current = false;
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (composingTitle.current || confirmsComposition(event))) event.preventDefault();
+              }}
               placeholder={t.editor.namePlaceholder}
             />
           </Field>

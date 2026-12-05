@@ -480,7 +480,6 @@
   /* 本模块的原生按钮：去掉默认外观，保持文字色与指针 */
   .tasks-tick,
   .tasks-row-open,
-  .tasks-path-link,
   .tasks-navlink,
   .tasks-group-title > button,
   .tasks-text-button,
@@ -497,7 +496,7 @@
   }
   .tasks-tick:focus-visible,
   .tasks-row-open:focus-visible,
-  .tasks-path-link:focus-visible,
+  .tasks-folder-chip:focus-visible,
   .tasks-navlink:focus-visible,
   .tasks-group-title > button:focus-visible,
   .tasks-text-button:focus-visible,
@@ -651,13 +650,16 @@
       pointer-events: none;
     }
   }
-  .tasks-folder-glyph {
+  .tasks-folder-glyph,
+  .tasks-chip {
     --tasks-folder-ink: var(--tasks-folder-ink-light, currentColor);
+  }
+  .tasks-folder-glyph {
     display: inline-flex;
     flex: none;
     color: var(--tasks-folder-ink);
   }
-  [data-mode="dark"] .tasks-folder-glyph {
+  [data-mode="dark"] :is(.tasks-folder-glyph, .tasks-chip) {
     --tasks-folder-ink: var(--tasks-folder-ink-dark, var(--tasks-folder-ink-light, currentColor));
   }
   .tasks-folderline .tasks-folder-glyph {
@@ -947,19 +949,47 @@
     color: var(--muted);
     font-size: var(--fs-meta);
   }
-  .tasks-piece,
-  .tasks-path-link {
+  .tasks-piece {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     min-width: 0;
   }
-  .tasks-path-link {
-    padding: 0;
-    color: inherit;
-    font-size: inherit;
+  .tasks-chip {
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    gap: 5px;
+    padding: 2px 7px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    background: var(--tasks-chip-fill, var(--muted-bg));
+    color: var(--muted);
+    font: inherit;
+    font-size: var(--fs-meta);
+    line-height: 1.25;
+    text-align: start;
   }
-  .tasks-path-link:hover {
+  .tasks-chip[data-color-slot] {
+    background: var(--tasks-chip-fill, color-mix(in srgb, var(--tasks-folder-ink) 10%, var(--panel)));
+    color: var(--tasks-chip-text, color-mix(in srgb, var(--tasks-folder-ink) 55%, var(--text)));
+  }
+  .tasks-chip > span:last-child {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .tasks-chip-dot {
+    flex: none;
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 50%;
+    background: var(--tasks-chip-dot, var(--tasks-folder-ink));
+  }
+  .tasks-folder-chip {
+    cursor: pointer;
+  }
+  .tasks-folder-chip:hover {
     text-decoration: underline;
   }
   .tasks-piece.is-danger {
@@ -1543,7 +1573,7 @@
     }
   }
 
-  /* ───────── 文件夹列表的依赖轨道（每行固定 64px，与 task-rail 的坐标一致） ───────── */
+  /* ───────── 分类列表的依赖轨道 ───────── */
   .tasks-rail-list {
     position: relative;
   }
@@ -1590,13 +1620,12 @@
   }
   .tasks-row.is-rail {
     position: relative;
-    block-size: 64px;
-    min-block-size: 0;
+    min-block-size: 64px;
     padding-inline-start: var(--gutter);
   }
   .tasks-row.is-rail > .tasks-tick {
     position: absolute;
-    inset-block-start: 10px;
+    inset-block-start: calc(50% - 22px);
     inset-inline-start: calc(var(--rail-x) - 20px);
     z-index: 2;
   }

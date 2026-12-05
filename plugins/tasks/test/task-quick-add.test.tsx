@@ -120,6 +120,28 @@ test("成功创建：带上目标分类与去空格标题，清空输入并通�
   expect(input().value).toBe("");
 });
 
+test("Plus 是非提交的「新建任务」按钮，快速请求在途时不能并发打开详情或再送出", async () => {
+  const response = deferred<ReturnType<typeof makeTask>>();
+  fixture.call.mockReturnValue(response.promise);
+  await act(async () => root.render(<Harness />));
+  const plus = host.querySelector<HTMLButtonElement>('[data-testid="task-new"]')!;
+  expect(plus.type).toBe("button");
+  expect(plus.title).toBe("新建任务");
+  expect(plus.getAttribute("aria-label")).toBe("新建任务");
+  expect(plus.querySelector(".lucide-plus")).not.toBeNull();
+  type("写周报");
+  await act(async () => {
+    send().click();
+    send().click();
+  });
+  expect(send().disabled).toBe(true);
+  expect(plus.disabled).toBe(true);
+  await act(async () => plus.click());
+  expect(onDetailed).not.toHaveBeenCalled();
+  expect(fixture.call).toHaveBeenCalledOnce();
+  await act(async () => response.resolve(makeTask("new")));
+});
+
 test("创建失败：输入、目标和同一个意图键都保留，重试不重复创建，成功后才清空", async () => {
   fixture.call.mockRejectedValueOnce(new Error("磁盘忙")).mockResolvedValueOnce(makeTask("new"));
   await act(async () => root.render(<Harness />));

@@ -254,13 +254,13 @@ export function FolderBody({
       {open.length > 0 && rail === null && !ctx.selection ? <RailNote onGraph={onGraph} /> : null}
       {open.length > 0 ? (
         <TaskGroup id={active} label={t.openGroup} count={open.length} collapsed={folds.isCollapsed(active)} onToggle={() => folds.toggle(active)}>
-          <RailList tasks={open} rail={rail} ctx={ctx} />
+          <RailList tasks={open} rail={rail} ctx={ctx} index={index} lanes={lanes} />
         </TaskGroup>
       ) : null}
       {done.length > 0 ? (
         <TaskGroup id={ended} label={t.categories.completed} count={done.length} collapsed={folds.isCollapsed(ended, true)} onToggle={() => folds.toggle(ended)}>
           {done.map((task) => (
-            <TaskRow key={task.id} task={task} ctx={ctx} showPath={false} />
+            <TaskRow key={task.id} task={task} ctx={ctx} />
           ))}
         </TaskGroup>
       ) : null}

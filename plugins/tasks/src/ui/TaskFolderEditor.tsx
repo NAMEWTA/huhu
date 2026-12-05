@@ -1,4 +1,4 @@
-import type { TaskFolderTree, TaskFolderWriteResult } from "@huhu/contracts";
+import { TaskFolderNameSchema, type TaskFolderTree, type TaskFolderWriteResult } from "@huhu/contracts";
 import { Banner, Button, Field, FormDialog, Select } from "@huhu/ui";
 import { createRequestId, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -37,19 +37,30 @@ export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved 
   const parents = tree.folders.filter(({ id }) => !blocked?.has(id));
   const duplicate = (name: string) => tree.folders.some((entry) => entry.id !== folder?.id && entry.parentId === parentId && entry.name === name.trim());
   const sameParent = edit.mode === "move" && parentId === edit.folder.parentId;
+  const parentPath = parentId === null ? "根目录" : (tree.folders.find(({ id }) => id === parentId)?.path.join(" / ") ?? "分类不可用");
   const title = edit.mode === "create" ? "新建分类" : edit.mode === "edit" ? "编辑分类" : "移动分类";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!open || writing.current || sameParent) return;
     const data = new FormData(event.currentTarget);
-    const details = { name: String(data.get("name") ?? ""), icon: String(data.get("icon") ?? "") || null };
-    if (duplicate(edit.mode === "move" ? edit.folder.name : details.name)) {
+    const name = edit.mode === "move" ? edit.folder.name : String(data.get("name") ?? "");
+    const validated = TaskFolderNameSchema.safeParse(name);
+    if (!validated.success) {
+      setError(validated.error.issues[0]!.message);
+      return;
+    }
+    if (duplicate(validated.data)) {
       setError("目标分类已有同名子分类。");
       return;
     }
     const preconditions = folder ? { id: folder.id, expectedVersion: folder.version, expectedTreeVersion: treeVersion } : { expectedTreeVersion: treeVersion };
-    const input = edit.mode === "create" ? { ...preconditions, parentId, ...details } : edit.mode === "edit" ? { ...preconditions, patch: details } : { ...preconditions, parentId };
+    const input =
+      edit.mode === "create"
+        ? { ...preconditions, parentId, name: validated.data }
+        : edit.mode === "edit"
+          ? { ...preconditions, patch: { name: validated.data, icon: String(data.get("icon") ?? "") || null } }
+          : { ...preconditions, parentId };
     const encoded = JSON.stringify(input);
     if (intent.current?.input !== encoded) intent.current = { input: encoded, key: createRequestId() };
     writing.current = true;
@@ -80,31 +91,32 @@ export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved 
             取消
           </Button>
           <Button type="submit" form={form} variant="primary" disabled={sameParent} loading={busy}>
-            保存分类
+            {edit.mode === "create" ? "创建分类" : "保存分类"}
           </Button>
         </>
       )}
       main={
         <>
           {error ? <Banner tone="danger">{error}</Banner> : null}
+          {edit.mode === "create" ? <p className="tasks-hint">父分类 · {parentPath}</p> : null}
           {edit.mode !== "move" ? (
-            <>
-              <Field label="分类名称" htmlFor={nameId}>
-                <input id={nameId} name="name" defaultValue={folder?.name} required autoFocus />
-              </Field>
-              <Field label="图标" htmlFor={iconId}>
-                <Select id={iconId} name="icon" defaultValue={folder?.icon ?? ""}>
-                  <option value="">默认</option>
-                  {FOLDER_ICONS.map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </>
+            <Field label="分类名称" htmlFor={nameId}>
+              <input id={nameId} name="name" defaultValue={folder?.name} required autoFocus />
+            </Field>
           ) : null}
-          {edit.mode !== "edit" ? (
+          {edit.mode === "edit" ? (
+            <Field label="图标" htmlFor={iconId}>
+              <Select id={iconId} name="icon" defaultValue={folder?.icon ?? ""}>
+                <option value="">默认</option>
+                {FOLDER_ICONS.map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+          {edit.mode === "move" ? (
             <Field label="父级分类" htmlFor={parentLabelId}>
               <Select id={parentLabelId} value={parentId ?? ""} autoFocus={edit.mode === "move"} onChange={(event) => setParent(event.currentTarget.value || null)}>
                 <FolderOptions folders={parents} />
