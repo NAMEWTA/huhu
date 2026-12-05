@@ -4,7 +4,7 @@ import { ENGINE_PORT_CONFLICT_EXIT } from "@huhu/contracts";
 import type { PrivateMailAttachmentRequest, SelectDraftAttachmentResult } from "@huhu/plugin-mail/desktop-attachments";
 import { createMailOAuth } from "@huhu/plugin-mail/engine";
 import { EngineModeSchema, type SystemTrashPort } from "@huhu/vault";
-import { boot } from "./boot.js";
+import { runEngine } from "./run-engine.js";
 
 const mailGoogleClientSecret = process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"];
 delete process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"];
@@ -108,81 +108,53 @@ async function main(): Promise<void> {
   if (!Number.isSafeInteger(idle) || idle < 0 || (idle > 0 && mode === "resident") || (managed && mode === "resident")) throw new Error("Engine 模式与宿主或空闲退出设置冲突");
   const webAssetsDir = process.env["HUHU_WEB_ASSETS_DIR"];
   const desktopUserData = process.env["HUHU_DESKTOP_USER_DATA"];
-  // 启动期间收到的关闭请求不能丢：boot 完成后立刻关闭
-  let stopRequested = false;
-  let stopNow: (() => void) | null = null;
-  const requestStop = () => (stopNow ? stopNow() : void (stopRequested = true));
-  process.on("SIGTERM", requestStop);
-  process.on("SIGINT", requestStop);
-  process.on("message", (m) => {
-    if ((m as { type?: string }).type === "shutdown") requestStop();
-  });
-  earlyPort?.on("message", (e) => {
-    if (e.data?.type === "shutdown") requestStop();
-  });
-  const engine = await boot({
-    vaultPath,
-    create: process.argv.includes("--create"),
-    readOnly: process.argv.includes("--read-only"),
-    lifecycle: { mode, requestStop },
-    ...(webAssetsDir ? { webAssetsDir } : {}),
-    ...(desktopUserData ? { desktopUserData } : {}),
-    ...(earlyPort ? { ...mailOAuthWithBrowser(earlyPort), moveToSystemTrash: systemTrashWithDesktop(earlyPort) } : {}),
-  });
-  // Renderer 令牌只经 IPC 通道交给 Main；独立运行（无 IPC）时不输出任何令牌
-  const ready = { type: "ready", port: engine.port, rendererToken: engine.rendererToken, vaultId: engine.vault.id };
-  const parentPort = (process as unknown as { parentPort?: ParentPort }).parentPort; // Electron utilityProcess
-  parentPort?.on("message", ({ data, ports }) => {
-    if (data?.type !== "mail-attachment:add" || ports?.length !== 1) return;
-    const port = ports[0]!;
-    const controller = new AbortController();
-    port.on("close", () => controller.abort());
-    port.start();
-    void Promise.resolve()
-      .then(() => engine.addMailDraftAttachment(data as PrivateMailAttachmentRequest, controller.signal))
-      .catch((): SelectDraftAttachmentResult => ({ status: "failed", reason: "failed" }))
-      .then((result) => {
-        if (!controller.signal.aborted) port.postMessage(result);
-        port.close();
-      });
-  });
-  if (parentPort) parentPort.postMessage(ready);
-  else if (process.send) process.send(ready);
-  else process.stdout.write(JSON.stringify({ type: "ready", port: engine.port, vaultId: engine.vault.id }) + "\n");
-
-  let stopping = false;
-  const stop = async () => {
-    if (stopping) return;
-    stopping = true;
-    const timer = setTimeout(() => process.exit(1), 15_000);
-    try {
-      await engine.shutdown();
-      process.exit(0);
-    } finally {
-      clearTimeout(timer);
-    }
+  const controller = new AbortController();
+  const parent = (message: unknown) => {
+    if ((message as { type?: string } | null)?.type === "shutdown") controller.abort();
   };
-  stopNow = () => void stop().catch(() => process.exit(1));
-  if (stopRequested) stopNow();
-
-  if (idle > 0) {
-    let last = Date.now();
-    engine.events.subscribe(() => (last = Date.now()));
-    const t = setInterval(
-      () => {
-        const lastActivity = Math.max(last, engine.server.lastActivity(), engine.lastLongOperationActivity());
-        if (engine.server.activeConnections() === 0 && Date.now() - lastActivity > idle) {
-          clearInterval(t);
-          requestStop();
-        }
+  process.on("message", parent);
+  earlyPort?.on("message", ({ data }) => parent(data));
+  try {
+    await runEngine({
+      vaultPath,
+      mode,
+      idleExitMs: idle,
+      signal: controller.signal,
+      create: process.argv.includes("--create"),
+      readOnly: process.argv.includes("--read-only"),
+      ...(webAssetsDir && { webAssetsDir }),
+      ...(desktopUserData && { desktopUserData }),
+      ...(earlyPort && { ...mailOAuthWithBrowser(earlyPort), moveToSystemTrash: systemTrashWithDesktop(earlyPort) }),
+      onReady(engine) {
+        earlyPort?.on("message", ({ data, ports }) => {
+          if (data?.type !== "mail-attachment:add" || ports?.length !== 1) return;
+          const port = ports[0]!;
+          const transfer = new AbortController();
+          port.on("close", () => transfer.abort());
+          port.start();
+          void Promise.resolve()
+            .then(() => engine.addMailDraftAttachment(data as PrivateMailAttachmentRequest, transfer.signal))
+            .catch((): SelectDraftAttachmentResult => ({ status: "failed", reason: "failed" }))
+            .then((result) => {
+              if (!transfer.signal.aborted) port.postMessage(result);
+              port.close();
+            });
+        });
+        const status = { type: "ready", port: engine.port, vaultId: engine.vault.id };
+        if (earlyPort) earlyPort.postMessage({ ...status, rendererToken: engine.rendererToken });
+        else if (process.send) process.send({ ...status, rendererToken: engine.rendererToken });
+        else process.stdout.write(JSON.stringify(status) + "\n");
       },
-      Math.min(1000, idle),
-    );
+    });
+  } finally {
+    process.off("message", parent);
   }
 }
 
-main().catch((e) => {
-  const err = e as { code?: string; message?: string };
-  process.stderr.write(JSON.stringify({ type: "error", code: err.code ?? "INTERNAL", message: err.message ?? String(e) }) + "\n");
-  process.exit(err.code === "EADDRINUSE" ? ENGINE_PORT_CONFLICT_EXIT : 1);
-});
+main()
+  .then(() => process.exit(0))
+  .catch((e) => {
+    const err = e as { code?: string; message?: string };
+    process.stderr.write(JSON.stringify({ type: "error", code: err.code ?? "INTERNAL", message: err.message ?? String(e) }) + "\n");
+    process.exit(err.code === "EADDRINUSE" ? ENGINE_PORT_CONFLICT_EXIT : 1);
+  });
