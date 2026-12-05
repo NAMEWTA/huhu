@@ -4,6 +4,7 @@
   "description": "SSH 主机、Shell、Exec 与 SFTP",
   "version": "0.0.3",
   "origin": "builtin",
+  "defaultEnabled": false,
   "dependsOn": [],
   "permissions": [],
   "activation": "vault-open",

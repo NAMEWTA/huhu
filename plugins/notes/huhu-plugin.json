@@ -4,6 +4,7 @@
   "description": "Markdown 笔记、文件树、回收站与日记",
   "version": "0.0.3",
   "origin": "builtin",
+  "defaultEnabled": true,
   "dependsOn": [],
   "optionalDeps": [],
   "permissions": ["tasks.read"],

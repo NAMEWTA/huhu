@@ -4,6 +4,7 @@
   "description": "快速捕获并转为任务、笔记或档案",
   "version": "0.0.3",
   "origin": "builtin",
+  "defaultEnabled": false,
   "dependsOn": [],
   "optionalDeps": ["tasks", "notes"],
   "permissions": ["tasks.write", "notes.write", "archives.write", "archives.read"],

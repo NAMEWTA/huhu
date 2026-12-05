@@ -4,6 +4,7 @@
   "description": "管理当前 Vault 的个人账本、资金账户和流水",
   "version": "0.0.3",
   "origin": "builtin",
+  "defaultEnabled": false,
   "optionalDeps": ["automations", "notes"],
   "activation": "vault-open",
   "contributes": {

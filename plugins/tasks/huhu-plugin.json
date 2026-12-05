@@ -4,6 +4,7 @@
   "description": "待办、截止日、提醒与 Agent 执行目标",
   "version": "0.0.3",
   "origin": "builtin",
+  "defaultEnabled": true,
   "dependsOn": [],
   "optionalDeps": ["homecli", "automations", "mail"],
   "permissions": ["homecli.runs.taskInput"],

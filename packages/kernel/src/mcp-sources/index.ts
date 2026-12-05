@@ -130,6 +130,7 @@ const manifest = PluginManifestSchema.parse({
   description: "配置外部 MCP 来源、管理本机许可与条目发布",
   version: "0.0.2-rc.1",
   origin: "builtin",
+  defaultEnabled: false,
   dependsOn: [],
   optionalDeps: [],
   permissions: [],

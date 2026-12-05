@@ -4,6 +4,7 @@
   "description": "按时间激活动作：让 Agent 执行任务或提示词、运行命令、提醒",
   "version": "0.0.3",
   "origin": "builtin",
+  "defaultEnabled": true,
   "dependsOn": [],
   "optionalDeps": ["tasks", "homecli", "safe"],
   "permissions": ["tasks.read", "tasks.write", "homecli.sessions.terminal"],

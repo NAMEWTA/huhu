@@ -4,6 +4,7 @@
   "description": "邮箱账号、草稿与本机投递记录",
   "version": "0.0.3",
   "origin": "builtin",
+  "defaultEnabled": false,
   "activation": "vault-open",
   "contributes": {
     "modules": ["mail"],
