@@ -9,6 +9,7 @@ import { NotesService } from "@huhu/plugin-notes/engine";
 import { zipSync } from "fflate";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { run as runCli } from "../../cli/src/main.js";
+import { PLUGIN_PREFERENCES_FILE } from "../../../packages/kernel/src/plugin-preferences.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 
@@ -46,8 +47,8 @@ const call = (e: RunningEngine, capability: string, input: unknown = {}, token =
   }).then((r) => r.json() as Promise<Reply>);
 
 /** 写一个临时扩展到目录，返回目录。 */
-function fixture(id: string, permissions: string[], code: string, extra: Record<string, unknown> = {}): string {
-  const dir = path.join(tmp(), id);
+function fixture(id: string, permissions: string[], code: string, extra: Record<string, unknown> = {}, root = tmp()): string {
+  const dir = path.join(root, id);
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, "huhu-plugin.json"), JSON.stringify({ id, title: id, description: "测试扩展", version: "1.0.0", origin: "external", main: "main.mjs", permissions, ...extra }));
   writeFileSync(path.join(dir, "main.mjs"), code);
@@ -78,6 +79,59 @@ describe("外部扩展（W16.2）", () => {
     expect((ex.data as { id: string }[]).map((x) => x.id).sort()).toEqual(["daily-review", "portable-export", "quick-clip"]);
     const info = await call(e, "plugins.inspect", { source: path.join(EXAMPLES, "quick-clip") });
     expect(info.data.permissions).toEqual([{ name: "inbox.write", capabilities: ["inbox.capture"] }]);
+  });
+
+  test("发现和目录、zip 检查返回同一份作者预览，且不安装或执行扩展", async () => {
+    const vault = tmp();
+    const examplesDir = tmp();
+    const executionMarker = path.join(vault, "preview-entry-executed");
+    const code = `import { writeFileSync } from "node:fs";
+      writeFileSync(${JSON.stringify(executionMarker)}, "executed");
+      export function activate() {}`;
+    const publisher = "测试作者";
+    const tags = ["预览"];
+    const permissions = ["inbox.write"];
+    const dependsOn = ["inbox"];
+    const previewFixture = (id: string, extra: Record<string, unknown> = {}) => fixture(id, permissions, code, { publisher, tags, dependsOn, ...extra }, examplesDir);
+    const enabled = previewFixture("preview-enabled", { defaultEnabled: true, activation: "on-demand" });
+    const disabled = previewFixture("preview-disabled", { defaultEnabled: false, activation: "vault-open" });
+    const omitted = previewFixture("preview-omitted");
+    const invalid = ["false", 1, null].map((value, index) => ({ source: previewFixture(`invalid-default-${index}`, { defaultEnabled: value }), field: "defaultEnabled" }));
+    invalid.push({ source: previewFixture("invalid-activation", { activation: "eager" }), field: "activation" });
+
+    const zip = path.join(tmp(), "preview-enabled.zip");
+    writeFileSync(zip, zipSync({ "huhu-plugin.json": readFileSync(path.join(enabled, "huhu-plugin.json")), "main.mjs": readFileSync(path.join(enabled, "main.mjs")) }));
+
+    vi.stubEnv("HUHU_EXAMPLES_DIR", examplesDir);
+    const e = await start(vault).finally(() => vi.unstubAllEnvs());
+    const inspect = (source: string) => call(e, "plugins.inspect", { source });
+    const examples = await call(e, "plugins.examples");
+    expect(examples.ok).toBe(true);
+    expect(examples.data).toHaveLength(3);
+    for (const { source, field } of invalid) {
+      expect(await inspect(source)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message: expect.stringContaining(field) } });
+    }
+
+    const cases = [
+      { source: enabled, defaultEnabled: true, activation: "on-demand" },
+      { source: disabled, defaultEnabled: false, activation: "vault-open" },
+      { source: omitted, defaultEnabled: false, activation: "vault-open" },
+    ];
+    for (const { source, defaultEnabled, activation } of cases) {
+      const id = path.basename(source);
+      const manifest = { id, title: id, description: "测试扩展", version: "1.0.0", permissions, dependsOn, defaultEnabled, activation };
+      const data = { manifest, publisher, permissions: [{ name: "inbox.write", capabilities: ["inbox.capture"] }] };
+      const inspected = await inspect(source);
+      expect(inspected.ok).toBe(true);
+      expect(inspected.data).toEqual(data);
+      expect(examples.data).toContainEqual({ id, manifest, source, publisher, tags, installed: false });
+      if (source === enabled) expect(await inspect(zip)).toMatchObject({ ok: true, data });
+    }
+
+    for (const file of [".huhu/plugins/external", ".huhu/plugins/external.json", ".huhu/local/external-trust.json", PLUGIN_PREFERENCES_FILE]) {
+      expect(existsSync(path.join(vault, file)), file).toBe(false);
+    }
+    expect(existsSync(executionMarker)).toBe(false);
   });
 
   test("ACC-PL-03：安装快速剪藏并运行命令 → 收件箱新增 plugin:quick-clip 来源的捕获", async () => {

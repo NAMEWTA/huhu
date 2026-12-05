@@ -1,3 +1,4 @@
+import { desiredEnabled, PluginManifestSchema, type PluginManifest } from "@huhu/contracts";
 import { z } from "zod";
 import type { ExternalPlugins } from "../plugins/external.js";
 import { bindCapability, defineCapability, defineCapabilityDescriptor } from "./define.js";
@@ -10,9 +11,16 @@ const Manifest = z.object({
   version: z.string(),
   permissions: z.array(z.string()),
   dependsOn: z.array(z.string()),
+  defaultEnabled: z.boolean(),
+  activation: PluginManifestSchema.shape.activation.unwrap(),
 });
 const Perm = z.object({ name: z.string(), capabilities: z.array(z.string()) });
 const admin = { plugin: "kernel", scope: "admin" as const, exposable: false, defaultExposed: false };
+
+function previewManifest(manifest: PluginManifest): z.infer<typeof Manifest> {
+  const { id, title, description, version, permissions, dependsOn, activation } = manifest;
+  return { id, title, description, version, permissions, dependsOn, defaultEnabled: desiredEnabled(manifest, { source: "default" }), activation };
+}
 
 const commandProxy = defineCapabilityDescriptor({
   name: "plugins.commands.run",
@@ -55,7 +63,7 @@ export function registerExternalPluginCapabilities(registry: CapabilityRegistry,
           const info = external.inspect(i.source);
           try {
             return {
-              manifest: { id: info.manifest.id, title: info.manifest.title, description: info.manifest.description, version: info.manifest.version, permissions: info.manifest.permissions, dependsOn: info.manifest.dependsOn },
+              manifest: previewManifest(info.manifest),
               permissions: external.permissionInfo(info.manifest).map((p) => ({ name: p.name, capabilities: [...p.capabilities] })),
               ...(info.publisher ? { publisher: info.publisher } : {}),
             };
@@ -94,7 +102,7 @@ export function registerExternalPluginCapabilities(registry: CapabilityRegistry,
         handler: () =>
           external.examples().map((e) => ({
             id: e.id,
-            manifest: { id: e.manifest.id, title: e.manifest.title, description: e.manifest.description, version: e.manifest.version, permissions: e.manifest.permissions, dependsOn: e.manifest.dependsOn },
+            manifest: previewManifest(e.manifest),
             publisher: e.publisher,
             tags: e.tags,
             installed: e.installed,
