@@ -8,6 +8,7 @@ import type { InputOwnership } from "./input-ownership.js";
 import type { HcMachines } from "./hc-machines.js";
 
 export type TerminalBridge = (sessionId: string, ws: WebSocket, opts: { cols: number; rows: number; observe: boolean }) => Promise<boolean>;
+export type SessionTerminalBridge = (...args: [...Parameters<TerminalBridge>, signal: AbortSignal]) => Promise<boolean>;
 
 function floodStage() {
   const marker = Buffer.from("FLOOD-DONE-42-10485760");
@@ -129,7 +130,7 @@ export function hasRemoteTerminalControl(machines: HcMachines, terminal: RemoteT
  * 客户端 → 服务端：二进制 = 键盘输入；文本 JSON `{type:"resize",cols,rows}`。
  * 关闭 WebSocket 只是 detach，进程继续运行（可从历史重新打开同一个终端）。
  */
-export function createTerminalBridge(d: { sessions: SessionsService; core: HerdrCore; machines?: HcMachines; ownership?: InputOwnership; signal?: AbortSignal }): TerminalBridge {
+export function createTerminalBridge(d: { sessions: SessionsService; core: HerdrCore; machines?: HcMachines; ownership?: InputOwnership; signal?: AbortSignal }): TerminalBridge & { attachForSession: SessionTerminalBridge } {
   /** 每个会话同一时刻只有一个视图可以输入（ACC-AG-09）：后来的视图自动成为观察者，不能输入、不改变终端尺寸。 */
   const controllers = new Map<string, { ws: WebSocket; id: string; remote?: RemoteTerminal }>();
   if (d.machines)
@@ -149,8 +150,9 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       );
     });
   const demoted = new Map<string, WebSocket[]>(); // 被降级的视图：控制者离开后通知第一个重新连接以接管输入
-  return async (sessionId, ws, requested) => {
-    if (d.signal?.aborted) return false;
+  const attach = async (sessionId: string, ws: WebSocket, requested: Parameters<TerminalBridge>[2], sessionSignal?: AbortSignal) => {
+    const signal = sessionSignal && d.signal ? AbortSignal.any([sessionSignal, d.signal]) : (sessionSignal ?? d.signal);
+    if (signal?.aborted) return false;
     const hcTerminal = machineTerminalId.safeParse(sessionId).success;
     const s = hcTerminal ? undefined : d.sessions.find(sessionId);
     if (hcTerminal ? !d.machines : !s?.terminalId) return false;
@@ -190,7 +192,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     const queue: { data: Buffer; isBinary: boolean }[] = [];
     let term: Awaited<ReturnType<typeof attachTerminal>> | null = null;
     const handle = (data: Buffer, isBinary: boolean) => {
-      if (!term || opts.observe || !lease || controllers.get(sessionId) !== lease || ws.readyState !== ws.OPEN || d.signal?.aborted) return;
+      if (!term || opts.observe || !lease || controllers.get(sessionId) !== lease || ws.readyState !== ws.OPEN || signal?.aborted) return;
       if (isBinary) return data.length <= 1024 * 1024 ? term.write(data) : undefined; // 单条输入过大直接忽略（也避免帧编码异常）
       try {
         const m = JSON.parse(data.toString("utf8")) as { type?: string; cols?: number; rows?: number };
@@ -212,7 +214,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       if (ws.readyState === ws.OPEN) ws.close(1011, "Core transport disconnected");
     };
     ws.on("message", (data, isBinary) => {
-      if (wsClosed || d.signal?.aborted) return;
+      if (wsClosed || signal?.aborted) return;
       if (term) handle(Buffer.from(data as Buffer), isBinary);
       else if (!hcTerminal) queue.push({ data: Buffer.from(data as Buffer), isBinary });
     });
@@ -220,13 +222,14 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       wsClosed = true;
       queue.length = 0;
       stopWatchingRelay?.();
+      releaseControl();
       term?.close();
-      if (ws.readyState === ws.OPEN) ws.close(1001, "homecli disabled");
+      if (ws.readyState === ws.OPEN) ws.close(1001, sessionSignal?.aborted ? "Web session ended" : "homecli disabled");
       diagnostic?.abort();
     };
-    d.signal?.addEventListener("abort", onScopeEnd, { once: true });
+    signal?.addEventListener("abort", onScopeEnd, { once: true });
     ws.on("close", () => {
-      d.signal?.removeEventListener("abort", onScopeEnd);
+      signal?.removeEventListener("abort", onScopeEnd);
       wsClosed = true;
       stopWatchingRelay?.();
       term?.close();
@@ -237,13 +240,13 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     let remote: RemoteTerminal | undefined;
     let lostRelay: ReturnType<typeof relayLost> | undefined;
     try {
-      remote = hcTerminal ? await d.machines!.terminal(sessionId, d.signal) : undefined;
+      remote = hcTerminal ? await d.machines!.terminal(sessionId, signal) : undefined;
       if (remote?.view.machineId && !wsClosed) {
         lostRelay = relayLost(remote.view.address.split("/")[0]!);
         stopWatchingRelay = remote.watchRelay?.(revokeRemote);
       }
-      const proof = remote ?? d.sessions.terminalAttachment(s!, d.signal);
-      if (!remote) await d.core.ensure();
+      const proof = remote ?? d.sessions.terminalAttachment(s!, signal);
+      if (!remote) await d.core.ensure(signal);
       if (wsClosed) return true;
       t = await attachTerminal(d.core.endpoint, {
         terminal: remote?.view.address ?? s!.terminalId!,
@@ -254,7 +257,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
         observe: opts.observe,
         verify: proof.verify,
         verifyTerminal: proof.verifyTerminal,
-        ...(d.signal && { signal: d.signal }),
+        ...(signal && { signal }),
         canSend: () => {
           const bufferedAmount = ws.bufferedAmount;
           const allowed = bufferedAmount < 4 * 1024 * 1024;
@@ -263,7 +266,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
         },
       });
     } catch (error) {
-      d.signal?.removeEventListener("abort", onScopeEnd);
+      signal?.removeEventListener("abort", onScopeEnd);
       stopWatchingRelay?.();
       releaseControl();
       if (wsClosed) return true;
@@ -286,7 +289,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       else ws.send(b, { binary: true });
     });
     t.onClose((reason) => {
-      if (ws.readyState === ws.OPEN) {
+      if (!wsClosed && ws.readyState === ws.OPEN) {
         // 没有退出原因即 Core 传输丢失（本机受控会话与外部 HC 会话一致）：以异常断开关闭，视图显示断线与「重新附着」，而不是「进程已退出」。
         if (!reason) return ws.close(1011, "Core transport disconnected");
         ws.send(JSON.stringify({ type: "closed", reason }));
@@ -300,4 +303,6 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     for (const m of queue.splice(0)) handle(m.data, m.isBinary);
     return true;
   };
+  const bridge: TerminalBridge = (sessionId, ws, requested) => attach(sessionId, ws, requested);
+  return Object.assign(bridge, { attachForSession: attach });
 }

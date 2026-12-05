@@ -1,5 +1,5 @@
 import type { Context } from "@huhu/cordis";
-import { bindCapability, defineCapability as def, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
+import { bindCapability, defineCapability as def, type CapabilityContext, type HuhuApi, type WebSessionGeneration } from "@huhu/kernel";
 import { isAgentTool, vaultWorkspaceDirectory, workspaceStamp } from "./tool-access.js";
 import { errors, HuhuError, isWorkbenchCaller, type HcObservationTarget, type TaskFinalDispatchAdmission } from "@huhu/contracts";
 import { filesystemIdentity, machineId, protectedKindOf } from "@huhu/vault";
@@ -34,6 +34,7 @@ import { entryOf, type AgentSettingsFile } from "../shared/settings.js";
 import { WaitingWatcher } from "./waiting.js";
 import { publicSession, sessionGeneration, SessionsService, type LaunchInput, type SessionRecord } from "./sessions.js";
 import { createTerminalBridge } from "./terminal-bridge.js";
+import { createPublicTerminalAccess } from "./public-terminal-access.js";
 import { SpaceStore } from "./spaces.js";
 import { AgentDispatch, type DispatchProvider, type ResumeTarget } from "./dispatch.js";
 import { AgentDispatchStore, type DispatchLookup } from "./dispatch-store.js";
@@ -94,6 +95,8 @@ export interface HomecliOptions {
   /** herdr-core 可执行文件；显式配置宿主上的 HC。 */
   herdrBin?: string;
   borrowedCore?: { endpoint: string; session?: string };
+  /** Resolve a browser identity against the host's current listener generation. */
+  webSessionPrincipal?: WebSessionGeneration["principal"];
   /** 站内通知（程序在会话里等人工时）。 */
   /** 测试用：缩短订阅的重连间隔。 */
   waitingBackoffMs?: { min: number; max: number };
@@ -201,6 +204,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     protectedLaunch,
     interactiveEnvironment,
     ...(opts.dispatchBudget && { dispatchBudget: opts.dispatchBudget }),
+  });
+  const terminalBridge = createTerminalBridge({ sessions, core, machines, ownership, signal: lifetime.signal });
+  const { onLaunch, ...publicTerminalAccess } = createPublicTerminalAccess({
+    sessions,
+    bridge: terminalBridge.attachForSession,
+    principal: opts.webSessionPrincipal,
+    vaultId,
+    signal: lifetime.signal,
   });
   const nativeProvider: DispatchProvider = { id: "codex-app-server-v1", modes: ["new", "existing", "resume"], transport: "native" };
   const providers = { ...(codex?.configured && { codex: nativeProvider }), ...opts.dispatchProviders };
@@ -479,14 +490,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   api.defineCapability(
     bindCapability(mainAgentDescriptors.sessionsLaunch, async (c, i) => {
       if (i.command !== undefined && i.provider !== "shell") throw errors.invalidInput("只有终端会话可以运行指定命令");
-      const s = await sessions.launch(externalLaunch(c, i), c.signal);
+      const s = await sessions.launch(externalLaunch(c, i), c.signal, undefined, onLaunch(c));
       waiting.poke(); // Core 可能刚被这次启动拉起：立刻订阅，不等退避
       return replayableSession(c, s, i.requestId);
     }),
   );
   api.defineCapability(
     bindCapability(mainAgentDescriptors.workspaceLaunch, async (c, { baseVersion, target, ...launch }) => {
-      const view = await workspaceLayout.launch(externalLaunch(c, launch), target, baseVersion, c.signal);
+      const view = await workspaceLayout.launch(externalLaunch(c, launch), target, baseVersion, c.signal, onLaunch(c));
       waiting.poke();
       return view;
     }),
@@ -1014,8 +1025,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       return { pinned: i.pinned };
     }),
   );
-  api.defineCapability(bindCapability(mainAgentDescriptors.historyResume, (c, i) => launchHistory(c, i, "direct", async (input) => replayableSession(c, await sessions.launch(input, c.signal), i.requestId))));
-  api.defineCapability(bindCapability(mainAgentDescriptors.historyWorkspaceLaunch, (c, i) => launchHistory(c, i, "workspace", (input) => workspaceLayout.launch(input, i.target, i.baseVersion, c.signal))));
+  api.defineCapability(bindCapability(mainAgentDescriptors.historyResume, (c, i) => launchHistory(c, i, "direct", async (input) => replayableSession(c, await sessions.launch(input, c.signal, undefined, onLaunch(c)), i.requestId))));
+  api.defineCapability(bindCapability(mainAgentDescriptors.historyWorkspaceLaunch, (c, i) => launchHistory(c, i, "workspace", (input) => workspaceLayout.launch(input, i.target, i.baseVersion, c.signal, onLaunch(c)))));
   api.defineCapability(
     bindCapability(mainAgentDescriptors.historyLocate, async (c, i) => {
       const { selected } = await historyReference(c, i);
@@ -1122,6 +1133,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       return { id: session.id };
     },
   });
-  api.provide("terminalBridge:homecli", createTerminalBridge({ sessions, core, machines, ownership, signal: lifetime.signal }));
+  api.provide("terminalBridge:homecli", terminalBridge);
+  api.provide("publicTerminalAccess:homecli", publicTerminalAccess);
   return { spaces, detector, sessions, core };
 }

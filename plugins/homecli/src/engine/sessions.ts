@@ -55,6 +55,8 @@ export interface SessionRecord {
   error?: string;
 }
 
+export type OnSessionCreated = (session: SessionRecord) => void;
+
 export function publicSession({
   launchReceipt: _launchReceipt,
   historyLaunch: _historyLaunch,
@@ -475,7 +477,7 @@ export class SessionsService {
     return this.launch(launch, signal, { names, use, onPending, ...(assertCurrent && { assertCurrent }) });
   }
 
-  async launch(input: LaunchInput, callerSignal?: AbortSignal, approvedDelivery?: Pick<ApprovedShellInput, "names" | "use" | "onPending" | "assertCurrent">): Promise<SessionRecord> {
+  async launch(input: LaunchInput, callerSignal?: AbortSignal, approvedDelivery?: Pick<ApprovedShellInput, "names" | "use" | "onPending" | "assertCurrent">, onCreated?: OnSessionCreated): Promise<SessionRecord> {
     const signal = callerSignal && this.d.signal ? AbortSignal.any([callerSignal, this.d.signal]) : (callerSignal ?? this.d.signal);
     signal?.throwIfAborted();
     const intent = this.launchIntent(input);
@@ -539,11 +541,16 @@ export class SessionsService {
     if (reserved && this.d.dispatchBudget && (!this.syncRetainedDispatches() || !this.d.dispatchBudget.claim("retained", input.requestId))) {
       throw new HuhuError("RUN_UNKNOWN", "本机保留进程已达上限，请关闭不用的会话", { details: { reason: "retained_process_limit" } });
     }
-    const result = this.doLaunch(input, intent, executionHash, prepared, signal, native).finally(() => {
+    let createdId: string | undefined;
+    const result = this.doLaunch(input, intent, executionHash, prepared, signal, native, (id) => {
+      createdId = id;
+    }).finally(() => {
       if (this.inflight.get(input.requestId)?.result === result) this.inflight.delete(input.requestId);
     });
     this.inflight.set(input.requestId, { intent, executionHash, result, signal });
-    return result;
+    const session = await result;
+    if (session.id === createdId) onCreated?.(session);
+    return session;
   }
 
   private launchDirectory(root: string, cwd: string | undefined): string {
@@ -766,6 +773,7 @@ export class SessionsService {
     prepared: Awaited<ReturnType<SessionsService["prepareLaunch"]>> | undefined,
     signal: AbortSignal | undefined,
     native: NativeDelivery | undefined,
+    onRecordCreated?: (id: string) => void,
   ): Promise<SessionRecord> {
     const previous = this.recordedLaunch(input.requestId, intent);
     const priorReceipt = previous && this.verifyIntent(previous, intent, executionHash);
@@ -820,6 +828,8 @@ export class SessionsService {
     };
     this.recordLaunchRequest(session, receipt);
     this.save(session);
+    // A retry can confirm a launch, but only this call can report creating the record.
+    if (!previous) onRecordCreated?.(session.id);
     let client: HerdrClient;
     let core: Awaited<ReturnType<typeof identifyCore>>;
     let protectedPort: number | undefined;

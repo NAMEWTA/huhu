@@ -21,7 +21,7 @@ import {
   type WorkspaceTarget,
   type WorkspaceView,
 } from "../shared/workspace-layout.js";
-import { sessionGeneration, type LaunchInput, type SessionsService } from "./sessions.js";
+import { sessionGeneration, type LaunchInput, type OnSessionCreated, type SessionsService } from "./sessions.js";
 import { launchHash, processBinding, type Terminal } from "./launch-binding.js";
 import type { SpaceStore } from "./spaces.js";
 import { readWorkspaceDocument } from "./workspace-package.js";
@@ -248,7 +248,7 @@ export class WorkspaceLayoutService {
     });
   }
 
-  launch(input: LaunchInput, target: WorkspaceTarget, baseVersion: number, signal: AbortSignal): Promise<WorkspaceLaunchView> {
+  launch(input: LaunchInput, target: WorkspaceTarget, baseVersion: number, signal: AbortSignal, onCreated?: OnSessionCreated): Promise<WorkspaceLaunchView> {
     return this.operate(signal, async (active) => {
       const { spaceId, requestId } = input;
       const recorded = this.deps.sessions.hasWorkspaceLaunchAttempt(spaceId, requestId);
@@ -260,7 +260,7 @@ export class WorkspaceLayoutService {
         if (!pending || !SpaceLayoutSchema.safeParse(pending.layout).success) throw errors.invalidInput("目标分栏已关闭、已占用或超出布局限制");
       }
       // 已经提交过的请求走会话对账，即使其他窗口关闭了当时的分栏。
-      const session = await this.deps.sessions.launch({ ...input, workspaceIntent: launchHash({ baseVersion, target }) }, active);
+      const session = await this.deps.sessions.launch({ ...input, workspaceIntent: launchHash({ baseVersion, target }) }, active, undefined, onCreated);
       const receipt = session.launchReceipt;
       const binding = receipt?.attempt;
       const processGeneration = sessionGeneration(session);
