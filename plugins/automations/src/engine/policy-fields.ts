@@ -52,9 +52,10 @@ export function triggerPaths(kind: TriggerKind): readonly string[] {
   return ["trigger.kind", ...scheduleFields[kind].map(({ path }) => path)];
 }
 
-export function viewField({ defaultValue: _, fixedReason: __, ...field }: PlanField): PlanFieldView {
+export function viewField(definition: PlanField): PlanFieldView {
+  const { defaultValue: _defaultValue, fixedReason: _fixedReason, ...field } = definition;
   if (field.kind !== "enum" || !field.sensitive) return field;
-  const { choices: ___, ...view } = field;
+  const { choices: _choices, ...view } = field;
   return view;
 }
 
