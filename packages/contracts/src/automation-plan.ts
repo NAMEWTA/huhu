@@ -1,26 +1,20 @@
 import { z } from "zod";
+import { automationId as id, AutomationObjectRefSchema as domainObject, PlanOwnerSchema as owner, PlanRefSchema, PlanSourceSchema, type PlanRef, type PlanSource } from "./automation-plan-identity.js";
 import { HuhuErrorSchema } from "./errors.js";
 import { ExecutionBindingSchema, ExecutionSessionBindingSchema } from "./execution-receipt.js";
 import { TaskStatusSchema } from "./kinds/task.js";
 import { LedgerBusinessDate } from "./ledger.js";
 
-const id = z.string().min(1).max(256);
+export { AutomationObjectRefSchema, PlanOwnerSchema, PlanRefSchema, PlanSourceSchema, type AutomationObjectRef, type PlanOwner, type PlanRef, type PlanSource } from "./automation-plan-identity.js";
+export * from "./automation-plan-fields.js";
+export * from "./automation-plan-definition.js";
+export * from "./automation-plan-model.js";
+
 const instant = z.iso.datetime();
 const revision = id;
-const domainObject = z.strictObject({ kind: id, id });
 
-export const PlanRefSchema = z.strictObject({ planId: id, revision });
-export type PlanRef = z.infer<typeof PlanRefSchema>;
 export const PlanOccurrenceLinkSchema = z.strictObject({ planId: id, occurrenceId: id });
 export type PlanOccurrenceLink = z.infer<typeof PlanOccurrenceLinkSchema>;
-export const PlanSourceSchema = z.strictObject({ plugin: id, object: domainObject });
-export type PlanSource = z.infer<typeof PlanSourceSchema>;
-
-const owner = z.discriminatedUnion("scope", [
-  z.strictObject({ scope: z.literal("vault"), vaultId: id }),
-  z.strictObject({ scope: z.literal("device"), vaultId: id, machineId: id }),
-  z.strictObject({ scope: z.literal("connection"), vaultId: id, machineId: id, connectionId: id }),
-]);
 
 export const CalendarPlanTriggerSchema = z.strictObject({
   kind: z.literal("calendar"),
