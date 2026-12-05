@@ -619,11 +619,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
         a = await activate(id, null);
       } else {
         if (!intentId || !expectedVersion) throw errors.invalidInput("手动运行须提供规则版本和固定的执行意图");
-        const principal = { caller, subject: subject ?? caller };
-        const workbench = isWorkbenchCaller(caller);
-        const knownScan = workbench && scans.hasWorkbenchIntent(intentId, principal);
-        const currentAction = workbench && !knownScan ? svc.rules().find((rule) => rule.id === id)?.data.action.kind : undefined;
-        if (knownScan || currentAction === "agent") {
+        const principal = isWorkbenchCaller(caller) ? { caller, subject: subject ?? caller } : undefined;
+        const knownScan = principal && scans.hasWorkbenchIntent(intentId, principal);
+        const currentAction = principal && !knownScan ? svc.rules().find((rule) => rule.id === id)?.data.action.kind : undefined;
+        if (principal && (knownScan || currentAction === "agent")) {
           const occurrence = await scans.invokeWorkbench({ ruleId: id, expectedVersion, intentId }, principal, signal);
           a = scans.activation(occurrence);
         } else if (currentAction === "terminal") {
