@@ -28,8 +28,14 @@ test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确�
   const response = (data: unknown) => new Response(JSON.stringify({ ok: true, data }));
   const pluginRequests: { baseUrl: string; signal: AbortSignal | null | undefined; respond(data: unknown): void }[] = [];
   const calls: string[] = [];
-  const activeSsh = [{ id: "ssh", state: "active", title: "远程连接" }, { id: "ledger", state: "disabled", title: "账本" }];
-  const activeLedger = [{ id: "ssh", state: "disabled", title: "远程连接" }, { id: "ledger", state: "active", title: "账本" }];
+  const activeSsh = [
+    { id: "ssh", state: "active", title: "远程连接" },
+    { id: "ledger", state: "disabled", title: "账本" },
+  ];
+  const activeLedger = [
+    { id: "ssh", state: "disabled", title: "远程连接" },
+    { id: "ledger", state: "active", title: "账本" },
+  ];
   vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
     const { origin, pathname } = new URL(url);
     if (pathname === "/api/v1/capabilities") return Promise.resolve(new Response(JSON.stringify([{ name: "ssh.hosts.list" }])));
