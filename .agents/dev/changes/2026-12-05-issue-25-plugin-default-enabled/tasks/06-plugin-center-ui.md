@@ -16,7 +16,7 @@
 
 **体验依据**　未来的 `prototype-review.md` 须载明固定版本与指纹、列表/详情、双向确认、安装与重新信任等场景对应的 HTML 选择器、样式与事件处理位置。先打开各场景、核对实际文件 SHA-256，再对照实现。当前的需求文字和 D08 供原型制作使用。取得确认的范围见 [05 的验收](05-plugin-center-prototype.md#验收)。
 
-**当前代码指针**　`PluginCenterModule.toggle/setEnabled` 与已有停用确认、详情 `ChoiceSwitch` 是首选落点。`DiscoverPanel.inspect/install` 已有来源和权限摘要，`useCapability` 与 Engine 客户端管理状态刷新。`apps/desktop/src/web/main.tsx` 直接挂载桌面复用的 `WorkbenchApp`。[插件中心](../../../../../packages/workbench/src/plugins/PluginCenterModule.tsx) · [发现页](../../../../../packages/workbench/src/plugins/DiscoverPanel.tsx) · [工作台词条](../../../../../packages/workbench/src/i18n/zh-CN.ts) · [现有 Web 入口](../../../../../apps/desktop/src/web/main.tsx)
+**当前代码指针**　`PluginCenterModule.toggle/setEnabled` 与已有停用确认、详情 `ChoiceSwitch` 是首选落点。`DiscoverPanel.inspect/install` 已有来源和权限摘要，`useCapability` 与 Engine 客户端管理状态刷新。`apps/web/src/main.tsx` 直接挂载桌面复用的 `WorkbenchApp`。[插件中心](../../../../../packages/workbench/src/plugins/PluginCenterModule.tsx) · [发现页](../../../../../packages/workbench/src/plugins/DiscoverPanel.tsx) · [工作台词条](../../../../../packages/workbench/src/i18n/zh-CN.ts) · [现有 Web 入口](../../../../../apps/web/src/main.tsx)
 
 ## 实施要点
 

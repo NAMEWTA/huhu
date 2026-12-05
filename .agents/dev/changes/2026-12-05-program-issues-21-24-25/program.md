@@ -21,17 +21,19 @@
 - #27 01 已在 `d9a01b768d39900a8d3eec41c52163010830e805` 交付子树范围、直接相邻的图节点与根计数。44 项定向用例通过。02 已在 `f456ee71bc21b8bcca021e38ef51bfe02f85c272` 交付新树存储和色号，270 项定向用例与 Tasks 包类型检查通过。03 的界面仍待确认。#24 04 的 Tasks 引擎注册文件已交接。[范围](../2026-12-05-issue-27-task-tree-and-detail/evidences/01-subtree-scope.md) · [存储](../2026-12-05-issue-27-task-tree-and-detail/evidences/02-folder-color-allocation.md)
 - #25 01 的 P01/P02 和共享诊断已在 `8edc33d4631e62c8af10a0fdc22a87e04ee283a6` 交付。02 的 Vault 偏好存取已在 `ac85bc5e284d37a20415d223bd7d267600ae8435` 交付。两个分项分别通过 33、15 项定向用例。十一项内置默认值、P03 及用实际矩阵启动仍待 K2。[清单](../2026-12-05-issue-25-plugin-default-enabled/evidences/01-manifest-default-contract.md) · [偏好](../2026-12-05-issue-25-plugin-default-enabled/evidences/02-preferences-and-startup-reconcile.md)
 - #24 01 已在 `8bfa7eef0ac67682e8931f26eaa317787086f4cc` 交付动作/计划 DTO 和字段策略，用 #21 的八组实际主体查验计划归属。三个文件共 100 项通过，Automations 包类型检查通过。02 的作用域与动作登记已提交 `1be283079e0ccffa370c592e56f0314a7cde7d47`，56 项定向用例通过。D10 及 #25 的外部装配仍为计划存储和实际安装的前置。[登记及固定扩展](../2026-12-05-issue-24-automations-refactor/evidences/02-registry-builtin-plan-store.md) · [单票证据](../2026-12-05-issue-24-automations-refactor/evidences/01-contracts-policy-engine.md)
-- #21 02 共享 Vite 配置与 #21 06 已有根密钥下的服务端凭据存取已分别提交。独立 Web 装配等待 #25 03，服务端初始化方式等待 D05。[构建配置](../2026-12-05-issue-21-web-h5-unified-host/evidences/02-standalone-web-assembly.md) · [凭据](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md)
+- #21 02 共享 Vite 配置与 #21 06 已有根密钥下的服务端凭据存取已分别提交。独立 Web 装配后续已按 02 的提前交接条款完成，服务端初始化方式等待 D05。[构建配置](../2026-12-05-issue-21-web-h5-unified-host/evidences/02-standalone-web-assembly.md) · [凭据](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md)
 
 - #21 03 的 WebSessions 已在 `bd7d0f965febdcf9f85c05a4cf3a4edf4f8c05ae` 提交。04 的共享 MCP 处理器和公开监听配置分别在 `5126fdeb`、`dc37cbee` 提交。真实格式 2 Key 在 `29a6a850`、公开协议在 `eaf08120` 交付，生产 boot 依次接 #25 和 #24。[会话](../2026-12-05-issue-21-web-h5-unified-host/evidences/03-access-keys-and-browser-sessions.md) · [公开监听](../2026-12-05-issue-21-web-h5-unified-host/evidences/04-public-host-routing.md)
-- Linux Electron 实际通过 #27 的分类配色、移动和 #21 的 PDF、离线 emoji 四个用例。Linux Chromium 实际 LAN 的 ID 和离线资源回归在 `94f193fb` 验证通过。独立新包和移动真机仍待验。相同 Linux 检出验证了实际 TLS 反代的就绪、深链及入口资源。
+- Linux Electron 实际通过 #27 的分类配色、移动和 #21 的 PDF、离线 emoji 四个用例。Linux Chromium 实际 LAN 的 ID 和离线资源回归在 `94f193fb` 验证通过。该次使用迁前入口。迁后的独立包验收见下方 23:44 记录，移动真机仍待验。相同 Linux 检出验证了实际 TLS 反代的就绪、深链及入口资源。
 - #27 03 批操作只提交当前范围内显式选中的任务（`c023b617`）。#24 03 的纯时隙与预览（`8801d1a3`）已可交给事务领取。#21 09 的纯 URL（`39fb74cb`）已用于静态入口和浏览器现有读取点。各票后续接线见[批选](../2026-12-05-issue-27-task-tree-and-detail/evidences/03-tree-graph-and-selection.md)、[时钟](../2026-12-05-issue-24-automations-refactor/evidences/03-clock-journal-recovery.md)、[URL](../2026-12-05-issue-21-web-h5-unified-host/evidences/09-deep-links-and-h5.md)。
 
 - #21 公开会话 HTTP（`20bef4a2`）完成真实网卡 Chromium 登录、TLS 反代与跨入口撤销。六个远程 CLI 入口（`7313daf2`）在隔离检出通过子进程回归及构建。[会话](../2026-12-05-issue-21-web-h5-unified-host/evidences/03-access-keys-and-browser-sessions.md) · [CLI](../2026-12-05-issue-21-web-h5-unified-host/evidences/05-headless-cli-and-control.md)
 - #25 02 的硬依赖启动守卫（`d52828b6`）和 #24 04 的手动扫描稳定意图（`95836d9e`）均已从现有业务入口验证。实际插件矩阵仍待 K2，新计划存储及执行权仍待 D10 与上游交接。[插件启动](../2026-12-05-issue-25-plugin-default-enabled/evidences/02-preferences-and-startup-reconcile.md) · [任务扫描](../2026-12-05-issue-24-automations-refactor/evidences/04-tasks-chain.md)
 
 - #21 04/08 的公开 WebSocket、SSH 和 Homecli 会话归属、流式 SFTP、浏览器邮件附件及 Notes 隔离预览已有 Linux 分项结果。公开 Host 在真实 Engine、umask 0002 的运行目录初始化仍有失败，留在原定共享启动文件交接处处理。[Host 和终端](../2026-12-05-issue-21-web-h5-unified-host/evidences/04-public-host-routing.md) · [传输及预览](../2026-12-05-issue-21-web-h5-unified-host/evidences/08-browser-file-transfer-and-preview.md)
-- #21 07 的账本、SSH 八处 UUID 调用已在 `9ffd5104` 交付。Linux Chromium 在普通 LAN HTTP 创建、启用固定收支，保存 SSH 高亮，刷新后两者仍可读。#25 03 的首屏与重连等待已在 `0cd957c9` 交付，Electron 和 LAN 浏览器均验证已停用插件从首屏起就隐藏。两项共 122 个不同的定向用例通过。#25 03 的按需激活投影仍须等真实启动协调，之后再交接 #21 02。[LAN 业务证据](../2026-12-05-issue-21-web-h5-unified-host/evidences/07-http-lan-browser-capabilities.md) · [插件首屏证据](../2026-12-05-issue-25-plugin-default-enabled/evidences/03-management-projection-and-dependencies.md)
+- #21 07 的账本、SSH 八处 UUID 调用已在 `9ffd5104` 交付。Linux Chromium 在普通 LAN HTTP 创建、启用固定收支，保存 SSH 高亮，刷新后两者仍可读。#25 03 的首屏与重连等待已在 `0cd957c9` 交付，Electron 和 LAN 浏览器均验证已停用插件从首屏起就隐藏。两项共 122 个不同的定向用例通过。#25 03 的按需激活投影仍须等真实启动协调。[LAN 业务证据](../2026-12-05-issue-21-web-h5-unified-host/evidences/07-http-lan-browser-capabilities.md) · [插件首屏证据](../2026-12-05-issue-25-plugin-default-enabled/evidences/03-management-projection-and-dependencies.md)
+
+12 月 5 日 23:21，Lead 依 #21 02 原票的提前迁移条款，把已验收的 `0cd957c9` 交给 #21 02 迁移工作台。#25 03 的实际状态字段切换仍由 #25 实施，唯一写入位置改为新装配包的 `PluginFilter`。两个宿主继续使用同一组件。生产 `boot.ts` 和 Tasks 详情仍沿既定次序交接，P1、P2 仍分别等待用户确认。[02 原票与提前迁移条件](../2026-12-05-issue-21-web-h5-unified-host/tasks/02-standalone-web-assembly.md#直接依赖) · [两端运行证据](../2026-12-05-issue-25-plugin-default-enabled/evidences/03-management-projection-and-dependencies.md) · [装配派发单](../../../system/herdr-core/2026-12-05-four-issue-delivery/t2d3/task01.md)
 
 打开[批次原型导航](prototypes.html)，先走 [#27 任务分类原型](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) 的父分类 A、T2 行与详情。下文的原型表可直接进入其余三个成员。可按具体页面和版本分别确认，确认结果回写各自的 `prototype-review.md`。
 
@@ -45,6 +47,8 @@
 6. **[#27 02 分类稳定配色](../2026-12-05-issue-27-task-tree-and-detail/tasks/02-folder-color-allocation.md)**（与 01 可分开准备，先验证队列内的色号与树一次写入）
 
 实际开工前由 Lead 复核本机资源门槛与上游固定提交核验项（见下文）。
+
+截至 23:44，本批完成 5/32 张整票。#21 02 的独立 Web 装配已在 `85858721` 通过干净构建、两端共用工作台及两个 Linux AppImage 包内回归。#21 07 的普通 LAN 附图在编辑和阅读重开均可解码。#25 04 的外部清单预览在 `ed715901`、只读 Vault 的原件发现与管理写保护在 `2ae88596` 完成分项验收。第一位启动文件写者仍为 #25。四份原型的固定指纹和推荐产品规则仍等待用户确认。[独立 Web 整票证据](../2026-12-05-issue-21-web-h5-unified-host/evidences/02-standalone-web-assembly.md) · [附图与 LAN](../2026-12-05-issue-21-web-h5-unified-host/evidences/07-http-lan-browser-capabilities.md) · [只读扩展](../2026-12-05-issue-25-plugin-default-enabled/evidences/04-external-install-and-trust.md)
 
 ## 成员
 

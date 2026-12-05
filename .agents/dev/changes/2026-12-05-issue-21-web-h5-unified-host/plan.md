@@ -13,7 +13,7 @@
 | 票据与唯一主责 | 交付给调用者的结果 | 直接依赖与所需产物 |
 | --- | --- | --- |
 | [01 共享主体与契约](tasks/01-shared-principal-and-contracts.md) | 稳定主体函数/向量、配置/bootstrap 与 15 模块登记契约 | 无，可先于 #24 合入 |
-| [02 独立 Web 装配](tasks/02-standalone-web-assembly.md) | 两宿主共用 App、Web dist 及桌面资源定位 | 本 Change 内无；默认接 `#25 03` 首屏过滤交接（无需等 `#25 05–07`） |
+| [02 独立 Web 装配](tasks/02-standalone-web-assembly.md) | 两宿主共用 App、Web dist 及桌面资源定位 | 已完成。Lead 按原票接 `0cd957c9` 的首屏过滤，在 `85858721` 验过两个宿主及 Linux 包内资源 |
 | [03 Key 与浏览器会话](tasks/03-access-keys-and-browser-sessions.md) | 登录、注销、撤销、稳定回执与草稿恢复 | 01 主体/用途和 02 BrowserRoot，Dispatcher 接 `#24 02`，`web-share.spec.ts` 改名接 `#25 07` 交接 |
 | [04 同端口公开 Host](tasks/04-public-host-routing.md) | 同一配置、桌面设置及 HTTP/WS/MCP 生命周期 | 03 Key/Session 真源与实际认证主体；`boot.ts` 接线接 `#25 04` 与 `#24 07` 交接 |
 | [05 前台服务与本机控制](tasks/05-headless-cli-and-control.md) | 一份前台 Engine、受限管理 CLI、公开工具 CLI | 04 配置写者、required 启动和公开协议 |

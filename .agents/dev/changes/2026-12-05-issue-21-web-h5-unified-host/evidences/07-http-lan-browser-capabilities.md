@@ -8,12 +8,20 @@
 
 Linux 用 `0cd957c9b5a2e787bb7d18ad88a6411640346e36` 的工作台产物，在相同的普通 LAN HTTP 上点「新建固定收支」，成功创建暂停计划并启用。刷新页面后能看到启用状态，从 Vault 再读到同一条规则和合法 UUID v4。SSH 设置里新增高亮规则并保存，刷新后规则文本和 UUID v4 均保留。实际浏览器仍报告 `isSecureContext=false`、`crypto.randomUUID` 缺失。Workbench、Ledger、SSH 和 Desktop 四个包逐包类型检查通过。[Web 构建](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/uuid-pending-web-build.log) · [业务回读](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-uuid-after.log) · [刷新复验](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-uuid-reload.log) · [固定收支截图](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-ledger-uuid-saved.png) · [SSH 高亮截图](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-ssh-highlight-saved.png)
 
-以下命令从仓库根运行。保留的操作脚本创建并清理临时 Vault，读取本机实际 LAN 地址。基线复现使用 `before` 参数和基线构建的页面。[操作脚本](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-uuid-workbench.mjs)
+原运行脚本按当时提交的 Vite 入口构建。工作台迁入独立包后，复跑使用当前构建目录。脚本创建并清理临时 Vault，并从网卡读取本机的实际 LAN 地址。[UUID 操作脚本](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-uuid-workbench.mjs)
 
 ```bash
 runs="$PWD/temp/dev/2026-12-05-program-issues-21-24-25/runs"
-"$runs/lead-run" uuid-web-build "$PWD" pnpm --filter @huhu/desktop exec vite build --config vite.config.ts --outDir "$runs/uuid-pending-web"
-"$runs/lead-run" uuid-web-reload "$PWD" node --import "$PWD/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs" "$runs/lan-uuid-workbench.mjs" "$PWD" "$runs/uuid-pending-web" after
+"$runs/lead-run" uuid-web-build "$PWD" pnpm --filter @huhu/web build
+"$runs/lead-run" uuid-web-reload "$PWD" node --import "$PWD/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs" "$runs/lan-uuid-workbench.mjs" "$PWD" "$PWD/apps/web/dist" after
 ```
+
+## 中文笔记与附图、任务编辑、保险箱
+
+在 `ed715901`，Linux Chromium 经普通 LAN HTTP 能保存中文笔记，粘贴的 70 字节 PNG 和 Markdown 相对引用都写入临时 Vault。页面中的图片却处于隐藏状态，不能解码。修复提交 `09aa92f4cf8e83bc550432f57751be0e4f4736ad` 让 Notes 复用已有的、带权限及版本校验的附件读取。离开文档或重连会取消读取并释放对象 URL。编辑器的 Markdown、参考式、Wiki 图片及切换测试 3/3 通过。编辑器和 Notes 两包类型检查通过，固定上游重放 1,544 个文件与本地逐字节相同。[真实失败](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-note-image-before.log) · [失败截图](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-note-hidden-before.png) · [编辑器测试](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/notes-image-unit-formatted.log) · [固定上游重放](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/notes-image-vendor-replay.log)
+
+在 `85858721c50a2b1012e889fc9c6f1ebb9d4bf796` 的干净检出单独构建 Web 后，同一 Chromium 158 经普通 LAN 登录。编辑模式显示实际 PNG，刷新、重开笔记并切换阅读模式后仍显示，两个视图的自然宽度都是预期的 1 像素。Vault 文件匹配原始 PNG 和中文正文。随后在同一会话新建并修改任务，回读保留同一个任务 ID；通过界面创建、上锁、解锁保险箱，服务端回读已解锁。该轮公开监听由夹具接入真实 Engine，测试进程使用 `umask 0077`，浏览器报告 `isSecureContext=false`。[实际操作与结果](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-image-tasks-safe-after.log) · [编辑时附图](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-note-and-image.png) · [重开后阅读](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-note-reading-after-reload.png) · [修改后的任务](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-task-revised.png) · [解锁后的保险箱](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-safe-unlocked.png) · [复跑脚本](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-module-operations.mjs)
+
+同提交的 Linux Electron 用例确认桌面粘贴、拖入、落盘、图片解码和同图去重均通过。[桌面实际入口](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/standalone-desktop-note-image.log)
 
 本票的剪贴板、宿主方法与端点判别仍需在最终 Host/Key 设置和 bootstrap 交接后逐处切换并实测。完整 Linux LAN 旅程和两款手机真机仍待验。[原票及调用点清单](../tasks/07-http-lan-browser-capabilities.md)

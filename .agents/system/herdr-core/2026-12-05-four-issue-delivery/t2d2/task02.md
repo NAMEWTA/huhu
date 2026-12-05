@@ -1,0 +1,7 @@
+# #21 07 普通 HTTP 的 Notes 附图显示
+
+Lead t2cw，worker t2d2，共享检出 /home/wta/projects/huhu。上项已验收提交 ed715901。依 [07](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/07-http-lan-browser-capabilities.md) 的真实 LAN Notes 附件及规格 D02。Lead 已在 Linux Chromium 158、`isSecureContext=false` 的普通 LAN 工作台新建笔记并粘贴有效 PNG。文件及中文正文、相对 Markdown 引用均成功落盘，但编辑器里 `<img src="/attachments/局域网.png" hidden>`，页面始终看不到已保存的图片。[失败日志](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-module-operations-visual.log) · [操作脚本](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/lan-module-operations.mjs)
+
+请通过真实既有 Notes/Editor 文档宿主界面修复 Web 笔记中有权读取的相对路径图片，包括保存后重开。先核对共享 Image/BareImg、Wiki/MD 与阅读路径、LoadingImage 及路径解析、现有 `NoteEditorSurface.documentHost.readAsset`、可取消的带版本 `vault.readRange`、`DocumentProvider`、Electron 的原生媒体协议和 `temp/sources/open-knowledge` 的参照实现。使用已有受权读取方法和机制，不另加全 Vault 静态路由、不把用户数据当工作台资源、不改权限/公开 Host。编辑器在桌面、非 Notes / 无宿主上下文、公开外部图片等原有使用场合应继续正常；准确区分本地已授权相对资源及其他目标，处理缺失、路径/文档/连接切换和卸载。若使用对象 URL，及时释放、忽略迟到结果，将所读路径与原实际笔记目录关联。保留原图片替代文字和失败反馈。不要改作者 Markdown 的内容格式、用户未确认的手机布局、工具栏或预览 P2。
+
+允许独占编辑实际承担渲染的 `packages/editor` 相关宿主/组件、必要的 Notes 文档宿主、对应定向回归以及必需的 vendor PATCHES 登记。根据现有工程选择最小修正，已有适用机制直接复用。前端开工先执行 zh-modern-web-guidance 的 search/retrieve 并核对浏览器支持。Lead 的两次搜索及 HTML/JS retrieve 在同一 runs 目录 `lan-note-image-*.log`。如需修改超出这些目录的生产代码，先回告原因。一次只用 `runs/unit-one` 跑一个相应用例（受脚本限制的仓库已有 editor vendor 测试先报给 Lead 或选现有项目测试入口）。既有 Electron 附件 Playwright 及真实 LAN、静态检查/类型检查由 Lead 负责。确保成功、拒绝/缺失、切换/回收的回归证据与正常生产调用相符。完成写同目录 report02.md，只 hc 交回完整路径。不要开新会话、自己提交、运行构建/E2E。
