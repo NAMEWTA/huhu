@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request as httpRequest, type IncomingMessage, type RequestOptions, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
@@ -22,6 +22,7 @@ import {
   type WebSessionPolicy,
 } from "../src/index.js";
 import { McpSessions } from "../src/server/mcp-http.js";
+import type { MailAttachmentUpload } from "../src/server/mail-attachment-http.js";
 import { McpSessionResources } from "../src/server/mcp-registries.js";
 import { PublicHostConfigService } from "../src/server/public-host-config.js";
 import { createPublicHostHttpHandler, createPublicMcpHttpHandler, type PublicHostHttpOptions } from "../src/server/public-host-http.js";
@@ -57,7 +58,7 @@ async function httpStatus(url: string, options: RequestOptions) {
   return (await httpResponse(url, options)).status;
 }
 
-async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { policy?: Partial<WebSessionPolicy> } = {}) {
+async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { policy?: Partial<WebSessionPolicy>; uploadMailAttachment?: MailAttachmentUpload } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-public-http-"));
   const vaultRoot = path.join(root, "vault");
   const assetRoot = path.join(root, "web");
@@ -171,7 +172,7 @@ async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { poli
   });
   let activeWeb: WebSessionGeneration | undefined;
   const webSessions = createPublicWebSessionHttp({ vaultInstance, dispatcher, hostVersion, webVersion, generation: (id) => (activeWeb?.generation === id ? activeWeb : undefined) });
-  const capabilities = createPublicCapabilityHttpHandler({ dispatcher, tokens, webSessions });
+  const capabilities = createPublicCapabilityHttpHandler({ dispatcher, tokens, webSessions, ...(options.uploadMailAttachment && { uploadMailAttachment: options.uploadMailAttachment }) });
   const tasks = new TaskMcpCredentials();
   const resources = new McpSessionResources({ vaultInstance });
   const serviceLifetime = new AbortController();
@@ -186,6 +187,7 @@ async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { poli
     webSessions,
     handlers: {
       capabilities,
+      ...(options.uploadMailAttachment && { mailAttachment: capabilities }),
       ...options.handlers,
     },
   });
@@ -250,6 +252,37 @@ async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { poli
     },
   };
 }
+
+test("公开 Host 将邮件二进制附件交给签发会话，保留 JSON 请求的独立上限", async () => {
+  const calls: string[] = [];
+  const handle = randomUUID();
+  const { base, keys, request } = await fixture({
+    async uploadMailAttachment(caller, id, body, length, signal) {
+      calls.push(caller);
+      expect(id).toBe(handle);
+      const bytes = Buffer.from(await new Response(body).arrayBuffer());
+      signal.throwIfAborted();
+      expect(length).toBe(bytes.length);
+      return { size: bytes.length, digest: createHash("sha256").update(bytes).digest("hex") };
+    },
+  });
+  const key = keys.create({ name: "Mail", purpose: "web" });
+  const tool = keys.create({ name: "Tool", purpose: "tool" });
+  const login = await request(sessionPath, { method: "POST", headers: { origin: base, authorization: `Bearer ${key.token}` } });
+  const cookie = issuedCookie(login.headers.get("set-cookie"));
+  const bootstrap = WebBootstrapSchema.parse(await (await request(bootstrapPath, { headers: { cookie } })).json());
+  const upload = (headers: Record<string, string>, body: BodyInit) =>
+    request(`/api/v1/mail/attachments/${handle}`, { method: "POST", headers: { origin: base, "content-type": "application/octet-stream", ...headers }, body });
+  const bytes = new Uint8Array(9 * 1024 * 1024).fill(52);
+  const response = await upload({ cookie }, bytes);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ ok: true, data: { size: bytes.length, digest: createHash("sha256").update(bytes).digest("hex") } });
+  expect((await upload({ authorization: `Bearer ${tool.token}` }, "x")).status).toBe(403);
+  expect((await upload({ cookie, authorization: `Bearer ${tool.token}` }, "x")).status).toBe(400);
+  keys.revoke(key.id);
+  expect((await upload({ cookie }, "x")).status).toBe(401);
+  expect(calls).toEqual([`web:${bootstrap.sessionId}`]);
+});
 
 test("公开静态文件和共享模块表回壳，协议与未知路径保留各自错误类型", async () => {
   const { assetRoot, request } = await fixture();

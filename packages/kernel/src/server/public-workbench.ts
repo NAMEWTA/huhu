@@ -6,6 +6,7 @@ import type { EventBus } from "../context.js";
 import type { Dispatcher } from "../dispatcher.js";
 import type { KnowledgeAccessGate } from "../knowledge-access.js";
 import { registerCapabilityHttp, type CapabilityHttpEnv } from "./capability-http.js";
+import { registerMailAttachmentHttp, type MailAttachmentUpload } from "./mail-attachment-http.js";
 import { bearerFrom } from "./ingress.js";
 import type { PublicHostStatus } from "./public-host-config.js";
 import { checkPublicIngress, type PublicIngressMatch } from "./public-ingress.js";
@@ -16,7 +17,17 @@ import { attachWorkbenchStreams, type AuthenticatedTerminalBridge, type Workbenc
 type WebAuthentication = Pick<PublicWebSessionHttp, "hasSessionCookie" | "authenticate">;
 
 /** Mount on the public router's capabilities route, using its validated ingress. */
-export function createPublicCapabilityHttpHandler({ dispatcher, tokens, webSessions }: { dispatcher: Dispatcher; tokens: Pick<TokenTable, "principal">; webSessions: WebAuthentication }) {
+export function createPublicCapabilityHttpHandler({
+  dispatcher,
+  tokens,
+  webSessions,
+  uploadMailAttachment,
+}: {
+  dispatcher: Dispatcher;
+  tokens: Pick<TokenTable, "principal">;
+  webSessions: WebAuthentication;
+  uploadMailAttachment?: MailAttachmentUpload;
+}) {
   const app = new Hono<CapabilityHttpEnv>();
   const matches = new WeakMap<IncomingMessage, PublicIngressMatch>();
   registerCapabilityHttp(app, dispatcher, (c) => {
@@ -32,6 +43,7 @@ export function createPublicCapabilityHttpHandler({ dispatcher, tokens, webSessi
     }
     return webSessions.authenticate(request.headers.cookie, ingress) ?? unauthorized();
   });
+  if (uploadMailAttachment) registerMailAttachmentHttp(app, uploadMailAttachment);
   const listener = getRequestListener(app.fetch);
   return (req: IncomingMessage, res: ServerResponse, ingress: PublicIngressMatch): void => {
     matches.set(req, ingress);
