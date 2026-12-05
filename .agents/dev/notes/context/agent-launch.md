@@ -1,6 +1,6 @@
 # Agent 与 homecli
 
-2026-12-04 按 main `6178646a` 补核 Space、工作树与会话部分（阶段三 [持久 Space](../../archive/changes/implemented/feature_2026-12-03-homecli-persistent-spaces/evidence.md)）；其余条目仍为 2026-12-02 按 main `ff0d8ec3` 核对（#19 与 v0.0.1 P04 已取代原 `plugins/agent-cli/` 与随包 HC 实现，归档见 [#19](../../archive/changes/implemented/feature_2026-11-30-issue-19-homecli/evidence.md) · [P04](../../archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P04-homecli-derived-spaces-live-terminal.md)）。
+Space、工作树与会话按阶段三合入提交 `6178646a` 核对，验证范围于 2026-12-05 按 `631db5a1` 和 v0.0.3 发布记录更新。其余条目沿用 2026-12-02 的 `ff0d8ec3`。#19 与 v0.0.1 P04 已取代原 `plugins/agent-cli/` 与随包 HC 实现。[持久 Space](../../archive/changes/implemented/feature_2026-12-03-homecli-persistent-spaces/evidence.md) · [#19](../../archive/changes/implemented/feature_2026-11-30-issue-19-homecli/evidence.md) · [P04](../../archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P04-homecli-derived-spaces-live-terminal.md)
 
 ## 运行时与边界
 
@@ -26,4 +26,6 @@
 
 ## 验证边界
 
-Linux 候选已验证双隔离 HC、宿主全局 Core 不误关、派生 Space 持久布局、实时 PTY 附着/断线重连、10 MiB 终端吞吐（p95 31.9 ms）与原生历史恢复。三平台安装包、真实远程 HC 机器、真实 OpenSSH 登录与多 pane 正式跨版性能基线留待用户自测。阶段三另在两台隔离 HC 上验证了 A1–A18；真实独立服务器、HC 官方发行升级与系统强制颜色截图未验证。任务派遣和回执见 [任务与自动化](tasks-and-automations.md)。
+阶段三用同一 Linux 主机上的两个独立 Core 验证多机归属、持久布局、单写者与重连。A1–A16 通过。A17 验到所选机器的检测路由，HC 官方发行查询与真实升级仍缺实测。A18 验到分组、断线状态与明暗截图，系统强制颜色与读屏仍缺实测。真实独立服务器、真实 OpenSSH 登录与多窗格跨版性能对照也留待实机核验。[阶段三逐项结果](../../archive/changes/implemented/feature_2026-12-03-homecli-persistent-spaces/evidences/08-integrated-acceptance.md)
+
+v0.0.3 的 Linux、Windows 与 macOS 安装包 CI 和包内验收均已通过。早期 Linux 候选另验过实时 PTY、原生历史恢复，以及 10 MiB 终端输出期间的输入延迟（C6 复跑 p95 为 31.9 ms）。Tasks 的受控原生派发有独立的资格条件。[发布记录](../../deploy/github/releases/2026-12-05-0.0.3.md) · [#19 候选记录](../../archive/changes/implemented/feature_2026-11-30-issue-19-homecli/evidences/11-candidate.md) · [任务与自动化](tasks-and-automations.md)

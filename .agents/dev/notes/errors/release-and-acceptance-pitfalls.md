@@ -1,12 +1,12 @@
 # 候选验收与发布的重复陷阱
 
-核对：2026-11-29，main `b423453d`；2026-12-04 按阶段三最终候选（`d16f1475`，合入 `6178646a`）补充后三行。来源为 issue-inventory 的 11 轮全量候选与 0.0.3-rc.1 发布中实际发生的失败。发布步骤本身见 [GitHub runbook](../../deploy/github/runbook.md)。
+早期条目来自 `b423453d` 前后的 11 轮全量候选与 0.0.3-rc.1 发布。阶段三补充了候选 `d16f1475` 的包内验收经验。2026-12-05 按阶段二测量、#22 基线对照及 v0.0.3 标签 CI 复核了整机效率与测试超时的条目。发布步骤见 [GitHub runbook](../../deploy/github/runbook.md)。
 
 | 现象 | 原因 | 做法 |
 | --- | --- | --- |
 | 打包验收 15 个模式全部 rc=1，产品没变 | `scripts/accept-linux-candidate.sh` 要求 HEAD 等于候选提交且工作区干净；验收期间有人往同一检出提交了文档 | 全量与打包验收放在独立 detached worktree 中跑；运行期间主检出也不要提交或留下未跟踪文件 |
 | 内存耗尽，`systemd-oomd` 杀掉整个任务组 | 类型检查、E2E 与打包叠加，峰值约 27 GiB | 一次只跑一项重负载；启动前查 `MemAvailable`（见根 `AGENTS.md`） |
-| 全量里 1–2 条单测或 E2E 失败，单独跑通过 | 满载下的超时或采样不足 | 单独复跑最多 3 次并记录为偶发；同一用例反复出现就按真缺陷查（例如历史目录继承、偏好污染，见 [E2E 陷阱](electron-e2e-and-ui-pitfalls.md)） |
+| 全量里少数用例失败，单独运行结果不同 | 负载、夹具状态或基线缺陷都可能影响结果 | 记录首次失败和同候选定向复跑的次数与结果。复跑最多 3 次，持续失败就用同一用例对照改动前基线。#22 的 B06 拖选在两版均得到空选区，最终套件保留这项失败，并注明归因。[B06 对照与撤回记录](../../../system/herdr-core/2026-12-04-t3-ui-design-system/t2c6/report06.md) · [E2E 陷阱](electron-e2e-and-ui-pitfalls.md) |
 | 验收脚本判失败，但用例都通过 | 脚本或工作流写死了用例数量，新增用例后未更新（web 模式 1→2；preview-platforms 包内 `[4,1,0,0]`→`[5,1,0,0]`） | 新增或删除包内、验收用例时，同步更新 `accept-linux-candidate.sh` 与 `.github/workflows/preview-platforms.yml` 的期望数量 |
 | macOS 包内用例 `SSH_AUTH_FAILED`，Linux/Windows 通过 | 测试隔离 `HOME`，macOS 按 `HOME` 找默认钥匙串 | 需要凭据的 macOS 用例保留真实 `HOME`；先打出 `details.reason` 和底层错误再判断，不要先猜签名问题（ad-hoc 签名已实测无效） |
 | 标签工作流的 macOS/Windows 打包被 lint 或单测挡住，Release 作业跳过 | `release.yml` 要求三平台全部通过，而 macOS lint、Windows 单测在完整 CI 中仍失败 | Linux 用本机验收的制品发 prerelease，Windows/macOS 用 `preview-platforms.yml` 补包；不要削弱 `release.yml` 门禁 |
@@ -18,4 +18,11 @@
 | 只改了验收用例，旧安装包上所有打包验收都失败 | 打包版内嵌构建提交，`confirmCandidate` 要求它等于 `HUHU_CANDIDATE_GIT_SHA`，脚本又要求等于 HEAD | 用例修好并提交后重新 build、dist，再跑全部打包验收；完整套件可以保留在产品代码相同的上一个提交上，报告写明差异只在用例 |
 | 全量 E2E 通过，但换一台环境首次全量就出现新失败 | Codex 派遣与 homecli 实机用例在缺少 `HUHU_CODEX_DISPATCH_BIN`（固定 Codex 二进制）或 `HUHU_HOMECLI_HC_BIN`（本机 herdr-core）时整体 skip，前一轮的「全绿」并未覆盖它们 | 最终候选全量同时设置这两个变量，并对照上一轮 skip 数；Issue #22 加上后多暴露 4 个失败（`temp/dev/2026-12-04-t3-ui-design-system/final2`） |
 | 本机全量单测通过，标签工作流的 Linux `pnpm test` 却报派遣候选为空（`cli-missing`） | 用例经 Engine 真实探测 Agent CLI，开发机装有 codex/claude，CI 运行器没有 | 需要「已安装 CLI」的单测在 PATH 最前放假可执行文件（`apps/engine/test/engine.test.ts` 的 `withFakeCodex`，`01a96b26`）；本机可用 `env -i PATH=<仅 node>:/usr/bin:/bin HOME=<空目录>` 模拟运行器复验 |
+| 关系图排版的回退用例把超时从 5 秒放宽到 30 秒，标签 CI 仍会卡住 | Worker 超时后才异步加载 ELK。测试把当时已有的计时器跑完后，后加载的包又在假时钟上登记了计时器 | 推进假时钟直到排版 Promise 结束，再核对 Worker 已终止且两条边均保留。`01a96b26` 做了这项修正，发布重跑通过。[回退用例](../../../../plugins/tasks/test/task-graph-layout.test.ts) · [首次放宽超时的候选](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md) · [发布复验](../../deploy/github/releases/2026-12-05-0.0.3.md) |
 | 全量跑完后多出几个 `hc-serve-*`/`hc-hold-*` 单元 | Playwright worker 关闭超时，失败用例的夹具清理没有执行，私有 Core 留了下来 | 全量结束后比对单元数，按环境变量（`HUHU_VAULT` 在 `/tmp/huhu-e2e-*` 或 `/tmp/huhu-auto-*`）确认是本任务留下的，再按单元名和 PID 停止；默认 Core 不动 |
+
+## 局部提速以后，如何结算整机收益
+
+先固定已经签收的界面与交互作为基线，在同一工作量下比较两个打包版本。阶段二的 Home CLI 在 2,500 条会话中做四次点查，耗时从 86.1 ms 降至 3.83 ms（速度为原来的 22.5 倍）。同一候选在 2k 夹具上的索引就绪时间从 2,144.1 ms 到 2,163.6 ms。整机启动看用户何时能操作，内存看整个进程树，包体看各平台制品的字节数。关系图和动效都属于基线，效率复测还要重放原有操作。[基线决定](../../archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md) · [同候选结算](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md)
+
+比 Linux 内存时用同一夹具、新 profile，交错启动两份 `linux-unpacked`，采整个进程树的 PSS。空库曾测得新候选高 13 MiB。把旧包原样复制到另一个目录再交错测，两个相同版本也相差约 11 MiB。遇到这种小差值，先加做同一制品两个副本的对照，再判断是否来自代码。[桌面测量脚本](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/bench/ab-desktop.mjs) · [同包副本对照](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md#三项目标结算)

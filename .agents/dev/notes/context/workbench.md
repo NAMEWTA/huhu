@@ -19,7 +19,7 @@ Huhu 是以本地 Vault（Markdown 为唯一事实来源）为根的桌面工作
 | 插件怎么贡献界面、命令和首页卡片 | `packages/workbench/src/contributions.ts`，各 `plugins/*/src/ui/index.tsx` | `homeWidgets` 卡片 id 形如 `widget:<插件>:<卡片>`；内置卡片仍由首页渲染（D-37）。 |
 | 列表为何不刷新 | `packages/workbench/src/engine-client/query.ts` 的 `ENTITY_CAPS` | 引擎发 `entity.changed`（kind）→ 失效哪些查询前缀由这里映射；新增实体种类必须同时发事件并登记，否则 5 秒 staleTime 内是旧数据 |
 | 版本号 | 根 `package.json` + `scripts/sync-version.mjs --check` | 单一来源；release 工作流要求标签等于该版本，rc 后缀可用（D-32/D-35） |
-| UI 样式与组件 | `packages/ui/src/styles/proto/`、`components.css`、`packages/ui/src/components` | 原型 CSS 原样复制，`components.css` 只补缺失类；Radix + 薄封装，Huhu 自有界面不用 Tailwind（D-31；知识库编辑器的 OK vendor 例外，Tailwind 只在 `.ok-root` 内，见 [知识库编辑器决定](../decisions/2026-11-15-knowledge-editor-ok.md)）；数据表一律 `DataTable`（D-39/D-43） |
+| UI 样式与组件 | [共享样式入口](../../../../packages/ui/src/styles/index.css) · [设计系统](design-system.md) | 共享控件、外壳、插件样式各有归属。数据列表使用 `DataTable`，笔记正文的阅读表格保留编辑器语义。OK 的 Tailwind 限定在编辑器作用域。[编辑器决定](../decisions/2026-11-15-knowledge-editor-ok.md) |
 | 全文索引 | `packages/vault/src/index/vault-index.ts` | `node:sqlite` FTS5 内存库（D-34）；“清除搜索索引”只清 FTS（D-41） |
 | 状态目录 | `Vault.stateDir` | 通常 `<vault>/.huhu`；只读且不可写时在系统临时目录。插件状态路径一律用 `vault.stateDir`，不要手拼 `<root>/.huhu` |
 
@@ -28,11 +28,17 @@ Huhu 是以本地 Vault（Markdown 为唯一事实来源）为根的桌面工作
 - **被取代的决定**：D-07“不用 SQLite”被 D-34 取代（内存常驻要求 ≤ 600 MiB，Orama 做不到）；D-17 里的 Tailwind/shadcn 被 D-31 取代；D-06 里的 `health` 插件被 D-40 取消（健康检查在 kernel `capabilities/health.ts`，界面在外壳 `packages/workbench/src/health`）；“首版 1.0.0”被 D-32 取代为 0.0.1。知识库编辑器：D-08 / D-09 / D-31 在编辑器与样式上的结论被 [2026-11-15 决定](../decisions/2026-11-15-knowledge-editor-ok.md) 取代。读 `decisions.md` 时先看这些后继。
 - **有意不做**：多窗口/“在新窗口打开 Vault”（D-36，单实例锁 + 一 Vault 一 Engine）；应用级数据库与跨会话最近 Vault 列表（D-26）；签名/公证/自动更新（D-25）；多语言（D-28）。
 - **写入**：单 Vault 单写者锁；单文件原子写；多文件操作走 `.huhu/operations/` 日志，数据页“未完成操作”读 `vault.pendingOperations`，关闭/切换 Vault 前有未完成操作必须先备份。
-- **测试位置**：单元测试在各包 `test/`；e2e 在 `tests/e2e`（`acceptance.spec.ts` 对应规格 ACC-*）；CI 为 `.github/workflows/ci.yml`（windows-2022 / macos-15 / ubuntu-22.04），发布为 `release.yml`（草稿预发布）。
+- 单元测试在各包的 `test/`，端到端测试在 `tests/e2e/`。标签发布要等三个平台的打包作业通过，合并并校验安装包摘要后创建草稿。带预发布后缀的标签生成预发布草稿。[常规 CI](../../../../.github/workflows/ci.yml) · [发布工作流](../../../../.github/workflows/release.yml)
+
+## Vault 自带的 Agent 技能
+
+Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓库根目录 `skills/` 维护。需要改指南时改这里，Vault 里的 `.agents/skills/<技能名>/` 是安装位置。离线命令 `huhu --skill` 直接读取发行资源。[技能源目录](../../../../skills/README.md) · [CLI 入口](../../../../apps/cli/src/main.ts)
+
+新建或打开可写 Vault 时，Engine 先恢复写入事务，再按随包清单补齐缺失文件、覆盖清单内已修改的文件。桌面重新连接常驻 Engine 也触发同步。每个技能独立写入，清单外的文件保留，失败项进入健康中心。维护这条路径时需同时核对首次打开和重新连接。2026-12-05 按 `631db5a1` 复核。[同步实现](../../../../apps/engine/src/bundled-skills.ts) · [启动顺序](../../../../apps/engine/src/boot.ts) · [重连接口](../../../../apps/engine/src/local-control.ts) · [取代指南插件的决定](../../archive/changes/implemented/refactor_2026-12-03-vault-bundled-skills/evidence.md)
 
 ## 独立 Web 构建
 
-2026-11-23 收尾补齐独立浏览器入口。`apps/desktop` 的 `build:web` 用独立 Vite 配置产出 `out/web`；桌面 `build` 同时构建两端，Engine 从 `out/web` 提供公开静态资源和深链。两端共享 `WorkbenchApp`，浏览器通过邀请与同源 bootstrap 连接，桌面通过 preload 取得 Engine。空 `plugins/mcp` 包已删除，MCP 继续由 kernel 的统一能力网关承接。源码构建和桌面/浏览器联验已通过，最终预览安装包尚待验收。[共享工作台](../../../../apps/desktop/src/renderer/workbench.tsx) · [Web 配置](../../../../apps/desktop/vite.config.ts) · [Engine 宿主](../../../../apps/desktop/src/main/engine-supervisor.ts)
+2026-11-23 收尾补齐独立浏览器入口。`apps/desktop` 的 `build:web` 用独立 Vite 配置产出 `out/web`。桌面 `build` 同时构建两端，Engine 从 `out/web` 提供公开静态资源和深链。两端共享 `WorkbenchApp`，浏览器通过邀请与同源 bootstrap 连接，桌面通过 preload 取得 Engine。MCP 由 kernel 的统一能力网关承接。12 月阶段三的组合验收覆盖桌面和获准的邀请 Web。#21 的独立 Host 与 H5 部署仍在实施前阶段。[共享工作台](../../../../apps/desktop/src/renderer/workbench.tsx) · [Web 配置](../../../../apps/desktop/vite.config.ts) · [Engine 宿主](../../../../apps/desktop/src/main/engine-supervisor.ts) · [阶段三验收](../../archive/changes/implemented/feature_2026-12-03-homecli-persistent-spaces/evidences/08-integrated-acceptance.md) · [#21 规格](../../changes/2026-12-05-issue-21-web-h5-unified-host/spec.md)
 
 共享构建选项接受调用者显式传入的编辑器目录。electron-vite 会打包配置模块，不能假定被内联 helper 的 `import.meta.dirname` 仍是原文件目录；两个构建入口分别验证，单独 Web 成功不足以证明 Electron 配置可用。[构建选项](../../../../apps/desktop/scripts/workbench-vite-options.ts)
 

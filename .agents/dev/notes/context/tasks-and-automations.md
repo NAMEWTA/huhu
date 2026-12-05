@@ -1,15 +1,18 @@
-# 任务（Issue 化）与自动化
+# 待办任务与自动化
 
-2026-12-02 按 main `ff0d8ec3` 核对（含 #19 `homecli` 切名、v0.0.1 P02 工作台单一全局时区与 P03 任务列表单一三态状态菜单）。任务 Markdown 继续使用 schema 2。2026-11-13 归档中的 `markDispatched`、`tasks.comment.system` 和 Safe 环境引用属于历史实现，以下是现役路径。
+2026-12-05 按 `main@631db5a1` 核对任务文件、完成状态、派发准入和提醒。用户把 Task 定义为可交给 Agent 的待办，任务是否完成由显式的完成操作决定。阶段一沿同一任务 ID 验过 CLI 创建、派发、回执和人工完成。[产品决定](../../archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/decisions.md) · [跨入口验收](../../archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/10-integrated-acceptance.md)
 
-## 任务文件、列表状态与派遣
+## 待办、执行与提醒各由谁写
 
-- `Tasks/<标题>--<id>.md` 的 frontmatter 保存 `type`、`status`、`availableAt`、`inputRevision`、`reminders`、`origin` 与 `execution`。正文用 `<task>` 和 `<comments>` 区分输入和评论，区段替换保留区段外的正文。仓储将 schema 1 记为文件问题并跳过，原文件保留。`execution.target` 缺省为新会话，派遣时重新核验显式选择的现有会话。原生历史目标保存确切来源及修订，受控 Codex 路径见下；其他无原生受理证据的 provider 仍返回 `unsupported`。 [任务 schema](../../../../packages/contracts/src/kinds/task.ts) · [任务写入](../../../../plugins/tasks/src/engine/service.ts) · [目标核验](../../../../plugins/homecli/src/engine/dispatch.ts)
-- **列表行首单一状态入口（P03）**：任务行首仅保留三态 `TaskStatusMenu`（已彻底删除旧完成圆圈 `CompletionCircle` 与只读仿圆），键盘与鼠标共用同一版本保护状态写入路径，避免列表出现两个相互竞争的状态控件。 [任务列表](../../../../plugins/tasks/src/ui/TasksModule.tsx) · [任务视图](../../../../plugins/tasks/src/ui/TaskViews.tsx)
-- 派遣输入由 `taskId + inputRevision + inputHash` 识别。编辑时正文或执行配置变化才递增 `inputRevision`，评论到达可在编辑快照仍相符时重放条件补丁。重开已关闭且无活动运行的任务会生成新的派遣意图。人显式关闭任务；关闭只改任务状态并记评论，回答问题和停止进程各有入口。 [输入身份](../../../../plugins/tasks/src/shared/input.ts) · [状态操作](../../../../plugins/tasks/src/engine/service.ts)
-- 工作台、自动化及获得授权的 CLI/MCP 走同一 Tasks 派遣与追问路径。持久化派遣记录把任务版本、执行和会话身份绑在一起；对账要区分确知未送达和状态未知，离线或空列表仍属未知。问答和补充在已绑定的原会话中处理，回执允许重交并按身份去重，结果更新运行记录，已接收派遣将任务置为进行中。 [派遣](../../../../plugins/tasks/src/engine/dispatch.ts) · [派遣存储](../../../../plugins/tasks/src/engine/dispatch-store.ts) · [回执](../../../../plugins/tasks/src/engine/receipt-inbox.ts)
+- `Tasks/<标题>--<id>.md` 使用 schema 3。个人和 Agent 待办共用 `open`、`completed` 两态，分别对应空的 `completedAt` 和完成时间。列表与详情共用 `TaskCompletion`，带任务版本提交完成或重开。旧格式进入文件问题列表，保留原文件。[文件契约](../../../../packages/contracts/src/kinds/task.ts) · [完成控件](../../../../plugins/tasks/src/ui/TaskRows.tsx) · [写入与状态事件](../../../../plugins/tasks/src/engine/service.ts)
+- 每项待办用一个 `folderId` 归入分类树，左栏和行内路径从同一棵树生成，改名或移动分类后仍能用原 ID 定位。普通 `tags` 可有多个，供查找与自动化筛选。正文的 `<task>` 和执行配置决定输入指纹，`<comments>` 保存讨论与系统记录，追加评论时保留区段外的内容。[分类树](../../../../plugins/tasks/src/engine/folders.ts) · [输入身份](../../../../plugins/tasks/src/shared/input.ts)
+- 「接下来」按最早可做时间 `startAt`、前置任务和文件问题计算就绪状态。Agent 派发还要核对 `availableAt`、执行配置与占用。预览后的前置可能被重开，因此冻结、受理和首次发送都要读当前资格。用户显式提前派发只能越过 `availableAt`。[就绪计算](../../../../plugins/tasks/src/shared/task-board.ts) · [扫描与首发回归](../../archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/07-dispatch-admission.md)
+- 派发受理、等待、失败和结果写入运行记录及相应评论。输入由 `taskId + inputRevision + inputHash` 识别，重交时按原 `dispatchId` 对账。发送结果未知时保留占用。重开有占用的 Agent 待办沿用原运行，空闲时重开才递增输入修订。回答和补充回到绑定的原会话，终止进程有独立操作。[状态写入](../../../../plugins/tasks/src/engine/service.ts) · [运行记录](../../../../plugins/tasks/src/engine/dispatch.ts) · [回执](../../../../plugins/tasks/src/engine/receipt-inbox.ts)
+- 任务详情将一次性提醒交给 Automations。提醒用任务 ID 关联来源，改期会更新同一计划的修订。递送前重新检查计划修订、启用状态与任务是否仍可用。任务 Markdown 的 schema 会拒绝旧的 `reminders` 字段。[任务详情入口](../../../../plugins/tasks/src/ui/TaskReminderPlans.tsx) · [提醒计划与递送条件](../../../../plugins/automations/src/engine/task-reminder-plans.ts)
 
 ## 受控原生历史派遣
+
+Agent 未指定目标时默认新建会话。显式选择已有会话或原生历史时，Home CLI 在派发前重新核验目标。[目标解析](../../../../plugins/tasks/src/engine/service.ts) · [目标核验](../../../../plugins/homecli/src/engine/dispatch.ts)
 
 直接任务恢复当前只开放固定 Linux x64 Codex 0.170.0 与独立受控 private home。任务冻结 machine、Space 修订、原生 UUID、historyId 和来源修订，恢复同一 thread 和物理 rollout；原请求重交沿原派遣身份对账，不重发正文。恢复进程自己更新 rollout 后，使用已绑定凭据对账，不能把这次更新误判成用户换了来源。默认全局 profile、Claude/Pi 和其他平台没有这条受理证据，不能用「终端能启动」代替原生派遣资格。[受控配置](../../../../plugins/homecli/src/engine/codex-dispatch.ts) · [原生桥](../../../../plugins/homecli/src/engine/codex-dispatch-helper.cjs)
 
