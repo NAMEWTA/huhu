@@ -101,7 +101,7 @@ async function fixture(options: FakeSshOptions = {}) {
   });
   const ssh = await startFakeSsh(options);
   let activeGeneration: WebSessionGeneration | undefined;
-  let manager: SshManager;
+  let manager!: SshManager;
   const registry = new CapabilityRegistry();
   registry.declareDescriptors(manifest.id, Object.values(sshCapabilityDescriptors), manifest.contributes.capabilities);
   const events = new EventBus(() => vault.id);
