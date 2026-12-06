@@ -1,0 +1,720 @@
+@layer theme, tokens, base, components, shell, modules;
+
+/* ============================================================================
+ * Huhu 2026 Apple-Grade Motion & Token System (Prototype Calibration Baseline)
+ * - Physics-based CSS linear() curves (Baseline Widely available since 2023-12)
+ *   with cubic-bezier fallbacks
+ * - Compositor-only transforms (translate/scale/rotate/opacity)
+ * - Refined reduced-motion: never freezes spinners, preserves 80ms fade + color
+ * ============================================================================ */
+
+@layer tokens {
+  :root {
+    --font-size: 14px;
+    --fs-page: calc(var(--font-size) * 22 / 14);
+    --fs-section: calc(var(--font-size) * 15 / 14);
+    --fs-body: var(--font-size);
+    --fs-list: max(12px, calc(var(--font-size) - 1px));
+    --fs-meta: max(11px, calc(var(--font-size) - 2px));
+    --fs-mono: calc(var(--font-size) * 12.5 / 14);
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+
+    --control-h: 34px;
+    --control-compact-h: 28px;
+    --control-micro-h: 22px;
+    --control-hit-size: 44px;
+    --row-h: 36px;
+    --rail-w: 56px;
+
+    --shadow-ink: #000;
+    --on-solid: #fff;
+
+    /* 慢放倍率：正常 1，慢放检视 4（0.25x） */
+    --motion-scale: 1;
+
+    /* 统一语义时长（退场永远比入场快 20–25%） */
+    --motion-instant: 0ms;
+    --motion-fast: calc(120ms * var(--motion-scale));
+    --motion-exit: calc(140ms * var(--motion-scale));
+    --motion-enter: calc(180ms * var(--motion-scale));
+    --motion-peer: calc(200ms * var(--motion-scale));
+    --motion-move: calc(240ms * var(--motion-scale));
+    --motion-settle: calc(280ms * var(--motion-scale));
+    --motion-reduced-fade: 80ms;
+    --motion-stagger: calc(25ms * var(--motion-scale));
+
+    /* 安全回退基础曲线（色值与透明度永远用有界曲线，不用过冲弹簧） */
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-exit: cubic-bezier(0.32, 0, 0.67, 0);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+    /* Apple 物理阻尼弹簧曲线（CSS linear()，回退至 --ease-out） */
+    /* 1. Snappy：微阻尼迅速落位（过冲 ≤ 1.015），用于 Popover、按钮回弹、分段滑块、折角 */
+    --ease-spring-snappy: linear(
+      0, 0.012 1%, 0.048 2.3%, 0.19 5.3%, 0.562 12.6%, 0.768 18%,
+      0.903 23.6%, 0.976 29.4%, 1.01 35.8%, 1.015 41.2%, 1.008 49.4%,
+      1.002 60%, 1 78%, 1
+    );
+
+    /* 2. Smooth：临界阻尼零过冲，用于抽屉、主从栈推入、侧栏展开、列表重排 */
+    --ease-spring-smooth: linear(
+      0, 0.009 1%, 0.036 2.2%, 0.145 5.2%, 0.45 12.5%, 0.68 19%,
+      0.835 26%, 0.928 34%, 0.974 44%, 0.993 56%, 0.999 72%, 1
+    );
+
+    /* 3. Settle：极克制触感落位（过冲 ≤ 1.03），用于勾选对勾、拖拽释放、Toast 弹入 */
+    --ease-spring-settle: linear(
+      0, 0.014 1%, 0.056 2.2%, 0.22 5.2%, 0.64 12.5%, 0.89 18.8%,
+      1.008 25.4%, 1.03 31.8%, 1.018 40.2%, 1.004 51.5%, 0.999 66%, 1
+    );
+
+    /* 渐进增强：允许固有高度平滑过渡（Chrome 129+ / Electron 152） */
+    interpolate-size: allow-keywords;
+  }
+
+  :root[data-density="compact"] {
+    --control-h: 30px;
+    --row-h: 32px;
+  }
+  :root[data-density="touch"] {
+    --control-h: 44px;
+    --row-h: 44px;
+  }
+  :root[data-speed="slow"] {
+    --motion-scale: 4;
+  }
+}
+
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 var(--font-size)/var(--body-leading, 1.5) var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* 全仓唯一旋转动画：减少动效下转为温和低频脉冲，绝不冻死为静止缺口圆！ */
+  @keyframes hu-spin {
+    to { transform: rotate(360deg); }
+  }
+  @keyframes hu-reduced-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.42; }
+  }
+  @keyframes hu-breathe {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.48; transform: scale(0.86); }
+  }
+  @keyframes hu-skeleton-shimmer {
+    0% { background-position: 180% 0; }
+    100% { background-position: -180% 0; }
+  }
+  @keyframes hu-error-shake {
+    0%, 100% { translate: 0 0; }
+    20% { translate: -4px 0; }
+    45% { translate: 4px 0; }
+    70% { translate: -2.5px 0; }
+    88% { translate: 1.5px 0; }
+  }
+  @keyframes hu-pop-check {
+    0% { opacity: 0; scale: 0.55; }
+    100% { opacity: 1; scale: 1; }
+  }
+  @keyframes hu-num-tick {
+    0% { scale: 1; }
+    40% { scale: 1.07; color: var(--accent-text); }
+    100% { scale: 1; }
+  }
+
+  .hu-spin {
+    display: inline-block;
+    animation: hu-spin 0.85s linear infinite;
+  }
+  .hu-breathe {
+    animation: hu-breathe 1.8s var(--ease-in-out) infinite;
+  }
+  .hu-num {
+    font-variant-numeric: tabular-nums;
+    display: inline-block;
+    scale: 1;
+  }
+  .hu-num.is-ticking {
+    animation: hu-num-tick var(--motion-settle) var(--ease-spring-settle);
+  }
+  .hu-skeleton {
+    border-radius: 6px;
+    background: linear-gradient(
+      90deg,
+      var(--muted-bg) 20%,
+      color-mix(in srgb, var(--muted-bg) 55%, var(--panel)) 50%,
+      var(--muted-bg) 80%
+    );
+    background-size: 240% 100%;
+    animation: hu-skeleton-shimmer 1.5s linear infinite;
+  }
+  .hu-shake {
+    animation: hu-error-shake var(--motion-enter) var(--ease-out);
+  }
+
+  /* ==========================================================================
+   * 精细化减少动效（D04）：
+   * 1) 同时响应应用内 data-motion="reduced" 与 OS prefers-reduced-motion
+   * 2) 取消空间位移/缩放/抖动/装饰循环，覆盖 ::before/::after/::backdrop
+   * 3) 保留 80ms 透明度淡变、色值反馈与温和可见加载态（绝不冻僵 Spinner！）
+   * ========================================================================== */
+  :root[data-motion="reduced"] {
+    --motion-enter: var(--motion-reduced-fade);
+    --motion-exit: var(--motion-reduced-fade);
+    --motion-move: var(--motion-reduced-fade);
+    --motion-peer: var(--motion-reduced-fade);
+    --motion-settle: var(--motion-reduced-fade);
+    --motion-stagger: 0ms;
+  }
+  :root[data-motion="reduced"] .hu-spin {
+    animation: hu-reduced-pulse 1.6s ease-in-out infinite;
+  }
+  :root[data-motion="reduced"] .hu-breathe,
+  :root[data-motion="reduced"] .hu-skeleton,
+  :root[data-motion="reduced"] .hu-shake,
+  :root[data-motion="reduced"] .hu-num.is-ticking {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-motion="full"]) {
+      --motion-enter: var(--motion-reduced-fade);
+      --motion-exit: var(--motion-reduced-fade);
+      --motion-move: var(--motion-reduced-fade);
+      --motion-peer: var(--motion-reduced-fade);
+      --motion-settle: var(--motion-reduced-fade);
+      --motion-stagger: 0ms;
+    }
+    :root:not([data-motion="full"]) .hu-spin {
+      animation: hu-reduced-pulse 1.6s ease-in-out infinite;
+    }
+    :root:not([data-motion="full"]) .hu-breathe,
+    :root:not([data-motion="full"]) .hu-skeleton,
+    :root:not([data-motion="full"]) .hu-shake,
+    :root:not([data-motion="full"]) .hu-num.is-ticking {
+      animation: none;
+    }
+  }
+}
+
+@layer components {
+  /* 基础按钮：基态声明 scale: 1 防层叠上下文突变；按压 0ms 即时压下，松手弹簧回弹 */
+  .hu-btn,
+  .hu-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--control-h);
+    padding: 0 11px;
+    border-radius: var(--radius-control, 8px);
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    font-size: var(--fs-list);
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    scale: 1;
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      border-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out),
+      scale var(--motion-fast) var(--ease-out);
+    transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-spring-snappy);
+  }
+  .hu-icon-btn {
+    width: var(--control-h);
+    padding: 0;
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+  }
+  .hu-btn.compact, .hu-icon-btn.compact {
+    min-height: var(--control-compact-h);
+    font-size: var(--fs-meta);
+    padding: 0 9px;
+  }
+  .hu-icon-btn.compact {
+    width: var(--control-compact-h);
+    padding: 0;
+  }
+  .hu-btn.micro, .hu-icon-btn.micro {
+    min-height: var(--control-micro-h);
+    font-size: var(--fs-meta);
+    padding: 0 6px;
+  }
+  .hu-icon-btn.micro {
+    width: var(--control-micro-h);
+    padding: 0;
+  }
+  .hu-btn.primary {
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
+    color: var(--accent-fg);
+  }
+  .hu-btn.danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: var(--danger-fg);
+  }
+  .hu-btn.ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+  }
+  .hu-btn:hover:not(:disabled, .primary, .danger),
+  .hu-icon-btn:hover:not(:disabled) {
+    background: var(--muted-bg);
+    color: var(--text);
+  }
+  .hu-btn.primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  .hu-btn.danger:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  .hu-btn[aria-pressed="true"]:not(.primary, .danger),
+  .hu-icon-btn[aria-pressed="true"],
+  .hu-icon-btn[aria-expanded="true"] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .hu-btn:disabled, .hu-icon-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  :root:not([data-motion="reduced"]) :is(.hu-btn, .hu-icon-btn):not([aria-haspopup], :disabled):active {
+    scale: 0.965;
+    transition-duration: 0ms;
+  }
+
+  /* 合成层 Switch（D05：用 scaleX 替代 width 动画） */
+  .hu-switch {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    padding: 3px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--line-strong);
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    transition: background-color var(--motion-enter) var(--ease-out);
+  }
+  .hu-switch[aria-checked="true"] {
+    background: var(--accent-strong);
+  }
+  .hu-switch-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--on-solid);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+    translate: 0 0;
+    scale: 1 1;
+    transform-origin: left center;
+    transition:
+      translate var(--motion-move) var(--ease-spring-snappy),
+      scale var(--motion-fast) var(--ease-out);
+  }
+  .hu-switch[aria-checked="true"] .hu-switch-thumb {
+    translate: 16px 0;
+    transform-origin: right center;
+  }
+  :root:not([data-motion="reduced"]) .hu-switch:active:not(:disabled) .hu-switch-thumb {
+    scale: 1.16 0.96;
+  }
+  :root[data-motion="reduced"] .hu-switch-thumb {
+    transition: none;
+  }
+
+  /* 合成层 Segmented 滑块（D05：transform translateX + scaleX，首帧静默测量） */
+  .hu-segmented {
+    position: relative;
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    padding: 2px;
+    border-radius: var(--radius-control, 8px);
+    background: var(--muted-bg);
+    border: 1px solid var(--line);
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .hu-segmented-pill {
+    position: absolute;
+    inset-block: 2px;
+    inset-inline-start: 0;
+    width: 1px;
+    border-radius: max(4px, calc(var(--radius-control, 8px) - 2px));
+    background: var(--panel);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
+    transform-origin: left center;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .hu-segmented[data-ready="true"] .hu-segmented-pill {
+    transition: transform var(--motion-peer) var(--ease-spring-snappy);
+  }
+  :root[data-motion="reduced"] .hu-segmented[data-ready="true"] .hu-segmented-pill {
+    transition: none;
+  }
+  .hu-segmented > button {
+    position: relative;
+    z-index: 1;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 4px 10px;
+    min-height: 26px;
+    font-size: var(--fs-meta);
+    font-weight: 500;
+    border-radius: max(4px, calc(var(--radius-control, 8px) - 2px));
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    transition: color var(--motion-fast) var(--ease-out);
+  }
+  .hu-segmented > button[aria-selected="true"] {
+    color: var(--text);
+  }
+
+  /* 统一单颗 Chevron 旋转 */
+  .hu-chevron {
+    flex: none;
+    rotate: 0deg;
+    transition: rotate var(--motion-fast) var(--ease-spring-snappy);
+  }
+  .hu-chevron[data-open="true"] {
+    rotate: 90deg;
+  }
+  .hu-chevron.down[data-open="true"] {
+    rotate: 180deg;
+  }
+  :root[data-motion="reduced"] .hu-chevron {
+    transition: none;
+  }
+
+  /* 展开/收起：grid-template-rows 0fr -> 1fr，零 max-height hack */
+  .hu-expand {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows var(--motion-enter) var(--ease-spring-smooth),
+      opacity var(--motion-fast) var(--ease-out);
+  }
+  .hu-expand[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .hu-expand > div {
+    overflow: hidden;
+    min-height: 0;
+  }
+  :root[data-motion="reduced"] .hu-expand {
+    transition: opacity var(--motion-reduced-fade) var(--ease-out);
+  }
+
+  /* CollapsibleRow：完成/归档/暂存后平滑收拢不硬跳 */
+  .hu-collapse-row {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition:
+      grid-template-rows var(--motion-exit) var(--ease-exit),
+      opacity var(--motion-exit) var(--ease-exit);
+  }
+  .hu-collapse-row > div {
+    overflow: hidden;
+    min-height: 0;
+  }
+  .hu-collapse-row.is-collapsing {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* CopyFeedbackButton：固定槽位 Copy <-> Check 交叉微缩放 */
+  .hu-copy-slot {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+  }
+  .hu-copy-slot > svg {
+    position: absolute;
+    scale: 1;
+    transition:
+      opacity var(--motion-fast) var(--ease-out),
+      scale var(--motion-fast) var(--ease-spring-settle);
+  }
+  .hu-copy-btn[data-state="idle"] .ic-check,
+  .hu-copy-btn[data-state="copied"] .ic-copy {
+    opacity: 0;
+    scale: 0.45;
+  }
+  .hu-copy-btn[data-state="copied"] {
+    color: var(--success-text);
+  }
+  :root[data-motion="reduced"] .hu-copy-slot > svg {
+    scale: 1 !important;
+    transition: opacity var(--motion-reduced-fade) var(--ease-out);
+  }
+
+  /* 语义徽标、输入框、表单 */
+  .hu-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    background: var(--muted-bg);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out);
+  }
+  .hu-badge.success { background: var(--success-bg); color: var(--success-text); }
+  .hu-badge.warning { background: var(--warning-bg); color: var(--warning-text); }
+  .hu-badge.danger { background: var(--danger-bg); color: var(--danger-text); }
+  .hu-badge.info { background: var(--info-bg); color: var(--info-text); }
+  .hu-badge.accent { background: var(--accent-soft); color: var(--accent-text); }
+
+  .hu-input, .hu-select, .hu-textarea {
+    width: 100%;
+    min-height: var(--control-h);
+    padding: 6px 10px;
+    border-radius: var(--radius-control, 8px);
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    font-size: var(--fs-list);
+    transition:
+      border-color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-fast) var(--ease-out),
+      background-color var(--motion-fast) var(--ease-out);
+  }
+  .hu-textarea {
+    min-height: 76px;
+    resize: vertical;
+    line-height: 1.5;
+  }
+  .hu-input:focus, .hu-select:focus, .hu-textarea:focus {
+    outline: none;
+    border-color: var(--focus);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
+  }
+  .hu-input[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
+
+  .hu-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .hu-field > label {
+    font-size: var(--fs-meta);
+    font-weight: 500;
+    color: var(--text);
+  }
+  .hu-field-help {
+    font-size: var(--fs-meta);
+    color: var(--muted);
+    margin: 0;
+  }
+  .hu-field-err {
+    font-size: var(--fs-meta);
+    color: var(--danger-text);
+    margin: 0;
+  }
+
+  .hu-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .hu-search-wrap > .hu-icon {
+    position: absolute;
+    left: 9px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .hu-search-wrap > input {
+    padding-left: 30px;
+    padding-right: 28px;
+  }
+  .hu-search-clear {
+    position: absolute;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
+  }
+  .hu-search-wrap[data-filled="true"] .hu-search-clear {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .hu-search-clear:hover {
+    background: var(--muted-bg);
+    color: var(--text);
+  }
+
+  /* 锚定浮层 AnchoredPopover / ContextMenu（从触发角平滑展开） */
+  .hu-popover {
+    position: fixed;
+    z-index: 900;
+    min-width: 176px;
+    max-width: min(320px, calc(100vw - 16px));
+    padding: 5px;
+    border-radius: var(--radius-popover, 12px);
+    background: var(--elevated);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-dialog, 0 12px 32px rgba(0, 0, 0, 0.16));
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 -3px;
+    pointer-events: none;
+    transition:
+      opacity var(--motion-exit) var(--ease-exit),
+      scale var(--motion-exit) var(--ease-exit),
+      translate var(--motion-exit) var(--ease-exit);
+  }
+  .hu-popover.is-open {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+    pointer-events: auto;
+    transition:
+      opacity var(--motion-enter) var(--ease-out),
+      scale var(--motion-enter) var(--ease-spring-snappy),
+      translate var(--motion-enter) var(--ease-spring-snappy);
+  }
+  :root[data-motion="reduced"] .hu-popover,
+  :root[data-motion="reduced"] .hu-popover.is-open {
+    scale: 1;
+    translate: 0 0;
+    transition: opacity var(--motion-reduced-fade) var(--ease-out);
+  }
+  .hu-menu-item {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    padding: 7px 9px;
+    border-radius: 7px;
+    font-size: var(--fs-list);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+  }
+  .hu-menu-item:hover, .hu-menu-item:focus-visible {
+    background: var(--muted-bg);
+    outline: none;
+  }
+  .hu-menu-item.danger {
+    color: var(--danger-text);
+  }
+  .hu-menu-item.danger:hover {
+    background: var(--danger-bg);
+  }
+  .hu-menu-sep {
+    height: 1px;
+    background: var(--line);
+    margin: 4px 6px;
+  }
+  .hu-menu-hint {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+
+  /* 卡片与设置组 */
+  .hu-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card, 12px);
+    padding: 14px 16px;
+  }
+  .hu-settings-group {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .hu-settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 16px;
+    flex-wrap: wrap;
+  }
+  .hu-settings-row + .hu-settings-row {
+    border-top: 1px solid var(--line);
+  }
+  .hu-settings-row-info {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+  .hu-settings-row-info strong {
+    display: block;
+    font-size: var(--fs-list);
+    font-weight: 500;
+  }
+  .hu-settings-row-info p {
+    margin: 2px 0 0;
+    font-size: var(--fs-meta);
+    color: var(--muted);
+  }
+}

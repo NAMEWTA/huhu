@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="apple" data-mode="light" data-density="standard" data-motion="full" data-speed="normal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Huhu 工作台 · 全仓 UX 减负与 Apple 级动效交互原型</title>
+  <link rel="icon" href="assets/huhu-mark.svg">
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="assets/themes.generated.css">
+  <link rel="stylesheet" href="motion-tokens.css">
+  <link rel="stylesheet" href="workbench.css">
+  <script defer src="icons.js"></script>
+  <script defer src="state.js"></script>
+  <script defer src="views-core.js"></script>
+  <script defer src="views-modules.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <!-- 顶部原型走查控制台（不属于产品界面，用于切换主题/视口/慢放/减少动效/新旧对照） -->
+  <header class="review-bar" aria-label="原型走查控制条">
+    <div class="review-brand">
+      <img src="assets/huhu-mark.svg" alt="" width="18" height="18">
+      <span>Huhu 体验与动效原型</span>
+      <span class="pill">v1 · 模拟数据</span>
+    </div>
+    <div class="review-controls">
+      <label class="review-ctl">主题
+        <select id="ctl-theme">
+          <option value="apple">Apple</option>
+          <option value="claude">Claude</option>
+          <option value="notion">Notion</option>
+          <option value="vercel">Vercel</option>
+        </select>
+      </label>
+      <label class="review-ctl">明暗
+        <select id="ctl-mode">
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </select>
+      </label>
+      <label class="review-ctl">密度
+        <select id="ctl-density">
+          <option value="standard">默认</option>
+          <option value="compact">紧凑</option>
+          <option value="touch">触摸 44px</option>
+        </select>
+      </label>
+      <label class="review-ctl">视口
+        <select id="ctl-viewport">
+          <option value="full">宽屏桌面</option>
+          <option value="820">窄窗 820px</option>
+          <option value="390">手机 H5 · 390px</option>
+          <option value="320">极窄手机 · 320px</option>
+        </select>
+      </label>
+      <label class="review-ctl"><input type="checkbox" id="ctl-slow">慢放 0.25x</label>
+      <label class="review-ctl"><input type="checkbox" id="ctl-reduced">减少动态</label>
+      <label class="review-ctl"><input type="checkbox" id="ctl-compare">旧版痛点对照</label>
+      <label class="review-ctl"><input type="checkbox" id="ctl-offline">模拟断连</label>
+      <button type="button" class="hu-btn micro ghost" id="ctl-reset">重置数据</button>
+    </div>
+  </header>
+
+  <!-- 视口画布 -->
+  <div class="stage-outer" id="stage-outer" data-viewport="full">
+    <div class="workbench-frame" id="workbench" role="application" aria-label="Huhu 优化后工作台">
+      <!-- 手机 H5 刘海安全区仿真 -->
+      <div class="h5-notch" aria-hidden="true">
+        <span style="position:absolute;left:18px;font-weight:600">11:08</span>
+        <div class="h5-notch-pill"></div>
+        <span style="position:absolute;right:18px">5G · 98%</span>
+      </div>
+
+      <!-- 精简无噪标题栏（无常驻版本徽标、无正常态冗余词、Web 无假下拉箭头） -->
+      <header class="wb-titlebar">
+        <button type="button" class="hu-icon-btn compact wb-nav-btn" id="wb-nav-btn" aria-label="打开工作台导航" aria-haspopup="dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+        </button>
+        <button type="button" class="wb-brand" id="wb-brand" aria-label="返回工作台首页">
+          <img src="assets/huhu-mark.svg" alt="">
+          <span>huhu</span>
+        </button>
+        <div id="wb-vault-slot"></div>
+        <div class="wb-spacer"></div>
+        <div class="wb-title-actions">
+          <button type="button" class="wb-search-trigger" id="wb-search-btn" aria-label="全局搜索与命令">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+            <span>搜索或跳转</span>
+            <kbd>⌘K</kbd>
+          </button>
+          <button type="button" class="hu-icon-btn compact" id="wb-capture-btn" aria-label="快速捕获 (Ctrl+Shift+N)" title="快速捕获 (Ctrl+Shift+N)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+          </button>
+          <button type="button" class="hu-icon-btn compact" id="wb-theme-toggle" aria-label="切换浅色与深色模式" title="切换浅色与深色模式"></button>
+          <div class="wb-bell-wrap">
+            <button type="button" class="hu-icon-btn compact" id="wb-bell-btn" aria-label="打开通知中心" aria-haspopup="dialog">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
+            </button>
+            <span class="wb-bell-dot" id="wb-bell-dot" aria-hidden="true"></span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 静默异常横幅：正常态完全隐藏，仅断连时平滑展开 -->
+      <div class="hu-expand wb-health-banner" id="wb-health-expand" data-open="false">
+        <div>
+          <div class="wb-health-banner-inner">
+            <span>后台服务暂时断开连接，当前编辑草稿安全保存在本机。</span>
+            <button type="button" class="hu-btn micro primary" id="wb-health-retry">重新连接</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 主体：56px 左侧图标栏 + CrossfadeSwitch 主画布 -->
+      <div class="wb-body">
+        <nav class="wb-rail" id="wb-rail" aria-label="工作台功能栏"></nav>
+        <main class="wb-main" id="wb-main" tabindex="-1"></main>
+      </div>
+
+      <!-- 克制底栏（仅保留资料库名与快捷键提示，去掉「Vault 文件读写」与重复就绪） -->
+      <footer class="wb-statusbar">
+        <div class="wb-statusbar-left">
+          <span class="wb-dot-ok" aria-hidden="true"></span>
+          <span id="wb-status-vault">田野手记</span>
+        </div>
+        <span>⌘K 搜索 · ⌘⇧N 快速捕获 · Esc 返回/关闭</span>
+      </footer>
+
+      <!-- 手机 H5 底部安全区仿真 -->
+      <div class="h5-home-bar" aria-hidden="true"></div>
+
+      <!-- 框内 Overlay 层：可打断 SlideDrawer / 可打断 Dialog / 唯一自适应 Toast -->
+      <div class="wb-overlay-root">
+        <div class="hu-drawer-backdrop" id="drawer-scrim"></div>
+        <aside class="hu-drawer" id="drawer-panel" data-side="left" role="dialog" aria-modal="true" inert></aside>
+
+        <div class="hu-dialog-layer">
+          <div class="hu-dialog-scrim" id="dialog-scrim"></div>
+          <div class="hu-dialog-box" id="dialog-box" role="dialog" aria-modal="true" aria-labelledby="dialog-title" inert></div>
+        </div>
+
+        <div class="hu-toast-stack" id="toast-stack" aria-live="polite" aria-label="操作反馈"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局视口感知 AnchoredPopover / ContextMenu -->
+  <div class="hu-popover" id="hu-popover" role="menu" hidden></div>
+  <div class="sr-only" id="sr-announcer" role="status" aria-live="polite"></div>
+</body>
+</html>
