@@ -6,6 +6,8 @@
 
 截至提交 `19056564`，10/32 张已完成分票验收。新增 #25 02（`791d7298`）、#27 03（`97b80355`）和 04（`0405a3bc`）。五条 Linux Electron 分类/徽标/创建旅程通过。#24 02 SQLite 子项交接于 `31e56c9b`，外部动作登记待生产装配。#21 05 和 06 已分别验证本机控制与凭据初始化。#25 03、#24 03 与 #21 03/07 正在推进，32 票整合与正式发布尚待完成。 [当前批次记录](program.md#用户确认记录)
 
+截至 `5b21bc33`，12/32 张票已完成分项验收。新增 #25 03 和 04。#24 已接管 Engine 启动、Dispatcher 和外部扩展接口；#21 的正式启动等待 #24 交接。Linux Chromium 已从真实网卡打开新登录和 Host 设置，在两个浏览器之间验证会话计数、撤销与退出。四项 Change 继续实施，尚未发布。 [插件管理](../2026-12-05-issue-25-plugin-default-enabled/evidences/03-management-projection-and-dependencies.md) · [外部安装](../2026-12-05-issue-25-plugin-default-enabled/evidences/04-external-install-and-trust.md) · [访问界面](../2026-12-05-issue-21-web-h5-unified-host/evidences/04-public-host-routing.md)
+
 | Change | 已核对的交付 | 继续实施所需的输入 |
 | --- | --- | --- |
 | #21 Web/H5 统一 Host | 01、02 整票完成。独立 Web 在源码版与 Linux AppImage 中均通过真实工作台验收。03–09 已有分项提交。普通 LAN 新增验证中文笔记附图、刷新阅读、任务改名与保险箱锁定/解锁。 | P1 确认后接 03/04 的登录、草稿与设置。P2 确认后接 08/09 的文件与手机 UI。D02、D05、D07 分别决定会话参数、根密钥初始化、OAuth 部署范围。生产 Host 等 #25、#24 的启动交接。[已验证入口](../2026-12-05-issue-21-web-h5-unified-host/evidences/) |

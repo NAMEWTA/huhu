@@ -10,6 +10,10 @@ t2d4	task01.md	done
 t2d5	task01.md	done
 t2d6	task01.md	done
 t2d4	task02.md	done
-t2d6	task02.md	active
-t2d5	task02.md	active
-t2d4	task03.md	active
+t2d6	task02.md	done
+t2d5	task02.md	done
+t2d4	task03.md	done
+t2d5	task03.md	active
+t2d6	task03.md	done
+t2d4	task04.md	active
+t2d6	task04.md	active

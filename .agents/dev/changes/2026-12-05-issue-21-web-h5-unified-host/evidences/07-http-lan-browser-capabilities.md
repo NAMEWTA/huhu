@@ -25,3 +25,7 @@ runs="$PWD/temp/dev/2026-12-05-program-issues-21-24-25/runs"
 同提交的 Linux Electron 用例确认桌面粘贴、拖入、落盘、图片解码和同图去重均通过。[桌面实际入口](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/standalone-desktop-note-image.log)
 
 本票的剪贴板、宿主方法与端点判别仍需在最终 Host/Key 设置和 bootstrap 交接后逐处切换并实测。完整 Linux LAN 旅程和两款手机真机仍待验。[原票及调用点清单](../tasks/07-http-lan-browser-capabilities.md)
+
+## 统一宿主契约
+
+`65a6890d1c204dd66309fe76a3734f5d59027ffc` 将共享工作台消费方切换到桌面或浏览器端点与真实能力目录。31 份定向记录共 540 项通过。`5b21bc3328ec29223e0bb5d8cd91f3f10e7f300b` 修正笔记编辑组件中遮蔽宿主访问函数的局部变量。独立检出的 Web、Workbench 和 Desktop 逐包类型检查通过，Web 重建后通过真实 HTTP LAN 的登录管理旅程。各模块的完整 LAN 使用仍待正式启动接线；Android Chrome 与 iPhone Safari 尚未实测。 [实施回执](../../../../system/herdr-core/2026-12-05-four-issue-delivery/t2d4/report03.md) · [Web 类型](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/public-access-web-types-fixed.log) · [新 Web 构建](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/public-access-web-build-fixed.log)

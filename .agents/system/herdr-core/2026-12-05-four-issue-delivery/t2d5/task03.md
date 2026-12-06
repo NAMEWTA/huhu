@@ -1,0 +1,3 @@
+# #24 04 Tasks 提醒、跟进、扫描与派遣交接执行权
+
+03 统一调度器提交 b3e31b15，02 单库 31e56c9b。Lead 核查了五个定向文件的 58 项结果和运行入口。#21 01 的 stablePrincipal 在 82cea674dcd6610289c0244a36ea12d57cb128f9，#27 02 的 Tasks 引擎注册已由 f456ee71bc21b8bcca021e38ef51bfe02f85c272 交回，02 之后的 K2 测试样本见 791d7298。按 #24 tasks/04-tasks-chain.md 的全部动作、移除与验收清单接手 Tasks 模块、现有 Automations 插件 apply（切换生产调度的该段）、相关领域接缝及单测/E2E 源。直接完成所属生产领域的正常入口和旧执行权切换，安排生命周期、停用、重试/受理核对、同 Key 与异主体；确保单一心跳和被替换的旧路径同步清理。Engine boot/Dispatcher/ExternalPlugins 目前仍归 #25 03/04。可提前完成各自插件真实 apply 的字段、模型、装配和夹具，然后 Lead 单独向你交付 boot/Dispatcher/external 的 SHA，依序补 #24 02 的外部命令准入、03/04 的主启动接线。编写本票 E2E，按 unit-one 串行逐文件定向单测，不运行 E2E、构建、类型检查或自行提交、派发。回执 report03.md 标明已接管的动作、从执行到回执的正常入口、旧入口清理、证据，以及后续 05、06、07/08 的边界。暂勿动 Tasks 详情页面。
