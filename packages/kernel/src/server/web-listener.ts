@@ -79,7 +79,8 @@ export class WebListener<C extends ListenerConfig = WebListenerConfig> {
     const { port, family, address } = active.address;
     if (active.config.mode === "explicit" && address !== "::" && address !== "0.0.0.0") {
       const host = family === "IPv6" ? `[${address}]` : address;
-      return { state: "running", config: { ...active.config }, generation: active.generation, port, addresses: [{ url: `http://${host}:${port}`, interfaceName: null }] };
+      const entry = Object.entries(this.interfaces()).find(([, addresses]) => addresses?.some((item) => !item.internal && item.address === address));
+      return { state: "running", config: { ...active.config }, generation: active.generation, port, addresses: [{ url: `http://${host}:${port}`, interfaceName: entry?.[0] ?? null }] };
     }
     const addresses: WebAddress[] = [{ url: `http://127.0.0.1:${port}`, interfaceName: null }];
     if (active.config.mode !== "local") {
