@@ -333,7 +333,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const serverRef: { current?: RunningServer } = {};
   let closing = false;
   let planRuntime: ReturnType<typeof automations.apply>["runtime"] | undefined;
-  const schedulingReady = Promise.withResolvers<void>();
+  let startScheduling!: () => void;
+  const schedulingReady = new Promise<void>((resolve) => { startScheduling = resolve; });
   const gatewayAudit = new GatewayAudit(path.join(runtime, "gateway-audit.ndjson"));
   const exposure = new ExposureStore(vault.files);
   let sshGrantTimer: NodeJS.Timeout | undefined;
@@ -381,7 +382,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   plugins.register({
     manifest: PluginManifestSchema.parse(tasksManifest),
     apply: (ctx, api) =>
-      tasks.apply(ctx, api, { zone: settingsZone, schedulingReady: schedulingReady.promise, ...(dispatchBudget && { dispatchBudget }), ...(opts.taskDispatchExecutor !== undefined && { dispatchExecutor: opts.taskDispatchExecutor }) }),
+      tasks.apply(ctx, api, { zone: settingsZone, schedulingReady, ...(dispatchBudget && { dispatchBudget }), ...(opts.taskDispatchExecutor !== undefined && { dispatchExecutor: opts.taskDispatchExecutor }) }),
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(notesManifest),
@@ -397,7 +398,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(ledgerManifest),
-    apply: (ctx, api) => ledger.apply(ctx, api, () => dispatcherRef.current!, settingsZone, settingsZoneChangedAt),
+    apply: (ctx, api) => ledger.apply(ctx, api, () => dispatcherRef.current!, settingsZone),
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(mailManifest),
@@ -654,7 +655,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       const { runtime: scheduler } = automations.apply(ctx, api, {
         zone: settingsZone,
         zoneChangedAt: settingsZoneChangedAt,
-        schedulingReady: schedulingReady.promise,
+        schedulingReady,
         taskScanPrincipalCurrent: (caller, subject) => (serverRef.current?.hasMcpPrincipal(caller, subject) ?? false) || (caller !== "mcp" && tokens.hasPrincipal(caller, subject)),
         planPrincipalCurrent: ([instance, kind, subject]) => {
           if (instance !== mcpVaultInstance || kind !== "web") return false;
@@ -855,7 +856,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   // 外部扩展可通过私有回环访问 Engine，监听就绪后才执行入口。
   await plugins.reconcile({ origin: "external" });
   await exposure.initialize(registry.knownNames());
-  schedulingReady.resolve();
+  startScheduling();
   const descriptorPath = endpointPath(vault);
   const lifecycle = !vault.readOnly && process.getuid ? opts.lifecycle : undefined;
   const descriptor: EndpointDescriptor = {

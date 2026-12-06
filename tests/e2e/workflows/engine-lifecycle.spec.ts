@@ -1,3 +1,4 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { _electron as electron, chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -80,11 +81,10 @@ test("AW7 AU18 桌面和获邀 Web 全部关闭后，同一常驻 Engine 按原�
   const title = "离开工作台后提醒";
   let browser: Browser | undefined;
   const openWeb = async (desktop: Page) => {
-    const invitation = await call<{ links: string[] }>(desktop, "web.invitations.create", {});
+    const access = await createWebAccess(desktop, await startLocalHost(desktop), "常驻计划");
     browser = await chromium.launch();
     const page = await browser.newPage();
-    await page.goto(invitation.links[0]!);
-    await engineReady(page);
+    await connectWebWorkbench(page, access.link);
     return page;
   };
   try {
@@ -93,7 +93,6 @@ test("AW7 AU18 桌面和获邀 Web 全部关闭后，同一常驻 Engine 按原�
     const endpoint = await desktop.evaluate(() => window.huhuHost.engine());
     expect(endpoint).toMatchObject({ vaultId: resident.vaultId, baseUrl: `http://127.0.0.1:${resident.port}` });
     const { id: taskId } = await call<{ id: string }>(desktop, "tasks.create", { title, type: "human" });
-    await call(desktop, "web.share.start", { mode: "local", port: 0 });
     const web = await openWeb(desktop);
     const intentId = randomUUID();
     const scheduledFor = new Date(Date.now() + 15_000).toISOString();

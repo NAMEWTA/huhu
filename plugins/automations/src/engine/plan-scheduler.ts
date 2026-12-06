@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import { AutomationInspectResultSchema, AutomationPreflightResultSchema, HuhuError, type Occurrence, type Plan, type PlanMissedPolicy, type PlanPrincipal, type PlanSchedule, type TaskScheduleAdmission } from "@huhu/contracts";
 import type { RegisteredAutomationAction } from "./action-registry.js";
-import { nextPlanSlot, planSlotsAfter, slotDueAt, type PlanSlot } from "./clock.js";
+import { currentIntervalSlot, nextPlanSlot, planSlotsAfter, slotDueAt, type PlanSlot } from "./clock.js";
 import { acknowledgeOccurrence, actionReceiptSchema, insertOccurrence, journalEntry, occupiedPlan, pendingOccurrences, skipCoalesced, updateOccurrence, type JournalEntry } from "./plan-journal.js";
 import { advanceSchedule, getPlan, type PlanRecord } from "./plan-records.js";
 import type { PlanService } from "./plan-service.js";
@@ -163,6 +163,22 @@ export class PlanScheduler {
     });
   }
 
+  wake(ref: { planId: string; revision: string }): void {
+    if (this.lifetime.signal.aborted || this.plans.database.readOnly || this.options.gate.view().paused) return;
+    this.plans.database.write((db) => {
+      const record = getPlan(db, ref.planId);
+      if (!record || record.plan.revision !== ref.revision || record.plan.intent !== "enabled" || record.plan.retiredAt || !this.options.actionIds().includes(record.plan.actionId) || occupiedPlan(db, ref.planId)) return;
+      const { action, configuration } = this.plans.executionPlan(db, record);
+      if (!configuration || !action || configuration.trigger.kind !== "interval") return;
+      const now = this.plans.now().getTime();
+      const zone = this.plans.timeZone();
+      const slot = currentIntervalSlot(configuration.trigger, now);
+      if (!this.automaticAllowed(slot.scheduledFor)) return;
+      const operationRef = action.operationRef?.({ target: record.plan.target, params: configuration.params });
+      insertOccurrence(db, record.plan, configuration, action.commandRevision, this.plans.schedulerPrincipal(), timingOf(slot), zone, now, undefined, false, true, operationRef);
+    });
+  }
+
   async tick(): Promise<void> {
     if (this.plans.database.readOnly || this.lifetime.signal.aborted) return;
     const actionIds = [...new Set(this.options.actionIds())];
@@ -251,11 +267,13 @@ export class PlanScheduler {
     const cursor = { scheduledFor: record.nextAt, slotKey: record.slotKey };
     const principal = this.plans.schedulerPrincipal();
     const allowedAfter = changedAt ? Date.parse(changedAt) : -Infinity;
-    const policy = action.definition.missed.default;
+    const input = { target: plan.target, params: configuration.params };
+    const policy = action.missedPolicy(input);
+    const operationRef = action.operationRef?.(input);
     const { slots, missed } = selectSlots(trigger, cursor, zone, now, policy, this.heartbeatMs, allowedAfter);
     if (missed && this.automaticAllowed(cursor.scheduledFor)) {
       const reason = slotDueAt(cursor.scheduledFor) < now - windowMs(policy, this.heartbeatMs) ? "outside-schedule-window" : "catch-up-coalesced";
-      insertOccurrence(db, plan, configuration, action.commandRevision, principal, timingOf(cursor), zone, now, { state: "missed", reason });
+      insertOccurrence(db, plan, configuration, action.commandRevision, principal, timingOf(cursor), zone, now, { state: "missed", reason }, false, false, operationRef);
     }
     const occupied = occupiedPlan(db, plan.planId);
     const latest = slots[slots.length - 1];
@@ -263,9 +281,9 @@ export class PlanScheduler {
       if (!this.automaticAllowed(slot.scheduledFor)) continue;
       if (occupied && action.definition.overlap === "coalesce" && slot === latest) {
         skipCoalesced(db, plan.planId);
-        insertOccurrence(db, plan, configuration, action.commandRevision, principal, timingOf(slot), zone, now, undefined, true);
+        insertOccurrence(db, plan, configuration, action.commandRevision, principal, timingOf(slot), zone, now, undefined, true, false, operationRef);
       } else {
-        insertOccurrence(db, plan, configuration, action.commandRevision, principal, timingOf(slot), zone, now, occupied ? { state: "skipped", reason: "overlap" } : undefined);
+        insertOccurrence(db, plan, configuration, action.commandRevision, principal, timingOf(slot), zone, now, occupied ? { state: "skipped", reason: "overlap" } : undefined, false, false, operationRef);
       }
     }
     advanceSchedule(db, plan, next(), scheduleZone);
@@ -281,9 +299,13 @@ export class PlanScheduler {
     if (!current.action || !current.configuration || current.action.definition.version !== occurrence.actionVersion || (action && action.signal !== current.action.signal)) return "action-version-changed";
     if (current.action.commandRevision !== frozen.commandRevision) return "command-revision-changed";
     if (occurrence.timing.trigger === "scheduled") {
-      if (record.plan.intent !== "enabled" || !this.automaticAllowed(occurrence.timing.scheduledFor) || record.suspended) return "schedule-paused";
+      if (record.plan.intent !== "enabled" || !this.automaticAllowed(occurrence.timing.scheduledFor) || (record.suspended && !frozen.wake)) return "schedule-paused";
       if (wallClock(current.configuration.trigger) && occurrence.effectiveZone !== this.plans.timeZone()) return "time-zone-changed";
-      if (!alreadyDispatched && this.plans.now().getTime() - slotDueAt(occurrence.timing.scheduledFor) > windowMs(current.action.definition.missed.default, this.heartbeatMs)) return "outside-schedule-window";
+      if (!alreadyDispatched) {
+        const now = this.plans.now().getTime();
+        const activeWake = frozen.wake && current.configuration.trigger.kind === "interval" && currentIntervalSlot(current.configuration.trigger, now).slotKey === occurrence.timing.slotKey;
+        if (!activeWake && now - slotDueAt(occurrence.timing.scheduledFor) > windowMs(current.action.missedPolicy({ target: frozen.target, params: frozen.params }), this.heartbeatMs)) return "outside-schedule-window";
+      }
     } else if (record.plan.intent === "paused" && !current.action.definition.runWhenPaused) return "plan-paused";
     current.action.assertCurrent();
     return { record, action: current.action };

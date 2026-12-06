@@ -1,4 +1,4 @@
-import { errors, LedgerAccount, LedgerBalanceBase, LedgerBook, LedgerOffsetGroup, LedgerRecord, PERIODIC_PLANS_SERVICE, periodicPlanSourceService, type PeriodicPlanControl } from "@huhu/contracts";
+import { errors, LedgerAccount, LedgerBalanceBase, LedgerBook, LedgerOffsetGroup, LedgerRecord } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, type CapabilityContext, type Dispatcher, type PluginEntry } from "@huhu/kernel";
 import type { OpStep } from "@huhu/vault";
 import { z } from "zod";
@@ -179,14 +179,13 @@ const descriptors = {
 
 export const ledgerCapabilityDescriptors = Object.values(descriptors);
 
-export function apply(ctx: Parameters<PluginEntry["apply"]>[0], api: Parameters<PluginEntry["apply"]>[1], dispatcher: () => Pick<Dispatcher, "call">, zone: () => string, zoneChangedAt?: () => string | undefined) {
+export function apply(ctx: Parameters<PluginEntry["apply"]>[0], api: Parameters<PluginEntry["apply"]>[1], dispatcher: () => Pick<Dispatcher, "call">, zone: () => string) {
   const store = new LedgerStore(api.vault.files, api.events, zone);
   const imports = new LedgerImports(store);
   const references = new LedgerReferences(dispatcher);
   const lifetime = new AbortController();
-  const recurring = new LedgerRecurring(store, () => api.service<PeriodicPlanControl>(PERIODIC_PLANS_SERVICE), lifetime.signal, zoneChangedAt);
+  const recurring = new LedgerRecurring(store, api, lifetime.signal);
   const backups = new LedgerBackups(store, (state) => recurring.backupRules(state));
-  api.provide(periodicPlanSourceService("ledger"), recurring.source());
   ctx.effect(() => () => {
     lifetime.abort();
     imports.dispose();

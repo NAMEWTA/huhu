@@ -1,3 +1,4 @@
+import type { KnowledgeRunContext } from "./run-context.js";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -17,7 +18,6 @@ import {
   type KnowledgeRefParts,
   type KnowledgeScope,
   type KnowledgeSource,
-  type PeriodicRunContext,
 } from "@huhu/contracts";
 import { KnowledgeAccessGate, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { parseFrontmatter } from "@huhu/vault";
@@ -611,7 +611,7 @@ export class KnowledgeRecall {
     );
   }
 
-  async rebuildScheduledIndex(input: KnowledgeCapabilityInput<"knowledge.jobs.run">, occurrence: PeriodicRunContext) {
+  async rebuildScheduledIndex(input: KnowledgeCapabilityInput<"knowledge.jobs.run">, occurrence: KnowledgeRunContext) {
     const actor = { caller: "desktop", subject: "desktop" };
     const gate = new KnowledgeAccessGate(
       this.api.vault.files.root,

@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -49,6 +50,7 @@ const test = base.extend<{ dual: DualCore }>({
     }
     await withFixtureCleanup(async () => {
       mkdirSync(vault);
+      seedPluginPreferences(vault, { homecli: true });
       local = await isolatedCore(path.join(directory, "local"), binary);
       remote = await isolatedCore(path.join(directory, "remote"), binary);
       await local.start();

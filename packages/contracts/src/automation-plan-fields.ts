@@ -57,6 +57,7 @@ const field = z.strictObject({
   sensitive: z.boolean().optional(),
   defaultValue: z.json().optional(),
   fixedReason: z.string().min(1).optional(),
+  inputOnCreate: z.literal(true).optional(),
 });
 const choice = z.strictObject({ value: z.json(), label: z.string().min(1) });
 const enumField = field.extend({ kind: z.literal("enum"), choices: z.array(choice).min(1) });

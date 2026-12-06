@@ -101,8 +101,43 @@ jobs:
             apps/desktop/release/*.deb
             apps/desktop/release/SHA256SUMS-*.txt
 
+  linux-server:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/agent-pty/go.mod
+          cache-dependency-path: native/agent-pty/go.sum
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/sync-version.mjs --check
+      - name: 核对服务发行版本和架构
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          test "$(uname -m)" = x86_64
+          test "v$(node -p "require('./apps/server/package.json').version")" = "$GITHUB_REF_NAME"
+      - run: pnpm notices
+      - run: pnpm --filter @huhu/server run package:linux
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: 解包验证无桌面服务、Web 登录和公开 MCP
+        run: pnpm e2e tests/e2e/workflows/linux-server-package.spec.ts --workers=1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HUHU-server-linux-amd64
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            apps/server/dist/*-server-linux-amd64.tar.gz
+            apps/server/dist/SHA256SUMS-server-linux-amd64.txt
+
   release:
-    needs: package
+    needs: [package, linux-server]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-22.04
     timeout-minutes: 20
@@ -119,6 +154,7 @@ jobs:
           cd dist
           cat SHA256SUMS-*.txt > SHA256SUMS.txt
           rm SHA256SUMS-*.txt
+          test -s "HUHU-${GITHUB_REF_NAME#v}-server-linux-amd64.tar.gz"
           sha256sum -c SHA256SUMS.txt
       - name: 创建 Release 草稿（人工审阅后发布）
         env:

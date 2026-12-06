@@ -1,3 +1,5 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { withPluginChoices } from "../helpers/launch.js";
 import { chromium, expect, test, type Browser, type Page, type WebSocketRoute } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -21,7 +23,7 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
   void browserName;
   test.skip(process.env["HUHU_EXTERNAL_TASK_WEB_ACCEPTANCE"] !== "1", "通过隔离的候选安装包包装器运行");
   test.setTimeout(150_000);
-  const candidate = await openCandidateDesktop({ identityAttachment: "external-task-candidate-identity" });
+  const candidate = await openCandidateDesktop({ prepareVault: withPluginChoices({ mcp: true }), identityAttachment: "external-task-candidate-identity" });
   const { page, vault } = candidate;
   let browser: Browser | undefined;
   let failed = false;
@@ -63,16 +65,7 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
     for (const capability of ["tasks.create", "tasks.update", "tasks.read", "tasks.setStatus", "tasks.dependencies.graph", "tasks.dependencies.remove"]) await call(page, "gateway.update", { capability, exposed: true });
     const { folder } = await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name: "外部任务分类", parentId: null });
 
-    await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
-    await page.getByRole("tab", { name: "服务端" }).click();
-    const share = page.getByTestId("web-share-panel");
-    await share.getByRole("combobox", { name: "分享范围" }).selectOption("local");
-    await share.getByRole("button", { name: "启动分享" }).click();
-    await share.getByRole("button", { name: "创建邀请" }).click();
-    await page.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
-    const invitation = page.getByRole("dialog", { name: "Web 邀请链接" });
-    const link = await invitation.getByRole("textbox", { name: /^邀请链接 127.0.0.1:/ }).inputValue();
-    await invitation.getByRole("button", { name: "完成" }).click();
+    const { link } = await createWebAccess(page, await startLocalHost(page), "外部任务");
     browser = await chromium.launch({ headless: true });
     const context = await browser.newContext();
     const web = await context.newPage();
@@ -84,7 +77,7 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
         if (!suppressReplay) socket.send(message);
       });
     });
-    await web.goto(link);
+    await connectWebWorkbench(web, link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
     await nextTasks(page);
     await nextTasks(web);

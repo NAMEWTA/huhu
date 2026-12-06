@@ -1,7 +1,8 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { chromium, expect, test, type Browser, type ElectronApplication, type Locator, type Page } from "@playwright/test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
 const captureBody = (page: Page) => page.locator(".inbox-knowledge-inbox-note");
@@ -13,7 +14,7 @@ const resizeWindow = (app: ElectronApplication, width: number, height = 860) => 
 const editCapture = (page: Page) => page.getByRole("button", { name: "编辑收集条目" }).click();
 
 test("桌面与 Web 将捕获的 Markdown 直接写入笔记并保留关联", async () => {
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ inbox: true }));
   let browser: Browser | undefined;
   const markdown = "正文第一段\n\n```js\nconst kept = 42\n```\n\n[[收集引用]]";
   async function convert(host: Page, title: string, edited?: string) {
@@ -35,11 +36,10 @@ test("桌面与 Web 将捕获的 Markdown 直接写入笔记并保留关联", as
 
     await openInbox(page);
     await convert(page, titles[0]!);
-    expect(await call(page, "web.share.start", { mode: "local", port: 0 })).toMatchObject({ state: "running" });
-    const { links } = await call<{ links: string[] }>(page, "web.invitations.create", {});
+    const access = await createWebAccess(page, await startLocalHost(page), "收件箱浏览器");
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 1280, height: 950 } });
-    await web.goto(links[0]!);
+    await connectWebWorkbench(web, access.link);
     await openInbox(web);
     await convert(web, titles[1]!, markdown.replace("正文第一段", "由 Web 编辑"));
     await convert(web, titles[2]!, "");
@@ -87,7 +87,7 @@ async function copySelection(app: ElectronApplication, page: Page, body: Locator
 }
 
 test("G07 收件正文的普通段落与原 OK 阅读器复制两种 MIME 一致，富格式保持原节点", async () => {
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await engineReady(page);
     writeFileSync(path.join(vault, "下一页.md"), "# 双链落点\n\n收件正文引用内容。\n");
@@ -204,7 +204,7 @@ async function compose(page: Page, editor: Locator, save: Locator, read: () => s
 }
 
 test("H05 收件想法 compact 保存、重开、@ 引用、撤销重做与 IME，取消不写盘", async () => {
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     writeFileSync(path.join(vault, "Reference.md"), "# 引用材料\n");
     await engineReady(page);
@@ -343,7 +343,7 @@ test("H05 已有任务经 TaskEditor 输入、撤销、再次组合、保存与�
 });
 
 test("MO02 收件箱宽屏分栏只换右侧详情，窄屏推入详情、返回恢复触发行焦点，并随窗口宽度往返", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await engineReady(page);
     const titles = ["收件甲", "收件乙", "收件丙"];
@@ -390,7 +390,7 @@ test("MO02 收件箱宽屏分栏只换右侧详情，窄屏推入详情、返回
 });
 
 test("MO02 收件箱状态分类：点击、方向键、横向拖动与减少动效共用同一进度，计数与列表一致", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await engineReady(page);
     const ids: string[] = [];
@@ -505,7 +505,7 @@ for (const [layout, width] of [
 }
 
 test("MO03 收件箱筛选弹窗：应用才生效，取消与 Esc 丢弃，无匹配时显示空状态并保留筛选入口", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await engineReady(page);
     await call(page, "inbox.capture", { title: "来自快捷", source: "quick" });
@@ -551,7 +551,7 @@ test("MO03 收件箱筛选弹窗：应用才生效，取消与 Esc 丢弃，无�
 });
 
 test("MO03 收件箱行的 … 入口在键盘上可达，Enter 展开并把焦点交给删除按钮，Esc 不触发删除", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await engineReady(page);
     await call(page, "inbox.capture", { title: "键盘可达", body: "正文" });

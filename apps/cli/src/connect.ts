@@ -67,7 +67,7 @@ async function findOrStart(root: string, opts: StartOptions, expected?: EngineMo
     const entry = opts.engineEntry ?? process.env["HUHU_ENGINE_ENTRY"];
     if (!entry) throw new ConnectError("无法启动 Engine：未配置引擎入口");
     const args = entry.endsWith(".ts") ? [createRequire(import.meta.url).resolve("tsx/cli"), entry] : [entry];
-    const desktopUserData = process.env["HUHU_DESKTOP_USER_DATA"] || defaultDesktopUserData();
+    const desktopUserData = process.env["HUHU_SERVER_RUNTIME"] === "1" ? undefined : process.env["HUHU_DESKTOP_USER_DATA"] || defaultDesktopUserData();
     const child = spawn(process.execPath, [...args, "--vault", root, "--mode", mode, ...(mode === "temporary" ? ["--idle-exit-ms", String(opts.idleExitMs ?? 60_000)] : [])], {
       detached: true,
       stdio: "ignore",

@@ -2,9 +2,18 @@ import { _electron as electron, type ElectronApplication, type Page } from "@pla
 import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
 import { stopScopedCore, stopVaultProcesses } from "./core-cleanup.js";
+
+/** Bind each case's explicit choices to its own unopened Vault. */
+export function withPluginChoices(choices: Readonly<Record<string, boolean>>, prepareVault?: (vault: string) => void): (vault: string) => void {
+  return (vault) => {
+    seedPluginPreferences(vault, choices);
+    prepareVault?.(vault);
+  };
+}
 
 /** 删除临时目录：Windows 上 Herdr Core 等后台进程可能还占着里面的文件（EPERM / EBUSY），重试几次，仍不行就留给系统清理，不让用例因此失败。 */
 export function rmTree(p: string): void {

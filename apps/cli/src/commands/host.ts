@@ -39,6 +39,27 @@ function hostResult(status: PublicHostStatus): PrintedResult {
 }
 
 export function registerHostCommands(program: Command, io: { out(line: string): void; err(line: string): void }, fail: (code: number) => void): void {
+  if (process.platform === "linux") {
+    program.command("serve")
+      .description("在当前进程为指定 Vault 运行工作台和公开 Host")
+      .requiredOption("--vault <path>", "Vault 目录")
+      .option("--listen <address>", "IPv4:端口 或 [IPv6]:端口")
+      .option("--public-origin <origin>", "部署使用的公开根 Origin")
+      .option("--state-dir <dir>", "Vault 外的私有服务状态目录")
+      .action(async (options: { vault: string; listen?: string; publicOrigin?: string; stateDir?: string }) => {
+        try {
+          const config = hostConfigFromOptions(null, options);
+          const overrides = options.listen !== undefined || options.publicOrigin !== undefined
+            ? { enabled: true, ...(options.listen !== undefined && { bind: config.bind, port: config.port }), ...(config.publicOrigin && { publicOrigin: config.publicOrigin }) }
+            : undefined;
+          const { serve } = await import("@huhu/engine/serve");
+          await serve({ vaultPath: options.vault, ...(options.stateDir !== undefined && { stateDir: options.stateDir }), ...(overrides && { overrides }) }, (status) => io.out(JSON.stringify(status)));
+        } catch (error) {
+          io.err(error instanceof Error ? error.message : String(error));
+          fail(1);
+        }
+      });
+  }
   const outputOptions = (cmd: Command) => cmd.option("--vault <path>", "Vault 路径").option("--json", "输出 JSON");
   async function execute(options: HostOptions, action: (client: Client) => Promise<PrintedResult>) {
     try {

@@ -6,7 +6,7 @@ import type { ManagedHostView } from "../../../plugins/ssh/src/engine/auth-profi
 import type { AuthKind } from "../../../plugins/ssh/src/shared/host-auth.js";
 import type { DirectoryView } from "../../../plugins/ssh/src/engine/directory-schema.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar } from "./workbench.js";
 
 type Host = ReturnType<typeof ManagedHostView.parse>;
@@ -49,7 +49,7 @@ const directory = (page: Page) => desktopCall<Directory>(page, "ssh.hosts.direct
 test("A01 SSH 主机目录在桌面和 Web 按账号标签筛选，网格保留选区并移动所选", async () => {
   test.skip(!browserBinary, "需要 Playwright Chromium");
   test.setTimeout(60_000);
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   let browser: Browser | undefined;
   try {
     await openSsh(page);
@@ -117,7 +117,7 @@ test("A01 SSH 主机目录在桌面和 Web 按账号标签筛选，网格保留�
 });
 
 test("A01 SSH 目录右键保留选区，手动排序与部分删除可回读", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await openSsh(page);
     const saveHost = (name: string, jumpHostIds: string[] = []) =>
@@ -172,7 +172,7 @@ test("A01 SSH 目录右键保留选区，手动排序与部分删除可回读", 
 test("A02 SSH 草稿测试独立于保存和连接，空密码在首次信任后本次输入", async () => {
   const password = randomUUID();
   const remote = await startFakeSsh({ password });
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await openSsh(page);
     const form = await openNew(page, "密码草稿", "127.0.0.1", "password");
@@ -204,7 +204,7 @@ test("A02 SSH 草稿测试独立于保存和连接，空密码在首次信任后
 });
 
 test("B04 B05 更换共享跳板先列出目标、工作区模板和规则", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await openSsh(page);
     const add = (name: string, jumpHostId?: string) =>
@@ -237,7 +237,7 @@ test("B04 B05 更换共享跳板先列出目标、工作区模板和规则", asy
 });
 
 test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证补丁", async () => {
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ safe: true, ssh: true }));
   try {
     await openSsh(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(960, 600));
@@ -333,7 +333,7 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
 });
 
 test("SSH 粘贴密钥、本机身份文件与 Agent 独立于保险箱状态", async () => {
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ safe: true, ssh: true }));
   try {
     await openSsh(page);
     const passphrase = randomUUID();
@@ -387,7 +387,7 @@ test("SSH 粘贴密钥、本机身份文件与 Agent 独立于保险箱状态", 
 });
 
 test("SSH 删除前列出引用并进入编辑，解绑后可取消或确认删除", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await openSsh(page);
     await openNew(page, "跳板甲", "jump.invalid", "agent");

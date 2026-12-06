@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -26,6 +27,7 @@ async function caller(page: Page): Promise<Call> {
 
 test("写作与恢复：批注、版本、恢复，重开后一致", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-wf-"));
+  seedPluginPreferences(vault, { inbox: true, versioning: true });
   const launch = () => electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
   let app: ElectronApplication = await launch();
   try {

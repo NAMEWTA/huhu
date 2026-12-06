@@ -1,3 +1,5 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { _electron as electron, chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -9,7 +11,7 @@ import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/
 import { mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
 import { loopbackOAuth } from "../../../packages/kernel/test/fixtures/mcp-oauth.js";
-import { openApp, root, rmTree, USER_DATA_ARG } from "../helpers/launch.js";
+import { openApp, root, rmTree, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
@@ -68,7 +70,7 @@ function launch(vault: string) {
 }
 
 test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓存工具名", async () => {
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ ssh: true, mcp: true }));
   let browser: Browser | undefined;
   try {
     await gateway(page);
@@ -99,11 +101,10 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     expect(cached).toBeDefined();
     expect((await rpc("tools/call", { name: cached.name, arguments: {} })).result.structuredContent.data).toEqual(expect.any(Array));
 
-    await call(page, "web.share.start", { mode: "local", port: 0 });
-    const { links } = await call<{ links: string[] }>(page, "web.invitations.create", {});
+    const access = await createWebAccess(page, await startLocalHost(page), "MCP 功能");
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 800, height: 600 } });
-    await web.goto(links[0]!);
+    await connectWebWorkbench(web, access.link);
     await openModuleFromDrawer(web, "能力网关");
     await web.getByRole("textbox", { name: "筛选能力" }).fill("notes.list");
     const webPolicy = web.getByRole("region", { name: "工具开放策略" });
@@ -151,7 +152,7 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
 
 test("U08 统一目录多选来源与状态，开关失败回滚，混合批量与 CLI 和 MCP 结果一致", async () => {
   test.setTimeout(65_000);
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ mcp: true }));
   const upstreams: Awaited<ReturnType<typeof localUpstream>>[] = [];
   const releaseFailure = Promise.withResolvers<void>();
   try {
@@ -282,10 +283,10 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
 
 test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async () => {
   const scope = { scopeId: newId("scope"), projectId: "u08" };
-  const { page, close } = await openApp({}, (vault) => {
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true, mcp: true }, (vault) => {
     mkdirSync(path.join(vault, "Docs"));
     writeFileSync(path.join(vault, "Docs", "Fixture.md"), "U08 knowledge scope fixture\n");
-  });
+  }));
   try {
     await gateway(page);
     const knowledge = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});
@@ -327,6 +328,7 @@ test("P1 Gateway 添加本地 stdio、检查并开放 echo，重开 Vault 后公
   let app: Awaited<ReturnType<typeof launch>> | undefined;
   try {
     mkdirSync(vault);
+    seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     let page = await app.firstWindow();
     await gateway(page);
@@ -367,7 +369,7 @@ test("P1 Gateway 添加本地 stdio、检查并开放 echo，重开 Vault 后公
 
 test("关闭发布后短检结束即回收，停插件和切库无旧连接", async () => {
   test.setTimeout(90_000);
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ mcp: true }));
   const sandbox = mkdtempSync(path.join(tmpdir(), "huhu-mcp-lifetimes-"));
   try {
     const definition = path.join(sandbox, "stdio.json");
@@ -476,7 +478,7 @@ test("关闭发布后短检结束即回收，停插件和切库无旧连接", as
 });
 
 test("L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权与停用", async () => {
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ ledger: true, mcp: true }));
   let upstream: Awaited<ReturnType<typeof localUpstream>> | undefined;
   try {
     await gateway(page);
@@ -555,6 +557,7 @@ test("P2 导入三个本地来源、聚合同名工具、刷新分页目录并�
     writeFileSync(definition, JSON.stringify({ names, pageSize: 1 }));
     http = await localUpstream("streamable-http");
     sse = await localUpstream("sse");
+    seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     const page = await app.firstWindow();
     await gateway(page);
@@ -634,6 +637,7 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
   try {
     mkdirSync(vault);
     writeFileSync(definition, JSON.stringify({ catalog: true, label: "Shared resource" }));
+    seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     const page = await app.firstWindow();
     await gateway(page);
@@ -728,7 +732,7 @@ test("P7 来源详情显示上游所需的未支持客户端能力", async () =>
 test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊断，键盘可取消并恢复焦点", async () => {
   test.setTimeout(60_000);
   const secret = "Bearer delete-preview-fixture";
-  const { app, page: desktop, close } = await openApp({ HUHU_MCP_DELETE_TEST_AUTH: secret });
+  const { app, page: desktop, close } = await openApp({ HUHU_MCP_DELETE_TEST_AUTH: secret }, withPluginChoices({ mcp: true }));
   let browser: Browser | undefined;
   const upstreams: Awaited<ReturnType<typeof localUpstream>>[] = [];
   let appearance: string | null | undefined;
@@ -771,13 +775,10 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
       expect((await rpc("tools/call", tool(source.namespace))).result.structuredContent.value).toBe(source.namespace);
     }
 
-    await call(desktop, "web.share.start", { mode: "local", port: 0 });
-    const {
-      links: [invite],
-    } = await call<{ links: string[] }>(desktop, "web.invitations.create", {});
+    const access = await createWebAccess(desktop, await startLocalHost(desktop), "MCP 删除预览");
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 430, height: 680 } });
-    await web.goto(invite!);
+    await connectWebWorkbench(web, access.link);
     await openModuleFromDrawer(web, "能力网关");
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0]!;
@@ -875,22 +876,14 @@ test("P4 独立 Web 工作台通过正式来源页面预览、导入并读取脱
   let browser: Browser | undefined;
   try {
     mkdirSync(vault);
+    seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     const desktop = await app.firstWindow();
     await gateway(desktop);
-    await desktop.getByRole("tab", { name: "服务端" }).click();
-    const share = desktop.getByTestId("web-share-panel");
-    await share.getByRole("combobox", { name: "分享范围" }).selectOption("local");
-    await share.getByRole("button", { name: "启动分享" }).click();
-    await share.getByRole("button", { name: "创建邀请" }).click();
-    await desktop.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
-    const invitation = desktop.getByRole("dialog", { name: "Web 邀请链接" });
-    const link = await invitation.getByRole("textbox", { name: /^邀请链接 127.0.0.1:/ }).inputValue();
-    await invitation.getByRole("button", { name: "完成" }).click();
-
+    const access = await createWebAccess(desktop, await startLocalHost(desktop), "MCP 脱敏配置");
     browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
-    await page.goto(link);
+    await connectWebWorkbench(page, access.link);
     await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
     const panel = page.getByTestId("gateway-mcp-sources");
     await panel.getByRole("button", { name: "导入 JSON" }).click();

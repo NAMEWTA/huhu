@@ -1,3 +1,4 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,13 +14,10 @@ async function withWorkbench(run: (desktop: Page, web: Page, vault: string) => P
   try {
     await engineReady(desktop.page);
     await prepare?.(desktop.app);
-    const { addresses } = await call<{ addresses: { url: string }[] }>(desktop.page, "web.share.start", { mode: "local", port: 0 });
-    const { links } = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
-    const invitation = new URL(links[0]!);
-    expect(invitation.origin).toBe(new URL(addresses[0]!.url).origin);
+    const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "Vault 提交");
     browser = await chromium.launch({ headless: true });
     const web = await browser.newPage();
-    await web.goto(invitation.href);
+    await connectWebWorkbench(web, access.link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
     await run(desktop.page, web, desktop.vault);
   } finally {

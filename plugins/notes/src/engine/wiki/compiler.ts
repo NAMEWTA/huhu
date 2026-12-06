@@ -1,7 +1,8 @@
+import type { KnowledgeRunContext } from "../knowledge/run-context.js";
 import { randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync } from "node:fs";
 import path from "node:path/posix";
-import { HuhuError, KnowledgeClaim, KnowledgeRef, errors, type KnowledgeCapabilityInput, type KnowledgeScope, type KnowledgeSource, type PeriodicRunContext } from "@huhu/contracts";
+import { HuhuError, KnowledgeClaim, KnowledgeRef, errors, type KnowledgeCapabilityInput, type KnowledgeScope, type KnowledgeSource } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { versionOf, type OpStep } from "@huhu/vault";
 import type { WikiActivity } from "../../shared/wiki.js";
@@ -76,12 +77,12 @@ export class WikiCompiler {
     }
   }
 
-  private control(ctx: PeriodicRunContext) {
+  private control(ctx: KnowledgeRunContext) {
     ctx.signal.throwIfAborted();
     if (!ctx.isCurrent()) throw errors.permissionDenied("Wiki 构建已取消");
   }
 
-  async run(input: WikiInput, ctx: PeriodicRunContext): Promise<"skipped" | "failed" | void> {
+  async run(input: WikiInput, ctx: KnowledgeRunContext): Promise<"skipped" | "failed" | void> {
     const scope = input.scope ?? {};
     const collectionId = this.collection(scope, input.collectionId);
     if (this.active.has(collectionId)) return "skipped";
@@ -134,7 +135,7 @@ export class WikiCompiler {
     scope: KnowledgeScope,
     collectionId: string,
     id: string,
-    ctx: PeriodicRunContext,
+    ctx: KnowledgeRunContext,
     report: (stage: NonNullable<WikiActivity>["stage"], model?: KnowledgeModel) => void,
   ): Promise<"skipped" | "failed" | void> {
     const manifest = { expected: 0, processed: 0, failed: 0, skipped: 0 };

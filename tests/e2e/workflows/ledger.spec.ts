@@ -1,3 +1,5 @@
+import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
 import { randomUUID } from "node:crypto";
 import { ledgerBusinessDayRange, type LedgerRecord } from "../../../packages/contracts/src/ledger.js";
@@ -8,7 +10,7 @@ import { _electron as electron, chromium, expect, test, type Browser, type Locat
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { openApp, root, rmTree, USER_DATA_ARG } from "../helpers/launch.js";
+import { openApp, root, rmTree, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function enterLedger(page: Page) {
@@ -52,16 +54,7 @@ function launch(vault: string) {
 
 async function inviteWorkbench(desktop: Page) {
   await engineReady(desktop);
-  await desktop.getByRole("button", { name: "能力网关", exact: true }).first().click();
-  await desktop.getByRole("tab", { name: "服务端" }).click();
-  const share = desktop.getByTestId("web-share-panel");
-  await share.getByRole("combobox", { name: "分享范围" }).selectOption("local");
-  await share.getByRole("button", { name: "启动分享" }).click();
-  await share.getByRole("button", { name: "创建邀请" }).click();
-  await desktop.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
-  const invitation = desktop.getByRole("dialog", { name: "Web 邀请链接" });
-  const link = await invitation.getByRole("textbox", { name: /^邀请链接 127.0.0.1:/ }).inputValue();
-  await invitation.getByRole("button", { name: "完成" }).click();
+  const { link } = await createWebAccess(desktop, await startLocalHost(desktop), "账本浏览器");
   return link;
 }
 
@@ -71,6 +64,7 @@ test("L1 桌面创建两本账，重开 Vault 后保留选择和删除预览", a
   mkdirSync(vault);
   let app: Awaited<ReturnType<typeof launch>> | undefined;
   try {
+    seedPluginPreferences(vault, { ledger: true });
     app = await launch(vault);
     let page = await app.firstWindow();
     await engineReady(page);
@@ -108,6 +102,7 @@ test("L1 独立 Web 工作台建账，桌面打开同一 Vault 的账本", async
   let app: Awaited<ReturnType<typeof launch>> | undefined;
   let browser: Browser | undefined;
   try {
+    seedPluginPreferences(vault, { ledger: true });
     app = await launch(vault);
     const desktop = await app.firstWindow();
     const link = await inviteWorkbench(desktop);
@@ -133,6 +128,7 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
   let app: Awaited<ReturnType<typeof launch>> | undefined;
   let browser: Browser | undefined;
   try {
+    seedPluginPreferences(vault, { ledger: true });
     app = await launch(vault);
     const link = await inviteWorkbench(await app.firstWindow());
     browser = await chromium.launch();
@@ -230,6 +226,7 @@ test("L2 收入、支出与转账得到 95/125，带凭证流水重开后可编�
   mkdirSync(vault);
   let app: Awaited<ReturnType<typeof launch>> | undefined;
   try {
+    seedPluginPreferences(vault, { ledger: true });
     app = await launch(vault);
     let page = await app.firstWindow();
     await engineReady(page);
@@ -312,6 +309,7 @@ test("L4 跨账户平账保持资金余额，撤销后恢复统计并可预览�
   mkdirSync(vault);
   let app: Awaited<ReturnType<typeof launch>> | undefined;
   try {
+    seedPluginPreferences(vault, { ledger: true });
     app = await launch(vault);
     const page = await app.firstWindow();
     await engineReady(page);
@@ -391,7 +389,7 @@ test("L4 跨账户平账保持资金余额，撤销后恢复统计并可预览�
 });
 
 test("L5 同一业务午夜在日历和报表可下钻，离线节假日与卡片可以调整", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
     await engineReady(page);
     const ledger = await enterLedger(page);
@@ -581,7 +579,7 @@ for (const host of ["桌面", "独立 Web"] as const) {
 }
 
 test("L7 账本启用和中心暂停操作同一个固定收支计划，预览未来期次无记账副作用", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
     await engineReady(page);
     const ledger = await enterLedger(page);
@@ -633,6 +631,7 @@ test("L6 预算进度和明细同源，复制冲突在独立 Web 中可核对", 
   let app: Awaited<ReturnType<typeof launch>> | undefined;
   let browser: Browser | undefined;
   try {
+    seedPluginPreferences(vault, { ledger: true });
     app = await launch(vault);
     const desktop = await app.firstWindow();
     await engineReady(desktop);
@@ -696,6 +695,7 @@ test("L8 独立 Web 预览和确认所选贷款期次并打开原流水", async 
   let app: Awaited<ReturnType<typeof launch>> | undefined;
   let browser: Browser | undefined;
   try {
+    seedPluginPreferences(vault, { ledger: true });
     app = await launch(vault);
     const desktop = await app.firstWindow();
     await engineReady(desktop);
@@ -753,7 +753,7 @@ test("L8 独立 Web 预览和确认所选贷款期次并打开原流水", async 
 });
 
 test("AW4 AU16 账本与中心双向改期同一计划且删除后插件重开不复活", async ({ browserName: _browserName }) => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
     await engineReady(page);
     const ledger = await enterLedger(page);
@@ -828,7 +828,7 @@ test("AW4 AU16 账本与中心双向改期同一计划且删除后插件重开�
 });
 
 test("L9 独立 Web 导出账本包并预览恢复到新账本", async () => {
-  const { page: desktop, close } = await openApp();
+  const { page: desktop, close } = await openApp({}, withPluginChoices({ ledger: true }));
   let browser: Browser | undefined;
   try {
     await engineReady(desktop);
@@ -903,7 +903,7 @@ test("L9 独立 Web 导出账本包并预览恢复到新账本", async () => {
 });
 
 test("L10 独立 Web 关联财务笔记并保存期间复盘，桌面可读取所写 Markdown", async () => {
-  const { page: desktop, close } = await openApp();
+  const { page: desktop, close } = await openApp({}, withPluginChoices({ ledger: true }));
   let browser: Browser | undefined;
   try {
     await engineReady(desktop);
@@ -944,7 +944,7 @@ test("L10 独立 Web 关联财务笔记并保存期间复盘，桌面可读取�
 });
 
 test("L11 桌面切换 Vault 后使用各自的账本身份，回到原库仍可读取", async () => {
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ ledger: true }));
   const second = mkdtempSync(path.join(tmpdir(), "huhu-ledger-second-vault-"));
   try {
     await engineReady(page);
@@ -956,6 +956,7 @@ test("L11 桌面切换 Vault 后使用各自的账本身份，回到原库仍可
     expect(await page.evaluate((target) => window.huhuHost.vault.open(target, { kind: "new" }), second)).toMatchObject({ ok: true });
     await page.reload();
     await engineReady(page);
+    await call(page, "plugins.setEnabled", { id: "ledger", enabled: true });
     await enterLedger(page);
     expect(await call<BookList>(page, "ledger.books.list", {})).toMatchObject({ books: [], activeBookId: null });
     await ledger.getByRole("button", { name: "创建第一个账本" }).click();
@@ -980,7 +981,7 @@ test("L11 桌面切换 Vault 后使用各自的账本身份，回到原库仍可
 });
 
 test("L9 桌面全 Vault 包恢复账本并按附件选项清理引用", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   const sandbox = mkdtempSync(path.join(tmpdir(), "huhu-ledger-vault-package-e2e-"));
   let restoredApp: Awaited<ReturnType<typeof launch>> | undefined;
   let originalClosed = false;
@@ -1042,7 +1043,7 @@ test("L9 桌面全 Vault 包恢复账本并按附件选项清理引用", async (
 });
 
 test("L6 预算页依同一筛选分页、批量编辑并显示逐月复制冲突", async ({ browserName: _browserName }) => {
-  const { page: desktop, close } = await openApp();
+  const { page: desktop, close } = await openApp({}, withPluginChoices({ ledger: true }));
   let browser: Browser | undefined;
   try {
     await engineReady(desktop);
@@ -1159,7 +1160,7 @@ test("L6 预算页依同一筛选分页、批量编辑并显示逐月复制冲�
 });
 
 test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账和预览复盘", async ({ browserName: _browserName }) => {
-  const { page: desktop, close } = await openApp();
+  const { page: desktop, close } = await openApp({}, withPluginChoices({ ledger: true }));
   let browser: Browser | undefined;
   try {
     await engineReady(desktop);
@@ -1289,7 +1290,7 @@ test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账�
 });
 
 test("L11 总览三张卡片定位本月预算、固定收支和贷款补记并反映新流水", async ({ browserName: _browserName }) => {
-  const { page: desktop, close } = await openApp();
+  const { page: desktop, close } = await openApp({}, withPluginChoices({ ledger: true }));
   let browser: Browser | undefined;
   try {
     await engineReady(desktop);
@@ -1400,7 +1401,7 @@ test("L11 总览三张卡片定位本月预算、固定收支和贷款补记并�
 });
 
 test("U05 账本九页共用页头，建立空账后按页面显示空态", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800));
@@ -1489,7 +1490,7 @@ test("U05 账本九页共用页头，建立空账后按页面显示空态", asyn
 });
 
 test("U05 记账后总览、流水、日历和报表对应业务日，筛选无结果保留卡片与表头", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => {
@@ -1579,7 +1580,7 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
 });
 
 test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", async () => {
-  const { page: desktop, close } = await openApp();
+  const { page: desktop, close } = await openApp({}, withPluginChoices({ ledger: true }));
   let browser: Browser | undefined;
   try {
     await engineReady(desktop);
@@ -1718,7 +1719,7 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
 });
 
 test("P02 两本账切区跨月与导入来源", async () => {
-  const { page: desktop, close } = await openApp();
+  const { page: desktop, close } = await openApp({}, withPluginChoices({ ledger: true }));
   let browser: Browser | undefined;
   try {
     await engineReady(desktop);

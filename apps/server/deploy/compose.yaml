@@ -1,0 +1,26 @@
+services:
+  huhu:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    platform: linux/amd64
+    user: "${HUHU_UID:-1000}:${HUHU_GID:-1000}"
+    environment:
+      HUHU_MAIL_GOOGLE_WEB_CLIENT_ID:
+      HUHU_MAIL_GOOGLE_WEB_CLIENT_SECRET:
+      HUHU_MAIL_MICROSOFT_WEB_CLIENT_ID:
+      HUHU_MAIL_MICROSOFT_WEB_CLIENT_SECRET:
+    ports:
+      - "${HUHU_BIND_IP:-127.0.0.1}:8080:8080"
+    volumes:
+      - type: bind
+        source: ${HUHU_VAULT:?Set HUHU_VAULT to the existing Vault directory}
+        target: /vault
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${HUHU_STATE_DIR:?Set HUHU_STATE_DIR to the private state directory}
+        target: /var/lib/huhu
+        bind:
+          create_host_path: false
+    stop_grace_period: 30s

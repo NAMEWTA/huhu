@@ -3,7 +3,7 @@ import { defineCapabilityDescriptor as descriptor, durableExternal } from "@huhu
 import { z } from "zod";
 import { ConfigureGitAuth, GitAuthSummary } from "./remote-auth.js";
 import { SyncComparison, SyncConfigPatch, SyncConfigSchema } from "./sync.js";
-import { PlanSummarySchema } from "@huhu/contracts";
+import { PlanDetailSchema } from "@huhu/contracts";
 
 const Entry = z.object({ id: z.string(), at: z.string(), source: z.string(), title: z.string().nullable(), path: z.string(), size: z.number() });
 const Path = z.object({ path: z.string().min(1) });
@@ -126,7 +126,7 @@ export const versioningTools = {
     risk: "normal",
     scope: "read",
     input: z.object({}),
-    output: SyncConfigSchema.extend({ revision: z.string().optional(), periodics: z.object({ pull: PlanSummarySchema.nullable(), sync: PlanSummarySchema.nullable() }).optional() }),
+    output: SyncConfigSchema.extend({ revision: z.string().optional(), periodics: z.object({ pull: PlanDetailSchema.nullable(), sync: PlanDetailSchema.nullable() }).optional() }),
   }),
   syncAuthGet: descriptor({
     name: "sync.auth.get",

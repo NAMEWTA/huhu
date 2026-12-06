@@ -1,6 +1,6 @@
+import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer, type Socket } from "node:net";
-import { assert } from "vitest";
 
 export type SmtpMode = "accept" | "reject-data" | "lose-reply" | "reject-rcpt" | "partial";
 type Data = { sender: string; recipients: string[]; wire: string };

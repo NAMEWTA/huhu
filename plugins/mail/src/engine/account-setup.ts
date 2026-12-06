@@ -252,6 +252,7 @@ export function registerAccountSetup(
           const receipt = result.then(
             ({ accountId }) => {
               setup.saved = true;
+              if (!lifetime.aborted) api.events.publish("entity.changed", { kind: "mail-account", id: accountId, op: setup.repair ? "updated" : "created" });
               return { accountId };
             },
             (error: unknown) => {

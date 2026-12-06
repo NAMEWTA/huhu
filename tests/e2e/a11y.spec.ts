@@ -1,6 +1,6 @@
 import axe from "axe-core";
 import { expect, test, type Page } from "@playwright/test";
-import { openApp } from "./helpers/launch.js";
+import { openApp, withPluginChoices } from "./helpers/launch.js";
 import { treeItem } from "./helpers/tree.js";
 
 /** 主要模块（rail 按钮名称）。每个都跑 axe，serious / critical 不允许出现。 */
@@ -27,7 +27,7 @@ async function violations(page: Page): Promise<string[]> {
 }
 
 test("axe：每个模块主页面没有 serious / critical 违规", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true, inbox: true, ledger: true, mail: true, safe: true, ssh: true, versioning: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const found: Record<string, string[]> = {};
@@ -46,7 +46,7 @@ test("axe：每个模块主页面没有 serious / critical 违规", async () => 
 });
 
 test("axe：顶栏搜索与快速捕获对话框", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.keyboard.press("ControlOrMeta+K");

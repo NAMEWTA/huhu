@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
-import { openApp, root } from "../helpers/launch.js";
+import { openApp, root, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const openTasks = (page: Page) => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
@@ -324,7 +324,7 @@ test("分类轨道与关系图共用依赖", async () => {
 });
 
 test("U04 任务状态写入失败恢复原行，Agent 可手动完成", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     await engineReady(page);
     const task = await call<TaskDto>(page, "tasks.create", { title: "磁盘失败时保持未完成" });

@@ -1,11 +1,10 @@
-import { HuhuError, KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, PERIODIC_PLANS_SERVICE, errors, type PeriodicPlanControl } from "@huhu/contracts";
-import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, type HuhuApi } from "@huhu/kernel";
+import { HuhuError, KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, errors, type KnowledgeCapabilityInput, type Occurrence } from "@huhu/contracts";
+import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { wikiActivity, wikiPages } from "../../shared/wiki.js";
 import type { WikiCompiler } from "./compiler.js";
 import type { WikiReader } from "./read.js";
 import { restoreWiki } from "./restore.js";
 
-export const wikiPlanId = "knowledge-compile";
 const tool = { plugin: "notes", exposable: true, defaultExposed: false, scope: "read", risk: "normal" } as const;
 const compile = descriptor({
   ...tool,
@@ -78,7 +77,7 @@ const activity = descriptor({
 });
 export const wikiDescriptors = [compile, status, pages, lint, diff, history, restore, activity];
 
-export function registerWiki(api: HuhuApi, compiler: WikiCompiler, reader: WikiReader) {
+export function registerWiki(api: HuhuApi, compiler: WikiCompiler, reader: WikiReader, runWiki: (context: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.compile">) => Occurrence | null) {
   api.defineCapability(
     bindCapability(compile, async (ctx, input) => {
       compiler.collection(input.scope ?? {}, input.collectionId);
@@ -86,13 +85,9 @@ export function registerWiki(api: HuhuApi, compiler: WikiCompiler, reader: WikiR
         await compiler.markBlocked(input.scope ?? {}, input.collectionId);
         throw new HuhuError("PROVIDER_UNAUTHENTICATED", "尚未配置知识模型", { details: { reason: "MODEL_UNAVAILABLE" } });
       }
-      const scheduler = api.service<PeriodicPlanControl>(PERIODIC_PLANS_SERVICE);
-      if (!scheduler) throw errors.pluginDisabled("automations");
-      await scheduler.importSource("notes");
-      const plan = scheduler.read(wikiPlanId);
-      if (!plan || plan.intent === "deleted") throw errors.notFound("Wiki 构建计划");
-      const run = await scheduler.runManual(plan, ctx.intentKey ?? ctx.idempotencyKey ?? ctx.requestId, JSON.parse(JSON.stringify(input)), ctx.signal);
-      return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "pending" as const, runId: run.occurrenceId.replace(/^periodic-/, "job-"), occurrenceId: run.occurrenceId };
+      const occurrence = runWiki(ctx, input);
+      if (!occurrence) throw errors.notFound("Wiki 构建计划");
+      return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "pending" as const, runId: occurrence.occurrenceId, occurrenceId: occurrence.occurrenceId };
     }),
   );
   api.defineCapability(

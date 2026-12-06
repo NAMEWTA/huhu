@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { _electron as electron, expect, test } from "@playwright/test";
 import { startHcMachineCore } from "../../../plugins/homecli/test/fixtures/hc-machine-core.js";
 import { startHcHistoryCore } from "../../../plugins/homecli/test/fixtures/hc-history-core.js";
 import { startHcTargetWorkspaces } from "../../../plugins/homecli/test/fixtures/hc-target-workspaces.js";
-import { openApp, rmTree } from "../helpers/launch.js";
+import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
 import { desktopCall } from "../ssh/workbench.js";
 import type { Space } from "../../../plugins/homecli/src/shared/space.js";
@@ -19,10 +20,10 @@ const id = () => `hc-terminal-${randomUUID()}`;
 const packaged = Boolean(process.env["HUHU_TASK_JOURNEY_PACKAGE_ARTIFACT"]);
 test.afterAll(disposeCandidate);
 
-async function launch(coreEndpoint: string, previousVault?: string): Promise<Awaited<ReturnType<typeof openApp>>> {
+async function launch(coreEndpoint: string, previousVault?: string, plugins: Readonly<Record<string, boolean>> = {}): Promise<Awaited<ReturnType<typeof openApp>>> {
   const overrides = { HUHU_HOMECLI_CORE_ENDPOINT: coreEndpoint, HUHU_HOMECLI_CORE_SESSION: "e2e-borrowed" };
   if (!packaged) {
-    const opened = await openApp({ ...overrides, ...(previousVault && { HUHU_VAULT: previousVault }) });
+    const opened = await openApp({ ...overrides, ...(previousVault && { HUHU_VAULT: previousVault }) }, previousVault ? undefined : withPluginChoices({ homecli: true, ...plugins }));
     return previousVault
       ? {
           ...opened,
@@ -37,6 +38,7 @@ async function launch(coreEndpoint: string, previousVault?: string): Promise<Awa
   const vault = previousVault ?? mkdtempSync(path.join(tmpdir(), "huhu-e2e-homecli-"));
   let app: Awaited<ReturnType<typeof electron.launch>> | undefined;
   try {
+    if (!previousVault) seedPluginPreferences(vault, { homecli: true, ...plugins });
     app = await electron.launch({
       executablePath: (await candidatePackage()).executablePath,
       args: ["--no-sandbox", `--user-data-dir=${path.join(vault, "desktop")}`],
@@ -69,7 +71,7 @@ test("homecli 停用 SSH 后添加 HC machine 并在断线后重挂原终端", a
   const core = await startHcMachineCore();
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
-    app = await launch(core.endpoint);
+    app = await launch(core.endpoint, undefined, { ssh: true });
     const { page } = app;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false });
@@ -414,7 +416,7 @@ test("P04 接入宿主模式的测试端点，关闭视图和窗口保留共享 
   );
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
-    app = await openApp({ HC_SOCKET: core.endpoint, HC_SESSION: "fake-shared", HUHU_HOMECLI_ISOLATED_CORE: "0" });
+    app = await openApp({ HC_SOCKET: core.endpoint, HC_SESSION: "fake-shared", HUHU_HOMECLI_ISOLATED_CORE: "0" }, withPluginChoices({ homecli: true }));
     const { page } = app;
     await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "ubuntu26", command: "/fixture" }, interactive: false });
     const live = { pid: 7342, created_ms: Date.now(), state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/app" };

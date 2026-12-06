@@ -1,9 +1,10 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "./helpers/public-workbench.js";
 import { chromium, expect, test, type Locator, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { OperationLog, SemanticRepository, VaultFiles } from "../../packages/vault/src/index.js";
-import { openApp } from "./helpers/launch.js";
+import { openApp, withPluginChoices } from "./helpers/launch.js";
 import { sampleMotion, traceMotion } from "./helpers/motion-perf.js";
 import { treeItem } from "./helpers/tree.js";
 import { openModuleFromDrawer } from "./helpers/workbench-navigation.js";
@@ -372,13 +373,12 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
       ["small", 3],
       ["large", 1_000],
     ] as const) {
-      const desktop = await openApp({}, (vault) => prepareMotionVault(vault, recordCount));
+      const desktop = await openApp({}, withPluginChoices({ inbox: true }, (vault) => prepareMotionVault(vault, recordCount)));
       try {
         const { app, page } = desktop;
         await engineReady(page);
         await engineCall(page, "settings.update", { patch: { appearance: { mode: "light", motion: "system" } } });
-        await engineCall(page, "web.share.start", { mode: "local", port: 0 });
-        const { links } = await engineCall<{ links: string[] }>(page, "web.invitations.create", {});
+        const access = await createWebAccess(page, await startLocalHost(page), "动效采样");
         const versions = await app.evaluate(({ BrowserWindow }) => ({
           electron: process.versions.electron,
           chromium: process.versions.chrome,
@@ -395,8 +395,7 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
         const browser = await chromium.launch();
         try {
           const web = await browser.newPage({ viewport: { width: 640, height: 900 } });
-          await web.goto(links[0]!);
-          await engineReady(web);
+          await connectWebWorkbench(web, access.link);
           const webResize = (width: number) => web.setViewportSize({ width, height: 900 });
           await sampleHost(web, motionJourneys(web, "stack", webResize, recordCount), { fixture, recordCount, host: "web", platform: process.platform, electron: null, chromium: browser.version(), zoom: 1, journeys: [] });
         } finally {

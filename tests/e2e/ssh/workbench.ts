@@ -1,3 +1,4 @@
+import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { chromium, expect, type Locator, type Page } from "@playwright/test";
 import type { CapabilityResult } from "@huhu/contracts";
 import { existsSync } from "node:fs";
@@ -7,18 +8,7 @@ const edge = process.platform === "win32" ? path.join(process.env["ProgramFiles(
 export const browserBinary = [chromium.executablePath(), edge].find((file) => file && existsSync(file));
 
 export async function localWebLink(page: Page) {
-  await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
-  await page.getByRole("tab", { name: "服务端" }).click();
-  const share = page.getByTestId("web-share-panel");
-  await share.getByRole("combobox", { name: "分享范围" }).selectOption("local");
-  await share.getByRole("button", { name: "启动分享" }).click();
-  await expect(share.getByText("运行中", { exact: true })).toBeVisible();
-  await share.getByRole("button", { name: "创建邀请" }).click();
-  await page.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
-  const invite = page.getByRole("dialog", { name: "Web 邀请链接" });
-  const link = await invite.getByRole("textbox", { name: /^邀请链接 127.0.0.1:/ }).inputValue();
-  if (new URL(link).hostname !== "127.0.0.1") throw new Error("Web 测试需要回环地址");
-  await invite.getByRole("button", { name: "完成" }).click();
+  const { link } = await createWebAccess(page, await startLocalHost(page), "SSH 浏览器");
   return link;
 }
 

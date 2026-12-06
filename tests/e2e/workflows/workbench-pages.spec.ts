@@ -1,3 +1,4 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { calendarTrigger, dateSegment, expectDate, fillDate } from "../helpers/date-fields.js";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -8,14 +9,14 @@ import { VaultFiles } from "../../../packages/vault/src/index.js";
 import { operationIdFor, OutboxStorage } from "../../../plugins/mail/src/engine/outbox-storage.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { seedAttentionQuestion } from "../../../plugins/tasks/test/attention-fixture.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const navigate = (page: Page, name: string) => page.locator('[data-region="rail"]').getByRole("button", { name, exact: true }).click();
 
 test("F07：丢失转换响应后重开工作台，三类转换只返回原目标", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   type Conversion = { result: { kind: "task" | "note" | "archive"; id: string }; status: string };
   let lostFor: string | undefined;
   let first: Conversion | undefined;
@@ -59,7 +60,7 @@ test("F07：丢失转换响应后重开工作台，三类转换只返回原目�
 });
 
 test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，保存后可重新打开", async () => {
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ homecli: true }));
   const title = "长中文任务标题用于核对窄窗口中名称和正文仍然获得可编辑的空间";
   const text = "第一段需要保留完整中文。第二段用于再次打开时验证。";
   const tags = ["准备阶段", "跨团队复核", "必须保留同一个任务"];
@@ -176,7 +177,7 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
 });
 
 test("UX06：快速捕获的斜线菜单在模态框内，中文正文和来源可保存并核实原转换", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   const title = "快速捕获，保留来源和正文";
   try {
     await engineReady(page);
@@ -242,9 +243,9 @@ test("UX06：快速捕获的斜线菜单在模态框内，中文正文和来源�
 test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原任务和投递", async () => {
   test.setTimeout(60_000);
   const notice = "待处理验收通知";
-  const { page, vault, close } = await openApp({}, (dir) => {
+  const { page, vault, close } = await openApp({}, withPluginChoices({ homecli: true, inbox: true, mail: true }, (dir) => {
     new NotificationStore(path.join(dir, ".huhu", "notifications.ndjson")).create({ title: notice, module: "tasks" });
-  });
+  }));
   let browser: Browser | undefined;
   try {
     await engineReady(page);
@@ -312,11 +313,10 @@ test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原
       if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
       return details;
     };
-    await call(page, "web.share.start", { mode: "local", port: 0 });
-    const { links } = await call<{ links: string[] }>(page, "web.invitations.create", {});
+    const access = await createWebAccess(page, await startLocalHost(page), "跨端工作台");
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 1440, height: 930 } });
-    await web.goto(links[0]!);
+    await connectWebWorkbench(web, access.link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
     const initialOutbox = await call(page, "mail.outbox.list", {});
     for (const host of [page, web]) {
@@ -386,7 +386,7 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
     },
   });
   try {
-    const { page, vault, close } = await openApp();
+    const { page, vault, close } = await openApp({}, withPluginChoices({ mail: true, versioning: true }));
     try {
       await engineReady(page);
       await page.setViewportSize({ width: 480, height: 850 });

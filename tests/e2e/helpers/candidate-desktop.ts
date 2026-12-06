@@ -1,3 +1,4 @@
+import type { PluginStatus } from "../../../packages/contracts/src/plugin-status.js";
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
@@ -315,7 +316,8 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     }
     await engineReady(page);
     engine = await readEngine();
-    if (disabledProviders.length > 0) {
+    const homecliActive = disabledProviders.length > 0 && (await call<PluginStatus[]>(page, "plugins.list", {})).some(({ id, runtimeState }) => id === "homecli" && runtimeState === "active");
+    if (homecliActive) {
       const catalog = await withFixtureDeadline(5_000, () => call<{ id: string; installed: boolean; skipped?: boolean }[]>(page, "homecli.runtime.catalog.detect", {}));
       expect(catalog.map(({ id, installed, skipped }) => ({ id, installed, skipped }))).toEqual(disabledProviders.map((id) => ({ id, installed: false, skipped: true })));
     }

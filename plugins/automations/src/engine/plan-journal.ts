@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync, SQLInputValue, SQLOutputValue } from "node:sqlite";
-import { AutomationObjectRefSchema, EffectSchema, OccurrenceSchema, PlanOwnerSchema, PlanParamsSchema, type AutomationActionReceipt, type Effect, type Occurrence, type Plan, type PlanDefaults, type PlanPrincipal } from "@huhu/contracts";
+import { AutomationExecutionReceiptSchema, AutomationObjectRefSchema, EffectSchema, OccurrenceSchema, PlanOwnerSchema, PlanParamsSchema, type AutomationExecutionReceipt, type Effect, type Occurrence, type Plan, type PlanDefaults, type PlanPrincipal } from "@huhu/contracts";
 import { canonicalJson } from "@huhu/kernel";
 import { z } from "zod";
 import { slotDueAt } from "./clock.js";
 import type { CurrentPlanSources } from "./plan-records.js";
 
-const frozenSchema = z.strictObject({ target: AutomationObjectRefSchema, params: PlanParamsSchema, owner: PlanOwnerSchema, commandRevision: z.string().min(1).nullable() });
+const frozenSchema = z.strictObject({ target: AutomationObjectRefSchema, params: PlanParamsSchema, owner: PlanOwnerSchema, commandRevision: z.string().min(1).nullable(), wake: z.literal(true).optional() });
 type FrozenInput = z.infer<typeof frozenSchema>;
 export type JournalEntry = { occurrence: Occurrence; frozen: FrozenInput };
 type PendingScope = { instance: string; machine: string; actionIds: readonly string[] };
@@ -36,9 +36,11 @@ export function insertOccurrence(
   now: number,
   disposition?: { state: "missed" | "skipped"; reason: string },
   coalesced = false,
+  wake = false,
+  operationRef?: string,
 ): Occurrence | undefined {
   const occurrenceId = randomUUID();
-  const frozen: FrozenInput = { owner: plan.owner, target: plan.target, params: configuration.params, commandRevision };
+  const frozen: FrozenInput = { owner: plan.owner, target: plan.target, params: configuration.params, commandRevision, ...(wake && { wake: true as const }) };
   const manualKey = timing.trigger === "manual" ? automationDigest([principal, timing.intentId]) : null;
   const occurrence: Occurrence = {
     occurrenceId,
@@ -53,7 +55,7 @@ export function insertOccurrence(
     phase: "claimed",
     state: disposition?.state ?? "waiting",
     reason: disposition?.reason ?? null,
-    operationRef: manualKey ? `manual-${manualKey}` : `occ-${occurrenceId}`,
+    operationRef: operationRef ?? (manualKey ? `manual-${manualKey}` : `occ-${occurrenceId}`),
   };
   const at = new Date(timing.trigger === "scheduled" ? slotDueAt(timing.scheduledFor) : now).toISOString();
   const added = db
@@ -118,16 +120,15 @@ export function updateOccurrence(db: DatabaseSync, before: Occurrence, next: Occ
     .run(next.phase, next.state, retryAt, JSON.stringify(OccurrenceSchema.parse(next)), before.occurrenceId, before.phase, before.state).changes;
 }
 
-const receiptSchema = EffectSchema.omit({ effectId: true, occurrenceId: true });
-export const actionReceiptSchema = receiptSchema.extend({ outcome: z.literal("no-change").optional() });
+export const actionReceiptSchema = AutomationExecutionReceiptSchema;
 
-export function acknowledgeOccurrence(db: DatabaseSync, before: Occurrence, receipt: AutomationActionReceipt & { outcome?: "no-change" | undefined }, retryAt: number): boolean {
+export function acknowledgeOccurrence(db: DatabaseSync, before: Occurrence, receipt: AutomationExecutionReceipt, retryAt: number): boolean {
   const prior = db.prepare("SELECT operation_ref FROM effects WHERE occurrence_id = ? LIMIT 1").get(before.occurrenceId);
   if (prior && prior["operation_ref"] !== receipt.operationRef) return false;
-  const { outcome, ...value } = receipt;
+  const { outcome, reason, ...value } = receipt;
   const effect: Effect = { ...value, effectId: automationDigest([before.occurrenceId, receipt.operationRef]), occurrenceId: before.occurrenceId };
   const state = receipt.state === "accepted" ? "running" : receipt.state === "partial" ? "completed" : receipt.state;
-  const next: Occurrence = { ...before, phase: "acknowledged", state: outcome === "no-change" && state === "completed" ? "no-change" : state, reason: null };
+  const next: Occurrence = { ...before, phase: "acknowledged", state: outcome === "skipped" ? "skipped" : outcome === "no-change" && state === "completed" ? "no-change" : state, reason: reason ?? null };
   if (!updateOccurrence(db, before, next, retryAt)) return false;
   db.prepare(`
     INSERT INTO effects (effect_id, occurrence_id, operation_ref, payload)

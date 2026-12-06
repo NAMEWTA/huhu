@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 import { treeFolder, treeItem, treeSettled } from "../helpers/tree.js";
 
@@ -133,7 +133,7 @@ for (const autosave of [false, true]) {
 
 test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", async () => {
   const titles = ["工作台", "任务", "知识库", "收件箱", "保险箱", "自动化", "版本历史", "远程连接", "homecli", "健康中心", "能力网关", "设置"];
-  const first = await openApp();
+  const first = await openApp({}, withPluginChoices({ homecli: true, inbox: true, safe: true, ssh: true, versioning: true }));
   try {
     const { app, page } = first;
     await engineReady(page);
@@ -194,7 +194,7 @@ test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", asy
     await first.close();
   }
 
-  const second = await openApp();
+  const second = await openApp({}, withPluginChoices({ homecli: true, inbox: true, safe: true, ssh: true, versioning: true }));
   try {
     await engineReady(second.page);
     const strip = second.page.getByTestId("workbench-tabs");

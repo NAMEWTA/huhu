@@ -9,7 +9,7 @@ import type { RecordingContent, RecordingSummary } from "../../../plugins/ssh/sr
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, fileMore, localWebLink, sshSetting, sshSidebar, sshTool } from "./workbench.js";
 
 /** 本机布局偏好在对话框里编辑；改完关闭才能继续操作其后的分栏。 */
@@ -55,7 +55,7 @@ function saveHost(page: Page, name: string, port: number, password: string) {
 
 test("H5.1 SSH Linux 真实分页器显示宽字符并还原原终端画面", async () => {
   test.skip(process.platform !== "linux" || !existsSync("/usr/bin/script") || !existsSync("/usr/bin/less"), "需要 Linux 的 script 与 less");
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const password = randomUUID();
   const { page, vault } = fixture;
   writeFileSync(path.join(vault, "pager-fixture.txt"), "远端全屏宽字符\n" + "测试分页器内容\n".repeat(100));
@@ -129,7 +129,7 @@ test("H4.3 原生窗口接管同一 SSH 终端并回放，启动失败保留原�
     },
   });
   try {
-    const fixture = await openApp();
+    const fixture = await openApp({}, withPluginChoices({ ssh: true }));
     const { app, page } = fixture;
     try {
       await openSsh(page);
@@ -185,7 +185,7 @@ test("H4.3 原生窗口接管同一 SSH 终端并回放，启动失败保留原�
 test("SSH 密钥库生成公开摘要，草稿测试可达后由字段修改清除", async () => {
   const password = randomUUID();
   const server = await startFakeSsh({ password });
-  const app = await openApp();
+  const app = await openApp({}, withPluginChoices({ ssh: true }));
   const { page } = app;
   try {
     await openSsh(page);
@@ -225,7 +225,7 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
   const left = await startFakeSsh({ password, onShellInput: (text) => keys[0]!.push(text) });
   const right = await startFakeSsh({ password, onShellInput: (text) => keys[1]!.push(text) });
   try {
-    const fixture = await openApp();
+    const fixture = await openApp({}, withPluginChoices({ ssh: true }));
     const { app, page } = fixture;
     try {
       await openSsh(page);
@@ -312,7 +312,7 @@ test("交换、最大化和关闭 SSH 分栏时，其他分栏保留原会话", 
   const rightInput: string[] = [];
   const left = await startFakeSsh({ password, onShellInput: (chunk) => leftInput.push(chunk) });
   const right = await startFakeSsh({ password, onShellInput: (chunk) => rightInput.push(chunk) });
-  const app = await openApp();
+  const app = await openApp({}, withPluginChoices({ ssh: true }));
   const { page } = app;
   try {
     await openSsh(page);
@@ -380,7 +380,7 @@ test("H5.3 回放已停止的录制，可暂停并按时间定位，切换 Shell
   const rightInput: string[] = [];
   const left = await startFakeSsh({ password, onShellInput: (text) => leftInput.push(text) });
   const right = await startFakeSsh({ password, onShellInput: (text) => rightInput.push(text) });
-  const app = await openApp();
+  const app = await openApp({}, withPluginChoices({ ssh: true }));
   const { page } = app;
   let clockInstalled = false;
   try {
@@ -505,7 +505,7 @@ test("H3.2 路由页批量关联、覆盖与启停，旧 Shell 保留原连接�
   const password = randomUUID();
   const jump = await startFakeSsh({ password });
   const target = await startFakeSsh({ password });
-  const app = await openApp();
+  const app = await openApp({}, withPluginChoices({ safe: true, ssh: true }));
   const { page } = app;
   try {
     await openSsh(page);
@@ -625,7 +625,7 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
   const inputs: string[] = [];
   const target = await startFakeSsh({ password, onShellInput: (chunk) => inputs.push(chunk) });
   const other = await startFakeSsh({ password, onShellInput: (chunk) => inputs.push(chunk) });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const { page } = fixture;
   const attachments = new Map<string, number>();
   page.on("websocket", (socket) => {
@@ -817,7 +817,7 @@ test("A06 独立 Web 通过键盘切换 SSH 标签，保留桌面原分栏会话
   const password = randomUUID();
   const first = await startFakeSsh({ password });
   const second = await startFakeSsh({ password });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   let browser: Browser | undefined;
   try {
     const { page } = fixture;
@@ -882,7 +882,7 @@ test("A06 中文输入法组合期间不向远端发送拼音，确认后只发�
       keys += text;
     },
   });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page } = fixture;
     await openSsh(page);

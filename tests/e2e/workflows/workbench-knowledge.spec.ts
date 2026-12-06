@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -224,7 +224,7 @@ test("UX04：常驻月历按时区与语言显示，键盘选日且空日仅创�
 });
 
 test("MO02：窄屏转为笔记后详情可干净退出，焦点落到同组相邻行，处理结果出现在「已整理」", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await engineReady(page);
     for (const title of ["流程甲", "流程乙", "流程丙"]) await call(page, "inbox.capture", { title, body: `${title}的正文` });

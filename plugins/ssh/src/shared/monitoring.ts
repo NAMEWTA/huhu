@@ -1,4 +1,4 @@
-import { PlanSummarySchema } from "@huhu/contracts";
+import { AutomationPlanSummarySchema } from "@huhu/contracts";
 import { z } from "zod";
 import { HostKeyPrompt } from "./trust.js";
 
@@ -25,7 +25,7 @@ const panel = {
 const planRevision = { expectedPlanRevision: z.string().nullable().optional() };
 export const SaveMonitorPanel = z.strictObject({ ...panel, previous: MonitorPanelRevision.optional(), ...planRevision });
 export type SaveMonitorPanel = z.infer<typeof SaveMonitorPanel>;
-export const MonitorPanel = z.strictObject({ ...panel, id: z.uuid(), revision: z.uuid(), plan: PlanSummarySchema.optional() });
+export const MonitorPanel = z.strictObject({ ...panel, id: z.uuid(), revision: z.uuid(), plan: AutomationPlanSummarySchema.optional() });
 export type MonitorPanel = z.infer<typeof MonitorPanel>;
 
 export const MonitorSessionOpen = z.strictObject({ hostId: z.string().min(1), shellId: z.string().min(1), interval: SessionInterval, sudo: z.boolean().optional() });
@@ -78,7 +78,7 @@ export const MonitorHost = z.object({
 export type MonitorHost = z.infer<typeof MonitorHost>;
 export const MonitorSession = MonitorSessionId.extend({ interval: SessionInterval, host: MonitorHost, source: z.literal("external").optional() });
 export type MonitorSession = z.infer<typeof MonitorSession>;
-export const MonitorPanelRun = z.object({ id: z.uuid(), revision: z.uuid(), state: z.enum(["running", "paused", "stopped"]), hosts: z.array(MonitorHost), plan: PlanSummarySchema.optional() });
+export const MonitorPanelRun = z.object({ id: z.uuid(), revision: z.uuid(), state: z.enum(["running", "paused", "stopped"]), hosts: z.array(MonitorHost), plan: AutomationPlanSummarySchema.optional() });
 export type MonitorPanelRun = z.infer<typeof MonitorPanelRun>;
 
 export const MonitorTool = z.enum(["processes", "containers", "images"]);

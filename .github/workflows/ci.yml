@@ -96,6 +96,9 @@ jobs:
             echo "HUHU_MCP_KEYRING_ACCEPTANCE=1"
           } >> "$GITHUB_ENV"
       - if: runner.os == 'Linux'
+        name: 准备独立 Linux amd64 服务包供发行物旅程使用
+        run: pnpm --filter @huhu/server run package:linux
+      - if: runner.os == 'Linux'
         # 凭据走 Secret Service：在独立 D-Bus 会话里解锁一个临时 login 钥匙串，随会话退出。
         run: dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --reporter=list,json,github'
         env:

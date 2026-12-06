@@ -3,7 +3,7 @@ import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Locator } from "@playwright/test";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall } from "../ssh/workbench.js";
 
 const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
@@ -41,10 +41,10 @@ const node = (surface: Locator, pathname: string) => surface.locator(`[role="tre
 
 test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后提交原选路径", async () => {
   let source!: ReturnType<typeof topology>;
-  const { page, vault, close } = await openApp({}, (root) => {
+  const { page, vault, close } = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
     source = topology(root, "工作区");
     writeFileSync(path.join(root, "pending.md"), "未提交内容\n");
-  });
+  }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
@@ -101,7 +101,7 @@ test("hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式
   let source!: ReturnType<typeof topology>;
   let incoming = "";
   try {
-    const { page, vault, close } = await openApp({}, (root) => {
+    const { page, vault, close } = await openApp({}, withPluginChoices({ versioning: true }, (root) => {
       source = topology(root, "Vault");
       git(root, "switch", "-qc", "fixture-incoming", source.side);
       writeFileSync(path.join(root, "incoming.md"), "远端真实版本\n");
@@ -112,7 +112,7 @@ test("hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式
       git(root, "switch", "-q", "main");
       git(root, "branch", "-D", "fixture-incoming");
       writeFileSync(path.join(root, "outgoing.md"), "本地待提交文件\n");
-    });
+    }));
     try {
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
       await desktopCall(page, "sync.update", { remote, branch: "main" });
@@ -169,7 +169,7 @@ test("hc10 Vault 文本冲突显示共同基线与两侧，预览不自动确认
   const file = "agenda.md";
   const content = (line: string) => `# 议程\n\n${line}\n\n结束\n`;
   try {
-    const { page, vault, close } = await openApp({}, (root) => {
+    const { page, vault, close } = await openApp({}, withPluginChoices({ versioning: true }, (root) => {
       init(root);
       writeFileSync(path.join(root, ".gitignore"), ".huhu/\n");
       writeFileSync(path.join(root, file), content("共同议程"));
@@ -181,7 +181,7 @@ test("hc10 Vault 文本冲突显示共同基线与两侧，预览不自动确认
       git(root, "push", "-q", remote, "HEAD:main");
       git(root, "switch", "-q", "main");
       writeFileSync(path.join(root, file), content("本地议程"));
-    });
+    }));
     try {
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
       await desktopCall(page, "sync.update", { remote, branch: "main" });

@@ -1,3 +1,4 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { chromium, expect, test, type Browser } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -23,13 +24,10 @@ for (const surface of ["Linux 桌面", "独立 Web"]) {
       await call(desktop.page, "settings.update", { patch: { editor: { autosave: true } } });
       let page = desktop.page;
       if (surface === "独立 Web") {
-        const { addresses } = await call<{ addresses: { url: string }[] }>(desktop.page, "web.share.start", { mode: "local", port: 0 });
-        const { links } = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
-        const url = new URL(links[0]!);
-        expect(url.origin).toBe(new URL(addresses[0]!.url).origin);
+        const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "JSON 格式化");
         browser = await chromium.launch({ headless: true });
         page = await browser.newPage();
-        await page.goto(url.href);
+        await connectWebWorkbench(page, access.link);
         await expect(page.getByTestId("home-dashboard")).toBeVisible();
       }
 

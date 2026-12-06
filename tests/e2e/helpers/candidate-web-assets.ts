@@ -82,7 +82,7 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
       const response = await fetch(`http://127.0.0.1:${ready.port}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${ready.rendererToken}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability: "web.share.start", input: { mode: "local", port: 0 }, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+        body: JSON.stringify({ capability: "host.configure", input: { enabled: true, bind: "127.0.0.1", port: 0 }, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
         signal: AbortSignal.timeout(10_000),
       });
       const result = (await response.json()) as CapabilityResult<{ state: string; reason?: string; addresses?: { url: string }[] }>;

@@ -1,0 +1,17 @@
+[Unit]
+Description=HUHU Workbench
+
+[Service]
+Type=simple
+Environment=HUHU_STATE_DIR=%h/.local/state/huhu
+EnvironmentFile=-%h/.config/huhu/server.env
+WorkingDirectory=%h
+ExecStart=%h/.local/opt/huhu/bin/huhu serve --vault %h/HuhuVault
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=default.target

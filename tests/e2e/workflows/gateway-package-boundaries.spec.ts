@@ -1,3 +1,4 @@
+import { startLocalHost } from "../helpers/public-workbench.js";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -38,16 +39,8 @@ test("G8.2 同包批量授权拒绝陈旧策略，Web 缺资源和缺入口返�
     await expect(page.getByRole("status").filter({ hasText: "已保存 2 项工具选择" })).toBeVisible();
     expect(policy()).toMatchObject({ revision: before + 2, choices: { "vault.info": true, "notes.read": true, "notes.list": true } });
 
-    await page.getByRole("tab", { name: "服务端" }).click();
-    const share = page.getByTestId("web-share-panel");
-    await share.getByRole("combobox", { name: "分享范围" }).selectOption("local");
-    await share.getByRole("button", { name: "启动分享" }).click();
-    await share.getByRole("button", { name: "创建邀请" }).click();
-    await page.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
-    const invitation = page.getByRole("dialog", { name: "Web 邀请链接" });
-    const link = await invitation.getByRole("textbox", { name: /^邀请链接 127.0.0.1:/ }).inputValue();
-    await invitation.getByRole("button", { name: "完成" }).click();
-    const origin = new URL(link).origin;
+    const host = await startLocalHost(page);
+    const origin = new URL(host.addresses[0]!.url).origin;
     expect((await fetch(`${origin}/notes/fixture.md`)).status).toBe(200);
     for (const suffix of ["js", "css"]) {
       const response = await fetch(`${origin}/assets/absent-candidate-fixture.${suffix}`);

@@ -1,3 +1,4 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { calendarTrigger, dateSegment, fillDate } from "../helpers/date-fields.js";
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
@@ -7,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { TaskDto } from "../../../packages/contracts/src/index.js";
 import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatch-store.js";
-import { openApp, rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
+import { openApp, rmTree, root, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { candidateHostHc } from "../helpers/candidate-package.js";
 import { openAgentHistory } from "../helpers/homecli-tools.js";
 import type { PendingCapture } from "../helpers/inbox-task.js";
@@ -232,7 +233,7 @@ test("W05-W06 最近笔记定位文件，失效与撤权在单卡内恢复", asy
 });
 
 test("W05-W06 待处理捕获可定位，插件重新启用后恢复旧实例", async () => {
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -292,7 +293,7 @@ test("W05-W06 待处理捕获可定位，插件重新启用后恢复旧实例", 
 });
 
 test("W05-W06 Agent 入口随插件启停，最近活动在看板内筛选", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -373,7 +374,7 @@ test("ACC-AG-11 本机没有任何受支持 CLI：新建会话默认选中 Shell
     HUHU_HOMECLI_HC_BIN: core,
     PATH: path.join(home.path, "bin"),
     ...(process.platform !== "win32" && { HOME: home.path, USERPROFILE: home.path }),
-  });
+  }, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
@@ -546,7 +547,7 @@ test("ACC-AG-05 切换 Space：右侧历史只显示当前 Space 目录的会话
     mkdirSync(d, { recursive: true });
     writeFileSync(path.join(d, `${id}.jsonl`), row(realpathSync(dir), text, id));
   }
-  const { page, close } = await openApp({ CLAUDE_CONFIG_DIR: claude });
+  const { page, close } = await openApp({ CLAUDE_CONFIG_DIR: claude }, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
@@ -694,7 +695,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     writeFileSync(path.join(proj, `${id}.jsonl`), row(text, id));
     utimesSync(path.join(proj, `${id}.jsonl`), at, at);
   }
-  const { page, vault, close } = await openApp({ CLAUDE_CONFIG_DIR: claude });
+  const { page, vault, close } = await openApp({ CLAUDE_CONFIG_DIR: claude }, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
@@ -753,7 +754,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
 });
 
 test("ACC-SH-04 远程连接：编辑主机、从已有主机里按顺序选跳板；跳板链不能形成循环", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -1253,7 +1254,7 @@ test("首页看板：其他会话先保存后，保留草稿并显式采用新�
 });
 
 test("版本历史：对比基准“与当前内容 / 与前一版”切换，标签与 +n −m 随之变化", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ versioning: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -1315,7 +1316,7 @@ test("笔记拖放移动：把笔记拖到文件夹，文件移到该目录；�
 });
 
 test("UX13 能力网关 MCP：保存本机端点、复制 HTTP 客户端配置、管理所属插件", async ({ browserName: _browserName }, info) => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ mcp: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
@@ -1422,7 +1423,7 @@ test("能力网关：逐项即时保存，批量预览遇版本冲突可刷新�
 });
 
 test("任务详情：提前派遣预检拒绝不可用目标，不生成派遣记录或会话", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -1602,7 +1603,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       expect(responses.requests).toHaveLength(1);
       expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
     },
-    { requireProvider: true },
+    { requireProvider: true, plugins: { inbox: true } },
   );
 });
 
@@ -1706,7 +1707,7 @@ test("切换笔记再切回：撤销历史保留（编辑器按笔记路径重�
 
 test("终端规则在桌面配置和清除受保护环境，Safe 停用后仍可运行", async () => {
   test.skip(process.platform !== "win32" || process.arch !== "x64", "使用 Windows Credential Manager 和 PowerShell 夹具");
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
   const prefix = "automations.terminal.environment";
   const variable = "HUHU_RULE_SECRET_STAGED_FIXTURE";
   let clearSynthetic: (() => Promise<void>) | undefined;
@@ -1787,7 +1788,7 @@ test("homecli 新建会话：选择智能体及模型、附加提示词后启动
   const log = path.join(bin, "argv.log");
   writeFileSync(path.join(bin, "claude"), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "2.1.0 (Claude Code)"; exit 0; fi\necho "$@" > "${log}"\nsleep 30\n`);
   fs.chmodSync(path.join(bin, "claude"), 0o755);
-  const { page, close } = await openApp({ PATH: `${bin}:${process.env["PATH"] ?? ""}` });
+  const { page, close } = await openApp({ PATH: `${bin}:${process.env["PATH"] ?? ""}` }, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
@@ -1818,13 +1819,11 @@ test("homecli 智能体设置页：列出检测状态，设置默认模型并持
   const writeVersion = (version: string) =>
     writeFileSync(claude, `#!/bin/sh\ncase "$1" in\n  --version) echo "${version}" >> "$HUHU_E2E_AGENT_PROBE_LOG"; echo "${version} (Claude Code)" ;;\n  --help) echo '  --resume [id]' ;;\n  *) exit 1 ;;\nesac\n`, { mode: 0o755 });
   writeVersion("2.1.0");
-  const { page, vault, close } = await openApp({ PATH: `${bin}:${process.env["PATH"] ?? ""}`, HUHU_E2E_AGENT_PROBE_LOG: probeLog }, (vault) => {
+  const { page, vault, close } = await openApp({ PATH: `${bin}:${process.env["PATH"] ?? ""}`, HUHU_E2E_AGENT_PROBE_LOG: probeLog }, withPluginChoices({ homecli: true, automations: false }, (vault) => {
     const directory = path.join(vault, ".huhu/homecli");
     mkdirSync(directory, { recursive: true });
     writeFileSync(path.join(directory, "agents.json"), JSON.stringify({ schema: 1, revision: 0, defaultAgent: null, agents: { codex: { enabled: false }, pi: { enabled: false } } }));
-    // Automations probes versions on startup. Isolate the settings page's cold catalogue.
-    writeFileSync(path.join(vault, ".huhu/plugins.json"), JSON.stringify({ builtin: { automations: { enabled: false } } }));
-  });
+  }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
@@ -1938,7 +1937,7 @@ test("F28：关联任务的周期提醒在任务来源和中心使用同一计�
 });
 
 test("MailPlan：邮件设置和自动化中心管理同一周期同步计划", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -1974,15 +1973,14 @@ test("F32：桌面和两个获邀 Web 页面切离专注卡片后由 Engine 到�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    expect(await call("web.share.start", { mode: "local", port: 0 })).toMatchObject({ ok: true, data: { state: "running" } });
+    const listener = await startLocalHost(page);
     browser = await chromium.launch();
     const clients = [page];
     for (let i = 0; i < 2; i++) {
-      const invite = await call("web.invitations.create");
-      expect(invite.ok).toBe(true);
+      const access = await createWebAccess(page, listener, `专注计时 ${i + 1}`);
       const context = await browser.newContext();
       const web = await context.newPage();
-      await web.goto(invite.data.links[0]);
+      await connectWebWorkbench(web, access.link);
       await expect(web.getByTestId("home-dashboard")).toBeVisible();
       clients.push(web);
     }
@@ -2067,7 +2065,7 @@ test("F31：自动化中心建立、改期、暂停和删除任务观察", async
 });
 
 test("命令面板：搜索结果按来源分组（笔记 / 任务 / 档案 / 收件箱），选中任务结果跳到任务模块", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -2089,7 +2087,7 @@ test("命令面板：搜索结果按来源分组（笔记 / 任务 / 档案 / �
 
 test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带井号的笔记", async ({ browserName: _browserName }, testInfo) => {
   test.setTimeout(65_000);
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   let browser: Browser | undefined;
   const titles = ["定位任务甲", "定位任务乙", "定位收件甲", "定位收件乙"];
   const taskIds = new Map<string, string>();
@@ -2137,12 +2135,11 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
     expect((await call("notes.create", { name: "带井号#笔记" })).ok).toBe(true);
     await verify(page, "desktop");
 
-    expect(await call("web.share.start", { mode: "local", port: 0 })).toMatchObject({ ok: true, data: { state: "running" } });
-    const invite = await call("web.invitations.create");
-    expect(invite.ok).toBe(true);
+    const listener = await startLocalHost(page);
+    const access = await createWebAccess(page, listener, "命令面板跨端");
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 1280, height: 950 } });
-    await web.goto(invite.data.links[0]);
+    await connectWebWorkbench(web, access.link);
     await verify(web, "web");
   } finally {
     await browser?.close();
@@ -2317,7 +2314,7 @@ test("阅读模式：数学公式（KaTeX）与 Mermaid 图表渲染；错误的
 
 test("本机没有 git：Git 页显示“需要安装 Git”和安装说明，而不是错误", async () => {
   test.skip(process.platform === "win32", "Windows 上去掉 PATH 会让 Electron 子进程找不到系统目录");
-  const { page, close } = await openApp({ PATH: "/nonexistent-huhu-bin" });
+  const { page, close } = await openApp({ PATH: "/nonexistent-huhu-bin" }, withPluginChoices({ versioning: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
@@ -2330,7 +2327,7 @@ test("本机没有 git：Git 页显示“需要安装 Git”和安装说明，�
 });
 
 test("远程连接：认证方式可选 密码 / SSH 私钥 / 系统 ssh-agent；选 ssh-agent 不需要保险箱与口令", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true, ssh: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -2373,7 +2370,7 @@ test("远程连接：认证方式可选 密码 / SSH 私钥 / 系统 ssh-agent�
 });
 
 test("知识库：详情“关联”显示关联任务；笔记菜单“保存版本”写入版本历史", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ versioning: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -2398,7 +2395,7 @@ test("知识库：详情“关联”显示关联任务；笔记菜单“保存�
 test("homecli：Space 可以编辑（改名）与删除（只删配置，不动目录文件）", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "huhu-space-"));
   writeFileSync(path.join(dir, "keep.txt"), "x");
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     async function openSpaceMenu(name: string) {
       const space = page.getByRole("button", { name, exact: true });
@@ -2500,7 +2497,7 @@ test("F6 / Shift+F6 在功能栏、模块侧栏、内容之间循环焦点", asy
 });
 
 test("版本历史的当前文件可通过 Combobox 搜索", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ versioning: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -2565,7 +2562,7 @@ test("DataTable：网关“调用记录”显示外部调用；超过 200 行时
 });
 
 test("首页看板通过可信目录添加 Git 和 SSH 卡片，停用后保留 SSH 实例", async () => {
-  const { page, close, vault } = await openApp();
+  const { page, close, vault } = await openApp({}, withPluginChoices({ ssh: true, versioning: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -2739,7 +2736,7 @@ test("AR-16 随包 demo vault：通讯录、双链、被链接和 YAML 标签可
 });
 
 test("GitPlan：完整同步与拉取在中心各有一个可修改的计划", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ versioning: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);

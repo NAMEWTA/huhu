@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
 import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
-import { openApp, stubSystemTrash } from "../helpers/launch.js";
+import { openApp, stubSystemTrash, withPluginChoices } from "../helpers/launch.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -21,7 +21,7 @@ async function expectCentered(dialog: Locator) {
 
 test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与 Inbox 即时入列", async ({ browserName: _browserName }, testInfo) => {
   test.setTimeout(120_000);
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ homecli: true, inbox: true }));
   try {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await engineReady(page);

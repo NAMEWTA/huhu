@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -10,7 +11,7 @@ import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspac
 import { isolatedCore, localCoreRelay } from "../../../scripts/homecli-isolated-core.mjs";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
 import { candidateEnvironment, candidateHostHc, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
-import { openApp, rmTree } from "../helpers/launch.js";
+import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 import { desktopCall } from "../ssh/workbench.js";
 
@@ -88,12 +89,13 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
     if (process.env["HUHU_TASK_JOURNEY_PACKAGE_ARTIFACT"]) {
       const vault = path.join(fixture, "vault");
       mkdirSync(vault);
+      seedPluginPreferences(vault, { homecli: true, ssh: true });
       packaged = await electron.launch({
         executablePath: (await candidatePackage()).executablePath,
         args: ["--no-sandbox", "--user-data-dir=" + path.join(fixture, "desktop")],
         env: { ...candidateEnvironment(), ...overrides, HUHU_VAULT: vault },
       });
-    } else local = await openApp(overrides);
+    } else local = await openApp(overrides, withPluginChoices({ homecli: true, ssh: true }));
     const page = local?.page ?? (await packaged!.firstWindow());
     await engineReady(page);
     if (packaged) await confirmCandidate(packaged, page);

@@ -9,7 +9,7 @@ import type { WorkspaceRun, WorkspaceTemplate } from "../../../plugins/ssh/src/s
 import type { FileDocument, FileSession } from "../../../plugins/ssh/src/shared/files.js";
 import type { TransferBatch, TransferBatchRequest, TransferJob, TransferQueue } from "../../../plugins/ssh/src/shared/transfers.js";
 import type { ArchiveResult, ArchiveSupport } from "../../../plugins/ssh/src/shared/archives.js";
-import { openApp, root, USER_DATA_ARG } from "../helpers/launch.js";
+import { openApp, root, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { shellDirectoryProbe } from "../../../plugins/ssh/src/engine/shell-directory.js";
 import { fileMore, fileRowAction, sshTool, transferAction } from "../ssh/workbench.js";
 
@@ -72,7 +72,7 @@ async function configureLoopback(page: Page, name: string, port: number, passwor
 test("A12 disabling connection sharing isolates same-host workspace shells", async () => {
   const password = randomUUID();
   const server = await startFakeSsh({ password });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page } = fixture;
     await openWorkspace(page);
@@ -125,7 +125,7 @@ test("A06 dragging and keyboard resizing a running workspace retain the original
   const password = randomUUID();
   const first = await startFakeSsh({ password });
   const second = await startFakeSsh({ password });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page } = fixture;
     await openWorkspace(page);
@@ -177,7 +177,7 @@ test("A05 adding a split opens only the new host and keeps the original pane ses
   const password = randomUUID();
   const first = await startFakeSsh({ password });
   const second = await startFakeSsh({ password });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page } = fixture;
     await openWorkspace(page);
@@ -227,7 +227,7 @@ test("A06 live SSH scrollback search and terminal links use the same shell", asy
       channel.write(`${plain}\r\n\u001b]8;;${osc}\u0007OSC eight target\u001b]8;;\u0007\r\n`);
     },
   });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { app, page } = fixture;
     await app.evaluate(({ dialog, shell }) => {
@@ -305,7 +305,7 @@ test("A06 workspace tab actions rename and close neighboring tabs without replac
       }),
     ),
   );
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page } = fixture;
     await openWorkspace(page);
@@ -547,7 +547,7 @@ test("H6.4 Linux Zsh 的目录跟随跳过忙碌和全屏状态", () => verifyDi
 
 test("H4.1 工作区模板保存顺序与自定义布局，跨应用重开并删除", async () => {
   test.setTimeout(90_000);
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page, vault } = fixture;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -667,7 +667,7 @@ test("H4.2 临时运行独立信任和认证，重挂与重连保留分栏归属
   const serverA = await startFakeSsh({ password, onShellInput: (text) => inputs.push(text) });
   const serverB = await startFakeSsh({ password });
   const serverC = await startFakeSsh({ password: randomUUID(), onAuth: (_user, method) => rejectedAuth.push(method) });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page, vault } = fixture;
     const terminalOutput: string[] = [];
@@ -784,7 +784,7 @@ test("H4.2 绑定写入失败零拨号，已删除和身份变更有各自分栏
   const unreachable = await startFakeSsh({ password });
   const unreachablePort = unreachable.port;
   await unreachable.close();
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page, vault } = fixture;
     await openWorkspace(page);
@@ -871,7 +871,7 @@ test("H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独
     },
   });
   const remoteB = await startFakeSsh({ password });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page, vault, app } = fixture;
     remoteA.fs.dirs.add("/home/test/subdir-a");
@@ -1004,7 +1004,7 @@ test("H6.3 远端编辑保持权限和文本格式，版本冲突保留两份内
       if (file.includes(".huhu-upload-")) duringStage?.();
     },
   });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const editPath = "/home/test/edit.txt";
   try {
     const { page } = fixture;
@@ -1107,7 +1107,7 @@ test("H7.1/H7.2 传输中心保留任务和来源，拒绝或确认覆盖后核�
   test.setTimeout(90_000);
   const password = randomUUID();
   const remote = await startFakeSsh({ password });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page, vault } = fixture;
     const bytes = Buffer.from("来自 Windows 的文件\r\n");
@@ -1246,7 +1246,7 @@ test("H7.2 两个回环端点按前缀续传、暂停和继续，前缀失配保
       if (hideReadback && installsWithLostReply && file === uncertainPath) return Promise.reject(new Error("fixture blocks readback"));
     },
   });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page } = fixture;
     const prefix = Buffer.from("一段可校验前缀\r\n");
@@ -1568,7 +1568,7 @@ test("H7.1–2 批量目录逐项确认，拖放保留内容并阻止链接逃�
   const password = randomUUID();
   const first = await startFakeSsh({ password });
   const second = await startFakeSsh({ password });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const finishCalls = observeBatchCalls(fixture.page);
   const pointer: Parameters<typeof dragFileBatch>[2] = {};
   const queue: Partial<Record<"before" | "after", unknown>> = {};
@@ -1742,7 +1742,7 @@ test("H7.3 ZIP 探测报告本机支持状态，支持时验证原设备的归�
   const password = randomUUID();
   const archiveHost = await startFakeSsh({ password });
   const noSftp = await startFakeSsh({ password, noSftp: true });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page, app, vault } = fixture;
     const localRoot = path.join(vault, "native-archive");

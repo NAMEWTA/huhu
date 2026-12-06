@@ -44,7 +44,9 @@ HUHU 是一个本地优先的 Electron 工作台，用本机目录作为 Vault�
    huhu call vault.info --input-json '{}' --json
    ```
 
-4. 要从外部 Agent 接入 MCP，在能力网关启用 MCP，选择要开放的能力，并为客户端创建独立令牌。端点地址、配置示例和外部来源设置见 [MCP 接入指南](docs/mcp.md)。
+4. 要从外部 Agent 接入 MCP，在插件中心启用 MCP，打开能力网关的 MCP 服务并选择开放的能力。在「设置 → Host 与访问」为客户端签发 Tool Key。端点、客户端和外部来源配置见 [MCP 接入指南](docs/mcp.md)。
+
+Linux amd64 服务发行包自带 Node 和 Web 工作台，可通过前台 CLI、systemd 用户服务或 Docker Compose 运行。首次登录、反代、备份及恢复步骤见 [Linux 服务部署](docs/linux-server.md)。
 
 ## 从源码开发
 

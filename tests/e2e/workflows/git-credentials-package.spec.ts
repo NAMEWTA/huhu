@@ -1,3 +1,4 @@
+import { withPluginChoices } from "../helpers/launch.js";
 import { expect, test as base } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -76,7 +77,7 @@ test.afterAll(disposeCandidate);
 test("P10.2 候选安装包：Safe 锁定及停用后 Git 按远端绑定使用认证", async ({ gitFixture }) => {
   test.setTimeout(120_000);
   const { commits } = gitFixture;
-  const desktop = await openCandidateDesktop({ identityAttachment: "git-package-identity", disableProviderDetection: true });
+  const desktop = await openCandidateDesktop({ prepareVault: withPluginChoices({ safe: true, versioning: true }), identityAttachment: "git-package-identity", disableProviderDetection: true });
   gitFixture.desktop = desktop;
   const { page, vault, env } = desktop;
   const engine = await desktop.confirmEngine();
@@ -183,7 +184,7 @@ test("P10.2 候选安装包：Safe 锁定及停用后 Git 按远端绑定使用�
     expect(await api.call("safe.status")).toMatchObject({ initialized: true, locked: true });
     await pullPeerNote("safe-locked");
     expect(await api.call("safe.status")).toMatchObject({ initialized: true, locked: true });
-    expect(await api.call("plugins.setEnabled", { id: "safe", enabled: false }, { write: true })).toMatchObject({ state: "disabled" });
+    expect(await api.call("plugins.setEnabled", { id: "safe", enabled: false }, { write: true })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
     await pullPeerNote("safe-disabled");
     expect(await auth()).toEqual(initial);
   });

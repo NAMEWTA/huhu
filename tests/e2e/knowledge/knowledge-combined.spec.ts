@@ -11,7 +11,7 @@ import { NativeHistorySource, type KnowledgeCapabilityOutput, type NativeHistory
 import { startHcHistoryCore } from "../../../plugins/homecli/test/fixtures/hc-history-core.js";
 import { wikiModel } from "../../../plugins/notes/test/fixtures/wiki-model.js";
 import { readBoundedZip } from "../../../packages/vault/src/package/bounded-zip.js";
-import { openApp, rmTree } from "../helpers/launch.js";
+import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { openNoteProperties, treeFolder, treeItem, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
@@ -47,7 +47,7 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
   const scope = { scopeId: "scope-combined", projectId: "combined" };
   const statement = "铜湾目前开放。";
   try {
-    desktop = await openApp({ HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint, HUHU_HOMECLI_CORE_SESSION: "m11-fixture" }, (vault) => writeFileSync(path.join(vault, "铜湾.md"), statement + "\n"));
+    desktop = await openApp({ HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint, HUHU_HOMECLI_CORE_SESSION: "m11-fixture" }, withPluginChoices({ homecli: true, mcp: true }, (vault) => writeFileSync(path.join(vault, "铜湾.md"), statement + "\n")));
     const { page, vault } = desktop;
     await engineReady(page);
     const configuredSources = [];

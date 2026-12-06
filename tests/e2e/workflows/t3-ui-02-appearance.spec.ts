@@ -1,9 +1,10 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { chromium, expect, test, type Page } from "@playwright/test";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
-import { openApp, rmTree, stopVaultCore } from "../helpers/launch.js";
+import { openApp, rmTree, stopVaultCore, withPluginChoices } from "../helpers/launch.js";
 
 async function openAppearance(page: Page) {
   const settings = page.locator('[data-region="rail"]').getByRole("button", { name: "设置", exact: true });
@@ -139,15 +140,14 @@ test("T3 外观三档密度重开、换 Vault 与失败回退", async () => {
 
 test("T3 四主题设置组 12px 与 32rem 断点", async () => {
   test.setTimeout(90_000);
-  const desktop = await openApp();
+  const desktop = await openApp({}, withPluginChoices({ homecli: true, ssh: true }));
   try {
     await engineReady(desktop.page);
-    await call(desktop.page, "web.share.start", { mode: "local", port: 0 });
-    const { links } = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
+    const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "跨端工作台");
     const browser = await chromium.launch();
     try {
       const web = await browser.newPage({ viewport: { width: 1440, height: 930 } });
-      await web.goto(links[0]!);
+      await connectWebWorkbench(web, access.link);
       await expect(web.getByTestId("home-dashboard")).toBeVisible();
 
       for (const page of [desktop.page, web]) {

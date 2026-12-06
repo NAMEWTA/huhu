@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Context } from "@huhu/cordis";
-import { errors, HuhuError, isWorkbenchCaller, periodicPlanSourceService, type PeriodicPlanSource } from "@huhu/contracts";
+import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
 import { bindCapability, OperationReceipts, type AuthorizedDownload, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { ForwardRuleReceipt, MonitorPanelReceipt, sshCapabilityDescriptors, WorkspaceTemplateReceipt } from "./capabilities.js";
 import type { WorkspaceTemplate } from "../shared/workspace.js";
@@ -35,7 +35,7 @@ import { PublicArchives } from "./public-archives.js";
 import { changesForwardEndpoint, ForwardRules, type ForwardRuleScope } from "./forward-rules.js";
 import { ForwardRuns } from "./forward-runs.js";
 import { MonitorPanels, type MonitorPanelScope } from "./monitor-panels.js";
-import { MonitorPlans, monitorForPlan } from "./monitor-plans.js";
+import { MonitorPlans } from "./monitor-plans.js";
 import { Monitors } from "./monitors.js";
 import { openContainerShell, readContainerLogs, readMonitorTool, terminateMonitorProcess } from "./monitor-tools.js";
 import { SshPreferences } from "./preferences.js";
@@ -59,7 +59,7 @@ import { registerPrivilegedFiles } from "./privileged-file-capabilities.js";
 import { registerSshWorkspacePanes } from "./workspace-pane-capability.js";
 import { registerClientUploads } from "./client-uploads.js";
 import { WorkbenchDownloads } from "./workbench-downloads.js";
-import { ForwardPlans, forwardPlanObject } from "./forward-plans.js";
+import { ForwardPlans } from "./forward-plans.js";
 import * as sftp from "./sftp.js";
 
 export { sshCapabilityDescriptors } from "./capabilities.js";
@@ -205,19 +205,12 @@ export function apply(
   );
   const forwarding = new ForwardRuns(forwardRules, manager, (id) => {
     api.events.publish("entity.changed", { kind: "ssh-forward-run", id, op: "updated" });
-    if (forwarding.list().some(({ ruleId, state }) => ruleId === id && state === "interrupted")) forwardPlans.wake(id);
   });
-  const forwardPlans = new ForwardPlans(api, forwardRules, forwarding);
+  new ForwardPlans(api, forwardRules, forwarding);
   const publicForwarding = new PublicForwarding(api.vault.files, forwardRules, publicProbes, hostIntents, (id) => api.events.publish("entity.changed", { kind: "ssh-forward-run", id, op: "updated" }));
-  const monitorPlans = new MonitorPlans(api);
+  const monitorPlans = new MonitorPlans(api, monitorPanels);
   const monitors = new Monitors(monitorPanels, manager, monitorPlans);
-  const samplerLifetime = new AbortController();
-  api.provide(periodicPlanSourceService("ssh"), {
-    signal: samplerLifetime.signal,
-    availability: (plan) => (plan.source.object.kind === forwardPlanObject ? forwardPlans.availability(plan) : monitors.availability(plan.source.object.id)),
-    run: (plan, context) => (plan.source.object.kind === forwardPlanObject ? forwardPlans.run(plan, context) : monitors.sampleDashboard(plan.source.object.id, context)),
-    suspend: () => monitors.suspendPlans(),
-  } satisfies PeriodicPlanSource);
+  monitorPlans.register(monitors);
   const publicMonitors = new PublicMonitors(monitorPanels, manager, publicProbes, hostIntents, (id) => api.events.publish("entity.changed", { kind: "ssh-external-monitor", id, op: "updated" }));
   registerSshKeys(api, hosts);
   registerOutboundProxies(api, outboundProxies, hosts, deviceProxies);
@@ -243,13 +236,9 @@ export function apply(
     if (event.payload.kind === "ssh-host" || event.payload.kind === "ssh-outbound-proxy") publicProbes.revalidateRoutes();
     if (event.payload.kind === "ssh-forward") publicForwarding.revalidateRules();
     if (event.payload.kind === "ssh-monitor-panel") publicMonitors.revalidatePanels();
-    if (event.payload.kind === "periodic-plan" && event.payload.id) {
-      const id = monitorForPlan(event.payload.id);
-      if (id) monitors.applyPlan(id);
-    }
+    if (event.payload.kind === "automation-plan") monitors.refreshPlans();
   });
   ctx.effect(() => () => {
-    samplerLifetime.abort();
     disposeQuickConnections();
     clientUploads.dispose();
     workbenchDownloads.dispose();

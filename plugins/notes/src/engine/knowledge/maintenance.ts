@@ -1,4 +1,5 @@
-import { HuhuError, KnowledgeCandidateBatch, KnowledgeRef, errors, type KnowledgeCapabilityInput, type PeriodicRunContext, type PeriodicRunOutcome } from "@huhu/contracts";
+import type { KnowledgeRunContext, KnowledgeRunOutcome } from "./run-context.js";
+import { HuhuError, KnowledgeCandidateBatch, KnowledgeRef, errors, type KnowledgeCapabilityInput } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { verifyCandidates } from "./admission.js";
@@ -156,7 +157,7 @@ export class KnowledgeMaintenance {
     return next.batch.length ? 0 : Number.isFinite(next.delay) ? Math.max(1_000, next.delay) : undefined;
   }
 
-  async run(stage: Stage, input: Input, ctx: PeriodicRunContext, requested: KnowledgeModelBudget): Promise<PeriodicRunOutcome | void> {
+  async run(stage: Stage, input: Input, ctx: KnowledgeRunContext, requested: KnowledgeModelBudget): Promise<KnowledgeRunOutcome | void> {
     if (!ctx.isCurrent()) return "skipped";
     const prior = this.work.result(this.catalog.writer.snapshot(), ctx.occurrenceId)?.state;
     if (prior === "committed" || prior === "no-op") return;

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { errors, HuhuError, type PeriodicRunContext, type PeriodicRunOutcome, type PlanSummary } from "@huhu/contracts";
+import { errors, HuhuError, type ScopedAutomationHandlers, type PlanSummary } from "@huhu/contracts";
 import type { Client } from "ssh2";
 import type { z } from "zod";
 import type {
@@ -34,7 +34,6 @@ type Source = {
   platform?: Platform | undefined;
   failure?: SampleError | undefined;
   requestedAt?: number | undefined;
-  timer?: ReturnType<typeof setTimeout> | undefined;
   request?: AbortController | undefined;
 };
 type Binding = {
@@ -126,8 +125,13 @@ export class Monitors {
   }
 
   dashboard(id: string): MonitorPanelRun | null {
+    this.applyPlan(id);
     const entry = this.dashboards.get(id);
     const plan = this.plans?.read(id);
+    if (entry?.state === "running") {
+      if (this.plans) this.plans.wake(id);
+      else for (const { source } of entry.bindings) if (source) this.requestSample(source);
+    }
     return entry ? { id, revision: entry.panel.revision, state: entry.state, hosts: entry.bindings.map((binding) => this.view(binding)), ...(plan && { plan }) } : null;
   }
 
@@ -138,11 +142,16 @@ export class Monitors {
     return { state: "blocked", reason: "connection-unavailable", detail: "请在 SSH 面板启动或恢复连接" };
   }
 
+  refreshPlans(): void {
+    for (const id of this.dashboards.keys()) this.applyPlan(id);
+  }
+
   applyPlan(id: string): void {
+    if (!this.plans) return;
     const run = this.dashboards.get(id);
     if (!run || run.state === "stopped") return;
     const plan = this.plans?.inspect(id);
-    if (!plan || plan.intent === "deleted") {
+    if (!plan) {
       run.state = "stopped";
       for (const binding of run.bindings) this.disconnect(binding, "stopped");
       return;
@@ -167,15 +176,16 @@ export class Monitors {
     }
   }
 
-  async sampleDashboard(id: string, context: PeriodicRunContext): Promise<PeriodicRunOutcome | void> {
+  async sampleDashboard(id: string, context: Parameters<ScopedAutomationHandlers["execute"]>[1]): Promise<"skipped" | void> {
     const run = this.dashboards.get(id);
-    if (run?.state !== "running" || !context.isCurrent()) return "skipped";
+    if (run?.state !== "running") return "skipped";
+    context.assertAdmissible();
     const sources = new Set(run.bindings.flatMap(({ source }) => (source && !source.failure ? [source] : [])));
     const samples = await Promise.allSettled(
       [...sources].map(async (source) => {
         const period = this.period(source);
         if (!period || source.request || (source.requestedAt !== undefined && Date.now() - source.requestedAt + 100 < period * 1_000)) return false;
-        await this.sample(source);
+        await this.sample(source, context.signal);
         if (source.failure) throw source.failure;
         return true;
       }),
@@ -191,7 +201,7 @@ export class Monitors {
       const previous = plan && input.previous ? this.panels.require(input.previous) : null;
       const saved = await this.panels.save(previous ? { ...input, interval: previous.interval } : input, signal, scope && this.inactiveScope(scope));
       this.clearDashboard(saved.id);
-      if (plan && plan.intent !== "deleted") await this.plans?.set(saved, "paused", signal, plan.revision, input.interval);
+      if (!scope && this.plans) await this.plans.set(saved, "paused", signal, plan?.revision, input.interval);
       return !scope && this.plans ? this.plans.project(saved) : saved;
     });
   }
@@ -200,10 +210,10 @@ export class Monitors {
     return this.serial(async () => {
       const plan = !scope && this.plans?.inspect(input.id);
       const panel = plan && this.panels.require(input);
-      if (panel && plan.intent !== "deleted") this.plans?.check(input.id, plan.revision);
+      if (panel) this.plans?.check(input.id, plan.revision);
       const result = await this.panels.delete(input, signal, scope && this.inactiveScope(scope));
       this.clearDashboard(input.id);
-      if (panel && plan && plan.intent !== "deleted") await this.plans?.set(panel, "deleted", signal, plan.revision);
+      if (panel && plan) await this.plans?.set(panel, "deleted", signal, plan.revision);
       return result;
     });
   }
@@ -315,6 +325,7 @@ export class Monitors {
     clearTimeout(pane.expiry);
     pane.expiry = setTimeout(() => this.closePane(pane.id), PANE_LEASE_MS);
     pane.expiry.unref();
+    if (pane.binding.source && pane.binding.enabled) this.requestSample(pane.binding.source);
     return { id: pane.id, interval: pane.interval, host: this.view(pane.binding) };
   }
 
@@ -495,37 +506,35 @@ export class Monitors {
     if (binding.host.latest && binding.host.latest.at < cutoff) delete binding.host.latest;
   }
 
-  private period(source: Source, leaseOnly = false) {
-    const intervals = [...source.users].filter(({ enabled, panelId }) => enabled && (!leaseOnly || !panelId)).map(({ interval }) => interval);
+  private period(source: Source) {
+    const intervals = [...source.users].filter(({ enabled }) => enabled).map(({ interval }) => interval);
     return intervals.length ? Math.min(...intervals) : undefined;
   }
 
   private schedule(source: Source) {
-    clearTimeout(source.timer);
-    source.timer = undefined;
-    if (!this.period(source) || this.disposed) {
-      source.request?.abort();
-      source.previous = undefined;
-      source.requestedAt = undefined;
-      return;
-    }
-    const period = this.period(source, true);
-    if (!period || source.request || source.failure) return;
-    const wait = source.requestedAt === undefined ? 0 : Math.max(0, source.requestedAt + period * 1000 - Date.now());
-    source.timer = setTimeout(() => void this.sample(source), wait);
-    source.timer.unref();
+    if (this.period(source) && !this.disposed) return;
+    source.request?.abort();
+    source.previous = undefined;
+    source.requestedAt = undefined;
   }
 
-  private async sample(source: Source) {
+  private requestSample(source: Source): void {
+    const period = this.period(source);
+    if (!period || source.request || source.failure || this.disposed) return;
+    if (source.requestedAt !== undefined && Date.now() - source.requestedAt + 100 < period * 1_000) return;
+    void this.sample(source);
+  }
+
+  private async sample(source: Source, lifetime?: AbortSignal) {
     if (source.request || !this.period(source)) return;
     const request = new AbortController();
     source.request = request;
     source.requestedAt = Date.now();
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]);
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12_000), ...(lifetime ? [lifetime] : [])]);
     try {
       const platform = source.platform ?? (await detectPlatform(source.client, signal));
       const reading = await readSample(source.client, platform, signal, source.previous, source.elevated);
-      if (request.signal.aborted) return;
+      if (request.signal.aborted || lifetime?.aborted) return;
       source.platform = platform;
       source.previous = reading.counters;
       const point = { at: reading.at, sample: reading.sample };
@@ -535,7 +544,7 @@ export class Monitors {
           this.append(binding, point);
         }
     } catch (error) {
-      if (request.signal.aborted) return;
+      if (request.signal.aborted || lifetime?.aborted) return;
       if (error instanceof HuhuError && error.code === "SSH_DISCONNECTED") {
         for (const binding of source.users) this.disconnect(binding, "disconnected");
       } else {

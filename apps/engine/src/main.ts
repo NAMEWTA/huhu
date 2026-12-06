@@ -5,6 +5,7 @@ import type { PrivateMailAttachmentRequest, SelectDraftAttachmentResult } from "
 import { createMailOAuth } from "@huhu/plugin-mail/engine";
 import { EngineModeSchema, type SystemTrashPort } from "@huhu/vault";
 import { runEngine } from "./run-engine.js";
+import { ServerCredentialProtection } from "./server-credential-protection.js";
 
 const mailGoogleClientSecret = process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"];
 delete process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"];
@@ -107,7 +108,8 @@ async function main(): Promise<void> {
   const idle = Number(idleArg ?? (managed || mode === "resident" ? 0 : 60_000));
   if (!Number.isSafeInteger(idle) || idle < 0 || (idle > 0 && mode === "resident") || (managed && mode === "resident")) throw new Error("Engine 模式与宿主或空闲退出设置冲突");
   const webAssetsDir = process.env["HUHU_WEB_ASSETS_DIR"];
-  const desktopUserData = process.env["HUHU_DESKTOP_USER_DATA"];
+  const serverCredentials = !earlyPort && process.env["HUHU_SERVER_RUNTIME"] === "1" ? ServerCredentialProtection.open(undefined, vaultPath) : undefined;
+  const desktopUserData = serverCredentials ? undefined : process.env["HUHU_DESKTOP_USER_DATA"];
   const controller = new AbortController();
   const parent = (message: unknown) => {
     if ((message as { type?: string } | null)?.type === "shutdown") controller.abort();
@@ -124,6 +126,7 @@ async function main(): Promise<void> {
       readOnly: process.argv.includes("--read-only"),
       ...(webAssetsDir && { webAssetsDir }),
       ...(desktopUserData && { desktopUserData }),
+      ...(serverCredentials && { moduleCredentialRoot: serverCredentials.stateRoot, moduleCredentialProtection: serverCredentials.protection }),
       ...(earlyPort && { ...mailOAuthWithBrowser(earlyPort), moveToSystemTrash: systemTrashWithDesktop(earlyPort) }),
       onReady(engine) {
         earlyPort?.on("message", ({ data, ports }) => {

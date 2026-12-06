@@ -85,6 +85,11 @@ export function* planSlotsAfter(schedule: PlanSchedule, timeZone: string, after:
   }
 }
 
+export function currentIntervalSlot(schedule: Extract<PlanSchedule, { kind: "interval" }>, now: number): PlanSlot {
+  const duration = schedule.every * intervalUnitMs[schedule.unit];
+  return utcSlot(new Date(Math.floor(now / duration) * duration).toISOString());
+}
+
 export function nextPlanSlot(schedule: PlanSchedule, timeZone: string, after: Date | string): PlanSlot | null {
   for (const slot of planSlotsAfter(schedule, timeZone, after)) return slot;
   return null;

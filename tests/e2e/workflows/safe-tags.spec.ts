@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 
 const master = "safe tags test vault";
 const shared = "共有标记5c61";
@@ -50,7 +50,7 @@ async function desktopCall(page: Page) {
 }
 
 test("保险箱标签：复用、随条目保存、改名变色、冲突和解除关联", async () => {
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ safe: true }));
   try {
     await setup(page);
     const manage = page.getByRole("button", { name: "标签管理", exact: true });
@@ -178,7 +178,7 @@ test("保险箱标签：复用、随条目保存、改名变色、冲突和解�
 });
 
 test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁定拦截迟到复制", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ safe: true }));
   const value = "synthetic-third-clipboard-value";
   const sentinel = `huhu-e2e-clipboard-${crypto.randomUUID()}`;
   try {
@@ -303,7 +303,7 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
 });
 
 test("保险箱标签：多标签交集、账号命中、无标签及锁定清除", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
   try {
     await setup(page);
     const call = await desktopCall(page);
@@ -410,7 +410,7 @@ test("保险箱标签：多标签交集、账号命中、无标签及锁定清�
 });
 
 test("保险箱条目行：揭示删除键后先确认，取消保留条目，确认后行高收起，锁定后明文清空", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
   try {
     await setup(page);
     const call = await desktopCall(page);
@@ -451,7 +451,7 @@ test("保险箱条目行：揭示删除键后先确认，取消保留条目，�
 });
 
 test("保险箱离场当帧清除明文，锁库回执前快返也无法复用会话", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
   const lockStarted = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   try {

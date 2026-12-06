@@ -4,7 +4,7 @@ import type { ShortcutLibrary } from "../../../plugins/ssh/src/shared/shortcuts.
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, localWebLink, sshSetting, sshTool } from "./workbench.js";
 
 async function openSsh(page: Page) {
@@ -63,7 +63,7 @@ test("快捷文本排序持久化，预览仅向显式选定的可输入分栏�
   const left = await startFakeSsh({ password, onShellInput: (text) => leftInput.push(text) });
   const right = await startFakeSsh({ password, onShellInput: (text) => rightInput.push(text) });
   const third = await startFakeSsh({ password, onShellInput: (text) => thirdInput.push(text) });
-  const app = await openApp();
+  const app = await openApp({}, withPluginChoices({ ssh: true }));
   const { page } = app;
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -252,7 +252,7 @@ for (const entry of ["桌面", "独立 Web"] as const) {
 
 test("独立 Web 工作台可管理 Vault 快捷文本，桌面读取同一版本", async () => {
   test.skip(!browserBinary, "需要 Playwright Chromium 或 Microsoft Edge");
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   let browser: Browser | undefined;
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });

@@ -7,7 +7,7 @@ import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { startWorkbenchTopology } from "../../../plugins/ssh/test/workbench-topology.js";
 import { relayToLoopback } from "../../../plugins/ssh/test/shell-relay-fixture.js";
 import { makeEncryptedOpenSshKey, makePuttyKey, startFixtureAgent, supportsFixtureAgent } from "../../../plugins/ssh/test/key-auth-fixture.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar } from "./workbench.js";
 
 const moduleView = (page: Page) => page.getByTestId("ssh-module");
@@ -52,7 +52,7 @@ test("H3.1 缺失本机身份可重开提示并使用一次性密码，旧回复
   let attempts = 0;
   const server = await startFakeSsh({ password, onAuth: () => attempts++ });
   try {
-    const fixture = await openApp();
+    const fixture = await openApp({}, withPluginChoices({ ssh: true }));
     const { page, vault } = fixture;
     try {
       await openSsh(page);
@@ -110,7 +110,7 @@ async function snapshot(page: Page, hostId: string) {
 }
 
 test("A01 PuTTY v2, encrypted PuTTY v3 and OpenSSH keys connect after desktop trust", async () => {
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const servers = [];
   try {
     const { page } = fixture;
@@ -153,7 +153,7 @@ test("A01 desktop SSH agent authenticates with its isolated system socket", asyn
   const server = await startFakeSsh({ publicKey: agent.publicKey });
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
-    fixture = await openApp({ SSH_AUTH_SOCK: agent.socket });
+    fixture = await openApp({ SSH_AUTH_SOCK: agent.socket }, withPluginChoices({ ssh: true }));
     const { page } = fixture;
     await openSsh(page);
     await desktopCall(page, "ssh.hosts.configure", {
@@ -192,7 +192,7 @@ test("A01 desktop answers a multi-question challenge and a second SSH authentica
       [{ text: "Second response", echo: false, answer: second }],
     ],
   });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page } = fixture;
     await fixtureHost(page, "多轮认证回环", server.port, "keyboard fixture");
@@ -228,7 +228,7 @@ test("A03 desktop approves the first-hop ProxyCommand and revokes its live conne
   const password = randomUUID();
   const jump = await startFakeSsh({ password });
   const target = await startFakeSsh({ password });
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const jumpId = await fixtureHost(page, "代理首跳", jump.port, password);
     const targetId = await fixtureHost(page, "代理目标", target.port, password, [jumpId]);
@@ -299,7 +299,7 @@ test("A03 route editor selects ViaShell and authenticates the target over the de
       return true;
     },
   });
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const jumpId = await fixtureHost(page, "中继跳板", jump.port, password);
     const targetId = await fixtureHost(page, "中继目标", target.port, password, [jumpId]);
@@ -334,7 +334,7 @@ test("A03 route editor selects ViaShell and authenticates the target over the de
 test("A03 快连空密码在核对指纹后询问，结束时回收临时终端及连接", async () => {
   const password = randomUUID();
   const server = await startFakeSsh({ password });
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await openSsh(page);
     await (await sshSidebar(page)).getByRole("button", { name: "快速连接", exact: true }).click();
@@ -394,7 +394,7 @@ test("B01 B03 B04 四跳连接分别核对指纹及 C 的两轮回答，断开�
       ],
     },
   });
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await openSsh(page);
     let jumpHostId: string | undefined;
@@ -442,7 +442,7 @@ test("SSH 首次指纹可重新打开，拒绝与仅本次信任均不写记录"
   const password = randomUUID();
   const authentications: string[] = [];
   const server = await startFakeSsh({ password, onAuth: (_user, method) => authentications.push(method) });
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(960, 600));
     const hostId = await fixtureHost(page, "直连测试主机", server.port, password);
@@ -521,7 +521,7 @@ test("SSH 指纹变化阻断准确跳点，经已知主机核对和移除后重�
   const password = randomUUID();
   const jump = await startFakeSsh({ password });
   let target = await startFakeSsh({ password });
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const jumpId = await fixtureHost(page, "回环跳板", jump.port, password);
     const targetId = await fixtureHost(page, "回环目标", target.port, password, [jumpId]);
@@ -611,7 +611,7 @@ test("SSH 回环 Web 工作台可核对指纹，已知主机管理写入限桌�
   const password = randomUUID();
   const received: string[] = [];
   const server = await startFakeSsh({ password, onAuth: (_user, method) => received.push(method) });
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   let browser: Browser | undefined;
   try {
     await openSsh(page);

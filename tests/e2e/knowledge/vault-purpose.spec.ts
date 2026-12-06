@@ -1,3 +1,4 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -6,7 +7,7 @@ import { promisify } from "node:util";
 import { chromium, expect, test, type Browser } from "@playwright/test";
 import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
 test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 MCP", async () => {
@@ -14,10 +15,10 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
   const relative = "Docs/Nested/项目.md";
   const statement = "目录授权独有原句 VaultPurposeFixture";
   const scope = { scopeId: "scope-vaultpurpose" };
-  const desktop = await openApp({}, (vault) => {
+  const desktop = await openApp({}, withPluginChoices({ mcp: true }, (vault) => {
     mkdirSync(path.dirname(path.join(vault, relative)), { recursive: true });
     writeFileSync(path.join(vault, relative), statement);
-  });
+  }));
   const { page, vault } = desktop;
   let browser: Browser | undefined;
   try {
@@ -37,13 +38,12 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     await expect(dialog).toBeHidden();
     await expect.poll(async () => (await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", { path: relative })).sources).toMatchObject([{ inheritedFrom: "Docs", scope }]);
 
-    await call(page, "web.share.start", { mode: "local", port: 0 });
-    const { links } = await call<{ links: string[] }>(page, "web.invitations.create", {});
+    const access = await createWebAccess(page, await startLocalHost(page), "跨端工作台");
     browser = await chromium.launch();
     const web = await browser.newPage();
-    await web.goto(links[0]!);
+    await connectWebWorkbench(web, access.link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
-    const origin = new URL(links[0]!).origin;
+    const origin = access.origin;
     const bootstrap = await web.request.get(origin + "/api/v1/bootstrap");
     expect(bootstrap.ok()).toBe(true);
     const { sessionId } = (await bootstrap.json()) as { sessionId: string };

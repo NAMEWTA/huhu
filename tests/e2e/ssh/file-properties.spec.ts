@@ -7,7 +7,7 @@ import { chromium, expect, test, type Browser } from "@playwright/test";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { localPosixCommand } from "../../../plugins/ssh/test/shell-relay-fixture.js";
 import { privilegedSftpCommand } from "../../../plugins/ssh/src/engine/privileged-sftp.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, fileGoto, fileMore, fileRowAction, localWebLink, sshSetting, sshTool } from "./workbench.js";
 
 test("A09 desktop transfers a single file in both directions when SFTP is unavailable", async () => {
@@ -22,7 +22,7 @@ test("A09 desktop transfers a single file in both directions when SFTP is unavai
       return true;
     },
   });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { app, page, vault } = fixture;
     const name = "only-scp.bin";
@@ -93,7 +93,7 @@ test("A09 desktop sudo SFTP edits an actual root-owned file and leaves the shell
       return true;
     },
   });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page, vault } = fixture;
     const seed = path.join(vault, "sudo-seed.txt");
@@ -153,7 +153,7 @@ test("A09 desktop sudo SFTP edits an actual root-owned file and leaves the shell
 test("A09 external editor copies text locally and writes back through the original SFTP revision", async () => {
   const password = randomUUID();
   const server = await startFakeSsh({ password });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { app, page, vault } = fixture;
     const local = path.join(vault, "test-external-copy.txt");
@@ -211,7 +211,7 @@ test("A08 Linux desktop creates, lists and extracts a ZIP over the bound SFTP co
   test.skip(process.platform !== "linux" || !existsSync("/usr/bin/python3"), "Linux system Python 3 is required");
   const password = randomUUID();
   const server = await startFakeSsh({ password });
-  const app = await openApp();
+  const app = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page } = app;
     const source = "/home/test/project";
@@ -263,7 +263,7 @@ test("A08 Linux desktop creates, lists and extracts a ZIP over the bound SFTP co
 
 test("H6.2 工作台展示实际属性并在原 SFTP 会话中修改、移动和创建链接", async () => {
   const password = randomUUID();
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const server = await startFakeSsh({ password, denySetAttributes: (file) => file.endsWith("/locked.txt") });
   const original = "/home/test/original.txt";
   const locked = "/home/test/locked.txt";
@@ -333,7 +333,7 @@ test("A07 独立 Web 文件会话按路径前进和返回，保留桌面来源�
   test.skip(!browserBinary, "需要 Playwright Chromium");
   test.setTimeout(60_000);
   const password = randomUUID();
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const server = await startFakeSsh({ password });
   let browser: Browser | undefined;
   try {
@@ -417,7 +417,7 @@ test("A07 独立 Web 文件会话按路径前进和返回，保留桌面来源�
 test("A07 从未连接主机打开独立文件管理并单独释放原连接", async () => {
   const password = randomUUID();
   const server = await startFakeSsh({ password });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page } = fixture;
     server.fs.files.set("/home/test/independent.txt", Buffer.from("independent file"));
@@ -449,7 +449,7 @@ test("A07 外置原生文件窗口保留打开时的分栏并在关闭后保留 
   const password = randomUUID();
   const first = await startFakeSsh({ password });
   const second = await startFakeSsh({ password });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const preferenceKey = "huhu.ssh.device-preferences.v1";
   let previousPreferences: string | null | undefined;
   try {

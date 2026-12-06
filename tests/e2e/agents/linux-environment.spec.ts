@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
@@ -52,6 +53,7 @@ async function startDesktop(protection: boolean) {
   for (const dir of ["vault", "home", "runtime", "desktop", "config", "data", "state", "cache"]) {
     mkdirSync(path.join(directory, dir), { mode: 0o700 });
   }
+  seedPluginPreferences(path.join(directory, "vault"), { homecli: true, ...(protection && { safe: true }) });
   const program = path.join(directory, "agent");
   const proof = path.join(directory, "proof.jsonl");
   copyFileSync(fixture!, program);
@@ -241,7 +243,7 @@ test("Linux 受保护 Agent 在 Safe 三态使用真实 PTY、键盘和 resize�
         expect(await call(page, "safe.status", {})).toMatchObject({ initialized: true, locked: true });
       }
       if (stage === "disabled") {
-        expect(await call(page, "plugins.setEnabled", { id: "safe", enabled: false })).toMatchObject({ state: "disabled" });
+        expect(await call(page, "plugins.setEnabled", { id: "safe", enabled: false })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
       }
       rmSync(proof, { force: true });
       const dialog = await preview(page, profile);

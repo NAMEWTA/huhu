@@ -1,3 +1,6 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
+import { webKeyLink, type AccessKeyCreateResult, type PublicHostStatus } from "../../../packages/contracts/src/public-host.js";
 import { _electron as electron, chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -13,7 +16,7 @@ import { operationIdFor, OutboxStorage } from "../../../plugins/mail/src/engine/
 import { createMailArchive } from "../../../plugins/mail/src/engine/subset-archive.js";
 import { graphFixture, graphScopes } from "../../../plugins/mail/test/fixtures/graph.js";
 import { openImapFixture, type FixtureImapMessage } from "../../../plugins/mail/test/fixtures/imap.js";
-import { openApp, root as desktopRoot, USER_DATA_ARG } from "../helpers/launch.js";
+import { openApp, root as desktopRoot, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 
 async function desktopMailCalls(page: Page) {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -139,6 +142,7 @@ async function openGraphWorkbench() {
     const appData = path.join(root, "app");
     const protection = path.join(root, "protection");
     for (const dir of [vaultPath, appData, protection]) mkdirSync(dir);
+    seedPluginPreferences(vaultPath, { mail: true });
     const running = await boot({
       vaultPath,
       desktopUserData: appData,
@@ -190,11 +194,13 @@ async function openGraphWorkbench() {
     };
     await call("mail.sync.refresh", mailbox);
     expect(await call("mail.messages.latest", mailbox)).toMatchObject({ message: { nativeId: initial.id } });
-    expect(await call("web.share.start", { mode: "local" })).toMatchObject({ state: "running" });
-    const { links } = await call<{ links: string[] }>("web.invitations.create");
+    const host = await call<PublicHostStatus>("host.configure", { enabled: true, bind: "127.0.0.1", port: 0 });
+    const { token } = await call<AccessKeyCreateResult>("access.keys.create", { name: "Graph 邮件", purpose: "web" });
+    const link = webKeyLink(host, token);
+    if (!link) throw new Error("公开 Host 未返回 Graph 邮件地址");
     browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1280, height: 950 } });
-    await page.goto(links[0]!);
+    await connectWebWorkbench(page, link);
     await page.getByRole("button", { name: "邮件", exact: true }).first().click();
     await page.getByRole("button", { name: firstLabel, exact: true }).click();
     await page.getByRole("combobox", { name: "时间", exact: true }).selectOption("all");
@@ -447,7 +453,7 @@ test("Graph 发件箱在只接收期间停用重试，恢复发信后可重试�
 });
 
 test("工作台重开后续跑同地址 Mail 原批次并保留未完成邮箱的已读标记", async () => {
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ mail: true }));
   try {
     const call = await desktopMailCalls(page);
     const [firstId, secondId] = [randomUUID(), randomUUID()];
@@ -533,7 +539,7 @@ test("桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
     HUHU_MAIL_GOOGLE_CLIENT_ID: "synthetic-desktop-client",
     HUHU_MAIL_GOOGLE_CLIENT_SECRET: "synthetic-configured-secret",
     HUHU_MAIL_MICROSOFT_CLIENT_ID: "",
-  });
+  }, withPluginChoices({ mail: true }));
   try {
     const call = await desktopMailCalls(page);
     type HostProbe = typeof globalThis & { mailAuthorization?: string };
@@ -571,7 +577,7 @@ test("桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
 });
 
 test("桌面邮箱授权的浏览器回执迟到仍保留原监听，明确拒绝则停止", async () => {
-  const { app, page, close } = await openApp({ HUHU_MAIL_GOOGLE_CLIENT_ID: "synthetic-late-ack", HUHU_MAIL_MICROSOFT_CLIENT_ID: "" });
+  const { app, page, close } = await openApp({ HUHU_MAIL_GOOGLE_CLIENT_ID: "synthetic-late-ack", HUHU_MAIL_MICROSOFT_CLIENT_ID: "" }, withPluginChoices({ mail: true }));
   try {
     const call = await desktopMailCalls(page);
     type Probe = typeof globalThis & { mailBrowserProbe?: { url: string; finished: boolean } };
@@ -613,7 +619,7 @@ test("邮件无账户时显示单一空态，认证失败保留输入，首个 I
       source: `From: Sender <sender@example.test>\r\nTo: first@example.test\r\nSubject: ${subject}\r\nDate: ${new Date().toUTCString()}\r\n\r\n首封正文\r\n`,
     },
   });
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
   try {
     const call = await desktopMailCalls(page);
     await call("mail.sync.setInterval", { minutes: 0 });
@@ -697,7 +703,7 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
       source: `From: Sender <sender@example.test>\r\nTo: steps@example.test\r\nSubject: 三步流程夹具邮件\r\nDate: ${new Date().toUTCString()}\r\n\r\n三步正文\r\n`,
     },
   });
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
   try {
     const call = await desktopMailCalls(page);
     await call("mail.sync.setInterval", { minutes: 0 });
@@ -786,7 +792,7 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
   const first = await openImapFixture({ message: source("first-account") });
   const second = await openImapFixture({ message: source("second-account"), beforeSource: () => pending.promise });
   try {
-    const { page, close } = await openApp();
+    const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
     try {
       await page.setViewportSize({ width: 1500, height: 950 });
       const call = await desktopMailCalls(page);
@@ -962,7 +968,7 @@ test("缓存越界时仍显示两个邮箱、健康邮箱可阅读、异常邮�
     message: { uidValidity: 42, subject: "Healthy message", source: "From: sender@example.test\r\nTo: healthy@example.test\r\nSubject: Healthy message\r\n\r\nHealthy cached body\r\n" },
   });
   try {
-    const { page, vault, close } = await openApp();
+    const { page, vault, close } = await openApp({}, withPluginChoices({ mail: true }));
     try {
       await page.setViewportSize({ width: 1500, height: 950 });
       const call = await desktopMailCalls(page);
@@ -1021,7 +1027,7 @@ test("邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值"
   }
 
   try {
-    const first = await openApp();
+    const first = await openApp({}, withPluginChoices({ mail: true }));
     try {
       const call = await prepare(first.page);
       const { account, contact } = await showMail(first.page);
@@ -1051,7 +1057,7 @@ test("邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值"
       expect(await call("settings.get")).toMatchObject(saved);
       await first.app.close();
 
-      const second = await openApp();
+      const second = await openApp({}, withPluginChoices({ mail: true }));
       try {
         await prepare(second.page);
         const other = await showMail(second.page);
@@ -1085,7 +1091,7 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
   const releaseRead = Promise.withResolvers<void>();
   const releaseWrite = Promise.withResolvers<void>();
   try {
-    const { page, close } = await openApp();
+    const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
     try {
       const call = await desktopMailCalls(page);
       await call("mail.sync.setInterval", { minutes: 0 });
@@ -1160,7 +1166,7 @@ test("邮件分栏写入失败保留原值供重试，关闭 Vault 等重试和�
   const imap = await openImapFixture();
   const releaseRetry = Promise.withResolvers<void>();
   try {
-    const { page, close, vault } = await openApp();
+    const { page, close, vault } = await openApp({}, withPluginChoices({ mail: true }));
     try {
       const call = await desktopMailCalls(page);
       await call("mail.sync.setInterval", { minutes: 0 });
@@ -1223,7 +1229,7 @@ test("新邮件通知从桌面铃铛定位到原账号的邮件并交接焦点",
   const messages = [message(1, "初次同步邮件")];
   const imap = await openImapFixture({ windows: { INBOX: { uidValidity: 42, messages } }, allowIdle: false });
   try {
-    const { page, close } = await openApp();
+    const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
     try {
       const call = await desktopMailCalls(page);
       const connection = { host: "127.0.0.1", port: imap.port, security: "none" };
@@ -1259,7 +1265,7 @@ test("新邮件通知从桌面铃铛定位到原账号的邮件并交接焦点",
 });
 
 test("工作台命令从首页打开邮件缓存搜索并交接焦点", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.keyboard.press("ControlOrMeta+k");
@@ -1274,7 +1280,7 @@ test("工作台命令从首页打开邮件缓存搜索并交接焦点", async ()
 });
 
 test("邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ mail: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const mail = page.getByRole("button", { name: "邮件", exact: true }).first();
@@ -1320,7 +1326,7 @@ test("邮件草稿保存失败时保留工作区，重试后可切换并继续�
 });
 
 test("桌面邮件用原生选择结果导入受管附件，重开草稿后可移除", async () => {
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ mail: true }));
   const dir = mkdtempSync(path.join(tmpdir(), "huhu-mail-picker-"));
   const bytes = Buffer.from("合成附件夹具");
   const name = "样本 附件.txt";
@@ -1381,16 +1387,14 @@ test("窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证�
     test.skip(true, "当前环境未安装 Playwright Chromium 或 Microsoft Edge");
     return;
   }
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openApp({}, withPluginChoices({ mail: true }));
   let browser: Browser | undefined;
   const subject = "Web 流附件夹具";
   try {
-    const call = await desktopMailCalls(page);
-    await call("web.share.start", { mode: "local" });
-    const { links } = await call<{ links: string[] }>("web.invitations.create");
+    const access = await createWebAccess(page, await startLocalHost(page), "邮件附件");
     browser = await chromium.launch({ executablePath, headless: true });
     const web = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await web.goto(links[0]!);
+    await connectWebWorkbench(web, access.link);
     await web.getByTestId("workbench-nav-button").click();
     await web.getByTestId("workbench-drawer").getByRole("button", { name: "邮件", exact: true }).click();
     await web.getByRole("button", { name: "写信", exact: true }).click();
@@ -1455,7 +1459,7 @@ test("邮件阅读按单封放行图片，原文和切换邮件保持默认屏�
     ].join("\r\n"),
   }));
   const imap = await openImapFixture({ windows: { INBOX: { uidValidity: 63, messages } } });
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
   try {
     const call = await desktopMailCalls(page);
     const connection = { host: "127.0.0.1", port: imap.port, security: "none" };

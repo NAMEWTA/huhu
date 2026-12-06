@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { fillDate, fillTime } from "../helpers/date-fields.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -14,9 +15,11 @@ import type { MonitorPanel, MonitorPanelRun } from "../../../plugins/ssh/src/sha
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { planReminderOccurrenceId } from "../../../plugins/automations/src/engine/reminder-deliveries.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
-import { openApp, rmTree } from "../helpers/launch.js";
+import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { observeTaskQuit } from "../helpers/perf-diagnostics.js";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { exerciseTaskReminderLifecycle } from "../helpers/task-reminder-lifecycle.js";
 import { withTaskCodex } from "../helpers/task-codex.js";
 
 const listPlans = (page: Page) => call<{ plans: PlanSummary[] }>(page, "automations.plans.list", {});
@@ -49,11 +52,9 @@ async function openPlanDirectory(page: Page) {
 }
 
 async function invitePlans(desktop: Page, browser: Browser) {
-  await call(desktop, "web.share.start", { mode: "local", port: 0 });
-  const { links } = await call<{ links: string[] }>(desktop, "web.invitations.create", {});
+  const access = await createWebAccess(desktop, await startLocalHost(desktop), "自动化目录");
   const invited = await browser.newPage();
-  await invited.goto(links[0]!);
-  await engineReady(invited);
+  await connectWebWorkbench(invited, access.link);
   return invited;
 }
 
@@ -73,6 +74,7 @@ async function openDomainPlans(
     deliverMail(): number;
     mailAccountId: string;
   }) => Promise<void>,
+  choices: { homecli?: true; ledger?: true } = {},
 ) {
   const sandbox = mkdtempSync(path.join(tmpdir(), "huhu-plan-domains-"));
   let imap: Awaited<ReturnType<typeof openImapFixture>> | undefined;
@@ -105,7 +107,7 @@ async function openDomainPlans(
     git(source, "init", "--initial-branch=main", "--template=");
     git(source, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", "commit", "--allow-empty", "-m", "fixture");
     for (const name of ["origin.git", "alternate.git"]) git(sandbox, "clone", "--bare", source, name);
-    desktop = await openApp({ GIT_TRACE: trace });
+    desktop = await openApp({ GIT_TRACE: trace }, withPluginChoices({ mail: true, ssh: true, versioning: true, ...choices }));
     const { page, vault } = desktop;
     await engineReady(page);
     const remote = (name: string) => pathToFileURL(path.join(sandbox, name)).href;
@@ -233,11 +235,10 @@ test("AU18 桌面和获邀 Web 同步显示同一次通知和发生", async ({ b
   const title = "同一 Engine 的通知";
   try {
     await engineReady(page);
-    await call(page, "web.share.start", { mode: "local", port: 0 });
-    const invitation = await call<{ links: string[] }>(page, "web.invitations.create", {});
+    const access = await createWebAccess(page, await startLocalHost(page), "自动化测试");
     browser = await chromium.launch();
     const web = await browser.newPage();
-    await web.goto(invitation.links[0]!);
+    await connectWebWorkbench(web, access.link);
     for (const client of [page, web]) {
       await client.getByTestId("bell").click();
       await expect(client.getByTestId("notice-item")).toHaveCount(0);
@@ -429,11 +430,10 @@ test("AW3：独立 Web 窄容器保留编辑内容和返回焦点", async () => 
       trigger: { preset: "custom", cron: "0 9 1 * *" },
       action: { kind: "reminder", mode: "notification", text: "原通知" },
     });
-    await call(page, "web.share.start", { mode: "local", port: 0 });
-    const invitation = await call<{ links: string[] }>(page, "web.invitations.create", {});
+    const access = await createWebAccess(page, await startLocalHost(page), "自动化测试");
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await web.goto(invitation.links[0]!);
+    await connectWebWorkbench(web, access.link);
     await web.getByTestId("workbench-nav-button").click();
     await web.getByTestId("workbench-drawer").getByRole("button", { name: "自动化", exact: true }).click();
     const row = web.getByTestId("rule-row").first();
@@ -543,12 +543,10 @@ test("AW6 AU16 AU17 获邀 Web 在任务来源管理原提醒，停用来源时�
     const { planId } = reminder;
     const read = () => call<PlanSummary>(desktop, "automations.plans.read", { planId });
 
-    await call(desktop, "web.share.start", { mode: "local", port: 0 });
-    const invitation = await call<{ links: string[] }>(desktop, "web.invitations.create", {});
+    const access = await createWebAccess(desktop, await startLocalHost(desktop), "自动化测试");
     browser = await chromium.launch();
     const web = await browser.newPage();
-    await web.goto(invitation.links[0]!);
-    await engineReady(web);
+    await connectWebWorkbench(web, access.link);
     for (const client of [desktop, web]) {
       await client.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "自动化", exact: true }).click();
       const row = client.getByTestId("plan-directory").locator(`[data-plan-id="${planId}"]`);
@@ -698,7 +696,7 @@ test("同一 Vault 的双端目录列出每个来源并同步修订", async () =
     } finally {
       await browser.close();
     }
-  });
+  }, { homecli: true, ledger: true });
 });
 
 test("停用、换实例和切库后受阻状态正确，删除的计划不复活", async () => {
@@ -756,6 +754,7 @@ test("停用、换实例和切库后受阻状态正确，删除的计划不复�
       mkdirSync(path.dirname(path.join(clone, file)), { recursive: true });
       copyFileSync(path.join(vault, file), path.join(clone, file));
     }
+    seedPluginPreferences(clone, { versioning: true });
     await open(clone, "open");
     expect(await read(git)).toMatchObject({ nextAt: null, availability: { state: "blocked", reason: "foreign-owner" } });
     await open(vault, "open", true);
@@ -847,7 +846,7 @@ test("AW3：保存请求在途时退出不被取消，响应返回后桌面进�
   const bin = mkdtempSync(path.join(tmpdir(), "huhu-e2e-bin-"));
   writeFileSync(path.join(bin, "claude"), "#!/bin/sh\necho '2.0.0 (Claude Code)'\n");
   chmodSync(path.join(bin, "claude"), 0o755);
-  const { app, page, vault, close } = await openApp({ PATH: `${bin}${path.delimiter}${process.env["PATH"] ?? ""}` });
+  const { app, page, vault, close } = await openApp({ PATH: `${bin}${path.delimiter}${process.env["PATH"] ?? ""}` }, withPluginChoices({ homecli: true }));
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
   let createHeld = false;
@@ -1054,6 +1053,21 @@ test("任务月历选日创建和统一提醒", async () => {
     await expect(detail.getByText("未安排", { exact: true })).toBeVisible();
     await expect(detail.getByRole("button", { name: "启用", exact: true })).toBeVisible();
     expect(await readPlan(page, original.planId)).toMatchObject({ planId: original.planId, revision: paused!.revision });
+  } finally {
+    await close();
+  }
+});
+
+test("P36 来源停用期间零投递，P37 保留暂停意图", async () => {
+  test.setTimeout(65_000);
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await exerciseTaskReminderLifecycle(page, async (enabled) => {
+      expect(await call(page, "plugins.setEnabled", { id: "tasks", enabled })).toMatchObject({
+        desiredEnabled: enabled, runtimeState: enabled ? "active" : "inactive",
+      });
+    });
   } finally {
     await close();
   }

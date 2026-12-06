@@ -2,10 +2,9 @@ import { chromium, expect, test, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
-import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { webKeyLink, type AccessKeyCreateResult, type PublicHostStatus } from "../../../packages/contracts/src/public-host.js";
 import { fillDate } from "../helpers/date-fields.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { browserBinary, sshSetting, sshSidebar } from "../ssh/workbench.js";
@@ -34,10 +33,9 @@ test("非安全上下文的 UUID 与复制", async () => {
     .find(({ family, internal, address }) => family === "IPv4" && !internal && !address.startsWith("169.254."))?.address;
   if (!bind) throw new Error("联验需要本机有非回环 IPv4 网卡");
   if (!browserBinary) throw new Error("联验需要 Playwright Chromium 或 Microsoft Edge");
-  const desktop = await openApp({}, (vault) => {
-    seedPluginPreferences(vault, { notes: true, tasks: true, safe: true, ledger: true, automations: true, ssh: true });
+  const desktop = await openApp({}, withPluginChoices({ ledger: true, safe: true, ssh: true }, (vault) => {
     writeFileSync(path.join(vault, noteName), "# LAN 笔记\n\n原始正文。\n");
-  });
+  }));
   try {
     await engineReady(desktop.page);
     await moduleButton(desktop.page, "保险箱").click();

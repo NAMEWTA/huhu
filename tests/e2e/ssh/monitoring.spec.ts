@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import type { PlanSummary } from "@huhu/contracts";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { LINUX_SAMPLE, PLATFORM_COMMAND } from "../../../plugins/ssh/src/engine/monitor-sample.js";
 import { CONTAINER_LIST, IMAGE_LIST, PROCESS_LIST } from "../../../plugins/ssh/src/engine/monitor-tools.js";
 import type { MonitorPanel } from "../../../plugins/ssh/src/shared/monitoring.js";
@@ -47,7 +47,7 @@ test("A11 native server tools keep the original shell and query the actual Docke
       if (command === CONTAINER_LIST) return { stdout: "abcdef012345|wrong-host-fixture|fixture|running" };
     },
   });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { app, page } = fixture;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -129,7 +129,7 @@ test("H9.3 原生服务器工具复用原窗口并只取消自身查询", async 
       return true;
     },
   });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const { app, page } = fixture;
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -228,7 +228,7 @@ test("Workbench monitors a saved panel in the background and controls the active
       };
     },
   });
-  const app = await openApp();
+  const app = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const { page } = app;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -354,7 +354,7 @@ test("A11 独立 Web 查看两个主机的桌面采样，采样控制由桌面�
   }
   const a = await source(25);
   const b = await source(65);
-  const app = await openApp();
+  const app = await openApp({}, withPluginChoices({ ssh: true }));
   let browser: Browser | undefined;
   try {
     const { page } = app;

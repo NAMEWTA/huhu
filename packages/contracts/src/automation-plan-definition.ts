@@ -64,6 +64,7 @@ export const BuiltinPlanDefinitionSchema = z
     actionId: automationId,
     instanceScope: z.enum(["vault", "device", "object"]),
     deviceOwner: z.literal(true).optional(),
+    initialIntent: z.literal("paused").optional(),
     defaults: PlanDefaultsSchema,
     fixed: z.record(PlanFieldPathSchema, z.strictObject({ value: z.json(), reason: z.string().min(1) })),
     overridable: z.array(PlanFieldPathSchema).refine((paths) => new Set(paths).size === paths.length),

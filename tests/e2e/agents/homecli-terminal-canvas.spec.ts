@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function createTabs(page: Page, total = 2) {
@@ -28,7 +28,7 @@ async function center(item: Locator) {
 }
 
 test("#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { tabs, read } = await createTabs(page);
     const before = await read();
@@ -62,7 +62,7 @@ test("#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次
 });
 
 test("#19 08 批量关闭只弹一次，安全焦点和取消返回后可收起视图", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { strip, tabs, spaceId, read } = await createTabs(page);
     const sessions = () => call<{ id: string; terminalId: string; state: string }[]>(page, "homecli.sessions.list", { spaceId });
@@ -101,7 +101,7 @@ test("#19 08 批量关闭只弹一次，安全焦点和取消返回后可收起�
 });
 
 test("mo10 HomeCLI 四个终端标签切回时保持原实例与会话", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { tabs, spaceId } = await createTabs(page, 4);
     const sessions = () => call<{ id: string; terminalId: string }[]>(page, "homecli.sessions.list", { spaceId });
@@ -134,7 +134,7 @@ async function shellLine(page: Page, view: Locator, command: string) {
 }
 
 test("hc05 窄窗收起辅助栏、键盘换栏和交换后保留终端，重载找回最后焦点", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { read } = await createTabs(page, 1);
     const panes = page.getByTestId("workspace-pane");
@@ -193,7 +193,7 @@ test("hc05 窄窗收起辅助栏、键盘换栏和交换后保留终端，重载
 });
 
 test("A6 收起接回原 Shell，中断前台后单独确认终止", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { spaceId, tabs } = await createTabs(page, 1);
     const sessions = () => call<{ id: string; terminalId: string; state: string }[]>(page, "homecli.sessions.list", { spaceId });
@@ -249,7 +249,7 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
 });
 
 test("A6 批量终止显示原 Shell 的逐项退出结果", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { tabs, spaceId } = await createTabs(page, 2);
     const sessions = () => call<{ terminalId: string; state: string }[]>(page, "homecli.sessions.list", { spaceId });
@@ -270,7 +270,7 @@ test("A6 批量终止显示原 Shell 的逐项退出结果", async () => {
 });
 
 test("A16 从非当前 Space 收起全部视图保留两个 Space 的原进程和当前工作位置", async () => {
-  const { page, close, vault } = await openApp();
+  const { page, close, vault } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { spaceId, read } = await createTabs(page, 2);
     const source = page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`));

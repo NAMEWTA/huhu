@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const wide = { width: 1280, height: 900 };
@@ -22,7 +22,7 @@ test("T3 Tasks、Inbox、Mail 的列表操作、空态与窄屏回焦", async ()
     },
   });
   try {
-    const { page, close } = await openApp();
+    const { page, close } = await openApp({}, withPluginChoices({ inbox: true, mail: true, versioning: true }));
     try {
       await engineReady(page);
       const task = await call<{ id: string }>(page, "tasks.create", { title: "窄屏仍应正确打开和回焦的长任务标题".repeat(3) });
@@ -115,7 +115,7 @@ test("T3 Tasks、Inbox、Mail 的列表操作、空态与窄屏回焦", async ()
 });
 
 test("T3 历史差异、保险箱锁定与复制反馈", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ safe: true, versioning: true }));
   try {
     await engineReady(page);
     const note = await call<{ path: string }>(page, "notes.create", { name: "保留所选历史" });
@@ -198,7 +198,7 @@ test("T3 历史差异、保险箱锁定与复制反馈", async () => {
 });
 
 test("T3 插件中心、网关及健康中心的入口和状态", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ safe: true }));
   try {
     await engineReady(page);
     await expect(page.getByRole("heading", { name: "欢迎使用 huhu" })).toBeVisible();

@@ -45,10 +45,10 @@ export const planManagementDescriptors = {
 };
 
 /** Core assembly used by the isolated integration fixture and the consumer cutover. */
-export function applyPlanManagement(ctx: Context, api: HuhuApi, options?: PlanServiceOptions): PlanService {
+export function applyPlanManagement(ctx: Context, api: HuhuApi, options?: PlanServiceOptions, wake?: Parameters<PlanService["provide"]>[1]): PlanService {
   const plans = new PlanService(api.vault, options);
   ctx.effect(() => () => plans.close());
-  plans.provide(api);
+  plans.provide(api, wake);
   const descriptors = planManagementDescriptors;
   api.defineCapability(bindCapability(descriptors.list, (caller, input) => plans.list(caller, input)));
   api.defineCapability(bindCapability(descriptors.detail, (caller, input) => plans.read(caller, input.planId)));

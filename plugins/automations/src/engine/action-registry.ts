@@ -2,6 +2,8 @@ import {
   AUTOMATIONS_HOST_SERVICE,
   ActionDefinitionSchema,
   AutomationObjectRefSchema,
+  PlanFieldErrorSchema,
+  PlanMissedPolicySchema,
   BuiltinPlanDefinitionSchema,
   errors,
   type ActionDefinition,
@@ -25,6 +27,10 @@ export interface RegisteredAutomationAction {
   readonly signal: AbortSignal;
   readonly handlers: ScopedAutomationHandlers;
   readonly verifyObject: VerifyAutomationObject;
+  readonly availability?: ActionRegistrationHandlers["availability"];
+  readonly operationRef?: ActionRegistrationHandlers["operationRef"];
+  readonly missedPolicy: NonNullable<ActionRegistrationHandlers["missedPolicy"]>;
+  readonly validatePlan?: ActionRegistrationHandlers["validatePlan"];
   assertCurrent(): void;
 }
 
@@ -58,8 +64,8 @@ export class ActionRegistry {
   getAction(id: string): RegisteredAutomationAction | undefined {
     const entry = this.actions.get(id);
     if (!entry || !this.isCurrent(entry)) return undefined;
-    const { definition, pluginId, origin, commandRevision, signal, handlers, verifyObject, assertCurrent } = entry;
-    return { definition: structuredClone(definition), pluginId, origin, commandRevision, signal, handlers: { ...handlers }, verifyObject, assertCurrent };
+    const { definition, pluginId, origin, commandRevision, signal, handlers, verifyObject, availability, operationRef, missedPolicy, validatePlan, assertCurrent } = entry;
+    return { definition: structuredClone(definition), pluginId, origin, commandRevision, signal, handlers: { ...handlers }, verifyObject, ...(availability && { availability }), ...(operationRef && { operationRef }), missedPolicy, ...(validatePlan && { validatePlan }), assertCurrent };
   }
 
   listActions(): RegisteredAutomationAction[] {
@@ -114,6 +120,8 @@ export class ActionRegistry {
     const definition = parsed.data;
     const pluginId = binding.consumer.pluginId;
     const problems = actionRegistrationProblems(definition, pluginId);
+    if (definition.fields.some(({ inputOnCreate }) => inputOnCreate) && (binding.consumer.origin !== "builtin" || !callbacks.validatePlan)) throw errors.invalidInput("固定创建值需要可信领域校验");
+    if (binding.consumer.origin === "external" && (callbacks.operationRef || callbacks.missedPolicy || callbacks.validatePlan)) throw errors.permissionDenied(definition.actionId);
     if (problems.length) throw errors.invalidInput("动作登记校验失败", problems);
     if (this.actions.has(definition.actionId)) throw errors.nameConflict(definition.actionId);
     if (typeof callbacks.preflight !== "function" || typeof callbacks.execute !== "function" || typeof callbacks.verifyObject !== "function" || (callbacks.inspect !== undefined && typeof callbacks.inspect !== "function")) {
@@ -171,6 +179,31 @@ export class ActionRegistry {
           }),
         ...(inspect && { inspect: (operationRef, context) => run(context.signal, (active) => inspect(operationRef, { principal: [...context.principal], signal: active })) }),
       },
+      missedPolicy: (input) => {
+        assertCurrent();
+        if (!callbacks.missedPolicy) return structuredClone(definition.missed.default);
+        const policy = PlanMissedPolicySchema.parse(callbacks.missedPolicy(structuredClone(input)));
+        if (!definition.missed.allowed.some((maximum) => {
+          if (policy.kind === "skip") return maximum.kind === "skip";
+          if (policy.kind === "latest-within-grace") return maximum.kind === policy.kind && policy.graceMinutes <= maximum.graceMinutes;
+          return maximum.kind === policy.kind && policy.windowMinutes <= maximum.windowMinutes && policy.limit <= maximum.limit;
+        })) throw errors.invalidInput("错过策略超出动作声明范围");
+        return policy;
+      },
+      ...(callbacks.operationRef && { operationRef: (input: Parameters<NonNullable<ActionRegistrationHandlers["operationRef"]>>[0]) => {
+        assertCurrent();
+        const ref = callbacks.operationRef!(structuredClone(input));
+        if (typeof ref !== "string" || ref.length === 0 || ref.length > 256) throw errors.invalidInput("发生操作引用无效");
+        return ref;
+      } }),
+      ...(callbacks.validatePlan && { validatePlan: (input: Parameters<NonNullable<ActionRegistrationHandlers["validatePlan"]>>[0]) => {
+        assertCurrent();
+        return callbacks.validatePlan!(structuredClone(input)).map((error) => PlanFieldErrorSchema.parse(error));
+      } }),
+      ...(callbacks.availability && { availability: (input: Parameters<NonNullable<ActionRegistrationHandlers["availability"]>>[0]) => {
+        assertCurrent();
+        return callbacks.availability!(structuredClone(input));
+      } }),
       verifyObject: async (selector, reference, principal) => {
         assertCurrent();
         if (principal.vaultId !== this.vaultId) return "not-owned";

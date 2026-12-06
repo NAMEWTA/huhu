@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall } from "./workbench.js";
 
 test("SSH 工作台在 Agent 停用时运行有界 Exec 并显示未知终态", async () => {
@@ -27,14 +26,10 @@ test("SSH 工作台在 Agent 停用时运行有界 Exec 并显示未知终态", 
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     const missing = path.join(test.info().outputDir, "missing");
-    app = await openApp({ HUHU_HOMECLI_HC_BIN: path.join(missing, "hc"), HUHU_AGENT_PTY_HOST: path.join(missing, "agent-pty") }, (vault) => {
-      const metadata = path.join(vault, ".huhu");
-      mkdirSync(metadata);
-      writeFileSync(path.join(metadata, "plugins.json"), JSON.stringify({ builtin: { homecli: { enabled: false } } }));
-    });
+    app = await openApp({ HUHU_HOMECLI_HC_BIN: path.join(missing, "hc"), HUHU_AGENT_PTY_HOST: path.join(missing, "agent-pty") }, withPluginChoices({ ssh: true, homecli: false }));
     const { page } = app;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    expect(await desktopCall(page, "plugins.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", state: "disabled" })]));
+    expect(await desktopCall(page, "plugins.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", selectionSource: "user", runtimeState: "inactive", reasonCode: "plugin-disabled" })]));
     await desktopCall(page, "ssh.hosts.configure", {
       name: "远程 Exec 夹具",
       host: "127.0.0.1",

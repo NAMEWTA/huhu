@@ -1,14 +1,14 @@
 import { chromium, expect, test, type Browser } from "@playwright/test";
 import type { ManagedHostView } from "../../../plugins/ssh/src/engine/auth-profile.js";
 import { startWorkbenchTopology } from "../../../plugins/ssh/test/workbench-topology.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, localWebLink, sshSessionPanel, sshSidebar } from "./workbench.js";
 
 test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端文件边界", async () => {
   test.skip(!browserBinary || process.platform === "win32", "需要 Chromium 和隔离的 Unix socket 夹具");
   test.setTimeout(90_000);
   const topology = await startWorkbenchTopology();
-  const { page: desktop, close } = await openApp();
+  const { page: desktop, close } = await openApp({}, withPluginChoices({ ssh: true }));
   let browser: Browser | undefined;
   try {
     await expect(desktop.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });

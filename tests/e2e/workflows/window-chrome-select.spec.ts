@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
 import { calendarTrigger } from "../helpers/date-fields.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
 // P01：窗控叠层透明合成 + WCO 几何；全仓选择框垂直居中。判据见 v001-ux-repair spec §2 R1、§3 R2。
@@ -49,7 +49,7 @@ async function overlapAreas(page: Page) {
 }
 
 test("P01 模态窗控与两排操作的安全区", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ safe: true }));
   try {
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800));

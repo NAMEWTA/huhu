@@ -544,7 +544,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   wakeKnowledgePlans = jobs.wakeDirty;
   const hybrid = new KnowledgeSearchIndex(jobs.model, lifetime.signal);
   const wiki = new WikiReader(jobs.wiki.store);
-  registerWiki(api, jobs.wiki, wiki);
+  registerWiki(api, jobs.wiki, wiki, jobs.runWiki);
   const forgetter = new KnowledgeForget(
     api,
     knowledge,

@@ -2,14 +2,14 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { openApp, root } from "../helpers/launch.js";
+import { openApp, root, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const artifacts = process.env["HUHU_U0_DESKTOP_APP"] ?? root;
 
 test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => {
   test.setTimeout(120_000);
-  const { app, page, vault, close } = await openApp({}, undefined, artifacts);
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ homecli: true }, undefined), artifacts);
   try {
     await engineReady(page);
     const directory = path.join(vault, "用于核对窄窗路径缩短行为的工作区目录".repeat(3), "保留的工作目录");
@@ -104,7 +104,7 @@ test("T3 SSH 同排工具、主机概览和左右断点导航", async () => {
   test.setTimeout(90_000);
   const server = await startFakeSsh({ password: "t3-fixture" });
   try {
-    const { app, page, close } = await openApp({}, undefined, artifacts);
+    const { app, page, close } = await openApp({}, withPluginChoices({ ssh: true }, undefined), artifacts);
     try {
       await engineReady(page);
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 800));

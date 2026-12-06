@@ -147,13 +147,21 @@ export class ServerCredentialProtection implements LocalCredentialProtection {
   }
 
   /** Validate the configured root before a foreground service advertises readiness. */
-  static open(stateDir?: string): { stateRoot: string; protection: ServerCredentialProtection } {
+  static open(stateDir?: string, vaultRoot?: string): { stateRoot: string; protection: ServerCredentialProtection } {
     const { stateRoot, rootKeyFile } = serverCredentialPaths(stateDir);
     assertOutsideVault(stateRoot);
     assertOutsideVault(path.dirname(rootKeyFile));
     const protection = new ServerCredentialProtection(stateRoot, rootKeyFile);
     protection.protectedDirectory(false);
     protection.readRoot().fill(0);
+    if (vaultRoot) {
+      // An empty directory selected for the first start has no Vault metadata yet.
+      const vault = realpathSync.native(vaultRoot);
+      for (const resource of [protection.stateRoot, realpathSync.native(rootKeyFile), path.join(protection.stateRoot, "module-credentials")]) {
+        const relative = path.relative(vault, resource);
+        if (relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep))) throw new Error("模块凭据和根密钥需要保存在所选 Vault 外");
+      }
+    }
     return { stateRoot, protection };
   }
 

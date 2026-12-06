@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./server-credentials": "./src/server-credential-protection.ts"
+    "./server-credentials": "./src/server-credential-protection.ts",
+    "./serve": "./src/serve.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { openApp, rmTree } from "../helpers/launch.js";
+import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
@@ -60,7 +60,7 @@ const openRowDelete = async (page: Page, title: string) => {
 const pendingTab = (page: Page) => page.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "待处理", exact: true });
 
 test("MO03 收件箱行删除：初始焦点在取消，遮罩与 Esc 保留记录，回执后只有该行折叠，计数与列表一致", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await engineReady(page);
     for (const title of ["删除甲", "删除乙", "删除丙"]) await call(page, "inbox.capture", { title, body: `${title}的正文` });
@@ -108,7 +108,7 @@ test("MO03 收件箱行删除：初始焦点在取消，遮罩与 Esc 保留记�
 });
 
 test("MO03 收件箱行删除：系统拒收后焦点回到取消，取消保留记录，二次确认永久删除后才折叠", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await app.evaluate(({ shell }) => {
       shell.trashItem = async () => {
@@ -146,7 +146,7 @@ test("MO03 收件箱行删除：系统拒收后焦点回到取消，取消保留
 });
 
 test("MO03 收件箱行删除：对象版本已变化时保留对象与记录，显示可读错误", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await engineReady(page);
     const { id } = await call<{ id: string }>(page, "inbox.capture", { title: "版本冲突", body: "正文" });
@@ -187,7 +187,7 @@ test("MO08 档案记录行删除（13 → 07）：行内「…」进入确认，
   test.skip(process.platform !== "linux", "此用例核对 Linux 的 XDG Trash 目录");
   const dataHome = mkdtempSync(path.join(tmpdir(), "huhu-e2e-xdg-"));
   try {
-    const { page, vault, close } = await openApp({ XDG_DATA_HOME: dataHome });
+    const { page, vault, close } = await openApp({ XDG_DATA_HOME: dataHome }, withPluginChoices({ ledger: true }));
     try {
       await seedContacts(page, ["张三", "李四", "王五"]);
       // 打开李四：宽屏下记录页在列表右侧，同时存在一个记录标签
@@ -236,7 +236,7 @@ test("MO08 档案记录行删除（13 → 07）：行内「…」进入确认，
 });
 
 test("MO08 档案记录行删除：系统拒收后仍在确认框内，取消保留记录，二次确认永久删除后才收起", async () => {
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
     await app.evaluate(({ shell }) => {
       shell.trashItem = async () => {

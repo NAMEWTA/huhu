@@ -225,29 +225,18 @@ export class VaultSync {
     return resolveInVault(this.root, ".huhu/sync/config.json");
   }
 
-  private readConfig(legacy = false): StoredSyncConfig {
+  private readConfig(): StoredSyncConfig {
     try {
       const raw = JSON.parse(readFileSync(this.cfgFile(), "utf8")) as Partial<SyncConfig> & { credential?: unknown; authReconfigurationRequired?: unknown };
       const c = { ...DEFAULT_SYNC, ...raw };
       // 手改文件写出的非法间隔回退默认值，避免调度器拿到 NaN
       for (const k of ["pullIntervalSec", "pushIntervalSec"] as const) if (!Number.isInteger(c[k]) || c[k] < 30 || c[k] > 3600) c[k] = DEFAULT_SYNC[k];
-      const config = SyncConfigSchema.parse({ ...c, ...(!legacy && this.planConfig?.()) });
+      const config = SyncConfigSchema.parse({ ...c, ...this.planConfig?.() });
       // 旧字段只用来判断是否需要补配，任何值都不进入能力输出或网络路径。
       const authReconfigurationRequired = c.authReconfigurationRequired === true || (typeof c.credential === "string" && c.credential.trim().length > 0);
       return { config, authReconfigurationRequired };
     } catch {
-      return { config: { ...DEFAULT_SYNC, ...(!legacy && this.planConfig?.()) }, authReconfigurationRequired: false };
-    }
-  }
-
-  legacyPlanConfig(): AutoSyncConfig | null {
-    try {
-      const data: unknown = JSON.parse(readFileSync(this.cfgFile(), "utf8"));
-      if (!data || typeof data !== "object" || !("mode" in data || "pullIntervalSec" in data || "pushIntervalSec" in data)) return null;
-      const { mode, pullIntervalSec, pushIntervalSec } = this.readConfig(true).config;
-      return { mode, pullIntervalSec, pushIntervalSec };
-    } catch {
-      return null;
+      return { config: { ...DEFAULT_SYNC, ...this.planConfig?.() }, authReconfigurationRequired: false };
     }
   }
 
@@ -864,13 +853,13 @@ export class VaultSync {
     return this.exclusive(() => this.runLocked(mode, this.signal(signal), undefined, undefined, expected, check));
   }
 
-  runAutomatic(mode: "pull" | "sync", isCurrent: () => boolean, repair?: VersioningAuth, planSignal?: AbortSignal): Promise<boolean> {
+  runAutomatic(mode: "pull" | "sync", isCurrent: () => boolean, repair?: VersioningAuth, planSignal?: AbortSignal, manual = false): Promise<boolean> {
     // 与配置保存共用队列，拿到执行权后再次确认当前修订。
     return this.exclusive(async () => {
       const stored = this.readConfig();
       const c = stored.config;
       const signal = this.signal(planSignal);
-      if (!isCurrent() || signal.aborted || this.readOnly || loadSession(this.root) || c.mode === "off" || (mode === "sync" && c.mode !== "full")) return false;
+      if (!isCurrent() || signal.aborted || this.readOnly || loadSession(this.root) || (!manual && (c.mode === "off" || (mode === "sync" && c.mode !== "full")))) return false;
       if (!repair) {
         await this.runLocked(mode, signal, stored, undefined, undefined, () => {
           if (!isCurrent()) throw gitCancelled();

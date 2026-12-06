@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { ConnectionStatus, HostKeyPrompt } from "../../../plugins/ssh/src/shared/trust.js";
 import { createHosts } from "../../../plugins/ssh/test/workbench-contract.js";
 import { startWorkbenchTopology } from "../../../plugins/ssh/test/workbench-topology.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall } from "./workbench.js";
 
 test("SSH Engine 从空配置逐跳连接四个隔离夹具并回收连接", async () => {
@@ -10,7 +10,7 @@ test("SSH Engine 从空配置逐跳连接四个隔离夹具并回收连接", asy
   const topology = await startWorkbenchTopology({ D: { onExec: (command) => (command === "echo fixture-d" ? { stdout: "fixture-d\n" } : undefined) } });
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
-    app = await openApp();
+    app = await openApp({}, withPluginChoices({ ssh: true }));
     const { page } = app;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     expect(await desktopCall(page, "ssh.hosts.list")).toEqual([]);

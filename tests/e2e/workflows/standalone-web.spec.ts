@@ -1,9 +1,10 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openCandidateDesktop, withFixtureCleanup } from "../helpers/candidate-desktop.js";
 import { disposeCandidate } from "../helpers/candidate-package.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { buildPdf } from "../helpers/pdf.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -26,7 +27,8 @@ test.afterAll(disposeCandidate);
 
 test("独立资源与桌面共用工作台", async () => {
   test.setTimeout(120_000);
-  const desktop = packaged ? await openCandidateDesktop({ identityAttachment: "standalone-web-candidate", prepareVault }) : await openApp({}, prepareVault);
+  const prepare = withPluginChoices({ ledger: true }, prepareVault);
+  const desktop = packaged ? await openCandidateDesktop({ identityAttachment: "standalone-web-candidate", prepareVault: prepare }) : await openApp({}, prepare);
   let browser: Browser | undefined;
   await withFixtureCleanup(async () => {
     await desktop.page.setViewportSize({ width: 1440, height: 900 });
@@ -37,10 +39,8 @@ test("独立资源与桌面共用工作台", async () => {
     await expect(desktop.page.locator(".shell-rail-item[aria-label='知识库']")).toBeVisible();
     await expect(desktop.page.locator(".shell-rail-item[aria-label='账本']")).toHaveCount(0);
 
-    const { addresses } = await call<{ addresses: { url: string }[] }>(desktop.page, "web.share.start", { mode: "local", port: 0 });
-    const origin = new URL(addresses[0]!.url).origin;
-    const { links } = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
-    const link = new URL(links[0]!);
+    const { origin, link: keyLink } = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "独立工作台");
+    const link = new URL(keyLink);
     expect(link.origin).toBe(origin);
     link.pathname = `/notes/${encodeURIComponent(note)}`;
 
@@ -74,7 +74,7 @@ test("独立资源与桌面共用工作台", async () => {
       if ((url.protocol === "http:" || url.protocol === "https:") && url.origin !== origin) outsideRequests.push(url.origin);
     });
     try {
-      await web.goto(link.href);
+      await connectWebWorkbench(web, link.href);
     } catch {
       throw new Error("无法打开合成 Web 邀请");
     }

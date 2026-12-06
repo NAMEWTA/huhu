@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall } from "./workbench.js";
 
 test("SSH 网关按 MCP 凭据授予到期管理权、拒绝过期草稿并支持撤销恢复", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const { id } = await desktopCall<{ id: string }>(page, "gateway.tokens.create", { name: "管理授权测试" });

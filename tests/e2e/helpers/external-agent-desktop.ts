@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -113,6 +114,7 @@ export async function openExternalAgentDesktop(config: string) {
 
   return withFixtureCleanup(async () => {
     for (const dir of [vault, userData, home, providerHome, runtime, env.XDG_CONFIG_HOME, env.XDG_DATA_HOME, env.XDG_STATE_HOME, env.XDG_CACHE_HOME]) await mkdir(dir, { mode: 0o700 });
+    seedPluginPreferences(vault, { homecli: true });
     await writeFile(path.join(providerHome, "config.toml"), config, { mode: 0o600, flag: "wx" });
     const agentsDir = path.join(vault, ".huhu", "homecli");
     await mkdir(agentsDir, { recursive: true, mode: 0o700 });

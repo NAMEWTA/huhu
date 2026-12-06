@@ -1,3 +1,4 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { calendarTrigger, dateSegment, expectDate, fillDate } from "../helpers/date-fields.js";
 import { chromium, expect, test, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -5,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { release, tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { openApp, rmTree, root } from "../helpers/launch.js";
+import { openApp, rmTree, root, withPluginChoices } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { fragmentHerdrEvents } from "../helpers/herdr-fragment-proxy.js";
@@ -52,11 +53,10 @@ async function runOnHosts(
       window: BrowserWindow.getAllWindows()[0]!.getContentSize(),
       zoom: BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor(),
     }));
-    await call(desktop.page, "web.share.start", { mode: "local", port: 0 });
-    const { links } = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
+    const webAccess = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "跨端工作台");
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 800, height: 576 } });
-    await web.goto(links[0]!);
+    await connectWebWorkbench(web, webAccess.link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
     for (const [name, page] of [
       ["electron", desktop.page],
@@ -245,7 +245,7 @@ test("U0 快速捕获对话框的 slash 命中与层次", async ({ browserName }
     await expect(dialog).toBeVisible();
     const afterEsc = await dialog.isVisible();
     await info.attach(`${name}-slash`, { body: JSON.stringify({ ...observation, dialogAfterEsc: afterEsc }), contentType: "application/json" });
-  });
+  }, withPluginChoices({ inbox: true }));
 });
 
 test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单行为", async ({ browserName }, info) => {
@@ -400,7 +400,7 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     await page.getByRole("dialog", { name: "放弃未保存的更改？" }).getByRole("button", { name: "放弃更改" }).click();
     await expect(rule).toBeHidden();
     await expect(ruleNew).toBeFocused();
-  });
+  }, withPluginChoices({ inbox: true }));
 });
 
 test("UX15 同步表单按容器重排，保存后从原计划继续管理", async ({ browserName }, info) => {
@@ -451,7 +451,7 @@ test("UX15 同步表单按容器重排，保存后从原计划继续管理", asy
       await expect(settings.getByTestId("sync-exclude")).toHaveValue(rules.join("\n"));
       await expect(settings.getByTestId(`sync-mode-${mode}`)).toBeChecked();
       await expect(save).toBeDisabled();
-    });
+    }, withPluginChoices({ versioning: true }));
   } finally {
     rmTree(fixture);
   }
@@ -565,7 +565,7 @@ test("UX16 Safe 三栏按账号取用明文，窄窗逐级返回并清理", asyn
     await page.getByRole("button", { name: "手动锁定" }).click();
     await expect(page.getByTestId("safe-locked")).toBeVisible();
     await expect(secret).toHaveCount(0);
-  });
+  }, withPluginChoices({ safe: true }));
 });
 
 test("UX17 外观按工作区重排四套主题，窄窗切换并重开保留", async ({ browserName }, info) => {
@@ -838,7 +838,7 @@ test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢�
     const destination = page.getByTestId("workbench-tabs").getByRole("tab", { name: "任务", exact: true });
     await expect(destination).toHaveAttribute("aria-selected", "true");
     await expect(destination).toBeFocused();
-  });
+  }, withPluginChoices({ inbox: true }));
 });
 
 async function showAgent(page: Page) {
@@ -932,12 +932,12 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
         await page.keyboard.press("Enter");
         await expect(tab.getByTestId("session-waiting")).toHaveCount(0);
       },
-      (vault) => {
+      withPluginChoices({ homecli: true }, (vault) => {
         writeFileSync(
           path.join(vault, ".split-herdr.sh"),
           `printf '\\344'\nsleep .05\nprintf '\\270\\255\\360'\nsleep .05\nprintf '\\237\\246'\nsleep .05\nprintf '\\212\\r\\n'\nprintf '\\033]7501;state=blocked:kind=permission:msg=${bytes.toString("base64")}\\033\\\\'\nread -r answer\nprintf '\\033]7501;state=clear\\033\\\\'\n`,
         );
-      },
+      }),
       size,
       { HUHU_HOMECLI_HC_BIN: relay.launcher },
     );
@@ -984,11 +984,11 @@ test("U0 真实 PTY 分栏拖动后的末行与光标", async ({ browserName }, 
       await screenshot(info, page, `${name}-12-terminal`);
       await info.attach(`${name}-terminal`, { body: JSON.stringify({ ...observation, ptySize: readFileSync(path.join(vault, sample), "utf8").trim() }), contentType: "application/json" });
     },
-    (vault) =>
+    withPluginChoices({ homecli: true }, (vault) =>
       writeFileSync(
         path.join(vault, ".u0-terminal.sh"),
         "stty size > \"$1\"\nread rows cols < \"$1\"\nprintf '\\033[2J\\033[H'\nfor i in 1 2 3 4 5 6 7 8 9; do printf 'PTY sample %s\\r\\n' \"$i\"; done\nprintf '\\033[%s;1H%s%s' \"$rows\" 'U0-LAST-' 'ROW'\nread answer\n",
-      ),
+      )),
     { width: 1160, height: 960 },
   );
 });
@@ -1311,7 +1311,7 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
       expect(after).toEqual(expect.arrayContaining(before.map(identity)));
       await info.attach(`${name}-session-navigation`, { body: JSON.stringify(before), contentType: "application/json" });
     },
-    (vault) => mkdirSync(path.join(vault, "ux09-other")),
+    withPluginChoices({ homecli: true }, (vault) => mkdirSync(path.join(vault, "ux09-other"))),
     { width: 1340, height: 950 },
   );
 });
@@ -1410,7 +1410,7 @@ while IFS= read -r line; do :; done
         await expect(pane.locator(".xterm-rows")).toContainText(`UX10-ARGV:${prompt}`);
         await info.attach(`${name}-launcher-geometry`, { body: JSON.stringify({ compact, bounds, argv }), contentType: "application/json" });
       },
-      undefined,
+      withPluginChoices({ homecli: true }),
       { width: 1050, height: 800 },
       { PATH: `${bin}:${process.env["PATH"] ?? ""}` },
     );

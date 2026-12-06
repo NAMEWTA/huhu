@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { sshSetting, sshTool } from "./workbench.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { FORWARD_BIND, forwardLabels, ForwardMode } from "../../../plugins/ssh/src/shared/forwarding.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { localPosixRelayShell } from "../../../plugins/ssh/test/shell-relay-fixture.js";
@@ -93,7 +93,7 @@ test("H3.5 桌面代理分享复制配置并在测试失败和停止后清除成
     remoteForwarding: true,
     onExec: (command) => (command.startsWith("ss ") ? { stdout: `LISTEN 0 128 127.0.0.1:${remotePort} 0.0.0.0:*\n` } : undefined),
   });
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const { app, page } = fixture;
   const clipboardBefore = await app.evaluate(({ clipboard }) => clipboard.readText());
   try {
@@ -159,7 +159,7 @@ test("P07 Workbench ViaShell confirms a TCP exit and cannot be selected for Remo
   });
   const upstream = net.createServer((socket) => socket.pipe(socket));
   const targetPort = await bind(upstream);
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   let socket: net.Socket | undefined;
   try {
     const { page } = fixture;
@@ -207,7 +207,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
   const ssh = await startFakeSsh({ password, remoteForwarding: true });
   const upstream = net.createServer((socket) => socket.pipe(socket));
   const targetPort = await bind(upstream);
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const sockets = new Set<net.Socket>();
   try {
     const { page } = fixture;

@@ -7,6 +7,7 @@ import { bindCapability, defineCapabilityDescriptor, ExposureStore, toolSelectio
 import { filesystemIdentity, machineId, VaultFiles } from "@huhu/vault";
 import {
   TASK_AUTOMATION_ACTIONS,
+  DOMAIN_AUTOMATION_ACTIONS,
   TASK_AUTOMATION_ADMISSION_SERVICE,
   TASK_AUTOMATION_NOTIFICATION_SERVICE,
   TASK_AUTOMATION_SELECTION_SERVICE,
@@ -305,7 +306,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   const assertRuleAction = (c: Pick<CapabilityContext, "caller">, action: { kind: string } | undefined): void => {
     if (action?.kind === "terminal" && !isWorkbenchCaller(c.caller)) throw errors.permissionDenied("终端规则的外部手动使用需要固定目标批准");
   };
-  const isLegacyRule = ({ data: { action } }: ReturnType<AutomationsService["rule"]>): boolean => action.kind === "terminal" || (action.kind === "reminder" && !action.taskId);
+  const isLegacyRule = ({ data: { action } }: Pick<ReturnType<AutomationsService["rule"]>, "data">): boolean => action.kind === "terminal" || (action.kind === "reminder" && !action.taskId);
   const legacyRules = () => svc.rules().filter(isLegacyRule);
   const legacyRule = (id: string) => {
     const rule = svc.rule(id);
@@ -316,7 +317,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     gate,
     now,
     timeZone: zone,
-    actionIds: () => [...Object.values(TASK_AUTOMATION_ACTIONS), ...(opts.externalPlanActions?.() ?? [])],
+    actionIds: () => [...Object.values(TASK_AUTOMATION_ACTIONS), ...Object.values(DOMAIN_AUTOMATION_ACTIONS), "mail.sync.refresh", "mail.draft.send", ...(opts.externalPlanActions?.() ?? [])],
     autostart: false,
     ...(opts.planSourceReason && { sourceReason: opts.planSourceReason }),
     ...(opts.planCallerGrants && { callerGrants: opts.planCallerGrants }),
@@ -359,7 +360,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     stateFiles,
     { vaultId: api.vault.vaultId, machineId: mid, instance: terminalOwner },
     svc,
-    ["mail", "versioning", "ssh", "ledger", "notes"],
+    [],
     (plugin) => api.service<PeriodicPlanSource>(periodicPlanSourceService(plugin)),
     opts.periodicClock ?? { now: Date.now },
     (id, sourcePlugin, kind) => api.events.publish("entity.changed", { kind, id, sourcePlugin, op: "updated" }),
@@ -510,7 +511,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   }); // 停用 → 作业全部释放，运行中的脚本/Agent 被终止
   // 普通规则文件发生变化时，增量更新 Cron。
   api.events.subscribe((e) => {
-    if (e.type === "plugin.stateChanged" && e.payload.state !== "active" && !opts.isClosing?.()) {
+    if (e.type === "plugin.stateChanged" && "state" in e.payload && "id" in e.payload && e.payload.state !== "active" && !opts.isClosing?.()) {
       runtime.suspendSource(e.payload.id);
     }
     const p = e.payload as { path?: string; kind?: string; id?: string };

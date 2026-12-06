@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fillDate, fillTime } from "../helpers/date-fields.js";
-import { openApp, rmTree } from "../helpers/launch.js";
+import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function expectOneScreen(dialog: Locator, kind: string) {
@@ -143,7 +143,7 @@ test("U07 保存 90 分钟间隔，预览与重开规则一致", async () => {
 });
 
 test("U07 收件箱整理提醒和任务一次性提醒共用表单，保存实际计划", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await engineReady(page);
     await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });

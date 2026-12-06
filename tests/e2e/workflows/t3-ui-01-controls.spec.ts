@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 import { sshSetting } from "../ssh/workbench.js";
 
 test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await engineReady(page);

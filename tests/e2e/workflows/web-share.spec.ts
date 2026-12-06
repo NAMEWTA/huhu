@@ -1,15 +1,17 @@
 import { chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import type { AccessKeyCreateResult, CapabilityResult, HostAccessStatus, PluginStatus, WorkbenchAccessKey } from "../../../packages/contracts/src/index.js";
 import { openCandidateDesktop, withFixtureCleanup } from "../helpers/candidate-desktop.js";
 import { candidatePackage, disposeCandidate } from "../helpers/candidate-package.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { connectWebWorkbench, createWebAccess, startLocalHost, stopLocalHost } from "../helpers/public-workbench.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -86,18 +88,17 @@ async function saveFromAppMenu(app: ElectronApplication, page: Page) {
 test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作区并按入口撤权", async () => {
   test.skip(!browserBinary, "当前环境未安装 Playwright Chromium 或 Microsoft Edge");
   test.setTimeout(75_000);
-  const desktop = await openSharedApp({ identityAttachment: "homecli-cutover-identity" });
+  const desktop = await openSharedApp({ identityAttachment: "homecli-cutover-identity", prepareVault: withPluginChoices({ homecli: true, mcp: true }) });
   let browser: Browser | undefined;
   let sdk: { close(): Promise<void> } | undefined;
   await withFixtureCleanup(async () => {
     await engineReady(desktop.page);
     const root = mkdtempSync(path.join(desktop.vault, "homecli-shared-"));
     const { id } = await call<{ id: string }>(desktop.page, "homecli.workspaces.local.save", { name: "共用工作区", root });
-    const { addresses } = await call<{ addresses: { url: string }[] }>(desktop.page, "web.share.start", { mode: "local", port: 0 });
-    const { links } = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
+    const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "工作区联验");
     browser = await chromium.launch({ executablePath: browserBinary!, headless: true });
     const web = await browser.newPage();
-    await visitInvite(web, links[0]!, new URL(addresses[0]!.url).origin);
+    await connectWebWorkbench(web, access.link);
     for (const page of [desktop.page, web]) {
       await page.getByRole("button", { name: "homecli", exact: true }).first().click();
       await expect(page.getByTestId("homecli-space-item").filter({ hasText: "共用工作区" })).toHaveAttribute("data-space-id", id);
@@ -121,8 +122,7 @@ test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作�
     const { StreamableHTTPClientTransport } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/streamableHttp.js")).href);
     const client = new Client({ name: "homecli-cutover", version: "1" });
     sdk = client;
-    const endpoint = await desktop.page.evaluate(async () => (await window.huhuHost!.engine()).baseUrl);
-    await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", endpoint), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
+    await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", access.origin), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
     const tools = (await client.listTools()).tools;
     expect(tools).toEqual(expect.arrayContaining([expect.objectContaining({ name: mcpName, inputSchema: expect.objectContaining({ type: "object" }) })]));
     expect(tools).not.toEqual(expect.arrayContaining([expect.objectContaining({ name: "agent_spaces_list" })]));
@@ -182,19 +182,9 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
       }
       return readFileSync(noteFile, "utf8");
     });
-    await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
-    await page.getByRole("tab", { name: "服务端" }).click();
-    const share = page.getByTestId("web-share-panel");
-    await expect(share.getByText("已停止", { exact: true })).toBeVisible();
-    const scope = share.getByRole("combobox", { name: "分享范围" });
-    await expect(scope).toHaveValue("lan");
-    await scope.selectOption("local");
-    await share.getByRole("button", { name: "启动分享" }).click();
-    await expect(share.getByText("运行中", { exact: true })).toBeVisible();
-    const addresses = share.getByRole("list", { name: "访问地址" });
-    const localAddress = addresses.getByRole("link", { name: /^http:\/\/127\.0\.0\.1:/u });
-    await expect(localAddress).toBeVisible();
-    const url = (await localAddress.getAttribute("href"))!;
+    expect(await call<HostAccessStatus>(page, "host.status", {})).toMatchObject({ listener: { state: "stopped" } });
+    const listener = await startLocalHost(page);
+    const url = listener.addresses[0]!.url;
     const webOrigin = new URL(url).origin;
     await test.step("分享服务从独立 Web 制品提供入口、深链和脚本", async () => {
       const output = await app.evaluate(({ app }) => {
@@ -222,7 +212,7 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
     });
     if (desktop.confirmEngine !== undefined) {
       const engine = await desktop.confirmEngine();
-      const status = await call(page, "web.share.status", {});
+      const { listener: status } = await call<HostAccessStatus>(page, "host.status", {});
       expect(status).toMatchObject({ state: "running", addresses: [{ url }] });
       // The share listener has its own port, published by this same Engine.
       await testInfo.attach("web-candidate-listener", {
@@ -230,54 +220,19 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
         contentType: "application/json",
       });
     }
-    await addresses.getByRole("button", { name: `复制访问地址 ${url}` }).click();
-    await expect(
-      addresses
-        .getByRole("listitem")
-        .filter({ has: page.getByRole("link", { name: url, exact: true }) })
-        .getByRole("status"),
-    ).toHaveText("已复制访问地址。");
+    await page.getByRole("button", { name: "设置", exact: true }).first().click();
+    await page.getByTestId("settings-nav-host-access").click();
+    await page.getByRole("button", { name: "复制访问地址" }).click();
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(url);
-    await app.evaluate(({ dialog, shell }) => {
-      const opened: string[] = [];
-      Object.assign(globalThis, { webShareOpened: opened });
-      const show = dialog.showMessageBox;
-      const open = shell.openExternal;
-      Reflect.set(globalThis, "restoreWebShareExternalLink", () => {
-        dialog.showMessageBox = show;
-        shell.openExternal = open;
-        Reflect.deleteProperty(globalThis, "restoreWebShareExternalLink");
-      });
-      dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
-      shell.openExternal = async (link) => {
-        opened.push(link);
-      };
-    });
-    await withFixtureCleanup(async () => {
-      await localAddress.click();
-      await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "webShareOpened"))).toEqual([new URL(url).href]);
-    }, [["恢复桌面外部链接处理器", () => app.evaluate(() => Reflect.get(globalThis, "restoreWebShareExternalLink")?.())]]);
-
-    const links = page.getByRole("dialog", { name: "Web 邀请链接" });
-    const readLink = async () => {
-      await expect(links).toBeVisible();
-      const link = await links.getByRole("textbox", { name: /^邀请链接 127.0.0.1:/ }).inputValue();
-      await links.getByRole("button", { name: "完成" }).click();
-      return link;
-    };
-    await share.getByRole("button", { name: "创建邀请" }).click();
-    await page.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
-    const a = await readLink();
-    const rows = share.getByTestId("web-invitation-row");
-    const aId = await rows.first().getAttribute("data-invitation-id");
-    const aRow = rows.and(share.locator(`[data-invitation-id="${aId}"]`));
-    await aRow.getByRole("button", { name: "取回链接" }).click();
-    expect((await readLink()) === a, "取回同一份邀请").toBe(true);
-    await share.getByRole("button", { name: "创建邀请" }).click();
-    await page.getByRole("dialog", { name: "创建 Web 邀请" }).getByRole("button", { name: "创建邀请" }).click();
-    const b = await readLink();
-    expect(b !== a, "两个邀请应独立").toBe(true);
-    await expect(rows).toHaveCount(2);
+    const accessA = await createWebAccess(page, listener, "共享 A");
+    const accessB = await createWebAccess(page, listener, "共享 B");
+    const a = accessA.link;
+    const b = accessB.link;
+    expect(a).not.toBe(b);
+    const keys = () => call<WorkbenchAccessKey[]>(page, "access.keys.list", {}).then((entries) => entries.filter(({ purpose }) => purpose === "web"));
+    const key = async (id: string) => (await keys()).find((entry) => entry.id === id);
+    expect(await keys()).toHaveLength(2);
+    expect(await key(accessA.id)).not.toHaveProperty("token");
 
     browser = await chromium.launch({ executablePath: browserBinary!, headless: true });
     const browsers = await Promise.all(
@@ -339,8 +294,8 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
       await call(page, "gateway.tokens.revoke", { id: secondCredential.id });
     });
 
-    await expect(aRow).toContainText("2 个会话");
-    await expect(rows.filter({ hasText: "1 个会话" })).toHaveCount(1);
+    await expect.poll(() => key(accessA.id)).toMatchObject({ sessions: 2 });
+    await expect.poll(() => key(accessB.id)).toMatchObject({ sessions: 1 });
     const browserTitlebar = other!.getByTestId("window-titlebar");
     await expect(browserTitlebar.getByTestId("app-menu-button")).toHaveCount(0);
     const searchToggle = browserTitlebar.getByRole("button", { name: "搜索与命令", exact: true });
@@ -412,7 +367,7 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
       savedNote = readFileSync(noteFile, "utf8");
       await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
       await page.getByRole("tab", { name: "服务端" }).click();
-      await expect(aRow).toContainText("2 个会话");
+      await expect.poll(() => key(accessA.id)).toMatchObject({ sessions: 2 });
       await other!.goto(url);
       await expect(other!.getByTestId("home-dashboard")).toBeVisible();
     });
@@ -432,23 +387,25 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
     await expect(first!.getByTestId("home-dashboard").locator('[data-instance-id="default-focus"]')).toHaveCount(0);
     const saved = readFileSync(layoutFile, "utf8");
 
-    await aRow.getByRole("button", { name: "撤销邀请" }).click();
-    const confirmation = page.getByRole("dialog", { name: "撤销这份邀请" });
+    await page.getByRole("button", { name: "设置", exact: true }).first().click();
+    await page.getByTestId("settings-nav-host-access").click();
+    await page.getByRole("button", { name: "撤销 共享 A" }).click();
+    const confirmation = page.getByRole("dialog", { name: "撤销「共享 A」？" });
     await expect(confirmation).toContainText("2 个浏览器会话");
     await confirmation.getByRole("button", { name: "确认撤销" }).click();
-    await expect(rows).toHaveCount(1);
-    await Promise.all([first!, second!].map((tab) => expect(tab.getByText("浏览器会话不可用", { exact: true })).toBeVisible({ timeout: 12_000 })));
+    await expect.poll(keys).toMatchObject([{ id: accessB.id, sessions: 1 }]);
+    await Promise.all([first!, second!].map((tab) => expect(tab.getByRole("alert").filter({ hasText: "浏览器会话已失效" })).toBeVisible({ timeout: 12_000 })));
     await visitInvite(first!, a, webOrigin);
-    await expect(first!.getByText("浏览器会话不可用", { exact: true })).toBeVisible();
+    await expect(first!.getByRole("alert")).toContainText("Web Key 无效或已撤销");
     await other!.reload();
     await expect(otherBoard).toBeVisible();
     await expect(focus).toHaveCount(0);
     expect(readFileSync(layoutFile, "utf8")).toBe(saved);
 
-    await share.getByRole("button", { name: "停止分享" }).click();
-    await page.getByRole("dialog", { name: "停止 Web 分享" }).getByRole("button", { name: "确认停止" }).click();
-    await expect(share.getByText("已停止", { exact: true })).toBeVisible();
-    await expect(rows).toHaveCount(0);
+    await stopLocalHost(page);
+    await expect.poll(() => call<HostAccessStatus>(page, "host.status", {})).toMatchObject({ listener: { state: "stopped" } });
+    await expect.poll(keys).toMatchObject([{ id: accessB.id, sessions: 0 }]);
+    await call(page, "access.keys.revoke", { id: accessB.id });
     await browser.close();
     browser = undefined;
 
@@ -541,14 +498,12 @@ test("F06 浏览器刷新前询问，重开后恢复未提交正文", async () =
     if (await autosave.isChecked()) await autosave.click();
     await expect(autosave).not.toBeChecked();
 
-    const { addresses } = await call<{ addresses: { url: string }[] }>(desktop.page, "web.share.start", { mode: "local", port: 0 });
-    const invitation = await call<{ id: string; links: string[] }>(desktop.page, "web.invitations.create", {});
-    const origin = new URL(addresses[0]!.url).origin;
+    const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "浏览器草稿");
     browser = await chromium.launch({ executablePath: browserBinary!, headless: true });
     const page = await browser.newPage();
-    const link = new URL(invitation.links[0]!);
+    const link = new URL(access.link);
     link.pathname = "/notes/" + encodeURIComponent(noteName);
-    await visitInvite(page, link.href, origin);
+    await visitInvite(page, link.href, access.origin);
     const editor = prose(page);
     await expect(editor).toContainText("桌面初始正文");
     const latest = "离场前的最后输入";
@@ -581,11 +536,150 @@ test("F06 浏览器刷新前询问，重开后恢复未提交正文", async () =
     await page.keyboard.insertText("仅在撤销前的会话出现");
     const localDrafts = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("huhu:note-draft:")));
     await expect.poll(localDrafts).toHaveLength(1);
-    await call(desktop.page, "web.invitations.revoke", { id: invitation.id });
-    await expect(page.getByText("浏览器会话不可用", { exact: true })).toBeVisible();
-    expect(await localDrafts()).toHaveLength(0);
+    await call(desktop.page, "access.keys.revoke", { id: access.id });
+    await expect(page.getByRole("alert")).toContainText("浏览器会话已失效");
+    expect(await localDrafts()).toHaveLength(1);
+    expect(readFileSync(path.join(desktop.vault, noteName), "utf8")).not.toContain("仅在撤销前的会话出现");
+    const { listener } = await call<HostAccessStatus>(desktop.page, "host.status", {});
+    const other = await createWebAccess(desktop.page, listener, "另一枚草稿 Key");
+    const otherLink = new URL(other.link);
+    otherLink.pathname = link.pathname;
+    await connectWebWorkbench(page, otherLink.href);
+    await expect(editor).toContainText(latest);
+    await expect(page.getByTestId("note-draft-restore")).toHaveCount(0);
+    await expect(editor).not.toContainText("仅在撤销前的会话出现");
   }, [
     ["关闭草稿验证浏览器", () => browser?.close()],
     ["关闭草稿验证桌面夹具", desktop.close],
+  ]);
+});
+
+test("P40 保持工具授权后停用插件", async () => {
+  test.skip(!browserBinary, "当前环境未安装 Playwright Chromium 或 Microsoft Edge");
+  test.setTimeout(100_000);
+  const desktop = await openSharedApp({ identityAttachment: "plugin-gate-identity", prepareVault: withPluginChoices({ inbox: true, mcp: true }) });
+  const page = desktop.page;
+  let browser: Browser | undefined;
+  let sdk: { close(): Promise<void> } | undefined;
+  await withFixtureCleanup(async () => {
+    await engineReady(page);
+    const capability = "inbox.capture";
+    const toolName = "inbox_capture";
+    const inputs = (entry: string) => ({ title: `入口 ${entry}`, body: `回执 ${entry}` });
+    const files = () => {
+      const inbox = path.join(desktop.vault, "Inbox");
+      return existsSync(inbox) ? readdirSync(inbox).filter((file) => file.endsWith(".md")).sort().map((file) => [file, readFileSync(path.join(inbox, file), "utf8")]) : [];
+    };
+    await call(page, "gateway.update", { capability, exposed: true });
+    await call(page, "gateway.mcp.update", { enabled: true });
+    const listener = await startLocalHost(page);
+    const access = await createWebAccess(page, listener, "插件停用浏览器");
+    const toolKey = await call<AccessKeyCreateResult>(page, "access.keys.create", { name: "长期工具授权", purpose: "tool" });
+    const key = async () => (await call<WorkbenchAccessKey[]>(page, "access.keys.list", {})).find(({ id }) => id === toolKey.id);
+    const policy = async () => (await call<{ toolAccess: unknown }>(page, "gateway.get", {})).toolAccess;
+    const accessBefore = await policy();
+    const keyBefore = await key();
+    expect(keyBefore).toMatchObject({ purpose: "tool" });
+
+    browser = await chromium.launch({ executablePath: browserBinary!, headless: true });
+    const web = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const pattern = "**/api/v1/call";
+    let release = () => {};
+    let entered = false;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    await web.route(pattern, async (route) => {
+      if (route.request().postDataJSON()?.capability === "plugins.list") {
+        entered = true;
+        await pending;
+      }
+      await route.continue();
+    });
+    const joining = connectWebWorkbench(web, access.link);
+    try {
+      await expect.poll(() => entered).toBe(true);
+      const browserRail = web.getByRole("navigation", { name: "功能图标栏" });
+      await expect(browserRail.getByRole("button", { name: "收件箱", exact: true })).toHaveCount(0);
+      await browserRail.getByRole("button", { name: "插件中心", exact: true }).click();
+      await expect(web.getByTestId("plugin-loading")).toBeVisible();
+    } finally {
+      release();
+      await web.unroute(pattern);
+      await joining;
+    }
+
+    const cli = packaged ? path.join((await candidatePackage()).resources, "cli", "cli.mjs") : path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
+    expect(existsSync(cli)).toBe(true);
+    const invoke = async (...args: string[]) => {
+      const result = await promisify(execFile)(process.execPath, [cli, ...args, "--vault", desktop.vault, "--json"]).catch((failure: unknown) => {
+        if (typeof failure !== "object" || failure === null || !("stdout" in failure) || typeof failure.stdout !== "string" || !failure.stdout) throw failure;
+        return { stdout: failure.stdout };
+      });
+      return JSON.parse(result.stdout) as CapabilityResult<unknown>;
+    };
+    const tool = expect.objectContaining({ name: toolName });
+    const discovery = expect.objectContaining({ name: capability });
+    expect(await invoke("capabilities", "list")).toMatchObject({ ok: true, data: expect.arrayContaining([discovery]) });
+    expect(await invoke("call", capability, "--input-json", JSON.stringify(inputs("CLI")))).toMatchObject({ ok: true });
+
+    const resolve = createRequire(new URL("../../../packages/kernel/package.json", import.meta.url)).resolve;
+    const { Client } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/index.js")).href);
+    const { StreamableHTTPClientTransport } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/streamableHttp.js")).href);
+    const client = new Client({ name: "plugin-gate", version: "1" });
+    sdk = client;
+    await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", access.origin), { requestInit: { headers: { authorization: `Bearer ${toolKey.token}` } } }));
+    expect((await client.listTools()).tools).toEqual(expect.arrayContaining([tool]));
+    expect(await client.callTool({ name: toolName, arguments: inputs("SDK") })).toMatchObject({ structuredContent: { data: expect.any(Object) } });
+
+    const rail = (workbench: Page) => workbench.getByRole("navigation", { name: "功能图标栏" });
+    for (const [entry, workbench] of [["Desktop", page], ["Web", web]] as const) {
+      await expect(rail(workbench).getByRole("button", { name: "收件箱", exact: true })).toBeVisible();
+      expect(await call(workbench, capability, inputs(entry))).toEqual(expect.any(Object));
+    }
+    await expect.poll(files).toHaveLength(4);
+    const before = files();
+    for (const entry of ["CLI", "SDK", "Desktop", "Web"]) {
+      expect(before.filter(([, content]) => content?.includes(`回执 ${entry}`))).toHaveLength(1);
+    }
+
+    expect(await call<PluginStatus>(page, "plugins.setEnabled", { id: "inbox", enabled: false })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
+    for (const workbench of [page, web]) {
+      await expect(call(workbench, capability, inputs("停用后"))).rejects.toThrow("PLUGIN_DISABLED");
+      await expect(rail(workbench).getByRole("button", { name: "收件箱", exact: true })).toHaveCount(0);
+    }
+    expect(await invoke("capabilities", "list")).toMatchObject({ ok: true, data: expect.not.arrayContaining([discovery]) });
+    expect(await invoke("call", capability, "--input-json", JSON.stringify(inputs("停用 CLI")))).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+    expect((await client.listTools()).tools).not.toEqual(expect.arrayContaining([tool]));
+    expect(await client.callTool({ name: toolName, arguments: inputs("停用 SDK") })).toMatchObject({
+      isError: true,
+      content: [{ type: "text", text: expect.stringContaining('"code":"PLUGIN_DISABLED"') }],
+    });
+    expect(await key()).toEqual(keyBefore);
+    expect(await policy()).toEqual(accessBefore);
+    expect(await call(page, "host.status", {})).toMatchObject({ listener: { state: "running", generation: listener.generation }, mcpEnabled: true });
+    expect(files()).toEqual(before);
+
+    for (const workbench of [page, web]) {
+      await workbench.reload();
+      await engineReady(workbench);
+      await expect(call(workbench, capability, inputs("刷新后"))).rejects.toThrow("PLUGIN_DISABLED");
+    }
+    const engineUrl = () => page.evaluate(async () => (await window.huhuHost.engine()).baseUrl);
+    const previous = await engineUrl();
+    await page.evaluate(() => window.huhuHost.restartEngine());
+    await expect.poll(async () => engineUrl().catch(() => previous), { timeout: 20_000 }).not.toBe(previous);
+    await engineReady(page);
+    expect(await call<PluginStatus[]>(page, "plugins.list", {})).toContainEqual(expect.objectContaining({ id: "inbox", selectionSource: "user", desiredEnabled: false, runtimeState: "inactive" }));
+    expect(await key()).toEqual(keyBefore);
+    expect(await policy()).toEqual(accessBefore);
+    const restarted = await call<HostAccessStatus>(page, "host.status", {});
+    expect(restarted.listener).toMatchObject({ state: "running" });
+    const nextAccess = await createWebAccess(page, restarted.listener, "重启后浏览器");
+    await connectWebWorkbench(web, nextAccess.link);
+    await expect(call(web, capability, inputs("重启后"))).rejects.toThrow("PLUGIN_DISABLED");
+    expect(files()).toEqual(before);
+  }, [
+    ["关闭 MCP SDK", () => sdk?.close()],
+    ["关闭浏览器", () => browser?.close()],
+    ["关闭桌面候选", desktop.close],
   ]);
 });

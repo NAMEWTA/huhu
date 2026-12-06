@@ -31,3 +31,4 @@ export * from "./native-history.js";
 export * from "./native-history-fixture.js";
 export * from "./agent-observation.js";
 export * from "./public-host.js";
+export * from "./domain-automation.js";

@@ -42,3 +42,4 @@ export { createTransferHttpHandler, type TransferHttpOptions } from "./server/tr
 export { registerWebShareCapabilities } from "./capabilities/web-share.js";
 export * from "./knowledge-access.js";
 export { modelEndpoint, postModelJson, type ModelOperation, type ModelTransportResult } from "./model-transport.js";
+export { AutomationCheckpoints, automationIntentId } from "./automation-checkpoints.js";

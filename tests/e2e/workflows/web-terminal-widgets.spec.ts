@@ -1,16 +1,18 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { chromium, expect, test as base, type Browser, type Locator, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { TaskDto } from "../../../packages/contracts/src/index.js";
 import { openCandidateDesktop, withFixtureCleanup, withFixtureDeadline } from "../helpers/candidate-desktop.js";
 import { disposeCandidate } from "../helpers/candidate-package.js";
+import { withPluginChoices } from "../helpers/launch.js";
 import { call } from "../knowledge/session-slow-bridge.js";
 
 type Candidate = Awaited<ReturnType<typeof openCandidateDesktop>>;
 type WebFixture = { desktop: Candidate; web: Page; origin: string; join: () => Promise<void> };
 type ShellSession = { id: string; spaceId: string; terminalId: string | null; provider: string; state: string };
 
-const test = base.extend<{ openWebFixture: (identityAttachment: string) => Promise<WebFixture> }>({
+const test = base.extend<{ openWebFixture: (identityAttachment: string, plugins?: Readonly<Record<string, boolean>>) => Promise<WebFixture> }>({
   openWebFixture: [
     async ({ browserName }, use) => {
       void browserName;
@@ -21,16 +23,13 @@ const test = base.extend<{ openWebFixture: (identityAttachment: string) => Promi
       const requireActive = () => {
         if (tearingDown) throw new Error("Web 候选夹具已开始清理");
       };
-      const open = async (identityAttachment: string): Promise<WebFixture> => {
+      const open = async (identityAttachment: string, plugins: Readonly<Record<string, boolean>> = {}): Promise<WebFixture> => {
         requireActive();
-        desktopLaunch = openCandidateDesktop({ identityAttachment, disableProviderDetection: true });
+        desktopLaunch = openCandidateDesktop({ identityAttachment, disableProviderDetection: true, prepareVault: withPluginChoices(plugins) });
         const desktop = await desktopLaunch;
         requireActive();
-        const share = await call<{ state: string; addresses: { url: string }[] }>(desktop.page, "web.share.start", { mode: "local", port: 0 });
-        expect(share).toMatchObject({ state: "running", addresses: [{ url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/u) }] });
-        const origin = new URL(share.addresses[0]!.url).origin;
-        requireActive();
-        const invite = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
+        const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "终端和卡片");
+        const { origin } = access;
         requireActive();
         browserLaunch = chromium.launch({ headless: true, env: desktop.env, timeout: 20_000 });
         const browser = await browserLaunch;
@@ -40,13 +39,7 @@ const test = base.extend<{ openWebFixture: (identityAttachment: string) => Promi
         requireActive();
         web = page;
         const join = async () => {
-          try {
-            const target = new URL(invite.links[0]!);
-            if (target.origin !== origin || target.username || target.password) throw new Error("邀请来源不符");
-            await page.goto(target.href);
-          } catch {
-            throw new Error("无法打开本夹具的回环 Web 邀请");
-          }
+          await connectWebWorkbench(page, access.link);
           await expect(page.getByTestId("home-dashboard")).toBeVisible();
           expect(new URL(page.url()).hash === "", "加入后应移除邀请片段").toBe(true);
         };
@@ -248,7 +241,7 @@ touch complete
 
 test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ openWebFixture }, testInfo) => {
   test.setTimeout(150_000);
-  const { desktop, web, origin, join } = await openWebFixture("web-shell-candidate-identity");
+  const { desktop, web, origin, join } = await openWebFixture("web-shell-candidate-identity", { homecli: true });
   await join();
   const { page } = desktop;
   const desktopSocketEvents = new Map<string, number>();

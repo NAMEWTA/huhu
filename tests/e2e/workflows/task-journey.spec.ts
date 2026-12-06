@@ -1,3 +1,5 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { openAgentHistory } from "../helpers/homecli-tools.js";
 import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page, type Route } from "@playwright/test";
@@ -36,7 +38,7 @@ import { candidateHostHc, candidatePackage, candidateEnvironment, confirmCandida
 import { candidateCoreEndpoint, openCandidateDesktop, stopCandidateCore, withFixtureCleanup, withFixtureDeadline } from "../helpers/candidate-desktop.js";
 import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-persistent-source.js";
 import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
-import { openApp, rmTree } from "../helpers/launch.js";
+import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { caller, pauseRules, withTaskCodex, type Call } from "../helpers/task-codex.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 
@@ -184,7 +186,7 @@ test("完成与重开独立于 Agent 回执", async ({ browserName }) => {
   let desktop: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     await writeFile(path.join(home, "config.toml"), responses.config, { mode: 0o600 });
-    desktop = await openApp({ HUHU_CODEX_DISPATCH_HOME: home, HUHU_CODEX_DISPATCH_BIN: provider });
+    desktop = await openApp({ HUHU_CODEX_DISPATCH_HOME: home, HUHU_CODEX_DISPATCH_BIN: provider }, withPluginChoices({ homecli: true }));
     const { page } = desktop;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
@@ -269,7 +271,7 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
     const configHome = path.join(runtime, "config");
     await mkdir(path.join(configHome, "huhu"), { recursive: true });
     await writeFile(path.join(configHome, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 1, retained: 2 }));
-    desktop = await openApp({ HUHU_CODEX_DISPATCH_HOME: privateHome, HUHU_CODEX_DISPATCH_BIN: provider, HUHU_HOMECLI_HC_BIN: coreBin, XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: configHome }, undefined, process.env["HUHU_C01_DESKTOP_APP"]);
+    desktop = await openApp({ HUHU_CODEX_DISPATCH_HOME: privateHome, HUHU_CODEX_DISPATCH_BIN: provider, HUHU_HOMECLI_HC_BIN: coreBin, XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: configHome }, withPluginChoices({ homecli: true }), process.env["HUHU_C01_DESKTOP_APP"]);
     const { app, page } = desktop;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(960, 600));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -400,14 +402,14 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
       }),
     ).rejects.toThrow("VERSION_CONFLICT");
     expect(responses.requests).toHaveLength(sourceRequests.length + 1);
-    expect(await call("web.share.start", { mode: "local", port: 0 })).toMatchObject({ state: "running" });
-    const { links } = await call<{ links: string[] }>("web.invitations.create");
-    const peerInvitation = await call<{ links: string[] }>("web.invitations.create");
+    const listener = await startLocalHost(page);
+    const access = await createWebAccess(page, listener, "任务工作区");
+    const peerAccess = await createWebAccess(page, listener, "任务工作区同伴");
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 1280, height: 950 } });
     const peer = await browser.newPage({ viewport: { width: 800, height: 700 } });
-    await web.goto(links[0]!);
-    await peer.goto(peerInvitation.links[0]!);
+    await connectWebWorkbench(web, access.link);
+    await connectWebWorkbench(peer, peerAccess.link);
     const managed = await openRun(web, title);
     const peerRun = await openRun(peer, title);
     const queued = await call<TaskDto>("tasks.create", {
@@ -524,7 +526,7 @@ test("TW6 历史消失后从所选摘要与产物显式开始新轮次", async (
   let desktop: Awaited<ReturnType<typeof openApp>> | undefined;
   await withFixtureCleanup(async () => {
     await writeFile(path.join(home, "config.toml"), responses.config, { mode: 0o600 });
-    desktop = await openApp({ HUHU_CODEX_DISPATCH_HOME: home, HUHU_CODEX_DISPATCH_BIN: provider });
+    desktop = await openApp({ HUHU_CODEX_DISPATCH_HOME: home, HUHU_CODEX_DISPATCH_BIN: provider }, withPluginChoices({ homecli: true }));
     const { app, page, vault } = desktop;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(960, 600));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -627,7 +629,7 @@ test("TW6 历史消失后从所选摘要与产物显式开始新轮次", async (
 });
 
 test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态并预览三次新触发", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
@@ -790,6 +792,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
   try {
     for (const dir of [vault, userData, home, providerHome, runtime, gate]) await mkdir(dir, { mode: 0o700 });
     await writeFile(path.join(providerHome, "config.toml"), responses.config, { mode: 0o600 });
+    seedPluginPreferences(vault, { homecli: true });
     const app = await electron.launch({ executablePath, args: ["--no-sandbox", `--user-data-dir=${userData}`], env });
     try {
       const page = await app.firstWindow();
@@ -866,10 +869,10 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
         return rows.filter(({ receipt }) => receipt.receiptId === pending.receiptId);
       };
       expect(await matchingInbox()).toEqual([]);
-      expect(await call("plugins.setEnabled", { id: "tasks", enabled: false })).toMatchObject({ state: "disabled" });
+      expect(await call("plugins.setEnabled", { id: "tasks", enabled: false })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
       await writeFile(path.join(gate, "consume-release"), "");
       expect(await matchingInbox()).toEqual([]);
-      expect(await call("plugins.setEnabled", { id: "tasks", enabled: true })).toMatchObject({ state: "active" });
+      expect(await call("plugins.setEnabled", { id: "tasks", enabled: true })).toMatchObject({ desiredEnabled: true, runtimeState: "active" });
       await expect.poll(() => readFile(path.join(gate, "held.json"), "utf8").catch(() => ""), { timeout: 20_000 }).toMatch(/^\{.+\}$/);
       const held = JSON.parse(await readFile(path.join(gate, "held.json"), "utf8")) as ExecutionReceiptAck;
       expect(held.receipt.receiptId).toBe(pending.receiptId);
@@ -1064,6 +1067,7 @@ test("W8.2/W8.3 候选安装包：跨 Space 分栏、原生会话重连、消费
   type Session = { id: string; terminalId: string; nativeSessionId?: string; state: string };
   let app: ElectronApplication | undefined;
   const launch = async () => {
+    seedPluginPreferences(vault, { homecli: true });
     app = await electron.launch({ executablePath, args: ["--no-sandbox", `--user-data-dir=${userData}`], env });
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 25_000 });
@@ -1244,10 +1248,10 @@ esac
     };
     const [durable] = await deliveries();
     expect(durable).toMatchObject({ receipt: result.receipt, consumption: { delivery: { receipt: held.receipt } } });
-    expect(await call("plugins.setEnabled", { id: "tasks", enabled: false })).toMatchObject({ state: "disabled" });
+    expect(await call("plugins.setEnabled", { id: "tasks", enabled: false })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
     await writeFile(path.join(gate, "release"), "");
     expect(await readdir(books)).not.toContain(missingAck);
-    expect(await call("plugins.setEnabled", { id: "tasks", enabled: true })).toMatchObject({ state: "active" });
+    expect(await call("plugins.setEnabled", { id: "tasks", enabled: true })).toMatchObject({ desiredEnabled: true, runtimeState: "active" });
     await expect.poll(() => readdir(books), { timeout: 20_000 }).toContain(missingAck);
     expect(JSON.parse(await readFile(path.join(books, missingAck), "utf8"))).toEqual(held);
     await expect.poll(deliveries).toEqual([{ ...durable, status: "delivered" }]);
@@ -1329,7 +1333,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
   let target: Awaited<ReturnType<typeof openCandidateDesktop>> | undefined;
   await withFixtureCleanup(async () => {
     await mkdir(external);
-    source = await openCandidateDesktop({ identityAttachment: "workspace-package-source", disableProviderDetection: true });
+    source = await openCandidateDesktop({ prepareVault: withPluginChoices({ homecli: true }), identityAttachment: "workspace-package-source", disableProviderDetection: true });
     const page = source.page;
     const call = caller(page);
     const spaces = await call<{ id: string; root: string; name: string }[]>("homecli.workspaces.local.list");
@@ -1513,6 +1517,7 @@ test("受控 Task 只调用授权工具，结束和撤销后旧会话失效", as
         expect(allowed.calls).toHaveLength(1);
         expect(other.calls).toHaveLength(0);
       },
+      { plugins: { mcp: true } },
     );
   } finally {
     firstEnd.resolve();
@@ -1581,6 +1586,7 @@ test("同一受控任务写授权文件、调用内置与外部工具并按原�
         expect(await listDispatches(call, task.id)).toMatchObject([{ dispatchId: run!.dispatchId, runId: run!.runId, attempt: 1 }]);
         expect(upstream.calls).toHaveLength(1);
       },
+      { plugins: { mcp: true } },
     );
   } finally {
     afterTools.resolve();
@@ -1684,7 +1690,7 @@ test("停用时已受理的手动和定时运行继续收尾，未受理队列�
         expect(scheduleRow?.activationId).toBeTruthy();
         expect(await listDispatches(call, skipped.id)).toEqual([]);
         expect(Date.now()).toBeLessThan(late.at.getTime());
-        expect(await call("plugins.setEnabled", { id: "automations", enabled: false })).toMatchObject({ state: "disabled" });
+        expect(await call("plugins.setEnabled", { id: "automations", enabled: false })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
         finish.resolve();
         await expectTaskResult(call, manual, "原手动运行已收尾");
         await expectTaskResult(call, timed, "原定时运行已收尾");
@@ -1771,6 +1777,7 @@ test("受控 Task 经公开入口使用 SSH 和账本，撤权后原运行仍可
         expect(await listDispatches(call, task.id)).toMatchObject([{ attempt: 1 }]);
         await expect(await openRun(page, task.title)).toContainText("SSH 和账本查询已完成");
       },
+      { plugins: { mcp: true, ssh: true, ledger: true } },
     );
   } finally {
     done.resolve();
@@ -1850,7 +1857,7 @@ test("前置解锁、有效截止与循环拒绝", async () => {
 });
 
 test("复制分类、批量串联和删除恢复", async () => {
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ homecli: true, inbox: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     const call = caller(page);
@@ -2148,5 +2155,6 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
         contentType: "application/json",
       });
     },
+    { plugins: { inbox: true, mcp: true } },
   );
 });

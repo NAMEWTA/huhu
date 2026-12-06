@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -38,7 +39,7 @@ export async function pauseRules(call: Call) {
 export async function withTaskCodex(
   step: NonNullable<NonNullable<Parameters<typeof startCodexResponsesFixture>[0]>["step"]>,
   exercise: (fixture: { desktop: { page: Page; vault: string }; call: Call; responses: Awaited<ReturnType<typeof startCodexResponsesFixture>>; root: string; gate: string; env: NodeJS.ProcessEnv }) => Promise<void>,
-  { requireProvider = false } = {},
+  { requireProvider = false, plugins = {} }: { requireProvider?: boolean; plugins?: Readonly<Record<string, boolean>> } = {},
 ) {
   const binary = process.env["HUHU_CODEX_DISPATCH_BIN"];
   test.skip(process.platform !== "linux", "需要 Linux 固定版本的受控 Codex。");
@@ -78,6 +79,7 @@ export async function withTaskCodex(
   try {
     await mkdir(runtime, { mode: 0o700 });
     for (const directory of [home, interactiveHome, vault, userData, gate]) await mkdir(directory, { mode: 0o700 });
+    seedPluginPreferences(vault, { homecli: true, ...plugins });
     await mkdir(path.join(config, "huhu"), { recursive: true });
     await writeFile(path.join(config, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 2, retained: 8 }));
     responses = await startCodexResponsesFixture({ step });

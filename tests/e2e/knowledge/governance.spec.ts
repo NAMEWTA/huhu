@@ -1,3 +1,4 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { createHash, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -10,7 +11,7 @@ import { OperationLog, VaultFiles } from "../../../packages/vault/src/index.js";
 import { knowledgeAccessResourceStep } from "../../../plugins/notes/src/engine/knowledge/access.js";
 import { KnowledgeWriter } from "../../../plugins/notes/src/engine/knowledge/publication.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call } from "./session-slow-bridge.js";
 
 const scopeA = { scopeId: "scope-examplea", projectId: "atlas" };
@@ -61,21 +62,19 @@ test("M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回", async () =>
         ),
       ),
     });
-    desktop = await openApp({}, (root) => cpSync(seed, root, { recursive: true }));
+    desktop = await openApp({}, withPluginChoices({ mcp: true }, (root) => cpSync(seed, root, { recursive: true })));
     const { page } = desktop;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const owner = await call<{ text: string }>(page, "notes.read", { path: boreal });
     expect(owner.text).toBe("M03BorealCanary");
-    const share = await call<{ state: string }>(page, "web.share.start", { mode: "local", port: 0 });
-    expect(share.state).toBe("running");
-    const invite = await call<{ links: string[] }>(page, "web.invitations.create", {});
+    const access = await createWebAccess(page, await startLocalHost(page), "知识治理");
     browser = await chromium.launch();
     const a = await browser.newContext();
     const b = await browser.newContext();
     const webA = await a.newPage();
     const webB = await b.newPage();
-    const origin = new URL(invite.links[0]!).origin;
-    await Promise.all([webA.goto(invite.links[0]!), webB.goto(invite.links[0]!)]);
+    const origin = access.origin;
+    await Promise.all([connectWebWorkbench(webA, access.link), connectWebWorkbench(webB, access.link)]);
     await expect(webA.getByTestId("home-dashboard")).toBeVisible();
     await expect(webB.getByTestId("home-dashboard")).toBeVisible();
     const subject = async (context: BrowserContext) => {

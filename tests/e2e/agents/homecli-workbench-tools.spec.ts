@@ -4,12 +4,12 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { expect, test } from "@playwright/test";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall } from "../ssh/workbench.js";
 import type { WorkspaceLaunchView, WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 
 test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路径且不回车", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
@@ -54,7 +54,7 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
 
 test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", async () => {
   const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
-  const { page, vault, close } = await openApp({}, (root) => {
+  const { page, vault, close } = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
     git(root, "init", "-b", "main");
     git(root, "config", "user.name", "Fixture");
     git(root, "config", "user.email", "workbench@example.invalid");
@@ -65,7 +65,7 @@ test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", asyn
     git(root, "add", "--", "reviewed.txt");
     git(root, "commit", "-m", "initial");
     writeFileSync(file, "reviewed edit\n");
-  });
+  }));
   try {
     const initial = git(vault, "rev-parse", "HEAD");
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
@@ -96,7 +96,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
   test.setTimeout(90_000);
   let review = "";
   const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
-  const { page, vault, close } = await openApp({}, (root) => {
+  const { page, vault, close } = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
     review = `${root}-review`;
     git(root, "init", "-b", "main", "--template=");
     mkdirSync(path.join(root, "src"));
@@ -111,7 +111,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     git(review, "commit", "-m", "右侧提交");
     writeFileSync(path.join(root, "src", "same.md"), "左栏未提交\n");
     writeFileSync(path.join(review, "src", "same.md"), "右栏未提交\n");
-  });
+  }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(page, "homecli.workspaces.local.list");
@@ -233,7 +233,7 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
   const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
   try {
     writeFileSync(command, "#!/bin/sh\ncase \"$1\" in --version) echo 'pi 1.0.0';; --help) echo '  --session PATH';; *) echo 'hc05 Pi ready'; cat;; esac\n", { mode: 0o755 });
-    fixture = await openApp({}, (root) => {
+    fixture = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
       review = root + "-history";
       git(root, "init", "-b", "main", "--template=");
       git(root, "commit", "--allow-empty", "-m", "共同提交");
@@ -245,7 +245,7 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
         { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: [{ type: "text", text: historyTitle }] } },
       ];
       writeFileSync(path.join(config, historyId + ".jsonl"), rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
-    });
+    }));
     const { page, vault } = fixture;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     await desktopCall(page, "homecli.runtime.settings.update", {
@@ -329,7 +329,7 @@ test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文�
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     git(scratch, "init", "--bare", "-q", "-b", "main", remote);
-    fixture = await openApp({}, (root) => {
+    fixture = await openApp({}, withPluginChoices({ homecli: true, versioning: true }, (root) => {
       git(root, "init", "-q", "-b", "main", "--template=");
       writeFileSync(path.join(root, "local.md"), "本地初始版本\n");
       git(root, "add", "local.md");
@@ -342,7 +342,7 @@ test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文�
       git(root, "push", "-q", remote, "HEAD:main");
       git(root, "switch", "-q", "main");
       writeFileSync(path.join(root, "local.md"), "原窗格的本地草稿\n");
-    });
+    }));
     const { page, vault } = fixture;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     let previewRequests = 0;

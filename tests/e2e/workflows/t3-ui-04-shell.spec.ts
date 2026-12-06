@@ -1,17 +1,17 @@
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { chromium, expect, test, type Page } from "@playwright/test";
 import { openApp, root } from "../helpers/launch.js";
-import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+import { engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function withSharedWorkbench(run: (page: Page) => Promise<void>) {
   const desktop = await openApp({}, undefined, process.env["HUHU_U0_DESKTOP_APP"] ?? root);
   try {
     await engineReady(desktop.page);
-    await call(desktop.page, "web.share.start", { mode: "local", port: 0 });
-    const { links } = await call<{ links: string[] }>(desktop.page, "web.invitations.create", {});
+    const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "工作台浮层");
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 700 } });
-      await page.goto(links[0]!);
+      await connectWebWorkbench(page, access.link);
       await expect(page.getByTestId("home-dashboard")).toBeVisible();
       await run(page);
     } finally {

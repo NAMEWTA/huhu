@@ -41,6 +41,7 @@ export interface PlanPolicyInput {
   readonly definition: BuiltinPlanDefinition | null;
   readonly principal: PolicyPrincipal;
   readonly availability: PlanAvailability;
+  readonly confirmedFields?: ReadonlySet<string>;
 }
 
 type Validation<T> = { ok: true; value: T } | { ok: false; error: PlanMutationError };
@@ -362,6 +363,9 @@ function patchFieldProblem(input: PlanPolicyInput, fields: ReadonlyMap<string, P
   const root = path.split(".")[0]!;
   if (Object.hasOwn(immutableReasons, root) && Object.hasOwn(input.plan, root)) return fieldError(path, "fixed");
   if (!field) return fieldError(path, "unknown");
+  if (field.fixedReason && operation === "update" && input.plan.managementKind === "user" && input.confirmedFields?.has(path)) {
+    return mayUseOperation(input, operation) && input.principal.writableFields?.has(path) !== false ? undefined : fieldError(path, "forbidden");
+  }
   if (field.fixedReason || (path === "trigger.kind" && input.action?.triggers.length === 1) || (input.plan.managementKind === "builtin" && !activeDefinition(input)?.overridable.includes(path))) {
     return fieldError(path, "fixed");
   }
@@ -528,7 +532,7 @@ export async function validatePlanDraft(
         problems.push(fieldError(path, "forbidden"));
         continue;
       }
-      if (Object.hasOwn(values, path) && field.fixedReason) {
+      if (Object.hasOwn(values, path) && field.fixedReason && !field.inputOnCreate) {
         problems.push(fieldError(path, "fixed"));
         continue;
       }

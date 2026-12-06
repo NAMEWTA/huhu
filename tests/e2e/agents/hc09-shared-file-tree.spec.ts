@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { treeItem, treeRename } from "../helpers/tree.js";
 import { desktopCall, sshSessionPanel, sshSetting } from "../ssh/workbench.js";
 
@@ -28,14 +28,14 @@ const item = (tree: Locator, relative: string) => tree.locator(`[role="treeitem"
 const spriteGlyph = (row: Locator, glyph: string) => row.locator(`[data-item-section="icon"] use[href="#huhu-tree-${glyph}"]`);
 
 test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切换", async () => {
-  const { page, close } = await openApp({}, (root) => {
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
     const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" });
     git("init", "-b", "main");
     git("config", "user.name", "Fixture");
     git("config", "user.email", "tree@example.invalid");
     git("-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "initial");
     prepare(root);
-  });
+  }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
@@ -137,7 +137,7 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
   });
   for (const relative of ["nested", "empty", "blocked", ".hidden"]) server.fs.dirs.add(`/home/test/${relative}`);
   for (const [name] of fixtures) server.fs.files.set(`/home/test/nested/${name}`, Buffer.from(name));
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   const preferenceKey = "huhu.ssh.device-preferences.v1";
   let previousPreferences: string | null | undefined;
   try {

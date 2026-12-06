@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall, fileMore, sshSetting, sshSidebar } from "./workbench.js";
 
 test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独立文件保留各自租约", async () => {
   const server = await startFakeSsh({ password: "pw" });
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1420, 830));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -74,7 +74,7 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
   const server = await startFakeSsh({ password: "pw" });
   for (let index = 0; index < 14; index++) server.fs.files.set(`/home/test/item-${String(index).padStart(2, "0")}.txt`, Buffer.from("x"));
   server.fs.dirs.add("/home/test/work");
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 800));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -243,7 +243,7 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
 });
 
 test("SSH 主机目录在 819px 左侧打开并可按 Escape 关闭，820px 恢复桌面", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(820, 660));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -270,7 +270,7 @@ test("SSH 主机目录在 819px 左侧打开并可按 Escape 关闭，820px 恢�
 });
 
 test("SSH 设置分别保存主机使用范围和 CLI 配置管理权", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const { hostId } = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {

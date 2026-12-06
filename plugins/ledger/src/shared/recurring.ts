@@ -1,4 +1,4 @@
-import { LedgerBusinessDate, LedgerCurrency, LedgerMinorUnits, PlanSummarySchema } from "@huhu/contracts";
+import { LedgerBusinessDate, LedgerCurrency, LedgerMinorUnits, AutomationPlanSummarySchema } from "@huhu/contracts";
 import { z } from "zod";
 import { BookRef, BookVersion } from "./books.js";
 import { EntryId } from "./entries.js";
@@ -31,7 +31,7 @@ export const RecurringKey = BookRef.extend({ ruleId: EntryId });
 export const RetryRecurring = RecurringKey.extend({ expectedRevision: z.string(), periodId: z.string() });
 export const RecurringRow = z.strictObject({
   rule: RecurringRule,
-  plan: PlanSummarySchema.nullable(),
+  plan: AutomationPlanSummarySchema.nullable(),
   periods: z.array(RecurringPeriod),
 });
 export const RecurringList = z.strictObject({ revision: z.string(), rows: z.array(RecurringRow) });

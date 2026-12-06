@@ -2,7 +2,7 @@ import { chromium, expect, test, type Browser, type Page } from "@playwright/tes
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { openApp, rmTree } from "../helpers/launch.js";
+import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, localWebLink, sshSetting } from "./workbench.js";
 
 const imports = [
@@ -59,7 +59,7 @@ type SavedHost = { id: string; name: string; host: string; user: string; port: n
 type Directory = { groups: { groupId: string; parentId: string | null; name: string }[]; hosts: { hostId: string; groupId: string | null }[] };
 
 test("H3.4 OpenSSH 同步预览双向差异并保留命令文本", async () => {
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await openSsh(page);
     const profile = { name: "Sync fixture", host: "sync.invalid", port: 22, user: "fixture", authKind: "agent" };
@@ -112,7 +112,7 @@ test("H3.4 OpenSSH 同步预览双向差异并保留命令文本", async () => {
 
 test("SSH 文件选择、八种格式映射、写入和重新打开目录", async () => {
   const fixtures = mkdtempSync(path.join(tmpdir(), "huhu-ssh-import-fixtures-"));
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await openSsh(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 1000));
@@ -165,7 +165,7 @@ test("SSH 文件选择、八种格式映射、写入和重新打开目录", asyn
 
 test("SSH 取消零写入、过期重新预览、冲突处理和相同主机身份补齐分组", async () => {
   const fixtures = mkdtempSync(path.join(tmpdir(), "huhu-ssh-import-retry-"));
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await openSsh(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(960, 600));
@@ -268,7 +268,7 @@ test("SSH 取消零写入、过期重新预览、冲突处理和相同主机身�
 test("SSH Web 入口可查看已保存主机和分组，导入入口仅出现在桌面", async () => {
   test.skip(!browserBinary, "当前环境未安装 Playwright Chromium 或 Microsoft Edge");
   const fixtures = mkdtempSync(path.join(tmpdir(), "huhu-ssh-import-web-"));
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   let browser: Browser | undefined;
   try {
     await openSsh(page);

@@ -6,6 +6,7 @@ import { accountSettingsSchema, mailAccountDefinitionSchema, mailFolderSchema } 
 import { AccountRemovals, accountRemovalDescriptors, pendingRemoval, registerAccountRemoval } from "./account-removals.js";
 import { openMailAccounts, type MailAccountOwner } from "./accounts.js";
 import { accountSetupDescriptors, registerAccountSetup } from "./account-setup.js";
+import { draftAutomationDescriptors, registerMailDraftAutomation } from "./automation-drafts.js";
 import { mailAiCapabilityDescriptors, registerMailAi } from "./ai-settings.js";
 import { conversationsDescriptors, registerConversations } from "./conversations.js";
 import { draftDescriptors, registerDrafts } from "./drafts.js";
@@ -13,7 +14,7 @@ import { accountMailboxSummaries, messageCacheDescriptors, registerMessageCache 
 import type { MailOAuthRuntime } from "./oauth-provider.js";
 import { mailOAuthCapabilityDescriptors, registerMailOAuth, type MailWebOAuthOptions } from "./oauth-sessions.js";
 import type { MailSmtpTransport } from "./smtp.js";
-import { syncScheduleDescriptors, registerMailSyncSchedule, type MailSyncOptions } from "./sync-schedule.js";
+import { syncSettingsDescriptor, registerMailSyncSchedule, type MailSyncOptions } from "./sync-schedule.js";
 import { makeMailSearchText } from "./search-text.js";
 import { subsetDescriptors, registerMailSubset } from "./subset-data.js";
 import { mailTool, requireMailCaller } from "./tool-access.js";
@@ -51,12 +52,13 @@ export const mailCapabilityDescriptors = [
   ...Object.values(accountSetupDescriptors),
   ...Object.values(conversationsDescriptors),
   ...Object.values(draftDescriptors),
+  ...Object.values(draftAutomationDescriptors),
   ...Object.values(webAttachmentDescriptors),
   ...Object.values(mailAiCapabilityDescriptors),
   ...Object.values(mailOAuthCapabilityDescriptors),
   ...Object.values(messageCacheDescriptors),
   ...Object.values(subsetDescriptors),
-  ...Object.values(syncScheduleDescriptors),
+  syncSettingsDescriptor,
 ];
 
 export interface MailOptions {
@@ -113,7 +115,8 @@ export async function apply(ctx: Context, api: HuhuApi, owner?: MailAccountOwner
   const { drafts, outbox, drain: drainDrafts } = registerDrafts(api, accounts, lifetime.signal, transport, removals, once, options.webPrincipal);
   const searchText = makeMailSearchText();
   const messages = registerMessageCache(api, accounts, lifetime.signal, removals, drafts, searchText, once, syncOptions.notify);
-  const drainSync = registerMailSyncSchedule(api, accounts, messages, lifetime.signal, syncOptions, once);
+  const drainSync = registerMailSyncSchedule(api, accounts, messages, lifetime.signal, syncOptions.now ?? Date.now);
+  registerMailDraftAutomation(api, accounts, drafts, outbox);
   registerConversations(api, accounts, removals, lifetime.signal, messages, searchText);
   registerAccountRemoval(api, accounts, removals, drafts, outbox, messages, lifetime.signal);
   ctx.effect(() => async () => {

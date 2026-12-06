@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFile, execFileSync } from "node:child_process";
@@ -32,9 +33,10 @@ test.skip(!EXE && !candidateAcceptance, "需要 HUHU_PACKAGED_EXE 指向打包�
 
 async function start(
   vault = mkdtempSync(path.join(tmpdir(), "huhu-pk-")),
-  options: { systemKeychain?: boolean } = {},
+  options: { systemKeychain?: boolean; plugins?: Readonly<Record<string, boolean>> } = {},
 ): Promise<{ app: ElectronApplication; page: Page; vault: string; env: Record<string, string>; call(cap: string, input?: unknown): Promise<any>; stop(): Promise<void> }> {
   // Isolate the host installer and Core from the test runner’s user directories.
+  seedPluginPreferences(vault, options.plugins ?? {});
   const profile = mkdtempSync(path.join(tmpdir(), "huhu-pk-profile-"));
   const env: Record<string, string> = {
     ...candidateEnvironment(),
@@ -146,7 +148,7 @@ test("打包后：创建笔记并保存；新建任务并勾选；导出数据�
 });
 
 test("打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell 会话", async () => {
-  const s = await start();
+  const s = await start(undefined, { plugins: { homecli: true } });
   try {
     const health = await s.call("health.run", {});
     expect(health.ok).toBe(true);
@@ -246,7 +248,7 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
   }
   try {
     const listenPort = await probePort(0);
-    const { page, stop } = await start(undefined, { systemKeychain: true });
+    const { page, stop } = await start(undefined, { systemKeychain: true, plugins: { ssh: true } });
     try {
       const call = <T>(capability: string, input?: unknown) => desktopCall<T>(page, capability, input);
       const { hostId } = await call<{ hostId: string }>("ssh.hosts.configure", {
@@ -294,7 +296,7 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
 });
 
 test("打包后：自动化发生、运行抽屉与任务详情使用同一笔派遣", async () => {
-  const { page, call, vault, stop } = await start();
+  const { page, call, vault, stop } = await start(undefined, { plugins: { homecli: true } });
   try {
     const spaces = await call("homecli.workspaces.local.list");
     expect(spaces.ok).toBe(true);
@@ -401,7 +403,7 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
   };
   let app: Awaited<ReturnType<typeof start>> | undefined;
   try {
-    const source = (app = await start(mkdtempSync(path.join(fixture, "vault-"))));
+    const source = (app = await start(mkdtempSync(path.join(fixture, "vault-")), { plugins: { mail: true, safe: true, versioning: true, mcp: true } }));
     const bin = path.join(await source.app.evaluate(() => process.resourcesPath), "bin", "huhu");
     const run = promisify(execFile);
     const cli = async (...args: string[]) => {

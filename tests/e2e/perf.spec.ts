@@ -1,3 +1,4 @@
+import { seedPluginPreferences } from "../../apps/engine/test/fixtures/plugin-preferences.js";
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -12,7 +13,7 @@ import { openImapFixture } from "../../plugins/mail/test/fixtures/imap.js";
 import { createScaleVault, seedTaskScrollVault } from "../perf/scale-vault.js";
 import { withFixtureCleanup, withFixtureDeadline } from "./helpers/candidate-desktop.js";
 import { expectHomecliCoreConnected, openAgentHistory } from "./helpers/homecli-tools.js";
-import { isolatedRuntimeDisplayArgs, openApp, rmTree, root, USER_DATA_ARG } from "./helpers/launch.js";
+import { isolatedRuntimeDisplayArgs, openApp, rmTree, root, USER_DATA_ARG, withPluginChoices } from "./helpers/launch.js";
 import { observeTaskPerformance, observeTaskQuit, observeTerminalFlood, observeTerminalFloodBridge, readTerminalFloodTail } from "./helpers/perf-diagnostics.js";
 import { observePluginPerformance } from "./helpers/plugin-perf-diagnostics.js";
 import { treeFileRows, treeFolder, treeItem, treeSettled } from "./helpers/tree.js";
@@ -46,6 +47,7 @@ test("冷启动到工作台可交互 ≤ 3 s；插件停用/启用 ≤ 300 ms；
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, `笔记${i}.md`), `# 笔记${i}\n\n${"这是一段用来撑大索引的正文，包含发布、计划、复盘等词。".repeat(20)}\n`);
   }
+  seedPluginPreferences(vault, { inbox: true });
   const t0 = Date.now();
   const app = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
   let diagnostics: ReturnType<typeof observePluginPerformance> | undefined;
@@ -472,6 +474,7 @@ const terminalPerfTest = test.extend<{ terminalPerf: TerminalPerfFixture }>({
       };
       await withFixtureCleanup(async () => {
         mkdirSync(vault, { mode: 0o700 });
+        seedPluginPreferences(vault, { homecli: true });
         mkdirSync(runtime, { mode: 0o700 });
         await use(fixture);
       }, [
@@ -889,7 +892,7 @@ test("F09 Agent 历史分页与原记录预览", async () => {
       writeFileSync(file, jsonl({ type: "session", version: 3, id, cwd }, { type: "message", message: { role: "user", content: title } }));
       return file;
     };
-    fixture = await openApp({ CODEX_HOME: codex, PI_CODING_AGENT_SESSION_DIR: pi, CLAUDE_CONFIG_DIR: path.join(directory, "empty") }, (vault) => {
+    fixture = await openApp({ CODEX_HOME: codex, PI_CODING_AGENT_SESSION_DIR: pi, CLAUDE_CONFIG_DIR: path.join(directory, "empty") }, withPluginChoices({ homecli: true }, (vault) => {
       const cwd = realpathSync(vault);
       const old = new Date("2026-09-01T00:00:00Z");
       for (const file of [writeCodex(cwd, "f09-codex", "Codex 原有记录"), writePi(cwd, "f09-pi", "Pi 原有记录")]) utimesSync(file, old, old);
@@ -898,7 +901,7 @@ test("F09 Agent 历史分页与原记录预览", async () => {
         writePi(directory, `outside-${index}`, "异 Space");
       }
       for (let index = 0; index < 50; index++) writePi(cwd, `inside-${index}`, `较新记录 ${index}`);
-    });
+    }));
     const { page } = fixture;
     await engineReady(page);
     const [space] = await engineCall<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
@@ -955,7 +958,7 @@ test("F12 同一 MIME 邮件正文的首次读取和重复读取", async () => {
   const imap = await openImapFixture({ allowIdle: false, message: { uid: 1, uidValidity: 42, subject: title, source } });
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   await withFixtureCleanup(async () => {
-    fixture = await openApp();
+    fixture = await openApp({}, withPluginChoices({ mail: true }));
     const { page } = fixture;
     await engineReady(page);
     const endpoint = { host: "127.0.0.1", port: imap.port, security: "none" };

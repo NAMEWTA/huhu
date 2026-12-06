@@ -46,6 +46,8 @@ try {
   copy(path.join(root, "apps/web/dist"), "web");
   copy(path.join(root, "apps/cli/dist/skills"), "skills");
   copy(path.join(root, "examples/plugins"), "examples/plugins");
+  copy(path.join(server, "deploy"), "deploy");
+  copy(path.join(root, "docs/linux-server.md"), "README.md");
   copy(path.join(root, "apps/desktop/resources/knowledge-vector/linux-x64/vec0.so"), "knowledge-vector/linux-x64/vec0.so");
   copy(path.join(root, "native/agent-pty/bin/huhu-agent-pty"), "lib/huhu-agent-pty");
   for (const name of readdirSync(path.join(root, "native/agent-pty")).filter((file) => /^(LICENSE|PATENTS)-.*\.txt$/.test(file))) copy(path.join(root, "native/agent-pty", name), "licenses/agent-pty/" + name);

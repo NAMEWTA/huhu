@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -61,7 +61,7 @@ async function assertNarrowTable(region: Locator, stateHeader: string, actionWid
 
 test("T3 双表 390px 五种状态与固定操作列", async () => {
   test.setTimeout(120_000);
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   let releaseRuns!: () => void;
   let releaseLedger!: () => void;
   const runsGate = new Promise<void>((resolve) => {

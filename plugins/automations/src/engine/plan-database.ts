@@ -5,7 +5,7 @@ import { errors, HuhuError } from "@huhu/contracts";
 import { AUTOMATION_DATABASE_PATH, type VaultFiles } from "@huhu/vault";
 
 const applicationId = 0x48554150;
-const schemaVersion = 1;
+const schemaVersion = 2;
 
 const schema = `
   CREATE TABLE plans (
@@ -58,7 +58,7 @@ const schema = `
     at TEXT NOT NULL,
     phase TEXT NOT NULL CHECK (phase IN ('claimed', 'dispatched', 'acknowledged')),
     state TEXT NOT NULL CHECK (state IN ('waiting', 'running', 'completed', 'no-change', 'skipped', 'missed', 'cancelled', 'failed', 'unknown')),
-    operation_ref TEXT NOT NULL UNIQUE,
+    operation_ref TEXT NOT NULL,
     frozen_input TEXT NOT NULL,
     retry_at_ms INTEGER NOT NULL DEFAULT 0,
     coalesced INTEGER NOT NULL DEFAULT 0 CHECK (coalesced IN (0, 1)),
@@ -66,6 +66,7 @@ const schema = `
     CHECK ((slot_key IS NULL) <> (manual_key IS NULL)),
     UNIQUE (plan_id, revision, slot_key)
   ) STRICT;
+  CREATE INDEX occurrences_by_operation ON occurrences (operation_ref);
   CREATE INDEX occurrences_by_plan ON occurrences (plan_id, at DESC, occurrence_id DESC);
   CREATE INDEX occurrences_by_time ON occurrences (at DESC, occurrence_id DESC);
   CREATE INDEX occurrences_pending ON occurrences (retry_at_ms, sequence) WHERE state IN ('waiting', 'running', 'unknown');

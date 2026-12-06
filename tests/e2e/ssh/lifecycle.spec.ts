@@ -14,7 +14,7 @@ import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js"
 import { LINUX_SAMPLE, PLATFORM_COMMAND } from "../../../plugins/ssh/src/engine/monitor-sample.js";
 import { readEngineEndpoint } from "../../../packages/vault/src/engine-endpoint.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall, sshTool } from "./workbench.js";
 
 async function bindLoopback(port = 0) {
@@ -56,7 +56,7 @@ test("H12.1 Engine 异常退出释放转发并留下唯一传输终态，原工�
     },
   });
   try {
-    const app = await openApp();
+    const app = await openApp({}, withPluginChoices({ ssh: true }));
     const { page, vault } = app;
     const call = <T>(capability: string, input?: unknown) => desktopCall<T>(page, capability, input);
     try {
@@ -137,11 +137,11 @@ test("H12.1 旧主机保留原件且不会显示在 SSH 工作台", async () => 
   const oldName = "仅存在于旧 SSH 数据";
   const oldFile = path.join(".huhu", "ssh", "hosts", `${hostId}.json`);
   const original = JSON.stringify({ id: hostId, name: oldName, host: "legacy.invalid", user: "fixture", auth: { kind: "password", secretRef: "safe://synthetic-legacy" } });
-  const { page, vault, close } = await openApp({}, (root) => {
+  const { page, vault, close } = await openApp({}, withPluginChoices({ ssh: true }, (root) => {
     const file = path.join(root, oldFile);
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, original);
-  });
+  }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
@@ -165,7 +165,7 @@ test("H12.1 新格式备份恢复主机和跳板路由，重配设备凭据后�
   const target = await startFakeSsh({ password });
   const fixture = await mkdtemp(path.join(tmpdir(), "huhu-ssh-backup-"));
   try {
-    const app = await openApp();
+    const app = await openApp({}, withPluginChoices({ ssh: true }));
     const { page } = app;
     const call = <T>(capability: string, input?: unknown) => desktopCall<T>(page, capability, input);
     try {
@@ -288,7 +288,7 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
       const note = await desktopCall<{ id: string }>(page, "notes.create", { name: "接续笔记" });
       expect(note.id).toBeTruthy();
       if (mode === "停用插件") {
-        expect(await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false })).toMatchObject({ state: "disabled" });
+        expect(await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
         await expect(desktopCall(page, "ssh.connections.status")).rejects.toThrow();
         await expect(desktopCall(page, "notes.list")).resolves.toBeDefined();
         await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: true });
@@ -335,7 +335,7 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
 
 test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知抽屉保留原终端", async () => {
   const server = await startFakeSsh({ password: "pw" });
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await page.setViewportSize({ width: 819, height: 740 });
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });

@@ -1,4 +1,4 @@
-import type { PeriodicRunContext, PeriodicRunOutcome, PlanSummary } from "@huhu/contracts";
+import type { PlanSummary } from "@huhu/contracts";
 import { isSyncAuthError, SyncAuthFailure, type VersioningAuth } from "./remote-auth.js";
 
 export type AutoMode = "off" | "follow" | "full";
@@ -12,7 +12,7 @@ export interface AutoSyncConfig {
 
 export interface AutoSyncDeps {
   config(): AutoSyncConfig;
-  run(mode: RunMode, isCurrent: () => boolean, signal: AbortSignal, repair?: VersioningAuth): Promise<boolean>;
+  run(mode: RunMode, isCurrent: () => boolean, signal: AbortSignal, repair?: VersioningAuth, manual?: boolean): Promise<boolean>;
   authTarget(): string | null;
   hasConflict(): boolean;
   wake(mode: RunMode): void;
@@ -109,11 +109,11 @@ export class AutoSync {
     return mode === "full" ? "sync" : mode === "follow" ? "pull" : null;
   }
 
-  async run(mode: RunMode, context: PeriodicRunContext): Promise<PeriodicRunOutcome | void> {
+  async run(mode: RunMode, context: { signal: AbortSignal; isCurrent(): boolean; manual?: boolean }): Promise<"skipped" | void> {
     const repair = this.repair && this.repairMode(this.repair) === mode ? this.repair : undefined;
     const isCurrent = () => context.isCurrent() && (!repair || this.repair === repair);
     try {
-      const ran = await this.d.run(mode, isCurrent, context.signal, repair);
+      const ran = await this.d.run(mode, isCurrent, context.signal, repair, context.manual);
       if (!ran) return "skipped";
       if (ran && isCurrent()) this.restart();
     } catch (error) {

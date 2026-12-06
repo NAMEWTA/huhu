@@ -2,7 +2,7 @@ import { _electron as electron, expect, test } from "@playwright/test";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { openApp, root, USER_DATA_ARG } from "./helpers/launch.js";
+import { openApp, root, USER_DATA_ARG, withPluginChoices } from "./helpers/launch.js";
 
 const MODULES = ["工作台", "任务", "知识库", "收件箱", "保险箱", "自动化", "版本历史", "远程连接", "homecli", "健康中心", "能力网关", "插件中心", "设置"];
 
@@ -48,7 +48,7 @@ test("Engine 断开：显示未连接 Banner，可重启恢复", async () => {
 });
 
 test("插件停用：模块入口消失，页面不报错", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "插件中心" }).first().click();

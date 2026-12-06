@@ -155,7 +155,7 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
     return ready(task.title);
   };
 
-  const registration = {
+  const registration: Record<keyof typeof actionIds, ScopedAutomationHandlers> = {
     scan: {
       async preflight({ params }, { signal }) {
         const source = scanner();
@@ -176,7 +176,7 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
           return { kind: "scan", candidates: selected.candidates, skipped: selected.skipped, instructions, maxConcurrent: filter.maxConcurrent };
         });
       },
-      inspect: (reference) => runs.inspect(reference),
+      inspect: async (reference) => runs.inspect(reference),
     },
     template: {
       async preflight({ params }) {
@@ -201,7 +201,7 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
           return { kind: "template", task: { id, title: task.title, body: task.body, version: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash, execution: task.execution } };
         });
       },
-      inspect: (reference) => runs.inspect(reference),
+      inspect: async (reference) => runs.inspect(reference),
     },
     remind: {
       async preflight({ target }) {
@@ -231,9 +231,9 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
           return { kind: "follow-up", input: { taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash, scheduledFor, followUpId: context.occurrence.occurrenceId } };
         });
       },
-      inspect: (reference) => runs.inspect(reference),
+      inspect: async (reference) => runs.inspect(reference),
     },
-  } satisfies Record<keyof typeof actionIds, ScopedAutomationHandlers>;
+  };
 
   api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, async (host, binding) => {
     host.registerAction(scan, { ...registration.scan, verifyObject: verify });

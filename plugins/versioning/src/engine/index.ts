@@ -1,5 +1,5 @@
 import path from "node:path";
-import { HuhuError, KINDS, TASK_SCHEMA_VERSION, errors, isWorkbenchCaller, periodicPlanSourceService, type PeriodicPlanSource } from "@huhu/contracts";
+import { HuhuError, KINDS, TASK_SCHEMA_VERSION, errors, isWorkbenchCaller } from "@huhu/contracts";
 import { machineId, normalizeRelPath, protectedKindOf, parseFrontmatter, parseTaskBody, patchFrontmatter, replaceBody, replaceTaskSection, splitDocument } from "@huhu/vault";
 import type { Context } from "@huhu/cordis";
 import { bindCapability, ExposureStore, OperationReceipts, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
@@ -12,7 +12,7 @@ import { allowToolPath, assertToolPath, VaultGit, type RepositoryBaseline } from
 import { GitRemoteCredentials, httpTarget, type GitAuthSummary, type GitCredentialHost } from "./remote-auth.js";
 import type { SafeGitSnapshots } from "./safe-git.js";
 import { VaultSync, type KnowledgeSyncPolicy, type SyncTreeValidation } from "./sync.js";
-import { GitSyncPlans, gitPlanMode } from "./sync-plans.js";
+import { GitSyncPlans } from "./sync-plans.js";
 
 export { versioningCapabilityDescriptors } from "./descriptors.js";
 export { FileHistory } from "./history.js";
@@ -259,18 +259,13 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   let publishStatus = () => {};
   const auto = new AutoSync({
     config: () => sync.config(),
-    run: (mode, isCurrent, signal, repair) => sync.runAutomatic(mode, isCurrent, repair, signal),
+    run: (mode, isCurrent, signal, repair, manual) => sync.runAutomatic(mode, isCurrent, repair, signal, manual),
     authTarget: () => sync.authTarget(),
     hasConflict: () => sync.status().name === "conflict",
     wake: (mode) => plans.wake(mode),
     onChange: () => publishStatus(),
   });
-  api.provide(periodicPlanSourceService("versioning"), {
-    signal: planLifetime.signal,
-    legacy: () => plans.legacy(sync.legacyPlanConfig()),
-    availability: (plan) => (!sync.config().remote ? { state: "blocked", reason: "target-unavailable", detail: "尚未配置 Git 远端" } : auto.availability(gitPlanMode(plan))),
-    run: (plan, context) => auto.run(gitPlanMode(plan), context),
-  } satisfies PeriodicPlanSource);
+  plans.register(auto, () => !!sync.config().remote, async () => (await git.baseline()).head);
   publishStatus = () => {
     const st = sync.status();
     const paused = auto.state().pausedReason;
@@ -291,7 +286,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   });
   api.defineCapability(
     bindCapability(caps.syncGet, async (c) => {
-      await plans.importLegacy();
       return external(c) ? sync.toolConfig() : { ...sync.config(), revision: sync.toolConfig().revision, ...(plans.available() && { periodics: plans.plans() }) };
     }),
   );
@@ -345,7 +339,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   );
   api.defineCapability(
     bindCapability(caps.syncUpdate, async (c, { expectedRevision, expectedPlans, ...patch }) => {
-      await plans.importLegacy();
       const previous = sync.config();
       const touched = { mode: patch.mode !== undefined && patch.mode !== previous.mode, pull: patch.pullIntervalSec !== undefined, sync: patch.pushIntervalSec !== undefined };
       const revisions = plans.revisions();
@@ -357,7 +350,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
         c.signal,
         required(c, expectedRevision, "expectedRevision"),
         () => check(c, caps.syncUpdate.name),
-        configure ? (config) => plans.configure(config, touched, revisions, c.signal) : undefined,
+        configure ? (config) => plans.configure(config, touched, revisions, c) : undefined,
         external(c),
       );
       auto.configChanged();

@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, fileMore, fileRowAction, localWebLink, sshSetting, sshSidebar, sshTool } from "./workbench.js";
 import type { CapabilityCatalogEntry } from "../../../packages/contracts/src/capability.js";
 
@@ -18,7 +18,7 @@ test("H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效"
   const startup = await startFakeSsh();
   const restored = await startFakeSsh();
   try {
-    const fixture = await openApp();
+    const fixture = await openApp({}, withPluginChoices({ ssh: true }));
     const { page } = fixture;
     const call = <T>(capability: string, input?: unknown) => desktopCall<T>(page, capability, input);
     let originalPreferences: [string, string | null][] = [];
@@ -103,7 +103,7 @@ test("H10.2 非预期断线显示下一次重连并允许取消", async () => {
   test.setTimeout(45_000);
   const server = await startFakeSsh();
   try {
-    const fixture = await openApp();
+    const fixture = await openApp({}, withPluginChoices({ ssh: true }));
     const { page } = fixture;
     const call = <T>(capability: string, input?: unknown) => desktopCall<T>(page, capability, input);
     try {
@@ -177,7 +177,7 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
     },
   });
   try {
-    const fixture = await openApp();
+    const fixture = await openApp({}, withPluginChoices({ ssh: true }));
     const { page } = fixture;
     let previous: string | null | undefined;
     try {
@@ -278,7 +278,7 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
 });
 
 test("A12 SSH recording settings apply to the workspace and can be restored", async () => {
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const server = await startFakeSsh();
   const preferenceKey = "huhu.ssh.device-preferences.v1";
   let previousPreferences: string | null | undefined;
@@ -355,7 +355,7 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
   server.fs.files.set("/home/test/.hidden", Buffer.from("hidden"));
   server.fs.files.set("/home/test/a-small", Buffer.from("small"));
   server.fs.files.set("/home/test/z-large", Buffer.alloc(450));
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const preferenceKey = "huhu.ssh.device-preferences.v1";
   let before: string | null | undefined;
   try {
@@ -549,7 +549,7 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
 });
 
 test("SSH settings reflect the shared gateway policy and provide redacted client samples", async () => {
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true, mcp: true }));
   const { app, page, vault } = fixture;
   const password = randomUUID();
   const server = await startFakeSsh({ password });
@@ -671,7 +671,7 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
 
 test("SSH host grants are editable from desktop and invited browser workbenches", async () => {
   test.skip(!browserBinary, "需要 Playwright Chromium 或 Microsoft Edge");
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   let browser: Browser | undefined;
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });

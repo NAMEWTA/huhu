@@ -111,7 +111,7 @@ export class MailOutbox {
     this.storage = new OutboxStorage(files);
   }
 
-  async submit(input: z.infer<typeof outboxSubmitInput>, requestSignal?: AbortSignal) {
+  async submit(input: z.infer<typeof outboxSubmitInput>, requestSignal?: AbortSignal, assertAdmissible?: () => void) {
     const { draftId, expectedRevision: revision } = outboxSubmitInput.parse(input);
     const operationId = operationIdFor(draftId, revision);
     return this.mutate(requestSignal, async (signal) => {
@@ -120,7 +120,7 @@ export class MailOutbox {
       for (const record of this.storage.records()) {
         if (record.draftId === draftId) throw unavailable("retry-required", "此草稿已有投递记录，请从发件记录选择可重试的收件人");
       }
-      return this.claim({ operationId, draftId, revision }, signal);
+      return this.claim({ operationId, draftId, revision }, signal, assertAdmissible);
     });
   }
 
@@ -163,6 +163,16 @@ export class MailOutbox {
     const { operationId } = outboxStatusInput.parse(input);
     const stored = this.storage.read(operationId);
     if (!stored) return null;
+    return this.view(stored, external);
+  }
+
+  inspectScheduled(operationId: string) {
+    this.lifetime.throwIfAborted();
+    const stored = this.storage.read(operationIdSchema.parse(operationId));
+    return stored ? { registered: true as const, delivery: this.view(stored, false) } : { registered: false as const };
+  }
+
+  private view(stored: NonNullable<ReturnType<OutboxStorage["read"]>>, external: boolean): z.infer<typeof outboxView> {
     const { record, version } = stored;
     if ("deleted" in record) return external ? null : evidenceView(record);
     if (external && (!record.draft.accountId || !this.accounts?.visibleDefinition(record.draft.accountId))) return null;
@@ -282,7 +292,7 @@ export class MailOutbox {
     return { operationId, messageId, draftId, revision, claimedAt, ...(retry && { retry }), subject: draft.subject, state };
   }
 
-  private async claim({ operationId, draftId, revision, retry, selected }: Claim, signal: AbortSignal) {
+  private async claim({ operationId, draftId, revision, retry, selected }: Claim, signal: AbortSignal, assertAdmissible?: () => void) {
     const frozen = this.drafts.freezeForSend(draftId, revision);
     const draft = selected ? retainSelected(frozen.draft, selected) : frozen.draft;
     if (draft.reply && draft.accountId !== draft.reply.accountId) throw unavailable("reply-origin-mismatch", "回复必须使用原邮件所属的邮箱。");
@@ -318,6 +328,10 @@ export class MailOutbox {
       result: null,
     };
     signal.throwIfAborted();
+    if (assertAdmissible && (sender.authState["account-password"] !== "configured" || accounts.visibleDefinition(sender.accountId)?.revision !== sender.revision)) {
+      throw unavailable("sender-not-available", "发件账户配置或凭据已变化。");
+    }
+    assertAdmissible?.();
     const deliverySignal = AbortSignal.any([this.lifetime, accounts.signal(sender.accountId)]);
     const { version } = await this.storage.write(intent, null);
     const attempt = this.deliver(intent, version, sender.accountId, frozen.attachments, accounts, transport, deliverySignal).finally(() => {
