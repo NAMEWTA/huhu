@@ -3,6 +3,7 @@ export * from "./task-automation-views.js";
 export { FocusPauseOnClose } from "./home/FocusPauseOnClose.js";
 export * from "./engine-client/client.js";
 export * from "./engine-client/query.js";
+export * from "./engine-client/transfers.js";
 export * from "./state/ui-store.js";
 export * from "./shell/AppShell.js";
 export { focusOpenedModule } from "./shell/destination-focus.js";

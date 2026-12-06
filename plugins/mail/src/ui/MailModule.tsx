@@ -219,6 +219,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const activeOperationId = operationId ?? operation?.operationId;
   const readOnly = access.data?.readOnly !== false;
   const accountSetup = useHasCapability("mail.accounts.save");
+  const canManageAccounts = useHasCapability("mail.accounts.rename");
   const aiSettings = useHasCapability("mail.ai.saveSettings");
   const scheduledSync = new Map(syncSettings.data?.accounts.map((state) => [state.accountId, state]));
   const isSyncing = (id: string) => rowSync.get(id)?.busy || scheduledSync.get(id)?.phase === "refreshing";
@@ -502,6 +503,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   }
 
   const pendingRemovals =
+    canManageAccounts &&
     accountSetupAvailable &&
     accounts.data?.pendingRemovals?.map((target) => (
       <Button
@@ -662,7 +664,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
                             oauth={!!row.definition.oauth}
                             status={accountStatus(row, !!isSyncing(row.accountId), rowSync.get(row.accountId)?.failure, scheduledSync.get(row.accountId), accounts.isError)}
                             {...(!readOnly && canRefreshAccount(row) && { onRefresh: () => void refreshAccount(row) })}
-                            {...(accountSetupAvailable && { onManage: (kind: MailAccountAction, trigger: HTMLButtonElement) => manageAccount(row, kind, trigger) })}
+                            {...(canManageAccounts && accountSetupAvailable && { onManage: (kind: MailAccountAction, trigger: HTMLButtonElement) => manageAccount(row, kind, trigger) })}
                             onSelect={() => {
                               if (row.accountId !== accountId) clearLocation();
                               chooseAccount(row);
@@ -745,7 +747,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
                 icon={Mail}
                 variant="page"
                 title="还没有邮箱账户"
-                hint={!accountSetup ? "请在桌面端添加邮箱。" : readOnly ? "此 Vault 为只读。" : accounts.data?.available ? "添加账户后，在这里查看已接入的邮箱。" : "此主机的本机邮箱凭据存储不可用。"}
+                hint={!accountSetup ? "当前连接无法添加邮箱。" : readOnly ? "此 Vault 为只读。" : accounts.data?.available ? "添加账户后，在这里查看已接入的邮箱。" : "此主机的本机邮箱凭据存储不可用。"}
               />
             </div>
             {pendingRemovals}

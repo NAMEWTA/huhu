@@ -100,10 +100,10 @@ async function waitFor(assert: () => void) {
   });
 }
 
-async function open(repair?: MailAccount) {
+async function open(repair?: MailAccount, desktop = false) {
   await act(() =>
     root.render(
-      <EngineProvider endpoint={endpoint}>
+      <EngineProvider endpoint={desktop ? { ...endpoint, host: { kind: "desktop", token: "fixture" } } : endpoint}>
         <MailAccountDialog {...(repair && { repair })} onClose={onClose} onSaved={onSaved} />
       </EngineProvider>,
     ),
@@ -382,7 +382,7 @@ it("shows a failed save on the folder step and keeps the setup usable for anothe
 
 it("uses two steps for browser authorization and hands over the finished account", async () => {
   handlers["mail.oauth.begin"] = () => ok({ sessionId: "oauth-1", host: "engine.test", phase: "configured", accountId: "oauth-account" });
-  await open();
+  await open(undefined, true);
   const provider = field<HTMLSelectElement>('select[name="provider"]');
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!;
@@ -409,7 +409,7 @@ it("releases a waiting browser authorization when the user goes back", async () 
   handlers["mail.oauth.begin"] = () => ok({ sessionId: "oauth-2", host: "engine.test", phase: "waiting" });
   handlers["mail.oauth.status"] = () => ok({ sessionId: "oauth-2", host: "engine.test", phase: "waiting" });
   handlers["mail.oauth.cancel"] = () => ok({ sessionId: "oauth-2", host: "engine.test", phase: "cancelled" });
-  await open();
+  await open(undefined, true);
   const provider = field<HTMLSelectElement>('select[name="provider"]');
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!;
@@ -424,6 +424,34 @@ it("releases a waiting browser authorization when the user goes back", async () 
   await click("上一步");
   await waitFor(() => expect(callsOf("mail.oauth.cancel").map((call) => call.input)).toEqual([{ sessionId: "oauth-2" }]));
   expect(onSaved).not.toHaveBeenCalled();
+});
+
+it("shows the Web configuration requirement and offers an authorization link when popups are blocked", async () => {
+  const authorizationUrl = "https://provider.example.test/authorize?state=synthetic";
+  const callbackUrl = "https://mail-dialog.test/mail/oauth/callback";
+  handlers["mail.oauth.availability"] = () => ok({ host: "engine.test", gmail: true, outlook: false, callbackUrl });
+  handlers["mail.oauth.begin"] = () => ok({ sessionId: "oauth-web", host: "engine.test", phase: "waiting", authorizationUrl });
+  handlers["mail.oauth.cancel"] = () => ok({ sessionId: "oauth-web", host: "engine.test", phase: "cancelled" });
+  const popup = vi.spyOn(window, "open").mockReturnValue(null);
+  try {
+    await open();
+    const provider = field<HTMLSelectElement>('select[name="provider"]');
+    await act(async () => {
+      provider.value = "gmail";
+      provider.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await type(field('input[name="email"]'), "person@gmail.test");
+    await click("下一步");
+    await waitFor(() => expect(button("开始 OAuth 授权").disabled).toBe(false));
+    expect(document.body.textContent).toContain(callbackUrl);
+    await click("开始 OAuth 授权");
+    expect(popup).toHaveBeenCalledWith("about:blank", "_blank");
+    const link = document.querySelector<HTMLAnchorElement>('a[target="_blank"][href^="https://provider.example.test"]');
+    expect(link?.href).toBe(authorizationUrl);
+    expect(link?.rel).toBe("noopener noreferrer");
+  } finally {
+    popup.mockRestore();
+  }
 });
 
 it("keeps the repair path as a single form that updates only the credential", async () => {

@@ -10,5 +10,5 @@ export { MAIL_OUTBOX_SERVICE, type MailOutboxService } from "./outbox.js";
 export { createMailSmtpTransport, type MailSmtpTransport } from "./smtp.js";
 export type { MailLocationTarget } from "./conversations.js";
 export type { MailSyncOptions } from "./sync-schedule.js";
-export { createMailOAuth, type MailOAuthClients, type MailOAuthRuntime } from "./oauth-provider.js";
-export { mailOAuthCapabilityDescriptors } from "./oauth-sessions.js";
+export { createMailOAuth, createMailWebOAuthIssuers, type MailOAuthClients, type MailOAuthRuntime } from "./oauth-provider.js";
+export { MAIL_WEB_OAUTH_SERVICE, mailOAuthCapabilityDescriptors, type MailWebOAuthCallback, type MailWebOAuthOptions } from "./oauth-sessions.js";

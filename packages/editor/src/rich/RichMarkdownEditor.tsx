@@ -31,6 +31,7 @@ import { getSharedMarkdownManager } from "@/editor/utils/md-singleton";
 import { stripFrontmatter } from "../vendor/open-knowledge/core/src/extensions/frontmatter";
 import { SourceEditor } from "@/editor/SourceEditor";
 import { TiptapEditor } from "@/editor/TiptapEditor";
+import { openFilePickerAndUpload } from "@/editor/slash-command/component-items";
 import { replaceRawBody } from "../vendor/open-knowledge/server-bridge/bridge-intake";
 import { acquireProvider } from "../host/provider-pool";
 import { registerAtReference, type ReferenceCandidate } from "./at-reference";
@@ -76,6 +77,7 @@ function ReadonlyProperties({ provider, heading, managedKeys, managedHint }: { p
 
 /** EditorPort + 大纲跳转 / 撤销重做。批注锚点不经由这里：富文本选区不会被换算成源码偏移（S4，D05）。 */
 export interface RichEditorPort extends EditorPort {
+  pickAttachment?(): void;
   getSourceSelection(): { quote: string; prefix: string; suffix: string; start?: number; end?: number } | null;
   prepareModeChange?(next: EditorViewMode): void;
   /** 把源码偏移所在行设为光标（大纲跳转） */
@@ -476,6 +478,10 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       focus() {
         if (mode === "source") cm()?.focus();
         else tip()?.commands.focus();
+      },
+      pickAttachment() {
+        const editor = tip();
+        if (editor && !isRead() && mode !== "source") openFilePickerAndUpload({ editor });
       },
       getSelection() {
         if (mode === "source") {

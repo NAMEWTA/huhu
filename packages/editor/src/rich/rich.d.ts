@@ -13,6 +13,7 @@ export interface OutlineHeading {
 }
 
 export interface RichEditorPort extends EditorPort {
+  pickAttachment?(): void;
   getSourceSelection(): { quote: string; prefix: string; suffix: string; start?: number; end?: number } | null;
   prepareModeChange?(next: EditorViewMode): void;
   gotoLine(line: number): void;

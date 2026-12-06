@@ -273,6 +273,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   const undoDisabled = !canUndo || reading || mode === "source";
   const redoDisabled = !canRedo || reading || mode === "source";
   const secondaryActions = [
+    { label: "选择附件", disabled: readOnly || reading || mode === "source", run: () => editor.current?.pickAttachment?.() },
     { label: n.undoEdit, disabled: undoDisabled, run: undo },
     { label: n.redoEdit, disabled: redoDisabled, run: redo },
     { label: n.exportMd, run: exportMarkdown },

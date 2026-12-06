@@ -167,7 +167,15 @@ export function importPackage(
   const zipBytes = readFileSync(zipPath);
   let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipSync(zipBytes, { filter: (f) => f.originalSize <= MAX_FILE_BYTES || reject(`文件过大：${f.name}`) });
+    let expanded = 0;
+    entries = unzipSync(zipBytes, {
+      filter(file) {
+        if (file.originalSize > MAX_FILE_BYTES) reject(`文件过大：${file.name}`);
+        if (file.name !== PACKAGE_MANIFEST) expanded += file.originalSize;
+        if (expanded > MAX_TOTAL_BYTES) reject("解压后总大小超过 4 GiB");
+        return true;
+      },
+    });
   } catch (e) {
     if (e instanceof Error && e.name === "HuhuError") throw e;
     return reject("不是有效的 zip 文件");

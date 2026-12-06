@@ -1,14 +1,22 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { errors, HuhuError } from "@huhu/contracts";
-import { bindCapability, CredentialError, defineCapabilityDescriptor, type CapabilityContext, type HuhuApi, type OperationReceipts } from "@huhu/kernel";
+import { bindCapability, CredentialError, defineCapabilityDescriptor, type CapabilityContext, type HuhuApi, type OperationReceipts, type WebSessionPrincipal } from "@huhu/kernel";
 import { z } from "zod";
 import type { openMailAccounts } from "./accounts.js";
 import { MailOAuthError, oauthProvider, requestOAuthToken, verifyOAuthIdentity, type MailOAuthRuntime, type OAuthIssue } from "./oauth-provider.js";
 
 import { mailRequestId, mailTool, requireMailCaller } from "./tool-access.js";
+import type { MailWebPrincipalLookup } from "./web-attachments.js";
 
 const callbackPath = "/mail/oauth/callback";
+export const MAIL_WEB_OAUTH_SERVICE = "webOAuthCallback:mail";
+export type MailWebOAuthCallback = (request: IncomingMessage, response: ServerResponse, origin: string) => void;
+export interface MailWebOAuthOptions {
+  /** Return the current configured HTTPS origin if the session was admitted there. */
+  callbackOrigin(session: WebSessionPrincipal): string | undefined;
+  issuers: MailOAuthRuntime["issuers"];
+}
 const id = z.uuidv4();
 const sessionKey = z.strictObject({ sessionId: id });
 const beginInput = z.strictObject({
@@ -32,18 +40,18 @@ export const mailOAuthCapabilityDescriptors = {
     risk: "normal",
     scope: "read",
     input: z.strictObject({}),
-    output: z.strictObject({ host: z.string(), gmail: z.boolean(), outlook: z.boolean() }),
+    output: z.strictObject({ host: z.string(), gmail: z.boolean(), outlook: z.boolean(), callbackUrl: z.url().optional() }),
   }),
   begin: defineCapabilityDescriptor({
     ...mailTool,
     name: "mail.oauth.begin",
     title: "发起邮箱授权",
-    description: "在 Engine 主机的系统浏览器为当前 Vault 发起邮箱授权或重新授权。",
+    description: "为当前 Vault 发起邮箱授权或重新授权，桌面打开系统浏览器，Web 返回授权地址。",
     risk: "high",
     scope: "write",
     idempotency: "handler",
     input: beginInput,
-    output: sessionOutput,
+    output: sessionOutput.extend({ authorizationUrl: z.url().optional() }),
   }),
   status: defineCapabilityDescriptor({
     ...mailTool,
@@ -71,7 +79,7 @@ type Status = z.infer<typeof sessionOutput>;
 
 type Receipt = NonNullable<ReturnType<OperationReceipts["lookup"]>>;
 type Accepted = Extract<Receipt, { phase: "accepted" }>;
-type Session = { status: Status; actor: string; receipt: Accepted; key: string; controller: AbortController; close: () => void; stop?: "cancelled" | "expired" | "unknown" };
+type Session = { status: Status; actor: string; receipt: Accepted; key: string; controller: AbortController; close: () => void; authorizationUrl?: string; stop?: "cancelled" | "expired" | "unknown" };
 type IntentStore = { ledger: OperationReceipts; vaultInstance: string };
 type Intent = { owner: string; capability: "mail.oauth.begin" | "mail.oauth.cancel"; key: string };
 const random = () => randomBytes(32).toString("base64url");
@@ -87,8 +95,17 @@ function reasonOf(error: unknown): OAuthIssue {
 }
 
 /** Session secrets and callback listeners are scoped to this one Vault/plugin lifetime. */
-export function registerMailOAuth(api: HuhuApi, accounts: ReturnType<typeof openMailAccounts> | undefined, runtime: MailOAuthRuntime | undefined, lifetime: AbortSignal, intents: IntentStore | undefined) {
+export function registerMailOAuth(
+  api: HuhuApi,
+  accounts: ReturnType<typeof openMailAccounts> | undefined,
+  runtime: MailOAuthRuntime | undefined,
+  lifetime: AbortSignal,
+  intents: IntentStore | undefined,
+  webPrincipal?: MailWebPrincipalLookup,
+  webOAuth?: MailWebOAuthOptions,
+) {
   const sessions = new Map<string, Session>();
+  const callbacks = new Map<string, MailWebOAuthCallback>();
   const pending = new Set<Promise<void>>();
   const now = runtime?.now ?? Date.now;
   const host = runtime?.hostLabel ?? "当前 Engine 主机";
@@ -96,6 +113,43 @@ export function registerMailOAuth(api: HuhuApi, accounts: ReturnType<typeof open
   const indexOwner = createHash("sha256")
     .update(JSON.stringify([intents?.vaultInstance, "mail.oauth.session-index"]))
     .digest("hex");
+
+  function browserSession({ caller, subject }: CapabilityContext): WebSessionPrincipal | undefined {
+    if (!caller.startsWith("web:") || !subject) return;
+    const principal = webPrincipal?.(caller, subject);
+    return principal?.caller === caller && principal.subject === subject && !principal.signal.aborted ? principal : undefined;
+  }
+
+  function browserOrigin(session: WebSessionPrincipal | undefined): string | undefined {
+    if (!session || session.signal.aborted || session.expiresAt <= Date.now()) return;
+    const configured = webOAuth?.callbackOrigin(session);
+    if (!configured) return;
+    const origin = URL.canParse(configured) ? new URL(configured) : undefined;
+    if (origin?.protocol === "https:" && origin.origin === configured) return configured;
+  }
+
+  function callbackResponse(response: ServerResponse, status: number, message: string) {
+    response
+      .writeHead(status, {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "no-store",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff",
+        "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+      })
+      .end(message);
+  }
+
+  if (webOAuth && webPrincipal) {
+    const handler: MailWebOAuthCallback = (request, response, origin) => {
+      const url = request.url?.startsWith("/") && !request.url.startsWith("//") ? URL.parse(request.url, origin) : null;
+      const state = url?.searchParams.get("state");
+      const callback = state && /^[\w-]{43}$/.test(state) && callbacks.get(state);
+      if (!callback) callbackResponse(response, 400, "This authorization response is invalid or has already been used.");
+      else callback(request, response, origin);
+    };
+    api.provide(MAIL_WEB_OAUTH_SERVICE, handler);
+  }
 
   function persist(receipt: Accepted, status: Status) {
     if (status.phase === "unknown" || ledger?.lookup(receipt.owner, { operationId: receipt.operationId })?.phase !== "accepted") return;
@@ -178,11 +232,12 @@ export function registerMailOAuth(api: HuhuApi, accounts: ReturnType<typeof open
   }
 
   api.defineCapability(
-    bindCapability(mailOAuthCapabilityDescriptors.availability, () => ({
-      host: runtime?.hostLabel ?? "当前 Engine 主机",
-      gmail: Boolean(accounts && runtime?.issuers.gmail),
-      outlook: Boolean(accounts && runtime?.issuers.outlook),
-    })),
+    bindCapability(mailOAuthCapabilityDescriptors.availability, (context) => {
+      const web = context.caller.startsWith("web:");
+      const origin = web ? browserOrigin(browserSession(context)) : undefined;
+      const issuers = web ? (origin ? webOAuth?.issuers : undefined) : runtime?.issuers;
+      return { host, gmail: Boolean(accounts && issuers?.gmail), outlook: Boolean(accounts && issuers?.outlook), ...(origin && { callbackUrl: new URL(callbackPath, origin).href }) };
+    }),
   );
   api.defineCapability(
     bindCapability(mailOAuthCapabilityDescriptors.begin, async (context, input) => {
@@ -190,11 +245,19 @@ export function registerMailOAuth(api: HuhuApi, accounts: ReturnType<typeof open
       api.vault.files.assertWritable();
       signal.throwIfAborted();
       lifetime.throwIfAborted();
+      const web = context.caller.startsWith("web:");
+      const browser = web ? browserSession(context) : undefined;
+      const origin = browserOrigin(browser);
+      const issuer = web ? (origin ? webOAuth?.issuers[input.provider] : undefined) : runtime?.issuers[input.provider];
       const intent = intentOf(context, "mail.oauth.begin", input.requestId);
+      const outcome = async (sessionId: string) => {
+        const status = await resumedStatus(context, sessionId);
+        const session = sessions.get(sessionId);
+        return { ...status, ...(web && status.phase === "waiting" && session?.authorizationUrl && { authorizationUrl: session.authorizationUrl }) };
+      };
       const prior = replay(intent, input);
-      if (prior) return resumedStatus(context, prior.operationId);
-      const issuer = runtime?.issuers[input.provider];
-      if (!runtime || !issuer || !accounts || !ledger) throw new HuhuError("INVALID_INPUT", "当前 Engine 主机尚未配置此邮件授权客户端。", { details: { reason: "not-configured" } });
+      if (prior) return outcome(prior.operationId);
+      if (!issuer || !accounts || !ledger) throw new HuhuError("INVALID_INPUT", "当前 Engine 主机尚未配置此邮件授权客户端。", { details: { reason: "not-configured" } });
       const previous = input.repair ? accounts.readDefinition(input.repair.accountId) : undefined;
       if (
         input.repair &&
@@ -209,8 +272,9 @@ export function registerMailOAuth(api: HuhuApi, accounts: ReturnType<typeof open
       const current = (await accounts.list()).find(({ definition }) => definition.settings.provider === input.provider && definition.settings.email.toLowerCase() === input.email.toLowerCase());
       signal.throwIfAborted();
       lifetime.throwIfAborted();
+      browser?.signal.throwIfAborted();
       const concurrent = replay(intent, input);
-      if (concurrent) return resumedStatus(context, concurrent.operationId);
+      if (concurrent) return outcome(concurrent.operationId);
       if (!input.repair && current) throw new HuhuError("VERSION_CONFLICT", "该邮箱已存在，请使用重新授权。", { details: { reason: "account-changed" } });
       const key = `${input.provider}:${input.email.toLowerCase()}`;
       if ([...sessions.values()].some((session) => session.key === key && live(session))) throw errors.invalidInput("此邮箱已有在途授权。");
@@ -219,27 +283,32 @@ export function registerMailOAuth(api: HuhuApi, accounts: ReturnType<typeof open
       // The persisted claim ID identifies the session. Only live process state holds its authorization material.
       const receipt = claim(intent, input);
       const sessionId = receipt.operationId;
-      if (receipt.phase !== "accepted") return resumedStatus(context, sessionId);
+      if (receipt.phase !== "accepted") return outcome(sessionId);
       const accountId = input.repair?.accountId ?? randomUUID();
       const index = ledger.claim(indexOwner, "mail.oauth.session-index", sessionId, {}).entry;
       if (index.phase === "accepted") ledger.complete(index, "completed", { ok: true, data: sessionIndex.parse({ actor: intent.owner, accountId }) });
       const controller = new AbortController();
-      const active = AbortSignal.any([lifetime, controller.signal, ...(input.repair ? [accounts.signal(input.repair.accountId)] : [])]);
+      const active = AbortSignal.any([lifetime, controller.signal, ...(browser ? [browser.signal] : []), ...(input.repair ? [accounts.signal(input.repair.accountId)] : [])]);
       const state = random();
       const nonce = random();
       const verifier = random();
-      let redirect: URL | undefined;
+      let redirect = origin ? new URL(callbackPath, origin) : undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
       let closed = false;
       const scopes = input.smtp || input.provider !== "outlook" ? issuer.scopes : issuer.scopes.filter((scope) => !/\/SMTP\.Send$/i.test(scope));
-      const server = createServer((request, response) => {
-        response.setHeader("Content-Type", "text/plain; charset=utf-8");
-        response.setHeader("Cache-Control", "no-store");
-        response.setHeader("Referrer-Policy", "no-referrer");
-        const fail = () => {
-          response.writeHead(400).end("This authorization response is invalid or has already been used.");
-        };
-        if (!redirect || request.method !== "GET" || request.headers.host !== redirect.host || !request.url?.startsWith("/") || request.url.startsWith("//") || active.aborted || session.status.phase !== "waiting") return fail();
+      const callback: MailWebOAuthCallback = (request, response, admittedOrigin) => {
+        const fail = () => callbackResponse(response, 400, "This authorization response is invalid or has already been used.");
+        if (
+          !redirect ||
+          admittedOrigin !== redirect.origin ||
+          (web && browserOrigin(browser) !== admittedOrigin) ||
+          request.method !== "GET" ||
+          !request.url?.startsWith("/") ||
+          request.url.startsWith("//") ||
+          active.aborted ||
+          session.status.phase !== "waiting"
+        )
+          return fail();
         let incoming: URL;
         try {
           incoming = new URL(request.url, redirect);
@@ -251,7 +320,7 @@ export function registerMailOAuth(api: HuhuApi, accounts: ReturnType<typeof open
         const code = values.get("code");
         const refused = values.get("error");
         if (refused && !code && values.getAll("error").length === 1) {
-          response.writeHead(200).end("Authorization ended. Return to Huhu.");
+          callbackResponse(response, 200, "Authorization ended. Return to Huhu.");
           end(session, "failed", refused === "access_denied" ? "denied" : "exchange-failed");
           return;
         }
@@ -260,11 +329,13 @@ export function registerMailOAuth(api: HuhuApi, accounts: ReturnType<typeof open
           ledger.claim(indexOwner, "mail.oauth.exchange", sessionId, {});
         } catch {
           end(session, "unknown", "commit-unconfirmed");
-          response.writeHead(503).end("Unable to confirm authorization. Return to Huhu.");
+          callbackResponse(response, 503, "Unable to confirm authorization. Return to Huhu.");
           return;
         }
         session.status = { ...session.status, phase: "finishing" };
-        response.writeHead(200).end("Response received. Return to Huhu to check the result.");
+        delete session.authorizationUrl;
+        callbacks.delete(state);
+        callbackResponse(response, 200, "Response received. Return to Huhu to check the result.");
         const redirectUri = redirect.href;
         const work = (async () => {
           try {
@@ -285,6 +356,7 @@ export function registerMailOAuth(api: HuhuApi, accounts: ReturnType<typeof open
             active.throwIfAborted();
             const saved = await accounts.saveOAuth(
               { sessionId, accountId, expectedRevision: input.repair?.expectedRevision ?? null, provider: input.provider, email: input.email, label: previous?.definition.settings.label ?? input.label, smtp: input.smtp },
+              issuer,
               identity,
               bundle,
               active,
@@ -301,33 +373,43 @@ export function registerMailOAuth(api: HuhuApi, accounts: ReturnType<typeof open
         })();
         pending.add(work);
         void work.then(() => pending.delete(work));
-      });
+      };
+      const server = web
+        ? undefined
+        : createServer((request, response) => {
+            callback(request, response, redirect && request.headers.host === redirect.host ? redirect.origin : "");
+          });
       const close = () => {
         if (closed) return;
         closed = true;
         clearTimeout(timer);
         active.removeEventListener("abort", aborted);
-        server.close();
-        server.closeIdleConnections();
+        delete session.authorizationUrl;
+        callbacks.delete(state);
+        server?.close();
+        server?.closeIdleConnections();
       };
       const aborted = () => stop(session, session.status.phase === "waiting" ? "cancelled" : "unknown");
       const session: Session = { status: { sessionId, host, phase: "waiting" }, actor: intent.owner, receipt, key, controller, close };
       sessions.set(sessionId, session);
       active.addEventListener("abort", aborted, { once: true });
       try {
-        await new Promise<void>((resolve, reject) => {
-          server.once("error", reject);
-          server.listen(0, "127.0.0.1", () => {
-            if (closed) server.close();
-            resolve();
+        if (server) {
+          await new Promise<void>((resolve, reject) => {
+            server.once("error", reject);
+            server.listen(0, "127.0.0.1", () => {
+              if (closed) server.close();
+              resolve();
+            });
           });
-        });
+          const address = server.address();
+          if (!address || typeof address === "string") throw new Error();
+          redirect = new URL(`http://${issuer.callbackHost}:${address.port}${callbackPath}`);
+        }
         signal.throwIfAborted();
         active.throwIfAborted();
-        const address = server.address();
-        if (!address || typeof address === "string") throw new Error();
-        redirect = new URL(`http://${issuer.callbackHost}:${address.port}${callbackPath}`);
-        timer = setTimeout(() => stop(session, "expired"), runtime.ttlMs ?? 5 * 60_000);
+        if (!redirect) throw new Error();
+        timer = setTimeout(() => stop(session, "expired"), runtime?.ttlMs ?? 5 * 60_000);
         timer.unref();
         const auth = new URL(issuer.authorize);
         const parameters = new URLSearchParams({
@@ -349,16 +431,22 @@ export function registerMailOAuth(api: HuhuApi, accounts: ReturnType<typeof open
         }
         auth.search = parameters.toString();
         // After launch the listener belongs to the session, even if the RPC response is lost.
-        void runtime.openBrowser(auth.href).catch(() => {
-          if (session.status.phase === "waiting") end(session, "failed", "browser-unavailable");
-        });
+        if (web) {
+          session.authorizationUrl = auth.href;
+          callbacks.set(state, callback);
+        } else {
+          if (!runtime) throw new Error();
+          void runtime.openBrowser(auth.href).catch(() => {
+            if (session.status.phase === "waiting") end(session, "failed", "browser-unavailable");
+          });
+        }
       } catch {
         if (session.status.phase === "waiting") {
           if (signal.aborted || active.aborted) stop(session, "cancelled");
           else end(session, "failed", "browser-unavailable");
         }
       }
-      return session.status;
+      return { ...session.status, ...(session.authorizationUrl && { authorizationUrl: session.authorizationUrl }) };
     }),
   );
   api.defineCapability(bindCapability(mailOAuthCapabilityDescriptors.status, (context, { sessionId }) => resumedStatus(context, sessionId)));

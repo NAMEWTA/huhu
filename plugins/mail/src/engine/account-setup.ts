@@ -1,8 +1,9 @@
 import { mailActor, mailRequestId, mailTool, requireMailCaller } from "./tool-access.js";
 import { randomUUID } from "node:crypto";
-import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
-import { bindCapability, CredentialError, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
+import { errors, HuhuError } from "@huhu/contracts";
+import { bindCapability, CredentialError, defineCapabilityDescriptor, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
+import type { MailWebPrincipalLookup } from "./web-attachments.js";
 import { accountSettingsSchema, mailFolderSchema } from "./account-definition.js";
 import { accountVersion } from "./account-removals.js";
 import type { MailAccountDraft, openMailAccounts } from "./accounts.js";
@@ -67,7 +68,6 @@ export const accountSetupDescriptors = {
     idempotency: "handler",
     input: z.union([z.strictObject({ settings: accountSettingsSchema, password: passwordInput, requestId: mailRequestId }), accountVersion.extend({ password: passwordInput, requestId: mailRequestId })]),
     output: setupKey.extend({ folders: setupFolders }),
-    desktopOnly: true,
   }),
   accountsSave: defineCapabilityDescriptor({
     ...mailTool,
@@ -79,7 +79,6 @@ export const accountSetupDescriptors = {
     idempotency: "handler",
     input: setupKey.extend({ folders: z.array(z.string().min(1)).min(1).optional() }),
     output: z.strictObject({ accountId: z.string() }),
-    desktopOnly: true,
   }),
   accountsCancelSetup: defineCapabilityDescriptor({
     ...mailTool,
@@ -91,7 +90,6 @@ export const accountSetupDescriptors = {
     idempotency: "handler",
     input: setupKey,
     output: z.strictObject({}),
-    desktopOnly: true,
   }),
   accountsRename: defineCapabilityDescriptor({
     ...mailTool,
@@ -107,7 +105,14 @@ export const accountSetupDescriptors = {
   }),
 };
 
-export function registerAccountSetup(api: HuhuApi, accounts: ReturnType<typeof openMailAccounts> | undefined, serializeAddress: <T>(address: string, run: () => Promise<T>) => Promise<T>, lifetime: AbortSignal, once: MailIntents) {
+export function registerAccountSetup(
+  api: HuhuApi,
+  accounts: ReturnType<typeof openMailAccounts> | undefined,
+  serializeAddress: <T>(address: string, run: () => Promise<T>) => Promise<T>,
+  lifetime: AbortSignal,
+  once: MailIntents,
+  webPrincipal?: MailWebPrincipalLookup,
+) {
   const pending = new Map<string, Setup>();
   const savingAddresses = new Set<string>();
 
@@ -122,12 +127,16 @@ export function registerAccountSetup(api: HuhuApi, accounts: ReturnType<typeof o
     else close();
   }
 
-  function authorize(caller: string, name: string) {
-    requireMailCaller(caller, name, true);
+  function authorize({ caller, subject }: CapabilityContext, name: string) {
+    requireMailCaller(caller, name);
+    const browser = caller.startsWith("web:") && subject ? webPrincipal?.(caller, subject) : undefined;
+    if (caller.startsWith("web:") && (!browser || browser.caller !== caller || browser.subject !== subject || browser.signal.aborted || name === accountSetupDescriptors.accountsRename.name)) {
+      throw errors.permissionDenied(name);
+    }
     lifetime.throwIfAborted();
     api.vault.files.assertWritable();
     if (!accounts) throw new HuhuError("INTERNAL", "此主机的本机邮箱凭据存储不可用。");
-    return accounts;
+    return { owner: accounts, browser };
   }
 
   function ownSetup(setupId: string, actor: string) {
@@ -138,9 +147,9 @@ export function registerAccountSetup(api: HuhuApi, accounts: ReturnType<typeof o
 
   api.defineCapability(
     bindCapability(accountSetupDescriptors.accountsTestConnection, async (context, input) => {
-      const { caller, signal } = context;
+      const { signal } = context;
       const name = accountSetupDescriptors.accountsTestConnection.name;
-      const owner = authorize(caller, name);
+      const { owner, browser } = authorize(context, name);
       const actor = mailActor(context, name);
       return once(
         context,
@@ -161,15 +170,17 @@ export function registerAccountSetup(api: HuhuApi, accounts: ReturnType<typeof o
           const setup: Setup = { draft, actor, expiry, repair, cancel: new AbortController() };
           pending.set(setupId, setup);
           const abort = () => release(setupId, setup);
-          if (repair) {
-            const generation = owner.signal(input.accountId);
+          if (repair || browser) {
+            const generation = AbortSignal.any([...(repair ? [owner.signal(input.accountId)] : []), ...(browser ? [browser.signal] : [])]);
             generation.addEventListener("abort", abort, { once: true });
             setup.detachAccount = () => generation.removeEventListener("abort", abort);
+            if (generation.aborted) abort();
           }
           signal.addEventListener("abort", abort, { once: true });
           try {
             const folders = await draft.testConnection();
             signal.throwIfAborted();
+            browser?.signal.throwIfAborted();
             lifetime.throwIfAborted();
             setup.folders = folders;
             return { setupId, folders };
@@ -192,10 +203,10 @@ export function registerAccountSetup(api: HuhuApi, accounts: ReturnType<typeof o
 
   api.defineCapability(
     bindCapability(accountSetupDescriptors.accountsSave, async (context, input) => {
-      const { caller, signal } = context;
+      const { signal } = context;
       const { setupId, folders } = input;
       const name = accountSetupDescriptors.accountsSave.name;
-      const owner = authorize(caller, name);
+      const { owner } = authorize(context, name);
       const actor = mailActor(context, name);
       return once(
         context,
@@ -261,9 +272,9 @@ export function registerAccountSetup(api: HuhuApi, accounts: ReturnType<typeof o
     bindCapability(accountSetupDescriptors.accountsCancelSetup, (context, input) => {
       const { setupId } = input;
       const name = accountSetupDescriptors.accountsCancelSetup.name;
-      authorize(context.caller, name);
+      authorize(context, name);
       const actor = mailActor(context, name);
-      const local = isWorkbenchCaller(context.caller);
+      const local = context.caller === "desktop";
       return once(
         context,
         name,
@@ -282,9 +293,9 @@ export function registerAccountSetup(api: HuhuApi, accounts: ReturnType<typeof o
   );
   api.defineCapability(
     bindCapability(accountSetupDescriptors.accountsRename, async (context, { label, ...target }) => {
-      const { signal, caller } = context;
+      const { signal } = context;
       const name = accountSetupDescriptors.accountsRename.name;
-      const owner = authorize(caller, name);
+      const { owner } = authorize(context, name);
       try {
         return await once(
           context,

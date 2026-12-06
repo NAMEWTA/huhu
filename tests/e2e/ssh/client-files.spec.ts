@@ -1,17 +1,21 @@
 import { chromium, expect, test, type Browser } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { webKeyLink, type AccessKeyCreateResult, type PublicHostStatus } from "../../../packages/contracts/src/public-host.js";
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp } from "../helpers/launch.js";
-import { browserBinary, desktopCall, fileRowAction, localWebLink, sshSessionPanel } from "./workbench.js";
+import { browserBinary, desktopCall, fileRowAction, sshSessionPanel } from "./workbench.js";
+
+test.use({ trace: "off", screenshot: "off", video: "off" });
 
 test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原件", async () => {
   test.skip(!browserBinary, "需要 Playwright Chromium");
   test.setTimeout(60_000);
   const password = randomUUID();
   const server = await startFakeSsh({ password });
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, (vault) => seedPluginPreferences(vault, { ssh: true }));
   let browser: Browser | undefined;
   let releaseSecondPage: (() => void) | undefined;
   try {
@@ -33,11 +37,18 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
     await desktopCall(page, "ssh.hostKey.decide", { attemptId: pending.attemptId, hop: 0, promptId: pending.prompt.promptId, accept: true });
     await expect.poll(async () => (await state())?.state).toBe("connected");
 
-    const link = await localWebLink(page);
+    const host = await desktopCall<PublicHostStatus>(page, "host.configure", { enabled: true, bind: "127.0.0.1", port: 0 });
+    const key = await desktopCall<AccessKeyCreateResult>(page, "access.keys.create", { name: "SSH 文件夹具", purpose: "web" });
+    const link = webKeyLink(host, key.token);
+    if (!link) throw new Error("测试 Host 不可用");
     browser = await chromium.launch({ executablePath: browserBinary });
     const web = await browser.newPage({ acceptDownloads: true });
     await web.addInitScript(() => Object.defineProperty(window, "showSaveFilePicker", { value: undefined }));
-    await web.goto(link);
+    try {
+      await web.goto(link);
+    } catch {
+      throw new Error("无法以 SSH 测试 Web Key 登录");
+    }
     await web.getByRole("button", { name: "远程连接", exact: true }).first().click();
     const ssh = web.getByTestId("ssh-module");
     await ssh.getByRole("button", { name: "切换到连接", exact: true }).click();
@@ -81,16 +92,14 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
     }
     const downloading = web.waitForEvent("download");
     await download();
-    await expect(files.getByText("已提交浏览器保存", { exact: true })).toBeVisible();
+    await expect(files.getByText("已提交浏览器下载，可在下载列表查看进度", { exact: true })).toBeVisible();
     const downloaded = await downloading;
     expect(downloaded.suggestedFilename()).toBe(label);
     const actual = await downloaded.path();
     expect(actual).toBeTruthy();
     expect(await readFile(actual!)).toEqual(bytes);
 
-    type ReadPage = { fileSessionId: string; transferId: string; offset: number };
-    const reads: ReadPage[] = [];
-    const cancellations: Omit<ReadPage, "offset">[] = [];
+    const grantStarted = Promise.withResolvers<void>();
     const hold = new Promise<void>((resolve) => {
       releaseSecondPage = resolve;
     });
@@ -98,40 +107,20 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
     web.on("download", () => publications++);
     await web.route("**/api/v1/call", async (route) => {
       const request = route.request().postDataJSON();
-      if (request?.capability === "ssh.sftp.cancel") cancellations.push(request.input);
-      if (request?.capability !== "ssh.sftp.download") return route.continue();
-      reads.push(request.input as ReadPage);
-      if (request.input.offset === 0) return route.continue();
+      if (request?.capability !== "ssh.sftp.download.grant") return route.continue();
+      grantStarted.resolve();
       await hold;
       await route.abort().catch(() => undefined);
     });
     await download();
-    await expect.poll(() => reads.length).toBe(2);
-    const [first, second] = reads;
-    expect(second).toMatchObject({ fileSessionId: first!.fileSessionId, transferId: first!.transferId, offset: 256 * 1024 });
-    await expect(files.getByRole("progressbar", { name: `${label} 下载进度` })).toHaveAttribute("value", String(256 * 1024));
+    await grantStarted.promise;
+    await expect(files.getByRole("status").filter({ hasText: "正在准备浏览器下载" })).toBeVisible();
     await sshSessionPanel(web, "隧道");
     await sshSessionPanel(web, "文件");
     await files.getByRole("button", { name: `取消下载 ${label}` }).click();
     await expect(files.getByText("已取消下载", { exact: true })).toBeVisible();
-    expect(cancellations).toMatchObject([{ fileSessionId: first!.fileSessionId, transferId: first!.transferId }]);
-    expect(publications).toBe(0);
-
     releaseSecondPage?.();
     await web.unroute("**/api/v1/call");
-    let modified = false;
-    server.fs.timestamps.set(remote, 1_701_234_567);
-    await web.route("**/api/v1/call", async (route) => {
-      const request = route.request().postDataJSON();
-      if (!modified && request?.capability === "ssh.sftp.download" && request.input.offset > 0) {
-        modified = true;
-        server.fs.files.set(remote, Buffer.alloc(bytes.length, 151));
-      }
-      await route.continue();
-    });
-    await download();
-    await expect(files.getByRole("alert").filter({ hasText: "整文件摘要不符" })).toBeVisible();
-    expect(modified).toBe(true);
     expect(publications).toBe(0);
   } finally {
     releaseSecondPage?.();

@@ -82,7 +82,7 @@ export const v = {
   htmlOpenBrowser: "在浏览器中打开",
   htmlBlocked: (n: number) => `已拦截 ${n} 次越权请求`,
   htmlPreviewFailed: (m: string) => `无法预览：${m}`,
-  htmlUnavailable: "当前环境不支持隔离预览（只有桌面应用提供）。可切换到源码查看。",
+  htmlUnavailable: "当前连接无法提供隔离预览，可切换到源码查看。",
   htmlSaving: "有未保存的修改：保存后预览会更新。",
   htmlPreviewTitle: (name: string) => `${name} 的隔离预览`,
 } as const;

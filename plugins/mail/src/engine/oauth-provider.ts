@@ -32,7 +32,7 @@ export class MailOAuthError extends Error {
 }
 
 type Client = { clientId: string; clientSecret?: string };
-export type MailOAuthClients = { google?: Client; microsoft?: { clientId: string } };
+export type MailOAuthClients = { google?: Client; microsoft?: Client };
 export type MailOAuthIssuer = Client & {
   authorize: string;
   token: string;
@@ -48,6 +48,8 @@ export type MailOAuthIssuer = Client & {
 };
 export type MailOAuthRuntime = {
   issuers: Partial<Record<OAuthProvider, MailOAuthIssuer>>;
+  /** Explicit trusted injection for in-process hosts and isolated integration fixtures. */
+  webIssuers?: Partial<Record<OAuthProvider, MailOAuthIssuer>>;
   /** A transport timeout may leave the browser open. A rejection means the host declined to open it. */
   openBrowser: (url: string) => Promise<void | "unconfirmed">;
   hostLabel: string;
@@ -68,6 +70,22 @@ export function oauthMailEndpoints(provider: OAuthProvider, email: string, perso
   return { imap, smtp: provider === "outlook" && personal ? { ...smtp, host: "smtp-mail.outlook.com" } : smtp };
 }
 export function createMailOAuth(clients: MailOAuthClients, host: Pick<MailOAuthRuntime, "openBrowser" | "hostLabel">): MailOAuthRuntime {
+  return { ...host, issuers: mailOAuthIssuers(clients) };
+}
+
+/** Confidential Web registrations are separate from desktop public clients. */
+export function createMailWebOAuthIssuers(env: NodeJS.ProcessEnv = process.env): MailOAuthRuntime["issuers"] {
+  const googleId = env["HUHU_MAIL_GOOGLE_WEB_CLIENT_ID"]?.trim();
+  const googleSecret = env["HUHU_MAIL_GOOGLE_WEB_CLIENT_SECRET"]?.trim();
+  const microsoftId = env["HUHU_MAIL_MICROSOFT_WEB_CLIENT_ID"]?.trim();
+  const microsoftSecret = env["HUHU_MAIL_MICROSOFT_WEB_CLIENT_SECRET"]?.trim();
+  return mailOAuthIssuers({
+    ...(googleId && googleSecret && { google: { clientId: googleId, clientSecret: googleSecret } }),
+    ...(microsoftId && microsoftSecret && { microsoft: { clientId: microsoftId, clientSecret: microsoftSecret } }),
+  });
+}
+
+function mailOAuthIssuers(clients: MailOAuthClients): MailOAuthRuntime["issuers"] {
   const issuers: MailOAuthRuntime["issuers"] = {};
   if (clients.google?.clientId.trim())
     issuers.gmail = {
@@ -87,7 +105,7 @@ export function createMailOAuth(clients: MailOAuthClients, host: Pick<MailOAuthR
     const preauthorizedGraph =
       graphScopes !== undefined && graphScopes.every((scope) => scope.startsWith(graph) && graphMailScopes.has(graphScope(scope))) && graphScopes.some((scope) => ["mail.read", "mail.readwrite"].includes(graphScope(scope)));
     issuers.outlook = {
-      clientId: clients.microsoft.clientId,
+      ...clients.microsoft,
       authorize: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
       token: "https://login.microsoftonline.com/common/oauth2/v2.0/token",
       jwks: "https://login.microsoftonline.com/common/discovery/v2.0/keys",
@@ -98,7 +116,7 @@ export function createMailOAuth(clients: MailOAuthClients, host: Pick<MailOAuthR
       ...(preauthorizedGraph && graphScopes && { preauthorizedGraphScopes: graphScopes }),
     };
   }
-  return { ...host, issuers };
+  return issuers;
 }
 
 const secret = z

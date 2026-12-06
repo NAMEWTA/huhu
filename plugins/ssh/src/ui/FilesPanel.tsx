@@ -683,12 +683,14 @@ export function FilesPanel({
                     </span>
                   )}
                   {state === "selecting" && <span role="status">等待选择保存位置</span>}
+                  {state === "preparing" && <span role="status">正在准备浏览器下载</span>}
                   {state === "saving" && <span role="status">正在保存到浏览器客户端</span>}
                   {state === "cancelling" && <span role="status">正在取消下载</span>}
-                  {state === "done" && <span role="status">已提交浏览器保存</span>}
+                  {state === "done" && <span role="status">已保存文件</span>}
+                  {state === "submitted" && <span role="status">已提交浏览器下载，可在下载列表查看进度</span>}
                   {state === "cancelled" && <span role="status">已取消下载</span>}
                   {state === "failed" && <span role="alert">{error}</span>}
-                  {(state === "selecting" || state === "downloading") && (
+                  {(state === "selecting" || state === "preparing" || state === "downloading") && (
                     <Button onClick={() => downloads.cancel(id)} aria-label={`取消下载 ${name}`}>
                       取消下载
                     </Button>

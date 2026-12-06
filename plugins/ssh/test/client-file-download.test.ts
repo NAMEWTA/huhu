@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { EngineClient } from "@huhu/workbench";
 import { afterEach, expect, test, vi } from "vitest";
 import type { FileSession } from "../src/shared/files.js";
@@ -14,50 +13,42 @@ const session: FileSession = {
   port: 22,
   state: "ready",
 };
+const size = 40 * 1024 * 1024;
+const handle = "a52d113d-136d-4e92-9365-35fcf6a44557";
+const revision = "a".repeat(64);
 
-function downloadFixture() {
-  const payload = Buffer.from([0, 1, 255]);
-  const digest = createHash("sha256").update(payload).digest("hex");
+function downloadFixture(currentSize = size) {
+  const requests: { capability: string; input: unknown }[] = [];
   const call = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-    const { capability } = JSON.parse(String(init?.body)) as { capability: string };
-    const data =
-      capability === "ssh.fileSessions.open"
-        ? { ...session, fileSessionId: "a52d113d-136d-4e92-9365-35fcf6a44557" }
-        : capability === "ssh.sftp.download"
-          ? { dataBase64: payload.toString("base64"), size: payload.length, nextOffset: payload.length, revision: "revision", sha256: digest, fileSha256: digest, eof: true }
-          : null;
+    const body = JSON.parse(String(init?.body)) as (typeof requests)[number];
+    requests.push(body);
+    const data = body.capability === "ssh.fileSessions.properties" ? { revision, type: "file", size: currentSize } : { handle };
     return Response.json({ ok: true, data });
   });
   const engine = new EngineClient({ baseUrl: "http://lan.test", vaultId: "vault", host: { kind: "browser", sessionId: "session", draftScopeId: "scope", generation: "generation" } }, call);
-  return { call, payload, downloads: browserDownloads(engine) };
+  return { call, requests, downloads: browserDownloads(engine) };
 }
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
-});
+afterEach(() => vi.unstubAllGlobals());
 
-test.each([undefined, "NotAllowedError"])("保存选择器不可用时通过浏览器提交已校验的小文件（%s）", async (failure) => {
-  vi.useFakeTimers();
+test.each([undefined, "NotAllowedError"])("无保存选择器时把大文件交给原生下载管理器（%s）", async (failure) => {
   const openPicker = failure
     ? async () => {
         throw new DOMException("不可用", failure);
       }
     : undefined;
   const link = { href: "", download: "", click: vi.fn() };
-  vi.stubGlobal("window", { showSaveFilePicker: openPicker, setTimeout });
+  vi.stubGlobal("window", { showSaveFilePicker: openPicker });
   vi.stubGlobal("document", { createElement: () => link });
-  const objectUrl = vi.spyOn(URL, "createObjectURL");
-  const revoke = vi.spyOn(URL, "revokeObjectURL");
-  const { downloads, payload } = downloadFixture();
-  await downloads.start(session, "/tmp/test.bin", "test.bin", payload.length);
-  expect(downloads.snapshot()).toMatchObject([{ state: "done", bytes: payload.length }]);
-  expect(link.download).toBe("test.bin");
+  const { downloads, requests } = downloadFixture();
+  await downloads.start(session, "/tmp/test.bin", "test.bin", size);
+  expect(requests).toMatchObject([
+    { capability: "ssh.fileSessions.properties", input: { fileSessionId: session.fileSessionId, path: "/tmp/test.bin" } },
+    { capability: "ssh.sftp.download.grant", input: { fileSessionId: session.fileSessionId, remotePath: "/tmp/test.bin", expectedRevision: revision } },
+  ]);
+  expect(downloads.snapshot()).toMatchObject([{ state: "submitted", bytes: 0 }]);
+  expect(link.href).toBe("/api/v1/transfers/" + handle);
   expect(link.click).toHaveBeenCalledOnce();
-  expect(Buffer.from(await objectUrl.mock.calls[0]![0].arrayBuffer())).toEqual(payload);
-  await vi.runOnlyPendingTimersAsync();
-  expect(revoke).toHaveBeenCalledWith(link.href);
 });
 
 test("保存选择器取消时不请求远端内容", async () => {
@@ -66,16 +57,16 @@ test("保存选择器取消时不请求远端内容", async () => {
       throw new DOMException("取消", "AbortError");
     },
   });
-  const { call, downloads, payload } = downloadFixture();
-  await downloads.start(session, "/tmp/test.bin", "test.bin", payload.length);
+  const { call, downloads } = downloadFixture();
+  await downloads.start(session, "/tmp/test.bin", "test.bin", size);
   expect(downloads.snapshot()).toMatchObject([{ state: "cancelled", bytes: 0 }]);
   expect(call).not.toHaveBeenCalled();
 });
 
-test("缺少保存选择器时在请求远端内容前拒绝超过内存上限的文件", async () => {
+test("文件列表中的大小失效时不签发下载", async () => {
   vi.stubGlobal("window", {});
-  const { call, downloads } = downloadFixture();
-  await downloads.start(session, "/tmp/too-big.bin", "too-big.bin", 32 * 1024 * 1024 + 1);
-  expect(downloads.snapshot()).toMatchObject([{ state: "failed", bytes: 0, error: expect.stringContaining("32 MiB") }]);
-  expect(call).not.toHaveBeenCalled();
+  const { call, downloads } = downloadFixture(size + 1);
+  await downloads.start(session, "/tmp/changed.bin", "changed.bin", size);
+  expect(downloads.snapshot()).toMatchObject([{ state: "failed", bytes: 0, error: expect.stringContaining("远端文件已变化") }]);
+  expect(call).toHaveBeenCalledOnce();
 });

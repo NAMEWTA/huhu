@@ -1,10 +1,11 @@
 import { Button, CrossfadeSwitch, Segmented } from "@huhu/ui";
-import { host, useCapability } from "@huhu/workbench";
+import { host, useCapability, useEngine, useHasCapability } from "@huhu/workbench";
 import { RefreshCw, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDocumentSession } from "../documents/useDocumentSession.js";
 import { useFlushedMode } from "../documents/useFlushedMode.js";
 import { FileToolbar } from "./FileChrome.js";
+import { previewResources } from "./preview-resources.js";
 import { TextFileView } from "./TextFileView.js";
 import { v } from "./strings.js";
 
@@ -13,7 +14,7 @@ type Mode = "preview" | "source";
 /**
  * HTML 的整页隔离预览（F04 / F05，SP-7 定案方案 (a)）：
  * `<iframe sandbox="allow-scripts">`（不给 allow-same-origin / top-navigation / popups / downloads / forms）加载主进程签发的一次一页
- * `huhu-preview://<nonce>/<Vault 相对路径>`；CSP、路径守卫、权限 / 下载 / 导航拦截都在主进程（apps/desktop/src/main/preview-*.ts）。
+ * 使用桌面协议或浏览器同源的版本化授权 URL，由对应的宿主执行路径守卫和隔离。
  * 预览的是会话已确认（已保存）的内容：切到预览前先 flush；保存后重新签发并刷新；迟到的签发结果被丢弃。
  */
 export function HtmlView({ path }: { path: string }) {
@@ -45,7 +46,8 @@ export function HtmlView({ path }: { path: string }) {
     targets.at(-1)?.focus({ preventScroll: true });
   }, [mode]);
   // Both views are siblings of one surface: they cross-fade, and only the active one is mounted. The document session lives here, so unsaved edits survive the switch.
-  const pane = mode === "source" ? <TextFileView path={path} language="text" toolbarLead={toggle} /> : <HtmlPreviewPane path={path} toggle={toggle} version={snap.baseVersion} unsaved={snap.hasUnsaved} loaded={snap.loaded} />;
+  const pane =
+    mode === "source" ? <TextFileView path={path} language="text" toolbarLead={toggle} /> : <HtmlPreviewPane path={path} toggle={toggle} version={snap.baseVersion} source={snap.text} unsaved={snap.hasUnsaved} loaded={snap.loaded} />;
   return (
     <div ref={root} className="notes-viewer-switch">
       <CrossfadeSwitch className="notes-viewer-switch" activeKey={mode} panes={[{ key: mode, node: pane }]} />
@@ -53,24 +55,35 @@ export function HtmlView({ path }: { path: string }) {
   );
 }
 
-function HtmlPreviewPane({ path, toggle, version, unsaved, loaded }: { path: string; toggle: React.ReactNode; version: string; unsaved: boolean; loaded: boolean }) {
+function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { path: string; toggle: React.ReactNode; version: string; source: string; unsaved: boolean; loaded: boolean }) {
+  const engine = useEngine();
   const api = host();
+  const hasWebPreview = useHasCapability("notes.preview.grant");
+  const web = engine.endpoint.host.kind === "browser" && hasWebPreview;
   const [grant, setGrant] = useState<{ url: string; nonce: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(0);
   const [refresh, setRefresh] = useState(0);
-  const supported = Boolean(api?.previewGrant);
+  const supported = Boolean(api?.previewGrant) || web;
 
   useEffect(() => {
-    if (!api?.previewGrant || !loaded || unsaved) return;
+    if (!supported || !loaded || unsaved) return;
     let alive = true;
     let mine: string | null = null;
+    const controller = new AbortController();
     setError(null);
-    void api.previewGrant(path).then(
+    const request = async () => {
+      if (api?.previewGrant) return api.previewGrant(path);
+      const { url } = await engine.call<{ url: string }>("notes.preview.grant", { path, expectedVersion: version, resources: previewResources(path, source) }, { signal: controller.signal });
+      const nonce = /^\/preview\/([a-f0-9]{32})\//.exec(url)?.[1];
+      if (!nonce) throw new Error("预览地址无效");
+      return { ok: true as const, url, nonce };
+    };
+    void request().then(
       (r) => {
         if (!alive) {
           // 迟到的签发结果：不显示，立刻撤销
-          if (r.ok) void api.previewRevoke?.(r.nonce);
+          if (r.ok) void api?.previewRevoke?.(r.nonce);
           return;
         }
         if (!r.ok) return setError(r.reason);
@@ -84,11 +97,12 @@ function HtmlPreviewPane({ path, toggle, version, unsaved, loaded }: { path: str
     );
     return () => {
       alive = false;
-      if (mine) void api.previewRevoke?.(mine);
+      controller.abort();
+      if (mine) void api?.previewRevoke?.(mine);
       setGrant(null);
     };
     // version / refresh 变化 → 重新签发（保存后预览更新）
-  }, [api, path, version, refresh, loaded, unsaved]);
+  }, [api, engine, path, version, source, refresh, loaded, unsaved, supported]);
 
   useEffect(() => {
     if (!api?.onPreviewBlocked || !grant) return;

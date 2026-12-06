@@ -65,6 +65,7 @@ export function openMailAccounts(
   oauth?: MailOAuthRuntime,
   lifetime = new AbortController().signal,
   permissionsChanged?: (accountId: string) => void,
+  webIssuers: MailOAuthRuntime["issuers"] = {},
 ) {
   const credentials = new ModuleCredentials({
     ...owner,
@@ -83,14 +84,14 @@ export function openMailAccounts(
   const renewals = new Map<string, Promise<void>>();
   const rejectedRevisions = new Map<string, string>();
   const now = oauth?.now ?? Date.now;
-  function providerEndpoints(provider: OAuthProvider, email: string, personal: boolean) {
-    return oauth?.issuers[provider]?.protocol ?? oauthMailEndpoints(provider, email, personal);
+  function providerEndpoints(issuer: MailOAuthIssuer, provider: OAuthProvider, email: string, personal: boolean) {
+    return issuer.protocol ?? oauthMailEndpoints(provider, email, personal);
   }
   function transportIssuer(definition: MailAccountDefinition) {
     const provider = oauthProvider.safeParse(definition.settings.provider);
-    const issuer = provider.success ? oauth?.issuers[provider.data] : undefined;
-    if (!provider.success || !issuer || definition.oauth?.clientId !== issuer.clientId) throw new MailAccountError("oauth-not-configured");
-    const { imap, smtp } = providerEndpoints(provider.data, definition.settings.email, definition.oauth?.personal === true);
+    const issuer = provider.success ? [oauth?.issuers[provider.data], webIssuers[provider.data]].find((entry) => entry && entry.clientId === definition.oauth?.clientId) : undefined;
+    if (!provider.success || !issuer) throw new MailAccountError("oauth-not-configured");
+    const { imap, smtp } = providerEndpoints(issuer, provider.data, definition.settings.email, definition.oauth?.personal === true);
     const same = (a: MailEndpoint, b: MailEndpoint) => a.host === b.host && a.port === b.port && a.security === b.security;
     if (definition.oauth?.route !== "graph" && (!same(imap, definition.settings.imap) || !same(smtp, definition.settings.smtp))) throw new MailAccountError("oauth-reauthorize");
     return { provider: provider.data, issuer };
@@ -244,17 +245,16 @@ export function openMailAccounts(
     },
     async saveOAuth(
       target: { sessionId: string; accountId: string; expectedRevision: string | null; provider: OAuthProvider; email: string; label: string; smtp: boolean },
+      issuer: MailOAuthIssuer,
       identity: { subject: string; personal: boolean },
       exchangeOrGmail: SealedOAuthToken,
       signal: AbortSignal,
     ) {
       const { accountId, provider, email, label, expectedRevision } = target;
-      const issuer = oauth?.issuers[provider];
-      if (!issuer) throw new MailOAuthError("not-configured");
       const repair = expectedRevision === null ? undefined : current({ accountId, expectedRevision });
       if (repair && (repair.definition.settings.provider !== provider || repair.definition.settings.email.toLowerCase() !== email.toLowerCase() || repair.definition.oauth?.subject !== identity.subject))
         throw new MailOAuthError("account-changed");
-      const { imap, smtp } = providerEndpoints(provider, email, identity.personal);
+      const { imap, smtp } = providerEndpoints(issuer, provider, email, identity.personal);
       // An Inbox-only Graph grant cannot replace a user's other selected Exchange folders.
       const graph = provider === "outlook" && !repair?.definition.folders.some(({ path }) => !isInbox(path)) ? await tryGraph(issuer, exchangeOrGmail, target.smtp, signal) : undefined;
       const token = graph?.token ?? exchangeOrGmail;

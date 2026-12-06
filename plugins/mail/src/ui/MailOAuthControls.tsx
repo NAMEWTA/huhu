@@ -3,8 +3,8 @@ import { CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { OAuthProvider } from "../engine/oauth-provider.js";
 
-type Availability = { host: string; gmail: boolean; outlook: boolean };
-type Status = { sessionId: string; host: string; phase: "waiting" | "finishing" | "configured" | "failed" | "cancelled" | "expired" | "unknown"; reason?: string; accountId?: string };
+type Availability = { host: string; gmail: boolean; outlook: boolean; callbackUrl?: string };
+type Status = { sessionId: string; host: string; phase: "waiting" | "finishing" | "configured" | "failed" | "cancelled" | "expired" | "unknown"; reason?: string; accountId?: string; authorizationUrl?: string };
 const reasons: Record<string, string> = {
   "not-configured": "此主机尚未配置该服务的授权客户端。",
   "browser-unavailable": "无法在 Engine 主机上打开系统浏览器。",
@@ -36,11 +36,14 @@ export function MailOAuthControls({
   onSaved(accountId: string): void;
 }) {
   const engine = useEngine();
+  const web = engine.endpoint.host.kind === "browser";
   const availability = useCapability<Availability>("mail.oauth.availability");
   const [status, setStatus] = useState<Status>();
   const [feedback, setFeedback] = useState("");
   const [starting, setStarting] = useState(false);
+  const [authorizationLink, setAuthorizationLink] = useState<string>();
   const attempt = useRef<AbortController | null>(null);
+  const unopened = useRef<Window | null>(null);
   const session = useRef<string | null>(null);
   const saved = useRef(onSaved);
   saved.current = onSaved;
@@ -52,6 +55,8 @@ export function MailOAuthControls({
   useEffect(
     () => () => {
       attempt.current?.abort();
+      unopened.current?.close();
+      unopened.current = null;
       const id = session.current;
       session.current = null;
       if (id) void engine.call("mail.oauth.cancel", { sessionId: id }, { write: true }).catch(() => undefined);
@@ -91,11 +96,15 @@ export function MailOAuthControls({
 
   async function begin() {
     if (attempt.current || !valid()) return;
+    const popup = web ? window.open("about:blank", "_blank") : null;
+    if (popup) popup.opener = null;
+    unopened.current = popup;
     const controller = new AbortController();
     attempt.current = controller;
     setStarting(true);
     setStatus(undefined);
     setFeedback("");
+    setAuthorizationLink(undefined);
     try {
       const result = await engine.call<Status>("mail.oauth.begin", input, { write: true, signal: controller.signal });
       if (controller.signal.aborted) {
@@ -104,24 +113,61 @@ export function MailOAuthControls({
       }
       session.current = result.sessionId;
       setStatus(result);
+      if (web && result.phase === "waiting") {
+        const url = result.authorizationUrl && URL.canParse(result.authorizationUrl) ? new URL(result.authorizationUrl) : null;
+        if (url?.protocol !== "https:") {
+          await cancel(result.sessionId).then(setStatus);
+          throw new Error("邮箱授权地址无效");
+        }
+        setAuthorizationLink(url.href);
+        if (popup && !popup.closed) {
+          popup.location.replace(url.href);
+          unopened.current = null;
+        }
+      }
     } catch (error) {
       if (!controller.signal.aborted) setFeedback(error instanceof CapabilityError ? (reasons[String(error.details?.reason)] ?? failure) : failure);
     } finally {
+      if (unopened.current === popup) {
+        popup?.close();
+        unopened.current = null;
+      }
       if (attempt.current === controller) attempt.current = null;
       if (!controller.signal.aborted) setStarting(false);
     }
   }
 
   const host = status?.host ?? availability.data?.host;
-  const ready = availability.data?.[input.provider];
-  const text = active ? (status.phase === "waiting" ? `请在 ${host} 的系统浏览器中查看授权。` : "正在核验邮箱身份和访问权限。") : status?.reason ? (reasons[status.reason] ?? failure) : "";
+  const callback = availability.data?.callbackUrl;
+  const ready = availability.data?.[input.provider] === true && (!web || Boolean(callback));
+  const text = active ? (status.phase === "waiting" ? (web ? "请在邮箱服务的授权页面完成授权。" : `请在 ${host} 的系统浏览器中查看授权。`) : "正在核验邮箱身份和访问权限。") : status?.reason ? (reasons[status.reason] ?? failure) : "";
   return (
     <div>
-      {availability.isError ? <p>暂时无法读取主机的授权配置。</p> : ready === false ? <p>{host} 尚未配置此授权客户端。</p> : null}
+      {availability.isError ? (
+        <p>暂时无法读取主机的授权配置。</p>
+      ) : availability.data && !ready ? (
+        <p>
+          {web && !callback
+            ? "此 Host 未配置 Web OAuth 回调。请使用已配置的 HTTPS 公开地址，或在桌面添加 OAuth 邮箱。此处可继续使用 IMAP 密码账户。"
+            : web
+              ? "请由部署方配置此邮箱服务的 Web OAuth 客户端并注册回调地址。"
+              : `${host} 尚未配置此授权客户端。`}
+        </p>
+      ) : null}
+      {callback && (
+        <p>
+          回调地址 <code>{callback}</code>
+        </p>
+      )}
       {input.provider === "outlook" && <p>浏览器授权用于 Outlook IMAP 和 SMTP。已有的 Microsoft Graph 邮件权限可自动用于收件箱。</p>}
       <Button type="button" disabled={!ready || active} loading={starting} onClick={() => void begin()}>
-        {input.repair ? "在系统浏览器重新授权" : "在系统浏览器授权"}
+        {web ? "开始 OAuth 授权" : input.repair ? "在系统浏览器重新授权" : "在系统浏览器授权"}
       </Button>
+      {web && status?.phase === "waiting" && authorizationLink && (
+        <a href={authorizationLink} target="_blank" rel="noopener noreferrer">
+          打开邮箱授权页面
+        </a>
+      )}
       {active && (
         <Button
           type="button"

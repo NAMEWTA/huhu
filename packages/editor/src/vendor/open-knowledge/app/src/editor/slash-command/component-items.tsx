@@ -484,11 +484,12 @@ export function getComponentItems(): SlashCommandItem[] {
   return [...descriptorItems, ...getCustomBlockComponentItems()];
 }
 
-function openFilePickerAndUpload({ editor }: SlashCommandContext): void {
+export function openFilePickerAndUpload({ editor }: Pick<SlashCommandContext, 'editor'>): void {
   if (!admitAssetUpload(editor)) return;
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '*/*';
+  input.setAttribute('data-testid', 'note-attachment-file');
   input.style.display = 'none';
   input.addEventListener(
     'change',

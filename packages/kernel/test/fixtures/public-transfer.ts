@@ -79,5 +79,5 @@ export async function publicTransferFixture(ttlMs?: number) {
     if (principal !== admitted) throw new Error("Domain authorization and HTTP authentication must use the same live principal");
     return { cookie, principal };
   };
-  return { root, stagingRoot, origin, handles, login, request, revokeKey: () => keys.revoke(accessKey.id) };
+  return { root, vault, stagingRoot, origin, handles, login, request, revokeKey: () => keys.revoke(accessKey.id) };
 }

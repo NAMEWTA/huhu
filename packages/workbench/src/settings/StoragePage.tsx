@@ -4,6 +4,7 @@ import type { Settings } from "@huhu/contracts";
 import { useMemo, useRef, useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { t } from "../i18n/zh-CN.js";
+import { BrowserPackages } from "./BrowserPackages.js";
 import { host } from "./host.js";
 
 interface Info {
@@ -280,133 +281,136 @@ export function StoragePage() {
           </SettingsGroup>
         </div>
       ) : null}
-      {tab === "export" ? (
-        <div className="hu-settings-stack">
-          <SettingsGroup title={c.exportTitle}>
-            <p>{c.exportNote}</p>
-            <div className="shell-storage-export-grid">
-              <div>
-                <CheckCircle2 size={19} aria-hidden />
-                <strong>包含</strong>
-                <p>笔记、任务、档案、收件箱、批注、设置与插件配置、内置指南，以及可选的附件。</p>
+      {tab === "export" &&
+        (engine.endpoint.host.kind === "browser" ? (
+          <BrowserPackages readOnly={info.data.readOnly} />
+        ) : (
+          <div className="hu-settings-stack">
+            <SettingsGroup title={c.exportTitle}>
+              <p>{c.exportNote}</p>
+              <div className="shell-storage-export-grid">
+                <div>
+                  <CheckCircle2 size={19} aria-hidden />
+                  <strong>包含</strong>
+                  <p>笔记、任务、档案、收件箱、批注、设置与插件配置、内置指南，以及可选的附件。</p>
+                </div>
+                <div>
+                  <Folder size={19} aria-hidden />
+                  <strong>请自行保留</strong>
+                  <p>本机备份保留知识治理、墓碑与受管版本。普通文件的本机影子历史与运行状态保留在原 Vault。</p>
+                  <p>数据包保留 Space 配置。Agent 分栏布局保存在当前设备的 Vault 运行目录，恢复后可重新选择外部工作目录。</p>
+                </div>
+                <div>
+                  <ShieldCheck size={19} aria-hidden />
+                  <strong>保险箱仍是密文</strong>
+                  <p>只导出密文，解锁仍需原主密码；HUHU 不保存明文凭据。</p>
+                </div>
               </div>
-              <div>
-                <Folder size={19} aria-hidden />
-                <strong>请自行保留</strong>
-                <p>本机备份保留知识治理、墓碑与受管版本。普通文件的本机影子历史与运行状态保留在原 Vault。</p>
-                <p>数据包保留 Space 配置。Agent 分栏布局保存在当前设备的 Vault 运行目录，恢复后可重新选择外部工作目录。</p>
-              </div>
-              <div>
-                <ShieldCheck size={19} aria-hidden />
-                <strong>保险箱仍是密文</strong>
-                <p>只导出密文，解锁仍需原主密码；HUHU 不保存明文凭据。</p>
-              </div>
-            </div>
-            <Segmented<"backup" | "share">
-              label="导出用途"
-              value={purpose}
-              onChange={setPurpose}
-              options={[
-                { value: "backup", label: "本机备份" },
-                { value: "share", label: "对外分享" },
-              ]}
-            />
-            {purpose === "share" && <p>仅导出允许分享的当前知识内容，去掉知识治理、受管版本和受遗忘限制的原文。</p>}
-            <SettingsRow title={c.attachments}>
-              <ChoiceSwitch checked={attachments} onChange={setAttachments} label={c.attachments} />
-            </SettingsRow>
-            <SettingsRow title="关闭前提示导出数据包" description={<p className="hu-hint-text">关闭或切换 Vault 时先弹出导出步骤，确认备份可用后再继续。默认关闭。</p>}>
-              <ChoiceSwitch checked={settings.data?.storage.promptBackupBeforeClose ?? false} onChange={(v) => void setPrompt(v)} label="关闭前提示导出数据包" />
-            </SettingsRow>
-            <Field label={c.exportPath}>
-              <div className="row">
-                <input aria-label={c.exportPath} data-testid="storage-export-path" value={dest} placeholder="/…/HUHU-备份.zip" onChange={(e) => setDest(e.target.value)} />
-                {h?.pickSavePath ? (
-                  <Button
-                    onClick={() =>
-                      void h.pickSavePath(`HUHU-${new Date().toISOString().slice(0, 10)}.zip`).then((p) => {
-                        if (p) setDest(p);
-                      })
-                    }
-                  >
-                    {c.choose}
+              <Segmented<"backup" | "share">
+                label="导出用途"
+                value={purpose}
+                onChange={setPurpose}
+                options={[
+                  { value: "backup", label: "本机备份" },
+                  { value: "share", label: "对外分享" },
+                ]}
+              />
+              {purpose === "share" && <p>仅导出允许分享的当前知识内容，去掉知识治理、受管版本和受遗忘限制的原文。</p>}
+              <SettingsRow title={c.attachments}>
+                <ChoiceSwitch checked={attachments} onChange={setAttachments} label={c.attachments} />
+              </SettingsRow>
+              <SettingsRow title="关闭前提示导出数据包" description={<p className="hu-hint-text">关闭或切换 Vault 时先弹出导出步骤，确认备份可用后再继续。默认关闭。</p>}>
+                <ChoiceSwitch checked={settings.data?.storage.promptBackupBeforeClose ?? false} onChange={(v) => void setPrompt(v)} label="关闭前提示导出数据包" />
+              </SettingsRow>
+              <Field label={c.exportPath}>
+                <div className="row">
+                  <input aria-label={c.exportPath} data-testid="storage-export-path" value={dest} placeholder="/…/HUHU-备份.zip" onChange={(e) => setDest(e.target.value)} />
+                  {h?.pickSavePath ? (
+                    <Button
+                      onClick={() =>
+                        void h.pickSavePath(`HUHU-${new Date().toISOString().slice(0, 10)}.zip`).then((p) => {
+                          if (p) setDest(p);
+                        })
+                      }
+                    >
+                      {c.choose}
+                    </Button>
+                  ) : null}
+                  <Button variant="primary" icon={Download} onClick={() => void doExport()} disabled={busy !== null || !dest.trim()} loading={busy === "export"} data-testid="storage-export">
+                    {c.export}
                   </Button>
-                ) : null}
-                <Button variant="primary" icon={Download} onClick={() => void doExport()} disabled={busy !== null || !dest.trim()} loading={busy === "export"} data-testid="storage-export">
-                  {c.export}
-                </Button>
-              </div>
-            </Field>
-            {exported ? (
-              <div className="shell-date-format-samples" data-testid="storage-export-result">
-                <div>
-                  <span>{c.resultPath}</span>
-                  <code data-testid="export-path">{exported.path}</code>
                 </div>
-                <div>
-                  <span>{c.resultSize}</span>
-                  <code data-testid="export-size">
-                    {fmtSize(exported.size)}（{c.files(exported.files)}）
-                  </code>
+              </Field>
+              {exported ? (
+                <div className="shell-date-format-samples" data-testid="storage-export-result">
+                  <div>
+                    <span>{c.resultPath}</span>
+                    <code data-testid="export-path">{exported.path}</code>
+                  </div>
+                  <div>
+                    <span>{c.resultSize}</span>
+                    <code data-testid="export-size">
+                      {fmtSize(exported.size)}（{c.files(exported.files)}）
+                    </code>
+                  </div>
+                  <div>
+                    <span>SHA-256</span>
+                    <code data-testid="export-sha">{exported.sha256}</code>
+                  </div>
                 </div>
-                <div>
-                  <span>SHA-256</span>
-                  <code data-testid="export-sha">{exported.sha256}</code>
-                </div>
-              </div>
-            ) : null}
-          </SettingsGroup>
+              ) : null}
+            </SettingsGroup>
 
-          <SettingsGroup title={c.importTitle}>
-            <p>{c.importNote}</p>
-            <Field label={c.zipPath}>
-              <div className="row">
-                <input aria-label={c.zipPath} data-testid="storage-import-zip" value={zipPath} onChange={(e) => setZipPath(e.target.value)} />
-                {h?.pickOpenPath ? (
-                  <Button
-                    onClick={() =>
-                      void h.pickOpenPath("zip").then((p) => {
-                        if (p) setZipPath(p);
-                      })
-                    }
-                  >
-                    {c.choose}
+            <SettingsGroup title={c.importTitle}>
+              <p>{c.importNote}</p>
+              <Field label={c.zipPath}>
+                <div className="row">
+                  <input aria-label={c.zipPath} data-testid="storage-import-zip" value={zipPath} onChange={(e) => setZipPath(e.target.value)} />
+                  {h?.pickOpenPath ? (
+                    <Button
+                      onClick={() =>
+                        void h.pickOpenPath("zip").then((p) => {
+                          if (p) setZipPath(p);
+                        })
+                      }
+                    >
+                      {c.choose}
+                    </Button>
+                  ) : null}
+                </div>
+              </Field>
+              <Field label={c.targetDir}>
+                <div className="row">
+                  <input aria-label={c.targetDir} data-testid="storage-import-target" value={targetDir} onChange={(e) => setTargetDir(e.target.value)} />
+                  {h?.pickOpenPath ? (
+                    <Button
+                      onClick={() =>
+                        void h.pickOpenPath("directory").then((p) => {
+                          if (p) setTargetDir(p);
+                        })
+                      }
+                    >
+                      {c.choose}
+                    </Button>
+                  ) : null}
+                  <Button icon={Upload} onClick={() => void doImport()} disabled={busy !== null || !zipPath.trim() || !targetDir.trim()} loading={busy === "import"} data-testid="storage-import">
+                    {c.import}
                   </Button>
-                ) : null}
-              </div>
-            </Field>
-            <Field label={c.targetDir}>
-              <div className="row">
-                <input aria-label={c.targetDir} data-testid="storage-import-target" value={targetDir} onChange={(e) => setTargetDir(e.target.value)} />
-                {h?.pickOpenPath ? (
-                  <Button
-                    onClick={() =>
-                      void h.pickOpenPath("directory").then((p) => {
-                        if (p) setTargetDir(p);
-                      })
-                    }
-                  >
-                    {c.choose}
-                  </Button>
-                ) : null}
-                <Button icon={Upload} onClick={() => void doImport()} disabled={busy !== null || !zipPath.trim() || !targetDir.trim()} loading={busy === "import"} data-testid="storage-import">
-                  {c.import}
-                </Button>
-              </div>
-            </Field>
-            {imported ? (
-              <div role="status" data-testid="storage-import-result" className="hu-hint-text">
-                <p>{c.imported(imported.targetDir, imported.files)}</p>
-                {imported.knowledge?.warning && <p>{imported.knowledge.warning}</p>}
-              </div>
-            ) : null}
-          </SettingsGroup>
+                </div>
+              </Field>
+              {imported ? (
+                <div role="status" data-testid="storage-import-result" className="hu-hint-text">
+                  <p>{c.imported(imported.targetDir, imported.files)}</p>
+                  {imported.knowledge?.warning && <p>{imported.knowledge.warning}</p>}
+                </div>
+              ) : null}
+            </SettingsGroup>
 
-          <SettingsGroup title={c.backupTitle}>
-            <p>{c.backupNote}</p>
-          </SettingsGroup>
-        </div>
-      ) : null}
+            <SettingsGroup title={c.backupTitle}>
+              <p>{c.backupNote}</p>
+            </SettingsGroup>
+          </div>
+        ))}
       {tab === "rules" ? (
         <SettingsGroup title="整个工作台共同遵守">
           <table className="hu-table shell-storage-rules" data-testid="storage-rules">
