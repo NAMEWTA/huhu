@@ -16,6 +16,7 @@ export interface PluginEntry {
 interface Runtime {
   entry: PluginEntry;
   state: PluginState;
+  pendingInstall?: true;
   error?: string;
   dispose?: () => Promise<void>;
   cleanupError?: HuhuError;
@@ -64,8 +65,12 @@ export class PluginManager {
     const cycle = findDependencyCycle([...[...this.plugins.values()].map((p) => p.entry.manifest), entry.manifest]);
     if (cycle) throw new Error(`插件依赖成环：${cycle.join(" → ")}`);
     this.onRegister?.(entry.manifest, pendingInstall);
-    this.plugins.set(id, { entry, state: "disabled" });
+    this.plugins.set(id, { entry, state: "disabled", ...(pendingInstall && { pendingInstall: true }) });
     this.invalidManifests.delete(id);
+  }
+
+  completeInstall(id: string): void {
+    delete this.plugins.get(id)?.pendingInstall;
   }
 
   /** 已安装扩展的清单无法读取时，保留可管理的记录。 */
@@ -100,7 +105,8 @@ export class PluginManager {
   }
 
   state(id: string): PluginState | undefined {
-    return this.plugins.get(id)?.state;
+    const rt = this.plugins.get(id);
+    return rt?.pendingInstall ? undefined : rt?.state;
   }
 
   error(id: string): string | undefined {
@@ -126,7 +132,7 @@ export class PluginManager {
 
   isAwaitingActivation(id: string): boolean {
     const rt = this.plugins.get(id);
-    if (!rt || rt.state !== "disabled" || rt.cleanupError || this.disabling.has(id) || this.unregistering.has(id)) return false;
+    if (!rt || rt.pendingInstall || rt.state !== "disabled" || rt.cleanupError || this.disabling.has(id) || this.unregistering.has(id)) return false;
     const { manifest } = rt.entry;
     return manifest.activation === "on-demand" && !this.policyBlock(manifest, this.wantsEnabled(manifest), this.dependencyBlock(manifest));
   }
@@ -142,6 +148,7 @@ export class PluginManager {
   status(id: string): PluginStatus | undefined {
     const rt = this.plugins.get(id);
     if (!rt) return this.invalidManifestStatus(id);
+    if (rt.pendingInstall) return;
     const manifest = rt.entry.manifest;
     const { title, description, version, origin, activation, dependsOn, optionalDeps, permissions, defaultEnabled = false } = manifest;
     const { modules, settingsPages, capabilities } = manifest.contributes;
@@ -180,12 +187,15 @@ export class PluginManager {
   }
 
   list(): PluginStatus[] {
-    return [...this.plugins.keys(), ...this.invalidManifests.keys()].map((id) => this.status(id)!);
+    return [...this.plugins.keys(), ...this.invalidManifests.keys()].flatMap((id) => {
+      const status = this.status(id);
+      return status ? [status] : [];
+    });
   }
 
   selectionPlan(id: string, next: boolean | null) {
     const target = this.plugins.get(id);
-    if (!target) return;
+    if (!target || target.pendingInstall || this.unregistering.has(id)) return;
     const enabled = next ?? target.entry.manifest.defaultEnabled ?? false;
     const alsoEnabled: string[] = [];
     const alsoDisabled: string[] = [];
@@ -251,7 +261,7 @@ export class PluginManager {
   }
 
   private start(id: string, onDemand: boolean): Promise<PluginState> {
-    if (this.unregistering.has(id)) return Promise.resolve("disabled");
+    if (this.unregistering.has(id) || this.plugins.get(id)?.pendingInstall) return Promise.resolve("disabled");
     const running = this.enabling.get(id);
     if (running) return running;
     // Capture the preceding stop. A later stop waits for this enable to settle.
@@ -268,7 +278,7 @@ export class PluginManager {
     const unavailable = new Set<string>();
     for (const dep of manifest.dependsOn) {
       const target = this.plugins.get(dep);
-      if (!target && !this.invalidManifests.has(dep)) missing = true;
+      if ((!target || target.pendingInstall) && !this.invalidManifests.has(dep)) missing = true;
       else if (target && this.isEnabled(dep) && this.wantsEnabled(target.entry.manifest)) continue;
       unavailable.add(dep);
     }
@@ -388,12 +398,18 @@ export class PluginManager {
   }
 
   /** 卸载外部扩展时移除注册（先停用）。 */
-  async unregister(id: string): Promise<void> {
+  async unregister(id: string, beforeRemove?: () => Promise<void>): Promise<void> {
     const running = this.unregistering.get(id);
     if (running) return running;
-    if (!this.plugins.has(id)) return;
-    const pending = this.disable(id)
-      .then(() => {
+    const rt = this.plugins.get(id);
+    if (!rt) return beforeRemove?.();
+    const pending = (rt.pendingInstall ? Promise.resolve<string[]>([]) : this.disable(id))
+      .then(async (stopped) => {
+        for (const plugin of [id, ...stopped]) {
+          const error = this.cleanupError(plugin);
+          if (error) throw error;
+        }
+        await beforeRemove?.();
         this.plugins.delete(id);
         this.onUnregister?.(id);
       })
@@ -431,7 +447,7 @@ export class PluginManager {
       const selected = new Set<string>();
       for (const id of this.dependencyOrder()) {
         const rt = this.plugins.get(id);
-        if (!rt || this.unregistering.has(id)) continue;
+        if (!rt || rt.pendingInstall || this.unregistering.has(id)) continue;
         const { manifest } = rt.entry;
         if (scope.origin === "builtin" && manifest.origin !== "builtin") continue;
         const requested = (!scope.origin || manifest.origin === scope.origin) && (!ids || ids.has(id));

@@ -1,4 +1,4 @@
-import { desiredEnabled, PluginManifestSchema, type PluginManifest } from "@huhu/contracts";
+import { desiredEnabled, PluginManifestSchema, PluginStatusSchema, type PluginManifest } from "@huhu/contracts";
 import { z } from "zod";
 import type { ExternalPlugins } from "../plugins/external.js";
 import { bindCapability, defineCapability, defineCapabilityDescriptor } from "./define.js";
@@ -77,10 +77,10 @@ export function registerExternalPluginCapabilities(registry: CapabilityRegistry,
       defineCapability({
         name: "plugins.install",
         ...admin,
-        input: z.object({ source: z.string(), grants: z.array(z.string()) }),
-        output: z.object({ id: z.string() }),
+        input: z.strictObject({ source: z.string(), grants: z.array(z.string()), enable: z.literal(true).optional() }),
+        output: PluginStatusSchema,
         timeoutMs: 60_000,
-        handler: (_c, i) => external.install(i.source, i.grants),
+        handler: (_c, i) => external.install(i.source, i.grants, i.enable === true),
       }),
     ),
     registry.register(
@@ -126,8 +126,8 @@ export function registerExternalPluginCapabilities(registry: CapabilityRegistry,
         ...admin,
         input: z.strictObject({ id: z.string(), grants: z.array(z.string()) }),
         output: z.object({ ok: z.literal(true) }),
-        handler: (_context, input) => {
-          external.setGrants(input.id, input.grants);
+        handler: async (_context, input) => {
+          await external.setGrants(input.id, input.grants);
           return { ok: true as const };
         },
       }),

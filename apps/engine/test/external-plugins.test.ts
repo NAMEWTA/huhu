@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/no-explicit-any */
 import { randomUUID } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { HuhuError } from "@huhu/contracts";
@@ -40,11 +40,11 @@ const start = async (vault: string) => {
   return e;
 };
 let n = 0;
-const call = (e: RunningEngine, capability: string, input: unknown = {}, token = e.rendererToken): Promise<Reply> =>
+const call = (e: RunningEngine, capability: string, input: unknown = {}, token = e.rendererToken, intentKey?: string): Promise<Reply> =>
   fetch(`http://127.0.0.1:${e.port}/api/v1/call`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({ capability, input, requestId: `r${n++}`, idempotencyKey: `key-${n++}-xxxxxxxx` }),
+    body: JSON.stringify({ capability, input, requestId: `r${n++}`, idempotencyKey: `key-${n++}-xxxxxxxx`, intentKey }),
   }).then((r) => r.json() as Promise<Reply>);
 
 /** 写一个临时扩展到目录，返回目录。 */
@@ -135,6 +135,91 @@ describe("外部扩展（W16.2）", () => {
     expect(existsSync(executionMarker)).toBe(false);
   });
 
+  test("目录和 ZIP 安装按清单或明确选择运行，按需命令等首调，卸载清除覆盖并等待 Host 退出", async () => {
+    const vault = tmp();
+    const marker = path.join(vault, "host-starts");
+    const create = (id: string, extra: Record<string, unknown> = {}) => fixture(id, [], `
+      import { appendFileSync } from "node:fs";
+      export function activate(api) {
+        ${id === "installed-cold" ? 'process.on("SIGTERM", () => {});' : ""}
+        appendFileSync(${JSON.stringify(marker)}, ${JSON.stringify(id + "\n")});
+        api.registerCommand("pid", () => process.pid);
+      }`, { contributes: { commandDescriptors: [command(id, "pid", { output: { type: "integer" } })] }, ...extra });
+    const enabled = create("default-on", { defaultEnabled: true });
+    const disabled = create("default-off", { defaultEnabled: false });
+    const omitted = create("default-omitted");
+    const onDemand = create("installed-cold", { defaultEnabled: true, activation: "on-demand" });
+    const zip = path.join(tmp(), "no-default.zip");
+    writeFileSync(zip, zipSync({ "huhu-plugin.json": readFileSync(path.join(omitted, "huhu-plugin.json")), "main.mjs": readFileSync(path.join(omitted, "main.mjs")) }));
+    const preferenceFile = path.join(vault, PLUGIN_PREFERENCES_FILE);
+    const started = () => readFileSync(marker, "utf8").trim().split("\n");
+    let e = await start(vault);
+    const install = (source: string, enable?: true) => call(e, "plugins.install", { source, grants: [], ...(enable && { enable }) });
+    const runPid = (plugin: string) => call(e, `extensions.${plugin}.pid`);
+
+    expect(await install(enabled)).toMatchObject({ ok: true, data: { selectionSource: "default", desiredEnabled: true, runtimeState: "active" } });
+    expect(await install(disabled)).toMatchObject({ ok: true, data: { selectionSource: "default", desiredEnabled: false, runtimeState: "inactive" } });
+    expect(await install(zip)).toMatchObject({ ok: true, data: { selectionSource: "default", desiredEnabled: false, runtimeState: "inactive" } });
+    expect(await install(onDemand)).toMatchObject({ ok: true, data: { selectionSource: "default", desiredEnabled: true, reasonCode: "awaiting-activation" } });
+    expect(started()).toEqual(["default-on"]);
+    expect(existsSync(preferenceFile)).toBe(false);
+    expect(await call(e, "plugins.commands.list")).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ pluginId: "installed-cold" })]) });
+    expect(started()).toEqual(["default-on"]);
+
+    await e.shutdown();
+    engines.splice(engines.indexOf(e), 1);
+    e = await start(vault);
+    expect(started()).toEqual(["default-on", "default-on"]);
+    const blocked = await runPid("default-off");
+    expect(blocked).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+    const calls = await Promise.all([runPid("installed-cold"), runPid("installed-cold")]);
+    expect(calls).toEqual([{ ok: true, data: expect.any(Number) }, { ok: true, data: calls[0]!.data }]);
+    expect(started().filter((id) => id === "installed-cold")).toHaveLength(1);
+    expect(await call(e, "plugins.setEnabled", { id: "installed-cold", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
+    expect(() => process.kill(calls[0]!.data as number, 0)).toThrow(expect.objectContaining({ code: "ESRCH" }));
+    expect(await runPid("installed-cold")).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+
+    expect(await call(e, "plugins.uninstall", { id: "default-off" })).toMatchObject({ ok: true });
+    expect(await install(disabled, true)).toMatchObject({ ok: true, data: { selectionSource: "user", desiredEnabled: true, runtimeState: "active" } });
+    const pid = (await runPid("default-off")).data as number;
+    const sentinel = path.join(vault, ".huhu/plugins/data/default-off/kept");
+    writeFileSync(sentinel, "保留业务数据");
+    expect(await call(e, "plugins.uninstall", { id: "default-off" })).toMatchObject({ ok: true });
+    expect(() => process.kill(pid, 0)).toThrow(expect.objectContaining({ code: "ESRCH" }));
+    expect(readFileSync(sentinel, "utf8")).toBe("保留业务数据");
+    expect(JSON.parse(readFileSync(preferenceFile, "utf8")).overrides).toEqual({ "installed-cold": { enabled: false } });
+    expect(await install(disabled)).toMatchObject({ ok: true, data: { selectionSource: "default", desiredEnabled: false, runtimeState: "inactive" } });
+    const records = JSON.parse(readFileSync(path.join(vault, ".huhu/plugins/external.json"), "utf8"));
+    expect(records["default-off"]).toEqual({ version: "1.0.0", grants: [] });
+  }, 12_000);
+
+  test("已安装的非法清单保留原名称和定位诊断，卸载后保留数据", async () => {
+    const vault = tmp();
+    const id = "invalid-installed";
+    const canonical = "fixture.broken.read";
+    const source = fixture(id, [], "export function activate() { throw new Error('不得启动'); }", { contributes: { capabilities: [canonical] } });
+    let e = await start(vault);
+    expect(await call(e, "plugins.install", { source, grants: [] })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
+    await e.shutdown();
+    engines.splice(engines.indexOf(e), 1);
+    const manifest = path.join(vault, `.huhu/plugins/external/${id}/1.0.0/huhu-plugin.json`);
+    const parsed = JSON.parse(readFileSync(manifest, "utf8"));
+    writeFileSync(manifest, JSON.stringify({ ...parsed, defaultEnabled: "false" }));
+    seedPluginPreferences(vault, { [id]: true });
+    const keep = path.join(vault, ".huhu/plugins/data", id, "kept");
+    mkdirSync(path.dirname(keep), { recursive: true });
+    writeFileSync(keep, "保留");
+    e = await start(vault);
+    const row = (await call(e, "plugins.list")).data.find((plugin: { id: string }) => plugin.id === id);
+    expect(row).toMatchObject({ id, version: "1.0.0", desiredEnabled: true, runtimeState: "inactive", reasonCode: "invalid-manifest", error: expect.stringContaining("defaultEnabled") });
+    expect(await call(e, "plugins.setEnabled", { id, enabled: true })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    const challenger = fixture("invalid-challenger", [], "export function activate() {}", { contributes: { capabilities: ["fixture.broken_read"] } });
+    expect(await call(e, "plugins.install", { source: challenger, grants: [] })).toMatchObject({ ok: false, error: { code: "NAME_CONFLICT" } });
+    expect(await call(e, "plugins.uninstall", { id })).toMatchObject({ ok: true });
+    expect((await call(e, "plugins.list")).data.find((plugin: { id: string }) => plugin.id === id)).toBeUndefined();
+    expect(readFileSync(keep, "utf8")).toBe("保留");
+  });
+
   test("ACC-PL-03：安装快速剪藏并运行命令 → 收件箱新增 plugin:quick-clip 来源的捕获", async () => {
     const vault = tmp();
     seedPluginPreferences(vault, { inbox: true, "quick-clip": true });
@@ -200,7 +285,9 @@ describe("外部扩展（W16.2）", () => {
     const e = await start(vault);
     const cases: [string, string[], string, Record<string, unknown>][] = [
       ["tasks", [], "export function activate() {}", {}],
+      ["kernel", [], "export function activate() {}", {}],
       ["bad-perm", ["root.all"], "export function activate() {}", {}],
+      ["dup-perm", ["inbox.write", "inbox.write"], "export function activate() {}", {}],
       ["escape", [], "export function activate() {}", { main: "../x.mjs" }],
       ["nomain", [], "export function activate() {}", { main: "other.mjs" }],
     ];
@@ -210,6 +297,21 @@ describe("外部扩展（W16.2）", () => {
       expect(r.error?.code, id).toBe("INVALID_INPUT");
     }
     expect(existsSync(path.join(vault, ".huhu/plugins/external"))).toBe(false);
+  });
+
+  test("安装目标已存在时保留原目录，清除冲突后可安装", async () => {
+    const vault = tmp();
+    const e = await start(vault);
+    const id = "already-copied";
+    const source = fixture(id, [], "export function activate() {}");
+    const installed = path.join(vault, ".huhu/plugins/external", id, "1.0.0");
+    mkdirSync(installed, { recursive: true });
+    writeFileSync(path.join(installed, "kept"), "既有目录");
+    expect(await call(e, "plugins.install", { source, grants: [], enable: true })).toMatchObject({ ok: false, error: { code: "NAME_CONFLICT" } });
+    expect(readFileSync(path.join(installed, "kept"), "utf8")).toBe("既有目录");
+    expect(existsSync(path.join(vault, ".huhu/plugins/external.json"))).toBe(false);
+    rmSync(installed, { recursive: true });
+    expect(await call(e, "plugins.install", { source, grants: [] })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
   });
 
   test("版本号不能夹带路径（../ 穿越）；包内容被替换后不再自动运行", async () => {
@@ -233,7 +335,7 @@ describe("外部扩展（W16.2）", () => {
   test("激活失败后仍保留已经确认的安装；`constructor` 不会被误判为已安装", async () => {
     const e = await start(tmp());
     const dir = fixture("broken", [], "export function activate() { throw new Error('boom'); }", { defaultEnabled: true });
-    expect(await call(e, "plugins.install", { source: dir, grants: [] })).toMatchObject({ ok: true, data: { id: "broken" } });
+    expect(await call(e, "plugins.install", { source: dir, grants: [] })).toMatchObject({ ok: true, data: { id: "broken", runtimeState: "failed", reasonCode: "activation-failed" } });
     expect((await call(e, "plugins.list")).data).toEqual(expect.arrayContaining([expect.objectContaining({ id: "broken", runtimeState: "failed", error: expect.stringContaining("boom") })]));
     expect((await call(e, "plugins.uninstall", { id: "constructor" })).ok).toBe(false);
   });
@@ -273,9 +375,7 @@ describe("外部扩展（W16.2）", () => {
       error: { code: "INVALID_INPUT", message: "合成安装提交失败" },
     });
     expect(existsSync(path.join(vault, ".huhu/plugins/external", id))).toBe(false);
-    for (const file of [".huhu/plugins/external.json", ".huhu/local/external-trust.json"]) {
-      expect(JSON.parse(readFileSync(path.join(vault, file), "utf8"))).not.toHaveProperty(id);
-    }
+    for (const file of [".huhu/plugins/external.json", ".huhu/local/external-trust.json", ".huhu/plugins/external-owners.json"]) expect(existsSync(path.join(vault, file))).toBe(false);
     expect(readFileSync(path.join(data, "keep.txt"), "utf8")).toBe("保留");
     expect((await call(e, "plugins.list")).data).not.toEqual(expect.arrayContaining([expect.objectContaining({ id })]));
     expect((await call(e, "capabilities.list", { includeInactive: true })).data).not.toEqual(expect.arrayContaining([expect.objectContaining({ name: capability })]));
@@ -283,6 +383,69 @@ describe("外部扩展（W16.2）", () => {
 
     expect(await call(e, "plugins.install", { source: replacement, grants: [] })).toMatchObject({ ok: true, data: { id: "replacement-owner" } });
     expect((await call(e, "capabilities.list", { includeInactive: true })).data).toEqual(expect.arrayContaining([expect.objectContaining({ name: capability, plugin: "replacement-owner", availability: "handler-missing" })]));
+  });
+
+  test("名称确认后偏好提交失败，恢复文件字节、数据和已有归属，并允许重试", async () => {
+    const vault = tmp();
+    const e = await start(vault);
+    const id = "retry-install";
+    const oldName = "fixture.retry.retained";
+    const newName = "fixture.retry.released";
+    const original = fixture(id, [], "export function activate() {}", { contributes: { capabilities: [oldName] } });
+    expect(await call(e, "plugins.install", { source: original, grants: [] })).toMatchObject({ ok: true });
+    expect(await call(e, "plugins.uninstall", { id })).toMatchObject({ ok: true });
+    seedPluginPreferences(vault, { tasks: true });
+    const stable = [".huhu/plugins/external.json", ".huhu/local/external-trust.json", ".huhu/plugins/external-owners.json", PLUGIN_PREFERENCES_FILE].map((file) => path.join(vault, file));
+    const bytes = stable.map((file) => readFileSync(file));
+    const marker = path.join(vault, "attempt-started");
+    const replacement = fixture(id, [], `import { writeFileSync } from "node:fs";
+      export function activate() { writeFileSync(${JSON.stringify(marker)}, "started"); }`, { contributes: { capabilities: [oldName, newName] } });
+    const data = path.join(vault, `.huhu/plugins/data/${id}/keep`);
+    mkdirSync(path.dirname(data), { recursive: true });
+    writeFileSync(data, "仍归用户");
+    const entered = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    const files = e.vault.files;
+    const write = files.write.bind(files);
+    const fail = vi.spyOn(files, "write").mockImplementation(async (file, contents, options) => {
+      if (file !== PLUGIN_PREFERENCES_FILE) return write(file, contents, options);
+      entered.resolve();
+      await finish.promise;
+      throw new HuhuError("VERSION_CONFLICT", "合成偏好提交冲突");
+    });
+    const installing = call(e, "plugins.install", { source: replacement, grants: [], enable: true });
+    try {
+      await Promise.race([entered.promise, installing.then((outcome) => { throw new Error(JSON.stringify(outcome)); })]);
+      expect(e.registry.knownPlugin(newName)).toBe(id);
+      expect((await call(e, "plugins.list")).data.find((plugin: { id: string }) => plugin.id === id)).toBeUndefined();
+      expect(existsSync(marker)).toBe(false);
+    } finally {
+      finish.resolve();
+      await installing;
+      fail.mockRestore();
+    }
+    expect(await installing).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    expect(stable.map((file) => readFileSync(file))).toEqual(bytes);
+    expect(readFileSync(data, "utf8")).toBe("仍归用户");
+    expect(existsSync(path.join(vault, ".huhu/plugins/external", id))).toBe(false);
+    expect(e.registry.knownPlugin(newName)).toBeUndefined();
+    const challenger = fixture("foreign-retry", [], "export function activate() {}", { contributes: { capabilities: ["fixture.retry_retained"] } });
+    expect(await call(e, "plugins.install", { source: challenger, grants: [] })).toMatchObject({ ok: false, error: { code: "NAME_CONFLICT" } });
+    expect(await call(e, "plugins.install", { source: replacement, grants: [], enable: true })).toMatchObject({ ok: true, data: { selectionSource: "user", runtimeState: "active" } });
+    expect(readFileSync(marker, "utf8")).toBe("started");
+    const installedFiles = stable.map((file) => readFileSync(file));
+    const blockRemoval = vi.spyOn(files, "write").mockImplementation(async (file, contents, options) => {
+      if (file === PLUGIN_PREFERENCES_FILE) throw new HuhuError("VERSION_CONFLICT", "合成卸载偏好冲突");
+      return write(file, contents, options);
+    });
+    try {
+      expect(await call(e, "plugins.uninstall", { id, eraseData: true })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    } finally {
+      blockRemoval.mockRestore();
+    }
+    expect(stable.map((file) => readFileSync(file))).toEqual(installedFiles);
+    expect(readFileSync(data, "utf8")).toBe("仍归用户");
+    expect((await call(e, "plugins.list")).data.find((plugin: { id: string }) => plugin.id === id)).toMatchObject({ desiredEnabled: true, runtimeState: "active" });
   });
 
   test("失败的复装保留已安装过的归属，并释放复装时新声明的名称", async () => {
@@ -362,17 +525,107 @@ describe("外部扩展（W16.2）", () => {
     expect(((await call(e, "plugins.list")).data as { id: string; runtimeState: string }[]).find((p) => p.id === "quick-clip")?.runtimeState).toBe("active");
     await e.shutdown();
     engines.splice(engines.indexOf(e), 1);
-    rmSync(path.join(vault, ".huhu/local/external-trust.json"));
-    e = await start(vault);
+    const replica = tmp();
+    const replicatedState = path.join(replica, ".huhu");
+    mkdirSync(replicatedState);
+    cpSync(path.join(vault, ".huhu/plugins"), path.join(replicatedState, "plugins"), { recursive: true });
+    copyFileSync(path.join(vault, PLUGIN_PREFERENCES_FILE), path.join(replica, PLUGIN_PREFERENCES_FILE));
+    e = await start(replica);
     expect(((await call(e, "plugins.list")).data as { id: string; runtimeState: string }[]).find((p) => p.id === "quick-clip")?.runtimeState).toBe("inactive");
     // 偏好与本机信任各自保存。
     const list = await call(e, "plugins.list");
     const plugin = list.data.find((row: { id: string }) => row.id === "quick-clip");
     expect(plugin).toMatchObject({ reasonCode: "untrusted", contentDigest: expect.any(String) });
     expect(await call(e, "plugins.setEnabled", { id: "quick-clip", enabled: true })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    expect(existsSync(path.join(vault, ".huhu/local/external-trust.json"))).toBe(false);
+    expect(existsSync(path.join(replica, ".huhu/local/external-trust.json"))).toBe(false);
+    expect(existsSync(path.join(vault, ".huhu/local/external-trust.json"))).toBe(true);
     expect(await call(e, "plugins.setEnabled", { id: "quick-clip", enabled: true, trustContent: "stale-digest" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     expect(await call(e, "plugins.setEnabled", { id: "quick-clip", enabled: true, trustContent: plugin.contentDigest })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+  });
+
+  test("重新信任绑定确认的字节，过期或写入间再次替换都不会启动", async () => {
+    const vault = tmp();
+    const id = "changed-bytes";
+    const marker = path.join(vault, "accepted-bytes");
+    const code = (value: string) => `import { writeFileSync } from "node:fs";
+      export function activate(api) {
+        writeFileSync(${JSON.stringify(marker)}, ${JSON.stringify(value)});
+        api.registerCommand("read", () => ${JSON.stringify(value)});
+      }`;
+    const source = fixture(id, [], code("old"), declared(command(id, "read")));
+    const e = await start(vault);
+    expect(await call(e, "plugins.install", { source, grants: [] })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+    expect(await call(e, "plugins.setEnabled", { id, enabled: false })).toMatchObject({ ok: true });
+    const main = path.join(vault, ".huhu/plugins/external", id, "1.0.0/main.mjs");
+    const trustFile = path.join(vault, ".huhu/local/external-trust.json");
+    const trust = readFileSync(trustFile);
+    const commandName = `extensions.${id}.read`;
+    const originalCommand = e.registry.getDescriptor(commandName)?.commandInvocation;
+    const digest = async (): Promise<string> => (await call(e, "plugins.list")).data.find((row: { id: string }) => row.id === id).contentDigest;
+    writeFileSync(main, code("reviewed"));
+    const reviewed = await digest();
+    expect(await call(e, "plugins.setEnabled", { id, enabled: true, trustContent: reviewed }, e.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+    expect(await call(e, "gateway.update", { capability: "plugins.setEnabled", exposed: true })).toMatchObject({ ok: true });
+    expect(await call(e, "plugins.setEnabled", { id, enabled: true, expectedVersion: "1.0.0", trustContent: reviewed }, e.cliToken, randomUUID())).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+    expect(await call(e, "plugins.setEnabled", { id, enabled: true, trustContent: "stale" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+
+    const files = e.vault.files;
+    const write = files.write.bind(files);
+    const replace = vi.spyOn(files, "write").mockImplementation(async (file, contents, options) => {
+      const result = await write(file, contents, options);
+      if (file === PLUGIN_PREFERENCES_FILE) writeFileSync(main, code("newest"));
+      return result;
+    });
+    try {
+      expect(await call(e, "plugins.setEnabled", { id, enabled: true, trustContent: reviewed })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    } finally {
+      replace.mockRestore();
+    }
+    expect(readFileSync(trustFile)).toEqual(trust);
+    expect(readFileSync(marker, "utf8")).toBe("old");
+    expect(await call(e, `extensions.${id}.read`)).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+    expect(await call(e, "plugins.setEnabled", { id, enabled: true, trustContent: await digest() })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+    expect(e.registry.getDescriptor(commandName)?.commandInvocation).not.toEqual(originalCommand);
+    expect(readFileSync(marker, "utf8")).toBe("newest");
+    expect(await call(e, `extensions.${id}.read`)).toMatchObject({ ok: true, data: "newest" });
+  });
+
+  test("旧外部 enabled 与旧偏好不参与启动，读取保留包、授权、信任和数据", async () => {
+    const vault = tmp();
+    const code = "export function activate() {}";
+    const off = fixture("legacy-off", [], code);
+    const on = fixture("legacy-on", [], code, { defaultEnabled: true });
+    let e = await start(vault);
+    expect(await call(e, "plugins.install", { source: off, grants: [] })).toMatchObject({ ok: true });
+    expect(await call(e, "plugins.install", { source: on, grants: [] })).toMatchObject({ ok: true });
+    await e.shutdown();
+    engines.splice(engines.indexOf(e), 1);
+    const records = path.join(vault, ".huhu/plugins/external.json");
+    const legacy = JSON.parse(readFileSync(records, "utf8"));
+    legacy["legacy-off"].enabled = true;
+    legacy["legacy-on"].enabled = false;
+    writeFileSync(records, JSON.stringify(legacy));
+    const preferences = path.join(vault, PLUGIN_PREFERENCES_FILE);
+    writeFileSync(preferences, '{"legacy-off":true,"legacy-on":false}\n');
+    const data = path.join(vault, ".huhu/plugins/data/legacy-on/keep");
+    writeFileSync(data, "仍保留");
+    const files = [records, preferences, path.join(vault, ".huhu/local/external-trust.json"), data];
+    const original = files.map((file) => readFileSync(file));
+
+    const reader = await boot({ vaultPath: vault, readOnly: true });
+    expect(await call(reader, "plugins.preferences.status")).toMatchObject({ ok: true, data: { state: "unrecognized", revision: 0 } });
+    expect(await call(reader, "plugins.list")).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ id: "legacy-on", desiredEnabled: true, reasonCode: "read-only" })]) });
+    await reader.shutdown();
+    e = await start(vault);
+    expect(await call(e, "plugins.list")).toMatchObject({ ok: true, data: expect.arrayContaining([
+      expect.objectContaining({ id: "legacy-off", selectionSource: "default", runtimeState: "inactive" }),
+      expect.objectContaining({ id: "legacy-on", selectionSource: "default", runtimeState: "active" }),
+    ]) });
+    expect(files.map((file) => readFileSync(file))).toEqual(original);
+    expect(await call(e, "plugins.setEnabled", { id: "legacy-off", enabled: true })).toMatchObject({ ok: true, data: { selectionSource: "user" } });
+    expect(JSON.parse(readFileSync(preferences, "utf8"))).toMatchObject({ formatVersion: 1, overrides: { "legacy-off": { enabled: true } } });
+    expect(await call(e, "plugins.resetToDefault", { id: "legacy-off" })).toMatchObject({ ok: true, data: { selectionSource: "default", runtimeState: "inactive" } });
+    expect([records, files[2]!, data].map((file) => readFileSync(file))).toEqual([original[0], original[2], original[3]]);
   });
 
   for (const scratch of [true, false]) {
@@ -428,6 +681,7 @@ describe("外部扩展（W16.2）", () => {
           { capability: "plugins.grants.update", input: { id, grants: [] } },
           { capability: "plugins.setEnabled", input: { id, enabled: false } },
           { capability: "plugins.setEnabled", input: { id, enabled: true } },
+          { capability: "plugins.resetToDefault", input: { id } },
           { capability: "plugins.setEnabled", input: { id: "mcp", enabled: false } },
           { capability: "plugins.uninstall", input: { id, eraseData: true } },
         ];

@@ -697,6 +697,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const external: ExternalPlugins = new ExternalPlugins({
     root: vault.root,
     plugins,
+    preferences,
     registry,
     dispatcher: () => dispatcherRef.current!,
     vaultInstance: rootIdentity ? JSON.stringify([vault.id, ...rootIdentity]) : vault.id,

@@ -194,7 +194,7 @@ export function registerSystemCapabilities(
       const changes = new Map<string, boolean | null>([[id, choice], ...alsoEnabled.map((dep) => [dep, true] as const)]);
       await preferences.update(changes);
       try {
-        if (trustContent !== undefined) external!.trust(id, trustContent);
+        if (trustContent !== undefined) await external!.trust(id, trustContent);
         if (!plan.enabled && id === "mcp" && gateway?.mcp?.status().enabled) gateway.mcp.update({ enabled: false });
       } finally {
         try {

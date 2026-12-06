@@ -153,8 +153,16 @@ export class CapabilityRegistry {
     for (const n of names) if (!this.known.has(n)) this.known.set(n, { plugin });
   }
 
-  confirmPluginInstall(plugin: string): void {
+  reservePluginNames(plugin: string, names: readonly string[]): void {
+    this.reserveNames(plugin, names);
+  }
+
+  confirmPluginInstall(plugin: string): () => void {
+    const added = this.pendingInstalls.get(plugin);
     this.pendingInstalls.delete(plugin);
+    return () => {
+      for (const tool of added ?? []) this.toolOwners.delete(tool);
+    };
   }
 
   forgetPlugin(plugin: string): void {

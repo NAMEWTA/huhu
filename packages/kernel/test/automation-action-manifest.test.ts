@@ -102,6 +102,7 @@ test("inspects the installable fixture and observes its domain receipt from outs
     assertWritable: () => files.assertWritable(),
     registry,
     plugins,
+    preferences: { selection: () => ({ source: "default" }), update: async () => ({ revision: 0 }) },
     vaultInstance: "fixture-instance",
     dispatcher: () => {
       throw new Error("inspection cannot dispatch");

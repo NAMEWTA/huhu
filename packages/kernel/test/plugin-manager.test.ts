@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PluginManifestSchema, type PluginSelection } from "@huhu/contracts";
 import { Vault } from "@huhu/vault";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { CapabilityRegistry, EventBus, PluginManager, createHuhuContext, defineCapability, type PluginEntry } from "../src/index.js";
 import { PLUGIN_PREFERENCES_FILE, PluginPreferences } from "../src/plugin-preferences.js";
@@ -400,52 +400,42 @@ describe("PluginManager", () => {
     await pm.unregister("slow");
   });
 
-  test("失败安装的作用域释放期间，另一插件不能取得 canonical 或 MCP 名", async () => {
+  test("待提交的安装不能启动，回滚完成前保留 canonical 及 MCP 名称占位", async () => {
     const { registry, pm } = setup();
     pm.onRegister = (m, installing) => registry.declare(m.id, m.contributes.capabilities, installing);
     pm.onUnregister = (id) => registry.forgetPlugin(id);
-    let enter!: () => void;
-    let finish!: () => void;
-    const entered = new Promise<void>((resolve) => {
-      enter = resolve;
-    });
-    const release = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const name = "fixture.concurrent.read";
     const entry = (id: string, capability: string): PluginEntry => ({
       manifest: PluginManifestSchema.parse({ ...manifest(id), origin: "external", contributes: { capabilities: [capability] } }),
       apply: () => undefined,
     });
-    pm.register({
-      ...entry("failed", name),
-      apply: (ctx, api) => {
-        api.defineCapability(cap(name, "failed"));
-        ctx.effect(() => async () => {
-          enter();
-          await release;
-        });
-        throw new Error("fixture activation failed");
-      },
-    }, true);
-    const rollback = pm.enable("failed").then(async (state) => {
-      expect(state).toBe("failed");
-      await pm.unregister("failed");
+    const apply = vi.fn();
+    pm.register({ ...entry("failed", name), apply }, true);
+    await pm.reconcile();
+    expect(await pm.enable("failed")).toBe("disabled");
+    expect(apply).not.toHaveBeenCalled();
+    expect(pm.status("failed")).toBeUndefined();
+    const rollback = pm.unregister("failed", async () => {
+      entered.resolve();
+      await release.promise;
     });
     const challenger = entry("challenger", name);
     try {
-      await Promise.race([entered, rollback]);
+      await entered.promise;
       expect(registry.knownPlugin(name)).toBe("failed");
       expect(() => pm.register(challenger, true)).toThrow(expect.objectContaining({ code: "NAME_CONFLICT" }));
       expect(() => pm.register(entry("alias", "fixture.concurrent_read"), true)).toThrow(expect.objectContaining({ code: "NAME_CONFLICT" }));
     } finally {
-      finish();
+      release.resolve();
       await rollback;
     }
     expect(registry.get(name)).toBeUndefined();
     expect(registry.knownPlugin(name)).toBeUndefined();
     pm.register(challenger, true);
     registry.confirmPluginInstall("challenger");
+    pm.completeInstall("challenger");
     expect(await pm.enable("challenger")).toBe("active");
     await pm.unregister("challenger");
   });
