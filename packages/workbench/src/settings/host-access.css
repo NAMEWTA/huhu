@@ -1,0 +1,30 @@
+@layer shell {
+  .host-access-settings {
+    display: grid;
+    gap: var(--space-5, 20px);
+    min-inline-size: 0;
+  }
+  .host-access-settings code {
+    overflow-wrap: anywhere;
+  }
+  .host-access-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: var(--space-3, 12px);
+    padding: var(--space-3, 12px);
+  }
+  .host-access-fields :is(input, select) {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .host-access-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding: var(--space-3, 12px);
+  }
+  .host-key-id {
+    display: block;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+}

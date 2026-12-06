@@ -1,4 +1,4 @@
-import { McpLocalPortSchema, type CapabilityCatalogEntry, type GatewayMcpStatus, type McpEntryKind, type ToolAccessSnapshot } from "@huhu/contracts";
+import { McpLocalPortSchema, publicHostOrigin, type CapabilityCatalogEntry, type GatewayMcpStatus, type HostAccessStatus, type WorkbenchAccessKey, type McpEntryKind, type ToolAccessSnapshot } from "@huhu/contracts";
 import { Badge, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead, Segmented } from "@huhu/ui";
 import { Activity, Blocks, Code2, Command, Database, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -11,7 +11,6 @@ import { host } from "../settings/host.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
 import { CliSection } from "./CliSection.js";
 import { SshHostGrants } from "./SshHostGrants.js";
-import { WebSharePanel } from "./WebSharePanel.js";
 import { McpSourcesPanel } from "./McpSourcesPanel.js";
 
 interface AuditRow {
@@ -37,19 +36,16 @@ const TITLE: Record<string, string> = { mcp: "HUHU MCP 服务", cli: "CLI 命令
 export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiState> }) {
   const engine = useEngine();
   const canUpdatePolicy = useHasCapability("gateway.policy.update");
-  const canManageShare = useHasCapability("web.share.start");
+  const publicHost = useCapability<HostAccessStatus>("host.status");
   const qc = useQueryClient();
   const caps = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
   const gw = useCapability<{ mcp: GatewayMcpStatus; tokens: number; toolAccess: ToolAccessSnapshot; canManageToolPolicy: boolean }>("gateway.get", {});
   const canManagePolicy = canUpdatePolicy && gw.data?.canManageToolPolicy === true;
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
-  const tokens = useCapability<{ id: string; name: string; createdAt: string }[]>("gateway.tokens.list", {});
-  const [name, setName] = useState("");
+  const keys = useCapability<WorkbenchAccessKey[]>("access.keys.list");
   const cancelDanger = useRef<HTMLButtonElement>(null);
-  const [revokingToken, setRevokingToken] = useState<{ id: string; name: string }>();
   const [clearingAudit, setClearingAudit] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [fresh, setFresh] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mcpTab, setMcpTab] = useState<McpTab>("tools");
   const [bench, setBench] = useState("");
@@ -95,7 +91,10 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
     const status = await act<GatewayMcpStatus>("gateway.mcp.update", { enabled: mcp.enabled, port: port.data });
     if (status) setConfigOpen(false);
   }
-  const clientConfig = mcp?.enabled && mcp.url ? JSON.stringify({ mcpServers: { huhu: { url: mcp.url, headers: { Authorization: "Bearer <在“服务端”里创建的令牌>" } } } }, null, 2) : "";
+  const listener = publicHost.data?.listener;
+  const publicOrigin = listener && publicHostOrigin(listener, engine.endpoint.host.kind === "browser" ? engine.endpoint.baseUrl : undefined);
+  const mcpAddress = mcp?.enabled ? (publicOrigin ? publicOrigin + "/mcp" : publicHost.data?.localMcpUrl) : undefined;
+  const clientConfig = mcpAddress ? JSON.stringify({ mcpServers: { huhu: { url: mcpAddress, headers: { Authorization: "Bearer <在“Host 与访问”中创建的 Tool Key>" } } } }, null, 2) : "";
   const all = caps.data ?? [];
   const open = all.filter((c) => c.exposed).length;
   const eligible = all.filter((c) => c.exposable).length;
@@ -225,84 +224,27 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                     <CliSection />
                   ) : section === "server" ? (
                     <>
-                      {canManageShare ? <WebSharePanel /> : null}
                       <section className="hu-card hu-gateway-overview">
                         <div className="row">
                           <span className="shell-plugin-large-icon">
                             <Server size={24} aria-hidden />
                           </span>
                           <div className="hu-flex-fill">
-                            <h2>HUHU 本地服务</h2>
-                            <p>127.0.0.1 · Bearer 令牌 · 与 CLI、MCP 共享同一套能力</p>
-                          </div>
-                          <Badge tone="success">随引擎运行</Badge>
-                        </div>
-                      </section>
-                      <section className="hu-settings-section hu-card">
-                        <div className="shell-card-head">
-                          <h2>{g.tokens}</h2>
-                        </div>
-                        <form
-                          className="hu-form-body"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            if (name.trim())
-                              void act<{ token: string }>("gateway.tokens.create", { name: name.trim() }).then((r) => {
-                                if (r) {
-                                  setFresh(r.token);
-                                  setName("");
-                                }
-                              });
-                          }}
-                        >
-                          <Field label={g.tokenName}>
-                            <div className="row">
-                              <input aria-label={g.tokenName} placeholder={g.tokenName} value={name} onChange={(e) => setName(e.target.value)} />
-                              <Button type="submit" variant="primary" disabled={!name.trim()}>
-                                {g.createToken}
-                              </Button>
-                            </div>
-                          </Field>
-                        </form>
-                        {fresh ? (
-                          <div role="status" data-testid="fresh-token" className="hu-callout">
+                            <h2>公开 Host</h2>
                             <p>
-                              {g.tokenOnce}
-                              <code>{fresh}</code>
+                              {publicHost.data?.listener.state === "running"
+                                ? `监听 ${publicHost.data.listener.bind}，端口 ${publicHost.data.listener.port}`
+                                : publicHost.data?.listener.state === "error"
+                                  ? publicHost.data.listener.message
+                                  : publicHost.isPending
+                                    ? "正在读取监听状态…"
+                                    : "公开监听已停止。"}
                             </p>
                           </div>
-                        ) : null}
-                        {(tokens.data ?? []).length === 0 ? (
-                          <EmptyState title={g.noTokens} />
-                        ) : (
-                          <DataTable
-                            label="访问令牌"
-                            rows={tokens.data ?? []}
-                            rowKey={(t) => t.id}
-                            rowTestId="token-row"
-                            columns={[
-                              { id: "name", header: "名称", width: 260, cell: (t) => <strong>{t.name}</strong> },
-                              { id: "createdAt", header: "创建时间", width: 200, className: "mono", cell: (t) => new Date(t.createdAt).toLocaleString("zh-CN") },
-                              {
-                                id: "revoke",
-                                header: "",
-                                width: 120,
-                                cell: (t) => (
-                                  <Button
-                                    variant="danger"
-                                    aria-label={`${g.revoke} ${t.name}`}
-                                    onClick={() => {
-                                      setError(null);
-                                      setRevokingToken(t);
-                                    }}
-                                  >
-                                    {g.revoke}
-                                  </Button>
-                                ),
-                              },
-                            ]}
-                          />
-                        )}
+                          <Button icon={Settings} onClick={() => openSettings(ui, "host-access")}>
+                            Host 与访问
+                          </Button>
+                        </div>
                       </section>
                       <section className="hu-panel-frame" data-testid="gateway-audit">
                         <div className="shell-card-head">
@@ -406,11 +348,12 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                           <ChoiceSwitch checked={mcp?.enabled ?? false} label={g.mcpEnabled} onChange={(enabled) => void act("gateway.mcp.update", { enabled })} />
                         </div>
                         <p className="small muted">
-                          {mcp?.enabled ? "本机端点已启用。请从运行 Engine 的机器使用服务端令牌连接。" : "MCP 服务当前关闭。"}
-                          {mcp?.url && (
+                          {mcp?.enabled ? "使用 Tool Key 连接已开放的工具。" : "MCP 服务当前关闭。"}
+                          {mcp?.enabled && publicOrigin && <code> {publicOrigin}/mcp · 公开</code>}
+                          {publicHost.data?.localMcpUrl && (
                             <>
                               {" "}
-                              <code>{mcp.url}</code>
+                              <code>{publicHost.data.localMcpUrl} · 仅本机</code>
                             </>
                           )}
                         </p>
@@ -435,10 +378,10 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                           </button>
                           <div data-testid="gateway-mcp-copy">
                             <CopyFeedbackButton
-                              key={mcp?.enabled ? mcp.url : undefined}
+                              key={mcpAddress}
                               label="复制客户端配置"
                               text="复制客户端配置"
-                              disabled={!mcp?.enabled || !mcp.url}
+                              disabled={!mcpAddress}
                               value={clientConfig}
                               writeText={host()?.copyText}
                               successMessage="客户端配置已复制"
@@ -502,7 +445,7 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                         kind={MCP_KIND[mcpTab]}
                         published={mcp?.enabled ?? false}
                         builtin={{ entries: caps.data, catalogFailed: caps.isError, policy: gw.data?.toolAccess, restriction: toolPolicyRestriction }}
-                        resourcePanels={<SshHostGrants policy={gw.data?.toolAccess} writable={canEditVault && canUpdatePolicy} desktop={canManagePolicy} tokens={tokens.data} />}
+                        resourcePanels={<SshHostGrants policy={gw.data?.toolAccess} writable={canEditVault && canUpdatePolicy} desktop={canManagePolicy} tokens={keys.data?.filter((key) => key.purpose === "tool")} />}
                       />
                       <div className="hu-callout shell-system-note">
                         <ShieldCheck size={17} aria-hidden />
@@ -516,13 +459,12 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
           />
         </div>
         <Dialog
-          open={Boolean(revokingToken || clearingAudit)}
-          title={revokingToken ? `撤销访问令牌「${revokingToken.name}」？` : "清空网关调用记录？"}
+          open={clearingAudit}
+          title="清空网关调用记录？"
           initialFocusRef={cancelDanger}
           error={error}
           busy={deleting}
           onClose={() => {
-            setRevokingToken(undefined);
             setClearingAudit(false);
           }}
           actions={
@@ -531,7 +473,6 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                 ref={cancelDanger}
                 disabled={deleting}
                 onClick={() => {
-                  setRevokingToken(undefined);
                   setClearingAudit(false);
                 }}
               >
@@ -543,10 +484,8 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                 onClick={async () => {
                   setDeleting(true);
                   try {
-                    const result = revokingToken ? await act("gateway.tokens.revoke", { id: revokingToken.id }) : await act("gateway.audit.clear", {});
+                    const result = await act("gateway.audit.clear", {});
                     if (result !== null) {
-                      if (revokingToken) setFresh(null);
-                      setRevokingToken(undefined);
                       setClearingAudit(false);
                     }
                   } finally {
@@ -554,12 +493,12 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                   }
                 }}
               >
-                {revokingToken ? "确认撤销" : "确认清空"}
+                确认清空
               </Button>
             </>
           }
         >
-          <p>{revokingToken ? "撤销后，使用此令牌的客户端将无法继续访问。" : "该操作会移除现有调用记录。"}</p>
+          <p>该操作会移除现有调用记录。</p>
         </Dialog>
       </div>
     </div>

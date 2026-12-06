@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { AccessKeyCreateResultSchema, AccessKeyMetadataSchema, CapabilityResultSchema, WebBootstrapSchema } from "@huhu/contracts";
+import { EVENT_PAYLOADS, AccessKeyCreateResultSchema, WorkbenchAccessKeySchema, CapabilityResultSchema, WebBootstrapSchema } from "@huhu/contracts";
 import { CapabilityRegistry, Dispatcher, EventBus, GatewayAudit, GatewayTokens, IdempotencyStore, KnowledgeAccessGate, McpRegistries, McpSessionResources, TokenTable } from "@huhu/kernel";
 import { directoryInstance, Vault } from "@huhu/vault";
 import { assert, expect, test } from "vitest";
@@ -20,6 +20,12 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
   writeFileSync(path.join(assets, "index.html"), "Huhu");
   const registry = new CapabilityRegistry();
   const events = new EventBus(() => vault.id);
+  const updates: string[] = [];
+  events.subscribe((event) => {
+    if (event.type !== "entity.changed") return;
+    const change = EVENT_PAYLOADS["entity.changed"].parse(event.payload);
+    if (change.kind === "gateway" && change.op === "updated") updates.push(change.id);
+  });
   const tokens = new TokenTable();
   const keys = new GatewayTokens(path.join(vault.stateDir, "gateways.json"), tokens);
   const knowledgeAccess = new KnowledgeAccessGate(
@@ -43,6 +49,8 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     assetRoot: assets,
     hostVersion: "test-engine",
     webVersion: "test-web",
+    engineMode: "resident",
+    localMcpStatus: () => ({ enabled: true, url: "http://127.0.0.1:3761/mcp", activePort: 3761, configuredPort: null, restartRequired: false }),
     dispatcher,
     registry,
     events,
@@ -71,6 +79,9 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     expect(bootstrap).toMatchObject({ vaultId: vault.id, vaultInstance, generation: current.generation, hostVersion: "test-engine", webVersion: "test-web" });
     expect(bootstrap.capabilities.map((c) => c.name)).toContain("host.status");
     expect(bootstrap.capabilities.map((c) => c.name)).not.toContain("host.configure");
+    expect(updates).toContain("host");
+    expect(updates).toContain(web.id);
+    updates.length = 0;
     const principal = owner.principal(`web:${bootstrap.sessionId}`, web.id);
     assert(principal);
     expect(owner.principal(principal.caller, tool.id)).toBeNull();
@@ -89,7 +100,8 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     expect(readFileSync(path.join(vault.stateDir, "gateways.json"), "utf8")).not.toContain(created.token);
     const listing = await call("access.keys.list", {}, { cookie });
     assert(listing.ok);
-    expect(AccessKeyMetadataSchema.array().parse(listing.data)).toEqual(expect.arrayContaining([expect.objectContaining({ id: created.id, purpose: "web" })]));
+    expect(WorkbenchAccessKeySchema.array().parse(listing.data)).toEqual(expect.arrayContaining([expect.objectContaining({ id: created.id, purpose: "web", sessions: 0 }), expect.objectContaining({ id: web.id, sessions: 1 })]));
+    expect(await call("host.status", {}, { cookie })).toMatchObject({ ok: true, data: { listener: { state: "running" }, engineMode: "resident", mcpEnabled: true, localMcpUrl: null } });
     expect(JSON.stringify(listing)).not.toContain(created.token);
     const bearer = { authorization: "Bearer " + tool.token };
     for (const [name, input] of [
@@ -105,6 +117,7 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     expect(JSON.stringify(await tools.json())).not.toContain("access_keys_create");
     await owner.host.configure({ ...config, enabled: false });
     expect(principal.signal.aborted).toBe(true);
+    expect(updates).toContain(web.id);
     expect(owner.principal(principal.caller, web.id)).toBeNull();
     const next = await owner.host.configure(config);
     assert(next.state === "running");

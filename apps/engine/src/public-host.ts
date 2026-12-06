@@ -1,5 +1,5 @@
 import type { RequestListener } from "node:http";
-import { errors } from "@huhu/contracts";
+import { errors, type GatewayMcpStatus } from "@huhu/contracts";
 import {
   attachPublicWorkbenchStreams,
   createPublicCapabilityHttpHandler,
@@ -26,7 +26,7 @@ import {
 } from "@huhu/kernel";
 import { MAIL_WEB_ATTACHMENTS_SERVICE, type MailWebAttachmentUpload } from "@huhu/plugin-mail/engine";
 import { SSH_PUBLIC_TERMINAL_ACCESS } from "@huhu/plugin-ssh/engine";
-import type { Vault } from "@huhu/vault";
+import type { EngineMode, Vault } from "@huhu/vault";
 
 interface Options extends McpSessionDeps {
   vault: Vault;
@@ -34,6 +34,8 @@ interface Options extends McpSessionDeps {
   assetRoot?: string;
   hostVersion: string;
   webVersion: string;
+  engineMode: EngineMode;
+  localMcpStatus(): GatewayMcpStatus;
   tokens: TokenTable;
   keys: GatewayTokens;
   registries: McpRegistries;
@@ -58,6 +60,7 @@ export function createEnginePublicHost(options: Options) {
       failuresGlobal: { attempts: 120, windowMs: 60_000 },
     },
     authenticateKey: (key) => keys.authenticateKey(key),
+    sessionsChanged: (id) => options.events.publish("entity.changed", { kind: "gateway", id, op: "updated" }),
   });
   let active: { generation: WebSessionGeneration; mcp: RequestListener } | undefined;
   const principal = (caller: string, subject: string) => active?.generation.principal(caller, subject) ?? null;
@@ -107,6 +110,7 @@ export function createEnginePublicHost(options: Options) {
   const host = new PublicHostConfigService(vault, {
     ...(options.assetRoot && { assetRoot: options.assetRoot }),
     handler,
+    onStatusChanged: () => options.events.publish("entity.changed", { kind: "gateway", id: "host", op: "updated" }),
     onBound(server, id) {
       const streams = attachPublicWorkbenchStreams(server, {
         events: options.events,
@@ -148,7 +152,12 @@ export function createEnginePublicHost(options: Options) {
       return revoked;
     },
   };
-  registerPublicHostCapabilities(options.registry, host, accessKeys, (caller, subject) => principal(caller, subject) !== null);
+  registerPublicHostCapabilities(options.registry, host, accessKeys, {
+    engineMode: options.engineMode,
+    mcp: () => ({ ...options.localMcpStatus(), enabled: options.mcpHttp?.enabled() === true }),
+    sessionCurrent: (caller, subject) => principal(caller, subject) !== null,
+    countSessions: (id) => sessions.countForKey(id),
+  });
   return {
     host,
     keys: accessKeys,

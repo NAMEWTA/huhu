@@ -24,7 +24,7 @@ const fixtures = vi.hoisted(() => ({
 vi.mock("../src/engine-client/react.js", () => ({
   useEngine: () => ({ vaultId: "fixture", endpoint: { baseUrl: "http://localhost", host: { kind: "desktop" as const, token: "fixture" }, vaultId: "fixture" }, call: fixtures.call }),
   useCapability: (name: string) => ({ data: fixtures.data.get(name), isSuccess: fixtures.data.has(name), refetch: async () => undefined }),
-  useHasCapability: (name: string) => ["gateway.policy.update", "web.share.start"].includes(name),
+  useHasCapability: (name: string) => ["gateway.policy.update", "host.configure"].includes(name),
   useDiscoveredCapabilities: () => ({ data: [{ name: "ssh.quickConnections.start" }], isPending: false, isError: false }),
   useEngineEvents: () => undefined,
   useQueryClient: () => ({ invalidateQueries: fixtures.invalidateQueries }),

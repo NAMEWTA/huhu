@@ -28,6 +28,7 @@ export interface WebSessionsOptions {
   readonly policy: WebSessionPolicy;
   /** Resolve a bearer against the sole Key store at login time. */
   authenticateKey(bearer: string): AuthenticatedAccessKey | null;
+  sessionsChanged?(keyId: string): void;
 }
 
 export interface WebSessionPrincipal {
@@ -123,6 +124,12 @@ export class WebSessions {
     };
   }
 
+  countForKey(keyId: string): number {
+    let count = 0;
+    for (const session of this.byKey.get(keyId) ?? []) if (this.current(session)) count++;
+    return count;
+  }
+
   close(): void {
     this.closed = true;
     for (const generation of this.generations.values()) this.closeGeneration(generation);
@@ -192,6 +199,7 @@ export class WebSessions {
         generation.sessions.delete(session);
         siblings.delete(session);
         if (!siblings.size) this.byKey.delete(keyId);
+        this.options.sessionsChanged?.(keyId);
       },
       { once: true },
     );
@@ -202,6 +210,7 @@ export class WebSessions {
     oldest?.controller.abort();
     if (!this.generationActive(generation)) return { ok: false, status: 503, reason: "generation-closed" };
     if (signal.aborted) return { ok: false, status: 401, reason: "invalid-key" };
+    this.options.sessionsChanged?.(keyId);
     return { ok: true, token, principal };
   }
 

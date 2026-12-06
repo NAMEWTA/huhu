@@ -26,7 +26,7 @@ const ENTITY_CAPS: Record<string, string[]> = {
   "tool-access": ["gateway.get", "capabilities.list", "mcp.catalog."],
   "mcp-source": ["mcp.sources.", "mcp.catalog.", "mcp.diagnostics."],
   ledger: ["ledger."],
-  gateway: ["gateway.get"],
+  gateway: ["gateway.get", "host.status", "access.keys.list"],
   "automation-activation": ["automations.activations", "automations.plans."],
   "periodic-plan": ["automations.plans."],
   "periodic-occurrence": ["automations.plans."],

@@ -71,10 +71,25 @@ export type PublicHostState = z.infer<typeof PublicHostStateSchema>;
 export const PublicHostStatusSchema = PublicHostStateSchema.and(z.object({ requested: PublicHostConfigSchema.nullable() }));
 export type PublicHostStatus = z.infer<typeof PublicHostStatusSchema>;
 
-/** Give a generated login link the configured root origin or a reachable listener address. */
-export function webKeyLink(status: PublicHostStatus, token: string): string | undefined {
+export const HostAccessStatusSchema = z.strictObject({
+  listener: PublicHostStatusSchema,
+  engineMode: z.enum(["temporary", "resident"]),
+  mcpEnabled: z.boolean(),
+  localMcpUrl: z.url().nullable(),
+});
+export type HostAccessStatus = z.infer<typeof HostAccessStatusSchema>;
+export const WorkbenchAccessKeySchema = AccessKeyMetadataSchema.extend({ sessions: z.int().nonnegative() });
+export type WorkbenchAccessKey = z.infer<typeof WorkbenchAccessKeySchema>;
+
+/** Prefer the address that served this browser when it belongs to the running listener. */
+export function publicHostOrigin(status: PublicHostStatus, browserOrigin?: string): string | undefined {
   if (status.state !== "running") return undefined;
-  const origin = status.publicOrigin ?? status.addresses.find((address) => address.interfaceName !== null)?.url ?? status.addresses[0]?.url;
+  if (browserOrigin && (status.publicOrigin === browserOrigin || status.addresses.some(({ url }) => url === browserOrigin))) return browserOrigin;
+  return status.publicOrigin ?? status.addresses.find((address) => address.interfaceName !== null)?.url ?? status.addresses[0]?.url;
+}
+
+export function webKeyLink(status: PublicHostStatus, token: string, browserOrigin?: string): string | undefined {
+  const origin = publicHostOrigin(status, browserOrigin);
   if (!origin) return undefined;
   const url = new URL(origin);
   url.hash = new URLSearchParams({ key: token }).toString();

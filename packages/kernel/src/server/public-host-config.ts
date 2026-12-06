@@ -21,6 +21,7 @@ export type PublicHostStartMode = "required" | "optional";
 export interface PublicHostOptions {
   assetRoot?: string;
   handler: RequestListener;
+  onStatusChanged?(): void;
   /** Called after binding. Return a synchronous disposer for this generation's streams and sessions. */
   onBound?: (server: Server, generation: string, config: Readonly<PublicHostConfig>) => () => void;
 }
@@ -263,7 +264,7 @@ export class PublicHostConfigService {
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
-    const next = this.pending.then(operation);
+    const next = this.pending.then(operation).finally(() => this.options.onStatusChanged?.());
     this.pending = next.catch(() => undefined);
     return next;
   }
