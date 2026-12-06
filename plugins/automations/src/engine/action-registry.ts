@@ -1,44 +1,21 @@
 import {
+  AUTOMATIONS_HOST_SERVICE,
   ActionDefinitionSchema,
   AutomationObjectRefSchema,
   BuiltinPlanDefinitionSchema,
   errors,
   type ActionDefinition,
-  type AutomationActionHandlers,
-  type AutomationActionReceipt,
-  type AutomationObjectRef,
+  type AutomationPlanHost,
+  type AutomationRegistration,
   type BuiltinPlanDefinition,
-  type PlanRef,
-  type PlanMutationResultSchema,
-  type PlanOperationInput,
+  type ScopedAutomationHandlers,
+  type VerifyAutomationObject,
 } from "@huhu/contracts";
 import type { HuhuApi, ScopedServiceBinding } from "@huhu/kernel";
-import type { z } from "zod";
-import { actionRegistrationProblems, builtinRegistrationProblems, type VerifyPlanObject } from "./policy.js";
+import { actionRegistrationProblems, builtinRegistrationProblems } from "./policy.js";
 
-export const AUTOMATIONS_HOST_SERVICE = "automations.host";
-
-export interface AutomationRegistration {
-  registerAction(definition: ActionDefinition, handlers: ActionRegistrationHandlers): () => void;
-  registerBuiltin(definition: BuiltinPlanDefinition): () => void;
-}
-
-interface BuiltinPlanLifecycle {
-  ensureBuiltin(definitionId: string, object: AutomationObjectRef): Promise<PlanRef>;
-  retireBuiltin(definitionId: string, object: AutomationObjectRef): PlanRef | null;
-  runNow(input: PlanOperationInput): z.infer<typeof PlanMutationResultSchema>;
-}
-
-export type AutomationPlanHost = AutomationRegistration & BuiltinPlanLifecycle;
-
-export type RegisteredAutomationHandlers = Omit<AutomationActionHandlers, "execute"> & {
-  execute(...args: Parameters<AutomationActionHandlers["execute"]>): Promise<AutomationActionReceipt & { outcome?: "no-change" }>;
-};
-type ActionRegistrationHandlers = RegisteredAutomationHandlers & {
-  verifyObject: VerifyPlanObject;
-  /** Supplied by the trusted external host from the installed command bindings. */
-  commandRevision?: string;
-};
+export { AUTOMATIONS_HOST_SERVICE, type AutomationPlanHost, type AutomationRegistration, type ScopedAutomationHandlers as RegisteredAutomationHandlers } from "@huhu/contracts";
+type ActionRegistrationHandlers = Parameters<AutomationRegistration["registerAction"]>[1];
 
 export interface RegisteredAutomationAction {
   readonly definition: ActionDefinition;
@@ -46,8 +23,8 @@ export interface RegisteredAutomationAction {
   readonly origin: ScopedServiceBinding["consumer"]["origin"];
   readonly commandRevision: string | null;
   readonly signal: AbortSignal;
-  readonly handlers: RegisteredAutomationHandlers;
-  readonly verifyObject: VerifyPlanObject;
+  readonly handlers: ScopedAutomationHandlers;
+  readonly verifyObject: VerifyAutomationObject;
   assertCurrent(): void;
 }
 
@@ -67,7 +44,7 @@ export class ActionRegistry {
 
   constructor(private readonly vaultId: string) {}
 
-  provide(api: HuhuApi, lifecycle?: (binding: ScopedServiceBinding) => BuiltinPlanLifecycle): () => void | Promise<void> {
+  provide(api: HuhuApi, lifecycle?: (binding: ScopedServiceBinding) => Omit<AutomationPlanHost, keyof AutomationRegistration>): () => void | Promise<void> {
     return api.provideScoped<AutomationRegistration>(AUTOMATIONS_HOST_SERVICE, (binding) => {
       this.assertRegistration(binding);
       return {
@@ -181,7 +158,16 @@ export class ActionRegistry {
         execute: (input, context) =>
           run(context.signal, (active) => {
             assertTarget(input.target);
-            return execute(structuredClone(input), { principal: [...context.principal], occurrence: structuredClone(context.occurrence), signal: active });
+            return execute(structuredClone(input), {
+              principal: [...context.principal],
+              occurrence: structuredClone(context.occurrence),
+              signal: active,
+              assertAdmissible: () => {
+                assertCurrent();
+                active.throwIfAborted();
+                context.assertAdmissible();
+              },
+            });
           }),
         ...(inspect && { inspect: (operationRef, context) => run(context.signal, (active) => inspect(operationRef, { principal: [...context.principal], signal: active })) }),
       },

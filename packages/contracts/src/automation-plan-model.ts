@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { ActionDescriptorSchema, BuiltinPlanDefinitionSchema, PlanMissedPolicySchema, PlanOperationSchema } from "./automation-plan-definition.js";
-import { PlanFieldPathSchema, PlanFieldValuesSchema, PlanFieldViewSchema, PlanParamsSchema, PlanScheduleSchema } from "./automation-plan-fields.js";
-import { AutomationObjectRefSchema, automationId, PlanOwnerSchema, PlanRefSchema, PlanSourceSchema } from "./automation-plan-identity.js";
+import { ActionDescriptorSchema, BuiltinPlanDefinitionSchema, PlanMissedPolicySchema, PlanOperationSchema, type ActionDefinition, type BuiltinPlanDefinition, type PlanOperation } from "./automation-plan-definition.js";
+import { PlanFieldPathSchema, PlanFieldValuesSchema, PlanFieldViewSchema, PlanParamsSchema, PlanScheduleSchema, type PlanObjectSelector } from "./automation-plan-fields.js";
+import { AutomationObjectRefSchema, automationId, PlanOwnerSchema, PlanRefSchema, PlanSourceSchema, type AutomationObjectRef, type PlanRef } from "./automation-plan-identity.js";
 import { CALLER_KINDS } from "./capability.js";
 import { PluginManifestSchema } from "./plugin-manifest.js";
 import { PluginDiagnosticReasonCodeSchema } from "./plugin-status.js";
@@ -79,18 +79,18 @@ export const OccurrenceSchema = z.strictObject({
 });
 export type Occurrence = z.infer<typeof OccurrenceSchema>;
 
-const effectReceipt = z.strictObject({
+export const AutomationActionReceiptSchema = z.strictObject({
   state: z.enum(["accepted", "completed", "partial", "failed", "unknown"]),
   operationRef: automationId,
   domainRef: AutomationObjectRefSchema.nullable(),
   safeSummary: z.string(),
 });
-export const EffectSchema = effectReceipt.extend({ effectId: automationId, occurrenceId: automationId });
+export const EffectSchema = AutomationActionReceiptSchema.extend({ effectId: automationId, occurrenceId: automationId });
 export type Effect = z.infer<typeof EffectSchema>;
-export type AutomationActionReceipt = z.infer<typeof effectReceipt>;
+export type AutomationActionReceipt = z.infer<typeof AutomationActionReceiptSchema>;
 
 export const AutomationInspectResultSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("accepted"), effect: effectReceipt }),
+  z.strictObject({ kind: z.literal("accepted"), effect: AutomationActionReceiptSchema.extend({ outcome: z.literal("no-change").optional() }) }),
   z.strictObject({ kind: z.enum(["confirmed-not-accepted", "unknown"]), reason: z.string() }),
 ]);
 export type AutomationInspectResult = z.infer<typeof AutomationInspectResultSchema>;
@@ -104,6 +104,37 @@ export interface AutomationActionHandlers {
   preflight(input: FrozenActionInput, context: ActionContext): Promise<z.infer<typeof AutomationPreflightResultSchema>>;
   execute(input: FrozenActionInput, context: ActionContext & { occurrence: Occurrence }): Promise<AutomationActionReceipt>;
   inspect?(operationRef: string, context: ActionContext): Promise<AutomationInspectResult>;
+}
+
+export const AUTOMATIONS_HOST_SERVICE = "automations.host";
+
+export interface AutomationPolicyPrincipal {
+  readonly identity: Readonly<PlanPrincipal>;
+  readonly vaultId: string;
+  readonly vaultReadOnly: boolean;
+  readonly permissions: readonly (PlanOperation | "read" | "preview" | "history" | "createUser")[];
+  readonly visibleFields?: ReadonlySet<string>;
+  readonly writableFields?: ReadonlySet<string>;
+  readonly actingPlugin?: string;
+  readonly trustedBuiltinRun?: true;
+}
+
+type ObjectVerdict = "allowed" | "invalid" | "not-owned" | "forbidden";
+export type VerifyAutomationObject = (selector: PlanObjectSelector, reference: AutomationObjectRef, principal: AutomationPolicyPrincipal) => ObjectVerdict | Promise<ObjectVerdict>;
+
+export type ScopedAutomationHandlers = Omit<AutomationActionHandlers, "execute"> & {
+  execute(input: FrozenActionInput, context: ActionContext & { occurrence: Occurrence; assertAdmissible(): void }): Promise<AutomationActionReceipt & { outcome?: "no-change" }>;
+};
+
+export interface AutomationRegistration {
+  registerAction(definition: ActionDefinition, handlers: ScopedAutomationHandlers & { verifyObject: VerifyAutomationObject; commandRevision?: string }): () => void;
+  registerBuiltin(definition: BuiltinPlanDefinition): () => void;
+}
+
+export interface AutomationPlanHost extends AutomationRegistration {
+  ensureBuiltin(definitionId: string, object: AutomationObjectRef): Promise<PlanRef>;
+  retireBuiltin(definitionId: string, object: AutomationObjectRef): PlanRef | null;
+  runNow(input: PlanOperationInput): z.infer<typeof PlanMutationResultSchema>;
 }
 
 export const PlanFieldErrorSchema = z.strictObject({

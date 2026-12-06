@@ -14,7 +14,7 @@ description: 在 Huhu 能力清单、自动化门控或发生日志、知识快�
 | `plugins/automations/src/engine/periodic-occurrences.ts` | 对两个发生 ID、一个计划、受理/完成及重开，用 BFS 枚举所有可达参考状态。每条边从最短参考轨迹在新的真实 SQLite 库执行，比较新增返回值、读取、枚举及最近发生；外部动作送达另验 |
 | `plugins/notes/src/engine/knowledge/publication.ts` 的快照构造与 `entries` | 四个 Unicode/相邻路径的全部有序子集，八个前缀，外加重复路径拒绝。内容哈希、权限与任意发布事务另验 |
 | Tasks `TaskDependencies`、`TasksService`、`TaskBatch`、`TaskDeletion` 和 Vault `OperationLog` | T2。以三顶点所有拓扑序为独立判定，检查所有可达 DAG 上的单边增删，在真实 Vault 重放反向并发、写后丢回复、串联、复制和确认删除的持久前缀 |
-| Tasks `TaskDispatch`、`DispatchStore`、`TaskReceiptInbox`，Automations `AutomationsService`、`TaskScanOccurrences` | T3。真实扫描、受理、最后准入与恢复覆盖前置重开、未来 `startAt`、配置失效、可能送达、迟到及重复回执。执行端使用可观察的传输替身 |
+| Tasks `TaskDispatch`、`DispatchStore`、`TaskReceiptInbox`，Tasks `TaskAutomationRuns` 与 Automations `AutomationsService` | T3。真实扫描、受理、最后准入与恢复覆盖前置重开、未来 `startAt`、配置失效、可能送达、迟到及重复回执。执行端使用可观察的传输替身 |
 
 同步起点为 `1646a500c1d6bb30fdd3cf09c8c002af010bbbf1`，另覆盖本次构造及枚举的直接循环改动。与该提交比较实际代码，先确认拥有者、动作原子性、谓词、标准 UTC 时间、SQLite 约束和输入范围，再更新同步记录。反例用控制台给出的动作和真实类重放。故障变体刻意绑定一处生产语句，源码改名或重构时先校准映射；若变体未被捕获，保留失败并检查属性遗漏。
 

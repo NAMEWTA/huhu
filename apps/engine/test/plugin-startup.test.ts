@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { AccessKeyCreateResultSchema } from "@huhu/contracts";
+import { AccessKeyCreateResultSchema, TASK_AUTOMATION_ACTIONS } from "@huhu/contracts";
 import * as kernel from "@huhu/kernel";
 import { afterEach, expect, test, vi } from "vitest";
 import { z } from "zod";
@@ -39,11 +39,20 @@ function preparePackages(vault: string, marker: string, packages: Record<string,
     const version = "1.0.0";
     const root = path.join(state, "plugins", "external", id, version);
     const commandDescriptors = echo
-      ? [{
-          owner: id, commandId: "echo", title: "Echo", description: "Return the request text.", scope: "read", retry: "read-only", risk: "normal", dependencies: [],
-          input: { type: "object", properties: { text: { type: "string" } }, required: ["text"], additionalProperties: false },
-          output: { type: "string" },
-        }]
+      ? [
+          {
+            owner: id,
+            commandId: "echo",
+            title: "Echo",
+            description: "Return the request text.",
+            scope: "read",
+            retry: "read-only",
+            risk: "normal",
+            dependencies: [],
+            input: { type: "object", properties: { text: { type: "string" } }, required: ["text"], additionalProperties: false },
+            output: { type: "string" },
+          },
+        ]
       : undefined;
     const manifest = JSON.stringify({ id, title: id, description: "", origin: "external", main: "main.mjs", version, ...properties, ...(commandDescriptors && { contributes: { commandDescriptors } }) });
     const script = `import { appendFileSync } from "node:fs";
@@ -70,14 +79,18 @@ function observeStartup(marker: string, extendTasks?: string): () => kernel.Plug
     plugins = this;
     if (entry.manifest.id !== "tasks" && entry.manifest.id !== "notes") return register.call(this, entry, pendingInstall);
     const dependsOn = entry.manifest.id === "tasks" && extendTasks ? [extendTasks] : entry.manifest.dependsOn;
-    register.call(this, {
-      ...entry,
-      manifest: { ...entry.manifest, dependsOn },
-      apply: (ctx, api) => {
-        appendFileSync(marker, entry.manifest.id + "\n");
-        return entry.apply(ctx, api);
+    register.call(
+      this,
+      {
+        ...entry,
+        manifest: { ...entry.manifest, dependsOn },
+        apply: (ctx, api) => {
+          appendFileSync(marker, entry.manifest.id + "\n");
+          return entry.apply(ctx, api);
+        },
       },
-    }, pendingInstall);
+      pendingInstall,
+    );
   });
   const start = kernel.startEngineServer;
   vi.spyOn(kernel, "startEngineServer").mockImplementation(async (options) => {
@@ -218,34 +231,43 @@ test("a conflicting preference write leaves the running Engine's resources untou
   expect(order(marker).filter((id) => id === "tasks")).toEqual(["tasks"]);
 });
 
-test("stopping a Task reminder source suspends delivery and keeps the original plan for reopening", async () => {
+test("stopping a Task reminder source drops elapsed slots and resumes new schedules", async () => {
   const engine = await open(directory());
-  const call = (capability: string, input: object, intentKey?: string) =>
-    engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: intentKey ?? randomUUID(), ...(intentKey && { intentKey }) });
+  const call = (capability: string, input: object) => engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
   const task = await call("tasks.create", { title: "停用期间待发的提醒", type: "human" });
   expect(task).toMatchObject({ ok: true, data: { id: expect.any(String) } });
   if (!task.ok) throw new Error(task.error.message);
   const { id: taskId } = task.data as { id: string };
-  const dueAt = Date.now() + 1_200;
+  const dueAt = Date.now() + 1_400;
   const scheduledFor = new Date(dueAt).toISOString();
-  const intentId = randomUUID();
-  const created = await call("automations.plans.createTaskReminder", { taskId, scheduledFor, intentId }, intentId);
-  expect(created).toMatchObject({ ok: true, data: { planId: expect.any(String), revision: expect.any(String) } });
+  const created = await call("automations.plans.createUser", {
+    actionId: TASK_AUTOMATION_ACTIONS.reminder,
+    target: { kind: "task", id: taskId },
+    trigger: { kind: "once", at: scheduledFor },
+    params: {},
+    intent: "enabled",
+    intentId: randomUUID(),
+  });
+  expect(created).toMatchObject({ ok: true, data: { outcome: "completed", plan: { planId: expect.any(String), revision: expect.any(String) } } });
   if (!created.ok) throw new Error(created.error.message);
-  const { planId, revision } = created.data as { planId: string; revision: string };
+  const {
+    plan: { planId, revision },
+  } = created.data as { plan: { planId: string; revision: string } };
   const read = () => call("automations.plans.read", { planId });
   const toggle = (enabled: boolean) => call("plugins.setEnabled", { id: "tasks", enabled });
 
   expect(await toggle(false)).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
   expect(await read()).toMatchObject({ ok: true, data: { planId, revision, intent: "enabled", availability: { state: "blocked", reason: "plugin-disabled" }, nextAt: null, lastOccurrence: null } });
-  await new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, dueAt - Date.now()) + 600));
+  await new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, dueAt - Date.now()) + 250));
   expect(await call("notifications.list", {})).toMatchObject({ ok: true, data: [] });
 
   expect(await toggle(true)).toMatchObject({ ok: true, data: { runtimeState: "active" } });
   expect(await toggle(true)).toMatchObject({ ok: true, data: { runtimeState: "active" } });
-  await expect.poll(read, { timeout: 5_000 }).toMatchObject({ ok: true, data: { planId, revision, intent: "enabled", availability: { state: "ready" }, lastOccurrence: { state: "completed" } } });
-  const notifications = await call("notifications.list", {});
-  expect(notifications).toMatchObject({ ok: true, data: [{ title: "任务提醒：停用期间待发的提醒", module: "tasks" }] });
+  await expect.poll(read, { timeout: 5_000 }).toMatchObject({ ok: true, data: { planId, revision, state: "finished", availability: { state: "ready" }, lastOccurrence: null } });
+  expect(await call("notifications.list", {})).toMatchObject({ ok: true, data: [] });
+  const next = new Date(Date.now() + 1_500).toISOString();
+  expect(await call("automations.plans.update", { planId, expectedRevision: revision, intentId: randomUUID(), patch: { "trigger.at": next } })).toMatchObject({ ok: true, data: { outcome: "completed", plan: { planId, nextAt: next } } });
+  await expect.poll(() => call("notifications.list", {}), { timeout: 5_000 }).toMatchObject({ ok: true, data: [{ title: "任务提醒：停用期间待发的提醒", module: "tasks" }] });
   expect(await call("tasks.read", { id: taskId })).toMatchObject({ ok: true, data: { status: "open" } });
 }, 10_000);
 
@@ -259,14 +281,16 @@ test("real HTTP and MCP discovery project a cold declaration without starting th
   const engine = await open(vault);
   const origin = `http://127.0.0.1:${engine.port}`;
   const endpoint = origin + "/mcp";
-  const http = (capability: string, input: object, token = engine.rendererToken) => fetch(origin + "/api/v1/call", {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }),
-  }).then((reply) => reply.json());
-  const discover = (token: string) => fetch(origin + "/api/v1/capabilities", {
-    headers: { authorization: `Bearer ${token}` },
-  }).then((reply) => reply.json() as Promise<{ name: string }[]>);
+  const http = (capability: string, input: object, token = engine.rendererToken) =>
+    fetch(origin + "/api/v1/call", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }),
+    }).then((reply) => reply.json());
+  const discover = (token: string) =>
+    fetch(origin + "/api/v1/capabilities", {
+      headers: { authorization: `Bearer ${token}` },
+    }).then((reply) => reply.json() as Promise<{ name: string }[]>);
   expect((await discover(engine.rendererToken)).some((entry) => entry.name === name)).toBe(true);
   expect((await discover(engine.cliToken)).some((entry) => entry.name === name)).toBe(false);
   expect(await http("plugins.commands.list", {})).toMatchObject({ ok: true, data: [{ pluginId: id, id: "echo", title: "Echo" }] });
@@ -284,10 +308,7 @@ test("real HTTP and MCP discovery project a cold declaration without starting th
   expect(await list()).toMatchObject({ result: { tools: expect.arrayContaining([expect.objectContaining({ name: tool })]) } });
   expect(existsSync(marker)).toBe(false);
 
-  const [proxy, ...results] = await Promise.all([
-    http("plugins.commands.run", { pluginId: id, commandId: "echo", args: { text: "workbench" } }),
-    ...["one", "two", "three"].map((text) => http(name, { text }, engine.cliToken)),
-  ]);
+  const [proxy, ...results] = await Promise.all([http("plugins.commands.run", { pluginId: id, commandId: "echo", args: { text: "workbench" } }), ...["one", "two", "three"].map((text) => http(name, { text }, engine.cliToken))]);
   expect(proxy).toMatchObject({ ok: true, data: { result: "workbench" } });
   expect(results).toEqual(["one", "two", "three"].map((data) => ({ ok: true, data })));
   expect(order(marker)).toEqual([id]);

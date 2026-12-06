@@ -5,39 +5,40 @@ import path from "node:path";
 import type { Context } from "@huhu/cordis";
 import { bindCapability, defineCapabilityDescriptor, ExposureStore, toolSelection, type CapabilityContext, type CapabilityDefinition, type CapabilityDescriptor, type FocusDeadlinePort, type HuhuApi } from "@huhu/kernel";
 import { filesystemIdentity, machineId, VaultFiles } from "@huhu/vault";
-import type { TaskFollowUpDispatch, TaskScheduleAdmission } from "@huhu/contracts";
-import { AgentInputSchema, AutomationActionSchema, errors, isWorkbenchCaller, PERIODIC_PLANS_SERVICE, periodicPlanSourceService, type PeriodicPlanSource, type TaskActivityQuery } from "@huhu/contracts";
+import {
+  TASK_AUTOMATION_ACTIONS,
+  TASK_AUTOMATION_ADMISSION_SERVICE,
+  TASK_AUTOMATION_NOTIFICATION_SERVICE,
+  TASK_AUTOMATION_SELECTION_SERVICE,
+  type PlanPrincipal,
+  type TaskAutomationAdmission,
+  type TaskAutomationSelectionService,
+} from "@huhu/contracts";
+import { AutomationActionSchema, errors, isWorkbenchCaller, PERIODIC_PLANS_SERVICE, periodicPlanSourceService, type PeriodicPlanSource, type TaskActivityQuery } from "@huhu/contracts";
 import { z } from "zod";
-import { DEFAULT_TASK_SCAN_RULE_ID, DefaultTaskScan } from "./default-task-scan.js";
 import { automationReceipts, automationToolOwner } from "./external-intents.js";
-import { FollowUpCancelInput, FollowUpLookup, FollowUps, FollowUpScheduleInput, FollowUpView } from "./follow-ups.js";
 import { FocusDeadlinePlans } from "./focus-deadline.js";
 import { HoldStore } from "./holds.js";
 import { ObservationPlans, type ObservationStatus } from "./observations.js";
 import { PeriodicPlans } from "./periodic-plans.js";
+import { planManagementDescriptors } from "./plan-management.js";
+import { applyPlanRuntime, type PlanRuntimeOptions } from "./plan-runtime.js";
 import { planDescriptors, registerPlanCatalogue } from "./plans.js";
 import { ReminderDeliveries, type ReminderNotifications } from "./reminder-deliveries.js";
 import { MissedRunGraceMinutes, Rule, RuleVersion, Trigger } from "./rule-schemas.js";
 import { Scheduler } from "./scheduler.js";
 import { ScheduleGate } from "./schedule-gate.js";
-import { AutomationsService, hasLegacyTerminalEnvironment, isTaskScanRule, TASK_SCAN_INSTRUCTIONS_LIMIT, type ActivationRecord, type AutomationsDeps, type TaskQueryLike } from "./service.js";
-import { TaskScanOccurrences } from "./task-scan-occurrences.js";
-import { TaskReminderPlans } from "./task-reminder-plans.js";
-import { registerTaskScanTools, TaskScanAction, taskScanAuthorization, taskScanToolDescriptors, type TaskScanPrincipalCheck } from "./task-scan-tools.js";
+import { AutomationsService, hasLegacyTerminalEnvironment, TASK_SCAN_INSTRUCTIONS_LIMIT, type ActivationRecord, type AutomationsDeps, type TaskQueryLike } from "./service.js";
+import { ruleToolDescriptors, type GatewayPrincipalCheck } from "./rule-tools.js";
 import { registerTerminalEnvironments, type AutomationCredentialHost } from "./terminal-environment.js";
 
 export { AutomationsService } from "./service.js";
 export { ActionRegistry, AUTOMATIONS_HOST_SERVICE, type AutomationRegistration, type RegisteredAutomationAction } from "./action-registry.js";
-export { DEFAULT_TASK_SCAN_RULE_ID } from "./default-task-scan.js";
 export { Scheduler } from "./scheduler.js";
-export { taskScanToolDescriptors, type TaskScanPrincipalCheck } from "./task-scan-tools.js";
+export { ruleToolDescriptors, type GatewayPrincipalCheck } from "./rule-tools.js";
 export { terminalEnvironmentDescriptors } from "./terminal-environment.js";
 
-const Action = z.discriminatedUnion("kind", [
-  AutomationActionSchema.options[0].extend({ input: z.discriminatedUnion("source", [TaskScanAction.shape.input, AgentInputSchema.options[1].strict()]) }).strict(),
-  AutomationActionSchema.options[1].strict(),
-  AutomationActionSchema.options[2].strict(),
-]);
+const Action = z.discriminatedUnion("kind", [AutomationActionSchema.options[1].strict(), AutomationActionSchema.options[2].extend({ taskId: z.null().default(null) }).strict()]);
 const hashOwner = (vault: string, subject: string) =>
   createHash("sha256")
     .update(JSON.stringify([vault, subject]))
@@ -46,10 +47,6 @@ function publicRule(value: ReturnType<AutomationsService["rule"]>): z.output<typ
   if (value.data.action.kind !== "terminal") return value;
   const { envRefs: _, ...action } = value.data.action;
   return { ...value, data: { ...value.data, action, legacyEnvironment: hasLegacyTerminalEnvironment(value.data.action) } };
-}
-
-function ruleWriteResult(caller: string, value: ReturnType<AutomationsService["rule"]>): z.output<typeof Rule> {
-  return publicRule(!isWorkbenchCaller(caller) && isTaskScanRule(value) ? { ...value, body: "" } : value);
 }
 
 const RuleDraftPreview = defineCapabilityDescriptor({
@@ -81,57 +78,25 @@ const RunRow = z.object({
 export const automationToolDescriptors = {
   automationState: planDescriptors.automationState,
   setAutomationState: planDescriptors.setAutomationState,
-  plansList: planDescriptors.list,
+  plansList: planManagementDescriptors.list,
+  plansRead: planManagementDescriptors.detail,
+  plansReadOccurrence: planManagementDescriptors.occurrence,
+  plansHistory: planManagementDescriptors.history,
+  plansPreview: planManagementDescriptors.preview,
+  plansCreateUser: planManagementDescriptors.createUser,
+  plansUpdate: planManagementDescriptors.update,
+  plansPause: planManagementDescriptors.pause,
+  plansResume: planManagementDescriptors.resume,
+  plansDelete: planManagementDescriptors.delete,
+  plansRestoreDefaults: planManagementDescriptors.restoreDefaults,
+  plansRunNow: planManagementDescriptors.runNow,
   plansSummary: planDescriptors.summary,
-  plansRead: planDescriptors.read,
   plansPreviewRuleDraft: RuleDraftPreview,
-  plansReadOccurrence: planDescriptors.occurrence,
-  plansHistory: planDescriptors.history,
   recoverEffect: planDescriptors.recoverEffect,
   plansSubmit: planDescriptors.submit,
-  plansCreateTaskReminder: planDescriptors.taskReminder,
   plansCreateObservation: planDescriptors.observationCreate,
   plansReadObservation: planDescriptors.observationRead,
   plansUpdateObservation: planDescriptors.observationUpdate,
-  plansDefaultTaskScan: planDescriptors.defaultTaskScan,
-  followUpsGet: defineCapabilityDescriptor({
-    name: "automations.followUps.get",
-    plugin: "automations",
-    scope: "read",
-    exposable: true,
-    defaultExposed: false,
-    input: FollowUpLookup,
-    output: FollowUpView.nullable(),
-    title: "查看任务跟进",
-    description: "查询指定任务的跟进计划。",
-    risk: "normal",
-  }),
-  followUpsSchedule: defineCapabilityDescriptor({
-    name: "automations.followUps.schedule",
-    plugin: "automations",
-    scope: "write",
-    exposable: true,
-    defaultExposed: false,
-    idempotency: "handler",
-    input: FollowUpScheduleInput,
-    output: FollowUpView,
-    title: "安排任务跟进",
-    description: "按任务和计划版本安排一次未来跟进。",
-    risk: "normal",
-  }),
-  followUpsCancel: defineCapabilityDescriptor({
-    name: "automations.followUps.cancel",
-    plugin: "automations",
-    scope: "write",
-    exposable: true,
-    defaultExposed: false,
-    idempotency: "handler",
-    input: FollowUpCancelInput,
-    output: FollowUpView,
-    title: "取消任务跟进",
-    description: "取消尚未派遣的指定版本跟进计划。",
-    risk: "normal",
-  }),
   list: defineCapabilityDescriptor({
     name: "automations.list",
     plugin: "automations",
@@ -272,14 +237,21 @@ export interface AutomationsOptions {
   cliAvailable?: (provider: string) => boolean;
   /** 扫描前刷新 CLI 可用性（见 AutomationsDeps.refreshClis）。 */
   refreshClis?: () => Promise<void>;
-  /** 配合 Engine 静态登记任务扫描描述，复查已认证身份是否仍可用。 */
-  taskScanPrincipalCurrent?: TaskScanPrincipalCheck;
+  /** 复查已认证的网关身份是否仍可用。 */
+  taskScanPrincipalCurrent?: GatewayPrincipalCheck;
+  planPrincipalCurrent?: (principal: PlanPrincipal) => boolean;
+  planSourceReason?: PlanRuntimeOptions["sourceReason"];
+  planCallerGrants?: PlanRuntimeOptions["callerGrants"];
+  planExternalRetry?: PlanRuntimeOptions["authorizeExternalRetry"];
+  externalPlanActions?: () => readonly string[];
+  isClosing?: () => boolean;
   schedule?: boolean;
+  schedulingReady?: Promise<void>;
   periodicClock?: { now(): number };
   now?: () => Date;
 }
 
-export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {}): { service: AutomationsService; scheduler: Scheduler; periodic: PeriodicPlans } {
+export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {}): { service: AutomationsService; scheduler: Scheduler; periodic: PeriodicPlans; runtime: ReturnType<typeof applyPlanRuntime> } {
   const mid = machineId();
   const now = opts.now ?? (() => new Date());
   const zone = opts.zone ?? (() => Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -325,50 +297,64 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     if (finishedAt) api.events.publish("entity.changed", { kind: "automation-activation", id: activationId, op: "updated" });
     else api.events.publish("automation.activated", { ruleId, activationId, trigger });
   };
-  const scans = new TaskScanOccurrences(stateFiles, api.vault, svc, () => api.service("taskDispatch"), now, publishActivation, gate.allows);
-  if (opts.taskScanPrincipalCurrent) registerTaskScanTools(api, svc, scans, opts.taskScanPrincipalCurrent);
-  api.provide("taskScanOccurrences", scans);
-  ctx.effect(() => () => scans.close());
-  const { authorize: authorizeScan } = taskScanAuthorization(api, opts.taskScanPrincipalCurrent);
   const exposure = new ExposureStore(api.vault.files);
   const assertStillExposed = (c: CapabilityContext, capability: string) => {
     c.signal.throwIfAborted();
     if (!isWorkbenchCaller(c.caller) && toolSelection(exposure.snapshot(), capability) !== true) throw errors.capabilityNotExposed(capability);
   };
-  const assertRuleAction = (c: CapabilityContext, action: z.output<typeof Action> | undefined, scanCapability: string): void => {
+  const assertRuleAction = (c: Pick<CapabilityContext, "caller">, action: { kind: string } | undefined): void => {
     if (action?.kind === "terminal" && !isWorkbenchCaller(c.caller)) throw errors.permissionDenied("终端规则的外部手动使用需要固定目标批准");
-    if (action?.kind !== "agent") return;
-    if (action.input.source === "tasks") {
-      if (!isWorkbenchCaller(c.caller)) authorizeScan(c, scanCapability, true);
-      return;
-    }
-    if (!isWorkbenchCaller(c.caller)) throw errors.permissionDenied("固定提示词规则需要工作台");
-    if (action.input.model?.startsWith("-") || action.input.effort?.startsWith("-")) throw errors.invalidInput("模型或推理强度不能以命令选项开头");
   };
+  const isLegacyRule = ({ data: { action } }: ReturnType<AutomationsService["rule"]>): boolean => action.kind === "terminal" || (action.kind === "reminder" && !action.taskId);
+  const legacyRules = () => svc.rules().filter(isLegacyRule);
+  const legacyRule = (id: string) => {
+    const rule = svc.rule(id);
+    if (!isLegacyRule(rule)) throw errors.notFound("原普通规则不可用");
+    return rule;
+  };
+  const runtime = applyPlanRuntime(ctx, api, {
+    gate,
+    now,
+    timeZone: zone,
+    actionIds: () => [...Object.values(TASK_AUTOMATION_ACTIONS), ...(opts.externalPlanActions?.() ?? [])],
+    autostart: false,
+    ...(opts.planSourceReason && { sourceReason: opts.planSourceReason }),
+    ...(opts.planCallerGrants && { callerGrants: opts.planCallerGrants }),
+    ...(opts.planExternalRetry && { authorizeExternalRetry: opts.planExternalRetry }),
+    principalCurrent: (principal, _plan, _signal, operation) => {
+      const [, caller, subject] = principal;
+      if (caller === "desktop") return true;
+      if (caller === "cli" || caller === "http" || caller === "mcp") {
+        return opts.taskScanPrincipalCurrent?.(caller, subject) === true && toolSelection(exposure.snapshot(), planManagementDescriptors[operation].name) === true;
+      }
+      return opts.planPrincipalCurrent?.(principal) === true;
+    },
+  });
+  api.provide(TASK_AUTOMATION_ADMISSION_SERVICE, ((occurrenceId) => runtime.allowsSourceWork(occurrenceId)) satisfies TaskAutomationAdmission);
+  api.provide("taskScheduleAdmission", runtime.allowsTaskDispatch);
+  const selection: TaskAutomationSelectionService = {
+    refresh: () => svc.refreshTaskScanTargets(),
+    scan: (input, instructions, signal) =>
+      svc.withTaskScanSelection(
+        { body: instructions, data: { action: { kind: "agent", input } } },
+        ({ tasksDisabled, candidates, skipped }) => ({
+          available: !tasksDisabled,
+          candidates: candidates.map(({ task }) => ({ taskId: task.id, expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash })),
+          skipped: skipped.map(({ task, reason }) => ({ taskId: task.id, reason })),
+        }),
+        { signal },
+      ),
+    templateIssue: (spaceId, provider, body) => svc.templateIssue(spaceId, provider, body),
+  };
+  api.provide(TASK_AUTOMATION_SELECTION_SERVICE, selection);
   const cancelReceipt = automationReceipts(stateFiles.abs("automations/cancel-receipts.ndjson"));
-  const followUps = new FollowUps(
-    stateFiles,
-    api.vault.vaultId,
-    mid,
-    () => api.service<TaskQueryLike>("taskQuery"),
-    () => api.service<TaskFollowUpDispatch>("taskFollowUpDispatch"),
-    now,
-    (taskId) => api.events.publish("entity.changed", { kind: "task-follow-up", id: taskId, op: "updated" }),
-    gate.allows,
-  );
-  api.provide("taskFollowUps", followUps);
-  api.provide("taskScheduleAdmission", ((source, taskId) =>
-    source.kind === "follow-up" ? followUps.allowsDispatch(taskId, source.followUpId, source.scheduledFor) : scans.allowsDispatch(source.ruleId, source.ruleVersion, source.occurrenceId)) satisfies TaskScheduleAdmission);
-  const taskReminders = new TaskReminderPlans(
-    stateFiles,
-    api.vault.vaultId,
-    svc,
-    () => api.service<TaskQueryLike>("taskQuery"),
-    () => reminders,
-    now,
-    (id) => api.events.publish("entity.changed", { kind: "automation-rule", id, op: "updated" }),
-    gate.allows,
-  );
+  const currentTask = (id: string) => {
+    try {
+      return api.service<TaskQueryLike>("taskQuery")?.snapshot(id);
+    } catch {
+      return undefined;
+    }
+  };
   const periodic = new PeriodicPlans(
     stateFiles,
     { vaultId: api.vault.vaultId, machineId: mid, instance: terminalOwner },
@@ -406,18 +392,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
         mid,
         svc,
         () => api.service("taskDispatch"),
-        (taskId) => {
-          try {
-            return api.service<TaskQueryLike>("taskQuery")?.snapshot(taskId).path;
-          } catch {
-            return undefined;
-          }
-        },
+        (taskId) => currentTask(taskId)?.path,
         opts.reminderNotifications,
         now,
         publishActivation,
-        (id) => taskReminders.taskAvailable(id),
-        (id, revision, at) => taskReminders.current(id, revision, at),
+        (id) => {
+          const task = currentTask(id);
+          return task?.status === "open" && !task.readOnly;
+        },
         (id, revision, at) => observations.current(id, revision, at),
         async (taskId, id, body) => {
           const tasks = api.service<TaskObservation>("taskObservation");
@@ -426,49 +408,50 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
         },
         focus,
         gate.allows,
-        (taskId, id, body) => taskReminders.task(taskId)?.comments.some((comment) => comment.id === id && comment.event === "observation" && comment.source === "system" && comment.body === body),
+        (taskId, id, body) => currentTask(taskId)?.comments.some((comment) => comment.id === id && comment.event === "observation" && comment.source === "system" && comment.body === body),
+        (id) => runtime.allowsSourceWork(id),
       )
     : undefined;
-  if (reminders) api.provide("automationReminderDeliveries", reminders);
+  if (reminders) {
+    api.provide("automationReminderDeliveries", reminders);
+    api.provide(TASK_AUTOMATION_NOTIFICATION_SERVICE, reminders.taskPlanNotifications);
+  }
   if (focus && reminders && opts.schedule !== false) api.provide("focusDeadlines", true);
   ctx.effect(() => {
-    const check = () => {
+    let beats = 0;
+    const heartbeat = () => {
+      void runtime.tick().catch((error: unknown) => ctx.logger.error(error));
       if (!gate.view().paused) {
-        void followUps.tick().catch(() => undefined);
-        void taskReminders.tick().catch(() => undefined);
+        focus?.tick();
+        void observations.tick();
+        void periodic.tick().catch(() => undefined);
       }
-      void reminders?.recover().catch(() => undefined);
-      if (!stateFiles.readOnly) void scans.recover().catch(() => undefined);
-      if (!stateFiles.readOnly) void svc.reconcileTerminals().catch(() => undefined);
+      if (beats++ % 5 === 0) {
+        void reminders?.recover().catch(() => undefined);
+        void svc.reconcileTerminals().catch(() => undefined);
+      }
     };
-    // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- Automations 计划端口拥有唯一的周期计划检查。
-    const timer = opts.schedule === false ? undefined : setInterval(check, 5_000);
-    if (timer) check();
-    const checkDeadlinesAndObservations = () => {
-      if (gate.view().paused) return;
-      focus?.tick();
-      void observations.tick();
-      void periodic.tick().catch(() => undefined);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let stopped = false;
+    const start = () => {
+      if (stopped || opts.schedule === false || stateFiles.readOnly) return;
+      // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 计划调度与逐步切换中的来源共用发生时钟。
+      timer = setInterval(heartbeat, 1_000);
+      timer.unref();
+      heartbeat();
     };
-    // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- Automations 计划端口检查截止时刻与观察计划。
-    const observationTimer = opts.schedule === false ? undefined : setInterval(checkDeadlinesAndObservations, 1_000);
-    if (observationTimer) checkDeadlinesAndObservations();
+    if (opts.schedulingReady) void opts.schedulingReady.then(start);
+    else start();
     return () => {
+      stopped = true;
       clearInterval(timer);
-      clearInterval(observationTimer);
-      followUps.close();
-      return Promise.all([taskReminders.close(), observations.close(), periodic.close(), focus?.close(), reminders?.close()]).then(() => undefined);
+      runtime.stop();
+      return Promise.all([observations.close(), periodic.close(), focus?.close(), reminders?.close()]).then(() => undefined);
     };
   });
-  const defaults = new DefaultTaskScan(stateFiles, api.vault.files, api.vault.repo, zone, now, (id) => api.events.publish("entity.changed", { kind: "automation-rule", id, op: "created" }));
-  ctx.effect(() => () => defaults.close());
 
   const activate = async (ruleId: string, at: Date | null, assertCurrent?: () => void): Promise<ActivationRecord | null> => {
-    const { action } = svc.rule(ruleId).data;
-    if (action.kind === "agent") {
-      const occurrence = at ? await scans.scheduled(ruleId, at, assertCurrent) : await scans.invoke(ruleId);
-      return occurrence ? scans.activation(occurrence) : null;
-    }
+    const { action } = legacyRule(ruleId).data;
     if (action.kind === "reminder") {
       if (!reminders) throw errors.invalidInput("当前提醒执行服务不可用");
       return reminders.activate(ruleId, at, assertCurrent);
@@ -484,8 +467,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     },
     lastActivatedFor: (id) => {
       const last = svc.lastActivatedFor(id);
-      const kind = svc.rule(id).data.action.kind;
-      const current = kind === "agent" ? scans.lastScheduledFor(id) : kind === "reminder" ? reminders?.lastScheduledFor(id) : null;
+      const kind = legacyRule(id).data.action.kind;
+      const current = kind === "reminder" ? reminders?.lastScheduledFor(id) : null;
       const latest = current && (!last || current > last) ? current : last;
       const { changedAt } = gate.view();
       if (changedAt && latest && latest.getTime() < Date.parse(changedAt)) return new Date(changedAt);
@@ -495,14 +478,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   });
   const scheduleLifetime = new AbortController();
   const resync = () => {
-    if (opts.schedule === false || scheduleLifetime.signal.aborted) return;
+    if (opts.schedule === false || stateFiles.readOnly || scheduleLifetime.signal.aborted) return;
     if (gate.view().paused) {
       scheduler.stop();
       return;
     }
     const currentZone = zone();
     scheduler.sync(
-      svc.rules().map((r) => ({
+      legacyRules().map((r) => ({
         id: r.id,
         version: r.version,
         enabled: r.data.enabled && !hasLegacyTerminalEnvironment(r.data.action),
@@ -525,8 +508,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     scheduler.stop();
     svc.abortAll();
   }); // 停用 → 作业全部释放，运行中的脚本/Agent 被终止
-  // 服务提交规则（含专用任务扫描工具）或外部编辑规则文件后，增量更新 Cron。
+  // 普通规则文件发生变化时，增量更新 Cron。
   api.events.subscribe((e) => {
+    if (e.type === "plugin.stateChanged" && e.payload.state !== "active" && !opts.isClosing?.()) {
+      runtime.suspendSource(e.payload.id);
+    }
     const p = e.payload as { path?: string; kind?: string; id?: string };
     if (e.type === "entity.changed" && p.kind === "settings" && p.id === "date-time-zone") {
       resync();
@@ -535,97 +521,80 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     if ((e.type === "vault.fileChanged" && p.path?.startsWith("Automations/")) || (e.type === "entity.changed" && p.kind === "automation-rule")) resync();
   });
   api.provide("automations", { holdRestoredInput: (taskId: string, inputHash: string) => holdStore.hold(taskId, inputHash), releaseHold: (taskId: string) => holdStore.release(taskId) });
-  api.defineCapability(bindCapability(automationToolDescriptors.followUpsGet, (c, { taskId }) => followUps.read(taskId, isWorkbenchCaller(c.caller) ? undefined : automationToolOwner(c))));
-  api.defineCapability(
-    bindCapability(automationToolDescriptors.followUpsSchedule, (c, input) =>
-      followUps.schedule(input, isWorkbenchCaller(c.caller) ? undefined : automationToolOwner(c), () => assertStillExposed(c, automationToolDescriptors.followUpsSchedule.name)),
-    ),
-  );
-  api.defineCapability(
-    bindCapability(automationToolDescriptors.followUpsCancel, (c, input) =>
-      followUps.cancel(input, isWorkbenchCaller(c.caller) ? undefined : automationToolOwner(c), () => assertStillExposed(c, automationToolDescriptors.followUpsCancel.name)),
-    ),
-  );
-  api.defineCapability(bindCapability(automationToolDescriptors.list, () => svc.rules().map(publicRule)));
-  api.defineCapability(bindCapability(automationToolDescriptors.read, (_c, i) => publicRule(svc.rule(i.id))));
+  api.defineCapability(bindCapability(automationToolDescriptors.list, () => legacyRules().map(publicRule)));
+  api.defineCapability(bindCapability(automationToolDescriptors.read, (_c, i) => publicRule(legacyRule(i.id))));
   api.defineCapability(
     bindCapability(automationToolDescriptors.create, async (c, i) => {
       const r = await svc.withRuleConfiguration(() => {
-        assertRuleAction(c, i.action, taskScanToolDescriptors.create.name);
+        assertRuleAction(c, i.action);
         return svc.create(i);
       });
       resync();
-      return ruleWriteResult(c.caller, r);
+      return publicRule(r);
     }),
   );
   api.defineCapability(
     bindCapability(automationToolDescriptors.update, async (c, i) => {
-      const capability = taskScanToolDescriptors.update.name;
       const r = await svc.update(i.id, i.expectedVersion, i.patch, i.body, (current) => {
-        assertRuleAction(c, current.data.action, capability);
-        assertRuleAction(c, i.patch.action, capability);
-        if (isWorkbenchCaller(c.caller)) return;
-        const isScan = isTaskScanRule(current);
-        const nextScan = !!i.patch.action && isTaskScanRule({ data: { ...current.data, action: i.patch.action } });
-        if (i.patch.action && isScan !== nextScan) throw errors.permissionDenied("任务扫描工具仅可修改已有任务扫描规则");
-        if (isScan && current.data.enabled) throw errors.invalidInput("请先停用任务扫描规则");
+        if (!isLegacyRule(current)) throw errors.notFound("原普通规则不可用");
+        assertRuleAction(c, current.data.action);
+        assertRuleAction(c, i.patch.action);
       });
       resync();
-      return ruleWriteResult(c.caller, r);
+      return publicRule(r);
     }),
   );
-  const deleteRule = (id: string, expectedVersion?: string, assertCurrent?: () => void) => {
-    const remove = () => svc.delete(id, expectedVersion, assertCurrent);
-    return id === DEFAULT_TASK_SCAN_RULE_ID ? defaults.deleteRule(remove, assertCurrent) : remove();
-  };
-  const activations = () => [...svc.activations(), ...scans.list().map((occurrence) => scans.activation(occurrence)), ...(reminders?.list() ?? [])];
-  const readCronOccurrence = (id: string) => scans.readPlanOccurrence(id) ?? reminders?.readPlanOccurrence(id) ?? null;
+  const deleteRule = (id: string, expectedVersion?: string, assertCurrent?: () => void) =>
+    svc.delete(id, expectedVersion, () => {
+      assertCurrent?.();
+      legacyRule(id);
+    });
+  const activations = () => [...svc.activations(), ...(reminders?.list() ?? [])];
   const scheduleChanged = () => {
     periodic.scheduleChanged();
     resync();
     api.events.publish("entity.changed", { kind: "automation-rule", id: "automation-state", op: "updated" });
   };
-  registerPlanCatalogue(api, { rules: svc, followUps, taskReminders, observations, periodic, ...(focus && { focus }), defaults, now, zone, activations, readCronOccurrence, deleteRule, gate, scheduleChanged, reminders });
+  registerPlanCatalogue(api, { rules: svc, activeRules: legacyRules, observations, periodic, ...(focus && { focus }), now, zone, activations, deleteRule, gate, scheduleChanged, reminders });
   const defineRuleTool = <I, O>(descriptor: CapabilityDescriptor<I, O>, handler: CapabilityDefinition<NoInfer<I>, NoInfer<O>>["handler"]) =>
     api.defineCapability(opts.taskScanPrincipalCurrent ? bindCapability(descriptor, handler) : { ...descriptor, handler });
-  defineRuleTool(taskScanToolDescriptors.delete, async (c, i) => {
+  defineRuleTool(ruleToolDescriptors.delete, async (c, i) => {
     if (!isWorkbenchCaller(c.caller) && !i.expectedVersion) throw errors.invalidInput("外部删除规则需要规则版本");
     await deleteRule(i.id, i.expectedVersion, () => c.signal.throwIfAborted());
     resync();
     return { ok: true as const };
   });
-  defineRuleTool(taskScanToolDescriptors.setEnabled, async (c, i) => {
+  defineRuleTool(ruleToolDescriptors.setEnabled, async (c, i) => {
     if (!isWorkbenchCaller(c.caller) && !i.enabled && !i.expectedVersion) throw errors.invalidInput("外部停用规则需要规则版本");
     const r = await svc.setEnabled(
       i.id,
       i.enabled,
       (action) => {
-        assertRuleAction(c, action, taskScanToolDescriptors.enable.name);
-        if (!isWorkbenchCaller(c.caller) && action.kind === "agent" && !i.expectedVersion) throw errors.invalidInput("外部启用任务扫描需要规则版本");
+        legacyRule(i.id);
+        assertRuleAction(c, action);
       },
       i.expectedVersion,
       () => c.signal.throwIfAborted(),
     );
     resync();
-    return ruleWriteResult(c.caller, r);
+    return publicRule(r);
   });
-  defineRuleTool(taskScanToolDescriptors.preview, (c, i) => svc.preview(i.id, i.expectedVersion, c.signal));
+  defineRuleTool(ruleToolDescriptors.preview, (c, i) => {
+    legacyRule(i.id);
+    return svc.preview(i.id, i.expectedVersion, c.signal);
+  });
   api.defineCapability(bindCapability(automationToolDescriptors.plansPreviewRuleDraft, (context, input) => svc.previewDraft(input.trigger, "action" in input ? input.action : undefined, "body" in input ? input.body : "", context.signal)));
   api.defineCapability(
-    bindCapability(automationToolDescriptors.runNow, async ({ caller, subject, signal }, { id, expectedVersion, intentId }) => {
+    bindCapability(automationToolDescriptors.runNow, async ({ caller, signal }, { id, expectedVersion, intentId }) => {
       signal.throwIfAborted();
+      const { action } = legacyRule(id).data;
+      assertRuleAction({ caller }, action);
       let a: ActivationRecord | null;
       if (isWorkbenchCaller(caller) && intentId === undefined && expectedVersion === undefined) {
         a = await activate(id, null);
       } else {
         if (!intentId || !expectedVersion) throw errors.invalidInput("手动运行须提供规则版本和固定的执行意图");
-        const principal = isWorkbenchCaller(caller) ? { caller, subject: subject ?? caller } : undefined;
-        const knownScan = principal && scans.hasWorkbenchIntent(intentId, principal);
-        const currentAction = principal && !knownScan ? svc.rules().find((rule) => rule.id === id)?.data.action.kind : undefined;
-        if (principal && (knownScan || currentAction === "agent")) {
-          const occurrence = await scans.invokeWorkbench({ ruleId: id, expectedVersion, intentId }, principal, signal);
-          a = scans.activation(occurrence);
-        } else if (currentAction === "terminal") {
+        if (action.kind === "terminal") {
           a = await svc.activateTerminal(id, "manual", null, expectedVersion);
         } else {
           if (!reminders) throw errors.invalidInput("当前提醒执行服务不可用");
@@ -658,7 +627,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     }),
   );
   api.defineCapability(bindCapability(automationToolDescriptors.activations, () => activations().sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.activationId.localeCompare(a.activationId))));
-  defineRuleTool(taskScanToolDescriptors.dispatches, (_c, { ruleId, activationId }) => ({ dispatches: scans.dispatches(ruleId, activationId) }));
   api.defineCapability(bindCapability(automationToolDescriptors.runsList, (_c, i) => svc.runs(i.limit)));
   api.defineCapability(
     bindCapability(automationToolDescriptors.runsRead, ({ caller }, i) => {
@@ -676,5 +644,5 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       return { cancelled, state: cancelled ? "cancelling" : typeof data.state === "string" ? data.state : "unknown" };
     }),
   );
-  return { service: svc, scheduler, periodic };
+  return { service: svc, scheduler, periodic, runtime };
 }

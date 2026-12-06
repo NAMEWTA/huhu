@@ -41,6 +41,8 @@ import {
   TaskStatusSchema,
   TaskTypeSchema,
   TaskWritableSchema,
+  TASK_AUTOMATION_ADMISSION_SERVICE,
+  type TaskAutomationAdmission,
   UpdateTaskFolderSchema,
   type TaskAttention,
   type TaskDispatchSummaryQuery,
@@ -52,12 +54,14 @@ import {
 import type { Context } from "@huhu/cordis";
 import { bindCapability, defineCapability, defineCapabilityDescriptor, ExposureStore, systemDeletionOptions, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { machineId, resolveReadableAsset, VaultFiles, versionOf, type DeviceDispatchBudget } from "@huhu/vault";
-import { newId, type TaskFollowUpDispatch, type TaskRuleDispatch, type TaskScheduleAdmission } from "@huhu/contracts";
+import { newId, type TaskRuleDispatch, type TaskScheduleAdmission } from "@huhu/contracts";
 import { AgentDispatchTargetInfoSchema } from "@huhu/plugin-homecli/engine";
 import { agentById, spaceCanLaunch, type Space } from "@huhu/plugin-homecli/shared";
 import { readFileSync, statSync } from "node:fs";
 import { z } from "zod";
 import { createAgentDispatchExecutor } from "./agent-dispatch-executor.js";
+import { registerTaskAutomationPlans } from "./automation-plans.js";
+import { TaskAutomationReceiptView, TaskAutomationRuns } from "./automation-runs.js";
 import { TaskDispatch, type TaskDispatchExecutor } from "./dispatch.js";
 import { DispatchInput, DispatchLookup, DispatchReceipt, DispatchStore, fingerprint, RecentTaskRun, RetryDispatch, StopLookup, StopReceipt, TaskDispatchView, TaskRunSummary } from "./dispatch-store.js";
 import { GitHubSources, githubSourceDescriptors } from "./github-sources.js";
@@ -70,7 +74,7 @@ import { agentDispatchBlocker, TasksService } from "./service.js";
 export { TasksService, readConvertedTaskId } from "./service.js";
 export { taskSyncValidation } from "./task-sync-validation.js";
 export type { TaskDispatchExecutor } from "./dispatch.js";
-export type { TaskFollowUpDispatch, TaskRuleDispatch, TaskScheduleAdmission } from "@huhu/contracts";
+export type { TaskRuleDispatch, TaskScheduleAdmission } from "@huhu/contracts";
 
 /** 其他插件通过 `api.service<TaskQuery>("taskQuery")` 使用。 */
 export interface TaskQuery extends TaskDispatchSummaryQuery {
@@ -102,6 +106,18 @@ const capacity = z.object({ limit: count.nullable(), occupied: count.nullable() 
 export const taskToolDescriptors = {
   ...githubSourceDescriptors,
   ...resultDeliveryDescriptors,
+  automationReceipt: defineCapabilityDescriptor({
+    name: "tasks.automation.receipt",
+    plugin: "tasks",
+    scope: "read",
+    risk: "normal",
+    exposable: false,
+    defaultExposed: false,
+    title: "任务计划的派遣回执",
+    description: "读取同一次发生受理的任务、派遣及原生运行。",
+    input: z.strictObject({ operationRef: z.string().min(1).max(256) }),
+    output: TaskAutomationReceiptView.nullable(),
+  }),
   list: defineCapabilityDescriptor({
     name: "tasks.list",
     plugin: "tasks",
@@ -701,6 +717,7 @@ function agentWriteResult(caller: string, task: TaskDto, includesAgentInput = ta
 }
 
 export interface TasksOptions {
+  schedulingReady?: Promise<void>;
   zone?: () => string;
   now?: () => Date;
   dispatchCheckMs?: number;
@@ -785,6 +802,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     workspaceRevision,
   );
   const committedResult = (taskId: string, receiptId: string) => dispatch.committedResult(taskId, receiptId);
+  const automationRuns = new TaskAutomationRuns(files, svc, dispatch, () => api.service<TaskAutomationAdmission>(TASK_AUTOMATION_ADMISSION_SERVICE));
+  registerTaskAutomationPlans(api, svc, automationRuns);
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.automationReceipt, (caller, { operationRef }) => {
+      if (!isWorkbenchCaller(caller.caller)) throw errors.permissionDenied("查看任务计划的派遣回执");
+      return automationRuns.read(operationRef);
+    }),
+  );
   const githubSources = new GitHubSources(files, svc, dispatch, now, new GitHubDeliveries(files, committedResult));
   const mailDeliveries = new TaskMailDeliveries(files, committedResult, () => api.service("mail.outbox"));
   api.defineCapability(bindCapability(taskToolDescriptors.githubCreate, (c, input) => githubSources.create(c, input)));
@@ -1057,24 +1082,22 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     },
   } satisfies TaskRuleDispatch);
   api.provide("taskResumeClaims", { abandoned: (key: Parameters<TaskDispatch["resumeAbandoned"]>[0]) => dispatch.resumeAbandoned(key) });
-  api.provide("taskFollowUpDispatch", {
-    acceptFollowUp: async (input) => {
-      const receipt = await dispatch.acceptFollowUp(input);
-      void dispatch.check();
-      return receipt;
-    },
-  } satisfies TaskFollowUpDispatch);
-
   api.events.subscribe((event) => {
     const payload = event.payload as { kind?: string; id?: string };
     if ((event.type === "plugin.stateChanged" && payload.id === "automations") || (event.type === "entity.changed" && ["automation-rule", "task-follow-up"].includes(payload.kind ?? ""))) dispatch.wakeAfterReceipt();
   });
   ctx.effect(() => {
-    dispatch.startRecovery(opts.dispatchCheckMs ?? 5_000);
+    let stopped = false;
+    const start = () => {
+      if (!stopped) dispatch.startRecovery(opts.dispatchCheckMs ?? 5_000, automationRuns);
+    };
+    if (opts.schedulingReady) void opts.schedulingReady.then(start);
+    else start();
     return async () => {
+      stopped = true;
       await githubSources.drain();
       await mailDeliveries.drain();
-      await dispatch.close();
+      await Promise.all([automationRuns.close(), dispatch.close()]);
     };
   });
 

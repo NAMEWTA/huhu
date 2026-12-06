@@ -4,9 +4,24 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rea
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { errors, HuhuError, PluginManifestSchema, type CapabilityResult, type PluginManifest, type PluginStatus } from "@huhu/contracts";
+import {
+  AUTOMATIONS_HOST_SERVICE,
+  AutomationActionReceiptSchema,
+  AutomationInspectResultSchema,
+  AutomationPreflightResultSchema,
+  errors,
+  HuhuError,
+  PluginManifestSchema,
+  type AutomationObjectRef,
+  type AutomationRegistration,
+  type CapabilityResult,
+  type PlanParams,
+  type PluginManifest,
+  type PluginStatus,
+} from "@huhu/contracts";
 import { HUHU_DIR, resolveInVault } from "@huhu/vault";
 import { unzipSync } from "fflate";
+import type { HuhuApi } from "../context.js";
 import type { PluginAdmission, PluginEntry, PluginManager } from "../plugin-manager.js";
 import { BUILTIN_ONLY_PERMISSIONS, PERMISSION_TABLE } from "../permissions.js";
 import { bindCapability, type CapabilityContext, type CapabilityRegistry } from "../capabilities/define.js";
@@ -113,10 +128,22 @@ const rethrow = ({ code, message, retryable, details, recovery }: Failure["error
   throw new HuhuError(code, message, { retryable, ...(details && { details }), ...(recovery && { recovery }) });
 };
 
+type BoundAutomationCommand = ReturnType<Dispatcher["bindAutomationCommand"]>;
+type AutomationRetryRequest = {
+  pluginId: string;
+  actionId: string;
+  commandRevision: string;
+  occurrence: { operationRef: string };
+  input: { target: AutomationObjectRef; params: PlanParams };
+  signal: AbortSignal;
+};
+
 /** External Node hosts get one capability delegation per active, declared command. */
 export class ExternalPlugins {
   private readonly hosts = new Map<string, Host>();
   private readonly descriptors = new WeakMap<PluginManifest, ExternalCommandDescriptor[]>();
+  private readonly boundActions = new Map<string, BoundAutomationCommand>();
+  private readonly refreshAutomation = new Map<string, () => Promise<void>>();
   private readonly installed = new Map<string, { info: ExternalInfo; digest: string }>();
   private mutations: Promise<unknown> = Promise.resolve();
   private builtinIds = new Set(["kernel"]);
@@ -282,12 +309,15 @@ export class ExternalPlugins {
   }
 
   setGrants(id: string, grants: string[]): Promise<void> {
-    return this.mutate(() => {
+    return this.mutate(async () => {
       const all = this.records();
       if (!Object.hasOwn(all, id) || !this.installed.has(id)) throw errors.notFound("扩展授权");
       const declared = this.d.plugins.permissionsOf(id);
       if (new Set(grants).size !== grants.length || grants.some((name) => !declared.includes(name))) throw errors.invalidInput("授权超出扩展清单");
+      const previous = all[id]!.grants ?? [];
+      if (previous.length === grants.length && grants.every((grant) => previous.includes(grant))) return;
       this.changeIndex(this.recordFile, id, { version: all[id]!.version, grants });
+      await this.refreshAutomation.get(id)?.();
     });
   }
 
@@ -457,11 +487,77 @@ export class ExternalPlugins {
     }
   }
 
+  automationActionIds(): string[] {
+    return [...this.installed.values()].flatMap(({ info: { manifest } }) => (manifest.contributes.automationActions ?? []).map(({ definition }) => definition.actionId));
+  }
+
+  async authorizeAutomationRetry(request: AutomationRetryRequest) {
+    const { pluginId, actionId, commandRevision, occurrence, input, signal } = request;
+    const command = this.boundActions.get(actionId);
+    if (!command || command.pluginId !== pluginId || command.revision !== commandRevision) return "blocked" as const;
+    return this.d.dispatcher().automationRetry(command, { ...input, operationRef: occurrence.operationRef }, signal);
+  }
+
+  private connectAutomation(api: HuhuApi, host: Host, manifest: PluginManifest, packageDigest: string) {
+    const declarations = manifest.contributes.automationActions;
+    if (!declarations?.length) return;
+    return api.useService<AutomationRegistration>(AUTOMATIONS_HOST_SERVICE, (automation, binding) => {
+      const dispatcher = this.d.dispatcher();
+      const pluginId = manifest.id;
+      const assertCurrent = () => {
+        binding.assertActive();
+        host.lifetime.signal.throwIfAborted();
+        if (this.hosts.get(pluginId) !== host || this.installed.get(pluginId)?.digest !== packageDigest || this.admission(pluginId)) throw errors.permissionDenied(pluginId);
+      };
+      const signal = AbortSignal.any([binding.signal, host.lifetime.signal]);
+      for (const declaration of declarations) {
+        const { definition } = declaration;
+        const bind = (commandId: string, phase: BoundAutomationCommand["phase"]) => {
+          const command = host.commands.get(commandId)?.capability;
+          if (!command || typeof command.commandInvocation !== "object") throw errors.permissionDenied(commandId);
+          return dispatcher.bindAutomationCommand({ pluginId, actionId: definition.actionId, vaultInstance: this.d.vaultInstance, capability: command.name, revision: command.commandInvocation.revision, phase, signal, assertCurrent });
+        };
+        const execute = bind(declaration.executeCommandId, "execute");
+        const preflight = declaration.preflightCommandId && bind(declaration.preflightCommandId, "preflight");
+        const inspect = declaration.inspectCommandId && bind(declaration.inspectCommandId, "inspect");
+        const call = async (command: BoundAutomationCommand, input: unknown, current: AbortSignal, assertAdmissible?: () => void) => {
+          const result = await dispatcher.callAutomationAction(command, input, current, assertAdmissible);
+          return result.ok ? result.data : rethrow(result.error);
+        };
+        automation.registerAction(definition, {
+          commandRevision: execute.revision,
+          verifyObject: (selector, reference, principal) => {
+            assertCurrent();
+            return principal.vaultId === binding.consumer.vaultId && selector.kind === reference.kind ? "allowed" : "not-owned";
+          },
+          preflight: async (input, context) => (preflight ? AutomationPreflightResultSchema.parse(await call(preflight, input, context.signal)) : { kind: "ready", safeSummary: "已核对动作声明，扩展未提供领域预检" }),
+          execute: async (input, context) => {
+            const { operationRef } = context.occurrence;
+            const receipt = AutomationActionReceiptSchema.parse(await call(execute, { ...input, operationRef }, context.signal, context.assertAdmissible));
+            if (receipt.operationRef !== operationRef) throw errors.idempotencyMismatch();
+            return receipt;
+          },
+          ...(inspect && {
+            inspect: async (operationRef: string, context: { signal: AbortSignal }) => {
+              const result = AutomationInspectResultSchema.parse(await call(inspect, { operationRef }, context.signal));
+              return result.kind === "accepted" && result.effect.operationRef !== operationRef ? { kind: "unknown" as const, reason: "扩展回执引用不匹配" } : result;
+            },
+          }),
+        });
+        this.boundActions.set(definition.actionId, execute);
+        binding.onDispose(() => {
+          if (this.boundActions.get(definition.actionId) === execute) this.boundActions.delete(definition.actionId);
+        });
+      }
+    });
+  }
+
   private entry(info: ExternalInfo): PluginEntry {
     const { manifest, main } = info;
     const dir = this.pkgDir(manifest.id, manifest.version);
     return {
       manifest,
+      grantedPermissions: () => this.grantsOf(manifest.id),
       confirmStopped: async () => {
         const host = this.hosts.get(manifest.id);
         if (host) await this.stopHost(manifest.id, host);
@@ -472,6 +568,20 @@ export class ExternalPlugins {
         ctx.effect(() => () => this.stopHost(manifest.id, host));
         for (const command of descriptors) {
           api.defineCapability(bindCapability(command.capability, (context, args) => this.runCommand(host, command, context, args)));
+        }
+        if (manifest.contributes.automationActions?.length) {
+          const digest = this.installed.get(manifest.id)!.digest;
+          const connect = () => (this.grantsOf(manifest.id).includes("automations.register") ? this.connectAutomation(api, host, manifest, digest) : undefined);
+          let disconnect = connect();
+          const refresh = async () => {
+            await disconnect?.();
+            if (!host.lifetime.signal.aborted) disconnect = connect();
+          };
+          this.refreshAutomation.set(manifest.id, refresh);
+          ctx.effect(() => async () => {
+            if (this.refreshAutomation.get(manifest.id) === refresh) this.refreshAutomation.delete(manifest.id);
+            await disconnect?.();
+          });
         }
       },
     };
@@ -780,9 +890,12 @@ export class ExternalPlugins {
       const force = setTimeout(() => terminate("SIGKILL"), 500);
       let deadline: NodeJS.Timeout | undefined;
       try {
-        await Promise.race([host.closed, new Promise<never>((_, rejectStop) => {
-          deadline = setTimeout(() => rejectStop(new HuhuError("INTERNAL", "无法确认扩展进程已退出", { details: { outcome: "unknown" } })), 5_000);
-        })]);
+        await Promise.race([
+          host.closed,
+          new Promise<never>((_, rejectStop) => {
+            deadline = setTimeout(() => rejectStop(new HuhuError("INTERNAL", "无法确认扩展进程已退出", { details: { outcome: "unknown" } })), 5_000);
+          }),
+        ]);
         rmSync(host.snapshot, { recursive: true, force: true });
         if (this.hosts.get(id) === host) this.hosts.delete(id);
       } finally {

@@ -3,6 +3,7 @@ export * from "./errors.js";
 export * from "./events.js";
 export * from "./execution-receipt.js";
 export * from "./task-dispatch.js";
+export * from "./task-automation.js";
 export * from "./task-folder.js";
 export * from "./task-dependencies.js";
 export * from "./task-mutations.js";

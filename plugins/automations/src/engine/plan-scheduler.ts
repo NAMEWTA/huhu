@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
-import { AutomationInspectResultSchema, AutomationPreflightResultSchema, type Occurrence, type Plan, type PlanMissedPolicy, type PlanPrincipal, type PlanSchedule } from "@huhu/contracts";
+import { AutomationInspectResultSchema, AutomationPreflightResultSchema, HuhuError, type Occurrence, type Plan, type PlanMissedPolicy, type PlanPrincipal, type PlanSchedule, type TaskScheduleAdmission } from "@huhu/contracts";
 import type { RegisteredAutomationAction } from "./action-registry.js";
 import { nextPlanSlot, planSlotsAfter, slotDueAt, type PlanSlot } from "./clock.js";
 import { acknowledgeOccurrence, actionReceiptSchema, insertOccurrence, journalEntry, occupiedPlan, pendingOccurrences, skipCoalesced, updateOccurrence, type JournalEntry } from "./plan-journal.js";
@@ -27,7 +27,7 @@ export interface PlanSchedulerOptions {
   actionTimeoutMs?: number;
   concurrency?: number;
   /** Check the original authenticated web or tool principal before a queued manual send. */
-  principalCurrent?: (principal: PlanPrincipal, plan: Plan, signal: AbortSignal) => boolean | Promise<boolean>;
+  principalCurrent?: (principal: PlanPrincipal, plan: Plan, signal: AbortSignal, operation: "createUser" | "runNow") => boolean;
   /** The concrete external command adapter must also enforce this on its durable dispatch entry. */
   authorizeExternalRetry?: (request: RetryRequest) => Promise<"first-claim" | "resume-paused" | "blocked">;
   onError?: (error: unknown) => void;
@@ -117,6 +117,32 @@ export class PlanScheduler {
     delete this.timer;
     this.lifetime.abort();
   }
+
+  allowsSourceWork(occurrenceId: string): boolean {
+    if (this.lifetime.signal.aborted || this.plans.database.readOnly) return false;
+    return (
+      this.plans.database.read((db) => {
+        const entry = journalEntry(db, occurrenceId);
+        if (!entry || entry.occurrence.phase === "claimed" || !["running", "completed", "unknown"].includes(entry.occurrence.state)) return false;
+        const eligible = this.eligible(db, entry, undefined, true);
+        return typeof eligible !== "string" && this.principalAllowed(entry.occurrence, eligible, this.lifetime.signal) === true;
+      }) ?? false
+    );
+  }
+
+  allowsTaskDispatch: TaskScheduleAdmission = (source, taskId) => {
+    const occurrenceId = source.kind === "follow-up" ? source.followUpId : source.occurrenceId;
+    if (!this.allowsSourceWork(occurrenceId)) return false;
+    return (
+      this.plans.database.read((db) => {
+        const entry = journalEntry(db, occurrenceId);
+        const record = entry && getPlan(db, entry.occurrence.plan.planId);
+        if (!entry || record?.plan.source.plugin !== "tasks") return false;
+        if (source.kind === "automation") return entry.occurrence.plan.planId === source.ruleId && entry.occurrence.plan.revision === source.ruleVersion;
+        return entry.frozen.target.id === taskId && entry.occurrence.timing.trigger === "scheduled" && entry.occurrence.timing.scheduledFor === source.scheduledFor;
+      }) ?? false
+    );
+  };
 
   /** Called by the host on explicit deactivation. Normal shutdown only stops the heartbeat. */
   suspendSource(pluginId: string): void {
@@ -245,7 +271,7 @@ export class PlanScheduler {
     advanceSchedule(db, plan, next(), scheduleZone);
   }
 
-  private eligible(db: DatabaseSync, entry: JournalEntry, action?: RegisteredAutomationAction): { record: PlanRecord; action: RegisteredAutomationAction } | string {
+  private eligible(db: DatabaseSync, entry: JournalEntry, action?: RegisteredAutomationAction, alreadyDispatched = false): { record: PlanRecord; action: RegisteredAutomationAction } | string {
     const { occurrence, frozen } = entry;
     const record = getPlan(db, occurrence.plan.planId);
     if (!record || record.plan.revision !== occurrence.plan.revision || record.plan.retiredAt || !isDeepStrictEqual(record.plan.owner, frozen.owner)) return "plan-revision-changed";
@@ -257,7 +283,7 @@ export class PlanScheduler {
     if (occurrence.timing.trigger === "scheduled") {
       if (record.plan.intent !== "enabled" || !this.automaticAllowed(occurrence.timing.scheduledFor) || record.suspended) return "schedule-paused";
       if (wallClock(current.configuration.trigger) && occurrence.effectiveZone !== this.plans.timeZone()) return "time-zone-changed";
-      if (this.plans.now().getTime() - slotDueAt(occurrence.timing.scheduledFor) > windowMs(current.action.definition.missed.default, this.heartbeatMs)) return "outside-schedule-window";
+      if (!alreadyDispatched && this.plans.now().getTime() - slotDueAt(occurrence.timing.scheduledFor) > windowMs(current.action.definition.missed.default, this.heartbeatMs)) return "outside-schedule-window";
     } else if (record.plan.intent === "paused" && !current.action.definition.runWhenPaused) return "plan-paused";
     current.action.assertCurrent();
     return { record, action: current.action };
@@ -284,6 +310,15 @@ export class PlanScheduler {
     await this.deliver(entry);
   }
 
+  private principalAllowed(occurrence: Occurrence, eligible: { record: PlanRecord; action: RegisteredAutomationAction }, signal: AbortSignal): boolean {
+    const { action, record } = eligible;
+    const manual = occurrence.timing.trigger === "manual";
+    const principal = manual ? occurrence.createdBy : record.plan.createdBy;
+    if (manual && action.origin === "builtin" && record.plan.managementKind === "builtin" && principal[1] === `plugin:${action.pluginId}`) return true;
+    if (!manual && !["cli", "http", "mcp"].includes(principal[1])) return true;
+    return this.options.principalCurrent?.(principal, record.plan, signal, manual ? "runNow" : "createUser") ?? principal[1] === "desktop";
+  }
+
   private async deliver(entry: JournalEntry, expectedAction?: RegisteredAutomationAction): Promise<void> {
     const eligible = this.plans.database.read((db) => this.eligible(db, entry, expectedAction));
     if (!eligible || typeof eligible === "string") {
@@ -291,15 +326,14 @@ export class PlanScheduler {
       return this.decline(entry, reason, reason === "outside-schedule-window" ? "missed" : "cancelled");
     }
     const { occurrence, frozen } = entry;
-    const { action, record } = eligible;
+    const { action } = eligible;
     const ruleSignal = AbortSignal.any([action.signal, this.lifetime.signal]);
     const signal = AbortSignal.any([ruleSignal, AbortSignal.timeout(this.timeoutMs)]);
     const context = { principal: occurrence.createdBy, signal };
     const input = { target: frozen.target, params: frozen.params };
     try {
       const principal = occurrence.createdBy;
-      const scopedSource = action.origin === "builtin" && record.plan.managementKind === "builtin" && principal[1] === `plugin:${action.pluginId}`;
-      if (occurrence.timing.trigger === "manual" && !scopedSource && !(await untilAbort(signal, () => this.options.principalCurrent?.(principal, record.plan, signal) ?? principal[1] === "desktop"))) {
+      if (!this.principalAllowed(occurrence, eligible, signal)) {
         return this.decline(entry, "principal-unavailable");
       }
       if (!(await untilAbort(signal, () => this.plans.verifyExecutionObjects(action, input, principal)))) return this.decline(entry, "target-unavailable", "skipped");
@@ -339,7 +373,12 @@ export class PlanScheduler {
       // No await separates this scope check from entry into the registered execute adapter.
       ruleSignal.throwIfAborted();
       const execution = AbortSignal.any([ruleSignal, AbortSignal.timeout(this.timeoutMs)]);
-      const command = action.handlers.execute(input, { occurrence: admitted, principal: occurrence.createdBy, signal: execution });
+      const assertAdmissible = () => {
+        execution.throwIfAborted();
+        const current = this.plans.database.read((db) => this.eligible(db, sent, action, true));
+        if (!current || typeof current === "string" || this.principalAllowed(admitted, current, execution) !== true) throw new HuhuError("VERSION_CONFLICT", "计划执行资格已变化", { details: { reason: "schedule-revoked" } });
+      };
+      const command = action.handlers.execute(input, { occurrence: admitted, principal: occurrence.createdBy, signal: execution, assertAdmissible });
       const receipt = actionReceiptSchema.parse(await untilAbort(execution, () => command));
       if (!this.lifetime.signal.aborted) this.acknowledge(sent, receipt);
     } catch {

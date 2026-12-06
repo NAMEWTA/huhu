@@ -63,12 +63,20 @@ export const BuiltinPlanDefinitionSchema = z
     version: automationId,
     actionId: automationId,
     instanceScope: z.enum(["vault", "device", "object"]),
+    deviceOwner: z.literal(true).optional(),
     defaults: PlanDefaultsSchema,
     fixed: z.record(PlanFieldPathSchema, z.strictObject({ value: z.json(), reason: z.string().min(1) })),
     overridable: z.array(PlanFieldPathSchema).refine((paths) => new Set(paths).size === paths.length),
+    overrideChoices: z.record(PlanFieldPathSchema, z.array(z.strictObject({ value: z.json(), label: z.string().min(1) })).min(1)).optional(),
     operations: z.array(PlanOperationSchema.exclude(["delete"])),
   })
   .superRefine((value, context) => {
+    if (value.deviceOwner && value.instanceScope !== "vault") {
+      context.addIssue({ code: "custom", path: ["deviceOwner"], message: "只有每 Vault 唯一的实例需要单独指定执行设备" });
+    }
+    for (const path of Object.keys(value.overrideChoices ?? {})) {
+      if (!value.overridable.includes(path)) context.addIssue({ code: "custom", path: ["overrideChoices", path], message: "选项字段须允许覆盖" });
+    }
     value.overridable.forEach((path, index) => {
       if (!/^(params|trigger)\./.test(path) || Object.hasOwn(value.fixed, path)) {
         context.addIssue({ code: "custom", path: ["overridable", index], message: "仅未锁定的排期或参数字段可供覆盖" });

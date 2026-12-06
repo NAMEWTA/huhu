@@ -44,6 +44,7 @@
       "tasks.setStatus",
       "tasks.comments.add",
       "tasks.runs",
+      "tasks.automation.receipt",
       "tasks.dispatch",
       "tasks.dispatch.read",
       "tasks.dispatch.list",

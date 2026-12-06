@@ -402,7 +402,7 @@ export class TasksService {
     return this.project(e, tree);
   }
 
-  createFromRule({ taskId, ruleId, occurrenceId, title, body, execution }: RuleTemplateTask): Promise<TaskDto> {
+  createFromRule({ taskId, ruleId, occurrenceId, title, body, execution }: RuleTemplateTask, beforeCommit?: () => void): Promise<TaskDto> {
     const type = execution === null ? "human" : "agent";
     const input = TaskWritableSchema.parse({ type, title, body, execution });
     const origin = { kind: "automation", ruleId, activationId: occurrenceId } as const;
@@ -430,7 +430,7 @@ export class TasksService {
         }
         if (this.d.files.exists(retiredTemplatePath(taskId))) throw errors.notFound("此模板任务已删除");
         if (this.d.repo.problemList().some(({ kind, path }) => kind === "task" && idFromFilename(path) === taskId)) throw new HuhuError("WRITE_PARTIAL", "无法读取原模板任务", { details: { taskId } });
-        return this.createTask(input, origin, taskId);
+        return this.createTask(input, origin, taskId, beforeCommit);
       }),
     );
   }

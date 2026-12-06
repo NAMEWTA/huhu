@@ -26,6 +26,7 @@ import {
   ExposureStore,
   KnowledgeAccessGate,
   toolResourceIds,
+  toolSelection,
   ExternalPlugins,
   GatewayTokens,
   MCP_SOURCES_SERVICE,
@@ -169,7 +170,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   registry.declareDescriptors("homecli", homecli.agentToolDescriptors);
   registry.declareDescriptors("automations", Object.values(automations.automationToolDescriptors));
   registry.declareDescriptors("automations", Object.values(automations.terminalEnvironmentDescriptors));
-  registry.declareDescriptors("automations", Object.values(automations.taskScanToolDescriptors));
+  registry.declareDescriptors("automations", Object.values(automations.ruleToolDescriptors));
   registry.declareDescriptors("mcp", mcpSourceDescriptors);
 
   const vault = await Vault.open(opts.vaultPath, { ...(opts.create !== undefined ? { create: opts.create } : {}), ...(opts.readOnly !== undefined ? { readOnly: opts.readOnly } : {}) });
@@ -330,6 +331,9 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   };
   plugins.onUnregister = (id) => registry.forgetPlugin(id);
   const serverRef: { current?: RunningServer } = {};
+  let closing = false;
+  let planRuntime: ReturnType<typeof automations.apply>["runtime"] | undefined;
+  const schedulingReady = Promise.withResolvers<void>();
   const gatewayAudit = new GatewayAudit(path.join(runtime, "gateway-audit.ndjson"));
   const exposure = new ExposureStore(vault.files);
   let sshGrantTimer: NodeJS.Timeout | undefined;
@@ -376,7 +380,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const settingsZoneChangedAt = () => readSettingsZoneChangedAt(settingsFile);
   plugins.register({
     manifest: PluginManifestSchema.parse(tasksManifest),
-    apply: (ctx, api) => tasks.apply(ctx, api, { zone: settingsZone, ...(dispatchBudget && { dispatchBudget }), ...(opts.taskDispatchExecutor !== undefined && { dispatchExecutor: opts.taskDispatchExecutor }) }),
+    apply: (ctx, api) =>
+      tasks.apply(ctx, api, { zone: settingsZone, schedulingReady: schedulingReady.promise, ...(dispatchBudget && { dispatchBudget }), ...(opts.taskDispatchExecutor !== undefined && { dispatchExecutor: opts.taskDispatchExecutor }) }),
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(notesManifest),
@@ -646,10 +651,27 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         await cli()?.detector.detect();
       };
       void refreshClis().catch(() => undefined);
-      automations.apply(ctx, api, {
+      const { runtime: scheduler } = automations.apply(ctx, api, {
         zone: settingsZone,
         zoneChangedAt: settingsZoneChangedAt,
+        schedulingReady: schedulingReady.promise,
         taskScanPrincipalCurrent: (caller, subject) => (serverRef.current?.hasMcpPrincipal(caller, subject) ?? false) || (caller !== "mcp" && tokens.hasPrincipal(caller, subject)),
+        planPrincipalCurrent: ([instance, kind, subject]) => {
+          if (instance !== mcpVaultInstance || kind !== "web") return false;
+          try {
+            return gatewayTokens.list().some(({ id, purpose }) => id === subject && purpose === "web");
+          } catch {
+            return false;
+          }
+        },
+        planSourceReason: (id) => plugins.status(id)?.reasonCode,
+        planCallerGrants: () => {
+          const current = exposure.snapshot();
+          return (["preview", "createUser", "update", "pause", "resume", "delete", "restoreDefaults", "runNow"] as const).filter((operation) => toolSelection(current, `automations.plans.${operation}`) === true);
+        },
+        externalPlanActions: () => external.automationActionIds(),
+        planExternalRetry: (request) => external.authorizeAutomationRetry(request),
+        isClosing: () => closing,
         ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }),
         cliAvailable: (p) =>
           cli()
@@ -665,6 +687,10 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         notify: (n) => void notifications.create(n),
         reminderNotifications: { send: ({ id, ...notification }) => void notifications.create(notification, id), has: (id) => notifications.has(id) },
         focusDeadline: home.focusDeadline(),
+      });
+      planRuntime = scheduler;
+      ctx.effect(() => () => {
+        if (planRuntime === scheduler) planRuntime = undefined;
       });
     },
   });
@@ -731,7 +757,6 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   dispatcherRef.current = real;
   await plugins.reconcile({ origin: "builtin" });
   let lastSync = "";
-  let closing = false;
   events.subscribe((e) => {
     if (e.type === "engine.closing") closing = true;
     if (closing && e.type === "plugin.stateChanged") return; // 关闭时的批量停用不是用户操作，不进事件日志
@@ -792,6 +817,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     });
     mcpListener.bound(server.port);
   } catch (error) {
+    closing = true;
+    planRuntime?.stop();
     await server?.close().catch(() => undefined);
     await plugins.disposeAll().catch(() => undefined);
     await webShare.stop().catch(() => undefined);
@@ -828,6 +855,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   // 外部扩展可通过私有回环访问 Engine，监听就绪后才执行入口。
   await plugins.reconcile({ origin: "external" });
   await exposure.initialize(registry.knownNames());
+  schedulingReady.resolve();
   const descriptorPath = endpointPath(vault);
   const lifecycle = !vault.readOnly && process.getuid ? opts.lifecycle : undefined;
   const descriptor: EndpointDescriptor = {
@@ -847,6 +875,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const shutdown = () =>
     (closed ??= (async () => {
       real.beginClose();
+      closing = true;
+      planRuntime?.stop();
       clearTimeout(sshGrantTimer);
       attachmentLifetime.abort();
       events.publish("engine.closing", {});

@@ -442,6 +442,10 @@ export class PlanService {
         return denied({ kind: "unavailable" });
       }
       const now = this.now();
+      const { trigger, intent } = checked.value;
+      if (intent === "enabled" && trigger.kind === "once" && !nextPlanSlot(trigger, this.timeZone(), now)) {
+        return denied({ kind: "field-validation", fields: [fieldError("trigger.at", "out-of-range")] });
+      }
       const plan = this.makeUser(access.principal, checked.value, action, owner, now);
       if (hasRetiredSourceObject(database, plan)) return denied({ kind: "unavailable" });
       const record = this.schedule(plan, checked.value, now);
@@ -510,15 +514,13 @@ export class PlanService {
       const now = this.now();
       if (operation === "delete") plan.retiredAt = now.toISOString();
       if (operation === "pause" || operation === "resume") plan.intent = operation === "pause" ? "paused" : "enabled";
+      const currentTrigger = current && resolvePlanConfiguration(input.plan, current.definition)?.trigger;
+      const nextTrigger = configuration?.trigger;
+      if (plan.intent === "enabled" && nextTrigger?.kind === "once" && (operation === "resume" || (operation === "update" && !isDeepStrictEqual(currentTrigger, nextTrigger))) && !nextPlanSlot(nextTrigger, this.timeZone(), now))
+        return denied({ kind: "field-validation", fields: [fieldError("trigger.at", "out-of-range")] });
       const replacement = this.schedule({ ...plan, updatedAt: now.toISOString(), revision: randomUUID() }, configuration, now);
       // Edits to parameters do not rearm an exhausted once trigger or advance an unaffected interval.
-      if (
-        (operation === "update" || operation === "restoreDefaults") &&
-        stored.state !== "blocked" &&
-        replacement.state === "scheduled" &&
-        current &&
-        isDeepStrictEqual(resolvePlanConfiguration(input.plan, current.definition)?.trigger, configuration?.trigger)
-      ) {
+      if ((operation === "update" || operation === "restoreDefaults") && stored.state !== "blocked" && replacement.state === "scheduled" && current && isDeepStrictEqual(currentTrigger, nextTrigger)) {
         replacement.nextAt = stored.nextAt;
         replacement.slotKey = stored.slotKey;
         replacement.scheduleZone = stored.scheduleZone;
@@ -619,8 +621,10 @@ export class PlanService {
 
   private builtinOwner(definition: BuiltinPlanDefinition): { owner: PlanOwner; scopeKey: string } {
     const vaultId = this.vault.vaultId;
-    const owner: PlanOwner = definition.instanceScope === "device" ? { scope: "device", vaultId, machineId: this.machine } : { scope: "vault", vaultId };
-    return { owner, scopeKey: digest([this.instance, owner]) };
+    const vault: PlanOwner = { scope: "vault", vaultId };
+    const device: PlanOwner = { scope: "device", vaultId, machineId: this.machine };
+    const scope = definition.instanceScope === "device" ? device : vault;
+    return { owner: definition.deviceOwner ? device : scope, scopeKey: digest([this.instance, scope]) };
   }
 
   private async ensureBuiltin(binding: ScopedServiceBinding, id: string, rawObject: AutomationObjectRef) {
@@ -636,7 +640,11 @@ export class PlanService {
       assertCurrent();
       const stored = this.database.read((database) => getBuiltinPlan(database, definition.definitionId, scopeKey, object));
       const old = stored?.plan as BuiltinPlan | undefined;
-      if (old && (old.actionId !== action.definition.actionId || !isDeepStrictEqual(old.owner, owner))) throw errors.permissionDenied(id);
+      if (old && old.actionId !== action.definition.actionId) throw errors.permissionDenied(id);
+      if (old && !isDeepStrictEqual(old.owner, owner)) {
+        if (definition.deviceOwner && old.owner.scope === "device" && old.owner.vaultId === owner.vaultId && !old.retiredAt) return { planId: old.planId, revision: old.revision };
+        throw errors.permissionDenied(id);
+      }
       const sameDefinition = old?.definitionVersion === definition.version;
       if (old && sameDefinition && !isDeepStrictEqual(old.definitionSnapshot, definition)) throw errors.invalidInput("同一版本的内置定义内容发生变化");
       if (old && !old.retiredAt && sameDefinition && old.actionSnapshot.version === action.definition.version) {

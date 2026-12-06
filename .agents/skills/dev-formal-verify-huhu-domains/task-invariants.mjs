@@ -318,7 +318,7 @@ function transport() {
   return { delivery: null, sends: 0, requests: 0, inspections: 0, ready: async () => "ready", configurationValid: true, evidenceVisible: true };
 }
 
-function openDispatch(modules, root, external, { afterAdmission, beforeSend, scheduleAllows } = {}) {
+function openDispatch(modules, root, external, { afterAdmission, beforeSend, scheduleAllows = () => true } = {}) {
   const vault = openVault(modules, root);
   const files = new modules.VaultFiles(path.join(root, ".huhu"));
   const store = new modules.DispatchStore(files, vaultId, machineId);
@@ -516,9 +516,9 @@ async function checkDispatchCut(modules, scratch, cut) {
 }
 
 function openScan(modules, root, external, now) {
-  let scans;
-  const vault = openDispatch(modules, root, external, { scheduleAllows: (source) => scans.allowsDispatch(source.ruleId, source.ruleVersion, source.occurrenceId) });
+  const vault = openDispatch(modules, root, external, { scheduleAllows: (_source) => external.configurationValid });
   const { tasks, dispatch, repo } = vault;
+  dispatch.wakeAfterReceipt = () => {};
   const query = {
     listAll: (at) => tasks.list({}, at),
     snapshot: (id) => tasks.read(id),
@@ -529,52 +529,59 @@ function openScan(modules, root, external, now) {
   const rules = new modules.AutomationsService({
     repo, taskQuery: () => query, now, zone: () => "UTC", spaceState: () => ({ state: "ok" }), cliAvailable: () => true, holds: () => false, publish: () => {},
   });
-  const dispatchPort = {
-    acceptRule: (...args) => dispatch.acceptRule(...args),
-    readAcceptedRule: (...args) => dispatch.readAcceptedRule(...args),
-  };
-  scans = new modules.TaskScanOccurrences(vault.stateFiles, { vaultId, files: vault.files }, rules, () => dispatchPort, now);
+  const scans = new modules.TaskAutomationRuns(vault.stateFiles, tasks, dispatch, () => () => external.configurationValid);
+  scans.enable(signal);
   return { ...vault, rules, scans };
 }
 
 async function checkScanCut(modules, scratch, cut, revoke) {
   await fixture(scratch, `scan-${cut}`, async (root) => {
-    let time = "2026-11-09T12:00:00.000Z";
-    const now = () => new Date(time);
+    const now = () => new Date(at);
     const external = { ...transport(), ready: async () => "busy" };
     let current = openScan(modules, root, external, now);
     try {
       const { a, b } = await seedDispatch(current);
-      const created = await current.rules.create({ title: "Proof scan", trigger: { preset: "every15", cron: "*/15 * * * *" }, action: { kind: "agent", input: { source: "tasks", includeUnscheduled: true } } });
-      await current.rules.setEnabled(created.id, true);
-      time = at;
-      let frozen;
+      const occurrence = {
+        occurrenceId: "occ-proof", operationRef: "occ-proof",
+        plan: { planId: "rule-proof", revision: "proof-revision" },
+        actionVersion: "1", definitionVersion: null, createdBy: [vaultId, "scheduler", "automations"],
+        timing: { trigger: "scheduled", scheduledFor: at, slotKey: at },
+        actualAt: at, effectiveZone: "UTC", frozenInputRef: "proof-input", phase: "dispatched", state: "running", reason: null,
+      };
+      const freeze = () => current.rules.withTaskScanSelection(
+        { body: "", data: { action: { kind: "agent", input: { source: "tasks", tags: [], maxConcurrent: 1, includeUnscheduled: true } } } },
+        ({ candidates }) => ({
+          kind: "scan", instructions: "", maxConcurrent: 1, skipped: [],
+          candidates: candidates.map(({ task }) => ({ taskId: task.id, expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash })),
+        }),
+      );
+      let accepted;
       const reached = stopAfterWrite(current.stateFiles, (file, bytes) => {
         if (cut === "task-pending") return dispatchState(file, bytes) === "pending";
-        if (!file.startsWith("automations/task-scan-occurrences/")) return false;
+        if (!file.includes("/task-automation/")) return false;
         const row = JSON.parse(bytes.toString());
-        const item = row.items.find(({ taskId }) => taskId === b.id);
-        frozen = item;
-        if (cut === "frozen") return item.state === "pending";
-        if (cut === "item-accepted") return item.state === "accepted" && row.finishedAt === null;
-        return row.finishedAt !== null;
+        accepted = row.receipts.find(({ taskId }) => taskId === b.id);
+        if (cut === "frozen") return row.pending && !accepted;
+        if (cut === "item-accepted") return row.pending && !!accepted;
+        return !row.pending;
       }, () => {});
-      await assert.rejects(current.scans.scheduled(created.id, now()), (error) => error === stop, `T3 scan cut ${cut}`);
+      await assert.rejects(current.scans.submit({ occurrence, signal, assertAdmissible() {} }, freeze), (error) => error === stop, `T3 scan cut ${cut}`);
       assert(reached(), `T3 scan ${cut} boundary was not reached`);
       await current.scans.close();
       await current.dispatch.close();
       external.ready = async () => "ready";
       current = openScan(modules, root, external, now);
       if (revoke) await current.tasks.setStatus(a.id, "open", current.tasks.read(a.id).version);
-      await current.scans.recover();
-      const row = await current.scans.scheduled(created.id, now());
-      const item = row.items.find(({ taskId }) => taskId === b.id);
-      if (frozen) assert.equal(item.dispatchId, frozen.dispatchId);
-      assert.equal(item.state, revoke ? "skipped" : "accepted");
+      await current.scans.resume();
+      const row = current.scans.read(occurrence.operationRef);
+      const recovered = row.executions.find(({ receipt }) => receipt.taskId === b.id);
+      if (accepted) assert.equal(recovered?.receipt.dispatchId, accepted.dispatchId);
+      if (revoke) assert(row.skipped.some(({ taskId }) => taskId === b.id));
+      else assert(recovered);
       await current.dispatch.check();
       await current.dispatch.check();
       assert.equal(external.sends, Number(!revoke), `T3 scan recovery ${cut}`);
-      if (!revoke) assert.equal(external.delivery.runId, item.runId);
+      if (!revoke) assert.equal(external.delivery.runId, recovered.receipt.runId);
       assert.deepEqual(current.errors, []);
     } finally {
       await current.scans.close();
@@ -588,7 +595,7 @@ export async function taskProofModules(load, root, source = path.join(root, "plu
     path.join(root, "packages/vault/src/index.ts"),
     ...["service", "dispatch", "dispatch-store", "receipt-inbox", "native-replies"].map((module) => path.join(source, `engine/${module}.ts`)),
     path.join(root, "plugins/automations/src/engine/service.ts"),
-    path.join(root, "plugins/automations/src/engine/task-scan-occurrences.ts"),
+    path.join(source, "engine/automation-runs.ts"),
   ];
   return Object.assign({}, ...await Promise.all(entries.map(load)));
 }

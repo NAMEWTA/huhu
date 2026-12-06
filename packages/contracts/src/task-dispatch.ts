@@ -139,6 +139,3 @@ export interface TaskRuleDispatch {
   readAcceptedRule?(input: DispatchInput, source: RuleSource): DispatchReceipt | null;
   createFromRule(input: RuleTemplateTask): Promise<TaskDto>;
 }
-export interface TaskFollowUpDispatch {
-  acceptFollowUp(input: z.infer<typeof TaskFollowUpDispatchSchema>): Promise<DispatchReceipt>;
-}

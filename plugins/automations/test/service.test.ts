@@ -17,8 +17,6 @@ import { FocusDeadlinePlans } from "../src/engine/focus-deadline.js";
 import { ReminderDeliveries, planReminderOccurrenceId } from "../src/engine/reminder-deliveries.js";
 import { ObservationPlans } from "../src/engine/observations.js";
 import { AutomationsService } from "../src/engine/service.js";
-import { TaskReminderPlans } from "../src/engine/task-reminder-plans.js";
-import { TaskScanOccurrences } from "../src/engine/task-scan-occurrences.js";
 import { registerTerminalEnvironments } from "../src/engine/terminal-environment.js";
 
 const dirs: string[] = [];
@@ -189,7 +187,6 @@ test("专注已结算、通知检查点写入中断后继续原发生", async ()
       undefined,
       undefined,
       undefined,
-      undefined,
       plans,
     );
     return { home, plans, deliveries };
@@ -280,7 +277,6 @@ test("观察断线后继续，评论写入回执丢失时沿用原发生和评�
       now,
       () => undefined,
       () => true,
-      () => false,
       (id, revision, at) => plans.current(id, revision, at),
       writeComment,
     );
@@ -343,93 +339,6 @@ test("观察断线后继续，评论写入回执丢失时沿用原发生和评�
   await expect(restarted.plans.update({ ...edit, intentId: randomUUID() }, new AbortController().signal)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   await restarted.plans.close();
   await restarted.deliveries.close();
-});
-
-test("改期排在提醒选中与副作用之间时，旧发生取消且重开只递送新发生", async () => {
-  let time = new Date("2026-11-10T12:00:00Z");
-  const now = () => time;
-  const { svc, root } = setup({ now });
-  const source = task("task-reminder-fixture");
-  const seen = new Set<string>();
-  const notification = {
-    send: vi.fn(({ id }: { id: string }) => {
-      seen.add(id);
-    }),
-    has: (id: string) => seen.has(id),
-  };
-  const open = (files: VaultFiles) => {
-    const plans = new TaskReminderPlans(
-      files,
-      "vault",
-      svc,
-      () => ({
-        listAll: () => [source],
-        summaries: () => [],
-        snapshot: () => source,
-      }),
-      (): ReminderDeliveries => deliveries,
-      now,
-      () => undefined,
-    );
-    const deliveries = new ReminderDeliveries(
-      files,
-      "vault",
-      "machine",
-      svc,
-      () => undefined,
-      () => source.path,
-      notification,
-      now,
-      () => undefined,
-      () => true,
-      (id, revision, at) => plans.current(id, revision, at),
-    );
-    return { plans, deliveries };
-  };
-  const files = new VaultFiles(root);
-  const first = open(files);
-  const scheduledFor = "2026-11-10T12:00:02.000Z";
-  const plan = await first.plans.create({ taskId: source.id, scheduledFor, intentId: randomUUID() }, new AbortController().signal);
-  await first.plans.tick();
-  let announce!: () => void;
-  let release!: () => void;
-  const selected = new Promise<void>((resolve) => {
-    announce = resolve;
-  });
-  const hold = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const original = files.write.bind(files);
-  const write = vi.spyOn(files, "write").mockImplementation(async (rel, bytes, options) => {
-    if (rel.startsWith("automations/reminder-deliveries/") && options?.expectedVersion === null) {
-      announce();
-      await hold;
-    }
-    return original(rel, bytes, options);
-  });
-  time = new Date(scheduledFor);
-  const tick = first.plans.tick();
-  await selected;
-  const nextAt = "2026-11-10T12:05:00.000Z";
-  const move = first.plans.change({ planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID(), change: "reschedule", trigger: { kind: "once", scheduledFor: nextAt } }, new AbortController().signal);
-  release();
-  const [moved] = await Promise.all([move, tick]);
-  expect(first.deliveries.readPlanOccurrence(planReminderOccurrenceId({ ...plan, scheduledFor }))).toMatchObject({ state: "cancelled" });
-  expect(notification.send).not.toHaveBeenCalled();
-  expect(moved.planId).toBe(plan.planId);
-  expect(moved.revision).not.toBe(plan.revision);
-  write.mockRestore();
-  await first.plans.close();
-  await first.deliveries.close();
-
-  time = new Date(nextAt);
-  const reopened = open(new VaultFiles(root));
-  await reopened.plans.tick();
-  await reopened.deliveries.recover();
-  expect(reopened.plans.read(plan.planId)).toMatchObject({ revision: moved.revision, nextAt: null, lastOccurrence: { state: "completed" } });
-  expect(notification.send).toHaveBeenCalledTimes(1);
-  await reopened.plans.close();
-  await reopened.deliveries.close();
 });
 
 async function terminalRule(svc: AutomationsService) {
@@ -980,7 +889,7 @@ describe("agent 动作：任务输入", () => {
     expect(existsSync(path.join(d, "act"))).toBe(false);
   });
 
-  test("以同一受控目录检查扫描预览和发生，记录占用和失效原因", async () => {
+  test("受控目录预检区分扫描候选的占用和失效原因", async () => {
     const machineId = "local-machine";
     const history = { machineId, spaceId: "space-1", spaceRevision: 1, historyId: "a".repeat(64), historyRevision: "b".repeat(64) };
     const target = { mode: "resume" as const, nativeSessionId: randomUUID(), history };
@@ -988,34 +897,21 @@ describe("agent 动作：任务输入", () => {
     const row = { ...target, provider: "codex", spaceId: "space-1", spaceRevision: 1, configurationId: "c".repeat(64), binding: null, available: true, reason: null, structuredReply: false, structuredResult: false, cancel: false };
     const call = vi.fn<HuhuApi["call"]>();
     const executor = createAgentDispatchExecutor({ vault: { vaultId: "vault" }, call }, machineId);
-    const { root, svc } = setup({ tasks: [saved], cliAvailable: false, targetEligibility: executor.targetEligibility! });
+    const { svc } = setup({ tasks: [saved], cliAvailable: false, targetEligibility: executor.targetEligibility! });
     const id = await scanRule(svc);
-    const files = new VaultFiles(root);
-    const scans = new TaskScanOccurrences(
-      files,
-      { vaultId: "vault", files },
-      svc,
-      () => undefined,
-      () => terminalSlot,
-    );
-    try {
-      call.mockResolvedValue([row]);
-      expect((await svc.preview(id)).candidates).toEqual([expect.objectContaining({ taskId: saved.id })]);
-      for (const [rows, reason, detail] of [
-        [[{ ...row, available: false, reason: "input_owned" }], "history-busy", "input_owned"],
-        [[{ ...row, available: false, reason: "history_writer_busy" }], "history-busy", "history_writer_busy"],
-        [[{ ...row, available: false, reason: "AGENT_DISABLED", configurationId: null }], "history-unavailable", "AGENT_DISABLED"],
-        [[{ ...row, history: { ...history, historyRevision: "e".repeat(64) } }], "history-unavailable", "history_selection_changed"],
-      ] as const) {
-        call.mockResolvedValue(rows);
-        const skipped = { taskId: saved.id, reason, detail };
-        expect(await svc.preview(id)).toMatchObject({ candidates: [], skipped: [skipped] });
-        expect((await scans.invoke(id)).items).toEqual([expect.objectContaining({ ...skipped, state: "skipped" })]);
-      }
-      expect(call.mock.calls.every(([name]) => name === "homecli.workspaces.targets")).toBe(true);
-    } finally {
-      await scans.close();
+    call.mockResolvedValue([row]);
+    expect((await svc.preview(id)).candidates).toEqual([expect.objectContaining({ taskId: saved.id })]);
+    for (const [rows, reason, detail] of [
+      [[{ ...row, available: false, reason: "input_owned" }], "history-busy", "input_owned"],
+      [[{ ...row, available: false, reason: "history_writer_busy" }], "history-busy", "history_writer_busy"],
+      [[{ ...row, available: false, reason: "AGENT_DISABLED", configurationId: null }], "history-unavailable", "AGENT_DISABLED"],
+      [[{ ...row, history: { ...history, historyRevision: "e".repeat(64) } }], "history-unavailable", "history_selection_changed"],
+    ] as const) {
+      call.mockResolvedValue(rows);
+      const skipped = { taskId: saved.id, reason, detail };
+      expect(await svc.preview(id)).toMatchObject({ candidates: [], skipped: [skipped] });
     }
+    expect(call.mock.calls.every(([name]) => name === "homecli.workspaces.targets")).toBe(true);
   });
 
   test("台北规则按当地时区预览窗口和入选任务，未排期与逾期可独立调整", async () => {

@@ -57,9 +57,25 @@ type Invocation = {
   forwarder?: CapabilityDefinition | undefined;
   commandContext?: CapabilityContext;
   delegatedBy?: CapabilityContext["delegatedBy"];
+  automation?: AutomationInvocation;
 };
 type ActiveContext = Invocation & { def: CapabilityDefinition; request: CapabilityRequest };
 type CapabilityContract = Omit<CapabilityDefinition, "handler">;
+
+type AutomationPhase = "preflight" | "execute" | "inspect";
+type AutomationCommandSpec = {
+  pluginId: string;
+  actionId: string;
+  vaultInstance: string;
+  capability: string;
+  revision: string;
+  phase: AutomationPhase;
+  signal: AbortSignal;
+  assertCurrent(): void;
+};
+type AutomationCommand = Readonly<AutomationCommandSpec> & { readonly def: CapabilityDefinition };
+type AutomationInvocation = { command: AutomationCommand; assertAdmissible?: () => void };
+type AutomationRetry = "first-claim" | "resume-paused" | "blocked";
 
 const intentDigest = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex");
 
@@ -78,6 +94,7 @@ export class Dispatcher {
   private readonly inflightHash = new Map<string, string>();
   private readonly contexts = new WeakMap<CapabilityContext, ActiveContext>();
   private readonly activeOperation = new Map<string, Promise<CapabilityResult<unknown>>>();
+  private readonly automationCommands = new WeakSet<AutomationCommand>();
 
   constructor(private readonly d: DispatcherDeps) {}
 
@@ -90,18 +107,21 @@ export class Dispatcher {
     const policy = isWorkbenchCaller(caller) || caller.startsWith("plugin:") ? undefined : this.d.toolAccess();
     if (policy?.state === "error") return [];
     const awaitingActivation = new Map<string, boolean>();
-    return this.d.registry.knownNames().sort((a, b) => a.localeCompare(b)).flatMap((name) => {
-      const owner = this.d.registry.knownPlugin(name)!;
-      let def: CapabilityContract | undefined;
-      if (this.d.isPluginEnabled(owner)) {
-        def = this.d.registry.get(name);
-      } else {
-        if (!awaitingActivation.has(owner)) awaitingActivation.set(owner, this.d.isAwaitingActivation?.(owner) === true);
-        if (awaitingActivation.get(owner)) def = this.d.registry.getDescriptor(name);
-      }
-      if (!def || (this.closing && def.scope !== "read") || this.authorize(caller, def, policy)) return [];
-      return [def];
-    });
+    return this.d.registry
+      .knownNames()
+      .sort((a, b) => a.localeCompare(b))
+      .flatMap((name) => {
+        const owner = this.d.registry.knownPlugin(name)!;
+        let def: CapabilityContract | undefined;
+        if (this.d.isPluginEnabled(owner)) {
+          def = this.d.registry.get(name);
+        } else {
+          if (!awaitingActivation.has(owner)) awaitingActivation.set(owner, this.d.isAwaitingActivation?.(owner) === true);
+          if (awaitingActivation.get(owner)) def = this.d.registry.getDescriptor(name);
+        }
+        if (!def || (this.closing && def.scope !== "read") || this.authorize(caller, def, policy)) return [];
+        return [def];
+      });
   }
 
   capabilityDescription(name: string) {
@@ -308,6 +328,84 @@ export class Dispatcher {
     return this.dispatch({ ...prior, forwarder: prior.def }, { ...prior.request, capability, input }, context.signal);
   }
 
+  /** The installed host binds an automation phase to its actual registered handler. */
+  bindAutomationCommand(spec: AutomationCommandSpec): AutomationCommand {
+    const def = this.d.registry.get(spec.capability);
+    if (
+      !def ||
+      def.plugin !== spec.pluginId ||
+      this.d.pluginOrigin(spec.pluginId) !== "external" ||
+      typeof def.commandInvocation !== "object" ||
+      def.commandInvocation.revision !== spec.revision ||
+      (spec.phase !== "execute" && def.scope !== "read")
+    )
+      throw errors.permissionDenied(spec.capability);
+    const command = Object.freeze({ ...spec, def });
+    this.automationCommands.add(command);
+    return command;
+  }
+
+  private automationActor(command: AutomationCommand): Pick<Invocation, "caller" | "subject"> {
+    return { caller: `plugin:${command.pluginId}`, subject: `automation:${command.actionId}` };
+  }
+
+  callAutomationAction(command: AutomationCommand, input: unknown, signal: AbortSignal, assertAdmissible?: () => void): Promise<CapabilityResult<unknown>> {
+    const authority: AutomationInvocation = { command, ...(assertAdmissible && { assertAdmissible }) };
+    const denied = this.automationAuthorization(authority, command.def);
+    if (denied) return Promise.resolve(this.fail(denied));
+    const ref = (input as { operationRef?: unknown } | undefined)?.operationRef;
+    if (command.def.scope === "write" && (typeof ref !== "string" || ref.length === 0)) return Promise.resolve(this.fail(errors.invalidInput("动作写命令需要原发生引用")));
+    const intentKey = command.def.scope === "write" ? this.automationKey(ref as string) : undefined;
+    return this.dispatch({ ...this.automationActor(command), automation: authority }, { capability: command.capability, requestId: randomUUID(), input, ...(intentKey && { intentKey }) }, AbortSignal.any([signal, command.signal]));
+  }
+
+  automationRetry(command: AutomationCommand, input: { operationRef: string }, signal: AbortSignal): AutomationRetry {
+    if (signal.aborted || command.phase !== "execute" || this.automationAuthorization({ command }, command.def)) return "blocked";
+    const parsed = command.def.input.safeParse(input);
+    if (!parsed.success) return "blocked";
+    if (command.def.scope === "read") return "first-claim";
+    const operations = this.d.operations;
+    if (!operations?.ledger.available || operations.vaultInstance !== command.vaultInstance) return "blocked";
+    const { caller, subject } = this.automationActor(command);
+    const entry = operations.ledger.lookup(this.operationOwner(caller, subject), { capability: command.capability, intentKey: this.automationKey(input.operationRef) });
+    if (!entry) return "first-claim";
+    return entry.phase === "paused" && entry.input === intentDigest([command.revision, parsed.data]) ? "resume-paused" : "blocked";
+  }
+
+  private automationKey(operationRef: string): string {
+    return intentDigest(["automation", operationRef]);
+  }
+
+  private automationAuthorization({ command, assertAdmissible }: AutomationInvocation, def: CapabilityContract): HuhuError | null {
+    if (
+      !this.automationCommands.has(command) ||
+      command.signal.aborted ||
+      command.def !== def ||
+      this.closing ||
+      this.d.readOnly ||
+      this.d.operations?.vaultInstance !== command.vaultInstance ||
+      this.d.registry.get(command.capability) !== command.def ||
+      typeof def.commandInvocation !== "object" ||
+      def.commandInvocation.revision !== command.revision ||
+      !this.d.isPluginEnabled(command.pluginId) ||
+      this.d.pluginOrigin(command.pluginId) !== "external" ||
+      !this.d.grantedPermissions(command.pluginId).includes("automations.register")
+    )
+      return errors.permissionDenied(def.name);
+    try {
+      command.assertCurrent();
+      assertAdmissible?.();
+      return null;
+    } catch (error) {
+      return error instanceof HuhuError ? error : errors.permissionDenied(def.name);
+    }
+  }
+
+  private commandAuthorization(invocation: Invocation, def: CapabilityDefinition): HuhuError | null {
+    const { caller, forwarder, automation } = invocation;
+    return (forwarder && this.currentAuthorization(caller, forwarder)) || (automation ? this.automationAuthorization(automation, def) : this.currentAuthorization(caller, def));
+  }
+
   private currentAuthorization(caller: Caller, def: CapabilityDefinition): HuhuError | null {
     if (!this.d.isPluginEnabled(def.plugin)) return errors.pluginDisabled(def.plugin);
     if (this.d.registry.get(def.name) !== def) return errors.capabilityNotFound(def.name);
@@ -328,10 +426,12 @@ export class Dispatcher {
     return this.currentAuthorization(caller, target);
   }
 
-  private commandDependencies(caller: Caller, def: CapabilityContract): HuhuError | null {
+  private commandDependencies(caller: Caller, def: CapabilityContract, automation?: AutomationInvocation): HuhuError | null {
     if (typeof def.commandInvocation !== "object") return null;
     for (const name of def.commandInvocation.dependencies) {
-      const denied = this.targetDenial(caller, def, this.d.registry.get(name), name);
+      const target = this.d.registry.get(name);
+      if (automation && def.scope === "read" && (target ?? this.d.registry.getDescriptor(name))?.scope !== "read") continue;
+      const denied = this.targetDenial(caller, def, target, name);
       if (denied) return denied;
     }
     return null;
@@ -340,8 +440,8 @@ export class Dispatcher {
   assertCommandCurrent(context: CapabilityContext): void {
     const prior = this.contexts.get(context);
     if (!prior || typeof prior.def.commandInvocation !== "object" || context.signal.aborted) throw errors.permissionDenied("扩展命令已结束");
-    const { caller, def, forwarder } = prior;
-    const denied = (forwarder && this.currentAuthorization(caller, forwarder)) || this.currentAuthorization(caller, def) || this.commandDependencies(caller, def);
+    const { caller, def, automation } = prior;
+    const denied = this.commandAuthorization(prior, def) || this.commandDependencies(caller, def, automation);
     if (denied) throw new HuhuError(denied.code, denied.message, { details: { ...denied.details, extensionStep: "not-admitted" } });
   }
 
@@ -352,10 +452,10 @@ export class Dispatcher {
     if (!prior || this.closing) return reject(errors.permissionDenied(name));
     signal = AbortSignal.any([context.signal, signal]);
     if (signal.aborted) return this.cancelled();
-    const { caller, def, forwarder } = prior;
+    const { caller, def, automation, ...parent } = prior;
     if (typeof def.commandInvocation !== "object" || !def.commandInvocation.dependencies.includes(name)) return reject(errors.permissionDenied(name));
     const target = this.d.registry.get(name);
-    const denied = (forwarder && this.currentAuthorization(caller, forwarder)) || this.currentAuthorization(caller, def) || this.targetDenial(caller, def, target, name);
+    const denied = (automation && automation.command.vaultInstance !== vaultInstance ? errors.permissionDenied(name) : this.commandAuthorization(prior, def)) || this.targetDenial(caller, def, target, name);
     if (denied || !target) return reject(denied ?? errors.permissionDenied(name));
     const parsed = target.input.safeParse(input);
     if (!parsed.success) return this.fail(errors.invalidInput("子调用输入不符合要求", parsed.error.issues));
@@ -364,7 +464,7 @@ export class Dispatcher {
     // A desktop command has the user's authorization to run, but its child has only
     // the external grant. This also prevents workbench-only input variants.
     const actor = isWorkbenchCaller(caller) ? (`plugin:${def.plugin}` as const) : caller;
-    const delegated: Invocation = { ...prior, caller: actor, commandContext: context, delegatedBy: { pluginId: def.plugin, command: def.name, caller, subject: prior.subject, vaultInstance } };
+    const delegated: Invocation = { ...parent, caller: actor, commandContext: context, delegatedBy: { pluginId: def.plugin, command: def.name, caller, subject: prior.subject, vaultInstance } };
     if (target.scope === "read" && step === undefined) return this.execute(target, delegated, req, parsed.data, signal, parentOperationId);
     const slot = CapabilityIntentKeySchema.safeParse(step);
     if (!parentOperationId || !slot.success) return this.fail(errors.invalidInput("持久步骤需要写入命令的父意图和稳定的步骤标识"));
@@ -382,7 +482,7 @@ export class Dispatcher {
   }
 
   private async run(invocation: Invocation, req: CapabilityRequest, signal: AbortSignal): Promise<CapabilityResult<unknown>> {
-    const { caller, subject, forwarder } = invocation;
+    const { caller, subject, forwarder, automation } = invocation;
     const plugin = this.d.registry.knownPlugin(req.capability);
     if (!plugin) return this.fail(errors.capabilityNotFound(req.capability));
     const alreadyActive = this.d.isPluginEnabled(plugin);
@@ -391,7 +491,8 @@ export class Dispatcher {
     const contract = declaration || this.d.registry.get(req.capability);
     if (!contract) return this.handlerMissing(req.capability, plugin);
 
-    const denied = (forwarder && this.currentAuthorization(caller, forwarder)) || this.authorize(caller, contract) || this.commandDependencies(caller, contract);
+    const denied =
+      (forwarder && this.currentAuthorization(caller, forwarder)) || (automation ? this.automationAuthorization(automation, contract) : this.authorize(caller, contract)) || this.commandDependencies(caller, contract, automation);
     if (denied) return this.fail(denied);
 
     if (this.closing && contract.scope !== "read") return this.fail(errors.engineClosing());
@@ -552,9 +653,9 @@ export class Dispatcher {
       ...(this.d.knowledgeAccess && { currentKnowledge: () => this.d.knowledgeAccess!.guard(invocation) }),
       assertCapabilityCurrent: () => {
         ac.signal.throwIfAborted();
-        const { commandContext, forwarder } = invocation;
+        const { commandContext, automation } = invocation;
         if (commandContext) this.assertCommandCurrent(commandContext);
-        const denied = (!commandContext && forwarder && this.currentAuthorization(caller, forwarder)) || this.currentAuthorization(caller, def) || this.commandDependencies(caller, def);
+        const denied = this.commandAuthorization(commandContext ? { caller, subject } : invocation, def) || this.commandDependencies(caller, def, automation);
         if (denied) throw denied;
         this.d.knowledgeAccess?.guard(invocation).assert(binding);
       },

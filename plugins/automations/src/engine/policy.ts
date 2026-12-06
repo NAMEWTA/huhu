@@ -21,30 +21,19 @@ import {
   type PlanFieldPolicy,
   type PlanFieldView,
   type PlanMutationError,
-  type PlanObjectSelector,
   type PlanOperation,
   type PlanParams,
-  type PlanPrincipal,
+  type AutomationPolicyPrincipal,
+  type VerifyAutomationObject,
   type PlanSchedule,
   type PluginReasonCode,
 } from "@huhu/contracts";
 import { configurationFields, declaredFields, fieldError, fieldValueProblem, getField, isDeclaredActionField, isFieldPath, isReset, parameterLeaves, scheduleProblem, setField, triggerPaths, viewField } from "./policy-fields.js";
 
 type FieldValue = PlanParams[string];
-type Permission = PlanOperation | "read" | "preview" | "history" | "createUser";
-
-/** The host supplies these grants for the authenticated subject and current plan. */
-export interface PolicyPrincipal {
-  readonly identity: Readonly<PlanPrincipal>;
-  readonly vaultId: string;
-  readonly vaultReadOnly: boolean;
-  readonly permissions: readonly Permission[];
-  readonly visibleFields?: ReadonlySet<string>;
-  readonly writableFields?: ReadonlySet<string>;
-  readonly actingPlugin?: string;
-  readonly trustedBuiltinRun?: true;
-}
-export type VerifyPlanObject = (selector: PlanObjectSelector, reference: AutomationObjectRef, principal: PolicyPrincipal) => "allowed" | "invalid" | "not-owned" | "forbidden" | Promise<"allowed" | "invalid" | "not-owned" | "forbidden">;
+type Permission = AutomationPolicyPrincipal["permissions"][number];
+export type PolicyPrincipal = AutomationPolicyPrincipal;
+export type VerifyPlanObject = VerifyAutomationObject;
 
 export interface PlanPolicyInput {
   readonly plan: Plan;
@@ -234,7 +223,7 @@ function planValues(input: PlanPolicyInput, fields: ReadonlyMap<string, unknown>
 
 /** Resolves the current execution configuration. A retained invalid override blocks execution. */
 export function resolvePlanConfiguration(plan: Plan, action: ActionDefinition): PlanDefaults | null {
-  const fields = declaredFields(action);
+  const fields = fieldsForDefinition(action, plan.managementKind === "builtin" ? plan.definitionSnapshot : null);
   if (plan.managementKind === "user") {
     const values = configurationFields(plan, fields);
     if (
@@ -267,12 +256,21 @@ export function resolvePlanConfiguration(plan: Plan, action: ActionDefinition): 
   return { trigger: PlanScheduleSchema.parse(trigger), params };
 }
 
+function fieldsForDefinition(action: ActionDefinition, definition: BuiltinPlanDefinition | null): Map<string, PlanField> {
+  const fields = declaredFields(action);
+  for (const [path, choices] of Object.entries(definition?.overrideChoices ?? {})) {
+    const field = fields.get(path);
+    if (field) fields.set(path, { ...field, kind: "enum", choices });
+  }
+  return fields;
+}
+
 export function computePolicy(plan: Plan, action: ActionDefinition | null, definition: BuiltinPlanDefinition | null, principal: PolicyPrincipal, availability: PlanAvailability): PlanFieldPolicy {
   const policy: PlanFieldPolicy = { editableFields: [], fixedFields: [], fieldValues: {}, allowedOperations: [] };
   const input = { plan, action, definition, principal, availability };
   if (!canRead(input)) return policy;
   const currentAction = action?.actionId === plan.actionId ? action : null;
-  const fields = currentAction ? declaredFields(currentAction) : new Map<string, PlanField>();
+  const fields = currentAction ? fieldsForDefinition(currentAction, activeDefinition(input)) : new Map<string, PlanField>();
   const fixedDefinitions = plan.managementKind === "builtin" ? (activeDefinition(input) ?? plan.definitionSnapshot).fixed : {};
   const fieldsByPath = new Map(plan.actionSnapshot.fields.map((field) => [field.path, field]));
   for (const [path, field] of fields) {
@@ -420,7 +418,7 @@ async function prepareUpdate(input: PlanPolicyInput, patch: PlanParams, operatio
   const action = input.action;
   if (!action || action.actionId !== input.plan.actionId) return reject({ kind: "unavailable" });
   if (!mayUseOperation(input, operation)) return reject({ kind: "forbidden" });
-  const fields = declaredFields(action);
+  const fields = fieldsForDefinition(action, activeDefinition(input));
   const paths = Object.keys(patch);
   if (!paths.length) return reject({ kind: "invalid" });
 
@@ -568,7 +566,12 @@ export function builtinRegistrationProblems(definition: BuiltinPlanDefinition, a
     problems.push(fieldError("definitionId", "not-owned"));
   }
   if (definition.actionId !== action.actionId) problems.push(fieldError("actionId", "invalid"));
-  const fields = declaredFields(action);
+  const base = declaredFields(action);
+  for (const [path, choices] of Object.entries(definition.overrideChoices ?? {})) {
+    const field = base.get(path);
+    if (!field || field.kind === "object" || choices.some(({ value }) => isReset(value) || fieldValueProblem(field, value))) problems.push(fieldError(path, "invalid"));
+  }
+  const fields = fieldsForDefinition(action, definition);
   const values = presetFields(definition, fields);
   for (const path of Object.keys(values)) {
     const field = fields.get(path);

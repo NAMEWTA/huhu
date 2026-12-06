@@ -236,6 +236,7 @@ export class TaskDispatch {
   private receiptCheckImmediate: NodeJS.Immediate | undefined;
   private recoveryTimer: NodeJS.Timeout | undefined;
   private recoveryDelay: number | undefined;
+  private automationRecovery?: { hasPending(): boolean; resume(): Promise<void> };
   private resourceCounts = noBacklog();
 
   constructor(
@@ -426,7 +427,7 @@ export class TaskDispatch {
     if (records.some((record) => record.receipt.dispatchId !== parentDispatchId && holdsRun(record, outcomes))) rejectDispatch("task_occupied", "该任务已有待派或活动运行");
   }
 
-  private saveContinuation(task: TaskDto, parent: DispatchRecord, source: ContinuationSource, dispatchId: string, body: string) {
+  private saveContinuation(task: TaskDto, parent: DispatchRecord, source: ContinuationSource, dispatchId: string, body: string, beforeCommit?: () => void) {
     const acceptedAt = this.now();
     const launch = parent.snapshot.execution;
     const spaceId = launch.spaceId;
@@ -463,16 +464,19 @@ export class TaskDispatch {
       parentRunId: parent.receipt.runId,
     };
     const spaceRevision = parent.agentTarget?.spaceRevision;
-    return this.store.create({
-      receipt,
-      requestHash: fingerprint({ input: intent, source }),
-      snapshot,
-      snapshotHash: fingerprint(snapshot),
-      agentTarget: { mode: "existing", spaceId, ...(spaceRevision !== undefined && { spaceRevision }), binding },
-      claim: null,
-      startedAt: null,
-      finishedAt: null,
-    });
+    return this.store.create(
+      {
+        receipt,
+        requestHash: fingerprint({ input: intent, source }),
+        snapshot,
+        snapshotHash: fingerprint(snapshot),
+        agentTarget: { mode: "existing", spaceId, ...(spaceRevision !== undefined && { spaceRevision }), binding },
+        claim: null,
+        startedAt: null,
+        finishedAt: null,
+      },
+      beforeCommit,
+    );
   }
 
   async acceptStop(input: StopLookup, signal: AbortSignal, toolOwner?: string, authorize?: () => void): Promise<StopReceipt> {
@@ -672,8 +676,8 @@ export class TaskDispatch {
     return { taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash, status: task.status, observedAt: this.now().toISOString(), execution };
   }
 
-  acceptRule(input: DispatchInput, source: RuleSource, beforeCommit?: () => void): Promise<DispatchReceipt> {
-    return this.accept(DispatchInput.parse(input), RuleSource.parse(source), this.abort.signal, beforeCommit);
+  acceptRule(input: DispatchInput, source: RuleSource, beforeCommit?: () => void, signal = this.abort.signal): Promise<DispatchReceipt> {
+    return this.accept(DispatchInput.parse(input), RuleSource.parse(source), signal, beforeCommit);
   }
 
   readAcceptedRule(input: DispatchInput, source: RuleSource): DispatchReceipt | null {
@@ -682,30 +686,43 @@ export class TaskDispatch {
     return record.receipt;
   }
 
-  async acceptFollowUp(raw: FollowUpInput): Promise<DispatchReceipt> {
+  readAcceptedAutomationSource(input: DispatchLookup, source: RuleSource): DispatchReceipt | null {
+    const record = this.store.read(eventIdOf(input.dispatchId))?.record;
+    if (!record) return null;
+    if (!this.store.owns(record) || record.receipt.taskId !== input.taskId || fingerprint(record.snapshot.source) !== fingerprint(RuleSource.parse(source))) throw errors.idempotencyMismatch();
+    return record.receipt;
+  }
+
+  readAcceptedFollowUp(raw: FollowUpInput): DispatchReceipt | null {
     const input = FollowUpDispatch.parse(raw);
     const { taskId, followUpId, scheduledFor } = input;
     const dispatchId = `follow-up-${fingerprint([taskId, followUpId])}`;
-    const previous = () => {
-      const prior = this.store.read(eventIdOf(dispatchId))?.record;
-      if (!prior) return undefined;
-      const { source } = prior.snapshot;
-      if (!this.store.owns(prior) || source.kind !== "follow-up" || source.scheduledFor !== scheduledFor || prior.snapshot.inputRevision !== input.inputRevision || prior.snapshot.inputHash !== input.inputHash)
-        throw errors.idempotencyMismatch();
-      return prior.receipt;
-    };
-    const prior = previous();
+    const prior = this.store.read(eventIdOf(dispatchId))?.record;
+    if (!prior) return null;
+    const { source } = prior.snapshot;
+    if (!this.store.owns(prior) || source.kind !== "follow-up" || source.scheduledFor !== scheduledFor || prior.snapshot.inputRevision !== input.inputRevision || prior.snapshot.inputHash !== input.inputHash)
+      throw errors.idempotencyMismatch();
+    return prior.receipt;
+  }
+
+  async acceptFollowUp(raw: FollowUpInput, beforeCommit?: () => void, callerSignal = this.abort.signal): Promise<DispatchReceipt> {
+    const signal = AbortSignal.any([this.abort.signal, callerSignal]);
+    signal.throwIfAborted();
+    const input = FollowUpDispatch.parse(raw);
+    const { taskId, followUpId, scheduledFor } = input;
+    const dispatchId = `follow-up-${fingerprint([taskId, followUpId])}`;
+    const prior = this.readAcceptedFollowUp(input);
     if (prior) return prior;
     if (Date.parse(scheduledFor) > this.now().getTime()) rejectDispatch("not_due", "尚未到达跟进时间");
     const task = this.tasks.read(taskId);
     const source = { kind: "follow-up", followUpId, scheduledFor } as const;
     const [summary] = this.summaries([{ taskId, inputRevision: task.inputRevision, inputHash: task.inputHash }]);
     if (summary?.state !== "dispatched") {
-      return this.accept({ taskId, dispatchId, expectedVersion: task.version, inputHash: input.inputHash, inputRevision: input.inputRevision }, source);
+      return this.accept({ taskId, dispatchId, expectedVersion: task.version, inputHash: input.inputHash, inputRevision: input.inputRevision }, source, signal, beforeCommit);
     }
     return this.tasks.withTaskWrite(taskId, async () => {
-      this.abort.signal.throwIfAborted();
-      const replay = previous();
+      signal.throwIfAborted();
+      const replay = this.readAcceptedFollowUp(input);
       if (replay) return replay;
       this.store.assertNewDispatchSafe();
       const current = this.tasks.read(taskId);
@@ -716,7 +733,7 @@ export class TaskDispatch {
       const parent = records.filter(({ boundExecution, snapshot }) => boundExecution && sameInput(current, snapshot) && this.matchesExecution(boundExecution)).sort((a, b) => b.receipt.acceptedAt.localeCompare(a.receipt.acceptedAt))[0];
       if (!parent?.boundExecution) rejectDispatch("target_unavailable", "无法确认原任务的会话");
       this.assertContinuationSlot(current, records, parent.receipt.dispatchId);
-      return (await this.saveContinuation(current, parent, { ...source, parent: parent.boundExecution }, dispatchId, selectedInput(current, current.body, []))).receipt;
+      return (await this.saveContinuation(current, parent, { ...source, parent: parent.boundExecution }, dispatchId, selectedInput(current, current.body, []), beforeCommit)).receipt;
     });
   }
 
@@ -1091,13 +1108,14 @@ export class TaskDispatch {
     this.scheduleReceiptCheck();
   }
 
-  startRecovery(delay: number): void {
+  startRecovery(delay: number, automationRecovery?: { hasPending(): boolean; resume(): Promise<void> }): void {
     this.recoveryDelay = delay;
+    if (automationRecovery) this.automationRecovery = automationRecovery;
     this.wakeAfterReceipt();
   }
 
   private scheduleRecovery(): void {
-    if (this.recoveryDelay === undefined || this.recoveryTimer || this.abort.signal.aborted || !(this.store.hasActive() || this.receipts.hasPending() || this.replies.hasPending())) return;
+    if (this.recoveryDelay === undefined || this.recoveryTimer || this.abort.signal.aborted || !(this.store.hasActive() || this.receipts.hasPending() || this.replies.hasPending() || this.automationRecovery?.hasPending())) return;
     this.recoveryTimer = setTimeout(() => {
       this.recoveryTimer = undefined;
       void this.check();
@@ -1106,7 +1124,7 @@ export class TaskDispatch {
   }
 
   private scheduleReceiptCheck(): void {
-    if (!this.receiptCheckQueued || this.receiptCheckImmediate || this.checking || this.abort.signal.aborted) return;
+    if (this.recoveryDelay === undefined || !this.receiptCheckQueued || this.receiptCheckImmediate || this.checking || this.abort.signal.aborted) return;
     // The receipt ACK can return before replay reads the inbox synchronously.
     this.receiptCheckImmediate = setImmediate(() => {
       this.receiptCheckImmediate = undefined;
@@ -1123,6 +1141,7 @@ export class TaskDispatch {
     this.receiptCheckQueued = false;
     try {
       const onError = (error: unknown) => this.onError?.(error);
+      await this.automationRecovery?.resume().catch(onError);
       const snapshot: ReceiptSnapshot = new Map();
       for (const dispatchId of this.receipts.changedDispatches(onError)) {
         try {
@@ -1540,7 +1559,7 @@ export class TaskDispatch {
 
   private scheduleAllows(record: OwnedRecord): boolean {
     const { source } = record.snapshot;
-    if (record.retryOf || (source.kind !== "follow-up" && (source.kind !== "automation" || !source.occurrenceId.startsWith("occ-")))) return true;
+    if (record.retryOf || (source.kind !== "follow-up" && source.kind !== "automation")) return true;
     return this.scheduleAdmission?.(source, record.receipt.taskId) ?? false;
   }
 
