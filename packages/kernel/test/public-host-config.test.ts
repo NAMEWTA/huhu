@@ -83,6 +83,19 @@ test("保存私有原子配置并与实际临时端口区分，重开仍按原�
   expect(await (await get(url(second.port))).text()).toBe("public workbench");
 });
 
+test("前台参数仅覆盖指定字段，重启保留原监听和 HTTPS 反代设置", async () => {
+  const { service, close, open } = await fixture();
+  const first = running(await service.configure({ ...configured, bind: "0.0.0.0", publicOrigin: "https://first.example" }));
+  await close();
+  const next = await open();
+  const second = running(await next.service.start("required", { publicOrigin: "https://second.example" }));
+  expect(second.requested).toEqual({ ...first.requested, publicOrigin: "https://second.example" });
+  const third = running(await next.service.start("required", { enabled: true, bind: "127.0.0.1", port: 0 }));
+  expect(third.requested).toEqual({ ...configured, publicOrigin: "https://second.example" });
+  await expect(next.service.start("required", { port: 22 })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(next.service.status()).toEqual(third);
+});
+
 test("真实端口冲突不改分配目标，关闭公开代次保留其他监听器", async () => {
   const { service, settings } = await fixture();
   const other = createServer((_req, res) => res.end("private listener"));

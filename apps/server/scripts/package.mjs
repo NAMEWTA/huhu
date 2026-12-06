@@ -27,7 +27,7 @@ try {
   run("bash", ["native/agent-pty/build.sh"]);
   run(process.execPath, ["scripts/fetch-knowledge-vector.mjs", "linux-x64"]);
   // pnpm deploy produces a portable production dependency tree with no workspace links.
-  run("pnpm", ["--filter", "@huhu/server", "deploy", "--prod", "--offline", target]);
+  run("pnpm", ["--filter", "@huhu/server", "deploy", "--prod", target]);
   await build({
     absWorkingDir: root,
     entryPoints: { cli: "apps/cli/src/bin.ts", engine: "apps/engine/src/main.ts" },

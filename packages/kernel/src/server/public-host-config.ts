@@ -10,6 +10,7 @@ import { WebListener, type ExplicitWebListenerConfig } from "./web-listener.js";
 
 const Settings = z.strictObject({ format: z.literal(1), vaultId: z.string().min(1), rootBinding: z.string().min(1), config: PublicHostConfigSchema });
 const SETTINGS_FILE = "public-host.json";
+const StartupOverrides = PublicHostConfigSchema.partial();
 
 type InactiveHost = Exclude<PublicHostState, { state: "running" }>;
 type HostFailure = Extract<InactiveHost, { state: "error" }>["reason"];
@@ -96,9 +97,10 @@ export class PublicHostConfigService {
     return { requested, ...this.inactive };
   }
 
-  async start(mode: PublicHostStartMode, override?: PublicHostConfig): Promise<PublicHostStatus> {
+  async start(mode: PublicHostStartMode, overrides?: Partial<PublicHostConfig>): Promise<PublicHostStatus> {
     if (this.closing) throw errors.engineClosing();
-    const config = override === undefined ? undefined : configuredHost(override);
+    const parsed = StartupOverrides.safeParse(overrides ?? {});
+    if (!parsed.success) throw errors.invalidInput("公开 Host 启动配置无效", parsed.error.issues);
     return this.enqueue(async () => {
       if (this.vault.readOnly) {
         try {
@@ -109,8 +111,7 @@ export class PublicHostConfigService {
         await this.transition(hostError("read-only"));
       } else {
         try {
-          if (config) this.save(config);
-          this.requested = config ?? this.read();
+          this.requested = this.startupConfig(overrides);
         } catch (error) {
           this.requested = null;
           await this.transition(hostError(error instanceof SettingsProblem ? error.reason : "settings-unavailable"));
@@ -120,6 +121,21 @@ export class PublicHostConfigService {
       }
       return this.startResult(mode);
     });
+  }
+
+  private startupConfig(overrides: Partial<PublicHostConfig> | undefined): PublicHostConfig | null {
+    if (!overrides) return this.read();
+    let saved: PublicHostConfig | null = null;
+    try {
+      saved = this.read();
+    } catch (error) {
+      // A new physical root needs its own explicit listener. Never inherit the other root's origin.
+      if (!(error instanceof SettingsProblem && error.reason === "vault-mismatch" && overrides.bind !== undefined && overrides.port !== undefined)) throw error;
+    }
+    const config = PublicHostConfigSchema.parse({ enabled: true, bind: "127.0.0.1", port: 0, ...saved, ...overrides });
+    const normalized = normalizeConfig(config);
+    this.save(normalized);
+    return normalized;
   }
 
   async configure(input: PublicHostConfig): Promise<PublicHostStatus> {
