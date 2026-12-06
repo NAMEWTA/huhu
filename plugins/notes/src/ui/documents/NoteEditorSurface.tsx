@@ -74,8 +74,7 @@ function assertReferencePath(path: string): void {
 export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
   const engine = useEngine();
   const locale = useKnowledgeLocale();
-  const host = (globalThis as { huhuHost?: { externalLinkPreview?(url: string): Promise<unknown> } }).huhuHost;
-  const requestLinkPreview = host?.externalLinkPreview;
+  const requestLinkPreview = host()?.externalLinkPreview;
   const config = requestLinkPreview && props.linkPreviewsEnabled ? { linkPreviewsEnabled: true, requestLinkPreview } : undefined;
   const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
   useCommentsReadOnlySync(vault.data?.readOnly !== false);
