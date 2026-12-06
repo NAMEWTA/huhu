@@ -47,6 +47,7 @@ test("Web OAuth 使用精确 HTTPS 回调、PKCE、单次 state 及发起会话"
     subject: "same-key",
     sessionId: label,
     generation: "generation",
+    origin: label === "http" ? "http://127.0.0.1" : origin,
     createdAt: Date.now(),
     expiresAt: Date.now() + 60_000,
     signal,

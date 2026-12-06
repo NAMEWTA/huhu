@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { request as httpRequest, type IncomingMessage, type RequestOptions, type ServerResponse } from "node:http";
+import { type IncomingMessage, type RequestOptions, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { WEB_MODULE_ROUTES, WebBootstrapSchema } from "@huhu/contracts";
@@ -29,6 +29,7 @@ import { createPublicHostHttpHandler, createPublicMcpHttpHandler, type PublicHos
 import type { PublicIngressMatch } from "../src/server/public-ingress.js";
 import { TaskMcpCredentials } from "../src/server/task-mcp.js";
 import { TokenTable } from "../src/server/tokens.js";
+import { httpResponse } from "./fixtures/http-response.js";
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "./fixtures/mcp-http.js";
 
 const proxy = "https://workbench.example";
@@ -37,22 +38,6 @@ const sessionPath = "/api/v1/session";
 const bootstrapPath = "/api/v1/bootstrap";
 const json = /^application\/json\b/;
 const plain = /^text\/plain\b/;
-
-function httpResponse(url: string, options: RequestOptions): Promise<{ status: number | undefined; headers: IncomingMessage["headers"]; body: string }> {
-  return new Promise((resolve, reject) => {
-    const request = httpRequest(url, { ...options, agent: false, signal: AbortSignal.timeout(3_000) }, (response) => {
-      let body = "";
-      response.setEncoding("utf8");
-      response.on("data", (chunk: string) => {
-        body += chunk;
-      });
-      response.once("end", () => resolve({ status: response.statusCode, headers: response.headers, body }));
-      response.once("error", reject);
-    });
-    request.once("error", reject);
-    request.end();
-  });
-}
 
 async function httpStatus(url: string, options: RequestOptions) {
   return (await httpResponse(url, options)).status;

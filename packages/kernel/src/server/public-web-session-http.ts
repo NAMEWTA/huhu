@@ -45,7 +45,7 @@ export function createPublicWebSessionHttp(options: PublicWebSessionHttpOptions)
   };
   const authenticate = (header: string | undefined, ingress: PublicIngressMatch) => {
     const principal = currentGeneration(ingress)?.authenticate(tokenFrom(header, ingress.origin));
-    return principal?.vaultInstance === vaultInstance ? principal : null;
+    return principal?.vaultInstance === vaultInstance && principal.origin === ingress.origin ? principal : null;
   };
 
   return {
@@ -68,6 +68,7 @@ export function createPublicWebSessionHttp(options: PublicWebSessionHttpOptions)
       const { origin } = ingress;
       if (req.method === "POST") {
         const login = generation.login({
+          origin,
           webKey: bearerFrom(req.headers.authorization),
           previousToken: tokenFrom(req.headers.cookie, origin),
           remoteAddress: req.socket.remoteAddress,
@@ -93,7 +94,7 @@ export function createPublicWebSessionHttp(options: PublicWebSessionHttpOptions)
 
       if (req.method === "DELETE") {
         res.setHeader("set-cookie", serializeCookie(cookieName(origin), "", { ...cookieOptions(origin), maxAge: 0, expires: new Date(0) }));
-        if (!generation.logout(tokenFrom(req.headers.cookie, origin))) return json(res, 401, { error: "会话不可用" });
+        if (!authenticate(req.headers.cookie, ingress) || !generation.logout(tokenFrom(req.headers.cookie, origin))) return json(res, 401, { error: "会话不可用" });
         return res.writeHead(204).end();
       }
 

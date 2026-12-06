@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { EVENT_PAYLOADS, AccessKeyCreateResultSchema, WorkbenchAccessKeySchema, CapabilityResultSchema, WebBootstrapSchema } from "@huhu/contracts";
 import { CapabilityRegistry, Dispatcher, EventBus, GatewayAudit, GatewayTokens, IdempotencyStore, KnowledgeAccessGate, McpRegistries, McpSessionResources, TokenTable } from "@huhu/kernel";
+import { MAIL_WEB_OAUTH_SERVICE, type MailWebOAuthCallback } from "@huhu/plugin-mail/engine";
 import { directoryInstance, Vault } from "@huhu/vault";
 import { assert, expect, test } from "vitest";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
+import { httpResponse } from "../../../packages/kernel/test/fixtures/http-response.js";
 import { createEnginePublicHost } from "../src/public-host.js";
 
 test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一端口，重配时结束该代会话", async () => {
@@ -43,6 +45,14 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     grantedPermissions: () => [],
     pluginOrigin: () => "builtin",
   });
+  const proxy = new URL("https://workbench.example.test");
+  let mailEnabled = true;
+  const callbackOrigins: string[] = [];
+  const callback: MailWebOAuthCallback = (_req, res, origin) => {
+    callbackOrigins.push(origin);
+    res.writeHead(204).end();
+  };
+  const services = new Map<string, unknown>([[MAIL_WEB_OAUTH_SERVICE, callback]]);
   const owner = createEnginePublicHost({
     vault,
     vaultInstance,
@@ -61,11 +71,11 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     resources: new McpSessionResources({ vaultInstance }),
     enginePhase: () => "ready",
     mcpHttp: { enabled: () => true },
-    pluginEnabled: () => true,
-    getService: () => undefined,
+    pluginEnabled: (id) => id !== "mail" || mailEnabled,
+    getService: <T>(name: string) => services.get(name) as T | undefined,
   });
   try {
-    const config = { enabled: true, bind: "127.0.0.1", port: 0 };
+    const config = { enabled: true, bind: "127.0.0.1", port: 0, publicOrigin: proxy.origin };
     const current = await owner.host.configure(config);
     assert(current.state === "running");
     const base = `http://127.0.0.1:${current.port}`;
@@ -84,6 +94,7 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     updates.length = 0;
     const principal = owner.principal(`web:${bootstrap.sessionId}`, web.id);
     assert(principal);
+    expect(owner.callbackOrigin(principal)).toBeUndefined();
     expect(owner.principal(principal.caller, tool.id)).toBeNull();
     async function call(capability: string, input: unknown, headers: Record<string, string>) {
       const response = await fetch(base + "/api/v1/call", {
@@ -103,6 +114,24 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     expect(WorkbenchAccessKeySchema.array().parse(listing.data)).toEqual(expect.arrayContaining([expect.objectContaining({ id: created.id, purpose: "web", sessions: 0 }), expect.objectContaining({ id: web.id, sessions: 1 })]));
     expect(await call("host.status", {}, { cookie })).toMatchObject({ ok: true, data: { listener: { state: "running" }, engineMode: "resident", mcpEnabled: true, localMcpUrl: null } });
     expect(JSON.stringify(listing)).not.toContain(created.token);
+    const proxyHeaders = { host: proxy.host, origin: proxy.origin };
+    const proxyLogin = await httpResponse(base + "/api/v1/session", { method: "POST", headers: { ...proxyHeaders, authorization: "Bearer " + created.token } });
+    expect(proxyLogin.status).toBe(204);
+    const proxyCookie = proxyLogin.headers["set-cookie"]?.[0]?.split(";", 1)[0];
+    assert(proxyCookie);
+    const proxyBootstrap = await httpResponse(base + "/api/v1/bootstrap", { headers: { ...proxyHeaders, cookie: proxyCookie } });
+    const proxySession = WebBootstrapSchema.parse(JSON.parse(proxyBootstrap.body));
+    const proxyPrincipal = owner.principal(`web:${proxySession.sessionId}`, created.id);
+    assert(proxyPrincipal);
+    expect(owner.callbackOrigin(proxyPrincipal)).toBe(proxy.origin);
+    const callbackUrl = base + "/mail/oauth/callback";
+    const refused = await fetch(callbackUrl);
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("cache-control")).toBe("no-store");
+    expect((await httpResponse(callbackUrl, { headers: { host: proxy.host } })).status).toBe(204);
+    mailEnabled = false;
+    expect((await httpResponse(callbackUrl, { headers: { host: proxy.host } })).status).toBe(404);
+    expect(callbackOrigins).toEqual([proxy.origin]);
     const bearer = { authorization: "Bearer " + tool.token };
     for (const [name, input] of [
       ["access.keys.list", {}],
@@ -117,6 +146,7 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     expect(JSON.stringify(await tools.json())).not.toContain("access_keys_create");
     await owner.host.configure({ ...config, enabled: false });
     expect(principal.signal.aborted).toBe(true);
+    expect(owner.callbackOrigin(proxyPrincipal)).toBeUndefined();
     expect(updates).toContain(web.id);
     expect(owner.principal(principal.caller, web.id)).toBeNull();
     const next = await owner.host.configure(config);

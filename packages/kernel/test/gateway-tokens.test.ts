@@ -87,8 +87,9 @@ test("两种 Key 只持久化哈希和元数据，真实 Vault 重开后按用�
   sessions.add(sessionStore);
   const listener = sessionStore.openGeneration("listener");
   const remoteAddress = "192.0.2.1";
-  expect(listener.login({ webKey: tool.token, remoteAddress })).toEqual({ ok: false, status: 401, reason: "invalid-key" });
-  const login = listener.login({ webKey: web.token, remoteAddress });
+  const origin = "http://127.0.0.1:4180";
+  expect(listener.login({ origin, webKey: tool.token, remoteAddress })).toEqual({ ok: false, status: 401, reason: "invalid-key" });
+  const login = listener.login({ origin, webKey: web.token, remoteAddress });
   if (!login.ok) throw new Error("Expected a Web Key to open a session");
   expect(listener.authenticate(login.token)).toBe(login.principal);
   expect(stablePrincipal(login.principal.caller, login.principal.subject)).toEqual(["web", web.id]);

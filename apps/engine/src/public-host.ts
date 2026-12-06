@@ -23,8 +23,9 @@ import {
   type PublicTerminalAccess,
   type TokenTable,
   type WebSessionGeneration,
+  type WebSessionPrincipal,
 } from "@huhu/kernel";
-import { MAIL_WEB_ATTACHMENTS_SERVICE, type MailWebAttachmentUpload } from "@huhu/plugin-mail/engine";
+import { MAIL_WEB_ATTACHMENTS_SERVICE, MAIL_WEB_OAUTH_SERVICE, type MailWebAttachmentUpload, type MailWebOAuthCallback } from "@huhu/plugin-mail/engine";
 import { SSH_PUBLIC_TERMINAL_ACCESS } from "@huhu/plugin-ssh/engine";
 import type { EngineMode, Vault } from "@huhu/vault";
 
@@ -105,6 +106,21 @@ export function createEnginePublicHost(options: Options) {
       mailAttachment: capabilities,
       transfer: createTransferHttpHandler({ handles, webSessions, stagingRoot: vault.runtimeDir }),
       preview: previews.handle,
+      mailOAuth(req, res, ingress) {
+        res.setHeader("cache-control", "no-store");
+        res.setHeader("referrer-policy", "no-referrer");
+        res.setHeader("x-content-type-options", "nosniff");
+        if (ingress.via !== "proxy" || !ingress.origin.startsWith("https:")) {
+          res.writeHead(403).end("邮箱授权需要已配置的 HTTPS 地址");
+          return;
+        }
+        const callback = options.pluginEnabled("mail") && options.getService<MailWebOAuthCallback>(MAIL_WEB_OAUTH_SERVICE);
+        if (!callback) {
+          res.writeHead(404).end("邮箱授权不可用");
+          return;
+        }
+        callback(req, res, ingress.origin);
+      },
     },
   });
   const host = new PublicHostConfigService(vault, {
@@ -162,6 +178,11 @@ export function createEnginePublicHost(options: Options) {
     host,
     keys: accessKeys,
     principal,
+    callbackOrigin(session: WebSessionPrincipal): string | undefined {
+      const current = principal(session.caller, session.subject);
+      const status = host.status();
+      return current && status.state === "running" && current.origin.startsWith("https:") && current.origin === status.publicOrigin ? current.origin : undefined;
+    },
     handles,
     previews,
     async close() {

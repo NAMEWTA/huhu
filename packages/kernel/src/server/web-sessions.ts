@@ -38,12 +38,15 @@ export interface WebSessionPrincipal {
   readonly vaultId: string;
   readonly vaultInstance: string;
   readonly generation: string;
+  readonly origin: string;
   readonly createdAt: number;
   readonly expiresAt: number;
   readonly signal: AbortSignal;
 }
 
 export interface WebSessionLogin {
+  /** The canonical origin admitted by this public listener. */
+  readonly origin: string;
   /** The socket address supplied by the listener. */
   readonly remoteAddress: string | undefined;
   readonly webKey?: string | undefined;
@@ -166,7 +169,8 @@ export class WebSessions {
     if (this.sessions.size >= this.policy.maxSessions) return { ok: false, status: 429, reason: "session-capacity" };
 
     const { id: keyId, signal: keyLifetime } = key;
-    const replaced = this.find(generation, request.previousToken, createdAt);
+    const previous = this.find(generation, request.previousToken, createdAt);
+    const replaced = previous?.principal.origin === request.origin ? previous : undefined;
     const siblings = this.byKey.get(keyId) ?? new Set<Session>();
     const oldest = siblings.size >= this.policy.maxSessionsPerKey && (!replaced || !siblings.has(replaced)) ? siblings.values().next().value : undefined;
 
@@ -181,6 +185,7 @@ export class WebSessions {
       vaultId: this.options.vaultId,
       vaultInstance: this.options.vaultInstance,
       generation: generation.id,
+      origin: request.origin,
       createdAt,
       expiresAt: createdAt + this.policy.ttlMs,
       signal,
