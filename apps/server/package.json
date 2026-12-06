@@ -1,0 +1,22 @@
+{
+  "name": "@huhu/server",
+  "version": "0.0.3",
+  "private": true,
+  "files": [
+    "bin/huhu"
+  ],
+  "type": "module",
+  "scripts": {
+    "package:linux": "node scripts/package.mjs"
+  },
+  "dependencies": {
+    "@parcel/watcher": "^2.6.0",
+    "imapflow": "2.12.1",
+    "koffi": "^3.3.8",
+    "nodemailer": "10.6.0",
+    "ssh2": "^1.17.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

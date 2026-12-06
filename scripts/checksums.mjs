@@ -4,7 +4,7 @@ import path from "node:path";
 
 const [dir, target] = process.argv.slice(2);
 if (!dir || !target) throw new Error("用法: checksums.mjs <目录> <目标>");
-const exts = [".exe", ".dmg", ".AppImage", ".deb"];
+const exts = target === "server-linux-amd64" ? ["-server-linux-amd64.tar.gz"] : [".exe", ".dmg", ".AppImage", ".deb"];
 const lines = readdirSync(dir)
   .filter((f) => exts.some((e) => f.endsWith(e)))
   .sort()

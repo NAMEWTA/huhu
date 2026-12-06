@@ -498,6 +498,28 @@ importers:
         specifier: ^8.22.2
         version: 8.22.2
 
+  apps/server:
+    dependencies:
+      '@parcel/watcher':
+        specifier: ^2.6.0
+        version: 2.6.0
+      imapflow:
+        specifier: 2.12.1
+        version: 2.12.1
+      koffi:
+        specifier: ^3.3.8
+        version: 3.3.8
+      nodemailer:
+        specifier: 10.6.0
+        version: 10.6.0
+      ssh2:
+        specifier: ^1.17.0
+        version: 1.17.0(patch_hash=40faf1f9cf66454e88cc3acc7e842a5f82acbace4255fd39b3171fe5997ec56e)
+    devDependencies:
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+
   apps/web:
     dependencies:
       '@huhu/contracts':
