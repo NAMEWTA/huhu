@@ -1,0 +1,312 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import type { PluginStatus } from "@huhu/contracts";
+import { MotionProvider } from "@huhu/ui";
+import { act, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { EngineProvider } from "../src/engine-client/react.js";
+import { PluginCenterModule } from "../src/plugins/PluginCenterModule.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+const endpoint = { baseUrl: "http://localhost:4000", vaultId: "fixture", host: { kind: "desktop", token: "test" } } as const;
+const plugin = (id: string, patch: Partial<PluginStatus> = {}): PluginStatus => ({
+  id,
+  title: id,
+  version: "1.0.0",
+  description: "插件说明",
+  origin: "builtin",
+  activation: "vault-open",
+  defaultEnabled: false,
+  selectionSource: "default",
+  desiredEnabled: false,
+  runtimeState: "inactive",
+  reasonCode: "plugin-disabled",
+  dependsOn: [],
+  optionalDeps: [],
+  permissions: [],
+  contributes: { modules: [], settingsPages: [], capabilities: [] },
+  missingOrDisabledDeps: [],
+  ...patch,
+});
+const ok = (data: unknown) => ({ ok: true, data });
+const failed = (code: string, details?: Record<string, unknown>) => ({ ok: false, error: { code, message: code, retryable: false, ...(details && { details }) } });
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
+const changeCall = (capability: string) => capability === "plugins.setEnabled" || capability === "plugins.resetToDefault" || capability === "plugins.install";
+
+let target: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+let rows: PluginStatus[];
+let requests: { capability: string; input: Record<string, unknown> }[];
+let readOnly: boolean;
+let narrow: boolean;
+let preferences: "missing" | "ready" | "unrecognized";
+let readList: () => Promise<unknown>;
+let reply: (capability: string, input: Record<string, unknown>) => unknown | Promise<unknown>;
+
+beforeEach(() => {
+  target = document.body.appendChild(document.createElement("div"));
+  root = createRoot(target);
+  rows = [];
+  requests = [];
+  readOnly = false;
+  narrow = false;
+  preferences = "missing";
+  readList = async () => rows;
+  reply = () => failed("NOT_FOUND");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(width < 820px)" && narrow }));
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  vi.stubGlobal("fetch", async (_url: string, options?: RequestInit) => {
+    const { capability, input } = JSON.parse(String(options?.body)) as (typeof requests)[number];
+    requests.push({ capability, input });
+    const result =
+      capability === "plugins.list"
+        ? ok(await readList())
+        : capability === "vault.info"
+          ? ok({ readOnly })
+          : capability === "plugins.preferences.status"
+            ? ok({ state: preferences, revision: 1 })
+            : capability === "plugins.commands.list"
+              ? ok([])
+              : await reply(capability, input);
+    return Response.json(result);
+  });
+});
+
+afterEach(async () => {
+  await act(() => root.unmount());
+  target.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function mount(section = "installed") {
+  function View() {
+    const [active, setActive] = useState(section);
+    return <PluginCenterModule section={active} onSection={setActive} onNavigate={() => undefined} />;
+  }
+  await act(async () => {
+    root.render(
+      <MotionProvider preference="reduced">
+        <EngineProvider endpoint={endpoint}>
+          <View />
+        </EngineProvider>
+      </MotionProvider>,
+    );
+  });
+  await act(flush);
+}
+
+const byId = <T extends HTMLElement = HTMLElement>(id: string) => target.querySelector<T>(`[data-testid="${id}"]`)!;
+const button = (label: string, within: ParentNode = target) => [...within.querySelectorAll("button")].find((node) => node.textContent?.trim() === label || node.getAttribute("aria-label") === label)!;
+const currentDialog = () => target.querySelector<HTMLDialogElement>("dialog[open]")!;
+const selection = () => target.querySelector<HTMLButtonElement>('button[role="switch"]')!;
+const writes = () => requests.filter(({ capability }) => changeCall(capability));
+async function click(node: HTMLElement) {
+  await act(async () => {
+    node.focus();
+    node.click();
+    await flush();
+  });
+  await act(flush);
+}
+
+test("首屏等待权威列表，意图与启动失败或按需状态分开，窄屏从抽屉返回详情", async () => {
+  narrow = true;
+  preferences = "unrecognized";
+  rows = [
+    plugin("任务", { defaultEnabled: true, selectionSource: "user", desiredEnabled: true, runtimeState: "failed", reasonCode: "activation-failed", error: "合成失败" }),
+    plugin("索引", { activation: "on-demand", desiredEnabled: true, reasonCode: "awaiting-activation" }),
+  ];
+  let release!: (value: unknown) => void;
+  readList = () =>
+    new Promise((resolve) => {
+      release = resolve;
+    });
+  await mount();
+  expect(byId("plugin-loading").textContent).toContain("正在读取插件状态");
+  expect(selection()).toBeNull();
+  expect(byId("plugin-preferences-unrecognized").textContent).toContain("下次手动更改");
+
+  await act(async () => {
+    release(rows);
+    await flush();
+  });
+  expect(selection().getAttribute("aria-checked")).toBe("true");
+  expect(byId("plugin-detail").textContent).toContain("默认开启 · 用户选择");
+  expect(byId("plugin-runtime-reason").textContent).toContain("合成失败");
+  expect(byId("plugin-retry")).not.toBeNull();
+  await click(byId("plugin-list-open"));
+  expect(currentDialog()).toBe(byId("plugin-list-drawer"));
+  await click(button("索引", currentDialog()));
+  expect(currentDialog()).toBeNull();
+  expect(document.activeElement?.textContent).toBe("索引");
+  expect(byId("plugin-runtime-reason").textContent).toContain("等待首次获授权");
+  expect(writes()).toHaveLength(0);
+});
+
+test("依赖确认使用服务端精确集合，取消和新确认前没有提交，重置使用独立入口", async () => {
+  rows = [plugin("汇总", { dependsOn: ["邮件"], selectionSource: "user" }), plugin("邮件")];
+  let latest = ["邮件"];
+  reply = (capability, input) => {
+    if (capability === "plugins.resetToDefault") {
+      rows = rows.map((p) => (p.id === "汇总" ? plugin(p.id) : p));
+      return ok({ ...rows[0], alsoEnabled: [], alsoDisabled: [] });
+    }
+    if (capability !== "plugins.setEnabled") return failed("NOT_FOUND");
+    const key = input["enabled"] ? "alsoEnabled" : "alsoDisabled";
+    const expected = input["enabled"] ? latest : ["汇总"];
+    if (JSON.stringify(input[key]) !== JSON.stringify(expected))
+      return failed("INVALID_INPUT", {
+        reason: "dependency-confirmation",
+        alsoEnabled: input["enabled"] ? expected : [],
+        alsoDisabled: input["enabled"] ? [] : expected,
+      });
+    rows = rows.map((p) =>
+      p.id === input["id"] || (expected.includes(p.id) && input["enabled"])
+        ? {
+            ...p,
+            selectionSource: "user" as const,
+            desiredEnabled: Boolean(input["enabled"]),
+            runtimeState: input["enabled"] ? ("active" as const) : ("inactive" as const),
+            ...(input["enabled"] ? {} : { reasonCode: "plugin-disabled" as const }),
+          }
+        : p,
+    );
+    return ok({ ...rows.find(({ id }) => id === input["id"]), alsoEnabled: [], alsoDisabled: [] });
+  };
+  await mount();
+  await click(selection());
+  expect(byId("plugin-also-enable").textContent).toBe("邮件");
+  await click(button("取消", currentDialog()));
+  expect(currentDialog()).toBeNull();
+  expect(document.activeElement).toBe(selection());
+  expect(writes()).toHaveLength(1);
+  expect(selection().getAttribute("aria-checked")).toBe("false");
+
+  await click(selection());
+  latest = ["邮件", "基础"];
+  await click(byId("plugin-dependency-confirm"));
+  expect(byId("plugin-also-enable").textContent).toBe("邮件基础");
+  await click(byId("plugin-dependency-confirm"));
+  expect(writes().at(-1)?.input).toMatchObject({ id: "汇总", expectedVersion: "1.0.0", alsoEnabled: ["邮件", "基础"], alsoDisabled: [] });
+  expect(selection().getAttribute("aria-checked")).toBe("true");
+  await click(button("邮件"));
+  await click(selection());
+  expect(byId("plugin-also-disable").textContent).toBe("汇总");
+  await click(byId("plugin-dependency-confirm"));
+  expect(writes().at(-1)?.input).toMatchObject({ id: "邮件", enabled: false, alsoEnabled: [], alsoDisabled: ["汇总"] });
+  await click(button("汇总"));
+  expect(selection().getAttribute("aria-checked")).toBe("true");
+  await click(byId("plugin-restore"));
+  expect(writes().at(-1)).toEqual({ capability: "plugins.resetToDefault", input: { id: "汇总", expectedVersion: "1.0.0" } });
+  expect(selection().getAttribute("aria-checked")).toBe("false");
+});
+
+test("重新信任取消后保持原状，过期回执重新读取摘要、权限与偏好", async () => {
+  rows = [plugin("扩展", { origin: "external", desiredEnabled: true, reasonCode: "hash-mismatch", contentDigest: "old-digest", permissions: ["notes.read"] })];
+  reply = (_capability, input) => {
+    if (input["trustContent"] === "old-digest") {
+      rows = [{ ...rows[0]!, contentDigest: "new-digest", permissions: ["notes.read", "tasks.read"] }];
+      return failed("VERSION_CONFLICT");
+    }
+    rows = [plugin("扩展", { origin: "external", selectionSource: "user", desiredEnabled: true, runtimeState: "active" })];
+    return ok({ ...rows[0], alsoEnabled: [], alsoDisabled: [] });
+  };
+  await mount();
+  await click(button("外部 1"));
+  await click(byId("plugin-trust"));
+  expect(byId("plugin-trust-digest").textContent).toBe("old-digest");
+  await click(button("取消", currentDialog()));
+  expect(writes()).toHaveLength(0);
+  await click(byId("plugin-trust"));
+  const reads = requests.filter((r) => r.capability === "plugins.preferences.status").length;
+  await click(byId("plugin-trust-confirm"));
+  expect(byId("plugin-trust-updated").textContent).toContain("请重新核对");
+  expect(byId("plugin-trust-digest").textContent).toBe("new-digest");
+  expect(currentDialog().textContent).toContain("tasks.read");
+  expect(requests.filter((r) => r.capability === "plugins.preferences.status").length).toBeGreaterThan(reads);
+  await click(byId("plugin-trust-confirm"));
+  expect(writes().map(({ input }) => input["trustContent"])).toEqual(["old-digest", "new-digest"]);
+  expect(selection().getAttribute("aria-checked")).toBe("true");
+  expect(currentDialog()).toBeNull();
+});
+
+test("写入结果不明确时重读权威状态，保留开启意图与失败重试入口", async () => {
+  rows = [plugin("任务", { defaultEnabled: true })];
+  reply = () => {
+    rows = [plugin("任务", { defaultEnabled: true, selectionSource: "user", desiredEnabled: true, runtimeState: "failed", reasonCode: "activation-failed" })];
+    preferences = "ready";
+    return failed("INTERNAL", { outcome: "unknown" });
+  };
+  await mount();
+  const reads = requests.filter((r) => r.capability === "plugins.list").length;
+  await click(selection());
+  expect(requests.filter((r) => r.capability === "plugins.list").length).toBeGreaterThan(reads);
+  expect(byId("plugin-change-error").textContent).toContain("结果仍待确认");
+  expect(byId("plugin-runtime-reason").textContent).toContain("启动失败，开启意图已保存");
+  expect(selection().getAttribute("aria-checked")).toBe("true");
+  expect(byId<HTMLButtonElement>("plugin-retry").disabled).toBe(false);
+});
+
+test("发现页用服务端摘要提交安装，内容变化后重新预览并恢复普通安装选择", async () => {
+  let digest = "preview-one";
+  const manifest = plugin("会议归档", { origin: "external", permissions: ["notes.read"] });
+  reply = (capability, input) => {
+    if (capability === "plugins.examples") return ok([{ id: manifest.id, manifest, installed: rows.length > 0, publisher: "Huhu", tags: [], source: "/example" }]);
+    if (capability === "plugins.inspect") return ok({ manifest, contentDigest: digest, permissions: [{ name: "notes.read", capabilities: ["notes.list"] }] });
+    if (capability === "plugins.install") {
+      if (input["expectedDigest"] === "preview-one") {
+        digest = "preview-two";
+        return failed("VERSION_CONFLICT");
+      }
+      rows = [manifest];
+      return ok(manifest);
+    }
+    return failed("NOT_FOUND");
+  };
+  await mount("discover");
+  await click(byId("plugin-example-install"));
+  expect(byId("plugin-install-digest").textContent).toBe("preview-one");
+  expect(byId("plugin-install-default").textContent).toContain("默认关闭");
+  await click(byId("plugin-install-enable"));
+  await click(byId("plugin-install-confirm"));
+  expect(writes()[0]?.input).toEqual({ source: "/example", grants: ["notes.read"], enable: true, expectedDigest: "preview-one" });
+  expect(byId("plugin-install-preview-updated").textContent).toContain("重新核对");
+  expect(byId("plugin-install-digest").textContent).toBe("preview-two");
+  expect(byId<HTMLInputElement>("plugin-install-enable").checked).toBe(false);
+  await click(byId("plugin-install-confirm"));
+  expect(writes()[1]?.input).toEqual({ source: "/example", grants: ["notes.read"], expectedDigest: "preview-two" });
+  expect(byId("plugin-detail").textContent).toContain("会议归档");
+  expect(byId("plugin-action-result").textContent).toContain("已安装，当前未运行");
+});
+
+test("只读 Vault 保留详情与启动原因，停用与恢复默认不可操作", async () => {
+  readOnly = true;
+  rows = [plugin("扩展", { origin: "external", defaultEnabled: true, selectionSource: "user", desiredEnabled: true, reasonCode: "read-only" })];
+  await mount();
+  await click(button("外部 1"));
+  expect(byId("plugin-readonly").textContent).toContain("只读");
+  expect(byId("plugin-runtime-reason").textContent).toContain("无法启动外部扩展");
+  expect(selection().disabled).toBe(true);
+  expect(byId<HTMLButtonElement>("plugin-restore").disabled).toBe(true);
+  expect(byId<HTMLButtonElement>("plugin-uninstall").disabled).toBe(true);
+  expect(writes()).toHaveLength(0);
+});

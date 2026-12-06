@@ -124,15 +124,39 @@ describe("外部扩展（W16.2）", () => {
       const data = { manifest, publisher, permissions: [{ name: "inbox.write", capabilities: ["inbox.capture"] }] };
       const inspected = await inspect(source);
       expect(inspected.ok).toBe(true);
-      expect(inspected.data).toEqual(data);
+      expect(inspected.data).toEqual({ ...data, contentDigest: expect.stringMatching(/^1\.0\.0:[0-9a-f]{64}$/) });
       expect(examples.data).toContainEqual({ id, manifest, source, publisher, tags, installed: false });
-      if (source === enabled) expect(await inspect(zip)).toMatchObject({ ok: true, data });
+      if (source === enabled) expect(await inspect(zip)).toMatchObject({ ok: true, data: inspected.data });
     }
 
     for (const file of [".huhu/plugins/external", ".huhu/plugins/external.json", ".huhu/local/external-trust.json", PLUGIN_PREFERENCES_FILE]) {
       expect(existsSync(path.join(vault, file)), file).toBe(false);
     }
     expect(existsSync(executionMarker)).toBe(false);
+  });
+
+  test("目录与 ZIP 预览绑定同一源摘要，过期确认须重读后再安装", async () => {
+    const vault = tmp();
+    const e = await start(vault);
+    const id = "preview-checked";
+    const source = fixture(id, [], "export function activate() {}", { defaultEnabled: false });
+    const file = path.join(source, "main.mjs");
+    const zip = path.join(tmp(), "preview-checked.zip");
+    const pack = () => writeFileSync(zip, zipSync({ "huhu-plugin.json": readFileSync(path.join(source, "huhu-plugin.json")), "main.mjs": readFileSync(file) }));
+    pack();
+    const directory = await call(e, "plugins.inspect", { source });
+    expect(directory).toMatchObject({ ok: true, data: { contentDigest: expect.stringMatching(/^1\.0\.0:[0-9a-f]{64}$/) } });
+    expect(await call(e, "plugins.inspect", { source: zip })).toEqual(directory);
+    writeFileSync(file, "export function activate() { /* new content */ }");
+    pack();
+    for (const candidate of [source, zip]) {
+      expect(await call(e, "plugins.install", { source: candidate, grants: [], enable: true, expectedDigest: directory.data.contentDigest })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    }
+    expect(existsSync(path.join(vault, ".huhu/plugins/external.json"))).toBe(false);
+    expect(existsSync(path.join(vault, PLUGIN_PREFERENCES_FILE))).toBe(false);
+    const latest = await call(e, "plugins.inspect", { source: zip });
+    expect(latest.data.contentDigest).not.toBe(directory.data.contentDigest);
+    expect(await call(e, "plugins.install", { source: zip, grants: [], expectedDigest: latest.data.contentDigest })).toMatchObject({ ok: true, data: { id, runtimeState: "inactive", contentDigest: latest.data.contentDigest, selectionSource: "default" } });
   });
 
   test("目录和 ZIP 安装按清单或明确选择运行，按需命令等首调，卸载清除覆盖并等待 Host 退出", async () => {
@@ -403,24 +427,26 @@ describe("外部扩展（W16.2）", () => {
     const data = path.join(vault, `.huhu/plugins/data/${id}/keep`);
     mkdirSync(path.dirname(data), { recursive: true });
     writeFileSync(data, "仍归用户");
-    const entered = Promise.withResolvers<void>();
-    const finish = Promise.withResolvers<void>();
+    let enter!: () => void;
+    let finish!: () => void;
+    const entered = new Promise<void>((resolve) => { enter = resolve; });
+    const release = new Promise<void>((resolve) => { finish = resolve; });
     const files = e.vault.files;
     const write = files.write.bind(files);
     const fail = vi.spyOn(files, "write").mockImplementation(async (file, contents, options) => {
       if (file !== PLUGIN_PREFERENCES_FILE) return write(file, contents, options);
-      entered.resolve();
-      await finish.promise;
+      enter();
+      await release;
       throw new HuhuError("VERSION_CONFLICT", "合成偏好提交冲突");
     });
     const installing = call(e, "plugins.install", { source: replacement, grants: [], enable: true });
     try {
-      await Promise.race([entered.promise, installing.then((outcome) => { throw new Error(JSON.stringify(outcome)); })]);
+      await Promise.race([entered, installing.then((outcome) => { throw new Error(JSON.stringify(outcome)); })]);
       expect(e.registry.knownPlugin(newName)).toBe(id);
       expect((await call(e, "plugins.list")).data.find((plugin: { id: string }) => plugin.id === id)).toBeUndefined();
       expect(existsSync(marker)).toBe(false);
     } finally {
-      finish.resolve();
+      finish();
       await installing;
       fail.mockRestore();
     }

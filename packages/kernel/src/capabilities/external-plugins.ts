@@ -58,13 +58,14 @@ export function registerExternalPluginCapabilities(registry: CapabilityRegistry,
         name: "plugins.inspect",
         ...admin,
         input: z.object({ source: z.string() }),
-        output: z.object({ manifest: Manifest, permissions: z.array(Perm), publisher: z.string().optional() }),
+        output: z.object({ manifest: Manifest, permissions: z.array(Perm), publisher: z.string().optional(), contentDigest: z.string() }),
         handler: (_c, i) => {
           const info = external.inspect(i.source);
           try {
             return {
               manifest: previewManifest(info.manifest),
               permissions: external.permissionInfo(info.manifest).map((p) => ({ name: p.name, capabilities: [...p.capabilities] })),
+              contentDigest: info.contentDigest,
               ...(info.publisher ? { publisher: info.publisher } : {}),
             };
           } finally {
@@ -77,10 +78,10 @@ export function registerExternalPluginCapabilities(registry: CapabilityRegistry,
       defineCapability({
         name: "plugins.install",
         ...admin,
-        input: z.strictObject({ source: z.string(), grants: z.array(z.string()), enable: z.literal(true).optional() }),
+        input: z.strictObject({ source: z.string(), grants: z.array(z.string()), enable: z.literal(true).optional(), expectedDigest: z.string().min(1).optional() }),
         output: PluginStatusSchema,
         timeoutMs: 60_000,
-        handler: (_c, i) => external.install(i.source, i.grants, i.enable === true),
+        handler: (_c, i) => external.install(i.source, i.grants, i.enable === true, i.expectedDigest),
       }),
     ),
     registry.register(

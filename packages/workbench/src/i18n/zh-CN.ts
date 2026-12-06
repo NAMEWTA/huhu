@@ -85,13 +85,7 @@ export const t = {
     resetZone: "恢复系统时区",
   },
   plugins: {
-    title: "插件中心",
-    enable: "启用",
-    disable: "停用",
-    cancel: "取消",
-    confirmTitle: "同时停用依赖它的插件",
-    states: { active: "已启用", inactive: "未运行", failed: "启动失败" },
-    confirmBody: (ids: string[]) => `停用后，以下插件也会被一起停用：${ids.join("、")}`,
+    states: { active: "运行中", inactive: "未运行", failed: "启动失败" },
   },
   notifications: { title: "通知", empty: "没有通知", markAll: "全部标为已读", clearRead: "清除已读", unread: (n: number) => `${n} 条未读` },
 } as const;

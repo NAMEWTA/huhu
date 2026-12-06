@@ -1,524 +1,699 @@
-import { hasPluginContributions, type PluginStatus } from "@huhu/contracts";
-import { Badge, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, PageHead, SearchBox, Segmented, SwipeCategoryBar } from "@huhu/ui";
-import { Blocks, Command, ExternalLink, Info, Lock, Monitor, PackageOpen, Plug, RefreshCw, Settings2, ShieldCheck } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { hasPluginContributions, type PluginReasonCode, type PluginSelectionResult, type PluginStatus } from "@huhu/contracts";
+import { Badge, Banner, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, PageHead, SearchBox, Segmented, SlideDrawer, SwipeCategoryBar, useNarrowNavigation } from "@huhu/ui";
+import { Blocks, ExternalLink, House, List, PackageOpen, RefreshCw, RotateCcw, Settings2 } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useModuleIcons, useSettingsPages, type ModuleProps } from "../contributions.js";
 import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { t } from "../i18n/zh-CN.js";
 import { DiscoverPanel } from "./DiscoverPanel.js";
 import { runExternalCommand } from "./run-command.js";
-
-type PluginToggle = { id: string; enabled: boolean; expectedVersion: string; alsoEnabled?: string[]; alsoDisabled?: string[] };
-const stringList = (value: unknown): string[] => Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+import "./plugin-center.css";
 
 type Filter = "all" | "enabled" | "disabled";
+type Change = { id: string; expectedVersion: string; enabled?: boolean; alsoEnabled?: string[]; alsoDisabled?: string[]; trustContent?: string };
+type Review = { kind: "dependencies"; change: Change; alsoEnabled: string[]; alsoDisabled: string[] } | { kind: "trust"; change: Change; plugin: PluginStatus; changed: boolean };
 
-const TITLE: Record<string, string> = { installed: "插件中心", discover: "发现外部扩展", runtime: "插件运行时", permissions: "权限与依赖" };
-const tone = (s: PluginStatus["runtimeState"]) => (s === "failed" ? "danger" : s === "active" ? "success" : "neutral");
+const titles: Record<string, string> = { installed: "插件中心", discover: "发现外部扩展", runtime: "插件运行时", permissions: "权限与依赖" };
+const requiresTrust = (reason: unknown): boolean => reason === "untrusted" || reason === "hash-mismatch";
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []);
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** 插件中心（原型 PluginCenterV3）：左侧资源列表（内置 / 外部）+ 详情；运行时与权限清单。启用 / 停用走统一生命周期，停用前列出会被一并停用的插件。 */
-export function PluginCenterModule({ section, onSection, onNavigate }: ModuleProps) {
-  const icons = useModuleIcons();
-  const settingsPages = useSettingsPages();
-  const settingsPageOf = (plugin: string) => settingsPages.find((p) => p.plugin === plugin);
+const reasonText: Record<PluginReasonCode, string> = {
+  "plugin-disabled": "已按当前选择停用。",
+  "dependency-disabled": "所需依赖尚未运行。",
+  "missing-dependency": "所需依赖未安装。",
+  "read-only": "只读 Vault 无法启动外部扩展。",
+  "hash-mismatch": "当前包内容已更改，请核对摘要与权限。",
+  untrusted: "当前设备尚未信任这个包。",
+  "cleanup-unconfirmed": "资源回收尚待确认，已停止接单。",
+  "activation-failed": "启动失败，开启意图已保存。",
+  "awaiting-activation": "等待首次获授权的能力调用。",
+  "invalid-manifest": "扩展清单无法识别。",
+};
+
+function stateLabel(plugin: PluginStatus) {
+  if (plugin.reasonCode === "awaiting-activation") return "等待按需激活";
+  if (plugin.reasonCode === "plugin-disabled") return "已停用";
+  return t.plugins.states[plugin.runtimeState];
+}
+
+function RuntimeBadge({ plugin }: { plugin: PluginStatus }) {
+  return <Badge tone={plugin.runtimeState === "active" ? "success" : plugin.runtimeState === "failed" ? "danger" : "neutral"}>{stateLabel(plugin)}</Badge>;
+}
+
+export function PluginCenterModule(props: ModuleProps) {
+  const engine = useEngine();
+  return <PluginCenter key={`${engine.vaultId}:${engine.connectionGeneration}`} {...props} />;
+}
+
+function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   const engine = useEngine();
   const qc = useQueryClient();
-  const list = useCapability<PluginStatus[]>("plugins.list", {});
-  const [origin, setOrigin] = useState<"builtin" | "external">("builtin");
+  const icons = useModuleIcons();
+  const settingsPages = useSettingsPages();
+  const list = useCapability<PluginStatus[]>("plugins.list");
+  const preferences = useCapability<{ state: "ready" | "missing" | "unrecognized"; revision: number }>("plugins.preferences.status");
+  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const commands = useCapability<{ pluginId: string; id: string; title: string }[]>("plugins.commands.list");
+  const [origin, setOrigin] = useState<PluginStatus["origin"]>("builtin");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const cancelUninstall = useRef<HTMLButtonElement>(null);
-  const uninstallPending = useRef(false);
-  const [uninstalling, setUninstalling] = useState(false);
-  const [uninstallError, setUninstallError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<PluginToggle | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string>();
+  const [drawer, setDrawer] = useState(false);
+  const [review, setReview] = useState<Review>();
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [uninstall, setUninstall] = useState<{ id: string; title: string; erase: boolean }>();
+  const [uninstallOpen, setUninstallOpen] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; error?: boolean; command?: boolean }>();
+  const [dialogError, setDialogError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [uninstall, setUninstall] = useState<{ id: string; title: string; erase: boolean } | null>(null);
-  const [ran, setRan] = useState<string | null>(null);
-  const commands = useCapability<{ pluginId: string; id: string; title: string }[]>("plugins.commands.list", {});
+  const lock = useRef(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const drawerTrigger = useRef<HTMLButtonElement>(null);
+  const selectionFromDrawer = useRef(false);
+  const focusInstalled = useRef<string | undefined>(undefined);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const returnFocus = useRef<HTMLButtonElement | null>(null);
+  const cancelReview = useRef<HTMLButtonElement>(null);
+  const cancelUninstall = useRef<HTMLButtonElement>(null);
+  const narrow = useNarrowNavigation();
+  const drawerId = useId();
+
+  const readOnly = vault.data?.readOnly === true;
+  const writeBlocked = readOnly || vault.isPending || vault.isError || list.isError;
   const plugins = list.data ?? [];
-  const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
+  const byOrigin = plugins.filter((p) => p.origin === origin);
+  const term = query.trim().toLocaleLowerCase();
+  const matching = (status: Filter) => byOrigin.filter((p) => (status === "all" || (status === "enabled") === p.desiredEnabled) && `${p.title} ${p.id} ${p.description}`.toLocaleLowerCase().includes(term));
+  const visible = matching(filter);
+  const current = visible.find((p) => p.id === selectedId) ?? visible[0];
+  const activeSection = Object.hasOwn(titles, section) ? section : "installed";
+  const installed = activeSection === "installed";
+  const titleOf = (id: string) => plugins.find((p) => p.id === id)?.title ?? id;
+  const counts = { builtin: plugins.filter((p) => p.origin === "builtin").length, external: plugins.filter((p) => p.origin === "external").length };
+  useLayoutEffect(() => {
+    if (!installed || !current || current.id !== focusInstalled.current) return;
+    detailHeading.current?.focus({ preventScroll: true });
+    focusInstalled.current = undefined;
+  }, [installed, current]);
 
-  const byOrigin = useMemo(() => plugins.filter((p) => (origin === "builtin" ? p.origin === "builtin" : p.origin !== "builtin")), [plugins, origin]);
-  const term = query.trim().toLowerCase();
-  const visibleFor = (status: Filter) => byOrigin.filter((p) => (status === "all" || (status === "enabled" ? p.desiredEnabled : !p.desiredEnabled)) && `${p.title}${p.id}${p.description}`.toLowerCase().includes(term));
-  const visible = visibleFor(filter);
-  const current = visible.find((p) => p.id === selectedId) ?? visible[0] ?? null;
-  const currentCommands = current && hasPluginContributions(current) ? (commands.data ?? []).filter(({ pluginId }) => pluginId === current.id) : [];
-  const installedSection = section === "installed" || !TITLE[section];
-  const counts = { builtin: plugins.filter((p) => p.origin === "builtin").length, external: plugins.filter((p) => p.origin !== "builtin").length };
+  async function reread() {
+    const [latest] = await Promise.all([
+      list.refetch(),
+      preferences.refetch(),
+      qc.invalidateQueries({ predicate: ({ queryKey: [vaultId, capability] }) => vaultId === engine.vaultId && typeof capability === "string" && /^(?:plugins\.(?:commands|examples)|capabilities\.|health\.|home\.)/.test(capability) }),
+    ]);
+    return latest?.isError ? undefined : latest?.data;
+  }
 
-  async function setEnabled(change: PluginToggle) {
-    setError(null);
+  function openReview(next: Review) {
+    setReview(next);
+    setReviewOpen(true);
+  }
+
+  async function change(input: Change) {
+    if (writeBlocked || lock.current) return;
+    lock.current = true;
     setBusy(true);
+    setDialogError(undefined);
+    setFeedback(undefined);
     try {
-      await engine.call("plugins.setEnabled", change, { write: true });
-      setConfirm(null);
-    } catch (error) {
-      if (error instanceof CapabilityError && error.details?.["reason"] === "dependency-confirmation") {
-        setConfirm({ ...change, alsoEnabled: stringList(error.details["alsoEnabled"]), alsoDisabled: stringList(error.details["alsoDisabled"]) });
-      } else {
-        setError(error instanceof Error ? error.message : String(error));
+      const { enabled, ...options } = input;
+      let result: PluginSelectionResult | undefined;
+      let failure: unknown;
+      try {
+        result =
+          enabled === undefined ? await engine.call<PluginSelectionResult>("plugins.resetToDefault", options, { write: true }) : await engine.call<PluginSelectionResult>("plugins.setEnabled", { ...options, enabled }, { write: true });
+      } catch (error) {
+        failure = error;
+      }
+      const latest = await reread();
+      if (result) {
+        setReviewOpen(false);
+        setFeedback({ text: result.runtimeState === "failed" ? "选择已保存，插件启动失败。" : "已更新插件选择。" });
+        return;
+      }
+      if (failure instanceof CapabilityError) {
+        const reason = failure.details?.["reason"];
+        if (reason === "dependency-confirmation") {
+          openReview({ kind: "dependencies", change: input, alsoEnabled: strings(failure.details?.["alsoEnabled"]), alsoDisabled: strings(failure.details?.["alsoDisabled"]) });
+          return;
+        }
+        const changed = failure.code === "VERSION_CONFLICT" && input.trustContent !== undefined;
+        if (changed || requiresTrust(reason)) {
+          const refreshed = latest?.find(({ id }) => id === input.id);
+          if (refreshed?.contentDigest) {
+            const updated: Change = { ...input, expectedVersion: refreshed.version };
+            delete updated.trustContent;
+            openReview({ kind: "trust", change: updated, plugin: refreshed, changed });
+            return;
+          }
+          setReviewOpen(false);
+          setFeedback({ text: "暂时无法核对扩展摘要，请重新读取插件状态。", error: true });
+          return;
+        }
+      }
+      const message = failure instanceof CapabilityError && failure.details?.["outcome"] === "unknown" ? "结果仍待确认，已重新请求插件状态。" : errorMessage(failure);
+      if (reviewOpen && !(failure instanceof CapabilityError && (failure.code === "VERSION_CONFLICT" || failure.details?.["outcome"] === "unknown"))) setDialogError(message);
+      else {
+        setReviewOpen(false);
+        setFeedback({ text: message, error: true });
       }
     } finally {
-      await refresh();
+      lock.current = false;
       setBusy(false);
     }
   }
 
-  function closeUninstall() {
-    if (!uninstallPending.current) setUninstall(null);
+  function start(plugin: PluginStatus, trigger: HTMLButtonElement, enabled?: boolean) {
+    returnFocus.current = trigger;
+    const input: Change = { id: plugin.id, expectedVersion: plugin.version, ...(enabled !== undefined && { enabled }) };
+    if ((enabled ?? plugin.defaultEnabled) && requiresTrust(plugin.reasonCode) && plugin.contentDigest) {
+      setFeedback(undefined);
+      setDialogError(undefined);
+      openReview({ kind: "trust", change: input, plugin, changed: false });
+    } else void change(input);
   }
+
+  function acceptReview() {
+    if (!review) return;
+    if (review.kind === "dependencies") void change({ ...review.change, alsoEnabled: review.alsoEnabled, alsoDisabled: review.alsoDisabled });
+    else if (review.plugin.contentDigest) void change({ ...review.change, trustContent: review.plugin.contentDigest });
+  }
+
   async function submitUninstall() {
-    if (!uninstall || uninstallPending.current) return;
-    uninstallPending.current = true;
-    setUninstalling(true);
-    setUninstallError(null);
+    if (!uninstall || lock.current || writeBlocked) return;
+    lock.current = true;
+    setBusy(true);
+    setDialogError(undefined);
     try {
       await engine.call("plugins.uninstall", { id: uninstall.id, eraseData: uninstall.erase }, { write: true });
-      setUninstall(null);
-      setSelectedId(null);
-      await refresh();
-    } catch (e) {
-      setUninstallError(e instanceof Error ? e.message : String(e));
+      await reread();
+      setUninstallOpen(false);
+      setSelectedId(undefined);
+      setFeedback({ text: "扩展已卸载。" });
+    } catch (error) {
+      await reread();
+      setDialogError(errorMessage(error));
     } finally {
-      uninstallPending.current = false;
-      setUninstalling(false);
+      lock.current = false;
+      setBusy(false);
     }
   }
-  const toggle = ({ id, version }: PluginStatus, enabled: boolean) => void setEnabled({ id, enabled, expectedVersion: version });
 
-  function renderPluginList(status: Filter) {
-    const rows = status === filter ? visible : visibleFor(status);
+  function switchOrigin(next: PluginStatus["origin"]) {
+    setOrigin(next);
+    setQuery("");
+    setFilter("all");
+    setSelectedId(undefined);
+  }
+
+  function select(id: string) {
+    setSelectedId(id);
+    setFeedback(undefined);
+    if (!installed) onSection("installed");
+    if (narrow) {
+      selectionFromDrawer.current = true;
+      setDrawer(false);
+    }
+  }
+
+  function renderList(status: Filter) {
+    const rows = matching(status);
     const selected = rows.find((p) => p.id === selectedId) ?? rows[0];
-    const filtered = Boolean(term) || status !== "all";
-    const icon = origin === "builtin" ? ShieldCheck : PackageOpen;
-    if (list.isPending) return <p role="status">正在读取插件…</p>;
-    if (list.isError)
+    if (!list.data && list.isPending)
       return (
-        <div role="alert">
-          <EmptyState
-            icon={icon}
-            title="无法读取插件"
-            action={
-              <Button controlSize="compact" onClick={() => void list.refetch()}>
-                重试读取
-              </Button>
-            }
-          />
-        </div>
+        <p role="status" className="plugin-center-placeholder">
+          正在读取 Vault…
+        </p>
+      );
+    if (!list.data && list.isError)
+      return (
+        <Banner tone="danger" action={<Button onClick={() => void reread()}>重试读取</Button>}>
+          无法读取插件。
+        </Banner>
       );
     return (
       <div className="hu-resource-list shell-system-resource-list">
         {rows.map((p) => (
-          <button key={p.id} type="button" className={`shell-plugin-list-row ${p.id === selected?.id ? "active" : ""}`} data-testid="plugin-row" data-plugin={p.id} onClick={() => setSelectedId(p.id)}>
+          <button aria-current={p.id === selected?.id} key={p.id} type="button" className={`shell-plugin-list-row ${p.id === selected?.id ? "active" : ""}`} data-testid="plugin-row" data-plugin={p.id} onClick={() => select(p.id)}>
             <span className="shell-plugin-mini-icon">{icons[p.id] ?? <Blocks size={17} aria-hidden />}</span>
-            <span className="hu-flex-fill">
-              <strong>{p.title}</strong>
-              <small>{p.id}</small>
-            </span>
-            <span className={`shell-tiny-status ${p.runtimeState === "active" ? "on" : p.runtimeState === "failed" ? "failed" : ""}`} aria-label={t.plugins.states[p.runtimeState]} />
+            <strong className="hu-flex-fill">{p.title}</strong>
+            <span className={`shell-tiny-status ${p.runtimeState === "active" ? "on" : p.runtimeState === "failed" ? "failed" : ""}`} aria-label={stateLabel(p)} />
           </button>
         ))}
-        {rows.length === 0 ? (
-          <EmptyState
-            icon={icon}
-            title={filtered ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "没有内置插件"}
-            action={
-              filtered ? (
-                <Button
-                  controlSize="compact"
-                  variant="ghost"
-                  onClick={() => {
-                    setQuery("");
-                    setFilter("all");
-                    searchRef.current?.focus();
-                  }}
-                >
-                  清除筛选
-                </Button>
-              ) : null
-            }
-          />
-        ) : null}
+        {!rows.length && <p className="plugin-center-placeholder">{term || status !== "all" ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "没有内置插件"}</p>}
       </div>
     );
   }
 
-  return (
-    <div className="hu-module-layout shell-system-layout shell-plugin-v3" data-testid="plugin-center">
-      <aside className="hu-resource-pane">
-        <div className="hu-resource-head">
-          <span>插件与扩展</span>
-          <Badge>{plugins.length}</Badge>
-        </div>
-        <Segmented<"builtin" | "external">
-          className="shell-plugin-origin-tabs"
-          label="插件来源"
-          value={origin}
-          options={[
-            { value: "builtin", label: `内置 ${counts.builtin}`, icon: ShieldCheck },
-            { value: "external", label: `外部 ${counts.external}`, icon: PackageOpen },
-          ]}
-          onChange={(next) => {
-            setOrigin(next);
-            setQuery("");
-            setFilter("all");
-          }}
-        />
-        <div className="hu-system-pane-search" data-control-toolbar="">
-          <SearchBox inputRef={searchRef} value={query} onChange={setQuery} placeholder={origin === "builtin" ? "搜索内置功能…" : "搜索外部扩展…"} />
-        </div>
-        {installedSection ? (
-          <SwipeCategoryBar<Filter>
-            label="状态筛选"
-            barClassName="shell-plugin-filter-row"
-            value={filter}
-            onChange={setFilter}
-            categories={[
-              { value: "all", label: "全部" },
-              { value: "enabled", label: "已启用" },
-              { value: "disabled", label: "已停用" },
-            ]}
-            renderPanel={renderPluginList}
-          />
-        ) : (
-          renderPluginList(filter)
-        )}
-        <div className="shell-resource-footer">
-          <ShieldCheck size={13} aria-hidden />
-          <span>{origin === "builtin" ? "随应用交付 · 可停用，不可卸载" : "独立安装 · 可停用与卸载"}</span>
-        </div>
-      </aside>
-      <div className="hu-view-content">
-        <PageHead
-          title={TITLE[section] ?? "插件中心"}
-          description={section === "discover" ? "扩展在独立进程里运行，只能调用你授权的 Huhu 能力。卸载默认保留扩展数据。" : "内置功能随应用交付，外部扩展独立管理。两类插件均使用统一的权限与生命周期。"}
-          actions={
-            <>
-              <Button icon={RefreshCw} controlSize="compact" onClick={() => void refresh()}>
-                刷新
+  const directory = (
+    <>
+      <div className="hu-resource-head">
+        <span>插件与扩展</span>
+        <Badge>{list.isPending ? "…" : plugins.length}</Badge>
+      </div>
+      <Segmented<PluginStatus["origin"]>
+        className="shell-plugin-origin-tabs"
+        label="插件来源"
+        value={origin}
+        options={[
+          { value: "builtin", label: `内置 ${counts.builtin}` },
+          { value: "external", label: `外部 ${counts.external}` },
+        ]}
+        onChange={switchOrigin}
+      />
+      <div className="hu-system-pane-search" data-control-toolbar="">
+        <SearchBox inputRef={searchRef} value={query} onChange={setQuery} placeholder="搜索插件…" label="搜索插件" />
+      </div>
+      <SwipeCategoryBar<Filter>
+        label="状态筛选"
+        barClassName="shell-plugin-filter-row"
+        value={filter}
+        onChange={setFilter}
+        categories={[
+          { value: "all", label: "全部" },
+          { value: "enabled", label: "期望开启" },
+          { value: "disabled", label: "期望关闭" },
+        ]}
+        renderPanel={renderList}
+      />
+      <div className="shell-resource-footer">{origin === "builtin" ? "随应用交付 · 可按 Vault 启停" : "本机安装 · 权限按包核对"}</div>
+    </>
+  );
+
+  function detail(plugin: PluginStatus) {
+    const blocked = busy || writeBlocked || plugin.reasonCode === "invalid-manifest";
+    const settings = settingsPages.find((page) => page.plugin === plugin.id);
+    const module = plugin.contributes?.modules[0];
+    const external = plugin.origin === "external";
+    const available = hasPluginContributions(plugin);
+    const blockedDeps = plugin.missingOrDisabledDeps ?? [];
+    const pending = new Set(plugin.dependsOn);
+    let canEnableDeps = false;
+    if (plugin.reasonCode === "dependency-disabled") {
+      for (const id of pending) {
+        const dep = plugins.find((p) => p.id === id);
+        if (!dep) continue;
+        if (!dep.desiredEnabled) {
+          canEnableDeps = true;
+          break;
+        }
+        for (const ancestor of dep.dependsOn) pending.add(ancestor);
+      }
+    }
+    const retry = plugin.reasonCode === "activation-failed" || plugin.reasonCode === "cleanup-unconfirmed";
+    const trust = requiresTrust(plugin.reasonCode);
+    const commandList = available && external ? (commands.data ?? []).filter(({ pluginId }) => pluginId === plugin.id) : [];
+    const details = [
+      ["选择来源", plugin.selectionSource === "user" ? "用户选择" : "清单默认"],
+      ["激活时机", plugin.activation === "on-demand" ? "首次获授权的能力调用" : "打开 Vault"],
+      ["硬依赖", plugin.dependsOn.map(titleOf).join("、") || "无"],
+      ["所需权限", plugin.permissions.join("、") || (external ? "无" : "内置清单")],
+      ...(external ? [["本机信任", trust ? "需重新核对" : plugin.runtimeState === "active" ? "已核对当前包" : "启动时核对"]] : []),
+    ];
+    return (
+      <>
+        <article className="hu-card plugin-center-card" data-testid="plugin-detail">
+          <div className="plugin-center-summary">
+            <span className="shell-plugin-hero-icon">{icons[plugin.id] ?? <Blocks size={24} aria-hidden />}</span>
+            <div className="hu-flex-fill">
+              <h2 ref={detailHeading} tabIndex={-1}>
+                {plugin.title}
+              </h2>
+              <p className="small muted">
+                {plugin.id} · {external ? "外部扩展" : "内置功能"} · v{plugin.version}
+              </p>
+            </div>
+            <RuntimeBadge plugin={plugin} />
+          </div>
+          {plugin.description && <p>{plugin.description}</p>}
+          <div className="plugin-center-selection">
+            <div>
+              <h3>在此 Vault 启用</h3>
+              <p className="small muted">
+                默认{plugin.defaultEnabled ? "开启" : "关闭"} · {plugin.selectionSource === "user" ? "用户选择" : "跟随插件默认"}
+              </p>
+            </div>
+            <ChoiceSwitch label="在此 Vault 启用" checked={plugin.desiredEnabled} disabled={blocked} onChange={(enabled, trigger) => start(plugin, trigger, enabled)} />
+          </div>
+          <div className="plugin-center-reason" data-testid="plugin-runtime-reason" data-reason={plugin.reasonCode}>
+            {plugin.reasonCode ? reasonText[plugin.reasonCode] : plugin.runtimeState === "active" ? "已就绪。已获授权的入口可使用此插件。" : "插件当前未运行。"}
+            {blockedDeps.length > 0 && <p>所需插件 {blockedDeps.map(titleOf).join("、")}</p>}
+            {plugin.error && <p className="small">{plugin.error}</p>}
+          </div>
+          <div className="hu-plugin-detail-actions" data-control-toolbar="">
+            <Button icon={RotateCcw} data-testid="plugin-restore" disabled={blocked || plugin.selectionSource !== "user"} onClick={(event) => start(plugin, event.currentTarget)}>
+              恢复插件默认
+            </Button>
+            {trust && (
+              <Button variant="primary" data-testid="plugin-trust" disabled={blocked || !plugin.contentDigest} onClick={(event) => start(plugin, event.currentTarget, true)}>
+                核对权限并重新信任
               </Button>
-              {section !== "discover" ? (
-                <Button variant="primary" icon={PackageOpen} data-testid="plugin-discover-open" onClick={() => onSection("discover")}>
-                  发现插件
-                </Button>
-              ) : null}
-            </>
-          }
-        />
-        <div className="shell-system-scroll hu-scroll">
-          {error ? (
-            <div role="alert" className="hu-callout danger">
-              <p>{error}</p>
+            )}
+            {retry && (
+              <Button variant="primary" data-testid="plugin-retry" disabled={blocked} onClick={(event) => start(plugin, event.currentTarget, plugin.desiredEnabled)}>
+                {plugin.reasonCode === "cleanup-unconfirmed" ? "重试资源回收" : "重试启动"}
+              </Button>
+            )}
+            {canEnableDeps && (
+              <Button data-testid="plugin-enable-dependencies" disabled={blocked} onClick={(event) => start(plugin, event.currentTarget, true)}>
+                查看并启用依赖
+              </Button>
+            )}
+            {available && module && onNavigate && (
+              <Button icon={ExternalLink} data-testid="plugin-open" onClick={() => onNavigate(module)}>
+                打开 {plugin.title}
+              </Button>
+            )}
+            {available && settings && onNavigate && (
+              <Button icon={Settings2} data-testid="plugin-settings" onClick={() => onNavigate("settings", settings.id)}>
+                插件设置
+              </Button>
+            )}
+            {external && (
+              <Button
+                variant="danger"
+                data-testid="plugin-uninstall"
+                disabled={busy || writeBlocked}
+                onClick={(event) => {
+                  returnFocus.current = event.currentTarget;
+                  setDialogError(undefined);
+                  setUninstall({ id: plugin.id, title: plugin.title, erase: false });
+                  setUninstallOpen(true);
+                }}
+              >
+                卸载扩展
+              </Button>
+            )}
+          </div>
+        </article>
+        <section className="hu-card plugin-center-card" data-testid="plugin-permissions-runtime">
+          <h2>权限与运行</h2>
+          <table className="plugin-center-properties">
+            <tbody>
+              {details.map(([label, value]) => (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  <td>{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {commandList.length > 0 && (
+            <div data-testid="plugin-commands">
+              <h3>扩展命令</h3>
+              {commandList.map((command) => (
+                <div className="plugin-center-command" key={command.id}>
+                  <span>{command.title}</span>
+                  <Button
+                    data-testid="plugin-command-run"
+                    disabled={busy}
+                    onClick={() =>
+                      void runExternalCommand(engine, command)
+                        .then((text) => {
+                          setFeedback({ text, command: true });
+                          void reread();
+                        })
+                        .catch((error: unknown) => setFeedback({ text: errorMessage(error), error: true }))
+                    }
+                  >
+                    运行
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          {plugin.contributes?.capabilities.length ? (
+            <div className="shell-permission-tags" data-testid="plugin-capabilities">
+              {plugin.contributes.capabilities.map((name) => (
+                <code key={name}>{name}</code>
+              ))}
             </div>
           ) : null}
-          <CrossfadeSwitch
-            activeKey={TITLE[section] ? section : "installed"}
-            paneClassName="hu-stack"
-            panes={[
+        </section>
+      </>
+    );
+  }
+
+  function content() {
+    if (activeSection === "discover")
+      return (
+        <DiscoverPanel
+          writeBlocked={writeBlocked}
+          onOpenInstalled={(id) => {
+            focusInstalled.current = id;
+            switchOrigin("external");
+            setSelectedId(id);
+            onSection("installed");
+          }}
+          onInstalled={(status) => {
+            focusInstalled.current = status.id;
+            switchOrigin("external");
+            setSelectedId(status.id);
+            setFeedback({ text: status.runtimeState === "failed" ? "扩展已安装，启动失败。" : status.runtimeState === "inactive" ? "扩展已安装，当前未运行。" : "扩展已安装。" });
+            onSection("installed");
+          }}
+        />
+      );
+    if (list.isPending && !list.data)
+      return (
+        <div className="hu-card plugin-center-card" role="status" data-testid="plugin-loading">
+          正在读取插件状态…
+        </div>
+      );
+    if (list.isError && !list.data)
+      return (
+        <Banner tone="danger" action={<Button onClick={() => void reread()}>重试读取</Button>}>
+          无法读取插件。
+        </Banner>
+      );
+    if (activeSection === "runtime" || activeSection === "permissions") {
+      return (
+        <section className="hu-card plugin-center-card">
+          <DataTable
+            label={titles[activeSection]!}
+            rows={plugins}
+            rowKey={(p) => p.id}
+            columns={[
               {
-                key: TITLE[section] ? section : "installed",
-                node:
-                  section === "discover" ? (
-                    <DiscoverPanel
-                      onInstalled={(id) => {
-                        setOrigin("external");
-                        setSelectedId(id);
-                        onSection("installed");
-                      }}
-                    />
-                  ) : section === "runtime" ? (
-                    <>
-                      <div className="shell-metric-grid">
-                        <div>
-                          <strong>{counts.builtin}</strong>
-                          <span>内置功能</span>
-                        </div>
-                        <div>
-                          <strong>{counts.external}</strong>
-                          <span>已安装外部扩展</span>
-                        </div>
-                        <div>
-                          <strong>{plugins.filter((p) => p.runtimeState === "active").length}</strong>
-                          <span>活动插件</span>
-                        </div>
-                        <div>
-                          <strong>{plugins.filter((p) => p.runtimeState === "failed").length}</strong>
-                          <span>隔离故障</span>
-                        </div>
-                      </div>
-                      <section className="hu-panel-frame shell-system-section">
-                        <div className="shell-card-head">
-                          <h2>生命周期与服务租约</h2>
-                          <Badge>内部运行时不作为独立终端模块</Badge>
-                        </div>
-                        <DataTable
-                          label="插件生命周期"
-                          rows={plugins}
-                          rowKey={(p) => p.id}
-                          rowTestId="plugin-lifecycle-row"
-                          columns={[
-                            { id: "title", header: "插件", width: 200, cell: (p) => <strong>{p.title}</strong> },
-                            { id: "origin", header: "来源", width: 90, cell: (p) => (p.origin === "builtin" ? "内置" : "外部") },
-                            { id: "state", header: "状态", width: 120, cell: (p) => <Badge tone={tone(p.runtimeState)}>{t.plugins.states[p.runtimeState]}</Badge> },
-                            { id: "contrib", header: "贡献", width: 100, cell: (p) => (p.runtimeState === "active" ? "已注册" : "已撤销") },
-                            {
-                              id: "action",
-                              header: "操作",
-                              width: 140,
-                              cell: (p) =>
-                                p.runtimeState === "failed" ? (
-                                  <Button variant="ghost" disabled={busy} onClick={() => void toggle(p, true)}>
-                                    重试恢复
-                                  </Button>
-                                ) : null,
-                            },
-                          ]}
-                        />
-                      </section>
-                    </>
-                  ) : section === "permissions" ? (
-                    <>
-                      <div className="hu-callout">
-                        <ShieldCheck size={18} aria-hidden />
-                        <p>内置与外部插件使用同一授权检查。停用插件会撤销它的视图、命令和对外能力。</p>
-                      </div>
-                      <section className="hu-panel-frame shell-system-section">
-                        <div className="shell-card-head">
-                          <h2>权限与依赖清单</h2>
-                        </div>
-                        <DataTable
-                          label="权限与依赖清单"
-                          rows={plugins}
-                          rowKey={(p) => p.id}
-                          rowTestId="plugin-permission-row"
-                          columns={[
-                            {
-                              id: "title",
-                              header: "插件 / 来源",
-                              width: 220,
-                              cell: (p) => (
-                                <>
-                                  {p.title}
-                                  <div className="small muted">{p.origin === "builtin" ? "内置功能" : "外部扩展"}</div>
-                                </>
-                              ),
-                            },
-                            {
-                              id: "permissions",
-                              header: "请求权限",
-                              width: 360,
-                              cell: (p) => <div className="shell-permission-tags">{p.permissions.length ? p.permissions.map((x) => <code key={x}>{x}</code>) : <span className="muted">无</span>}</div>,
-                            },
-                            { id: "deps", header: "依赖", width: 160, cell: (p) => p.dependsOn.join(", ") || "无" },
-                            { id: "state", header: "状态", width: 120, cell: (p) => <Badge tone={tone(p.runtimeState)}>{t.plugins.states[p.runtimeState]}</Badge> },
-                          ]}
-                        />
-                      </section>
-                    </>
-                  ) : (
-                    <>
-                      <p className="small muted">
-                        {origin === "builtin" ? "内置功能" : "外部扩展"} · {visible.length} 项
-                      </p>
-                      {current ? (
-                        <article className="hu-card" data-testid="plugin-detail">
-                          <div className="hu-plugin-detail-top">
-                            <span className="shell-plugin-hero-icon">{icons[current.id] ?? <Blocks size={28} aria-hidden />}</span>
-                            <div className="hu-flex-fill">
-                              <div className="row">
-                                <h1>{current.title}</h1>
-                                <Badge>{current.origin === "builtin" ? "内置功能" : "外部扩展"}</Badge>
-                                <Badge tone={tone(current.runtimeState)}>{t.plugins.states[current.runtimeState]}</Badge>
-                              </div>
-                              <p>{current.description}</p>
-                              <div className="shell-plugin-meta">
-                                <code>@huhu/plugin-{current.id}</code>
-                                <span>v{current.version}</span>
-                                <span>{current.origin === "builtin" ? "随应用交付与更新" : "用户扩展目录"}</span>
-                              </div>
-                              {current.error ? <p className="hu-field-error">{current.error}</p> : null}
-                            </div>
-                            <ChoiceSwitch checked={current.desiredEnabled} disabled={busy || current.reasonCode === "invalid-manifest"} label={`${current.desiredEnabled ? t.plugins.disable : t.plugins.enable} ${current.title}`} onChange={(on) => toggle(current, on)} />
-                          </div>
-                          <div className="hu-plugin-detail-actions" data-control-toolbar="">
-                            {hasPluginContributions(current) && (current.contributes?.modules.length ?? 0) > 0 && onNavigate ? (
-                              <Button icon={ExternalLink} controlSize="compact" data-testid="plugin-open" onClick={() => onNavigate(current.contributes!.modules[0]!)}>
-                                打开 {current.title}
-                              </Button>
-                            ) : null}
-                            {hasPluginContributions(current) && settingsPageOf(current.id) && onNavigate ? (
-                              <Button icon={Settings2} controlSize="compact" data-testid="plugin-settings" onClick={() => onNavigate("settings", settingsPageOf(current.id)!.id)}>
-                                插件设置
-                              </Button>
-                            ) : null}
-                            <div className="hu-flex-fill" />
-                            {current.origin === "builtin" ? (
-                              <span className="shell-plugin-bundled-note">
-                                <Lock size={13} aria-hidden /> 内置功能不可卸载
-                              </span>
-                            ) : (
-                              <Button
-                                variant="danger"
-                                data-testid="plugin-uninstall"
-                                disabled={uninstalling}
-                                onClick={() => {
-                                  setUninstallError(null);
-                                  setUninstall({ id: current.id, title: current.title, erase: false });
-                                }}
-                              >
-                                卸载扩展
-                              </Button>
-                            )}
-                          </div>
-                          <div className="shell-plugin-detail-body">
-                            <div className="shell-plugin-origin-explainer">
-                              <Info size={17} aria-hidden />
-                              <div>
-                                <strong>{current.origin === "builtin" ? "内置功能" : "外部扩展"}</strong>
-                                <p>{current.origin === "builtin" ? "随应用一起交付，使用与外部扩展相同的权限与生命周期；可停用，不可卸载。" : "独立安装在用户扩展目录，可停用与卸载；业务数据与配置在卸载后保留。"}</p>
-                              </div>
-                            </div>
-                            <div>
-                              <h3>贡献到工作台</h3>
-                              <div className="shell-contribution-grid">
-                                <div>
-                                  <Monitor size={17} aria-hidden />
-                                  <strong>界面</strong>
-                                  <small>视图、菜单与设置</small>
-                                </div>
-                                <div>
-                                  <Command size={17} aria-hidden />
-                                  <strong>命令</strong>
-                                  <small>统一命令入口</small>
-                                </div>
-                                <div>
-                                  <Plug size={17} aria-hidden />
-                                  <strong>能力</strong>
-                                  <small>受控应用服务</small>
-                                </div>
-                              </div>
-                            </div>
-                            {current.origin !== "builtin" ? (
-                              <div data-testid="plugin-commands">
-                                <h3>扩展命令</h3>
-                                {currentCommands.length === 0 ? <p className="muted">{hasPluginContributions(current) ? "这个扩展没有可运行的命令。" : "启用后可运行它的命令。"}</p> : null}
-                                {currentCommands.map((c) => (
-                                  <div key={c.id} className="row">
-                                    <span className="hu-flex-fill">{c.title}</span>
-                                    <Button
-                                      data-testid="plugin-command-run"
-                                      onClick={() =>
-                                        void runExternalCommand(engine, c)
-                                          .then((m) => (setRan(m), setError(null), refresh()))
-                                          .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
-                                      }
-                                    >
-                                      运行
-                                    </Button>
-                                  </div>
-                                ))}
-                                {ran ? (
-                                  <p role="status" className="small muted" data-testid="plugin-command-result">
-                                    {ran}
-                                  </p>
-                                ) : null}
-                              </div>
-                            ) : null}
-                            <div data-testid="plugin-capabilities">
-                              <h3>已注册能力 · {current.contributes?.capabilities.length ?? 0}</h3>
-                              <div className="shell-permission-tags">{(current.contributes?.capabilities ?? []).length ? current.contributes!.capabilities.map((c) => <code key={c}>{c}</code>) : <span className="muted">无</span>}</div>
-                            </div>
-                            <div className="hu-field-grid">
-                              <div>
-                                <h3>依赖与生命周期</h3>
-                                <p>{current.dependsOn.length ? `依赖：${current.dependsOn.join("、")}。` : "无其他业务插件依赖。"} 停用后释放所属租约与贡献。</p>
-                              </div>
-                              <div>
-                                <h3>请求权限</h3>
-                                <div className="shell-permission-tags">{current.permissions.length ? current.permissions.map((x) => <code key={x}>{x}</code>) : <span className="muted">无</span>}</div>
-                              </div>
-                            </div>
-                          </div>
-                        </article>
-                      ) : (
-                        <EmptyState
-                          icon={origin === "builtin" ? ShieldCheck : PackageOpen}
-                          title={query ? "未找到匹配结果" : origin === "external" ? "让工作台按需生长" : "此筛选下没有插件"}
-                          hint={origin === "external" ? "外部扩展的安装与托管尚未开放。" : "修改搜索或状态筛选。"}
-                        />
-                      )}
-                      <div className="hu-callout shell-system-note">
-                        <Info size={17} aria-hidden />
-                        <p>内置与外部是交付来源；启用、停用和故障是运行状态。列表发现和实际调用都会检查模块状态。</p>
-                      </div>
-                    </>
-                  ),
+                id: "title",
+                header: "插件",
+                width: 180,
+                cell: (p) => (
+                  <button
+                    className="hu-btn"
+                    type="button"
+                    onClick={() => {
+                      switchOrigin(p.origin);
+                      select(p.id);
+                    }}
+                  >
+                    {p.title}
+                  </button>
+                ),
+              },
+              { id: "state", header: "运行状态", width: 140, cell: (p) => <RuntimeBadge plugin={p} /> },
+              {
+                id: "description",
+                header: activeSection === "permissions" ? "所需权限与硬依赖" : "运行原因",
+                width: 300,
+                cell: (p) => (activeSection === "permissions" ? [...p.permissions, ...p.dependsOn.map(titleOf)].join("、") || "无" : p.reasonCode ? reasonText[p.reasonCode] : stateLabel(p)),
               },
             ]}
           />
+        </section>
+      );
+    }
+    return current ? detail(current) : <EmptyState icon={PackageOpen} title={term || filter !== "all" ? "没有匹配的插件" : "尚未安装外部扩展"} />;
+  }
+
+  return (
+    <div className="hu-module-layout shell-system-layout shell-plugin-v3 plugin-center-layout" data-testid="plugin-center">
+      {!narrow && <aside className="hu-resource-pane">{directory}</aside>}
+      <div className="hu-view-content plugin-center-view">
+        {narrow && (
+          <div className="plugin-center-list-button">
+            <Button ref={drawerTrigger} icon={List} data-testid="plugin-list-open" aria-expanded={drawer} aria-controls={drawer ? drawerId : undefined} onClick={() => setDrawer(true)}>
+              插件列表
+            </Button>
+          </div>
+        )}
+        <PageHead
+          title={titles[activeSection]!}
+          description={activeSection === "discover" ? "在安装前核对这个包所需的权限。" : "管理此 Vault 的内置功能与已安装扩展。"}
+          actions={
+            <div data-control-toolbar="">
+              {activeSection === "discover" ? (
+                <Button onClick={() => onSection("installed")}>返回插件中心</Button>
+              ) : (
+                <>
+                  {onNavigate && (
+                    <Button icon={House} onClick={() => onNavigate("home")}>
+                      固定卡片
+                    </Button>
+                  )}
+                  <Button variant="primary" icon={PackageOpen} data-testid="plugin-discover-open" onClick={() => onSection("discover")}>
+                    发现插件
+                  </Button>
+                </>
+              )}
+              <Button icon={RefreshCw} aria-label="刷新插件状态" onClick={() => void reread()}>
+                刷新
+              </Button>
+            </div>
+          }
+        />
+        <div className="shell-system-scroll hu-scroll plugin-center-content">
+          {readOnly && <Banner data-testid="plugin-readonly">此 Vault 为只读，可查看当前选择与运行情况。</Banner>}
+          {vault.isError && (
+            <Banner tone="danger" action={<Button onClick={() => void vault.refetch()}>重试</Button>}>
+              无法读取 Vault 的写入状态。
+            </Banner>
+          )}
+          {list.isError && list.data && (
+            <Banner tone="danger" action={<Button onClick={() => void reread()}>重试读取</Button>}>
+              暂时无法读取最新插件状态，当前显示上次读取的结果。
+            </Banner>
+          )}
+          {preferences.data?.state === "unrecognized" && <Banner data-testid="plugin-preferences-unrecognized">无法识别插件偏好，现按清单默认展示。下次手动更改将按新格式保存。</Banner>}
+          {feedback && (
+            <p
+              className={`plugin-center-feedback ${feedback.error ? "danger" : ""}`}
+              data-testid={feedback.error ? "plugin-change-error" : feedback.command ? "plugin-command-result" : "plugin-action-result"}
+              role={feedback.error ? "alert" : "status"}
+            >
+              {feedback.text}
+            </p>
+          )}
+          <CrossfadeSwitch activeKey={activeSection} paneClassName="hu-stack" panes={[{ key: activeSection, node: content() }]} />
         </div>
       </div>
-      {uninstall ? (
+      {narrow && (
+        <SlideDrawer
+          open={drawer}
+          title="插件列表"
+          variant="navigation"
+          testId="plugin-list-drawer"
+          initialFocusRef={searchRef}
+          returnFocusRef={drawerTrigger}
+          onClose={() => setDrawer(false)}
+          onClosed={() => {
+            if (selectionFromDrawer.current) detailHeading.current?.focus({ preventScroll: true });
+            selectionFromDrawer.current = false;
+          }}
+        >
+          <div id={drawerId} className="plugin-center-directory">
+            {directory}
+          </div>
+        </SlideDrawer>
+      )}
+      {review && (
         <Dialog
-          open
-          title={`卸载「${uninstall.title}」？`}
-          description="扩展包会被删除；它保存的数据默认保留，重新安装后可继续使用。"
-          error={uninstallError}
-          busy={uninstalling}
-          testId="plugin-uninstall-dialog"
-          initialFocusRef={cancelUninstall}
-          onClose={closeUninstall}
+          open={reviewOpen}
+          compact
+          testId={review.kind === "trust" ? "plugin-trust-dialog" : "plugin-confirm"}
+          title={review.kind === "trust" ? "核对当前扩展包" : review.alsoEnabled.length ? "同时启用所需插件？" : "以下插件将暂停运行"}
+          description={review.kind === "trust" ? `${review.plugin.title} · 版本 ${review.plugin.version}` : titleOf(review.change.id)}
+          initialFocusRef={cancelReview}
+          returnFocusRef={returnFocus}
+          busy={busy}
+          error={dialogError}
+          onClose={() => setReviewOpen(false)}
+          onClosed={() => setReview(undefined)}
           actions={
             <>
-              <Button ref={cancelUninstall} disabled={uninstalling} onClick={closeUninstall}>
+              <Button ref={cancelReview} disabled={busy} onClick={() => setReviewOpen(false)}>
                 取消
               </Button>
-              <Button variant="danger" data-testid="plugin-uninstall-confirm" loading={uninstalling} onClick={() => void submitUninstall()}>
+              <Button variant="primary" loading={busy} disabled={writeBlocked} data-testid={review.kind === "trust" ? "plugin-trust-confirm" : "plugin-dependency-confirm"} onClick={acceptReview}>
+                {review.kind === "trust" ? "信任此内容" : "确认"}
+              </Button>
+            </>
+          }
+        >
+          {review.kind === "trust" ? (
+            <>
+              {review.changed && <Banner data-testid="plugin-trust-updated">内容再次变化。请重新核对下面的摘要。</Banner>}
+              <div className="plugin-center-digest">
+                <strong>内容摘要</strong>
+                <code data-testid="plugin-trust-digest">{review.plugin.contentDigest}</code>
+              </div>
+              <h3>请求权限</h3>
+              {review.plugin.permissions.length ? (
+                <ul>
+                  {review.plugin.permissions.map((permission) => (
+                    <li key={permission}>
+                      <code>{permission}</code>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>无</p>
+              )}
+            </>
+          ) : (
+            <>
+              {review.alsoEnabled.length > 0 && (
+                <>
+                  <h3>将一并启用</h3>
+                  <ul data-testid="plugin-also-enable">
+                    {review.alsoEnabled.map((id) => (
+                      <li key={id} data-plugin={id}>
+                        {titleOf(id)}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {review.alsoDisabled.length > 0 && (
+                <>
+                  <h3>将暂停运行</h3>
+                  <ul data-testid="plugin-also-disable">
+                    {review.alsoDisabled.map((id) => (
+                      <li key={id} data-plugin={id}>
+                        {titleOf(id)}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <p className="muted">{review.alsoEnabled.length ? "确认后一次保存这些选择。" : "依赖者保留自己的开启意图，依赖恢复后可继续运行。"}</p>
+            </>
+          )}
+        </Dialog>
+      )}
+      {uninstall && (
+        <Dialog
+          open={uninstallOpen}
+          compact
+          title={`卸载「${uninstall.title}」？`}
+          description="扩展包会被删除。它保存的数据默认保留，重新安装后可继续使用。"
+          testId="plugin-uninstall-dialog"
+          initialFocusRef={cancelUninstall}
+          returnFocusRef={returnFocus}
+          busy={busy}
+          error={dialogError}
+          onClose={() => setUninstallOpen(false)}
+          onClosed={() => setUninstall(undefined)}
+          actions={
+            <>
+              <Button ref={cancelUninstall} disabled={busy} onClick={() => setUninstallOpen(false)}>
+                取消
+              </Button>
+              <Button variant="danger" data-testid="plugin-uninstall-confirm" loading={busy} disabled={writeBlocked} onClick={() => void submitUninstall()}>
                 卸载
               </Button>
             </>
           }
         >
-          <label className="shell-knowledge-inline-check">
-            <input
-              type="checkbox"
-              checked={uninstall.erase}
-              disabled={uninstalling}
-              onChange={(e) => {
-                if (!uninstallPending.current) setUninstall({ ...uninstall, erase: e.target.checked });
-              }}
-            />
+          <label className="plugin-center-check">
+            <input type="checkbox" checked={uninstall.erase} disabled={busy} onChange={(event) => setUninstall({ ...uninstall, erase: event.currentTarget.checked })} />
             同时擦除扩展数据（不可恢复）
           </label>
         </Dialog>
-      ) : null}
-      {confirm ? (
-        <Dialog
-          open
-          title={confirm.enabled ? "确认同时启用依赖" : t.plugins.confirmTitle}
-          onClose={() => setConfirm(null)}
-          error={error}
-          testId="plugin-confirm"
-          actions={
-            <>
-              <Button autoFocus onClick={() => setConfirm(null)}>
-                {t.plugins.cancel}
-              </Button>
-              <Button variant="danger" disabled={busy} onClick={() => void setEnabled(confirm)}>
-                {confirm.enabled ? t.plugins.enable : t.plugins.disable}
-              </Button>
-            </>
-          }
-        >
-          <p className="hu-confirm-description">{confirm.enabled ? `将一并启用：${confirm.alsoEnabled?.join("、")}` : t.plugins.confirmBody(confirm.alsoDisabled ?? [])}</p>
-        </Dialog>
-      ) : null}
+      )}
     </div>
   );
 }

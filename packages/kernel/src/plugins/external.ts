@@ -27,6 +27,7 @@ interface Record_ {
 export interface ExternalInfo {
   manifest: PluginManifest;
   main: string;
+  contentDigest: string;
   publisher?: string;
   tags: string[];
   /** 来源目录（folder）或解压后的临时目录（zip）；安装后不再使用。 */
@@ -349,6 +350,7 @@ export class ExternalPlugins {
       return {
         manifest,
         main,
+        contentDigest: this.packageDigest(dir, manifest.version),
         ...(typeof raw["publisher"] === "string" ? { publisher: raw["publisher"] as string } : {}),
         tags: Array.isArray(raw["tags"]) ? (raw["tags"] as unknown[]).filter((t): t is string => typeof t === "string") : [],
         dir,
@@ -475,11 +477,13 @@ export class ExternalPlugins {
     };
   }
 
-  install(source: string, grants: string[], enable: boolean): Promise<PluginStatus> {
+  install(source: string, grants: string[], enable: boolean, expectedDigest?: string): Promise<PluginStatus> {
     return this.mutate(async () => {
       const info = this.inspect(source);
       try {
         const { id, version, permissions } = info.manifest;
+        const digest = info.contentDigest;
+        if (expectedDigest !== undefined && expectedDigest !== digest) throw errors.versionConflict(digest);
         if (!isDeepStrictEqual([...grants].sort(), [...permissions].sort())) throw errors.invalidInput("授权与扩展请求的权限不一致，请重新确认");
         if (this.has(id) || this.d.plugins.has(id)) throw errors.nameConflict(`扩展已安装：${id}`);
         const target = this.pkgDir(id, version);
@@ -490,14 +494,13 @@ export class ExternalPlugins {
         const hadData = existsSync(data);
         const rollback: (() => void | Promise<void>)[] = [];
         try {
-          const digest = this.packageDigest(info.dir, version);
           mkdirSync(parent, { recursive: true });
           if (!hadParent) rollback.push(() => rmdirSync(parent));
           mkdirSync(target);
           rollback.push(() => rmSync(target, { recursive: true, force: true }));
           cpSync(info.dir, target, { recursive: true, dereference: false });
           const copied = this.inspect(target);
-          if (this.packageDigest(target, version) !== digest || !isDeepStrictEqual(info.manifest, copied.manifest) || info.main !== copied.main) reject("安装时扩展内容已变化，请重新检查");
+          if (copied.contentDigest !== digest || !isDeepStrictEqual(info.manifest, copied.manifest) || info.main !== copied.main) reject("安装时扩展内容已变化，请重新检查");
           if (!hadData) rollback.push(() => rmSync(data, { recursive: true, force: true }));
           rollback.push(this.changeIndex(this.recordFile, id, { version, grants }));
           rollback.push(this.changeIndex(this.trustFile, id, digest));
