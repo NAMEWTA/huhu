@@ -294,7 +294,7 @@ sequenceDiagram
 1. **打包版 `codex-dispatch-helper.cjs` 回归风险**：删除 `ProtectedLaunch` 时务必保留 `sessions.ts:939` 中 `controlled` 与 `codexHistoryStage` 的 `ELECTRON_RUN_AS_NODE: "1"`（以及 `engine-supervisor.ts`、`resources/bin/huhu`、`apps/server/bin/huhu` 中的 `HUHU_NODE_BIN` 与 `HUHU_CODEX_DISPATCH_HELPER`），否则打包 Electron 环境下受控 Codex 派遣会直接失败。
 2. **硬编码测试数量联动风险**：`.github/workflows/preview-platforms.yml:135` 写死 `[5, 1, 0, 0]`，`scripts/accept-linux-candidate.sh:25` 写死 `expected_tests=6`。负向包内容检查放入 `tests/e2e/packaged/packaged.spec.ts` 的 `start()` 辅助函数中，**不改变用例条数**；若后续改动用例条数，必须同步更新两处脚本。
 3. **本机无 Windows / macOS 实机验证边界**：本机 `wta-ubuntu` 仅能运行 Linux 桌面包与 Linux Server 包实机启动验证；Windows 发行包不含 `huhu-agent-pty.exe` 及 `protected-launch/helper.cjs` 的证据须通过 GitHub Actions CI（`ci.yml` / `preview-platforms.yml` / `release.yml`）实际产出制品核对，本机不得将 Linux 绿灯冒充 Windows 包验证通过。
-4. **`LaunchMenu.tsx` 窄窗口与无障碍基线**：虽仅复用 `.homecli-launch-field` `<select>`，但实施 `03` 触及前端 TSX 时仍须按 [AGENTS.md](../../../../AGENTS.md) 遵循 `zh-modern-web-guidance` 并确保无水平溢出与键盘可达。
+4. **`LaunchMenu.tsx` 窄窗口与无障碍基线**：已有字段容器承担排列，核心 Select 渲染选择控件。实施 `03` 时须按 [AGENTS.md](../../../../AGENTS.md) 遵循 `zh-modern-web-guidance` 并确保无水平溢出与键盘可达。
 
 ---
 

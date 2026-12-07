@@ -1,14 +1,14 @@
 # Issue #21 实施计划
 
-**当前原型**　[原型入口](prototype/index.html) · [候选版本与确认记录](prototype-review.md)。可见交互待用户按版本确认。
+**已签原型**　`9ea7d6ddbf62`，2026-12-06 用户确认。[原型入口](prototype/index.html) · [签收范围](prototype-review.md#用户确认)
 
 **交付点**　桌面开启 LAN 与 Linux 独立前台服务都能让手机、电脑和外部工具使用同一 Vault。最终交付包含三平台桌面安装包、Linux amd64 服务包、Web assets 和可实走的部署/恢复说明。本轮交付实施文档。各票的实际进展和验证结果从其后续同名验收报告读取，当前 43 项均待验证。[来源](source/issue-21.md) · [行为规格](spec.md) · [架构](design.md) · [决定](decisions.md) · [基线调查](research.md) · [复用台账](reuse.md)
 
-**实施交接**　01 已验收并合入 `82cea674dcd6610289c0244a36ea12d57cb128f9`。#24 04 可直接消费共享主体。02 的前置为 #25 03 的首屏过滤；P1、P2 仍分别等待用户确认。[01 证据](evidences/01-shared-principal-and-contracts.md) · [固定来源](reuse.md)
+**2026-12-07 接续。** 01/02 已验收，07 代码已入待补端到端证据，03–06、08–09 部分实现，10 待开工。按 #24 07 的 boot.ts 及 #27 05 的内联详情分头接线。09 的导航及窄屏返回供 UI03、05、06、07 采用，10 与七项在同一候选验收。[01 证据](evidences/01-shared-principal-and-contracts.md) · [批次现状](../2026-12-05-program-issues-21-24-25/handoff.md)
 
 ## 票据与直接依赖
 
-基线为 `main@b391f0a6`。每行对应一张票，数字依赖指向同表的票号。以票内指定的实际产物解除依赖。原型确认只约束对应的界面，单机资源由 Lead 统一安排。
+原始规划基线为 `main@b391f0a6`。每行对应一张票，数字依赖指向同表的票号。以票内指定的实际产物解除依赖。原型确认只约束对应的界面，单机资源由 Lead 统一安排。
 
 | 票据与唯一主责 | 交付给调用者的结果 | 直接依赖与所需产物 |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ flowchart LR
   T09 --> T10
 ```
 
-当前可先交 01。02 的默认开工条件是 #25 已在原装配树完成首屏过滤，或批次负责人已移交该写入位置。票内不依赖 UI 的工作可依据已稳定的契约提前进行，例如 03 的 Key 服务、04 的路由分类、06 的 credential provider、08 的流处理和 09 的纯导航。相应 UI、真路由或发行物齐全后才验收整票。05/07 与 06/08/09 是不同产物可并行的区段，具体排队受单机资源与同文件写者限制。
+首屏过滤与独立 Web 装配已有提交。当前可清 03 旧入口，待 #24 07 的交接 SHA 终接 boot.ts，再验证 04–08 已进入的代码。09 已有纯 URL 解析，接 #27 05 后补导航与实际 H5。资源、共享文件及发布范围按[七项编排](../2026-12-05-program-issues-21-24-25/program.md)执行。
 
 ## 写入边界和批次衔接
 
@@ -58,9 +58,9 @@ flowchart LR
 
 ## 原型、默认值与上游前提
 
-- **P1 访问与 Host**　本轮已交付可操作候选，覆盖 03 的登录、错误/限流、草稿冻结/恢复、注销保留/导出/清除，以及 04 的 Host/Key 设置、一次性明文、撤销及公开 MCP 地址，取得用户对固定指纹版本及相应页面/状态的确认后再实施对应 UI。
-- **P2 手机 H5**　同一候选的 P2 覆盖 08 的数据包去向、Web OAuth 提示和 09 的主从/返回、抽屉、Notes 小屏、触摸等价、SSH/Homecli 控制条与软键盘。当前没有已确认 P1/P2，变动影响已确认状态时按新指纹重新确认。Lead 以相同状态/主题/视口在 Linux 并排视觉核对，另做 Android/iPhone 真机实走。
-- 所有相关前端票实施前执行 `zh-modern-web-guidance` 的 search 与 retrieve，桌面按捆绑 Chromium，Web 按 Baseline Widely available/目标真机。01、后端、CLI、凭据、部署和纯装配不受原型阻塞。D02 默认值、D05 根密钥初始化、D07 OAuth 部署条件依原决定保留对应实施前确认。Magpie 只按 Issue 固定 URL 引用，复制前需取得 `a8371c0b` 并核对，DeepSeek Harness `841f76d3` 有本地核验。[D09](decisions.md#d09) · [D10](decisions.md#d10)
+- **P1 访问与 Host**　本轮已交付可操作候选，覆盖 03 的登录、错误/限流、草稿冻结/恢复、注销保留/导出/清除，以及 04 的 Host/Key 设置、一次性明文、撤销及公开 MCP 地址，上述可见状态按已签 P1 实施。
+- **P2 手机 H5**　同一候选的 P2 覆盖 08 的数据包去向、Web OAuth 提示和 09 的主从/返回、抽屉、Notes 小屏、触摸等价、SSH/Homecli 控制条与软键盘。P1/P2 已分别签收，后续改变相应可见行为时核对受影响的版本。Lead 以相同状态/主题/视口在 Linux 并排视觉核对，另做 Android/iPhone 真机实走。
+- 所有相关前端票实施前执行 `zh-modern-web-guidance` 的 search 与 retrieve，桌面按捆绑 Chromium，Web 按 Baseline Widely available/目标真机。01、后端、CLI、凭据、部署和纯装配不受原型阻塞。D02、D05、D07 已确认，Android/iPhone 真机覆盖依批次 G05 收口。Magpie 只按 Issue 固定 URL 引用，复制前需取得 `a8371c0b` 并核对，DeepSeek Harness `841f76d3` 有本地核验。[D09](decisions.md#d09) · [D10](decisions.md#d10)
 
 <a id="coverage"></a>
 

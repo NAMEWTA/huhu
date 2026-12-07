@@ -191,10 +191,10 @@ HomeCLI 当前虽由宿主 Herdr Core（HC）托管普通会话与远端机器�
 
 本单**不引入任何新页面、新面板、新抽屉或新样式规范**（D09）：
 - 删除 `plugins/homecli/src/ui/ProtectedLaunchDialog.tsx` 与 `LaunchMenu.tsx` 的 `"使用启动环境…"` 按钮；
-- 在 `LaunchMenu.tsx` 既有 `<details className="hu-form-advanced">`（“启动选项”）中复用 `.homecli-launch-field` `<select>` 结构（与同文件“目标工作树”“打开位置”“目标机模板”一致）提供“启动环境”选择；
+- 在 `LaunchMenu.tsx` 既有 `<details className="hu-form-advanced">`（“启动选项”）中按既有“目标工作树”“打开位置”“目标机模板”的字段排列，使用 `@huhu/ui` 的 `Select` 提供“启动环境”选择，保留字段名、标签、选中值与禁用语义；
 - 保留 `AgentEnvironmentSettings.tsx` 作为现有启动环境配置入口并补充一句简短的行为说明提示；
 - 简化 `plugins/automations/src/ui/TerminalApproval.tsx`，去除 `executable` 与 `unavailableReason`；
-- 涉及 TSX 改动时遵循 `zh-modern-web-guidance` 与无障碍表单标签规范（原生 `<label>` + `<select>`）。无需独立 HTML 确认原型。
+- 涉及 TSX 改动时遵循 `zh-modern-web-guidance` 与无障碍表单标签规范（标签关联到核心 Select 渲染的表单控件）。无需独立 HTML 确认原型。
 
 ---
 

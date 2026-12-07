@@ -1,12 +1,12 @@
 # Issue #24 实施计划
 
-**当前原型**　[原型入口](prototype/index.html) · [候选版本与确认记录](prototype-review.md)。可见交互待用户按版本确认。
+**已签原型**　`2bcb489c7590`，2026-12-06 用户确认。[原型入口](prototype/index.html) · [签收范围](prototype-review.md#用户确认)
 
 在全新 Vault 中，用户能从中心或来源页管理同一条业务定时，并从一次发生查到真正的领域结果。交付包含全部现役消费者、To Do 提醒、Tasks 模板派遣和指定版本草稿发送，以及证明新增模块只需自行注册的测试插件。基线为 `b391f0a6`。当前交付点为本地规格与计划，以下运行和验收均安排在后续实施阶段。[原 Issue](source/issue-24.md) · [规格](spec.md) · [设计](design.md) · [D01–D14](decisions.md)
 
 ## 票据与依赖 DAG
 
-每张票的“直接依赖”列出其消费的实际产物。表中编号与票内链接一一对应。开工前沿为 01。实施阶段每交回一项，以可读取的契约、接线或测试样本解除下一项依赖。
+**2026-12-07 接续。** 01–03 已验收；04 代码已入，补当前 E2E、领域形式化与证据。05 补 Mail 链；06 等 #28 01 后一次接终端后端及其余消费者。07→#28 06→UI08 交根 lint，08 的来源视图交 UI03/04/07，09 与七项同验。[批次逐票状态](../2026-12-05-program-issues-21-24-25/handoff.md)
 
 | 票据 | 直接依赖 | 可独立验证的结果 |
 | --- | --- | --- |
@@ -17,18 +17,18 @@
 | [05 Mail 同步与草稿发送](tasks/05-mail-chain.md) | 04 | 每账户一条内置同步，用户一次性安排指定草稿版本，经 Outbox 查询原结果。 |
 | [06 其余业务消费者](tasks/06-remaining-consumers.md) | 04 | Notes、Versioning、Ledger、SSH、观察、通用规则与专注均按真实路径接入并停掉对应旧执行权。 |
 | [07 清理旧入口与调度门禁](tasks/07-legacy-removal-and-lint-gate.md) | 04、05、06 | 每个来源交权后移除共享旧核心，核销 L1–L11，完成后端清理与 lint 正反例。 |
-| [08 工作台与来源视图](tasks/08-workbench-ui-and-source-views.md) | 04、05 | 统一列表、详情、动态编辑和历史通过真实的 Task/Mail 来源契约往返。额外需要固定指纹原型确认。 |
+| [08 工作台与来源视图](tasks/08-workbench-ui-and-source-views.md) | 04、05 | 统一列表、详情、动态编辑和历史通过真实的 Task/Mail 来源契约往返。按已确认的 2bcb489c7590 验收。 |
 | [09 注册、规模与端到端整合](tasks/09-registration-scale-e2e.md) | 07、08 | 在同一候选验证最小注册插件、全量来源、权限/恢复、1,000/100,000 样本和原工作台回归。 |
 
 01 → 02 → 03 建立核心，04 开始切生产执行权。05 与 06 可以分别推进。只要 04/05 的来源契约与 UI 确认可用，08 就可与剩余消费者或 07 并行。07 需看到 04、05、06 每一批已撤销的旧执行权。07 与 08 联合解锁 09。规模夹具及原型可提前准备。真正的端到端验收使用整合后的候选。
 
 ## 前置与跨 Change 交接
 
-- **插件启停。** 整合顺序为 #25 → #24 → #21。#25 提供 `desiredEnabled / selectionSource / runtimeState / reasonCode`、先拒绝新调用再释放的作用域，以及 ExposureStore 原子写与只读保护。#24 用 `blocked / plugin-disabled` 表示已存计划来源停用，保留定义快照和用户覆盖，复启时幂等确保。推荐的新 Vault 启用 tasks/notes/automations，其他八项默认关闭，矩阵由 #25 实施前确认。为测试显式启用 Mail、homecli 及需要的 MCP。插件中心与工作台同读投影。[#25 决策](../2026-12-05-issue-25-plugin-default-enabled/decisions.md)
-- **稳定主体。** #24 的手动意图、`Occurrence.createdBy`、Tasks 扫描/模板派遣直接复用共享的 `stablePrincipal(caller, subject)`。若 #21 的独立契约先合，04 直接消费。否则 04 依同一签名先落非 Web 分支，再由 #21 落 Web 分支与认证。Web 持久归属为 `[vaultInstance, "web", webKeyId]`，临时资源仍为 `web:<sessionId>`。#21 在 `boot.ts` 汇总私有与公开 MCP registry，停止公开监听时只注销该代 registry。两个 Change 不同时改同一函数。[#21 D03](../2026-12-05-issue-21-web-h5-unified-host/decisions.md#d03)
+- **插件启停。** 整合顺序为 #25 → #24 → #21。#25 提供 `desiredEnabled / selectionSource / runtimeState / reasonCode`、先拒绝新调用再释放的作用域，以及 ExposureStore 原子写与只读保护。#24 用 `blocked / plugin-disabled` 表示已存计划来源停用，保留定义快照和用户覆盖，复启时幂等确保。已确认新 Vault 启用 tasks/notes/automations，其他八项默认关闭。为测试显式启用 Mail、homecli 及需要的 MCP。插件中心与工作台同读投影。[#25 决策](../2026-12-05-issue-25-plugin-default-enabled/decisions.md)
+- **稳定主体。** #24 的手动意图、`Occurrence.createdBy`、Tasks 扫描/模板派遣直接复用共享的 `stablePrincipal(caller, subject)`。#21 01 已合入，共享主体由 04 直接消费；Web 认证接 #21 实际入口。Web 持久归属为 `[vaultInstance, "web", webKeyId]`，临时资源仍为 `web:<sessionId>`。#21 在 `boot.ts` 汇总私有与公开 MCP registry，停止公开监听时只注销该代 registry。两个 Change 不同时改同一函数。[#21 D03](../2026-12-05-issue-21-web-h5-unified-host/decisions.md#d03)
 - **外部动作。** 02 接 #25 01 的清单解析、#25 04 的外部包和 #25 03 的 Dispatcher 变更。02 唯一负责动作字段、注册权限及已绑定命令的内部准入，再向 #21 03 交还 Dispatcher。02 将首版可安装包与领域回执夹具按提交和内容指纹交 03 使用，再由 09 接手集成。09 的合入产物交 #21 10 冻结整合候选。[02](tasks/02-registry-builtin-plan-store.md) · [09](tasks/09-registration-scale-e2e.md)
 - **装配与 UI。** Lead 按顺序整合 Vault/偏好 → 插件注册 → `#25` 内置插件激活 → `#24` 内置动作注册/`ensureBuiltin` → 私有回环 → `#25` 外部扩展协调与 `#24` 获准外部动作注册 → `#21` 公开监听与 `McpRegistries`。`#24 02` 写入 `boot.ts` 与外部桥接等待 `#25 04` 交接提交；`#21 04` 写入 `boot.ts` 等待 `#24 07` 交接提交。基础 `contributions.ts` 留在 `@huhu/workbench`，`#25 03` 完成首屏隐藏与 `PluginFilter` 改动后，`#21 02` 提取 `packages/workbench-app` 时保留 `PluginFilter` 与 `appearance.bindVault`。`#24 09` 接手 `#25 07` 在 `automation-center.spec.ts` 中加入的 P36 用例并保留停用零投递判据。[批次交接](../../../system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md)
-- **实施前确认。** D03 的 SSH 面板粒度和专注归类影响 06 及对应 UI/回归。D10 的 `<vault.root>/.huhu/automations/automations.sqlite`（含 DELETE 日志模式、原库只读与热写数据包排除）与计划不随 Git 同步影响 02/03。D13 零兼容切换已按根规则固定，实施前只需核对旧版重建说明的对象与措辞。08 的可见交互须待用户确认本次固定版本后实施，前端另须先执行 `zh-modern-web-guidance` 的 search/retrieve。确认记录须覆盖中心、Tasks、Mail、宽窄屏和键盘状态。本次候选的完整指纹及确认范围见[走查记录](prototype-review.md)。[实施前确认](spec.md#实施前确认) · [T3 规范](../../archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/spec.md)
+- **实施依据。** D03、D10、D13 已于 2026-12-06 签收。08 在中心、Tasks、Mail、宽窄屏和键盘场景对照固定指纹。前端先执行 zh-modern-web-guidance 的 search/retrieve。[决定](decisions.md) · [原型签收](prototype-review.md) · [七项编排](../2026-12-05-program-issues-21-24-25/program.md)
 - **上游。** Orca `272f5641`、T3Code `6a00740f`、Cronicle `58594f35`、Kestra `61fba498` 依据 Issue 固定 URL 引用，复制源码前需拉取对应提交核对。选择本项目已有组件、时钟和领域端口的路径可直接按台账落位。[复用依据](reuse.md)
 
 ## 写者边界与执行权

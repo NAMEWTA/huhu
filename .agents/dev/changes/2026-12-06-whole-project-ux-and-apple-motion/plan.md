@@ -3,18 +3,20 @@
 - **目标**：在桌面端（Electron 44.9.1 / Chromium 152）与独立 Web / H5 全仓落地「复杂留给系统（UX 八项原则）」与「Apple 级细腻丝滑的状态变化动效语言」，经 Gemini 顾问评审、交互原型确认、全路径亲手走查、1,000 条真实夹具性能测量与独立 GPT（`gpt-6.2-sol high`）两轴审查闭环后，通过三平台 CI 合并上线。
 - **共享上下文**：
   - 原始需求与基线：[source/request.md](source/request.md)（`main@b2b1352b`，2026-12-06）
-  - 需求简报与决策：[brief.md](brief.md) · [decisions.md](decisions.md)（D01–D16）
+  - 需求简报与决策：[brief.md](brief.md) · [decisions.md](decisions.md)（D01–D18）
   - 审计证据与复用：[research.md](research.md) · [reuse.md](reuse.md)（含 12 篇 Modern Web Guidance 能力与回退策略）
   - 设计规范与引导：[design.md](design.md) · [guide.md](guide.md)
   - 权威行为契约：[spec.md](spec.md)（S01–S10）
-  - 执行主机与团队：[environment.md](../../context/environment.md) · [huhu-development.md](../../context/team/huhu-development.md) · 根 `AGENTS.md`
+  - 执行主机与团队：[environment.md](../../context/environment.md) · [批次全 GPT 团队](../../context/team/huhu-development-gpt.md) · 根 `AGENTS.md`
 - **接续点**：**离线 26 文件交互原型已完成并通过 23/23 无头浏览器断言与 4 图复核（SHA-256 `59901219851b04f2c920eb636f8f7492cb2994ab52225d5181ae904aef01f2e1`，见 [prototype-review.md](prototype-review.md)），尚未修改任何生产代码**。`01` 剩余工作仅为完成 Gemini 顾问评审与用户对原型及 D03/D07/D10 的书面确认（勿重做原型）；确认后即可在功能 UI 合拢后从 `02` 开工。
+- **与核心 UI 的交接。** UX02/03 独占动效与浮层原语，UI02 在同一实现上交付菜单及反馈作者接口。UX04/05/09 与 UI07、UX06/08 与 UI03、UX07 与 UI05、UX10 与 UI04、UX11 与 UI05/06 按模块共用写者、提交与证据。P1–P4 已签于核心 UI 原型，仅覆盖其交互。UX 的 D03/D07/D10 仍按本成员记录确认。[核心 UI 计划](../2026-12-07-core-ui-plugin-contract/plan.md) · [七项接续](../2026-12-05-program-issues-21-24-25/handoff.md)
 - **交付点**：经亲手走查、性能实测与独立 GPT 审查闭环，通过三平台（Windows x64 / macOS ARM64 / Linux x64）+ Linux Standalone Web CI 后合并推送至 `origin/main` 并归档收尾（依据用户原始目标与 `dev-huhu-mode`）。
-- **统一批次编排对接（必读）**：本 Change 已并入 [六变更统一批次计划](../2026-12-05-program-issues-21-24-25/program.md#跨-change-冲突裁决与可整合项)，在团队批次开发中按以下冲突裁决与补遗推进（纠正 `source/request.md` 中“#21/#24/#25/#27 已在 `b2b1352b` 全部完成”的过早假定）：
+- **统一批次编排对接（必读）**：本 Change 已并入 [七项统一批次计划](../2026-12-05-program-issues-21-24-25/program.md#跨-change-冲突裁决与可整合项)，在团队批次开发中按以下冲突裁决与补遗推进（纠正 `source/request.md` 中“#21/#24/#25/#27 已在 `b2b1352b` 全部完成”的过早假定）：
   - **C02 / C03 / C04（功能 UI 优先，UX 严格后置）**：`06`（Tasks）须在 `#24 08 → #27 05 → #21 09` 之后基于 `#27 05` 内联 `TaskDetail` 实施（废止原票对模态 `TaskEditor` 的旧指针）；`09`（Automations）须在 `#24 08` 之后基于统一 UI 实施（跳过已被 `#24 08` 删除的 `RuleEditor.tsx`/`RuleDetails.tsx`）；`10`（Mail）须在 `#24 08` 之后实施；`11`（HomeCLI/SSH）须在 `#28 03 → #21 09` 之后实施（将 `LaunchMenu` 启动环境控件收口为 `@huhu/ui <Select>` 且保留 `WorkspaceCloseDialog` 任务关闭保护）。
   - **C05（补齐两处遗漏）**：① 将 **`packages/workbench-app/**`** 正式纳入 **`04`** 写入域（排在 `#21 09` 15 模块深链之后）；② 全仓实有 **7 处 `<WorkbenchToaster>` + 1 处 `<Toaster>`**，在 **`10`** 补删原 D01 遗漏的 `plugins/mail/src/ui/MailModule.tsx:604` 与 `plugins/ledger/src/ui/index.tsx:281`。
-  - **C06（断点锁定）**：`04` 将 `apps/desktop/src/main/index.ts:235` 的 `minWidth` 由 `800` 调至 `820`，全仓维持 `< 820px` 断点不变；`11` 的 Versioning 窄屏对齐为共享 `useNarrowNavigation()`（`< 820px`，替代原 `< 760px`）。
-  - **C07 / C09 / C10**：`12` 亲手走查与 1,000 条夹具须显式启用 `#25` 默认关闭的插件；终验、独立 `gpt-6.2-sol high` 审查、三平台 CI、根 `evidence.md` 与 `dev-archive` 汇入统一批次 Wave 7 单一候选冻结与 `v0.0.4` 发布；保留 Gemini 方案/文案/交互顾问（节点 A/B/C，不写代码）。
+  - **C06（待 G03 确认的实施基线）**：`04` 将 `apps/desktop/src/main/index.ts:235` 的 `minWidth` 由 `800` 调至 `820`，全仓维持 `< 820px` 断点不变；`11` 的 Versioning 窄屏对齐为共享 `useNarrowNavigation()`（`< 820px`，替代原 `< 760px`）。
+  - **C07 / C09 / C10**：`12` 亲手走查与 1,000 条夹具须显式启用 `#25` 默认关闭的插件；终验、独立 `gpt-6.2-sol high` 审查、三平台 CI、根 `evidence.md` 与 `dev-archive` 汇入统一批次 Wave 7 单一候选冻结与下一个正式补丁发布；保留 Gemini 方案/文案/交互顾问（节点 A/B/C，不写代码）。
+  - **D17 / D18（2026-12-07 用户已锁定）**：① 本 Change 原型（`59901219851b`）严格限定为**「方向与动效校准原型」**——100% 保留现有全部模块功能与页面骨架，严禁因原型演示浓缩或演示合并 Tab 删减任何既有功能；② **零兼容与全面重构铁律**——代码是最新的证据，无需任何兼容性，不允许留存冗余残旧兼容代码导致代码膨胀，遇到设计模式或架构存在缺陷时禁止继续打补丁，必须直接重建重构并同提交清零旧代码。
 
 ---
 

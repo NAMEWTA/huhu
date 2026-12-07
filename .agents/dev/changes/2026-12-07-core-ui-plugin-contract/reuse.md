@@ -1,0 +1,52 @@
+# 现状与复用调查
+
+2026-12-07，核对 Huhu `main@2d3425aa11e24e2bcfdbbe7761e40b552dbae806` 的生产源码。下文的数字是源码清点，交互效果留给[规格中的实机验收](spec.md)。在途 Change 的状态按同日工作区文档读取。
+
+## 一次任务操作经过哪些边界
+
+1. 任务插件的 `contributions` 将 `TasksModule` 和首页卡片交给工作台。`WorkbenchShell` 在 `ContributionRegistry` 登记它们，Electron 与 Web 各自的入口都渲染 `WorkbenchApp`。这里已有容纳业务页面的插槽和生命周期。[任务贡献](../../../../plugins/tasks/src/ui/index.tsx) · [贡献类型与注册表](../../../../packages/workbench/src/contributions.ts) · [工作台](../../../../packages/workbench-app/src/workbench.tsx) · [桌面入口](../../../../apps/desktop/src/renderer/main.tsx) · [Web 入口](../../../../apps/web/src/main.tsx)
+2. 快速新建表单已有 `Button`、`IconButton` 和 `Dialog`，也有手写的提交按钮。草稿、输入法合成、只读判断、重试意图和创建回调在插件中，各有业务用途。批量操作则由插件选择器命中 `.hu-btn`，重写按钮高度、内边距、背景和悬停色。前者给出了业务与组件分工的样本，后者给出了检查应当报错的真实样本。[快速新建](../../../../plugins/tasks/src/ui/TaskQuickAdd.tsx) · [批量操作](../../../../plugins/tasks/src/ui/TaskOrganization.tsx) · [插件 CSS](../../../../plugins/tasks/src/ui/tasks.css)
+3. 核心 `Button` 已经处理加载、禁用和可访问状态，也接受通用 HTML 属性，包括 `className`、`style`。`@huhu/ui` 还直接导出 Radix `Popover` 命名空间。调用方可以在拿到核心类名后重写外观，也可自行拼浮层。这解释了为什么组件存在、颜色检查通过，仍不足以保证控件行为一致。[控件实现](../../../../packages/ui/src/components/ui.tsx) · [公开导出](../../../../packages/ui/src/index.ts) · [插件菜单用例](../../../../plugins/homecli/src/ui/SpaceActionsMenu.tsx)
+
+另一方向也有混用。核心 `tw.css` 用 `.hu-ssh-console-bar > .hu-btn` 定义特定工作区的按钮样式，`core.css` 则有知识文档工具栏的分段按钮规则。清点须同时检查插件覆盖核心和核心按业务页面改皮肤的两种情况。[SSH 工具栏](../../../../packages/ui/src/styles/components/tw.css) · [知识文档工具栏](../../../../packages/ui/src/styles/components/core.css)
+
+## 能直接复用的 Huhu 实现
+
+| 已有能力 | 在本 Change 中的用途 |
+| --- | --- |
+| 主题 schema、生成器、共享 Token 与 `AppearanceController` | 四套主题各有浅深模式，控制器下发字号、密度和动效偏好。沿用生成物漂移与对比度测试。插件通过公开角色取值，主题原值和组件内部变量由核心管理。[主题生成器](../../../../packages/ui/scripts/gen-themes.ts) · [共享 Token](../../../../packages/ui/src/styles/tokens.css) · [外观控制器](../../../../packages/ui/src/theme.ts) · [主题测试](../../../../packages/ui/test/theme.test.ts) |
+| `PageLayout`、`SettingsGroup`、`DataTable`、`Dialog`、`MasterDetailPane`、动效与反馈 | 页面插槽、控件、受控开关、返回焦点和动效偏好已有生产消费者。缺少的标准变体在所属组件补齐。底层已有原生 HTML、React Aria、Radix、TanStack 和 Sonner，各依赖留在相应封装内。[页面骨架](../../../../packages/ui/src/components/PageLayout.tsx) · [模态](../../../../packages/ui/src/components/Dialog.tsx) · [分栏](../../../../packages/ui/src/components/MasterDetailPane.tsx) · [动效](../../../../packages/ui/src/components/motion.tsx) · [依赖](../../../../packages/ui/package.json) |
+| 七层 CSS、Stylelint、Oxlint、PostCSS 归属检查 | 现有层序将 `modules` 放在 `components` 之后。颜色字面量、部分类名、跨包归属和手写页面骨架已有检查，规则也有正反夹具。可以在相同的 `pnpm lint` 与 CI 入口补上插件属性、选择器和公共组件调用检查。[样式入口](../../../../packages/ui/src/styles/index.css) · [CSS 归属](../../../../scripts/check-css-ownership.mjs) · [界面颜色](../../../../scripts/check-ui-colors.mjs) · [布局规则](../../../../scripts/lint-shared-layout.mjs) · [规则夹具](../../../../scripts/check-lint-rules.mjs) · [CI](../../../../.github/workflows/ci.yml) |
+| 业务几何与内容适配器 | 邮件保存联系人栏宽，任务树按深度缩进。账本 `LedgerChart` 在画布容器上读取角色色，监听外观变化。共享 `TerminalView` 把终端角色色交给 xterm。OK 编辑器在 `.ok-root` 内映射主题。三种输入分别需要布局、专业渲染、受限样式作用域。[邮件](../../../../plugins/mail/src/ui/MailModule.tsx) · [任务树](../../../../plugins/tasks/src/ui/TasksNav.tsx) · [账本](../../../../plugins/ledger/src/ui/LedgerChart.tsx) · [终端](../../../../packages/ui/src/components/TerminalView.tsx) · [编辑器](../../../../packages/editor/src/rich/token-map.css) |
+
+## 十个插件的清点起点
+
+口径为 Git 跟踪的 `plugins/*/src/**/*.css` 和 `plugins/*/src/**/*.tsx`。按钮列是排除 `.test.tsx`、`.spec.tsx` 后字面 `<button` 开始标签的出现次数，含换行标签。它是逐处判断控件语义的线索。即便计数为零，画布颜色、内联样式和共享类覆盖仍要单独检查。
+
+| 插件 | CSS 文件 | 按钮标签 | 核对入口 |
+| --- | ---: | ---: | --- |
+| automations | 1 | 5 | [计划编辑](../../../../plugins/automations/src/ui/RuleEditor.tsx) |
+| homecli | 2 | 15 | [空间操作菜单](../../../../plugins/homecli/src/ui/SpaceActionsMenu.tsx) |
+| inbox | 1 | 6 | [收件箱与详情](../../../../plugins/inbox/src/ui/InboxModule.tsx) |
+| ledger | 1 | 0 | [报表与图表](../../../../plugins/ledger/src/ui/ReportCharts.tsx) |
+| mail | 1 | 8 | [账号行菜单](../../../../plugins/mail/src/ui/MailAccountRow.tsx) |
+| notes | 3 | 53 | [笔记菜单](../../../../plugins/notes/src/ui/NoteContextMenu.tsx) |
+| safe | 1 | 4 | [条目编辑](../../../../plugins/safe/src/ui/EntryEditor.tsx) |
+| ssh | 4 | 31 | [浮动菜单](../../../../plugins/ssh/src/ui/FloatingMenu.tsx) |
+| tasks | 2 | 20 | [快速新建](../../../../plugins/tasks/src/ui/TaskQuickAdd.tsx) |
+| versioning | 2 | 6 | [历史与差异](../../../../plugins/versioning/src/ui/VersioningModule.tsx) |
+| **合计** | **18** | **148** | **58 个 TSX 文件含这些按钮标签** |
+
+另有 10 份插件样式表出现 `.hu-btn` 字样。任务与邮件的插件样式表各定义一组 `@keyframes`。检查需结合选择器的目标和声明内容判定。工作台内建页面、宿主与编辑器自有外框也在规格范围内，未计入插件表。
+
+## GitHub 复用依据
+
+| 固定版本 | 查到的机制 | Huhu 采用的部分与边界 |
+| --- | --- | --- |
+| DeepSeek Harness `fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159`，与 `temp/sources/deepseek-harness` 一致 | `ui-theme` 持有色阶、语义别名、字体与动效，业务包消费角色值。跨模块控件差异通过共享原语的参数表达。它也对所有客户端样式中的 hover 输入条件做可执行检查。[样式规范与所有者](https://github.com/deepseek-ai/deepseek-harness/blob/fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159/docs/web-styling.md#component-rules) · [hover 正反检查](https://github.com/deepseek-ai/deepseek-harness/blob/fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159/packages/client/ui-theme/tests/hover-styles.client.spec.ts) | 采用统一所有者、组件变体、可执行规则的做法。Huhu 继续使用现有 CSS 分层和组件技术栈。 |
+| DeepSeek Harness，同一提交 | Web 配置加载右侧栏插件。插件登记关闭当前、其他或右侧标签的动作，提供可用性和回调。`MenuOverlay` 把动作交给共享 `Menu` 处理焦点、关闭和退场。插件还可向 `contextMenu.content` 注入自己的内容。[实际装配](https://github.com/deepseek-ai/deepseek-harness/blob/fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159/packages/bundle/web-app/cordis.patch.yml#L284-L292) · [插件调用](https://github.com/deepseek-ai/deepseek-harness/blob/fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159/packages/client/ui-sidebar-right/src/client/index.ts#L138-L163) · [宿主渲染](https://github.com/deepseek-ai/deepseek-harness/blob/fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159/packages/client/ui-context-menu/src/client/View.tsx#L45-L60) | Huhu 可让菜单直接消费业务动作。插槽内容仍能绘制自己的 React 树，因此消费端约束和真实渲染验收都有独立作用。采用现有 `ContributionRegistry` 即可。 |
+| Grafana v12.2.0，`92f1fba9b4b6700328e99e97328d6639df8ddc3d` | `PanelPlugin.setPanelOptions` 让作者描述选项，宿主选择标准编辑控件。Table 用标准开关，也给分页指定 `PaginationEditor`。公共主题接口支持自定义的 React 面板。[选项 API](https://github.com/grafana/grafana/blob/92f1fba9b4b6700328e99e97328d6639df8ddc3d/packages/grafana-data/src/panel/PanelPlugin.ts#L215-L265) · [实际 Table 插件](https://github.com/grafana/grafana/blob/92f1fba9b4b6700328e99e97328d6639df8ddc3d/public/app/plugins/panel/table/module.tsx#L175-L224) · [主题接口](https://github.com/grafana/grafana/blob/92f1fba9b4b6700328e99e97328d6639df8ddc3d/packages/grafana-ui/src/themes/ThemeContext.tsx#L65-L108) | 采用标准设置由核心渲染、专业内容有明确入口的分工。Huhu 进一步限制专业适配器的作用域与主题输入，业务页面继续由 React 组合。 |
+
+## 平台依据
+
+已执行 Modern Web Guidance 的 `search` 与 `retrieve`，核对 `css`、`color`、`dark-mode`、`motion`、`natural-interactions`、`dialog`、`accessibility` 与 `size-aware-styling`。据此将可见焦点、关闭回焦、尺寸随容器、触屏替代操作、减少动效时仍有结果反馈列入验收。当前工作区通过 Electron 二进制的 `process.versions` 读得 **Electron 44.9.1 / Chromium 152.0.7977.167**。独立 Web 的共同能力按 Baseline Widely available 判断，范围外特性的回退放在核心组件中。[Huhu 平台约定](../../../../AGENTS.md) · [原生对话框的平台行为](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog)

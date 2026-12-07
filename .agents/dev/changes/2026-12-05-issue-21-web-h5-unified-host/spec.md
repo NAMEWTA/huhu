@@ -1,6 +1,6 @@
 # Issue #21 统一 Host 的行为规格
 
-**当前原型**　[原型入口](prototype/index.html) · [候选版本与确认记录](prototype-review.md)。可见交互待用户按版本确认。
+**已签原型**　`9ea7d6ddbf62`，2026-12-06 用户确认。[原型入口](prototype/index.html) · [签收范围](prototype-review.md#用户确认)
 
 ## 问题与目标体验
 
@@ -175,4 +175,4 @@ P1 覆盖登录/限流/冻结恢复、注销选择、Host 与 Key 设置。P2 �
 
 本期排除手机原生工程、本地 Vault、离线副本/同步、LiveSync/CouchDB、跨设备调度归属、CRDT、多租户/账号/RBAC、OAuth 登录中心、MCP 协议升级及 kernel/vault 的预先拆分。旧邀请 CRUD/UI、`#invite=`、旧 Key 格式/能力、`StoredMcp.transport`、`mcpRecoveryGeneration()` 的 `"legacy"` 分支和旧 Web 构建链在替换调用方时一并清理，用户文件只由用户处置。应用内邮箱 OAuth 是独立的模块授权。
 
-D02 的限额、D05 的显式根密钥初始化、D07 的 Web OAuth 部署条件依原决定留待对应实施前确认。#25 的 11 插件矩阵由 #25 确认，当前提案为 tasks、notes、automations 开启，其他八项（含内核 mcp）关闭。本 Change 消费结果，测试需显式启用涉及的插件。#24 负责意图摘要与计划恢复，#21 先提供唯一 `stablePrincipal`，最终按 #25 → #24 → #21 整合。[决定总览](decisions.md) · [#25 决定](../2026-12-05-issue-25-plugin-default-enabled/decisions.md) · [#24 决定](../2026-12-05-issue-24-automations-refactor/decisions.md)
+D02 的限额、D05 的显式根密钥初始化、D07 的 Web OAuth 部署条件均已于 12 月 6 日确认。#25 已签的 11 插件矩阵为 tasks、notes、automations 开启，其他八项（含内核 mcp）关闭。本 Change 消费结果，测试需显式启用涉及的插件。#24 负责意图摘要与计划恢复，#21 先提供唯一 `stablePrincipal`，共享接线按 #25 → #24 → #21 交付，七项在同一候选终验。[决定总览](decisions.md) · [#25 决定](../2026-12-05-issue-25-plugin-default-enabled/decisions.md) · [#24 决定](../2026-12-05-issue-24-automations-refactor/decisions.md)

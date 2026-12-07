@@ -21,4 +21,4 @@ flowchart LR
   T05 --> T06["06 整合验收"]
 ```
 
-**接续点**　01 在 `d9a01b768d39900a8d3eec41c52163010830e805` 验收，02 接手分类树存储和色号契约。用户于 2026-12-06 确认树、卡片及详情原型。03 和 04 已完成实施及定向 Linux Electron 验收。[03 证据](evidences/03-tree-graph-and-selection.md) · [04 证据](evidences/04-badges-and-create.md) [01 证据](evidences/01-subtree-scope.md) 02 先移交 TaskFolderEditor.tsx 和 TasksNav.tsx 的新契约 SHA，03 再接手树导航和排序。02 同一提交的 Tasks 注册文件交 #24 04。05 交出的公共离开处理供 #21 09 的 Tasks 接入。06 将结果移交 #21 10。后续 E2E 在现有 `tasks-layout.spec.ts` 增加「父分类聚合与批选」「分类色号与移动」「直接编辑与未保存返回」等命名用例，由 Lead 串行运行；其余单测和验收方式见各票。产品观察原件留于 `temp/dev/2026-12-05-issue-27-task-tree-and-detail/`。
+**2026-12-07 接续。** 01–04 已验收。[01](evidences/01-subtree-scope.md) · [02](evidences/02-folder-color-allocation.md) · [03](evidences/03-tree-graph-and-selection.md) · [04](evidences/04-badges-and-create.md)。05 接 #24 08，沿 `811a1dc4561e` 完成内联详情及离开保护，将同一 T2 草稿场景交 #21 09，然后由 UX06/UI03 同一写者完成控件与交互采用。06 在七项的统一候选走 `tasks-layout.spec.ts` 的父分类聚合/批选、分类色号/移动及直接编辑/未保存返回。[签收](prototype-review.md) · [批次现状](../2026-12-05-program-issues-21-24-25/handoff.md)

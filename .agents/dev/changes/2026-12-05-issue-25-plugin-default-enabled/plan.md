@@ -1,12 +1,12 @@
 # Issue #25 插件默认启停实施计划
 
-**当前原型**　[原型入口](prototype/index.html) · [候选版本与确认记录](prototype-review.md)。可见交互待用户按版本确认。
+**已签原型**　`9f6ebd0ae2d2`，2026-12-06 用户确认。[原型入口](prototype/index.html) · [签收范围](prototype-review.md#用户确认)
 
 ## 目标与接续点
 
-从新 Vault 扫描插件、按需启用，到关闭后从旧页面或外部工具再次调用，每一步都以本 Vault 的显式选择、插件清单和 Engine 准入结果为准。交付的产品要能在全部可选插件关闭时重新打开插件中心。此计划针对 `main@b391f0a6`，本阶段交付本地规格、七张票据和插件中心候选原型。[原始 Issue](source/issue-25.md) · [正式规格与 P01–P42](spec.md#验收) · [现状证据](spec.md#现状证据)
+从新 Vault 扫描插件、按需启用，到关闭后从旧页面或外部工具再次调用，每一步都以本 Vault 的显式选择、插件清单和 Engine 准入结果为准。交付的产品要能在全部可选插件关闭时重新打开插件中心。原始计划基线为 `b391f0a6`。[原始 Issue](source/issue-25.md) · [正式规格与 P01–P42](spec.md#验收) · [现状证据](spec.md#现状证据)
 
-01 清单契约可在取得实施授权后开工。05 已交付可操作候选，尚待用户对固定版本给出确认。[05 进度](evidences/05-plugin-center-prototype.md) K1 按 `AGENTS.md` 固定为无兼容直接替换（不在本计划内预留旧偏好迁移分支，仅确认重新配置说明措辞；如用户后续变更项目政策再另行立项）。K2 十一项内置矩阵采用推荐基线，实施前向用户核对；若改选 `automations` 或 `mcp`，除修订 01 清单/测试与 07 夹具外，还需同步核对 `#24` 全新 Vault 演示、`#21` CLI/MCP 实测与批次组合旅程前置。05 的固定版本确认是 06 的真实前置，01–04 的开发可独立推进。[K1、K2](decisions.md#需用户在实施前确认的开关) · [结构与所有权](design.md#状态所有权)
+**2026-12-07 接续。** 01–05 有完成证据。06 与 07 代码已入，当前补分票证据、视觉与 P36/P40 端到端验证。K1/K2 已于 12 月 6 日确认。插件中心交 UX05/UI07，启停矩阵作为 UI09 的双端输入。[05 证据](evidences/05-plugin-center-prototype.md) · [产品决定](decisions.md) · [七项接续](../2026-12-05-program-issues-21-24-25/handoff.md)
 
 ## 票据与依赖 DAG
 
@@ -22,7 +22,7 @@
 | [06 插件中心正式界面](tasks/06-plugin-center-ui.md) | 03、04、05 | 管理与安装真实接口、首屏过滤、已确认原型及范围 | 桌面/Web 共用的意图开关、来源与原因、恢复默认、依赖和内容确认 |
 | [07 夹具与端到端回归](tasks/07-fixtures-and-e2e-regression.md) | 02、03、04、06 | 两库夹具、管理/调度结果、可安装包与真实 UI 控件 | 最小测试前置、真实 CLI/MCP 与浏览器联验 spec、任务到点与回收计数及 Lead 运行入口 |
 
-逐轮移除当前无前置的节点，结果为 `{01, 05} → {02} → {03} → {04} → {06} → {07}`。02、03、04 一旦具备所需产物可继续，不用等待 05 的用户反馈。06 需同时看到生产接口和用户确认。共享文件的交接按下表顺序完成。
+票据产物顺序为 `{01,05} → 02 → 03 → 04 → 06 → 07`。06 所需的用户原型确认已取得，07 的跨端验证随批次候选进行。
 
 ## 共享接口与文件归属
 
@@ -79,4 +79,4 @@
 1. **开发验证**。各票在实际分支核对上述符号，只运行受影响的定向单测，仓库根 `pnpm exec vitest run <单个文件>`，一次一个文件。Playwright 由实施者编写，07 汇总准确 spec 与筛选名。Lead 串行执行定向 E2E，每次一个 worker。真实视觉取证归 Lead，实施者报告明确列出未运行项。[仓库资源与测试规则](../../../../AGENTS.md) · [环境记录](../../context/environment.md)
 2. **整合验收**。Lead 回收已完成的临时 worker，在同一候选版本先核对 01–07 的产物和原型指纹。以三样例空 Vault、相反选择的两库、只读/旧格式样本、可安装包、保留工具授权的 CLI/MCP 客户端、已有 Task 提醒为输入，按 P01–P42 收集投影、偏好字节、回执/投递与真实入口结果。Linux 桌面和浏览器各自在同一状态、主题、密度、视口与确认原型逐页比对。缺少浏览器、客户端或实际到点记录时，该项目标为待验。
 3. **最终套件**。仅在最终验收且资源门槛满足时，由 Lead 在一个工作树对同一候选集中串行跑所需完整套件。Vitest 最多三个 worker，Playwright 一个，全仓类型检查逐包串行。单测、构建、E2E、独立开发服务等共用本机一个验证名额。开始前复核系统与父 cgroup 的可用内存、磁盘与 inode。通过以实际出口状态与可观察验收为准。[仓库约定](../../../../AGENTS.md)
-4. **批次交接**。推荐整合顺序为 #25 → #24 → #21。#25 独立验收作用域与来源恢复。#24 以 `blocked / plugin-disabled` 和 `ensureBuiltin` 验证恢复原计划且不覆盖参数。#21 迁移 `WorkbenchApp` 时保留 `PluginFilter` 和 `appearance.bindVault`，同时复验同一 Engine 的桌面/Web/CLI/MCP。稳定的 `[vaultInstance, "web", webKeyId]` 与公开/私有 MCP registry 的汇总归 #21/#24，保持在各自写入边界内。[批次契约](../../../system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md#lead-锁定的跨-change-契约wave-1-收敛结果基线-mainb391f0a6) · [#24 来源](../2026-12-05-issue-24-automations-refactor/source/issue-24.md) · [#21 来源](../2026-12-05-issue-21-web-h5-unified-host/source/issue-21.md)
+4. **批次交接**。生命周期接线顺序为 #25 → #24 → #21，终验与七项共同进行。#25 独立验收作用域与来源恢复。#24 以 `blocked / plugin-disabled` 和 `ensureBuiltin` 验证恢复原计划且不覆盖参数。#21 迁移 `WorkbenchApp` 时保留 `PluginFilter` 和 `appearance.bindVault`，同时复验同一 Engine 的桌面/Web/CLI/MCP。稳定的 `[vaultInstance, "web", webKeyId]` 与公开/私有 MCP registry 的汇总归 #21/#24，保持在各自写入边界内。[批次契约](../../../system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md#lead-锁定的跨-change-契约wave-1-收敛结果基线-mainb391f0a6) · [#24 来源](../2026-12-05-issue-24-automations-refactor/source/issue-24.md) · [#21 来源](../2026-12-05-issue-21-web-h5-unified-host/source/issue-21.md)

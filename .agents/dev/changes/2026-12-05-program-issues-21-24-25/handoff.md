@@ -1,10 +1,10 @@
-# 六变更统一批次接续记录（#21、#24、#25、#27、#28 与全仓 UX/Apple 动效）
+# 七项 Change 统一批次接续记录
 
-2026-12-06 19:40（UTC+08:00）核验记录，Linux 主机 `wta-ubuntu`。本批次已将 **[#28 HomeCLI 统一 HC 终端](../2026-12-06-issue-28-homecli-unified-hc-terminal/plan.md)**（8 票）与 **[全仓 UX 深修与 Apple 级状态变化动效](../2026-12-06-whole-project-ux-and-apple-motion/plan.md)**（12 票）正式并入原四项编排，现共 **6 个 Change、52 张票**。主检出 `HEAD` 与远端 `origin/main` 均为 `b2b1352bc76212720dec2f827bd1ed6a25b6e602`；最新正式版仍为 [v0.0.3](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.3)；五个远端 Issue（`#21、#24、#25、#27、#28`）均为 `OPEN`、评论数为 `0`。总编排与冲突裁决见 [统一批次计划](program.md) · [全 GPT 团队](../../context/team/huhu-development-gpt.md) · [最新 Goal 提示词](../../../../temp/md.md)。
+2026-12-07 核对本地主检出、远端 main、五单、正式 Release、七份实施计划及现有分票报告。本地主检出 `2d3425aa11e24e2bcfdbbe7761e40b552dbae806`，远端为 `6dffcb24a2e5421490c20053fe4cc356a753383c`，多出的 #29 提交只改文档。与历史快照 `b2b1352b` 对比，apps、packages、plugins、native、scripts、tests 和工作流没有新的生产改动。五个目标 Issue 全部 OPEN、零评论，最新正式版 [v0.0.3](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.3)，正式 v0.0.4 尚未占用。再次启动先核对当时的实际状态。[编排](program.md) · [启动词](goal.md) · [执行团队](../../context/team/huhu-development-gpt.md)
 
-## 当前 52 张票真实进展（`main@b2b1352b` 实证核对）
+## 七成员与 61 张票的现状
 
-统计：**14 张已完成并有证据、4 张代码已入 `main` 待补验收/证据、8 张部分完成、26 张未开始**。
+**已完成有证 14，代码已入待验 4，部分完成 9，待开工 34。** 前六项共 52 票，其中 UX01 已经有浏览器与原型证据，应计入部分完成。新成员九张是生产实施及验收票，原型的签收独立记录。现有 22 份分票报告来自 #21（9）、#24（4）、#25（5）、#27（4），暂未发现七成员的根 evidence.md。
 
 | Change | 已完成并有证据 | 代码已入待补证 / 部分完成 | 尚未开工 | 下一接续动作 |
 | --- | --- | --- | --- | --- |
@@ -13,7 +13,8 @@
 | **#21 Web/H5 统一 Host**（10 票） | `01–02`（`82cea674`、`85858721`，含 `packages/workbench-app` 迁移与 AppImage 实测） | `07`（代码与 `http-lan-capabilities.spec.ts` 已入 `b2b1352b`，等 `boot.ts` 跑 E2E）；`03`（缺清理旧 `gateway.tokens.*`/`web.invitations.*`、`ssh/Authorizations.tsx` 及改名 `web-host.spec.ts`）；`04`/`05`/`06`/`08`（核心实现、Server 包、部署配置与 `web-file-transfer.spec.ts` 已入 `b2b1352b`，均缺 `apps/engine/src/boot.ts` 最终接线与对应 E2E 实跑）；`09`（仅纯 URL 解析 `39fb74cb`） | `10`（及 `09` 主体） | Wave 2 清 `03` 旧入口；Wave 3 接 `#24 07` `SHA₂` 完成 `boot.ts` 终接，并在 `#27 05` 后完成 `09` 15 模块深链与 H5。 |
 | **#27 任务分类与详情**（6 票） | `01–04`（`d9a01b76`、`f456ee71`、`97b80355`、`0405a3bc`） | 无 | `05`、`06` | Wave 3 接 `#24 08` 交付内联 `TaskDetail` 与草稿离开保护，再交 `#21 09`。 |
 | **#28 HomeCLI 统一 HC 终端**（8 票） | 无（文档与 8 票规划已完备） | 无 | `01–08` | **Wave 1 立即开工 `01`**，为 `#24 06` 解除终端迁移耦合；`02` 后端由 `#24 06` 吸收、`TerminalApproval.tsx` 由 `#24 08` 吸收。 |
-| **全仓 UX 与 Apple 动效**（12 票） | 无（文档、引导与 26 文件离线原型 `59901219851b` 已完备） | `01`（原型已过 23/23 无头浏览器断言与 4 图复核，仅待 Gemini 顾问评审与用户书面确认 G01–G05） | `02–12` | Wave 0 完成 `01` 确认；Wave 4–5 在功能 UI 合拢后按共享地基 → 全仓模块顺序落位（含补纳入 `packages/workbench-app/**` 与删遗漏 2 处 Toaster）。 |
+| **全仓 UX 与 Apple 动效**（12 票） | 无 | `01` 原型已过 23/23 浏览器检查与 4 图复核，D17/D18 已定。尚缺 Gemini A 与 G01–03 的具体手感、词表、断点确认 | `02–12` | Wave 0 走查确认，Wave 4–5 与核心 UI 合做。G05 真机发布口径单列。 |
+| **核心 UI 与插件前端契约**（9 票） | 无 | Q01/Q02 及 P1–P4 签收、17 组原型浏览器走查均可追溯 | `UI01–09` | 先做 UI01 公开接口与清点；UI02 接 UX03，UI03–07 与各域 UX 票同改，UI08 接根 lint，UI09 在统一候选验收。[九票计划](../2026-12-07-core-ui-plugin-contract/plan.md) |
 
 ## 已确认原型与待确认原型清单
 
@@ -25,18 +26,20 @@
 | `#24` 自动化中心 | `2bcb489c7590` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-24-automations-refactor/prototype/index.html) · [走查](../2026-12-05-issue-24-automations-refactor/prototype-review.md) |
 | `#25` 插件中心 | `9f6ebd0ae2d2` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-25-plugin-default-enabled/prototype/index.html) · [走查](../2026-12-05-issue-25-plugin-default-enabled/prototype-review.md) |
 | `#27` 任务分类与详情 | `811a1dc4561e` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) · [走查](../2026-12-05-issue-27-task-tree-and-detail/prototype-review.md) |
-| `UX & Apple 动效` 五工作台校准原型 | `59901219851b` | **待 Gemini 顾问评审与用户确认（仅阻断 `UX 02–11`）** | [打开](../2026-12-06-whole-project-ux-and-apple-motion/prototype/index.html) · [走查](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md) |
+| `UX & Apple 动效` 五工作台校准原型 | `59901219851b` | **边界已锁定为「方向与动效校准原型」（D17，严禁删减既有模块功能）；实操手感与 D03/D07/D10 待 Gemini 评审与用户确认（仅阻断 `UX 02–11`）** | [打开](../2026-12-06-whole-project-ux-and-apple-motion/prototype/index.html) · [走查](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md) |
+| 核心 UI 与插件契约 | `aceeaddf9a42` | **用户已确认 P1–P4 作为相应交互验收对照，2026-12-07** | [打开](../2026-12-07-core-ui-plugin-contract/prototype/index.html) · [签收与 ZIP 复原](../2026-12-07-core-ui-plugin-contract/prototype-review.md) |
 
-*(注：`#28` 无新增页面或新布局，不设独立 HTML 原型，见 [#28 D09](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)。)*
+*(注：① `#28` 无新增页面或新布局，不设独立 HTML 原型，见 [#28 D09](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)。② 2026-12-07 用户已锁定全批执行 **D17/D18（C11）**：100% 保留现有模块全部功能与页面骨架，同时无需任何兼容性，允许并要求对存在缺陷的架构与设计模式直接全面重构重建，代码是最新的证据，严禁补丁堆叠或残留无用旧码。)*
 
-## 开工前必须处理的半成品接缝与本机残留资源
+## 启动时复核的源码与现场
 
-1. **未回收的额外 worktree**：`.agents/dev/worktree/four-issue-linux`（detached `40a53f9c`，工作区干净，占 `1.8 GiB`）。开工新波次前须先 `git worktree remove` 回收，以免占用 3 个额外 worktree 配额。
-2. **残留 Herdr Core 终端**：`hc ls --all` 当前显示 `t2cw`（idle）及 3 个异常终止的 worker（`t2d4`、`t2d5`、`t2d6`，状态均为 `error`；`manifest.tsv` 中对应 `task05`/`task04`/`task05` 尚未写回执，但大部分代码已合入 `b2b1352b`）。Lead 开工前核实并清理失效 worker 终端，再按 7 会话上限分配名额。
-3. **非本批次工作区改动**：主检出存在已修改的 `.agents/skills/dev-session-history/SKILL.md`（与本批次无关），**切勿覆盖、回滚或随本批次提交**。
-4. **`main@b2b1352b` 已知未合拢接缝**：
+1. `.agents/dev/worktree/four-issue-linux` 仍是 detached `40a53f9c`，占约 1.8 GiB，git status 当时无输出。它与主检出计入 4 个名额；检查归属、可恢复提交、未跟踪/忽略文件后再安全复用或回收，其他检出的工作照常按余量推进。
+2. `hc ls --all` 中 t2cw、t2d4、t2d5、t2d6 均为 finished / stopped_by_restart。旧派发缺少的回执仍是证据缺口，已结束终端无需按存活 worker 清退。开工依进程表和当前 HC 列表重算。
+3. 主检出已有与批次、成员、团队配置相关的未提交编辑。以现场 diff 判别作者、归属和改动，避免还原或夹带其他工作。本次只更新文档和离线原型。
+4. **12 月 7 日确认的代码接缝。**
    - `apps/engine/src/boot.ts` 缺少 `BootOptions.moduleCredentialRoot` / `publicHost`、`RunningEngine.publicHost`、`0o700` `runtimeDir` 权限、`startLocalControl` 的 `{ host, keys }` 参数、`McpRegistries`、4 处 `#21 08` 插件回调，仍运行旧 `WebShareService`（按 `program.md` 在 `#24 07` 交出 `SHA₂` 后由 Wave 3 WT-1 一次完成）。
    - `b2b1352b` 半迁的 4 组 `#24 06` 消费者单测（`versioning`/`notes`/`ledger`/`ssh`）待 Wave 2 WT-1 随 `#24 06` 收尾补齐；`plugins/mail/src/ui/MailSyncSettings.tsx:41` 失效的 `mail.sync.setInterval` 调用待 Wave 3 `#24 08` 替换。
-5. **最新本机资源采样（2026-12-06 19:35）**：`MemAvailable` **24 GiB**（30 GiB 总量），`/dev/sda2` 可用 **116 GiB**（使用率 59%，inode 16%）。每次启动新 worker、建 worktree 或跑重负载前仍须按 [AGENTS.md](../../../../AGENTS.md) 实时复测。
+   - #24 05 尚缺 `tests/e2e/workflows/automation-mail-chain.spec.ts`；#27 05 仍缺整条内联/离开保护链；#28 的发布工作流仍构建 Go PTY。这些项目在成员票据中维持原状态。
+5. 本次走查前，系统可用内存约 26 GiB，仓库、缓存及临时目录所在卷可用约 117 GiB，使用率 59%，inode 16%。历史资源采样只说明当时条件。每次启动按[根指令](../../../../AGENTS.md)实测系统、各级 cgroup 与相关卷。
 
 **接续建议技能**：接续 Lead 读取根 `AGENTS.md`，激活 `dev-huhu-mode`、`dev-program`、`system-herdr-core`；实施与验证按需启用 `dev-build`、`dev-verify`、`dev-benchmark`、`dev-review`、`dev-archive`；所有前端改动先执行 `zh-modern-web-guidance`；发布严格遵循 [发布手册](../../deploy/github/runbook.md)。

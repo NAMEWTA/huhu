@@ -9,15 +9,16 @@
   - 体验边界：本单零新 UI 页面或新布局，不设独立 HTML 确认原型（D09）；触及 `LaunchMenu.tsx` / `AgentEnvironmentSettings.tsx` / `TerminalApproval.tsx` 前遵循 `zh-modern-web-guidance`。
   - 共同硬约束：未发布阶段零兼容直接替换（D03）；严格保留 `terminal-bridge.ts`、`workbench-agents.ts`、`codex-dispatch-helper.cjs`（含 `ELECTRON_RUN_AS_NODE=1` 与 `HUHU_CODEX_DISPATCH_HELPER`）、MCP 网关开放与会话绑定边界、`plugins/ssh`、`plugins/safe`、`ModuleCredentials` 与 `packages/vault` 的 `koffi`（D10）。
 - **接续点**：
-  - 当前状态：**文档与规划已完备，尚未启动生产代码实施**（等待进入 `dev-build` 授权；当前不预建 `evidences/`）。
+  - 当前状态：**文档与规划已完备，尚未启动生产代码实施**（按批次启动提示进入 dev-build）。
   - 当前唯一可开工前沿：[01 合约、内核与 HomeCLI 统一 HC 引擎](tasks/01-contracts-kernel-and-homecli-unified-hc-engine.md)（无前置阻塞）。
   - 实际实施进度权威记录：各票据验收复选框 + 完成后落盘的同名 `evidences/<NN>-<slug>.md` + 最终整体验收根 `evidence.md`。
 - **交付点**：经授权进入 `dev-build` 后，完成全仓代码实施、本地 Linux 实机/实包验收、合并推送 `origin/main`、核对 Windows/macOS/Linux 三平台 CI 产出与 Linux Server 包、出具含 Issue #28 四项必需证据的 `evidence.md`、更新长期 `.agents/dev/notes/` 与 `environment.md` 并执行 `dev-archive` 归档。
-- **统一批次编排对接（必读）**：本 Change 已并入 [六变更统一批次计划](../2026-12-05-program-issues-21-24-25/program.md#跨-change-冲突裁决与可整合项)，在团队批次开发中按以下整合裁决推进：
+- **统一批次编排对接（必读）**：本 Change 已并入 [七项统一批次计划](../2026-12-05-program-issues-21-24-25/program.md#跨-change-冲突裁决与可整合项)，在团队批次开发中按以下整合裁决推进：
   - **C01 / C02**：本单 **`01`** 在 Wave 1 优先落地 `homecliTerminal` 与契约删除；本单 **`02`** 的 Automations 后端改造（删 `approved-linux-shell.ts`、迁 `automations.terminal.run` 直连 HC）由 `#24 06` 一次吸收，其 `TerminalApproval.tsx` 简化由 `#24 08` 同步落位（`#28 02` 其余 CLI/Engine 单测随 Wave 2 同波收口）。
-  - **C04**：`03` 删 `ProtectedLaunchDialog.tsx` 并收拢 `LaunchMenu.tsx` 后，按 `#28 03 → #21 09 → UX 11` 交接；最终由 `UX 11` 将环境选择控件统一收口为 `@huhu/ui <Select>` 并保留稳定定位器。
+  - **C04**：`03` 删 `ProtectedLaunchDialog.tsx` 并收拢 `LaunchMenu.tsx` 后，按 `#28 03 → #21 09 → UX11/UI06` 交接；最终由 UX11/UI06 的同一写者 将环境选择控件统一收口为 `@huhu/ui <Select>` 并保留稳定定位器。
   - **C07 / C08**：`06` 在 `#24 07` 之后串行写入 `scripts/check-lint-rules.mjs`；`05` 在 `UX 01` 锁定 D07 词表且 Wave 5 完成后一次写准全部产品/指南文档；`07` 重写 `linux-environment.spec.ts` / `automation-linux-approval-revoke.spec.ts` / `acceptance.spec.ts:1710` 时显式预置 `#25` 插件偏好（`homecli`/`safe`/`mcp`），并将 `automation-linux-approval-revoke.spec.ts` 适配至 `#24` `PlanService` 能力与定位器，保持 `packaged.spec.ts` 精确 6 用例。
-  - **C09**：本单 `08` 终验、打包、三平台 CI、根 `evidence.md` 与 `dev-archive` 汇入统一批次 Wave 7 单一候选冻结与 `v0.0.4` 发布。
+  - **C09**：本单 `08` 终验、打包、三平台 CI、根 `evidence.md` 与 `dev-archive` 汇入统一批次 Wave 7 单一候选冻结与下一个正式补丁发布。
+  - **结构性重构铁律（D03 / 批次 C11，2026-12-07 强化）**：无需任何兼容性，代码是最新的证据；不允许保留任何冗余残旧兼容代码导致代码膨胀，遇到设计模式或架构存在问题时严禁打补丁修补，必须直接全面重构重建并同提交清零旧实现。
 
 ---
 
@@ -106,4 +107,4 @@ flowchart TD
 
 - **整合负责人**：Lead（主会话）负责各波次合入、冲突解决、全量验证、实包取证、三平台 CI 核验、根 `evidence.md` 与最终归档。
 - **通过判据**：`01`–`07` 全部合入集成分支且 [08](tasks/08-integrated-verification-packaged-evidence-and-closeout.md) 的 A1–A7 全部满足真实运行/制品证据（非静态自述、非把未运行的 Windows 实机 E2E 记为通过）。
-- **当前停止边界**：本次仅完成 Change 文档、架构设计、行为规格与逐张实施票据的建档与核对，**未改动任何生产代码**；待用户确认后进入 `dev-build` 从 [01](tasks/01-contracts-kernel-and-homecli-unified-hc-engine.md) 开工。
+- **批次交接。** 全部八张实施票待开工，启动提示生效后从 01 开始。#28 06 交根 lint 给 UI08，03 的启动环境选择与共享终端由 UX11/UI06 接手；08 与 UI09 共用真包和会话证据。[批次状态](../2026-12-05-program-issues-21-24-25/handoff.md)

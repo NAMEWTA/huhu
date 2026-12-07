@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="claude" data-mode="light" data-density="default">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark"><title>Huhu · 核心 UI 走查</title>
+  <link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="assets/themes.css">
+  <link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/buttons.css"><link rel="stylesheet" href="workbench.css">
+  <script defer src="workbench.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><symbol id="icon-tasks" viewBox="0 0 24 24"><path d="M13 5h8"></path><path d="M13 12h8"></path><path d="M13 19h8"></path><path d="m3 17 2 2 4-4"></path><rect x="3" y="4" width="6" height="6" rx="1"></rect></symbol>
+<symbol id="icon-mail" viewBox="0 0 24 24"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"></path><rect x="2" y="4" width="20" height="16" rx="2"></rect></symbol>
+<symbol id="icon-ledger" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></symbol>
+<symbol id="icon-terminal" viewBox="0 0 24 24"><path d="m7 11 2-2-2-2"></path><path d="M11 13h4"></path><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect></symbol>
+<symbol id="icon-notes" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"></path><path d="M2 6h4"></path><path d="M2 10h4"></path><path d="M2 14h4"></path><path d="M2 18h4"></path><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"></path></symbol>
+<symbol id="icon-settings" viewBox="0 0 24 24"><path d="M14 17H5"></path><path d="M19 7h-9"></path><circle cx="17" cy="17" r="3"></circle><circle cx="7" cy="7" r="3"></circle></symbol>
+<symbol id="icon-folder" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path></symbol>
+<symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></symbol>
+<symbol id="icon-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V19A9 3 0 0 0 21 19V5"></path><path d="M3 12A9 3 0 0 0 21 12"></path></symbol>
+<symbol id="icon-layout" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></symbol>
+<symbol id="icon-plus" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="M12 5v14"></path></symbol>
+<symbol id="icon-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></symbol>
+<symbol id="icon-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></symbol>
+<symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></symbol></svg>
+<header class="topbar"><div class="brand"><img src="assets/mark.svg" width="29" height="29" alt=""><strong>Huhu</strong></div>
+  <div class="vault"><i data-icon="folder"></i>示例资料库</div>
+  <button type="button" id="open-demo" class="hu-btn"><i data-icon="sliders"></i>走查设置</button>
+</header>
+<div class="frame">
+  <aside class="rail"><p class="label" id="nav-title">工作台</p><nav aria-label="工作台模块" id="nav"></nav>
+    <div class="offline"><i data-icon="database"></i>本地模拟数据</div></aside>
+  <main id="workspace"><div class="crumb"><i data-icon="layout"></i>工作台 <span>/</span> <b id="crumb"></b></div>
+    <section id="tasks" class="view"><header class="pagehead"><div><p class="label">任务</p><h1>我的任务</h1></div></header>
+      <form id="task-form" class="compose"><label for="task-title">快速添加</label><div class="formline"><input id="task-title" placeholder="输入任务名称…" maxlength="200" autocomplete="off"><button class="hu-btn hu-btn-primary" id="task-save" type="submit"><i data-icon="plus"></i><span>添加任务</span></button></div><p id="task-message" role="status"></p></form>
+      <div class="list-head"><h2>任务列表</h2><div class="filters" aria-label="任务筛选" id="filters"></div></div>
+      <ul id="task-list" class="rows"></ul><p id="task-empty" class="empty" hidden>这里还没有任务。</p>
+    </section>
+    <section id="mail" class="view" hidden><header class="pagehead"><div><p class="label">邮件</p><h1>收件箱</h1></div></header>
+      <div id="mail-layout" class="mailgrid" data-detail="false"><div class="people"><h2>联系人</h2><div id="people"></div></div>
+        <div id="separator" role="separator" tabindex="0" aria-label="联系人栏宽度" aria-orientation="vertical" aria-controls="people" aria-valuemin="144" aria-valuemax="304" aria-valuenow="208"></div>
+        <article class="reader"><button type="button" id="mail-back" class="hu-btn hu-btn-ghost">返回联系人</button><p class="label" id="mail-from"></p><h2 id="mail-subject"></h2><p id="mail-body"></p><button type="button" class="hu-btn hu-btn-primary" id="mail-action"></button></article>
+      </div>
+    </section>
+    <section id="ledger" class="view" hidden><header class="pagehead"><div><p class="label">账本</p><h1>收支报表</h1></div></header>
+      <figure class="surface"><figcaption><h2>第四季度收支</h2><span class="legend"><b class="income"></b>收入 <b class="expense"></b>支出</span></figcaption><canvas id="chart" aria-label="季度收支柱形图，数据与下表相同"></canvas></figure>
+      <table><caption>每月明细</caption><thead><tr><th>月份</th><th>收入</th><th>支出</th></tr></thead><tbody id="report-rows"></tbody></table><p id="report-selection" role="status"></p>
+    </section>
+    <section id="terminal" class="view" hidden><header class="pagehead"><div><p class="label">HomeCLI</p><h1>终端会话</h1></div></header><div class="surface"><h2>示例终端</h2><pre id="terminal-log"></pre><button type="button" id="terminal-add" class="hu-btn">追加模拟输出</button></div></section>
+    <section id="notes" class="view" hidden><header class="pagehead"><div><p class="label">笔记</p><h1>工作记录</h1></div></header><div class="surface"><label for="note-text">文档正文</label><textarea id="note-text" rows="6"></textarea></div></section>
+    <section id="settings" class="view" hidden><header class="pagehead"><div><p class="label">设置</p><h1>界面外观</h1></div></header>
+      <form class="surface settings" id="appearance"><div id="appearance-fields"></div><button class="hu-btn hu-btn-primary" type="submit" id="appearance-save">应用外观</button><span id="appearance-status" role="status"></span></form>
+    </section>
+  </main>
+</div>
+<div role="menu" aria-label="任务操作" id="menu" hidden><button type="button" role="menuitem" data-action="rename">重命名</button><button type="button" role="menuitem" data-action="toggle">更改完成状态</button></div>
+<dialog id="rename"><form id="rename-form"><h2>重命名任务</h2><label for="new-title">任务名称</label><input id="new-title" maxlength="200" required><div class="actions"><button type="button" class="hu-btn" data-close>取消</button><button class="hu-btn hu-btn-primary" type="submit">保存名称</button></div></form></dialog>
+<dialog id="demo"><div class="dialog-head"><h2>走查设置</h2><button type="button" class="hu-btn" data-close>关闭</button></div>
+  <fieldset><legend>核心控件</legend><label><input type="checkbox" id="wide-focus"> 加粗所有控件的焦点环</label><label><input type="checkbox" id="reduce"> 减少动效</label><label for="demo-mode">即时切换明暗</label><select id="demo-mode"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></fieldset>
+  <fieldset><legend>业务状态</legend><label><input type="checkbox" id="fail"> 下一次创建任务失败</label><label><input type="checkbox" id="readonly"> 任务只读</label><label><input type="checkbox" id="mail-on" checked> 启用邮件插件</label></fieldset>
+  <fieldset><legend>作者规则示例</legend><label for="rule">选择写法</label><select id="rule"><option value="grid">插件网格使用核心间距</option><option value="button">插件重绘按钮悬停色</option><option value="chart">画布消费核心角色色</option><option value="shell">核心按插件着色</option></select><output id="rule-result"></output></fieldset>
+  <button type="button" id="reset" class="hu-btn">重置全部示例</button>
+</dialog>
+</body></html>

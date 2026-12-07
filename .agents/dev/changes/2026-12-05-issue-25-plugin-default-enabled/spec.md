@@ -1,6 +1,6 @@
 # Issue #25 功能插件的默认启停与 Vault 选择
 
-**当前原型**　[原型入口](prototype/index.html) · [候选版本与确认记录](prototype-review.md)。可见交互待用户按版本确认。
+**已签原型**　`9f6ebd0ae2d2`，2026-12-06 用户确认。[原型入口](prototype/index.html) · [签收范围](prototype-review.md#用户确认)
 
 ## 问题与目标体验
 
@@ -154,8 +154,8 @@ K2 的推荐清单逐个显式填写。实现说明或 PR 逐个注明理由。`
 
 ## 实施前确认与范围
 
-- **K1（固定无兼容口径，仅确认说明措辞）**。仓库虽有 `v0.0.1`、`v0.0.2`、`v0.0.3` 标签，但现行项目规则 `AGENTS.md` 要求未发布阶段不做兼容、直接替换格式，因此本 Change 可派发范围固定按 P42 无兼容口径执行，不在代码或当前计划内预留迁移动态开关，实施前仅确认升级重新配置说明的措辞。若用户后续明确变更项目级政策、要求对旧 Vault 执行一次性迁移，须另行授权并独立立项修订相关票据。[D01 与 K1](decisions.md#需用户在实施前确认的开关)
-- **K2**。十一项逐项推荐值供实施前核对，其中 `automations` 与 #24 共同确认，`mcp` 默认关闭影响新 Vault 对外接入。用户若调整矩阵，须同步修订 01 的实际声明与矩阵测试、07 的相关夹具，以及（涉及 `automations` 或 `mcp` 时）#24 全新 Vault 演示、#21 CLI/MCP 实测与批次组合旅程前置。原型指纹确认只限制新增可见交互的生产实现。[D02 与 K2](decisions.md#需用户在实施前确认的开关)
+- **K1 已确认。** 按 P42 与根 AGENTS.md 直接替换，沿已定说明向用户交代重新配置范围。用户项目文件由用户所有。[决定与签收](decisions.md)
+- **K2 已确认。** 十一项内置矩阵中，新 Vault 默认启用 tasks、notes、automations，含 mcp 在内的其余八项默认关闭。测试按业务场景显式启用，变更矩阵时对应修订清单、回归与批次旅程。[决定与签收](decisions.md)
 - #25 可独立验收。#23 Personal、#24 自动化动作/计划服务和持久主体、#21 Web Key/公开监听或多 MCP registry 属于各自 Change。#21 迁移共享入口时须保留 `PluginFilter` 和 `appearance.bindVault`。复用本地核实的 DeepSeek Harness `841f76d3` 的选择先落盘、按实际运行结果显示与验证的做法，沿用 Huhu 原有 Vault、工作台和作用域。DSH 的 profile、HMR 和包管理器不进入本次交付。[复用台账](reuse.md) · [上游启停实现](https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/boot/plugin-manager/src/index.ts#L974-L998) · [#21 来源](../2026-12-05-issue-21-web-h5-unified-host/source/issue-21.md)
 
 ## 现状证据
