@@ -4,11 +4,11 @@
 
 **直接依赖**　[04](04-tasks-chain.md) 的 Task 来源 planId/revision、可核对效果及深链接输入。[05](05-mail-chain.md) 的账户/草稿选择器、版本确认和 Outbox 来源投影。
 
-**体验前置**　由 Lead 指派前端/原型实施者在 `.agents/dev/changes/2026-12-05-issue-24-automations-refactor/prototype/` 按 `dev-prototype` 交付交互原型并在 `prototype-review.md` 取得用户针对固定指纹版本确认后方可实施本票 UI。当前没有 #24 的确认版本。走查记录须定位原型文件、内容指纹、确认日期/范围，以及列表、详情、动态表单、冲突、历史、Tasks/Mail、窄屏与键盘返回的具体页面/状态。已有 #22 仅是设计系统依据。执行原型或前端实现前先按 `zh-modern-web-guidance` 完成 search 与 retrieve，分别核对桌面捆绑 Chromium 及 Web 目标（未指定采用 Baseline Widely available）。非 UI 票可独立推进。[交互原型方法](../../../../skills/dev-prototype/SKILL.md) · [Web 指南](../../../../skills/zh-modern-web-guidance/SKILL.md)
+**可见交互**　2026-12-06 已签原型 `2bcb489c7590` 涵盖列表、详情、动态表单、冲突、历史、Tasks/Mail 来源、窄屏与键盘返回。04/05 交入来源契约后接线。前端实施前执行 `zh-modern-web-guidance` search/retrieve，核对桌面 Chromium 和 Web 目标。[已签原型与场景](../prototype-review.md#用户确认) · [Web 指南](../../../../skills/zh-modern-web-guidance/SKILL.md)
 
 **交付**　同一用户可从 Tasks 或 Mail 打开中心原计划，识别固定参数和原因、预览并修改授权字段，再回到原对象看到新时间。在桌面双栏或窄屏均可用键盘完成。动作注册决定目录和表单，源插件只提供选择器及安全摘要。
 
-**写入边界**　负责 Automations UI/共享展示、Tasks 和 Mail 来源页面以及受影响的其他来源 UI 调用点、被替换的旧前端专用分支与测试。07 负责旧后端与客户端协议映射，09 负责既有综合 E2E 迁入。保留现有导航、焦点和数据表。#25 的 PluginFilter 首屏可见性与 #21 WorkbenchApp 壳由批次负责人接续。[PlanDirectory](../../../../../plugins/automations/src/ui/PlanDirectory.tsx) · [历史](../../../../../plugins/automations/src/ui/OccurrenceHistory.tsx) · [Task 提醒](../../../../../plugins/tasks/src/ui/TaskReminderPlans.tsx) · [Mail 草稿](../../../../../plugins/mail/src/ui/MailComposer.tsx)
+**写入边界**　负责 Automations UI/共享展示、Tasks 和 Mail 来源页面以及受影响的其他来源 UI 调用点、被替换的旧前端专用分支与测试。依父批次 C02，本票同时简化 `TerminalApproval.tsx`，审批绑定迁入后的计划身份，保留已批准目标与撤销流程。将新工作台组件及其写入交给 UX09，#28 02 复用相同提交和验收记录。07 负责旧后端与客户端协议映射，09 负责既有综合 E2E 迁入。保留现有导航、焦点和数据表。#25 的 PluginFilter 首屏可见性与 #21 WorkbenchApp 壳由批次负责人接续。[PlanDirectory](../../../../../plugins/automations/src/ui/PlanDirectory.tsx) · [历史](../../../../../plugins/automations/src/ui/OccurrenceHistory.tsx) · [Task 提醒](../../../../../plugins/tasks/src/ui/TaskReminderPlans.tsx) · [Mail 草稿](../../../../../plugins/mail/src/ui/MailComposer.tsx)
 
 ## 实施要点
 

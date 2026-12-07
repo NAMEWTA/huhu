@@ -9,7 +9,7 @@
 - `dispatcher.ts` 的 Web 持久主体写入接 [#24 02](../../2026-12-05-issue-24-automations-refactor/tasks/02-registry-builtin-plan-store.md) 的内部动作授权与上下文复查。Key/会话服务可先行。
 - **跨 Change 共享 E2E 交接**：本票对 `tests/e2e/workflows/web-share.spec.ts` 改名为 `web-host.spec.ts` 的操作，须在 [#25 07](../../2026-12-05-issue-25-plugin-default-enabled/tasks/07-fixtures-and-e2e-regression.md) 合入其 P40 用例之后执行（由 Lead 交付交接提交 SHA），确保原样保全 `#25` 断言。
 
-**体验前置**　登录/限流/撤销/到期、草稿冻结/冲突与注销选择属 P1。由 Lead 指派前端/原型实施者在 `.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/prototype/` 按 `dev-prototype` 交付 P1 可交互原型并在 `prototype-review.md` 取得用户对固定内容指纹、上述状态及交互的确认，再改对应界面。服务、存储、回执和非 UI 单测可先行。客户端开工先执行 `zh-modern-web-guidance` search/retrieve。限额默认值按 D02 对应实施前确认项办理。[D09](../decisions.md#d09)
+**可见交互**　登录、限流、撤销、到期、草稿冻结/恢复与注销选择沿用已签 P1（`9ea7d6ddbf62`）。限额按已确认的 D02 实施。客户端按 `zh-modern-web-guidance` 执行 search/retrieve。[P1 签收](../prototype-review.md#用户确认) · [D02](../decisions.md#d02)
 
 ## 改动边界
 

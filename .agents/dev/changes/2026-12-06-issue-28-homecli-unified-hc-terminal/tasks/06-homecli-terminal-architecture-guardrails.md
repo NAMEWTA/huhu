@@ -5,6 +5,7 @@
 共享上下文：[plan.md](../plan.md) · [design.md §6](../design.md#6-防回归护栏详细规格dev-guardrails) · [research.md §6](../research.md#6-误报与严格保留边界清单严禁误删)
 交付：建立限定于 HomeCLI 实现与交付链的两层自动化架构回归护栏——`oxlint` 规则（含规则删除反证）与独立交付链检查脚本 `scripts/check-homecli-terminal-boundary.mjs`（配 `node --test` 单测夹具）——并接入根 `package.json` 的 `lint` 与 `test` 脚本，确保未来任何提交重新引入 PTY 分配库、重建 helper 或将其作为 HC 启动目标时立即被拦截，同时对 `plugins/ssh`、`packages/vault`（`koffi`）、`codex-dispatch-helper.cjs` 与历史归档零误报。
 直接依赖：
+- #24 07 交出根 lint 脚本；本票合入后将文件交 UI08。
 - [01 合约、内核与 HomeCLI 统一 HC 引擎](01-contracts-kernel-and-homecli-unified-hc-engine.md)：必需产物为已清理 `native/agent-pty/` 与 HomeCLI 引擎遗留代码的仓库基线。
 - [04 交付链清理](04-delivery-chain-packaging-ci-and-notices-cleanup.md)：必需产物为已清理的桌面/Server 打包配置、启动器、`knip.json` 与 CI 工作流。
 边界：

@@ -5,6 +5,7 @@
 共享上下文：[plan.md](../plan.md) · [research.md §7.2](../research.md#72-e2e-规格与辅助12-个文件) · [发布陷阱](../../../notes/errors/release-and-acceptance-pitfalls.md)
 交付：更新全部受影响的 Playwright E2E 规格、辅助模块与 `scripts/accept-linux-candidate.sh`：将包内 helper 存在断言反转为**不存在**断言（保持 `packaged.spec.ts` 精确 6 用例数），以零 Go 依赖的 Node/POSIX 探针重写 `linux-environment.spec.ts` 以覆盖无嵌套 `argv`、交互 TTY/resize/关回显/重连、明文输出一致性、Engine 重启可重读与工具开/关边界，并同步改写 Windows 桌面、自动化、机器与 SSH 独立性规格。
 直接依赖：
+- #24 08 的计划/批准界面与 UX11 的最终启动菜单；夹具按需要显式启用 homecli、safe、mcp，保留 #25 07 的既有断言。
 - [02 Automations 直连 HC 环境变量交付与审批简化](02-automations-direct-hc-env-and-approval-simplification.md)：必需产物为移除 `executable`/`unavailableReason` 与 `***` 遮蔽后的自动化行为与 API。
 - [03 HomeCLI 工作台 UI 收拢](03-homecli-workbench-ui-convergence.md)：必需产物为移除 `ProtectedLaunchDialog` 后 `LaunchMenu.tsx` 的实际内联启动环境控件定位器。
 - [04 交付链清理](04-delivery-chain-packaging-ci-and-notices-cleanup.md)：必需产物为移除 `agent-pty`/`protected-launch` 后的桌面包与 Server 包最终目录布局。

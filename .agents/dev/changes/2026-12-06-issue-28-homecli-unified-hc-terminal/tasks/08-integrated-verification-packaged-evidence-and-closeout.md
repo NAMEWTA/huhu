@@ -5,6 +5,7 @@
 共享上下文：[plan.md](../plan.md) · [environment.md](../../../context/environment.md) · [发布陷阱](../../../notes/errors/release-and-acceptance-pitfalls.md) · `dev-huhu-mode`
 交付：由 Lead 在回收所有临时 worker/worktree 后的单一干净验收 worktree 上，串行完成全量静态/护栏/领域不变量/单测/E2E/桌面与 Server 实包构建与实启验证、核对 Windows/macOS/Linux 三平台 CI 产出制品、出具包含 Issue #28 四项必需证据的唯一根 `evidence.md`、更新长期知识（`.agents/dev/notes/` 与 `.agents/dev/context/environment.md`），并在合并推送 `origin/main` 后完成 `dev-archive` 归档与资源清理。
 直接依赖：
+- 随父批次 Wave 7 在同一冻结候选上验收。Release、归档和关闭 Issue 由父编排统一执行一次。
 - [05 文档、huhu-guide 与 MCP 接入指南对齐](05-docs-huhu-guide-and-mcp-alignment.md)：必需产物为已更新的产品文档与 `skills/huhu-guide/`。
 - [06 HomeCLI 终端架构回归护栏](06-homecli-terminal-architecture-guardrails.md)：必需产物为已接入根 `package.json` 的 `oxlint` 规则与 `check-homecli-terminal-boundary`。
 - [07 E2E 规格与候选验收脚本全面改写](07-e2e-and-acceptance-suite-rewrite.md)：必需产物为已改写的全部 E2E 规格、辅助模块、Node/POSIX 探针与 `accept-linux-candidate.sh`。

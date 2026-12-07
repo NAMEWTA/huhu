@@ -37,14 +37,7 @@ const run = await plans.runNow(caller, {
 const page = await plans.history(caller, { planId: changed.planId, limit: 25 })
 ```
 
-**未来的 Personal Bot 按对象确保。** 假设 #23 的插件 ID 为 `bots`，其激活回调在身份绑定的句柄注册巡检动作与定义。对已存在的 Bot 和新建事件调用下面同一函数，删除对象时退休对应实例。停用期间删除的对象，在来源恢复后按真实对象清单对账。中心无需知道 Bot 类型。此例是对接契约，本批验收使用测试插件。[Personal Bot #23](https://github.com/NAMEWTA/huhu/issues/23)
-
-```ts
-const ensureBot = (botId: string) =>
-  host.ensureBuiltin("bots.patrol", { kind: "bot", id: botId })
-const retireBot = (botId: string) =>
-  host.retireBuiltin("bots.patrol", { kind: "bot", id: botId })
-```
+**按对象确保内置实例。** Mail 为每个已配置账户确保一条内置同步计划。激活时枚举现有账户，开户时沿用同一实例键，删除账户时退休对应实例。重新启用后按真实账户清单对账，保留用户已覆盖的排期及历史。中心只消费注册目录中的定义、策略与对象引用。09 以独立测试插件验证新增动作无需修改中心。[Mail 接入](tasks/05-mail-chain.md) · [注册验证](tasks/09-registration-scale-e2e.md)
 
 ## 形态
 
@@ -138,7 +131,7 @@ type Effect = { effectId: string, occurrenceId: string, state: EffectState,
 
 Schema 由 `packages/contracts` 以已有的 Zod 风格表达，传输经过严格解析。动作、内置定义标识以前缀绑定提供者，注册时检查重复 ID、版本、触发与字段默认值一致性，外部扩展需要 `automations.register` 授权。声明可序列化，回调只存在于已激活作用域。异步受理或需要对账的动作提供 `inspect`。预览调用只读预检，执行前再查一次对象归属、版本和领域资格。
 
-计划保存 `planId/revision`、`managementKind`、来源 `plugin/object`、动作与目标、创建入口和真实主体、执行 owner、用户启停意图。创建者与执行 owner 各自有单独字段。普通中心创建从已登记动作与已验证的目标导出来源，业务来源页由宿主身份绑定。专注的可信来源为 Kernel 的 `focus-session`，执行动作由 Automations 注册，两者分别投影。定时领取时检查 Vault、设备或连接 owner。受保护终端和固定提示词仍走原有工作台授权边界。[分类与锁定](decisions.md#d03-现役消费者分类定案)
+计划保存 `planId/revision`、`managementKind`、来源 `plugin/object`、动作与目标、创建入口和真实主体、执行 owner、用户启停意图。创建者与执行 owner 各自有单独字段。普通中心创建从已登记动作与已验证的目标导出来源，业务来源页由宿主身份绑定。专注的可信来源为 Kernel 的 `focus-session`，执行动作由 Automations 注册，两者分别投影。定时领取时检查 Vault、设备或连接 owner。获准终端和固定提示词沿用工作台授权边界。终端动作使用 #28 的 `homecliTerminal` 服务并查原启动回执。[分类与锁定](decisions.md#d03-现役消费者分类定案)
 
 ### 外部扩展命令如何进入调度
 
@@ -217,7 +210,7 @@ PlanService 以 `computePolicy(plan, action, definition, principal, availability
 
 ## 开放问题与风险
 
-实施前由 Lead 核对 SSH 每面板或每主机、专注倒计时公开归类、计划存本机而失去 Git 同步、已有 `v0.0.1`–`v0.0.3` 标签下的重建说明。前两项影响 06 和相应回归，存储影响 02/03，兼容取舍见 D13。UI 需要用户确认固定指纹的原型。上游 Orca、T3Code、Cronicle、Kestra 均依据 Issue 固定 URL 引用，复制源码前需拉取对应提交核对。[复用台账](reuse.md) · [实施前确认](spec.md#实施前确认)
+D03 已确定每个 SSH 面板各有一条内置计划，专注倒计时归用户计划。D10、D13 已确定本地库与升级重建口径。08 沿用已签的工作台交互。复用 Orca、T3 Code、Cronicle 和 Kestra 时使用台账中已核验的固定文件和行号。[复用台账](reuse.md) · [决定与签收](spec.md#实施前确认)
 
 ## 下一步实现
 

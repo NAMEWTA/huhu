@@ -5,6 +5,7 @@
 共享上下文：[plan.md](../plan.md) · [spec.md §S02–S08](../spec.md) · [research.md §4.2](../research.md#42-climcp-与产品文档)
 交付：更新 `README.md`、`docs/mcp.md` 与 `skills/huhu-guide/`（随 `huhu --skill` 与 Vault 同步分发），清除 Go 1.26 / `native/agent-pty` / `"使用启动环境…"` 过时指引，并清晰、准确地说明 HomeCLI 统一由 Herdr Core 托管后的**交互输入、启动环境、无人值守**三种使用方式、明文终端语义以及 MCP 网关权限边界。
 直接依赖：
+- Wave 5 完成并锁定 D07 词表，按最终 Host/插件状态与自动化计划术语编写，对应 UI08 负责插件作者文档。
 - [01 合约、内核与 HomeCLI 统一 HC 引擎](01-contracts-kernel-and-homecli-unified-hc-engine.md)：必需产物为最终保留与移除的 `homecli.*` / `automations.*` 能力名称及行为。
 - [03 HomeCLI 工作台 UI 收拢](03-homecli-workbench-ui-convergence.md)：必需产物为最终 `LaunchMenu.tsx` 与 `AgentEnvironmentSettings.tsx` 的实际界面文案，确保文档操作步骤与真实工作台逐词一致。
 边界：

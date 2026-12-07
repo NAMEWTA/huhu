@@ -1,6 +1,6 @@
 # 七项 Change 统一批次接续记录
 
-2026-12-07 核对本地主检出、远端 main、五单、正式 Release、七份实施计划及现有分票报告。本地主检出 `2d3425aa11e24e2bcfdbbe7761e40b552dbae806`，远端为 `6dffcb24a2e5421490c20053fe4cc356a753383c`，多出的 #29 提交只改文档。与历史快照 `b2b1352b` 对比，apps、packages、plugins、native、scripts、tests 和工作流没有新的生产改动。五个目标 Issue 全部 OPEN、零评论，最新正式版 [v0.0.3](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.3)，正式 v0.0.4 尚未占用。再次启动先核对当时的实际状态。[编排](program.md) · [启动词](goal.md) · [执行团队](../../context/team/huhu-development-gpt.md)
+2026-12-07 核对 [main@18aa6be](https://github.com/NAMEWTA/huhu/commit/18aa6bea6be8d15c80997ef41e80649ad5c7f8d8)、七成员的实施票、分票证据与 GitHub 状态。从 `b2b1352b` 到该提交共五次提交，只涉及 `.agents/`。#21、#24、#25、#27、#28 均 OPEN、零评论。最新正式版为 [v0.0.3](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.3)，读取时未有正式 v0.0.4 标签。[父编排](program.md) · [启动词](goal.md) · [团队配置](../../context/team/huhu-development-gpt.md) · [本轮审查](review.md)
 
 ## 七成员与 61 张票的现状
 
@@ -23,7 +23,7 @@
 | 原型 | 目录指纹（SHA-256 前 12 位） | 确认状态 | 入口与走查记录 |
 | --- | --- | --- | --- |
 | `#21` Web 访问与手机工作台 | `9ea7d6ddbf62` | **已确认（P1/P2 分别登记，2026-12-06）** | [打开](../2026-12-05-issue-21-web-h5-unified-host/prototype/index.html) · [走查](../2026-12-05-issue-21-web-h5-unified-host/prototype-review.md) |
-| `#24` 自动化中心 | `2bcb489c7590` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-24-automations-refactor/prototype/index.html) · [走查](../2026-12-05-issue-24-automations-refactor/prototype-review.md) |
+| `#24` 自动化中心 | ZIP `2bcb489c7590` / Git LF `ea0c9d332a32` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-24-automations-refactor/prototype/index.html) · [走查](../2026-12-05-issue-24-automations-refactor/prototype-review.md) |
 | `#25` 插件中心 | `9f6ebd0ae2d2` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-25-plugin-default-enabled/prototype/index.html) · [走查](../2026-12-05-issue-25-plugin-default-enabled/prototype-review.md) |
 | `#27` 任务分类与详情 | `811a1dc4561e` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) · [走查](../2026-12-05-issue-27-task-tree-and-detail/prototype-review.md) |
 | `UX & Apple 动效` 五工作台校准原型 | `59901219851b` | **边界已锁定为「方向与动效校准原型」（D17，严禁删减既有模块功能）；实操手感与 D03/D07/D10 待 Gemini 评审与用户确认（仅阻断 `UX 02–11`）** | [打开](../2026-12-06-whole-project-ux-and-apple-motion/prototype/index.html) · [走查](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md) |
@@ -31,7 +31,9 @@
 
 *(注：① `#28` 无新增页面或新布局，不设独立 HTML 原型，见 [#28 D09](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)。② 2026-12-07 用户已锁定全批执行 **D17/D18（C11）**：100% 保留现有模块全部功能与页面骨架，同时无需任何兼容性，允许并要求对存在缺陷的架构与设计模式直接全面重构重建，代码是最新的证据，严禁补丁堆叠或残留无用旧码。)*
 
-## 启动时复核的源码与现场
+## 历史主机记录与下次启动复核
+
+以下 worktree、进程、未提交文件和资源数据来自前次实施主机，不能用来判断下次派发时的可用名额。源码接缝已按本次远端基线复核。
 
 1. `.agents/dev/worktree/four-issue-linux` 仍是 detached `40a53f9c`，占约 1.8 GiB，git status 当时无输出。它与主检出计入 4 个名额；检查归属、可恢复提交、未跟踪/忽略文件后再安全复用或回收，其他检出的工作照常按余量推进。
 2. `hc ls --all` 中 t2cw、t2d4、t2d5、t2d6 均为 finished / stopped_by_restart。旧派发缺少的回执仍是证据缺口，已结束终端无需按存活 worker 清退。开工依进程表和当前 HC 列表重算。

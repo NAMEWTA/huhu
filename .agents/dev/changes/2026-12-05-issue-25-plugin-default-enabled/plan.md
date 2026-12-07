@@ -34,10 +34,10 @@
 | `packages/kernel/src/plugins/external.ts` 与名称注册表 | 02 写只读 `admission(id)`。04 写安装/卸载/信任、损坏包诊断、Host，以及注册表中的安装名称确认与撤销 | 安装记录 `{ version, grants }`，信任绑定本机版本及内容。已安装但关闭也保有名称。仅对工作台提供摘要 |
 | `apps/engine/src/boot.ts` | 02 写偏好和注册、内置协调、私有监听后外部协调三处装配。03 写管理能力与 Dispatcher 注入。04 写 `ExternalPlugins` 安装依赖并移除旧确认回调。同一文件按 02→03→04 交接 | #25 只拥有插件生命周期装配。#24 接续动作注册/内置计划，#21 接续公开 Host。私有回环就绪是启动外部 Host 的先决条件 |
 | 管理、目录、健康与 Dispatcher | 03 独占 `capabilities/system.ts`、管理描述与授权、`capabilities/health.ts` 的列表映射及 Dispatcher。04 独占 `capabilities/external-plugins.ts` 安装能力 | `plugins.list` 返回数组，另设 `plugins.preferences.status`。手动设置/重置沿用清单版本和精确 `alsoEnabled/alsoDisabled`，操作结果含实际投影。投影与代码优先级见[正式规格](spec.md#原因代码与优先级) |
-| 两端工作台与原型 | 03 写 `ContributionRegistry/PluginFilter`、卡片 pending 及现有消费者字段。`PluginCenterModule.tsx` 先由 03 做字段与既有行为适配，交给 06 后由 06 独占详情、发现、局部样式和词条。05 只写本 Change 原型资源及确认记录 | 要新增的可见布局由 05 用 `dev-prototype` 获用户针对固定指纹确认。06 在 `zh-modern-web-guidance` 的 `search/retrieve` 之后按该版本实施。桌面与 Web 共用入口 |
+| 两端工作台与原型 | 03 写 `ContributionRegistry/PluginFilter`、卡片 pending 及现有消费者字段。`PluginCenterModule.tsx` 先由 03 做字段与既有行为适配，交给 06 后由 06 独占详情、发现、局部样式和词条。05 只写本 Change 原型资源及确认记录 | 05 已交付并签收 `9f6ebd0ae2d2`。06 在 `zh-modern-web-guidance` 的 `search/retrieve` 之后按该版本实施。桌面与 Web 共用入口 |
 | 测试、夹具和取证 | 02 写默认值变化涉及的 Vitest 初始化及共用偏好辅助。03 写权限、依赖、Dispatcher、生命周期及首屏断言。04 写安装和归属断言。06 写组件单测。07 独占本 Change 的 Playwright 文件与 E2E 前置 | 同一 Vitest 文件按所属示例/辅助段串行交接。实施者编写定向单测或 Playwright spec，E2E、实际截图及最终全套运行统一归 Lead |
 
-共享签名、禁止旧格式读取、状态词表、安装事务与投影形状均以已落盘设计为准。字段和所有调用方、示例、夹具在同一整合候选一次切换，切片的局部证明只证明其所属行为。可以从同仓现有的 VaultFiles CAS、插件作用域、名称归属及 T3 组件开始，DeepSeek Harness 的选择落盘顺序在本地固定提交 `841f76d3` 已核实。#25 只使用该上游。其他 Change 引用的 Magpie、Orca、T3 Code、Cronicle、Kestra 依据各 Issue 的固定 URL，复制源码前须拉取对应提交核对。[设计与用法](design.md) · [复用台账](reuse.md) · [T3 设计系统](../../notes/context/design-system.md)
+共享签名、禁止旧格式读取、状态词表、安装事务与投影形状均以已落盘设计为准。字段和所有调用方、示例、夹具在同一整合候选一次切换，切片的局部证明只证明其所属行为。可以从同仓现有的 VaultFiles CAS、插件作用域、名称归属及 T3 组件开始，DeepSeek Harness 的选择落盘顺序在本地固定提交 `841f76d3` 已核实。#25 只使用该上游。Magpie 与其余调度参考的固定版本核验分别见 [#21 台账](../2026-12-05-issue-21-web-h5-unified-host/reuse.md)和 [#24 台账](../2026-12-05-issue-24-automations-refactor/reuse.md)。[设计与用法](design.md) · [复用台账](reuse.md) · [T3 设计系统](../../notes/context/design-system.md)
 
 ## 规格覆盖反查表
 

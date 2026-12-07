@@ -11,11 +11,13 @@
 | <a id="p3"></a>P3 · 主题与专业内容 | 在账本点击月份或柱形，从「走查设置」原地切明暗，核对表格和结余。给笔记写草稿、给终端追加示例输出，在设置选择主题、密度和字号后回访。也可试系统减少动效。 | 画布响应语义色，业务选择、草稿和输出保留。生产中的 ECharts、OK、xterm 分别由既定所有者承接。对应 Q02、AC4。 |
 | <a id="p4"></a>P4 · 插件作者 | 在「走查设置」依次切换四个规则样例，比较插件网格、覆盖共享按钮、局部画布与按插件着色的核心控件。 | 前两类所有者分别对应布局与控件。面板展示预期诊断，实际 TS/CSS/CI 正反夹具由 UI08 交付。对应 AC6。 |
 
-演示分栏的 144–304px 边界、模拟资料和本地内存用于复现交互。重开文件恢复初始状态。真实数据库、权限、终端进程、ECharts、输入法候选窗口、Electron 与远端手机的工作结果由对应生产票据验收。生产页面、栏目与工具以现行模块及已确认原型为准。
+演示分栏的 144–304px 边界、模拟资料和本地内存用于复现交互。重开文件恢复初始状态。真实数据库、权限、终端进程、ECharts、输入法候选窗口、Electron 与远端手机的工作结果由对应生产票据验收。
+
+P1 的文字提交按钮与复选框便于比较跨页焦点，演示 CSS 在宽度不超过 380px 时隐藏示例标签。生产任务页按已签 #27 保留 Plus 详细新建、右侧圆形快捷提交、行首圆形完成操作，以及在 320/390px 仍可读取或展开的分类与普通标签。P1 校验合成输入、失败重试和核心焦点，#27 校验业务形态，UI03/UI09 在同一真实页面同时检验两者。[P1 演示布局](prototype/workbench.css) · [#27 已签路线](../2026-12-05-issue-27-task-tree-and-detail/prototype-review.md) · [#27 T07 与 T11](../2026-12-05-issue-27-task-tree-and-detail/spec.md)
 
 ## 复核与复原
 
-2026-12-07 在 Linux 以 Chromium 158.0.8127.18 从 `file://` 直接打开。17 组操作通过，包括四主题 × 浅深、三个密度与字号的代表组合、键盘、指针、合成事件、失败重试、绘图与表格选择、系统主题和减动、390/320px 触屏仿真。三个视图的焦点环计算为 4px，拖动后栏宽为 248px，停用恢复后选择不丢失。无未捕获脚本错误或外部资源请求。已目视复核 1280px 浅色任务、1280px 深色账本、390px 邮件详情。可重复脚本、JSON 和三张 PNG 在本机 `temp/dev/2026-12-07-core-ui-plugin-contract/`。产品候选另验 Electron 捆绑 Chromium 与系统中文输入法。[本机走查结果](../../../../temp/dev/2026-12-07-core-ui-plugin-contract/browser-report.json) · [桌面任务](../../../../temp/dev/2026-12-07-core-ui-plugin-contract/desktop.png) · [手机邮件](../../../../temp/dev/2026-12-07-core-ui-plugin-contract/mobile.png) · [深色账本](../../../../temp/dev/2026-12-07-core-ui-plugin-contract/ledger-dark.png)
+2026-12-07 在 Linux 以 Chromium 158.0.8127.18 从 `file://` 直接打开。17 组操作通过，包括四主题 × 浅深、三个密度与字号的代表组合、键盘、指针、合成事件、失败重试、绘图与表格选择、系统主题和减动、390/320px 触屏仿真。三个视图的焦点环计算为 4px，拖动后栏宽为 248px，停用恢复后选择不丢失。无未捕获脚本错误或外部资源请求。已目视复核 1280px 浅色任务、1280px 深色账本、390px 邮件详情。可重复脚本、JSON 和三张 PNG 在本机 `temp/dev/2026-12-07-core-ui-plugin-contract/`。产品候选另验 Electron 捆绑 Chromium 与系统中文输入法。该目录随走查环境保存，报告名为 `browser-report.json`，截图名为 `desktop.png`、`mobile.png`、`ledger-dark.png`。其他检出可用本页操作路线及仓库内的 ZIP 复核。
 
 快照 ZIP 的 SHA-256 为 `64ab1fb1a3435b89d36f928b5a4a2ea4d6cc7de23ccceda3a0fd4ce79c018ac5`。解压到空目录，在仓库根运行 `node .agents/skills/dev-prototype/scripts/fingerprint.mjs <解压目录> --expect aceeaddf9a42bba4164acece1542432ae9584d9422b6aa741ce9cdc729049648`。冻结对象包括 [页面结构](prototype/index.html)、[交互](prototype/workbench.js)、[布局](prototype/workbench.css) 及随包复制的项目主题、Token、按钮样式和图标。改动这些资源后复核受影响旅程，记录新指纹和用户实际反馈。
 

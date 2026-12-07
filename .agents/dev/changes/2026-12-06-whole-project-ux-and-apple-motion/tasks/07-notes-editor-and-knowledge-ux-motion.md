@@ -3,7 +3,7 @@
 规格：[spec.md](../spec.md#s06--笔记档案知识库wiki记忆与编辑器notes--editor)、[design.md](../design.md)、[decisions.md](../decisions.md)（D01、D02、D04、D07、D10）
 共享上下文：[research.md](../research.md)（Notes / Editor 发现）、[guide.md](../guide.md)、`.agents/dev/notes/context/knowledge-editor.md`
 交付：彻底消除笔记区的顶栏堆叠与新建弹窗阻塞，移除编辑器内冲突的独立 `<Toaster>`，全面净化 Wiki/记忆工程黑话，修复多项交互断层，并为 `notes.css`、`viewers.css`、`editor.css` 注入细腻无重排的动效体验。
-直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md)、[03 唯一 Toast / 浮层原语](03-overlays-popovers-and-interruptible-primitives.md)。
+直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md)、[03 唯一 Toast / 浮层原语](03-overlays-popovers-and-interruptible-primitives.md)。 同时接 UI02 公开接口与现有 OK 编辑器与知识库面板；与 UI05 按目录共用同一写者、提交和证据。
 边界：独占写入 `plugins/notes/src/ui/**`、`plugins/notes/test/**`、`packages/editor/src/{rich/**,editor.css}`、`packages/editor/test/**`（不手改上游生成的 `ok-globals.css`，仅通过 `token-map.css` 与主机样式联动并严守 OK 样式隔离）。
 当前代码指针（`main@b2b1352b`）：
 - `plugins/notes/src/ui/{NotesModule.tsx,NoteDocument.tsx,NoteExplorer.tsx,NoteInspector.tsx,NoteDialogs.tsx,NoteContextMenu.tsx,notes.css}`

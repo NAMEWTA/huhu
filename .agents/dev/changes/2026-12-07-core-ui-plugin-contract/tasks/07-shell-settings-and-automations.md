@@ -8,7 +8,7 @@
 
 UI01、UI02；#21 09 的装配与深链、#24 08 的自动化来源视图、#25 06 的插件中心界面。
 
-与 UX04/05/09 共用对应文件写者。沿用 ContributionRegistry、宿主桥与外观控制器；桌面调用现有 preload，浏览器独立启动。接手 UI01 的 AppearancePage，将残留的业务祖先 CSS 在所属模块处收口。按 UI04 交接结果核对宿主通知数量。同一文件修改版本交给相关 UX 票引用。
+与 UX04/05/09 共用对应文件写者。沿用 ContributionRegistry、宿主桥与外观控制器；桌面调用现有 preload，浏览器独立启动。接手 UI01 的 AppearancePage，将残留的业务祖先 CSS 在所属模块处收口。使用 UX03 交来的反馈组件在宿主根挂载，各模块移除各自的局部实例；UI04 的 Mail/Ledger 改动随同一候选在 UI09 合验通知数量。同一文件修改版本交给相关 UX 票引用。
 
 关联票据（含合做或交接） [UI01](./01-public-controls-and-author-contract.md) · [UI02](./02-menus-feedback-and-focus.md) · [#21 09](../../2026-12-05-issue-21-web-h5-unified-host/tasks/09-deep-links-and-h5.md) · [#24 08](../../2026-12-05-issue-24-automations-refactor/tasks/08-workbench-ui-and-source-views.md) · [#25 06](../../2026-12-05-issue-25-plugin-default-enabled/tasks/06-plugin-center-ui.md) · [UX 04](../../2026-12-06-whole-project-ux-and-apple-motion/tasks/04-shell-chrome-home-and-web-h5-ergonomics.md) · [UX 05](../../2026-12-06-whole-project-ux-and-apple-motion/tasks/05-settings-plugins-health-and-gateway-ux.md) · [UX 09](../../2026-12-06-whole-project-ux-and-apple-motion/tasks/09-automations-ux-and-state-motion.md)。
 

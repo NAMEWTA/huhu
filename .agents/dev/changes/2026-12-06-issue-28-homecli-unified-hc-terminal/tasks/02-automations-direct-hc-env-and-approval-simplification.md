@@ -7,7 +7,7 @@
 直接依赖：
 - [01 合约、内核与 HomeCLI 统一 HC 引擎](01-contracts-kernel-and-homecli-unified-hc-engine.md)：必需产物为已移除 `AgentProtectedDirectory` / `terminalReleasePending` / `homecli.sessions.release` 的合约与内核、已注册的 `homecliTerminal` 内部直连服务（`plugins/homecli/src/engine/index.ts`），以及明文透传的 `homecli.sessions.output`。
 边界：
-- **唯一写入责任**：`plugins/automations/src/engine/{approved-linux-shell.ts, terminal-environment.ts, service.ts, index.ts}`、`plugins/automations/src/ui/TerminalApproval.tsx`、`plugins/automations/test/{service.test.ts, rule-operations.test.ts}`、`apps/cli/test/approved-terminal.test.ts`、`apps/engine/test/{module-credential-host.test.ts, web-share.test.ts, engine.test.ts}`。
+- **批次写者**：#24 06 负责下列引擎与自动化单测，#24 08 负责审批界面，#28 02 负责 CLI/Engine 单测并收两者的提交与验证。涉及文件为 `plugins/automations/src/engine/{approved-linux-shell.ts, terminal-environment.ts, service.ts, index.ts}`、`plugins/automations/src/ui/TerminalApproval.tsx`、`plugins/automations/test/{service.test.ts, rule-operations.test.ts}`、`apps/cli/test/approved-terminal.test.ts`、`apps/engine/test/{module-credential-host.test.ts, web-share.test.ts, engine.test.ts}`。
 - **不得修改**：`plugins/automations/src/engine/{schedule-gate.ts, periodic-occurrences.ts, external-intents.ts}`（已由形式化领域不变量覆盖，保持原样）、`plugins/homecli/**`（归 `01`/`03`）、`tests/e2e/**`（归 `07`）。
 - **必须保留的边界**：`ModuleCredentials` 静态加密存储、桌面外部审批/撤销流程（`automations.terminal.approval.{review,approve,revoke}` 与 `linux + sh` / `win32 + powershell` 外部批准 shell 范围）、`autorun-${runId}` 写前预留与幂等对账、`OperationReceipts` 外部意图幂等、`reconcileTerminals()` 未终结运行重启恢复、以及 CLI `save` 响应 / 审计日志 / Vault ZIP 导出不含变量值的静态边界。
 当前代码指针（观察于 `main@b2b1352bc76212720dec2f827bd1ed6a25b6e602`，实施前复核最新代码）：
@@ -26,7 +26,7 @@
 ## 实施要点
 
 1. **统一 `terminal-environment.ts` 批准指纹与执行回调**：
-   - `identifyTarget` 去掉 `approvedShell` ELF 分叉，跨平台统一以 `[environmentTarget, originalRoot, root, spaceIdentity, String(spaceStat.birthtimeNs), rule.version, ruleIdentity, String(ruleStat.mtimeNs)]` 计算 `target`；本地目录身份结构保留在文件内，不再依赖或向 HomeCLI 传递 `AgentProtectedDirectory`；
+   - `identifyTarget` 去掉 `approvedShell` ELF 分叉，跨平台统一以 目录身份、`planId`、计划修订与授权配置身份 计算 `target`；本地目录身份结构保留在文件内，不再依赖或向 HomeCLI 传递 `AgentProtectedDirectory`；
    - `automations.terminal.approval.review` 去掉 `executable`、`unavailableReason` 及 `inspectTargetShell`/`canLaunchApprovedShell` 预检；同步精简 `TerminalApproval.tsx`（触及前端 TSX 时遵循 `zh-modern-web-guidance` 无障碍与语义标签）；
    - `automations.terminal.external.status` 的描述文案从“遮蔽配置状态”调整为“配置状态（不含变量值）”，避免与已移除的终端输出遮蔽混淆；
    - `externalRun` 的 `launch` 回调在 Linux 与 Windows 均统一为 `use(signal, (values) => homecliTerminal.launch({ ...input, env: Object.fromEntries(values) }, signal))`，无 `onPending`、无 `approvedShell`、无 `approvedDirectory`。

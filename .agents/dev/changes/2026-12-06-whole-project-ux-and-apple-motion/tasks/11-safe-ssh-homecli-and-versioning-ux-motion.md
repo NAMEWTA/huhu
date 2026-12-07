@@ -3,7 +3,7 @@
 规格：[spec.md](../spec.md#s10--保险箱safesshhomecli-与版本历史versioning)、[design.md](../design.md)、[decisions.md](../decisions.md)（D02、D04、D07、D08、D11、D12）
 共享上下文：[research.md](../research.md)（Safe / SSH / HomeCLI / Versioning 审计清单）、[guide.md](../guide.md)
 交付：一次性解决保险箱、SSH、HomeCLI、Versioning 四大高密度工具模块的 P0 体验缺陷（解锁冷却卡死、保存丢筛选、SSH 误杀终端与抽屉反向、HomeCLI 忽略默认智能体、Versioning 窄屏挤爆与核弹减少动效），补全细腻一致的 Apple 级状态过渡。
-直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md)、[03 唯一 Toast / 浮层原语](03-overlays-popovers-and-interruptible-primitives.md)。
+直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md)、[03 唯一 Toast / 浮层原语](03-overlays-popovers-and-interruptible-primitives.md)。 同时接 UI02 公开接口与#28 03 → #21 09 的启动环境及移动终端，Versioning 另与 UI05 同写；与 UI06 按目录共用同一写者、提交和证据。
 边界：独占写入 `plugins/safe/src/ui/**`、`plugins/safe/test/**`、`plugins/ssh/src/ui/**`、`plugins/ssh/test/**`、`plugins/homecli/src/ui/**`、`plugins/homecli/test/**`、`plugins/versioning/src/ui/**`、`plugins/versioning/test/**`。
 当前代码指针（`main@b2b1352b`）：
 - Safe：`plugins/safe/src/ui/{SafeModule.tsx,PersonalWorkspace.tsx,EntryEditor.tsx,SafeSettingsPage.tsx,SafeTags.tsx,i18n.ts,safe.css}`
@@ -19,14 +19,14 @@
 2. **SSH（远程连接）**：
    - `ConnectionWorkspace` 关终端分屏与「断开」复用活跃终端进程检查保护；窄屏右侧面板 `SlideDrawer` 改为 `side="right"` 与 `PanelRight` 图标方向一致；
    - 简化 `HostEditorDialog`（去掉只读 `xterm-256color` 与四选一重复清空，收纳次要提交按钮）与 `AuthenticationDialog`（收敛为主选「取消连接 / 提交回答」）；去掉单按钮「导入」设置页并隐藏不支持的 `GPU` 行；全面替换 `Engine`/UUID/原始 `B/s`/原始秒数运行时间；统一使用 `<Select>`/`<Button>`；
-   - `menus.css` 替换 `0.15s`/`0.1s` 为 `--motion-enter`/`--motion-exit` + 触发角缩放；桌面右面板、主机组折角旋转、悬停播放/操作按钮、连接态呼吸点与 `MonitorSidebar` 柱条（改 `transform: scaleY()`）全面补齐过渡；补齐文件大小/时间/认证倒计时 `tabular-nums`。
+   - 菜单改用共享菜单的入退场与锚点方向，删除 `menus.css` 的局部时值；桌面右面板、主机组折角旋转、悬停播放/操作按钮、连接态呼吸点与 `MonitorSidebar` 柱条（改 `transform: scaleY()`）全面补齐过渡；补齐文件大小/时间/认证倒计时 `tabular-nums`。
 3. **HomeCLI（多机与 Agent）**：
    - `LaunchMenu.tsx:77` 按 `settings.defaultAgent` 初始化与置顶排序；
    - 理清工作区工具栏：去掉重复的 `终端` 分段与双开关冲突，点击已打开的右侧工具再次点击可自然收回；
    - 新建 Space 把「工作目录」置顶，选择或粘贴路径均自动推导名称；删除有活跃会话的 Space 改为列出活跃会话并提供「查看 / 停止后删除」直达；删除参数/环境变量加 5 秒撤销 Toast；按文案词典清除 `HC`/`Effort`/`Fast`/`worktree` 生硬黑话；统一 `<Select>` 与骨架加载（弃用裸 `<p>…</p>`）；
    - **恢复 `.hu-segmented-indicator` 滑块**（删除 `workbench-tools.css:953` 的 `display: none`）；给同文件其余 3 颗遗漏折角补旋转过渡；补齐侧栏/辅助面板平滑显隐、历史操作悬停淡现、连接中/等待操作状态点柔和呼吸；删除 `homecli.css:680` 死选择器。
 4. **Versioning（版本与同步）**：
-   - 窄屏（`< 760px`）接入 `MasterDetailPane` / `SlideDrawer`，解决手机侧栏占半屏挤爆 diff；
+   - 窄屏按共享 `useNarrowNavigation()`（G03 推荐 `< 820px`，以最终确认值为准）接入 `MasterDetailPane` / `SlideDrawer`，解决手机侧栏占半屏挤爆 diff；
    - `FileHistory`「编辑当前文件」调用 `requestOpenPath(file, true)` 直达目标文件；
    - `GitPage` 补全「全部暂存 / 全部取消暂存」、Tab 计数徽标、`useAct()` 每操作 `loading` 态与成功 Toast、提交历史搜索、修复 `.hu-version-v9-manual` 布局错配；`SyncPage` 为当前运行按钮标 `loading`，未配置远端改聚焦引导卡片；`SyncSettingsForm` 支持单步配远端与认证并统一分钟预设；
    - `ConflictView` 补文件完成度徽标、响应式双列/单列网格、`autoFocus` 手工编辑框与术语统一（`共同祖先`）；美化 `.hu-version-v9-stats` 与字节数；

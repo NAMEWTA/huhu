@@ -6,7 +6,7 @@
 
 **交付**　在全新 Vault 创建 Task 提醒、登记默认扫描、按用户条件扫描或按模板派遣。能从发生回到唯一的通知、Task 和原生运行。此票首次在整合分支启用生产动作，Tasks 的原执行路径在同一提交交出对应执行权。可见页面由 08 实施。
 
-**写入边界**　负责 Tasks 注册与领域端口、Automations 旧提醒/跟进/扫描接缝、`TaskScanOccurrences` 主体摘要、默认扫描旧标记移除、对应 Engine 装配和测试。homecli 保持只信任 Tasks。06 另管 Tasks 活动观察。07 仅对 `dispatch.ts` 补技术定时用途，在本票之后写。#25 管启动偏好，#21 管 Web 认证和私有/公开 MCP registry 汇总。[旧扫描及模板受理](../../../../../plugins/automations/src/engine/task-scan-occurrences.ts) · [Tasks 端口](../../../../../plugins/tasks/src/engine/index.ts) · [homecli 可信边界](../../../../../plugins/homecli/src/engine/dispatch-capabilities.ts)
+**写入边界**　负责 Tasks 注册与领域端口、Automations 旧提醒/跟进/扫描接缝、`TaskScanOccurrences` 主体摘要、默认扫描旧标记移除、对应 Engine 装配和测试。homecli 保持只信任 Tasks。06 另管 Tasks 活动观察。07 仅对 `dispatch.ts` 补技术定时用途，在本票之后写。#25 管启动偏好，#21 管 Web 认证和私有/公开 MCP registry 汇总。[旧扫描及模板受理](https://github.com/NAMEWTA/huhu/blob/b391f0a6993dc616db1ba985c9532411cac8a6f2/plugins/automations/src/engine/task-scan-occurrences.ts) · [Tasks 端口](../../../../../plugins/tasks/src/engine/index.ts) · [homecli 可信边界](../../../../../plugins/homecli/src/engine/dispatch-capabilities.ts)
 
 ## 实施要点
 

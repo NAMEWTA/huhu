@@ -5,7 +5,7 @@
 ---
 
 ## D01 — 单一全局 Toast 宿主与自适应深浅色（已定）
-- **现状问题**：全仓并存 3 个 `<WorkbenchToaster>`（`SettingsModule`、`ReminderToasts`、`desktop/renderer/main.tsx`）且全部硬编码 `mode="light"`、在 `bottom-right` 互相叠压；`RichMarkdownEditor` 还挂了第 4 个 `<Toaster richColors>`；`Automations` 完全无 Toast；`Notes` 删除用永久静态 `<p>`。
+- **源码盘点。** 桌面退出保存、ReminderToasts、Settings、Tasks、Inbox、Mail、Ledger 共七处挂载 `WorkbenchToaster`；富文本编辑器另挂 Sonner `Toaster`。各入口随宿主和模块挂载。UX04 负责两端宿主与退出保存，UX05/06/07/08/10 分别处理所属模块；每个独立窗口按自身根节点验证一次反馈投递。
 - **决定**：
   1. 整个应用壳层（`AppShell` / 顶层 `WorkbenchApp`）只保留 **1 个** `<WorkbenchToaster>`，自动订阅 `appearanceController` 的解析明暗模式（`light`/`dark`），消除跨模块重叠与暗色白底刺眼问题。
   2. 移除 `RichMarkdownEditor` 内的独立 Sonner `<Toaster>`，编辑器反馈经回调桥接到 Huhu 统一反馈通道；`showWorkbenchFeedback` 支持 `action: { label: "撤销", onClick }` 标准 5 秒撤销语法。
@@ -47,7 +47,7 @@
   - `ChoiceSegmented` 指示条改用 `transform: translateX() scaleX()`，且首帧测量完成前禁用过渡（防止初始滑入）；
   - `toggle.css` 按下拉伸改用 `transform: scaleX()` + 精确 `transform-origin`，移除重复的 `.toggle span` 历史规则；
   - `MasterDetailPane` 主列表变暗改用轻量 `::after` 纯色遮罩层过渡 `opacity`（移除 `filter: brightness`）；
-  - `CollapsibleRow` 在可控长度列表改用 CSS `grid-template-rows: 1fr → 0fr` / `interpolate-size` 或受控 FLIP，避免逐帧强读几何导致掉帧；
+  - 长列表的 `CollapsibleRow` 只在布局首尾采样，用 transform/opacity 完成中间帧；减动时直接落位。小型独立面板的内在尺寸插值按实测预算选用，不计作合成层动画；
   - `MonitorSidebar` 柱条改用 `transform: scaleY()`（`transform-origin: bottom`），移除闲置态常驻 `will-change: transform`。
 
 ## D06 — 废除全局 `display: none` 隐藏说明的样式补丁，改为源头减噪（已定）
@@ -70,10 +70,10 @@
 - **现状问题**：`VaultSwitchDialog` 和 `LaunchPage` 切换 Vault 时调用 `window.location.reload()`，导致整个 Electron 窗口白屏闪烁并丢弃所有外壳状态。
 - **决定**：参照 `apps/web/src/main.tsx` 已验证的 React 状态切换模式，切换 Vault 时通过重设 Engine 客户端、清空 TanStack Query 缓存并以 `key={vaultId}` 重挂 `WorkbenchApp` 完成平滑过渡，彻底告别整页硬刷新。
 
-## D10 — 壳层减噪：收束冗余常驻栏位与桌面窗口断点对齐（已定）
+## D10 — 壳层减噪：收束冗余常驻栏位；断点数值待 G03 确认
 - **现状问题**：桌面 `BrowserWindow.minWidth = 800` 而 `SlideDrawer` 窄屏断点是 `< 820px`，导致 800–819px 桌面窗意外切入手机抽屉模式；Web 端假 Vault 下拉箭头误导点击；无侧栏页面仍显示灰置的侧栏开关按钮；顶栏/面包屑/底栏三处重复播报「引擎就绪 / Vault 就绪 / 版本号 / Vault 文件读写」。
 - **决定**：
-  1. 对齐断点策略：桌面最小宽与窄屏抽屉阈值保持一致（或在 `800px` 宽下默认不误触手机抽屉，窄屏断点统一调至 `width < 768px` 或将桌面最小宽同步至 `820px`，在 [01 原型校准](tasks/01-prototype-alignment-and-gemini-advisory.md) 核定）。
+  1. 对齐断点策略：桌面最小宽与窄屏抽屉阈值保持一致（G03 推荐桌面最小宽 820px，沿用共享导航阈值 `< 820px`，在 [01 原型校准](tasks/01-prototype-alignment-and-gemini-advisory.md) 核定）。
   2. Web 端移除不可点的 `<ChevronDown>`；无侧栏模块直接隐藏侧栏按钮；顶栏移除常驻版本号徽标（保留在设置 → 关于）；健康状态静默（仅在启动中/断开/异常时显现状态徽标与一键修复入口）；底栏移除静态废话「Vault 文件读写」。
   3. 笔记模块移除常驻 34px 模式说明条与常规 `UTF-8` 提示；`Wiki`/`记忆` 视图自动释放左侧笔记树空间。
 

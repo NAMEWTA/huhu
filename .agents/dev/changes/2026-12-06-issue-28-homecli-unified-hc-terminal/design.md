@@ -230,7 +230,7 @@ sequenceDiagram
    - 删除 `approved-linux-shell.ts` 及所有 `approvedShell` / `executable` / `unavailableReason` / `AgentProtectedDirectory` / `readApprovedShellCancellation` / `onPending` / `terminalReleasePending` / `releaseTerminal`。
    - `automations.terminal.approval.review` 输出收缩为：
      `{ ruleVersion, command, shell, space: { id, root, revision }, target: string, names: string[], approvalId: string | null }`。
-   - `identifyTarget` 统一按 `[environmentTarget, originalRoot, root, spaceIdentity, String(spaceStat.birthtimeNs), rule.version, ruleIdentity, String(ruleStat.mtimeNs)]` 计算批准指纹（跨平台一致，不再分叉 `linux-sh` ELF 哈希）。
+   - `identifyTarget` 统一按 目录身份、planId、计划修订及批准配置身份（与 #24 06 的新计划模型同批落地，配置或目标变化时旧批准失效） 计算批准指纹（跨平台一致，不再分叉 `linux-sh` ELF 哈希）。
    - `externalRun` 与定时/桌面 `use()` 均在 `ModuleCredentials.use(...)` 回调内将 `Object.fromEntries(values)` 交给 `homecliTerminal.launch({ ...input, env }, signal)`。
    - 保留 `autorun-${runId}` 幂等、`terminalLaunch` 写前提交、`settleTerminalRun` 读 `homecli.sessions.output` 与 `reconcileTerminals()`（删除 `finishedAt && terminalReleasePending` 分支，只对未终结的 `running`/`unknown` 运行做重启对账）。
 

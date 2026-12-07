@@ -2,19 +2,20 @@
 
 ## 入口与版本
 
-- [打开自动化中心](prototype/index.html#plans)。可直接打开本地 HTML。完整地址为 `file:///home/wta/projects/huhu/.agents/dev/changes/2026-12-05-issue-24-automations-refactor/prototype/index.html#plans`。
-- `prototype/` 含 19 个文件，SHA-256 为 `2bcb489c7590dd9aa84d35b144e68fef1f9fd0e70fc6e6e2a17f45c97f708d3c`。冻结快照和解压步骤见[批次版本](../2026-12-05-program-issues-21-24-25/program.md#原型版本与恢复)。
+- [打开自动化中心](prototype/index.html#plans)。可从任意本地检出或解压后的目录直接打开 HTML。
+- 2026-12-06 用户签收的是冻结 ZIP 中的 19 个文件。解压后用仓库的 `fingerprint.mjs` 对该目录计算 SHA-256，应为 `2bcb489c7590dd9aa84d35b144e68fef1f9fd0e70fc6e6e2a17f45c97f708d3c`。[冻结 ZIP](../2026-12-05-program-issues-21-24-25/recovery/huhu-previews-f250c3e65322.zip)
+- 按 Git 入库字节复核，同一目录的指纹为 `ea0c9d332a32c816e393a8cdcae473e17425391c22eb0605705cf3b9b6f132d1`。逐文件比较，唯一差异是 `assets/croner-LICENSE.txt` 在冻结包中为 CRLF、在 Git 中为 LF。其余 18 份文件逐字节一致。核对用户签收使用冻结包，核对默认 LF 检出使用 Git 指纹。两种核对均使用同一份[指纹脚本](../../../skills/dev-prototype/scripts/fingerprint.mjs)。
 - 行为依据见 [#24 原始需求](source/issue-24.md#工作台与交互)、[规格](spec.md#工作台与来源视图)、[设计](design.md#默认值覆盖与策略)、[08 工作台票](tasks/08-workbench-ui-and-source-views.md) 与[批次计划](../2026-12-05-program-issues-21-24-25/program.md)。
 - 外壳、数据表、筛选、控件和抽屉参照基线 `b391f0a6993dc616db1ba985c9532411cac8a6f2` 的 [AppShell](../../../../packages/workbench/src/shell/AppShell.tsx)、[PlanDirectory](../../../../plugins/automations/src/ui/PlanDirectory.tsx)、[DataTable](../../../../packages/ui/src/components/DataTable.tsx)、[SlideDrawer](../../../../packages/ui/src/components/SlideDrawer.tsx)、[Tasks 提醒](../../../../plugins/tasks/src/ui/TaskReminderPlans.tsx)、[Mail 草稿](../../../../plugins/mail/src/ui/MailComposer.tsx)、[Outbox](../../../../plugins/mail/src/ui/MailOutbox.tsx) 和 [#22 T3 原型](../../archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/prototype/index.html)。本地复用 Vercel 浅深主题、Huhu 尺度 token、按钮样式、Geist 字体、Huhu 标记和 Lucide 路径，以及当前依赖 Croner 11.0.0 的浏览器发行文件。
 - 已执行 Modern Web Guidance 的 search/retrieve，应用原生模态及语义表单、焦点和错误反馈、容器断点与文本节点渲染。Web 以 Baseline Widely available 为参考。本项目固定 Electron 44.9.1，其捆绑版本为 Chromium 152.0.7977.167。[Electron 发布记录](https://releases.electronjs.org/release/v44.9.1)
 
 ## #27 与 #24 共用的 T2 样例
 
-| 入口 | 直接打开的本地地址 | 可见结果 |
-| --- | --- | --- |
-| [#24 Tasks 来源提醒](prototype/index.html#tasks/T2/reminders) | `file:///home/wta/projects/huhu/.agents/dev/changes/2026-12-05-issue-24-automations-refactor/prototype/index.html#tasks/T2/reminders` | T2「核对分类任务卡片」，直属分类 A/a1，标签「待审」，提醒时间 2026-12-05 16:30（Asia/Taipei），初始修订 r1。 |
-| [#24 中心计划详情](prototype/index.html#plans/plan-task-t2) | `file:///home/wta/projects/huhu/.agents/dev/changes/2026-12-05-issue-24-automations-refactor/prototype/index.html#plans/plan-task-t2` | 用户创建的 `plan-task-t2`。按「打开来源任务」进入上方 Tasks 来源，从来源按「在自动化中管理」回到本计划。 |
-| [#24 最近触发](prototype/index.html#history/occ-task-t2-01) | `file:///home/wta/projects/huhu/.agents/dev/changes/2026-12-05-issue-24-automations-refactor/prototype/index.html#history/occ-task-t2-01` | 打开 2026-12-04 16:30 的已发送提醒，效果链接返回 T2。 |
+| 本地入口 | 可见结果 |
+| --- | --- |
+| [#24 Tasks 来源提醒](prototype/index.html#tasks/T2/reminders) | T2「核对分类任务卡片」，直属分类 A/a1，标签「待审」，提醒时间 2026-12-05 16:30（Asia/Taipei），初始修订 r1。 |
+| [#24 中心计划详情](prototype/index.html#plans/plan-task-t2) | 用户创建的 `plan-task-t2`。按「打开来源任务」进入上方 Tasks 来源，从来源按「在自动化中管理」回到本计划。 |
+| [#24 最近触发](prototype/index.html#history/occ-task-t2-01) | 打开 2026-12-04 16:30 的已发送提醒，效果链接返回 T2。 |
 
 [#27 夹具](../2026-12-05-issue-27-task-tree-and-detail/prototype/model.js) 采用相同的任务 ID、计划 ID、时刻与初始修订。两份演示各自保存数据。#27 的 T2 来源同样支持「快捷改期」，任务正文草稿与计划修订分开。#24 内从来源改期后，中心可看到同一计划和递增的修订。F5 按当前片段定位并恢复初始数据，「原型场景 → 复位样例」则返回默认目录。继续保留[周会材料](prototype/index.html#tasks/task-weekly/reminders)和[复核发布清单](prototype/index.html#tasks/task-release/reminders)。
 

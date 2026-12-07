@@ -16,4 +16,4 @@
 
 ## 与在途工作的关系
 
-12 月 4 日的 T3 Change 提供控件、密度与页面样式基线。12 月 6 日的整体 UX Change 负责共享浮层的行为细节、动效校准和具体业务体验。本次负责公共接口、使用范围、现有调用清理与防回归检查。双方落在同一控件时，共用一个实现和同一份效果依据。新手感按 UX 的签收结果接入。2026-12-07 用户已确认本 Change 的 P1–P4；本次九张票与其余六个成员共用候选与归档。[原型签收](prototype-review.md) · [实施计划](plan.md) · [七项编排](../2026-12-05-program-issues-21-24-25/program.md)[T3 定案](../../archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/decisions.md) · [整体 UX 原型确认范围](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md)
+12 月 4 日的 T3 Change 提供控件、密度与页面样式基线。12 月 6 日的整体 UX Change 负责共享浮层的行为细节、动效校准和具体业务体验。本次负责公共接口、使用范围、现有调用清理与防回归检查。双方落在同一控件时，共用一个实现和同一份效果依据。新手感按 UX 的签收结果接入。2026-12-07 用户已确认本 Change 的 P1–P4；本次九张票与其余六个成员共用候选与归档。[原型签收](prototype-review.md) · [实施计划](plan.md) · [七项编排](../2026-12-05-program-issues-21-24-25/program.md) · [实现架构与目录分工](design.md) · [T3 定案](../../archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/decisions.md) · [整体 UX 原型确认范围](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md)

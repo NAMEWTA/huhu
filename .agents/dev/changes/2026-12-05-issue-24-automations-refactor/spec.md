@@ -1,14 +1,14 @@
 # Issue #24 统一业务定时的行为规格
 
-**已签原型**　`2bcb489c7590`，2026-12-06 用户确认。[原型入口](prototype/index.html) · [签收范围](prototype-review.md#用户确认)
+**已签原型**　冻结包 `2bcb489c7590` 于 2026-12-06 确认。默认 LF 检出指纹为 `ea0c9d332a32`，差异仅涉及许可证换行。[两种指纹与恢复方法](prototype-review.md#入口与版本) · [原型入口](prototype/index.html) · [签收范围](prototype-review.md#用户确认)
 
 ## 问题与目标体验
 
-Vault 用户打开一个页面，就能看到有哪些业务定时、何时运行、谁负责，以及上次实际做成了什么。模块开发者要能在自己的插件注册动作，为对象自动确保内置计划，或让用户显式创建计划。全新 Vault 可用 Tasks 默认扫描和 Task 页提醒演示两种管理方式，Mail 演示已受理与业务完成之间的差别。Personal Bot #23 以后消费同一注册接口。[Issue 原文及八项验收](source/issue-24.md#验收用例)
+Vault 用户打开一个页面，就能看到有哪些业务定时、何时运行、谁负责，以及上次实际做成了什么。模块开发者要能在自己的插件注册动作，为对象自动确保内置计划，或让用户显式创建计划。全新 Vault 可用 Tasks 默认扫描和 Task 页提醒演示两种管理方式，Mail 演示已受理与业务完成之间的差别。新增消费者通过同一注册接口接入，新增测试动作即可验证中心是否需要改动。[Issue 原文及八项验收](source/issue-24.md#验收用例)
 
 ## 来源与约束
 
-本规格按 `main@b391f0a6` 核对。Issue 原始基线为 `5eee0e9e`，两者之间仅有文档提交。行为、跨 Change 接口和待确认项以本 Change 已定的 D01–D14 为据。批次推荐整合次序为 #25、#24、#21。[原始简报](brief.md) · [决策记录](decisions.md) · [架构与调用示例](design.md) · [批次契约](../../../system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md)
+原始需求调查基线为 `main@b391f0a6`。当前分票状态见[七项接续](../2026-12-05-program-issues-21-24-25/handoff.md)。Issue 原始基线为 `5eee0e9e`，两者之间仅有文档提交。行为及共享接口依本 Change 的 D01–D14，跨票先后与写入交接依七项父编排。[原始简报](brief.md) · [决策记录](decisions.md) · [架构与调用示例](design.md) · [批次契约](../../../system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md)
 
 复用 Huhu 的 croner、排期工具、全局暂停、SQLite 领取模式及各领域端口。Lead 已按 Issue 中的完整提交核验以下四个上游的 10 个引用文件，实施从复用台账中的固定快照读取。[Orca 的动作详情](https://github.com/stablyai/orca/blob/272f5641458f6f26b3ea95ee154dda1f0f550b61/src/renderer/src/components/automations/details/AutomationDetailActions.tsx#L45-L100) · [T3Code 的来源投影](https://github.com/pingdotgg/t3code/blob/6a00740f738fc6e1b762aee17eeff1673e6a7a54/apps/web/src/components/chat/ThreadAutomationsPanel.tsx#L76-L102) · [Cronicle 的参数声明](https://github.com/jhuckaby/Cronicle/blob/58594f350f695e82b4ef43f1879367540025db71/docs/WebUI.md#L683-L706) · [Kestra 的恢复交互](https://github.com/kestra-io/kestra/blob/61fba4983b322a669bff428aa0f31e49db423a80/ui/src/components/triggers/TriggerEnableDialog.vue#L15-L68) · [复用台账](reuse.md)
 
@@ -33,7 +33,7 @@ Vault 用户打开一个页面，就能看到有哪些业务定时、何时运�
 2. 动作声明稳定 ID、版本、名称/说明、允许的触发方式、参数 schema、展示/脱敏规则、对象选择器、错过和重叠策略、外部权限。业务处理器提供只读 `preflight`、真实 `execute`，异步/需对账的效果还提供三态 `inspect(operationRef)`（`accepted` / `confirmed-not-accepted` / `unknown`）。内置定义另有默认排期、对象范围、固定字段/原因、允许覆盖字段及操作集合。未登记回调不可执行。
 3. 动作目录、筛选、表单和详情由上述声明生成。新增测试插件（含获准安装的外部扩展）只登记一次文本、枚举、对象引用等字段及处理器，即可预览、运行和查历史。无需改中心 UI 选项、时间循环或 Tasks/Mail 源码。用户层始终只见两种管理类型。
 4. #25 先使 Dispatcher 拒新调用再 `dispose`。任一方停用即注销该作用域的注册。既有计划通过快照可读，计划调度判据统一为 `blocked / plugin-disabled`；详情透传插件投影中 8 个共享诊断代码（`plugin-disabled / missing-dependency / dependency-disabled / untrusted / hash-mismatch / read-only / activation-failed / invalid-manifest`）；`cleanup-unconfirmed` 在调度层仍按不可用拒绝并给通用说明，`awaiting-activation` 在非插件中心省略未运行告警。用户启停意图不受修改。恢复后重新注册、确保，停用期间不积攒补发。从未启用的来源没有内置实例，筛选时说明原因。停用 Automations 自身也释放全部注册并保留存储。
-5. 启动依次经过 Vault/偏好 → 插件注册 → #25 内置插件期望启停 → #24 内置动作/内置确保 → 私有回环监听 → #25 外部扩展协调与 #24 获准外部动作注册 → #21 公开监听与 `McpRegistries`。#25 建议新 Vault 的 `tasks/notes/automations` 默认启用，`inbox/ledger/mail/safe/homecli/ssh/versioning/mcp` 默认关闭，由 Lead 实施前核对矩阵。测试使用 Mail、homecli、外部 MCP 时显式启用对应插件和所需监听/授权。#25 管 `desiredEnabled / selectionSource / runtimeState / reasonCode` 及 PluginPreferences/ExposureStore 原子写与只读守卫。#24 消费投影。[#25 决策](../2026-12-05-issue-25-plugin-default-enabled/decisions.md)
+5. 启动依次经过 Vault/偏好 → 插件注册 → #25 内置插件期望启停 → #24 内置动作/内置确保 → 私有回环监听 → #25 外部扩展协调与 #24 获准外部动作注册 → #21 公开监听与 `McpRegistries`。#25 已确认新 Vault 的 `tasks/notes/automations` 默认启用，`inbox/ledger/mail/safe/homecli/ssh/versioning/mcp` 默认关闭，由 Lead 实施前核对矩阵。测试使用 Mail、homecli、外部 MCP 时显式启用对应插件和所需监听/授权。#25 管 `desiredEnabled / selectionSource / runtimeState / reasonCode` 及 PluginPreferences/ExposureStore 原子写与只读守卫。#24 消费投影。[#25 决策](../2026-12-05-issue-25-plugin-default-enabled/decisions.md)
 
 ## 字段策略与写入
 
@@ -86,11 +86,11 @@ Vault 用户打开一个页面，就能看到有哪些业务定时、何时运�
 | Versioning Git 拉取与推送 | 每 Vault × pull/push 内置各一条，仓库/模式/动作固定，30–3600 秒，复用现有约束。未配置远端显示领域原因，按宽限合并，保留同步运行结果。用户显式新建同类动作时按用户计划管理。 |
 | Notes 知识阶段、Wiki 构建、用户显式新建 | 每阶段一条内置，保留阶段/模型资格和串行执行，间隔可调。Wiki 每 Vault 一条，固定范围，允许暂停和手动运行，错过跳过。`wiki.compile` 通过 `ensureBuiltin` 后的句柄 `runNow` 并返回真实发生及任务引用。主动新建同类动作为用户计划，与内置实例独立。 |
 | Ledger 固定收支 | 用户新增条目产生用户计划，账本/条目/动作固定。按条目编辑日历，中心可跳来源修改。有限窗口逐业务日结算，业务日和规则键去重，链接实际收支记录。 |
-| SSH 转发恢复、监控面板采样 | 用户启用转发规则的恢复计划，固定规则，间隔 30–3600 秒。监控推荐每面板内置，固定对象，间隔仅 `2/5/10/30/60` 秒。均跳过错过槽。租约只对当前时隙 `wake(planId)`，过期停止唤醒。计划是面板采样唯一时钟。结果返回转发状态或采样记录。 |
+| SSH 转发恢复、监控面板采样 | 用户启用转发规则的恢复计划，固定规则，间隔 30–3600 秒。监控每面板一条内置计划，固定对象，间隔仅 `2/5/10/30/60` 秒。均跳过错过槽。租约只对当前时隙 `wake(planId)`，过期停止唤醒。计划是面板采样唯一时钟。结果返回转发状态或采样记录。 |
 | homecli 会话/机器状态观察 | 用户创建，冻结会话或机器，间隔、暂停、删除可调。比较已知状态记录变化或无变化，不补离线槽。 |
 | Automations 通用提醒及 Inbox 模板 | 用户计划，允许选择通知、建任务、两者，文本与排期可调。过期记错过，逐项效果保留通知/Task 引用。 |
-| 固定提示词 Agent、获准终端 | 均为用户计划。固定提示词允许宽限内最近一次，终端错过跳过。保留原工作台/外部边界与固定目标批准。修改终端命令须重新批准，受保护环境由原服务托管。结果链接领域运行。 |
-| 工作台专注截止 | 推荐公开为用户计划，来源 `kernel / focus-session`，动作 `automations.focus.settle`，每 Vault 最多一条活动实例。工作台与中心共享 planId，截止后由 `FocusDeadlinePort` 结算。 |
+| 固定提示词 Agent、获准终端 | 均为用户计划。固定提示词允许宽限内最近一次，终端错过跳过。保留原工作台/外部边界与固定目标批准。修改终端命令须重新批准，已批准环境引用在执行时解析，通过 #28 的 `homecliTerminal` 启动唯一 HC 会话。响应未知时查原启动回执，结果链接同一领域运行。 |
+| 工作台专注截止 | 公开为用户计划，来源 `kernel / focus-session`，动作 `automations.focus.settle`，每 Vault 最多一条活动实例。工作台与中心共享 planId，截止后由 `FocusDeadlinePort` 结算。 |
 | 域内回执与技术定时 | homecli 派遣本身、回执 ACK/排空/等待，Tasks 派遣恢复、UI 午夜刷新、结果邮件递送，Safe 自动锁定，Versioning 防抖均保留原职责。它们不生成业务计划。 |
 
 ## 工作台与来源视图
@@ -101,7 +101,7 @@ Vault 用户打开一个页面，就能看到有哪些业务定时、何时运�
 - **历史与来源**提供每次的计划/实际时刻、自动或手动、结果、原因、逐项效果及领域跳转。连续“无变化”可折叠并还原明细。切换详情或重读历史没有副作用。Tasks、Mail 只投影原对象的摘要、获准的快捷改期和“在自动化中管理”，深链接保留 planId 与来源对象，更新任一端即可读到同一修订。
 - **桌面与窄屏**沿用 #22 T3 的双栏、`SlideDrawer`、实际容器 `<820px` 断点、`data-control-toolbar`、`appearance.density` 三档、`DataTable` 和 CSS `@layer` 顺序。窄屏返回保留筛选、滚动和触发焦点。键盘可完成查找、浏览、改期、保存、历史/来源跳转和返回。桌面经 `window.huhuHost`，共享视图通过宿主接口独立运行。[T3 规格](../../archive/changes/implemented/feature_2026-12-04-t3-ui-design-system/spec.md) · [D08](decisions.md#d08-ui-原型前置门禁)
 
-本轮已制作 #24 新布局候选，用户确认待回填。实施可见部分前执行 `zh-modern-web-guidance` 的 search/retrieve，按桌面实际 Chromium 与 Web 目标浏览器核对。先经 `dev-prototype` 走查上述各状态，再获得用户对固定指纹版本及覆盖范围的确认。已有 #22 设计只提供组件和交互规范。该前置只约束 UI。[08 工作台票](tasks/08-workbench-ui-and-source-views.md)
+#24 的列表、动态表单、历史和 Tasks/Mail 来源视图沿用 2026-12-06 已签原型 `2bcb489c7590`。实施可见部分前执行 `zh-modern-web-guidance` search/retrieve，分别核对桌面 Chromium 与目标浏览器。共用控件由核心 UI 契约约束，业务字段及其可写性仍来自同一动作定义。[签收范围](prototype-review.md#用户确认) · [08 工作台票](tasks/08-workbench-ui-and-source-views.md)
 
 ## 零兼容切换及门禁
 
@@ -162,6 +162,6 @@ Personal Bot 实现、任意外部 HTTP webhook 回调服务器（获准外部�
 | --- | --- |
 | 契约未含管理类型与字段策略，周期接口同时声明导入入口。 | [automation-plan.ts](../../../../packages/contracts/src/automation-plan.ts) |
 | 源名单、两个技术心跳、规则 Scheduler 的装配在 `index.ts`。`catalogue/historyRows/submit` 汇总多个来源。 | [引擎装配](../../../../plugins/automations/src/engine/index.ts) · [目录与写入](../../../../plugins/automations/src/engine/plans.ts) |
-| SQLite 有唯一发生和按计划最近行，旧全局查询仍会读取整表。默认扫描有删除标记。 | [PeriodicOccurrences](../../../../plugins/automations/src/engine/periodic-occurrences.ts) · [DefaultTaskScan](../../../../plugins/automations/src/engine/default-task-scan.ts) |
+| SQLite 有唯一发生和按计划最近行，旧全局查询仍会读取整表。默认扫描有删除标记。 | [PeriodicOccurrences](../../../../plugins/automations/src/engine/periodic-occurrences.ts) · [DefaultTaskScan](https://github.com/NAMEWTA/huhu/blob/b391f0a6993dc616db1ba985c9532411cac8a6f2/plugins/automations/src/engine/default-task-scan.ts) |
 | 任务页使用旧提醒能力。Mail 有内部 Outbox，此时没有指定草稿的定时发送动作。 | [Task 来源](../../../../plugins/tasks/src/ui/TaskReminderPlans.tsx) · [Mail 内部服务](../../../../plugins/mail/src/engine/drafts.ts) |
 | SSH 箭头回调自排队与 Wiki 手动编译入口体现两个须实改的调用点。 | [采样器](../../../../plugins/ssh/src/engine/monitors.ts) · [Wiki 能力](../../../../plugins/notes/src/engine/wiki/capabilities.ts) |

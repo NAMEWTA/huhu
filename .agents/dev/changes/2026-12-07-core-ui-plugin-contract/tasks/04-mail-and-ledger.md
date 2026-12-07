@@ -8,7 +8,7 @@
 
 UI01、UI02；#24 08 已交付真实邮件计划设置与发信流程。
 
-与 UX10 共用两模块唯一写者。邮件保存栏宽并控制列表状态，共享分隔条持有命中区、焦点、按键和指针操作。账本的具名 ECharts 适配注明文件、节点、语义输入、订阅清理与减少动效；相邻图例控件、菜单和通知使用公共部件。把两处局部 Toaster 的删除与宿主接手配成一次变更。
+与 UX10 共用两模块唯一写者。邮件保存栏宽并控制列表状态，共享分隔条持有命中区、焦点、按键和指针操作。账本的具名 ECharts 适配注明文件、节点、语义输入、订阅清理与减少动效；相邻图例控件、菜单和通知使用公共部件。Mail/Ledger 唯一写者移除两处局部 Toaster；宿主根由 UX04/UI07 写者挂载 UX03 的共享反馈组件。合入同一批次后验证一次业务事件只显示一条通知。
 
 关联票据（含合做或交接） [UI01](./01-public-controls-and-author-contract.md) · [UI02](./02-menus-feedback-and-focus.md) · [#24 08](../../2026-12-05-issue-24-automations-refactor/tasks/08-workbench-ui-and-source-views.md) · [UX 10](../../2026-12-06-whole-project-ux-and-apple-motion/tasks/10-mail-and-ledger-ux-motion.md)。
 

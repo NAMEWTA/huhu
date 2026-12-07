@@ -1,6 +1,6 @@
 # 现状与复用调查
 
-2026-12-07，核对 Huhu `main@2d3425aa11e24e2bcfdbbe7761e40b552dbae806` 的生产源码。下文的数字是源码清点，交互效果留给[规格中的实机验收](spec.md)。在途 Change 的状态按同日工作区文档读取。
+2026-12-07，核对 Huhu `main@2d3425aa11e24e2bcfdbbe7761e40b552dbae806` 的生产源码。下文的数字是源码清点，交互效果留给[规格中的实机验收](spec.md)。对照本次审查起点 `18aa6bea6be8d15c80997ef41e80649ad5c7f8d8`，期间三个提交的 53 个变更文件均在 `.agents/`，生产调用点与清点口径相同。实施启动时由 UI01 再读取实际装配。上游机制如何落在 Huhu 的目录与生命周期见[实现架构](design.md)。[两次取样的文件差异](https://github.com/NAMEWTA/huhu/compare/2d3425aa11e24e2bcfdbbe7761e40b552dbae806...18aa6bea6be8d15c80997ef41e80649ad5c7f8d8)
 
 ## 一次任务操作经过哪些边界
 

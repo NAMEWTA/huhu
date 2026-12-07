@@ -3,8 +3,8 @@
 规格：[spec.md](../spec.md#s03--壳层减噪无闪切-vault搜索稳态与手机-h5-一等体验)、[design.md](../design.md#四多视口手机-h5-与深浅色成立标准)、[decisions.md](../decisions.md)（D01、D06、D08、D09、D10、D11、D13）
 共享上下文：[research.md](../research.md)（Shell / Home / Launch / CommandPalette / Notifications / Desktop / Web 章节）、[guide.md](../guide.md)
 交付：把工作台公共外壳、首页、启动页、快速捕获、命令面板、通知抽屉与桌面/Web H5 宿主入口全面打磨至无冗余噪声、无白屏重载、全反馈闭环与 320px/390px 手机一等体验。
-直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md) 与 [03 唯一 Toast / 浮层 / 手势原语](03-overlays-popovers-and-interruptible-primitives.md) 已落地 `packages/ui`。
-边界：独占写入 `packages/workbench/src/{shell,home,command-palette,notifications,launch}/**`、`packages/workbench/src/i18n/zh-CN.ts`（壳层/首页/通知词条）、`apps/web/**`、`apps/desktop/src/{main/index.ts,renderer/main.tsx}` 及对应测试；不触碰 `settings/`、`plugins/`、`health/`、`gateway/`（归票 `05`）。
+直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md) 与 [03 唯一 Toast / 浮层 / 手势原语](03-overlays-popovers-and-interruptible-primitives.md) 已落地 `packages/ui`。 同时接 UI02 公开接口与#21 09 的深链、H5 与共享 WorkbenchApp；与 UI07 按目录共用同一写者、提交和证据。
+边界：接手 `packages/workbench-app/src/workbench.tsx` 后负责宿主级反馈（含原桌面退出保存），同时写入 `packages/workbench/src/{shell,home,command-palette,notifications,launch}/**`、`packages/workbench/src/i18n/zh-CN.ts`（壳层/首页/通知词条）、`apps/web/**`、`apps/desktop/src/{main/index.ts,renderer/main.tsx}` 及对应测试；不触碰 `settings/`、`plugins/`、`health/`、`gateway/`（归票 `05`）。
 当前代码指针（`main@b2b1352b`）：
 - `packages/workbench/src/shell/{AppShell.tsx,ShellBars.tsx,QuickCapture.tsx,VaultMenu.tsx,VaultSwitchDialog.tsx,shell.css}`
 - `packages/workbench/src/home/{HomeModule.tsx,Dashboard.tsx,FocusCard.tsx,HabitsCard.tsx,dashboard.css}`

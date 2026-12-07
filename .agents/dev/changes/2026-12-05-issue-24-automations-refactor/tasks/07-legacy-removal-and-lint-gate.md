@@ -14,7 +14,7 @@
 | --- | --- |
 | L1 `PeriodicPlanSource.defaults?`、L2 `legacy?`、L3 `Store.imported`、L5 `readLegacyOccurrence` | 本票删除旧声明、读取器、过时测试及 SQLite／逐文件回读路径。对外只保留一个当前计划协议。 |
 | L4 `importSources/importSource/importReady` | 本票删除 core 和目录调用。检查 05 的 Mail、06 的 Notes Wiki 都已改用受信新服务，实际 `wiki.compile` 使用已确保的 Wiki 实例和 `runNow`。 |
-| L6 `terminal.envRefs`、L7 `hasLegacyTerminalEnvironment/legacyEnvironment`、L8 `replacingLegacy/terminalActivation(run, legacy)` | 核对 06 的 contracts/Engine。08 删除 RuleEditor、RuleDraftDialog、RuleDetails、PlanDirectory 等旧形态，09 在集成候选再查 L7。现行审批/受保护环境服务仍可用。 |
+| L6 `terminal.envRefs`、L7 `hasLegacyTerminalEnvironment/legacyEnvironment`、L8 `replacingLegacy/terminalActivation(run, legacy)` | 核对 06 的 contracts/Engine。08 删除 RuleEditor、RuleDraftDialog、RuleDetails、PlanDirectory 等旧形态，09 在集成候选再查 L7。保留动作审批与环境引用，经 06 交接的 `homecliTerminal` 调用 HC。旧保护服务随 #28 移除。 |
 | L9 Mail `readLegacy`、L10 Versioning `legacy(config)`、L11 `default-task-scan` 标记/tombstone | 分别核对 05、06、04 的实现、清单引用及对应旧测试。Ledger 的 `legacyOffsetRecordIds` 是冲销字段，不计入 11 项。 |
 
 - 删除 `PERIODIC_PLANS_SERVICE / PeriodicPlanSource / PeriodicPlanControl / periodicPlanSourceService / PeriodicPlanSpec`、旧规则 Scheduler、独立周期/提醒/观察/跟进/专注存储与 tick、旧来源名单、目录与写入分派、专用写能力/低层 configure 及已失效的旧说明。已接受的 Tasks／Mail 结果仍在领域模块可查。

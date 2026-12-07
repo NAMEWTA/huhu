@@ -1,6 +1,6 @@
 # Issue #25 插件默认启停：决策记录
 
-2026-12-05（台北）在 `main@b391f0a6` 上核对 Issue #25 原文、Wave 1 的调查与复用台账，以及 Lead 锁定的八项跨 Change 契约，作出以下决定。本文回应 [brief.md](brief.md#待决问题) 的 12 项待决问题。行为契约见 [spec.md](spec.md)，结构设计见 [design.md](design.md)，实施票见 [plan.md](plan.md)。来源：[Issue 快照](source/issue-25.md) · [现状调查](research.md) · [复用台账](reuse.md) · [Lead 跨 Change 契约](../../../system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md#lead-锁定的跨-change-契约wave-1-收敛结果基线-mainb391f0a6)
+2026-12-05（台北）在 `main@b391f0a6` 上核对 Issue #25 原文、Wave 1 的调查与复用台账，以及 Lead 锁定的八项跨 Change 契约，作出以下决定。本文回应 [简报](brief.md#已决事项)汇总的 12 项初审问题。行为契约见 [spec.md](spec.md)，结构设计见 [design.md](design.md)，实施票见 [plan.md](plan.md)。来源：[Issue 快照](source/issue-25.md) · [现状调查](research.md) · [复用台账](reuse.md) · [Lead 跨 Change 契约](../../../system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md#lead-锁定的跨-change-契约wave-1-收敛结果基线-mainb391f0a6)
 
 ## 需用户在实施前确认的开关
 
@@ -13,7 +13,7 @@ K1 的重新配置说明及 K2 的默认启停矩阵均已在 2026-12-06 获用�
 
 ## 待决问题与决定的对应
 
-| brief 待决 | 决定 |
+| 初审问题 | 决定 |
 | --- | --- |
 | 1 旧 Vault 迁移与 AGENTS 冲突 | [D01](#d01-未发布阶段不做兼容旧-vault-直接替换为新偏好格式)（K1） |
 | 2 各内置插件默认值 | [D02](#d02-11-个内置插件的-defaultenabled-矩阵)（K2） |
@@ -41,7 +41,7 @@ K1 的重新配置说明及 K2 的默认启停矩阵均已在 2026-12-06 获用�
 - 外部扩展记录 `plugins/external.json` 删除 `enabled` 字段。旧记录里的 `enabled` 不再读取，外部扩展同样按清单默认处理。
 - 不删除任何用户 Vault 业务文件、外部扩展包、扩展数据目录或授权记录（`grants`、本机信任）。旧偏好文件只在用户下一次显式修改时被新格式覆盖。
 
-**K1 政策边界说明。** 依据 `AGENTS.md` 现行规则，本 Change 可派发范围固定为上述无兼容直接替换，不在当前计划或代码中保留迁移动态分支；实施前只需向用户确认旧版用户重新配置说明的措辞。若用户后续明确变更 `AGENTS.md` 政策、要求照顾 `v0.0.x` 旧偏好，再另行授权并独立立项修订相关票据。
+**K1 政策边界说明。** 依据 `AGENTS.md` 现行规则，本 Change 可派发范围固定为上述无兼容直接替换，不在当前计划或代码中保留迁移动态分支；重新配置说明已获用户确认。若用户后续明确变更 `AGENTS.md` 政策、要求照顾 `v0.0.x` 旧偏好，再另行授权并独立立项修订相关票据。
 
 ## D02 11 个内置插件的 `defaultEnabled` 矩阵
 
@@ -61,9 +61,9 @@ K1 的重新配置说明及 K2 的默认启停矩阵均已在 2026-12-06 获用�
 | `versioning` 版本与同步 | `false` | 会写 Git 历史并改变同步行为。`plugins.json` 本身是同步包含项（`plugins/versioning/src/engine/sync.ts:78`）。 |
 | `mcp` MCP 管理 | `false` | 入站 `/mcp` 网关的可用性由 `mcpListener.enabled() && plugins.isEnabled("mcp")` 决定（`boot.ts:765`），外部 MCP 来源也归它。开放外部工具入口应当是用户的明确选择。CLI 接入不受影响。 |
 
-**与 MCP 监听开关的关系（brief 待决 9）。** 两个开关保持独立，都开才可用：`mcp` 插件决定 MCP 能力是否存在，监听开关（`gateway.mcp.update`）决定是否对外监听。插件关闭时开启监听仍返回 `PLUGIN_DISABLED`（`boot.ts:608`），错误自带「前往插件中心」恢复动作（`packages/contracts/src/errors.ts:90`）。停用 `mcp` 时先关监听的现有顺序（`system.ts:228`）保留。
+**与 MCP 监听开关的关系（初审问题 9）。** 两个开关保持独立，都开才可用：`mcp` 插件决定 MCP 能力是否存在，监听开关（`gateway.mcp.update`）决定是否对外监听。插件关闭时开启监听仍返回 `PLUGIN_DISABLED`（`boot.ts:608`），错误自带「前往插件中心」恢复动作（`packages/contracts/src/errors.ts:90`）。停用 `mcp` 时先关监听的现有顺序（`system.ts:228`）保留。
 
-**K2 用户确认开关。** 上表是推荐基线。`automations` 需与 #24 共同确认；`mcp` 关闭意味着新 Vault 的 MCP 接入需要先在插件中心启用。
+**K2 用户确认开关。** 上表是 2026-12-06 已确认的十一项矩阵。`automations` 作为 #24 的默认开启前提，`mcp` 关闭意味着新 Vault 的 MCP 接入需要先在插件中心启用。
 
 ## D03 手动选择一律保存为用户覆盖，只有恢复默认才移除
 
@@ -130,7 +130,7 @@ DeepSeek Harness 拒绝包自标记为随产品提供（`shipped-optional-bundle
 
 **可选依赖。** `optionalDeps` 不参与启停计算。可选依赖关闭时插件照常运行，涉及该依赖的单个调用由 Dispatcher 返回 `PLUGIN_DISABLED`。
 
-**`activation: "on-demand"`（brief 待决 10）。** 现有代码中没有按需激活的实现，也没有内置插件使用它。规格定义最小语义：
+**`activation: "on-demand"`（初审问题 10）。** 现有代码中没有按需激活的实现，也没有内置插件使用它。规格定义最小语义：
 
 - 期望开启的 `on-demand` 插件在打开 Vault 时不启动，显示 `runtimeState: "inactive"`、`reasonCode: "awaiting-activation"`。工作台照常展示它的贡献入口。
 - **合法触发**只有一种：已获授权的调用方通过 Dispatcher 调用该插件已声明的能力。Dispatcher 先按声明的能力描述完成授权，再请求激活一次（并发调用合并），然后执行。
@@ -160,11 +160,11 @@ DeepSeek Harness 拒绝包自标记为随产品提供（`shipped-optional-bundle
 
 **偏好状态。** 新增只读管理能力 `plugins.preferences.status`，返回 `{ state: "ready" | "missing" | "unrecognized", revision }`，供插件中心显示 [D01](#d01-未发布阶段不做兼容旧-vault-直接替换为新偏好格式) 的格式说明。`plugins.list` 保持数组形状，降低与 #21、#24 的接口摩擦。
 
-**首屏不闪现（brief 待决 12）。** Lead 已核实 Web 入口 `apps/desktop/src/web/main.tsx` 直接渲染 `WorkbenchApp`，复用同一个 `PluginFilter`。修复点只有 `ContributionRegistry`（`packages/workbench/src/contributions.ts`）：删除 `setEnabledPlugins(null)` 的「不过滤」语义，初始状态为「尚未就绪」，此时只渲染 `kernel` 贡献（宿主管理入口），首页插件卡片显示加载占位而不是「已停用」。`PluginFilter` 按 `runtimeState === "active"` 或 `reasonCode === "awaiting-activation"` 计算可见插件。#21 抽出 `packages/workbench-app` 时原样保留 `PluginFilter` 与这一语义。
+**首屏不闪现（初审问题 12）。** Lead 已核实 Web 入口 `apps/desktop/src/web/main.tsx` 直接渲染 `WorkbenchApp`，复用同一个 `PluginFilter`。修复点只有 `ContributionRegistry`（`packages/workbench/src/contributions.ts`）：删除 `setEnabledPlugins(null)` 的「不过滤」语义，初始状态为「尚未就绪」，此时只渲染 `kernel` 贡献（宿主管理入口），首页插件卡片显示加载占位而不是「已停用」。`PluginFilter` 按 `runtimeState === "active"` 或 `reasonCode === "awaiting-activation"` 计算可见插件。#21 抽出 `packages/workbench-app` 时原样保留 `PluginFilter` 与这一语义。
 
 ## D08 UI 改动须先确认交互原型
 
-插件中心的意图开关、「跟随默认（开/关）/ 用户已选择」、运行状态与原因展示、「恢复插件默认」按钮、启用依赖确认弹窗、外部扩展重新信任确认，以及安装对话框的「安装后预期状态」和「安装后启用」选项，都是新的可见布局与交互。它们由 [05](tasks/05-plugin-center-prototype.md) 用 `dev-prototype` 交付可交互原型，**用户针对固定指纹版本确认后**，[06](tasks/06-plugin-center-ui.md) 才能开工。
+插件中心的意图开关、「跟随默认（开/关）/ 用户已选择」、运行状态与原因展示、「恢复插件默认」按钮、启用依赖确认弹窗、外部扩展重新信任确认，以及安装对话框的「安装后预期状态」和「安装后启用」选项，都是新的可见布局与交互。[05](tasks/05-plugin-center-prototype.md) 已交付可交互原型并于 2026-12-06 签收（`9f6ebd0ae2d2`）。[06](tasks/06-plugin-center-ui.md) 按已签场景核对真实管理接口。
 
 不受此门禁阻塞的票：[01](tasks/01-manifest-default-contract.md)–[04](tasks/04-external-install-and-trust.md)。其中 [03](tasks/03-management-projection-and-dependencies.md) 对工作台的改动仅限字段改名（`state` → `runtimeState`）和首屏过滤修复，没有新的可见布局。
 

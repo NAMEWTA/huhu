@@ -7,7 +7,7 @@
 - [04 同端口 Host](04-public-host-routing.md) 提供 listener、专用路径接点、会话认证、入口代次和统一取消。
 - [07 浏览器能力](07-http-lan-browser-capabilities.md) 提供最终 endpoint 判别联合、宿主方法选择和手动回退。流式处理可在 04 到位后先行。数据包集成接收 [#24 02](../../2026-12-05-issue-24-automations-refactor/tasks/02-registry-builtin-plan-store.md) 的本机状态排除规则。
 
-**体验前置**　数据包去向、Web OAuth 的可用/不可用反馈属 P2。由 Lead 指派前端/原型实施者在 `.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/prototype/` 按 `dev-prototype` 完成 P2 并在 `prototype-review.md` 取得用户对覆盖这些状态的固定内容指纹确认，再实施界面。D07 对自备 Web 客户端/HTTPS 回调的产品选择在 Mail 分支实施前确认。这不阻塞传输、预览协议与其他后端。客户端先执行 `zh-modern-web-guidance` search/retrieve。
+**可见交互**　数据包保存位置、Web OAuth 可用/不可用提示沿用已签 P2（`9ea7d6ddbf62`）。Mail 采用已确认的 D07，自备 Web 客户端并配置 HTTPS 回调。客户端按 `zh-modern-web-guidance` 执行 search/retrieve。[P2 签收](../prototype-review.md#用户确认) · [D07](../decisions.md#d07)
 
 ## 从模块授权到设备文件
 

@@ -41,7 +41,7 @@
 
 ## 实际走查
 
-2026-12-05，Lead 在真实 Chromium 158.0.8127.18 重跑 `check21.cjs`。入口为本地文件，桌面 1360×840、手机视口 390×844，Claude 浅色、默认密度。脚本全流程通过，捕获的页面错误、资源加载失败及 HTTP(S) 请求均为 0。[浏览器流程脚本](../../../../temp/dev/issue27-batch-preview/check21.cjs) · [Host 桌面截图](../../../../temp/dev/issue27-batch-preview/21-host-desktop.png) · [SSH 手机截图](../../../../temp/dev/issue27-batch-preview/21-ssh-mobile.png)
+2026-12-05，Lead 在真实 Chromium 158.0.8127.18 重跑 `check21.cjs`。入口为本地文件，桌面 1360×840、手机视口 390×844，Claude 浅色、默认密度。脚本全流程通过，捕获的页面错误、资源加载失败及 HTTP(S) 请求均为 0。历史走查的本机过程目录为 `temp/dev/issue27-batch-preview/`，其中的 `check21.cjs`、`21-host-desktop.png`、`21-ssh-mobile.png` 未纳入 Git。可在任意检出使用相同的原型源码或签收包重走下列场景。[原型入口](prototype/index.html) · [签收包](../2026-12-05-program-issues-21-24-25/recovery/huhu-previews-f250c3e65322.zip)
 
 | 本轮检查 | 观察 |
 | --- | --- |

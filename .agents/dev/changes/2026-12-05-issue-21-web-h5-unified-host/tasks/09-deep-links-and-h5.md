@@ -10,7 +10,7 @@
 
 - [#27 05 Tasks 详情](../../2026-12-05-issue-27-task-tree-and-detail/tasks/05-inline-detail.md) 提供 Tasks 的主动离开处理和可同步读取的差量、任务 ID、编辑基线及在途操作 ID。主动返回、模块切换或来源跳转走离开选择。失效时在卸载前将快照交 03 冻结，停止新提交。用带未保存正文的 T2 验证失效后零新写，同 Key/Vault 显式恢复、异 Key/Vault 隔离。
 
-**体验前置**　P2 须先由 Lead 指派前端/原型实施者在 `.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/prototype/` 按 `dev-prototype` 交付并维护 `prototype-review.md`，并获用户对固定指纹版本的明确确认后，方可进入本票 H5/主从/控制条 UI 实施。确认范围含 ≤819px 导航与主从返回、Notes 小屏工具、表格/看板触摸等价操作、SSH/Homecli 控制条和软键盘/安全区状态。只将该确认用于其覆盖的页面/状态。纯 URL 解析、服务端回退等非 UI 部分可先推进。客户端实施先按 `zh-modern-web-guidance` 做针对性的 search/retrieve，按实际 Chromium 与 Web Baseline/真机选择回退。[T3 设计系统](../../../notes/context/design-system.md)
+**可见交互**　P2（`9ea7d6ddbf62`）已签，覆盖 ≤819px 导航与主从返回、Notes 小屏工具、表格/看板触摸操作、SSH/HomeCLI 控制条与软键盘/安全区。客户端按 `zh-modern-web-guidance` 执行 search/retrieve，核对桌面 Chromium、Web Baseline 与目标真机。[P2 签收](../prototype-review.md#用户确认) · [T3 设计系统](../../../notes/context/design-system.md)
 
 ## 路由与界面归属
 

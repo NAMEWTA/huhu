@@ -26,7 +26,7 @@
    - `ChoiceSegmented` 改 `transform: translateX() scaleX()` 且首帧测量完成前禁用过渡；
    - `toggle.css` 合并重复块，按下改 `scaleX(1.12)` + 对应 `transform-origin`；
    - `MasterDetailPane` 改轻量 `::after` 遮罩层 `opacity`（移除 `filter: brightness`）；
-   - `CollapsibleRow` 改用受控 `grid-template-rows: 1fr → 0fr` / `interpolate-size` 平滑收拢。
+   - 长列表 `CollapsibleRow` 首尾采样位置，中间帧使用 transform/opacity 收拢；减动直接落位，trace 核验无逐帧布局。
 4. **基础微交互与 `tabular-nums`**：清理 `core.css:1461` 过宽的全局 `transform` 过渡；基态声明单位 `scale: 1`；补齐 `data.css` 行与操作、`tabs.css` 标签与关闭图标、`swipe-categories.css` 标签悬停与计数 `tabular-nums`、`SortableList` 抬起/落位、`SwipeActionRow` 右滑越阈 `[data-armed]` 反馈；`swipe-categories.css` 仅在拖动期启用 `will-change: transform`。提供共享 `.hu-skeleton` 柔光骨架类（减少动效下静态）。
 
 ## 验收

@@ -3,7 +3,7 @@
 规格：[spec.md](../spec.md#s07--收件箱inbox无阻收集与对称反馈)、[design.md](../design.md)、[decisions.md](../decisions.md)（D01、D02、D08）
 共享上下文：[research.md](../research.md)（Inbox 发现）、[guide.md](../guide.md)
 交付：修正收件箱的确认/撤销摩擦倒挂、原始来源键泄漏、转笔记/档案缺跳转与双入口冗杂问题，并为 613 行零动效的 `inbox.css` 注入流畅的状态变化动效。
-直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md)、[03 唯一 Toast / 浮层原语](03-overlays-popovers-and-interruptible-primitives.md)。
+直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md)、[03 唯一 Toast / 浮层原语](03-overlays-popovers-and-interruptible-primitives.md)。 同时接 UI02 公开接口与现有收件箱队列和跨模块打开契约；与 UI03 按目录共用同一写者、提交和证据。
 边界：独占写入 `plugins/inbox/src/ui/**` 与 `plugins/inbox/test/**`。
 当前代码指针（`main@b2b1352b`）：
 - `plugins/inbox/src/ui/InboxModule.tsx:88-133,280,460,477-497,544-599,614-809,992-1084,1174-1190`

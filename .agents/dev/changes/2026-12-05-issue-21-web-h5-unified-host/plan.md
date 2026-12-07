@@ -2,7 +2,7 @@
 
 **已签原型**　`9ea7d6ddbf62`，2026-12-06 用户确认。[原型入口](prototype/index.html) · [签收范围](prototype-review.md#用户确认)
 
-**交付点**　桌面开启 LAN 与 Linux 独立前台服务都能让手机、电脑和外部工具使用同一 Vault。最终交付包含三平台桌面安装包、Linux amd64 服务包、Web assets 和可实走的部署/恢复说明。本轮交付实施文档。各票的实际进展和验证结果从其后续同名验收报告读取，当前 43 项均待验证。[来源](source/issue-21.md) · [行为规格](spec.md) · [架构](design.md) · [决定](decisions.md) · [基线调查](research.md) · [复用台账](reuse.md)
+**交付点**　桌面开启 LAN 与 Linux 独立前台服务都能让手机、电脑和外部工具使用同一 Vault。最终交付包含三平台桌面安装包、Linux amd64 服务包、Web assets 和可实走的部署/恢复说明。43 项是冻结候选的终验矩阵，已完成与待补的分票证据见下方接续记录。[来源](source/issue-21.md) · [行为规格](spec.md) · [架构](design.md) · [决定](decisions.md) · [基线调查](research.md) · [复用台账](reuse.md)
 
 **2026-12-07 接续。** 01/02 已验收，07 代码已入待补端到端证据，03–06、08–09 部分实现，10 待开工。按 #24 07 的 boot.ts 及 #27 05 的内联详情分头接线。09 的导航及窄屏返回供 UI03、05、06、07 采用，10 与七项在同一候选验收。[01 证据](evidences/01-shared-principal-and-contracts.md) · [批次现状](../2026-12-05-program-issues-21-24-25/handoff.md)
 
@@ -49,7 +49,7 @@ flowchart LR
 | --- | --- |
 | `@huhu/contracts` 与计划意图 | 01 提供 `stablePrincipal`，#24 的 `TaskScanOccurrences/PlanService/Occurrence` 直接消费。#21 在 03 改 Dispatcher，04 接实际 registry。推荐先落 01，再按 #25 → #24 → #21 整合。若 #24 已交非 Web 分支，Lead 将同一代码位置交 01 补完，保留既有测试。 |
 | `apps/engine/src/boot.ts` | 严格按 `#25`（02→03→04，内置偏好/激活与外部协调）→ `#24`（02/03→04→05/06→07，内置/获准外部动作注册与 `ensureBuiltin`）→ `#21`（04→05→06，公开监听、`McpRegistries`、启动选项与凭据根）交接唯一写者。04 落地 `boot.ts` 须取得 `#25 04` 与 `#24 07` 交接提交。 |
-| 插件和计划状态 | #25 负责确认 11 个内置插件的默认矩阵，其中 tasks、notes、automations 拟开，inbox、ledger、mail、safe、homecli、ssh、versioning、mcp 拟关。只消费 `plugins.list` 的 `desiredEnabled/selectionSource/runtimeState/reasonCode`、Dispatcher 拒绝与工具开放。#24 保有 `blocked / plugin-disabled` 的计划与用户参数。#25 负责原子写/只读保护，#24 负责替换旧读取与 Notes 调用 `ensureBuiltin`。#21 不引入另一套默认/授权表。 |
+| 插件和计划状态 | #25 已确认十一项默认矩阵。tasks、notes、automations 默认开启，inbox、ledger、mail、safe、homecli、ssh、versioning、mcp 默认关闭。只消费 `plugins.list` 的 `desiredEnabled/selectionSource/runtimeState/reasonCode`、Dispatcher 拒绝与工具开放。#24 保有 `blocked / plugin-disabled` 的计划与用户参数。#25 负责原子写/只读保护，#24 负责替换旧读取与 Notes 调用 `ensureBuiltin`。#21 不引入另一套默认/授权表。 |
 | 工作台与 E2E 入口 | 基础 `packages/workbench/src/contributions.ts` 留在 `@huhu/workbench` 原包。#25 03 完成首屏隐藏与 `PluginFilter` 改动后，02 仅将 `WorkbenchApp`、`PluginFilter` 与 `appearance.bindVault` 搬入 `packages/workbench-app`。03 在 `#25 07` 合入 P40 用例后独占 `web-share.spec.ts → web-host.spec.ts` 改名，保全 #25 及已有断言。其他票的新增场景另用独立 spec，10 核对完整性。 |
 | 公开接点 | 03 拥有 Session、Key 和草稿逻辑。04 在它之上拥有唯一 Host 配置服务、外层 handler、MCP 聚合与设置页。05 拥有本机 control/远程 CLI。08 向 04 的专用路径接传输、预览与 OAuth，09 接登记路径的 SPA 回退。回调精确匹配先于 Mail 深链。 |
 | UI/包文件 | 02 持包移动、Vite helper 与桌面/Web 资源定位。05 持 runner/CLI。06 接 `init-credentials`、server 私有路径及运行包/部署文档。07 独占全仓 endpoint/UUID/剪贴板替换。08 拥有文件/数据包/OAuth 组件，09 拥有 H5 壳/终端。各自组件在共同调用处由 Lead 串行接线，10 汇总 release/旧引用。 |
@@ -60,7 +60,7 @@ flowchart LR
 
 - **P1 访问与 Host**　本轮已交付可操作候选，覆盖 03 的登录、错误/限流、草稿冻结/恢复、注销保留/导出/清除，以及 04 的 Host/Key 设置、一次性明文、撤销及公开 MCP 地址，上述可见状态按已签 P1 实施。
 - **P2 手机 H5**　同一候选的 P2 覆盖 08 的数据包去向、Web OAuth 提示和 09 的主从/返回、抽屉、Notes 小屏、触摸等价、SSH/Homecli 控制条与软键盘。P1/P2 已分别签收，后续改变相应可见行为时核对受影响的版本。Lead 以相同状态/主题/视口在 Linux 并排视觉核对，另做 Android/iPhone 真机实走。
-- 所有相关前端票实施前执行 `zh-modern-web-guidance` 的 search 与 retrieve，桌面按捆绑 Chromium，Web 按 Baseline Widely available/目标真机。01、后端、CLI、凭据、部署和纯装配不受原型阻塞。D02、D05、D07 已确认，Android/iPhone 真机覆盖依批次 G05 收口。Magpie 只按 Issue 固定 URL 引用，复制前需取得 `a8371c0b` 并核对，DeepSeek Harness `841f76d3` 有本地核验。[D09](decisions.md#d09) · [D10](decisions.md#d10)
+- 所有相关前端票实施前执行 `zh-modern-web-guidance` 的 search 与 retrieve，桌面按捆绑 Chromium，Web 按 Baseline Widely available/目标真机。01、后端、CLI、凭据、部署和纯装配不受原型阻塞。D02、D05、D07 已确认，Android/iPhone 真机覆盖依批次 G05 收口。Magpie `a8371c0b` 的七个文件和 DeepSeek Harness `841f76d3` 的九个路径均已有固定版本核验。[D09](decisions.md#d09) · [D10](decisions.md#d10)
 
 <a id="coverage"></a>
 

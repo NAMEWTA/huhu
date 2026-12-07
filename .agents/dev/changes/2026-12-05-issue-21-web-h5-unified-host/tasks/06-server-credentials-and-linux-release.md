@@ -8,10 +8,10 @@
 
 ## 宿主、发行与文档
 
-- 在拟新增 `apps/engine/src/server-credential-protection.ts` 实现 `LocalCredentialProtection`。显式 `moduleCredentialRoot` 选择服务端私有根或桌面 userData。按 `--state-dir`/`HUHU_STATE_DIR`、XDG 或 `~/.local/state/huhu` 确定 Vault 外绝对路径。根文件默认 `credential-root.key` 或部署方 `HUHU_CREDENTIAL_KEY_FILE`，32 字节、当前属主、普通文件、权限最多 `0600`。显式 `host init-credentials` 排他创建，已有根一律保全。D05 关于首次初始化的决定在实施前确认。
+- 在拟新增 `apps/engine/src/server-credential-protection.ts` 实现 `LocalCredentialProtection`。显式 `moduleCredentialRoot` 选择服务端私有根或桌面 userData。按 `--state-dir`/`HUHU_STATE_DIR`、XDG 或 `~/.local/state/huhu` 确定 Vault 外绝对路径。根文件默认 `credential-root.key` 或部署方 `HUHU_CREDENTIAL_KEY_FILE`，32 字节、当前属主、普通文件、权限最多 `0600`。显式 `host init-credentials` 排他创建，已有根一律保全。D05 已确认首次须显式初始化。
 - HKDF-SHA256 按根、keyId、既有命名空间派生 KEK，AES-256-GCM 包裹模块数据密钥。私有 `module-credentials/protected/<sha256(keyId)>.json` 原子独占发布，认证解密、写失败和并发创建均有明确信号。缺根、错误长度/属主/权限、篡改或错根返回 unavailable。模块只走既有 `read/create/remove`。已存在的密文与根不被重建覆盖。桌面仍用系统钥匙串，Safe 保有主密码模型。
 - 将 Node 24+ 的 Engine、CLI、Web dist、插件、原生依赖和第三方说明组成 Linux amd64 发行物，按包内位置自定位，开发用环境覆盖只供开发。Dockerfile/Compose 挂载 Vault、私有状态/secret，systemd 使用同一前台命令、属主和停止语义。发版协同 10 保有现有三平台桌面安装包。arm64 需另有原生库与实测证据。
-- 交付可照做的安装/解压或 Compose、显式初始化、首 Web Key 登录、Tool Key 启用 MCP 并实际调用、Windows 防火墙与手机 LAN、HTTPS 根路径反代、SIGTERM/重启/更新、状态与排错、备份/恢复。反代保留 Host、支持 WS upgrade、禁缓冲流、上传大小/超时及 no-store。备份 Vault、Key 哈希、Host 配置、模块私有状态与根。换物理目录核验绑定、重新配置并登录，丢根的模块凭据需要重录。失去访问 Key 可在本机重新发放。文档按 D07 列出 HTTPS 精确回调与部署方 Web OAuth 客户端变量，阻塞分支待用户确认。[D07](../decisions.md#d07)
+- 交付可照做的安装/解压或 Compose、显式初始化、首 Web Key 登录、授权工作台启用 MCP 并配置工具授权、用 Tool Key 实际调用、Windows 防火墙与手机 LAN、HTTPS 根路径反代、SIGTERM/重启/更新、状态与排错、备份/恢复。反代保留 Host、支持 WS upgrade、禁缓冲流、上传大小/超时及 no-store。备份 Vault、Key 哈希、Host 配置、模块私有状态与根。换物理目录核验绑定、重新配置并登录，丢根的模块凭据需要重录。失去访问 Key 可在本机重新发放。文档按 D07 列出 HTTPS 精确回调与部署方 Web OAuth 客户端变量，按已确认的部署条件说明不可用原因。[D07](../decisions.md#d07)
 
 ## 验收与验证
 

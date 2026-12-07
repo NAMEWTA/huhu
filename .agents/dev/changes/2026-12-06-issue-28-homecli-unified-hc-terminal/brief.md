@@ -9,7 +9,7 @@
 - **单一终端后端**：HomeCLI 管理的全部本机、远端、普通交互、带启动环境与无人值守自动化终端会话，一律直接由 HC 创建、持有和管理；彻底删除 Huhu 自建的第二层嵌套 PTY / ConPTY（`native/agent-pty`、`NativePtyBroker`）及另一条管道过滤代理（`ProtectedLaunch` / `protected-launch-helper.cjs`）。
 - **原生明文终端语义**：交互时手工键入或粘贴内容直接交付原生 CLI；启动环境与无人值守规则在执行时将配置变量按原值作为目标进程 `env` 传给 HC；终端显示、HC 屏幕/历史、已授权 CLI/MCP `homecli.sessions.output`（含 Engine 重启后对存活会话的重读）均返回一致的原生文本，移除 `***` / `[REDACTED]` 遮蔽与遮蔽相关的拒读逻辑。
 - **完整交付链收拢与防回归**：同步移除 UI 专用保护启动弹窗与预检、冗余能力（`environments.preview` / `launchProtected` / `sessions.release`）、桌面与 Linux Server 打包中的 helper 复制及环境变量注入、CI 中的 Go 构建链与随包许可条目，并补齐限定于 HomeCLI 实现与交付链的架构回归检查。
-- **交付终点**：完成全仓重构、实机/打包验收、Windows/Linux 发行包内容核对与三平台 CI 构建（交付范围不放宽）。当前请求止于形成完整 Change 文档（`source/`、`brief.md`、`research.md`、`reuse.md`、`design.md`、`decisions.md`、`spec.md`、`plan.md` 与逐张 `tasks/*.md`），待确认后再进入 `dev-build` 代码实施。
+- **交付终点**：完成全仓重构、实机/打包验收、Windows/Linux 发行包内容核对与三平台 CI 构建（交付范围不放宽）。当前请求止于形成完整 Change 文档（`source/`、`brief.md`、`research.md`、`reuse.md`、`design.md`、`decisions.md`、`spec.md`、`plan.md` 与逐张 `tasks/*.md`），D01–D14 已定，生产实施按父编排另行启动。
 
 ## 来源与已有决定
 
@@ -40,7 +40,7 @@
    - `homecli.sessions.release`、`AutomationRunFrontmatter.terminalReleasePending`、`Session.hasEnv`、`LaunchAttempt.nativeStatus/nativeConsumed/nativeCleanup` 与 `AgentProtectedDirectory` 全部仅服务于上述遮蔽/原生宿主清理流程。
 3. **无须新增 UI 布局，仅需删减与复用既有表单项**：
    - `AgentEnvironmentSettings.tsx`（位于 `HomecliSettingsPage.tsx:134`）不依赖 `nativeAvailable`，仅依赖 `ModuleCredentials` 静态本机加密，保留作为既有启动环境配置入口。
-   - `ProtectedLaunchDialog.tsx` 是唯一承载 `nativeAvailable` 预检、两步预览与 `approval` 确认仪式的 UI；移除它并在 `LaunchMenu.tsx` 既有 `<details className="hu-form-advanced">`（“启动选项”）内复用现有 `.homecli-launch-field` 下拉框选择启动环境即可，零新增页面、抽屉或自定义 CSS 规则。
+   - `ProtectedLaunchDialog.tsx` 是唯一承载 `nativeAvailable` 预检、两步预览与 `approval` 确认仪式的 UI；移除它并在 `LaunchMenu.tsx` 既有 `<details className="hu-form-advanced">`（“启动选项”）内在现有 `.homecli-launch-field` 布局中使用 `@huhu/ui` 的 Select选择启动环境即可，零新增页面、抽屉或自定义 CSS 规则。
    - `plugins/automations/src/ui/TerminalApproval.tsx` 仅需移除来自 `/bin/sh` ELF 固定与原生宿主检查的 `executable` / `unavailableReason` 展示，保留桌面外部授权审批与撤销流程。
 4. **必须保持原样且与本单独立的边界清晰**：
    - `packages/herdr-client/`、`plugins/homecli/src/engine/terminal-bridge.ts`（WS 桥与单写者租约）、`workbench-agents.ts`（外部 `hc` worker 发现）、`hc-machines.ts` / `target-workspaces.ts`（远端机器直连 HC）、`codex-dispatch.ts` + `codex-dispatch-helper.cjs`（Tasks 受控 Codex `app-server` stdio 协议，打包环境仍需 `ELECTRON_RUN_AS_NODE=1`）、`packages/kernel/src/credentials/`（`ModuleCredentials` 静态加密存储）、MCP 网关工具开放与 `checkedSession(binding)`、`plugins/ssh/` 与 `plugins/safe/`（零交叉依赖）、以及 `WorkspaceCloseDialog.tsx` 的任务/子终端关闭保护，均与嵌套 PTY 无关且须完整保留。
@@ -62,7 +62,7 @@
 - **不做历史兼容**：不保留 `homecli.sessions.launchProtected`、`homecli.sessions.environments.preview`、`homecli.sessions.release`、`HUHU_AGENT_PTY_HOST`、`HUHU_PROTECTED_LAUNCH_HELPER` 或旧 `***` 兼容开关。
 - **不改动独立边界**：不修改 `codex-dispatch-helper.cjs` 受控 Codex provider 协议、不放宽 MCP 网关工具开放与会话绑定边界、不改动 `plugins/ssh`（独立 `ssh2` 层）与 `plugins/safe`、不移除 `packages/vault` 的 `koffi` 依赖或 `ModuleCredentials` 本机静态凭据加密。
 - **不做额外 UI 视觉重设计或独立交互原型**：本单不引入任何新页面、新面板或新交互布局（仅删除原生宿主专用弹窗/预检并复用 `LaunchMenu` 现有表单控件样式），按 `dev-workflow` 与 `dev-spec` 规则无须构建独立 HTML 确认原型。
-- **不越权清理无关遗留**：`plugins/automations` 中历史 `envRefs` / `legacyEnvironment` 标记与 `optionalDeps: ["safe"]` 不在 Issue #28 要求内，避免扩大变更面引入无关回归。
+- **不越权清理无关遗留**：`plugins/automations` 中历史 `envRefs` / `legacyEnvironment` 标记与 `optionalDeps: ["safe"]` 在本票内按边界移交；旧规则字段由 #24 06/07 核对并随旧规则删除，Safe 的可选依赖由实际调用点决定。
 
 ## 成功条件
 

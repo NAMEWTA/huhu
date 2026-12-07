@@ -70,7 +70,7 @@ flowchart TD
 
 - **文件。** 模块先检查业务权限、归属、路径和预期版本，签发默认十分钟的一次性 UUID v4 句柄。Kernel 的 `TransferHandles` 绑定签发会话和 signal。浏览器 GET `/api/v1/transfers/<handle>`，校验当前 cookie 后独占领取，流按背压交给浏览器下载管理器。响应给准确类型、安全文件名及 `filename*`、已知长度、`no-store`、`nosniff`。并发领取只有一次成功。取消、超时、撤权或磁盘失败中断流并清临时文件，重新请求须获新授权。数据包上传走有上限的二进制 PUT，落私有临时区后接 `vault.importPackage`。服务器路径导出和浏览器下载共用 `vault.exportPackage`。Notes/Mail/SSH 的既有附件和版本、哈希检查继续属于模块，JSON 上限为 8 MiB。[D06](decisions.md#d06)
 - **HTML。** `notes.preview.grant` 只为已保存版本、已授权文档和相对资源签发 128 位 nonce，跟随当前会话，默认十分钟。GET/HEAD 对每个请求重新核对 grant、Vault 路径守卫和 KnowledgeAccess，越界返回 404。nonce 只授权该预览。iframe 与直接访问响应都以 `sandbox allow-scripts` 建立 opaque origin，省略 `allow-same-origin`。响应 CSP 的 `default-src 'none'`、资源允许项、`connect-src 'none'`、`form-action 'none'`、`frame-ancestors 'self'` 按 D07 生效，配合 `no-store`、`no-referrer`、`nosniff`。能力 URL 不进入诊断。父页不向 iframe 传凭据或接受其命令。工作台 CSP 用 `frame-src 'self'`。桌面继续用 `huhu-preview://`，共享路径解析与 MIME。验收须同时看到授权相对图片可读与父页/其他文档隔离。[D07](decisions.md#d07) · [CSP sandbox](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox)
-- **外部邮箱授权。** 桌面保有 loopback 回调。Web 由用户手势打开授权页，只有部署方配置 HTTPS `publicOrigin`、Web 客户端和精确注册的 `/mail/oauth/callback` 时开放。回调依据服务器保存的 PKCE、state、有效期与发起会话完成一次事务。会话结束、state 不匹配或地址未注册时不保存凭据。普通 HTTP LAN 可使用已配置账号与 IMAP 密码流程。Web OAuth 的部署取舍是 D07 待确认项。[D07](decisions.md#d07)
+- **外部邮箱授权。** 桌面保有 loopback 回调。Web 由用户手势打开授权页，只有部署方配置 HTTPS `publicOrigin`、Web 客户端和精确注册的 `/mail/oauth/callback` 时开放。回调依据服务器保存的 PKCE、state、有效期与发起会话完成一次事务。会话结束、state 不匹配或地址未注册时不保存凭据。普通 HTTP LAN 可使用已配置账号与 IMAP 密码流程。D07 的部署要求已于 2026-12-06 确认。[D07](decisions.md#d07)
 
 ### Linux 凭据宿主和本机 control
 
@@ -87,12 +87,12 @@ flowchart TD
 | 稳定 Key 对应短期 session，或所有资源直接绑定 Key | 前者在重新登录时需查回执、核对草稿。后者无法单独退出一部手机或取消其上传。 | 采用前者。把长期凭据、连接资源和持久账本划给不同寿命的所有者。每次重绑要重新登录，能准确终止旧连接。 |
 | 同端口受控预览，或独立预览域名/端口 | 同端口只需一个访问地址。独立站点还需配置 DNS、TLS 及第二套资源授权。 | 采用 opaque-origin 沙箱与短期 grant，将复杂度集中在预览协议。代价是必须实测相对资源和直接打开 URL 两种沙箱边界。 |
 
-`PublicHostConfigService` 的接口足够深，调用方只交配置并读实际状态，感知不到写者锁、实例绑定、重绑和连接清退。`stablePrincipal` 只处理跨会话身份，没有权力延长任何一次连接。`TransferHandles` 只管理传输所有权与寿命，读取版本和数据的知识仍在对应模块。DeepSeek Harness 的启动与路由装配可供对照。Magpie 仅按 Issue 固定 URL 引用，复制前须取得指定对象再核对。[复用台账](reuse.md) · [D10](decisions.md#d10)
+`PublicHostConfigService` 的接口足够深，调用方只交配置并读实际状态，感知不到写者锁、实例绑定、重绑和连接清退。`stablePrincipal` 只处理跨会话身份，没有权力延长任何一次连接。`TransferHandles` 只管理传输所有权与寿命，读取版本和数据的知识仍在对应模块。DeepSeek Harness 的启动与路由装配可供对照。Magpie 的单端口分流与凭据守卫可按已核验的七个固定文件追溯。[复用台账](reuse.md) · [D10](decisions.md#d10)
 
 ## 接受的权衡与开放问题
 
 - LAN HTTP 提供同网段设备可达性，链路以明文传输。互联网部署使用 HTTPS 反代。文件传输与手动复制须在非安全上下文实测。反代按 socket 看到的来源地址限流，部署者须考虑共享代理的失败配额。[D04](decisions.md#d04)
-- 部署者能否接受显式初始化根密钥，以及 Web OAuth 仅在自备 HTTPS 回调和 Web 客户端时可用？会话期限、数量和限流使用 D02 默认提案，确认归入原决定。仅影响相应切片。P1/P2 的新交互须取得具体指纹版本的用户确认。[D02](decisions.md#d02) · [D05](decisions.md#d05) · [D07](decisions.md#d07) · [D09](decisions.md#d09)
+- D02 的会话及限流默认值、D05 的根密钥显式初始化、D07 的 HTTPS 与自备客户端均已确认。P1/P2 的受验页面按原型签收范围比对。[D02](decisions.md#d02) · [D05](decisions.md#d05) · [D07](decisions.md#d07) · [签收记录](prototype-review.md#用户确认)
 - MCP 恢复配额、沙箱内相对资源、软键盘与后台重连在真实 listener、Android Chrome、iPhone Safari 上验证。部署前须以 SDK 1.32.2 的实际协商协议与客户端组合记载支持范围。[验收矩阵](spec.md#acceptance)
 
 ## 下一步实现

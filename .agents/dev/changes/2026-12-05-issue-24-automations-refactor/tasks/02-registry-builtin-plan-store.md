@@ -14,9 +14,9 @@
 - `ExternalPlugins.entry(info).apply(ctx, api)` 在 `useService("automations.host", …)` 中注册。Kernel 把真实 Vault、插件、作用域代次、动作阶段与命令修订绑定成句柄。实现宿主内部 `Dispatcher.callAutomationAction` 对受信 `plugin:<id>` 与精确父命令的准入。由 Dispatcher 正常创建上下文并进入已注册命令 handler。复用子步骤的当前授权与输出校验，在初始调用、子调用和结束时复查句柄。停用、撤权、卸载、换代均释放句柄与在途调用。生产链、幂等键、读阶段及快照规则见[设计](../design.md#外部扩展命令如何进入调度)。
 - 02 首次交付可安装的测试扩展 `tests/fixtures/automation-action/extension/{huhu-plugin.json,main.mjs}` 和受控领域回执夹具 `tests/fixtures/automation-action/receipts.ts`（拟建）。回执夹具位于扩展包外，可按 operationRef 记录是否受理和次数。交接时记录提交 SHA、清单版本与扩展包内容指纹。03 读同一版本，09 接手扩展集成用例。
 - 外部写命令按[父回执判定](../design.md#外部写命令的恢复)校验宿主绑定。普通 Dispatcher 调用保持现行恢复规则。预检与核对只准 Engine 读子步骤，扩展自身直接 I/O 的无副作用属于受信作者契约。
-- D10 推荐的 `<vault.root>/.huhu/automations/automations.sqlite` 只接收新格式。可写连接核对 `journal_mode=DELETE`。只读 Vault 从原根目录定位主库，保持正常只读锁。仅缺库返回空视图。对需要恢复的热日志、不可读或损坏的库、异常 WAL 格式给出可见诊断。禁止在只读路径上建伴随文件、恢复日志、使用 `immutable=1` 或打开 scratch 库。在 `packages/vault/src/package/package.ts` `localState` 中排除 `.huhu/automations/automations.sqlite` 及 `-wal`/`-shm`/`-journal` 伴随文件（供 `#21 08` 复用）。内置实例使用作用域＋对象＋定义的唯一键，计划分别保存定义快照、用户覆盖与暂停意图。升级时保留合法覆盖，失效覆盖阻止执行，恢复默认删去覆盖。用户创建只能得到 user。删除/退休不连带删除历史。
+- D10 已确认的 `<vault.root>/.huhu/automations/automations.sqlite` 只接收新格式。可写连接核对 `journal_mode=DELETE`。只读 Vault 从原根目录定位主库，保持正常只读锁。仅缺库返回空视图。对需要恢复的热日志、不可读或损坏的库、异常 WAL 格式给出可见诊断。禁止在只读路径上建伴随文件、恢复日志、使用 `immutable=1` 或打开 scratch 库。在 `packages/vault/src/package/package.ts` `localState` 中排除 `.huhu/automations/automations.sqlite` 及 `-wal`/`-shm`/`-journal` 伴随文件（供 `#21 08` 复用）。内置实例使用作用域＋对象＋定义的唯一键，计划分别保存定义快照、用户覆盖与暂停意图。升级时保留合法覆盖，失效覆盖阻止执行，恢复默认删去覆盖。用户创建只能得到 user。删除/退休不连带删除历史。
 - 确保、代用户创建、更新和生命周期操作通过 01 守卫。在同一事务里核实修订和身份、去重意图、写入/回读。重放相同已成功意图须先识别原回执，避免因原成功已增修订误报冲突。list/read 返回含原因的字段投影，使用可筛选分页的计划索引。可信来源和外部网关均无直写 configure。
-- #25 产出真实生命周期及 `plugins.list` 后对照八个共享 reasonCode。计划侧统一 `blocked / plugin-disabled`，详情透传诊断，恢复时保留覆盖。D10 的本机存储取舍由 Lead 实施前核对。01–03 在整合分支仅装配无生产动作的核心，原消费者继续持执行权。
+- #25 产出真实生命周期及 `plugins.list` 后对照八个共享 reasonCode。计划侧统一 `blocked / plugin-disabled`，详情透传诊断，恢复时保留覆盖。D10 的本机存储与导出排除决定已签收。01–03 在整合分支仅装配无生产动作的核心，原消费者继续持执行权。
 
 ## 验收
 

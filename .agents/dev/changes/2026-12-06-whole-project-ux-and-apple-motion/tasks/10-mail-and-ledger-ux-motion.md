@@ -3,8 +3,8 @@
 规格：[spec.md](../spec.md#s09--邮件mail智能接入与账本ledger丝滑记账)、[design.md](../design.md)、[decisions.md](../decisions.md)（D02、D07、D08、D12）
 共享上下文：[research.md](../research.md)（Mail 与 Ledger 审计清单）、[guide.md](../guide.md)
 交付：把邮件与账本两个高频生活核心模块打磨为「开箱即懂、零无谓步骤、丝滑可感知」的一流水准——修复邮件默认空箱与手动选服务商、账本割裂筛选与 4 步删单笔、ECharts 僵硬无动画等核心痛点。
-直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md)、[03 唯一 Toast / 浮层原语](03-overlays-popovers-and-interruptible-primitives.md)。
-边界：独占写入 `plugins/mail/src/ui/**`、`plugins/mail/test/**`、`plugins/ledger/src/ui/**`、`plugins/ledger/test/**`（以及如需共享的字节格式化小工具，置于 `@huhu/ui` 或各自模块内不跨写其他插件）。
+直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md)、[03 唯一 Toast / 浮层原语](03-overlays-popovers-and-interruptible-primitives.md)。 同时接 UI02 公开接口与#24 08 的邮件定时草稿和同步设置；与 UI04 按目录共用同一写者、提交和证据。
+边界：独占写入 `plugins/mail/src/ui/**`、`plugins/mail/test/**`、`plugins/ledger/src/ui/**`、`plugins/ledger/test/**`；移除 MailModule 与 Ledger 入口两处局部 Toaster，消费宿主反馈。共享公共文件由当前写者交接。
 当前代码指针（`main@b2b1352b`）：
 - Mail：`plugins/mail/src/ui/{MailModule.tsx,MailAccountDialog.tsx,MailReader.tsx,MailComposer.tsx,MailOutbox.tsx,MailAiAssistant.tsx,MailSubsetSettings.tsx,MailCacheSettings.tsx,MailAccountRemovalDialog.tsx,mail.css}`
 - Ledger：`plugins/ledger/src/ui/{index.tsx,Records.tsx,RecordEditor.tsx,ImportWizard.tsx,Budgets.tsx,Accounts.tsx,Backups.tsx,presentation.tsx,report-chart-options.ts,ledger.css}`
@@ -17,7 +17,7 @@
 2. **Ledger 体验与动效重构**：
    - **统一即时筛选与智能导入**：`Records.tsx` 统一所有筛选为即时生效（搜索防抖、日期区间选定即应用），单币种自动默认金额筛选币种，无筛选隐藏「清除筛选」；`ImportWizard` 改为先选/拖入文件→自动识别微信 XLSX/支付宝/京东/CSV 与默认工作台时区，修复页仅对转账显示转入字段、仅对有歧义诊断行显示 DST 重复时刻，隐藏文件编码；`Backups` 自动识别 ZIP 类型并自动联动勾选依赖模块。
    - **收敛表格行与去黑话**：6 个行尾按钮收敛为「编辑 + `AnchoredPopover` 更多菜单（含复制+撤销、凭证、笔记、平账、直接单条删除）」；预算无选中隐藏「批量编辑」，预算复制补移除目标月按钮与月份选择器；「账本字典」改名「分类与标签」，清除「受管凭证」「旧报表排除标记」「HomiBook v1」等内部词。
-   - **图表与状态动效**：解除 `report-chart-options.ts:22` 硬编码 `animation: false`，按 `useMotionPolicy().reduced` 启用 Apple 风格轻量入场与更新动画（`cubicOut` `260ms`/`200ms`，减少动效下 `false`）；为 `RecordEditor` 收支/转账条件字段、`Records` 高级筛选、预算进度条与汇总卡片补平滑过渡；全补 `ledger-record-totals`、`ledger-budget-totals`、预算进度与日历格 `tabular-nums`。
+   - **图表与状态动效**：解除 `report-chart-options.ts:22` 硬编码 `animation: false`，按 `useMotionPolicy().reduced` 启用 Apple 风格轻量入场与更新动画（具名图表适配器读取核心语义时间并映射为 ECharts 参数，减少动效下关闭插值）；为 `RecordEditor` 收支/转账条件字段、`Records` 高级筛选、预算进度条与汇总卡片采用核心控件提供的过渡；全补 `ledger-record-totals`、`ledger-budget-totals`、预算进度与日历格 `tabular-nums`。
 
 ## 验收
 - [ ] 打开邮件默认展示全部最近往来（不再因今日无新信显示空箱）；输入 `@gmail.com` / `@qq.com` 自动匹配服务商并自动启动 Step 2 连接验证；窄屏账号栏以 `SlideDrawer` 平滑滑出。

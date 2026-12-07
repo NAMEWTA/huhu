@@ -2,7 +2,7 @@
 
 **规格与来源**　T01–T05。使用 [T1–T6 共同样例](../spec.md#共同样例)、[Issue 原文的分类浏览与批选要求](../source/issue-27.md#一让分类树成为任务的浏览入口最高优先级)及[决策记录](../decisions.md)。
 
-**直接依赖**　[01](01-subtree-scope.md) 提供子树读模型。[02](02-folder-color-allocation.md) 交出 TaskFolderEditor.tsx 与 TasksNav.tsx 的新契约提交。03 接手该 SHA 后再改这两个文件的排序和树导航；纯读模型和批选判据可先准备。树和批选的可见交互需先确认本 Change 的原型。
+**直接依赖**　[01](01-subtree-scope.md) 提供子树读模型。[02](02-folder-color-allocation.md) 交出 TaskFolderEditor.tsx 与 TasksNav.tsx 的新契约提交。03 接手该 SHA 后再改这两个文件的排序和树导航；纯读模型和批选判据可先准备。树和批选可见交互按 12 月 6 日已签原型验收。
 
 **交付与验收**　名称或 Enter 选中，箭头只折叠。同步计数、空态、分组、图和批选。保留父级移动，去除分类内所有手工排序入口，检查 TaskFolderEditor 的位置选项及右键菜单。测试单任务批更新、拒绝混合分类排序、移动同名分支和异常后无写入。
 

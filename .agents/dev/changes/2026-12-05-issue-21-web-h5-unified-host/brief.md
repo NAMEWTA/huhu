@@ -21,7 +21,7 @@
 相关文档见[决策记录](decisions.md)、[架构设计](design.md)与[实施计划](plan.md)。
 决策依据（已有时）：Issue §5（Key 与会话）与 §0（移出本期）已写明主要选择；§8.4 与 §8.5 是浏览器能力与文件传输的既定方向。
 
-## 当前事实
+## 首次调研基线（`b391f0a6`）
 
 - 公开入口未变：没有公开 Host 配置，没有 /readyz；Web 会话在内存中且无过期时间；GatewayTokens 没有用途字段。（research.md §2.3）
 - Web 入口是 apps/desktop/src/web/main.tsx，复用桌面的 WorkbenchApp；不存在 apps/web 或 packages/workbench-app。（research.md §3.3）
@@ -52,18 +52,13 @@
 
 ## 成功条件
 
-- 以 Issue §0「必须交付」与 §12 验收矩阵 A–F 为准；进入规格时由 dev-spec 写入同一 Change 的 spec.md，并把可观察行为列为验收用例。
+- Issue §0 的交付目标和 §12 的 43 项判据已逐项写入[规格](spec.md)与[验收映射](plan.md)。
 - 典型可观察结果（来自 Issue §5.2 与 §9.3）：局域网手机打开访问链接后进入同一 Vault；Linux 无桌面环境完成 Web 工作台操作；MCP 客户端用 Bearer Tool Key 完成 tools/list 与一次有权限的工具调用；刷新 notes 与 tasks 深链保持原位置；会话到期或撤销后显示输入页且草稿受保护。
 
-## 待决问题
+## 从需求调查到实施
 
-1. 访问链接的参数名：Issue §5.2 写作 `#key=`，HEAD 实现为 `#invite=`。按未发布规则应一次切换到位，需确认采用 `#key=`。（影响 §5.2 与 web-host.ts 的改动范围）
-2. 深链范围：Issue §8.2 要求所有已装配模块有 URL 映射，是否在本期全部覆盖，还是先覆盖 tasks、notes 与 homecli。（影响 §8.2 与服务端回退表）
-3. Web 中 Mail OAuth 的回调方案：服务器侧回调、部署方配置公开回调地址，或本期不支持。这是产品与部署取舍，建议交 dev-grill。（阻塞 §8.5 的 Mail 部分）
-4. Web 中 HTML 预览的隔离方式：独立源、子域或禁用。属于安全与技术选型，需在规格中确定。（阻塞 §8.5 的预览部分）
-5. 服务宿主根密钥的位置、权限与丢失后的恢复方式。Issue §9.2 与 §9.3 只写了原则，需要明确。（阻塞 §9.2）
-6. 桌面开启局域网后，桌面关闭是否同时停止服务。Issue §6.1 已写为“停止”，需确认。
-7. 跨 Change 顺序：#21 的 boot 装配与 #25 的插件启停、#21 的稳定主体规则与 #24 对 task-scan-occurrences.ts 的重构，应由 program 层约定先后。
-8. 上游 Magpie 固定提交 a8371c0b 不在本地，M 系列引用无法核对。属于行动项：拉取该提交或修订引用后再进入规格。（见 reuse.md §1）
-9. 上游归属已核清。#25 的插件管理器与 Web 启动测试位于 DeepSeek Harness，#24 的 `apps/web/src/components/chat/ThreadAutomationsPanel.tsx` 位于 T3 Code。Huhu 的独立 Web 入口由 #21 新建。[调研 §4](research.md#4-跨-change-耦合2524)
+[初次调查的问题与原编号](https://github.com/NAMEWTA/huhu/blob/18aa6bea6be8d15c80997ef41e80649ad5c7f8d8/.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/brief.md#待决问题)
 
+访问链接使用 `#key=`，十五个已装配模块共用深链表。临时 Engine 随桌面退出，attach 到常驻 Engine 时服务继续。Web HTML 预览由同端口隔离路由提供。Web 新增 OAuth 邮箱需要 HTTPS 与部署方客户端。服务根密钥显式初始化，丢失后须重新录入对应凭据。[D02–D08](decisions.md)
+
+P1/P2 均已于 12 月 6 日签收。#25 默认启停、#24 装配交接、#27 05 的详情离开处理分别按对应分票交入。原始源码调查用于定位旧行为，后续进展按分票证据和七项父编排核对。D10 与复用台账给出 Magpie 固定版本的核验结果。[原型签收](prototype-review.md) · [分票进展](plan.md) · [批次接续](../2026-12-05-program-issues-21-24-25/handoff.md)

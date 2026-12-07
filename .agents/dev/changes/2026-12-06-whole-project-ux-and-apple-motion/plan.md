@@ -27,7 +27,7 @@
 | [01 原型校准与 Gemini 顾问评审](tasks/01-prototype-alignment-and-gemini-advisory.md) | 离线 5 工作台交互原型、Gemini 顾问方案/文案/交互评审结论与用户书面确认 | 无 | 本 Change 的 `prototype/**`、`prototype-review.md`、`decisions.md`、`design.md` |
 | [02 统一 Apple 物理动效令牌与零重排基础](tasks/02-motion-tokens-and-reduced-motion-engine.md) | 物理弹簧 `linear()` 令牌、精细化减少动效（不冻 Spinner）、清零 5 处重排动效、去除全局 `display: none` 吞说明 | [01](tasks/01-prototype-alignment-and-gemini-advisory.md) 的 `decisions.md`（D03 定稿曲线）与 `prototype-review.md` | `packages/ui` 令牌、基础/组件样式与基础微交互组件 |
 | [03 唯一自适应 Toast、可打断模态与锚定浮层原语](tasks/03-overlays-popovers-and-interruptible-primitives.md) | 唯一明暗自适应 `WorkbenchToaster`、可打断 `Dialog`、`AnchoredPopover`/`ContextMenu`、触屏边滑与滑出抽屉、删除孤立双轨组件 | [02](tasks/02-motion-tokens-and-reduced-motion-engine.md) 的令牌与减少动效基础 | `packages/ui` 浮层、抽屉、主从、交叉切换与反馈组件 |
-| [04 工作台壳层减噪、首页、命令面板、通知与 Web/H5](tasks/04-shell-chrome-home-and-web-h5-ergonomics.md) | 壳层减噪、去假箭头、无重载切 Vault、`QuickCapture` 保草稿、`CommandPalette` 稳态、首页/通知统一、Web/H5 安全区与 320px 零溢出 | [02](tasks/02-motion-tokens-and-reduced-motion-engine.md)、[03](tasks/03-overlays-popovers-and-interruptible-primitives.md) | `packages/workbench/src/{shell,home,command-palette,notifications,launch}`、`apps/web`、`apps/desktop` |
+| [04 工作台壳层减噪、首页、命令面板、通知与 Web/H5](tasks/04-shell-chrome-home-and-web-h5-ergonomics.md) | 壳层减噪、去假箭头、无重载切 Vault、`QuickCapture` 保草稿、`CommandPalette` 稳态、首页/通知统一、Web/H5 安全区与 320px 零溢出 | [02](tasks/02-motion-tokens-and-reduced-motion-engine.md)、[03](tasks/03-overlays-popovers-and-interruptible-primitives.md) | `packages/workbench/src/{shell,home,command-palette,notifications,launch}`、`packages/workbench-app`、`apps/web`、`apps/desktop` |
 | [05 系统设置、插件中心、健康中心与能力网关](tasks/05-settings-plugins-health-and-gateway-ux.md) | 乐观滑块/主题、Host 渐进显露、一步导出、Web macOS 快捷键、插件/健康/网关术语净化与错误/弹窗闭环 | [02](tasks/02-motion-tokens-and-reduced-motion-engine.md)、[03](tasks/03-overlays-popovers-and-interruptible-primitives.md)（与 [04](tasks/04-shell-chrome-home-and-web-h5-ergonomics.md) 共享顶层 Toaster 约定） | `packages/workbench/src/{settings,plugins,health,gateway}` |
 | [06 任务模块（Tasks）UX 与状态变化动效](tasks/06-tasks-ux-and-state-motion.md) | 评论并完成统一 5s 撤销、可搜索依赖、就地目录/日期/菜单弹层、修复悬停抖动、勾选弹簧与完成折叠 | [02](tasks/02-motion-tokens-and-reduced-motion-engine.md)、[03](tasks/03-overlays-popovers-and-interruptible-primitives.md) | `plugins/tasks/src/ui/**`、`plugins/tasks/test/**` |
 | [07 笔记、档案、知识库/Wiki/记忆与编辑器](tasks/07-notes-editor-and-knowledge-ux-motion.md) | 一键无标题新建、移除常驻模式条与编辑器冲突 Toaster、Wiki/记忆大减负与去黑话、检查器无重排进出与 OK 减少动效同步 | [02](tasks/02-motion-tokens-and-reduced-motion-engine.md)、[03](tasks/03-overlays-popovers-and-interruptible-primitives.md) | `plugins/notes/src/ui/**`、`packages/editor/src/{rich,editor.css}` |
@@ -63,16 +63,10 @@ flowchart LR
   T11 --> T12
 ```
 
-### 受本机资源约束的波次调度建议（不构成逻辑依赖）
-依据 [environment.md](../../context/environment.md) 与 `AGENTS.md`（主检出 + **最多 3 个额外 worktree**、最多 6 worker、同机每次仅 1 项重负载）：
-- **波次 0（串行）**：Lead 协同 Gemini 顾问完成 `01`（原型对齐与用户确认）。
-- **波次 1（串行，稳定共享契约）**：单个前端 worker 依次完成 `02` → `03` 并合入整合分支，先锁定全仓共享 UI API 与 CSS 令牌，避免下游返工。
-- **波次 2（3 个独立 worktree 并行，写入域零交叉）**：
-  - Worktree A：`04`（壳层/首页/Web H5）→ 完成后接续 `05`（设置/插件/健康/网关）
-  - Worktree B：`06`（Tasks）→ `08`（Inbox）→ `09`（Automations）
-  - Worktree C：`07`（Notes & Editor）→ `10`（Mail & Ledger）→ `11`（Safe/SSH/HomeCLI/Versioning）
-  - *注*：每完成一张票即提交并合入整合分支、更新票据验收与 `evidences/<NN>-*.md`；启动每个新会话或定向单测前核对 `MemAvailable ≥ 12 GiB`；波次 2 期间由 Gemini 顾问按 [guide.md](guide.md#二gemini-方案文案交互顾问协作协议) 对 `04`/`07`/`09`/`10` 做文案与体验快审。
-- **波次 3（回收后串行整合验收）**：回收所有波次 2 worker 会话与 3 个额外 worktree，确认 `MemAvailable ≥ 20 GiB` 后由 Lead 执行 `12`（全量检查 → 亲手走查 + 性能 trace → 独立 Codex `gpt-6.2-sol high` 审查闭环 → 合并与三平台 CI 上线）。
+### 在父编排中的实际排期
+
+本图表示本成员内的依赖。派发及写者交接统一读[父编排](../2026-12-05-program-issues-21-24-25/program.md)。Wave 0 接续现有原型评审，Wave 4 完成 UX02/03 与 UI02。Wave 5 按模块共写 UX04–11 和 UI03–07，由成员票记录同一份实现与依据。Wave 6 汇总使用指南和测试规格，Wave 7 在同一候选运行 UX12 并随批次归档。各域前置功能、确认范围与共享文件归属见本计划首节。
+
 
 ---
 
@@ -81,7 +75,7 @@ flowchart LR
 | 规格要求 / 交付目标 | 实现归属 | 验证归属与入口 |
 | --- | --- | --- |
 | S01 物理动效令牌、精细减少动效、零重排基础 | [01](tasks/01-prototype-alignment-and-gemini-advisory.md)（曲线定稿）、[02](tasks/02-motion-tokens-and-reduced-motion-engine.md) | `02` 定向单测 + `12` Performance trace & 双路径减少动效实测 |
-| S02 唯一自适应 Toast、可打断模态、锚定浮层、删双轨组件 | [03](tasks/03-overlays-popovers-and-interruptible-primitives.md)（并由 `04`/`05`/`06`/`07`/`08` 清理各自多余 Toaster） | `03` 定向单测 + `12` 连点打断 & 边缘翻转 & 深浅色 Toast 实测 |
+| S02 唯一自适应 Toast、可打断模态、锚定浮层、删双轨组件 | [03](tasks/03-overlays-popovers-and-interruptible-primitives.md)（并由 `04`/`05`/`06`/`07`/`08`/`10` 清理各自多余 Toaster） | `03` 定向单测 + `12` 连点打断 & 边缘翻转 & 深浅色 Toast 实测 |
 | S03 壳层减噪、无闪切 Vault、搜索稳态、Web/H5 手机体验 | [04](tasks/04-shell-chrome-home-and-web-h5-ergonomics.md) | `04` 定向单测 + `12` 320/390/820/1280px 桌面/H5 走查与 E2E |
 | S04 系统设置、插件中心、健康中心、能力网关一致性 | [05](tasks/05-settings-plugins-health-and-gateway-ux.md) | `05` 定向单测 + `12` 乐观保存/错误恢复/一步导出 E2E |
 | S05 Tasks 流畅闭环与零抖动列表 | [06](tasks/06-tasks-ux-and-state-motion.md) | `06` 定向单测 + `12` 1,000 条任务夹具性能 trace & 撤销/悬停 E2E |

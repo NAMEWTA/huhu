@@ -4,7 +4,7 @@
 
 - 基线：`main@b391f0a6993dc616db1ba985c9532411cac8a6f2`（2026-12-05）。Issue 调研基线 `ab05a941` 到 HEAD 的漂移见 [research.md §2](research.md#2-基线漂移对账ab05a941b391f0a6)。
 - 来源：[Issue 快照](source/issue-21.md)、[需求简报](brief.md)、[复用台账](reuse.md)、[项目指令](../../../../AGENTS.md)，以及 Lead 在 `.agents/system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md` 锁定的八项跨 Change 契约（下称“跨 Change 契约 N”）。
-- 决定人：架构方案角色（Claude Code `claude-opus-5-5` high）按 Issue 已定方向与跨 Change 契约推导，Lead 验收。标“2026-12-06 已确认”的条目改变部署方操作、外部服务注册或安全默认值，必须在对应票开工前取得用户确认；确认结果写回本文件同一条目。
+- 决定人：架构方案角色（Claude Code `claude-opus-5-5` high）按 Issue 已定方向与跨 Change 契约推导，Lead 验收。2026-12-06 的用户确认已写入 D02、D05、D07 及文末记录，覆盖部署方操作、Web OAuth 注册与默认限额。
 - 项目规则优先：Issue 或参考材料中出现兼容、迁移或保留旧入口的表述时，按 [AGENTS.md「未发布阶段：不做任何兼容」](../../../../AGENTS.md) 执行，本文件逐条注明。
 
 ## 总览
@@ -12,16 +12,16 @@
 | 编号 | 决定 | 回应 | 主要票据 |
 | --- | --- | --- | --- |
 | [D01](#d01) | 新增薄装配包 `packages/workbench-app` 与独立 `apps/web`，共用根 `scripts/` Vite helper，同批删除 `apps/desktop/src/web` | Issue §3；brief 范围 2 | 02 |
-| [D02](#d02) | `GatewayTokens` 增加必填 `purpose: "web" \| "tool"`；`#key=` 替换 `#invite=`；内存会话 24h 绝对期限、到期主动 abort、注销、限流 | Issue §5.1–5.3；brief 待决 1；跨 Change 契约 2 | 03 |
+| [D02](#d02) | `GatewayTokens` 增加必填 `purpose: "web" \| "tool"`；`#key=` 替换 `#invite=`；内存会话 24h 绝对期限、到期主动 abort、注销、限流 | Issue §5.1–5.3；初审问题 1；跨 Change 契约 2 | 03 |
 | [D03](#d03) | 共享函数 `stablePrincipal` 生成持久归属 `[vaultInstance, "web", webKeyId]`；`draftScopeId` 与草稿冻结恢复；多 MCP registry 聚合 | Issue §5.4、§4.1-7；跨 Change 契约 5 | 01、03、04 |
 | [D04](#d04) | 根路径部署；直连 LAN 与 `publicOrigin` 分开校验；拒绝身份歧义；`/mcp` 在 SPA fallback 前分流；Host 配置单一写入口 | Issue §4、§6.1、§7.2 | 04 |
-| [D05](#d05) | Headless Linux 的 `ServerCredentialProtection`：Vault 外受保护根密钥文件 `0600`，显式初始化，缺失或解密失败 fail-closed | Issue §9.2；brief 待决 5 | 06 |
+| [D05](#d05) | Headless Linux 的 `ServerCredentialProtection`：Vault 外受保护根密钥文件 `0600`，显式初始化，缺失或解密失败 fail-closed | Issue §9.2；初审问题 5 | 06 |
 | [D06](#d06) | 非安全上下文全仓修复：UUID v4 helper、全部 22 处剪贴板、全部 `!!endpoint.token`；会话授权流式下载；数据包区分服务器与本机 | Issue §8.1、§8.4、§8.5；research §3.4 | 01、07、08 |
-| [D07](#d07) | Web HTML 预览使用 opaque-origin 沙箱路由；Mail OAuth 在 Web 中走 `publicOrigin` 服务器回调 ⚠ | Issue §8.5；brief 待决 3、4 | 08 |
-| [D08](#d08) | 全模块深链与 SPA fallback 共用 `@huhu/contracts` 注册表；复用 T3 设计系统；桌面托管 Engine 退出即停止 LAN | Issue §6.1、§8.2、§8.3；brief 待决 2、6；跨 Change 契约 6 | 04、09 |
+| [D07](#d07) | Web HTML 预览使用 opaque-origin 沙箱路由；Mail OAuth 在 Web 中走 `publicOrigin` 服务器回调 ⚠ | Issue §8.5；初审问题 3、4 | 08 |
+| [D08](#d08) | 全模块深链与 SPA fallback 共用 `@huhu/contracts` 注册表；复用 T3 设计系统；桌面托管 Engine 退出即停止 LAN | Issue §6.1、§8.2、§8.3；初审问题 2、6；跨 Change 契约 6 | 04、09 |
 | [D09](#d09) | 新可见交互在对应 UI 票实施前须完成 `dev-prototype` 交互原型并获用户确认 | 跨 Change 契约 7 | 03、04、08、09 |
-| [D10](#d10) | 上游核验诚实边界；澄清 #24/#25 中的上游路径 | brief 待决 8、9；跨 Change 契约 8 | 全部 |
-| [D11](#d11) | 跨 Change 接口：启动顺序、插件启停事实源、#24 复用主体函数、共享 E2E 文件归属 | brief 待决 7；跨 Change 契约 1、3、4、6 | 01、02、04、10 |
+| [D10](#d10) | 上游核验诚实边界；澄清 #24/#25 中的上游路径 | 初审问题 8、9；跨 Change 契约 8 | 全部 |
+| [D11](#d11) | 跨 Change 接口：启动顺序、插件启停事实源、#24 复用主体函数、共享 E2E 文件归属 | 初审问题 7；跨 Change 契约 1、3、4、6 | 01、02、04、10 |
 | [D12](#d12) | CLI：`huhu serve` 同进程运行 Engine；`host`／`access` 只经本机 control；远程 `--engine` 只用 Tool Key | Issue §6.2、§6.3 | 05 |
 
 <span id="d01"></span>
@@ -51,7 +51,7 @@
 1. `GatewayTokens` 记录增加必填 `purpose: "web" | "tool"`。`gateways.json` 改为带 `format: 2` 的严格 zod schema，写入沿用临时文件加 `rename` 的原子替换，新增文件权限 `0600`。读取失败、schema 不符或权限过宽时 Engine 不加载任何 Key 并给出明确错误，绝不把文件当空表覆盖。
 2. **不做兼容（按 AGENTS.md）**：不写“缺省用途视为 tool”之类的读取分支。同批删除同一文件里的旧格式分支：`StoredMcp.transport` 只读字段与 `mcpRecoveryGeneration()` 的 `"legacy"` 代次。开发者已有的旧 `gateways.json` 会被拒绝加载，错误提示里写明删除后重建 Key。程序不删除该文件，也不删除任何 Vault 业务文件。
 3. 只有 `purpose: "tool"` 的 Key 以 `http` 身份登记进 `TokenTable`，subject 为 keyId。`purpose: "web"` 的 Key 只进 `WebSessions` 的哈希索引，永不成为 `TokenTable` 中的 `http` 主体。
-4. 浏览器链接 fragment 由 `#invite=` 一次切换为 `#key=`（回应 brief 待决 1）。前端在挂载前读取、写入短期内存、`history.replaceState` 清除，再 `POST /api/v1/session`（`Authorization: Bearer <WebKey>`）。同源登录请求可能携带已过期、已撤销或旧会话的 HttpOnly cookie：`POST /api/v1/session` 仅校验同源与 Web Key Bearer，忽略失效 cookie 并在签发新会话成功时吊销被替换的旧会话、覆写 cookie，不走业务端点的双凭据 400 拒绝。长期 Key 不写 `localStorage`／`sessionStorage`、日志、错误上报或 WS query。
+4. 浏览器链接 fragment 由 `#invite=` 一次切换为 `#key=`（回应 初审问题 1）。前端在挂载前读取、写入短期内存、`history.replaceState` 清除，再 `POST /api/v1/session`（`Authorization: Bearer <WebKey>`）。同源登录请求可能携带已过期、已撤销或旧会话的 HttpOnly cookie：`POST /api/v1/session` 仅校验同源与 Web Key Bearer，忽略失效 cookie 并在签发新会话成功时吊销被替换的旧会话、覆写 cookie，不走业务端点的双凭据 400 拒绝。长期 Key 不写 `localStorage`／`sessionStorage`、日志、错误上报或 WS query。
 5. `WebInvitations` 由 `WebSessions` 替换。保留随机 session token（32 字节 base64url）、SHA-256 哈希索引与每会话 `AbortController`，新增：
    - 绝对有效期，默认 24 小时（不滑动）。到期由内部计时器主动执行与注销、撤销相同的释放路径：移除索引、`abort()`，终止该会话的 HTTP 在途调用、WS、上传／下载句柄与预览授权。
    - `DELETE /api/v1/session`：同源校验后清 cookie 并结束当前会话。
@@ -188,9 +188,9 @@
 
 **决定**
 
-1. **统一注册表**：`@huhu/contracts` 新增 `WEB_MODULE_ROUTES`，每项含 `module`（工作台模块 ID）与 `segment`（URL 首段），覆盖 `workbench.tsx` 注册的全部模块：`home`、`notes`、`tasks`、`inbox`、`ledger`、`mail`、`safe`、`homecli`、`ssh`、`automations`、`versioning`、`gateway`、`health`、`plugins`、`settings`（回应 brief 待决 2：本期全部覆盖）。服务端 `webAssetRoutes` 由它生成 fallback 模式（`/`、`/<segment>`、`/<segment>/*`），客户端 `parseWebLocation`／`formatWebLocation` 由它解析与生成，替换只认 tasks／notes 的 `browserLocation`。新增模块只改这一张表。插件停用时路径仍返回应用壳，由前端显示 `plugin-disabled` 状态，不返回 404。
+1. **统一注册表**：`@huhu/contracts` 新增 `WEB_MODULE_ROUTES`，每项含 `module`（工作台模块 ID）与 `segment`（URL 首段），覆盖 `workbench.tsx` 注册的全部模块：`home`、`notes`、`tasks`、`inbox`、`ledger`、`mail`、`safe`、`homecli`、`ssh`、`automations`、`versioning`、`gateway`、`health`、`plugins`、`settings`（回应 初审问题 2：本期全部覆盖）。服务端 `webAssetRoutes` 由它生成 fallback 模式（`/`、`/<segment>`、`/<segment>/*`），客户端 `parseWebLocation`／`formatWebLocation` 由它解析与生成，替换只认 tasks／notes 的 `browserLocation`。新增模块只改这一张表。插件停用时路径仍返回应用壳，由前端显示 `plugin-disabled` 状态，不返回 404。
 2. **T3 复用**：H5 只用 #22 已落地的 `SlideDrawer`、`useNarrowNavigation`、`<820px` 断点、`data-control-toolbar`、`appearance.density`（`default`／`compact`／`touch`）、`DataTable` 与 CSS `@layer theme, tokens, base, vendor, components, shell, modules` 顺序。不新建 H5 布局组件库，新样式按设计系统分层归属。实施前端前执行 `zh-modern-web-guidance`。
-3. **桌面关闭语义**（回应 brief 待决 6，沿用 Issue §6.1）：桌面托管的 Engine（`utilityProcess`，`temporary`）随桌面退出，其公开 Host 一并停止。桌面 attach 到常驻 Engine（`resident`）时，公开 Host 属于常驻 Engine，桌面退出不影响。设置页开启 LAN 时显示当前 Engine 模式和这一后果，并提示需要持续服务时改用常驻或 `huhu serve`。不偷装系统服务。
+3. **桌面关闭语义**（回应 初审问题 6，沿用 Issue §6.1）：桌面托管的 Engine（`utilityProcess`，`temporary`）随桌面退出，其公开 Host 一并停止。桌面 attach 到常驻 Engine（`resident`）时，公开 Host 属于常驻 Engine，桌面退出不影响。设置页开启 LAN 时显示当前 Engine 模式和这一后果，并提示需要持续服务时改用常驻或 `huhu serve`。不偷装系统服务。
 4. 桌面 attach 常驻 Engine 时只读取并展示其公开 Host 状态与配置，修改经同一能力写入常驻 Engine，不在桌面进程再起监听。
 
 <span id="d09"></span>
@@ -211,7 +211,7 @@
 ## D10 上游核验诚实边界与路径澄清
 
 1. `deepseek-harness@841f76d3` 已在本地 `temp/sources/deepseek-harness` 核验 9 个 D 系列路径与符号（[reuse.md §1](reuse.md#1-上游固定提交的核验状态)）。
-2. `magpie@a8371c0b` 不在本地（浅克隆，只有旁证 `700f4127`）。文档中的 Magpie 引用均为“依据 Issue 固定 URL 引用”，复制源码前由实施者 `git fetch` 该提交并核对路径与行号，结果写入复用台账。未核对前不把 `onePort`、`webGuard` 等符号写成已在 `a8371c0b` 验证。#21 只借鉴其结构（单端口分流、分用途 Key），不复制 Go 实现，且 Huhu 同进程挂载，不复刻其本机反向代理。
+2. Magpie `a8371c0b` 的七个引用文件已在复用台账核验。Huhu 借鉴单端口分流及分用途 Key，在 Engine 同进程装配授权路由。[固定版本与符号](reuse.md#1-上游固定提交的核验状态)
 3. `orca@272f5641`、`t3code@6a00740f`、`Cronicle@58594f35`、`Kestra@61fba498` 来自 #24 的参考资料。
 4. DeepSeek Harness 的固定提交包含 `packages/boot/plugin-manager/src/index.ts` 与 `apps/web/tests/preview-boot.e2e.ts`。#24 快照引用 T3 Code 的 `apps/web/src/components/chat/ThreadAutomationsPanel.tsx`。Huhu 自己的 `apps/web` 由本 Change 新建。[上游对照](research.md#4-跨-change-耦合2524) · [#24 原文](../2026-12-05-issue-24-automations-refactor/source/issue-24.md) · [D01](#d01)
 

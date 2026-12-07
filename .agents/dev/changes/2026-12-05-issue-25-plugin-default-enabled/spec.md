@@ -77,7 +77,7 @@ K2 的推荐清单逐个显式填写。实现说明或 PR 逐个注明理由。`
 
 保留插件数据、设置与计划。Automations 正在运行而计划的来源插件关闭时，已有计划显示 `blocked / plugin-disabled`，不可调度，到点投递数为零。来源恢复后按原计划的意图、参数和排期处理。#25 负责作用域释放与不重复注册，#24 的 `ensureBuiltin` 幂等确保内置计划并保留用户参数。插件总开关、单条计划开关、CLI/MCP 工具暴露各自保存。[D11](decisions.md#d11-跨-change-接口边界2421) · [#24 来源](../2026-12-05-issue-24-automations-refactor/source/issue-24.md)
 
-插件中心详情、发现与安装预览、双向依赖确认、重新信任及恢复默认须按 `dev-prototype` 完成交互原型，并由用户明确确认固定指纹及覆盖场景。正式 UI 实施以该版本的 HTML/CSS/JS 定位为准。沿用 T3 的 `SlideDrawer`、`<820px` 断点、`data-control-toolbar`、`appearance.density` 三档、`DataTable` 和现有 CSS `@layer` 顺序。前端实施先执行 `zh-modern-web-guidance` 的 `search` 与 `retrieve`。桌面按实际 Electron Chromium，Web 按目标浏览器，未指定时按 Baseline Widely available。本次候选已交付，用户确认待回填。[T3 设计系统](../../notes/context/design-system.md) · [原型票](tasks/05-plugin-center-prototype.md)
+插件中心详情、发现与安装预览、双向依赖确认、重新信任及恢复默认已于 2026-12-06 随 `9f6ebd0ae2d2` 确认。正式 UI 实施以该版本的 HTML/CSS/JS 定位为准。沿用 T3 的 `SlideDrawer`、`<820px` 断点、`data-control-toolbar`、`appearance.density` 三档、`DataTable` 和现有 CSS `@layer` 顺序。前端实施先执行 `zh-modern-web-guidance` 的 `search` 与 `retrieve`。桌面按实际 Electron Chromium，Web 按目标浏览器，未指定时按 Baseline Widely available。[签收记录](prototype-review.md#用户确认)。[T3 设计系统](../../notes/context/design-system.md) · [原型票](tasks/05-plugin-center-prototype.md)
 
 ## 验收
 
@@ -156,7 +156,7 @@ K2 的推荐清单逐个显式填写。实现说明或 PR 逐个注明理由。`
 
 - **K1 已确认。** 按 P42 与根 AGENTS.md 直接替换，沿已定说明向用户交代重新配置范围。用户项目文件由用户所有。[决定与签收](decisions.md)
 - **K2 已确认。** 十一项内置矩阵中，新 Vault 默认启用 tasks、notes、automations，含 mcp 在内的其余八项默认关闭。测试按业务场景显式启用，变更矩阵时对应修订清单、回归与批次旅程。[决定与签收](decisions.md)
-- #25 可独立验收。#23 Personal、#24 自动化动作/计划服务和持久主体、#21 Web Key/公开监听或多 MCP registry 属于各自 Change。#21 迁移共享入口时须保留 `PluginFilter` 和 `appearance.bindVault`。复用本地核实的 DeepSeek Harness `841f76d3` 的选择先落盘、按实际运行结果显示与验证的做法，沿用 Huhu 原有 Vault、工作台和作用域。DSH 的 profile、HMR 和包管理器不进入本次交付。[复用台账](reuse.md) · [上游启停实现](https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/boot/plugin-manager/src/index.ts#L974-L998) · [#21 来源](../2026-12-05-issue-21-web-h5-unified-host/source/issue-21.md)
+- #25 可独立验收。#24 自动化动作/计划服务和持久主体、#21 Web Key/公开监听或多 MCP registry 属于各自 Change。#21 迁移共享入口时须保留 `PluginFilter` 和 `appearance.bindVault`。复用本地核实的 DeepSeek Harness `841f76d3` 的选择先落盘、按实际运行结果显示与验证的做法，沿用 Huhu 原有 Vault、工作台和作用域。DSH 的 profile、HMR 和包管理器不进入本次交付。[复用台账](reuse.md) · [上游启停实现](https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/boot/plugin-manager/src/index.ts#L974-L998) · [#21 来源](../2026-12-05-issue-21-web-h5-unified-host/source/issue-21.md)
 
 ## 现状证据
 

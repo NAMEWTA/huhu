@@ -3,7 +3,7 @@
 规格：[spec.md](../spec.md#s04--系统设置插件中心健康中心与能力网关一致性)、[design.md](../design.md#二全仓文案与术语净化词典)、[decisions.md](../decisions.md)（D01、D04、D07、D08）
 共享上下文：[research.md](../research.md)（Settings / PluginCenter / Health / Gateway 发现）、[guide.md](../guide.md)
 交付：统一系统设置、插件中心、健康中心与能力网关的控件选型、中文用户文案、异步乐观/加载/报错/撤销反馈、渐进显露表单与平滑状态过渡。
-直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md)、[03 唯一 Toast / 浮层原语](03-overlays-popovers-and-interruptible-primitives.md)（以及复用票 `04` 抽离的共享通知列表与顶层唯一 Toaster 约定；若与 `04` 并行，健康页通知列表接口先按 `NotificationBell` 约定的 props 对齐）。
+直接依赖：[02 统一动效令牌](02-motion-tokens-and-reduced-motion-engine.md)、[03 唯一 Toast / 浮层原语](03-overlays-popovers-and-interruptible-primitives.md)（以及复用票 `04` 抽离的共享通知列表与顶层唯一 Toaster 约定；若与 `04` 并行，健康页通知列表接口先按 `NotificationBell` 约定的 props 对齐）。 同时接 UI02 公开接口与#25 06 和 #21 的 Host/设置交付；与 UI07 按目录共用同一写者、提交和证据。
 边界：独占写入 `packages/workbench/src/{settings,plugins,health,gateway}/**` 与对应测试；不触碰 `shell/`、`home/`、`notifications/`（归票 `04`）。
 当前代码指针（`main@b2b1352b`）：
 - `packages/workbench/src/settings/{SettingsModule.tsx,AppearancePage.tsx,HostAccessPage.tsx,StoragePage.tsx,VaultPage.tsx,ShortcutsPage.tsx,RangeField.tsx,appearance.css,host-access.css}`

@@ -10,7 +10,7 @@
 
 ## 依据、基线与现状
 
-来源为 2026-12-03 更新的 Issue #21、0 条评论及已归档的 JSON。规格采用 2026-12-05 的 `main@b391f0a6993dc616db1ba985c9532411cac8a6f2`。对比 Issue 基线 `ab05a941`，有 189 个提交，1,071 个文件变化。下表用于定位当前入口，后文的行为和验收是待实现契约。[来源说明](source/README.md) · [漂移对账](research.md#2-基线漂移对账ab05a941b391f0a6) · [项目规则](../../../../AGENTS.md)
+来源为 2026-12-03 更新的 Issue #21、0 条评论及已归档的 JSON。规格采用 2026-12-05 的 `main@b391f0a6993dc616db1ba985c9532411cac8a6f2`。对比 Issue 基线 `ab05a941`，有 189 个提交，1,071 个文件变化。下表记录该次调查时的入口。12 月 7 日复核时，`packages/workbench-app` 与 `apps/web` 已存在，`boot.ts` 仍创建旧 `WebShareService`。01/02 的完成证据与 03–09 的剩余接线、联验分列在[计划](plan.md)和[父批次接续](../2026-12-05-program-issues-21-24-25/handoff.md)。[来源说明](source/README.md) · [漂移对账](research.md#2-基线漂移对账ab05a941b391f0a6) · [项目规则](../../../../AGENTS.md)
 
 | 区域 | 在此基线实际存在的行为，以及本期差距 |
 | --- | --- |
@@ -21,7 +21,7 @@
 | 文件与凭据 | 无 FilePicker 的 SSH 下载上限 32 MiB，并在页内拼 Blob。Mail 已有二进制上传，数据包能力当前有 `desktopOnly` 和工作台 caller 限制。HTML 只走 Electron 的 `huhu-preview:`。Mail OAuth 用 loopback。本机模块凭据依赖 userData/系统钥匙串，尚无 server provider。 |
 | 复用与版本 | SDK 锁定 `@modelcontextprotocol/sdk@1.32.2`。已有 `web-share.spec.ts` 和 `web-terminal-widgets.spec.ts` 是桌面分享基线。服务包、真实非安全上下文与手机需独立取证。 |
 
-Huhu 实现先于上游复刻。DeepSeek Harness 固定树 `841f76d3` 的 9 个路径已在本地核验，用于 CLI/桌面共用启动、路由组合和静态资源。其 MCP 包用于连接外部服务。Magpie 的单端口和分用途 Key 依据 Issue 固定 URL 引用。`a8371c0b` 的 7 个路径待拉取对应提交后核对，`700f4127` 仅为旁证。#24/#25 的 `packages/boot/plugin-manager/...`、`apps/web/tests/preview-boot.e2e.ts`、`ThreadAutomationsPanel.tsx` 均为上游路径。后续复制时按固定提交写入复用台账。[DeepSeek Harness 固定源码](https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/apps/cli/src/profile-boot.ts) · [Magpie 的 Issue 固定引用](https://github.com/yetone/magpie/blob/a8371c0b93818a180e5e8888ca0ea8aab349f4b3/internal/gui/web.go) · [本地核验状态](reuse.md#1-上游固定提交的核验状态) · [D10](decisions.md#d10)
+Huhu 实现先于上游复刻。DeepSeek Harness 固定树 `841f76d3` 的 9 个路径已在本地核验，用于 CLI/桌面共用启动、路由组合和静态资源。其 MCP 包用于连接外部服务。复用台账已核验 Magpie `a8371c0b` 的 7 个固定文件，含单端口分流与分用途 Key。#24/#25 的 `packages/boot/plugin-manager/...`、`apps/web/tests/preview-boot.e2e.ts`、`ThreadAutomationsPanel.tsx` 均为上游路径。后续复制时按固定提交写入复用台账。[DeepSeek Harness 固定源码](https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/apps/cli/src/profile-boot.ts) · [Magpie 的 Issue 固定引用](https://github.com/yetone/magpie/blob/a8371c0b93818a180e5e8888ca0ea8aab349f4b3/internal/gui/web.go) · [本地核验状态](reuse.md#1-上游固定提交的核验状态) · [D10](decisions.md#d10)
 
 ## 场景与行为契约
 
@@ -106,7 +106,7 @@ P1 覆盖登录/限流/冻结恢复、注销选择、Host 与 Key 设置。P2 �
 
 ## 验收矩阵
 
-以下 43 项按原 Issue §12 的编号及判据收录，均待实施、取证。票据与验证入口逐项见计划。[原矩阵](source/issue-21.md#12-验收矩阵) · [计划反查表](plan.md#coverage)
+以下 43 项按原 Issue §12 的编号及判据收录，按冻结候选统一验收，分票已取得的证据见各票报告。票据与验证入口逐项见计划。[原矩阵](source/issue-21.md#12-验收矩阵) · [计划反查表](plan.md#coverage)
 
 ### A. 同一后端与部署
 

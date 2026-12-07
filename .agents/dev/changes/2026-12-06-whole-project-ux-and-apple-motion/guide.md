@@ -84,7 +84,7 @@ flowchart TD
 ### 1. 强制先查 Modern Web Guidance，不靠过期记忆写 Hack
 - 每次着手具体 UI 模式前复核 [reuse.md](reuse.md) 的对应指南，需要细节时再跑 `pnpx modern-web-guidance@latest retrieve "<guide-id>"`。
 - **绝对禁止的模式**：
-  - ❌ 用 `max-height: 9999px` 做展开动画 → ✅ 用 `grid-template-rows: 0fr → 1fr`（子容器 `min-height: 0; overflow: hidden;`）或渐进增强 `interpolate-size: allow-keywords`。
+  - ❌ 用 `max-height: 9999px` 做展开动画 → 小型孤立面板经测量后可用 `grid-template-rows: 0fr → 1fr`（子容器 `min-height: 0; overflow: hidden;`）或渐进增强 `interpolate-size: allow-keywords`。
   - ❌ 在 `transition` 简写里写 `allow-discrete`（会令老浏览器整条丢弃 `transition`）→ ✅ 必须单独写 `transition-behavior: allow-discrete;` 在 `transition` 声明之后。
   - ❌ 在不支持 Anchor Positioning 的浏览器里无条件写 `inset: auto; margin: 0;`（会让 `[popover]` 掉在左上角 `(0,0)`）→ ✅ 必须放进 `@supports (position-area: block-end)`，并用 JS 测量回退。
   - ❌ 在交互态改变 `scale`/`rotate`/`translate` 却不在基态声明单位变换 → ✅ 基态写明 `scale: 1;` / `rotate: 0deg;` 防止层叠上下文突变。
@@ -106,9 +106,12 @@ flowchart TD
   - 关闭时仅当焦点仍在离场元素内或落到 `body` 时才归还触发器，若用户已主动点击/聚焦他处，**绝不抢回焦点**。
 
 ### 3. Huhu CSS 分层与守护防踩坑清单
+
+普通按钮、选中、折叠、忙碌及反馈的造型和动效由 `@huhu/ui` 的公开控件承担。业务传动作、状态、文案与焦点目标，插件 CSS 只部署 Q01 允许的自有容器布局。ECharts、OK、终端等具名区域再经 Q02 的适配器接主题、输入与减动策略。[核心 UI 契约](../2026-12-07-core-ui-plugin-contract/spec.md) 任务快速提交、完成保留 #27 已签圆形，键盘焦点、名称、勾选与触摸命中区由共享控件统一验证。
+
 - 所有新增样式文件首行重复 `@layer theme, tokens, base, vendor, components, shell, modules;`，绝不把共享组件规则写进未分层区域（唯一未分层白名单仅为 `vendor-overrides.css`）。
 - 类名必须使用所属包前缀（`hu-`、`shell-`、`tasks-`、`notes-`、`inbox-`、`automations-`、`mail-`、`ledger-`、`safe-`、`ssh-`、`homecli-`、`version-`）。
-- 凡涉及 OK 编辑器样式或 `token-map.css`，完成后必须跑 `check-ok-class-collisions`；凡改动共享 CSS 文件必须跑 `pnpm lint`（stylelint + class/color/layer 守护）。
+- 凡涉及 OK 编辑器样式或 `token-map.css`，完成后必须跑 `check-ok-class-collisions`；凡改动共享 CSS 文件列入 Lead 的串行 `pnpm lint`（stylelint + class/color/layer 守护）。
 - 切勿使用正则全局替换类名或 `trim()` 拼装类字符串（参见 `css-layering-and-refactor-pitfalls.md` #4–#6）。
 
 ---

@@ -7,7 +7,7 @@
 
 ## 索引
 
-| 编号 | 主题 | 状态 | 回应 brief 待决问题 |
+| 编号 | 主题 | 状态 | 回应 初审问题 |
 | --- | --- | --- | --- |
 | [D01](#d01-动作注册与生命周期归属) | 动作注册、内置定义与插件生命周期归属 | 已定 | 1、2 |
 | [D02](#d02-单一调度核心与存储收敛) | 单一调度核心、存储收敛与旧代码删除 | 已定 | 5、6 |
@@ -56,7 +56,7 @@
 
 ## D02 单一调度核心与存储收敛
 
-**问题。** 现有 6 套计划存储（规则 Vault 实体、`periodic-plans.json`、`task-reminder-plans.json`、观察、跟进、专注）与 2 套调度器（规则 `Scheduler(scheduler.ts)` 以 croner + `setTimeout` 安装作业；周期引擎 `periodic.tick()` 1 秒轮询），外加 5 秒轮询的 `followUps / taskReminders / reminders / scans`。brief 待决 5：规则 cron 是否并入统一调度。
+**问题。** 现有 6 套计划存储（规则 Vault 实体、`periodic-plans.json`、`task-reminder-plans.json`、观察、跟进、专注）与 2 套调度器（规则 `Scheduler(scheduler.ts)` 以 croner + `setTimeout` 安装作业；周期引擎 `periodic.tick()` 1 秒轮询），外加 5 秒轮询的 `followUps / taskReminders / reminders / scans`。初审问题 5：规则 cron 是否并入统一调度。
 
 **候选。**
 1. 统一表驱动调度核心：一个版本化计划存储、一个时钟计算模块、一个 SQLite 发生/效果日志，全部计划同一领取与恢复路径。
@@ -106,7 +106,7 @@
 | Notes 用户显式新建的同类计划 | 用户 | 复用上面两个动作 | 用户所选阶段/范围 | 排期、参数 | 动作 | 同动作默认 | 06 |
 | Ledger 固定收支（`recurring.ts`） | 用户 | 动作 `ledger.recurring.generate` | 对象＝固定收支条目 | 日历由账本条目编辑驱动（中心显示并跳回来源修改） | 账本、条目、动作 | 有限窗口逐次补跑（按业务日期幂等） | 06 |
 | SSH 端口转发断线恢复（`forward-plans.ts`） | 用户 | 动作 `ssh.forward.recover` | 对象＝转发规则 | 间隔（30–3600 秒）、暂停/恢复、删除 | 规则、动作 | 跳过 | 06 |
-| SSH 监控面板采样（`monitor-plans.ts` ＋ `monitors.ts` 租约 `setTimeout`） | **内置·每个面板一条** | 定义 `ssh.monitor-sample` → 动作 `ssh.monitor.sample` | 推荐：每**监控面板**一条（面板绑定目标与间隔）；备选：每**目标主机**一条 | 间隔（`PANEL_INTERVALS`，2–60 秒）、暂停/恢复 | 面板/目标、动作 | 跳过 | 06 |
+| SSH 监控面板采样（`monitor-plans.ts` ＋ `monitors.ts` 租约 `setTimeout`） | **内置·每个面板一条** | 定义 `ssh.monitor-sample` → 动作 `ssh.monitor.sample` | 每个监控面板一条，面板绑定目标与间隔 | 间隔（`PANEL_INTERVALS`，2–60 秒）、暂停/恢复 | 面板/目标、动作 | 跳过 | 06 |
 | homecli 会话 / HC 机器状态观察（`observations.ts`） | 用户 | 动作 `homecli.observe.status` | 对象＝会话 / 机器 | 间隔、暂停、删除 | 对象、动作 | 跳过 | 06 |
 | Tasks 活动观察（`observations.ts` 中 `kind: task`） | 用户 | 动作 `tasks.observe.activity` | 对象＝Task | 间隔、暂停、删除 | 对象、动作 | 跳过 | 06 |
 | Automations 通用提醒 / Inbox 提醒模板（`RuleDraftDialog` `inboxReminderTemplate`） | 用户 | 动作 `automations.reminder.notify`（通知 / 建任务 / 两者） | 可选关联 Task | 排期、文本、模式 | 动作 | 过期记“错过” | 06 |
@@ -119,9 +119,9 @@
 | Tasks 午夜刷新（`ui/useTaskToday.ts:15`）、Versioning 防抖（`pending-history.ts:165`） | 技术定时（UI / 防抖） | — | — | — | — | — | — |
 | Tasks 结果邮件递送（`result-delivery.ts`） | 领域回执，不是计划 | — | — | — | — | — | — |
 
-**SSH 监控（brief 待决 3，已定·每个面板一条）。** 现状两条采样路径：计划 `ssh.monitor.panels.run`（周期引擎）与 `monitors.ts:498-520` 由 UI 租约驱动的箭头函数自调度 `setTimeout`。决定：**全部采样由内置计划驱动**，UI 租约不再自行排期；面板打开时，租约只通过句柄 `wake(planId)` 请求立即执行当前时隙（不改变排期、不新增 timer），租约过期即停止唤醒。推荐粒度为每监控面板一条内置实例（与现有面板对象、`PANEL_INTERVALS` 一致；创建面板＝对象建立 → `ensureBuiltin`，删除面板 → `retireBuiltin`）。用户若选择“每目标一条”，只影响 [06](tasks/06-remaining-consumers.md) 的实例键与对象选择器。
+**SSH 监控（初审问题 3，已定·每个面板一条）。** 现状两条采样路径：计划 `ssh.monitor.panels.run`（周期引擎）与 `monitors.ts:498-520` 由 UI 租约驱动的箭头函数自调度 `setTimeout`。决定：**全部采样由内置计划驱动**，UI 租约不再自行排期；面板打开时，租约只通过句柄 `wake(planId)` 请求立即执行当前时隙（不改变排期、不新增 timer），租约过期即停止唤醒。已确认每个监控面板一条内置实例（与现有面板对象、`PANEL_INTERVALS` 一致；创建面板＝对象建立 → `ensureBuiltin`，删除面板 → `retireBuiltin`）。[06](tasks/06-remaining-consumers.md) 以面板 ID 核验实例键和选择器。
 
-**工作台专注倒计时（brief 待决 4，已确认）。** 推荐继续作为公开业务计划并归**用户创建**（由用户开始专注产生，来源显示 `kernel / focus-session`），沿用同一 planId 提供倒计时与历史。备选：退出业务计划列表，改由 Kernel 内部技术定时；用户改选备选时，06 删除该动作并由 Kernel 自持截止时刻，现有 E2E “AW4 AU16 专注来源与中心共享计划修订和下次时间”随之删除。
+**工作台专注倒计时（初审问题 4，已确认）。** 作为公开业务计划并归**用户创建**（由用户开始专注产生，来源显示 `kernel / focus-session`），沿用同一 planId 提供倒计时与历史。06 验证首页与自动化中心共享计划修订和下次时间。
 
 ## D04 字段级策略引擎与锁定一致性
 
@@ -175,7 +175,7 @@
 
 ## D08 UI 原型前置门禁
 
-**决定（已定，遵守 topic 契约 7）。** 以下新可见交互**须先完成 `dev-prototype` 交互原型并获用户针对固定指纹版本确认后方可实施** [08](tasks/08-workbench-ui-and-source-views.md)：
+**已签范围。** 以下可见交互于 2026-12-06 随 `2bcb489c7590` 确认。[08](tasks/08-workbench-ui-and-source-views.md) 按此版本与对应来源契约实施。
 - 自动化中心统一列表：“全部 / 内置 / 用户创建”与模块、动作、状态、搜索组合筛选，唯一“新建计划”主按钮，各类受阻原因的可见区分；
 - 计划详情：“可以调整 / 由模块固定”分区、锁定原因、全部固定时的只读详情、动作区按服务端许可显示；
 - 新建/编辑：选动作与目标 → 排期方式 → 预览未来三次 → 保存时启用或先暂停；动态参数表单；版本冲突时保留编辑值并提示差异；
@@ -186,7 +186,7 @@
 
 ## D09 上游固定提交的诚实边界
 
-**决定（已定，遵守 topic 契约 8）。** Orca `272f5641`、T3Code `6a00740f`、Cronicle `58594f35`、Kestra `61fba498` 均**未在本地对应提交核验**（见 [reuse.md](reuse.md) 第 2 节：本地 orca 为 `7041ea02` / `33751fd0`，t3code-latest 为 `9c5dea3b0`，`t3code-pin-5c9b36d` 不是 git 仓库，Cronicle 与 Kestra 无克隆）。本 Change 所有文档仅以 Issue 给出的固定 URL 引用，并注明“依据 Issue 固定 URL 引用，复制源码前需拉取对应提交核对”。实施票若复制上游代码，先拉取对应提交，并在复用台账记录实际读取的文件与行号。
+**固定版本。** 复用台账已记录 Orca `272f5641`、T3 Code `6a00740f`、Cronicle `58594f35`、Kestra `61fba498` 的提交、Git tree 和十份引用文件。实施复用这些固定文件和行号，若选择新的文件或提交，单独补核其来源。[固定提交](reuse.md#2-实施时的固定提交核验) · [文件定位](reuse.md#3-已核验的引用位置)
 
 ## D10 计划存储位置与旧规则文件
 
