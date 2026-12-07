@@ -25,7 +25,7 @@ Orca 在 Bot 的原生会话创建中传入工作区和 agent。选中 Pi 的分
 
 ## 2. 技术栈与代码职责
 
-基线是 [Huhu `2d3425a`](https://github.com/NAMEWTA/huhu/commit/2d3425aa11e24e2bcfdbbe7761e40b552dbae806) 和 [Pi `00ba0b0`](https://github.com/earendil-works/pi/commit/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88)。表中版本是仓库声明的基线。上线时记录实际宿主 Pi 和扩展版本，对所用协议能力做探测。
+基线是 [Huhu `2d3425a`](https://github.com/NAMEWTA/huhu/commit/2d3425aa11e24e2bcfdbbe7761e40b552dbae806) 和 [Pi `00ba0b0`](https://github.com/earendil-works/pi/commit/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88)。这些是历史架构取样。本次在 [18aa6be 的 Engine 装配](https://github.com/NAMEWTA/huhu/blob/18aa6bea6be8d15c80997ef41e80649ad5c7f8d8/apps/engine/src/boot.ts) 与[插件作者指南](https://github.com/NAMEWTA/huhu/blob/18aa6bea6be8d15c80997ef41e80649ad5c7f8d8/skills/huhu-dev/references/builtin-plugins.md) 复核了归属，开工后用已归档工作留下的真实 API 校准表中入口和版本。上线时记录实际宿主 Pi 和扩展版本，对所用协议能力做探测。
 
 | 层 | 沿用什么 | 本次职责 |
 | --- | --- | --- |
@@ -37,6 +37,10 @@ Orca 在 Bot 的原生会话创建中传入工作区和 agent。选中 Pi 的分
 | 验证 | Vitest 3、Playwright、Windows 桌面包与 Linux 服务 | 分开验证协议解析、真实子进程、真实原生扩展与手机交互。只用样例流无法证明扩展实际可执行。 |
 
 [工程依赖](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/package.json) · [Engine 依赖](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/apps/engine/package.json) · [共享工作台](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/packages/workbench-app/package.json) · [仓库 scoped 服务](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/packages/kernel/src/context.ts#L47-L75)
+
+宿主注册按当期 manifest、插件协调器和工作台贡献系统办理。建议 `defaultEnabled: false`、`activation: vault-open`：获得当前 Vault 的启用选择后，服务先登记查询与恢复能力，只在已授权的执行请求到达后启动 Pi；插件 UI 由权威贡献列表投影。在途与排队工作在启停边界按第 6 节对账。原型与产品都区分插件的启用、Bot 资源的选择、进程的实际加载。
+
+Web 路由沿归档后实际使用的共享模块路由表注册 Bot 与 session 的稳定引用；桌面、独立浏览器和 H5 用同一解析器处理刷新、返回和深链。已停用插件的旧链接进入工作台并显示停用原因，跨 Vault、未知 Bot 或会话绑定不匹配时按调用上下文返回相应结果。Web 工作台沿 Host 已有登录、续接和写权限返回路径，过期先冻结操作，重新认证后只回读快照；Engine 持有的运行继续按本轮事实推进。按已注册的能力提供访问，页面不直连 Pi，不为此开第二个端口。[Host 路由与身份规格](https://github.com/NAMEWTA/huhu/blob/18aa6bea6be8d15c80997ef41e80649ad5c7f8d8/.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/spec.md)
 
 建议的新增文件和现有注册点如下。文件名可按工程惯例调整，应保持各自的数据所有权。
 
@@ -81,7 +85,7 @@ packages/workbench-app/src/       现有共享客户端入口与主从视图
     desk/                        Bot 的工作资料和产物
   sessions/                      Pi 的原生 JSONL。文件名和内容由 Pi 管理
 <vault>/.huhu/bots/
-  bindings/<botId>.json           会话 ID、原生文件相对引用、工作区、owner 与代次
+  bindings/<botId>.json           按 sessionId 分项保存原生文件相对引用、工作区、owner 与代次
   runs/<runId>.json               受理、版本、执行归属、证据及状态
   dialogs/<runId>/<id>.json       待答/已答/失效的 UI 投影
 <机器的 Pi 配置位置>/             已选择的 Pi agentDir、模型/认证和 Pi 包安装
@@ -142,7 +146,7 @@ packages/workbench-app/src/       现有共享客户端入口与主从视图
 
 **应用空闲退出。** Huhu 的非驻留 Engine 在无连接且长期无活动时可退出。活跃 Pi 工作需要持有现有长操作活动机制的受限引用，覆盖启动、模型运行、等待活进程扩展输入和终止对账；最后一次用户关闭页面不会影响这份工作。`retainLongOperation` 当前由 Engine 装配，新增 Bots 作用域接入，保证释放函数只执行一次。仅有休眠的 Bot 或未送出的排队项时不占活进程。显式关机时停止受理，记录在途事实，限时取消并回收自己创建的 Pi，最后释放 Vault；不能把文件恢复误当作重新连接已失去的旧 stdio。[现有长操作计数](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/apps/engine/src/boot.ts#L174-L192) · [空闲退出判定](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/apps/engine/src/run-engine.ts#L26-L39) · [停用插件后释放 Vault](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/apps/engine/src/boot.ts#L874-L900)
 
-**写入与对账。** `botId + clientRequestId` 在当前 Vault 内唯一，另外保存输入摘要。同键同内容返回既有 run，不同内容返回冲突。先原子写受理记录，再持久写发送意图并发给 Pi；有序保存 ACK、代次和终态依据。不能仅依靠传输层短期去重，Huhu 普通幂等租约有 24 小时期限。与宿主可重复调用的写操作可复用持久操作回执；对不支持稳定幂等键的第三方工具，宿主只能识别“已知成功、已知未送出、结果未知”，不声称端到端恰好一次。[Vault 提交队列](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/packages/vault/src/commit-queue.ts#L41-L57) · [普通幂等租约](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/packages/kernel/src/idempotency.ts#L29-L41) · [持久操作回执](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/packages/kernel/src/operation-receipts.ts#L59-L94)
+**写入与对账。** 创建 Bot 的幂等键由已授权主体、当前 Vault、创建操作和客户端请求 ID 定位；首次受理即分配并保存 botId，重复创建先回同一身份。提交工作另按 Vault、Bot 与客户端请求 ID 去重，保存已授权的目标 sessionId 和输入摘要；同键换会话也返回冲突。新建会话是独立操作，先返回稳定会话引用，再向它提交工作。同键同内容返回既有 run，不同内容返回冲突。先原子写受理记录，再持久写发送意图并发给 Pi；有序保存 ACK、代次和终态依据。不能仅依靠传输层短期去重，Huhu 普通幂等租约有 24 小时期限。与宿主可重复调用的写操作可复用持久操作回执；对不支持稳定幂等键的第三方工具，宿主只能识别“已知成功、已知未送出、结果未知”，不声称端到端恰好一次。[Vault 提交队列](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/packages/vault/src/commit-queue.ts#L41-L57) · [普通幂等租约](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/packages/kernel/src/idempotency.ts#L29-L41) · [持久操作回执](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/packages/kernel/src/operation-receipts.ts#L59-L94)
 
 | 中断点 | 恢复行为 |
 | --- | --- |
@@ -163,7 +167,7 @@ packages/workbench-app/src/       现有共享客户端入口与主从视图
 | 动作 | 契约要点 | 用户可见结果 |
 | --- | --- | --- |
 | 读取、创建、配置 Bot | 使用 botId、`expectedRevision`、人格与逻辑资源引用 | 清楚显示身份、运行机器、所选账号引用、能力版本。并发编辑提示版本冲突。 |
-| 提交一条工作输入 | 接收 botId、输入体、clientRequestId；owner 从授权上下文派生 | 立即返回持久 runId 与排队/启动状态。两次独立但同文的输入都可办理。 |
+| 提交一条工作输入 | 接收 botId、明确的 sessionId、输入体与 clientRequestId；owner 从授权上下文派生，核对所选会话的 Bot 与 Vault 归属 | 立即返回持久 runId 与排队/启动状态。两次独立但同文的输入都可办理。 |
 | 读取 Bot 会话、查询 run | 摘要、终态证据、工具来源、等待原因、游标、当前代次 | 首屏优先回答“现在做什么、等谁、哪里能看结果”；可点开工具详情。长报告和历史按需读取。 |
 | 回答或取消扩展提问 | runId、generation、dialogId、与类型匹配的答复值、幂等键 | Web 和手机共用问题。重复回答提示原结果，代次失效时指回当前工作。 |
 | 停止当前办理 | 指定 run，校验状态与代次；保留后续待办的处置语义 | 区分“停止已请求”“已停止”“状态待核对”，显示上一次可确认的成果。 |

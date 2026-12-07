@@ -1,6 +1,6 @@
 # 原生 Pi 扩展开发与验收
 
-适用于 [Personal Bot #29](https://github.com/NAMEWTA/huhu/issues/29)。本文是开发规格。生产运行入口固定为执行机器上的原生 Pi Coding Agent，Huhu Engine 在该机通过 `pi --mode rpc` 管理会话。以下协议与扩展 API 核对基线为 Pi `1.8.0`、提交 `00ba0b0`。扩展在 Pi 子进程内使用官方 API，Web/H5 展示 Engine 已确认的能力和运行记录。[Pi 版本与可执行入口][pi-package] · [Orca 的实际原生启动参数][orca-argv]
+适用于 [Personal Bot #29](https://github.com/NAMEWTA/huhu/issues/29)。本文是开发规格。生产运行入口固定为执行机器上的原生 Pi Coding Agent，Huhu Engine 在该机通过 `pi --mode rpc` 管理会话。Huhu 插件中心按 Vault 启停 `bots`；此手册的包安装、逐 Bot 启用与实际加载仅在插件内部生效。停用后沿插件作用域回收 Pi，不删除原生会话或机器上的包。以下协议与扩展 API 核对基线为 Pi `1.8.0`、提交 `00ba0b0`。扩展在 Pi 子进程内使用官方 API，Web/H5 展示 Engine 已确认的能力和运行记录。[Pi 版本与可执行入口][pi-package] · [Orca 的实际原生启动参数][orca-argv]
 
 产品行为、运行时所有权和分阶段联验分别见[产品规格](./spec.md)、[架构设计](./design.md)和[实施计划](./plan.md)。Bot 在 `Bots/homes/<botId>/bot.json` 保存选择，在 `workspace/` 工作，在同一 Home 的 `sessions/` 保存原生会话。Pi 账号和安装目录属于执行机器。
 

@@ -1,6 +1,10 @@
 # Personal Bot 原生 Pi 接入
 
-**状态：开发规格已确定，产品功能待实施。** [#29](https://github.com/NAMEWTA/huhu/issues/29) 是本项工作的唯一实施 Issue。本轮按用户 2026-12-07 的最终决定编制。#23、#26 保留历史来源，原票中的替代路线和交付清单不参与本轮验收。
+**状态：独立新插件，等待其他全局工作完成并归档。** [#29](https://github.com/NAMEWTA/huhu/issues/29) 是本项工作的唯一实施 Issue。本轮按用户 2026-12-07 的最终决定编制。#23、#26 保留历史来源，原票中的替代路线和交付清单不参与本轮验收。
+
+[启动条件与目标](goal.md) · [独立原型](prototype/index.html) · [原型版本及走查范围](prototype-review.md) · [任务单](plan.md#工程任务)
+
+本 Change 单独维护目标、规格、任务、原型和将来的证据。既有七成员批次继续按自己的票数、候选、发布与归档范围交付。其成员归档后，由 #29 在当时的 main 上重新核对装配点与宿主能力，再实施本插件。
 
 ## 用户得到的产品
 
@@ -31,4 +35,4 @@ Bot 有三个不同寿命的对象。**Home** 跟随 Bot，一直保存；**会�
 | --- | --- |
 | Orca | 学习 Bot Home 的生成与保留规则、按需打开原生会话、实际启动参数和会话归属核对。[Home](https://github.com/stablyai/orca/blob/74d6cce9d3a4f4d9c6e7033f5fca26ef125fe500/src/main/bots/bot-home.ts#L155-L230) · [会话创建](https://github.com/stablyai/orca/blob/74d6cce9d3a4f4d9c6e7033f5fca26ef125fe500/src/main/bots/bot-chat-session.ts#L224-L281) · [Pi 启动参数](https://github.com/stablyai/orca/blob/74d6cce9d3a4f4d9c6e7033f5fca26ef125fe500/src/main/pi/rpc/launch/rpc-launch.ts#L176-L201) |
 | Pi | 以所查提交的 coding-agent 1.8.0 为协议基线。发布前登记真实使用的可执行入口、版本和能力结果。[包版本](https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/package.json) · [RPC](https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/rpc.md) |
-| Huhu | 与现有 Engine 启停、Vault 可写性、插件加载、工作台宿主和测试规范对齐。固定代码基线为 main 的 `2d3425a`。[基线提交](https://github.com/NAMEWTA/huhu/commit/2d3425aa11e24e2bcfdbbe7761e40b552dbae806) · [Change 规范](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/.agents/dev/changes/AGENTS.md) |
+| Huhu | 与现有 Engine 启停、Vault 可写性、插件加载、工作台宿主和测试规范对齐。初稿固定取样为 `2d3425a`；本次走查另以 [main 的 18aa6be](https://github.com/NAMEWTA/huhu/tree/18aa6bea6be8d15c80997ef41e80649ad5c7f8d8) 核对，实施起点按[启动条件](goal.md)重取。[基线提交](https://github.com/NAMEWTA/huhu/commit/2d3425aa11e24e2bcfdbbe7761e40b552dbae806) · [Change 规范](https://github.com/NAMEWTA/huhu/blob/2d3425aa11e24e2bcfdbbe7761e40b552dbae806/.agents/dev/changes/AGENTS.md) |

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="claude" data-mode="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personal Bot · Huhu 独立原型</title>
+  <link rel="stylesheet" href="assets/themes.css">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/buttons.css">
+  <link rel="stylesheet" href="layout.css">
+  <script defer src="preview.js"></script>
+</head>
+<body>
+  <header class="bar"><strong>Huhu</strong><span>个人资料库</span><span class="mode">离线原型</span></header>
+  <main>
+    <h1>Personal Bot</h1>
+    <div id="layout" data-view="list">
+      <nav aria-label="我的 Bot"><h2>我的 Bot</h2>
+        <details id="create"><summary>新建 Bot</summary><form id="create-form"><label for="new-name">显示名称</label><input id="new-name" maxlength="40" required><button type="submit" class="hu-btn">创建</button></form></details>
+        <button class="entry" data-bot="a" aria-current="true"><span class="avatar" aria-hidden="true">资</span><span><strong>资料助手</strong><small id="list-status">等待回答</small></span></button>
+        <button class="entry" data-bot="b"><span class="avatar" aria-hidden="true">秘</span><span><strong>私人秘书</strong><small>休眠</small></span></button>
+        <div id="created"></div>
+      </nav>
+      <section class="detail" aria-labelledby="name">
+        <button id="back" class="hu-btn hu-btn-ghost" type="button">‹ 返回我的 Bot</button>
+        <div class="identity"><span class="avatar large" id="initial" aria-hidden="true">资</span><div><h2 id="name" tabindex="-1">资料助手</h2><div class="status"><i aria-hidden="true"></i><span id="state">等待回答</span></div></div></div>
+        <dl class="facts"><div><dt>运行机器</dt><dd>家庭服务器</dd></div><div><dt>工作目录</dt><dd id="cwd">Bots/homes/b-42/workspace/</dd></div><div><dt>Bot 标识</dt><dd id="bot-id">b-42</dd></div><div><dt>人格文件</dt><dd>workspace/SOUL.md</dd></div></dl>
+        <section id="session"><h3>当前会话</h3><p id="session-title">整理资料 · session-42</p><p id="request">材料清单已生成。要将目录存入 desk/ 吗？</p>
+          <div id="actions" class="actions"><button class="hu-btn hu-btn-primary" id="answer" type="button">确认保存</button><button class="hu-btn" id="decline" type="button">跳过</button></div>
+          <p id="feedback" role="status" tabindex="-1"></p>
+        </section>
+        <details id="resources"><summary>扩展与工具记录</summary><dl class="facts"><div><dt>本机安装</dt><dd>资料索引 · 示例 1.0</dd></div><div><dt>此 Bot 已启用</dt><dd id="enabled"></dd></div><div><dt>本轮实际加载</dt><dd id="loaded"></dd></div><div><dt>工具结果</dt><dd id="result"></dd></div></dl></details>
+      </section>
+    </div>
+    <details class="demo"><summary>走查设置</summary><div class="actions">
+      <label><input type="checkbox" id="readonly"> 只读身份</label><button class="hu-btn" type="button" id="interrupt">模拟 Pi 中断</button>
+      <button class="hu-btn" type="button" id="reset">恢复示例</button><button class="hu-btn" type="button" id="theme">切换明暗</button>
+    </div></details>
+  </main>
+</body>
+</html>
