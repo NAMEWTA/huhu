@@ -1,8 +1,10 @@
-# 原生 Pi 扩展开发与验收
+# #29 Personal Bot · Orca 架构复刻与可插拔 Harness
 
-适用于 [Personal Bot #29](https://github.com/NAMEWTA/huhu/issues/29)。本文是开发规格。生产运行入口固定为执行机器上的原生 Pi Coding Agent，Huhu Engine 在该机通过 `pi --mode rpc` 管理会话。Huhu 插件中心按 Vault 启停 `bots`；此手册的包安装、逐 Bot 启用与实际加载仅在插件内部生效。停用后沿插件作用域回收 Pi，不删除原生会话或机器上的包。以下协议与扩展 API 核对基线为 Pi `1.8.0`、提交 `00ba0b0`。扩展在 Pi 子进程内使用官方 API，Web/H5 展示 Engine 已确认的能力和运行记录。[Pi 版本与可执行入口][pi-package] · [Orca 的实际原生启动参数][orca-argv]
+## Pi 适配器的原生资源与验收手册
 
-产品行为、运行时所有权和分阶段联验分别见[产品规格](./spec.md)、[架构设计](./design.md)和[实施计划](./plan.md)。Bot 在 `Bots/homes/<botId>/bot.json` 保存选择，在 `workspace/` 工作，在同一 Home 的 `sessions/` 保存原生会话。Pi 账号和安装目录属于执行机器。
+此文件规定首个生产适配器内部如何接入原生 Pi 包、Skill、工具和扩展交互。Personal 的 Bot、协作、任务与收件箱使用 [Harness 宿主契约](harness.md)。首版执行机器通过 `pi --mode rpc` 使用已有 Pi。将来接入自研 SDK 时，实现同一宿主契约并声明它实际支持的资源种类。本文所列 CLI 参数、Pi 账号目录、ExtensionAPI、工具 exposure 和 JSONL 均属于 Pi 实现细节。
+
+核对基线为 Orca `945b86f` 与 Pi `3a29887`（包版本 1.8.0）。用户资料归属 Bot，执行机器持有安装与账号；插件按 Vault 启停。停用时回收活动运行并保留用户材料、历史与机器安装。产品行为及资源所有权见 [规格](spec.md)、[架构](design.md)和[计划](plan.md)。[Pi 包与可执行入口][pi-package] · [Orca 的 Pi 实际启动参数][orca-argv]
 
 ## 1. 从用户选择到真正生效
 
@@ -11,13 +13,13 @@
 | 这台机器装了包的哪个版本 | 执行机器的 Pi 包管理结果及可读的已解析入口 | 记录来源、精确版本/提交和解析结果；本地路径记录文件摘要。安装失败保留错误，启动握手成功不足以判定包可用。 |
 | 给哪位 Bot 启用了哪些资源 | Bot 配置所选的包版本和资源 | 选择可精确到扩展、Skill 或模板。配置页和实际启动共用解析结果；运行中编辑后显示“下轮生效”。 |
 | 这次会话加载了什么 | 当前 Pi 进程、会话代次及入口报告 | `get_commands` 可列扩展命令、Skill、模板。对于模型工具，可通过受信原生诊断扩展读取 `pi.getAllTools()` 和 `pi.getActiveTools()`。保存工具名、来源、exposure、激活状态和观测时间。动态注册发生后刷新。缺少探测或探测失败时，显示“待验证”。 |
-| 某项工作实际用了什么 | 当前运行的事件及产物 | 工具调用记录 `toolCallId`、名称、必要的参数摘要、终态和结果引用；同名入口还需核对来源。终态须读取 `isError` 和具体结果。Bot 对话按本轮可核对的结果呈现；若未来由其他业务模块受理，该模块保存自己的验收。 |
+| 某项工作实际用了什么 | 当前运行的事件及产物 | 工具调用记录 `toolCallId`、名称、必要的参数摘要、终态和结果引用；同名入口还需核对来源。终态须读取 `isError` 和具体结果。Bot 对话按本轮可核对的结果呈现。请求/响应、任务与收件箱引用宿主结果及产物，由对应业务模块判断该项工作是否完成。 |
 
 一个包可包含多种资源。Pi 可在启动时跳过安装失败的包并继续工作。配置中的包名、`get_state` 应答、模型自述，分别只能证明各自的事实。Huhu 的能力页用这四步说明失败位置，用户可以直接判断是否需要到执行机安装、为这位 Bot 启用，或处理该次工具错误。[Pi 包安装行为][packages] · [RPC 可发现的命令][get-commands] · [工具元数据][inventory] · [工具事件][tool-events]
 
 ## 2. 模块间的契约
 
-采用组合与适配模式。Bot 的配置声明所选资源，宿主将其解析为 Pi 原生命令行参数；Pi 本身负责加载扩展、校验工具参数和运行扩展生命周期。应用中的分工如下。逻辑可以落在既有模块中，无需为每项职责创建独立服务。
+Bot 声明对当前 Harness 的资源选择。Pi 适配器读取选择并生成不可变的启动清单，Pi 加载扩展、校验工具参数并运行扩展生命周期。Engine 接收统一能力、交互与执行凭据。新增常规的 Pi 资源沿这条通路工作。
 
 | 职责 | 输入 → 输出 | 约束 |
 | --- | --- | --- |
@@ -27,19 +29,21 @@
 | 扩展自身 | Pi 提供的 `ExtensionAPI` 与官方事件 → 工具、命令、Skill、对话框等 | 第三方按 Pi 原有格式交付。标准 Pi 工具或命令接入成功时，无需修改 Huhu 核心。 |
 | 产品呈现 | 以上事实、授权和当前客户端可呈现的交互 → 状态、动作、证据 | 能力以参数和结果契约验证。H5 缺少完整 TUI 时展示具体限制，仍允许查看此前结果。 |
 
-Bot 的持久配置可保存 `packageRef`、`selectedResources`、`configRevision`。执行记录保存 `machineId`、`piVersion`、`sessionId`、`generation`、`resourceRevision`。这些是 Huhu 建议字段。Pi 的工具名、对话框 ID、包清单和事件类型继续用上游原名。工作目录中用户的人格和 Skills 与机器上的认证配置分别维护。[Orca 选择工作目录和资源][orca-resolve] · [Pi 的第三方包格式][package-selection]
+Pi 专属的资源配置可保存 `packageRef`、`selectedResources` 和 `configRevision`。宿主执行凭据带 `harnessId`、`hostId`、`sessionId` 和 `generation`；Pi 私有诊断记录实际 `piVersion` 与 `resourceRevision`。这些是 Huhu 拟议字段。Pi 的工具名、对话框 ID、包清单和事件类型继续用上游原名。工作目录中用户的人格和 Skills 与机器上的认证配置分别维护。[Orca 选择工作目录和资源][orca-resolve] · [Pi 的第三方包格式][package-selection]
 
 ## 3. 安装、逐 Bot 选择及升级
 
 1. **定位执行机器上的 Pi。** 记录实际可执行入口、版本和工作账号。显式设置 Bot 工作区、会话目录、获准的 Pi 账号配置目录。新会话指定 `--session-dir`，恢复指定确切 `--session`。配置目录还承载模型与认证，Bot 配置只引用账号。服务重启、Windows 桌面启动器与 Linux 后台服务必须各验证一次。[Pi 目录与恢复参数][cli-session]
 2. **复用原生包管理。** 在宿主选定的安装配置目录执行 `pi --agent-dir <安装配置目录> install <source>`。npm 钉确切版本，git 钉完整 commit；本地包按实际路径与内容摘要识别。本机可将一个已解析且版本稳定的安装供多位 Bot 使用。安装目录中有包不自动让所有 Bot 加载。包更新先解析到新的版本位置；旧版本仍被活动会话使用时保留原内容，待会话结束后回收。[Pi 安装与固定版本][packages] · [局部选择与包身份][package-selection]
 3. **每位 Bot 单独确定入口。** 读取包公开的 `package.json.pi` 声明或 Pi 约定目录。包的 `extensions`、`skills`、`prompts`、`themes` 四类资源分别处理；Pi 原生 settings 的资源选择中，遗漏某一类表示采用包允许的全部，`[]` 表示该类全部关闭。需要只启用一个工具所在扩展时，传已解析的具体扩展入口；同一入口注册的多个工具再按该入口的能力规则呈现。一个完整包目录传给 `-e` 还可能携带其他资源，须与用户选择一致。[Pi 包定义与筛选][package-selection] · [Pi 实际资源解析顺序][resource-loader]
-4. **构造明确的有效启动清单。** 独立 Bot 的严格选择可使用 `--no-extensions` 加选定的 `-e <入口>`，`--no-skills` 加 `--skill <路径>`，`--no-prompt-templates` 加 `--prompt-template <路径>` 等。各项开关独立；`--no-extensions` 也关闭 Pi 内建扩展，若用户选择的功能依赖某个内建扩展，先核实该 Pi 版本公开支持的选择方式，并验证本轮实际可用；无法在指定配置下提供时显示依赖未满足。需要控制继承人格时，加 `--no-context-files`，将获准人格和宿主入口组合成一份 `--append-system-prompt`。保留工具和资源所需的工作区信任设置，测试时使用没有额外配置的专有 agentDir。RPC 不会弹出 Pi 内建的项目信任窗口，`AGENTS.md` 的祖先发现也有独立开关。[CLI 的资源开关][cli-resources] · [项目配置与非交互信任][trust]
+4. **构造明确的有效启动清单。** 独立 Bot 的严格选择可使用 `--no-extensions` 加选定的 `-e <入口>`，`--no-skills` 加 `--skill <路径>`，`--no-prompt-templates` 加 `--prompt-template <路径>` 等。各项开关独立；`--no-extensions` 也关闭 Pi 内建扩展，若用户选择的功能依赖某个内建扩展，基线 CLI 支持用 `-ne -e builtin:mcp` 只显式启用内建 MCP。选择其他内建资源时按安装版本核对，并验证本轮实际可用；无法在指定配置下提供时显示依赖未满足。需要控制继承人格时，加 `--no-context-files`，将获准人格和宿主入口组合成一份 `--append-system-prompt`。保留工具和资源所需的工作区信任设置，测试时使用没有额外配置的专有 agentDir。RPC 不会弹出 Pi 内建的项目信任窗口，`AGENTS.md` 的祖先发现也有独立开关。[CLI 的资源开关][cli-resources] · [项目配置与非交互信任][trust]
 5. **验证与回退。** 创建新会话或空闲时重启相同 Bot 的精确原生会话，记录实际资源与一次调用。配置或包升级生成新修订，已启动任务沿用固定版本。新修订失败时标记具体包、入口和原因，允许用户恢复上一已验证配置。同一包有多个版本且无法提供稳定的版本位置时，等仍在用该包的会话结束后再更新。不得用其他 Bot 的用户全局目录重复安装后冒充隔离。
 
 例如，第三方真实样本可选 `git:github.com/nicobailon/pi-web-access@4427fb2044adcd176ced091dc82ff787f3b039ff`。先核实该版本的 `web_search` 入口、服务配置和网络条件，再安排带模型的集成验证。该样本是验收候选，不能在没有调用记录时标注兼容通过。[候选包与用法][sample]
 
 扩展代码与运行中的 Pi 享有相同账号的进程权限。按 Bot 选择入口能控制正常加载的代码和内容；工作区共享范围、Huhu 写操作授权在 Engine 校验，强隔离部署需由执行环境提供。运行资料中仅保存可公开的配置引用与必要回执。[Pi 扩展与执行权限][trust]
+
+如需复刻 Orca 的 Bot 专属外部工具，可以从 [Orca 的 Pi 工具桥][orca-tools] 核对按会话传入服务器配置、经扩展注册、重载后恢复的方式。Huhu 在宿主校验 Bot 资源授权，再由 Pi 适配器映射成外部工具能力；宿主模块内部调用仍沿已登记的服务契约。验证只有获授权 Bot 的会话可见该工具，并核对启动后全局配置文件的内容。
 
 ## 4. 按能力接入 Pi 原生扩展
 
@@ -124,24 +128,26 @@ export default function registerProof(pi: ExtensionAPI) {
 
 新增一个扩展时，先说明它提供的原生资源、适用的 Pi 版本、所需外部服务、交互能力和可观察结果。已覆盖的能力类型只需配置加一条真实样例；发现新的交互契约时，在以上能力表中增加其映射与失败行为，并用该包验证。上游代码移植登记固定提交、目标路径和改动原因。
 
-[pi-package]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/package.json#L1-L17
-[orca-argv]: https://github.com/stablyai/orca/blob/74d6cce9d3a4f4d9c6e7033f5fca26ef125fe500/src/main/pi/rpc/launch/rpc-launch.ts#L176-L201
-[orca-resolve]: https://github.com/stablyai/orca/blob/74d6cce9d3a4f4d9c6e7033f5fca26ef125fe500/src/main/pi/rpc/launch/rpc-launch-resolution.ts#L194-L225
-[packages]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/packages.md#L7-L44
-[package-selection]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/packages.md#L118-L151
-[get-commands]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/rpc-commands.md#L788-L834
-[inventory]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/extensions.md#L1925-L1953
-[tool-events]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/json.md#L101-L127
-[cli-session]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/cli.md#L89-L110
-[cli-resources]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/cli.md#L194-L221
-[resource-loader]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/src/core/resource-loader.ts#L612-L661
-[trust]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/security.md#L25-L90
+[pi-package]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/package.json#L1-L17
+[orca-argv]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/pi/rpc/launch/rpc-launch.ts#L176-L201
+[orca-resolve]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/pi/rpc/launch/rpc-launch-resolution.ts#L194-L225
+[packages]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/packages.md#L7-L44
+[package-selection]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/packages.md#L118-L151
+[get-commands]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/rpc-commands.md#L788-L834
+[inventory]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/extensions.md#L1925-L1953
+[tool-events]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/json.md#L101-L127
+[cli-session]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/cli.md#L89-L110
+[cli-resources]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/cli.md#L194-L221
+[resource-loader]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/src/core/resource-loader.ts#L612-L661
+[trust]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/security.md#L25-L90
 [sample]: https://github.com/nicobailon/pi-web-access/blob/4427fb2044adcd176ced091dc82ff787f3b039ff/README.md
-[tool-context]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/extensions.md#L1161-L1177
-[nested]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/extensions.md#L2775-L2813
-[rpc-wire]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/rpc.md#L24-L89
-[rpc-ui]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/rpc-extension-ui.md#L3-L29
-[rpc-ui-code]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/src/modes/rpc/rpc-mode.ts#L775-L788
-[handled]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/src/core/agent-session.ts#L2205-L2216
-[rpc-queue]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/rpc-commands.md#L92-L134
-[quick-start]: https://github.com/earendil-works/pi/blob/00ba0b04dd87c8b7b7db5b7c0434d327ff8f9c88/packages/coding-agent/docs/extensions.md#L68-L115
+[tool-context]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/extensions.md#L1161-L1177
+[nested]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/extensions.md#L2775-L2813
+[rpc-wire]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/rpc.md#L24-L89
+[rpc-ui]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/rpc-extension-ui.md#L3-L29
+[rpc-ui-code]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/src/modes/rpc/rpc-mode.ts#L775-L788
+[handled]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/src/core/agent-session.ts#L2205-L2216
+[rpc-queue]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/rpc-commands.md#L92-L134
+[quick-start]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/extensions.md#L68-L115
+
+[orca-tools]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/bots/bot-tools-pi.ts#L1-L35

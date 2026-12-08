@@ -56,3 +56,20 @@ summary { padding-block: var(--space-2) }
 #create { margin: 0 var(--space-2) var(--space-3) }
 #create-form { display: grid; gap: var(--space-2); margin-block: var(--space-2) }
 #create-form input { width: 100%; min-height: var(--control-h); font: inherit; border: 1px solid var(--line-strong); border-radius: var(--radius-control); color: var(--text); background: var(--panel); padding-inline: var(--space-2) }
+nav h2:not(:first-child) { margin-block-start: var(--space-5) }
+#group-pane > h3, #group-pane > section, #offer { margin-block-start: var(--space-4) }
+#offer, .receipt { border-block-start: 1px solid var(--line); padding-block-start: var(--space-3) }
+#group-pane li, #group-pane h3, #group-feedback { overflow-wrap: anywhere }
+#group-pane ul, #journal { padding-inline-start: var(--space-5) }
+#group-pane .trace { padding: 0 }
+.trace, .trace ul { list-style: none; margin-block: var(--space-1) }
+.trace ul { border-inline-start: 1px solid var(--line); margin-inline-start: var(--space-3) }
+.trace-link { border: 0; background: transparent; border-radius: var(--radius-control); padding: var(--space-2); min-height: var(--control-hit-size); text-align: start; max-width: 100%; font: inherit }
+.trace-link[aria-current], #threads button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text) }
+#post-form { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap }
+#post-form input { min-width: 0; flex: 1 1 10rem; min-height: var(--control-h); padding-inline: var(--space-2); border: 1px solid var(--line-strong); background: var(--panel); border-radius: var(--radius-control) }
+#group-feedback, .muted { color: var(--muted); margin-block: var(--space-2) }
+
+#trace-title { margin-block-start: var(--space-4) }
+#trace-back { display: none }
+@media (max-width: 819px) { #trace-back { display: inline-flex; margin-block-end: var(--space-2) } }

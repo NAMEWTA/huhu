@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Personal Bot · Huhu 独立原型</title>
+  <title>Personal Bot · 协作工作台</title>
   <link rel="stylesheet" href="assets/themes.css">
   <link rel="stylesheet" href="assets/tokens.css">
   <link rel="stylesheet" href="assets/buttons.css">
@@ -15,22 +15,52 @@
   <main>
     <h1>Personal Bot</h1>
     <div id="layout" data-view="list">
-      <nav aria-label="我的 Bot"><h2>我的 Bot</h2>
+      <nav aria-label="协作导航">
+        <h2>群组</h2>
+        <button class="entry" id="open-group" type="button"><span class="avatar" aria-hidden="true">研</span><span><strong>资料研究组</strong><small>2 个线程 · 4 位成员</small></span></button>
+        <h2>我的 Bot</h2>
         <details id="create"><summary>新建 Bot</summary><form id="create-form"><label for="new-name">显示名称</label><input id="new-name" maxlength="40" required><button type="submit" class="hu-btn">创建</button></form></details>
         <button class="entry" data-bot="a" aria-current="true"><span class="avatar" aria-hidden="true">资</span><span><strong>资料助手</strong><small id="list-status">等待回答</small></span></button>
         <button class="entry" data-bot="b"><span class="avatar" aria-hidden="true">秘</span><span><strong>私人秘书</strong><small>休眠</small></span></button>
+        <button class="entry" data-bot="c"><span class="avatar" aria-hidden="true">审</span><span><strong>审阅员</strong><small>休眠</small></span></button>
+        <button class="entry" data-bot="d"><span class="avatar" aria-hidden="true">档</span><span><strong>档案员</strong><small>休眠</small></span></button>
         <div id="created"></div>
       </nav>
-      <section class="detail" aria-labelledby="name">
-        <button id="back" class="hu-btn hu-btn-ghost" type="button">‹ 返回我的 Bot</button>
+      <div class="detail">
+        <button id="back" class="hu-btn hu-btn-ghost" type="button">‹ 返回列表</button>
+        <section id="bot-pane" aria-labelledby="name">
         <div class="identity"><span class="avatar large" id="initial" aria-hidden="true">资</span><div><h2 id="name" tabindex="-1">资料助手</h2><div class="status"><i aria-hidden="true"></i><span id="state">等待回答</span></div></div></div>
-        <dl class="facts"><div><dt>运行机器</dt><dd>家庭服务器</dd></div><div><dt>工作目录</dt><dd id="cwd">Bots/homes/b-42/workspace/</dd></div><div><dt>Bot 标识</dt><dd id="bot-id">b-42</dd></div><div><dt>人格文件</dt><dd>workspace/SOUL.md</dd></div></dl>
+        <dl class="facts"><div><dt>执行器</dt><dd>Pi · 原生 RPC</dd></div><div><dt>运行机器</dt><dd>家庭服务器</dd></div><div><dt>工作目录</dt><dd id="cwd">Bots/homes/b-42/workspace/</dd></div><div><dt>Bot 标识</dt><dd id="bot-id">b-42</dd></div><div><dt>人格文件</dt><dd>workspace/SOUL.md</dd></div></dl>
         <section id="session"><h3>当前会话</h3><p id="session-title">整理资料 · session-42</p><p id="request">材料清单已生成。要将目录存入 desk/ 吗？</p>
           <div id="actions" class="actions"><button class="hu-btn hu-btn-primary" id="answer" type="button">确认保存</button><button class="hu-btn" id="decline" type="button">跳过</button></div>
           <p id="feedback" role="status" tabindex="-1"></p>
         </section>
         <details id="resources"><summary>扩展与工具记录</summary><dl class="facts"><div><dt>本机安装</dt><dd>资料索引 · 示例 1.0</dd></div><div><dt>此 Bot 已启用</dt><dd id="enabled"></dd></div><div><dt>本轮实际加载</dt><dd id="loaded"></dd></div><div><dt>工具结果</dt><dd id="result"></dd></div></dl></details>
-      </section>
+        <details id="offer"><summary>新建 Bot 提案</summary>
+          <p>资料助手建议创建「校对助手」，负责报告交叉核验。</p>
+          <div class="actions"><button class="hu-btn" id="offer-yes" type="button">批准并创建</button><button class="hu-btn" id="offer-no" type="button">拒绝提案</button></div>
+          <p id="offer-status" role="status">等待所有者决定</p>
+        </details>
+        </section>
+        <section id="group-pane" aria-labelledby="group-title" hidden>
+          <h2 id="group-title" tabindex="-1">资料研究组</h2>
+          <p class="muted">A 资料助手 · B 私人秘书 · C 审阅员 · D 档案员</p>
+          <h3>线程</h3>
+          <div class="actions" id="threads"><button type="button" class="hu-btn" data-thread="report">季度资料汇总</button><button type="button" class="hu-btn" data-thread="agenda">例会安排</button></div>
+          <section aria-labelledby="thread-title"><h3 id="thread-title" tabindex="-1"></h3><ul id="posts" class="posts"></ul>
+            <form id="post-form"><label for="message">回复当前线程</label><input id="message" required maxlength="300"><button type="submit" class="hu-btn">发送回复</button></form>
+          </section>
+          <section id="dispatch" aria-labelledby="trace-title">
+            <h3>事项 #17 · 汇总季度材料</h3>
+            <p id="item-status" class="muted"></p><button type="button" class="hu-btn" id="close-item">所有者验收并关闭</button>
+            <h3 id="trace-title">派遣关系</h3><ul id="trace" class="trace"></ul>
+            <section class="receipt" aria-labelledby="request-title"><button class="hu-btn hu-btn-ghost" type="button" id="trace-back">‹ 返回派遣关系</button><h3 id="request-title" tabindex="-1"></h3><dl class="facts" id="edge-facts"></dl><div id="edge-actions" class="actions"></div>
+              <details open><summary>投递与回件</summary><ol id="journal"></ol></details>
+            </section>
+          </section>
+          <p id="group-feedback" role="status" tabindex="-1"></p>
+        </section>
+      </div>
     </div>
     <details class="demo"><summary>走查设置</summary><div class="actions">
       <label><input type="checkbox" id="readonly"> 只读身份</label><button class="hu-btn" type="button" id="interrupt">模拟 Pi 中断</button>
