@@ -162,6 +162,11 @@ dialog.hu-modal[open]:is(.hu-modal-compact, :has(> .hu-modal-body > .hu-form-col
   border: 0;
   background: transparent;
 }
+@media (max-width: 440px) {
+  .hu-modal[data-dialog-narrow-gutters="compact"] > :is(.hu-modal-head, .hu-modal-body) {
+    padding-inline: calc((var(--space-2) + var(--space-3)) / 2);
+  }
+}
 dialog.hu-modal > :is(.hu-modal-head, .hu-modal-footer) {
   flex-shrink: 0;
 }
