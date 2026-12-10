@@ -286,7 +286,7 @@ test("减少动效：不做位移动画与让位过渡，终态与业务结果�
   await mount();
   await pointer("pointerdown", handle("a"), { y: 325 });
   await pointer("pointermove", handle("a"), { y: 395 });
-  expect(item("b").style.transition).toBe("none");
+  expect(item("b").style.getPropertyValue("--hu-sortable-shift-duration")).toBe("var(--motion-instant)");
   await pointer("pointerup", handle("a"), { y: 395 });
   expect(order()).toEqual(["b", "a", "c"]);
   await act(async () => {
@@ -305,8 +305,8 @@ test("正常动效：键盘调序让相关行滑到新位置，拖动让位使�
   expect(animate).toHaveBeenCalledWith({ translate: ["0px -60px", "0px 0px"] }, expect.objectContaining({ duration: 240 }));
   await pointer("pointerdown", handle("a"), { y: 325 });
   await pointer("pointermove", handle("a"), { y: 395 });
-  expect(item("b").style.transition).toContain("translate");
-  expect(item("a").style.transition).toBe("none");
+  expect(item("b").style.getPropertyValue("--hu-sortable-shift-duration")).toBe("var(--motion-spatial-fast)");
+  expect(item("a").style.getPropertyValue("--hu-sortable-shift-duration")).toBe("var(--motion-instant)");
   await pointer("pointerdown", handle("a"), { y: 325, id: 2 });
   await pointer("pointercancel", handle("a"), { y: 395 });
 });

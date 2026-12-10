@@ -2,6 +2,7 @@ import React, { createContext, forwardRef, useContext, useLayoutEffect, useRef, 
 import * as Tooltip from "@radix-ui/react-tooltip";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import * as Switch from "@radix-ui/react-switch";
+import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { overlayContainer, requestDialogClose } from "./host-ui.js";
 
 const HasTooltipProvider = createContext(false);
@@ -92,11 +93,13 @@ export interface SegmentedItem {
 /** Radix owns arrow/Home/End roving focus; Enter/Space activates the focused option. */
 export function ChoiceSegmented({ items, value, onChange, className = "", label = "视图选项" }: { items: SegmentedItem[]; value: string; onChange: (id: string) => void; className?: string; label?: string }) {
   const root = useRef<HTMLDivElement>(null);
+  const paneActive = useCrossfadePaneActive();
+  const [ready, setReady] = useState(false);
   const [indicator, setIndicator] = useState<{ x: number; width: number; baseWidth: number } | null>(null);
   const identity = items.map((item) => `${item.id}:${!!item.disabled}`).join("|");
   useLayoutEffect(() => {
     const element = root.current;
-    if (!element) return;
+    if (!element || !paneActive) return;
     const update = () => {
       const active = element.querySelector<HTMLButtonElement>('[aria-selected="true"]');
       if (!active) {
@@ -114,11 +117,23 @@ export function ChoiceSegmented({ items, value, onChange, className = "", label 
     observer.observe(element);
     for (const child of element.querySelectorAll("button")) observer.observe(child);
     return () => observer.disconnect();
-  }, [value, identity]);
+  }, [value, identity, paneActive]);
+
+  const measured = indicator !== null;
+  useLayoutEffect(() => {
+    setReady(false);
+    if (!paneActive || !measured) return;
+    // Paint the measured position before enabling transitions, including when a retained pane becomes active again.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setReady(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [measured, paneActive]);
+
   const style: CSSProperties | undefined = indicator ? { width: indicator.baseWidth, transform: `translateX(${indicator.x}px) scaleX(${indicator.width / indicator.baseWidth})` } : undefined;
   return (
     <RovingFocus.Root orientation="horizontal" loop asChild>
-      <div ref={root} className={`hu-segmented-alt hu-segmented hu-control-group ${className}`} role="tablist" aria-label={label} data-measured={indicator ? "true" : undefined}>
+      <div ref={root} className={`hu-segmented-alt hu-segmented hu-control-group ${className}`} role="tablist" aria-label={label} data-measured={measured ? "true" : undefined} data-indicator-ready={paneActive && ready ? "" : undefined}>
         {indicator && <span className="hu-segmented-indicator" style={style} aria-hidden="true" />}
         {items.map((item) => {
           const Icon = item.icon;

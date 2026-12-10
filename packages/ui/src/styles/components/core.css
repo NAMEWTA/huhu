@@ -1138,7 +1138,7 @@ pre {
   transform-origin: left center;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :where(:root:not([data-motion="reduced"])) .hu-segmented > .hu-segmented-indicator {
+  :where(:root:not([data-motion="reduced"])) .hu-segmented[data-indicator-ready] > .hu-segmented-indicator {
     transition: transform var(--motion-peer) var(--ease-spring-snappy);
   }
 }
