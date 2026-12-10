@@ -33,7 +33,7 @@ Modern Web Guidance 用于待处理原生折叠、模态退场与列表返焦。
 
 ## 交 Lead 验收
 
-[专用 E2E](../../../../../.agents/dev/worktree/seven-ux-perf/tests/e2e/workflows/inbox-ux08.spec.ts) 使用 `pnpm e2e tests/e2e/workflows/inbox-ux08.spec.ts`，三个独立用例。
+[专用 E2E](../../../../../tests/e2e/workflows/inbox-ux08.spec.ts) 使用 `pnpm e2e tests/e2e/workflows/inbox-ux08.spec.ts`，三个独立用例。
 
 - 「UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达」。核对实际存储、未挂载末条经筛选到达、精准来源、收行、各目标编辑与链接以及直接撤销处理。
 - 「UX08 公开 Web 窄屏命中、键盘返焦与批量撤销」。公开 Web 会话在 320／390 CSS px 检查粗指针命中区，使用原生 Tab/Enter/Esc 路径，逐条校准批量范围和持久化。
@@ -50,4 +50,4 @@ Modern Web Guidance 用于待处理原生折叠、模态退场与列表返焦。
 
 - `e17bad9a1bf25a1205f791c662b9697f43ef5ab5` 把归档和转换动作固定在当前收件记录的详情，动作布局先于异步 Markdown 正文。千条验收同时核对实际归档请求的目标与预期版本、服务接收回执和精确状态读。无分页假设。补丁后的 `inbox-actions.test.tsx` 21/21。
 - Lead 实跑该候选的 Linux Electron 千条用例 1/1，约 50 秒。可见记录准确归档、撤销，并分别直接打开真实任务、笔记、档案。整理提醒关闭与回焦已单独通过。[实跑日志](../../../../../temp/dev/2026-12-10-seven-release/ux08-e17bad9a.log)
-- 保留首轮终止 LF 与后续档案按钮定位失败的现存原件。Playwright 两份早期 trace 只有测试步骤，未记录当时的浏览器网络和 DOM 点击。最新归档步骤已加实际目标与回执关联。[原件副本](../../../../../.agents/dev/worktree/seven-ux-perf/temp/dev/ux08-task06/failure-originals)
+- 保留首轮终止 LF 与后续档案按钮定位失败的现存原件。Playwright 两份早期 trace 只有测试步骤，未记录当时的浏览器网络和 DOM 点击。最新归档步骤已加实际目标与回执关联。[原件副本](../../../../../temp/dev/2026-12-10-seven-release/worker-originals/seven-ux-perf/temp/dev/ux08-task06/failure-originals)

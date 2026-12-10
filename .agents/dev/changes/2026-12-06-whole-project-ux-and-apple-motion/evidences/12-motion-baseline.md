@@ -67,3 +67,7 @@
 知识库图片头图在浅深色下分别用实际滚轮折叠与恢复，各动作 20 次，共 80 次。首个业务反馈 rAF P95 为 33.5–33.8ms，慢帧和非 GC 长任务均为零。滚轮窗口按实际业务帧计算。[图片头图指标](../../../../../temp/dev/2026-12-10-seven-release/ux12-image-retry-metrics/electron-image-header-1796906119111-640189/metrics.json)
 
 构建 `ead3e4c0` 将选择变化的重算限制在旧、新选中行所在批次。浅深色共 240/240 次匹配呈现，打开 P95 为 66.32–73.40ms，关闭为 45.58–50.87ms。慢帧比例为 25–35%，共 67 个打开长任务，关闭长任务为零。三密度列表交互通过，性能门槛仍未通过。[同轴采样](../../../../../temp/dev/2026-12-10-seven-release/next-row-select-metrics/electron-baseline-1796909113364-735863/metrics.json) · [验收与长列表结果](../../../../../temp/dev/2026-12-10-seven-release/next-row-select.log)
+
+构建 `1f8305bf` 将正文编辑器的命令端口改为稳定引用。浅色 120/120、深色 113/120 次操作关联到显式呈现。观测到的开详情 P95 为 66.842–72.984ms，关详情为 45.763–52.738ms，慢帧比例 28.75–45%，打开有 76 个非 GC 长任务。三密度交互通过。[原采样](../../../../../temp/dev/2026-12-10-seven-release/task-editor-ref-metrics/electron-baseline-1796909801720-761970/metrics.json) · [预算与三密度](../../../../../temp/dev/2026-12-10-seven-release/task-editor-ref.log)
+
+构建 `3047d0ae` 的浅深色任务完成预览各 20/20 次呈现，P95 为 25.385/25.832ms，5 秒撤销与离场完成。命令面板打开 P95 为 19.122/18.973ms，抽屉中途反向为 20.684/20.638ms，均各 20/20。上述六组慢帧和非 GC 长任务均为零。[任务完成](../../../../../temp/dev/2026-12-10-seven-release/ui07-shell-motion-metrics/electron-task-completion-1796910193869-771966/metrics.json) · [面板与抽屉](../../../../../temp/dev/2026-12-10-seven-release/ui07-shell-motion-metrics/electron-shell-1796910627958-771966/metrics.json) · [桌面日志](../../../../../temp/dev/2026-12-10-seven-release/ui07-shell-motion.log)

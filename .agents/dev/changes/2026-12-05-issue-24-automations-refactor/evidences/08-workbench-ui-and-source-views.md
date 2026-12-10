@@ -19,3 +19,5 @@ Linux Electron 实跑 90 分钟间隔，三次预览、保存后目录和重开�
 四动作创建在实窗 1280×800、缩放 125% 的 Linux Electron 上通过，打开双栏后逐项预览三次日程，在正文无纵向溢出的同一屏保存提醒、扫描、固定提示词、固定终端，并从统一目录核对各自的修订与时区摘要。服务端排期投影 4/4，Cron 15/15，小规模 SQLite 读链路通过。任务观察和账户同步的中心改期、暂停与按原对象回读两例通过。[四动作实测](../../../../../temp/dev/2026-12-10-seven-release/ux04-82.log) · [账户与任务实测](../../../../../temp/dev/2026-12-10-seven-release/wave5-bc.log) · [投影单测](../../../../../temp/dev/2026-12-10-seven-release/c39-plan-presentation.log)
 
 `0e3dada7` 使来源任务按同一索引查询一次性和关联的周期提醒。F28 在桌面真实创建每周计划、预览、保存，回读关联任务、正文和 Cron，从任务详情核对与中心一致的计划 ID 与修订。改绑到第二个未完成任务后的原来源移除亦经真实 Dispatcher 验证。[桌面 F28](../../../../../temp/dev/2026-12-10-seven-release/ux08-integrated.log) · [改绑复验](../../../../../temp/dev/2026-12-10-seven-release/f28-active-task.log)
+
+中心迁移后的五条桌面旅程在 `6b75e363` 复验通过，覆盖单效果重试、筛选后的计划身份、并发修订保留本地草稿、回执核对及专注来源返回。构建 `84ae889e` 在 1280×800、DPR 1 通过真实键盘填写起始日期和每天 09:30，核对台北时区连续三日预览、预览零写入及提交后的 planId、revision、nextAt。[中心五条](../../../../../temp/dev/2026-12-10-seven-release/ui07-plan-native.log) · [日历计划](../../../../../temp/dev/2026-12-10-seven-release/plan-clock-matrix.log) · [字段回归](../../../../../temp/dev/2026-12-10-seven-release/plan-clock-unit.log)

@@ -8,3 +8,5 @@
 `204f6755` 开始按实际渲染类名及选择器的每个分支区分业务与共享控件，`42c8106b` 区分被样式命中的控件与祖先的 :has / :not 条件。正反夹具 2/2。中间集成树扫描产生 561 条、分布于 120 个文件，其中包括需判定的业务布局。共享控件反向业务样式和插件控件正在逐项替换。[选择器夹具](../../../../../temp/dev/2026-12-10-seven-release/ui08-selector-subject.log) · [中间集成树扫描](../../../../../temp/dev/2026-12-10-seven-release/ui08-after-ops.log)
 
 构建 `6b75e363` 的扫描余下 18 条，涉及 9 个文件，均在 HomeCLI、Safe、SSH。仍以生产入口和同一套规则扫描，根 lint 切换及零诊断尚未完成。[逐项输出](../../../../../temp/dev/2026-12-10-seven-release/ui08-rail-scan.log)
+
+构建对应源码 `84ae889e` 已按 replay 中固定的源文件与字节核验专业编辑器，继续追踪它们引入的本地普通控件。桌面和 Web 渲染入口扫描退出 0。独立 vendor 夹具 3/3，作者夹具 4/4，含指南中可运行的普通表单、越界写法与行号诊断。根 lint 接线仍依赖 #24 07、#28 06。[生产扫描](../../../../../temp/dev/2026-12-10-seven-release/ui08-vendor-production.log) · [上游边界](../../../../../temp/dev/2026-12-10-seven-release/ui08-vendor-unit.log) · [作者指南用例](../../../../../temp/dev/2026-12-10-seven-release/ui08-author-guide.log)
