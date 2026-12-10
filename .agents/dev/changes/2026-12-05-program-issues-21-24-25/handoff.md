@@ -2,6 +2,10 @@
 
 **12 月 10 日 #28 用户定案。** 共享终端只接收普通变量，移除专用凭据启动入口。交互终端和自动化固定命令都不能从凭据库提取变量。已有凭据不复制、不迁移、不删除。普通环境可直接启动、按原程序回显，并在 Engine 重启后按原会话回读。 [决定记录](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)
 
+## 12 月 11 日 02:36
+
+首轮 0.0.4 候选 `d8b019199` 通过开发证据、版本和领域形式检查。整仓 Vitest 的 4,115 例中，4,049 例通过、57 例失败、9 例跳过，另有一个桌面窗口模拟遗漏事件方法导致的未处理异常。Linux 公开 Web 千条收件箱的原条件复测已通过。浅色和深色慢帧分别为 3/180 和 4/180，非 GC 长任务均为零。账本跨月复制在桌面与公开 Web 通过。运行记录密度已在 199、200、201 行的真实桌面用例通过。验收脚本已校正 Core 版本，独立派遣测试使用已核验的 0.1.19，日常编排沿用本机 HC。正式发布等待下一候选的全量门禁、制品和终审。[首轮门禁](../../../../temp/dev/2026-12-10-seven-release/frozen-d8b01919910eb0dfcc7f50080a6a6fed09eea230/status.tsv) · [Web 性能](../../../../temp/dev/2026-12-10-seven-release/geometry-rail-browser.log) · [跨月复制](../../../../temp/dev/2026-12-10-seven-release/ledger-month.log) · [运行记录密度](../../../../temp/dev/2026-12-10-seven-release/repairs-b86358598d6b/table.log)
+
 ## 12 月 11 日 02:12
 
 已将版本同步为 0.0.4。三个实施者的末端提交均在集成历史中，已关闭其 HC 会话并移除额外检出。Linux CLI 已实证停机到期记为错过，同一计划改期后在线投递一次，重启回读原发生。Linux Electron 千条任务详情在 60Hz 下的十二组开合均通过。独立 Web 收件箱在单行窗口化后，浅色跨断点慢帧为 9/180，深色为 6/180。已合入壳层在断点同步隐藏导航栏的修复，等原条件复测。公开 Release、统一归档和五项关单仍待整体验收。[CLI](../../../../temp/dev/2026-12-10-seven-release/plan-real-apps-cli-test-engine-lifecycle.test.ts.log) · [桌面性能](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md) · [Web 复测前的原始结果](../../../../temp/dev/2026-12-10-seven-release/geometry-row-browser.log)
