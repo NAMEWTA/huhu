@@ -314,7 +314,7 @@ async function draftDialog(page: Page, actionId: string) {
   return dialog;
 }
 
-test("AW2 动作目录只填草稿，组合筛选保留原计划身份", async () => {
+test("AW2 模板只填草稿，组合筛选保留原计划身份", async () => {
   const { page, close } = await openApp();
   try {
     await engineReady(page);
@@ -330,7 +330,15 @@ test("AW2 动作目录只填草稿，组合筛选保留原计划身份", async (
       )
       .toBe(true);
     const filter = { actionId: domain.reminder, managementKind: "user" };
-    const dialog = await draftDialog(page, domain.reminder);
+    const dialog = page.getByRole("dialog", { name: "新建计划" });
+    async function fillTemplate() {
+      await newPlan.click();
+      await dialog.getByText("从模板填入", { exact: true }).click();
+      await dialog.getByRole("button", { name: "收件箱整理提醒" }).click();
+      await expect(dialog.getByLabel("提醒文本")).toHaveValue("整理收件箱里的待处理记录。");
+      await expect(dialog.getByLabel("Cron 表达式")).toHaveValue("0 9 * * *");
+    }
+    await fillTemplate();
     await dialog.getByLabel("提醒文本").fill("写周报");
     await dialog.getByRole("button", { name: "预览计划" }).click();
     await expect(dialog.getByRole("button", { name: "保存计划" })).toBeEnabled();
@@ -338,7 +346,7 @@ test("AW2 动作目录只填草稿，组合筛选保留原计划身份", async (
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "放弃更改" }).click();
     expect((await listPlans(page, filter)).plans).toEqual([]);
-    await draftDialog(page, domain.reminder);
+    await fillTemplate();
     await dialog.getByLabel("提醒文本").fill("写周报");
     await dialog.getByRole("button", { name: "预览计划" }).click();
     await dialog.getByRole("button", { name: "保存计划" }).click();
@@ -848,7 +856,7 @@ test("AW3：保存请求在途时退出不被取消，响应返回后桌面进�
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     const editor = await draftDialog(page, domain.prompt);
     const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
-    await editor.getByLabel("工作区", { exact: true }).fill(space!.id);
+    await editor.getByLabel("工作区", { exact: true }).selectOption(space!.id);
     await editor.getByLabel("Agent", { exact: true }).selectOption({ label: "claude" });
     await editor.getByLabel("提示词", { exact: true }).fill("请整理本周的工作记录，写成周报。");
     await editor.getByRole("button", { name: "预览计划" }).click();
