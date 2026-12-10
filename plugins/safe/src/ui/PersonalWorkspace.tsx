@@ -1,9 +1,9 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { controlMotion, copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
+import { DialogPresence, controlMotion, copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
 import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient } from "@huhu/workbench";
 import { ChevronRight, Eye, EyeOff, KeyRound, Plus } from "lucide-react";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { EntryDetail, EntryIndex, SafeSession, Tag, TagList, UpdateEntryReceipt } from "../engine/personal.js";
 import { EntryEditor, type EditTarget, type SaveReceipt } from "./EntryEditor.js";
@@ -86,9 +86,13 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   const returnTo = useRef<string | null>(null);
   const focusWithin = useRef<{ target: "entry-heading" | "account-heading" | "account-row"; from: Element | null } | null>(null);
 
+  const pendingDialogFocus = useRef(false);
+
   /** 锁库或会话结束：同一次提交里丢掉目录、选择和所有对话框，离场层与分栏里不会留下明文。 */
   function clearSensitive() {
     lifetime.current?.abort();
+    pendingDialogFocus.current = false;
+    focusWithin.current = null;
     setCatalog(null);
     setSelection(null);
     setPane("entries");
@@ -144,6 +148,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   useLayoutEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
+    pendingDialogFocus.current = false;
+    focusWithin.current = null;
     setCatalog(null);
     setQuery("");
     setTagFilter([]);
@@ -173,8 +179,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
     for (const id of item.tagIds) tagCounts.set(id, (tagCounts.get(id) ?? 0) + 1);
   }
 
-  useLayoutEffect(() => {
-    if (focusWithin.current && entry) {
+  function restoreSelectionFocus() {
+    if (!pendingDialogFocus.current && focusWithin.current && entry) {
       const { target, from } = focusWithin.current;
       focusWithin.current = null;
       const element = target === "entry-heading" ? entryHeading.current : target === "account-heading" ? accountHeading.current : selectedAccount.current;
@@ -189,7 +195,16 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
       returnTo.current = null;
       (row ?? search.current?.querySelector("input"))?.focus();
     }
-  }, [selection, entry, view]);
+  }
+
+  useLayoutEffect(restoreSelectionFocus, [selection, entry, view]);
+
+  function afterDialogClose() {
+    if (!pendingDialogFocus.current) return;
+    pendingDialogFocus.current = false;
+    if (focusWithin.current) focusWithin.current.from = document.activeElement;
+    restoreSelectionFocus();
+  }
 
   const term = query.trim().toLowerCase();
   const matches = (value: string) => value.toLowerCase().includes(term);
@@ -253,6 +268,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
     const signal = lifetime.current?.signal;
     if (!signal || signal.aborted) return;
     catalogEpoch.current++;
+    pendingDialogFocus.current = true;
     setEditor(null);
     setSaved(true);
     const sameEntry = entry?.entryId === receipt.entryId;
@@ -298,6 +314,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
               ),
             },
         );
+        pendingDialogFocus.current = true;
         select({ entryId: target.entryId }, "accounts");
         setLeaving({ kind: "account", entryId: target.entryId, row: removed, index: target.accounts.findIndex(({ accountId }) => accountId === removed.accountId) });
       }
@@ -600,52 +617,91 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
           />
         </div>
       </SecretGate.Provider>
-      {managingTags && catalog ? (
-        <TagManager tags={tags} counts={tagCounts} revision={catalog.revision} session={session} getSignal={() => lifetime.current?.signal} reload={reload} onError={handleError} onClose={() => setManagingTags(false)} />
-      ) : null}
-      {editor && <EntryEditor target={editor} tags={tags} session={session} getSessionSignal={() => lifetime.current?.signal} reload={reload} onSaved={finishSave} onClose={() => setEditor(null)} onError={handleError} />}
-      {removal ? (
-        <Dialog
-          key={removal.kind}
-          open
-          title={removal.kind === "entry" ? "删除整个条目" : "删除账号"}
-          testId="safe-remove-confirmation"
-          error={removeError}
-          busy={removing}
-          initialFocusRef={keepRemoval}
-          onClose={() => {
-            if (!removing) setRemoval(null);
-          }}
-          actions={
-            <>
-              <Button ref={keepRemoval} disabled={removing} onClick={() => setRemoval(null)}>
-                取消
-              </Button>
-              {lastAccount ? (
-                <Button onClick={() => confirmRemove({ kind: "entry", entry: removal.entry })}>删除整个条目…</Button>
-              ) : (
-                <Button variant="danger" loading={removing} onClick={() => void remove()}>
-                  {removal.kind === "entry" ? "确认删除条目" : "确认删除账号"}
-                </Button>
-              )}
-            </>
-          }
-        >
-          {removal.kind === "entry" ? (
-            <p>
-              「{removal.entry.name}」及其 {removal.entry.accounts.length} 个账号将从保险箱移除。
-            </p>
-          ) : lastAccount ? (
-            <p>
-              「{removal.account.account}」是「{removal.entry.name}」仅剩的账号。你可以继续确认删除整个条目，或取消。
-            </p>
-          ) : (
-            <p>
-              从「{removal.entry.name}」移除账号「{removal.account.account}」。
-            </p>
-          )}
-        </Dialog>
-      ) : null}
+      {catalog && (
+        <Fragment key={JSON.stringify([instanceId, generation])}>
+          <DialogPresence>
+            {(presentation) =>
+              managingTags && catalog ? (
+                <TagManager
+                  presentation={presentation}
+                  tags={tags}
+                  counts={tagCounts}
+                  revision={catalog.revision}
+                  session={session}
+                  getSignal={() => lifetime.current?.signal}
+                  reload={reload}
+                  onError={handleError}
+                  onClose={() => setManagingTags(false)}
+                />
+              ) : null
+            }
+          </DialogPresence>
+          <DialogPresence afterClose={afterDialogClose}>
+            {(presentation) =>
+              editor && (
+                <EntryEditor
+                  key={JSON.stringify([editor.kind, "entry" in editor && editor.entry.entryId, editor.kind === "account" && editor.account.accountId])}
+                  presentation={presentation}
+                  target={editor}
+                  tags={tags}
+                  session={session}
+                  getSessionSignal={() => lifetime.current?.signal}
+                  reload={reload}
+                  onSaved={finishSave}
+                  onClose={() => setEditor(null)}
+                  onError={handleError}
+                />
+              )
+            }
+          </DialogPresence>
+          <DialogPresence afterClose={afterDialogClose}>
+            {(presentation) =>
+              removal ? (
+                <Dialog
+                  key={removal.kind}
+                  {...presentation}
+                  title={removal.kind === "entry" ? "删除整个条目" : "删除账号"}
+                  testId="safe-remove-confirmation"
+                  error={removeError}
+                  busy={removing}
+                  initialFocusRef={keepRemoval}
+                  onClose={() => {
+                    if (!removing) setRemoval(null);
+                  }}
+                  actions={
+                    <>
+                      <Button ref={keepRemoval} disabled={removing} onClick={() => setRemoval(null)}>
+                        取消
+                      </Button>
+                      {lastAccount ? (
+                        <Button onClick={() => confirmRemove({ kind: "entry", entry: removal.entry })}>删除整个条目…</Button>
+                      ) : (
+                        <Button variant="danger" loading={removing} onClick={() => void remove()}>
+                          {removal.kind === "entry" ? "确认删除条目" : "确认删除账号"}
+                        </Button>
+                      )}
+                    </>
+                  }
+                >
+                  {removal.kind === "entry" ? (
+                    <p>
+                      「{removal.entry.name}」及其 {removal.entry.accounts.length} 个账号将从保险箱移除。
+                    </p>
+                  ) : lastAccount ? (
+                    <p>
+                      「{removal.account.account}」是「{removal.entry.name}」仅剩的账号。你可以继续确认删除整个条目，或取消。
+                    </p>
+                  ) : (
+                    <p>
+                      从「{removal.entry.name}」移除账号「{removal.account.account}」。
+                    </p>
+                  )}
+                </Dialog>
+              ) : null
+            }
+          </DialogPresence>
+        </Fragment>
+      )}
     </div>
   );
 }

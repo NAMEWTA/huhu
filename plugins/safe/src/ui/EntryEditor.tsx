@@ -1,4 +1,4 @@
-import { Button, ChoiceSwitch, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Button, ChoiceSwitch, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine, type EngineClient } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
@@ -70,6 +70,7 @@ const feedbackText: Record<SaveFeedback, string> = {
 };
 
 export function EntryEditor({
+  presentation,
   target,
   tags,
   session,
@@ -87,7 +88,7 @@ export function EntryEditor({
   onSaved(receipt: SaveReceipt): void;
   onClose(): void;
   onError(error: unknown): boolean;
-}) {
+} & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const [base, setBase] = useState(target);
   const [fields, setFields] = useState(() => fieldsFor(target));
@@ -136,7 +137,6 @@ export function EntryEditor({
   }
 
   function close() {
-    root.current?.closest("dialog")?.close();
     onClose();
   }
 
@@ -171,7 +171,6 @@ export function EntryEditor({
     try {
       const receipt = await write(engine, session, base, fields, signal);
       if (signal.aborted) return;
-      root.current?.closest("dialog")?.close();
       onSaved(receipt);
     } catch (error) {
       if (signal.aborted || onError(error)) return;
@@ -231,7 +230,7 @@ export function EntryEditor({
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       compact={base.kind === "create"}
       wide={base.kind !== "create"}
       {...(base.kind === "create" && { className: "safe-entry-create-dialog" })}
