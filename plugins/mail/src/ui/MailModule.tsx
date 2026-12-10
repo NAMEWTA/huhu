@@ -1293,6 +1293,7 @@ export function Mailbox({
                     return (
                       <li key={row.conversationId} className={`hu-mail-conversation-item ${controlMotion.highlight}`}>
                         <ContentButton
+                          variant="row"
                           data-testid="mail-conversation-row"
                           aria-current={row.conversationId === conversation?.conversationId ? "true" : undefined}
                           onClick={() => {
@@ -1513,7 +1514,7 @@ function ConversationTimeline({
                       <span>{address}</span>
                       <MailTime date={message.date} zone={zone} />
                     </div>
-                    <ContentButton data-mail-timeline-message={key} aria-expanded={selected} onClick={(event) => onOpen(selected ? null : message, event.currentTarget)}>
+                    <ContentButton variant="text" data-mail-timeline-message={key} aria-expanded={selected} onClick={(event) => onOpen(selected ? null : message, event.currentTarget)}>
                       <span className="hu-mail-message-subject">{subject}</span>
                     </ContentButton>
                     {message.source !== "sent" && message.readState === "unread" && <span className="hu-mail-message-unread">未读</span>}

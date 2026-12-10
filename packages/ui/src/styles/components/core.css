@@ -540,48 +540,18 @@ pre {
 .hu-knowledge-document-toolbar > .hu-segmented-alt {
   flex-shrink: 0;
 }
-.hu-knowledge-trash-banner .hu-btn {
-  font-size: 12px;
-  min-height: 30px;
-}
 .hu-knowledge-inspector-nav .hu-segmented-alt {
   width: 100%;
 }
 .hu-knowledge-inspector-nav .hu-segmented-alt button {
   flex: 1;
 }
-.hu-knowledge-comment-compose .hu-btn {
-  align-self: flex-end;
-  font-size: 12px;
-}
-.hu-knowledge-task-table-row > .hu-icon-btn {
-  width: 26px;
-  height: 26px;
-  min-height: 26px;
-}
-.hu-knowledge-task-name {
-  padding: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  text-align: left;
-  font-size: 12px;
-  line-height: 1.65;
-}
 .hu-knowledge-detail-section > .hu-btn {
   display: flex;
   margin: 9px 0;
 }
-.hu-knowledge-inbox-bottom .hu-btn {
-  font-size: 12px;
-  min-height: 31px;
-}
 .hu-knowledge-converted-result .hu-btn {
   margin-right: 12px;
-}
-.hu-knowledge-dismissed-result .hu-btn {
-  font-size: 12px;
 }
 @media (max-width: 1280px) {
   .hu-knowledge-root .hu-view-content > .hu-page-head {
@@ -596,12 +566,6 @@ pre {
 @media (max-width: 1280px) {
   .hu-knowledge-root .hu-page-head p {
     font-size: 12px;
-  }
-}
-@media (max-width: 1280px) {
-  .hu-knowledge-quick-capture {
-    margin-left: 23px;
-    margin-right: 23px;
   }
 }
 @media (max-width: 900px) {
@@ -665,11 +629,6 @@ pre {
   color: var(--faint);
   opacity: 0;
 }
-.hu-knowledge-daily-picker .hu-btn {
-  min-height: 32px;
-  font-size: 12px;
-  justify-content: center;
-}
 .hu-knowledge-root .hu-page-head h1 {
   font-size: 21px;
   letter-spacing: -0.25px;
@@ -701,54 +660,8 @@ pre {
     font-size: 12px;
   }
 }
-.hu-execution-module button,
-.hu-execution-module input,
-.hu-execution-module textarea,
-.hu-execution-module select {
-  font: inherit;
-}
-.hu-execution-status-dot.connecting {
-  background: var(--warning);
-}
-.hu-execution-connection-route > .hu-btn {
-  font-size: 12px;
-}
-.hu-execution-module .hu-badge > svg {
-  flex-shrink: 0;
-}
-@media (max-width: 1200px) {
-  .hu-execution-module .hu-page-head {
-    gap: 12px;
-  }
-}
-@media (max-width: 1200px) {
-  .hu-execution-module .hu-page-head .hu-page-actions {
-    gap: 3px;
-    flex-wrap: wrap;
-  }
-}
-@media (max-width: 1200px) {
-  .hu-execution-module .hu-page-head h1 {
-    font-size: 18px;
-  }
-}
-@media (max-width: 1200px) {
-  .hu-execution-module .hu-page-head p {
-    font-size: 12px;
-  }
-}
-.hu-execution-module .hu-page-head p {
-  font-size: 12px;
-}
 .hu-plugin-detail-top .hu-switch {
   margin-top: 8px;
-}
-.hu-safe-locked form .hu-btn {
-  width: 100%;
-  margin-top: 3px;
-}
-.hu-safe-detail-body > .hu-btn {
-  align-self: flex-start;
 }
 .hu-settings-section {
   padding: 24px;
@@ -1245,9 +1158,6 @@ select[aria-invalid="true"]:focus-visible {
 [data-radix-popper-content-wrapper] > * {
   border-radius: 12px;
   box-shadow: var(--shadow-popover);
-}
-.hu-safe-locked form .hu-field + .hu-field {
-  margin-top: 0;
 }
 .hu-settings-section .hu-form-body,
 .hu-settings-section .row {

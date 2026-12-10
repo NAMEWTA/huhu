@@ -34,3 +34,15 @@ import { ArrowUp } from "lucide-react";
 </ContentButton>;
 <CompletionButton label="等待中" state="waiting" aria-disabled data-testid="complete" />;
 <RoundSubmitButton label="提交" icon={ArrowUp} diameter={32} disabled />;
+
+// @ts-expect-error 列表选项必须有可被 aria-activedescendant 引用的 ID。
+<ContentButton variant="option" aria-selected={false}>
+  结果
+</ContentButton>;
+// @ts-expect-error 活跃选项必须公布其选择状态。
+<ContentButton variant="option" id="result">
+  结果
+</ContentButton>;
+<ContentButton variant="option" id="result" aria-selected={false} onClick={() => undefined}>
+  结果
+</ContentButton>;

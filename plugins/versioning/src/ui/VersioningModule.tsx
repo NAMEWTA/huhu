@@ -1,5 +1,24 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { Badge, Button, CollapsibleRow, Combobox, CrossfadeSwitch, Dialog, EmptyState, FileIcon, FileTree, MasterDetailPane, ReviewDiff, ReviewPatch, Segmented, buildDiffRows, useNarrowNavigation, useWorkbenchFeedback } from "@huhu/ui";
+import {
+  Badge,
+  Button,
+  CollapsibleRow,
+  Combobox,
+  controlMotion,
+  CrossfadeSwitch,
+  Dialog,
+  EmptyState,
+  FileIcon,
+  FileTree,
+  MasterDetailPane,
+  ReviewDiff,
+  ReviewPatch,
+  Segmented,
+  buildDiffRows,
+  useNarrowNavigation,
+  useWorkbenchFeedback,
+} from "@huhu/ui";
+import { ContentButton } from "@huhu/ui/controls";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { CapabilityError, host, queryKey, requestOpenPath, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
@@ -78,10 +97,10 @@ function VersioningView({ onNavigate }: ModuleProps) {
           {(["history", "git", "sync"] as const).map((k) => {
             const Icon = TAB_ICON[k];
             return (
-              <button key={k} type="button" aria-pressed={tab === k || (k === "sync" && tab === "conflicts")} data-testid={`versioning-nav-${k}`} onClick={() => selectTab(k)}>
-                <Icon size={14} aria-hidden /> {t.nav[k]}
+              <Button key={k} variant="ghost" controlSize="compact" icon={Icon} aria-pressed={tab === k || (k === "sync" && tab === "conflicts")} data-testid={`versioning-nav-${k}`} onClick={() => selectTab(k)}>
+                {t.nav[k]}
                 {k === "sync" && state !== "idle" && state !== "not-configured" ? <Badge tone={state === "conflict" || state === "auth-failed" ? "danger" : "warning"}>{t.sync.state[state] ?? state}</Badge> : null}
-              </button>
+              </Button>
             );
           })}
         </nav>
@@ -98,7 +117,7 @@ function VersioningView({ onNavigate }: ModuleProps) {
               <GitPage pathTarget={gitTarget} onTarget={(git) => select({ git })} />
             ) : (
               <div className="version-body">
-                <main className="hu-version-v9-main">
+                <main className="version-main">
                   <div className="version-sync-main">
                     {key === "sync" ? <SyncPage onResolve={() => selectTab("conflicts")} onOpenSettings={() => onNavigate?.("settings", "versioning")} /> : <ConflictView onBack={() => selectTab("sync")} />}
                   </div>
@@ -205,7 +224,7 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
         resolveReturnFocus={() => chosenRow.current}
         master={
           <aside className="version-sidebar">
-            <div className="hu-version-v9-sidebar-title">{t.nav.history}</div>
+            <div className="version-sidebar-title">{t.nav.history}</div>
             <label className="version-file-picker">
               {t.pickFile}
               <Combobox
@@ -222,7 +241,7 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
               />
             </label>
             <form
-              className="hu-version-v9-sidebar-actions"
+              className="version-sidebar-actions"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (file && name.trim()) void act("history.checkpoint", { path: file, title: name.trim() }, { success: "版本已保存" }).then((r) => r !== null && setName(""));
@@ -235,27 +254,29 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
             </form>
             <div className="version-entry-list">
               {entries.map((e) => (
-                <button
-                  key={e.id}
-                  ref={chosen?.id === e.id ? chosenRow : undefined}
-                  type="button"
-                  className={chosen?.id === e.id ? "active" : ""}
-                  aria-current={chosen?.id === e.id}
-                  data-testid="history-entry"
-                  onClick={() => {
-                    onTarget(["history", "revision", e.id, e.path].join("/"));
-                    setReturnedFrom(null);
-                    setOk(false);
-                  }}
-                >
-                  <History size={14} aria-hidden />
-                  <span>
-                    <strong>{e.title ?? new Date(e.at).toLocaleString("zh-CN")}</strong>
-                    <small>
-                      {new Date(e.at).toLocaleString("zh-CN")} · {(t.source as Record<string, string>)[e.source] ?? e.source}
-                    </small>
-                  </span>
-                </button>
+                <div key={e.id} className={`version-entry ${controlMotion.highlight}`}>
+                  <ContentButton
+                    variant="row"
+                    ref={chosen?.id === e.id ? chosenRow : undefined}
+                    aria-current={chosen?.id === e.id}
+                    data-testid="history-entry"
+                    onClick={() => {
+                      onTarget(["history", "revision", e.id, e.path].join("/"));
+                      setReturnedFrom(null);
+                      setOk(false);
+                    }}
+                  >
+                    <span className="version-entry-content">
+                      <History size={14} aria-hidden />
+                      <span className="version-entry-label">
+                        <strong>{e.title ?? new Date(e.at).toLocaleString("zh-CN")}</strong>
+                        <small>
+                          {new Date(e.at).toLocaleString("zh-CN")} · {(t.source as Record<string, string>)[e.source] ?? e.source}
+                        </small>
+                      </span>
+                    </span>
+                  </ContentButton>
+                </div>
               ))}
               {notes.isError || (file && timeline.isError) ? (
                 <div role="alert">
@@ -278,7 +299,7 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
           </aside>
         }
         detail={
-          <main className="hu-version-v9-main">
+          <main className="version-main">
             {error ? (
               <p role="alert" className="version-error">
                 {error}
@@ -289,7 +310,7 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
                 {t.restored}
               </div>
             ) : null}
-            <div className="hu-version-v9-diff-heading">
+            <div className="version-diff-heading">
               <div ref={diffHeading} data-detail-focus tabIndex={-1}>
                 <FileText size={15} aria-hidden />
                 <strong title={file ?? ""}>{file ?? "—"}</strong>
@@ -342,7 +363,7 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
               </div>
             </div>
             {chosen ? (
-              <div className="hu-version-v9-diff version-diff-surface" data-testid="history-content">
+              <div className="version-diff version-diff-surface" data-testid="history-content">
                 <div className="version-diff-labels" data-testid="version-diff-labels">
                   {base === "current" ? (
                     <>
@@ -369,7 +390,9 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
                     />
                   </div>
                 ) : diffBefore !== null && diffAfter !== null ? (
-                  <ReviewDiff before={diffBefore} after={diffAfter} path={file ?? "document.md"} writeClipboard={host()?.copyText} />
+                  <div className="version-panel-fill">
+                    <ReviewDiff before={diffBefore} after={diffAfter} path={file ?? "document.md"} writeClipboard={host()?.copyText} />
+                  </div>
                 ) : (
                   <VersioningLoading label="正在读取版本差异" />
                 )}
@@ -377,7 +400,9 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
             ) : notes.isPending ? (
               <VersioningLoading label="正在读取笔记" />
             ) : file ? null : (
-              <EmptyState icon={History} variant="page" title="暂无可查看历史的笔记" />
+              <div className="version-panel-fill">
+                <EmptyState icon={History} variant="page" title="暂无可查看历史的笔记" />
+              </div>
             )}
           </main>
         }
@@ -502,7 +527,7 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
   if (status.data.installed === false) {
     return (
       <div className="version-body" data-testid="git-missing">
-        <main className="hu-version-v9-main">
+        <main className="version-main">
           <EmptyState
             icon={GitBranch}
             title="需要安装 Git"
@@ -515,7 +540,7 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
   if (!status.data.isRepo) {
     return (
       <div className="version-body" data-testid="git-not-repo">
-        <main className="hu-version-v9-main">
+        <main className="version-main">
           <EmptyState
             icon={GitBranch}
             title={t.git.notRepo}
@@ -551,7 +576,7 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
         resolveReturnFocus={() => selectedRow.current ?? listSearch.current}
         master={
           <aside className="version-sidebar">
-            <div className="hu-version-v9-sidebar-title">
+            <div className="version-sidebar-title">
               <GitBranch size={14} aria-hidden /> {status.data.branch ?? "-"}
             </div>
             <div className="version-git-filters">
@@ -562,12 +587,12 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
                   ["commits", "提交历史"],
                 ] as const
               ).map(([k, label]) => (
-                <button key={k} type="button" aria-label={label} aria-describedby={`${countId}-${k}`} aria-pressed={area === k} onClick={() => selectTarget("git/" + k)}>
+                <Button key={k} variant="ghost" controlSize="micro" aria-label={label} aria-describedby={`${countId}-${k}`} aria-pressed={area === k} onClick={() => selectTarget("git/" + k)}>
                   {label}
                   <span id={`${countId}-${k}`} className="version-tab-count">
                     {k === "worktree" ? changes.length : k === "staged" ? staged.length : (log.data?.length ?? 0)}
                   </span>
-                </button>
+                </Button>
               ))}
             </div>
             <div className="version-search">
@@ -600,23 +625,19 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
             <div className="version-entry-list">
               {area === "commits" ? (
                 commits.map((c) => (
-                  <button
-                    key={c.id}
-                    ref={commit?.id === c.id ? selectedRow : undefined}
-                    type="button"
-                    className={commit?.id === c.id ? "active" : ""}
-                    aria-current={commit?.id === c.id}
-                    data-testid="git-commit"
-                    onClick={() => selectTarget("git/commits/" + c.id)}
-                  >
-                    <GitBranch size={14} aria-hidden />
-                    <span>
-                      <strong>{c.subject}</strong>
-                      <small>
-                        {new Date(c.at).toLocaleString("zh-CN")} · <code>{c.short}</code> · {c.author}
-                      </small>
-                    </span>
-                  </button>
+                  <div key={c.id} className={`version-entry ${controlMotion.highlight}`}>
+                    <ContentButton variant="row" ref={commit?.id === c.id ? selectedRow : undefined} aria-current={commit?.id === c.id} data-testid="git-commit" onClick={() => selectTarget("git/commits/" + c.id)}>
+                      <span className="version-entry-content">
+                        <GitBranch size={14} aria-hidden />
+                        <span className="version-entry-label">
+                          <strong>{c.subject}</strong>
+                          <small>
+                            {new Date(c.at).toLocaleString("zh-CN")} · <code>{c.short}</code> · {c.author}
+                          </small>
+                        </span>
+                      </span>
+                    </ContentButton>
+                  </div>
                 ))
               ) : fileLayout === "tree" && shown.length ? (
                 <>
@@ -648,20 +669,15 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
                           data-testid={exiting ? undefined : area === "staged" ? "git-staged" : "git-change"}
                           onCollapsed={() => setTransition((current) => current && { ...current, rows: current.rows.filter((row) => row.file.path !== file.path) })}
                         >
-                          <button
-                            ref={target?.path === file.path ? selectedRow : undefined}
-                            type="button"
-                            className="hu-file-path-row"
-                            aria-pressed={target?.path === file.path}
-                            title={title}
-                            onClick={() => selectTarget(["git", area, file.path].join("/"))}
-                          >
-                            <FileIcon name={file.path} />
-                            <span className="hu-file-path-name">{title}</span>
-                            <span className="hu-file-path-status" aria-label={fileStatusLabels[code] ?? code}>
-                              {code}
+                          <ContentButton variant="row" ref={target?.path === file.path ? selectedRow : undefined} aria-pressed={target?.path === file.path} title={title} onClick={() => selectTarget(["git", area, file.path].join("/"))}>
+                            <span className={`version-path-content ${controlMotion.highlight}`}>
+                              <FileIcon name={file.path} />
+                              <span className="hu-file-path-name">{title}</span>
+                              <span className="hu-file-path-status" aria-label={fileStatusLabels[code] ?? code}>
+                                {code}
+                              </span>
                             </span>
-                          </button>
+                          </ContentButton>
                           {rowAction(file)}
                         </CollapsibleRow>
                       );
@@ -692,7 +708,7 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
             {area === "staged" ? (
               <div className="hu-version-v9-manual">
                 <form
-                  className="hu-version-v9-sidebar-actions"
+                  className="version-sidebar-actions"
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (msg.trim() && staged.length) void act("git.commit", { message: msg.trim() }, { success: "已创建提交", refresh: refreshGit }).then((r) => r !== null && setMsg(""));
@@ -708,21 +724,23 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
           </aside>
         }
         detail={
-          <main className="hu-version-v9-main">
-            <div className="hu-version-v9-diff-heading">
+          <main className="version-main">
+            <div className="version-diff-heading">
               <div data-detail-focus tabIndex={-1}>
                 <FileText size={15} aria-hidden />
                 <strong>{commit?.subject ?? target?.path ?? "—"}</strong>
               </div>
               {target && fileLayout === "tree" && narrow ? rowAction(target) : null}
             </div>
-            <div className="hu-version-v9-diff version-diff-surface">
+            <div className="version-diff version-diff-surface">
               {diff.isError ? (
                 <div role="alert">
                   <EmptyState icon={GitBranch} title="无法读取 Git 差异" action={<Button onClick={() => void diff.refetch()}>重试读取</Button>} />
                 </div>
               ) : diff.data?.diff ? (
-                <ReviewPatch patch={diff.data.diff} label={diffLabel} />
+                <div className="version-panel-fill">
+                  <ReviewPatch patch={diff.data.diff} label={diffLabel} />
+                </div>
               ) : diff.isPending && (target || commit) ? (
                 <VersioningLoading label="正在读取 Git 差异" />
               ) : (
