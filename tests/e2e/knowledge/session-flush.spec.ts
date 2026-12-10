@@ -995,7 +995,7 @@ test("C06 切笔记排空待结算文本，无编辑重开保留字节和 mtime"
   }
 });
 
-test("C06 切换资料库 前从尚未报告 dirty 的编辑器收集修改", async () => {
+test("C06 切换资料库前从尚未报告修改的编辑器收集输入", async () => {
   const { app, page, vault, close } = await openApp();
   const otherVault = mkdtempSync(path.join(tmpdir(), "huhu-c06-other-"));
   try {
@@ -1039,7 +1039,7 @@ test("C06 切换资料库 前从尚未报告 dirty 的编辑器收集修改", as
   }
 });
 
-test("C06 两篇笔记切换资料库 时，回执待定且已撤销的笔记也保留草稿", async () => {
+test("C06 两篇笔记切换资料库时，回执待定且已撤销的笔记也保留草稿", async () => {
   const ordinaryNote = "另一篇脏稿.md";
   const ordinaryOriginal = "另一篇正文\n";
   const ordinaryEdited = `另一篇正文${last}\n`;
