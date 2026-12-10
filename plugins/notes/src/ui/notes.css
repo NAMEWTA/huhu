@@ -1205,6 +1205,10 @@
   .notes-doc-container {
     container: notes-doc / inline-size;
   }
+  /* 菜单在按钮上、下至少有一侧放得下；缩放后较长的命令列表在菜单内滚动。 */
+  [data-notes-toolbar-menu] {
+    max-block-size: calc((var(--hu-popup-max-height) - var(--control-h)) / 2 - 4px);
+  }
   .notes-document-toolbar > .row.hu-flex-fill {
     min-width: 0;
     flex: 1 1 0%;
