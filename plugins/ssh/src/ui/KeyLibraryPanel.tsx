@@ -1,11 +1,11 @@
-import { useTextCopy, SwipeActionRow, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, useTextCopy, SwipeActionRow, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { KeyRound } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useRemovedRows } from "./useRemovedRows.js";
 import type { AddSshKey, SshKeySummary } from "../shared/key-library.js";
 
-function AddKeyDialog({ action, onClose, save }: { action: AddSshKey["action"]; onClose(): void; save(input: AddSshKey): Promise<void> }) {
+function AddKeyDialog({ presentation, action, onClose, save }: { action: AddSshKey["action"]; onClose(): void; save(input: AddSshKey): Promise<void> } & { presentation?: DialogPresentation }) {
   const formId = useId();
   const [privateKey, setPrivateKey] = useState("");
   const [error, setError] = useState("");
@@ -52,7 +52,7 @@ function AddKeyDialog({ action, onClose, save }: { action: AddSshKey["action"]; 
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title={action === "generate" ? "生成 Ed25519 密钥" : "导入 SSH 私钥"}
       onClose={() => {
         if (!busy && !reading) onClose();
@@ -176,41 +176,50 @@ export function KeyLibraryPanel() {
           </li>
         ))}
       </ul>
-      {add && (
-        <AddKeyDialog
-          action={add}
-          onClose={() => setAdd(undefined)}
-          save={async (input) => {
-            await engine.call("ssh.keys.add", input, { write: true });
-            setAdd(undefined);
-            await keys.refetch();
-          }}
-        />
-      )}
-      {remove && (
-        <Dialog
-          open
-          title={`删除「${remove.name}」`}
-          initialFocusRef={cancelRemove}
-          busy={busy}
-          onClose={() => {
-            if (!busy) setRemove(undefined);
-          }}
-          actions={
-            <>
-              <Button ref={cancelRemove} disabled={busy} onClick={() => setRemove(undefined)}>
-                取消
-              </Button>
-              <Button variant="danger" loading={busy} onClick={() => void removeKey(remove)}>
-                删除密钥
-              </Button>
-            </>
-          }
-        >
-          <p>此操作会删除本机保存的私钥。</p>
-          {error && <p role="alert">{error}</p>}
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          add && (
+            <AddKeyDialog
+              presentation={presentation}
+              action={add}
+              onClose={() => setAdd(undefined)}
+              save={async (input) => {
+                await engine.call("ssh.keys.add", input, { write: true });
+                setAdd(undefined);
+                await keys.refetch();
+              }}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          remove && (
+            <Dialog
+              {...presentation}
+              title={`删除「${remove.name}」`}
+              initialFocusRef={cancelRemove}
+              busy={busy}
+              onClose={() => {
+                if (!busy) setRemove(undefined);
+              }}
+              actions={
+                <>
+                  <Button ref={cancelRemove} disabled={busy} onClick={() => setRemove(undefined)}>
+                    取消
+                  </Button>
+                  <Button variant="danger" loading={busy} onClick={() => void removeKey(remove)}>
+                    删除密钥
+                  </Button>
+                </>
+              }
+            >
+              <p>此操作会删除本机保存的私钥。</p>
+              {error && <p role="alert">{error}</p>}
+            </Dialog>
+          )
+        }
+      </DialogPresence>
       {clipboard.dialog}
     </section>
   );

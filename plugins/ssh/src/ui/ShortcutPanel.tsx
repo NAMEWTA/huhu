@@ -1,4 +1,4 @@
-import { Button, Dialog, SortableControls, SortableList, SwipeActionRow, type SortableItemControls } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, SortableControls, SortableList, SwipeActionRow, type SortableItemControls } from "@huhu/ui";
 import { CapabilityError, createRequestId, queryKey, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { MAX_SHORTCUT_LABEL, MAX_SHORTCUT_TEXT, MAX_SHORTCUTS, SHORTCUTS_CHANGED, Shortcut, type ShortcutLibrary, shortcutNames } from "../shared/shortcuts.js";
@@ -271,39 +271,43 @@ export function ShortcutPanel() {
           </ShortcutList>
         </>
       )}
-      {deleting && (
-        <Dialog
-          open
-          busy={busy}
-          title={`删除快捷文本「${deleting.entry.name}」？`}
-          error={error}
-          initialFocusRef={cancelDelete}
-          onClose={() => setDeleting(undefined)}
-          actions={
-            <>
-              <Button ref={cancelDelete} disabled={busy} onClick={() => setDeleting(undefined)}>
-                取消
-              </Button>
-              <Button
-                variant="danger"
-                loading={busy}
-                onClick={() =>
-                  void save(
-                    deleting.base,
-                    deleting.base.shortcuts.filter(({ id }) => id !== deleting.entry.id),
-                    edit?.entry.id === deleting.entry.id,
-                    deleting.entry,
-                  )
-                }
-              >
-                确认删除快捷文本
-              </Button>
-            </>
-          }
-        >
-          <p>此快捷文本将从库中移除。</p>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          deleting && (
+            <Dialog
+              {...presentation}
+              busy={busy}
+              title={`删除快捷文本「${deleting.entry.name}」？`}
+              error={error}
+              initialFocusRef={cancelDelete}
+              onClose={() => setDeleting(undefined)}
+              actions={
+                <>
+                  <Button ref={cancelDelete} disabled={busy} onClick={() => setDeleting(undefined)}>
+                    取消
+                  </Button>
+                  <Button
+                    variant="danger"
+                    loading={busy}
+                    onClick={() =>
+                      void save(
+                        deleting.base,
+                        deleting.base.shortcuts.filter(({ id }) => id !== deleting.entry.id),
+                        edit?.entry.id === deleting.entry.id,
+                        deleting.entry,
+                      )
+                    }
+                  >
+                    确认删除快捷文本
+                  </Button>
+                </>
+              }
+            >
+              <p>此快捷文本将从库中移除。</p>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
       <p role="status">{notice}</p>
       {error && !deleting && <p role="alert">{error}</p>}
     </section>

@@ -1,4 +1,4 @@
-import { Select, Button, Dialog } from "@huhu/ui";
+import { DialogPresence, Select, Button, Dialog } from "@huhu/ui";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { ProxyProfile, ProxyRouting } from "../shared/outbound-proxy.js";
@@ -178,94 +178,102 @@ export function OutboundProxyPanel() {
           {error}
         </p>
       ) : null}
-      {editor !== undefined ? (
-        <Dialog
-          open
-          title={editor ? "编辑出站代理" : "新增出站代理"}
-          error={error ?? null}
-          onClose={() => {
-            if (!busy.current) setEditor(undefined);
-          }}
-          actions={
-            <>
-              <Button type="button" disabled={saving} onClick={() => setEditor(undefined)}>
-                取消
-              </Button>
-              <Button type="submit" form={form} variant="primary" loading={saving}>
-                保存代理
-              </Button>
-            </>
-          }
-        >
-          <form id={form} method="post" className="hu-stack" onSubmit={saveProfile}>
-            <label className="hu-field">
-              名称
-              <input autoFocus name="name" defaultValue={editor?.name} maxLength={120} required />
-            </label>
-            <label className="hu-field">
-              协议
-              <Select name="protocol" defaultValue={editor?.protocol ?? "socks5"}>
-                <option value="socks5">SOCKS5</option>
-                <option value="http-connect">HTTP CONNECT</option>
-              </Select>
-            </label>
-            <label className="hu-field">
-              代理地址
-              <input name="host" defaultValue={editor?.host} maxLength={253} required autoCapitalize="none" spellCheck={false} />
-            </label>
-            <label className="hu-field">
-              代理端口
-              <input name="port" type="number" min={1} max={65535} defaultValue={editor?.port} required />
-            </label>
-            <fieldset className="hu-stack">
-              <legend>代理认证</legend>
-              <label className="hu-field">
-                凭据处理
-                <Select name="auth" value={auth} onChange={(event) => setAuth(event.currentTarget.value)}>
-                  <option value="none">无需认证</option>
-                  {editor?.authenticated ? <option value="keep">保留本机凭据</option> : null}
-                  <option value="replace">填写代理账号和口令</option>
-                </Select>
-              </label>
-              {auth === "replace" ? (
+      <DialogPresence>
+        {(presentation) =>
+          editor !== undefined ? (
+            <Dialog
+              {...presentation}
+              title={editor ? "编辑出站代理" : "新增出站代理"}
+              error={error ?? null}
+              onClose={() => {
+                if (!busy.current) setEditor(undefined);
+              }}
+              actions={
                 <>
-                  <label className="hu-field">
-                    代理账号
-                    <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={255} required />
-                  </label>
-                  <label className="hu-field">
-                    代理口令
-                    <input name="password" type="password" autoComplete="new-password" maxLength={1024} required />
-                  </label>
+                  <Button type="button" disabled={saving} onClick={() => setEditor(undefined)}>
+                    取消
+                  </Button>
+                  <Button type="submit" form={form} variant="primary" loading={saving}>
+                    保存代理
+                  </Button>
                 </>
-              ) : null}
-              {auth !== "none" ? <p>凭据由本机加密保存。连接代理时，所选协议的代理认证在第一段链路上以未加密方式发送。</p> : null}
-            </fieldset>
-          </form>
-        </Dialog>
-      ) : null}
-      {removing ? (
-        <Dialog
-          open
-          title={`删除 ${removing.name}`}
-          error={error ?? null}
-          onClose={() => {
-            if (!busy.current) setRemoving(undefined);
-          }}
-          actions={
-            <>
-              <Button type="button" autoFocus disabled={saving} onClick={() => setRemoving(undefined)}>
-                取消
-              </Button>
-              <Button type="button" variant="danger" loading={saving} onClick={() => void save("ssh.outboundProxies.remove", { id: removing.id, revision: removing.revision }, "已删除出站代理。", () => setRemoving(undefined))}>
-                删除代理
-              </Button>
-            </>
-          }
-        >
-          <p>请先解除默认设置与主机关联。</p>
-        </Dialog>
-      ) : null}
+              }
+            >
+              <form id={form} method="post" className="hu-stack" onSubmit={saveProfile}>
+                <label className="hu-field">
+                  名称
+                  <input autoFocus name="name" defaultValue={editor?.name} maxLength={120} required />
+                </label>
+                <label className="hu-field">
+                  协议
+                  <Select name="protocol" defaultValue={editor?.protocol ?? "socks5"}>
+                    <option value="socks5">SOCKS5</option>
+                    <option value="http-connect">HTTP CONNECT</option>
+                  </Select>
+                </label>
+                <label className="hu-field">
+                  代理地址
+                  <input name="host" defaultValue={editor?.host} maxLength={253} required autoCapitalize="none" spellCheck={false} />
+                </label>
+                <label className="hu-field">
+                  代理端口
+                  <input name="port" type="number" min={1} max={65535} defaultValue={editor?.port} required />
+                </label>
+                <fieldset className="hu-stack">
+                  <legend>代理认证</legend>
+                  <label className="hu-field">
+                    凭据处理
+                    <Select name="auth" value={auth} onChange={(event) => setAuth(event.currentTarget.value)}>
+                      <option value="none">无需认证</option>
+                      {editor?.authenticated ? <option value="keep">保留本机凭据</option> : null}
+                      <option value="replace">填写代理账号和口令</option>
+                    </Select>
+                  </label>
+                  {auth === "replace" ? (
+                    <>
+                      <label className="hu-field">
+                        代理账号
+                        <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={255} required />
+                      </label>
+                      <label className="hu-field">
+                        代理口令
+                        <input name="password" type="password" autoComplete="new-password" maxLength={1024} required />
+                      </label>
+                    </>
+                  ) : null}
+                  {auth !== "none" ? <p>凭据由本机加密保存。连接代理时，所选协议的代理认证在第一段链路上以未加密方式发送。</p> : null}
+                </fieldset>
+              </form>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          removing ? (
+            <Dialog
+              {...presentation}
+              title={`删除 ${removing.name}`}
+              error={error ?? null}
+              onClose={() => {
+                if (!busy.current) setRemoving(undefined);
+              }}
+              actions={
+                <>
+                  <Button type="button" autoFocus disabled={saving} onClick={() => setRemoving(undefined)}>
+                    取消
+                  </Button>
+                  <Button type="button" variant="danger" loading={saving} onClick={() => void save("ssh.outboundProxies.remove", { id: removing.id, revision: removing.revision }, "已删除出站代理。", () => setRemoving(undefined))}>
+                    删除代理
+                  </Button>
+                </>
+              }
+            >
+              <p>请先解除默认设置与主机关联。</p>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
     </section>
   );
 }

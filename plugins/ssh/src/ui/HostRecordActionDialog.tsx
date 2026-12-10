@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 import type { z } from "zod";
@@ -7,6 +7,7 @@ import { type Host } from "./host-record.js";
 import { t } from "./i18n.js";
 
 export function HostRecordActionDialog({
+  presentation,
   action,
   host,
   hosts,
@@ -22,7 +23,7 @@ export function HostRecordActionDialog({
   onApplied(hostId: string | null): Promise<void>;
   onEdit(host: Host): void;
   onRefresh(): Promise<void>;
-}) {
+} & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const formId = useId();
   const working = useRef(false);
@@ -63,7 +64,7 @@ export function HostRecordActionDialog({
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title={copying ? "复制主机" : blocked ? "此主机仍被引用" : "删除主机"}
       {...(!copying && { initialFocusRef: cancelRemove })}
       busy={busy}

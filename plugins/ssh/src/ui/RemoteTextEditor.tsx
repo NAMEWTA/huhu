@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { SshExternalEditorHost } from "../shared/external-editor.js";
@@ -10,6 +10,7 @@ const externalEditor = () => (globalThis as { huhuHost?: { sshExternalEditor?: S
 export type TextDraft = { base: FileDocument; text: string };
 
 export function RemoteTextEditor({
+  presentation,
   session,
   initial,
   onClose,
@@ -27,7 +28,7 @@ export function RemoteTextEditor({
   restored?: TextDraft | undefined;
   sudoSignal?: AbortSignal;
   sudoSessionId?: string | undefined;
-}) {
+} & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const field = useRef<HTMLTextAreaElement>(null);
   const external = sudoSignal ? undefined : externalEditor();
@@ -191,7 +192,7 @@ export function RemoteTextEditor({
   return (
     <>
       <Dialog
-        open
+        {...(presentation ?? { open: true })}
         wide
         title={sudoSignal ? "以 sudo 编辑远端文本" : "编辑远端文本"}
         error={error}
@@ -373,25 +374,29 @@ export function RemoteTextEditor({
           )}
         </form>
       </Dialog>
-      {copyName !== undefined && (
-        <Dialog
-          open
-          title="另存远端副本"
-          error={error}
-          onClose={() => {
-            if (!busy) setCopyName(undefined);
-          }}
-        >
-          <form className="ssh-workspace-editor" onSubmit={(event) => void saveCopy(event)}>
-            <label className="hu-field">
-              副本名称 <input required maxLength={255} value={copyName} onChange={(event) => setCopyName(event.currentTarget.value)} />
-            </label>
-            <Button type="submit" variant="primary" loading={busy}>
-              保存副本
-            </Button>
-          </form>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          copyName !== undefined && (
+            <Dialog
+              {...presentation}
+              title="另存远端副本"
+              error={error}
+              onClose={() => {
+                if (!busy) setCopyName(undefined);
+              }}
+            >
+              <form className="ssh-workspace-editor" onSubmit={(event) => void saveCopy(event)}>
+                <label className="hu-field">
+                  副本名称 <input required maxLength={255} value={copyName} onChange={(event) => setCopyName(event.currentTarget.value)} />
+                </label>
+                <Button type="submit" variant="primary" loading={busy}>
+                  保存副本
+                </Button>
+              </form>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </>
   );
 }

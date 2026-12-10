@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";
 import { FileAttributes, type FileProperties, type FileSession } from "../shared/files.js";
@@ -93,6 +93,7 @@ function FilePropertiesForm({ value, submit, busy }: { value: FileProperties; bu
 }
 
 export function FilePropertiesDialog({
+  presentation,
   session,
   path,
   onClose,
@@ -106,7 +107,7 @@ export function FilePropertiesDialog({
   sudoSessionId?: string | undefined;
   onClose: () => void;
   onSaved: () => void;
-}) {
+} & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const { fileSessionId } = session;
   const capability = sudoSignal ? "ssh.fileSessions.sudo" : "ssh.fileSessions";
@@ -148,7 +149,7 @@ export function FilePropertiesDialog({
   }
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title={sudoSignal ? "sudo 文件属性" : "远端文件属性"}
       description={path}
       error={error ?? null}

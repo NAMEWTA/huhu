@@ -1,4 +1,4 @@
-import { Badge, Button, Field, FormDialog, IconButton, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Button, Field, FormDialog, IconButton, Select } from "@huhu/ui";
 import { CapabilityError, host as desktopHost, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
@@ -43,6 +43,7 @@ export type HostCreateDraft = {
 };
 
 export function HostEditorDialog({
+  presentation,
   editing: original,
   hosts,
   directory,
@@ -62,7 +63,7 @@ export function HostEditorDialog({
   onClose(): void;
   onSaved(hostId: string, connect: boolean, warning?: string): Promise<void>;
   onTemporary(input: ConfigureHost, password: string | undefined): Promise<void>;
-}) {
+} & { presentation?: DialogPresentation }) {
   const [editing, setEditing] = useState(original);
   const [groupId, setGroupId] = useState(createDraft?.groupId ?? directory?.hosts.find(({ hostId }) => hostId === editing?.id)?.groupId ?? "");
   const [versionConflict, setVersionConflict] = useState(false);
@@ -710,7 +711,7 @@ export function HostEditorDialog({
   return (
     <>
       <FormDialog
-        open
+        {...(presentation ?? { open: true })}
         title={editing ? "编辑主机" : "新建主机"}
         dismissOnBackdrop={!editing}
         className="ssh-host-editor"
@@ -758,33 +759,43 @@ export function HostEditorDialog({
           </>
         )}
       />
-      {confirmation && (
-        <RouteImpactDialog
-          impact={confirmation.impact}
-          title="确认修改共用跳板"
-          onClose={() => setConfirmation(undefined)}
-          onConfirm={() => {
-            setConfirmation(undefined);
-            void commit(confirmation.input, confirmation.connect, confirmation);
-          }}
-        />
-      )}
-      {editingHop && (
-        <HostEditorDialog
-          editing={editingHop.host}
-          hosts={hosts}
-          directory={directory}
-          routeMode={editingHop.mode}
-          onClose={() => setEditingHop(undefined)}
-          onSaved={async (hostId, connect) => {
-            setEditingHop(undefined);
-            fieldChanged();
-            if (connect) await onSaved(hostId, true);
-            else await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.hosts.list"] });
-          }}
-          onTemporary={onTemporary}
-        />
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          confirmation && (
+            <RouteImpactDialog
+              presentation={presentation}
+              impact={confirmation.impact}
+              title="确认修改共用跳板"
+              onClose={() => setConfirmation(undefined)}
+              onConfirm={() => {
+                setConfirmation(undefined);
+                void commit(confirmation.input, confirmation.connect, confirmation);
+              }}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          editingHop && (
+            <HostEditorDialog
+              presentation={presentation}
+              editing={editingHop.host}
+              hosts={hosts}
+              directory={directory}
+              routeMode={editingHop.mode}
+              onClose={() => setEditingHop(undefined)}
+              onSaved={async (hostId, connect) => {
+                setEditingHop(undefined);
+                fieldChanged();
+                if (connect) await onSaved(hostId, true);
+                else await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.hosts.list"] });
+              }}
+              onTemporary={onTemporary}
+            />
+          )
+        }
+      </DialogPresence>
     </>
   );
 }

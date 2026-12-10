@@ -1,10 +1,10 @@
-import { Button, Dialog, PageHead } from "@huhu/ui";
+import { type DialogPresentation, DialogPresence, Button, Dialog, PageHead } from "@huhu/ui";
 import { terminalToken, useEngine } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { MonitorTool, MonitorToolResult } from "../shared/monitoring.js";
 import { SshTerminal } from "./SshTerminal.js";
 
-export function MonitorTools({ hostId, shellId, name, onClose }: { hostId: string; shellId: string; name: string; onClose?(): void }) {
+export function MonitorTools({ presentation, hostId, shellId, name, onClose }: { hostId: string; shellId: string; name: string; presentation?: DialogPresentation; onClose?(): void }) {
   const engine = useEngine();
   const [tool, select] = useState<MonitorTool>("processes");
   const [refresh, setRefresh] = useState(0);
@@ -141,56 +141,68 @@ export function MonitorTools({ hostId, shellId, name, onClose }: { hostId: strin
           ))}
         </ul>
       ) : null}
-      {terminate && (
-        <Dialog
-          open
-          title="确认终止进程"
-          description={name}
-          error={error}
-          onClose={() => {
-            if (!working) setTerminate(undefined);
-          }}
-          actions={
-            <>
-              <Button autoFocus disabled={working} onClick={() => setTerminate(undefined)}>
-                取消
-              </Button>
-              <Button variant="danger" loading={working} onClick={() => void perform("terminate", terminate)}>
-                确认终止
-              </Button>
-            </>
-          }
-        >
-          <p>
-            向「{terminate.name}」（PID {terminate.id}）发送终止信号。
-          </p>
-        </Dialog>
-      )}
-      {logs && (
-        <Dialog open title="容器日志" description={logs.name} onClose={() => setLogs(undefined)}>
-          <pre>{[logs.stdout, logs.stderr].filter(Boolean).join("\n") || "没有日志"}</pre>
-        </Dialog>
-      )}
-      {container && (
-        <Dialog
-          open
-          title="容器终端"
-          description={container.name}
-          onClose={() => {
-            closeContainer();
-            setContainer(undefined);
-          }}
-        >
-          <div className="ssh-console-panel" style={{ height: "48vh" }}>
-            <SshTerminal key={container.id} baseUrl={engine.endpoint.baseUrl} token={terminalToken(engine.endpoint)} sessionId={container.id} ariaLabel="Docker 容器终端" />
-          </div>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          terminate && (
+            <Dialog
+              {...presentation}
+              title="确认终止进程"
+              description={name}
+              error={error}
+              onClose={() => {
+                if (!working) setTerminate(undefined);
+              }}
+              actions={
+                <>
+                  <Button autoFocus disabled={working} onClick={() => setTerminate(undefined)}>
+                    取消
+                  </Button>
+                  <Button variant="danger" loading={working} onClick={() => void perform("terminate", terminate)}>
+                    确认终止
+                  </Button>
+                </>
+              }
+            >
+              <p>
+                向「{terminate.name}」（PID {terminate.id}）发送终止信号。
+              </p>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          logs && (
+            <Dialog {...presentation} title="容器日志" description={logs.name} onClose={() => setLogs(undefined)}>
+              <pre>{[logs.stdout, logs.stderr].filter(Boolean).join("\n") || "没有日志"}</pre>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          container && (
+            <Dialog
+              {...presentation}
+              title="容器终端"
+              description={container.name}
+              onClose={() => {
+                closeContainer();
+                setContainer(undefined);
+              }}
+            >
+              <div className="ssh-console-panel" style={{ height: "48vh" }}>
+                <SshTerminal key={container.id} baseUrl={engine.endpoint.baseUrl} token={terminalToken(engine.endpoint)} sessionId={container.id} ariaLabel="Docker 容器终端" />
+              </div>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </div>
   );
   if (onClose)
     return (
-      <Dialog open title="服务器工具" description={name} error={error} onClose={onClose} actions={refreshButton}>
+      <Dialog {...(presentation ?? { open: true })} title="服务器工具" description={name} error={error} onClose={onClose} actions={refreshButton}>
         {body}
       </Dialog>
     );

@@ -1,4 +1,4 @@
-import { Button, Dialog, IconButton, Select, type PrepareTerminalHandoff, type TabMenuAction, type TerminalInput } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, IconButton, Select, type PrepareTerminalHandoff, type TabMenuAction, type TerminalInput } from "@huhu/ui";
 import { Maximize, Minimize, Settings2 } from "lucide-react";
 import { terminalToken, queryKey, randomUuidV4, useEngine, useQueryClient } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
@@ -379,8 +379,14 @@ export function WorkspaceRunView({
                         </div>
                       )}
                       {pane.authPrompt && <Button onClick={() => setAuthentication(pane.authPrompt?.promptId)}>继续交互认证</Button>}
-                      {shown && pane.authPrompt && authentication === pane.authPrompt.promptId && (
-                        <AuthenticationDialog key={authentication} prompt={pane.authPrompt} onClose={() => setAuthentication(undefined)} onAnswered={() => setAuthentication(undefined)} />
+                      {shown && pane.authPrompt && (
+                        <DialogPresence key={pane.authPrompt.promptId}>
+                          {(presentation) =>
+                            pane.authPrompt && authentication === pane.authPrompt.promptId && (
+                              <AuthenticationDialog presentation={presentation} key={authentication} prompt={pane.authPrompt} onClose={() => setAuthentication(undefined)} onAnswered={() => setAuthentication(undefined)} />
+                            )
+                          }
+                        </DialogPresence>
                       )}
                       {pane.phase === "ready" && (
                         <WorkspacePaneTools
@@ -442,134 +448,150 @@ export function WorkspaceRunView({
           {paneFilePosition === "right" && attachedFiles && <FileColumnResize label="文件面板" width={fileWidthPreview ?? fileWidth} preview={setFileWidthPreview} save={setFileWidth} panelSide="right" />}
           {paneFilePosition !== "left" && attachedFiles}
         </div>
-        {preferencesOpen && shown && (
-          <Dialog open wide title="本机布局偏好" onClose={() => setPreferencesOpen(false)}>
-            <div className="ssh-run-preferences">
-              <div className="ssh-run-preference-row">
+        <DialogPresence>
+          {(presentation) =>
+            preferencesOpen &&
+            shown && (
+              <Dialog {...presentation} wide title="本机布局偏好" onClose={() => setPreferencesOpen(false)}>
+                <div className="ssh-run-preferences">
+                  <div className="ssh-run-preference-row">
+                    <label className="hu-field">
+                      分栏工具栏位置
+                      <Select value={paneTools} onChange={(event) => setDeviceLayout({ paneTools: event.currentTarget.value as DevicePreferences["paneTools"] })}>
+                        <option value="top">上方</option>
+                        <option value="bottom">下方</option>
+                        <option value="hidden">隐藏</option>
+                      </Select>
+                    </label>
+                    <label className="hu-field">
+                      工具栏顺序
+                      <Select value={paneToolOrder} onChange={(event) => setDeviceLayout({ paneToolOrder: event.currentTarget.value as DevicePreferences["paneToolOrder"] })}>
+                        <option value="files-first">文件、监控</option>
+                        <option value="monitor-first">监控、文件</option>
+                      </Select>
+                    </label>
+                    <label className="hu-field">
+                      工具栏尺寸
+                      <Select value={paneToolSize} onChange={(event) => setDeviceLayout({ paneToolSize: event.currentTarget.value as DevicePreferences["paneToolSize"] })}>
+                        <option value="small">小</option>
+                        <option value="medium">中</option>
+                        <option value="large">大</option>
+                      </Select>
+                    </label>
+                  </div>
+                  <div className="ssh-run-preference-row">
+                    <label className="hu-field">
+                      工作区标签方向
+                      <Select value={tabs} onChange={(event) => setDeviceLayout({ tabs: event.currentTarget.value === "left" ? "left" : "top" })}>
+                        <option value="top">上方</option>
+                        <option value="left">左侧</option>
+                      </Select>
+                    </label>
+                    <label className="row">
+                      <input type="checkbox" checked={groupVerticalTabs} disabled={tabs !== "left"} onChange={(event) => setDeviceLayout({ groupVerticalTabs: event.currentTarget.checked })} />
+                      纵向标签按同目标分组
+                    </label>
+                  </div>
+                  <div>
+                    <Button
+                      onClick={() =>
+                        setDeviceLayout(
+                          { paneTools: deviceDefaults.paneTools, paneToolOrder: deviceDefaults.paneToolOrder, paneToolSize: deviceDefaults.paneToolSize, paneToolsMovable: deviceDefaults.paneToolsMovable },
+                          "已恢复工具栏默认布局。",
+                        )
+                      }
+                    >
+                      恢复工具栏默认布局
+                    </Button>
+                  </div>
+                  <div role="status">{deviceNotice}</div>
+                </div>
+              </Dialog>
+            )
+          }
+        </DialogPresence>
+        <DialogPresence>
+          {(presentation) =>
+            splitting &&
+            shown &&
+            activePane && (
+              <Dialog
+                {...presentation}
+                title="分割活动分栏"
+                onClose={() => setSplitting(false)}
+                actions={
+                  <>
+                    <Button onClick={() => setSplitting(false)}>取消</Button>
+                    <Button
+                      disabled={!canSplit}
+                      onClick={() => {
+                        setSplitting(false);
+                        split("row");
+                      }}
+                    >
+                      左右分割活动分栏
+                    </Button>
+                    <Button
+                      variant="primary"
+                      disabled={!canSplit}
+                      onClick={() => {
+                        setSplitting(false);
+                        split("column");
+                      }}
+                    >
+                      上下分割活动分栏
+                    </Button>
+                  </>
+                }
+              >
                 <label className="hu-field">
-                  分栏工具栏位置
-                  <Select value={paneTools} onChange={(event) => setDeviceLayout({ paneTools: event.currentTarget.value as DevicePreferences["paneTools"] })}>
-                    <option value="top">上方</option>
-                    <option value="bottom">下方</option>
-                    <option value="hidden">隐藏</option>
+                  新分栏主机
+                  <Select value={remainingHosts.some(({ hostId }) => hostId === splitHost) ? splitHost : ""} disabled={saving || activePane.phase === "reconnect"} onChange={(event) => setSplitHost(event.currentTarget.value)}>
+                    <option value="">请选择主机</option>
+                    {remainingHosts.map(({ hostId, name }) => (
+                      <option key={hostId} value={hostId}>
+                        {name}
+                      </option>
+                    ))}
                   </Select>
                 </label>
-                <label className="hu-field">
-                  工具栏顺序
-                  <Select value={paneToolOrder} onChange={(event) => setDeviceLayout({ paneToolOrder: event.currentTarget.value as DevicePreferences["paneToolOrder"] })}>
-                    <option value="files-first">文件、监控</option>
-                    <option value="monitor-first">监控、文件</option>
-                  </Select>
-                </label>
-                <label className="hu-field">
-                  工具栏尺寸
-                  <Select value={paneToolSize} onChange={(event) => setDeviceLayout({ paneToolSize: event.currentTarget.value as DevicePreferences["paneToolSize"] })}>
-                    <option value="small">小</option>
-                    <option value="medium">中</option>
-                    <option value="large">大</option>
-                  </Select>
-                </label>
-              </div>
-              <div className="ssh-run-preference-row">
-                <label className="hu-field">
-                  工作区标签方向
-                  <Select value={tabs} onChange={(event) => setDeviceLayout({ tabs: event.currentTarget.value === "left" ? "left" : "top" })}>
-                    <option value="top">上方</option>
-                    <option value="left">左侧</option>
-                  </Select>
-                </label>
-                <label className="row">
-                  <input type="checkbox" checked={groupVerticalTabs} disabled={tabs !== "left"} onChange={(event) => setDeviceLayout({ groupVerticalTabs: event.currentTarget.checked })} />
-                  纵向标签按同目标分组
-                </label>
-              </div>
-              <div>
-                <Button
-                  onClick={() =>
-                    setDeviceLayout(
-                      { paneTools: deviceDefaults.paneTools, paneToolOrder: deviceDefaults.paneToolOrder, paneToolSize: deviceDefaults.paneToolSize, paneToolsMovable: deviceDefaults.paneToolsMovable },
-                      "已恢复工具栏默认布局。",
-                    )
-                  }
-                >
-                  恢复工具栏默认布局
-                </Button>
-              </div>
-              <div role="status">{deviceNotice}</div>
-            </div>
-          </Dialog>
-        )}
-        {splitting && shown && activePane && (
-          <Dialog
-            open
-            title="分割活动分栏"
-            onClose={() => setSplitting(false)}
-            actions={
-              <>
-                <Button onClick={() => setSplitting(false)}>取消</Button>
-                <Button
-                  disabled={!canSplit}
-                  onClick={() => {
-                    setSplitting(false);
-                    split("row");
+              </Dialog>
+            )
+          }
+        </DialogPresence>
+        <DialogPresence>
+          {(presentation) =>
+            renaming &&
+            shown && (
+              <Dialog
+                {...presentation}
+                title="重命名标签"
+                onClose={() => setRenaming(undefined)}
+                actions={
+                  <Button type="submit" form={renameForm} disabled={!renaming.label.trim() || saving}>
+                    保存名称
+                  </Button>
+                }
+              >
+                <form
+                  id={renameForm}
+                  method="post"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!renaming.label.trim() || saving) return;
+                    setRenaming(undefined);
+                    void apply({ action: "rename", paneId: renaming.id, label: renaming.label });
                   }}
                 >
-                  左右分割活动分栏
-                </Button>
-                <Button
-                  variant="primary"
-                  disabled={!canSplit}
-                  onClick={() => {
-                    setSplitting(false);
-                    split("column");
-                  }}
-                >
-                  上下分割活动分栏
-                </Button>
-              </>
-            }
-          >
-            <label className="hu-field">
-              新分栏主机
-              <Select value={remainingHosts.some(({ hostId }) => hostId === splitHost) ? splitHost : ""} disabled={saving || activePane.phase === "reconnect"} onChange={(event) => setSplitHost(event.currentTarget.value)}>
-                <option value="">请选择主机</option>
-                {remainingHosts.map(({ hostId, name }) => (
-                  <option key={hostId} value={hostId}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </Dialog>
-        )}
-        {renaming && shown && (
-          <Dialog
-            open
-            title="重命名标签"
-            onClose={() => setRenaming(undefined)}
-            actions={
-              <Button type="submit" form={renameForm} disabled={!renaming.label.trim() || saving}>
-                保存名称
-              </Button>
-            }
-          >
-            <form
-              id={renameForm}
-              method="post"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!renaming.label.trim() || saving) return;
-                setRenaming(undefined);
-                void apply({ action: "rename", paneId: renaming.id, label: renaming.label });
-              }}
-            >
-              <label className="hu-field">
-                标签名称
-                <input name="label" value={renaming.label} maxLength={100} required onChange={(event) => setRenaming({ ...renaming, label: event.currentTarget.value })} />
-              </label>
-            </form>
-          </Dialog>
-        )}
+                  <label className="hu-field">
+                    标签名称
+                    <input name="label" value={renaming.label} maxLength={100} required onChange={(event) => setRenaming({ ...renaming, label: event.currentTarget.value })} />
+                  </label>
+                </form>
+              </Dialog>
+            )
+          }
+        </DialogPresence>
       </div>
     </section>
   );

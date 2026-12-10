@@ -1,4 +1,4 @@
-import { IconButton, Button, Dialog, EmptyState } from "@huhu/ui";
+import { DialogPresence, IconButton, Button, Dialog, EmptyState } from "@huhu/ui";
 import { Archive, Bookmark, FolderPlus, Search, Trash2, Upload, X } from "lucide-react";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -764,215 +764,276 @@ export function FilesPanel({
           </>
         ) : null}
       </div>
-      {propertyPath && <FilePropertiesDialog session={session} path={propertyPath} onClose={() => setPropertyPath(undefined)} onSaved={() => void load(cwd)} />}
-      {creating && (
-        <CreateFileEntryDialog
-          session={session}
-          {...creating}
-          onClose={() => setCreating(undefined)}
-          onSaved={() => {
-            setCreating(undefined);
-            void load(cwd);
-          }}
-        />
-      )}
-      {ready && pending?.kind === "overwrite" ? (
-        <Dialog
-          open
-          title={t.files.overwrite(pending.what)}
-          testId="files-overwrite"
-          error={error}
-          onClose={closePending}
-          actions={
-            <>
-              <Button onClick={closePending} data-testid="files-overwrite-no">
-                {t.files.cancel}
-              </Button>
-              <Button variant="danger" onClick={() => void pending.retry()} data-testid="files-overwrite-yes">
-                {t.files.overwriteYes}
-              </Button>
-            </>
-          }
-        >
-          <p>{t.files.overwrite(pending.what)}</p>
-        </Dialog>
-      ) : null}
-      {ready && pending?.kind === "delete" ? (
-        <Dialog
-          open
-          title={t.files.confirmDelete(pending.name)}
-          testId="files-delete-dialog"
-          error={error}
-          onClose={closePending}
-          actions={
-            <>
-              <Button onClick={closePending}>{t.files.cancel}</Button>
-              <Button variant="danger" onClick={() => void attempt(pending.name, () => call("ssh.sftp.delete", { path: pending.path }))} data-testid="files-delete-yes">
-                {t.files.delete}
-              </Button>
-            </>
-          }
-        >
-          <p>{pending.name}</p>
-        </Dialog>
-      ) : null}
-      {ready && pending?.kind === "download" ? (
-        <Dialog
-          open
-          title={`${t.files.download} ${pending.name}`}
-          error={error}
-          onClose={closePending}
-          actions={
-            <>
-              <Button type="button" onClick={closePending}>
-                {t.files.cancel}
-              </Button>
-              <Button type="submit" form={downloadForm} variant="primary" disabled={!field.trim() || busy} data-testid="files-download-go">
-                {t.files.download}
-              </Button>
-            </>
-          }
-        >
-          <form
-            id={downloadForm}
-            className="ssh-files-form"
-            onSubmit={(ev) => {
-              ev.preventDefault();
-              const p = pending;
-              if (queuedTransfers) {
-                void enqueue({ source: { kind: "remote", path: p.remote, fileSessionId }, target: { kind: "local", path: field.trim() } }, () => setPending(null));
-                return;
+      <DialogPresence>{(presentation) => propertyPath && <FilePropertiesDialog presentation={presentation} session={session} path={propertyPath} onClose={() => setPropertyPath(undefined)} onSaved={() => void load(cwd)} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          creating && (
+            <CreateFileEntryDialog
+              presentation={presentation}
+              session={session}
+              {...creating}
+              onClose={() => setCreating(undefined)}
+              onSaved={() => {
+                setCreating(undefined);
+                void load(cwd);
+              }}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence key={JSON.stringify(["overwrite", fileSessionId, ready])}>
+        {(presentation) =>
+          ready && pending?.kind === "overwrite" ? (
+            <Dialog
+              {...presentation}
+              title={t.files.overwrite(pending.what)}
+              testId="files-overwrite"
+              error={error}
+              onClose={closePending}
+              actions={
+                <>
+                  <Button onClick={closePending} data-testid="files-overwrite-no">
+                    {t.files.cancel}
+                  </Button>
+                  <Button variant="danger" onClick={() => void pending.retry()} data-testid="files-overwrite-yes">
+                    {t.files.overwriteYes}
+                  </Button>
+                </>
               }
-              void attempt(
-                p.name,
-                (o) => call("ssh.sftp.download", { remotePath: p.remote, localPath: field.trim(), overwrite: o }),
-                () => setPending(null),
-              );
-            }}
-          >
-            <input className="hu-input" aria-label={t.files.saveTo} data-testid="files-save-to" value={field} onChange={(ev) => setField(ev.target.value)} placeholder="/…/" />
-            {bridge().pickSavePath ? (
-              <Button
-                type="button"
-                onClick={() =>
-                  void bridge()
-                    .pickSavePath?.(pending.name)
-                    .then((p) => {
-                      if (p) setField(p);
-                    })
-                }
+            >
+              <p>{t.files.overwrite(pending.what)}</p>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
+      <DialogPresence key={JSON.stringify(["delete", fileSessionId, ready])}>
+        {(presentation) =>
+          ready && pending?.kind === "delete" ? (
+            <Dialog
+              {...presentation}
+              title={t.files.confirmDelete(pending.name)}
+              testId="files-delete-dialog"
+              error={error}
+              onClose={closePending}
+              actions={
+                <>
+                  <Button onClick={closePending}>{t.files.cancel}</Button>
+                  <Button variant="danger" onClick={() => void attempt(pending.name, () => call("ssh.sftp.delete", { path: pending.path }))} data-testid="files-delete-yes">
+                    {t.files.delete}
+                  </Button>
+                </>
+              }
+            >
+              <p>{pending.name}</p>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
+      <DialogPresence key={JSON.stringify(["download", fileSessionId, ready])}>
+        {(presentation) =>
+          ready && pending?.kind === "download" ? (
+            <Dialog
+              {...presentation}
+              title={`${t.files.download} ${pending.name}`}
+              error={error}
+              onClose={closePending}
+              actions={
+                <>
+                  <Button type="button" onClick={closePending}>
+                    {t.files.cancel}
+                  </Button>
+                  <Button type="submit" form={downloadForm} variant="primary" disabled={!field.trim() || busy} data-testid="files-download-go">
+                    {t.files.download}
+                  </Button>
+                </>
+              }
+            >
+              <form
+                id={downloadForm}
+                className="ssh-files-form"
+                onSubmit={(ev) => {
+                  ev.preventDefault();
+                  const p = pending;
+                  if (queuedTransfers) {
+                    void enqueue({ source: { kind: "remote", path: p.remote, fileSessionId }, target: { kind: "local", path: field.trim() } }, () => setPending(null));
+                    return;
+                  }
+                  void attempt(
+                    p.name,
+                    (o) => call("ssh.sftp.download", { remotePath: p.remote, localPath: field.trim(), overwrite: o }),
+                    () => setPending(null),
+                  );
+                }}
               >
-                {t.files.choose}
-              </Button>
-            ) : null}
-          </form>
-        </Dialog>
-      ) : null}
-      {ready && pending?.kind === "rename" ? (
-        <Dialog
-          open
-          title={`${t.files.rename} ${pending.name}`}
-          error={error}
-          onClose={closePending}
-          actions={
-            <>
-              <Button type="button" onClick={closePending}>
-                {t.files.cancel}
-              </Button>
-              <Button type="submit" form={renameForm} variant="primary" disabled={!field.trim() || field.includes("/") || busy} data-testid="files-rename-go">
-                {t.files.rename}
-              </Button>
-            </>
-          }
-        >
-          <form
-            id={renameForm}
-            className="ssh-files-form"
-            onSubmit={(ev) => {
-              ev.preventDefault();
-              const p = pending;
-              void attempt(
-                field.trim(),
-                (o) => call("ssh.sftp.rename", { from: p.from, to: join(cwd, field.trim()), overwrite: o }),
-                () => setPending(null),
-              );
-            }}
-          >
-            <input className="hu-input" aria-label={t.files.newName} data-testid="files-rename-to" value={field} autoFocus onChange={(ev) => setField(ev.target.value)} />
-          </form>
-        </Dialog>
-      ) : null}
-      {document && (
-        <RemoteTextEditor
-          key={document.path}
-          initial={document}
-          session={session}
-          restored={drafts.get(document.path)}
-          onClose={() => setDocument(undefined)}
-          onDraft={(draft) => setDrafts((current) => new Map(current).set(document.path, draft))}
-          onSaved={() => {
-            setDrafts((current) => {
-              const next = new Map(current);
-              next.delete(document.path);
-              return next;
-            });
-            void load(cwd);
-          }}
-        />
-      )}
-      {copyEntry && (
-        <RemoteCopyDialog
-          source={session}
-          name={copyEntry.name}
-          error={error}
-          onClose={() => setCopyEntry(undefined)}
-          onCopy={(to, path) =>
-            enqueue({
-              source: { kind: "remote", fileSessionId, path: copyEntry.path },
-              target: { kind: "remote", fileSessionId: to, path },
-            })
-          }
-        />
-      )}
-      {folderDialog && (
-        <Dialog open title={t.files.newFolder} error={error} onClose={() => showFolderDialog(false)}>
-          {folderControls}
-        </Dialog>
-      )}
-      {uploadDialog && (
-        <Dialog open title="上传文件" error={error} onClose={() => showUploadDialog(false)}>
-          {uploadControls}
-        </Dialog>
-      )}
-      {archiveOpen && queuedTransfers && (
-        <ArchiveTools side="remote" directory={cwd} entries={entries ?? []} id={fileSessionId} ready={connected} refresh={() => void load(cwd)} initial={archiveOpen.name} onClose={() => setArchiveOpen(undefined)} />
-      )}
-      {backendOpen && connected && session.source !== "external" && bridge().pickOpenPath && <FileBackendDialog key={fileSessionId} session={session} onClose={() => setBackendOpen(false)} />}
-      {ready && removeSelected && (
-        <Dialog
-          open
-          title={`删除 ${removeSelected.length} 项？`}
-          onClose={() => {
-            if (!busy) setRemoveSelected(undefined);
-          }}
-          actions={
-            <>
-              <Button disabled={busy} autoFocus onClick={() => setRemoveSelected(undefined)}>
-                取消
-              </Button>
-              <Button variant="danger" loading={busy} onClick={() => void deleteSelected(removeSelected)}>
-                删除所选
-              </Button>
-            </>
-          }
-        >
-          <ul>
-            {removeSelected.map((name) => (
-              <li key={name}>{name}</li>
-            ))}
-          </ul>
-        </Dialog>
-      )}
+                <input className="hu-input" aria-label={t.files.saveTo} data-testid="files-save-to" value={field} onChange={(ev) => setField(ev.target.value)} placeholder="/…/" />
+                {bridge().pickSavePath ? (
+                  <Button
+                    type="button"
+                    onClick={() =>
+                      void bridge()
+                        .pickSavePath?.(pending.name)
+                        .then((p) => {
+                          if (p) setField(p);
+                        })
+                    }
+                  >
+                    {t.files.choose}
+                  </Button>
+                ) : null}
+              </form>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
+      <DialogPresence key={JSON.stringify(["rename", fileSessionId, ready])}>
+        {(presentation) =>
+          ready && pending?.kind === "rename" ? (
+            <Dialog
+              {...presentation}
+              title={`${t.files.rename} ${pending.name}`}
+              error={error}
+              onClose={closePending}
+              actions={
+                <>
+                  <Button type="button" onClick={closePending}>
+                    {t.files.cancel}
+                  </Button>
+                  <Button type="submit" form={renameForm} variant="primary" disabled={!field.trim() || field.includes("/") || busy} data-testid="files-rename-go">
+                    {t.files.rename}
+                  </Button>
+                </>
+              }
+            >
+              <form
+                id={renameForm}
+                className="ssh-files-form"
+                onSubmit={(ev) => {
+                  ev.preventDefault();
+                  const p = pending;
+                  void attempt(
+                    field.trim(),
+                    (o) => call("ssh.sftp.rename", { from: p.from, to: join(cwd, field.trim()), overwrite: o }),
+                    () => setPending(null),
+                  );
+                }}
+              >
+                <input className="hu-input" aria-label={t.files.newName} data-testid="files-rename-to" value={field} autoFocus onChange={(ev) => setField(ev.target.value)} />
+              </form>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          document && (
+            <RemoteTextEditor
+              presentation={presentation}
+              key={document.path}
+              initial={document}
+              session={session}
+              restored={drafts.get(document.path)}
+              onClose={() => setDocument(undefined)}
+              onDraft={(draft) => setDrafts((current) => new Map(current).set(document.path, draft))}
+              onSaved={() => {
+                setDrafts((current) => {
+                  const next = new Map(current);
+                  next.delete(document.path);
+                  return next;
+                });
+                void load(cwd);
+              }}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          copyEntry && (
+            <RemoteCopyDialog
+              presentation={presentation}
+              source={session}
+              name={copyEntry.name}
+              error={error}
+              onClose={() => setCopyEntry(undefined)}
+              onCopy={(to, path) =>
+                enqueue({
+                  source: { kind: "remote", fileSessionId, path: copyEntry.path },
+                  target: { kind: "remote", fileSessionId: to, path },
+                })
+              }
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          folderDialog && (
+            <Dialog {...presentation} title={t.files.newFolder} error={error} onClose={() => showFolderDialog(false)}>
+              {folderControls}
+            </Dialog>
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          uploadDialog && (
+            <Dialog {...presentation} title="上传文件" error={error} onClose={() => showUploadDialog(false)}>
+              {uploadControls}
+            </Dialog>
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          archiveOpen &&
+          queuedTransfers && (
+            <ArchiveTools
+              presentation={presentation}
+              side="remote"
+              directory={cwd}
+              entries={entries ?? []}
+              id={fileSessionId}
+              ready={connected}
+              refresh={() => void load(cwd)}
+              initial={archiveOpen.name}
+              onClose={() => setArchiveOpen(undefined)}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence key={JSON.stringify(["backend", fileSessionId, connected])}>
+        {(presentation) => backendOpen && connected && session.source !== "external" && bridge().pickOpenPath && <FileBackendDialog presentation={presentation} key={fileSessionId} session={session} onClose={() => setBackendOpen(false)} />}
+      </DialogPresence>
+      <DialogPresence key={JSON.stringify(["selection", fileSessionId, ready])}>
+        {(presentation) =>
+          ready &&
+          removeSelected && (
+            <Dialog
+              {...presentation}
+              title={`删除 ${removeSelected.length} 项？`}
+              onClose={() => {
+                if (!busy) setRemoveSelected(undefined);
+              }}
+              actions={
+                <>
+                  <Button disabled={busy} autoFocus onClick={() => setRemoveSelected(undefined)}>
+                    取消
+                  </Button>
+                  <Button variant="danger" loading={busy} onClick={() => void deleteSelected(removeSelected)}>
+                    删除所选
+                  </Button>
+                </>
+              }
+            >
+              <ul>
+                {removeSelected.map((name) => (
+                  <li key={name}>{name}</li>
+                ))}
+              </ul>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </section>
   );
 }

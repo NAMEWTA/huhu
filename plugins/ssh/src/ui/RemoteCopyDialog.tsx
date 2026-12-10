@@ -1,9 +1,16 @@
-import { Select, Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Select, Button, Dialog } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { useId, useState } from "react";
 import type { FileSession } from "../shared/files.js";
 
-export function RemoteCopyDialog({ source, name, error, onClose, onCopy }: { source: FileSession; name: string; error: string | null; onClose: () => void; onCopy: (fileSessionId: string, path: string) => Promise<boolean> }) {
+export function RemoteCopyDialog({
+  presentation,
+  source,
+  name,
+  error,
+  onClose,
+  onCopy,
+}: { source: FileSession; name: string; error: string | null; onClose: () => void; onCopy: (fileSessionId: string, path: string) => Promise<boolean> } & { presentation?: DialogPresentation }) {
   const sessions = useCapability<FileSession[]>("ssh.fileSessions.list");
   const valid = sessions.data?.filter((session) => session.state === "ready" && session.connectionId !== source.connectionId) ?? [];
   const [selected, setSelected] = useState("");
@@ -13,7 +20,7 @@ export function RemoteCopyDialog({ source, name, error, onClose, onCopy }: { sou
   const canCopy = valid.some(({ fileSessionId }) => fileSessionId === selected) && path.trim().startsWith("/") && !path.trim().endsWith("/");
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title="复制到另一 SSH 会话"
       error={error}
       onClose={() => {

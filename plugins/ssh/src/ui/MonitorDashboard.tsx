@@ -1,4 +1,4 @@
-import { Select, SortableControls, SortableList, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
+import { useRetainedValue, DialogPresence, type DialogPresentation, Select, SortableControls, SortableList, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
 import { AutomationPlanLink, host as desktopHost, useCapability, useEngine, useEngineEvents, type ModuleProps } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
@@ -13,7 +13,15 @@ const historyLabel = { 15: "15 分钟", 60: "1 小时", 360: "6 小时", 1440: "
 const revision = (panel: MonitorPanel) => ({ id: panel.id, expectedRevision: panel.revision });
 type Directory = z.infer<typeof DirectoryView>;
 
-function Editor({ previous, directory, error, busy, close, save }: { previous?: MonitorPanel; directory?: Directory | undefined; error: string; busy: boolean; close(): void; save(input: SaveMonitorPanel): void }) {
+function Editor({
+  presentation,
+  previous,
+  directory,
+  error,
+  busy,
+  close,
+  save,
+}: { previous?: MonitorPanel; directory?: Directory | undefined; error: string; busy: boolean; close(): void; save(input: SaveMonitorPanel): void } & { presentation?: DialogPresentation }) {
   const form = useId();
   const [chosen, select] = useState(previous?.hostIds ?? []);
   const [query, setQuery] = useState("");
@@ -43,7 +51,7 @@ function Editor({ previous, directory, error, busy, close, save }: { previous?: 
   }
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title={previous ? "编辑监控面板" : "新建监控面板"}
       error={validation || error}
       onClose={close}
@@ -184,7 +192,8 @@ export function MonitorDashboard({
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(true);
   const [trust, setTrust] = useState("");
-  const pending = run?.hosts.find(({ hostId }) => hostId === trust);
+  const lastReview = useRetainedValue(trust || null);
+  const pending = run?.hosts.find(({ hostId }) => hostId === lastReview);
   const refresh = runs.refetch;
   const hostName = (id: string) => directory?.hosts.find(({ hostId }) => id === hostId)?.name ?? "已移除的主机";
   useMonitorPoll(Boolean(visible && current && (!desktop || (run && run.state !== "stopped"))), refresh);
@@ -376,58 +385,81 @@ export function MonitorDashboard({
           </ul>
         </section>
       )}
-      {edit && (
-        <Editor
-          {...(edit !== "new" && { previous: edit })}
-          directory={directory}
-          busy={busy}
-          error={error}
-          close={() => {
-            if (!busy) setEdit(undefined);
-          }}
-          save={(input) =>
-            void call<MonitorPanel>("ssh.monitor.panels.save", input, (panel) => {
-              select(panel.id);
-              setEdit(undefined);
-            })
-          }
-        />
-      )}
-      {remove && (
-        <Dialog
-          open
-          title="删除监控面板"
-          initialFocusRef={cancelRemove}
-          busy={busy}
-          error={error}
-          onClose={() => {
-            if (!busy) setRemove(undefined);
-          }}
-          actions={
-            <>
-              <Button ref={cancelRemove} disabled={busy} onClick={() => setRemove(undefined)}>
-                取消
-              </Button>
-              <Button
-                variant="danger"
-                loading={busy}
-                onClick={() =>
-                  void call("ssh.monitor.panels.delete", revision(remove), () => {
-                    select("");
-                    setRemove(undefined);
-                  })
-                }
-              >
-                删除
-              </Button>
-            </>
-          }
-        >
-          <p>删除「{remove.name}」将释放其监控订阅。</p>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          edit && (
+            <Editor
+              presentation={presentation}
+              {...(edit !== "new" && { previous: edit })}
+              directory={directory}
+              busy={busy}
+              error={error}
+              close={() => {
+                if (!busy) setEdit(undefined);
+              }}
+              save={(input) =>
+                void call<MonitorPanel>("ssh.monitor.panels.save", input, (panel) => {
+                  select(panel.id);
+                  setEdit(undefined);
+                })
+              }
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          remove && (
+            <Dialog
+              {...presentation}
+              title="删除监控面板"
+              initialFocusRef={cancelRemove}
+              busy={busy}
+              error={error}
+              onClose={() => {
+                if (!busy) setRemove(undefined);
+              }}
+              actions={
+                <>
+                  <Button ref={cancelRemove} disabled={busy} onClick={() => setRemove(undefined)}>
+                    取消
+                  </Button>
+                  <Button
+                    variant="danger"
+                    loading={busy}
+                    onClick={() =>
+                      void call("ssh.monitor.panels.delete", revision(remove), () => {
+                        select("");
+                        setRemove(undefined);
+                      })
+                    }
+                  >
+                    删除
+                  </Button>
+                </>
+              }
+            >
+              <p>删除「{remove.name}」将释放其监控订阅。</p>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
       {pending?.prompt && !edit && !remove && (
-        <HostKeyDialog key={pending.prompt.promptId} prompt={pending.prompt} changed={pending.state !== "trust"} onClose={() => setTrust("")} onRefresh={refresh} onReview={() => pending.prompt && onReview(pending.prompt)} />
+        <DialogPresence key={pending.prompt.promptId}>
+          {(presentation) =>
+            pending.prompt && trust === pending.hostId && (
+              <HostKeyDialog
+                presentation={presentation}
+                key={pending.prompt.promptId}
+                prompt={pending.prompt}
+                changed={pending.state !== "trust"}
+                onClose={() => setTrust("")}
+                onRefresh={refresh}
+                onReview={() => pending.prompt && onReview(pending.prompt)}
+              />
+            )
+          }
+        </DialogPresence>
       )}
     </section>
   );

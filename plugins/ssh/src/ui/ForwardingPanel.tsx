@@ -1,4 +1,4 @@
-import { Select, SwipeActionRow, Button, ChoiceSwitch, Dialog, EmptyState, Field } from "@huhu/ui";
+import { useRetainedValue, DialogPresence, type DialogPresentation, Select, SwipeActionRow, Button, ChoiceSwitch, Dialog, EmptyState, Field } from "@huhu/ui";
 import { Plus } from "lucide-react";
 import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -60,6 +60,7 @@ const forwardDraftFields = ["name", "hostId", "listenPort", "targetHost", "targe
 type ForwardDraft = { mode: ForwardMode; automatic: boolean; resume: boolean; fields: Partial<Record<(typeof forwardDraftFields)[number], string>> };
 
 function RuleEditor({
+  presentation,
   previous,
   draft,
   hosts,
@@ -79,7 +80,7 @@ function RuleEditor({
   error: string;
   cancel(draft?: ForwardDraft): void;
   save(draft: SaveForward): void;
-}) {
+} & { presentation?: DialogPresentation }) {
   const [mode, setMode] = useState<ForwardMode>(draft?.mode ?? previous?.mode ?? "local");
   const [automatic, setAutomatic] = useState(draft?.automatic ?? previous?.listenPort === 0);
   const [resume, setResume] = useState(draft?.resume ?? previous?.resume ?? false);
@@ -113,7 +114,7 @@ function RuleEditor({
   }
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       compact
       className="ssh-form-dialog"
       title={previous ? "编辑转发规则" : "新建转发规则"}
@@ -243,7 +244,8 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
   const removingRows = useRemovedRows(visibleRules ?? [], (rule) => rule.id);
   const localRuns = runs.data?.filter(({ source }) => source !== "external");
   const externalRuns = runs.data?.filter(({ source, ruleId }) => source === "external" && (!hostId || visibleRules?.some(({ id }) => id === ruleId))) ?? [];
-  const selected = runs.data?.find(({ id }) => id === reviewId);
+  const lastReview = useRetainedValue(reviewId || null);
+  const selected = runs.data?.find(({ id }) => id === lastReview);
   const watching = runs.data?.some(({ state }) => state === "running");
   const refreshRuns = runs.refetch;
   const active = (id: string) => localRuns?.some((run) => run.ruleId === id && ["running", "starting", "waiting", "stopping", "stop-failed"].includes(run.state)) ?? false;
@@ -417,51 +419,74 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
           </ul>
         </section>
       )}
-      {editor && (
-        <RuleEditor
-          {...(editor === "new" ? { draft } : { previous: editor })}
-          hosts={hostId ? hosts.filter(({ id }) => id === hostId) : hosts}
-          hostId={hostId}
-          active={editor !== "new" && active(editor.id)}
-          busy={busy}
-          error={error}
-          cancel={(draft) => {
-            if (editor === "new") setDraft(draft);
-            setError("");
-            setEditor(undefined);
-          }}
-          save={(draft) => void change("ssh.forwarding.rules.save", draft)}
-        />
-      )}
-      {deleting && (
-        <Dialog
-          open
-          title="删除转发规则"
-          initialFocusRef={cancelDelete}
-          busy={busy}
-          error={error}
-          onClose={() => {
-            if (!busy) setDeleting(undefined);
-          }}
-          actions={
-            <>
-              <Button ref={cancelDelete} disabled={busy} onClick={() => setDeleting(undefined)}>
-                取消
-              </Button>
-              <Button variant="danger" loading={busy} onClick={() => void change("ssh.forwarding.rules.delete", { id: deleting.id, expectedRevision: deleting.revision })}>
-                删除规则
-              </Button>
-            </>
-          }
-        >
-          <p>
-            {deleting.name}
-            {active(deleting.id) && "。将先停止运行并回收监听。"}
-          </p>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          editor && (
+            <RuleEditor
+              presentation={presentation}
+              {...(editor === "new" ? { draft } : { previous: editor })}
+              hosts={hostId ? hosts.filter(({ id }) => id === hostId) : hosts}
+              hostId={hostId}
+              active={editor !== "new" && active(editor.id)}
+              busy={busy}
+              error={error}
+              cancel={(draft) => {
+                if (editor === "new") setDraft(draft);
+                setError("");
+                setEditor(undefined);
+              }}
+              save={(draft) => void change("ssh.forwarding.rules.save", draft)}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          deleting && (
+            <Dialog
+              {...presentation}
+              title="删除转发规则"
+              initialFocusRef={cancelDelete}
+              busy={busy}
+              error={error}
+              onClose={() => {
+                if (!busy) setDeleting(undefined);
+              }}
+              actions={
+                <>
+                  <Button ref={cancelDelete} disabled={busy} onClick={() => setDeleting(undefined)}>
+                    取消
+                  </Button>
+                  <Button variant="danger" loading={busy} onClick={() => void change("ssh.forwarding.rules.delete", { id: deleting.id, expectedRevision: deleting.revision })}>
+                    删除规则
+                  </Button>
+                </>
+              }
+            >
+              <p>
+                {deleting.name}
+                {active(deleting.id) && "。将先停止运行并回收监听。"}
+              </p>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
       {selected?.prompt && !editor && !deleting && (
-        <HostKeyDialog key={selected.prompt.promptId} prompt={selected.prompt} changed={selected.state !== "waiting"} onClose={() => setReviewId("")} onRefresh={refreshRuns} onReview={() => selected.prompt && onReview(selected.prompt)} />
+        <DialogPresence key={selected.prompt.promptId}>
+          {(presentation) =>
+            selected.prompt && reviewId === selected.id && (
+              <HostKeyDialog
+                presentation={presentation}
+                key={selected.prompt.promptId}
+                prompt={selected.prompt}
+                changed={selected.state !== "waiting"}
+                onClose={() => setReviewId("")}
+                onRefresh={refreshRuns}
+                onReview={() => selected.prompt && onReview(selected.prompt)}
+              />
+            )
+          }
+        </DialogPresence>
       )}
     </section>
   );

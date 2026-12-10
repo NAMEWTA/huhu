@@ -1,5 +1,5 @@
 import { SshManagementGrantSchema, sshManagementGrantActive, type WorkbenchAccessKey, type ToolAccessResources, type GatewayMcpStatus, type SshManagementGrant, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Select, Button, CalendarDateField, DataTable, Dialog } from "@huhu/ui";
+import { DialogPresence, Select, Button, CalendarDateField, DataTable, Dialog } from "@huhu/ui";
 import { CapabilityError, host as desktopHost, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useState } from "react";
 import type { Host } from "./host-record.js";
@@ -140,68 +140,72 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
         <p className="muted">实际调用还需满足工具开放、路由、主机信任和当前任务委派。</p>
       </section>
       <SshSharedTools />
-      {draft && (
-        <Dialog
-          open
-          title={draft.kind === "hosts" ? "使用选定主机" : draft.kind === "manage" ? "授予 Vault SSH 配置管理权" : "撤销 Vault SSH 配置管理权"}
-          error={stale ? "授权策略已更新，请关闭后重新核对。" : error}
-          onClose={() => {
-            if (!busy) setDraft(undefined);
-          }}
-          actions={
-            <>
-              <Button disabled={busy} autoFocus onClick={() => setDraft(undefined)}>
-                取消
-              </Button>
-              <Button variant={draft.kind === "revoke" ? "danger" : "primary"} loading={busy} disabled={stale || !writable} onClick={() => void save()}>
-                {draft.kind === "revoke" ? "确认撤销" : "保存授权"}
-              </Button>
-            </>
-          }
-        >
-          {draft.kind === "hosts" && (
-            <fieldset className="hu-stack" disabled={busy || stale}>
-              <legend>允许外部工具使用的主机</legend>
-              {[...new Set([...hosts.map(({ id }) => id), ...hostIds])].map((id) => (
-                <label key={id} className="row">
-                  <input
-                    type="checkbox"
-                    checked={draft.ids.includes(id)}
-                    onChange={(event) => {
-                      setDraft({ ...draft, ids: event.currentTarget.checked ? [...draft.ids, id] : draft.ids.filter((saved) => saved !== id) });
-                    }}
-                  />
-                  {hosts.find((host) => host.id === id)?.name ?? id}
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {draft.kind === "manage" && (
-            <div className="hu-stack">
-              <label className="hu-field">
-                授权主体
-                <Select
-                  value={draft.subject}
-                  disabled={busy || stale}
-                  onChange={(event) => {
-                    const subject = event.currentTarget.value;
-                    setDraft({ ...draft, subject, expiresOn: grants.find((grant) => grant.subject === subject)?.expiresOn ?? null });
-                  }}
-                >
-                  {rows.map(({ id, name }) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
+      <DialogPresence>
+        {(presentation) =>
+          draft && (
+            <Dialog
+              {...presentation}
+              title={draft.kind === "hosts" ? "使用选定主机" : draft.kind === "manage" ? "授予 Vault SSH 配置管理权" : "撤销 Vault SSH 配置管理权"}
+              error={stale ? "授权策略已更新，请关闭后重新核对。" : error}
+              onClose={() => {
+                if (!busy) setDraft(undefined);
+              }}
+              actions={
+                <>
+                  <Button disabled={busy} autoFocus onClick={() => setDraft(undefined)}>
+                    取消
+                  </Button>
+                  <Button variant={draft.kind === "revoke" ? "danger" : "primary"} loading={busy} disabled={stale || !writable} onClick={() => void save()}>
+                    {draft.kind === "revoke" ? "确认撤销" : "保存授权"}
+                  </Button>
+                </>
+              }
+            >
+              {draft.kind === "hosts" && (
+                <fieldset className="hu-stack" disabled={busy || stale}>
+                  <legend>允许外部工具使用的主机</legend>
+                  {[...new Set([...hosts.map(({ id }) => id), ...hostIds])].map((id) => (
+                    <label key={id} className="row">
+                      <input
+                        type="checkbox"
+                        checked={draft.ids.includes(id)}
+                        onChange={(event) => {
+                          setDraft({ ...draft, ids: event.currentTarget.checked ? [...draft.ids, id] : draft.ids.filter((saved) => saved !== id) });
+                        }}
+                      />
+                      {hosts.find((host) => host.id === id)?.name ?? id}
+                    </label>
                   ))}
-                </Select>
-              </label>
-              <CalendarDateField label="到期日（UTC）" timeZone="UTC" value={draft.expiresOn} disabled={busy || stale} onChange={(expiresOn) => setDraft({ ...draft, expiresOn })} showLabel />
-              <p className="muted">到期日留空表示长期有效。工具开放、主机信任和当前任务委派仍适用。</p>
-            </div>
-          )}
-          {draft.kind === "revoke" && <p>{subjectName(draft.subject)} 将失去修改 Vault SSH 配置的权限。选定主机的授权继续由主机范围决定。</p>}
-        </Dialog>
-      )}
+                </fieldset>
+              )}
+              {draft.kind === "manage" && (
+                <div className="hu-stack">
+                  <label className="hu-field">
+                    授权主体
+                    <Select
+                      value={draft.subject}
+                      disabled={busy || stale}
+                      onChange={(event) => {
+                        const subject = event.currentTarget.value;
+                        setDraft({ ...draft, subject, expiresOn: grants.find((grant) => grant.subject === subject)?.expiresOn ?? null });
+                      }}
+                    >
+                      {rows.map(({ id, name }) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                  <CalendarDateField label="到期日（UTC）" timeZone="UTC" value={draft.expiresOn} disabled={busy || stale} onChange={(expiresOn) => setDraft({ ...draft, expiresOn })} showLabel />
+                  <p className="muted">到期日留空表示长期有效。工具开放、主机信任和当前任务委派仍适用。</p>
+                </div>
+              )}
+              {draft.kind === "revoke" && <p>{subjectName(draft.subject)} 将失去修改 Vault SSH 配置的权限。选定主机的授权继续由主机范围决定。</p>}
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </div>
   );
 }

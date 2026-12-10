@@ -1,3 +1,4 @@
+import type { DialogPresentation } from "@huhu/ui";
 import { Badge, Button, Dialog } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useRef, useState } from "react";
@@ -5,7 +6,23 @@ import type { HostKeyPrompt } from "../shared/trust.js";
 
 export const hostEndpoint = ({ host, port }: { host: string; port: number }) => `${host.includes(":") ? `[${host}]` : host}:${port}`;
 
-export function HostKeyDialog({ prompt, changed, onClose, onReview, onRefresh, onCancel }: { prompt: HostKeyPrompt; changed: boolean; onClose(): void; onReview(): void; onRefresh(): Promise<unknown>; onCancel?: () => void }) {
+export function HostKeyDialog({
+  presentation,
+  prompt,
+  changed,
+  onClose,
+  onReview,
+  onRefresh,
+  onCancel,
+}: {
+  presentation?: DialogPresentation;
+  prompt: HostKeyPrompt;
+  changed: boolean;
+  onClose(): void;
+  onReview(): void;
+  onRefresh(): Promise<unknown>;
+  onCancel?: () => void;
+}) {
   const engine = useEngine();
   const answering = useRef(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -32,7 +49,7 @@ export function HostKeyDialog({ prompt, changed, onClose, onReview, onRefresh, o
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       compact
       className="ssh-host-key-dialog"
       title={changed ? "主机密钥发生变化" : "首次连接：确认主机身份"}

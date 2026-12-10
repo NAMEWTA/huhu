@@ -1,4 +1,4 @@
-import { Button, Dialog, Segmented, controlMotion } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, Segmented, controlMotion } from "@huhu/ui";
 import { Activity, Cpu, HardDrive, MemoryStick } from "lucide-react";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";
@@ -330,12 +330,17 @@ function ActiveMonitorSidebar({ hostId, shellId, name, shown, dock, onDock, onCl
           </div>
         </>
       )}
-      {detail && current && (
-        <Dialog open wide title={`详细采样 · ${name}`} onClose={() => setDetail(false)}>
-          <MonitorMetrics host={current.host} status={false} />
-        </Dialog>
-      )}
-      {tools && <MonitorTools hostId={hostId} shellId={shellId} name={name} onClose={() => showTools(false)} />}
+      <DialogPresence>
+        {(presentation) =>
+          detail &&
+          current && (
+            <Dialog {...presentation} wide title={`详细采样 · ${name}`} onClose={() => setDetail(false)}>
+              <MonitorMetrics host={current.host} status={false} />
+            </Dialog>
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>{(presentation) => tools && <MonitorTools presentation={presentation} hostId={hostId} shellId={shellId} name={name} onClose={() => showTools(false)} />}</DialogPresence>
     </aside>
   );
 }

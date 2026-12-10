@@ -1,6 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
+import { DialogPresence, MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
 import { Folder, List, PanelLeft, Play } from "lucide-react";
 import { createRequestId, host as desktopHost, queryKey, randomUuidV4, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -926,42 +926,50 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
         </Button>
         <span className="ssh-status-hosts">{hosts.length} 台主机</span>
       </footer>
-      {palette && (
-        <Dialog open title="SSH 命令" onClose={() => showPalette(false)} dismissOnBackdrop>
-          <SearchBox value={commandQuery} onChange={setCommandQuery} placeholder="搜索命令或主机" />
-          <ul className="ssh-command-results">
-            {commandResults.map(({ label, run }, index) => (
-              <li key={index}>
-                <ContentButton
-                  variant="navigation"
-                  onClick={() => {
-                    showPalette(false);
-                    run();
-                  }}
-                >
-                  {label}
-                </ContentButton>
-              </li>
-            ))}
-          </ul>
-          {!commandResults.length && <p>没有匹配项</p>}
-        </Dialog>
-      )}
-      {transfers && (
-        <Dialog
-          open
-          wide
-          title="传输中心"
-          onClose={() => showTransfers(false)}
-          actions={
-            <Button variant="primary" onClick={() => showTransfers(false)}>
-              完成
-            </Button>
-          }
-        >
-          <TransferCenter onOrigin={openTransferOrigin} />
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          palette && (
+            <Dialog {...presentation} title="SSH 命令" onClose={() => showPalette(false)} dismissOnBackdrop>
+              <SearchBox value={commandQuery} onChange={setCommandQuery} placeholder="搜索命令或主机" />
+              <ul className="ssh-command-results">
+                {commandResults.map(({ label, run }, index) => (
+                  <li key={index}>
+                    <ContentButton
+                      variant="navigation"
+                      onClick={() => {
+                        showPalette(false);
+                        run();
+                      }}
+                    >
+                      {label}
+                    </ContentButton>
+                  </li>
+                ))}
+              </ul>
+              {!commandResults.length && <p>没有匹配项</p>}
+            </Dialog>
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          transfers && (
+            <Dialog
+              {...presentation}
+              wide
+              title="传输中心"
+              onClose={() => showTransfers(false)}
+              actions={
+                <Button variant="primary" onClick={() => showTransfers(false)}>
+                  完成
+                </Button>
+              }
+            >
+              <TransferCenter onOrigin={openTransferOrigin} />
+            </Dialog>
+          )
+        }
+      </DialogPresence>
       {desktop && (
         <HostImportDialog
           key={engine.vaultId}
@@ -976,128 +984,168 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           }}
         />
       )}
-      {reviewAllowed && trust && dismissed !== trust.promptId && (
-        <HostKeyDialog
-          key={trust.promptId}
-          prompt={trust}
-          changed={challenge?.state === "key-changed"}
-          onClose={() => setDismissed(trust.promptId)}
-          onReview={() => openReview(trust)}
-          onRefresh={refetchConnections}
-          {...(challenge?.state === "waiting" && {
-            onCancel: () => {
-              if (openingFiles) openingFiles.controller.abort();
-              else if (challenge?.purpose === "shell") {
-                void engine.call("ssh.hostKey.decide", { attemptId: trust.attemptId, promptId: trust.promptId, hop: trust.hop, accept: false }, { write: true }).then(
-                  () => refetchConnections(),
-                  (cause: unknown) => setError(message(cause)),
-                );
-              } else void disconnect(trust.target.id).catch((cause) => setError(message(cause)));
-              setDismissed(trust.promptId);
-            },
-          })}
-        />
+      {reviewAllowed && trust && (
+        <DialogPresence key={trust.promptId}>
+          {(presentation) =>
+            dismissed !== trust.promptId && (
+              <HostKeyDialog
+                key={trust.promptId}
+                prompt={trust}
+                changed={challenge?.state === "key-changed"}
+                onClose={() => setDismissed(trust.promptId)}
+                onReview={() => openReview(trust)}
+                onRefresh={refetchConnections}
+                {...(challenge?.state === "waiting" && {
+                  onCancel: () => {
+                    if (openingFiles) openingFiles.controller.abort();
+                    else if (challenge?.purpose === "shell") {
+                      void engine.call("ssh.hostKey.decide", { attemptId: trust.attemptId, promptId: trust.promptId, hop: trust.hop, accept: false }, { write: true }).then(
+                        () => refetchConnections(),
+                        (cause: unknown) => setError(message(cause)),
+                      );
+                    } else void disconnect(trust.target.id).catch((cause) => setError(message(cause)));
+                    setDismissed(trust.promptId);
+                  },
+                })}
+              />
+            )
+          }
+        </DialogPresence>
       )}
-      {reviewAllowed && auth && dismissed !== auth.promptId && (
-        <AuthenticationDialog key={auth.promptId} prompt={auth} round={rounds.get(`${auth.attemptId}:${auth.hop}`)?.round} onClose={() => setDismissed(auth.promptId)} onAnswered={refetchConnections} />
+      {reviewAllowed && auth && (
+        <DialogPresence key={auth.promptId}>
+          {(presentation) =>
+            dismissed !== auth.promptId && (
+              <AuthenticationDialog presentation={presentation} key={auth.promptId} prompt={auth} round={rounds.get(`${auth.attemptId}:${auth.hop}`)?.round} onClose={() => setDismissed(auth.promptId)} onAnswered={refetchConnections} />
+            )
+          }
+        </DialogPresence>
       )}
-      {(hostAction?.kind === "create" || hostAction?.kind === "edit") && (
-        <HostEditorDialog
-          key={latestHost?.id ?? "new"}
-          editing={latestHost}
-          hosts={hosts}
-          directory={directory.data}
-          routeMode={hostAction.kind === "edit" && hostAction.route ? "parent" : "address"}
-          {...(hostAction.kind === "create" && { createDraft: hostDraft, onKeepDraft: setHostDraft })}
-          onClose={() => setHostAction(null)}
-          onSaved={async (id, connectAfterSave, warning) => {
-            if (hostAction.kind === "create") setHostDraft(undefined);
-            await hostApplied(id);
-            if (connectAfterSave) await connect({ id });
-            if (warning) setError(warning);
-          }}
-          onTemporary={connectTemporary}
-        />
-      )}
-      {latestHost && (hostAction?.kind === "copy" || hostAction?.kind === "remove") && (
-        <HostRecordActionDialog action={hostAction.kind} host={latestHost} hosts={hosts} onClose={() => setHostAction(null)} onApplied={hostApplied} onEdit={(host) => setHostAction({ kind: "edit", host })} onRefresh={refresh} />
-      )}
-      {quickTarget !== undefined && (
-        <QuickConnectionDialog
-          initial={quickTarget}
-          onClose={() => setQuickTarget(undefined)}
-          onStarted={(session) => {
-            setQuickTarget(undefined);
-            openTab({ id: session.id, hostId: session.hostId, quick: session });
-          }}
-        />
-      )}
-      {execHost && (
-        <Dialog
-          open
-          wide
-          title="执行远程命令"
-          onClose={() => {
-            if (!runningExec) setExecHost(undefined);
-          }}
-          error={execError}
-        >
-          <form
-            className="hu-stack"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void run();
-            }}
-          >
-            <Field label={t.exec}>
-              <input aria-label={t.exec} placeholder="uname -a" value={cmd} onChange={(event) => setCmd(event.currentTarget.value)} />
-            </Field>
-            <div className="ssh-workspace-controls">
-              {runningExec && (
-                <Button disabled={runningExec.stopping} onClick={() => void cancelExec()}>
-                  {runningExec.stopping ? "正在等待退出" : "取消远程命令"}
-                </Button>
+      <DialogPresence>
+        {(presentation) =>
+          (hostAction?.kind === "create" || hostAction?.kind === "edit") && (
+            <HostEditorDialog
+              presentation={presentation}
+              key={latestHost?.id ?? "new"}
+              editing={latestHost}
+              hosts={hosts}
+              directory={directory.data}
+              routeMode={hostAction.kind === "edit" && hostAction.route ? "parent" : "address"}
+              {...(hostAction.kind === "create" && { createDraft: hostDraft, onKeepDraft: setHostDraft })}
+              onClose={() => setHostAction(null)}
+              onSaved={async (id, connectAfterSave, warning) => {
+                if (hostAction.kind === "create") setHostDraft(undefined);
+                await hostApplied(id);
+                if (connectAfterSave) await connect({ id });
+                if (warning) setError(warning);
+              }}
+              onTemporary={connectTemporary}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          latestHost &&
+          (hostAction?.kind === "copy" || hostAction?.kind === "remove") && (
+            <HostRecordActionDialog
+              presentation={presentation}
+              action={hostAction.kind}
+              host={latestHost}
+              hosts={hosts}
+              onClose={() => setHostAction(null)}
+              onApplied={hostApplied}
+              onEdit={(host) => setHostAction({ kind: "edit", host })}
+              onRefresh={refresh}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          quickTarget !== undefined && (
+            <QuickConnectionDialog
+              presentation={presentation}
+              initial={quickTarget}
+              onClose={() => setQuickTarget(undefined)}
+              onStarted={(session) => {
+                setQuickTarget(undefined);
+                openTab({ id: session.id, hostId: session.hostId, quick: session });
+              }}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          execHost && (
+            <Dialog
+              {...presentation}
+              wide
+              title="执行远程命令"
+              onClose={() => {
+                if (!runningExec) setExecHost(undefined);
+              }}
+              error={execError}
+            >
+              <form
+                className="hu-stack"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void run();
+                }}
+              >
+                <Field label={t.exec}>
+                  <input aria-label={t.exec} placeholder="uname -a" value={cmd} onChange={(event) => setCmd(event.currentTarget.value)} />
+                </Field>
+                <div className="ssh-workspace-controls">
+                  {runningExec && (
+                    <Button disabled={runningExec.stopping} onClick={() => void cancelExec()}>
+                      {runningExec.stopping ? "正在等待退出" : "取消远程命令"}
+                    </Button>
+                  )}
+                  <Button variant="primary" type="submit" icon={Play} disabled={!cmd.trim() || Boolean(runningExec)}>
+                    {t.run}
+                  </Button>
+                </div>
+              </form>
+              {jobs.data?.map(({ jobId, state }) => (
+                <div key={jobId} className="ssh-workspace-controls">
+                  <code>{jobId}</code>
+                  <span>{state}</span>
+                  {["connecting", "ready", "dispatching", "running"].includes(state) && (
+                    <Button
+                      onClick={() =>
+                        void engine.call("ssh.jobs.cancel", { jobId }, { write: true }).then(
+                          () => jobs.refetch(),
+                          (cause: unknown) => setExecError(message(cause)),
+                        )
+                      }
+                    >
+                      取消外部作业
+                    </Button>
+                  )}
+                </div>
+              ))}
+              {result && (
+                <div className="ssh-exec-result" role="status">
+                  <code>$ {result.command}</code> <Badge tone={result.value.exitCode === 0 ? "success" : "neutral"}>{execStatus(result.value)}</Badge>
+                  {result.value.stdout.truncated && <p>标准输出已截断，跳过 {result.value.stdout.skippedBytes} 字节。</p>}
+                  {result.value.stderr.truncated && <p>标准错误已截断，跳过 {result.value.stderr.skippedBytes} 字节。</p>}
+                  <h4>标准输出</h4>
+                  <pre data-testid="exec-output">{result.value.stdout.text}</pre>
+                  {result.value.stderr.text && (
+                    <>
+                      <h4>标准错误</h4>
+                      <pre data-testid="exec-stderr">{result.value.stderr.text}</pre>
+                    </>
+                  )}
+                </div>
               )}
-              <Button variant="primary" type="submit" icon={Play} disabled={!cmd.trim() || Boolean(runningExec)}>
-                {t.run}
-              </Button>
-            </div>
-          </form>
-          {jobs.data?.map(({ jobId, state }) => (
-            <div key={jobId} className="ssh-workspace-controls">
-              <code>{jobId}</code>
-              <span>{state}</span>
-              {["connecting", "ready", "dispatching", "running"].includes(state) && (
-                <Button
-                  onClick={() =>
-                    void engine.call("ssh.jobs.cancel", { jobId }, { write: true }).then(
-                      () => jobs.refetch(),
-                      (cause: unknown) => setExecError(message(cause)),
-                    )
-                  }
-                >
-                  取消外部作业
-                </Button>
-              )}
-            </div>
-          ))}
-          {result && (
-            <div className="ssh-exec-result" role="status">
-              <code>$ {result.command}</code> <Badge tone={result.value.exitCode === 0 ? "success" : "neutral"}>{execStatus(result.value)}</Badge>
-              {result.value.stdout.truncated && <p>标准输出已截断，跳过 {result.value.stdout.skippedBytes} 字节。</p>}
-              {result.value.stderr.truncated && <p>标准错误已截断，跳过 {result.value.stderr.skippedBytes} 字节。</p>}
-              <h4>标准输出</h4>
-              <pre data-testid="exec-output">{result.value.stdout.text}</pre>
-              {result.value.stderr.text && (
-                <>
-                  <h4>标准错误</h4>
-                  <pre data-testid="exec-stderr">{result.value.stderr.text}</pre>
-                </>
-              )}
-            </div>
-          )}
-        </Dialog>
-      )}
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </div>
   );
 }
