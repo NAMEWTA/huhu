@@ -38,18 +38,22 @@ function prepareLedger(vault: string) {
     zone: "UTC",
   };
   for (let index = 0; index < uxMotionRecordCount; index++) {
-    saveRecord(state, {
-      type: index % 2 === 0 ? "expense" : "income",
-      occurredAt: new Date(Date.UTC(2026, 0, 1 + Math.floor(index / 20), 0, index % 20)).toISOString(),
-      currency: "TWD",
-      accountId,
-      amountMinor: String((index + 1) * 100),
-      payee: null,
-      memo: `UX12 样本 ${index}`,
-      categoryId: null,
-      tagIds: [],
-      attachmentIds: [],
-    }, `UX12 流水 ${index}`);
+    saveRecord(
+      state,
+      {
+        type: index % 2 === 0 ? "expense" : "income",
+        occurredAt: new Date(Date.UTC(2026, 0, 1 + Math.floor(index / 20), 0, index % 20)).toISOString(),
+        currency: "TWD",
+        accountId,
+        amountMinor: String((index + 1) * 100),
+        payee: null,
+        memo: `UX12 样本 ${index}`,
+        categoryId: null,
+        tagIds: [],
+        attachmentIds: [],
+      },
+      `UX12 流水 ${index}`,
+    );
   }
   const { zone: _zone, ...stored } = state;
   const write = (name: string, data: unknown) => {
@@ -64,11 +68,15 @@ function prepareLedger(vault: string) {
 export async function openUxMotionApp() {
   using tasks = mkdtempDisposableSync(path.join(tmpdir(), "huhu-ux12-tasks-"));
   await seedTaskScrollVault(tasks.path, uxMotionRecordCount);
-  return openApp({}, withPluginChoices({ tasks: true, inbox: true, ledger: true }, (vault) => {
-    cpSync(tasks.path, vault, { recursive: true });
-    prepareInbox(vault);
-    prepareLedger(vault);
-  }), process.env["HUHU_UX12_DESKTOP_APP"]);
+  return openApp(
+    {},
+    withPluginChoices({ tasks: true, inbox: true, ledger: true }, (vault) => {
+      cpSync(tasks.path, vault, { recursive: true });
+      prepareInbox(vault);
+      prepareLedger(vault);
+    }),
+    process.env["HUHU_UX12_DESKTOP_APP"],
+  );
 }
 
 export async function readUxMotionCounts(page: Page) {
