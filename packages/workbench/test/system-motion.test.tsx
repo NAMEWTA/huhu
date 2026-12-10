@@ -5,7 +5,6 @@ import { MotionProvider, SlideDrawer } from "@huhu/ui";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SshModule } from "../../../plugins/ssh/src/ui/SshModule.js";
-import { HostAccessPage } from "../src/settings/HostAccessPage.js";
 import { SettingsPagesContext } from "../src/contributions.js";
 import { GatewayModule } from "../src/gateway/GatewayModule.js";
 import { HealthModule } from "../src/health/HealthModule.js";
