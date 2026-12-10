@@ -108,7 +108,7 @@ test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同�
     const { link } = await createWebAccess(desktop, await startLocalHost(desktop), "手机 SSH 验收");
     const browser = await chromium.launch();
     try {
-      const web = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "zh-CN", reducedMotion: "reduce" });
+      const web = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "zh-CN", reducedMotion: "reduce", colorScheme: "light" });
       await connectWebWorkbench(web, link);
       await web.getByTestId("workbench-nav-button").tap();
       await web.getByTestId("workbench-drawer").getByTestId("drawer-module-ssh").tap();
@@ -125,6 +125,7 @@ test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同�
       await review.getByRole("button", { name: "信任并连接", exact: true }).tap();
       const terminal = ssh.getByTestId("terminal-view");
       await expect(terminal).toHaveAttribute("data-state", "open");
+      const original = await terminal.elementHandle();
       await typeCommand(web, "printf '%s%s\\n' UX11_SSH_ BEFORE");
       await expect(terminal.locator(".xterm-rows")).toContainText("UX11_SSH_BEFORE");
       const list = () => call<{ id: string; state: string }[]>(desktop, "ssh.shells.list", { hostId });
@@ -149,9 +150,14 @@ test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同�
       await ssh.getByRole("button", { name: "断开", exact: true }).tap();
       await expect(ending).toContainText("断开 SSH 连接？");
       await ending.getByRole("button", { name: "继续使用" }).tap();
+      await expect(web.locator("html")).toHaveAttribute("data-mode", "light");
+      await web.emulateMedia({ colorScheme: "dark" });
+      await expect(web.locator("html")).toHaveAttribute("data-mode", "dark");
+      await expect(terminal.locator(".xterm-rows")).toContainText("UX11_SSH_BEFORE");
       await web.setViewportSize({ width: 320, height: 760 });
       await typeCommand(web, "printf '%s%s\\n' UX11_SSH_ AFTER");
       await expect(terminal.locator(".xterm-rows")).toContainText("UX11_SSH_AFTER");
+      expect(await terminal.evaluate((node, before) => node === before, original!)).toBe(true);
       await expect.poll(() => list().then((rows) => rows.find(({ id }) => id === session.id)?.state)).toBe("running");
     } finally {
       await browser.close();
