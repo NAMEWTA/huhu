@@ -107,7 +107,9 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
                   {task.due ? ` · ${task.due}` : ""}
                 </span>
               </div>
-              <Badge>{task.type === "agent" ? "Agent" : "手动"}</Badge>
+              <span className="tasks-home-widget-type">
+                <Badge>{task.type === "agent" ? "Agent" : "手动"}</Badge>
+              </span>
               <IconButton
                 icon={ChevronRight}
                 label={`打开任务 ${task.title}`}

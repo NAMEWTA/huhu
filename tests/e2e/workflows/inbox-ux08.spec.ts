@@ -130,15 +130,18 @@ test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达
           },
         };
       });
+      let observation;
       try {
         await trigger.click();
         await expect(trigger).toHaveAttribute("aria-current", "true");
         await expect(detail.getByRole("heading", { name: record, exact: true })).toBeVisible();
       } finally {
-        const observation = await pointer.evaluate((listener) => listener.finish());
+        observation = await pointer.evaluate((listener) => listener.finish());
         await pointer.dispose();
         await testInfo.attach(`收件点击-${kind}`, { body: JSON.stringify({ expectedId: original.id, ...observation }), contentType: "application/json" });
       }
+      expect(observation.hits).toEqual([expect.objectContaining({ type: "pointerdown", recordId: original.id, testId: "capture-item" }), expect.objectContaining({ type: "click", recordId: original.id, testId: "capture-item" })]);
+      expect(observation).toMatchObject({ selectedId: original.id, detailId: original.id, detailTitle: record });
       await detail.getByRole("button", { name: `转为${label}`, exact: true }).click();
       const dialog = page.getByRole("dialog", { name: `转为${label}`, exact: true });
       await dialog.getByRole("textbox", { name: `${label}名称`, exact: true }).fill(title);
