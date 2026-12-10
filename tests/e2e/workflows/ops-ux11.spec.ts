@@ -35,6 +35,7 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
     await editor.getByTestId("safe-save").click();
     const search = page.getByPlaceholder("搜索名称、账号、标签或备注…");
     await search.fill("演示账号");
+    await expect(search).toHaveValue("演示账号");
     await page.getByTestId("safe-item").filter({ hasText: "演示账号" }).click();
     await expect(page.getByRole("button", { name: "复制网址", exact: true })).toBeVisible();
     await expect(page.getByText("https://example.test/fixture", { exact: true })).toBeVisible();
@@ -42,7 +43,9 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
     await page.getByRole("button", { name: "编辑账号", exact: true }).click();
     await editor.getByLabel("手机号").fill("23456");
     await editor.getByTestId("safe-save").click();
+    await expect(editor).toBeHidden();
     await expect(search).toHaveValue("演示账号");
+    await expect(page.getByText("23456", { exact: true })).toBeVisible();
     for (const label of ["复制账号", "复制手机号", "复制邮箱"]) await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "复制密码", exact: true }).click();
     await expect(page.getByTestId("safe-clipboard-countdown")).toContainText(/剪贴板将在 d+ 秒后自动清除/);

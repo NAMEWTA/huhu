@@ -19,6 +19,7 @@ const harness = vi.hoisted(() => ({
   lockImpl: undefined as undefined | (() => Promise<unknown>),
   status: undefined as unknown,
   failCatalog: false,
+  nextCatalogRead: undefined as Promise<void> | undefined,
   extraAccount: false,
   statusRefetch: vi.fn(async () => undefined),
 }));
@@ -35,6 +36,11 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
           return harness.lockImpl?.();
         case "safe.entries.list":
           if (harness.failCatalog) throw new Error("catalog unavailable");
+          if (harness.nextCatalogRead) {
+            const pending = harness.nextCatalogRead;
+            harness.nextCatalogRead = undefined;
+            await pending;
+          }
           return { revision: 1, entries: harness.entries.map(({ entryId, revision }) => ({ entryId, revision })) };
         case "safe.tags.list":
           return { revision: 1, tags: [] };
@@ -52,6 +58,11 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
               ...(harness.extraAccount ? [{ accountId: "extra", account: "备用账号", phone: "", email: "", note: "", hasPassword: false, createdAt: stamp, updatedAt: stamp }] : []),
             ],
           };
+        }
+        case "safe.entries.create": {
+          const entryId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3";
+          harness.entries.push({ entryId, revision: 2, name: String(input["name"]) });
+          return { entryId, accountId: A2, revision: 2, catalogRevision: 2 };
         }
         case "safe.accounts.reveal":
           return harness.revealImpl?.(options!.signal) ?? { password: SECRET };
@@ -128,6 +139,7 @@ beforeEach(() => {
   harness.lockImpl = undefined;
   harness.status = undefined;
   harness.failCatalog = false;
+  harness.nextCatalogRead = undefined;
   harness.extraAccount = false;
   harness.entries = [
     { entryId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1", revision: 1, name: "第一条" },
@@ -381,25 +393,40 @@ test("收到手动锁定事件后，已取回但迟到的密码响应不能写�
   expect(host.textContent).not.toContain(SECRET);
 });
 
-test("保存账号保留搜索，留空时仅发送保留密码的操作", async () => {
+test("新建后立即搜索并更新手机号，目录刷新交还键盘且保留搜索", async () => {
   await mount("reduced");
+  const fill = async (input: HTMLInputElement, value: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const field = (label: string) => {
+    const heading = [...host.querySelectorAll("dialog label")].find((node) => node.textContent === label) as HTMLLabelElement;
+    return host.querySelector<HTMLInputElement>(`[id="${heading.htmlFor}"]`)!;
+  };
+  await click(host.querySelector('[data-testid="safe-new"]'));
+  await fill(field("名称（必填）"), "演示账号");
+  await fill(field("账号（必填）"), "fixture");
+
+  const pending = deferred<void>();
+  harness.nextCatalogRead = pending.promise;
+  await click(host.querySelector('[data-testid="safe-save"]'));
+  expect(host.querySelector('[data-testid="safe-item-dialog"]')).toBeNull();
   const search = host.querySelector<HTMLInputElement>('input[placeholder="搜索名称、账号、标签或备注…"]')!;
-  await act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "第一");
-    search.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await act(() => search.focus());
+  await act(() => pending.resolve());
+  expect(document.activeElement).toBe(search);
+  await fill(search, "演示账号");
+  expect(rows()).toBe(1);
   await openFirstDetail();
   await click(button("编辑账号"));
-  const phone = host.querySelector<HTMLInputElement>('dialog input[type="tel"]')!;
-  await act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(phone, "12345");
-    phone.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await click(button("保存"));
+  await fill(host.querySelector<HTMLInputElement>('dialog input[type="tel"]')!, "23456");
+  await click(host.querySelector('[data-testid="safe-save"]'));
   await settle();
-  expect(search.value).toBe("第一");
+  expect(search.value).toBe("演示账号");
   expect(host.contains(search)).toBe(true);
-  expect(harness.calls.find(({ capability }) => capability === "safe.accounts.update")?.input).toMatchObject({ phone: "12345", password: { kind: "keep" } });
+  expect(rows()).toBe(1);
+  expect(harness.calls.find(({ capability }) => capability === "safe.accounts.update")?.input).toMatchObject({ phone: "23456", password: { kind: "keep" } });
 });
 
 test("锁定屏幕自动聚焦，冷却按秒更新并在到期后刷新", async () => {
