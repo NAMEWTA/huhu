@@ -64,7 +64,7 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     try {
       await expect(page.getByText("已暂存 2 个文件", { exact: true })).toBeVisible();
     } catch (failure) {
-      const state = await call(page, "git.status").catch((error: unknown) => ({ error: String(error) }));
+      const state = await call(page, "git.status", {}).catch((error: unknown) => ({ error: String(error) }));
       const alerts = await page.getByTestId("git-page").getByRole("alert").allTextContents();
       await test.info().attach("git-stage-business-state", { contentType: "application/json", body: JSON.stringify({ state, alerts }, null, 2) });
       throw failure;
