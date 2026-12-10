@@ -1,3 +1,4 @@
+import { Button, ContentButton } from "@huhu/ui/controls";
 import {
   Banner,
   ControlsProvider,
@@ -68,9 +69,9 @@ class ModuleBoundary extends Component<{ children: ReactNode; moduleId: string }
         <div className="hu-module-error" role="alert">
           <strong>这个模块出错了</strong>
           <span>{this.state.error.message}</span>
-          <button type="button" className="hu-btn" onClick={() => this.setState({ error: null })}>
+          <Button onClick={() => this.setState({ error: null })}>
             重新加载模块
-          </button>
+          </Button>
         </div>
       );
     }
@@ -161,9 +162,9 @@ function SectionNavigation({
       {sections.map((section, i) => (
         <Fragment key={section.id}>
           {section.group && section.group !== sections[i - 1]?.group ? <div className="shell-section-nav-group">{section.group}</div> : null}
-          <button
+          <ContentButton
             ref={section.id === current ? currentRef : undefined}
-            type="button"
+            variant="navigation"
             data-press
             title={section.label}
             data-testid={`${moduleId}-nav-${section.id}`}
@@ -174,7 +175,7 @@ function SectionNavigation({
               {section.icon}
             </span>
             <span className="shell-nav-label">{section.label}</span>
-          </button>
+          </ContentButton>
         </Fragment>
       ))}
     </nav>
@@ -443,9 +444,9 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
             title="此功能当前不可用"
             hint={registry.moduleUnavailableReason(s.activeModule!) ?? "请查看插件状态。"}
             action={
-              <button type="button" className="hu-btn" onClick={() => void s.openModule("plugins")}>
+              <Button onClick={() => void s.openModule("plugins")}>
                 打开插件中心
-              </button>
+              </Button>
             }
           />
         ) : (
@@ -453,9 +454,9 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
             title="没有打开的功能"
             hint={narrow ? "从工作台导航选择模块。" : "选择左侧的模块开始。"}
             action={
-              <button type="button" className="hu-btn" onClick={openPaletteFromButton}>
+              <Button onClick={openPaletteFromButton}>
                 打开功能标签
-              </button>
+              </Button>
             }
           />
         ),
@@ -524,10 +525,10 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                   {[...main, ...system].map((m) => {
                     const on = m.id === s.activeModule;
                     return (
-                      <button
+                      <ContentButton
                         key={m.id}
                         ref={on ? currentNavItemRef : undefined}
-                        type="button"
+                        variant="navigation"
                         data-press
                         data-testid={`drawer-module-${m.id}`}
                         aria-current={on ? "page" : undefined}
@@ -546,12 +547,12 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                           {m.icon}
                         </span>
                         <span className="shell-nav-label">{m.title}</span>
-                      </button>
+                      </ContentButton>
                     );
                   })}
                   {onOpenTour ? (
-                    <button
-                      type="button"
+                    <ContentButton
+                      variant="navigation"
                       data-press
                       data-testid="drawer-tour"
                       onClick={() => {
@@ -563,7 +564,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                         <Compass />
                       </span>
                       <span className="shell-nav-label">工作台导览</span>
-                    </button>
+                    </ContentButton>
                   ) : undefined}
                 </nav>
               </SlideDrawer>
@@ -725,9 +726,9 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                           tone={engineState === "starting" ? "blue" : "danger"}
                           action={
                             engineState === "crashed" || engineState === "stopped" ? (
-                              <button type="button" className="hu-btn" onClick={onRestartEngine}>
+                              <Button onClick={onRestartEngine}>
                                 重启引擎
-                              </button>
+                              </Button>
                             ) : null
                           }
                         >

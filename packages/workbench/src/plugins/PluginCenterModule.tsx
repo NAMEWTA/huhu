@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { hasPluginContributions, type PluginReasonCode, type PluginSelectionResult, type PluginStatus } from "@huhu/contracts";
 import { Badge, Banner, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, PageHead, SearchBox, Segmented, SlideDrawer, SwipeCategoryBar, useNarrowNavigation, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import { Blocks, ExternalLink, House, List, PackageOpen, RefreshCw, RotateCcw, Settings2 } from "lucide-react";
@@ -264,11 +265,11 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     return (
       <div className="hu-resource-list shell-system-resource-list">
         {rows.map((p) => (
-          <button aria-current={p.id === selected?.id} key={p.id} type="button" className={`shell-plugin-list-row ${p.id === selected?.id ? "active" : ""}`} data-testid="plugin-row" data-plugin={p.id} onClick={() => select(p.id)}>
+          <ContentButton variant="navigation" aria-current={p.id === selected?.id} key={p.id} data-testid="plugin-row" data-plugin={p.id} onClick={() => select(p.id)}>
             <span className="shell-plugin-mini-icon">{icons[p.id] ?? <Blocks size={17} aria-hidden />}</span>
             <strong className="hu-flex-fill">{p.title}</strong>
             <span className={`shell-tiny-status ${p.runtimeState === "active" ? "on" : p.runtimeState === "failed" ? "failed" : ""}`} aria-label={stateLabel(p)} />
-          </button>
+          </ContentButton>
         ))}
         {!rows.length && <p className="plugin-center-placeholder">{term || status !== "all" ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "没有内置插件"}</p>}
       </div>
@@ -514,16 +515,14 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
                 header: "插件",
                 width: 180,
                 cell: (p) => (
-                  <button
-                    className="hu-btn"
-                    type="button"
+                  <Button
                     onClick={() => {
                       switchOrigin(p.origin);
                       select(p.id);
                     }}
                   >
                     {p.title}
-                  </button>
+                  </Button>
                 ),
               },
               { id: "state", header: "运行状态", width: 140, cell: (p) => <RuntimeBadge plugin={p} /> },

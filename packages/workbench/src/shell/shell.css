@@ -826,31 +826,13 @@
     display: grid;
     gap: var(--space-1);
   }
-  :is(.shell-section-nav, .shell-drawer-nav) > button {
-    display: grid;
-    grid-template-columns: var(--control-icon-size, 18px) minmax(0, 1fr);
-    align-items: center;
-    gap: var(--space-2);
-    inline-size: 100%;
-    min-block-size: var(--row-h);
-    padding: 6px var(--space-2);
-    border-radius: var(--radius-control);
-    font-size: var(--fs-list);
-    text-align: start;
-    color: var(--muted);
-  }
-  :is(.shell-section-nav, .shell-drawer-nav) > button:hover {
-    background: var(--muted-bg);
-    color: var(--text);
-  }
-  :is(.shell-section-nav, .shell-drawer-nav) > button[aria-current="page"] {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    font-weight: 600;
-  }
   :is(.shell-nav-icon, .shell-command-icon) {
     display: grid;
     place-items: center;
+  }
+  .shell-nav-icon {
+    flex: none;
+    inline-size: var(--control-icon-size, 18px);
   }
   :is(.shell-nav-icon, .shell-command-icon) > svg {
     inline-size: 100%;
@@ -861,11 +843,6 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-  @media (pointer: coarse) {
-    :is(.shell-section-nav, .shell-drawer-nav) > button {
-      min-block-size: var(--control-hit-size, 44px);
-    }
   }
   .shell-nav-bottom {
     margin-top: auto;
@@ -1824,35 +1801,6 @@
     line-height: 1.6;
     flex-shrink: 0;
   }
-  .shell-plugin-list-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 11px 9px;
-    width: 100%;
-    text-align: left;
-    border-radius: 7px;
-    min-width: 0;
-    color: var(--muted);
-    margin-bottom: 3px;
-  }
-  .shell-plugin-list-row.active {
-    background: var(--accent-soft);
-    color: var(--text);
-  }
-  .shell-plugin-list-row:hover {
-    background: var(--muted-bg);
-  }
-  .shell-plugin-list-row strong {
-    font-weight: 500;
-    font-size: 12px;
-    display: block;
-  }
-  .shell-plugin-list-row small {
-    font-size: 12px;
-    color: var(--faint);
-    font-family: var(--font-mono);
-  }
   .shell-plugin-mini-icon {
     width: 31px;
     height: 31px;
@@ -2373,18 +2321,6 @@
     }
   }
   @media (max-width: 1000px) {
-    .shell-plugin-list-row {
-      gap: 8px;
-      padding-left: 6px;
-      padding-right: 6px;
-    }
-  }
-  @media (max-width: 1000px) {
-    .shell-plugin-list-row strong {
-      font-size: 12px;
-    }
-  }
-  @media (max-width: 1000px) {
     .shell-plugin-mini-icon {
       width: 28px;
       height: 28px;
@@ -2559,16 +2495,6 @@
     .shell-system-resource-list {
       padding-left: 4px;
       padding-right: 4px;
-    }
-  }
-  @media (max-width: 520px) {
-    .shell-plugin-list-row small {
-      font-size: 12px;
-    }
-  }
-  @media (max-width: 520px) {
-    .shell-plugin-list-row strong {
-      font-size: 12px;
     }
   }
   @media (max-width: 520px) {
@@ -3128,8 +3054,7 @@
     }
   }
   @media (forced-colors: active) {
-    .shell-rail-item.active,
-    .shell-section-nav button[aria-current="page"] {
+    .shell-rail-item.active {
       outline: 1px solid Highlight;
       outline-offset: -2px;
     }

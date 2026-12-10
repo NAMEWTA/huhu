@@ -36,9 +36,15 @@
   gap: 9px;
   padding: 5px 10px;
 }
-.hu-control-content[data-content-variant="navigation"][aria-current="page"] {
+.hu-control-content[data-content-variant="navigation"]:is([aria-current="page"], [aria-current="true"]) {
   background: var(--selection);
   font-weight: 650;
+}
+@media (forced-colors: active) {
+  .hu-control-content[data-content-variant="navigation"]:is([aria-current="page"], [aria-current="true"]) {
+    outline: 1px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 .hu-control-content[data-content-variant="disclosure"] {
   display: flex;
@@ -203,7 +209,9 @@
   opacity: 0.5;
 }
 @media (pointer: coarse) {
-  .hu-control-content {
+  .hu-control-content[data-content-variant],
+  .hu-control-completion,
+  .hu-control-round-submit {
     min-block-size: var(--control-hit-size);
   }
   [data-control-hit-box] :is(.hu-btn, .hu-icon-btn, .hu-swipe-tab, .hu-master-detail-back),
