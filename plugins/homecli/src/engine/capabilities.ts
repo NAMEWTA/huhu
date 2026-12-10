@@ -51,6 +51,7 @@ const LaunchTarget = z.object({
 const SessionLaunchInput = LaunchTarget.extend({ requestId: z.string().min(8) }).strict();
 export const ShellLaunchInput = SessionLaunchInput.extend({ provider: z.literal("shell") });
 const EnvironmentSelection = z.strictObject({ id: z.uuidv4(), revision: z.uuidv4() });
+const optionalEnvironment = { environment: EnvironmentSelection.optional() };
 const ApprovedEnvironment = EnvironmentSelection.extend({ approval: z.string().regex(/^[0-9a-f]{64}$/) });
 const InteractiveTarget = LaunchTarget.omit({ command: true, shell: true }).extend({ checkoutRoot: z.string().min(1).max(4096).optional() });
 const WorkspaceProgram = InteractiveTarget.extend({
@@ -309,7 +310,7 @@ export const mainAgentDescriptors = {
     description: "在选定的 Space 中启动会话，按请求标识核对结果。",
     timeoutMs: hostPreparationTimeoutMs,
     idempotency: "handler",
-    input: SessionLaunchInput,
+    input: SessionLaunchInput.extend(optionalEnvironment),
     output: Session,
   }),
   workspaceLaunch: defineCapabilityDescriptor({
@@ -321,7 +322,7 @@ export const mainAgentDescriptors = {
     description: "将会话附加到选定的工作区分栏。",
     timeoutMs: hostPreparationTimeoutMs,
     idempotency: "handler",
-    input: WorkspaceLaunch,
+    input: WorkspaceLaunch.extend(optionalEnvironment),
     output: WorkspaceLaunchViewSchema,
   }),
   workspaceLaunchProtected: defineCapabilityDescriptor({
