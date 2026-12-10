@@ -77,7 +77,8 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
         if (inboxLayout === "split") await enter("收件箱");
         else await openModuleFromDrawer(page, "收件箱");
         await expect(inbox).toHaveAttribute("data-layout", inboxLayout);
-        await expect(inbox.getByRole("tabpanel").getByTestId("capture-item")).toHaveCount(recordCount);
+        await expect(inbox.getByRole("tab", { name: /待处理/ })).toHaveText(`待处理${recordCount}`);
+        await expect(inbox.getByRole("tabpanel").getByTestId("capture-item").first()).toBeVisible();
         if (inboxLayout === "split") {
           const first = inbox.locator('[data-record-id="cap-motion0"] [data-testid="capture-item"]');
           if ((await inbox.locator(inboxBody).textContent())?.trim() !== "动效采样收集 0") await first.click();

@@ -24,6 +24,13 @@
   min-height: 51px;
   flex-shrink: 0;
 }
+.hu-virtual-row-groups {
+  position: relative;
+}
+.hu-virtual-row-groups > [data-batch] {
+  position: absolute;
+  inset-inline: 0;
+}
 .hu-resource-list {
   overflow: auto;
   min-height: 0;
