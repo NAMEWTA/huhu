@@ -41,6 +41,7 @@ const MockCapabilityError = vi.hoisted(
 
 vi.mock("../../../packages/workbench/src/engine-client/react.js", () => ({ useEngine: () => fixture.engine }));
 vi.mock("@huhu/workbench", async () => ({
+  defineHomeWidgetContribution: (await import("../../../packages/workbench/src/contributions.js")).defineHomeWidgetContribution,
   SystemDeleteDialog: (await import("../../../packages/workbench/src/resources/SystemDeleteDialog.js")).SystemDeleteDialog,
   host: () => undefined,
   CapabilityError: MockCapabilityError,
@@ -1022,6 +1023,28 @@ test("月历跨月、工作台时区切换与选日预填，截止完成同日�
 });
 
 const editorTitle = () => get("task-editor").querySelector<HTMLInputElement>('input[aria-required="true"]')!;
+
+test("tasks.new 经导航确认后打开详细新建，首次加载期间重复请求只开一次", async () => {
+  const { createTasksContributions } = await import("../src/ui/index.js");
+  const navigate = vi.fn<(onOpen: () => void) => void>();
+  const tasks = createTasksContributions(navigate);
+  const View = tasks.modules[0]!.component;
+  const command = tasks.commands[0]!;
+  expect(command).toMatchObject({ id: "tasks.new", title: "新建任务", plugin: "tasks" });
+  const show = () => act(() => root.render(<MotionProvider preference="full"><View section="" onSection={vi.fn()} /></MotionProvider>));
+  fixture.zone = { ...fixture.zone, zone: null, lastKnownZone: null };
+  command.run();
+  show();
+  expect(get("task-editor")).toBeNull();
+  navigate.mock.calls[0]![0]();
+  command.run();
+  navigate.mock.calls[1]![0]();
+  fixture.zone = { ...fixture.zone, zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei" };
+  show();
+  expect(all("task-editor")).toHaveLength(1);
+  expect(editorTitle().value).toBe("");
+  expect(fixture.engine.call).not.toHaveBeenCalledWith("tasks.create", expect.anything(), expect.anything());
+});
 
 test("详细新建按原型顺序排列通用字段，Agent 目标接在正文之后", async () => {
   render();

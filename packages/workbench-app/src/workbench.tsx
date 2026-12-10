@@ -12,7 +12,7 @@ import { contributions as safeUi } from "@huhu/plugin-safe/ui";
 import { readSshFileWindow, readSshTerminalWindow, readSshToolWindow } from "@huhu/plugin-ssh/shared";
 import { contributions as sshUi, SshFileWindow, SshStartup, SshTerminalWindow, SshToolWindow, SshWorkspaceWindow } from "@huhu/plugin-ssh/ui";
 import { contributions as versioningUi } from "@huhu/plugin-versioning/ui";
-import { contributions as tasksUi, TaskRunDetails, taskRunLabel } from "@huhu/plugin-tasks/ui";
+import { createTasksContributions, TaskRunDetails, taskRunLabel } from "@huhu/plugin-tasks/ui";
 import {
   AppShell,
   ContributionRegistry,
@@ -189,7 +189,9 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
   const registry = useMemo(() => {
     const r = new ContributionRegistry();
     r.register(notesUi);
-    r.register(tasksUi);
+    r.register(createTasksContributions((onOpen) => {
+      void ui.getState().openModule("tasks", { onOpen, isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("tasks") });
+    }));
     r.register(inboxUi);
     r.register(
       createLedgerContributions(() => {
@@ -296,7 +298,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
       ],
     });
     return r;
-  }, [client, openNotification, ui]);
+  }, [endpoint, openNotification, ui]);
 
   useEffect(() => {
     if (endpoint && readAutomationOccurrenceLink(endpoint.vaultId) && ui.getState().activeModule !== "automations") {

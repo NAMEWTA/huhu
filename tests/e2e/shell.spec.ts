@@ -4242,7 +4242,15 @@ test("P39 插件开关与后台计数", async () => {
       await page.getByLabel("搜索模块、命令和内容").fill("新建任务");
       await expect(results).toBeVisible();
       await expect(command).toHaveCount(active ? 1 : 0);
-      await page.keyboard.press("Escape");
+      if (active) {
+        await command.click();
+        const editor = page.getByRole("dialog", { name: "新建任务" });
+        await expect(editor.getByLabel("任务名称")).toBeFocused();
+        await editor.getByRole("button", { name: "取消", exact: true }).click();
+        await expect(editor).toBeHidden();
+      } else {
+        await page.keyboard.press("Escape");
+      }
       await page.getByRole("button", { name: "huhu workbench 首页" }).click();
       await expect(pinnedTasks).toBeVisible();
       const card = pinnedTasks.getByTestId("card-tasks");

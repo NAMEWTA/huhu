@@ -63,7 +63,9 @@ const TASK_TRIGGER = '[data-testid="task-open"], [data-testid="graph-node"]';
  * 一旦得到过时区，后台刷新失败不再卸载工作台（编辑草稿、提醒草稿与完成撤销窗口都挂在它下面），
  * 沿用最近一次的全局时区，并在页面内显示重试条。
  */
-export function TasksModule(props: ModuleProps) {
+type TasksModuleProps = ModuleProps & { onCreateReady?(show: () => void): () => void };
+
+export function TasksModule(props: TasksModuleProps) {
   const timeZone = useWorkbenchTimeZone();
   const zone = timeZone.lastKnownZone;
   const today = useTaskToday(zone);
@@ -79,7 +81,7 @@ export function TasksModule(props: ModuleProps) {
 
 const summaryKey = (task: Pick<TaskDto, "id" | "inputRevision" | "inputHash">) => `${task.id}:${task.inputRevision}:${task.inputHash}`;
 
-function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { today: string; zone: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
+function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: TasksModuleProps & { today: string; zone: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
   const paneActive = useCrossfadePaneActive();
   const engine = useEngine();
   const qc = useQueryClient();
@@ -450,6 +452,21 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
     onOpenTask: openById,
   };
 
+  function openDetailed() {
+    if (!writable || detailedOpen.current || quick.isSending()) return;
+    detailedOpen.current = true;
+    const saved = detailsDrafts[draftScope];
+    openEditor({
+      mode: "new",
+      scope: draftScope,
+      initial: saved?.draft ?? { title: quick.draft, folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
+      clearQuickDraft: saved?.clearQuickDraft ?? quick.clearSubmittedText,
+    });
+  }
+  useLayoutEffect(() => {
+    if (paneActive && (vault.data || vault.error)) return onCreateReady?.(openDetailed);
+  });
+
   const entry = (
     <TaskQuickAdd
       {...quick}
@@ -458,17 +475,7 @@ function TasksWorkbench({ onNavigate, today, zone, timeZone }: ModuleProps & { t
       onSubmit={() => {
         if (!detailedOpen.current) void quick.onSubmit();
       }}
-      onDetailed={() => {
-        if (!writable || detailedOpen.current || quick.isSending()) return;
-        detailedOpen.current = true;
-        const saved = detailsDrafts[draftScope];
-        openEditor({
-          mode: "new",
-          scope: draftScope,
-          initial: saved?.draft ?? { title: quick.draft, folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
-          clearQuickDraft: saved?.clearQuickDraft ?? quick.clearSubmittedText,
-        });
-      }}
+      onDetailed={openDetailed}
     />
   );
   function openEditor(input: EditorInput) {

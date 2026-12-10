@@ -1,6 +1,6 @@
 import "./tasks.css";
 import { PluginManifestSchema } from "@huhu/contracts";
-import { defineHomeWidgetContribution, type ModuleContribution } from "@huhu/workbench";
+import { defineHomeWidgetContribution, type CommandContribution, type ModuleContribution } from "@huhu/workbench";
 import { ListTodo } from "lucide-react";
 import { TasksModule } from "./TasksModule.js";
 import manifest from "../../huhu-plugin.json" with { type: "json" };
@@ -10,9 +10,33 @@ import { t } from "./i18n.js";
 
 export { TaskRunDetails, taskRunLabel } from "./TaskDispatchPanel.js";
 
-/** 插件 UI 入口：向外壳贡献"任务"模块。 */
-export const contributions = {
-  modules: [{ id: "tasks", plugin: "tasks", title: t.title, group: "primary", order: 30, icon: <ListTodo size={18} aria-hidden />, component: TasksModule }] satisfies ModuleContribution[],
-  homeWidgets: [defineHomeWidgetContribution(tasksHomeWidget, 10, TasksHomeWidget, TasksHomeWidgetConfig)],
-  homeWidgetSource: PluginManifestSchema.parse(manifest),
-};
+export function createTasksContributions(openTasks: (onOpen: () => void) => void) {
+  // The command can arrive before the Tasks pane has mounted and read the Vault.
+  let pending = false;
+  let showEditor: (() => void) | undefined;
+  const onCreateReady = (show: () => void) => {
+    showEditor = show;
+    if (pending) {
+      pending = false;
+      show();
+    }
+    return () => {
+      if (showEditor === show) showEditor = undefined;
+    };
+  };
+  return {
+    modules: [{
+      id: "tasks", plugin: "tasks", title: t.title, group: "primary", order: 30, icon: <ListTodo size={18} aria-hidden />,
+      component: (props) => <TasksModule {...props} onCreateReady={onCreateReady} />,
+    }] satisfies ModuleContribution[],
+    commands: [{
+      id: "tasks.new", plugin: "tasks", title: t.create,
+      run: () => openTasks(() => {
+        if (showEditor) showEditor();
+        else pending = true;
+      }),
+    }] satisfies CommandContribution[],
+    homeWidgets: [defineHomeWidgetContribution(tasksHomeWidget, 10, TasksHomeWidget, TasksHomeWidgetConfig)],
+    homeWidgetSource: PluginManifestSchema.parse(manifest),
+  };
+}

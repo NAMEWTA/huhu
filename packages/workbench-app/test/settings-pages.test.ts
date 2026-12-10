@@ -7,7 +7,7 @@ import { contributions as notesUi } from "@huhu/plugin-notes/ui";
 import safeManifest from "@huhu/plugin-safe/manifest" with { type: "json" };
 import { contributions as safeUi } from "@huhu/plugin-safe/ui";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
-import { contributions as tasksUi } from "@huhu/plugin-tasks/ui";
+import { createTasksContributions } from "@huhu/plugin-tasks/ui";
 import versioningManifest from "@huhu/plugin-versioning/manifest" with { type: "json" };
 import { contributions as versioningUi } from "@huhu/plugin-versioning/ui";
 import { ContributionRegistry } from "@huhu/workbench";
@@ -18,7 +18,7 @@ const plugins: { id: string; manifest: { id: string; contributes: { settingsPage
   { id: "automations", manifest: automationsManifest, ui: automationsUi },
   { id: "notes", manifest: notesManifest, ui: notesUi },
   { id: "safe", manifest: safeManifest, ui: safeUi },
-  { id: "tasks", manifest: tasksManifest, ui: tasksUi },
+  { id: "tasks", manifest: tasksManifest, ui: createTasksContributions(() => {}) },
   { id: "versioning", manifest: versioningManifest, ui: versioningUi },
 ];
 
