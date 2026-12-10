@@ -1,0 +1,5 @@
+# UX09 计划检查器与目录可读性真屏修复
+
+Lead t2dd，本机 Core 执行者 t2f5。工作目录 /home/wta/projects/huhu/.agents/dev/worktree/seven-compact-cpu。阅读本目录上级 topic.md、manifest.tsv、根 AGENTS.md，按票与 program.md 的冲突裁决执行。不得自行派发。从 f3d6bbc34 新分支。A09 原始图 temp/dev/2026-12-10-seven-release/a09.K7PjhYRu/results/*/24-center-Electron.product.png 明确显示「由模块固定」下 planId、revision、managementKind、createdVia 与裸 UUID 占首屏，左侧计划与排期日期窄至每行几个字符；与 UX 文案净化验收、#24 签收计划详情和 UX09 渐进披露不符。请修中心及共享来源字段的实际呈现：固定业务属性与不可更改原因翻译，用可读计划名、来源与目标，技术标识/原始值放可主动打开的详情，保留字段策略、修改/冲突/来源动作等所有能力；宽屏分栏合理展示目录和右侧详情，窄处按现有卡片断点，避免日期逐字折行。用现有组件，不另做产品页面。只改 Automations 目录、AutomationPlanFields 和对应测试、A09 中 #24 的相应读屏/几何断言。助测：pnpm 已因临时共享链接改写过主检出的二进制 shim，不在临时链接上执行 pnpm install，单测可交 Lead。请交实际 SHA、验证入口；A09 图片我复验。
+
+单写者仅处理上述范围。前端工作先执行 zh-modern-web-guidance 的 search 与 retrieve。仅按 Lead 的测试时段运行单个定向单测，其他验证交 Lead。写代码时仅在指定检出提交自己的文件，禁止推送、发布或操作其他检出。读取其他目录只用于核对。交付实际 SHA、修改、已测与缺口，在 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2f5/report12.md 原子写入终稿，通过 hc send t2dd 回告；不自行领下一票。
