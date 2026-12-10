@@ -239,6 +239,7 @@ async function withMailboxFixture(
       vault: { files: vault.files, vaultId: vault.id, stateDir: vault.stateDir },
       events: new EventBus(() => vault.id),
       provide: () => {},
+      useService: () => {}, // This mailbox-only fixture has no Automations plan host.
       defineCapability: (entry: CapabilityDefinition) => bindings.set(entry.name, entry),
     } as unknown as HuhuApi;
     const context = { effect: (register: () => () => Promise<void>) => cleanup.push(register()) } as unknown as Context;

@@ -372,6 +372,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     return `tool-${launchHash([c.subject, requestId])}`;
   };
   const externalLaunch = <T extends LaunchInput>(c: CapabilityContext, launch: T): T => {
+    if (launch.environment && !("approval" in launch.environment) && c.caller !== "desktop") throw errors.permissionDenied("请在本机桌面选择启动环境");
     if (launch.checkoutRoot && c.caller !== "desktop") throw errors.permissionDenied("请在本机桌面选择 Git 工作树");
     if (launch.args && c.caller !== "desktop") throw errors.permissionDenied("请在本机桌面设置追加参数");
     if (!isAgentTool(c.caller)) return launch;
@@ -530,10 +531,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     bindCapability(mainAgentDescriptors.sessionsLaunch, async (c, i) => {
       if (i.command !== undefined && i.provider !== "shell") throw errors.invalidInput("只有终端会话可以运行指定命令");
       const input = externalLaunch(c, i);
-      if (input.provider === "shell" && (c.caller === "desktop" || c.caller === "plugin:automations")) {
+      if (input.provider === "shell" && !input.environment && (c.caller === "desktop" || c.caller === "plugin:automations")) {
         const { id } = await homecliTerminal.launch({ ...input, provider: "shell" }, c.signal);
         return replayableSession(c, sessions.get(id), i.requestId);
       }
+      if (input.environment) writable();
       const s = await sessions.launch(input, c.signal, undefined, onLaunch(c));
       waiting.poke(); // Core 可能刚被这次启动拉起：立刻订阅，不等退避
       return replayableSession(c, s, i.requestId);

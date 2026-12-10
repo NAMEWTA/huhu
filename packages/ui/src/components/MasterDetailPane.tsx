@@ -1,7 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import * as React from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
-import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
+import { MOTION_TOKENS, springEasing, useMotionPolicy } from "./motion.js";
 
 /** split: master and detail side by side. stack: one at a time, the detail is pushed over the master. */
 export type MasterDetailLayout = "split" | "stack";
@@ -38,9 +38,8 @@ export interface MasterDetailPaneProps {
 type Moving = { direction: "opening" | "closing"; token: number } | null;
 
 const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
-/** How far the master slides left (percent of its width) and how much it dims while the detail covers it. */
+/** How far the master slides left (percent of its width) while the detail covers it. */
 const SHIFT = 7;
-const DIM = 0.18;
 const round = (value: number) => Math.round(value * 1e4) / 1e4;
 
 const isUnfocused = (active: Element | null, detail: HTMLElement) => !active || active === document.body || active === document.documentElement || detail.contains(active);
@@ -62,7 +61,7 @@ function readOffset(element: HTMLElement, fallback: number) {
 }
 
 const detailFrame = (offset: number) => ({ transform: `translateX(${round(offset * 100)}%)` });
-const masterFrame = (offset: number) => ({ transform: `translateX(${round(-SHIFT * (1 - offset)) || 0}%)`, filter: `brightness(${round(1 - DIM * (1 - offset))})` });
+const masterFrame = (offset: number) => ({ transform: `translateX(${round(-SHIFT * (1 - offset)) || 0}%)` });
 
 /**
  * Master list and detail reader that follow the width of their own box.
@@ -188,7 +187,7 @@ export function MasterDetailPane({
     const distance = Math.abs(start - end);
     let finished = true;
     if (!latest.current.reduced && distance > 0 && typeof detailElement.animate === "function" && typeof masterElement.animate === "function") {
-      const options = { duration: Math.max(1, Math.round(MOTION_TOKENS.move * distance)), easing: MOTION_TOKENS.easeOut };
+      const options = { duration: Math.max(1, Math.round(MOTION_TOKENS.move * distance)), easing: springEasing("smooth") };
       animations.current = [detailElement.animate([detailFrame(start), detailFrame(end)], options), masterElement.animate([masterFrame(start), masterFrame(end)], options)];
       finished = false;
     }

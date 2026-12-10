@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
-import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
+import { MOTION_TOKENS, springEasing, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
 /** 触屏与粗指针在手柄上按住这么久才拾起，期间滑动一律交还给滚动。 */
@@ -211,7 +211,7 @@ export function useSortable(options: UseSortableOptions) {
       const delta = oldTop - (element.getBoundingClientRect().top + scroll);
       if (!delta) continue;
       if (id === raised) element.style.zIndex = "2";
-      const animation = element.animate({ translate: [`0px ${delta}px`, "0px 0px"] }, { duration: MOTION_TOKENS.move, easing: MOTION_TOKENS.easeOut });
+      const animation = element.animate({ translate: [`0px ${delta}px`, "0px 0px"] }, { duration: MOTION_TOKENS.move, easing: springEasing(id === raised ? "settle" : "smooth") });
       flips.current.add(animation);
       void animation.finished
         .catch(() => undefined)
@@ -334,7 +334,7 @@ export function useSortable(options: UseSortableOptions) {
     active.active = true;
     window.clearTimeout(active.timer);
     slots.forEach((slot, index) => {
-      slot.element.style.transition = index === active.source || still ? "none" : "translate var(--motion-fast) var(--ease-out)";
+      slot.element.style.setProperty("--hu-sortable-shift-duration", index === active.source || still ? "var(--motion-instant)" : "var(--motion-spatial-fast)");
     });
     setLifted(active.id);
     announce(announcements().picked(labelFor(active.id), active.source + 1, current.length));
@@ -359,7 +359,7 @@ export function useSortable(options: UseSortableOptions) {
     const before = outcome === "abort" ? null : snapshot(key);
     for (const slot of active.slots) {
       slot.element.style.translate = "";
-      slot.element.style.transition = "";
+      slot.element.style.removeProperty("--hu-sortable-shift-duration");
     }
     setLifted(null);
     if (outcome === "drop" && active.target !== active.source) {

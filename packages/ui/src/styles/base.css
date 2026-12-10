@@ -1,10 +1,4 @@
-/* 基础：重置、正文、标题、焦点环、选区、减少动效，以及尚未迁移的 .hu-* 共享类（DS-S2 会按组件拆分）。 */
-/* stylelint-disable declaration-no-important -- 减少动效：必须压过组件自己的动画 / 过渡声明 */
-:root[data-motion="reduced"] * {
-  transition: none !important;
-  animation: none !important;
-}
-/* stylelint-enable declaration-no-important */
+/* 基础重置与共享加载状态。 */
 * {
   box-sizing: border-box;
 }
@@ -31,11 +25,41 @@ b {
   outline-offset: 2px;
 }
 .hu-spin {
-  animation: hu-spin 1s linear infinite;
+  animation: var(--motion-spinner);
 }
 @keyframes hu-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+@keyframes hu-spinner-pulse {
+  50% {
+    opacity: 0.65;
+  }
+}
+.hu-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--muted-bg);
+}
+.hu-skeleton::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--muted) 12%, transparent), transparent);
+  pointer-events: none;
+  content: "";
+  opacity: 0;
+  animation: var(--motion-skeleton);
+}
+@keyframes hu-skeleton-shimmer {
+  from {
+    opacity: 1;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(100%);
   }
 }
 .hu-banner {

@@ -563,7 +563,13 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setNotice(null);
     try {
       const { history, template, ...settings } = options;
-      const capability = history ? "homecli.history.workspaceLaunch" : template ? "homecli.sessions.launchTemplate" : settings.environment ? "homecli.sessions.launchProtected" : "homecli.sessions.launchInWorkspace";
+      const capability = history
+        ? "homecli.history.workspaceLaunch"
+        : template
+          ? "homecli.sessions.launchTemplate"
+          : settings.environment && "approval" in settings.environment
+            ? "homecli.sessions.launchProtected"
+            : "homecli.sessions.launchInWorkspace";
       const result = await engine.call<WorkspaceLaunchView>(
         capability,
         {
@@ -2613,8 +2619,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             preferredTemplate={menu.preferredTemplate}
             settings={agentSettings.data?.settings ?? emptyAgentSettings()}
             onLaunch={({ provider, options, target, checkoutRoot }) => void launch({ ...menu, target, checkoutRoot }, provider, options)}
-            onOpenEnvironment={
-              host()
+            onOpenProtectedEnvironment={
+              desktop
                 ? ({ target, checkoutRoot, provider, options }) => {
                     setEnvironmentIntent({ ...menu, target, checkoutRoot, provider, options });
                     setMenu(null);

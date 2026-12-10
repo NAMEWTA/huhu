@@ -39,9 +39,19 @@
   user-select: none;
 }
 
+[data-sortable-id] {
+  scale: 1;
+  transition:
+    scale var(--motion-spatial-fast) var(--ease-spring-settle),
+    translate var(--hu-sortable-shift-duration, var(--motion-instant)) var(--ease-spring-smooth);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) [data-sortable-id][data-sortable-lifted] {
+    scale: 1.02;
+  }
+}
 [data-sortable-id][data-sortable-lifted] {
   z-index: 2;
-  scale: 1.02;
   box-shadow: var(--shadow-popover);
   outline: 2px solid var(--accent);
   outline-offset: -2px;

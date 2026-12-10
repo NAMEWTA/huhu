@@ -242,7 +242,7 @@ export function registerMailDraftAutomation(
   }));
   api.defineCapability(bindCapability(draftAutomationDescriptors.reconfirm, async (context, { draftId, confirmedRevision, scheduledFor, ...operation }) => {
     if (!isWorkbenchCaller(context.caller)) throw errors.permissionDenied(draftAutomationDescriptors.reconfirm.name);
-    if (!host) return { outcome: "not-accepted", error: { kind: "unavailable" } };
+    if (!host) return { outcome: "not-accepted", error: { kind: "unavailable" } } as const;
     return host.updateUser({
       ...operation,
       patch: { "params.confirmedRevision": confirmedRevision, ...(scheduledFor !== undefined && { "trigger.at": scheduledFor }) },

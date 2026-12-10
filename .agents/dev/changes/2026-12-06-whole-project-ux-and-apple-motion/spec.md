@@ -23,7 +23,7 @@ Huhu 已具备桌面与独立 Web/H5 双宿主及 10 大完整业务模块，但
   - **原型边界（D17，2026-12-07 锁定）**：本 Change 原型（`59901219851b`）为**「方向与动效校准原型」**——100% 保留现有全部功能与页面骨架（及 `#21/#24/#25/#27` 已确认原型、`#28` 规格功能），UX 原型仅约束动效语言、共享原语、壳层减噪与局部痛点交互，**严禁以原型演示浓缩或演示合并 Tab 为由删减任何现有模块功能或入口**。
   - **零兼容与结构性重构铁律（D18，2026-12-07 强调）**：未发布阶段无需任何兼容性，允许并要求对存在缺陷的代码结构、架构边界与设计模式进行全面重构重建；**代码是最新的证据**，严禁保留冗余、残旧、无用的兼容代码或双轨实现导致代码膨胀，更不允许在设计模式/架构本身存在问题的情况下继续打补丁修补——发现结构性缺陷必须果断重建重构，并在同一提交彻底删除旧实现、旧样式与旧测试（深化 `AGENTS.md`）。
   - 严守本机资源上限（主检出 + ≤3 额外 worktree，≤7 存活 CLI 会话，同机 1 项重负载，`MemAvailable` ≥12/20 GiB，见 `.agents/dev/context/environment.md`）。
-  - 必须走完：**原型对齐与 Gemini 顾问评审 → 分片实施 → 亲手全路径走查与性能实测 → 独立 GPT（`gpt-6.2-sol high`）两轴审查闭环 → 合并至 `main` 与三平台 CI 产物验证**。
+  - 必须走完：**复用已签原型 → 分片实施 → 亲手全路径走查与性能实测 → 独立 GPT（`gpt-6.2-sol high`）两轴审查闭环 → 合并至 `main` 与三平台 CI 产物验证**。
 
 ---
 
@@ -36,7 +36,7 @@ Huhu 已具备桌面与独立 Web/H5 双宿主及 10 大完整业务模块，但
   1. `tokens.css` 与 `MOTION_TOKENS` 暴露统一的物理弹簧曲线（`linear()` + `cubic-bezier` 回退）与 `instant/fast/exit/enter/peer/move/settle/reducedFade` 语义时长，所有重复旋转 keyframes（`spin`/`execution-spin`/`hu-mail-refresh-spin`）收敛为唯一 `hu-spin`，消除全仓散落硬编码时长/曲线。
   2. 减少动效开启时（同步覆盖 `html[data-motion="reduced"]`、`@media (prefers-reduced-motion: reduce)` 及 `::before`/`::after`/`::backdrop` 伪元素）：取消空间位移、缩放、弹跳与装饰性循环，**保留** 80ms 轻柔透明度交叉、按钮/链接色值反馈与可辨认的加载状态（Spinner 绝不冻死为静止缺口圆）。播放途中切换偏好时，在途动画立刻落到合法终态。
   3. 清除全部 5+ 处布局重排/高代价重绘动效：`collapsible-header.css` 不再动画 `font-size`；`ChoiceSegmented` 改用 `translateX() scaleX()` 且首帧静默不误滑；`toggle.css` 改 `scaleX()`；`MasterDetailPane` 改轻量 `::after` 遮罩层 `opacity`（废除 `filter: brightness`）；`MonitorSidebar` 柱条改 `scaleY()`；`swipe-categories.css` 闲置态不再常驻 `will-change`。
-- **体验依据**：需经 [tasks/01](tasks/01-prototype-alignment-and-gemini-advisory.md) 交互原型曲线实验室确认后锁定精确 `linear()` 参数。
+- **体验依据**：需经 [tasks/01](tasks/01-prototype-alignment.md) 交互原型曲线实验室确认后锁定精确 `linear()` 参数。
 
 ### S02 — 唯一自适应 Toast、可打断模态与锚定浮层原语
 - **条件**：用户在任意模块触发提示、打开/快速连点关闭对话框、展开下拉菜单/右键菜单/日期选择/搜索下拉或复制文本。
@@ -130,7 +130,7 @@ Huhu 已具备桌面与独立 Web/H5 双宿主及 10 大完整业务模块，但
 - [ ] **多端多主题矩阵全绿**：320px / 390px（含安全区与 44px 触控）/ 800–820px / 1280px × 4 主题 × 深浅色 × 3 密度 × 200% 文字放大，无横向溢出、无裁切遮挡、对比度与 A09 视觉比对全部过关。
 
 ### 质量门禁与交付验收
-- [ ] **Gemini 顾问评审记录**：方案、文案与交互原型评审结论已落盘至 `decisions.md` 与 `prototype-review.md`。
+- [x] **原型版本与范围**：走查和已确认决定见 [prototype-review.md](prototype-review.md) 与 [decisions.md](decisions.md)。
 - [ ] **亲手走查证据**：Lead 在真实 Electron 桌面与独立 Web/H5 浏览器完成全模块端到端操作走查，保留正常播放连续帧、trace 与终态对照证据于 `temp/dev/2026-12-06-whole-project-ux-and-apple-motion/`。
 - [ ] **独立 GPT 审查闭环**：由独立 Codex `gpt-6.2-sol high` 会话完成两轴审查，所有实质问题已修复并复核最终提交。
 - [ ] **CI 与发布就绪**：`pnpm lint`、逐包串行类型检查、全量单测、全量 E2E、OK 样式碰撞检查及三平台（Windows x64 / macOS ARM64 / Linux x64）+ Linux Standalone Web CI 构建全部通过后再合并上线。

@@ -1,11 +1,12 @@
-import { Button, FormDialog, requestDialogClose } from "@huhu/ui";
-import { scoreText, useCapability } from "@huhu/workbench";
+import { Button, FormDialog, Select, requestDialogClose } from "@huhu/ui";
+import { host, scoreText, useCapability } from "@huhu/workbench";
 import { BookOpen, Search } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { AGENT_CATALOG, AGY_EFFORTS, isEnabled, type AgentCatalogEntry, type AgentSettingsFile } from "../shared/index.js";
 import { LaunchArgumentsSchema, LaunchDisplayNameSchema, type SplitDirection, type WorkspaceTarget } from "../shared/workspace-layout.js";
 import type { Worktree } from "../engine/project-worktrees.js";
 import type { AgentEnvironmentApproval } from "../engine/interactive-environment.js";
+import type { AgentEnvironmentProfile, AgentEnvironmentSelection } from "../engine/launch-environment.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { worktreeLabel } from "./WorkspaceWorktrees.js";
 
@@ -17,7 +18,7 @@ export interface LaunchOptions {
   args?: string[];
   name?: string;
   template?: string;
-  environment?: AgentEnvironmentApproval;
+  environment?: AgentEnvironmentSelection | AgentEnvironmentApproval;
 }
 export interface Detected {
   id: string;
@@ -50,7 +51,7 @@ export function LaunchMenu({
   settings,
   onLaunch,
   onOpenSettings,
-  onOpenEnvironment,
+  onOpenProtectedEnvironment,
   templates,
   templateError,
   preferredTemplate,
@@ -68,7 +69,7 @@ export function LaunchMenu({
   settings: AgentSettingsFile;
   onLaunch(selection: LaunchFormSelection): void;
   onOpenSettings(): void;
-  onOpenEnvironment?: ((selection: LaunchFormSelection) => void) | undefined;
+  onOpenProtectedEnvironment?: ((selection: LaunchFormSelection) => void) | undefined;
   onClose(): void;
   templates?: { name: string; description: string; error?: string }[] | undefined;
   templateError?: string | undefined;
@@ -76,6 +77,7 @@ export function LaunchMenu({
 }) {
   const [provider, setProvider] = useState(preferredTemplate ? "template" : "shell");
   const [template, setTemplate] = useState(preferredTemplate ?? "");
+  const [environment, setEnvironment] = useState<AgentEnvironmentSelection>();
   const [directory, setDirectory] = useState(destination.checkoutRoot ?? root);
   const [position, setPosition] = useState(destination.target.kind === "leaf" ? (destination.target.direction ?? "empty") : "tab");
   const [busy, setBusy] = useState(false);
@@ -91,6 +93,11 @@ export function LaunchMenu({
     { ...remoteScope, ...(selected?.checkoutRoot && { checkoutRoot: selected.checkoutRoot }) },
     { enabled: !!remoteScope && checkout?.availability !== "missing" },
   );
+  const canChooseEnvironment = Boolean(host()) && !remoteScope && provider !== "template";
+  const environmentQuery = useCapability<{ profiles: Pick<AgentEnvironmentProfile, "id" | "revision" | "name" | "provider" | "protectedNames">[] }>("homecli.sessions.environments.list", {}, { enabled: canChooseEnvironment });
+  const profiles = canChooseEnvironment ? (environmentQuery.data?.profiles ?? []) : [];
+  const ordinaryProfiles = profiles.filter((profile) => profile.provider === provider && profile.protectedNames.length === 0);
+  const hasProtectedProfiles = profiles.some((profile) => profile.protectedNames.length > 0 && (provider === "shell" || profile.provider === provider));
   const installed = new Set(remoteScope ? targetCli.data?.filter(({ path }) => !!path).map(({ provider }) => provider) : detected?.filter(({ installed }) => installed).map(({ id }) => id));
   const entry = AGENT_CATALOG.find(({ id }) => id === provider);
   const unavailable = checkout?.availability === "missing" ? "所选工作树目录不可用" : remoteScope && targetCli.isError ? targetCli.error.message : undefined;
@@ -99,12 +106,18 @@ export function LaunchMenu({
 
   function chooseProgram(value: string) {
     setProvider(value);
+    setEnvironment(undefined);
     setAdvanced(value !== "shell");
     setError(undefined);
   }
 
-  function readSelection(element: HTMLFormElement): LaunchFormSelection | undefined {
+  function readSelection(element: HTMLFormElement, environment?: AgentEnvironmentSelection): LaunchFormSelection | undefined {
     if (!selected || !available || unavailable) return;
+    if (environment && !ordinaryProfiles.some(({ id, revision }) => id === environment.id && revision === environment.revision)) {
+      setEnvironment(undefined);
+      setError("启动环境已变化，请重新选择。");
+      return;
+    }
     const form = new FormData(element);
     const rawName = String(form.get("name") ?? "").trim();
     const name = rawName ? LaunchDisplayNameSchema.safeParse(rawName) : undefined;
@@ -127,6 +140,7 @@ export function LaunchMenu({
       options: {
         ...(name?.data && { name: name.data }),
         ...(provider === "template" && { template: templateName }),
+        ...(environment && { environment }),
         ...(model && { model }),
         ...(effort && { effort }),
         ...(element.elements.namedItem("fast") && { fast: form.has("fast") }),
@@ -150,7 +164,7 @@ export function LaunchMenu({
       onSubmit={(event) => {
         event.preventDefault();
         if (submitted.current) return;
-        const launch = readSelection(event.currentTarget);
+        const launch = readSelection(event.currentTarget, environment);
         if (!launch) return;
         submitted.current = true;
         setBusy(true);
@@ -259,15 +273,43 @@ export function LaunchMenu({
                 {templateError ?? (templates ? "目标机没有可用的 HC 模板。" : "正在读取目标机模板…")}
               </p>
             )}
+            {canChooseEnvironment && (
+              <label className="homecli-launch-field">
+                启动环境
+                <Select
+                  name="environment"
+                  data-testid="launch-environment"
+                  value={environment?.id ?? ""}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const profile = ordinaryProfiles.find(({ id }) => id === event.currentTarget.value);
+                    setEnvironment(profile && { id: profile.id, revision: profile.revision });
+                    setError(undefined);
+                  }}
+                >
+                  <option value="">不使用（默认）</option>
+                  {ordinaryProfiles.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
+            {canChooseEnvironment && environmentQuery.isError && (
+              <p role="status" className="hu-hint-text">
+                {environmentQuery.error.message}
+              </p>
+            )}
             <div className="homecli-launch-tools">
-              {onOpenEnvironment && provider !== "template" && (
+              {onOpenProtectedEnvironment && hasProtectedProfiles && (
                 <Button
                   type="button"
                   variant="ghost"
                   disabled={!selected || !available || !!unavailable}
                   onClick={({ currentTarget }) => {
                     const launch = currentTarget.form && readSelection(currentTarget.form);
-                    if (launch) onOpenEnvironment(launch);
+                    if (launch) onOpenProtectedEnvironment(launch);
                   }}
                 >
                   使用启动环境…

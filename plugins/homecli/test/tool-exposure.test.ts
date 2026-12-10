@@ -1,7 +1,7 @@
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult } from "@huhu/contracts";
@@ -13,10 +13,10 @@ import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { mcpRequest, mcpRpc, openRecoverableMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import type { DetectInfo } from "../src/engine/detect.js";
 import { agentToolDescriptors, HerdrCore, SessionsService } from "../src/engine/index.js";
-import type { Terminal } from "../src/engine/launch-binding.js";
+import { launchHash, type Terminal } from "../src/engine/launch-binding.js";
 import { WaitingWatcher } from "../src/engine/waiting.js";
 import { agentById } from "../src/shared/catalog.js";
-import { emptyLayout, type WorkspaceView } from "../src/shared/workspace-layout.js";
+import { emptyLayout, type WorkspaceLaunchView, type WorkspaceView } from "../src/shared/workspace-layout.js";
 import type { Space } from "../src/shared/space.js";
 import type { WorktreeLocation } from "../src/engine/project-worktrees.js";
 
@@ -420,6 +420,118 @@ test("桌面和已授权的自动化调用在普通终端入口保留会话回�
   for (const [, payload] of runs) expect(payload).toMatchObject({ argv: ["sh", "-c", "echo ordinary"], cwd: root });
 });
 
+type EnvironmentChoice = { id: string; revision: string };
+
+const fixtureTheme = "huhu-fixture-theme-apricot";
+const themeProfile = (provider: "shell" | "claude") => ({
+  name: "界面主题测试",
+  provider,
+  ordinary: [{ name: "HUHU_FIXTURE_THEME", value: fixtureTheme }],
+  protectedNames: [],
+  changes: [],
+  expectedRevision: null,
+});
+
+async function saveTheme(manage: ReturnType<typeof desktop>, input: Omit<ReturnType<typeof themeProfile>, "expectedRevision"> & { id?: string; expectedRevision: string | null }) {
+  const { id, revision } = unwrap(await manage<EnvironmentChoice>("homecli.sessions.environments.save", input));
+  return { id, revision };
+}
+
+test("桌面以配置标识直接启动 Shell 并在工作区启动 Agent，重放核对配置和版本", async () => {
+  const fixture = scratch();
+  const root = path.join(fixture, "vault");
+  mkdirSync(root);
+  const core = coreFixture();
+  const engine = await start(root, true, fixture);
+  const manage = desktop(engine);
+  const selection = selectedSpace(await rootSpace(manage, root));
+  const shell = themeProfile("shell");
+  const shellTheme = await saveTheme(manage, shell);
+  const secondShellTheme = await saveTheme(manage, shell);
+  const shellInput = { ...selection, provider: "shell", requestId: randomUUID(), environment: shellTheme };
+  const launchShell = (input = shellInput) => manage<SessionView>("homecli.sessions.launch", input);
+  const [shellResult, concurrent] = await Promise.all([launchShell(), launchShell()]);
+  const first = unwrap(shellResult);
+  expect(unwrap(concurrent)).toEqual(first);
+  const newShellRevision = await saveTheme(manage, { ...shell, id: shellTheme.id, expectedRevision: shellTheme.revision });
+  expect(unwrap(await launchShell())).toEqual(first);
+  for (const environment of [secondShellTheme, newShellRevision]) {
+    expect(await launchShell({ ...shellInput, environment })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
+  }
+  expect(await launchShell({ ...shellInput, requestId: randomUUID() })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  const { id: protectedId, revision: protectedRevision } = unwrap(await manage<EnvironmentChoice>("homecli.sessions.environments.save", { ...shell, protectedNames: ["HUHU_FIXTURE_PROTECTED"] }));
+  expect(await launchShell({ ...shellInput, requestId: randomUUID(), environment: { id: protectedId, revision: protectedRevision } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+
+  const agentArgs = ["--fixture-theme"];
+  const agentEnv = { HUHU_FIXTURE_THEME: "default-theme", HUHU_FIXTURE_BASE: "base-theme" };
+  unwrap(await manage("homecli.runtime.settings.update", { expectedRevision: 0, defaultAgent: "claude", agents: { claude: { command: process.execPath, args: agentArgs, env: agentEnv } } }));
+  const agent = themeProfile("claude");
+  const agentTheme = await saveTheme(manage, agent);
+  const secondAgentTheme = await saveTheme(manage, agent);
+  const { version } = unwrap(await manage<WorkspaceView>("homecli.layout.local.get", { spaceId: selection.spaceId }));
+  const workspaceInput = { ...selection, provider: "claude", requestId: randomUUID(), baseVersion: version, target: { kind: "tab" }, environment: agentTheme };
+  const launchWorkspace = (input = workspaceInput) => manage<WorkspaceLaunchView>("homecli.sessions.launchInWorkspace", input);
+  expect(await launchWorkspace({ ...workspaceInput, environment: secondShellTheme })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  const workspace = unwrap(await launchWorkspace());
+  expect(workspace.placement).toEqual({ tab: expect.any(String), leaf: expect.any(String) });
+  const newAgentRevision = await saveTheme(manage, { ...agent, id: agentTheme.id, expectedRevision: agentTheme.revision });
+  expect(unwrap(await launchWorkspace())).toEqual(workspace);
+  for (const environment of [secondAgentTheme, newAgentRevision]) {
+    expect(await launchWorkspace({ ...workspaceInput, environment })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
+  }
+  for (const [capability, input] of [
+    ["homecli.sessions.launch", shellInput],
+    ["homecli.sessions.launchInWorkspace", workspaceInput],
+  ] as const) {
+    const outcome = await engine.dispatcher.call("web:fixture", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    expect(outcome).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+  }
+  const runs = core.rpc.mock.calls.filter(([method]) => method === "terminal.run");
+  expect(runs).toHaveLength(2);
+  expect(runs[0]?.[1]).toMatchObject({ cwd: root, env: { HUHU_FIXTURE_THEME: fixtureTheme } });
+  expect(runs[0]?.[1]).not.toHaveProperty("argv");
+  expect(runs[1]?.[1]).toMatchObject({ argv: [process.execPath, ...agentArgs], cwd: root, env: { ...agentEnv, HUHU_FIXTURE_THEME: fixtureTheme } });
+  const stateDir = path.join(engine.vault.stateDir, "homecli");
+  for (const [id, requestId] of [
+    [first.id, shellInput.requestId],
+    [workspace.sessionId, workspaceInput.requestId],
+  ]) {
+    expect(readFileSync(path.join(stateDir, "sessions", id + ".json"), "utf8")).not.toContain(fixtureTheme);
+    expect(readFileSync(path.join(stateDir, "launch-requests", launchHash(requestId) + ".json"), "utf8")).not.toContain(fixtureTheme);
+  }
+  expect(JSON.stringify([first, workspace])).not.toContain(fixtureTheme);
+});
+
+const realHc = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
+test.skipIf(process.platform !== "linux" || !existsSync(realHc))("桌面普通主题进入真实私有 HC 的交互 Shell", { timeout: 60_000 }, async () => {
+  const fixture = scratch();
+  const root = path.join(fixture, "vault");
+  mkdirSync(root);
+  const core = new HerdrCore({ bin: realHc, vaultId: randomUUID(), machineId: "fixture", runtimeDir: path.join(fixture, "core") });
+  vi.stubEnv("HUHU_HOMECLI_CORE_ENDPOINT", core.endpoint);
+  vi.stubEnv("HUHU_HOMECLI_CORE_SESSION", "huhu");
+  try {
+    const client = await core.ensure();
+    const engine = await start(root, true, fixture);
+    const manage = desktop(engine);
+    const selection = selectedSpace(await rootSpace(manage, root));
+    const environment = await saveTheme(manage, themeProfile("shell"));
+    const input = { ...selection, provider: "shell", shell: "sh", requestId: randomUUID(), environment };
+    const capability = "homecli.sessions.launch";
+    const { id, terminalId } = unwrap(await manage<{ id: string; terminalId: string }>(capability, input));
+    const found = await client.call<{ terminals: Terminal[] }>("terminal.list", { labels: { "huhu.session": id } });
+    expect(found.terminals).toMatchObject([{ address: terminalId, argv: ["sh"], cwd: root }]);
+    await client.call("terminal.send", { terminal: terminalId, text: 'printf "%s\\n" "$HUHU_FIXTURE_THEME"' });
+    await expect.poll(async () => unwrap(await manage<{ text: string }>("homecli.sessions.output", { id })).text).toContain(fixtureTheme);
+    expect(unwrap(await manage(capability, input))).toMatchObject({ id, terminalId });
+    unwrap(await manage("homecli.sessions.kill", { id }));
+    await stop(engine);
+  } finally {
+    vi.unstubAllEnvs();
+    await core.stop({ requireConfirmation: true });
+  }
+});
+
 test.each(entries)("%s 核对会话、布局和审查的当前对象代次，同意图只执行一次", { timeout: 60_000 }, async (entry) => {
   const fixture = scratch();
   const root = path.join(fixture, "vault");
@@ -448,6 +560,8 @@ test.each(entries)("%s 核对会话、布局和审查的当前对象代次，同
     );
 
   const sess = await withTool("homecli.sessions.launch", launch, async () => {
+    const environment = { id: randomUUID(), revision: randomUUID() };
+    expect(await tool.call("homecli.sessions.launch", { ...launch, environment })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
     core.loseRunAnswer();
     const [first, second] = await Promise.all([tool.call<SessionView>("homecli.sessions.launch", launch), tool.call<SessionView>("homecli.sessions.launch", launch)]);
     const live = unwrap(first);
@@ -491,6 +605,8 @@ test.each(entries)("%s 核对会话、布局和审查的当前对象代次，同
   const saved = await once<WorkspaceView>("homecli.layout.local.save", { ...selection, baseVersion: view.version, layout: emptyLayout(space.id) }, () => calls("doc.set"));
   const workspaceLaunch = { ...selection, provider: "shell", requestId: "workspace-fixture-launch", baseVersion: saved.version, target: { kind: "tab" } };
   const attached = await withTool("homecli.sessions.launchInWorkspace", workspaceLaunch, async () => {
+    const environment = { id: randomUUID(), revision: randomUUID() };
+    expect(await tool.call("homecli.sessions.launchInWorkspace", { ...workspaceLaunch, environment })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
     type Attached = { sessionId: string; workspace: WorkspaceView; placement: { tab: string; leaf: string } };
     const [one, two] = await Promise.all([tool.call<Attached>("homecli.sessions.launchInWorkspace", workspaceLaunch), tool.call<Attached>("homecli.sessions.launchInWorkspace", workspaceLaunch)]);
     expect(two).toEqual(one);

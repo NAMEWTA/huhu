@@ -5,17 +5,28 @@ import { X } from "lucide-react";
 import { APPEARANCE_CHANGED, appearanceController, resolveMotionPreference, type MotionPolicy, type MotionPreference } from "../theme.js";
 
 export const MOTION_TOKENS = Object.freeze({
-  feedback: 120,
+  instant: 0,
+  fast: 120,
+  exit: 140,
   enter: 180,
-  exit: 144,
-  move: 220,
   peer: 200,
+  move: 240,
+  settle: 280,
   reducedFade: 80,
-  stagger: 30,
+  stagger: 25,
   maximumStaggerItems: 5,
   easeOut: "cubic-bezier(0.16, 1, 0.3, 1)",
+  easeExit: "cubic-bezier(0.32, 0, 0.67, 0)",
   easeInOut: "cubic-bezier(0.65, 0, 0.35, 1)",
+  easeSpringSnappy: "linear(0, 0.012 1%, 0.048 2.3%, 0.19 5.3%, 0.562 12.6%, 0.768 18%, 0.903 23.6%, 0.976 29.4%, 1.01 35.8%, 1.015 41.2%, 1.008 49.4%, 1.002 60%, 1 78%, 1)",
+  easeSpringSmooth: "linear(0, 0.009 1%, 0.036 2.2%, 0.145 5.2%, 0.45 12.5%, 0.68 19%, 0.835 26%, 0.928 34%, 0.974 44%, 0.993 56%, 0.999 72%, 1)",
+  easeSpringSettle: "linear(0, 0.014 1%, 0.056 2.2%, 0.22 5.2%, 0.64 12.5%, 0.89 18.8%, 1.008 25.4%, 1.03 31.8%, 1.018 40.2%, 1.004 51.5%, 0.999 66%, 1)",
 });
+
+export function springEasing(curve: "snappy" | "smooth" | "settle"): string {
+  if (typeof CSS === "undefined" || !CSS.supports?.("animation-timing-function", "linear(0, 1)")) return MOTION_TOKENS.easeOut;
+  return { snappy: MOTION_TOKENS.easeSpringSnappy, smooth: MOTION_TOKENS.easeSpringSmooth, settle: MOTION_TOKENS.easeSpringSettle }[curve];
+}
 
 const MotionContext = React.createContext<MotionPolicy | null>(null);
 const serverMotionPolicy = resolveMotionPreference("system", true);

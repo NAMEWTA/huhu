@@ -3125,7 +3125,7 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     html:not([data-motion="reduced"]) .shell-rail-item svg {
-      transition: transform var(--motion-base) var(--ease-out);
+      transition: transform var(--motion-enter) var(--ease-out);
     }
     html:not([data-motion="reduced"]) .shell-rail-item:hover svg {
       transform: scale(1.1);

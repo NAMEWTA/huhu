@@ -7,6 +7,10 @@ t2dn	task01.md	blocked
 t2dp	task05.md	done
 t2ds	task01.md	done
 t2dj	task05.md	done
-t2dq	task02.md	active
-t2df	task05.md	active
-t2dr	task05.md	active
+t2dq	task02.md	done
+t2df	task05.md	done
+t2dr	task05.md	done
+t2dt	task01.md	blocked
+t2dw	task01.md	active
+t2dx	task02.md	active
+t2dv	task02.md	active

@@ -16,6 +16,9 @@
 .hu-table tr:last-child td {
   border-bottom: 0;
 }
+.hu-table tbody tr {
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
 .hu-table tbody tr:hover {
   background: var(--muted-bg);
 }
@@ -146,6 +149,7 @@
   align-items: center;
   justify-content: end;
   gap: var(--space-1);
+  transition: opacity var(--motion-opacity-fast) var(--ease-out);
 }
 @media (hover: hover) {
   .hu-data-table:not([data-fixed-actions]) tr:not(:hover, :focus-within) .hu-data-table-actions:not(:has(dialog[open])) {

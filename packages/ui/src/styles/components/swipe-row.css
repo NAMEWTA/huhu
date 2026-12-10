@@ -7,6 +7,15 @@
 .hu-collapsible-row[data-collapsing] {
   overflow: hidden;
 }
+.hu-collapsible-row[data-collapse-detached] {
+  position: absolute;
+  width: var(--hu-collapse-width);
+  height: var(--hu-collapse-height);
+  transform-origin: top center;
+}
+.hu-collapsible-row[data-collapse-finished] {
+  display: none;
+}
 .hu-swipe-row-scroller {
   display: flex;
   overflow-x: hidden;
@@ -86,4 +95,16 @@
   color: var(--accent-fg);
   font-size: 12px;
   font-weight: 600;
+}
+.hu-swipe-row-lead > svg {
+  scale: 1;
+  transition: scale var(--motion-spatial-fast) var(--ease-spring-settle);
+}
+.hu-swipe-row[data-armed] .hu-swipe-row-lead {
+  background: var(--success-text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) .hu-swipe-row[data-armed] .hu-swipe-row-lead > svg {
+    scale: 1.12;
+  }
 }

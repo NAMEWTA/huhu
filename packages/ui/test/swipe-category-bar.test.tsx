@@ -150,7 +150,7 @@ test("a click moves the underline and the content track together from the same p
   const [line, content] = [animations.find((a) => a.target === indicator())!, animations.find((a) => a.target === track())!];
   expect(line.frames).toEqual([{ transform: "translateX(0%)" }, { transform: "translateX(200%)" }]);
   expect(content.frames).toEqual([{ transform: "translateX(0%)" }, { transform: "translateX(-200%)" }]);
-  expect(line.options).toMatchObject({ duration: 220, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+  expect(line.options).toMatchObject({ duration: 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
   expect(content.options).toEqual(line.options);
   expect(track()!.style.transform).toBe("translateX(-200%)");
   expect(host.querySelector("[data-value=pending][role=tabpanel]")!.hasAttribute("inert")).toBe(true);
@@ -205,7 +205,7 @@ test("dragging the bar follows the finger on a shared progress and snaps to the 
   expect(indicator().style.transform).toBe("translateX(100%)");
   const snap = animations.find((a) => a.target === indicator())!;
   expect(snap.frames).toEqual([{ transform: "translateX(90%)" }, { transform: "translateX(100%)" }]);
-  expect(snap.options.duration).toBeLessThan(220);
+  expect(snap.options.duration).toBeLessThan(240);
   await settle();
   expect(panels()).toEqual(["processed"]);
 });

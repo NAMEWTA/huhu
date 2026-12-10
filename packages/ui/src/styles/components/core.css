@@ -52,10 +52,6 @@ button {
   cursor: pointer;
   border: 0;
   background: none;
-  transition:
-    background 0.12s,
-    color 0.12s,
-    border-color 0.12s;
 }
 button:disabled {
   cursor: not-allowed;
@@ -889,7 +885,7 @@ pre {
 .hu-execution-module .hu-page-head p {
   font-size: 12px;
 }
-.hu-plugin-detail-top .toggle {
+.hu-plugin-detail-top .hu-switch {
   margin-top: 8px;
 }
 .hu-safe-locked form .hu-btn {
@@ -1086,40 +1082,20 @@ pre {
 .hu-app .hu-page-actions {
   flex-wrap: wrap;
 }
-[data-huhu-popover] {
-  transform-origin: var(--radix-popover-content-transform-origin, center top);
-}
-[data-huhu-popover][data-state="open"] {
-  animation: huhu-popover-in var(--motion-enter) var(--ease-out) both;
-}
-[data-huhu-popover][data-state="closed"] {
-  animation: huhu-popover-out var(--motion-exit) var(--ease-in-out) both;
-  pointer-events: none;
-}
 [data-stagger-enter] > :nth-child(-n + 5) {
-  animation: huhu-content-in var(--motion-enter) var(--ease-out) both;
+  animation: huhu-content-in var(--motion-soft-enter) var(--ease-out) both;
 }
 [data-stagger-enter] > :nth-child(2) {
-  animation-delay: 30ms;
+  animation-delay: var(--motion-stagger-delay);
 }
 [data-stagger-enter] > :nth-child(3) {
-  animation-delay: 60ms;
+  animation-delay: calc(2 * var(--motion-stagger-delay));
 }
 [data-stagger-enter] > :nth-child(4) {
-  animation-delay: 90ms;
+  animation-delay: calc(3 * var(--motion-stagger-delay));
 }
 [data-stagger-enter] > :nth-child(5) {
-  animation-delay: 120ms;
-}
-:root[data-motion="reduced"] [data-stagger-enter] > * {
-  /* stylelint-disable-next-line declaration-no-important -- 减少动效：必须压过组件自己的动画 / 过渡声明 */
-  animation: none !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-stagger-enter] > * {
-    /* stylelint-disable-next-line declaration-no-important -- 减少动效：必须压过组件自己的动画 / 过渡声明 */
-    animation: none !important;
-  }
+  animation-delay: calc(4 * var(--motion-stagger-delay));
 }
 .hu-tooltip {
   z-index: 1600;
@@ -1135,13 +1111,13 @@ pre {
   transform-origin: var(--radix-tooltip-content-transform-origin);
 }
 .hu-tooltip[data-state="delayed-open"] {
-  animation: huhu-hint-in var(--motion-fast, 120ms) var(--ease-out, ease-out);
+  animation: huhu-hint-in var(--motion-opacity-fast) var(--ease-out);
 }
 .hu-tooltip[data-state="instant-open"] {
   animation: none;
 }
 .hu-tooltip[data-state="closed"] {
-  animation: huhu-hint-out 90ms ease-out;
+  animation: huhu-hint-out var(--motion-soft-exit) var(--ease-exit);
 }
 .hu-segmented {
   position: relative;
@@ -1159,48 +1135,28 @@ pre {
   box-shadow:
     0 1px 3px color-mix(in srgb, var(--shadow-ink) 6%, transparent),
     0 0 0 1px color-mix(in srgb, var(--shadow-ink) 2%, transparent);
-  transition:
-    transform var(--motion-move, 220ms) var(--ease-in-out, ease-in-out),
-    width var(--motion-move, 220ms) var(--ease-in-out, ease-in-out);
-  visibility: hidden;
+  transform-origin: left center;
 }
-.hu-segmented[data-measured="true"] > .hu-segmented-indicator {
-  visibility: visible;
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) .hu-segmented[data-indicator-ready] > .hu-segmented-indicator {
+    transition: transform var(--motion-peer) var(--ease-spring-snappy);
+  }
 }
 .hu-segmented > button {
   z-index: 1;
   position: relative;
+  transition: color var(--motion-fast) var(--ease-out);
 }
 .hu-segmented[data-measured="true"] > button.active {
   background: transparent;
   box-shadow: none;
 }
-:root[data-motion="reduced"] .hu-tooltip,
-:root[data-motion="reduced"] .hu-segmented-indicator {
-  animation: none;
-  transition: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .hu-tooltip,
-  .hu-segmented-indicator {
-    animation: none;
-    transition: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hu-tooltip {
-    transform: none;
-  }
-}
-button,
-input,
-textarea,
-select {
+:where(button, input, textarea, select, .hu-card) {
   transition:
-    background-color var(--motion-fast, 120ms) var(--ease-out, ease-out),
-    border-color var(--motion-fast, 120ms) var(--ease-out, ease-out),
-    color var(--motion-fast, 120ms) var(--ease-out, ease-out),
-    box-shadow var(--motion-fast, 120ms) var(--ease-out, ease-out);
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
 }
 :is(button, a, input, textarea, select, [tabindex]):focus-visible {
   outline: var(--focus-width) solid var(--focus);
@@ -1442,10 +1398,6 @@ select[aria-invalid="true"]:focus-visible {
     outline-offset: -2px;
   }
 }
-.hu-page-head .hu-flex-fill > p,
-.hu-field-description {
-  display: none;
-}
 .hu-page-head {
   align-items: center;
   padding-bottom: var(--space-3);
@@ -1458,50 +1410,25 @@ select[aria-invalid="true"]:focus-visible {
 .hu-badge * {
   font-size: 11px;
 }
-button,
-[role="tab"],
-input,
-select,
-textarea,
-.hu-card {
-  transition:
-    background-color var(--motion-fast),
-    border-color var(--motion-fast),
-    color var(--motion-fast),
-    box-shadow var(--motion-base) var(--ease-out),
-    transform var(--motion-fast) var(--ease-out);
-}
 /* The page sections after the head enter in a short stagger. The child-index bound comes first in each compound so
    that a long sibling list (the 1,000-row inbox) is rejected by index instead of scanning back over every earlier
    sibling for the head: an unbounded `.hu-page-head ~ *` made each style recalculation quadratic in the list length. */
 .hu-page-head,
 .hu-page-head ~ :nth-child(-n + 20) {
-  animation: v9-in var(--motion-base) var(--ease-out) backwards;
+  animation: hu-page-enter var(--motion-soft-enter) var(--ease-out) backwards;
 }
 .hu-page-head ~ :nth-child(2) {
-  animation-delay: 40ms;
+  animation-delay: var(--motion-stagger-delay);
 }
 .hu-page-head ~ :nth-child(3) {
-  animation-delay: 80ms;
+  animation-delay: calc(2 * var(--motion-stagger-delay));
 }
 .hu-page-head ~ :nth-child(n + 4):nth-child(-n + 20) {
-  animation-delay: 120ms;
+  animation-delay: calc(3 * var(--motion-stagger-delay));
 }
 [data-radix-popper-content-wrapper] > * {
   border-radius: 12px;
   box-shadow: var(--shadow-popover);
-}
-@media (prefers-reduced-motion: reduce) {
-  .hu-page-head,
-  .hu-page-head ~ :nth-child(-n + 20) {
-    animation: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  * {
-    /* stylelint-disable-next-line declaration-no-important -- 减少动效：必须压过组件自己的动画 / 过渡声明 */
-    transition-duration: 0.01ms !important;
-  }
 }
 .hu-safe-locked form .hu-field + .hu-field {
   margin-top: 0;

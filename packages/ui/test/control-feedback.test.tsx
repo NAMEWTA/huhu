@@ -5,6 +5,8 @@ import { act, createRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button } from "@huhu/ui/controls";
 import { copyDeferredText, readClipboardText } from "../src/components/clipboard.js";
+import { ChoiceSegmented } from "../src/components/controls.js";
+import { CrossfadeSwitch } from "../src/components/CrossfadeSwitch.js";
 import { CopyFeedbackButton } from "../src/components/feedback.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -212,4 +214,53 @@ test("作者按钮在业务网格中保留名称、焦点引用、表单提交�
   }
   expect(clicked).toHaveBeenCalledTimes(1);
   expect(submitted).toHaveBeenCalledTimes(1);
+});
+
+test("分段指示条以首个选中项为起点，后续不同宽度只更新变换", async () => {
+  const dimensions = { short: { left: 0, width: 36 }, long: { left: 36, width: 80 } };
+  const left = vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+    return dimensions[this.textContent?.trim() as keyof typeof dimensions]?.left ?? 0;
+  });
+  const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return dimensions[this.textContent?.trim() as keyof typeof dimensions]?.width ?? 0;
+  });
+  try {
+    const items = Object.keys(dimensions).map((id) => ({ id, label: id }));
+    const render = (value: string, activeKey = "controls") =>
+      act(async () =>
+        root.render(
+          <CrossfadeSwitch
+            activeKey={activeKey}
+            mode="instant"
+            panes={[
+              { key: "controls", node: <ChoiceSegmented items={items} value={value} onChange={() => undefined} /> },
+              { key: "other", node: <p>其他页面</p> },
+            ]}
+          />,
+        ),
+      );
+    await render("long");
+    const indicator = host.querySelector<HTMLElement>(".hu-segmented-indicator")!;
+    const tablist = indicator.parentElement!;
+    expect(tablist.hasAttribute("data-indicator-ready")).toBe(false);
+    await act(async () => vi.advanceTimersByTime(40));
+    expect(tablist.hasAttribute("data-indicator-ready")).toBe(true);
+    expect(indicator.style.transform).toBe("translateX(36px) scaleX(1)");
+    expect(indicator.style.width).toBe("80px");
+    await render("short");
+    expect(host.querySelector(".hu-segmented-indicator")).toBe(indicator);
+    expect(indicator.style.transform).toBe("translateX(0px) scaleX(0.45)");
+    expect(indicator.style.width).toBe("80px");
+
+    await render("short", "other");
+    expect(tablist.hasAttribute("data-indicator-ready")).toBe(false);
+    await render("long");
+    expect(tablist.hasAttribute("data-indicator-ready")).toBe(false);
+    expect(indicator.style.transform).toBe("translateX(36px) scaleX(1)");
+    await act(async () => vi.advanceTimersByTime(40));
+    expect(tablist.hasAttribute("data-indicator-ready")).toBe(true);
+  } finally {
+    left.mockRestore();
+    width.mockRestore();
+  }
 });

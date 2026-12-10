@@ -71,8 +71,7 @@
   transition:
     background-color var(--motion-fast) var(--ease-out),
     border-color var(--motion-fast) var(--ease-out),
-    color var(--motion-fast) var(--ease-out),
-    scale var(--motion-fast) var(--ease-out);
+    color var(--motion-fast) var(--ease-out);
 }
 @media (hover: hover) {
   .hu-btn:where(:not(.hu-btn-primary, .hu-btn-danger, :disabled, [aria-disabled="true"])):hover {
@@ -100,13 +99,27 @@
 :is(h1, h2, h3, h4, h5, h6):where(:not([class~="ok-root"] *))[tabindex="-1"]:focus {
   outline: none;
 }
-:where(.hu-btn, .hu-icon-btn):not(:disabled, [aria-disabled="true"]):active {
-  filter: brightness(0.94);
+:is(.hu-btn, .hu-icon-btn):not(:disabled, [aria-disabled="true"]):active {
+  background-color: var(--accent-soft);
+}
+.hu-btn-primary:active:not(:disabled, [aria-disabled="true"]) {
+  background-color: color-mix(in srgb, var(--accent-strong) 82%, var(--bg));
+}
+.hu-btn-danger:active:not(:disabled, [aria-disabled="true"]) {
+  background-color: color-mix(in srgb, var(--danger) 82%, var(--bg));
 }
 @media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) :where(.hu-btn, .hu-icon-btn):not([aria-haspopup], :disabled, [aria-disabled="true"]) {
+    scale: 1;
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      border-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out),
+      scale var(--motion-fast) var(--ease-spring-snappy);
+  }
   :where(:root:not([data-motion="reduced"])) :where(.hu-btn, .hu-icon-btn):not([aria-haspopup], :disabled, [aria-disabled="true"]):active {
     scale: 0.97;
-    transition-duration: 0ms;
+    transition-duration: var(--motion-fast), var(--motion-fast), var(--motion-fast), var(--motion-instant);
   }
 }
 

@@ -1,12 +1,19 @@
 # 七项 Change 统一批次接续记录
 
+## 2026-12-10 用户恢复 Goal
+
+用户取消 A、B、C 三个顾问节点，只保留 Wave 7 的独立 GPT 终审。UX01 已有原型走查和 G01–G03 签收。UX02 从该版本接续。#28 的用户要求为普通终端输出。
+
+
+当前实施者由[派发表](../../../system/herdr-core/2026-12-10-seven-change-release/manifest.tsv)标识。UX02 在独立检出实施，#28 01 的普通环境配置由 t2dx 接入。动效改动前的桌面构建为 `f6c41e22`。命令面板、外观设置的 Apple 明暗各两张截图与计算样式已落在主检出 `.visual/seven-f6c41e22/`。[静态基线](../../../../temp/dev/2026-12-10-seven-release/visual-before-ux.log)
+
 ## 2026-12-10 接续
 
 Lead 已 fetch，远端 `main` 为 `c38e8c9443a3d79f3da9ec7da5ef9b243beccef8`。与 `b2b1352b` 比较，变更集中在开发资料和根 AGENTS.md。已回读五个 Issue 的正文及讨论，均为 OPEN，评论数均为零。最新正式版为 v0.0.3，远端尚无 v0.0.4 标签。
 
 首波实施分别为 #28 01、#24 05、#25 06/07 和 UI01。#28 复用旧的 four-issue-linux 检出，旧 HEAD 已在 main 历史内。各派发的实际工作目录及测试责任见[本轮清单](../../../system/herdr-core/2026-12-10-seven-change-release/manifest.tsv)。本轮起点主检出干净，使用 batch/seven-release 集成。启动时文件系统可用 117 GiB，inode 使用率 16%，系统可用内存约 27 GiB，各级父 cgroup 无有限内存上限。
 
-UX01 的 Gemini A 已尝试使用本机 Antigravity 的 Gemini 4 Neon (High)。服务返回 HTTP 400，提示当前地区不支持 API 使用。Pi 的可用模型清单没有 Gemini，HC 没有已配置的远程机器。该次调用没有产生评审。G01–G03 保持签收，Wave 4 的顾问门禁待补。
+UX01 的 Gemini A 已尝试使用本机 Antigravity 的 Gemini 4 Neon (High)。服务返回 HTTP 400，提示当前地区不支持 API 使用。Pi 的可用模型清单没有 Gemini，HC 没有已配置的远程机器。该次调用没有产生评审。G01–G03 保持签收，三个顾问节点随后依用户决定取消。
 
 ### 已在集成历史中核对的交付
 
@@ -24,7 +31,15 @@ UX01 的 Gemini A 已尝试使用本机 Antigravity 的 Gemini 4 Neon (High)。�
 - 实际 SQLite 查询从检查 1,250 个计划候选降至 1 个，固定种子下对满 100,000 个发生 ID 校验无缺漏。`5026efe8` 加入事务提交后的事件后仍通过同一访问行数断言。外部登记包在笔记受理前、后两处中断重开，均找到原操作，效果次数正确。[规模与注册](../2026-12-05-issue-24-automations-refactor/evidences/09-registration-and-scale.md)
 - #27 05 在 `535cf6c3` 的 Linux Electron 实跑 T2 草稿、提醒改期和分类移动。#24 08 在 `79bc4620` 实跑一次性跟进改期、取消以及模板筛选。首页生产汇总已接 SQLite。[任务详情](../2026-12-05-issue-27-task-tree-and-detail/evidences/05-inline-detail.md) · [中心与来源](../2026-12-05-issue-24-automations-refactor/evidences/08-workbench-ui-and-source-views.md)
 - 工作树 `batch/seven-navigation` 整合 #21 03–05、#27 05 与 #21 09 的路由、SSH 窄屏和失效冻结。公开 Host 接线仍待 C01 与 `boot.ts` 交接。#25 桌面 1360×840 的六组明暗/密度截图显示页首操作裁切，已回派。UI08 当前的 3/22 是切换前实测覆盖。[夹具回执](../../../system/herdr-core/2026-12-10-seven-change-release/t2dr/report03.md)
-- `t2dn` 启动时触发 Codex CLI 的全局 npm 更新并退出。本机后续读取 `codex --version` 为 `0.174.0`。Gemini 顾问调用仍受地区限制。#28 需要保留外部工具对受保护凭据回显的隔离，原票要求的跨重启明文读取尚无可交付方案。G05 仅豁免 Android Chrome 与 iPhone Safari 真机；公开补丁和五个 Issue 仍待统一终验。
+- `t2dn` 启动时触发 Codex CLI 的全局 npm 更新并退出。本机后续读取 `codex --version` 为 `0.174.0`。#28 需要保留外部工具对受保护凭据回显的隔离，原票要求的跨重启明文读取尚无可交付方案。G05 仅豁免 Android Chrome 与 iPhone Safari 真机；公开补丁和五个 Issue 仍待统一终验。
+
+### 开发验证与现场回收
+
+`2e9256eb` 的 Mail 回执已由真实邮件到达验证。原账户、Git 计划与 SSH 面板在换实例、切库和只读重开后复验通过。计划编辑 AW3 冲突后能保存本地输入及对端并发上限，私有 CLI 可按同一意图重放一次原发生。P03 和根任务分别从真正的只读任务、只读 Vault 进入。最新证据见 [Mail](../2026-12-05-issue-24-automations-refactor/evidences/05-mail-chain.md)、[私有 CLI](../2026-12-05-issue-24-automations-refactor/evidences/09-registration-and-scale.md)及[只读任务](../2026-12-05-issue-27-task-tree-and-detail/evidences/06-integrated-acceptance.md)。
+
+2026-12-10 再次回读 GitHub，远端 main 仍为 `c38e8c9443a3d79f3da9ec7da5ef9b243beccef8`，最新正式版 v0.0.3，五个 Issue 均 OPEN。本批全部 worker 和额外检出已回收。保留主检出和已提交的开发分支，含 `batch/seven-navigation@f8ae9610`，以便 C01/C04 和正式 Host 接线就绪后继续。各阶段的开发日志和视觉证据保存在主检出的 temp/dev/2026-12-10-seven-release。独立 GPT 终审、统一候选门禁、发布和归档仍待完成。
+
+`ace908cc` 的 Mail 包类型检查余三个 Engine serve.ts 诊断，待 #21 的 boot.ts 交接。四条 Mail 桌面旅程、消息缓存 5 例、OAuth 16 例、Mail 调度 3 例与 Tasks 动作链 11 例已有开发记录。回收后系统卷可用 118 GiB，inode 使用 15%，本批证据目录约 13 MiB。复核时没有 Electron、Xvfb 或测试进程。分支按 Goal 保留到正式候选合入。
 
 ### 本轮逐票状态
 
@@ -32,12 +47,12 @@ UX01 的 Gemini A 已尝试使用本机 Antigravity 的 Gemini 4 Neon (High)。�
 
 | 成员 | 有分票实现与开发验证 | 尚待完成的工作 |
 | --- | --- | --- |
-| #25，7 票 | 01–05 沿用原证。06、07 已补分票报告，P39 的真实 Tasks 命令恢复已通过桌面旅程。 | 06 还要对照视觉。07 的 P40 依赖公开 Host，组合旅程在终验复跑。 |
-| #24，9 票 | 01–03 沿用原证。04 Tasks 和 05 Mail 已取得真实领域与桌面证据。 | 06 四个域与工作台动作已交，终端未完成。07 已退役旧周期库，L6–L8 及规则仍在用。08 已实测 Tasks、Mail 往返和模板筛选，继续复验冲突处理与来源返回。09 已实跑扩展中断恢复和十万条发生基准，公开双端和通用工具入口待联验。 |
-| #21，10 票 | 01–02 沿用原证。03 清旧、04/05 服务入口及用例已提交在独立分支。 | 03–08 均有依赖正式 boot 的验证。09 路径编解码已实现，待 15 个模块选择、主动返回及草稿保护。10 待整体验收。 |
-| #27，6 票 | 01–04 沿用原证。 | 05 内联详情、草稿离开保护与失效冻结已交，T2 桌面改期往返和分类移动通过。06 会话重登与窄屏联合取证依赖 #21 09。 |
-| #28，8 票 | 01 普通本地终端与 HC 重连已有定向证据。 | 01 受保护启动与历史读权限待处理，02–08 待相应生产接口与发行物。 |
-| 全仓 UX，12 票 | 01 有用户签收与 23 项原型走查。 | 01 独立 Gemini A 调用失败，02–12 按顾问与域交接顺序待办。 |
+| #25，7 票 | 01–05 沿用原证。06、07 已补分票报告，P39 的真实 Tasks 命令恢复已通过桌面旅程。 | 06 已取得 1360×840 六组桌面视觉和页首命中结果，待公开 Web 对照。07 的 P40 依赖公开 Host，组合旅程在终验复跑。 |
+| #24，9 票 | 01–03 沿用原证。04 Tasks 和 05 Mail 已取得真实领域与桌面证据。 | 06 四个域与工作台动作已交，终端未完成。07 已退役旧周期库，L6–L8 及规则仍在用。08 已实测 Tasks、Mail 往返和模板筛选，扫描预览、并发修订保存与专注来源返回已在桌面复验。09 已实跑扩展中断恢复和十万条发生基准，私有 CLI 的开放控制、幂等和回执已验证，公开双端与 MCP SDK 待联验。 |
+| #21，10 票 | 01–02 沿用原证。03 清旧、04/05 服务入口及用例已提交在独立分支。 | 03–08 均有依赖正式 boot 的验证。09 已交 15 模块路由、主动返回、失效冻结和 SSH 窄屏控制，整合分支 `batch/seven-navigation@f8ae9610`，7 文件 129 例通过。公开 Web 四例与 HomeCLI 接线仍待验。10 待整体验收。 |
+| #27，6 票 | 01–04 沿用原证。 | 05 内联详情、草稿离开保护与失效冻结已交，T2 桌面改期往返和分类移动通过。06 已取得五条桌面旅程与父分类/T2 同视口截图。会话重登与窄屏联合取证依赖 #21 09。 |
+| #28，8 票 | 01 普通本地终端、HC 重连和按修订选择普通环境配置已有定向证据。 | 01 受保护启动与历史读权限待处理，02–08 待相应生产接口与发行物。 |
+| 全仓 UX，12 票 | 01 有用户签收与 23 项原型走查。 | 02 有 227 项定向单测与两条 Electron 实跑，独立 Web 待公开 Host。03 已交同一写者，12 已有千条任务的改前性能基线。 |
 | 核心 UI，9 票 | 01 外观控件、作者清单和真实桌面键盘路径已交付。 | 08 已备正反夹具，当前规则在 22 个目标位置命中 3 处。02–09 的正式启用与视觉门禁仍待共享原语及域采用。 |
 
 ## 12 月 7 日基线
@@ -55,7 +70,7 @@ UX01 的 Gemini A 已尝试使用本机 Antigravity 的 Gemini 4 Neon (High)。�
 | **#21 Web/H5 统一 Host**（10 票） | `01–02`（`82cea674`、`85858721`，含 `packages/workbench-app` 迁移与 AppImage 实测） | `07`（代码与 `http-lan-capabilities.spec.ts` 已入 `b2b1352b`，等 `boot.ts` 跑 E2E）；`03`（缺清理旧 `gateway.tokens.*`/`web.invitations.*`、`ssh/Authorizations.tsx` 及改名 `web-host.spec.ts`）；`04`/`05`/`06`/`08`（核心实现、Server 包、部署配置与 `web-file-transfer.spec.ts` 已入 `b2b1352b`，均缺 `apps/engine/src/boot.ts` 最终接线与对应 E2E 实跑）；`09`（仅纯 URL 解析 `39fb74cb`） | `10`（及 `09` 主体） | Wave 2 清 `03` 旧入口；Wave 3 接 `#24 07` `SHA₂` 完成 `boot.ts` 终接，并在 `#27 05` 后完成 `09` 15 模块深链与 H5。 |
 | **#27 任务分类与详情**（6 票） | `01–04`（`d9a01b76`、`f456ee71`、`97b80355`、`0405a3bc`） | 无 | `05`、`06` | Wave 3 接 `#24 08` 交付内联 `TaskDetail` 与草稿离开保护，再交 `#21 09`。 |
 | **#28 HomeCLI 统一 HC 终端**（8 票） | 无（文档与 8 票规划已完备） | 无 | `01–08` | **Wave 1 立即开工 `01`**，为 `#24 06` 解除终端迁移耦合；`02` 后端由 `#24 06` 吸收、`TerminalApproval.tsx` 由 `#24 08` 吸收。 |
-| **全仓 UX 与 Apple 动效**（12 票） | 无 | `01` 原型已过 23/23 浏览器检查与 4 图复核，D17/D18 已定。G01–G03 已签，尚缺 Gemini A 顾问评审 | `02–12` | Wave 0 补 Gemini A，Wave 4–5 与核心 UI 合做。G05 当版豁免，不把仿真记为真机通过。 |
+| **全仓 UX 与 Apple 动效**（12 票） | 无 | `01` 原型已过 23/23 浏览器检查与 4 图复核，D17/D18 已定。G01–G03 已签，当时列有 A 评审，12 月 10 日已取消 | `02–12` | Wave 4–5 与核心 UI 合做。G05 当版豁免，不把仿真记为真机通过。 |
 | **核心 UI 与插件前端契约**（9 票） | 无 | Q01/Q02 及 P1–P4 签收、17 组原型浏览器走查均可追溯 | `UI01–09` | 先做 UI01 公开接口与清点；UI02 接 UX03，UI03–07 与各域 UX 票同改，UI08 接根 lint，UI09 在统一候选验收。[九票计划](../2026-12-07-core-ui-plugin-contract/plan.md) |
 
 ## 已确认原型与待确认原型清单
@@ -68,7 +83,7 @@ UX01 的 Gemini A 已尝试使用本机 Antigravity 的 Gemini 4 Neon (High)。�
 | `#24` 自动化中心 | ZIP `2bcb489c7590` / Git LF `ea0c9d332a32` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-24-automations-refactor/prototype/index.html) · [走查](../2026-12-05-issue-24-automations-refactor/prototype-review.md) |
 | `#25` 插件中心 | `9f6ebd0ae2d2` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-25-plugin-default-enabled/prototype/index.html) · [走查](../2026-12-05-issue-25-plugin-default-enabled/prototype-review.md) |
 | `#27` 任务分类与详情 | `811a1dc4561e` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) · [走查](../2026-12-05-issue-27-task-tree-and-detail/prototype-review.md) |
-| `UX & Apple 动效` 五工作台校准原型 | `59901219851b` | **校准边界（D17）、曲线与节奏、术语与断点已获用户确认；Gemini A 尚待评审** | [打开](../2026-12-06-whole-project-ux-and-apple-motion/prototype/index.html) · [走查](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md) |
+| `UX & Apple 动效` 五工作台校准原型 | `59901219851b` | **校准边界（D17）、曲线与节奏、术语与断点已获用户确认；原 A 节点于 12 月 10 日取消** | [打开](../2026-12-06-whole-project-ux-and-apple-motion/prototype/index.html) · [走查](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md) |
 | 核心 UI 与插件契约 | `aceeaddf9a42` | **用户已确认 P1–P4 作为相应交互验收对照，2026-12-07** | [打开](../2026-12-07-core-ui-plugin-contract/prototype/index.html) · [签收与 ZIP 复原](../2026-12-07-core-ui-plugin-contract/prototype-review.md) |
 
 *(注：① `#28` 无新增页面或新布局，不设独立 HTML 原型，见 [#28 D09](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)。② 2026-12-07 用户已锁定全批执行 **D17/D18（C11）**：100% 保留现有模块全部功能与页面骨架，同时无需任何兼容性，允许并要求对存在缺陷的架构与设计模式直接全面重构重建，代码是最新的证据，严禁补丁堆叠或残留无用旧码。)*

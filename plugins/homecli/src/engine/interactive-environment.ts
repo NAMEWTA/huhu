@@ -129,14 +129,23 @@ export class InteractiveEnvironment {
     return pinNativeImage(this.helperFile!);
   }
 
-  async prepare(selection: AgentEnvironmentSelection, provider: LaunchInput["provider"], cwd: string, argv: string[] | undefined, env: Record<string, string> | undefined): Promise<InteractiveOrdinaryPlan | InteractiveNativePlan> {
-    if (argv && provider === "shell") throw errors.invalidInput("本机启动环境仅用于交互终端");
+  async prepare(
+    selection: AgentEnvironmentSelection,
+    provider: LaunchInput["provider"],
+    cwd: string,
+    argv: string[] | undefined,
+    env: Record<string, string> | undefined,
+    mode: "approval" | "direct" = "approval",
+  ): Promise<InteractiveOrdinaryPlan | InteractiveNativePlan> {
+    if (mode === "approval" && argv && provider === "shell") throw errors.invalidInput("本机启动环境仅用于交互终端");
     const profile = await this.credentials.profile(selection, provider);
+    if (mode === "direct" && profile.protectedNames.length) throw errors.permissionDenied("请使用受保护环境启动方式");
     const overlay = Object.fromEntries(profile.ordinary.map(({ name, value }) => [name, value]));
     const version = { id: selection.id, revision: selection.revision };
     if (!profile.protectedNames.length) {
       const ordinary = mergeLaunchEnvironment(env, overlay);
-      return { kind: "ordinary", env: ordinary, approval: launchHash({ kind: "ordinary", cwd, argv, ordinary, selection: version, provider }) };
+      const approval = launchHash({ kind: "ordinary", cwd, argv, ordinary: mode === "approval" ? ordinary : Object.keys(ordinary).sort(), selection: version, provider });
+      return { kind: "ordinary", env: ordinary, approval };
     }
 
     const platform = nativeHostPlatform();

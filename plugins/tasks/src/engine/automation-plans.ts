@@ -201,7 +201,7 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
       },
       inspect: async (reference) => runs.inspect(reference),
     },
-    remind: {
+    reminder: {
       async preflight({ target }) {
         return notifications() ? eligibleTask(target.id) : skipped("notifications-unavailable");
       },
@@ -236,7 +236,7 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
   api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, async (host, binding) => {
     host.registerAction(scan, { ...registration.scan, verifyObject: verify });
     host.registerAction(template, { ...registration.template, verifyObject: verify });
-    host.registerAction(remind, { ...registration.remind, verifyObject: verify });
+    host.registerAction(remind, { ...registration.reminder, verifyObject: verify });
     host.registerAction(followUp, { ...registration.followUp, verifyObject: verify });
     host.registerBuiltin(defaultScan);
     if (!api.vault.files.readOnly) await host.ensureBuiltin(defaultScan.definitionId, { kind: "vault", id: api.vault.vaultId });

@@ -140,9 +140,9 @@ test.each([true, false])("清已读逐行收缩并保留未读 DOM，回执前�
   fixtures.invalidateQueries.mockReturnValueOnce(new Promise<void>((resolve) => (completeRefresh = resolve)));
   const rowAnimations = new Map<Element, () => void>();
   const animate = vi.fn(function (this: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
-    if (!this.classList.contains("hu-collapsible-row")) return { finished: Promise.resolve(), cancel() {} };
-    expect(frames.at(-1)).toEqual({ height: "0px", opacity: 0 });
-    expect(options.duration).toBe(144);
+    if (!this.hasAttribute("data-collapse-detached")) return { finished: Promise.resolve(), cancel() {} };
+    expect(frames.at(-1)).toEqual({ translate: "0px 0px", scale: "1 0", opacity: 0 });
+    expect(options.duration).toBe(140);
     return { finished: new Promise<void>((resolve) => rowAnimations.set(this, resolve)), cancel() {} };
   });
   Object.defineProperty(Element.prototype, "animate", { configurable: true, value: animate });

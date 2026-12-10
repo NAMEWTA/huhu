@@ -27,7 +27,7 @@ export interface SwipeActionRowProps extends Omit<React.HTMLAttributes<HTMLDivEl
   disabledReason?: string;
   /** Optional right swipe (touch and coarse pointers only). Off when omitted. */
   swipeRight?: SwipeRightAction;
-  /** Set only after the delete receipt said `removed`: the row's height eases to zero, then `onCollapsed` runs once. */
+  /** Set only after the delete receipt said `removed`: the row leaves and then `onCollapsed` runs once. */
   collapsing?: boolean;
   onCollapsed?(): void;
   testId?: string;
@@ -51,9 +51,9 @@ const LEAD_RATIO = 1.4;
 export function SwipeActionRow({ children, label, onDelete, disabled = false, disabledReason, swipeRight, collapsing = false, onCollapsed, className = "", testId, ...rest }: SwipeActionRowProps) {
   const { reduced } = useMotionPolicy();
   const scrollerRef = React.useRef<HTMLDivElement>(null);
-  const leadRef = React.useRef<HTMLDivElement>(null);
   const trailRef = React.useRef<HTMLButtonElement>(null);
   const [open, setOpen] = React.useState(false);
+  const [armed, setArmed] = React.useState(false);
   const programmatic = React.useRef<number | null>(null);
   const lastScroll = React.useRef(-Infinity);
   const focusDelete = React.useRef(false);
@@ -98,6 +98,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     if (previousLeadWidth.current === leadWidth) return;
     previousLeadWidth.current = leadWidth;
     setOpen(false);
+    setArmed(false);
     scrollToLeft(leadWidth, false);
   }, [leadWidth]);
 
@@ -111,6 +112,10 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     const scroller = scrollerRef.current;
     if (scroller && lock.current !== null && scroller.scrollLeft >= latest.current.leadWidth - 1) unlock();
     if (!scroller || programmatic.current !== null) return;
+    if (gesture.current !== null) {
+      const pastThreshold = rest0() - scroller.scrollLeft > latest.current.threshold;
+      if (armed !== pastThreshold) setArmed(pastThreshold);
+    }
     lastScroll.current = performance.now();
     const trail = trailRef.current?.offsetWidth ?? 0;
     const expanded = scroller.scrollLeft - rest0() > trail / 2;
@@ -169,6 +174,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
     const id = gesture.current;
     if (id === null || !Array.from(event.changedTouches).some((touch) => touch.identifier === id)) return;
     gesture.current = null;
+    setArmed(false);
     const scroller = scrollerRef.current;
     const action = latest.current.swipeRight;
     if (!scroller || !action || lock.current !== null) return;
@@ -183,8 +189,15 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
   const touchCancel = () => {
     if (gesture.current === null) return;
     gesture.current = null;
+    setArmed(false);
     if (latest.current.swipeRight) scrollToLeft(latest.current.leadWidth, true);
   };
+
+  React.useLayoutEffect(() => {
+    if (!reduced || programmatic.current === null) return;
+    const scroller = scrollerRef.current;
+    if (scroller) scrollToLeft(open ? scroller.scrollWidth - scroller.clientWidth : rest0(), false);
+  }, [reduced]);
 
   React.useEffect(
     () => () => {
@@ -196,7 +209,15 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
   );
 
   return (
-    <CollapsibleRow {...rest} className={`hu-swipe-row ${className}`.trim()} data-open={open ? "" : undefined} collapsing={collapsing} {...(onCollapsed && { onCollapsed })} data-testid={testId}>
+    <CollapsibleRow
+      {...rest}
+      className={`hu-swipe-row ${className}`.trim()}
+      data-open={open ? "" : undefined}
+      data-armed={swipeRight && armed ? "" : undefined}
+      collapsing={collapsing}
+      {...(onCollapsed && { onCollapsed })}
+      data-testid={testId}
+    >
       <div
         ref={scrollerRef}
         className="hu-swipe-row-scroller"
@@ -211,7 +232,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
         onTouchCancel={touchCancel}
       >
         {swipeRight ? (
-          <div ref={leadRef} className="hu-swipe-row-lead" aria-hidden="true">
+          <div className="hu-swipe-row-lead" aria-hidden="true">
             <Check size={16} aria-hidden />
             <span>{swipeRight.label}</span>
           </div>

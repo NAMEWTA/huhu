@@ -104,7 +104,7 @@ async function tick(at: number) {
   await clock.runtime.tick();
 }
 
-async function save(engine: RunningEngine, accountId: string, recipients = [receiver], draftId = randomUUID(), expectedRevision: string | null = null) {
+async function save(engine: RunningEngine, accountId: string, recipients = [receiver], draftId: string = randomUUID(), expectedRevision: string | null = null) {
   return call<{ draftId: string; revision: string }>(engine, "mail.drafts.save", {
     draftId,
     expectedRevision,

@@ -155,16 +155,16 @@ export function registerMailSyncSchedule(
         if (accounts.visibleDefinition(accountId)?.revision !== revision) return skipped("account-changed", "邮箱账户配置已变化");
         try {
           let more: boolean;
-          let mailboxChanged = false;
+          let folderUpdated = false;
           do {
             assertAdmissible();
             const result = await messages.refresh({ accountId, folder: folder.path }, signal);
             more = result.more;
-            mailboxChanged ||= result.mailboxChanged;
+            folderUpdated ||= result.mailboxChanged || result.contentChanged;
             idle ??= result.idle;
           } while (more);
           succeeded++;
-          if (mailboxChanged) updated++;
+          if (folderUpdated) updated++;
         } catch (error) {
           signal.throwIfAborted();
           assertAdmissible();
@@ -264,7 +264,7 @@ export function registerMailSyncSchedule(
   const off = api.events.subscribe((event) => {
     if (event.type !== "entity.changed" || !("kind" in event.payload)) return;
     if (event.payload.kind === accountKind) {
-      stopWatcher(event.payload.id);
+      if (event.payload.id) stopWatcher(event.payload.id);
       if (planHost && sourceSignal) void reconcile(planHost, sourceSignal).catch(() => undefined);
     }
     if (event.payload.kind === "mail-cache") {

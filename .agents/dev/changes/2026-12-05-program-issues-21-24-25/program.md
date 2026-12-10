@@ -1,5 +1,10 @@
 # Huhu 七项 Change 统一编排
 
+## 2026-12-10 顾问安排更新
+
+用户取消 A、B、C 三个顾问节点，仅保留冻结候选上的独立 GPT 终审。UX01 采用已签收的 G01–G03，UX02 直接接续。
+
+
 [启动提示词](goal.md) · [当前票据与接续点](handoff.md) · [原型导航](prototypes.html)
 
 本批次共 **7 个成员、61 张票**。成员清单也是发布、验收、归档和关单的范围；归档时逐目录移动，保留其余独立 Change。五个 GitHub Issue、全仓 UX/Apple 动效和核心 UI 契约在一个候选上交付。
@@ -34,7 +39,7 @@
 
 Lead 先核对本机所有存活 CLI 和 worktree 的归属，再按可用名额派发。以下工作可分时进行，重负载始终串行。
 
-1. **门禁 0 — 补齐 `UX 01` 顾问评审（不重做原型）**：离线 26 文件原型已建成并通过 23/23 无头 Chromium 断言与视觉复核（SHA-256 `59901219851b04f2c920eb636f8f7492cb2994ab52225d5181ae904aef01f2e1`）。用户已确认 **D03、D07、D10**；仅剩 Gemini A 顾问评审。评审完成后接 `UX 02–11`，不重复签收。G04 沿用；G05 当版真机证据豁免。
+1. **门禁 0 — 复用 `UX 01` 原型签收**：离线 26 文件原型已建成并通过 23/23 无头 Chromium 断言与视觉复核（SHA-256 `59901219851b04f2c920eb636f8f7492cb2994ab52225d5181ae904aef01f2e1`）。用户已确认 **D03、D07、D10**；按已签记录直接接 `UX 02–11`，不重复签收。G04 沿用；G05 当版真机证据豁免。
 2. **Wave 1 主干 — [#28 01 合约、内核与 HomeCLI 统一 HC 引擎](../2026-12-06-issue-28-homecli-unified-hc-terminal/tasks/01-contracts-kernel-and-homecli-unified-hc-engine.md)**：立即删 `native/agent-pty/` 与双层套壳/输出遮蔽，交付 `homecliTerminal` 服务与精简契约——**优先合入以彻底解耦 `#24 06` 的 `automations.terminal.run` 迁移（见冲突裁决 C01）**。
 3. **Wave 1 并行 — `#24 05` 补尾**：Mail 同步与定时草稿引擎已入 `b2b1352b`，补齐 `tests/e2e/workflows/automation-mail-chain.spec.ts`、核验 `outbox-engine.test.ts` 与 `evidences/05-mail-chain.md`。
 4. **Wave 1 并行 — `#25 06/07` 证据收口**：核对 `3cf8a859`（插件中心）与 `b2b1352b`（78 份 E2E 偏好夹具、`shell.spec.ts`、`web-share.spec.ts` P40、`automation-center.spec.ts` P36/P37），补齐分票记录并正式把后两份共享 E2E 交接给下游。
@@ -51,7 +56,7 @@ Lead 先核对本机所有存活 CLI 和 worktree 的归属，再按可用名额
 | **#21 Web/H5 统一 Host** | **10 票**（01–02 已验收；07 待 `boot.ts` 跑 E2E；03–06/08 缺 `boot.ts` 接线或旧入口清理；09 仅纯 URL；10 未开始） | [简报](../2026-12-05-issue-21-web-h5-unified-host/brief.md) · [决策](../2026-12-05-issue-21-web-h5-unified-host/decisions.md) · [规格](../2026-12-05-issue-21-web-h5-unified-host/spec.md) · [计划](../2026-12-05-issue-21-web-h5-unified-host/plan.md) · [证据](../2026-12-05-issue-21-web-h5-unified-host/evidences/) | 独立 `packages/workbench-app` 与 `apps/web`；`GatewayTokens` v2（`web`/`tool`）；同端口承载 Web/API/WS/附件/`/mcp`；Linux 无图形栈 `huhu serve` 与 `ServerCredentialProtection`；HTTP LAN 能力、流式下载、隔离预览、15 模块深链与手机 H5。 | A01–F07（43 项） |
 | **#27 任务分类与详情** | **6 票**（01–04 已验收；05–06 未开始） | [简报](../2026-12-05-issue-27-task-tree-and-detail/brief.md) · [决策](../2026-12-05-issue-27-task-tree-and-detail/decisions.md) · [规格](../2026-12-05-issue-27-task-tree-and-detail/spec.md) · [计划](../2026-12-05-issue-27-task-tree-and-detail/plan.md) · [证据](../2026-12-05-issue-27-task-tree-and-detail/evidences/) | 父分类聚合全部后代，列表/图/批选共用范围；卡片展示直属分类与普通标签、自动稳定配色；宽窄屏详情内联直接编辑并保护未保存草稿。 | T01–T13（13 项） |
 | **#28 HomeCLI 统一 HC 终端** | **8 票**（01–08 全部未开始，文档完备） | [来源](../2026-12-06-issue-28-homecli-unified-hc-terminal/source/github-com-NAMEWTA-huhu-28.md) · [简报](../2026-12-06-issue-28-homecli-unified-hc-terminal/brief.md) · [调研](../2026-12-06-issue-28-homecli-unified-hc-terminal/research.md) · [复用](../2026-12-06-issue-28-homecli-unified-hc-terminal/reuse.md) · [决策](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md) · [设计](../2026-12-06-issue-28-homecli-unified-hc-terminal/design.md) · [规格](../2026-12-06-issue-28-homecli-unified-hc-terminal/spec.md) · [计划](../2026-12-06-issue-28-homecli-unified-hc-terminal/plan.md) | 删除 `native/agent-pty/` 与 `protected-launch-helper.cjs` 双套终端套壳及输出遮蔽，统一 Herdr Core 托管全部交互/启动环境/无人值守终端，桌面专用 `environment` 收拢进统一启动接口，清零 Go CI/三方许可并补 HomeCLI 架构回归护栏。 | S01–S10 / A1–A7 + 4 项强制交付证据 |
-| **全仓 UX 与 Apple 动效** | **12 票**（01 原型已过 23/23 自测，曲线、术语及断点已确认，待 Gemini A 评审；02–12 未开始） | [来源](../2026-12-06-whole-project-ux-and-apple-motion/source/request.md) · [简报](../2026-12-06-whole-project-ux-and-apple-motion/brief.md) · [调研](../2026-12-06-whole-project-ux-and-apple-motion/research.md) · [复用](../2026-12-06-whole-project-ux-and-apple-motion/reuse.md) · [决策](../2026-12-06-whole-project-ux-and-apple-motion/decisions.md) · [设计](../2026-12-06-whole-project-ux-and-apple-motion/design.md) · [规格](../2026-12-06-whole-project-ux-and-apple-motion/spec.md) · [引导](../2026-12-06-whole-project-ux-and-apple-motion/guide.md) · [计划](../2026-12-06-whole-project-ux-and-apple-motion/plan.md) | 落位「复杂留给系统」八项原则与统一 Apple 物理 `linear()` 状态变化动效语言；唯一自适应 Toaster、可打断 Dialog/Popover/抽屉/手势、精细减少动效（不冻 Spinner）、清 5 处重排动效、壳层与 10 大业务模块全量体验深修、1,000 条 60Hz/120Hz 性能实测。 | S01–S10 + 1k 性能 trace + Gemini 顾问 + 独立 GPT 审查 |
+| **全仓 UX 与 Apple 动效** | **12 票**（01 原型已过 23/23 自测，曲线、术语及断点已确认；02 已开工，12 在准备基线） | [来源](../2026-12-06-whole-project-ux-and-apple-motion/source/request.md) · [简报](../2026-12-06-whole-project-ux-and-apple-motion/brief.md) · [调研](../2026-12-06-whole-project-ux-and-apple-motion/research.md) · [复用](../2026-12-06-whole-project-ux-and-apple-motion/reuse.md) · [决策](../2026-12-06-whole-project-ux-and-apple-motion/decisions.md) · [设计](../2026-12-06-whole-project-ux-and-apple-motion/design.md) · [规格](../2026-12-06-whole-project-ux-and-apple-motion/spec.md) · [引导](../2026-12-06-whole-project-ux-and-apple-motion/guide.md) · [计划](../2026-12-06-whole-project-ux-and-apple-motion/plan.md) | 落位「复杂留给系统」八项原则与统一 Apple 物理 `linear()` 状态变化动效语言；唯一自适应 Toaster、可打断 Dialog/Popover/抽屉/手势、精细减少动效（不冻 Spinner）、清 5 处重排动效、壳层与 10 大业务模块全量体验深修、1,000 条 60Hz/120Hz 性能实测。 | S01–S10 + 1k 性能 trace + 独立 GPT 终审 |
 | **核心 UI 与插件前端契约** | **9 票**（UI01–09 未开始，P1–P4 已签） | [决定](../2026-12-07-core-ui-plugin-contract/decisions.md) · [规格](../2026-12-07-core-ui-plugin-contract/spec.md) · [计划](../2026-12-07-core-ui-plugin-contract/plan.md) · [签收](../2026-12-07-core-ui-plugin-contract/prototype-review.md) | 核心提供语义 Token、通用控件、反馈、交互和动效。插件负责业务与受限布局，具名专业画布按角色接入。现有十个 UI 插件、壳层、设置、卡片、辅助窗口及双宿主纳入开发门禁。 | AC1–AC6、十插件覆盖、四个原型旅程 |
 
 ---
@@ -72,7 +77,7 @@ Lead 先核对本机所有存活 CLI 和 worktree 的归属，再按可用名额
 
 ### 2. 已确认的 UX 参数和发布口径
 
-用户答复见[原型签收](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md#用户反馈与确认)。UX01 仍需 Gemini A 顾问评审，不重新发起用户确认；Wave 1–3 的后端与功能 UI 照常推进。
+用户答复见[原型签收](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md#用户反馈与确认)。UX01 已完成原型校准；Wave 1–3 的后端与功能 UI 照常推进。
 
 | 编号 | 主题 | 定稿 | 执行与验证 |
 | --- | --- | --- | --- |
@@ -80,7 +85,7 @@ Lead 先核对本机所有存活 CLI 和 worktree 的归属，再按可用名额
 | **G02 · 术语** | 去内部黑话，分层统一中文词表 | 保留 `HomeCLI` 名称，隐藏 `HC` 缩写；用户界面按 [UX 决策 D07](../2026-12-06-whole-project-ux-and-apple-motion/decisions.md)使用中文词。文档与 CLI 帮助首次出现括注原词。 | `#28 05` 统一文档；UX 波次同步相关单测与 E2E。 |
 | **G03 · 断点** | 对齐桌面窗口下限与窄屏断点 | 桌面最小宽 `820px`，Web/H5 和 Versioning 共用 `< 820px`。 | 验证实际 Electron 渲染视口以及 Web `819/820px` 两侧。 |
 | **G04 · 视觉对照终版基线（已于 2026-12-07 锁定，免重问）** | 既有四套原型与 `UX` 原型在最终 A09 视觉对照中的职责边界 | **已锁定（见 `UX D17`）**：**既有生产实现与 `#21/#24/#25/#27` 已确认原型**是完整功能与页面骨架的权威基线（100% 保留，严禁删减功能或合并模块）；**`UX` 校准原型（`59901219851b`）**是动效语言、共享原语、壳层减噪与局部痛点交互的权威校准基线，二者叠加作为终验验收依据。 | 已锁定，不再阻塞；若局部页面需额外 1:1 确认另由用户发起。 |
-| **G05 · #21 F01 真机证据** | Android Chrome、iPhone Safari 真机证据 | 用户确认本批正式补丁无需补齐真机证据，不作为该版放行门槛。 | 未测设备、场景与相应验收项据实列为未验证。仿真单独报告，不算真机通过；其余验收、顾问和发布矩阵不变。 |
+| **G05 · #21 F01 真机证据** | Android Chrome、iPhone Safari 真机证据 | 用户确认本批正式补丁无需补齐真机证据，不作为该版放行门槛。 | 未测设备、场景与相应验收项据实列为未验证。仿真单独报告，不算真机通过；其余验收、独立终审和发布矩阵不变。 |
 
 ### 原型版本与恢复
 
@@ -108,7 +113,7 @@ Lead 先核对本机所有存活 CLI 和 worktree 的归属，再按可用名额
 | **C07 · `#25` 默认关闭矩阵对 `#28 07` 与 `UX 12` 的夹具约束** | `#25` × `#28 07` × `UX 12`：`tests/e2e/agents/linux-environment.spec.ts`、`tests/e2e/workflows/{automation-linux-approval-revoke,acceptance}.spec.ts` | `#25` 已将 `homecli`/`mcp`/`safe`/`mail`/`ledger`/`inbox`/`ssh`/`versioning` 设为默认关闭。`#28 07` 原票未提及插件偏好预置；现有 `automation-linux-approval-revoke.spec.ts:8` 与 `acceptance.spec.ts:1710` 均漏启 `homecli: true`，且前者调用 `#24 07/08` 将删除的 `automations.create` 与 `[data-testid="rule-row"]`。 | ① `#28 07` 重写 `linux-environment.spec.ts` 时必带 `seedPluginPreferences(..., { homecli: true, safe: true, mcp: true })`；② `automation-linux-approval-revoke.spec.ts` 补 `homecli: true` 并改用 `#24` `PlanService` 能力与新定位器；③ `acceptance.spec.ts:1710` 补 `homecli: true`；④ `UX 12` 亲手走查与 1,000 条夹具均显式启用被测插件。 |
 | **C08 · Lint、文档、三方许可与共享 E2E 唯一写者串联** | `#24 07` × `#28 04/05/06/07` × `#21 03/10` × `#25 07` × `UX`：`scripts/check-lint-rules.mjs`、`docs/upstream/ledger.md`、`THIRD_PARTY_NOTICES.md`、`README.md`、`docs/{mcp,linux-server}.md`、`skills/huhu-guide/*`、`shell.spec.ts`、`web-share.spec.ts`、`automation-center.spec.ts`、`packaged.spec.ts` | 多票同写相同校验脚本、文档、许可台账与 E2E 文件，并发必冲突或文案失配。 | ① `scripts/check-lint-rules.mjs`：**`#24 07` → `#28 06` → UI08** 串行；② `docs/upstream/ledger.md`：**`#28 04` → `#21 10` → 单次 `node scripts/gen-notices.mjs`**；③ 全部面向用户的产品与指南文档（`README.md`、`docs/mcp.md`、`docs/linux-server.md`、`skills/huhu-guide/*`）延至 `UX D07` 定案与 Wave 5 之后由 **`#28 05` 统一一次写准**；④ 共享 E2E 交接：`web-share.spec.ts`（`#25 07` P40 → `#21 10` 改名 `web-host.spec.ts` 清 `gateway.tokens.*` → `UX` 适配）、`automation-center.spec.ts`（`#25 07` P36 → `#24 09` 改 `PlanService` → `UX` 适配）、`shell.spec.ts`（`#25 07` L4120–4335 → `#28 07` L2501–2617 → `UX` 适配）、`packaged.spec.ts`（`#28 07` 唯一写者，负向断言放 `start()` 保精确 **6** 用例对齐 CI `[5,1,0,0]` 与 `accept-linux-candidate.sh`）。 |
 | **C09 · 七张终验票共用候选** | `#25 07`、`#27 06`、`#24 09`、`#21 10`、`#28 08`、`UX12`、`UI09` | 各成员都需要真实证据与验收结论。 | Wave 6 交付各票实现和测试规格，Wave 7 同时验收并分别回填。只打一个正式补丁标签，公开并核验后集中归档，归档提交另记。 |
-| **C10 · 团队分工、Gemini 顾问与独立 GPT 审查统一治理** | `huhu-development-gpt.md` × `UX D14`（Gemini 顾问 + 独立 GPT 审查） | 原四项批次 Goal 显式使用全 GPT 团队，而 `UX` Change 按用户要求必须引入 Gemini 方案/文案/交互顾问及独立 `gpt-6.2-sol high` 审查。 | **三角色清晰分层**：① **执行团队**默认按 `huhu-development-gpt.md`（按文件当前档位，常规实施 sol medium、复杂实施 sol high，架构顾问 astra high/xhigh），若用户另授权混合模式则按 `huhu-development.md`；② **Gemini 顾问**仅负责 `UX 01`（节点 A）、Wave 5 高复杂度快审 `04/07/09/10`（节点 B）、终验走查确认（节点 C），不改生产代码（若执行环境缺 Gemini 通道须显式向用户报告，不得静默跳过）；③ **独立 GPT 审查**在 Wave 7 冻结候选上另起隔离只读 `codex -m gpt-6.2-sol -c model_reasoning_effort=high` 会话一次性审查全批 diff、规格、trace 与安全边界，并在报告注明同家族独立性局限（`huhu-development-gpt.md:38`）。 |
+| **C10 · 全 GPT 团队与独立终审** | `huhu-development-gpt.md` × UX D14 | 实施团队按现行团队配置分工。 | Wave 7 冻结候选后，由隔离只读的 `gpt-6.2-sol high` 会话按规格与项目规范审查全批 diff、trace 和安全边界。修复后复核最终 SHA，报告标明同模型家族的独立性局限。 |
 | **C11 · UX 原型防误删边界与全仓彻底重构铁律** | 全部 7 个 Change（`UX D17/D18`、`#28 D03`、`#21/#24/#25/#27`） | ① `UX` 原型将 Safe/SSH/HomeCLI/Versioning 合并至 `ops-suite`、Mail/Ledger 合并至 `mail-ledger` 并缩略了 HomeCLI/SSH/知识库完整功能，若未明示边界极易被误解为删减功能；② 跨 7 个 Change 叠加改造时，若沿袭旧设计模式打补丁或留兼容分支会导致代码快速膨胀腐化。 | **双重铁律（2026-12-07 用户已锁定）**：① **功能与骨架只保不删（D17）**：UX 原型仅作方向与动效校准，100% 保留现有全部模块功能、独立入口与 `#21/#24/#25/#27` 页面骨架；② **代码与架构彻底重建（D18）**：无需任何兼容性，允许并要求对存在缺陷的结构、架构与设计模式全面重构重建——**代码是最新的证据**，严禁保留冗余残旧兼容代码或继续在糟糕设计模式上打补丁，被替换代码/样式/测试同提交彻底清零。 |
 | **C12 · 共享组件和浮层** | UI01/02 × UX02/03 | 两项都触及 `packages/ui` 与反馈。 | UI01 负责公开参数、外观角色和真实设置样例。UX02/03 负责动效与可打断原语。UI02 复用同一实现接菜单与反馈，将触发点和后继焦点交给业务。相同核心文件由一人串行提交。 |
 | **C13 · 模块采用与 UX 合做** | UI03–07 × UX04–11 × #21/#24/#25/#27/#28 | 同一控件可能在业务、UX 与作者契约三处列为交付。 | 先接功能票产物，再以同一目录、同一写者、同一 SHA 同时满足 UX 和 UI。UI05/06 分开承担 UX11 的 Versioning 和三项运维模块。保留各自业务、独立入口和页面骨架。 |
@@ -179,7 +184,7 @@ flowchart LR
   end
 
   subgraph GUX["全仓 UX 与 Apple 动效 (12 票)"]
-    TUX_01["01 Gemini 评审与<br/>原型 59901219851b 确认"]
+    TUX_01["01 已签<br/>原型 59901219851b 确认"]
     TUX_02["02 物理动效令牌<br/>与零重排基础"]
     TUX_03["03 唯一 Toaster / 浮层<br/>与可打断手势"]
     TUX_04["04 壳层/workbench-app/<br/>窗口下限 820px/Web H5"]
@@ -286,14 +291,14 @@ flowchart LR
 | 波次 | 执行内容与 Worktree 互斥分配 | 前置门禁 | 本波完成与回收检查点 |
 | --- | --- | --- | --- |
 | **启动核对** | fetch 远端，查标签、Issue、提交与分票证据；用 `git worktree list --porcelain`、`hc ls --all` 和进程列表盘点全机。历史记录中的 four-issue-linux 若仍在则占一个额外名额，确认归属和忽略文件后再安全复用或回收。 | 无 | 保全主检出用户改动，按实时余量安排工作。历史四个 HC 终端已 finished/stopped_by_restart。 |
-| **Wave 0 · 产品决定与可执行前沿** | UX01 复用已签 59901219851b，补 Gemini A；G01–G03 已确认，G05 当版豁免。UI01 可以开始，P1–P4 已签。 | 启动核对，与 Wave 1–3 分时推进 | 对已确认的版本保留指纹。UI01 记录三个真实入口和完整贡献清单。 |
+| **Wave 0 · 产品决定与可执行前沿** | UX01 复用已签 59901219851b；G01–G03 已确认，G05 当版豁免。UI01 可以开始，P1–P4 已签。 | 启动核对，与 Wave 1–3 分时推进 | 对已确认的版本保留指纹。UI01 记录三个真实入口和完整贡献清单。 |
 | **Wave 1（核心引擎底座，3 互斥 WT）** | **WT-1**：`#28 01`（删 `native/agent-pty` 与双套壳/遮蔽，注册 `homecliTerminal`）<br/>**WT-2**：`#24 05` 补尾（`automation-mail-chain.spec.ts` + 核对 `outbox-engine.test.ts` + `evidences/05`）<br/>**WT-3**：`#25 06/07` 补交接核验与分票报告 | 启动核对；与 UI01 按名额排队 | `#28 01` 优先合入集成分支，交出 `homecliTerminal` 稳定契约；回收 Wave 1 临时 WT |
 | **Wave 2（后端收尾与交付链，3 互斥 WT）** | **WT-1**：`#24 06`（剩余 6 动作 + **直接吸收 `#28 02` 后端与单测** + 修补 `b2b1352b` 半迁 4 组消费者单测）→ 接续 **`#24 07`**（清旧规则核心、注销 `automation-rule`、升级 `lint-scheduling.mjs` + `check-lint-rules.mjs`，交付 `boot.ts` `SHA₂`）<br/>**WT-2**：`#28 04`（桌面/Server 打包、`after-pack.cjs` 负向门禁、3 份 CI 去 Go、`knip.json`、`ledger.md` 去 `R-86`/Go）→ 待 `#24 07` 合入后接续 **`#28 06`**（HomeCLI `oxlint` + `check-homecli-terminal-boundary.mjs`）<br/>**WT-3**：`#28 03`（删 `ProtectedLaunchDialog.tsx`、收拢 `LaunchMenu.tsx`）+ `#21 03` 清理（删 `gateway.tokens.*`/`web.invitations.*`、更新 `plugins/ssh/src/ui/Authorizations.tsx` 及旧测试） | Wave 1 合入 | `#24 07` 交付 `boot.ts` `SHA₂` 与 `check-lint-rules.mjs`；`#28 01/03/04/06` 及 02 后端合入；02 的界面部分待 Wave 3 的 #24 08；回收 Wave 2 WT |
 | **Wave 3（`boot.ts` 终接 + 功能 UI 串行链，2 互斥 WT）** | **WT-1（`boot.ts` 唯一写者）**：完成 `#21 04/05/06/08` 在 `apps/engine/src/boot.ts` 的全部接线（`createEnginePublicHost`、`McpRegistries`、`0o700` 运行目录、`startLocalControl` 传 `{ host, keys }`、`moduleCredentialRoot`、`publicHost`、4 处 `#21 08` 插件回调、删 `WebShareService`）并补 `public-host-routing.spec.ts`/`headless-control.spec.ts`<br/>**WT-2（功能 UI 严格串行链）**：`#24 08`（含简化 `TerminalApproval.tsx` 与修 `MailSyncSettings.tsx`）→ `#27 05`（内联 `TaskDetail` + 离开保护）→ `#21 09`（`packages/workbench-app/src/workbench.tsx` 15 模块深链 + H5 主从 + 移动终端控制条 + Tasks 过期冻结 + `h5-navigation.spec.ts`） | Wave 2 合入 | `#21/#24/#25/#27/#28` 全部业务功能与 `boot.ts` 接线合拢，零中间断口；回收 Wave 3 WT |
-| **Wave 4（UX & Apple 动效共享地基，1 串行 WT）** | **`UX 02`**（`packages/ui` 物理 `linear()` 令牌、精细减少动效保 Spinner、5 处重排清零、去全局 `display: none`）→ **`UX 03`**（唯一自适应 Toaster、可打断 `Dialog`/`AnchoredPopover`/`ContextMenu`、边滑/抽屉手势、删 4 个孤立组件） → **UI02**（在同一浮层上暴露作者菜单与反馈并交真实消费例） | UX02/03 沿用已确认体验，接 UX01 的 Gemini A 评审。UI02 接 UI01 与 UX03 的实际产物，同一文件按写者交接。 | 共享 UI 动效/浮层 API 与令牌冻结，合入集成分支；回收 WT |
-| **Wave 5 · 模块交付，最多三个额外检出** | **A** 承接 UX04/05 与 UI07 的壳层、插件中心、设置、首页（含 `workbench-app`、桌面断点、无重载切 Vault、唯一 Toaster、320px/safe-area）。**B** 顺序做 UX06/08 + UI03 的 Tasks/Inbox，再做 UX09 + UI07 的 Automations，沿 #24 08 新页面。**C** 顺序做 UX07 + UI05 的 Notes、UX10 + UI04 的 Mail/Ledger（删两处重复 Toaster）、UX11 + UI05 的 Versioning，再做 UX11 + UI06 的 Safe/SSH/HomeCLI。按目录交接，同一文件始终单写。Gemini B 复核 UX04/07/09/10。 | Wave 4 公共实现，另核对各域功能票 SHA | 五个采用票及对应 UX 票共享各域提交与验证；收齐十个插件贡献与专业适配。 |
+| **Wave 4（UX & Apple 动效共享地基，1 串行 WT）** | **`UX 02`**（`packages/ui` 物理 `linear()` 令牌、精细减少动效保 Spinner、5 处重排清零、去全局 `display: none`）→ **`UX 03`**（唯一自适应 Toaster、可打断 `Dialog`/`AnchoredPopover`/`ContextMenu`、边滑/抽屉手势、删 4 个孤立组件） → **UI02**（在同一浮层上暴露作者菜单与反馈并交真实消费例） | UX02/03 接 UX01 的已签原型与 D03。UI02 接 UI01 与 UX03 的实际产物，同一文件按写者交接。 | 共享 UI 动效/浮层 API 与令牌冻结，合入集成分支；回收 WT |
+| **Wave 5 · 模块交付，最多三个额外检出** | **A** 承接 UX04/05 与 UI07 的壳层、插件中心、设置、首页（含 `workbench-app`、桌面断点、无重载切 Vault、唯一 Toaster、320px/safe-area）。**B** 顺序做 UX06/08 + UI03 的 Tasks/Inbox，再做 UX09 + UI07 的 Automations，沿 #24 08 新页面。**C** 顺序做 UX07 + UI05 的 Notes、UX10 + UI04 的 Mail/Ledger（删两处重复 Toaster）、UX11 + UI05 的 Versioning，再做 UX11 + UI06 的 Safe/SSH/HomeCLI。按目录交接，同一文件始终单写。 | Wave 4 公共实现，另核对各域功能票 SHA | 五个采用票及对应 UX 票共享各域提交与验证；收齐十个插件贡献与专业适配。 |
 | **Wave 6（统一文档与 E2E 规格一次写准，3 互斥 WT）** | **WT-1**：`#28 05` + UI08（收齐五个采用票与 #28 06 后启用门禁、更新设计系统及插件作者指南）+ 全批文档整合（`README.md`、`docs/mcp.md`、`docs/linux-server.md`、`skills/huhu-guide/*`；接 WT-3 的台账提交后单次运行 `node scripts/gen-notices.mjs`）<br/>**WT-2**：`#28 07` E2E 重写（补 `{ homecli: true, safe: true, mcp: true }`、`automation-linux-approval-revoke.spec.ts` 适配 `#24` `PlanService`、`acceptance.spec.ts:1710` 补 `homecli: true`、`packaged.spec.ts` 保精确 6 用例、`accept-linux-candidate.sh` 去 `[LINUX_PROBE]`）<br/>**WT-3**：`#24 09`（外部测试包、1k×100k 规模测试、`automation-center.spec.ts` 保 `P36`）+ `#21 10`（独写 `docs/upstream/ledger.md` 并交 SHA 给 WT-1；`web-share.spec.ts → web-host.spec.ts` 保 `P40`）+ `#27 06`（`tasks-layout.spec.ts`）+ `UX` 术语/动效测试同步（`shell.spec.ts` 等 WT-2 的 #28 07 提交后再接手） | Wave 5 合入 | 所有文档与 E2E 规格一次性与最终界面、D07 词表对齐；**彻底回收全部临时 worker 与本批无需复用的额外 worktree** |
-| **Wave 7 · 同一候选验收与发布归档** | Lead 复用一个干净验收检出，按下文 11 条旅程串行完成全量、实包、亲手走查、性能与 UI09。保留 Gemini C 和独立 sol high 复核。推送经验证的发布 SHA、打下一个正式补丁标签，核验 CI、公开 Release，再推归档提交。 | Wave 6 功能、用例、文档均就绪，资源达到启动门槛 | 七成员与批次根报告齐备并已归档、五个 Issue 核实 CLOSED、本任务资源回收。 |
+| **Wave 7 · 同一候选验收与发布归档** | Lead 复用一个干净验收检出，按下文 11 条旅程串行完成全量、实包、亲手走查、性能与 UI09。独立 GPT 终审采用 sol high。推送经验证的发布 SHA、打下一个正式补丁标签，核验 CI、公开 Release，再推归档提交。 | Wave 6 功能、用例、文档均就绪，资源达到启动门槛 | 七成员与批次根报告齐备并已归档、五个 Issue 核实 CLOSED、本任务资源回收。 |
 
 ---
 
@@ -354,13 +359,13 @@ Lead 串行执行以下 11 条组合旅程。共同门禁含 pnpm lint、knip、
 6. **HomeCLI 统一 HC 终端全链、明文重读与无人值守（`#28` + `#24` + `#25` + `UX`）**：显式启用 `homecli`/`safe`/`mcp`，验证本地与远端普通交互、在 `LaunchMenu` 既有「启动选项」选启动环境启动、原生回显与关回显、实际 HC `argv`/进程链不含任何套壳或 `protected-launch-helper.cjs`、终端输出与自动化运行记录完整明文且 **Engine 重启后仍可重读存活会话输出**；验证经 `#24` `PlanService` 迁移的无人值守终端自动化同请求幂等、变量轮换与审批撤销；验证外部 `hc` worker 发现、受控 Codex 派遣（`#17` `task-journey.spec.ts`）、MCP 工具开放/关闭双态与非桌面传入 `environment` 拒权；确认无残留 `hc-serve-*`/`hc-hold-*`。
 7. **全仓 UX 亲手走查与 Apple 级动效性能实测（`UX` + `#24` 规模基线）**：
    - 在真实 Electron 桌面与独立 Web/H5（320/390/820/1280px，鼠标 + 纯键盘 + 触摸仿真）亲手走通壳层（无重载切 Vault、`QuickCapture` 保草稿、`CommandPalette` 1 字中文不频闪、唯一深浅色自适应 Toast、连点打断弹窗与抽屉）及全部 10 大模块；验证 `data-motion="reduced"` 与系统 `prefers-reduced-motion: reduce` 双路径下位移归零但加载 Spinner 持续运行不冻僵。
-   - 性能实测：① `#24` 1,000 计划 × 100,000 发生 SQLite 查询/翻页/恢复基线；② `UX` 1,000 条任务/收件箱/流水夹具 Chromium DevTools Performance trace（60Hz 首次反馈 **P95 ≤ 100ms**、>33.4ms 慢帧 **< 5%**、动效长任务 **= 0**，并另报 120Hz 实测）+ 正常播放连续帧验证无闪烁/重排/溢出；③ `pnpm visual:compare`（4 主题 × 深浅色 × 3 密度 × 3 字号 × 4 视口 × 减少动效）+ 与最终确认原型并排核对 + Gemini 顾问节点 C 体验复核。
+   - 性能实测：① `#24` 1,000 计划 × 100,000 发生 SQLite 查询/翻页/恢复基线；② `UX` 1,000 条任务/收件箱/流水夹具 Chromium DevTools Performance trace（60Hz 首次反馈 **P95 ≤ 100ms**、>33.4ms 慢帧 **< 5%**、动效长任务 **= 0**，并另报 120Hz 实测）+ 正常播放连续帧验证无闪烁/重排/溢出；③ `pnpm visual:compare`（4 主题 × 深浅色 × 3 密度 × 3 字号 × 4 视口 × 减少动效）+ 与最终确认原型并排核对。
 8. **实包构建、零 Helper 负向验收与无 Go 交付链（`#28` + `#21`）**：在 Linux 构建并实际启动桌面 AppImage（`scripts/accept-linux-candidate.sh` + `packaged.spec.ts` 精确 6 用例）与 Linux amd64 Server 发行包（`linux-server-package.spec.ts`、`huhu --skill`），验证包内零 `huhu-agent-pty` / `protected-launch-helper.cjs` / 旧环境变量、`pnpm lint`（含 #24、#28、UI08 及 CSS/OK 护栏）、`pnpm knip`、逐包 `typecheck`、`dev-formal-verify-huhu-domains/check.mjs` 与精简 `PATH` 模拟检查全绿。
 9. **核心值传播、专业渲染与作者门禁（UI09）。** 实际改变一个核心焦点或尺寸值，比较 Tasks、Mail、Settings 的计算样式并恢复候选。逐插件记录 Electron、Web/H5 贡献；以真实输入法和失败重试验证任务，键盘与拖动验证邮件。四主题浅深下核对 ECharts、OK、xterm 保留选择、草稿、会话；正反夹具和生产 CI 覆盖 CSS/JS/SVG 及反向核心泄漏。留诊断、样式、截图、减动/正常帧与明确未运行项。[六项通过标准](../2026-12-07-core-ui-plugin-contract/spec.md#实际验收)
 10. **独立 GPT 两轴只读审查。** 在冻结候选上，由独立 `gpt-6.2-sol high` 对照七份规格与工程规范审查 diff、运行证据和 trace。修复 P0/P1 后重验受影响项并让同一职责的独立审查核对最终 SHA。
 11. **发布、归档与回收。** 核对最新正式版、远端 main、版本文件和可用标签；按发布手册核验 CI、标签 SHA、Windows x64 / macOS arm64 / Linux x64 桌面安装包、Linux amd64 Server/Web、`SHA256SUMS.txt` 与零 Go/helper。制品存在且校验和一致才公开并回读 Release。仅按文首清单逐项归档，禁止将整个 `.agents/dev/changes/` 作为归档输入。七成员及批次根 `evidence.md` 引用同一发布 SHA、复现记录、真实结论和未验证项。用 dev-archive 统一归档七成员及批次，更新长期知识与环境记录、修复迁移后的跨成员/原型/Goal 链接，另推归档提交。随后只关闭 #21/#24/#25/#27/#28，逐个核对 CLOSED。最后核对 worktree、HC、残留进程与磁盘，只回收本任务资源。
 
-总报告附七项各自结论、发布与归档两个 SHA、Release 与制品校验、#28 四样强制证据、性能和 UI09 覆盖表、Gemini/独立复核、五单状态、归档路径及资源结果。遇到硬门禁时保存已完成工作与真实阻塞，恢复后接续。
+总报告附七项各自结论、发布与归档两个 SHA、Release 与制品校验、#28 四样强制证据、性能和 UI09 覆盖表、独立 GPT 终审、五单状态、归档路径及资源结果。遇到硬门禁时保存已完成工作与真实阻塞，恢复后接续。
 
 ---
 

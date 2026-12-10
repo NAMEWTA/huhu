@@ -110,7 +110,7 @@ test("Esc 只发出关闭请求；父级关闭后滑出 144ms，结束才关闭�
 
   await render({ open: false, onClose, onClosed, returnFocusRef });
   const exit = animations.at(-1)!;
-  expect(exit).toMatchObject({ frames: [{ transform: "none" }, { transform: "translateX(-100%)" }], options: { duration: 144, easing: "cubic-bezier(0.65, 0, 0.35, 1)" } });
+  expect(exit).toMatchObject({ frames: [{ transform: "none" }, { transform: "translateX(-100%)" }], options: { duration: 140, easing: "cubic-bezier(0.65, 0, 0.35, 1)" } });
   expect(dialog()!.hasAttribute("data-closing")).toBe(true);
   expect(onClosed).not.toHaveBeenCalled();
 
@@ -300,7 +300,7 @@ test("导航抽屉将当前项滚入视口，并在原生归焦后回到指定�
   await show(true);
   expect(document.activeElement).toBe(initial.current);
   expect(scroll).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
-  expect(animations.at(-1)!.options.duration).toBe(220);
+  expect(animations.at(-1)!.options.duration).toBe(240);
   await settle();
   await show(false);
   expect(animations.at(-1)!.options.duration).toBe(200);
