@@ -15,12 +15,12 @@
    - **C. 壳层减噪与多视口对比**：320px / 390px / 820px / 1280px 切换，对比新旧标题栏、笔记沉浸顶栏、公开 Host 渐进显露、首页减噪与 H5 安全区。
    - **D. 高频状态微动效合集**：Tasks 复选框弹簧勾选 + 离场折叠、Copy↔Check 槽位交替、Switch/Segmented 合成层动效、`tabular-nums` 数值跳动、Safe 错误微颤与 30s 倒计时。
    - **E. 高难业务重构走查**：Mail 域名识别与默认全部、Ledger 文件优先导入与即时筛选、Notes 一键无标题新建与 Wiki/记忆减负、Automations 统一术语与精简栏位。
-3. **执行 Gemini 顾问评审**：按 [guide.md](../guide.md#二gemini-方案文案交互顾问协作协议) 让 Gemini 以「方案、文案、交互顾问」角色审查 8 项 UX 原则、核心中文术语（`Vault`/`homecli`/`Space` 最终用户称谓）、信息减法与动效手感；将确认结果回写 `decisions.md`（把 D03/D07/D10 从「原型确认」升级为「已定」）并同步 `design.md`。
-4. **取得用户实操确认**：展示原型并记录用户走查反馈、确认版本指纹与覆盖范围到 `prototype-review.md`。
+3. **执行 Gemini 顾问评审**：按 [guide.md](../guide.md#二gemini-方案文案交互顾问协作协议) 让 Gemini 以「方案、文案、交互顾问」角色审查 8 项 UX 原则、核心中文术语（`Vault`/`homecli`/`Space` 最终用户称谓）、信息减法与动效手感；将评审结果回写 `prototype-review.md`；D03/D07/D10 已由用户确认，评审不替代用户决定。
+4. **复用用户签收**：按 [原型签收记录](../prototype-review.md#用户反馈与确认)核对指纹与确认范围，不重复要求签收。
 
 ## 验收
 - [ ] 在桌面浏览器与 320px/390px 移动仿真打开 `prototype/index.html`，5 个工作台均可独立交互、切换 4 主题 × 深浅色 × `no-preference`/`reduce`，无控制台错误或布局溢出。
-- [ ] `decisions.md` 中所有 `[顾问核定]` 与「原型确认」项（物理曲线 `linear()` 精确参数、桌面 `minWidth` 与窄屏抽屉断点对齐、`Vault`/`homecli`/`Space` 用户称谓）均已写明定稿结论与理由。
+- [ ] `decisions.md` 中D03、D07 和 D10（物理曲线 `linear()` 精确参数、桌面 `minWidth` 与窄屏抽屉断点对齐、`Vault`/`homecli`/`Space` 用户称谓）均已写明定稿结论与理由。
 - [ ] `prototype-review.md` 记录了真实原型版本指纹、Gemini 顾问评审要点、用户确认意见与适用范围，明确解除 `02`–`11` 的体验确认阻塞。
 
 ## 验证入口

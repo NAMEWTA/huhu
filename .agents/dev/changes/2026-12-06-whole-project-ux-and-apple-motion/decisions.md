@@ -16,10 +16,10 @@
 - **现状问题**：`MotionDialog`、`MotionSurface`、`ActionButton`、`IconActionButton` 及 `[data-huhu-popover]` 全部为 0 使用的孤立代码；全仓所有 Popover/ContextMenu 均无动画，部分模块（Tasks 文件夹菜单、Automations 行菜单）甚至用全屏居中 `<Dialog>` 替代右键/更多菜单。
 - **决定**：
   1. 按「未发布不做兼容」直接删除未使用的 `MotionDialog`、`MotionSurface`、`ActionButton`、`IconActionButton`，以原生 `<dialog>` 的 `Dialog` 与 `SlideDrawer` 作为唯一模态/抽屉原语。
-  2. 统一增强 `Dialog`：补齐中断接续（读取当前计算 `opacity`/`transform` 而非硬编码从 0 开始）、将退场时长统一为 `MOTION_TOKENS.exit`（144ms，快于 180ms 入场），全仓消除条件卸载（`{open && <Dialog open />}`）改由 `open` 驱动 + `useRetainedValue` 保内容。
+  2. 统一增强 `Dialog`：补齐中断接续（读取当前计算 `opacity`/`transform` 而非硬编码从 0 开始）、将退场时长统一为 `MOTION_TOKENS.exit`（140ms，快于 180ms 入场；见 D03），全仓消除条件卸载（`{open && <Dialog open />}`）改由 `open` 驱动 + `useRetainedValue` 保内容。
   3. 新增/收束共享 `AnchoredPopover` / `ContextMenu` 原语（优先原生 `[popover]` + CSS Anchor Positioning `position-area` / `position-try-fallbacks`，对不支持锚定定位的浏览器走项目已有定位回退），供 `TabStrip`、`Combobox`、`VaultMenu`、`DateFields`、`TaskFolderMenu`、`TaskQuickAdd` 目标选择、`NoteContextMenu`、`ArchivesViews`、`PlanDirectory` 行菜单、`Ledger` 行更多菜单统一使用，彻底废除「用居中 Modal 当 3 项操作菜单」的反模式。
 
-## D03 — Apple 级物理动效曲线体系与 Token 扩展（原型确认）
+## D03 — Apple 级物理动效曲线体系与 Token 扩展（已定，G01）
 - **现状问题**：当前只有两条传统 cubic-bezier（`--ease-out`、`--ease-in-out`），没有物理阻尼/弹簧曲线；`CrossfadeSwitch` 缩放模式从 `scale(0.055)` 起步失真，`peer` 模式用机械 `linear`。
 - **决定**：
   1. 在 `packages/ui/src/styles/tokens.css` 与 `MOTION_TOKENS` 保留既有语义命名，新增经 Apple 交互物理学调校的 CSS `linear()` 阻尼曲线（Baseline Widely available since 2023-12，声明前保留 `cubic-bezier(...)` 安全回退）：
@@ -28,7 +28,7 @@
      - `--ease-spring-settle`：极轻微质感过冲（≤ 1.03，用于拖拽释放落位、勾选完成脉冲、收藏/状态徽标点亮）
      - `--ease-exit`：`cubic-bezier(0.32, 0, 0.67, 0)`（退场干脆利落，略快于入场 20%–25%）
   2. `CrossfadeSwitch`：`zoom` 模式起始缩放由 `0.055` 收敛为 `0.96`（配合触发点 `transform-origin` + `opacity: 0 → 1`），`peer` 模式改用 `--ease-out` + 微幅 4px 纵/横沉降或纯柔和透明度交叉，并支持中断时从当前计算透明度接续。
-  3. 精确手感参数在 [01 原型校准](tasks/01-prototype-alignment-and-gemini-advisory.md) 中通过交互滑块实机比对定稿。
+  3. 以[已签原型](prototype-review.md#用户反馈与确认)定稿：保留 `Snappy / Smooth / Settle`，共享入场 `180ms`、退场 `140ms`，减动保留 `80ms` 淡变和可辨识的加载提示。单项动效仍按既定语义令牌执行，不把所有场景的入场都改成 `180ms`。
 
 ## D04 — 减少动态效果（Reduced Motion）精细化策略（已定）
 - **现状问题**：`base.css:3–6` 使用 `:root[data-motion="reduced"] * { transition: none !important; animation: none !important; }`，导致：(a) 加载 Spinner 被完全冻僵；(b) `vendor-overrides.css` 里设计的 80ms 轻柔淡入淡出被强行扼杀；(c) `*` 不匹配 `::before`/`::after`/`::backdrop`；(d) `versioning.css:382` 重复核弹覆盖；(e) 多处模块只监听 `@media (prefers-reduced-motion: reduce)` 而忽略应用内 `data-motion="reduced"`。
@@ -54,9 +54,9 @@
 - **现状问题**：`core.css:1445` 强制隐藏所有 `.hu-page-head .hu-flex-fill > p` 和 `.hu-field-description`，`shell.css:3117` 强制隐藏 `.hu-focus-card > p` 等——导致表单必要约束和说明被误杀，同时 JSX 里留着大量废话文本。
 - **决定**：移除这两个全局 `display: none` 黑名单补丁；按 UX 原则 P2 + P8 逐页清点 JSX，删掉所有空洞副标题和英文口号（如 `VISIBLE AND RECOVERABLE`、`ONE CAPABILITY, EVERYWHERE`），仅保留真正解释业务约束或格式要求的短句并让其清晰可读。
 
-## D07 — 全仓去工程黑话与统一中文领域词表（原型确认）
+## D07 — 全仓去工程黑话与统一中文领域词表（已定，G02）
 - **现状问题**：用户界面大量出现 `Vault`、`Engine`、`HC`、`Space`、`worktree`、`L0`、`compile`、`墓碑`、`缓存代`、`同步游标`、`账本字典`、`原发生`、`停止接单`、原始 UUID、原始字节数等实现内部概念。
-- **决定**：在 [design.md](design.md#二全仓文案与术语净化词典) 建立唯一权威的「工程词 → 用户中文词」替换词表；对于开发者确实偶尔需要排障的技术信息（如文件路径、`occurrenceId`、Message-ID、token 用量、文件编码），一律收进折叠的「技术详情」，绝不占据主阅读视线。涉及核心品牌词（如 `Vault` 是否统一为「工作区/资料库」还是在特定设置保留、`homecli` 标题中文名）在 [01 顾问评审](tasks/01-prototype-alignment-and-gemini-advisory.md) 中经 Gemini 顾问与用户拍板锁定。
+- **决定**：在 [design.md](design.md#二全仓文案与术语净化词典) 建立唯一权威的「工程词 → 用户中文词」替换词表；对于开发者确实偶尔需要排障的技术信息（如文件路径、`occurrenceId`、Message-ID、token 用量、文件编码），一律收进折叠的「技术详情」，绝不占据主阅读视线。保留 `HomeCLI` 模块名，界面隐藏 `HC` 缩写。用户界面统一用「资料库」「网页与远程访问」「网页访问密钥」「外部工具访问密钥」「工作空间」。技术文档与 CLI 帮助首次出现时括注原词，不改命令与协议标识；由 `#28 05` 在 Wave 5 后统一更新产品文档。
 
 ## D08 — 可逆操作默认「立刻执行 + 5 秒撤销」，不可逆才弹确认（已定）
 - **现状问题**：习惯删除、健康通知删除、外观恢复默认、收件箱归档、HomeCLI 删参数/环境变量均为 0 确认 0 撤销；而收件箱「撤销处理」、干净 Vault 切换却弹出阻塞模态框；SSH 关终端分屏与断开连接直接杀进程无提示。
@@ -70,10 +70,10 @@
 - **现状问题**：`VaultSwitchDialog` 和 `LaunchPage` 切换 Vault 时调用 `window.location.reload()`，导致整个 Electron 窗口白屏闪烁并丢弃所有外壳状态。
 - **决定**：参照 `apps/web/src/main.tsx` 已验证的 React 状态切换模式，切换 Vault 时通过重设 Engine 客户端、清空 TanStack Query 缓存并以 `key={vaultId}` 重挂 `WorkbenchApp` 完成平滑过渡，彻底告别整页硬刷新。
 
-## D10 — 壳层减噪：收束冗余常驻栏位；断点数值待 G03 确认
+## D10 — 壳层减噪：收束冗余常驻栏位并统一断点（已定，G03）
 - **现状问题**：桌面 `BrowserWindow.minWidth = 800` 而 `SlideDrawer` 窄屏断点是 `< 820px`，导致 800–819px 桌面窗意外切入手机抽屉模式；Web 端假 Vault 下拉箭头误导点击；无侧栏页面仍显示灰置的侧栏开关按钮；顶栏/面包屑/底栏三处重复播报「引擎就绪 / Vault 就绪 / 版本号 / Vault 文件读写」。
 - **决定**：
-  1. 对齐断点策略：桌面最小宽与窄屏抽屉阈值保持一致（G03 推荐桌面最小宽 820px，沿用共享导航阈值 `< 820px`，在 [01 原型校准](tasks/01-prototype-alignment-and-gemini-advisory.md) 核定）。
+  1. 对齐断点策略：桌面最小宽与窄屏抽屉阈值保持一致：桌面最小宽设为 `820px`，Web/H5 保持共享导航阈值 `< 820px`，Versioning 复用共享断点。验收同时核对 Electron 窗口最小宽和渲染视口，在 Web 实测 `819/820px` 两侧。
   2. Web 端移除不可点的 `<ChevronDown>`；无侧栏模块直接隐藏侧栏按钮；顶栏移除常驻版本号徽标（保留在设置 → 关于）；健康状态静默（仅在启动中/断开/异常时显现状态徽标与一键修复入口）；底栏移除静态废话「Vault 文件读写」。
   3. 笔记模块移除常驻 34px 模式说明条与常规 `UTF-8` 提示；`Wiki`/`记忆` 视图自动释放左侧笔记树空间。
 

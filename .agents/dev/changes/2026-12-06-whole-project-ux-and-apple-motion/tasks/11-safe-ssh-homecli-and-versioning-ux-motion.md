@@ -26,7 +26,7 @@
    - 新建 Space 把「工作目录」置顶，选择或粘贴路径均自动推导名称；删除有活跃会话的 Space 改为列出活跃会话并提供「查看 / 停止后删除」直达；删除参数/环境变量加 5 秒撤销 Toast；按文案词典清除 `HC`/`Effort`/`Fast`/`worktree` 生硬黑话；统一 `<Select>` 与骨架加载（弃用裸 `<p>…</p>`）；
    - **恢复 `.hu-segmented-indicator` 滑块**（删除 `workbench-tools.css:953` 的 `display: none`）；给同文件其余 3 颗遗漏折角补旋转过渡；补齐侧栏/辅助面板平滑显隐、历史操作悬停淡现、连接中/等待操作状态点柔和呼吸；删除 `homecli.css:680` 死选择器。
 4. **Versioning（版本与同步）**：
-   - 窄屏按共享 `useNarrowNavigation()`（G03 推荐 `< 820px`，以最终确认值为准）接入 `MasterDetailPane` / `SlideDrawer`，解决手机侧栏占半屏挤爆 diff；
+   - 窄屏按共享 `useNarrowNavigation()`（G03 已定 `< 820px`）接入 `MasterDetailPane` / `SlideDrawer`，解决手机侧栏占半屏挤爆 diff；
    - `FileHistory`「编辑当前文件」调用 `requestOpenPath(file, true)` 直达目标文件；
    - `GitPage` 补全「全部暂存 / 全部取消暂存」、Tab 计数徽标、`useAct()` 每操作 `loading` 态与成功 Toast、提交历史搜索、修复 `.hu-version-v9-manual` 布局错配；`SyncPage` 为当前运行按钮标 `loading`，未配置远端改聚焦引导卡片；`SyncSettingsForm` 支持单步配远端与认证并统一分钟预设；
    - `ConflictView` 补文件完成度徽标、响应式双列/单列网格、`autoFocus` 手工编辑框与术语统一（`共同祖先`）；美化 `.hu-version-v9-stats` 与字节数；

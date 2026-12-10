@@ -14,7 +14,7 @@
 - **统一批次编排对接（必读）**：本 Change 已并入 [七项统一批次计划](../2026-12-05-program-issues-21-24-25/program.md#跨-change-冲突裁决与可整合项)，在团队批次开发中按以下冲突裁决与补遗推进（纠正 `source/request.md` 中“#21/#24/#25/#27 已在 `b2b1352b` 全部完成”的过早假定）：
   - **C02 / C03 / C04（功能 UI 优先，UX 严格后置）**：`06`（Tasks）须在 `#24 08 → #27 05 → #21 09` 之后基于 `#27 05` 内联 `TaskDetail` 实施（废止原票对模态 `TaskEditor` 的旧指针）；`09`（Automations）须在 `#24 08` 之后基于统一 UI 实施（跳过已被 `#24 08` 删除的 `RuleEditor.tsx`/`RuleDetails.tsx`）；`10`（Mail）须在 `#24 08` 之后实施；`11`（HomeCLI/SSH）须在 `#28 03 → #21 09` 之后实施（将 `LaunchMenu` 启动环境控件收口为 `@huhu/ui <Select>` 且保留 `WorkspaceCloseDialog` 任务关闭保护）。
   - **C05（补齐两处遗漏）**：① 将 **`packages/workbench-app/**`** 正式纳入 **`04`** 写入域（排在 `#21 09` 15 模块深链之后）；② 全仓实有 **7 处 `<WorkbenchToaster>` + 1 处 `<Toaster>`**，在 **`10`** 补删原 D01 遗漏的 `plugins/mail/src/ui/MailModule.tsx:604` 与 `plugins/ledger/src/ui/index.tsx:281`。
-  - **C06（待 G03 确认的实施基线）**：`04` 将 `apps/desktop/src/main/index.ts:235` 的 `minWidth` 由 `800` 调至 `820`，全仓维持 `< 820px` 断点不变；`11` 的 Versioning 窄屏对齐为共享 `useNarrowNavigation()`（`< 820px`，替代原 `< 760px`）。
+  - **C06（G03 已确认）**：`04` 将 `apps/desktop/src/main/index.ts:235` 的 `minWidth` 由 `800` 调至 `820`，全仓维持 `< 820px` 断点不变；`11` 的 Versioning 窄屏对齐为共享 `useNarrowNavigation()`（`< 820px`，替代原 `< 760px`）。
   - **C07 / C09 / C10**：`12` 亲手走查与 1,000 条夹具须显式启用 `#25` 默认关闭的插件；终验、独立 `gpt-6.2-sol high` 审查、三平台 CI、根 `evidence.md` 与 `dev-archive` 汇入统一批次 Wave 7 单一候选冻结与下一个正式补丁发布；保留 Gemini 方案/文案/交互顾问（节点 A/B/C，不写代码）。
   - **D17 / D18（2026-12-07 用户已锁定）**：① 本 Change 原型（`59901219851b`）严格限定为**「方向与动效校准原型」**——100% 保留现有全部模块功能与页面骨架，严禁因原型演示浓缩或演示合并 Tab 删减任何既有功能；② **零兼容与全面重构铁律**——代码是最新的证据，无需任何兼容性，不允许留存冗余残旧兼容代码导致代码膨胀，遇到设计模式或架构存在缺陷时禁止继续打补丁，必须直接重建重构并同提交清零旧代码。
 

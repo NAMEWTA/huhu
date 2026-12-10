@@ -13,7 +13,7 @@
 | **#21 Web/H5 统一 Host**（10 票） | `01–02`（`82cea674`、`85858721`，含 `packages/workbench-app` 迁移与 AppImage 实测） | `07`（代码与 `http-lan-capabilities.spec.ts` 已入 `b2b1352b`，等 `boot.ts` 跑 E2E）；`03`（缺清理旧 `gateway.tokens.*`/`web.invitations.*`、`ssh/Authorizations.tsx` 及改名 `web-host.spec.ts`）；`04`/`05`/`06`/`08`（核心实现、Server 包、部署配置与 `web-file-transfer.spec.ts` 已入 `b2b1352b`，均缺 `apps/engine/src/boot.ts` 最终接线与对应 E2E 实跑）；`09`（仅纯 URL 解析 `39fb74cb`） | `10`（及 `09` 主体） | Wave 2 清 `03` 旧入口；Wave 3 接 `#24 07` `SHA₂` 完成 `boot.ts` 终接，并在 `#27 05` 后完成 `09` 15 模块深链与 H5。 |
 | **#27 任务分类与详情**（6 票） | `01–04`（`d9a01b76`、`f456ee71`、`97b80355`、`0405a3bc`） | 无 | `05`、`06` | Wave 3 接 `#24 08` 交付内联 `TaskDetail` 与草稿离开保护，再交 `#21 09`。 |
 | **#28 HomeCLI 统一 HC 终端**（8 票） | 无（文档与 8 票规划已完备） | 无 | `01–08` | **Wave 1 立即开工 `01`**，为 `#24 06` 解除终端迁移耦合；`02` 后端由 `#24 06` 吸收、`TerminalApproval.tsx` 由 `#24 08` 吸收。 |
-| **全仓 UX 与 Apple 动效**（12 票） | 无 | `01` 原型已过 23/23 浏览器检查与 4 图复核，D17/D18 已定。尚缺 Gemini A 与 G01–03 的具体手感、词表、断点确认 | `02–12` | Wave 0 走查确认，Wave 4–5 与核心 UI 合做。G05 真机发布口径单列。 |
+| **全仓 UX 与 Apple 动效**（12 票） | 无 | `01` 原型已过 23/23 浏览器检查与 4 图复核，D17/D18 已定。G01–G03 已签，尚缺 Gemini A 顾问评审 | `02–12` | Wave 0 补 Gemini A，Wave 4–5 与核心 UI 合做。G05 当版豁免，不把仿真记为真机通过。 |
 | **核心 UI 与插件前端契约**（9 票） | 无 | Q01/Q02 及 P1–P4 签收、17 组原型浏览器走查均可追溯 | `UI01–09` | 先做 UI01 公开接口与清点；UI02 接 UX03，UI03–07 与各域 UX 票同改，UI08 接根 lint，UI09 在统一候选验收。[九票计划](../2026-12-07-core-ui-plugin-contract/plan.md) |
 
 ## 已确认原型与待确认原型清单
@@ -26,7 +26,7 @@
 | `#24` 自动化中心 | ZIP `2bcb489c7590` / Git LF `ea0c9d332a32` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-24-automations-refactor/prototype/index.html) · [走查](../2026-12-05-issue-24-automations-refactor/prototype-review.md) |
 | `#25` 插件中心 | `9f6ebd0ae2d2` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-25-plugin-default-enabled/prototype/index.html) · [走查](../2026-12-05-issue-25-plugin-default-enabled/prototype-review.md) |
 | `#27` 任务分类与详情 | `811a1dc4561e` | **已确认（2026-12-06）** | [打开](../2026-12-05-issue-27-task-tree-and-detail/prototype/index.html) · [走查](../2026-12-05-issue-27-task-tree-and-detail/prototype-review.md) |
-| `UX & Apple 动效` 五工作台校准原型 | `59901219851b` | **边界已锁定为「方向与动效校准原型」（D17，严禁删减既有模块功能）；实操手感与 D03/D07/D10 待 Gemini 评审与用户确认（仅阻断 `UX 02–11`）** | [打开](../2026-12-06-whole-project-ux-and-apple-motion/prototype/index.html) · [走查](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md) |
+| `UX & Apple 动效` 五工作台校准原型 | `59901219851b` | **校准边界（D17）、曲线与节奏、术语与断点已获用户确认；Gemini A 尚待评审** | [打开](../2026-12-06-whole-project-ux-and-apple-motion/prototype/index.html) · [走查](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md) |
 | 核心 UI 与插件契约 | `aceeaddf9a42` | **用户已确认 P1–P4 作为相应交互验收对照，2026-12-07** | [打开](../2026-12-07-core-ui-plugin-contract/prototype/index.html) · [签收与 ZIP 复原](../2026-12-07-core-ui-plugin-contract/prototype-review.md) |
 
 *(注：① `#28` 无新增页面或新布局，不设独立 HTML 原型，见 [#28 D09](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)。② 2026-12-07 用户已锁定全批执行 **D17/D18（C11）**：100% 保留现有模块全部功能与页面骨架，同时无需任何兼容性，允许并要求对存在缺陷的架构与设计模式直接全面重构重建，代码是最新的证据，严禁补丁堆叠或残留无用旧码。)*

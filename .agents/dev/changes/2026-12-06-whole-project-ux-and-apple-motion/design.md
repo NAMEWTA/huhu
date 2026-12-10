@@ -23,14 +23,14 @@
 
 ### 二、全仓文案与术语净化词典
 
-> 原则：界面面向人，不面向代码库。确需排障的底层字段（路径、UUID、Message-ID、token 用量、文件编码、缓存代）一律收纳在折叠的「技术详情」内。*注：标有 `[顾问核定]` 的顶层概念将在 [01 原型与顾问评审](tasks/01-prototype-alignment-and-gemini-advisory.md) 中由 Gemini 顾问与用户最终锁定。*
+> 原则：界面面向人，不面向代码库。确需排障的底层字段（路径、UUID、Message-ID、token 用量、文件编码、缓存代）一律收纳在折叠的「技术详情」内。用户已确认术语口径，见[决策 D07](decisions.md)。UX01 仍需 Gemini 顾问复核。
 
 | 现行工程黑话 / 生硬译词 | 建议用户中文表达 | 涉及模块 |
 | --- | --- | --- |
-| `Vault` `[顾问核定]` | 日常语境称「资料库」（或具体库名，如「田野手记」）；仅设置/数据迁移涉及磁盘目录时注明「本地资料库目录」 | Shell、Settings、Notes、Mail、Versioning、HomeCLI |
+| `Vault` | 日常语境称「资料库」（或具体库名，如「田野手记」）；仅设置/数据迁移涉及磁盘目录时注明「本地资料库目录」 | Shell、Settings、Notes、Mail、Versioning、HomeCLI |
 | `Engine` / `Engine 模式（常驻 / 临时）` | 「后台服务」；「退出桌面后继续在后台运行 / 随桌面一起停止」 | Shell、HostAccessPage、SSH |
-| `公开 Host` / `公开 HTTPS Origin` / `Web Key` / `Tool Key` / `Bearer 凭据` | 「网页与远程访问」/「外部访问域名（HTTPS，可选）」/「网页访问密钥」/「外部工具密钥」/「访问凭据」 | HostAccessPage、`apps/web` |
-| `HC` / `Space` / `worktree` / `Effort` / `Fast` / `受控 Task` `[顾问核定]` | 隐藏 `HC` 代号；「工作空间」/「独立分支目录」/「思考强度」/「快速模式」/「后台委派任务」 | HomeCLI、Health |
+| `公开 Host` / `公开 HTTPS Origin` / `Web Key` / `Tool Key` / `Bearer 凭据` | 「网页与远程访问」/「外部访问域名（HTTPS，可选）」/「网页访问密钥」/「外部工具访问密钥」/「访问凭据」 | HostAccessPage、`apps/web` |
+| `HC` / `Space` / `worktree` / `Effort` / `Fast` / `受控 Task` | 保留 `HomeCLI` 模块名，隐藏 `HC` 代号；「工作空间」/「独立分支目录」/「思考强度」/「快速模式」/「后台委派任务」 | HomeCLI、Health |
 | `原发生` / `发生 ID` / `激活记录` / `规则` / `自动化` / `受理检查结束` / `子运行待处理` | 统一为「计划 / 触发记录 / 运行结果」；「查看本次触发」/「检查完成」/「有待处理项」 | Automations、ReminderToasts、Notes Wiki |
 | `核心（L0）` / `compile` / `首页 _index` / `墓碑` / `删除代次` / `生效时点 / 获知时点` / `读取预算` | 「核心记忆」/「知识整理」/「总览」/「已遗忘记录」/（隐藏代次）/「当时有效 / 记录时间」/「默认加载上限」 | Notes（Wiki / 记忆） |
 | `该邮件已不在当前缓存代` / `历史游标失效` / `仅有元数据` / `未携带字节` / `Mail 子集 ZIP` | 「邮件列表已更新，点击刷新」/「已重新同步最新邮件」/「仅显示文件名，暂未下载」/「邮件备份」 | Mail |

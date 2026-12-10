@@ -171,7 +171,7 @@ P1 覆盖登录/限流/冻结恢复、注销选择、Host 与 Key 设置。P2 �
 
 ## 验证与交付边界
 
-实施者每次只运行一份受影响的单测，并交回已编写的 Playwright spec 路径和用例名。Lead 负责定向 E2E、运行包、真实网络与真机验证。最终在同一候选版本串行验收，记录每项的设备/环境、版本、入口、可观察状态和证据。模拟视口、loopback HTTP、fixture 或 SDK 初始化各自只证明所走的路径。缺真机、代理、外部账号或架构的项目单列「未运行」，实测前不填写通过。[项目验证分工](../../../../AGENTS.md) · [计划与接续点](plan.md)
+实施者每次只运行一份受影响的单测，并交回已编写的 Playwright spec 路径和用例名。Lead 负责定向 E2E、运行包、真实网络与真机验证。最终在同一候选版本串行验收，记录每项的设备/环境、版本、入口、可观察状态和证据。模拟视口、loopback HTTP、fixture 或 SDK 初始化各自只证明所走的路径。缺真机、代理、外部账号或架构的项目单列「未运行」，实测前不填写通过。Android Chrome 与 iPhone Safari 真机证据按[批次 G05](../2026-12-05-program-issues-21-24-25/program.md#2-已确认的-ux-参数和发布口径)在本批补丁中豁免放行，不视为 F01 或其他真机覆盖通过。[项目验证分工](../../../../AGENTS.md) · [计划与接续点](plan.md)
 
 本期排除手机原生工程、本地 Vault、离线副本/同步、LiveSync/CouchDB、跨设备调度归属、CRDT、多租户/账号/RBAC、OAuth 登录中心、MCP 协议升级及 kernel/vault 的预先拆分。旧邀请 CRUD/UI、`#invite=`、旧 Key 格式/能力、`StoredMcp.transport`、`mcpRecoveryGeneration()` 的 `"legacy"` 分支和旧 Web 构建链在替换调用方时一并清理，用户文件只由用户处置。应用内邮箱 OAuth 是独立的模块授权。
 

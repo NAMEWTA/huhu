@@ -1,78 +1,52 @@
 # 开发环境与并发建议
 
-评估对象：Huhu `main` 检出 `/home/wta/projects/huhu`，HEAD `06684d78`（0.0.3-rc.1）；执行主机 `wta-ubuntu`（VMware 来宾系统，Ubuntu 26.04.1 LTS x86_64），整机为一个资源池。采样时间：2026-11-30 10:04（UTC+08:00）。
-
-负责人及权威记录：Huhu Lead（当前主会话）维护本文件与在途预留。数量上限的规则写在[项目指令](../../../AGENTS.md)，本文件给出依据和准入核对方法。没有原生调度器。
+评估对象：Huhu `main`（`38236576`，`/home/wta/projects/huhu`），本地执行器 `wta-ubuntu`（Ubuntu 26.04.1 LTS x86_64，VMware 来宾）。2026-12-10 15:49–15:53（UTC+08:00）采样，容量表使用回收后的快照。Huhu Lead 统一管理本机预算；[项目指令](../../../AGENTS.md)是硬上限的来源，Herdr Core 与 Orca 不提供两者共享的 Huhu 名额限制。
 
 ## 当前执行建议
 
-用户 2026-11-30 设定上限：最多 6 个 worker（加 Lead 共 7 个 Agent CLI 会话）、最多 4 个 worktree（主检出 + 3 个额外检出），同机重负载仍为 1 项。按当前余量，这一组合在内存上可行，但 7 个会话全部存活时，可用内存约降到 19–20 GiB，接近重负载的 20 GiB 启动线。因此启动重负载前须先复测，不足时先回收空闲 worker。
+**轻量开发可按 1 个 Lead + 最多 6 个其他 Huhu 会话安排。当前 2 个 Pi 会话仍存活（含 Lead），所以还有 5 个可派发名额。** 只给已就绪的独立任务开 worker；开发、只读调查和审查可以并行，验证共用一个名额。计划同批跑构建、E2E 等重任务时，先保留其 20 GiB 启动余量，再开 worker。
 
-| 项目 | 当前数量 | 建议总并发/保留量 | 当前可确认新增 | 证据与适用条件 |
+| 项目 | 当前数量 | 建议总量 | 当前可确认新增 | 准入条件 |
 | --- | --- | --- | --- | --- |
-| Huhu Agent CLI 会话（含 Lead） | 1（Lead：Claude Code，Herdr Core 终端 `t22h`） | 最多 7（1 Lead + 6 worker），用户上限 | 6 个 worker，带条件：每次启动前 `MemAvailable` ≥ 12 GiB | 会话常驻 RSS 实测 Claude Code ≈ 0.57–0.62 GiB、Codex ≈ 0.32 GiB（见负载样本）。按每会话 0.7 GiB 估算，6 个 worker 约占 4.2 GiB。 |
-| 同时运行的重负载（单测、E2E、类型检查、构建、打包、批量安装、开发服务器） | 0 | 1 项；Vitest `maxWorkers` 3，Playwright 1 个 worker | 1 项，带条件：启动时 `MemAvailable` ≥ 20 GiB | 2026-11-22 类型检查、E2E 与打包叠加峰值约 27 GiB，触发 `systemd-oomd`。单项峰值尚未校准。 |
-| Git worktree | 1（主检出） | 最多 4（主检出 + 3 个额外检出），用户上限 | 3 个，带条件：每次创建后各相关卷仍有 ≥ 40 GiB 可用、使用率 ≤ 85% | 主检出不含 `temp/` 约 3.5 GiB，其中 `node_modules` 1.5 GiB。按每个已初始化检出 ≤ 8 GiB 估算，3 个约 24 GiB，卷可用 145 GiB。 |
+| Huhu Agent CLI 会话 | 2 个 Orca Pi 会话（含 Lead）；Herdr Core 无活跃终端 | 7 个（含 Lead）；轻量负载已短测到该数量 | **5** | `7 − 存活会话 − 尚未启动的已预留会话`；空闲、顾问和 Core 外会话也占名额。逐个启动，每次检查实际进程、内存和磁盘。 |
+| 验证或重负载 | 0 | **1 项**；Vitest 最多 3 个内部 worker，Playwright 1 个 | **1**，只确认启动条件，未验证实际峰值 | 定向单测 12 GiB；E2E、构建、打包、批量安装、开发服务器、全仓检查 20 GiB。均受相同磁盘门槛、cgroup 余量与串行名额约束。 |
+| Git worktree | 2：主检出和 `.agents/dev/worktree/four-issue-linux`（detached `40a53f9c`） | 4（主检出 + 3 个额外检出） | **2** 个纯源码检出；初始化需另排队 | 创建前满足 12 GiB 与磁盘门槛；初始化按批量安装计，需 20 GiB、单项串行；两份初始化磁盘预算仅为估算，安装及产物峰值未校准。 |
 
-各行共用同一份内存与磁盘预算，不能同时按满额独立使用。worktree 数量不增加会话或重负载名额。本次没有新增会话、重负载或 worktree。
+这些额度共用一份预算。以复核时约 27.0 GiB 可用内存、每个新轻量会话按 0.7 GiB 暂估，增加 5 个会话后约剩 23.5 GiB，高于 20 GiB 启动线。这不是重任务能与满额会话稳定共存的证明；漂移、任务增长或其他会话预留都需先扣除。当前会话数量首先受项目硬上限约束；安排重任务时再由内存和串行验证名额约束。不为凑满名额创建空闲会话或 worktree；需要隔离写入的任务用不同检出，不需要写入的任务可复用现有检出。
 
-**主要瓶颈。** 内存：7 个会话与 1 项重负载同时存在时，重负载的 20 GiB 启动线是第一个约束。磁盘与 CPU 都不是当前瓶颈。
+## 有效资源与占用
 
-**排队安排。** 重负载一律串行。重负载启动前若 `MemAvailable` < 20 GiB，先关闭已交付的空闲 worker，不调高并发。
+| 维度 | 观测与边界 |
+| --- | --- |
+| CPU | 8 个逻辑 CPU（Intel Core i7-12700），亲和性和有效 cpuset 均为 `0-7`；Orca Pi 与 Herdr Core worker 路径可见的 cgroup `cpu.max` 无有限值。短轻任务不证明 CPU 密集任务的并行吞吐。 |
+| 内存 | RAM 30.29 GiB；回收后 `MemAvailable` 约 27.0 GiB；swap 未使用、不计入可用量。上述任务及可见祖先 `memory.high/max` 为 `max`；内存 PSI `avg10=0.00`。 |
+| 磁盘及 inode | 仓库、现有额外检出、`temp/`、`/tmp` 和 pnpm store 均在 `/dev/sda2`：约 117 GiB 可用、使用率 59%，inode 使用率 16%。按历史每个初始化保留检出暂估至多 8 GiB，新增两个预留约 16 GiB，剩约 101 GiB，未计本轮未测的安装/构建瞬时产物；同卷预算只算一次。 |
+| 进程 | 当前会话及 Core holder 叶层 `pids.max` 37,169，公共 `user-1000.slice` 为 81,773，采样没有逼近限制。 |
 
-**最小待补测项。** 单项类型检查、单个 E2E spec、桌面打包的进程树峰值。下一次实际执行这些任务时顺带采样，无需专门校准。
+开始盘点时有 3 个 Orca Pi 会话，其中两个在首次新启动前已退出，随后另一个 Pi 会话启动；每次准入按最新进程重算，没有复用首次快照。回收后确认仍为 2 个 Pi 会话。进程计数以 `hc ls --all`、`ps`/`pgrep`、`/proc/<pid>/cwd`、父子关系与终端身份交叉核对；一个启动器及其 CLI/辅助子进程不重复算会话。其他项目、系统服务和桌面进程已计入 `MemAvailable`，但不占 Huhu 会话名额，也不归本项目回收。未发现本轮之外的 Huhu 重负载或在途预留；保留原有两个 worktree 和两个既有 Pi 会话。
 
-**已验证运行规模。** 2026-11-29 本项目实际同时存活过 3 个 Agent CLI 会话（Lead、1 个 Claude Code Haiku worker、用户自开的 1 个 Codex 会话），没有内存压力记录。6 个 worker 的组合未实际运行过，是用户设定的上限加上述估算，不是已验证规模。
+## 实测规模与未覆盖范围
 
-## 有效资源与计算依据
+| 样本 | 结果与适用范围 |
+| --- | --- |
+| 2026-12-10：Herdr Core 0.1.22，Codex 0.174.0 / GPT-6.2-Sol `low`（Standard），同一检出 `38236576` | 新开 **5 个**交互 worker，与 2 个既有 Pi 会话共同达到 **7 个存活会话**。5 个短查询均完成，覆盖配置、版本、worktree 和准入核对，任务运行时间有重叠。满额抽样最低 `MemAvailable` 约 **26.45 GiB**，内存 PSI `avg10=0.00`；同一 Core holder cgroup 含这批进程和终端开销，`memory.current` 抽样约 1.27 GiB（非峰值）。观察结束后逐个核实终端已退出且移除，无本轮残留 CLI。 |
+| 2026-11-30：同主机常驻会话 | Claude Code 2.1.332 单个主进程 RSS 约 0.57–0.62 GiB；Codex 0.172.0 单个主进程约 0.32 GiB。未完整覆盖任务子进程或活跃上下文。保留 0.7 GiB/新轻量会话作为保守规划值，不当作运行时上限。 |
+| 2026-11-22：类型检查 + E2E + 打包叠加 | 历史峰值约 27 GiB，触发 `systemd-oomd`，因此不得叠加。单个测试、E2E、类型检查、打包的附加峰值仍未校准。 |
 
-| 维度 | 有效容量/限制 | 当前剩余与占用口径 | 保护余量 | 可新增预算 | 来源 |
-| --- | --- | --- | --- | --- | --- |
-| CPU | 8 个逻辑 CPU；可见祖先 cgroup 的 `cpu.max` 均为 `max` | 采样时空闲 | 重负载内部 worker 已限定（Vitest 3、Playwright 1） | 不构成会话瓶颈 | `nproc`，cgroup v2 |
-| 内存 | 30.29 GiB；可见祖先 `memory.max`、`memory.high` 均为 `max` | `MemAvailable` 22.92 GiB（已含 Lead 与其他程序占用）；内存 PSI avg10=0；swap 已用 0.37 GiB，不计入可用 | 会话启动线 12 GiB，重负载启动线 20 GiB，运行中低于 6 GiB 停止（项目指令） | 22.92 − 4.2（6 个 worker）≈ 18.7 GiB，低于重负载启动线；回收 2 个 worker 后约 20.1 GiB | `/proc/meminfo`、`/proc/pressure/memory` |
-| 磁盘 | `/dev/sda2` ext4 295 GiB；仓库、依赖缓存、`temp/` 与 `/tmp` 同卷 | 可用 145 GiB，使用率 49% | 每卷 ≥ 40 GiB、使用率 ≤ 85% | 约 105 GiB 可增长空间；3 个额外检出约 24 GiB | `df -h` |
-| inode | 1966 万 | 已用 15%，可用 1682 万 | 使用率 ≤ 90% | 充足 | `df -i` |
-| 进程数 | 当前 holder cgroup `pids.max` 37,169；`user-1000.slice` 81,773 | 未紧张 | — | 不构成瓶颈 | cgroup v2 |
+本轮按实际占用逐个启动，不超过 7 个存活会话，采用更保守的 20 GiB 试运行停止线；只运行轻量只读查询，不创建 worktree、不安装、不构建、不跑测试。原始采样和回收证据保存在本机 `temp/dev/dev-setup-2026-12-10/`（不入 Git）。本轮证明的是短时的 **7 个会话存活**、本机当前账户能完成这批轻量调用，不证明 7 个会话一直满负荷运行、6 个相同 worker 同时长时开发、满额加重任务、API 长期配额或吞吐最优。下次在正常开发中随实际任务测单项定向单测、E2E spec、类型检查或打包的完整进程树；VMware 宿主侧及其他机器未核验。
 
-同机还有不属于 Huhu 的负载：Orca IDE（多个 renderer，合计 RSS 约 3 GiB）、另一个项目（`/home/wta/projects`）的 Codex 会话（约 0.32 GiB）。它们已经反映在 `MemAvailable` 里，不重复扣减，但也不归 Huhu 调度。
+## 项目环境
 
-## 负载样本与适用范围
+| 项目 | 本机核验 | 仓库要求或入口 |
+| --- | --- | --- |
+| Node / pnpm | Node `24.22.1`，pnpm `12.10.1` | [`.node-version`](../../../.node-version) 与 [`package.json`](../../../package.json)：Node 24 / `>=24`，pnpm `12.10.1`。 |
+| Go | `1.27.1` | [`native/agent-pty/go.mod`](../../../native/agent-pty/go.mod) 最低 `1.26.0`；发布 CI 固定 `1.26.7`。 |
+| Agent CLI 与协调 | Pi `1.8.0`、Codex `0.174.0`、Claude Code `2.1.337`；宿主官方 `hc 0.1.22` | 本轮只验证所用 Pi/Codex/HC；其余额度、模型和角色按任务选定的团队文件，不因本报告切换。 |
+| 桌面与验证 | 主检出存在 Electron `44.9.1`、Vitest、Playwright 的本地入口，以及 `xvfb-run`、`xauth`；未运行应用 | [`vitest.config.ts`](../../../vitest.config.ts) `maxWorkers: 3`；[`playwright.config.ts`](../../../playwright.config.ts) `workers: 1`；根 `pnpm typecheck` 两阶段显式用 `--workspace-concurrency=1`。 |
+| 额外检出 | `four-issue-linux` 有 `node_modules` 目录，依赖可用性未验证；新检出默认不继承已安装依赖 | 安装前按实际卷、lockfile 与初始化成本复测，不能用主检出依赖状态作替代。 |
 
-| 负载 | 常驻或附加成本 | 观测值 | 性质与来源 | 适用范围 |
-| --- | --- | --- | --- | --- |
-| Claude Code 会话 | 常驻 | RSS 0.57–0.62 GiB（`claude` 主进程，运行 2 天 15 小时的 Lead） | 实测，2026-11-30 `ps` | Claude Code 2.1.332；不含其子进程瞬时占用 |
-| Codex 会话 | 常驻 | RSS 0.32 GiB（另一项目的 Codex 0.172.0，运行 16 小时） | 实测，2026-11-30 `ps` | 未计 `codex-code-mode-host` 等子进程 |
-| 类型检查 + E2E + 打包叠加 | 附加 | 峰值约 27 GiB，触发 OOM | 实测，2026-11-22（见项目指令） | 证明不能叠加；单项峰值未知 |
-| Vitest 定向单测 | 附加 | 未校准 | — | `maxWorkers: 3`（[vitest.config.ts](../../../vitest.config.ts)） |
-| Playwright E2E | 附加 | 未校准 | — | `workers: 1`（[playwright.config.ts](../../../playwright.config.ts)），含 Electron |
+## 派发前复测与停启
 
-## 运行时、账户与任务约束
-
-- 会话数、worktree 数和重负载数是项目规则，由 Lead 启动前核对执行，没有宿主强制机制。核对入口：`hc ls --all`、`pgrep -af 'claude|codex|pi'` 加 `/proc/<pid>/cwd`、`git worktree list --porcelain`。
-- 项目外的 Agent 会话不占 Huhu 的名额，但占同一份内存。启动前按 `MemAvailable` 判断，不能各按一份全机余量使用。
-- 模型额度和 API 速率没有可用数据，不换算成会话数。额度耗尽时按[团队文件](team/huhu-development.md)的兜底分工处理。
-
-## 项目环境与执行位置
-
-| 项目 | 本机核验 | 要求及来源 | 状态 |
-| --- | --- | --- | --- |
-| Node / pnpm | Node `26.11.1`（另装 `24.22.1` 对齐 CI），pnpm `12.10.1` | `>=24`；pnpm 版本固定于 [package.json](../../../package.json) | 满足 |
-| Go | `1.27.1` | 原生 PTY 最低 `1.26.0`（[go.mod](../../../native/agent-pty/go.mod)），发布 CI 固定 `1.26.7` | 满足 |
-| Agent CLI | Codex `0.172.0`、Claude Code `2.1.332`、Pi `1.7.0` | 团队文件所列 CLI | 可执行 |
-| Herdr Core | 宿主官方 `hc 0.1.22`（`/home/wta/.local/bin/hc`）；仓库内随包 HC 与 `scripts/herdr.lock.json` 已随 #19 03 移除 | #19 统一使用宿主官方 HC | 满足（2026-12-01 核验） |
-| 桌面与测试 | `xvfb-run`、`xauth` 可用；Electron 44.9.1、Playwright、Vitest 已安装 | [package.json](../../../package.json) | 满足（2026-11-24 核验，依赖未变） |
-| 新 worktree | 需要 `pnpm install`（计入重负载名额）后才能跑测试或构建 | 项目指令 | 只检出不安装时不占重负载名额 |
-
-## 在途预留与释放
-
-| 任务/所有者 | 位置 | 实例 | 预算 | 状态与释放条件 |
-| --- | --- | --- | --- | --- |
-| 当前无活跃 wave worker 或额外 worktree | 主检出 `/home/wta/projects/huhu`（`main`） | 仅当前主会话（Lead） | 1 个会话名额、1 个主检出 | 2026-12-01 已回收工作台第二波全部临时 worker（`t240`–`t247`）及三个额外 worktree（`wave-knowledge`、`wave-remote`、`wave-ux`），`MemAvailable` 22 GiB、磁盘可用 140 GiB（51%）、inode 16%。 |
-
-2026-11-24 记录中的两套旧验收 Electron/Codex 进程树已不存在（本次进程列表中没有对应 PID），预留已释放。没有额外 worktree。
-
-## 刷新、压力处理与未覆盖范围
-
-- **每次启动前复测。** 新开 worker、创建 worktree、运行定向单测前：`MemAvailable` ≥ 12 GiB。启动 E2E、构建、打包、批量安装、开发服务器或全仓检查前：`MemAvailable` ≥ 20 GiB，且 `df -h`、`df -i` 满足磁盘门槛。重负载运行中可用内存低于 6 GiB、出现 OOM 告警或磁盘跌破门槛时，Lead 停止本任务的重负载，保留日志与改动。
-- **失效条件。** 换机、依赖或 CLI 大版本变化、发生 OOM、#19 切换到宿主 HC 之后，重写本文件对应行。
-- **未覆盖。** 各重负载的单项峰值；6 个 worker 实际同时运行的内存曲线；VMware 宿主侧配额；Windows 与 macOS 开发机（本文件只描述 `wta-ubuntu`）。补证据的方法：下一次实际执行时用 `/usr/bin/time -v` 或按进程树采样 RSS。
+1. **先数项目会话，再检查资源。** Lead 核对当前及尚未启动的预留、项目 worktree、验证进程；同一台机器上的派发依次放行。已运行实例不重复扣内存，只扣尚未兑现的预留或额外峰值。外部会话无法确认归属或协调时，不按旧数字继续扩张。
+2. **保留启动门槛。** 核对 `MemAvailable`、实际进程所在 cgroup 各有限层级的剩余额度，以及仓库、缓存、产物与临时目录所在卷。新会话、worktree 和定向单测需 ≥ 12 GiB；E2E、构建、打包、批量安装、开发服务器和全仓检查需 ≥ 20 GiB。各卷可用 ≥ 40 GiB，使用率 ≤ 85%，inode 使用率 ≤ 90%，预计写入后也满足。验证只准一项；未测峰值的重任务不要与新增 worker 同时启动。
+3. **不足就排队。** 重任务启动余量不足，先回收本任务已交付的空闲 worker，确认结束再重算。重任务期间可用内存低于 6 GiB、出现 OOM 告警或磁盘越线，停止本任务重负载并保留证据；不动其他任务。持续压力时暂停新增，连续复测恢复后再逐个放行。换机、依赖/CLI 或任务规模变化、回收和压力事件后，用新快照替代本表。
