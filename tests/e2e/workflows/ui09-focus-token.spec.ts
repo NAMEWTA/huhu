@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { chromium, expect, test, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
@@ -88,7 +89,10 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
     const rows = await call<{ title: string }[]>(page, "tasks.list", { category: "all" });
     expect(rows.filter(({ title }) => title === taskName)).toHaveLength(1);
   } finally {
-    await info.attach(`${host}-focus-width.json`, { body: JSON.stringify(measurements, null, 2), contentType: "application/json" });
+    const filename = `${host}-focus-width.json`;
+    const path = info.outputPath(filename);
+    await writeFile(path, JSON.stringify(measurements, null, 2));
+    await info.attach(filename, { path, contentType: "application/json" });
   }
 }
 
