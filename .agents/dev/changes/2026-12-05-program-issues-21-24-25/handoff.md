@@ -5,6 +5,8 @@
 用户取消 A、B、C 三个顾问节点，只保留 Wave 7 的独立 GPT 终审。UX01 已有原型走查和 G01–G03 签收。UX02 从该版本接续。#28 的用户要求为普通终端输出。
 
 
+当前实施者由[派发表](../../../system/herdr-core/2026-12-10-seven-change-release/manifest.tsv)标识。UX02 在独立检出实施，#28 01 的普通环境配置由 t2dx 接入。动效改动前的桌面构建为 `f6c41e22`。命令面板、外观设置的 Apple 明暗各两张截图与计算样式已落在主检出 `.visual/seven-f6c41e22/`。[静态基线](../../../../temp/dev/2026-12-10-seven-release/visual-before-ux.log)
+
 ## 2026-12-10 接续
 
 Lead 已 fetch，远端 `main` 为 `c38e8c9443a3d79f3da9ec7da5ef9b243beccef8`。与 `b2b1352b` 比较，变更集中在开发资料和根 AGENTS.md。已回读五个 Issue 的正文及讨论，均为 OPEN，评论数均为零。最新正式版为 v0.0.3，远端尚无 v0.0.4 标签。

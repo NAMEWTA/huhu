@@ -18,7 +18,7 @@
 3. **复用用户签收**：按 [原型签收记录](../prototype-review.md#用户反馈与确认)核对指纹与确认范围，不重复要求签收。
 
 ## 验收
-- [ ] 在桌面浏览器与 320px/390px 移动仿真打开 `prototype/index.html`，5 个工作台均可独立交互、切换 4 主题 × 深浅色 × `no-preference`/`reduce`，无控制台错误或布局溢出。
+- [x] 在桌面浏览器与 320px/390px 移动仿真打开 `prototype/index.html`，5 个工作台均可独立交互、切换 4 主题 × 深浅色 × `no-preference`/`reduce`，无控制台错误或布局溢出。
 - [x] `decisions.md` 中D03、D07 和 D10（物理曲线 `linear()` 精确参数、桌面 `minWidth` 与窄屏抽屉断点对齐、`Vault`/`homecli`/`Space` 用户称谓）均已写明定稿结论与理由。
 - [x] `prototype-review.md` 记录了真实原型版本指纹、用户确认意见与适用范围，明确解除 `02`–`11` 的体验确认阻塞。
 
