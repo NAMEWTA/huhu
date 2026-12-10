@@ -1,5 +1,5 @@
 import { McpSourceConfigSchema, type McpSource } from "@huhu/contracts";
-import { Button, Dialog } from "@huhu/ui";
+import { Button, Dialog, Select } from "@huhu/ui";
 import { Fragment, useId, useState, type FormEvent, type ReactNode } from "react";
 
 export function McpField({ label, children }: { label: string; children: ReactNode }) {
@@ -101,7 +101,7 @@ export function McpSourceEditor({ source, open, busy, error, onClose, onClosed, 
           <input name="namespace" defaultValue={source?.namespace} required readOnly={!!source} maxLength={32} pattern="[a-z][a-z0-9]*(?:(?:-|_)[a-z0-9]+)*" />
         </McpField>
         <McpField label="传输">
-          <select
+          <Select
             value={transport}
             onChange={(event) => {
               const next = event.currentTarget.value as typeof transport;
@@ -114,7 +114,7 @@ export function McpSourceEditor({ source, open, busy, error, onClose, onClosed, 
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </McpField>
         {transport === "stdio" ? (
           <Fragment key="stdio">
@@ -141,13 +141,13 @@ export function McpSourceEditor({ source, open, busy, error, onClose, onClosed, 
               <textarea name="headers" rows={3} defaultValue={JSON.stringify(remote?.headers ?? {})} spellCheck={false} />
             </McpField>
             <McpField label="认证方式">
-              <select value={auth} onChange={(event) => setAuth(event.currentTarget.value as typeof auth)}>
+              <Select value={auth} onChange={(event) => setAuth(event.currentTarget.value as typeof auth)}>
                 <option value="none">无认证</option>
                 <option value="environment">环境变量引用</option>
                 <option value="credential-needed">静态模块凭据</option>
                 {remote?.authentication.kind === "credential" ? <option value="credential">保留已绑定凭据</option> : null}
                 {transport === "streamable-http" ? <option value="oauth">OAuth</option> : null}
-              </select>
+              </Select>
             </McpField>
             {auth === "environment" ? (
               <>
@@ -253,10 +253,10 @@ export function McpImportDialog({ open, busy, error, onClose, onClosed, run }: F
                 {entry.sensitive ? <p>原始认证内容将转存到本机凭据。</p> : null}
                 {entry.state === "ready" || entry.state === "conflict" ? (
                   <McpField label={`处理 ${entry.namespace ?? "此来源"}`}>
-                    <select value={choices[entry.entryId] ?? "skip"} onChange={(event) => setChoices({ ...choices, [entry.entryId]: event.currentTarget.value })}>
+                    <Select value={choices[entry.entryId] ?? "skip"} onChange={(event) => setChoices({ ...choices, [entry.entryId]: event.currentTarget.value })}>
                       <option value="skip">跳过</option>
                       {entry.state === "ready" ? <option value="create">添加停用来源</option> : <option value="update">更新现有来源</option>}
-                    </select>
+                    </Select>
                   </McpField>
                 ) : null}
               </li>

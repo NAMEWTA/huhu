@@ -1,5 +1,5 @@
 import { type McpCatalogView, type McpEntryKind, type McpSource, type McpSourceDeletePreview, type McpSourcesView, type McpSourceView } from "@huhu/contracts";
-import { Badge, Button, CrossfadeSwitch, DataTable, Dialog, useRetainedValue } from "@huhu/ui";
+import { Badge, Button, CrossfadeSwitch, DataTable, Dialog, Select, useRetainedValue } from "@huhu/ui";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { host } from "../settings/host.js";
@@ -383,7 +383,7 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
                         <h2>能力目录</h2>
                         <div className="row">
                           <McpField label="按来源筛选">
-                            <select value={activeFilter} onChange={(event) => setSourceFilter(event.currentTarget.value)}>
+                            <Select value={activeFilter} onChange={(event) => setSourceFilter(event.currentTarget.value)}>
                               <option value="all">全部来源</option>
                               <option value="builtin">Huhu 内置</option>
                               {directory.map(({ source }) => (
@@ -391,7 +391,7 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
                                   {source.displayName}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           </McpField>
                           {scopeRows.length ? (
                             <>

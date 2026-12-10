@@ -1,4 +1,4 @@
-import { Button, ChoiceSwitch, Field, SettingsGroup, SettingsRow } from "@huhu/ui";
+import { Button, ChoiceSwitch, Field, Select, SettingsGroup, SettingsRow } from "@huhu/ui";
 import { useEffect, useRef, useState } from "react";
 import { browserSessionLifetime } from "../engine-client/client.js";
 import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
@@ -106,10 +106,10 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
           }}
         >
           <Field label="导出去向">
-            <select aria-label="导出去向" data-testid="package-destination" value={destination} disabled={!!pending} onChange={(event) => setDestination(event.target.value)}>
+            <Select aria-label="导出去向" data-testid="package-destination" value={destination} disabled={!!pending} onChange={(event) => setDestination(event.target.value)}>
               <option value="client">下载到本机</option>
               <option value="server">保存到服务器</option>
-            </select>
+            </Select>
           </Field>
           <Field label={destination === "server" ? "服务器保存文件名" : "下载文件名"}>
             <input aria-label="ZIP 文件名" data-testid="package-filename" required value={filename} disabled={!!pending} onChange={(event) => setFilename(event.target.value)} />
@@ -139,7 +139,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
           }}
         >
           <Field label="导入来源">
-            <select
+            <Select
               aria-label="导入来源"
               data-testid="package-source"
               value={source}
@@ -151,7 +151,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
             >
               <option value="client">从本机上传</option>
               <option value="server">从服务器导入</option>
-            </select>
+            </Select>
           </Field>
           {source === "client" ? (
             <Field label="选择本机 ZIP 文件">
@@ -159,14 +159,14 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
             </Field>
           ) : (
             <Field label="服务器上的数据包">
-              <select aria-label="服务器上的数据包" data-testid="package-server-source" value={archiveName} required disabled={!!pending || archives.isPending} onChange={(event) => setArchiveName(event.target.value)}>
+              <Select aria-label="服务器上的数据包" data-testid="package-server-source" value={archiveName} required disabled={!!pending || archives.isPending} onChange={(event) => setArchiveName(event.target.value)}>
                 <option value="">请选择数据包</option>
                 {archives.data?.map(({ filename }) => (
                   <option key={filename} value={filename}>
                     {filename}
                   </option>
                 ))}
-              </select>
+              </Select>
               {archives.isError && <p role="alert">无法读取服务器上的数据包。</p>}
             </Field>
           )}
