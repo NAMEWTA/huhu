@@ -1153,7 +1153,7 @@ esac
     for (const [index, direction] of ["right", "up", "down", "left"].entries()) {
       const fromMenu = direction === "up" || direction === "left";
       if (fromMenu) await pane(anchor!.id).getByRole("button", { name: "分栏更多操作", exact: true }).click();
-      const controls = fromMenu ? page.getByRole("dialog", { name: "分栏更多操作", exact: true }) : pane(anchor!.id);
+      const controls = fromMenu ? page.getByRole("menu", { name: "分栏更多操作", exact: true }) : pane(anchor!.id);
       await startShell(controls.getByTestId(`workspace-split-${direction}`), index + 2);
     }
     const originalLayout = await workspace(homeSpace!.id);
@@ -1203,7 +1203,7 @@ esac
     expect(currentLeaves).toHaveLength(originalLeaves.length + 1);
     await expect(pane(anchor!.id).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     await pane(session.id).getByRole("button", { name: "分栏更多操作", exact: true }).click();
-    await page.getByRole("dialog", { name: "分栏更多操作", exact: true }).getByTestId("homecli-review-toggle").click();
+    await page.getByRole("menu", { name: "分栏更多操作", exact: true }).getByTestId("homecli-review-toggle").click();
     // The shared tree mounts visible rows only; the root file follows the generated .agents and .huhu folders.
     const reviewTree = page.getByTestId("review-panel").getByRole("tree", { name: "变更的文件" });
     await expect(reviewTree.getByRole("treeitem").first()).toBeVisible();

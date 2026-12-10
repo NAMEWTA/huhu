@@ -21,7 +21,7 @@ type Question = ReturnType<typeof TaskQuestionView.parse>;
 type Reply = ReturnType<typeof TaskReplyView.parse>;
 
 const exec = promisify(execFile);
-const test = base.extend<{ openFixture: (result: string) => Promise<{ desktop: Desktop; responses: Responses }> }>({
+const test = base.extend<{ openFixture: (result: string, enableMcp: boolean) => Promise<{ desktop: Desktop; responses: Responses }> }>({
   openFixture: [
     async ({ browserName }, use) => {
       void browserName;
@@ -30,11 +30,11 @@ const test = base.extend<{ openFixture: (result: string) => Promise<{ desktop: D
       let closing = false;
       await withFixtureCleanup(
         () =>
-          use(async (result) => {
+          use(async (result, enableMcp) => {
             responsesLaunch = startCodexResponsesFixture({ result });
             const responses = await responsesLaunch;
             if (closing) throw new Error("候选桌面夹具已开始清理");
-            desktopLaunch = openExternalAgentDesktop(responses.config);
+            desktopLaunch = openExternalAgentDesktop(responses.config, enableMcp);
             return { responses, desktop: await desktopLaunch };
           }),
         [
@@ -104,7 +104,7 @@ for (const [entry, caller] of [
   test(`${entry} 同包外部 Agent 任务派遣与原会话问答，桌面定位唯一结果`, async ({ openFixture }, testInfo) => {
     test.setTimeout(240_000);
     const marker = `EXTERNAL-${caller.toUpperCase()}-${randomUUID()}`;
-    const { desktop, responses } = await openFixture(`${marker} You chose Circle.`);
+    const { desktop, responses } = await openFixture(`${marker} You chose Circle.`, caller === "mcp");
     const { page } = desktop;
     const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     if (!space) throw new Error("候选 Vault 缺少默认 Agent Space");

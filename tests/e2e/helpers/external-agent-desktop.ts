@@ -14,7 +14,7 @@ import { coreSockets, stopScopedCore } from "./core-cleanup.js";
 
 const codexSha256 = "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971";
 
-export async function openExternalAgentDesktop(config: string) {
+export async function openExternalAgentDesktop(config: string, enableMcp: boolean) {
   const candidate = await candidatePackage();
   const coreExecutable = await candidateHostHc();
   if (!coreExecutable) throw new Error("请为候选 Agent 验收准备宿主官方 HC");
@@ -114,7 +114,7 @@ export async function openExternalAgentDesktop(config: string) {
 
   return withFixtureCleanup(async () => {
     for (const dir of [vault, userData, home, providerHome, runtime, env.XDG_CONFIG_HOME, env.XDG_DATA_HOME, env.XDG_STATE_HOME, env.XDG_CACHE_HOME]) await mkdir(dir, { mode: 0o700 });
-    seedPluginPreferences(vault, { homecli: true });
+    seedPluginPreferences(vault, { homecli: true, ...(enableMcp && { mcp: true }) });
     await writeFile(path.join(providerHome, "config.toml"), config, { mode: 0o600, flag: "wx" });
     const agentsDir = path.join(vault, ".huhu", "homecli");
     await mkdir(agentsDir, { recursive: true, mode: 0o700 });
