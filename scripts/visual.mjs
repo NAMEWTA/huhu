@@ -9,9 +9,8 @@ import { existsSync } from "node:fs";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const flags = rest.filter((a) => a.startsWith("--"));
-const themesIdx0 = rest.indexOf("--themes");
-const pos = rest.filter((a, i) => !a.startsWith("--") && i !== themesIdx0 + 1);
 const themesIdx = rest.indexOf("--themes");
+const pos = rest.filter((a, i) => !a.startsWith("--") && (themesIdx === -1 || i !== themesIdx + 1));
 const themes = themesIdx >= 0 ? rest[themesIdx + 1] : "claude";
 const noStates = flags.includes("--no-states");
 if (!["baseline", "compare", "noise"].includes(cmd ?? "")) {
