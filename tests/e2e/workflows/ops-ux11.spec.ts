@@ -33,7 +33,11 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
     await editor.getByLabel("邮箱").fill("fixture@example.test");
     await editor.getByLabel("密码", { exact: true }).fill("ux11-safe-fixture");
     await editor.getByTestId("safe-save").click();
+    await expect(editor).toBeHidden();
+    await expect(page.getByText("已保存到保险箱", { exact: true })).toBeVisible();
     const search = page.getByPlaceholder("搜索名称、账号、标签或备注…");
+    await search.click();
+    await expect(search).toBeFocused();
     await search.fill("演示账号");
     await expect(search).toHaveValue("演示账号");
     await page.getByTestId("safe-item").filter({ hasText: "演示账号" }).click();

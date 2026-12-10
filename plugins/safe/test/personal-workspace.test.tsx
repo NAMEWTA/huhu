@@ -20,6 +20,7 @@ const harness = vi.hoisted(() => ({
   status: undefined as unknown,
   failCatalog: false,
   nextCatalogRead: undefined as Promise<void> | undefined,
+  createWrite: undefined as Promise<void> | undefined,
   extraAccount: false,
   statusRefetch: vi.fn(async () => undefined),
 }));
@@ -60,6 +61,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
           };
         }
         case "safe.entries.create": {
+          await harness.createWrite;
           const entryId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3";
           harness.entries.push({ entryId, revision: 2, name: String(input["name"]) });
           return { entryId, accountId: A2, revision: 2, catalogRevision: 2 };
@@ -140,6 +142,7 @@ beforeEach(() => {
   harness.status = undefined;
   harness.failCatalog = false;
   harness.nextCatalogRead = undefined;
+  harness.createWrite = undefined;
   harness.extraAccount = false;
   harness.entries = [
     { entryId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1", revision: 1, name: "第一条" },
@@ -408,9 +411,14 @@ test("新建后立即搜索并更新手机号，目录刷新交还键盘且保�
   await fill(field("名称（必填）"), "演示账号");
   await fill(field("账号（必填）"), "fixture");
 
+  const write = deferred<void>();
   const pending = deferred<void>();
+  harness.createWrite = write.promise;
   harness.nextCatalogRead = pending.promise;
   await click(host.querySelector('[data-testid="safe-save"]'));
+  expect(host.querySelector('dialog[data-testid="safe-item-dialog"]')?.hasAttribute("open")).toBe(true);
+  expect(host.querySelector('[data-testid="safe-save"]')?.getAttribute("aria-busy")).toBe("true");
+  await act(() => write.resolve());
   expect(host.querySelector('[data-testid="safe-item-dialog"]')).toBeNull();
   const search = host.querySelector<HTMLInputElement>('input[placeholder="搜索名称、账号、标签或备注…"]')!;
   await act(() => search.focus());
