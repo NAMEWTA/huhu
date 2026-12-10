@@ -15,3 +15,5 @@ Linux Electron `5026efe8` 的 11 项定向用例中 6 项通过，覆盖全局�
 `2e35ce53` 删除无生产调用者的旧 RuleDraftDialog、RuleEditor、CronScheduleFields 及其样式。统一动作声明表单、原有时区及当前计划的日程摘要继续使用。15 项定向用例通过，覆盖间隔、工作日、指定星期、自定义日程和夏令时边界。[日程摘要复验](../../../../../temp/dev/2026-12-10-seven-release/retired-rule-form.log)
 
 Linux Electron 实跑 90 分钟间隔，三次预览、保存后目录和重开详情读值一致。随后 `1d04ae3d` 从收件箱保存每日 09:00 的暂停提醒，从同一表单模板为实际任务保存一次性提醒，核对 Asia/Taipei 本地时刻、UTC 回执及原任务标识。两项各 1/1。[90 分钟间隔](../../../../../temp/dev/2026-12-10-seven-release/plan-frequency-page.log) · [收件箱和任务模板](../../../../../temp/dev/2026-12-10-seven-release/plan-templates.log)
+
+四动作创建在实窗 1280×800、缩放 125% 的 Linux Electron 上通过，打开双栏后逐项预览三次日程，在正文无纵向溢出的同一屏保存提醒、扫描、固定提示词、固定终端，并从统一目录核对各自的修订与时区摘要。服务端排期投影 4/4，Cron 15/15，小规模 SQLite 读链路通过。任务观察和账户同步的中心改期、暂停与按原对象回读两例通过。[四动作实测](../../../../../temp/dev/2026-12-10-seven-release/ux04-82.log) · [账户与任务实测](../../../../../temp/dev/2026-12-10-seven-release/wave5-bc.log) · [投影单测](../../../../../temp/dev/2026-12-10-seven-release/c39-plan-presentation.log)
