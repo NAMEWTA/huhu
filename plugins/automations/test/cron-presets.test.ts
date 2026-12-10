@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { nextRuns } from "../src/shared/cron.js";
-import { cronFor, describeCron, minuteIntervals, scheduleDraft } from "../src/ui/cron-presets.js";
+import { describeCron } from "../src/ui/cron-presets.js";
 
 const zone = "Asia/Taipei";
 
-describe("自动化表单日程", () => {
+describe("计划触发时间摘要", () => {
   test.each([
     ["*/5 * * * *", "每 5 分钟"],
     ["*/15 * * * *", "每 15 分钟"],
@@ -15,51 +15,29 @@ describe("自动化表单日程", () => {
     ["0 0 * * 1", "每周一 00:00"],
     ["20 9 * * 1,3,5", "每周一、三、五 09:20"],
     ["20 9 1 * MON#2", "按自定义日程"],
-  ])("还原 %s，摘要与保存的表达式一致", (expression, summary) => {
-    const draft = scheduleDraft(expression);
-    expect(cronFor(draft)).toBe(expression);
-    expect(describeCron(cronFor(draft), zone)).toBe(`${summary}（${zone}）`);
+    ["20 9 * * 5,1,3", "每周一、三、五 09:20"],
+    ["20 9 * * 1,1", "按自定义日程"],
+    ["61 9 * * *", "按自定义日程"],
+    ["  0 18 1 * *  ", "按自定义日程"],
+  ])("%s 使用业务时区显示人类可读摘要", (expression, summary) => {
+    expect(describeCron(expression, zone)).toBe(`${summary}（${zone}）`);
+    expect(describeCron(expression)).toBe(summary);
   });
 
-  test("分钟档位在普通日期生成实际等间隔的激活时刻", () => {
-    const from = new Date("2026-12-01T00:00:00Z");
-    const draft = scheduleDraft("*/5 * * * *");
-    for (const minutes of minuteIntervals) {
-      const [first, second, third] = nextRuns(cronFor({ ...draft, minutes }), zone, 3, from).map(Date.parse);
-      expect(second! - first!).toBe(minutes * 60_000);
-      expect(third! - second!).toBe(minutes * 60_000);
-    }
-  });
-
-  test("保存 90 分钟和自填间隔，重开与预览继续使用同一实际间隔", () => {
+  test("间隔摘要与跨夏令时实际激活时刻一致", () => {
     const from = new Date("2026-11-01T04:00:00Z");
-    const draft = scheduleDraft("*/5 * * * *");
-    for (const minutes of [7, 90, 1440]) {
-      const saved = cronFor({ ...draft, minutes });
-      expect(saved).toBe(`@every ${minutes}m`);
-      expect(scheduleDraft(saved)).toMatchObject({ preset: "minutes", minutes });
-      expect(describeCron(saved, "America/New_York")).toBe(`每 ${minutes} 分钟（America/New_York）`);
-      const [first, second, third] = nextRuns(saved, "America/New_York", 3, from).map(Date.parse);
+    for (const minutes of [1, 2, 3, 4, 5, 6, 7, 10, 12, 15, 20, 30, 60, 90, 120, 180, 240, 360, 480, 720, 1440]) {
+      const expression = `@every ${minutes}m`;
+      expect(describeCron(expression, "America/New_York")).toBe(`每 ${minutes} 分钟（America/New_York）`);
+      const [first, second, third] = nextRuns(expression, "America/New_York", 3, from).map(Date.parse);
       expect(second! - first!).toBe(minutes * 60_000);
       expect(third! - second!).toBe(minutes * 60_000);
     }
-    for (const minutes of [0, 2.5, 1441]) expect(cronFor({ ...draft, minutes })).toBe("");
   });
 
-  test("勾选周几保持业务时区，清空星期或时间时不给出预设表达式", () => {
-    const weekly = scheduleDraft("20 9 * * 1,3,5");
-    const candidate = cronFor({ ...weekly, days: [5, 1, 3] });
-    const from = new Date("2026-12-01T00:00:00Z");
-    expect(nextRuns(candidate, zone, 3, from)).toEqual(["2026-12-02T01:20:00.000Z", "2026-12-04T01:20:00.000Z", "2026-12-07T01:20:00.000Z"]);
-    expect(cronFor({ ...weekly, days: [] })).toBe("");
-    expect(cronFor({ ...weekly, time: "" })).toBe("");
-  });
-
-  test("自定义日程保留有效表达式和时区，且摘要不展示原文", () => {
-    const draft = scheduleDraft("  0 18 1 * *  ");
-    expect(draft.preset).toBe("custom");
-    expect(cronFor(draft)).toBe("0 18 1 * *");
-    expect(describeCron(cronFor(draft), "America/New_York")).toBe("按自定义日程（America/New_York）");
-    expect(scheduleDraft("61 9 * * *").preset).toBe("custom");
+  test("每周摘要与实际业务时区的三次日程一致", () => {
+    const expression = "20 9 * * 5,1,3";
+    expect(describeCron(expression, zone)).toBe("每周一、三、五 09:20（Asia/Taipei）");
+    expect(nextRuns(expression, zone, 3, new Date("2026-12-01T00:00:00Z"))).toEqual(["2026-12-02T01:20:00.000Z", "2026-12-04T01:20:00.000Z", "2026-12-07T01:20:00.000Z"]);
   });
 });

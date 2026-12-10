@@ -1,7 +1,6 @@
 {
   "说明": "被多个包共用、但样式定义在某一个包（多为 workbench 或 plugins）里的类。S3 归位时按“使用最多的归属”放置；理想做法是迁进 packages/ui 的共享组件样式，但迁移会改变层叠顺序，需要逐条验证，本期登记为已知债务。新增的跨包类会让 scripts/check-css-ownership.mjs 失败。",
   "classes": [
-    "automations-description-input",
     "automations-editor-aside",
     "automations-editor-body",
     "automations-markdown",

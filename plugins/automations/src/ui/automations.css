@@ -76,12 +76,6 @@
     font-weight: 550;
     margin: 20px 0 12px;
   }
-  .automations-description-input {
-    min-block-size: 72px;
-    line-height: 1.5;
-    padding: var(--space-2);
-    resize: vertical;
-  }
   .hu-tw-section-label {
     display: flex;
     align-items: center;
@@ -280,52 +274,6 @@
     border-radius: 5px;
     background: var(--panel);
     color: var(--text);
-  }
-  .automations-action-fields {
-    display: grid;
-    gap: var(--space-3);
-  }
-  .automations-scan-contract {
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--bg);
-    padding: 15px;
-    margin: 3px 0;
-    font-size: 12px;
-    line-height: 1.85;
-  }
-  .automations-scan-contract strong {
-    font-size: 13px;
-    font-weight: 550;
-  }
-  .automations-scan-contract p {
-    font-size: 12px;
-    color: var(--muted);
-    margin: 8px 0 0;
-  }
-  .automations-schedule-preview {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    background: var(--bg);
-    padding: 12px;
-    margin: 18px 0 8px;
-    font-size: 11px;
-  }
-  .automations-schedule-preview strong {
-    font-size: 11px;
-    font-weight: 550;
-  }
-  .automations-schedule-preview small {
-    font-size: 10px;
-    color: var(--muted);
-    margin-bottom: 4px;
-  }
-  .automations-schedule-preview time {
-    font-family: var(--font-mono);
-    font-size: 11px;
   }
   .automations-schedule-error {
     font-size: 11px;
@@ -636,67 +584,6 @@
     min-inline-size: 0;
     gap: var(--space-3);
     padding: var(--space-6);
-  }
-}
-
-@layer modules {
-  .automations-rule-dialog > :is(.hu-modal-head, .hu-modal-footer) {
-    padding-block: var(--space-2);
-  }
-
-  .automations-rule-dialog > .hu-modal-body {
-    padding-block: var(--space-3);
-  }
-
-  @media (max-height: 700px) {
-    .automations-rule-dialog {
-      max-height: calc(100dvh - 32px);
-    }
-  }
-
-  .automations-rule-dialog :is(.hu-form-columns, .automations-form-fields, .automations-action-fields) {
-    gap: var(--space-2);
-  }
-
-  .automations-form-fields {
-    display: grid;
-    gap: var(--space-3);
-    border: 0;
-    padding: 0;
-    margin: 0;
-    min-inline-size: 0;
-  }
-
-  .automations-form-fields > legend {
-    margin-block-end: var(--space-2);
-    padding: 0;
-    font-weight: 600;
-  }
-  .automations-form-fields > p,
-  .automations-plan-weekdays {
-    margin-block: 0;
-  }
-
-  .automations-draft-preview {
-    margin: 0;
-    gap: var(--space-1);
-    padding: var(--space-2);
-  }
-
-  .automations-plan-weekdays {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    min-inline-size: 0;
-  }
-
-  .automations-conflict {
-    margin-block-end: 0.75rem;
-    overflow-wrap: anywhere;
-  }
-
-  .automations-conflict pre {
-    white-space: pre-wrap;
   }
 }
 
