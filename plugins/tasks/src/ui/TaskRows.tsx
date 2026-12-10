@@ -4,6 +4,7 @@ import { IconButton, SwipeActionRow, controlMotion } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Bell, Bot, CalendarClock, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch, Plus, SquareCheck } from "lucide-react";
 import { createContext, memo, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { NextBatchRetention } from "./NextTaskWindow.js";
 import { startTimeWaitingReason } from "../shared/task-board.js";
 import { formatInstant, readableReason, relativeDay } from "./format.js";
 import { t } from "./i18n.js";
@@ -216,6 +217,17 @@ function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
   );
 }
 
+/** Only active disclosures and exit animations need to hold a virtual batch. */
+function RetainNextRow({ id, batchKey }: { id: string; batchKey: number }) {
+  const retain = useContext(NextBatchRetention);
+  useLayoutEffect(() => {
+    if (!retain) return;
+    retain(id, batchKey);
+    return () => retain(id, null);
+  }, [retain, id, batchKey]);
+  return null;
+}
+
 /**
  * 一条任务行：[完成圆圈] [标题 + 次行] [后续展开]，整行包在 SwipeActionRow 里（触屏左滑揭示删除，右滑超过 90px 完成）。
  * 圆圈、标题、展开按钮各自独立命中；滑动后的点击由 SwipeActionRow 吞掉，不会误开详情。
@@ -227,6 +239,9 @@ export function TaskRow({
   fresh = false,
   calendar,
   railX,
+  position,
+  setSize,
+  batchKey,
 }: {
   task: TaskDto;
   ctx: RowContext;
@@ -235,6 +250,9 @@ export function TaskRow({
   calendar?: ReactNode;
   /** 在依赖轨道里，圆圈放在这条横坐标上。 */
   railX?: number;
+  position?: number;
+  setSize?: number;
+  batchKey?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
   const chainId = useId();
@@ -244,7 +262,8 @@ export function TaskRow({
   const selection = ctx.selection;
   const collapsing = ctx.removing.has(task.id);
   return (
-    <div className="tasks-row-wrap">
+    <div className="tasks-row-wrap" role={position === undefined ? undefined : "listitem"} aria-posinset={position} aria-setsize={setSize}>
+      {batchKey !== undefined && ((followingOpen && expanded) || collapsing) ? <RetainNextRow id={task.id} batchKey={batchKey} /> : null}
       <TaskRowFace
         task={task}
         today={ctx.today}

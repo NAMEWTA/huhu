@@ -1,11 +1,12 @@
 import type { TaskDto } from "@huhu/contracts";
 import { Banner, Button, EmptyState, IconButton } from "@huhu/ui";
 import { Ellipsis, ListTodo, PanelLeft, SlidersHorizontal } from "lucide-react";
-import { memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DependencyIndex } from "../shared/dependency-index.js";
 import { RailList, RailNote, useRail } from "./TaskFolderViews.js";
 import { TaskCalendar } from "./TaskCalendar.js";
 import { NextDetailSelection, TaskGroup, TaskRow, type RowContext, type RowData } from "./TaskRows.js";
+import { NextTaskWindow, type NextRowBatch } from "./NextTaskWindow.js";
 import { relativeDay } from "./format.js";
 import { type CompletedDay, type NextSection } from "./task-lists.js";
 import { t } from "./i18n.js";
@@ -150,12 +151,6 @@ export function NextHeaderActions({ filters, onOpen }: { filters: readonly { id:
 const NEXT_BATCH_SIZE = 24;
 const NEXT_BATCH_LIMIT = 32;
 
-interface NextRowBatch {
-  key: number;
-  start: number;
-  end: number;
-}
-
 interface NextRowLayout {
   tasks: readonly TaskDto[];
   batches: NextRowBatch[];
@@ -200,14 +195,14 @@ interface NextRowProps {
   fresh: ReadonlySet<string>;
 }
 
-const NextBatch = memo(function NextBatch({ tasks, data, selectedId, fresh, start, end }: NextRowProps & Pick<NextRowBatch, "start" | "end">) {
+const NextBatch = memo(function NextBatch({ tasks, data, selectedId, fresh, start, end, batchKey }: NextRowProps & { batchKey: number } & Pick<NextRowBatch, "start" | "end">) {
   const ctx: RowContext = { ...data, selectedId };
   return (
-    <div className="tasks-next-row-batch" style={{ "--tasks-next-row-count": end - start } as CSSProperties}>
-      {tasks.slice(start, end).map((task) => (
-        <TaskRow key={task.id} task={task} ctx={ctx} showChain fresh={fresh.has(task.id)} />
+    <>
+      {tasks.slice(start, end).map((task, offset) => (
+        <TaskRow key={task.id} task={task} ctx={ctx} showChain fresh={fresh.has(task.id)} batchKey={batchKey} position={start + offset + 1} setSize={tasks.length} />
       ))}
-    </div>
+    </>
   );
 });
 
@@ -225,11 +220,13 @@ function NextRows({ tasks, data, selectedId, fresh }: NextRowProps) {
     return keys;
   }, [layout, tasks, data.hasFollowing]);
   const selectedIndex = selectedId === null ? -1 : tasks.findIndex(({ id }) => id === selectedId);
-  return layout.batches.map(({ key, start, end }) => (
-    <NextDetailSelection.Provider key={key} value={chainBatches.has(key) ? selectedId : null}>
-      <NextBatch tasks={tasks} data={data} selectedId={selectedIndex >= start && selectedIndex < end ? selectedId : null} fresh={fresh} start={start} end={end} />
+  const windowed = layout.batches.length > 3;
+  const renderBatch = ({ key, start, end }: NextRowBatch) => (
+    <NextDetailSelection.Provider value={chainBatches.has(key) ? selectedId : null}>
+      <NextBatch batchKey={key} tasks={tasks} data={data} selectedId={selectedIndex >= start && selectedIndex < end ? selectedId : null} fresh={fresh} start={start} end={end} />
     </NextDetailSelection.Provider>
-  ));
+  );
+  return <NextTaskWindow batches={layout.batches} selectedIndex={selectedIndex} windowed={windowed} renderBatch={renderBatch} />;
 }
 
 export function NextBody({

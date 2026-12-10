@@ -721,12 +721,14 @@
   .tasks-swipe {
     background: var(--panel);
   }
+  .tasks-next-window {
+    position: relative;
+  }
+  .tasks-next-window > .tasks-next-row-batch {
+    position: absolute;
+    inset-inline: 0;
+  }
   @supports (content-visibility: auto) {
-    /* Keep the first batch in normal layout and remember each measured height. */
-    .tasks-next-row-batch + .tasks-next-row-batch {
-      content-visibility: auto;
-      contain-intrinsic-block-size: auto calc(var(--tasks-next-row-count) * (var(--tasks-row-min-height) + 1px) - 1px);
-    }
     /* Keep the first rows and the height-measured dependency tracks in normal layout. */
     .tasks-groupbox > .tasks-row-wrap:nth-child(n + 33) > .tasks-swipe:not(:focus-within, [data-open], [data-armed], [data-collapsing]) {
       content-visibility: auto;
