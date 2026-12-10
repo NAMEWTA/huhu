@@ -60,8 +60,8 @@ export async function engineReady(page: Page): Promise<void> {
 }
 
 export async function waitForVaultSwitch(page: Page, target: string): Promise<void> {
-  await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault?.state())?.path)).toBe(target);
-  await expect(page.getByTestId("vault-name")).toHaveText(path.basename(target));
+  await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault?.state())?.path), { timeout: 20_000 }).toBe(target);
+  await expect(page.getByTestId("vault-name")).toHaveText(path.basename(target), { timeout: 20_000 });
   await engineReady(page);
 }
 
