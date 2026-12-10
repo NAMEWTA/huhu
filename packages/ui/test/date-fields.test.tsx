@@ -326,6 +326,40 @@ test("原生对话框内的月历通过键盘选日，Esc 恢复日期按钮焦�
   });
 });
 
+test.each(["date", "instant"] as const)("%s 日历从属性按钮打开并在 Esc 后回到该按钮", async (kind) => {
+  const closed = vi.fn();
+  function Harness() {
+    const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+    const [open, setOpen] = useState(false);
+    const calendar = { anchor, open, onOpenChange: setOpen, onClosed: closed };
+    return (
+      <>
+        <button ref={setAnchor} type="button" onClick={() => setOpen(true)}>
+          修改日期属性
+        </button>
+        {kind === "date" ? (
+          <CalendarDateField label="截止" value="2026-12-17" calendar={calendar} />
+        ) : (
+          <DateTimeField label="可做时间" timeZone={taipei} field={{ kind: "instant", value: "2026-12-17T02:30:00Z" }} onChange={() => undefined} calendar={calendar} />
+        )}
+      </>
+    );
+  }
+  await act(() => root.render(<Harness />));
+  const anchor = container.querySelector("button")!;
+  await act(() => {
+    anchor.focus();
+    anchor.click();
+  });
+  const popup = document.querySelector<HTMLElement>(".hu-date-popover")!;
+  expect(document.querySelectorAll(".hu-date-popover")).toHaveLength(1);
+  expect(popup.querySelector("[role=grid]")).toBeTruthy();
+  await press(popup.querySelector<HTMLElement>(".hu-date-day[data-focused]")!, "Escape");
+  expect(document.querySelector(".hu-date-popover")).toBeNull();
+  expect(document.activeElement).toBe(anchor);
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
 test("重复时刻在弹层提供两个可选择的偏移并写回消歧选项", async () => {
   const changed = vi.fn();
   function Picker() {
