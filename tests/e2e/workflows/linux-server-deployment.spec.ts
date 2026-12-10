@@ -40,14 +40,47 @@ function unpack(scratch: string) {
 }
 
 async function readReady(log: () => string, count: number) {
-  const records = () =>
-    log()
-      .split("\n")
-      .filter((line) => line.startsWith('{"type":"ready",') && line.endsWith("}"))
-      .map((line) => Ready.safeParse(JSON.parse(line)))
-      .filter((entry) => entry.success);
-  await expect.poll(() => records().length, { timeout: 40_000 }).toBe(count);
-  return records()[count - 1]!.data;
+  let records: z.infer<typeof Ready>[] = [];
+  await expect
+    .poll(
+      () => {
+        records = [];
+        for (const line of log().split("\n")) {
+          if (!line.startsWith('{"type":"ready",') || !line.endsWith("}")) continue;
+          let message: unknown;
+          try {
+            message = JSON.parse(line);
+          } catch {
+            throw new Error("服务的 ready 消息不是有效 JSON");
+          }
+          const parsed = Ready.safeParse(message);
+          if (parsed.success) records.push(parsed.data);
+        }
+        return records.length;
+      },
+      { timeout: 40_000 },
+    )
+    .toBe(count);
+  return records[count - 1]!;
+}
+
+function containerReadyLog(id: string, env: NodeJS.ProcessEnv) {
+  const state = run("docker", ["inspect", "-f", "{{.State.Status}} {{.State.ExitCode}}", id], env);
+  if (state === "running 0") return run("docker", ["logs", id], env);
+  const ended = /^(exited|dead|restarting|removing) (\d+)$/.exec(state);
+  if (!ended) return "";
+  const logs = spawnSync("docker", ["logs", "--tail", "50", id], { env, encoding: "utf8", timeout: 5000 });
+  const output = [logs.stdout, logs.stderr].join("\n");
+  // Only emit fixed categories. CLI diagnostics can include paths and private state.
+  const reasons: [RegExp, string][] = [
+    [/error while loading shared libraries/, "missing-runtime-library"],
+    [/uv_os_get_passwd|getpwuid/, "uid-lookup-failed"],
+    [/EACCES|permission denied|没有写权限|只允许该用户写入/i, "directory-permission"],
+    [/ENOENT|no such file or directory|目录不存在/i, "missing-file-or-directory"],
+    [/EROFS|read-only file system/i, "read-only-filesystem"],
+  ];
+  const reason = reasons.find(([pattern]) => pattern.test(output))?.[1] ?? "unclassified";
+  throw new Error(`Compose 在 ready 前停止：state=${ended[1]} exitCode=${ended[2]} reason=${reason}`);
 }
 
 function http(base: string, route: string, host: string) {
@@ -130,12 +163,12 @@ test("Compose 服务包启动、SIGTERM 与同 Vault 重启", async () => {
     try {
       compose(["run", "--rm", "-T", "huhu", "host", "init-credentials"]);
       compose(["up", "-d", "--no-build"]);
-      const id = compose(["ps", "-q", "huhu"]);
+      const id = compose(["ps", "--all", "-q", "huhu"]);
       const inspect = (field: string) => run("docker", ["inspect", "-f", field, id], env);
       let vaultId: string | undefined;
       for (const count of [1, 2]) {
         if (count === 2) compose(["start", "huhu"]);
-        const ready = await readReady(() => run("docker", ["logs", id], env), count);
+        const ready = await readReady(() => containerReadyLog(id, env), count);
         const port = compose(["port", "huhu", "8080"]);
         expect(port).toMatch(/^127\.0\.0\.1:\d+$/);
         const base = "http://" + port;
