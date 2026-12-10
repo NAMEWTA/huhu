@@ -172,7 +172,9 @@ export class VaultGit {
     const selected = paths.map(normalizeRelPath).filter((relative) => !isAutomationDatabasePath(relative));
     // With only exclude pathspecs Git would stage everything else in the repository.
     if (selected.length === 0) return;
-    await this.git.run(["add", "-A", "--", ...selected.map((relative) => `:(top,literal)${relative}`), ...localDatabaseExclusions], {
+    // Git can report an ignored .huhu directory for an unrelated explicit add when an exclusion points inside it.
+    const coversLocalDatabase = selected.some((relative) => AUTOMATION_DATABASE_FILES.some((file) => file.startsWith(`${relative.toLowerCase()}/`)));
+    await this.git.run(["add", "-A", "--", ...selected.map((relative) => `:(top,literal)${relative}`), ...(coversLocalDatabase ? localDatabaseExclusions : [])], {
       env: { GIT_LITERAL_PATHSPECS: "0", GIT_GLOB_PATHSPECS: "0", GIT_NOGLOB_PATHSPECS: "0", GIT_ICASE_PATHSPECS: "0" },
     });
   }
