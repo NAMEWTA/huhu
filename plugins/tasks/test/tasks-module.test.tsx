@@ -1500,6 +1500,25 @@ test("正文端口就绪不重渲任务表单，保存仍刷新并读取正文",
   expect(fixture.engine.call.mock.calls[0]?.[1].patch).toEqual({ body: "新正文" });
 });
 
+test("打开详情接收外部正文和新修订，已有本地草稿时保留编辑基线", async () => {
+  const original = makeTask("external", { body: "原正文", version: "v1", editHash: "hash1" });
+  fixture.tasks = [original];
+  render();
+  await click(get("task-open"));
+  const body = get("task-body").querySelector("textarea")!;
+  const latest = { ...original, body: "外部正文", version: "v2", editHash: "hash2" };
+  fixture.tasks = [latest];
+  render();
+  expect(body.value).toBe("外部正文");
+  typeInput(body, "本地正文");
+  fixture.tasks = [{ ...latest, body: "后来的修改", version: "v3", editHash: "hash3" }];
+  render();
+  expect(body.value).toBe("本地正文");
+  fixture.engine.call.mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "版本冲突")).mockResolvedValueOnce(fixture.tasks[0]);
+  await click(get("detail-save"));
+  expect(fixture.engine.call.mock.calls[0]?.[1]).toEqual({ id: original.id, expectedVersion: "v2", baseEditHash: "hash2", patch: { body: "本地正文" } });
+});
+
 test("缺失分类的标题差量沿用原版本，冲突核对后只重交本人编辑", async () => {
   const original = makeTask("name", { title: "原始标题", body: "原来第一行\r\n原来第二行", folderId: "missing", folderProblem: "分类不存在", version: "old", editHash: "old-hash" });
   const latest = { ...original, title: "外部修改", body: "新正文", version: "new", editHash: "new-hash" };

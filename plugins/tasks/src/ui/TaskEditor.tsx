@@ -176,7 +176,8 @@ export function TaskEditor({
   const [showExecution, setShowExecution] = useState(false);
   const titleInput = useRef<HTMLInputElement>(null);
   const providers = useCapability<Detected[]>("homecli.runtime.catalog.detect", {}, { enabled: agentFields });
-  const original = useRef(JSON.stringify(draft)).current;
+  const initialDraft = useRef(draft);
+  const observedVersion = useRef(task?.version);
   const [problems, setProblems] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -237,7 +238,8 @@ export function TaskEditor({
     try {
       const current = await readDraft();
       const next = includeTag(current);
-      onClose(JSON.stringify(next) === original ? undefined : next);
+      const original = start ? draftFromTask(start) : initialDraft.current;
+      onClose(JSON.stringify(next) === JSON.stringify(original) ? undefined : next);
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
     }
@@ -279,6 +281,17 @@ export function TaskEditor({
   function liveDraft() {
     return includeTag({ ...draft, body: bodyPort.current?.getDraft() ?? draft.body });
   }
+
+  useLayoutEffect(() => {
+    if (!task || observedVersion.current === task.version) return;
+    observedVersion.current = task.version;
+    if (!start || start.id !== task.id || start.version === task.version) return;
+    if (frozen.current || savingRef.current || operation.current || recovery || decision.current || conflict || unresolved) return;
+    if (composingTitle.current || composingTag.current || bodyPort.current?.isComposing() || tagInput) return;
+    if (Object.keys(detailPatch(start, liveDraft())).length) return;
+    setStart(task);
+    setDraft(draftFromTask(task));
+  });
 
   function finishLeave(allow: boolean) {
     if (allow) released.current = true;
