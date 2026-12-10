@@ -2,10 +2,11 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DOMAIN_AUTOMATION_ACTIONS, PlanDetailSchema, PlanListPageSchema } from "../../../packages/contracts/src/index.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { calendarTrigger, dateSegment, fillTime } from "../helpers/date-fields.js";
-import { openApp, rmTree, stubSystemTrash } from "../helpers/launch.js";
+import { calendarTrigger, dateSegment, expectDate, expectTime, fillDate, fillTime } from "../helpers/date-fields.js";
+import { openApp, rmTree, stubSystemTrash, withPluginChoices } from "../helpers/launch.js";
 import { candidateHostHc } from "../helpers/candidate-package.js";
 import { openNoteProperties, treeItem, treeMenu } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -20,11 +21,12 @@ const windows = [
   { width: 1920, height: 1080 },
 ] as const;
 const scales = [1, 1.25, 1.5] as const;
+const minDesktopWidth = 820;
 const matrix = modes.flatMap((mode) => [
   ...windows.flatMap(({ width, height }) => scales.map((dpr) => ({ mode, width, height, dpr, textScale: 1 }))),
-  { mode, width: 800, height: 600, dpr: 1, textScale: 1 },
+  { mode, width: minDesktopWidth, height: 600, dpr: 1, textScale: 1 },
   { mode, width: 1280, height: 800, dpr: 1, textScale: 2 },
-  { mode, width: 800, height: 600, dpr: 1, textScale: 2 },
+  { mode, width: minDesktopWidth, height: 600, dpr: 1, textScale: 2 },
 ]);
 
 type MatrixCell = (typeof matrix)[number];
@@ -75,7 +77,7 @@ async function applyRendererMetrics(page: Page, cell: MatrixCell) {
 async function configureMatrix({ app, page }: Desktop, info: TestInfo, cell: MatrixCell) {
   await engineReady(page);
   await call(page, "settings.update", {
-    patch: { appearance: { theme: "claude", mode: cell.mode, fontSize: 14, motion: "reduced", density: "default" } },
+    patch: { appearance: { theme: "claude", mode: cell.mode, fontSize: 14, motion: "reduced", density: "default" }, dateTime: { zone: "Asia/Taipei" } },
   });
   await page.reload();
   await engineReady(page);
@@ -422,34 +424,77 @@ async function mail({ page }: Desktop, save: Checkpoint, cell: MatrixCell) {
 }
 
 async function automation({ page }: Desktop, save: Checkpoint) {
+  const actionId = DOMAIN_AUTOMATION_ACTIONS.reminder;
+  const text = "核对候选布局";
+  const start = "2099-04-13";
+  const next = ["2099-04-13T01:30:00.000Z", "2099-04-14T01:30:00.000Z", "2099-04-15T01:30:00.000Z"];
+  const list = async () => PlanListPageSchema.parse(await call(page, "automations.plans.list", { actionId, managementKind: "user", limit: 10 })).plans;
+  expect(await list()).toHaveLength(0);
+
   await enter(page, "自动化");
-  const trigger = page.getByTestId("rule-new");
+  const directory = page.getByTestId("plan-directory");
+  const trigger = directory.getByRole("button", { name: "新建计划", exact: true });
   await reachWithTab(page, trigger);
   await trigger.press("Enter");
-  const dialog = page.getByTestId("rule-dialog");
-  const name = dialog.getByLabel("规则名称");
-  await expect(name).toBeFocused();
-  await name.fill("矩阵提醒");
-  await dialog.getByTestId("rule-kind").selectOption("reminder");
-  await dialog.getByLabel("通知内容").fill("核对候选布局");
-  await dialog.getByTestId("rule-preset").selectOption("daily");
-  const time = dialog.getByRole("group", { name: "时刻", exact: true });
+  const dialog = page.getByRole("dialog", { name: "新建计划", exact: true });
+  const action = dialog.getByRole("combobox", { name: "动作", exact: true });
+  await expect(action).toBeFocused();
+  await action.selectOption(actionId);
+  await dialog.getByRole("textbox", { name: "提醒文本", exact: true }).fill(text);
+  await dialog.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");
+  await dialog.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "日历" });
+  await dialog.getByRole("combobox", { name: "周期", exact: true }).selectOption({ label: "每天" });
+  const startOn = dialog.getByRole("group", { name: "起始日期", exact: true });
+  const time = dialog.getByRole("group", { name: "本地时间", exact: true });
+  const hour = dateSegment(time, "hour");
+  await reachWithTab(page, hour);
   await fillTime(time, "09:30");
-  await expect(dialog.getByTestId("schedule-summary")).toContainText("每天 09:30");
+  await fillDate(startOn, start);
+  await expectTime(time, "09:30");
+  await expectDate(startOn, start);
   const advanced = dialog.locator("details.hu-form-advanced");
   await expect(advanced).toBeVisible();
   await expect(advanced).not.toHaveAttribute("open", "");
   await noNativeDates(dialog);
-  const submit = dialog.getByTestId("rule-save");
-  await save("F2-D3-S1-automation", dialog, dateSegment(time, "hour"), submit);
+
+  const preview = dialog.getByRole("button", { name: "预览计划", exact: true });
+  const submit = dialog.getByRole("button", { name: "保存计划", exact: true });
+  await expect(submit).toBeDisabled();
+  await reachWithTab(page, preview);
+  await preview.press("Enter");
+  const previewTimes = dialog.locator("ol time");
+  await expect(previewTimes).toHaveCount(next.length);
+  for (const [index, instant] of next.entries()) await expect(previewTimes.nth(index)).toHaveAttribute("datetime", instant);
+  expect(await list()).toHaveLength(0);
+  await save("F2-D3-S1-automation", dialog, hour, submit);
   await submit.press("Enter");
   await expect(dialog).toBeHidden();
-  const detail = page.getByTestId("rule-detail");
-  await expect(detail.getByRole("heading", { name: "矩阵提醒", exact: true })).toBeVisible();
-  const back = detail.getByRole("button", { name: "返回计划目录", exact: true });
-  await reachWithTab(page, back);
-  await back.press("Enter");
-  await expect(page.getByTestId("rule-row").filter({ hasText: "矩阵提醒" })).toBeVisible();
+
+  await expect.poll(async () => (await list()).length).toBe(1);
+  const [created] = await list();
+  expect(created).toBeDefined();
+  const plan = PlanDetailSchema.parse(await call(page, "automations.plans.read", { planId: created!.planId }));
+  expect(plan).toMatchObject({ planId: created!.planId, revision: created!.revision, actionId, managementKind: "user", intent: "enabled", state: "scheduled", nextAt: next[0] });
+  expect(plan.policy.fieldValues).toMatchObject({
+    "trigger.kind": { safeValue: "calendar" },
+    "trigger.frequency": { safeValue: "daily" },
+    "trigger.time": { safeValue: "09:30" },
+    "trigger.startOn": { safeValue: start },
+    "params.text": { safeValue: text },
+  });
+  const detail = directory.getByTestId("rule-detail");
+  await expect(detail.getByRole("heading", { name: "通用提醒", exact: true })).toBeVisible();
+  await expect(detail).toContainText(`每日 09:30 · ${start} 起`);
+
+  const pane = directory.getByTestId("plan-pane");
+  if ((await pane.getAttribute("data-layout")) === "stack") {
+    const back = pane.getByRole("button", { name: "返回计划目录", exact: true });
+    await reachWithTab(page, back);
+    await back.press("Enter");
+  }
+  const row = directory.locator(`[data-plan-id="${plan.planId}"]`);
+  await expect(row.getByRole("button", { name: "打开计划 通用提醒", exact: true })).toBeVisible();
+  await expect(row.locator("time")).toHaveAttribute("datetime", next[0]!);
 }
 
 async function extensionsAndGateway({ page }: Desktop, save: Checkpoint, cell: MatrixCell) {
@@ -488,7 +533,7 @@ async function extensionsAndGateway({ page }: Desktop, save: Checkpoint, cell: M
   for (const name of ["知识库", "任务", "账本", "邮件", "自动化", "远程连接", "设置"]) await enter(page, name);
   const strip = page.getByTestId("workbench-tabs");
   await tabMenu(page, strip, save, "W1-workbench");
-  if (cell.width === 800) {
+  if (cell.width === minDesktopWidth) {
     const more = strip.getByRole("button", { name: /另有 \d+ 个标签被收起/ });
     await reachWithTab(page, more);
     await more.press("Enter");
@@ -582,14 +627,14 @@ async function ssh({ page }: Desktop, save: Checkpoint) {
   }
 }
 
-type Scene = { title: string; run: (desktop: Desktop, save: Checkpoint, cell: MatrixCell) => Promise<void>; seed?: (vault: string) => void; needsCore?: true };
+type Scene = { title: string; run: (desktop: Desktop, save: Checkpoint, cell: MatrixCell) => Promise<void>; plugins?: Readonly<Record<string, boolean>>; seed?: (vault: string) => void; needsCore?: true };
 
 const scenes: Scene[] = [
   { title: "K1–K4 W1 知识库", run: knowledge, seed: seedNotes },
   { title: "T1–T2 F1 D1–D3 S1 任务与共享日期", run: tasks },
   { title: "L1–L2 D1 D3 S1 账本总览与报表", run: ledger },
   { title: "M1 S1 邮件", run: mail },
-  { title: "F2 D3 S1 自动化表单", run: automation },
+  { title: "F2 D3 S1 自动化表单", run: automation, plugins: { automations: true, notes: false, tasks: false } },
   { title: "X1 G1 W1 S1 扩展、网关与模块标签栏", run: extensionsAndGateway },
   { title: "W1 homecli 工作台", run: homecli, needsCore: true },
   { title: "W1 S1 SSH 工作台", run: ssh },
@@ -616,7 +661,7 @@ for (const scene of scenes) {
         const core = scene.needsCore ? await coreFixture() : undefined;
         let desktop: Desktop | undefined;
         try {
-          desktop = await openApp({ ...core?.env, HUHU_HOMECLI_CORE_ENDPOINT: "" }, scene.seed, candidate);
+          desktop = await openApp({ ...core?.env, HUHU_HOMECLI_CORE_ENDPOINT: "" }, withPluginChoices(scene.plugins ?? {}, scene.seed), candidate);
           await configureMatrix(desktop, info, cell);
           await scene.run(desktop, checkpoint(desktop.page, info), cell);
         } catch (error) {
