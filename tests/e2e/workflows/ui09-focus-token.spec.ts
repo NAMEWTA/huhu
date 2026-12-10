@@ -29,7 +29,11 @@ async function measureFocus(button: Locator, previous: Locator) {
 
 async function verifyPropagation(page: Page, info: TestInfo, host: string) {
   const rail = page.getByRole("navigation", { name: "功能图标栏" });
-  const enter = (name: string) => rail.getByRole("button", { name, exact: true }).click();
+  async function enter(name: string) {
+    const destination = rail.getByRole("button", { name, exact: true });
+    if ((await destination.getAttribute("aria-current")) !== "page") await destination.click();
+    await expect(destination).toHaveAttribute("aria-current", "page");
+  }
   const appearance = page.getByTestId("settings-appearance");
   const reset = appearance.getByRole("button", { name: "恢复默认外观", exact: true });
   const navWidth = appearance.getByRole("slider", { name: "导航栏宽度" });
