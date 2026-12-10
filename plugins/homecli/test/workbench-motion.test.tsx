@@ -1329,7 +1329,7 @@ test("终止确认只提供两个操作，受保护终端可以收起视图", as
   await render("terminate");
   expect(actions()).toEqual(["取消", "终止列出的进程"]);
   expect(document.activeElement).toBe(button("取消"));
-  expect(button("终止列出的进程").classList.contains("homecli-close-confirm")).toBe(true);
+  expect(button("终止列出的进程").classList.contains("hu-btn-danger")).toBe(true);
   await click(button("终止列出的进程"));
   await render("hide");
   expect(actions()).toEqual(["返回", "仅收起视图"]);
