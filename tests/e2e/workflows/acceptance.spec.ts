@@ -1500,7 +1500,8 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await fillDate(timestamp, "2099-03-08T02:30");
     await editor.getByRole("button", { name: "保存跟进" }).click();
     await expect(editor.getByRole("alert")).toContainText("此时区没有这个时间");
-    expect((await call("automations.followUps.get", { taskId })).data).toBeNull();
+    const followUps = () => call("automations.plans.list", { limit: 20, sourcePlugin: "tasks", sourceObject: { kind: "task", id: taskId }, actionId: "tasks.followup.dispatch" });
+    expect(await followUps()).toMatchObject({ ok: true, data: { plans: [] } });
 
     await fillDate(timestamp, "2099-11-01T01:30");
     await calendarTrigger(timestamp).click();
@@ -1514,21 +1515,23 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await calendar.getByRole("button", { name: "完成" }).click();
     await editor.getByRole("button", { name: "保存跟进" }).click();
     await expect(section.getByText("一次性跟进已保存。", { exact: true })).toBeVisible();
-    const first = (await call("automations.followUps.get", { taskId })).data;
-    expect(first).toMatchObject({ taskId, state: "scheduled", scheduledFor: "2099-11-01T06:30:00.000Z" });
+    const [first] = (await followUps()).data.plans;
+    expect(first).toMatchObject({ target: { kind: "task", id: taskId }, state: "scheduled", nextAt: "2099-11-01T06:30:00.000Z" });
     await section.getByRole("button", { name: "改期", exact: true }).click();
     await fillDate(timestamp, "2099-11-01T03:45");
     await editor.getByRole("button", { name: "保存跟进" }).click();
     await expect(section.locator("time").first()).toHaveAttribute("datetime", "2099-11-01T08:45:00.000Z");
-    const rescheduled = (await call("automations.followUps.get", { taskId })).data;
-    expect(rescheduled).toMatchObject({ taskId, scheduledFor: "2099-11-01T08:45:00.000Z", state: "scheduled" });
-    expect(rescheduled.followUpId).not.toBe(first.followUpId);
-    await page.getByRole("button", { name: "关闭任务详情", exact: true }).click();
-    await task.click();
+    const rescheduled = (await call("automations.plans.read", { planId: first.planId })).data;
+    expect(rescheduled).toMatchObject({ planId: first.planId, nextAt: "2099-11-01T08:45:00.000Z", state: "scheduled" });
+    expect(rescheduled.revision).not.toBe(first.revision);
+    await section.getByRole("button", { name:"管理原跟进计划" }).click();
+    await expect(page).toHaveURL(new RegExp("automation-plan="+first.planId));
+    await page.getByTestId("rule-detail").getByRole("button",{name:"打开来源任务"}).click();
+    await expect(detail).toHaveAttribute("data-detail-task-id",taskId);
     await section.getByRole("button", { name: "取消跟进", exact: true }).click();
     await page.getByRole("dialog", { name: "取消一次性跟进" }).getByRole("button", { name: "确认取消" }).click();
     await expect(section).toContainText("已取消");
-    expect((await call("automations.followUps.get", { taskId })).data).toMatchObject({ taskId, followUpId: rescheduled.followUpId, state: "cancelled" });
+    expect(await call("automations.plans.read", { planId: first.planId })).toMatchObject({ ok: true, data: { target: { kind: "task", id: taskId }, state: "retired", nextAt: null } });
     expect((await call("tasks.dispatch.list", { taskId })).data).toEqual([]);
   } finally {
     await close();

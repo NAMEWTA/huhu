@@ -30,13 +30,23 @@ const CapabilityError = vi.hoisted(
       }
     },
 );
-vi.mock("@huhu/workbench", () => ({
+vi.mock("@huhu/workbench", async (original) => ({
+  ...(await original<typeof import("@huhu/workbench")>()),
   CapabilityError,
   createPlanIntentId: fixture.intent,
   registerExitParticipant: () => () => undefined,
   useEngine: () => fixture.engine,
+  useHasCapability: (name: string) => fixture.capabilities.some((c) => c.name === name),
   useDiscoveredCapabilities: () => ({ data: fixture.capabilities }),
-  useCapability: (capability: string) => ({ data: capability === "tasks.list" ? [task] : { plans: [...fixture.plans.values()], nextCursor: null }, refetch: fixture.refetch }),
+  useCapability: (capability: string, input?: { planId: string }) => ({
+    data:
+      capability === "tasks.list"
+        ? [task]
+        : capability === "automations.plans.read"
+          ? { ...fixture.plans.get(input!.planId), policy: { fieldValues: {}, editableFields: [{ path: "trigger.at" }], allowedOperations: ["update", "delete"] } }
+          : { plans: [...fixture.plans.values()], nextCursor: null },
+    refetch: fixture.refetch,
+  }),
   SourcePlanFields: () => null,
   useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei" }),
   WorkbenchTimeZoneStatus: () => null,
@@ -44,6 +54,12 @@ vi.mock("@huhu/workbench", () => ({
   writeAutomationPlanLink: vi.fn(),
   localExitRequest: () => ({ signal: new AbortController().signal, waitForUser: (p: Promise<boolean>) => p }),
 }));
+vi.mock("../../../packages/workbench/src/engine-client/react.js", async (original) => ({
+  ...(await original<typeof import("../../../packages/workbench/src/engine-client/react.js")>()),
+  useEngine: () => fixture.engine,
+  useQueryClient: () => ({ invalidateQueries: async () => {} }),
+}));
+const { TaskFollowUp } = await import("../src/ui/TaskFollowUp.js");
 const { MotionProvider } = await import("@huhu/ui");
 const { TaskReminderEditor } = await import("../../automations/src/ui/TaskReminderEditor.js");
 const { TaskReminderPlans } = await import("../src/ui/TaskReminderPlans.js");
@@ -374,4 +390,32 @@ test("自动化中心复用同一意图核对，明确以暂停状态创建", as
   expect(fixture.call.mock.calls[0]).toEqual(fixture.call.mock.calls[1]);
   expect(fixture.call.mock.calls[0]![1]).toMatchObject({ target: { kind: "task", id: task.id }, intent: "paused", intentId: "center" });
   expect(saved).toHaveBeenCalledExactlyOnceWith("task-reminder-center");
+});
+
+test("跟进面板在只读时仅允许返回原计划，改期与取消使用打开时的原修订", async () => {
+  const original = planFor("follow-plan", "2026-12-17T01:30:00.000Z");
+  fixture.plans.set(original.planId, original);
+  fixture.call.mockResolvedValue({ outcome: "completed", plan: original });
+  const show = async (readOnly: boolean) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <TaskFollowUp task={{ ...task, readOnly }} onNavigate={fixture.navigate} />
+        </MotionProvider>,
+      ),
+    );
+  await show(true);
+  expect(button("管理原跟进计划")).toBeDefined();
+  for (const label of ["改期", "取消跟进", "安排一次性跟进"]) expect(button(label)).toBeUndefined();
+  expect(fixture.call).not.toHaveBeenCalled();
+  await show(false);
+  await click(button("改期"));
+  await fillSchedule("18");
+  await click(button("保存跟进"));
+  expect(fixture.call.mock.calls[0]).toMatchObject(["automations.plans.update", { planId: original.planId, expectedRevision: "rev-1", patch: { "trigger.at": "2026-12-18T01:30:00.000Z" } }, { write: true }]);
+  await click(button("取消跟进"));
+  fixture.plans.set(original.planId, { ...original, revision: "rev-2" });
+  await show(false);
+  await click(button("确认取消"));
+  expect(fixture.call.mock.calls[1]).toMatchObject(["automations.plans.delete", { planId: original.planId, expectedRevision: "rev-1" }, { write: true }]);
 });

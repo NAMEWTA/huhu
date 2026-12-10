@@ -1,111 +1,146 @@
-import { TaskPlanLink } from "./TaskPlanLink.js";
-import type { TaskDto, TaskFollowUpView as FollowUp } from "@huhu/contracts";
+import { TASK_AUTOMATION_ACTIONS, type PlanListPageSchema, type TaskDto } from "@huhu/contracts";
 import { Button, Dialog, FormDialog, ScheduledInstantField } from "@huhu/ui";
-import { useCapability, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
+import { useDraftDismissal, useCapability, useHasCapability, usePlanSubmission, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type AutomationPlanDetail, type ModuleProps } from "@huhu/workbench";
 import { useState, type FormEvent } from "react";
+import { TaskPlanLink } from "./TaskPlanLink.js";
 
-const stateText: Record<FollowUp["state"], string> = {
-  scheduled: "待触发",
-  accepted: "已触发",
-  cancelled: "已取消",
-  skipped: "已跳过",
-  paused: "已暂停",
-  needs_confirmation: "需要重新确认",
-};
-const skipReasons: Record<string, string> = {
-  task_deleted: "原任务已删除。",
-  task_unavailable: "原任务现已关闭或无法安排跟进。",
-  stale_input: "原任务输入已更新。",
-  target_unavailable: "原会话当前无法接收跟进。",
-};
+type Page = typeof PlanListPageSchema._output;
+type Props = { task: TaskDto; onNavigate: ModuleProps["onNavigate"] };
+const actionId = TASK_AUTOMATION_ACTIONS.followUp;
+const rowStates = { scheduled: "待触发", paused: "已暂停", finished: "已结束", blocked: "受阻", retired: "已取消" };
 
-export function TaskFollowUp({ task, onNavigate }: { task: TaskDto; onNavigate: ModuleProps["onNavigate"] }) {
-  const engine = useEngine();
-  const settings = useWorkbenchTimeZone();
-  const { zone } = settings;
-  const followUp = useCapability<FollowUp | null>("automations.followUps.get", { taskId: task.id });
-  const [editor, setEditor] = useState<{ open: boolean; generation: number; initial: string | number } | null>(null);
-  const [confirmCancel, setConfirmCancel] = useState(false);
-  const [revision, setRevision] = useState<string | null>(null);
+export function TaskFollowUp({ task, onNavigate }: Props) {
+  const canRead = useHasCapability("automations.plans.list");
+  const canCreate = useHasCapability("automations.plans.createUser");
+  const [cursors, setCursors] = useState<string[]>([]);
+  const target = { kind: "task", id: task.id };
+  const plans = useCapability<Page>("automations.plans.list", { limit: 20, actionId, sourcePlugin: "tasks", sourceObject: target, ...(cursors.length > 0 && { cursor: cursors.at(-1) }) }, { enabled: canRead });
+  const [create, setCreate] = useState(false);
   const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const row = followUp.data;
-  const canChange = !task.readOnly && !followUp.error && row !== undefined;
-  const canSchedule = canChange && task.status !== "completed";
-  const active = row?.state === "scheduled" || row?.state === "paused" || row?.state === "needs_confirmation";
-
-  function closeEditor() {
-    setEditor((current) => (current ? { ...current, open: false } : null));
-  }
-
-  async function save(scheduledFor?: string) {
-    setBusy(true);
-    setError("");
-    try {
-      const input = { taskId: task.id, expectedRevision: revision };
-      await engine.call(scheduledFor ? "automations.followUps.schedule" : "automations.followUps.cancel", { ...input, ...(scheduledFor && { scheduledFor }) }, { write: true });
-      setNotice(scheduledFor ? "一次性跟进已保存。" : "一次性跟进已取消。");
-      closeEditor();
-      setConfirmCancel(false);
-      await followUp.refetch();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "暂时无法确认跟进状态。");
-      await followUp.refetch();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function showDialog(mode: "edit" | "cancel") {
-    setRevision(row?.revision ?? null);
-    setError("");
-    setNotice("");
-    if (mode === "edit") {
-      const initial = (active ? row?.scheduledFor : undefined) ?? Date.now() + 3_600_000;
-      setEditor((current) => ({ open: true, generation: (current?.generation ?? 0) + 1, initial }));
-    }
-    setConfirmCancel(mode === "cancel");
-  }
-
+  const write = usePlanSubmission("task-follow-up-create:" + task.id);
+  const settings = useWorkbenchTimeZone();
+  const writable = !task.readOnly && task.status !== "completed";
   return (
     <section className="hu-tw-detail-section" aria-label="一次性跟进">
       <h3>一次性跟进</h3>
-      {row ? (
-        <p>
-          <time dateTime={row.scheduledFor}>{zone ? new Date(row.scheduledFor).toLocaleString(undefined, { timeZone: zone }) : row.scheduledFor}</time> · {stateText[row.state]}
-          {row.reason && skipReasons[row.reason] ? ` · ${skipReasons[row.reason]}` : null}
+      {!canRead && <p role="status">当前无法读取跟进计划。</p>}
+      {plans.error && (
+        <p role="alert">
+          {plans.error.message} <Button onClick={() => void plans.refetch()}>重读跟进计划</Button>
         </p>
-      ) : null}
-      <p role="status">{notice}</p>
-      {followUp.error ? <p role="alert">{followUp.error.message}</p> : null}
-      <div className="row">
-        {row?.planId && <TaskPlanLink planId={row.planId} onNavigate={onNavigate} label="管理原跟进计划" />}
-        {canSchedule ? <Button onClick={() => showDialog("edit")}>{row?.state === "scheduled" ? "改期" : row?.state === "needs_confirmation" ? "重新确认跟进" : "安排一次性跟进"}</Button> : null}
-        {canChange && active ? <Button onClick={() => showDialog("cancel")}>取消跟进</Button> : null}
-      </div>
-      {editor ? (
-        <FollowUpEditor key={editor.generation} open={editor.open} settings={settings} title={task.title} initial={editor.initial} busy={busy} error={error} onClose={() => !busy && closeEditor()} onSave={(instant) => void save(instant)} />
-      ) : null}
-      <Dialog
-        open={confirmCancel}
-        title="取消一次性跟进"
-        onClose={() => !busy && setConfirmCancel(false)}
-        error={error}
-        actions={
-          <>
-            <Button disabled={busy} onClick={() => setConfirmCancel(false)}>
-              保留跟进
-            </Button>
-            <Button variant="danger" loading={busy} disabled={busy} onClick={() => void save()}>
-              确认取消
-            </Button>
-          </>
-        }
-      >
-        <p>取消「{task.title}」的这次跟进。</p>
-      </Dialog>
+      )}
+      {plans.data?.plans.map((plan) => (
+        <FollowUpRow key={plan.planId} plan={plan} task={task} onNavigate={onNavigate} changed={plans.refetch} notify={setNotice} />
+      ))}
+      {!!cursors.length && <Button onClick={() => setCursors(cursors.slice(0, -1))}>上一页跟进</Button>}
+      {plans.data?.nextCursor && <Button onClick={() => setCursors([...cursors, plans.data!.nextCursor!])}>下一页跟进</Button>}
+      {writable && canCreate && plans.data && <Button onClick={() => setCreate(true)}>{write.original ? "核对原跟进请求" : "安排一次性跟进"}</Button>}
+      {notice && <p role="status">{notice}</p>}
+      {create && (
+        <FollowUpEditor
+          open
+          settings={settings}
+          title={task.title}
+          initial={Date.now() + 3600000}
+          busy={write.busy}
+          pending={!!write.original}
+          error={write.message}
+          onClose={() => {
+            if (!write.busy) setCreate(false);
+          }}
+          onSave={async (at) => {
+            if (!writable || !canCreate) return;
+            const result = await write.submit("automations.plans.createUser", { actionId, target, intent: "enabled", params: {}, trigger: { kind: "once", at } });
+            if (result?.outcome === "completed") {
+              setCreate(false);
+              setNotice("一次性跟进已保存。");
+              setCursors([]);
+              await plans.refetch();
+            }
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+function FollowUpRow({ plan, task, onNavigate, changed, notify }: Props & { notify(text: string): void; plan: Page["plans"][number]; changed(): Promise<unknown> }) {
+  const detail = useCapability<AutomationPlanDetail | null>("automations.plans.read", { planId: plan.planId });
+  const settings = useWorkbenchTimeZone();
+  const write = usePlanSubmission("task-follow-up:" + plan.planId);
+  const [editor, setEditor] = useState<{ mode: "edit" | "cancel"; revision: string; at: string | number }>();
+  const [notice, setNotice] = useState("");
+  const writable = !task.readOnly && plan.state !== "retired";
+  const policy = detail.data?.policy;
+  const current = policy?.fieldValues["trigger.at"]?.safeValue ?? plan.nextAt;
+  const open = (mode: "edit" | "cancel") => {
+    if (detail.data) setEditor({ mode, revision: detail.data.revision, at: typeof current === "string" ? current : Date.now() + 3600000 });
+  };
+  async function save(at?: string) {
+    if (!writable || !editor || (!at && !policy?.allowedOperations.includes("delete")) || (at && !policy?.allowedOperations.includes("update"))) return;
+    const result = await write.submit(at ? "automations.plans.update" : "automations.plans.delete", { planId: plan.planId, expectedRevision: editor.revision, ...(at && { patch: { "trigger.at": at } }) });
+    if (result) {
+      await detail.refetch();
+      await changed();
+    }
+    if (result?.outcome === "completed") {
+      setEditor(undefined);
+      notify(at ? "一次性跟进已保存。" : "一次性跟进已取消。");
+    } else if (result?.outcome === "not-accepted" && result.error.kind === "revision-conflict") {
+      setNotice("计划修订已变化，请核对当前时间。");
+    }
+  }
+  return (
+    <div data-plan-id={plan.planId}>
+      <p>
+        {typeof current === "string" && <time dateTime={current}>{settings.zone ? new Date(current).toLocaleString(undefined, { timeZone: settings.zone }) : current}</time>} · {rowStates[plan.state]}
+      </p>
+      {detail.error && <p role="alert">{detail.error.message}</p>}
+      {notice && <p role="status">{notice}</p>}
+      <TaskPlanLink planId={plan.planId} onNavigate={onNavigate} label="管理原跟进计划" />
+      {writable && task.status !== "completed" && policy?.editableFields.some((f) => f.path === "trigger.at") && policy.allowedOperations.includes("update") && <Button onClick={() => open("edit")}>改期</Button>}
+      {writable && policy?.allowedOperations.includes("delete") && <Button onClick={() => open("cancel")}>取消跟进</Button>}
+      {editor?.mode === "edit" && (
+        <FollowUpEditor
+          open
+          settings={settings}
+          title={task.title}
+          conflict={detail.data && detail.data.revision !== editor.revision ? String(current ?? "未知") : undefined}
+          onRebase={() => detail.data && setEditor({ ...editor, revision: detail.data.revision })}
+          initial={editor.at}
+          busy={write.busy}
+          pending={!!write.original}
+          error={write.message}
+          onClose={() => {
+            if (!write.busy && !write.original) setEditor(undefined);
+          }}
+          onSave={(at) => void save(at)}
+        />
+      )}
+      {editor?.mode === "cancel" && (
+        <Dialog
+          open
+          title="取消一次性跟进"
+          busy={write.busy}
+          onClose={() => {
+            if (!write.busy && !write.original) setEditor(undefined);
+          }}
+          error={write.message}
+          actions={
+            <>
+              <Button disabled={write.busy || !!write.original} onClick={() => setEditor(undefined)}>
+                保留跟进
+              </Button>
+              <Button disabled={write.busy} variant="danger" onClick={() => void save()}>
+                {write.original ? "核对原取消请求" : "确认取消"}
+              </Button>
+            </>
+          }
+        >
+          <p>取消「{task.title}」的这次跟进。</p>
+        </Dialog>
+      )}
+    </div>
   );
 }
 
@@ -118,6 +153,9 @@ function FollowUpEditor({
   error,
   onClose,
   onSave,
+  pending,
+  conflict,
+  onRebase,
 }: {
   open: boolean;
   settings: ReturnType<typeof useWorkbenchTimeZone>;
@@ -126,17 +164,22 @@ function FollowUpEditor({
   busy: boolean;
   error: string;
   onClose(): void;
+  pending: boolean;
+  conflict?: string | undefined;
+  onRebase?(): void;
   onSave(instant: string): void;
 }) {
   const [instant, setInstant] = useState<string | null>(() => (typeof initial === "number" ? new Date(Math.floor(initial / 60_000) * 60_000).toISOString() : initial));
   const [invalid, setInvalid] = useState("");
   const { zone: timeZone } = settings;
   const zoneValid = timeZone !== null;
+  const [dirty, setDirty] = useState(false);
+  const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: busy || pending, saving: busy, close: onClose, registerLeaveGuard: undefined });
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || !zoneValid) return;
-    if (!instant || Date.parse(instant) <= Date.now()) {
+    if (busy || (!pending && (!zoneValid || !!conflict))) return;
+    if (!instant || (!pending && Date.parse(instant) <= Date.now())) {
       setInvalid("请选择晚于当前时间的跟进时点。");
       return;
     }
@@ -144,45 +187,54 @@ function FollowUpEditor({
   }
 
   return (
-    <FormDialog
-      open={open}
-      title="一次性跟进"
-      onClose={onClose}
-      error={error}
-      onSubmit={submit}
-      main={
-        <>
-          <h3>做什么</h3>
-          <p>跟进任务「{title}」。任务关闭时跳过。</p>
-        </>
-      }
-      aside={
-        <>
-          <h3>何时</h3>
-          <WorkbenchTimeZoneStatus status={settings} />
-          <ScheduledInstantField
-            label="跟进时间"
-            disabled={busy}
-            value={instant}
-            timeZone={timeZone}
-            error={invalid}
-            onChange={(next) => {
-              setInstant(next);
-              setInvalid("");
-            }}
-          />
-        </>
-      }
-      actions={(formId) => (
-        <>
-          <Button disabled={busy} onClick={onClose}>
-            取消
-          </Button>
-          <Button variant="primary" type="submit" form={formId} disabled={busy || !zoneValid} loading={busy}>
-            保存跟进
-          </Button>
-        </>
-      )}
-    />
+    <>
+      <FormDialog
+        open={open}
+        title="一次性跟进"
+        onClose={dismiss}
+        error={error}
+        onSubmit={submit}
+        main={
+          <>
+            <h3>做什么</h3>
+            <p>跟进任务「{title}」。任务关闭时跳过。</p>
+          </>
+        }
+        aside={
+          <>
+            <h3>何时</h3>
+            {conflict && (
+              <p role="status">
+                计划已变化，当前时间为 {conflict}。<Button onClick={onRebase}>按当前修订继续编辑</Button>
+              </p>
+            )}
+            <WorkbenchTimeZoneStatus status={settings} />
+            <ScheduledInstantField
+              label="跟进时间"
+              disabled={busy || pending}
+              value={instant}
+              timeZone={timeZone}
+              error={invalid}
+              onChange={(next) => {
+                setDirty(true);
+                setInstant(next);
+                setInvalid("");
+              }}
+            />
+          </>
+        }
+        actions={(formId) => (
+          <>
+            <Button disabled={busy || pending} onClick={dismiss}>
+              取消
+            </Button>
+            <Button variant="primary" type="submit" form={formId} disabled={busy || (!pending && (!zoneValid || !!conflict))} loading={busy}>
+              {pending ? "核对原跟进请求" : "保存跟进"}
+            </Button>
+          </>
+        )}
+      />
+      {confirmation}
+    </>
   );
 }
