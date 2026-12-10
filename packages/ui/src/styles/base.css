@@ -36,6 +36,10 @@ b {
   :root:not([data-motion="reduced"]) .hu-status-pulse {
     animation: hu-spinner-pulse 1.6s var(--ease-in-out) infinite;
   }
+  :root:not([data-motion="reduced"]) .hu-status-pulse[data-pulse="brief"] {
+    animation-duration: 1.4s;
+    animation-iteration-count: 2;
+  }
 }
 @keyframes hu-spinner-pulse {
   50% {

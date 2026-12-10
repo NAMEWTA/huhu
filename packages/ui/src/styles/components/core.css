@@ -966,7 +966,7 @@ pre {
 .hu-tooltip[data-state="instant-open"] {
   animation: none;
 }
-.hu-tooltip[data-state="closed"] {
+.hu-tooltip[data-state="closed"]:not([data-dismiss="instant"]) {
   animation: huhu-hint-out var(--motion-soft-exit) var(--ease-exit);
 }
 .hu-segmented {
