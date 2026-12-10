@@ -18,6 +18,8 @@
 @import "./components/storage-etc.css" layer(components);
 @import "./components/small-etc.css" layer(components);
 @import "./components/btn.css" layer(components);
+@import "./components/content-controls.css" layer(components);
+@import "./components/control-motion.css" layer(components);
 @import "./components/icon-etc.css" layer(components);
 @import "./components/toggle.css" layer(components);
 @import "./components/mini-etc.css" layer(components);

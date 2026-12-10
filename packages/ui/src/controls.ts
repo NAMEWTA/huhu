@@ -12,3 +12,5 @@ export interface ButtonProps
 }
 
 export const Button: (props: ButtonProps) => ReactElement = CoreButton;
+
+export { CompletionButton, ContentButton, RoundSubmitButton } from "./components/ContentButton.js";
