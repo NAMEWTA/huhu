@@ -30,7 +30,7 @@ async function exercise(page: Page, vault: string, invoke: Invoke, caller: "cli"
   await allow("list");
   await allow("read");
   await allow("history");
-  const scope = { actionId: TASK_AUTOMATION_ACTIONS.scan, managementKind: "builtin", sourcePlugin: "tasks" };
+  const scope = { limit: 20, actionId: TASK_AUTOMATION_ACTIONS.scan, managementKind: "builtin", sourcePlugin: "tasks" };
   const { plans } = PlanListPageSchema.parse(await data("list", scope));
   expect(plans).toHaveLength(1);
   const { planId, revision, owner } = plans[0]!;
@@ -44,7 +44,7 @@ async function exercise(page: Page, vault: string, invoke: Invoke, caller: "cli"
       .filter((row) => row.occurrence.plan.planId === planId);
   }
   const read = async () => PlanDetailSchema.parse(await data("read", { planId }));
-  const history = async () => PlanHistoryPageSchema.parse(await data("history", { planId })).occurrences;
+  const history = async () => PlanHistoryPageSchema.parse(await data("history", { planId, limit: 20 })).occurrences;
   const reference = (expectedRevision: string) => ({ planId, expectedRevision, intentId: randomUUID() });
   const db = new DatabaseSync(path.join(vault, AUTOMATION_DATABASE_PATH), { readOnly: true });
   try {
