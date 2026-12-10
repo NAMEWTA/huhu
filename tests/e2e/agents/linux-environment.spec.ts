@@ -60,6 +60,9 @@ async function startDesktop(protection: boolean) {
   chmodSync(program, 0o700);
   const env = {
     ...candidateEnvironment(),
+    // The test configures its own agent executable. A host version-manager shim
+    // cannot resolve its installation from this fixture's empty HOME.
+    PATH: "/usr/bin:/bin",
     HUHU_HOMECLI_HC_BIN: coreExecutable,
     HOME: path.join(directory, "home"),
     XDG_RUNTIME_DIR: path.join(directory, "runtime"),
@@ -200,10 +203,13 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await expect(edit).toBeHidden();
 
     await page.getByRole("button", { name: "homecli" }).first().click();
-    const dialog = await preview(page, profile);
-    await expect(dialog).toContainText(plainName);
-    await expect(dialog).not.toContainText("fixture-ordinary");
-    await dialog.getByRole("button", { name: "确认启动" }).click();
+    await page.getByRole("button", { name: "新建会话", exact: true }).click();
+    const launcher = page.getByRole("dialog", { name: "新建会话" });
+    await launcher.getByRole("radio", { name: "Codex", exact: true }).check();
+    await launcher.getByRole("combobox", { name: "启动环境", exact: true }).selectOption(profile.id);
+    await expect(launcher).not.toContainText("fixture-ordinary");
+    expect(existsSync(proof)).toBe(false);
+    await launcher.getByRole("button", { name: "启动会话", exact: true }).click();
     await expect.poll(() => observe(proof).find(({ event }) => event === "ready")).toMatchObject({ tty: [true, true, true], plainMatched: true, secretMatched: false });
     await finishFromTerminal(page, await currentSession(page), proof);
   } finally {
