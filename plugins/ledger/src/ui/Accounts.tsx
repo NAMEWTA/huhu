@@ -142,9 +142,9 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
           },
         ]}
       />
-      <section className="hu-stack" aria-label="账本字典">
+      <section className="hu-stack" aria-label="分类与标签">
         <div className="hu-toolbar">
-          <h2>账本字典</h2>
+          <h2>分类与标签</h2>
           <Button icon={Plus} disabled={disabled} onClick={() => open({ kind: "dictionary", book: view.book })}>
             新增字典条目
           </Button>
@@ -153,7 +153,7 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
           <p>还没有自定义字典条目。</p>
         ) : (
           <DataTable
-            label="账本字典"
+            label="分类与标签"
             rows={view.dictionary}
             rowKey={(row) => row.id}
             columns={[
@@ -192,7 +192,7 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
       {editor && (
         <Dialog
           open
-          title={editor.kind === "balance" ? "校准余额" : editor.kind === "dictionary" ? "编辑账本字典" : editor.row ? "编辑资金账户" : "新增资金账户"}
+          title={editor.kind === "balance" ? "校准余额" : editor.kind === "dictionary" ? "编辑分类与标签" : editor.row ? "编辑资金账户" : "新增资金账户"}
           onClose={() => {
             if (!action.working) setEditor(undefined);
           }}

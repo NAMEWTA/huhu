@@ -20,6 +20,14 @@ async function enterLedger(page: Page) {
   return ledger;
 }
 
+async function recordMenu(page: Page, ledger: Locator, title: string, action: string) {
+  await ledger.getByRole("button", { name: `${title}的更多操作`, exact: true }).click();
+  await page
+    .getByRole("menu", { name: `${title}的更多操作`, exact: true })
+    .getByRole("menuitem", { name: action, exact: true })
+    .click();
+}
+
 function activeLedgerSection(page: Page) {
   return page.getByTestId("ledger-module").locator('.ledger-sections > [data-layer="active"]');
 }
@@ -149,19 +157,19 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
     const selectBill = async (source: string, fileName: string) => {
       await ledger.getByRole("button", { name: "导入账单", exact: true }).click();
       const wizard = page.getByRole("dialog", { name: "导入账单" });
-      await wizard.getByLabel("账单来源", { exact: true }).selectOption(source);
       await wizard.getByLabel("账单文件", { exact: true }).setInputFiles(path.resolve(import.meta.dirname, "../../fixtures/ledger", fileName));
+      await expect(wizard.getByLabel("账单来源", { exact: true })).toHaveValue(source);
       await wizard.getByRole("button", { name: "预览账单", exact: true }).click();
       await expect(wizard.getByRole("heading", { name: "核对账单" })).toBeFocused();
       return wizard;
     };
-    for (const [source, name, encoding, count] of [
-      ["alipay", "alipay.csv", "UTF-8", 2],
-      ["jd", "jd-gbk.csv", "GBK", 1],
-      ["wechat", "wechat.xlsx", "XLSX", 2],
+    for (const [source, name, count] of [
+      ["alipay", "alipay.csv", 2],
+      ["jd", "jd-gbk.csv", 1],
+      ["wechat", "wechat.xlsx", 2],
     ] as const) {
       const pane = await selectBill(source, name);
-      await expect(pane.getByRole("status")).toContainText(encoding);
+      await expect(pane.getByRole("status")).toContainText("可导入");
       await pane.getByRole("button", { name: "确认导入" }).click();
       await expect(pane.getByRole("status")).toHaveText(`已导入 ${count} 笔流水。`);
       await pane.getByRole("button", { name: "完成" }).click();
@@ -175,7 +183,7 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
     await pane.getByRole("button", { name: "应用处理" }).click();
     await expect(pane.getByRole("status")).toContainText("1 跳过");
     await pane.getByRole("button", { name: "返回修改文件来源" }).click();
-    await expect(pane.getByRole("combobox", { name: "账单来源", exact: true })).toBeFocused();
+    await expect(pane.getByLabel("账单文件", { exact: true })).toBeFocused();
     await pane.getByRole("button", { name: "返回核对" }).click();
     await expect(pane.getByRole("status")).toContainText("1 跳过");
     const checked = pane.getByRole("checkbox", { name: "导入第 4 行" });
@@ -206,7 +214,6 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
     await expect(pane.getByRole("status")).toHaveText("已导入 2 笔流水。");
     await pane.getByRole("button", { name: "完成" }).click();
     await ledger.getByLabel("搜索流水").fill("文具");
-    await ledger.getByRole("button", { name: "应用筛选" }).click();
     await expect(ledger.getByRole("cell", { name: "文具", exact: true })).toHaveCount(2);
     const downloaded = page.waitForEvent("download");
     await ledger.getByRole("button", { name: "导出筛选 CSV" }).click();
@@ -269,7 +276,7 @@ test("L2 收入、支出与转账得到 95/125，带凭证流水重开后可编�
     const summary = ledger.getByRole("list", { name: "筛选汇总" });
     await expect(summary).toContainText("收入 TWD 30.00");
     await expect(summary).toContainText("支出 TWD 10.00");
-    await ledger.getByRole("button", { name: "凭证 支出" }).click();
+    await recordMenu(page, ledger, "支出", "票据附件");
     const receipts = page.getByRole("dialog", { name: "流水凭证" });
     await receipts.getByLabel("选择凭证文件").setInputFiles({
       name: "receipt.txt",
@@ -295,7 +302,7 @@ test("L2 收入、支出与转账得到 95/125，带凭证流水重开后可编�
     await edit.getByLabel("事项").fill("重开后编辑");
     await edit.getByRole("button", { name: "保存流水" }).click();
     await expect(edit).toBeHidden();
-    await ledger.getByRole("button", { name: "凭证 重开后编辑" }).click();
+    await recordMenu(page, ledger, "重开后编辑", "票据附件");
     await expect(page.getByRole("dialog", { name: "流水凭证" }).getByRole("button", { name: "下载 receipt.txt" })).toBeVisible();
   } finally {
     await app?.close().catch(() => undefined);
@@ -340,7 +347,7 @@ test("L4 跨账户平账保持资金余额，撤销后恢复统计并可预览�
     const sums = ledger.getByRole("list", { name: "筛选汇总" });
     await expect(sums).toContainText("收入 CNY 100.00");
     await expect(sums).toContainText("支出 CNY 100.00");
-    await ledger.getByRole("button", { name: "平账 原支出", exact: true }).click();
+    await recordMenu(page, ledger, "原支出", "平账");
     const offset = page.getByRole("dialog", { name: "流水平账" });
     await offset.getByRole("button", { name: "查找候选" }).click();
     await offset.getByRole("button", { name: "选择平账组" }).click();
@@ -362,7 +369,7 @@ test("L4 跨账户平账保持资金余额，撤销后恢复统计并可预览�
     await expect(table.getByRole("columnheader", { name: "金额", exact: true })).toBeVisible();
     await expect(ledger.locator(".ledger-record-table").getByText("没有匹配的流水。", { exact: true })).toBeVisible();
     await includeOffset.click();
-    await ledger.getByRole("button", { name: "撤销平账 原支出" }).click();
+    await recordMenu(page, ledger, "原支出", "撤销平账");
     const undo = page.getByRole("dialog", { name: "撤销整组平账" });
     await expect(undo).toContainText("这 3 笔流水");
     await undo.getByRole("button", { name: "确认撤销" }).click();
@@ -1235,9 +1242,8 @@ test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账�
 
     await openLedger();
     await page.getByTestId("ledger-nav-records").click();
-    const recordTrigger = webLedger.getByRole("button", { name: "购置纸笔的财务笔记" });
     const recordNote = page.getByRole("dialog", { name: "流水财务笔记" });
-    await recordTrigger.click();
+    await recordMenu(page, webLedger, "购置纸笔", "财务笔记");
     const brokenRow = recordNote.getByTestId(`ledger-reference-${broken.id}`);
     await expect(brokenRow.getByText("资源已缺失")).toBeVisible();
     await brokenRow.getByRole("button", { name: `选择替换资源 ${missing.path}` }).click();
@@ -1548,8 +1554,8 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
     const calendar = page.getByRole("dialog", { name: "选择流水期间" });
     await calendar.getByRole("button", { name: "本月", exact: true }).click();
     await expect(calendarTrigger(range)).toBeFocused();
-    await filterDialog.getByRole("searchbox", { name: "搜索流水" }).fill("无此事项");
-    await filterDialog.getByRole("button", { name: "应用筛选", exact: true }).click();
+    await filterDialog.getByLabel("搜索流水", { exact: true }).fill("无此事项");
+    await filterDialog.getByRole("button", { name: "完成", exact: true }).click();
     await expect(filterDialog).toBeHidden();
     const empty = ledger.locator(".hu-data-table-message").filter({ hasText: "没有匹配的流水。" });
     await expect(empty.getByText("没有匹配的流水。", { exact: true })).toBeVisible();
@@ -1644,7 +1650,6 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
       await expect.poll(() => recordsWidth(ledger)).toBeGreaterThan(760);
       await pick(page, ledger, "类型", ["收入", "转账"]);
       await pick(page, ledger, "账户", ["银行", "钱包"]);
-      await ledger.getByRole("button", { name: "应用筛选", exact: true }).click();
       const table = ledger.getByRole("table", { name: "流水明细", exact: true });
       await expect(table.getByRole("cell", { name: "钱包收入", exact: true })).toBeVisible();
       await expect(table.getByRole("cell", { name: "账户间转账", exact: true })).toHaveCount(1);
@@ -1685,7 +1690,7 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
     await expect(table.getByRole("cell", { name: "现金收入", exact: true })).toBeVisible();
     await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toBeVisible();
 
-    await test.step("独立 Web 窄窗取消或应用筛选草稿", async () => {
+    await test.step("独立 Web 窄窗即时筛选并保留已选条件", async () => {
       await web.setViewportSize({ width: 580, height: 900 });
       await expect(web.getByTestId("section-nav-button")).toHaveAccessibleName("打开账本导航");
       await expect(web.getByRole("complementary", { name: "模块侧栏", exact: true })).toBeHidden();
@@ -1703,11 +1708,11 @@ test("U05 桌面与 Web 组合类型和账户多选，CSV 沿用当前筛选", a
       await expect(filters.getByLabel("搜索流水")).toHaveValue("");
       await web.keyboard.press("Escape");
       await expect(filters).toBeHidden();
-      await expect(selected).toBeChecked();
+      await expect(selected).not.toBeChecked();
       await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toBeVisible();
       await openFilters.click();
       await pick(web, filters, "类型", ["转账"]);
-      await filters.getByRole("button", { name: "应用筛选", exact: true }).click();
+      await filters.getByRole("button", { name: "完成", exact: true }).click();
       await expect(table.getByRole("cell", { name: "账户间转账", exact: true })).toBeVisible();
       await expect(table.getByRole("cell", { name: "银行支出", exact: true })).toHaveCount(0);
       await expect(selected).not.toBeChecked();

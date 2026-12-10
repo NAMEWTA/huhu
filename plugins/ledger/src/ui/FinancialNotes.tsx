@@ -35,7 +35,7 @@ export function FinancialNotesButton({ book, owner, title, readOnly, openResourc
   );
 }
 
-function FinancialNotes({ book, owner, title, readOnly, close, openResource }: { book: Book; owner: ReferenceOwner; title: string; readOnly: boolean; close(): void; openResource: OpenResource }) {
+export function FinancialNotes({ book, owner, title, readOnly, close, openResource }: { book: Book; owner: ReferenceOwner; title: string; readOnly: boolean; close(): void; openResource: OpenResource }) {
   const input = { bookId: book.id, owner };
   const notes = useNotesState();
   const references = useCapability<z.infer<typeof ReferenceList>>("ledger.references.list", input);

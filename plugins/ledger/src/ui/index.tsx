@@ -1,5 +1,5 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { Banner, Button, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
+import { Banner, Button, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback } from "@huhu/ui";
 import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleContribution, type ModuleProps } from "@huhu/workbench";
 import { BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings2, Target, Wallet } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -43,7 +43,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
   const { vaultId } = useEngine();
   const quickEntry = useSyncExternalStore(quick.subscribe, quick.get);
   const list = useCapability<BookList>("ledger.books.list", {});
-  const feedback = useWorkbenchFeedback("ledger");
+  const feedback = useWorkbenchFeedback("reminders");
   const { run, working, error, clearError } = useLedgerAction();
   const [ephemeralBook, setEphemeralBook] = useState("");
   const [source, setSource] = useState<{ bookId: string; planId: string }>();
@@ -293,7 +293,6 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
 
   return (
     <div className="hu-module-layout" data-testid="ledger-module">
-      <WorkbenchToaster scope="ledger" />
       <LedgerHeader.Provider value={{ controls, status }}>
         <CrossfadeSwitch className="ledger-sections" activeKey={pageKey} panes={[{ key: pageKey, node: page }]} />
       </LedgerHeader.Provider>

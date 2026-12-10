@@ -2,6 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
+import { useRecordDrill } from "../src/ui/Reports.js";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -40,7 +41,9 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     },
   };
   const cycles: Record<string, unknown> = {
-    get "ledger.recurring.list"() { return { revision: "r1", rows: harness.recurring }; },
+    get "ledger.recurring.list"() {
+      return { revision: "r1", rows: harness.recurring };
+    },
     get "ledger.accounts.list"() {
       return { book: { id: "b1" }, accounts: [{ id: harness.accountId, name: "现金", status: "active", currency: "CNY" }], zone: "UTC", businessDate: "2026-12-02", dictionary: [] };
     },
@@ -163,6 +166,8 @@ async function chooseFile(file = new File(["日期,金额\n2026-12-01,12"], "bil
   const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
   Object.defineProperty(input, "files", { value: [file], configurable: true });
   await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+  await vi.waitFor(() => expect(button("预览账单") ?? button("更换来源并预览")).toBeDefined());
+  await vi.waitFor(() => expect((button("预览账单") ?? button("更换来源并预览"))?.hasAttribute("disabled")).toBe(false));
 }
 
 async function toReview() {
@@ -272,18 +277,31 @@ test("固定收支与贷款用滑动分类：点击与方向键走同一条选�
 });
 
 test("从固定收支条目保存日历时携带原条目和当前计划修订", async () => {
-  harness.recurring = [{
-    rule: { id: "rent", planId: "plan", title: "房租", amountMinor: "1250", currency: "CNY", startOn: "2026-12-02", frequency: "monthly" },
-    plan: { planId: "plan", revision: "calendar-revision", intent: "paused", state: "paused" }, periods: [],
-  }];
+  harness.recurring = [
+    {
+      rule: { id: "rent", planId: "plan", title: "房租", amountMinor: "1250", currency: "CNY", startOn: "2026-12-02", frequency: "monthly" },
+      plan: { planId: "plan", revision: "calendar-revision", intent: "paused", state: "paused" },
+      periods: [],
+    },
+  ];
   await act(() => root.render(cycleHost()));
   await click(button("修改日历"));
   const form = host.querySelector<HTMLFormElement>("dialog[open] form")!;
   form.querySelector<HTMLSelectElement>('[name="frequency"]')!.value = "weekly";
   await click(button("保存日历"));
-  expect(harness.calls).toMatchObject([{ capability: "ledger.recurring.editCalendar", input: {
-    bookId: "b1", ruleId: "rent", expectedPlanRevision: "calendar-revision", frequency: "weekly", startOn: "2026-12-02", intentId: expect.any(String),
-  } }]);
+  expect(harness.calls).toMatchObject([
+    {
+      capability: "ledger.recurring.editCalendar",
+      input: {
+        bookId: "b1",
+        ruleId: "rent",
+        expectedPlanRevision: "calendar-revision",
+        frequency: "weekly",
+        startOn: "2026-12-02",
+        intentId: expect.any(String),
+      },
+    },
+  ]);
   expect(host.textContent).toContain("原计划日历已更新。");
 });
 
@@ -449,61 +467,77 @@ test("保存映射并重建核对结果后保留已核对行与手动勾选", as
   expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel")).toHaveLength(0);
 });
 
-test("窄屏筛选暂存类型、账户、搜索和清除，取消、Esc 或遮罩保留查询、页码和行选择", async () => {
+test("窄屏改变类型和金额立即筛选，并用账本唯一币种解释金额", async () => {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     return new DOMRect(0, 0, this.classList.contains("ledger-content") ? 640 : 0, 0);
   });
   await act(() =>
     root.render(
       <MotionProvider preference="reduced">
-        <RecordsSection book={(view as { book: never }).book} readOnly={false} quickEntry={false} consumeQuickEntry={() => undefined} linkedRecordId={undefined} openLinkedRecord={() => undefined} closeLinkedRecord={() => undefined} openResource={() => undefined} />
+        <RecordsSection
+          book={(view as { book: never }).book}
+          readOnly={false}
+          quickEntry={false}
+          consumeQuickEntry={() => undefined}
+          linkedRecordId={undefined}
+          openLinkedRecord={() => undefined}
+          closeLinkedRecord={() => undefined}
+          openResource={() => undefined}
+        />
       </MotionProvider>,
     ),
   );
   await click(button("下一页"));
-  const selected = () => host.querySelector<HTMLInputElement>('input[aria-label="选择第 1 行"]')!.checked;
   await click(host.querySelector('input[aria-label="选择第 1 行"]'));
-  const pick = async (name: string, choice: string) => {
-    await click(button("按" + name + "筛选"));
-    await settle();
-    const picker = host.querySelector<HTMLElement>(`[role=dialog][aria-label="按${name}筛选"]`)!;
-    expect(picker, `按${name}筛选内容应在弹窗内打开`).not.toBeNull();
-    expect(picker.closest("dialog")).toBe(host.querySelector("dialog"));
-    const option = Array.from(picker.querySelectorAll("label")).find((label) => label.textContent?.trim() === choice)!;
-    await click(option.querySelector("input"));
-    await click([...picker.querySelectorAll("button")].find((element) => element.textContent === "完成"));
-    await settle();
-  };
-  async function draftFilters() {
-    await click(button("筛选"));
-    await pick("类型", "收入");
-    await pick("账户", "现金");
-    host.querySelector<HTMLInputElement>('dialog input[name="query"]')!.value = "午餐";
-  }
-  const queries = () => [...new Set(harness.recordQueries.map((input) => JSON.stringify(input)))];
-  const original = queries();
-  for (const discard of [
-    () => click(button("取消")),
-    () => act(() => void host.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }))),
-    () => act(() => void host.querySelector("dialog")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -1, clientY: -1 }))),
-  ]) {
-    await draftFilters();
-    await click(button("清除筛选"));
-    expect(host.querySelector<HTMLInputElement>('dialog input[name="query"]')?.value).toBe("");
-    expect(button("移除类型 收入")).toBeUndefined();
-    await discard();
-    expect(host.querySelector("dialog[open]")).toBeNull();
-    expect(selected()).toBe(true);
-    expect(queries()).toEqual(original);
-  }
-  await draftFilters();
-  expect(queries()).toEqual(original);
-  await click(button("应用筛选"));
-  expect(selected()).toBe(false);
-  expect(queries().slice(original.length)).toHaveLength(1);
-  expect(harness.recordQueries.at(-1)).toMatchObject({ page: 1, filters: { query: "午餐", types: ["income"], accountIds: ["a1"] } });
   await click(button("筛选"));
-  await click([...host.querySelectorAll("dialog button")].find((element) => element.textContent === "清除筛选"));
-  await click(button("取消"));
-  expect(harness.recordQueries.at(-1)).toMatchObject({ page: 1, filters: { query: "午餐", types: ["income"], accountIds: ["a1"] } });
+  await click(button("按类型筛选"));
+  const picker = host.querySelector<HTMLElement>('[role="dialog"][aria-label="按类型筛选"]')!;
+  await click([...picker.querySelectorAll("label")].find((entry) => entry.textContent?.trim() === "收入")?.querySelector("input"));
+  expect(harness.recordQueries.at(-1)).toMatchObject({ page: 1, filters: { types: ["income"] } });
+  await click([...picker.querySelectorAll("button")].find((element) => element.textContent === "完成"));
+  const min = host.querySelector<HTMLInputElement>('dialog input[name="min"]')!;
+  await act(async () => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    setValue.call(min, "12.50");
+    min.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(harness.recordQueries.at(-1)).toMatchObject({ page: 1, filters: { types: ["income"], currency: "CNY", minMinor: "1250" } });
+  await act(() => void host.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true })));
+  expect(host.querySelector("dialog[open]")).toBeNull();
+  expect(host.querySelector<HTMLInputElement>('input[aria-label="选择第 1 行"]')?.checked).toBe(false);
+  expect(harness.recordQueries.at(-1)).toMatchObject({ filters: { minMinor: "1250" } });
+  await click(button("清除筛选"));
+  expect(harness.recordQueries.at(-1)).toMatchObject({ page: 1, filters: {} });
+});
+
+test("打开和关闭明细不会重新渲染其所属报表", async () => {
+  let chartParentRenders = 0;
+  function ReportFixture() {
+    chartParentRenders++;
+    const { showDrill, drillDialog } = useRecordDrill((view as { book: never }).book);
+    return (
+      <>
+        <button type="button" onClick={() => showDrill({ title: "支出明细", filters: { types: ["expense"] } })}>
+          打开明细
+        </button>
+        {drillDialog}
+      </>
+    );
+  }
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <ReportFixture />
+      </MotionProvider>,
+    ),
+  );
+  await click(button("打开明细"));
+  await settle();
+  const dialog = host.querySelector("dialog[open]");
+  expect(dialog?.querySelector("table")).not.toBeNull();
+  expect(dialog?.textContent).toContain("午餐");
+  await click(dialog?.querySelector('button[aria-label="关闭"]'));
+  await settle();
+  expect(host.querySelector("dialog[open]")).toBeNull();
+  expect(chartParentRenders).toBe(1);
 });

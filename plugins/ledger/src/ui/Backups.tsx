@@ -12,8 +12,8 @@ type DialogKind = "export" | "restore" | "import";
 const choices: Record<BackupDecision, string> = {
   "skip-row": "跳过该条",
   "drop-link": "保留可迁入的数据，略去该引用",
-  "retain-offset": "保留旧报表排除标记",
-  "clear-offset": "取消旧报表排除标记",
+  "retain-offset": "保留历史平账标记",
+  "clear-offset": "取消历史平账标记",
 };
 
 export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book | undefined; readOnly: boolean; restored(book: Book): void }) {
@@ -68,12 +68,21 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
 }
 
 function ModuleFields({ available, selected, onChange, disabled }: { available: readonly BackupModule[]; selected: BackupModule[]; onChange(next: BackupModule[]): void; disabled?: boolean }) {
+  const required = new Set(selected.filter((module) => missingBackupModules(selected.filter((entry) => entry !== module)).includes(module)));
+  function change(module: BackupModule, checked: boolean) {
+    if (!checked) {
+      if (!required.has(module)) onChange(selected.filter((value) => value !== module));
+      return;
+    }
+    const next = [...selected, module];
+    onChange([...next, ...missingBackupModules(next).filter((entry) => available.includes(entry))]);
+  }
   return (
     <fieldset className="hu-stack" disabled={disabled}>
       <legend>选择模块</legend>
       {available.map((module) => (
         <label key={module}>
-          <input type="checkbox" checked={selected.includes(module)} onChange={(event) => onChange(event.currentTarget.checked ? [...selected, module] : selected.filter((value) => value !== module))} /> {backupModuleLabels[module]}
+          <input type="checkbox" checked={selected.includes(module)} disabled={required.has(module)} onChange={(event) => change(module, event.currentTarget.checked)} /> {backupModuleLabels[module]}
         </label>
       ))}
     </fieldset>
@@ -123,7 +132,6 @@ function ExportDialog({ book, close }: { book: Book; close(): void }) {
 function RestoreDialog({ close, restored }: { close(): void; restored(book: Book): void }) {
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
-  const [source, setSource] = useState<"huhu" | "homibook">("huhu");
   const [file, setFile] = useState<File>();
   const [zone, setZone] = useState<string>();
   const [revising, setRevising] = useState(false);
@@ -142,7 +150,7 @@ function RestoreDialog({ close, restored }: { close(): void; restored(book: Book
   const busy = inspecting || action.working;
 
   async function inspect(sourceBookId?: string) {
-    if (!file || inspectPending.current || (source === "homibook" && !zoneValue)) return;
+    if (!file || inspectPending.current) return;
     if (file.size > maxLedgerArchiveBytes) {
       action.setError("账本包最大为 5 MiB。");
       return;
@@ -156,7 +164,7 @@ function RestoreDialog({ close, restored }: { close(): void; restored(book: Book
         {
           base64,
           ...(sourceBookId && { sourceBookId }),
-          ...(source === "homibook" && { sourceTimeZone: zoneValue }),
+          ...(zoneValue && { sourceTimeZone: zoneValue }),
         },
         false,
       );
@@ -219,7 +227,7 @@ function RestoreDialog({ close, restored }: { close(): void; restored(book: Book
               核对原恢复
             </Button>
           )}
-          <Button type="submit" form={formId} variant="primary" loading={busy} disabled={confirmStage ? !canConfirm : !file || (source === "homibook" && !zoneValue)}>
+          <Button type="submit" form={formId} variant="primary" loading={busy} disabled={confirmStage ? !canConfirm : !file}>
             {confirmStage ? "确认恢复" : "检查备份"}
           </Button>
         </>
@@ -231,38 +239,24 @@ function RestoreDialog({ close, restored }: { close(): void; restored(book: Book
             <LedgerField label="本地账本包">
               <input type="file" accept=".zip,application/zip" required disabled={busy} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
             </LedgerField>
-            <LedgerField label="导入类型">
-              <Select
-                value={source}
-                disabled={busy}
-                onChange={(event) => {
-                  setSource(event.currentTarget.value === "homibook" ? "homibook" : "huhu");
-                  setZone(undefined);
-                }}
-              >
-                <option value="huhu">Huhu 账本包</option>
-                <option value="homibook">HomiBook</option>
-              </Select>
-            </LedgerField>
-            {source === "homibook" && (
-              <>
-                <LedgerField label="导入数据来源时区">
-                  <Select value={zoneValue} onChange={(event) => setZone(event.currentTarget.value)} disabled={busy || !settings.zone}>
-                    {!settings.zone && <option value="" />}
-                    {workbenchTimeZoneOptions(settings.zone).map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </Select>
-                </LedgerField>
-                <Button type="button" variant="ghost" disabled={zone === undefined} onClick={() => setZone(undefined)}>
-                  跟随全局
-                </Button>
-                <p className="muted">仅用于解释外部无时区原始记录</p>
-                <WorkbenchTimeZoneStatus status={settings} />
-              </>
-            )}
+            <details className="hu-form-advanced">
+              <summary>来源时区</summary>
+              <LedgerField label="导入数据来源时区">
+                <Select value={zoneValue} onChange={(event) => setZone(event.currentTarget.value)} disabled={busy || !settings.zone}>
+                  {!settings.zone && <option value="" />}
+                  {workbenchTimeZoneOptions(settings.zone).map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </Select>
+              </LedgerField>
+              <Button type="button" variant="ghost" disabled={zone === undefined} onClick={() => setZone(undefined)}>
+                跟随全局
+              </Button>
+              <p className="muted">仅用于解释外部无时区原始记录</p>
+              <WorkbenchTimeZoneStatus status={settings} />
+            </details>
           </>
         ) : (
           <>
@@ -271,7 +265,7 @@ function RestoreDialog({ close, restored }: { close(): void; restored(book: Book
             </h3>
             <div className="hu-toolbar">
               <p>
-                {file?.name} · {preview.source === "huhu" ? "Huhu 账本包" : "HomiBook v1"}
+                {file?.name} · {preview.source === "huhu" ? "Huhu 账本包" : "HomiBook 账本包"}
               </p>
               <Button
                 disabled={busy}

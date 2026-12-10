@@ -185,7 +185,6 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
                 ),
               },
             })}
-            toolbar={<Button disabled>批量编辑</Button>}
             columns={[
               { id: "name", header: "预算名称", cell: ({ definition }) => definition.name },
               { id: "kind", header: "类型", cell: ({ definition }) => budgetKind(definition.type, definition.type === "fixed" ? definition.direction : undefined) },
@@ -592,17 +591,18 @@ function BudgetCopy({ bookId, revision, period, locked, close }: { bookId: strin
       ) : (
         <form id={formId} className="hu-stack" onSubmit={submit}>
           <LedgerField label="源月份">
-            <input name="source" required pattern={monthPattern} defaultValue={period} />
+            <input name="source" type="month" required pattern={monthPattern} defaultValue={period} />
           </LedgerField>
           {Array.from({ length: targets }, (_, index) => (
             <LedgerField key={index} label={index ? `目标月份 ${index + 1}` : "目标月份"}>
-              <input name="target" required pattern={monthPattern} defaultValue={nextMonth(period, index + 1)} />
+              <input name="target" type="month" required pattern={monthPattern} defaultValue={nextMonth(period, index + 1)} />
             </LedgerField>
           ))}
           <div>
             <Button disabled={targets >= 120} onClick={() => setTargets(targets + 1)}>
               添加目标月
             </Button>
+            {targets > 1 && <Button onClick={() => setTargets(targets - 1)}>移除最后一个目标月</Button>}
           </div>
           <p className="muted">跳过目标月份同名的固定预算，保留已有规则。</p>
         </form>
