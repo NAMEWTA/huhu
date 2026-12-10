@@ -1,18 +1,3 @@
-@media (max-width: 1100px) {
-  .hu-knowledge-document-toolbar > .hu-segmented-alt {
-    margin-right: auto;
-  }
-}
-@media (max-width: 700px) {
-  .hu-knowledge-document-toolbar > .hu-segmented-alt {
-    flex: 1;
-  }
-}
-@media (max-width: 700px) {
-  .hu-knowledge-document-toolbar .hu-segmented-alt button {
-    flex: 1;
-  }
-}
 * {
   box-sizing: border-box;
   scrollbar-width: thin;
@@ -500,158 +485,6 @@ pre {
     font-size: 12px;
   }
 }
-.hu-knowledge-root .hu-resource-head .hu-search-box {
-  font-size: 12px;
-}
-.hu-knowledge-root .hu-empty-state {
-  padding: 42px 18px;
-}
-.hu-knowledge-root .hu-empty-state h3 {
-  font-size: 14px;
-}
-.hu-knowledge-root .hu-empty-state p {
-  font-size: 12px;
-  max-width: 300px;
-}
-.hu-knowledge-root .hu-empty-state .row {
-  justify-content: center;
-  flex-wrap: wrap;
-}
-.hu-knowledge-root .hu-view-content > .hu-page-head {
-  padding: 29px 30px 23px;
-}
-.hu-knowledge-root .hu-page-head .hu-eyebrow {
-  font-size: 12px;
-  letter-spacing: 1.75px;
-}
-.hu-knowledge-root .hu-page-head h1 {
-  font-size: 22px;
-  letter-spacing: -0.45px;
-}
-.hu-knowledge-root .hu-page-head p {
-  font-size: 12px;
-  margin-top: 7px;
-}
-.hu-knowledge-document-toolbar > .hu-segmented-alt {
-  flex-shrink: 0;
-}
-.hu-knowledge-inspector-nav .hu-segmented-alt {
-  width: 100%;
-}
-.hu-knowledge-inspector-nav .hu-segmented-alt button {
-  flex: 1;
-}
-.hu-knowledge-detail-section > .hu-btn {
-  display: flex;
-  margin: 9px 0;
-}
-@media (max-width: 1280px) {
-  .hu-knowledge-root .hu-view-content > .hu-page-head {
-    padding: 24px 23px 21px;
-  }
-}
-@media (max-width: 1280px) {
-  .hu-knowledge-root .hu-page-head h1 {
-    font-size: 20px;
-  }
-}
-@media (max-width: 1280px) {
-  .hu-knowledge-root .hu-page-head p {
-    font-size: 12px;
-  }
-}
-@media (max-width: 900px) {
-  .hu-knowledge-root .hu-view-content > .hu-page-head {
-    padding: 23px;
-  }
-}
-@media (max-width: 900px) {
-  .hu-knowledge-root .hu-page-head p {
-    font-size: 12px;
-  }
-}
-@media (max-width: 900px) {
-  .hu-knowledge-root .hu-page-head h1 {
-    font-size: 21px;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-root .hu-view-content > .hu-page-head {
-    padding: 20px 17px;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-root .hu-page-head h1 {
-    font-size: 19px;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-root .hu-page-head .hu-eyebrow {
-    font-size: 12px;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-root .hu-page-head p {
-    font-size: 12px;
-    line-height: 1.8;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-root .hu-page-head .hu-page-actions {
-    margin-left: 0;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-document-toolbar > .hu-segmented-alt {
-    margin-right: auto;
-  }
-}
-.hu-knowledge-explorer-head .hu-search-box {
-  min-height: 32px;
-  font-size: 12px;
-  background: var(--bg);
-  padding: 0 9px;
-}
-.hu-knowledge-tree-line .hu-knowledge-tree-more {
-  width: 24px;
-  height: 26px;
-  min-height: 26px;
-  flex-shrink: 0;
-  margin-right: 2px;
-  color: var(--faint);
-  opacity: 0;
-}
-.hu-knowledge-root .hu-page-head h1 {
-  font-size: 21px;
-  letter-spacing: -0.25px;
-}
-.hu-knowledge-root .hu-page-head p {
-  font-size: 13px;
-}
-.hu-knowledge-root .hu-page-head {
-  padding-top: 24px;
-  padding-bottom: 22px;
-}
-@media (max-width: 1050px) {
-  .hu-knowledge-tree-line .hu-knowledge-tree-more {
-    width: 20px;
-  }
-}
-@media (max-width: 900px) {
-  .hu-knowledge-tree-line .hu-knowledge-tree-more {
-    opacity: 1;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-root .hu-page-head h1 {
-    font-size: 20px;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-root .hu-page-head p {
-    font-size: 12px;
-  }
-}
 .hu-plugin-detail-top .hu-switch {
   margin-top: 8px;
 }
@@ -1014,22 +847,6 @@ select[aria-invalid="true"]:focus-visible {
   line-height: 18px;
   padding: 6px 12px;
 }
-.hu-knowledge-explorer-head .hu-search-box {
-  min-height: 32px;
-  background: var(--panel);
-}
-.hu-knowledge-tree-line .hu-knowledge-tree-more {
-  width: 26px;
-  height: 28px;
-  min-height: 28px;
-}
-.hu-knowledge-root .hu-view-content > .hu-page-head {
-  padding: 24px var(--page-gutter) 20px;
-}
-.hu-knowledge-root .hu-view-content > .hu-page-head h1 {
-  font-size: 22px;
-  font-weight: 600;
-}
 @media (max-width: 1440px) {
   .hu-home-content .hu-page-head {
     padding-left: 28px;
@@ -1106,11 +923,6 @@ select[aria-invalid="true"]:focus-visible {
   .hu-setting-row {
     flex-wrap: wrap;
     gap: 12px;
-  }
-}
-@media (hover: none) {
-  .hu-knowledge-tree-line .hu-knowledge-tree-more {
-    opacity: 1;
   }
 }
 @media (forced-colors: active) {
