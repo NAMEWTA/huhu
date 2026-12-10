@@ -2,7 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { defaultDashboardBoard, homeWidgetType, kernelHomeWidgets, type HomeWidgetDefinition } from "@huhu/contracts";
-import { MotionProvider } from "@huhu/ui";
+import { MotionProvider, controlMotion } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DashboardCatalog } from "../src/home/DashboardCatalog.js";
@@ -64,7 +64,7 @@ async function open(overrides: Partial<Parameters<typeof DashboardCatalog>[0]> =
   return props;
 }
 
-const card = (name: string) => [...container.querySelectorAll<HTMLElement>("article")].find((element) => element.getAttribute("aria-labelledby") && element.querySelector("h3")?.textContent === name)!;
+const card = (name: string) => [...container.querySelectorAll<HTMLElement>("article")].find((element) => element.getAttribute("aria-labelledby") && element.querySelector('[role="heading"][aria-level="3"]')?.textContent === name)!;
 const trigger = (name: string) => card(name).querySelector<HTMLButtonElement>(".hu-dashboard-flip-trigger")!;
 const faces = (name: string) => [...card(name).querySelectorAll<HTMLElement>(".hu-dashboard-flip-face")] as [HTMLElement, HTMLElement];
 
@@ -73,6 +73,11 @@ test("默认显示正面；点击触发器翻到背面查看来源和推荐尺�
   const [front, back] = faces("专注");
   expect(card("专注").dataset["flipped"]).toBeUndefined();
   expect(trigger("专注").getAttribute("aria-pressed")).toBe("false");
+  const hitArea = card("专注").querySelector("label")!;
+  expect(hitArea.control).toBe(trigger("专注"));
+  expect(hitArea.querySelector("button")).toBeNull();
+  expect(hitArea.firstElementChild?.classList.contains(controlMotion.transform)).toBe(true);
+
   expect(front.hasAttribute("inert")).toBe(false);
   expect(back.hasAttribute("inert")).toBe(true);
   expect(back.getAttribute("aria-hidden")).toBe("true");
@@ -103,12 +108,12 @@ test("点击卡片本体（正面或背面）也会翻面，添加与恢复按�
   const hidden = { ...defaultDashboardBoard().instances[3]!, hidden: true };
   const props = await open({ instances: [hidden] });
   const [front, back] = faces("专注");
-  await act(async () => front.querySelector<HTMLElement>("p")!.click());
+  await act(async () => front.querySelector<HTMLElement>(":scope > span:nth-child(2)")!.click());
   expect(card("专注").dataset["flipped"]).toBe("true");
   expect(trigger("专注").getAttribute("aria-pressed")).toBe("true");
   expect(front.hasAttribute("inert")).toBe(true);
   expect(back.hasAttribute("inert")).toBe(false);
-  await act(async () => back.querySelector<HTMLElement>("p")!.click());
+  await act(async () => back.querySelector<HTMLElement>(":scope > span:nth-child(2)")!.click());
   expect(card("专注").dataset["flipped"]).toBeUndefined();
   expect(back.hasAttribute("inert")).toBe(true);
 
@@ -127,7 +132,7 @@ test("点击卡片本体（正面或背面）也会翻面，添加与恢复按�
 
 test("选中文字时点击卡片本体不会翻面", async () => {
   await open();
-  const paragraph = faces("专注")[0].querySelector<HTMLElement>("p")!;
+  const paragraph = faces("专注")[0].querySelector<HTMLElement>(":scope > span:nth-child(2)")!;
   const getSelection = vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "选中的文字" } as Selection);
   await act(async () => paragraph.click());
   expect(card("专注").dataset["flipped"]).toBeUndefined();

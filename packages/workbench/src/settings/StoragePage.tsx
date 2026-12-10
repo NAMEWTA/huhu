@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { CopyFeedbackButton, SettingsGroup, SettingsRow, Badge, Button, ChoiceSwitch, CrossfadeSwitch, Dialog, EmptyState, Field, IconButton, SearchBox, Segmented, Select } from "@huhu/ui";
 import { Braces, CheckCircle2, Database, Download, FileText, Folder, FolderOpen, PackageOpen, RefreshCw, Search, ShieldCheck, Upload, ChevronRight } from "lucide-react";
 import type { Settings } from "@huhu/contracts";
@@ -495,14 +496,14 @@ function FileBrowser({ files, loading, error }: { files: ManagedFile[]; loading:
             />
           ) : null}
           {visible.slice(0, 500).map((f) => (
-            <button key={f.path} type="button" className={selected === f.path ? "selected" : ""} aria-pressed={selected === f.path} data-testid="storage-file" onClick={() => setSelected(f.path)}>
+            <ContentButton key={f.path} variant="navigation" aria-current={selected === f.path || undefined} data-testid="storage-file" onClick={() => setSelected(f.path)}>
               {f.path.endsWith(".json") ? <Braces size={15} aria-hidden /> : <FileText size={15} aria-hidden />}
               <span>
                 <strong>{f.path.split("/").at(-1)}</strong>
                 <small>{f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "Vault 根目录"}</small>
               </span>
               <ChevronRight size={13} aria-hidden />
-            </button>
+            </ContentButton>
           ))}
           {visible.length > 500 ? <p className="hu-hint-text">只显示前 500 项，请缩小筛选范围。</p> : null}
         </div>

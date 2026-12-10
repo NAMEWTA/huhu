@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { hasPluginContributions, homeWidgetType, type PluginStatus, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition, type Settings } from "@huhu/contracts";
 import { Button, IconButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
 import { Activity, CheckCircle2, ChevronRight, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw, SquareTerminal, X } from "lucide-react";
@@ -149,9 +150,11 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
                   {hasWorkspace ? "，或打开一个工作空间。" : "。"}
                 </p>
                 {hasWorkspace ? (
-                  <Button icon={SquareTerminal} controlSize="compact" onClick={() => navigate("homecli")}>
-                    打开 HomeCLI
-                  </Button>
+                  <div className="home-welcome-action">
+                    <Button icon={SquareTerminal} controlSize="compact" onClick={() => navigate("homecli")}>
+                      打开 HomeCLI
+                    </Button>
+                  </div>
                 ) : null}
               </div>
               <IconButton
@@ -203,17 +206,17 @@ function MetricsCard({ title, onNavigate }: { title: Instance["title"]; onNaviga
   if (!data || summary.isError) return <WidgetReadStatus title={title || kernelHomeWidgets.metrics.title} failed={summary.isError} retry={() => void summary.refetch()} />;
   if (!Object.values(data.enabled).some(Boolean)) return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
   const metric = (testId: string, icon: ReactNode, [label, unit]: readonly [string, string], value: number, target: string) => (
-    <button type="button" data-testid={testId} onClick={() => onNavigate(target)}>
+    <ContentButton variant="property" data-testid={testId} onClick={() => onNavigate(target)}>
       {icon}
-      <div className="hu-dashboard-metric-value">
+      <span className="hu-dashboard-metric-value">
         <span>{label}</span>
         <strong>
           {value}
           <small>{unit}</small>
         </strong>
-      </div>
+      </span>
       <ChevronRight size={14} aria-hidden />
-    </button>
+    </ContentButton>
   );
   return (
     <div className="hu-dashboard-metrics">

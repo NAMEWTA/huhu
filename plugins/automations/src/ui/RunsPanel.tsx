@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import type { RecentTaskRun, TaskDto } from "@huhu/contracts";
 import { Badge, Banner, Button, DataTable, Dialog, EmptyState, SearchBox, useRetainedValue, type BadgeTone } from "@huhu/ui";
 import { CapabilityError, requestOpenTask, useCapability, useEngine, useTaskAutomationViews, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
@@ -146,9 +147,9 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan }: { active?
             header: "名称",
             width: 198,
             cell: (row) => (
-              <button className="automations-table-title" type="button" aria-haspopup="dialog" onClick={() => setSelection(row)}>
+              <ContentButton variant="link" aria-haspopup="dialog" onClick={() => setSelection(row)}>
                 {row.title}
-              </button>
+              </ContentButton>
             ),
           },
           { id: "time", header: "时间", width: 184, className: "automations-table-time", cell: (row) => <time dateTime={row.at ?? undefined}>{fmt(row.at, timeZone.zone)}</time> },

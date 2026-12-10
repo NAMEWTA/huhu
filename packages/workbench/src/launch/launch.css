@@ -1,0 +1,30 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .launch-recent-title {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .launch-recent-title strong {
+    display: block;
+    font-size: var(--fs-list);
+  }
+
+  .launch-recent-title small {
+    display: block;
+    max-inline-size: 230px;
+    margin-block-start: var(--space-1);
+    overflow: hidden;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--fs-meta);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .launch-recent-chevron {
+    flex: none;
+    color: var(--faint);
+  }
+}

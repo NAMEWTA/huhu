@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { PlanOccurrenceLinkSchema } from "@huhu/contracts";
 import { BrowserNavigation, useWebSelection } from "@huhu/workbench/web-location";
 import { Button, CrossfadeSwitch, Dialog, Segmented, SlideDrawer, useRetainedValue } from "@huhu/ui";
@@ -84,10 +85,9 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
       {(Object.keys(views) as View[]).map((id) => {
         const Icon = viewIcons[id];
         return (
-          <button
+          <ContentButton
             key={id}
-            type="button"
-            className={view === id ? "active" : ""}
+            variant="navigation"
             aria-current={view === id ? "page" : undefined}
             onClick={async () => {
               if (id !== view && !(await beforeLeave())) return;
@@ -97,7 +97,7 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
           >
             <Icon size={16} aria-hidden />
             {views[id]}
-          </button>
+          </ContentButton>
         );
       })}
     </nav>

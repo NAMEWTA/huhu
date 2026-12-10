@@ -1,5 +1,5 @@
 import { Button, IconButton, showWorkbenchFeedback } from "@huhu/ui";
-import { Check, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
@@ -95,10 +95,10 @@ export function HabitsCard() {
       {list.length === 0 ? <div className="hu-mini-empty">{tHome.habits.empty}</div> : null}
       {list.map((h) => (
         <div key={h.id} className="row" data-testid="habit-row">
-          <button type="button" role="checkbox" aria-checked={h.done} aria-label={h.title} className={`shell-habit-row ${h.done ? "done" : ""}`} onClick={() => void act({ action: "toggle", id: h.id })}>
-            <span>{h.done ? <Check size={12} aria-hidden /> : null}</span>
+          <label className="shell-habit-row">
+            <input type="checkbox" checked={h.done} onChange={() => void act({ action: "toggle", id: h.id })} />
             {h.title}
-          </button>
+          </label>
           <IconButton icon={X} label={tHome.habits.remove(h.title)} onClick={() => remove(h)} />
         </div>
       ))}

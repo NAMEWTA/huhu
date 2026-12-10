@@ -15,7 +15,40 @@
     margin-block-start: 5px;
   }
 
-  .shell-appearance-density-status.hu-field-error {
+  .shell-appearance-density-status[data-error] {
     color: var(--danger-text);
+  }
+
+  .shell-theme-option-frame {
+    display: grid;
+    min-inline-size: 0;
+    border-radius: var(--radius-card);
+  }
+
+  .shell-theme-option-frame:has(> button[aria-pressed="true"]) {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
+
+  .shell-theme-option-content {
+    display: grid;
+    align-content: start;
+    min-inline-size: 0;
+    padding: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .shell-theme-option-name {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-1) var(--space-1);
+  }
+
+  .shell-theme-option-description {
+    display: block;
+    padding-inline: var(--space-1);
+    color: var(--muted);
+    font-size: var(--fs-meta);
   }
 }

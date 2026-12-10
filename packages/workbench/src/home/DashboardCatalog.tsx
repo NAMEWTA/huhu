@@ -1,7 +1,7 @@
 import { homeWidgetType, type DashboardBoard, type HomeWidgetDefinition } from "@huhu/contracts";
-import { Button, Dialog, Select, useMotionPolicy } from "@huhu/ui";
+import { Button, Dialog, Select, controlMotion, useMotionPolicy } from "@huhu/ui";
 import { RotateCw } from "lucide-react";
-import { useId, useLayoutEffect, useState } from "react";
+import { useId, useLayoutEffect, useState, type MouseEvent } from "react";
 
 type Instance = DashboardBoard["instances"][number];
 
@@ -32,46 +32,48 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
   const [flipped, setFlipped] = useState(false);
   const { reduced } = useMotionPolicy();
   const titleId = useId();
+  const triggerId = useId();
   const type = homeWidgetType(definition.owner, definition.id);
   const existing = instances.filter((instance) => instance.widgetType === type);
   const hidden = existing.filter((instance) => instance.hidden);
   const canAdd = definition.maxInstances === null || existing.length < definition.maxInstances;
   // Selecting text on a face to copy it must not turn the card over.
-  const flipFromBody = () => {
-    if (window.getSelection()?.toString()) return;
-    setFlipped((current) => !current);
+  const preserveSelection = (event: MouseEvent<HTMLLabelElement>) => {
+    if (event.currentTarget.ownerDocument.defaultView?.getSelection()?.toString()) event.preventDefault();
   };
   const action = !available ? "当前不可用" : !canAdd ? "已添加" : existing.length ? "再添加一个" : "添加";
   return (
     <article className="hu-dashboard-catalog-card" aria-labelledby={titleId} data-flipped={flipped || undefined} data-reduced={reduced || undefined}>
-      <div className="hu-dashboard-flip" onClick={flipFromBody}>
-        <div className="hu-dashboard-flip-inner">
-          {/* Only the visible face is exposed. The hidden one is inert and removed from the accessibility tree. */}
-          <div className="hu-card hu-dashboard-flip-face" aria-hidden={flipped || undefined} inert={flipped}>
-            <header>
-              <h3 id={titleId}>{definition.title}</h3>
+      <label className="hu-dashboard-flip" htmlFor={triggerId} onClick={preserveSelection}>
+        <span className={`hu-dashboard-flip-inner ${controlMotion.transform}`}>
+          {/* The label forwards pointer activation to the same button used by the keyboard. */}
+          <span className="hu-card hu-dashboard-flip-face" aria-hidden={flipped || undefined} inert={flipped}>
+            <span className="hu-dashboard-flip-heading">
+              <span id={titleId} role="heading" aria-level={3}>
+                {definition.title}
+              </span>
               <small>{sourceName(definition.owner)}</small>
-            </header>
-            <p>{definition.description}</p>
-            {!available ? <p>{unavailableReason(type)}</p> : null}
+            </span>
+            <span>{definition.description}</span>
+            {!available ? <span>{unavailableReason(type)}</span> : null}
             {existing.length > 0 && (canAdd || hidden.length > 0) ? (
-              <p>
+              <span>
                 已有 {existing.length} 个{hidden.length ? `，其中 ${hidden.length} 个隐藏` : ""}
-              </p>
+              </span>
             ) : null}
-          </div>
-          <div className="hu-card hu-dashboard-flip-face hu-dashboard-flip-back" aria-hidden={!flipped || undefined} inert={!flipped}>
+          </span>
+          <span className="hu-card hu-dashboard-flip-face hu-dashboard-flip-back" aria-hidden={!flipped || undefined} inert={!flipped}>
             <strong>{definition.title} · 参数</strong>
-            <p>
+            <span>
               推荐尺寸 {definition.defaultSize.w} × {definition.defaultSize.h}
-            </p>
+            </span>
             <small>来源 {sourceName(definition.owner)}</small>
-            {!available && <p>当前不可用：{unavailableReason(type)}</p>}
-          </div>
-        </div>
-      </div>
+            {!available && <span>当前不可用：{unavailableReason(type)}</span>}
+          </span>
+        </span>
+      </label>
       <footer className="hu-dashboard-catalog-actions">
-        <Button icon={RotateCw} className="hu-dashboard-flip-trigger" aria-pressed={flipped} aria-label={`查看 ${definition.title} 的参数`} onClick={() => setFlipped((current) => !current)}>
+        <Button id={triggerId} icon={RotateCw} className="hu-dashboard-flip-trigger" aria-pressed={flipped} aria-label={`查看 ${definition.title} 的参数`} onClick={() => setFlipped((current) => !current)}>
           参数
         </Button>
         {available &&

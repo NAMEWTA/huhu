@@ -1,5 +1,5 @@
 import { APPEARANCE_DENSITIES, SettingsSchema } from "@huhu/contracts";
-import { Button } from "@huhu/ui/controls";
+import { Button, ContentButton } from "@huhu/ui/controls";
 import { Segmented, SettingsGroup, SettingsRow, THEMES, resolveMode, themeList, useWorkbenchFeedback, type ThemeId } from "@huhu/ui";
 import { Check, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -13,22 +13,22 @@ const prefersDark = (): boolean => typeof window.matchMedia === "function" && wi
 /** 主题预览卡：用局部 data-theme / data-mode 套用对应主题，渲染一个迷你工作台；不使用任何硬编码的预览色。 */
 function ThemeMini({ theme, mode }: { theme: ThemeId; mode: "light" | "dark" }) {
   return (
-    <div className="shell-theme-mini" data-theme={theme} data-mode={mode} aria-hidden>
-      <div className="shell-theme-mini-side">
+    <span className="shell-theme-mini" data-theme={theme} data-mode={mode} aria-hidden>
+      <span className="shell-theme-mini-side">
         <i />
         <i />
         <i />
-      </div>
-      <div className="shell-theme-mini-main">
+      </span>
+      <span className="shell-theme-mini-main">
         <strong>{THEMES[theme].name}</strong>
         <span />
         <span />
-        <div className="shell-theme-mini-row">
+        <small className="shell-theme-mini-row">
           <b>主按钮</b>
           <em>标签</em>
-        </div>
-      </div>
-    </div>
+        </small>
+      </span>
+    </span>
   );
 }
 
@@ -66,22 +66,18 @@ export function AppearancePage() {
         <SettingsRow title="使用主题" description="调整面板、边界和焦点反馈。" fullWidth>
           <div className="shell-theme-options" role="group" aria-label={t.settings.theme}>
             {themeList().map((th) => (
-              <button
-                key={th.id}
-                type="button"
-                className={`shell-theme-option ${a.theme === th.id ? "selected" : ""}`}
-                aria-pressed={a.theme === th.id}
-                aria-label={`${t.settings.theme} ${th.name}`}
-                data-testid={`theme-${th.id}`}
-                onClick={() => void updateAppearance({ theme: th.id })}
-              >
-                <ThemeMini theme={th.id} mode={mode} />
-                <strong>
-                  {th.name}
-                  {a.theme === th.id ? <Check size={14} aria-hidden /> : null}
-                </strong>
-                <small>{th.description}</small>
-              </button>
+              <div key={th.id} className="shell-theme-option-frame">
+                <ContentButton variant="card" aria-pressed={a.theme === th.id} aria-label={`${t.settings.theme} ${th.name}`} data-testid={`theme-${th.id}`} onClick={() => void updateAppearance({ theme: th.id })}>
+                  <span className="shell-theme-option-content">
+                    <ThemeMini theme={th.id} mode={mode} />
+                    <strong className="shell-theme-option-name">
+                      {th.name}
+                      {a.theme === th.id ? <Check size={14} aria-hidden /> : null}
+                    </strong>
+                    <small className="shell-theme-option-description">{th.description}</small>
+                  </span>
+                </ContentButton>
+              </div>
             ))}
           </div>
         </SettingsRow>
@@ -95,7 +91,7 @@ export function AppearancePage() {
               options={APPEARANCE_DENSITIES.map((value) => ({ value, label: t.settings.densityOptions[value] }))}
               onChange={(density) => void updateAppearance({ density })}
             />
-            <p className={densitySave?.phase === "error" ? "shell-appearance-density-status hu-field-error" : "shell-appearance-density-status"} role="status">
+            <p className="shell-appearance-density-status" data-error={densitySave?.phase === "error" || undefined} role="status">
               {densitySave?.phase === "error" ? t.settings.densitySaveFailed(densitySave.message) : densitySave?.phase === "saved" ? t.settings.densitySaved : null}
             </p>
           </div>

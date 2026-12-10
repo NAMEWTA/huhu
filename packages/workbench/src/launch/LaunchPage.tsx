@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { Button, IconButton } from "@huhu/ui";
 import { AlertCircle, BookOpen, ChevronRight, Compass, FileText, Folder, FolderOpen, HardDrive, Plus, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -5,6 +6,7 @@ import { BrandLogo } from "../shell/BrandMark.js";
 import { WindowTitleBar } from "../shell/WindowTitleBar.js";
 import { host, type VaultHostState, type VaultOpenResult } from "../settings/host.js";
 import { WorkbenchTourDialog } from "./WorkbenchTourDialog.js";
+import "./launch.css";
 
 /**
  * 启动页（未打开 Vault）：原型 vault.jsx 的结构——品牌区 + 打开卡片。
@@ -109,16 +111,16 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
           <div className="shell-vault-recents">
             {state.recent.map((r) => (
               <div className="hu-vault-recent" key={r.path}>
-                <button type="button" className="shell-vault-recent-open" data-testid="vault-recent" disabled={busy} onClick={() => void openRecent(r.path)}>
+                <ContentButton variant="property" data-testid="vault-recent" disabled={busy} onClick={() => void openRecent(r.path)}>
                   <span className="shell-vault-file-icon">
                     <Folder size={19} aria-hidden />
                   </span>
-                  <span className="hu-flex-fill">
+                  <span className="launch-recent-title">
                     <strong>{r.name}</strong>
                     <small>{r.path}</small>
                   </span>
-                  <ChevronRight size={15} aria-hidden />
-                </button>
+                  <ChevronRight className="launch-recent-chevron" size={15} aria-hidden />
+                </ContentButton>
               </div>
             ))}
           </div>
@@ -152,13 +154,13 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
               <div>
                 {error.message}
                 <div className="row">
-                  <button type="button" className="shell-vault-error-action" onClick={() => void openFolder()}>
+                  <ContentButton variant="link" onClick={() => void openFolder()}>
                     重新选择目录
-                  </button>
+                  </ContentButton>
                   {error.code === "READ_ONLY_VAULT" && error.target ? (
-                    <button type="button" className="shell-vault-error-action" data-testid="vault-readonly" onClick={() => void openReadOnly(error.target)}>
+                    <ContentButton variant="link" data-testid="vault-readonly" onClick={() => void openReadOnly(error.target)}>
                       以只读方式打开
-                    </button>
+                    </ContentButton>
                   ) : null}
                   <IconButton icon={X} label="关闭提示" onClick={() => setError(null)} />
                 </div>
