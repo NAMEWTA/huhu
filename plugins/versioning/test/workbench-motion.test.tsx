@@ -35,7 +35,10 @@ vi.mock("@huhu/workbench", () => ({
   requestOpenPath,
   useEngine: () => connection.engine,
   useQueryClient: () => ({ invalidateQueries, getQueryData: ([name]: [string]) => data.get(name) }),
-  useCapability: (name: string, input?: { path?: string }) => ({ data: data.get(`${name}:${input?.path}`) ?? data.get(name), refetch: async () => undefined }),
+  useCapability: (name: string, input?: { path?: string }) => {
+    const value = data.get(`${name}:${input?.path}`) ?? data.get(name);
+    return { data: value, isSuccess: value !== undefined, refetch: async () => undefined };
+  },
 }));
 
 let container: HTMLDivElement;
@@ -110,6 +113,20 @@ test("文件历史把含井号的确切路径交给 Notes 并在返回时保留�
   await render(null);
   await render(view);
   expect(row().getAttribute("aria-current")).toBe("true");
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("桌面取消恢复后把焦点还给所选历史修订", async () => {
+  const path = "记录.md";
+  data.set("notes.list", [{ path, title: "记录" }]);
+  data.set("history.timeline", [{ id: "old", path, title: "旧版", at: "2026-12-09T12:00:00Z", source: "checkpoint" }]);
+  data.set("history.read", { text: "旧版正文" });
+  data.set("notes.read", { text: "当前正文" });
+  await mount();
+  await click("history-entry");
+  await clickButton(button("恢复到此版本"));
+  await clickButton(button("取消", dialog()));
+  expect(document.activeElement).toBe(container.querySelector('[data-testid="history-entry"]'));
   expect(call).not.toHaveBeenCalled();
 });
 
