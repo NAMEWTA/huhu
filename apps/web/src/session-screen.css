@@ -16,7 +16,11 @@
     border-radius: var(--radius-card);
     background: var(--panel);
   }
-  [data-mode="dark"] .web-access-card img { filter: invert(1); }
+  .web-access-mark {
+    display: block;
+    inline-size: 48px;
+    block-size: 48px;
+  }
   .web-access-card h1 {
     margin-block: 0.75rem 0.25rem;
   }

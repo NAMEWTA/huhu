@@ -714,14 +714,12 @@
     height: 23px;
     flex: none;
   }
-  .shell-brand-mark img,
-  .shell-about-mark img {
+  .shell-mono-mark {
     display: block;
     width: 100%;
     height: 100%;
   }
-  :root[data-mode="dark"] .shell-brand-mark img,
-  :root[data-mode="dark"] .shell-about-mark img {
+  :root[data-mode="dark"] .shell-mono-mark {
     filter: invert(1);
   }
   .shell-brand-suffix {

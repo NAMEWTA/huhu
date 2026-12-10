@@ -1,8 +1,7 @@
 import { Button, Dialog, Field, SecretVisibilityButton, useRetainedValue } from "@huhu/ui";
-import { clearBrowserDrafts, hasPreviousBrowserDrafts } from "@huhu/workbench";
+import { BrandMark, clearBrowserDrafts, hasPreviousBrowserDrafts } from "@huhu/workbench";
 import { useEffect, useLayoutEffect, useState } from "react";
 
-const mark = new URL("../../../assets/brand/huhu-mark-mono.svg", import.meta.url).href;
 
 export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy: boolean; message: string; retryAt: number; keyRejected: number; login(key: string): void }) {
   const [key, setKey] = useState("");
@@ -26,7 +25,7 @@ export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy:
   return (
     <main className="web-access">
       <section className="web-access-card" aria-labelledby="login-title">
-        <img src={mark} alt="" width="48" height="48" />
+        <BrandMark className="web-access-mark" />
         <h1 id="login-title">访问 HUHU 工作台</h1>
         <p id="login-help">使用管理员提供的网页访问密钥登录。</p>
         {message && <p role="alert">{message}</p>}

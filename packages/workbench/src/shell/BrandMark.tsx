@@ -7,7 +7,7 @@ const logoLight = new URL("../../../../assets/brand/huhu-logo-light.svg", import
 export function BrandMark({ className }: { className: string }) {
   return (
     <span className={className} aria-hidden>
-      <img src={markMono} alt="" draggable={false} />
+      <img className="shell-mono-mark" src={markMono} alt="" draggable={false} />
     </span>
   );
 }
