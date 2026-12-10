@@ -1,4 +1,4 @@
-import { APPEARANCE_CHANGED, appearanceController, Button, Dialog, TerminalView, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
+import { APPEARANCE_CHANGED, appearanceController, Button, Dialog, MobileTerminalControls, TerminalView, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
 import { host } from "@huhu/workbench";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { terminalLineHeights, useDevicePreferences } from "./device-preferences.js";
@@ -72,6 +72,7 @@ export function SshTerminal(props: TerminalViewProps) {
   }
   return (
     <>
+      {input && props.visible !== false && !props.paused && <MobileTerminalControls key={props.sessionId} input={input} target={props.ariaLabel} />}
       {terminalCompletion && (
         <Button type="button" disabled={!input} aria-keyshortcuts="Control+Space" onClick={openCompletion}>
           命令补全
