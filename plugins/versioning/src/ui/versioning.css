@@ -59,7 +59,7 @@
   .version-git-body > .hu-master-detail {
     height: auto;
   }
-  .hu-version-v9-sidebar-title {
+  .version-sidebar-title {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -67,7 +67,7 @@
     font-size: 12px;
     font-weight: 600;
   }
-  .hu-version-v9-sidebar-actions {
+  .version-sidebar-actions {
     padding: 0 12px 12px;
   }
   .version-entry-list {
@@ -92,7 +92,7 @@
     background: var(--panel);
     border-color: var(--line);
   }
-  .hu-version-v9-main {
+  .version-main {
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -101,7 +101,7 @@
     overflow: hidden;
     container: version-diff / inline-size;
   }
-  .hu-version-v9-diff-heading {
+  .version-diff-heading {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -110,21 +110,21 @@
     min-height: 59px;
     flex-shrink: 0;
   }
-  .hu-version-v9-diff-heading > div {
+  .version-diff-heading > div {
     display: flex;
     align-items: center;
     gap: 8px;
     min-width: 0;
     flex: 1;
   }
-  .hu-version-v9-diff-heading strong {
+  .version-diff-heading strong {
     font-size: 12px;
     font-weight: 550;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .hu-version-v9-diff {
+  .version-diff {
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -137,30 +137,30 @@
     font-size: 12px;
     flex-shrink: 0;
   }
-  .hu-version-v9-manual > form,
-  .hu-version-v9-sidebar-actions {
-    display: flex;
-    gap: 7px;
-    align-items: center;
-    flex-wrap: wrap;
+  .version-sidebar-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
   }
   .hu-version-v9-manual > form {
     padding: 0;
   }
-  .hu-version-v9-sidebar-actions input {
-    flex: 1 1 9rem;
-    min-inline-size: 0;
+  .version-panel-fill {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    flex: 1;
+    min-block-size: 0;
   }
   @container version-diff (width < 44rem) {
-    .hu-version-v9-diff-heading {
+    .version-diff-heading {
       padding: 10px 12px;
       flex-wrap: wrap;
     }
-    .hu-version-v9-diff-heading > div {
+    .version-diff-heading > div {
       flex: 1 1 100%;
     }
   }
-  .hu-version-v9-diff-heading > .row {
+  .version-diff-heading > .row {
     flex-wrap: wrap;
   }
   .hu-version-v9-stats {
