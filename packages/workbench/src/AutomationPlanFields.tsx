@@ -1,7 +1,7 @@
-import type { PlanDetailSchema, PlanSchedule, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
+import type { HcObservationOption, PluginStatus, PlanDetailSchema, PlanSchedule, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
 import { DialogPresence, Button, CalendarDateField, ClockField, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
-import { useId, useLayoutEffect, useRef, useState } from "react";
-import type { z } from "zod";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";
 import type { ModuleProps } from "./contributions.js";
 import { CapabilityError } from "./engine-client/client.js";
@@ -208,8 +208,55 @@ function displayPlanValue(field: PlanFieldView | undefined, value: unknown): str
   return "已选对象";
 }
 
+export function useAutomationPlanTargetName(plan: AutomationPlanDetail | null | undefined) {
+  const target = plan?.target ?? { kind: "", id: "" };
+  const task = useCapability<{ title: string }>("tasks.read", { id: target.id }, { enabled: target.kind === "task" });
+  const spaces = useCapability<{ id: string; name: string }[]>("homecli.workspaces.local.list", {}, { enabled: target.kind === "space" });
+  const drafts = useCapability<{ drafts: { draftId: string; subject: string }[] }>("mail.drafts.automationChoices", {}, { enabled: target.kind === "mail-draft" });
+  const sessions = useCapability<{ id: string; name: string }[]>("homecli.sessions.list", {}, { enabled: target.kind === "homecli-observation" && !target.id.startsWith("[") });
+  const observations = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: target.kind === "homecli-observation" && target.id.startsWith("[") });
+  const vault = useCapability<{ name: string }>("vault.info", {}, { enabled: target.kind === "vault" });
+  const account = useCapability<{ accounts: { accountId: string; definition: { settings: { label: string; email: string } } }[] }>("mail.accounts.list", {}, { enabled: target.kind === "mail-account" });
+  const recurring = target.kind === "ledger-recurring" ? recurringBook(target.id) : undefined;
+  const entries = useCapability<{ rows: { rule: { planId: string; memo: string | null } }[] }>("ledger.recurring.list", { bookId: recurring }, { enabled: !!recurring });
+  const label = plan?.action.selectors.find((selector) => selector.selectorId === plan.action.targetSelectorId)?.label;
+  switch (target.kind) {
+    case "task":
+      return task.data?.title || label || "关联任务";
+    case "space":
+      return spaces.data?.find(({ id }) => id === target.id)?.name || label || "工作区";
+    case "mail-draft":
+      return drafts.data?.drafts.find(({ draftId }) => draftId === target.id)?.subject || label || "邮件草稿";
+    case "mail-account": {
+      const settings = account.data?.accounts.find(({ accountId }) => accountId === target.id)?.definition.settings;
+      return settings?.label || settings?.email || label || "邮箱账号";
+    }
+    case "ledger-recurring":
+      return entries.data?.rows.find(({ rule }) => rule.planId === plan?.planId)?.rule.memo || label || "固定收支";
+    case "homecli-observation": {
+      if (!target.id.startsWith("[")) return sessions.data?.find(({ id }) => id === target.id)?.name || label || "终端会话";
+      return observations.data?.find(({ target: t }) => JSON.stringify([t.kind, t.id, t.coreId, t.machineId, ...("processGeneration" in t ? [t.processGeneration] : [])]) === target.id)?.title || label || "终端会话";
+    }
+    case "vault":
+      return vault.data?.name || "当前资料库";
+    default:
+      return label || "来源模块指定的对象";
+  }
+}
+
+const recurringTarget = z.tuple([z.string(), z.string()]);
+function recurringBook(id: string) {
+  try {
+    return recurringTarget.safeParse(JSON.parse(id)).data?.[0];
+  } catch {
+    return undefined;
+  }
+}
+
 export function AutomationPlanFields({
   plan,
+  targetName,
+  sourceName,
   writable,
   reload,
   registerLeaveGuard,
@@ -217,6 +264,8 @@ export function AutomationPlanFields({
 }: {
   registerLeaveGuard?: ModuleProps["registerLeaveGuard"];
   plan: AutomationPlanDetail;
+  targetName?: string;
+  sourceName?: string;
   writable: boolean;
   reload(): Promise<unknown>;
   onSaved?(): void;
@@ -243,25 +292,6 @@ export function AutomationPlanFields({
   return (
     <>
       {confirmation}
-      {plan.policy.fixedFields.length > 0 && (
-        <section>
-          <h3>由模块固定</h3>
-          <dl>
-            {plan.policy.fixedFields.map((f) => (
-              <div key={f.path}>
-                <dt>{plan.action.fields.find((v) => v.path === f.path)?.label ?? f.path}</dt>
-                <dd>
-                  {displayPlanValue(
-                    plan.action.fields.find((field) => field.path === f.path),
-                    f.safeValue,
-                  )}{" "}
-                  · {f.reason}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
       {fields.length > 0 && (
         <form
           ref={form}
@@ -321,8 +351,100 @@ export function AutomationPlanFields({
           )}
         </form>
       )}
+      {plan.policy.fixedFields.length > 0 && <FixedPlanFields plan={plan} targetName={targetName} sourceName={sourceName} initiallyExpanded={!fields.length} />}
       {write.message && <p role="alert">{write.message}</p>}
     </>
+  );
+}
+
+const identityFields: Record<string, string> = {
+  planId: "计划编号",
+  revision: "修订编号",
+  definitionId: "内置定义编号",
+  definitionVersion: "内置定义版本",
+  scopeKey: "实例范围",
+  createdBy: "创建者凭据",
+};
+const entryNames = { centre: "自动化中心", source: "来源模块", "builtin-ensure": "模块自动创建", cli: "命令行", mcp: "MCP 工具", http: "HTTP 接口" };
+const technicalId = z.uuid();
+const fixedReasons: Record<string, string> = {
+  管理类型在创建后固定: "创建后无法更换计划类型。",
+  来源由领域模块和创建入口绑定: "创建计划时已绑定来源模块。",
+  动作在创建后固定: "计划创建时已确定执行动作。",
+  目标在创建后固定: "创建计划时已选定目标。",
+  执行归属在创建后固定: "计划由创建时指定的资料库、设备或连接执行。",
+  创建入口由宿主记录: "系统自动记录创建位置。",
+  通过暂停或恢复修改启停意图: "可通过计划操作更改启停状态。",
+};
+
+function FixedTargetName({ plan }: { plan: AutomationPlanDetail }) {
+  return useAutomationPlanTargetName(plan);
+}
+
+function FixedSourceName({ plugin }: { plugin: string }) {
+  const plugins = useCapability<PluginStatus[]>("plugins.list");
+  return plugin === "kernel" ? "专注" : (plugins.data?.find((item) => item.id === plugin)?.title ?? "来源模块");
+}
+
+function FixedPlanFields({ plan, targetName, sourceName, initiallyExpanded }: { plan: AutomationPlanDetail; targetName: string | undefined; sourceName: string | undefined; initiallyExpanded: boolean }) {
+  const [expanded, setExpanded] = useState(initiallyExpanded);
+  const business: Record<string, [string, ReactNode]> = {
+    managementKind: ["计划类型", plan.managementKind === "builtin" ? "内置计划" : "用户计划"],
+    source: ["来源模块", sourceName ?? <FixedSourceName plugin={plan.source.plugin} />],
+    target: ["执行目标", targetName ?? <FixedTargetName plan={plan} />],
+    actionId: ["执行动作", plan.action.title],
+    owner: ["执行范围", { vault: "当前资料库", device: "指定设备", connection: "指定连接" }[plan.owner.scope]],
+    intent: ["启停设置", plan.intent === "enabled" ? "已启用" : "已暂停"],
+    createdVia: ["创建位置", entryNames[plan.createdVia]],
+  };
+  const fixed = plan.policy.fixedFields;
+  const rows = fixed.flatMap(({ path, safeValue, reason }) => {
+    const field = plan.action.fields.find((item) => item.path === path);
+    const known = business[path];
+    if (!known && !field) return [];
+    if (identityFields[path]) return [];
+    const label = path === "params.draftId" ? "关联草稿" : (known?.[0] ?? field?.label ?? "模块字段");
+    let value: ReactNode = displayPlanValue(field, safeValue);
+    if (safeValue != null) {
+      if (known) value = known[1];
+      else if (path === "params.draftId" && safeValue === plan.target.id) value = business["target"]![1];
+      else if (path === "params.confirmedRevision") value = "已确认的版本";
+      else if (/Id$/.test(path) || technicalId.safeParse(safeValue).success) value = "由来源模块绑定";
+    }
+    return [
+      <div key={path}>
+        <dt>{label}</dt>
+        <dd>
+          {value} · {fixedReasons[reason] ?? reason}
+        </dd>
+      </div>,
+    ];
+  });
+  return (
+    <section className="automations-fixed-fields">
+      <h3>由模块固定</h3>
+      {rows.length > 0 && (
+        <details className="hu-form-advanced" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+          <summary>查看固定属性与原因</summary>
+          {expanded && <dl>{rows}</dl>}
+        </details>
+      )}
+      <details className="hu-form-advanced">
+        <summary>查看技术详情</summary>
+        <dl>
+          {fixed.map(({ path, safeValue, reason }) => (
+            <div key={path}>
+              <dt>
+                {business[path]?.[0] ?? identityFields[path] ?? plan.action.fields.find((item) => item.path === path)?.label ?? "模块字段"} <code>{path}</code>
+              </dt>
+              <dd>
+                <code>{safeValue == null ? "未提供" : typeof safeValue === "string" ? safeValue : JSON.stringify(safeValue)}</code> · {reason}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </section>
   );
 }
 

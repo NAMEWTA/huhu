@@ -148,6 +148,84 @@
     overflow: auto;
     overflow-wrap: anywhere;
   }
+  .automations-plan-list-panel {
+    container: plan-list / inline-size;
+  }
+  .automations-plan-list-panel col:nth-child(2) {
+    width: min(40%, 17rem);
+  }
+  .automations-inspector-name {
+    margin: 0;
+  }
+  .automations-inspector-name > * {
+    display: inline;
+    margin: 0;
+    font-size: var(--fs-section);
+    font-weight: 600;
+  }
+  .automations-directory-title small {
+    display: block;
+    color: var(--muted);
+  }
+  .automations-directory-title button {
+    max-inline-size: 100%;
+    white-space: normal;
+    text-align: start;
+  }
+  .automations-directory-schedule {
+    display: grid;
+    gap: var(--space-1);
+    overflow-wrap: normal;
+  }
+  .automations-directory-schedule time {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .automations-fixed-fields dl {
+    margin-block: var(--space-2);
+  }
+  .automations-fixed-fields dd {
+    margin-inline-start: 0;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .automations-fixed-fields dl > div + div {
+    margin-block-start: var(--space-2);
+  }
+  @container plan-list (inline-size < 550px) {
+    .automations-plan-list-panel colgroup {
+      display: none;
+    }
+    .automations-plan-list-panel .hu-data-table thead:not(:focus-within) {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .automations-plan-list-panel tr[data-plan-id] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-1) var(--space-2);
+      padding: var(--space-2);
+      border-block-end: 1px solid var(--line);
+    }
+    .automations-plan-list-panel tr[data-plan-id] > td {
+      grid-column: 1;
+      height: auto;
+      padding: 0;
+      box-shadow: none;
+    }
+    .automations-plan-list-panel tr[data-plan-id] > .hu-data-table-action-cell {
+      grid-column: 2;
+      grid-row: 1 / 4;
+      align-self: start;
+    }
+    .automations-plan-list-panel .hu-data-table,
+    .automations-plan-list-panel .hu-data-table tbody {
+      display: block;
+    }
+  }
   .automations-plan-inspector {
     padding-inline: var(--space-3);
   }
