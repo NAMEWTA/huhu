@@ -565,7 +565,7 @@ test("只读 Vault 的根任务可浏览评论，快捷键、状态和排期均�
     page.on("request", (request) => {
       if (!request.url().endsWith("/api/v1/call")) return;
       const name = request.postDataJSON()?.capability;
-      if (typeof name === "string" && /^(tasks\.(comments\.add|setStatus|update)|automations\.plans\.(create|update|delete|pause|resume|runNow))$/.test(name)) writes.push(name);
+      if (typeof name === "string" && /^(tasks\.(comments\.add|setStatus|update)|automations\.plans\.(createUser|update|delete|pause|resume|runNow))$/.test(name)) writes.push(name);
     });
     await openTasks(page);
     const row = activeList(page).locator(`[data-task-id="${task.id}"]`);
