@@ -1,5 +1,5 @@
 import type { PlanDetailSchema, PlanSchedule, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
-import { Button, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
+import { Button, CalendarDateField, ClockField, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";
@@ -96,6 +96,15 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
   ) : null;
   if (field.kind === "instant")
     return <ScheduledInstantField label={label} required={field.required} timeZone={zone} value={typeof value === "string" ? value : null} onChange={change} disabled={disabled || !zone} {...(error && { error })} />;
+  if (field.kind === "date" || field.kind === "time") {
+    const props = { label, showLabel: true, required: field.required, disabled, value: typeof value === "string" ? value : null, onChange: change, ...(error && { isInvalid: true, "aria-describedby": errorId }) };
+    return (
+      <>
+        {field.kind === "date" ? <CalendarDateField {...props} {...(zone && { timeZone: zone })} /> : <ClockField {...props} />}
+        {warning}
+      </>
+    );
+  }
   if (field.kind === "enum")
     return (
       <label>
@@ -157,7 +166,7 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
         {...errorAttributes}
         aria-labelledby={labelId}
         disabled={disabled}
-        type={field.kind === "number" || field.kind === "time" || field.kind === "date" ? field.kind : "text"}
+        type={field.kind === "number" ? "number" : "text"}
         min={field.min}
         max={field.max}
         step={field.step}
@@ -172,7 +181,7 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
 
 export function focusPlanField(form: HTMLElement | null, path: string) {
   const field = [...(form?.querySelectorAll<HTMLElement>("[data-plan-field]") ?? [])].find((element) => element.dataset.planField === path);
-  const control = field?.querySelector<HTMLElement>('input:not(:disabled, [type="hidden"]), select:not(:disabled), button:not(:disabled), textarea:not(:disabled)');
+  const control = field?.querySelector<HTMLElement>('[data-segment][contenteditable="true"], input:not(:disabled, [type="hidden"], [tabindex="-1"]), select:not(:disabled), button:not(:disabled), textarea:not(:disabled)');
   for (let container = control?.parentElement; container && container !== form; container = container.parentElement) {
     if (container instanceof HTMLDetailsElement) container.open = true;
   }

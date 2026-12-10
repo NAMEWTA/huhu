@@ -40,6 +40,7 @@ interface DateControlProps {
   disabled?: boolean;
   readOnly?: boolean;
   required?: boolean;
+  isInvalid?: boolean;
   clearable?: boolean;
   showLabel?: boolean;
   "aria-describedby"?: string;
