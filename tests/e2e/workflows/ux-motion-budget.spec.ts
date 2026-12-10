@@ -4,7 +4,7 @@ import path from "node:path";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { root } from "../helpers/launch.js";
 import { clickMotion, uxMotionEvidence, type MotionPointer, type UxMotionEvidence } from "../helpers/ux-motion-evidence.js";
-import { enterMotionModule, sampleDrawerInterruption, sampleH5Inbox, sampleLedgerChart, sampleLedgerOverlays, samplePalette, sampleTaskCompletion } from "../helpers/ux-motion-journeys.js";
+import { enterMotionModule, sampleDrawerInterruption, sampleH5Inbox, sampleLedgerChart, sampleLedgerOverlays, samplePalette, sampleTaskCompletion, sampleWidthInterruption } from "../helpers/ux-motion-journeys.js";
 import { openUxMotionApp, readUxMotionCounts, uxMotionRecordCount } from "../helpers/ux-motion-vault.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -59,7 +59,8 @@ async function prepareTheme(desktop: Page, page: Page, mode: (typeof themes)[num
 async function sampleTaskDetails(page: Page, evidence: UxMotionEvidence) {
   await enterMotionModule(page, "任务");
   const pane = page.getByTestId("task-pane");
-  const rows = pane.getByTestId("task-row");
+  const activeList = pane.locator('.tasks-views > [data-layer="active"]');
+  const rows = activeList.getByTestId("task-row");
   const detailSelector = '[data-testid="task-detail"]';
   const detail = pane.getByTestId("task-detail");
   const animations = '[data-testid="task-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail)';
@@ -76,13 +77,13 @@ async function sampleTaskDetails(page: Page, evidence: UxMotionEvidence) {
     if (!title) throw new Error("UX12 缺少待测任务标题");
     titles.push(title);
   }
-  evidence.metrics.runtime["taskRows"] = titles;
+  evidence.observe("taskRows", titles);
   await expect(detail).toBeHidden();
 
   await evidence.measure(page, "task-detail", async (record) => {
     // Visit the same first three rows in display order in the baseline and candidate.
     for (const index of [0, 1, 2]) {
-      const trigger = pane.getByTitle(titles[index]!, { exact: true }).and(pane.getByTestId("task-open"));
+      const trigger = activeList.getByTitle(titles[index]!, { exact: true }).and(activeList.getByTestId("task-open"));
       const id = await trigger.evaluate((node) => node.closest<HTMLElement>('[data-testid="task-row"]')?.dataset["taskId"]);
       expect(id).toBeTruthy();
       const selected = `${detailSelector}[data-detail-task-id=${JSON.stringify(id)}]`;
@@ -173,6 +174,7 @@ for (const { title, viewport, pointer } of [
             if (touch) await sampleH5Inbox(page, evidence);
             else await sampleTaskDetails(page, evidence);
             await sampleLedgerOverlays(page, evidence, pointer);
+            if (!touch) await sampleWidthInterruption(page, evidence, viewport);
           }
         } finally {
           await browser.close();

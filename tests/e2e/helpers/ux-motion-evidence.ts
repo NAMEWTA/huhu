@@ -6,7 +6,7 @@ import path from "node:path";
 import { sampleMotion, traceMotion } from "./motion-perf.js";
 import { readUxMotionTrace, traceUxMotion, summarizeUxMotionActions, percentile, uxMotionBudget as budget, uxMotionRepetitions as repetitions } from "./ux-motion-trace.js";
 
-type Sample = Awaited<ReturnType<typeof sampleMotion>>;
+type Sample = Awaited<ReturnType<typeof sampleMotion>> & { followUpMark?: string };
 type Probe = Parameters<typeof sampleMotion>[1];
 type Evidence = ReturnType<typeof uxMotionEvidence>;
 export type UxMotionEvidence = Evidence;
@@ -23,7 +23,7 @@ export function uxMotionEvidence(testInfo: TestInfo, scenario: string) {
   const directory = path.join(output, `${scenario}-${Date.now()}-${process.pid}`);
   mkdirSync(directory, { recursive: true });
   const metricsPath = path.join(directory, "metrics.json");
-  const stages: { theme: string; cadence?: Awaited<ReturnType<typeof rendererCadence>>; journeys: unknown[] }[] = [];
+  const stages: { theme: string; cadence?: Awaited<ReturnType<typeof rendererCadence>>; journeys: unknown[]; observations: Record<string, unknown> }[] = [];
   const metrics = {
     harnessCommit: null as string | null,
     platform: process.platform,
@@ -55,8 +55,16 @@ export function uxMotionEvidence(testInfo: TestInfo, scenario: string) {
   return {
     metrics,
     start(theme: string) {
-      stage = { theme, journeys: [] };
+      stage = { theme, journeys: [], observations: {} };
       stages.push(stage);
+    },
+    observe(name: string, value: unknown) {
+      stage.observations[name] = value;
+    },
+    async filmstrip(page: Page, name: string, run: () => Promise<void>) {
+      const file = path.join(directory, `${stage.theme}-${name}-filmstrip.trace.json`);
+      stage.observations[`${name}Filmstrip`] = file;
+      await traceMotion(page, file, true, run);
     },
     async capture(run: () => Promise<void>) {
       try {

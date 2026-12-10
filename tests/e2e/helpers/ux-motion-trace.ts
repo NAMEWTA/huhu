@@ -115,11 +115,11 @@ function rendererFrameWindow(input: UxMotionTraceEvent, end: UxMotionTraceEvent,
 
 export function uxMotionWindows(file: string) {
   const events = readUxMotionTrace(file);
-  const marks = new Map(events.filter(({ name }) => name.startsWith("mo11:")).map((event) => [event.name, event]));
+  const marks = new Map(events.filter(({ name }) => name.startsWith("mo11:") || name.startsWith("ux12:")).map((event) => [event.name, event]));
   const work = events.filter(({ name }) => ["Layout", "UpdateLayoutTree", "RecalculateStyles", "Paint", "DrawFrame", "BeginFrame", "DroppedFrame", "RunTask", "MajorGC", "MinorGC"].includes(name));
   const timings = events.filter(({ name, ph }) => ["EventTiming", "EventCreation", "EventPresentation", "EventFallbackTime", "AnimationFrame::Presentation"].includes(name) || (name === "AnimationFrame" && ph === "b"));
   const frames = events.filter(({ name }) => name === "AnimationFrame::Render" || name === "FireAnimationFrame");
-  return ({ mark, feedbackMs }: { mark: string; feedbackMs: number }) => {
+  return ({ mark, feedbackMs, followUpMark }: { mark: string; feedbackMs: number; followUpMark?: string }) => {
     const input = marks.get(`${mark}:input`);
     const end = marks.get(`${mark}:settled`);
     if (!input || !end || input.pid !== end.pid || input.tid !== end.tid || input.ts >= end.ts) throw new Error(`Chromium trace 缺少有效采样边界: ${mark}`);
@@ -132,10 +132,13 @@ export function uxMotionWindows(file: string) {
         const gcUs = renderer.filter((event) => ["MajorGC", "MinorGC"].includes(event.name) && event.ph === "X" && event.dur && event.ts >= ts && event.ts + event.dur <= ts + dur!).reduce((sum, event) => sum + event.dur!, 0);
         return { startedMsFromInput: (ts - input.ts) / 1_000, durationMs: dur! / 1_000, cause: gcUs / dur! >= 0.8 ? "gc" : "script-or-render" };
       });
+    const followUp = followUpMark ? marks.get(followUpMark) : undefined;
+    const followUpFromInputMs = followUp && followUp.pid === input.pid && followUp.tid === input.tid && followUp.ts > end.ts ? (followUp.ts - input.ts) / 1_000 : null;
     const rendererTrace = range.filter(({ name }) => !["RunTask", "MajorGC", "MinorGC"].includes(name));
     return {
       rendererTrace,
       longTasks,
+      ...(followUpMark && { followUpFromInputMs }),
       frameWindow: rendererFrameWindow(input, end, feedbackMs, frames),
       presentation: presentation(
         input,
@@ -150,7 +153,7 @@ export const uxMotionRepetitions = 20;
 export const uxMotionBudget = { feedbackP95Ms: 100, slowFrame60HzMs: 33.4, frame120HzMs: 8.3, slowFramesPct: 5, longTaskMs: 50 };
 export const percentile = (values: number[], rank: number) => [...values].sort((a, b) => a - b)[Math.ceil(values.length * rank) - 1] ?? null;
 
-export function summarizeUxMotionActions<T extends { mark: string; feedbackMs: number }>(tracePath: string, samples: T[], refreshBand: number | null) {
+export function summarizeUxMotionActions<T extends { mark: string; feedbackMs: number; followUpMark?: string }>(tracePath: string, samples: T[], refreshBand: number | null) {
   const budget = uxMotionBudget;
   const repetitions = uxMotionRepetitions;
   const readWindow = uxMotionWindows(tracePath);
