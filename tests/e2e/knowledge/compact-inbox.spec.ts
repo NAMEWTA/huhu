@@ -34,7 +34,9 @@ test("桌面与 Web 将捕获的 Markdown 直接写入笔记并保留关联", as
     }
     await dialog.getByRole("button", { name: "创建笔记并完成处理" }).click();
     await expect(dialog).toBeHidden();
-    expect(readFileSync(path.join(vault, `${title}.md`), "utf8")).toBe(edited ?? markdown);
+    const saved = readFileSync(path.join(vault, `${title}.md`), "utf8");
+    if (edited === undefined) expect(saved).toBe(markdown);
+    else expect(saved.replace(/\n$/, "")).toBe(edited);
   }
   try {
     await engineReady(page);

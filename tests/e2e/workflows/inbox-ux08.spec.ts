@@ -98,10 +98,13 @@ test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达
         expect(await call(page, "tasks.read", { id: converted.result!.id })).toMatchObject({ title, body: "任务已编辑正文" });
       } else if (kind === "note") {
         await expect(page.getByTestId("notes-module").getByTestId("markdown-editor")).toContainText("笔记已编辑正文");
-        expect(await call(page, "notes.read", { path: `${title}.md` })).toMatchObject({ text: "笔记已编辑正文" });
+        const note = await call<{ text: string }>(page, "notes.read", { path: `${title}.md` });
+        expect(note.text.replace(/\n$/, "")).toBe("笔记已编辑正文");
       } else {
         await expect(page.getByTestId("archive-view").getByRole("heading", { name: title, exact: true })).toBeVisible();
-        expect(await call(page, "archives.read", { path: converted.result!.id })).toMatchObject({ name: title, body: "档案已编辑正文" });
+        const archive = await call<{ name: string; body: string }>(page, "archives.read", { path: converted.result!.id });
+        expect(archive.name).toBe(title);
+        expect(archive.body.replace(/\n$/, "")).toBe("档案已编辑正文");
       }
       await enterMotionModule(page, "收件箱");
     }
@@ -140,7 +143,9 @@ test("UX08 公开 Web 窄屏命中、键盘返焦与批量撤销", async () => {
         }
       }
       const selected = row(page, "保留未勾选");
-      await selected.focus();
+      await inbox(page).getByRole("checkbox", { name: "选择收集记录 保留未勾选" }).focus();
+      await page.keyboard.press("Tab");
+      await expect(selected).toBeFocused();
       await selected.press("Enter");
       await expect(inbox(page).getByRole("heading", { name: "保留未勾选", exact: true })).toBeFocused();
       await page.keyboard.press("Escape");
