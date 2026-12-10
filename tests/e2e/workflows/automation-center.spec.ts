@@ -1032,7 +1032,8 @@ test("任务月历选日创建和统一提醒", async () => {
     const reminder = reminders.locator(`[data-plan-id="${original.planId}"]`);
     await fillDate(reminder, revised.wall);
     await reminder.getByRole("button", { name: "保存调整" }).click();
-    await expect(reminder.locator("time")).toHaveAttribute("datetime", revised.instant);
+    // The date editor also renders a preview. Wait for the persisted schedule in the reminder row.
+    await expect(reminder.locator(":scope > time")).toHaveAttribute("datetime", revised.instant);
     const updated = await readPlan(page, original.planId);
     expect(updated?.revision).not.toBe(original.revision);
     await reminder.getByRole("button", { name: "暂停计划", exact: true }).click();
