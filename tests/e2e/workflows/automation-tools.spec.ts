@@ -24,8 +24,7 @@ async function exercise(page: Page, vault: string, invoke: Invoke, caller: "cli"
   const send = (name: string, input: Record<string, unknown>) => invoke(prefix + name, input);
   async function data(name: string, input: Record<string, unknown>) {
     const response = await send(name, input);
-    expect(response).toMatchObject({ ok: true });
-    if (!response.ok) throw new Error(response.error.code);
+    if (!response.ok) throw new Error(prefix + name + " 返回 " + response.error.code);
     return response.data;
   }
   await allow("list");

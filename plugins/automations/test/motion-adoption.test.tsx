@@ -349,6 +349,7 @@ test.each(["固定", "可编辑"])("采用当前修订后，仅写回本地修�
     { path: "trigger.expression", label: "Cron", kind: "text", required: true },
     { path: "trigger.every", label: "间隔", kind: "number", required: true },
     { path: "trigger.startOn", label: "开始日期", kind: "date", required: true },
+    { path: "params.window.start", label: "窗口开始", kind: "instant", required: false },
     { path: "params.instructions", label: "指令", kind: "text", required: true },
     { path: "params.maxConcurrent", label: "并发数", kind: "number", required: true },
   ];

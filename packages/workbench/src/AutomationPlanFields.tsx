@@ -87,7 +87,7 @@ export function PlanFieldInput({ field, value, change, disabled }: { field: Plan
   const { zone } = useWorkbenchTimeZone();
   const label = field.label;
   const labelId = useId();
-  if (field.kind === "instant") return <ScheduledInstantField label={label} timeZone={zone} value={typeof value === "string" ? value : null} onChange={change} disabled={disabled || !zone} />;
+  if (field.kind === "instant") return <ScheduledInstantField label={label} required={field.required} timeZone={zone} value={typeof value === "string" ? value : null} onChange={change} disabled={disabled || !zone} />;
   if (field.kind === "enum")
     return (
       <label>
