@@ -671,15 +671,15 @@ async function runtimeGate(page: Page, phase: "failed" | "download") {
           ownership: "owned",
           executable: null,
           daemon: null,
-          ...(phase === "failed" && { reason: "尚未安装 HC" }),
+          ...(phase === "failed" && { reason: "尚未安装终端服务" }),
         },
       },
     });
   });
   await homeCli(page);
-  const preparation = home(page).getByRole("region", { name: "HC 宿主" });
-  if (phase === "download") await confirm(preparation.getByRole("progressbar", { name: "HC 准备步骤" }));
-  else await expect(preparation.getByRole("alert")).toContainText("尚未安装 HC");
+  const preparation = home(page).getByRole("region", { name: "终端服务准备" });
+  if (phase === "download") await confirm(preparation.getByRole("progressbar", { name: "终端服务准备进度" }));
+  else await expect(preparation.getByRole("alert")).toContainText("尚未安装终端服务");
 }
 
 test.describe("#19 homecli", () => {
@@ -742,7 +742,7 @@ test.describe("#19 homecli", () => {
         const machines = dialog(page, "机器管理");
         await confirm(machines);
         if (state === "machine-add") {
-          await button(machines, "添加 HC 机器").click();
+          await button(machines, "添加机器").click();
           await confirm(machines.getByLabel("连接方式"));
         } else {
           await expect(machines.getByTestId("homecli-machine-entry").filter({ hasText: "edge-pi" }).locator("summary")).toContainText("离线");

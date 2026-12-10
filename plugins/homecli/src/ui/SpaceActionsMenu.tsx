@@ -66,7 +66,7 @@ export function SpaceActionsMenu({
   const label = `${space.name} 的 Space 操作`;
   const targetMachine = remote && machine?.id === space.machineId ? machine : undefined;
   const online = !remote || targetMachine?.state === "connected";
-  const reason = !writable ? "当前 Vault 为只读" : !online ? (targetMachine?.why ?? "目标机未连接") : undefined;
+  const reason = !writable ? "当前资料库 为只读" : !online ? (targetMachine?.why ?? "目标机未连接") : undefined;
   const actionable = !reason;
   function show(element: HTMLButtonElement, point?: { x: number; y: number }) {
     invoker.current = element;
@@ -91,7 +91,7 @@ export function SpaceActionsMenu({
   const machineId = remote ? space.machineId : "local";
   const machineName = remote ? (targetMachine?.name ?? "目标机器待绑定") : "本机";
   const version = remote ? targetMachine?.version : localHcVersion;
-  const machineDetail = `机器管理 · ${version ? `HC ${version}` : "HC 版本待核对"}`;
+  const machineDetail = `机器管理 · ${version ? `服务版本 ${version}` : "服务版本待核对"}`;
   const menuTarget = (status: ReactNode) => (
     <Button
       role="menuitem"

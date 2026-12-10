@@ -82,8 +82,8 @@ test("homecli 停用 SSH 后添加 HC machine 并在断线后重挂原终端", a
     const localSummary = local.locator("summary");
     await expect(localSummary).toContainText("本机");
     await localSummary.click();
-    await expect(local.getByText(/HC 0\.1\.22/)).toBeVisible();
-    await dialog.getByRole("button", { name: "添加 HC 机器" }).click();
+    await expect(local.getByText(/服务版本 0\.1\.22/)).toBeVisible();
+    await dialog.getByRole("button", { name: "添加机器" }).click();
     await dialog.getByLabel("连接方式").selectOption("via");
     const via = '"/fixture path/测试 relay" "a\\\"b"';
     await dialog.getByLabel("自定义命令", { exact: true }).fill(via);
@@ -326,7 +326,7 @@ test("homecli 添加机器遇到需要登录或首次指纹时可在可见终端
     await page.getByRole("button", { name: "HomeCLI" }).first().click();
     await page.getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
-    await dialog.getByRole("button", { name: "添加 HC 机器" }).click();
+    await dialog.getByRole("button", { name: "添加机器" }).click();
     for (const [index, target] of ["login-needed", "first-key"].entries()) {
       const name = `interactive-${index}`;
       await dialog.getByLabel("OpenSSH 目标或 Host 别名").fill(target);
@@ -741,7 +741,7 @@ test("hc01 A14 窄窗的机器行展开完整 SSH 目标与原因，键盘重试
     await page.getByTestId("homecli-module").getByRole("button", { name: "会话导航", exact: true }).click();
     await page.getByTestId("homecli-sidebar-drawer").getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
-    await expect(dialog.getByRole("button", { name: "添加 HC 机器" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "添加机器" })).toBeVisible();
     for (const [width, padding] of [
       [440, "10px"],
       [441, "22px"],
@@ -1333,7 +1333,7 @@ test("hc04 A15 A18 全部会话组合筛选、分组计数、原终端定位与�
     const openAll = page.getByRole("button", { name: "全部会话", exact: true });
     await openAll.click();
     const all = page.getByRole("region", { name: "全部会话", exact: true });
-    const search = all.getByRole("searchbox", { name: "搜索会话名称、目录或 HC 地址" });
+    const search = all.getByRole("searchbox", { name: "搜索会话名称、目录或终端地址" });
     await expect(all.getByRole("heading", { name: "全部会话", exact: true })).toBeFocused();
     await expect(search).not.toBeFocused();
     const groups = all.getByTestId("homecli-session-group");
@@ -1525,18 +1525,18 @@ test("hc07 A17 Space 菜单与机器管理共享指定机器的检测结果", as
     await page.getByTestId("homecli-space-item").filter({ hasText: "远端更新检查" }).click({ button: "right" });
     const menu = page.getByRole("menu", { name: "远端更新检查 的 Space 操作" });
     await menu.getByRole("menuitem", { name: "检测与更新" }).press("Enter");
-    await expect(menu.getByRole("status", { exact: true })).toHaveText("已更新至 HC 0.1.25");
+    await expect(menu.getByRole("status", { exact: true })).toHaveText("已更新至 0.1.25");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
     const box = dialog.locator('[data-machine-id="host-box"]');
-    await expect(box.getByText("已更新至 HC 0.1.25")).toBeVisible();
+    await expect(box.getByText("已更新至 0.1.25")).toBeVisible();
     const local = dialog.locator('[data-machine-id="local"]');
     await local
       .locator(":scope > button")
       .and(local.getByRole("button", { name: "检测与更新", exact: true }))
       .press("Enter");
-    await expect(local.getByText("已是最新 · HC 0.1.25")).toBeVisible();
+    await expect(local.getByText("已是最新 · 0.1.25")).toBeVisible();
     expect(observed).toEqual([{ target: { id: "host-box", name: "box" } }, {}]);
   } finally {
     await app?.close();

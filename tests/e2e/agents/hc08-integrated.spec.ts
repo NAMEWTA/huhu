@@ -241,7 +241,7 @@ test("hc08 A3 A6 A9 归入目录外的远端 Shell 后，文件等待明确检�
 
   await page.getByRole("button", { name: "全部会话", exact: true }).click();
   const all = page.getByRole("region", { name: "全部会话", exact: true });
-  const search = all.getByRole("searchbox", { name: "搜索会话名称、目录或 HC 地址" });
+  const search = all.getByRole("searchbox", { name: "搜索会话名称、目录或终端地址" });
   await search.fill(hiddenName);
   await expect(all.getByRole("heading", { name: "没有匹配的会话", exact: true })).toBeVisible();
   await search.fill(address);

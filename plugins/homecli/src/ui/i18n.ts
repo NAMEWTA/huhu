@@ -6,7 +6,7 @@ export const t = {
   noSessions: "还没有会话，点「新建会话」开始",
   kill: "结束",
   interrupt: "中断当前命令",
-  coreStatus: "Herdr Core",
+  coreStatus: "终端服务",
   connected: "已连接",
   unavailable: "未启动或连接失败",
   selectSession: "选择或新建一个会话",

@@ -403,8 +403,8 @@ capture("stage3-empty", localCore, async ({ page, vault }) => {
   await expect(button(page, "启动第一个会话")).toHaveCSS("min-height", "30px");
   await expect(button(page, "新建会话")).toBeEnabled();
   await expect.poll(async () => (await call<{ phase: string }>(page, "homecli.runtime.status", {})).phase).toBe("ready");
-  await expect(page.getByRole("progressbar", { name: "HC 准备步骤" })).toBeHidden();
-  await expect(page.getByText("检查宿主", { exact: true })).toBeHidden();
+  await expect(page.getByRole("progressbar", { name: "终端服务准备进度" })).toBeHidden();
+  await expect(page.getByText("检查终端服务", { exact: true })).toBeHidden();
   const canvas = page.locator(".homecli-workspace-empty");
   const [area, group] = await Promise.all([canvas.boundingBox(), canvas.locator(".hu-empty-state").boundingBox()]);
   if (!area || !group) throw new Error("未显示空 Space 的内容区域");

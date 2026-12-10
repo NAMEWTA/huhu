@@ -35,15 +35,15 @@ export function HcUpdateControl({
       : current?.phase === "updating"
         ? "更新中…"
         : current?.phase === "latest"
-          ? `已是最新 · HC ${current.version}`
+          ? `已是最新 · ${current.version}`
           : current?.phase === "ahead"
-            ? `当前 HC ${current.version} · 官方 HC ${current.latest}`
+            ? `当前版本 ${current.version} · 官方版本 ${current.latest}`
             : current?.phase === "updated"
-              ? `已更新至 HC ${current.version}`
-              : current?.reason && `${current.version ? `上次核实 · HC ${current.version} · ` : ""}${current.reason}`;
+              ? `已更新至 ${current.version}`
+              : current?.reason && `${current.version ? `上次核实 · ${current.version} · ` : ""}${current.reason}`;
 
   const offline = machine?.state && machine.state !== "connected";
-  const display = offline && !busy && current?.phase !== "failed" && current?.version ? `上次核实 · HC ${current.version}` : summary;
+  const display = offline && !busy && current?.phase !== "failed" && current?.version ? `上次核实 · ${current.version}` : summary;
   const note = display ?? fallback;
 
   async function check() {
@@ -79,7 +79,7 @@ export function HcUpdateControl({
           icon={RefreshCw}
           label="检测与更新"
           className="homecli-hc-check"
-          aria-description={`${machine?.name ?? "本机"} 的 HC`}
+          aria-description={`${machine?.name ?? "本机"}的终端服务`}
           aria-disabled={busy}
           onClick={() => void check()}
         />

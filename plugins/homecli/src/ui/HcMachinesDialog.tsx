@@ -226,7 +226,7 @@ export function HcMachinesDialog({
     {
       id: "local",
       name: "本机",
-      target: "本地 HC",
+      target: "本机终端服务",
       state: snapshot?.core ? "connected" : snapshot ? "disconnected" : "connecting",
       version: snapshot?.core?.version,
       platform: [snapshot?.local?.os, snapshot?.local?.arch].filter(Boolean).join(" "),
@@ -235,7 +235,7 @@ export function HcMachinesDialog({
     ...(snapshot?.machines ?? []).map((machine) => ({ ...machine, platform: [machine.os, machine.arch].filter(Boolean).join(" "), keep: machine.keepsRunningAfterLogout, machine })),
   ];
   const machineRows = (
-    <ul className="homecli-machine-list" aria-label="HC 机器">
+    <ul className="homecli-machine-list" aria-label="终端机器">
       {rows.map((row) => {
         const machine = "machine" in row ? row.machine : undefined;
         const Device = machine ? Server : Monitor;
@@ -288,7 +288,7 @@ export function HcMachinesDialog({
                 <strong>{row.name}</strong>
                 <code>{machine ? target : snapshot?.engineHost || target}</code>
                 <span>{status}</span>
-                <span>{[row.version ? `HC ${row.version}` : "HC 版本待核对", row.platform, row.keep === true ? "登出后保活" : row.keep === false ? "登出后可能停止" : null].filter(Boolean).join(" · ")}</span>
+                <span>{[row.version ? `服务版本 ${row.version}` : "服务版本待核对", row.platform, row.keep === true ? "登出后保活" : row.keep === false ? "登出后可能停止" : null].filter(Boolean).join(" · ")}</span>
                 {machine?.why && <p className="homecli-machine-failure">{machine.why}</p>}
                 <div className="homecli-machine-detail-actions">
                   {machine && canMaintain && loginRequired && (
@@ -372,7 +372,7 @@ export function HcMachinesDialog({
             await engine.call("homecli.machines.open", {}, { write: true });
           });
       }}
-      aria-label={inline ? "添加 HC 机器" : "机器管理"}
+      aria-label={inline ? "添加机器" : "机器管理"}
     >
       <span>{inline ? "添加机器" : "机器管理"}</span>
     </Button>
@@ -406,7 +406,7 @@ export function HcMachinesDialog({
           desktop && (
             <IconButton
               icon={Plus}
-              label="添加 HC 机器"
+              label="添加机器"
               disabled={busy}
               aria-expanded={adding}
               aria-controls={`${aliases}-add`}
@@ -490,13 +490,13 @@ export function HcMachinesDialog({
                   <option key={alias} value={alias} />
                 ))}
               </datalist>
-              {kind === "via" ? <p id={`${aliases}-help`}>命令将在 Engine 宿主执行，必须原样转发输入输出并能无交互地运行。</p> : null}
+              {kind === "via" ? <p id={`${aliases}-help`}>命令将在运行 Huhu 服务的机器上执行，必须原样转发输入输出并能无交互地运行。</p> : null}
               <div className="hu-field">
                 <label htmlFor={`${aliases}-name`}>机器名称</label>
                 <input id={`${aliases}-name`} className="hu-input" name="name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.currentTarget.value })} required={kind === "via"} />
               </div>
               <div className="hu-field">
-                <label htmlFor={`${aliases}-session`}>HC session</label>
+                <label htmlFor={`${aliases}-session`}>服务会话名称</label>
                 <input id={`${aliases}-session`} className="hu-input" name="session" value={draft.session} onChange={(event) => setDraft({ ...draft, session: event.currentTarget.value })} />
               </div>
               <div>
@@ -597,7 +597,7 @@ export function HcMachinesDialog({
           </>
         }
       >
-        <p>将从当前 Core 移除机器连接，远端终端仍继续运行。</p>
+        <p>将从此终端服务移除机器连接，远端终端仍继续运行。</p>
       </Dialog>
     </>
   );

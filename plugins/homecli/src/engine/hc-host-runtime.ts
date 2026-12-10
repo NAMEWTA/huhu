@@ -86,7 +86,7 @@ export async function discoverHc(input: { configured?: string; home: string; env
   if (configured) {
     const absolute = configured.startsWith("~/") ? path.join(home, configured.slice(2)) : configured;
     const result = path.isAbsolute(absolute) ? await find([absolute], "configured") : null;
-    if (!result) throw unavailable(`配置的 HC 无法运行或版本标识无效，请修改 HUHU_HOMECLI_HC_BIN：${configured}`);
+    if (!result) throw unavailable(`配置的终端服务程序无法运行或版本标识无效，请修改 HUHU_HOMECLI_HC_BIN：${configured}`);
     return result;
   }
   const quick = (await find(candidates(paths(env["PATH"] ?? env["Path"])), "path")) ?? (await find(candidates(usualDirs(home, env, platform)), "install"));
@@ -133,9 +133,9 @@ async function child(command: string, args: string[], env: NodeJS.ProcessEnv, si
     processHandle.once("close", (code) => {
       signal.removeEventListener("abort", cancel);
       if (signal.aborted) reject(signal.reason);
-      else if (code) reject(unavailable(summary.trim() || `官方 HC 命令退出（${code}）`));
+      else if (code) reject(unavailable(summary.trim() || `终端服务命令退出（${code}）`));
       else if (code === 0) resolve();
-      else reject(unavailable("官方 HC 命令中断"));
+      else reject(unavailable("终端服务命令中断"));
     });
   });
 }
@@ -156,7 +156,7 @@ export class HcHostRuntime {
   ) {}
 
   cancel() {
-    this.attempt?.abort(unavailable("HC 准备已取消。重试将先检查当前安装。"));
+    this.attempt?.abort(unavailable("终端服务准备已取消。重试将先检查当前安装。"));
   }
 
   private discover(signal: AbortSignal) {
@@ -195,7 +195,7 @@ export class HcHostRuntime {
         if (next) return this.selected(next);
         await this.install(lease);
         const installed = await this.discover(lease);
-        if (!installed) throw unavailable("安装器已退出，请重新检测 HC 或检查宿主的安装目录");
+        if (!installed) throw unavailable("安装器已退出，请重新检测终端服务或检查安装目录");
         return this.selected(installed);
       });
     });
@@ -209,7 +209,7 @@ export class HcHostRuntime {
 
   async latestRelease(signal: AbortSignal) {
     const manifest = await this.download(`${releases}/latest.json`, { signal, redirect: "error" });
-    if (!manifest.ok) throw unavailable("无法读取官方 HC 稳定版，请检查 Engine 宿主网络后重试");
+    if (!manifest.ok) throw unavailable("无法读取终端服务的稳定版本，请检查运行 Huhu 的机器能否连接网络");
     const release = (await manifest.json()) as { generation?: number; version?: string };
     if (release.generation !== 1 || !release.version || !/^\d+\.\d+\.\d+$/u.test(release.version)) throw unavailable("官方稳定版的协议代次超出 Huhu 支持范围，请先更新 Huhu");
     return release.version;
@@ -222,11 +222,11 @@ export class HcHostRuntime {
   private async install(signal: AbortSignal) {
     this.phase = "download";
     const platform = this.host.platform;
-    if (platform !== "linux" && platform !== "darwin" && platform !== "win32") throw unavailable("此宿主没有官方 HC 安装器");
+    if (platform !== "linux" && platform !== "darwin" && platform !== "win32") throw unavailable("此系统没有官方终端服务安装器");
     const version = await this.latestRelease(signal);
     const file = platform === "win32" ? "install.ps1" : "install.sh";
     const response = await this.download(`${releases}/${file}`, { signal, redirect: "error" });
-    if (!response.ok) throw unavailable("无法下载官方 HC 安装器，请重试");
+    if (!response.ok) throw unavailable("无法下载终端服务安装器，请重试");
     const bytes = Buffer.from(await response.arrayBuffer());
     if (!bytes.length || bytes.length > 256 * 1024) throw unavailable("官方安装器内容无效");
     const temporary = await mkdtemp(path.join(os.tmpdir(), "huhu-hc-installer-"));
@@ -248,8 +248,8 @@ export class HcHostRuntime {
   async handshake(client: HerdrClient, signal?: AbortSignal) {
     try {
       const response = await client.call<{ generation?: number }>("hello", {}, signal);
-      if (typeof response.generation !== "number" || response.generation < 1) throw unavailable("运行中的 HC 协议过旧，请维护原 Core");
-      if (response.generation > 1) throw unavailable("运行中的 HC 协议过新，请更新 Huhu");
+      if (typeof response.generation !== "number" || response.generation < 1) throw unavailable("运行中的终端服务协议过旧，请先更新正在运行的终端服务");
+      if (response.generation > 1) throw unavailable("运行中的终端服务协议过新，请更新 Huhu");
       const hello = verifyCoreHello(response, requiredMethods, ["framed", "attach", "events"]);
       this.phase = "ready";
       this.reason = undefined;
@@ -265,14 +265,14 @@ export class HcHostRuntime {
     return this.within("update", async (signal) =>
       withHostMaintenance(path.join(this.host.home, ".huhu", "hc-maintenance"), signal, async (lease) => {
         const found = await this.discover(lease);
-        if (!found) throw unavailable("请先准备 HC");
+        if (!found) throw unavailable("请先准备终端服务");
         if (found.manager) throw unavailable(`此安装由 ${found.manager} 管理，请使用对应包管理器更新后重新检测`);
         this.phase = "install";
         const env = { ...this.host.env, ...core.commandEnvironment() };
         delete env["HERDR_RELEASES_URL"];
         await this.execute(found.path, ["update", "--json", ...(version ? ["--version", version] : [])], env, lease);
         const updated = await this.discover(lease);
-        if (!updated) throw unavailable("更新命令已退出，请检查 HC 安装并重新检测");
+        if (!updated) throw unavailable("更新命令已退出，请检查终端服务的安装情况后重新检测");
         return this.selected(updated);
       }),
     );

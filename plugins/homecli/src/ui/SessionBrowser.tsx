@@ -83,7 +83,7 @@ export function SessionBrowser({
               <div className="homecli-session-toolbar">
                 <label className="homecli-session-search">
                   <Search aria-hidden size={16} />
-                  <input ref={search} type="search" name="search" aria-label="搜索会话名称、目录或 HC 地址" placeholder="搜索会话" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
+                  <input ref={search} type="search" name="search" aria-label="搜索会话名称、目录或终端地址" placeholder="搜索会话" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
                 </label>
                 <div className="homecli-session-controls">
                   <Button
@@ -204,10 +204,10 @@ export function SessionBrowser({
             {!inboxGroups.length && <EmptyState icon={Inbox} title="未归类已清空" hint="新的外部终端会在核对归属后出现。" />}
             <footer className="homecli-inbox-summary">
               <Cable aria-hidden size={14} />
-              <span>HC · {page.machine.name}</span>
+              <span>机器 · {page.machine.name}</span>
               <span aria-hidden>／</span>
               <span>{inboxState === "connected" ? `${inboxCount} 个活跃会话` : `${inboxCount} 个上次可见 · 待核对`}</span>
-              <span>当前 Vault</span>
+              <span>当前资料库</span>
             </footer>
           </div>
           {footer}

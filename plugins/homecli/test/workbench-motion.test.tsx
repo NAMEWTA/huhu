@@ -1246,7 +1246,7 @@ test("未归类标明外部发现和程序，行末箭头与原终端共用入�
   expect(outer.querySelector(".homecli-session-crumb")?.textContent).toContain("外部发现");
   expect(document.activeElement?.textContent).toBe("未归类");
   expect(outer.querySelector('.homecli-inbox-heading-row [role="status"]')?.textContent).toBe("已连接");
-  expect(outer.querySelector(".homecli-inbox-summary")?.textContent).toContain("HC · box／1 个活跃会话");
+  expect(outer.querySelector(".homecli-inbox-summary")?.textContent).toContain("机器 · box／1 个活跃会话");
   const row = outer.querySelector<HTMLButtonElement>('[data-agent-id="one"]')!;
   expect(row.textContent).toContain("Pi · box/t2");
   expect(row.querySelector('[data-provider-icon="pi"]')).not.toBeNull();
@@ -1272,7 +1272,7 @@ test("缺少机器绑定的远端 Space 不会出现本机更新入口", async (
   expect(menu.querySelector('[aria-label="检测与更新"]')).toBeNull();
   await render(false);
   expect(menu.querySelector('[aria-label="检测与更新"]')).not.toBeNull();
-  expect(menu.querySelector(".homecli-space-menu-machine")?.textContent).toContain("机器管理 · HC 0.1.22");
+  expect(menu.querySelector(".homecli-space-menu-machine")?.textContent).toContain("机器管理 · 服务版本 0.1.22");
   expect(menu.querySelector(".homecli-space-menu-title code")?.getAttribute("title")).toBe(space.root);
   await click(menu.querySelector<HTMLButtonElement>('[aria-label="管理机器 本机"]')!);
   await vi.waitFor(() => expect(manage).toHaveBeenCalledExactlyOnceWith("local", expect.any(HTMLElement)));
@@ -1292,13 +1292,13 @@ test("机器管理在收起的本机行提供检测图标", async () => {
   await click(manage);
   const row = dialog().querySelector('[data-machine-id="local"]')!;
   expect(row.querySelector("details")?.open).toBe(false);
-  expect(row.querySelector("summary")?.textContent).toContain("本地 HC");
+  expect(row.querySelector("summary")?.textContent).toContain("本机终端服务");
   const check = row.querySelector<HTMLButtonElement>(':scope > button[aria-label="检测与更新"]')!;
   expect(check.textContent).toBe("");
   await click(check);
   expect(capability("homecli.machines.checkUpdate")).toEqual([["homecli.machines.checkUpdate", {}, { write: true }]]);
   expect(row.querySelector("details")?.open).toBe(false);
-  const add = button("添加 HC 机器");
+  const add = button("添加机器");
   const form = dialog().querySelector<HTMLFormElement>('form[aria-label="添加机器"]')!;
   expect(form.closest("[hidden]")).not.toBeNull();
   await click(add);
@@ -1517,7 +1517,7 @@ test("添加机器关闭后恢复目标及名称，添加成功清空草稿", as
   await mount(<HcMachinesDialog desktop />);
   const open = async () => {
     await click(button("机器管理"));
-    await click(button("添加 HC 机器"));
+    await click(button("添加机器"));
   };
   const input = (name: string) => dialog().querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
   await open();
