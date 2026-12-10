@@ -387,8 +387,8 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
         title={t.restore}
         description="恢复前会保留当前有效正文。"
         initialFocusRef={keepVersion}
-        returnFocusRef={restoreTrigger}
-        resolveReturnFocus={() => (narrow ? diffHeading.current : chosenRow.current)}
+        returnFocusRef={narrow ? restoreTrigger : chosenRow}
+        resolveReturnFocus={() => diffHeading.current}
         onClose={() => setConfirmRestore(false)}
         busy={restoring}
         error={confirmRestore ? (restoreError ?? error) : null}
