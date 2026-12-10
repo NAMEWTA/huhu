@@ -33,6 +33,7 @@ export function PlanDirectory({
   onOpenRuns,
   requestedPlan,
   onPlanRequestHandled,
+  registerLeaveGuard,
 }: {
   active: boolean;
   onNavigate: ModuleProps["onNavigate"];
@@ -236,6 +237,7 @@ export function PlanDirectory({
       </div>
       {creating && (
         <NewPlanDialog
+          registerLeaveGuard={registerLeaveGuard}
           actions={actions}
           close={() => setCreating(false)}
           saved={(p) => {

@@ -261,10 +261,7 @@ test("从邮件草稿往返同一计划，修改发送窗口后保留原草稿�
   await expect(library.getByRole("heading", { name: "预约投递" })).toBeVisible();
   await library.getByText("定时发送", { exact: true }).click();
   await expect(library).toContainText(original.revision);
-  const existing = library
-    .locator("section")
-    .filter({ has: library.getByRole("button", { name: "在自动化中心管理计划" }) })
-    .last();
+  const existing = library.locator(`[data-plan-id="${planId}"]`);
   await existing.getByLabel("有效发送窗口（分钟）").fill("7");
   await existing.getByRole("button", { name: "保存调整" }).click();
   await expect.poll(() => call("automations.plans.read", { planId })).toMatchObject({ policy: { fieldValues: { "params.sendWindowMinutes": { safeValue: 7 } } } });

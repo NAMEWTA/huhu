@@ -1,7 +1,7 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Button, Dialog, SlideDrawer } from "@huhu/ui";
 import { ArrowUpRight, CalendarClock, List, Workflow } from "lucide-react";
 import { AUTOMATION_OCCURRENCE_NAVIGATION, readAutomationOccurrenceLink, useEngine, writeAutomationOccurrenceLink, type ModuleProps } from "@huhu/workbench";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PlanDirectory } from "./PlanDirectory.js";
 import { OccurrenceHistory } from "./OccurrenceHistory.js";
 import { OccurrenceDetail } from "./OccurrenceDetail.js";
@@ -35,31 +35,45 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
   }, [vaultId]);
   const closeOccurrence = () => writeAutomationOccurrenceLink(vaultId, null);
 
+  const [drawer, setDrawer] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const navigation = (
+    <nav aria-label="自动化导航">
+      {(Object.keys(views) as View[]).map((id) => (
+        <button
+          key={id}
+          type="button"
+          className={view === id ? "active" : ""}
+          aria-current={view === id ? "page" : undefined}
+          onClick={() => {
+            setView(id);
+            setDrawer(false);
+            if (id === "activations") setHistoryPlan(null);
+          }}
+        >
+          {id === "plans" ? <CalendarClock size={16} aria-hidden /> : null}
+          {views[id]}
+        </button>
+      ))}
+    </nav>
+  );
   return (
     <div className="automations-center-host">
       <div className="hu-module-layout hu-tw-workbench automations-workbench" data-testid="automations-module">
+        <div className="automations-narrow-nav" data-control-toolbar>
+          <Button ref={trigger} aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}>
+            自动化导航 · {views[view]}
+          </Button>
+        </div>
+        <SlideDrawer open={drawer} onClose={() => setDrawer(false)} variant="navigation" side="left" title="自动化导航" returnFocusRef={trigger}>
+          {navigation}
+        </SlideDrawer>
         <aside className="hu-tw-navigation" aria-label={t.title}>
           <div className="hu-tw-nav-title">
             <Workflow size={16} aria-hidden />
             <strong>{t.title}</strong>
           </div>
-          <nav aria-label="自动化导航">
-            {(Object.keys(views) as View[]).map((id) => (
-              <button
-                key={id}
-                type="button"
-                className={view === id ? "active" : ""}
-                aria-current={view === id ? "page" : undefined}
-                onClick={() => {
-                  setView(id);
-                  if (id === "activations") setHistoryPlan(null);
-                }}
-              >
-                {id === "plans" ? <CalendarClock size={16} aria-hidden /> : null}
-                {views[id]}
-              </button>
-            ))}
-          </nav>
+          {navigation}
           {onNavigate ? (
             <div className="hu-tw-nav-bottom">
               <Button variant="ghost" icon={List} data-testid="automations-open-tasks" onClick={() => onNavigate("tasks")}>

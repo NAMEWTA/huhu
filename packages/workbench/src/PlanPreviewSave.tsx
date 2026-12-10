@@ -5,7 +5,7 @@ import type { z } from "zod";
 import { useCapability } from "./engine-client/react.js";
 import { usePlanSubmission } from "./AutomationPlanFields.js";
 
-export function PlanPreviewSave({ draft, scope, writable, saved }: { draft: PlanDraft | null; scope: string; writable: boolean; saved(id: string): void }) {
+export function PlanPreviewSave({ draft, scope, writable, saved, onBusy }: { draft: PlanDraft | null; scope: string; writable: boolean; saved(id: string): void; onBusy?(value: boolean): void }) {
   const [requested, setRequested] = useState<PlanDraft | null>(null);
   const current = draft !== null && JSON.stringify(requested) === JSON.stringify(draft);
   const preview = useCapability<z.infer<typeof PlanPreviewSchema>>("automations.plans.preview", requested, { enabled: current });
@@ -40,7 +40,9 @@ export function PlanPreviewSave({ draft, scope, writable, saved }: { draft: Plan
       <Button
         disabled={!writable || write.busy || (!write.original && (!current || !preview.isSuccess || preview.isFetching))}
         onClick={async () => {
+          onBusy?.(true);
           const result = await write.submit("automations.plans.createUser", { ...draft });
+          onBusy?.(false);
           if (result?.outcome === "completed") {
             setRequested(null);
             saved(result.plan.planId);

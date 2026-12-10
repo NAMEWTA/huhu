@@ -212,7 +212,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const capabilities = useDiscoveredCapabilities();
   const vault = useCapability<{ readOnly: boolean }>("vault.info", {});
   const readOnly = vault.data?.readOnly === true;
-  const canSchedule = vault.data?.readOnly === false && capabilities.data?.some(({ name }) => name === "automations.create");
+  const canSchedule = vault.data?.readOnly === false && capabilities.data?.some(({ name }) => name === "automations.plans.createUser");
   const [scheduling, setScheduling] = useState(false);
   const feedback = useWorkbenchFeedback("inbox");
   const engine = useEngine();

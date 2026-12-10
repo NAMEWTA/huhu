@@ -1,4 +1,4 @@
-import type { PlanSummary, PlanTrigger, TaskDispatchView, TaskDto, TaskRunSummary } from "@huhu/contracts";
+import type { PlanTrigger, TaskDispatchView, TaskDto, TaskRunSummary } from "@huhu/contracts";
 import { createContext, useContext, type ComponentType } from "react";
 import type { ModuleProps } from "./contributions.js";
 
@@ -15,9 +15,9 @@ interface TaskAutomationViews {
   taskRunLabel(row: TaskDispatchView, run: TaskRunSummary | null | undefined): string;
   describePlanTrigger(trigger: PlanTrigger, zone?: string | null): string;
   PlanScheduleControls: ComponentType<{
-    plan: PlanSummary;
+    plan: { planId: string };
     changed(): Promise<unknown>;
-    scheduleOnly?: boolean;
+    writable: boolean;
     registerLeaveGuard?: ModuleProps["registerLeaveGuard"];
   }>;
   InboxScheduleDialog?: ComponentType<{

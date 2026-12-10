@@ -18,7 +18,8 @@ test("窄屏键盘改期返回原行，从中心返回同一任务", async () =>
       intentId: randomUUID(),
     });
     await page.setViewportSize({ width: 819, height: 850 });
-    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "自动化", exact: true }).press("Enter");
+    await page.getByRole("button", { name: "工作台导航", exact: true }).press("Enter");
+    await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "自动化", exact: true }).press("Enter");
     const directory = page.getByTestId("plan-directory");
     await directory.getByLabel("管理方式").selectOption("user");
     const row = directory.locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row");

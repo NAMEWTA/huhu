@@ -769,3 +769,18 @@
     }
   }
 }
+
+@layer modules {
+  .automations-narrow-nav {
+    display: none;
+  }
+  @container automation-workbench (inline-size < 820px) {
+    .automations-workbench > .hu-tw-navigation {
+      display: none;
+    }
+    .automations-narrow-nav {
+      display: flex;
+      padding: var(--space-2);
+    }
+  }
+}
