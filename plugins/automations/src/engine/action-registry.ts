@@ -161,7 +161,7 @@ export class ActionRegistry {
         preflight: (input, context) =>
           run(context.signal, (active) => {
             assertTarget(input.target);
-            return preflight(structuredClone(input), { principal: [...context.principal], signal: active });
+            return preflight(structuredClone(input), { ...context, principal: [...context.principal], signal: active });
           }),
         execute: (input, context) =>
           run(context.signal, (active) => {

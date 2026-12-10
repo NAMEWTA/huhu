@@ -8,6 +8,8 @@ import {
   PlanHistoryPageSchema,
   PlanListPageSchema,
   PlanMutationResultSchema,
+  PlanPreviewSchema,
+  PLAN_PREVIEW_ROW_LIMIT,
   TASK_AUTOMATION_ACTIONS,
   type Caller,
   type ExecutionBinding,
@@ -15,7 +17,7 @@ import {
   type PlanRef,
   type TaskDto,
 } from "@huhu/contracts";
-import { NotificationStore } from "@huhu/kernel";
+import { KnowledgeAccessGate, NotificationStore } from "@huhu/kernel";
 import { machineId } from "@huhu/vault";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
@@ -262,6 +264,99 @@ test("模板每个时隙只创建一份，保留模板版本并按原身份重�
   expect(await call(engine, "tasks.list", {})).toHaveLength(3);
   const bypass = await engine.dispatcher.call("desktop", { capability: "homecli.runs.dispatch", input: {}, requestId: randomUUID() });
   expect(bypass).toMatchObject({ ok: false });
+});
+
+test("工作台预览复用候选与跳过原因，外部读取和运行历史仅返回安全摘要", async () => {
+  const engine = await open();
+  const chosen = await agent(engine, "预览候选甲", "match");
+  const excluded = await agent(engine, "预览跳过乙", "other");
+  const human = await call<TaskDto>(engine, "tasks.create", { title: "人工任务 · 仅供预览" });
+  const input = draft(actions.scan, vaultTarget(engine), once(time + minute), { tags: "match" });
+  const capability = "automations.plans.preview";
+  const catalog = () => planCall(engine, "list", { actionId: actions.scan, limit: 100 });
+  const plansBefore = await catalog();
+  const originalTasks = await call(engine, "tasks.list", {});
+  for (const caller of ["desktop", "web:preview"] as const) {
+    const projection = PlanPreviewSchema.parse(await call(engine, capability, input, caller));
+    expect(projection.safeSummary).toBe("可派遣任务 1 项");
+    expect(projection.details?.candidates).toEqual([{ title: chosen.title }]);
+    expect(projection.details?.skipped).toHaveLength(2);
+    expect(projection.details?.skipped).toEqual(
+      expect.arrayContaining([
+        { title: excluded.title, reason: "tag-mismatch" },
+        { title: human.title, reason: "not-agent" },
+      ]),
+    );
+  }
+  await call(engine, "gateway.update", { capability, exposed: true });
+  for (const caller of ["cli", "http", "mcp"] as const) {
+    const preview = PlanPreviewSchema.parse(await call(engine, capability, input, caller));
+    expect(preview.safeSummary).toBe("可派遣任务 1 项");
+    expect(preview.details).toBeUndefined();
+  }
+  const delegated = {
+    caller: "desktop",
+    subject: "desktop",
+    signal: new AbortController().signal,
+    delegatedBy: { pluginId: "tasks", command: "tasks.fixture", caller: "desktop", subject: "desktop", vaultInstance: fixture.runtime!.plans.executionScope().instance },
+  };
+  expect((await fixture.runtime!.plans.preview(delegated, input)).details).toBeUndefined();
+  await expect(fixture.runtime!.plans.preview({ ...delegated, delegatedBy: { ...delegated.delegatedBy, pluginId: "notes" } }, input)).rejects.toThrow();
+  const audit = await call<{ capability: string }[]>(engine, "gateway.audit.list", {});
+  expect(audit.filter((row) => row.capability === capability)).toHaveLength(3);
+  expect(JSON.stringify(audit)).not.toContain("预览候选甲");
+  expect(JSON.stringify(audit)).not.toContain("预览跳过乙");
+  expect(await catalog()).toEqual(plansBefore);
+  expect(await planCall(engine, "history", { limit: 1 })).toMatchObject({ occurrences: [] });
+  expect(await call(engine, "notifications.list", {})).toEqual([]);
+  expect(await call(engine, "tasks.list", {})).toEqual(originalTasks);
+  expect(fixture.dispatch).not.toHaveBeenCalled();
+
+  const plan = await create(engine, input);
+  await mutation(engine, "runNow", ref(plan));
+  await tick();
+  const [occurrence] = await history(engine, plan);
+  const detail = OccurrenceDetailSchema.parse(await planCall(engine, "readOccurrence", { occurrenceId: occurrence!.occurrenceId }));
+  expect(detail.effects).toMatchObject([{ domainRef: { kind: "task-automation", id: occurrence!.operationRef } }]);
+  expect(JSON.stringify(detail)).not.toContain(chosen.title);
+  expect(JSON.stringify(detail)).not.toContain(excluded.title);
+});
+
+test("工作台详情遵循知识可见范围并限制两类列表的长度", async () => {
+  const engine = await open();
+  const hidden = await agent(engine, "不可见候选");
+  for (let i = 0; i <= PLAN_PREVIEW_ROW_LIMIT; i++) {
+    await agent(engine, "限量候选 " + i);
+    await call(engine, "tasks.create", { title: "限量跳过 " + i });
+  }
+  const input = draft(actions.scan, vaultTarget(engine), once(time + minute));
+  const caller = "web:limited";
+  const gate = new KnowledgeAccessGate(
+    engine.vault.root,
+    () => ({
+      active: true,
+      available: true,
+      revision: 1,
+      roots: [hidden.path],
+      grants: [],
+      paths: [],
+    }),
+    () => [],
+  );
+  const preview = await fixture.runtime!.plans.preview(
+    {
+      caller,
+      subject: caller,
+      signal: new AbortController().signal,
+      currentKnowledge: () => gate.guard({ caller, subject: caller }),
+    },
+    input,
+  );
+  expect(preview.details).toMatchObject({ candidateCount: PLAN_PREVIEW_ROW_LIMIT + 1, skippedCount: PLAN_PREVIEW_ROW_LIMIT + 1 });
+  expect(preview.details?.candidates).toHaveLength(PLAN_PREVIEW_ROW_LIMIT);
+  expect(preview.details?.skipped).toHaveLength(PLAN_PREVIEW_ROW_LIMIT);
+  expect(JSON.stringify(preview)).not.toContain(hidden.title);
+  expect(preview.details?.skipped.every((row) => row.reason === "not-agent" && row.detail === undefined)).toBe(true);
 });
 
 test.each(["关闭工具", "撤销 Key"] as const)("带标签扫描保留原派遣，发送前%s阻止最后一次领取", async (revoke) => {

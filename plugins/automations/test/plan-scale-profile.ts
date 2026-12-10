@@ -10,8 +10,17 @@ export async function profile<T>(env: Runtime, file: string, cli: string | undef
   const copy = file + ".profile";
   const db = env.runtime.plans.database.read((connection) => connection)!;
   if (cli) copyFileSync(file, copy);
-  const trace: { sql: string; bound: string; rows: number; plan: string[] }[] = [];
+  const trace: { sql: string; rows: number; plan: string[] }[] = [];
   const prepare = db.prepare.bind(db);
+  // A database-file copy excludes connection-local change tracking. Recreate
+  // that schema and replay its transaction boundaries and cleanup on the copy.
+  const tempSchema = db.prepare("SELECT sql FROM temp.sqlite_schema WHERE sql IS NOT NULL ORDER BY rowid").all();
+  const script = [".bail on", ".mode off", ...tempSchema.map(row => String(row["sql"]).replace(/^CREATE /, "CREATE TEMP ") + ";")];
+  const exec = db.exec.bind(db);
+  const execSpy = vi.spyOn(db, "exec").mockImplementation(sql => {
+    exec(sql);
+    if (cli) script.push(".scanstats off", sql + ";");
+  });
   const plans = vi.spyOn(PlanSchema, "parse");
   const occurrences = vi.spyOn(OccurrenceSchema, "parse");
   const spy = vi.spyOn(db, "prepare").mockImplementation((sql) => {
@@ -22,9 +31,9 @@ export async function profile<T>(env: Runtime, file: string, cli: string | undef
         value: (...args: SQLInputValue[]) => {
           const result = execute(...args);
           const rows = method === "run" || result === undefined ? 0 : Array.isArray(result) ? result.length : 1;
+          if (cli) script.push(".scanstats on", ".print __statement_" + trace.length, statement.expandedSQL + ";");
           trace.push({
             sql,
-            bound: statement.expandedSQL,
             rows,
             plan: prepare("EXPLAIN QUERY PLAN " + sql)
               .all(...args)
@@ -40,8 +49,7 @@ export async function profile<T>(env: Runtime, file: string, cli: string | undef
     const result = await run();
     let scans: string[][] | undefined;
     if (cli) {
-      const script = [".bail on", ".mode off", ".scanstats on", "BEGIN;", ...trace.flatMap((entry, index) => [".print __statement_" + index, entry.bound + ";"]), "ROLLBACK;"].join("\n");
-      const output = execFileSync(cli, ["-batch", copy], { input: script, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+      const output = execFileSync(cli, ["-batch", copy], { input: script.join("\n"), encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
       scans = output
         .split(/^__statement_\d+\s*$/m)
         .slice(1)
@@ -64,6 +72,7 @@ export async function profile<T>(env: Runtime, file: string, cli: string | undef
     return { result, diagnostics: { planDecodes: plans.mock.calls.length, occurrenceDecodes: occurrences.mock.calls.length, scanstatus: Boolean(cli), queries: [...queries.values()] } };
   } finally {
     spy.mockRestore();
+    execSpy.mockRestore();
     plans.mockRestore();
     occurrences.mockRestore();
     if (cli) rmSync(copy, { force: true });
