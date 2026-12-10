@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, createRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Button } from "@huhu/ui/controls";
+import { Button, ContentButton } from "@huhu/ui/controls";
 import { copyDeferredText, readClipboardText } from "../src/components/clipboard.js";
 import { ChoiceSegmented } from "../src/components/controls.js";
 import { CrossfadeSwitch } from "../src/components/CrossfadeSwitch.js";
@@ -33,6 +33,34 @@ afterEach(async () => {
   host.remove();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+test("列表选项可用指针选中，输入保持焦点和活动后代", async () => {
+  const choose = vi.fn();
+  await act(() =>
+    root.render(
+      <>
+        <input role="combobox" aria-controls="results" aria-expanded="true" aria-activedescendant="result" />
+        <div id="results" role="listbox">
+          <ContentButton variant="option" id="result" aria-selected onClick={choose}>
+            搜索结果
+          </ContentButton>
+        </div>
+      </>,
+    ),
+  );
+  const input = host.querySelector("input")!;
+  const option = host.querySelector<HTMLButtonElement>('[role="option"]')!;
+  input.focus();
+  const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  act(() => void option.dispatchEvent(down));
+  expect(down.defaultPrevented).toBe(true);
+  expect(option.tabIndex).toBe(-1);
+  expect(option.id).toBe(input.getAttribute("aria-activedescendant"));
+  expect(option.getAttribute("aria-selected")).toBe("true");
+  act(() => option.click());
+  expect(choose).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(input);
 });
 
 function pendingWrite() {
