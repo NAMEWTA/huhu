@@ -1,5 +1,15 @@
 import { z } from "zod";
-import { ActionDescriptorSchema, BuiltinPlanDefinitionSchema, PlanMissedPolicySchema, PlanOperationSchema, type ActionDefinition, type BuiltinPlanDefinition, type PlanDefaults, type PlanMissedPolicy, type PlanOperation } from "./automation-plan-definition.js";
+import {
+  ActionDescriptorSchema,
+  BuiltinPlanDefinitionSchema,
+  PlanMissedPolicySchema,
+  PlanOperationSchema,
+  type ActionDefinition,
+  type BuiltinPlanDefinition,
+  type PlanDefaults,
+  type PlanMissedPolicy,
+  type PlanOperation,
+} from "./automation-plan-definition.js";
 import { PlanFieldPathSchema, PlanFieldValuesSchema, PlanFieldViewSchema, PlanParamsSchema, PlanScheduleSchema, type PlanObjectSelector, type PlanParams, type PlanSchedule } from "./automation-plan-fields.js";
 import { AutomationObjectRefSchema, automationId, PlanOwnerSchema, PlanRefSchema, PlanSourceSchema, type AutomationObjectRef, type PlanRef } from "./automation-plan-identity.js";
 import { CALLER_KINDS, type Caller } from "./capability.js";
@@ -89,6 +99,12 @@ export const EffectSchema = AutomationActionReceiptSchema.extend({ effectId: aut
 export type Effect = z.infer<typeof EffectSchema>;
 export type AutomationActionReceipt = z.infer<typeof AutomationActionReceiptSchema>;
 export const AutomationExecutionReceiptSchema = AutomationActionReceiptSchema.extend({
+  effects: z
+    .array(AutomationActionReceiptSchema)
+    .min(1)
+    .max(16)
+    .refine((rows) => new Set(rows.map((row) => row.operationRef)).size === rows.length)
+    .optional(),
   outcome: z.enum(["no-change", "skipped"]).optional(),
   reason: automationId.optional(),
 });
@@ -132,14 +148,17 @@ export type ScopedAutomationHandlers = Omit<AutomationActionHandlers, "execute">
 };
 
 export interface AutomationRegistration {
-  registerAction(definition: ActionDefinition, handlers: ScopedAutomationHandlers & {
-    verifyObject: VerifyAutomationObject;
-    availability?: (input: FrozenActionInput) => PlanAvailability;
-    operationRef?: (input: FrozenActionInput) => string;
-    missedPolicy?: (input: FrozenActionInput) => PlanMissedPolicy;
-    validatePlan?: (input: FrozenActionInput & { trigger: PlanSchedule }) => PlanFieldError[];
-    commandRevision?: string;
-  }): () => void;
+  registerAction(
+    definition: ActionDefinition,
+    handlers: ScopedAutomationHandlers & {
+      verifyObject: VerifyAutomationObject;
+      availability?: (input: FrozenActionInput) => PlanAvailability;
+      operationRef?: (input: FrozenActionInput) => string;
+      missedPolicy?: (input: FrozenActionInput) => PlanMissedPolicy;
+      validatePlan?: (input: FrozenActionInput & { trigger: PlanSchedule; operation: "create" | "preview" | "update" | "restoreDefaults" | "resume" }) => PlanFieldError[];
+      commandRevision?: string;
+    },
+  ): () => void;
   registerBuiltin(definition: BuiltinPlanDefinition): () => void;
 }
 
