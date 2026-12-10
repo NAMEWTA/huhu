@@ -339,7 +339,7 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
     await editor.getByRole("button", { name: "预览计划" }).click();
     await expect(editor.getByText("候选任务（1）")).toBeVisible();
     await expect(editor).toContainText("打包后的原任务");
-    await expect(editor).toContainText("打包后原会话已不可用的任务");
+    await expect(editor.getByRole("listitem").filter({ hasText: "打包后原会话已不可用的任务" })).toContainText("session_unavailable");
     const list = () => call("automations.plans.list", { actionId: "tasks.dispatch.scan", managementKind: "user", limit: 20 });
     expect(await list()).toMatchObject({ ok: true, data: { plans: [] } });
     await editor.getByRole("button", { name: "保存计划" }).click();
@@ -357,7 +357,7 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
     expect(history).toMatchObject({ ok: true, data: { occurrences: [{ timing: { trigger: "manual" } }] } });
     const [{ operationRef, occurrenceId }] = history.data.occurrences;
     const receipt = await call("tasks.automation.receipt", { operationRef });
-    expect(receipt).toMatchObject({ ok: true, data: { skipped: [expect.objectContaining({ taskId: missingId, reason: "session-unavailable", detail: "session_unavailable" })], executions: [{ receipt: { taskId, runId } }] } });
+    expect(receipt).toMatchObject({ ok: true, data: { skipped: [{ taskId: missingId, reason: "session-unavailable" }], executions: [{ receipt: { taskId, runId } }] } });
     await inspector.getByRole("button", { name: "查看触发记录" }).click();
     const row = page.locator(`tr[data-occurrence-id="${occurrenceId}"]`);
     await row.hover();
@@ -394,7 +394,7 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
   });
   const desktop = async (app: Awaited<ReturnType<typeof start>>, capability: string, input?: unknown) => {
     const result = await app.call(capability, input);
-    expect(result, capability).toMatchObject({ ok: true });
+    expect(result, [capability, result.error?.code].filter(Boolean).join(" ")).toMatchObject({ ok: true });
     return result.data;
   };
   let app: Awaited<ReturnType<typeof start>> | undefined;
@@ -489,7 +489,12 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
     await source.stop();
     app = undefined;
 
+    // The external package carries domain data. Plugin activation preferences belong to the source vault.
+    expect(existsSync(path.join(imported.data.targetDir, ".huhu", "plugins.json"))).toBe(false);
     const restored = (app = await start(imported.data.targetDir));
+    for (const id of ["mail", "safe"]) {
+      expect(await desktop(restored, "plugins.setEnabled", { id, enabled: true })).toMatchObject({ desiredEnabled: true, runtimeState: "active" });
+    }
     expect(await desktop(restored, "mail.accounts.list")).toMatchObject({ accounts: [{ accountId, authState: { "account-password": "needs-reconfiguration" } }] });
     await desktop(restored, "safe.unlock", { password: safePassword });
     const restoredSession = await desktop(restored, "safe.status");
