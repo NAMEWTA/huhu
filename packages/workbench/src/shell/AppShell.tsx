@@ -337,6 +337,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
           type="button"
           data-press
           aria-label={m.title}
+          data-module-id={m.id}
           aria-current={on ? "page" : undefined}
           onClick={(event) => {
             // Pointer and keyboard activation both expand from the icon's measured centre, relative to the workspace later.
@@ -412,6 +413,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
       ) : installedModule ? (
         <EmptyState
           title="此功能当前不可用"
+          hint={registry.moduleUnavailableReason(s.activeModule!) ?? "请查看插件状态。"}
           action={<button type="button" className="hu-btn" onClick={() => void s.openModule("plugins")}>打开插件中心</button>}
         />
       ) : (

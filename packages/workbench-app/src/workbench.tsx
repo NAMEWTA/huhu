@@ -73,7 +73,7 @@ function PluginFilter({ registry, resetList }: { registry: ContributionRegistry;
     };
   }, [qc, registry, resetList, vaultId]);
   useLayoutEffect(() => {
-    registry.setEnabledPlugins(plugins.data?.filter(hasPluginContributions).map(({ id }) => id) ?? "pending");
+    registry.setEnabledPlugins(plugins.data?.filter(hasPluginContributions).map(({ id }) => id) ?? "pending", new Map(plugins.data?.flatMap((plugin) => plugin.reasonCode ? [[plugin.id, plugin.reasonCode] as const] : [])));
   }, [plugins.data, registry]);
   return null;
 }
