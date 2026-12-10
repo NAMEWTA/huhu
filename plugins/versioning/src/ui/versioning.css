@@ -394,6 +394,10 @@
     gap: 6px;
     overflow-wrap: anywhere;
   }
+  .version-conflict-option[data-current] {
+    background: var(--selection);
+    border-radius: var(--radius-control);
+  }
   .version-conflict-view fieldset {
     min-inline-size: 0;
   }
