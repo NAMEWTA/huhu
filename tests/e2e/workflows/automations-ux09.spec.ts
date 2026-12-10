@@ -51,7 +51,7 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     await editor.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");
     await editor.getByRole("button", { name: "预览计划", exact: true }).click();
     await expect(editor.getByRole("button", { name: "保存计划", exact: true })).toBeEnabled();
-    const criteria = { actionId: DOMAIN_AUTOMATION_ACTIONS.reminder, managementKind: "user" };
+    const criteria = { actionId: DOMAIN_AUTOMATION_ACTIONS.reminder, managementKind: "user", limit: 20 };
     const created = () => call<{ plans: Plan[] }>(page, "automations.plans.list", criteria);
     expect((await created()).plans).toHaveLength(0);
     await editor.getByRole("button", { name: "保存计划", exact: true }).click();
@@ -83,7 +83,7 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
     await page.getByRole("dialog", { name: "立即运行", exact: true }).getByRole("button", { name: "确认立即运行", exact: true }).click();
     await expect(toast(page, "已受理运行请求")).toBeVisible();
-    const { occurrences } = await call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId: plan!.planId });
+    const { occurrences } = await call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId: plan!.planId, limit: 20 });
     expect(occurrences).toHaveLength(1);
     const [first] = occurrences;
     expect(first?.timing.trigger).toBe("manual");
@@ -99,6 +99,13 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     await expect(trigger).toBeFocused();
     expect((await call<{ title: string }[]>(page, "notifications.list", {})).filter(({ title }) => title === text)).toHaveLength(1);
   } finally {
+    // A failed assertion can leave the isolated fixture's real form dirty.
+    const editor = page.getByRole("dialog", { name: "新建计划", exact: true });
+    if (!page.isClosed() && (await editor.isVisible())) {
+      await page.keyboard.press("Escape");
+      const discard = page.getByRole("button", { name: "放弃更改", exact: true });
+      if (await discard.isVisible()) await discard.click({ timeout: 2500 });
+    }
     await close();
   }
 });
