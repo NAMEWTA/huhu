@@ -38,6 +38,9 @@ export interface ExplorerProps {
   /** 活动标签属于档案时侧栏切到档案上下文（S6，E02）：分区条高亮“档案”，树区域换成 `archivesPanel`。 */
   archivesActive?: boolean;
   archivesPanel?: React.ReactNode;
+  visible: boolean;
+  canCreate: boolean;
+  onNewFromTemplate(): void;
   onNewNote(folder?: string): void;
   /** A08：树里的移动 / 重命名 / 复制 / 删除之前，先落盘打开着的相关文档；false = 取消。 */
   beforeMutate(paths: string[]): Promise<boolean>;
@@ -48,7 +51,7 @@ export interface ExplorerProps {
   onMenuAction(action: "move" | "favorite" | "version", path: string, kind: "file" | "folder"): void;
   isFavorite(path: string): boolean;
   onNewFolder(parent?: string): void;
-  onMenu(note: NoteRef, anchor: HTMLElement): void;
+  onMenu(note: NoteRef, anchor: HTMLElement, point?: { x: number; y: number }): void;
   onOpenDaily(date: string): void;
   onImport(files: FileList): void;
   calendarDate: string;
@@ -70,11 +73,21 @@ export function NoteExplorer(p: ExplorerProps) {
 
   const fileRow = (note: NoteRef, depth: number) => (
     <div key={note.path} className={`hu-knowledge-tree-line${note.path === p.selected ? " is-selected" : ""}`} style={{ ["--tree-depth" as string]: depth }}>
-      <button type="button" aria-current={note.path === p.selected ? "true" : undefined} className="notes-tree-item" data-testid={note.file ? "file-item" : "note-item"} onClick={() => p.onOpen(note.path)}>
+      <button
+        type="button"
+        aria-current={note.path === p.selected ? "true" : undefined}
+        className="notes-tree-item"
+        data-testid={note.file ? "file-item" : "note-item"}
+        onClick={() => p.onOpen(note.path)}
+        onContextMenu={(event) => {
+          if (note.file) return;
+          event.preventDefault();
+          p.onMenu(note, event.currentTarget, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
+        }}
+      >
         <span className="notes-tree-spacer" />
         <FileText size={15} aria-hidden />
         <span className="notes-tree-label">{note.title}</span>
-        {note.file ? null : <span className="notes-tree-extension">.md</span>}
         {note.favorite ? <Star size={11} className="notes-star" aria-label="已星标" /> : null}
       </button>
       {p.section === "tags" && note.tags?.length ? (
@@ -84,15 +97,16 @@ export function NoteExplorer(p: ExplorerProps) {
           ))}
         </span>
       ) : null}
-      {note.file ? null : <IconButton icon={MoreHorizontal} label={`文件操作 ${note.title}`} className="hu-knowledge-tree-more" onClick={(e) => (e.stopPropagation(), p.onMenu(note, e.currentTarget))} />}
+      {note.file ? null : <IconButton icon={MoreHorizontal} label={`文件操作 ${note.title}`} aria-haspopup="menu" className="hu-knowledge-tree-more" onClick={(e) => (e.stopPropagation(), p.onMenu(note, e.currentTarget))} />}
     </div>
   );
   return (
-    <aside className="hu-resource-pane notes-note-list" aria-label="知识库">
+    <aside className="hu-resource-pane notes-note-list" aria-label="知识库" aria-hidden={!p.visible || undefined} inert={!p.visible}>
       <div className="hu-resource-head hu-knowledge-explorer-head">
         <div className="row">
           <strong className="hu-flex-fill">{n.explorer}</strong>
-          <IconButton icon={FilePlus2} label={n.newNote} onClick={() => p.onNewNote()} />
+          <IconButton icon={FilePlus2} label={n.newNote} disabled={!p.canCreate} onClick={() => p.onNewNote()} />
+          <IconButton icon={FileText} label="从模板新建" disabled={!p.canCreate} onClick={p.onNewFromTemplate} />
           <IconButton icon={FolderPlus} label={n.newFolder} onClick={() => p.onNewFolder()} />
         </div>
         <SearchBox value={p.query} onChange={p.onQuery} placeholder={n.searchPlaceholder} />
@@ -136,12 +150,6 @@ export function NoteExplorer(p: ExplorerProps) {
       ) : null}
       {p.archivesActive ? null : (
         <div className="hu-resource-list notes-explorer-tree" data-testid="notes-explorer-tree" role={p.notes.length > 0 ? "group" : undefined} aria-label={p.notes.length > 0 ? caption : undefined}>
-          <div className="notes-list-caption">
-            <button type="button" className="active">
-              {caption}
-            </button>
-            <span>{p.notes.length}</span>
-          </div>
           {p.section === "all" && !p.query ? (
             <ResourceTree
               selected={p.selected}

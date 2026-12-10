@@ -118,9 +118,12 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
               {active?.availability.detail && <p>{active.availability.detail}</p>}
               {latest && <p>{jobStates[latest.state]}</p>}
               {usage && (
-                <p>
-                  本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens
-                </p>
+                <details>
+                  <summary>技术详情</summary>
+                  <p>
+                    本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens
+                  </p>
+                </details>
               )}
               {reason && <p>{jobReasons[reason] ?? reason}</p>}
               {extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET" && <p>提取受阻。来源超出本次材料预算，可缩短原文或提高材料预算后重试。</p>}

@@ -1,18 +1,18 @@
 import type { OutlineHeading } from "@huhu/editor/rich";
 import { Button, ChoiceSegmented, CrossfadeSwitch, EmptyState, FileIcon, IconButton } from "@huhu/ui";
-import { useCapability } from "@huhu/workbench";
+import { requestOpenTask, useCapability } from "@huhu/workbench";
 import { ArrowUpRight, FileText, ListChecks, X } from "lucide-react";
 import { CommentsHost } from "./comments/CommentsHost.js";
 import { KnowledgeSources } from "./KnowledgeSources.js";
 import { n } from "./i18n.js";
 
-export type InspectorTab = "outline" | "links" | "comments" | "history" | "sources";
-type Tab = InspectorTab;
+export type InspectorTab = "outline" | "links" | "comments" | "sources";
 
 /** 文档详情抽屉（原型 knowledge-inspector）：大纲 / 关联（反向链接）/ 历史（由版本历史模块提供）。 */
 export function NoteInspector({
   id,
   path,
+  open,
   headings,
   tab,
   onTab,
@@ -27,6 +27,7 @@ export function NoteInspector({
 }: {
   id: string;
   path: string;
+  open: boolean;
   headings: readonly OutlineHeading[];
   tab: InspectorTab;
   onTab(t: InspectorTab): void;
@@ -76,18 +77,8 @@ export function NoteInspector({
         </section>
       ) : tab === "sources" ? (
         <KnowledgeSources key={path} path={path} writable={!readOnly} />
-      ) : tab === "comments" ? (
-        <CommentsHost path={path} paths={notePaths} flush={flush} readOnly={readOnly} />
       ) : (
-        <EmptyState
-          icon={FileText}
-          title={n.historyEmpty}
-          action={
-            <Button variant="primary" onClick={onOpenHistory}>
-              打开版本历史
-            </Button>
-          }
-        />
+        <CommentsHost path={path} paths={notePaths} flush={flush} readOnly={readOnly} />
       )}
     </div>
   );
@@ -96,6 +87,9 @@ export function NoteInspector({
       id={id}
       className="notes-inspector"
       aria-label={title}
+      aria-hidden={!open || undefined}
+      inert={!open}
+      data-open={open}
       data-region="detail"
       data-testid="note-inspector"
       onKeyDown={(event) => {
@@ -106,11 +100,16 @@ export function NoteInspector({
       }}
     >
       <header>
-        <h3>{tab === "outline" ? n.props.outline : tab === "links" ? n.props.links : tab === "comments" ? n.props.comments : tab === "sources" ? title : n.props.history}</h3>
+        <h3>{n.props.title}</h3>
+        {onNavigate && (
+          <Button variant="ghost" onClick={onOpenHistory}>
+            版本历史
+          </Button>
+        )}
         <IconButton icon={X} label="关闭文档详情" data-testid="note-inspector-close" onClick={onClose} />
       </header>
       <div className="hu-knowledge-inspector-nav">
-        <ChoiceSegmented label="详情分区" value={tab} onChange={(id) => setTab(id as Tab)} items={(Object.keys(labels) as Tab[]).map((id) => ({ id, label: labels[id] }))} />
+        <ChoiceSegmented label="详情分区" value={tab} onChange={(id) => setTab(id as InspectorTab)} items={(Object.keys(labels) as InspectorTab[]).map((id) => ({ id, label: labels[id] }))} />
       </div>
       <CrossfadeSwitch className="notes-inspector-switch" paneClassName="notes-inspector-pane" activeKey={tab} panes={[{ key: tab, node: panel }]} />
     </aside>
@@ -127,11 +126,21 @@ function RelatedSections({ path, onNavigate }: { path: string; onNavigate?: ((mo
         <>
           <h4>{n.relatedTasksN(tasks.data ? relatedTasks.length : null)}</h4>
           {relatedTasks.map((x) => (
-            <button key={x.id} type="button" className="notes-link-row" data-testid="related-task" onClick={() => onNavigate?.("tasks")}>
+            <Button
+              key={x.id}
+              variant="ghost"
+              className="notes-link-row"
+              data-testid="related-task"
+              disabled={!onNavigate}
+              onClick={() => {
+                requestOpenTask(x.id);
+                onNavigate?.("tasks");
+              }}
+            >
               <ListChecks size={15} aria-hidden />
               <span>{x.status === "completed" ? `✓ ${x.title}` : x.title}</span>
               <ArrowUpRight size={13} aria-hidden />
-            </button>
+            </Button>
           ))}
           {relatedTasks.length === 0 ? <p className="small muted">{n.noRelatedTasks}</p> : null}
         </>

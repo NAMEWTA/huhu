@@ -5,6 +5,7 @@ import path from "node:path";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { buildPdf } from "../helpers/pdf.js";
 import { treeItem } from "../helpers/tree.js";
+import { waitForVaultSwitch } from "./session-slow-bridge.js";
 
 const note = "引用块.md";
 const source = (text: string) => `<MirrorSource name="摘录">\n\n${text}\n\n</MirrorSource>\n`;
@@ -46,9 +47,11 @@ async function switchVault(app: ElectronApplication, page: Page, target: string)
   await app.evaluate(({ dialog }, directory) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] });
   }, target);
-  await page.getByRole("button", { name: "切换 Vault", exact: true }).click();
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+  await page.getByRole("button", { name: "切换资料库", exact: true }).click();
   await page.getByTestId("vault-open-other").click();
-  await Promise.all([page.waitForEvent("load"), page.getByTestId("svault-switch-confirm").click()]);
+  await waitForVaultSwitch(page, target);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
 }
 
 test("B01：镜像与画板读取未打开文件，更新及切 Vault 后释放旧快照", async ({ browserName }, testInfo) => {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { MotionProvider } from "@huhu/ui";
-import { EngineProvider } from "@huhu/workbench";
+import { MOTION_TOKENS, MotionProvider } from "@huhu/ui";
+import { EngineProvider, onOpenTaskRequest } from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
@@ -122,7 +122,7 @@ const tab = (name: string) => [...container.querySelectorAll<HTMLElement>('[role
 const panes = (scope: ParentNode = container) => [...scope.querySelectorAll<HTMLElement>(".hu-crossfade-pane")];
 const layers = (scope?: ParentNode) => panes(scope).map((pane) => pane.dataset["layer"]);
 
-function Inspector() {
+function Inspector({ onNavigate }: { onNavigate?: (module: string) => void } = {}) {
   const [current, setCurrent] = useState<InspectorTab>("outline");
   return (
     <div>
@@ -130,6 +130,7 @@ function Inspector() {
       <NoteInspector
         id="inspector"
         path="Note.md"
+        open
         headings={[{ line: 1, level: 1, title: "标题" } as never]}
         tab={current}
         onTab={setCurrent}
@@ -140,10 +141,30 @@ function Inspector() {
         onOpen={() => undefined}
         onJump={() => undefined}
         onOpenHistory={() => undefined}
+        {...(onNavigate && { onNavigate })}
       />
     </div>
   );
 }
+
+test("关联任务先提交当前任务 ID，再打开任务模块", async () => {
+  handlers["tasks.list"] = () => ok([{ id: "task-related", title: "整理会议", status: "open", references: [{ kind: "file", path: "Note.md" }] }]);
+  const openTask = vi.fn();
+  const unregister = onOpenTaskRequest(openTask);
+  try {
+    const navigate = vi.fn((module: string) => {
+      expect(module).toBe("tasks");
+      expect(openTask).toHaveBeenCalledExactlyOnceWith("task-related", undefined);
+    });
+    await act(async () => root.render(wrap(<Inspector onNavigate={navigate} />)));
+    await click(tab("关联"));
+    await waitFor(() => expect(container.querySelector('[data-testid="related-task"]')).not.toBeNull());
+    await click(container.querySelector<HTMLButtonElement>('[data-testid="related-task"]')!);
+    expect(navigate).toHaveBeenCalledTimes(1);
+  } finally {
+    unregister();
+  }
+});
 
 test("文档详情分区 03：200ms 淡入淡出，离场分区立刻惰性，结束后只剩当前分区；编辑器选区与焦点不动", async () => {
   await act(async () => root.render(wrap(<Inspector />)));
@@ -267,7 +288,7 @@ test("原文、Wiki 与记忆按已执行的视图渐变 200ms，晚到结果不
   expect(outgoing()?.dataset.pane).toBe("raw");
   expect(outgoing()?.hasAttribute("inert")).toBe(true);
   expect(animate.mock.calls).toHaveLength(2);
-  for (const [, timing] of vi.mocked(HTMLElement.prototype.animate).mock.calls) expect(timing).toMatchObject({ duration: 200, easing: "linear" });
+  for (const [, timing] of vi.mocked(HTMLElement.prototype.animate).mock.calls) expect(timing).toMatchObject({ duration: MOTION_TOKENS.peer, easing: MOTION_TOKENS.easeOut });
 
   await click(tab("记忆"));
   await submit();

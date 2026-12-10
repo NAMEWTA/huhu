@@ -1358,14 +1358,15 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     }
   });
 
-  test("merge：同一行冲突写入标记并报告块数", async () => {
+  test("merge：保留同一行冲突中的草稿与磁盘原文", async () => {
     const eng = new FakeEngine({ "a.md": "x" });
     const s = mk(eng);
     await s.load();
     s.setText("mine");
     eng.externalWrite("a.md", "theirs");
     expect(await s.merge()).toBe(1);
-    expect(s.currentText()).toContain("<<<<<<< 我的修改");
+    expect(s.currentText()).toBe("mine");
+    expect(await s.readDisk()).toBe("theirs");
   });
 
   test("外部变更：干净缓冲直接载入；有未保存编辑进入冲突；保存中不打断", async () => {

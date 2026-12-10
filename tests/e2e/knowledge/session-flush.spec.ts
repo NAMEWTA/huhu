@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { openApp, rmTree, root } from "../helpers/launch.js";
 import { openNoteProperties, treeFolder, treeItem, treeMenu, treeRename, treeSettled } from "../helpers/tree.js";
-import { call, engineReady, holdBridgeTimers } from "./session-slow-bridge.js";
+import { call, engineReady, holdBridgeTimers, waitForVaultSwitch } from "./session-slow-bridge.js";
 
 const name = "退出交付.md";
 const original = "# 重新打开\n\n初始正文\n";
@@ -995,7 +995,7 @@ test("C06 切笔记排空待结算文本，无编辑重开保留字节和 mtime"
   }
 });
 
-test("C06 切 Vault 前从尚未报告 dirty 的编辑器收集修改", async () => {
+test("C06 切换资料库 前从尚未报告 dirty 的编辑器收集修改", async () => {
   const { app, page, vault, close } = await openApp();
   const otherVault = mkdtempSync(path.join(tmpdir(), "huhu-c06-other-"));
   try {
@@ -1015,22 +1015,19 @@ test("C06 切 Vault 前从尚未报告 dirty 的编辑器收集修改", async ()
     await app.evaluate(({ dialog }, target) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] });
     }, otherVault);
-    await page.getByRole("button", { name: "切换 Vault", exact: true }).click();
+    await page.getByRole("button", { name: "切换资料库", exact: true }).click();
     await page.getByTestId("vault-open-other").click();
     await expect(page.getByTestId("svault-dirty-list")).toContainText(name);
     expect(await source()).toContain(last);
-    await Promise.all([page.waitForEvent("load"), page.getByTestId("svault-switch-draft").click()]);
-    await engineReady(page);
-    expect(await page.evaluate(async () => (await window.huhuHost.vault?.state())?.path)).toBe(otherVault);
+    await page.getByTestId("svault-switch-draft").click();
+    await waitForVaultSwitch(page, otherVault);
     expect(readFileSync(file, "utf8")).toBe(clean);
-    await page.getByRole("button", { name: "切换 Vault", exact: true }).click();
+    await page.getByRole("button", { name: "切换资料库", exact: true }).click();
     await page
       .getByTestId("vault-recent-item")
       .filter({ hasText: path.basename(vault) })
       .click();
-    await Promise.all([page.waitForEvent("load"), page.getByTestId("svault-switch-confirm").click()]);
-    await engineReady(page);
-    expect(await page.evaluate(async () => (await window.huhuHost.vault?.state())?.path)).toBe(vault);
+    await waitForVaultSwitch(page, vault);
     const draft = await call<{ text: string }>(page, "notes.draft.get", { path: name });
     expect(draft.text).toContain(last);
     await reopenFromSearch(page);
@@ -1042,7 +1039,7 @@ test("C06 切 Vault 前从尚未报告 dirty 的编辑器收集修改", async ()
   }
 });
 
-test("C06 两篇笔记切 Vault 时，回执待定且已撤销的笔记也保留草稿", async () => {
+test("C06 两篇笔记切换资料库 时，回执待定且已撤销的笔记也保留草稿", async () => {
   const ordinaryNote = "另一篇脏稿.md";
   const ordinaryOriginal = "另一篇正文\n";
   const ordinaryEdited = `另一篇正文${last}\n`;
@@ -1088,7 +1085,7 @@ test("C06 两篇笔记切 Vault 时，回执待定且已撤销的笔记也保留
     await page.keyboard.insertText(last);
     await expect(page.getByTestId("save-state")).toHaveText("未保存修改");
     await treeItem(page, name).click();
-    // 停放时的草稿写入尚未结算，普通脏稿仍在切 Vault 的参与者列表中。
+    // 停放时的草稿写入尚未结算，普通脏稿仍在切换资料库 的参与者列表中。
     await expect.poll(() => ordinaryDrafts).toBe(1);
     await editor.getByText("初始正文", { exact: true }).click();
     await page.keyboard.press("End");
@@ -1106,36 +1103,28 @@ test("C06 两篇笔记切 Vault 时，回执待定且已撤销的笔记也保留
     await app.evaluate(({ dialog }, target) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] });
     }, otherVault);
-    await page.getByRole("button", { name: "切换 Vault", exact: true }).click();
+    await page.getByRole("button", { name: "切换资料库", exact: true }).click();
     await page.getByTestId("vault-open-other").click();
     const dirtyList = page.getByTestId("svault-dirty-list");
     await expect(dirtyList).toContainText(ordinaryNote);
     await expect.soft(dirtyList).toContainText(name);
-    await Promise.all([
-      page.waitForEvent("load"),
-      (async () => {
-        await page.getByTestId("svault-switch-draft").click();
-        releaseParkedDraft.resolve();
-        // 第二篇的切换留稿请求已发出，说明本轮参与者筛选已经完成。
-        await expect.poll(() => ordinaryDrafts).toBeGreaterThanOrEqual(2);
-        releaseSaveReceipt.resolve();
-        releaseParkedRead.resolve();
-        releaseSwitchDraft.resolve();
-      })(),
-    ]);
+    await page.getByTestId("svault-switch-draft").click();
+    releaseParkedDraft.resolve();
+    // 第二篇的切换留稿请求已发出，说明本轮参与者筛选已经完成。
+    await expect.poll(() => ordinaryDrafts).toBeGreaterThanOrEqual(2);
+    releaseSaveReceipt.resolve();
+    releaseParkedRead.resolve();
+    releaseSwitchDraft.resolve();
+    await waitForVaultSwitch(page, otherVault);
     await page.unrouteAll({ behavior: "wait" });
-    await engineReady(page);
-    expect(await page.evaluate(async () => (await window.huhuHost.vault?.state())?.path)).toBe(otherVault);
     expect(readFileSync(file, "utf8")).toBe(diskAfterSave);
 
-    await page.getByRole("button", { name: "切换 Vault", exact: true }).click();
+    await page.getByRole("button", { name: "切换资料库", exact: true }).click();
     await page
       .getByTestId("vault-recent-item")
       .filter({ hasText: path.basename(vault) })
       .click();
-    await Promise.all([page.waitForEvent("load"), page.getByTestId("svault-switch-confirm").click()]);
-    await engineReady(page);
-    expect(await page.evaluate(async () => (await window.huhuHost.vault?.state())?.path)).toBe(vault);
+    await waitForVaultSwitch(page, vault);
     expect(await call(page, "notes.draft.get", { path: ordinaryNote })).toMatchObject({ text: ordinaryEdited });
     expect(await call(page, "notes.draft.get", { path: name })).toMatchObject({ text: original });
     await openNote(page);

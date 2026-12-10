@@ -2,9 +2,9 @@ import { SystemDeleteDialog } from "@huhu/workbench";
 import { replaceBody, splitDocument } from "@huhu/vault/markdown";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import type { ArchiveDetailDto, ArchiveDto, ArchiveFieldDef, ArchiveTypeDto } from "@huhu/contracts";
-import { Badge, Banner, Button, Dialog, EmptyState, Field, IconButton, SearchBox, SwipeActionRow } from "@huhu/ui";
+import { ActionMenu, Badge, Banner, Button, Dialog, EmptyState, Field, IconButton, SearchBox, Select, SwipeActionRow, useRetainedValue } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient, useReferenceIndex } from "@huhu/workbench";
-import { ArrowUpRight, FilePlus2, FileText, Folder, MoreHorizontal, Paperclip, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowUpRight, FilePlus2, FileText, Folder, MoreHorizontal, Paperclip, Pencil, Plus, Trash2 } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { DocumentSession, SessionSnapshot } from "../documents/DocumentSession.js";
 import { n, t } from "../i18n.js";
@@ -58,7 +58,6 @@ export function ArchivesHome({ onOpenType }: { onOpenType(path: string): void })
           <p className="small muted">{a.homeHint}</p>
         </div>
         <div className="row">
-          <IconButton icon={RefreshCw} label={a.refresh} onClick={() => void types.refetch()} />
           <Button variant="primary" icon={Plus} onClick={() => setDialog(true)} data-testid="archive-category-new">
             {a.newType}
           </Button>
@@ -134,10 +133,16 @@ export function ArchiveTypeView({
   useRefetchOnFocus(() => (void types.refetch(), void rows.refetch()));
   const type = (types.data ?? []).find((t) => t.path === path) ?? null;
   const [dialog, setDialog] = useState<null | "new" | "fields" | "rename" | "delete">(null);
+  const shownDialog = useRetainedValue(dialog);
   const [menu, setMenu] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLButtonElement | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const close = () => (setDialog(null), setError(null), setName(""));
+  const close = () => setDialog(null);
+  const resetDialog = () => {
+    setError(null);
+    setName("");
+  };
   const [deleting, setDeleting] = useState<RowDeletion | null>(null);
   // The event-driven refresh can drop the row before the deletion receipt arrives.
   const [snapshot, setSnapshot] = useState<(RowDeletion & { collapsing: boolean }) | null>(null);
@@ -188,26 +193,31 @@ export function ArchiveTypeView({
         </div>
         <div className="row">
           <SearchBox value={query} onChange={setQuery} placeholder={a.search} />
-          <IconButton icon={RefreshCw} label={a.refresh} onClick={() => void rows.refetch()} />
           <Button icon={Pencil} disabled={Boolean(type?.encodingIssue)} onClick={() => setDialog("fields")} data-testid="archive-edit-fields">
             {a.editFields}
           </Button>
           <Button variant="primary" icon={Plus} disabled={Boolean(type?.encodingIssue)} onClick={() => setDialog("new")} data-testid="archive-new">
             {a.newArchive}
           </Button>
-          <div className="notes-archive-more">
-            <IconButton icon={MoreHorizontal} label={a.more} onClick={() => setMenu((v) => !v)} />
-            {menu ? (
-              <div className="shell-knowledge-file-menu notes-archive-menu" role="menu" onClick={() => setMenu(false)}>
-                <button type="button" role="menuitem" onClick={() => (setName(type?.name ?? ""), setDialog("rename"))}>
-                  {a.renameType}
-                </button>
-                <button type="button" role="menuitem" onClick={() => setDialog("delete")}>
-                  {a.deleteType}
-                </button>
-              </div>
-            ) : null}
-          </div>
+          <IconButton ref={setMenuAnchor} icon={MoreHorizontal} label={a.more} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} />
+          <ActionMenu
+            anchor={menuAnchor}
+            align="end"
+            open={menu}
+            onOpenChange={setMenu}
+            label={a.more}
+            items={[
+              {
+                id: "rename",
+                label: a.renameType,
+                run: () => {
+                  setName(type?.name ?? "");
+                  setDialog("rename");
+                },
+              },
+              { id: "delete", label: a.deleteType, tone: "danger", run: () => setDialog("delete") },
+            ]}
+          />
         </div>
       </header>
       {type?.encodingIssue ? (
@@ -278,12 +288,13 @@ export function ArchiveTypeView({
           confirmTestId="archive-row-delete-confirm"
         />
       ) : null}
-      {dialog === "new" ? (
+      {shownDialog === "new" ? (
         <Dialog
-          open
+          open={dialog === "new"}
           title={a.newArchiveTitle(type?.name ?? "")}
           error={error}
           onClose={close}
+          onClosed={resetDialog}
           testId="archive-dialog"
           actions={
             <>
@@ -300,14 +311,23 @@ export function ArchiveTypeView({
         </Dialog>
       ) : null}
       {dialog === "fields" && type ? (
-        <TypeEditorDialog type={type} error={error} onClose={close} onSave={(v) => run(() => call("archives.types.save", { path, name: type.name, icon: v.icon, fields: v.fields, renames: v.renames }))} />
+        <TypeEditorDialog
+          type={type}
+          error={error}
+          onClose={() => {
+            close();
+            resetDialog();
+          }}
+          onSave={(v) => run(() => call("archives.types.save", { path, name: type.name, icon: v.icon, fields: v.fields, renames: v.renames }))}
+        />
       ) : null}
-      {dialog === "rename" ? (
+      {shownDialog === "rename" ? (
         <Dialog
-          open
+          open={dialog === "rename"}
           title={a.renameType}
           error={error}
           onClose={close}
+          onClosed={resetDialog}
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>
@@ -331,7 +351,18 @@ export function ArchiveTypeView({
           </Field>
         </Dialog>
       ) : null}
-      {dialog === "delete" ? <SystemDeleteDialog capability="archives.types.delete" entries={[{ path: path, input: { path: path } }]} onClose={close} onRemoved={onOpenHome} confirmTestId="archive-delete-confirm" /> : null}
+      {dialog === "delete" ? (
+        <SystemDeleteDialog
+          capability="archives.types.delete"
+          entries={[{ path: path, input: { path: path } }]}
+          onClose={() => {
+            close();
+            resetDialog();
+          }}
+          onRemoved={onOpenHome}
+          confirmTestId="archive-delete-confirm"
+        />
+      ) : null}
     </section>
   );
 }
@@ -384,9 +415,15 @@ export function ArchiveView({
   const [confirmReload, setConfirmReload] = useState(false);
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
+  const shownDialog = useRetainedValue(dialog);
   const [menu, setMenu] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLButtonElement | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const close = () => (setDialog(null), setError(null), setName(""));
+  const close = () => setDialog(null);
+  const resetDialog = () => {
+    setError(null);
+    setName("");
+  };
   const run = async (fn: () => Promise<unknown>) => {
     try {
       await fn();
@@ -462,30 +499,41 @@ export function ArchiveView({
           </button>
           <h2>{d.name}</h2>
         </div>
-        <div className="notes-archive-more">
-          <IconButton icon={MoreHorizontal} label={a.more} onClick={() => setMenu((v) => !v)} />
-          {menu ? (
-            <div className="shell-knowledge-file-menu notes-archive-menu" role="menu" onClick={() => setMenu(false)}>
-              <button type="button" role="menuitem" onClick={() => (setName(d.name), setDialog("rename"))}>
-                {a.rename}
-              </button>
-              <button type="button" role="menuitem" onClick={() => (setTarget((types.data ?? []).find((t) => t.path !== d.type)?.path ?? ""), setDialog("move"))}>
-                {a.moveToType}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!d.deletionRevision}
-                title={!d.deletionRevision ? deletionUnavailable : undefined}
-                onClick={() => {
-                  if (d.deletionRevision) setDeleting({ path: d.path, expectedVersion: d.deletionRevision });
-                }}
-              >
-                {a.deleteArchive}
-              </button>
-            </div>
-          ) : null}
-        </div>
+        <IconButton ref={setMenuAnchor} icon={MoreHorizontal} label={a.more} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} />
+        <ActionMenu
+          anchor={menuAnchor}
+          align="end"
+          open={menu}
+          onOpenChange={setMenu}
+          label={a.more}
+          items={[
+            {
+              id: "rename",
+              label: a.rename,
+              run: () => {
+                setName(d.name);
+                setDialog("rename");
+              },
+            },
+            {
+              id: "move",
+              label: a.moveToType,
+              run: () => {
+                setTarget((types.data ?? []).find((t) => t.path !== d.type)?.path ?? "");
+                setDialog("move");
+              },
+            },
+            {
+              id: "delete",
+              label: a.deleteArchive,
+              tone: "danger",
+              disabled: !d.deletionRevision,
+              run: () => {
+                if (d.deletionRevision) setDeleting({ path: d.path, expectedVersion: d.deletionRevision });
+              },
+            },
+          ]}
+        />
       </header>
       {snapshot.state === "conflict" ? (
         <Banner
@@ -613,12 +661,13 @@ export function ArchiveView({
         </button>
       ))}
 
-      {dialog === "rename" ? (
+      {shownDialog === "rename" ? (
         <Dialog
-          open
+          open={dialog === "rename"}
           title={a.rename}
           error={error}
           onClose={close}
+          onClosed={resetDialog}
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>
@@ -633,12 +682,13 @@ export function ArchiveView({
           </Field>
         </Dialog>
       ) : null}
-      {dialog === "move" ? (
+      {shownDialog === "move" ? (
         <Dialog
-          open
+          open={dialog === "move"}
           title={a.moveToType}
           error={error}
           onClose={close}
+          onClosed={resetDialog}
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>
@@ -649,7 +699,7 @@ export function ArchiveView({
           }
         >
           <Field label={a.targetType}>
-            <select aria-label={a.targetType} value={target} onChange={(e) => setTarget(e.target.value)}>
+            <Select aria-label={a.targetType} value={target} onChange={(e) => setTarget(e.target.value)}>
               {(types.data ?? [])
                 .filter((t) => t.path !== d.type)
                 .map((t) => (
@@ -657,17 +707,18 @@ export function ArchiveView({
                     {t.name}
                   </option>
                 ))}
-            </select>
+            </Select>
           </Field>
         </Dialog>
       ) : null}
       {deleting ? <SystemDeleteDialog capability="archives.delete" entries={[{ path: deleting.path, input: deleting }]} onClose={() => setDeleting(null)} onRemoved={onGone} confirmTestId="archive-delete-confirm" /> : null}
-      {dialog === "note" ? (
+      {shownDialog === "note" ? (
         <Dialog
-          open
+          open={dialog === "note"}
           title={a.newNote}
           error={error}
           onClose={close}
+          onClosed={resetDialog}
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>

@@ -1,5 +1,5 @@
 import { PlainTextEditor, diagnoseJson, detectPlainFormat, lineSeparatorFor, type PlainTextEditorHandle } from "@huhu/editor";
-import { Banner, Button, Dialog, ReviewDiff } from "@huhu/ui";
+import { Banner, Button, Dialog, ReviewDiff, useRetainedValue } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
 import { Braces, Save } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -58,6 +58,7 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
   const editor = useRef<PlainTextEditorHandle>(null);
   const [note, setNote] = useState<string | null>(null);
   const [diffOf, setDiffOf] = useState<string | null>(null);
+  const presentedDiff = useRetainedValue(diffOf);
   const [confirmReload, setConfirmReload] = useState(false);
   const loaded = snap.loaded;
   const text = snap.text;
@@ -73,6 +74,14 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
   const onChange = (next: string) => {
     if (!session || next === session.currentText()) return;
     session.setText(next, "plain");
+  };
+  const viewDiff = async () => {
+    if (!session) return;
+    try {
+      setDiffOf(await session.readDisk());
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) session.setError(String(error));
+    }
   };
   const save = () => (session ? session.save() : Promise.resolve(false));
   const format = () => {
@@ -107,17 +116,18 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
               <>
                 {snap.hasUnsaved ? (
                   <>
-                    <Button variant="primary" data-testid="note-merge" onClick={() => void session.merge()}>
-                      {v.merge}
-                    </Button>
                     <Button
-                      data-testid="note-view-diff"
+                      variant="primary"
+                      data-testid="note-merge"
                       onClick={() => {
-                        void session.readDisk().then(setDiffOf, (error: unknown) => {
-                          if ((error as { name?: string })?.name !== "AbortError") session.setError(String(error));
+                        void session.merge().then((conflicts) => {
+                          if (conflicts > 0) void viewDiff();
                         });
                       }}
                     >
+                      {v.merge}
+                    </Button>
+                    <Button data-testid="note-view-diff" onClick={() => void viewDiff()}>
                       {v.viewDiff}
                     </Button>
                     <Button data-testid="note-keep-mine" onClick={() => void session.keepMine()}>
@@ -133,9 +143,9 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
           {v.conflict}
         </Banner>
       ) : null}
-      {diffOf !== null ? (
-        <Dialog open wide title={v.diffTitle} onClose={() => setDiffOf(null)} testId="note-diff-dialog" actions={<Button onClick={() => setDiffOf(null)}>{v.close}</Button>}>
-          <ReviewDiff before={diffOf} after={session?.currentText() ?? ""} path={path} writeClipboard={host()?.copyText} />
+      {presentedDiff !== null ? (
+        <Dialog open={diffOf !== null} wide title={v.diffTitle} onClose={() => setDiffOf(null)} testId="note-diff-dialog" actions={<Button onClick={() => setDiffOf(null)}>{v.close}</Button>}>
+          <ReviewDiff before={presentedDiff} after={session?.currentText() ?? ""} path={path} writeClipboard={host()?.copyText} />
         </Dialog>
       ) : null}
       {snap.draft ? (

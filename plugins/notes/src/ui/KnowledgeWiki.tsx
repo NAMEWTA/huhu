@@ -21,7 +21,6 @@ const groups = ["entity", "topic", "relation", "metric", "open-question"] as con
 const buildColumns: DataTableColumn<BuildRow>[] = [
   { id: "at", header: "时间", cell: (build) => timestamp(build.at) },
   { id: "state", header: "状态", width: 105, cell: (row) => (row.build ? <BuildBadge build={row.build} /> : <Badge>{row.state}</Badge>) },
-  { id: "occurrence", header: "发生 ID", cell: (build) => <code>{build.id}</code> },
 ];
 const timestamp = (value: string | null | undefined) => (value ? new Date(value).toLocaleString() : "—");
 type Build = NonNullable<Status["latestAttempt"]>;
@@ -193,7 +192,7 @@ export function KnowledgeWiki({
       <div className="notes-kn-wiki-layout">
         <nav className="notes-kn-wiki-nav" aria-label="Wiki 目录">
           <button type="button" aria-current={view === "home" && !current ? "page" : undefined} onClick={() => focusPage(null)}>
-            <Home size={14} aria-hidden /> 首页 _index
+            <Home size={14} aria-hidden /> 总览
           </button>
           <button
             type="button"
@@ -230,8 +229,8 @@ export function KnowledgeWiki({
             <>
               <header className="notes-kn-stack">
                 <div className="notes-knowledge-memory-actions">
-                  <Badge tone="violet">compile</Badge>
-                  <Badge>{project.trim() || "当前 Vault"}</Badge>
+                  <Badge tone="violet">知识整理</Badge>
+                  <Badge>{project.trim() || "当前资料库"}</Badge>
                 </div>
                 <h2>构建状态</h2>
               </header>
@@ -240,15 +239,20 @@ export function KnowledgeWiki({
                 <section className="notes-kn-card">
                   <div className="notes-knowledge-memory-actions">
                     <BuildBadge build={latest} />
-                    <code>{latest.occurrenceId}</code>
                   </div>
                   {latest.coverage.state !== "complete" && <Banner>{latest.reason === "MODEL_UNAVAILABLE" ? "尚未配置知识模型" : `本次构建${states[latest.state]}。最后成功构建 ${timestamp(successful?.freshness.checkedAt)}。`}</Banner>}
                   <WikiStages build={latest} activity={measured} />
-                  {measured && (
-                    <p className="notes-kn-meta">
-                      模型用量 {measured.chargedTokens} tokens · {measured.modelCalls} 次调用
+                  <details>
+                    <summary>技术详情</summary>
+                    <p>
+                      记录编号 <code>{latest.occurrenceId}</code>
                     </p>
-                  )}
+                    {measured && (
+                      <p>
+                        模型用量 {measured.chargedTokens} tokens · {measured.modelCalls} 次调用
+                      </p>
+                    )}
+                  </details>
                   <dl className="notes-kn-metrics">
                     {[
                       ["期望来源", latest.manifest.expected],
@@ -483,7 +487,7 @@ export function KnowledgeWiki({
                   select(null);
                   setPreviewPage(undefined);
                 }}
-                placeholder="Vault"
+                placeholder="当前资料库"
               />
             </Field>
             {writable && !fileSource.isLoading && !fileSource.error && selectedFile && /\.(md|txt)$/i.test(selectedFile) && (!selectedSource?.permissions.wiki || !selectedSource?.permissions.model) && (
@@ -610,7 +614,7 @@ function WikiOverride({ page }: { page: Page }) {
       ) : (
         <pre className="notes-knowledge-memory-text">{result.data.diff}</pre>
       )}
-      {result.data.truncated && <p className="notes-kn-meta">差异已达到读取预算。</p>}
+      {result.data.truncated && <p className="notes-kn-meta">差异已达到默认读取上限。</p>}
     </>
   );
 }
@@ -773,7 +777,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
           </div>
         </section>
       )}
-      {document.data?.truncated && <p role="status">预览已达到读取预算。打开笔记可查看全文。</p>}
+      {document.data?.truncated && <p role="status">预览已达到默认读取上限。打开笔记可查看全文。</p>}
       {ref && <SourcePanel key={ref} reference={ref} close={() => setRef(undefined)} open={open} />}
     </article>
   );

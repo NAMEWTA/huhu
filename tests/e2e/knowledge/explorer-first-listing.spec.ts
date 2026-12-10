@@ -84,7 +84,7 @@ test("首次挂载与新建完成同批时，真实根目录列举和树都显�
       await expect.poll(() => page.evaluate(() => typeof (window as unknown as ProbeWindow).firstListingProbe.ready)).toBe("function");
       await expect(page.getByTestId("ok-explorer")).toHaveCount(0);
       const beforeCreate = await page.evaluate(() => (window as unknown as ProbeWindow).firstListingProbe.refresh ?? 0);
-      await page.getByRole("button", { name: "新建笔记", exact: true }).first().press("Enter");
+      await page.getByRole("button", { name: "从模板新建", exact: true }).first().press("Enter");
       const dialog = page.getByTestId("new-note-dialog");
       await dialog.getByLabel("文件名").fill("首次列举");
       await page.keyboard.press("Enter");

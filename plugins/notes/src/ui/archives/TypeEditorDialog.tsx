@@ -1,5 +1,5 @@
 import type { ArchiveFieldDef, ArchiveTypeDto } from "@huhu/contracts";
-import { Button, Dialog, Field, IconButton, SortableControls, SortableList } from "@huhu/ui";
+import { Button, Dialog, Field, IconButton, Select, SortableControls, SortableList } from "@huhu/ui";
 import { Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { ARCHIVE_ICONS } from "./icons.js";
@@ -26,6 +26,7 @@ export function TypeEditorDialog({
   onClose(): void;
   onSave(v: { name: string; icon: string; fields: ArchiveFieldDef[]; renames: { from: string; to: string }[] }): Promise<unknown>;
 }) {
+  const [open, setOpen] = useState(true);
   const [name, setName] = useState(type?.name ?? "");
   const [icon, setIcon] = useState(type?.icon ?? "folder");
   const serial = useRef(0);
@@ -46,16 +47,20 @@ export function TypeEditorDialog({
   };
   return (
     <Dialog
-      open
+      open={open}
+      busy={busy}
       wide
       title={type ? a.editFieldsTitle : a.newTypeTitle}
       {...(type ? { description: a.editFieldsHint } : {})}
       error={error}
-      onClose={onClose}
+      onClose={() => setOpen(false)}
+      onClosed={onClose}
       testId="archive-category-dialog"
       actions={
         <>
-          <Button onClick={onClose}>{a.cancel}</Button>
+          <Button disabled={busy} onClick={() => setOpen(false)}>
+            {a.cancel}
+          </Button>
           <Button variant="primary" disabled={busy || !name.trim() || rows.some((r) => !r.name.trim())} onClick={() => void submit()} data-testid="archive-category-save">
             {a.save}
           </Button>
@@ -67,13 +72,13 @@ export function TypeEditorDialog({
           <input autoFocus aria-label={a.typeName} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label={a.icon}>
-          <select aria-label={a.icon} value={icon} onChange={(e) => setIcon(e.target.value)}>
+          <Select aria-label={a.icon} value={icon} onChange={(e) => setIcon(e.target.value)}>
             {Object.keys(ARCHIVE_ICONS).map((k) => (
               <option key={k} value={k}>
                 {k}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <div className="notes-archive-field-rows" data-testid="archive-field-rows">
           <SortableList
@@ -86,13 +91,13 @@ export function TypeEditorDialog({
             renderItem={(r, controls) => (
               <div className="notes-archive-field-row" data-testid="archive-field-row">
                 <input aria-label={a.fieldName} placeholder={a.fieldName} value={r.name} onChange={(e) => patch(r.id, { name: e.target.value })} />
-                <select aria-label={a.fieldType} value={r.type} onChange={(e) => patch(r.id, { type: e.target.value as Row["type"] })}>
+                <Select aria-label={a.fieldType} value={r.type} onChange={(e) => patch(r.id, { type: e.target.value as Row["type"] })}>
                   {(["text", "date", "url", "number"] as const).map((t) => (
                     <option key={t} value={t}>
                       {a.fieldTypes[t]}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <SortableControls controls={controls} label={r.name.trim() || a.unnamedField} />
                 <IconButton icon={Trash2} label={a.removeField} onClick={() => setRows((x) => x.filter((row) => row.id !== r.id))} />
               </div>

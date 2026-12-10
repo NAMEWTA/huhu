@@ -212,8 +212,8 @@ export function ImageView({
           <ImageCatalog dir={dir} currentPath={path} focusPath={mode === "catalog" ? focusTile : undefined} onFocused={onFocused} onOpen={openFromCatalog} />
         </div>
       ) : null}
-      {original && src && !decodeFailed ? (
-        <Dialog open title={name} onClose={() => setOriginal(false)} returnFocusRef={originalTrigger} wide>
+      {src && !decodeFailed ? (
+        <Dialog open={original} title={name} onClose={() => setOriginal(false)} returnFocusRef={originalTrigger} wide>
           <img className="notes-image-original" src={src} alt={name} onError={() => setBroken({ path, src })} />
         </Dialog>
       ) : null}
