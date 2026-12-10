@@ -1,10 +1,17 @@
-import { Select, Button, Dialog, Field } from "@huhu/ui";
+import { type DialogPresentation, Select, Button, Dialog, Field } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type RefObject } from "react";
 import type { Space } from "../shared/space.js";
 import type { WorkbenchAgent } from "../shared/workbench-agents.js";
 
-export function AssignSessionDialog({ agent, spaces, trigger, onClose, onAssigned }: { agent: WorkbenchAgent; spaces: Space[]; trigger: RefObject<HTMLElement | null>; onClose(): void; onAssigned(space: Space): void }) {
+export function AssignSessionDialog({
+  presentation,
+  agent,
+  spaces,
+  trigger,
+  onClose,
+  onAssigned,
+}: { agent: WorkbenchAgent; spaces: Space[]; trigger: RefObject<HTMLElement | null>; onClose(): void; onAssigned(space: Space): void } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const destinationId = useId();
   const [selected, setSelected] = useState("");
@@ -32,7 +39,7 @@ export function AssignSessionDialog({ agent, spaces, trigger, onClose, onAssigne
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title="归入 Space"
       initialFocusRef={cancel}
       returnFocusRef={trigger}

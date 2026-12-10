@@ -1,4 +1,4 @@
-import { controlMotion, Button, Dialog, IconButton } from "@huhu/ui";
+import { type DialogPresentation, controlMotion, Button, Dialog, IconButton } from "@huhu/ui";
 import { ChevronRight, PanelRight, X, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { SpaceLayout } from "../shared/workspace-layout.js";
@@ -16,7 +16,7 @@ function recent() {
   }
 }
 
-export function WorkbenchPalette({ mode, actions, onClose }: { mode: "commands" | "search"; actions: WorkbenchCommand[]; onClose(): void }) {
+export function WorkbenchPalette({ presentation, mode, actions, onClose }: { mode: "commands" | "search"; actions: WorkbenchCommand[]; onClose(): void } & { presentation?: DialogPresentation }) {
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const [recents] = useState(recent);
@@ -40,7 +40,7 @@ export function WorkbenchPalette({ mode, actions, onClose }: { mode: "commands" 
     if (active >= 0) document.querySelector('[data-agent-command-active="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
   return (
-    <Dialog open title={mode === "commands" ? "工作台命令" : "转到工作区或 Agent"} onClose={onClose} dismissOnBackdrop>
+    <Dialog {...(presentation ?? { open: true })} title={mode === "commands" ? "工作台命令" : "转到工作区或 Agent"} onClose={onClose} dismissOnBackdrop>
       <form
         onSubmit={(event) => {
           event.preventDefault();

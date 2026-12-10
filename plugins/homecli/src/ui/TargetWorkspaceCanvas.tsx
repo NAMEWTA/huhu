@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { FolderOpen, Plus } from "lucide-react";
-import { Button, Dialog, EmptyState, Field, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, EmptyState, Field, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
 import { terminalToken, CapabilityError, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
 import type { MachineTerminalView, TargetPaneTerminal } from "../shared/machines.js";
 import { leaves, movePane, replacePane, sessionPlacement, type ManagedLaunchReceipt, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
@@ -545,28 +545,33 @@ export function TargetWorkspaceCanvas({
           onLaunch={(trigger) => chooseLaunch({ kind: "tab" }, trigger)}
         />
       )}
-      {launcher ? (
-        <LaunchMenu
-          trigger={launcher.trigger}
-          machine={machine}
-          space={spaceName}
-          root={rootDirectory}
-          destination={launcher}
-          split={launcher.split}
-          worktrees={worktrees}
-          templates={templates.data}
-          templateError={templates.error?.message}
-          preferredTemplate={launcher.template}
-          remoteScope={{ spaceId, spaceRevision: launcher.spaceRevision }}
-          settings={emptyAgentSettings()}
-          onLaunch={submit}
-          onOpenSettings={() => {
-            setLauncher(undefined);
-            onOpenSettings();
-          }}
-          onClose={() => setLauncher(undefined)}
-        />
-      ) : null}
+      <DialogPresence>
+        {(presentation) =>
+          launcher ? (
+            <LaunchMenu
+              presentation={presentation}
+              trigger={launcher.trigger}
+              machine={machine}
+              space={spaceName}
+              root={rootDirectory}
+              destination={launcher}
+              split={launcher.split}
+              worktrees={worktrees}
+              templates={templates.data}
+              templateError={templates.error?.message}
+              preferredTemplate={launcher.template}
+              remoteScope={{ spaceId, spaceRevision: launcher.spaceRevision }}
+              settings={emptyAgentSettings()}
+              onLaunch={submit}
+              onOpenSettings={() => {
+                setLauncher(undefined);
+                onOpenSettings();
+              }}
+              onClose={() => setLauncher(undefined)}
+            />
+          ) : null
+        }
+      </DialogPresence>
       {parkPreview && (
         <div className="homecli-target-terminal" aria-label={parkPreview.label}>
           <div className="row">
@@ -693,47 +698,56 @@ export function TargetWorkspaceCanvas({
           )}
         </div>
       ) : null}
-      {rename ? (
-        <Dialog
-          open
-          title="重命名分栏"
-          onClose={() => setRename(undefined)}
-          actions={
-            <Button
-              variant="primary"
-              disabled={!rename.name.trim()}
-              onClick={() => {
-                paneAction(rename.id, { kind: "rename", name: rename.name.trim() });
-                setRename(undefined);
-              }}
-            >
-              保存
-            </Button>
-          }
-        >
-          <Field label="分栏名称">
-            <input aria-label="分栏名称" value={rename.name} onChange={(event) => setRename({ ...rename, name: event.currentTarget.value })} />
-          </Field>
-        </Dialog>
-      ) : null}
-      {closing && (
-        <WorkspaceCloseDialog
-          kind={closing.input.selection.kind}
-          preview={closing.preview}
-          busy={busy}
-          trigger={trigger}
-          onCancel={() => setClosing(undefined)}
-          onConfirm={(terminate) =>
-            void perform(async () => {
-              try {
-                await applyClose(closing.input, terminate, closing.preview.confirmation);
-              } finally {
-                setClosing(undefined);
+      <DialogPresence>
+        {(presentation) =>
+          rename ? (
+            <Dialog
+              {...presentation}
+              title="重命名分栏"
+              onClose={() => setRename(undefined)}
+              actions={
+                <Button
+                  variant="primary"
+                  disabled={!rename.name.trim()}
+                  onClick={() => {
+                    paneAction(rename.id, { kind: "rename", name: rename.name.trim() });
+                    setRename(undefined);
+                  }}
+                >
+                  保存
+                </Button>
               }
-            })
-          }
-        />
-      )}
+            >
+              <Field label="分栏名称">
+                <input aria-label="分栏名称" value={rename.name} onChange={(event) => setRename({ ...rename, name: event.currentTarget.value })} />
+              </Field>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          closing && (
+            <WorkspaceCloseDialog
+              presentation={presentation}
+              kind={closing.input.selection.kind}
+              preview={closing.preview}
+              busy={busy}
+              trigger={trigger}
+              onCancel={() => setClosing(undefined)}
+              onConfirm={(terminate) =>
+                void perform(async () => {
+                  try {
+                    await applyClose(closing.input, terminate, closing.preview.confirmation);
+                  } finally {
+                    setClosing(undefined);
+                  }
+                })
+              }
+            />
+          )
+        }
+      </DialogPresence>
     </section>
   );
 }

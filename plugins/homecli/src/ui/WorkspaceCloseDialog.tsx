@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import { useRef, type RefObject } from "react";
 import type { infer as SchemaOutput } from "zod";
 import type { closePreview, closePreviewOutput, WorkspaceCloseResult } from "../engine/workspace-layout.js";
@@ -12,6 +12,7 @@ export function describeCloseResults(results: WorkspaceCloseResult["results"]) {
 }
 
 export function WorkspaceCloseDialog({
+  presentation,
   kind,
   preview,
   space,
@@ -27,13 +28,13 @@ export function WorkspaceCloseDialog({
   busy: boolean;
   onCancel(): void;
   onConfirm(terminate: boolean): void;
-}) {
+} & { presentation?: DialogPresentation }) {
   const cancel = useRef<HTMLButtonElement>(null);
   const single = kind === "pane" || kind === "session";
   const canTerminate = preview.terminals.some(({ action }) => action === "terminate");
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       compact={single || kind === "space"}
       title={single ? "终止进程" : kind === "tabs" ? "关闭选中的标签？" : "收起全部视图"}
       testId={single ? "workspace-pane-close-dialog" : kind === "space" ? "workspace-hide-all-dialog" : "workspace-close-dialog"}

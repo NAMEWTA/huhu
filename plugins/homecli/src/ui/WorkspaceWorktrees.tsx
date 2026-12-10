@@ -1,4 +1,4 @@
-import { Button, Dialog, EmptyState, Field } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, EmptyState, Field } from "@huhu/ui";
 import { host, queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { ArrowLeft, FolderOpen, Plus, RefreshCw } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
@@ -212,65 +212,69 @@ export function WorkspaceWorktrees({
         </div>
       ))}
       {error && !removal ? <p role="alert">{error}</p> : null}
-      {removal ? (
-        <Dialog
-          open
-          title={remote ? "移除 worktree？" : "移除本机 worktree？"}
-          error={error}
-          busy={busy}
-          initialFocusRef={cancel}
-          onClose={closeRemoval}
-          actions={
-            <>
-              <Button ref={cancel} disabled={busy} onClick={closeRemoval}>
-                取消
-              </Button>
-              <Button
-                variant="danger"
-                disabled={busy || (needsAck && !ack) || (!remote && removal.dirty.length > 0)}
-                onClick={() =>
-                  void perform(async () => {
-                    await engine.call(`${cap}.remove`, { ...source, root: removal.root, revision: removal.revision }, { write: true });
-                    onRemoved(removal.root);
-                    closeRemoval();
-                    await list.refetch();
-                  })
-                }
-              >
-                移除 worktree
-              </Button>
-            </>
-          }
-        >
-          <p>{removal.root} · 分支保留</p>
-          {removal.dirty.length > 0 ? (
-            <>
-              <strong>{remote ? "待删除的未提交文件" : "请先提交或移走下列文件"}</strong>
-              <ul>
-                {removal.dirty.map((file) => (
-                  <li key={file}>{file}</li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-          {removal.unpushed.length > 0 ? (
-            <>
-              <strong>未推送提交</strong>
-              <ul>
-                {removal.unpushed.map((commit) => (
-                  <li key={commit}>{commit}</li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-          {needsAck && (
-            <label>
-              <input type="checkbox" checked={ack} onChange={(e) => setAck(e.currentTarget.checked)} />
-              确认以上影响
-            </label>
-          )}
-        </Dialog>
-      ) : null}
+      <DialogPresence>
+        {(presentation) =>
+          removal ? (
+            <Dialog
+              {...presentation}
+              title={remote ? "移除 worktree？" : "移除本机 worktree？"}
+              error={error}
+              busy={busy}
+              initialFocusRef={cancel}
+              onClose={closeRemoval}
+              actions={
+                <>
+                  <Button ref={cancel} disabled={busy} onClick={closeRemoval}>
+                    取消
+                  </Button>
+                  <Button
+                    variant="danger"
+                    disabled={busy || (needsAck && !ack) || (!remote && removal.dirty.length > 0)}
+                    onClick={() =>
+                      void perform(async () => {
+                        await engine.call(`${cap}.remove`, { ...source, root: removal.root, revision: removal.revision }, { write: true });
+                        onRemoved(removal.root);
+                        closeRemoval();
+                        await list.refetch();
+                      })
+                    }
+                  >
+                    移除 worktree
+                  </Button>
+                </>
+              }
+            >
+              <p>{removal.root} · 分支保留</p>
+              {removal.dirty.length > 0 ? (
+                <>
+                  <strong>{remote ? "待删除的未提交文件" : "请先提交或移走下列文件"}</strong>
+                  <ul>
+                    {removal.dirty.map((file) => (
+                      <li key={file}>{file}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {removal.unpushed.length > 0 ? (
+                <>
+                  <strong>未推送提交</strong>
+                  <ul>
+                    {removal.unpushed.map((commit) => (
+                      <li key={commit}>{commit}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {needsAck && (
+                <label>
+                  <input type="checkbox" checked={ack} onChange={(e) => setAck(e.currentTarget.checked)} />
+                  确认以上影响
+                </label>
+              )}
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
     </section>
   );
 }

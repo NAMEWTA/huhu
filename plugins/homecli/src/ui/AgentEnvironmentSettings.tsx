@@ -1,4 +1,4 @@
-import { Select, Button, Dialog, SettingsGroup, SettingsRow, SwipeActionRow } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Select, Button, Dialog, SettingsGroup, SettingsRow, SwipeActionRow } from "@huhu/ui";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -82,50 +82,59 @@ export function AgentEnvironmentSettings() {
           </SettingsRow>
         </SwipeActionRow>
       ))}
-      {editing ? (
-        <EnvironmentForm
-          key={editing === "new" ? "new" : editing.id}
-          profile={editing === "new" ? null : editing}
-          {...(editing === "new" && { draft })}
-          close={(snapshot) => {
-            if (editing === "new") setDraft(snapshot);
-            setEditing(null);
-          }}
-          saved={() => {
-            if (editing === "new") setDraft(undefined);
-            setEditing(null);
-            void list.refetch();
-          }}
-        />
-      ) : null}
-      {deleting ? (
-        <Dialog
-          open
-          title={`删除“${deleting.name}”？`}
-          error={removeError}
-          initialFocusRef={cancelRemove}
-          onClose={() => {
-            if (!deletingNow) setDeleting(null);
-          }}
-          actions={
-            <>
-              <Button ref={cancelRemove} disabled={deletingNow} onClick={() => setDeleting(null)}>
-                取消
-              </Button>
-              <Button variant="danger" loading={deletingNow} onClick={() => void remove()}>
-                删除启动环境
-              </Button>
-            </>
-          }
-        >
-          <p>删除此启动环境和其中的普通变量。</p>
-        </Dialog>
-      ) : null}
+      <DialogPresence>
+        {(presentation) =>
+          editing ? (
+            <EnvironmentForm
+              presentation={presentation}
+              key={editing === "new" ? "new" : editing.id}
+              profile={editing === "new" ? null : editing}
+              {...(editing === "new" && { draft })}
+              close={(snapshot) => {
+                if (editing === "new") setDraft(snapshot);
+                setEditing(null);
+              }}
+              saved={() => {
+                if (editing === "new") setDraft(undefined);
+                setEditing(null);
+                void list.refetch();
+              }}
+            />
+          ) : null
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          deleting ? (
+            <Dialog
+              {...presentation}
+              title={`删除“${deleting.name}”？`}
+              error={removeError}
+              initialFocusRef={cancelRemove}
+              onClose={() => {
+                if (!deletingNow) setDeleting(null);
+              }}
+              actions={
+                <>
+                  <Button ref={cancelRemove} disabled={deletingNow} onClick={() => setDeleting(null)}>
+                    取消
+                  </Button>
+                  <Button variant="danger" loading={deletingNow} onClick={() => void remove()}>
+                    删除启动环境
+                  </Button>
+                </>
+              }
+            >
+              <p>删除此启动环境和其中的普通变量。</p>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
     </SettingsGroup>
   );
 }
 
-function EnvironmentForm({ profile, draft, close, saved }: { profile: Profile | null; draft?: EnvironmentDraft | undefined; close(draft?: EnvironmentDraft): void; saved(): void }) {
+function EnvironmentForm({ presentation, profile, draft, close, saved }: { profile: Profile | null; draft?: EnvironmentDraft | undefined; close(draft?: EnvironmentDraft): void; saved(): void } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const form = useId();
   const [name, setName] = useState(draft?.name ?? profile?.name ?? "");
@@ -168,7 +177,7 @@ function EnvironmentForm({ profile, draft, close, saved }: { profile: Profile | 
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title={profile ? "编辑启动环境" : "新建启动环境"}
       dismissOnBackdrop={!profile}
       busy={busy}

@@ -1,4 +1,4 @@
-import { Button, ChangeFileTree, CommitGraph, Dialog, Field, IconButton, ReviewDiff, type CommitGraphDevice, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
+import { DialogPresence, Button, ChangeFileTree, CommitGraph, Dialog, Field, IconButton, ReviewDiff, type CommitGraphDevice, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo } from "react";
 import { GitBranch, RotateCw } from "lucide-react";
@@ -156,51 +156,55 @@ export function WorkbenchChanges({
           <ReviewDiff path={file.path} gitPatch={diff.data} comparison={{ labels: ["HEAD", "工作树"] }} mode="unified" />
         )
       ) : null}
-      {confirm && writable ? (
-        <Dialog
-          open
-          title="确认提交文件"
-          onClose={() => {
-            if (!busy) remember({ confirm: undefined });
-          }}
-          error={error}
-          actions={
-            <>
-              <Button disabled={busy} onClick={() => remember({ confirm: undefined })}>
-                取消
-              </Button>
-              <Button variant="primary" disabled={busy || !confirm.paths.length || !message.trim()} onClick={() => void commit(confirm)}>
-                提交所选 {confirm.paths.length} 个文件
-              </Button>
-            </>
-          }
-        >
-          <p>
-            {confirm.root} · {confirm.status.branch || "分离 HEAD"}
-          </p>
-          <ul className="homecli-tools-tree">
-            {confirm.status.files.map(({ path, state }) => (
-              <li key={path}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={confirm.paths.includes(path)}
-                    disabled={busy}
-                    onChange={(event) => {
-                      const checked = event.target.checked;
-                      remember({ confirm: { ...confirm, paths: checked ? [...confirm.paths, path] : confirm.paths.filter((name) => name !== path) } });
-                    }}
-                  />{" "}
-                  {state} {path}
-                </label>
-              </li>
-            ))}
-          </ul>
-          <Field label="提交说明" htmlFor={messageId}>
-            <input id={messageId} name="message" value={message} disabled={busy} onChange={(event) => remember({ message: event.target.value })} maxLength={2048} required />
-          </Field>
-        </Dialog>
-      ) : null}
+      <DialogPresence key={String(writable)}>
+        {(presentation) =>
+          confirm && writable ? (
+            <Dialog
+              {...presentation}
+              title="确认提交文件"
+              onClose={() => {
+                if (!busy) remember({ confirm: undefined });
+              }}
+              error={error}
+              actions={
+                <>
+                  <Button disabled={busy} onClick={() => remember({ confirm: undefined })}>
+                    取消
+                  </Button>
+                  <Button variant="primary" disabled={busy || !confirm.paths.length || !message.trim()} onClick={() => void commit(confirm)}>
+                    提交所选 {confirm.paths.length} 个文件
+                  </Button>
+                </>
+              }
+            >
+              <p>
+                {confirm.root} · {confirm.status.branch || "分离 HEAD"}
+              </p>
+              <ul className="homecli-tools-tree">
+                {confirm.status.files.map(({ path, state }) => (
+                  <li key={path}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={confirm.paths.includes(path)}
+                        disabled={busy}
+                        onChange={(event) => {
+                          const checked = event.target.checked;
+                          remember({ confirm: { ...confirm, paths: checked ? [...confirm.paths, path] : confirm.paths.filter((name) => name !== path) } });
+                        }}
+                      />{" "}
+                      {state} {path}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <Field label="提交说明" htmlFor={messageId}>
+                <input id={messageId} name="message" value={message} disabled={busy} onChange={(event) => remember({ message: event.target.value })} maxLength={2048} required />
+              </Field>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
     </div>
   );
 }

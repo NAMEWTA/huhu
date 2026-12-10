@@ -1,4 +1,4 @@
-import { Select, Badge, Button, Dialog, IconButton } from "@huhu/ui";
+import { DialogPresence, Select, Badge, Button, Dialog, IconButton } from "@huhu/ui";
 import { queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Pin, PinOff } from "lucide-react";
 import { useState } from "react";
@@ -237,38 +237,42 @@ export function HistoryPanel({
           setChosen(undefined);
         }}
       />
-      {confirmation ? (
-        <Dialog
-          open
-          title={confirmation.action === "resume" ? "恢复原会话" : "创建会话分支"}
-          description={confirmation.entry.title}
-          testId="history-launch"
-          onClose={() => setConfirmation(undefined)}
-          actions={
-            <Button
-              variant="primary"
-              onClick={() => {
-                const run = confirmation.plan[destination];
-                setConfirmation(undefined);
-                if (run) void perform(run);
-              }}
+      <DialogPresence>
+        {(presentation) =>
+          confirmation ? (
+            <Dialog
+              {...presentation}
+              title={confirmation.action === "resume" ? "恢复原会话" : "创建会话分支"}
+              description={confirmation.entry.title}
+              testId="history-launch"
+              onClose={() => setConfirmation(undefined)}
+              actions={
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    const run = confirmation.plan[destination];
+                    setConfirmation(undefined);
+                    if (run) void perform(run);
+                  }}
+                >
+                  {confirmation.action === "resume" ? "恢复会话" : "创建分支"}
+                </Button>
+              }
             >
-              {confirmation.action === "resume" ? "恢复会话" : "创建分支"}
-            </Button>
-          }
-        >
-          <p>
-            {space.name} · {confirmation.action === "fork" && confirmation.entry.provider === "pi" ? (checkoutRoot ?? space.root) : confirmation.entry.cwd}
-          </p>
-          <label>
-            打开位置{" "}
-            <Select value={destination} onChange={(event) => setDestination(event.currentTarget.value === "pane" ? "pane" : "tab")}>
-              <option value="tab">打开新标签页</option>
-              {confirmation.plan.pane ? <option value="pane">{confirmation.plan.paneLabel}</option> : null}
-            </Select>
-          </label>
-        </Dialog>
-      ) : null}
+              <p>
+                {space.name} · {confirmation.action === "fork" && confirmation.entry.provider === "pi" ? (checkoutRoot ?? space.root) : confirmation.entry.cwd}
+              </p>
+              <label>
+                打开位置{" "}
+                <Select value={destination} onChange={(event) => setDestination(event.currentTarget.value === "pane" ? "pane" : "tab")}>
+                  <option value="tab">打开新标签页</option>
+                  {confirmation.plan.pane ? <option value="pane">{confirmation.plan.paneLabel}</option> : null}
+                </Select>
+              </label>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
     </section>
   );
 }
