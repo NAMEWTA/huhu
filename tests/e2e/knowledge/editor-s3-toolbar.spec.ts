@@ -225,12 +225,13 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
 /** 使用渲染器 CSS 坐标发送真实鼠标事件，并确认该点属于目标控件。 */
 async function clickCenter(page: Page, target: import("@playwright/test").Locator): Promise<void> {
   await expect(target).toBeVisible();
-  const { x, y, hit } = await target.evaluate((el) => {
+  const { x, y, blocker } = await target.evaluate((el) => {
     const { left, top, width, height } = el.getBoundingClientRect();
     const x = left + width / 2;
     const y = top + height / 2;
-    return { x, y, hit: el.contains(document.elementFromPoint(x, y)) };
+    const hit = document.elementFromPoint(x, y);
+    return { x, y, blocker: el.contains(hit) ? null : hit?.outerHTML.slice(0, 160) ?? "视口外" };
   });
-  expect(hit, `鼠标中心被遮挡：${target}`).toBe(true);
+  expect(blocker, `鼠标中心被遮挡：${target} (${x}, ${y})`).toBeNull();
   await page.mouse.click(x, y);
 }

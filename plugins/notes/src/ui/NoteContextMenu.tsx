@@ -41,6 +41,7 @@ export function NoteContextMenu({ menu, onOpen, onDialog, onCreate, onClose, onC
   }
   return (
     <ActionMenu
+      data-notes-toolbar-menu={menu?.actions ? "" : undefined}
       anchor={menu?.anchor ?? null}
       {...(menu?.point && { point: menu.point })}
       align="end"
