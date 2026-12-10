@@ -2,6 +2,8 @@
 
 服务发行包包含 Node、Engine、CLI、Web 工作台和 Linux x86-64 原生库。用拥有 Vault 的普通用户运行。先从同一 GitHub Release 下载 `HUHU-<版本>-server-linux-amd64.tar.gz` 和 `SHA256SUMS.txt`。以下命令在下载目录执行，`version` 填入所下载的版本号。
 
+随包 Node 需要系统的 `libatomic.so.1`。在最小 Debian 系统上，该库由 `libatomic1` 提供。随包 Dockerfile 会安装它，并在构建时以服务用户运行 CLI 检查版本。
+
 ```sh
 version=0.0.4
 archive="HUHU-$version-server-linux-amd64.tar.gz"
