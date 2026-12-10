@@ -221,7 +221,7 @@ for (const mode of ["light", "dark"] as const)
       await appearance.getByRole("tab", { name: { default: "默认", compact: "紧凑", touch: "触摸" }[density], exact: true }).click();
       await enter(app, "插件中心");
       await app.locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
-      const detail = app.getByTestId("plugin-detail");
+      const detail = app.getByTestId("plugin-detail").filter({ has: app.getByRole("heading", { name: "任务", level: 2, exact: true }) });
       await expect(detail.getByRole("switch")).toBeChecked();
       await expect(detail.getByTestId("plugin-restore")).toBeDisabled();
       await expect(detail).toContainText("跟随插件默认");

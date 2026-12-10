@@ -1,0 +1,5 @@
+# UX12 收件箱真实窗口化与顺序操作
+
+Lead t2dd，本机 Core 执行者 t2f4。工作目录 /home/wta/projects/huhu/.agents/dev/worktree/seven-detail-controls。阅读本目录上级 topic.md、manifest.tsv、根 AGENTS.md，按票与 program.md 的冲突裁决执行。不得自行派发。在 e00c92e34 基线另开分支，保全 A09 分支。Lead 同候选实证 b0f982f56 的分组仍有 21/27 个非 GC 长任务，详见 ux12-web-blocks-metrics：浅色首窗 resize 触发 #document 1747/1747 个布局对象。Tasks 的 a84675505 已通过三密度原生键盘、滚轮、尾行返焦和 AX。请将实际测量的窗口化机制适配 Inbox；复用已有 TanStack/Tasks（若提取公共 VirtualRowGroups，UI 核心只保留通用布局语义，绝无 Tasks/Inbox 内部查询或样式，保持现有 Tasks 分组测试与键盘 E2E）。移除被替代的全行分批挂载，保留真实总数/批选、物理滚轮、键盘跨分组、搜索/清除/深链定位、离场行和原相邻记录返焦。检查 resolveReturnFocus 使用逻辑 id 而非物理挂载行下标。仅涉及 CaptureRows/相关 refs 焦点、TaskPages/TaskRows 复用、UI 公共列表原语及列出文件的定向测试；t2f5 负责弹窗，不能同写其调用处。完整 1000 数据不可减少，原跨宽度、UX08 业务动作全部保留。给出真实候选、三密度单测路径和 E2E。
+
+单写者仅处理上述范围。前端工作先执行 zh-modern-web-guidance 的 search 与 retrieve。仅按 Lead 的测试时段运行单个定向单测，其他验证交 Lead。写代码时仅在指定检出提交自己的文件，禁止推送、发布或操作其他检出。读取其他目录只用于核对。交付实际 SHA、修改、已测与缺口，在 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2f4/report10.md 原子写入终稿，通过 hc send t2dd 回告；不自行领下一票。
