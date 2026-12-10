@@ -2,8 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { HuhuError, type TaskActivity, type TaskDto } from "@huhu/contracts";
-import { ExposureStore, HomeStore, type CapabilityDefinition, type HuhuApi } from "@huhu/kernel";
+import { HuhuError, type TaskDto } from "@huhu/contracts";
+import { ExposureStore, type CapabilityDefinition, type HuhuApi } from "@huhu/kernel";
 import { filesystemIdentity, OperationLog, SemanticRepository, Vault, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
@@ -13,9 +13,6 @@ import { SpaceStore } from "../../homecli/src/engine/spaces.js";
 import { createAgentDispatchExecutor } from "../../tasks/src/engine/agent-dispatch-executor.js";
 import type { ApprovedLinuxShell } from "../src/engine/approved-linux-shell.js";
 import { Scheduler } from "../src/engine/scheduler.js";
-import { FocusDeadlinePlans } from "../src/engine/focus-deadline.js";
-import { ReminderDeliveries, planReminderOccurrenceId } from "../src/engine/reminder-deliveries.js";
-import { ObservationPlans } from "../src/engine/observations.js";
 import { AutomationsService } from "../src/engine/service.js";
 import { registerTerminalEnvironments } from "../src/engine/terminal-environment.js";
 
@@ -162,184 +159,6 @@ function setup(
 const every5 = { preset: "every5", cron: "*/5 * * * *" };
 const terminalAction = { kind: "terminal", command: "echo fixture", shell: "default", spaceId: null } as const;
 const terminalSlot = new Date("2026-11-10T12:00:00Z");
-
-test("专注已结算、通知检查点写入中断后继续原发生", async () => {
-  let time = Date.parse("2026-11-10T12:00:00Z");
-  const now = () => new Date(time);
-  const { svc, root } = setup({ now });
-  const seen = new Set<string>();
-  const send = vi.fn(({ id }: { id: string }) => {
-    seen.add(id);
-  });
-  const open = (files: VaultFiles) => {
-    const home = new HomeStore({ dir: path.join(root, "home"), zone: () => "UTC", now, deadlineAvailable: () => true });
-    const plans = new FocusDeadlinePlans(home.focusDeadline(), svc, (): ReminderDeliveries => deliveries, "vault", false, now);
-    const deliveries = new ReminderDeliveries(
-      files,
-      "vault",
-      "machine",
-      svc,
-      () => undefined,
-      () => undefined,
-      { send, has: (id) => seen.has(id) },
-      now,
-      () => undefined,
-      undefined,
-      undefined,
-      undefined,
-      plans,
-    );
-    return { home, plans, deliveries };
-  };
-  const files = new VaultFiles(root);
-  const first = open(files);
-  first.home.focusAction("start");
-  const deadline = first.home.focusDeadline().current()!;
-  const id = planReminderOccurrenceId(deadline);
-  time = Date.parse(deadline.scheduledFor);
-  const original = files.write.bind(files);
-  vi.spyOn(files, "write").mockImplementation(async (rel, data, opts) => {
-    if (rel.startsWith("automations/reminder-deliveries/") && Buffer.from(data).includes('"notification":"sending"')) throw new Error("通知检查点未写入");
-    return original(rel, data, opts);
-  });
-  first.plans.tick();
-  await first.plans.close();
-  expect(first.home.focus()).toMatchObject({ completedToday: 1, running: false });
-  expect(first.deliveries.readPlanOccurrence(id)).toMatchObject({ state: "accepted" });
-  expect(send).not.toHaveBeenCalled();
-  await first.deliveries.close();
-
-  const reopened = open(new VaultFiles(root));
-  await reopened.deliveries.recover();
-  await reopened.deliveries.recover();
-  expect(reopened.home.focus()).toMatchObject({ completedToday: 1, running: false });
-  expect(reopened.deliveries.readPlanOccurrence(id)).toMatchObject({
-    state: "completed",
-    effects: [
-      { kind: "focus-settlement", state: "completed" },
-      { kind: "notification", state: "completed" },
-    ],
-  });
-  expect(send).toHaveBeenCalledTimes(1);
-  await reopened.plans.close();
-  await reopened.deliveries.close();
-});
-
-test("观察断线后继续，评论写入回执丢失时沿用原发生和评论 ID", async () => {
-  let time = Date.parse("2026-11-10T12:00:00Z");
-  let status: TaskActivity | "unknown" = "unknown";
-  const now = () => new Date(time);
-  const activeTask: TaskActivity = {
-    taskId: "task-source",
-    status: "open",
-    inputRevision: 1,
-    inputHash: "test-input",
-    observedAt: now().toISOString(),
-    execution: {
-      state: "running",
-      identity: {
-        taskId: "task-source",
-        vaultId: "vault",
-        runId: "run-original",
-        dispatchId: "dispatch-original",
-        attempt: 1,
-        sessionBinding: { machineId: "machine", sessionId: "session-original", coreId: "core", processGeneration: "generation", provider: "codex", nativeSessionId: null },
-      },
-    },
-  };
-  const { svc, root } = setup({ now });
-  const comments = new Map<string, string>();
-  const writeComment = vi.fn(async (_taskId: string, id: string, body: string) => {
-    comments.set(id, body);
-  });
-  const observed = vi.fn(async () => status);
-  const open = (files: VaultFiles) => {
-    const plans = new ObservationPlans(
-      files,
-      { vaultId: "vault", machineId: "machine" },
-      svc,
-      (): ReminderDeliveries => deliveries,
-      observed,
-      now,
-      () => undefined,
-    );
-    const deliveries = new ReminderDeliveries(
-      files,
-      "vault",
-      "machine",
-      svc,
-      () => undefined,
-      () => undefined,
-      {
-        send: () => undefined,
-        has: () => false,
-      },
-      now,
-      () => undefined,
-      () => true,
-      (id, revision, at) => plans.current(id, revision, at),
-      writeComment,
-    );
-    return { plans, deliveries };
-  };
-  const files = new VaultFiles(root);
-  const first = open(files);
-  const plan = await first.plans.create(
-    { title: "核对源任务", target: { kind: "task", id: "task-source" }, everySeconds: 1, condition: { kind: "change" }, repeat: false, stopAtTerminal: true, effect: "comment", intentId: randomUUID() },
-    new AbortController().signal,
-  );
-  await first.plans.tick();
-  expect(first.plans.read(plan.planId)).toMatchObject({ intent: "enabled", lastOccurrence: null });
-  expect(writeComment).not.toHaveBeenCalled();
-  status = activeTask;
-  time += 1_000;
-  await Promise.all([first.plans.tick(), first.plans.tick()]);
-  expect(observed).toHaveBeenCalledTimes(2);
-
-  const original = files.write.bind(files);
-  vi.spyOn(files, "write").mockImplementation(async (rel, data, opts) => {
-    if (rel.startsWith("automations/reminder-deliveries/") && Buffer.from(data).includes('"comment":"written"')) throw new Error("检查点丢失");
-    return original(rel, data, opts);
-  });
-  status = { ...activeTask, status: "completed" };
-  time += 1_000;
-  await first.plans.tick();
-  expect(comments.size).toBe(1);
-  expect([...comments.values()]).toEqual(["核对源任务：已完成"]);
-  expect(writeComment).toHaveBeenCalledTimes(1);
-  await first.plans.close();
-  await first.deliveries.close();
-
-  const restarted = open(new VaultFiles(root));
-  await restarted.deliveries.recover();
-  await restarted.plans.tick();
-  const updated = restarted.plans.read(plan.planId);
-  expect(updated).toMatchObject({ intent: "paused", nextAt: null, lastOccurrence: { state: "completed" } });
-  expect(writeComment).toHaveBeenCalledTimes(2);
-  expect(writeComment.mock.calls[0]).toEqual(writeComment.mock.calls[1]);
-  expect(comments.size).toBe(1);
-  expect(restarted.deliveries.readPlanOccurrence(updated!.lastOccurrence!.occurrenceId)).toMatchObject({ effects: [{ kind: "task-comment", state: "completed" }] });
-  const edit = {
-    planId: plan.planId,
-    expectedRevision: plan.revision,
-    intentId: randomUUID(),
-    title: "重新核对",
-    target: { kind: "task", id: "task-replacement" },
-    everySeconds: 60,
-    condition: { kind: "threshold", status: "running", seconds: 300 },
-    repeat: true,
-    stopAtTerminal: false,
-    effect: "both",
-  } as const;
-  const revised = await restarted.plans.update(edit, new AbortController().signal);
-  expect(revised).toMatchObject({ planId: plan.planId, intent: "paused", trigger: { kind: "observe", object: edit.target, everySeconds: 60 } });
-  expect(revised.revision).not.toBe(plan.revision);
-  expect(restarted.plans.configuration(plan.planId)).toMatchObject({ condition: edit.condition, repeat: true, effect: "both" });
-  expect(await restarted.plans.update(edit, new AbortController().signal)).toEqual(revised);
-  await expect(restarted.plans.update({ ...edit, intentId: randomUUID() }, new AbortController().signal)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-  await restarted.plans.close();
-  await restarted.deliveries.close();
-});
 
 async function terminalRule(svc: AutomationsService) {
   const created = await svc.create({ title: "定时终端", trigger: every5, action: terminalAction });
@@ -968,32 +787,9 @@ describe("agent 动作：任务输入", () => {
     expect((await svc.preview(id)).candidates).toEqual([]);
   });
 
-  test("tasks 插件停用：扫描跳过（预览标注）；reminder 规则正常通知", async () => {
-    const { svc, root, notes } = setup({ tasksEnabled: false });
-    const scanId = await scanRule(svc);
-    expect((await svc.preview(scanId)).tasksDisabled).toBe(true);
-    const n = await svc.create({ title: "提醒", trigger: every5, action: { kind: "reminder", mode: "notification", text: "该休息了", taskId: null } });
-    const notifications = new Set<string>();
-    const deliveries = new ReminderDeliveries(
-      new VaultFiles(root),
-      "vault",
-      "machine",
-      svc,
-      () => undefined,
-      () => undefined,
-      {
-        send: ({ id, title }) => {
-          notifications.add(id);
-          notes.push(title);
-        },
-        has: (id) => notifications.has(id),
-      },
-      () => new Date("2026-11-10T12:00:00Z"),
-      () => undefined,
-    );
-    expect(() => svc.activateTerminal(n.id, "manual")).toThrow("规则不是终端动作");
-    expect((await deliveries.activate(n.id, null))?.summary).toMatchObject({ state: "succeeded" });
-    expect(notes).toEqual(["该休息了"]);
+  test("tasks 插件停用时预览标注扫描跳过", async () => {
+    const { svc } = setup({ tasksEnabled: false });
+    expect((await svc.preview(await scanRule(svc))).tasksDisabled).toBe(true);
   });
 
   test("Space 缺失的候选被跳过", async () => {
@@ -1016,31 +812,6 @@ describe("agent 动作：任务输入", () => {
 });
 
 describe("agent 动作：提示词输入 / terminal / reminder", () => {
-  test("持久提醒分别记录通知和建任务，建任务不可用时保留失败结果", async () => {
-    const { svc, root } = setup({ tasks: [task("a")] });
-    const send = vi.fn();
-    const createFromRule = vi.fn(async (input: { taskId: string }) => task(input.taskId));
-    const deliveries = new ReminderDeliveries(
-      new VaultFiles(root),
-      "vault",
-      "machine",
-      svc,
-      () => ({ createFromRule, acceptRule: vi.fn() }),
-      (id) => `Tasks/${id}.md`,
-      { send, has: () => true },
-      () => new Date("2026-11-10T12:00:00Z"),
-      () => undefined,
-    );
-    const make = async (mode: "notification" | "task" | "both", taskId: string | null) => (await svc.create({ title: "提醒", trigger: every5, action: { kind: "reminder", mode, text: "复盘周报", taskId } })).id;
-    expect((await deliveries.activate(await make("notification", null), null))?.summary).toMatchObject({ state: "succeeded", notification: "sent" });
-    expect(createFromRule).not.toHaveBeenCalled();
-    expect((await deliveries.activate(await make("both", "a"), null))?.summary).toMatchObject({ state: "succeeded", notification: "sent", task: "created" });
-    expect(createFromRule).toHaveBeenCalledWith(expect.objectContaining({ title: "复盘周报", execution: null, body: expect.stringContaining("[[Tasks/a.md]]") }));
-    expect(send).toHaveBeenCalledTimes(2);
-    createFromRule.mockRejectedValueOnce(new HuhuError("NOT_FOUND", "任务不可用"));
-    expect((await deliveries.activate(await make("task", null), null))?.summary).toMatchObject({ state: "failed", task: "unavailable" });
-  });
-
   test("terminal：经 homecli 的 Herdr 会话运行（launch 带 command / shell / Space），automation-run 记录 sessionId，输出与退出码写入运行记录", async () => {
     const ctx = setup({ terminal: { exitCode: 0, output: "hello-terminal" } });
     const { svc, calls } = ctx;

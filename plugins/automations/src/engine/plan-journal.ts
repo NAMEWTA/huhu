@@ -123,17 +123,22 @@ export function updateOccurrence(db: DatabaseSync, before: Occurrence, next: Occ
 export const actionReceiptSchema = AutomationExecutionReceiptSchema;
 
 export function acknowledgeOccurrence(db: DatabaseSync, before: Occurrence, receipt: AutomationExecutionReceipt, retryAt: number): boolean {
-  const prior = db.prepare("SELECT operation_ref FROM effects WHERE occurrence_id = ? LIMIT 1").get(before.occurrenceId);
-  if (prior && prior["operation_ref"] !== receipt.operationRef) return false;
-  const { outcome, reason, ...value } = receipt;
-  const effect: Effect = { ...value, effectId: automationDigest([before.occurrenceId, receipt.operationRef]), occurrenceId: before.occurrenceId };
+  const { outcome, reason, effects, ...summary } = receipt;
+  const values = effects ?? [summary];
+  const previous = db.prepare("SELECT operation_ref FROM effects WHERE occurrence_id = ?").all(before.occurrenceId);
+  const refs = new Set(values.map((effect) => effect.operationRef));
+  if (previous.length && (previous.length !== refs.size || previous.some((row) => !refs.has(String(row["operation_ref"]))))) return false;
   const state = receipt.state === "accepted" ? "running" : receipt.state === "partial" ? "completed" : receipt.state;
   const next: Occurrence = { ...before, phase: "acknowledged", state: outcome === "skipped" ? "skipped" : outcome === "no-change" && state === "completed" ? "no-change" : state, reason: reason ?? null };
   if (!updateOccurrence(db, before, next, retryAt)) return false;
-  db.prepare(`
+  const save = db.prepare(`
     INSERT INTO effects (effect_id, occurrence_id, operation_ref, payload)
     VALUES (?, ?, ?, ?) ON CONFLICT (effect_id) DO UPDATE SET payload = excluded.payload
-  `).run(effect.effectId, effect.occurrenceId, effect.operationRef, JSON.stringify(EffectSchema.parse(effect)));
+  `);
+  for (const value of values) {
+    const effect: Effect = { ...value, effectId: automationDigest([before.occurrenceId, value.operationRef]), occurrenceId: before.occurrenceId };
+    save.run(effect.effectId, before.occurrenceId, value.operationRef, JSON.stringify(EffectSchema.parse(effect)));
+  }
   return true;
 }
 

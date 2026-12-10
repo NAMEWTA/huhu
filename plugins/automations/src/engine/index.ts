@@ -1,4 +1,3 @@
-import type { HcObservationTarget } from "@huhu/contracts";
 import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import path from "node:path";
@@ -15,12 +14,13 @@ import {
   type TaskAutomationAdmission,
   type TaskAutomationSelectionService,
 } from "@huhu/contracts";
-import { AutomationActionSchema, errors, isWorkbenchCaller, PERIODIC_PLANS_SERVICE, periodicPlanSourceService, type PeriodicPlanSource, type TaskActivityQuery } from "@huhu/contracts";
+import { AutomationActionSchema, errors, isWorkbenchCaller, PERIODIC_PLANS_SERVICE, periodicPlanSourceService, type PeriodicPlanSource } from "@huhu/contracts";
 import { z } from "zod";
 import { automationReceipts, automationToolOwner } from "./external-intents.js";
-import { FocusDeadlinePlans } from "./focus-deadline.js";
+import { registerFocus } from "./focus-plan.js";
+import { provideActivityPlans } from "./activity-plans.js";
+import { registerWorkbenchPlans } from "./workbench-plans.js";
 import { HoldStore } from "./holds.js";
-import { ObservationPlans, type ObservationStatus } from "./observations.js";
 import { PeriodicPlans } from "./periodic-plans.js";
 import { planManagementDescriptors } from "./plan-management.js";
 import { applyPlanRuntime, type PlanRuntimeOptions } from "./plan-runtime.js";
@@ -39,7 +39,7 @@ export { Scheduler } from "./scheduler.js";
 export { ruleToolDescriptors, type GatewayPrincipalCheck } from "./rule-tools.js";
 export { terminalEnvironmentDescriptors } from "./terminal-environment.js";
 
-const Action = z.discriminatedUnion("kind", [AutomationActionSchema.options[1].strict(), AutomationActionSchema.options[2].extend({ taskId: z.null().default(null) }).strict()]);
+const Action = AutomationActionSchema.options[1].strict();
 const hashOwner = (vault: string, subject: string) =>
   createHash("sha256")
     .update(JSON.stringify([vault, subject]))
@@ -96,9 +96,6 @@ export const automationToolDescriptors = {
   plansPreviewRuleDraft: RuleDraftPreview,
   recoverEffect: planDescriptors.recoverEffect,
   plansSubmit: planDescriptors.submit,
-  plansCreateObservation: planDescriptors.observationCreate,
-  plansReadObservation: planDescriptors.observationRead,
-  plansUpdateObservation: planDescriptors.observationUpdate,
   list: defineCapabilityDescriptor({
     name: "automations.list",
     plugin: "automations",
@@ -307,7 +304,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   const assertRuleAction = (c: Pick<CapabilityContext, "caller">, action: { kind: string } | undefined): void => {
     if (action?.kind === "terminal" && !isWorkbenchCaller(c.caller)) throw errors.permissionDenied("终端规则的外部手动使用需要固定目标批准");
   };
-  const isLegacyRule = ({ data: { action } }: Pick<ReturnType<AutomationsService["rule"]>, "data">): boolean => action.kind === "terminal" || (action.kind === "reminder" && !action.taskId);
+  const isLegacyRule = ({ data: { action } }: Pick<ReturnType<AutomationsService["rule"]>, "data">): boolean => action.kind === "terminal";
   const legacyRules = () => svc.rules().filter(isLegacyRule);
   const legacyRule = (id: string) => {
     const rule = svc.rule(id);
@@ -316,10 +313,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   };
   const runtime = applyPlanRuntime(ctx, api, {
     gate,
+    ...(opts.focusDeadline && { focusDeadline: opts.focusDeadline }),
     now,
     timeZone: zone,
     actionIds: () => [...Object.values(TASK_AUTOMATION_ACTIONS), ...Object.values(DOMAIN_AUTOMATION_ACTIONS), "mail.sync.refresh", "mail.draft.send", ...(opts.externalPlanActions?.() ?? [])],
     autostart: false,
+    userOwner: (action) => [DOMAIN_AUTOMATION_ACTIONS.prompt, DOMAIN_AUTOMATION_ACTIONS.homecliObserve].some((id) => id === action.actionId) ? { scope: "device", vaultId: api.vault.vaultId, machineId: mid } : { scope: "vault", vaultId: api.vault.vaultId },
     ...(opts.planSourceReason && { sourceReason: opts.planSourceReason }),
     ...(opts.planCallerGrants && { callerGrants: opts.planCallerGrants }),
     ...(opts.planExternalRetry && { authorizeExternalRetry: opts.planExternalRetry }),
@@ -369,24 +368,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   );
   api.provide(PERIODIC_PLANS_SERVICE, periodic);
   type TaskObservation = { comment(taskId: string, id: string, body: string): Promise<unknown> };
-  type AgentObservation = { status(id: string): Promise<ObservationStatus>; hcStatus(target: HcObservationTarget, signal: AbortSignal): Promise<ObservationStatus> };
-  const observations = new ObservationPlans(
-    stateFiles,
-    { vaultId: api.vault.vaultId, machineId: mid },
-    svc,
-    () => reminders,
-    async (target, signal) => {
-      const { kind, id } = target;
-      if (kind === "hc-machine" || kind === "hc-session") return (await api.service<AgentObservation>("homecliObservation")?.hcStatus(target, signal)) ?? "unknown";
-      if (kind === "homecli-session") return (await api.service<AgentObservation>("homecliObservation")?.status(id)) ?? "unknown";
-      return (await api.service<TaskActivityQuery>("taskActivity")?.readTaskActivity(id, signal)) ?? "unknown";
-    },
-    now,
-    (id) => api.events.publish("entity.changed", { kind: "automation-activation", id, op: "updated" }),
-    ({ kind }) => (kind === "task" ? !!api.service<TaskActivityQuery>("taskActivity") : !!api.service<AgentObservation>("homecliObservation")),
-    gate.allows,
-  );
-  const focus = opts.focusDeadline ? new FocusDeadlinePlans(opts.focusDeadline, svc, () => reminders, api.vault.vaultId, stateFiles.readOnly, now, gate.allows) : undefined;
+  const focus = opts.focusDeadline;
   const reminders: ReminderDeliveries | undefined = opts.reminderNotifications
     ? new ReminderDeliveries(
         stateFiles,
@@ -402,20 +384,26 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
           const task = currentTask(id);
           return task?.status === "open" && !task.readOnly;
         },
-        (id, revision, at) => observations.current(id, revision, at),
         async (taskId, id, body) => {
           const tasks = api.service<TaskObservation>("taskObservation");
           if (!tasks) throw errors.pluginDisabled("tasks");
           return tasks.comment(taskId, id, body);
         },
         focus,
-        gate.allows,
         (taskId, id, body) => currentTask(taskId)?.comments.some((comment) => comment.id === id && comment.event === "observation" && comment.source === "system" && comment.body === body),
         (id) => runtime.allowsSourceWork(id),
       )
     : undefined;
+  const skipPausedDeadline = () => {
+    if (!focus || !reminders || stateFiles.readOnly || gate.view().paused) return;
+    const deadline = focus.current();
+    if (deadline?.state === "enabled" && Date.parse(deadline.scheduledFor) <= now().getTime() && !gate.allows(deadline.scheduledFor)) focus.skip(deadline);
+  };
   if (reminders) {
-    api.provide("automationReminderDeliveries", reminders);
+    skipPausedDeadline();
+    if (focus) registerFocus(api, focus, runtime.plans, reminders, (error) => ctx.logger.error(error));
+    registerWorkbenchPlans(api, reminders);
+    provideActivityPlans(api, runtime.plans.database, reminders);
     api.provide(TASK_AUTOMATION_NOTIFICATION_SERVICE, reminders.taskPlanNotifications);
   }
   if (focus && reminders && opts.schedule !== false) api.provide("focusDeadlines", true);
@@ -424,12 +412,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     const heartbeat = () => {
       void runtime.tick().catch((error: unknown) => ctx.logger.error(error));
       if (!gate.view().paused) {
-        focus?.tick();
-        void observations.tick();
         void periodic.tick().catch(() => undefined);
       }
       if (beats++ % 5 === 0) {
-        void reminders?.recover().catch(() => undefined);
         void svc.reconcileTerminals().catch(() => undefined);
       }
     };
@@ -448,16 +433,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       stopped = true;
       clearInterval(timer);
       runtime.stop();
-      return Promise.all([observations.close(), periodic.close(), focus?.close(), reminders?.close()]).then(() => undefined);
+      return Promise.all([periodic.close(), reminders?.close()]).then(() => undefined);
     };
   });
 
   const activate = async (ruleId: string, at: Date | null, assertCurrent?: () => void): Promise<ActivationRecord | null> => {
-    const { action } = legacyRule(ruleId).data;
-    if (action.kind === "reminder") {
-      if (!reminders) throw errors.invalidInput("当前提醒执行服务不可用");
-      return reminders.activate(ruleId, at, assertCurrent);
-    }
+    legacyRule(ruleId);
     return svc.activateTerminal(ruleId, at ? "schedule" : "manual", at, undefined, assertCurrent);
   };
   const scheduler = new Scheduler({
@@ -468,10 +449,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       });
     },
     lastActivatedFor: (id) => {
-      const last = svc.lastActivatedFor(id);
-      const kind = legacyRule(id).data.action.kind;
-      const current = kind === "reminder" ? reminders?.lastScheduledFor(id) : null;
-      const latest = current && (!last || current > last) ? current : last;
+      const latest = svc.lastActivatedFor(id);
       const { changedAt } = gate.view();
       if (changedAt && latest && latest.getTime() < Date.parse(changedAt)) return new Date(changedAt);
       return latest;
@@ -551,13 +529,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       assertCurrent?.();
       legacyRule(id);
     });
-  const activations = () => [...svc.activations(), ...(reminders?.list() ?? [])];
+  const activations = () => svc.activations();
   const scheduleChanged = () => {
+    skipPausedDeadline();
     periodic.scheduleChanged();
     resync();
     api.events.publish("entity.changed", { kind: "automation-rule", id: "automation-state", op: "updated" });
   };
-  registerPlanCatalogue(api, { rules: svc, activeRules: legacyRules, observations, periodic, ...(focus && { focus }), now, zone, activations, deleteRule, gate, scheduleChanged, reminders });
+  registerPlanCatalogue(api, { rules: svc, activeRules: legacyRules, database: runtime.plans.database, canRecover: (id) => runtime.allowsSourceWork(id, true), periodic, now, zone, activations, deleteRule, gate, scheduleChanged, reminders });
   const defineRuleTool = <I, O>(descriptor: CapabilityDescriptor<I, O>, handler: CapabilityDefinition<NoInfer<I>, NoInfer<O>>["handler"]) =>
     api.defineCapability(opts.taskScanPrincipalCurrent ? bindCapability(descriptor, handler) : { ...descriptor, handler });
   defineRuleTool(ruleToolDescriptors.delete, async (c, i) => {
@@ -596,12 +575,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
         a = await activate(id, null);
       } else {
         if (!intentId || !expectedVersion) throw errors.invalidInput("手动运行须提供规则版本和固定的执行意图");
-        if (action.kind === "terminal") {
-          a = await svc.activateTerminal(id, "manual", null, expectedVersion);
-        } else {
-          if (!reminders) throw errors.invalidInput("当前提醒执行服务不可用");
-          a = await reminders.activateManual(id, expectedVersion, caller, intentId);
-        }
+        a = await svc.activateTerminal(id, "manual", null, expectedVersion);
       }
       if (!a) throw errors.notFound("规则未产生发生记录");
       return { activationId: a.activationId, summary: a.summary };

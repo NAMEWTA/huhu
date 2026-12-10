@@ -118,12 +118,12 @@ export class PlanScheduler {
     this.lifetime.abort();
   }
 
-  allowsSourceWork(occurrenceId: string): boolean {
+  allowsSourceWork(occurrenceId: string, retryFailedEffect = false): boolean {
     if (this.lifetime.signal.aborted || this.plans.database.readOnly) return false;
     return (
       this.plans.database.read((db) => {
         const entry = journalEntry(db, occurrenceId);
-        if (!entry || entry.occurrence.phase === "claimed" || !["running", "completed", "unknown"].includes(entry.occurrence.state)) return false;
+        if (!entry || entry.occurrence.phase === "claimed" || !(["running", "completed", "unknown"].includes(entry.occurrence.state) || (retryFailedEffect && entry.occurrence.state === "failed"))) return false;
         const eligible = this.eligible(db, entry, undefined, true);
         return typeof eligible !== "string" && this.principalAllowed(entry.occurrence, eligible, this.lifetime.signal) === true;
       }) ?? false

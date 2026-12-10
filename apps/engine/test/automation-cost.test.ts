@@ -3,14 +3,17 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { PlanSummary } from "@huhu/contracts";
+import type { Occurrence } from "@huhu/contracts";
 import { HerdrClient } from "@huhu/herdr-client";
 import { NotificationStore } from "@huhu/kernel";
 import type { HerdrCore } from "@huhu/plugin-homecli/engine";
 import { AutomationsService } from "@huhu/plugin-automations/engine";
 import { expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
-import { ObservationPlans } from "../../../plugins/automations/src/engine/observations.js";
+import { PlanScheduler } from "../../../plugins/automations/src/engine/plan-scheduler.js";
+import { journalEntry, insertOccurrence } from "../../../plugins/automations/src/engine/plan-journal.js";
+import { getPlan } from "../../../plugins/automations/src/engine/plan-records.js";
+type PlanSummary = { planId: string; revision: string; lastOccurrence: { occurrenceId: string; state: string } | null };
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 
@@ -88,11 +91,11 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
   "AU18 a shared Engine observes and delivers once across history sizes and subscriber counts",
   async () => {
     vi.stubEnv("HUHU_HOMECLI_HC_BIN", bin);
-    const realTick = ObservationPlans.prototype.tick;
-    let observations: ObservationPlans | undefined;
-    const tick = vi.spyOn(ObservationPlans.prototype, "tick").mockImplementation(function (this: ObservationPlans) {
+    const realTick = PlanScheduler.prototype.tick;
+    let observations: PlanScheduler | undefined;
+    const tick = vi.spyOn(PlanScheduler.prototype, "tick").mockImplementation(function (this: PlanScheduler) {
       // Keep the instance the Engine scheduled so the sample can drive its real tick.
-      observations = tick.mock.contexts.at(-1) as ObservationPlans | undefined;
+      observations = tick.mock.contexts.at(-1) as PlanScheduler | undefined;
       return Promise.resolve();
     });
     const rpc = vi.spyOn(HerdrClient.prototype, "call");
@@ -139,41 +142,33 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
           expect(liveTerminals).toHaveLength(1);
           expect(fixtureProcessRunning(shellPid)).toBe(true);
           const intentId = randomUUID();
-          const plan = (
-            await call<PlanSummary>(
-              running,
-              "automations.plans.createObservation",
-              {
-                title,
-                target: { kind: "homecli-session", id: session.id },
-                everySeconds: 1,
-                condition: { kind: "threshold", status: "running", seconds: 1 },
-                stopAtTerminal: false,
-                effect: "notification",
-                repeat: true,
-                intentId,
-              },
-              intentId,
-            )
-          ).data;
-          const journal = path.join(running.vault.stateDir, "automations", "activations");
-          mkdirSync(journal, { recursive: true });
-          const recorded = "2030-01-01T00:00:00.000Z";
-          const seeded = Array.from({ length: historyCount }, (_, index) =>
-            JSON.stringify({
-              activationId: `act-fixture-${index}`,
-              ruleId: plan.planId,
-              trigger: "schedule",
-              scheduledFor: recorded,
-              startedAt: recorded,
-              finishedAt: recorded,
-              summary: { state: "succeeded" },
-            }),
-          ).join("\n");
-          writeFileSync(path.join(journal, "2030-01.ndjson"), seeded);
-
-          expect(observations).toBeDefined();
-          await realTick.call(observations);
+          const {
+            data: { plan },
+          } = await call<{ plan: PlanSummary }>(running, "automations.plans.createUser", {
+            actionId: "homecli.observe.status",
+            target: { kind: "homecli-observation", id: session.id },
+            intent: "enabled",
+            trigger: { kind: "interval", every: 1, unit: "seconds" },
+            params: { title, condition: "running", seconds: 1, stopAtTerminal: false, repeat: true, effect: "notification" },
+            intentId,
+          });
+          await expect.poll(() => !!observations).toBe(true);
+          const scheduler = tick.mock.contexts.at(-1)!;
+          fixture.now = new Date(fixture.now.getTime() + 1000);
+          await realTick.call(scheduler);
+          scheduler.plans.database.write((db) => {
+            const record = getPlan(db, plan.planId)!;
+            const first = db.prepare("SELECT occurrence_id FROM occurrences WHERE plan_id=?").get(plan.planId)!;
+            const original = journalEntry(db, String(first["occurrence_id"]))!;
+            const configuration = scheduler.plans.executionPlan(db, record).configuration!;
+            for (let i = 0; i < historyCount; i++) {
+              const stamp = new Date(Date.UTC(2030, 0, 1) + 1000 * i).toISOString();
+              insertOccurrence(db, record.plan, configuration, null, original.occurrence.createdBy, { trigger: "scheduled", scheduledFor: stamp, slotKey: stamp }, "UTC", Date.parse(stamp), {
+                state: "missed",
+                reason: "outside-schedule-window",
+              });
+            }
+          });
           const sample = async (clients: number, priorOccurrences: number) => {
             const viewers = Array.from({ length: clients }, () => subscribe(running));
             sockets.push(...viewers);
@@ -185,20 +180,20 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
             const started = performance.now();
             const cpu = process.cpuUsage();
             const wakes = tick.mock.calls.length;
-            fixture.now = new Date(fixture.now.getTime() + 2_000);
+            fixture.now = new Date(fixture.now.getTime() + 1_000);
             await realTick.call(observations);
             if (clients) await expect.poll(() => viewers.map(({ notices }) => notices.length)).toEqual(viewers.map(() => 1));
             const results = await Promise.all(
               viewers.map(async ({ notices }) => {
                 const [catalogue, page] = await Promise.all([
-                  call<{ plans: PlanSummary[] }>(running, "automations.plans.list", {}),
-                  call<{ rows: { id: string; planId: string }[]; next: object | null }>(running, "automations.plans.history", { limit: 5 }),
+                  call<{ plans: PlanSummary[] }>(running, "automations.plans.list", { limit: 1, actionId: "homecli.observe.status" }),
+                  call<{ occurrences: Occurrence[]; nextCursor: string | null }>(running, "automations.plans.history", { planId: plan.planId, limit: 5 }),
                 ]);
                 expect(catalogue.data.plans).toMatchObject([{ planId: plan.planId, revision: plan.revision, lastOccurrence: { state: "completed" } }]);
-                expect(page.data.rows[0]?.id).toBe(catalogue.data.plans[0]?.lastOccurrence?.occurrenceId);
-                expect(page.data.rows).toHaveLength(Math.min(5, historyCount + priorOccurrences + 1));
-                expect(Boolean(page.data.next)).toBe(historyCount + priorOccurrences + 1 > 5);
-                return { historyRows: page.data.rows.length, responseBytes: catalogue.bytes + page.bytes, notificationFrameBytes: notices[0]!.bytes };
+                expect(page.data.occurrences[0]?.occurrenceId).toBe(catalogue.data.plans[0]?.lastOccurrence?.occurrenceId);
+                expect(page.data.occurrences).toHaveLength(Math.min(5, historyCount + priorOccurrences + 2));
+                expect(Boolean(page.data.nextCursor)).toBe(historyCount + priorOccurrences + 2 > 5);
+                return { historyRows: page.data.occurrences.length, responseBytes: catalogue.bytes + page.bytes, notificationFrameBytes: notices[0]!.bytes };
               }),
             );
             const terminalLists = rpc.mock.calls.filter(([method]) => method === "terminal.list").length;
@@ -211,13 +206,13 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
             for (const [method] of rpc.mock.calls) queryCounts[method] = (queryCounts[method] ?? 0) + 1;
             expect(terminalLists).toBeGreaterThan(0);
             expect(notifications).toBe(1);
-            if (assertCosts) expect(history.mock.calls).toHaveLength(clients ? 1 : 0);
+            if (assertCosts) expect(history.mock.calls).toHaveLength(0);
             expect(new Set(viewers.flatMap(({ notices }) => notices.map(({ id }) => id))).size).toBe(Number(clients > 0));
-            const current = (await call<{ plans: PlanSummary[] }>(running, "automations.plans.list", {})).data.plans.find(({ planId }) => planId === plan.planId)!;
+            const current = (await call<{ plans: PlanSummary[] }>(running, "automations.plans.list", { limit: 1, actionId: "homecli.observe.status" })).data.plans.find(({ planId }) => planId === plan.planId)!;
             const id = current.lastOccurrence!.occurrenceId;
-            const occurrence = (await call<{ timing: { scheduledFor: string }; acceptedAt: string; state: string }>(running, "automations.plans.readOccurrence", { occurrenceId: id })).data;
+            const { occurrence } = (await call<{ occurrence: { timing: { scheduledFor: string }; actualAt: string; state: string } }>(running, "automations.plans.readOccurrence", { occurrenceId: id })).data;
             expect(occurrence.state).toBe("completed");
-            const dueErrorMs = Date.parse(occurrence.acceptedAt) - Date.parse(occurrence.timing.scheduledFor);
+            const dueErrorMs = Date.parse(occurrence.actualAt) - Date.parse(occurrence.timing.scheduledFor);
             expect(dueErrorMs).toBeGreaterThanOrEqual(0);
             const schedulerWakeups = tick.mock.calls.length - wakes;
             viewers.forEach(({ close }) => close());
