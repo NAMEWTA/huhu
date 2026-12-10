@@ -1528,11 +1528,11 @@ describe("Engine 启动与关闭", () => {
     const plans = async () => {
       const result = await post(e, e.rendererToken, { capability: "automations.plans.list", input: { limit: 100 }, requestId: randomUUID() });
       expect(result.ok).toBe(true);
-      return (result.data as { plans: { planId: string; revision: string }[] }).plans.map(({ planId, revision }) => ({ planId, revision })).sort((a, b) => a.planId.localeCompare(b.planId));
+      return PlanListPageSchema.parse(result.data).plans.map(({ planId, revision }) => ({ planId, revision })).sort((a, b) => a.planId.localeCompare(b.planId));
     };
     const before = await plans();
     expect(before.length).toBeGreaterThan(0);
-    const call = (token: string, capability: string, input: unknown) => post(e, token, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const call = (token: string, capability: string, input: unknown): Promise<{ ok: boolean; data: unknown }> => post(e, token, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     for (const capability of ["notes.create", "notes.save", "notes.move"]) {
       expect((await call(e.rendererToken, "gateway.update", { capability, exposed: true })).ok).toBe(true);
     }
