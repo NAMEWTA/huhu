@@ -28,10 +28,15 @@ export const RecurringPeriod = z.strictObject({
 });
 export const OpenRecurring = BookVersion.extend({ rule: RecurringInput });
 export const RecurringKey = BookRef.extend({ ruleId: EntryId });
+export const EditRecurringCalendar = RecurringKey.extend({
+  expectedPlanRevision: z.string().min(1),
+  intentId: z.uuid(),
+  ...RecurringInput.pick({ frequency: true, startOn: true }).shape,
+});
 export const RetryRecurring = RecurringKey.extend({ expectedRevision: z.string(), periodId: z.string() });
 export const RecurringRow = z.strictObject({
   rule: RecurringRule,
-  plan: AutomationPlanSummarySchema.nullable(),
+  plan: AutomationPlanSummarySchema.strip().nullable(),
   periods: z.array(RecurringPeriod),
 });
 export const RecurringList = z.strictObject({ revision: z.string(), rows: z.array(RecurringRow) });

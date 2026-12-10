@@ -39,6 +39,7 @@
       "ledger.budgets.copy",
       "ledger.recurring.list",
       "ledger.recurring.create",
+      "ledger.recurring.editCalendar",
       "ledger.recurring.ensurePlan",
       "ledger.recurring.preview",
       "ledger.recurring.retry",
