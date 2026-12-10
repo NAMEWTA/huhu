@@ -119,7 +119,7 @@ test("U07 保存 90 分钟间隔，预览、目录与重开详情保持一致", 
       .toEqual([90, 90]);
     await editor.getByRole("button", { name: "保存计划" }).click();
     await expect(editor).toBeHidden();
-    const { plans } = await call<{ plans: Array<PlanRef & { intent: string; scheduleSummary: string }> }>(page, "automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.reminder });
+    const { plans } = await call<{ plans: Array<PlanRef & { intent: string; scheduleSummary: string }> }>(page, "automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.reminder, limit: 10 });
     expect(plans).toHaveLength(1);
     expect(plans[0]).toMatchObject({ intent: "paused", scheduleSummary: "每 90 分钟" });
     await page.reload();
