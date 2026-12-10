@@ -283,22 +283,6 @@
     padding: 4px 12px;
   }
 
-  .ssh-action-menu {
-    display: grid;
-    gap: 2px;
-    min-inline-size: 150px;
-    overflow: auto;
-    padding: 4px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--panel);
-    box-shadow: var(--shadow-popover);
-  }
-
-  .ssh-action-menu .hu-btn {
-    justify-content: start;
-  }
-
   .ssh-empty-host,
   .ssh-host-overview,
   .ssh-settings-view,
