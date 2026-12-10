@@ -98,6 +98,7 @@ export function registerKnowledgeJobs(
   candidateStore: () => KnowledgeMemory,
 ) {
   let scheduler: AutomationPlanHost | undefined;
+  const running = new Map<string, AbortController>();
   let queue: Promise<unknown> = Promise.resolve();
   const stageTarget = (name: Stage) => name === "compile" ? { kind: "wiki", id: api.vault.vaultId } : { kind: "knowledge-stage", id: name };
   const stagePlan = (name: Stage) => scheduler?.builtin(name === "compile" ? wikiDefinition : stageDefinition, stageTarget(name));
@@ -373,7 +374,7 @@ export function registerKnowledgeJobs(
         const selected = wikiBuild ? "compile" : stage.parse(target.id);
         return checkpoints.run(context, async () => {
           const { occurrence, signal } = context;
-          const isCurrent = () => { try { context.assertAdmissible(); return true; } catch { return false; } };
+          const isCurrent = () => { try { signal.throwIfAborted(); context.assertAdmissible(); return true; } catch { return false; } };
           const manualInput = params["manualInput"] ?? (wikiBuild && typeof params["collectionId"] === "string" ? { collectionId: params["collectionId"], mode: "incremental" } : undefined);
           const runContext: KnowledgeRunContext = { ...occurrence.plan, occurrenceId: occurrence.occurrenceId, signal, isCurrent, wake: () => wakeStage(selected), ...(manualInput !== undefined && { manualInput }) };
           const outcome = await execute(selected, runContext);
@@ -395,7 +396,11 @@ export function registerKnowledgeJobs(
           return { kind: "ready", safeSummary: stages[wikiBuild ? "compile" : stage.parse(target.id)].summary };
         },
         execute(input, context) {
-          const turn = queue.then(() => perform(input, context));
+          const id = context.occurrence.occurrenceId;
+          const controller = new AbortController();
+          running.set(id, controller);
+          const signal = AbortSignal.any([context.signal, controller.signal]);
+          const turn = queue.then(() => perform(input, { ...context, signal })).finally(() => running.delete(id));
           queue = turn.catch(() => undefined);
           return turn;
         },
@@ -481,7 +486,9 @@ export function registerKnowledgeJobs(
   }));
   api.defineCapability(bindCapability(cancel, (ctx, input) => {
     ctx.assertCapabilityCurrent?.();
-    if (!scheduler?.cancelOccurrence(input.jobId)) throw errors.notFound("知识任务");
+    const active = running.get(input.jobId);
+    if (active) active.abort();
+    else if (!scheduler?.cancelOccurrence(input.jobId)) throw errors.notFound("知识任务");
     return { ...receiptId(ctx), state: "committed" as const };
   }));
   return { wakeDirty, configured: model.configured, model, wiki, runWiki: (ctx: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.compile">) => runStage(ctx, "compile", input) };
