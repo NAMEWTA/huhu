@@ -47,7 +47,7 @@ async function fixture(entry: Entry) {
   mkdirSync(profile);
   mkdirSync(vault);
   const protection = new TestProtection(profile);
-  seedPluginPreferences(vault, { versioning: true, mcp: true });
+  seedPluginPreferences(vault, { versioning: true, safe: true, mcp: true });
   let engine = await boot({ vaultPath: vault, desktopUserData: profile, moduleCredentialProtection: protection, create: true });
   work.set(root, engine);
   const callDesktop = async (capability: string, input: unknown = {}) => {

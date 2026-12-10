@@ -138,7 +138,7 @@ test("Mail 静态目录完整，默认关闭且秘密编辑和工作台批准不
       .filter(({ exposable }) => !exposable)
       .map(({ name }) => name)
       .sort(),
-  ).toEqual(["mail.ai.approvals.approve", "mail.ai.approvals.cancel", "mail.ai.approvals.review", "mail.ai.saveSettings", "mail.ai.verifyConnection", "mail.drafts.beginAttachmentUpload", "mail.drafts.cancelAttachmentUpload"]);
+  ).toEqual(["mail.ai.approvals.approve", "mail.ai.approvals.cancel", "mail.ai.approvals.review", "mail.ai.saveSettings", "mail.ai.verifyConnection", "mail.drafts.automationChoices", "mail.drafts.beginAttachmentUpload", "mail.drafts.cancelAttachmentUpload", "mail.drafts.reconfirmSchedule"]);
 });
 
 test.each(entries)(
@@ -526,8 +526,8 @@ test.each(entries)(
         },
         { duplicate: true, replay: true },
       );
-      const schedule = await exercise<{ revision: string | null }>("mail.sync.settings", {});
-      await exercise("mail.sync.setInterval", { minutes: 0, expectedRevision: schedule.revision }, undefined, { duplicate: true, replay: true });
+      const schedule = await exercise<{ accounts: { accountId: string; minutes: number; plan: { planId: string; revision: string } }[] }>("mail.sync.settings", {});
+      expect(schedule.accounts).toContainEqual(expect.objectContaining({ accountId, minutes: 15, plan: expect.objectContaining({ planId: expect.any(String), revision: expect.any(String) }) }));
 
       const settings = { enabled: true, expectedRevision: null, endpoint: ai.url, model: "fixture-ai", key: { action: "replace", value: aiKey } };
       const { revision: settingsRevision } = unwrap(await desktop<{ revision: string }>("mail.ai.saveSettings", settings));
