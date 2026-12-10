@@ -68,6 +68,23 @@ describe("VaultGit（ACC-VS-07）", () => {
     expect(readFileSync(path.join(root, ".gitignore"), "utf8")).toBe("# 已有规则\n");
   });
 
+  test("整目录被忽略时，批量暂存显式笔记返回成功并可取消暂存", async () => {
+    const root = tmp();
+    const git = new VaultGit(root);
+    put(root, ".gitignore", ".huhu/\n");
+    await git.init();
+    await git.stage([".gitignore"]);
+    await git.commit("资料库基线");
+    for (const file of automationDatabaseFiles) put(root, file, "本机状态");
+    const notes = ["一号待提交.md", "二号待提交.md"];
+    for (const note of notes) put(root, note, note);
+    await expect(git.stage(notes)).resolves.toBeUndefined();
+    expect((await git.status()).files).toEqual(notes.map((path) => ({ path, index: "A", worktree: " " })));
+    expect(indexed(root)).toEqual([".gitignore", ...notes]);
+    await git.unstage(notes);
+    expect((await git.status()).files).toEqual(notes.map((path) => ({ path, index: "?", worktree: "?" })));
+  });
+
   test("工作区/暂存区状态、暂存与取消暂存（含首个提交之前）、提交、日志与差异", async () => {
     const root = tmp();
     const g = new VaultGit(root);

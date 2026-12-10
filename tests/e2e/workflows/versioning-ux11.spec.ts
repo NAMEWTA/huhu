@@ -61,7 +61,14 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     await expect(page.getByTestId("git-change")).toHaveCount(1);
     await page.getByRole("button", { name: "全部暂存", exact: true }).click();
     await expect.poll(() => git(vault, "-c", "core.quotePath=false", "diff", "--cached", "--name-only").split("\n").sort()).toEqual(["一号待提交.md", "二号待提交.md"]);
-    await expect(page.getByText("已暂存 2 个文件", { exact: true })).toBeVisible();
+    try {
+      await expect(page.getByText("已暂存 2 个文件", { exact: true })).toBeVisible();
+    } catch (failure) {
+      const state = await call(page, "git.status").catch((error: unknown) => ({ error: String(error) }));
+      const alerts = await page.getByTestId("git-page").getByRole("alert").allTextContents();
+      await test.info().attach("git-stage-business-state", { contentType: "application/json", body: JSON.stringify({ state, alerts }, null, 2) });
+      throw failure;
+    }
     await page.getByRole("button", { name: "暂存区", exact: true }).click();
     await expect(page.getByTestId("git-staged").filter({ hasText: "一号待提交.md" })).toHaveCount(1);
     await page.getByRole("button", { name: "全部取消暂存", exact: true }).click();
