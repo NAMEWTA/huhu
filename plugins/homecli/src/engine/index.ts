@@ -282,6 +282,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     if (binding.consumer.pluginId !== "automations" || binding.consumer.origin !== "builtin") throw errors.permissionDenied("定时提示词");
     return {
       hasSpace: (spaceId) => spaceCanLaunch(spaces.list().find((space) => space.id === spaceId)),
+      hasProvider: (provider) => detector.cached().some((entry) => entry.id === provider && entry.installed),
       async launch(spaceId, input, operationRef, signal) {
         binding.assertActive();
         const space = spaces.get(spaceId);

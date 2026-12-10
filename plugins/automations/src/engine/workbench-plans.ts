@@ -80,12 +80,14 @@ export function registerWorkbenchPlans(api: HuhuApi, deliveries: ReminderDeliver
       if (sessions === service) sessions = undefined;
     };
   });
+  const promptAvailable = (spaceId: string, provider: unknown) =>
+    sessions?.hasSpace(spaceId) && typeof provider === "string" && sessions.hasProvider(provider);
   api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, (host) => {
     host.registerAction(prompt, {
       verifyObject: (_selector, target) => (sessions?.hasSpace(target.id) ? "allowed" : "not-owned"),
       validatePlan: ({ params }) => (promptInput.safeParse(params).success ? [] : [{ path: "params.prompt", reason: "invalid", message: "请核对提示词、Agent 和模型设置" }]),
-      availability: ({ target }) => (sessions?.hasSpace(target.id) ? { state: "ready" } : { state: "blocked", reason: "target-unavailable" }),
-      preflight: async ({ target }) => (sessions?.hasSpace(target.id) ? { kind: "ready", safeSummary: "在已选工作区启动 Agent" } : { kind: "skipped", reason: "space-unavailable" }),
+      availability: ({ target, params }) => (promptAvailable(target.id, params["provider"]) ? { state: "ready" } : { state: "blocked", reason: "target-unavailable" }),
+      preflight: async ({ target, params }) => (promptAvailable(target.id, params["provider"]) ? { kind: "ready", safeSummary: "在已选工作区启动 Agent" } : { kind: "skipped", reason: "target-unavailable" }),
       async execute({ target, params }, { occurrence, signal, assertAdmissible }) {
         const source = sessions;
         if (!source) throw new Error("工作区不可用");
