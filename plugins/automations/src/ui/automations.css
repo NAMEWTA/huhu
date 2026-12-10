@@ -740,7 +740,7 @@
     overflow: auto;
   }
 
-  @container automation-workbench (max-width: 42rem) {
+  @container automation-workbench (inline-size < 820px) {
     .automations-workbench {
       flex-direction: column;
     }

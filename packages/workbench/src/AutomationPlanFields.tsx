@@ -2,7 +2,8 @@ import type { PlanDetailSchema, PlanFieldView, PlanMutationResultSchema } from "
 import { Button, ScheduledInstantField, Select } from "@huhu/ui";
 import { useRef, useState } from "react";
 import type { z } from "zod";
-import { useCapability, useEngine } from "./engine-client/react.js";
+import { CapabilityError } from "./engine-client/client.js";
+import { useCapability, useEngine, useQueryClient } from "./engine-client/react.js";
 import { useWorkbenchTimeZone } from "./settings/WorkbenchTimeZone.js";
 import { createPlanIntentId } from "./state/automation-navigation.js";
 
@@ -14,6 +15,7 @@ const pending = new WeakMap<Engine, Map<string, Request>>();
 
 export function usePlanSubmission(scope: string) {
   const engine = useEngine();
+  const cache = useQueryClient();
   const requests = pending.get(engine) ?? new Map<string, Request>();
   pending.set(engine, requests);
   const lock = useRef(false);
@@ -34,9 +36,15 @@ export function usePlanSubmission(scope: string) {
         const error = result.error;
         setMessage(error.kind === "field-validation" ? error.fields.map((field) => field.message).join("；") : mutationErrors[error.kind]);
       }
+      if (result.outcome !== "not-accepted" || result.error.kind === "revision-conflict") {
+        await cache.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && (String(queryKey[1]).startsWith("automations.plans.") || queryKey[1] === "mail.sync.settings") });
+      }
       return result;
     } catch (error) {
-      setMessage((error instanceof Error ? error.message : "无法确认结果") + "。可核对原请求。");
+      if (error instanceof CapabilityError && (error.details?.["outcome"] === "not-accepted" || ["INVALID_INPUT", "PERMISSION_DENIED", "READ_ONLY_VAULT", "CAPABILITY_NOT_EXPOSED"].includes(error.code))) {
+        requests.delete(scope);
+        setMessage(error.message);
+      } else setMessage((error instanceof Error ? error.message : "无法确认结果") + "。可核对原请求。");
     } finally {
       lock.current = false;
       setBusy(false);

@@ -1,14 +1,13 @@
 import { Button, Dialog } from "@huhu/ui";
 import { ArrowUpRight, CalendarClock, List, Workflow } from "lucide-react";
-import { AUTOMATION_OCCURRENCE_NAVIGATION, readAutomationOccurrenceLink, useCapability, useDiscoveredCapabilities, useEngine, writeAutomationOccurrenceLink, type ModuleProps } from "@huhu/workbench";
+import { AUTOMATION_OCCURRENCE_NAVIGATION, readAutomationOccurrenceLink, useEngine, writeAutomationOccurrenceLink, type ModuleProps } from "@huhu/workbench";
 import { useCallback, useEffect, useState } from "react";
 import { PlanDirectory } from "./PlanDirectory.js";
 import { OccurrenceHistory } from "./OccurrenceHistory.js";
 import { OccurrenceDetail } from "./OccurrenceDetail.js";
-import { RunsPanel } from "./RunsPanel.js";
 import { t } from "./i18n.js";
 
-const views = { plans: "计划", activations: t.nav.activations, runs: t.nav.runs } as const;
+const views = { plans: "计划", activations: "触发记录", runs: "运行" } as const;
 type View = keyof typeof views;
 
 export function AutomationsModule({ onNavigate, registerLeaveGuard }: ModuleProps) {
@@ -22,14 +21,7 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
   const [historyPlan, setHistoryPlan] = useState<string | null>(null);
   const [occurrence, setOccurrence] = useState(() => readAutomationOccurrenceLink(vaultId));
   const [requestedPlan, setRequestedPlan] = useState<{ id: string | null } | null>(null);
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
-  const capabilities = useDiscoveredCapabilities();
-  const canCreatePlan = vault.data?.readOnly === false && capabilities.data?.some(({ name }) => name === "automations.create");
   const clearPlanRequest = useCallback(() => setRequestedPlan(null), []);
-  function openNewPlan() {
-    setRequestedPlan({ id: null });
-    setView("plans");
-  }
 
   useEffect(() => {
     const sync = () => setOccurrence(readAutomationOccurrenceLink(vaultId));
@@ -88,13 +80,8 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
               setView("activations");
             }}
           />
-          {view === "activations" ? <OccurrenceHistory key={historyPlan ?? ""} planId={historyPlan} back={() => setView("plans")} onNavigate={onNavigate} {...(canCreatePlan && { onCreatePlan: openNewPlan })} /> : null}
-          {view === "runs" ? (
-            <div className="automations-plan-history">
-              <h1>运行记录</h1>
-              <RunsPanel {...(onNavigate && { onNavigate })} {...(canCreatePlan && { onCreatePlan: openNewPlan })} />
-            </div>
-          ) : null}
+          {view === "activations" ? <OccurrenceHistory key={historyPlan ?? ""} planId={historyPlan} back={() => setView("plans")} onNavigate={onNavigate} /> : null}
+          {view === "runs" && <OccurrenceHistory runs planId={null} back={() => setView("plans")} onNavigate={onNavigate} />}
         </main>
         {occurrence ? (
           <Dialog open title="通知的原发生" wide onClose={closeOccurrence} testId="notification-occurrence">
