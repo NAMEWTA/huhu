@@ -1,0 +1,220 @@
+#!/usr/bin/env node
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import postcss from "postcss";
+import selectorParser from "postcss-selector-parser";
+import ts from "typescript";
+import { alternatives, authoredControls, colorValue, motionProperty, variableNames, visualProperty, visualRole } from "./ui-author-policy.mjs";
+
+const scriptRoot = path.resolve(import.meta.dirname, "..");
+const rendererEntries = ["apps/desktop/src/renderer/main.tsx", "apps/web/src/main.tsx"];
+const sourceExtension = /\.(?:tsx?|[cm]?jsx?|css)$/i;
+const upstreamRoots = ["packages/editor/src/vendor/open-knowledge/", "plugins/notes/src/vendor/orca/"];
+const isVendor = (file) => upstreamRoots.some((directory) => file.startsWith(directory)) || file === "packages/editor/src/ok/ok-globals.css";
+const isAuthor = (file) => /^(?:plugins\/[^/]+\/src\/|packages\/(?:workbench|workbench-app)\/src\/|apps\/desktop\/src\/renderer\/|apps\/web\/src\/)/.test(file);
+const isCoreCss = (file) => /^(?:packages\/ui\/src\/styles\/|packages\/workbench\/src\/shell\/)/.test(file);
+const slotProperty = /^(?:align-self|justify-self|place-self|order|grid-(?:area|column|row)(?:-[\w-]+)?|flex(?:-(?:grow|shrink|basis))?)$/;
+const themeAttribute = /^(?:data-(?:theme|mode|density|motion(?:-preference)?)|color-scheme)$/;
+const moduleAttribute = /^data-(?:plugin(?:-id)?|module(?:-id)?|active-module|section-id)$/;
+
+const posix = (file) => file.split(path.sep).join("/");
+const relativeTo = (root, file) => posix(path.relative(root, file));
+const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
+
+function workspacePackages(root) {
+  const packages = new Map();
+  const plugins = [];
+  for (const folder of ["apps", "packages", "plugins"]) {
+    const base = path.join(root, folder);
+    if (!existsSync(base)) continue;
+    for (const entry of readdirSync(base, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const directory = path.join(base, entry.name);
+      const file = path.join(directory, "package.json");
+      if (existsSync(file)) {
+        const manifest = readJson(file);
+        packages.set(manifest.name, { directory, exports: manifest.exports });
+      }
+      const plugin = path.join(directory, "huhu-plugin.json");
+      if (folder === "plugins" && existsSync(plugin)) plugins.push(readJson(plugin));
+    }
+  }
+  return { packages, plugins };
+}
+
+function runtimeExport(exports, subpath) {
+  const entry = typeof exports === "string" ? (subpath === "." ? exports : undefined) : exports?.[subpath];
+  if (!entry || typeof entry === "string") return entry;
+  return entry.browser ?? entry.import ?? entry.default;
+}
+
+function sourceFile(target) {
+  const stem = target.replace(/\.[cm]?jsx?$/, "");
+  return [target, stem + ".ts", stem + ".tsx", stem + ".js", stem + ".jsx", path.join(target, "index.ts"), path.join(target, "index.tsx")].find((file) => sourceExtension.test(file) && !file.endsWith(".d.ts") && existsSync(file));
+}
+
+function importsOf(source, file) {
+  const imports = [];
+  if (file.endsWith(".css")) {
+    source.walkAtRules("import", (rule) => {
+      const reference = /^\s*(?:url\(\s*)?["']([^"']+)["']/.exec(rule.params)?.[1];
+      if (reference) imports.push(reference);
+    });
+  } else {
+    function visit(node) {
+      if ((ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) || (ts.isExportDeclaration(node) && !node.isTypeOnly)) {
+        if (node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) imports.push(node.moduleSpecifier.text);
+      }
+      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) imports.push(node.arguments[0].text);
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
+  return imports;
+}
+
+export function readAuthorSources(root, entries = rendererEntries) {
+  const { packages, plugins } = workspacePackages(root);
+  const sources = new Map();
+  const pending = entries.map((entry) => path.resolve(root, entry));
+  while (pending.length > 0) {
+    const absolute = pending.pop();
+    const file = relativeTo(root, absolute);
+    if (!file || file.startsWith("../") || file.split("/").includes("node_modules") || sources.has(file) || isVendor(file)) continue;
+    const text = readFileSync(absolute, "utf8");
+    const source = file.endsWith(".css") ? postcss.parse(text, { from: file }) : ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    sources.set(file, source);
+    for (const reference of importsOf(source, file)) {
+      let target;
+      if (reference.startsWith(".")) target = path.resolve(path.dirname(absolute), reference.split("?")[0]);
+      else {
+        const match = /^(@[^/]+\/[^/]+|[^/]+)(.*)$/.exec(reference);
+        const pkg = match && packages.get(match[1]);
+        const entry = pkg && runtimeExport(pkg.exports, match[2] ? "." + match[2] : ".");
+        if (typeof entry === "string") target = path.resolve(pkg.directory, entry);
+      }
+      const dependency = target && sourceFile(target);
+      if (dependency) pending.push(dependency);
+    }
+  }
+  return { sources, plugins };
+}
+
+function cssDiagnostics(sources, plugins) {
+  const coreTokens = new Set();
+  const coreControls = new Set();
+  const pluginClasses = new Set();
+  const identities = new Set(plugins.flatMap((plugin) => [plugin.id, ...(plugin.contributes?.modules ?? [])]));
+  const titles = new Set(plugins.map((plugin) => plugin.title));
+  const rules = [];
+  for (const [file, sheet] of sources) {
+    if (!file.endsWith(".css")) continue;
+    if (isCoreCss(file))
+      sheet.walkDecls(/^--/, ({ prop }) => {
+        coreTokens.add(prop);
+      });
+    sheet.walkRules((rule) => {
+      if (rule.parent?.type === "atrule" && /keyframes$/i.test(rule.parent.name)) return;
+      const nodes = [];
+      const ownNodes = [];
+      for (let ancestor = rule; ancestor; ancestor = ancestor.parent) {
+        if (ancestor.type !== "rule") continue;
+        selectorParser()
+          .astSync(ancestor.selector)
+          .walk((node) => {
+            if (node.type !== "class" && node.type !== "attribute") return;
+            nodes.push(node);
+            if (ancestor === rule) ownNodes.push(node);
+          });
+      }
+      for (const node of ownNodes) {
+        if (node.type !== "class") continue;
+        if (isCoreCss(file) && authoredControls.test(node.value)) coreControls.add(node.value);
+        if (file.startsWith("plugins/") && !node.value.startsWith("hu-")) pluginClasses.add(node.value);
+      }
+      rules.push({ file, rule, nodes });
+    });
+  }
+  const output = [];
+  const report = (file, node, boundary) => {
+    output.push({ file, line: node.source.start.line, column: node.source.start.column, boundary, alternative: alternatives[boundary] });
+  };
+  const moduleIds = [...identities];
+  const isPluginClass = (value) => pluginClasses.has(value) || moduleIds.some((id) => value === id || value.startsWith(id + "-") || value === "hu-module-" + id || value.startsWith("hu-module-" + id + "-"));
+  const isControl = (node) => (node.type === "class" ? authoredControls.test(node.value) || coreControls.has(node.value) : authoredControls.test(node.attribute));
+  for (const { file, rule, nodes } of rules) {
+    if (isCoreCss(file)) {
+      if (!nodes.some(isControl) || !(rule.nodes ?? []).some((node) => node.type === "decl" && !slotProperty.test(node.prop))) continue;
+      const pluginId = nodes.some((node) => node.type === "attribute" && moduleAttribute.test(node.attribute) && (identities.has(node.value) || node.value === undefined));
+      const pluginClass = nodes.some((node) => (node.type === "class" || (node.type === "attribute" && node.attribute === "class")) && node.value?.split(/\s+/).some(isPluginClass));
+      const pageTitle = nodes.some((node) => node.type === "attribute" && ["aria-label", "title", "data-page-title"].includes(node.attribute) && titles.has(node.value));
+      if (pluginId || pluginClass || pageTitle) report(file, rule, pluginId ? "plugin-id-in-core" : pluginClass ? "plugin-class-in-core" : "page-title-in-core");
+      continue;
+    }
+    if (!isAuthor(file)) continue;
+    if (nodes.some((node) => node.type === "attribute" && themeAttribute.test(node.attribute))) {
+      report(file, rule, "theme-branch");
+      continue;
+    }
+    const control = nodes.some(isControl);
+    rule.each((declaration) => {
+      if (declaration.type !== "decl") return;
+      const { value } = declaration;
+      const prop = declaration.prop.startsWith("--") ? declaration.prop : declaration.prop.toLowerCase();
+      if (prop.startsWith("--") && coreTokens.has(prop)) report(file, declaration, "token-redefinition");
+      else if (control && !slotProperty.test(prop)) report(file, declaration, "shared-control-override");
+      else if (motionProperty.test(prop) || (prop.startsWith("--") && variableNames(value).some((name) => name.startsWith("motion-") || name.startsWith("ease-")))) report(file, declaration, "private-motion");
+      else if (colorValue.test(value) && (visualProperty.test(prop) || prop.startsWith("--"))) report(file, declaration, "literal-color");
+      else if (prop.startsWith("--") && variableNames(value).some((name) => visualRole.test(name))) report(file, declaration, "private-visual-alias");
+    });
+  }
+  for (const [file, sheet] of sources) {
+    if (file.endsWith(".css") && isAuthor(file) && !isCoreCss(file)) sheet.walkAtRules(/^(?:-webkit-)?keyframes$/, (node) => report(file, node, "private-motion"));
+  }
+  return output;
+}
+
+function javascriptDiagnostics(root, files) {
+  if (files.length === 0) return [];
+  const temp = mkdtempSync(path.join(tmpdir(), "huhu-ui-author-config-"));
+  try {
+    const config = path.join(temp, "oxlint.json");
+    writeFileSync(
+      config,
+      JSON.stringify({
+        jsPlugins: ["lint-shared-layout.mjs", "lint-ui-authors.mjs"].map((file) => path.join(scriptRoot, "scripts", file)),
+        categories: { correctness: "off" },
+        rules: { "huhu-shared-layout/use-shared-layout": "error", "huhu-ui-authors/author-boundaries": "error" },
+      }),
+    );
+    const oxlint = path.join(scriptRoot, "node_modules/oxlint/bin/oxlint");
+    const result = spawnSync(process.execPath, [oxlint, "-c", config, "--format", "json", ...files], { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    if (result.error) throw result.error;
+    if (![0, 1].includes(result.status) || !result.stdout.trim()) throw new Error(result.stderr || result.stdout);
+    const lint = JSON.parse(result.stdout);
+    if (lint.number_of_files !== files.length) throw new Error(`UI08 只扫描了 ${lint.number_of_files}/${files.length} 个生产界面脚本`);
+    return lint.diagnostics.map(({ code, filename, labels, message }) => {
+      const boundary = /^\[([\w-]+)\]/.exec(message)?.[1] ?? (code === "huhu-shared-layout(use-shared-layout)" ? (message.includes("hu-card") ? "card-layout" : "page-layout") : undefined);
+      if (!boundary || !labels[0]?.span) throw new Error(`无法定位 UI08 诊断 ${filename} ${code} ${message}`);
+      const { line, column } = labels[0].span;
+      return { file: relativeTo(root, path.resolve(root, filename)), line, column, boundary, alternative: alternatives[boundary] };
+    });
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+export function checkUiAuthors(root, entries) {
+  const { sources, plugins } = readAuthorSources(root, entries);
+  const files = [...sources.keys()].filter((file) => !file.endsWith(".css") && isAuthor(file));
+  return [...javascriptDiagnostics(root, files), ...cssDiagnostics(sources, plugins)].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column || a.boundary.localeCompare(b.boundary));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const diagnostics = checkUiAuthors(process.cwd());
+  for (const { file, line, column, boundary, alternative } of diagnostics) console.error(`${file}:${line}:${column} [${boundary}] 请使用 ${alternative}。`);
+  process.exitCode = diagnostics.length ? 1 : 0;
+}
