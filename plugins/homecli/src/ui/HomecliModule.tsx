@@ -234,7 +234,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [notice, setNotice] = useState<string | null>(null);
   const availableSpaces = spaces.data ?? [];
   const visibleSpaces = availableSpaces.filter(({ hidden }) => !hidden);
-  const space = restoring || spaceId === "" || (browserNavigation && browserTarget === undefined) ? null : (visibleSpaces.find((s) => s.id === spaceId) ?? (browserNavigation && browserTarget ? null : (visibleSpaces[0] ?? null)));
+  // On the browser's root route the first workspace may be implicit. Opening one of
+  // its panes publishes an explicit locator before a sidebar selection ever occurs.
+  const routedSpace = browserNavigation && browserTarget ? parseWorkspaceLocation(browserTarget)?.spaceId : undefined;
+  const space = restoring || spaceId === "" || (browserNavigation && browserTarget === undefined) ? null : (visibleSpaces.find((s) => s.id === (routedSpace ?? spaceId)) ?? (browserNavigation && browserTarget ? null : (visibleSpaces[0] ?? null)));
   const boundSpace = spaceCanLaunch(space);
   const sessions = useCapability<Session[]>("homecli.sessions.list", {}, { enabled: Boolean(space) });
   const workspace = useCapability<WorkspaceView>("homecli.layout.local.get", { spaceId: space?.id }, { enabled: Boolean(space) });
