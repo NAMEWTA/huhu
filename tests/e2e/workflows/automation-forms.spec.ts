@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { DOMAIN_AUTOMATION_ACTIONS, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS, type Occurrence, type PlanRef } from "@huhu/contracts";
+import { DOMAIN_AUTOMATION_ACTIONS, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS, type Occurrence, type PlanRef } from "../../../packages/contracts/src/index.js";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
