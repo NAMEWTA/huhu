@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { setTimeout as delay } from "node:timers/promises";
+import { randomUUID } from "node:crypto";
 import type { TaskDto } from "../../../packages/contracts/src/index.js";
 import { call } from "../knowledge/session-slow-bridge.js";
 import { fillDate } from "./date-fields.js";
@@ -97,7 +98,14 @@ export async function sampleLedgerChart(page: Page, evidence: UxMotionEvidence) 
     await record(clickMotion(page, drill.getByRole("button", { name: "关闭", exact: true }), { label: "ledger-chart-drill-close", feedback: { selector: withTable, absent: true }, animations: "dialog.hu-modal[open]" }));
     await expect(drill).toBeHidden();
   });
-  await expect(chart.locator("canvas").first()).toBeVisible();
+  const canvas = chart.locator("canvas").first();
+  const pixels = () => canvas.evaluate((node: HTMLCanvasElement) => node.toDataURL());
+  const before = await pixels();
+  await evidence.filmstrip(page, "ledger-chart-period-change", async () => {
+    await fillDate(period.first(), "2026-02-01");
+    await expect.poll(pixels).not.toBe(before);
+  });
+  evidence.observe("ledgerChartPeriod", { before: "2026-01-01", after: "2026-02-01", end: "2026-03-01" });
 }
 
 export async function samplePalette(page: Page, evidence: UxMotionEvidence, pointer: MotionPointer) {
@@ -118,7 +126,7 @@ export async function sampleDrawerInterruption(page: Page, evidence: UxMotionEvi
   const selector = '[data-testid="notification-panel"]';
   const drawer = page.getByTestId("notification-panel");
   const rounds: { reversedAtMs: number; animationInProgress: boolean }[] = [];
-  evidence.metrics.runtime["drawerInterruptions"] = rounds;
+  evidence.observe("drawerInterruptions", rounds);
   await evidence.measure(page, "drawer-100ms-reversal", async (record) => {
     const point = await motionPoint(trigger);
     await record(
@@ -154,7 +162,7 @@ export async function sampleDrawerInterruption(page: Page, evidence: UxMotionEvi
     await expect(drawer).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
-    evidence.metrics.runtime["reducedMotionInterruption"] = { animationBeforeReduce, drawerClosed: true };
+    evidence.observe("reducedMotionInterruption", { animationBeforeReduce, drawerClosed: true });
   } finally {
     await page.emulateMedia({ reducedMotion: "no-preference" });
   }
@@ -172,10 +180,11 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
   const row = page.locator(rowSelector);
   const status = row.getByTestId("task-status");
   const state = (value: string) => `${rowSelector} [data-testid="task-status"][data-status="${value}"]`;
-  const departures: { removalFromClickMs: number; collapsingObserved: boolean }[] = [];
-  evidence.metrics.runtime["taskDepartures"] = departures;
+  const departures: { departureMark: string; collapsingObserved: boolean }[] = [];
+  evidence.observe("taskDepartures", departures);
   await evidence.measure(page, "task-completion", async (record) => {
-    const watcher = await row.evaluateHandle((node) => {
+    const departureMark = `ux12:task-departure:${randomUUID()}`;
+    const watcher = await row.evaluateHandle((node, mark) => {
       const parent = node.closest(".hu-collapsible-row") ?? node;
       let collapsingObserved = false;
       let observe: MutationObserver;
@@ -186,10 +195,10 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
           if (mutations.some((mutation) => mutation.target === parent && mutation.attributeName === "data-collapsing")) collapsingObserved = true;
           if (node.isConnected) return;
           observe.disconnect();
-          performance.mark("ux12:task-departure");
+          performance.mark(mark);
           resolve({ removalAt: performance.now(), collapsingObserved });
         });
-        observe.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsing"] });
+        observe.observe(node.closest(".tasks-views") ?? document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsing"] });
       });
       return {
         result,
@@ -198,10 +207,10 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
           finish(null);
         },
       };
-    });
+    }, departureMark);
     try {
-      const started = await page.evaluate(() => performance.now());
-      await record(clickMotion(page, status, { label: "task-complete-preview", feedback: { selector: state("completed") }, animations: `${rowSelector} [data-testid="task-status"] *` }));
+      const sample = await clickMotion(page, status, { label: "task-complete-preview", feedback: { selector: state("completed") }, animations: `${rowSelector} [data-testid="task-status"] *` });
+      await record(Promise.resolve({ ...sample, followUpMark: departureMark }));
       const removed = await watcher.evaluate(async ({ result, cancel }) => {
         const timeout = setTimeout(cancel, 12_000);
         try {
@@ -211,7 +220,7 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
         }
       });
       expect(removed, "撤销窗口结束后任务应退出接下来列表").not.toBeNull();
-      departures.push({ removalFromClickMs: removed!.removalAt - started, collapsingObserved: removed!.collapsingObserved });
+      departures.push({ departureMark, collapsingObserved: removed!.collapsingObserved });
       const completed = await call<TaskDto>(page, "tasks.read", { id });
       expect(completed.status).toBe("completed");
       await call(page, "tasks.setStatus", { id, expectedVersion: completed.version, status: "open" });
@@ -219,6 +228,49 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
     } finally {
       await watcher.evaluate(({ cancel }) => cancel());
       await watcher.dispose();
+    }
+  });
+}
+
+export async function sampleWidthInterruption(page: Page, evidence: UxMotionEvidence, wide: { width: number; height: number }) {
+  const narrow = { width: 390, height: 844 };
+  await enterMotionModule(page, "收件箱");
+  const pane = page.getByTestId("inbox-pane");
+  const row = (index: number) => pane.locator(`[data-record-id="cap-uxmotion${index}"]`).getByTestId("capture-item");
+  const detail = '[data-testid="inbox-pane"] .hu-master-detail-detail:not([inert]) .inbox-knowledge-inbox-detail-title';
+  const nextTitle = "UX12 收件 1";
+  const resizes: { resizedAtMs: number; animationInProgress: boolean }[] = [];
+  evidence.observe("inboxWidthInterruptions", resizes);
+  await evidence.measure(page, "inbox-width-interruption", async (record) => {
+    await expect(pane).toHaveAttribute("data-layout", "split");
+    await row(0).click();
+    await expect(pane.locator(detail)).toHaveText("UX12 收件 0");
+    const point = await motionPoint(row(1));
+    try {
+      await record(
+        sampleMotion(
+          page,
+          {
+            label: "inbox-open-while-resizing",
+            feedback: { selector: detail, text: nextTitle },
+            settled: { selector: '[data-testid="inbox-pane"][data-layout="stack"] .hu-master-detail-detail:not([inert]) .inbox-knowledge-inbox-detail-title', text: nextTitle },
+            animations: '[data-testid="inbox-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail)',
+          },
+          async () => {
+            const start = performance.now();
+            await deliverMotionPointer(page, point, "mouse");
+            await delay(Math.max(0, 100 - (performance.now() - start)));
+            const animationInProgress = await pane.evaluate((node) => node.getAnimations({ subtree: true }).some((animation) => animation.playState === "running"));
+            const resizedAtMs = performance.now() - start;
+            await page.setViewportSize(narrow);
+            resizes.push({ resizedAtMs, animationInProgress });
+          },
+        ),
+      );
+      await expect(pane).toHaveAttribute("data-layout", "stack");
+      await expect(pane.locator(detail)).toHaveText(nextTitle);
+    } finally {
+      await page.setViewportSize(wide);
     }
   });
 }
