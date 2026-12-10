@@ -147,6 +147,9 @@ function mayUseOperation(input: PlanPolicyInput, operation: PlanOperation): bool
   if (operation !== "restoreDefaults" && !actionOperations.some((item) => item === operation)) return false;
   if (availability.state === "blocked" && ["read-only", "foreign-owner"].includes(availability.reason)) return false;
   if (plan.managementKind === "user" && operation === "delete") return true;
+  if (operation === "pause" && !action && plan.managementKind === "user" && plan.intent === "enabled" && availability.state === "blocked" && availability.reason === "plugin-disabled" && availability.sourceReason === "plugin-disabled") {
+    return !principal.actingPlugin && ["desktop", "web"].includes(principal.identity[1]);
+  }
   if (operation === "delete" || !action) return false;
   if (plan.managementKind === "builtin" && !activeDefinition(input)?.operations.includes(operation)) return false;
   if (availability.state === "blocked") {

@@ -6,6 +6,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   ActionDirectorySchema,
+  AutomationHomeSummarySchema,
   PlanDetailSchema,
   PlanListPageSchema,
   PlanMutationResultSchema,
@@ -26,7 +27,7 @@ import extensionManifest from "../../../tests/fixtures/automation-action/extensi
 import { AUTOMATIONS_HOST_SERVICE, type AutomationPlanHost } from "../src/engine/action-registry.js";
 import { applyPlanManagement, planManagementDescriptors } from "../src/engine/plan-management.js";
 import { insertOccurrence, updateOccurrence } from "../src/engine/plan-journal.js";
-import { getPlan, saveIntent } from "../src/engine/plan-records.js";
+import { getPlan, insertPlan, saveIntent } from "../src/engine/plan-records.js";
 import type { PlanService, PlanServiceOptions } from "../src/engine/plan-service.js";
 import type { VerifyPlanObject } from "../src/engine/policy.js";
 
@@ -516,4 +517,84 @@ test("commits notify both workbench sessions once per projection, while replay, 
     await expect(updates[0]!.projection).resolves.toMatchObject({ revision: saved.revision });
     await expect(updates[1]!.projection).resolves.toEqual(original);
   }
+});
+
+test("AW4 home aggregates visible plans and projects just the earliest ready row and its latest receipt", async () => {
+  let paused = false;
+  const env = await setup(temporaryVault(), false, { scheduleState: () => ({ paused, changedAt: null }) });
+  const summary = async () => AutomationHomeSummarySchema.parse(await env.call("summary", {}, "web:reader"));
+  expect(await summary()).toEqual({ enabled: 0, blocked: 0, next: null });
+  let reachable = true;
+  const other = { ...action, actionId: "other.dynamic" };
+  env.other.registerAction(other, { ...env.callbacks, availability: () => reachable ? { state: "ready" } : { state: "blocked", reason: "connection-unavailable" } });
+  const firstDue = completed(await env.mutate("createUser", { ...draft, actionId: other.actionId, trigger: { ...draft.trigger, every: 1 }, intentId: randomUUID() }));
+  const later = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
+  const retired = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
+  completed(await env.mutate("delete", request(retired)));
+  env.plans.database.write((db) => {
+    const row = getPlan(db, later.planId)!;
+    for (let i = 0; i < 998; i++) insertPlan(db, { ...row, plan: { ...row.plan, planId: "fixture-copy-" + i } });
+  });
+  addOccurrence(env.plans, firstDue, "acknowledged", "completed");
+  const expected = (await env.list({ actionId: other.actionId })).plans[0];
+  const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+  try {
+    expect(await summary()).toEqual({ enabled: 1000, blocked: 0, next: expected });
+    expect(prepare.mock.calls.map(([sql]) => sql).filter((sql) => /FROM occurrences/i.test(sql))).toEqual([expect.stringMatching(/LIMIT 1/)]);
+  } finally {
+    prepare.mockRestore();
+  }
+  const delegated = env.plans.summary({ caller: "desktop", subject: "desktop", signal: new AbortController().signal,
+    delegatedBy: { caller: "desktop", subject: "desktop", command: "fixture", pluginId: "other", vaultInstance: env.plans.executionScope().instance } });
+  expect(delegated).toEqual({ enabled: 1, blocked: 0, next: expected });
+  reachable = false;
+  expect(await summary()).toMatchObject({ enabled: 1000, blocked: 1, next: { actionId: action.actionId, revision: later.revision } });
+  paused = true;
+  expect(await summary()).toEqual({ enabled: 1000, blocked: 1, next: null });
+  expect(await env.invoke("summary", {}, "http")).toMatchObject({ ok: false });
+  await env.manager.disable("fixture");
+  expect(await summary()).toEqual({ enabled: 1000, blocked: 1000, next: null });
+});
+
+test("home excludes other Vaults, counts foreign devices and disconnected owners as blocked, and respects read-only state", async () => {
+  const root = temporaryVault();
+  const env = await setup(root, false, { activeConnections: () => ["connected"] });
+  const saved = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
+  const { machine } = env.plans.executionScope();
+  env.plans.database.write((db) => {
+    const row = getPlan(db, saved.planId)!;
+    const vaultId = env.vault.id;
+    for (const [id, owner] of [
+      ["foreign-device", { scope: "device", vaultId, machineId: machine + "-other" }],
+      ["disconnected", { scope: "connection", vaultId, machineId: machine, connectionId: "offline" }],
+      ["connected", { scope: "connection", vaultId, machineId: machine, connectionId: "connected" }],
+      ["other-vault", { scope: "vault", vaultId: "foreign-vault" }],
+    ] as const) insertPlan(db, { ...row, plan: { ...row.plan, planId: id, owner } });
+  });
+  expect(await env.call("summary", {})).toMatchObject({ enabled: 4, blocked: 2, next: { state: "scheduled" } });
+  await env.close();
+  const viewer = await setup(root, true);
+  expect(await viewer.call("summary", {})).toEqual({ enabled: 4, blocked: 4, next: null });
+});
+
+test("AW6 Web can pause the same user revision while its source is explicitly disabled", async () => {
+  const env = await setup(temporaryVault());
+  const saved = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
+  const builtin = await env.host.ensureBuiltin(baseline.definitionId, first);
+  const command = request(saved);
+  await env.manager.disable("fixture");
+  expect((await env.read(saved.planId)).policy.allowedOperations).not.toContain("pause");
+  env.source("plugin-disabled");
+  expect((await env.read(saved.planId)).policy.allowedOperations).toContain("pause");
+  expect((await env.read(builtin.planId)).policy.allowedOperations).not.toContain("pause");
+  for (const operation of ["resume", "runNow"]) expect(await env.mutate(operation, request(saved), "web:reader")).toMatchObject({ outcome: "not-accepted" });
+  expect(await env.mutate("pause", { ...command, expectedRevision: "stale" }, "web:reader")).toMatchObject({ error: { kind: "revision-conflict" } });
+  const result = completed(await env.mutate("pause", command, "web:reader"));
+  expect(result).toMatchObject({ planId: saved.planId, intent: "paused", nextAt: null });
+  expect(result.revision).not.toBe(saved.revision);
+  expect(completed(await env.mutate("pause", command, "web:reader"))).toEqual(result);
+  expect(await env.mutate("pause", { ...command, expectedRevision: result.revision }, "web:reader")).toMatchObject({ error: { kind: "intent-conflict" } });
+  env.source(undefined);
+  await env.manager.enable("fixture");
+  await vi.waitFor(async () => expect(await env.read(saved.planId)).toMatchObject({ revision: result.revision, state: "paused", intent: "paused", nextAt: null }));
 });

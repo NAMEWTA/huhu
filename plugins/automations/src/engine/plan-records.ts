@@ -83,16 +83,8 @@ export function readPlanPage(database: DatabaseSync, input: ListInput, key: { at
   }
   if (input.state === "retired") where.push("state = 'retired'");
   else if (input.state) {
-    where.push(`CASE
-      WHEN ? OR (owner_machine IS NOT NULL AND owner_machine <> ?)
-        OR (owner_connection IS NOT NULL AND owner_connection NOT IN (SELECT value FROM json_each(?)))
-        OR NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value ->> 0 = action_id AND value ->> 1 = action_version)
-        OR (management_kind = 'builtin' AND NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value ->> 0 = definition_id AND value ->> 1 = definition_version))
-        OR (${retiredObjectPredicate})
-      THEN 'blocked'
-      ELSE state
-    END = ?`);
-    args.push(Number(sources.readOnly), sources.machineId, JSON.stringify(sources.connections), JSON.stringify(sources.actions), JSON.stringify(sources.definitions), input.state);
+    where.push(`(${projectedState}) = ?`);
+    args.push(...stateArguments(sources), input.state);
   }
   return database
     .prepare(`
@@ -112,6 +104,43 @@ const retiredObjectPredicate = `management_kind = 'user' AND EXISTS (
     AND (retired.owner_machine IS NULL OR retired.owner_machine IS plans.owner_machine)
     AND retired.state = 'retired' AND retired.management_kind = 'builtin'
 )`;
+
+const projectedState = `CASE
+  WHEN ? OR (owner_machine IS NOT NULL AND owner_machine <> ?)
+    OR (owner_connection IS NOT NULL AND owner_connection NOT IN (SELECT value FROM json_each(?)))
+    OR (action_id, action_version) NOT IN (SELECT value ->> 0, value ->> 1 FROM json_each(?))
+    OR (management_kind = 'builtin' AND (definition_id, definition_version) NOT IN (SELECT value ->> 0, value ->> 1 FROM json_each(?)))
+    OR (${retiredObjectPredicate})
+  THEN 'blocked' ELSE state END`;
+
+function stateArguments(sources: CurrentPlanSources) {
+  return [Number(sources.readOnly), sources.machineId, JSON.stringify(sources.connections), JSON.stringify(sources.actions), JSON.stringify(sources.definitions)];
+}
+
+/** The aggregate returns counts and one identity. Only actions with live domain checks need to deserialize configurations. */
+export function readHomeCounts(db: DatabaseSync, sources: CurrentPlanSources, dynamicActions: string[], gate: { paused: boolean; changedAt: string | null }, vaultId: string) {
+  // Normalize optional/fractional UTC seconds before comparing; '!' sorts before every fractional digit.
+  const rank = `substr(next_at,1,19) || '.' || rtrim(substr(next_at,21,max(length(next_at)-21,0)), '0') || '!' || plan_id`;
+  const row = db.prepare(`
+    WITH visible AS (
+      SELECT plan_id, intent, next_at, next_at_ms, suspended,
+        CASE WHEN (${projectedState}) = 'blocked' THEN 'blocked'
+             WHEN action_id IN (SELECT value FROM json_each(?)) AND plan_domain_blocked(payload) THEN 'blocked'
+             ELSE state END AS current_state
+      FROM plans WHERE vault_instance = ? AND state <> 'retired' AND json_extract(payload, '$.owner.vaultId') = ?
+        ${sources.actingPlugin ? "AND source_plugin = ?" : ""}
+      -- Stream the projection once so the two aggregates share each live availability check.
+      LIMIT -1 OFFSET 0
+    )
+    SELECT count(*) FILTER (WHERE intent = 'enabled') AS enabled,
+           count(*) FILTER (WHERE current_state = 'blocked') AS blocked,
+           min(CASE WHEN NOT ? AND current_state = 'scheduled' AND intent = 'enabled' AND NOT suspended
+                     AND next_at IS NOT NULL ${gate.changedAt ? "AND next_at_ms > ?" : ""} THEN ${rank} END) AS next_key
+    FROM visible
+  `).get(...stateArguments(sources), JSON.stringify(dynamicActions), sources.instance, vaultId, ...(sources.actingPlugin ? [sources.actingPlugin] : []), Number(gate.paused), ...(gate.changedAt ? [Date.parse(gate.changedAt)] : []))!;
+  const key = row["next_key"];
+  return { enabled: Number(row["enabled"]), blocked: Number(row["blocked"]), nextId: typeof key === "string" ? key.slice(key.indexOf("!") + 1) : null };
+}
 
 export function hasRetiredSourceObject(database: DatabaseSync, plan: Plan): boolean {
   if (plan.managementKind !== "user") return false;
