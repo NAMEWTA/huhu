@@ -51,3 +51,9 @@
 生产开发制品 `78866761` 在 Apple 浅深两种主题、每个动作 20 次的同协议下，打开三条任务详情的实际呈现 P95 为 88.109–96.661ms，关闭为 60.074–65.717ms，240 次全部匹配显式呈现。12 组慢帧比例均为 50%，开与关分别记录 120 项和 1 项非 GC 长任务。[对照指标](../../../../../temp/dev/2026-12-10-seven-release/wave5-ux12-control-metrics/electron-baseline-1796903270849-568979/metrics.json)
 
 独立窗口化实验 `1329d504` 在三种密度下实际完成滚轮、跨首屏键盘焦点及批选。相同的 240 次操作中，打开 120/120、关闭 118/120 匹配显式呈现。打开 P95 为 77.264–85.683ms，关闭为 53.099–62.007ms。12 组仍各有 50% 慢帧，非 GC 长任务仍为开 120、关 1。实验保留于本地分支，生产继续使用完整行列表。AX 节点检查仅覆盖 Chromium 可访问性树。[实验指标](../../../../../temp/dev/2026-12-10-seven-release/next-window-metrics/electron-baseline-1796903784377-576166/metrics.json) · [三密度旅程与预算结果](../../../../../temp/dev/2026-12-10-seven-release/next-window.log)
+
+## 虚拟 120Hz 前台采样与独立交互
+
+`6658fd8d` 使用隔离的 Mutter 1920×1080@120 虚拟输出。探针先观测到原生窗口隐藏时 500ms 内无渲染帧，显示窗口后实测中位节拍 8.3ms。Huhu Apple 浅深色各完成 120 次可信输入，两主题中位节拍均为 8.3ms，240 次全部匹配 Chromium 显式呈现。打开详情的呈现 P95 为 91.039–97.656ms，关闭为 67.033–69.043ms。超过 8.3ms 的帧占各组 90–100%，打开共 120 个非 GC 长任务，关闭共 3 个。本项是 Linux 虚拟显示输出采样。[显示模式](../../../../../temp/dev/2026-12-10-seven-release/virtual120-shown-display.txt) · [窗口与节拍](../../../../../temp/dev/2026-12-10-seven-release/virtual120-visibility.log) · [两主题原始指标](../../../../../temp/dev/2026-12-10-seven-release/virtual120-shown-metrics/electron-baseline-1796905911911-636026/metrics.json)
+
+`59aa55fe` 的账本卡片拖拽以真实指针重排，浅深色各 20 次，实际呈现分别匹配 19/20 与 20/20，P95 分别为 19.525ms 与 19.893ms，长任务为零。三模块在两次切换中途继续响应输入，浅深各 20/20 次匹配实际呈现，慢帧分别为 11.15% 与 10.80%，非 GC 长任务分别为 4 与 9，未达预算。[拖拽样本](../../../../../temp/dev/2026-12-10-seven-release/ux12-extra-desktop-metrics/electron-sortable-1796905681490-626729/metrics.json) · [连续切换样本](../../../../../temp/dev/2026-12-10-seven-release/ux12-extra-desktop-metrics/electron-module-interruption-1796905614135-625150/metrics.json)

@@ -1,0 +1,5 @@
+# UX12 千行任务的真实布局成本与键盘可达性
+
+Lead t2dd，本机 Core 执行者 t2dv。工作目录 /home/wta/projects/huhu/.agents/dev/worktree/seven-ux-motion。阅读本目录上级 topic.md、manifest.tsv、根 AGENTS.md，按票与 program.md 的冲突裁决执行。不得自行派发。从 6658fd8d 新建独立分支。已用同一时间轴在真实 1,000 条和 6 组预热输入上采到指针到首次业务反馈 CPU profile。读主检出 temp/dev/2026-12-10-seven-release/detail-cpu-aligned/{input-to-feedback.txt,whole.cpuprofile,trace.json,actions.json}。打开平均 44ms 为 Chromium 原生工作，关闭 40ms，React 同步分别约 23/12ms。上轮完整列表或每行框的 contain 和保留 1000 个单行按钮的窗口化都未消除全树布局。请在 Tasks 长 Next 组评估以连续多行作为一个浏览器跳过布局的单元，或其它有实际轨迹依据的分组布局；保留每一个真实标题/原生 Tab 顺序、选择、滚动锚点、动态行高、拖动/折叠、屏阅读取与三密度。不要篡改采样或预算，不以隐藏节点数量作为通过。先提交一个可独立实测候选交 Lead，以两轮实证决定去留；不要另建 worktree，不写共同的 useReferenceIndex.ts（Lead 已有独立候选），单测逐文件共用锁。若发现更大的真实问题先回告证据。
+
+单写者仅处理上述范围。前端工作先执行 zh-modern-web-guidance 的 search 与 retrieve。仅按 Lead 的测试时段运行单个定向单测，其他验证交 Lead。写代码时仅在指定检出提交自己的文件，禁止推送、发布或操作其他检出。读取其他目录只用于核对。交付实际 SHA、修改、已测与缺口，在 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dv/report07.md 原子写入终稿，通过 hc send t2dd 回告；不自行领下一票。
