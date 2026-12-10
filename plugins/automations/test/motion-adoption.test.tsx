@@ -15,11 +15,16 @@ const plan = (id: string, title: string) => ({
   title,
   revision: "r1",
   intent: "enabled",
-  needsAttention: false,
-  availability: { state: "available" },
+  state: "scheduled",
+  managementKind: "user",
+  scheduleSummary: "每五分钟",
+  actionId: "test.action",
+  target: { kind: "task", id },
+  availability: { state: "ready" },
   trigger: { kind: "interval", every: 5, unit: "minutes" },
   businessSchedule: null,
-  action: { capability: "automations.runNow", summary: "执行规则" },
+  action: { title: "提醒", fields: [] },
+  policy: { allowedOperations: ["pause", "delete"], editableFields: [], fixedFields: [], fieldValues: {} },
   source: { plugin: "automations", object: { kind: "automation", id } },
   actions: ["pause", "delete"],
   lastOccurrence: null,
@@ -35,7 +40,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     endpoint: { baseUrl: "http://automations.test", vaultId: "vault-auto", host: { kind: "desktop", token: "fixture" } },
     call: (capability: string, input: unknown) => {
       harness.calls.push({ capability, input });
-      if (capability === "automations.plans.updateObservation") return new Promise((resolve) => (harness.release = () => resolve(null)));
+      if (capability === "automations.plans.delete") return new Promise((resolve) => (harness.release = () => resolve({ outcome: "completed", plan: plans[0] })));
       return Promise.resolve(null);
     },
   };
@@ -65,8 +70,22 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   };
 });
 
+vi.mock("../../../packages/workbench/src/engine-client/react.js", async (original) => {
+  const actual = await original<typeof import("../../../packages/workbench/src/engine-client/react.js")>();
+  return {
+    ...actual,
+    useQueryClient: () => ({ invalidateQueries: async () => undefined }),
+    useEngine: () => ({
+      vaultId: "vault-auto",
+      call: (capability: string, input: unknown) => {
+        harness.calls.push({ capability, input });
+        return new Promise((resolve) => (harness.release = () => resolve({ outcome: "completed", plan: plans[0] })));
+      },
+    }),
+  };
+});
+
 const { PlanDirectory } = await import("../src/ui/PlanDirectory.js");
-const { ObservationEditor } = await import("../src/ui/ObservationEditor.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
@@ -127,7 +146,7 @@ const mountDirectory = async () => {
 const backButton = () => host.querySelector<HTMLElement>('[data-testid="plan-pane-back"]');
 
 test("宽度足够时目录与详情并排：选中计划后目录仍在、没有返回键", async () => {
-  width = 1000;
+  width = 820;
   await mountDirectory();
   const master = host.querySelector(".hu-master-detail-master")!;
   expect(host.querySelector('[data-testid="plan-pane"]')?.getAttribute("data-layout")).toBe("split");
@@ -139,7 +158,7 @@ test("宽度足够时目录与详情并排：选中计划后目录仍在、没�
 });
 
 test("变窄后目录与详情单栏推入：返回键把焦点交还给打开详情的那一行，目录节点与滚动位置不变", async () => {
-  width = 500;
+  width = 819;
   await mountDirectory();
   const master = host.querySelector<HTMLElement>(".hu-master-detail-master")!;
   const list = master.querySelector<HTMLElement>(".automations-plan-list-panel")!;
@@ -163,32 +182,18 @@ test("变窄后目录与详情单栏推入：返回键把焦点交还给打开�
 test("删除确认的初始焦点在取消上，且说明删除的是哪个计划", async () => {
   width = 1000;
   await mountDirectory();
-  await click(host.querySelector('[aria-label="更多操作 · 晨间提醒"]'));
-  const del = Array.from(document.querySelectorAll("button")).find((entry) => entry.textContent?.trim() === "删除计划")!;
-  await click(del);
-  const dialog = document.querySelector<HTMLDialogElement>("dialog[aria-labelledby]:last-of-type")!;
-  const cancel = Array.from(dialog.querySelectorAll("button")).find((entry) => entry.textContent?.trim() === "取消")!;
-  expect(document.activeElement).toBe(cancel);
-  expect(dialog.textContent).toContain("删除「晨间提醒」");
-});
-
-test("状态观察保存中重复提交只生效一次，对话框标记忙碌并忽略关闭", async () => {
-  const initial = { planId: "plan-obs", revision: "r9", title: "观察采购", target: { kind: "task", id: "t1" }, everySeconds: 60, condition: { kind: "change" }, repeat: false, stopAtTerminal: true, effect: "notification" };
-  await act(() =>
-    root.render(
-      <MotionProvider preference="reduced">
-        <ObservationEditor initial={initial as never} onClose={() => undefined} onSaved={async () => undefined} registerLeaveGuard={undefined} />
-      </MotionProvider>,
-    ),
-  );
-  await settle();
-  const form = document.querySelector("form")!;
+  await click(rowOf("晨间提醒"));
+  const button = (label: string) => Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === label)!;
+  await click(button("删除计划"));
+  const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+  expect(document.activeElement).toBe(button("取消"));
+  expect(dialog.textContent).toContain("删除计划「晨间提醒」");
+  const submit = button("确认删除计划");
   await act(async () => {
-    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    submit.click();
+    submit.click();
   });
-  expect(harness.calls.filter(({ capability }) => capability === "automations.plans.updateObservation")).toHaveLength(1);
-  expect(document.querySelector("dialog")?.getAttribute("aria-busy")).toBe("true");
-  expect((document.querySelector('button[aria-label="关闭"]') as HTMLButtonElement).disabled).toBe(true);
+  expect(harness.calls.filter((c) => c.capability === "automations.plans.delete")).toHaveLength(1);
+  expect(dialog.getAttribute("aria-busy")).toBe("true");
   await act(async () => harness.release?.());
 });

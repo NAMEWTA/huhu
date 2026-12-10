@@ -24,6 +24,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   return { ...actual, useHasCapability: () => true, useEngine: () => engine, useQueryClient: () => ({ invalidateQueries: async () => undefined }) };
 });
 
+vi.mock("../src/ui/MailDraftPlans.js", () => ({ MailDraftPlans: () => null }));
+
 const { MailComposer } = await import("../src/ui/MailComposer.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
