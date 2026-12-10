@@ -179,24 +179,19 @@ export class EngineSupervisor {
       }
     }
     const args = ["--vault", this.vaultPath, ...(this.flags.create ? ["--create"] : []), ...(this.flags.readOnly ? ["--read-only"] : [])];
-    const protectedPtyName = process.platform === "win32" ? "huhu-agent-pty.exe" : "huhu-agent-pty";
-    const protectedPty = app.isPackaged ? path.join(process.resourcesPath, "agent-pty", protectedPtyName) : (process.env["HUHU_AGENT_PTY_HOST"] ?? path.resolve(import.meta.dirname, "../../../../native/agent-pty/bin", protectedPtyName));
-    const inheritedEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== "HUHU_AGENT_PTY_HOST"));
     const child = utilityProcess.fork(this.entry, args, {
       stdio: "pipe",
       serviceName: "huhu-engine",
       env: {
-        ...inheritedEnv,
+        ...process.env,
         ...(mailGoogleClientSecret && { HUHU_MAIL_GOOGLE_CLIENT_SECRET: mailGoogleClientSecret }),
         HUHU_EXAMPLES_DIR: examplesDir(),
         ...(app.isPackaged && { HUHU_BUNDLED_SKILLS_DIR: path.join(process.resourcesPath, "skills") }),
         HUHU_WEB_ASSETS_DIR: app.isPackaged ? path.join(process.resourcesPath, "web") : path.resolve(app.getAppPath(), "../web/dist"),
         HUHU_DESKTOP_USER_DATA: app.getPath("userData"),
         HUHU_KNOWLEDGE_VECTOR_RESOURCES: app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), "resources"),
-        ...((process.platform === "win32" || process.platform === "linux") && process.arch === "x64" && existsSync(protectedPty) ? { HUHU_AGENT_PTY_HOST: protectedPty } : {}),
         HUHU_NODE_BIN: process.execPath /* 主程序可执行文件：Engine 里启动监督进程要用它（utilityProcess 的 execPath 在 macOS 可能是 Helper） */,
         HUHU_CODEX_DISPATCH_HELPER: app.isPackaged ? path.join(process.resourcesPath, "codex-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/codex-dispatch-helper.cjs"),
-        HUHU_PROTECTED_LAUNCH_HELPER: app.isPackaged ? path.join(process.resourcesPath, "protected-launch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/protected-launch-helper.cjs"),
       },
     });
     this.child = child;

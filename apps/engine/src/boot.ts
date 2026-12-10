@@ -334,7 +334,9 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   let closing = false;
   let planRuntime: ReturnType<typeof automations.apply>["runtime"] | undefined;
   let startScheduling!: () => void;
-  const schedulingReady = new Promise<void>((resolve) => { startScheduling = resolve; });
+  const schedulingReady = new Promise<void>((resolve) => {
+    startScheduling = resolve;
+  });
   const gatewayAudit = new GatewayAudit(path.join(runtime, "gateway-audit.ndjson"));
   const exposure = new ExposureStore(vault.files);
   let sshGrantTimer: NodeJS.Timeout | undefined;
@@ -381,8 +383,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const settingsZoneChangedAt = () => readSettingsZoneChangedAt(settingsFile);
   plugins.register({
     manifest: PluginManifestSchema.parse(tasksManifest),
-    apply: (ctx, api) =>
-      tasks.apply(ctx, api, { zone: settingsZone, schedulingReady, ...(dispatchBudget && { dispatchBudget }), ...(opts.taskDispatchExecutor !== undefined && { dispatchExecutor: opts.taskDispatchExecutor }) }),
+    apply: (ctx, api) => tasks.apply(ctx, api, { zone: settingsZone, schedulingReady, ...(dispatchBudget && { dispatchBudget }), ...(opts.taskDispatchExecutor !== undefined && { dispatchExecutor: opts.taskDispatchExecutor }) }),
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(notesManifest),
@@ -435,7 +436,6 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
           },
         }),
         ...(moduleCredentialHost && {
-          credentialHost: { ...moduleCredentialHost, vault },
           codexDispatch: {
             root: path.join(path.dirname(moduleCredentialHost.localRoot), "homecli", "codex-dispatch", moduleCredentialHost.localVaultInstanceId),
             helper: process.env["HUHU_CODEX_DISPATCH_HELPER"],

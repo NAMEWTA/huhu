@@ -166,7 +166,7 @@ test.skipIf(!bin)(
       controls.allowReady = false;
       expect(await request("homecli.runs.dispatch", launchOnly, "plugin:tasks", launchOnlyKey)).toMatchObject({ ok: true, data: { status: "not_sent", reason: "provider_not_ready", coreWrite: "not_sent" } });
       const [launchOnlySession] = await call<{ id: string; terminalId: string }[]>("homecli.sessions.list", {}, "desktop");
-      const sessionFile = path.join(vault.stateDir, "homecli", "sessions", launchOnlySession!.id + ".json");
+      const sessionFile = path.join(vault.stateDir, "homecli", "sessions", "hc", launchOnlySession!.id + ".json");
       const sessionBytes = readFileSync(sessionFile);
       const launchOnlyPid = pidOf(launchOnlySession!.terminalId);
       try {

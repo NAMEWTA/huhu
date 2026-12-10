@@ -215,7 +215,7 @@ test.skipIf(!bin)(
           labels: { "huhu.vault": vault.id, "huhu.space": space!.id, "huhu.session": session.id, "huhu.launch": requestId },
         });
         observed.push(terminal);
-        const sessionFile = path.join(vault.stateDir, "homecli", "sessions", `${session.id}.json`);
+        const sessionFile = path.join(vault.stateDir, "homecli", "sessions", "hc", `${session.id}.json`);
         expect(JSON.parse(readFileSync(sessionFile, "utf8"))).toMatchObject({ id: session.id, requestId, terminalId: session.terminalId, cwd });
         expect(await call("homecli.sessions.launch", { ...input, requestId })).toMatchObject({ id: session.id, terminalId: session.terminalId });
       }
@@ -259,7 +259,7 @@ test.skipIf(!bin)(
       const sessionId = original.labels["huhu.session"]!;
       const attemptId = original.labels["huhu.launch.generation"]!;
       expect(attemptId).toBeTruthy();
-      const persisted = () => JSON.parse(readFileSync(path.join(vault.stateDir, "homecli", "sessions", `${sessionId}.json`), "utf8"));
+      const persisted = () => JSON.parse(readFileSync(path.join(vault.stateDir, "homecli", "sessions", "hc", `${sessionId}.json`), "utf8"));
       expect(persisted()).toMatchObject({ state: "unknown", requestId: launchId, terminalId: null, launchReceipt: { vaultId: vault.id, attempt: { id: attemptId, core: { id: isolatedId, generation: 1 } } } });
       expect(JSON.parse(cli("get", original.address).stdout)).toMatchObject({ pid: original.pid, created_ms: original.created_ms, state: "live" });
       await closeEngine();
@@ -279,7 +279,7 @@ test.skipIf(!bin)(
         expect(after.terminals).toHaveLength(3);
         expect(after.terminals.filter((terminal) => terminal.labels["huhu.launch"] === launchId)).toMatchObject([{ address: original.address, pid: original.pid, created_ms: original.created_ms }]);
 
-        const sessionPath = path.join(vault.stateDir, "homecli", "sessions", `${sessionId}.json`);
+        const sessionPath = path.join(vault.stateDir, "homecli", "sessions", "hc", `${sessionId}.json`);
         const sessionContents = readFileSync(sessionPath);
         for (const scenario of ["truncated", "missing"]) {
           await closeEngine();
@@ -368,7 +368,7 @@ test.skipIf(!bin)(
           .finally(() => truth.close());
         expect(matches).toHaveLength(1);
         const match = matches[0]!;
-        const file = path.join(vault.stateDir, "homecli", "sessions", match.labels["huhu.session"] + ".json");
+        const file = path.join(vault.stateDir, "homecli", "sessions", "hc", match.labels["huhu.session"] + ".json");
         const recorded = JSON.parse(readFileSync(file, "utf8"));
         const retry = await request("homecli.sessions.launch", input);
         console.info(

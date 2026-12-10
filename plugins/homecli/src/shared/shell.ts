@@ -13,8 +13,3 @@ export function shellCommand(shell: ShellName, command: string, platform: NodeJS
   if (program === "cmd.exe") return [program, "/d", "/s", "/c", command];
   return [program, "-c", command];
 }
-
-/** 输出会写进 Vault：回显的秘密值先抹掉（长度不足 4 的值不处理，太短会误伤普通文本）。 */
-export function redactSecrets(text: string, secrets: readonly string[]): string {
-  return secrets.filter((s) => s.length >= 4).reduce((t, s) => t.split(s).join("***"), text);
-}

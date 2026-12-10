@@ -92,17 +92,15 @@ test("Engine 只把通过路径和修订校验的文件交给系统回收站", a
   }
 });
 
-test("安装资源缺失时不向 Engine 传递开发用受保护宿主", () => {
+test("安装包从自身资源目录加载向量扩展和 Web 入口", () => {
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-packaged-resource-"));
   const previous = Object.getOwnPropertyDescriptor(process, "resourcesPath");
   Object.defineProperty(process, "resourcesPath", { value: fixture, configurable: true });
   try {
     app.isPackaged = true;
-    vi.stubEnv("huhu_agent_pty_host", path.join(fixture, "developer-host.exe"));
     vi.stubEnv("HUHU_HOMECLI_HC_BIN", "fixture-herdr");
     fork.mockReturnValueOnce(new Child());
     new EngineSupervisor("fixture-vault", {}, () => undefined, "fixture-engine.js").start();
-    expect(Object.keys(fork.mock.calls[0]?.[2].env).map((name) => name.toUpperCase())).not.toContain("HUHU_AGENT_PTY_HOST");
     expect(fork.mock.calls[0]?.[2].env.HUHU_KNOWLEDGE_VECTOR_RESOURCES).toBe(fixture);
     expect(fork.mock.calls[0]?.[2].env.HUHU_WEB_ASSETS_DIR).toBe(path.join(fixture, "web"));
   } finally {

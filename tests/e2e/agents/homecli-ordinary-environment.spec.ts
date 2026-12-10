@@ -14,8 +14,6 @@ test("桌面键盘选择普通启动环境，版本冲突保留原工作区", as
       name: "杏色主题",
       provider: "shell",
       ordinary: [{ name: "HUHU_FIXTURE_THEME", value: "fixture-apricot" }],
-      protectedNames: [],
-      changes: [],
       expectedRevision: null,
     };
     type Profile = { id: string; revision: string };

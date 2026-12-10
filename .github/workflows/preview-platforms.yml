@@ -77,14 +77,6 @@ jobs:
           test "v$(node -p "require('./package.json').version")" = "$RELEASE_TAG"
           test "$(node -p '`${process.platform}-${process.arch}`')" = "$TARGET"
           node scripts/sync-version.mjs --check
-      - uses: actions/setup-go@v5
-        if: runner.os == 'Windows'
-        with:
-          go-version: "1.26.7"
-          cache-dependency-path: native/agent-pty/go.sum
-      - run: go mod download
-        if: runner.os == 'Windows'
-        working-directory: native/agent-pty
       - run: pnpm install --frozen-lockfile
       # The original CI workflow owns the full lint, typecheck and test checks.
       - run: pnpm notices

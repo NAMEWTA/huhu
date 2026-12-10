@@ -2559,7 +2559,7 @@ test.each(externalEntries)("%s 逐项开放和撤销 Tasks 目标快照，冷与
   const input = { spaceId: space!.id };
   const denied = { ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } };
   const configure = (exposed: boolean) => call(engine, "gateway.update", { capability: id, exposed });
-  const targetDir = path.join(engine.vault.stateDir, "homecli", "sessions");
+  const targetDir = path.join(engine.vault.stateDir, "homecli", "sessions", "hc");
   const targetFile = path.join(targetDir, "session-fixture.json");
   const existing = {
     id: "session-fixture",

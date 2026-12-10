@@ -2494,155 +2494,6 @@ test("版本与同步：文件历史查看/恢复；Git 页初始化、暂存、
   }
 });
 
-test("Agent 启动环境在桌面写入保护值，重开编辑时只显示状态", async () => {
-  test.skip(process.platform !== "win32", "本机保护由 Windows Credential Manager 提供");
-  const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
-  seedPluginPreferences(vault, { homecli: true });
-  const app = await launch(vault);
-  try {
-    const page = await app.firstWindow();
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "设置", exact: true }).first().click();
-    await page.getByTestId("settings-nav-homecli").click();
-    const section = page.getByTestId("homecli-environment-settings");
-    await section.getByRole("button", { name: "新建启动环境" }).click();
-    const dialog = page.getByRole("dialog", { name: "新建启动环境" });
-    await dialog.getByLabel("环境名称").fill("回归启动环境");
-    await dialog.getByRole("button", { name: "添加保护变量" }).click();
-    await dialog.getByLabel("变量名").fill("HUHU_E2E_AGENT_PROFILE");
-    await dialog.getByLabel("替换保护值").fill("fixture-agent-profile-private");
-    await dialog.getByRole("button", { name: "保存启动环境" }).click();
-    await expect(dialog).toBeHidden();
-    await expect(section).toContainText("HUHU_E2E_AGENT_PROFILE · 已配置");
-    await section.getByRole("button", { name: "编辑启动环境 回归启动环境" }).click();
-    await expect(page.getByRole("dialog", { name: "编辑启动环境" }).getByLabel("替换保护值")).toHaveValue("");
-    await page.keyboard.press("Escape");
-    const location = path.join(vault, ".huhu", "module-credentials");
-    for (const file of readdirSync(location)) expect(readFileSync(path.join(location, file), "utf8")).not.toContain("fixture-agent-profile-private");
-  } finally {
-    await app.close();
-    rmTree(vault);
-  }
-});
-
-test("Agent 受保护启动在 Safe 未初始化、锁定和停用时接入真实终端", async () => {
-  const native = process.env["HUHU_AGENT_PTY_HOST"] ?? path.resolve(import.meta.dirname, "../../native/agent-pty/bin/huhu-agent-pty.exe");
-  test.skip(process.platform !== "win32" || !existsSync(HERDR) || !existsSync(native), "需要 Windows Core 与 Windows 原生终端宿主");
-  test.setTimeout(90_000);
-  const vault = mkdtempSync(path.join(tmpdir(), "huhu-env-vault-"));
-  const fixture = mkdtempSync(path.join(tmpdir(), "huhu-env-probe-"));
-  const entry = path.join(fixture, "check.mjs");
-  const proof = path.join(fixture, "proof.json");
-  const secret = "fixture-native-env-private-" + crypto.randomUUID();
-  writeFileSync(
-    entry,
-    [
-      'import { writeFileSync } from "node:fs";',
-      'import { createHash } from "node:crypto";',
-      'const value = process.env.HUHU_E2E_AGENT_PRIVATE ?? "";',
-      'writeFileSync(process.env.HUHU_E2E_AGENT_PROOF, JSON.stringify({ tty: [process.stdin.isTTY, process.stdout.isTTY], hash: createHash("sha256").update(value).digest("hex") }));',
-      'process.stdout.write("protected-output " + value + "\\n");',
-      "process.stdin.setRawMode(true);",
-      'process.stdin.on("data", () => process.exit(0));',
-      "setTimeout(() => process.exit(32), 20000).unref();",
-    ].join("\n"),
-  );
-  seedPluginPreferences(vault, { homecli: true, safe: true });
-  const app = await launch(vault, { HUHU_AGENT_PTY_HOST: native });
-  try {
-    const page = await app.firstWindow();
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const call = async <T>(capability: string, input: unknown): Promise<T> =>
-      page.evaluate(
-        async ({ capability, input }) => {
-          const endpoint = await window.huhuHost.engine();
-          const response = await fetch(endpoint.baseUrl + "/api/v1/call", {
-            method: "POST",
-            headers: { authorization: "Bearer " + endpoint.host.token, "content-type": "application/json" },
-            body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
-          });
-          const result = (await response.json()) as { ok: boolean; data: T; error?: { code?: string; message?: string } };
-          if (!result.ok) throw new Error(result.error?.code + " " + result.error?.message);
-          return result.data;
-        },
-        { capability, input },
-      );
-    const settings = await call<{ settings: { revision: number } }>("homecli.runtime.settings.get", {});
-    await call("homecli.runtime.settings.update", { expectedRevision: settings.settings.revision, defaultAgent: "pi", agents: { pi: { command: entry, args: [] } } });
-    const profile = await call<{ id: string }>("homecli.sessions.environments.save", {
-      expectedRevision: null,
-      name: "终端实测",
-      provider: "pi",
-      ordinary: [{ name: "HUHU_E2E_AGENT_PROOF", value: proof }],
-      protectedNames: ["HUHU_E2E_AGENT_PRIVATE"],
-      changes: [{ name: "HUHU_E2E_AGENT_PRIVATE", action: "replace", value: secret }],
-    });
-    const state = await call<{ initialized: boolean }>("safe.status", {});
-    expect(state.initialized).toBe(false);
-    await page.getByRole("button", { name: "HomeCLI" }).first().click();
-    await expect(page.getByTestId("homecli-module")).toBeVisible();
-    let launchReason = "";
-    page.on("response", (response) => {
-      if (!response.url().endsWith("/api/v1/call") || response.request().method() !== "POST") return;
-      const request = response.request().postDataJSON() as { capability?: string };
-      if (request?.capability !== "homecli.sessions.launchProtected") return;
-      void response.json().then(
-        (reply: { error?: { code?: string; details?: { reason?: string } } }) => {
-          launchReason = [reply.error?.code, reply.error?.details?.reason].filter(Boolean).join("/");
-        },
-        () => undefined,
-      );
-    });
-
-    for (const stage of ["uninitialized", "locked", "disabled"]) {
-      if (stage === "locked") {
-        await call("safe.setup", { password: "fixture-safe-password-2026" });
-        await call("safe.lock", {});
-        expect(await call("safe.status", {})).toMatchObject({ initialized: true, locked: true });
-      }
-      if (stage === "disabled") expect(await call("plugins.setEnabled", { id: "safe", enabled: false })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
-      rmSync(proof, { force: true });
-      await page.locator(".agent-add-cli").click();
-      await page.getByRole("menuitem", { name: "使用启动环境…" }).click();
-      const dialog = page.getByRole("dialog", { name: "使用启动环境" });
-      await expect(dialog).toBeVisible();
-      await dialog.getByRole("combobox", { name: "启动环境", exact: true }).selectOption(profile.id);
-      await dialog.getByRole("button", { name: "预览启动" }).click();
-      await expect(dialog).toContainText(entry);
-      await expect(dialog).toContainText("HUHU_E2E_AGENT_PRIVATE");
-      await expect(dialog).not.toContainText(secret);
-      expect(existsSync(proof)).toBe(false);
-      await dialog.getByRole("button", { name: "确认启动" }).click();
-      const module = page.getByTestId("homecli-module");
-      await expect
-        .poll(
-          async () => {
-            if (existsSync(proof)) return "started";
-            const errors = await module.getByRole("alert").allTextContents();
-            return [launchReason, ...errors].filter(Boolean).join(" ").replaceAll(secret, "[REDACTED]") || "pending";
-          },
-          { timeout: 15000 },
-        )
-        .toBe("started");
-      expect(JSON.parse(readFileSync(proof, "utf8"))).toEqual({ tty: [true, true], hash: createHash("sha256").update(secret).digest("hex") });
-      const sessions = () => call<{ id: string; state: string }[]>("homecli.sessions.list", {});
-      await expect.poll(async () => (await sessions()).some((session) => session.state === "running")).toBe(true);
-      const active = (await sessions()).find((session) => session.state === "running")!;
-      await expect.poll(async () => (await call<{ text: string }>("homecli.sessions.output", { id: active.id })).text).toContain("protected-output");
-      const { text } = await call<{ text: string }>("homecli.sessions.output", { id: active.id });
-      expect(text).not.toContain(secret);
-      await page.getByTestId("workspace-pane").locator(".xterm").last().click();
-      await page.keyboard.type("q");
-      await expect.poll(async () => (await call<{ id: string; state: string }[]>("homecli.sessions.list", {})).find((session) => session.id === active.id)?.state).toBe("exited");
-    }
-  } finally {
-    await app.close();
-    await stopVaultCore(vault);
-    rmTree(vault);
-    rmTree(fixture);
-  }
-});
-
 test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和打开 worktree", async () => {
   test.skip(!existsSync(HERDR), "需要本机 Herdr Core");
   test.setTimeout(65_000);
@@ -4131,7 +3982,10 @@ async function openPlugin(page: Page, id: string, origin = "builtin") {
   const center = railButton(page, "插件中心");
   if ((await center.getAttribute("aria-current")) !== "page") await center.click();
   await expect(center).toHaveAttribute("aria-current", "page");
-  await page.getByRole("tablist", { name: "插件来源" }).getByRole("tab", { name: origin === "external" ? /^外部 / : /^内置 / }).click();
+  await page
+    .getByRole("tablist", { name: "插件来源" })
+    .getByRole("tab", { name: origin === "external" ? /^外部 / : /^内置 / })
+    .click();
   await pluginRow(page, id).click();
   return page.getByTestId("plugin-detail");
 }
@@ -4139,9 +3993,7 @@ async function openPlugin(page: Page, id: string, origin = "builtin") {
 function samplePackage(folder: string, id: string, options: { defaultEnabled?: boolean; dependsOn?: string[]; permissions?: string[] } = {}, marker?: string) {
   const version = "1.0.0";
   const manifest = JSON.stringify({ id, title: id, description: "测试扩展", version, origin: "external", main: "main.mjs", ...options });
-  const script = marker
-    ? `import { appendFileSync } from "node:fs";\nexport function activate() { appendFileSync(${JSON.stringify(marker)}, ${JSON.stringify(id + "\n")}); }\n`
-    : "export function activate() {}\n";
+  const script = marker ? `import { appendFileSync } from "node:fs";\nexport function activate() { appendFileSync(${JSON.stringify(marker)}, ${JSON.stringify(id + "\n")}); }\n` : "export function activate() {}\n";
   mkdirSync(folder, { recursive: true });
   writeFileSync(path.join(folder, "huhu-plugin.json"), manifest);
   writeFileSync(path.join(folder, "main.mjs"), script);
@@ -4154,7 +4006,11 @@ test("P04 三个清单的首次扫描与自然默认", async () => {
   test.setTimeout(55_000);
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-plugin-scan-"));
   const marker = path.join(vault, "activation-counter.txt");
-  const samples = [["sample-default-on", true], ["sample-default-off", false], ["sample-default-omitted", undefined]] as const;
+  const samples = [
+    ["sample-default-on", true],
+    ["sample-default-off", false],
+    ["sample-default-omitted", undefined],
+  ] as const;
   const records: Record<string, { version: string; grants: string[] }> = {};
   const trust: Record<string, string> = {};
   for (const [id, defaultEnabled] of samples) {
@@ -4230,7 +4086,12 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
     } finally {
       release.resolve();
     }
-    expect((await pluginList(page)).filter(({ origin }) => origin === "builtin").map(({ id }) => id).sort()).toEqual(ids);
+    expect(
+      (await pluginList(page))
+        .filter(({ origin }) => origin === "builtin")
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual(ids);
     expect((await pluginList(page)).every(({ desiredEnabled, runtimeState }) => !desiredEnabled && runtimeState === "inactive")).toBe(true);
     await expect(railButton(page, "知识库")).toHaveCount(0);
     await page.getByTestId("plugin-discover-open").click();
@@ -4298,12 +4159,16 @@ test("P39 插件开关与后台计数", async () => {
         await expect(call(page, "tasks.list", {})).rejects.toThrow("PLUGIN_DISABLED");
       }
     };
-    await exerciseTaskReminderLifecycle(page, async (enabled) => {
-      const detail = await openPlugin(page, "tasks");
-      await detail.getByRole("switch", { name: "在此资料库启用" }).click();
-      await expect.poll(async () => (await pluginList(page)).find(({ id }) => id === "tasks")).toMatchObject({ desiredEnabled: enabled, runtimeState: enabled ? "active" : "inactive" });
-      await checkSurface(enabled);
-    }, () => checkSurface(true));
+    await exerciseTaskReminderLifecycle(
+      page,
+      async (enabled) => {
+        const detail = await openPlugin(page, "tasks");
+        await detail.getByRole("switch", { name: "在此资料库启用" }).click();
+        await expect.poll(async () => (await pluginList(page)).find(({ id }) => id === "tasks")).toMatchObject({ desiredEnabled: enabled, runtimeState: enabled ? "active" : "inactive" });
+        await checkSurface(enabled);
+      },
+      () => checkSurface(true),
+    );
   } finally {
     await app.close();
     rmTree(vault);
@@ -4313,7 +4178,10 @@ test("P39 插件开关与后台计数", async () => {
 test("P42 旧 Vault 重开与恢复默认", async () => {
   test.setTimeout(80_000);
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-plugin-old-"));
-  const fixtures = [["old-default-on", true, false], ["old-default-off", false, true]] as const;
+  const fixtures = [
+    ["old-default-on", true, false],
+    ["old-default-off", false, true],
+  ] as const;
   const records: Record<string, { version: string; grants: string[]; enabled: boolean }> = {};
   const trust: Record<string, string> = {};
   const protectedPaths: string[] = [];
@@ -4377,7 +4245,7 @@ test("P42 旧 Vault 重开与恢复默认", async () => {
     await expect.poll(() => JSON.parse(readFileSync(preferences, "utf8")).overrides?.notes?.enabled).toBe(false);
     expect(JSON.parse(readFileSync(preferences, "utf8"))).not.toHaveProperty("builtin");
     await notes.getByTestId("plugin-restore").click();
-    await expect.poll(() => (pluginList(page).then((list) => list.find(({ id }) => id === "notes")))).toMatchObject({ selectionSource: "default", desiredEnabled: true });
+    await expect.poll(() => pluginList(page).then((list) => list.find(({ id }) => id === "notes"))).toMatchObject({ selectionSource: "default", desiredEnabled: true });
     expect(JSON.parse(readFileSync(preferences, "utf8")).overrides).toEqual({});
     verifyBytes();
   } finally {
@@ -4422,9 +4290,9 @@ test("P29 确认依赖与外部内容，过期摘要必须重新核对", async (
     expect(existsSync(pluginPreferences(vault))).toBe(false);
     await toggle.click();
     await review.getByTestId("plugin-dependency-confirm").click();
-    await expect.poll(async () => (await pluginList(page)).filter(({ id: key }) => key === "inbox" || key === id)).toEqual(
-      expect.arrayContaining(["inbox", id].map((key) => expect.objectContaining({ id: key, desiredEnabled: true, runtimeState: "active" }))),
-    );
+    await expect
+      .poll(async () => (await pluginList(page)).filter(({ id: key }) => key === "inbox" || key === id))
+      .toEqual(expect.arrayContaining(["inbox", id].map((key) => expect.objectContaining({ id: key, desiredEnabled: true, runtimeState: "active" }))));
 
     const inbox = await openPlugin(page, "inbox");
     const inboxToggle = inbox.getByRole("switch", { name: "在此资料库启用" });

@@ -45,14 +45,12 @@ import { InputOwnership } from "./input-ownership.js";
 import { agentById, type AgentId } from "../shared/catalog.js";
 import { CodexDispatch, type CodexDispatchOptions } from "./codex-dispatch.js";
 import { ExecutionReceipts, pollExecutionReceipts } from "./execution-receipts.js";
-import { registerAgentEnvironments, type AgentCredentialHost } from "./launch-environment.js";
+import { registerAgentEnvironments } from "./launch-environment.js";
 import { createHomecliTerminal } from "./homecli-terminal.js";
-import { ProtectedLaunch } from "./protected-launch.js";
 import { launchHash } from "./launch-binding.js";
 import { sessionPlacement } from "../shared/workspace-layout.js";
 import { registerWorkspaceLayout } from "./workspace-layout.js";
 import { agentCoreOptions, readWorkspacePackage, workspaceDocumentName } from "./workspace-package.js";
-import { InteractiveEnvironment } from "./interactive-environment.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { registerWorkspaceFiles } from "./workspace-files.js";
 import { registerWorkspaceWorktrees } from "./workspace-worktrees.js";
@@ -106,15 +104,12 @@ export interface HomecliOptions {
   /** Engine-owned provider protocols. Omit a provider that cannot prove input acceptance. */
   dispatchProviders?: Partial<Record<AgentId, DispatchProvider>>;
   codexDispatch?: CodexDispatchOptions | undefined;
-  credentialHost?: AgentCredentialHost;
   receiptCheckMs?: number;
   dispatchBudget?: import("@huhu/vault").DeviceDispatchBudget;
 }
 
 export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { spaces: SpaceStore; detector: AgentDetector; sessions: SessionsService; core: HerdrCore } {
-  let interactiveEnvironment: InteractiveEnvironment;
-  const environments = registerAgentEnvironments(api, opts.credentialHost, () => interactiveEnvironment.available);
-  interactiveEnvironment = new InteractiveEnvironment(process.env["HUHU_AGENT_PTY_HOST"], environments);
+  const environmentProfile = registerAgentEnvironments(api);
   const root = api.vault.files.root;
   const spaces = new SpaceStore(path.join(api.vault.stateDir, "homecli", "spaces"), machineId(), undefined, { vaultRoot: root, readOnly: api.vault.files.readOnly });
   spaces.ensureDefault(root); // 首次进入：默认以 Vault 根为目录的 Space
@@ -150,7 +145,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   const mid = machineId();
   const vaultId = api.vault.vaultId;
   const lifetime = new AbortController();
-  const protectedLaunch = new ProtectedLaunch(process.env["HUHU_NODE_BIN"] ?? process.execPath, process.env["HUHU_PROTECTED_LAUNCH_HELPER"] ?? path.join(import.meta.dirname, "protected-launch-helper.cjs"));
   const dispatchStore = new AgentDispatchStore(api.vault.stateDir, api.vault.files, { vaultId, machineId: mid });
   const resumeAbandoned = (dispatchId: string) => {
     const record = dispatchStore.read(dispatchId);
@@ -188,11 +182,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     const { code, message, details, recovery } = errors.pluginDisabled("homecli");
     lifetime.abort(new HuhuError(code, message, { ...(details && { details }), ...(recovery && { recovery }), retryable: true }));
     core.dispose();
-    protectedLaunch.close();
   });
   const publishSessionChanged = (id: string) => api.events.publish("entity.changed", { kind: "homecli-session", id, op: "updated" });
   const sessions: SessionsService = new SessionsService({
-    dir: path.join(api.vault.stateDir, "homecli", "sessions"),
+    dir: path.join(api.vault.stateDir, "homecli", "sessions", "hc"),
     vaultId: api.vault.vaultId,
     spaces,
     core: () => core.ensure(),
@@ -204,8 +197,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     codex,
     codexHistoryRuntime,
     onHistoryIdentityConfirmed: publishSessionChanged,
-    protectedLaunch,
-    interactiveEnvironment,
+    environmentProfile,
     ...(opts.dispatchBudget && { dispatchBudget: opts.dispatchBudget }),
   });
   const terminalBridge = createTerminalBridge({ sessions, core, machines, ownership, signal: lifetime.signal });
@@ -299,7 +291,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       async inspect(operationRef, signal) {
         const session = await sessions.inspectPromptLaunch(operationRef, AbortSignal.any([binding.signal, signal]));
         if (!session) return { kind: "confirmed-not-accepted", reason: "prompt-not-registered" };
-        const state = session.state === "unknown" || session.state === "launching" ? "unknown" : session.state === "running" ? "accepted" : session.state === "failed" || session.exitCode ? "failed" : session.exitCode === 0 ? "completed" : "unknown";
+        const state =
+          session.state === "unknown" || session.state === "launching" ? "unknown" : session.state === "running" ? "accepted" : session.state === "failed" || session.exitCode ? "failed" : session.exitCode === 0 ? "completed" : "unknown";
         return { kind: "accepted", effect: { state, operationRef, domainRef: { kind: "homecli-session", id: session.id }, safeSummary: "定时提示词会话：" + session.state } };
       },
     };
@@ -422,7 +415,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       signal.throwIfAborted();
       const current = spaces.get(i.id);
       if ((external || i.expectedRevision !== undefined) && i.expectedRevision !== current.revision) throw errors.versionConflict(String(current.revision));
-      if (active || sessions.list(i.id).some((x) => x.state === "running" || x.state === "launching" || x.state === "unknown" || x.launchReceipt?.attempt?.nativeCleanup === "pending")) {
+      if (active || sessions.list(i.id).some((x) => x.state === "running" || x.state === "launching" || x.state === "unknown")) {
         throw errors.invalidInput("这个 Space 还有运行中或待核实的会话，请先核对再删除");
       }
       spaces.delete(i.id);
@@ -481,24 +474,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       return external || parentOperationId ? summarizeSettings(out) : out;
     }),
   );
-  const environmentPreview = new Map<string, { input: string; view: Awaited<ReturnType<SessionsService["previewEnvironment"]>> }>();
-  api.defineCapability(
-    bindCapability(mainAgentDescriptors.launchEnvironmentsPreview, async ({ caller }, { environment, ...input }) => {
-      if (input.args && caller !== "desktop") throw errors.permissionDenied("请在本机桌面设置追加参数");
-      const key = launchHash([input, environment, settingsStore.get().revision]);
-      if (isAgentTool(caller)) {
-        const space = spaces.validateForLaunch(input.spaceId, input.spaceRevision);
-        vaultWorkspaceDirectory(space.root, input.cwd ?? space.root);
-        const snapshot = environmentPreview.get(environment.id);
-        if (snapshot?.input !== key) throw errors.notFound("当前环境没有可核实的本机启动预览");
-        const { argv, ...view } = snapshot.view;
-        return { ...view, environment, argv: argv.length ? [argv[0]!, "…"] : [] };
-      }
-      const view = await sessions.previewEnvironment(input, environment);
-      environmentPreview.set(environment.id, { input: key, view });
-      return view;
-    }),
-  );
   api.defineCapability(
     bindCapability(mainAgentDescriptors.launchResolve, async ({ caller }, { session, agentId, mode, ...options }) => {
       const external = isAgentTool(caller);
@@ -536,7 +511,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
         return replayableSession(c, sessions.get(id), i.requestId);
       }
       if (input.environment) writable();
-      const s = await sessions.launch(input, c.signal, undefined, onLaunch(c));
+      const s = await sessions.launch(input, c.signal, onLaunch(c));
       waiting.poke(); // Core 可能刚被这次启动拉起：立刻订阅，不等退避
       return replayableSession(c, s, i.requestId);
     }),
@@ -549,49 +524,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     }),
   );
   api.defineCapability(
-    bindCapability(mainAgentDescriptors.workspaceLaunchProtected, async (c, { baseVersion, target, ...launch }) => {
-      const authorized = externalLaunch(c, launch);
-      if (isAgentTool(c.caller) && !sessions.hasLaunchAttempt(authorized.requestId)) {
-        const {
-          environment: { approval, ...environment },
-          requestId: _requestId,
-          ...input
-        } = launch;
-        const snapshot = environmentPreview.get(environment.id);
-        if (snapshot?.input !== launchHash([input, environment, settingsStore.get().revision]) || snapshot.view.environment.approval !== approval) {
-          throw errors.permissionDenied("使用未经本机工作台核对的受保护启动计划");
-        }
-      }
-      const view = await workspaceLayout.launch(authorized, target, baseVersion, c.signal);
-      waiting.poke();
-      return view;
-    }),
-  );
-  api.defineCapability(
     bindCapability(mainAgentDescriptors.sessionsOutput, (c, i) => {
       const selected = checkedSession(c, i.id, i, "binding");
       if (!selected) return sessions.output(i.id, i.lines);
-      if (selected.launchReceipt?.attempt?.nativeStatus) return { text: "受保护启动的输出仅在原工作区终端可看", complete: false };
       const observer = core.connected;
       if (!observer) return { text: "当前连接无法核对原终端输出", complete: false };
       return sessions.output(i.id, i.lines, observer);
-    }),
-  );
-  api.defineCapability(
-    def({
-      name: "homecli.sessions.release",
-      plugin: "homecli",
-      scope: "execute",
-      idempotency: "handler",
-      exposable: false,
-      defaultExposed: false,
-      input: z.object({ id: z.string(), requestId: z.string().min(1) }),
-      output: z.object({ ok: z.literal(true) }),
-      handler: async (c, i) => {
-        if (c.caller !== "plugin:automations") throw errors.permissionDenied("自动化终端清理");
-        await sessions.release(i.id, i.requestId, c.signal);
-        return { ok: true as const };
-      },
     }),
   );
   api.defineCapability(
@@ -1071,7 +1009,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       return { pinned: i.pinned };
     }),
   );
-  api.defineCapability(bindCapability(mainAgentDescriptors.historyResume, (c, i) => launchHistory(c, i, "direct", async (input) => replayableSession(c, await sessions.launch(input, c.signal, undefined, onLaunch(c)), i.requestId))));
+  api.defineCapability(bindCapability(mainAgentDescriptors.historyResume, (c, i) => launchHistory(c, i, "direct", async (input) => replayableSession(c, await sessions.launch(input, c.signal, onLaunch(c)), i.requestId))));
   api.defineCapability(bindCapability(mainAgentDescriptors.historyWorkspaceLaunch, (c, i) => launchHistory(c, i, "workspace", (input) => workspaceLayout.launch(input, i.target, i.baseVersion, c.signal, onLaunch(c)))));
   api.defineCapability(
     bindCapability(mainAgentDescriptors.historyLocate, async (c, i) => {
@@ -1163,22 +1101,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     }),
   );
   api.provide("homecli", { spaces, detector, core, dispatchRetained: () => sessions.dispatchRetained() });
-  api.provide("homecliProtectedTerminal", {
-    readApprovedShellCancellation: (requestId: string) => sessions.readApprovedShellCancellation(requestId),
-    get launchApprovedShell() {
-      if (!interactiveEnvironment.helperAvailable) return undefined;
-      return async (input: Parameters<SessionsService["launchApprovedShell"]>[0], signal?: AbortSignal) => {
-        const session = await sessions.launchApprovedShell(input, signal);
-        waiting.poke();
-        return { id: session.id };
-      };
-    },
-    launch: async (input: Parameters<SessionsService["launch"]>[0] & { provider: "shell"; env: Record<string, string>; command: string }, signal?: AbortSignal) => {
-      const session = await sessions.launch(input, signal);
-      waiting.poke();
-      return { id: session.id };
-    },
-  });
   api.provide("terminalBridge:homecli", terminalBridge);
   api.provide("publicTerminalAccess:homecli", publicTerminalAccess);
   return { spaces, detector, sessions, core };

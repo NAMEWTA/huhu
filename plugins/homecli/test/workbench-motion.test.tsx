@@ -691,14 +691,13 @@ test("Escape 先收起文件面板内的工作树提示或预览，再关闭文�
   expect(document.activeElement).toBe(toolTab("文件"));
 });
 
-const shellTheme = { id: "shell-theme", revision: "shell-theme-rev", name: "Shell 主题", provider: "shell", ordinary: [{ name: "HUHU_FIXTURE_THEME", value: "fixture-apricot" }], protectedNames: [] };
+const shellTheme = { id: "shell-theme", revision: "shell-theme-rev", name: "Shell 主题", provider: "shell", ordinary: [{ name: "HUHU_FIXTURE_THEME", value: "fixture-apricot" }] };
 const codexTheme = { ...shellTheme, id: "codex-theme", revision: "codex-theme-rev", name: "Codex 主题", provider: "codex" };
 
 test("启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次", async () => {
   fake.desktop = true;
-  fake.data.set("homecli.sessions.environments.list", { profiles: [shellTheme, codexTheme, { ...codexTheme, id: "protected", name: "受保护配置", protectedNames: ["HUHU_FIXTURE_PROTECTED"] }] });
+  fake.data.set("homecli.sessions.environments.list", { profiles: [shellTheme, codexTheme] });
   const launch = vi.fn();
-  const openProtected = vi.fn();
   await mount(
     <LaunchMenu
       trigger={null}
@@ -714,7 +713,6 @@ test("启动选项按程序筛选普通环境，保留选中检出和分栏方�
       detected={[{ id: "codex", displayName: "Codex", installed: true }]}
       settings={emptyAgentSettings()}
       onLaunch={launch}
-      onOpenProtectedEnvironment={openProtected}
       onOpenSettings={() => undefined}
       onClose={() => undefined}
     />,
@@ -745,7 +743,7 @@ test("启动选项按程序筛选普通环境，保留选中检出和分栏方�
     for (let count = 0; count < 2; count++) form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
   expect(launch.mock.calls).toEqual([[selection]]);
-  expect(openProtected).not.toHaveBeenCalled();
+  expect(form.textContent).not.toContain("使用启动环境…");
 });
 
 test.each([false, true])("桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=%s）", async (useEnvironment) => {
@@ -1613,7 +1611,7 @@ test.each([false, true])("Space 选择空关联检出后更新标题并提供单
   expect(dialog().querySelector("code")?.textContent).toBe(checkout.root);
 });
 
-test("新建环境只保留普通值和保护变量名称，提交后清空", async () => {
+test("新建环境保留普通变量草稿，提交后清空", async () => {
   fake.desktop = true;
   fake.data.set("homecli.sessions.environments.list", { localAvailable: true, profiles: [] });
   await mount(<AgentEnvironmentSettings />);
@@ -1625,20 +1623,14 @@ test("新建环境只保留普通值和保护变量名称，提交后清空", as
   await click(button("添加普通变量"));
   await fill(variable(0, 0), "DEBUG");
   await fill(variable(0, 1), "1");
-  await click(button("添加保护变量"));
-  await fill(variable(1, 0), "FIXTURE_TOKEN");
-  await fill(variable(1, 1), "fixture-secret");
+  expect(dialog().textContent).not.toContain("添加保护变量");
   await dismiss("backdrop");
   expect(dialog()).toBeNull();
   await open();
   expect(name().value).toBe("开发配置");
   expect(variable(0, 1).value).toBe("1");
-  expect(variable(1, 0).value).toBe("FIXTURE_TOKEN");
-  expect(variable(1, 1).value).toBe("");
   await click(button("保存启动环境"));
-  expect(capability("homecli.sessions.environments.save")).toEqual([
-    ["homecli.sessions.environments.save", { expectedRevision: null, name: "开发配置", provider: "codex", ordinary: [{ name: "DEBUG", value: "1" }], protectedNames: ["FIXTURE_TOKEN"], changes: [] }, { write: true }],
-  ]);
+  expect(capability("homecli.sessions.environments.save")).toEqual([["homecli.sessions.environments.save", { expectedRevision: null, name: "开发配置", provider: "codex", ordinary: [{ name: "DEBUG", value: "1" }] }, { write: true }]]);
   await open();
   expect(name().value).toBe("");
   expect(dialog().querySelector("fieldset")).toBeNull();

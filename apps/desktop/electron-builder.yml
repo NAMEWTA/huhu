@@ -22,8 +22,6 @@ extraResources:
     to: web
   - from: ../../plugins/homecli/src/engine/codex-dispatch-helper.cjs
     to: codex-dispatch/helper.cjs
-  - from: ../../plugins/homecli/src/engine/protected-launch-helper.cjs
-    to: protected-launch/helper.cjs
   - from: resources/bin
     to: bin
   - from: dist/skills
@@ -43,12 +41,6 @@ extraResources:
   - from: ../../THIRD_PARTY_NOTICES.md
     to: THIRD_PARTY_NOTICES.md
 win:
-  extraResources:
-    - from: ../../native/agent-pty/bin/huhu-agent-pty.exe
-      to: agent-pty/huhu-agent-pty.exe
-    - from: ../../native/agent-pty
-      to: agent-pty/licenses
-      filter: ["LICENSE-*.txt", "PATENTS-*.txt"]
   target: [{ target: nsis, arch: x64 }]
   artifactName: HUHU-${version}-win32-x64.${ext}
 nsis:
@@ -66,12 +58,6 @@ mac:
   identity: null
   artifactName: HUHU-${version}-darwin-arm64.${ext}
 linux:
-  extraResources:
-    - from: ../../native/agent-pty/bin/huhu-agent-pty
-      to: agent-pty/huhu-agent-pty
-    - from: ../../native/agent-pty
-      to: agent-pty/licenses
-      filter: ["LICENSE-*.txt", "PATENTS-*.txt"]
   target: [{ target: AppImage, arch: x64 }, { target: deb, arch: x64 }]
   artifactName: HUHU-${version}-linux-x64.${ext}
   category: Office

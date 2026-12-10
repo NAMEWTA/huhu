@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { build } from "esbuild";
@@ -24,7 +24,6 @@ const archiveDir = mkdtempSync(path.join(output, ".package-"));
 try {
   run("pnpm", ["--filter", "@huhu/web", "run", "build"]);
   run("pnpm", ["--filter", "@huhu/cli", "exec", "tsx", "scripts/bundle-skills.ts"]);
-  run("bash", ["native/agent-pty/build.sh"]);
   run(process.execPath, ["scripts/fetch-knowledge-vector.mjs", "linux-x64"]);
   // pnpm deploy produces a portable production dependency tree with no workspace links.
   run("pnpm", ["--filter", "@huhu/server", "deploy", "--prod", target]);
@@ -49,9 +48,7 @@ try {
   copy(path.join(server, "deploy"), "deploy");
   copy(path.join(root, "docs/linux-server.md"), "README.md");
   copy(path.join(root, "apps/desktop/resources/knowledge-vector/linux-x64/vec0.so"), "knowledge-vector/linux-x64/vec0.so");
-  copy(path.join(root, "native/agent-pty/bin/huhu-agent-pty"), "lib/huhu-agent-pty");
-  for (const name of readdirSync(path.join(root, "native/agent-pty")).filter((file) => /^(LICENSE|PATENTS)-.*\.txt$/.test(file))) copy(path.join(root, "native/agent-pty", name), "licenses/agent-pty/" + name);
-  for (const name of ["codex-dispatch-helper.cjs", "protected-launch-helper.cjs"]) copy(path.join(root, "plugins/homecli/src/engine", name), "lib/" + name);
+  copy(path.join(root, "plugins/homecli/src/engine/codex-dispatch-helper.cjs"), "lib/codex-dispatch-helper.cjs");
   copy(path.join(root, "LICENSE"), "LICENSE");
   copy(path.join(root, "THIRD_PARTY_NOTICES.md"), "THIRD_PARTY_NOTICES.md");
   const node = realpathSync(process.execPath);

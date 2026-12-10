@@ -55,15 +55,8 @@ async function extractCandidate() {
   const build = JSON.parse(extractFile(archive, "out/build-info.json").toString("utf8")) as { commit: string; version: string };
   expect(build.commit).toBe(commit);
   expect(existsSync(path.join(resources, "herdr"))).toBe(false);
-  const files = [
-    executablePath,
-    archive,
-    path.join(resources, "agent-pty/huhu-agent-pty"),
-    path.join(resources, "codex-dispatch/helper.cjs"),
-    path.join(resources, "protected-launch/helper.cjs"),
-    path.join(resources, "bin/huhu"),
-    path.join(resources, "cli/cli.mjs"),
-  ];
+  for (const retired of ["agent-pty", "protected-launch"]) expect(existsSync(path.join(resources, retired))).toBe(false);
+  const files = [executablePath, archive, path.join(resources, "codex-dispatch/helper.cjs"), path.join(resources, "bin/huhu"), path.join(resources, "cli/cli.mjs")];
   for (const file of files) expect(await realpath(file)).toBe(file);
   const hashes = Object.fromEntries(await Promise.all([snapshot, ...files].map(async (file) => [path.relative(directory, file), await digest(file)])));
   return { directory, artifact, sha, commit: build.commit, version: build.version, executablePath, resources, hashes };

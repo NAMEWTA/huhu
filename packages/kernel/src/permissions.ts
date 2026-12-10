@@ -21,7 +21,7 @@ export const PERMISSION_TABLE: Readonly<Record<string, readonly string[]>> = {
   "homecli.runs.taskInput": ["homecli.workspaces.targets", "homecli.runs.dispatch", "homecli.runs.inspect", "homecli.runs.answer", "homecli.runs.answer.inspect", "homecli.runs.stop", "homecli.runs.stop.inspect"],
   /** 查询任务是否有活动运行。 */
   /** 终端命令：启动命令会话、读取输出、结束会话（automations 的 terminal 动作）。 */
-  "homecli.sessions.terminal": ["homecli.sessions.launch", "homecli.sessions.list", "homecli.sessions.output", "homecli.sessions.release", "homecli.sessions.kill", "homecli.workspaces.local.list"],
+  "homecli.sessions.terminal": ["homecli.sessions.launch", "homecli.sessions.list", "homecli.sessions.output", "homecli.sessions.kill", "homecli.workspaces.local.list"],
   "archives.read": ["archives.list", "archives.read"],
   "archives.write": ["archives.create", "archives.update", "archives.move", "archives.delete"],
   "inbox.write": ["inbox.capture"],

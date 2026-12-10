@@ -52,7 +52,6 @@ const SessionLaunchInput = LaunchTarget.extend({ requestId: z.string().min(8) })
 export const ShellLaunchInput = SessionLaunchInput.extend({ provider: z.literal("shell") });
 const EnvironmentSelection = z.strictObject({ id: z.uuidv4(), revision: z.uuidv4() });
 const optionalEnvironment = { environment: EnvironmentSelection.optional() };
-const ApprovedEnvironment = EnvironmentSelection.extend({ approval: z.string().regex(/^[0-9a-f]{64}$/) });
 const InteractiveTarget = LaunchTarget.omit({ command: true, shell: true }).extend({ checkoutRoot: z.string().min(1).max(4096).optional() });
 const WorkspaceProgram = InteractiveTarget.extend({
   name: LaunchDisplayNameSchema.optional(),
@@ -80,7 +79,6 @@ const Session = z.object({
   exitedAt: z.string().optional(),
   error: z.string().optional(),
   command: z.string().optional(),
-  hasEnv: z.boolean().optional(),
   revision: z.string().optional(),
   generation: z.string().optional(),
   spaceRevision: z.number().optional(),
@@ -254,17 +252,6 @@ export const mainAgentDescriptors = {
     input: z.object({ expectedRevision: z.number(), defaultAgent: z.enum(agentIds).nullable(), agents: z.record(z.string(), AgentSettingsEntry) }),
     output: SettingsOut.shape.settings,
   }),
-  launchEnvironmentsPreview: defineCapabilityDescriptor({
-    ...publicAgentTool,
-    name: "homecli.sessions.environments.preview",
-    scope: "read",
-    risk: "high",
-    title: "预览启动环境",
-    description: "查看已有的本机启动计划。",
-    desktopOnly: true,
-    input: WorkspaceProgram.extend({ environment: EnvironmentSelection }).strict(),
-    output: z.strictObject({ environment: ApprovedEnvironment.partial({ approval: true }), cwd: z.string(), argv: z.array(z.string()), ordinaryNames: z.array(z.string()), protectedNames: z.array(z.string()) }),
-  }),
   launchResolve: defineCapabilityDescriptor({
     ...publicAgentTool,
     name: "homecli.sessions.resolveLaunch",
@@ -323,19 +310,6 @@ export const mainAgentDescriptors = {
     timeoutMs: hostPreparationTimeoutMs,
     idempotency: "handler",
     input: WorkspaceLaunch.extend(optionalEnvironment),
-    output: WorkspaceLaunchViewSchema,
-  }),
-  workspaceLaunchProtected: defineCapabilityDescriptor({
-    ...publicAgentTool,
-    name: "homecli.sessions.launchProtected",
-    scope: "execute",
-    risk: "high",
-    title: "使用受保护环境启动",
-    description: "按已有的本机启动批准启动会话。",
-    timeoutMs: hostPreparationTimeoutMs,
-    desktopOnly: true,
-    idempotency: "handler",
-    input: WorkspaceLaunch.extend({ environment: ApprovedEnvironment }),
     output: WorkspaceLaunchViewSchema,
   }),
   sessionsOutput: defineCapabilityDescriptor({

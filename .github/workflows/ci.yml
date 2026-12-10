@@ -59,18 +59,12 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - if: runner.os == 'Linux'
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: native/agent-pty/go.mod
-          cache: false
-      - if: runner.os == 'Linux'
-        name: Linux 旅程前置（Playwright Chromium、原生 PTY helper、固定 Codex、Secret Service）
+        name: Linux 旅程前置（Playwright Chromium、固定 Codex、Secret Service）
         shell: bash
         run: |
           set -euo pipefail
           pnpm exec playwright install --with-deps chromium
           sudo apt-get install -y --no-install-recommends gnome-keyring
-          native/agent-pty/build.sh
           dir="$RUNNER_TEMP/codex-0.170.0"
           mkdir -p "$dir"
           curl -fsSL https://github.com/openai/codex/releases/download/rust-v0.170.0/codex-x86_64-unknown-linux-musl.tar.gz | tar -xz -C "$dir"
@@ -87,7 +81,6 @@ jobs:
           if unshare -Ur true 2>/dev/null; then probe=ok; else probe=blocked; fi
           echo "::notice title=Codex 沙箱前置::unprivileged userns ${probe}; apparmor_restrict_unprivileged_userns=${userns}"
           {
-            echo "HUHU_AGENT_PTY_HOST=$PWD/native/agent-pty/bin/huhu-agent-pty"
             echo "HUHU_AGENT_LAUNCH_TEST_BIN=$HUHU_HOMECLI_HC_BIN"
             echo "HUHU_CODEX_DISPATCH_BIN=$codex"
             echo "HUHU_CODEX_NATIVE_TEST_BIN=$codex"

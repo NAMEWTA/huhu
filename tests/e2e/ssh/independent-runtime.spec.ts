@@ -26,7 +26,7 @@ test("SSH 工作台在 Agent 停用时运行有界 Exec 并显示未知终态", 
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     const missing = path.join(test.info().outputDir, "missing");
-    app = await openApp({ HUHU_HOMECLI_HC_BIN: path.join(missing, "hc"), HUHU_AGENT_PTY_HOST: path.join(missing, "agent-pty") }, withPluginChoices({ ssh: true, homecli: false }));
+    app = await openApp({ HUHU_HOMECLI_HC_BIN: path.join(missing, "hc") }, withPluginChoices({ ssh: true, homecli: false }));
     const { page } = app;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     expect(await desktopCall(page, "plugins.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "homecli", selectionSource: "user", runtimeState: "inactive", reasonCode: "plugin-disabled" })]));

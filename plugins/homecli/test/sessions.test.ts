@@ -17,9 +17,7 @@ import { SessionsService } from "../src/engine/sessions.js";
 import { createHomecliTerminal } from "../src/engine/homecli-terminal.js";
 import { shellCommand } from "../src/shared/shell.js";
 import { SpaceStore } from "../src/engine/spaces.js";
-import { InteractiveEnvironment } from "../src/engine/interactive-environment.js";
 import { mergeLaunchEnvironment, type AgentEnvironmentProfile } from "../src/engine/launch-environment.js";
-import type { BrokerOutcome, NativePtyBroker } from "../src/engine/native-pty.js";
 import type { SessionRecord } from "../src/engine/sessions.js";
 import { readHistoryEntry } from "../src/engine/history/scanner.js";
 
@@ -320,19 +318,11 @@ function ordinaryProfile(provider: AgentEnvironmentProfile["provider"]) {
       { name: "SAMPLE", value: "portable-value" },
       { name: "CLEARED", value: "" },
     ],
-    protectedNames: [],
-    states: {},
   };
-  const environment = new InteractiveEnvironment(undefined, {
-    available: true,
-    async profile(selection, selectedProvider) {
-      if (selection.revision !== profile.revision || selectedProvider !== provider) throw Object.assign(new Error("启动环境已变化"), { code: "VERSION_CONFLICT" });
-      return profile;
-    },
-    async use() {
-      throw new Error("普通配置不得领取凭据");
-    },
-  });
+  const environment = (selection: { revision: string }, selectedProvider: string) => {
+    if (selection.revision !== profile.revision || selectedProvider !== provider) throw Object.assign(new Error("启动环境已变化"), { code: "VERSION_CONFLICT" });
+    return profile;
+  };
   return { profile, environment };
 }
 
@@ -340,22 +330,17 @@ test("普通 Agent 配置复用 resolver 和原 Core 启动，保留空字符串
   const { client, runs, runEnvironments } = fakeClient({ output: "ordinary portable-value" });
   const { profile, environment } = ordinaryProfile("claude");
   const { svc, reopen, space, work, sessionsDir } = setup(client, {
-    interactiveEnvironment: environment,
+    environmentProfile: environment,
     resolve: async () => ({ command: path.join(work, "agent"), argv: ["argument with spaces"], warnings: [], env: { SAMPLE: "original", CLEARED: "original", BASE: "kept" } }),
   });
   const input = { ...req(space), provider: "claude" as const };
-  const preview = await svc.previewEnvironment(input, { id: profile.id, revision: profile.revision });
-  expect(environment.available).toBe(false);
-  expect(preview).toMatchObject({ cwd: work, argv: [path.join(work, "agent"), "argument with spaces"], ordinaryNames: ["BASE", "CLEARED", "SAMPLE"], protectedNames: [] });
-  expect(JSON.stringify(preview)).not.toContain("portable-value");
-  const approved = { ...input, environment: preview.environment };
+  const approved = { ...input, environment: { id: profile.id, revision: profile.revision } };
   const result = await svc.launch(approved);
-  expect(result.hasEnv).toBeUndefined();
   expect(readFileSync(path.join(sessionsDir, result.id + ".json"), "utf8")).not.toContain("portable-value");
   expect(readFileSync(path.join(sessionsDir, "..", "launch-requests", launchHash(input.requestId) + ".json"), "utf8")).not.toContain("portable-value");
   expect(await svc.output(result.id)).toEqual({ text: "ordinary portable-value", complete: true });
   expect(await reopen().output(result.id)).toEqual({ text: "ordinary portable-value", complete: true });
-  expect(runs).toEqual([{ cwd: work, argv: preview.argv }]);
+  expect(runs).toEqual([{ cwd: work, argv: [path.join(work, "agent"), "argument with spaces"] }]);
   expect(runEnvironments).toEqual([{ BASE: "kept", SAMPLE: "portable-value", CLEARED: "" }]);
   profile.revision = "later";
   expect(await svc.launch(approved)).toMatchObject({ id: result.id, terminalId: result.terminalId });
@@ -369,403 +354,25 @@ test("普通终端配置在连接 Core 后复核版本，并使用 Core 默认 s
   const { profile, environment } = ordinaryProfile("shell");
   let changeOnConnect = true;
   const { svc, reopen, space, work } = setup(client, {
-    interactiveEnvironment: environment,
+    environmentProfile: environment,
     core: async () => {
       if (changeOnConnect) profile.revision = "changed-after-preview";
       return client;
     },
   });
   const input = req(space);
-  const preview = await svc.previewEnvironment(input, { id: profile.id, revision: profile.revision });
-  expect(preview.argv).toEqual([]);
-  await expect(svc.launch({ ...input, environment: preview.environment })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  const selection = { id: profile.id, revision: profile.revision };
+  await expect(svc.launch({ ...input, environment: selection })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   expect(runs).toHaveLength(0);
   const [rejected] = reopen().list(space.id);
   expect(rejected).toMatchObject({ state: "failed", terminalId: null, requestId: input.requestId });
   expect(rejected?.launchReceipt?.attempt).toBeUndefined();
 
   changeOnConnect = false;
-  const revised = await svc.previewEnvironment(input, { id: profile.id, revision: profile.revision });
-  await svc.launch({ ...input, requestId: "reapproved-shell", environment: revised.environment });
+  const revised = { id: profile.id, revision: profile.revision };
+  await svc.launch({ ...input, requestId: "reapproved-shell", environment: revised });
   expect(runs).toEqual([{ cwd: work }]);
   expect(runEnvironments).toEqual([{ SAMPLE: "portable-value", CLEARED: "" }]);
-});
-
-function nativeLaunchFixture(before?: (stage: "connect" | "hello" | "broker") => Promise<void> | undefined) {
-  let view: "unavailable" | "current" | "ambiguous" | "empty" = "unavailable";
-  let instance = "original";
-  const core = fakeClient({ failRun: "throw-after-create", snapshot: () => view, coreId: () => instance, beforeHello: async () => before?.("hello") });
-  const expiry = new AbortController();
-  const cancel = new AbortController();
-  const lifetime = new AbortController();
-  const helper = path.join(tmp(), "agent-pty");
-  writeFileSync(helper, "fixture helper image");
-  const interactive = new InteractiveEnvironment(helper, {
-    available: false,
-    async profile() {
-      throw new Error("unexpected profile");
-    },
-    async use() {
-      throw new Error("unexpected lease");
-    },
-  });
-  const inspectHost = vi.fn(async (pid: number) => ({ pid, created: "123", image: { path: helper, sha256: "fixture" } }));
-  const revoke = vi.fn();
-  const start = vi.fn<NativePtyBroker["start"]>();
-  const { svc, reopen, space, spaces, work, sessionsDir } = setup(core.client, {
-    core: async () => {
-      await before?.("connect");
-      return core.client;
-    },
-    signal: lifetime.signal,
-    interactiveEnvironment: interactive,
-    nativeBroker: (_helper, signal) => ({
-      waiting: AbortSignal.any([expiry.signal, ...(signal ? [signal] : [])]),
-      hostArgv: async () => {
-        await before?.("broker");
-        return [helper, "host", "original-broker"];
-      },
-      inspectHost,
-      start,
-      revoke,
-    }),
-  });
-  const cwd = realpathSync.native(work);
-  const stats = statSync(cwd, { bigint: true });
-  const identity = filesystemIdentity(stats);
-  assert(identity);
-  const name = "HUHU_RULE_SECRET_FIXTURE";
-  const marker = "synthesized-value-must-stay-in-lease";
-  const command = "printf fixture";
-  const executable = { path: "/bin/sh", identity: "1:2", birthtimeNs: "3", ctimeNs: "4", mtimeNs: "5", size: "6", sha256: "a".repeat(64) };
-  const use = vi.fn(async (consumer: (values: ReadonlyMap<string, string>) => Promise<BrokerOutcome>) => consumer(new Map([[name, marker]])));
-  const onPending = vi.fn<(completion: Promise<SessionRecord>) => void>();
-  const input: Parameters<SessionsService["launchApprovedShell"]>[0] = {
-    ...req(space),
-    provider: "shell",
-    shell: "sh",
-    command,
-    approvedDirectory: { path: cwd, identity, birthtimeNs: String(stats.birthtimeNs) },
-    approvedShell: { executable, argv: [executable.path, "-c", command] },
-    names: [name],
-    use,
-    onPending,
-  };
-  return {
-    ...core,
-    svc,
-    reopen,
-    space,
-    spaces,
-    sessionsDir,
-    interactive,
-    expiry,
-    cancel,
-    lifetime,
-    input,
-    use,
-    onPending,
-    start,
-    inspectHost,
-    revoke,
-    marker,
-    setView: (next: typeof view) => {
-      view = next;
-    },
-    replaceCore: () => {
-      instance = "replacement";
-    },
-    launch: () => svc.launchApprovedShell(input, cancel.signal),
-    pending: () => onPending.mock.calls[0]![0],
-  };
-}
-
-const linuxNativeOnly = process.platform !== "linux" || process.arch !== "x64";
-
-function nativeGate() {
-  let reached!: () => void;
-  let release!: () => void;
-  const entered = new Promise<void>((resolve) => {
-    reached = resolve;
-  });
-  const waiting = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return {
-    entered,
-    release,
-    pause: () => {
-      reached();
-      return waiting;
-    },
-  };
-}
-
-test.skipIf(linuxNativeOnly)("原生 helper 预检取消封存原请求，不创建会话或重放", async () => {
-  const f = nativeLaunchFixture();
-  const gate = nativeGate();
-  const pin = f.interactive.pinHelper.bind(f.interactive);
-  const pinHelper = vi.spyOn(f.interactive, "pinHelper").mockImplementationOnce(async () => {
-    await gate.pause();
-    return pin();
-  });
-  const launch = f.launch();
-  void launch.catch(() => undefined);
-  await gate.entered;
-  const proof = { requestId: f.input.requestId, sessionId: null, cleanupRequired: false };
-  const cancellation = { details: { reason: "native_cancelled_before_start", ...proof } };
-  f.cancel.abort();
-  try {
-    await expect(launch).rejects.toMatchObject(cancellation);
-    const reopened = f.reopen();
-    expect(reopened.readApprovedShellCancellation(f.input.requestId)).toEqual(proof);
-    expect(reopened.readApprovedShellCancellation("unrelated-request")).toBeNull();
-    await expect(reopened.launchApprovedShell(f.input)).rejects.toMatchObject(cancellation);
-    const command = "printf different";
-    const approvedShell: typeof f.input.approvedShell = { ...f.input.approvedShell, argv: [f.input.approvedShell.executable.path, "-c", command] };
-    await expect(reopened.launchApprovedShell({ ...f.input, command, approvedShell })).rejects.toMatchObject({ code: "IDEMPOTENCY_MISMATCH" });
-    expect(reopened.list()).toEqual([]);
-    expect(reopened.hasLaunchAttempt(f.input.requestId)).toBe(false);
-    expect(f.calls).toEqual([]);
-    expect(pinHelper).toHaveBeenCalledTimes(1);
-  } finally {
-    gate.release();
-  }
-});
-
-test.skipIf(linuxNativeOnly)("原生 helper 的普通 AbortError 不产生未交付取消凭证", async () => {
-  const f = nativeLaunchFixture();
-  const error = new DOMException("synthetic helper read error", "AbortError");
-  vi.spyOn(f.interactive, "pinHelper").mockRejectedValueOnce(error);
-  await expect(f.launch()).rejects.toBe(error);
-  expect(f.reopen().readApprovedShellCancellation(f.input.requestId)).toBeNull();
-  expect(f.calls).toEqual([]);
-});
-
-test.skipIf(linuxNativeOnly).each(["connect", "hello", "broker"] as const)("原生前台取消在 %s 等待时结算原会话且释放 Space", async (stage) => {
-  const gate = nativeGate();
-  const f = nativeLaunchFixture((at) => (at === stage ? gate.pause() : undefined));
-  const launch = f.launch();
-  void launch.catch(() => undefined);
-  await gate.entered;
-  const [session] = f.svc.list(f.space.id);
-  expect(session).toMatchObject({ state: "launching", requestId: f.input.requestId });
-  const expected = { details: { reason: "native_cancelled_before_start", requestId: f.input.requestId, sessionId: session!.id, cleanupRequired: false } };
-  f.cancel.abort();
-  // Cancellation must settle even while the original operation is still blocked.
-  try {
-    await expect(Promise.race([launch, new Promise((resolve) => setTimeout(() => resolve("still blocked"), 200))])).rejects.toMatchObject(expected);
-  } finally {
-    gate.release();
-  }
-  const reopened = f.reopen();
-  expect(reopened.list(f.space.id)).toEqual([expect.objectContaining({ id: session!.id, requestId: f.input.requestId, state: "failed", terminalId: null })]);
-  expect(reopened.hasLaunchAttempt(f.input.requestId)).toBe(false);
-  await expect(reopened.launchApprovedShell(f.input)).rejects.toMatchObject(expected);
-  expect(reopened.list(f.space.id).filter(({ state }) => state === "running" || state === "launching" || state === "unknown")).toEqual([]);
-  f.spaces.delete(f.space.id);
-  expect(f.spaces.list()).toEqual([]);
-  expect(f.runs).toHaveLength(0);
-  expect(f.start).not.toHaveBeenCalled();
-});
-
-test.skipIf(linuxNativeOnly)("原生前台取消在凭据放行前保留原会话和外层清理待办", async () => {
-  const f = nativeLaunchFixture();
-  const gate = nativeGate();
-  f.setView("current");
-  f.use.mockImplementationOnce(async (consumer) => {
-    await gate.pause();
-    return consumer(new Map([[f.input.names[0]!, f.marker]]));
-  });
-  const launch = f.launch();
-  void launch.catch(() => undefined);
-  await gate.entered;
-  const [session] = f.svc.list();
-  f.cancel.abort();
-  try {
-    await expect(launch).rejects.toMatchObject({ details: { reason: "native_cancelled_before_start", requestId: f.input.requestId, sessionId: session!.id, cleanupRequired: true } });
-  } finally {
-    gate.release();
-  }
-  await expect(f.use.mock.results[0]?.value).rejects.toThrow();
-  const reopened = f.reopen();
-  expect(reopened.get(session!.id)).toMatchObject({ state: "failed", launchReceipt: { attempt: { nativeCleanup: "pending", id: session!.launchReceipt!.attempt!.id } } });
-  expect(f.onPending).not.toHaveBeenCalled();
-  f.finish(f.terminals[0]!.address, 70);
-  await reopened.release(session!.id, f.input.requestId);
-  expect(reopened.get(session!.id).launchReceipt?.attempt?.nativeCleanup).toBe("complete");
-  expect(f.calls).toContain("terminal.rm");
-  expect(f.runs).toHaveLength(1);
-  expect(f.start).not.toHaveBeenCalled();
-});
-
-test.skipIf(linuxNativeOnly).each(["generation", "ambiguous", "replaced", "empty", "reused-pid"] as const)("原生交付前再核验拒绝 %s，保留原尝试", async (change) => {
-  const f = nativeLaunchFixture();
-  const gate = nativeGate();
-  f.setView("current");
-  f.start.mockResolvedValue("started");
-  f.use.mockImplementationOnce(async (consumer) => {
-    await gate.pause();
-    return consumer(new Map([[f.input.names[0]!, f.marker]]));
-  });
-  const launch = f.launch();
-  void launch.catch(() => undefined);
-  await gate.entered;
-  const original = f.svc.list()[0]!;
-  if (change === "generation") f.replaceCore();
-  if (change === "ambiguous" || change === "empty") f.setView(change);
-  if (change === "replaced") f.terminals[0]!.pid++;
-  if (change === "reused-pid") f.inspectHost.mockImplementationOnce(async (pid) => ({ pid, created: "456", image: { path: "fixture", sha256: "fixture" } }));
-  gate.release();
-  await expect(launch).rejects.toMatchObject({ code: "INVALID_INPUT" });
-  expect(f.reopen().get(original.id)).toMatchObject({ state: "failed", launchReceipt: { attempt: { id: original.launchReceipt!.attempt!.id, nativeCleanup: "pending" } } });
-  expect(f.runs).toHaveLength(1);
-  expect(f.start).not.toHaveBeenCalled();
-});
-
-test.skipIf(linuxNativeOnly).each(["cancel", "expiry"] as const)("原生交付前再核验卡在 Core 时 %s 释放 lease 且零交付", async (event) => {
-  const gate = nativeGate();
-  let taking = false;
-  const f = nativeLaunchFixture((stage) => (stage === "hello" && taking ? gate.pause() : undefined));
-  f.setView("current");
-  const lease = new Map([[f.input.names[0]!, f.marker]]);
-  f.use.mockImplementationOnce(async (consumer) => {
-    taking = true;
-    try {
-      return await consumer(lease);
-    } finally {
-      lease.clear();
-    }
-  });
-  const launch = f.launch();
-  void launch.catch(() => undefined);
-  await gate.entered;
-  const original = f.svc.list()[0]!;
-  (event === "cancel" ? f.cancel : f.expiry).abort();
-  try {
-    const timeout = new Promise((resolve) => setTimeout(() => resolve("still blocked"), 200));
-    await expect(Promise.race([launch, timeout])).rejects.toMatchObject({ code: "INVALID_INPUT", ...(event === "cancel" && { details: { reason: "native_cancelled_before_start", sessionId: original.id } }) });
-    await expect(Promise.race([f.use.mock.results[0]!.value as Promise<BrokerOutcome>, timeout])).rejects.toThrow();
-    expect(lease.size).toBe(0);
-  } finally {
-    taking = false;
-    gate.release();
-  }
-  expect(f.reopen().get(original.id)).toMatchObject({ state: "failed", launchReceipt: { attempt: { id: original.launchReceipt!.attempt!.id, nativeCleanup: "pending" } } });
-  expect(f.start).not.toHaveBeenCalled();
-  expect(f.runs).toHaveLength(1);
-});
-
-test.skipIf(linuxNativeOnly)("原生短断恢复只向原 host 写一帧，并在重开后核对已启动进程", async () => {
-  const f = nativeLaunchFixture();
-  await expect(f.launch()).rejects.toMatchObject({ code: "RUN_UNKNOWN", details: { reason: "native_host_unverified" } });
-  const [waiting] = f.svc.list();
-  expect(waiting?.launchReceipt?.attempt).toMatchObject({ nativeStatus: "waiting-host" });
-  expect(f.use).not.toHaveBeenCalled();
-  await expect(f.launch()).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
-  f.start.mockImplementation(async (host, _plan, _values, consumed) => {
-    expect(f.svc.get(waiting!.id).launchReceipt?.attempt).toMatchObject({ nativeStatus: "delivering", binding: { pid: host.pid } });
-    consumed();
-    expect(f.svc.get(waiting!.id).launchReceipt?.attempt?.nativeConsumed).toBe(true);
-    return "started";
-  });
-  f.setView("current");
-  const running = await f.pending();
-  const [terminal] = f.terminals;
-  expect(running).toMatchObject({ id: waiting!.id, terminalId: terminal!.address, launchReceipt: { attempt: { id: waiting!.launchReceipt!.attempt!.id, nativeStatus: "started", nativeConsumed: true } } });
-  expect(JSON.stringify(running)).not.toContain(f.marker);
-  expect(f.runs).toHaveLength(1);
-  expect(f.use).toHaveBeenCalledTimes(1);
-  expect(f.start).toHaveBeenCalledTimes(1);
-  expect(f.revoke).toHaveBeenCalledTimes(1);
-  f.finish(terminal!.address, 0);
-  const reopened = f.reopen();
-  await expect(reopened.recover(running.id, new AbortController().signal)).resolves.toMatchObject({ id: running.id, state: "exited", exitCode: 0 });
-});
-
-test.skipIf(linuxNativeOnly).each(["delivering", "consumed", "legacy"] as const)("原生缺启动回执时标为 unknown，最后证据=%s", async (evidence) => {
-  const f = nativeLaunchFixture();
-  f.setView("current");
-  f.start.mockImplementation(async (_host, _launch, _values, reportConsumed) => {
-    expect(f.svc.list()[0]?.launchReceipt?.attempt?.nativeStatus).toBe("delivering");
-    if (evidence === "consumed") reportConsumed();
-    return "unknown";
-  });
-  await expect(f.launch()).rejects.toMatchObject({ code: "RUN_UNKNOWN", details: { reason: "native_start_unknown" } });
-  const [waiting] = f.svc.list();
-  const attempt = waiting!.launchReceipt!.attempt!;
-  expect(attempt.nativeConsumed).toBe(evidence === "consumed" ? true : undefined);
-  if (evidence === "legacy") {
-    attempt.nativeStatus = "pending";
-    writeFileSync(path.join(f.sessionsDir, waiting!.id + ".json"), JSON.stringify(waiting));
-  }
-  f.finish(f.terminals[0]!.address, 0);
-  const reopened = f.reopen();
-  await reopened.reconcile();
-  await expect(reopened.launchApprovedShell(f.input)).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
-  expect(reopened.get(waiting!.id)).toMatchObject({ state: "unknown", terminalId: null, launchReceipt: { attempt: { id: attempt.id, nativeStatus: evidence === "legacy" ? "pending" : "delivering" } } });
-  expect(f.start).toHaveBeenCalledTimes(1);
-  expect(f.runs).toHaveLength(1);
-});
-
-test.skipIf(linuxNativeOnly)("原生宿主已核验但领取仍在等待时，过期后不接受迟到的交付", async () => {
-  const f = nativeLaunchFixture();
-  let markTaking!: () => void;
-  const taking = new Promise<void>((resolve) => {
-    markTaking = () => resolve();
-  });
-  let makeAvailable!: () => void;
-  const available = new Promise<void>((resolve) => {
-    makeAvailable = () => resolve();
-  });
-  f.use.mockImplementationOnce(async (consumer) => {
-    markTaking();
-    await available;
-    return consumer(new Map([[f.input.names[0]!, f.marker]]));
-  });
-  await expect(f.launch()).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
-  f.setView("current");
-  await taking;
-  f.expiry.abort();
-  expect(await f.pending()).toMatchObject({ state: "failed", launchReceipt: { attempt: { nativeStatus: "failed", nativeCleanup: "pending" } } });
-  makeAvailable();
-  await expect(f.use.mock.results[0]?.value).rejects.toThrow();
-  expect(f.start).not.toHaveBeenCalled();
-  expect(f.runs).toHaveLength(1);
-});
-
-test.skipIf(linuxNativeOnly).each(["expiry", "cancel", "ambiguous", "generation", "shutdown"] as const)("原生等待阶段 %s 后保留失败尝试且零私有交付", async (event) => {
-  const f = nativeLaunchFixture();
-  f.setView("empty");
-  await expect(f.launch()).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
-  const [waiting] = f.svc.list();
-  const id = waiting!.id;
-  const attemptId = waiting!.launchReceipt!.attempt!.id;
-  expect(f.inspectHost).not.toHaveBeenCalled();
-  if (event === "expiry") f.expiry.abort();
-  if (event === "cancel") f.cancel.abort();
-  if (event === "ambiguous") f.setView("ambiguous");
-  if (event === "generation") {
-    f.replaceCore();
-    f.setView("current");
-  }
-  if (event === "shutdown") {
-    f.lifetime.abort();
-    await expect(f.pending()).rejects.toThrow();
-    expect(f.svc.get(id).launchReceipt?.attempt?.nativeStatus).toBe("waiting-host");
-    const reopened = f.reopen({ signal: new AbortController().signal });
-    await reopened.reconcile();
-    expect(reopened.get(id)).toMatchObject({ state: "failed", launchReceipt: { attempt: { id: attemptId, nativeStatus: "failed", nativeCleanup: "pending" } } });
-  } else if (event === "cancel") {
-    await expect(f.pending()).rejects.toMatchObject({ details: { reason: "native_cancelled_before_start", requestId: f.input.requestId, sessionId: id, cleanupRequired: true } });
-    expect(f.reopen().get(id)).toMatchObject({ state: "failed", launchReceipt: { nativeCancelledBeforeStart: true, attempt: { id: attemptId, nativeStatus: "failed", nativeCleanup: "pending" } } });
-  } else {
-    expect(await f.pending()).toMatchObject({ id, state: "failed", launchReceipt: { attempt: { id: attemptId, nativeStatus: "failed", nativeCleanup: "pending" } } });
-  }
-  expect(f.inspectHost).not.toHaveBeenCalled();
-  expect(f.use).not.toHaveBeenCalled();
-  expect(f.start).not.toHaveBeenCalled();
-  expect(f.runs).toHaveLength(1);
 });
 
 describe("HerdrCore.peek（不 mock：真实端点检查）", () => {

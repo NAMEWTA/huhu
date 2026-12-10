@@ -1,11 +1,8 @@
-import { execFileSync, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { setTimeout as delay } from "node:timers/promises";
 
 const { stdin, stdout, stderr, env } = process;
-const synthetic = env.HUHU_AGENT_FIXTURE_SECRET ?? "";
 const emit = (text) => stdout.write(text);
 const stty = (...args) => execFileSync("/usr/bin/stty", args, { encoding: "utf8", stdio: ["inherit", "pipe", "inherit"] }).trim();
 
@@ -22,45 +19,20 @@ async function run() {
   const facts = {
     tty,
     pid: process.pid,
-    detached: 0,
     plainMatched: plain === "fixture-ordinary",
-    secretMatched: createHash("sha256").update(synthetic).digest("hex") === env.HUHU_AGENT_FIXTURE_SHA,
+    hasCredentialVariable: Object.hasOwn(env, "HUHU_AGENT_FIXTURE_SECRET"),
   };
-  if (env.HUHU_AGENT_FIXTURE_SPAWN === "1") {
-    const descendant = spawn("/bin/sleep", ["60"], { detached: true, stdio: "ignore" });
-    if (!descendant.pid) return 33;
-    facts.detached = descendant.pid;
-    descendant.unref();
-  }
   const record = (event) => {
     const { columns = 0, rows = 0 } = stdout;
     appendFileSync(env.HUHU_AGENT_FIXTURE_PROOF, JSON.stringify({ ...facts, event, columns, rows }) + "\n", { mode: 0o600 });
   };
   const resize = () => record("resized");
   stdout.on("resize", resize);
-  const deadline = setTimeout(
-    () => {
-      stty(terminalState);
-      process.exit(36);
-    },
-    synthetic ? 30_000 : 90_000,
-  );
+  const deadline = setTimeout(() => {
+    stty(terminalState);
+    process.exit(36);
+  }, 90_000);
   try {
-    if (synthetic) {
-      stdin.setRawMode(true);
-      record("ready");
-      // Keep the existing protection scenario's split write, with no value in the proof.
-      const half = Math.floor(synthetic.length / 2);
-      emit("fixture:redact " + synthetic.slice(0, half));
-      await delay(25);
-      emit(synthetic.slice(half) + "\r\nfixture:ready\r\n");
-      for await (const bytes of stdin.iterator({ destroyOnReturn: false })) {
-        if (bytes.length !== 1 || bytes[0] !== 113) return 35;
-        record("input");
-        return 17;
-      }
-      return 35;
-    }
     stty("icanon", "echo", "isig");
     record("ready");
     emit("fixture:environment " + plain + "\nfixture:command> ");

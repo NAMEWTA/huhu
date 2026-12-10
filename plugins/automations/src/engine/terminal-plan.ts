@@ -74,7 +74,6 @@ const session = z.object({
   id: z.string().min(1),
   requestId: z.string(),
   provider: z.literal("shell"),
-  hasEnv: z.literal(false).optional(),
   state: z.enum(["launching", "running", "exited", "failed", "unknown"]),
   exitCode: z.number().nullable().optional(),
 });

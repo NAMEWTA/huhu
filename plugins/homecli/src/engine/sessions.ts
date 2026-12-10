@@ -1,16 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { HuhuError, errors, newId, type ExecutionBinding, type TaskExecutionProfile } from "@huhu/contracts";
 import { HerdrError, type CoreHello, type HerdrClient } from "@huhu/herdr-client";
 import { claudeHistoryChild, codexHistoryChild, historyProfileKey, isValidNativeId, isWithin, nativeHistoryCandidates, nativeHistorySourceMatches } from "./history/scanner.js";
 import { prepareCodexHistory, readCodexHistoryReceipt, stageCodexHistory, type CodexHistoryReceipt } from "./history/codex-fork.js";
 import { agentById, type AgentId } from "../shared/catalog.js";
-import { redactSecrets, shellCommand, shellProgram, type ShellName } from "../shared/shell.js";
-import { matchesProtectedDirectory, type ProtectedDirectory, type ProtectedLaunch } from "./protected-launch.js";
+import { shellCommand, shellProgram, type ShellName } from "../shared/shell.js";
 import type { HistoryLaunch, ResolvedLaunch, ResolveInput } from "./launch.js";
-import { hasLaunchLabels, identifyCore, launchHash, launchLabels, processBinding, sameCore, sameProcess, type LaunchAttempt, type LaunchReceipt, type ProcessBinding, type Terminal } from "./launch-binding.js";
+import { hasLaunchLabels, identifyCore, launchHash, launchLabels, processBinding, sameCore, sameProcess, type LaunchReceipt, type ProcessBinding, type Terminal } from "./launch-binding.js";
 import type { SpaceStore } from "./spaces.js";
 import { verifyLocalCheckout } from "./project-worktrees.js";
 import type { InputOwnership } from "./input-ownership.js";
@@ -18,9 +16,7 @@ import type { CodexDispatch, TaskMcpDispatch } from "./codex-dispatch.js";
 import type { DeviceDispatchBudget } from "@huhu/vault";
 import type { NativeAnswer, NativeAnswerStatus } from "./native-answer.js";
 import type { NativeStop, NativeStopStatus } from "./native-stop.js";
-import type { AgentEnvironmentSelection } from "./launch-environment.js";
-import type { AgentEnvironmentApproval, InteractiveEnvironment, InteractiveNativePlan } from "./interactive-environment.js";
-import { nativeAgentEnvironment, nativeHostPlatform, NativePtyBroker, type ApprovedLinuxShell, type BrokerOutcome, type NativeLaunchPlan } from "./native-pty.js";
+import { mergeLaunchEnvironment, type registerAgentEnvironments, type AgentEnvironmentSelection } from "./launch-environment.js";
 
 export interface SessionRecord {
   id: string;
@@ -47,8 +43,6 @@ export interface SessionRecord {
   historyId?: string;
   /** 终端命令会话（automations 的 terminal 动作）：显示用，不含环境变量。 */
   command?: string;
-  /** 启动时带受保护环境变量。只存布尔值，用于输出脱敏与终端清理。 */
-  hasEnv?: boolean;
   /** 变更审查意见（随会话记录保存）。 */
   reviewComments?: ReviewComment[];
   /** 程序经 OSC 7501 上报 blocked（等人工）的状态；`n` 是第几次进入 blocked，发生标识 = `<会话 id>:<n>`，重连、重启 Engine 不会重复处理。 */
@@ -165,61 +159,17 @@ export interface LaunchInput {
   shell?: ShellName | undefined;
   /** 由经过授权的 Engine 调用者解析，在目标子进程启动时使用。 */
   env?: Record<string, string> | undefined;
-  /** 私有受保护启动票据的批准工作目录。 */
-  approvedDirectory?: ProtectedDirectory;
-  /** Private proof supplied by the approved Linux terminal-rule service. */
-  approvedShell?: ApprovedLinuxShell;
   expectedConfigurationId?: string;
   controlled?: "codex";
   profile?: TaskExecutionProfile | undefined;
   resumeDispatchId?: string;
-  environment?: AgentEnvironmentSelection | AgentEnvironmentApproval | undefined;
+  environment?: AgentEnvironmentSelection | undefined;
 }
 
 type TerminalSnapshot = { kind: "available"; client: HerdrClient; core: Awaited<ReturnType<typeof identifyCore>>; terminals: Terminal[] } | { kind: "absent" | "unavailable" };
 type LaunchIntent = { literalHash: string; resolvedHash: string | null };
 type LaunchIndexIdentity = Pick<LaunchReceipt, "vaultId" | "machineId" | "intentHash" | "literalIntentHash"> & { requestId: string };
 type LaunchIndex = LaunchIndexIdentity & { executionHash: string; sessionId: string };
-type CancelledPreflightIndex = LaunchIndexIdentity & { nativeCancelledBeforeStart: true };
-type ApprovedShellInput = Pick<LaunchInput, "spaceId" | "spaceRevision" | "requestId" | "shell"> & {
-  provider: "shell";
-  command: string;
-  names: readonly string[];
-  use: NativeDelivery["use"];
-  assertCurrent?: () => void;
-  onPending: NonNullable<NativeDelivery["onPending"]>;
-  approvedDirectory: ProtectedDirectory;
-  approvedShell: ApprovedLinuxShell;
-};
-type NativeDelivery = Pick<InteractiveNativePlan, "helper" | "launch" | "approval"> & {
-  use(consumer: (values: ReadonlyMap<string, string>) => Promise<BrokerOutcome>, signal: AbortSignal): Promise<BrokerOutcome>;
-  assertCurrent?: () => void;
-  onPending?: (completion: Promise<SessionRecord>) => void;
-};
-type NativeBroker = Pick<NativePtyBroker, "waiting" | "hostArgv" | "inspectHost" | "start" | "revoke">;
-type VerifiedNativeHost = { terminal: Terminal; binding: ProcessBinding; host: NonNullable<Awaited<ReturnType<NativeBroker["inspectHost"]>>> };
-
-async function waitForNative<T>(read: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return read();
-  signal.throwIfAborted();
-  let stop!: () => void;
-  const aborted = new Promise<never>((_resolve, reject) => {
-    stop = () => reject(signal.reason);
-  });
-  signal.addEventListener("abort", stop, { once: true });
-  try {
-    return await Promise.race([
-      Promise.resolve().then(() => {
-        signal.throwIfAborted();
-        return read();
-      }),
-      aborted,
-    ]);
-  } finally {
-    signal.removeEventListener("abort", stop);
-  }
-}
-
 export interface SessionsDeps {
   dir: string;
   vaultId: string;
@@ -234,9 +184,7 @@ export interface SessionsDeps {
   now(): Date;
   inputOwnership?: InputOwnership;
   codex?: CodexDispatch | undefined;
-  protectedLaunch?: ProtectedLaunch | undefined;
-  interactiveEnvironment?: InteractiveEnvironment;
-  nativeBroker?: (helper: NativeDelivery["helper"], signal?: AbortSignal) => NativeBroker;
+  environmentProfile?: ReturnType<typeof registerAgentEnvironments>;
   signal?: AbortSignal;
   dispatchBudget?: DeviceDispatchBudget;
 }
@@ -311,7 +259,7 @@ export class SessionsService {
     }
   }
 
-  private readRequestIndex(requestId: string): LaunchIndex | CancelledPreflightIndex | undefined {
+  private readRequestIndex(requestId: string): LaunchIndex | undefined {
     let contents: string;
     try {
       contents = readFileSync(this.requestFile(requestId), "utf8");
@@ -320,28 +268,17 @@ export class SessionsService {
       throw this.unknown({ requestId }, "launch_receipt_unavailable");
     }
     try {
-      const index = JSON.parse(contents) as LaunchIndex | CancelledPreflightIndex;
-      if (
-        index.requestId !== requestId ||
-        index.vaultId !== this.d.vaultId ||
-        index.machineId !== this.d.spaces.machineId ||
-        ("sessionId" in index ? !/^sess-[a-z0-9-]+$/i.test(index.sessionId) : index.nativeCancelledBeforeStart !== true || !/^[a-f0-9]{64}$/.test(index.intentHash))
-      )
-        throw new Error("Launch index has no verifiable identity");
+      const index = JSON.parse(contents) as LaunchIndex;
+      if (index.requestId !== requestId || index.vaultId !== this.d.vaultId || index.machineId !== this.d.spaces.machineId || !/^sess-[a-z0-9-]+$/i.test(index.sessionId)) throw new Error("Launch index has no verifiable identity");
       return index;
     } catch {
       throw this.unknown({ requestId }, "launch_receipt_unavailable");
     }
   }
 
-  private recordedLaunch(requestId: string, intent?: LaunchIntent, index = this.readRequestIndex(requestId)): SessionRecord | undefined {
+  private recordedLaunch(requestId: string, index = this.readRequestIndex(requestId)): SessionRecord | undefined {
     const unavailable = (id?: string) => this.unknown({ requestId, ...(id ? { id } : {}) }, "launch_receipt_unavailable");
     if (index) {
-      if (!("sessionId" in index)) {
-        if (!intent) return undefined;
-        if (intent.resolvedHash === null ? intent.literalHash !== index.literalIntentHash : intent.resolvedHash !== index.intentHash) throw errors.idempotencyMismatch();
-        throw this.nativeCancellation(requestId);
-      }
       const id = index.sessionId;
       try {
         const session = this.readSessionFile(id + ".json");
@@ -440,7 +377,6 @@ export class SessionsService {
   }
 
   private readonly inflight = new Map<string, { intent: LaunchIntent; executionHash: string | undefined; signal: AbortSignal | undefined; result: Promise<SessionRecord> }>();
-  private readonly nativeAttempts = new Map<string, string>();
 
   private launchIntent({ requestId: _requestId, env: _env, cwd, ...intent }: LaunchInput, preparedCwd?: string): LaunchIntent {
     const literal = cwd && path.isAbsolute(cwd) ? localDrivePath(path.normalize(cwd)) : cwd;
@@ -456,44 +392,20 @@ export class SessionsService {
     return { literalHash, resolvedHash: literalHash };
   }
 
-  async launchApprovedShell(input: ApprovedShellInput, signal?: AbortSignal): Promise<SessionRecord> {
-    const { names, use, onPending, assertCurrent, ...launch } = input;
-    const { argv, executable } = launch.approvedShell;
-    if (
-      nativeHostPlatform() !== "linux" ||
-      input.provider !== "shell" ||
-      input.shell !== "sh" ||
-      argv.length !== 3 ||
-      argv[0] !== executable.path ||
-      argv[1] !== "-c" ||
-      argv[2] !== input.command ||
-      !path.isAbsolute(executable.path) ||
-      path.normalize(executable.path) !== executable.path
-    ) {
-      throw errors.permissionDenied("无法使用已批准的 Linux sh 执行映像");
-    }
-    if (!names.length || names.length > 32 || new Set(names).size !== names.length || names.some((name) => !/^HUHU_RULE_SECRET_[A-Z0-9_]{1,80}$/.test(name))) {
-      throw errors.invalidInput("已批准的规则环境无效");
-    }
-    return this.launch(launch, signal, { names, use, onPending, ...(assertCurrent && { assertCurrent }) });
-  }
-
-  async launch(input: LaunchInput, callerSignal?: AbortSignal, approvedDelivery?: Pick<ApprovedShellInput, "names" | "use" | "onPending" | "assertCurrent">, onCreated?: OnSessionCreated): Promise<SessionRecord> {
+  async launch(input: LaunchInput, callerSignal?: AbortSignal, onCreated?: OnSessionCreated): Promise<SessionRecord> {
     const signal = callerSignal && this.d.signal ? AbortSignal.any([callerSignal, this.d.signal]) : (callerSignal ?? this.d.signal);
     signal?.throwIfAborted();
     // Replayed requests can return their receipt without preparing a new launch.
     if (input.controlled && (input.env !== undefined || input.environment !== undefined)) this.rejectDispatchEnvironment();
     const intent = this.launchIntent(input);
-    const previous = this.recordedLaunch(input.requestId, intent);
+    const previous = this.recordedLaunch(input.requestId);
     if (previous) this.verifyIntent(previous, intent);
-    if (previous?.launchReceipt?.nativeCancelledBeforeStart) throw this.nativeCancellation(previous);
-    if (previous?.launchReceipt?.attempt && (input.history || input.workspaceIntent)) return this.doLaunch(input, intent, undefined, undefined, signal, undefined);
+    if (previous?.launchReceipt?.attempt && (input.history || input.workspaceIntent)) return this.doLaunch(input, intent, undefined, undefined, signal);
 
     const canTrackPi = input.provider === "pi" && !input.environment && !input.history && !input.resumeSessionId && !input.expectedConfigurationId;
     const newPiId = canTrackPi ? `huhu-${launchHash([this.d.vaultId, input.spaceId, input.requestId])}` : undefined;
     const trackPi = !previous || previous.nativeSessionId === newPiId ? newPiId : undefined;
     let prepared: Awaited<ReturnType<SessionsService["prepareLaunch"]>> | undefined;
-    let native: NativeDelivery | undefined;
     let environmentHash: string | undefined;
     try {
       prepared = await this.prepareLaunch(input, trackPi, undefined, signal);
@@ -502,33 +414,17 @@ export class SessionsService {
         prepared = undefined;
       }
       if (prepared && input.environment && !previous?.launchReceipt?.attempt) {
-        const plan = await this.prepareEnvironment(input, input.environment, prepared);
-        if ("approval" in input.environment && plan.approval !== input.environment.approval) throw new HuhuError("VERSION_CONFLICT", "程序、目录或环境已变化，请重新预览");
-        if (plan.kind === "native") {
-          native = {
-            ...plan,
-            use: async (consumer, waiting) => {
-              waiting.throwIfAborted();
-              return this.d.interactiveEnvironment!.use(plan, consumer);
-            },
-          };
-        } else {
-          environmentHash = plan.approval;
-        }
-      } else if (prepared && input.approvedShell && !previous?.launchReceipt?.attempt) {
-        if (!approvedDelivery) throw errors.permissionDenied("缺少已批准的保护值领取操作");
-        native = await this.prepareApprovedShell(input, prepared.cwd, approvedDelivery, intent, signal);
+        environmentHash = this.prepareEnvironment(input, input.environment, prepared).hash;
       }
     } catch (error) {
       // A sent operation remains queryable even when its old directory or executable is gone.
       if (!previous?.launchReceipt?.attempt) throw error;
     }
-    if (native && input.approvedShell && signal?.aborted) this.cancelApprovedShellPreflight(input.requestId, intent);
     signal?.throwIfAborted();
     if (prepared && input.cwd !== undefined && this.launchIntent(input, prepared.cwd).resolvedHash !== intent.resolvedHash) {
       throw new HuhuError("VERSION_CONFLICT", "预检期间工作目录发生变化，请重新选择");
     }
-    const executionHash = (input.environment || input.approvedShell) && previous?.launchReceipt?.attempt ? undefined : prepared && (native?.approval ?? environmentHash ?? this.configurationId(prepared));
+    const executionHash = input.environment && previous?.launchReceipt?.attempt ? undefined : prepared && (environmentHash ?? this.configurationId(prepared));
     if (input.expectedConfigurationId && (prepared?.env || input.environment)) this.rejectDispatchEnvironment();
     if (input.expectedConfigurationId && executionHash && input.expectedConfigurationId !== executionHash) {
       throw new HuhuError("VERSION_CONFLICT", "已冻结的启动配置发生变化");
@@ -537,14 +433,14 @@ export class SessionsService {
     if (running) {
       const sameIntent = intent.resolvedHash === null ? running.intent.literalHash === intent.literalHash : running.intent.resolvedHash === intent.resolvedHash;
       if (!sameIntent || (executionHash && running.executionHash && executionHash !== running.executionHash)) throw errors.idempotencyMismatch();
-      if (native || !running.signal?.aborted) return running.result;
+      if (!running.signal?.aborted) return running.result;
     }
     const reserved = input.expectedConfigurationId !== undefined && !previous?.launchReceipt?.attempt;
     if (reserved && this.d.dispatchBudget && (!this.syncRetainedDispatches() || !this.d.dispatchBudget.claim("retained", input.requestId))) {
       throw new HuhuError("RUN_UNKNOWN", "本机保留进程已达上限，请关闭不用的会话", { details: { reason: "retained_process_limit" } });
     }
     let createdId: string | undefined;
-    const result = this.doLaunch(input, intent, executionHash, prepared, signal, native, (id) => {
+    const result = this.doLaunch(input, intent, executionHash, prepared, signal, (id) => {
       createdId = id;
     }).finally(() => {
       if (this.inflight.get(input.requestId)?.result === result) this.inflight.delete(input.requestId);
@@ -575,8 +471,6 @@ export class SessionsService {
     const checkout = input.checkoutRoot ? (await verifyLocalCheckout(space.root, input.checkoutRoot, signal)).root : space.root;
     const directory = this.launchDirectory(checkout, input.cwd);
     const cwd = localDrivePath(directory);
-    const approvedDirectory = input.approvedDirectory;
-    if (approvedDirectory && !matchesProtectedDirectory(cwd, approvedDirectory)) throw this.approvedDirectoryChanged();
     if (process.platform === "win32" && cwd.length > MAX_WINDOWS_CORE_CWD) {
       throw new HuhuError("INVALID_INPUT", "Windows 上的 Herdr Core 无法在此长度的工作目录中启动，请选择较短的目录", {
         details: { stage: "cwd", reason: "windows_cwd_too_long", maxLength: MAX_WINDOWS_CORE_CWD },
@@ -613,7 +507,7 @@ export class SessionsService {
       argv = [input.template];
     } else if (input.command !== undefined) {
       if (input.provider !== "shell") throw errors.invalidInput("command 只能与终端（shell）一起用");
-      argv = input.approvedShell?.argv ?? shellCommand(input.shell ?? "default", input.command);
+      argv = shellCommand(input.shell ?? "default", input.command);
       if (input.env && Object.keys(input.env).length > 0) env = input.env;
     } else if (input.provider === "shell" && input.shell && input.shell !== "default") {
       argv = [shellProgram(input.shell)];
@@ -641,7 +535,6 @@ export class SessionsService {
         }
       }
     }
-    if (approvedDirectory && (input.provider !== "shell" || !(env || input.approvedShell) || !argv)) throw errors.invalidInput("批准的工作目录仅用于受保护终端命令");
     return { space, cwd, checkoutRoot: localDrivePath(checkout), argv, env, controlled, nativeSessionId, codexHistory };
   }
 
@@ -657,78 +550,11 @@ export class SessionsService {
     return nativeHistorySourceMatches(source, history.profile, candidates);
   }
 
-  private async prepareApprovedShell(input: LaunchInput, cwd: string, delivery: Pick<ApprovedShellInput, "names" | "use" | "onPending" | "assertCurrent">, intent: LaunchIntent, signal?: AbortSignal): Promise<NativeDelivery> {
-    const { approvedDirectory, approvedShell } = input;
-    const host = this.d.interactiveEnvironment;
-    if (!host || !approvedDirectory || !approvedShell) throw errors.permissionDenied("本机 Linux sh 受保护宿主不可用");
-    let helper: Awaited<ReturnType<InteractiveEnvironment["pinHelper"]>>;
-    try {
-      helper = await waitForNative(() => host.pinHelper(), signal);
-      signal?.throwIfAborted();
-    } catch (error) {
-      if (signal?.aborted && error === signal.reason) this.cancelApprovedShellPreflight(input.requestId, intent);
-      throw error;
-    }
-    const identity = (value: string, created: string) => {
-      const match = /^(\d{1,20}):(\d{1,20})$/.exec(value);
-      if (!match || !/^\d{1,20}$/.test(created)) throw errors.invalidInput("Linux sh 的批准文件身份无效");
-      return { volume: match[1]!, index: match[2]!, created };
-    };
-    const { executable, argv } = approvedShell;
-    const launch: NativeLaunchPlan = {
-      approvedShell: executable,
-      directory: { path: cwd, id: identity(approvedDirectory.identity, approvedDirectory.birthtimeNs) },
-      image: { path: executable.path, sha256: executable.sha256, id: identity(executable.identity, executable.ctimeNs) },
-      files: [],
-      argv,
-      ordinary: nativeAgentEnvironment(process.env, {}),
-      protect: [...delivery.names].sort(),
-    };
-    return { helper, launch, approval: launchHash({ helper, launch }), use: delivery.use, onPending: delivery.onPending, ...(delivery.assertCurrent && { assertCurrent: delivery.assertCurrent }) };
-  }
-
-  private cancelApprovedShellPreflight(requestId: string, intent: LaunchIntent): void {
-    this.d.signal?.throwIfAborted();
-    if (!intent.resolvedHash || this.inflight.has(requestId)) return;
-    const previous = this.recordedLaunch(requestId, intent);
-    if (previous) {
-      this.verifyIntent(previous, intent);
-      if (!previous.launchReceipt?.attempt) throw this.nativeCancellation(this.failNativeBeforeStart(previous, true));
-      return;
-    }
-    const file = this.requestFile(requestId);
-    const index: CancelledPreflightIndex = {
-      vaultId: this.d.vaultId,
-      machineId: this.d.spaces.machineId,
-      requestId,
-      intentHash: intent.resolvedHash,
-      literalIntentHash: intent.literalHash,
-      nativeCancelledBeforeStart: true,
-    };
-    // Reserve the original request without allocating a session or creating a Core attempt.
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(index), { flag: "wx", flush: true });
-    throw this.nativeCancellation(requestId);
-  }
-
-  private async prepareEnvironment(
-    input: Omit<LaunchInput, "requestId" | "environment">,
-    selection: NonNullable<LaunchInput["environment"]>,
-    prepared: Awaited<ReturnType<SessionsService["prepareLaunch"]>>,
-    mode: "approval" | "direct" = "approval" in selection ? "approval" : "direct",
-  ) {
-    const { interactiveEnvironment } = this.d;
-    if (!interactiveEnvironment || input.controlled || input.command !== undefined || input.env !== undefined || input.approvedDirectory) throw errors.invalidInput("当前启动方式无法使用本机环境");
-    return interactiveEnvironment.prepare(selection, input.provider, prepared.cwd, prepared.argv, prepared.env, mode);
-  }
-
-  async previewEnvironment(input: Omit<LaunchInput, "requestId" | "environment">, selection: AgentEnvironmentSelection) {
-    const prepared = await this.prepareLaunch(input);
-    const plan = await this.prepareEnvironment(input, selection, prepared, "approval");
-    const environment = { ...selection, approval: plan.approval };
-    if (plan.kind === "ordinary") return { environment, cwd: prepared.cwd, argv: prepared.argv ?? [], ordinaryNames: Object.keys(plan.env).sort(), protectedNames: [] };
-    const { launch } = plan;
-    return { environment, cwd: launch.directory.path, argv: launch.argv, ordinaryNames: Object.keys(launch.ordinary).sort(), protectedNames: launch.protect };
+  private prepareEnvironment(input: LaunchInput, selection: AgentEnvironmentSelection, prepared: Awaited<ReturnType<SessionsService["prepareLaunch"]>>) {
+    if (!this.d.environmentProfile || input.controlled || input.command !== undefined || input.env !== undefined) throw errors.invalidInput("当前启动方式无法使用启动环境");
+    const profile = this.d.environmentProfile(selection, input.provider);
+    const env = mergeLaunchEnvironment(prepared.env, Object.fromEntries(profile.ordinary.map(({ name, value }) => [name, value])));
+    return { env, hash: launchHash({ selection, provider: input.provider, cwd: prepared.cwd, argv: prepared.argv, names: Object.keys(env).sort() }) };
   }
 
   /** 已保存配置的会话预览。Core 默认 shell 由 Core 配置选择。 */
@@ -770,7 +596,7 @@ export class SessionsService {
   private verifyIntent(session: SessionRecord, intent: LaunchIntent, executionHash?: string): LaunchReceipt {
     const receipt = session.launchReceipt;
     if (!receipt) throw this.unknown(session, "legacy_record");
-    const sameIntent = intent.resolvedHash === null ? (receipt.attempt || receipt.nativeCancelledBeforeStart) && receipt.literalIntentHash === intent.literalHash : receipt.intentHash === intent.resolvedHash;
+    const sameIntent = intent.resolvedHash === null ? receipt.attempt && receipt.literalIntentHash === intent.literalHash : receipt.intentHash === intent.resolvedHash;
     if (!sameIntent || (executionHash && receipt.executionHash !== executionHash)) throw errors.idempotencyMismatch();
     return receipt;
   }
@@ -781,12 +607,10 @@ export class SessionsService {
     executionHash: string | undefined,
     prepared: Awaited<ReturnType<SessionsService["prepareLaunch"]>> | undefined,
     signal: AbortSignal | undefined,
-    native: NativeDelivery | undefined,
     onRecordCreated?: (id: string) => void,
   ): Promise<SessionRecord> {
-    const previous = this.recordedLaunch(input.requestId, intent);
+    const previous = this.recordedLaunch(input.requestId);
     const priorReceipt = previous && this.verifyIntent(previous, intent, executionHash);
-    if (previous && priorReceipt?.nativeCancelledBeforeStart) throw this.nativeCancellation(previous);
     if (previous && priorReceipt?.attempt) {
       this.recordLaunchRequest(previous, priorReceipt);
       if (previous.state === "exited") return previous;
@@ -796,7 +620,6 @@ export class SessionsService {
 
     const { space, cwd, controlled, codexHistory } = prepared;
     let { env } = prepared;
-    const redactEnv = env && !native && !input.environment ? env : undefined;
     this.d.spaces.validateForLaunch(space.id, input.spaceRevision);
     let { argv } = prepared;
     const receipt: LaunchReceipt = priorReceipt ?? {
@@ -826,7 +649,6 @@ export class SessionsService {
       terminalId: null,
       name: input.name ?? input.template ?? (input.command !== undefined ? "命令：" + input.command.replace(/\s+/g, " ").slice(0, 40) : input.provider === "shell" ? "终端" : (agentById(input.provider)?.displayName ?? input.provider)),
       ...(input.command !== undefined ? { command: input.command } : {}),
-      ...(input.approvedShell || redactEnv ? { hasEnv: true } : {}),
       cwd,
       createdAt: this.d.now().toISOString(),
       ...(nativeSessionId ? { nativeSessionId } : {}),
@@ -842,21 +664,11 @@ export class SessionsService {
     if (!previous) onRecordCreated?.(session.id);
     let client: HerdrClient;
     let core: Awaited<ReturnType<typeof identifyCore>>;
-    let protectedPort: number | undefined;
     try {
-      if (!native && input.command !== undefined && env) {
-        if (!this.d.protectedLaunch) throw new Error("Missing protected shell launcher");
-        protectedPort = await this.d.protectedLaunch.listen();
-      }
-      client = native ? await waitForNative(() => this.d.core(), signal) : await this.d.core();
+      client = await this.d.core();
       signal?.throwIfAborted();
-      core = native ? await waitForNative(() => identifyCore(client), signal) : await identifyCore(client);
-      if (native) signal?.throwIfAborted();
+      core = await identifyCore(client);
     } catch (error) {
-      if (native && signal?.aborted) {
-        const current = this.currentLaunch(session, intent, executionHash);
-        if (!current.launchReceipt?.attempt) throw this.nativeCancellation(this.failNativeBeforeStart(current, true));
-      }
       signal?.throwIfAborted();
       const current = this.currentLaunch(session, intent, executionHash);
       if (current.launchReceipt?.attempt) return this.findLaunch(current, signal);
@@ -864,11 +676,10 @@ export class SessionsService {
       throw this.confirmNotCreated(current, receipt, "connect", "连接 Herdr Core 失败，启动请求尚未发送", cause);
     }
     signal?.throwIfAborted();
-    if (native) return this.launchNative(native, session, receipt, intent, client, core, signal);
     if (input.environment) {
       try {
-        const currentPlan = await this.prepareEnvironment(input, input.environment, prepared);
-        if (currentPlan.kind !== "ordinary" || currentPlan.approval !== executionHash) throw new HuhuError("VERSION_CONFLICT", "启动环境已变化，请重新选择");
+        const currentPlan = this.prepareEnvironment(input, input.environment, prepared);
+        if (currentPlan.hash !== executionHash) throw new HuhuError("VERSION_CONFLICT", "启动环境已变化，请重新选择");
         env = Object.keys(currentPlan.env).length ? currentPlan.env : undefined;
         signal?.throwIfAborted();
       } catch (error) {
@@ -903,11 +714,6 @@ export class SessionsService {
         throw this.confirmNotCreated(current, receipt, "run", "原生会话来源已变化，启动请求尚未发送");
       }
     }
-    if (input.approvedDirectory && !matchesProtectedDirectory(cwd, input.approvedDirectory)) {
-      const changed = this.approvedDirectoryChanged();
-      this.save({ ...current, state: "failed", error: changed.message });
-      throw changed;
-    }
     const attempt = { id: randomUUID(), core };
     if (controlled) {
       argv = this.d.codex!.start(controlled, { vaultId: receipt.vaultId, machineId: receipt.machineId, sessionId: session.id, attempt: attempt.id, coreId: core.id }, input.taskMcp);
@@ -921,8 +727,6 @@ export class SessionsService {
       }
     }
     if (codexHistoryStage) argv = codexHistoryStage.argv;
-    const ticket = protectedPort && env && argv ? this.d.protectedLaunch!.issue(protectedPort, argv, env, input.approvedDirectory) : undefined;
-    if (ticket) argv = ticket.argv;
     const historyLaunch =
       history && (input.historySelection !== undefined || input.provider !== "pi")
         ? {
@@ -935,33 +739,25 @@ export class SessionsService {
             ...(input.resumeDispatchId && input.expectedConfigurationId && { dispatch: { id: input.resumeDispatchId, configurationId: input.expectedConfigurationId } }),
           }
         : undefined;
-    let pending: SessionRecord = { ...current, state: "launching", ...(historyLaunch && { historyLaunch }), launchReceipt: { ...receipt, ...((controlled || ticket || codexHistoryStage) && { argvHash: launchHash(argv) }), attempt } };
-    try {
-      delete pending.error;
-      this.save(pending);
-    } catch (error) {
-      ticket?.revoke();
-      throw error;
-    }
-    if (redactEnv) this.secrets.set(session.id, Object.values(redactEnv));
+    let pending: SessionRecord = { ...current, state: "launching", ...(historyLaunch && { historyLaunch }), launchReceipt: { ...receipt, ...((controlled || codexHistoryStage) && { argvHash: launchHash(argv) }), attempt } };
+    delete pending.error;
+    this.save(pending);
     let terminal: Terminal | undefined;
     let rejectedBeforeCreation = false;
     try {
-      const terminalEnv = controlled || ticket ? { ELECTRON_RUN_AS_NODE: "1" } : codexHistoryStage ? { ...env, ELECTRON_RUN_AS_NODE: "1", NODE_OPTIONS: "", NODE_PATH: "" } : env;
+      const terminalEnv = controlled ? { ELECTRON_RUN_AS_NODE: "1" } : codexHistoryStage ? { ...env, ELECTRON_RUN_AS_NODE: "1", NODE_OPTIONS: "", NODE_PATH: "" } : env;
       terminal = await client.call<Terminal>("terminal.run", { ...(argv ? { argv } : {}), cwd, ...(terminalEnv ? { env: terminalEnv } : {}), labels: launchLabels(this.d.vaultId, pending), name: session.id });
     } catch (error) {
       // JSON-RPC parameter rejection happens before terminal.run. spawn_failed also covers holder timeouts.
       rejectedBeforeCreation = error instanceof HerdrError && error.rpc.code === -32602 && error.kind === "invalid_params";
     }
     if (signal?.aborted) {
-      ticket?.revoke();
       throw this.unknown(pending, "launch_scope_ended");
     }
     pending = this.currentLaunch(pending, intent, executionHash);
     if (pending.launchReceipt?.attempt?.id !== attempt.id) throw this.unknown(pending, "attempt_changed");
     if (pending.launchReceipt.attempt.binding && (pending.state === "running" || pending.state === "exited")) return pending;
     if (rejectedBeforeCreation) {
-      ticket?.revoke();
       throw this.confirmNotCreated(pending, receipt, "run", "Herdr Core 拒绝了启动参数，未创建终端");
     }
     const binding = terminal && this.verifyTerminal(pending, terminal);
@@ -974,224 +770,6 @@ export class SessionsService {
     return this.findLaunch(pending, signal);
   }
 
-  private async launchNative(
-    native: NativeDelivery,
-    session: SessionRecord,
-    receipt: LaunchReceipt,
-    intent: LaunchIntent,
-    client: HerdrClient,
-    core: Awaited<ReturnType<typeof identifyCore>>,
-    signal: AbortSignal | undefined,
-  ): Promise<SessionRecord> {
-    let releaseBroker: (() => void) | undefined;
-    let retained = false;
-    try {
-      let broker: NativeBroker;
-      let argv: string[];
-      try {
-        broker = this.d.nativeBroker ? this.d.nativeBroker(native.helper, signal) : new NativePtyBroker(native.helper, signal);
-        releaseBroker = () => broker.revoke();
-        argv = await waitForNative(() => broker.hostArgv(), broker.waiting);
-        signal?.throwIfAborted();
-        broker.waiting.throwIfAborted();
-      } catch {
-        const current = this.currentLaunch(session, intent, receipt.executionHash);
-        if (current.launchReceipt?.attempt) return this.findLaunch(current, signal);
-        if (signal?.aborted) throw this.nativeCancellation(this.failNativeBeforeStart(current, true));
-        throw this.confirmNotCreated(current, receipt, "run", "受保护终端宿主未就绪，启动请求尚未发送");
-      }
-      const current = this.currentLaunch(session, intent, receipt.executionHash);
-      if (current.launchReceipt?.attempt) return this.findLaunch(current, signal);
-      const attempt: LaunchAttempt = { id: randomUUID(), core, nativeStatus: "waiting-host" };
-      const pending: SessionRecord = { ...current, state: "launching", launchReceipt: { ...receipt, argvHash: launchHash(argv), attempt } };
-      delete pending.error;
-      this.save(pending);
-      this.nativeAttempts.set(pending.requestId, attempt.id);
-      releaseBroker = () => {
-        broker.revoke();
-        if (this.nativeAttempts.get(pending.requestId) === attempt.id) this.nativeAttempts.delete(pending.requestId);
-      };
-      const latest = (phase: "waiting-host" | "delivering") => {
-        const entry = this.currentLaunch(pending, intent, receipt.executionHash);
-        const active = entry.launchReceipt?.attempt;
-        if (this.nativeAttempts.get(pending.requestId) !== attempt.id || active?.id !== attempt.id || active.nativeStatus !== phase) {
-          throw this.unknown(entry, "attempt_changed");
-        }
-        return entry;
-      };
-
-      let terminal: Terminal | undefined;
-      try {
-        terminal = await client.call<Terminal>("terminal.run", { argv, cwd: session.cwd, labels: launchLabels(this.d.vaultId, pending), name: session.id, no_parent: true, keep: false });
-      } catch (error) {
-        if (error instanceof HerdrError && error.rpc.code === -32602 && error.kind === "invalid_params") {
-          throw this.confirmNotCreated(pending, receipt, "run", "Herdr Core 拒绝了启动参数，未创建终端");
-        }
-      }
-      if (terminal?.address && this.matchesTerminal(pending, terminal)) {
-        const entry = latest("waiting-host");
-        const binding = processBinding(terminal);
-        this.save({ ...entry, launchReceipt: { ...entry.launchReceipt!, attempt: { ...entry.launchReceipt!.attempt!, addressHint: terminal.address, ...(binding && { binding }) } } });
-      }
-
-      const checkHost = async (reply?: Terminal) => {
-        if (broker.waiting.aborted) return "unavailable" as const;
-        const entry = latest("waiting-host");
-        const verifiedReply = reply && this.verifyTerminal(entry, reply);
-        const snapshot = verifiedReply ? null : await waitForNative(() => this.snapshot(), broker.waiting).catch(() => null);
-        if (broker.waiting.aborted) return "unavailable" as const;
-        const candidate = verifiedReply ? reply : snapshot && this.nativeHostCandidate(entry, snapshot);
-        if (!candidate || candidate === "unavailable") return candidate;
-        const binding = this.verifyTerminal(entry, candidate);
-        if (!binding) return undefined;
-        if (candidate.state !== "live") return "unavailable" as const;
-        const current = latest("waiting-host");
-        const receipt = current.launchReceipt!;
-        if (!receipt.attempt!.binding) this.save({ ...current, launchReceipt: { ...receipt, attempt: { ...receipt.attempt!, addressHint: binding.address, binding } } });
-        const host = await waitForNative(() => broker.inspectHost(binding.pid), broker.waiting).catch(() => null);
-        if (broker.waiting.aborted) return "unavailable" as const;
-        return host ? { terminal: candidate, binding, host } : undefined;
-      };
-      const finish = async (candidate: VerifiedNativeHost | "unavailable") => {
-        const result = candidate === "unavailable" ? this.failNativeBeforeStart(latest("waiting-host"), signal?.aborted) : await this.deliverNative(native, broker, candidate, latest, signal);
-        if (result.launchReceipt?.nativeCancelledBeforeStart) throw this.nativeCancellation(result);
-        return result;
-      };
-      const first = await checkHost(terminal);
-      if (first) {
-        const result = await finish(first);
-        if (result.state === "failed") throw errors.invalidInput(result.error!);
-        return result;
-      }
-
-      this.markUnknown(latest("waiting-host"), "native_host_unverified");
-      const waitForHost = async () => {
-        while (!broker.waiting.aborted) {
-          await delay(200, undefined, { signal: broker.waiting }).catch(() => undefined);
-          const candidate = await checkHost();
-          if (candidate) return finish(candidate);
-        }
-        return finish("unavailable");
-      };
-      const completion = waitForHost().finally(releaseBroker);
-      // The original caller can return while this one broker still owns the attempt.
-      retained = true;
-      void completion.catch(() => undefined);
-      native.onPending?.(completion);
-      throw this.unknown(pending, "native_host_unverified");
-    } finally {
-      if (!retained) releaseBroker?.();
-    }
-  }
-
-  private nativeHostCandidate(session: SessionRecord, snapshot: TerminalSnapshot): Terminal | "unavailable" | undefined {
-    const attempt = session.launchReceipt!.attempt!;
-    if (snapshot.kind !== "available") return undefined;
-    if (!sameCore(attempt.core, snapshot.core)) return "unavailable";
-    const matches = snapshot.terminals.filter((item) => hasLaunchLabels(item, launchLabels(this.d.vaultId, session)));
-    if (matches.length > 1) return "unavailable";
-    const candidate = matches[0];
-    if (!candidate || candidate.reason === "spawn_pending") return undefined;
-    const binding = this.verifyTerminal(session, candidate);
-    if (!binding || (attempt.addressHint && attempt.addressHint !== binding.address) || (attempt.binding && !sameProcess(attempt.binding, binding))) return "unavailable";
-    return candidate;
-  }
-
-  private failNativeBeforeStart(session: SessionRecord, cancelled = false): SessionRecord {
-    const receipt = session.launchReceipt!;
-    const failed: SessionRecord = {
-      ...session,
-      state: "failed",
-      terminalId: null,
-      error: cancelled ? "受保护进程在交付前已取消。" : "受保护进程未启动，请检查当前启动环境并重新选择。",
-      launchReceipt: {
-        ...receipt,
-        ...(receipt.attempt && { attempt: { ...receipt.attempt, nativeStatus: "failed", nativeCleanup: "pending" } }),
-        ...(cancelled && { nativeCancelledBeforeStart: true }),
-      },
-    };
-    this.save(failed);
-    return failed;
-  }
-
-  private nativeCancellation(session: SessionRecord | string): HuhuError {
-    return new HuhuError("INVALID_INPUT", "受保护进程在交付前已取消。", {
-      details: { reason: "native_cancelled_before_start", ...(typeof session === "string" ? { requestId: session, sessionId: null, cleanupRequired: false } : this.sessionCancellation(session)) },
-    });
-  }
-
-  private sessionCancellation(session: SessionRecord) {
-    return { requestId: session.requestId, sessionId: session.id, cleanupRequired: session.launchReceipt?.attempt?.nativeCleanup === "pending" };
-  }
-
-  readApprovedShellCancellation(requestId: string): { requestId: string; sessionId: string | null; cleanupRequired: boolean } | null {
-    const index = this.readRequestIndex(requestId);
-    if (index && !("sessionId" in index)) return { requestId, sessionId: null, cleanupRequired: false };
-    const session = this.recordedLaunch(requestId, undefined, index);
-    return session?.provider === "shell" && session.hasEnv && session.state === "failed" && session.launchReceipt?.nativeCancelledBeforeStart ? this.sessionCancellation(session) : null;
-  }
-
-  private async deliverNative(
-    native: NativeDelivery,
-    broker: NativeBroker,
-    { terminal, binding, host }: VerifiedNativeHost,
-    latest: (phase: "waiting-host" | "delivering") => SessionRecord,
-    signal: AbortSignal | undefined,
-  ): Promise<SessionRecord> {
-    let phase: "waiting-host" | "delivering" = "waiting-host";
-    let resolveDelivery!: (outcome: BrokerOutcome) => void;
-    const delivery = new Promise<BrokerOutcome>((resolve) => {
-      resolveDelivery = resolve;
-    });
-    const stopWaiting = () => {
-      if (phase === "waiting-host") resolveDelivery("not-started");
-    };
-    broker.waiting.addEventListener("abort", stopWaiting, { once: true });
-    if (broker.waiting.aborted) stopWaiting();
-    const take = async () => {
-      broker.waiting.throwIfAborted();
-      return native.use(async (values) => {
-        broker.waiting.throwIfAborted();
-        if (
-          native.launch.approvedShell &&
-          (values.size !== native.launch.protect.length ||
-            native.launch.protect.some((name) => {
-              const value = values.get(name);
-              return !value || native.launch.argv.some((arg) => arg.includes(value)) || native.launch.directory.path.includes(value);
-            }))
-        )
-          throw errors.invalidInput("已批准的规则环境无效");
-        // The credential queue can outlive the first observation of this host.
-        const observed = await waitForNative(() => broker.inspectHost(binding.pid), broker.waiting);
-        if (!observed || observed.created !== host.created || observed.pid !== host.pid) throw errors.invalidInput("受保护终端宿主已变化");
-        const snapshot = await waitForNative(() => this.snapshot(), broker.waiting);
-        const entry = latest("waiting-host");
-        const candidate = this.nativeHostCandidate(entry, snapshot);
-        const currentBinding = candidate && candidate !== "unavailable" && candidate.state === "live" && this.verifyTerminal(entry, candidate);
-        if (!currentBinding || !sameProcess(binding, currentBinding)) throw errors.invalidInput("无法重新核对原受保护终端");
-        native.assertCurrent?.();
-        broker.waiting.throwIfAborted();
-        const receipt = entry.launchReceipt!;
-        // The only private write is preceded by a durable record tied to this host.
-        this.save({ ...entry, launchReceipt: { ...receipt, attempt: { ...receipt.attempt!, addressHint: binding.address, binding, nativeStatus: "delivering" } } });
-        phase = "delivering";
-        return broker.start(observed, native.launch, values, () => {
-          const current = latest("delivering");
-          const pinned = current.launchReceipt!;
-          this.save({ ...current, launchReceipt: { ...pinned, attempt: { ...pinned.attempt!, nativeConsumed: true } } });
-        });
-      }, broker.waiting);
-    };
-    void take().then(resolveDelivery, () => resolveDelivery(phase === "delivering" ? "unknown" : "not-started"));
-    const outcome = await delivery;
-    broker.waiting.removeEventListener("abort", stopWaiting);
-    const current = latest(phase);
-    if (outcome === "unknown") throw this.unknown(this.markUnknown(current, "native_start_unknown"), "native_start_unknown");
-    if (outcome === "not-started") return this.failNativeBeforeStart(current, phase === "waiting-host" && signal?.aborted);
-    const receipt = current.launchReceipt!;
-    return this.bind({ ...current, launchReceipt: { ...receipt, attempt: { ...receipt.attempt!, nativeStatus: "started", nativeConsumed: true } } }, terminal, binding);
-  }
-
   private currentLaunch(session: SessionRecord, intent: LaunchIntent, executionHash: string | undefined): SessionRecord {
     const current = this.recordedLaunch(session.requestId);
     if (current?.id !== session.id) throw this.unknown(session, "launch_receipt_unavailable");
@@ -1202,7 +780,7 @@ export class SessionsService {
   async recover(id: string, signal: AbortSignal): Promise<SessionRecord> {
     const session = this.get(id);
     const origin = this.recordedLaunch(session.requestId);
-    if (origin?.id !== id || !origin.launchReceipt || (!origin.launchReceipt.attempt && !origin.launchReceipt.nativeCancelledBeforeStart)) throw errors.invalidInput("没有可核对的原启动请求");
+    if (origin?.id !== id || !origin.launchReceipt || !origin.launchReceipt.attempt) throw errors.invalidInput("没有可核对的原启动请求");
     return this.findLaunch(origin, signal);
   }
 
@@ -1219,8 +797,8 @@ export class SessionsService {
 
   hasWorkspaceLaunchAttempt(spaceId: string, requestId: string): boolean {
     const index = this.readRequestIndex(requestId);
-    if (!index || "nativeCancelledBeforeStart" in index) return false;
-    const record = this.recordedLaunch(requestId, undefined, index);
+    if (!index) return false;
+    const record = this.recordedLaunch(requestId, index);
     if (record?.spaceId !== spaceId) throw errors.idempotencyMismatch();
     return record.launchReceipt?.attempt !== undefined;
   }
@@ -1293,36 +871,28 @@ export class SessionsService {
 
   private async findLaunch(session: SessionRecord, signal: AbortSignal | undefined): Promise<SessionRecord> {
     if (session.state === "exited") return session;
-    if (session.launchReceipt?.nativeCancelledBeforeStart) throw this.nativeCancellation(session);
-    if (session.launchReceipt?.attempt?.nativeStatus === "failed") throw errors.invalidInput(session.error ?? "受保护进程未启动");
     const snapshot = await this.snapshot();
     if (signal?.aborted) throw this.unknown(session, "launch_scope_ended");
     const current = this.recordedLaunch(session.requestId);
     const attempt = session.launchReceipt?.attempt;
     if (current?.id !== session.id || current.launchReceipt?.attempt?.id !== attempt?.id) throw this.unknown(session, "attempt_changed");
     if (current.state === "exited") return current;
-    if (current.launchReceipt?.nativeCancelledBeforeStart) throw this.nativeCancellation(current);
     if (launchHash(current.launchReceipt?.attempt) !== launchHash(attempt)) {
       if (current.state === "running" && current.launchReceipt?.attempt?.binding) return current;
       throw this.unknown(current, current.launchReceipt?.attempt?.issue ?? "attempt_changed");
     }
     const updated = this.applySnapshot(current, snapshot);
-    if (updated.state === "failed") throw errors.invalidInput(updated.error ?? "受保护进程未启动");
+    if (updated.state === "failed") throw errors.invalidInput(updated.error ?? "终端未启动");
     if (snapshot.kind === "unavailable") throw this.unknown(updated, "snapshot_unavailable");
     if (updated.state === "running" || updated.state === "exited") return updated;
     throw this.unknown(updated, updated.launchReceipt?.attempt?.issue ?? "snapshot_unavailable");
   }
 
   private confirmNotCreated(session: SessionRecord, receipt: LaunchReceipt, stage: "connect" | "run", message: string, cause?: string): HuhuError {
-    this.secrets.delete(session.id);
     this.save({ ...session, state: "failed", launchReceipt: receipt, error: message });
     return new HuhuError("HERDR_UNAVAILABLE", message, {
       details: { stage, reason: "confirmed_not_created", requestId: session.requestId, sessionId: session.id, ...(cause ? { cause } : {}) },
     });
-  }
-
-  private approvedDirectoryChanged(): HuhuError {
-    return new HuhuError("SPACE_INVALID", "受保护的终端工作目录已变化，命令未启动。", { details: { reason: "approved_directory_changed" } });
   }
 
   private matchesTerminal(session: SessionRecord, terminal: Terminal): boolean {
@@ -1347,7 +917,7 @@ export class SessionsService {
       ...history,
       terminalId: binding.address,
       state: finished ? "exited" : "running",
-      launchReceipt: { ...receipt, attempt: { id: attempt.id, core: attempt.core, binding, ...(attempt.nativeStatus && { nativeStatus: attempt.nativeStatus }), ...(attempt.nativeConsumed && { nativeConsumed: true }) } },
+      launchReceipt: { ...receipt, attempt: { id: attempt.id, core: attempt.core, binding } },
       ...(finished ? { exitCode: terminal.exit_code ?? null, exitedAt: terminal.finished_ms ? new Date(terminal.finished_ms).toISOString() : this.d.now().toISOString() } : {}),
     };
     delete next.error;
@@ -1404,10 +974,6 @@ export class SessionsService {
   private applySnapshot(session: SessionRecord, snapshot: TerminalSnapshot): SessionRecord {
     const attempt = session.launchReceipt?.attempt;
     if (!attempt) return session;
-    if (attempt.nativeStatus === "failed") return session;
-    if (this.nativeAttempts.get(session.requestId) === attempt.id) return session;
-    if (attempt.nativeStatus === "waiting-host") return this.failNativeBeforeStart(session);
-    if (attempt.nativeStatus && attempt.nativeStatus !== "started") return this.markUnknown(session, "native_start_unknown");
     if (snapshot.kind !== "available") {
       if (snapshot.kind === "unavailable" && attempt.binding) return session;
       return this.markUnknown(session, snapshot.kind === "absent" ? "core_absent" : "snapshot_unavailable");
@@ -1425,9 +991,6 @@ export class SessionsService {
     if (attempt.binding && !sameProcess(attempt.binding, binding)) return this.markUnknown(session, "binding_lost");
     return this.bind(session, candidate, binding);
   }
-
-  /** Only the process that received the actual launch can be used to redact its output. */
-  private readonly secrets = new Map<string, string[]>();
 
   private async verifiedTerminal(session: SessionRecord, observer?: HerdrClient): Promise<{ client: HerdrClient; terminal: Terminal }> {
     const attempt = session.launchReceipt?.attempt;
@@ -1751,101 +1314,12 @@ export class SessionsService {
     }
   }
 
-  /**
-   * 终端当前输出（屏幕 + 历史）。命令带环境变量时，只有本进程记得秘密值才能确认已抹掉回显——引擎重启后拿不到就不返回输出。
-   * 是否带过环境变量以会话记录里的 `hasEnv` 为准。
-   */
   async output(id: string, lines = 200, observer?: HerdrClient): Promise<{ text: string; complete: boolean }> {
     const s = this.get(id);
     if (!s.terminalId) throw errors.invalidInput("会话没有终端");
-    if (s.hasEnv && !s.launchReceipt?.attempt?.nativeStatus && !this.secrets.has(id)) return { text: "（引擎重启过：无法确认环境变量值已从输出里抹掉，没有收录输出）", complete: false };
     const r = await (await this.terminalClient(s, observer)).call<{ text?: string; screen?: string; history?: string }>("terminal.read", { terminal: s.terminalId, lines: Math.min(Math.max(lines, 1), 2000) });
     const text = r.text ?? [r.history, r.screen].filter(Boolean).join("\n");
-    return {
-      text: redactSecrets(text, this.secrets.get(id) ?? [])
-        .trim()
-        .split("\n")
-        .slice(-lines)
-        .join("\n"),
-      complete: true,
-    };
-  }
-
-  /**
-   * 受保护命令读完脱敏输出后移除终端并清理本进程的脱敏材料。
-   */
-  async release(id: string, requestId: string, signal?: AbortSignal): Promise<void> {
-    const s = this.recordedLaunch(requestId);
-    if (!s || s.id !== id || !s.hasEnv || (s.state !== "exited" && s.state !== "failed") || this.d.inputOwnership?.hasTask(id)) {
-      throw errors.permissionDenied("无法确认已结束的受保护会话");
-    }
-    this.secrets.delete(id);
-    const attempt = s.launchReceipt?.attempt;
-    if (attempt?.nativeCleanup) {
-      if (attempt.nativeCleanup === "complete" || (await this.cleanupNativeHost(s, await this.snapshot(), signal))) return;
-      throw this.unknown(s, "native_host_cleanup_pending");
-    }
-    if (!s.terminalId && !attempt) return;
-    if (!s.terminalId || !attempt?.binding) throw this.unknown(s, "binding_lost");
-    const snapshot = await this.snapshot();
-    if (snapshot.kind !== "available") throw this.unknown(s, "snapshot_unavailable");
-    if (!sameCore(attempt.core, snapshot.core)) throw this.unknown(s, "core_changed");
-    const labels = launchLabels(this.d.vaultId, s);
-    const candidates = snapshot.terminals.filter((terminal) => hasLaunchLabels(terminal, labels));
-    // 若前一次释放已完成但回包丢失，同一 Core 的快照应已没有原会话。
-    if (!candidates.length && !snapshot.terminals.some(({ address }) => address === s.terminalId)) return;
-    const terminal = candidates.length === 1 ? candidates[0] : undefined;
-    const binding = terminal && this.verifyTerminal(s, terminal);
-    if (!binding || !sameProcess(attempt.binding, binding) || terminal?.state !== "finished") throw this.unknown(s, "binding_lost");
-    signal?.throwIfAborted();
-    this.d.signal?.throwIfAborted();
-    const current = this.recordedLaunch(requestId);
-    const currentAttempt = current?.launchReceipt?.attempt;
-    if (
-      current?.id !== id ||
-      current.terminalId !== binding.address ||
-      !current.hasEnv ||
-      currentAttempt?.id !== attempt.id ||
-      !currentAttempt.binding ||
-      !sameProcess(currentAttempt.binding, binding) ||
-      (current.state !== "exited" && current.state !== "failed") ||
-      this.d.inputOwnership?.hasTask(id)
-    ) {
-      throw this.unknown(s, "binding_lost");
-    }
-    await snapshot.client.call("terminal.rm", { terminal: binding.address });
-  }
-
-  private async cleanupNativeHost(session: SessionRecord, snapshot: TerminalSnapshot, signal?: AbortSignal): Promise<boolean> {
-    const attempt = session.launchReceipt?.attempt;
-    if (attempt?.nativeStatus !== "failed" || attempt.nativeCleanup !== "pending" || snapshot.kind !== "available" || !sameCore(attempt.core, snapshot.core)) return false;
-    const host = this.nativeHostCandidate(session, snapshot);
-    if (host === "unavailable") return false;
-    const binding = host && this.verifyTerminal(session, host);
-    const absent = !host && !!attempt.binding && !snapshot.terminals.some((terminal) => terminal.address === attempt.binding!.address || hasLaunchLabels(terminal, launchLabels(this.d.vaultId, session)));
-    if (!binding && !absent) return false;
-    const current = () => {
-      signal?.throwIfAborted();
-      this.d.signal?.throwIfAborted();
-      const entry = this.recordedLaunch(session.requestId);
-      return entry?.id === session.id && launchHash(entry.launchReceipt?.attempt) === launchHash(attempt) ? entry : undefined;
-    };
-    const entry = current();
-    if (!entry) return false;
-    if (binding && !attempt.binding) {
-      // Preserve the identity before cleanup so a lost remove reply can be reconciled.
-      this.save({ ...entry, launchReceipt: { ...entry.launchReceipt!, attempt: { ...attempt, addressHint: binding.address, binding } } });
-      return this.cleanupNativeHost(this.get(entry.id), snapshot, signal);
-    }
-    if (host?.state === "live") {
-      await snapshot.client.call("terminal.kill", { terminal: host.address });
-      return false;
-    }
-    if (binding) await snapshot.client.call("terminal.rm", { terminal: binding.address });
-    const final = current();
-    if (!final) return false;
-    this.save({ ...final, launchReceipt: { ...final.launchReceipt!, attempt: { ...attempt, nativeCleanup: "complete" } } });
-    return true;
+    return { text, complete: true };
   }
 
   async interrupt(id: string, generation?: string, controlId?: string): Promise<void> {
@@ -1866,23 +1340,17 @@ export class SessionsService {
    * 用只读快照查回未确定的启动，并核对已绑定进程的退出。2 秒内只查一次。
    */
   async reconcile(): Promise<void> {
-    const mine = this.list().filter(
-      (x) =>
-        !this.inflight.has(x.requestId) &&
-        !this.nativeAttempts.has(x.requestId) &&
-        ((x.state === "running" && x.terminalId) || (x.launchReceipt?.attempt && (x.state === "launching" || x.state === "unknown" || x.launchReceipt.attempt.nativeCleanup === "pending"))),
-    );
+    const mine = this.list().filter((x) => !this.inflight.has(x.requestId) && ((x.state === "running" && x.terminalId) || (x.launchReceipt?.attempt && (x.state === "launching" || x.state === "unknown"))));
     if (mine.length === 0 || Date.now() - this.lastReconcile < 2000) return;
     this.lastReconcile = Date.now();
     const snapshot = await this.snapshot();
     for (const sess of mine) {
-      if (this.inflight.has(sess.requestId) || this.nativeAttempts.has(sess.requestId)) continue;
+      if (this.inflight.has(sess.requestId)) continue;
       try {
         const current = this.get(sess.id);
         if (current.state !== sess.state || current.terminalId !== sess.terminalId || current.launchReceipt?.attempt?.id !== sess.launchReceipt?.attempt?.id) continue;
         if (current.launchReceipt) {
-          const updated = this.applySnapshot(current, snapshot);
-          if (updated.launchReceipt?.attempt?.nativeCleanup === "pending") await this.cleanupNativeHost(updated, snapshot);
+          this.applySnapshot(current, snapshot);
           continue;
         }
         if (snapshot.kind === "unavailable") continue;

@@ -35,10 +35,6 @@ export interface LaunchAttempt {
   addressHint?: string;
   binding?: ProcessBinding;
   issue?: string;
-  // Legacy pending records predate the write-ahead delivery boundary.
-  nativeStatus?: "pending" | "waiting-host" | "delivering" | "started" | "failed";
-  nativeConsumed?: true;
-  nativeCleanup?: "pending" | "complete";
 }
 
 export interface LaunchReceipt {
@@ -49,7 +45,6 @@ export interface LaunchReceipt {
   executionHash: string;
   argvHash: string | null;
   checkoutRoot?: string;
-  nativeCancelledBeforeStart?: true;
   // An empty attempt means no run was sent or Core explicitly rejected it before creation.
   attempt?: LaunchAttempt;
 }

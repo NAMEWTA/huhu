@@ -1,5 +1,5 @@
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
@@ -47,16 +47,6 @@ export async function stopVaultCore(vault: string, env: NodeJS.ProcessEnv = proc
   const core = new HerdrCore({ bin, vaultId, machineId: machine, runtimeDir });
   const endpoint = process.platform === "win32" ? core.endpoint : path.join(env.XDG_RUNTIME_DIR ?? env.TMPDIR ?? env.TMP ?? env.TEMP ?? "/tmp", path.basename(core.endpoint));
   await stopScopedCore(core.executable() ?? bin, { ...env, ...core.commandEnvironment() }, endpoint);
-}
-
-export function linuxProtectedPtyEnvironment(): { HUHU_AGENT_PTY_HOST: string } {
-  const helper = process.env["HUHU_AGENT_PTY_HOST"] ?? path.resolve(root, "../../native/agent-pty/bin/huhu-agent-pty");
-  try {
-    accessSync(helper, constants.X_OK);
-  } catch (cause) {
-    throw new Error("请将 HUHU_AGENT_PTY_HOST 指向已构建且可执行的 Linux 原生 PTY helper", { cause });
-  }
-  return { HUHU_AGENT_PTY_HOST: helper };
 }
 
 let historyRoot: string | undefined;

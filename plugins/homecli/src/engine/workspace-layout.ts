@@ -259,7 +259,7 @@ export class WorkspaceLayoutService {
         if (!pending || !SpaceLayoutSchema.safeParse(pending.layout).success) throw errors.invalidInput("目标分栏已关闭、已占用或超出布局限制");
       }
       // 已经提交过的请求走会话对账，即使其他窗口关闭了当时的分栏。
-      const session = await this.deps.sessions.launch({ ...input, workspaceIntent: launchHash({ baseVersion, target }) }, active, undefined, onCreated);
+      const session = await this.deps.sessions.launch({ ...input, workspaceIntent: launchHash({ baseVersion, target }) }, active, onCreated);
       const receipt = session.launchReceipt;
       const binding = receipt?.attempt;
       const processGeneration = sessionGeneration(session);

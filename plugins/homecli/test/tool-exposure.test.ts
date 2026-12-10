@@ -23,17 +23,7 @@ import type { WorktreeLocation } from "../src/engine/project-worktrees.js";
 const roots: string[] = [];
 const engines = new Set<RunningEngine>();
 const noExposure = { ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } };
-const closed = [
-  "homecli.runtime.catalog.refresh",
-  "homecli.workspaces.targets",
-  "homecli.runs.dispatch",
-  "homecli.runs.inspect",
-  "homecli.runs.answer",
-  "homecli.runs.answer.inspect",
-  "homecli.runs.stop",
-  "homecli.runs.stop.inspect",
-  "homecli.sessions.release",
-];
+const closed = ["homecli.runtime.catalog.refresh", "homecli.workspaces.targets", "homecli.runs.dispatch", "homecli.runs.inspect", "homecli.runs.answer", "homecli.runs.answer.inspect", "homecli.runs.stop", "homecli.runs.stop.inspect"];
 const entries = ["CLI", "HTTP MCP"] as const;
 type Entry = (typeof entries)[number];
 let historyHome: string;
@@ -391,7 +381,6 @@ test.each(entries)("%s 默认关闭 Agent 目录，保持内部工具不可选�
   await read("homecli.workspaces.local.worktree.list", selection, (r) => expect(r).toMatchObject({ ok: true, data: { repository: root, observedAt: expect.any(String) } }));
   await read("homecli.history.local.list", { spaceId: space.id }, (r) => expect(r).toMatchObject({ ok: true, data: { entries: [] } }));
   await read("homecli.sessions.environments.list", {}, (r) => expect(r).toMatchObject({ ok: true, data: { profiles: [] } }));
-  await read("homecli.sessions.environments.preview", { ...selection, provider: "shell", environment: { id: randomUUID(), revision: randomUUID() } }, (r) => expect(r).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } }));
   for (const spy of [ensure, peek, dial, poke, reconcile]) expect(spy).not.toHaveBeenCalled();
 });
 
@@ -428,8 +417,6 @@ const themeProfile = (provider: "shell" | "claude") => ({
   name: "界面主题测试",
   provider,
   ordinary: [{ name: "HUHU_FIXTURE_THEME", value: fixtureTheme }],
-  protectedNames: [],
-  changes: [],
   expectedRevision: null,
 });
 
@@ -460,8 +447,7 @@ test("桌面以配置标识直接启动 Shell 并在工作区启动 Agent，重�
     expect(await launchShell({ ...shellInput, environment })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
   }
   expect(await launchShell({ ...shellInput, requestId: randomUUID() })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-  const { id: protectedId, revision: protectedRevision } = unwrap(await manage<EnvironmentChoice>("homecli.sessions.environments.save", { ...shell, protectedNames: ["HUHU_FIXTURE_PROTECTED"] }));
-  expect(await launchShell({ ...shellInput, requestId: randomUUID(), environment: { id: protectedId, revision: protectedRevision } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await manage("homecli.sessions.environments.save", { ...shell, protectedNames: ["HUHU_FIXTURE_PROTECTED"] })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
 
   const agentArgs = ["--fixture-theme"];
   const agentEnv = { HUHU_FIXTURE_THEME: "default-theme", HUHU_FIXTURE_BASE: "base-theme" };
@@ -497,8 +483,8 @@ test("桌面以配置标识直接启动 Shell 并在工作区启动 Agent，重�
     [first.id, shellInput.requestId],
     [workspace.sessionId, workspaceInput.requestId],
   ]) {
-    expect(readFileSync(path.join(stateDir, "sessions", id + ".json"), "utf8")).not.toContain(fixtureTheme);
-    expect(readFileSync(path.join(stateDir, "launch-requests", launchHash(requestId) + ".json"), "utf8")).not.toContain(fixtureTheme);
+    expect(readFileSync(path.join(stateDir, "sessions", "hc", id + ".json"), "utf8")).not.toContain(fixtureTheme);
+    expect(readFileSync(path.join(stateDir, "sessions", "launch-requests", launchHash(requestId) + ".json"), "utf8")).not.toContain(fixtureTheme);
   }
   expect(JSON.stringify([first, workspace])).not.toContain(fixtureTheme);
 });
@@ -627,28 +613,9 @@ test.each(entries)("%s 核对会话、布局和审查的当前对象代次，同
     keyFor("homecli.layout.local.close"),
   );
   expect(calls("terminal.kill")).toBe(0);
-  const environment = { id: randomUUID(), revision: randomUUID() };
-  const approval = "0".repeat(64);
-  const preview = { ...selection, provider: "shell", environment };
-  const nativePreview = vi.spyOn(SessionsService.prototype, "previewEnvironment").mockResolvedValue({
-    environment: { ...environment, approval },
-    cwd: root,
-    argv: ["fixture-term", "private-argument"],
-    ordinaryNames: ["FIXTURE_ENV"],
-    protectedNames: ["FIXTURE_KEY"],
-  });
-  unwrap(await manage("homecli.sessions.environments.preview", preview));
-  await withTool("homecli.sessions.environments.preview", preview, async () => {
-    const view = unwrap(await tool.call("homecli.sessions.environments.preview", preview));
-    expect(view).toMatchObject({ environment, argv: ["fixture-term", "…"], ordinaryNames: ["FIXTURE_ENV"], protectedNames: ["FIXTURE_KEY"] });
-    expect(JSON.stringify(view)).not.toContain(approval);
-    expect(nativePreview).toHaveBeenCalledTimes(1);
-  });
-  nativePreview.mockRestore();
-  const protectedLaunch = { ...workspaceLaunch, requestId: "protected-fixture-launch", environment: { ...environment, approval: "1".repeat(64) } };
-  await withTool("homecli.sessions.launchProtected", protectedLaunch, async () => {
-    expect(await tool.call("homecli.sessions.launchProtected", protectedLaunch)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-  });
+  for (const retired of ["homecli.sessions.environments.preview", "homecli.sessions.launchProtected"]) {
+    expect(agentToolDescriptors.some(({ name }) => name === retired)).toBe(false);
+  }
   expect(calls("terminal.run")).toBe(2);
 
   writeFileSync(path.join(root, "review.txt"), "line one\n");
@@ -746,7 +713,7 @@ test.each(entries)("%s 外部设置回执脱敏，Space 与环境变更并发及
   expect(unwrap(await manage<Space[]>("homecli.workspaces.local.list")).some(({ id }) => id === space.id)).toBe(false);
 
   const value = "fixture-value-must-not-enter-receipts";
-  const env = { name: "fixture profile", provider: "shell", ordinary: [{ name: "FIXTURE_VALUE", value }], protectedNames: [], changes: [], expectedRevision: null };
+  const env = { name: "fixture profile", provider: "shell", ordinary: [{ name: "FIXTURE_VALUE", value }], expectedRevision: null };
   const profile = await withTool(
     "homecli.sessions.environments.save",
     env,

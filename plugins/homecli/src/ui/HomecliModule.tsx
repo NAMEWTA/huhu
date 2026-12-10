@@ -26,7 +26,6 @@ import { HistoryPanel, type HistoryAction, type HistorySelection } from "./histo
 import { ReviewPanel } from "./ReviewPanel.js";
 import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
 import { HcMachinesDialog, machineStateLabel } from "./HcMachinesDialog.js";
-import { ProtectedLaunchDialog } from "./ProtectedLaunchDialog.js";
 import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
 import { ParkedWorkspaceNotice } from "./ParkedWorkspaceNotice.js";
 import { WorkspaceFilesPanel, type WorkspaceFileBrowsing } from "./WorkspaceFilesPanel.js";
@@ -123,7 +122,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [requestedSession, setRequestedSession] = useState<{ spaceId: string; sessionId: string; exact?: HistoryLocation } | null>(null);
   const [menu, setMenu] = useState<LaunchIntent | null>(null);
   const pendingLaunchFocus = useRef<LaunchIntent | null>(null);
-  const [environmentIntent, setEnvironmentIntent] = useState<(LaunchIntent & { provider: string; options: LaunchOptions }) | null>(null);
   const [recoveries, setRecoveries] = useState<Record<string, LaunchRecovery | null>>({});
   const [targetRecoveries, setTargetRecoveries] = useState<TargetLaunchRequest[]>([]);
   const [targetLaunch, setTargetLaunch] = useState<{ spaceId: string; name?: string }>();
@@ -598,13 +596,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setNotice(null);
     try {
       const { history, template, ...settings } = options;
-      const capability = history
-        ? "homecli.history.workspaceLaunch"
-        : template
-          ? "homecli.sessions.launchTemplate"
-          : settings.environment && "approval" in settings.environment
-            ? "homecli.sessions.launchProtected"
-            : "homecli.sessions.launchInWorkspace";
+      const capability = history ? "homecli.history.workspaceLaunch" : template ? "homecli.sessions.launchTemplate" : "homecli.sessions.launchInWorkspace";
       const result = await engine.call<WorkspaceLaunchView>(
         capability,
         {
@@ -2774,33 +2766,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             preferredTemplate={menu.preferredTemplate}
             settings={agentSettings.data?.settings ?? emptyAgentSettings()}
             onLaunch={({ provider, options, target, checkoutRoot }) => void launch({ ...menu, target, checkoutRoot }, provider, options)}
-            onOpenProtectedEnvironment={
-              desktop
-                ? ({ target, checkoutRoot, provider, options }) => {
-                    setEnvironmentIntent({ ...menu, target, checkoutRoot, provider, options });
-                    setMenu(null);
-                  }
-                : undefined
-            }
             onOpenSettings={() => (dismissMenu(false), onNavigate?.("settings", "homecli"))}
             onClose={() => dismissMenu()}
-          />
-        ) : null}
-        {environmentIntent ? (
-          <ProtectedLaunchDialog
-            spaceId={environmentIntent.space.id}
-            spaceRevision={environmentIntent.space.revision}
-            checkoutRoot={environmentIntent.checkoutRoot}
-            provider={environmentIntent.provider}
-            options={environmentIntent.options}
-            onClose={() => {
-              setEnvironmentIntent(null);
-              requestAnimationFrame(() => environmentIntent.trigger?.focus());
-            }}
-            onLaunch={(provider, environment) => {
-              setEnvironmentIntent(null);
-              void launch(environmentIntent, provider, { ...environmentIntent.options, environment });
-            }}
           />
         ) : null}
         {palette ? <WorkbenchPalette key={palette} mode={palette} actions={palette === "commands" ? quickActions : searchActions} onClose={() => setPalette(null)} /> : null}

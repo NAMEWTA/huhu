@@ -7,7 +7,6 @@
       "entry": [
         "scripts/*.mjs",
         "skills/*/assets/**/*.mjs",
-        "native/agent-pty/tests/*.cjs",
         "tests/fixtures/*.cjs",
         "tests/e2e/*.spec.ts",
         "tests/e2e/workflows/*.spec.ts",
@@ -31,7 +30,7 @@
       "entry": ["src/bin.ts"]
     },
     "plugins/homecli": {
-      "entry": ["src/engine/codex-dispatch-helper.cjs", "src/engine/protected-launch-helper.cjs"],
+      "entry": ["src/engine/codex-dispatch-helper.cjs"],
       "ignoreBinaries": ["taskkill.exe"]
     },
     "plugins/ssh": {

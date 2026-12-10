@@ -7,22 +7,14 @@ import { AGENT_CATALOG } from "../shared/catalog.js";
 
 const listCapability = "homecli.sessions.environments.list";
 const providers = [...AGENT_CATALOG.map(({ id, displayName }) => ({ id, label: displayName })), { id: "shell", label: "终端" }] as const;
-const labels: Record<string, string> = {
-  unconfigured: "未配置",
-  configured: "已配置",
-  "temporarily-unavailable": "本机暂不可用",
-  "needs-reconfiguration": "需要重新配置",
-  corrupt: "配置无法读取",
-};
-
 type Profile = AgentEnvironmentProfile;
-type Variable = { id: number; name: string; value: string; protected: boolean; clear: boolean; reconfigure: boolean };
+type Variable = { id: number; name: string; value: string };
 type EnvironmentDraft = { name: string; provider: Profile["provider"]; rows: Variable[] };
 
 export function AgentEnvironmentSettings() {
   const engine = useEngine();
   const desktop = Boolean(host());
-  const list = useCapability<{ localAvailable: boolean; profiles: Profile[] }>(listCapability, {}, { enabled: desktop });
+  const list = useCapability<{ profiles: Profile[] }>(listCapability, {}, { enabled: desktop });
   const [editing, setEditing] = useState<Profile | "new" | null>(null);
   const [draft, setDraft] = useState<EnvironmentDraft>();
   const [deleting, setDeleting] = useState<Profile | null>(null);
@@ -63,13 +55,12 @@ export function AgentEnvironmentSettings() {
       title="启动环境"
       data-testid="homecli-environment-settings"
       actions={
-        <Button icon={Plus} disabled={!list.data?.localAvailable} onClick={() => setEditing("new")}>
+        <Button icon={Plus} disabled={!list.data} onClick={() => setEditing("new")}>
           新建启动环境
         </Button>
       }
     >
       {list.isError ? <p role="alert">{list.error.message}</p> : null}
-      {list.data && !list.data.localAvailable ? <p className="hu-hint-text">当前 Vault 的本机凭据保护不可用。</p> : null}
       {rows.map((profile) => (
         <SwipeActionRow
           key={profile.id}
@@ -82,19 +73,7 @@ export function AgentEnvironmentSettings() {
             setDeleting(profile);
           }}
         >
-          <SettingsRow
-            title={profile.name}
-            description={
-              <>
-                <p>{providers.find(({ id }) => id === profile.provider)?.label ?? profile.provider}</p>
-                {profile.protectedNames.map((name) => (
-                  <p key={name}>
-                    {name} · {labels[profile.states[name] ?? "unconfigured"]}
-                  </p>
-                ))}
-              </>
-            }
-          >
+          <SettingsRow title={profile.name} description={providers.find(({ id }) => id === profile.provider)?.label ?? profile.provider}>
             <div className="row">
               <Button onClick={() => setEditing(profile)} aria-label={`编辑启动环境 ${profile.name}`}>
                 编辑
@@ -139,7 +118,7 @@ export function AgentEnvironmentSettings() {
             </>
           }
         >
-          <p>删除此配置及其本机保护值。</p>
+          <p>删除此启动环境和其中的普通变量。</p>
         </Dialog>
       ) : null}
     </SettingsGroup>
@@ -152,31 +131,19 @@ function EnvironmentForm({ profile, draft, close, saved }: { profile: Profile | 
   const [name, setName] = useState(draft?.name ?? profile?.name ?? "");
   const [provider, setProvider] = useState<Profile["provider"]>(draft?.provider ?? profile?.provider ?? "codex");
   const [sequence, setSequence] = useState(() => Math.max(255, ...(draft?.rows.map(({ id }) => id) ?? [])) + 1);
-  const [rows, setRows] = useState<Variable[]>(
-    () =>
-      draft?.rows ?? [
-        ...(profile?.ordinary ?? []).map((item, id) => ({ ...item, id, protected: false, clear: false, reconfigure: false })),
-        ...(profile?.protectedNames ?? []).map((name, id) => ({ id: id + 128, name, value: "", protected: true, clear: false, reconfigure: false })),
-      ],
-  );
+  const [rows, setRows] = useState<Variable[]>(() => draft?.rows ?? (profile?.ordinary ?? []).map((item, id) => ({ ...item, id })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const edit = (id: number, changes: Partial<Variable>) => setRows((previous) => previous.map((row) => (row.id === id ? { ...row, ...changes } : row)));
   const dismiss = () => {
     if (busy) return;
-    close(profile ? undefined : { name, provider, rows: rows.map((row) => (row.protected ? { ...row, value: "", clear: false, reconfigure: false } : row)) });
+    close(profile ? undefined : { name, provider, rows });
   };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const protectedRows = rows.filter((row) => row.protected);
-    const ordinary = rows.filter((row) => !row.protected).map(({ name, value }) => ({ name, value }));
-    const protectedNames = protectedRows.map(({ name }) => name);
-    const changes = [
-      ...(profile?.protectedNames ?? []).filter((key) => !protectedNames.includes(key)).map((name) => ({ name, action: "clear" })),
-      ...protectedRows.flatMap((row) => (row.clear ? [{ name: row.name, action: "clear" }] : row.value ? [{ name: row.name, action: "replace", value: row.value, ...(row.reconfigure && { reconfigure: true }) }] : [])),
-    ];
+    const ordinary = rows.map(({ name, value }) => ({ name, value }));
     setBusy(true);
     setError(null);
     try {
@@ -188,8 +155,6 @@ function EnvironmentForm({ profile, draft, close, saved }: { profile: Profile | 
           name: name.trim(),
           provider,
           ordinary,
-          protectedNames,
-          changes,
         },
         { write: true },
       );
@@ -241,29 +206,15 @@ function EnvironmentForm({ profile, draft, close, saved }: { profile: Profile | 
           const value = `${form}-value-${row.id}`;
           return (
             <fieldset key={row.id} disabled={busy}>
-              <legend>
-                {row.protected ? "保护变量" : "普通变量"} {index + 1}
-              </legend>
+              <legend>普通变量 {index + 1}</legend>
               <label className="hu-field" htmlFor={name}>
                 <span>变量名</span>
                 <input id={name} required pattern="[A-Za-z_][A-Za-z0-9_]*" maxLength={128} value={row.name} onChange={(event) => edit(row.id, { name: event.target.value })} />
               </label>
               <label className="hu-field" htmlFor={value}>
-                <span>{row.protected ? "替换保护值" : "变量值"}</span>
-                <input id={value} type={row.protected ? "password" : "text"} maxLength={16384} disabled={row.clear} value={row.value} onChange={(event) => edit(row.id, { value: event.target.value })} />
+                <span>变量值</span>
+                <input id={value} maxLength={16384} value={row.value} onChange={(event) => edit(row.id, { value: event.target.value })} />
               </label>
-              {row.protected ? (
-                <div className="row">
-                  <label>
-                    <input type="checkbox" checked={row.clear} onChange={(event) => edit(row.id, { clear: event.target.checked, value: "" })} /> 清除本机值
-                  </label>
-                  {row.value && profile?.states[row.name] === "needs-reconfiguration" ? (
-                    <label>
-                      <input type="checkbox" checked={row.reconfigure} onChange={(event) => edit(row.id, { reconfigure: event.target.checked })} /> 重新配置本机值
-                    </label>
-                  ) : null}
-                </div>
-              ) : null}
               <Button variant="ghost" onClick={() => setRows((previous) => previous.filter(({ id }) => id !== row.id))}>
                 移除变量
               </Button>
@@ -271,19 +222,16 @@ function EnvironmentForm({ profile, draft, close, saved }: { profile: Profile | 
           );
         })}
         <div className="row">
-          {[false, true].map((protectedValue) => (
-            <Button
-              key={String(protectedValue)}
-              icon={Plus}
-              disabled={busy || rows.filter((row) => row.protected === protectedValue).length >= 64}
-              onClick={() => {
-                setSequence(sequence + 1);
-                setRows((previous) => [...previous, { id: sequence, name: "", value: "", protected: protectedValue, clear: false, reconfigure: false }]);
-              }}
-            >
-              {protectedValue ? "添加保护变量" : "添加普通变量"}
-            </Button>
-          ))}
+          <Button
+            icon={Plus}
+            disabled={busy || rows.length >= 64}
+            onClick={() => {
+              setSequence(sequence + 1);
+              setRows((previous) => [...previous, { id: sequence, name: "", value: "" }]);
+            }}
+          >
+            添加普通变量
+          </Button>
         </div>
       </form>
     </Dialog>

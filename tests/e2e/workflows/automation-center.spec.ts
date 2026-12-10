@@ -28,7 +28,8 @@ import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { observeTaskQuit } from "../helpers/perf-diagnostics.js";
-import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
+import { disposeCandidate } from "../helpers/candidate-package.js";
+import { openCandidateDesktop, withFixtureCleanup } from "../helpers/candidate-desktop.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { exerciseTaskReminderLifecycle } from "../helpers/task-reminder-lifecycle.js";
 import { withTaskCodex } from "../helpers/task-codex.js";
@@ -320,9 +321,13 @@ async function draftDialog(page: Page, actionId: string) {
   return dialog;
 }
 
+test.afterAll(disposeCandidate);
+
 test("固定终端计划在桌面批准后只启动一次，撤销后保留原回执", async () => {
   test.skip(process.platform !== "linux", "此用例使用本机 sh 和官方 HC");
-  const { page, close } = await openApp({}, withPluginChoices({ homecli: true, automations: true }));
+  const choices = withPluginChoices({ homecli: true, automations: true });
+  const packaged = process.env["HUHU_ACCEPTANCE_MODE"] === "rule";
+  const { page, close } = packaged ? await openCandidateDesktop({ prepareVault: choices, identityAttachment: "fixed-terminal-plan-candidate" }) : await openApp({}, choices);
   try {
     await engineReady(page);
     const [space] = await call<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list", {});

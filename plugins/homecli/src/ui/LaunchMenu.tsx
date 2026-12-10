@@ -5,7 +5,6 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { AGENT_CATALOG, AGY_EFFORTS, isEnabled, type AgentCatalogEntry, type AgentSettingsFile } from "../shared/index.js";
 import { LaunchArgumentsSchema, LaunchDisplayNameSchema, type SplitDirection, type WorkspaceTarget } from "../shared/workspace-layout.js";
 import type { Worktree } from "../engine/project-worktrees.js";
-import type { AgentEnvironmentApproval } from "../engine/interactive-environment.js";
 import type { AgentEnvironmentProfile, AgentEnvironmentSelection } from "../engine/launch-environment.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { worktreeLabel } from "./WorkspaceWorktrees.js";
@@ -18,7 +17,7 @@ export interface LaunchOptions {
   args?: string[];
   name?: string;
   template?: string;
-  environment?: AgentEnvironmentSelection | AgentEnvironmentApproval;
+  environment?: AgentEnvironmentSelection;
 }
 export interface Detected {
   id: string;
@@ -51,7 +50,6 @@ export function LaunchMenu({
   settings,
   onLaunch,
   onOpenSettings,
-  onOpenProtectedEnvironment,
   templates,
   templateError,
   preferredTemplate,
@@ -69,7 +67,6 @@ export function LaunchMenu({
   settings: AgentSettingsFile;
   onLaunch(selection: LaunchFormSelection): void;
   onOpenSettings(): void;
-  onOpenProtectedEnvironment?: ((selection: LaunchFormSelection) => void) | undefined;
   onClose(): void;
   templates?: { name: string; description: string; error?: string }[] | undefined;
   templateError?: string | undefined;
@@ -98,10 +95,9 @@ export function LaunchMenu({
   const provider = chosenProvider ?? (recommended && installed.has(recommended) && isEnabled(settings, recommended) ? recommended : "shell");
   const orderedAgents = recommended ? [...launchAgents.filter(({ id }) => id === recommended), ...launchAgents.filter(({ id }) => id !== recommended)] : launchAgents;
   const canChooseEnvironment = Boolean(host()) && !remoteScope && provider !== "template";
-  const environmentQuery = useCapability<{ profiles: Pick<AgentEnvironmentProfile, "id" | "revision" | "name" | "provider" | "protectedNames">[] }>("homecli.sessions.environments.list", {}, { enabled: canChooseEnvironment });
+  const environmentQuery = useCapability<{ profiles: Pick<AgentEnvironmentProfile, "id" | "revision" | "name" | "provider">[] }>("homecli.sessions.environments.list", {}, { enabled: canChooseEnvironment });
   const profiles = canChooseEnvironment ? (environmentQuery.data?.profiles ?? []) : [];
-  const ordinaryProfiles = profiles.filter((profile) => profile.provider === provider && profile.protectedNames.length === 0);
-  const hasProtectedProfiles = profiles.some((profile) => profile.protectedNames.length > 0 && (provider === "shell" || profile.provider === provider));
+  const ordinaryProfiles = profiles.filter((profile) => profile.provider === provider);
   const entry = AGENT_CATALOG.find(({ id }) => id === provider);
   const unavailable = checkout?.availability === "missing" ? "所选工作树目录不可用" : remoteScope && targetCli.isError ? targetCli.error.message : undefined;
   const templateName = template || templates?.find((item) => !item.error)?.name || "";
@@ -305,19 +301,6 @@ export function LaunchMenu({
               </p>
             )}
             <div className="homecli-launch-tools">
-              {onOpenProtectedEnvironment && hasProtectedProfiles && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={!selected || !available || !!unavailable}
-                  onClick={({ currentTarget }) => {
-                    const launch = currentTarget.form && readSelection(currentTarget.form);
-                    if (launch) onOpenProtectedEnvironment(launch);
-                  }}
-                >
-                  使用启动环境…
-                </Button>
-              )}
               <Button type="button" variant="ghost" data-testid="launch-open-settings" onClick={onOpenSettings}>
                 智能体设置…
               </Button>

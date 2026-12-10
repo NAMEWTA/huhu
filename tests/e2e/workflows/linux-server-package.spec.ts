@@ -87,7 +87,8 @@ test("干净服务包首登与重启", async () => {
     expect(spawnSync("tar", ["-xzf", archive, "-C", scratch]).status).toBe(0);
     expect(cli("--version").stdout.trim()).toBe(version);
     expect(cli("--skill").status).toBe(0);
-    for (const file of ["bin/node", "lib/huhu-agent-pty", "knowledge-vector/linux-x64/vec0.so"]) {
+    for (const file of ["lib/huhu-agent-pty", "lib/protected-launch-helper.cjs", "licenses/agent-pty"]) expect(existsSync(path.join(prefix, file))).toBe(false);
+    for (const file of ["bin/node", "knowledge-vector/linux-x64/vec0.so"]) {
       const elf = readFileSync(path.join(prefix, file));
       expect(elf.subarray(1, 4).toString()).toBe("ELF");
       expect(elf.readUInt16LE(18)).toBe(62);
@@ -137,7 +138,7 @@ test("干净服务包首登与重启", async () => {
     const localBase = "http://127.0.0.1:" + local.status.port;
     const owner = { authorization: "Bearer " + local.rendererToken };
     const changes = [{ capability: "vault.info", exposed: true }];
-    const preview = await call(localBase, owner, "gateway.policy.preview", { changes }) as { revision: number; catalogRevision: string };
+    const preview = (await call(localBase, owner, "gateway.policy.preview", { changes })) as { revision: number; catalogRevision: string };
     await call(localBase, owner, "gateway.policy.update", { changes, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
     const mcp = base + "/mcp";
     const handle = await openMcpSession(mcp, tool.token);
