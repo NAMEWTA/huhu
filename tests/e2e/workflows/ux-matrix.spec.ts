@@ -306,12 +306,14 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   await noNativeDates(dialog);
   await save("F1-D2-D3-S1-task-dialog", dialog, hour);
   await page.keyboard.press("Escape");
-  await expect(dialog.getByRole("alert")).toHaveText("放弃未保存的修改？");
-  const discard = dialog.getByRole("button", { name: "放弃修改", exact: true });
-  await reachWithTab(page, discard);
-  await discard.press("Enter");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await expect(type).toHaveValue("agent");
+  await expect(name).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(list.getByTestId("task-row")).toHaveCount(2);
 }
 
 async function ledger({ page }: Desktop, save: Checkpoint) {
