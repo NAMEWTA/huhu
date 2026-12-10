@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { FileIcon } from "@huhu/ui";
 import type { VaultListEntry, VaultListOutput } from "@huhu/contracts";
 import { useEngine } from "@huhu/workbench";
@@ -139,9 +140,8 @@ export function ImageCatalog({
             const skipped = index >= THUMBNAIL_COUNT || entry.size > THUMBNAIL_LIMIT || entry.size > IMAGE_LIMIT;
             return (
               <li key={entry.path}>
-                <button
-                  type="button"
-                  className="notes-image-tile"
+                <ContentButton
+                  variant="card"
                   data-image-tile=""
                   data-image-path={entry.path}
                   aria-current={entry.path === currentPath ? "true" : undefined}
@@ -163,7 +163,7 @@ export function ImageCatalog({
                     <span>{entry.name}</span>
                     <small>{humanSize(entry.size)}</small>
                   </span>
-                </button>
+                </ContentButton>
               </li>
             );
           })}

@@ -1,3 +1,4 @@
+import { Button } from "@huhu/ui/controls";
 import { formatCounts, summarizeCounts, useEngine, useEngineEvents, useCapability } from "@huhu/workbench";
 import { EyeOff, Eye } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -125,13 +126,13 @@ export function ResourceTree(p: ResourceTreeProps) {
         </span>
         <span className="notes-resource-actions">
           {hidden.length > 0 ? (
-            <button type="button" data-testid="notes-hidden-manage" aria-expanded={managing} onClick={() => setManaging((v) => !v)}>
+            <Button variant="ghost" controlSize="micro" data-testid="notes-hidden-manage" aria-expanded={managing} onClick={() => setManaging((v) => !v)}>
               {r.manageHidden(hidden.length)}
-            </button>
+            </Button>
           ) : null}
-          <button type="button" data-testid="notes-hidden-toggle" aria-pressed={showHidden} title={showHidden ? r.hideAgain : r.showHidden} onClick={() => setShowHidden((v) => !v)}>
+          <Button variant="ghost" controlSize="micro" data-testid="notes-hidden-toggle" aria-pressed={showHidden} title={showHidden ? r.hideAgain : r.showHidden} onClick={() => setShowHidden((v) => !v)}>
             {showHidden ? <Eye size={13} aria-hidden /> : <EyeOff size={13} aria-hidden />}
-          </button>
+          </Button>
         </span>
       </div>
       {managing && hidden.length > 0 ? (
@@ -139,8 +140,9 @@ export function ResourceTree(p: ResourceTreeProps) {
           {hidden.map((rule) => (
             <li key={rule}>
               <span title={rule}>{rule}</span>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                controlSize="compact"
                 data-testid="notes-hidden-restore"
                 onClick={() => {
                   const next = removeHiddenRule(hidden, rule);
@@ -148,7 +150,7 @@ export function ResourceTree(p: ResourceTreeProps) {
                 }}
               >
                 {r.restore}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

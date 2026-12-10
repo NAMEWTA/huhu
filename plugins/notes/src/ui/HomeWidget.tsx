@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import type { Settings } from "@huhu/contracts";
 import { EmptyState } from "@huhu/ui";
 import { requestOpenPath, useCapability, useEngine, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
@@ -49,16 +50,15 @@ export function RecentNotesHomeWidget({ onNavigate }: ComponentProps<HomeWidgetC
           <p role="alert" className="hu-field-error">
             {error}
           </p>
-          <button
-            type="button"
-            className="hu-card-footer-link"
+          <ContentButton
+            variant="footer"
             onClick={() => {
               setError(null);
               void recent.refetch();
             }}
           >
             刷新最近笔记
-          </button>
+          </ContentButton>
         </div>
       ) : null}
       {recent.isError || !recent.data ? (
@@ -69,9 +69,9 @@ export function RecentNotesHomeWidget({ onNavigate }: ComponentProps<HomeWidgetC
         <div className="notes-home-widget-list">
           {recent.data.map((note) => (
             <article className="notes-home-widget-note" key={note.path}>
-              <button type="button" className="shell-link-button" disabled={pending} onClick={() => void open(note)}>
+              <ContentButton variant="link" disabled={pending} onClick={() => void open(note)}>
                 <FileText size={16} aria-hidden /> {note.title}
-              </button>
+              </ContentButton>
               <p>{note.snippet}</p>
               <div className="row">
                 <span>{note.folder}</span>
@@ -81,9 +81,9 @@ export function RecentNotesHomeWidget({ onNavigate }: ComponentProps<HomeWidgetC
           ))}
         </div>
       )}
-      <button type="button" className="hu-card-footer-link" onClick={() => onNavigate("notes")}>
+      <ContentButton variant="footer" onClick={() => onNavigate("notes")}>
         全部笔记 <ArrowRight size={14} aria-hidden />
-      </button>
+      </ContentButton>
     </div>
   );
 }

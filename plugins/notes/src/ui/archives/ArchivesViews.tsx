@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { SystemDeleteDialog } from "@huhu/workbench";
 import { replaceBody, splitDocument } from "@huhu/vault/markdown";
 import type { RichEditorPort } from "@huhu/editor/rich";
@@ -79,12 +80,14 @@ export function ArchivesHome({ onOpenType }: { onOpenType(path: string): void })
           {list.map((t) => {
             const Icon = archiveIcon(t.icon);
             return (
-              <button key={t.path} type="button" className="notes-archive-card" data-testid="archive-category-card" onClick={() => onOpenType(t.path)}>
-                <Icon size={22} aria-hidden />
-                <strong>{t.name}</strong>
-                <small>{a.archiveCount(t.count)}</small>
-                {t.encodingIssue ? <small>{t.encodingIssue.message}</small> : null}
-              </button>
+              <ContentButton key={t.path} variant="card" data-testid="archive-category-card" onClick={() => onOpenType(t.path)}>
+                <span className="notes-archive-card">
+                  <Icon size={22} aria-hidden />
+                  <strong>{t.name}</strong>
+                  <small>{a.archiveCount(t.count)}</small>
+                  {t.encodingIssue ? <small>{t.encodingIssue.message}</small> : null}
+                </span>
+              </ContentButton>
             );
           })}
         </div>
@@ -251,20 +254,22 @@ export function ArchiveTypeView({
               if (r.deletionRevision) setDeleting({ row: r, index, input: { path: r.path, expectedVersion: r.deletionRevision } });
             }}
           >
-            <button type="button" className="notes-archive-row" data-testid="archive-row" aria-current={r.path === activePath ? "true" : undefined} onClick={() => onOpenArchive(r.path)}>
-              <span className="notes-archive-row-name">
-                <strong>{r.name}</strong>
-                {r.encodingIssue ? <small className="hu-field-error"> {r.encodingIssue.message}</small> : null}
+            <ContentButton variant="row" data-testid="archive-row" aria-current={r.path === activePath ? "true" : undefined} onClick={() => onOpenArchive(r.path)}>
+              <span className="notes-archive-row">
+                <span className="notes-archive-row-name">
+                  <strong>{r.name}</strong>
+                  {r.encodingIssue ? <small className="hu-field-error"> {r.encodingIssue.message}</small> : null}
+                </span>
+                <span className="notes-archive-row-fields">
+                  {defs.map((f) => (
+                    <FieldCell key={f.name} row={r} field={f} />
+                  ))}
+                </span>
+                <time className="muted" dateTime={r.updatedAt}>
+                  {r.updatedAt.replace("T", " ").replace("Z", "")}
+                </time>
               </span>
-              <span className="notes-archive-row-fields">
-                {defs.map((f) => (
-                  <FieldCell key={f.name} row={r} field={f} />
-                ))}
-              </span>
-              <time className="muted" dateTime={r.updatedAt}>
-                {r.updatedAt.replace("T", " ").replace("Z", "")}
-              </time>
-            </button>
+            </ContentButton>
           </SwipeActionRow>
         ))}
         {visible.length === 0 && !rows.isLoading ? <EmptyState icon={Folder} title={a.noArchives} /> : null}
@@ -442,9 +447,9 @@ export function ArchiveView({
   if (d.encodingIssue)
     return (
       <section className="notes-document-area notes-archive-view" data-testid="archive-view" tabIndex={-1} data-detail-focus>
-        <button type="button" className="notes-archive-crumb" onClick={() => onOpenType(d.type)}>
+        <ContentButton variant="link" onClick={() => onOpenType(d.type)}>
           {folderName(d.type)}
-        </button>
+        </ContentButton>
         <h2>{d.name}</h2>
         <p>{d.encodingIssue.path}</p>
         <EncodingConversion
@@ -494,9 +499,9 @@ export function ArchiveView({
     <section className="notes-document-area notes-archive-view" data-testid="archive-view" tabIndex={-1} data-detail-focus>
       <header className="notes-archive-head">
         <div>
-          <button type="button" className="notes-archive-crumb" onClick={() => onOpenType(d.type)} data-testid="archive-category-link">
+          <ContentButton variant="link" onClick={() => onOpenType(d.type)} data-testid="archive-category-link">
             {folderName(d.type)}
-          </button>
+          </ContentButton>
           <h2>{d.name}</h2>
         </div>
         <IconButton ref={setMenuAnchor} icon={MoreHorizontal} label={a.more} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} />
@@ -635,30 +640,36 @@ export function ArchiveView({
       {d.files.length === 0 ? <p className="small muted">{a.noFiles}</p> : null}
       <div className="archive-files" data-testid="archive-files">
         {d.files.map((f) => (
-          <button key={f.path} type="button" className="notes-link-row" data-testid="archive-file" onClick={() => (f.kind === "folder" ? onOpenFolder(f.path) : onOpenFile(f.path))}>
-            {f.kind === "folder" ? <Folder size={15} aria-hidden /> : <FileText size={15} aria-hidden />}
-            <span>{f.name}</span>
-            <Badge>{f.kind === "note" ? "笔记" : f.kind === "folder" ? "文件夹" : "附件"}</Badge>
-          </button>
+          <ContentButton key={f.path} variant="row" data-testid="archive-file" onClick={() => (f.kind === "folder" ? onOpenFolder(f.path) : onOpenFile(f.path))}>
+            <span className="notes-link-row">
+              {f.kind === "folder" ? <Folder size={15} aria-hidden /> : <FileText size={15} aria-hidden />}
+              <span>{f.name}</span>
+              <Badge>{f.kind === "note" ? "笔记" : f.kind === "folder" ? "文件夹" : "附件"}</Badge>
+            </span>
+          </ContentButton>
         ))}
       </div>
       <h3>{a.outgoing}</h3>
       {d.outgoing.length === 0 ? <p className="small muted">{a.noOutgoing}</p> : null}
       {d.outgoing.map((l, i) => (
-        <button key={`${l.target}:${i}`} type="button" className="notes-link-row" data-testid="archive-outgoing" disabled={!l.exists} onClick={() => onOpenFile(l.target)}>
-          <ArrowUpRight size={15} aria-hidden />
-          <span>{l.target}</span>
-          {l.exists ? null : <Badge tone="warning">不存在</Badge>}
-        </button>
+        <ContentButton key={`${l.target}:${i}`} variant="row" data-testid="archive-outgoing" disabled={!l.exists} onClick={() => onOpenFile(l.target)}>
+          <span className="notes-link-row">
+            <ArrowUpRight size={15} aria-hidden />
+            <span>{l.target}</span>
+            {l.exists ? null : <Badge tone="warning">不存在</Badge>}
+          </span>
+        </ContentButton>
       ))}
       <h3>{a.backlinks}</h3>
       {d.backlinks.length === 0 ? <p className="small muted">{a.noBacklinks}</p> : null}
       {d.backlinks.map((b) => (
-        <button key={b.path} type="button" className="notes-link-row" data-testid="archive-backlink" onClick={() => onOpenFile(b.path)}>
-          <FileText size={15} aria-hidden />
-          <span>{b.title}</span>
-          <small className="muted">{b.path}</small>
-        </button>
+        <ContentButton key={b.path} variant="row" data-testid="archive-backlink" onClick={() => onOpenFile(b.path)}>
+          <span className="notes-link-row">
+            <FileText size={15} aria-hidden />
+            <span>{b.title}</span>
+            <small className="muted">{b.path}</small>
+          </span>
+        </ContentButton>
       ))}
 
       {shownDialog === "rename" ? (

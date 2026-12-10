@@ -40,7 +40,7 @@ export function KnowledgeReference({ reference, close, choose, open }: { referen
   const result = useCapability<Read>("knowledge.read", { ref: reference, freshness: "allow_stale", budget: { maxBytes: 12000 } });
   const item = result.error ? undefined : result.data;
   return (
-    <Dialog className="notes-kn-dialog" open wide title={item?.title ?? "准确版本"} ariaLabel="准确版本" onClose={close} actions={<Button onClick={close}>关闭</Button>}>
+    <Dialog compact open wide title={item?.title ?? "准确版本"} ariaLabel="准确版本" onClose={close} actions={<Button onClick={close}>关闭</Button>}>
       <div className="notes-kn-stack">
         {result.error && <Banner tone="danger">{result.error.message}</Banner>}
         {result.isLoading && <p role="status">正在读取准确版本…</p>}

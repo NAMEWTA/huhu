@@ -170,18 +170,16 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
                         cell: (row: SessionSource) => {
                           const checked = purpose === "retain" ? row.retain : row.permissions[purpose] === true;
                           return (
-                            <span onClick={(event) => event.stopPropagation()}>
-                              <ChoiceSwitch
-                                checked={checked}
-                                label={row.locator.session.sessionId + " " + label}
-                                disabled={!canWrite || (purpose === "model" && !checked && !model.data?.configured)}
-                                onChange={(next) => {
-                                  selectSource(row);
-                                  setSessionChange({ purpose, checked: next });
-                                  edit(true);
-                                }}
-                              />
-                            </span>
+                            <ChoiceSwitch
+                              checked={checked}
+                              label={row.locator.session.sessionId + " " + label}
+                              disabled={!canWrite || (purpose === "model" && !checked && !model.data?.configured)}
+                              onChange={(next) => {
+                                selectSource(row);
+                                setSessionChange({ purpose, checked: next });
+                                edit(true);
+                              }}
+                            />
                           );
                         },
                       };

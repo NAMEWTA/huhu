@@ -154,24 +154,18 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
           const count = resolvedCount(f);
           const total = f.kind === "blocks" ? f.blocks : 1;
           return (
-            <ContentButton
-              key={f.path}
-              variant="navigation"
-              aria-label={f.path}
-              aria-describedby={`${fileProgressId}-${index}`}
-              aria-current={f.path === current?.path ? "page" : undefined}
-              data-testid="conflict-file"
-              onClick={() => setSel(f.path)}
-            >
-              <span className="version-conflict-file">
-                <span>{f.path}</span>
-                <Badge tone={count === total ? "success" : "neutral"}>
-                  <span id={`${fileProgressId}-${index}`}>
-                    {count}/{total}
-                  </span>
-                </Badge>
-              </span>
-            </ContentButton>
+            <div key={f.path} className="version-conflict-option" data-current={f.path === current?.path || undefined}>
+              <ContentButton variant="navigation" aria-label={f.path} aria-describedby={`${fileProgressId}-${index}`} aria-current={f.path === current?.path} data-testid="conflict-file" onClick={() => setSel(f.path)}>
+                <span className="version-conflict-file">
+                  <span>{f.path}</span>
+                  <Badge tone={count === total ? "success" : "neutral"}>
+                    <span id={`${fileProgressId}-${index}`}>
+                      {count}/{total}
+                    </span>
+                  </Badge>
+                </span>
+              </ContentButton>
+            </div>
           );
         })}
       </div>

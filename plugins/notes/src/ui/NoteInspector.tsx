@@ -1,5 +1,6 @@
 import type { OutlineHeading } from "@huhu/editor/rich";
-import { Button, ChoiceSegmented, CrossfadeSwitch, EmptyState, FileIcon, IconButton } from "@huhu/ui";
+import { Button, ChoiceSegmented, controlMotion, CrossfadeSwitch, EmptyState, FileIcon, IconButton } from "@huhu/ui";
+import { ContentButton } from "@huhu/ui/controls";
 import { requestOpenTask, useCapability } from "@huhu/workbench";
 import { ArrowUpRight, FileText, ListChecks, X } from "lucide-react";
 import { CommentsHost } from "./comments/CommentsHost.js";
@@ -54,23 +55,27 @@ export function NoteInspector({
         headings.length ? (
           <div className="notes-outline">
             {headings.map((h) => (
-              <button key={`${h.line}-${h.title}`} type="button" style={{ paddingLeft: 8 + (h.level - 1) * 12 }} onClick={() => onJump(h.line)}>
-                {h.title}
-              </button>
+              <div key={`${h.line}-${h.title}`} className="notes-outline-entry" style={{ paddingInlineStart: 8 + (h.level - 1) * 12 }}>
+                <ContentButton variant="row" onClick={() => onJump(h.line)}>
+                  {h.title}
+                </ContentButton>
+              </div>
             ))}
           </div>
         ) : (
           <EmptyState icon={FileText} title={n.outlineEmpty} hint={n.outlineEmptyHint} />
         )
       ) : tab === "links" ? (
-        <section className="hu-knowledge-detail-section">
+        <section className="notes-inspector-detail">
           <h4>{n.backlinksN((backlinks.data ?? []).length)}</h4>
           {(backlinks.data ?? []).map((b) => (
-            <button key={b.path} type="button" className="notes-link-row" onClick={() => onOpen(b.path)}>
-              <FileIcon name={b.path} size={15} />
-              <span>{b.title}</span>
-              <ArrowUpRight size={13} aria-hidden />
-            </button>
+            <ContentButton key={b.path} variant="row" onClick={() => onOpen(b.path)}>
+              <span className="notes-link-row">
+                <FileIcon name={b.path} size={15} />
+                <span>{b.title}</span>
+                <ArrowUpRight size={13} aria-hidden />
+              </span>
+            </ContentButton>
           ))}
           {(backlinks.data ?? []).length === 0 ? <p className="small muted">{n.noBacklinks}</p> : null}
           <RelatedSections path={path} onNavigate={onNavigate} />
@@ -85,11 +90,12 @@ export function NoteInspector({
   return (
     <aside
       id={id}
-      className="notes-inspector"
+      className={`notes-inspector ${controlMotion.fadeIn}`}
       aria-label={title}
       aria-hidden={!open || undefined}
       inert={!open}
       data-open={open}
+      hidden={!open}
       data-region="detail"
       data-testid="note-inspector"
       onKeyDown={(event) => {
@@ -108,7 +114,7 @@ export function NoteInspector({
         )}
         <IconButton icon={X} label="关闭文档详情" data-testid="note-inspector-close" onClick={onClose} />
       </header>
-      <div className="hu-knowledge-inspector-nav">
+      <div className="notes-inspector-nav">
         <ChoiceSegmented label="详情分区" value={tab} onChange={(id) => setTab(id as InspectorTab)} items={(Object.keys(labels) as InspectorTab[]).map((id) => ({ id, label: labels[id] }))} />
       </div>
       <CrossfadeSwitch className="notes-inspector-switch" paneClassName="notes-inspector-pane" activeKey={tab} panes={[{ key: tab, node: panel }]} />

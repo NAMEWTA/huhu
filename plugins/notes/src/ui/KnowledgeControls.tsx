@@ -41,7 +41,6 @@ export function KnowledgeTabs<T extends string>({
   return (
     <div className="notes-kn-tabs-scroll">
       <ChoiceSegmented
-        className="notes-kn-tabs"
         label={label}
         value={value}
         onChange={(id) => onChange(id as T)}
@@ -87,21 +86,19 @@ export function KnowledgeFilter<T extends object>({
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button
+      <Button
         ref={trigger}
-        type="button"
-        className="hu-btn notes-kn-filter"
+        icon={Icon}
         aria-haspopup="dialog"
-        data-active={active || undefined}
+        aria-pressed={active || undefined}
         onClick={() => {
           setDraft(value);
           setOpen(true);
         }}
       >
-        <Icon size={14} aria-hidden />
         {label}
         <ChevronDown size={12} aria-hidden />
-      </button>
+      </Button>
       {/* Portalled so the dialog's own form is never nested in the search form it was opened from. */}
       {createPortal(
         <FormDialog

@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { Button, FileIcon } from "@huhu/ui";
 import { host } from "@huhu/workbench";
 import { ExternalLink, FolderSearch } from "lucide-react";
@@ -8,7 +9,7 @@ import { v } from "./strings.js";
 export function FileToolbar({ path, children }: { path: string; children?: ReactNode }) {
   const name = path.split("/").at(-1) ?? path;
   return (
-    <div className="hu-knowledge-document-toolbar">
+    <div className="notes-document-toolbar">
       <div className="row hu-flex-fill">
         <span className="notes-breadcrumb">{path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : v.rootDir}</span>
         <FileIcon name={name} />
@@ -45,8 +46,8 @@ export function FileOpenExternal({ path }: { path: string }) {
 export function FileRevealVault() {
   if (!host()?.revealVault) return null;
   return (
-    <button type="button" className="shell-link-button" onClick={() => void host()?.revealVault()}>
+    <ContentButton variant="link" onClick={() => void host()?.revealVault()}>
       <FolderSearch size={12} aria-hidden /> {v.showVault}
-    </button>
+    </ContentButton>
   );
 }

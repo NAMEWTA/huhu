@@ -1,5 +1,5 @@
 import type { EventPayload, KnowledgeCapabilityOutput } from "@huhu/contracts";
-import { Button, Dialog, Field, Popover } from "@huhu/ui";
+import { AnchoredPopover, Button, Dialog, Field } from "@huhu/ui";
 import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
 import { ArrowUpRight, History, RefreshCw, Settings2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -54,6 +54,8 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
     if (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "periodic-occurrence") void refresh();
   });
   const [edit, setEdit] = useState(false);
+  const [historyAnchor, setHistoryAnchor] = useState<HTMLButtonElement | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const pending = useRef<string | null>(null);
@@ -107,30 +109,26 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
         </>
       )}
       {(status || latest || active?.availability.detail || extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET") && (
-        <Popover.Root>
-          <Popover.Trigger asChild>
-            <Button className="notes-kn-plan" icon={History}>
-              整理记录
-            </Button>
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Content className="notes-kn-filter-content" align="end" sideOffset={4} collisionPadding={12} aria-label="整理记录">
-              {active?.availability.detail && <p>{active.availability.detail}</p>}
-              {latest && <p>{jobStates[latest.state]}</p>}
-              {usage && (
-                <details>
-                  <summary>技术详情</summary>
-                  <p>
-                    本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens
-                  </p>
-                </details>
-              )}
-              {reason && <p>{jobReasons[reason] ?? reason}</p>}
-              {extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET" && <p>提取受阻。来源超出本次材料预算，可缩短原文或提高材料预算后重试。</p>}
-              {noteworthy && <p>{jobReasons[noteworthy.reason]}</p>}
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root>
+        <>
+          <Button ref={setHistoryAnchor} icon={History} aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)}>
+            整理记录
+          </Button>
+          <AnchoredPopover anchor={historyAnchor} open={historyOpen} onOpenChange={setHistoryOpen} returnFocus={historyAnchor} className="notes-kn-filter-content" align="end" role="dialog" aria-label="整理记录">
+            {active?.availability.detail && <p>{active.availability.detail}</p>}
+            {latest && <p>{jobStates[latest.state]}</p>}
+            {usage && (
+              <details>
+                <summary>技术详情</summary>
+                <p>
+                  本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens
+                </p>
+              </details>
+            )}
+            {reason && <p>{jobReasons[reason] ?? reason}</p>}
+            {extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET" && <p>提取受阻。来源超出本次材料预算，可缩短原文或提高材料预算后重试。</p>}
+            {noteworthy && <p>{jobReasons[noteworthy.reason]}</p>}
+          </AnchoredPopover>
+        </>
       )}
       {status && (
         <span role="status" className="notes-kn-visually-hidden">
@@ -147,7 +145,7 @@ export function ModelSettings({ close }: { close(): void }) {
   return info.data ? (
     <ModelForm key={info.data.revision} model={info.data} close={close} />
   ) : (
-    <Dialog className="notes-kn-dialog" open title="知识模型设置" onClose={close} error={info.error?.message}>
+    <Dialog compact open title="知识模型设置" onClose={close} error={info.error?.message}>
       <p role="status">读取配置…</p>
     </Dialog>
   );
@@ -200,7 +198,7 @@ function ModelForm({ model, close }: { model: Model; close(): void }) {
 
   return (
     <Dialog
-      className="notes-kn-dialog"
+      compact
       open
       title="知识模型设置"
       error={error}
