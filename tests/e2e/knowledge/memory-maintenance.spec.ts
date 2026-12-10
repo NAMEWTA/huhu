@@ -62,9 +62,15 @@ test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项"
     const historyTrigger = notes.getByRole("button", { name: "整理记录", exact: true });
     await expect(historyTrigger).toBeVisible();
     await historyTrigger.click();
-    const history = page.getByLabel("整理记录", { exact: true });
+    const history = page.getByRole("dialog", { name: "整理记录", exact: true });
     await expect(history.getByText("整理完成，记忆无需改动", { exact: true })).toBeVisible();
-    await expect(history.getByText("本次 40 / 4000 tokens · 1 次调用 · 今日 40 / 4000 tokens")).toBeVisible();
+    const usage = history.getByText("本次 40 / 4000 tokens · 1 次调用 · 今日 40 / 4000 tokens");
+    await expect(usage).toBeHidden();
+    await history
+      .locator("summary")
+      .filter({ hasText: /^技术详情$/ })
+      .click();
+    await expect(usage).toBeVisible();
     await expect(history.getByText("人工锁定或编辑的记忆已保留")).toBeVisible();
     expect(await call(page, "knowledge.read", { ref: saved.ref })).toMatchObject({ content: statement, ref: saved.ref });
     expect(await call(page, "knowledge.context.get", {})).toMatchObject({ items: [{ ref: saved.ref }] });

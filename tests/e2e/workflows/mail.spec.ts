@@ -294,6 +294,7 @@ test("Web 邮件往来按接受者分组，逐地址显示结果并回到原投�
     await expect(results.getByRole("listitem")).toHaveText([`${to[0]} · 服务端已接受`, `${to[1]} · 明确未投递`, `${to[2]} · 待核实`]);
     await expect(results).not.toContainText(blind);
     await page.getByRole("button", { name: "在发件箱核对投递", exact: true }).click();
+    await page.getByText("技术详情", { exact: true }).click();
     await expect(page.getByText(messageId, { exact: true })).toBeVisible();
     await expect(page.getByText("待核实", { exact: true })).toBeVisible();
   } finally {
@@ -431,6 +432,11 @@ test("Graph 发件箱在只接收期间停用重试，恢复发信后可重试�
     ]);
     expect(await sourceDraft.json()).toMatchObject({ ok: true, data: { draft: { draftId, accountId } } });
     const detail = page.getByRole("article").filter({ has: page.getByRole("heading", { name: subject, exact: true }) });
+    const showDetails = async () => {
+      const technical = detail.locator("details").filter({ has: page.locator("summary", { hasText: "技术详情" }) });
+      if ((await technical.getAttribute("open")) === null) await technical.locator("summary").click();
+    };
+    await showDetails();
     const hint = detail.getByText(permissionHistory, { exact: true });
     const recipients = detail.getByRole("list", { name: "收件人投递结果" }).getByRole("listitem");
     const choice = detail.getByRole("checkbox", { name: recipient, exact: true });
@@ -446,14 +452,16 @@ test("Graph 发件箱在只接收期间停用重试，恢复发信后可重试�
     await expect(hint).toBeVisible();
     await choice.check();
     await retry.click();
-    await expect(detail.getByText(`重试自 ${messageId}`, { exact: true })).toBeVisible();
     await expect(recipients).toHaveText([`${recipient} · 服务端已接受`]);
+    await showDetails();
+    await expect(detail.getByText(`重试自 ${messageId}`, { exact: true })).toBeVisible();
     expect(workbench.sentMail).toHaveLength(1);
     const destination = workbench.sentMail[0]?.match(/^To: (.+)$/m)?.[1]?.trim();
     expect(destination).toBe(recipient);
 
     await original.click();
     await expect(detail.getByRole("checkbox", { name: otherRecipient, exact: true })).toBeEnabled();
+    await showDetails();
     await call("mail.drafts.discard", { draftId, expectedRevision: revision });
     await detail.getByRole("button", { name: "刷新投递状态", exact: true }).click();
     await expect(detail.getByText("源草稿已丢弃，无法从这条记录创建重试。", { exact: true })).toBeVisible();
@@ -847,7 +855,9 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
       await expect(sidebar.getByRole("button", { name: "已改名的邮箱", exact: true })).toBeVisible();
       await expect(firstButton).toHaveAttribute("aria-pressed", "true");
 
+      await expect(rename).toBeHidden();
       await sidebar.getByRole("button", { name: "已改名的邮箱的操作" }).press("ArrowDown");
+      await expect(page.getByRole("menuitem", { name: "删除邮箱" })).toBeVisible();
       await page.keyboard.press("End");
       await expect(page.getByRole("menuitem", { name: "删除邮箱" })).toBeFocused();
       await page.keyboard.press("Enter");

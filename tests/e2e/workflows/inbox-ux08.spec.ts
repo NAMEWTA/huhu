@@ -55,14 +55,15 @@ test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达
     const source = "来自终端的收集";
     await call(page, "inbox.capture", { title: source, body: "真实 Agent 终端来源", source: "homecli" });
     await enterMotionModule(page, "收件箱");
+    const search = inbox(page).getByRole("textbox", { name: "搜索收集内容…" });
+    await search.fill("需要归档");
     await row(page, "需要归档").click();
     await expect(inbox(page).getByRole("button", { name: "转为档案", exact: true })).toBeDisabled();
     await inbox(page).getByRole("button", { name: "打开档案类型", exact: true }).click();
     await expect(page.getByTestId("archives-home")).toBeVisible();
     const types = await call<{ path: string }>(page, "archives.types.save", { name: "整理资料", fields: [] });
     await enterMotionModule(page, "收件箱");
-    const search = inbox(page).getByRole("textbox", { name: "搜索收集内容…" });
-    const tail = await captureByTitle(page, "UX12 收件 999");
+    const tail = await captureByTitle(page, "UX12 收件 0");
     await search.fill(tail.title);
     await expect(row(page, tail.title)).toBeInViewport();
     await row(page, tail.title).click();
@@ -99,6 +100,7 @@ test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达
     await expect(search).toBeFocused();
 
     for (const { label, kind, record, title } of destinations) {
+      await search.fill(record);
       const original = await captureByTitle(page, record);
       expect(original).toMatchObject({ status: "pending", result: null, body: "转换前原始正文" });
       const trigger = row(page, record).and(page.locator(`[data-record-id="${original.id}"] > [data-testid="capture-item"]`));
@@ -177,6 +179,7 @@ test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达
       await enterMotionModule(page, "收件箱");
     }
     await inbox(page).getByRole("tab", { name: "已整理", exact: true }).click();
+    await search.fill("需要跟进");
     await row(page, "需要跟进").click();
     await inbox(page).getByRole("button", { name: "撤销处理", exact: true }).click();
     await expect(page.getByText("已撤销处理，原内容仍保留", { exact: true })).toBeVisible();

@@ -139,8 +139,9 @@ test("U07 收件箱整理提醒和任务一次性提醒共用表单，保存实�
     const task = await call<{ id: string }>(page, "tasks.create", { title: "一次性提醒关联任务" });
 
     await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
-    const invoker = page.getByRole("button", { name: "安排整理提醒" });
+    const invoker = page.getByTestId("inbox-module").getByRole("button", { name: "收件箱更多操作", exact: true });
     await invoker.click();
+    await page.getByRole("menu", { name: "收件箱更多操作" }).getByRole("menuitem", { name: "安排整理提醒" }).click();
     const editor = page.getByRole("dialog", { name: "新建计划" });
     await expect(editor.getByLabel("提醒文本")).toHaveValue("整理收件箱里的待处理记录。");
     await expect(editor.getByLabel("Cron 表达式")).toHaveValue("0 9 * * *");

@@ -25,7 +25,7 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
     await expect(sidebar.getByRole("button", { name: "端口转发", exact: true })).toHaveCount(0);
     await expect(module.getByRole("tab")).toHaveCount(0);
     await expect(module.getByRole("heading", { name: "连接信息", exact: true })).toBeVisible();
-    await expect(module.getByTestId("ssh-route").getByRole("listitem").locator("strong")).toHaveText(["Engine", "保真验收"]);
+    await expect(module.getByTestId("ssh-route").getByRole("listitem").locator("strong")).toHaveText(["服务端", "保真验收"]);
 
     await module.getByRole("button", { name: "连接", exact: true }).click();
     await expect(module.getByTestId("ssh-session-tab")).toHaveCount(1);

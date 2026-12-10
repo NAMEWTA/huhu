@@ -41,7 +41,7 @@ test("M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔�
         ref: item.ref,
         expectedRevision: item.revision,
       });
-      expect(forgotten.mode).toBe("apply");
+      expect(forgotten).toMatchObject({ mode: "apply", deletionEpoch: 1 });
       await call(page, "notes.delete", { path: original });
       expect(existsSync(path.join(vault, original))).toBe(false);
       renameSync(originalManaged, path.join(vault, item.path!));
@@ -54,7 +54,9 @@ test("M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔�
       await expect(call(page, "notes.read", { path: item.path })).rejects.toThrow("NOT_FOUND");
       await page.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: "记忆", exact: true }).click();
       await page.getByRole("switch", { name: "显示已遗忘" }).click();
-      await expect(page.getByText("已阻断读取 · 删除代次 1")).toBeVisible();
+      const record = page.getByRole("region", { name: "遗忘记录" });
+      await expect(record.getByRole("status").filter({ hasText: "已阻止继续读取" })).toBeVisible();
+      await expect(record).not.toContainText("删除代次");
       await expect(page.getByText(/外部备份、已发送内容与第三方日志/)).toBeVisible();
     } finally {
       await close();

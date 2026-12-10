@@ -876,8 +876,11 @@ test("hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都�
     await expect(navigationToggle).toBeFocused();
     await module.locator(".homecli-space-heading").getByRole("button", { name: "同名 的 Space 操作" }).click();
     await menu.getByRole("menuitem", { name: "删除 Space 配置…" }).click();
-    await expect(page.getByTestId("space-delete-dialog")).toContainText("本机");
-    await expect(page.getByTestId("space-delete-confirm")).toBeDisabled();
+    const deletion = page.getByTestId("space-delete-dialog");
+    await expect(deletion).toContainText("本机");
+    await expect(deletion.getByRole("listitem")).toContainText("终端");
+    await expect(deletion.getByRole("button", { name: "查看停止范围" })).toBeVisible();
+    await expect(deletion.getByTestId("space-delete-confirm")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(module.locator(".homecli-space-heading").getByRole("button", { name: "同名 的 Space 操作" })).toBeFocused();
   } finally {

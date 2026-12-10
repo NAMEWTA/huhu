@@ -74,9 +74,14 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
     await expect(rule.getByRole("combobox", { name: "出口中继", exact: true })).toHaveValue("ssh");
     await rule.getByLabel("自动分配监听端口").check();
     await rule.getByRole("button", { name: "保存规则" }).click();
+    await expect(rule).toBeHidden();
     const row = web.getByTestId("ssh-forward-rule").filter({ hasText: "获邀 Web 监听" });
     const toggle = row.getByRole("switch", { name: "获邀 Web 监听 启用转发", exact: true });
-    await toggle.click();
+    const [started] = await Promise.all([
+      web.waitForResponse((response) => response.url().endsWith("/api/v1/call") && response.request().method() === "POST" && response.request().postDataJSON()?.capability === "ssh.forwarding.runs.start"),
+      toggle.click(),
+    ]);
+    expect(await started.json()).toMatchObject({ ok: true });
     await expect(row).toContainText(/服务端实际监听 127\.0\.0\.1:[1-9]/);
     await toggle.click();
     await expect(row.getByRole("status")).toHaveText("已停止");

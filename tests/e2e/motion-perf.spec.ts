@@ -42,7 +42,7 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
   const tabs = page.getByTestId("workbench-tabs");
   const tab = (name: string) => tabs.getByRole("tab", { name, exact: true });
   const inbox = page.getByTestId("inbox-pane");
-  const inboxBody = ".inbox-knowledge-inbox-detail-title";
+  const inboxBody = '[data-layer="active"] > article[data-detail-capture-id] .inbox-knowledge-inbox-detail-title';
   const inboxAnimations = '[data-testid="inbox-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail)';
   const catalogTile = page.locator(`[data-image-tile][data-image-path="${motionImage}"]`);
   const image = page.getByTestId("file-image");

@@ -144,7 +144,10 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByTestId("command-palette");
     await palette.getByRole("combobox").fill("铜湾");
-    await palette.getByRole("option", { name: /在知识库检索/ }).click();
+    await page
+      .getByRole("listbox", { name: "搜索结果" })
+      .getByRole("option", { name: /在知识库检索/ })
+      .click();
     const memory = page.getByTestId("knowledge-memory");
     await expect(memory.getByLabel("知识查询")).toHaveValue("铜湾");
     await expect(memory.getByRole("status").filter({ hasText: "使用现行 Wiki" })).toBeVisible();

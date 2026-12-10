@@ -11,7 +11,7 @@ import type { TransferBatch, TransferBatchRequest, TransferJob, TransferQueue } 
 import type { ArchiveResult, ArchiveSupport } from "../../../plugins/ssh/src/shared/archives.js";
 import { openApp, root, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { shellDirectoryProbe } from "../../../plugins/ssh/src/engine/shell-directory.js";
-import { fileMore, fileRowAction, sshTool, transferAction } from "../ssh/workbench.js";
+import { controlledMenu, fileMore, fileRowAction, sshTool, transferAction } from "../ssh/workbench.js";
 
 /** 目录跟随的两个方向各有独立设备偏好；更多菜单里的「终端与目录跟随」只开一个方向时显示混合态，点击后同时切换两者。 */
 async function setFollow(page: Page, follow: { followShellDirectory: boolean; followFileDirectory: boolean }) {
@@ -195,8 +195,9 @@ test("A05 adding a split opens only the new host and keeps the original pane ses
     await original.getByRole("button", { name: "信任并连接" }).click();
     await expect(original).toHaveAttribute("data-phase", "ready");
     const shell = await original.getAttribute("data-session-id");
-    await run.getByRole("button", { name: "分栏操作", exact: true }).click();
-    await run.getByRole("menuitem", { name: "分割活动分栏…", exact: true }).click();
+    const paneActions = run.getByRole("button", { name: "分栏操作", exact: true });
+    await paneActions.click();
+    await (await controlledMenu(paneActions)).getByRole("menuitem", { name: "分割活动分栏…", exact: true }).click();
     const splitDialog = page.getByRole("dialog", { name: "分割活动分栏" });
     await splitDialog.getByLabel("新分栏主机").selectOption(b.hostId);
     await splitDialog.getByRole("button", { name: "上下分割活动分栏" }).click();
@@ -362,7 +363,7 @@ async function verifyDirectoryFollow(kind: "bash" | "zsh") {
   const windows = process.platform === "win32";
   const shell = kind === "bash" ? (process.env.HUHU_TEST_BASH ?? (process.platform === "linux" ? "/bin/bash" : undefined)) : process.platform === "linux" ? (process.env.HUHU_TEST_ZSH ?? "/usr/bin/zsh") : undefined;
   test.skip(!shell || !path.isAbsolute(shell) || !existsSync(shell), kind === "bash" ? "需要 Linux Bash 或配置的 Git Bash 绝对路径" : "需要 Linux Zsh，可通过 HUHU_TEST_ZSH 指定绝对路径");
-  const fixture = await openApp();
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const { page, vault } = fixture;
   const password = randomUUID();
   const home = path.join(vault, "isolated-shell");
@@ -932,8 +933,9 @@ test("H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独
     await expect(local.getByText("local-marker.txt", { exact: true })).toBeVisible();
     await pinned.getByTestId("files-open").filter({ hasText: "subdir-a" }).click();
     await expect(pinned.getByTestId("files-path")).toHaveText("/home/test/subdir-a");
-    await pinned.getByRole("button", { name: "书签", exact: true }).click();
-    await pinned.getByRole("menuitem", { name: "添加当前目录书签", exact: true }).click();
+    const bookmarksButton = pinned.getByRole("button", { name: "书签", exact: true });
+    await bookmarksButton.click();
+    await (await controlledMenu(bookmarksButton)).getByRole("menuitem", { name: "添加当前目录书签", exact: true }).click();
     await local.getByRole("button", { name: /local-child/ }).click();
     await expect(local.locator("code").first()).toContainText("local-child");
     await local.getByRole("button", { name: "后退本机目录", exact: true }).click();

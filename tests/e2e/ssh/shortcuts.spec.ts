@@ -185,7 +185,7 @@ for (const entry of ["桌面", "独立 Web"] as const) {
         }),
       ),
     );
-    const fixture = await openApp();
+    const fixture = await openApp({}, withPluginChoices({ ssh: true }));
     let browser: Browser | undefined;
     try {
       const { page } = fixture;

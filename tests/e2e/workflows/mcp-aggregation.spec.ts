@@ -29,7 +29,9 @@ async function gateway(page: Page) {
 }
 
 async function fromWorkbench<T>(page: Page, name: string, input: object): Promise<T> {
-  await page.getByRole("textbox", { name: "测试台", exact: true }).fill(name);
+  const bench = page.locator("details#capability-tester:visible");
+  if (!(await bench.evaluate((node: HTMLDetailsElement) => node.open))) await bench.locator("summary").click();
+  await bench.getByRole("textbox", { name: "测试台", exact: true }).fill(name);
   await page.getByRole("textbox", { name: "调用参数 JSON" }).fill(JSON.stringify(input));
   await page.getByTestId("bench-invoke").click();
   const result = page.getByTestId("bench-result");
@@ -141,7 +143,7 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     expect(await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault)).toMatchObject({ ok: true });
     await page.reload();
     await gateway(page);
-    await expect(policy.getByText(/Vault 以只读方式打开/)).toBeVisible();
+    await expect(policy.getByRole("status").filter({ hasText: "资料库以只读方式打开，可以查看已有授权。" })).toBeVisible();
     await filter.fill("notes.list");
     await expect(policy.getByRole("switch", { name: "暴露 notes.list" })).toBeDisabled();
   } finally {
@@ -703,7 +705,7 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
 });
 
 test("P7 来源详情显示上游所需的未支持客户端能力", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ mcp: true }));
   let upstream: Awaited<ReturnType<typeof localUpstream>> | undefined;
   try {
     upstream = await localUpstream("streamable-http", { requires: "sampling" });
@@ -924,6 +926,7 @@ test("P4 桌面来源页面完成回环 OAuth 登录并注销", async () => {
   try {
     mkdirSync(vault);
     issuer = await loopbackOAuth();
+    seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     const page = await app.firstWindow();
     await gateway(page);

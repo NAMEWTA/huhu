@@ -224,7 +224,7 @@ test("任务列表 1,000 行滚动：没有超过 50 ms 的长任务", async () 
     }
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
-    await expect(page.getByTestId("task-row")).toHaveCount(1001, { timeout: 30_000 });
+    await expect.poll(async () => (await engineCall<unknown[]>(page, "tasks.list", { status: ["open"] })).length, { timeout: 30_000 }).toBe(1001);
     await expect(page.getByTestId("task-row").first()).toBeVisible({ timeout: 30_000 });
     diagnostics?.mark("first-row-visible");
     // 用相邻 rAF 回调的间隔衡量卡顿（本环境不上报 longtask 条目）；正向对照：人为阻塞 120 ms，必须被看到
@@ -283,15 +283,18 @@ test("任务列表 1,000 行滚动：没有超过 50 ms 的长任务", async () 
     expect(result.total).toBeGreaterThan(0);
     // 目标：没有 >50 ms 的卡顿；帧间隔量化为 16.7 ms，>50 ms 即至少 4 帧（>66 ms）才会被算作一次卡顿
     if (STRICT) expect(result.longs).toEqual([]);
-    const pendingRows = page.getByTestId("task-list").locator(".tasks-row-wrap");
-    const row = pendingRows.nth(39);
+    const list = page.getByTestId("task-list");
+    await list.evaluate((element) => {
+      element.scrollTop = (element.scrollHeight * 39) / 1001;
+    });
+    const row = list.locator('[role="listitem"][aria-posinset="40"][aria-setsize="1001"]');
     const taskPath = row.getByTestId("task-path");
     await taskPath.focus();
     await expect(taskPath).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(row.getByRole("button", { name: /的操作$/ })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(pendingRows.nth(40).getByTestId("task-status")).toBeFocused();
+    await expect(list.locator('[role="listitem"][aria-posinset="41"]').getByTestId("task-status")).toBeFocused();
   } finally {
     try {
       await diagnostics?.finishProfile();
@@ -552,7 +555,8 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   terminalPerf.coreStarted = true;
   signal.throwIfAborted();
   await expectHomecliCoreConnected(page);
-  const sessionId = diagnostics ? await terminal.evaluate((view) => view.closest("[data-session-id]")?.getAttribute("data-session-id") ?? null).catch(() => null) : null;
+  const sessionId = await terminal.evaluate((view) => view.closest("[data-session-id]")?.getAttribute("data-session-id") ?? null);
+  expect(sessionId).toBeTruthy();
   terminalPerf.bridge?.select(sessionId);
   signal.throwIfAborted();
   await openAgentHistory(page);
@@ -583,7 +587,7 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   // 等待只发生在生产者启动前。放行后仍使用原来的满速 10 MiB 管道。
   signal.throwIfAborted();
   await page.keyboard.type(
-    `for r in 1 2 3 4; do while [ ! -f ${quotedGate}.$r ]; do [ ! -f ${quotedGate}.stop ] || break 2; sleep 0.01; done; count=$(yes R\${r}23456789abcdef | head -c 10485760 | tee /dev/tty | wc -c); echo FLOOD-DONE-$((6*7))-$count-R$r; done`,
+    `for r in 1 2 3 4; do while [ ! -f ${quotedGate}.$r ]; do [ ! -f ${quotedGate}.stop ] || break 2; sleep 0.01; done; count=$(yes R\${r}23456789abcdef | head -c 10485760 | tee /dev/tty | wc -c); echo FLOOD-DONE-$((6*7))-$count-R$r; done; while [ ! -f ${quotedGate}.stop ]; do sleep 0.01; done; exit 0`,
   );
   signal.throwIfAborted();
   await page.keyboard.press("Enter");
@@ -773,6 +777,9 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   const v = p95(lat);
   note("终端 10 MiB 输出期间输入响应", `p95 ${v.toFixed(1)} ms，最大 ${Math.max(...lat).toFixed(1)} ms，样本 ${lat.length}（目标 ≤ 100）`);
   atMost(v, 100);
+  await expect
+    .poll(async () => (await engineCall<{ id: string; state: string; exitCode: number | null }[]>(page, "homecli.sessions.list", {})).find((session) => session.id === sessionId), { timeout: 15_000 })
+    .toMatchObject({ state: "exited", exitCode: 0 });
 });
 
 test("scale-vault（10,000 篇笔记 / 1,000 任务 / 1,000 档案）：打开到文件树可用 ≤ 6 s；索引在后台完成；Engine 内存 ≤ 600 MiB", async () => {

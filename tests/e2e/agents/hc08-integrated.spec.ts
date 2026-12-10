@@ -328,13 +328,16 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   await panes.getByTestId("workspace-split-right").click();
   await page.getByTestId("launch-shell").click();
   await expect(panes).toHaveCount(2);
+  await expect(page.getByRole("dialog", { name: "新建会话", exact: true })).toHaveCount(0);
 
   const drafts = ["hc08-left-draft", "hc08-right-draft"];
   const paneIds = await panes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-pane-id")));
   for (const [index, draft] of drafts.entries()) {
     const pane = panes.nth(index);
     await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
-    await pane.locator(".xterm-helper-textarea").focus();
+    const input = pane.locator(".xterm-helper-textarea");
+    await input.focus();
+    await expect(input).toBeFocused();
     const command = `printf '${draft}\\n'`;
     await page.keyboard.type(command);
     await expect(pane.locator(".xterm-rows")).toContainText(command);
@@ -372,7 +375,9 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   for (const [index, draft] of drafts.entries()) {
     const pane = panes.nth(index);
     await expect(pane.locator(".xterm-rows")).toContainText(draft);
-    await pane.locator(".xterm-helper-textarea").focus();
+    const input = pane.locator(".xterm-helper-textarea");
+    await input.focus();
+    await expect(input).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(pane.locator(".xterm-rows").getByText(draft, { exact: true })).toBeVisible();
   }

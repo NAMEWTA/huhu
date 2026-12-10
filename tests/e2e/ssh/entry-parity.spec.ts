@@ -8,7 +8,7 @@ import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/tes
 import type { PublicProbeStatus } from "../../../plugins/ssh/src/engine/public-probes.js";
 import type { ResourceHost } from "../../../plugins/ssh/src/engine/public-resources.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall } from "./workbench.js";
 
 type Probe = ReturnType<typeof PublicProbeStatus.parse>;
@@ -51,7 +51,7 @@ for (const entry of ["CLI", "HTTP MCP"]) {
       },
     });
     const jump = await startFakeSsh({ password });
-    const app = await openApp();
+    const app = await openApp({}, withPluginChoices({ ssh: true }));
     const { page, vault } = app;
     try {
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });

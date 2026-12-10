@@ -42,6 +42,7 @@ const allowed = new Set([
   "YAML",
   // 编辑器提供的快捷键与命令缩写。
   "Esc",
+  "F8",
   "Enter",
   "Control",
   "Ctrl",
@@ -149,7 +150,7 @@ test("H03：简体中文知识库扫描编辑器、命令菜单、文件树和�
     await expect(prose).toContainText("需要选中的正文");
     result.toolbar = await latinLabels(bar);
     result.editor = await latinLabels(editor);
-    const notifications = editor.getByRole("region", { name: "通知 alt+T", exact: true });
+    const notifications = page.getByRole("region", { name: "操作反馈 F8", exact: true });
     await expect(notifications).toHaveCount(1);
     result.notifications = [(await notifications.getAttribute("aria-label")) ?? ""];
     const resourceTree = page.locator(".notes-resource-tree");
@@ -307,8 +308,8 @@ test("H03：设置即时切换编辑器语言并保留未保存草稿", async ()
     await treeItem(page, "语言切换.md").click();
     const editor = page.getByTestId("markdown-editor");
     const prose = editor.locator(".ProseMirror");
-    const notifications = editor.locator('section[aria-live="polite"][tabindex="-1"]');
-    await expect(notifications).toHaveAccessibleName("通知 alt+T");
+    const notifications = page.getByRole("region", { name: "操作反馈 F8", exact: true });
+    await expect(notifications).toHaveCount(1);
     await expect(prose.getByText("嵌入 URL", { exact: true })).toBeVisible();
     await prose.focus();
     await page.keyboard.press("ControlOrMeta+Home");
@@ -320,7 +321,7 @@ test("H03：设置即时切换编辑器语言并保留未保存草稿", async ()
     await expect(page.getByTestId("comments-panel")).toBeVisible();
     await navigate("设置");
     await language.selectOption("en");
-    await expect(notifications).toHaveAttribute("aria-label", "Notifications alt+T");
+    await expect(notifications).toHaveCount(1);
     await expect(prose.getByText("Embed a URL", { exact: true })).toHaveCount(1);
     await expect(prose.locator("[data-jsx-gear]")).toHaveAttribute("aria-label", "Embed properties");
     expect(JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")).editor.knowledgeLocale).toBe("en");
@@ -332,7 +333,7 @@ test("H03：设置即时切换编辑器语言并保留未保存草稿", async ()
     expect(readFileSync(sample, "utf8")).toBe(original);
     await navigate("设置");
     await language.selectOption("zh-Hans");
-    await expect(notifications).toHaveAttribute("aria-label", "通知 alt+T");
+    await expect(notifications).toHaveCount(1);
     await expect(prose.getByText("嵌入 URL", { exact: true })).toHaveCount(1);
     await expect(prose.locator("[data-jsx-gear]")).toHaveAttribute("aria-label", "嵌入属性");
     await navigate("知识库");

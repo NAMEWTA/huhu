@@ -227,7 +227,7 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
       const source = page.getByTestId("ssh-workspace-run");
       // 「将工作区移至新窗口」在分栏操作菜单里：先打开菜单再点选；Esc 收起后焦点回到触发器，不占用终端输入。
       const paneMenu = source.getByRole("button", { name: "分栏操作", exact: true });
-      const move = source.getByRole("menuitem", { name: "将工作区移至新窗口" });
+      const move = page.getByRole("menu", { name: "分栏操作", exact: true }).getByRole("menuitem", { name: "将工作区移至新窗口" });
       const openMove = async () => {
         await paneMenu.click();
         await move.click();
@@ -339,7 +339,7 @@ test("交换、最大化和关闭 SSH 分栏时，其他分栏保留原会话", 
       await expect(leftTarget).toBeEnabled();
     });
     await run.getByRole("button", { name: "分栏操作", exact: true }).click();
-    await run.getByRole("menuitem", { name: "与后一分栏交换", exact: true }).click();
+    await page.getByRole("menu", { name: "分栏操作", exact: true }).getByRole("menuitem", { name: "与后一分栏交换", exact: true }).click();
     await expect(panes.first()).toHaveAttribute("data-session-id", original.panes[1]!.sessionId!);
     await expect(panes.last()).toHaveAttribute("data-session-id", original.panes[0]!.sessionId!);
     await run.getByRole("button", { name: "最大化活动分栏" }).click();
@@ -347,7 +347,7 @@ test("交换、最大化和关闭 SSH 分栏时，其他分栏保留原会话", 
     await expect(panes.last()).toBeVisible();
     await run.getByRole("button", { name: "还原分栏" }).click();
     await run.getByRole("button", { name: "分栏操作", exact: true }).click();
-    await run.getByRole("menuitem", { name: "关闭活动分栏", exact: true }).click();
+    await page.getByRole("menu", { name: "分栏操作", exact: true }).getByRole("menuitem", { name: "关闭活动分栏", exact: true }).click();
     await expect(run.getByTestId("ssh-workspace-run-pane")).toHaveCount(1);
     await expect(run.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-session-id", original.panes[1]!.sessionId!);
     expect([left.conns.length, right.conns.length]).toEqual([1, 1]);

@@ -104,6 +104,8 @@ export async function fileGoto(files: Locator, target: string) {
 
 /** 传输行末「操作 <文件名>」菜单。 */
 export async function transferAction(row: Locator, name: string) {
-  await row.getByRole("button", { name: /^操作 / }).click();
-  await row.getByRole("menuitem", { name, exact: true }).click();
+  const trigger = row.getByRole("button", { name: /^操作 / });
+  await trigger.click();
+  const menu = await controlledMenu(trigger);
+  await menu.getByRole("menuitem", { name, exact: true }).click();
 }

@@ -466,7 +466,7 @@ test("L5 同一业务午夜在日历和报表可下钻，离线节假日与卡�
 
 for (const host of ["桌面", "独立 Web"] as const) {
   test(`L5 ${host}图表随主题重绘，画布与键盘下钻得到同一组流水`, async () => {
-    const { app, page: desktop, close } = await openApp();
+    const { app, page: desktop, close } = await openApp({}, withPluginChoices({ ledger: true }));
     let browser: Browser | undefined;
     try {
       await engineReady(desktop);
@@ -625,6 +625,7 @@ test("L7 账本启用和中心暂停操作同一个固定收支计划，预览�
     const planDetail = page.getByTestId("rule-detail");
     await expect(planDetail).toContainText("工作室订阅");
     await planDetail.getByRole("button", { name: "暂停", exact: true }).click();
+    await page.getByRole("dialog", { name: "暂停", exact: true }).getByRole("button", { name: "确认暂停", exact: true }).click();
     await expect.poll(async () => (await read()).rows[0]?.plan).toMatchObject({ planId: paused.planId, intent: "paused", nextAt: null });
     expect(await call(page, "ledger.records.list", { bookId: activeBookId })).toMatchObject({ total: 0 });
   } finally {
@@ -760,7 +761,7 @@ test("L8 独立 Web 预览和确认所选贷款期次并打开原流水", async 
   }
 });
 
-test("AW4 AU16 账本与中心双向改期同一计划且删除后插件重开不复活", async ({ browserName: _browserName }) => {
+test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除后插件重开不复活", async ({ browserName: _browserName }) => {
   const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
     await engineReady(page);
@@ -779,9 +780,9 @@ test("AW4 AU16 账本与中心双向改期同一计划且删除后插件重开�
     await createBook(page, "另一个账本", "现金");
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     const center = page.getByTestId("plan-directory");
-    await center.getByTestId("rule-row").filter({ hasText: "原账本计划" }).click();
+    await center.locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row").click();
     const inspector = center.getByTestId("rule-detail");
-    await inspector.getByRole("button", { name: "打开账本" }).click();
+    await inspector.getByRole("button", { name: "打开来源账本" }).click();
     const row = ledger.getByTestId("ledger-recurring-row");
     await expect(row.getByRole("heading", { name: "原账本计划" })).toBeFocused();
     await expect(ledger.getByLabel("当前账本")).toHaveValue(bookId);
@@ -793,42 +794,51 @@ test("AW4 AU16 账本与中心双向改期同一计划且删除后插件重开�
     expect((await read()).revision).not.toBe(plan.revision);
     await row.hover();
     await row.getByRole("button", { name: "在自动化中心管理计划" }).click();
-    await expect(inspector.getByRole("heading", { name: "原账本计划" })).toBeFocused();
+    await expect(inspector.getByRole("heading", { name: "生成固定收支", exact: true })).toBeFocused();
+    await expect(inspector).toContainText("原账本计划");
     const changedStart = new Date(Date.parse(startOn) + 86_400_000).toISOString().slice(0, 10);
-    await inspector.getByRole("button", { name: "改期" }).click();
-    const calendar = page.getByRole("dialog", { name: "更改计划时间" });
-    await calendar.getByRole("combobox", { name: /^周期/ }).selectOption("weekly");
-    await fillDate(calendar.getByRole("group", { name: "起始日期", exact: true }), changedStart);
-    await calendar.getByRole("button", { name: "保存" }).click();
+    await expect(inspector.getByRole("button", { name: "改期" })).toHaveCount(0);
+    await inspector.getByRole("button", { name: "打开来源账本" }).click();
+    await row.hover();
+    await row.getByRole("button", { name: "修改日历" }).click();
+    const calendar = page.getByRole("dialog", { name: "修改固定收支日历" });
+    await calendar.getByRole("combobox", { name: "重复周期" }).selectOption("weekly");
+    await fillDate(calendar.getByRole("group", { name: "起始业务日", exact: true }), changedStart);
+    await calendar.getByRole("button", { name: "保存日历" }).click();
     await expect(calendar).toBeHidden();
     await expect.poll(read).toMatchObject({
       planId: plan.planId,
       trigger: { kind: "calendar", startOn: changedStart, frequency: "weekly" },
       nextAt: ledgerBusinessDayRange(changedStart, "Asia/Taipei").from,
     });
-    await inspector.getByRole("button", { name: "打开账本" }).click();
+    await row.hover();
+    await row.getByRole("button", { name: "在自动化中心管理计划" }).click();
+    await expect(inspector).toContainText(changedStart);
+    await inspector.getByRole("button", { name: "打开来源账本" }).click();
     await expect(row).toContainText(`每周 · ${changedStart} 起`);
     await row.hover();
-    await row.getByRole("button", { name: "改期" }).click();
-    await calendar.getByRole("combobox", { name: /^周期/ }).selectOption("daily");
+    await row.getByRole("button", { name: "修改日历" }).click();
+    await calendar.getByRole("combobox", { name: "重复周期" }).selectOption("daily");
     await page.mouse.move(0, 0);
-    await calendar.getByRole("button", { name: "保存" }).click();
+    await calendar.getByRole("button", { name: "保存日历" }).click();
     await expect(calendar).toBeHidden();
     await row.hover();
     await row.getByRole("button", { name: "在自动化中心管理计划" }).click();
-    await expect(inspector).toContainText(`每日 · ${changedStart} 起`);
+    await expect(inspector).toContainText(changedStart);
+    expect(await read()).toMatchObject({ planId: plan.planId, trigger: { kind: "calendar", frequency: "daily", startOn: changedStart } });
     await inspector.getByRole("button", { name: "暂停", exact: true }).click();
+    await page.getByRole("dialog", { name: "暂停", exact: true }).getByRole("button", { name: "确认暂停", exact: true }).click();
     await expect.poll(read).toMatchObject({ planId: plan.planId, intent: "paused", nextAt: null });
-    await inspector.getByRole("button", { name: "打开账本" }).click();
+    await inspector.getByRole("button", { name: "打开来源账本" }).click();
     await row.hover();
     await row.getByRole("button", { name: "删除计划" }).click();
     const remove = page.getByRole("dialog", { name: "删除固定收支计划" });
     await expect(remove.getByRole("button", { name: "取消" })).toBeFocused();
     await remove.getByRole("button", { name: "删除计划" }).click();
-    await expect.poll(read).toMatchObject({ planId: plan.planId, intent: "deleted" });
+    await expect.poll(read).toMatchObject({ planId: plan.planId, state: "retired" });
     await call(page, "plugins.setEnabled", { id: "ledger", enabled: false });
     await call(page, "plugins.setEnabled", { id: "ledger", enabled: true });
-    await expect.poll(read).toMatchObject({ planId: plan.planId, intent: "deleted", nextAt: null });
+    await expect.poll(read).toMatchObject({ planId: plan.planId, state: "retired", nextAt: null });
     expect(await call(page, "ledger.records.list", { bookId })).toMatchObject({ total: 0 });
   } finally {
     await close();
@@ -872,10 +882,17 @@ test("L9 独立 Web 导出账本包并预览恢复到新账本", async () => {
     await page.getByTestId("ledger-nav-backups").click();
     await ledger.getByRole("button", { name: "准备当前快照" }).click();
     const exporting = page.getByRole("dialog", { name: "导出账本包" });
-    await exporting.getByRole("checkbox", { name: "账户、期初余额与字典" }).uncheck();
+    const accountsModule = exporting.getByRole("checkbox", { name: "账户、期初余额与字典" });
+    await expect(accountsModule).toBeChecked();
+    await expect(accountsModule).toBeDisabled();
+    const dependents = ["流水凭证", "固定收支、贷款与期次", "预算", "导入映射", "流水及关系"];
+    for (const name of dependents) await exporting.getByRole("checkbox", { name, exact: true }).uncheck();
+    await accountsModule.uncheck();
     await expect(exporting.getByRole("button", { name: "下载账本包" })).toBeDisabled();
-    await expect(exporting.getByRole("status")).toContainText(/请补选\s*账户/);
-    await exporting.getByRole("checkbox", { name: "账户、期初余额与字典" }).check();
+    await exporting.getByRole("checkbox", { name: "流水及关系" }).check();
+    await expect(accountsModule).toBeChecked();
+    await expect(accountsModule).toBeDisabled();
+    for (const name of dependents.slice(0, -1)) await exporting.getByRole("checkbox", { name, exact: true }).check();
     const downloadPromise = page.waitForEvent("download");
     await exporting.getByRole("button", { name: "下载账本包" }).click();
     const archive = await downloadPromise;
@@ -1369,8 +1386,7 @@ test("L11 总览三张卡片定位本月预算、固定收支和贷款补记并�
     await expect(byCard("固定收支下一期").locator("time")).toHaveAttribute("datetime", ledgerBusinessDayRange(nextDay, "Asia/Taipei").from);
 
     const url = await inviteWorkbench(desktop);
-    await enterLedger(desktop);
-    await desktop.getByTestId("ledger-nav-overview").click();
+    await expect(desktop.getByTestId("ledger-nav-overview")).toHaveAttribute("aria-current", "page");
     await expect(byCard("贷款补记")).toContainText("已补记 0 / 2 期");
     browser = await chromium.launch();
     const page = await browser.newPage();
@@ -1784,6 +1800,8 @@ test("P02 两本账切区跨月与导入来源", async () => {
 
     await ledger.getByRole("button", { name: "导入账单", exact: true }).click();
     const wizard = page.getByRole("dialog", { name: "导入账单", exact: true });
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), wizard.getByRole("button", { name: "选择文件", exact: true }).click()]);
+    await chooser.setFiles(path.resolve(import.meta.dirname, "../../fixtures/ledger/generic.csv"));
     const sourceZone = wizard.getByLabel("导入数据来源时区");
     await expect(sourceZone).toHaveValue("Asia/Taipei");
     await sourceZone.selectOption("America/New_York");

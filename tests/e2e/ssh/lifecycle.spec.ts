@@ -248,7 +248,8 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
     });
     const challenge = await startFakeSsh({ keyboardResponse: "a discarded fixture answer" });
     const nextVault = await mkdtemp(path.join(tmpdir(), "huhu-ssh-next-vault-"));
-    const app = await openApp();
+    withPluginChoices({ ssh: true })(nextVault);
+    const app = await openApp({}, withPluginChoices({ ssh: true }));
     try {
       const { page, vault } = app;
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });

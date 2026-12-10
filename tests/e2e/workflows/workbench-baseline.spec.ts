@@ -7,7 +7,6 @@ import { release, tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { openApp, rmTree, root, withPluginChoices } from "../helpers/launch.js";
-import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { fragmentHerdrEvents } from "../helpers/herdr-fragment-proxy.js";
 import { DOMAIN_AUTOMATION_ACTIONS } from "../../../packages/contracts/src/index.js";
@@ -148,14 +147,17 @@ async function openSettingsPage(page: Page, section: string) {
   if (!(await current.isVisible())) await openWorkbenchModule(page, "设置");
   await expect(current).toBeVisible();
   const trigger = page.getByTestId("section-nav-button");
-  if ((await trigger.getAttribute("aria-haspopup")) === "dialog") {
+  const narrow = await page.evaluate(() => matchMedia("(width < 820px)").matches);
+  if (narrow) {
+    await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
     await trigger.click();
     const drawer = page.getByTestId("section-nav-drawer");
     await drawer.getByTestId(`settings-nav-${section}`).click();
     await expect(drawer).toHaveCount(0);
     return;
   }
-  const sidebar = page.locator('[data-region="sidebar"]');
+  await expect(trigger).not.toHaveAttribute("aria-haspopup", "dialog");
+  const sidebar = page.locator('[data-region="sidebar"]:not([inert])');
   if (!(await sidebar.isVisible())) await page.getByRole("button", { name: "展开导航", exact: true }).click();
   await sidebar.getByTestId(`settings-nav-${section}`).click();
 }
@@ -171,9 +173,14 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
       if (await autosave.isChecked()) await autosave.click();
       await openWorkbenchModule(page, "知识库");
       const browse = page.getByTestId("notes-module").getByRole("button", { name: "笔记列表", exact: true });
-      if (await browse.isVisible()) await browse.click();
-      await page.getByTestId("notes-section-all").click();
-      await treeItem(page, noteName).click();
+      if (await browse.isVisible()) {
+        await browse.click();
+        await expect(page.getByRole("dialog", { name: "笔记列表", exact: true })).toBeVisible();
+      }
+      const explorer = page.getByRole("complementary", { name: "知识库", exact: true });
+      const files = explorer.getByRole("tab", { name: "文件", exact: true });
+      if ((await files.getAttribute("aria-selected")) !== "true") await files.click();
+      await explorer.getByRole("treeitem", { name: noteName, exact: true }).click({ timeout: 10_000 });
       const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
       await expect(editor).toContainText("初始正文");
 
@@ -654,7 +661,7 @@ test("UX17 外观按工作区重排四套主题，窄窗切换并重开保留", 
     await font.press("End");
     await expect.poll(metrics).toMatchObject({ fontSize: "18px", columns: 1, pageFits: true });
     const narrow = await metrics();
-    expect(await call(page, "settings.get", {})).toMatchObject({ appearance: { theme, mode, fontSize: 18 } });
+    await expect.poll(() => call(page, "settings.get", {})).toMatchObject({ appearance: { theme, mode, fontSize: 18 } });
     await page.setViewportSize({ width: 1920, height: 940 });
     await page.reload();
     await openSettingsPage(page, "appearance");
@@ -846,7 +853,7 @@ test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢�
       await opener.click();
       await expect(search).toBeFocused();
       await expect(opener).toHaveAttribute("aria-expanded", "true");
-      await expect(palette.getByRole("listbox", { name: "搜索结果" })).toBeVisible();
+      await expect(page.getByRole("listbox", { name: "搜索结果", exact: true })).toBeVisible();
       await page.keyboard.press("Shift+Tab");
       await expect(opener).toBeFocused();
       await page.keyboard.press("Shift+Tab");
@@ -915,6 +922,7 @@ async function launchWorkspacePane(page: Page, launch: Locator) {
     ok: true,
     data: { sessionId: expect.any(String), placement: { leaf: expect.any(String) } },
   });
+  await expect(page.getByRole("dialog", { name: "新建会话", exact: true })).toBeHidden();
   const { sessionId, placement } = result.data!;
   const pane = page.getByTestId("workspace-pane").and(page.locator(`[data-pane-id="${placement.leaf}"][data-session-id="${sessionId}"]`));
   await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
@@ -1291,6 +1299,14 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
       const panes = page.getByTestId("workspace-pane");
       const top = page.getByTestId("homecli-workspace-tabstrip");
       const items = top.getByRole("tab");
+      const navigation = page.getByRole("button", { name: "会话导航", exact: true });
+      const drawer = page.getByTestId("homecli-sidebar-drawer");
+      const openTree = async () => {
+        if (await navigation.isVisible()) {
+          await navigation.click();
+          await expect(drawer).toBeVisible();
+        }
+      };
       const spaces = page.getByRole("region", { name: "机器与 Space", exact: true }).getByRole("region", { name: "本机", exact: true });
       if (name === "electron") {
         const start = async () => {
@@ -1332,23 +1348,35 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
       const bySession = (id: string) => page.locator(`[data-session-id="${id}"]`);
       const verify = async ({ spaceId, sessions, tab }: (typeof groups)[number]) => {
         const space = spaces.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`));
+        await openTree();
         await space.click();
+        await expect(drawer).toBeHidden();
+        await openTree();
         await expect(space).toHaveAttribute("aria-pressed", "true");
+        if (await drawer.isVisible()) await drawer.getByRole("button", { name: "关闭会话导航" }).click();
+        await expect(drawer).toBeHidden();
         await expect(items).toHaveCount(1);
         await expect(items).toHaveAttribute("data-strip-tab", tab);
         await expect(panes).toHaveCount(2);
         for (const { id } of sessions) {
           const treeItem = spaces.getByTestId("space-session").and(bySession(id));
           const pane = panes.and(bySession(id));
+          await openTree();
           await treeItem.click();
+          await expect(drawer).toBeHidden();
+          await openTree();
           await expect(treeItem).toHaveAttribute("aria-current", "true");
+          await expect(treeItem.locator('[data-provider-icon="shell"]')).toBeVisible();
+          if (await drawer.isVisible()) await drawer.getByRole("button", { name: "关闭会话导航" }).click();
+          await expect(drawer).toBeHidden();
           await expect(items).toHaveAttribute("aria-selected", "true");
-          await expect(items.locator("img")).toHaveAttribute("src", (await treeItem.locator("img").getAttribute("src"))!);
+          await expect(items.locator('[data-provider-icon="shell"]')).toBeVisible();
           await expect(pane).toHaveAttribute("data-active", "true");
           await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
         }
       };
       for (const group of [...groups, ...groups]) await verify(group);
+      await openTree();
       await spaces.getByRole("button", { name: "本机", exact: true }).click();
       await expect(spaces.getByRole("button", { name: "本机", exact: true })).toHaveAttribute("aria-expanded", "false");
       await expect(spaces.getByTestId("homecli-space-item")).toHaveCount(0);
@@ -1419,12 +1447,12 @@ while IFS= read -r line; do :; done
         await page.keyboard.press("Enter");
         await expect(menu.getByRole("radio", { name: "Opus", exact: true })).toBeChecked();
         await menu.getByLabel("推理档位").selectOption("high");
-        await expect(menu.getByRole("checkbox", { name: /Fast/u })).toBeVisible();
+        await expect(menu.getByRole("checkbox", { name: "快速模式", exact: true })).toBeVisible();
         await search.fill("haiku");
         await page.keyboard.press("Enter");
         await expect(menu.getByRole("radio", { name: "Haiku", exact: true })).toBeChecked();
         await expect(menu.getByLabel("推理档位")).toHaveCount(0);
-        await expect(menu.getByRole("checkbox", { name: /Fast/u })).toHaveCount(0);
+        await expect(menu.getByRole("checkbox", { name: "快速模式", exact: true })).toHaveCount(0);
         await advanced.focus();
         await page.keyboard.press("Enter");
         await expect(search).toBeHidden();

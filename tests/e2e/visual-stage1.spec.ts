@@ -7,7 +7,7 @@ import { startHcMachineCore } from "../../plugins/homecli/test/fixtures/hc-machi
 import { openImapFixture } from "../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../plugins/ssh/test/fake-server.js";
 import { dateSegment, fillDate } from "./helpers/date-fields.js";
-import { rmTree, root, stopVaultCore, testEnv } from "./helpers/launch.js";
+import { rmTree, root, stopVaultCore, testEnv, withPluginChoices } from "./helpers/launch.js";
 import { treeItem } from "./helpers/tree.js";
 import { call, engineReady } from "./knowledge/session-slow-bridge.js";
 import { sshSidebar } from "./ssh/workbench.js";
@@ -43,11 +43,11 @@ function capture(id: string, enter: (surface: Surface) => Promise<void>, setup: 
       cleanup.push(close);
     };
     const mode = id.endsWith("-dark") ? "dark" : "light";
-    const cleanupErrors: unknown[] = [];
+    const failures: unknown[] = [];
     let page: Page | undefined;
     try {
       mkdirSync(vault);
-      setup.seed?.(vault);
+      withPluginChoices({ inbox: true, ledger: true, mail: true, homecli: true, safe: true, ssh: true, versioning: true }, setup.seed)(vault);
       const fixtureEnv = await setup.env?.(defer);
       // A fresh Chromium profile also isolates saved zoom, module tabs and layout.
       const app = await electron.launch({
@@ -81,6 +81,7 @@ function capture(id: string, enter: (surface: Surface) => Promise<void>, setup: 
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await page.screenshot({ ...screenshot, path: target });
     } catch (cause) {
+      failures.push(cause);
       rmSync(target, { force: true });
       const reason = cause instanceof Error ? cause.message : String(cause);
       info.annotations.push({ type: "visual-stage1-failed", description: reason });
@@ -98,11 +99,11 @@ function capture(id: string, enter: (surface: Surface) => Promise<void>, setup: 
         try {
           await close();
         } catch (error) {
-          cleanupErrors.push(error);
+          failures.push(error);
         }
       }
     }
-    if (cleanupErrors.length) throw new AggregateError(cleanupErrors, `${id} 夹具清理失败`);
+    if (failures.length) throw new AggregateError(failures, `${id} 画面采集或清理失败`);
   });
 }
 
@@ -527,7 +528,7 @@ withInbox("motion-08-search", async (page) => {
   const palette = page.getByTestId("command-palette");
   const input = palette.getByRole("combobox", { name: "搜索模块、命令和内容" });
   await input.fill("海岸");
-  const first = palette.getByRole("option").first();
+  const first = page.getByRole("listbox", { name: "搜索结果" }).getByRole("option").first();
   await expect(first).toContainText("海岸");
   await expect(first).toHaveAttribute("aria-selected", "true");
   await expect(input).toHaveAttribute("aria-activedescendant", (await first.getAttribute("id"))!);
@@ -741,7 +742,7 @@ capture("motion-ledger-import", async ({ page }) => {
   await page.getByTestId("ledger-nav-backups").click();
   await button(page.getByTestId("ledger-module"), "打开导入向导").click();
   const importDialog = dialog(page, "导入账单");
-  await expect(importDialog.getByLabel("账单文件", { exact: true })).toBeVisible();
+  await expect(importDialog.locator('input[type="file"]')).toHaveCount(1);
   await expect(importDialog.getByText("选择文件", { exact: true })).toBeVisible();
 });
 capture("motion-safe-entry", async ({ page }) => {

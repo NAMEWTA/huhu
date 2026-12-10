@@ -1,7 +1,7 @@
 import { expect, test, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call } from "./session-slow-bridge.js";
 import { journeyMachine } from "../perf-note-journey.js";
 
@@ -51,7 +51,7 @@ test("S2c：任务评论 30 条的紧凑阅读实例成本", async () => {
   }
 });
 
-const editableScenarios: { name: string; navigate(page: Page): Promise<Locator>; editor: string }[] = [
+const editableScenarios: { name: string; plugins?: Record<string, boolean>; navigate(page: Page): Promise<Locator>; editor: string }[] = [
   {
     name: "任务描述",
     async navigate(page) {
@@ -62,6 +62,7 @@ const editableScenarios: { name: string; navigate(page: Page): Promise<Locator>;
   },
   {
     name: "收件箱想法",
+    plugins: { inbox: true },
     async navigate(page) {
       await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
       return page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true });
@@ -70,9 +71,9 @@ const editableScenarios: { name: string; navigate(page: Page): Promise<Locator>;
   },
 ];
 
-for (const { name, navigate, editor } of editableScenarios) {
+for (const { name, navigate, editor, plugins } of editableScenarios) {
   test(`H05：${name}的单个可编辑实例成本`, async () => {
-    const { app, page, close } = await openApp();
+    const { app, page, close } = await openApp({}, withPluginChoices(plugins ?? {}));
     try {
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
       const opener = await navigate(page);

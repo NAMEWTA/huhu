@@ -53,9 +53,11 @@ test("D02：两条边缘按钮定位对应正文，可鼠标和键盘打开，�
     await resize(1100);
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1100);
     for (const open of [true, false]) {
-      const isOpen = (await inspector.count()) > 0;
+      const isOpen = await inspector.isVisible();
       if (isOpen !== open) await toggle.click();
-      await expect(inspector).toHaveCount(open ? 1 : 0);
+      await expect(toggle).toHaveAttribute("aria-expanded", String(open));
+      if (open) await expect(inspector).toBeVisible();
+      else await expect(inspector).toBeHidden();
       for (const [marker, quote] of [
         [first, firstQuote],
         [second, secondQuote],

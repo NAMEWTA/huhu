@@ -14,7 +14,7 @@ import { shellDirectoryProbe } from "../../../plugins/ssh/src/engine/shell-direc
 import type { z } from "zod";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { ownedArchiveFixture } from "../../../plugins/ssh/test/owned-archive-fixture.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall, sshSidebar } from "./workbench.js";
 
 const run = promisify(execFile);
@@ -81,7 +81,7 @@ for (const entry of ["CLI", "HTTP MCP"]) {
     });
     server.fs.dirs.add("/home/test/selected");
     const target = await startFakeSsh({ password });
-    const app = await openApp();
+    const app = await openApp({}, withPluginChoices({ ssh: true }));
     const { page, vault } = app;
     try {
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });

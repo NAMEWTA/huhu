@@ -292,7 +292,8 @@ test("A02/A03/OP-D11：隐藏后原标签、双链和搜索仍可访问，重启
     await page.keyboard.press("ControlOrMeta+k");
     const search = page.getByTestId("command-palette");
     await search.getByRole("combobox").fill("隐蔽目标");
-    await search
+    await page
+      .getByRole("listbox", { name: "搜索结果" })
       .getByRole("option")
       .filter({ has: page.getByText(target, { exact: true }) })
       .click();

@@ -262,6 +262,12 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   await status.press("Space");
   await expect(status).toHaveAttribute("data-status", "open");
 
+  const stackBack = page.getByTestId("task-pane").and(page.locator('[data-layout="stack"]')).getByTestId("task-pane-back");
+  if (await stackBack.isVisible()) {
+    await reachWithTab(page, stackBack);
+    await stackBack.press("Enter");
+    await expect(stackBack).toBeHidden();
+  }
   const trigger = page.getByTestId("task-new");
   await reachWithTab(page, trigger);
   await trigger.press("Enter");
@@ -429,7 +435,7 @@ async function mail({ page }: Desktop, save: Checkpoint, cell: MatrixCell) {
   }
 }
 
-async function automation({ page }: Desktop, save: Checkpoint) {
+async function automation({ page, vault }: Desktop, save: Checkpoint) {
   const actionId = DOMAIN_AUTOMATION_ACTIONS.reminder;
   const text = "核对候选布局";
   const start = "2099-04-13";
@@ -499,7 +505,7 @@ async function automation({ page }: Desktop, save: Checkpoint) {
     await back.press("Enter");
   }
   const row = directory.locator(`[data-plan-id="${plan.planId}"]`);
-  await expect(row.getByRole("button", { name: "打开计划 通用提醒", exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name: `打开计划 通用提醒 · ${path.basename(vault)}`, exact: true })).toBeVisible();
   await expect(row.locator("time")).toHaveAttribute("datetime", next[0]!);
 }
 

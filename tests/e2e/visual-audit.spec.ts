@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,7 +17,7 @@ import { rmTree, root, stopVaultCore, testEnv, withPluginChoices } from "./helpe
 import { openNoteProperties, treeFolder, treeItem, treeMenu, treeSettled } from "./helpers/tree.js";
 import { engineReady } from "./knowledge/session-slow-bridge.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "./helpers/public-workbench.js";
-import { desktopCall as call, sshSessionPanel, sshSetting, sshSidebar } from "./ssh/workbench.js";
+import { desktopCall as call, sshSessionPanel, sshSetting, sshTool, sshSidebar, fileMore, fileRowAction } from "./ssh/workbench.js";
 
 /**
  * Linux actual-render captures for the five confirmed offline prototypes.
@@ -103,7 +103,7 @@ function capture(id: string, enter: Surface, setup: Setup = {}) {
     };
     let desktop: Desktop | undefined;
     let surface: Page | undefined;
-    const cleanupErrors: unknown[] = [];
+    const failures: unknown[] = [];
     const useSurface = async (page: Page) => {
       surface = page;
       page.setDefaultTimeout(4_000);
@@ -124,6 +124,7 @@ function capture(id: string, enter: Surface, setup: Setup = {}) {
       await enter({ ...desktop, temp, defer, useSurface });
       await (surface ?? page).screenshot({ path: target, animations: "disabled", scale: "css", timeout: 5_000 });
     } catch (cause) {
+      failures.push(cause);
       rmSync(target, { force: true });
       const reason = cause instanceof Error ? cause.message : String(cause);
       info.annotations.push({ type: "visual-audit-failed", description: reason });
@@ -142,22 +143,22 @@ function capture(id: string, enter: Surface, setup: Setup = {}) {
       try {
         if (surface && surface !== desktop?.page) await surface.close();
       } catch (error) {
-        cleanupErrors.push(error);
+        failures.push(error);
       }
       try {
         await desktop?.close();
       } catch (error) {
-        cleanupErrors.push(error);
+        failures.push(error);
       }
       for (const close of cleanup.reverse()) {
         try {
           await close();
         } catch (error) {
-          cleanupErrors.push(error);
+          failures.push(error);
         }
       }
     }
-    if (cleanupErrors.length) throw new AggregateError(cleanupErrors, `${id} 夹具清理失败`);
+    if (failures.length) throw new AggregateError(failures, `${id} 画面采集或清理失败`);
   });
 }
 
@@ -391,7 +392,7 @@ test.describe("已确认工作台修复", () => {
     async ({ page }) => {
       await openNotes(page);
       await openNote(page, noteTitle);
-      await button(page, /源码/).first().click();
+      await page.getByRole("tab", { name: "源码", exact: true }).click();
       await expect(page.getByTestId("markdown-editor")).toHaveAttribute("data-editor-mode", "source");
     },
     notesSeed,
@@ -402,7 +403,7 @@ test.describe("已确认工作台修复", () => {
       const item = await seedMemory(page);
       await openNotes(page);
       await openMemory(page);
-      await button(page.getByRole("complementary", { name: "记忆详情" }), /在编辑器中打开|打开笔记/).click();
+      await button(page.getByRole("region", { name: "记忆详情" }), /在编辑器中打开|打开笔记/).click();
       await confirm(await openNoteProperties(page));
       expect(item.path).toBeTruthy();
     },
@@ -416,7 +417,7 @@ test.describe("已确认工作台修复", () => {
         await page.getByTestId("notes-section-tags").click();
         const list = page.getByTestId("notes-explorer-tree");
         if (empty) await expect(list.getByTestId("note-item")).toHaveCount(0);
-        else await expect(list.getByTestId("note-item").filter({ hasText: "欢迎使用 HUHU" })).toContainText("入门");
+        else await expect(list.locator(".notes-search-tree-line").filter({ has: page.getByTestId("note-item").filter({ hasText: "欢迎使用 HUHU" }) })).toContainText("入门");
       },
       empty ? {} : notesSeed,
     );
@@ -424,7 +425,7 @@ test.describe("已确认工作台修复", () => {
   capture("ux-tasks-list", async ({ page }) => taskList(page));
   capture("ux-tasks-empty", async ({ page }) => {
     await enterModule(page, "任务");
-    await confirm(page.getByText(/还没有任务|没有任务/).first());
+    await confirm(page.getByText("现在没有可做的任务。", { exact: true }));
   });
   capture("ux-tasks-status", async ({ page }) => taskStatus(page, false));
   capture("ux-tasks-complete", async ({ page }) => {
@@ -482,8 +483,15 @@ test.describe("已确认工作台修复", () => {
     await confirm(dialog(page, "选择报表期间"));
   });
   capture("ux-ledger-report-empty", async ({ page }) => {
-    await ledgerPage(page, "reports", "报表");
-    await ledger(page).getByRole("combobox", { name: /币种/ }).selectOption("USD");
+    await ledgerPage(page, "accounts", "账户");
+    await button(ledger(page), "新增账户").click();
+    const account = dialog(page, "新增资金账户");
+    await account.getByLabel("账户名称").fill("美元备用金");
+    await account.getByLabel("账户币种").selectOption("USD");
+    await button(account, "保存账户").click();
+    await expect(account).toBeHidden();
+    await page.getByTestId("ledger-nav-reports").click();
+    await ledger(page).getByRole("combobox", { name: "报表币种", exact: true }).selectOption("USD");
     await confirm(
       ledger(page)
         .getByText(/所选期间没有流水/)
@@ -522,7 +530,7 @@ test.describe("已确认工作台修复", () => {
       const editor = page.getByRole("form", { name: /写邮件|写信/ });
       await confirm(editor);
       if (state === "discard") {
-        await editor.getByLabel(/正文/).fill("待确认草稿");
+        await editor.getByRole("textbox", { name: "正文", exact: true }).fill("待确认草稿");
         await button(editor, "关闭写信").click();
         await confirm(dialog(page, /丢弃草稿/));
       }
@@ -570,9 +578,9 @@ test.describe("已确认工作台修复", () => {
     await button(editor, "保存计划").click();
     await expect(editor).toBeHidden();
     const pane = planDirectory(page).getByTestId("plan-pane");
-    await expect(pane.getByRole("heading", { name: "通用提醒", exact: true })).toBeVisible();
+    await expect(pane.getByRole("heading", { name: "通用提醒 · vault", exact: true })).toBeVisible();
     if ((await pane.getAttribute("data-layout")) === "stack") await button(pane, "返回计划目录").click();
-    await confirm(button(pane, "打开计划 通用提醒"));
+    await confirm(button(pane, "打开计划 通用提醒 · vault"));
   });
   capture("ux-automation-new", async ({ page }) => {
     await newAutomation(page);
@@ -781,7 +789,7 @@ test.describe("#19 homecli", () => {
           await button(machines, "添加机器").click();
           await confirm(machines.getByLabel("连接方式"));
         } else {
-          await expect(machines.getByTestId("homecli-machine-entry").filter({ hasText: "edge-pi" }).locator("summary")).toContainText("离线");
+          await expect(machines.getByTestId("homecli-machine-entry").filter({ hasText: "edge-pi" }).locator("summary")).toContainText("未连接");
         }
       }
     });
@@ -818,8 +826,8 @@ test.describe("#19 homecli", () => {
         const panel = page.getByRole("complementary", { name: state === "files" ? "工作区文件" : "工作区变更" });
         await confirm(panel);
         if (state === "changes-confirm") {
-          await panel.getByLabel("提交说明").fill("核对变更");
           await button(panel, "提交…").click();
+          await dialog(page, "确认提交文件").getByLabel("提交说明").fill("核对变更");
           await expect(dialog(page, "确认提交文件")).toContainText("readme.txt");
         }
       } else if (state === "same-path") {
@@ -954,27 +962,35 @@ test.describe("#20 SSH", () => {
     await confirm((await sshSidebar(audit.page)).getByRole("button", { name: "设置", exact: true }));
   });
   for (const state of ["new", "edit", "draft-test", "storage"] as const) {
-    capture(`s20-host-${state}`, async (audit) => {
-      const { app, page } = audit;
-      if (state === "storage") {
-        await app.evaluate(({ safeStorage }) => {
-          safeStorage.isEncryptionAvailable = () => false;
-        });
-        await openSsh(page);
-      } else await startSsh(audit);
-      if (state === "edit" || state === "draft-test") {
-        const form = await editSshHost(page);
-        if (state === "draft-test") {
-          await button(form, "测试").click();
-          await confirm(form.getByText(/测试.*成功|草稿可连接|可达|核对主机密钥/).first());
+    capture(
+      `s20-host-${state}`,
+      async (audit) => {
+        const { page } = audit;
+        if (state === "storage") await openSsh(page);
+        else await startSsh(audit);
+        if (state === "edit" || state === "draft-test") {
+          const form = await editSshHost(page);
+          if (state === "draft-test") {
+            await button(form, "测试").click();
+            await confirm(form.getByText(/测试.*成功|草稿可连接|可达|核对主机密钥/).first());
+          }
+        } else {
+          await button(await sshSidebar(page), /新增 SSH 主机|新建主机/).click();
+          const form = page.getByTestId("ssh-host-dialog");
+          await confirm(form);
+          if (state === "storage") {
+            await form.getByLabel("显示名称").fill("本机存储不可用");
+            await form.getByLabel("主机名或 IP").fill("127.0.0.1");
+            await form.getByLabel("用户名").fill("fixture");
+            await form.getByLabel("密码", { exact: true }).fill(sshPassword);
+            await form.getByTestId("ssh-host-save").click();
+            await expect(form.getByRole("alert")).toContainText("本机受保护的凭据存储不可用");
+            await confirm(button(form, "改为暂不设置"));
+          }
         }
-      } else {
-        await button(await sshSidebar(page), /新增 SSH 主机|新建主机/).click();
-        const form = page.getByTestId("ssh-host-dialog");
-        await confirm(form);
-        if (state === "storage") await confirm(form.getByText(/受保护存储.*不可用/).first());
-      }
-    });
+      },
+      state === "storage" ? { env: async (temp) => ({ DBUS_SESSION_BUS_ADDRESS: "unix:path=" + path.join(temp, "absent-session-bus") }) } : {},
+    );
   }
   capture("s20-quick", async ({ page }) => {
     await openSsh(page);
@@ -989,16 +1005,13 @@ test.describe("#20 SSH", () => {
   capture("s20-route-impact", async (audit) => {
     await topology(audit, "route");
     const { page } = audit;
+    await selectSshHost(page, "C");
     const form = await editSshHost(page);
-    await button(form, /C.*(操作|更多)|编辑跳点 C/)
-      .first()
-      .click();
-    await button(page, /移除上级|更换上级/)
-      .first()
-      .click();
-    const parent = form.getByRole("combobox", { name: /上级/ });
-    if (await parent.isVisible()) await parent.selectOption("");
-    await button(form, "保存").last().click();
+    const hosts = await call<{ id: string; name: string }[]>(page, "ssh.hosts.list", {});
+    const alternative = hosts.find((host) => host.name === "A");
+    if (!alternative) throw new Error("没有可替换的跳板 A");
+    await form.getByLabel("更换直接跳板", { exact: true }).selectOption(alternative.id);
+    await form.getByTestId("ssh-host-save").click();
     await confirm(dialog(page, "确认修改共用跳板"));
   });
   for (const state of ["connect-progress", "trust", "otp", "connect-cancel", "hop-offline", "auth-failed"] as const) {
@@ -1033,7 +1046,7 @@ test.describe("#20 SSH", () => {
           await confirm(
             ssh(page)
               .getByRole("alert")
-              .filter({ hasText: /连接失败|无法连接|拒绝|离线/ })
+              .filter({ hasText: /第 3 跳.*C.*无法从第 2 跳到达第 3 跳/ })
               .first(),
           );
       } else {
@@ -1050,6 +1063,10 @@ test.describe("#20 SSH", () => {
     const { page, defer } = audit;
     const first = await connectedSsh(audit);
     await button(ssh(page), "断开").click();
+    await page
+      .getByRole("dialog", { name: /断开 SSH 连接/ })
+      .getByRole("button", { name: "断开并结束终端", exact: true })
+      .click();
     await confirm(button(ssh(page), "重新连接"));
     await first.close();
     const next = await startFakeSsh({ port: first.port, hostKey: genHostKey(), password: sshPassword });
@@ -1067,7 +1084,7 @@ test.describe("#20 SSH", () => {
       const server = await connectedSsh(audit);
       if (state === "split" || state === "split-menu") {
         await button(ssh(page), "分栏").click();
-        const right = button(page, /向右分栏|向右拆分/);
+        const right = page.getByRole("menuitem", { name: "向右分栏", exact: true });
         await confirm(right);
         if (state === "split") {
           await right.click();
@@ -1099,9 +1116,7 @@ test.describe("#20 SSH", () => {
           await editor.getByLabel("固定监听端口").fill(String(address.port));
           await editor.getByLabel("目标端口").fill("80");
           await button(editor, "保存规则").click();
-          await button(pane, /启动.*占用的本地端口|^启动$/)
-            .first()
-            .click();
+          await pane.getByRole("switch", { name: "占用的本地端口 启用转发", exact: true }).click();
           await confirm(pane.getByText(/端口.*占用|EADDRINUSE/).first());
         }
         return;
@@ -1113,12 +1128,10 @@ test.describe("#20 SSH", () => {
           .click();
         await expect(files).toBeHidden();
       } else if (state === "independent-files") {
-        await button(files, "在新页签打开独立文件视图").click();
+        await fileMore(files, "在新页签打开独立文件视图");
         await expect(ssh(page).getByTestId("ssh-independent-files")).toContainText("原连接在线");
       } else if (state === "editor" || state === "editor-conflict") {
-        await button(files, /README\.md/)
-          .first()
-          .dblclick();
+        await fileRowAction(files, "README.md", "编辑");
         const editor = dialog(page, /编辑远端文本/);
         await confirm(editor);
         if (state === "editor-conflict") {
@@ -1135,17 +1148,15 @@ test.describe("#20 SSH", () => {
     capture(`s20-${state}`, async (audit) => {
       const { page } = audit;
       await pickSshUpload(audit);
-      const conflict = dialog(page, /同名文件|上传冲突|目标已存在/);
+      await button(ssh(page), "传输中心").click();
+      const job = page.getByTestId("ssh-transfer-row").filter({ hasText: "README.md" });
+      await expect(job).toHaveAttribute("data-state", "waiting");
+      await button(job, "处理冲突").click();
+      const conflict = dialog(page, "已存在同名文件");
       await confirm(conflict);
       if (state === "transfers") {
-        await button(conflict, /跳过|保留两|另存/)
-          .first()
-          .click();
-        await page.keyboard.press("Escape");
-        await button(ssh(page), /^传输中心/)
-          .first()
-          .click();
-        await confirm(dialog(page, "传输中心"));
+        await button(conflict, "保留原文件").click();
+        await expect(job).toHaveAttribute("data-state", "cancelled");
       }
     });
   }
@@ -1160,7 +1171,14 @@ test.describe("#20 SSH", () => {
   ] as const) {
     capture(`s20-settings-${id}`, async (audit) => {
       await startSsh(audit);
-      await sshSetting(audit.page, title);
+      if (id === "import") {
+        const sidebar = await sshSidebar(audit.page);
+        await sidebar.getByRole("button", { name: /^命令/ }).click();
+        await dialog(audit.page, "SSH 命令").getByRole("button", { name: "导入主机", exact: true }).click();
+        await confirm(audit.page.getByTestId("ssh-import-dialog"));
+      } else {
+        await sshSetting(audit.page, title);
+      }
     });
   }
   capture("s20-theme", async (audit) => {
@@ -1169,7 +1187,9 @@ test.describe("#20 SSH", () => {
   capture("s20-narrow", async (audit) => {
     await startSsh(audit);
     const { page } = audit;
-    await limitModuleWidth(page, '[data-testid="ssh-module"]');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, width: 819 });
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(819);
     const toggle = button(ssh(page), "主机目录");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
@@ -1178,15 +1198,30 @@ test.describe("#20 SSH", () => {
 });
 
 const memory = (page: Page) => notes(page).getByRole("tabpanel", { name: "记忆", exact: true }).first();
-const memoryDetails = (page: Page) => page.getByRole("complementary", { name: "记忆详情", exact: true });
+const memoryDetails = (page: Page) => page.getByRole("region", { name: "记忆详情", exact: true });
 async function memoryView(page: Page, name?: string) {
   await tab(views(page), /^记忆/).click();
   await confirm(memory(page));
   if (name) {
     const subview = notes(page).getByRole("tablist", { name: "记忆功能" });
-    await tab(subview, new RegExp(`^${name}`)).click();
+    if (["来源", "核心记忆", "技能草案", "智能体接入"].includes(name)) {
+      await memory(page).getByRole("button", { name: "更多记忆功能", exact: true }).click();
+      await page
+        .getByRole("menu", { name: "更多记忆功能" })
+        .getByRole("menuitem", { name: new RegExp(`^${name}`) })
+        .click();
+    } else {
+      await tab(subview, new RegExp(`^${name}`)).click();
+    }
     await confirm(notes(page).getByRole("tabpanel", { name, exact: true }).first());
   }
+}
+async function registerReleaseSource(page: Page) {
+  await call(page, "knowledge.sources.configure", {
+    registration: { kind: "vault", path: releasePath },
+    expectedRevision: "r0",
+    permissions: { model: true, wiki: true, recall: true, evidence: true },
+  });
 }
 async function seedMemory(page: Page) {
   const result = await call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { view: "raw", query: releaseText });
@@ -1247,6 +1282,7 @@ test.describe("#18 知识库", () => {
     capture(
       `k18-${state}`,
       async ({ page }) => {
+        if (state === "note-inspector") await registerReleaseSource(page);
         await openNotes(page);
         await openNote(page, releasePath);
         if (state === "note-inspector") {
@@ -1294,11 +1330,7 @@ test.describe("#18 知识库", () => {
           await expect(treeItem(page, path.basename(item.path))).toHaveCount(0);
           await memoryView(page);
           await memory(page).getByRole("switch", { name: "显示已遗忘" }).click();
-          await confirm(
-            memory(page)
-              .getByText(/已阻断读取.*删除代次/)
-              .first(),
-          );
+          await confirm(memory(page).getByText("已阻止继续读取", { exact: true }).first());
         }
       },
       notesSeed,
@@ -1308,9 +1340,9 @@ test.describe("#18 知识库", () => {
     ["review", "审核队列"],
     ["sources", "来源"],
     ["search", "检索"],
-    ["core", "核心 L0"],
-    ["skills", "Skills 草案"],
-    ["agent", "Agent 接入"],
+    ["core", "核心记忆"],
+    ["skills", "技能草案"],
+    ["agent", "智能体接入"],
   ] as const) {
     capture(
       `k18-${id}`,
@@ -1327,7 +1359,7 @@ test.describe("#18 知识库", () => {
           await button(form, /创建|保存/)
             .first()
             .click();
-          await confirm(memory(page).getByRole("complementary", { name: "技能审核详情" }));
+          await confirm(memory(page).getByRole("region", { name: "技能审核详情" }));
           return;
         }
         await memoryView(page, label);
@@ -1338,7 +1370,7 @@ test.describe("#18 知识库", () => {
           await confirm(subview.getByText(memoryText).first());
         } else if (id === "review") {
           await subview.getByRole("row").filter({ hasText: "独立待审核条目" }).dblclick();
-          await confirm(page.getByRole("complementary", { name: "候选详情" }));
+          await confirm(page.getByRole("region", { name: "候选详情" }));
         } else if (id === "core") {
           await confirm(subview.getByText(memoryText).first());
         }
@@ -1362,10 +1394,16 @@ test.describe("#18 知识库", () => {
       await confirm(guest.getByTestId("home-dashboard"));
       const bootstrap = await guest.request.get(new URL("/api/v1/bootstrap", access.origin).href);
       expect(bootstrap.ok()).toBe(true);
-      const { sessionId } = (await bootstrap.json()) as { sessionId: string };
+      const otherKey = await call<{ id: string }>(page, "access.keys.create", { purpose: "web", name: "项目 B 检索" });
       await bootstrap.dispose();
       const policy = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});
-      await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: [{ subject: "web:" + sessionId, scope, purposes: ["recall"] }] });
+      await call(page, "knowledge.policy.update", {
+        expectedRevision: policy.revision,
+        grants: [
+          { subject: access.id, scope, purposes: ["recall"] },
+          { subject: otherKey.id, scope: readOnlyScope, purposes: ["recall"] },
+        ],
+      });
       const resources = { "knowledge.scopes": [scope.scopeId, readOnlyScope.scopeId] };
       const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
       await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
@@ -1410,7 +1448,7 @@ test.describe("#18 知识库", () => {
           await confirm(wiki(page).getByRole("heading", { name: "构建状态" }));
           await confirm(wiki(page).getByRole("list", { name: "构建阶段" }));
         } else {
-          await button(directory, state === "home" ? "首页 _index" : "铜湾").click();
+          await button(directory, state === "home" ? "总览" : "铜湾").click();
           await confirm(state === "home" ? wiki(page).getByRole("heading", { name: "Wiki 首页" }) : wiki(page).getByRole("article", { name: "铜湾" }));
         }
       },
@@ -1425,17 +1463,25 @@ test.describe("#18 知识库", () => {
       await openNotes(page);
       await memoryView(page);
       await button(page, /整理：计划/).click();
-      await confirm(planDirectory(page).getByRole("heading", { name: "知识整理" }));
+      const inspector = planDirectory(page).getByTestId("rule-detail");
+      await confirm(inspector.getByRole("heading", { name: "处理知识阶段", exact: true }));
+      await confirm(button(inspector, "打开来源知识库"));
     },
     notesSeed,
   );
   capture(
     "k18-enable",
-    async ({ page }) => {
+    async ({ page, vault }) => {
       await openNotes(page);
-      await memoryView(page);
-      await button(page, /启用(知识库)?记忆/).click();
-      await confirm(dialog(page, /启用(知识库)?记忆/));
+      await memoryView(page, "来源");
+      const purposes = notes(page).getByRole("region", { name: "资料范围与用途" });
+      await button(purposes, "添加目录用途…").click();
+      const editor = dialog(page, "添加目录用途");
+      await editor.getByLabel("Vault 内目录路径").fill("Memories");
+      await confirm(button(editor, "保存范围用途"));
+      for (const directory of ["Wiki", "Memories"]) {
+        expect(readFileSync(path.join(vault, directory, "现有文件.md"), "utf8")).toBe("# 普通未受管文件\n");
+      }
     },
     {
       seed(vault) {
@@ -1459,6 +1505,7 @@ test.describe("#18 知识库", () => {
   capture(
     "k18-readonly",
     async ({ page, vault }) => {
+      await registerReleaseSource(page);
       expect(await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault)).toMatchObject({ ok: true });
       await page.reload();
       await engineReady(page);
@@ -1513,9 +1560,9 @@ async function changeZone(page: Page, zone: string) {
 
 test.describe("v001 修复", () => {
   capture("v001-chrome-selects", async ({ page }) => {
-    await enterModule(page, "设置");
-    await page.getByTestId("settings-nav-appearance").click();
-    await confirm(page.getByRole("combobox").first());
+    const panel = await timeSettings(page);
+    await confirm(panel.getByTestId("settings-zone"));
+    await expect(panel.getByTestId("settings-zone").getByRole("option", { name: "UTC", exact: true })).toHaveCount(1);
   });
   capture("v001-chrome-task-modal", async ({ page }) => {
     await taskDialog(page);
@@ -1537,10 +1584,11 @@ test.describe("v001 修复", () => {
     await ledgerPage(page, "records", "流水");
     await button(ledger(page), "导入账单").click();
     const wizard = dialog(page, "导入账单");
-    await wizard.getByLabel("账单文件", { exact: true }).setInputFiles(path.resolve(import.meta.dirname, "../fixtures/ledger/generic.csv"));
-    const source = wizard.getByLabel("来源时区");
-    if (await source.evaluate((element) => element.tagName === "SELECT")) await source.selectOption("UTC");
-    else await source.fill("UTC");
+    const chooser = page.waitForEvent("filechooser");
+    await button(wizard, "选择文件").click();
+    await (await chooser).setFiles(path.resolve(import.meta.dirname, "../fixtures/ledger/generic.csv"));
+    const source = wizard.getByRole("combobox", { name: "导入数据来源时区" });
+    await source.selectOption("UTC");
     await expect(source).toHaveValue("UTC");
     await button(wizard, "预览账单").click();
     await confirm(wizard.getByRole("heading", { name: "核对账单" }));
@@ -1597,7 +1645,7 @@ test.describe("v001 修复", () => {
             await button(home(page), "保存为常用 Space").first().click();
             const save = dialog(page, "保存为常用 Space");
             await confirm(save);
-            await button(save, /^(保存|保存 Space|保存为常用 Space)$/).click();
+            await button(save, "保存并打开").click();
             await expect(save).toBeHidden();
             await confirm(spaces(page).getByTestId("homecli-space-item").filter({ hasText: "huhu" }));
             return;
@@ -1668,9 +1716,13 @@ test.describe("v001 修复", () => {
         return;
       }
       if (state === "runtime" || state === "shared-tools") {
-        const name = state === "runtime" ? "工作区运行配置" : "SSH 共享工具";
-        await button(ssh(page), name).click();
-        await confirm(ssh(page).getByRole("heading", { name, exact: true }));
+        if (state === "runtime") {
+          await sshTool(page, "工作区模板");
+          await confirm(button(ssh(page), "新建模板"));
+        } else {
+          await sshSetting(page, "授权");
+          await confirm(ssh(page).getByRole("heading", { name: "MCP 与共享工具权限" }));
+        }
         return;
       }
       await button(files, "更多").click();

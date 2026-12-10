@@ -37,12 +37,14 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
     const session = project.getByTestId("space-session").first();
     await expect(session).toHaveAccessibleName(/^打开会话 .+/u);
     await expect(session.locator("time")).toHaveAttribute("datetime", /\d{4}-\d{2}-\d{2}/u);
-    await module.getByRole("button", { name: "打开工作区工具", exact: true }).click();
+    const filesTab = module.getByRole("tablist", { name: "工作空间工具", exact: true }).getByRole("tab", { name: "文件", exact: true });
+    await filesTab.click();
     const groupTitles = module.locator(".homecli-tool-group-head strong");
     await expect(groupTitles).toHaveText(["工作区文件", "Git 变更", "预览与审查"]);
     const titleStarts = await groupTitles.evaluateAll((titles) => titles.map((title) => title.getBoundingClientRect().left));
     expect(Math.max(...titleStarts) - Math.min(...titleStarts)).toBeLessThanOrEqual(1);
-    await module.getByRole("button", { name: "关闭工作区工具", exact: true }).click();
+    await filesTab.click();
+    await expect(module.getByRole("complementary", { name: "工作区文件", exact: true })).toBeHidden();
     const cdp = await page.context().newCDPSession(page);
     for (const width of [320, 390, 819]) {
       await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 1, mobile: false });

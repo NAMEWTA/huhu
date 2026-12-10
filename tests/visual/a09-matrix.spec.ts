@@ -217,13 +217,15 @@ for (const host of hosts) {
           const listener = await startLocalHost(desktop.page);
           const access = await createWebAccess(desktop.page, listener, "A09");
           webBuild = await checkWebBuild(page, access.origin, applicationRoot, build);
+          await page.goto(access.origin);
+          const loginCells = await captureLogin(page, host);
+          expect(loginCells).toHaveLength(8);
+          comparison = { loginCells };
           let unpairedDir;
           if (!baseline && readFileSync(path.join(dir, "baseline-commit.txt"), "utf8").trim() === beforeUx) {
             const historical = JSON.parse(readFileSync(path.join(dir, `${beforeUx}-${host}.json`), "utf8"));
             expect(historical.settingsGap).toBe(historicalGap);
             expect(historical.loginCells).toHaveLength(8);
-            await page.goto(access.origin);
-            const loginCells = await captureLogin(page, host);
             unpairedDir = path.join(dir, "unpaired-settings", build.commit, host);
             mkdirSync(unpairedDir, { recursive: true });
             comparison = { loginCells, settingsGap: historicalGap, unpairedDir };

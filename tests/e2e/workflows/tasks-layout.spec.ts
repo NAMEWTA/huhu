@@ -356,9 +356,11 @@ test("U04 任务状态写入失败恢复原行，Agent 可手动完成", async (
 
 for (const zoom of [1, 1.25]) {
   test(`U04 1280×800 ${zoom * 100}% 个人待办和 Agent 单栏键盘创建`, async () => {
-    const { app, page, close } = await openApp();
+    const { app, page, vault, close } = await openApp({}, withPluginChoices({ homecli: true }));
     try {
       await engineReady(page);
+      const spaces = await call<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list", {});
+      const workspace = spaces.find((item) => item.root === vault) ?? (await call<{ id: string }>(page, "homecli.workspaces.local.save", { name: "键盘创建工作区", root: vault }));
       await app.evaluate(({ BrowserWindow }, factor) => {
         const window = BrowserWindow.getAllWindows()[0]!;
         window.setContentSize(1280, 800);
@@ -427,7 +429,7 @@ for (const zoom of [1, 1.25]) {
       await expect(dispatchTime).toBeAttached();
       await expect(space.locator('option[value]:not([value=""])').first()).toBeAttached();
       await chooseLastOption(space);
-      await expect(space).not.toHaveValue("");
+      await expect(space).toHaveValue(workspace.id);
       await expect(space).toBeInViewport({ ratio: 1 });
       const target = editor.getByRole("combobox", { name: "会话目标", exact: true });
       await target.focus();
@@ -910,13 +912,13 @@ test("多级分类与任务移动", async () => {
     await expect(detail.getByRole("button", { name: "工作 / 网站 / 草稿" })).toBeVisible();
     await detail.getByRole("button", { name: "关闭任务详情" }).click();
 
-    // 文件夹菜单：居中对话框 → 改名与外观（调用 tasks.folders.update）。
+    // 文件夹菜单：改名与外观（调用 tasks.folders.update）。
     const workActions = folderLink("工作").locator("..").locator(".tasks-folder-actions");
     await expect(workActions).toHaveCSS("opacity", "0");
     await folderLink("工作").hover();
     await expect(workActions).toHaveCSS("opacity", "1");
     await workActions.getByRole("button", { name: "文件夹操作 工作", exact: true }).click();
-    await page.getByRole("dialog", { name: "文件夹操作" }).getByRole("button", { name: "改名与外观" }).click();
+    await page.getByRole("menu", { name: "文件夹操作 · 工作", exact: true }).getByRole("menuitem", { name: "改名与外观", exact: true }).click();
     const edit = page.getByRole("dialog", { name: "编辑分类" });
     await edit.getByLabel("分类名称").fill("团队");
     await expect(edit.getByLabel("颜色", { exact: true })).toHaveCount(0);
@@ -936,7 +938,7 @@ test("多级分类与任务移动", async () => {
     await expect(siteMenu).toBeFocused();
     await expect(siteActions).toHaveCSS("opacity", "1");
     await page.keyboard.press("Enter");
-    await page.getByRole("dialog", { name: "文件夹操作" }).getByRole("button", { name: "移到另一父分类" }).click();
+    await page.getByRole("menu", { name: "文件夹操作 · 团队 / 网站", exact: true }).getByRole("menuitem", { name: "移到另一父分类", exact: true }).click();
     const move = page.getByRole("dialog", { name: "移动分类" });
     await move.getByLabel("父级分类").selectOption({ label: "资料库" });
     await move.getByRole("button", { name: "保存分类" }).click();
@@ -959,7 +961,7 @@ test("多级分类与任务移动", async () => {
       const { x, y, width, height } = (await teamMenu.boundingBox())!;
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await expect(page.getByRole("dialog", { name: "文件夹操作", exact: true })).toBeVisible();
+      await expect(page.getByRole("menu", { name: "文件夹操作 · 团队", exact: true })).toBeVisible();
     } finally {
       await cdp.detach();
     }

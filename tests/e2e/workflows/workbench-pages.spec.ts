@@ -334,7 +334,9 @@ test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原
         detail = await openAttention(host);
         await detail.getByRole("button", { name: new RegExp(entry.subject) }).click();
         const outbox = host.getByRole("dialog", { name: "发件箱", exact: true });
-        await expect(outbox.getByText(entry.messageId, { exact: true })).toBeVisible();
+        const technical = outbox.locator("details").filter({ has: host.locator("summary", { hasText: "技术详情" }) });
+        if (!(await technical.evaluate((node: HTMLDetailsElement) => node.open))) await technical.locator("summary").click();
+        await expect(technical.getByText(entry.messageId, { exact: true })).toBeVisible();
         await host.keyboard.press("Escape");
         await expect(outbox).toBeHidden();
       }
@@ -496,7 +498,9 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await openModuleFromDrawer(page, "邮件");
       await page.getByRole("button", { name: "发件箱", exact: true }).click();
       await page.getByRole("complementary", { name: "投递记录列表" }).getByRole("button", { name: "部分送达的邮件 · 部分接受", exact: true }).click();
-      await expect(page.getByText(messageId, { exact: true })).toBeVisible();
+      const outbox = page.getByRole("dialog", { name: "发件箱", exact: true });
+      await outbox.locator("summary", { hasText: "技术详情" }).click();
+      await expect(outbox.getByText(messageId, { exact: true })).toBeVisible();
       const results = page.getByRole("list", { name: "收件人投递结果" });
       await expect(results.getByRole("listitem")).toHaveText(["accepted@example.test · 服务端已接受", "failed@example.test · 明确未投递"]);
     } finally {

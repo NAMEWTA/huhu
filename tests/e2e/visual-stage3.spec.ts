@@ -12,7 +12,7 @@ import type { Space } from "../../plugins/homecli/src/shared/space.js";
 import type { WorkspaceLaunchView, WorkspaceTarget, WorkspaceView } from "../../plugins/homecli/src/shared/workspace-layout.js";
 import { startHcTargetWorkspaces } from "../../plugins/homecli/test/fixtures/hc-target-workspaces.js";
 import { isolatedCore, localCoreRelay } from "../../scripts/homecli-isolated-core.mjs";
-import { electronEnvironment, isolatedRuntimeDisplayArgs, rmTree, root, stopVaultCore, testEnv } from "./helpers/launch.js";
+import { electronEnvironment, isolatedRuntimeDisplayArgs, rmTree, root, stopVaultCore, testEnv, withPluginChoices } from "./helpers/launch.js";
 import { treeFolder, treeItem } from "./helpers/tree.js";
 import { call, engineReady } from "./knowledge/session-slow-bridge.js";
 
@@ -120,6 +120,8 @@ function capture(id: string, setup: Setup, enter: (surface: Surface) => Promise<
     try {
       mkdirSync(vault);
       const base = seedRepository(vault, checkout);
+      if (setup.sync) withPluginChoices({ versioning: true })(vault);
+      else if (!setup.notes) withPluginChoices({ homecli: true })(vault);
       if (setup.sync) seedSync(vault, remote, base);
       if (setup.notes) writeFileSync(path.join(vault, "README.md"), "# 研究笔记\n");
       if (setup.remoteCore) core = await startHcTargetWorkspaces();

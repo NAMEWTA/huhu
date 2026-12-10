@@ -1,25 +1,43 @@
-import { _electron as electron, expect, test } from "@playwright/test";
+import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openApp, root, USER_DATA_ARG, withPluginChoices } from "./helpers/launch.js";
 
-const MODULES = ["工作台", "任务", "知识库", "收件箱", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "插件中心", "设置"];
+const MODULES = ["工作台", "任务", "知识库", "收件箱", "账本", "邮件", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "插件中心", "设置"];
+
+const preparePatrolVault = withPluginChoices({ homecli: true, inbox: true, ledger: true, mail: true, safe: true, ssh: true, versioning: true });
+
+async function openPatrolModule(page: Page, name: string) {
+  const rail = page.getByRole("navigation", { name: "功能图标栏" });
+  if (await rail.isVisible()) {
+    const item = rail.getByRole("button", { name, exact: true });
+    await expect(item).toBeVisible();
+    if ((await item.getAttribute("aria-current")) !== "page") await item.click();
+    await expect(item).toHaveAttribute("aria-current", "page");
+    return;
+  }
+  await page.getByTestId("workbench-nav-button").click();
+  const drawer = page.getByTestId("workbench-drawer");
+  const item = drawer.getByRole("button", { name, exact: true });
+  const id = (await item.getAttribute("data-testid"))!.slice("drawer-module-".length);
+  await item.click();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator(".shell-page-surface > [data-layer=active]")).toHaveAttribute("data-pane", id);
+}
 
 for (const size of [
   { width: 1024, height: 768 },
   { width: 960, height: 600 },
 ]) {
   test(`ACC-WB-09 状态巡检：${size.width}×${size.height} 下所有模块没有页面级水平滚动`, async () => {
-    const { app, page, close } = await openApp();
+    const { app, page, close } = await openApp({}, preparePatrolVault);
     try {
       await app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0]?.setContentSize(s.width, s.height), size);
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
       const wide: string[] = [];
       for (const name of MODULES) {
-        const rail = page.getByRole("button", { name, exact: true }).first();
-        if ((await rail.count()) === 0) continue;
-        await rail.click();
+        await openPatrolModule(page, name);
         await page.waitForTimeout(300);
         const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (over > 1) wide.push(`${name}（溢出 ${over}px）`);
@@ -53,7 +71,7 @@ test("插件停用：模块入口消失，页面不报错", async () => {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "插件中心" }).first().click();
     await page.locator('[data-plugin="inbox"]').click();
-    await page.getByRole("switch", { name: "停用 收件箱" }).click();
+    await page.getByRole("switch", { name: "在此资料库启用", exact: true }).click();
     await expect(page.getByRole("button", { name: "收件箱", exact: true })).toHaveCount(0, { timeout: 5000 });
     await expect(page.getByTestId("plugin-detail")).toContainText("已停用");
   } finally {
@@ -62,16 +80,14 @@ test("插件停用：模块入口消失，页面不报错", async () => {
 });
 
 test("ACC-WB-09 状态巡检：1.5× 缩放下所有模块没有页面级水平滚动", async () => {
-  const { app, page, close } = await openApp();
+  const { app, page, close } = await openApp({}, preparePatrolVault);
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.setZoomFactor(1.5));
     await page.waitForTimeout(500);
     const wide: string[] = [];
     for (const name of MODULES) {
-      const rail = page.getByRole("button", { name, exact: true }).first();
-      if ((await rail.count()) === 0) continue;
-      await rail.click();
+      await openPatrolModule(page, name);
       await page.waitForTimeout(300);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (over > 1) wide.push(`${name}（溢出 ${over}px）`);
@@ -88,6 +104,7 @@ test("ACC-WB-09 状态巡检：只读 Vault 下所有模块可以打开，没有
   test.skip(process.platform === "win32" || process.getuid?.() === 0, "需要非 root 的 POSIX 权限");
   const dir = mkdtempSync(path.join(tmpdir(), "huhu-ro-patrol-"));
   writeFileSync(path.join(dir, "只读笔记.md"), "# 只读笔记\n\n内容\n");
+  preparePatrolVault(dir);
   chmodSync(dir, 0o555);
   const env = { ...process.env } as Record<string, string>;
   delete env["HUHU_VAULT"];
@@ -109,9 +126,7 @@ test("ACC-WB-09 状态巡检：只读 Vault 下所有模块可以打开，没有
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
     const wide: string[] = [];
     for (const name of MODULES) {
-      const rail = page.getByRole("button", { name, exact: true }).first();
-      if ((await rail.count()) === 0) continue;
-      await rail.click();
+      await openPatrolModule(page, name);
       await page.waitForTimeout(400);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (over > 1) wide.push(`${name}（溢出 ${over}px）`);

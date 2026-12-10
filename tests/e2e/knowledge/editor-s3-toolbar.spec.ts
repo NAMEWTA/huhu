@@ -6,11 +6,20 @@ import { treeFileRows, treeSettled } from "../helpers/tree.js";
 
 // S3 / F07：笔记顶部工具栏在不同窗口宽度、长中文标题下保持单行、不溢出；窄时先收起撤销 / 重做 / 导出，核心按钮仍可达。
 
+async function openFileList(page: Page) {
+  const trigger = page.getByRole("button", { name: "笔记列表", exact: true });
+  if ((await trigger.isVisible()) && (await trigger.getAttribute("aria-expanded")) !== "true") {
+    await trigger.click();
+    await expect(page.getByRole("dialog", { name: "笔记列表" })).toBeVisible();
+  }
+}
+
 async function gotoNotes(page: Page): Promise<void> {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
   await page.getByTestId("workbench-nav-button").click();
   await page.getByTestId("workbench-drawer").getByTestId("drawer-module-notes").click();
   await expect(page.getByTestId("notes-module")).toBeVisible();
+  await openFileList(page);
   await treeSettled(page); // 树在文件事件合并后会重新列举；稳定后再点
 }
 
@@ -20,7 +29,13 @@ for (const width of [1440, 1100, 900, 800, 480]) {
     try {
       const name = "这是一个非常非常长的中文文件标题用来检验工具栏在窄宽度下的收纳行为与省略号显示效果";
       writeFileSync(path.join(vault, `${name}.md`), "---\ntitle: T\n---\n\n正文\n");
-      await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]?.setSize(w, 800), width);
+      const window = await app.browserWindow(page);
+      await window.evaluate((win, w) => {
+        // 窄于桌面最小窗口的项目只验证渲染器布局。
+        if (w < 820) win.setMinimumSize(1, 1);
+        win.setContentSize(w, 800);
+      }, width);
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
       await gotoNotes(page);
       await treeFileRows(page).first().click();
       await expect(page.getByTestId("note-document")).toBeVisible({ timeout: 30_000 });
@@ -124,10 +139,16 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
       await expect.poll(() => window.evaluate((win) => win.getSize()[0]), { message: "原生窗口达到矩阵要求的宽度" }).toBe(width);
       // 标签是测试前置状态，矩阵中真实点击的是工具栏和详情控件。
       for (const title of [other, name]) {
+        await openFileList(page);
         await treeFileRows(page).filter({ hasText: title }).press("Enter");
+        await expect(page.getByRole("dialog", { name: "笔记列表" })).toBeHidden();
       }
       await expect(page.getByTestId("document-tab")).toHaveCount(2);
-      await expect(page.locator(".notes-note-list")).toBeVisible();
+      if (await page.getByRole("button", { name: "笔记列表", exact: true }).isVisible()) {
+        await expect(page.getByRole("dialog", { name: "笔记列表" })).toBeHidden();
+      } else {
+        await expect(page.locator(".notes-note-list")).toBeVisible();
+      }
       await expect(page.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("用于验收的笔记正文");
 
       const bar = page.getByTestId("note-toolbar");
@@ -156,7 +177,7 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
             await expect(selected).toHaveAttribute("aria-selected", "true");
             if (!detailOpen) {
               await clickCenter(page, toggle);
-              await expect(inspector).toHaveCount(0);
+              await expect(inspector).toBeHidden();
             }
             const context = `${width}px / ${zoom * 100}% / 详情 ${detailOpen} / 批注标签 ${commentTab}`;
             expect(await obstructedControls(bar), context).toEqual([]);
@@ -186,7 +207,7 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
             await expect(composer, context).toBeInViewport();
             await composer.click({ trial: true });
             await clickCenter(page, toggle);
-            await expect(inspector).toHaveCount(0);
+            await expect(inspector).toBeHidden();
           }
         }
       }

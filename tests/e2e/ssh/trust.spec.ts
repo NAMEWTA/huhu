@@ -581,6 +581,7 @@ test("SSH 指纹变化阻断准确跳点，经已知主机核对和移除后重�
     await oldRow.getByRole("button", { name: "移除指纹", exact: true }).click();
     const remove = page.getByRole("dialog", { name: "移除保存的指纹" });
     await remove.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(remove).toBeHidden();
     expect(readFileSync(knownFile, "utf8")).toBe(previous);
     await oldRow.getByRole("button", { name: "移除指纹", exact: true }).click();
     await remove.getByRole("button", { name: "移除指纹", exact: true }).click();

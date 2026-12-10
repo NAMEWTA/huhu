@@ -7,7 +7,7 @@ import { CONTAINER_LIST, IMAGE_LIST, PROCESS_LIST } from "../../../plugins/ssh/s
 import type { MonitorPanel } from "../../../plugins/ssh/src/shared/monitoring.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { localPosixCommand } from "../../../plugins/ssh/test/shell-relay-fixture.js";
-import { browserBinary, localWebLink, sshTool } from "./workbench.js";
+import { browserBinary, controlledMenu, localWebLink, sshTool } from "./workbench.js";
 
 async function call<T>(page: Page, capability: string, input: unknown) {
   const result = await page.evaluate(
@@ -80,8 +80,9 @@ test("A11 native server tools keep the original shell and query the actual Docke
     await run.getByRole("button", { name: "信任并连接" }).click();
     await run.getByRole("button", { name: "分栏监控" }).click();
     const opening = app.waitForEvent("window");
-    await run.getByRole("button", { name: "监控操作", exact: true }).click();
-    await run.getByRole("menuitem", { name: "在新窗口打开服务器工具" }).click();
+    const monitorActions = run.getByRole("button", { name: "监控操作", exact: true });
+    await monitorActions.click();
+    await (await controlledMenu(monitorActions)).getByRole("menuitem", { name: "在新窗口打开服务器工具" }).click();
     const window = await opening;
     const tools = window.getByTestId("ssh-tool-window");
     const original = await run.getByRole("article", { name: "Docker 原端点" }).getAttribute("data-session-id");
@@ -155,15 +156,13 @@ test("H9.3 原生服务器工具复用原窗口并只取消自身查询", async 
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /工具窗口归属.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
-    const openTools = run.getByRole("menuitem", { name: "在新窗口打开服务器工具", exact: true });
-    const openWindow = () =>
-      Promise.all([
-        app.waitForEvent("window"),
-        run
-          .getByRole("button", { name: "监控操作", exact: true })
-          .click()
-          .then(() => openTools.click()),
-      ]).then(([window]) => window);
+    const monitorActions = run.getByRole("button", { name: "监控操作", exact: true });
+    const openTools = async () => {
+      await monitorActions.click();
+      const menu = await controlledMenu(monitorActions);
+      await menu.getByRole("menuitem", { name: "在新窗口打开服务器工具", exact: true }).click();
+    };
+    const openWindow = () => Promise.all([app.waitForEvent("window"), openTools()]).then(([window]) => window);
     await run.getByRole("button", { name: "信任并连接" }).click();
     await run.getByRole("button", { name: "分栏监控", exact: true }).click();
     const windowA = await openWindow();
@@ -186,8 +185,7 @@ test("H9.3 原生服务器工具复用原窗口并只取消自身查询", async 
     await expect(toolsB.getByRole("alert")).toHaveText("当前账户没有读取权限");
 
     await run.getByRole("tab", { name: "工具甲", exact: true }).click();
-    await run.getByRole("button", { name: "监控操作", exact: true }).click();
-    await openTools.click();
+    await openTools();
     await expect.poll(() => windowA.evaluate(() => document.hasFocus())).toBe(true);
     await expect.poll(() => app.windows().filter((window) => window.url().includes("sshTools=1")).length).toBe(2);
     await expect(toolsA.getByRole("alert")).toHaveText("当前主机缺少 Docker 命令");
@@ -252,7 +250,7 @@ test("Workbench monitors a saved panel in the background and controls the active
     await editor.getByRole("checkbox", { name: /回环 Linux 监控/ }).check();
     await editor.getByRole("button", { name: "保存面板" }).click();
     await expect(dashboard.getByText("历史 1 小时", { exact: false })).toBeVisible();
-    const sshPlans = () => call<{ plans: PlanSummary[] }>(page, "automations.plans.list", {}).then(({ plans }) => plans.filter(({ source }) => source.plugin === "ssh"));
+    const sshPlans = () => call<{ plans: PlanSummary[] }>(page, "automations.plans.list", { sourcePlugin: "ssh", limit: 100 }).then(({ plans }) => plans.filter(({ source }) => source.plugin === "ssh"));
     expect(await sshPlans()).toEqual([]);
     expect(reads).toBe(0);
     expect(server.conns).toHaveLength(0);
@@ -287,22 +285,23 @@ test("Workbench monitors a saved panel in the background and controls the active
     await expect(sampled.getByText("CPU 0 · 50.0%", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(sampled.getByText(/^eth0 · 接收 \d+ B\/s · 发送 \d+ B\/s$/)).toBeVisible();
     await sampled.getByRole("button", { name: "关闭", exact: true }).click();
-    await sidebar.getByRole("button", { name: "监控操作", exact: true }).click();
-    await sidebar.getByRole("menuitemcheckbox", { name: "停靠在左侧", exact: true }).click();
+    const monitorActions = sidebar.getByRole("button", { name: "监控操作", exact: true });
+    await monitorActions.click();
+    await (await controlledMenu(monitorActions)).getByRole("menuitemcheckbox", { name: "停靠在左侧", exact: true }).click();
     await expect(workspace.locator("[data-dock]")).toHaveAttribute("data-dock", "left");
     await sidebar.getByRole("tab", { name: "1 秒", exact: true }).click();
     await expect(sidebar.getByRole("tab", { name: "1 秒", exact: true })).toHaveAttribute("aria-selected", "true");
-    await sidebar.getByRole("button", { name: "监控操作", exact: true }).click();
-    await sidebar.getByRole("menuitem", { name: "暂停", exact: true }).click();
+    await monitorActions.click();
+    await (await controlledMenu(monitorActions)).getByRole("menuitem", { name: "暂停", exact: true }).click();
     await expect(sidebar.getByRole("status")).toHaveText(/已暂停/);
     const history = await detail();
     await expect(history.getByText("采样空隙")).toBeVisible();
     await history.getByRole("button", { name: "关闭", exact: true }).click();
-    await sidebar.getByRole("button", { name: "监控操作", exact: true }).click();
-    await sidebar.getByRole("menuitem", { name: "继续", exact: true }).click();
+    await monitorActions.click();
+    await (await controlledMenu(monitorActions)).getByRole("menuitem", { name: "继续", exact: true }).click();
     await expect(sidebar.getByRole("status")).toHaveText(/正在采样/);
-    await sidebar.getByRole("button", { name: "监控操作", exact: true }).click();
-    await sidebar.getByRole("menuitem", { name: "服务器工具", exact: true }).click();
+    await monitorActions.click();
+    await (await controlledMenu(monitorActions)).getByRole("menuitem", { name: "服务器工具", exact: true }).click();
     const tools = page.getByRole("dialog", { name: "服务器工具" });
     await expect(tools.getByText("monitor-fixture", { exact: false })).toBeVisible();
     await tools.getByRole("button", { name: "终止进程 monitor-fixture 42" }).click();
@@ -326,8 +325,8 @@ test("Workbench monitors a saved panel in the background and controls the active
     await tools.getByRole("button", { name: "镜像" }).click();
     await expect(tools.getByRole("listitem")).toContainText("monitor/fixture:stable");
     await tools.getByRole("button", { name: "关闭", exact: true }).click();
-    await sidebar.getByRole("button", { name: "监控操作", exact: true }).click();
-    await sidebar.getByRole("menuitem", { name: "关闭监控", exact: true }).click();
+    await monitorActions.click();
+    await (await controlledMenu(monitorActions)).getByRole("menuitem", { name: "关闭监控", exact: true }).click();
     await expect(sidebar).toHaveCount(0);
     await expect(workspace.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-phase", "ready");
     expect(server.conns).toHaveLength(2);

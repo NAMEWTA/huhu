@@ -45,7 +45,13 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     await expect.poll(status).toMatchObject({ lastSuccessful: { manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 } } });
     const directory = wiki.getByRole("navigation", { name: "Wiki 目录" });
     await expect(wiki.getByRole("list", { name: "构建阶段" })).toContainText("Validate / Publish");
-    await expect(wiki.getByText(/模型用量 .* tokens/)).toBeVisible();
+    const usage = wiki.getByText(/模型用量 .* tokens/);
+    await expect(usage).toBeHidden();
+    await wiki
+      .locator("summary")
+      .filter({ hasText: /^技术详情$/ })
+      .click();
+    await expect(usage).toBeVisible();
     await directory.getByRole("button", { name: "总览" }).click();
     await expect(wiki.getByRole("heading", { name: "Wiki 首页" })).toBeVisible();
     await directory.getByRole("button", { name: "铜湾", exact: true }).click();

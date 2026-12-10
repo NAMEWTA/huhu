@@ -30,7 +30,7 @@ async function webCall(context: BrowserContext, origin: string, capability: stri
   return response.json();
 }
 
-test("M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回", async () => {
+test("M03 Desktop、网页访问密钥、CLI 和 MCP 共用授权与撤回", async () => {
   test.setTimeout(60_000);
   const seed = mkdtempSync(path.join(tmpdir(), "huhu-m03-seed-"));
   mkdirSync(path.join(seed, ".huhu"), { recursive: true });
@@ -70,23 +70,21 @@ test("M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回", async () =>
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const owner = await call<{ text: string }>(page, "notes.read", { path: boreal });
     expect(owner.text).toBe("M03BorealCanary");
-    const access = await createWebAccess(page, await startLocalHost(page), "知识治理");
+    const listener = await startLocalHost(page);
+    const accessA = await createWebAccess(page, listener, "Atlas 知识治理");
+    const accessB = await createWebAccess(page, listener, "Boreal 知识治理");
+    expect(accessA.id).not.toBe(accessB.id);
     browser = await chromium.launch();
     const a = await browser.newContext();
     const b = await browser.newContext();
     const webA = await a.newPage();
     const webB = await b.newPage();
-    const origin = access.origin;
-    await Promise.all([connectWebWorkbench(webA, access.link), connectWebWorkbench(webB, access.link)]);
+    const origin = accessA.origin;
+    await Promise.all([connectWebWorkbench(webA, accessA.link), connectWebWorkbench(webB, accessB.link)]);
     await expect(webA.getByTestId("home-dashboard")).toBeVisible();
     await expect(webB.getByTestId("home-dashboard")).toBeVisible();
-    const subject = async (context: BrowserContext) => {
-      const result = await context.request.get(origin + "/api/v1/bootstrap");
-      expect(result.ok()).toBe(true);
-      return ("web:" + (await result.json()).sessionId) as string;
-    };
-    const grantA = { subject: await subject(a), scope: scopeA, purposes: ["recall"] };
-    const grantB = { subject: await subject(b), scope: scopeB, purposes: ["recall"] };
+    const grantA = { subject: accessA.id, scope: scopeA, purposes: ["recall"] };
+    const grantB = { subject: accessB.id, scope: scopeB, purposes: ["recall"] };
     const credential = await call<{ token: string; id: string }>(page, "access.keys.create", { purpose: "tool", name: "M03 fixture" });
     await call(page, "gateway.mcp.update", { enabled: true });
     await call(page, "gateway.update", { capability: "vault.readFile", exposed: true });

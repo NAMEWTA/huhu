@@ -78,8 +78,10 @@ test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命�
 
     await page.setViewportSize({ width: 390, height: 840 });
     await center.getByTestId("plugin-list-open").click();
-    await page.getByTestId("plugin-list-drawer").locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
-    await expect(center.getByTestId("plugin-detail")).toBeVisible();
+    const drawer = page.getByTestId("plugin-list-drawer");
+    await drawer.locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
+    await expect(drawer).toBeHidden();
+    await expect(center.getByTestId("plugin-detail").filter({ has: page.getByRole("heading", { name: "任务", level: 2, exact: true }) })).toBeVisible();
     await expectCompleteActions(header, actions, false);
     await header.getByRole("button", { name: "发现插件" }).click();
     await expect(tabs.getByRole("tab", { name: "发现插件" })).toHaveAttribute("aria-selected", "true");

@@ -1010,6 +1010,7 @@ test("任务解锁至自动派发仅受理一次", async () => {
       await expect(managed).toHaveAttribute("data-run-id", runId);
       await managed.getByRole("button", { name: "展开结果", exact: true }).click();
       await expect(managed.getByTestId("managed-run-result")).toContainText(result, { timeout: 45_000 });
+      await expect.poll(async () => (await history(page, plan)).find((row) => row.occurrenceId === first.occurrenceId)?.state, { timeout: 45_000 }).toBe("completed");
       const repeated = await run(page, plan);
       await expect.poll(() => receipt(repeated)).toMatchObject({ executions: [] });
       expect(await runs()).toMatchObject([{ dispatchId, runId }]);

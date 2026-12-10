@@ -219,7 +219,7 @@ test("B04 B05 更换共享跳板先列出目标、工作区模板和规则", asy
     await selectHost(page, "C");
     await edit(page);
     const form = dialog(page);
-    await expect(form.getByTestId("ssh-route-preview").getByRole("listitem").locator("strong")).toHaveText(["Engine", "A", "B", "C"]);
+    await expect(form.getByTestId("ssh-route-preview").getByRole("listitem").locator("strong")).toHaveText(["服务端", "A", "B", "C"]);
     await form.getByLabel("更换直接跳板", { exact: true }).selectOption(alternative.hostId);
     await form.getByTestId("ssh-host-save").click();
     const confirm = page.getByRole("dialog", { name: "确认修改共用跳板", exact: true });

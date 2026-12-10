@@ -427,10 +427,21 @@ test("手动保存：外部改动出现合并 Banner、合并后两边改动都�
     const editor = page.getByTestId("markdown-editor");
     await editor.locator(".ProseMirror").click();
     await page.keyboard.press("ControlOrMeta+End");
-    await page.keyboard.type("\n我的新行");
+    for (const line of ["外部修改的位置", "保持不变的中间段", "我的修改位置"]) {
+      await page.keyboard.press("Enter");
+      await page.keyboard.insertText(line);
+    }
+    await page.getByTestId("note-save").click();
+    await expect.poll(() => readFileSync(file, "utf8")).toContain("我的修改位置");
+    const baseline = readFileSync(file, "utf8");
+    expect(baseline).toContain("外部修改的位置");
+    await editor.locator(".ProseMirror").click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("我的新行");
     await expect(page.getByTestId("save-state")).toHaveText("未保存修改");
-    // 外部编辑器在末尾追加另一行
-    writeFileSync(file, `${readFileSync(file, "utf8")}\n外部的新行\n`);
+    // 两处修改之间隔着未改动的段落，可以三方合并。
+    writeFileSync(file, baseline.replace("外部修改的位置", "外部的新行"));
     await expect(page.getByTestId("note-merge")).toBeVisible({ timeout: 10_000 });
     await page.getByTestId("note-merge").click();
     await expect(editor).toContainText("我的新行");
@@ -559,7 +570,7 @@ test("ACC-KN-01：含 BOM、CRLF、GFM 表格与未知 HTML 块的笔记，打�
 
 test("ACC-SY-05：切换主题为 Vercel 深色，所有模块同时切换；重开 Vault 后保持", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
-  seedPluginPreferences(vault, { homecli: true });
+  seedPluginPreferences(vault, { homecli: true, inbox: true });
   let app = await launch(vault);
   try {
     let page = await app.firstWindow();
@@ -763,13 +774,17 @@ test("收件箱与档案：捕获 → 转为任务；创建类型与档案并建
       await page.getByTestId("archive-new").click();
       await page.getByTestId("archive-dialog").getByLabel("档案名称").fill(n);
       await page.getByTestId("archive-save").click();
-      await expect(page.getByTestId("archive-view")).toBeVisible();
+      await expect(page.getByTestId("archive-dialog")).toBeHidden();
+      await expect(page.getByTestId("archive-view").getByRole("heading", { name: n, exact: true })).toBeVisible();
       await expect.poll(() => existsSync(path.join(vault, "Archives/项目", n, "index.md"))).toBe(true);
       if (n === "甲") await page.getByTestId("archive-category-link").click();
     }
     // 乙的档案视图：就地填字段，失焦后保存到 index.md 的 frontmatter
-    await page.getByTestId("archive-fields").getByLabel("负责人").fill("小王");
-    await page.getByTestId("archive-fields").getByLabel("负责人").blur();
+    const owner = page.getByTestId("archive-fields").getByLabel("负责人");
+    await owner.fill("小王");
+    await expect(owner).toBeFocused();
+    await expect(owner).toHaveValue("小王");
+    await owner.press("Tab");
     await expect.poll(() => readFileSync(path.join(vault, "Archives/项目/乙/index.md"), "utf8")).toContain('负责人: "小王"');
     // 在档案里新建笔记（面包屑可回到档案视图）
     await page.getByTestId("archive-new-note").click();
@@ -876,6 +891,7 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await addAccount.press("Enter");
     await dialog.getByLabel("账号（必填）").last().fill("空密码账号");
     await save.press("Enter");
+    await expect(dialog).toBeHidden();
     await expect(row).toContainText("3 个账号");
     await expect(secret).toHaveText("••••••••");
     expect(reveals).toBe(0);
@@ -1141,6 +1157,7 @@ test("保险箱：窄窗创建三账号，保存回执丢失与编辑冲突", as
     await expect(name).toHaveValue(entryName);
     await dialog.getByRole("button", { name: "取消编辑" }).press("Enter");
     await dialog.getByRole("button", { name: "放弃更改" }).press("Enter");
+    await expect(dialog).toBeHidden();
     await expect(row).toHaveCount(1);
     await expect(row).toContainText("3 个账号");
     await row.press("Enter");
@@ -1281,8 +1298,9 @@ test("插件中心：停用知识库后 rail 项消失，依赖提示；重启�
     await expect(page.getByRole("button", { name: "知识库" }).first()).toBeVisible();
     await page.getByRole("button", { name: "插件中心" }).first().click();
     await page.locator('[data-plugin="notes"]').click();
-    await expect(page.getByTestId("plugin-capabilities")).toContainText("notes.create"); // 已注册能力
-    await expect(page.getByTestId("plugin-open")).toBeVisible();
+    const notesPane = page.getByTestId("plugin-center").locator('[data-pane="plugin:notes"][data-layer="active"]');
+    await expect(notesPane.getByTestId("plugin-capabilities")).toContainText("notes.create");
+    await expect(notesPane.getByTestId("plugin-open")).toBeVisible();
     await page.getByRole("switch", { name: "在此资料库启用" }).click();
     await expect(page.getByRole("button", { name: "知识库", exact: true })).toHaveCount(0, { timeout: 5000 });
     await expect.poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/plugins.json"), "utf8")).overrides?.notes?.enabled).toBe(false);
@@ -1394,7 +1412,7 @@ test("远程连接：使用模块密码完成指纹确认、Exec、交互终端�
     expect(readFileSync(path.join(vault, ".huhu/ssh/known_hosts"), "utf8")).toContain("ssh-ed25519");
 
     await ssh.getByRole("button", { name: "会话操作", exact: true }).click();
-    await page.getByRole("button", { name: "执行远程命令…", exact: true }).click();
+    await page.getByRole("menuitem", { name: "执行远程命令…", exact: true }).click();
     await ssh.getByRole("textbox", { name: "命令", exact: true }).fill("echo 来自远端");
     await ssh.getByRole("button", { name: "运行", exact: true }).click();
     await expect(ssh.getByTestId("exec-output")).toContainText("来自远端");
@@ -2592,6 +2610,7 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
       await button.click();
       await page.getByTestId("launch-shell").click();
       await expect(page.getByTestId("terminal-view")).toHaveCount(count, { timeout: 20_000 });
+      await expect(page.getByRole("dialog", { name: "新建会话", exact: true })).toHaveCount(0);
     };
     // 向上、向左分栏收在该分栏的「分栏更多操作」菜单里（菜单经 Portal 渲染在页面层）。
     const startFromMenu = async (pane: ReturnType<Page["getByTestId"]>, direction: "up" | "left", count: number) => {
@@ -2611,6 +2630,7 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
     const primaryDivider = page.getByRole("separator", { name: "左右分栏宽度" }).first();
     await expect(primaryDivider).toHaveAttribute("aria-valuenow", "50");
     await primaryDivider.focus();
+    await expect(primaryDivider).toBeFocused();
     await page.keyboard.press("Shift+ArrowRight");
     await expect(primaryDivider).toHaveAttribute("aria-valuenow", "60");
     await expect(primaryDivider).toHaveAttribute("data-saved-ratio", "60");
@@ -2733,7 +2753,7 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
     await expect(source).toBeHidden();
     const targetId = await panes.first().getAttribute("data-pane-id");
     await panes.first().getByRole("button", { name: "分栏更多操作" }).click();
-    const moveLeft = page.getByRole("button", { name: "向左移动", exact: true });
+    const moveLeft = page.getByRole("menu", { name: "分栏更多操作" }).getByRole("menuitem", { name: "向左移动", exact: true });
     await moveLeft.focus();
     await page.keyboard.press("Enter");
     await expect(source).toBeVisible();
@@ -3191,6 +3211,8 @@ test("固定提示词计划从每日改为工作日，保留原工作区、Agent
     const stored = () => {
       const db = new DatabaseSync(path.join(vault, AUTOMATION_DATABASE_PATH), { readOnly: true });
       try {
+        // The scheduler can hold a write lock briefly while this independent reader opens the live database.
+        db.exec("PRAGMA busy_timeout = 3000");
         const row = db.prepare("SELECT payload FROM plans WHERE plan_id = ?").get(plans[0]!.planId);
         return PlanSchema.parse(JSON.parse(String(row?.["payload"])));
       } finally {
@@ -3577,7 +3599,7 @@ test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部�
     // 外部点击：收起，不抢焦点，临时输入不残留。
     await page.keyboard.press("Control+K");
     await input.fill("残留");
-    await page.getByTestId("engine-state").click();
+    await page.getByRole("button", { name: "切换明暗主题", exact: true }).click();
     await expect(panel).toHaveCount(0);
     await expect(toggle).not.toBeFocused();
     await page.keyboard.press("Control+K");
@@ -3665,7 +3687,8 @@ const recordMotion = (page: Page) =>
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (this: HTMLElement, keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options?: number | KeyframeAnimationOptions) {
       const timing = typeof options === "object" ? options : {};
-      records.push({ pane: this.dataset["pane"] ?? "", duration: Number(timing.duration), easing: String(timing.easing), origin: this.style.transformOrigin, inert: this.hasAttribute("inert"), hidden: this.getAttribute("aria-hidden") });
+      if (this.matches(".shell-page-surface > [data-pane]"))
+        records.push({ pane: this.dataset["pane"] ?? "", duration: Number(timing.duration), easing: String(timing.easing), origin: this.style.transformOrigin, inert: this.hasAttribute("inert"), hidden: this.getAttribute("aria-hidden") });
       return animate.call(this, keyframes, options);
     } as typeof animate;
   });
@@ -3697,7 +3720,7 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
       const iconBox = (await icon.boundingBox())!;
       const areaBox = (await surface.boundingBox())!;
       await icon.click();
-      const zoom = (await motionRecords(page)).filter((record) => record.duration === 220 && record.origin);
+      const zoom = (await motionRecords(page)).filter((record) => record.pane === (name === "收件箱" ? "inbox" : "notes") && record.duration === 240 && record.origin);
       expect(zoom).toHaveLength(1);
       const [x, y] = zoom[0]!.origin.split(" ").map((part) => Number.parseFloat(part));
       expect(x).toBeCloseTo(iconBox.x + iconBox.width / 2 - areaBox.x, 0);
@@ -3718,8 +3741,8 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
     await inboxTab.click();
     const peer = await motionRecords(page);
     expect(peer.map((record) => [record.duration, record.easing])).toEqual([
-      [200, "linear"],
-      [200, "linear"],
+      [200, "cubic-bezier(0.16, 1, 0.3, 1)"],
+      [200, "cubic-bezier(0.16, 1, 0.3, 1)"],
     ]);
     expect(peer.find((record) => record.pane === "notes")).toMatchObject({ inert: true, hidden: "true" });
     await expect(leavingPane).toHaveCount(0);
@@ -3860,7 +3883,7 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await revealRow.getByRole("checkbox").check();
     await expect(page.getByRole("button", { name: "开放所选" })).toBeDisabled();
     await page.getByRole("button", { name: "更多", exact: true }).click();
-    await page.getByRole("button", { name: "开启插件全部 · safe", exact: true }).click();
+    await page.getByRole("menu", { name: "批量策略" }).getByRole("menuitem", { name: "开启插件全部 · safe", exact: true }).click();
     const batch = page.getByRole("dialog", { name: "开启插件全部 · safe" });
     await expect(batch).toContainText("safe.entries.list");
     await expect(batch).not.toContainText("safe.accounts.reveal");
@@ -3958,7 +3981,7 @@ async function openPlugin(page: Page, id: string, origin = "builtin") {
     .getByRole("tab", { name: origin === "external" ? /^外部 / : /^内置 / })
     .click();
   await pluginRow(page, id).click();
-  return page.getByTestId("plugin-detail");
+  return page.getByTestId("plugin-center").locator(`[data-pane="plugin:${id}"][data-layer="active"]`).getByTestId("plugin-detail");
 }
 
 function samplePackage(folder: string, id: string, options: { defaultEnabled?: boolean; dependsOn?: string[]; permissions?: string[] } = {}, marker?: string) {

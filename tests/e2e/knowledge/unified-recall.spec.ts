@@ -167,18 +167,18 @@ test("MO08 记忆详情：窄屏推入与返回原行；范围筛选在居中对
     await dialog.getByLabel("项目").fill("不存在的项目");
     await dialog.getByRole("button", { name: "取消" }).click();
     await expect(dialog).toBeHidden();
-    await expect(scope).not.toHaveAttribute("data-active", /.*/);
+    await expect(scope).toHaveAttribute("aria-pressed", "false");
     await scope.click();
     await expect(dialog.getByLabel("项目")).toHaveValue("");
     await dialog.getByLabel("项目").fill("不存在的项目");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await expect(scope).not.toHaveAttribute("data-active", /.*/);
+    await expect(scope).toHaveAttribute("aria-pressed", "false");
     await scope.click();
     await dialog.getByLabel("项目").fill("不存在的项目");
     await dialog.getByRole("button", { name: "应用" }).click();
     await expect(dialog).toBeHidden();
-    await expect(scope).toHaveAttribute("data-active", "true");
+    await expect(scope).toHaveAttribute("aria-pressed", "true");
     await expect(memory.getByText("没有匹配的记忆")).toBeVisible();
   } finally {
     await desktop.close();

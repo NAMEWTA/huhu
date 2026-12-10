@@ -266,7 +266,7 @@ test("H05 收件想法 compact 保存、重开、@ 引用、撤销重做与 IME�
 
 for (const convert of [false, true]) {
   test(`H05 ${convert ? "收件转任务" : "新建任务"}的描述可撤销重做，IME 提交后写入磁盘`, async () => {
-    const { page, vault, close } = await openApp();
+    const { page, vault, close } = await openApp({}, withPluginChoices({ inbox: convert }));
     try {
       await engineReady(page);
       const title = convert ? "从想法创建任务" : "新建描述测试任务";
@@ -474,7 +474,7 @@ for (const [layout, width] of [
   ["窄屏", 760],
 ] as const) {
   test(`MO03 收件箱新建弹窗（${layout}）：居中、焦点在标题，关闭保留草稿，空内容报错，写入后草稿清空`, async () => {
-    const { app, page, close } = await openApp();
+    const { app, page, close } = await openApp({}, withPluginChoices({ inbox: true }));
     try {
       await engineReady(page);
       await call(page, "inbox.capture", { title: "已有一条", body: "正文" });

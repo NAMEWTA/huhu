@@ -123,7 +123,7 @@ test("UX03：右栏收起时正文铺满，锚定批注可提交、编辑、定�
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(940, 670));
     await openKnowledge(page, filename);
     const inspector = page.getByTestId("note-inspector");
-    await expect(inspector).toHaveCount(0);
+    await expect(inspector).toBeHidden();
     await expect(page.getByTestId("editor-properties")).toContainText("title");
     const toolbar = page.getByTestId("note-toolbar");
     const toggle = toolbar.getByRole("button", { name: "文档详情", exact: true });
@@ -131,7 +131,7 @@ test("UX03：右栏收起时正文铺满，锚定批注可提交、编辑、定�
     await expect(inspector.getByRole("tab", { name: "属性", exact: true })).toHaveCount(0);
     await expect(inspector.getByTestId("note-inspector-close")).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(inspector).toHaveCount(0);
+    await expect(inspector).toBeHidden();
     await expect(toggle).toBeFocused();
 
     const rich = page.getByTestId("markdown-editor").locator(".tiptap-editor-portal-content > .ProseMirror").first();

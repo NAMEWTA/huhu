@@ -59,7 +59,10 @@ test("保险箱标签：复用、随条目保存、改名变色、冲突和解�
     const newEntry = page.getByTestId("safe-new");
     const row = (name: string) => page.getByTestId("safe-item").filter({ hasText: name });
     const tagRow = (name: string) => manager.getByTestId("safe-tag-row").filter({ hasText: name });
-    const closeManager = () => manager.getByRole("button", { name: "完成" }).click();
+    const closeManager = async () => {
+      await manager.getByRole("button", { name: "完成" }).click();
+      await expect(manager).toBeHidden();
+    };
     async function createTag(name: string, color: string) {
       await manager.getByRole("button", { name: "新建标签" }).press("Enter");
       await manager.getByLabel("标签名称").fill(name);
@@ -68,6 +71,7 @@ test("保险箱标签：复用、随条目保存、改名变色、冲突和解�
       await expect(tagRow(name)).toBeVisible();
     }
     async function startEntry(name: string) {
+      await expect(editor).toBeHidden();
       await newEntry.press("Enter");
       await editor.getByLabel("名称（必填）").fill(name);
       await editor.getByLabel("账号（必填）").fill("测试账号");
@@ -236,7 +240,7 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
       };
     });
     await copy.click();
-    await expect(page.getByText("无法复制密码。可重试，或选择「显示密码」后手动复制。")).toBeVisible();
+    await expect(page.getByText("剪贴板访问被拒绝。可选择「显示密码」后手动复制。")).toBeVisible();
     await expect(masked).toHaveText("••••••••");
     await app.evaluate(async ({ clipboard }, text) => {
       await clipboard.writeText(text);

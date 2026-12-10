@@ -656,7 +656,10 @@ test("F06：树、标签、引用与详情的本地图标一致，搜索打开�
       await page.keyboard.press("ControlOrMeta+k");
       const palette = page.getByTestId("command-palette");
       await palette.getByRole("combobox").fill(name.split(".")[0]!);
-      const result = palette.getByRole("option").filter({ has: page.getByText(name, { exact: true }) });
+      const result = page
+        .getByRole("listbox", { name: "搜索结果" })
+        .getByRole("option")
+        .filter({ has: page.getByText(name, { exact: true }) });
       await expect(result).toHaveAttribute("data-group", "result");
       await expect(result.locator("[data-file-icon]")).toHaveCount(0);
       await result.click();
@@ -696,9 +699,16 @@ test("图片查看器：折叠头图保留返回，返回图片目录恢复缩�
     const image = (name: string) => page.getByRole("region", { name: `${name} 图片详情` });
     const tile = (name: string) => page.locator(`[data-image-tile][data-image-path="${name}"]`);
     const back = page.getByRole("button", { name: "返回图片目录" });
+    const openImageFromList = async (name: string) => {
+      const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
+      await page.getByTestId("notes-module").getByRole("button", { name: "笔记列表", exact: true }).click();
+      await expect(drawer).toBeVisible();
+      await openFile(page, name);
+      await expect(drawer).toBeHidden();
+    };
     const naturalWidth = () => page.getByTestId("file-image").evaluate((img: HTMLImageElement) => img.naturalWidth);
 
-    await openFile(page, "甲");
+    await openImageFromList("甲");
     await expect(image("甲.png")).toBeVisible();
     await expect.poll(naturalWidth).toBe(1);
     await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "甲.png");
@@ -744,7 +754,7 @@ test("图片查看器：折叠头图保留返回，返回图片目录恢复缩�
     await expect.poll(naturalWidth).toBe(2);
     await back.click();
     await expect(tile("乙.png")).toBeFocused();
-    await openFile(page, "甲");
+    await openImageFromList("甲");
     await expect(image("甲.png")).toBeVisible();
     await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "甲.png");
     await expect.poll(naturalWidth).toBe(1);
@@ -757,12 +767,12 @@ test("图片查看器：折叠头图保留返回，返回图片目录恢复缩�
     // 超限的图直接从文件树打开：仍是原来的元信息说明，不读取字节
     await back.click();
     await expect(tile("乙.png")).toBeFocused();
-    await openFile(page, "大图");
+    await openImageFromList("大图");
     await expect(page.getByTestId("file-unknown")).toContainText("文件超过 10 MiB");
 
     // 减少动效：缩略图与头图之间直接切换，焦点规则不变，没有残留的共享名称
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await openFile(page, "甲");
+    await openImageFromList("甲");
     await back.click();
     await expect(tile("甲.png")).toBeFocused();
     await expect(page.locator("[data-shared-image]")).toHaveCount(0);

@@ -85,7 +85,9 @@ test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切�
 
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
-    await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
+    const commands = page.getByRole("dialog", { name: "工作台命令" });
+    await commands.getByRole("button", { name: "工作区变更", exact: true }).click();
+    await expect(commands).toHaveCount(0);
     const changes = page.getByRole("complementary", { name: "工作区变更" });
     const changeTree = changes.getByRole("tree", { name: "未提交变更" });
     const changed = item(changeTree, "source/nested/main.ts");

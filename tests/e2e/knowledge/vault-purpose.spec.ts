@@ -29,11 +29,12 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     const notes = page.getByTestId("notes-module");
     await notes.getByText("记忆", { exact: true }).first().click();
-    await notes.getByTestId("knowledge-memory").getByText("来源", { exact: true }).click();
+    await notes.getByTestId("knowledge-memory").getByRole("button", { name: "更多记忆功能" }).click();
+    await page.getByRole("menu", { name: "更多记忆功能" }).getByRole("menuitem", { name: "来源", exact: true }).click();
     const section = notes.getByRole("region", { name: "资料范围与用途" });
     await section.getByRole("button", { name: "添加目录用途…" }).click();
     let dialog = page.getByRole("dialog", { name: "添加目录用途" });
-    await dialog.getByLabel("Vault 内目录路径").fill("Docs");
+    await dialog.getByLabel("资料库内目录路径").fill("Docs");
     await dialog.getByLabel("授权作用域 ID（可选）").fill(scope.scopeId);
     await dialog.getByLabel("召回", { exact: true }).selectOption("true");
     await dialog.getByLabel("证据读取", { exact: true }).selectOption("true");
@@ -49,10 +50,10 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     const origin = access.origin;
     const bootstrap = await web.request.get(origin + "/api/v1/bootstrap");
     expect(bootstrap.ok()).toBe(true);
-    const { sessionId } = (await bootstrap.json()) as { sessionId: string };
+    expect(await bootstrap.json()).toMatchObject({ sessionId: expect.any(String) });
     const token = await call<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "目录用途夹具" });
     const policy = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});
-    await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: ["web:" + sessionId, "cli", "mcp:" + token.id].map((subject) => ({ subject, scope, purposes: ["recall", "evidence"] })) });
+    await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: [access.id, "cli", "mcp:" + token.id].map((subject) => ({ subject, scope, purposes: ["recall", "evidence"] })) });
     const resources = { "knowledge.scopes": [scope.scopeId] };
     const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
     await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });

@@ -12,6 +12,7 @@ async function createTabs(page: Page, total = 2) {
   for (let count = 1; count <= total; count++) {
     await page.getByRole("button", { name: "新建会话" }).click();
     await page.getByTestId("launch-shell").click();
+    await expect(page.getByRole("dialog", { name: "新建会话", exact: true })).toHaveCount(0);
     await expect(strip.getByRole("tab")).toHaveCount(count);
     await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
   }
@@ -140,6 +141,7 @@ test("hc05 窄窗收起辅助栏、键盘换栏和交换后保留终端，重载
     const panes = page.getByTestId("workspace-pane");
     await panes.getByTestId("workspace-split-right").click();
     await page.getByTestId("launch-shell").click();
+    await expect(page.getByRole("dialog", { name: "新建会话", exact: true })).toHaveCount(0);
     await expect(panes).toHaveCount(2);
     const ids = await panes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-pane-id")!));
     const pane = (id: string) => panes.and(page.locator(`[data-pane-id="${id}"]`));
@@ -151,6 +153,7 @@ test("hc05 窄窗收起辅助栏、键盘换栏和交换后保留终端，重载
     for (const [index, id] of ids.entries()) {
       await expect(pane(id).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
       await textarea(id).focus();
+      await expect(textarea(id)).toBeFocused();
       await page.keyboard.type(marker[index]!);
       await expect(pane(id).locator(".xterm-rows")).toContainText(marker[index]!);
       handles.push(await pane(id).getByTestId("terminal-view").elementHandle());
@@ -288,6 +291,7 @@ test("A16 从非当前 Space 收起全部视图保留两个 Space 的原进程�
     await expect(currentRow).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "新建会话" }).click();
     await page.getByTestId("launch-shell").click();
+    await expect(page.getByRole("dialog", { name: "新建会话", exact: true })).toHaveCount(0);
     const currentPane = page.getByTestId("workspace-pane").getByTestId("terminal-view");
     await expect(currentPane).toHaveAttribute("data-state", "open");
     const initial = await currentPane.elementHandle();

@@ -15,6 +15,7 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
+    await expect(page.getByRole("dialog", { name: "新建会话", exact: true })).toHaveCount(0);
     const pane = page.getByTestId("workspace-pane");
     const view = pane.getByTestId("terminal-view");
     await expect(view).toHaveAttribute("data-state", "open");
@@ -31,6 +32,7 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
     ] as const) {
       const marker = `REACHED-${kind}`;
       await terminal.locator(".xterm-helper-textarea").pressSequentially(`printf '${marker}:%s\\n' `);
+      await expect(screen).toContainText(marker);
       await terminal.evaluate(
         (node, { kind, name, type }) => {
           const payload = new DataTransfer();
@@ -134,7 +136,13 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${id}"]`));
     for (const item of [left, right]) await expect(pane(item.sessionId).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
-    const focus = (session: WorkspaceLaunchView) => pane(session.sessionId).locator(".xterm-helper-textarea").focus();
+    const focus = async (session: WorkspaceLaunchView) => {
+      const target = pane(session.sessionId);
+      const input = target.locator(".xterm-helper-textarea");
+      await input.focus();
+      await expect(input).toBeFocused();
+      await expect(target).toHaveAttribute("data-active", "true");
+    };
     const file = page.getByRole("complementary", { name: "工作区文件", exact: true });
     const project = page.getByRole("listitem").filter({
       has: page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${space.id}"]`)),
@@ -157,6 +165,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     const search = page.getByRole("dialog", { name: "转到工作区或 Agent" });
     await search.getByRole("searchbox", { name: "搜索工作区或 Agent" }).fill(left.receipt.address);
     await search.getByRole("button").filter({ hasText: left.receipt.address }).click();
+    await expect(search).toHaveCount(0);
     await expect(pane(left.sessionId)).toHaveAttribute("data-active", "true");
     await expect(file.getByRole("region", { name: "所选文件" })).toContainText("左栏未提交");
     await focus(right);

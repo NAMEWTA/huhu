@@ -21,7 +21,13 @@ test("窄屏键盘改期返回原行，从中心返回同一任务", async () =>
     await page.getByRole("button", { name: "工作台导航", exact: true }).press("Enter");
     await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "自动化", exact: true }).press("Enter");
     const directory = page.getByTestId("plan-directory");
-    await directory.getByLabel("管理方式").selectOption("user");
+    const filterTrigger = directory.getByRole("button", { name: "筛选计划", exact: true });
+    const filters = page.getByRole("dialog", { name: "筛选计划", exact: true });
+    const management = filters.getByRole("combobox", { name: "管理方式", exact: true });
+    await filterTrigger.press("Enter");
+    await management.selectOption("user");
+    await filters.getByRole("button", { name: "应用筛选" }).press("Enter");
+    await expect(filters).toBeHidden();
     const row = directory.locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row");
     await row.press("Enter");
     const detail = directory.getByTestId("rule-detail");
@@ -33,7 +39,10 @@ test("窄屏键盘改期返回原行，从中心返回同一任务", async () =>
     await detail.getByRole("heading", { level: 2 }).focus();
     await page.keyboard.press("Escape");
     await expect(row).toBeFocused();
-    await expect(directory.getByLabel("管理方式")).toHaveValue("user");
+    await filterTrigger.press("Enter");
+    await expect(management).toHaveValue("user");
+    await management.press("Escape");
+    await expect(filters).toBeHidden();
     await row.press("Enter");
     await detail.getByRole("button", { name: "打开来源任务" }).press("Enter");
     const reminder = page.getByTestId("detail-reminders").locator(`[data-plan-id="${plan.planId}"]`);

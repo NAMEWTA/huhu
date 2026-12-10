@@ -80,6 +80,9 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     await expect.poll(() => persisted(page, plan!.planId)).toMatchObject({ planId: plan!.planId, intent: "enabled" });
 
     const inspector = plans(page).getByTestId("rule-detail");
+    // Sonner pauses its dismissal timer while the pointer remains over Undo.
+    await inspector.getByRole("heading", { level: 2 }).hover();
+    await expect(toast(page, "已撤销，计划已启用")).toBeHidden({ timeout: 10_000 });
     await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
     const confirmRun = page.getByRole("dialog", { name: "立即运行", exact: true });
     await confirmRun.getByRole("button", { name: "确认立即运行", exact: true }).click();

@@ -3,7 +3,7 @@ import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { sshSetting, sshTool } from "./workbench.js";
+import { controlledMenu, sshSetting, sshTool } from "./workbench.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { FORWARD_BIND, forwardLabels, ForwardMode } from "../../../plugins/ssh/src/shared/forwarding.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
@@ -12,8 +12,10 @@ import { localPosixRelayShell } from "../../../plugins/ssh/test/shell-relay-fixt
 /** 每条规则只有一个启停开关；其余动作收进行末「操作 <名称>」菜单。 */
 const toggle = (row: Locator) => row.getByRole("switch", { name: /启用转发$/ });
 async function ruleAction(row: Locator, action: string) {
-  await row.getByRole("button", { name: /^操作 / }).click();
-  await row.getByRole("menuitem", { name: action, exact: true }).click();
+  const trigger = row.getByRole("button", { name: /^操作 / });
+  await trigger.click();
+  const menu = await controlledMenu(trigger);
+  await menu.getByRole("menuitem", { name: action, exact: true }).click();
 }
 
 async function createHost(page: Page, port: number, password: string) {
@@ -337,20 +339,19 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
 
     await ruleAction(local, "断线恢复计划…");
     const plan = page.getByTestId("rule-detail");
-    await expect(plan.getByRole("heading", { name: "SSH 隧道恢复 · 测试 Local" })).toBeVisible();
-    await expect(plan).toContainText("主动停止的规则保持停止");
-    await plan.getByRole("button", { name: "改期" }).click();
-    const schedule = page.getByRole("dialog", { name: "更改计划时间" });
-    await schedule.getByLabel("间隔单位").selectOption("seconds");
-    await schedule.getByLabel("执行间隔").fill("90");
-    await schedule.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(plan.getByRole("heading", { name: "恢复 SSH 隧道", exact: true })).toBeVisible();
+    await expect(plan).toContainText("目标：测试 Local");
+    await expect(dial(localPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
+    await plan.getByLabel("重连间隔").fill("90");
+    await plan.getByRole("button", { name: "保存调整", exact: true }).click();
     await expect(plan).toContainText("90 秒");
     await plan.getByRole("button", { name: "暂停", exact: true }).click();
-    await expect(plan.getByRole("button", { name: "启用", exact: true })).toBeVisible();
-    await plan.getByRole("button", { name: "更多操作" }).click();
-    await page.getByRole("dialog", { name: "计划操作" }).getByRole("button", { name: "删除计划" }).click();
-    await page.getByRole("dialog", { name: "删除计划" }).getByRole("button", { name: "删除计划" }).click();
-    await expect(plan).toHaveCount(0);
+    await page.getByRole("dialog", { name: "暂停", exact: true }).getByRole("button", { name: "确认暂停", exact: true }).click();
+    await expect(plan.getByRole("button", { name: "恢复", exact: true })).toBeVisible();
+    await plan.getByRole("button", { name: "删除计划", exact: true }).click();
+    await page.getByRole("dialog", { name: "删除计划", exact: true }).getByRole("button", { name: "确认删除计划", exact: true }).click();
+    await expect(plan).toContainText("已移除");
+    await expect(plan.getByRole("button", { name: "恢复", exact: true })).toHaveCount(0);
     await expect(dial(localPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
   } finally {
     for (const socket of sockets) socket.destroy();

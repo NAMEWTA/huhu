@@ -294,7 +294,7 @@ test("W05-W06 待处理捕获可定位，插件重新启用后恢复旧实例", 
 });
 
 test("W05-W06 Agent 入口随插件启停，最近活动在看板内筛选", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true, inbox: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -658,7 +658,7 @@ test("ACC-WB-02 目录无写权限：提示“无法写入”并可“以只读�
     await rich.click();
     await page.keyboard.insertText("禁止编辑的内容");
     await expect(rich).not.toContainText("禁止编辑的内容");
-    await expect(page.getByText("此 Vault 以只读方式打开，不能编辑或保存文档。")).toBeVisible();
+    await expect(page.getByText("此资料库以只读方式打开，不能编辑或保存文档。")).toBeVisible();
     await page.getByRole("tab", { name: "源码", exact: true }).click();
     const source = note.locator(".cm-content");
     await expect(source).toContainText("内容");
@@ -1149,6 +1149,7 @@ test("首页看板：只备份已提交布局并在确认后恢复", async () =>
     const hidden = readFileSync(file, "utf8");
     expect(JSON.parse(hidden).instances).toContainEqual(expect.objectContaining({ instanceId: "default-focus", hidden: true }));
 
+    await dashboard.getByTestId("home-customize").click();
     const selectBackup = async () => {
       await dashboard.getByRole("button", { name: "恢复布局备份" }).click();
       await page.getByRole("dialog", { name: "选择布局备份" }).getByLabel("布局备份文件（JSON）").setInputFiles(backupPath);
@@ -1157,6 +1158,7 @@ test("首页看板：只备份已提交布局并在确认后恢复", async () =>
     const preview = page.getByRole("dialog", { name: "预览备份布局" });
     await expect(preview.getByText("专注", { exact: false })).toBeVisible();
     await preview.getByRole("button", { name: "保留原样" }).click();
+    await expect(preview).toBeHidden();
     expect(readFileSync(file, "utf8")).toBe(hidden);
     await selectBackup();
     await preview.getByRole("button", { name: "确认恢复" }).click();
@@ -1343,12 +1345,12 @@ test("UX13 能力网关 MCP：保存本机端点、复制 HTTP 客户端配置�
     await port.fill(nextPort);
     await save.click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole("status").filter({ hasText: `重启 Engine 后将使用端口 ${nextPort}` })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: `下次启动后将使用端口 ${nextPort}` })).toBeVisible();
     await page.getByRole("switch", { name: "启用 MCP 服务" }).click();
-    await page.getByTestId("gateway-mcp-copy").click();
+    await page.getByRole("button", { name: "复制客户端配置" }).click();
     await expect(page.getByRole("status").filter({ hasText: "客户端配置已复制" })).toBeVisible();
     const configuration = JSON.parse(await app.evaluate(({ clipboard }) => clipboard.readText()));
-    expect(configuration).toEqual({ mcpServers: { huhu: { url: `${baseUrl}/mcp`, headers: { Authorization: "Bearer <在“服务端”里创建的令牌>" } } } });
+    expect(configuration).toEqual({ mcpServers: { huhu: { url: `${baseUrl}/mcp`, headers: { Authorization: "Bearer <在“网页与远程访问”中创建的外部工具访问密钥>" } } } });
     const endpoint = configuration.mcpServers.huhu.url as string;
     const call = await caller(page);
     expect((await call("gateway.update", { capability: "vault.info", exposed: true })).ok).toBe(true);
@@ -1894,14 +1896,16 @@ test("AU03 任务提醒：通知定位原发生及来源任务，并标为已读
     await expect(item).toContainText("任务");
     await item.click();
     const detail = page.getByTestId("notification-occurrence");
-    await expect(detail.getByText("发生与领域回执", { exact: true })).toBeVisible();
+    await expect(detail.getByText("运行结果与操作回执", { exact: true })).toBeVisible();
     const history = await call("automations.plans.history", { planId: plan.planId, limit: 2 });
     expect(history.data.occurrences).toHaveLength(1);
     const occurrence = history.data.occurrences[0];
     expect(occurrence).toMatchObject({ plan: { planId: plan.planId, revision: plan.revision }, timing: { trigger: "scheduled", scheduledFor } });
-    await expect(detail).toContainText(occurrence.occurrenceId);
-    await expect(detail).toContainText(plan.revision);
-    await expect(detail.locator("[data-effect-id]").first()).toBeVisible();
+    const record = detail.getByTestId("occurrence-detail");
+    await expect(record).toHaveAttribute("data-occurrence-id", occurrence.occurrenceId);
+    await expect(record).toHaveAttribute("data-plan-id", plan.planId);
+    await expect(record).toHaveAttribute("data-operation-ref", occurrence.operationRef);
+    await expect(record.locator("[data-effect-id]").first()).toContainText("任务提醒已发送");
     await detail.getByRole("button", { name: "打开原计划" }).click();
     await page.getByTestId("rule-detail").getByRole("button", { name: "打开来源任务" }).click();
     await expect(page.getByTestId("task-detail")).toContainText("到点提醒任务");
@@ -2101,7 +2105,8 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
     await view.getByTestId("window-titlebar").getByRole("button", { name: "搜索与命令", exact: true }).click();
     const palette = view.getByTestId("command-palette");
     await palette.getByRole("combobox").fill(query);
-    await palette
+    await view
+      .getByRole("listbox", { name: "搜索结果" })
       .getByRole("option")
       .filter({ has: view.locator("strong").and(view.getByText(title, { exact: true })) })
       .click();
@@ -2185,7 +2190,7 @@ test("命令面板：清空或关闭后丢弃迟到结果，取消离场不残�
     async function release(query: string) {
       expect(await page.evaluate((q) => (window as Window & SearchProbe).f21Pending?.[q]?.(), query)).toBe(true);
       await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-      await expect(palette.getByText("迟到响应", { exact: true })).toHaveCount(0);
+      await expect(page.getByRole("listbox", { name: "搜索结果" }).getByText("迟到响应", { exact: true })).toHaveCount(0);
     }
     await open();
     await input.fill("延迟清空");
@@ -2205,7 +2210,7 @@ test("命令面板：清空或关闭后丢弃迟到结果，取消离场不残�
     await page.getByTestId("home-dashboard").locator('[data-instance-id="default-focus"]').getByRole("checkbox", { name: "隐藏" }).check();
     await open();
     await input.fill("取消导航目标");
-    await palette.getByTestId("palette-item").filter({ hasText: "取消导航目标" }).click();
+    await page.getByRole("listbox", { name: "搜索结果" }).getByRole("option").filter({ hasText: "取消导航目标" }).click();
     const guard = page.getByRole("dialog", { name: "离开前处理看板草稿" });
     await guard.getByRole("button", { name: "继续编辑" }).click();
     await expect(guard).toBeHidden();

@@ -1579,7 +1579,12 @@ test("F19 桌面同 Vault 连续重启后恢复打开和停放的笔记，并向
     await treeItem(page, parkedName).click();
     await expect(prose(page)).toContainText("停放正文");
     await treeItem(page, name).click();
+    const activeTab = page.getByTestId("document-tabs").getByRole("tab", { name: name.slice(0, -3), exact: true });
+    await expect(activeTab).toHaveAttribute("aria-selected", "true");
+    await expect(prose(page)).toContainText("初始正文");
     await input("重启前未保存正文");
+    await expect(prose(page)).toContainText("初始正文重启前未保存正文");
+    expect(readFileSync(path.join(vault, name), "utf8")).toBe(original);
 
     const vaultId = await crashEngine();
     writeFileSync(path.join(vault, parkedName), "# 停放笔记\n\n第一次外部改写\n");

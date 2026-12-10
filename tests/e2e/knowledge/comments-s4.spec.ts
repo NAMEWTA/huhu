@@ -201,7 +201,7 @@ test("D06：改名后评论仍绑定同一笔记；批注在重开应用后仍�
     // 改名会换掉当前标签，详情栏可能收起：重新打开批注页，评论仍绑定同一笔记
     await treeItem(page, "新名.md").click();
     await expect(prose(page)).toContainText("需要保留的批注句子", { timeout: 30_000 });
-    if ((await page.getByTestId("note-inspector").count()) === 0) await page.getByRole("button", { name: "文档详情" }).click();
+    if (!(await page.getByTestId("note-inspector").isVisible())) await page.getByRole("button", { name: "文档详情" }).click();
     await page.getByTestId("note-inspector").getByRole("tab", { name: "批注" }).click();
     await expect(page.getByTestId("comment-thread")).toHaveCount(1);
     await expect(page.getByTestId("comment-thread")).toHaveAttribute("data-state", "anchored");
@@ -488,7 +488,7 @@ test("D03 双向定位精确线程，离开编辑视图或批注页清除浮层�
       await activate();
       await expect(draft).toHaveCount(0);
       expect(await page.evaluate(() => document.activeElement?.closest('[data-testid="comment-composer"]') ?? null)).toBeNull();
-      if (target === closeDetail) await expect(panel).toHaveCount(0);
+      if (target === closeDetail) await expect(panel).toBeHidden();
       if (await page.getByRole("tab", { name: "源码", selected: true }).count()) {
         await page.getByRole("tab", { name: "实时预览" }).click();
         await expect(prose(page)).toContainText("文首目标");
@@ -522,14 +522,14 @@ test("D03 双向定位精确线程，离开编辑视图或批注页清除浮层�
     const afterSave = page.waitForRequest((request) => request.postData()?.includes('"comments.list"') === true);
     try {
       await page.getByRole("button", { name: "关闭文档详情" }).click();
-      await expect(panel).toHaveCount(0);
+      await expect(panel).toBeHidden();
       await page.getByRole("button", { name: "文档详情" }).focus();
     } finally {
       await page.evaluate(() => document.dispatchEvent(new Event("comment-test-release-create")));
     }
     await afterSave;
     await expect(page.getByRole("button", { name: "文档详情" })).toBeFocused();
-    await expect(panel).toHaveCount(0);
+    await expect(panel).toBeHidden();
     expect(readAll(vault)).toContain("迟到回执的线程");
   } finally {
     await close();
