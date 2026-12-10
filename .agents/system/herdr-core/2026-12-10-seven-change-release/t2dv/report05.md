@@ -14,6 +14,7 @@ Lead 的 `temp/dev/2026-12-10-seven-release/detail-cpu` 有 7 开、7 关两个�
 ## 真实轨迹与放行
 
 - 原 240 窗口由 Lead 用 `d7215577` 对照复跑。执行日志 `temp/dev/2026-12-10-seven-release/compact-index-budget.log`，指标目录 `temp/dev/2026-12-10-seven-release/compact-index-metrics`。Lead 在整合制品 `dd400be9` 上观察到 240/240 窗口匹配呈现。开详情各次仍有非 GC 长任务，慢帧约 50%，浅色打开 P95 102–110 ms，暗色也有超过 100 ms。索引前移到首帧是待对照验证的解释。候选未达预算。按 Lead 要求，`cb03f57616bf3e56c62d4c15d2f21bf989d1dc29` 在同分支撤回索引实验，保留新增轨迹，供单差复测。
+- 撤回对照整合制品 `c61dc4ff` 在 Apple 两主题均记录 59.88 Hz 渲染节拍。打开详情的 rAF 反馈 P95 从索引实验的 89.5–98.3 ms 降到 75.2–80.7 ms，打开仍各 20/20 个非 GC 长任务，慢帧约 49%–50%。对照匹配 233/240 呈现窗口，缺少的 7 个均在浅色，因此浅色呈现 P95 只能作观察。深色 120/120 窗口齐全，打开呈现 P95 为 92.2–96.1 ms。该次对照不支持采用索引实验，原实现也没有满足长任务与慢帧预算。记录在 `temp/dev/2026-12-10-seven-release/compact-control-metrics`。
 - 新增 `tests/e2e/workflows/ux-motion-extra.spec.ts`。三条独立 Electron 旅程采样三模块连续打断、账本真实 SortableList 拖拽和图片 CollapsibleHeader 可信滚轮往返。沿用实际 1,000 条夹具、1280×800、Apple 亮暗各一次预热和 20 次，沿用原预算。滚轮记录 User Timing、rAF 和 trace，未匹配到指针 EventTiming 时不引用指针呈现结论。
 - 实施者未运行 Electron、120Hz、构建或全仓检查。Lead 接收两个提交及待复跑入口。新轨迹可独立合入，性能候选是否采用以复跑决定。
 
