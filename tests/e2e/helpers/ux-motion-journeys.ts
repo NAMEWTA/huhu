@@ -59,7 +59,12 @@ export async function sampleLedgerOverlays(page: Page, evidence: UxMotionEvidenc
   const closeForm = page.getByRole("dialog", { name: "记一笔", exact: true }).getByRole("button", { name: "取消", exact: true });
   await evidence.measure(page, "ledger-dialog", async (record) => {
     await record(clickMotion(page, openForm, { label: "ledger-dialog-open", feedback: { selector: `${recordForm}[open]` }, animations: recordForm }, pointer));
-    await record(clickMotion(page, closeForm, { label: "ledger-dialog-cancel", feedback: { selector: `${recordForm}[open]`, absent: true }, animations: recordForm }, pointer));
+    await record(clickMotion(page, closeForm, {
+      label: "ledger-dialog-cancel",
+      feedback: { selector: `${recordForm}[open][data-closing]`, opacityBelow: 1 },
+      settled: { selector: `${recordForm}[open]`, absent: true },
+      animations: recordForm,
+    }, pointer));
     await expect(page.locator(recordForm)).toBeHidden();
   });
 
@@ -76,7 +81,12 @@ export async function sampleLedgerOverlays(page: Page, evidence: UxMotionEvidenc
   const done = page.getByRole("dialog", { name: "按类型筛选", exact: true }).getByRole("button", { name: "完成", exact: true });
   await evidence.measure(page, "ledger-anchored-popover", async (record) => {
     await record(clickMotion(page, typeFilter, { label: "ledger-popover-open", feedback: { selector: content }, animations: content }));
-    await record(clickMotion(page, done, { label: "ledger-popover-close", feedback: { selector: content, absent: true }, animations: content }));
+    await record(clickMotion(page, done, {
+      label: "ledger-popover-close",
+      feedback: { selector: `.hu-anchored-popover[data-closing] > ${content}`, opacityBelow: 1 },
+      settled: { selector: content, absent: true },
+      animations: content,
+    }));
     await expect(typeFilter).toBeFocused();
   });
 }

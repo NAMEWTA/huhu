@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 
-type MotionState = { selector: string; absent?: boolean; text?: string };
+type MotionState = { selector: string; absent?: boolean; text?: string; opacityBelow?: number };
 type MotionProbe = {
   label: string;
   feedback: MotionState;
@@ -22,11 +22,12 @@ export async function sampleMotion(page: Page, probe: MotionProbe, act: () => Pr
   await page.evaluate(
     ({ mark, feedback, settled, animations }) => {
       const browser = window as ProbeWindow;
-      const matches = ({ selector, absent, text }: MotionState) => {
+      const matches = ({ selector, absent, text, opacityBelow }: MotionState) => {
         const element = document.querySelector(selector);
         if (absent) return !element;
         if (!element || (text !== undefined && element.textContent?.trim() !== text)) return false;
         if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+        if (opacityBelow !== undefined && Number(getComputedStyle(element).opacity) >= opacityBelow) return false;
         const { top, right, bottom, left } = element.getBoundingClientRect();
         return right > 0 && left < innerWidth && bottom > 0 && top < innerHeight;
       };
