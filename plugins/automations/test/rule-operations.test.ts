@@ -90,9 +90,12 @@ test.each(externalEntries)("%s 无专用凭据启动，也不能自行批准固�
   const { engine } = await start();
   const { external } = await toolsFor(entry, engine);
   const available = await external.list();
-  for (const capability of ["automations.terminal.environment.save", "automations.terminal.external.run", "automations.terminal.approval.approve"]) {
+  for (const capability of ["automations.terminal.environment.save", "automations.terminal.external.run"]) {
     expect(available).not.toContain(capability);
     if (entry === "HTTP MCP") await expect(external.call(capability, {})).rejects.toMatchObject({ code: -32602 });
     else expect(await external.call(capability, {})).toMatchObject({ ok: false });
   }
+  const approval = "automations.terminal.approval.approve";
+  expect(available).not.toContain(approval);
+  expect(await external.call(approval, {})).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
 });
