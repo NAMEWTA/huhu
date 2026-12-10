@@ -601,7 +601,11 @@ test.each(["ended", "running"] as const)("停止回执为 %s 时按原有工作�
   await mount(<HomecliModule section="" onSection={() => {}} />);
   await click(button("开发 的 Space 操作"));
   const remove = [...document.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')].find((item) => item.textContent?.trim() === "删除 Space 配置…")!;
+  expect(remove.disabled).toBe(false);
   await click(remove);
+  await act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
   expect(dialog().textContent).toContain("原终端");
   await act(async () => button("查看停止范围").click());
   expect(capability("homecli.layout.local.get").at(-1)?.[1]).toEqual({ spaceId: space.id });
