@@ -2,7 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import type { TaskDto } from "@huhu/contracts";
-import { CrossfadeSwitch, MotionProvider } from "@huhu/ui";
+import { CrossfadeSwitch, MOTION_TOKENS, MotionProvider } from "@huhu/ui";
 import { act, useMemo, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
@@ -277,7 +277,7 @@ test("详情打开后进入连线按变窄的画布取景，并在关系重排�
   const selectedId = "z";
   await mount({ selectedId });
   // 打开详情时，画布把偏右的选中节点移回视野，左侧候选可能随之移出画布。
-  expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ x: expect.any(Number) }), { duration: 300 });
+  expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ x: expect.any(Number) }), { duration: MOTION_TOKENS.move });
   fixture.viewport.mockClear();
   await click(get("graph-connect-toggle"));
   expect(fixture.viewport).toHaveBeenLastCalledWith({ x: 0, y: 0, zoom: 0.5 }, { duration: 0 });
@@ -570,16 +570,16 @@ test("减少动效：视野外节点立即平移，图节点和边停止高亮�
   expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: expect.any(Number) }), { duration: 0 });
   await mount({ selectedId: "z" });
   expect(get("task-graph").hasAttribute("data-reduced-motion")).toBe(false);
-  expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: expect.any(Number) }), { duration: 300 });
+  expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: expect.any(Number) }), { duration: MOTION_TOKENS.move });
 });
 
 test("系统减少动效在平移途中启用，即使节点已进入视口也立即落到记录的终点", async () => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(500);
   const animation = deferred<boolean>();
-  fixture.viewport.mockImplementation((_target, options) => (options.duration === 300 ? animation.promise : undefined));
+  fixture.viewport.mockImplementation((_target, options) => (options.duration === MOTION_TOKENS.move ? animation.promise : undefined));
   await mount({ selectedId: "z" });
   const [target, options] = fixture.viewport.mock.calls.at(-1)!;
-  expect(options).toEqual({ duration: 300 });
+  expect(options).toEqual({ duration: MOTION_TOKENS.move });
   fixture.getViewport.mockReturnValue({ ...target, x: target.x + 20 });
   await act(async () => {
     systemMotion.matches = true;
