@@ -1216,7 +1216,7 @@ test("详细新建按原型顺序排列通用字段，Agent 目标接在正文�
   render();
   await click(get("task-new"));
   const editor = get("task-editor");
-  const fields = [editorTitle(), ...["task-folder", "task-type", "task-tags", "task-start-at", "task-due", "task-body"].map((id) => get(id))];
+  const fields = [editorTitle(), ...["task-body", "task-folder", "task-tags", "task-start-at", "task-due", "task-type"].map((id) => get(id))];
   function expectFieldOrder(order: HTMLElement[]) {
     for (const [index, field] of order.slice(1).entries()) {
       expect(order[index]!.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
