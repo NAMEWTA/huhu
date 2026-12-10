@@ -105,7 +105,7 @@ export function MailAccountRemovalDialog({ target, onClose, onProgress }: { targ
             </li>
           </ul>
           <p>与该邮箱关联的编辑器将关闭。其他草稿仍在用的附件继续保留。</p>
-          {!!preview.impact.retained && <p>最多保留 {preview.impact.retained} 条可能已经被服务端接受的投递事实，可用 Message-ID 核对。</p>}
+          {!!preview.impact.retained && <p>最多保留 {preview.impact.retained} 条可能已经被服务端接受的投递事实，可在发件箱的技术详情中查阅投递编号。</p>}
         </>
       )}
     </Dialog>
