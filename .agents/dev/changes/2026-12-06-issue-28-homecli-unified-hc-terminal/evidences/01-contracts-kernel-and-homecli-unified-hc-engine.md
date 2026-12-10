@@ -13,3 +13,7 @@
 ## 桌面普通环境配置
 
 `8445fb04` 让桌面启动和分栏启动接受普通环境配置的 ID 与修订，系统将普通值直接传给 HC。私有 HC 夹具读回测试主题字符串，定向能力测试 16/16。Lead 在集成提交 `6caca673` 上另跑 sessions.test.ts，67/67 通过。桌面菜单接线另列在 03。[实现及命令](../../../../system/herdr-core/2026-12-10-seven-change-release/t2dx/report01.md) · [会话回归](../../../../../temp/dev/2026-12-10-seven-release/ordinary-env-sessions.log)
+
+## 12 月 10 日按用户定案复验
+
+`170ca7ae3` 删除专用凭据启动与嵌套 PTY。普通启动环境按修订读写，真实 Core 恢复和会话输出见 [工具与真实 HC 16/16](../../../../../temp/dev/2026-12-10-seven-release/ordinary-only-tools-live.log)、[会话 43 通过、1 跳过](../../../../../temp/dev/2026-12-10-seven-release/ordinary-only-sessions.log)。

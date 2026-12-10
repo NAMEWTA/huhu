@@ -9,3 +9,7 @@
 ## 12 月 10 日接续
 
 `ca137f92` 新增真实前台服务旅程，与 04 共计五个单文件 33 项通过。独立 CLI 启动、控制及 SIGTERM 的进程级结果须在正式 boot 接线后采集。[开发回执](../../../../system/herdr-core/2026-12-10-seven-change-release/t2dj/report03.md)
+
+## 12 月 10 日集成实测
+
+`f55e02d1b` 将 Engine 的两个监听器接到同一资料库。新建实例的本机运行目录权限、MCP 返回的三元组、公开反代高级设置均已修复并复验。[无桌面 CLI 与公开路由 4/4](../../../../../temp/dev/2026-12-10-seven-release/public-host-schema.log)。

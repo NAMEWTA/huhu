@@ -25,3 +25,7 @@ SSH 公开桥（`77066d22`）绑定创建普通 Shell 的会话。Homecli 公开
 ## 12 月 10 日接续
 
 `ca137f92` 提供 Host 设置及前台服务的独立旅程，直接使用生产入口。04/05 共五个定向文件 33 项通过，公开 Host、私有/公开 MCP 注册表及生产停机的桌面 E2E 仍待正式接线。[实际调用方与用例](../../../../system/herdr-core/2026-12-10-seven-change-release/t2dj/report03.md)
+
+## 12 月 10 日集成实测
+
+`f55e02d1b` 将 Engine 的两个监听器接到同一资料库。新建实例的本机运行目录权限、MCP 返回的三元组、公开反代高级设置均已修复并复验。[无桌面 CLI 与公开路由 4/4](../../../../../temp/dev/2026-12-10-seven-release/public-host-schema.log)。

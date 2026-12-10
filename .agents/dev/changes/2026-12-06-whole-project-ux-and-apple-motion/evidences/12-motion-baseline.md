@@ -71,3 +71,7 @@
 构建 `1f8305bf` 将正文编辑器的命令端口改为稳定引用。浅色 120/120、深色 113/120 次操作关联到显式呈现。观测到的开详情 P95 为 66.842–72.984ms，关详情为 45.763–52.738ms，慢帧比例 28.75–45%，打开有 76 个非 GC 长任务。三密度交互通过。[原采样](../../../../../temp/dev/2026-12-10-seven-release/task-editor-ref-metrics/electron-baseline-1796909801720-761970/metrics.json) · [预算与三密度](../../../../../temp/dev/2026-12-10-seven-release/task-editor-ref.log)
 
 构建 `3047d0ae` 的浅深色任务完成预览各 20/20 次呈现，P95 为 25.385/25.832ms，5 秒撤销与离场完成。命令面板打开 P95 为 19.122/18.973ms，抽屉中途反向为 20.684/20.638ms，均各 20/20。上述六组慢帧和非 GC 长任务均为零。[任务完成](../../../../../temp/dev/2026-12-10-seven-release/ui07-shell-motion-metrics/electron-task-completion-1796910193869-771966/metrics.json) · [面板与抽屉](../../../../../temp/dev/2026-12-10-seven-release/ui07-shell-motion-metrics/electron-shell-1796910627958-771966/metrics.json) · [桌面日志](../../../../../temp/dev/2026-12-10-seven-release/ui07-shell-motion.log)
+
+## 12 月 10 日详情样式诊断
+
+保持千行真实 DOM，依次采原实现、稳定根节点兄弟元素的诊断版、恢复原实现。打开中位数分别为 68.5、76.9、74.9 ms，关闭为 33.4、31.8、31.2 ms。该修改未改善打开耗时，保留现有实现。此轮为定位实验，正式性能预算仍待通过。[三轮原始窗口](../../../../../temp/dev/2026-12-10-seven-release/detail-tooltip-probe/test.log)。

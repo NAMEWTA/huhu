@@ -3,3 +3,7 @@
 真实 Linux Electron 开发构建 `ae21e4b3` 以默认 Shell 和普通 Agent 环境各启动一次。界面配置的普通值由独立 Node 探针读回，核对三路 TTY、键入与粘贴、程序自己的无回显输入、终端尺寸、HC 持有的 PID 和参数。临时桌面的 Engine 确实退出，用户从工作台重启后取得新 Engine PID；原 HC 与终端进程仍在并可输入，退出码 17，探针只启动一次。该例用时 11.0 秒。实包及工具可见范围仍待最终候选。[用例及进程断言](../../../../../tests/e2e/agents/linux-environment.spec.ts) · [复验日志](../../../../../temp/dev/2026-12-10-seven-release/node-pty-restart.log)
 
 首轮修正了 Agent 下拉可访问名称；第二轮发现对健康引擎调用 restart 会保持原实例，现已改为经该测试桌面的 Utility 进程身份确认故障并验证工作台恢复。[首次重启观测](../../../../../temp/dev/2026-12-10-seven-release/node-pty-label.log) · [探针实施回执](../../../../system/herdr-core/2026-12-10-seven-change-release/t2dx/report04.md)
+
+## 12 月 10 日按用户定案复验
+
+`170ca7ae3` 制品及 `8e1b40fef` 启动选项定位在真实 Linux 上核对键盘/粘贴、程序关闭回显、尺寸、Engine 进程重启后原 Core 与终端进程、退出码 17。[Electron 两条旅程](../../../../../temp/dev/2026-12-10-seven-release/ordinary-only-start-options.log)。同版本正式安装包尚待最终验收。
