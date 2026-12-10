@@ -689,6 +689,12 @@
     justify-content: space-between;
     gap: 14px;
   }
+  /* Match useNarrowNavigation during the first layout, before React removes the rail. */
+  @media (width < 820px) {
+    .workbench > .rail {
+      display: none;
+    }
+  }
   .hu-rail-scroll {
     display: flex;
     flex-direction: column;
