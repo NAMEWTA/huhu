@@ -65,17 +65,31 @@ export async function sshSessionPanel(page: Page, name: "文件" | "隧道" | "�
   return workspace;
 }
 
+/** Resolve the open menu through its trigger, including when the menu is portalled. */
+export async function controlledMenu(trigger: Locator) {
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  const id = await trigger.getAttribute("aria-controls");
+  if (!id) throw new Error("菜单触发器缺少 aria-controls");
+  const menu = trigger.page().getByRole("menu").and(trigger.page().locator(`[id=${JSON.stringify(id)}]`));
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
 /** 文件面板「⋮ 更多」菜单：打开后点选条目（勾选项用 menuitemcheckbox）。 */
 export async function fileMore(files: Locator, name: string, kind: "menuitem" | "menuitemcheckbox" = "menuitem") {
-  await files.getByRole("button", { name: "更多", exact: true }).click();
-  await files.getByRole(kind, { name, exact: true }).click();
+  const trigger = files.getByRole("button", { name: "更多", exact: true });
+  await trigger.click();
+  const menu = await controlledMenu(trigger);
+  await menu.getByRole(kind, { name, exact: true }).click();
 }
 
 /** 行末「操作 <文件名>」菜单：点选属性、编辑、下载、重命名、删除等条目。 */
 export async function fileRowAction(files: Locator, file: string, action: string) {
   const name = `操作 ${file}`;
-  await files.getByRole("button", { name, exact: true }).click();
-  await files.getByRole("menu", { name, exact: true }).getByRole("menuitem", { name: action, exact: true }).click();
+  const trigger = files.getByRole("button", { name, exact: true });
+  await trigger.click();
+  const menu = await controlledMenu(trigger);
+  await menu.getByRole("menuitem", { name: action, exact: true }).click();
 }
 
 /** 文件面板地址栏：切换为单行完整路径并跳转（Enter）。 */

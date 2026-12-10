@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
-import { desktopCall, fileMore, sshSetting, sshSidebar } from "./workbench.js";
+import { controlledMenu, desktopCall, fileMore, sshSetting, sshSidebar } from "./workbench.js";
 
 test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独立文件保留各自租约", async () => {
   const server = await startFakeSsh({ password: "pw" });
@@ -141,10 +141,10 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
 
     // 更多菜单：ArrowDown 打开并进入第一项，位于视口内，Esc 关闭并回焦触发器。
     const more = toolbar.getByRole("button", { name: "更多", exact: true });
-    const menu = files.getByRole("menu", { name: "更多", exact: true });
     await more.focus();
     await page.keyboard.press("ArrowDown");
-    await expect(menu).toBeVisible();
+    const menu = await controlledMenu(more);
+    await expect(menu).toHaveAccessibleName("更多");
     await expect(menu.getByRole("menuitem", { name: "新建文件", exact: true })).toBeFocused();
     const bounds = (await menu.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -221,9 +221,9 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     await expect(panelToggle).toHaveAttribute("aria-expanded", "false");
     await panelToggle.click();
     await more.press("ArrowDown");
-    await expect(menu).toBeVisible();
+    const drawerMenu = await controlledMenu(more);
     await page.keyboard.press("Escape");
-    await expect(menu).toBeHidden();
+    await expect(drawerMenu).toBeHidden();
     await expect(panel).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
@@ -237,7 +237,11 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     await expect(standalone.getByRole("toolbar", { name: "远端文件操作" })).toBeVisible();
     await expect(standalone.getByRole("navigation", { name: "远端路径导航" })).toBeVisible();
     await expect(standalone.getByRole("button", { name: "item-00.txt", exact: true })).toBeVisible();
-    await expect(standalone.getByRole("menuitem", { name: "在新页签打开独立文件视图" })).toHaveCount(0);
+    const standaloneMore = standalone.getByRole("button", { name: "更多", exact: true });
+    await standaloneMore.click();
+    const standaloneMenu = await controlledMenu(standaloneMore);
+    await expect(standaloneMenu.getByRole("menuitem", { name: "在新页签打开独立文件视图" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
   } finally {
     await close();
     await server.close();
