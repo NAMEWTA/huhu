@@ -162,7 +162,14 @@ function cssDiagnostics(sources, plugins) {
     if (moduleIds.some((id) => [id, "hu-" + id, "hu-module-" + id].some((prefix) => value === prefix || value.startsWith(prefix + "-")))) return true;
     return pluginClasses.has(value) && !sharedClasses.has(value) && !authoredControls.test(value);
   };
-  const isControl = (node) => authoredControls.test(node.type === "class" ? node.value : node.attribute);
+  const isControl = (node) => {
+    if (!authoredControls.test(node.type === "class" ? node.value : node.attribute)) return false;
+    // Neither an excluded badge nor a button inside :has() receives this declaration.
+    for (let parent = node.parent; parent; parent = parent.parent) {
+      if (parent.type === "pseudo" && [":not", ":has"].includes(parent.value)) return false;
+    }
+    return true;
+  };
   for (const { file, rule, groups } of rules) {
     if (isCoreCss(file)) {
       if (!(rule.nodes ?? []).some((node) => node.type === "decl" && !slotProperty.test(node.prop))) continue;
