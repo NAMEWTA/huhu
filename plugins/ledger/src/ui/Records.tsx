@@ -1,7 +1,26 @@
 import { ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
-import { Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, DataTable, Dialog, EmptyState, FormDialog, Select, SortableControls, SortableList, type DateRange } from "@huhu/ui";
+import {
+  ActionMenu,
+  Banner,
+  IconButton,
+  useWorkbenchFeedback,
+  type MenuAction,
+  Button,
+  CalendarDateRangeField,
+  Card,
+  ChoiceSwitch,
+  DataTable,
+  Dialog,
+  EmptyState,
+  FormDialog,
+  SearchBox,
+  Select,
+  SortableControls,
+  SortableList,
+  type DateRange,
+} from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
-import { CircleAlert, ListFilter, Plus, RotateCcw, X } from "lucide-react";
+import { CircleAlert, ListFilter, MoreHorizontal, Plus, RotateCcw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
@@ -10,7 +29,7 @@ import type { CsvResult } from "../shared/imports.js";
 import { defaultCards, type ReportCards } from "../shared/reports.js";
 import { LedgerLayout } from "./LedgerLayout.js";
 import { LedgerMoneySummary, ledgerDatePresets } from "./presentation.js";
-import { FinancialNotesButton } from "./FinancialNotes.js";
+import { FinancialNotes, FinancialNotesButton } from "./FinancialNotes.js";
 import { ImportWizard } from "./ImportWizard.js";
 import { OverviewActivityCards, OverviewReportCharts, type CycleTarget } from "./OverviewActivity.js";
 import { ReconciliationDialog, type ReconciliationTarget } from "./ReconciliationDialog.js";
@@ -20,19 +39,41 @@ import { bookVersion, currencies, displayMoney, downloadFile, fieldValue, Ledger
 
 type Editor = { book: Book; row?: RecordView };
 type Batch = { input: z.infer<typeof InputBatch>; preview: BatchPreview };
-type FilterDraft = {
-  filters: RecordFilters;
-  dates: DateRange | null;
-  onlyOffset: boolean;
-  values: Record<string, string>;
-  version: number;
-};
+const textFilterKeys = ["toAccountId", "categoryId", "tagId", "payee", "memo"] as const;
+
+function resolveRecordAmounts(min: string, max: string, currency: string | undefined) {
+  if (!min && !max) return {};
+  if (!currency) return { error: "筛选金额时请选择对应币种" };
+  try {
+    const minMinor = min ? ledgerDecimalToMinor(min, currency) : undefined;
+    const maxMinor = max ? ledgerDecimalToMinor(max, currency) : undefined;
+    if (minMinor && maxMinor && BigInt(minMinor) > BigInt(maxMinor)) return { error: "最小金额须小于或等于最大金额" };
+    return { currency, minMinor, maxMinor };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "请检查金额范围" };
+  }
+}
 
 const pageSize = 25;
 const typeOptions = RecordKind.options.map((id) => ({ id, label: recordKinds[id] }));
 
 function amount(record: LedgerRecord) {
   return record.type === "transfer" ? `${displayMoney(record.fromAmountMinor, record.fromCurrency)} → ${displayMoney(record.toAmountMinor, record.toCurrency)}` : displayMoney(record.amountMinor, record.currency);
+}
+
+function RecordActions({ row, locked, edit, items }: { row: RecordView; locked: boolean; edit(): void; items: MenuAction[] }) {
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const label = `${row.title}的更多操作`;
+  return (
+    <div className="ledger-record-actions">
+      <Button disabled={locked} variant="ghost" controlSize="compact" aria-label={`编辑 ${row.title}`} onClick={edit}>
+        编辑
+      </Button>
+      <IconButton ref={setAnchor} icon={MoreHorizontal} label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
+      <ActionMenu anchor={anchor} align="end" label={label} open={open} onOpenChange={setOpen} items={items} />
+    </div>
+  );
 }
 
 export function RecordsSection({
@@ -54,38 +95,68 @@ export function RecordsSection({
   closeLinkedRecord(): void;
   openResource(path: string): void;
 }) {
-  const [filters, setFilters] = useState<RecordFilters>({});
-  const [page, setPage] = useState(1);
+  const [picked, setPicked] = useState<Pick<RecordFilters, "types" | "accountIds">>({});
   const [dates, setDates] = useState<DateRange | null>(null);
-  const [onlyOffset, setOnlyOffset] = useState(false);
-  const includeOffset = filters.offset !== false;
-  const [formVersion, setFormVersion] = useState(0);
-  const records = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, filters, page, pageSize });
+  const [offset, setOffset] = useState<boolean>();
+  const includeOffset = offset !== false;
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
+  const view = accounts.data;
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const bookCurrencies = new Set(view?.accounts.map(({ currency }) => currency) ?? [book.defaultCurrency]);
+  const inferredCurrency = bookCurrencies.size === 1 ? bookCurrencies.values().next().value : undefined;
+  const chosenCurrency = formValues["currency"] || undefined;
+  const range = resolveRecordAmounts(formValues["min"]?.trim() ?? "", formValues["max"]?.trim() ?? "", chosenCurrency ?? inferredCurrency);
+  const currency = chosenCurrency ?? range.currency;
+  const filters: RecordFilters = {
+    ...picked,
+    ...dates,
+    ...(query && { query }),
+    ...(offset !== undefined && { offset }),
+    ...(currency && { currency }),
+    ...(range.minMinor && { minMinor: range.minMinor }),
+    ...(range.maxMinor && { maxMinor: range.maxMinor }),
+    ...Object.fromEntries(textFilterKeys.flatMap((key) => (formValues[key]?.trim() ? [[key, formValues[key].trim()]] : []))),
+  };
+  const filterKey = JSON.stringify(filters);
+  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
+  const page = paging.key === filterKey ? paging.page : 1;
+  const setPage = (next: number) => setPaging({ key: filterKey, page: next });
+  const records = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, filters, page, pageSize });
   const [editor, setEditor] = useState<Editor>();
   const [attachment, setAttachment] = useState<string>();
+  const [financialRecord, setFinancialRecord] = useState<RecordView>();
+  const [pendingDelete, setPendingDelete] = useState<string>();
+  const deleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [reconciliation, setReconciliation] = useState<ReconciliationTarget>();
   const [selection, setSelection] = useState<RecordView[]>([]);
   const [batchAction, setBatchAction] = useState<"update" | "delete">();
   const [batch, setBatch] = useState<Batch>();
   const [batchField, setBatchField] = useState("memo");
-  const [localError, setLocalError] = useState<string>();
-  // 窄于 760px 时筛选收成一个按钮并居中弹出；弹窗里的字段取自最近一次「应用」的值，没点「应用」的输入不会生效。
-  const [filterDraft, setFilterDraft] = useState<FilterDraft | null>(null);
-  const [applied, setApplied] = useState<Record<string, string>>({});
+  const [filterOpen, setFilterOpen] = useState(false);
   const { narrow, attach } = useNarrowContainer(760);
-  const draft = narrow ? filterDraft : null;
-  const formFilters = draft?.filters ?? filters;
-  const formDates = draft ? draft.dates : dates;
-  const formOnlyOffset = draft?.onlyOffset ?? onlyOffset;
-  const formValues = draft?.values ?? applied;
-  const dialogForm = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const action = useLedgerAction();
+  const feedback = useWorkbenchFeedback("reminders");
+  useEffect(
+    () => () => {
+      if (deleteTimer.current) clearTimeout(deleteTimer.current);
+    },
+    [book.id],
+  );
   const locked = readOnly || book.status === "archived";
-  const view = accounts.data;
   const data = records.data;
+  if (paging.key !== filterKey) {
+    setPage(1);
+    setSelection([]);
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 220);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
     if (quickEntry && view && !locked) {
@@ -94,72 +165,17 @@ export function RecordsSection({
     }
   }, [consumeQuickEntry, locked, quickEntry, view]);
 
-  useEffect(() => {
-    if (!narrow) setFilterDraft(null);
-  }, [narrow]);
-
-  function openFilters() {
-    setLocalError(undefined);
-    setFilterDraft({
-      filters,
-      dates: filters.from && filters.to ? { from: filters.from, to: filters.to } : null,
-      onlyOffset: filters.offset === true,
-      values: applied,
-      version: 0,
+  function changePicked<K extends "types" | "accountIds">(key: K, value: NonNullable<RecordFilters[K]>) {
+    setPicked((current) => {
+      const next = { ...current };
+      if (value.length) next[key] = value;
+      else delete next[key];
+      return next;
     });
   }
 
-  function closeFilters() {
-    setLocalError(undefined);
-    setFilterDraft(null);
-  }
-
-  function replaceFilters(next: RecordFilters) {
-    setFilters(next);
-    setSelection([]);
-    setPage(1);
-  }
-
-  function changePicked<K extends "types" | "accountIds">(key: K, value: NonNullable<RecordFilters[K]>) {
-    const next = { ...formFilters };
-    if (value.length) next[key] = value;
-    else delete next[key];
-    if (draft) setFilterDraft({ ...draft, filters: next });
-    else replaceFilters(next);
-  }
-
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setLocalError(undefined);
-    const form = new FormData(event.currentTarget);
-    const value = (name: string) => fieldValue(form, name);
-    const currency = value("currency") as RecordFilters["currency"];
-    const min = value("min");
-    const max = value("max");
-    try {
-      if ((min || max) && !currency) throw new Error("筛选金额时请选择对应币种");
-      const minMinor = min ? ledgerDecimalToMinor(min, currency!) : undefined;
-      const maxMinor = max ? ledgerDecimalToMinor(max, currency!) : undefined;
-      if (minMinor && maxMinor && BigInt(minMinor) > BigInt(maxMinor)) throw new Error("最小金额须小于或等于最大金额");
-      setApplied(Object.fromEntries(["query", "toAccountId", "currency", "categoryId", "tagId", "min", "max", "payee", "memo"].map((name) => [name, value(name)])));
-      if (draft) {
-        setDates(formDates);
-        setOnlyOffset(formOnlyOffset);
-        closeFilters();
-      }
-      replaceFilters({
-        ...formDates,
-        ...(formFilters.types && { types: formFilters.types }),
-        ...(formFilters.accountIds && { accountIds: formFilters.accountIds }),
-        ...(currency && { currency }),
-        ...(minMinor && { minMinor }),
-        ...(maxMinor && { maxMinor }),
-        ...(formFilters.offset === false ? { offset: false } : formOnlyOffset ? { offset: true } : {}),
-        ...Object.fromEntries(["query", "toAccountId", "categoryId", "tagId", "payee", "memo"].flatMap((name) => (value(name) ? [[name, value(name)]] : []))),
-      });
-    } catch (error) {
-      setLocalError(error instanceof Error ? error.message : "请检查筛选条件");
-    }
+  function changeField(name: string, value: string) {
+    setFormValues((current) => ({ ...current, [name]: value }));
   }
 
   function changeSelection(keys: ReadonlySet<string>) {
@@ -230,26 +246,24 @@ export function RecordsSection({
         </option>
       ));
 
-  const searchField = <input type="search" aria-label="搜索流水" placeholder="搜索备注、交易方…" name="query" maxLength={500} defaultValue={formValues["query"] ?? ""} />;
-  const rangeField = (
-    <CalendarDateRangeField label="流水期间" timeZone={view.zone} value={formDates} onChange={(next) => (draft ? setFilterDraft({ ...draft, dates: next }) : setDates(next))} presets={ledgerDatePresets(view.businessDate)} />
-  );
+  const searchField = <SearchBox label="搜索流水" placeholder="搜索备注、交易方…" maxLength={500} value={search} onChange={setSearch} />;
+  const rangeField = <CalendarDateRangeField label="流水期间" timeZone={view.zone} value={dates} onChange={setDates} presets={ledgerDatePresets(view.businessDate)} />;
   const pickers = (
     <>
-      <RecordFilterPicker label="类型" options={typeOptions} value={formFilters.types ?? []} onChange={(types) => changePicked("types", types)} />
-      <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={formFilters.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
+      <RecordFilterPicker label="类型" options={typeOptions} value={picked.types ?? []} onChange={(types) => changePicked("types", types)} />
+      <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={picked.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
     </>
   );
   const advancedFields = (
     <div className="hu-toolbar">
       <LedgerField label="转入账户">
-        <Select name="toAccountId" defaultValue={formValues["toAccountId"] ?? ""}>
+        <Select name="toAccountId" value={formValues["toAccountId"] ?? ""} onChange={(event) => changeField("toAccountId", event.currentTarget.value)}>
           <option value="">全部</option>
           {optionAccounts}
         </Select>
       </LedgerField>
       <LedgerField label="币种">
-        <Select name="currency" defaultValue={formValues["currency"] ?? ""}>
+        <Select name="currency" value={formValues["currency"] ?? ""} onChange={(event) => changeField("currency", event.currentTarget.value)}>
           <option value="">全部</option>
           {currencyOptions.map((value) => (
             <option key={value}>{value}</option>
@@ -257,52 +271,42 @@ export function RecordsSection({
         </Select>
       </LedgerField>
       <LedgerField label="分类">
-        <Select name="categoryId" defaultValue={formValues["categoryId"] ?? ""}>
+        <Select name="categoryId" value={formValues["categoryId"] ?? ""} onChange={(event) => changeField("categoryId", event.currentTarget.value)}>
           <option value="">全部</option>
           {dictionaryOptions("category")}
         </Select>
       </LedgerField>
       <LedgerField label="标签">
-        <Select name="tagId" defaultValue={formValues["tagId"] ?? ""}>
+        <Select name="tagId" value={formValues["tagId"] ?? ""} onChange={(event) => changeField("tagId", event.currentTarget.value)}>
           <option value="">全部</option>
           {dictionaryOptions("tag")}
         </Select>
       </LedgerField>
       <label className="ledger-option">
-        <input
-          type="checkbox"
-          checked={formOnlyOffset}
-          disabled={formFilters.offset === false}
-          onChange={(event) => (draft ? setFilterDraft({ ...draft, onlyOffset: event.currentTarget.checked }) : setOnlyOffset(event.currentTarget.checked))}
-        />
+        <input type="checkbox" checked={offset === true} disabled={!includeOffset} onChange={(event) => setOffset(event.currentTarget.checked ? true : undefined)} />
         只看已平账流水
       </label>
       <LedgerField label="最小金额">
-        <input name="min" inputMode="decimal" defaultValue={formValues["min"] ?? ""} />
+        <input name="min" inputMode="decimal" value={formValues["min"] ?? ""} onChange={(event) => changeField("min", event.currentTarget.value)} />
       </LedgerField>
       <LedgerField label="最大金额">
-        <input name="max" inputMode="decimal" defaultValue={formValues["max"] ?? ""} />
+        <input name="max" inputMode="decimal" value={formValues["max"] ?? ""} onChange={(event) => changeField("max", event.currentTarget.value)} />
       </LedgerField>
       <LedgerField label="交易对方">
-        <input name="payee" maxLength={500} defaultValue={formValues["payee"] ?? ""} />
+        <input name="payee" maxLength={500} value={formValues["payee"] ?? ""} onChange={(event) => changeField("payee", event.currentTarget.value)} />
       </LedgerField>
       <LedgerField label="备注包含">
-        <input name="memo" maxLength={500} defaultValue={formValues["memo"] ?? ""} />
+        <input name="memo" maxLength={500} value={formValues["memo"] ?? ""} onChange={(event) => changeField("memo", event.currentTarget.value)} />
       </LedgerField>
     </div>
   );
   function clearFilters() {
-    replaceFilters({});
-    setFormVersion((version) => version + 1);
+    setPicked({});
     setDates(null);
-    setOnlyOffset(false);
-    setApplied({});
-    setLocalError(undefined);
-  }
-
-  function clearFilterDraft() {
-    setLocalError(undefined);
-    setFilterDraft((current) => current && { filters: {}, dates: null, onlyOffset: false, values: {}, version: current.version + 1 });
+    setOffset(undefined);
+    setFormValues({});
+    setSearch("");
+    setQuery("");
   }
 
   const bulkActions =
@@ -317,10 +321,61 @@ export function RecordsSection({
     ) : null;
 
   const displayBook = data?.book ?? book;
+  async function deleteOne(record: LedgerRecord) {
+    const latest = await action.run<RecordsPage>("ledger.records.list", { bookId: book.id, pageSize: 1 }, false);
+    if (!latest) return false;
+    const input = {
+      ...bookVersion(latest.book),
+      selection: [{ recordId: record.id, recordRevision: record.revision }],
+      action: { kind: "delete" as const },
+    };
+    const preview = await action.run<BatchPreview>("ledger.records.previewBatch", input, false);
+    if (!preview) return false;
+    return Boolean(await action.run("ledger.records.confirmBatch", { ...input, previewId: preview.previewId }));
+  }
+
+  function scheduleDelete(row: RecordView) {
+    if (deleteTimer.current || pendingDelete || locked) return;
+    setPendingDelete(row.record.id);
+    deleteTimer.current = setTimeout(() => {
+      deleteTimer.current = null;
+      void deleteOne(row.record).then((removed) => {
+        setPendingDelete(undefined);
+        if (removed) setSelection((previous) => previous.filter(({ record }) => record.id !== row.record.id));
+        else feedback("无法删除流水，请刷新后重试。", "error");
+      });
+    }, 5000);
+    feedback("将在 5 秒后删除流水。", "info", {
+      action: {
+        label: "撤销",
+        onClick: () => {
+          if (!deleteTimer.current) return;
+          clearTimeout(deleteTimer.current);
+          deleteTimer.current = null;
+          setPendingDelete(undefined);
+        },
+      },
+    });
+  }
+
+  async function clone(row: RecordView) {
+    const copy = await action.run<LedgerRecord>("ledger.records.clone", { ...bookVersion(displayBook), recordId: row.record.id, recordRevision: row.record.revision });
+    if (copy)
+      feedback("已复制流水。", "success", {
+        action: {
+          label: "撤销",
+          onClick: () =>
+            void deleteOne(copy).then((removed) => {
+              if (!removed) feedback("无法撤销复制，流水可能已变更。", "error");
+            }),
+        },
+      });
+  }
+
   const canAdd = !locked && view.accounts.some(({ status }) => status === "active");
   const createRecord = () => setEditor({ book: view.book });
   const editRecord = (row: RecordView) => setEditor({ book: displayBook, row });
-  const filtered = Object.keys(filters).length > 0;
+  const filtered = Object.keys(filters).length > 0 || Boolean(search || formValues["min"] || formValues["max"]);
 
   return (
     <LedgerLayout
@@ -348,15 +403,7 @@ export function RecordsSection({
       }
       toolbarEnd={
         <div className="ledger-option">
-          <ChoiceSwitch
-            label="包含已平账流水"
-            checked={includeOffset}
-            onChange={(checked) => {
-              if (!checked) setOnlyOffset(false);
-              const { offset: _offset, ...remaining } = filters;
-              replaceFilters(checked ? remaining : { ...remaining, offset: false });
-            }}
-          />
+          <ChoiceSwitch label="包含已平账流水" checked={includeOffset} onChange={(checked) => setOffset(checked ? undefined : false)} />
           <span aria-hidden>包含已平账流水</span>
         </div>
       }
@@ -364,19 +411,18 @@ export function RecordsSection({
       <span ref={attach} hidden data-ledger-measure="" />
       {narrow ? (
         <div className="hu-toolbar">
-          <Button icon={ListFilter} aria-haspopup="dialog" data-active={Object.keys(filters).length ? "" : undefined} onClick={openFilters}>
+          <Button icon={ListFilter} aria-haspopup="dialog" data-active={filtered ? "" : undefined} onClick={() => setFilterOpen(true)}>
             筛选
           </Button>
-          {Object.keys(filters).length ? <Button onClick={clearFilters}>清除筛选</Button> : null}
+          {filtered && <Button onClick={clearFilters}>清除筛选</Button>}
         </div>
       ) : (
-        <form key={formVersion} className="ledger-record-filters" aria-label="筛选流水" onSubmit={applyFilters}>
+        <form className="ledger-record-filters" role="search" aria-label="筛选流水" onSubmit={(event) => event.preventDefault()}>
           <div className="hu-toolbar">
             {searchField}
             {rangeField}
             {pickers}
-            <Button type="submit">应用筛选</Button>
-            <Button onClick={clearFilters}>清除筛选</Button>
+            {filtered && <Button onClick={clearFilters}>清除筛选</Button>}
           </div>
           <details className="hu-form-advanced">
             <summary>更多筛选</summary>
@@ -384,7 +430,7 @@ export function RecordsSection({
           </details>
         </form>
       )}
-      {((!draft && localError) || (!batchAction && action.error)) && <Banner tone="danger">{(!draft && localError) || action.error}</Banner>}
+      {((!narrow && range.error) || (!batchAction && action.error)) && <Banner tone="danger">{(!narrow && range.error) || action.error}</Banner>}
       <section className="ledger-record-table">
         <div className="hu-toolbar">
           <h3>流水明细</h3>
@@ -403,7 +449,7 @@ export function RecordsSection({
         ) : null}
         <DataTable
           label="流水明细"
-          rows={records.isError ? [] : (data?.rows ?? [])}
+          rows={records.isError ? [] : (data?.rows.filter(({ record }) => record.id !== pendingDelete) ?? [])}
           rowKey={(row) => row.record.id}
           loading={records.isPending}
           loadingLabel="正在读取流水…"
@@ -455,9 +501,11 @@ export function RecordsSection({
               width: 176,
               cell: (row) => (
                 <span>
-                  <Button variant="ghost" onClick={() => openLinkedRecord(row.record.id)}>{row.title}</Button>
+                  <Button variant="ghost" onClick={() => openLinkedRecord(row.record.id)}>
+                    {row.title}
+                  </Button>
                   {row.offset ? " · 已平账" : ""}
-                  {row.legacyOffset ? " · 旧报表排除" : ""}
+                  {row.legacyOffset ? " · 历史平账标记" : ""}
                 </span>
               ),
             },
@@ -474,58 +522,32 @@ export function RecordsSection({
             },
             { id: "amount", header: "金额", width: 132, compact: true, className: "ledger-amount", cell: ({ record }) => amount(record) },
           ]}
-          rowActionsWidth={300}
+          rowActionsWidth={114}
           rowActions={(row) => (
-            <div className="ledger-record-actions">
-              <Button disabled={locked} variant="ghost" controlSize="compact" aria-label={`编辑 ${row.title}`} onClick={() => editRecord(row)}>
-                编辑
-              </Button>
-              <Button
-                disabled={locked || action.working}
-                variant="ghost"
-                controlSize="compact"
-                aria-label={`复制 ${row.title}`}
-                onClick={() =>
-                  void action.run("ledger.records.clone", {
-                    ...bookVersion(displayBook),
-                    recordId: row.record.id,
-                    recordRevision: row.record.revision,
-                  })
-                }
-              >
-                复制
-              </Button>
-              <Button variant="ghost" controlSize="compact" aria-label={`凭证 ${row.title}`} onClick={() => setAttachment(row.record.id)}>
-                凭证{row.attachments.some(({ missing }) => missing) ? " · 缺失" : row.attachments.length ? ` ${row.attachments.length}` : ""}
-              </Button>
-              <FinancialNotesButton book={book} owner={{ kind: "record", id: row.record.id }} title={row.title} readOnly={readOnly} openResource={openResource} />
-              {row.record.type !== "transfer" && (
-                <Button
-                  variant="ghost"
-                  controlSize="compact"
-                  disabled={locked}
-                  aria-label={`${row.offset ? "撤销平账" : "平账"} ${row.title}`}
-                  onClick={() => setReconciliation({ mode: row.offset ? "undo" : "offset", recordId: row.record.id })}
-                >
-                  {row.offset ? "撤销平账" : "平账"}
-                </Button>
-              )}
-              {row.legacyOffset && (
-                <Button
-                  disabled={locked || action.working}
-                  variant="ghost"
-                  controlSize="compact"
-                  onClick={() =>
-                    void action.run("ledger.reconciliation.clearLegacyOffset", {
-                      ...bookVersion(displayBook),
-                      recordId: row.record.id,
-                    })
-                  }
-                >
-                  清除旧平账标记
-                </Button>
-              )}
-            </div>
+            <RecordActions
+              row={row}
+              locked={locked || pendingDelete === row.record.id}
+              edit={() => editRecord(row)}
+              items={[
+                { id: "clone", label: "复制", disabled: locked || action.working || pendingDelete === row.record.id, run: () => void clone(row) },
+                { id: "attachments", label: "票据附件", run: () => setAttachment(row.record.id) },
+                { id: "notes", label: "财务笔记", run: () => setFinancialRecord(row) },
+                ...(row.record.type === "transfer" ? [] : [{ id: "reconcile", label: row.offset ? "撤销平账" : "平账", disabled: locked, run: () => setReconciliation({ mode: row.offset ? "undo" : "offset", recordId: row.record.id }) }]),
+                ...(row.legacyOffset
+                  ? [
+                      {
+                        id: "clear-offset",
+                        label: "清除历史平账标记",
+                        disabled: locked || action.working,
+                        run: () => {
+                          void action.run("ledger.reconciliation.clearLegacyOffset", { ...bookVersion(displayBook), recordId: row.record.id });
+                        },
+                      },
+                    ]
+                  : []),
+                { id: "delete", label: pendingDelete === row.record.id ? "等待删除" : "删除流水", tone: "danger", disabled: locked || action.working || Boolean(pendingDelete), run: () => scheduleDelete(row) },
+              ]}
+            />
           )}
         />
         {data && !records.isError ? (
@@ -542,26 +564,25 @@ export function RecordsSection({
       </section>
       {editor && <RecordEditor book={editor.book} view={view} {...(editor.row && { row: editor.row })} onClose={() => setEditor(undefined)} />}
       <FormDialog
-        open={draft !== null}
+        open={narrow && filterOpen}
         title="筛选流水"
-        error={localError}
-        onClose={closeFilters}
+        error={range.error}
+        onClose={() => setFilterOpen(false)}
         dismissOnBackdrop
         main={
-          <div className="hu-stack" key={draft?.version ?? 0}>
+          <div className="hu-stack">
             {searchField}
             {rangeField}
             {pickers}
             {advancedFields}
           </div>
         }
-        onSubmit={applyFilters}
-        actions={(formId) => (
+        onSubmit={(event) => event.preventDefault()}
+        actions={() => (
           <>
-            <Button onClick={closeFilters}>取消</Button>
-            <Button onClick={clearFilterDraft}>清除筛选</Button>
-            <Button type="submit" form={formId} variant="primary">
-              应用筛选
+            {filtered && <Button onClick={clearFilters}>清除筛选</Button>}
+            <Button variant="primary" onClick={() => setFilterOpen(false)}>
+              完成
             </Button>
           </>
         )}
@@ -570,6 +591,7 @@ export function RecordsSection({
       {importOpen && <ImportWizard view={view} onClose={() => setImportOpen(false)} />}
       {reconciliation && <ReconciliationDialog view={view} target={reconciliation} filters={filters} onClose={() => setReconciliation(undefined)} />}
       {attachment && <AttachmentsDialog book={data?.book ?? view.book} recordId={attachment} readOnly={locked} onClose={() => setAttachment(undefined)} />}
+      {financialRecord && <FinancialNotes book={book} owner={{ kind: "record", id: financialRecord.record.id }} title={financialRecord.title} readOnly={readOnly} close={() => setFinancialRecord(undefined)} openResource={openResource} />}
       {batchAction && (
         <Dialog
           open
@@ -594,7 +616,7 @@ export function RecordsSection({
             <p>已选 {selection.length} 笔流水。</p>
             {batch ? (
               <p>
-                此次变更涉及 {batch.preview.count} 笔和 {batch.preview.attachmentCount} 份受管凭证。
+                此次变更涉及 {batch.preview.count} 笔和 {batch.preview.attachmentCount} 份票据附件。
               </p>
             ) : (
               batchAction === "update" && (

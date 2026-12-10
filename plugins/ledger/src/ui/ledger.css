@@ -98,6 +98,27 @@
   .ledger-record-filters input[type="search"] {
     inline-size: min(14rem, 100%);
   }
+  .ledger-record-totals,
+  .ledger-budget-totals,
+  .ledger-budget-progress,
+  .ledger-summary-grid,
+  .ledger-calendar [data-calendar-selected],
+  .ledger-calendar td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ledger-record-filters > details[open] > .hu-toolbar,
+  .ledger-summary-grid,
+  .ledger-transfer-field {
+    animation: ledger-details-enter var(--motion-soft-enter) var(--ease-out);
+  }
+
+  @keyframes ledger-details-enter {
+    from {
+      opacity: 0;
+    }
+  }
+
   .ledger-record-totals {
     display: flex;
     flex-wrap: wrap;
@@ -119,7 +140,7 @@
   }
   .ledger-record-actions {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
     gap: var(--space-1);
   }
