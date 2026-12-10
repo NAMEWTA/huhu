@@ -742,6 +742,28 @@ test("hc01 A14 窄窗的机器行展开完整 SSH 目标与原因，键盘重试
     await page.getByTestId("homecli-sidebar-drawer").getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
     await expect(dialog.getByRole("button", { name: "添加 HC 机器" })).toBeVisible();
+    for (const [width, padding] of [
+      [440, "10px"],
+      [441, "22px"],
+    ] as const) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+      const edges = dialog.locator(":scope > :is(.hu-modal-head, .hu-modal-body)");
+      await expect
+        .poll(() =>
+          edges.evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const style = getComputedStyle(node);
+              return [style.paddingInlineStart, style.paddingInlineEnd];
+            }),
+          ),
+        )
+        .toEqual([
+          [padding, padding],
+          [padding, padding],
+        ]);
+    }
+    await page.setViewportSize({ width: 520, height: 640 });
     const row = dialog.locator('[data-machine-id="host-box"]');
     const summary = row.locator("summary");
     await expect(summary).toContainText(address);
