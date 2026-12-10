@@ -4,7 +4,7 @@
 
 ## 12 月 11 日开发候选实测
 
-公开 Host 已通过同一份 Linux amd64 开发包的 Compose、systemd 启停与 Nginx HTTPS/WSS 下载验证。核心 UI 已通过两端焦点扰动、真实 Linux 中文输入法、八组主题下的账本图表、知识文档和真实终端。390px H5 的千条收件箱与账本动作在 Apple 浅深两组均达标。1280px Web 的任务详情、账本记账弹窗及跨断点收件详情尚有超预算样本。十插件四视口矩阵正在实跑，已从窄屏实图发现笔记资源栏占不满抽屉并修正。正式补丁仍待同候选门禁与独立 GPT 终审。远端 main 在 01:01 核对为 `c38e8c94`，公开正式版为 `v0.0.3`。[部署验收](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md) · [核心 UI](../2026-12-07-core-ui-plugin-contract/evidences/01-public-controls-and-author-contract.md) · [专业内容](../../../../temp/dev/2026-12-10-seven-release/ui09-professional.log) · [Web/H5 性能](../../../../temp/dev/2026-12-10-seven-release/ux12-inbox-active-metrics/)
+公开 Host 已通过同一份 Linux amd64 开发包的 Compose、systemd 启停与 Nginx HTTPS/WSS 下载验证。核心 UI 已通过两端焦点扰动、真实 Linux 中文输入法、八组主题下的账本图表、知识文档和真实终端。390px H5 的千条收件箱与账本动作在 Apple 浅深两组均达标。1280px Web 的任务详情、账本记账弹窗及跨断点收件详情尚有超预算样本。十插件四视口矩阵修复窄屏笔记资源栏后已在 `efd376305` 通过，四个视口共 88 张实屏。Linux 桌面同一构建的任务详情 240 次开关均无非 GC 长任务，打开的六组慢帧率仍为 21.05%–30.34%。正式补丁仍待同候选门禁与独立 GPT 终审。远端 main 在 01:01 核对为 `c38e8c94`，公开正式版为 `v0.0.3`。[部署验收](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md) · [核心 UI](../2026-12-07-core-ui-plugin-contract/evidences/01-public-controls-and-author-contract.md) · [专业内容](../../../../temp/dev/2026-12-10-seven-release/ui09-professional.log) · [Web/H5 性能](../../../../temp/dev/2026-12-10-seven-release/ux12-inbox-active-metrics/)
 
 
 ## 12 月 11 日部署和工作台验证
