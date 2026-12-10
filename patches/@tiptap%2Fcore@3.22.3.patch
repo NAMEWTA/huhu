@@ -1,0 +1,69 @@
+diff --git a/src/Editor.ts b/src/Editor.ts
+--- a/src/Editor.ts
++++ b/src/Editor.ts
+@@ -201,20 +201,7 @@
+     this.editorView = null
+     this.isInitialized = false
+ 
+-    // Safely remove CSS element with fallback for test environments
+-    // Only remove CSS if no other editors exist in the document after unmount
+-    if (this.css && !document.querySelectorAll(`.${this.className}`).length) {
+-      try {
+-        if (typeof this.css.remove === 'function') {
+-          this.css.remove()
+-        } else if (this.css.parentNode) {
+-          this.css.parentNode.removeChild(this.css)
+-        }
+-      } catch (error) {
+-        // Silently handle any unexpected DOM removal errors in test environments
+-        console.warn('Failed to remove CSS element:', error)
+-      }
+-    }
++    // The default editor stylesheet is shared for the lifetime of the document.
+     this.css = null
+     this.emit('unmount', { editor: this })
+   }
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -4766,17 +4766,7 @@
+     }
+     this.editorView = null;
+     this.isInitialized = false;
+-    if (this.css && !document.querySelectorAll(`.${this.className}`).length) {
+-      try {
+-        if (typeof this.css.remove === "function") {
+-          this.css.remove();
+-        } else if (this.css.parentNode) {
+-          this.css.parentNode.removeChild(this.css);
+-        }
+-      } catch (error) {
+-        console.warn("Failed to remove CSS element:", error);
+-      }
+-    }
++    // The default editor stylesheet is shared for the lifetime of the document.
+     this.css = null;
+     this.emit("unmount", { editor: this });
+   }
+diff --git a/dist/index.cjs b/dist/index.cjs
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -4903,17 +4903,7 @@
+     }
+     this.editorView = null;
+     this.isInitialized = false;
+-    if (this.css && !document.querySelectorAll(`.${this.className}`).length) {
+-      try {
+-        if (typeof this.css.remove === "function") {
+-          this.css.remove();
+-        } else if (this.css.parentNode) {
+-          this.css.parentNode.removeChild(this.css);
+-        }
+-      } catch (error) {
+-        console.warn("Failed to remove CSS element:", error);
+-      }
+-    }
++    // The default editor stylesheet is shared for the lifetime of the document.
+     this.css = null;
+     this.emit("unmount", { editor: this });
+   }
