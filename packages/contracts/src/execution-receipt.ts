@@ -34,7 +34,6 @@ export const NativeStopIdSchema = z
   .regex(/\S/)
   .refine((id) => !/[\uD800-\uDFFF]/u.test(id));
 export const NativeStopStatusSchema = z.enum(["stopped", "completed", "not_sent", "unknown", "stale", "unsupported"]);
-export type AgentProtectedDirectory = { path: string; identity: string; birthtimeNs: string };
 
 const questionFields = {
   requestId: nonBlank,

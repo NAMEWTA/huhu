@@ -263,7 +263,7 @@ export const PlanListInputSchema = z.strictObject({
 });
 export const AutomationHomeSummarySchema = z.strictObject({ enabled: z.int().nonnegative(), blocked: z.int().nonnegative(), next: AutomationPlanSummarySchema.nullable() });
 export const PlanListPageSchema = z.strictObject({ plans: z.array(planRow), nextCursor: automationId.nullable() });
-export const PlanHistoryInputSchema = z.strictObject({ ...page, planId: automationId.optional() });
+export const PlanHistoryInputSchema = z.strictObject({ ...page, planId: automationId.optional(), actionId: automationId.optional() });
 export const PlanHistoryPageSchema = z.strictObject({ occurrences: z.array(OccurrenceSchema), nextCursor: automationId.nullable() });
 export const OccurrenceDetailSchema = z.strictObject({ occurrence: OccurrenceSchema, effects: z.array(EffectSchema) });
 

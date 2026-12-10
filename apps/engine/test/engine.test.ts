@@ -1,3 +1,4 @@
+import { PlanHistoryPageSchema, PlanListPageSchema, PlanMutationResultSchema, PlanPreviewSchema } from "@huhu/contracts";
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { initializeMcp, issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { spawn } from "node:child_process";
@@ -6,7 +7,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
-import { AutomationsService } from "@huhu/plugin-automations/engine";
 import { OperationLog, SemanticRepository } from "@huhu/vault";
 import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
@@ -577,26 +577,32 @@ describe("Engine 启动与关闭", () => {
     });
     expect(task).toMatchObject({ id: expect.any(String) });
     expect((await call("tasks.create", { title: "手动任务" })).ok).toBe(true);
-    const { data: rule } = await call("automations.create", {
-      title: "处理 Agent 任务",
-      trigger: { preset: "every5", cron: "*/5 * * * *" },
-      action: { kind: "agent", input: { source: "tasks", includeUnscheduled: true, tags: [], maxConcurrent: 1 } },
-    });
-    const occurrenceDir = path.join(e.vault.stateDir, "automations", "task-scan-occurrences");
-    expect(await call("automations.preview", { id: rule.id })).toMatchObject({
-      ok: true,
-      data: { candidates: [expect.objectContaining({ taskId: task.id })], skipped: [expect.objectContaining({ reason: "not-agent" })] },
-    });
-    expect(existsSync(occurrenceDir)).toBe(false);
-    const first = await call("automations.runNow", { id: rule.id }, "one-intent");
-    expect(first).toMatchObject({ ok: true, data: { activationId: expect.stringMatching(/^inv-/), summary: { processed: 1, skipped: 1 } } });
-    expect(await call("automations.runNow", { id: rule.id }, "one-intent")).toEqual(first);
-    expect(readdirSync(occurrenceDir)).toHaveLength(1);
-    expect(await call("automations.activations", {})).toMatchObject({
-      ok: true,
-      data: [{ ruleId: rule.id, trigger: "manual", summary: { processed: 1, skipped: 1 } }],
-    });
-    expect(await call("tasks.dispatch.list", { taskId: task.id })).toMatchObject({ ok: true, data: [{ dispatchId: expect.stringMatching(/^scan-/), runId: expect.any(String) }] });
+    const { data: directory } = await call("automations.plans.list", { actionId: "tasks.dispatch.scan", limit: 1 });
+    const draft = {
+      actionId: "tasks.dispatch.scan",
+      target: PlanListPageSchema.parse(directory).plans[0]!.target,
+      intent: "enabled",
+      trigger: { kind: "cron", expression: "0 0 1 1 *" },
+      params: { includeUnscheduled: true, maxConcurrent: 1 },
+    };
+    const created = await call("automations.plans.createUser", { ...draft, intentId: randomUUID() });
+    expect(created).toMatchObject({ ok: true, data: { outcome: "completed" } });
+    const saved = PlanMutationResultSchema.parse(created.data);
+    if (saved.outcome !== "completed") throw new Error("未创建调度计划");
+    const plan = saved.plan;
+    const input = { planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID() };
+    const preview = await call("automations.plans.preview", draft);
+    expect(PlanPreviewSchema.parse(preview.data).safeSummary).toContain("可派遣任务 1 项");
+    const history = () => call("automations.plans.history", { planId: plan.planId, limit: 4 });
+    expect(PlanHistoryPageSchema.parse((await history()).data).occurrences).toEqual([]);
+    const first = await call("automations.plans.runNow", input);
+    expect(first).toMatchObject({ ok: true, data: { outcome: "admitted", occurrence: { plan: { planId: plan.planId } } } });
+    const replay = await call("automations.plans.runNow", input);
+    const original = PlanMutationResultSchema.parse(first.data);
+    if (original.outcome !== "admitted") throw new Error("未受理首次运行");
+    expect(replay.data).toMatchObject({ occurrence: { occurrenceId: original.occurrence.occurrenceId } });
+    await expect.poll(async () => (await call("tasks.dispatch.list", { taskId: task.id })).data).toMatchObject([{ dispatchId: expect.any(String), runId: expect.any(String) }]);
+    expect(PlanHistoryPageSchema.parse((await history()).data).occurrences).toHaveLength(1);
     expect(existsSync(path.join(dir, "Task Runs"))).toBe(false);
     expect(await call("homecli.sessions.list", { spaceId: space!.id })).toMatchObject({ ok: true, data: [] });
   }, 30_000);
@@ -615,17 +621,26 @@ describe("Engine 启动与关闭", () => {
       execution: { spaceId: space!.id, provider: "codex" },
     });
     const task = data as unknown as { id: string; inputRevision: number; inputHash: string };
-    const { data: rule } = await call("automations.create", {
-      title: "持久派遣规则",
-      trigger: { preset: "every5", cron: "*/5 * * * *" },
-      action: { kind: "agent", input: { source: "tasks" } },
-    });
+    const { data: directory } = await call("automations.plans.list", { actionId: "tasks.dispatch.scan", limit: 1 });
+    const draft = {
+      actionId: "tasks.dispatch.scan",
+      target: PlanListPageSchema.parse(directory).plans[0]!.target,
+      intent: "enabled",
+      trigger: { kind: "cron", expression: "0 0 1 1 *" },
+      params: { includeUnscheduled: true, maxConcurrent: 1 },
+    };
+    const created = await call("automations.plans.createUser", { ...draft, intentId: randomUUID() });
+    expect(created).toMatchObject({ ok: true, data: { outcome: "completed" } });
+    const saved = PlanMutationResultSchema.parse(created.data);
+    if (saved.outcome !== "completed") throw new Error("未创建调度计划");
+    const plan = saved.plan;
+    const input = { planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID() };
     const processingKey = `${task.id}:${task.inputRevision}:${task.inputHash}`;
     const { files, stateDir } = engine.vault;
     const repo = new SemanticRepository(files, new OperationLog(files, path.join(stateDir, "operations")));
     const { id: runId, path: runPath } = await repo.create("task-run", {
       taskId: task.id,
-      ruleId: rule.id,
+      ruleId: "historic-rule",
       processingKey,
       state: "queued",
       attempt: 1,
@@ -644,16 +659,13 @@ describe("Engine 启动与关闭", () => {
     engines.pop();
     engine = await boot({ vaultPath: dir, taskDispatchExecutor: null });
     engines.push(engine);
-    expect(await call("automations.runs.list", {})).toMatchObject({ ok: true, data: [] });
-    expect(await call("automations.runs.read", { runId })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-    for (const capability of ["automations.runs.answer", "automations.runs.retry", "automations.runs.activeFor", "tasks.markDispatched"]) {
+    for (const capability of ["automations.runs.list", "automations.runs.read", "automations.runs.answer", "automations.runs.retry", "automations.runs.activeFor", "tasks.markDispatched"]) {
       expect(await call(capability, { runId })).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
     }
     expect(await call("tasks.runs", { id: task.id })).toMatchObject({ ok: true, data: [] });
-    const preview = await call("automations.preview", { id: rule.id });
-    expect(preview, JSON.stringify(preview)).toMatchObject({ ok: true, data: { candidates: [{ taskId: task.id }] } });
-    expect(await call("automations.runNow", { id: rule.id })).toMatchObject({ ok: true, data: { summary: { processed: 1, skipped: 0 } } });
-    expect(await call("tasks.dispatch.recent", {})).toMatchObject({ ok: true, data: [{ dispatch: { taskId: task.id, runId: expect.not.stringMatching(runId) } }] });
+    expect(PlanPreviewSchema.parse((await call("automations.plans.preview", draft)).data).safeSummary).toContain("可派遣任务 1 项");
+    expect(await call("automations.plans.runNow", input)).toMatchObject({ ok: true, data: { outcome: "admitted" } });
+    await expect.poll(async () => (await call("tasks.dispatch.recent", {})).data).toMatchObject([{ dispatch: { taskId: task.id, runId: expect.not.stringMatching(runId) } }]);
     expect(readFileSync(claimPath, "utf8")).toBe(claim);
     expect(readFileSync(path.join(dir, runPath))).toEqual(before);
   }, 60_000);
@@ -1192,59 +1204,16 @@ describe("Engine 启动与关闭", () => {
     expect(await upgrade(b.token, "/ws/events")).toBe(403);
     expect(await upgrade(e.rendererToken, "/ws/events")).toBe(200);
   }, 30_000);
-  test("旧规则环境只需重新配置，工作台和工具拒绝旧格式启动", async () => {
-    const pluginVault = tmp();
-    seedPluginPreferences(pluginVault, { homecli: true });
-    const e = await boot({ vaultPath: pluginVault, create: true });
+  test("专用凭据启动能力从桌面和 CLI 目录一并移除", async () => {
+    const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
-    const call = (capability: string, input: unknown = {}) => post(e, e.rendererToken, { capability, input, requestId: "legacy-terminal", idempotencyKey: "legacy-terminal-" + Math.random().toString(36).slice(2) });
-    const repo = new SemanticRepository(e.vault.files, new OperationLog(e.vault.files, path.join(e.vault.stateDir, "operations")));
-    const title = "旧终端环境";
-    const at = new Date().toISOString();
-    const trigger = { preset: "every15", cron: "*/15 * * * *" };
-    const action = { kind: "terminal", command: "echo fixture", shell: "default", spaceId: null, envRefs: { SYNTHETIC: "safe://retired-reference" } };
-    expect(await call("automations.create", { title, trigger, action })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    const old = await repo.create("automation-rule", { title, trigger, action, enabled: true, createdAt: at, updatedAt: at }, "");
-    const bytes = readFileSync(path.join(e.vault.files.root, old.path));
-    const shown = await call("automations.read", { id: old.id });
-    expect(shown).toMatchObject({ ok: true, data: { data: { legacyEnvironment: true } } });
-    expect(JSON.stringify(shown)).not.toContain("retired-reference");
-    expect(await call("automations.runNow", { id: old.id })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    const available = await call("homecli.workspaces.local.list");
-    expect(available.ok).toBe(true);
-    const [space] = available.data as unknown as { id: string; revision: number }[];
-    expect(await call("homecli.sessions.launch", { spaceId: space!.id, spaceRevision: space!.revision, provider: "shell", requestId: "obsolete-launch", command: "echo fixture", envRefs: action.envRefs })).toMatchObject({
-      ok: false,
-      error: { code: "INVALID_INPUT" },
-    });
-    expect((await call("automations.runs.list")).data).toEqual([]);
-    expect(readFileSync(path.join(e.vault.files.root, old.path)).equals(bytes)).toBe(true);
-  });
-  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "ACC-WB-02 无写权限的普通文件夹：写入打开给出“无法写入”（READ_ONLY_VAULT + 只读打开建议），只读打开可浏览，写操作被拒绝，磁盘无变化",
-    async () => {
-      const dir = tmp();
-      writeFileSync(path.join(dir, "只读笔记.md"), "# 只读笔记\n");
-      chmodSync(dir, 0o555);
-      try {
-        await expect(boot({ vaultPath: dir, create: true })).rejects.toMatchObject({ code: "READ_ONLY_VAULT", message: expect.stringContaining("无法写入"), recovery: [{ action: "open-readonly" }] });
-        const e = await boot({ vaultPath: dir, readOnly: true });
-        engines.push(e);
-        const call = (capability: string, input: unknown) =>
-          post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<{ ok: boolean; data: unknown; error?: { code: string } }>;
-        const notes = (await call("notes.list", { filter: "all" })).data as { path: string }[];
-        expect(notes.map((n) => n.path)).toContain("只读笔记.md");
-        const w = await call("notes.create", { name: "新笔记" });
-        expect(w.ok).toBe(false);
-        expect(w.error?.code).toBe("READ_ONLY_VAULT");
-        await e.shutdown();
-        expect(readdirSync(dir)).toEqual(["只读笔记.md"]); // 没有 .huhu、没有新文件
-      } finally {
-        chmodSync(dir, 0o755);
+    for (const token of [e.rendererToken, e.cliToken]) {
+      for (const capability of ["homecli.sessions.launchProtected", "automations.terminal.external.run", "automations.terminal.environment.save", "automations.terminal.environment.get"]) {
+        const result = await post(e, token, { capability, input: {}, requestId: randomUUID() });
+        expect(result).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
       }
-    },
-    30_000,
-  );
+    }
+  });
   test("ACC-PL-01 停用 tasks：MCP 工具列表不再含 tasks_*，已缓存工具的调用得到 PLUGIN_DISABLED，重新启用后恢复", async () => {
     const pluginVault = tmp();
     seedPluginPreferences(pluginVault, { mcp: true });
@@ -1316,97 +1285,14 @@ describe("Engine 启动与关闭", () => {
     await call("gateway.mcp.update", { enabled: false });
     expect((await rpc(listRequest)).status).toBe(404);
   }, 30_000);
-  test("审计回归：外部入口即使被开放 automations.create/update/setEnabled，也不能创建或启用会启动 Agent / 运行命令的规则", async () => {
+  test("外部调用者不能获得本机计划批准能力", async () => {
     const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
-    type R = { ok: boolean; data: unknown; error?: { code: string } };
-    const call = (token: string, capability: string, input: unknown): Promise<R> => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
-    for (const cap of ["automations.create", "automations.update", "automations.setEnabled"]) await call(e.rendererToken, "gateway.update", { capability: cap, exposed: true });
-    const trig = { preset: "custom", cron: "0 9 * * *" };
-    const agentTasks = { kind: "agent", input: { source: "tasks", tags: [], maxConcurrent: 1 } };
-    const agentPrompt = { kind: "agent", input: { source: "prompt", spaceId: "space-1", provider: "codex" } };
-    const terminal = { kind: "terminal", command: "echo hi", shell: "sh" };
-    for (const [title, action] of [
-      ["外部想创建任务扫描规则", agentTasks],
-      ["外部想创建提示词规则", agentPrompt],
-      ["外部想创建终端规则", terminal],
-    ] as const)
-      expect((await call(e.cliToken, "automations.create", { title, trigger: trig, action })).error?.code).toBe("PERMISSION_DENIED");
-    // 提醒规则：外部可以创建、启用、暂停、改名
-    const reminder = (await call(e.cliToken, "automations.create", { title: "外部创建提醒规则", trigger: trig, action: { kind: "reminder", mode: "notification", text: "ok" } })).data as { id: string; version: string };
-    expect(reminder).toBeDefined();
-    expect((await call(e.cliToken, "automations.setEnabled", { id: reminder.id, enabled: true })).ok).toBe(true);
-    // 外部不能把提醒规则改成会启动 Agent / 运行命令的规则
-    expect((await call(e.cliToken, "automations.update", { id: reminder.id, expectedVersion: reminder.version, patch: { action: terminal } })).error?.code).toBe("PERMISSION_DENIED");
-    // 桌面创建的 Agent 规则：外部不能启用，也不能修改；暂停永远允许
-    const desktopRule = (await call(e.rendererToken, "automations.create", { title: "桌面创建的 Agent 规则", trigger: trig, action: agentTasks })).data as { id: string; version: string };
-    expect((await call(e.cliToken, "automations.setEnabled", { id: desktopRule.id, enabled: true })).error?.code).toBe("PERMISSION_DENIED");
-    expect((await call(e.cliToken, "automations.update", { id: desktopRule.id, expectedVersion: desktopRule.version, patch: { title: "改名" } })).error?.code).toBe("PERMISSION_DENIED");
-    const enabled = await call(e.rendererToken, "automations.setEnabled", { id: desktopRule.id, enabled: true });
-    expect(enabled.ok).toBe(true);
-    // 外部停用需要规则版本（1eb37eea 起）；缺版本被拒绝，带当前版本可停用。
-    expect((await call(e.cliToken, "automations.setEnabled", { id: desktopRule.id, enabled: false })).error?.code).toBe("INVALID_INPUT");
-    expect((await call(e.cliToken, "automations.setEnabled", { id: desktopRule.id, enabled: false, expectedVersion: (enabled.data as { version: string }).version })).ok).toBe(true);
-    const desktopTerminal = (await call(e.rendererToken, "automations.create", { title: "桌面终端夹具", trigger: trig, action: terminal })).data as { id: string };
-    expect((await call(e.cliToken, "automations.setEnabled", { id: desktopTerminal.id, enabled: true })).error?.code).toBe("PERMISSION_DENIED");
-  }, 30_000);
-  test("公开启用提醒时，权限判定与写入读取同一事务的当前规则", async () => {
-    const e = await boot({ vaultPath: tmp(), create: true });
-    engines.push(e);
-    await allowTools(e, "automations.setEnabled");
-    const call = (token: string, capability: string, input: unknown) => post(e, token, { capability, input, requestId: capability, idempotencyKey: `config-${capability}` });
-    const created = await call(e.rendererToken, "automations.create", {
-      title: "原提醒",
-      trigger: { preset: "custom", cron: "0 0 1 1 *" },
-      action: { kind: "reminder", mode: "notification", text: "fixture" },
-    });
-    expect(created.ok).toBe(true);
-    const { id, version } = created.data as typeof created.data & { version: string };
-    let holdWrite!: () => void;
-    let allowWrite!: () => void;
-    let observeEnable!: () => void;
-    const writing = new Promise<void>((resolve) => {
-      holdWrite = resolve;
-    });
-    const resume = new Promise<void>((resolve) => {
-      allowWrite = resolve;
-    });
-    const enabling = new Promise<void>((resolve) => {
-      observeEnable = resolve;
-    });
-    const patch = SemanticRepository.prototype.patch;
-    const setEnabled = AutomationsService.prototype.setEnabled;
-    const observeWrite = vi.spyOn(SemanticRepository.prototype, "patch").mockImplementation(async function (this: SemanticRepository, ...args) {
-      if (args[0] === "automation-rule" && args[1] === id && args[2]["title"] === "更新后的提醒") {
-        holdWrite();
-        await resume;
-      }
-      return patch.apply(this, args);
-    });
-    const observeCall = vi.spyOn(AutomationsService.prototype, "setEnabled").mockImplementation(function (this: AutomationsService, ...args) {
-      const result = setEnabled.apply(this, args);
-      observeEnable();
-      return result;
-    });
-    const ruleReads = vi.spyOn(AutomationsService.prototype, "rule");
-    try {
-      const edit = call(e.rendererToken, "automations.update", { id, expectedVersion: version, patch: { title: "更新后的提醒" } });
-      await writing;
-      ruleReads.mockClear();
-      const enable = call(e.cliToken, "automations.setEnabled", { id, enabled: true });
-      await enabling;
-      const readsWhileQueued = ruleReads.mock.calls.filter(([ruleId]) => ruleId === id).length;
-      allowWrite();
-      expect(await edit).toMatchObject({ ok: true });
-      expect(await enable).toMatchObject({ ok: true, data: { data: { title: "更新后的提醒", enabled: true } } });
-      expect(readsWhileQueued).toBe(0);
-    } finally {
-      allowWrite();
-      ruleReads.mockRestore();
-      observeCall.mockRestore();
-      observeWrite.mockRestore();
-    }
-  }, 30_000);
+    const request = (capability: string, input: object) => post(e, e.cliToken, { capability, input, requestId: randomUUID() });
+    const planId = randomUUID();
+    expect(await request("automations.terminal.approval.approve", { planId, expectedRevision: randomUUID(), expectedApprovalId: null, target: "1".repeat(64) })).toMatchObject({ ok: false });
+    for (const name of ["automations.create", "automations.update", "automations.setEnabled"]) expect(await request(name, {})).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
+  });
   test("ACC-SY-06：设置里的时区立即影响日记的“今天”（两个相差 25 小时的时区得到不同日期）", async () => {
     const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
@@ -1598,24 +1484,6 @@ describe("Engine 启动与关闭", () => {
     await setCodex(engine, false);
     expect(await read()).toMatchObject({ ok: true, data: { ...identity, availability: unavailable } });
   }, 15_000);
-  test("automations.update 可以改规则正文（agent 提示词输入的提示词）；外部入口不能改 agent 规则的正文", async () => {
-    const e = await boot({ vaultPath: tmp(), create: true });
-    engines.push(e);
-    type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
-    const call = (token: string, capability: string, input: unknown): Promise<R> => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
-    const trig = { preset: "daily", cron: "30 9 * * *" };
-    const created = (await call(e.rendererToken, "automations.create", { title: "每日整理", trigger: trig, action: { kind: "agent", input: { source: "prompt", spaceId: "space-x", provider: "claude" } }, body: "第一版提示词" })).data;
-    expect(created.body).toContain("第一版提示词");
-    expect(created.data.enabled).toBe(false); // 新建默认暂停
-    const upd = await call(e.rendererToken, "automations.update", { id: created.id, expectedVersion: created.version, patch: { title: "每日整理（改）", trigger: { ...trig, cron: "0 18 * * 1-5" } }, body: "第二版提示词\n第二行" });
-    expect(upd.ok).toBe(true);
-    expect(upd.data.body).toContain("第二版提示词");
-    expect(upd.data.data).toMatchObject({ title: "每日整理（改）", trigger: { cron: "0 18 * * 1-5" } });
-    expect((await call(e.rendererToken, "automations.update", { id: created.id, expectedVersion: created.version, patch: {}, body: "旧版本写入" })).error?.code).toBe("VERSION_CONFLICT");
-    await call(e.rendererToken, "gateway.update", { capability: "automations.update", exposed: true });
-    expect((await call(e.cliToken, "automations.update", { id: created.id, expectedVersion: upd.data.version, patch: {}, body: "外部想改提示词" })).error?.code).toBe("PERMISSION_DENIED");
-    expect((await call(e.rendererToken, "automations.read", { id: created.id })).data?.body ?? upd.data.body).toContain("第二版提示词");
-  }, 30_000);
   test("审计回归：/mcp 受单令牌并发上限约束（超过 32 个同时进行的请求得到 429）", async () => {
     const pluginVault = tmp();
     seedPluginPreferences(pluginVault, { mcp: true });

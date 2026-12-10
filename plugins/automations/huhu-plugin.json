@@ -6,7 +6,7 @@
   "origin": "builtin",
   "defaultEnabled": true,
   "dependsOn": [],
-  "optionalDeps": ["tasks", "homecli", "safe"],
+  "optionalDeps": ["tasks", "homecli"],
   "permissions": ["tasks.read", "tasks.write", "homecli.sessions.terminal"],
   "activation": "vault-open",
   "contributes": {
@@ -15,11 +15,6 @@
     "homeWidgets": ["summary"],
     "commands": [],
     "capabilities": [
-      "automations.activations",
-      "automations.cancel",
-      "automations.create",
-      "automations.delete",
-      "automations.list",
       "automations.plans.automationState",
       "automations.plans.setAutomationState",
       "automations.plans.recoverEffect",
@@ -34,28 +29,13 @@
       "automations.plans.actions",
       "automations.plans.list",
       "automations.plans.summary",
-      "automations.plans.previewRuleDraft",
       "automations.plans.read",
       "automations.plans.readOccurrence",
       "automations.plans.history",
-      "automations.plans.submit",
-      "automations.preview",
-      "automations.read",
-      "automations.runNow",
-      "automations.runs.cancel",
-      "automations.runs.list",
-      "automations.runs.read",
-      "automations.setEnabled",
       "automations.terminal.approval.approve",
       "automations.terminal.approval.review",
-      "automations.terminal.approval.revoke",
-      "automations.terminal.environment.get",
-      "automations.terminal.environment.save",
-      "automations.terminal.external.run",
-      "automations.terminal.external.save",
-      "automations.terminal.external.status",
-      "automations.update"
+      "automations.terminal.approval.revoke"
     ],
-    "fileKinds": ["automation-rule", "automation-run"]
+    "fileKinds": []
   }
 }

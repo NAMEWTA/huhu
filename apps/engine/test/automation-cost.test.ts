@@ -7,7 +7,7 @@ import type { Occurrence } from "@huhu/contracts";
 import { HerdrClient } from "@huhu/herdr-client";
 import { NotificationStore } from "@huhu/kernel";
 import type { HerdrCore } from "@huhu/plugin-homecli/engine";
-import { AutomationsService } from "@huhu/plugin-automations/engine";
+import { PlanService } from "../../../plugins/automations/src/engine/plan-service.js";
 import { expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
 import { PlanScheduler } from "../../../plugins/automations/src/engine/plan-scheduler.js";
@@ -100,7 +100,7 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
     });
     const rpc = vi.spyOn(HerdrClient.prototype, "call");
     const notify = vi.spyOn(NotificationStore.prototype, "create");
-    const history = vi.spyOn(AutomationsService.prototype, "activations");
+    const history = vi.spyOn(PlanService.prototype, "history");
     const assertCosts = process.env.HUHU_AUTOMATION_COST_ASSERT !== "0";
     const samples = [];
     const cleanup = [];
@@ -183,6 +183,7 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
             fixture.now = new Date(fixture.now.getTime() + 1_000);
             await realTick.call(observations);
             if (clients) await expect.poll(() => viewers.map(({ notices }) => notices.length)).toEqual(viewers.map(() => 1));
+            const historyReads = history.mock.calls.length;
             const results = await Promise.all(
               viewers.map(async ({ notices }) => {
                 const [catalogue, page] = await Promise.all([
@@ -198,7 +199,6 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
             );
             const terminalLists = rpc.mock.calls.filter(([method]) => method === "terminal.list").length;
             const notifications = notify.mock.calls.filter(([entry]) => entry.title.startsWith(title)).length;
-            const historyReads = history.mock.calls.length;
             const after = coreResources(pid!);
             const used = process.cpuUsage(cpu);
             const wallMs = performance.now() - started;
@@ -206,7 +206,7 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
             for (const [method] of rpc.mock.calls) queryCounts[method] = (queryCounts[method] ?? 0) + 1;
             expect(terminalLists).toBeGreaterThan(0);
             expect(notifications).toBe(1);
-            if (assertCosts) expect(history.mock.calls).toHaveLength(0);
+            if (assertCosts) expect(historyReads).toBe(0);
             expect(new Set(viewers.flatMap(({ notices }) => notices.map(({ id }) => id))).size).toBe(Number(clients > 0));
             const current = (await call<{ plans: PlanSummary[] }>(running, "automations.plans.list", { limit: 1, actionId: "homecli.observe.status" })).data.plans.find(({ planId }) => planId === plan.planId)!;
             const id = current.lastOccurrence!.occurrenceId;

@@ -41,7 +41,6 @@ import {
   type LocalCredentialProtection,
   registerNotificationAndSettings,
   readSettingsFile,
-  readSettingsZoneChangedAt,
   HomeStore,
   registerHomeCapabilities,
   registerPackageCapabilities,
@@ -169,8 +168,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   registry.declareDescriptors("versioning", versioning.versioningCapabilityDescriptors);
   registry.declareDescriptors("homecli", homecli.agentToolDescriptors);
   registry.declareDescriptors("automations", Object.values(automations.automationToolDescriptors));
-  registry.declareDescriptors("automations", Object.values(automations.terminalEnvironmentDescriptors));
-  registry.declareDescriptors("automations", Object.values(automations.ruleToolDescriptors));
+  registry.declareDescriptors("automations", Object.values(automations.terminalApprovalDescriptors));
   registry.declareDescriptors("mcp", mcpSourceDescriptors);
 
   const vault = await Vault.open(opts.vaultPath, { ...(opts.create !== undefined ? { create: opts.create } : {}), ...(opts.readOnly !== undefined ? { readOnly: opts.readOnly } : {}) });
@@ -380,7 +378,6 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   // 设置里的时区实时生效：每次取“今天”时读取 settings.json（文件很小）
   const settingsFile = path.join(vault.stateDir, "settings.json");
   const settingsZone = () => readSettingsFile(settingsFile).dateTime.zone;
-  const settingsZoneChangedAt = () => readSettingsZoneChangedAt(settingsFile);
   plugins.register({
     manifest: PluginManifestSchema.parse(tasksManifest),
     apply: (ctx, api) => tasks.apply(ctx, api, { zone: settingsZone, schedulingReady, ...(dispatchBudget && { dispatchBudget }), ...(opts.taskDispatchExecutor !== undefined && { dispatchExecutor: opts.taskDispatchExecutor }) }),
@@ -654,7 +651,6 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       void refreshClis().catch(() => undefined);
       const { runtime: scheduler } = automations.apply(ctx, api, {
         zone: settingsZone,
-        zoneChangedAt: settingsZoneChangedAt,
         schedulingReady,
         taskScanPrincipalCurrent: (caller, subject) => (serverRef.current?.hasMcpPrincipal(caller, subject) ?? false) || (caller !== "mcp" && tokens.hasPrincipal(caller, subject)),
         planPrincipalCurrent: ([instance, kind, subject]) => {
@@ -673,7 +669,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         externalPlanActions: () => external.automationActionIds(),
         planExternalRetry: (request) => external.authorizeAutomationRetry(request),
         isClosing: () => closing,
-        ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }),
+        ...(moduleCredentialHost && { localApprovals: { root: moduleCredentialHost.localRoot, vaultInstanceId: moduleCredentialHost.localVaultInstanceId } }),
         cliAvailable: (p) =>
           cli()
             ?.detector.cached()
@@ -685,7 +681,6 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
             .find((x) => x.id === id);
           return s ? (existsSync(s.root) ? { state: "ok", root: s.root } : { state: "inaccessible" }) : { state: "missing" };
         },
-        notify: (n) => void notifications.create(n),
         reminderNotifications: { send: ({ id, ...notification }) => void notifications.create(notification, id), has: (id) => notifications.has(id) },
         focusDeadline: home.focusDeadline(),
       });

@@ -16,7 +16,16 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@huhu/workbench", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@huhu/workbench")>()),
   useCapability: (name: string) =>
-    name === "automations.runs.list" ? { data: mocks.terminalRows, error: mocks.terminalError, isPending: mocks.pending, refetch: mocks.retry } : { data: [], error: mocks.tasksError, isPending: false, refetch: mocks.retry },
+    name === "automations.plans.list"
+      ? { data: { plans: mocks.terminalRows.map(({ id, title }) => ({ planId: id, title })) } }
+      : name === "automations.plans.history"
+        ? {
+            data: { occurrences: mocks.terminalRows.map(({ id, state, startedAt }) => ({ occurrenceId: id, plan: { planId: id }, state, actualAt: startedAt, timing: { trigger: "manual" } })) },
+            error: mocks.terminalError,
+            isPending: mocks.pending,
+            refetch: mocks.retry,
+          }
+        : { data: [], error: mocks.tasksError, isPending: false, refetch: mocks.retry },
   useEngine: () => ({}),
   useTaskAutomationViews: () => undefined,
   useWorkbenchTimeZone: () => ({ zone: mocks.zone, lastKnownZone: mocks.zone, error: null, retry: vi.fn() }),

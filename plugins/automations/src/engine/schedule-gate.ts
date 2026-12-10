@@ -15,7 +15,14 @@ type Store = z.infer<typeof Store>;
 
 /** A durable barrier for automatic admissions. Manual operations and receipt reconciliation have their own lifetimes. */
 export class ScheduleGate {
+  private changes: Promise<unknown> = Promise.resolve();
   private state: Store;
+
+  serialize<T>(operation: () => Promise<T> | T): Promise<T> {
+    const next = this.changes.then(operation);
+    this.changes = next.catch(() => undefined);
+    return next;
+  }
   private version: string | null;
 
   constructor(

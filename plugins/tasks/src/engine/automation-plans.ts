@@ -1,5 +1,5 @@
 import {
-  AgentInputSchema,
+  TaskAutomationScanInputSchema,
   AUTOMATIONS_HOST_SERVICE,
   DEFAULT_TASK_AUTOMATION_DEFINITION,
   TASK_AUTOMATION_ACTIONS,
@@ -111,7 +111,7 @@ const scanParams = z.strictObject({
 const templateRef = z.strictObject({ template: z.strictObject({ kind: z.literal("task"), id: z.string().min(1) }) });
 function scanInput(raw: PlanParams) {
   const { window, tags, instructions, ...settings } = scanParams.parse(raw);
-  const filter = AgentInputSchema.options[0].parse({
+  const filter = TaskAutomationScanInputSchema.parse({
     ...settings,
     source: "tasks",
     tags: tags

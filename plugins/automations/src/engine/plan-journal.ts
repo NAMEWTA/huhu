@@ -1,6 +1,19 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync, SQLInputValue, SQLOutputValue } from "node:sqlite";
-import { AutomationExecutionReceiptSchema, AutomationObjectRefSchema, EffectSchema, OccurrenceSchema, PlanOwnerSchema, PlanParamsSchema, type AutomationExecutionReceipt, type Effect, type Occurrence, type Plan, type PlanDefaults, type PlanPrincipal } from "@huhu/contracts";
+import {
+  AutomationExecutionReceiptSchema,
+  AutomationObjectRefSchema,
+  EffectSchema,
+  OccurrenceSchema,
+  PlanOwnerSchema,
+  PlanParamsSchema,
+  type AutomationExecutionReceipt,
+  type Effect,
+  type Occurrence,
+  type Plan,
+  type PlanDefaults,
+  type PlanPrincipal,
+} from "@huhu/contracts";
 import { canonicalJson } from "@huhu/kernel";
 import { z } from "zod";
 import { slotDueAt } from "./clock.js";
@@ -144,13 +157,17 @@ export function acknowledgeOccurrence(db: DatabaseSync, before: Occurrence, rece
 
 export const historyCursor = z.tuple([z.string(), z.number().int().nonnegative(), z.iso.datetime(), z.string()]);
 
-export function readHistoryPage(db: DatabaseSync, sources: CurrentPlanSources, planId: string | undefined, cursor: { upper: number; at: string; id: string } | undefined, limit: number) {
+export function readHistoryPage(db: DatabaseSync, sources: CurrentPlanSources, planId: string | undefined, cursor: { upper: number; at: string; id: string } | undefined, limit: number, actionId?: string) {
   const upper = cursor?.upper ?? Number(db.prepare("SELECT COALESCE(MAX(sequence), 0) AS max FROM occurrences").get()?.["max"]);
   const where = ["o.sequence <= ?", "p.vault_instance = ?"];
   const args: SQLInputValue[] = [upper, sources.instance];
   if (planId) {
     where.push("o.plan_id = ?");
     args.push(planId);
+  }
+  if (actionId) {
+    where.push("p.action_id = ?");
+    args.push(actionId);
   }
   if (sources.actingPlugin) {
     where.push("p.source_plugin = ?");

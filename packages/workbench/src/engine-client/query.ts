@@ -8,7 +8,7 @@ const ENTITY_CAPS: Record<string, string[]> = {
   task: ["tasks.", "automations.plans.", "automations.preview"],
   "task-folder": ["tasks."],
   "task-run": ["tasks.", "automations.plans."],
-  "automation-rule": ["automations.list", "automations.read", "automations.plans."],
+  "automation-state": ["automations.plans."],
   "homecli-catalog": ["homecli.runtime.catalog.detect", "homecli.runtime.settings.get", "automations.plans.list", "automations.plans.read", "automations.plans.actions", "automations.plans.summary"],
   "homecli-session": ["homecli.sessions.list", "homecli.history.local.list"],
   "homecli-workspace": ["homecli.layout.local.get"],

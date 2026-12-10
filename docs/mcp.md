@@ -26,7 +26,7 @@ codex mcp add huhu --url http://127.0.0.1:6770/mcp --bearer-token-env-var HUHU_M
 codex mcp get huhu --json
 ```
 
-在 Huhu 的「智能体设置」下新建 Codex「启动环境」，把 `HUHU_MCP_TOKEN` 存为受保护变量。使用自定义 Codex 配置目录时，在同一启动环境中以普通变量设置对应的 `CODEX_HOME`。在目标 Space 的启动菜单选择「使用启动环境…」，选择该环境并确认启动。在外部终端使用 Codex 时，由操作系统凭据存储或当前会话的启动脚本设置同名环境变量。配置文件只保留令牌的变量名。
+在启动 Codex 的终端中，通过客户端自己的凭据管理方式为当前进程设置 `HUHU_MCP_TOKEN`。Codex 配置文件只保存变量名。Huhu 的共享终端支持普通配置，例如自定义 `CODEX_HOME`。在「智能体设置」保存普通变量后，可在工作区的「新建会话 → 启动选项 → 启动环境」中选择。
 
 在 Codex 的 `/mcp` 查看 `huhu` 下实际发现的工具。验证时可以开放 `vault.info` 和一个测试用外部 echo 工具，然后分别调用，核对 Vault ID 和上游收到的参数。停止接入时，先到能力网关撤销对应令牌，再执行 `codex mcp remove huhu`。移除操作只针对该名称。
 

@@ -1,14 +1,17 @@
 import { createHash } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
-import { AUTOMATIONS_HOST_SERVICE, AutomationActionSchema, DOMAIN_AUTOMATION_ACTIONS, errors, type ActionDefinition, type AutomationInspectResult, type AutomationPlanHost, type Plan, type PlanRef } from "@huhu/contracts";
+import { AUTOMATIONS_HOST_SERVICE, DOMAIN_AUTOMATION_ACTIONS, errors, type ActionDefinition, type AutomationInspectResult, type AutomationPlanHost, type Plan, type PlanRef } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { filesystemIdentity } from "@huhu/vault";
 import { z } from "zod";
 
-const ordinaryRule = AutomationActionSchema.options[1].shape;
 export const fixedTerminalSettings = z.strictObject({
-  command: ordinaryRule.command.refine((value) => value.trim().length > 0 && !value.includes("\0")),
-  shell: ordinaryRule.shell.removeDefault(),
+  command: z
+    .string()
+    .min(1)
+    .max(4000)
+    .refine((value) => value.trim().length > 0 && !value.includes("\0")),
+  shell: z.enum(["default", "bash", "zsh", "sh", "powershell", "cmd"]),
 });
 const skip = { kind: "skip" } as const;
 const definition: ActionDefinition = {

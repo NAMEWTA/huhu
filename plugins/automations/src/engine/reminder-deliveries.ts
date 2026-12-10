@@ -21,7 +21,7 @@ import type { PlanDatabase } from "./plan-database.js";
 import { readPlanOccurrence } from "./plan-records.js";
 import { acknowledgeOccurrence } from "./plan-journal.js";
 import type { FocusDeadlinePort } from "@huhu/kernel";
-import type { ActivationRecord, AutomationsService } from "./service.js";
+import type { ScheduleGate } from "./schedule-gate.js";
 
 const directory = "automations/reminder-deliveries";
 const digest = (fields: string[]) => createHash("sha256").update(JSON.stringify(fields)).digest("hex");
@@ -88,12 +88,11 @@ export class ReminderDeliveries {
     private readonly files: VaultFiles,
     private readonly vaultId: string,
     machine: string,
-    private readonly rules: Pick<AutomationsService, "withRuleConfiguration">,
+    private readonly gate: ScheduleGate,
     private readonly tasks: () => TaskRuleDispatch | undefined,
     private readonly taskPath: (taskId: string) => string | undefined,
     private readonly notifications: ReminderNotifications,
     private readonly now: () => Date,
-    private readonly onChanged: (activation: ActivationRecord) => void,
     private readonly taskAvailable: (taskId: string) => boolean = () => true,
     private readonly writeComment?: (taskId: string, commentId: string, body: string) => Promise<unknown>,
     private readonly focus?: FocusDeadlinePort,
@@ -292,7 +291,7 @@ export class ReminderDeliveries {
   async recoverEffect(link: PlanOccurrenceLink, effectId: string, signal: AbortSignal, assertCurrent?: () => void): Promise<PlanOccurrence> {
     const { planId, occurrenceId } = link;
     if (!Id.safeParse(occurrenceId).success) throw errors.notFound("可恢复的原发生");
-    return this.rules.withRuleConfiguration(async () => {
+    return this.gate.serialize(async () => {
       signal.throwIfAborted();
       this.lifetime.signal.throwIfAborted();
       this.files.assertWritable();
@@ -327,8 +326,7 @@ export class ReminderDeliveries {
           updated = { ...row.data, comment: await this.commentTask(row.data, data.targetTask) };
         } else throw errors.invalidInput("原效果不可重试");
       } else throw errors.invalidInput("原效果当前不可重试");
-      const saved = await this.save(updated, row.version);
-      this.onChanged(this.view(saved.data));
+      await this.save(updated, row.version);
       return this.readPlanOccurrence(occurrenceId)!;
     });
   }
@@ -453,7 +451,6 @@ export class ReminderDeliveries {
     }
     const cancelled = row.data.cancelled || ((row.data.notification === "pending" || row.data.task === "pending" || row.data.comment === "pending") && !this.current(row.data));
     const completed = (await this.save({ ...row.data, ...(cancelled && { cancelled }), finishedAt: this.now().toISOString() }, row.version)).data;
-    this.onChanged(this.view(completed));
     return completed;
   }
 
@@ -461,7 +458,7 @@ export class ReminderDeliveries {
     this.lifetime.signal.throwIfAborted();
     let row = this.load(id);
     if (!row && trigger) {
-      row = await this.rules.withRuleConfiguration(async () => {
+      row = await this.gate.serialize(async () => {
         this.lifetime.signal.throwIfAborted();
         trigger.assertCurrent?.();
         const { revision, title, taskId, source, effect } = trigger.plan;
@@ -496,25 +493,9 @@ export class ReminderDeliveries {
         );
       });
       if (!row) return null;
-      this.onChanged(this.view(row.data));
     }
     if (!row || row.data.finishedAt || !this.owns(row.data)) return row?.data ?? null;
     this.files.assertWritable();
-    return this.rules.withRuleConfiguration(() => this.advanceEffects(row!));
-  }
-
-  private view(data: ReminderRecord): ActivationRecord {
-    const { id, ruleId, startedAt, finishedAt, scheduledFor, task, notification } = data;
-    const state = data.comment === "writing" ? "unknown" : !finishedAt ? "pending" : notification === "unknown" ? "unknown" : data.cancelled ? "cancelled" : task === "unavailable" || data.comment === "unavailable" ? "failed" : "succeeded";
-    const summary = { state, notification, task, ...(notification === "sent" && { notificationId: notificationId(id) }), ...(task === "created" && { taskId: reminderTaskId(id) }) };
-    return {
-      activationId: id,
-      ruleId,
-      trigger: scheduledFor ? "schedule" : "manual",
-      scheduledFor,
-      startedAt,
-      ...(finishedAt && { finishedAt }),
-      summary,
-    };
+    return this.gate.serialize(() => this.advanceEffects(row!));
   }
 }

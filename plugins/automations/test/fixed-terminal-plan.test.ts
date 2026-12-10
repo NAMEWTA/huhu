@@ -8,7 +8,7 @@ import { OperationLog, SemanticRepository, SystemDeletion, Vault, VaultIndex } f
 import { expect, test, vi } from "vitest";
 import { mainAgentDescriptors } from "../../homecli/src/engine/capabilities.js";
 import { SpaceStore, type Space } from "../../homecli/src/engine/spaces.js";
-import { apply, automationToolDescriptors, ruleToolDescriptors, terminalEnvironmentDescriptors } from "../src/engine/index.js";
+import { apply, automationToolDescriptors, terminalApprovalDescriptors } from "../src/engine/index.js";
 
 const actionId = DOMAIN_AUTOMATION_ACTIONS.terminal;
 const desktop = "desktop";
@@ -89,7 +89,7 @@ function fixture() {
       spaces = new SpaceStore(path.join(vaultPath, ".huhu", "homecli", "spaces"), "fixture-machine", () => new Date(time), { vaultRoot: vaultPath });
       workspace = spaces.list()[0] ?? spaces.save({ name: "本机测试工作区", root: workspaceRoot });
       const registry = new CapabilityRegistry();
-      for (const descriptors of [automationToolDescriptors, ruleToolDescriptors, terminalEnvironmentDescriptors]) registry.declareDescriptors("automations", Object.values(descriptors));
+      for (const descriptors of [automationToolDescriptors, terminalApprovalDescriptors]) registry.declareDescriptors("automations", Object.values(descriptors));
       registry.declareDescriptors("homecli", [mainAgentDescriptors.sessionsList]);
       const events = new EventBus(() => vault.id);
       let dispatcher: Dispatcher;
@@ -140,7 +140,7 @@ function fixture() {
             now: () => new Date(time),
             zone: () => "UTC",
             taskScanPrincipalCurrent: () => true,
-            credentialHost: { vault, localRoot, localVaultInstanceId: "fixture-vault", protection },
+            localApprovals: { root: localRoot, vaultInstanceId: "fixture-vault" },
           }));
         },
       });
@@ -280,9 +280,9 @@ test("错过一次性槽只记 missed，旧无保护规则不能走第二条启�
     await runtime.tick();
     const history = PlanHistoryPageSchema.parse(await call(planName + "history", { planId: plan.planId, limit: 5 }));
     expect(history.occurrences).toMatchObject([{ state: "missed", reason: "outside-schedule-window" }]);
-    const legacy = (await call("automations.create", { title: "旧夹具", trigger: { preset: "custom", cron: "0 * * * *" }, action: { kind: "terminal", command: launchCommand, shell: "sh" } })) as { id: string };
-    expect(await invoke(desktop, "automations.setEnabled", { id: legacy.id, enabled: true })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-    expect(await invoke(desktop, "automations.runNow", { id: legacy.id })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+    for (const capability of ["automations.create", "automations.setEnabled", "automations.runNow", "automations.terminal.environment.save", "automations.terminal.external.run"]) {
+      expect(await invoke(desktop, capability, {})).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
+    }
     expect(testVault.launched).not.toHaveBeenCalled();
     const next = saved(await call(planName + "createUser", draft({ kind: "once", at: new Date(Date.UTC(2026, 0, 1, 0, 3)).toISOString() })));
     await approve(next);

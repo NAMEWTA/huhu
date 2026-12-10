@@ -1,8 +1,6 @@
-import { errors, isHuhuError, isWorkbenchCaller, PlanOccurrenceLinkSchema, OccurrenceDetailSchema, PlanRefSchema, PlanWriteResultSchema, PlanWriteSchema, type PlanSummary, type PlanWrite } from "@huhu/contracts";
+import { errors, isWorkbenchCaller, PlanOccurrenceLinkSchema, OccurrenceDetailSchema, PlanRefSchema } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { nextRuns, validateSchedule } from "../shared/cron.js";
-import { hasLegacyTerminalEnvironment, type ActivationRecord, type AutomationsService } from "./service.js";
 import { ScheduleGateView, type ScheduleGate } from "./schedule-gate.js";
 import type { PlanDatabase } from "./plan-database.js";
 import type { ReminderDeliveries } from "./reminder-deliveries.js";
@@ -41,142 +39,15 @@ export const planDescriptors = {
     description: "按原发生和效果身份处理一项可恢复的效果。",
     risk: "high",
   }),
-  submit: defineCapabilityDescriptor({
-    ...workbench,
-    name: "automations.plans.submit",
-    scope: "write",
-    idempotency: "durable",
-    input: PlanWriteSchema,
-    output: PlanWriteResultSchema,
-    title: "修改计划",
-    description: "以同一个意图 ID 和意图键提交计划修订。",
-    risk: "high",
-  }),
+} as const;
 
-};
-
-type Rule = ReturnType<AutomationsService["rule"]>;
 type CatalogueDeps = {
-  rules: AutomationsService;
-  activeRules(): Rule[];
-  now(): Date;
-  zone(): string;
-  activations(): ActivationRecord[];
   reminders: ReminderDeliveries | undefined;
   database: PlanDatabase;
   canRecover(id: string): boolean;
   gate: ScheduleGate;
   scheduleChanged(): void;
-  deleteRule(ruleId: string, expectedVersion: string, assertCurrent: () => void): Promise<void>;
 };
-
-function asInstant(value: string): string {
-  return new Date(value).toISOString();
-}
-
-function latestActivation(rows: ActivationRecord[]): Map<string, ActivationRecord> {
-  const result = new Map<string, ActivationRecord>();
-  for (const row of rows) {
-    const current = result.get(row.ruleId);
-    if (!current || row.startedAt > current.startedAt || (row.startedAt === current.startedAt && row.activationId > current.activationId)) result.set(row.ruleId, row);
-  }
-  return result;
-}
-
-function occurrenceSummary(row: ActivationRecord): PlanSummary["lastOccurrence"] {
-  const status = row.summary && "state" in row.summary ? row.summary.state : undefined;
-  let state: NonNullable<PlanSummary["lastOccurrence"]>["state"];
-  switch (status) {
-    case "unknown":
-      state = "unknown";
-      break;
-    case "cancelled":
-      state = "cancelled";
-      break;
-    case "failed":
-      state = "failed";
-      break;
-    case "succeeded":
-    case "completed":
-      state = "completed";
-      break;
-    case "running":
-      state = "running";
-      break;
-    default:
-      state = row.summary && "processed" in row.summary ? "completed" : "accepted";
-  }
-  return { occurrenceId: row.activationId, at: asInstant(row.startedAt), state };
-}
-
-function rulePlan(rule: Rule, api: HuhuApi, deps: CatalogueDeps, now: Date, recent?: ActivationRecord): PlanSummary {
-  const { data, id: planId, version: revision } = rule;
-  const object = { kind: "automation-rule", id: planId };
-  let availability: PlanSummary["availability"] =
-    api.vault.files.readOnly || rule.readOnly ? { state: "blocked", reason: "read-only" } : hasLegacyTerminalEnvironment(data.action) ? { state: "blocked", reason: "credentials-unavailable" } : { state: "ready" };
-  const readOnly = api.vault.files.readOnly || rule.readOnly;
-  const { cron: expression } = data.trigger;
-  let nextAt: string | null = null;
-  if (data.enabled && availability.state === "ready") {
-    try {
-      nextAt = nextRuns(expression, deps.zone(), 1, now)[0] ?? null;
-    } catch {
-      availability = { state: "blocked", reason: "domain-conflict", detail: "定时设置无效" };
-    }
-  }
-  const actions: PlanSummary["actions"] = [];
-  if (!readOnly) {
-    actions.push("reschedule", "delete");
-    if (data.enabled) actions.push("pause");
-    else if (availability.state === "ready") actions.push("resume");
-  }
-  const action = data.action;
-  return {
-    planId,
-    revision,
-    title: data.title,
-    source: { plugin: "automations", object },
-    owner: { scope: "vault", vaultId: api.vault.vaultId },
-    action: { capability: "automations.runNow", object, summary: action.kind === "terminal" ? "运行终端命令" : "递送提醒" },
-    intent: data.enabled ? "enabled" : "paused",
-    availability,
-    trigger: { kind: "cron", expression },
-    nextAt,
-    createdAt: asInstant(data.createdAt),
-    updatedAt: asInstant(data.updatedAt),
-    lastOccurrence: recent ? occurrenceSummary(recent) : null,
-    actions,
-  };
-}
-
-async function changeRule(rule: Rule, change: PlanWrite, deps: CatalogueDeps, api: HuhuApi, assertCurrent: () => void): Promise<PlanSummary> {
-  const { planId, expectedRevision } = change;
-  if (rule.readOnly) throw errors.invalidInput("该规则由较新版本的 Huhu 创建，只读");
-  if (rule.version !== expectedRevision) throw errors.versionConflict(rule.version);
-  const summary = (value: Rule) => rulePlan(value, api, deps, deps.now(), latestActivation(deps.activations()).get(planId));
-  switch (change.change) {
-    case "reschedule": {
-      if (change.trigger.kind !== "cron") throw errors.invalidInput("自动化规则需要 Cron 触发设置");
-      const { expression: cron } = change.trigger;
-      try {
-        validateSchedule(cron, deps.zone());
-      } catch (error) {
-        throw errors.invalidInput(error instanceof Error ? error.message : "定时设置无效");
-      }
-      const trigger = { preset: "custom", cron };
-      return summary(await deps.rules.update(planId, expectedRevision, { trigger }, undefined, assertCurrent));
-    }
-    case "set-intent":
-      return summary(await deps.rules.setEnabled(planId, change.intent === "enabled", undefined, expectedRevision, assertCurrent));
-    case "delete": {
-      const deleted = summary(rule);
-      await deps.deleteRule(planId, expectedRevision, assertCurrent);
-      return { ...deleted, intent: "deleted", nextAt: null, actions: [] };
-    }
-    case "run-now":
-      throw errors.invalidInput("请使用规则的手动运行入口");
-  }
-}
 
 export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
   api.defineCapability(
@@ -189,7 +60,7 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
   api.defineCapability(
     bindCapability(planDescriptors.setAutomationState, ({ caller, signal }, { paused, expectedRevision }) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("修改自动运行状态");
-      return deps.rules.withRuleConfiguration(async () => {
+      return deps.gate.serialize(async () => {
         const before = deps.gate.view().revision;
         const state = await deps.gate.set(paused, expectedRevision, signal);
         if (before !== state.revision) deps.scheduleChanged();
@@ -203,29 +74,6 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("处理工作台发生效果");
       if (!deps.reminders) throw errors.pluginDisabled("automations");
       return deps.reminders.recoverJournalEffect(deps.database, link, effectId, signal, deps.canRecover);
-    }),
-  );
-  api.defineCapability(
-    bindCapability(planDescriptors.submit, async (context, change) => {
-      const { intentId, planId } = change;
-      const operationId = context.parentOperationId;
-      const assertCurrent = () => context.signal.throwIfAborted();
-      try {
-        if (!operationId || context.intentKey !== intentId) throw errors.invalidInput("计划写入需要与意图 ID 相同的持久意图键");
-        assertCurrent();
-        api.vault.files.assertWritable();
-        const rule = deps.activeRules().find(({ id }) => id === planId);
-        if (!rule) throw errors.notFound("原计划不可用");
-        const plan = await changeRule(rule, change, deps, api, assertCurrent);
-        return { outcome: "completed", intentId, operationId, plan } as const;
-      } catch (error) {
-        if (isHuhuError(error) && (error.code === "INVALID_INPUT" || error.code === "NOT_FOUND" || error.code === "VERSION_CONFLICT" || error.code === "READ_ONLY_VAULT" || error.code === "PERMISSION_DENIED"))
-          return { outcome: "not-accepted", error: error.toJSON() } as const;
-        if (operationId && isHuhuError(error) && error.code === "WRITE_PARTIAL" && error.details?.["state"] === "needs_attention") {
-          return { outcome: "unknown", intentId, operationId, occurrence: null } as const;
-        }
-        throw error;
-      }
     }),
   );
 }

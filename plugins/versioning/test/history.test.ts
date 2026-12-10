@@ -161,14 +161,9 @@ describe("文件历史", () => {
 });
 
 describe("恢复保护（ACC-VS-04）", () => {
-  test("规则文件恢复后一律暂停", async () => {
+  test("恢复拒绝越界路径并核对任务的数据版本", async () => {
     const { guardRestoredContent } = await import("../src/engine/index.js");
-    const rule = "---\nhuhu: {kind: automation-rule, id: rule-1, schema: 1}\nenabled: true\n---\n正文\n";
-    expect(guardRestoredContent("Automations/r--rule-1.md", rule)).toContain("enabled: false");
-    expect(guardRestoredContent("./Automations/r--rule-1.md", rule)).toContain("enabled: false");
-    expect(guardRestoredContent("Automations//r--rule-1.md", rule)).toContain("enabled: false");
-    expect(guardRestoredContent("automations/r--rule-1.md", rule)).toContain("enabled: false");
-    expect(() => guardRestoredContent("../x.md", rule)).toThrow();
+    expect(() => guardRestoredContent("../x.md", "test")).toThrow();
     const task = "---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: t\n---\n";
     expect(guardRestoredContent("Tasks/t.md", task)).toBe(task);
     expect(() => guardRestoredContent("Tasks/t.md", task.replace("schema: 3", "schema: 1"))).toThrow(/schema 3/);

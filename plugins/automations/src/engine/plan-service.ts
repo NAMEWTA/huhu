@@ -54,7 +54,21 @@ import { nextPlanSlot, previewPlanSchedule } from "./clock.js";
 import { PlanDatabase } from "./plan-database.js";
 import { automationDigest as digest, historyCursor, insertOccurrence, journalEntry, occupiedPlan, readHistoryPage, updateOccurrence } from "./plan-journal.js";
 import { declaredFields, fieldError, getField } from "./policy-fields.js";
-import { getBuiltinPlan, getPlan, hasRetiredSourceObject, insertPlan, latestPlanOccurrence, readHomeCounts, readIntent, readPlanOccurrence, readPlanPage, replacePlan, saveIntent, type CurrentPlanSources, type PlanRecord } from "./plan-records.js";
+import {
+  getBuiltinPlan,
+  getPlan,
+  hasRetiredSourceObject,
+  insertPlan,
+  latestPlanOccurrence,
+  readHomeCounts,
+  readIntent,
+  readPlanOccurrence,
+  readPlanPage,
+  replacePlan,
+  saveIntent,
+  type CurrentPlanSources,
+  type PlanRecord,
+} from "./plan-records.js";
 import {
   canReadPlan,
   canReplayPlanMutation,
@@ -127,10 +141,14 @@ export class PlanService {
     this.now = options.now ?? (() => new Date());
     this.timeZone = options.timeZone ?? (() => Intl.DateTimeFormat().resolvedOptions().timeZone);
     this.registry = new ActionRegistry(vault.vaultId);
-    this.database = new PlanDatabase(vault.files, (stored) => {
-      const plan = PlanSchema.parse(JSON.parse(stored));
-      return this.domainAvailability(plan, this.actionFor(plan)).state === "blocked";
-    }, publish && { instance: this.instance, vaultId: vault.vaultId, publish });
+    this.database = new PlanDatabase(
+      vault.files,
+      (stored) => {
+        const plan = PlanSchema.parse(JSON.parse(stored));
+        return this.domainAvailability(plan, this.actionFor(plan)).state === "blocked";
+      },
+      publish && { instance: this.instance, vaultId: vault.vaultId, publish },
+    );
   }
 
   provide(api: HuhuApi, wake?: (ref: { planId: string; revision: string }) => void): () => void | Promise<void> {
@@ -345,13 +363,18 @@ export class PlanService {
     if (!isWorkbenchCaller(caller.caller)) throw errors.permissionDenied("查看工作台计划摘要");
     const { principal } = this.access(caller, "read");
     const sources = this.currentSources(principal);
-    const dynamicActions = this.registry.listActions().filter((action) => action.availability || action.definition.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal).map((action) => action.definition.actionId);
+    const dynamicActions = this.registry
+      .listActions()
+      .filter((action) => action.availability || action.definition.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal)
+      .map((action) => action.definition.actionId);
     const gate = this.options.scheduleState?.() ?? { paused: false, changedAt: null };
-    return this.database.read((db) => {
-      const { enabled, blocked, nextId } = readHomeCounts(db, sources, dynamicActions, gate, this.vault.vaultId);
-      const next = nextId && getPlan(db, nextId);
-      return { enabled, blocked, next: next ? summaryOf(this.project(db, next, principal)) : null };
-    }) ?? { enabled: 0, blocked: 0, next: null };
+    return (
+      this.database.read((db) => {
+        const { enabled, blocked, nextId } = readHomeCounts(db, sources, dynamicActions, gate, this.vault.vaultId);
+        const next = nextId && getPlan(db, nextId);
+        return { enabled, blocked, next: next ? summaryOf(this.project(db, next, principal)) : null };
+      }) ?? { enabled: 0, blocked: 0, next: null }
+    );
   }
 
   list(caller: PlanCaller, raw: ListInput) {
@@ -407,7 +430,7 @@ export class PlanService {
     const { principal } = this.access(caller, "read");
     const sources = this.currentSources(principal);
     const input = PlanHistoryInputSchema.parse(raw);
-    const key = digest([principal.identity, sources.actingPlugin, input.planId ?? null]);
+    const key = digest([principal.identity, sources.actingPlugin, input.planId ?? null, input.actionId ?? null]);
     let cursor: { upper: number; at: string; id: string } | undefined;
     if (input.cursor) {
       try {
@@ -420,7 +443,7 @@ export class PlanService {
     }
     return (
       this.database.read((database) => {
-        const page = readHistoryPage(database, sources, input.planId, cursor, input.limit);
+        const page = readHistoryPage(database, sources, input.planId, cursor, input.limit, input.actionId);
         const nextCursor = page.next ? Buffer.from(JSON.stringify([key, page.next.upper, page.next.at, page.next.id])).toString("base64url") : null;
         return { occurrences: page.occurrences, nextCursor };
       }) ?? { occurrences: [], nextCursor: null }
@@ -465,7 +488,20 @@ export class PlanService {
       this.assertObjectActive(action, access);
       const selected = params === undefined ? configuration : { ...configuration, params };
       const operationRef = action.operationRef?.({ target: record.plan.target, params: selected.params });
-      const occurrence = insertOccurrence(db, record.plan, selected, action.commandRevision, [...access.principal.identity], { trigger: "manual", intentId: payload.intentId }, this.timeZone(), this.now().getTime(), undefined, false, false, operationRef);
+      const occurrence = insertOccurrence(
+        db,
+        record.plan,
+        selected,
+        action.commandRevision,
+        [...access.principal.identity],
+        { trigger: "manual", intentId: payload.intentId },
+        this.timeZone(),
+        this.now().getTime(),
+        undefined,
+        false,
+        false,
+        operationRef,
+      );
       if (!occurrence) return denied({ kind: "intent-conflict" });
       return receipt.admit(db, occurrence);
     });
@@ -571,8 +607,7 @@ export class PlanService {
       if (source.options?.expectedTarget && !isDeepStrictEqual(source.options.expectedTarget, plan.target)) throw errors.permissionDenied("计划目标");
       for (const field of source.options?.confirmedFields ?? []) {
         const draft = plan.actionId === "mail.draft.send" && field === "params.confirmedRevision";
-        const calendar = plan.actionId === "ledger.recurring.generate" && plan.target.kind === "ledger-recurring" &&
-          ["trigger.startOn", "trigger.frequency", "trigger.dayOfMonth", "trigger.weekdays"].includes(field);
+        const calendar = plan.actionId === "ledger.recurring.generate" && plan.target.kind === "ledger-recurring" && ["trigger.startOn", "trigger.frequency", "trigger.dayOfMonth", "trigger.weekdays"].includes(field);
         if ((!draft && !calendar) || !source.options?.expectedTarget || this.ownerAvailability(plan.owner).state !== "ready") throw errors.permissionDenied(field);
       }
     };
@@ -641,7 +676,13 @@ export class PlanService {
       if (operation === "pause" || operation === "resume") plan.intent = operation === "pause" ? "paused" : "enabled";
       const currentTrigger = current && resolvePlanConfiguration(input.plan, current.definition)?.trigger;
       const nextTrigger = configuration?.trigger;
-      if (!(isFocusPlan(plan) && operation === "resume") && plan.intent === "enabled" && nextTrigger?.kind === "once" && (operation === "resume" || (operation === "update" && !isDeepStrictEqual(currentTrigger, nextTrigger))) && !nextPlanSlot(nextTrigger, this.timeZone(), now))
+      if (
+        !(isFocusPlan(plan) && operation === "resume") &&
+        plan.intent === "enabled" &&
+        nextTrigger?.kind === "once" &&
+        (operation === "resume" || (operation === "update" && !isDeepStrictEqual(currentTrigger, nextTrigger))) &&
+        !nextPlanSlot(nextTrigger, this.timeZone(), now)
+      )
         return denied({ kind: "field-validation", fields: [fieldError("trigger.at", "out-of-range")] });
       if (sourceEdit && plan.actionId === "ledger.recurring.generate" && stored.nextAt && Date.parse(stored.nextAt) <= now.getTime() && !isDeepStrictEqual(currentTrigger, nextTrigger)) {
         // The scheduler must record due business dates before replacing their calendar.
@@ -782,29 +823,40 @@ export class PlanService {
   private sourceBuiltins(binding: ScopedServiceBinding, definitionId: string): OwnedAutomationPlan[] {
     const { definition } = this.registry.builtinFor(binding, definitionId);
     const { owner, scopeKey } = this.builtinOwner(definition);
-    return this.database.read((database) => database.prepare(`
+    return (
+      this.database.read((database) =>
+        database
+          .prepare(`
       SELECT plan_id FROM plans WHERE vault_instance = ? AND source_plugin = ? AND management_kind = 'builtin'
         AND definition_id = ? AND scope_key = ? AND state <> 'retired' ORDER BY plan_id
-    `).all(this.instance, binding.consumer.pluginId, definitionId, scopeKey).flatMap((row) => {
-      const record = getPlan(database, String(row["plan_id"]));
-      return record && isDeepStrictEqual(record.plan.owner, owner) ? [this.projectSource(database, record, binding)] : [];
-    })) ?? [];
+    `)
+          .all(this.instance, binding.consumer.pluginId, definitionId, scopeKey)
+          .flatMap((row) => {
+            const record = getPlan(database, String(row["plan_id"]));
+            return record && isDeepStrictEqual(record.plan.owner, owner) ? [this.projectSource(database, record, binding)] : [];
+          }),
+      ) ?? []
+    );
   }
 
   private readBuiltin(binding: ScopedServiceBinding, definitionId: string, object: AutomationObjectRef): OwnedAutomationPlan | null {
     const { definition } = this.registry.builtinFor(binding, definitionId);
-    return this.database.read((database) => {
-      const record = getBuiltinPlan(database, definitionId, this.builtinOwner(definition).scopeKey, object);
-      return record && !record.plan.retiredAt ? this.projectSource(database, record, binding) : null;
-    }) ?? null;
+    return (
+      this.database.read((database) => {
+        const record = getBuiltinPlan(database, definitionId, this.builtinOwner(definition).scopeKey, object);
+        return record && !record.plan.retiredAt ? this.projectSource(database, record, binding) : null;
+      }) ?? null
+    );
   }
 
   private readSourceUser(binding: ScopedServiceBinding, actionId: string, object: AutomationObjectRef): OwnedAutomationPlan | null {
     this.assertSourceAction(binding, actionId);
-    return this.database.read((database) => {
-      const [record] = readPlanPage(database, { actionId, sourceObject: object, managementKind: "user", limit: 1 }, undefined, this.currentSources(this.sourcePrincipal(binding)));
-      return record ? this.projectSource(database, record, binding) : null;
-    }) ?? null;
+    return (
+      this.database.read((database) => {
+        const [record] = readPlanPage(database, { actionId, sourceObject: object, managementKind: "user", limit: 1 }, undefined, this.currentSources(this.sourcePrincipal(binding)));
+        return record ? this.projectSource(database, record, binding) : null;
+      }) ?? null
+    );
   }
 
   private configureSourceBuiltins(binding: ScopedServiceBinding, updates: readonly BuiltinPlanChange[], caller: Pick<AutomationSourceCaller, "signal" | "assertCapabilityCurrent">): void {
@@ -833,19 +885,23 @@ export class PlanService {
 
   private sourceOccurrences(binding: ScopedServiceBinding, ids: readonly string[]): ReturnType<AutomationPlanHost["occurrences"]> {
     for (const id of ids) this.assertSourceAction(binding, id);
-    return this.database.read((database) => {
-      const rows = database.prepare(`
+    return (
+      this.database.read((database) => {
+        const rows = database
+          .prepare(`
         SELECT occurrences.occurrence_id, plans.action_id FROM occurrences JOIN plans USING (plan_id)
         WHERE plans.vault_instance = ? AND plans.source_plugin = ? AND plans.action_id IN (SELECT value FROM json_each(?))
         ORDER BY occurrences.at DESC, occurrences.occurrence_id DESC LIMIT 1000
-      `).all(this.instance, binding.consumer.pluginId, JSON.stringify(ids));
-      return rows.flatMap((row) => {
-        const id = String(row["occurrence_id"]);
-        const entry = journalEntry(database, id);
-        const detail = readPlanOccurrence(database, id);
-        return entry && detail ? [{ ...detail, target: entry.frozen.target, params: entry.frozen.params, actionId: String(row["action_id"]) }] : [];
-      });
-    }) ?? [];
+      `)
+          .all(this.instance, binding.consumer.pluginId, JSON.stringify(ids));
+        return rows.flatMap((row) => {
+          const id = String(row["occurrence_id"]);
+          const entry = journalEntry(database, id);
+          const detail = readPlanOccurrence(database, id);
+          return entry && detail ? [{ ...detail, target: entry.frozen.target, params: entry.frozen.params, actionId: String(row["action_id"]) }] : [];
+        });
+      }) ?? []
+    );
   }
 
   private cancelSourceOccurrence(binding: ScopedServiceBinding, id: string): boolean {

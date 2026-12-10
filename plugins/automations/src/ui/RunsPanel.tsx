@@ -1,26 +1,12 @@
 import { ContentButton } from "@huhu/ui/controls";
-import type { RecentTaskRun, TaskDto } from "@huhu/contracts";
+import { DOMAIN_AUTOMATION_ACTIONS, type Occurrence, type RecentTaskRun, type TaskDto } from "@huhu/contracts";
 import { Badge, Banner, Button, DataTable, Dialog, EmptyState, SearchBox, useRetainedValue, type BadgeTone } from "@huhu/ui";
-import { CapabilityError, requestOpenTask, useCapability, useEngine, useTaskAutomationViews, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
+import { CapabilityError, requestOpenTask, useCapability, useTaskAutomationViews, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { ArrowUpRight, CircleAlert, Plus, RotateCcw, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { t } from "./i18n.js";
+import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
 import { formatMoment } from "../shared/schedule-summary.js";
-
-interface TerminalRunRow {
-  id: string;
-  state: string;
-  title: string;
-  startedAt: string | null;
-}
-
-interface TerminalRunDetail {
-  id: string;
-  body: string;
-  title: string;
-  live: boolean;
-  data: { state: string; startedAt: string | null; finishedAt: string | null; exitCode?: number | null; sessionId?: string };
-}
 
 type Selection = { kind: "task"; id: string } | { kind: "terminal"; id: string };
 type Navigate = ((module: string) => void) | undefined;
@@ -39,7 +25,8 @@ const runTone: Record<string, BadgeTone> = {
 
 export function RunsPanel({ active = true, onNavigate, onCreatePlan }: { active?: boolean; onNavigate?: Navigate; onCreatePlan?: () => void }) {
   const tasks = useCapability<RecentTaskRun[]>("tasks.dispatch.recent", {}, { enabled: active });
-  const terminal = useCapability<TerminalRunRow[]>("automations.runs.list", {}, { enabled: active });
+  const terminal = useCapability<{ occurrences: Occurrence[] }>("automations.plans.history", { actionId: DOMAIN_AUTOMATION_ACTIONS.terminal, limit: 100 }, { enabled: active });
+  const plans = useCapability<{ plans: { planId: string; title: string }[] }>("automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.terminal, limit: 100 }, { enabled: active });
   const views = useTaskAutomationViews();
   const timeZone = useWorkbenchTimeZone();
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -56,16 +43,17 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan }: { active?
       label: views?.taskRunLabel(dispatch, run) ?? run?.state ?? dispatch.state,
       at: dispatch.acceptedAt,
     }));
-    const terminalRows = (terminal.data ?? []).map(({ id, title, state, startedAt }) => ({
-      id,
+    const titles = new Map(plans.data?.plans.map(({ planId, title }) => [planId, title]));
+    const terminalRows = (terminal.data?.occurrences ?? []).map((occurrence) => ({
+      id: occurrence.occurrenceId,
       kind: "terminal" as const,
-      title,
-      state,
-      label: t.runs.state[state] ?? state,
-      at: startedAt,
+      title: titles.get(occurrence.plan.planId) ?? "固定终端命令",
+      state: occurrence.state,
+      label: occurrenceStateLabel[occurrence.state],
+      at: occurrence.actualAt ?? (occurrence.timing.trigger === "scheduled" ? occurrence.timing.scheduledFor : null),
     }));
     return [...taskRows, ...terminalRows].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
-  }, [tasks.data, tasks.error, terminal.data, views]);
+  }, [tasks.data, tasks.error, terminal.data, plans.data, views]);
   const needle = query.trim().toLocaleLowerCase();
   const rows = needle ? runs.filter(({ title }) => title.toLocaleLowerCase().includes(needle)) : runs;
   const task = (tasks.error ? undefined : tasks.data)?.find(({ dispatch }) => shown?.kind === "task" && dispatch.runId === shown.id);
@@ -164,7 +152,7 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan }: { active?
       />
       <Dialog open={selection !== null && active} title={selected?.title ?? t.runs.detail} wide testId="run-detail" onClose={() => setSelection(null)} onClosed={() => setSelection(null)}>
         {shown?.kind === "task" && task ? <ManagedRun key={shown.id} row={task} onNavigate={onNavigate} /> : null}
-        {shown?.kind === "terminal" ? <TerminalRun key={shown.id} id={shown.id} onNavigate={onNavigate} /> : null}
+        {shown?.kind === "terminal" ? <OccurrenceDetail key={shown.id} id={shown.id} onNavigate={onNavigate} /> : null}
         {shown?.kind === "task" && !task ? <p role="status">当前查询中没有这条运行记录。</p> : null}
       </Dialog>
     </>
@@ -199,82 +187,5 @@ function ManagedRun({ row, onNavigate }: { row: RecentTaskRun; onNavigate: Navig
       {task.isPending ? <p role="status">正在读取原任务…</p> : null}
       {task.data && !task.error && TaskRunDetails ? <TaskRunDetails task={task.data} taskRefreshing={task.isFetching} row={dispatch} run={run} showQueue onOpenAgent={onNavigate ? () => onNavigate("homecli") : undefined} /> : null}
     </section>
-  );
-}
-
-export function TerminalRun({ id, onNavigate }: { id: string; onNavigate: Navigate }) {
-  const detail = useCapability<TerminalRunDetail>("automations.runs.read", { runId: id });
-  const engine = useEngine();
-  const { zone } = useWorkbenchTimeZone();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const row = detail.data;
-  async function cancel() {
-    setBusy(true);
-    setError("");
-    try {
-      await engine.call("automations.runs.cancel", { runId: id }, { write: true });
-      await detail.refetch();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (!row)
-    return detail.error ? (
-      <div className="hu-stack">
-        <p role="alert">{detail.error.message}</p>
-        <Button onClick={() => void detail.refetch()}>重新读取终端输出</Button>
-      </div>
-    ) : (
-      <p role="status">正在读取运行结果…</p>
-    );
-  const data = row.data;
-  return (
-    <>
-      <dl>
-        <dt>{t.runs.status}</dt>
-        <dd data-testid="run-state">{t.runs.state[data.state] ?? data.state}</dd>
-        <dt>{t.runs.started}</dt>
-        <dd>{fmt(data.startedAt, zone)}</dd>
-        <dt>{t.runs.finished}</dt>
-        <dd>{fmt(data.finishedAt, zone)}</dd>
-        {data.exitCode != null ? (
-          <>
-            <dt>{t.runs.exitCode}</dt>
-            <dd>{data.exitCode}</dd>
-          </>
-        ) : null}
-        {data.sessionId ? (
-          <>
-            <dt>{t.runs.terminal}</dt>
-            <dd>
-              {onNavigate ? (
-                <Button data-testid="run-open-terminal" onClick={() => onNavigate("homecli")}>
-                  {t.runs.openTerminal}
-                </Button>
-              ) : null}
-              <details>
-                <summary>会话标识</summary>
-                <code>{data.sessionId}</code>
-              </details>
-            </dd>
-          </>
-        ) : null}
-      </dl>
-      <h3>{t.runs.result}</h3>
-      <pre data-testid="run-body">{row.body.trim() || "—"}</pre>
-      {row.live ? (
-        <Button variant="danger" loading={busy} disabled={busy} onClick={() => void cancel()}>
-          {t.runs.cancel}
-        </Button>
-      ) : null}
-      {error ? (
-        <p role="alert" className="hu-field-error">
-          {error}
-        </p>
-      ) : null}
-    </>
   );
 }
