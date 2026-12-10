@@ -169,6 +169,26 @@ test("selecting a capture leaves the other row previews mounted and skips format
   expect(formatDate.mock.calls.length).toBeLessThanOrEqual(2);
 });
 
+test("removing a preceding capture preserves the focused control at a render-block boundary", async () => {
+  const records = Array.from({ length: 48 }, (_, i) => row(`c${i}`, `记录 ${i}`, "pending"));
+  store.rows = records;
+  await mount();
+  const blocks = host.querySelectorAll(".inbox-capture-block");
+  expect(blocks.length).toBeGreaterThan(1);
+  const target = blocks[1]!.querySelector<HTMLButtonElement>('[data-testid="capture-item"]')!;
+  target.focus();
+  const original = rows();
+  const removedId = original[0]!.closest<HTMLElement>("[data-record-id]")!.dataset.recordId;
+  act(() => {
+    store.rows = records.filter((entry) => entry.id !== removedId);
+    store.notify();
+  });
+
+  expect(rows()).toHaveLength(original.length - 1);
+  expect(document.activeElement).toBe(target);
+  expect(target.closest(".inbox-capture-block")).toBe(blocks[1]);
+});
+
 test("a large list is usable on entry and mounts the remaining rows in bounded batches", async () => {
   store.rows = Array.from({ length: 202 }, (_, index) => row(`capture-${index}`, `收集 ${index}`, "pending"));
   let nextId = 0;

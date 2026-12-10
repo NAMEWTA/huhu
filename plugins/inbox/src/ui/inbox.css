@@ -246,10 +246,9 @@
     font-size: 12px;
     color: var(--success-text);
   }
-  .inbox-knowledge-inbox-row:nth-child(n + 13):not([data-collapsing]) {
-    /* Leave the first screen ready and remember each deeper row's height after it has been laid out. */
+  /* One visibility check per block during resize. All records remain in keyboard and document order. */
+  .inbox-capture-block:not(:first-child):not(:has([data-collapsing])) {
     content-visibility: auto;
-    contain-intrinsic-block-size: auto 110px;
   }
   .inbox-knowledge-inbox-filters > .inbox-source-reveal {
     grid-column: 1 / -1;

@@ -198,6 +198,40 @@ interface CaptureRowsProps extends Pick<CaptureListRowProps, "readOnly" | "onSel
 }
 
 const CAPTURE_ROW_BATCH = 96;
+const CAPTURE_ROWS_PER_BLOCK = 16;
+
+interface CaptureBlock {
+  key: number;
+  rows: Capture[];
+}
+
+// Reuse a block when its first record is removed. Creating a new parent for every
+// following row would also replace focused buttons and in-progress swipe controls.
+function groupCaptureRows(rows: readonly Capture[], previous: readonly CaptureBlock[]): CaptureBlock[] {
+  const membership = new Map<string, number>();
+  let nextKey = 0;
+  for (const block of previous) {
+    nextKey = Math.max(nextKey, block.key + 1);
+    for (const row of block.rows) membership.set(row.id, block.key);
+  }
+  const blocks: CaptureBlock[] = [];
+  const used = new Set<number>();
+  let block: CaptureBlock | undefined;
+  let previousGroup: number | undefined;
+  for (const row of rows) {
+    const group = membership.get(row.id);
+    const startsKnownGroup = group !== undefined && group !== previousGroup;
+    if (!block || startsKnownGroup || (group === undefined && block.rows.length >= CAPTURE_ROWS_PER_BLOCK)) {
+      const key = group !== undefined && !used.has(group) ? group : nextKey++;
+      block = { key, rows: [] };
+      blocks.push(block);
+      used.add(key);
+      previousGroup = group;
+    }
+    block.rows.push(row);
+  }
+  return blocks;
+}
 
 const CaptureRows = memo(function CaptureRows({ rows, selected, checked, goneIds, ...actions }: CaptureRowsProps) {
   const active = useCrossfadePaneActive();
@@ -213,7 +247,25 @@ const CaptureRows = memo(function CaptureRows({ rows, selected, checked, goneIds
     return () => cancelAnimationFrame(frame);
   }, [active, rows.length, shown]);
 
-  return rows.slice(0, shown).map((item) => <CaptureListRow key={item.id} item={item} selected={item.id === selected} checked={checked.has(item.id)} collapsing={goneIds.has(item.id)} {...actions} />);
+  const previous = useRef<readonly CaptureBlock[]>([]);
+  const blocks = useMemo(() => groupCaptureRows(rows, previous.current), [rows]);
+  useLayoutEffect(() => {
+    previous.current = blocks;
+  }, [blocks]);
+
+  let remaining = shown;
+  return blocks.map((block) => {
+    if (remaining <= 0) return null;
+    const visible = block.rows.slice(0, remaining);
+    remaining -= visible.length;
+    return (
+      <div key={block.key} className="inbox-capture-block" style={{ containIntrinsicBlockSize: `auto ${visible.length * 110}px` }}>
+        {visible.map((item) => (
+          <CaptureListRow key={item.id} item={item} selected={item.id === selected} checked={checked.has(item.id)} collapsing={goneIds.has(item.id)} {...actions} />
+        ))}
+      </div>
+    );
+  });
 });
 
 /** 列表栏管理快速捕获与筛选，读图区显示所选记录及其操作。 */
