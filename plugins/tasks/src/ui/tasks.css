@@ -1,5 +1,37 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
+  .tasks-home-widget {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .tasks-home-widget > * {
+    flex-shrink: 0;
+  }
+  .tasks-home-widget > .shell-card-head {
+    padding-bottom: 12px;
+  }
+  .tasks-home-widget-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  @media (max-width: 900px) {
+    .tasks-home-widget > .shell-card-head {
+      flex-wrap: wrap;
+    }
+  }
+  @media (max-width: 560px) {
+    .tasks-home-widget-row {
+      gap: 8px;
+    }
+    .tasks-home-widget > .shell-card-head {
+      row-gap: 12px;
+    }
+  }
   @media (max-width: 520px) {
     .tasks-home-widget-type {
       display: none;

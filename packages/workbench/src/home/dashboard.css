@@ -82,18 +82,16 @@
   }
 
   .hu-dashboard-widget .shell-home-widget,
-  .hu-dashboard-widget .hu-home-task-card,
   .hu-dashboard-widget .hu-dashboard-habits,
   .hu-dashboard-widget .hu-focus-card {
     display: flex;
     flex-direction: column;
   }
 
-  .hu-dashboard-widget :is(.shell-home-widget, .hu-home-task-card, .hu-dashboard-habits) > * {
+  .hu-dashboard-widget :is(.shell-home-widget, .hu-dashboard-habits) > * {
     flex-shrink: 0;
   }
 
-  .hu-dashboard-widget .hu-home-task-card,
   .hu-dashboard-widget .hu-dashboard-habits {
     flex: 1 0 auto;
   }

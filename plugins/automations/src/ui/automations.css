@@ -181,17 +181,6 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .automations-fixed-fields dl {
-    margin-block: var(--space-2);
-  }
-  .automations-fixed-fields dd {
-    margin-inline-start: 0;
-    color: var(--muted);
-    overflow-wrap: anywhere;
-  }
-  .automations-fixed-fields dl > div + div {
-    margin-block-start: var(--space-2);
-  }
   @container plan-list (inline-size < 550px) {
     .automations-plan-list-panel colgroup {
       display: none;

@@ -61,7 +61,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
   }
 
   return (
-    <div className="hu-home-task-card" data-testid="card-tasks">
+    <div className="tasks-home-widget" data-testid="card-tasks">
       {earlyCompletion && settings.data?.dateTime.zone ? (
         <EarlyTaskCompletionDialog
           task={earlyCompletion}
@@ -96,9 +96,9 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
       {tasks.isError || !tasks.data || datePending ? (
         <WidgetReadStatus failed={tasks.isError || (datePending && settings.isError)} retry={() => void (datePending && !tasks.isError ? settings.refetch() : tasks.refetch())} />
       ) : (
-        <div className="home-task-list">
+        <div>
           {matching.slice(0, 5).map((task) => (
-            <div className="hu-home-task-row" key={task.id}>
+            <div className="tasks-home-widget-row" key={task.id}>
               <IconButton icon={Square} label={`完成任务 ${task.title}`} disabled={!canComplete || completing !== null} onClick={() => void complete(task)} />
               <div className="hu-flex-fill tasks-home-widget-task">
                 <strong>{task.title}</strong>
