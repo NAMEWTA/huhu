@@ -1,7 +1,8 @@
 import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanListPageSchema } from "@huhu/contracts";
+import { BrowserNavigation, useWebSelection } from "@huhu/workbench/web-location";
 import { Button, ChoiceSegmented, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, SlideDrawer, TabStrip, stripTabId, useNarrowNavigation, type StripTab, type TerminalControl } from "@huhu/ui";
-import { Activity, FileText, FolderOpen, FolderTree, GitBranch, History, Monitor, PanelBottom, PanelLeft, PanelLeftClose, PanelRight, Plus, Search, Server, SquareTerminal, X } from "lucide-react";
+import { Activity, ArrowLeft, FileText, FolderOpen, FolderTree, GitBranch, History, Monitor, PanelBottom, PanelLeft, PanelLeftClose, PanelRight, Plus, Search, Server, SquareTerminal, X } from "lucide-react";
 import {
   terminalToken,
   AutomationPlanLink,
@@ -20,7 +21,7 @@ import {
   type ModuleProps,
 } from "@huhu/workbench";
 import { emptyAgentSettings, type AgentSettingsFile } from "../shared/index.js";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HistoryPanel, type HistoryAction, type HistorySelection } from "./history/HistoryPanel.js";
 import { ReviewPanel } from "./ReviewPanel.js";
 import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
@@ -51,7 +52,7 @@ import { LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspa
 import { WorkbenchSpaces } from "./WorkbenchSpaces.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
-import { readSpaceFocus, readSpaceSelection, rememberSpaceFocus, rememberSpaceSelection, restoreSpaceSelection } from "./space-navigation.js";
+import { parseWorkspaceLocation, readSpaceFocus, readSpaceSelection, rememberSpaceFocus, rememberSpaceSelection, restoreSpaceSelection, workspacePaneLocation, type WorkspaceLocation } from "./space-navigation.js";
 import { SessionBrowser, type SessionPage } from "./SessionBrowser.js";
 import { AssignSessionDialog } from "./AssignSessionDialog.js";
 import { HcUpdateControl } from "./HcUpdateControl.js";
@@ -106,6 +107,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {});
   const [restoring, setRestoring] = useState(() => readSpaceSelection(engine.vaultId) !== null);
   const [spaceId, setSpaceId] = useState<string | null>(null);
+  const [browserTarget, setBrowserTarget] = useState<string | null>();
+  const browserNavigation = useContext(BrowserNavigation);
+  const [browserRestore, setBrowserRestore] = useState<{ location: WorkspaceLocation; unavailable?: true }>();
+  const browserReturnSpace = useRef<string | undefined>(undefined);
+  const browserLocationRestored = useRef(false);
   const [active, setActive] = useState<string | null>(null);
   const tabsId = useId();
   const closeTrigger = useRef<HTMLElement | null>(null);
@@ -222,7 +228,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [notice, setNotice] = useState<string | null>(null);
   const availableSpaces = spaces.data ?? [];
   const visibleSpaces = availableSpaces.filter(({ hidden }) => !hidden);
-  const space = restoring || spaceId === "" ? null : (visibleSpaces.find((s) => s.id === spaceId) ?? visibleSpaces[0] ?? null);
+  const space = restoring || spaceId === "" || (browserNavigation && browserTarget === undefined) ? null : (visibleSpaces.find((s) => s.id === spaceId) ?? (browserNavigation && browserTarget ? null : (visibleSpaces[0] ?? null)));
   const boundSpace = spaceCanLaunch(space);
   const sessions = useCapability<Session[]>("homecli.sessions.list", {}, { enabled: Boolean(space) });
   const workspace = useCapability<WorkspaceView>("homecli.layout.local.get", { spaceId: space?.id }, { enabled: Boolean(space) });
@@ -244,7 +250,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const toolSpace = remoteId ? (remote ?? null) : space;
   const vault = useCapability<{ readOnly: boolean }>("vault.info", {});
   useEffect(() => {
-    if (!restoring || !spaces.isSuccess || (desktop && ((!remoteSpaces.isSuccess && !remoteSpaces.isError) || (!hosts.isSuccess && !hosts.isError)))) return;
+    if (!restoring || browserLocationRestored.current || !spaces.isSuccess || (desktop && ((!remoteSpaces.isSuccess && !remoteSpaces.isError) || (!hosts.isSuccess && !hosts.isError)))) return;
     const saved = readSpaceSelection(engine.vaultId);
     const local = restoreSpaceSelection(saved, spaces.data);
     const target = restoreSpaceSelection(
@@ -323,18 +329,39 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     window.addEventListener("keydown", key, { capture: true });
     return () => window.removeEventListener("keydown", key, { capture: true });
   }, [workspaceActive, remote, machine, openNewSpace]);
-  const view = workspace.data;
+  const view = space && workspace.data?.spaceId === space.id ? workspace.data : undefined;
   const recovery = space ? recoveries[space.id] : null;
   const focusSpaceId = space?.id;
   const savedFocus = useMemo(() => (focusSpaceId && view ? resolveSavedFocus(view.layout, readSpaceFocus(engine.vaultId, focusSpaceId)) : undefined), [engine.vaultId, focusSpaceId, view]);
   const inSpace = space ? (selections[space.id] ?? (savedFocus ? { ...savedFocus, zoom: null } : null)) : null;
   const tabOrder = view?.layout.tabs ?? [];
   const visibleTabs = tabOrder.filter(({ id }) => !settledTabs.has(id));
-  const tab = visibleTabs.find(({ id }) => id === inSpace?.tab) ?? visibleTabs.find(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId !== null)) ?? visibleTabs[0];
+  const tab = browserRestore ? undefined : (visibleTabs.find(({ id }) => id === inSpace?.tab) ?? visibleTabs.find(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId !== null)) ?? visibleTabs[0]);
   const openLeaves = tab ? leaves(tab.pane) : [];
   const remembered = tab?.id === inSpace?.tab ? inSpace : tab && focusByTab.current.get(tab.id);
   const currentLeaf = openLeaves.find(({ id }) => id === remembered?.leaf) ?? openLeaves[0];
   const currentPaneTarget: WorkspaceTarget | null = tab && currentLeaf ? { kind: "leaf", tab: tab.id, leaf: currentLeaf.id, ...(currentLeaf.sessionId && { direction: "right" }) } : null;
+  useWebSelection("homecli", browserTarget ?? null, restoreBrowserTarget, !desktop && workspaceActive && (spaces.isSuccess || spaces.isError));
+  useLayoutEffect(() => {
+    if (!browserRestore || browserRestore.unavailable || space?.id !== browserRestore.location.spaceId) return;
+    const location = browserRestore.location;
+    if (location.kind === "space") return;
+    if (!workspace.isError && !sessions.isError && (!view || view.spaceId !== space.id || !sessions.isSuccess)) return;
+    const session = location.sessionId ? sessions.data?.find(({ id, spaceId }) => id === location.sessionId && spaceId === space.id) : undefined;
+    const savedTab = location.kind === "pane" ? view?.layout.tabs.find(({ id }) => id === location.tab) : undefined;
+    const emptyPane = location.kind === "pane" && !location.sessionId && savedTab && leaves(savedTab.pane).some(({ id, sessionId }) => id === location.leaf && sessionId === null) ? { tab: location.tab, leaf: location.leaf } : undefined;
+    const placement = session && view ? locatePane(view.layout, session.id) : emptyPane;
+    if (!workspace.isError && !sessions.isError && (placement || session)) {
+      setBrowserRestore(undefined);
+      if (placement) {
+        setSettledTabs((previous) => new Set([...previous].filter((id) => id !== placement.tab)));
+        tabFocus(placement.tab, placement.leaf, session ? session.id : null, null, false);
+      } else if (session) setActive(session.id);
+    } else {
+      setBrowserRestore({ location, unavailable: true });
+      setError("链接中的会话或分栏当前不可用。");
+    }
+  }, [browserRestore, space, sessions.data, sessions.isSuccess, sessions.isError, view, workspace.isError]);
   useEffect(() => {
     if (workspaceActive && space && !remoteId && tab && currentLeaf) rememberSpaceFocus(engine.vaultId, space.id, { tab: tab.id, leaf: currentLeaf.id, sessionId: currentLeaf.sessionId });
   }, [workspaceActive, engine.vaultId, space?.id, remoteId, tab?.id, currentLeaf?.id, currentLeaf?.sessionId]);
@@ -592,6 +619,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         setActive(result.sessionId);
         if (result.placement) {
           const { tab, leaf } = result.placement;
+          if (!desktop) setBrowserTarget(workspacePaneLocation(space.id, { tab, leaf, sessionId: result.sessionId }));
           setSelections((previous) => ({ ...previous, [space.id]: { tab, leaf, zoom: null } }));
           setFocusTarget(leaf);
         } else setNotice(`原终端 ${result.receipt.address} 已核对。`);
@@ -712,9 +740,13 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   const stateBadge = (s: Session) => <SessionMarker {...sessionStatus(s)} text />;
 
-  function tabFocus(tabId: string, leafId: string, sessionId: string | null, zoomId: string | null = null) {
+  function tabFocus(tabId: string, leafId: string, sessionId: string | null, zoomId: string | null = null, publish = true) {
     if (space && sessionId) focusedSessionBySpace.current.set(space.id, sessionId);
     if (!space) return;
+    if (publish && !desktop) {
+      setBrowserRestore(undefined);
+      if (!browserTarget || tabId !== tab?.id || leafId !== currentLeaf?.id || active !== sessionId) setBrowserTarget(workspacePaneLocation(space.id, { tab: tabId, leaf: leafId, sessionId }));
+    }
     focusByTab.current.set(tabId, { tab: tabId, leaf: leafId, zoom: zoomId });
     setSelections((previous) => {
       const remembered = previous[space.id];
@@ -1019,7 +1051,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     settle(result);
   }
 
-  function selectSpace(id: string) {
+  function selectSpace(id: string, publish = true) {
+    setBrowserRestore(undefined);
+    if (publish && !desktop) setBrowserTarget(id || null);
     setSessionPage(undefined);
     setTargetLaunch(undefined);
     setRemoteId(null);
@@ -1037,6 +1071,34 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setShowReview(false);
     dismissMenu(false);
     setError(null);
+  }
+
+  function restoreBrowserTarget(target: string | null) {
+    setBrowserTarget(target);
+    if (target === null) {
+      if (!browserTarget) return;
+      browserReturnSpace.current = parseWorkspaceLocation(browserTarget)?.spaceId;
+      selectSpace("", false);
+      if (narrow) setNavigationDrawer("open");
+      else if (browserReturnSpace.current) {
+        [...(desktopNavigation.current?.querySelectorAll<HTMLButtonElement>("[data-space-id]") ?? [])].find((button) => button.dataset.spaceId === browserReturnSpace.current)?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    browserLocationRestored.current = true;
+    setRestoring(false);
+    setAux(null);
+    afterNavigationClose.current = null;
+    closeNavigation();
+    const location = parseWorkspaceLocation(target);
+    const destination = visibleSpaces.find(({ id }) => id === location?.spaceId);
+    if (!location || !destination || (location.kind !== "space" && !spaceCanLaunch(destination))) {
+      selectSpace("", false);
+      setError("链接中的工作区当前不可用。");
+      return;
+    }
+    selectSpace(destination.id, false);
+    if (location.kind !== "space") setBrowserRestore({ location });
   }
 
   function moveTo(leaf: string, direction: PaneDrop) {
@@ -1221,6 +1283,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       ...("revision" in owner ? { resolvingLayout: !!agent.sessionId || fromSpace } : { derivedId: owner.id }),
       ...(!desktop && agent.sessionId && { sessionId: agent.sessionId }),
     };
+    if (!desktop && agent.sessionId) setBrowserTarget([owner.id, "session", agent.sessionId].join("/"));
     setLiveTerminal(selection);
     if (!selection.resolvingLayout) attach(selection);
   }
@@ -1236,7 +1299,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (remote) setRemoteFocus({ id: sessionId, request: liveTerminal.request, retainNavigationFocus: Boolean(liveTerminal.retainNavigationFocus) });
       else {
         setSettledTabs((prior) => new Set([...prior].filter((id) => id !== location.tab)));
-        tabFocus(location.tab, location.leaf, sessionId);
+        tabFocus(location.tab, location.leaf, sessionId, null, false);
         if (!liveTerminal.retainNavigationFocus) setLivePaneFocus({ leaf: location.leaf, request: liveTerminal.request });
       }
       return;
@@ -1898,12 +1961,16 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           closeLabel="关闭会话导航"
           initialFocusRef={{
             get current() {
-              return mobileNavigation.current?.querySelector<HTMLElement>("[aria-current='true'], [aria-current='page']") ?? mobileNavigation.current?.querySelector<HTMLElement>(".homecli-space-item[aria-pressed='true']") ?? null;
+              const previous = [...(mobileNavigation.current?.querySelectorAll<HTMLButtonElement>("[data-space-id]") ?? [])].find((button) => button.dataset.spaceId === browserReturnSpace.current);
+              return (
+                previous ?? mobileNavigation.current?.querySelector<HTMLElement>("[aria-current='true'], [aria-current='page']") ?? mobileNavigation.current?.querySelector<HTMLElement>(".homecli-space-item[aria-pressed='true']") ?? null
+              );
             },
           }}
           returnFocusRef={navigationButton}
           onClose={closeNavigation}
           onClosed={() => {
+            browserReturnSpace.current = undefined;
             setNavigationDrawer(null);
             const action = afterNavigationClose.current;
             afterNavigationClose.current = null;
@@ -1936,6 +2003,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         )}
         {narrow && (
           <div className="homecli-mobile-navigation" data-control-toolbar>
+            {!desktop && browserTarget && (
+              <Button icon={ArrowLeft} onClick={() => restoreBrowserTarget(null)}>
+                返回会话列表
+              </Button>
+            )}
             <Button ref={navigationButton} icon={PanelLeft} aria-haspopup="dialog" aria-expanded={navigationDrawer === "open"} onClick={() => setNavigationDrawer("open")}>
               会话导航
             </Button>
@@ -1990,6 +2062,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                   }
                   onClose={() => {
                     clearLiveTerminal();
+                    if (!desktop) setBrowserTarget(space?.id ?? null);
                     liveCloseFocus.current?.focus();
                   }}
                   onReconnect={() => reconnectLiveTerminal(liveTerminal)}
@@ -2209,6 +2282,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                         label="关闭预览"
                         onClick={() => {
                           setActive(currentLeaf?.sessionId ?? null);
+                          if (!desktop && space) setBrowserTarget(tab && currentLeaf ? workspacePaneLocation(space.id, { tab: tab.id, leaf: currentLeaf.id, sessionId: currentLeaf.sessionId }) : space.id);
                         }}
                       />
                       <Button

@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import path from "node:path";
 import { WEB_MODULE_ROUTES, type TaskDto } from "../../../packages/contracts/src/index.js";
+import type { Space } from "../../../plugins/homecli/src/shared/space.js";
+import type { WorkspaceLaunchView, WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -30,6 +32,84 @@ async function withHost(page: Page, run: (desktop: Page, link: URL) => Promise<v
 }
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
+
+test("HomeCLI 手机深链回到同一分栏，仅控制者可以使用输入条", async ({ page }) => {
+  test.setTimeout(120_000);
+  await withHost(page, async (desktop, link) => {
+    const [space] = await call<Space[]>(desktop, "homecli.workspaces.local.list", {});
+    expect(space).toBeDefined();
+    const read = () => call<WorkspaceView>(desktop, "homecli.layout.local.get", { spaceId: space!.id });
+    const launch = async (name: string) =>
+      call<WorkspaceLaunchView>(desktop, "homecli.sessions.launchInWorkspace", {
+        provider: "shell",
+        name,
+        spaceId: space!.id,
+        spaceRevision: space!.revision,
+        requestId: randomUUID(),
+        baseVersion: (await read()).version,
+        target: { kind: "tab" },
+      });
+    await launch("第一终端");
+    const chosen = await launch("导航原终端");
+    const location = chosen.placement!;
+    const before = await read();
+    const root = new URL("/homecli", link.origin);
+    const detail = new URL("/homecli/" + [space!.id, "pane", location.tab, location.leaf, chosen.sessionId].map(encodeURIComponent).join("/"), link.origin);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(root.href);
+    await page
+      .getByTestId("homecli-workspace-tabstrip")
+      .getByRole("tab", { name: /导航原终端/ })
+      .click();
+    await expect(page).toHaveURL(detail.href);
+    const pane = page.getByTestId("workspace-pane").and(page.locator('[data-session-id="' + chosen.sessionId + '"]'));
+    const terminal = pane.getByTestId("terminal-view");
+    await expect(terminal).toHaveAttribute("data-state", "open", { timeout: 20_000 });
+    await page.goBack();
+    await expect(page).toHaveURL(root.href);
+    const originalSpace = page
+      .getByTestId("homecli-sidebar-drawer")
+      .getByTestId("homecli-space-item")
+      .and(page.locator('[data-space-id="' + space!.id + '"]'));
+    await expect(originalSpace).toBeFocused();
+    await page.goForward();
+    await expect(page).toHaveURL(detail.href);
+    await expect(pane).toHaveAttribute("data-pane-id", location.leaf);
+    await page.reload();
+    await expect(pane).toHaveAttribute("data-pane-id", location.leaf);
+
+    const controls = pane.getByRole("group", { name: /输入控制$/ });
+    await expect(controls).toContainText(link.host, { timeout: 20_000 });
+    const observer = await page.context().newPage();
+    try {
+      await observer.setViewportSize({ width: 390, height: 844 });
+      await observer.goto(detail.href);
+      await expect(observer.getByTestId("terminal-observer")).toBeVisible({ timeout: 20_000 });
+      await expect(observer.getByRole("group", { name: /输入控制$/ })).toHaveCount(0);
+
+      await page.context().grantPermissions(["clipboard-read"], { origin: link.origin });
+      await controls.getByRole("button", { name: "粘贴", exact: true }).click();
+      await page.getByLabel("终端输入文本").fill("printf '\\n%s\\n' '中文主题取回'");
+      await page.getByRole("button", { name: "插入终端" }).click();
+      const insertTrigger = controls.getByRole("button", { name: "粘贴", exact: true });
+      await expect(insertTrigger).toBeFocused();
+      await controls.getByRole("button", { name: "Ctrl", exact: true }).click();
+      await page.getByLabel("组合键字母").selectOption("M");
+      await page.getByRole("button", { name: "发送 Ctrl+M" }).click();
+      await expect(terminal.locator(".xterm-rows > div").filter({ hasText: /^中文主题取回$/u })).toHaveCount(1);
+      await page.setViewportSize({ width: 820, height: 520 });
+      await expect(controls).toHaveCount(0);
+      await expect(terminal).toHaveAttribute("data-state", "open");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "返回会话列表" }).click();
+      await expect(page).toHaveURL(root.href);
+      await expect(originalSpace).toBeFocused();
+      expect(await read()).toEqual(before);
+    } finally {
+      await observer.close();
+    }
+  });
+});
 
 test("模块深链与中文路径", async ({ page }) => {
   test.setTimeout(180_000);

@@ -558,6 +558,7 @@ export function WorkspaceCanvas({
                     sessionId={session.id}
                     {...(terminalFocus?.leaf === leaf.id && { focusRequest: terminalFocus.request })}
                     visible={visible && !hidden}
+                    mobileControls={active === leaf.id}
                     paused={paused}
                     scrollbackSearch
                     {...(onOpenLink && { onOpenLink })}

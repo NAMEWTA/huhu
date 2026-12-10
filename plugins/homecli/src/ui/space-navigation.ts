@@ -1,4 +1,17 @@
 export type SpaceFocus = { tab: string; leaf: string; sessionId: string | null };
+export type WorkspaceLocation = { spaceId: string } & ({ kind: "space" } | { kind: "session"; sessionId: string } | ({ kind: "pane" } & SpaceFocus));
+
+export function parseWorkspaceLocation(target: string): WorkspaceLocation | undefined {
+  const [spaceId, kind, first, second, third, ...extra] = target.split("/");
+  if (!spaceId || extra.length) return;
+  if (!kind && first === undefined) return { kind: "space", spaceId };
+  if (kind === "session" && first && second === undefined) return { kind, spaceId, sessionId: first };
+  if (kind === "pane" && first && second) return { kind, spaceId, tab: first, leaf: second, sessionId: third ?? null };
+}
+
+export function workspacePaneLocation(spaceId: string, { tab, leaf, sessionId }: SpaceFocus) {
+  return [spaceId, "pane", tab, leaf, ...(sessionId ? [sessionId] : [])].join("/");
+}
 
 function read(vault: string, key: string): unknown {
   try {
