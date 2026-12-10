@@ -129,7 +129,7 @@ flowchart TD
 ## 六、独立 GPT 审查协议（票 12-B · `dev-review`）
 
 用户明确要求「再用 GPT 帮忙做一下审查」：
-1. **独立会话与模型**：按 `.agents/dev/context/team/huhu-development.md`，由 Lead 另起一个**与实施者完全隔离的只读 Codex 会话**（`codex -m gpt-6.2-sol -c model_reasoning_effort=high`），**不带任何预设结论**。
+1. **独立会话与模型**：按 `.agents/dev/context/team/huhu-development-gpt.md`，由 Lead 另起一个**与实施者完全隔离的只读 Codex 会话**（`codex -m gpt-6.2-sol -c model_reasoning_effort=high`），**不带任何预设结论**。
 2. **交付给 GPT 审查者的完整输入包**：
    - 用户原始目标（`source/request.md`）与 `spec.md`、`design.md`、`decisions.md`
    - 精确基线 SHA 与候选 HEAD SHA（或完整 diff 范围）
