@@ -264,7 +264,7 @@ export function registerMailSyncSchedule(
   const off = api.events.subscribe((event) => {
     if (event.type !== "entity.changed" || !("kind" in event.payload)) return;
     if (event.payload.kind === accountKind) {
-      stopWatcher(event.payload.id);
+      if (event.payload.id) stopWatcher(event.payload.id);
       if (planHost && sourceSignal) void reconcile(planHost, sourceSignal).catch(() => undefined);
     }
     if (event.payload.kind === "mail-cache") {

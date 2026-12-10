@@ -12,7 +12,7 @@ import {
 } from "./automation-plan-definition.js";
 import { PlanFieldPathSchema, PlanFieldValuesSchema, PlanFieldViewSchema, PlanParamsSchema, PlanScheduleSchema, type PlanObjectSelector, type PlanParams, type PlanSchedule } from "./automation-plan-fields.js";
 import { AutomationObjectRefSchema, automationId, PlanOwnerSchema, PlanRefSchema, PlanSourceSchema, type AutomationObjectRef, type PlanRef } from "./automation-plan-identity.js";
-import { CALLER_KINDS, type Caller } from "./capability.js";
+import { CALLER_KINDS } from "./capability.js";
 import { PluginManifestSchema } from "./plugin-manifest.js";
 import { PluginDiagnosticReasonCodeSchema } from "./plugin-status.js";
 
@@ -197,7 +197,8 @@ export type OwnedAutomationOccurrence = {
   params: PlanParams;
   effects: Effect[];
 };
-export type AutomationSourceCaller = { caller: Caller; subject?: string | undefined; signal: AbortSignal; assertCapabilityCurrent?(): void };
+/** Forward the authenticated capability context. PlanService validates its stable principal before admitting the operation. */
+export type AutomationSourceCaller = { caller: string; subject?: string; signal: AbortSignal; assertCapabilityCurrent?(): void };
 export type AutomationSourceUpdate = { confirmedFields?: readonly string[]; expectedTarget?: AutomationObjectRef };
 export type BuiltinPlanChange = PlanRef & { every?: number; intent?: "enabled" | "paused" };
 
