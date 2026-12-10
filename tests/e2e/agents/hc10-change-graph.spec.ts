@@ -162,7 +162,7 @@ test("hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式
   }
 });
 
-test("hc10 Vault 文本冲突显示共同基线与两侧，预览不自动确认", async () => {
+test("hc10 Vault 文本冲突显示共同祖先与两侧，预览不自动确认", async () => {
   const scratch = mkdtempSync(path.join(tmpdir(), "huhu-graph-conflict-"));
   const remote = path.join(scratch, "vault.git");
   execFileSync("git", ["init", "--bare", "-q", "--initial-branch=main", remote]);
@@ -193,7 +193,7 @@ test("hc10 Vault 文本冲突显示共同基线与两侧，预览不自动确认
       const remoteBefore = git(remote, "show-ref");
       await page.getByTestId("sync-resolve").click();
       const conflict = page.getByTestId("conflict-view");
-      await conflict.getByText("共同基线", { exact: true }).click();
+      await conflict.getByText("共同祖先", { exact: true }).click();
       await expect(conflict.getByTestId("block-base")).toContainText("共同议程");
       await expect(conflict.getByTestId("block-ours")).toContainText("本地议程");
       await expect(conflict.getByTestId("block-theirs")).toContainText("远端议程");

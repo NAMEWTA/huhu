@@ -1,8 +1,9 @@
-import { Banner, Button, Dialog, EmptyState } from "@huhu/ui";
+import { Badge, Banner, Button, Dialog, EmptyState } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
+import { VersioningLoading } from "../VersioningLoading.js";
 
 type Choice = "ours" | "theirs" | "both" | { custom: string };
 type WholePick = "ours" | "theirs" | "delete";
@@ -22,6 +23,7 @@ const CONTEXT = 3;
 
 export function ConflictView({ onBack }: { onBack: () => void }) {
   const call = useCall();
+  const fileProgressId = useId();
   const list = useCapability<Listing>("conflicts.list", {});
   const [sel, setSel] = useState<string | null>(null);
   const [blocks, setBlocks] = useState<Record<string, (Choice | undefined)[]>>({});
@@ -62,7 +64,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
         {list.error instanceof Error ? list.error.message : String(list.error)}
       </div>
     );
-  if (!list.data) return <p>…</p>;
+  if (!list.data) return <VersioningLoading label="正在读取同步冲突" />;
   if (!conflict) {
     return (
       <div data-testid="conflict-view">
@@ -88,9 +90,10 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
     );
   }
   const files = conflict.files;
-  const current = files.find((f) => f.path === sel) ?? (files[0] as (typeof files)[number]);
+  const current = files.find((f) => f.path === sel) ?? files[0];
   const total = files.reduce((n, f) => n + (f.kind === "blocks" ? f.blocks : 1), 0);
-  const done = files.reduce((n, f) => n + (f.kind === "blocks" ? (blocks[f.path] ?? []).filter((c) => c !== undefined).length : whole[f.path] ? 1 : 0), 0);
+  const resolvedCount = (f: (typeof files)[number]) => (f.kind === "blocks" ? (blocks[f.path] ?? []).filter((choice) => choice !== undefined).length : Number(whole[f.path] !== undefined));
+  const done = files.reduce((n, f) => n + resolvedCount(f), 0);
   const complete = done === total && total > 0;
   const deleting = files.filter((file) => file.kind === "whole" && whole[file.path] === "delete");
 
@@ -129,7 +132,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div data-testid="conflict-view">
+    <div className="version-conflict-view version-diff-surface" data-testid="conflict-view">
       <h1>{t.conflicts.title}</h1>
       {msg ? (
         <Banner
@@ -145,27 +148,38 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
           <span data-testid="conflict-message">{msg.text}</span>
         </Banner>
       ) : null}
-      <div className="hu-row" role="group" aria-label={t.conflicts.files}>
-        {files.map((f) => (
-          <button key={f.path} type="button" className="hu-nav-item" aria-current={f.path === current.path} data-testid="conflict-file" onClick={() => setSel(f.path)}>
-            {f.path}
-          </button>
-        ))}
+      <div className="version-conflict-files" role="group" aria-label={t.conflicts.files}>
+        {files.map((f, index) => {
+          const count = resolvedCount(f);
+          const total = f.kind === "blocks" ? f.blocks : 1;
+          return (
+            <button key={f.path} type="button" className="hu-nav-item" aria-label={f.path} aria-describedby={`${fileProgressId}-${index}`} aria-current={f.path === current?.path} data-testid="conflict-file" onClick={() => setSel(f.path)}>
+              <span>{f.path}</span>
+              <Badge tone={count === total ? "success" : "neutral"}>
+                <span id={`${fileProgressId}-${index}`}>
+                  {count}/{total}
+                </span>
+              </Badge>
+            </button>
+          );
+        })}
       </div>
-      <FileBody
-        key={`${conflict.id}:${current.path}`}
-        path={current.path}
-        choices={blocks[current.path] ?? []}
-        pick={whole[current.path]}
-        onChoice={(i, c) =>
-          setBlocks((b) => {
-            const next = [...(b[current.path] ?? [])];
-            next[i] = c;
-            return { ...b, [current.path]: next };
-          })
-        }
-        onPick={(p) => setWhole((w) => ({ ...w, [current.path]: p }))}
-      />
+      {current ? (
+        <FileBody
+          key={`${conflict.id}:${current.path}`}
+          path={current.path}
+          choices={blocks[current.path] ?? []}
+          pick={whole[current.path]}
+          onChoice={(i, c) =>
+            setBlocks((b) => {
+              const next = [...(b[current.path] ?? [])];
+              next[i] = c;
+              return { ...b, [current.path]: next };
+            })
+          }
+          onPick={(p) => setWhole((w) => ({ ...w, [current.path]: p }))}
+        />
+      ) : null}
       <div className="hu-row">
         <span data-testid="conflict-progress" role="status">
           {t.conflicts.progress(done, total)}
@@ -214,7 +228,7 @@ function FileBody({ path, choices, pick, onChoice, onPick }: { path: string; cho
         {view.error instanceof Error ? view.error.message : String(view.error)}
       </div>
     );
-  if (!view.data) return <p>…</p>;
+  if (!view.data) return <VersioningLoading label="正在读取冲突内容" />;
   const v = view.data;
   if (v.kind === "whole") {
     const sideText = (s: Side) => (!s.exists ? t.conflicts.absent : s.binary ? `${t.conflicts.binary}（${t.conflicts.size(s.size ?? 0)}）` : (s.preview ?? t.conflicts.size(s.size ?? 0)));
@@ -223,14 +237,18 @@ function FileBody({ path, choices, pick, onChoice, onPick }: { path: string; cho
         <p>
           {t.conflicts.whole}：{v.reason}
         </p>
-        <div className="hu-row" style={{ alignItems: "flex-start" }}>
+        <div className="version-conflict-sides">
           <div>
             <strong>{t.conflicts.ours}</strong>
-            <pre data-testid="whole-ours">{sideText(v.ours)}</pre>
+            <pre className="version-conflict-before" data-testid="whole-ours">
+              {sideText(v.ours)}
+            </pre>
           </div>
           <div>
             <strong>{t.conflicts.theirs}</strong>
-            <pre data-testid="whole-theirs">{sideText(v.theirs)}</pre>
+            <pre className="version-conflict-after" data-testid="whole-theirs">
+              {sideText(v.theirs)}
+            </pre>
           </div>
         </div>
         <div role="radiogroup" aria-label={path} className="hu-row">
@@ -282,22 +300,33 @@ function Common({ text, first, last }: { text: string; first: boolean; last: boo
 function Block({ seg, n, choice, onChoice }: { seg: Extract<Seg, { kind: "conflict" }>; n: number; choice: Choice | undefined; onChoice: (c: Choice) => void }) {
   const kind = choice === undefined ? null : typeof choice === "string" ? choice : "custom";
   const [draft, setDraft] = useState(typeof choice === "object" ? choice.custom : seg.ours);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const focusEditor = useRef(false);
+  useLayoutEffect(() => {
+    if (kind !== "custom" || !focusEditor.current) return;
+    focusEditor.current = false;
+    editor.current?.focus();
+  }, [kind]);
   const label = t.conflicts.block(seg.index + 1, n);
   return (
     <fieldset data-testid="conflict-block" aria-label={label}>
       <legend>{label}</legend>
       <details>
-        <summary>共同基线</summary>
+        <summary>{t.conflicts.base}</summary>
         <pre data-testid="block-base">{seg.base}</pre>
       </details>
-      <div className="hu-row" style={{ alignItems: "flex-start" }}>
+      <div className="version-conflict-sides">
         <div>
           <strong>{t.conflicts.ours}</strong>
-          <pre data-testid="block-ours">{seg.ours}</pre>
+          <pre className="version-conflict-before" data-testid="block-ours">
+            {seg.ours}
+          </pre>
         </div>
         <div>
           <strong>{t.conflicts.theirs}</strong>
-          <pre data-testid="block-theirs">{seg.theirs}</pre>
+          <pre className="version-conflict-after" data-testid="block-theirs">
+            {seg.theirs}
+          </pre>
         </div>
       </div>
       <div role="radiogroup" aria-label={label} className="hu-row">
@@ -312,12 +341,25 @@ function Block({ seg, n, choice, onChoice }: { seg: Extract<Seg, { kind: "confli
             {text}
           </Button>
         ))}
-        <Button role="radio" aria-checked={kind === "custom"} variant={kind === "custom" ? "primary" : "secondary"} data-testid="block-pick-custom" onClick={() => onChoice({ custom: draft })}>
+        <Button
+          role="radio"
+          aria-checked={kind === "custom"}
+          variant={kind === "custom" ? "primary" : "secondary"}
+          data-testid="block-pick-custom"
+          onClick={() => {
+            if (editor.current) editor.current.focus();
+            else {
+              focusEditor.current = true;
+              onChoice({ custom: draft });
+            }
+          }}
+        >
           {t.conflicts.edit}
         </Button>
       </div>
       {kind === "custom" ? (
         <textarea
+          ref={editor}
           className="hu-input"
           aria-label={t.conflicts.customLabel}
           data-testid="block-custom-text"
