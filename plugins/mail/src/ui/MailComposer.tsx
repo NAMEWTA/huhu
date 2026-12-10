@@ -9,6 +9,7 @@ import { z } from "zod";
 import { MAX_DRAFT_ATTACHMENT_BYTES, type DesktopDraftAttachmentHost, type DraftAttachmentError, type DraftAttachmentState, type SelectDraftAttachmentResult } from "../desktop-attachments.js";
 import type { DraftContent } from "../engine/draft-content.js";
 import { missingForwardAttachments } from "../shared/forward-context.js";
+import { MailDraftPlans } from "./MailDraftPlans.js";
 import { MailField } from "./MailAccountDialog.js";
 import type { Draft, MailAccount } from "./mail-types.js";
 
@@ -58,6 +59,7 @@ export function MailComposer({
   initialAccountId,
   readOnly,
   previousDelivery,
+  onNavigate,
   registerLeaveGuard,
   onChanged,
   onSenderChange,
@@ -71,6 +73,7 @@ export function MailComposer({
   initialAccountId: string | null;
   readOnly: boolean;
   previousDelivery: boolean;
+  onNavigate?: ModuleProps["onNavigate"];
   registerLeaveGuard: NonNullable<ModuleProps["registerLeaveGuard"]>;
   onChanged(message: string): void;
   onSenderChange(accountId: string | null): void;
@@ -450,228 +453,231 @@ export function MailComposer({
   const [primaryAddress, ...copyAddresses] = addressFields;
   const composerTitle = reply ? (reply.mode === "reply-all" ? "回复全部" : "回复邮件") : forward ? "转发邮件" : newTopic ? "新话题" : "写信";
   const formContent = (
-    <form
-      ref={form}
-      className="hu-mail-form"
-      aria-labelledby={titleId}
-      method="post"
-      onSubmit={(event) => {
-        event.preventDefault();
-        send();
-      }}
-      onKeyDownCapture={(event) => {
-        if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-        if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && event.target instanceof Element && event.target.closest("[contenteditable]")) {
+    <>
+      <form
+        ref={form}
+        className="hu-mail-form"
+        aria-labelledby={titleId}
+        method="post"
+        onSubmit={(event) => {
           event.preventDefault();
-          event.stopPropagation();
           send();
-        }
-      }}
-      onKeyDown={(event) => {
-        if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-        if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "text") {
-          event.preventDefault();
-        } else if (inline && event.key === "Escape" && !discard) {
-          event.preventDefault();
-          requestClose();
-        }
-      }}
-    >
-      <header className="hu-mail-row hu-mail-spread">
-        <h2 id={titleId} ref={title} tabIndex={-1} className={inline ? undefined : "hu-mail-visually-hidden"}>
-          {composerTitle}
-        </h2>
-        <Button variant="ghost" disabled={busy !== null && busy !== "attach"} onClick={requestClose}>
-          关闭写信
-        </Button>
-      </header>
-      {reply && <p className="hu-mail-help">回复原邮件「{reply.subject || "无主题"}」，发件人沿用来源邮箱。</p>}
-      {forward && <p className="hu-mail-help">转发原邮件「{forward.subject || "无主题"}」</p>}
-      {readOnly && <Banner>当前 Vault 为只读，草稿可查看。</Banner>}
-      {previousDelivery && <Banner>这份草稿已有投递记录。请在发件箱核对或重试明确未投递的收件人。</Banner>}
-      {sender && !canSend && (
-        <Banner>
-          {sender.definition.settings.smtpEnabled
-            ? "发件邮箱需要重新配置凭据。"
-            : sender.definition.oauth?.route === "graph" && sender.definition.oauth.graphSend === false
-              ? "Microsoft Graph 未授予当前凭据 Mail.Send 权限。"
-              : reply
-                ? "原邮箱只接收邮件，回复可以保存为草稿。"
-                : "该账号只接收邮件。请选择可发送的发件人。"}
-        </Banner>
-      )}
-      {reply && !sender && <Banner>此回复的来源邮箱当前不可用。</Banner>}
-      {error && <Banner tone="danger">{error}</Banner>}
-      <div className="hu-mail-compose-content">
-        <fieldset className="hu-mail-fields" disabled={readOnly || busy !== null}>
-          <legend className="hu-mail-visually-hidden">邮件内容</legend>
-          <details className="hu-mail-compose-addresses" open={inline ? undefined : true}>
-            <summary>发件人、收件人和主题</summary>
-            <MailField
-              label="发件人"
-              control={(id) => (
-                <select
-                  id={id}
-                  ref={senderControl}
-                  name="accountId"
-                  disabled={!!reply}
-                  value={accountId}
-                  onChange={(e) => {
-                    setAccountId(e.target.value);
-                    onSenderChange(e.target.value || null);
-                    setEdited();
-                  }}
-                >
-                  {!reply && <option value="">稍后选择发件人</option>}
-                  {accountId && !senderInList && (
-                    <option value={accountId} disabled>
-                      {sender?.definition.settings.email ?? "原邮箱不可用"}
-                    </option>
-                  )}
-                  {senderOptions.map(({ accountId, definition: { settings } }) => (
-                    <option key={accountId} value={accountId}>
-                      {settings.label ? `${settings.label} · ` : ""}
-                      {settings.email}
-                    </option>
-                  ))}
-                </select>
-              )}
-            />
-            <p id={recipientsId} className="hu-mail-help">
-              多个邮箱地址用逗号分隔。
-            </p>
-            {addressField(primaryAddress)}
-            <Button
-              variant="ghost"
-              icon={copiesVisible ? ChevronDown : ChevronRight}
-              className="hu-mail-copies-toggle"
-              aria-expanded={copiesVisible}
-              aria-controls={copiesId}
-              disabled={copiesLocked}
-              onClick={() => setCopiesOpen(!copiesOpen)}
-            >
-              抄送 / 密送
-            </Button>
-            <div id={copiesId} className="hu-mail-addresses" hidden={!copiesVisible}>
-              {copiesVisible && copyAddresses.map(addressField)}
-            </div>
-            <MailField
-              label="主题"
-              {...(fieldError?.name === "subject" && { error: fieldError.message, errorId: `${recipientsId}-error` })}
-              control={(id) => (
-                <input
-                  id={id}
-                  name="subject"
-                  aria-invalid={fieldError?.name === "subject" || undefined}
-                  aria-describedby={fieldError?.name === "subject" ? `${recipientsId}-error` : undefined}
-                  value={subject}
-                  maxLength={8192}
-                  onChange={(e) => {
-                    setSubject(e.target.value);
-                    setEdited();
-                  }}
-                />
-              )}
-            />
-          </details>
-          <div className="hu-mail-row" aria-label="正文格式" role="group">
-            <Button disabled={editorError || !editor} onClick={() => editor?.chain().focus().toggleBold().run()}>
-              粗体
-            </Button>
-            <Button disabled={editorError || !editor} onClick={() => setLink(link === null ? "" : null)} aria-expanded={link !== null}>
-              添加链接
-            </Button>
-          </div>
-          {link !== null && (
-            <div className="hu-mail-row">
-              <MailField label="链接地址" control={(id) => <input id={id} name="link" value={link} onChange={(e) => setLink(e.target.value)} />} />
-              <Button onClick={applyLink}>插入链接</Button>
-            </div>
-          )}
-          {editorError && <Banner>此草稿的正文格式无法在当前编辑器中修改，原正文仍保留。</Banner>}
-          <EditorContent className="hu-mail-editor" editor={editor} />
-          {(attachments.length > 0 || originalAttachments.length > 0 || !readOnly) && (
-            <section className="hu-mail-attachments" aria-labelledby={attachmentsId} tabIndex={-1} ref={attachmentsGroup}>
-              <div className="hu-mail-row">
-                <h3 id={attachmentsId}>附件</h3>
-                {attachmentEnabled && (
-                  <Button type="button" loading={busy === "prepare-attachment" || busy === "attach"} onClick={() => (picker ? void addAttachment() : attachmentInput.current?.click())}>
-                    添加附件
-                  </Button>
+        }}
+        onKeyDownCapture={(event) => {
+          if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && event.target instanceof Element && event.target.closest("[contenteditable]")) {
+            event.preventDefault();
+            event.stopPropagation();
+            send();
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+          if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "text") {
+            event.preventDefault();
+          } else if (inline && event.key === "Escape" && !discard) {
+            event.preventDefault();
+            requestClose();
+          }
+        }}
+      >
+        <header className="hu-mail-row hu-mail-spread">
+          <h2 id={titleId} ref={title} tabIndex={-1} className={inline ? undefined : "hu-mail-visually-hidden"}>
+            {composerTitle}
+          </h2>
+          <Button variant="ghost" disabled={busy !== null && busy !== "attach"} onClick={requestClose}>
+            关闭写信
+          </Button>
+        </header>
+        {reply && <p className="hu-mail-help">回复原邮件「{reply.subject || "无主题"}」，发件人沿用来源邮箱。</p>}
+        {forward && <p className="hu-mail-help">转发原邮件「{forward.subject || "无主题"}」</p>}
+        {readOnly && <Banner>当前 Vault 为只读，草稿可查看。</Banner>}
+        {previousDelivery && <Banner>这份草稿已有投递记录。请在发件箱核对或重试明确未投递的收件人。</Banner>}
+        {sender && !canSend && (
+          <Banner>
+            {sender.definition.settings.smtpEnabled
+              ? "发件邮箱需要重新配置凭据。"
+              : sender.definition.oauth?.route === "graph" && sender.definition.oauth.graphSend === false
+                ? "Microsoft Graph 未授予当前凭据 Mail.Send 权限。"
+                : reply
+                  ? "原邮箱只接收邮件，回复可以保存为草稿。"
+                  : "该账号只接收邮件。请选择可发送的发件人。"}
+          </Banner>
+        )}
+        {reply && !sender && <Banner>此回复的来源邮箱当前不可用。</Banner>}
+        {error && <Banner tone="danger">{error}</Banner>}
+        <div className="hu-mail-compose-content">
+          <fieldset className="hu-mail-fields" disabled={readOnly || busy !== null}>
+            <legend className="hu-mail-visually-hidden">邮件内容</legend>
+            <details className="hu-mail-compose-addresses" open={inline ? undefined : true}>
+              <summary>发件人、收件人和主题</summary>
+              <MailField
+                label="发件人"
+                control={(id) => (
+                  <select
+                    id={id}
+                    ref={senderControl}
+                    name="accountId"
+                    disabled={!!reply}
+                    value={accountId}
+                    onChange={(e) => {
+                      setAccountId(e.target.value);
+                      onSenderChange(e.target.value || null);
+                      setEdited();
+                    }}
+                  >
+                    {!reply && <option value="">稍后选择发件人</option>}
+                    {accountId && !senderInList && (
+                      <option value={accountId} disabled>
+                        {sender?.definition.settings.email ?? "原邮箱不可用"}
+                      </option>
+                    )}
+                    {senderOptions.map(({ accountId, definition: { settings } }) => (
+                      <option key={accountId} value={accountId}>
+                        {settings.label ? `${settings.label} · ` : ""}
+                        {settings.email}
+                      </option>
+                    ))}
+                  </select>
                 )}
-                {attachmentEnabled && !picker && (
+              />
+              <p id={recipientsId} className="hu-mail-help">
+                多个邮箱地址用逗号分隔。
+              </p>
+              {addressField(primaryAddress)}
+              <Button
+                variant="ghost"
+                icon={copiesVisible ? ChevronDown : ChevronRight}
+                className="hu-mail-copies-toggle"
+                aria-expanded={copiesVisible}
+                aria-controls={copiesId}
+                disabled={copiesLocked}
+                onClick={() => setCopiesOpen(!copiesOpen)}
+              >
+                抄送 / 密送
+              </Button>
+              <div id={copiesId} className="hu-mail-addresses" hidden={!copiesVisible}>
+                {copiesVisible && copyAddresses.map(addressField)}
+              </div>
+              <MailField
+                label="主题"
+                {...(fieldError?.name === "subject" && { error: fieldError.message, errorId: `${recipientsId}-error` })}
+                control={(id) => (
                   <input
-                    ref={attachmentInput}
-                    type="file"
-                    hidden
-                    onChange={(event) => {
-                      const file = event.currentTarget.files?.[0];
-                      event.currentTarget.value = "";
-                      if (file) void addAttachment(file);
+                    id={id}
+                    name="subject"
+                    aria-invalid={fieldError?.name === "subject" || undefined}
+                    aria-describedby={fieldError?.name === "subject" ? `${recipientsId}-error` : undefined}
+                    value={subject}
+                    maxLength={8192}
+                    onChange={(e) => {
+                      setSubject(e.target.value);
+                      setEdited();
                     }}
                   />
                 )}
-                <span className="hu-mail-help" role="status">
-                  {attachmentNotice}
-                </span>
+              />
+            </details>
+            <div className="hu-mail-row" aria-label="正文格式" role="group">
+              <Button disabled={editorError || !editor} onClick={() => editor?.chain().focus().toggleBold().run()}>
+                粗体
+              </Button>
+              <Button disabled={editorError || !editor} onClick={() => setLink(link === null ? "" : null)} aria-expanded={link !== null}>
+                添加链接
+              </Button>
+            </div>
+            {link !== null && (
+              <div className="hu-mail-row">
+                <MailField label="链接地址" control={(id) => <input id={id} name="link" value={link} onChange={(e) => setLink(e.target.value)} />} />
+                <Button onClick={applyLink}>插入链接</Button>
               </div>
-              {!readOnly && !attachmentEnabled && <p className="hu-mail-help">当前连接未提供附件选择或上传。</p>}
-              {shownAttachments.length > 0 && (
-                <ul aria-label="已有附件" role="list">
-                  {shownAttachments.map(({ digest, name, size, state }) => (
-                    <CollapsibleRow as="li" key={digest} className="hu-mail-row" collapsing={!attachments.some((row) => row.digest === digest)} onCollapsed={() => setDeparting((rows) => rows.filter(({ row }) => row.digest !== digest))}>
-                      <span>
-                        {name} · {size.toLocaleString()} 字节 · {attachmentStatus[state]}
-                      </span>
-                      {!readOnly && (
-                        <Button type="button" variant="ghost" aria-label={`移除附件 ${name}`} disabled={busy !== null} onClick={() => void removeAttachment(digest)}>
-                          移除
-                        </Button>
-                      )}
-                    </CollapsibleRow>
-                  ))}
-                </ul>
-              )}
-              {originalAttachments.length > 0 && (
-                <ul aria-label="原邮件附件" role="list">
-                  {originalAttachments.map(({ name, available, index }) => (
-                    <li className="hu-mail-row" key={index}>
-                      <span>
-                        {name} · {available ? "保存后携带" : "仅有名称 · 未携带字节"}
-                      </span>
-                      {!readOnly && (
-                        <Button type="button" variant="ghost" aria-label={`不转发 ${name}`} onClick={() => omitSourceAttachment(index)}>
-                          不转发
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-        </fieldset>
-      </div>
-      {/* Outside the busy fieldset, which would otherwise disable it during the upload it cancels. */}
-      {!picker && busy === "attach" && (
-        <Button type="button" onClick={() => selection.current?.abort()}>
-          取消上传
-        </Button>
-      )}
-      {attachmentIssue && <Banner>请先处理无法读取的附件。</Banner>}
-      {missingSource.length > 0 && <Banner>请补选同名文件，或选择不转发缺少字节的附件。</Banner>}
-      <footer className="hu-mail-row hu-mail-compose-actions">
-        <Button disabled={readOnly || busy !== null || (!dirty && revision !== null)} loading={busy === "save"} onClick={() => void run("save")}>
-          保存草稿
-        </Button>
-        <Button variant="danger" disabled={readOnly || busy !== null} onClick={() => setDiscard("discard")}>
-          丢弃
-        </Button>
-        <Button type="submit" variant="primary" disabled={readOnly || busy !== null || !!blocked} loading={busy === "send"}>
-          发送邮件
-        </Button>
-      </footer>
-    </form>
+            )}
+            {editorError && <Banner>此草稿的正文格式无法在当前编辑器中修改，原正文仍保留。</Banner>}
+            <EditorContent className="hu-mail-editor" editor={editor} />
+            {(attachments.length > 0 || originalAttachments.length > 0 || !readOnly) && (
+              <section className="hu-mail-attachments" aria-labelledby={attachmentsId} tabIndex={-1} ref={attachmentsGroup}>
+                <div className="hu-mail-row">
+                  <h3 id={attachmentsId}>附件</h3>
+                  {attachmentEnabled && (
+                    <Button type="button" loading={busy === "prepare-attachment" || busy === "attach"} onClick={() => (picker ? void addAttachment() : attachmentInput.current?.click())}>
+                      添加附件
+                    </Button>
+                  )}
+                  {attachmentEnabled && !picker && (
+                    <input
+                      ref={attachmentInput}
+                      type="file"
+                      hidden
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        if (file) void addAttachment(file);
+                      }}
+                    />
+                  )}
+                  <span className="hu-mail-help" role="status">
+                    {attachmentNotice}
+                  </span>
+                </div>
+                {!readOnly && !attachmentEnabled && <p className="hu-mail-help">当前连接未提供附件选择或上传。</p>}
+                {shownAttachments.length > 0 && (
+                  <ul aria-label="已有附件" role="list">
+                    {shownAttachments.map(({ digest, name, size, state }) => (
+                      <CollapsibleRow as="li" key={digest} className="hu-mail-row" collapsing={!attachments.some((row) => row.digest === digest)} onCollapsed={() => setDeparting((rows) => rows.filter(({ row }) => row.digest !== digest))}>
+                        <span>
+                          {name} · {size.toLocaleString()} 字节 · {attachmentStatus[state]}
+                        </span>
+                        {!readOnly && (
+                          <Button type="button" variant="ghost" aria-label={`移除附件 ${name}`} disabled={busy !== null} onClick={() => void removeAttachment(digest)}>
+                            移除
+                          </Button>
+                        )}
+                      </CollapsibleRow>
+                    ))}
+                  </ul>
+                )}
+                {originalAttachments.length > 0 && (
+                  <ul aria-label="原邮件附件" role="list">
+                    {originalAttachments.map(({ name, available, index }) => (
+                      <li className="hu-mail-row" key={index}>
+                        <span>
+                          {name} · {available ? "保存后携带" : "仅有名称 · 未携带字节"}
+                        </span>
+                        {!readOnly && (
+                          <Button type="button" variant="ghost" aria-label={`不转发 ${name}`} onClick={() => omitSourceAttachment(index)}>
+                            不转发
+                          </Button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+          </fieldset>
+        </div>
+        {/* Outside the busy fieldset, which would otherwise disable it during the upload it cancels. */}
+        {!picker && busy === "attach" && (
+          <Button type="button" onClick={() => selection.current?.abort()}>
+            取消上传
+          </Button>
+        )}
+        {attachmentIssue && <Banner>请先处理无法读取的附件。</Banner>}
+        {missingSource.length > 0 && <Banner>请补选同名文件，或选择不转发缺少字节的附件。</Banner>}
+        <footer className="hu-mail-row hu-mail-compose-actions">
+          <Button disabled={readOnly || busy !== null || (!dirty && revision !== null)} loading={busy === "save"} onClick={() => void run("save")}>
+            保存草稿
+          </Button>
+          <Button variant="danger" disabled={readOnly || busy !== null} onClick={() => setDiscard("discard")}>
+            丢弃
+          </Button>
+          <Button type="submit" variant="primary" disabled={readOnly || busy !== null || !!blocked} loading={busy === "send"}>
+            发送邮件
+          </Button>
+        </footer>
+      </form>
+      <MailDraftPlans key={revision ?? draftId} draftId={draftId} revision={dirty ? null : revision} writable={!readOnly && !busy} onNavigate={onNavigate} />
+    </>
   );
   return (
     <>

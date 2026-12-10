@@ -1,4 +1,7 @@
-import type { PlanSummary } from "./automation-plan.js";
+import type { z } from "zod";
+import type { AutomationPlanSummarySchema, PlanMutationResultSchema } from "./automation-plan-model.js";
+import { TASK_AUTOMATION_ACTIONS } from "./task-automation.js";
+type PlanSummary = z.infer<typeof AutomationPlanSummarySchema>;
 
 export function uncertainPlanWriteOutcome(code: string, outcome: unknown): boolean {
   if (outcome === "not-accepted") return false;
@@ -10,7 +13,7 @@ export const futureReminderTime = (scheduledFor: string | null) => scheduledFor 
 type TaskReminderDraft = { taskId: string; scheduledFor: string; startPaused?: true };
 type TaskReminderIntent = TaskReminderDraft & { intentId: string };
 type ReminderWriteState = { pending: TaskReminderIntent | null; error: string; busy: boolean };
-type Call = <T>(capability: string, input: unknown, options?: { write: true; intentKey: string; idempotencyKey: string }) => Promise<T>;
+type Call = <T>(capability: string, input: unknown, options?: { write: true; idempotencyKey: string }) => Promise<T>;
 type CapabilityFailure = Error & { code: string; details?: Record<string, unknown> | undefined };
 
 /** One reminder creation intent, shared by the task detail and the automation center. */
@@ -38,21 +41,29 @@ export function createTaskReminderWrite(newIntent: () => string, CapabilityError
       }
       const input = original ?? (draft && { ...draft, intentId: newIntent() });
       if (!input) return null;
-      const readOnly = Boolean(original && !input.startPaused && !futureReminderTime(input.scheduledFor));
       update({ pending: input, busy: true, error: "" });
       try {
-        // An expired enabled intent may already exist. Look it up without risking a late creation.
-        const plan = readOnly
-          ? await call<PlanSummary | null>("automations.plans.read", { planId: `task-reminder-${input.intentId}`, taskReminderScheduledFor: input.scheduledFor })
-          : await call<PlanSummary>("automations.plans.createTaskReminder", input, { write: true, intentKey: input.intentId, idempotencyKey: input.intentId });
-        if (!plan) {
-          update({ pending: null, error: "原提醒未创建。请选择新的提醒时间。" });
+        const result = await call<z.infer<typeof PlanMutationResultSchema>>(
+          "automations.plans.createUser",
+          {
+            actionId: TASK_AUTOMATION_ACTIONS.reminder,
+            target: { kind: "task", id: input.taskId },
+            trigger: { kind: "once", at: input.scheduledFor },
+            params: {},
+            intent: input.startPaused ? "paused" : "enabled",
+            intentId: input.intentId,
+          },
+          { write: true, idempotencyKey: input.intentId },
+        );
+        if (result.outcome !== "completed") {
+          const error = result.outcome === "not-accepted" ? result.error : null;
+          update({ pending: null, error: error?.kind === "field-validation" ? error.fields.map((f) => f.message).join("；") : "原提醒未创建，请检查任务、时间和权限。" });
           return null;
         }
         update({ pending: null });
-        return plan;
+        return result.plan;
       } catch (failure) {
-        if (!readOnly && failure instanceof CapabilityError && !uncertainPlanWriteOutcome(failure.code, failure.details?.["outcome"])) update({ pending: null });
+        if (failure instanceof CapabilityError && !uncertainPlanWriteOutcome(failure.code, failure.details?.["outcome"])) update({ pending: null });
         update({ error: failure instanceof Error ? failure.message : "暂时无法确认提醒是否已保存。" });
         return null;
       } finally {

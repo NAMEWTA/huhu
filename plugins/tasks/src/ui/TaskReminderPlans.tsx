@@ -1,9 +1,10 @@
-import { createTaskReminderWrite, futureReminderTime, type PlanSummary, type TaskDto } from "@huhu/contracts";
+import { createTaskReminderWrite, futureReminderTime, TASK_AUTOMATION_ACTIONS, type PlanListPageSchema, type TaskDto } from "@huhu/contracts";
 import { Button, FormDialog, ScheduledInstantField } from "@huhu/ui";
-import { AutomationPlanLink, CapabilityError, createPlanIntentId, useCapability, useDiscoveredCapabilities, useEngine, useTaskAutomationViews, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
+import { AutomationPlanLink, CapabilityError, createPlanIntentId, useCapability, useDiscoveredCapabilities, useEngine, SourcePlanFields, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-type PlanPage = { plans: PlanSummary[]; nextCursor: string | null };
+import type { z } from "zod";
+type PlanPage = z.infer<typeof PlanListPageSchema>;
 
 type ReminderWrite = ReturnType<typeof createTaskReminderWrite>;
 const pendingWrites = new WeakMap<ReturnType<typeof useEngine>, Map<string, ReminderWrite>>();
@@ -23,16 +24,18 @@ function reminderWrite(engine: ReturnType<typeof useEngine>, taskId: string) {
 
 export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDto; writable: boolean; onNavigate: ModuleProps["onNavigate"] }) {
   const engine = useEngine();
-  const automationViews = useTaskAutomationViews();
-  const PlanScheduleControls = automationViews?.PlanScheduleControls;
   const capabilities = useDiscoveredCapabilities();
   const has = (name: string) => capabilities.data?.some((entry) => entry.name === name);
   const canList = has("automations.plans.list");
-  const canCreate = has("automations.plans.createTaskReminder");
-  const canChange = has("automations.plans.submit") && Boolean(PlanScheduleControls);
+  const canCreate = has("automations.plans.createUser");
+  const canChange = has("automations.plans.update");
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
-  const plans = useCapability<PlanPage>("automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: task.id } }, ...(cursor && { cursor }) }, { enabled: canList !== false });
+  const plans = useCapability<PlanPage>(
+    "automations.plans.list",
+    { limit: 20, sourcePlugin: "tasks", sourceObject: { kind: "task", id: task.id }, actionId: TASK_AUTOMATION_ACTIONS.reminder, ...(cursor && { cursor }) },
+    { enabled: canList !== false },
+  );
   const settings = useWorkbenchTimeZone();
   const { zone } = settings;
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
@@ -67,21 +70,16 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
     <section className="hu-tw-detail-section" data-testid="detail-reminders">
       <h3>提醒</h3>
       {block ? <p role="status">{block}</p> : plans.isLoading ? <p role="status">正在读取提醒…</p> : null}
-      {plans.data?.plans
-        .filter(({ action, trigger }) => action.capability === "notifications.create" || action.capability === "automations.runNow" || trigger.kind === "observe")
-        .map((plan) => (
-          <div key={plan.planId} className="tasks-reminder-read" data-plan-id={plan.planId}>
-            <span>{plan.title}</span>
-            {plan.trigger.kind === "once" ? (
-              <time dateTime={plan.trigger.scheduledFor}>{zone ? new Date(plan.trigger.scheduledFor).toLocaleString(undefined, { timeZone: zone }) : plan.trigger.scheduledFor}</time>
-            ) : plan.trigger.kind === "cron" ? (
-              <span>{automationViews?.describePlanTrigger(plan.trigger, zone) ?? plan.trigger.expression}</span>
-            ) : null}
-            <small>{plan.lastOccurrence?.state === "unknown" ? "待核实" : plan.lastOccurrence?.state === "completed" ? "已递送" : plan.intent === "paused" ? "已暂停" : plan.availability.state === "blocked" ? "暂不可用" : "待触发"}</small>
-            {writable && canChange && PlanScheduleControls ? <PlanScheduleControls plan={plan} changed={() => plans.refetch()} /> : null}
-            <AutomationPlanLink planId={plan.planId} onNavigate={onNavigate} label={`在中心管理 · ${plan.title}`} />
-          </div>
-        ))}
+      {plans.data?.plans.map((plan) => (
+        <div key={plan.planId} className="tasks-reminder-read" data-plan-id={plan.planId}>
+          <span>{plan.title}</span>
+          <span>{plan.scheduleSummary}</span>
+          {plan.nextAt && <time dateTime={plan.nextAt}>{zone ? new Date(plan.nextAt).toLocaleString(undefined, { timeZone: zone }) : plan.nextAt}</time>}
+          <small>{plan.lastOccurrence?.state === "unknown" ? "待核实" : plan.lastOccurrence?.state === "completed" ? "已递送" : plan.intent === "paused" ? "已暂停" : plan.availability.state === "blocked" ? "暂不可用" : "待触发"}</small>
+          <SourcePlanFields planId={plan.planId} writable={writable && !!canChange} changed={() => plans.refetch()} />
+          <AutomationPlanLink planId={plan.planId} onNavigate={onNavigate} label={`在中心管理 · ${plan.title}`} />
+        </div>
+      ))}
       {cursor || plans.data?.nextCursor ? (
         <div className="tasks-organization-bar">
           <Button disabled={!cursor} onClick={() => setCursors(cursors.slice(0, -1))}>

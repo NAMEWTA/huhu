@@ -1,0 +1,210 @@
+import type { PlanDetailSchema, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
+import { Button, ScheduledInstantField, Select } from "@huhu/ui";
+import { useRef, useState } from "react";
+import type { z } from "zod";
+import { useCapability, useEngine } from "./engine-client/react.js";
+import { useWorkbenchTimeZone } from "./settings/WorkbenchTimeZone.js";
+import { createPlanIntentId } from "./state/automation-navigation.js";
+
+export type AutomationPlanDetail = z.infer<typeof PlanDetailSchema>;
+type Result = z.infer<typeof PlanMutationResultSchema>;
+type Request = { capability: string; input: Record<string, unknown> & { intentId: string } };
+type Engine = ReturnType<typeof useEngine>;
+const pending = new WeakMap<Engine, Map<string, Request>>();
+
+export function usePlanSubmission(scope: string) {
+  const engine = useEngine();
+  const requests = pending.get(engine) ?? new Map<string, Request>();
+  pending.set(engine, requests);
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const original = requests.get(scope);
+  async function submit(capability: string, input: Record<string, unknown>) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setMessage("");
+    const request = requests.get(scope) ?? { capability, input: { ...input, intentId: createPlanIntentId() } };
+    requests.set(scope, request);
+    try {
+      const result = await engine.call<Result>(request.capability, request.input, { write: true, idempotencyKey: request.input.intentId });
+      requests.delete(scope);
+      if (result.outcome === "not-accepted") {
+        const error = result.error;
+        setMessage(error.kind === "field-validation" ? error.fields.map((field) => field.message).join("；") : mutationErrors[error.kind]);
+      }
+      return result;
+    } catch (error) {
+      setMessage((error instanceof Error ? error.message : "无法确认结果") + "。可核对原请求。");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  return { submit, busy, message, original };
+}
+const mutationErrors = {
+  "revision-conflict": "计划修订已变化，请重新读取并比较后再保存。",
+  "intent-conflict": "请求与原意图不同。",
+  forbidden: "当前身份没有操作权限。",
+  "read-only": "当前资料库只读。",
+  invalid: "请检查输入。",
+  "not-found": "原计划已不存在。",
+  unavailable: "计划来源暂不可用。",
+};
+
+export function PlanFieldInput({ field, value, change, disabled }: { field: PlanFieldView; value: unknown; change(value: unknown): void; disabled: boolean }) {
+  const { zone } = useWorkbenchTimeZone();
+  const label = field.label;
+  if (field.kind === "instant") return <ScheduledInstantField label={label} timeZone={zone} value={typeof value === "string" ? value : null} onChange={change} disabled={disabled || !zone} />;
+  if (field.kind === "enum")
+    return (
+      <label>
+        {label}
+        <Select disabled={disabled} value={JSON.stringify(value) ?? ""} onChange={(e) => change(JSON.parse(e.currentTarget.value))}>
+          <option value="" disabled>
+            请选择
+          </option>
+          {field.choices?.map((c) => (
+            <option key={JSON.stringify(c.value)} value={JSON.stringify(c.value)}>
+              {c.label}
+            </option>
+          ))}
+        </Select>
+      </label>
+    );
+  if (field.kind === "boolean")
+    return (
+      <label>
+        <input type="checkbox" disabled={disabled} checked={value === true} onChange={(e) => change(e.currentTarget.checked)} />
+        {label}
+      </label>
+    );
+  if (field.kind === "weekdays")
+    return (
+      <fieldset disabled={disabled}>
+        <legend>{label}</legend>
+        {["日", "一", "二", "三", "四", "五", "六"].map((day, index) => {
+          const days: number[] = Array.isArray(value) ? value : [];
+          return (
+            <label key={day}>
+              <input type="checkbox" checked={days.includes(index)} onChange={(e) => change(e.currentTarget.checked ? [...days, index] : days.filter((n) => n !== index))} />周{day}
+            </label>
+          );
+        })}
+      </fieldset>
+    );
+  if (field.kind === "object")
+    return (
+      <label>
+        {label}
+        <input
+          disabled={disabled}
+          value={typeof value === "object" && value && "id" in value ? String(value.id) : ""}
+          onChange={(e) => change({ kind: typeof value === "object" && value && "kind" in value ? value.kind : field.selectorId, id: e.currentTarget.value })}
+        />
+      </label>
+    );
+  return (
+    <label>
+      {label}
+      <input
+        disabled={disabled}
+        type={field.kind === "number" || field.kind === "time" || field.kind === "date" ? field.kind : "text"}
+        min={field.min}
+        max={field.max}
+        step={field.step}
+        required={field.required}
+        value={typeof value === "number" || typeof value === "string" ? value : ""}
+        onChange={(e) => change(field.kind === "number" && e.currentTarget.value !== "" ? e.currentTarget.valueAsNumber : e.currentTarget.value)}
+      />
+    </label>
+  );
+}
+
+export function AutomationPlanFields({ plan, writable, reload }: { plan: AutomationPlanDetail; writable: boolean; reload(): Promise<unknown> }) {
+  const [draft, setDraft] = useState<{ revision: string; patch: Record<string, unknown> }>();
+  const write = usePlanSubmission("update:" + plan.planId);
+  const conflict = draft && draft.revision !== plan.revision;
+  const editable = writable && plan.policy.allowedOperations.includes("update");
+  return (
+    <>
+      {plan.policy.fixedFields.length > 0 && (
+        <section>
+          <h3>由模块固定</h3>
+          <dl>
+            {plan.policy.fixedFields.map((f) => (
+              <div key={f.path}>
+                <dt>{plan.action.fields.find((v) => v.path === f.path)?.label ?? f.path}</dt>
+                <dd>
+                  {typeof f.safeValue === "string" ? f.safeValue : JSON.stringify(f.safeValue)} · {f.reason}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {plan.policy.editableFields.length > 0 && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!editable || (!write.original && (!draft || conflict))) return;
+            const result = await write.submit("automations.plans.update", { planId: plan.planId, expectedRevision: draft?.revision, patch: draft?.patch });
+            if (result?.outcome === "completed") setDraft(undefined);
+            if (result) await reload();
+          }}
+        >
+          <h3>可以调整</h3>
+          {plan.policy.editableFields.map((f) => (
+            <PlanFieldInput
+              key={f.path}
+              field={f}
+              disabled={!editable || write.busy || !!write.original}
+              value={draft && f.path in draft.patch ? draft.patch[f.path] : plan.policy.fieldValues[f.path]?.safeValue}
+              change={(value) => setDraft({ revision: draft?.revision ?? plan.revision, patch: { ...draft?.patch, [f.path]: value } })}
+            />
+          ))}
+          {editable && (
+            <Button type="submit" disabled={write.busy || (!write.original && (!draft || !!conflict))}>
+              {write.original ? "核对原修改" : "保存调整"}
+            </Button>
+          )}
+          {conflict && (
+            <div role="status">
+              当前值为{" "}
+              {Object.keys(draft.patch)
+                .map((key) => JSON.stringify(plan.policy.fieldValues[key]?.safeValue))
+                .join("、")}
+              。<Button onClick={() => setDraft({ ...draft, revision: plan.revision })}>按当前修订继续编辑</Button>
+              <Button onClick={() => setDraft(undefined)}>采用当前值</Button>
+            </div>
+          )}
+        </form>
+      )}
+      {write.message && <p role="alert">{write.message}</p>}
+    </>
+  );
+}
+
+export function SourcePlanFields({ planId, writable, changed }: { planId: string; writable: boolean; changed(): Promise<unknown> }) {
+  const detail = useCapability<AutomationPlanDetail | null>("automations.plans.read", { planId });
+  if (detail.error)
+    return (
+      <p role="alert">
+        {detail.error.message} <Button onClick={() => void detail.refetch()}>重新读取</Button>
+      </p>
+    );
+  return detail.data ? (
+    <AutomationPlanFields
+      plan={detail.data}
+      writable={writable}
+      reload={async () => {
+        await detail.refetch();
+        await changed();
+      }}
+    />
+  ) : (
+    <p role="status">{detail.isPending ? "正在读取计划…" : "原计划已移除或不可访问。"}</p>
+  );
+}

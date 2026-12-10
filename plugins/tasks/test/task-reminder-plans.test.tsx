@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import type { PlanSummary, PlanWrite, TaskDto } from "@huhu/contracts";
+import type { AutomationPlanSummarySchema, TaskDto } from "@huhu/contracts";
+import type { z } from "zod";
+type PlanSummary = z.infer<typeof AutomationPlanSummarySchema>;
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
@@ -35,13 +37,12 @@ vi.mock("@huhu/workbench", () => ({
   useEngine: () => fixture.engine,
   useDiscoveredCapabilities: () => ({ data: fixture.capabilities }),
   useCapability: (capability: string) => ({ data: capability === "tasks.list" ? [task] : { plans: [...fixture.plans.values()], nextCursor: null }, refetch: fixture.refetch }),
-  useTaskAutomationViews: () => ({ PlanScheduleControls }),
+  SourcePlanFields: () => null,
   useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei" }),
   WorkbenchTimeZoneStatus: () => null,
   AutomationPlanLink: ({ planId, label }: { planId: string; label: string }) => <button onClick={() => fixture.navigate(planId)}>{label}</button>,
 }));
 const { MotionProvider } = await import("@huhu/ui");
-const { PlanScheduleControls } = await import("../../automations/src/ui/PlanScheduleControls.js");
 const { TaskReminderEditor } = await import("../../automations/src/ui/TaskReminderEditor.js");
 const { TaskReminderPlans } = await import("../src/ui/TaskReminderPlans.js");
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -74,15 +75,15 @@ const planFor = (planId: string, scheduledFor: string): PlanSummary => ({
   planId,
   revision: "rev-1",
   title: `任务提醒：${task.title}`,
-  createdAt: "2026-12-02T00:00:00.000Z",
-  updatedAt: "2026-12-02T00:00:00.000Z",
+  managementKind: "user",
+  state: "scheduled",
+  scheduleSummary: scheduledFor,
+  actionId: "tasks.todo.remind",
+  target: { kind: "task", id: task.id },
   intent: "enabled",
   availability: { state: "ready" },
-  actions: ["reschedule", "pause", "delete"],
   source: { plugin: "tasks", object: { kind: "task", id: task.id } },
   owner: { scope: "vault", vaultId: "test-vault" },
-  trigger: { kind: "once", scheduledFor },
-  action: { capability: "notifications.create", object: { kind: "task", id: task.id }, summary: "递送任务提醒" },
   nextAt: scheduledFor,
   lastOccurrence: null,
 });
@@ -102,7 +103,7 @@ beforeEach(() => {
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   fixture.plans.clear();
-  fixture.capabilities = ["automations.plans.list", "automations.plans.createTaskReminder", "automations.plans.submit"].map((name) => ({ name }));
+  fixture.capabilities = ["automations.plans.list", "automations.plans.createUser", "automations.plans.update"].map((name) => ({ name }));
   fixture.call.mockReset();
   fixture.intent.mockReset();
   fixture.navigate.mockReset();
@@ -121,7 +122,7 @@ test("2099 年固定时钟下可添加提醒并在上一个弹窗退场时再次
   vi.setSystemTime(new Date("2099-04-10T04:00:00Z"));
   fixture.intent.mockReturnValue("2099-intent");
   const plan = planFor("reminder-2099", "2099-04-13T01:30:00.000Z");
-  fixture.call.mockResolvedValue(plan);
+  fixture.call.mockResolvedValue({ outcome: "completed", plan });
   const animations = installFakeAnimate();
   try {
     await render(true, "full");
@@ -136,7 +137,7 @@ test("2099 年固定时钟下可添加提醒并在上一个弹窗退场时再次
     await fillSchedule("13", "04", "2099");
     expect(time.dataset["hasTime"]).toBe("true");
     await click(button("保存提醒", dialog));
-    expect(fixture.call).toHaveBeenCalledWith("automations.plans.createTaskReminder", { taskId: task.id, scheduledFor: plan.nextAt, intentId: "2099-intent" }, expect.anything());
+    expect(fixture.call).toHaveBeenCalledWith("automations.plans.createUser", expect.objectContaining({ target: { kind: "task", id: task.id }, trigger: { kind: "once", at: plan.nextAt }, intentId: "2099-intent" }), expect.anything());
     expect(dialog.hasAttribute("data-closing")).toBe(true);
     await click(button("添加提醒"));
     await act(async () => animations.forEach((animation) => animation.finish()));
@@ -150,34 +151,16 @@ test("2099 年固定时钟下可添加提醒并在上一个弹窗退场时再次
 test("创建时间按全局时区解释，响应丢失用原意图核对，多条提醒共享中心的 planId 与 revision", async () => {
   fixture.intent.mockReturnValueOnce("first").mockReturnValueOnce("second").mockReturnValue("change-intent");
   let lost = true;
-  fixture.call.mockImplementation(async (capability: string, input: { intentId: string; scheduledFor: string } & PlanWrite) => {
-    if (capability === "automations.plans.createTaskReminder") {
-      const planId = `plan-${input.intentId}`;
-      const plan = fixture.plans.get(planId) ?? planFor(planId, input.scheduledFor);
-      fixture.plans.set(planId, plan);
-      if (lost) {
-        lost = false;
-        throw new Error("响应丢失");
-      }
-      return plan;
+  fixture.call.mockImplementation(async (capability: string, input: { intentId: string; trigger: { at: string } }) => {
+    expect(capability).toBe("automations.plans.createUser");
+    const planId = "plan-" + input.intentId;
+    const plan = fixture.plans.get(planId) ?? planFor(planId, input.trigger.at);
+    fixture.plans.set(planId, plan);
+    if (lost) {
+      lost = false;
+      throw new Error("响应丢失");
     }
-    const current = fixture.plans.get(input.planId)!;
-    expect(capability).toBe("automations.plans.submit");
-    expect(input.expectedRevision).toBe(current.revision);
-    if (input.change === "delete") {
-      fixture.plans.delete(input.planId);
-      return { outcome: "completed", plan: current };
-    }
-    const intent = input.change === "set-intent" ? input.intent : current.intent;
-    const next: PlanSummary = {
-      ...current,
-      intent,
-      revision: `next-${current.revision}`,
-      trigger: input.change === "reschedule" ? input.trigger : current.trigger,
-      actions: ["reschedule", intent === "paused" ? "resume" : "pause", "delete"],
-    };
-    fixture.plans.set(input.planId, next);
-    return { outcome: "completed", plan: next };
+    return { outcome: "completed", plan };
   });
   await render();
   await click(button("添加提醒"));
@@ -186,7 +169,11 @@ test("创建时间按全局时区解释，响应丢失用原意图核对，多�
   expect(host.textContent).toContain("响应丢失");
   await click(button("核对原提醒", host.querySelector("dialog")!));
   expect(fixture.call.mock.calls[0]).toEqual(fixture.call.mock.calls[1]);
-  expect(fixture.call.mock.calls[0]).toEqual(["automations.plans.createTaskReminder", { taskId: task.id, scheduledFor: "2026-12-18T01:30:00.000Z", intentId: "first" }, { write: true, idempotencyKey: "first", intentKey: "first" }]);
+  expect(fixture.call.mock.calls[0]).toEqual([
+    "automations.plans.createUser",
+    expect.objectContaining({ target: { kind: "task", id: task.id }, trigger: { kind: "once", at: "2026-12-18T01:30:00.000Z" }, intentId: "first" }),
+    { write: true, idempotencyKey: "first" },
+  ]);
   expect(fixture.plans.size).toBe(1);
 
   await click(button("添加提醒"));
@@ -196,25 +183,8 @@ test("创建时间按全局时区解释，响应丢失用原意图核对，多�
   expect(row("plan-first")).not.toBeNull();
   expect(row("plan-second")).not.toBeNull();
 
-  await click(button("改期", row("plan-first")));
-  await fillPart("day", "20");
-  await click(button("保存"));
-  await render();
-  expect(row("plan-first").querySelector("time")?.dateTime).toBe("2026-12-20T01:30:00.000Z");
-  expect(row("plan-second").querySelector("time")?.dateTime).toBe("2026-12-19T01:30:00.000Z");
-  await click(button("暂停", row("plan-first")));
-  await render();
-  expect(row("plan-first").textContent).toContain("已暂停");
-  await click(button("启用", row("plan-first")));
-  await render();
-  expect(row("plan-first").textContent).toContain("待触发");
   await click(button(`在中心管理 · 任务提醒：${task.title}`, row("plan-first")));
   expect(fixture.navigate).toHaveBeenCalledWith("plan-first");
-  await click(button("删除", row("plan-second")));
-  await click(button("删除计划"));
-  await render();
-  expect(row("plan-second")).toBeNull();
-  expect(row("plan-first")).not.toBeNull();
 });
 
 test("自动化缺失时显示原因；读取现有计划可用但写入受限时仍提供中心入口", async () => {
@@ -244,7 +214,7 @@ test.each(["cancel", "escape", "close"] as const)("未知提醒经 %s 离场并�
       fixture.plans.set(saved.planId, saved);
       throw new CapabilityError("INTERNAL", "回执丢失", { outcome: "unknown" });
     })
-    .mockResolvedValueOnce(saved);
+    .mockResolvedValueOnce({ outcome: "completed", plan: saved });
   await render(true, "full");
   await click(button("添加提醒"));
   const dialog = host.querySelector("dialog")!;
@@ -279,7 +249,7 @@ test.each(["close", "switch"] as const)("详情 %s 后重开，仍使用同一�
       fixture.plans.set(saved.planId, saved);
       throw new Error("回执丢失");
     })
-    .mockResolvedValueOnce(saved);
+    .mockResolvedValueOnce({ outcome: "completed", plan: saved });
   await render();
   await click(button("添加提醒"));
   await fillSchedule("18");
@@ -297,7 +267,7 @@ test.each(["close", "switch"] as const)("详情 %s 后重开，仍使用同一�
 });
 
 test("详情在原请求尚未结算时重挂，结算前不能从待核对入口重复创建", async () => {
-  const response = deferred<PlanSummary>();
+  const response = deferred<{ outcome: "completed"; plan: PlanSummary }>();
   fixture.intent.mockReturnValueOnce("pending");
   fixture.call.mockReturnValueOnce(response.promise);
   await render();
@@ -309,7 +279,7 @@ test("详情在原请求尚未结算时重挂，结算前不能从待核对入�
   expect(button("核对原提醒").disabled).toBe(true);
   await click(button("核对原提醒"));
   expect(host.querySelector("dialog")).toBeNull();
-  await act(async () => response.resolve(planFor("task-reminder-pending", "2026-12-18T01:30:00.000Z")));
+  await act(async () => response.resolve({ outcome: "completed", plan: planFor("task-reminder-pending", "2026-12-18T01:30:00.000Z") }));
   expect(button("添加提醒").disabled).toBe(false);
   expect(fixture.call).toHaveBeenCalledOnce();
 });
@@ -332,9 +302,9 @@ test("已过和恰好到达的绝对时间不可保存启用提醒", async () =>
   expect(dialog.textContent).toContain("请选择未来时刻");
 });
 
-test("未知的启用提醒到时后只读取原计划，仍可接续已落盘的原意图", async () => {
+test("未知提醒到时后按同一意图核对原计划", async () => {
   fixture.intent.mockReturnValueOnce("late");
-  fixture.call.mockRejectedValueOnce(new Error("响应中断")).mockResolvedValueOnce(planFor("task-reminder-late", "2026-12-18T01:30:00.000Z"));
+  fixture.call.mockRejectedValueOnce(new Error("响应中断")).mockResolvedValueOnce({ outcome: "completed", plan: planFor("task-reminder-late", "2026-12-18T01:30:00.000Z") });
   await render();
   await click(button("添加提醒"));
   await fillSchedule("18");
@@ -343,19 +313,19 @@ test("未知的启用提醒到时后只读取原计划，仍可接续已落盘�
   vi.setSystemTime(new Date("2026-12-18T02:00:00Z"));
   await click(button("核对原提醒"));
   await click(button("核对原提醒", host.querySelector("dialog")!));
-  expect(fixture.call).toHaveBeenLastCalledWith("automations.plans.read", { planId: "task-reminder-late", taskReminderScheduledFor: "2026-12-18T01:30:00.000Z" });
+  expect(fixture.call.mock.calls[1]).toEqual(fixture.call.mock.calls[0]);
   expect(host.querySelector("dialog")).toBeNull();
   expect(fixture.intent).toHaveBeenCalledOnce();
-  expect(fixture.call.mock.calls.map(([capability]) => capability)).toEqual(["automations.plans.createTaskReminder", "automations.plans.read"]);
+  expect(fixture.call.mock.calls.map(([capability]) => capability)).toEqual(["automations.plans.createUser", "automations.plans.createUser"]);
 });
 
 test("引擎确认到期提醒未创建后退出核对，可重新填写有效时间", async () => {
   fixture.intent.mockReturnValueOnce("missing").mockReturnValueOnce("replacement");
   fixture.call
     .mockRejectedValueOnce(new Error("连接中断"))
-    .mockRejectedValueOnce(new CapabilityError("INVALID_INPUT", "引擎尚未到原提醒时间"))
-    .mockResolvedValueOnce(null)
-    .mockResolvedValueOnce(planFor("task-reminder-replacement", "2026-12-19T01:30:00.000Z"));
+    .mockRejectedValueOnce(new Error("引擎尚未到原提醒时间"))
+    .mockResolvedValueOnce({ outcome: "not-accepted", error: { kind: "invalid" } })
+    .mockResolvedValueOnce({ outcome: "completed", plan: planFor("task-reminder-replacement", "2026-12-19T01:30:00.000Z") });
   await render();
   await click(button("添加提醒"));
   const dialog = host.querySelector("dialog")!;
@@ -374,12 +344,12 @@ test("引擎确认到期提醒未创建后退出核对，可重新填写有效�
   expect(button("保存提醒", dialog).disabled).toBe(false);
   await click(button("保存提醒", dialog));
   expect(host.querySelector("dialog")).toBeNull();
-  expect(fixture.call.mock.calls[3]?.[1]).toMatchObject({ intentId: "replacement", scheduledFor: "2026-12-19T01:30:00.000Z" });
+  expect(fixture.call.mock.calls[3]?.[1]).toMatchObject({ intentId: "replacement", trigger: { kind: "once", at: "2026-12-19T01:30:00.000Z" } });
 });
 
 test("自动化中心复用同一意图核对，明确以暂停状态创建", async () => {
   fixture.intent.mockReturnValueOnce("center");
-  fixture.call.mockRejectedValueOnce(new CapabilityError("UNAUTHENTICATED", "需重新连接")).mockResolvedValueOnce(planFor("task-reminder-center", "2026-12-18T01:30:00.000Z"));
+  fixture.call.mockRejectedValueOnce(new CapabilityError("UNAUTHENTICATED", "需重新连接")).mockResolvedValueOnce({ outcome: "completed", plan: planFor("task-reminder-center", "2026-12-18T01:30:00.000Z") });
   const saved = vi.fn();
   await act(async () =>
     root.render(
@@ -400,6 +370,6 @@ test("自动化中心复用同一意图核对，明确以暂停状态创建", as
   await click(button("核对原请求", dialog));
   expect(fixture.intent).toHaveBeenCalledOnce();
   expect(fixture.call.mock.calls[0]).toEqual(fixture.call.mock.calls[1]);
-  expect(fixture.call.mock.calls[0]![1]).toMatchObject({ taskId: task.id, startPaused: true, intentId: "center" });
+  expect(fixture.call.mock.calls[0]![1]).toMatchObject({ target: { kind: "task", id: task.id }, intent: "paused", intentId: "center" });
   expect(saved).toHaveBeenCalledExactlyOnceWith("task-reminder-center");
 });
