@@ -1,5 +1,5 @@
 import { DASHBOARD_COLUMNS, defaultDashboardBoard, homeWidgetConfigSchema, homeWidgetType, type DashboardBoard, type DashboardRepairChange, type HomeWidgetDefinition } from "@huhu/contracts";
-import { Button, Dialog, IconButton, useRetainedValue } from "@huhu/ui";
+import { Button, Dialog, IconButton, controlMotion, useRetainedValue } from "@huhu/ui";
 import { ChevronDown, ChevronUp, Copy, Grip, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { Component, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createRequestId } from "../engine-client/client.js";
@@ -313,6 +313,7 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
               <div className="hu-dashboard-card-controls">
                 <IconButton
                   icon={Grip}
+                  controlSize="micro"
                   {...sort?.handleProps}
                   className="hu-dashboard-drag"
                   disabled={locked}
@@ -326,8 +327,8 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
                 />
                 {sort ? (
                   <>
-                    <IconButton icon={ChevronUp} {...sort.moveUpProps} disabled={locked || sort.moveUpProps.disabled} label={`上移 ${name}`} />
-                    <IconButton icon={ChevronDown} {...sort.moveDownProps} disabled={locked || sort.moveDownProps.disabled} label={`下移 ${name}`} />
+                    <IconButton controlSize="micro" icon={ChevronUp} {...sort.moveUpProps} disabled={locked || sort.moveUpProps.disabled} label={`上移 ${name}`} />
+                    <IconButton controlSize="micro" icon={ChevronDown} {...sort.moveDownProps} disabled={locked || sort.moveDownProps.disabled} label={`下移 ${name}`} />
                   </>
                 ) : null}
                 {instance.hidden ? <span className="hu-dashboard-hidden-name">{name}</span> : null}
@@ -335,11 +336,11 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
                   <input type="checkbox" checked={instance.hidden} disabled={locked} onChange={(event) => changeInstance(p.instanceId, { hidden: event.target.checked })} />
                   隐藏
                 </label>
-                <IconButton icon={SlidersHorizontal} disabled={locked} label={`设置 ${name}`} onClick={() => setCardSettings(p.instanceId)} />
+                <IconButton controlSize="micro" icon={SlidersHorizontal} disabled={locked} label={`设置 ${name}`} onClick={() => setCardSettings(p.instanceId)} />
               </div>
             ) : null;
             return (
-              <div key={p.instanceId} className="hu-dashboard-tile" data-instance-id={p.instanceId} {...sort?.itemProps}>
+              <div key={p.instanceId} className={`hu-dashboard-tile ${controlMotion.transform}`} data-instance-id={p.instanceId} {...sort?.itemProps}>
                 {controls}
                 {!instance.hidden ? (
                   <div className="hu-dashboard-widget" inert={editing}>

@@ -1,5 +1,5 @@
-import { Button, Dialog, useMotionPolicy } from "@huhu/ui";
-import { BookOpen, FolderOpen, Inbox, type LucideIcon } from "lucide-react";
+import { Button, Dialog, IconButton, useMotionPolicy } from "@huhu/ui";
+import { BookOpen, Circle, CircleDot, FolderOpen, Inbox, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 interface TourPage {
@@ -188,11 +188,13 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
         <>
           <div className="shell-tour-dots">
             {PAGES.map(({ title }, index) => (
-              <button
+              <IconButton
                 key={title}
-                type="button"
+                icon={index === candidate ? CircleDot : Circle}
+                size={10}
+                controlSize="micro"
                 className="shell-tour-dot"
-                aria-label={`转到第${index + 1}页`}
+                label={`转到第${index + 1}页`}
                 aria-current={index === settled ? "step" : undefined}
                 data-active={index === candidate || undefined}
                 onClick={() => seek(index)}

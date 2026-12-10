@@ -31,7 +31,7 @@
     overflow-wrap: anywhere;
   }
 
-  .shell-home-welcome .hu-btn {
+  .home-welcome-action {
     margin-block-start: var(--space-3);
   }
 
@@ -66,11 +66,6 @@
     min-block-size: 0;
     flex-direction: column;
     container: dashboard-tile / inline-size;
-  }
-
-  .hu-dashboard-grid .hu-dashboard-tile.cssTransforms:not(.resizing, .react-draggable-dragging) {
-    /* Keep position transitions for neighboring cards, while dimensions always follow the current grid tracks. */
-    transition-property: transform;
   }
 
   .hu-dashboard-tile > .hu-dashboard-widget {
@@ -136,26 +131,8 @@
     background: var(--panel);
   }
 
-  .hu-dashboard-metrics > button {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-inline-size: 0;
-    padding: var(--space-1) var(--space-3);
+  .hu-dashboard-metrics > :not(:last-child) {
     border-inline-end: 1px solid var(--line);
-    text-align: start;
-  }
-
-  .hu-dashboard-metrics > button:last-child {
-    border-inline-end: 0;
-  }
-
-  .hu-dashboard-metrics > button:hover {
-    background: var(--muted-bg);
-  }
-
-  .hu-dashboard-metrics > button:focus-visible {
-    outline-offset: -2px;
   }
 
   .hu-dashboard-metrics > button > svg {
@@ -257,12 +234,6 @@
     margin-inline-start: auto;
   }
 
-  .hu-dashboard-card-controls > .hu-icon-btn {
-    inline-size: 28px;
-    block-size: 28px;
-    min-block-size: 28px;
-  }
-
   .hu-dashboard-hidden-name {
     flex: 1;
     min-inline-size: 0;
@@ -349,8 +320,13 @@
     overflow-wrap: anywhere;
   }
 
-  .hu-dashboard-catalog-card :is(h3, p) {
-    margin: 0;
+  .hu-dashboard-flip-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    font-size: var(--fs-list);
+    font-weight: 600;
   }
 
   /* 翻卡：两个面叠在同一格，沿 Y 轴转 180°。触发器与添加/恢复操作在转动区之外，所以焦点位置不随翻转变化。 */
@@ -389,11 +365,6 @@
 
   .hu-dashboard-catalog-card[data-flipped] .hu-dashboard-flip-inner {
     transform: rotateY(180deg);
-  }
-
-  /* 中途再次点击时，过渡从当前角度反向，不会等到转完。 */
-  .hu-dashboard-catalog-card:not([data-reduced]) .hu-dashboard-flip-inner {
-    transition: transform var(--motion-move) var(--ease-out);
   }
 
   /* 系统或工作台减少动效：不旋转，直接显示当前面。 */
