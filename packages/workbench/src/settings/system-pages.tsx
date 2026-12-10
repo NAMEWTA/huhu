@@ -19,7 +19,7 @@ export function systemSettingsPages(): SettingsPageContribution[] {
     { id: "editor", plugin: "kernel", title: "编辑器", icon: icon(NotebookPen), order: 30, component: EditorPage },
     { id: "date-time", plugin: "kernel", title: "日期与时间", icon: icon(CalendarDays), order: 40, component: DateTimePage },
     { id: "shortcuts", plugin: "kernel", title: "快捷键", icon: icon(Keyboard), order: 50, component: ShortcutsPage },
-    { id: "host-access", plugin: "kernel", title: "Host 与访问", icon: icon(Globe), order: 55, component: HostAccessPage },
+    { id: "host-access", plugin: "kernel", title: "网页与远程访问", icon: icon(Globe), order: 55, component: HostAccessPage },
     { id: "data", plugin: "kernel", title: "数据与存储", icon: icon(Database), order: 60, component: StoragePage },
     { id: "about", plugin: "kernel", title: "关于", icon: icon(Info), order: 70, component: AboutPage },
   ];

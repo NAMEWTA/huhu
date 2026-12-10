@@ -158,7 +158,7 @@ test("首屏等待权威列表，意图与启动失败或按需状态分开，�
   await click(button("索引", currentDialog()));
   expect(currentDialog()).toBeNull();
   expect(document.activeElement?.textContent).toBe("索引");
-  expect(byId("plugin-runtime-reason").textContent).toContain("等待首次获授权");
+  expect(byId("plugin-runtime-reason").textContent).toContain("首次使用此插件功能时启动");
   expect(writes()).toHaveLength(0);
 });
 
@@ -276,7 +276,7 @@ test("写入结果不明确时重读权威状态，保留开启意图与失败�
   await click(selection());
   expect(requests.filter((r) => r.capability === "plugins.list").length).toBeGreaterThan(reads);
   expect(byId("plugin-change-error").textContent).toContain("结果仍待确认");
-  expect(byId("plugin-runtime-reason").textContent).toContain("启动失败，开启意图已保存");
+  expect(byId("plugin-runtime-reason").textContent).toContain("启动失败，启用设置已保存");
   expect(selection().getAttribute("aria-checked")).toBe("true");
   expect(byId<HTMLButtonElement>("plugin-retry").disabled).toBe(false);
 });

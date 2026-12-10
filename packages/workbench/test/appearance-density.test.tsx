@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SettingsPagesContext, type SettingsPageContribution } from "../src/contributions.js";
 import { invalidateForEvent, queryKey } from "../src/engine-client/query.js";
 import { AppearancePage } from "../src/settings/AppearancePage.js";
+import { t } from "../src/i18n/zh-CN.js";
 import { SettingsModule } from "../src/settings/SettingsModule.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -88,14 +89,16 @@ function mount() {
   );
 }
 
-const radio = (density: AppearanceDensity) => container.querySelector<HTMLInputElement>(`input[type="radio"][value="${density}"]`)!;
+const densityTab = (density: AppearanceDensity) =>
+  [...container.querySelectorAll<HTMLButtonElement>(`[role="tablist"][aria-label="${t.settings.density}"] [role="tab"]`)].find((button) => button.textContent?.trim() === t.settings.densityOptions[density])!;
+const selected = (button: HTMLButtonElement) => button.getAttribute("aria-selected") === "true";
 const status = () => container.querySelector('[role="status"].shell-appearance-density-status')?.textContent;
 const appliedDensity = () => document.documentElement.dataset["density"];
 
 async function choose(density: AppearanceDensity) {
   await act(async () => {
-    radio(density).focus();
-    radio(density).click();
+    densityTab(density).focus();
+    densityTab(density).click();
   });
 }
 
@@ -116,16 +119,16 @@ function deferredSettings() {
 test("写入失败回到已保存档位，保持焦点并提示原因，重试成功后应用", async () => {
   fixtures.write.mockRejectedValueOnce(new Error("当前 Vault 只读")).mockImplementation(async (vault, patch) => persist(vault, patch));
   await mount();
-  expect(radio("default").checked).toBe(true);
+  expect(selected(densityTab("default"))).toBe(true);
   await choose("touch");
   expect(status()).toContain("当前 Vault 只读");
-  expect(radio("default").checked).toBe(true);
+  expect(selected(densityTab("default"))).toBe(true);
   expect(appliedDensity()).toBe("default");
-  expect(document.activeElement).toBe(radio("touch"));
+  expect(document.activeElement).toBe(densityTab("touch"));
 
   await choose("touch");
   expect(status()).toBe("已保存设置。");
-  expect(radio("touch").checked).toBe(true);
+  expect(selected(densityTab("touch"))).toBe(true);
   expect(appliedDensity()).toBe("touch");
   expect(fixtures.persisted.get("a")?.appearance.density).toBe("touch");
 });
@@ -136,7 +139,7 @@ test("保存回执赶上设置刷新时，保留正在操作的单选和焦点",
   fixtures.write.mockReturnValueOnce(write.promise);
   fixtures.read.mockReturnValue(read.promise);
   await mount();
-  const compact = radio("compact");
+  const compact = densityTab("compact");
   await choose("compact");
   await act(async () => {
     void invalidateForEvent(queries, "a", { type: "entity.changed", payload: { kind: "settings", id: "settings", op: "updated" } });
@@ -145,9 +148,9 @@ test("保存回执赶上设置刷新时，保留正在操作的单选和焦点",
   const saved = persist("a", { appearance: { density: "compact" } });
   try {
     await act(async () => write.resolve(saved));
-    expect(radio("compact")).toBe(compact);
+    expect(densityTab("compact")).toBe(compact);
     expect(document.activeElement).toBe(compact);
-    expect(compact.checked).toBe(true);
+    expect(selected(compact)).toBe(true);
   } finally {
     await act(async () => read.resolve(saved));
   }
@@ -162,16 +165,16 @@ test("快速改选会按顺序写入，中途成功回执不覆盖更新的选�
   await choose("compact");
   await choose("touch");
   expect(fixtures.write.mock.calls).toEqual([["a", { appearance: { density: "compact" } }]]);
-  expect(radio("touch").checked).toBe(true);
+  expect(selected(densityTab("touch"))).toBe(true);
   expect(appliedDensity()).toBe("default");
 
   await act(async () => first.resolve(persist("a", { appearance: { density: "compact" } })));
   expect(fixtures.write).toHaveBeenLastCalledWith("a", { appearance: { density: "touch" } });
-  expect(radio("touch").checked).toBe(true);
+  expect(selected(densityTab("touch"))).toBe(true);
   expect(appliedDensity()).toBe("default");
 
   await act(async () => second.resolve(persist("a", { appearance: { density: "touch" } })));
-  expect(radio("touch").checked).toBe(true);
+  expect(selected(densityTab("touch"))).toBe(true);
   expect(appliedDensity()).toBe("touch");
   expect(fixtures.persisted.get("a")?.appearance.density).toBe("touch");
 });
@@ -185,9 +188,9 @@ test("连续选择中最后一次失败时，回退到队列中最近一次成�
   await act(async () => first.resolve(persist("a", { appearance: { density: "compact" } })));
 
   expect(status()).toContain("写入失败");
-  expect(radio("compact").checked).toBe(true);
+  expect(selected(densityTab("compact"))).toBe(true);
   expect(appliedDensity()).toBe("compact");
-  expect(document.activeElement).toBe(radio("touch"));
+  expect(document.activeElement).toBe(densityTab("touch"));
 });
 
 test("切换 Vault 后忽略先前 Vault 的迟到写回", async () => {
@@ -205,7 +208,7 @@ test("切换 Vault 后忽略先前 Vault 的迟到写回", async () => {
 
   await act(async () => previous.resolve(persist("a", { appearance: { density: "touch" } })));
   expect(appliedDensity()).toBe("compact");
-  expect(radio("compact").checked).toBe(true);
+  expect(selected(densityTab("compact"))).toBe(true);
   expect(status()).toBe("");
   expect(fixtures.persisted.get("a")?.appearance.density).toBe("touch");
 });
@@ -218,4 +221,56 @@ test("离开设置页后，同 Vault 的密度保存仍更新根属性", async (
   await act(() => root.render(null));
   await act(async () => write.resolve(persist("a", { appearance: { density: "touch" } })));
   expect(appliedDensity()).toBe("touch");
+});
+
+test("指针拖动实时预览，释放后只保存一次，失败回到已保存的字号", async () => {
+  const write = deferredSettings();
+  fixtures.write.mockReturnValueOnce(write.promise).mockRejectedValueOnce(new Error("字号无法保存"));
+  await mount();
+  const slider = container.querySelector<HTMLInputElement>('input[aria-label="界面字号"]')!;
+  const setRange = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  const dragTo = (value: number) => {
+    setRange.call(slider, String(value));
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const preview = () => document.documentElement.style.getPropertyValue("--font-size");
+
+  await act(() => {
+    slider.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    dragTo(15);
+    dragTo(17);
+  });
+  expect(preview()).toBe("17px");
+  expect(fixtures.write).not.toHaveBeenCalled();
+
+  await act(async () => slider.dispatchEvent(new MouseEvent("pointerup", { bubbles: true })));
+  expect(fixtures.write).toHaveBeenCalledExactlyOnceWith("a", { appearance: { fontSize: 17 } });
+  await act(async () => write.resolve(persist("a", { appearance: { fontSize: 17 } })));
+  await act(async () => {
+    slider.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    dragTo(18);
+    slider.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+  });
+  expect(fixtures.write).toHaveBeenCalledTimes(2);
+  expect(preview()).toBe("17px");
+  expect(slider.value).toBe("17");
+});
+
+test("指针取消会恢复导航宽度，不会保存预览值", async () => {
+  await mount();
+  const slider = container.querySelector<HTMLInputElement>('input[aria-label="导航栏宽度"]')!;
+  const setRange = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  const preview = () => document.documentElement.style.getPropertyValue("--sidebar-w");
+  await act(() => {
+    slider.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    setRange.call(slider, "268");
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(preview()).toBe("268px");
+  await act(() => {
+    slider.dispatchEvent(new MouseEvent("pointercancel", { bubbles: true }));
+  });
+  expect(preview()).toBe("220px");
+  expect(slider.value).toBe("220");
+  expect(fixtures.write).not.toHaveBeenCalled();
 });

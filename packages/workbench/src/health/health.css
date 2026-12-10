@@ -1,0 +1,7 @@
+@layer modules {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="reduced"]) .shell-health-orb[data-running] {
+      animation: hu-spinner-pulse 1.6s var(--ease-in-out) infinite;
+    }
+  }
+}

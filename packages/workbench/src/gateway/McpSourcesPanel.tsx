@@ -1,5 +1,5 @@
 import { type McpCatalogView, type McpEntryKind, type McpSource, type McpSourceDeletePreview, type McpSourcesView, type McpSourceView } from "@huhu/contracts";
-import { Badge, Button, CrossfadeSwitch, DataTable, Dialog } from "@huhu/ui";
+import { Badge, Button, CrossfadeSwitch, DataTable, Dialog, useRetainedValue } from "@huhu/ui";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { host } from "../settings/host.js";
@@ -42,11 +42,16 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
   const [sourceFilter, setSourceFilter] = useState("all");
   const [toolSources, setToolSources] = useState<string[]>([]);
   const [dialog, setDialog] = useState<"add" | "edit" | "import" | "confirm" | "delete" | "policy" | "auth" | null>(null);
+  const retainedDialog = useRetainedValue(dialog);
+  const [dialogSession, setDialogSession] = useState(0);
+  const [dialogPresent, setDialogPresent] = useState(false);
+  const [dialogSource, setDialogSource] = useState<McpSource>();
   const [confirm, setConfirm] = useState<{ title: string; text: string; action: string; input: unknown } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<McpSource | null>(null);
   const [policy, setPolicy] = useState<{ choices: Choice[]; names: string[]; expectedCatalogRevision: number; expectedPolicyRevision: number } | null>(null);
   const [login, setLogin] = useState<Login | null>(null);
   const [busy, setBusy] = useState(false);
+  const operating = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const formId = useId();
@@ -77,6 +82,8 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
   }, [engine.vaultId, loginState, queries]);
 
   async function run<T = unknown>(name: string, input: unknown): Promise<T | null> {
+    if (operating.current) return null;
+    operating.current = true;
     setBusy(true);
     setError(null);
     setNotice("");
@@ -88,18 +95,29 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
       setError(failure instanceof Error ? failure.message : "操作失败");
       return null;
     } finally {
+      operating.current = false;
       setBusy(false);
     }
   }
   function open(next: typeof dialog) {
     setError(null);
+    setDialogSource(next === "edit" || next === "auth" ? active?.source : undefined);
+    setDialogSession((previous) => previous + 1);
+    setDialogPresent(true);
     setDialog(next);
   }
   function close() {
     setDialog(null);
+  }
+  function closed() {
+    if (dialog !== null) return;
+    setDialogPresent(false);
+    setDialogSource(undefined);
     setError(null);
     setLogin(null);
     setDeleteTarget(null);
+    setConfirm(null);
+    setPolicy(null);
   }
   async function confirmApproval(view: McpSourceView) {
     const source = view.source;
@@ -152,6 +170,8 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
   }
   const auth = active?.source.configuration.transport !== "stdio" ? active?.source.configuration.authentication : undefined;
   const isOAuth = auth?.kind === "oauth";
+  const dialogAuth = dialogSource?.configuration.transport !== "stdio" ? dialogSource?.configuration.authentication : undefined;
+  const dialogOAuth = dialogAuth?.kind === "oauth";
   const scopeRows = visible.filter((row) => row.sourceId !== "builtin");
 
   return (
@@ -434,13 +454,14 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
         ]}
       />
 
-      {dialog === "add" || (dialog === "edit" && active) ? (
-        <McpSourceEditor key={dialog === "add" ? "new" : active?.source.sourceId} {...(dialog === "edit" && active && { source: active.source })} busy={busy} error={error} save={run} onClose={close} />
+      {dialogPresent && (retainedDialog === "add" || (retainedDialog === "edit" && dialogSource)) ? (
+        <McpSourceEditor key={dialogSession} open={dialog !== null} {...(dialogSource && { source: dialogSource })} busy={busy} error={error} save={run} onClose={close} onClosed={closed} />
       ) : null}
-      {dialog === "import" ? <McpImportDialog busy={busy} error={error} run={run} onClose={close} /> : null}
-      {dialog === "confirm" && confirm ? (
+      {dialogPresent && retainedDialog === "import" ? <McpImportDialog key={dialogSession} open={dialog === "import"} busy={busy} error={error} run={run} onClose={close} onClosed={closed} /> : null}
+      {dialogPresent && retainedDialog === "confirm" && confirm ? (
         <Dialog
-          open
+          open={dialog === "confirm"}
+          onClosed={closed}
           title={confirm.title}
           busy={busy}
           onClose={close}
@@ -453,7 +474,7 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
               </Button>
               <Button
                 variant="danger"
-                disabled={busy}
+                loading={busy}
                 onClick={async () => {
                   if (await run(confirm.action, confirm.input)) close();
                 }}
@@ -466,10 +487,12 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
           <p>{confirm.text}</p>
         </Dialog>
       ) : null}
-      {dialog === "delete" && deleteTarget ? (
+      {dialogPresent && retainedDialog === "delete" && deleteTarget ? (
         <Dialog
-          open
+          open={dialog === "delete"}
+          onClosed={closed}
           title="删除 MCP 服务"
+          busy={busy}
           onClose={close}
           error={error}
           className="hu-mcp-delete-dialog"
@@ -477,11 +500,12 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
           returnFocusRef={deleteAction}
           actions={
             <>
-              <Button ref={cancelAction} onClick={close}>
+              <Button ref={cancelAction} disabled={busy} onClick={close}>
                 取消
               </Button>
               <Button
                 variant="danger"
+                loading={busy}
                 disabled={locked || deletePreview.isFetching || deletePreview.isError || !deletePreview.data}
                 onClick={async () => {
                   if (!deletePreview.data) return;
@@ -518,21 +542,23 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
           </div>
         </Dialog>
       ) : null}
-      {dialog === "policy" && policy ? (
+      {dialogPresent && retainedDialog === "policy" && policy ? (
         <Dialog
-          open
+          open={dialog === "policy"}
+          onClosed={closed}
           title="预览开放变更"
+          busy={busy}
           onClose={close}
           error={error}
           initialFocusRef={cancelAction}
           actions={
             <>
-              <Button ref={cancelAction} onClick={close}>
+              <Button ref={cancelAction} disabled={busy} onClick={close}>
                 取消
               </Button>
               <Button
                 variant="primary"
-                disabled={busy}
+                loading={busy}
                 onClick={async () => {
                   const { names: _names, ...input } = policy;
                   if (await run("mcp.policy.update", input)) close();
@@ -555,10 +581,12 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
           </ul>
         </Dialog>
       ) : null}
-      {dialog === "auth" && active ? (
+      {dialogPresent && retainedDialog === "auth" && dialogSource ? (
         <Dialog
-          open
-          title={isOAuth ? "OAuth 登录" : "绑定认证"}
+          open={dialog === "auth"}
+          onClosed={closed}
+          title={dialogOAuth ? "OAuth 登录" : "绑定认证"}
+          busy={busy}
           onClose={() => {
             if (login && loginState !== "complete") void run("mcp.oauth.cancel", { attemptId: login.attemptId });
             close();
@@ -575,8 +603,8 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
                 {loginState === "complete" ? "完成" : "取消"}
               </Button>
               {!login ? (
-                <Button type="submit" form={formId} disabled={busy} variant="primary">
-                  {isOAuth ? "开始登录" : "绑定凭据"}
+                <Button type="submit" form={formId} loading={busy} variant="primary">
+                  {dialogOAuth ? "开始登录" : "绑定凭据"}
                 </Button>
               ) : null}
             </>
@@ -616,26 +644,26 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
             <form
               id={formId}
               className="hu-stack"
-              aria-label={isOAuth ? "OAuth 登录表单" : "绑定凭据表单"}
+              aria-label={dialogOAuth ? "OAuth 登录表单" : "绑定凭据表单"}
               onSubmit={async (event) => {
                 event.preventDefault();
                 const values = new FormData(event.currentTarget);
                 const account = String(values.get("account") ?? "");
-                if (isOAuth) {
-                  const started = await run<Login>("mcp.oauth.begin", { ...ref(active.source), account });
+                if (dialogOAuth) {
+                  const started = await run<Login>("mcp.oauth.begin", { ...ref(dialogSource), account });
                   if (started) setLogin(started);
-                } else if (await run("mcp.credentials.put", { ...ref(active.source), account, header: values.get("header"), value: values.get("value") })) close();
+                } else if (await run("mcp.credentials.put", { ...ref(dialogSource), account, header: values.get("header"), value: values.get("value") })) close();
               }}
             >
               <McpField label="账号标签">
                 <input name="account" required autoFocus maxLength={128} />
               </McpField>
-              {isOAuth ? (
+              {dialogOAuth ? (
                 <p>请在运行 Engine 的设备上打开授权页。</p>
               ) : (
                 <>
                   <McpField label="认证 header">
-                    <input name="header" defaultValue={auth?.kind === "credential" || auth?.kind === "credential-needed" ? auth.header : "Authorization"} required />
+                    <input name="header" defaultValue={dialogAuth?.kind === "credential" || dialogAuth?.kind === "credential-needed" ? dialogAuth.header : "Authorization"} required />
                   </McpField>
                   <McpField label="完整 header 值">
                     <input name="value" type="password" required autoComplete="off" />
