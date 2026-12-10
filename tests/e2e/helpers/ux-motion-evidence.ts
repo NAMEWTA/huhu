@@ -4,12 +4,13 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, freemem, totalmem } from "node:os";
 import path from "node:path";
 import { sampleMotion, traceMotion } from "./motion-perf.js";
+import { readUxMotionTrace, traceUxMotion, uxMotionWindows } from "./ux-motion-trace.js";
 
 type Sample = Awaited<ReturnType<typeof sampleMotion>>;
 type Probe = Parameters<typeof sampleMotion>[1];
-type TraceEvent = { name: string; ts: number; pid: number; tid: number; ph?: string; dur?: number };
 type Evidence = ReturnType<typeof uxMotionEvidence>;
 export type UxMotionEvidence = Evidence;
+export type MotionPointer = "mouse" | "touch";
 
 const repetitions = 20;
 const budget = { feedbackP95Ms: 100, slowFrame60HzMs: 33.4, frame120HzMs: 8.3, slowFramesPct: 5, longTaskMs: 50 };
@@ -38,6 +39,7 @@ export function uxMotionEvidence(testInfo: TestInfo, scenario: string) {
     repetitions,
     method: {
       feedback: "可信 pointerdown 到 rAF 首次检测到可见业务反馈；不是 Event Timing INP 或显示器呈现时间",
+      presentation: "同一 Chromium 渲染进程的 CDP 单调微秒时间轴。可信 pointerdown mark 与非零 interactionId 的 EventTiming 相差 ≤150µs；同一帧轨的 EventCreation/EventPresentation 与起止各相差 ≤2µs，排除 EventFallbackTime。EventTimingEnd 为追踪原值，并未当作已呈现；业务反馈 rAF 另报",
       frames: "业务窗口内的相邻 rAF 时间戳差；另记录同窗 Chromium 渲染事件与预热 filmstrip",
       refresh: "静止且前台的 rAF 中位间隔推算渲染节拍；物理刷新率须另核对实际显示模式",
       longTasks: "同一渲染主线程采样窗口重叠的 >50ms RunTask；GC 占比至少 80% 单列，非 GC 任务保留供 trace 核对因果",
@@ -81,33 +83,53 @@ export function uxMotionEvidence(testInfo: TestInfo, scenario: string) {
       stage.cadence = cadence;
       let trial = 0;
       try {
-        const longTasks = await traceMotion(page, tracePath, false, async () => {
+        await traceUxMotion(page, tracePath, async () => {
           for (trial = 1; trial <= repetitions; trial++) {
             await run(async (step) => { samples.push({ trial, step: await step }); });
           }
         });
-        const windows = renderWindows(tracePath, samples.map(({ step }) => step));
-        const byAction = Object.groupBy(samples.map(({ step }, index) => ({ ...step, ...windows[index], longTasks: longTasks(step) })), ({ mark }) => mark.split(":")[1]!);
-        const actions = Object.entries(byAction).map(([label, rows]) => {
+        const readWindow = uxMotionWindows(tracePath);
+        const grouped = new Map<string, (Sample & ReturnType<typeof readWindow>)[]>();
+        for (const { step } of samples) {
+          const label = step.mark.split(":")[1]!;
+          const rows = grouped.get(label) ?? [];
+          rows.push({ ...step, ...readWindow(step) });
+          grouped.set(label, rows);
+        }
+        const actions = Array.from(grouped, ([label, rows]) => {
           const frames = rows.flatMap(({ frameGapsMs }) => frameGapsMs);
           const slow = (limit: number) => frames.filter((gap) => gap > limit).length;
           const at60Hz = cadence.band === 60 && frames.length ? (100 * slow(budget.slowFrame60HzMs)) / frames.length : null;
           const at120Hz = cadence.band === 120 && frames.length ? (100 * slow(budget.frame120HzMs)) / frames.length : null;
+          const presented = rows.flatMap(({ presentation }) => presentation.inputToPresentationMs ?? []);
+          const presentationP95Ms = percentile(presented, 0.95);
+          const work = rows.flatMap(({ rendererTrace }) => rendererTrace);
+          const layout = work.filter(({ name }) => name === "Layout");
+          const styles = work.filter(({ name }) => name === "UpdateLayoutTree" || name === "RecalculateStyles");
+          const workMs = (events: typeof work) => events.reduce((total, { dur }) => total + (dur ?? 0), 0) / 1_000;
           return {
             label, samples: rows, frameCount: frames.length,
-            firstFeedbackP95Ms: percentile(rows.map(({ feedbackMs }) => feedbackMs), 0.95),
+            businessFeedbackP95Ms: percentile(rows.map(({ feedbackMs }) => feedbackMs), 0.95),
+            presentation: {
+              observed: presented.length,
+              expected: rows.length,
+              p95Ms: presentationP95Ms,
+              budgetMet: presented.length === repetitions && presentationP95Ms !== null ? presentationP95Ms <= budget.feedbackP95Ms : null,
+            },
             slowFrames60HzPct: at60Hz, framesOver8_3MsAt120HzPct: at120Hz,
+            traceWork: { layoutCount: layout.length, layoutMs: workMs(layout), styleCount: styles.length, styleMs: workMs(styles), paintCount: work.filter(({ name }) => name === "Paint").length, drawFrameCount: work.filter(({ name }) => name === "DrawFrame").length },
             gcLongTasks: rows.flatMap((row) => row.longTasks).filter(({ cause }) => cause === "gc").length,
             nonGcLongTasks: rows.flatMap((row) => row.longTasks).filter(({ cause }) => cause !== "gc").length,
           };
         });
-        observation.summary = { cadence, actions, filmstripFrames: readTrace(warmupPath).filter(({ name }) => name === "Screenshot").length };
+        observation.summary = { cadence, actions, filmstripFrames: readUxMotionTrace(warmupPath).filter(({ name }) => name === "Screenshot").length };
         expect(actions.length, name).toBeGreaterThan(0);
         for (const action of actions) {
           const label = `${stage.theme}/${name}/${action.label}`;
           expect.soft(action.samples, label).toHaveLength(repetitions);
           expect.soft(action.frameCount, label).toBeGreaterThan(0);
-          expect.soft(action.firstFeedbackP95Ms ?? Infinity, label).toBeLessThanOrEqual(budget.feedbackP95Ms);
+          expect.soft(action.businessFeedbackP95Ms ?? Infinity, `${label} rAF 业务反馈`).toBeLessThanOrEqual(budget.feedbackP95Ms);
+          if (action.presentation.budgetMet !== null) expect.soft(action.presentation.budgetMet, `${label} Chromium 输入到首个呈现帧`).toBe(true);
           if (action.slowFrames60HzPct !== null) expect.soft(action.slowFrames60HzPct, label).toBeLessThan(budget.slowFramesPct);
           expect.soft(action.nonGcLongTasks, `${label} 非 GC 长任务，因果见 trace`).toBe(0);
         }
@@ -116,23 +138,6 @@ export function uxMotionEvidence(testInfo: TestInfo, scenario: string) {
       }
     },
   };
-}
-
-function readTrace(file: string) {
-  return (JSON.parse(readFileSync(file, "utf8")) as { traceEvents: TraceEvent[] }).traceEvents;
-}
-
-function renderWindows(file: string, samples: Sample[]) {
-  const events = readTrace(file);
-  const marks = new Map(events.filter(({ name }) => name.startsWith("mo11:")).map((event) => [event.name, event]));
-  const work = events.filter(({ name }) => ["Layout", "UpdateLayoutTree", "RecalculateStyles", "Paint", "DrawFrame"].includes(name));
-  return samples.map(({ mark }) => {
-    const start = marks.get(`${mark}:input`);
-    const end = marks.get(`${mark}:settled`);
-    if (!start || !end) return { rendererTrace: null };
-    const range = work.filter((event) => event.pid === start.pid && (event.tid === start.tid || event.name === "DrawFrame") && event.ts < end.ts && event.ts + (event.dur ?? 0) >= start.ts);
-    return { rendererTrace: Object.groupBy(range, ({ name }) => name) };
-  });
 }
 
 async function rendererCadence(page: Page) {
@@ -163,7 +168,11 @@ export async function motionPoint(locator: Locator) {
   return point;
 }
 
-export async function clickMotion(page: Page, locator: Locator, probe: Probe) {
+export function deliverMotionPointer(page: Page, point: { x: number; y: number }, pointer: MotionPointer) {
+  return pointer === "touch" ? page.touchscreen.tap(point.x, point.y) : page.mouse.click(point.x, point.y);
+}
+
+export async function clickMotion(page: Page, locator: Locator, probe: Probe, pointer: MotionPointer = "mouse") {
   const point = await motionPoint(locator);
-  return sampleMotion(page, probe, () => page.mouse.click(point.x, point.y));
+  return sampleMotion(page, probe, () => deliverMotionPointer(page, point, pointer));
 }
