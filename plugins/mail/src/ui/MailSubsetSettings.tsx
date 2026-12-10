@@ -125,7 +125,7 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
         }
       } else if (preview) {
         const keepSeparateAccountIds = rememberedBatch?.keepSeparateAccountIds ?? (resume ? originalSeparate : preview.accounts.filter((row) => row.canKeepSeparate && accountIds.includes(row.accountId)).map(({ accountId }) => accountId));
-        saveSelection(storageKey, { accountIds, keepSeparateAccountIds });
+        if (!resume) saveSelection(storageKey, { accountIds, keepSeparateAccountIds });
         const result = await engine.call<{ accounts: MailSubsetPreview["accounts"] }>(
           "mail.subset.restore",
           { previewId: preview.previewId, accountIds, confirm: true, ...(keepSeparateAccountIds.length && { keepSeparateAccountIds }), ...(resume && { resumeOriginalBatch: true }) },
