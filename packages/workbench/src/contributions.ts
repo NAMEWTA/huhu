@@ -104,6 +104,7 @@ export class ContributionRegistry {
   private widgets = new Map<HomeWidgetType, HomeWidgetContribution>();
   private settingsPages = new Map<string, SettingsPageContribution>();
   private listeners = new Set<() => void>();
+  private reasons: ReadonlyMap<string, string> = new Map();
   private enabled: ReadonlySet<string> | "pending" = "pending";
   private snapshotCache: ContributionSnapshot | null = null;
 
@@ -151,8 +152,9 @@ export class ContributionRegistry {
   }
 
   /** 按当前 Vault 的可用列表过滤贡献。等待列表时（pending）只展示 `kernel`。 */
-  setEnabledPlugins(ids: Iterable<string> | "pending"): void {
+  setEnabledPlugins(ids: Iterable<string> | "pending", reasons: ReadonlyMap<string, string> = new Map()): void {
     if (ids === "pending" && this.enabled === "pending") return;
+    this.reasons = reasons;
     this.enabled = ids === "pending" ? "pending" : new Set(ids);
     this.changed();
   }
@@ -168,6 +170,11 @@ export class ContributionRegistry {
 
   hasModule(id: string): boolean {
     return this.modules.has(id);
+  }
+
+  moduleUnavailableReason(id: string): string | undefined {
+    const module = this.modules.get(id);
+    return module && this.reasons.get(module.plugin);
   }
 
   hasVisiblePlugin(plugin: string): boolean {

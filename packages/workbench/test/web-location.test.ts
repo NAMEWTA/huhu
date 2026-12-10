@@ -45,3 +45,28 @@ it("retains the task when its editor declines Back", async () => {
   off();
   stop();
 });
+
+it("restores a real Back and Forward across a Chinese note and a HomeCLI workspace", async () => {
+  window.history.replaceState({}, "", "/notes");
+  const ui = createUiStore({ activeModule: "notes" });
+  const navigation = createBrowserNavigation(ui, window);
+  const stop = navigation.start();
+  const notes = vi.fn();
+  const workspaces = vi.fn();
+  const offNotes = navigation.listen("notes", notes);
+  const offWorkspace = navigation.listen("homecli", workspaces);
+  navigation.push("notes", "资料/计划.md");
+  ui.getState().openModule("homecli");
+  navigation.push("homecli", "workspace-a");
+  const length = window.history.length;
+  window.history.go(-2);
+  await vi.waitFor(() => expect(notes).toHaveBeenLastCalledWith("资料/计划.md"));
+  expect(ui.getState().activeModule).toBe("notes");
+  window.history.go(2);
+  await vi.waitFor(() => expect(workspaces).toHaveBeenLastCalledWith("workspace-a"));
+  expect(ui.getState().activeModule).toBe("homecli");
+  expect(window.history.length).toBe(length);
+  offWorkspace();
+  offNotes();
+  stop();
+});
