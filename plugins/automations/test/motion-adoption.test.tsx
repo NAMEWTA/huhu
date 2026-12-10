@@ -61,6 +61,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useEngine: () => engine,
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
     useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei", error: null, retry: () => undefined }),
+    WorkbenchTimeZoneStatus: () => null,
     useModuleIcons: () => ({ kernel: true }),
     useHasCapability: () => true,
     useDiscoveredCapabilities: () => result([]),
@@ -69,6 +70,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       switch (name) {
         case "automations.plans.readOccurrence":
           return result(occurrence);
+        case "automations.plans.history":
+          return result({ occurrences: [occurrence.occurrence], nextCursor: null });
         case "automations.plans.list":
           return result({ plans, nextCursor: null });
         case "automations.plans.read": {
@@ -337,7 +340,7 @@ test("创建弹窗的动作、目标、排期与领域选择器由可见标签�
               title: "测试动作",
               description: "",
               triggers: ["cron"],
-              fields,
+              fields: [...fields, { path: "params.text", label: "提醒文本", kind: "text", required: true, nullable: false }],
               selectors: [{ selectorId: "space", kind: "space", label: "工作区" }],
               targetSelectorId: "space",
               missed: { allowed: [{ kind: "skip" }], default: { kind: "skip" } },
@@ -359,6 +362,9 @@ test("创建弹窗的动作、目标、排期与领域选择器由可见标签�
   expect(first.getAttribute("aria-invalid")).toBe("true");
   expect(document.activeElement).toBe(first);
   expect(document.getElementById(first.getAttribute("aria-describedby")!)?.textContent).toContain("工作区");
+  const text = dialog.querySelector<HTMLInputElement>('[data-plan-field="params.text"] input')!;
+  expect(document.getElementById(text.getAttribute("aria-labelledby")!)?.textContent).toBe("提醒文本");
+  expect(document.getElementById(text.getAttribute("aria-describedby")!)?.textContent).toBe("请填写提醒文本");
 });
 
 test.each(["固定", "可编辑"])("采用当前修订后，仅写回本地修改，其他触发方式的必填项不阻止保存（%s触发方式）", async (kindPolicy) => {
@@ -431,4 +437,28 @@ test("行操作菜单保留锚点，计划暂停的撤销绑定已获回执的�
   const reverse = harness.calls.filter(({ capability }) => capability === "automations.plans.resume");
   expect(reverse).toHaveLength(1);
   expect(reverse[0]?.input).toMatchObject({ planId: "plan-1", expectedRevision: "pause-r2" });
+});
+
+test("工作台保留有范围的触发记录，并在同一运行结果里切换执行与计划回执", async () => {
+  const { AutomationsModule } = await import("../src/ui/AutomationsModule.js");
+  await act(async () =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <AutomationsModule section="" onSection={() => {}} />
+      </MotionProvider>,
+    ),
+  );
+  const visible = (text: string) => [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === text && !item.closest("[inert], [hidden]"));
+  await click(rowOf("晨间提醒"));
+  await click(visible("查看触发记录"));
+  expect(visible("查看全部触发记录")).toBeDefined();
+  await click(visible("运行结果"));
+  expect(visible("任务与终端执行")?.getAttribute("aria-selected")).toBe("true");
+  await click(visible("计划运行回执"));
+  expect(visible("计划运行回执")?.getAttribute("aria-selected")).toBe("true");
+  await click(visible("触发记录"));
+  expect(visible("查看全部触发记录")).toBeDefined();
+  await click(visible("查看全部触发记录"));
+  expect(visible("查看全部触发记录")).toBeUndefined();
+  expect(host.querySelector('[data-layer="active"] [data-occurrence-id="original-occurrence"]')).not.toBeNull();
 });
