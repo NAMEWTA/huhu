@@ -30,10 +30,11 @@ interface ScheduledInstantFieldProps {
   timeZone: string | null;
   onChange(value: string | null): void;
   disabled?: boolean;
+  required?: boolean;
   error?: string;
 }
 
-export function ScheduledInstantField({ label, value, timeZone, onChange, disabled = false, error }: ScheduledInstantFieldProps) {
+export function ScheduledInstantField({ label, value, timeZone, onChange, disabled = false, required = true, error }: ScheduledInstantFieldProps) {
   const [unresolved, setUnresolved] = useState(false);
   const errorId = useId();
   return (
@@ -41,7 +42,7 @@ export function ScheduledInstantField({ label, value, timeZone, onChange, disabl
       <DateTimeField
         label={label}
         showLabel
-        required
+        required={required}
         disabled={disabled || !timeZone}
         field={{ kind: "instant", value }}
         timeZone={timeZone}
