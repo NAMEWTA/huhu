@@ -3,7 +3,7 @@ import { BrowserNavigation, useWebSelection } from "@huhu/workbench/web-location
 import { Button, Dialog, SlideDrawer } from "@huhu/ui";
 import { ArrowUpRight, CalendarClock, List, Workflow } from "lucide-react";
 import { localExitRequest, type ExitParticipant, AUTOMATION_OCCURRENCE_NAVIGATION, readAutomationPlanLink, readAutomationOccurrenceLink, useEngine, writeAutomationOccurrenceLink, type ModuleProps } from "@huhu/workbench";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PlanDirectory } from "./PlanDirectory.js";
 import { OccurrenceHistory } from "./OccurrenceHistory.js";
 import { OccurrenceDetail } from "./OccurrenceDetail.js";
@@ -58,21 +58,21 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
   const closeOccurrence = () => writeAutomationOccurrenceLink(vaultId, null);
 
   const participants = useRef(new Set<ExitParticipant>());
-  const register = useCallback(
-    (guard: ExitParticipant) => {
-      participants.current.add(guard);
-      const off = registerLeaveGuard?.(guard);
-      return () => {
-        participants.current.delete(guard);
-        off?.();
-      };
-    },
-    [registerLeaveGuard],
-  );
+  const register = useCallback((guard: ExitParticipant) => {
+    participants.current.add(guard);
+    return () => {
+      participants.current.delete(guard);
+    };
+  }, []);
+  const checkParticipants = useCallback<ExitParticipant>(async (request) => {
+    for (const check of participants.current) {
+      if (request.signal.aborted || !(await check(request))) return false;
+    }
+    return !request.signal.aborted;
+  }, []);
+  useLayoutEffect(() => registerLeaveGuard?.(checkParticipants), [registerLeaveGuard, checkParticipants]);
   async function beforeLeave() {
-    const request = localExitRequest("navigation");
-    for (const check of participants.current) if (!(await check(request))) return false;
-    return true;
+    return checkParticipants(localExitRequest("navigation"));
   }
   const [drawer, setDrawer] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
