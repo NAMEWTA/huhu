@@ -144,6 +144,23 @@ it("shows the three steps with the account information first", async () => {
   expect(document.querySelector("dialog h2, dialog [role=heading]")?.textContent ?? document.body.textContent).toContain("添加邮箱");
 });
 
+it("infers QQ and Gmail from addresses and tests a non-OAuth provider automatically", async () => {
+  handlers["mail.accounts.testConnection"] = connected;
+  await open();
+  const email = field<HTMLInputElement>('input[name="email"]');
+  await type(email, "alice@gmail.com");
+  expect(field<HTMLSelectElement>('select[name="provider"]').value).toBe("gmail");
+  expect(field<HTMLSelectElement>('select[name="auth"]').value).toBe("oauth2");
+  await type(email, "bob@qq.com");
+  expect(field<HTMLSelectElement>('select[name="provider"]').value).toBe("qq");
+  expect(field<HTMLDetailsElement>("details").open).toBe(false);
+  await type(field('input[name="password"]'), "synthetic-app-password");
+  await click("下一步");
+  await waitFor(() => expect(active()).toBe("folders"));
+  expect(callsOf("mail.accounts.testConnection")).toHaveLength(1);
+  expect(callsOf("mail.accounts.testConnection")[0]!.input).toMatchObject({ settings: { provider: "qq", auth: "app-password", imap: { host: "imap.qq.com" } } });
+});
+
 it("keeps an incomplete step one in place and focuses the first invalid field", async () => {
   await open();
   await click("下一步");
@@ -178,10 +195,8 @@ it("verifies the connection, lists folders and saves exactly one account", async
   await open();
   await fillInfo();
   await click("下一步");
-  expect(active()).toBe("verify");
-  expect(callsOf("mail.accounts.testConnection")).toHaveLength(0);
-  await click("验证并继续");
   await waitFor(() => expect(active()).toBe("folders"));
+  expect(callsOf("mail.accounts.testConnection")).toHaveLength(1);
   const [test] = callsOf("mail.accounts.testConnection");
   expect(test!.input).toMatchObject({ password: "secret-pass", settings: { email: "person@example.test", imap: { host: "imap.example.test", port: 993 } } });
   expect(panel("folders").textContent).toContain("Archive");
@@ -197,7 +212,6 @@ it("saves the folders the user picked", async () => {
   await open();
   await fillInfo();
   await click("下一步");
-  await click("验证并继续");
   await waitFor(() => expect(active()).toBe("folders"));
   const archive = [...panel("folders").querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((item) => item.parentElement!.textContent === "Archive")!;
   await act(async () => archive.click());
@@ -211,7 +225,6 @@ it("refuses to save without INBOX and stays on the folder step", async () => {
   await open();
   await fillInfo();
   await click("下一步");
-  await click("验证并继续");
   await waitFor(() => expect(active()).toBe("folders"));
   const inbox = [...panel("folders").querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((item) => item.parentElement!.textContent === "INBOX")!;
   await act(async () => inbox.click());
@@ -226,7 +239,6 @@ it("keeps a rejected connection on the verify step with the reason and lets the 
   await open();
   await fillInfo();
   await click("下一步");
-  await click("验证并继续");
   await waitFor(() => expect(document.body.textContent).toContain("无法连接到 imap.example.test:993。"));
   expect(active()).toBe("verify");
   expect(onSaved).not.toHaveBeenCalled();
@@ -241,7 +253,6 @@ it("explains a rejected credential and goes back with the typed draft intact", a
   await open();
   await fillInfo();
   await click("下一步");
-  await click("验证并继续");
   await waitFor(() => expect(document.body.textContent).toContain("邮箱服务拒绝了这个凭据。"));
   expect(active()).toBe("verify");
   await click("上一步");
@@ -261,7 +272,6 @@ it("drops the earlier verification and releases its setup when a connection inpu
   await open();
   await fillInfo();
   await click("下一步");
-  await click("验证并继续");
   await waitFor(() => expect(active()).toBe("folders"));
   await click("上一步");
   await click("上一步");
@@ -270,11 +280,8 @@ it("drops the earlier verification and releases its setup when a connection inpu
   await type(field('input[name="IMAP-host"]'), "imap2.example.test");
   expect(callsOf("mail.accounts.cancelSetup").map((call) => call.input)).toEqual([{ setupId: "setup-1" }]);
   await click("下一步");
-  // The old test no longer counts: the user has to verify again before folders.
-  expect(active()).toBe("verify");
-  expect(button("验证并继续")).toBeDefined();
+  // Editing the server forces a fresh automatic verification before folders.
   expect(callsOf("mail.accounts.save")).toHaveLength(0);
-  await click("验证并继续");
   await waitFor(() => expect(callsOf("mail.accounts.testConnection")).toHaveLength(2));
   expect(callsOf("mail.accounts.testConnection")[1]!.input).toMatchObject({ settings: { imap: { host: "imap2.example.test" } } });
 });
@@ -285,9 +292,8 @@ it("discards a verification that answers after the user has left the step", asyn
   await open();
   await fillInfo();
   await click("下一步");
-  await click("验证并继续");
   expect(callsOf("mail.accounts.testConnection")).toHaveLength(1);
-  await click("上一步");
+  await click("取消验证");
   expect(active()).toBe("info");
   expect(callsOf("mail.accounts.testConnection")[0]!.signal?.aborted).toBe(true);
   await act(async () => late.resolve(ok({ setupId: "late-setup", folders })));
@@ -305,7 +311,6 @@ it("cancels an in-flight verification when the dialog is closed", async () => {
   await open();
   await fillInfo();
   await click("下一步");
-  await click("验证并继续");
   const [test] = callsOf("mail.accounts.testConnection");
   expect(test!.signal?.aborted).toBe(false);
   await act(async () => document.querySelector<HTMLButtonElement>('dialog button[aria-label="关闭"]')!.click());
@@ -319,7 +324,6 @@ it("releases a verified but unsaved setup when the dialog is closed", async () =
   await open();
   await fillInfo();
   await click("下一步");
-  await click("验证并继续");
   await waitFor(() => expect(active()).toBe("folders"));
   await act(async () => document.querySelector<HTMLButtonElement>('dialog button[aria-label="关闭"]')!.click());
   expect(onClose).toHaveBeenCalledTimes(1);
@@ -349,7 +353,6 @@ it("saves once when the save button is clicked twice", async () => {
   await open();
   await fillInfo();
   await click("下一步");
-  await click("验证并继续");
   await waitFor(() => expect(active()).toBe("folders"));
   await act(async () => {
     const save = button("保存邮箱");
@@ -368,7 +371,6 @@ it("shows a failed save on the folder step and keeps the setup usable for anothe
   await open();
   await fillInfo();
   await click("下一步");
-  await click("验证并继续");
   await waitFor(() => expect(active()).toBe("folders"));
   await click("保存邮箱");
   await waitFor(() => expect(document.body.textContent).toContain("保存失败，请重试。"));

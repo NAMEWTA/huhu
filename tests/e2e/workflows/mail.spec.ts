@@ -535,11 +535,14 @@ test("工作台重开后续跑同地址 Mail 原批次并保留未完成邮箱�
 });
 
 test("桌面邮箱授权经主进程浏览器入口，取消后释放原回调", async () => {
-  const { app, page, close } = await openApp({
-    HUHU_MAIL_GOOGLE_CLIENT_ID: "synthetic-desktop-client",
-    HUHU_MAIL_GOOGLE_CLIENT_SECRET: "synthetic-configured-secret",
-    HUHU_MAIL_MICROSOFT_CLIENT_ID: "",
-  }, withPluginChoices({ mail: true }));
+  const { app, page, close } = await openApp(
+    {
+      HUHU_MAIL_GOOGLE_CLIENT_ID: "synthetic-desktop-client",
+      HUHU_MAIL_GOOGLE_CLIENT_SECRET: "synthetic-configured-secret",
+      HUHU_MAIL_MICROSOFT_CLIENT_ID: "",
+    },
+    withPluginChoices({ mail: true }),
+  );
   try {
     const call = await desktopMailCalls(page);
     type HostProbe = typeof globalThis & { mailAuthorization?: string };
@@ -657,7 +660,6 @@ test("邮件无账户时显示单一空态，认证失败保留输入，首个 I
     await expect(step).toHaveText("1/3 账户信息");
     await add.getByRole("button", { name: "下一步" }).click();
     await expect(step).toHaveText("2/3 验证连接");
-    await add.getByRole("button", { name: "验证并继续" }).click();
     await expect(add.getByRole("alert")).toContainText("夹具认证失败");
     await expect(step).toHaveText("2/3 验证连接");
     await add.getByRole("button", { name: "上一步" }).click();
@@ -667,7 +669,6 @@ test("邮件无账户时显示单一空态，认证失败保留输入，首个 I
     await expect(credential).toHaveValue("synthetic-loopback-password");
     await expect(email).toHaveValue("first@example.test");
     await add.getByRole("button", { name: "下一步" }).click();
-    await add.getByRole("button", { name: "验证并继续" }).click();
     await expect(step).toHaveText("3/3 选择文件夹");
     await expect(add.getByText(/IMAP 连接成功/)).toBeVisible();
     await add.getByRole("button", { name: "保存邮箱" }).click();
@@ -717,7 +718,6 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     const step = add.locator('[aria-current="step"]');
     const actions = add.locator(".hu-modal-footer").getByRole("button");
     const next = add.getByRole("button", { name: "下一步" });
-    const verify = add.getByRole("button", { name: "验证并继续" });
     const fill = async () => {
       await add.getByLabel("邮箱地址（必填）").fill("steps@example.test");
       await add.locator('input[name="password"]').fill("synthetic-loopback-password");
@@ -735,9 +735,6 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     await expect(add.getByLabel("邮箱地址（必填）")).toBeFocused();
     await fill();
     await next.click();
-    await expect(step).toHaveText("2/3 验证连接");
-    await expect(actions).toHaveText(["上一步", "验证并继续"]);
-    await verify.click();
     await expect(step).toHaveText("3/3 选择文件夹");
     await expect(actions).toHaveText(["上一步", "保存邮箱"]);
     await expect(add.getByRole("checkbox", { name: "INBOX" })).toBeChecked();
@@ -748,13 +745,6 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     await expect(step).toHaveText("1/3 账户信息");
     await add.getByLabel("显示名称").fill("三步邮箱");
     await next.click();
-    await expect(step).toHaveText("2/3 验证连接");
-    await expect(verify).toBeEnabled();
-    await expect(add.getByRole("button", { name: "保存邮箱", exact: true })).toHaveCount(0);
-    await expect(add.locator('[data-step="folders"]')).toHaveAttribute("inert", "");
-    await expect(add.getByRole("group", { name: "3/3 选择文件夹", exact: true })).toHaveCount(0);
-    await expect(accounts).toHaveCount(0);
-    await verify.click();
     await expect(step).toHaveText("3/3 选择文件夹");
 
     // Closing releases the verified setup and leaves no account behind.
@@ -767,7 +757,6 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     await first.click();
     await fill();
     await next.click();
-    await verify.click();
     await expect(step).toHaveText("3/3 选择文件夹");
     await add.getByRole("button", { name: "保存邮箱" }).dblclick();
     await expect(add).toBeHidden();

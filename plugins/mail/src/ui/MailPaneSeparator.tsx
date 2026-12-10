@@ -21,7 +21,7 @@ export function useMailColumn(pane: keyof typeof MAIL_PANE_WIDTHS, preferred: nu
   const { min, max: limit } = MAIL_PANE_WIDTHS[pane];
   const reserve = pane === "accountWidth" ? 2 * separatorWidth + MAIL_PANE_WIDTHS.contactWidth.min + minReader : separatorWidth + minReader;
   const max = space ? Math.max(min, Math.min(limit, space - reserve)) : limit;
-  return { attachGrid, min, max, width: Math.max(min, Math.min(max, preview ?? preferred)), setPreview };
+  return { attachGrid, space, min, max, width: Math.max(min, Math.min(max, preview ?? preferred)), setPreview };
 }
 
 export function MailPaneSeparator({ label, controls, column, onResize }: { label: string; controls: string; column: ReturnType<typeof useMailColumn>; onResize(width: number): void }) {

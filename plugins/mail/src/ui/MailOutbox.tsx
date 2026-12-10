@@ -122,23 +122,26 @@ export function MailOutbox({
       <h2>{row.retained ? "保留的投递记录" : row.subject || "未填写主题"}</h2>
       <p role="status">{deliveryLabels[row.state]}</p>
       {row.retained && <p className="hu-mail-help">来源邮箱已移除。可用下方记录核对投递。</p>}
-      {row.retry && (
+      {row.state === "unknown" && <Banner>邮件服务商是否接收尚未确认。可使用技术详情中的投递编号核对。</Banner>}
+      {recheck && <p role="status">本机记录仍待核实。请与邮件服务商核对这次投递。</p>}
+      <details>
+        <summary>技术详情</summary>
+        {row.retry && (
+          <p className="hu-mail-help">
+            重试自 <code>{row.retry.parentMessageId}</code>
+          </p>
+        )}
+        {"graphStatus" in row && row.graphStatus && (
+          <p>
+            {row.graphStatus === 403 ? "Microsoft Graph 拒绝发送（HTTP 403）" : `Microsoft Graph HTTP ${row.graphStatus}`}
+            {row.graphErrorCode && ` · ${row.graphErrorCode}`}
+          </p>
+        )}
+        {"reason" in row && row.reason === "graph-send-permission" && !("graphStatus" in row && row.graphStatus) && <Banner>该次投递时，Microsoft Graph 凭据缺少 Mail.Send 权限。</Banner>}
         <p className="hu-mail-help">
-          重试自 <code>{row.retry.parentMessageId}</code>
+          Message-ID <code>{row.messageId}</code>
         </p>
-      )}
-      {row.state === "unknown" && <Banner>服务端接受情况尚未确认。可用 Message-ID 向邮件服务商核对这次投递。</Banner>}
-      {"graphStatus" in row && row.graphStatus && (
-        <p>
-          {row.graphStatus === 403 ? "Microsoft Graph 拒绝发送（HTTP 403）" : `Microsoft Graph HTTP ${row.graphStatus}`}
-          {row.graphErrorCode && ` · ${row.graphErrorCode}`}
-        </p>
-      )}
-      {"reason" in row && row.reason === "graph-send-permission" && !("graphStatus" in row && row.graphStatus) && <Banner>该次投递时，Microsoft Graph 凭据缺少 Mail.Send 权限。</Banner>}
-      <p className="hu-mail-help">
-        Message-ID <code>{row.messageId}</code>
-      </p>
-      {recheck && <p role="status">本机记录仍待核实。请核对服务商日志或向服务商提供上方的 Message-ID。</p>}
+      </details>
       <RecipientDeliveryList recipients={recipients} />
       {!!retryable.length && (
         <fieldset className="hu-mail-group" disabled={busy || readOnly}>

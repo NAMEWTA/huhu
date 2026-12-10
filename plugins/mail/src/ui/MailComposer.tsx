@@ -1,3 +1,4 @@
+import { mailSize } from "./MailPresentation.js";
 import { Banner, Button, CollapsibleRow, Dialog } from "@huhu/ui";
 import type { CapabilityResult } from "@huhu/contracts";
 import { CapabilityError, createRequestId, host, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
@@ -30,7 +31,7 @@ const attachmentError: Record<DraftAttachmentError, string> = {
   unavailable: "当前工作台或 Vault 无法导入附件。",
   failed: "无法导入附件，请重试。",
 };
-const attachmentStatus = { ready: "已保存", missing: "字节缺失", corrupt: "字节已损坏", unreadable: "无法读取" };
+const attachmentStatus = { ready: "已保存", missing: "文件缺失", corrupt: "文件已损坏", unreadable: "无法读取" };
 
 function draftError(err: unknown) {
   if (err instanceof CapabilityError && err.code === "VERSION_CONFLICT") return "草稿已在别处更新。当前编辑仍保留，可先保存正文副本。";
@@ -625,7 +626,7 @@ export function MailComposer({
                     {shownAttachments.map(({ digest, name, size, state }) => (
                       <CollapsibleRow as="li" key={digest} className="hu-mail-row" collapsing={!attachments.some((row) => row.digest === digest)} onCollapsed={() => setDeparting((rows) => rows.filter(({ row }) => row.digest !== digest))}>
                         <span>
-                          {name} · {size.toLocaleString()} 字节 · {attachmentStatus[state]}
+                          {name} · {mailSize(size)} · {attachmentStatus[state]}
                         </span>
                         {!readOnly && (
                           <Button type="button" variant="ghost" aria-label={`移除附件 ${name}`} disabled={busy !== null} onClick={() => void removeAttachment(digest)}>
@@ -641,7 +642,7 @@ export function MailComposer({
                     {originalAttachments.map(({ name, available, index }) => (
                       <li className="hu-mail-row" key={index}>
                         <span>
-                          {name} · {available ? "保存后携带" : "仅有名称 · 未携带字节"}
+                          {name} · {available ? "保存后携带" : "仅显示文件名，暂未下载"}
                         </span>
                         {!readOnly && (
                           <Button type="button" variant="ghost" aria-label={`不转发 ${name}`} onClick={() => omitSourceAttachment(index)}>
@@ -663,7 +664,7 @@ export function MailComposer({
           </Button>
         )}
         {attachmentIssue && <Banner>请先处理无法读取的附件。</Banner>}
-        {missingSource.length > 0 && <Banner>请补选同名文件，或选择不转发缺少字节的附件。</Banner>}
+        {missingSource.length > 0 && <Banner>请补选同名文件，或选择不转发未下载的附件。</Banner>}
         <footer className="hu-mail-row hu-mail-compose-actions">
           <Button disabled={readOnly || busy !== null || (!dirty && revision !== null)} loading={busy === "save"} onClick={() => void run("save")}>
             保存草稿

@@ -4,6 +4,39 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { MailSubsetPreview } from "../engine/subset-data.js";
 import { maxMailArchiveBytes } from "../mail-subset-limit.js";
 
+type RestoreSelection = { accountIds: string[]; keepSeparateAccountIds: string[] };
+
+async function restoreKey(vaultId: string, file: File): Promise<string | undefined> {
+  if (!globalThis.crypto?.subtle) return;
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `huhu.mail.restore:${vaultId}:${fingerprint}`;
+}
+
+function savedSelection(key: string | undefined): RestoreSelection | undefined {
+  if (!key) return;
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (!stored || typeof stored !== "object" || !("accountIds" in stored) || !("keepSeparateAccountIds" in stored)) return;
+    const { accountIds, keepSeparateAccountIds } = stored;
+    if (!Array.isArray(accountIds) || !Array.isArray(keepSeparateAccountIds)) return;
+    if (!accountIds.every((id) => typeof id === "string") || !keepSeparateAccountIds.every((id) => typeof id === "string")) return;
+    return { accountIds, keepSeparateAccountIds };
+  } catch {
+    return;
+  }
+}
+
+function saveSelection(key: string | undefined, value?: RestoreSelection) {
+  if (!key) return;
+  try {
+    if (value) localStorage.setItem(key, JSON.stringify(value));
+    else localStorage.removeItem(key);
+  } catch {
+    // The engine still verifies the original batch if browser storage is unavailable.
+  }
+}
+
 function fileContent(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -29,6 +62,7 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
   const [dialog, setDialog] = useState<"export" | "restore">();
   const [selected, setSelected] = useState<string[]>([]);
   const [file, setFile] = useState<File>();
+  const [storageKey, setStorageKey] = useState<string>();
   const [preview, setPreview] = useState<MailSubsetPreview>();
   const [resumeOriginalBatch, setResumeOriginalBatch] = useState(false);
   const [originalSeparate, setOriginalSeparate] = useState<string[]>([]);
@@ -38,6 +72,7 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
   const active = useRef<AbortController | null>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const canResume = preview?.accounts.some((row) => row.state === "restored") && preview.accounts.some((row) => row.state === "ready" || row.canKeepSeparate);
+  const remembered = canResume ? savedSelection(storageKey) : undefined;
   useEffect(() => () => active.current?.abort(), [engine]);
   useEffect(() => {
     if (preview) previewHeading.current?.focus();
@@ -48,6 +83,7 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
     if (preview) void engine.call("mail.subset.cancel", { previewId: preview.previewId }, { write: true }).catch(() => undefined);
     setDialog(undefined);
     setFile(undefined);
+    setStorageKey(undefined);
     setPreview(undefined);
     setSelected([]);
     setResumeOriginalBatch(false);
@@ -55,14 +91,16 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
     setError("");
   }
 
-  async function submit() {
+  async function submit(rememberedBatch?: RestoreSelection) {
     if (active.current) return;
-    if ((dialog === "export" || preview) && !selected.length) return setError("请勾选至少一个邮箱。");
-    if (preview && resumeOriginalBatch) {
-      const chosen = preview.accounts.filter(({ accountId }) => selected.includes(accountId));
+    const accountIds = rememberedBatch?.accountIds ?? selected;
+    const resume = Boolean(rememberedBatch || resumeOriginalBatch);
+    if ((dialog === "export" || preview) && !accountIds.length) return setError("请勾选至少一个邮箱。");
+    if (preview && resume) {
+      const chosen = preview.accounts.filter(({ accountId }) => accountIds.includes(accountId));
       if (!chosen.some((row) => row.state === "restored") || !chosen.some((row) => row.state !== "restored")) return setError("请选择原批次中已恢复与待恢复的邮箱。");
     }
-    if (dialog === "restore" && !preview && (!file || file.size > maxMailArchiveBytes)) return setError("请选择不超过 5 MiB 的 Huhu Mail 子集 ZIP。");
+    if (dialog === "restore" && !preview && (!file || file.size > maxMailArchiveBytes)) return setError("请选择不超过 5 MiB 的 Huhu 邮件备份 ZIP。");
     if (dialog === "restore" && preview && readOnly) return;
     const controller = new AbortController();
     const { signal } = controller;
@@ -75,23 +113,28 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
         const { content } = await engine.call<{ content: string }>("mail.subset.create", { accountIds: selected }, { signal });
         if (signal.aborted) return;
         download(content);
-        setNotice("已生成 Mail 子集备份。");
+        setNotice("已生成 邮件备份。");
         finished = true;
       } else if (!preview && file) {
-        const content = await fileContent(file);
+        const [content, key] = await Promise.all([fileContent(file), restoreKey(engine.vaultId, file).catch(() => undefined)]);
         if (signal.aborted) return;
         const result = await engine.call<MailSubsetPreview>("mail.subset.preview", { content }, { signal, write: true });
-        if (!signal.aborted) setPreview(result);
+        if (!signal.aborted) {
+          setStorageKey(key);
+          setPreview(result);
+        }
       } else if (preview) {
-        const keepSeparateAccountIds = resumeOriginalBatch ? originalSeparate : preview.accounts.filter((row) => row.canKeepSeparate && selected.includes(row.accountId)).map(({ accountId }) => accountId);
+        const keepSeparateAccountIds = rememberedBatch?.keepSeparateAccountIds ?? (resume ? originalSeparate : preview.accounts.filter((row) => row.canKeepSeparate && accountIds.includes(row.accountId)).map(({ accountId }) => accountId));
+        saveSelection(storageKey, { accountIds, keepSeparateAccountIds });
         const result = await engine.call<{ accounts: MailSubsetPreview["accounts"] }>(
           "mail.subset.restore",
-          { previewId: preview.previewId, accountIds: selected, confirm: true, ...(keepSeparateAccountIds.length && { keepSeparateAccountIds }), ...(resumeOriginalBatch && { resumeOriginalBatch }) },
+          { previewId: preview.previewId, accountIds, confirm: true, ...(keepSeparateAccountIds.length && { keepSeparateAccountIds }), ...(resume && { resumeOriginalBatch: true }) },
           { write: true, signal },
         );
         if (signal.aborted) return;
+        saveSelection(storageKey);
         const unmapped = result.accounts.reduce((total, row) => total + (row.unmappedReadOverrides ?? 0), 0);
-        const message = resumeOriginalBatch ? `原批次的 ${result.accounts.length} 个邮箱已恢复。新恢复的邮箱需配置本机认证后同步。` : `已恢复 ${result.accounts.length} 个邮箱。请配置本机认证后同步。`;
+        const message = resume ? `原批次的 ${result.accounts.length} 个邮箱已恢复。新恢复的邮箱需配置本机认证后同步。` : `已恢复 ${result.accounts.length} 个邮箱。请配置本机认证后同步。`;
         setNotice(`${message}${unmapped ? `有 ${unmapped} 条本地已读标记缺少定位，未恢复。` : ""}`);
         finished = true;
       }
@@ -117,7 +160,7 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
       <summary>邮件备份和恢复</summary>
       <div className="hu-mail-row">
         <Button type="button" disabled={!accounts.size} onClick={() => setDialog("export")}>
-          创建 Mail 备份
+          创建邮件备份
         </Button>
         <Button type="button" disabled={!canRestore} onClick={() => setDialog("restore")}>
           预检并恢复
@@ -127,8 +170,8 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
       {dialog && (
         <Dialog
           open
-          title={dialog === "export" ? "创建 Mail 备份" : "预检邮件备份"}
-          description="Mail 子集包括所选邮箱的配置、草稿、受管附件和投递记录。"
+          title={dialog === "export" ? "创建邮件备份" : "预检邮件备份"}
+          description="邮件备份包括所选邮箱的配置、草稿、受管附件和投递记录。"
           onClose={close}
           error={error}
           actions={
@@ -163,7 +206,7 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
             )}
             {dialog === "restore" && !preview && (
               <>
-                <label htmlFor={`${id}-file`}>Huhu Mail 子集 ZIP（必填）</label>
+                <label htmlFor={`${id}-file`}>Huhu 邮件备份 ZIP（必填）</label>
                 <input
                   id={`${id}-file`}
                   name="archive"
@@ -185,6 +228,11 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
                 <h3 tabIndex={-1} ref={previewHeading}>
                   预检结果
                 </h3>
+                {remembered && (
+                  <Button type="button" variant="primary" loading={busy} disabled={readOnly} onClick={() => void submit(remembered)}>
+                    继续上次未完成的恢复
+                  </Button>
+                )}
                 <fieldset disabled={busy || readOnly}>
                   <legend>{resumeOriginalBatch ? "重选原批次的邮箱" : "选择要恢复的邮箱"}</legend>
                   {canResume && (
@@ -246,7 +294,7 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
                           <label htmlFor={`${id}-separate-${row.accountId}`}>沿用独立账号选项 · {row.label || row.email}</label>
                         </div>
                       )}
-                      {row.missingAttachments !== 0 && <p>{row.missingAttachments} 个附件缺少字节，恢复后需重新选择文件。</p>}
+                      {row.missingAttachments !== 0 && <p>{row.missingAttachments} 个附件未下载，恢复后需重新选择文件。</p>}
                     </div>
                   ))}
                 </fieldset>

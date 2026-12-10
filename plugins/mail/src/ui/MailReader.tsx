@@ -349,7 +349,7 @@ export function MailReader({
             </Button>
           }
         >
-          该邮件已不在当前缓存代，请重新同步目录。
+          邮件列表已更新，请点击重新同步。
         </Banner>
       )}
       {bodyError && (
@@ -423,7 +423,7 @@ export function MailReader({
             <ul aria-label="邮件附件">
               {body.attachments.map(({ name, mediaType }, index) => (
                 <li key={index}>
-                  {name} · {mediaType} · 仅有元数据
+                  {name} · {mediaType} · 仅显示文件名，暂未下载
                 </li>
               ))}
             </ul>

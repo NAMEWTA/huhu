@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Button, Dialog, Select } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MailAiApproval, MailAiSettings } from "../engine/ai-settings.js";
@@ -68,6 +68,7 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
   }
 
   function start() {
+    setExcerpt(body.slice(0, mailAiExcerptLimit));
     setOpen(true);
     prepare();
   }
@@ -88,9 +89,9 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
 
   return (
     <>
-      <button type="button" className="hu-btn" ref={trigger} disabled={!canOpen} onClick={start}>
+      <Button type="button" ref={trigger} disabled={!canOpen} onClick={start}>
         邮件 AI
-      </button>
+      </Button>
       <Dialog
         open={open}
         wide
@@ -136,7 +137,8 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
         {result === undefined ? (
           <div className="hu-mail-form">
             <p className="hu-mail-help" id={selectionHelp}>
-              选中正文片段后，选择「采用所选片段」。发送前请核对下面的内容和目的地。
+              已选择清洗后的正文。也可选中片段并只发送该片段。发送前请核对内容和目的地。
+              {body.length > mailAiExcerptLimit && `正文较长，默认选取前 ${mailAiExcerptLimit} 个字符。`}
             </p>
             <label>
               正文选取区
@@ -146,11 +148,20 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
               <Button type="button" disabled={busy === "chat"} onClick={select}>
                 采用所选片段
               </Button>
+              <Button
+                type="button"
+                disabled={busy === "chat"}
+                onClick={() => {
+                  setExcerpt(body.slice(0, mailAiExcerptLimit));
+                  setError("");
+                }}
+              >
+                采用清洗正文
+              </Button>
             </div>
             <label>
               操作
-              <select
-                className="hu-input"
+              <Select
                 disabled={busy === "chat"}
                 value={mode}
                 onChange={(event) => {
@@ -163,7 +174,7 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
                     {mailAiModeLabels[item]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             {mode === "chat" && (
               <label>

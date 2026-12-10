@@ -1,6 +1,7 @@
 import { Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useLayoutEffect, useRef, useState } from "react";
+import { mailSize } from "./MailPresentation.js";
 import type { MailCacheUsage } from "../engine/message-cache.js";
 
 const number = new Intl.NumberFormat();
@@ -46,12 +47,12 @@ export function MailCacheSettings({ readOnly }: { readOnly: boolean }) {
       <summary>邮件缓存</summary>
       {used && (
         <p>
-          邮件副本和同步游标 · {number.format(used.files)} 份 · {number.format(used.bytes)} 字节
+          邮件副本 · {number.format(used.files)} 份 · {mailSize(used.bytes)}
         </p>
       )}
       {used && (
         <p>
-          内存搜索索引 · {number.format(used.indexEntries)} 项 · {number.format(used.indexBytes)} 字节文本
+          邮件搜索 · {number.format(used.indexEntries)} 项 · {mailSize(used.indexBytes)}
         </p>
       )}
       <Button
@@ -68,16 +69,16 @@ export function MailCacheSettings({ readOnly }: { readOnly: boolean }) {
       <Dialog
         open={confirming}
         title="清理邮件缓存"
-        description="清理当前 Vault 的邮件副本、同步游标和搜索索引。"
+        description="清理此资料库中的邮件副本、同步进度和搜索记录。"
         onClose={() => {
           if (!busy) setConfirming(false);
         }}
         error={error}
         actions={
           <>
-            <button type="button" className="hu-btn" ref={cancel} disabled={busy} onClick={() => setConfirming(false)}>
+            <Button type="button" ref={cancel} disabled={busy} onClick={() => setConfirming(false)}>
               取消
-            </button>
+            </Button>
             <Button type="button" variant="danger" disabled={readOnly} loading={busy} onClick={() => void clear()}>
               确认清理
             </Button>
