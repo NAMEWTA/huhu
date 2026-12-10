@@ -141,24 +141,6 @@
     overflow: hidden;
     backdrop-filter: none;
   }
-  .tasks-form-dialog > .hu-modal-head {
-    align-items: center;
-    padding: var(--space-5) var(--space-5) var(--space-4);
-    border-block-end: 0;
-  }
-  .tasks-form-dialog > .hu-modal-head h2 {
-    font-size: calc(var(--fs-body) * 20 / 14);
-  }
-  .tasks-form-dialog > .hu-modal-body {
-    padding: 0 var(--space-5);
-    overscroll-behavior: contain;
-  }
-  .tasks-form-dialog > .hu-modal-footer {
-    flex-wrap: wrap;
-    padding: var(--space-3) var(--space-5) var(--space-5);
-    border-block-start: 0;
-    background: transparent;
-  }
   .tasks-form-dialog .hu-form-primary {
     gap: 10px;
   }
@@ -176,15 +158,6 @@
     margin: 0;
     padding: 0;
     border: 0;
-  }
-  .tasks-editor .hu-modal-body {
-    --control-h: 32px;
-  }
-  .tasks-editor .hu-field {
-    gap: var(--space-1);
-  }
-  .tasks-editor .hu-form-grid .hu-field-label {
-    margin-block-end: 0;
   }
   .tasks-editor .hu-tw-tag-input {
     min-block-size: var(--control-h);
@@ -308,7 +281,6 @@
     padding: 0;
   }
   .tasks-calendar-cell > button {
-    transition: background-color var(--motion-opacity-fast) var(--ease-out);
     display: grid;
     align-content: center;
     justify-items: center;
@@ -455,16 +427,6 @@
     flex: 1 1 0;
     inline-size: auto;
   }
-  .tasks-pane[data-layout="split"] .tasks-task-detail,
-  .tasks-calendar-month,
-  .tasks-count {
-    animation: tasks-soft-appear var(--motion-soft-enter) var(--ease-out);
-  }
-  @keyframes tasks-soft-appear {
-    from {
-      opacity: 0.8;
-    }
-  }
   .tasks-pane > .tasks-master {
     background: var(--bg);
     border-inline-end: 0;
@@ -498,41 +460,7 @@
     inline-size: 2px;
     background: var(--accent-strong);
   }
-  .tasks-column-edge:focus-visible {
-    outline: none;
-  }
 
-  /* 本模块的原生按钮：去掉默认外观，保持文字色与指针 */
-  .tasks-tick,
-  .tasks-row-open,
-  .tasks-navlink,
-  .tasks-group-title > button,
-  .tasks-text-button,
-  .tasks-prop,
-  .tasks-title-button,
-  .tasks-chain-line > button,
-  .tasks-filter-chip,
-  .tasks-quick-send {
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
-  .tasks-tick:focus-visible,
-  .tasks-row-open:focus-visible,
-  .tasks-folder-chip:focus-visible,
-  .tasks-navlink:focus-visible,
-  .tasks-group-title > button:focus-visible,
-  .tasks-text-button:focus-visible,
-  .tasks-prop:focus-visible,
-  .tasks-title-button:focus-visible,
-  .tasks-chain-line > button:focus-visible,
-  .tasks-filter-chip:focus-visible,
-  .tasks-quick-send:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
   .tasks-truncate {
     min-width: 0;
     overflow: hidden;
@@ -637,7 +565,7 @@
     padding-inline-start: calc(var(--depth, 0) * 11px);
     border-radius: var(--radius-control);
   }
-  .tasks-folderline > .hu-icon-btn,
+  .tasks-folder-toggle,
   .tasks-fold-space {
     inline-size: 18px;
     min-height: 24px;
@@ -650,21 +578,11 @@
     min-width: 0;
     padding-inline-start: 4px;
   }
-  .tasks-folderline > button[aria-controls] > svg,
-  .tasks-group-title > button > svg,
-  .tasks-chain-toggle > svg {
-    transition: rotate var(--motion-spatial-fast) var(--ease-spring-snappy);
-  }
-  .tasks-folderline > button[aria-expanded="true"][aria-controls] > svg,
-  .tasks-group-title > button[aria-expanded="true"] > svg {
-    rotate: 90deg;
-  }
   .tasks-folder-actions {
     display: flex;
     flex: none;
     align-items: center;
     justify-content: flex-end;
-    transition: opacity var(--motion-opacity-fast) var(--ease-out);
   }
   .tasks-folder-actions > .tasks-folder-more {
     inline-size: 24px;
@@ -680,15 +598,12 @@
   }
   .tasks-folder-glyph,
   .tasks-chip {
-    --tasks-folder-ink: var(--tasks-folder-ink-light, currentColor);
+    --tasks-folder-ink: light-dark(var(--tasks-folder-ink-light, currentColor), var(--tasks-folder-ink-dark, var(--tasks-folder-ink-light, currentColor)));
   }
   .tasks-folder-glyph {
     display: inline-flex;
     flex: none;
     color: var(--tasks-folder-ink);
-  }
-  [data-mode="dark"] :is(.tasks-folder-glyph, .tasks-chip) {
-    --tasks-folder-ink: var(--tasks-folder-ink-dark, var(--tasks-folder-ink-light, currentColor));
   }
   .tasks-folderline .tasks-folder-glyph {
     color: color-mix(in srgb, var(--tasks-folder-ink) 76%, var(--text));
@@ -796,21 +711,8 @@
     font-size: var(--fs-meta);
   }
   .tasks-quick-send {
-    display: inline-grid;
-    place-items: center;
-    flex: none;
     inline-size: 32px;
     block-size: 32px;
-    border-radius: 50%;
-    background: var(--accent-strong);
-    color: var(--accent-fg);
-  }
-  .tasks-quick-send:hover:not(:disabled) {
-    background: var(--accent);
-  }
-  .tasks-quick-send:disabled {
-    opacity: 0.46;
-    cursor: default;
   }
   .tasks-quick-problem {
     margin: 6px 12px 0;
@@ -823,9 +725,7 @@
     padding: var(--space-3);
   }
   @media (any-pointer: coarse) {
-    .tasks-quick > :is(.hu-icon-btn, .tasks-quick-target, .tasks-quick-send),
-    .tasks-folderline > .hu-icon-btn,
-    .tasks-folder-actions > .tasks-folder-more,
+    .tasks-quick > .tasks-quick-target,
     .tasks-row > .tasks-tick,
     .tasks-task-detail .tasks-tick {
       min-inline-size: 44px;
@@ -886,26 +786,6 @@
   .tasks-groupbox[hidden] {
     display: none;
   }
-  @supports (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
-    .tasks-groupbox[data-compact-group] {
-      interpolate-size: allow-keywords;
-      block-size: auto;
-      transition:
-        block-size var(--motion-spatial-fast) var(--ease-spring-snappy),
-        opacity var(--motion-opacity-fast) var(--ease-out),
-        display var(--motion-spatial-fast) allow-discrete;
-    }
-    .tasks-groupbox[data-compact-group][hidden] {
-      block-size: 0;
-      opacity: 0;
-    }
-    @starting-style {
-      .tasks-groupbox[data-compact-group]:not([hidden]) {
-        block-size: 0;
-        opacity: 0;
-      }
-    }
-  }
   .tasks-row-wrap + .tasks-row-wrap,
   .tasks-next-row-batch + .tasks-next-row-batch {
     border-block-start: 1px solid var(--line);
@@ -946,52 +826,9 @@
     min-height: var(--tasks-row-min-height);
     padding-inline: 2px 9px;
   }
-  .tasks-row.is-fresh {
-    animation: tasks-fresh var(--motion-soft-enter) var(--ease-out);
-  }
-  @keyframes tasks-fresh {
-    from {
-      background: var(--success-bg);
-    }
-  }
   .tasks-tick {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    min-inline-size: 40px;
+    inline-size: 40px;
     min-block-size: 44px;
-    border-radius: var(--radius-control);
-  }
-  .tasks-tick[aria-disabled="true"] {
-    opacity: 0.46;
-    cursor: default;
-  }
-  .tasks-circle {
-    display: inline-grid;
-    place-items: center;
-    inline-size: 20px;
-    block-size: 20px;
-    border: 1.8px solid var(--success-text);
-    border-radius: 50%;
-    background: var(--panel);
-  }
-  .tasks-circle.is-waiting {
-    border-style: dashed;
-    border-color: var(--faint);
-  }
-  .tasks-circle.is-done {
-    border-color: var(--success-text);
-    background: var(--success-text);
-    color: var(--panel);
-  }
-  .tasks-circle.is-done > svg {
-    animation: tasks-check-in var(--motion-spatial-fast) var(--ease-spring-settle);
-  }
-  @keyframes tasks-check-in {
-    from {
-      scale: 0.5;
-    }
   }
   .tasks-row-body {
     flex: 1;
@@ -1014,7 +851,6 @@
     white-space: nowrap;
     font-size: var(--fs-list);
     font-weight: 550;
-    transition: color var(--motion-opacity-fast) var(--ease-out);
   }
   .tasks-row.is-wait .tasks-row-title {
     color: var(--muted);
@@ -1140,34 +976,17 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .tasks-batch-head .hu-btn,
-  .tasks-organization-bar[aria-label="批量操作"] .hu-btn {
-    min-block-size: 28px;
-    padding: 4px 7px;
-    border-color: transparent;
-    background: transparent;
-    font-size: var(--fs-meta);
-  }
   .tasks-organization-bar[aria-label="批量操作"] {
     gap: var(--space-1);
     margin-block-end: 7px;
-  }
-  .tasks-organization-bar[aria-label="批量操作"] .hu-btn-danger {
-    color: var(--danger-text);
-  }
-  .tasks-batch-head .hu-btn:hover:not(:disabled),
-  .tasks-organization-bar[aria-label="批量操作"] .hu-btn:hover:not(:disabled) {
-    background: var(--muted-bg);
   }
   .tasks-row-note {
     color: var(--muted);
     font-size: var(--fs-meta);
   }
   .tasks-chain-toggle {
+    --hu-chevron-open: 180deg;
     flex: none;
-  }
-  .tasks-chain-toggle[aria-expanded="true"] > svg {
-    rotate: 180deg;
   }
   .tasks-chain-progress,
   .tasks-detail-type {
@@ -1196,12 +1015,6 @@
   }
   .tasks-chain {
     padding-block-end: var(--space-1);
-    animation: tasks-appear var(--motion-soft-enter) var(--ease-out);
-  }
-  @keyframes tasks-appear {
-    from {
-      opacity: 0;
-    }
   }
   .tasks-dependency-add {
     display: flex;
@@ -1505,10 +1318,6 @@
     margin: 0;
     font-size: var(--fs-list);
   }
-  .tasks-detail-section-head > .hu-btn {
-    min-block-size: 28px;
-    padding: 4px 7px;
-  }
   .tasks-detail-card {
     margin: 0;
     border: 1px solid var(--line);
@@ -1534,7 +1343,7 @@
     gap: var(--space-1);
     padding-inline: 4px;
   }
-  .tasks-detail-links .hu-btn {
+  .tasks-detail-link {
     min-inline-size: 0;
     min-block-size: 28px;
     padding: 4px 7px;
@@ -1554,15 +1363,7 @@
     gap: var(--space-1);
     padding: 4px 8px;
   }
-  .tasks-detail-relations .hu-btn {
-    min-inline-size: 0;
-    min-block-size: 28px;
-    padding: 4px 7px;
-    color: var(--accent-text);
-    text-align: start;
-    overflow-wrap: anywhere;
-  }
-  .tasks-detail-relations > .hu-btn {
+  .tasks-detail-relations > .tasks-relation-add {
     margin: 2px 4px;
   }
   .tasks-dispatch-card > dl {

@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { isTaskAvailable, type TaskDispatchSummary, type TaskDto } from "@huhu/contracts";
 import { Badge, Button, Dialog, Field } from "@huhu/ui";
 import { CapabilityError, createRequestId, host, requestOpenAgentSession, requestOpenMailDelivery, useCapability, useEngine, useQueryClient, type ModuleProps, type TaskDestination } from "@huhu/workbench";
@@ -280,9 +281,9 @@ export function TaskDispatchPanel({
               {row.attempt > 1 || row.superseded ? <span>第 {row.attempt} 次尝试</span> : null}
               <time dateTime={row.acceptedAt}>{new Date(row.acceptedAt).toLocaleString(undefined, zone ? { timeZone: zone } : {})}</time>
               {!row.superseded ? (
-                <button type="button" aria-expanded={expanded} onClick={() => setOpened(expanded ? null : row.dispatchId)}>
+                <ContentButton aria-expanded={expanded} onClick={() => setOpened(expanded ? null : row.dispatchId)}>
                   {expanded ? t.detail.collapse : t.detail.expand}
-                </button>
+                </ContentButton>
               ) : null}
             </header>
             {row.reason ? <p role="status">{receiptReason[row.reason]}</p> : null}

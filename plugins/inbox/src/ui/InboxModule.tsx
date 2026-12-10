@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { SystemDeleteDialog } from "@huhu/workbench";
 import type { TaskAttention } from "@huhu/contracts";
@@ -17,12 +18,12 @@ import {
   FormDialog,
   IconButton,
   MasterDetailPane,
-  MOTION_TOKENS,
   SearchBox,
   Select,
   SwipeActionRow,
   SwipeCategoryBar,
   announceImageArrival,
+  controlMotion,
   awaitImageArrival,
   imageArrivalKey,
   runSharedImageTransition,
@@ -94,9 +95,9 @@ function InboxAttention({ onNavigate }: { onNavigate: ModuleProps["onNavigate"] 
   const taskRows = tasks.data ?? [];
   const deliveryRows = (mail.data?.operations ?? []).filter((entry): entry is typeof entry & { state: keyof typeof DELIVERY_TEXT } => entry.state !== "accepted" && entry.state !== "sending");
   return (
-    <details className="inbox-attention">
+    <details className={`inbox-attention ${controlMotion.disclosure}`}>
       <summary>
-        <ChevronRight size={15} aria-hidden />
+        <ChevronRight size={15} className={controlMotion.chevron} aria-hidden />
         待处理事项 <Badge>{taskRows.length + deliveryRows.length}</Badge>
       </summary>
       {tasks.error || mail.error ? (
@@ -160,7 +161,7 @@ interface CaptureListRowProps {
 const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, readOnly, collapsing, onSelect, onCheck, onDelete, onCollapsed }: CaptureListRowProps) {
   return (
     <SwipeActionRow
-      className="inbox-knowledge-inbox-row"
+      className={`inbox-knowledge-inbox-row ${controlMotion.highlight}`}
       data-selected={selected ? "" : undefined}
       label={item.title}
       disabled={readOnly}
@@ -171,7 +172,7 @@ const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, r
     >
       <div className={`inbox-knowledge-inbox-item${selected ? " active" : ""}`} data-record-id={item.id}>
         <input type="checkbox" aria-label={`选择收集记录 ${item.title}`} checked={checked} onChange={(event) => onCheck(item.id, event.currentTarget.checked)} />
-        <button type="button" data-testid="capture-item" aria-current={selected || undefined} onClick={() => onSelect(item.id)}>
+        <ContentButton layout="preview" data-testid="capture-item" aria-current={selected || undefined} onClick={() => onSelect(item.id)}>
           <div className="inbox-knowledge-inbox-item-meta">
             <span>{sourceLabel(item.source)}</span>
             <time dateTime={item.createdAt}>{shortDate(item.createdAt)}</time>
@@ -183,7 +184,7 @@ const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, r
               <Check size={12} aria-hidden /> 已转为{TARGET_TEXT[item.result.kind as Target] ?? "关联内容"}
             </span>
           ) : null}
-        </button>
+        </ContentButton>
       </div>
     </SwipeActionRow>
   );
@@ -332,20 +333,6 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     return grouped;
   }, [all, source, query]);
   const items = lists[status];
-  const previousCounts = useRef<number[]>([]);
-  const pendingCount = lists.pending.length;
-  const processedCount = lists.processed.length;
-  const dismissedCount = lists.dismissed.length;
-  useLayoutEffect(() => {
-    const counts = [pendingCount, processedCount, dismissedCount];
-    const prior = previousCounts.current;
-    previousCounts.current = counts;
-    if (reduced || !prior.length) return;
-    const labels = rootRef.current?.querySelectorAll<HTMLElement>(".hu-swipe-count");
-    counts.forEach((count, index) => {
-      if (count !== prior[index]) labels?.[index]?.animate?.([{ scale: "1.12" }, { scale: "1" }], MOTION_TOKENS.fast);
-    });
-  }, [pendingCount, processedCount, dismissedCount, reduced]);
   // Row callbacks read the committed selection and order without changing identity on every click.
   const listState = useRef({ selected, items });
   useLayoutEffect(() => {
@@ -635,7 +622,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       );
     return (
       <div className="inbox-knowledge-inbox-panel">
-        <div className="inbox-list-reveal" data-visible={checked.size > 0 && s === status ? "" : undefined} inert={!checked.size || s !== status}>
+        <div className={controlMotion.reveal} data-visible={checked.size > 0 && s === status ? "" : undefined} inert={!checked.size || s !== status}>
           <div>
             <div className="inbox-knowledge-inbox-bulk" role="group" aria-label="所选记录">
               <span role="status">已选 {checked.size} 条</span>
@@ -697,7 +684,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   };
 
   return (
-    <div ref={rootRef} className="hu-module-layout inbox-module" data-testid="inbox-module">
+    <div ref={rootRef} className="hu-module-layout inbox-module" data-control-hit-box="" data-testid="inbox-module">
       <MasterDetailPane
         breakpoint={820}
         masterWidth="clamp(290px, 29%, 385px)"
@@ -754,7 +741,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                     if (event.key === "Enter" && (quickComposing.current || event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault();
                   }}
                 />
-                <Button type="submit" className="inbox-quick-submit" variant="primary" aria-label="收集" title="收集" icon={ArrowRight} loading={busy} disabled={readOnly || !draft.trim()} />
+                <Button type="submit" data-control-hit-box="" variant="primary" aria-label="收集" title="收集" icon={ArrowRight} loading={busy} disabled={readOnly || !draft.trim()} />
               </form>
               <Button
                 className="inbox-expand-capture"
@@ -774,6 +761,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
               {listError ? <Banner tone="danger">{listError}</Banner> : null}
             </header>
             <SwipeCategoryBar<Status>
+              animateCounts
               className="inbox-knowledge-inbox-categories"
               label="收集状态"
               value={status}
@@ -794,11 +782,11 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                     }}
                     placeholder="搜索收集内容…"
                   />
-                  <IconButton icon={ListFilter} label="筛选" aria-haspopup="dialog" data-active={source ? "" : undefined} onClick={() => openDialog({ kind: "filter" })} />
-                  <div className="inbox-list-reveal" data-visible={source ? "" : undefined} inert={!source}>
+                  <IconButton icon={ListFilter} label="筛选" aria-haspopup="dialog" aria-expanded={dialog?.kind === "filter"} onClick={() => openDialog({ kind: "filter" })} />
+                  <div className={`inbox-source-reveal ${controlMotion.reveal}`} data-visible={source ? "" : undefined} inert={!source}>
                     <div>
                       {shownSource ? (
-                        <button
+                        <ContentButton
                           type="button"
                           className="inbox-knowledge-inbox-source-chip"
                           aria-label={`清除来源筛选：${sourceLabel(shownSource)}`}
@@ -810,7 +798,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                         >
                           <span>来源：{sourceLabel(shownSource)}</span>
                           <X size={12} aria-hidden />
-                        </button>
+                        </ContentButton>
                       ) : null}
                     </div>
                   </div>
@@ -926,7 +914,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                       ) : null}
                       {cur.status === "processed" && cur.result ? (
                         <div className="hu-knowledge-converted-result">
-                          <span className="inbox-knowledge-result-check" key={cur.version}>
+                          <span className={`inbox-knowledge-result-check ${controlMotion.popIn}`} key={cur.version}>
                             <Check size={22} aria-hidden />
                           </span>
                           <div>
@@ -1168,7 +1156,7 @@ function CaptureAttachment({ path, alt, onOpen }: { path: string; alt: string | 
   const src = image.data?.base64 ? `data:${IMAGE_MIME[ext]};base64,${image.data.base64}` : undefined;
   const [failed, setFailed] = useState<string>();
   return (
-    <button type="button" className="inbox-attachment" aria-label={`打开关联图片 ${file}`} onClick={() => onOpen(path)}>
+    <ContentButton type="button" className="inbox-attachment" aria-label={`打开关联图片 ${file}`} onClick={() => onOpen(path)}>
       {src && failed !== src ? (
         <img src={src} alt={alt || file} data-record-image-path={path} onError={() => setFailed(src)} />
       ) : (
@@ -1182,7 +1170,7 @@ function CaptureAttachment({ path, alt, onOpen }: { path: string; alt: string | 
           {ext.toUpperCase()} <ArrowUpRight size={13} aria-hidden />
         </small>
       </span>
-    </button>
+    </ContentButton>
   );
 }
 

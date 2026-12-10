@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { normalizeTags, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
 import { taskColorStyle } from "./FolderGlyph.js";
 import { t } from "./i18n.js";
@@ -63,7 +64,7 @@ export function TaskFolderBadge({ task, folder, label, onOpenFolder }: { task: P
   }
   const path = folder?.path.join(" / ") ?? t.folderRoot;
   return (
-    <button
+    <ContentButton
       type="button"
       className="tasks-chip tasks-folder-chip"
       data-testid="task-path"
@@ -75,7 +76,7 @@ export function TaskFolderBadge({ task, folder, label, onOpenFolder }: { task: P
     >
       {dot}
       <span>{label ?? "未分类"}</span>
-    </button>
+    </ContentButton>
   );
 }
 

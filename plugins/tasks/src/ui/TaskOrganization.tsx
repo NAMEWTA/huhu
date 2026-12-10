@@ -61,10 +61,12 @@ export function BatchHeader({ active, disabled, visible, picked, onToggle, onSel
   return (
     <>
       <span role="status">已选 {picked.length} 项</span>
-      <Button disabled={!visible.length} aria-pressed={all} aria-label={all ? "全不选" : "全选"} onClick={onSelectAll}>
+      <Button controlSize="compact" variant="ghost" disabled={!visible.length} aria-pressed={all} aria-label={all ? "全不选" : "全选"} onClick={onSelectAll}>
         {all ? "全不选" : "全选"}
       </Button>
-      <Button onClick={onToggle}>退出</Button>
+      <Button controlSize="compact" variant="ghost" onClick={onToggle}>
+        退出
+      </Button>
     </>
   );
 }
@@ -76,26 +78,26 @@ export function BatchToolbar({ tasks, completed, disabled, onAction }: { tasks: 
   return (
     <div className="tasks-organization-bar" role="group" aria-label="批量操作">
       {!completed && (hasOpen || !tasks.length) ? (
-        <Button disabled={empty} onClick={() => onAction({ kind: "status", tasks, status: "completed" })}>
+        <Button controlSize="compact" variant="ghost" disabled={empty} onClick={() => onAction({ kind: "status", tasks, status: "completed" })}>
           完成
         </Button>
       ) : null}
       {completed || hasCompleted ? (
-        <Button disabled={empty || !hasCompleted} onClick={() => onAction({ kind: "status", tasks, status: "open" })}>
+        <Button controlSize="compact" variant="ghost" disabled={empty || !hasCompleted} onClick={() => onAction({ kind: "status", tasks, status: "open" })}>
           重开
         </Button>
       ) : null}
       {!completed ? (
         <>
-          <Button disabled={empty || tasks.length < 2} onClick={() => onAction({ kind: "chain", tasks })}>
+          <Button controlSize="compact" variant="ghost" disabled={empty || tasks.length < 2} onClick={() => onAction({ kind: "chain", tasks })}>
             按顺序串联
           </Button>
-          <Button disabled={empty} onClick={() => onAction({ kind: "move", tasks })}>
+          <Button controlSize="compact" variant="ghost" disabled={empty} onClick={() => onAction({ kind: "move", tasks })}>
             移动
           </Button>
         </>
       ) : null}
-      <Button variant="danger" disabled={empty} onClick={() => onAction({ kind: "batch-delete", tasks })}>
+      <Button controlSize="compact" variant="danger" disabled={empty} onClick={() => onAction({ kind: "batch-delete", tasks })}>
         删除
       </Button>
     </div>

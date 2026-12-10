@@ -97,10 +97,6 @@
     font: inherit;
     text-align: start;
   }
-  .tasks-graph:not([data-reduced-motion]) .react-flow__edge,
-  .tasks-graph:not([data-reduced-motion]) .tasks-gnode {
-    transition: opacity var(--motion-opacity-fast) var(--ease-out);
-  }
   .tasks-gnode.is-ready {
     border-color: var(--success-text);
     background: var(--success-bg);

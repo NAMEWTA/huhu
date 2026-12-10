@@ -1,5 +1,6 @@
+import { ContentButton } from "@huhu/ui/controls";
 import type { TaskDto } from "@huhu/contracts";
-import { Button, IconButton } from "@huhu/ui";
+import { Button, IconButton, controlMotion } from "@huhu/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { monthGrid, projectCalendar, shiftMonth } from "../shared/calendar.js";
@@ -48,7 +49,7 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
               ))}
             </tr>
           </thead>
-          <tbody key={ym} className="tasks-calendar-month">
+          <tbody key={ym} className={`tasks-calendar-month ${controlMotion.fadeIn}`}>
             {monthGrid(year, month).map((week) => (
               <tr key={week[0]?.date}>
                 {week.map(({ date, inMonth }) => {
@@ -58,7 +59,8 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
                   return (
                     <td key={date} className="tasks-calendar-cell">
                       {inMonth ? (
-                        <button
+                        <ContentButton
+                          className={controlMotion.highlight}
                           type="button"
                           aria-label={`${date}${due ? " 有截止" : ""}${completed ? " 有完成" : ""}`}
                           aria-pressed={date === day}
@@ -71,7 +73,7 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
                             {due ? <span data-calendar-mark="due" /> : null}
                             {completed ? <span data-calendar-mark="completed" /> : null}
                           </span>
-                        </button>
+                        </ContentButton>
                       ) : null}
                     </td>
                   );

@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import type { TaskDto } from "@huhu/contracts";
 import { Button, Combobox, Dialog, IconButton } from "@huhu/ui";
 import { CornerDownRight, Plus, X } from "lucide-react";
@@ -62,7 +63,7 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
   const canWrite = canEdit && !edits.busy;
   const empty = !relatedIds.before.length && !relatedIds.after.length;
   const addButton = (direction: Direction) => (
-    <Button key={direction} ref={direction === "before" ? addBefore : addAfter} variant="ghost" icon={Plus} disabled={!canWrite} onClick={() => openAdd(direction)}>
+    <Button key={direction} ref={direction === "before" ? addBefore : addAfter} className="tasks-relation-add" controlSize="compact" variant="ghost" icon={Plus} disabled={!canWrite} onClick={() => openAdd(direction)}>
       添加{t.graph[direction]}
     </Button>
   );
@@ -102,9 +103,10 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
                     const removable = canEdit && (direction === "before" || (related && !related.readOnly && !related.recoveryProblem));
                     return (
                       <li key={id}>
-                        <Button variant="ghost" icon={CornerDownRight} disabled={!related} onClick={() => onOpen(id)}>
-                          {title}
-                        </Button>
+                        <ContentButton className="tasks-detail-link" disabled={!related} onClick={() => onOpen(id)}>
+                          <CornerDownRight size={14} aria-hidden />
+                          <span>{title}</span>
+                        </ContentButton>
                         {removable ? <IconButton icon={X} label={`移除关联 ${title}`} disabled={!canWrite} onClick={() => openRemove(direction, id, title)} /> : null}
                       </li>
                     );

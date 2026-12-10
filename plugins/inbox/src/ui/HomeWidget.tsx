@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { Badge, IconButton } from "@huhu/ui";
 import { useCapability, useEngine, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
 import { ArrowRight, ChevronRight } from "lucide-react";
@@ -40,9 +41,9 @@ export function InboxHomeWidget({ onNavigate }: ComponentProps<HomeWidgetContrib
           {pending.data.length === 0 ? <div className="hu-mini-empty">收件箱已清空</div> : null}
         </>
       )}
-      <button type="button" className="hu-card-footer-link" onClick={() => onNavigate("inbox")}>
+      <ContentButton className="hu-card-footer-link" onClick={() => onNavigate("inbox")}>
         整理收件箱 <ArrowRight size={14} aria-hidden />
-      </button>
+      </ContentButton>
     </div>
   );
 }

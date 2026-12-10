@@ -1,3 +1,4 @@
+import { RoundSubmitButton } from "@huhu/ui/controls";
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { AnchoredPopover, Button, IconButton, Select } from "@huhu/ui";
 import { createRequestId, useEngine } from "@huhu/workbench";
@@ -132,6 +133,7 @@ export function TaskQuickAdd({
     <div className="tasks-entry">
       <form
         className="tasks-quick"
+        data-control-hit-box=""
         data-testid="task-quick-add"
         onSubmit={(event) => {
           event.preventDefault();
@@ -174,9 +176,7 @@ export function TaskQuickAdd({
         >
           <span className="tasks-truncate">{targetName}</span>
         </Button>
-        <button type="submit" className="tasks-quick-send" aria-label={t.quick.send} disabled={readOnly || sending || titleProblem(draft) !== null} data-testid="task-quick-send">
-          <ArrowUp size={16} aria-hidden />
-        </button>
+        <RoundSubmitButton className="tasks-quick-send" icon={ArrowUp} label={t.quick.send} disabled={readOnly || sending || titleProblem(draft) !== null} data-testid="task-quick-send" />
       </form>
       {due ? (
         <span id={dueId} hidden>

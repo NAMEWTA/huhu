@@ -1,8 +1,9 @@
+import { ContentButton } from "@huhu/ui/controls";
 // 文件夹的关系图：ELK worker 排列节点和连线，React Flow 负责平移缩放。
 // 选节点高亮经过它的整条链并打开同一个详情；「连线」依次选前置与后续；点线或用键盘面板删除前先确认。
 // 本文件、graph-layout.ts 和 task-graph.css 是 @xyflow/react 与 elkjs 唯一的入口，只经 React.lazy 在打开关系图时加载。
 import type { TaskDto } from "@huhu/contracts";
-import { Banner, Button, Dialog, IconButton, MOTION_TOKENS, Select, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
+import { Banner, Button, Dialog, IconButton, MOTION_TOKENS, Select, controlMotion, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import { Background, BackgroundVariant, BaseEdge, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type EdgeProps, type Node, type NodeHandle, type NodeProps, type Viewport } from "@xyflow/react";
 import { Check, CheckCheck, GitBranch, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -288,7 +289,7 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
     const d = laid?.paths.get(edgeKey(edge));
     if (!d) return [];
     const on = lit(edge);
-    return [{ id: edgeKey(edge), source: edge[0], target: edge[1], type: "dep", className: on ? "is-lit" : chain ? "is-dim" : "", data: { d } }];
+    return [{ id: edgeKey(edge), source: edge[0], target: edge[1], type: "dep", className: `${controlMotion.opacity} ${on ? "is-lit" : chain ? "is-dim" : ""}`.trim(), data: { d } }];
   });
 
   const from = source ? index.byId.get(source) : undefined;
@@ -396,9 +397,9 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
           onClose={cancelUnlink}
           actions={
             <>
-              <button ref={cancel} type="button" className="hu-btn" data-testid="graph-unlink-cancel" disabled={edits.busy} onClick={cancelUnlink}>
+              <Button ref={cancel} data-testid="graph-unlink-cancel" disabled={edits.busy} onClick={cancelUnlink}>
                 {t.graph.keep}
-              </button>
+              </Button>
               <Button variant="danger" disabled={edits.busy} data-testid="graph-unlink-confirm" onClick={() => void confirmUnlink()}>
                 {t.graph.unlink}
               </Button>
@@ -504,7 +505,9 @@ function GraphPicker({ candidates, kind, label, busy, onCommit }: { candidates: 
 
 function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
   const metaId = useId();
-  const cls = ["tasks-gnode", `is-${data.state}`, data.outside && "is-outside", data.pick && "is-pickable", (data.selected || data.pick?.checked) && "is-selected", data.dim && "is-dim", data.source && "is-source"].filter(Boolean).join(" ");
+  const cls = ["tasks-gnode", controlMotion.opacity, `is-${data.state}`, data.outside && "is-outside", data.pick && "is-pickable", (data.selected || data.pick?.checked) && "is-selected", data.dim && "is-dim", data.source && "is-source"]
+    .filter(Boolean)
+    .join(" ");
   return (
     <>
       <Handle type="target" position={Position.Top} isConnectable={false} />
@@ -514,8 +517,7 @@ function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
             <input type="checkbox" aria-label={`选择 ${data.task.title}`} checked={data.pick.checked} onChange={data.pick.toggle} />
           </label>
         ) : null}
-        <button
-          type="button"
+        <ContentButton
           className="tasks-gnode-open nodrag nopan"
           aria-label={data.label}
           aria-describedby={metaId}
@@ -528,7 +530,7 @@ function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
           onClick={data.onClick}
         >
           <span className="tasks-gnode-title">{data.task.title}</span>
-        </button>
+        </ContentButton>
         <div className="tasks-gnode-meta">
           <TaskFolderBadge task={data.task} {...taskFolderBadgeProps(data.task, data.folderBadges)} />
           <span id={metaId} className="tasks-gnode-status">
