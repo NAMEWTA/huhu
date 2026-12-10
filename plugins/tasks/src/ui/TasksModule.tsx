@@ -197,6 +197,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const requested = useCapability<TaskDto>("tasks.read", { id: requestedId }, { enabled: requestedId !== null });
   const selected = listedTask ?? (requestedId && !requested.error ? requested.data : undefined) ?? null;
   const columns = resolveColumns({ width, sidebarHidden, hasDetail: selected !== null, chosen });
+  const detailWidth = resolveColumns({ width, sidebarHidden, hasDetail: true, chosen }).detail;
   const narrow = tier === "narrow";
   const showSidebar = narrow ? navOpen : !sidebarHidden;
   const sidebarWidth = tier === "wide" ? columns.sidebar : MID_SIDEBAR;
@@ -769,7 +770,8 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     }
   }
 
-  const style = { "--tasks-sidebar-width": `${sidebarWidth}px`, "--tasks-detail-width": `${columns.detail}px` } as CSSProperties;
+  // The detail's presence changes flex layout. Keep its inherited width token stable when opening a row.
+  const style = { "--tasks-sidebar-width": `${sidebarWidth}px`, "--tasks-detail-width": `${detailWidth}px` } as CSSProperties;
   return (
     <div className="hu-module-layout tasks-module" data-testid="tasks-module" onKeyDown={onKeyDown}>
       <div ref={workspace} className="tasks-workspace" data-tier={tier} data-sidebar={showSidebar ? "open" : "closed"} data-detail={selected ? "open" : "closed"} style={style} data-testid="task-workspace">
@@ -822,7 +824,6 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             masterClassName="tasks-master"
             detailClassName="tasks-detail-pane"
             breakpoint={tier === "wide" ? 1 : Number.POSITIVE_INFINITY}
-            masterWidth={selected ? `calc(100% - ${columns.detail}px)` : "100%"}
             open={selected !== null}
             backLabel={pageTitle}
             onBack={closeDetail}

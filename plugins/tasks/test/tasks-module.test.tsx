@@ -369,6 +369,7 @@ test("三栏按容器宽度：≥980 有两条分隔线，中等宽度没有，�
   expect(get("task-workspace").dataset["tier"]).toBe("wide");
   expect(host.querySelectorAll('[role="separator"][data-column="sidebar"]')).toHaveLength(1);
   expect(host.querySelectorAll('[role="separator"][data-column="detail"]')).toHaveLength(0);
+  expect(get("task-workspace").style.getPropertyValue("--tasks-detail-width")).toBe("400px");
   act(() => get("task-open").click());
   expect(host.querySelectorAll('[role="separator"][data-column="detail"]')).toHaveLength(1);
   expect(get("task-detail").textContent).toContain("甲");

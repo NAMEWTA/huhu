@@ -449,7 +449,12 @@
     display: none;
   }
   .tasks-pane[data-layout="split"] > .tasks-detail-pane {
+    flex: 0 0 var(--tasks-detail-width);
     border-inline-start: 1px solid var(--line);
+  }
+  .tasks-pane[data-layout="split"] > .tasks-master {
+    flex: 1 1 0;
+    inline-size: auto;
   }
   .tasks-pane > .tasks-master {
     background: var(--bg);
