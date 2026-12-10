@@ -5,11 +5,12 @@ import path from "node:path";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
-const captureBody = (page: Page) => page.locator('[data-layer="active"] > article > .inbox-knowledge-inbox-note');
+const inboxPane = (page: Page) => page.getByTestId("inbox-pane");
+const activeCapture = (page: Page) => inboxPane(page).getByRole("article").and(inboxPane(page).locator('[data-layer="active"] > article[data-detail-capture-id]'));
+const captureBody = (page: Page) => activeCapture(page).locator(":scope > .inbox-knowledge-inbox-note");
 const captureRow = (page: Page, title: string) => page.getByTestId("capture-item").filter({ has: page.getByText(title, { exact: true }) });
 const openInbox = (page: Page) => page.getByRole("button", { name: "收件箱", exact: true }).first().click();
-const inboxPane = (page: Page) => page.getByTestId("inbox-pane");
-const inboxTitle = (page: Page) => page.locator('[data-layer="active"] h2.inbox-knowledge-inbox-detail-title');
+const inboxTitle = (page: Page) => activeCapture(page).locator(":scope > h2.inbox-knowledge-inbox-detail-title");
 const resizeWindow = (app: ElectronApplication, width: number, height = 860) => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size[0]!, size[1]!), [width, height]);
 const editCapture = (page: Page) => page.getByRole("button", { name: "编辑收集条目" }).click();
 
