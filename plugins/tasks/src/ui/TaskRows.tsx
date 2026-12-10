@@ -3,7 +3,7 @@ import type { TaskDispatchSummary, TaskDto, TaskReachableDependent, TaskStatus }
 import { IconButton, SwipeActionRow, controlMotion } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Bell, Bot, CalendarClock, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch, Plus, SquareCheck } from "lucide-react";
-import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { startTimeWaitingReason } from "../shared/task-board.js";
 import { formatInstant, readableReason, relativeDay } from "./format.js";
 import { t } from "./i18n.js";
@@ -33,7 +33,12 @@ export interface RowContext {
   onOpenTask(id: string): void;
 }
 
-type RowActions = Pick<RowContext, "onStatus" | "onOpen" | "onDelete"> & {
+export type RowData = Omit<RowContext, "selectedId" | "selection">;
+
+// An expanded chain can show the selected task even when it belongs to another batch.
+export const NextDetailSelection = createContext<string | null | undefined>(undefined);
+
+type RowActions = Pick<RowContext, "onStatus" | "onOpen" | "onDelete" | "onOpenTask"> & {
   onOpenFolder: TaskFolderBadges["onOpenFolder"];
   onPick: TaskSelection["toggle"];
 };
@@ -49,6 +54,7 @@ export function useTaskRowActions(actions: RowActions): RowActions {
       onStatus: (...args) => latest.current.onStatus(...args),
       onOpen: (task) => latest.current.onOpen(task),
       onDelete: (...args) => latest.current.onDelete(...args),
+      onOpenTask: (id) => latest.current.onOpenTask(id),
       onOpenFolder: (id) => latest.current.onOpenFolder(id),
       onPick: (task) => latest.current.onPick(task),
     }),
@@ -159,6 +165,8 @@ function RowMeta({
 
 /** 展开后的可达后续：先 8 项再「还有 N 项」，每项说明完成后可做、另需哪些前置或时间。 */
 function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
+  const nextSelection = useContext(NextDetailSelection);
+  const selectedId = nextSelection === undefined ? ctx.selectedId : nextSelection;
   const query = useCapability<{ dependents: TaskReachableDependent[] }>("tasks.dependencies.reachable", { id: task.id });
   const [all, setAll] = useState(false);
   const rows = query.data?.dependents ?? [];
@@ -188,7 +196,7 @@ function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
         const waitsForStart = startAt && next.reasons.includes(startTimeWaitingReason(startAt));
         const status = next.unlocksOnCompletion ? "完成后可做" : outside.length ? `另需 ${outside.length} 项` : waitsForStart ? formatInstant(startAt, ctx.zone) : related?.due ? relativeDay(related.due, ctx.today) : t.waitingGeneric;
         return (
-          <div key={next.id} className={`tasks-chain-line${ctx.selectedId === next.id ? " selected" : ""}`}>
+          <div key={next.id} className={`tasks-chain-line${selectedId === next.id ? " selected" : ""}`}>
             <ContentButton onClick={() => ctx.onOpenTask(next.id)}>
               <CornerDownRight size={13} aria-hidden />
               <span className="tasks-truncate">{next.title}</span>

@@ -7,6 +7,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { folderBadgeLabels } from "../src/ui/TaskBadges.js";
+import { NextBody } from "../src/ui/TaskPages.js";
 import { TaskGroup, TaskRow, useTaskRowActions, type RowContext } from "../src/ui/TaskRows.js";
 import { baseTask, makeTask } from "./ui-task-fixture.js";
 
@@ -216,6 +217,44 @@ test("后续展开：先列 8 项，其余折成「还有 N 项」，展开点�
   expect(lines()).toHaveLength(10);
   await act(async () => lines()[0]!.querySelector("button")!.click());
   expect(ctx.onOpenTask).toHaveBeenCalledWith("n0");
+});
+
+test("接下来打开、切换与关闭详情时，只重算选中项所在批次，跨批后续同步选中", async () => {
+  const tasks = Array.from({ length: 65 }, (_, index) => makeTask(`next-${index}`));
+  const sections = [{ group: "none" as const, tasks }];
+  const pending = vi.fn(() => false);
+  const data = context({ pending, hasFollowing: ({ id }) => id === "next-24" });
+  const fresh = new Set<string>();
+  const folds = { isCollapsed: () => false, toggle: vi.fn() };
+  const status = { loading: false, error: null, retry: vi.fn() };
+  const onClearFilter = vi.fn();
+  const render = (selectedId: string | null) => mount(<NextBody sections={sections} data={data} selectedId={selectedId} fresh={fresh} folds={folds} filtered={false} status={status} onClearFilter={onClearFilter} />);
+  fixture.dependents = [{ id: "next-64", title: "next-64", reasons: ["完成后可做"], unlocksOnCompletion: true }];
+
+  await render(null);
+  expect(pending).toHaveBeenCalledTimes(65);
+  const middle = title("next-24");
+  await act(async () => rowOf("next-24").querySelector<HTMLButtonElement>('[data-testid="task-chain-toggle"]')!.click());
+  const chainLine = host.querySelector(".tasks-chain-line")!;
+
+  pending.mockClear();
+  await render("next-0");
+  expect(pending).toHaveBeenCalledTimes(24);
+  expect(title("next-0").getAttribute("aria-current")).toBe("true");
+
+  pending.mockClear();
+  await render("next-64");
+  expect(pending).toHaveBeenCalledTimes(24 + 17);
+  expect(title("next-0").hasAttribute("aria-current")).toBe(false);
+  expect(title("next-64").getAttribute("aria-current")).toBe("true");
+  expect(chainLine.classList.contains("selected")).toBe(true);
+
+  pending.mockClear();
+  await render(null);
+  expect(pending).toHaveBeenCalledTimes(17);
+  expect(title("next-64").hasAttribute("aria-current")).toBe(false);
+  expect(chainLine.classList.contains("selected")).toBe(false);
+  expect(title("next-24")).toBe(middle);
 });
 
 test("链式行显示简短状态和日期，保留完整前置原因", async () => {
