@@ -1,0 +1,13 @@
+@layer modules {
+  .shell-fixed-plan-fields dl {
+    margin-block: var(--space-2);
+  }
+  .shell-fixed-plan-fields dd {
+    margin-inline-start: 0;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .shell-fixed-plan-fields dl > div + div {
+    margin-block-start: var(--space-2);
+  }
+}

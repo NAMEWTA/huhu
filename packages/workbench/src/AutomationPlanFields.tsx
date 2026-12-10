@@ -8,6 +8,7 @@ import { CapabilityError } from "./engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "./engine-client/react.js";
 import { useWorkbenchTimeZone } from "./settings/WorkbenchTimeZone.js";
 import { createPlanIntentId } from "./state/automation-navigation.js";
+import "./automation-plan-fields.css";
 
 export type AutomationPlanDetail = z.infer<typeof PlanDetailSchema>;
 type Result = z.infer<typeof PlanMutationResultSchema>;
@@ -421,7 +422,7 @@ function FixedPlanFields({ plan, targetName, sourceName, initiallyExpanded }: { 
     ];
   });
   return (
-    <section className="automations-fixed-fields">
+    <section className="shell-fixed-plan-fields">
       <h3>由模块固定</h3>
       {rows.length > 0 && (
         <details className="hu-form-advanced" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>

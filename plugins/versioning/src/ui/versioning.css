@@ -67,9 +67,6 @@
     font-size: 12px;
     font-weight: 600;
   }
-  .version-sidebar-actions {
-    padding: 0 12px 12px;
-  }
   .version-entry-list {
     padding: 0 7px;
     overflow: auto;
@@ -138,6 +135,7 @@
     flex-shrink: 0;
   }
   .version-sidebar-actions {
+    padding: 0 12px 12px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
