@@ -108,6 +108,18 @@
   background: var(--panel);
   color: var(--text);
 }
+.hu-control-content[data-content-variant="option"] {
+  display: flex;
+  inline-size: 100%;
+  min-block-size: var(--control-hit-size);
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  overflow-wrap: anywhere;
+}
+.hu-control-content[data-content-variant="option"][aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--sidebar);
+}
 .hu-control-content[data-content-variant="calendar-day"] {
   display: grid;
   align-content: center;

@@ -9,13 +9,12 @@ interface ActionProps extends AriaAttributes, Pick<ComponentPropsWithRef<"button
 
 type ContentVariant = "text" | "row" | "preview" | "navigation" | "disclosure" | "property" | "link" | "chip" | "compact-chip" | "card" | "footer" | "calendar-day";
 
-interface ContentButtonProps extends ActionProps {
+type ContentButtonProps = ActionProps & {
   children: ReactNode;
-  variant?: ContentVariant;
   tone?: "accent" | "warning" | "danger" | undefined;
-}
+} & ({ variant?: ContentVariant } | { variant: "option"; id: string; "aria-selected": boolean });
 
-function ActionButton({
+function renderAction({
   action,
   decoration,
   geometry,
@@ -28,7 +27,10 @@ function ActionButton({
   decoration: string;
   geometry?: CSSProperties;
   children: ReactNode;
-  "data-content-variant"?: ContentVariant;
+  "data-content-variant"?: ContentButtonProps["variant"];
+  role?: "option";
+  tabIndex?: -1;
+  onMouseDown?: ComponentPropsWithRef<"button">["onMouseDown"];
   "data-content-tone"?: ContentButtonProps["tone"];
 }) {
   const { style: _style, className: _className, onClick, ...props } = action;
@@ -54,11 +56,15 @@ function ActionButton({
 
 /** A button whose contents also serve as the visible row, card, or heading label. */
 export function ContentButton({ variant = "text", tone, children, ...props }: ContentButtonProps) {
-  return (
-    <ActionButton action={props} decoration={variant === "footer" ? "hu-control-content hu-card-footer-link" : "hu-control-content"} data-content-variant={variant} data-content-tone={tone}>
-      {children}
-    </ActionButton>
-  );
+  return renderAction({
+    action: props,
+    children,
+    decoration: variant === "footer" ? "hu-control-content hu-card-footer-link" : "hu-control-content",
+    "data-content-variant": variant,
+    "data-content-tone": tone,
+    // With aria-activedescendant, the combobox keeps DOM focus while the pointer chooses an option.
+    ...(variant === "option" && { role: "option", tabIndex: -1, onMouseDown: (event) => event.preventDefault() }),
+  });
 }
 
 interface CompletionButtonProps extends Omit<ActionProps, "disabled"> {
@@ -67,13 +73,15 @@ interface CompletionButtonProps extends Omit<ActionProps, "disabled"> {
 }
 
 export function CompletionButton({ label, state, ...props }: CompletionButtonProps) {
-  return (
-    <ActionButton action={props} decoration="hu-control-completion" aria-label={label}>
+  return renderAction({
+    action: { ...props, "aria-label": label },
+    decoration: "hu-control-completion",
+    children: (
       <span className="hu-completion-indicator" data-state={state} aria-hidden>
         {state === "complete" && <Check size={14} aria-hidden />}
       </span>
-    </ActionButton>
-  );
+    ),
+  });
 }
 
 interface RoundSubmitButtonProps extends ActionProps {
@@ -84,9 +92,11 @@ interface RoundSubmitButtonProps extends ActionProps {
 }
 
 export function RoundSubmitButton({ icon: Icon, label, diameter, ...props }: RoundSubmitButtonProps) {
-  return (
-    <ActionButton action={props} decoration="hu-control-round-submit" type="submit" aria-label={label} {...(diameter !== undefined && { geometry: { inlineSize: diameter, blockSize: diameter } })}>
-      <Icon className="hu-control-icon" aria-hidden />
-    </ActionButton>
-  );
+  return renderAction({
+    action: { ...props, "aria-label": label },
+    decoration: "hu-control-round-submit",
+    type: "submit",
+    ...(diameter !== undefined && { geometry: { inlineSize: diameter, blockSize: diameter } }),
+    children: <Icon className="hu-control-icon" aria-hidden />,
+  });
 }
