@@ -11,6 +11,7 @@ interface Capture {
   body: string;
   status: "pending" | "processed" | "dismissed";
   source: string;
+  version: string;
   result: { kind: string; id: string } | null;
 }
 
@@ -21,6 +22,13 @@ const row = (page: Page, title: string) =>
     .getByTestId("capture-item")
     .filter({ has: page.getByText(title, { exact: true }) });
 const readInbox = (page: Page) => call<Capture[]>(page, "inbox.list", {});
+const captureByTitle = async (page: Page, title: string) => {
+  const candidates = await call<Capture[]>(page, "inbox.list", { query: title });
+  const matches = candidates.filter((capture) => capture.title === title);
+  expect(matches).toHaveLength(1);
+  return matches[0]!;
+};
+const detailOf = (page: Page, capture: Capture) => inbox(page).locator(`[data-layer="active"] article[data-detail-capture-id="${capture.id}"]`);
 const undoAction = (page: Page, message: string) => page.locator("[data-sonner-toast]").filter({ hasText: message }).getByRole("button", { name: "撤销", exact: true });
 
 test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达", async () => {
@@ -48,17 +56,30 @@ test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达
     const types = await call<{ path: string }>(page, "archives.types.save", { name: "整理资料", fields: [] });
     await enterMotionModule(page, "收件箱");
     const search = inbox(page).getByRole("textbox", { name: "搜索收集内容…" });
-    await search.fill("UX12 收件 999");
-    await expect(row(page, "UX12 收件 999")).toBeInViewport();
-    await row(page, "UX12 收件 999").click();
-    await expect(inbox(page).getByRole("heading", { name: "UX12 收件 999", exact: true })).toBeVisible();
+    const tail = await captureByTitle(page, "UX12 收件 999");
+    await search.fill(tail.title);
+    await expect(row(page, tail.title)).toBeInViewport();
+    await row(page, tail.title).click();
+    const tailDetail = detailOf(page, tail);
+    await expect(tailDetail.getByRole("heading", { name: tail.title, exact: true })).toBeVisible();
 
-    await inbox(page).getByRole("button", { name: "归档记录", exact: true }).click();
-    await expect.poll(async () => (await readInbox(page)).find(({ title }) => title === "UX12 收件 999")?.status).toBe("dismissed");
-    await expect(row(page, "UX12 收件 999")).toHaveCount(0);
+    const receipt = page.waitForResponse(
+      (response) => {
+        const request = response.request();
+        if (request.method() !== "POST" || new URL(request.url()).pathname !== "/api/v1/call") return false;
+        const call = request.postDataJSON();
+        return call?.capability === "inbox.dismiss" && call.input?.id === tail.id;
+      },
+      { timeout: 10_000 },
+    );
+    const [archived] = await Promise.all([receipt, tailDetail.getByRole("button", { name: "归档记录", exact: true }).click()]);
+    expect(archived.request().postDataJSON().input).toEqual({ id: tail.id, expectedVersion: tail.version });
+    expect(await archived.json()).toMatchObject({ ok: true, data: { id: tail.id, status: "dismissed", version: expect.any(String) } });
+    expect(await captureByTitle(page, tail.title)).toMatchObject({ id: tail.id, status: "dismissed" });
+    await expect(row(page, tail.title)).toHaveCount(0);
     await undoAction(page, "记录已归档").click();
-    await expect(row(page, "UX12 收件 999")).toBeVisible();
-    await expect.poll(async () => (await readInbox(page)).find(({ title }) => title === "UX12 收件 999")?.status).toBe("pending");
+    await expect(row(page, tail.title)).toBeVisible();
+    expect(await captureByTitle(page, tail.title)).toMatchObject({ id: tail.id, status: "pending" });
 
     await search.clear();
     await inbox(page).getByRole("button", { name: "筛选", exact: true }).click();
@@ -88,7 +109,7 @@ test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达
       const link = inbox(page).getByRole("button", { name: `打开原${label}`, exact: true });
       await expect(link).toBeVisible();
       await expect(inbox(page).getByText(`已转为${label} · ${title}`, { exact: true })).toBeVisible();
-      const converted = (await readInbox(page)).find((entry) => entry.title === record)!;
+      const converted = await captureByTitle(page, record);
       expect(converted).toMatchObject({ status: "processed", result: { kind, id: expect.any(String) } });
       expect(converted.body).toBe("转换前原始正文");
       await expect(inbox(page).getByText(converted.result!.id, { exact: true })).toHaveCount(0);

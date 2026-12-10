@@ -835,7 +835,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                 {
                   key: cur?.id ?? "empty",
                   node: cur ? (
-                    <article className="inbox-knowledge-inbox-detail">
+                    <article className="inbox-knowledge-inbox-detail" data-detail-capture-id={cur.id}>
                       <div className="inbox-detail-crumb" aria-hidden="true">
                         <Inbox size={14} /> 收件箱 <ChevronRight size={12} /> 收集记录
                       </div>
@@ -852,9 +852,6 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                       <h2 tabIndex={-1} data-detail-focus className="inbox-knowledge-inbox-detail-title">
                         {cur.title}
                       </h2>
-                      <div className="inbox-knowledge-inbox-note">
-                        <CaptureReader item={cur} onOpen={openFromRecord} />
-                      </div>
                       <div className="inbox-reader-actions">
                         {cur.status === "dismissed" ? (
                           <Button
@@ -952,6 +949,9 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                           </div>
                         </div>
                       ) : null}
+                      <div className="inbox-knowledge-inbox-note">
+                        <CaptureReader item={cur} onOpen={openFromRecord} />
+                      </div>
                     </article>
                   ) : (
                     <EmptyState icon={Inbox} title="选择一条收集内容" />
