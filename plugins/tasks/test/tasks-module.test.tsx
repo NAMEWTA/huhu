@@ -11,6 +11,7 @@ import { filterStorageKey } from "../src/ui/device-prefs.js";
 import type { TaskGraphViewProps } from "../src/ui/TaskGraphView.js";
 import { deferred, makeTask } from "./ui-task-fixture.js";
 
+const fixtureCapabilities = ["automations.plans.list", "automations.plans.update", "automations.plans.createUser"];
 const fixture = vi.hoisted(() => ({
   zone: { zone: "Asia/Taipei" as string | null, lastKnownZone: "Asia/Taipei" as string | null, error: null as Error | null, retry: vi.fn() },
   engine: { vaultId: "vault", call: vi.fn() },
@@ -97,8 +98,9 @@ vi.mock("@huhu/workbench", async () => ({
     refetch: fixture.refetch,
   }),
   useEngine: () => fixture.engine,
-  useHasCapability: (name: string) => ["automations.plans.list", "automations.plans.update", "automations.plans.createUser"].includes(name),
-  useDiscoveredCapabilities: () => ({ data: ["automations.plans.list", "automations.plans.update", "automations.plans.createUser"].map((name) => ({ name })) }),
+  useHasCapability: (name: string) => fixtureCapabilities.includes(name),
+  useDiscoveredCapabilities: () => ({ data: fixtureCapabilities.map((name) => ({ name })) }),
+  usePlanSubmission: (await import("../../../packages/workbench/src/AutomationPlanFields.js")).usePlanSubmission,
   useQueryClient: () => fixture.cache,
   registerFlusher: () => () => undefined,
   useWorkbenchTimeZone: () => fixture.zone,
