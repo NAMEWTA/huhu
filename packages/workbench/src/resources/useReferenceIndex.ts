@@ -1,8 +1,8 @@
 import type { VaultIndexSnapshot } from "@huhu/contracts";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useRef } from "react";
 import { scoreText } from "../command-palette/palette-model.js";
 import { useCapability } from "../engine-client/react.js";
-import { buildCandidates } from "./candidates.js";
+import { buildCandidates, type ResourceCandidate } from "./candidates.js";
 
 /** 与 @huhu/editor 的 ReferenceCandidate 结构一致（workbench 不依赖 editor）。 */
 export interface ReferenceCandidate {
@@ -19,11 +19,23 @@ export interface ReferenceIndex {
   pages: readonly { path: string }[];
 }
 
+const emptyEntries: VaultIndexSnapshot["entries"] = [];
+const referenceLists = new WeakMap<VaultIndexSnapshot["entries"], { candidates: ResourceCandidate[]; known: Set<string> }>();
+
+// 查询缓存以新数组发布索引变化。正文、评论和其他编辑器可复用同一份排序与查找表。
+function referenceList(entries: VaultIndexSnapshot["entries"]) {
+  const existing = referenceLists.get(entries);
+  if (existing) return existing;
+  const candidates = buildCandidates(entries).map((candidate) => candidate.kind === "folder" ? { ...candidate, path: candidate.path + "/" } : candidate);
+  const list = { candidates, known: new Set(candidates.map((candidate) => candidate.path)) };
+  referenceLists.set(entries, list);
+  return list;
+}
+
 /** 引用索引：数据源是 vault.indexSnapshot，被过滤的内部目录（`.huhu/`）不出现。 */
 export function useReferenceIndex(): ReferenceIndex {
   const tree = useCapability<VaultIndexSnapshot>("vault.indexSnapshot");
-  const candidates = useMemo(() => buildCandidates(tree.data?.entries ?? []).map((c) => (c.kind === "folder" ? { ...c, path: `${c.path}/` } : c)), [tree.data]);
-  const known = useMemo(() => new Set(candidates.map((c) => c.path)), [candidates]);
+  const { candidates, known } = referenceList(tree.data?.entries ?? emptyEntries);
   // 编辑器的补全扩展只在文档创建时装载一次：search 必须是稳定的函数，读取最新的候选（否则目录树加载完成前打开的编辑器永远补全不出东西）
   const latest = useRef(candidates);
   latest.current = candidates;
