@@ -1,4 +1,4 @@
-import type { PlanDetailSchema, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
+import type { PlanDetailSchema, PlanSchedule, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
 import { Button, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
 import { useId, useRef, useState } from "react";
 import type { z } from "zod";
@@ -63,6 +63,25 @@ const mutationErrors = {
   "not-found": "原计划已不存在。",
   unavailable: "计划来源暂不可用。",
 };
+
+const triggerKeys = {
+  once: ["at"],
+  interval: ["every", "unit"],
+  calendar: ["frequency", "time", "startOn", "weekdays", "dayOfMonth"],
+  cron: ["expression"],
+} satisfies Record<PlanSchedule["kind"], string[]>;
+
+export function planFieldApplies(path: string, kind: unknown, frequency: unknown, hasCurrentValue = false) {
+  if (!path.startsWith("trigger.") || path === "trigger.kind") return true;
+  // Restricted projections may expose an active field without its discriminator.
+  if (kind == null) return hasCurrentValue;
+  if (typeof kind !== "string" || !Object.hasOwn(triggerKeys, kind)) return false;
+  const key = path.slice(8);
+  if (!triggerKeys[kind as PlanSchedule["kind"]].includes(key)) return false;
+  if (key === "weekdays") return frequency == null ? hasCurrentValue : frequency === "weekly";
+  if (key === "dayOfMonth") return frequency == null ? hasCurrentValue : frequency === "monthly";
+  return true;
+}
 
 export function PlanFieldInput({ field, value, change, disabled }: { field: PlanFieldView; value: unknown; change(value: unknown): void; disabled: boolean }) {
   const { zone } = useWorkbenchTimeZone();
@@ -140,6 +159,14 @@ export function AutomationPlanFields({ plan, writable, reload, registerLeaveGuar
   const { confirmation } = useDraftDismissal({ dirty: !!draft, enabled: !!draft || !!write.original || write.busy, locked: write.busy || !!write.original, saving: write.busy, close: () => setDraft(undefined), registerLeaveGuard });
   const conflict = draft && draft.revision !== plan.revision;
   const editable = writable && plan.policy.allowedOperations.includes("update");
+  function valueOf(path: string) {
+    if (draft && Object.hasOwn(draft.patch, path)) return draft.patch[path];
+    return plan.policy.fieldValues[path]?.safeValue ?? plan.policy.fixedFields.find((field) => field.path === path)?.safeValue;
+  }
+  const kind = valueOf("trigger.kind");
+  const frequency = valueOf("trigger.frequency");
+  const applies = (path: string) => planFieldApplies(path, kind, frequency, Object.hasOwn(plan.policy.fieldValues, path));
+  const fields = plan.policy.editableFields.filter((field) => applies(field.path));
   return (
     <>
       {confirmation}
@@ -158,23 +185,23 @@ export function AutomationPlanFields({ plan, writable, reload, registerLeaveGuar
           </dl>
         </section>
       )}
-      {plan.policy.editableFields.length > 0 && (
+      {fields.length > 0 && (
         <form
           onSubmit={async (e) => {
             e.preventDefault();
             if (!editable || (!write.original && (!draft || conflict))) return;
-            const result = await write.submit("automations.plans.update", { planId: plan.planId, expectedRevision: draft?.revision, patch: draft?.patch });
+            const result = await write.submit("automations.plans.update", { planId: plan.planId, expectedRevision: draft?.revision, patch: draft && Object.fromEntries(Object.entries(draft.patch).filter(([path]) => applies(path))) });
             if (result?.outcome === "completed") setDraft(undefined);
             if (result) await reload();
           }}
         >
           <h3>可以调整</h3>
-          {plan.policy.editableFields.map((f) => (
+          {fields.map((f) => (
             <PlanFieldInput
               key={f.path}
               field={f}
               disabled={!editable || write.busy || !!write.original}
-              value={draft && f.path in draft.patch ? draft.patch[f.path] : plan.policy.fieldValues[f.path]?.safeValue}
+              value={valueOf(f.path)}
               change={(value) => setDraft({ revision: draft?.revision ?? plan.revision, patch: { ...draft?.patch, [f.path]: value } })}
             />
           ))}

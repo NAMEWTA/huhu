@@ -341,3 +341,50 @@ test("创建弹窗的动作、目标、排期与领域选择器由可见标签�
   const names = Array.from(document.querySelectorAll("dialog[open] select"), (s) => document.getElementById(s.getAttribute("aria-labelledby") ?? "")?.textContent);
   expect(names).toEqual(["动作", "工作区", "触发方式", "任务派遣窗口", "Agent", "保存后"]);
 });
+
+test.each(["固定", "可编辑"])("采用当前修订后，仅写回本地修改，其他触发方式的必填项不阻止保存（%s触发方式）", async (kindPolicy) => {
+  const { AutomationPlanFields } = await import("@huhu/workbench");
+  const reload = vi.fn(async () => undefined);
+  const editableFields = [
+    { path: "trigger.expression", label: "Cron", kind: "text", required: true },
+    { path: "trigger.every", label: "间隔", kind: "number", required: true },
+    { path: "trigger.startOn", label: "开始日期", kind: "date", required: true },
+    { path: "params.instructions", label: "指令", kind: "text", required: true },
+    { path: "params.maxConcurrent", label: "并发数", kind: "number", required: true },
+  ];
+  const show = (revision: string, instructions: string, concurrent: number) => {
+    const detail = {
+      ...plans[0],
+      revision,
+      policy: {
+        allowedOperations: ["update"],
+        editableFields: kindPolicy === "固定" ? editableFields : [{ path: "trigger.kind", label: "触发方式", kind: "enum", choices: [{ label: "高级 Cron", value: "cron" }] }, ...editableFields],
+        fixedFields: kindPolicy === "固定" ? [{ path: "trigger.kind", safeValue: "cron", reason: "扫描计划" }] : [],
+        fieldValues: {
+          ...(kindPolicy === "可编辑" && { "trigger.kind": { safeValue: "cron" } }),
+          "trigger.expression": { safeValue: "0 9 * * *" },
+          "params.instructions": { safeValue: instructions },
+          "params.maxConcurrent": { safeValue: concurrent },
+        },
+      },
+    } as unknown as import("@huhu/workbench").AutomationPlanDetail;
+    return act(() => root.render(<AutomationPlanFields plan={detail} writable reload={reload} />));
+  };
+  await show("r1", "初版", 3);
+  const input = [...host.querySelectorAll("label")].find((label) => label.textContent === "指令")!.querySelector("input")!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "本地草稿");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await show("r2", "另一端已保存", 2);
+  const submit = host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  expect(input.value).toBe("本地草稿");
+  expect(submit.disabled).toBe(true);
+  await click([...host.querySelectorAll("button")].find((button) => button.textContent === "按当前修订继续编辑"));
+  expect(host.querySelector("form")?.checkValidity()).toBe(true);
+  expect(host.querySelector('input[type="number"]')?.getAttribute("value")).toBe("2");
+  await act(() => submit.click());
+  expect(harness.calls).toEqual([{ capability: "automations.plans.update", input: { intentId: expect.any(String), planId: "plan-1", expectedRevision: "r2", patch: { "params.instructions": "本地草稿" } } }]);
+  await act(() => harness.release!());
+  expect(reload).toHaveBeenCalledTimes(1);
+});
