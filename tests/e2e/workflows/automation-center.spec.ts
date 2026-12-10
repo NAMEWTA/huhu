@@ -432,6 +432,7 @@ test("AW3 扫描预览无写入，关闭保护和并发冲突保留原输入", a
     await call(page, "tasks.create", { title: "人工任务 · 仅供预览" });
     await openPlanDirectory(page);
     const dialog = await draftDialog(page, tasks.scan);
+    await dialog.getByText("更多动作选项", { exact: true }).click();
     await dialog.getByRole("combobox", { name: "任务派遣窗口", exact: true }).selectOption({ label: "本周" });
     await dialog.getByLabel("包括已到期任务").check();
     await dialog.getByLabel("同时派遣上限").fill("3");

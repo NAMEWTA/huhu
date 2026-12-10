@@ -1,16 +1,13 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { DOMAIN_AUTOMATION_ACTIONS, PlanDetailSchema, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS, type Occurrence, type PlanRef } from "../../../packages/contracts/src/index.js";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { fillDate, fillTime } from "../helpers/date-fields.js";
-import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
+import { fillDate } from "../helpers/date-fields.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function expectOneScreen(dialog: Locator, kind: string) {
-  await expect(dialog.getByTestId("rule-save")).toBeInViewport();
-  await expect(dialog.locator("details.hu-form-advanced")).not.toHaveAttribute("open", "");
+  await expect(dialog.getByRole("button", { name: "保存计划" })).toBeInViewport();
+  await expect(dialog.locator("details.hu-form-advanced[open]")).toHaveCount(0);
   await expect
     .poll(
       () =>
@@ -25,73 +22,58 @@ async function expectOneScreen(dialog: Locator, kind: string) {
     .toEqual({ twoColumns: true, overflow: 0 });
 }
 
-test("U07 四种规则动作在 1280×800、125% 下可一屏创建，预设摘要与保存计划一致", async () => {
-  const bin = mkdtempSync(path.join(tmpdir(), "huhu-automation-form-"));
-  const claude = path.join(bin, "claude");
-  writeFileSync(claude, "#!/bin/sh\necho '2.0.0 (Claude Code)'\n");
-  chmodSync(claude, 0o755);
+test("U07 四种动作在 1280×800、125% 下可一屏创建，排期摘要与保存计划一致", async () => {
+  const { app, page, close } = await openApp({}, withPluginChoices({ automations: true, tasks: true, homecli: true }));
   try {
-    const { app, page, close } = await openApp({ PATH: `${bin}${path.delimiter}${process.env["PATH"] ?? ""}` });
-    try {
-      await engineReady(page);
-      await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
-      await page.reload();
-      await engineReady(page);
-      await app.evaluate(({ BrowserWindow }) => {
-        const win = BrowserWindow.getAllWindows()[0]!;
-        win.setContentSize(1280, 800);
-        win.webContents.setZoomFactor(1.25);
-      });
-      await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-      const editor = page.getByTestId("rule-dialog");
-      const cases = [
-        { kind: "reminder", title: "一屏周期提醒" },
-        { kind: "agent_tasks", title: "一屏任务扫描" },
-        { kind: "agent_prompt", title: "一屏固定提示" },
-        { kind: "terminal", title: "一屏终端规则" },
-      ];
-      for (const { kind, title } of cases) {
-        await page.getByTestId("rule-new").click();
-        await expect(editor.getByLabel("规则名称")).toBeFocused();
-        await editor.getByLabel("规则名称").fill(title);
-        await editor.getByTestId("rule-kind").selectOption(kind);
-        if (kind === "reminder") await editor.getByLabel("通知内容").fill("手动核对提醒");
-        if (kind === "agent_prompt") {
-          await expect(editor.getByTestId("rule-provider")).toContainText("Claude Code", { timeout: 15_000 });
-          await editor.getByTestId("rule-space").selectOption({ index: 1 });
-          await editor.getByTestId("rule-provider").selectOption("claude");
-          await editor.getByTestId("rule-prompt").fill("列出本周完成的事项。");
-        }
-        if (kind === "terminal") await editor.getByTestId("rule-command").fill("echo U07");
-        await expectOneScreen(editor, kind);
-        if (kind === "reminder") {
-          const preset = editor.getByTestId("rule-preset");
-          const summary = editor.getByTestId("schedule-summary");
-          await expect(summary).toContainText("每 5 分钟（Asia/Taipei）");
-          await preset.selectOption("daily");
-          await fillTime(editor.getByRole("group", { name: "时刻", exact: true }), "09:30");
-          await expect(summary).toHaveText("每天 09:30（Asia/Taipei）");
-          await expect(editor.getByTestId("rule-cron")).toHaveCount(0);
-          await preset.selectOption("custom");
-          await expect(editor.getByTestId("rule-cron")).toHaveValue("30 9 * * *");
-          await editor.getByTestId("rule-cron").fill("30 9 * * 1-5");
-          await expect(summary).toHaveText("每个工作日 09:30（Asia/Taipei）");
-          await expect(editor.getByTestId("rule-upcoming").locator("time")).toHaveCount(3);
-        }
-        await editor.getByTestId("rule-save").click();
-        await expect(editor).toBeHidden();
+    await engineReady(page);
+    await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+    await page.reload();
+    await engineReady(page);
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      win.setContentSize(1280, 800);
+      win.webContents.setZoomFactor(1.25);
+    });
+    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
+    const editor = page.getByRole("dialog", { name: "新建计划" });
+    const actions = DOMAIN_AUTOMATION_ACTIONS;
+    const cron = "30 9 * * 1-5";
+    const summary = "每个工作日 09:30（Asia/Taipei）";
+    for (const actionId of [actions.reminder, TASK_AUTOMATION_ACTIONS.scan, actions.prompt, actions.terminal]) {
+      await page.getByRole("button", { name: "新建计划", exact: true }).click();
+      const action = editor.getByRole("combobox", { name: "动作", exact: true });
+      await expect(action).toBeFocused();
+      await action.selectOption(actionId);
+      if (actionId === actions.reminder) await editor.getByLabel("提醒文本").fill("手动核对提醒");
+      if (actionId === actions.prompt) {
+        await editor.getByRole("combobox", { name: "工作区", exact: true }).selectOption({ index: 1 });
+        await editor.getByRole("combobox", { name: "Agent", exact: true }).selectOption({ label: "codex" });
+        await editor.getByLabel("提示词", { exact: true }).fill("列出本周完成的事项。");
       }
-      const rules = await call<{ data: { title: string }; id: string }[]>(page, "automations.list", {});
-      expect(rules.map(({ data }) => data.title)).toEqual(expect.arrayContaining(cases.map(({ title }) => title)));
-      const reminder = rules.find(({ data }) => data.title === "一屏周期提醒")!;
-      expect(await call(page, "automations.read", { id: reminder.id })).toMatchObject({
-        data: { enabled: false, trigger: { cron: "30 9 * * 1-5" }, action: { kind: "reminder", text: "手动核对提醒" } },
-      });
-    } finally {
-      await close();
+      if (actionId === actions.terminal) {
+        await editor.getByRole("combobox", { name: "本机工作区" }).selectOption({ index: 1 });
+        await editor.getByLabel("Shell", { exact: true }).selectOption({ label: "sh" });
+        await editor.getByLabel("命令", { exact: true }).fill("echo U07");
+      }
+      await editor.getByRole("combobox", { name: "触发方式" }).selectOption({ label: "高级 Cron" });
+      const expression = editor.getByLabel("Cron 表达式");
+      await expression.fill("30 9 * * *");
+      await expect(editor.getByText("每天 09:30（Asia/Taipei）", { exact: true })).toBeVisible();
+      await expression.fill(cron);
+      await expect(editor.getByText(summary, { exact: true })).toBeVisible();
+      await editor.getByRole("button", { name: "预览计划" }).click();
+      await expect(editor.locator("ol time")).toHaveCount(3);
+      await expectOneScreen(editor, actionId);
+      await editor.getByRole("button", { name: "保存计划" }).click();
+      await expect(editor).toBeHidden();
+      const { plans } = await call<{ plans: PlanRef[] }>(page, "automations.plans.list", { actionId, managementKind: "user", limit: 10 });
+      expect(plans).toHaveLength(1);
+      const saved = PlanDetailSchema.parse(await call(page, "automations.plans.read", { planId: plans[0]!.planId }));
+      expect(saved).toMatchObject({ actionId, intent: "paused", scheduleSummary: summary, policy: { fieldValues: { "trigger.expression": { safeValue: cron } } } });
+      if (actionId === actions.reminder) expect(saved.policy.fieldValues["params.text"]?.safeValue).toBe("手动核对提醒");
     }
   } finally {
-    rmTree(bin);
+    await close();
   }
 });
 
