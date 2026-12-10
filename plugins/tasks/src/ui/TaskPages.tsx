@@ -5,6 +5,7 @@ import { type ReactNode } from "react";
 import type { DependencyIndex } from "../shared/dependency-index.js";
 import { RailList, RailNote, useRail } from "./TaskFolderViews.js";
 import { TaskCalendar } from "./TaskCalendar.js";
+import { NextTaskWindow } from "./NextTaskWindow.js";
 import { TaskGroup, TaskRow, type RowContext } from "./TaskRows.js";
 import { relativeDay } from "./format.js";
 import { type CompletedDay, type NextSection } from "./task-lists.js";
@@ -169,9 +170,11 @@ export function NextBody({
             onToggle={() => folds.toggle(`next-${group}`)}
             {...(group in TONE && { tone: TONE[group as keyof typeof TONE] })}
           >
-            {tasks.map((task) => (
-              <TaskRow key={task.id} task={task} ctx={ctx} showChain fresh={fresh.has(task.id)} />
-            ))}
+            {tasks.length > 200 ? (
+              <NextTaskWindow tasks={tasks} ctx={ctx} fresh={fresh} collapsed={folds.isCollapsed(`next-${group}`)} />
+            ) : (
+              tasks.map((task) => <TaskRow key={task.id} task={task} ctx={ctx} showChain fresh={fresh.has(task.id)} />)
+            )}
           </TaskGroup>
         ))
       )}

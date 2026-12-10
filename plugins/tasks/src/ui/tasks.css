@@ -855,6 +855,26 @@
   .tasks-groupbox[hidden] {
     display: none;
   }
+  .tasks-next-window {
+    position: relative;
+  }
+  .tasks-next-window-row,
+  .tasks-next-window-heading {
+    position: absolute;
+    inset-inline-start: 0;
+  }
+  .tasks-next-window-row {
+    inset-inline-end: 0;
+  }
+  .tasks-next-window-row:not([data-index="0"]) {
+    border-block-start: 1px solid var(--line);
+  }
+  .tasks-next-window-heading {
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
   .tasks-row-wrap + .tasks-row-wrap {
     border-block-start: 1px solid var(--line);
   }
