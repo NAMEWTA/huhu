@@ -1887,19 +1887,15 @@ test("AU03 任务提醒：通知定位原发生及来源任务，并标为已读
     expect(t.ok).toBe(true);
     const intentId = randomUUID();
     const scheduledFor = new Date(Date.now() + 8_000).toISOString();
-    const result = await call(
-      "automations.plans.createUser",
-      {
-        actionId: "tasks.todo.remind",
-        target: { kind: "task", id: t.data.id },
-        trigger: { kind: "once", at: scheduledFor },
-        params: {},
-        intent: "enabled",
-        intentId,
-      },
+    const result = await call("automations.plans.createUser", {
+      actionId: "tasks.todo.remind",
+      target: { kind: "task", id: t.data.id },
+      trigger: { kind: "once", at: scheduledFor },
+      params: {},
+      intent: "enabled",
       intentId,
-    );
-    expect(result).toMatchObject({ ok: true, data: { outcome: "completed" } });
+    });
+    expect(result, JSON.stringify(result.error)).toMatchObject({ ok: true, data: { outcome: "completed" } });
     const plan = result.data.plan;
     const taskPlans = await call("automations.plans.list", { reminderTaskId: t.data.id, limit: 10 });
     expect(taskPlans.data.plans).toEqual([expect.objectContaining(plan)]);
