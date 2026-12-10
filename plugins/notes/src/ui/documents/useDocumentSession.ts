@@ -1,4 +1,4 @@
-import { queryKey, registerDirtyDoc, registerFlusher, useEngine, useQueryClient } from "@huhu/workbench";
+import { browserSessionLifetime, queryKey, registerDirtyDoc, registerFlusher, useEngine, useQueryClient } from "@huhu/workbench";
 import { browserNoteDraft } from "./browser-note-draft.js";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { archiveNoteRoute } from "../archives/route.js";
@@ -30,7 +30,7 @@ export function DocumentSessionConnection() {
   const qc = useQueryClient();
   useLayoutEffect(() => {
     const { vaultId, connectionGeneration } = engine;
-    const disconnect = documentSessions.bindVault(vaultId, connectionGeneration, (path) => bindDocument(engine, qc, path));
+    const disconnect = documentSessions.bindVault(vaultId, connectionGeneration, (path) => bindDocument(engine, qc, path), browserSessionLifetime(engine.endpoint)?.signal);
     return () => {
       disconnect();
       void import("@huhu/editor/rich").then(({ releaseDocumentProviders }) => {

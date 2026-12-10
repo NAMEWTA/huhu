@@ -288,7 +288,7 @@ test("隔离预览与邮箱回调", async () => {
       const providerRequests: string[] = [];
       await web.context().route("https://provider.example.test/authorize?**", async (route) => {
         providerRequests.push(route.request().url());
-        await route.fulfill({ contentType: "text/html", body: "<title>授权测试提供方</title><h1>授权测试提供方</h1>" });
+        await route.fulfill({ contentType: "text/html; charset=utf-8", body: "<title>授权测试提供方</title><h1>授权测试提供方</h1>" });
       });
       const popupRequest = web.context().waitForEvent("page");
       await dialog.getByRole("button", { name: "开始 OAuth 授权" }).click();

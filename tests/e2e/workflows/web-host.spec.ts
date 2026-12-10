@@ -51,8 +51,14 @@ async function openNote(page: Page) {
   await treeItem(page, noteName).click();
 }
 
+async function openSettings(page: Page) {
+  const button = page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "设置", exact: true });
+  if ((await button.getAttribute("aria-current")) !== "page") await button.click();
+  await expect(button).toHaveAttribute("aria-current", "page");
+}
+
 async function openAutosaveSettings(page: Page) {
-  await page.getByRole("button", { name: "设置", exact: true }).first().click();
+  await openSettings(page);
   await page.getByTestId("settings-nav-editor").click();
   const autosave = page.getByRole("switch", { name: "自动保存" });
   await expect(autosave).toBeVisible();
@@ -220,7 +226,7 @@ test("两把 Key 与三个会话：按 Key 撤销与看板保存重开", async (
         contentType: "application/json",
       });
     }
-    await page.getByRole("button", { name: "设置", exact: true }).first().click();
+    await openSettings(page);
     await page.getByTestId("settings-nav-host-access").click();
     await page.getByRole("button", { name: "复制访问地址" }).click();
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(url);
@@ -387,7 +393,7 @@ test("两把 Key 与三个会话：按 Key 撤销与看板保存重开", async (
     await expect(first!.getByTestId("home-dashboard").locator('[data-instance-id="default-focus"]')).toHaveCount(0);
     const saved = readFileSync(layoutFile, "utf8");
 
-    await page.getByRole("button", { name: "设置", exact: true }).first().click();
+    await openSettings(page);
     await page.getByTestId("settings-nav-host-access").click();
     await page.getByRole("button", { name: "撤销 共享 A" }).click();
     const confirmation = page.getByRole("dialog", { name: "撤销「共享 A」？" });
@@ -396,7 +402,7 @@ test("两把 Key 与三个会话：按 Key 撤销与看板保存重开", async (
     await expect.poll(keys).toMatchObject([{ id: accessB.id, sessions: 1 }]);
     await Promise.all([first!, second!].map((tab) => expect(tab.getByRole("alert").filter({ hasText: "浏览器会话已失效" })).toBeVisible({ timeout: 12_000 })));
     await visitWebKey(first!, a, webOrigin);
-    await expect(first!.getByRole("alert")).toContainText("Web Key 无效或已撤销");
+    await expect(first!.getByRole("alert")).toContainText("网页访问密钥无效或已撤销");
     await other!.reload();
     await expect(otherBoard).toBeVisible();
     await expect(focus).toHaveCount(0);
@@ -556,8 +562,8 @@ test("F06 浏览器刷新前询问，重登查询原意图并恢复草稿", asyn
     const ended = await page.request.delete(new URL("/api/v1/session", access.origin).href, { headers: { origin: access.origin } });
     expect(ended.status()).toBe(204);
     await ended.dispose();
-    await expect(page.getByLabel("Web Key", { exact: true })).toBeVisible();
-    await page.getByLabel("Web Key", { exact: true }).fill(new URLSearchParams(link.hash.slice(1)).get("key")!);
+    await expect(page.getByLabel("网页访问密钥", { exact: true })).toBeVisible();
+    await page.getByLabel("网页访问密钥", { exact: true }).fill(new URLSearchParams(link.hash.slice(1)).get("key")!);
     await page.getByRole("button", { name: "登录", exact: true }).click();
     await expect(page.getByTestId("note-draft-restore")).toBeVisible();
     await expect(editor).not.toContainText("仅在撤销前的会话出现");
@@ -643,7 +649,7 @@ test("P40 保持工具授权后停用插件", async () => {
       await expect(web.getByTestId("plugin-loading")).toBeVisible();
     } finally {
       release();
-      await web.unroute(pattern);
+      await web.unrouteAll({ behavior: "wait" });
       await joining;
     }
 
@@ -681,7 +687,7 @@ test("P40 保持工具授权后停用插件", async () => {
       expect(before.filter(([, content]) => content?.includes(`回执 ${entry}`))).toHaveLength(1);
     }
 
-    const selection = (workbench: Page) => workbench.getByTestId("plugin-detail").getByRole("switch", { name: "在此 Vault 启用" });
+    const selection = (workbench: Page) => workbench.getByTestId("plugin-detail").getByRole("switch", { name: "在此资料库启用" });
     await rail(page).getByRole("button", { name: "插件中心", exact: true }).click();
     for (const workbench of [page, web]) {
       await workbench.locator('[data-testid="plugin-row"][data-plugin="inbox"]').click();
@@ -711,11 +717,15 @@ test("P40 保持工具授权后停用插件", async () => {
       await engineReady(workbench);
       await expect(call(workbench, capability, inputs("刷新后"))).rejects.toThrow("PLUGIN_DISABLED");
     }
-    const engineUrl = () => page.evaluate(async () => (await window.huhuHost.engine()).baseUrl);
-    const previous = await engineUrl();
-    await page.evaluate(() => window.huhuHost.restartEngine());
-    await expect.poll(async () => engineUrl().catch(() => previous), { timeout: 20_000 }).not.toBe(previous);
+    const writerPid = () => desktop.app.evaluate(({ app }) => app.getAppMetrics().find(({ type, name }) => type === "Utility" && name === "huhu-engine")?.pid);
+    const previous = await writerPid();
+    if (!previous || previous <= 1) throw new Error("未找到测试桌面所属的写入进程");
+    process.kill(previous, "SIGTERM");
+    await page.getByRole("button", { name: "重启引擎" }).click();
     await engineReady(page);
+    const next = await writerPid();
+    expect(next).toBeGreaterThan(1);
+    expect(next).not.toBe(previous);
     expect(await call<PluginStatus[]>(page, "plugins.list", {})).toContainEqual(expect.objectContaining({ id: "inbox", selectionSource: "user", desiredEnabled: false, runtimeState: "inactive" }));
     expect(await key()).toEqual(keyBefore);
     expect(await policy()).toEqual(accessBefore);

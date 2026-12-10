@@ -24,7 +24,7 @@ export class DocumentSessionRegistry {
   private epoch = 0;
   private readonly connections = new Map<string, number>();
 
-  bindVault(vaultId: string, generation: number, binding: (path: string) => SessionConnection): () => void {
+  bindVault(vaultId: string, generation: number, binding: (path: string) => SessionConnection, lifetime?: AbortSignal): () => void {
     this.connections.set(vaultId, generation);
     for (const [key, entry] of this.map) {
       if (entry.session.id.vaultId !== vaultId) continue;
@@ -41,8 +41,13 @@ export class DocumentSessionRegistry {
     return () => {
       if (this.connections.get(vaultId) !== generation) return;
       this.connections.delete(vaultId);
-      for (const { session } of this.map.values()) {
-        if (session.id.vaultId === vaultId) session.disconnect();
+      for (const [key, entry] of this.map) {
+        if (entry.session.id.vaultId !== vaultId) continue;
+        if (lifetime?.aborted) {
+          this.map.delete(key);
+          entry.session.releaseResources();
+          entry.teardown();
+        } else entry.session.disconnect();
       }
     };
   }

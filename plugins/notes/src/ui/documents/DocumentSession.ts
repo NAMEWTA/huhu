@@ -1344,6 +1344,14 @@ export class DocumentSession {
       if (this.poll) clearInterval(this.poll);
       this.poll = null;
     }
+    this.releaseResources();
+  }
+
+  /** The outgoing browser session already checkpointed its draft before unmount. */
+  releaseResources(): void {
+    this.clearAutosave();
+    if (this.poll) clearInterval(this.poll);
+    this.poll = null;
     this.disposed = true;
     const connection = this.connection;
     this.connection = null;
