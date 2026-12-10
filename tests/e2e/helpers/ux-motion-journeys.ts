@@ -96,7 +96,14 @@ export async function sampleLedgerChart(page: Page, evidence: UxMotionEvidence) 
     await record(clickMotion(page, income, { label: "ledger-chart-drill-open", feedback: { selector: withTable }, animations: "dialog.hu-modal[open]" }));
     await expect(drill.getByRole("status")).toHaveText("500 笔");
     await expect(drill.getByRole("table", { name: "收入明细", exact: true })).toBeVisible();
-    await record(clickMotion(page, drill.getByRole("button", { name: "关闭", exact: true }), { label: "ledger-chart-drill-close", feedback: { selector: withTable, absent: true }, animations: "dialog.hu-modal[open]" }));
+    await record(
+      clickMotion(page, drill.getByRole("button", { name: "关闭", exact: true }), {
+        label: "ledger-chart-drill-close",
+        feedback: { selector: `${withTable}:not([data-closing])`, absent: true },
+        settled: { selector: withTable, absent: true },
+        animations: "dialog.hu-modal[open]",
+      }),
+    );
     await expect(drill).toBeHidden();
   });
   const canvas = chart.locator("canvas").first();
