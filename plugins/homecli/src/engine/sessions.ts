@@ -173,7 +173,7 @@ export interface LaunchInput {
   controlled?: "codex";
   profile?: TaskExecutionProfile | undefined;
   resumeDispatchId?: string;
-  environment?: AgentEnvironmentApproval;
+  environment?: AgentEnvironmentSelection | AgentEnvironmentApproval | undefined;
 }
 
 type TerminalSnapshot = { kind: "available"; client: HerdrClient; core: Awaited<ReturnType<typeof identifyCore>>; terminals: Terminal[] } | { kind: "absent" | "unavailable" };
@@ -494,7 +494,7 @@ export class SessionsService {
     const trackPi = !previous || previous.nativeSessionId === newPiId ? newPiId : undefined;
     let prepared: Awaited<ReturnType<SessionsService["prepareLaunch"]>> | undefined;
     let native: NativeDelivery | undefined;
-    let environmentApproval: string | undefined;
+    let environmentHash: string | undefined;
     try {
       prepared = await this.prepareLaunch(input, trackPi, undefined, signal);
       if (previous?.launchReceipt?.attempt && trackPi && prepared.nativeSessionId !== trackPi) {
@@ -503,7 +503,7 @@ export class SessionsService {
       }
       if (prepared && input.environment && !previous?.launchReceipt?.attempt) {
         const plan = await this.prepareEnvironment(input, input.environment, prepared);
-        if (plan.approval !== input.environment.approval) throw new HuhuError("VERSION_CONFLICT", "程序、目录或环境已变化，请重新预览");
+        if ("approval" in input.environment && plan.approval !== input.environment.approval) throw new HuhuError("VERSION_CONFLICT", "程序、目录或环境已变化，请重新预览");
         if (plan.kind === "native") {
           native = {
             ...plan,
@@ -513,8 +513,7 @@ export class SessionsService {
             },
           };
         } else {
-          prepared = { ...prepared, env: Object.keys(plan.env).length ? plan.env : undefined };
-          environmentApproval = plan.approval;
+          environmentHash = plan.approval;
         }
       } else if (prepared && input.approvedShell && !previous?.launchReceipt?.attempt) {
         if (!approvedDelivery) throw errors.permissionDenied("缺少已批准的保护值领取操作");
@@ -529,8 +528,8 @@ export class SessionsService {
     if (prepared && input.cwd !== undefined && this.launchIntent(input, prepared.cwd).resolvedHash !== intent.resolvedHash) {
       throw new HuhuError("VERSION_CONFLICT", "预检期间工作目录发生变化，请重新选择");
     }
-    const executionHash = (input.environment || input.approvedShell) && previous?.launchReceipt?.attempt ? undefined : prepared && (native?.approval ?? environmentApproval ?? this.configurationId(prepared));
-    if (input.expectedConfigurationId && prepared?.env) this.rejectDispatchEnvironment();
+    const executionHash = (input.environment || input.approvedShell) && previous?.launchReceipt?.attempt ? undefined : prepared && (native?.approval ?? environmentHash ?? this.configurationId(prepared));
+    if (input.expectedConfigurationId && (prepared?.env || input.environment)) this.rejectDispatchEnvironment();
     if (input.expectedConfigurationId && executionHash && input.expectedConfigurationId !== executionHash) {
       throw new HuhuError("VERSION_CONFLICT", "已冻结的启动配置发生变化");
     }
@@ -712,15 +711,20 @@ export class SessionsService {
     throw this.nativeCancellation(requestId);
   }
 
-  private async prepareEnvironment(input: Omit<LaunchInput, "requestId" | "environment">, selection: AgentEnvironmentSelection, prepared: Awaited<ReturnType<SessionsService["prepareLaunch"]>>) {
+  private async prepareEnvironment(
+    input: Omit<LaunchInput, "requestId" | "environment">,
+    selection: NonNullable<LaunchInput["environment"]>,
+    prepared: Awaited<ReturnType<SessionsService["prepareLaunch"]>>,
+    mode: "approval" | "direct" = "approval" in selection ? "approval" : "direct",
+  ) {
     const { interactiveEnvironment } = this.d;
     if (!interactiveEnvironment || input.controlled || input.command !== undefined || input.env !== undefined || input.approvedDirectory) throw errors.invalidInput("当前启动方式无法使用本机环境");
-    return interactiveEnvironment.prepare(selection, input.provider, prepared.cwd, prepared.argv, prepared.env);
+    return interactiveEnvironment.prepare(selection, input.provider, prepared.cwd, prepared.argv, prepared.env, mode);
   }
 
   async previewEnvironment(input: Omit<LaunchInput, "requestId" | "environment">, selection: AgentEnvironmentSelection) {
     const prepared = await this.prepareLaunch(input);
-    const plan = await this.prepareEnvironment(input, selection, prepared);
+    const plan = await this.prepareEnvironment(input, selection, prepared, "approval");
     const environment = { ...selection, approval: plan.approval };
     if (plan.kind === "ordinary") return { environment, cwd: prepared.cwd, argv: prepared.argv ?? [], ordinaryNames: Object.keys(plan.env).sort(), protectedNames: [] };
     const { launch } = plan;
@@ -790,7 +794,8 @@ export class SessionsService {
     }
     if (!prepared || !executionHash || !intent.resolvedHash) throw errors.invalidInput("启动配置不可用");
 
-    const { space, cwd, env, controlled, codexHistory } = prepared;
+    const { space, cwd, controlled, codexHistory } = prepared;
+    let { env } = prepared;
     const redactEnv = env && !native && !input.environment ? env : undefined;
     this.d.spaces.validateForLaunch(space.id, input.spaceRevision);
     let { argv } = prepared;
@@ -863,7 +868,8 @@ export class SessionsService {
     if (input.environment) {
       try {
         const currentPlan = await this.prepareEnvironment(input, input.environment, prepared);
-        if (currentPlan.kind !== "ordinary" || currentPlan.approval !== executionHash) throw new HuhuError("VERSION_CONFLICT", "启动环境已变化，请重新预览");
+        if (currentPlan.kind !== "ordinary" || currentPlan.approval !== executionHash) throw new HuhuError("VERSION_CONFLICT", "启动环境已变化，请重新选择");
+        env = Object.keys(currentPlan.env).length ? currentPlan.env : undefined;
         signal?.throwIfAborted();
       } catch (error) {
         const current = this.currentLaunch(session, intent, executionHash);
