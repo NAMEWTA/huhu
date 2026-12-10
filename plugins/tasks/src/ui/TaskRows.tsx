@@ -401,10 +401,10 @@ export function TaskGroup({ id, label, count, tone, collapsed, onToggle, childre
         <button type="button" className={tone ? `is-${tone}` : undefined} aria-expanded={!collapsed} aria-controls={body} onClick={onToggle}>
           <span>{label}</span>
           <small>{t.itemCount(count)}</small>
-          {collapsed ? <ChevronRight size={15} aria-hidden /> : <ChevronDown size={15} aria-hidden />}
+          <ChevronRight size={15} aria-hidden />
         </button>
       </h2>
-      <div id={body} className="tasks-groupbox" hidden={collapsed} inert={collapsed}>
+      <div id={body} className="tasks-groupbox" data-compact-group={count <= 24 || undefined} hidden={collapsed} inert={collapsed}>
         {children}
       </div>
     </section>

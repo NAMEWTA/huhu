@@ -3,7 +3,7 @@ import { FolderOptions } from "./TaskFolderEditor.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { agentById } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
-import { Button, CalendarDateField, DateTimeField, Field, FormDialog, Select } from "@huhu/ui";
+import { Button, CalendarDateField, DateTimeField, Field, FormDialog, Select, type DateCalendarControl } from "@huhu/ui";
 import { browserDraftStorage, browserSessionLifetime, registerDirtyDoc, CapabilityError, createRequestId, host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ExitRequest } from "@huhu/workbench";
 import { FolderOpen, X } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -117,6 +117,8 @@ export function TaskEditor({
   onClosed,
   onCreate,
   onOpenPath,
+  startCalendar,
+  dueCalendar,
   writable = true,
   onSaved,
 }: {
@@ -127,6 +129,8 @@ export function TaskEditor({
   onClose(draft?: TaskDraft): void;
   onClosed?(): void;
   onOpenPath?(path: string): void;
+  startCalendar?: DateCalendarControl | undefined;
+  dueCalendar?: DateCalendarControl | undefined;
   writable?: boolean;
   onCreate?(input: ReturnType<typeof draftToWritable>): Promise<TaskDto>;
   onSaved(saved: TaskDto): void;
@@ -153,6 +157,8 @@ export function TaskEditor({
   const spaceId = useId();
   const providerId = useId();
   const targetId = useId();
+  const executionId = useId();
+  const [showExecution, setShowExecution] = useState(false);
   const titleInput = useRef<HTMLInputElement>(null);
   const providers = useCapability<Detected[]>("homecli.runtime.catalog.detect", {}, { enabled: agentFields });
   const original = useRef(JSON.stringify(draft)).current;
@@ -196,6 +202,9 @@ export function TaskEditor({
     if (!remoteSpace) return (providers.data ?? []).filter((provider) => provider.headless && provider.installed);
     return (remoteProviders.data ?? []).filter(({ mode, available }) => mode === "new" && available).map(({ provider }) => ({ id: provider, displayName: agentById(provider)?.displayName ?? provider, installed: true, headless: true }));
   }, [providers.data, remoteSpace, remoteProviders.data]);
+  const missingCli = Boolean(providers.data && !usable.length && !draft.provider && !draft.target && !remoteSpaces.data?.length);
+  const executionInvalid = problems.some((problem) => problem === "space" || problem === "target" || problem === "provider");
+  const executionVisible = !missingCli || showExecution || executionInvalid;
   const models = agentById(draft.provider ?? "")?.options.models ?? [];
   const model = models.find((m) => m.id === draft.model);
   const canFast = model?.fast === true;
@@ -514,11 +523,12 @@ export function TaskEditor({
         disabled={!timeZone.zone || !scheduleZone}
         data-testid="task-start-at"
         data-task-start-time=""
+        calendar={startCalendar}
         onChange={(next) => {
           if (next.kind === "instant") set("startAt", next.value);
         }}
       />
-      <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
+      <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" calendar={dueCalendar} />
     </>
   );
   const bodyField = (
@@ -538,8 +548,13 @@ export function TaskEditor({
       {tagsField}
       {dates}
       {start ? typeField : bodyField}
+      {agentFields && missingCli && !executionInvalid ? (
+        <Button variant="ghost" aria-expanded={executionVisible} aria-controls={executionId} onClick={() => setShowExecution(!executionVisible)}>
+          {executionVisible ? "收起 Agent 执行目标" : "展开 Agent 执行目标"} · {t.editor.cliEmpty}
+        </Button>
+      ) : null}
       {draft.type === "agent" ? (
-        <fieldset className="tasks-execution-fields" data-testid="task-agent-fields">
+        <fieldset id={executionId} hidden={!executionVisible} className="tasks-execution-fields" data-testid="task-agent-fields">
           <legend className="hu-field-label">Agent 执行目标</legend>
           <Field label={t.editor.space} htmlFor={spaceId} error={err("space")}>
             <Select

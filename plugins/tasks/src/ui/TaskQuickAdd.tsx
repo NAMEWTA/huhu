@@ -1,5 +1,5 @@
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
-import { Button, Dialog, IconButton, Select } from "@huhu/ui";
+import { AnchoredPopover, Button, IconButton, Select } from "@huhu/ui";
 import { createRequestId, useEngine } from "@huhu/workbench";
 import { ArrowUp, Folder, Plus } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
@@ -116,7 +116,8 @@ export function TaskQuickAdd({
 }) {
   const [choosing, setChoosing] = useState(false);
   const composing = useRef(false);
-  const chooser = useRef<HTMLSelectElement>(null);
+  const targetButton = useRef<HTMLButtonElement>(null);
+  const targetPopupId = useId();
   const targetId = useId();
   const errorId = useId();
   const dueId = useId();
@@ -159,7 +160,18 @@ export function TaskQuickAdd({
           }}
         />
         <IconButton icon={Plus} label={t.create} aria-haspopup="dialog" disabled={readOnly || sending} data-testid="task-new" onClick={() => !composing.current && onDetailed()} />
-        <Button className="tasks-quick-target" icon={Folder} disabled={readOnly} aria-haspopup="dialog" aria-label={t.quick.target(targetPath)} title={targetPath} data-testid="task-quick-target" onClick={() => setChoosing(true)}>
+        <Button
+          ref={targetButton}
+          className="tasks-quick-target"
+          icon={Folder}
+          disabled={readOnly}
+          aria-expanded={choosing && !readOnly}
+          aria-controls={choosing && !readOnly ? targetPopupId : undefined}
+          aria-label={t.quick.target(targetPath)}
+          title={targetPath}
+          data-testid="task-quick-target"
+          onClick={() => setChoosing((open) => !open)}
+        >
           <span className="tasks-truncate">{targetName}</span>
         </Button>
         <button type="submit" className="tasks-quick-send" aria-label={t.quick.send} disabled={readOnly || sending || titleProblem(draft) !== null} data-testid="task-quick-send">
@@ -176,28 +188,31 @@ export function TaskQuickAdd({
           {error || problem}
         </p>
       ) : null}
-      {choosing ? (
-        <Dialog
-          open
-          title={t.quick.targetTitle}
-          description={t.quick.targetHint}
-          testId="task-target-dialog"
-          initialFocusRef={chooser}
-          onClose={() => setChoosing(false)}
-          actions={
-            <Button variant="primary" onClick={() => setChoosing(false)}>
-              {t.done}
-            </Button>
-          }
+      <AnchoredPopover
+        anchor={targetButton.current}
+        returnFocus={targetButton.current}
+        open={choosing && !readOnly}
+        onOpenChange={setChoosing}
+        align="end"
+        id={targetPopupId}
+        className="tasks-field-popover"
+        data-testid="task-target-popover"
+      >
+        <label className="hu-field-label" htmlFor={targetId}>
+          {t.quick.targetLabel}
+        </label>
+        <Select
+          id={targetId}
+          data-popover-focus=""
+          value={folderId ?? ""}
+          onChange={(event) => {
+            onTarget(event.currentTarget.value || null);
+            setChoosing(false);
+          }}
         >
-          <label className="hu-field-label" htmlFor={targetId}>
-            {t.quick.targetLabel}
-          </label>
-          <Select ref={chooser} id={targetId} value={folderId ?? ""} onChange={(event) => onTarget(event.currentTarget.value || null)}>
-            <FolderOptions folders={folders} />
-          </Select>
-        </Dialog>
-      ) : null}
+          <FolderOptions folders={folders} />
+        </Select>
+      </AnchoredPopover>
     </div>
   );
 }
