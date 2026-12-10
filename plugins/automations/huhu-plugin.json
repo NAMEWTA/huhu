@@ -32,6 +32,7 @@
       "automations.plans.restoreDefaults",
       "automations.plans.runNow",
       "automations.plans.preview",
+      "automations.plans.actions",
       "automations.plans.list",
       "automations.plans.summary",
       "automations.plans.previewRuleDraft",
