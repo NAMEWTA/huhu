@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { formatMoment } from "../src/shared/schedule-summary.js";
+import type { PlanFieldPolicy } from "@huhu/contracts";
+import { formatMoment, projectedScheduleSummary } from "../src/shared/schedule-summary.js";
 
 const instant = "2026-12-01T04:05:00Z";
 
@@ -20,4 +21,19 @@ test("午夜按 00 点显示，不出现 24 点", () => {
 test("没有时区时保留原始值，无效时区给出说明", () => {
   expect(formatMoment(instant, null)).toBe(instant);
   expect(formatMoment(instant, "Not/AZone")).toBe(`${instant} · 时区不可用`);
+});
+
+test("目录根据当前可见字段显示内置计划覆盖后的间隔，只读到类型时只显示类型", () => {
+  const policy: PlanFieldPolicy = {
+    fixedFields: [
+      { path: "trigger.kind", safeValue: "interval", reason: "固定间隔" },
+      { path: "trigger.unit", safeValue: "minutes", reason: "按分钟检查" },
+    ],
+    fieldValues: { "trigger.every": { safeValue: 30, source: "override" } },
+    editableFields: [],
+    allowedOperations: [],
+  };
+  expect(projectedScheduleSummary(policy, "UTC")).toBe("每 30 分钟");
+  expect(projectedScheduleSummary({ ...policy, fieldValues: {} }, "UTC")).toBe("间隔");
+  expect(projectedScheduleSummary({ ...policy, fixedFields: [] }, "UTC")).toBe("计划");
 });
