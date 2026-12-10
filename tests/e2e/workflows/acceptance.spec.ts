@@ -986,20 +986,25 @@ test("首页看板：概览读取失败由卡片重试，近期笔记、专注�
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    const rule = await call("automations.create", {
-      title: "看板独立规则",
-      trigger: { preset: "custom", cron: "0 0 1 1 *" },
-      action: { kind: "reminder", mode: "notification", text: "看板验收", taskId: null },
+    const vaultInfo = await call("vault.info");
+    const created = await call("automations.plans.createUser", {
+      actionId: "automations.reminder.notify",
+      target: { kind: "vault", id: vaultInfo.data.id },
+      trigger: { kind: "cron", expression: "0 0 1 1 *" },
+      params: { text: "看板验收", mode: "notification" },
+      intent: "enabled",
+      intentId: randomUUID(),
     });
-    expect(rule.ok, JSON.stringify(rule.error)).toBe(true);
-    const plans = (await call("automations.plans.list")).data as { plans: { intent: string; nextAt: string | null }[] };
-    const before = (await call("automations.runs.list")).data;
+    expect(created).toMatchObject({ ok: true, data: { outcome: "completed" } });
+    const plans = (await call("automations.plans.list", { limit: 100 })).data as { plans: { intent: string; nextAt: string | null }[] };
+    const history = () => call("automations.plans.history", { planId: created.data.plan.planId, limit: 10 });
+    expect((await history()).data.occurrences).toEqual([]);
     const metrics = page.getByTestId("home-dashboard").locator('[data-instance-id="default-metrics"]');
     await expect(metrics.getByRole("alert")).toHaveText("无法读取卡片数据");
     await expect(page.getByTestId("card-focus")).toBeVisible();
     await expect(page.getByTestId("card-recent")).toBeVisible();
     const beforeRetry = (await call("home.dashboard.get")).data.board;
-    // Creating the rule changes Automations/, which refetches the summary. Let that refetch fail first,
+    // Creating the plan invalidates the summary. Let that refetch fail first,
     // so the card stays on its error state until the explicit retry below.
     await expect.poll(() => Date.now() - lastSummaryRead, { timeout: 10_000 }).toBeGreaterThan(1_000);
     await expect(metrics.getByRole("alert")).toHaveText("无法读取卡片数据");
@@ -1018,7 +1023,7 @@ test("首页看板：概览读取失败由卡片重试，近期笔记、专注�
     // The card renders from the saved board before the engine has flushed it to disk.
     await expect.poll(() => existsSync(board)).toBe(true);
     const saved = readFileSync(board);
-    expect((await call("automations.runs.list")).data).toEqual(before);
+    expect((await history()).data.occurrences).toEqual([]);
     await summary.getByRole("button", { name: "打开自动化" }).click();
     await expect(page.getByTestId("automations-module")).toBeVisible();
     expect(readFileSync(board)).toEqual(saved);
@@ -1882,10 +1887,22 @@ test("AU03 任务提醒：通知定位原发生及来源任务，并标为已读
     expect(t.ok).toBe(true);
     const intentId = randomUUID();
     const scheduledFor = new Date(Date.now() + 8_000).toISOString();
-    const plan = await call("automations.plans.createTaskReminder", { taskId: t.data.id, scheduledFor, intentId }, intentId);
-    expect(plan.ok).toBe(true);
-    const taskPlans = await call("automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: t.data.id } } });
-    expect(taskPlans.data.plans).toEqual([expect.objectContaining({ planId: plan.data.planId, revision: plan.data.revision })]);
+    const result = await call(
+      "automations.plans.createUser",
+      {
+        actionId: "tasks.todo.remind",
+        target: { kind: "task", id: t.data.id },
+        trigger: { kind: "once", at: scheduledFor },
+        params: {},
+        intent: "enabled",
+        intentId,
+      },
+      intentId,
+    );
+    expect(result).toMatchObject({ ok: true, data: { outcome: "completed" } });
+    const plan = result.data.plan;
+    const taskPlans = await call("automations.plans.list", { reminderTaskId: t.data.id, limit: 10 });
+    expect(taskPlans.data.plans).toEqual([expect.objectContaining(plan)]);
     const toast = page.locator("[data-sonner-toast]").filter({ hasText: "任务提醒：到点提醒任务" });
     await expect(toast).toBeVisible({ timeout: 50_000 });
     await page.waitForTimeout(4500); // 持久：过了普通提示的消失时间仍在
@@ -1898,10 +1915,15 @@ test("AU03 任务提醒：通知定位原发生及来源任务，并标为已读
     await expect(item).toContainText("任务");
     await item.click();
     const detail = page.getByTestId("notification-occurrence");
-    await expect(detail).toContainText("效果与回执");
-    await detail.getByText("计划与冻结输入").click();
-    await expect(detail).toContainText(plan.data.planId);
-    await detail.getByRole("button", { name: "查看原计划" }).click();
+    await expect(detail.getByText("发生与领域回执", { exact: true })).toBeVisible();
+    const history = await call("automations.plans.history", { planId: plan.planId, limit: 2 });
+    expect(history.data.occurrences).toHaveLength(1);
+    const occurrence = history.data.occurrences[0];
+    expect(occurrence).toMatchObject({ plan, timing: { trigger: "scheduled", scheduledFor } });
+    await expect(detail).toContainText(occurrence.occurrenceId);
+    await expect(detail).toContainText(plan.revision);
+    await expect(detail.locator("[data-effect-id]").first()).toBeVisible();
+    await detail.getByRole("button", { name: "打开原计划" }).click();
     await page.getByTestId("rule-detail").getByRole("button", { name: "打开来源任务" }).click();
     await expect(page.getByTestId("task-detail")).toContainText("到点提醒任务");
     await page.getByTestId("bell").click();
