@@ -275,7 +275,10 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   const calendar = page.getByRole("dialog", { name: "选择截止日期", exact: true });
   await expect(calendar.getByRole("grid")).toHaveCount(1);
   await expect(calendar.getByRole("combobox").locator("option:checked")).toHaveText(/\d{4}年\d{1,2}月/u);
-  await expect(calendar.getByRole("columnheader").last()).toBeInViewport({ ratio: 1 });
+  const weekdays = calendar.getByRole("grid").locator("thead th");
+  await expect(weekdays).toHaveCount(7);
+  await expect(weekdays.last()).toBeInViewport({ ratio: 1 });
+  await expect(calendar.getByRole("gridcell", { name: /星期日/u }).first()).toBeVisible();
   await expect(calendar.getByRole("button", { name: "清除", exact: true })).toBeInViewport({ ratio: 1 });
   await save("D1-task-calendar", calendar);
   await escapeTo(page, calendar, date);

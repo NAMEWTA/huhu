@@ -547,12 +547,11 @@ export function TaskEditor({
   const fields = (
     <>
       {titleField}
-      {start && bodyField}
+      {bodyField}
       {folderField}
-      {!start && typeField}
       {tagsField}
       {dates}
-      {start ? typeField : bodyField}
+      {typeField}
       {agentFields && missingCli && !executionInvalid ? (
         <Button variant="ghost" aria-expanded={executionVisible} aria-controls={executionId} onClick={() => setShowExecution(!executionVisible)}>
           {executionVisible ? "收起 Agent 执行目标" : "展开 Agent 执行目标"} · {t.editor.cliEmpty}
