@@ -638,7 +638,7 @@
     -webkit-app-region: drag;
     user-select: none;
   }
-  .shell-window-titlebar[data-platform] :is(.shell-window-titlebar-controls, .shell-vault-title-button) {
+  .shell-window-titlebar[data-platform] :is(.shell-window-titlebar-controls, [data-vault-switch-trigger]) {
     -webkit-app-region: no-drag;
   }
   .shell-window-titlebar[data-window-focused="false"] .brand {
@@ -704,25 +704,15 @@
     gap: 5px;
     align-items: center;
   }
-  .shell-rail-item {
+  .rail [data-shell-rail-item] {
     flex: none;
     inline-size: 40px;
     block-size: 40px;
-    border-radius: var(--radius-control);
     display: grid;
     place-items: center;
     position: relative;
-    color: var(--muted);
   }
-  .shell-rail-item:hover {
-    background: var(--muted-bg);
-    color: var(--text);
-  }
-  .shell-rail-item.active {
-    background: var(--accent-soft);
-    color: var(--text);
-  }
-  .shell-rail-item[aria-current="page"]::before {
+  .rail [data-shell-rail-item][aria-current="page"]::before {
     content: "";
     position: absolute;
     inset-inline-start: calc((40px - var(--rail-w)) / 2 + 1px);
@@ -1165,22 +1155,12 @@
     color: var(--muted);
     font-size: var(--fs-meta);
   }
-  .shell-notice-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    width: 100%;
-    padding: 16px;
-    text-align: left;
-    border-bottom: 1px solid var(--line);
-  }
-  .shell-notice-item:hover {
-    background: var(--muted-bg);
-  }
-  .shell-notice-item > span:nth-child(2) {
+  .shell-notice-copy {
     flex: 1;
+    display: grid;
+    min-inline-size: 0;
   }
-  .shell-notice-item strong {
+  .shell-notice-copy strong {
     font-size: 13px;
     font-weight: 500;
   }
@@ -1191,7 +1171,7 @@
     background: var(--line);
     margin-top: 6px;
   }
-  .shell-notice-item.shell-unread .shell-notice-dot {
+  .shell-notice-row [data-read="false"] .shell-notice-dot {
     background: var(--tag-4);
   }
   .shell-home-grid {
@@ -2436,7 +2416,7 @@
       font-size: 19px;
     }
   }
-  :is(.shell-vault-title-button, .shell-vault-title) {
+  .shell-vault-title {
     display: flex;
     align-items: center;
     gap: 9px;
@@ -2449,20 +2429,18 @@
     font-size: 12px;
     color: var(--muted);
   }
-  :is(.shell-vault-title-button, .shell-vault-title) svg {
+  [data-vault-switch-trigger] {
+    min-inline-size: 0;
+    max-width: 34%;
+    white-space: nowrap;
+  }
+  :is([data-vault-switch-trigger], .shell-vault-title) svg {
     flex: none;
   }
-  :is(.shell-vault-title-button, .shell-vault-title) span {
+  :is([data-vault-switch-trigger], .shell-vault-title) span {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .shell-vault-title-button:hover {
-    background: var(--muted-bg);
-    color: var(--text);
-  }
-  .vault-menu {
-    inline-size: min(260px, var(--hu-popup-max-width, 260px));
   }
   .hu-primary-nav .hu-nav-heading {
     color: var(--text);
@@ -2828,9 +2806,6 @@
     border-radius: 6px;
     gap: 9px;
   }
-  .shell-notice-item {
-    padding: 16px 20px;
-  }
   .shell-storage-ownership {
     padding: 24px;
     gap: 20px;
@@ -2920,12 +2895,6 @@
       row-gap: 12px;
     }
   }
-  @media (forced-colors: active) {
-    .shell-rail-item.active {
-      outline: 1px solid Highlight;
-      outline-offset: -2px;
-    }
-  }
   .shell-timer-display {
     margin-bottom: var(--space-4);
   }
@@ -2938,7 +2907,7 @@
     align-items: center;
     gap: var(--space-2);
   }
-  .shell-notice-row > .shell-notice-item {
+  .shell-notice-row > [data-testid="notice-item"] {
     flex: 1;
     min-inline-size: 0;
   }
@@ -2953,23 +2922,17 @@
     html:not([data-motion="reduced"]) .shell-notification-button i {
       animation: shell-state-settle var(--motion-enter) var(--ease-spring-settle);
     }
-    html:not([data-motion="reduced"]) .shell-rail-item svg {
-      transition: transform var(--motion-enter) var(--ease-out);
-    }
-    html:not([data-motion="reduced"]) .shell-rail-item:hover svg {
-      transform: scale(1.1);
-    }
   }
   @keyframes shell-state-settle {
     from { opacity: 0.5; transform: scale(0.8); }
     to { opacity: 1; transform: scale(1); }
   }
   @media (pointer: coarse) {
-    .shell-rail-item {
+    .rail [data-shell-rail-item] {
       min-inline-size: var(--control-hit-size, 44px);
       min-block-size: var(--control-hit-size, 44px);
     }
-    .shell-rail-item[aria-current="page"]::before {
+    .rail [data-shell-rail-item][aria-current="page"]::before {
       inset-inline-start: -5px;
     }
     .shell-window-titlebar-content {

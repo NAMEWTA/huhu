@@ -118,13 +118,13 @@ test("模块深链与中文路径", async ({ page }) => {
     for (const { module, segment } of WEB_MODULE_ROUTES) {
       await page.goto(new URL("/" + segment, link.origin).href);
       await engineReady(page);
-      const selected = page.locator(".shell-rail-item[aria-current=page]");
+      const selected = page.locator("[data-shell-rail-item][aria-current=page]");
       await expect(selected).toBeVisible();
       await expect(selected).toHaveAttribute("data-module-id", module);
       await page.reload();
       await expect(selected).toHaveAttribute("data-module-id", module);
       const other = module === "home" ? "settings" : "home";
-      await page.locator('.shell-rail-item[data-module-id="' + other + '"]').click();
+      await page.locator('[data-shell-rail-item][data-module-id="' + other + '"]').click();
       await page.goBack();
       await expect(selected).toHaveAttribute("data-module-id", module);
       await page.goForward();

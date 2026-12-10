@@ -71,7 +71,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     act(async () => {
       root.render(<WorkbenchApp endpoint={target} state="ready" />);
     });
-  const rail = (label: string) => container.querySelector(`.shell-rail-item[aria-label="${label}"]`);
+  const rail = (label: string) => container.querySelector(`[data-shell-rail-item][aria-label="${label}"]`);
   const widget = () => container.querySelector('[data-testid="card-ssh-hosts"]');
   const pinnedCard = () => container.querySelector('[data-instance-id="pinned-ssh"]');
   const expectPending = () => {

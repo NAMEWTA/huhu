@@ -12,7 +12,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 const packaged = process.env["HUHU_STANDALONE_WEB_ACCEPTANCE"] === "1";
 const note = "独立工作台.md";
 const cjkPdf = "中文手册.pdf";
-const rail = (page: Page) => page.locator(".shell-rail-item[aria-label]");
+const rail = (page: Page) => page.locator("[data-shell-rail-item][aria-label]");
 const railLabels = (page: Page) => rail(page).evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
 
 function prepareVault(vault: string) {
@@ -36,8 +36,8 @@ test("独立资源与桌面共用工作台", async () => {
     expect(await desktop.page.evaluate(() => window.huhuHost.vault.state())).toMatchObject({ path: desktop.vault });
     await call(desktop.page, "plugins.setEnabled", { id: "notes", enabled: true });
     await call(desktop.page, "plugins.setEnabled", { id: "ledger", enabled: false });
-    await expect(desktop.page.locator(".shell-rail-item[aria-label='知识库']")).toBeVisible();
-    await expect(desktop.page.locator(".shell-rail-item[aria-label='账本']")).toHaveCount(0);
+    await expect(desktop.page.locator("[data-shell-rail-item][aria-label='知识库']")).toBeVisible();
+    await expect(desktop.page.locator("[data-shell-rail-item][aria-label='账本']")).toHaveCount(0);
 
     const { origin, link: keyLink } = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "独立工作台");
     const link = new URL(keyLink);

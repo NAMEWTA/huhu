@@ -3835,7 +3835,7 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
     // 04：每个图标的缩放中心都是它自己相对工作区的实际中心。
     const origins: string[] = [];
     for (const name of ["收件箱", "知识库"]) {
-      const icon = page.locator(`.shell-rail-item[aria-label="${name}"]`);
+      const icon = page.locator(`[data-shell-rail-item][aria-label="${name}"]`);
       const iconBox = (await icon.boundingBox())!;
       const areaBox = (await surface.boundingBox())!;
       await icon.click();
@@ -3870,7 +3870,7 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
 
     // 连续快速切换后只有最后一次意图激活，活动 pane 可聚焦。
     await page.evaluate(() => {
-      for (const name of ["知识库", "收件箱", "知识库", "收件箱"]) document.querySelector<HTMLElement>(`.shell-rail-item[aria-label="${name}"]`)!.click();
+      for (const name of ["知识库", "收件箱", "知识库", "收件箱"]) document.querySelector<HTMLElement>(`[data-shell-rail-item][aria-label="${name}"]`)!.click();
     });
     await expect(leavingPane).toHaveCount(0, { timeout: 2_000 });
     await expect(activePane).toHaveAttribute("data-pane", "inbox");
@@ -3884,7 +3884,7 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
     await page.emulateMedia({ reducedMotion: "reduce" });
     await motionRecords(page);
     await notesTab.click();
-    await page.locator('.shell-rail-item[aria-label="收件箱"]').click();
+    await page.locator('[data-shell-rail-item][aria-label="收件箱"]').click();
     expect(await motionRecords(page)).toEqual([]);
     await expect(leavingPane).toHaveCount(0);
     await expect(activePane).toHaveAttribute("data-pane", "inbox");

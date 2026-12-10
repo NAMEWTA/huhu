@@ -282,14 +282,14 @@ async function timeBuild(build, sample) {
       build,
       sample,
       async (page, launchStart) => {
-        const button = page.locator(".shell-rail-item").and(page.getByRole("button", { name: scenario.name, exact: true }));
+        const button = page.locator("[data-shell-rail-item]").and(page.getByRole("button", { name: scenario.name, exact: true }));
         // Record the actual trusted click in the same renderer clock as data readiness.
         // Otherwise launch-to-data cannot distinguish delayed input from slow module loading.
         await page.evaluate((name) => {
           document.addEventListener(
             "click",
             function onRailClick(event) {
-              const rail = event.target instanceof Element && event.target.closest(".shell-rail-item");
+              const rail = event.target instanceof Element && event.target.closest("[data-shell-rail-item]");
               if (!event.isTrusted || !rail || rail.getAttribute("aria-label") !== name) return;
               performance.mark("startup-rail-click");
               document.removeEventListener("click", onRailClick, true);
@@ -300,7 +300,7 @@ async function timeBuild(build, sample) {
         const railReady = page
           .waitForFunction(
             (name) => {
-              const rail = [...document.querySelectorAll("button.shell-rail-item:not(:disabled)")].find((item) => item.getAttribute("aria-label") === name);
+              const rail = [...document.querySelectorAll("button[data-shell-rail-item]:not(:disabled)")].find((item) => item.getAttribute("aria-label") === name);
               if (!rail || rail.closest('[aria-disabled="true"]')) return false;
               const { x, y, width, height } = rail.getBoundingClientRect();
               const cx = x + width / 2;
