@@ -145,3 +145,68 @@ export function uxMotionWindows(file: string) {
     };
   };
 }
+
+export const uxMotionRepetitions = 20;
+export const uxMotionBudget = { feedbackP95Ms: 100, slowFrame60HzMs: 33.4, frame120HzMs: 8.3, slowFramesPct: 5, longTaskMs: 50 };
+export const percentile = (values: number[], rank: number) => [...values].sort((a, b) => a - b)[Math.ceil(values.length * rank) - 1] ?? null;
+
+export function summarizeUxMotionActions<T extends { mark: string; feedbackMs: number }>(tracePath: string, samples: T[], refreshBand: number | null) {
+  const budget = uxMotionBudget;
+  const repetitions = uxMotionRepetitions;
+  const readWindow = uxMotionWindows(tracePath);
+  const grouped = new Map<string, (T & ReturnType<typeof readWindow>)[]>();
+  for (const step of samples) {
+    const label = step.mark.split(":")[1]!;
+    const rows = grouped.get(label) ?? [];
+    rows.push({ ...step, ...readWindow(step) });
+    grouped.set(label, rows);
+  }
+  return Array.from(grouped, ([label, rows]) => {
+    const frameWindowsObserved = rows.filter(({ frameWindow }) => frameWindow.complete).length;
+    const frames = rows.flatMap(({ frameWindow }) => frameWindow.gapsMs);
+    const completeFrames = frameWindowsObserved === repetitions && frames.length > 0;
+    const slow = (limit: number) => frames.filter((gap) => gap > limit).length;
+    const at60Hz = refreshBand === 60 && completeFrames ? (100 * slow(budget.slowFrame60HzMs)) / frames.length : null;
+    const at120Hz = refreshBand === 120 && completeFrames ? (100 * slow(budget.frame120HzMs)) / frames.length : null;
+    const presented = rows.flatMap(({ presentation }) => presentation.inputToPresentationMs ?? []);
+    const presentationP95Ms = percentile(presented, 0.95);
+    const work = rows.flatMap(({ rendererTrace }) => rendererTrace);
+    const layout = work.filter(({ name }) => name === "Layout");
+    const styles = work.filter(({ name }) => name === "UpdateLayoutTree" || name === "RecalculateStyles");
+    const workMs = (events: typeof work) => events.reduce((total, { dur }) => total + (dur ?? 0), 0) / 1_000;
+    return {
+      label,
+      samples: rows,
+      frameCount: frames.length,
+      frameWindowsObserved,
+      sampleCount: rows.length,
+      slowFrameCount60Hz: at60Hz === null ? null : slow(budget.slowFrame60HzMs),
+      inputCrossingFrameP95Ms: percentile(
+        rows.flatMap(({ frameWindow }) => frameWindow.inputCrossingFrameGapMs ?? []),
+        0.95,
+      ),
+      businessFeedbackP95Ms: percentile(
+        rows.map(({ feedbackMs }) => feedbackMs),
+        0.95,
+      ),
+      presentation: {
+        observed: presented.length,
+        expected: rows.length,
+        p95Ms: presentationP95Ms,
+        budgetMet: presented.length === repetitions && presentationP95Ms !== null ? presentationP95Ms <= budget.feedbackP95Ms : null,
+      },
+      slowFrames60HzPct: at60Hz,
+      framesOver8_3MsAt120HzPct: at120Hz,
+      traceWork: {
+        layoutCount: layout.length,
+        layoutMs: workMs(layout),
+        styleCount: styles.length,
+        styleMs: workMs(styles),
+        paintCount: work.filter(({ name }) => name === "Paint").length,
+        drawFrameCount: work.filter(({ name }) => name === "DrawFrame").length,
+      },
+      gcLongTasks: rows.flatMap((row) => row.longTasks).filter(({ cause }) => cause === "gc").length,
+      nonGcLongTasks: rows.flatMap((row) => row.longTasks).filter(({ cause }) => cause !== "gc").length,
+    };
+  });
+}
