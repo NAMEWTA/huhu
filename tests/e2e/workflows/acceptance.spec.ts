@@ -1567,14 +1567,22 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       await page.getByRole("button", { name: "自动化", exact: true }).first().click();
       await center.getByRole("button", { name: "新建计划", exact: true }).click();
       const editor = page.getByRole("dialog", { name: "新建计划", exact: true });
-      await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption(scan);
-      await editor.getByRole("combobox", { name: "触发方式", exact: true }).selectOption(JSON.stringify("cron"));
-      await editor.getByLabel("Cron 表达式", { exact: true }).fill("0 0 1 1 *");
-      await editor.getByRole("button", { name: "预览计划" }).click();
-      await expect(editor.getByText("候选任务（1）")).toBeVisible();
-      expect((await readPlans()).plans).toHaveLength(0);
-      await editor.getByRole("button", { name: "保存计划" }).click();
-      await expect(editor).toBeHidden();
+      try {
+        await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption(scan);
+        await editor.getByRole("combobox", { name: "触发方式", exact: true }).selectOption(JSON.stringify("cron"));
+        await editor.getByLabel("Cron 表达式", { exact: true }).fill("0 0 1 1 *");
+        await editor.getByRole("button", { name: "预览计划" }).click();
+        await expect(editor.getByText("候选任务（1）")).toBeVisible();
+        expect((await readPlans()).plans).toHaveLength(0);
+        await editor.getByRole("button", { name: "保存计划" }).click();
+        await expect(editor).toBeHidden();
+      } finally {
+        if (!page.isClosed() && (await editor.isVisible())) {
+          await page.keyboard.press("Escape");
+          const discard = page.getByRole("button", { name: "放弃更改", exact: true });
+          if (await discard.isVisible()) await discard.click({ timeout: 2500 });
+        }
+      }
       const { plans: savedPlans } = await readPlans();
       expect(savedPlans).toHaveLength(1);
       const plan = savedPlans[0]!;
