@@ -170,6 +170,8 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
       const autosave = page.getByRole("switch", { name: "自动保存" });
       if (await autosave.isChecked()) await autosave.click();
       await openWorkbenchModule(page, "知识库");
+      const browse = page.getByTestId("notes-module").getByRole("button", { name: "笔记列表", exact: true });
+      if (await browse.isVisible()) await browse.click();
       await page.getByTestId("notes-section-all").click();
       await treeItem(page, noteName).click();
       const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
@@ -1389,6 +1391,7 @@ while IFS= read -r line; do :; done
         await expect(trigger).toBeFocused();
 
         await trigger.click();
+        await menu.getByRole("radio", { name: "Shell", exact: true }).check();
         await provider.check();
         await search.fill("opus");
         await menu.getByRole("radio", { name: "Opus", exact: true }).check();

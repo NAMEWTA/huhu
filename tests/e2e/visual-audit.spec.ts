@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync }
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
-import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, type KnowledgeCapabilityOutput } from "@huhu/contracts";
+import { _electron as electron, chromium, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
+import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, type KnowledgeCapabilityOutput } from "../../packages/contracts/src/index.js";
 import { startHcMachineCore } from "../../plugins/homecli/test/fixtures/hc-machine-core.js";
 import { startHcTargetWorkspaces } from "../../plugins/homecli/test/fixtures/hc-target-workspaces.js";
 import type { WorkspaceView } from "../../plugins/homecli/src/shared/workspace-layout.js";
@@ -16,7 +16,8 @@ import { calendarTrigger, fillDate, fillTime } from "./helpers/date-fields.js";
 import { rmTree, root, stopVaultCore, testEnv, withPluginChoices } from "./helpers/launch.js";
 import { openNoteProperties, treeFolder, treeItem, treeMenu, treeSettled } from "./helpers/tree.js";
 import { engineReady } from "./knowledge/session-slow-bridge.js";
-import { desktopCall as call, localWebLink, sshSessionPanel, sshSetting, sshSidebar } from "./ssh/workbench.js";
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "./helpers/public-workbench.js";
+import { desktopCall as call, sshSessionPanel, sshSetting, sshSidebar } from "./ssh/workbench.js";
 
 /**
  * Linux actual-render captures for the five confirmed offline prototypes.
@@ -225,6 +226,16 @@ async function taskDialog(page: Page) {
   await confirm(editor);
   return editor;
 }
+async function agentTaskDialog(page: Page) {
+  const editor = await taskDialog(page);
+  await editor.getByTestId("task-type").selectOption("agent");
+  const expand = button(editor, /展开 Agent 执行目标/);
+  const fields = editor.getByTestId("task-agent-fields");
+  await expect(expand.or(fields.filter({ visible: true }))).toBeVisible();
+  if (await expand.isVisible()) await expand.click();
+  await confirm(fields);
+  return editor;
+}
 async function taskStatus(page: Page, single: boolean) {
   await taskList(page);
   const row = tasks(page).getByTestId("task-row").filter({ hasText: taskTitle }).first();
@@ -417,8 +428,7 @@ test.describe("已确认工作台修复", () => {
     await taskDialog(page);
   });
   capture("ux-tasks-agent", async ({ page }) => {
-    const editor = await taskDialog(page);
-    await editor.getByTestId("task-type").selectOption("agent");
+    const editor = await agentTaskDialog(page);
     await confirm(editor.getByTestId("task-available-at"));
   });
   capture("ux-tasks-calendar", async ({ page }) => {
@@ -575,7 +585,7 @@ test.describe("已确认工作台修复", () => {
   for (const install of [false, true]) {
     capture(install ? "ux-extensions-install" : "ux-extensions-discover", async ({ page }) => {
       await enterModule(page, "插件中心");
-      await tab(page, "发现插件").click();
+      await button(page.getByTestId("plugin-center"), "发现插件").click();
       const card = page.locator('[data-testid="plugin-example"][data-plugin="quick-clip"]');
       await confirm(card);
       if (install) {
@@ -590,7 +600,13 @@ test.describe("已确认工作台修复", () => {
   for (const preview of [false, true]) {
     capture(preview ? "ux-gateway-policy" : "ux-gateway-bulk", async ({ page }) => {
       const catalog = await gatewayTable(page);
-      const row = catalog.getByTestId("cap-row").filter({ hasText: "tasks.create" });
+      await gateway(page).getByLabel("筛选能力", { exact: true }).fill("tasks.create");
+      const row = catalog.locator('[data-cap="tasks.create"]');
+      const toggle = row.getByRole("switch");
+      await expect(toggle).not.toBeChecked();
+      await toggle.click();
+      await expect(toggle).toBeChecked();
+      await expect(toggle).toBeEnabled();
       await row.getByRole("checkbox").check();
       await confirm(button(gateway(page), "关闭所选"));
       if (preview) {
@@ -604,6 +620,11 @@ test.describe("已确认工作台修复", () => {
 const home = (page: Page) => page.getByTestId("homecli-module");
 const spaces = (page: Page) => home(page).getByRole("region", { name: "机器与 Space", exact: true });
 const homeCli = (page: Page) => enterModule(page, "HomeCLI");
+async function launchShell(page: Page) {
+  const editor = dialog(page, "新建会话");
+  await editor.getByRole("radio", { name: "Shell", exact: true }).check();
+  await button(editor, "启动会话").click();
+}
 const homeTitle = "Herdr-core workbench wave report02";
 const homeDirectory = "/home/wta/projects/huhu";
 const homeAddress = "ubuntu26/t23z";
@@ -795,14 +816,14 @@ test.describe("#19 homecli", () => {
         await confirm(spaces(page).locator('[title="同名 Agent · lab/t3"]'));
       } else if (state === "launch-menu") {
         await button(home(page), "新建会话").click();
-        await confirm(page.getByTestId("launch-shell"));
+        await confirm(dialog(page, "新建会话").getByRole("group", { name: "程序" }));
       } else if (state === "close") {
         await home(page).getByTestId("homecli-workspace-tabstrip").getByRole("tab", { selected: true }).press("Shift+F10");
         await menuItem(page, "全部关闭").click();
         await confirm(page.getByTestId("workspace-close-dialog"));
       } else if (state === "split") {
         await home(page).getByTestId("workspace-split-right").filter({ visible: true }).first().click();
-        await page.getByTestId("launch-shell").click();
+        await launchShell(page);
         await expect(home(page).getByTestId("terminal-view").filter({ visible: true })).toHaveCount(2);
       } else {
         await button(home(page), "分栏更多操作").filter({ visible: true }).first().click();
@@ -815,7 +836,7 @@ test.describe("#19 homecli", () => {
     async ({ page }) => {
       await homeCli(page);
       await button(home(page), "新建会话").click();
-      await page.getByTestId("launch-shell").click();
+      await launchShell(page);
       await expect(home(page).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     },
     {
@@ -1316,24 +1337,22 @@ test.describe("#18 知识库", () => {
   }
   capture(
     "k18-restricted",
-    async ({ app, page, useSurface }) => {
+    async ({ page, defer, useSurface }) => {
       const scope = { scopeId: "scope-visuala" };
       const readOnlyScope = { scopeId: "scope-visualb" };
       await call(page, "memory.remember", { statement: "桌面发布检查 · 项目 A", type: "fact", scope });
       await call(page, "memory.remember", { statement: "桌面发布检查 · 项目 B", type: "fact", scope: readOnlyScope });
-      const invite = await localWebLink(page);
-      const [guest] = await Promise.all([
-        app.waitForEvent("window"),
-        app.evaluate(async ({ BrowserWindow }, url) => {
-          const invited = new BrowserWindow({ show: false, webPreferences: { sandbox: true, partition: "huhu-visual-audit-guest", backgroundThrottling: false } });
-          await invited.loadURL(url);
-        }, invite),
-      ]);
+      const access = await createWebAccess(page, await startLocalHost(page), "知识检索审计");
+      const browser = await chromium.launch();
+      defer(() => browser.close());
+      const guest = await browser.newPage();
+      await connectWebWorkbench(guest, access.link);
       await useSurface(guest);
       await confirm(guest.getByTestId("home-dashboard"));
-      const bootstrap = await guest.request.get(new URL("/api/v1/bootstrap", invite).href);
+      const bootstrap = await guest.request.get(new URL("/api/v1/bootstrap", access.origin).href);
       expect(bootstrap.ok()).toBe(true);
       const { sessionId } = (await bootstrap.json()) as { sessionId: string };
+      await bootstrap.dispose();
       const policy = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});
       await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: [{ subject: "web:" + sessionId, scope, purposes: ["recall"] }] });
       const resources = { "knowledge.scopes": [scope.scopeId, readOnlyScope.scopeId] };
@@ -1517,8 +1536,7 @@ test.describe("v001 修复", () => {
   });
   capture("v001-timezone-dst", async ({ page }) => {
     await changeZone(page, "America/New_York");
-    const editor = await taskDialog(page);
-    await editor.getByTestId("task-type").selectOption("agent");
+    const editor = await agentTaskDialog(page);
     const instant = editor.getByTestId("task-available-at");
     await fillDate(instant, "2026-11-01T01:30");
     await calendarTrigger(instant).click();
