@@ -341,6 +341,36 @@ test("接下来长组保留标题顺序，前段增删后后段标题仍持有�
   expect(batches()[1]?.contains(successor)).toBe(true);
 });
 
+test("千条 Next 分组只装配窗口内的任务，跨窗口保留集合位置和焦点", () => {
+  fixture.tasks = Array.from({ length: 1000 }, (_, order) => makeTask(`row-${order}`, { order }));
+  render();
+  const list = get("task-list");
+  const row = (position: number) => list.querySelector<HTMLElement>(`[role="listitem"][aria-posinset="${position}"]`);
+  expect(list.querySelectorAll('[role="listitem"]').length).toBeLessThan(120);
+  expect(row(1)?.getAttribute("aria-setsize")).toBe("1000");
+  expect(row(1000)?.textContent).toContain("row-999");
+  expect(row(501)).toBeNull();
+
+  // jsdom has no layout; the virtualizer uses its initial viewport and row
+  // estimate here. The three-density Electron case exercises real geometry.
+  act(() => {
+    list.scrollTop = 500 * 58;
+    list.dispatchEvent(new Event("scroll"));
+  });
+  const title = row(501)?.querySelector<HTMLButtonElement>('[data-testid="task-open"]');
+  expect(title?.title).toBe("row-500");
+  act(() => title!.focus());
+  act(() => {
+    list.scrollTop = 0;
+    list.dispatchEvent(new Event("scroll"));
+  });
+  expect(document.activeElement).toBe(title);
+  expect(row(501)?.getAttribute("aria-setsize")).toBe("1000");
+  expect(row(500)).not.toBeNull();
+  expect(row(502)).not.toBeNull();
+  expect(row(751)).toBeNull();
+});
+
 test("筛选后没有可做任务：显示筛选空状态，「看全部」清除筛选", () => {
   fixture.tasks = [makeTask("a")];
   localStorage.setItem(filterStorageKey("vault"), JSON.stringify({ folders: [], type: "agent", tags: [] }));
