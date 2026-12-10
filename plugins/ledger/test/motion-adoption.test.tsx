@@ -478,7 +478,7 @@ test("窄屏改变类型和金额立即筛选，并用账本唯一币种解释�
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     return new DOMRect(0, 0, this.classList.contains("ledger-content") ? 640 : 0, 0);
   });
-  await act(() =>
+  await act(async () =>
     root.render(
       <MotionProvider preference="reduced">
         <RecordsSection
@@ -526,7 +526,7 @@ test("搜索换请求期间保留同一笔流水的菜单，复制使用最新�
   });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const mount = () =>
-    act(() =>
+    act(async () =>
       root.render(
         <MotionProvider preference="reduced">
           <RecordsSection

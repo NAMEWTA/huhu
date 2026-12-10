@@ -45,6 +45,7 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
   const [fixSession, setFixSession] = useState(0);
   const [result, setResult] = useState<ImportResult>();
   const [reading, setReading] = useState(false);
+  const chooseFileButton = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const fileScan = useRef(0);
   const confirmKey = useRef<{ body: string; key: string }>(null);
@@ -217,7 +218,7 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
       >
         <Field label="账单文件">
           <div className="ledger-import-file">
-            <Button data-step-focus disabled={busy} onClick={() => fileInput.current?.click()}>
+            <Button ref={chooseFileButton} data-step-focus disabled={busy} onClick={() => fileInput.current?.click()}>
               选择文件
             </Button>
             <input
@@ -437,6 +438,7 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
       compact
       wide={!choosingSource && !result}
       title="导入账单"
+      initialFocusRef={chooseFileButton}
       busy={busy}
       error={action.error}
       onClose={() => void close()}
