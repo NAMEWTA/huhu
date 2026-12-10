@@ -1,5 +1,5 @@
 import type { PlanDetailSchema, PlanSchedule, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
-import { Button, CalendarDateField, ClockField, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
+import { DialogPresence, Button, CalendarDateField, ClockField, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";
@@ -362,9 +362,9 @@ function SourceOperations({ plan, writable, reload }: { plan: AutomationPlanDeta
               {sourceLabels[operation]}
             </Button>
           ))}
-      {confirmation && (
+      <DialogPresence>{(presentation) => confirmation && (
         <Dialog
-          open
+          {...presentation}
           title={sourceLabels[confirmation.operation]}
           initialFocusRef={cancel}
           busy={write.busy}
@@ -391,7 +391,7 @@ function SourceOperations({ plan, writable, reload }: { plan: AutomationPlanDeta
             {write.original ? "核对原请求" : "确认" + sourceLabels[confirmation.operation]}
           </Button>
         </Dialog>
-      )}
+      )}</DialogPresence>
       {writable && write.original && !confirmation && (
         <Button
           disabled={write.busy}
