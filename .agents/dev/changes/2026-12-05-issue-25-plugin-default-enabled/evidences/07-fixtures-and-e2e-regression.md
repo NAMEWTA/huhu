@@ -29,3 +29,9 @@
 ## 尚待验证
 
 本票未运行 Playwright、Linux 视觉、CLI/MCP 实调用、构建及全量套件。上述断言与预期须在整合候选上实跑。P27 须另有真实两端的主题、密度、视口及焦点对照。历史组件或 Engine 单测不计入本票 E2E 运行数。
+
+## 12 月 10 日 Linux Electron 开发走查
+
+Lead 在 `e500985e` 桌面开发构建运行 shell 与 automation-center 的定向 Playwright 场景，均使用临时 Vault 和隔离 Secret Service。P04 首次扫描和 P29 依赖确认首次通过；P38 全关后重开、P42 只读旧 Vault 经夹具修正后通过。P36/P37 同一来源停用期间零投递、重开后恢复及独立暂停意图通过。[首次五例](../../../../../temp/dev/2026-12-10-seven-release/plugin-shell.log) · [P38/P42 复验](../../../../../temp/dev/2026-12-10-seven-release/plugin-shell-fixed.log) · [P36/P37 复验](../../../../../temp/dev/2026-12-10-seven-release/plugin-reminder-fixed.log)
+
+P39 已越过列表参数校验，首次开启 Tasks 时在真实命令面板找不到清单声明的 tasks.new，正补产品注册。P40 随 Web Host 接线后运行。发布候选上的全量测试与视觉走查仍待完成。

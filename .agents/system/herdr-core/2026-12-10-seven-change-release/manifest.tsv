@@ -1,9 +1,9 @@
 terminal_address	task	status
 t2dg	task01.md	blocked
 t2dk	task01.md	done
-t2df	task02.md	done
 t2dj	task02.md	active
 t2dm	task01.md	done
 t2dh	task03.md	active
 t2dn	task01.md	blocked
-t2dp	task01.md	active
+t2df	task03.md	active
+t2dp	task03.md	active
