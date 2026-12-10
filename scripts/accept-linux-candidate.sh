@@ -15,7 +15,7 @@ printf '%s  %s\n' 880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc849029
 expected_tests=1
 browser_cache=${PLAYWRIGHT_BROWSERS_PATH:-${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright}
 if [[ "$mode" == close || "$mode" == external-agent || "$mode" == workspace || "$mode" == dashboard ]]; then expected_tests=2; fi
-if [[ "$mode" == web ]]; then expected_tests=3; fi
+if [[ "$mode" == web ]]; then expected_tests=4; fi
 if [[ "$mode" == package ]]; then expected_tests=6; fi
 if [[ "$mode" == web-terminal ]]; then expected_tests=3; fi
 node_binary=$(node -p 'process.execPath')
