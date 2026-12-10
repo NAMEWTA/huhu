@@ -1,5 +1,5 @@
-import { Button, IconButton, Popover } from "@huhu/ui";
-import { Mail, MoreHorizontal, RefreshCw } from "lucide-react";
+import { ActionMenu, Button, IconButton } from "@huhu/ui";
+import { Mail, MoreHorizontal, RefreshCw, type LucideProps } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 export type MailAccountAction = "repair" | "rename" | "remove";
@@ -9,6 +9,10 @@ const accountActions: { kind: MailAccountAction; label: string }[] = [
   { kind: "rename", label: "更改名称" },
   { kind: "remove", label: "删除邮箱" },
 ];
+
+function RefreshSpinner({ className = "", ...props }: LucideProps) {
+  return <RefreshCw {...props} className={`hu-spin ${className}`.trim()} />;
+}
 
 export function MailAccountRow({
   accountId,
@@ -38,172 +42,113 @@ export function MailAccountRow({
   const unreadId = useId();
   const descriptionId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const origin = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const openingDialog = useRef(false);
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const [point, setPoint] = useState<{ x: number; y: number }>();
   const canOpen = !!(onRefresh || onManage);
-  function showMenu(target: EventTarget) {
-    openingDialog.current = false;
-    origin.current = (target instanceof Element && target.closest("button")) || trigger.current;
+  function showMenu(target: EventTarget, position?: { x: number; y: number }) {
+    setAnchor((target instanceof Element && target.closest("button")) || trigger.current);
+    setPoint(position);
     setOpen(true);
   }
-
+  const menuLabel = `${title}的操作`;
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Anchor asChild>
-        <div
-          className="hu-mail-account-row"
-          data-selected={selected}
-          data-refreshing={busy}
-          data-has-refresh={onRefresh || busy ? true : undefined}
-          data-testid="mail-account-row"
-          onContextMenu={(event) => {
-            if (!canOpen) return;
-            event.preventDefault();
-            showMenu(event.target);
-          }}
-          onKeyDown={(event) => {
-            if (!canOpen || (event.key !== "ContextMenu" && (event.key !== "F10" || !event.shiftKey))) return;
-            event.preventDefault();
-            showMenu(event.target);
-          }}
+    <>
+      <div
+        className="hu-mail-account-row"
+        data-selected={selected}
+        data-refreshing={busy}
+        data-has-refresh={onRefresh || busy ? true : undefined}
+        data-testid="mail-account-row"
+        onContextMenu={(event) => {
+          if (!canOpen) return;
+          event.preventDefault();
+          showMenu(event.target, { x: event.clientX, y: event.clientY });
+        }}
+        onKeyDown={(event) => {
+          if (!canOpen || (event.key !== "ContextMenu" && (event.key !== "F10" || !event.shiftKey))) return;
+          event.preventDefault();
+          showMenu(event.target);
+        }}
+      >
+        <Button
+          className="hu-mail-account-select"
+          variant="ghost"
+          aria-pressed={selected}
+          aria-label={title}
+          aria-describedby={status ? `${unreadId} ${descriptionId}` : unreadId}
+          {...(accountId ? { "data-mail-account": accountId } : { "data-mail-all-accounts": "" })}
+          onClick={onSelect}
         >
-          <Button
-            className="hu-mail-account-select"
-            variant="ghost"
-            aria-pressed={selected}
-            aria-label={title}
-            aria-describedby={status ? `${unreadId} ${descriptionId}` : unreadId}
-            {...(accountId ? { "data-mail-account": accountId } : { "data-mail-all-accounts": "" })}
-            onClick={onSelect}
-          >
-            {accountId && <Mail size={15} aria-hidden />}
-            <span>{title}</span>
-          </Button>
-          <span id={unreadId} hidden>
-            {unread === undefined ? "未读数未知" : `${unread} 封未读`}
+          {accountId && <Mail size={15} aria-hidden />}
+          <span>{title}</span>
+        </Button>
+        <span id={unreadId} hidden>
+          {unread === undefined ? "未读数未知" : `${unread} 封未读`}
+        </span>
+        {status && (
+          <span id={descriptionId} className="hu-mail-account-description" data-warning={status.warning || undefined}>
+            {status.text}
           </span>
-          {status && (
-            <span id={descriptionId} className="hu-mail-account-description" data-warning={status.warning || undefined}>
-              {status.text}
-            </span>
-          )}
-          <div className="hu-mail-account-controls">
-            <span className="hu-mail-account-unread" aria-hidden="true">
-              {unread ?? "—"}
-            </span>
-            {(onRefresh || busy) && (
-              <IconButton
-                icon={RefreshCw}
-                label={`刷新 ${title}`}
-                size={14}
-                className="hu-mail-account-refresh"
-                aria-disabled={busy || !onRefresh}
-                tabIndex={onRefresh ? undefined : -1}
-                onClick={() => {
-                  if (!busy) onRefresh?.();
-                }}
-              />
-            )}
-          </div>
-          {canOpen && (
-            <button
-              type="button"
-              ref={trigger}
-              className="hu-icon-btn hu-mail-account-menu-trigger"
-              aria-label={`${title}的操作`}
-              aria-haspopup="menu"
-              aria-expanded={open}
-              aria-controls={open ? menuId : undefined}
-              onClick={(event) => (open ? setOpen(false) : showMenu(event.currentTarget))}
-              onKeyDown={(event) => {
-                if (event.key !== "ArrowDown") return;
-                event.preventDefault();
-                showMenu(event.currentTarget);
+        )}
+        <div className="hu-mail-account-controls">
+          <span className="hu-mail-account-unread" aria-hidden="true">
+            {unread ?? "—"}
+          </span>
+          {(onRefresh || busy) && (
+            <IconButton
+              icon={busy ? RefreshSpinner : RefreshCw}
+              label={`刷新 ${title}`}
+              size={14}
+              className="hu-mail-account-refresh"
+              aria-disabled={busy || !onRefresh}
+              tabIndex={onRefresh ? undefined : -1}
+              onClick={() => {
+                if (!busy) onRefresh?.();
               }}
-            >
-              <MoreHorizontal size={16} aria-hidden />
-            </button>
+            />
           )}
         </div>
-      </Popover.Anchor>
-      {canOpen && (
-        <Popover.Portal>
-          <Popover.Content
-            ref={menu}
-            id={menuId}
-            className="hu-mail-account-menu"
-            role="menu"
-            aria-label={`${title}的操作`}
-            side="bottom"
-            align="end"
-            sideOffset={4}
-            collisionPadding={8}
-            onInteractOutside={(event) => {
-              if (event.target instanceof Node && trigger.current?.contains(event.target)) event.preventDefault();
-            }}
-            onOpenAutoFocus={(event) => {
-              event.preventDefault();
-              menu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-            }}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              if (!openingDialog.current && (document.activeElement === document.body || menu.current?.contains(document.activeElement))) origin.current?.focus();
-            }}
-            onEscapeKeyDown={(event) => {
-              event.preventDefault();
-              origin.current?.focus();
-              setOpen(false);
-            }}
+        {canOpen && (
+          <IconButton
+            ref={trigger}
+            icon={MoreHorizontal}
+            size={16}
+            label={menuLabel}
+            className="hu-mail-account-menu-trigger"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            aria-controls={open ? menuId : undefined}
+            onClick={(event) => (open ? setOpen(false) : showMenu(event.currentTarget))}
             onKeyDown={(event) => {
-              if (event.key === "Tab") {
-                origin.current?.focus();
-                setOpen(false);
-                return;
-              }
-              if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-              const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
-              if (!items.length) return;
+              if (event.key !== "ArrowDown") return;
               event.preventDefault();
-              const current = items.indexOf(document.activeElement as HTMLButtonElement);
-              const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-              items[next]?.focus();
+              showMenu(event.currentTarget);
             }}
-          >
-            <Button
-              variant="ghost"
-              role="menuitem"
-              tabIndex={-1}
-              disabled={!onRefresh || busy}
-              onClick={() => {
-                origin.current?.focus();
-                setOpen(false);
-                onRefresh?.();
-              }}
-            >
-              刷新
-            </Button>
-            {onManage &&
-              accountActions.map(({ kind, label }) => (
-                <Button
-                  key={kind}
-                  variant={kind === "remove" ? "danger" : "ghost"}
-                  role="menuitem"
-                  tabIndex={-1}
-                  onClick={() => {
-                    const button = origin.current;
-                    if (!button) return;
-                    openingDialog.current = true;
-                    setOpen(false);
-                    onManage(kind, button);
-                  }}
-                >
-                  {kind === "repair" && oauth ? "重新授权" : label}
-                </Button>
-              ))}
-          </Popover.Content>
-        </Popover.Portal>
-      )}
-    </Popover.Root>
+          />
+        )}
+      </div>
+      <ActionMenu
+        id={menuId}
+        anchor={anchor}
+        label={menuLabel}
+        align="end"
+        {...(point && { point })}
+        open={open && canOpen}
+        onOpenChange={setOpen}
+        items={[
+          { id: "refresh", label: "刷新", disabled: !onRefresh || busy, run: () => onRefresh?.() },
+          ...(onManage
+            ? accountActions.map(({ kind, label }) => ({
+                id: kind,
+                label,
+                ...(kind === "remove" && { tone: "danger" as const }),
+                run: () => {
+                  if (anchor) onManage(kind, anchor);
+                },
+              }))
+            : []),
+        ]}
+      />
+    </>
   );
 }

@@ -23,3 +23,16 @@ export function MailTime({ date, zone }: { date: string | null; zone: string }) 
     </time>
   );
 }
+
+const sizeNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+
+export function mailSize(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index++;
+  }
+  return `${sizeNumber.format(value)} ${units[index]}`;
+}

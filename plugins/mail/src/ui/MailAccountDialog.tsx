@@ -10,6 +10,33 @@ type Connection = { setupId: string; folders: (MailFolder & { selectable: boolea
 type EndpointFields = Omit<MailEndpoint, "port"> & { port: string };
 type AccountForm = Omit<MailAccountSettings, "imap" | "smtp"> & { imap: EndpointFields; smtp: EndpointFields };
 
+const providersByDomain: Readonly<Record<string, MailProvider>> = {
+  "gmail.com": "gmail",
+  "googlemail.com": "gmail",
+  "outlook.com": "outlook",
+  "hotmail.com": "outlook",
+  "live.com": "outlook",
+  "qq.com": "qq",
+  "foxmail.com": "qq",
+  "163.com": "163",
+  "icloud.com": "icloud",
+  "me.com": "icloud",
+  "mac.com": "icloud",
+  "yahoo.com": "yahoo",
+  "aliyun.com": "aliyun",
+  "189.cn": "189",
+  "sohu.com": "sohu",
+  "sina.com": "sina",
+  "139.com": "139",
+  "21cn.com": "21cn",
+  "88.com": "perfect",
+  "111.com": "perfect",
+  "email.cn": "perfect",
+  "aol.com": "aol",
+  "yandex.com": "yandex",
+  "mail.ru": "mailru",
+};
+
 function defaults(provider: MailProvider, email = "", label = ""): AccountForm {
   const preset = mailPreset(provider, email);
   return fromSettings({ ...preset, email, label, auth: preset.credentials[0]!.method });
@@ -72,6 +99,7 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
   const infoPanel = useRef<HTMLDivElement>(null);
   const serverDetails = useRef<HTMLDetailsElement>(null);
   const testing = useRef<AbortController | null>(null);
+  const providerChosen = useRef(false);
   const session = useRef<string | null>(null);
   const saving = useRef<AbortController | null>(null);
   const [form, setForm] = useState(() => (repair ? fromSettings(repair.definition.settings) : defaults("custom_imap")));
@@ -114,6 +142,17 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
   }
 
   function changeEmail(email: string) {
+    const domain = email
+      .trim()
+      .toLowerCase()
+      .match(/^[^@\s]+@([^@\s]+\.[^@\s]+)$/)?.[1];
+    if (!repair && !providerChosen.current && domain) {
+      const provider = Object.hasOwn(providersByDomain, domain) ? providersByDomain[domain]! : "custom_imap";
+      if (provider !== form.provider) {
+        change(defaults(provider, email, form.label));
+        return;
+      }
+    }
     const before = mailPreset(form.provider, form.email);
     const next = mailPreset(form.provider, email);
     const imap = form.imap.host === before.imap.host ? { ...form.imap, host: next.imap.host } : form.imap;
@@ -223,7 +262,13 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
   function forward() {
     setError(null);
     if (step === 0) {
-      if (validateInfo()) setStep(1);
+      if (!validateInfo()) return;
+      if (connection) {
+        setStep(2);
+        return;
+      }
+      setStep(1);
+      if (!oauthProvider) void testConnection();
     } else if (step === 1) {
       if (connection) setStep(2);
       else void testConnection();
@@ -385,7 +430,7 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
       actions={
         <>
           <Button disabled={busy === "save"} onClick={step === 0 ? close : back}>
-            {step === 0 ? "收起" : "上一步"}
+            {step === 0 ? "收起" : busy === "test" ? "取消验证" : "上一步"}
           </Button>
           {primary}
         </>
@@ -425,7 +470,15 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
                   <MailField
                     label="邮箱提供商"
                     control={(id) => (
-                      <Select id={id} name="provider" value={form.provider} onChange={(e) => change(defaults(e.target.value as MailProvider, form.email, form.label))}>
+                      <Select
+                        id={id}
+                        name="provider"
+                        value={form.provider}
+                        onChange={(e) => {
+                          providerChosen.current = true;
+                          change(defaults(e.target.value as MailProvider, form.email, form.label));
+                        }}
+                      >
                         {mailProviderSchema.options.map((provider) => (
                           <option key={provider} value={provider}>
                             {mailPreset(provider).label}
