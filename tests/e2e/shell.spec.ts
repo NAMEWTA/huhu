@@ -482,7 +482,7 @@ test("homecli：新建 Space 指向 Vault 外目录，只写 .huhu/homecli/space
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli" }).first().click();
     await page.getByTestId("space-new").click();
-    await page.getByLabel("Space 名称").fill("外部项目");
+    await page.getByLabel("工作空间名称").fill("外部项目");
     await page.getByLabel("工作目录").fill(outside);
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "外部项目" })).toBeVisible();
@@ -1819,7 +1819,7 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
     await expect(pane).toBeVisible();
     await page.getByTestId("space-new").click();
     const newSpace = page.getByTestId("space-dialog");
-    await newSpace.getByLabel("Space 名称").fill("验证其他空间");
+    await newSpace.getByLabel("工作空间名称").fill("验证其他空间");
     await newSpace.getByLabel("工作目录", { exact: true }).fill(other);
     await newSpace.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "验证其他空间" })).toHaveAttribute("aria-pressed", "true");
@@ -2661,7 +2661,7 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     await page.getByRole("button", { name: "homecli" }).first().click();
     const add = async (name: string, directory: string) => {
       await page.getByTestId("space-new").click();
-      await page.getByLabel("Space 名称").fill(name);
+      await page.getByLabel("工作空间名称").fill(name);
       await page.getByLabel("工作目录").fill(directory);
       await page.getByTestId("space-save").click();
       await expect(page.getByTestId("homecli-space-item").filter({ hasText: name })).toHaveAttribute("aria-pressed", "true");
@@ -2696,7 +2696,7 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     await primarySpace.click();
     await trigger.click();
     await newWorktree.click();
-    const worktrees = files.getByRole("region", { name: "Git worktree", exact: true });
+    const worktrees = files.getByRole("region", { name: "Git 工作树", exact: true });
     await expect(worktrees).toContainText(realpathSync(first));
     await stubPick(app, checkout);
     await worktrees.getByRole("button", { name: "选择空目录" }).click();
@@ -2798,7 +2798,7 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
 
     await page.getByTestId("space-new").click();
     const spaceDialog = page.getByRole("dialog", { name: "新建 Space", exact: true });
-    await spaceDialog.getByLabel("Space 名称", { exact: true }).fill("分栏的另一工作区");
+    await spaceDialog.getByLabel("工作空间名称", { exact: true }).fill("分栏的另一工作区");
     await spaceDialog.getByLabel("工作目录", { exact: true }).fill(outside);
     await spaceDialog.getByTestId("space-save").click();
     await expect(spaces.filter({ hasText: "分栏的另一工作区" })).toHaveAttribute("aria-pressed", "true");

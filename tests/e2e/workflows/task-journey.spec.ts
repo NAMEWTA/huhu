@@ -1136,7 +1136,7 @@ esac
     const originalLayout = await workspace(homeSpace!.id);
     await page.getByTestId("space-new").click();
     const newSpace = page.getByRole("dialog", { name: "新建 Space", exact: true });
-    await newSpace.getByLabel("Space 名称").fill("W8 第二工作区");
+    await newSpace.getByLabel("工作空间名称").fill("W8 第二工作区");
     await newSpace.getByLabel("工作目录", { exact: true }).fill(other);
     await newSpace.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "W8 第二工作区" })).toHaveAttribute("aria-pressed", "true");

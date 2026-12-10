@@ -733,7 +733,7 @@ test.describe("#19 homecli", () => {
         await confirm(dialog(page, "新建 Space"));
       } else if (state === "runtime") {
         await page.keyboard.press("Control+Shift+p");
-        await button(dialog(page, "工作台命令"), "智能体与 HC 设置").click();
+        await button(dialog(page, "工作台命令"), "智能体与运行时设置").click();
         await confirm(page.getByTestId("homecli-core-row"));
       } else if (state === "gate-offline") {
         await confirm(button(spaces(page), "edge-pi"));
