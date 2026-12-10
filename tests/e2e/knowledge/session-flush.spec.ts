@@ -22,7 +22,8 @@ async function reopenFromSearch(page: Page): Promise<void> {
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByTestId("command-palette");
   await palette.getByRole("combobox", { name: "搜索模块、命令和内容" }).fill("退出交付");
-  await palette
+  await page
+    .getByRole("listbox", { name: "搜索结果" })
     .getByRole("option")
     .filter({ has: page.getByText(name, { exact: true }) })
     .click();
