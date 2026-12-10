@@ -56,7 +56,10 @@ test("桌面键盘选择普通启动环境，版本冲突保留原工作区", as
       const pane = page.getByTestId("workspace-pane");
       await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
       const sessionId = (await pane.getAttribute("data-session-id"))!;
-      await pane.locator(".xterm-helper-textarea").focus();
+      await expect(menu).toHaveCount(0);
+      const input = pane.locator(".xterm-helper-textarea");
+      await input.focus();
+      await expect(input).toBeFocused();
       await page.keyboard.type("printf 'theme:<%s>\\n' \"$HUHU_FIXTURE_THEME\"");
       await page.keyboard.press("Enter");
       await expect.poll(async () => (await call<{ text: string }>(page, "homecli.sessions.output", { id: sessionId })).text).toContain("theme:<" + expected + ">");
