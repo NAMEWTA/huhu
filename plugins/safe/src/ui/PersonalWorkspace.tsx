@@ -1,3 +1,4 @@
+import { useWebSelection } from "@huhu/workbench/web-location";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
 import { copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
 import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient } from "@huhu/workbench";
@@ -220,6 +221,24 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
     setPane(nextPane);
   }
 
+  useWebSelection(
+    "safe",
+    pane === "entries" || !selection ? "all" : ["all", selection.entryId, ...(pane === "detail" && selection.accountId ? [selection.accountId] : [])].join("/"),
+    (path) => {
+      const [section, entryId, accountId] = (path ?? "").split("/");
+      const item = catalog?.entries.find((row) => row.entryId === entryId);
+      if (section === "all" && item) {
+        setQuery("");
+        setTagFilter([]);
+        if (accountId && item.accounts.some((row) => row.accountId === accountId)) select({ entryId: item.entryId, accountId }, "detail");
+        else select({ entryId: item.entryId }, "accounts");
+      } else {
+        setSelection(null);
+        setPane("entries");
+      }
+    },
+    !!catalog,
+  );
   function openEditor(target: EditTarget) {
     setSaved(false);
     setEditor(target);

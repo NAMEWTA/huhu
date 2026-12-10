@@ -1,3 +1,4 @@
+import { useWebSelection } from "@huhu/workbench/web-location";
 import { type TaskDispatchSummary, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
 import { Banner, Button, CrossfadeSwitch, MasterDetailPane, WorkbenchToaster, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import { checkTaskDetailLeave, leaveTaskDetail } from "./detail-draft.js";
@@ -101,6 +102,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const engine = useEngine();
   const leave = useCallback((request: ExitRequest) => checkTaskDetailLeave(engine, request), [engine]);
   const paneActive = useCrossfadePaneActive();
+
   useLayoutEffect(() => {
     if (!paneActive) return;
     const off = registerExitParticipant(leave);
@@ -156,6 +158,11 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const [removed, setRemoved] = useState<(RowDeletion & { settled?: boolean }) | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const { changes, changeStatus, earlyCompletion, cancelEarlyCompletion, confirmEarlyCompletion, departureFailure, dismissDepartureFailure, retryStatusReads } = useTaskStatusChanges();
+  useWebSelection("tasks", selectedId, (id) => {
+    setSelectedId(id);
+    setTaskRequest(id ? { taskId: id, destination: undefined } : null);
+    setNavOpen(false);
+  }, paneActive);
   const lastSeenSelection = useRef<string | null>(null);
   const detailNeighbors = useRef<string[]>([]);
   const workspace = useRef<HTMLDivElement>(null);

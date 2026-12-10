@@ -1,3 +1,4 @@
+import { useWebSelection } from "@huhu/workbench/web-location";
 import { Banner, Button, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
 import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleContribution, type ModuleProps } from "@huhu/workbench";
 import { BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings2, Target, Wallet } from "lucide-react";
@@ -53,7 +54,16 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
   const [confirmedName, setConfirmedName] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
   const formId = useId();
-  const selectedBookId = source?.bookId ?? (list.data?.readOnly && ephemeralBook ? ephemeralBook : list.data?.activeBookId);
+  const selectedBookId = (section === "records" ? linkedRecord?.bookId : undefined) ?? source?.bookId ?? (list.data?.readOnly && ephemeralBook ? ephemeralBook : list.data?.activeBookId);
+  useWebSelection(
+    "ledger",
+    section === "records" && linkedRecord ? ["records", linkedRecord.bookId, linkedRecord.recordId].join("/") : (section ?? null),
+    (path) => {
+      const [page, bookId, recordId] = (path ?? "").split("/");
+      setLinkedRecord(page === "records" && bookId && recordId && list.data?.books.some((book) => book.id === bookId) ? { bookId, recordId } : undefined);
+    },
+    list.isSuccess,
+  );
   const target = cycleJump && cycleJump.bookId === selectedBookId ? cycleJump.target : undefined;
   useEffect(() => {
     if (section !== "recurring") return;
@@ -232,6 +242,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
             quickEntry={quickEntry}
             consumeQuickEntry={() => quick.set(false)}
             linkedRecordId={linkedRecord?.bookId === current.id ? linkedRecord.recordId : undefined}
+            openLinkedRecord={(recordId) => setLinkedRecord({ bookId: current.id, recordId })}
             closeLinkedRecord={() => setLinkedRecord(undefined)}
           />
         ) : section === "budgets" ? (

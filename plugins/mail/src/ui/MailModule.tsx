@@ -1,3 +1,4 @@
+import { useWebSelection } from "@huhu/workbench/web-location";
 import type { Settings } from "@huhu/contracts";
 import { Banner, Button, CopyFeedbackButton, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, useCrossfadePaneActive, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
 import {
@@ -33,7 +34,7 @@ import { MailAiSettings } from "./MailAiSettings.js";
 import { MailDraftPlans } from "./MailDraftPlans.js";
 import { MailComposer } from "./MailComposer.js";
 import { MailAvatar, MailTime } from "./MailPresentation.js";
-import { MailReader, type MessageSummary, type RelatedDraft } from "./MailReader.js";
+import { MailReader, type RelatedDraft } from "./MailReader.js";
 import { deliveryLabels, MailOutbox, RecipientDeliveryList } from "./MailOutbox.js";
 import { MailPaneSeparator, useMailColumn } from "./MailPaneSeparator.js";
 import { MailSearch } from "./MailSearch.js";
@@ -163,6 +164,13 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const [composer, setComposer] = useState<{ draft: Draft | null; seed?: DraftContent } | null>(null);
   const approvedComposer = useRef<typeof composer>(null);
   const paneActive = useCrossfadePaneActive();
+  const [readingTarget, setReadingTarget] = useState<string | null>(null);
+  const [restoringTarget, setRestoringTarget] = useState<string | null>(null);
+  useEffect(() => {
+    if (restoringTarget && readingTarget === restoringTarget) setRestoringTarget(null);
+  }, [readingTarget, restoringTarget]);
+  const routeLookup = useRef<AbortController | null>(null);
+  useEffect(() => () => routeLookup.current?.abort(), []);
   const [readingMessage, setReadingMessage] = useState<string | null>(null);
   const [accountEpoch, setAccountEpoch] = useState(0);
   const composing = useRef(false);
@@ -386,11 +394,75 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   }
 
   function chooseAccount(row: MailAccount) {
+    routeLookup.current?.abort();
+    setRestoringTarget(null);
     expandProvider(row.definition.settings.provider);
     if (row.accountId !== accountId) setSelectedFolder(null);
     setAccountId(row.accountId);
     if (accountsOpen) closeAccounts();
   }
+
+  useWebSelection(
+    "mail",
+    restoringTarget ?? readingTarget ?? accountId,
+    (path) => {
+      routeLookup.current?.abort();
+      setRestoringTarget(null);
+      const [id, kind, object, identity, number, ...folders] = (path ?? "").split("/");
+      const row = rows.find((item) => item.accountId === id);
+      if (!row) {
+        setAccountId(null);
+        setSelectedFolder(null);
+        return;
+      }
+      if (!kind) {
+        chooseAccount(row);
+        setNavigation(({ revision }) => ({ revision: revision + 1, location: null }));
+        return;
+      }
+      const folder = folders.join("/");
+      const source = { accountId: row.accountId, folder, localMessageId: object ?? "" };
+      let target: MailLocationTarget;
+      if (kind === "sent" && object) target = { source: "sent", accountId: row.accountId, operationId: object };
+      else if (!identity || !row.definition.folders.some((item) => item.path === folder && isPublicMailFolder(item))) {
+        chooseAccount(row);
+        setNavigation(({ revision }) => ({ revision: revision + 1, location: null }));
+        setError("此邮件目录不可访问。");
+        return;
+      } else if (kind === "imap") target = { ...source, source: kind, uidValidity: identity, uid: Number(number) };
+      else if (kind === "gmail" || kind === "graph") {
+        try {
+          target = { ...source, source: kind, nativeId: decodeURIComponent(identity) };
+        } catch {
+          return;
+        }
+      } else return;
+      const controller = new AbortController();
+      routeLookup.current = controller;
+      setRestoringTarget(path);
+      void engine
+        .capabilities(controller.signal)
+        .then((caps) => {
+          if (controller.signal.aborted || !caps.some(({ name }) => name === "mail.conversations.findMessage")) return null;
+          return locate(target, controller.signal);
+        })
+        .then((open) => {
+          if (controller.signal.aborted) return;
+          if (open) open();
+          else {
+            setRestoringTarget(null);
+            setError("此邮件不存在或当前身份无法访问。");
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setRestoringTarget(null);
+            setError("无法读取邮件位置。");
+          }
+        });
+    },
+    accounts.isSuccess,
+  );
 
   async function locate(target: MailLocationTarget, signal: AbortSignal) {
     const result = await engine.call<LocatedMessage | null>("mail.conversations.findMessage", { target, limit: conversationPageSize }, { signal });
@@ -741,6 +813,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
               onCompose={composeFromMessage}
               onCheckDelivery={openDelivery}
               onReading={setReadingMessage}
+              onReadingTarget={setReadingTarget}
               remembered={rememberedConversations.current.get(selectionKey)}
               onConversation={(selection) => rememberedConversations.current.set(selectionKey, selection)}
               listActions={listActions}
@@ -934,6 +1007,7 @@ export function Mailbox({
   readOnly,
   listActions,
   onReading,
+  onReadingTarget,
   remembered,
   onConversation,
   onCompose,
@@ -954,6 +1028,7 @@ export function Mailbox({
   onPeriod(period: MailPeriod): void;
   readOnly: boolean;
   listActions: ReactNode;
+  onReadingTarget(path: string | null): void;
   onReading(id: string | null): void;
   remembered?: ConversationSelection | undefined;
   onConversation(selection: ConversationSelection): void;
@@ -971,7 +1046,7 @@ export function Mailbox({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [opened, setOpened] = useState<ConversationMessage | null>(location?.message ?? null);
-  const [ordinary, setOrdinary] = useState<MessageSummary | null>(null);
+  const [ordinary, setOrdinary] = useState<ReceivedSummary | null>(null);
   const [offset, setOffset] = useState(location?.contactOffset ?? remembered?.offset ?? 0);
   const [conversationId, setConversationId] = useState(location?.conversationId ?? remembered?.id ?? "");
   const request = useRef<{ controller: AbortController; accountId: string } | null>(null);
@@ -1010,6 +1085,22 @@ export function Mailbox({
     if (ordinary && !ordinaryMessage) setOrdinary(null);
   }, [ordinary, ordinaryMessage]);
 
+  useEffect(() => {
+    if (!ordinaryMessage && activeMessage?.source === "sent") {
+      onReadingTarget([activeMessage.accountId, "sent", activeMessage.operationId].join("/"));
+      return;
+    }
+    const message = ordinaryMessage ?? (activeMessage?.source === "sent" ? null : activeMessage);
+    if (!message) {
+      onReadingTarget(null);
+      return;
+    }
+    if (message.transport === "imap") {
+      onReadingTarget([message.accountId, "imap", message.localMessageId, message.uidValidity, message.uid, message.folder].join("/"));
+    } else {
+      onReadingTarget([message.accountId, message.transport, message.localMessageId, encodeURIComponent(message.nativeId), "id", message.folder].join("/"));
+    }
+  }, [ordinaryMessage, activeMessage, onReadingTarget]);
   useEffect(() => {
     onReading(ordinaryMessage?.localMessageId ?? (activeMessage && activeMessage.source !== "sent" ? activeMessage.localMessageId : null));
     return () => onReading(null);
@@ -1088,7 +1179,7 @@ export function Mailbox({
           onRefresh={refresh}
           onRevoked={() => setOrdinary(null)}
           onRead={async () => {
-            const latest = await engine.call<{ message: MessageSummary | null }>("mail.messages.latest", { accountId: ordinaryMessage.accountId, folder: ordinaryMessage.folder });
+            const latest = await engine.call<{ message: ReceivedSummary | null }>("mail.messages.latest", { accountId: ordinaryMessage.accountId, folder: ordinaryMessage.folder });
             setOrdinary((current) => (current?.localMessageId === latest.message?.localMessageId ? latest.message : current));
             return list.refetch();
           }}
@@ -1270,8 +1361,13 @@ export function Mailbox({
   );
 }
 
-function FolderLatestButton({ accountId, folder, onOpen }: { accountId: string; folder: string; onOpen(message: MessageSummary): void }) {
-  const latest = useCapability<{ message: MessageSummary | null }>("mail.messages.latest", { accountId, folder });
+type ReceivedSummary =
+  | Omit<Extract<ConversationMessage, { source: "imap" }>, "source" | "date" | "delivery">
+  | Omit<Extract<ConversationMessage, { source: "gmail" }>, "source" | "date" | "delivery">
+  | Omit<Extract<ConversationMessage, { source: "graph" }>, "source" | "date" | "delivery">;
+
+function FolderLatestButton({ accountId, folder, onOpen }: { accountId: string; folder: string; onOpen(message: ReceivedSummary): void }) {
+  const latest = useCapability<{ message: ReceivedSummary | null }>("mail.messages.latest", { accountId, folder });
   return (
     <Button
       disabled={!latest.data?.message}

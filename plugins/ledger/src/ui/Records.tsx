@@ -42,6 +42,7 @@ export function RecordsSection({
   quickEntry,
   consumeQuickEntry,
   linkedRecordId,
+  openLinkedRecord,
   closeLinkedRecord,
 }: {
   book: Book;
@@ -49,6 +50,7 @@ export function RecordsSection({
   quickEntry: boolean;
   consumeQuickEntry(): void;
   linkedRecordId: string | undefined;
+  openLinkedRecord(id: string): void;
   closeLinkedRecord(): void;
   openResource(path: string): void;
 }) {
@@ -453,7 +455,7 @@ export function RecordsSection({
               width: 176,
               cell: (row) => (
                 <span>
-                  {row.title}
+                  <Button variant="ghost" onClick={() => openLinkedRecord(row.record.id)}>{row.title}</Button>
                   {row.offset ? " · 已平账" : ""}
                   {row.legacyOffset ? " · 旧报表排除" : ""}
                 </span>

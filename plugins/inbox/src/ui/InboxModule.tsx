@@ -1,3 +1,4 @@
+import { useWebSelection } from "@huhu/workbench/web-location";
 import { SystemDeleteDialog } from "@huhu/workbench";
 import type { TaskAttention } from "@huhu/contracts";
 import { CompactMarkdownReader } from "@huhu/editor/reading";
@@ -396,6 +397,10 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     setSelected(id);
     setReading(true);
   }, []);
+  useWebSelection("inbox", reading ? selected : null, (id) => {
+    if (id && byId.has(id)) select(id);
+    else clearSelection();
+  }, every.isSuccess);
   // 触发行已离开当前分组（归档、转换）时，焦点落到同组相邻行，列表空了就落到「新建」
   const resolveReturnFocus = useCallback(() => {
     const rows = rootRef.current?.querySelectorAll<HTMLElement>('[role="tabpanel"]:not([inert]) [data-testid="capture-item"]');

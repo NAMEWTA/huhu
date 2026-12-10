@@ -102,6 +102,7 @@ const mountMailbox = async () => {
             readOnly={false}
             listActions={null}
             onReading={() => undefined}
+            onReadingTarget={() => undefined}
             onConversation={() => undefined}
             onCompose={() => undefined}
             onCheckDelivery={() => undefined}

@@ -32,6 +32,7 @@ const operationLabel = { pause: "暂停", resume: "恢复", delete: "删除计�
 const navigation = new WeakMap<ReturnType<typeof useEngine>, { filter: Filters; cursors: string[] }>();
 export function PlanDirectory({
   active,
+  selection,
   onNavigate,
   onOpenRuns,
   requestedPlan,
@@ -41,6 +42,7 @@ export function PlanDirectory({
 }: {
   beforeLeave?(): Promise<boolean>;
   active: boolean;
+  selection?: { id: string | null; set(value: string | null): void };
   onNavigate: ModuleProps["onNavigate"];
   registerLeaveGuard: ModuleProps["registerLeaveGuard"];
   onOpenRuns(id: string): void;
@@ -50,7 +52,9 @@ export function PlanDirectory({
   const engine = useEngine();
   const [filter, setFilter] = useState(navigation.get(engine)?.filter ?? empty);
   const [cursors, setCursors] = useState<string[]>(navigation.get(engine)?.cursors ?? []);
-  const [id, setId] = useState(() => readAutomationPlanLink(engine.vaultId));
+  const [localId, setLocalId] = useState(() => readAutomationPlanLink(engine.vaultId));
+  const id = selection ? selection.id : localId;
+  const setId = selection?.set ?? setLocalId;
   const [creating, setCreating] = useState(false);
   const filterLabels = useId();
   const fallback = useRef<HTMLInputElement>(null);

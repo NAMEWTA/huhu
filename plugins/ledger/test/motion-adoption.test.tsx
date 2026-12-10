@@ -456,7 +456,7 @@ test("窄屏筛选暂存类型、账户、搜索和清除，取消、Esc 或遮�
   await act(() =>
     root.render(
       <MotionProvider preference="reduced">
-        <RecordsSection book={(view as { book: never }).book} readOnly={false} quickEntry={false} consumeQuickEntry={() => undefined} linkedRecordId={undefined} closeLinkedRecord={() => undefined} openResource={() => undefined} />
+        <RecordsSection book={(view as { book: never }).book} readOnly={false} quickEntry={false} consumeQuickEntry={() => undefined} linkedRecordId={undefined} openLinkedRecord={() => undefined} closeLinkedRecord={() => undefined} openResource={() => undefined} />
       </MotionProvider>,
     ),
   );
