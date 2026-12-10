@@ -9,6 +9,7 @@ import { coreIndexText } from "../src/engine/knowledge/core-navigation.js";
 import { hashKnowledgeBytes } from "../src/engine/knowledge/normalize-source.js";
 import { writeSkillDraft } from "../src/engine/knowledge/skill-drafts.js";
 import { KnowledgeWriter } from "../src/engine/knowledge/publication.js";
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 
 function success<T>(result: CapabilityResult<T>) {
@@ -40,6 +41,7 @@ test("late correction separates known and valid boundaries and forgetting blocks
   const unrelated = "Fixture ordinary shared paragraph orange-870ef9";
   const original = "# Shared evidence\n" + secret + "\n" + unrelated + "\n";
   writeFileSync(path.join(vault, "Shared.md"), original);
+  seedPluginPreferences(vault, { versioning: true });
   const engine = await boot({ vaultPath: vault, create: true });
   let restored: RunningEngine | undefined;
   const call = invoke(engine);
@@ -200,6 +202,7 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
   const vault = path.join(tmp.path, "vault");
   mkdirSync(vault);
   writeFileSync(path.join(vault, "Source.md"), "The procedure has a verified first step.\n");
+  seedPluginPreferences(vault, { versioning: true });
   const engine = await boot({ vaultPath: vault, create: true });
   const k = knowledge(engine);
   const call = invoke(engine);

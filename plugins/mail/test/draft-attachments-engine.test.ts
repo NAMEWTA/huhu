@@ -53,6 +53,7 @@ engineTest(
   async () => {
     await fixture(async (root, _vaultPath, open) => {
       const writer = await open({ create: true });
+      expect(await call(writer, "plugins.setEnabled", { id: "safe", enabled: true })).toMatchObject({ ok: true });
       const reader = await open({ readOnly: true });
       const password = randomUUID();
       expect(await call(writer, "safe.setup", { password })).toMatchObject({ ok: true });

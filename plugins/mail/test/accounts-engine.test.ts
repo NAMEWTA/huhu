@@ -48,7 +48,7 @@ engineTest("邮件账号在 Safe 锁定时可保存和读回，恢复后要求�
   }
 
   try {
-    engine = await boot({ vaultPath, desktopUserData, create: true });
+    engine = await boot({ vaultPath, desktopUserData, create: true }, { safe: true, mcp: true });
     expect(await call(engine, "safe.setup", { password: "mail-test-safe" })).toMatchObject({ ok: true });
     expect(await call(engine, "safe.lock")).toMatchObject({ ok: true });
     assert(engine.moduleCredentialHost);

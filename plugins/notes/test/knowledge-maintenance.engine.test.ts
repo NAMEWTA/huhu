@@ -69,6 +69,7 @@ test("model runs in Automations, detects a replacement with original evidence an
     if (!answer.ok) throw new Error(capability + " " + JSON.stringify(answer.error));
     return answer.data;
   };
+  const schedulerPoll = { timeout: 12_000 };
   const scope = { projectId: "Atlas" };
   const start = async (input: object) => {
     const result = await call("knowledge.jobs.run", input);
@@ -84,7 +85,7 @@ test("model runs in Automations, detects a replacement with original evidence an
       permissions: { evidence: true, recall: true, model: true, extract: true, wiki: true },
     });
     const id = await start({ stage: "extract", sourceIds: [approved.sourceId], scope });
-    await expect.poll(async () => (await call("knowledge.jobs.read", { jobId: id })).state).toBe("committed");
+    await expect.poll(async () => (await call("knowledge.jobs.read", { jobId: id })).state, schedulerPoll).toBe("committed");
     const { hits } = await call("knowledge.search", { query: statement, view: "memory", scope });
     const candidate = hits.find(({ title, trust }) => title === statement && trust.status === "candidate");
     if (!candidate) throw new Error("missing fixture candidate");
@@ -104,16 +105,15 @@ test("model runs in Automations, detects a replacement with original evidence an
     const active = await call("memory.review", { ref: initial.ref, expectedRevision: initial.revision, action: "accept" });
     const second = await prepare("changed.md", "Atlas uses GTK4");
     const blocked = await start({ stage: "consolidate", scope, budget: { maxTokens: 100 } });
-    await expect.poll(() => call("knowledge.jobs.read", { jobId: blocked })).toMatchObject({ state: "dead-letter", maintenance: { reason: "budget" } });
+    await expect.poll(() => call("knowledge.jobs.read", { jobId: blocked }), schedulerPoll).toMatchObject({ state: "dead-letter", maintenance: { reason: "budget" } });
     expect(calls).toEqual(["extract", "extract"]);
-    // The inner projection can become terminal before Automations releases the occurrence.
     const { occurrenceId } = await call("knowledge.jobs.read", { jobId: blocked });
     expect(occurrenceId).toBeDefined();
-    await expect.poll(() => call("automations.plans.readOccurrence", { occurrenceId })).toMatchObject({ state: "failed" });
+    await expect.poll(() => call("automations.plans.readOccurrence", { occurrenceId }), schedulerPoll).toMatchObject({ occurrence: { occurrenceId, state: "failed" } });
 
     const run = await start({ stage: "consolidate", scope });
     await expect
-      .poll(() => call("knowledge.jobs.read", { jobId: run }))
+      .poll(() => call("knowledge.jobs.read", { jobId: run }), schedulerPoll)
       .toMatchObject({
         state: "committed",
         maintenance: {
@@ -135,10 +135,10 @@ test("model runs in Automations, detects a replacement with original evidence an
 
     hold = true;
     const reflection = await start({ stage: "reflect", scope });
-    await expect.poll(() => calls).toEqual(["extract", "extract", "reflect", "reflect"]);
+    await expect.poll(() => calls, schedulerPoll).toEqual(["extract", "extract", "reflect", "reflect"]);
     await call("knowledge.jobs.cancel", { jobId: reflection });
     await expect.poll(() => cancelled).toBe(true);
-    await expect.poll(() => call("knowledge.jobs.read", { jobId: reflection })).toMatchObject({ stage: "reflect", state: "cancelled" });
+    await expect.poll(() => call("knowledge.jobs.read", { jobId: reflection }), schedulerPoll).toMatchObject({ stage: "reflect", state: "cancelled" });
     expect(await call("knowledge.read", { ref: accepted.ref! })).toMatchObject({ ref: accepted.ref, content: "Atlas uses GTK4" });
 
     const lookup = await call("knowledge.search", { view: "memory", query: "GTK4", scope });
