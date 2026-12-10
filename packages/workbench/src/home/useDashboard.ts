@@ -213,7 +213,7 @@ export function useDashboard(ui: StoreApi<UiState>, onEditingSession?: () => voi
   }
 
   async function previewRecovery(intent: DashboardRecoveryIntent) {
-    if (busy || liveDraft.current || inFlight.current) return;
+    if (busy || (liveDraft.current && intent.action !== "restore") || inFlight.current) return;
     onEditingSession?.();
     setBusy(true);
     setNotice(undefined);
@@ -279,12 +279,16 @@ export function useDashboard(ui: StoreApi<UiState>, onEditingSession?: () => voi
   }
 
   function confirmRecovery() {
-    if (!recovery?.preview.writable || inFlight.current || liveDraft.current) return;
+    if (!recovery?.preview.writable || inFlight.current || (liveDraft.current && recovery.intent.action !== "restore")) return;
     const { intent, preview } = recovery;
     setBusy(true);
     const operation = engine
       .call<DashboardRecoveryResult>("home.dashboard.recovery.commit", { intent, confirmation: preview.confirmation }, { write: true })
-      .then(({ view, preservedPath }) => wrote(view, preservedPath ? `布局已恢复。原件保存在 ${preservedPath}。` : "布局已恢复。"))
+      .then(async ({ view, preservedPath }) => {
+        const saved = await wrote(view, preservedPath ? `布局已恢复。原件保存在 ${preservedPath}。` : "布局已恢复。");
+        if (saved && intent.action === "restore") changeDraft(undefined);
+        return saved;
+      })
       .catch(async (error: unknown) => {
         if (!isCurrent()) return false;
         if (error instanceof CapabilityError && error.code === "VERSION_CONFLICT") {

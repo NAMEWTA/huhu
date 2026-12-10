@@ -1,4 +1,4 @@
-import { Inbox, Loader2, Search, X, type LucideIcon } from "lucide-react";
+import { Eye, EyeOff, Inbox, Loader2, Search, X, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode, Ref } from "react";
 
 type ControlSize = "standard" | "compact" | "micro";
@@ -54,6 +54,10 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
 }
 
 /** 图标按钮的可操作名称独立于 glyph 和反馈状态。 */
+export function SecretVisibilityButton({ visible, onChange }: { visible: boolean; onChange(visible: boolean): void }) {
+  return <IconButton icon={visible ? EyeOff : Eye} label={visible ? "隐藏密钥" : "显示密钥"} aria-pressed={visible} onClick={() => onChange(!visible)} />;
+}
+
 export function IconButton({ icon: Icon, label, size, controlSize, className = "", onClick, ...rest }: IconButtonProps) {
   return (
     <button

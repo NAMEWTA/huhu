@@ -1,15 +1,21 @@
-import { Button, Dialog, Field } from "@huhu/ui";
+import { Button, Dialog, Field, SecretVisibilityButton, useRetainedValue } from "@huhu/ui";
 import { clearBrowserDrafts, hasPreviousBrowserDrafts } from "@huhu/workbench";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 const mark = new URL("../../../assets/brand/huhu-mark-mono.svg", import.meta.url).href;
 
-export function WebLogin({ busy, message, retryAt, login }: { busy: boolean; message: string; retryAt: number; login(key: string): void }) {
+export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy: boolean; message: string; retryAt: number; keyRejected: number; login(key: string): void }) {
+  const [key, setKey] = useState("");
   const [visible, setVisible] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [now, setNow] = useState(Date.now);
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
+  useLayoutEffect(() => {
+    setKey("");
+    setVisible(false);
+  }, [keyRejected]);
   useEffect(() => {
+    setNow(Date.now());
     if (!retryAt || retryAt <= Date.now()) return;
     const interval = setInterval(() => {
       setNow(Date.now());
@@ -22,38 +28,41 @@ export function WebLogin({ busy, message, retryAt, login }: { busy: boolean; mes
       <section className="web-access-card" aria-labelledby="login-title">
         <img src={mark} alt="" width="48" height="48" />
         <h1 id="login-title">访问 HUHU 工作台</h1>
-        <p id="login-help">使用 Host 管理员提供的 Web Key 登录。</p>
+        <p id="login-help">使用管理员提供的网页访问密钥登录。</p>
         {message && <p role="alert">{message}</p>}
-        {remaining > 0 && <p>剩余 {remaining} 秒可重试</p>}
+        {remaining > 0 && (
+          <p className="web-access-retry" role="status">
+            剩余 {remaining} 秒可重试
+          </p>
+        )}
         <form
           onSubmit={(event) => {
             event.preventDefault();
             if (busy || remaining) return;
-            const field = event.currentTarget.elements.namedItem("key") as HTMLInputElement;
-            const value = field.value.trim();
-            field.value = "";
-            setVisible(false);
-            login(value);
+            if (key.trim()) login(key.trim());
           }}
         >
-          <Field label="Web Key" htmlFor="web-key">
-            <input
-              className="hu-input"
-              id="web-key"
-              name="key"
-              type={visible ? "text" : "password"}
-              placeholder="输入 Web Key"
-              required
-              autoCapitalize="none"
-              spellCheck={false}
-              autoComplete="off"
-              aria-describedby="login-help"
-              disabled={busy}
-            />
+          <Field label="网页访问密钥" htmlFor="web-key">
+            <div className="web-access-key">
+              <input
+                className="hu-input"
+                id="web-key"
+                name="key"
+                type={visible ? "text" : "password"}
+                placeholder="输入密钥"
+                value={key}
+                onChange={(event) => setKey(event.target.value)}
+                required
+                autoFocus
+                autoCapitalize="none"
+                spellCheck={false}
+                autoComplete="off"
+                aria-describedby="login-help"
+                disabled={busy}
+              />
+              <SecretVisibilityButton visible={visible} onChange={setVisible} />
+            </div>
           </Field>
-          <Button type="button" variant="ghost" aria-pressed={visible} onClick={() => setVisible(!visible)}>
-            {visible ? "隐藏 Key" : "显示 Key"}
-          </Button>
           <Button type="submit" variant="primary" loading={busy} disabled={remaining > 0}>
             登录
           </Button>
@@ -91,10 +100,10 @@ export function WebLogin({ busy, message, retryAt, login }: { busy: boolean; mes
 
 export type LogoutDraftPolicy = "keep" | "export" | "clear";
 
-export function PreviousDrafts({ keep, discard }: { keep(): void; discard(): void }) {
+export function PreviousDrafts({ open, keep, discard }: { open: boolean; keep(): void; discard(): void }) {
   return (
     <Dialog
-      open
+      open={open}
       title="处理上一会话的草稿"
       onClose={keep}
       actions={
@@ -106,18 +115,23 @@ export function PreviousDrafts({ keep, discard }: { keep(): void; discard(): voi
         </>
       }
     >
-      <p>当前 Web Key 与上一会话不同。上一会话的草稿仍受保护。</p>
+      <p>当前网页访问密钥与上一会话不同。上一会话的草稿仍受保护。</p>
     </Dialog>
   );
 }
 
-export function WebLogout({ count, busy, error, close, logout }: { count: number; busy: boolean; error: string; close(): void; logout(policy: LogoutDraftPolicy): void }) {
+export function WebLogout({ count, busy, error, close, onClosed, logout }: { count: number | null; busy: boolean; error: string; close(): void; onClosed(): void; logout(policy: LogoutDraftPolicy): void }) {
   const [policy, setPolicy] = useState<LogoutDraftPolicy>("keep");
+  const visibleCount = useRetainedValue(count);
+  useLayoutEffect(() => {
+    if (count !== null) setPolicy("keep");
+  }, [count]);
   return (
     <Dialog
-      open
+      open={count !== null}
       title="退出 Web 工作台？"
       onClose={close}
+      onClosed={onClosed}
       busy={busy}
       actions={
         <>
@@ -130,10 +144,10 @@ export function WebLogout({ count, busy, error, close, logout }: { count: number
         </>
       }
     >
-      <p>退出此浏览器后，其他会话和 Host 上运行的任务会继续。</p>
-      {count ? (
+      <p>退出此浏览器后，其他会话和正在运行的任务会继续。</p>
+      {visibleCount ? (
         <fieldset className="web-draft-policy">
-          <legend>未保存到服务器的草稿 · {count}</legend>
+          <legend>未保存到服务器的草稿 · {visibleCount}</legend>
           {(
             [
               ["keep", "保留在此浏览器"],

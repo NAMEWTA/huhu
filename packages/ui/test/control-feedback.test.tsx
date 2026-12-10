@@ -272,9 +272,9 @@ test("反馈宿主订阅已应用外观，主题改变时保留同一个宿主",
   try {
     await act(() => {
       appearance.set({ ...original, mode: "light" });
-      root.render(<WorkbenchToaster scope="theme-check" />);
+      root.render(<WorkbenchToaster />);
     });
-    await act(() => showWorkbenchFeedback("theme-check", "主题切换"));
+    await act(() => showWorkbenchFeedback("主题切换"));
     await act(async () => vi.advanceTimersByTime(1));
     const toaster = host.querySelector("[data-sonner-toaster]");
     expect(toaster?.getAttribute("data-sonner-theme")).toBe("light");

@@ -1,8 +1,10 @@
-import { Button } from "@huhu/ui";
-import { Check } from "lucide-react";
-import { useState } from "react";
+import { Button, IconButton, showWorkbenchFeedback } from "@huhu/ui";
+import { Check, X } from "lucide-react";
+import { useRef, useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
+import { registerExitParticipant } from "../state/exit-participants.js";
+import { registerFlusher } from "../state/flushers.js";
 import { WidgetReadStatus } from "./WidgetReadStatus.js";
 
 interface HabitsView {
@@ -16,12 +18,15 @@ export function HabitsCard() {
   const habits = useCapability<HabitsView>("home.habits.get", {});
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const pendingRemoval = useRef(new Set<string>());
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
 
   async function act(input: Record<string, unknown>): Promise<boolean> {
     setError(null);
     try {
       await engine.call("home.habits.update", input, { write: true });
-      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
+      await refresh();
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -29,8 +34,56 @@ export function HabitsCard() {
     }
   }
 
+  function remove(habit: HabitsView["habits"][number]) {
+    const { id, title } = habit;
+    if (pendingRemoval.current.has(id)) return;
+    pendingRemoval.current.add(id);
+    setHidden((current) => new Set(current).add(id));
+    let writing: Promise<void> | undefined;
+    const complete = () => {
+      pendingRemoval.current.delete(id);
+      unregister();
+      unregisterVaultSwitch();
+      setHidden((current) => new Set([...current].filter((item) => item !== id)));
+    };
+    const commit = () => {
+      clearTimeout(timer);
+      writing ??= engine.call("home.habits.update", { action: "remove", id }, { write: true }).then(refresh).finally(complete);
+      return writing;
+    };
+    const timer = setTimeout(
+      () =>
+        void commit().catch((cause: unknown) => {
+          showWorkbenchFeedback(cause instanceof Error ? cause.message : "无法删除习惯", "error");
+        }),
+      5000,
+    );
+    const unregister = registerFlusher(commit);
+    const unregisterVaultSwitch = registerExitParticipant(async ({ reason }) => {
+      if (reason !== "vault") return true;
+      try {
+        await commit();
+        return true;
+      } catch (cause) {
+        showWorkbenchFeedback(cause instanceof Error ? cause.message : "无法删除习惯", "error");
+        return false;
+      }
+    });
+    showWorkbenchFeedback(`已移除「${title}」`, "info", {
+      action: {
+        label: "撤销",
+        onClick: () => {
+          if (!writing) {
+            clearTimeout(timer);
+            complete();
+          }
+        },
+      },
+    });
+  }
+
   if (!habits.data || habits.isError) return <WidgetReadStatus title={tHome.habits.title} failed={habits.isError} retry={() => void habits.refetch()} />;
-  const list = habits.data.habits;
+  const list = habits.data.habits.filter(({ id }) => !hidden.has(id));
   return (
     <div className="hu-dashboard-habits" data-testid="card-habits" aria-label={tHome.habits.title}>
       <div className="shell-habit-title">
@@ -46,9 +99,7 @@ export function HabitsCard() {
             <span>{h.done ? <Check size={12} aria-hidden /> : null}</span>
             {h.title}
           </button>
-          <Button variant="ghost" aria-label={tHome.habits.remove(h.title)} onClick={() => void act({ action: "remove", id: h.id })}>
-            ×
-          </Button>
+          <IconButton icon={X} label={tHome.habits.remove(h.title)} onClick={() => remove(h)} />
         </div>
       ))}
       <form

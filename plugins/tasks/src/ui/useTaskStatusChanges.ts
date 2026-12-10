@@ -67,7 +67,7 @@ export function useTaskStatusChanges() {
     (message: string, change: Change, retry?: () => void) => {
       if (!pane.active || !pane.mounted) {
         store.departureFailure = message;
-        showWorkbenchFeedback("reminders", message, "error", { ...(retry && { action: { label: t.retry, onClick: retry } }) });
+        showWorkbenchFeedback(message, "error", { ...(retry && { action: { label: t.retry, onClick: retry } }) });
         return;
       }
       feedback(message, "error", {

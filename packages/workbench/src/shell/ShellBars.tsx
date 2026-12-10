@@ -1,7 +1,7 @@
 import type { PluginStatus } from "@huhu/contracts";
-import { IconButton } from "@huhu/ui";
-import { appearanceController, type ThemeId } from "@huhu/ui";
+import { IconButton, appearanceController, useWorkbenchFeedback, type Mode, type ThemeId } from "@huhu/ui";
 import { Command, Keyboard, Moon, Sun } from "lucide-react";
+import { useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
@@ -9,31 +9,40 @@ import { openSettings, type UiState } from "../state/ui-store.js";
 interface Settings {
   appearance: { theme: ThemeId; mode: "light" | "dark" | "system" } & Record<string, unknown>;
 }
-const prefersDark = (): boolean => window.matchMedia("(prefers-color-scheme: dark)").matches;
+const prefersDark = (): boolean => window.matchMedia?.("(prefers-color-scheme: dark)")?.matches === true;
 
 /** 面包屑栏的明暗切换（原型 月亮 / 太阳按钮）：在浅色和深色之间切换并保存到设置。 */
 export function ThemeToggle() {
   const engine = useEngine();
   const qc = useQueryClient();
   const settings = useCapability<Settings>("settings.get", {});
-  const mode = settings.data?.appearance.mode ?? "system";
+  const feedback = useWorkbenchFeedback();
+  const writing = useRef(false);
+  const [preview, setPreview] = useState<Mode | null>(null);
+  const mode = preview ?? settings.data?.appearance.mode ?? "system";
   const dark = mode === "dark" || (mode === "system" && prefersDark());
-  return (
-    <IconButton
-      icon={dark ? Sun : Moon}
-      label="切换明暗主题"
-      data-testid="theme-toggle"
-      onClick={() => {
-        void engine
-          .call<Settings>("settings.update", { patch: { appearance: { mode: dark ? "light" : "dark" } } }, { write: true })
-          .then((next) => {
-            appearanceController().set(next.appearance);
-            return qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === "settings.get" });
-          })
-          .catch(() => undefined);
-      }}
-    />
-  );
+  async function toggle() {
+    if (writing.current) return;
+    writing.current = true;
+    const controller = appearanceController();
+    const previous = controller.get();
+    const nextMode = dark ? "light" : "dark";
+    setPreview(nextMode);
+    controller.setForVault(engine.endpoint, { ...previous, mode: nextMode });
+    const optimistic = controller.get();
+    try {
+      const next = await engine.call<Settings>("settings.update", { patch: { appearance: { mode: nextMode } } }, { write: true });
+      if (controller.get() === optimistic) controller.setForVault(engine.endpoint, next.appearance);
+      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === "settings.get" });
+    } catch (cause) {
+      if (controller.get() === optimistic) controller.setForVault(engine.endpoint, previous);
+      feedback(cause instanceof Error ? cause.message : "无法保存明暗主题", "error");
+    } finally {
+      writing.current = false;
+      setPreview(null);
+    }
+  }
+  return <IconButton icon={dark ? Sun : Moon} label="切换明暗主题" data-testid="theme-toggle" className="shell-theme-toggle" disabled={preview !== null} onClick={() => void toggle()} />;
 }
 
 /** 底部状态栏（原型 status-bar）：Vault 状态 / 插件数 / MCP 开关 / 命令面板 / 快捷键。 */
@@ -45,11 +54,6 @@ export function ShellStatusBar({ ui }: { ui: StoreApi<UiState> }) {
   return (
     <>
       <div className="row">
-        <span className="shell-status-dot" />
-        <button type="button" onClick={() => open("health")}>
-          Vault就绪
-        </button>
-        <span className="shell-status-divider" />
         <button type="button" onClick={() => open("plugins")}>
           {plugins.data ? `${active} 个插件` : "插件状态"}
         </button>
@@ -58,8 +62,6 @@ export function ShellStatusBar({ ui }: { ui: StoreApi<UiState> }) {
         </button>
       </div>
       <div className="row">
-        <span className="shell-status-local">Vault 文件读写</span>
-        <span className="shell-status-divider" />
         <button type="button" onClick={() => ui.getState().setPaletteOpen(true)}>
           <Command size={11} aria-hidden /> 命令面板
         </button>

@@ -4,7 +4,8 @@
     min-block-size: 100dvh;
     align-content: start;
     justify-items: center;
-    padding: clamp(24px, 10vh, 82px) 12px 24px;
+    padding-block: max(clamp(24px, 10dvh, 82px), env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-bottom, 0px));
+    padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
     background: var(--bg);
   }
   .web-access-card {
@@ -32,5 +33,17 @@
   }
   .web-access-card input {
     inline-size: 100%;
+  }
+  .web-access-card .web-access-key {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .web-access-key input {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .web-access-retry {
+    font-variant-numeric: tabular-nums;
   }
 }

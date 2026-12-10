@@ -1,5 +1,5 @@
 import { DASHBOARD_COLUMNS, defaultDashboardBoard, homeWidgetConfigSchema, homeWidgetType, type DashboardBoard, type DashboardRepairChange, type HomeWidgetDefinition } from "@huhu/contracts";
-import { Button, Dialog, IconButton } from "@huhu/ui";
+import { Button, Dialog, IconButton, useRetainedValue } from "@huhu/ui";
 import { ChevronDown, ChevronUp, Copy, Grip, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { Component, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createRequestId } from "../engine-client/client.js";
@@ -120,12 +120,14 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
   const editing = state.draft !== undefined;
   const locked = state.busy || state.notice?.action === "verify";
   const board = state.draft?.board ?? view?.board;
-  const restoring = state.recovery?.intent.action === "restore";
+  const recovery = useRetainedValue(state.recovery);
+  const restoring = recovery?.intent.action === "restore";
   const byId = new Map(board?.instances.map((item) => [item.instanceId, item]));
   const layout = orderPlacements(board?.layout ?? []);
   const items = layout.filter((p) => editing || byId.get(p.instanceId)?.hidden === false);
-  const settingsCard = cardSettings ? byId.get(cardSettings) : undefined;
-  const settingsPlacement = layout.find((item) => item.instanceId === cardSettings);
+  const settingsOpen = editing && Boolean(cardSettings && byId.has(cardSettings));
+  const settingsCard = useRetainedValue(settingsOpen && cardSettings ? byId.get(cardSettings) : null);
+  const settingsPlacement = useRetainedValue(settingsOpen ? layout.find((item) => item.instanceId === cardSettings) : null);
   const settingsDefinition = settingsCard && definitions.get(settingsCard.widgetType);
   const label = (instance: Instance) => instance.title || definitions.get(instance.widgetType)?.title || instance.widgetType;
   const changeLayout = (next: Placement[] | undefined, id: string) => {
@@ -234,7 +236,7 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
         <div className="row">
           <p className="hu-hint-text">
             {view.source === "stored" || view.source === "default"
-              ? "当前 Vault 为只读。"
+              ? "当前资料库为只读。"
               : view.source === "unrecognized"
                 ? "当前版本无法识别布局格式。正在显示默认布局，布局原件已保留。"
                 : "无法读取现有布局，正在显示默认布局。布局原件已保留。"}
@@ -246,24 +248,17 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
           ) : null}
         </div>
       ) : null}
-      {view && (view.source === "stored" || view.source === "invalid" || view.writable) ? (
+      {view?.source === "invalid" && !editing ? (
         <div className="row hu-dashboard-toolbar">
-          {view.source === "stored" ? (
-            <Button onClick={() => void state.saveBackup()} disabled={locked}>
-              备份布局
-            </Button>
-          ) : null}
-          {view.writable || view.source === "invalid" ? (
-            <Button
-              onClick={() => {
-                onEditingSession();
-                setBackupOpen(true);
-              }}
-              disabled={locked || editing}
-            >
-              恢复布局备份
-            </Button>
-          ) : null}
+          <Button
+            onClick={() => {
+              onEditingSession();
+              setBackupOpen(true);
+            }}
+            disabled={locked}
+          >
+            恢复布局备份
+          </Button>
         </div>
       ) : null}
       {editing ? (
@@ -271,6 +266,14 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
           <div className="row hu-dashboard-toolbar">
             <Button icon={Plus} onClick={openCatalog} disabled={locked}>
               添加卡片
+            </Button>
+            {view?.source === "stored" ? (
+              <Button onClick={() => void state.saveBackup()} disabled={locked}>
+                备份布局
+              </Button>
+            ) : null}
+            <Button onClick={() => setBackupOpen(true)} disabled={locked}>
+              恢复布局备份
             </Button>
             <Button onClick={() => setResetOpen(true)} disabled={locked || !definitionsReady}>
               恢复默认布局
@@ -356,61 +359,64 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
           {view.writable && !editing ? <Button onClick={openCatalog}>添加首个小组件</Button> : null}
         </div>
       ) : null}
-      {settingsCard && settingsPlacement && editing && (
-        <Dialog open title={`设置 ${label(settingsCard)}`} onClose={() => setCardSettings(undefined)}>
-          <label className="hu-field">
-            <span className="hu-field-label">标题</span>
-            <input
-              aria-label="卡片标题"
-              placeholder={settingsDefinition?.title ?? "卡片标题"}
-              value={settingsCard.title ?? ""}
-              disabled={locked}
-              onChange={(event) => changeInstance(settingsCard.instanceId, { title: event.target.value })}
-            />
-          </label>
-          {configureWidget?.(settingsCard, (config) => changeInstance(settingsCard.instanceId, { config }), locked)}
-          <div className="row hu-dashboard-settings-actions">
-            {settingsDefinition && (
+      <Dialog open={settingsOpen} title={settingsCard ? `设置 ${label(settingsCard)}` : "卡片设置"} onClose={() => setCardSettings(undefined)}>
+        {settingsCard && settingsPlacement ? (
+          <>
+            <label className="hu-field">
+              <span className="hu-field-label">标题</span>
+              <input
+                aria-label="卡片标题"
+                placeholder={settingsDefinition?.title ?? "卡片标题"}
+                value={settingsCard.title ?? ""}
+                disabled={locked}
+                onChange={(event) => changeInstance(settingsCard.instanceId, { title: event.target.value })}
+              />
+            </label>
+            {configureWidget?.(settingsCard, (config) => changeInstance(settingsCard.instanceId, { config }), locked)}
+            <div className="row hu-dashboard-settings-actions">
+              {settingsDefinition && (
+                <Button
+                  icon={RotateCcw}
+                  disabled={locked}
+                  onClick={() => {
+                    const size = settingsDefinition.defaultSize;
+                    const candidate = { ...settingsPlacement, ...size, x: Math.min(settingsPlacement.x, DASHBOARD_COLUMNS - size.w) };
+                    if (board) changeLayout(resizePlacement(board.layout, candidate, settingsDefinition, narrow), settingsCard.instanceId);
+                  }}
+                >
+                  恢复推荐尺寸
+                </Button>
+              )}
+              {settingsDefinition?.maxInstances === null && allowed(settingsCard.widgetType) && (
+                <Button
+                  icon={Copy}
+                  disabled={locked}
+                  onClick={() => {
+                    insert({ ...settingsCard, instanceId: createRequestId(), config: structuredClone(settingsCard.config) }, settingsPlacement);
+                    setCardSettings(undefined);
+                  }}
+                >
+                  复制卡片
+                </Button>
+              )}
               <Button
-                icon={RotateCcw}
+                icon={X}
+                variant="danger"
                 disabled={locked}
                 onClick={() => {
-                  const size = settingsDefinition.defaultSize;
-                  const candidate = { ...settingsPlacement, ...size, x: Math.min(settingsPlacement.x, DASHBOARD_COLUMNS - size.w) };
-                  if (board) changeLayout(resizePlacement(board.layout, candidate, settingsDefinition, narrow), settingsCard.instanceId);
-                }}
-              >
-                恢复推荐尺寸
-              </Button>
-            )}
-            {settingsDefinition?.maxInstances === null && allowed(settingsCard.widgetType) && (
-              <Button
-                icon={Copy}
-                disabled={locked}
-                onClick={() => {
-                  insert({ ...settingsCard, instanceId: createRequestId(), config: structuredClone(settingsCard.config) }, settingsPlacement);
+                  if (board) state.update({ ...board, instances: board.instances.filter((item) => item.instanceId !== settingsCard.instanceId), layout: board.layout.filter((item) => item.instanceId !== settingsCard.instanceId) });
                   setCardSettings(undefined);
                 }}
               >
-                复制卡片
+                移除卡片
               </Button>
-            )}
-            <Button
-              icon={X}
-              variant="danger"
-              disabled={locked}
-              onClick={() => {
-                if (board) state.update({ ...board, instances: board.instances.filter((item) => item.instanceId !== settingsCard.instanceId), layout: board.layout.filter((item) => item.instanceId !== settingsCard.instanceId) });
-                setCardSettings(undefined);
-              }}
-            >
-              移除卡片
-            </Button>
-          </div>
-        </Dialog>
-      )}
-      {addOpen && editing && board && (
+            </div>
+          </>
+        ) : null}
+      </Dialog>
+      {board && (
         <DashboardCatalog
+          open={addOpen && editing}
           definitions={definitions}
           instances={board.instances}
           allowed={allowed}
@@ -425,7 +431,7 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
           onClose={() => setAddOpen(false)}
         />
       )}
-      <Dialog open={backupOpen && !editing} title="选择布局备份" onClose={() => setBackupOpen(false)}>
+      <Dialog open={backupOpen && (editing || view?.source === "invalid")} title="选择布局备份" onClose={() => setBackupOpen(false)}>
         <label htmlFor={backupPicker}>布局备份文件（JSON）</label>
         <input
           id={backupPicker}
@@ -454,22 +460,26 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
             </Button>
           </>
         }
+        busy={state.busy}
       >
-        {state.recovery ? (
+        {recovery ? (
           <>
-            <p>{state.recovery.preview.writable ? (restoring ? "确认后会将这份布局保存到当前 Vault。" : "确认后将另存布局原件，再保存以下调整。") : "当前 Vault 为只读，可以查看预计布局。"}</p>
-            {state.recovery.preview.changes.length ? (
+            <p>{recovery.preview.writable ? (restoring ? "确认后会保存这份布局，并替换当前布局草稿。" : "确认后将另存布局原件，再保存以下调整。") : "当前资料库为只读，可以查看预计布局。"}</p>
+            {recovery.preview.changes.length ? (
               <ul>
-                {state.recovery.preview.changes.map((change) => (
-                  <li key={change.instanceId}>
-                    <strong>{change.instanceId}</strong> · {change.reasons.map((reason) => repairReasons[reason]).join("、")}
-                    {change.after ? `（第 ${change.after.x + 1} 列，第 ${change.after.y + 1} 行 · ${change.after.w} × ${change.after.h}）` : null}
-                  </li>
-                ))}
+                {recovery.preview.changes.map((change) => {
+                  const instance = recovery.preview.board.instances.find(({ instanceId }) => instanceId === change.instanceId) ?? byId.get(change.instanceId);
+                  return (
+                    <li key={change.instanceId}>
+                      <strong>{instance ? label(instance) : "已移除的卡片"}</strong> · {change.reasons.map((reason) => repairReasons[reason]).join("、")}
+                      {change.after ? `（第 ${change.after.x + 1} 列，第 ${change.after.y + 1} 行 · ${change.after.w} × ${change.after.h}）` : null}
+                    </li>
+                  );
+                })}
               </ul>
             ) : null}
             <h3>{restoring ? "备份中的布局" : "修复后的布局"}</h3>
-            {list(state.recovery.preview.board)}
+            {list(recovery.preview.board)}
           </>
         ) : null}
       </Dialog>
@@ -537,7 +547,7 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
           </>
         }
       >
-        <p>{state.busy ? "正在保存布局…" : "当前 Vault 的布局还未保存。"}</p>
+        <p>{state.busy ? "正在保存布局…" : "当前资料库的布局还未保存。"}</p>
       </Dialog>
     </div>
   );

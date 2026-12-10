@@ -2,7 +2,7 @@ import { BrowserNavigation, createBrowserNavigation } from "@huhu/workbench/web-
 import "@huhu/ui/styles.css";
 import "@huhu/workbench/shell.css";
 import { hasPluginContributions, parseWebLocation, type PluginStatus } from "@huhu/contracts";
-import { appearanceController, EmptyState } from "@huhu/ui";
+import { appearanceController, EmptyState, WorkbenchToaster } from "@huhu/ui";
 import { contributions as automationsUi, InboxScheduleDialog, PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
 import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
 import { contributions as inboxUi, requestOpenCapture } from "@huhu/plugin-inbox/ui";
@@ -49,6 +49,7 @@ import {
   WorkbenchTourDialog,
   createUiStore,
   type EngineEndpoint,
+  type VaultHostState,
 } from "@huhu/workbench";
 import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Plug, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
@@ -73,7 +74,7 @@ function PluginFilter({ registry, resetList }: { registry: ContributionRegistry;
     };
   }, [qc, registry, resetList, vaultId]);
   useLayoutEffect(() => {
-    registry.setEnabledPlugins(plugins.data?.filter(hasPluginContributions).map(({ id }) => id) ?? "pending", new Map(plugins.data?.flatMap((plugin) => plugin.reasonCode ? [[plugin.id, plugin.reasonCode] as const] : [])));
+    registry.setEnabledPlugins(plugins.data?.filter(hasPluginContributions).map(({ id }) => id) ?? "pending", new Map(plugins.data?.flatMap((plugin) => (plugin.reasonCode ? [[plugin.id, plugin.reasonCode] as const] : []))));
   }, [plugins.data, registry]);
   return null;
 }
@@ -115,13 +116,22 @@ function WorkbenchCommandPalette({ registry, ui }: Pick<CommandPaletteProps, "re
 interface AppProps {
   endpoint: EngineEndpoint | null;
   state: EngineState;
-  version?: string | undefined;
+  onVaultChange?(vault: VaultHostState): void;
   onRestartEngine?(): void;
   onConnection?(state: "connected" | "reconnecting"): void;
   browser?: boolean;
 }
 
 export function WorkbenchApp(props: AppProps) {
+  return (
+    <>
+      <WorkbenchToaster />
+      <WorkbenchView {...props} />
+    </>
+  );
+}
+
+function WorkbenchView(props: AppProps) {
   const files = readSshFileWindow(location.hash);
   const tools = props.browser ? undefined : readSshToolWindow(location.hash);
   const terminal = props.browser ? undefined : readSshTerminalWindow(location.hash);
@@ -146,7 +156,7 @@ export function WorkbenchApp(props: AppProps) {
   );
 }
 
-function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnection, browser = false }: AppProps) {
+function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onConnection, browser = false }: AppProps) {
   const [vaultName, setVaultName] = useState("HUHU");
   const currentEndpoint = useRef(endpoint);
   const notificationRequest = useRef(0);
@@ -166,7 +176,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
     const active = (browser && parseWebLocation(location.pathname)?.module) || "home";
     return createUiStore({ activeModule: active, openTabs: active === "home" ? ["home"] : ["home", active] });
   }, [browser]);
-  const navigation = useMemo(() => browser ? createBrowserNavigation(ui, window) : null, [browser, ui]);
+  const navigation = useMemo(() => (browser ? createBrowserNavigation(ui, window) : null), [browser, ui]);
   useLayoutEffect(() => navigation?.start(), [navigation]);
   const openNotification = useCallback<OpenNotification>(
     ({ id, module, occurrence }, source) => {
@@ -192,9 +202,11 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
   const registry = useMemo(() => {
     const r = new ContributionRegistry();
     r.register(notesUi);
-    r.register(createTasksContributions((onOpen) => {
-      void ui.getState().openModule("tasks", { onOpen, isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("tasks") });
-    }));
+    r.register(
+      createTasksContributions((onOpen) => {
+        void ui.getState().openModule("tasks", { onOpen, isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("tasks") });
+      }),
+    );
     r.register(inboxUi);
     r.register(
       createLedgerContributions(() => {
@@ -330,8 +342,10 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
       })
       .catch(() => undefined);
     void client
-      .call<{ name: string }>("vault.info")
-      .then((vault) => setVaultName(vault.name))
+      .call<{ name: string }>("vault.info", {}, { signal: appearanceRead.signal })
+      .then((vault) => {
+        if (!appearanceRead.signal.aborted) setVaultName(vault.name);
+      })
       .catch(() => undefined);
     return () => {
       appearanceRead.abort();
@@ -358,7 +372,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
         }
         statusBar={<ShellStatusBar ui={ui} />}
         search={endpoint ? <WorkbenchCommandPalette registry={registry} ui={ui} /> : <CommandPalette registry={registry} ui={ui} />}
-        {...(version ? { version } : {})}
+        {...(onVaultChange && { onVaultChange })}
         onOpenTour={() => setTourOpen(true)}
       />
       <WorkbenchTourDialog open={tourOpen} onClose={() => setTourOpen(false)} />
@@ -370,7 +384,16 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
       {endpoint && !browser && host() ? <SshStartup /> : null}
       {shell}
       {endpoint ? <PluginFilter registry={registry} resetList={resetPluginList} /> : null}
-      {endpoint && visibleModules.some(({ id }) => id === "inbox") ? <QuickCapture /> : null}
+      {endpoint && client && visibleModules.some(({ id }) => id === "inbox") ? (
+        <QuickCapture
+          onOpenCapture={(id) =>
+            void ui.getState().openModule("inbox", {
+              isCurrent: () => currentEndpoint.current === endpoint && registry.hasVisiblePlugin("inbox"),
+              onOpen: () => requestOpenCapture(client, id),
+            })
+          }
+        />
+      ) : null}
       {endpoint ? <FocusPauseOnClose /> : null}
       {endpoint ? (
         <ReminderToasts
@@ -388,7 +411,9 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
   );
   return client ? (
     <EngineProvider key={client.connectionGeneration} endpoint={client.endpoint} onConnection={handleConnection}>
-      <BrowserNavigation.Provider value={navigation}><TaskAutomationViewsContext.Provider value={taskAutomationViews}>{withFilter}</TaskAutomationViewsContext.Provider></BrowserNavigation.Provider>
+      <BrowserNavigation.Provider value={navigation}>
+        <TaskAutomationViewsContext.Provider value={taskAutomationViews}>{withFilter}</TaskAutomationViewsContext.Provider>
+      </BrowserNavigation.Provider>
     </EngineProvider>
   ) : (
     shell

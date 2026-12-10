@@ -1,4 +1,4 @@
-import { APPEARANCE_CHANGED, appearanceController, Button, EmptyState, useWorkbenchFeedback, WorkbenchToaster } from "@huhu/ui";
+import { APPEARANCE_CHANGED, appearanceController, Button, EmptyState, useWorkbenchFeedback } from "@huhu/ui";
 import { checkExitParticipants, runFlushers, LaunchPage, WindowTitleBar, type VaultHostState } from "@huhu/workbench";
 import { WorkbenchApp, type EngineState } from "@huhu/workbench-app";
 import type { DesktopWorkbenchEndpoint } from "@huhu/contracts";
@@ -29,19 +29,11 @@ function subscribeWindowChromeColors() {
   return () => window.removeEventListener(APPEARANCE_CHANGED, syncWindowChromeColors);
 }
 
-function DesktopApp() {
+function DesktopApp({ onVaultChange }: { onVaultChange(vault: VaultHostState): void }) {
   const [endpoint, setEndpointRaw] = useState<DesktopWorkbenchEndpoint | null>(null);
   // 同一端点重复到达时保持引用不变，避免重建连接
   const setEndpoint = (e: DesktopWorkbenchEndpoint | null) => setEndpointRaw((cur) => (cur && e && cur.baseUrl === e.baseUrl && cur.host.token === e.host.token && cur.vaultId === e.vaultId ? cur : e));
   const [state, setState] = useState<EngineState>("starting");
-  const [version, setVersion] = useState<string | undefined>(undefined);
-  useEffect(() => {
-    void window.huhuHost
-      .appInfo()
-      .then((i) => setVersion(i.version))
-      .catch(() => undefined); // 版本号的单一来源是应用本身，不在界面里写死
-  }, []);
-
   useEffect(() => {
     let generation = 0;
     let disposed = false;
@@ -71,7 +63,7 @@ function DesktopApp() {
     };
   }, []);
 
-  return <WorkbenchApp endpoint={endpoint} state={state} version={version} onRestartEngine={() => void window.huhuHost.restartEngine()} />;
+  return <WorkbenchApp endpoint={endpoint} state={state} onVaultChange={onVaultChange} onRestartEngine={() => void window.huhuHost.restartEngine()} />;
 }
 
 function connectWindowExit(): () => void {
@@ -143,29 +135,40 @@ function ExitSaveFeedback({ vaultPath }: { vaultPath: string }) {
       active = false;
     };
   }, [feedback, vaultPath]);
-  return <WorkbenchToaster scope="exit-save" />;
+  return null;
 }
 
-/** 根：先问 Main 当前有没有打开的 Vault；没有就显示启动页，打开成功后重新载入界面（旧 Vault 的缓存与事件随页面一起丢弃）。 */
+/** 切库只替换当前 Vault 的 React 子树，宿主窗口与退出保存监听继续存活。 */
 function DesktopRoot() {
   const [vault, setVault] = useState<VaultHostState | "loading" | "failed">("loading");
   useEffect(connectWindowExit, []);
   useEffect(subscribeWindowChromeColors, []);
+  function readVault() {
+    setVault("loading");
+    return window.huhuHost.vault.state().then(setVault, () => setVault("failed"));
+  }
   useEffect(() => {
-    void window.huhuHost.vault.state().then(setVault, () => setVault("failed"));
+    void readVault();
   }, []);
   if (typeof vault === "string") {
     return (
       <div className="shell-vault-launch">
         <WindowTitleBar />
-        <EmptyState title={vault === "loading" ? "正在读取 Vault…" : "无法读取 Vault 状态"} action={vault === "failed" ? <Button onClick={() => location.reload()}>重新加载工作台</Button> : undefined} />
+        {vault === "loading" ? (
+          <div className="shell-workbench-loading" role="status">
+            <span className="hu-skeleton" />
+            正在读取资料库…
+          </div>
+        ) : (
+          <EmptyState title="无法读取资料库状态" action={<Button onClick={() => void readVault()}>重新读取</Button>} />
+        )}
       </div>
     );
   }
-  if (vault.path === null) return <LaunchPage state={vault} onOpened={() => window.location.reload()} />;
+  if (vault.path === null) return <LaunchPage state={vault} onOpened={setVault} />;
   return (
     <>
-      <DesktopApp />
+      <DesktopApp key={vault.path} onVaultChange={setVault} />
       <ExitSaveFeedback vaultPath={vault.path} />
     </>
   );

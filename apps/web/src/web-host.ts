@@ -26,6 +26,7 @@ export class WebLoginError extends Error {
   constructor(
     message: string,
     readonly retryAfterSeconds = 0,
+    readonly clearKey = false,
   ) {
     super(message);
   }
@@ -37,7 +38,7 @@ export async function loginWithWebKey(key: string, signal: AbortSignal): Promise
     const after = Number(response.headers.get("retry-after"));
     throw new WebLoginError("登录尝试过于频繁。", Number.isSafeInteger(after) && after > 0 ? after : 1);
   }
-  if (response.status === 401 || response.status === 403) throw new WebLoginError("Web Key 无效或已撤销，请向 Host 管理员核对。");
+  if (response.status === 401 || response.status === 403) throw new WebLoginError("网页访问密钥无效或已撤销，请向管理员核对。", 0, response.status === 401);
   if (response.status !== 204) throw new WebLoginError("当前无法建立会话，请稍后重试。");
   const endpoint = await browserEndpoint(signal);
   if (!endpoint) throw new WebLoginError("会话已失效，请重新登录。");

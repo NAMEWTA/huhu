@@ -117,6 +117,9 @@ dialog.hu-modal {
   padding: 0;
   color: inherit;
   margin: auto;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  max-inline-size: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 24px);
+  max-block-size: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);
 }
 .hu-modal-wide {
   width: min(780px, calc(100vw - 32px));

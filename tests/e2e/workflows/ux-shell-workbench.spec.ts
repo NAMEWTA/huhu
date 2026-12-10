@@ -1,0 +1,146 @@
+import { chromium, expect, test, type Page, type Route } from "@playwright/test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { engineReady } from "../knowledge/session-slow-bridge.js";
+
+async function checkViewport(page: Page) {
+  const width = page.viewportSize()!.width;
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  for (const selector of [".web-access-card", ".shell-window-titlebar-content", ".shell-status-bar", '[data-testid="notification-panel"]']) {
+    const element = page.locator(selector);
+    if (!(await element.isVisible())) continue;
+    const box = (await element.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(-1);
+    expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+  }
+}
+
+test("UX04 Electron 窗口下限、快速收集与干净资料库无重载切换", async () => {
+  const desktop = await openApp({}, withPluginChoices({ inbox: true }));
+  const next = await mkdtemp(path.join(tmpdir(), "huhu-shell-switch-"));
+  const { app, page } = desktop;
+  try {
+    await engineReady(page);
+    const minWidth = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getMinimumSize()[0]);
+    expect(minWidth).toBe(820);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(819, 720));
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBeGreaterThanOrEqual(820);
+    await expect(page.getByRole("navigation", { name: "功能图标栏" })).toBeVisible();
+    await expect(page.getByTestId("section-nav-button")).toHaveCount(0);
+
+    const modal = page.getByTestId("quick-capture");
+    const text = modal.getByRole("textbox", { name: "快速捕获内容" });
+    await page.keyboard.press("Control+Shift+n");
+    await text.fill("UX04 桌面收集内容");
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+n");
+    await expect(text).toHaveValue("UX04 桌面收集内容");
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let writes = 0;
+    const holdCapture = async (route: Route) => {
+      if (route.request().method() === "POST" && route.request().postDataJSON()?.capability === "inbox.capture") {
+        writes += 1;
+        await gate;
+      }
+      await route.continue();
+    };
+    await page.route("**/api/v1/call", holdCapture);
+    try {
+      const save = modal.getByTestId("quick-capture-save");
+      await save.click();
+      await expect.poll(() => writes).toBe(1);
+      await expect(save).toHaveAttribute("aria-busy", "true");
+      await page.keyboard.press("Escape");
+      await expect(modal).toBeVisible();
+      release();
+      await expect(modal).toHaveCount(0);
+      const toast = page.locator("[data-sonner-toast]").filter({ hasText: "已收集到收件箱" });
+      await expect(toast).toHaveCount(1);
+      await toast.getByRole("button", { name: "查看", exact: true }).click();
+      await expect(page.getByTestId("inbox-pane")).toBeVisible();
+      await expect(page.getByText("UX04 桌面收集内容", { exact: true }).first()).toBeVisible();
+      expect(writes).toBe(1);
+    } finally {
+      release();
+      await page.unrouteAll({ behavior: "wait" });
+    }
+
+    await page.evaluate(() => {
+      document.documentElement.dataset.ux04Document = "same-document";
+    });
+    await app.evaluate(({ dialog }, target) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] });
+    }, next);
+    await page.getByRole("button", { name: "切换资料库", exact: true }).click();
+    await page.getByTestId("vault-open-other").click();
+    await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault.state()).path)).toBe(next);
+    await expect(page.getByTestId("vault-name")).toContainText(path.basename(next));
+    await engineReady(page);
+    await expect(page.getByTestId("svault-switch-dialog")).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-ux04-document", "same-document");
+  } finally {
+    await desktop.close();
+    await rm(next, { recursive: true, force: true });
+  }
+});
+
+test("UX04 公开 Web 320／390 安全布局、导览命中和 819／820 断点", async () => {
+  test.setTimeout(90_000);
+  const desktop = await openApp();
+  try {
+    await engineReady(desktop.page);
+    const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "小屏工作台验收");
+    const key = new URLSearchParams(new URL(access.link).hash.slice(1)).get("key")!;
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 320, height: 720 } });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(access.origin);
+      const field = page.getByLabel("网页访问密钥", { exact: true });
+      await expect(field).toBeFocused();
+      await checkViewport(page);
+      await field.fill(key);
+      await page.getByRole("button", { name: "显示密钥", exact: true }).tap();
+      await expect(field).toHaveAttribute("type", "text");
+      await page.getByRole("button", { name: "隐藏密钥", exact: true }).tap();
+      await page.getByRole("button", { name: "登录", exact: true }).tap();
+      await engineReady(page);
+      const nav = page.getByTestId("workbench-nav-button");
+      const drawer = page.getByTestId("workbench-drawer");
+      const rail = page.getByRole("navigation", { name: "功能图标栏" });
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 720 });
+        await checkViewport(page);
+        await expect(page.getByTestId("home-dashboard")).toBeVisible();
+        await expect(page.getByRole("button", { name: "切换资料库" })).toHaveCount(0);
+        await nav.tap();
+        await drawer.getByRole("button", { name: "工作台导览" }).tap();
+        const tip = page.getByTestId("workbench-tour").getByRole("button", { name: "转到第1页" });
+        await expect.poll(async () => (await tip.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
+        await expect.poll(async () => (await tip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await page.getByTestId("tour-skip").tap();
+        await page.getByTestId("bell").tap();
+        await expect(page.getByTestId("notification-panel")).toBeVisible();
+        await checkViewport(page);
+        await page.getByRole("button", { name: "关闭通知", exact: true }).tap();
+      }
+      await page.setViewportSize({ width: 819, height: 720 });
+      await expect(rail).toHaveCount(0);
+      await page.setViewportSize({ width: 820, height: 720 });
+      await expect(rail).toBeVisible();
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await desktop.close();
+  }
+});
