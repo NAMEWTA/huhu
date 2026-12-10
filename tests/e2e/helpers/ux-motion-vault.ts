@@ -68,7 +68,7 @@ function prepareLedger(vault: string) {
 export async function openUxMotionApp() {
   using tasks = mkdtempDisposableSync(path.join(tmpdir(), "huhu-ux12-tasks-"));
   await seedTaskScrollVault(tasks.path, uxMotionRecordCount);
-  return openApp(
+  const desktop = await openApp(
     {},
     withPluginChoices({ tasks: true, inbox: true, ledger: true }, (vault) => {
       cpSync(tasks.path, vault, { recursive: true });
@@ -77,6 +77,24 @@ export async function openUxMotionApp() {
     }),
     process.env["HUHU_UX12_DESKTOP_APP"],
   );
+  return {
+    ...desktop,
+    async close() {
+      const child = desktop.app.process();
+      try {
+        if (child.exitCode === null && child.signalCode === null) {
+          // Keep the renderer connected until it has acknowledged the normal desktop quit.
+          await Promise.all([desktop.app.waitForEvent("close", { timeout: 30_000 }), desktop.app.evaluate(({ app }) => app.quit())]);
+        }
+      } catch (error) {
+        // Only the Electron launched for this disposable fixture belongs to this test.
+        child.kill("SIGKILL");
+        throw error;
+      } finally {
+        await desktop.close();
+      }
+    },
+  };
 }
 
 export async function readUxMotionCounts(page: Page) {
