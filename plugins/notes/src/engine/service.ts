@@ -69,7 +69,7 @@ const SEMANTIC_DIRS = new Set(
     .filter(([kind]) => kind !== "memory" && kind !== "wiki")
     .map(([, spec]) => spec.dir),
 );
-/** 笔记 = 普通 Markdown。Tasks/、Automations/ 等语义目录里的文件由各自的插件管理，不是笔记。 */
+/** 笔记 = 普通 Markdown。Tasks/、Task Runs/ 等语义目录里的文件由各自的插件管理，不是笔记。 */
 const isNoteFile = (p: string) => /\.md$/i.test(p) && !SEMANTIC_DIRS.has(p.split("/")[0] ?? "");
 const TEMPLATE_FOLDER = "模板";
 const isTemplateSource = (rel: string) => isNoteFile(rel.replace(/\.mdx$/i, ".md")) && !hasProtectedSegment(rel);
