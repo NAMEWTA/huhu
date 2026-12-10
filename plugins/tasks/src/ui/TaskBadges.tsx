@@ -45,9 +45,13 @@ export function folderBadgeLabels(tasks: Iterable<Pick<TaskDto, "folderId">>, fo
   return labels;
 }
 
-export function TaskFolderBadge({ task, badges }: { task: Pick<TaskDto, "folderId" | "folderPath" | "folderProblem">; badges: TaskFolderBadges }) {
+export function taskFolderBadgeProps(task: Pick<TaskDto, "folderId">, badges: TaskFolderBadges) {
+  const folder = task.folderId === null ? undefined : badges.foldersById.get(task.folderId);
+  return { folder, label: folder && (badges.labels.get(folder.id) ?? folder.name), onOpenFolder: badges.onOpenFolder };
+}
+
+export function TaskFolderBadge({ task, folder, label, onOpenFolder }: { task: Pick<TaskDto, "folderId" | "folderPath" | "folderProblem"> } & ReturnType<typeof taskFolderBadgeProps>) {
   const id = task.folderId;
-  const folder = id === null ? undefined : badges.foldersById.get(id);
   const dot = <span className="tasks-chip-dot" aria-hidden />;
   if (id !== null && !folder) {
     return (
@@ -67,10 +71,10 @@ export function TaskFolderBadge({ task, badges }: { task: Pick<TaskDto, "folderI
       style={taskColorStyle(folder?.colorSlot ?? null)}
       title={path}
       aria-label={`定位分类 ${path}`}
-      onClick={() => badges.onOpenFolder(id)}
+      onClick={() => onOpenFolder(id)}
     >
       {dot}
-      <span>{folder ? (badges.labels.get(folder.id) ?? folder.name) : "未分类"}</span>
+      <span>{label ?? "未分类"}</span>
     </button>
   );
 }

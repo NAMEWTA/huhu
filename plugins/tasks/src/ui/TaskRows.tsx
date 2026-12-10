@@ -2,11 +2,11 @@ import type { TaskDispatchSummary, TaskDto, TaskReachableDependent, TaskStatus }
 import { IconButton, SwipeActionRow } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Bell, Bot, CalendarClock, Check, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch, Plus, SquareCheck } from "lucide-react";
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { startTimeWaitingReason } from "../shared/task-board.js";
 import { formatInstant, readableReason, relativeDay } from "./format.js";
 import { t } from "./i18n.js";
-import { TaskFolderBadge, TaskTagBadges, type TaskFolderBadges } from "./TaskBadges.js";
+import { TaskFolderBadge, TaskTagBadges, taskFolderBadgeProps, type TaskFolderBadges } from "./TaskBadges.js";
 import { canOrganize, type TaskSelection } from "./TaskOrganization.js";
 
 export interface RowContext {
@@ -30,6 +30,29 @@ export interface RowContext {
   onDelete(task: TaskDto, invoker: HTMLElement): void;
   onRemoved(task: TaskDto): void;
   onOpenTask(id: string): void;
+}
+
+type RowActions = Pick<RowContext, "onStatus" | "onOpen" | "onDelete"> & {
+  onOpenFolder: TaskFolderBadges["onOpenFolder"];
+  onPick: TaskSelection["toggle"];
+};
+
+/** Row controls retain their handlers while decisions use the latest committed workbench state. */
+export function useTaskRowActions(actions: RowActions): RowActions {
+  const latest = useRef(actions);
+  useLayoutEffect(() => {
+    latest.current = actions;
+  }, [actions]);
+  return useMemo<RowActions>(
+    () => ({
+      onStatus: (...args) => latest.current.onStatus(...args),
+      onOpen: (task) => latest.current.onOpen(task),
+      onDelete: (...args) => latest.current.onDelete(...args),
+      onOpenFolder: (id) => latest.current.onOpenFolder(id),
+      onPick: (task) => latest.current.onPick(task),
+    }),
+    [],
+  );
 }
 
 /** 行首完成圆圈：实心轮廓=可做，虚线=等待，打勾=已完成。与标题各自命中、各自聚焦。 */
@@ -80,35 +103,42 @@ function Piece({ icon: Icon, tone, children, title }: { icon: typeof Clock; tone
 }
 
 /** 次行信息：分类路径（可直达）、截止、等待原因、解锁数、Agent 摘要。 */
-function RowMeta({ task, ctx, showInherited, done }: { task: TaskDto; ctx: RowContext; showInherited: boolean; done: boolean }) {
+function RowMeta({
+  task,
+  today,
+  zone,
+  summary,
+  showInherited,
+  done,
+  ...folderBadge
+}: { task: TaskDto; today: string; zone: string; summary: TaskDispatchSummary | undefined; showInherited: boolean; done: boolean } & ReturnType<typeof taskFolderBadgeProps>) {
   const agent = task.type === "agent";
-  const summary = agent ? ctx.summary(task) : undefined;
   const inherited = showInherited && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.effectiveDue !== null;
   const prerequisites = task.waitingReasons.filter((reason) => reason.startsWith("等待前置")).length;
   const pendingStart = task.startAt && task.waitingReasons.includes(startTimeWaitingReason(task.startAt)) ? task.startAt : null;
   const problem = task.dependencyProblems[0];
   return (
     <div className="tasks-row-meta">
-      <TaskFolderBadge task={task} badges={ctx.folderBadges} />
+      <TaskFolderBadge task={task} {...folderBadge} />
       <TaskTagBadges tags={task.tags} />
       {task.due ? (
-        <Piece icon={Clock} tone={!done && task.due < ctx.today ? "danger" : !done && task.due === ctx.today ? "warn" : undefined}>
-          <time dateTime={task.due}>{relativeDay(task.due, ctx.today)}</time>
+        <Piece icon={Clock} tone={!done && task.due < today ? "danger" : !done && task.due === today ? "warn" : undefined}>
+          <time dateTime={task.due}>{relativeDay(task.due, today)}</time>
         </Piece>
       ) : null}
       {inherited && !done ? (
         <Piece icon={CornerDownRight} tone="warn">
-          {task.due ? t.laterThanFollowing : t.followingDue(relativeDay(task.effectiveDue, ctx.today))}
+          {task.due ? t.laterThanFollowing : t.followingDue(relativeDay(task.effectiveDue, today))}
         </Piece>
       ) : null}
       {!done && prerequisites > 0 ? (
-        <Piece icon={GitBranch} title={task.waitingReasons.map((reason) => readableReason(reason, ctx.zone)).join("；")}>
+        <Piece icon={GitBranch} title={task.waitingReasons.map((reason) => readableReason(reason, zone)).join("；")}>
           {t.waitingFor(prerequisites)}
         </Piece>
       ) : null}
       {!done && pendingStart ? (
         <Piece icon={CalendarClock}>
-          <time dateTime={pendingStart}>{t.availableAt(formatInstant(pendingStart, ctx.zone))}</time>
+          <time dateTime={pendingStart}>{t.availableAt(formatInstant(pendingStart, zone))}</time>
         </Piece>
       ) : null}
       {!done && task.readiness === "ready" && task.unlocksCount > 0 ? (
@@ -204,18 +234,101 @@ export function TaskRow({
 }) {
   const [expanded, setExpanded] = useState(false);
   const chainId = useId();
-  const followingOpen = ctx.hasFollowing(task);
+  const toggleChain = useCallback(() => setExpanded((value) => !value), []);
+  const followingOpen = showChain && ctx.hasFollowing(task);
   const preview = ctx.preview(task);
-  const previewing = preview === "completed" && task.status !== "completed";
-  const status = preview ?? task.status;
+  const selection = ctx.selection;
+  const collapsing = ctx.removing.has(task.id);
+  return (
+    <div className="tasks-row-wrap">
+      <TaskRowFace
+        task={task}
+        today={ctx.today}
+        zone={ctx.zone}
+        status={preview ?? task.status}
+        previewing={preview === "completed" && task.status !== "completed"}
+        pending={ctx.pending(task)}
+        readOnly={ctx.readOnly || !canOrganize(task)}
+        summary={task.type === "agent" ? ctx.summary(task) : undefined}
+        current={ctx.selectedId === task.id}
+        chosen={selection?.selected.has(task.id) ?? false}
+        canPick={selection?.eligible.has(task.id) ?? false}
+        onPick={selection?.toggle}
+        fresh={fresh}
+        railX={railX}
+        calendar={calendar}
+        showChain={showChain}
+        chainId={followingOpen ? chainId : undefined}
+        expanded={expanded}
+        toggleChain={toggleChain}
+        collapsing={collapsing}
+        onCollapsed={collapsing ? ctx.onRemoved : undefined}
+        onStatus={ctx.onStatus}
+        onOpen={ctx.onOpen}
+        onDelete={ctx.onDelete}
+        {...taskFolderBadgeProps(task, ctx.folderBadges)}
+      />
+      {!selection && followingOpen && expanded ? (
+        <div id={chainId}>
+          <ChainLines task={task} ctx={ctx} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type TaskRowFaceProps = Pick<RowContext, "today" | "zone" | "readOnly" | "onStatus" | "onOpen" | "onDelete"> &
+  ReturnType<typeof taskFolderBadgeProps> & {
+    task: TaskDto;
+    status: TaskStatus;
+    previewing: boolean;
+    pending: boolean;
+    summary: TaskDispatchSummary | undefined;
+    current: boolean;
+    chosen: boolean;
+    canPick: boolean;
+    onPick: TaskSelection["toggle"] | undefined;
+    fresh: boolean;
+    railX: number | undefined;
+    calendar: ReactNode;
+    showChain: boolean;
+    chainId: string | undefined;
+    expanded: boolean;
+    toggleChain(): void;
+    collapsing: boolean;
+    onCollapsed: RowContext["onRemoved"] | undefined;
+  };
+
+const TaskRowFace = memo(function TaskRowFace({
+  task,
+  today,
+  zone,
+  status,
+  previewing,
+  pending,
+  readOnly,
+  summary,
+  current,
+  chosen,
+  canPick,
+  onPick,
+  fresh,
+  railX,
+  calendar,
+  showChain,
+  chainId,
+  expanded,
+  toggleChain,
+  collapsing,
+  onCollapsed,
+  onStatus,
+  onOpen,
+  onDelete,
+  ...folderBadge
+}: TaskRowFaceProps) {
   const done = status === "completed";
   const attention = task.comments.filter((comment) => comment.source === "agent" && comment.ask).length;
-  const readOnly = ctx.readOnly || !canOrganize(task);
-  const selection = ctx.selection;
-  const chosen = selection?.selected.has(task.id) ?? false;
-  const current = ctx.selectedId === task.id;
-  const canPick = selection?.eligible.has(task.id) ?? false;
-  const canSwipeComplete = !done && !ctx.pending(task) && !readOnly;
+  const canSwipeComplete = !done && !pending && !readOnly;
   const state = done ? "done" : task.readiness === "ready" ? "ready" : "wait";
   const row = (
     <div
@@ -225,16 +338,16 @@ export function TaskRow({
       data-testid="task-row"
       data-state={state}
     >
-      {selection ? (
+      {onPick ? (
         <label className="tasks-row-pick">
-          <input type="checkbox" aria-label={`选择 ${task.title}`} checked={chosen} disabled={!canPick} onChange={() => selection.toggle(task)} />
+          <input type="checkbox" aria-label={`选择 ${task.title}`} checked={chosen} disabled={!canPick} onChange={() => onPick(task)} />
           {chosen ? <SquareCheck size={15} aria-hidden /> : <Plus size={15} aria-hidden />}
         </label>
       ) : (
-        <TaskCompletion task={task} status={status} previewing={previewing} pending={ctx.pending(task)} readOnly={readOnly} onStatus={ctx.onStatus} />
+        <TaskCompletion task={task} status={status} previewing={previewing} pending={pending} readOnly={readOnly} onStatus={onStatus} />
       )}
       <div className="tasks-row-body">
-        <button type="button" className="tasks-row-open" data-testid="task-open" aria-label={t.openTask(task.title)} title={task.title} aria-current={current ? "true" : undefined} onClick={() => ctx.onOpen(task)}>
+        <button type="button" className="tasks-row-open" data-testid="task-open" aria-label={t.openTask(task.title)} title={task.title} aria-current={current ? "true" : undefined} onClick={() => onOpen(task)}>
           <span className="tasks-row-title">{task.title}</span>
           {showChain && task.chainProgress ? (
             <small className="tasks-chain-progress">
@@ -243,11 +356,11 @@ export function TaskRow({
           ) : null}
           {attention > 0 ? <span className="tasks-attention">{t.attention(attention)}</span> : null}
         </button>
-        <RowMeta task={task} ctx={ctx} showInherited={showChain} done={done} />
+        <RowMeta task={task} today={today} zone={zone} summary={summary} showInherited={showChain} done={done} {...folderBadge} />
         {calendar ? <small className="tasks-row-note tasks-calendar-marks">{calendar}</small> : null}
         {task.recoveryProblem ? <small className="tasks-row-note">{task.recoveryProblem}</small> : null}
       </div>
-      {!selection && showChain && followingOpen ? (
+      {!onPick && chainId ? (
         <IconButton
           icon={ChevronDown}
           size={15}
@@ -256,35 +369,28 @@ export function TaskRow({
           label={expanded ? t.collapseFollowing(task.title) : t.expandFollowing(task.title)}
           aria-expanded={expanded}
           aria-controls={chainId}
-          onClick={() => setExpanded((value) => !value)}
+          onClick={toggleChain}
         />
       ) : null}
     </div>
   );
   return (
-    <div className="tasks-row-wrap">
-      <SwipeActionRow
-        className="tasks-swipe"
-        data-chain={showChain && followingOpen ? "" : undefined}
-        data-selected={chosen || current ? "" : undefined}
-        label={task.title}
-        disabled={readOnly || Boolean(selection) || Boolean(task.recoveryProblem)}
-        disabledReason={t.readOnlyReason}
-        collapsing={ctx.removing.has(task.id)}
-        onCollapsed={() => ctx.onRemoved(task)}
-        onDelete={(invoker) => ctx.onDelete(task, invoker)}
-        {...(canSwipeComplete && { swipeRight: { label: t.swipeComplete, onTrigger: () => ctx.onStatus(task, "completed") } })}
-      >
-        {row}
-      </SwipeActionRow>
-      {!selection && showChain && followingOpen && expanded ? (
-        <div id={chainId}>
-          <ChainLines task={task} ctx={ctx} />
-        </div>
-      ) : null}
-    </div>
+    <SwipeActionRow
+      className="tasks-swipe"
+      data-chain={chainId ? "" : undefined}
+      data-selected={chosen || current ? "" : undefined}
+      label={task.title}
+      disabled={readOnly || Boolean(onPick) || Boolean(task.recoveryProblem)}
+      disabledReason={t.readOnlyReason}
+      collapsing={collapsing}
+      {...(onCollapsed && { onCollapsed: () => onCollapsed(task) })}
+      onDelete={(invoker) => onDelete(task, invoker)}
+      {...(canSwipeComplete && { swipeRight: { label: t.swipeComplete, onTrigger: () => onStatus(task, "completed") } })}
+    >
+      {row}
+    </SwipeActionRow>
   );
-}
+});
 
 /** 整行可折叠的组：标题行显示条数。组内用同一圆角框。 */
 export function TaskGroup({ id, label, count, tone, collapsed, onToggle, children }: { id: string; label: string; count: number; tone?: "danger" | "warn"; collapsed: boolean; onToggle(): void; children: ReactNode }) {

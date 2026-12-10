@@ -38,7 +38,7 @@ import { FolderViewSwitch, GraphBody, MAX_LANES, type FolderView } from "./TaskF
 import { CalendarBody, CompletedBody, FolderBody, FolderMenuButton, GraphPage, NavToggle, NextBody, NextHeaderActions, PageShell, SearchBody, type FoldState, type ListStatus } from "./TaskPages.js";
 import { TaskQuickAdd, useTaskQuickDrafts } from "./TaskQuickAdd.js";
 import { isOpenSelect } from "./task-keys.js";
-import type { RowContext } from "./TaskRows.js";
+import { useTaskRowActions, type RowContext } from "./TaskRows.js";
 import { AutomationsLink, ROOT_KEY, TasksNav, type PageKey } from "./TasksNav.js";
 import { batchTaskSelection, completedDays, folderTasksInScope, isFiltered, NO_FILTER, nextCount, nextSections, searchTasks } from "./task-lists.js";
 import { BatchHeader, BatchToolbar, canOrganize, TaskDeletionRecovery, TaskOrganizationDialog, type OrganizationOutcome, type TaskDeleteReceipt, type TaskOperation } from "./TaskOrganization.js";
@@ -456,19 +456,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     requestAnimationFrame(() => workspace.current?.querySelector<HTMLElement>('[data-testid="task-folder-link"][aria-current="page"]')?.focus());
   }
 
-  const ctx: RowContext = {
-    today,
-    zone,
-    readOnly: !writable,
-    preview: previewOf,
-    pending: (task) => pending.has(task.id),
-    summary: (task) => summaries.get(summaryKey(task)),
-    taskById: (id) => taskById.get(id),
-    hasFollowing: (task) => task.dependentIds.some((id) => taskById.get(id)?.status === "open"),
-    selectedId,
-    selection,
-    folderBadges: { foldersById, labels: folderBadgeLabels(badgeRows, foldersById), onOpenFolder: locateFolder },
-    removing: new Set(removed?.view === rowView && !removed.settled ? [removed.task.id] : []),
+  const { onOpenFolder, onPick, ...rowActions } = useTaskRowActions({
     onStatus: (task, next) => changeStatus(task, next, true),
     onOpen: open,
     onDelete: (task) => {
@@ -483,6 +471,23 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
           ),
         });
     },
+    onOpenFolder: locateFolder,
+    onPick: (task) => selection?.toggle(task),
+  });
+  const ctx: RowContext = {
+    today,
+    zone,
+    readOnly: !writable,
+    preview: previewOf,
+    pending: (task) => pending.has(task.id),
+    summary: (task) => summaries.get(summaryKey(task)),
+    taskById: (id) => taskById.get(id),
+    hasFollowing: (task) => task.dependentIds.some((id) => taskById.get(id)?.status === "open"),
+    selectedId,
+    selection: selection && { ...selection, toggle: onPick },
+    folderBadges: { foldersById, labels: folderBadgeLabels(badgeRows, foldersById), onOpenFolder },
+    removing: new Set(removed?.view === rowView && !removed.settled ? [removed.task.id] : []),
+    ...rowActions,
     onRemoved: (task) => {
       if (removed?.task.id !== task.id) return;
       setRemoved({ ...removed, settled: true });

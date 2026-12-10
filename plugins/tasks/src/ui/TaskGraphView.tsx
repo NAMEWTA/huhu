@@ -13,7 +13,7 @@ import { layout, type Layout } from "./graph-layout.js";
 import { edgeKey, lineage, nodeSize, widest, type Size } from "./graph-scene.js";
 import { t } from "./i18n.js";
 import { isOpenSelect } from "./task-keys.js";
-import { folderBadgeLabels, TaskFolderBadge, type FoldersById, type TaskFolderBadges } from "./TaskBadges.js";
+import { folderBadgeLabels, TaskFolderBadge, taskFolderBadgeProps, type FoldersById, type TaskFolderBadges } from "./TaskBadges.js";
 import type { TaskSelection } from "./TaskOrganization.js";
 import "./task-graph.css";
 
@@ -531,7 +531,7 @@ function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
           <span className="tasks-gnode-title">{data.task.title}</span>
         </button>
         <div className="tasks-gnode-meta">
-          <TaskFolderBadge task={data.task} badges={data.folderBadges} />
+          <TaskFolderBadge task={data.task} {...taskFolderBadgeProps(data.task, data.folderBadges)} />
           <span id={metaId} className="tasks-gnode-status">
             {data.meta}
           </span>
