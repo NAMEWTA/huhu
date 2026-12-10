@@ -8,7 +8,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import "../ok/ok-globals.css";
 import "../editor.css";
 import { CommentScopeProvider } from "@/comments/store";
-import { PageListProvider, type PageListSnapshot } from "@/components/PageListContext";
+import { PageListProvider } from "@/components/PageListContext";
 import { PropertyProvider } from "@/components/PropertyContext";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LocalReferenceContext, type LocalReferenceHost } from "@/editor/components/live-doc-pool";
@@ -34,8 +34,6 @@ export interface OkRootProps {
   host?: Partial<OkHost>;
   /** 宿主路由（页面清单、文档清单等，来自 plugins/notes 的资源能力） */
   routes?: HostRoutes;
-  /** 已由宿主物化的引用清单，例如紧凑编辑器的 Vault 快照。 */
-  pageListSnapshot?: PageListSnapshot;
   config?: HostEditorConfig;
   /** 变化（如切换 Vault）时销毁全部编辑表示与 editor-cache */
   poolKey?: string;
@@ -84,7 +82,7 @@ export function okRootClassName(dark: boolean, className?: string): string {
   return `ok-root${dark ? " dark" : ""}${className ? ` ${className}` : ""}`;
 }
 
-export function OkRoot({ children, locale, host, routes, pageListSnapshot, config, poolKey, commentScope, documentHost, localReferences, acceptSidebarDrop, className, style }: OkRootProps) {
+export function OkRoot({ children, locale, host, routes, config, poolKey, commentScope, documentHost, localReferences, acceptSidebarDrop, className, style }: OkRootProps) {
   const dark = useHuhuDarkClass();
   const [ready, setReady] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -163,7 +161,7 @@ export function OkRoot({ children, locale, host, routes, pageListSnapshot, confi
               <HostConfigProvider config={config ?? {}}>
                 <DocumentProvider {...(documentHost ? { host: documentHost } : {})}>
                   <OkFetchContext value={request}>
-                    <PageListProvider {...(pageListSnapshot && { snapshot: pageListSnapshot })}>
+                    <PageListProvider>
                       <PropertyProvider>
                         <CommentScopeProvider scope={commentScope}>
                           <LocalReferenceContext value={localReferences ?? null}>{children}</LocalReferenceContext>

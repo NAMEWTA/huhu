@@ -5,7 +5,7 @@ import {
   createTargetNamespace,
 } from '@inkeep/open-knowledge-core/utils/target-namespace';
 import { t } from '@lingui/core/macro';
-import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, type ReactNode, use, useEffect, useRef, useState } from 'react';
 import {
   buildPageIconsIndex,
   buildPagesByBasenameIndex,
@@ -57,17 +57,6 @@ interface PageSummary {
   docExt?: string;
   icon?: string;
 }
-
-interface DocumentPaths {
-  assetPaths: Iterable<string>;
-  folderPaths: Iterable<string>;
-  filePaths: Iterable<string>;
-}
-
-export type PageListSnapshot = Readonly<Omit<PageListContextValue, 'loading' | 'error' | 'refetch' | 'addPage'>> & {
-  readonly pageIcons: ReadonlyMap<string, string>;
-  readonly explicitFolderPaths: ReadonlySet<string>;
-};
 
 interface DocumentListEntry {
   kind?: 'document' | 'asset' | 'folder' | 'file';
@@ -122,7 +111,11 @@ async function loadPages(request: typeof fetch): Promise<PageSummary[]> {
   return [];
 }
 
-async function loadDocumentListSummary(request: typeof fetch): Promise<DocumentPaths> {
+async function loadDocumentListSummary(request: typeof fetch): Promise<{
+  assetPaths: string[];
+  folderPaths: string[];
+  filePaths: string[];
+}> {
   const { ok, status, body } = await fetchDocumentListShared(request);
   if (!ok) {
     throw new Error(parseApiError(body) ?? `/api/documents responded with ${status}`);
@@ -157,34 +150,14 @@ function logLoadAssetsError(err: unknown) {
   console.warn('[PageListContext] Failed to load referenced assets:', err);
 }
 
-export function buildPageListSnapshot(
-  summaries: readonly PageSummary[],
-  paths: DocumentPaths,
-): PageListSnapshot {
-  const pages = createTargetNamespace('document', summaries.map((page) => page.docName));
-  const pageMeta = new Map(
-    summaries.map(({ docName, size, modified, docExt, icon }) => [docName, { size, modified, docExt, icon }] as const),
-  );
-  const explicitFolderPaths = new Set(paths.folderPaths);
-  return {
-    pages,
-    pagesBySlug: buildPagesBySlugIndex(pages, toWikiLinkSlug),
-    pagesByBasename: buildPagesByBasenameIndex(pages, toWikiLinkSlug),
-    pageTitles: new Map(summaries.map((page) => [page.docName, page.title] as const)),
-    pageMeta,
-    pageIcons: buildPageIconsIndex(pageMeta),
-    explicitFolderPaths,
-    folderPaths: createTargetNamespace('folder', [...deriveKnownFolderPaths(pages), ...explicitFolderPaths]),
-    assetPaths: createTargetNamespace('file', paths.assetPaths),
-    filePaths: createTargetNamespace('file', paths.filePaths),
-  };
-}
-
-const emptySnapshot = buildPageListSnapshot([], { assetPaths: [], folderPaths: [], filePaths: [] });
-
-export function PageListProvider({ children, snapshot }: { children: ReactNode; snapshot?: PageListSnapshot }) {
+export function PageListProvider({ children }: { children: ReactNode }) {
   const request = useOkFetch();
-  const [serverSnapshot, setServerSnapshot] = useState(emptySnapshot);
+  const [serverPages, setServerPages] = useState(new Set<string>());
+  const [serverPageTitles, setServerPageTitles] = useState(new Map<string, string>());
+  const [serverPageMeta, setServerPageMeta] = useState(new Map<string, PageMeta>());
+  const [serverAssetPaths, setServerAssetPaths] = useState(new Set<string>());
+  const [serverFolderPaths, setServerFolderPaths] = useState(new Set<string>());
+  const [serverFilePaths, setServerFilePaths] = useState(new Set<string>());
   const [optimisticPages, setOptimisticPages] = useState(new Set<string>());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -210,13 +183,31 @@ export function PageListProvider({ children, snapshot }: { children: ReactNode; 
         if (requestId !== latestRequestIdRef.current) return;
         if (pageSummaries === null) return;
         const pageNames = new Set(pageSummaries.map((page) => page.docName));
-        setServerSnapshot((current) =>
-          buildPageListSnapshot(pageSummaries, documentList ?? {
-            assetPaths: current.assetPaths,
-            folderPaths: current.explicitFolderPaths,
-            filePaths: current.filePaths,
-          }),
+        setServerPages(pageNames);
+        setServerPageTitles(
+          new Map(pageSummaries.map((page) => [page.docName, page.title] as const)),
         );
+        setServerPageMeta(
+          new Map(
+            pageSummaries.map(
+              (page) =>
+                [
+                  page.docName,
+                  {
+                    size: page.size,
+                    modified: page.modified,
+                    docExt: page.docExt,
+                    icon: page.icon,
+                  },
+                ] as const,
+            ),
+          ),
+        );
+        if (documentList !== null) {
+          setServerAssetPaths(new Set(documentList.assetPaths));
+          setServerFolderPaths(new Set(documentList.folderPaths));
+          setServerFilePaths(new Set(documentList.filePaths));
+        }
         setOptimisticPages((prev) => pruneConfirmedOptimisticPages(prev, pageNames));
         setError(null);
         pageListReady();
@@ -233,7 +224,6 @@ export function PageListProvider({ children, snapshot }: { children: ReactNode; 
   }
 
   function refetch() {
-    if (snapshot) return;
     return runRefresh(documentTeardownRef.current?.isUnloading() !== true);
   }
 
@@ -247,15 +237,8 @@ export function PageListProvider({ children, snapshot }: { children: ReactNode; 
     setError(null);
   }
 
-  const supplied = snapshot !== undefined;
-  useEffect(() => {
-    if (!snapshot) return;
-    setOptimisticPages((prev) => prev.size ? pruneConfirmedOptimisticPages(prev, snapshot.pages) : prev);
-  }, [snapshot]);
-
   // biome-ignore lint/correctness/useExhaustiveDependencies: restart for a new host transport
   useEffect(() => {
-    if (supplied) return;
     documentTeardownRef.current = installDocumentTeardownObserver();
     let requestedWhileLive = true;
     const scheduler = createRefreshScheduler(() => {
@@ -294,29 +277,50 @@ export function PageListProvider({ children, snapshot }: { children: ReactNode; 
       documentTeardownRef.current?.uninstall();
       documentTeardownRef.current = null;
     };
-  }, [request, supplied]);
+  }, [request]);
 
-  const base = snapshot ?? serverSnapshot;
-  const data = useMemo(() => {
-    if (optimisticPages.size === 0) return base;
-    const pages = asTargetNamespace('document', mergePageSets(base.pages, optimisticPages));
-    return {
-      ...base,
-      pages,
-      pageTitles: mergePageTitles(base.pageTitles, optimisticPages),
-      folderPaths: createTargetNamespace('folder', [...deriveKnownFolderPaths(pages), ...base.explicitFolderPaths]),
-      pagesBySlug: buildPagesBySlugIndex(pages, toWikiLinkSlug),
-      pagesByBasename: buildPagesByBasenameIndex(pages, toWikiLinkSlug),
-    };
-  }, [base, optimisticPages]);
+  const pages = asTargetNamespace('document', mergePageSets(serverPages, optimisticPages));
+  const pageTitles = mergePageTitles(serverPageTitles, optimisticPages);
+  const pageMeta: ReadonlyMap<string, PageMeta> = serverPageMeta;
+  const assetPaths = asTargetNamespace('file', serverAssetPaths);
+  const filePaths = asTargetNamespace('file', serverFilePaths);
+  const folderPaths = createTargetNamespace('folder', [
+    ...deriveKnownFolderPaths(pages),
+    ...serverFolderPaths,
+  ]);
+  const pagesBySlug = buildPagesBySlugIndex(pages, toWikiLinkSlug);
+  const pagesByBasename = buildPagesByBasenameIndex(pages, toWikiLinkSlug);
+  const pageIcons = buildPageIconsIndex(serverPageMeta);
 
   useEffect(() => {
-    const { pages, folderPaths, pagesBySlug, pagesByBasename, assetPaths, filePaths, pageIcons } = data;
-    setPageListCache({ pages, folderPaths, pagesBySlug, pagesByBasename, assetPaths, filePaths, pageIcons });
-  }, [data]);
+    setPageListCache({
+      pages,
+      folderPaths,
+      pagesBySlug,
+      pagesByBasename,
+      assetPaths,
+      filePaths,
+      pageIcons,
+    });
+  }, [pages, folderPaths, pagesBySlug, pagesByBasename, assetPaths, filePaths, pageIcons]);
 
   return (
-    <PageListContext value={{ ...data, loading: !supplied && loading, error, refetch, addPage }}>
+    <PageListContext
+      value={{
+        pages,
+        pagesBySlug,
+        pagesByBasename,
+        pageTitles,
+        pageMeta,
+        folderPaths,
+        assetPaths,
+        filePaths,
+        loading,
+        error,
+        refetch,
+        addPage,
+      }}
+    >
       {children}
     </PageListContext>
   );
