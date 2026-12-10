@@ -1,6 +1,6 @@
-import { ledgerBusinessDate, ledgerDecimalToMinor } from "@huhu/contracts";
+import { ledgerBusinessDate, ledgerDecimalToMinor, PlanMutationResultSchema, type PlanOperationInput } from "@huhu/contracts";
 import { Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Select, SwipeCategoryBar } from "@huhu/ui";
-import { randomUuidV4, useCapability, useEngine, useTaskAutomationViews, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
+import { randomUuidV4, useCapability, useEngine, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
 import type { AccountsView } from "../shared/entries.js";
@@ -9,13 +9,15 @@ import { LedgerLayout } from "./LedgerLayout.js";
 import type { CycleTarget } from "./OverviewActivity.js";
 import { displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
 
+type PlanSummary = NonNullable<RecurringList["rows"][number]["plan"]>;
+type PlanWrite = PlanOperationInput & { operation: "delete" | "pause" | "resume" };
+
 export function LedgerRecurringPage({
   book,
   readOnly,
   onNavigate,
   linkedPlanId,
   headingRef,
-  registerLeaveGuard,
   loans,
   target,
 }: {
@@ -24,22 +26,24 @@ export function LedgerRecurringPage({
   onNavigate: ModuleProps["onNavigate"];
   linkedPlanId: string | undefined;
   headingRef: RefObject<HTMLHeadingElement | null> | undefined;
-  registerLeaveGuard: ModuleProps["registerLeaveGuard"];
   loans: ReactNode;
   target: CycleTarget | undefined;
 }) {
   const engine = useEngine();
   const result = useCapability<RecurringList>("ledger.recurring.list", { bookId: book.id });
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
-  const PlanScheduleControls = useTaskAutomationViews()?.PlanScheduleControls;
+  const [calendar, setCalendar] = useState<RecurringList["rows"][number] | null>(null);
   const [draft, setDraft] = useState<{ id: string; revision: string } | null>(null);
   const [cycleTab, setCycleTab] = useState<CycleTarget>("fixed");
   const tab = target ?? cycleTab;
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [pending, setPending] = useState<PlanWrite | null>(null);
+  const [deleting, setDeleting] = useState<PlanSummary>();
   const [feedback, setFeedback] = useState("");
   const action = useLedgerAction();
   const createForm = useId();
   const linkedHeading = useRef<HTMLHeadingElement>(null);
+  const keepPlan = useRef<HTMLButtonElement>(null);
   const linkedRow = result.data?.rows.find(({ rule }) => rule.planId === linkedPlanId)?.rule.id;
   useEffect(() => {
     if (target) setCycleTab(target);
@@ -57,7 +61,7 @@ export function LedgerRecurringPage({
   const day = accounts.data?.businessDate;
   const zone = accounts.data?.zone;
 
-  function center(plan: { planId: string }) {
+  function center(plan: PlanSummary) {
     if (!onNavigate) return;
     writeAutomationPlanLink(engine.vaultId, plan.planId);
     onNavigate("automations");
@@ -90,6 +94,19 @@ export function LedgerRecurringPage({
     }
   }
 
+  async function writePlan(intent: PlanWrite) {
+    setPending(intent);
+    const { operation, ...input } = intent;
+    const reply = await action.run<typeof PlanMutationResultSchema._output>(`automations.plans.${operation}`, input, true, intent.intentId);
+    if (!reply) return;
+    setPending(null);
+    if (reply.outcome === "not-accepted") action.setError(reply.error.kind === "revision-conflict" ? "计划已变化，请重新核对。" : "当前计划无法执行此操作。");
+    if (reply.outcome === "completed") {
+      setDeleting(undefined);
+      setFeedback(operation === "resume" ? "原计划已启用。" : operation === "delete" ? "原计划已删除。" : "原计划已暂停。");
+    }
+  }
+
   async function retry(ruleId: string, periodId: string) {
     if (!result.data) return;
     const period = await action.run<RecurringPeriod>("ledger.recurring.retry", { bookId: book.id, ruleId, periodId, expectedRevision: result.data.revision });
@@ -103,7 +120,12 @@ export function LedgerRecurringPage({
       </h2>
       {feedback ? <Banner tone="blue">{feedback}</Banner> : null}
       {result.isPending ? <Banner tone="blue">正在读取固定收支…</Banner> : null}
-      {result.error || (!draft && action.error) ? <Banner tone="danger">{result.error?.message ?? action.error}</Banner> : null}
+      {result.error || (!draft && !deleting && action.error) ? <Banner tone="danger">{result.error?.message ?? action.error}</Banner> : null}
+      {pending && !deleting ? (
+        <Button disabled={action.working} onClick={() => void writePlan(pending)}>
+          核对原计划操作
+        </Button>
+      ) : null}
       {result.data && (
         <DataTable
           label="固定收支"
@@ -134,17 +156,43 @@ export function LedgerRecurringPage({
               ),
             },
             { id: "next", header: "下次日期", cell: ({ plan }) => (plan?.nextAt ? `下次或待补 ${zone ? ledgerBusinessDate(plan.nextAt, zone) : plan.nextAt}` : "暂无下次") },
-            { id: "state", header: "状态", cell: ({ plan }) => <Badge>{plan?.intent === "enabled" ? "已启用" : plan?.state === "retired" ? "已删除" : plan ? "已暂停" : "计划待核对"}</Badge> },
+            { id: "state", header: "状态", cell: ({ plan }) => <Badge>{plan?.state === "retired" ? "已删除" : plan?.intent === "enabled" ? "已启用" : plan ? "已暂停" : "计划待核对"}</Badge> },
           ]}
           rowActions={({ rule, plan, periods }) => (
             <div className="ledger-recurring-actions">
               <div className="hu-toolbar">
                 <Button onClick={() => setPreviewId(rule.id)}>预览固定收支补期</Button>
-                {plan && plan.state !== "retired" && PlanScheduleControls ? <PlanScheduleControls plan={plan} writable={writable} changed={result.refetch} registerLeaveGuard={registerLeaveGuard} /> : null}
+                {writable && plan && plan.state !== "retired" ? <Button onClick={() => { action.clearError(); setCalendar({ rule, plan, periods }); }}>修改日历</Button> : null}
                 {plan && onNavigate && plan.state !== "retired" ? <Button onClick={() => center(plan)}>在自动化中心管理计划</Button> : null}
                 {writable && !plan ? (
                   <Button disabled={action.working} onClick={() => void action.run("ledger.recurring.ensurePlan", { bookId: book.id, ruleId: rule.id })}>
                     核对并补全原计划
+                  </Button>
+                ) : null}
+                {writable && plan && plan.state !== "retired" ? (
+                  <Button
+                    disabled={action.working || !!pending}
+                    onClick={() => {
+                      action.clearError();
+                      setDeleting(plan);
+                    }}
+                  >
+                    删除计划
+                  </Button>
+                ) : null}
+                {writable && plan && plan.state !== "retired" ? (
+                  <Button
+                    disabled={action.working || !!pending}
+                    onClick={() =>
+                      void writePlan({
+                        operation: plan.intent === "enabled" ? "pause" : "resume",
+                        planId: plan.planId,
+                        expectedRevision: plan.revision,
+                        intentId: randomUuidV4(),
+                      })
+                    }
+                  >
+                    {plan.intent === "enabled" ? "暂停计划" : "启用计划"}
                   </Button>
                 ) : null}
               </div>
@@ -203,7 +251,63 @@ export function LedgerRecurringPage({
         renderPanel={(category) => (category === "loan" ? loans : fixedCycles)}
       />
 
+      {calendar?.plan ? (
+        <Dialog open title="修改固定收支日历" error={action.error} onClose={() => { if (!action.working) setCalendar(null); }}>
+          <form className="hu-stack" onSubmit={async (event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            const intentId = randomUuidV4();
+            const saved = await action.run("ledger.recurring.editCalendar", {
+              bookId: book.id, ruleId: calendar.rule.id, expectedPlanRevision: calendar.plan!.revision,
+              frequency: fieldValue(data, "frequency"), startOn: fieldValue(data, "date"), intentId,
+            }, true, intentId);
+            if (saved) { setCalendar(null); setFeedback("原计划日历已更新。"); }
+          }}>
+            <CalendarDateField label="起始业务日" showLabel name="date" required defaultValue={calendar.rule.startOn} {...(zone && { timeZone: zone })} />
+            <LedgerField label="重复周期"><Select name="frequency" defaultValue={calendar.rule.frequency}>
+              {Object.entries(recurringLabels).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+            </Select></LedgerField>
+            <Button type="submit" variant="primary" disabled={action.working}>保存日历</Button>
+          </form>
+        </Dialog>
+      ) : null}
       {previewId ? <Preview bookId={book.id} ruleId={previewId} close={() => setPreviewId(null)} /> : null}
+      {deleting ? (
+        <Dialog
+          open
+          title="删除固定收支计划"
+          error={action.error}
+          initialFocusRef={keepPlan}
+          onClose={() => {
+            if (!action.working && !pending) setDeleting(undefined);
+          }}
+          actions={
+            <>
+              <Button ref={keepPlan} disabled={action.working || !!pending} onClick={() => setDeleting(undefined)}>
+                取消
+              </Button>
+              <Button
+                variant="danger"
+                disabled={action.working}
+                onClick={() =>
+                  void writePlan(
+                    pending ?? {
+                      operation: "delete",
+                      planId: deleting.planId,
+                      expectedRevision: deleting.revision,
+                      intentId: randomUuidV4(),
+                    },
+                  )
+                }
+              >
+                {pending ? "核对原删除请求" : "删除计划"}
+              </Button>
+            </>
+          }
+        >
+          <p>删除「{deleting.title}」的未来计划，保留已生成的流水和期次回执。</p>
+        </Dialog>
+      ) : null}
       {draft ? (
         <Dialog
           open

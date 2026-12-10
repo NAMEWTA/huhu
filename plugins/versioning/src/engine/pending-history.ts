@@ -162,6 +162,7 @@ export class PendingHistory {
   private schedule(rel: string, slot: Pending, delay: number): void {
     if (this.closing) return;
     clearTimeout(slot.timer);
+    // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 重试已保存文件的待写历史，队列写完或服务关闭时结束。
     slot.timer = setTimeout(() => {
       slot.timer = undefined;
       void this.flush(rel, slot);

@@ -137,5 +137,5 @@ export type TaskScheduleAdmission = (source: RuleSource | FollowUpSource, taskId
 export interface TaskRuleDispatch {
   acceptRule(input: DispatchInput, source: RuleSource, beforeCommit?: () => void): Promise<DispatchReceipt>;
   readAcceptedRule?(input: DispatchInput, source: RuleSource): DispatchReceipt | null;
-  createFromRule(input: RuleTemplateTask): Promise<TaskDto>;
+  createFromRule(input: RuleTemplateTask, beforeCommit?: () => void): Promise<TaskDto>;
 }

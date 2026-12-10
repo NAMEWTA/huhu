@@ -1116,6 +1116,7 @@ export class TaskDispatch {
 
   private scheduleRecovery(): void {
     if (this.recoveryDelay === undefined || this.recoveryTimer || this.abort.signal.aborted || !(this.store.hasActive() || this.receipts.hasPending() || this.replies.hasPending() || this.automationRecovery?.hasPending())) return;
+    // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 仅在原派遣或回执尚待核对时重试，随恢复服务关闭。
     this.recoveryTimer = setTimeout(() => {
       this.recoveryTimer = undefined;
       void this.check();

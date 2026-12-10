@@ -77,6 +77,7 @@ export class WaitingWatcher {
 
   private schedule(): void {
     if (this.stopped || this.timer) return;
+    // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 重连 Core 事件订阅，订阅成功或停止时结束。
     this.timer = setTimeout(() => this.attempt(), this.delay);
     this.delay = Math.min(this.delay * 2, this.range.max);
   }
@@ -160,6 +161,7 @@ export class WaitingWatcher {
 
   private retryBindings() {
     if (this.stopped || this.retryTimer || this.pendingBindings.size === 0) return;
+    // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 重试已有等待事件的投递，绑定队列清空或订阅停止时结束。
     this.retryTimer = setTimeout(async () => {
       const batch = [...this.pendingBindings];
       for (const [id, sequence] of batch) {

@@ -1,13 +1,12 @@
-import { errors, isHuhuError, isWorkbenchCaller, PlanOccurrenceLinkSchema, PlanOccurrenceSchema, PlanRefSchema, PlanSummarySchema, PlanWriteResultSchema, PlanWriteSchema, type PlanSummary, type PlanWrite } from "@huhu/contracts";
+import { errors, isHuhuError, isWorkbenchCaller, PlanOccurrenceLinkSchema, OccurrenceDetailSchema, PlanRefSchema, PlanSummarySchema, PlanWriteResultSchema, PlanWriteSchema, type PlanSummary, type PlanWrite } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { PlanHomeSummary, summarizePlans } from "../shared/plan-directory.js";
 import { nextRuns, validateSchedule } from "../shared/cron.js";
-import type { FocusDeadlinePlans } from "./focus-deadline.js";
 import type { PeriodicPlans } from "./periodic-plans.js";
 import { hasLegacyTerminalEnvironment, type ActivationRecord, type AutomationsService } from "./service.js";
-import { ObservationEditView, ObservationInput, ObservationUpdateInput, type ObservationPlans } from "./observations.js";
 import { ScheduleGateView, type ScheduleGate } from "./schedule-gate.js";
+import type { PlanDatabase } from "./plan-database.js";
 import type { ReminderDeliveries } from "./reminder-deliveries.js";
 
 const identifier = PlanRefSchema.shape.planId;
@@ -49,7 +48,7 @@ export const planDescriptors = {
     name: "automations.plans.recoverEffect",
     scope: "write",
     input: PlanOccurrenceLinkSchema.extend({ effectId: identifier }),
-    output: PlanOccurrenceSchema,
+    output: OccurrenceDetailSchema,
     title: "核实或重试原效果",
     description: "按原发生和效果身份处理一项可恢复的效果。",
     risk: "high",
@@ -65,51 +64,20 @@ export const planDescriptors = {
     description: "以同一个意图 ID 和意图键提交计划修订。",
     risk: "high",
   }),
-  observationCreate: defineCapabilityDescriptor({
-    ...workbench,
-    name: "automations.plans.createObservation",
-    scope: "write",
-    idempotency: "durable",
-    input: ObservationInput,
-    output: PlanSummarySchema,
-    title: "建立状态观察",
-    description: "按间隔核对任务或会话，在条件满足时递送结果。",
-    risk: "high",
-  }),
-  observationRead: defineCapabilityDescriptor({
-    ...workbench,
-    name: "automations.plans.readObservation",
-    scope: "read",
-    input: PlanRefSchema.pick({ planId: true }),
-    output: ObservationEditView.nullable(),
-    title: "查看观察配置",
-    description: "返回当前的观察对象、触发条件和递送方式。",
-    risk: "normal",
-  }),
-  observationUpdate: defineCapabilityDescriptor({
-    ...workbench,
-    name: "automations.plans.updateObservation",
-    scope: "write",
-    idempotency: "durable",
-    input: ObservationUpdateInput,
-    output: PlanSummarySchema,
-    title: "修改状态观察",
-    description: "使用原观察计划及其修订更新配置。",
-    risk: "high",
-  }),
+
 };
 
 type Rule = ReturnType<AutomationsService["rule"]>;
 type CatalogueDeps = {
   rules: AutomationsService;
   activeRules(): Rule[];
-  observations: ObservationPlans;
   periodic: PeriodicPlans;
-  focus?: FocusDeadlinePlans;
   now(): Date;
   zone(): string;
   activations(): ActivationRecord[];
   reminders: ReminderDeliveries | undefined;
+  database: PlanDatabase;
+  canRecover(id: string): boolean;
   gate: ScheduleGate;
   scheduleChanged(): void;
   deleteRule(ruleId: string, expectedVersion: string, assertCurrent: () => void): Promise<void>;
@@ -254,32 +222,14 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
     bindCapability(planDescriptors.summary, ({ caller, signal }) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("查看工作台计划摘要");
       signal.throwIfAborted();
-      return summarizePlans([...deps.activeRules().map((rule) => rulePlan(rule, api, deps, deps.now())), ...deps.observations.list(), ...deps.periodic.list(), ...(deps.focus?.list() ?? [])].map((plan) => withAvailableSchedule(plan)!));
+      return summarizePlans([...deps.activeRules().map((rule) => rulePlan(rule, api, deps, deps.now())), ...deps.periodic.list()].map((plan) => withAvailableSchedule(plan)!));
     }),
   );
   api.defineCapability(
     bindCapability(planDescriptors.recoverEffect, ({ caller, signal }, { effectId, ...link }) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("处理工作台发生效果");
       if (!deps.reminders) throw errors.pluginDisabled("automations");
-      return deps.reminders.recoverEffect(link, effectId, signal);
-    }),
-  );
-  api.defineCapability(
-    bindCapability(planDescriptors.observationCreate, (context, input) => {
-      if (!context.parentOperationId || context.intentKey !== input.intentId) throw errors.invalidInput("建立观察需要与意图 ID 相同的持久意图键");
-      return deps.observations.create(input, context.signal);
-    }),
-  );
-  api.defineCapability(
-    bindCapability(planDescriptors.observationRead, (context, { planId }) => {
-      context.signal.throwIfAborted();
-      return deps.observations.configuration(planId);
-    }),
-  );
-  api.defineCapability(
-    bindCapability(planDescriptors.observationUpdate, (context, input) => {
-      if (!context.parentOperationId || context.intentKey !== input.intentId) throw errors.invalidInput("修改观察需要与意图 ID 相同的持久意图键");
-      return deps.observations.update(input, context.signal);
+      return deps.reminders.recoverJournalEffect(deps.database, link, effectId, signal, deps.canRecover);
     }),
   );
   api.defineCapability(
@@ -298,11 +248,7 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
           ? await changeRule(rule, change, deps, api, assertCurrent)
           : periodic
             ? await deps.periodic.change(change, context.signal)
-            : deps.observations.read(planId)
-              ? await deps.observations.change(change, context.signal)
-              : deps.focus?.read(planId)
-                ? await deps.focus.change(change, context.signal)
-                : null;
+            : null;
         if (!plan) throw errors.notFound("原计划不可用");
         return { outcome: "completed", intentId, operationId, plan } as const;
       } catch (error) {

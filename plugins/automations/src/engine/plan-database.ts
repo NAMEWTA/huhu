@@ -5,7 +5,7 @@ import { errors, HuhuError } from "@huhu/contracts";
 import { AUTOMATION_DATABASE_PATH, type VaultFiles } from "@huhu/vault";
 
 const applicationId = 0x48554150;
-const schemaVersion = 2;
+const schemaVersion = 4;
 
 const schema = `
   CREATE TABLE plans (
@@ -38,7 +38,7 @@ const schema = `
   CREATE UNIQUE INDEX builtin_instance ON plans (definition_id, scope_key, object_kind, object_id) WHERE management_kind = 'builtin';
   CREATE INDEX plans_due ON plans (next_at_ms, plan_id) WHERE next_at_ms IS NOT NULL;
   CREATE INDEX plans_owner_due ON plans (owner_scope, owner_machine, owner_connection, next_at_ms, plan_id) WHERE next_at_ms IS NOT NULL;
-  CREATE INDEX plans_suspend ON plans (action_id, suspended, plan_id) WHERE next_at_ms IS NOT NULL;
+  CREATE INDEX plans_suspend ON plans (vault_instance, action_id, suspended, next_at_ms, plan_id) WHERE next_at_ms IS NOT NULL;
   CREATE INDEX plans_wall_clock ON plans (schedule_zone, plan_id) WHERE schedule_zone IS NOT NULL;
   CREATE INDEX plans_directory ON plans (vault_instance, created_at DESC, plan_id DESC) WHERE state <> 'retired';
   CREATE INDEX plans_source ON plans (vault_instance, source_plugin, created_at DESC, plan_id DESC) WHERE state <> 'retired';
@@ -82,6 +82,16 @@ const schema = `
   ) STRICT;
   CREATE INDEX effects_by_occurrence ON effects (occurrence_id, effect_id);
   CREATE INDEX effects_by_operation ON effects (operation_ref, occurrence_id);
+
+  CREATE TABLE activity_samples (
+    sequence INTEGER PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES plans(plan_id),
+    revision TEXT NOT NULL,
+    action_id TEXT NOT NULL,
+    operation_ref TEXT NOT NULL UNIQUE,
+    payload TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX activity_samples_by_plan ON activity_samples(plan_id, revision, sequence DESC);
 
   CREATE TABLE intents (
     principal TEXT NOT NULL,

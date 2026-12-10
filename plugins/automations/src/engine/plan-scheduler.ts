@@ -118,12 +118,12 @@ export class PlanScheduler {
     this.lifetime.abort();
   }
 
-  allowsSourceWork(occurrenceId: string): boolean {
+  allowsSourceWork(occurrenceId: string, retryFailedEffect = false): boolean {
     if (this.lifetime.signal.aborted || this.plans.database.readOnly) return false;
     return (
       this.plans.database.read((db) => {
         const entry = journalEntry(db, occurrenceId);
-        if (!entry || entry.occurrence.phase === "claimed" || !["running", "completed", "unknown"].includes(entry.occurrence.state)) return false;
+        if (!entry || entry.occurrence.phase === "claimed" || !(["running", "completed", "unknown"].includes(entry.occurrence.state) || (retryFailedEffect && entry.occurrence.state === "failed"))) return false;
         const eligible = this.eligible(db, entry, undefined, true);
         return typeof eligible !== "string" && this.principalAllowed(entry.occurrence, eligible, this.lifetime.signal) === true;
       }) ?? false
@@ -196,20 +196,24 @@ export class PlanScheduler {
           .prepare(`
         SELECT plan_id FROM (
           SELECT plan_id, next_at_ms FROM plans
-          WHERE next_at_ms <= ? AND suspended = 0 AND vault_instance = ?
-            AND (owner_machine IS NULL OR owner_machine = ?) AND action_id IN (SELECT value FROM json_each(?))
+          WHERE next_at_ms <= :now AND suspended = 0 AND vault_instance = :instance
+            AND (owner_machine IS NULL OR owner_machine = :machine) AND action_id IN (SELECT value FROM json_each(:selected))
           UNION
           SELECT plan_id, next_at_ms FROM plans
-          WHERE suspended = 1 AND next_at_ms IS NOT NULL AND vault_instance = ?
-            AND (owner_machine IS NULL OR owner_machine = ?) AND action_id IN (SELECT value FROM json_each(?))
-            AND (owner_connection IS NULL OR owner_connection IN (SELECT value FROM json_each(?)))
+          WHERE suspended = 1 AND next_at_ms IS NOT NULL AND vault_instance = :instance
+            AND (owner_machine IS NULL OR owner_machine = :machine) AND action_id IN (SELECT value FROM json_each(:activeActions))
+            AND (owner_connection IS NULL OR owner_connection IN (SELECT value FROM json_each(:connections)))
           UNION
-          SELECT plan_id, next_at_ms FROM plans
-          WHERE schedule_zone IS NOT NULL AND schedule_zone <> ? AND vault_instance = ?
-            AND (owner_machine IS NULL OR owner_machine = ?) AND action_id IN (SELECT value FROM json_each(?))
-        ) ORDER BY next_at_ms, plan_id LIMIT ?
+          SELECT plan_id, next_at_ms FROM plans INDEXED BY plans_wall_clock
+          WHERE schedule_zone < :zone AND vault_instance = :instance
+            AND (owner_machine IS NULL OR owner_machine = :machine) AND action_id IN (SELECT value FROM json_each(:activeActions))
+          UNION
+          SELECT plan_id, next_at_ms FROM plans INDEXED BY plans_wall_clock
+          WHERE schedule_zone > :zone AND vault_instance = :instance
+            AND (owner_machine IS NULL OR owner_machine = :machine) AND action_id IN (SELECT value FROM json_each(:activeActions))
+        ) ORDER BY next_at_ms, plan_id LIMIT :limit
       `)
-          .all(now, scope.instance, scope.machine, selected, scope.instance, scope.machine, activeActions, connections, zone, scope.instance, scope.machine, activeActions, batchSize),
+          .all({ now, instance: scope.instance, machine: scope.machine, selected, activeActions, connections, zone, limit: batchSize }),
       );
       for (const row of due ?? []) {
         try {

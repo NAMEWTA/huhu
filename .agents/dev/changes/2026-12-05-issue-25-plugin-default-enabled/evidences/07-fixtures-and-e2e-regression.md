@@ -35,3 +35,5 @@
 Lead 在 `e500985e` 桌面开发构建运行 shell 与 automation-center 的定向 Playwright 场景，均使用临时 Vault 和隔离 Secret Service。P04 首次扫描和 P29 依赖确认首次通过；P38 全关后重开、P42 只读旧 Vault 经夹具修正后通过。P36/P37 同一来源停用期间零投递、重开后恢复及独立暂停意图通过。[首次五例](../../../../../temp/dev/2026-12-10-seven-release/plugin-shell.log) · [P38/P42 复验](../../../../../temp/dev/2026-12-10-seven-release/plugin-shell-fixed.log) · [P36/P37 复验](../../../../../temp/dev/2026-12-10-seven-release/plugin-reminder-fixed.log)
 
 P39 已越过列表参数校验，首次开启 Tasks 时在真实命令面板找不到清单声明的 tasks.new，正补产品注册。P40 随 Web Host 接线后运行。发布候选上的全量测试与视觉走查仍待完成。
+
+P39 的产品修复 `61de105b` 将清单中声明的 tasks.new 注册到工作台，并打开已有详细新建表单。用例随后修正已退场而仍可见的插件中心导航判定。最终以 `98221e20` 桌面构建和 `842ec64d` 的 spec 运行 P39，命令开关、焦点、卡片、任务能力与实际提醒投递链在 Linux Electron 上通过，1/1，40 秒。[产品交接](../../../../system/herdr-core/2026-12-10-seven-change-release/t2dp/report03.md) · [最终复验](../../../../../temp/dev/2026-12-10-seven-release/task-command-nav.log)

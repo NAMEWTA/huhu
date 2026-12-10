@@ -1,14 +1,18 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { mkdirSync, renameSync } from "node:fs";
-import { PERIODIC_PLANS_SERVICE, periodicPlanSourceService, PluginManifestSchema, type PeriodicPlanSource } from "@huhu/contracts";
+import { DOMAIN_AUTOMATION_ACTIONS, PluginManifestSchema } from "@huhu/contracts";
 import { CapabilityRegistry, createHuhuContext, Dispatcher, EventBus, GatewayAudit, IdempotencyStore, PluginManager } from "@huhu/kernel";
 import { OperationLog, SemanticRepository, SystemDeletion, Vault, VaultFiles, VaultIndex } from "@huhu/vault";
-import { PeriodicPlans } from "../../automations/src/engine/periodic-plans.js";
+import { applyPlanRuntime } from "../../automations/src/engine/plan-runtime.js";
+import { planManagementDescriptors } from "../../automations/src/engine/plan-management.js";
+import { ScheduleGate } from "../../automations/src/engine/schedule-gate.js";
+import type { PlanScheduler } from "../../automations/src/engine/plan-scheduler.js";
+import automationsManifest from "../../automations/huhu-plugin.json";
 import manifest from "../huhu-plugin.json";
 import { apply, ledgerCapabilityDescriptors } from "../src/engine/index.js";
 
-export async function ledgerEngine(directory: string, readOnly = false, clock?: { now(): number }, options?: { notes?: boolean; zone?: () => string; zoneChangedAt?: () => string | undefined }) {
+export async function ledgerEngine(directory: string, readOnly = false, clock?: { now(): number }, options?: { notes?: boolean; zone?: () => string }) {
   const vault = await Vault.open(directory, { create: !readOnly, readOnly });
   const registry = new CapabilityRegistry();
   const events = new EventBus(() => vault.id);
@@ -30,33 +34,25 @@ export async function ledgerEngine(directory: string, readOnly = false, clock?: 
     },
   });
   const plugins = new PluginManager(lifecycle.root, lifecycle.facade, events, {
-    selection: (id) => id === "ledger" ? { source: "user", enabled: true } : { source: "default" },
+    selection: (id) => (id === "ledger" || id === "automations") ? { source: "user", enabled: true } : { source: "default" },
   });
-  let tail: Promise<unknown> = Promise.resolve();
-  const periodic = clock
-    ? new PeriodicPlans(
-        new VaultFiles(vault.stateDir, undefined, readOnly),
-        {
-          vaultId: vault.id,
-          machineId: "ledger-fixture-machine",
-          instance: "ledger-fixture-owner",
-        },
-        {
-          withRuleConfiguration(operation) {
-            const next = tail.then(operation);
-            tail = next.catch(() => undefined);
-            return next;
-          },
-        },
-        ["ledger"],
-        (plugin) => lifecycle.getService<PeriodicPlanSource>(periodicPlanSourceService(plugin)),
-        clock,
-        (id, sourcePlugin, kind) => events.publish("entity.changed", { id, sourcePlugin, kind, op: "updated" }),
-      )
-    : undefined;
-  if (periodic) lifecycle.facade("automations", lifecycle.root).provide(PERIODIC_PLANS_SERVICE, periodic);
+  let runtime: PlanScheduler | undefined;
+  const zone = options?.zone ?? (() => "Asia/Taipei");
+  if (clock) {
+    const now = () => new Date(clock.now());
+    registry.declareDescriptors("automations", Object.values(planManagementDescriptors));
+    plugins.register({
+      manifest: PluginManifestSchema.parse(automationsManifest),
+      apply(context, api) {
+        runtime = applyPlanRuntime(context, api, {
+          gate: new ScheduleGate(new VaultFiles(vault.stateDir, undefined, readOnly), now),
+          now, timeZone: zone, sourceReason: (id) => plugins.status(id)?.reasonCode, autostart: false, actionIds: () => [DOMAIN_AUTOMATION_ACTIONS.recurring],
+        });
+      },
+    });
+  }
   registry.declareDescriptors("ledger", ledgerCapabilityDescriptors);
-  plugins.register({ manifest: PluginManifestSchema.parse(manifest), apply: (ctx, api) => apply(ctx, api, () => dispatcher, options?.zone ?? (() => "Asia/Taipei"), options?.zoneChangedAt) });
+  plugins.register({ manifest: PluginManifestSchema.parse(manifest), apply: (ctx, api) => apply(ctx, api, () => dispatcher, zone) });
   if (options?.notes) {
     await index.build();
     const notes = await import("../../notes/src/engine/index.js");
@@ -92,11 +88,10 @@ export async function ledgerEngine(directory: string, readOnly = false, clock?: 
     plugins,
     vault,
     events,
-    periodic,
+    runtime,
     async close() {
       if (closed) return;
       closed = true;
-      await periodic?.close();
       await plugins.disposeAll();
       await vault.close();
     },

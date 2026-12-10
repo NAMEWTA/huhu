@@ -1496,6 +1496,7 @@ export class SshManager {
     const schedule = (attempt: number) => {
       const delay = Math.min(maxDelaySec, intervalSec * 2 ** (attempt - 1)) * 1000;
       plan.progress = { attempt, total: attempts, nextAt: new Date(this.d.now().getTime() + delay).toISOString() };
+      // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 仅恢复已断开的连接，受最大尝试次数与取消信号限制。
       plan.timer = setTimeout(() => void dial(attempt), delay);
       plan.timer.unref();
       notify();
