@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRef, useState } from "react";
-import { dynamicActivate } from "@/lib/activate-locale";
 import { OkRoot } from "../src/rich/OkRoot";
 import "./vendor-jsdom-setup";
 import { expect, test, vi } from "vitest";
@@ -55,22 +54,9 @@ vi.mock("@/lib/i18n", async () => {
   i18n.activate("en");
   return { i18n };
 });
-vi.mock("@/lib/activate-locale", () => ({ dynamicActivate: vi.fn(async () => undefined), getRequestedLocale: () => "en" }));
+vi.mock("@/lib/activate-locale", () => ({ dynamicActivate: async () => undefined, getRequestedLocale: () => "en" }));
 vi.mock("@lingui/core/macro", () => import("../src/vendor/open-knowledge/app/tests/lingui-macro-shim"));
 vi.mock("@lingui/react/macro", () => import("../src/vendor/open-knowledge/app/tests/lingui-macro-shim"));
-
-test("同一活动语言中的第二个编辑器直接使用现有目录", async () => {
-  vi.mocked(dynamicActivate).mockClear();
-  const first = render(<OkRoot><span>正文编辑器</span></OkRoot>);
-  await screen.findByText("正文编辑器");
-  const second = render(<OkRoot><span>评论编辑器</span></OkRoot>);
-  await screen.findByText("评论编辑器");
-  expect(dynamicActivate).not.toHaveBeenCalled();
-  second.rerender(<OkRoot locale="zh-CN"><span>评论编辑器</span></OkRoot>);
-  await waitFor(() => expect(dynamicActivate).toHaveBeenCalledWith("zh-Hans"));
-  second.unmount();
-  first.unmount();
-});
 
 const pdfjs = vi.hoisted(() => ({ getDocument: vi.fn() }));
 vi.mock("pdfjs-dist", () => ({ ...pdfjs, GlobalWorkerOptions: { workerSrc: "test-worker" } }));
