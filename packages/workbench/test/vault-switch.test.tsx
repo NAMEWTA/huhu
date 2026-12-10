@@ -4,6 +4,7 @@ import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MotionProvider } from "@huhu/ui";
+import { VaultMenu } from "../src/shell/VaultMenu.js";
 import { VaultSwitchDialog } from "../src/shell/VaultSwitchDialog.js";
 import type { VaultHostState } from "../src/settings/host.js";
 import { bindVaultExitScope, collectDirtyDocs, registerDirtyDoc, registerFlusher, runFlushers } from "../src/state/flushers.js";
@@ -59,6 +60,37 @@ const mount = (onVaultChange: (vault: VaultHostState) => void, target = destinat
     ),
   );
 const button = (id: string) => host.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
+
+test("资料库菜单按组保留最近项和路径，选择只在浮层退出后结算一次", async () => {
+  const current = { path: "/current-vault", name: "当前资料库" };
+  fixture.state.mockResolvedValue({ ...nextVault, path: current.path, recent: [current, destination] });
+  const onSwitch = vi.fn();
+  await act(() => root.render(<VaultMenu vaultName={current.name} onSwitch={onSwitch} />));
+  const trigger = button("vault-name");
+  await act(async () => trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })));
+  const menu = document.querySelector('[data-testid="vault-menu"]')!;
+  const group = menu.querySelector('[role="group"]')!;
+  expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe("最近打开的资料库");
+  const [selected, next] = [...group.querySelectorAll<HTMLButtonElement>('[data-testid="vault-recent-item"]')];
+  expect(selected?.disabled).toBe(true);
+  expect(next?.getAttribute("title")).toBe(destination.path);
+  expect(document.getElementById(next!.getAttribute("aria-describedby")!)?.textContent).toBe(destination.path);
+
+  let finish!: () => void;
+  const exit = new Promise<void>((resolve) => (finish = resolve));
+  const layer = menu.closest(".hu-anchored-popover")!;
+  Object.defineProperty(layer, "getAnimations", { value: () => [{ finished: exit }] });
+  await act(() => {
+    next!.click();
+    next!.click();
+    menu.querySelector<HTMLButtonElement>('[data-testid="vault-close"]')!.click();
+  });
+  expect(onSwitch).not.toHaveBeenCalled();
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  await act(() => finish());
+  expect(onSwitch).toHaveBeenCalledExactlyOnceWith(destination);
+  expect(document.activeElement).toBe(trigger);
+});
 
 test("干净资料库在备份策略就绪后直接切换，无需挂载确认框", async () => {
   const opened = vi.fn();

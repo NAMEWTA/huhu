@@ -125,7 +125,7 @@ const mount = ({ vaultId, ...props }: Partial<Pick<AppShellProps, "engineState" 
   });
 const surface = () => host.querySelector<HTMLElement>(".shell-page-surface")!;
 const panes = () => Object.fromEntries([...surface().querySelectorAll<HTMLElement>("[data-pane]")].map((pane) => [pane.dataset.pane, pane.dataset.layer]));
-const rail = (title: string) => host.querySelector<HTMLButtonElement>(`.shell-rail-item[aria-label="${title}"]`)!;
+const rail = (title: string) => host.querySelector<HTMLButtonElement>(`[data-shell-rail-item][aria-label="${title}"]`)!;
 const tab = (title: string) => [...host.querySelectorAll<HTMLElement>('[data-testid="workbench-tabs"] [role="tab"]')].find((element) => element.textContent?.includes(title))!;
 const settle = () => act(async () => animations.filter((animation) => animation.state === "running").forEach((animation) => animation.finish()));
 const click = (element: Element) => act(async () => (element as HTMLElement).click());
@@ -363,6 +363,69 @@ test("切换 Vault 或引擎离开就绪状态立即释放已保留的收件箱"
   await mount({ vaultId: "new-vault", engineState: "stopped" });
   expect(current.isConnected).toBe(false);
   expect(inboxInput()).toBeNull();
+});
+
+test("侧栏拖动预览与保存分开，捕获中断或进入窄屏不保存", async () => {
+  const media = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal("matchMedia", (query: string) => (query === "(width < 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  registry.register({
+    modules: [{ ...module("settings", "设置", 9, "system"), nav: "shell" }],
+    settingsPages: [{ id: "appearance", plugin: "kernel", title: "外观", order: 1, icon: null, component: () => null }],
+  });
+  ui.setState({ activeModule: "settings", sidebarWidth: 240 });
+  const setWidth = vi.fn(ui.getState().setSidebarWidth);
+  ui.setState({ setSidebarWidth: setWidth });
+  await mount();
+
+  const separator = host.querySelector<HTMLDivElement>('[role="separator"][aria-label="调整导航栏宽度"]')!;
+  const related = () => document.getElementById(separator.getAttribute("aria-controls")!);
+  const pointer = (type: string, id: number, x: number) =>
+    act(() => {
+      const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true, clientX: x });
+      Object.assign(event, { pointerId: id, isPrimary: true });
+      separator.dispatchEvent(event);
+    });
+
+  expect(related()?.getAttribute("aria-label")).toBe("模块侧栏");
+  await pointer("pointerdown", 1, 100);
+  expect(document.activeElement).toBe(separator);
+  expect(separator.hasAttribute("data-resizing")).toBe(true);
+  await pointer("pointermove", 1, 135);
+  expect(separator.getAttribute("aria-valuenow")).toBe("275");
+  expect(related()?.style.width).toBe("275px");
+  expect(setWidth).not.toHaveBeenCalled();
+  await pointer("lostpointercapture", 2, 150);
+  expect(separator.hasAttribute("data-resizing")).toBe(true);
+  await pointer("pointercancel", 1, 135);
+  expect(separator.getAttribute("aria-valuenow")).toBe("240");
+  expect(separator.hasAttribute("data-resizing")).toBe(false);
+  expect(setWidth).not.toHaveBeenCalled();
+
+  await pointer("pointerdown", 3, 100);
+  await pointer("pointermove", 3, 140);
+  await pointer("lostpointercapture", 3, 140);
+  await pointer("pointermove", 3, 150);
+  expect(separator.getAttribute("aria-valuenow")).toBe("240");
+  expect(setWidth).not.toHaveBeenCalled();
+
+  await pointer("pointerdown", 4, 100);
+  await pointer("pointermove", 4, 142);
+  await pointer("pointerup", 4, 142);
+  await pointer("lostpointercapture", 4, 142);
+  expect(setWidth).toHaveBeenCalledExactlyOnceWith(282);
+  await act(() => separator.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })));
+  expect(setWidth.mock.calls).toEqual([[282], [270]]);
+  expect(document.activeElement).toBe(separator);
+
+  await pointer("pointerdown", 5, 100);
+  await pointer("pointermove", 5, 140);
+  await act(() => {
+    media.matches = true;
+    media.dispatchEvent(new Event("change"));
+  });
+  expect(separator.isConnected).toBe(false);
+  expect(document.activeElement).toBe(host.querySelector('[data-testid="section-nav-button"]'));
+  expect(setWidth.mock.calls).toEqual([[282], [270]]);
 });
 
 test("04 功能栏图标：以按钮实际中心相对工作区的坐标展开，每个图标起点不同；同模块再点只切换侧栏", async () => {

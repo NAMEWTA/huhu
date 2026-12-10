@@ -1,6 +1,7 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties, type Ref } from "react";
 
 interface AdjustableSeparatorProps {
+  ref?: Ref<HTMLDivElement>;
   label: string;
   controls: string;
   value: number;

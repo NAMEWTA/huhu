@@ -139,6 +139,26 @@ const noticeButtons = () => [...dialog().querySelectorAll<HTMLButtonElement>('[d
 const openNotifications = () => click(container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!);
 const clearRead = () => button("清除已读", dialog());
 
+test("通知行打开后读回已读状态，继续复用原按钮", async () => {
+  fixtures.data.set("notifications.list", [unreadFirst]);
+  fixtures.call.mockResolvedValueOnce({ changed: 1 });
+  const render = () => mount(<NotificationBell />);
+  await render();
+  await openNotifications();
+  const [notice] = noticeButtons();
+  expect(notice?.getAttribute("aria-description")).toBe("未读");
+  await click(notice!);
+  expect(fixtures.call).toHaveBeenCalledExactlyOnceWith("notifications.markRead", { ids: [unreadFirst.id] }, { write: true });
+  expect(fixtures.invalidateQueries).toHaveBeenCalledOnce();
+  fixtures.data.set("notifications.list", [{ ...unreadFirst, read: true }]);
+  await render();
+  expect(noticeButtons()[0]).toBe(notice);
+  expect(notice?.getAttribute("data-read")).toBe("true");
+  expect(notice?.getAttribute("aria-description")).toBe("已读");
+  await click(notice!);
+  expect(fixtures.call).toHaveBeenCalledOnce();
+});
+
 test.each([true, false])("清已读逐行收缩并保留未读 DOM，回执前刷新=%s", async (refreshFirst) => {
   const original = [readFirst, unreadFirst, readSecond, unreadSecond];
   const updated = [notification("新通知", false), { ...unreadFirst }, { ...unreadSecond }];
