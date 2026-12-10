@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import type { ExitParticipant } from "@huhu/workbench";
+import type { EngineEndpoint, ExitParticipant } from "@huhu/workbench";
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { act, useLayoutEffect, useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -14,7 +14,7 @@ import { deferred, makeTask } from "./ui-task-fixture.js";
 const fixtureCapabilities = ["automations.plans.list", "automations.plans.update", "automations.plans.createUser"];
 const fixture = vi.hoisted(() => ({
   zone: { zone: "Asia/Taipei" as string | null, lastKnownZone: "Asia/Taipei" as string | null, error: null as Error | null, retry: vi.fn() },
-  engine: { vaultId: "vault", call: vi.fn() },
+  engine: { vaultId: "vault", endpoint: undefined as EngineEndpoint | undefined, readOperation: vi.fn(), call: vi.fn() },
   cache: { invalidateQueries: vi.fn(), getQueryData: vi.fn(), getQueryState: vi.fn(), setQueryData: vi.fn() },
   tasks: [] as TaskDto[],
   taskById: undefined as TaskDto | undefined,
@@ -63,6 +63,9 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", () => ({
 }));
 vi.mock("../../../packages/workbench/src/settings/WorkbenchTimeZone.js", () => ({ useWorkbenchTimeZone: () => fixture.zone }));
 vi.mock("@huhu/workbench", async () => ({
+  ...(await import("../../../packages/workbench/src/state/browser-drafts.js")),
+  ...(await import("../../../packages/workbench/src/state/flushers.js")),
+  browserSessionLifetime: (await import("../../../packages/workbench/src/engine-client/client.js")).browserSessionLifetime,
   defineHomeWidgetContribution: (await import("../../../packages/workbench/src/contributions.js")).defineHomeWidgetContribution,
   SystemDeleteDialog: (await import("../../../packages/workbench/src/resources/SystemDeleteDialog.js")).SystemDeleteDialog,
   ...(await import("../../../packages/workbench/src/state/exit-participants.js")),
@@ -212,6 +215,8 @@ beforeEach(() => {
   fixture.deletions = [];
   fixture.deletionPreview = undefined;
   fixture.flush.mockReset().mockResolvedValue(undefined);
+  fixture.engine.endpoint = undefined;
+  fixture.engine.readOperation.mockReset();
   fixture.engine.call.mockReset();
   fixture.cache.getQueryData.mockImplementation(() => fixture.tasks);
   fixture.cache.invalidateQueries.mockReset();
@@ -1783,4 +1788,74 @@ test("已清边但分类仍在的删除操作刷新后可打开回执，并重�
   await settle();
   expect(get("task-folder-delete-dialog").textContent).toContain("0 项待办");
   expect(document.activeElement).toBe(button("取消", get("task-folder-delete-dialog")));
+});
+
+
+test("浏览器 T2 失效先冻结，异 Key/Vault 隔离，同 Key 显式核对版本后恢复", async () => {
+  const { switchBrowserDraftScope, browserDraftStorage } = await import("../../../packages/workbench/src/state/browser-drafts.js");
+  const { checkpointBrowserDrafts } = await import("../../../packages/workbench/src/state/flushers.js");
+  const { browserSessionLifetime } = await import("../../../packages/workbench/src/engine-client/client.js");
+  function session(sessionId: string, draftScopeId: string, vaultId = "vault"): EngineEndpoint {
+    return { baseUrl: location.origin, vaultId, host: { kind: "browser", generation: "generation", sessionId, draftScopeId } };
+  }
+  const original = session("one", "key-a");
+  fixture.engine.endpoint = original;
+  switchBrowserDraftScope(original);
+  const task = makeTask("T2", { body: "原文", editHash: "old-hash" });
+  fixture.tasks = [task];
+  render();
+  act(() => requestOpenTask("T2"));
+  typeInput(get("task-body").querySelector("textarea")!, "最后一个字");
+  act(() => {
+    browserSessionLifetime(original)!.abort();
+    checkpointBrowserDrafts();
+  });
+  await click(get("detail-save"));
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  const payload = browserDraftStorage(original, "tasks/T2")!.read()!;
+  expect(JSON.parse(payload)).toMatchObject({ taskId: "T2", expectedVersion: task.version, baseEditHash: "old-hash", patch: { body: "最后一个字" } });
+  act(() => root.render(null));
+  for (const other of [session("two", "key-b"), session("three", "key-a", "another")]) {
+    switchBrowserDraftScope(other);
+    expect(browserDraftStorage(other, "tasks/T2")!.read()).toBeNull();
+  }
+  const next = session("four", "key-a");
+  switchBrowserDraftScope(next);
+  fixture.engine.endpoint = next;
+  const latest = { ...task, version: "v2", editHash: "new-hash", body: "外部正文" };
+  fixture.tasks = [latest];
+  fixture.engine.call.mockResolvedValueOnce(latest);
+  render();
+  act(() => requestOpenTask("T2"));
+  expect(get("task-body").querySelector("textarea")?.value).toBe("外部正文");
+  await click(button("核对草稿与原操作"));
+  expect(host.textContent).toContain("版本已变化");
+  expect(host.textContent).toContain("我的改动");
+  await click(button("恢复到编辑器"));
+  expect(get("task-body").querySelector("textarea")?.value).toBe("最后一个字");
+  expect(fixture.engine.call.mock.calls.map(([cap]) => cap)).toEqual(["tasks.read"]);
+  switchBrowserDraftScope(null);
+});
+
+test("浏览器恢复核对原意图，结果未知保持冻结，完成回执不重发", async () => {
+  const { switchBrowserDraftScope, browserDraftStorage } = await import("../../../packages/workbench/src/state/browser-drafts.js");
+  const endpoint: EngineEndpoint = { baseUrl: location.origin, vaultId: "vault", host: { kind: "browser", generation: "relogin", sessionId: "two", draftScopeId: "key-a" } };
+  switchBrowserDraftScope(endpoint);
+  fixture.engine.endpoint = endpoint;
+  const task = makeTask("T2");
+  const storage = browserDraftStorage(endpoint, "tasks/T2")!;
+  storage.write(JSON.stringify({ taskId: task.id, expectedVersion: task.version, patch: { body: "原意图" }, inFlight: { capability: "tasks.update", intentKey: "original", operationId: "receipt" } }));
+  fixture.tasks = [task];
+  fixture.engine.readOperation.mockResolvedValueOnce({ operationId: "receipt", state: "unknown" }).mockResolvedValueOnce({ operationId: "receipt", state: "completed" });
+  fixture.engine.call.mockResolvedValueOnce(task);
+  render();
+  act(() => requestOpenTask(task.id));
+  await click(button("核对草稿与原操作"));
+  expect(host.textContent).toContain("原操作结果尚未确认");
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await click(button("核对草稿与原操作"));
+  expect(fixture.engine.readOperation).toHaveBeenCalledWith({ capability: "tasks.update", intentKey: "original" });
+  expect(fixture.engine.call.mock.calls.map(([cap]) => cap)).toEqual(["tasks.read"]);
+  expect(storage.read()).toBeNull();
+  switchBrowserDraftScope(null);
 });
