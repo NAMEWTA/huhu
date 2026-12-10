@@ -1,0 +1,224 @@
+import { expect, type Page } from "@playwright/test";
+import { setTimeout as delay } from "node:timers/promises";
+import type { TaskDto } from "../../../packages/contracts/src/index.js";
+import { call } from "../knowledge/session-slow-bridge.js";
+import { fillDate } from "./date-fields.js";
+import { sampleMotion } from "./motion-perf.js";
+import { clickMotion, deliverMotionPointer, motionPoint, type MotionPointer, type UxMotionEvidence } from "./ux-motion-evidence.js";
+import { uxMotionRecordCount } from "./ux-motion-vault.js";
+import { openModuleFromDrawer } from "./workbench-navigation.js";
+
+export async function enterMotionModule(page: Page, name: string) {
+  const rail = page.getByRole("navigation", { name: "功能图标栏" });
+  if (await rail.isVisible()) await rail.getByRole("button", { name, exact: true }).click();
+  else await openModuleFromDrawer(page, name);
+}
+
+export async function sampleH5Inbox(page: Page, evidence: UxMotionEvidence) {
+  await enterMotionModule(page, "收件箱");
+  const pane = page.getByTestId("inbox-pane");
+  const back = pane.getByTestId("inbox-pane-back");
+  const animations = '[data-testid="inbox-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail)';
+  const detailTitle = '[data-testid="inbox-pane"] .hu-master-detail-detail:not([inert]) .inbox-knowledge-inbox-detail-title';
+  const list = '[data-testid="inbox-pane"][data-detail="closed"] .hu-master-detail-master:not([inert])';
+  await expect(pane).toHaveAttribute("data-layout", "stack");
+  const search = pane.getByPlaceholder("搜索收集内容…");
+  await search.fill("UX12 收件 999");
+  await expect(pane.locator('[data-record-id="cap-uxmotionrr"]').getByTestId("capture-item")).toBeInViewport();
+  await search.clear();
+  const first = pane.locator('[data-record-id="cap-uxmotion0"]').getByTestId("capture-item");
+  await expect(first).toBeInViewport();
+  await evidence.measure(page, "h5-inbox-detail", async (record) => {
+    for (const index of [0, 1, 2]) {
+      const title = `UX12 收件 ${index}`;
+      const row = pane.locator(`[data-record-id="cap-uxmotion${index.toString(36)}"]`).getByTestId("capture-item");
+      await record(clickMotion(page, row, { label: `inbox-open-${index}`, feedback: { selector: detailTitle, text: title }, animations }, "touch"));
+      await record(clickMotion(page, back, { label: `inbox-back-${index}`, feedback: { selector: list }, animations }, "touch"));
+      await expect(row).toBeInViewport();
+    }
+  });
+}
+
+async function enterLedgerRecords(page: Page) {
+  await enterMotionModule(page, "账本");
+  const records = page.getByTestId("ledger-nav-records");
+  if (!(await records.isVisible())) await page.getByTestId("section-nav-button").click();
+  await records.click();
+  const ledger = page.getByTestId("ledger-module");
+  await expect(ledger.getByText(`${uxMotionRecordCount} 笔`, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(ledger.getByRole("table", { name: "流水明细", exact: true })).toBeVisible();
+  return ledger;
+}
+
+export async function sampleLedgerOverlays(page: Page, evidence: UxMotionEvidence, pointer: MotionPointer) {
+  const ledger = await enterLedgerRecords(page);
+  const recordForm = "dialog.ledger-record-form";
+  const openForm = ledger.getByRole("button", { name: "记一笔", exact: true });
+  const closeForm = page.getByRole("dialog", { name: "记一笔", exact: true }).getByRole("button", { name: "取消", exact: true });
+  await evidence.measure(page, "ledger-dialog", async (record) => {
+    await record(clickMotion(page, openForm, { label: "ledger-dialog-open", feedback: { selector: `${recordForm}[open]` }, animations: recordForm }, pointer));
+    await record(clickMotion(page, closeForm, { label: "ledger-dialog-cancel", feedback: { selector: `${recordForm}[open]`, absent: true }, animations: recordForm }, pointer));
+    await expect(page.locator(recordForm)).toBeHidden();
+  });
+
+  if (pointer === "touch") return; // H5 puts these controls in its filter dialog.
+  const search = ledger.getByRole("searchbox", { name: "搜索流水", exact: true });
+  await search.fill("UX12 样本 0");
+  await search.press("Enter");
+  await expect(ledger.getByRole("cell", { name: "UX12 流水 0", exact: true })).toBeInViewport();
+  await ledger.getByRole("button", { name: "清除筛选", exact: true }).click();
+  await expect(ledger.getByText(`${uxMotionRecordCount} 笔`, { exact: true })).toBeVisible();
+  const typeFilter = ledger.getByRole("button", { name: "按类型筛选", exact: true });
+  const content = '[role="dialog"][aria-label="按类型筛选"]';
+  const done = page.getByRole("dialog", { name: "按类型筛选", exact: true }).getByRole("button", { name: "完成", exact: true });
+  await evidence.measure(page, "ledger-anchored-popover", async (record) => {
+    await record(clickMotion(page, typeFilter, { label: "ledger-popover-open", feedback: { selector: content }, animations: content }));
+    await record(clickMotion(page, done, { label: "ledger-popover-close", feedback: { selector: content, absent: true }, animations: content }));
+    await expect(typeFilter).toBeFocused();
+  });
+}
+
+export async function sampleLedgerChart(page: Page, evidence: UxMotionEvidence) {
+  const ledger = page.getByTestId("ledger-module");
+  await page.getByTestId("ledger-nav-reports").click();
+  const period = ledger.getByRole("group", { name: "报表期间", exact: true }).locator(".hu-date-segments");
+  await expect(period).toHaveCount(2);
+  await fillDate(period.first(), "2026-01-01");
+  await fillDate(period.last(), "2026-03-01");
+  const chart = ledger.getByTestId("ledger-chart-monthly-trend");
+  await expect(chart.locator("canvas").first()).toBeVisible({ timeout: 20_000 });
+  const income = ledger.getByRole("button", { name: "查看收入明细", exact: true });
+  const drill = page.getByRole("dialog", { name: "收入明细", exact: true });
+  const withTable = "dialog.hu-modal[open]:has(.ledger-chart-table table)";
+  await evidence.measure(page, "ledger-chart-drill", async (record) => {
+    await record(clickMotion(page, income, { label: "ledger-chart-drill-open", feedback: { selector: withTable }, animations: "dialog.hu-modal[open]" }));
+    await expect(drill.getByRole("status")).toHaveText("500 笔");
+    await expect(drill.getByRole("table", { name: "收入明细", exact: true })).toBeVisible();
+    await record(clickMotion(page, drill.getByRole("button", { name: "关闭", exact: true }), { label: "ledger-chart-drill-close", feedback: { selector: withTable, absent: true }, animations: "dialog.hu-modal[open]" }));
+    await expect(drill).toBeHidden();
+  });
+  await expect(chart.locator("canvas").first()).toBeVisible();
+}
+
+export async function samplePalette(page: Page, evidence: UxMotionEvidence, pointer: MotionPointer) {
+  const trigger = page.getByTestId("search-toggle");
+  const selector = '[data-testid="command-palette"]';
+  const palette = page.getByTestId("command-palette");
+  await evidence.measure(page, "command-palette", async (record) => {
+    await record(clickMotion(page, trigger, { label: "palette-open", feedback: { selector }, animations: selector }, pointer));
+    await expect(palette.getByRole("combobox")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(palette).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+}
+
+export async function sampleDrawerInterruption(page: Page, evidence: UxMotionEvidence, pointer: MotionPointer) {
+  const trigger = page.getByTestId("bell");
+  const selector = '[data-testid="notification-panel"]';
+  const drawer = page.getByTestId("notification-panel");
+  const rounds: { reversedAtMs: number; animationInProgress: boolean }[] = [];
+  evidence.metrics.runtime["drawerInterruptions"] = rounds;
+  await evidence.measure(page, "drawer-100ms-reversal", async (record) => {
+    const point = await motionPoint(trigger);
+    await record(
+      sampleMotion(
+        page,
+        {
+          label: "drawer-open-and-reverse",
+          feedback: { selector: `${selector}[open]` },
+          settled: { selector: `${selector}[open]`, absent: true },
+          animations: selector,
+        },
+        async () => {
+          const start = performance.now();
+          await deliverMotionPointer(page, point, pointer);
+          await delay(Math.max(0, 100 - (performance.now() - start)));
+          const animationInProgress = await drawer.evaluate((node) => node.getAnimations({ subtree: true }).some((animation) => animation.playState === "running"));
+          const reversedAtMs = performance.now() - start;
+          await page.keyboard.press("Escape");
+          rounds.push({ reversedAtMs, animationInProgress });
+        },
+      ),
+    );
+    await expect(drawer).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  const point = await motionPoint(trigger);
+  await deliverMotionPointer(page, point, pointer);
+  const animationBeforeReduce = await drawer.evaluate((node) => node.getAnimations({ subtree: true }).some((animation) => animation.playState === "running"));
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    evidence.metrics.runtime["reducedMotionInterruption"] = { animationBeforeReduce, drawerClosed: true };
+  } finally {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+  }
+}
+
+export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidence) {
+  await enterMotionModule(page, "任务");
+  await page.getByTestId("task-nav-next").click();
+  const rows = page.getByTestId("task-pane").getByTestId("task-row");
+  const original = rows.first();
+  await expect(original).toBeVisible();
+  const id = await original.getAttribute("data-task-id");
+  if (!id) throw new Error("UX12 缺少用于完成采样的真实任务");
+  const rowSelector = `[data-testid="task-row"][data-task-id=${JSON.stringify(id)}]`;
+  const row = page.locator(rowSelector);
+  const status = row.getByTestId("task-status");
+  const state = (value: string) => `${rowSelector} [data-testid="task-status"][data-status="${value}"]`;
+  const departures: { removalFromClickMs: number; collapsingObserved: boolean }[] = [];
+  evidence.metrics.runtime["taskDepartures"] = departures;
+  await evidence.measure(page, "task-completion", async (record) => {
+    const watcher = await row.evaluateHandle((node) => {
+      const parent = node.closest(".hu-collapsible-row") ?? node;
+      let collapsingObserved = false;
+      let observe: MutationObserver;
+      let finish: (value: { removalAt: number; collapsingObserved: boolean } | null) => void;
+      const result = new Promise<{ removalAt: number; collapsingObserved: boolean } | null>((resolve) => {
+        finish = resolve;
+        observe = new MutationObserver((mutations) => {
+          if (mutations.some((mutation) => mutation.target === parent && mutation.attributeName === "data-collapsing")) collapsingObserved = true;
+          if (node.isConnected) return;
+          observe.disconnect();
+          performance.mark("ux12:task-departure");
+          resolve({ removalAt: performance.now(), collapsingObserved });
+        });
+        observe.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsing"] });
+      });
+      return {
+        result,
+        cancel: () => {
+          observe.disconnect();
+          finish(null);
+        },
+      };
+    });
+    try {
+      const started = await page.evaluate(() => performance.now());
+      await record(clickMotion(page, status, { label: "task-complete-preview", feedback: { selector: state("completed") }, animations: `${rowSelector} [data-testid="task-status"] *` }));
+      const removed = await watcher.evaluate(async ({ result, cancel }) => {
+        const timeout = setTimeout(cancel, 12_000);
+        try {
+          return await result;
+        } finally {
+          clearTimeout(timeout);
+        }
+      });
+      expect(removed, "撤销窗口结束后任务应退出接下来列表").not.toBeNull();
+      departures.push({ removalFromClickMs: removed!.removalAt - started, collapsingObserved: removed!.collapsingObserved });
+      const completed = await call<TaskDto>(page, "tasks.read", { id });
+      expect(completed.status).toBe("completed");
+      await call(page, "tasks.setStatus", { id, expectedVersion: completed.version, status: "open" });
+      await expect(status).toHaveAttribute("data-status", "open");
+    } finally {
+      await watcher.evaluate(({ cancel }) => cancel());
+      await watcher.dispose();
+    }
+  });
+}
