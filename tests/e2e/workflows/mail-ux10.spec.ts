@@ -19,7 +19,7 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
     try {
       await engineReady(page);
       await page.setViewportSize({ width: 1440, height: 950 });
-      await call(page, "mail.sync.setInterval", { minutes: 0 });
+      expect(await call(page, "mail.sync.settings", {})).toMatchObject({ available: true, accounts: [] });
       await page.getByRole("button", { name: "邮件", exact: true }).first().click();
       await page.getByRole("button", { name: "添加第一个邮箱", exact: true }).click();
       const add = page.getByRole("dialog", { name: "添加邮箱", exact: true });
