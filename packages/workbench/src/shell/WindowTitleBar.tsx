@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { host, type WindowChromeState } from "../settings/host.js";
 import { AppMenuButton } from "./AppMenuButton.js";
@@ -56,13 +57,15 @@ export function WindowTitleBar({ onHome, navigation, center, actions }: { onHome
         <div className="shell-window-titlebar-controls">
           {navigation}
           <AppMenuButton />
-          {onHome ? (
-            <button className="brand" type="button" onClick={onHome} aria-label="huhu workbench 首页">
-              {brand}
-            </button>
-          ) : (
-            <div className="brand">{brand}</div>
-          )}
+          <div className="brand">
+            {onHome ? (
+              <ContentButton onClick={onHome} aria-label="huhu workbench 首页">
+                {brand}
+              </ContentButton>
+            ) : (
+              brand
+            )}
+          </div>
         </div>
         <div className="shell-window-titlebar-drag" aria-hidden="true" />
         {center}
