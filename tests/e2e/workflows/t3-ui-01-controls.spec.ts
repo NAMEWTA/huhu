@@ -238,3 +238,40 @@ test("T3 标签关闭槽、390px 滚入与取消归焦", async () => {
     await close();
   }
 });
+
+test("UI01 外观重置与邮件工具栏继承核心键盘焦点宽度", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
+  try {
+    await engineReady(page);
+    const rail = page.getByRole("navigation", { name: "功能图标栏" });
+    await rail.getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByTestId("settings-nav-appearance").click();
+    const appearance = page.getByTestId("settings-appearance");
+    await appearance.getByRole("radio", { name: "紧凑", exact: true }).check();
+    await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
+    const reset = appearance.getByRole("button", { name: "恢复默认外观" });
+    await appearance.getByRole("slider", { name: "导航栏宽度" }).press("Tab");
+    await expect(reset).toBeFocused();
+    await expect(reset).toHaveCSS("outline-width", "2px");
+    const override = await page.addStyleTag({ content: ":root { --focus-width: 4px; }" });
+    const settings = page.getByRole("button", { name: "邮件设置", exact: true });
+    try {
+      await expect(reset).toHaveCSS("outline-width", "4px");
+      await reset.press("Enter");
+      await expect(page.locator("html")).toHaveAttribute("data-density", "default");
+      await expect(reset).toBeEnabled();
+      await appearance.getByRole("slider", { name: "导航栏宽度" }).press("Tab");
+      await expect(reset).toBeFocused();
+      await expect(reset).toHaveCSS("outline-width", "4px");
+      await rail.getByRole("button", { name: "邮件", exact: true }).click();
+      await page.keyboard.press("Tab");
+      await settings.focus();
+      await expect(settings).toHaveCSS("outline-width", "4px");
+    } finally {
+      await override.evaluate((style) => style.remove());
+    }
+    await expect(settings).toHaveCSS("outline-width", "2px");
+  } finally {
+    await close();
+  }
+});

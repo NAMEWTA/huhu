@@ -1,5 +1,6 @@
 import { APPEARANCE_DENSITIES, SettingsSchema } from "@huhu/contracts";
-import { Button, Segmented, SettingsGroup, SettingsRow, THEMES, resolveMode, themeList, type ThemeId } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
+import { Segmented, SettingsGroup, SettingsRow, THEMES, resolveMode, themeList, type ThemeId } from "@huhu/ui";
 import { Check, Moon, Sun } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { t } from "../i18n/zh-CN.js";
@@ -36,6 +37,7 @@ export function AppearancePage() {
   const { s, updateAppearance, densitySave } = useSettingsData();
   const a = s.appearance;
   const densityName = useId();
+  const [resetting, setResetting] = useState(false);
   // 预览卡的明暗跟随当前设置；选“跟随系统”时随系统变化
   const [dark, setDark] = useState(prefersDark());
   useEffect(() => {
@@ -120,7 +122,18 @@ export function AppearancePage() {
           <RangeField label={t.settings.navWidth} value={a.navWidth} min={176} max={300} step={4} onCommit={(n) => void updateAppearance({ navWidth: n })} />
         </SettingsRow>
         <div className="row">
-          <Button variant="ghost" onClick={() => void updateAppearance(SettingsSchema.shape.appearance.parse(undefined))}>
+          <Button
+            variant="ghost"
+            loading={resetting}
+            onClick={async () => {
+              setResetting(true);
+              try {
+                await updateAppearance(SettingsSchema.shape.appearance.parse(undefined));
+              } finally {
+                setResetting(false);
+              }
+            }}
+          >
             {t.settings.reset}
           </Button>
         </div>

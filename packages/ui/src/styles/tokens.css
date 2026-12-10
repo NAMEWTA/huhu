@@ -29,6 +29,7 @@
   --page-gutter: 28px;
 
   /* 尺寸 */
+  --focus-width: 2px;
   --control-default-h: 36px;
   --control-h: var(--control-default-h);
   --control-icon-size: 18px;

@@ -1203,7 +1203,7 @@ select {
     box-shadow var(--motion-fast, 120ms) var(--ease-out, ease-out);
 }
 :is(button, a, input, textarea, select, [tabindex]):focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 2px;
 }
 :is(input, select, textarea):where(:not([class~="ok-root"] *)) {
