@@ -1,6 +1,6 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
+import { controlMotion, copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
 import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient } from "@huhu/workbench";
 import { ChevronRight, Eye, EyeOff, KeyRound, Plus } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -337,20 +337,22 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   const secretsVisible = outerVisible && innerVisible && editor === null && !managingTags && removal === null;
   const entriesVisible = outerLayout === "split" || view === "entries";
   const catalogError = loadError ? (
-    <div className="hu-stack hu-safe-detail-body">
+    <div className="hu-stack safe-detail-body">
       <p role="alert" className="hu-field-error">
         {saved ? "已保存，暂时无法刷新条目。" : "暂时无法读取保险箱条目。"}
       </p>
-      <Button
-        onClick={() => {
-          const signal = lifetime.current?.signal;
-          if (!signal || signal.aborted) return;
-          setLoadError(false);
-          load(signal);
-        }}
-      >
-        重新读取
-      </Button>
+      <div className="safe-panel-actions">
+        <Button
+          onClick={() => {
+            const signal = lifetime.current?.signal;
+            if (!signal || signal.aborted) return;
+            setLoadError(false);
+            load(signal);
+          }}
+        >
+          重新读取
+        </Button>
+      </div>
     </div>
   ) : null;
 
@@ -363,7 +365,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
         <div role="status">{saved ? "已保存到保险箱" : null}</div>
       </div>
       <SecretGate.Provider value={secretsVisible}>
-        <div className="safe-grid" data-view={view} data-testid="safe-unlocked">
+        <div className={`safe-grid ${controlMotion.fadeIn}`} data-view={view} data-testid="safe-unlocked">
           <MasterDetailPane
             testId="safe-pane"
             breakpoint={OUTER_BREAKPOINT}
@@ -405,7 +407,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                 ) : null}
                 {entriesVisible && catalogError}
                 {!loadError && !catalog ? (
-                  <p role="status" className="hu-safe-detail-body">
+                  <p role="status" className="safe-detail-body">
                     正在读取条目…
                   </p>
                 ) : null}
@@ -500,7 +502,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                           </div>
                         </div>
                         {!entriesVisible && view === "accounts" && catalogError}
-                        <div className="hu-stack hu-safe-detail-body">
+                        <div className="hu-stack safe-detail-body">
                           <CopyableValue value={entry.url} label="网址" empty="未填网址" />
                           {entry.tagIds.length ? <div className="safe-tag-strip">{renderTags(entry)}</div> : null}
                           <div className="safe-account-head">
@@ -564,7 +566,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                           </div>
                         </div>
                         {!entriesVisible && view === "detail" && catalogError}
-                        <div className="hu-stack hu-safe-detail-body">
+                        <div className="hu-stack safe-detail-body">
                           <Field label="账号">
                             <CopyableValue value={account.account} label="账号" />
                           </Field>

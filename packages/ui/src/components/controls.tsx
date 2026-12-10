@@ -18,7 +18,7 @@ export function ControlsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function Hint({ label, children, side = "bottom" }: { label: ReactNode; children: ReactElement; side?: "top" | "right" | "bottom" | "left" }) {
+export function Hint({ label, children, side = "bottom", dismiss }: { label: ReactNode; children: ReactElement; side?: "top" | "right" | "bottom" | "left"; dismiss?: "instant" }) {
   const provided = useContext(HasTooltipProvider);
   const trigger = useRef<HTMLButtonElement>(null);
   const [container, setContainer] = useState<HTMLElement | null>(null);
@@ -35,6 +35,7 @@ export function Hint({ label, children, side = "bottom" }: { label: ReactNode; c
         <Tooltip.Portal container={container}>
           <Tooltip.Content
             className="hu-tooltip"
+            data-dismiss={dismiss}
             side={side}
             sideOffset={7}
             collisionPadding={10}

@@ -1,14 +1,4 @@
 @layer modules {
-  @keyframes ssh-connecting-opacity {
-    50% {
-      opacity: 0.55;
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    html:not([data-motion="reduced"]) .ssh-dot[data-tone="busy"] {
-      animation: ssh-connecting-opacity 1.4s var(--ease-out) 2;
-    }
-  }
   .ssh-workbench {
     flex: 1;
     display: flex;
@@ -112,14 +102,6 @@
   .ssh-host-row:hover {
     background: var(--muted-bg);
   }
-  button.ssh-group-head,
-  .ssh-host-row {
-    transition: background-color var(--motion-fast) var(--ease-out);
-  }
-  .ssh-group-head[aria-expanded="false"] > svg {
-    transform: rotate(-90deg);
-  }
-
   .ssh-group-count {
     margin-inline-start: auto;
   }

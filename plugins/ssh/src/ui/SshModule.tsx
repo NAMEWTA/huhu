@@ -25,7 +25,7 @@ import { HostImportDialog } from "./HostImportDialog.js";
 import { HostKeyDialog, hostEndpoint } from "./HostKeyDialog.js";
 import { HostOverview, type SshAuditEntry } from "./HostOverview.js";
 import { HostRecordActionDialog } from "./HostRecordActionDialog.js";
-import { HostSidebar, connectionTone, type HostAction } from "./HostSidebar.js";
+import { ConnectionDot, HostSidebar, connectionTone, type HostAction } from "./HostSidebar.js";
 import { KeyLibraryPanel } from "./KeyLibraryPanel.js";
 import { KnownHostsPanel } from "./KnownHostsPanel.js";
 import { MonitorDashboard } from "./MonitorDashboard.js";
@@ -813,7 +813,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                 return {
                   id: tab.id,
                   label: tab.quick ? `临时 · ${tab.quick.endpoint}` : tab.file ? `文件 · ${tab.file.name}` : (hosts.find(({ id }) => id === tab.hostId)?.name ?? tab.hostId),
-                  icon: tab.file ? <Folder size={13} aria-hidden /> : <span className="ssh-dot" data-tone={pending.has(tab.id) ? "busy" : connectionTone(status?.state)} />,
+                  icon: tab.file ? <Folder size={13} aria-hidden /> : <ConnectionDot tone={pending.has(tab.id) ? "busy" : connectionTone(status?.state)} />,
                   running: !tab.quick && !tab.file && Boolean(shells.data?.some(({ hostId, source, state }) => hostId === tab.hostId && source !== "external" && state === "running")),
                 };
               })}
@@ -908,7 +908,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
         </SlideDrawer>
       )}
       <footer className="ssh-module-status">
-        <span className="ssh-dot" data-tone={connections.isError ? "off" : connections.isPending ? "busy" : "on"} />
+        <ConnectionDot tone={connections.isError ? "off" : connections.isPending ? "busy" : "on"} />
         <span>{connections.isError ? "引擎不可用" : connections.isPending ? "正在读取引擎" : "引擎就绪"}</span>
         <span>{connectedCount} 个连接</span>
         <Button variant="ghost" controlSize="compact" onClick={() => showTransfers(true)}>

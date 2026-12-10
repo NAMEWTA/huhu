@@ -1,5 +1,5 @@
-import { Button, Dialog, IconButton } from "@huhu/ui";
-import { ChevronDown, PanelRight, X, type LucideIcon } from "lucide-react";
+import { controlMotion, Button, Dialog, IconButton } from "@huhu/ui";
+import { ChevronRight, PanelRight, X, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { SpaceLayout } from "../shared/workspace-layout.js";
 
@@ -129,7 +129,7 @@ export function WorkbenchAuxiliary({
       ref={panel}
       tabIndex={-1}
       hidden={hidden}
-      className="homecli-workbench-auxiliary"
+      className={`homecli-workbench-auxiliary ${hidden ? "" : controlMotion.fadeIn}`.trimEnd()}
       aria-label={regionLabel}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && !document.querySelector("dialog[open]")) {
@@ -166,7 +166,7 @@ export function WorkbenchToolGroup({ icon: Icon, label, count, expanded, onToggl
         <Icon size={14} aria-hidden />
         <strong>{label}</strong>
         <span className="homecli-tool-group-count">{count}</span>
-        <ChevronDown size={12} aria-hidden />
+        <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
       </Button>
       {expanded && children}
     </section>

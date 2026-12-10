@@ -1,6 +1,6 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
-  .hu-safe-locked {
+  .safe-auth {
     display: flex;
     align-items: center;
     flex-direction: column;
@@ -9,15 +9,14 @@
     padding: 30px 30px;
     text-align: center;
   }
-  .hu-safe-locked h2 {
-    font-size: 22px;
-    margin-bottom: 8px;
+  .safe-auth h2 {
+    margin-block-end: var(--space-2);
   }
-  .hu-safe-locked > p {
+  .safe-auth > p {
     font-size: 12px;
     color: var(--muted);
   }
-  .hu-safe-locked form {
+  .safe-auth-form {
     width: 100%;
     display: flex;
     flex-direction: column;
@@ -25,11 +24,11 @@
     text-align: left;
     margin: 28px 0 22px;
   }
-  .hu-safe-locked > span {
+  .safe-auth > span {
     font-size: 12px;
     color: var(--faint);
   }
-  .hu-safe-locked > span code {
+  .safe-auth > span code {
     font-size: 12px;
   }
   .safe-layout {
@@ -40,10 +39,6 @@
     block-size: clamp(26rem, calc(100dvh - 15rem), 52rem);
     min-inline-size: 0;
     inline-size: 100%;
-  }
-  .hu-safe-locked,
-  .safe-grid {
-    animation: huhu-content-in var(--motion-soft-enter) var(--ease-out);
   }
   .safe-grid .hu-panel-frame {
     min-inline-size: 0;
@@ -100,7 +95,7 @@
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
-  .hu-safe-detail-body {
+  .safe-detail-body {
     padding: 0 22px 22px;
   }
   .hu-safe-detail .shell-card-head,
@@ -270,7 +265,7 @@
     font-size: 12px;
   }
   @media (max-width: 760px) {
-    .hu-safe-locked {
+    .safe-auth {
       margin-top: 10px;
       padding: 20px 10px;
     }

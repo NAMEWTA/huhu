@@ -223,11 +223,10 @@
     background: var(--accent-soft);
     color: var(--text);
   }
-  .hu-execution-module {
-    min-width: 0;
-    min-height: 0;
-    height: 100%;
-    font-size: 13px;
+  .ssh-workspace-library {
+    min-inline-size: 0;
+    min-block-size: 0;
+    block-size: 100%;
   }
   .ssh-pad {
     padding: 24px;

@@ -2493,7 +2493,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
                 actions={
                   aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || remoteOnline) && localWritable && worktreeSpace !== toolSpace.id ? (
-                    <Hint label={<span data-homecli-worktree-hint>新建 Git 工作树</span>}>
+                    <Hint label="新建 Git 工作树" dismiss="instant">
                       <IconButton ref={fileWorktreeTrigger} type="button" icon={FolderTree} label="新建 Git 工作树" size={16} onClick={() => showWorktrees(toolSpace.id)} />
                     </Hint>
                   ) : undefined

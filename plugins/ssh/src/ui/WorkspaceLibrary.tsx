@@ -271,7 +271,7 @@ export function WorkspaceLibrary({
   }
 
   return (
-    <div className="hu-module-layout hu-execution-module" data-testid="ssh-workspace-library">
+    <div className="hu-module-layout ssh-workspace-library" data-testid="ssh-workspace-library">
       <aside className="hu-resource-pane" aria-label="工作区">
         <div className="hu-resource-head">
           <Button variant="ghost" onClick={onHosts}>

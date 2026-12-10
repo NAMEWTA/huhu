@@ -12,7 +12,7 @@ import { FileColumnResize } from "./FileColumnResize.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
 import { MonitorSidebar } from "./MonitorSidebar.js";
 import { TransferCenter } from "./TransferCenter.js";
-import { ActionMenu } from "./HostSidebar.js";
+import { ActionMenu, ConnectionDot } from "./HostSidebar.js";
 import { resolveRoute } from "./HostOverview.js";
 import { MovableSshTerminal } from "./SshTerminalWindow.js";
 import { RecordTerminal } from "./TerminalRecordings.js";
@@ -77,7 +77,7 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
             const hop = established.get(item.id);
             return (
               <li key={item.id}>
-                <span className="ssh-dot" data-tone={hop?.stage === "connected" ? "on" : hop?.stage === "failed" ? (cancelled ? "idle" : "off") : hop ? "busy" : "idle"} />
+                <ConnectionDot tone={hop?.stage === "connected" ? "on" : hop?.stage === "failed" ? (cancelled ? "idle" : "off") : hop ? "busy" : "idle"} />
                 <div>
                   <strong>{item.name}</strong>{" "}
                   <code>
@@ -393,7 +393,7 @@ export function ConnectionWorkspace({
     >
       <header className="ssh-session-bar">
         <div className="ssh-session-identity">
-          <span className="ssh-dot" data-tone={connected ? "on" : "off"} />
+          <ConnectionDot tone={connected ? "on" : "off"} />
           <strong>{host.name}</strong>
           <code>
             {host.user}@{hostEndpoint(host)}

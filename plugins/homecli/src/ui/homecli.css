@@ -536,9 +536,6 @@
     border-radius: 3px;
     background: var(--term-ansi-0);
   }
-  [data-mode="dark"] .homecli-icon[data-provider-icon="shell"] {
-    filter: invert(1);
-  }
   .homecli-icon-fallback {
     display: inline-grid;
     place-items: center;
@@ -611,13 +608,5 @@
   .homecli-settings-loading > span {
     block-size: 1em;
     inline-size: min(66%, 25rem);
-  }
-  .homecli-row-main[aria-expanded="false"] > svg:first-child {
-    transform: rotate(-90deg);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    html:not([data-motion="reduced"]) .homecli-row-main > svg:first-child {
-      transition: transform var(--motion-fast) var(--ease-out);
-    }
   }
 }

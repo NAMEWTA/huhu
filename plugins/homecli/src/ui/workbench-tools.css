@@ -1,17 +1,4 @@
 @layer modules {
-  @keyframes homecli-waiting-opacity {
-    50% {
-      opacity: 0.55;
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    html:not([data-motion="reduced"]) .homecli-workbench-auxiliary:not([hidden]) {
-      animation: huhu-content-in var(--motion-soft-enter) var(--ease-out);
-    }
-    html:not([data-motion="reduced"]) .homecli-session-marker[data-state="waiting"] {
-      animation: homecli-waiting-opacity 1.4s var(--ease-out) 2;
-    }
-  }
   .homecli-workbench-root {
     container: agent-workbench / inline-size;
     flex: 1 1 0%;
@@ -240,15 +227,6 @@
     inline-size: var(--control-compact-h);
     min-block-size: var(--control-compact-h);
   }
-  .homecli-tree-toggle[aria-expanded="false"] > svg,
-  .homecli-machine-name[aria-expanded="false"] > svg:first-child {
-    transform: rotate(-90deg);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    html:not([data-motion="reduced"]) :is(.homecli-tree-toggle > svg, .homecli-machine-name > svg:first-child) {
-      transition: transform var(--motion-fast) var(--ease-out);
-    }
-  }
   .homecli-project-checkouts,
   .homecli-project-sessions {
     display: grid;
@@ -370,9 +348,7 @@
     flex: none;
     align-items: center;
     color: var(--space-light);
-  }
-  [data-mode="dark"] .homecli-space-mark {
-    color: var(--space-dark);
+    color: light-dark(var(--space-light), var(--space-dark));
   }
   .homecli-space-item > .homecli-space-mark {
     flex: none;
@@ -470,10 +446,7 @@
     inline-size: 24px;
     block-size: 22px;
     border-radius: var(--radius-control);
-    background: color-mix(in srgb, var(--space-light) 12%, transparent);
-  }
-  [data-mode="dark"] .homecli-space-menu-title > .homecli-space-mark {
-    background: color-mix(in srgb, var(--space-dark) 14%, transparent);
+    background: color-mix(in srgb, currentColor 12%, transparent);
   }
   .homecli-space-menu-title > div,
   .homecli-space-menu-machine > span {
@@ -837,14 +810,6 @@
     background: var(--accent-soft);
     color: var(--accent-text);
   }
-  .homecli-tool-group-head[aria-expanded="false"] > svg:last-child {
-    transform: rotate(-90deg);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    html:not([data-motion="reduced"]) .homecli-tool-group-head > svg:last-child {
-      transition: transform var(--motion-fast) var(--ease-out);
-    }
-  }
   .homecli-tool-group > :not(.homecli-tool-group-head) {
     margin-inline: var(--space-2);
   }
@@ -852,11 +817,6 @@
     .homecli-tool-group-head {
       min-block-size: var(--control-hit-size);
     }
-  }
-
-  /* A closed tooltip must release Escape before focus returns to the file tree. */
-  .hu-tooltip[data-state="closed"]:has([data-homecli-worktree-hint]) {
-    animation: none;
   }
 
   .homecli-tools-scroll {
