@@ -1151,7 +1151,7 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
   }
 });
 
-test("邮件分栏写入失败保留原值供重试，关闭 Vault 等重试和下一笔保存", async () => {
+test("邮件分栏写入失败保留原值供重试，关闭资料库等重试和下一笔保存", async () => {
   const imap = await openImapFixture();
   const releaseRetry = Promise.withResolvers<void>();
   try {
@@ -1181,22 +1181,25 @@ test("邮件分栏写入失败保留原值供重试，关闭 Vault 等重试和�
       await expect(retry).toBeVisible();
       await expect(account).toHaveAttribute("aria-valuenow", "440");
       const requestVaultClose = async () => {
-        await page.getByTestId("vault-name").click();
-        await page.getByRole("menuitem", { name: "关闭 Vault" }).click();
+        await page.getByRole("button", { name: "切换资料库", exact: true }).click();
+        await page.getByTestId("vault-close").click();
       };
-      const confirm = page.getByTestId("svault-switch-confirm");
+      const currentVault = () => page.evaluate(async () => (await window.huhuHost.vault.state()).path);
+      const launch = page.getByTestId("vault-launch");
       await requestVaultClose();
-      await expect(confirm).toBeHidden();
+      await expect(retry).toBeVisible();
+      await expect.poll(currentVault).toBe(vault);
+      await expect(launch).toBeHidden();
       await retry.click();
       await expect.poll(() => writes).toEqual([{ accountWidth: 440 }, { accountWidth: 440 }]);
       await contact.press("End");
       await requestVaultClose();
-      await expect(confirm).toBeHidden();
+      await expect.poll(currentVault).toBe(vault);
+      await expect(launch).toBeHidden();
       expect(writes).toHaveLength(2);
 
       releaseRetry.resolve();
-      await confirm.click();
-      await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
+      await expect(launch).toBeVisible({ timeout: 20_000 });
       expect(writes).toEqual([{ accountWidth: 440 }, { accountWidth: 440 }, { contactWidth: 360 }]);
       expect(JSON.parse(readFileSync(path.join(vault, ".huhu", "settings.json"), "utf8"))).toMatchObject({ mail: { accountWidth: 440, contactWidth: 360 } });
     } finally {
