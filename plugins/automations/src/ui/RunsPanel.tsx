@@ -135,7 +135,7 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan }: { active?
             header: "名称",
             width: 198,
             cell: (row) => (
-              <ContentButton variant="link" aria-haspopup="dialog" onClick={() => setSelection(row)}>
+              <ContentButton variant="text" aria-haspopup="dialog" onClick={() => setSelection(row)}>
                 {row.title}
               </ContentButton>
             ),

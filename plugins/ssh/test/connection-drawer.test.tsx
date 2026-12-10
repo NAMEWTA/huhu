@@ -63,7 +63,7 @@ vi.mock("../src/ui/SshTerminalWindow.js", async () => {
 });
 vi.mock("../src/ui/TerminalRecordings.js", () => ({ RecordTerminal: () => null }));
 vi.mock("../src/ui/FileColumnResize.js", () => ({ FileColumnResize: () => null }));
-vi.mock("../src/ui/HostSidebar.js", () => ({ ActionMenu: () => null }));
+vi.mock("../src/ui/HostSidebar.js", async (original) => ({ ...(await original<typeof import("../src/ui/HostSidebar.js")>()), ActionMenu: () => null }));
 vi.mock("../src/ui/HostOverview.js", () => ({ resolveRoute: () => ({ chain: [], error: "" }) }));
 vi.mock("../src/ui/HostKeyDialog.js", () => ({ hostEndpoint: (host: { host: string; port: number }) => `${host.host}:${host.port}` }));
 

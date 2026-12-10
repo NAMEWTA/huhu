@@ -472,7 +472,7 @@ async function fixture() {
   const desktopUserData = path.join(root, "device");
   await Promise.all([mkdir(vaultPath), mkdir(desktopUserData)]);
   const protection = new TestProtection(desktopUserData);
-  seedPluginPreferences(vaultPath, { ssh: true, mcp: true });
+  seedPluginPreferences(vaultPath, { ssh: true, mcp: true, versioning: true });
   let engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create: true });
   const baseUrl = () => `http://127.0.0.1:${engine.port}`;
   const servers: Awaited<ReturnType<typeof startFakeSsh>>[] = [];
@@ -1660,7 +1660,9 @@ test.each(["cli", "mcp"] as const)("%s scopes monitor reads and edits to authori
     expect(await invoke(cached, binding)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(await invoke(save, creation)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
     await f.chooseHosts([target.hostId, jump.hostId]);
-    expect(data(await invoke(list))).toEqual([panel]);
+    const { plan, ...publicPanel } = panel;
+    expect(plan).toBeDefined();
+    expect(data(await invoke(list))).toEqual([publicPanel]);
     expect(await invoke(cached, { ...binding, expectedRevision: randomUUID() })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     expect(data(await invoke(cached, binding))).toBeNull();
     const [created, replay] = await Promise.all([invoke(save, creation), invoke(save, creation)]);

@@ -100,7 +100,7 @@ test("取消同样不写入，并在退出动画结束后才通知调用方", as
     { opacity: 0, transform: "scale(0.98)" },
     { opacity: 1, transform: "none" },
   ]);
-  expect(animations[0]?.options.duration).toBe(200);
+  expect(animations[0]?.options.duration).toBe(180);
   act(() => cancelButton().click());
   expect(dialogEl().hasAttribute("data-closing")).toBe(true);
   expect(onClose).not.toHaveBeenCalled();

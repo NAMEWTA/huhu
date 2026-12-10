@@ -26,6 +26,7 @@ const fixture = vi.hoisted(() => ({
   readOnly: false,
   flush: vi.fn<() => Promise<void>>(),
   renderMarkdownInput: vi.fn<(id: string) => void>(),
+  reconnectBody: undefined as (() => void) | undefined,
   tree: undefined as TaskFolderTree | undefined,
   deletions: [] as unknown[],
   deletionPreview: undefined as unknown,
@@ -154,9 +155,11 @@ vi.mock("../src/ui/compact.js", async (importOriginal) => ({
     fixture.renderMarkdownInput(id);
     const field = useRef<HTMLTextAreaElement>(null);
     useLayoutEffect(() => {
-      onPort?.({ flush: fixture.flush, getDraft: () => field.current?.value ?? "", isComposing: () => false });
+      const connect = () => onPort?.({ flush: fixture.flush, getDraft: () => field.current?.value ?? "", isComposing: () => false });
+      if (id.startsWith("task-body-")) fixture.reconnectBody = connect;
+      connect();
       return () => onPort?.(null);
-    }, [onPort]);
+    }, [id, onPort]);
     return <textarea ref={field} aria-label={id.startsWith("comment-input") ? "评论" : "正文"} value={value} onChange={(event) => onChange(event.currentTarget.value)} />;
   },
 }));
@@ -1486,7 +1489,10 @@ test("正文端口就绪不重渲任务表单，保存仍刷新并读取正文",
   fixture.engine.call.mockResolvedValueOnce({ ...original, body: "新正文" });
   render();
   await click(get("task-open"));
-  expect(fixture.renderMarkdownInput.mock.calls.filter(([id]) => id === "task-body-draft")).toEqual([["task-body-draft"]]);
+  expect(fixture.renderMarkdownInput).toHaveBeenCalledWith("task-body-draft");
+  fixture.renderMarkdownInput.mockClear();
+  act(() => fixture.reconnectBody!());
+  expect(fixture.renderMarkdownInput).not.toHaveBeenCalledWith("task-body-draft");
 
   typeInput(get("task-body").querySelector("textarea")!, "新正文");
   await click(get("detail-save"));

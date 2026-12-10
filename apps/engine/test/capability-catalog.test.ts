@@ -76,7 +76,7 @@ test("静态目录在 SSH 停用、重启和重新启用后保留描述，由同
     expect(published.map((entry) => entry.name).sort()).toEqual([...sshManifest.contributes.capabilities].sort());
     expect(new Set(published.map((entry) => entry.name)).size).toBe(published.length);
     expect(published.every((entry) => entry.title && entry.description && entry.risk && entry.input && entry.output)).toBe(true);
-    expect(published.filter(({ availability }) => availability !== "active").map(({ name, availability }) => ({ name, availability }))).toEqual([{ name: "ssh.sftp.download.grant", availability: "handler-missing" }]);
+    expect(published.every(({ availability }) => availability === "active")).toBe(true);
     expect(published.find((entry) => entry.name === "ssh.hosts.remove")).toMatchObject({
       plugin: "ssh",
       title: "移除 SSH 主机配置",

@@ -1,17 +1,6 @@
 import type { PlanTrigger } from "@huhu/contracts";
 import { describeCron, formatMoment } from "../shared/schedule-summary.js";
 
-export const occurrenceLabel = {
-  scheduled: "已安排",
-  blocked: "受阻",
-  cancelled: "已取消",
-  accepted: "已受理",
-  running: "运行中",
-  completed: "已完成",
-  failed: "失败",
-  unknown: "待核实",
-};
-
 export const blockedLabel = {
   "plugin-disabled": "来源插件未启用",
   "read-only": "Vault 只读",

@@ -275,7 +275,8 @@ test("L11 账本默认关闭，选择开放后读取和恢复使用实时策略�
     const describe = async () => (await directory(e)).filter(({ plugin }) => plugin === "ledger");
     const active = await describe();
     expect(active.length).toBeGreaterThan(0);
-    expect(active.every(({ exposable, exposed, availability }) => exposable && !exposed && availability === "active")).toBe(true);
+    expect(active.filter(({ exposable }) => !exposable).map(({ name }) => name)).toEqual(["ledger.recurring.editCalendar"]);
+    expect(active.every(({ exposed, availability }) => !exposed && availability === "active")).toBe(true);
     const { id: bookId, revision } = z.object({ id: z.string(), revision: z.string() }).parse(
       await data(
         desktop("ledger.books.create", {

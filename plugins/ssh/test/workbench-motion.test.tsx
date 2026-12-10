@@ -314,7 +314,14 @@ test.each(["full", "reduced"] as const)("切离保活的 SSH 时立即退出模�
   expect(terminal?.isConnected).toBe(true);
   await switchTo("ssh");
   expect(modal()?.textContent).toContain("传输中心");
-  await click(button("完成", modal()!));
+  const transfer = modal()!;
+  await click(button("完成", transfer));
+  await act(async () => {
+    for (const animation of animations) {
+      if (animation.target === transfer && animation.state === "running") animation.finish();
+    }
+  });
+  await vi.waitFor(() => expect(transfer.open).toBe(false));
 
   await click(button("新建主机"));
   const field = modal()!.querySelector<HTMLInputElement>('[name="name"]')!;

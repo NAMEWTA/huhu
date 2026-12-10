@@ -8,6 +8,7 @@
         "scripts/*.mjs",
         "skills/*/assets/**/*.mjs",
         "tests/fixtures/*.cjs",
+        "tests/fixtures/automation-action/extension/main.mjs",
         "tests/e2e/*.spec.ts",
         "tests/e2e/workflows/*.spec.ts",
         "tests/parity-ok/playwright.config.ts",
@@ -16,7 +17,8 @@
         "tests/visual/*.spec.ts",
         "playwright.visual.config.ts"
       ],
-      "ignoreBinaries": ["volta"]
+      "ignoreBinaries": ["volta", "magick"],
+      "ignoreDependencies": ["pdfjs-dist/package.json"]
     },
     "packages/vault": {
       "entry": ["test/fixtures/*.mjs"],
@@ -25,6 +27,9 @@
     "apps/desktop": {
       "ignoreDependencies": ["@napi-rs/keyring", "@parcel/watcher", "imapflow", "koffi", "nodemailer", "ssh2"],
       "entry": ["scripts/before-pack.cjs", "scripts/after-pack.cjs", "src/index.ts"]
+    },
+    "apps/server": {
+      "ignoreDependencies": ["@parcel/watcher", "imapflow", "koffi", "nodemailer", "ssh2"]
     },
     "apps/cli": {
       "entry": ["src/bin.ts"]
@@ -51,6 +56,7 @@
       }
     },
     "packages/ui": {
+      "entry": ["test/*.type-tests.tsx"],
       "ignoreDependencies": ["@fontsource-variable/geist", "@fontsource-variable/geist-mono", "@fontsource-variable/inter", "@fontsource-variable/jetbrains-mono", "@fontsource-variable/newsreader"]
     }
   }

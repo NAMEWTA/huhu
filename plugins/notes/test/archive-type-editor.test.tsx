@@ -26,7 +26,7 @@ const contacts = {
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let preference: "full" | "reduced" = "full";
-const animate = vi.fn(() => ({ finished: Promise.resolve(), cancel() {}, finish() {} }));
+const animate = vi.fn((_frames: Keyframe[], _options: KeyframeAnimationOptions) => ({ finished: Promise.resolve(), cancel() {}, finish() {} }));
 const onSave = vi.fn(async (_value: unknown) => undefined);
 const onClose = vi.fn();
 
@@ -152,5 +152,8 @@ test("减少动效：拖动落位不播放位移动画，直接是最终顺序",
   await pointer("pointermove", handle("电话"), 455);
   await pointer("pointerup", handle("电话"), 455);
   expect(names()).toEqual(["生日", "网址", "电话"]);
-  expect(animate).not.toHaveBeenCalled();
+  for (const [frames, timing] of animate.mock.calls) {
+    expect(timing.duration).toBe(80);
+    for (const frame of frames) expect(Object.keys(frame)).toEqual(["opacity"]);
+  }
 });

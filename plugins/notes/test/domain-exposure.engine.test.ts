@@ -41,7 +41,7 @@ async function fixture(entry: Entry, refuseTrash = false) {
     renameSync(path.join(root, relative), retired);
     return true;
   };
-  seedPluginPreferences(root, { mcp: true });
+  seedPluginPreferences(root, { mcp: true, inbox: true });
   let engine = await boot({ vaultPath: root, create: true, moveToSystemTrash });
   work.set(root, engine);
   const callDesktop = async (capability: string, input: unknown = {}) => {

@@ -1327,7 +1327,7 @@ describe("Engine 启动与关闭", () => {
   }, 30_000);
   test("ACC-SY-08：导出受管数据包 → 在新目录导入：Markdown 与保险箱密文哈希一致，保险箱用原主密码解锁；导出结果的 SHA-256 与文件一致", async () => {
     const { createHash } = await import("node:crypto");
-    const { mkdirSync, statSync } = await import("node:fs");
+    const { mkdirSync, readdirSync, statSync } = await import("node:fs");
     const pluginVault = tmp();
     seedPluginPreferences(pluginVault, { safe: true });
     const e = await boot({ vaultPath: pluginVault, create: true });
