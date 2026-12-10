@@ -2,6 +2,7 @@ import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanDraftSchema, ty
 import { Button, Dialog, Select } from "@huhu/ui";
 import { PlanFieldInput, PlanPreviewSave, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
 import { useDraftDismissal } from "@huhu/workbench";
+import { t } from "./i18n.js";
 import { useState } from "react";
 
 const triggerKeys: Record<PlanDraft["trigger"]["kind"], string[]> = { once: ["at"], interval: ["every", "unit"], calendar: ["frequency", "time", "startOn", "weekdays", "dayOfMonth"], cron: ["expression"] };
@@ -196,7 +197,15 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
           <option value="enabled">启用</option>
         </Select>
       </label>
-      <PlanPreviewSave onPending={onPending} onBusy={onBusy} scope={"centre:" + action.actionId} draft={draft.success ? draft.data : null} writable={action.userCreationAllowed} saved={saved} />
+      <PlanPreviewSave
+        reasonLabel={(reason) => t.reasons[reason as keyof typeof t.reasons] ?? reason}
+        onPending={onPending}
+        onBusy={onBusy}
+        scope={"centre:" + action.actionId}
+        draft={draft.success ? draft.data : null}
+        writable={action.userCreationAllowed}
+        saved={saved}
+      />
     </div>
   );
 }

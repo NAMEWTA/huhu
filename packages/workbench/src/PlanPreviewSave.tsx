@@ -5,7 +5,23 @@ import type { z } from "zod";
 import { useCapability } from "./engine-client/react.js";
 import { usePlanSubmission } from "./AutomationPlanFields.js";
 
-export function PlanPreviewSave({ draft, scope, writable, saved, onBusy, onPending }: { draft: PlanDraft | null; scope: string; writable: boolean; saved(id: string): void; onPending?(value: boolean): void; onBusy?(value: boolean): void }) {
+export function PlanPreviewSave({
+  draft,
+  scope,
+  writable,
+  saved,
+  onBusy,
+  onPending,
+  reasonLabel,
+}: {
+  draft: PlanDraft | null;
+  scope: string;
+  reasonLabel?(reason: string): string;
+  writable: boolean;
+  saved(id: string): void;
+  onPending?(value: boolean): void;
+  onBusy?(value: boolean): void;
+}) {
   const [requested, setRequested] = useState<PlanDraft | null>(null);
   const current = draft !== null && JSON.stringify(requested) === JSON.stringify(draft);
   const preview = useCapability<z.infer<typeof PlanPreviewSchema>>("automations.plans.preview", requested, { enabled: current });
@@ -31,6 +47,27 @@ export function PlanPreviewSave({ draft, scope, writable, saved, onBusy, onPendi
           <p>
             {preview.data.safeSummary} · {preview.data.timeZone}
           </p>
+          {preview.data.details && (
+            <section aria-label="候选与跳过">
+              <h4>候选任务（{preview.data.details.candidateCount}）</h4>
+              <ul>
+                {preview.data.details.candidates.map((item, index) => (
+                  <li key={index}>{item.title}</li>
+                ))}
+              </ul>
+              {preview.data.details.candidateCount > preview.data.details.candidates.length && <p>另有 {preview.data.details.candidateCount - preview.data.details.candidates.length} 项候选未列出。</p>}
+              <h4>跳过任务（{preview.data.details.skippedCount}）</h4>
+              <ul>
+                {preview.data.details.skipped.map((item, index) => (
+                  <li key={index}>
+                    {item.title} · {reasonLabel?.(item.reason) ?? item.reason}
+                    {item.detail && " · " + item.detail}
+                  </li>
+                ))}
+              </ul>
+              {preview.data.details.skippedCount > preview.data.details.skipped.length && <p>另有 {preview.data.details.skippedCount - preview.data.details.skipped.length} 项跳过未列出。</p>}
+            </section>
+          )}
           <ol>
             {preview.data.next.map((time) => (
               <li key={time}>
