@@ -367,6 +367,19 @@ test("MO02 收件箱宽屏分栏只换右侧详情，窄屏推入详情、返回
     await expect(page.getByRole("button", { name: /^返回/ })).toHaveCount(0);
     expect(await page.locator(".inbox-knowledge-inbox-list .hu-resource-list").evaluate((element) => (window as unknown as { __list?: Element }).__list === element)).toBe(true);
 
+    // Force one real container layout in the same task, before ResizeObserver can deliver the new width.
+    const firstWidths = await inboxPane(page).evaluate((pane) => {
+      const master = pane.querySelector(".hu-master-detail-master")!;
+      const detail = pane.querySelector(".hu-master-detail-detail")!;
+      pane.style.maxWidth = "390px";
+      try {
+        return [master.getBoundingClientRect().width, detail.getBoundingClientRect().width];
+      } finally {
+        pane.style.removeProperty("max-width");
+      }
+    });
+    expect(firstWidths).toEqual([390, 390]);
+
     // 缩窄到 820 以下：停在已选中的详情，列表被隐藏并不可聚焦
     await resizeWindow(app, 760);
     await expect(inboxPane(page)).toHaveAttribute("data-layout", "stack");

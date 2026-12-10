@@ -205,7 +205,9 @@ interface CaptureRowsProps extends Pick<CaptureListRowProps, "readOnly" | "onSel
 }
 
 const CaptureRows = memo(function CaptureRows({ rows, selected, checked, goneIds, returnId, ...actions }: CaptureRowsProps) {
-  const batches = useStableRowGroups(rows, 8, 12);
+  // Neighbour and tail groups stay mounted for keyboard navigation. Keep those groups small
+  // so resizing the scrollport reflows fewer offscreen swipe controls.
+  const batches = useStableRowGroups(rows, 4, 6);
   const selectedIndex = rows.findIndex((item) => item.id === selected);
   const livePositions = useMemo(() => {
     if (!goneIds.size) return null;
@@ -780,6 +782,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       <MasterDetailPane
         breakpoint={820}
         masterWidth="clamp(290px, 29%, 385px)"
+        className={selected !== null && reading ? "inbox-reading-pane" : undefined}
         open={selected !== null && reading}
         backLabel={t.title}
         onBack={() => {

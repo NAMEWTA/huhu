@@ -16,6 +16,9 @@
     font-size: var(--fs-list);
     isolation: isolate;
   }
+  .inbox-module > .hu-master-detail {
+    container: inbox-pane / inline-size;
+  }
   .inbox-module .hu-resource-list {
     padding: 9px 8px 18px;
   }
@@ -323,11 +326,23 @@
   .inbox-module .hu-master-detail[data-layout="stack"] .hu-master-detail-back {
     margin-inline-start: 17px;
   }
-  .inbox-module .hu-master-detail[data-layout="stack"] .inbox-detail-crumb {
-    display: none;
-  }
-  .inbox-module .hu-master-detail[data-layout="stack"] .inbox-knowledge-inbox-detail {
-    padding: 14px 17px var(--space-5);
+  /* During an open detail's split → stack handoff, ResizeObserver receives the new
+     width after layout. Give both layers their destination boxes on that first pass. */
+  @container inbox-pane (inline-size < 820px) {
+    .inbox-reading-pane[data-layout="split"] > :is(.hu-master-detail-master, .hu-master-detail-detail) {
+      position: absolute;
+      inset: 0;
+    }
+    .inbox-reading-pane[data-layout="split"] > .hu-master-detail-master {
+      width: auto;
+      border-right: 0;
+    }
+    .inbox-detail-crumb {
+      display: none;
+    }
+    .inbox-knowledge-inbox-detail {
+      padding: 14px 17px var(--space-5);
+    }
   }
   .inbox-compact-input {
     min-height: 12rem;
