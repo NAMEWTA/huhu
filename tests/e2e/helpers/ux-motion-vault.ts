@@ -77,6 +77,18 @@ export async function openUxMotionApp() {
     }),
     process.env["HUHU_UX12_DESKTOP_APP"],
   );
+  // Chromium can report a visible document while the native Wayland window is still unmapped.
+  // Bring the measured surface onscreen before collecting any foreground frame intervals.
+  try {
+    const native = await desktop.app.browserWindow(desktop.page);
+    await native.evaluate((window) => {
+      if (!window.isVisible()) window.show();
+      window.focus();
+    });
+  } catch (error) {
+    await desktop.close();
+    throw error;
+  }
   return {
     ...desktop,
     async close() {
