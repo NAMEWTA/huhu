@@ -29,8 +29,8 @@ export function RouteImpactDialog({ impact, title = "确认修改 SSH 路由", o
             {impact.hosts.map(({ id, name, before, after }) => (
               <li key={id}>
                 <strong>{name}</strong>
-                <div>当前 · Engine → {before.join(" → ")}</div>
-                <div>修改后 · Engine → {after.join(" → ")}</div>
+                <div>当前 · 服务端 → {before.join(" → ")}</div>
+                <div>修改后 · 服务端 → {after.join(" → ")}</div>
               </li>
             ))}
           </ul>

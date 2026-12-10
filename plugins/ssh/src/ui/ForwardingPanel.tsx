@@ -28,7 +28,7 @@ function RunningState({ run }: { run?: ForwardRun | undefined }) {
       <p role="status">{run?.state === "running" && run.listener?.device === "remote" ? "服务端已确认" : run ? phases[run.state] : "已配置"}</p>
       {run?.listener?.device === "local" && (
         <p>
-          Engine 实际绑定 <code>{hostEndpoint(run.listener)}</code>
+          服务端实际监听 <code>{hostEndpoint(run.listener)}</code>
         </p>
       )}
       {run?.listener?.device === "remote" && (
@@ -173,7 +173,7 @@ function RuleEditor({
         </Field>
         <fieldset className="hu-stack">
           <legend>
-            {mode === "remote" ? "远端主机" : "Engine"} · {FORWARD_BIND}
+            {mode === "remote" ? "远端主机" : "服务端"} · {FORWARD_BIND}
           </legend>
           <label className="row">
             <input type="checkbox" checked={automatic} onChange={(event) => setAutomatic(event.currentTarget.checked)} />
@@ -375,7 +375,7 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
                       {rule.relay === "shell" ? " · ViaShell" : ""}
                     </p>
                     <p className="muted">
-                      {rule.mode === "remote" ? "远端申请监听" : "Engine 监听"}{" "}
+                      {rule.mode === "remote" ? "远端申请监听" : "服务端监听"}{" "}
                       <code>
                         {FORWARD_BIND}
                         {rule.listenPort ? `:${rule.listenPort}` : "（自动分配）"}

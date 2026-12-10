@@ -16,7 +16,7 @@ import type { WorkspaceRun } from "../shared/workspace.js";
 import type { ConnectionStatus, HostKeyPrompt } from "../shared/trust.js";
 import { Authorizations } from "./Authorizations.js";
 import { AuthenticationDialog } from "./AuthenticationDialog.js";
-import { ConnectionProgress, ConnectionWorkspace, type Shell } from "./ConnectionWorkspace.js";
+import { ConnectionProgress, ConnectionWorkspace, runningConnectionShells, type Shell } from "./ConnectionWorkspace.js";
 import { FileWorkspace } from "./FileWorkspace.js";
 import { ForwardingPanel } from "./ForwardingPanel.js";
 import { HostDirectory, type DirectoryReturnFocus } from "./HostDirectory.js";
@@ -49,7 +49,6 @@ const settingsLabels = {
   keys: "密钥",
   logs: "会话日志",
   shortcuts: "快捷命令",
-  import: "导入",
   tools: "监控与工作区模板",
   directory: "分组管理",
   device: "设备与连接",
@@ -158,12 +157,20 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const byHost = new Map(connections.data?.filter(({ source, purpose }) => source !== "external" && !purpose).map((entry) => [entry.hostId, entry]));
   const currentTab = tabs.find(({ id }) => id === activeTab);
   const currentHost = hosts.find(({ id }) => id === (openingFiles?.hostId ?? currentTab?.hostId ?? selected)) ?? hosts[0] ?? null;
-  useWebSelection("ssh", settings === "directory" ? directoryHost ?? null : !settings ? selected ?? null : null, (id) => {
-    if (id && hosts.some((entry) => entry.id === id)) {
-      setDirectoryHost(id);
-      setSettings("directory");
-    } else { select(undefined); setDirectoryHost(undefined); }
-  }, hostQuery.isSuccess);
+  useWebSelection(
+    "ssh",
+    settings === "directory" ? (directoryHost ?? null) : !settings ? (selected ?? null) : null,
+    (id) => {
+      if (id && hosts.some((entry) => entry.id === id)) {
+        setDirectoryHost(id);
+        setSettings("directory");
+      } else {
+        select(undefined);
+        setDirectoryHost(undefined);
+      }
+    },
+    hostQuery.isSuccess,
+  );
   const overviewHostId = settings === "directory" ? directoryHost : currentHost?.id;
   const outbound = useCapability<OutboundProxySummary>("ssh.outboundProxies.preview", overviewHostId ? { hostId: overviewHostId } : {}, { enabled: Boolean(overviewHostId) });
   const currentStatus = currentHost ? byHost.get(currentHost.id) : undefined;
@@ -334,11 +341,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     const currentShells = await engine.call<Shell[]>("ssh.shells.list", { hostId });
     const runs = await engine.call<WorkspaceRun[]>("ssh.workspace.runs.list", {});
     const templateShells = new Set(runs.flatMap(({ panes }) => panes.map(({ sessionId }) => sessionId)));
-    for (const shell of currentShells) {
-      if (shell.source !== "external" && shell.state === "running" && !templateShells.has(shell.id)) {
-        await engine.call("ssh.shells.close", { id: shell.id }, { write: true });
-      }
-    }
+    for (const shell of runningConnectionShells(currentShells, templateShells)) await engine.call("ssh.shells.close", { id: shell.id }, { write: true });
     await disconnect(hostId);
     await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.shells.list"] });
   }
@@ -490,11 +493,12 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     return <ForwardingPanel hosts={hosts} hostId={hostId} onReview={openReview} onPlan={forwardPlan} />;
   }
 
-  const settingsPages = (Object.keys(settingsLabels) as Setting[]).filter((page) => desktop || !["routes", "keys", "import"].includes(page));
+  const settingsPages = (Object.keys(settingsLabels) as Setting[]).filter((page) => desktop || !["routes", "keys"].includes(page));
   const commands = [
     { label: "快速连接", run: () => setQuickTarget("") },
     { label: "新建主机", run: () => setHostAction({ kind: "create" }) },
     { label: "打开传输中心", run: () => showTransfers(true) },
+    ...(desktop ? [{ label: "导入主机", run: () => setImportOpen(true) }] : []),
     ...(fileSessions.data ?? []).map((session) => ({ label: `${session.source === "external" ? "外部文件会话" : "独立文件会话"} · ${session.name}`, run: () => void openFiles(session, true) })),
     ...settingsPages.map((page) => ({ label: settingsLabels[page], run: () => openSetting(page) })),
     ...hosts.filter((host) => matchesHostSearch(host, hostSearchTerms(commandQuery))).map((host) => ({ label: `连接 ${host.name}`, run: () => void connect(host), host: true })),
@@ -514,12 +518,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   if (settingsPage === "shortcuts") settingsContent = <ShortcutPanel />;
   if (settingsPage === "grants") settingsContent = <Authorizations hosts={hosts} />;
   if (settingsPage === "device") settingsContent = <SshSettingsPage />;
-  if (settingsPage === "import")
-    settingsContent = (
-      <Button variant="primary" onClick={() => setImportOpen(true)}>
-        {importResult?.pending ? "补齐导入分组" : "导入主机"}
-      </Button>
-    );
   if (settingsPage === "tools")
     settingsContent = (
       <>
@@ -651,7 +649,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                   active={active && shown && isReady}
                   workspaceShells={workspaceShells}
                   tunnels={tunnels(host.id)}
-                  onDisconnect={() => void disconnectTab(host.id).catch((cause) => setError(message(cause)))}
+                  onDisconnect={() => disconnectTab(host.id)}
                   onReconnect={() => void connect(host)}
                   onFiles={(session) => openFiles(session, true)}
                   onTransfers={() => showTransfers(true)}
@@ -718,22 +716,29 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
               <h2>外部工具连接</h2>
               {connections.data
                 .filter(({ source, hostId, state }) => source === "external" && hostId === host.id && (state === "connected" || state === "connecting"))
-                .map(({ attemptId, state }) => (
+                .map(({ attemptId, state }, index) => (
                   <div key={attemptId} className="ssh-workspace-controls">
-                    <code>{attemptId}</code>
-                    <span>{state === "connected" ? "已连接" : "连接中"}</span>
-                    <Button aria-label={`断开 ${attemptId}`} onClick={() => void disconnect(host.id, attemptId).catch((cause) => setError(message(cause)))}>
+                    <span>
+                      连接 {index + 1} · {state === "connected" ? "已连接" : "连接中"}
+                    </span>
+                    <Button aria-label={`断开连接 ${index + 1}`} onClick={() => void disconnect(host.id, attemptId).catch((cause) => setError(message(cause)))}>
                       断开
                     </Button>
+                    <details>
+                      <summary>技术详情</summary>
+                      <code>{attemptId}</code>
+                    </details>
                   </div>
                 ))}
               {shells.data
                 ?.filter(({ source, hostId, state }) => source === "external" && hostId === host.id && state === "running")
-                .map(({ id }) => (
+                .map(({ id, name }) => (
                   <div key={id} className="ssh-workspace-controls">
-                    <code>{id}</code>
+                    <span>{name}</span>
                     <Button
-                      aria-label={`结束外部终端 ${id}`}
+                      aria-label={`结束外部终端 ${name}`}
+                      data-testid="ssh-external-shell-end"
+                      data-shell-id={id}
                       onClick={() =>
                         void engine.call("ssh.shells.close", { id }, { write: true }).then(
                           () => shells.refetch(),
@@ -743,6 +748,10 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                     >
                       结束外部终端
                     </Button>
+                    <details>
+                      <summary>技术详情</summary>
+                      <code>{id}</code>
+                    </details>
                   </div>
                 ))}
             </section>
@@ -752,14 +761,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
         onSelect={chooseHost}
         onFiles={(host) => void openHostFiles(host)}
         onAction={setHostAction}
-        onImport={
-          desktop
-            ? () => {
-                openSetting("import");
-                setImportOpen(true);
-              }
-            : undefined
-        }
+        onImport={desktop ? () => setImportOpen(true) : undefined}
       />
     );
   }
@@ -829,7 +831,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                 }
                 if (!tab || tab.file) return undefined;
                 const currentShells = await engine.call<Shell[]>("ssh.shells.list", { hostId: tab.hostId });
-                return currentShells.some(({ id, source, state }) => source !== "external" && state === "running" && !workspaceShells?.has(id)) ? "断开连接并结束仍在运行的终端。" : undefined;
+                return runningConnectionShells(currentShells, workspaceShells).length ? "断开连接并结束仍在运行的终端。" : undefined;
               }}
             />
           )}

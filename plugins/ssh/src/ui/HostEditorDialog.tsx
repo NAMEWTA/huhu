@@ -1,4 +1,4 @@
-import { Badge, Button, Field, FormDialog, IconButton } from "@huhu/ui";
+import { Badge, Button, Field, FormDialog, IconButton, Select } from "@huhu/ui";
 import { CapabilityError, host as desktopHost, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
@@ -387,7 +387,7 @@ export function HostEditorDialog({
         <legend className="hu-field-label">认证</legend>
         <EditorField label="认证方式">
           {(id) => (
-            <select
+            <Select
               id={id}
               value={authKind}
               onChange={(event) => {
@@ -403,14 +403,14 @@ export function HostEditorDialog({
                     {kind === "identity-file" ? "证书 / 本机身份文件" : label}
                   </option>
                 ))}
-            </select>
+            </Select>
           )}
         </EditorField>
         {authKind === "agent" ? <p className="hu-hint-text">连接时检查本机系统 ssh-agent（SSH_AUTH_SOCK）。</p> : null}
         {authKind === "key" && (keys.data || keyId) && (
           <EditorField label="私钥来源">
             {(id) => (
-              <select
+              <Select
                 id={id}
                 value={keyId}
                 onChange={(event) => {
@@ -427,7 +427,7 @@ export function HostEditorDialog({
                     {key.available ? "" : " · 本机不可用"}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </EditorField>
         )}
@@ -572,7 +572,7 @@ export function HostEditorDialog({
         <div data-testid="ssh-jump-picker">
           <EditorField label={jump ? "更换直接跳板" : "添加跳板"}>
             {(id) => (
-              <select id={id} value={jump} onChange={(event) => setJump(event.currentTarget.value)}>
+              <Select id={id} value={jump} onChange={(event) => setJump(event.currentTarget.value)}>
                 <option value="">选择直接跳板</option>
                 {hosts
                   .filter(({ id }) => id !== editing?.id)
@@ -582,7 +582,7 @@ export function HostEditorDialog({
                     </option>
                   ))}
                 {jump && !routeMap.has(jump) && <option value={jump}>跳板已移除 · {jump}</option>}
-              </select>
+              </Select>
             )}
           </EditorField>
         </div>
@@ -666,23 +666,22 @@ export function HostEditorDialog({
       {directory && (
         <EditorField label="分组">
           {(id) => (
-            <select id={id} value={groupId} onChange={(event) => setGroupId(event.currentTarget.value)}>
+            <Select id={id} value={groupId} onChange={(event) => setGroupId(event.currentTarget.value)}>
               <option value="">未分组</option>
               {directory.groups.map((entry) => (
                 <option key={entry.groupId} value={entry.groupId}>
                   {directoryGroupPath(new Map(directory.groups.map((item) => [item.groupId, item])), entry.groupId)}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </EditorField>
       )}
-      <EditorField label="终端类型">{(id) => <input id={id} value="xterm-256color" readOnly />}</EditorField>
       <EditorField label="标签">{(id) => <input id={id} name="tags" placeholder="用逗号分隔" defaultValue={createDraft?.fields.tags ?? initialTags(editing)} />}</EditorField>
       {desktop ? (
         <EditorField label="首段出站代理">
           {(id) => (
-            <select id={id} name="outboundProxy" defaultValue={createDraft?.fields.outboundProxy ?? originalProxy}>
+            <Select id={id} name="outboundProxy" defaultValue={createDraft?.fields.outboundProxy ?? originalProxy}>
               <option value="inherit">沿用 Vault 默认</option>
               <option value="direct">直接连接首段</option>
               {editing?.outboundProxy?.mode === "profile" && !proxies.data?.profiles.some(({ id }) => id === originalProxy) ? <option value={originalProxy}>原代理配置不可用</option> : null}
@@ -691,7 +690,7 @@ export function HostEditorDialog({
                   {profile.name}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </EditorField>
       ) : null}
@@ -733,18 +732,20 @@ export function HostEditorDialog({
           <>
             <div className="ssh-editor-test-action">
               {testing ? (
-                <Button onClick={clearTest}>取消测试</Button>
+                <Button variant="ghost" onClick={clearTest}>
+                  取消测试
+                </Button>
               ) : desktop ? (
-                <Button type="button" form={formId} disabled={busy || choosingFile || Boolean(routeError)} onClick={(event) => void testDraft(event.currentTarget.form)}>
+                <Button type="button" variant="ghost" form={formId} disabled={busy || choosingFile || Boolean(routeError)} onClick={(event) => void testDraft(event.currentTarget.form)}>
                   测试
                 </Button>
               ) : null}
+              {canTemporary && (
+                <Button type="button" variant="ghost" form={formId} disabled={busy || choosingFile || Boolean(routeError)} onClick={(event) => void connectTemporarily(event.currentTarget.form)}>
+                  仅内存临时连接
+                </Button>
+              )}
             </div>
-            {canTemporary && (
-              <Button type="button" form={formId} disabled={busy || choosingFile || Boolean(routeError)} onClick={(event) => void connectTemporarily(event.currentTarget.form)}>
-                仅内存临时连接
-              </Button>
-            )}
             <Button type="button" disabled={busy || choosingFile} onClick={close}>
               {t.cancel}
             </Button>

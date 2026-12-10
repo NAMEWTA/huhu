@@ -299,7 +299,7 @@ export function MonitorDashboard({
             采样周期 {current.interval} 秒 · 历史 {historyLabel[current.retention]}
           </p>
           <div className="ssh-workspace-controls">
-            {current.plan && current.plan.intent !== "deleted" && <AutomationPlanLink planId={current.plan.planId} onNavigate={onNavigate} />}
+            {current.plan && current.plan.state !== "retired" && <AutomationPlanLink planId={current.plan.planId} onNavigate={onNavigate} />}
             {desktop && (!run || run.state === "stopped") && (
               <Button variant="primary" disabled={busy} onClick={() => command("start")}>
                 开始监控

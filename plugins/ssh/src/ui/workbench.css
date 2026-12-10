@@ -1,4 +1,14 @@
 @layer modules {
+  @keyframes ssh-connecting-opacity {
+    50% {
+      opacity: 0.55;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion="reduced"]) .ssh-dot[data-tone="busy"] {
+      animation: ssh-connecting-opacity 1.4s var(--ease-out) 2;
+    }
+  }
   .ssh-workbench {
     flex: 1;
     display: flex;
@@ -102,6 +112,10 @@
   .ssh-host-row:hover {
     background: var(--muted-bg);
   }
+  button.ssh-group-head,
+  .ssh-host-row {
+    transition: background-color var(--motion-fast) var(--ease-out);
+  }
   .ssh-group-head[aria-expanded="false"] > svg {
     transform: rotate(-90deg);
   }
@@ -161,6 +175,7 @@
   .ssh-host-play {
     flex: none;
     opacity: 0;
+    transition: opacity var(--motion-opacity-fast) var(--ease-out);
   }
 
   .ssh-host-row:is(:hover, :focus-within) .ssh-host-play {
@@ -269,11 +284,9 @@
   }
 
   .ssh-action-menu {
-    z-index: 10;
     display: grid;
     gap: 2px;
     min-inline-size: 150px;
-    max-block-size: var(--radix-popover-content-available-height);
     overflow: auto;
     padding: 4px;
     border: 1px solid var(--line);
@@ -1020,9 +1033,18 @@
 
   .ssh-monitor-bars > i {
     flex: 1;
-    min-block-size: 1px;
+    block-size: 100%;
     border-radius: 2px 2px 0 0;
     background: var(--accent);
+    transform-origin: bottom;
+    transition: transform var(--motion-spatial-move) var(--ease-out);
+  }
+
+  .ssh-monitor-card strong,
+  .ssh-key-details dd,
+  .ssh-auth-time,
+  .ssh-session-leases {
+    font-variant-numeric: tabular-nums;
   }
 
   .ssh-monitor-state {

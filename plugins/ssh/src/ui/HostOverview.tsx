@@ -42,7 +42,7 @@ export function RouteChain({ chain, target, hosts, menu }: { chain: readonly Rou
   return (
     <ol className="ssh-route-chain" aria-label="完整链">
       <li>
-        <strong>Engine</strong>
+        <strong>服务端</strong>
         <span>本机</span>
       </li>
       {chain.map((host) => {

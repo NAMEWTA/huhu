@@ -38,7 +38,7 @@ vi.mock("../src/ui/FileWorkspace.js", async (original) => ({
   AttachedFiles: () => null,
 }));
 vi.mock("../src/ui/SshTerminalWindow.js", () => ({
-  MovableSshTerminal: () => <div data-testid="ssh-pty" />,
+  MovableSshTerminal: ({ toolbar }: { toolbar?(move: ReactNode): ReactNode }) => <div data-testid="ssh-pty">{toolbar?.(null)}</div>,
 }));
 
 const hosts: Host[] = ["a", "b"].map((id) => ({
@@ -152,6 +152,33 @@ test("SSH 主机目录跨共享断点恢复桌面并保留已连接的终端", a
   await changeWidth(false);
   expect(drawer.isConnected).toBe(false);
   expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
+});
+
+test("SSH 分栏关闭和主动断开核对运行中的终端，取消时保留原连接", async () => {
+  const shell = { id: "shell", name: "终端", state: "running", hostId: "a" };
+  fixtures.data.set("ssh.hosts.list", hosts);
+  fixtures.data.set("ssh.workspace.runs.list", []);
+  fixtures.data.set("ssh.shells.list", [shell]);
+  await render(<SshModule />);
+  await click(button("连接"));
+  fixtures.data.set("ssh.connections.status", [{ state: "connected", hostId: "a", connectionId: "connection" }]);
+  await render(<SshModule />);
+  const terminal = container.querySelector('[data-testid="ssh-pty"]');
+  const confirmation = () => container.querySelector<HTMLDialogElement>('[data-testid="ssh-end-session"][open]')!;
+  fixtures.call.mockResolvedValueOnce([shell]);
+  await act(async () => button("关闭 终端").click());
+  expect(confirmation().textContent).toContain("关闭正在运行的终端？");
+  expect(document.activeElement).toBe(button("继续使用", confirmation()));
+  await click(button("继续使用", confirmation()));
+  expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
+  expect(fixtures.call.mock.calls.some(([name]) => name === "ssh.shells.close" || name === "ssh.disconnect")).toBe(false);
+  fixtures.call.mockResolvedValueOnce([shell]);
+  await act(async () => button("断开").click());
+  expect(confirmation().textContent).toContain("断开 SSH 连接？");
+  fixtures.call.mockResolvedValueOnce([shell]).mockResolvedValueOnce([]);
+  await act(async () => button("断开并结束终端", confirmation()).click());
+  expect(fixtures.call.mock.calls.some(([name, input]) => name === "ssh.shells.close" && (input as { id: string }).id === "shell")).toBe(true);
+  expect(fixtures.call.mock.calls.some(([name]) => name === "ssh.disconnect")).toBe(true);
 });
 
 test("远端目录树保留唯一根节点，更多菜单同步切换目录与文件表的隐藏项", async () => {
