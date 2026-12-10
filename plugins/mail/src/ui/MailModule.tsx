@@ -1,6 +1,7 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import type { Settings } from "@huhu/contracts";
-import { Banner, Button, ContentButton, controlMotion, CopyFeedbackButton, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, Select, SlideDrawer, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
+import { Banner, Button, controlMotion, CopyFeedbackButton, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, Select, SlideDrawer, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
+import { ContentButton } from "@huhu/ui/controls";
 import {
   useHasCapability,
   CapabilityError,
