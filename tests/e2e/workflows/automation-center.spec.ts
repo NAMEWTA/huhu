@@ -61,11 +61,13 @@ async function run(page: Page, plan: PlanRef, intentId = randomUUID()) {
   return result.occurrence;
 }
 const rowFor = (page: Page, id: string) => page.getByTestId("plan-directory").locator(`[data-plan-id="${id}"]`);
+const occurrenceRow = (page: Page, id: string) => page.locator(`[data-layer="active"] [data-testid="automation-occurrence-history"] tr[data-occurrence-id="${id}"]`);
+const occurrenceTrigger = (page: Page, id: string) => occurrenceRow(page, id).getByRole("button", { name: /^查看(计划运行回执|触发记录)/ });
 async function inspect(page: Page, plan: PlanRef, occurrence: Occurrence) {
   await openPlanDirectory(page);
   await rowFor(page, plan.planId).getByTestId("rule-row").click();
   await page.getByRole("button", { name: "查看触发记录" }).click();
-  await page.getByRole("button", { name: occurrence.occurrenceId, exact: true }).click();
+  await occurrenceTrigger(page, occurrence.occurrenceId).click();
   return page.getByTestId("occurrence-detail");
 }
 
@@ -296,8 +298,8 @@ test("AU18 桌面和获邀 Web 同步显示同一次通知和发生", async ({ b
       await notice.click();
       const occurrence = client.getByTestId("notification-occurrence");
       await expect(occurrence.locator("[data-effect-id]")).toContainText("已完成");
-      await expect(occurrence).toContainText(original.occurrenceId);
-      await expect(occurrence).toContainText(plan.planId);
+      await expect(occurrence.getByTestId("occurrence-detail")).toHaveAttribute("data-occurrence-id", original.occurrenceId);
+      await expect(occurrence.getByTestId("occurrence-detail")).toHaveAttribute("data-plan-id", plan.planId);
     }
   } finally {
     await browser?.close();
@@ -402,9 +404,14 @@ test("AW2 模板只填草稿，组合筛选保留原计划身份", async () => {
     await expect(dialog).toBeHidden();
     const [plan] = (await listPlans(page, filter)).plans;
     expect(plan).toMatchObject({ intent: "paused" });
-    await center.getByRole("combobox", { name: "来源", exact: true }).selectOption("automations");
-    await center.getByRole("combobox", { name: "状态", exact: true }).selectOption("paused");
-    await center.getByRole("combobox", { name: "动作", exact: true }).selectOption(domain.reminder);
+    await center.getByRole("button", { name: "筛选计划", exact: true }).click();
+    const filters = page.getByRole("dialog", { name: "筛选计划", exact: true });
+    await filters.getByRole("combobox", { name: "来源", exact: true }).selectOption("automations");
+    await filters.getByRole("combobox", { name: "状态", exact: true }).selectOption("paused");
+    await filters.getByRole("combobox", { name: "动作", exact: true }).selectOption(domain.reminder);
+    await filters.getByRole("combobox", { name: "管理方式", exact: true }).selectOption("user");
+    await filters.getByRole("button", { name: "应用筛选" }).click();
+    await expect(filters).toBeHidden();
     await center.getByLabel("搜索计划").fill(plan!.title);
     await expect(center.getByTestId("rule-row")).toHaveCount(1);
     await expect(center.getByTestId("rule-detail")).toHaveCount(0);
@@ -493,7 +500,7 @@ test("AW3：暂停规则的手动请求断线后从原意图核实", async () =>
     const records = await history(page, plan);
     expect(records).toMatchObject([{ timing: { trigger: "manual" } }]);
     await detail.getByRole("button", { name: "查看触发记录" }).click();
-    await page.getByRole("button", { name: records[0]!.occurrenceId }).click();
+    await occurrenceTrigger(page, records[0]!.occurrenceId).click();
     await expect(page.getByTestId("occurrence-detail")).toContainText("立即运行");
     expect(await readPlan(page, plan.planId)).toMatchObject({ revision: plan.revision, intent: "paused" });
   } finally {
@@ -544,11 +551,11 @@ test("AW5：筛选原发生和逐项效果，重新读取不会再次发送通�
     await expect(effect).toHaveCount(1);
     await expect(effect).toContainText("提醒通知");
     await expect(effect).toContainText("已完成");
-    await detail.getByRole("button", { name: "重新读取原发生" }).click();
+    await detail.getByRole("button", { name: "重新读取触发记录" }).click();
     await expect(effect).toHaveCount(1);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: occurrence.occurrenceId })).toBeFocused();
-    await expect(page.getByRole("button", { name: unrelated.occurrenceId })).toHaveCount(0);
+    await expect(occurrenceTrigger(page, occurrence.occurrenceId)).toBeFocused();
+    await expect(occurrenceRow(page, unrelated.occurrenceId)).toHaveCount(0);
     expect(await history(page, plan)).toMatchObject([{ occurrenceId: occurrence.occurrenceId }]);
     const notices = await call<{ title: string }[]>(page, "notifications.list", {});
     expect(notices.filter((notice) => notice.title === title)).toHaveLength(1);
@@ -872,13 +879,13 @@ test("旧提醒候选取消，评论效果中断后按原发生核实", async ()
     const web = await invitePlans(page, browser);
     for (const client of [page, web]) {
       const inspector = await inspect(client, plan, original);
-      await expect(inspector).toContainText(original.occurrenceId);
+      await expect(inspector).toHaveAttribute("data-occurrence-id", original.occurrenceId);
       await expect(inspector.locator(`[data-effect-id="${comment.effectId}"]`)).toContainText("待核实");
     }
     await web.getByRole("button", { name: "核实该效果" }).click();
     for (const client of [web, page]) {
       const inspector = client.getByTestId("occurrence-detail");
-      if (client === page) await inspector.getByRole("button", { name: "重新读取原发生" }).click();
+      if (client === page) await inspector.getByRole("button", { name: "重新读取触发记录" }).click();
       await expect(inspector.locator(`[data-effect-id="${comment.effectId}"]`)).toContainText("已完成");
     }
     expect(await comments()).toEqual(before);
@@ -992,11 +999,12 @@ test("任务解锁至自动派发仅受理一次", async () => {
       expect(await call<TaskDto>("tasks.read", { id: task.id })).toMatchObject({ status: "open", completedAt: null });
 
       await rail.getByRole("button", { name: "自动化", exact: true }).click();
-      await page.getByRole("navigation", { name: "自动化导航" }).getByRole("button", { name: "运行", exact: true }).click();
-      await page.getByRole("button", { name: first.occurrenceId }).click();
+      await page.getByRole("navigation", { name: "自动化导航" }).getByRole("button", { name: "运行结果", exact: true }).click();
+      await page.getByRole("tab", { name: "计划运行回执", exact: true }).click();
+      await occurrenceTrigger(page, first.occurrenceId).click();
       const runDetail = page.getByTestId("occurrence-detail");
-      await expect(runDetail).toContainText(first.operationRef);
-      await runDetail.getByRole("button", { name: "查看任务 " + task.id }).click();
+      await expect(runDetail).toHaveAttribute("data-operation-ref", first.operationRef);
+      await runDetail.getByRole("button", { name: "查看任务 " + task.title }).click();
       await expect(managed).toHaveAttribute("data-run-id", runId);
       if (!(await managed.getByTestId("managed-run-result").isVisible())) await managed.getByRole("button", { name: "展开结果" }).click();
       await expect(managed.getByTestId("managed-run-result")).toContainText(result);
