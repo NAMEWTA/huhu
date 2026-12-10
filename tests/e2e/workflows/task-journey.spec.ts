@@ -2024,7 +2024,7 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
         return result.data;
       };
       const endpoint = await page.evaluate(() => window.huhuHost.engine());
-      const { token } = await call<{ token: string }>("gateway.tokens.create", { name: "NX10 MCP 读回" });
+      const { token } = await call<{ token: string }>("access.keys.create", { purpose: "tool", name: "NX10 MCP 读回" });
       await call("gateway.mcp.update", { enabled: true });
       const url = `${endpoint.baseUrl}/mcp`;
       const session = await openMcpSession(url, token);

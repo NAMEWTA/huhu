@@ -128,7 +128,7 @@ test.skipIf(process.platform === "win32").each(["CLI", "MCP"] as const)("%s owns
     let subject = "cli";
     if (entry === "MCP") {
       use(await desktop("gateway.mcp.update", { enabled: true }));
-      const { id, token } = use(await desktop<{ id: string; token: string }>("gateway.tokens.create", { name: "Journey credential" }));
+      const { id, token } = use(await desktop<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "Journey credential" }));
       subject = "mcp:" + id;
       const endpoint = new URL("http://127.0.0.1:" + engine.port + "/mcp");
       const transport = () => new StreamableHTTPClientTransport(endpoint, { requestInit: { headers: { authorization: "Bearer " + token } } });

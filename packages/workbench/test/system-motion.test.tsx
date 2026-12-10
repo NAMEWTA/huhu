@@ -10,6 +10,7 @@ import { GatewayModule } from "../src/gateway/GatewayModule.js";
 import { SshHostGrants } from "../src/gateway/SshHostGrants.js";
 import { NotificationBell } from "../src/notifications/NotificationBell.js";
 import { PluginCenterModule } from "../src/plugins/PluginCenterModule.js";
+import { HostAccessPage } from "../src/settings/HostAccessPage.js";
 import { SettingsModule } from "../src/settings/SettingsModule.js";
 import { createUiStore } from "../src/state/ui-store.js";
 
@@ -243,6 +244,23 @@ test("清除失败保留已读和未读节点并显示错误，零变化回执�
   expect(noticeButtons()[0]).toBe(read);
   expect(noticeButtons()[1]).toBe(unread);
   expect(dialog().querySelector("[data-collapsing]")).toBeNull();
+});
+
+test("Host 设置显示只读原因，可写时沿用本机 CLI 保存的 HTTP 根地址", async () => {
+  const config = { enabled: false, bind: "127.0.0.1", port: 0, publicOrigin: "http://localhost:8765" };
+  fixtures.data.set("host.status", { listener: { state: "stopped", reason: "disabled", requested: config }, engineMode: "resident", mcpEnabled: false, localMcpUrl: null });
+  fixtures.data.set("access.keys.list", []);
+  fixtures.data.set("vault.info", { readOnly: true });
+  await mount(<HostAccessPage />);
+  expect(container.textContent).toContain("当前 Vault 为只读");
+  expect(container.querySelector<HTMLInputElement>("#host-port")?.disabled).toBe(true);
+  expect(button("创建 Key").disabled).toBe(true);
+
+  fixtures.data.set("vault.info", { readOnly: false });
+  await mount(<HostAccessPage />);
+  expect(button("创建 Key").disabled).toBe(false);
+  await act(async () => button("应用设置").click());
+  expect(fixtures.call).toHaveBeenCalledWith("host.configure", config);
 });
 
 test("设置仅保留已访问页的 DOM，减少动效时可即时返回未保存内容", async () => {

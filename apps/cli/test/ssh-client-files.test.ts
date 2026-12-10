@@ -181,7 +181,7 @@ test("SSH client files use the CLI process file system and MCP bounded blocks", 
     expect(remote.fs.files.has(cancel.remotePath)).toBe(false);
 
     data(await desktop("gateway.mcp.update", { enabled: true }));
-    const { token } = data(await desktop<{ token: string }>("gateway.tokens.create", { name: "SSH SDK fixture" }));
+    const { token } = data(await desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "SSH SDK fixture" }));
     const transport = () => new StreamableHTTPClientTransport(new URL(endpoint + "/mcp"), { requestInit: { headers: { authorization: "Bearer " + token } } });
     await sdk.connect(transport());
     await second.connect(transport());

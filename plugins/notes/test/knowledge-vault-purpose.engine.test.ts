@@ -42,7 +42,7 @@ test("directory purposes share CAS, inherit for newly observed files and revoke 
     const policy = () => desktop<Policy>("knowledge.policy.read");
     const sources = () => desktop<Sources>("knowledge.sources.list");
     const search = { view: "raw", query: "unique directory", scope };
-    const token = await desktop<{ token: string; id: string }>("gateway.tokens.create", { name: "directory fixture" });
+    const token = await desktop<{ token: string; id: string }>("access.keys.create", { purpose: "tool", name: "directory fixture" });
     expect(await call("web:purpose", "knowledge.policy.update", { expectedRevision: "r0", grants: [] })).toMatchObject({ ok: false });
     const alias = await call("desktop", "knowledge.policy.update", { expectedRevision: "r0", vaultRule: { path: "Project/alias", permissions: { recall: true } } });
     expect(alias).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });

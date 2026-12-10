@@ -135,7 +135,7 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
   });
   const streams = attachWorkbenchStreams(server, {
     events: d.events,
-    filterEvent: (caller, event) => d.dispatcher.filterKnowledgeEvent(caller, event),
+    filterEvent: (caller, event, principal) => d.dispatcher.filterKnowledgeEvent(caller, event, principal.subject),
     ...(d.terminal ? { terminal: d.terminal } : {}),
     bearerProtocol: true,
     authorize: (req) => {
@@ -147,8 +147,7 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
         .find((value) => value.startsWith("bearer."));
       const principal = d.tokens.principal(protocol?.slice("bearer.".length));
       if (!principal) return { status: 401 };
-      // The loopback listener owns desktop subscriptions. Invited Web sessions
-      // enter through their separate listener and supply the invitation lifetime.
+      // Browser subscriptions use the public Host and its session lifetime.
       if (principal.caller !== "desktop") return { status: 403 };
       lastActivity = Date.now();
       return principal;

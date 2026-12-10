@@ -84,7 +84,7 @@ test("M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回", async () =>
     };
     const grantA = { subject: await subject(a), scope: scopeA, purposes: ["recall"] };
     const grantB = { subject: await subject(b), scope: scopeB, purposes: ["recall"] };
-    const credential = await call<{ token: string; id: string }>(page, "gateway.tokens.create", { name: "M03 fixture" });
+    const credential = await call<{ token: string; id: string }>(page, "access.keys.create", { purpose: "tool", name: "M03 fixture" });
     await call(page, "gateway.mcp.update", { enabled: true });
     await call(page, "gateway.update", { capability: "vault.readFile", exposed: true });
     const mcpUrl = await page.evaluate(async () => {

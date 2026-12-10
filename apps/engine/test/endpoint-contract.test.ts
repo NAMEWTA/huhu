@@ -54,7 +54,7 @@ test("在现有端口启用 MCP 后，CLI 重新发现同一端点，独立客�
   const baseUrl = `http://127.0.0.1:${port}`;
   const endpoint = new URL("/mcp", baseUrl).href;
   const vaultId = engine.vault.id;
-  const { id, token } = await capability<{ id: string; token: string }>(baseUrl, engine.rendererToken, "gateway.tokens.create", { name: "独立 HTTP 客户端" });
+  const { id, token } = await capability<{ id: string; token: string }>(baseUrl, engine.rendererToken, "access.keys.create", { purpose: "tool", name: "独立 HTTP 客户端" });
   await capability(baseUrl, engine.rendererToken, "gateway.update", { capability: "vault.info", exposed: true });
   const firstCli = await connect(root, { engineEntry: "" });
   expect(firstCli).toMatchObject({ baseUrl, vaultId });
@@ -99,7 +99,7 @@ test("在现有端口启用 MCP 后，CLI 重新发现同一端点，独立客�
   expect(await capability(currentCli.baseUrl, currentCli.token, "vault.info")).toMatchObject({ id: vaultId });
   await capability(baseUrl, engine.rendererToken, "gateway.mcp.update", { enabled: true });
   const liveSession = await verifyHttpClient();
-  await capability(baseUrl, engine.rendererToken, "gateway.tokens.revoke", { id });
+  await capability(baseUrl, engine.rendererToken, "access.keys.revoke", { id });
   expect((await mcpRequest(endpoint, token, mcpRpc("tools/call", { name: "vault_info", arguments: {} }), liveSession)).status).toBe(401);
   expect((await mcpRequest(endpoint, token, initializeMcp)).status).toBe(401);
 });
@@ -146,7 +146,7 @@ test("修改端口标记待重启，端口占用时启动明确失败，原令�
   const occupiedUrl = `http://127.0.0.1:${fixed}`;
   const first = await start(root, { create: true });
   const base = `http://127.0.0.1:${first.port}`;
-  const { token } = await capability<{ token: string }>(base, first.rendererToken, "gateway.tokens.create", { name: "第一 Vault" });
+  const { token } = await capability<{ token: string }>(base, first.rendererToken, "access.keys.create", { purpose: "tool", name: "第一 Vault" });
   await capability(occupiedUrl, occupied.rendererToken, "gateway.mcp.update", { enabled: true });
   expect((await mcpRequest(`${occupiedUrl}/mcp`, token, initializeMcp)).status).toBe(401);
   await expect(capability(base, first.rendererToken, "gateway.mcp.update", { enabled: true, port: 6000 })).rejects.toThrow("INVALID_INPUT");
@@ -175,7 +175,7 @@ test("旧 Key 文件在 Engine 中被拒绝并保全，新文件重开后只接�
   seedPluginPreferences(root, { mcp: true });
   const first = await start(root, { create: true });
   const file = path.join(first.vault.stateDir, "gateways.json");
-  const { id, token } = await capability<{ id: string; token: string }>(`http://127.0.0.1:${first.port}`, first.rendererToken, "gateway.tokens.create", { name: "旧格式夹具" });
+  const { id, token } = await capability<{ id: string; token: string }>(`http://127.0.0.1:${first.port}`, first.rendererToken, "access.keys.create", { purpose: "tool", name: "旧格式夹具" });
   await stop(first);
   const oldBytes = Buffer.from(
     JSON.stringify({
@@ -191,13 +191,13 @@ test("旧 Key 文件在 Engine 中被拒绝并保全，新文件重开后只接�
   const lookup = await fetch(`${base}/api/v1/call`, {
     method: "POST",
     headers: { authorization: `Bearer ${blocked.rendererToken}`, "content-type": "application/json" },
-    body: JSON.stringify({ capability: "gateway.tokens.list", input: {}, requestId: randomUUID() }),
+    body: JSON.stringify({ capability: "access.keys.list", input: {}, requestId: randomUUID() }),
   });
   expect(await lookup.json()).toMatchObject({
     ok: false,
     error: { code: "INVALID_INPUT", message: expect.stringContaining("重新创建 Key"), details: { reason: "unsupported-format" } },
   });
-  await expect(capability(base, blocked.rendererToken, "gateway.tokens.create", { name: "不得覆盖" })).rejects.toThrow("INVALID_INPUT");
+  await expect(capability(base, blocked.rendererToken, "access.keys.create", { purpose: "tool", name: "不得覆盖" })).rejects.toThrow("INVALID_INPUT");
   expect(readFileSync(file)).toEqual(oldBytes);
   await stop(blocked);
 
@@ -205,7 +205,7 @@ test("旧 Key 文件在 Engine 中被拒绝并保全，新文件重开后只接�
   renameSync(file, archived);
   const clean = await start(root);
   const cleanBase = `http://127.0.0.1:${clean.port}`;
-  const fresh = await capability<{ id: string; token: string }>(cleanBase, clean.rendererToken, "gateway.tokens.create", { name: "格式 2 Tool" });
+  const fresh = await capability<{ id: string; token: string }>(cleanBase, clean.rendererToken, "access.keys.create", { purpose: "tool", name: "格式 2 Tool" });
   await capability(cleanBase, clean.rendererToken, "gateway.mcp.update", { enabled: true });
   const saved = JSON.parse(readFileSync(file, "utf8"));
   expect(saved).toEqual({

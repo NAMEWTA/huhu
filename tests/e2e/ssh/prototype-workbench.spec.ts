@@ -281,6 +281,8 @@ test("SSH 设置分别保存主机使用范围和 CLI 配置管理权", async ()
       expectedRevision: null,
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
+    await desktopCall(page, "access.keys.create", { purpose: "web", name: "浏览器工作台" });
+    await desktopCall(page, "access.keys.create", { purpose: "tool", name: "SSH 客户端" });
     await sshSetting(page, "授权");
     const ssh = page.getByTestId("ssh-module");
     await ssh.getByRole("button", { name: "选择授权主机", exact: true }).click();
@@ -290,7 +292,10 @@ test("SSH 设置分别保存主机使用范围和 CLI 配置管理权", async ()
     await expect(use).toBeHidden();
     await ssh.getByRole("button", { name: "授予管理权", exact: true }).click();
     const manage = page.getByRole("dialog", { name: "授予 Vault SSH 配置管理权", exact: true });
-    await manage.getByRole("combobox", { name: "授权主体", exact: true }).selectOption("cli");
+    const subjects = manage.getByRole("combobox", { name: "授权主体", exact: true });
+    await expect(subjects.getByRole("option", { name: "SSH 客户端" })).toHaveCount(1);
+    await expect(subjects.getByRole("option", { name: "浏览器工作台" })).toHaveCount(0);
+    await subjects.selectOption("cli");
     await manage.getByRole("button", { name: "保存授权", exact: true }).click();
     await expect(manage).toBeHidden();
     expect(await desktopCall(page, "gateway.get")).toMatchObject({

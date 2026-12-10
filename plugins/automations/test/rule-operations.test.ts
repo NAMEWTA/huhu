@@ -100,7 +100,7 @@ test("外部只读动作边界与提醒创建意图跨重启沿用原计划", as
 
 async function toolsFor(entry: ExternalEntry, engine: RunningEngine) {
   await invoke(engine, "plugins.setEnabled", { id: "mcp", enabled: true });
-  const { token } = await invoke<{ token: string }>(engine, "gateway.tokens.create", { name: "automations-domain-fixture" });
+  const { token } = await invoke<{ token: string }>(engine, "access.keys.create", { purpose: "tool", name: "automations-domain-fixture" });
   await invoke(engine, "gateway.mcp.update", { enabled: true });
   return { external: await externalToolEntry(entry, engine, token), token };
 }

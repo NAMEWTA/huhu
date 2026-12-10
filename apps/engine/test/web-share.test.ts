@@ -28,7 +28,7 @@ function openStream(base: string, route: string, headers: Record<string, string>
   });
 }
 
-test("桌面启用分享后，独立浏览器会话可访问同一 Vault 并按邀请撤销", async () => {
+test("桌面启用分享后，独立浏览器会话可访问同一 Vault 并按 Web Key 撤销", async () => {
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-web-share-"));
   const webAssetsDir = path.join(fixture, "web");
   const vaultPath = path.join(fixture, "vault");
@@ -50,9 +50,9 @@ test("桌面启用分享后，独立浏览器会话可访问同一 Vault 并按�
   };
 
   try {
-    expect(await desktop("web.share.status")).toEqual({ ok: true, data: { state: "stopped" } });
-    expect(await (await call(control, "web.share.start", { mode: "local" }, { authorization: `Bearer ${e.cliToken}` })).json()).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
-    const started = await desktop<{ addresses: { url: string }[]; generation: string }>("web.share.start", { mode: "local" });
+    expect(await desktop("host.status")).toMatchObject({ ok: true, data: { listener: { state: "stopped" } } });
+    expect(await (await call(control, "host.configure", { enabled: true, bind: "127.0.0.1", port: 0 }, { authorization: `Bearer ${e.cliToken}` })).json()).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+    const started = await desktop<{ addresses: { url: string }[]; generation: string }>("host.configure", { enabled: true, bind: "127.0.0.1", port: 0 });
     expect(started).toMatchObject({ ok: true, data: { state: "running" } });
     if (!started.ok) throw new Error(started.error.message);
     const origin = started.data.addresses[0]!.url;
@@ -61,22 +61,20 @@ test("桌面启用分享后，独立浏览器会话可访问同一 Vault 并按�
     expect((await fetch(`${origin}/mcp`)).status).toBe(404);
     expect((await call(origin, "vault.info", {}, { origin, authorization: `Bearer ${e.rendererToken}` })).status).toBe(401);
 
-    const invitation = async () => {
-      const result = await desktop<{ id: string; links: string[] }>("web.invitations.create");
-      expect(result).toMatchObject({ ok: true, data: { id: expect.any(String), links: [expect.any(String)] } });
+    const createKey = async (name: string) => {
+      const result = await desktop<{ id: string; token: string }>("access.keys.create", { name, purpose: "web" });
       if (!result.ok) throw new Error(result.error.message);
       return result.data;
     };
-    const a = await invitation();
-    const b = await invitation();
-    expect(await desktop("web.invitations.get", { id: a.id })).toMatchObject({ ok: true, data: a });
-    const join = (link: string) => {
-      const invite = new URLSearchParams(new URL(link).hash.slice(1)).get("invite");
-      return fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${invite}` } });
-    };
+    const a = await createKey("工作台 A");
+    const b = await createKey("工作台 B");
+    const listing = await desktop("access.keys.list");
+    expect(listing).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ id: a.id, purpose: "web" })]) });
+    expect(JSON.stringify(listing)).not.toContain(a.token);
+    const join = (token: string) => fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${token}` } });
     const cookies: string[] = [];
-    for (const link of [a.links[0]!, a.links[0]!, b.links[0]!]) {
-      const response = await join(link);
+    for (const key of [a, a, b]) {
+      const response = await join(key.token);
       expect(response.status).toBe(204);
       cookies.push(response.headers.get("set-cookie")!.split(";")[0]!);
     }
@@ -94,15 +92,14 @@ test("桌面启用分享后，独立浏览器会话可访问同一 Vault 并按�
     expect(cookies[0]).not.toContain(bootstrapped.sessionId);
     const discovered = (await (await fetch(`${origin}/api/v1/capabilities`, { headers: user(0) })).json()) as { name: string }[];
     expect(discovered.some(({ name }) => name === "tasks.create")).toBe(true);
-    expect(discovered.some(({ name }) => name.startsWith("web.share.") || name.startsWith("web.invitations."))).toBe(false);
+    expect(discovered.map(({ name }) => name)).toContain("access.keys.list");
+    expect(discovered.map(({ name }) => name)).not.toContain("host.configure");
     await expect(openStream(origin, "/ws/events", { origin: "http://example.invalid", cookie: cookies[0]! })).rejects.toThrow("403");
     await expect(openStream(origin, "/ws/events", { origin }, e.rendererToken)).rejects.toThrow("401");
     const streams = await Promise.all([0, 1, 2].map((i) => openStream(origin, "/ws/events", user(i))));
     const desktopStream = await openStream(control, "/ws/events", {}, e.rendererToken);
-    const terminal = await openStream(origin, "/ws/terminal/missing-session", user(0));
-    expect(await terminal.closed).toBe(4404);
-    expect(terminal.messages).toEqual([]);
-    expect(await (await call(origin, "web.invitations.create", {}, user(0))).json()).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+    await expect(openStream(origin, "/ws/terminal/missing-session", user(0))).rejects.toThrow("404");
+    expect(await (await call(origin, "host.configure", { enabled: false, bind: "127.0.0.1", port: 0 }, user(0))).json()).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
     const create = (await (await call(origin, "tasks.create", { title: "Web 任务", body: "同一个 Vault" }, user(0))).json()) as CapabilityResult<{ id: string }>;
     expect(create).toMatchObject({ ok: true, data: { title: "Web 任务" } });
     if (!create.ok) throw new Error(create.error.message);
@@ -122,18 +119,18 @@ test("桌面启用分享后，独立浏览器会话可访问同一 Vault 并按�
     expect(await desktop("home.dashboard.get")).toEqual(saved);
     await expect.poll(() => [...streams, desktopStream].map(({ messages }) => messages.some((frame) => (frame as { payload?: { kind?: string } }).payload?.kind === "home-dashboard"))).toEqual([true, true, true, true]);
 
-    expect(await desktop("web.invitations.revoke", { id: a.id })).toMatchObject({ ok: true, data: { revoked: true } });
+    expect(await desktop("access.keys.revoke", { id: a.id })).toMatchObject({ ok: true, data: { revoked: true } });
     await Promise.all([streams[0]!.closed, streams[1]!.closed]);
     expect(streams[2]!.ws.readyState).toBe(WebSocket.OPEN);
     expect(desktopStream.ws.readyState).toBe(WebSocket.OPEN);
-    expect((await join(a.links[0]!)).status).toBe(401);
+    expect((await join(a.token)).status).toBe(401);
     await expect(openStream(origin, "/ws/events", user(0))).rejects.toThrow("401");
     expect((await call(origin, "vault.info", {}, user(0))).status).toBe(401);
     expect((await call(origin, "vault.info", {}, user(1))).status).toBe(401);
     expect(await (await call(origin, "vault.info", {}, user(2))).json()).toMatchObject({ ok: true, data: { id: e.vault.id } });
     expect(await readBoard(2)).toEqual(saved);
 
-    expect(await desktop("web.share.stop")).toEqual({ ok: true, data: { state: "stopped" } });
+    expect(await desktop("host.configure", { enabled: false, bind: "127.0.0.1", port: 0 })).toMatchObject({ ok: true, data: { state: "stopped" } });
     await streams[2]!.closed;
     expect(desktopStream.ws.readyState).toBe(WebSocket.OPEN);
     expect(await desktop("vault.info")).toMatchObject({ ok: true, data: { id: e.vault.id } });

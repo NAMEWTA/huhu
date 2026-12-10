@@ -269,7 +269,7 @@ test.each(["关闭工具", "撤销 Key"] as const)("带标签扫描保留原派�
   const included = await agent(engine, "匹配扫描的任务", "match");
   const excluded = await agent(engine, "其他任务", "outside");
   fixture.ready.mockResolvedValue("busy");
-  const { id, token } = await call<{ id: string; token: string }>(engine, "gateway.tokens.create", { name: "计划执行夹具" });
+  const { id, token } = await call<{ id: string; token: string }>(engine, "access.keys.create", { purpose: "tool", name: "计划执行夹具" });
   const capability = "automations.plans.runNow";
   await call(engine, "gateway.update", { capability, exposed: true });
   const plan = await create(engine, draft(actions.scan, vaultTarget(engine), once(time + minute), { tags: "match" }));
@@ -294,7 +294,7 @@ test.each(["关闭工具", "撤销 Key"] as const)("带标签扫描保留原派�
     skipped: expect.arrayContaining([{ taskId: excluded.id, reason: "tag-mismatch" }]),
   });
   if (revoke === "关闭工具") await call(engine, "gateway.update", { capability, exposed: false });
-  else expect(await call(engine, "gateway.tokens.revoke", { id })).toMatchObject({ revoked: true });
+  else expect(await call(engine, "access.keys.revoke", { id })).toMatchObject({ revoked: true });
   fixture.ready.mockResolvedValue("ready");
   await vi.waitFor(async () =>
     expect(await receipt(engine, refId)).toMatchObject({

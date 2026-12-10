@@ -2434,7 +2434,7 @@ test.each(externalEntries)("%s 逐项开放、撤销和重查任务的派遣、�
   };
   const {
     data: { token },
-  } = await call<{ token: string }>(engine, "gateway.tokens.create", { name: "domain-test" });
+  } = await call<{ token: string }>(engine, "access.keys.create", { purpose: "tool", name: "domain-test" });
   expect(await call(engine, "gateway.mcp.update", { enabled: true })).toMatchObject({ ok: true });
   const external = await externalToolEntry(entry, engine, token);
   const ids = {
@@ -2552,7 +2552,7 @@ test.each(externalEntries)("%s 逐项开放和撤销 Tasks 目标快照，冷与
   expect(await call(engine, "homecli.runtime.settings.update", { expectedRevision: 0, defaultAgent: "claude", agents: { claude: { command } } })).toMatchObject({ ok: true });
   const {
     data: { token },
-  } = await call<{ token: string }>(engine, "gateway.tokens.create", { name: "target-snapshot" });
+  } = await call<{ token: string }>(engine, "access.keys.create", { purpose: "tool", name: "target-snapshot" });
   expect(await call(engine, "gateway.mcp.update", { enabled: true })).toMatchObject({ ok: true });
   const external = await externalToolEntry(entry, engine, token);
   const id = "tasks.dispatch.targets";
@@ -2653,7 +2653,7 @@ test("包验收先阻止接收，停用后恢复只丢一次 ACK，重交沿用�
 });
 
 async function bindGitHubFixture(engine: RunningEngine, replyActorIds: number[] = []) {
-  const token = await call<{ id: string; token: string }>(engine, "gateway.tokens.create", { name: "github-connector-fixture" });
+  const token = await call<{ id: string; token: string }>(engine, "access.keys.create", { purpose: "tool", name: "github-connector-fixture" });
   expect(token.ok).toBe(true);
   const config = await call<{ sourceId: string }>(engine, "tasks.github.source.create", {
     connectorId: token.data.id,

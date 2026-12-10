@@ -95,7 +95,7 @@ test("home delegates Notes reads with the current MCP credential grant", async (
       if (!answer.ok) throw new Error(JSON.stringify(answer.error));
       return answer.data as T;
     };
-    const credential = await desktop<{ token: string; id: string }>("gateway.tokens.create", { name: "dashboard credential" });
+    const credential = await desktop<{ token: string; id: string }>("access.keys.create", { purpose: "tool", name: "dashboard credential" });
     const policy = await desktop<{ revision: string }>("knowledge.policy.update", {
       expectedRevision: "r0",
       grants: [{ subject: `mcp:${credential.id}`, scope, purposes: ["recall"] }],

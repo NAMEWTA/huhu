@@ -163,7 +163,7 @@ test.each(entries)(
       const desktop = asWorkbench(engine);
       for (const id of ["safe", "ssh"]) unwrap(await desktop("plugins.setEnabled", { id, enabled: true }));
       const changeAccess = async (capability: string, exposed: boolean) => unwrap(await desktop("gateway.update", { capability, exposed }));
-      const { token } = unwrap(await desktop<{ token: string }>("gateway.tokens.create", { name: "临时包测试" }));
+      const { token } = unwrap(await desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "临时包测试" }));
       unwrap(await desktop("plugins.setEnabled", { id: "mcp", enabled: true }));
       unwrap(await desktop("gateway.mcp.update", { enabled: true }));
       const tool = await external(entry, engine, token);
@@ -351,7 +351,7 @@ test.each(entries)(
       const events: unknown[] = [];
       engine.events.subscribe((event) => events.push(event));
       let desktop = asWorkbench(engine);
-      const { token } = unwrap(await desktop<{ token: string }>("gateway.tokens.create", { name: "Mail matrix" }));
+      const { token } = unwrap(await desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "Mail matrix" }));
       unwrap(await desktop("plugins.setEnabled", { id: "mcp", enabled: true }));
       unwrap(await desktop("gateway.mcp.update", { enabled: true }));
       let tool = await external(entry, engine, token);

@@ -418,7 +418,7 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
 
     const ep = await source.page.evaluate(() => window.huhuHost.engine());
     const url = `${ep.baseUrl}/mcp`;
-    const { token } = await desktop(source, "gateway.tokens.create", { name: "候选包本机夹具" });
+    const { token } = await desktop(source, "access.keys.create", { purpose: "tool", name: "候选包本机夹具" });
     expect((await mcpRequest(url, token, mcpRpc("tools/list"))).status).toBe(404);
     await desktop(source, "gateway.mcp.update", { enabled: true });
     const session = await openMcpSession(url, token);

@@ -50,7 +50,7 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
     const cliKey = randomUUID();
     const createCli = () => cli<TaskDto>("tasks", "create", "--title", initial.title, "--folder", "root", "--intent-key", cliKey);
     expect(await createCli()).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
-    const token = await call<{ id: string; token: string }>(page, "gateway.tokens.create", { name: "D09 合成外部调用" });
+    const token = await call<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "D09 合成外部调用" });
     await call(page, "gateway.mcp.update", { enabled: true });
     const url = `${endpoint.baseUrl}/mcp`;
     const session = await openMcpSession(url, token.token);

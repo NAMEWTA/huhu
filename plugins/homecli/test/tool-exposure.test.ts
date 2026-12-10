@@ -96,15 +96,14 @@ test("四种入口共享 homecli 能力与 Space 修订，撤权后拒绝原意�
 
   const desktopOrigin = `http://127.0.0.1:${engine.port}`;
   const desktopHeaders = { authorization: `Bearer ${engine.rendererToken}` };
-  unwrap(await manage("web.share.start", { mode: "local", port: 0 }));
-  const invitation = unwrap(await manage<{ id: string; links: string[] }>("web.invitations.create"));
-  const link = new URL(invitation.links[0]!);
-  const invite = new URLSearchParams(link.hash.slice(1)).get("invite");
-  const joined = await fetch(`${link.origin}/api/v1/session`, { method: "POST", headers: { origin: link.origin, authorization: `Bearer ${invite}` } });
+  const listener = unwrap(await manage<{ addresses: { url: string }[] }>("host.configure", { enabled: true, bind: "127.0.0.1", port: 0 }));
+  const origin = listener.addresses[0]!.url;
+  const key = unwrap(await manage<{ id: string; token: string }>("access.keys.create", { name: "HomeCLI 工作台", purpose: "web" }));
+  const joined = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${key.token}` } });
   expect(joined.status).toBe(204);
-  const webHeaders = { origin: link.origin, cookie: joined.headers.get("set-cookie")!.split(";")[0]! };
+  const webHeaders = { origin, cookie: joined.headers.get("set-cookie")!.split(";")[0]! };
   const web = (name: string, input: unknown, key = randomUUID()) =>
-    fetch(`${link.origin}/api/v1/call`, {
+    fetch(`${origin}/api/v1/call`, {
       method: "POST",
       headers: { ...webHeaders, "content-type": "application/json" },
       body: JSON.stringify({ capability: name, input, requestId: randomUUID(), idempotencyKey: key }),
@@ -115,7 +114,7 @@ test("四种入口共享 homecli 能力与 Space 修订，撤权后拒绝原意�
     return (await response.json()) as { name: string; plugin: string; input: unknown; output: unknown }[];
   };
   const fromDesktop = await catalogue(desktopOrigin, desktopHeaders);
-  const fromWeb = await catalogue(link.origin, webHeaders);
+  const fromWeb = await catalogue(origin, webHeaders);
   const descriptor = fromDesktop.find(({ name }) => name === capability);
   expect(descriptor).toMatchObject({ plugin: "homecli", input: { type: "object" }, output: { type: "object" } });
   expect(fromWeb.find(({ name }) => name === capability)).toEqual(descriptor);
@@ -147,7 +146,7 @@ test("四种入口共享 homecli 能力与 Space 修订，撤权后拒绝原意�
   await configure(capability, false);
   expect(await cli.call(capability, cliEdit, cliIntent)).toMatchObject(noExposure);
   expect(await mcp.call(capability, mcpEdit, mcpIntent)).toMatchObject(noExposure);
-  expect(unwrap(await manage("web.invitations.revoke", { id: invitation.id }))).toEqual({ revoked: true });
+  expect(unwrap(await manage("access.keys.revoke", { id: key.id }))).toEqual({ revoked: true });
   expect((await web(capability, webEdit, webIntent)).status).toBe(401);
   expect(unwrap(await manage("plugins.setEnabled", { id: "homecli", enabled: false }))).toMatchObject({ runtimeState: "inactive" });
   expect(await manage(capability, changed(byMcp, "Disabled"))).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
@@ -209,7 +208,7 @@ async function external(entry: Entry, engine: RunningEngine, token: string, reco
 
 async function gateway(engine: RunningEngine, entry: Entry) {
   const manage = desktop(engine);
-  const { token } = unwrap(await manage<{ token: string }>("gateway.tokens.create", { name: "agent-tools-fixture" }));
+  const { token } = unwrap(await manage<{ token: string }>("access.keys.create", { purpose: "tool", name: "agent-tools-fixture" }));
   unwrap(await manage("gateway.mcp.update", { enabled: true }));
   const tool = await external(entry, engine, token);
   const configure = async (capability: string, exposed: boolean) => unwrap(await manage<{ revision: number }>("gateway.update", { capability, exposed }));
