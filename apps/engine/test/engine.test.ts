@@ -692,8 +692,8 @@ describe("Engine 启动与关闭", () => {
     const rest = await call("history.restore", { path: note.path, entryId: firstId, expectedCurrentVersion: saved2.version });
     expect(rest.error, JSON.stringify(rest.error)).toBeUndefined();
     expect(((await call("notes.read", { path: note.path })).data as { text: string }).text).toContain("第一版");
-    for (const directory of ["Automation Runs", "Task Runs"]) {
-      const runPath = `${directory}/fixture--run-history.md`;
+    {
+      const runPath = "Task Runs/fixture--run-history.md";
       const original = Buffer.from("---\nstatus: running\n---\n运行中\n");
       const final = Buffer.from("---\nstatus: succeeded\nterminalReleasePending: true\n---\n核实后的输出\n");
       await e.vault.files.write(runPath, original);
@@ -1522,23 +1522,26 @@ describe("Engine 启动与关闭", () => {
     expect((await call(e.rendererToken, "notes.create", { name: "桌面本地模板", templatePath })).ok).toBe(true);
     expect(readFileSync(path.join(e.vault.root, "桌面本地模板.md"), "utf8")).toBe(markdown);
   }, 30_000);
-  test("审计回归：外部入口即使开放 notes 写能力，也不能在 Automations/ 下创建/改写/复制/移入规则", async () => {
+  test("普通 Markdown 的写入与移动不改变自动化目录中的计划", async () => {
     const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
-    type R = { ok: boolean; data: unknown; error?: { code: string } };
-    const call = (token: string, capability: string, input: unknown): Promise<R> => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
-    for (const cap of ["notes.create", "notes.save", "notes.move", "notes.duplicate", "notes.rename"]) await call(e.rendererToken, "gateway.update", { capability: cap, exposed: true });
-    expect((await call(e.cliToken, "notes.create", { name: "evil", folder: "Automations" })).error?.code).toBe("PERMISSION_DENIED");
-    expect((await call(e.cliToken, "notes.create", { name: "evil", folder: "automations/sub" })).error?.code).toBe("PERMISSION_DENIED");
-    const ok = await call(e.cliToken, "notes.create", { name: "正常笔记" });
-    expect(ok.ok).toBe(true);
-    const note = ok.data as { path: string };
-    expect((await call(e.cliToken, "notes.move", { path: note.path, targetDir: "Automations" })).error?.code).toBe("PERMISSION_DENIED");
-    // 审计回归：带 "./"、重复斜杠的写法归一化后同样落在 Automations/ 下，必须同样被拦
-    expect((await call(e.cliToken, "notes.move", { path: note.path, targetDir: "./Automations" })).error?.code).toBe("PERMISSION_DENIED");
-    expect((await call(e.cliToken, "notes.create", { name: "evil", folder: "./automations//sub" })).error?.code).toBe("PERMISSION_DENIED");
-    expect((await call(e.cliToken, "notes.save", { path: "./Automations/x--rule-1.md", text: "x", expectedVersion: "v" })).error?.code).toBe("PERMISSION_DENIED");
-    expect((await call(e.cliToken, "notes.rename", { path: ".//Automations/x--rule-1.md", newName: "y" })).error?.code).toBe("PERMISSION_DENIED");
-    expect((await call(e.rendererToken, "notes.create", { name: "桌面可以", folder: "Automations" })).error?.code).not.toBe("PERMISSION_DENIED");
+    const plans = async () => {
+      const result = await post(e, e.rendererToken, { capability: "automations.plans.list", input: { limit: 100 }, requestId: randomUUID() });
+      expect(result.ok).toBe(true);
+      return (result.data as { plans: { planId: string; revision: string }[] }).plans.map(({ planId, revision }) => ({ planId, revision })).sort((a, b) => a.planId.localeCompare(b.planId));
+    };
+    const before = await plans();
+    expect(before.length).toBeGreaterThan(0);
+    const call = (token: string, capability: string, input: unknown) => post(e, token, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    for (const capability of ["notes.create", "notes.save", "notes.move"]) {
+      expect((await call(e.rendererToken, "gateway.update", { capability, exposed: true })).ok).toBe(true);
+    }
+    const created = await call(e.cliToken, "notes.create", { name: "排期说明", folder: "Automations" });
+    expect(created.ok).toBe(true);
+    const { path: notePath } = created.data as { path: string };
+    const file = e.vault.files.read(notePath)!;
+    expect((await call(e.cliToken, "notes.save", { path: notePath, expectedVersion: file.version, text: "# 排期说明\n" })).ok).toBe(true);
+    expect((await call(e.cliToken, "notes.move", { path: notePath, targetDir: "" })).ok).toBe(true);
+    expect(await plans()).toEqual(before);
   }, 30_000);
 });
