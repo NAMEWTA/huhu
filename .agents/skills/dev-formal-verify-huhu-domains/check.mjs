@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { checkPlanJournal } from "./plan-journal-invariants.mjs";
 import { checkTaskInvariants, checkTaskMutants, taskProofModules } from "./task-invariants.mjs";
 
 // Use the project's installed TypeScript loader, so the checks call the production classes.
@@ -13,10 +14,13 @@ const { register } = createRequire(require.resolve("vitest/package.json"))("tsx/
 const loader = register({ namespace: "huhu-domain-proof" });
 const load = (file) => loader.import(file, import.meta.url);
 const gateFile = path.join(root, "plugins/automations/src/engine/schedule-gate.ts");
-const journalFile = path.join(root, "plugins/automations/src/engine/periodic-occurrences.ts");
+const journalFile = path.join(root, "plugins/automations/src/engine/plan-journal.ts");
 const publicationFile = path.join(root, "plugins/notes/src/engine/knowledge/publication.ts");
 const { ScheduleGate } = await load(gateFile);
-const { PeriodicOccurrences } = await load(journalFile);
+const databaseFile = path.join(path.dirname(journalFile), "plan-database.ts");
+const journal = await load(journalFile);
+const database = await load(databaseFile);
+const records = await load(path.join(path.dirname(journalFile), "plan-records.ts"));
 const { KnowledgeSnapshot } = await load(publicationFile);
 const { VaultFiles } = await load(path.join(root, "packages/vault/src/write.ts"));
 const { CapabilityRegistry, mcpToolName } = await load(path.join(root, "packages/kernel/src/capabilities/define.ts"));
@@ -114,51 +118,6 @@ function checkSnapshots(Snapshot, files) {
   return { orders, prefixChecks: orders * prefixes.length };
 }
 
-// Compare each edge of the finite reference graph with the actual SQLite journal.
-function checkOccurrences(Journal, scratch) {
-  const ids = ["a", "b"];
-  const actions = ["claim:a", "claim:b", "settle:a", "settle:b", "reopen"];
-  const traces = [[]];
-  const seen = new Set(["[]"]);
-  let edges = 0;
-  for (const trace of traces) {
-    for (const action of actions) {
-      const files = new VaultFiles(mkdtempSync(path.join(scratch, "journal-")));
-      let journal = new Journal(files);
-      const rows = new Map();
-      try {
-        for (const step of [...trace, action]) {
-          const [op, id] = step.split(":");
-          if (op === "reopen") {
-            journal.close();
-            journal = new Journal(files);
-            continue;
-          }
-          const row = { occurrenceId: id, plan: { planId: "plan", revision: "r" }, timing: { trigger: "scheduled", scheduledFor: instant(1) }, state: op === "claim" ? "accepted" : "completed", acceptedAt: instant(1), frozenInput: { revision: "r", digest: id }, execution: null, effects: [] };
-          if (op === "claim") {
-            const fresh = !rows.has(id);
-            assert.equal(journal.claim(row), fresh, `claim ${[...trace, action].join(" → ")}`);
-            if (fresh) rows.set(id, row);
-          } else {
-            journal.settle(row);
-            if (rows.has(id)) rows.set(id, row);
-          }
-        }
-        for (const id of ids) assert.deepEqual(journal.read(id), rows.get(id) ?? null);
-        const stored = [...journal.list()].sort((a, b) => a.occurrenceId.localeCompare(b.occurrenceId));
-        assert.deepEqual(stored, [...rows.values()].sort((a, b) => a.occurrenceId.localeCompare(b.occurrenceId)));
-        assert.equal(journal.latest("plan"), [...rows.keys()].at(-1) ?? null);
-        const key = JSON.stringify([...rows].map(([id, row]) => [id, row.state]));
-        if (!seen.has(key)) { seen.add(key); traces.push([...trace, action]); }
-        edges++;
-      } finally {
-        journal.close();
-      }
-    }
-  }
-  return { reachableStates: seen.size, edges };
-}
-
 // The mutation runs only in a private directory. Imports resolve to the same workspace packages.
 async function mutant(scratch, plugin, source, before, after, siblings = []) {
   const dir = mkdtempSync(path.join(scratch, "mutant-"));
@@ -166,31 +125,57 @@ async function mutant(scratch, plugin, source, before, after, siblings = []) {
   assert.equal(original.split(before).length, 2, `mutant mapping drifted: ${source}`);
   symlinkSync(path.join(root, "plugins", plugin, "node_modules"), path.join(dir, "node_modules"), "junction");
   writeFileSync(path.join(dir, "package.json"), '{"type":"module"}');
-  for (const name of siblings) writeFileSync(path.join(dir, name), readFileSync(path.join(path.dirname(source), name)));
+  for (const name of siblings) symlinkSync(path.join(path.dirname(source), name), path.join(dir, name));
   const copy = path.join(dir, path.basename(source));
   writeFileSync(copy, original.replace(before, after));
   return load(copy);
 }
 
+async function checkJournalMutants(api, scratch) {
+  const variants = [
+    { name: "duplicate scheduled claim", source: databaseFile, before: "UNIQUE (plan_id, revision, slot_key)", after: "UNIQUE (plan_id, revision, slot_key, occurrence_id)", witness: /claim:slot → claim:slot/ },
+    { name: "duplicate manual claim", source: databaseFile, before: "manual_key TEXT UNIQUE", after: "manual_key TEXT", witness: /claim:click → claim:click/ },
+    { name: "stale receipt phase", source: journalFile, before: "AND phase = ? AND state = ?", after: "AND phase IN (?, phase) AND state = ?", witness: /stale-dispatch:/ },
+    { name: "stale receipt state", source: journalFile, before: "AND phase = ? AND state = ?", after: "AND phase = ? AND state IN (?, state)", witness: /stale-accepted:/ },
+    { name: "replace established effect keys", source: journalFile, before: "if (previous.length &&", after: "if (false && previous.length &&", witness: /wrong-key:/ },
+  ];
+  const rejected = [];
+  for (const { name, source, before, after, witness } of variants) {
+    const replacement = await mutant(scratch, "automations", source, before, after, source === journalFile ? ["clock.ts"] : []);
+    assert.throws(() => checkPlanJournal({ ...api, ...replacement }, scratch), (error) => {
+      if (error.code !== "ERR_ASSERTION" || !witness.test(error.message)) return false;
+      rejected.push({ name, trace: error.message.split("\n")[0] });
+      return true;
+    });
+  }
+  return rejected;
+}
+
 const scratch = mkdtempSync(path.join(tmpdir(), "huhu-domain-proof-"));
 try {
-  const files = new VaultFiles(scratch);
-  const items = manifests();
-  const taskModules = await taskProofModules(load, root);
-  const baseline = async () => ({ owners: checkOwners(items), scheduling: await checkGate(ScheduleGate, scratch), occurrences: checkOccurrences(PeriodicOccurrences, scratch), knowledge: checkSnapshots(KnowledgeSnapshot, files), tasks: await checkTaskInvariants(taskModules, scratch) });
-  const result = await baseline();
-  const changed = structuredClone(items);
-  changed[1].contributes.capabilities.push(changed[0].contributes.capabilities[0]);
-  assert.throws(() => checkOwners(changed), (error) => error.code === "NAME_CONFLICT");
-  const gate = await mutant(scratch, "automations", gateFile, "slot > this.state.changedAt", "slot >= this.state.changedAt");
-  await assert.rejects(checkGate(gate.ScheduleGate, scratch), /admission mask=/);
-  const occurrences = await mutant(scratch, "automations", journalFile, "id TEXT NOT NULL UNIQUE", "id TEXT NOT NULL");
-  assert.throws(() => checkOccurrences(occurrences.PeriodicOccurrences, scratch), /claim claim:a → claim:a/);
-  const notes = await mutant(scratch, "notes", publicationFile, "file.logicalPath.startsWith(prefix)", "file.logicalPath.includes(prefix)", ["normalize-source.ts"]);
-  assert.throws(() => checkSnapshots(notes.KnowledgeSnapshot, files), /entries order=/);
-  const taskMutants = await checkTaskMutants(load, root, scratch);
-  assert.deepEqual(await baseline(), result);
-  console.log(JSON.stringify({ ...result, rejectedMutants: ["cross-plugin owner", "admit equal slot", "duplicate occurrence", "substring enumeration"], taskMutants, recheck: "passed" }, null, 2));
+  const api = { VaultFiles, ...database, ...journal, ...records };
+  const occurrences = checkPlanJournal(api, scratch);
+  const journalMutants = await checkJournalMutants(api, scratch);
+  assert.deepEqual(checkPlanJournal(api, scratch), occurrences);
+  if (process.argv.includes("--plan-journal")) {
+    console.log(JSON.stringify({ occurrences, journalMutants, recheck: "passed" }, null, 2));
+  } else {
+    const files = new VaultFiles(scratch);
+    const items = manifests();
+    const taskModules = await taskProofModules(load, root);
+    const baseline = async () => ({ owners: checkOwners(items), scheduling: await checkGate(ScheduleGate, scratch), knowledge: checkSnapshots(KnowledgeSnapshot, files), tasks: await checkTaskInvariants(taskModules, scratch) });
+    const result = await baseline();
+    const changed = structuredClone(items);
+    changed[1].contributes.capabilities.push(changed[0].contributes.capabilities[0]);
+    assert.throws(() => checkOwners(changed), (error) => error.code === "NAME_CONFLICT");
+    const gate = await mutant(scratch, "automations", gateFile, "slot > this.state.changedAt", "slot >= this.state.changedAt");
+    await assert.rejects(checkGate(gate.ScheduleGate, scratch), /admission mask=/);
+    const notes = await mutant(scratch, "notes", publicationFile, "file.logicalPath.startsWith(prefix)", "file.logicalPath.includes(prefix)", ["normalize-source.ts"]);
+    assert.throws(() => checkSnapshots(notes.KnowledgeSnapshot, files), /entries order=/);
+    const taskMutants = await checkTaskMutants(load, root, scratch);
+    assert.deepEqual(await baseline(), result);
+    console.log(JSON.stringify({ ...result, occurrences, journalMutants, rejectedMutants: ["cross-plugin owner", "admit equal slot", "substring enumeration"], taskMutants, recheck: "passed" }, null, 2));
+  }
 } finally {
   rmSync(scratch, { recursive: true, force: true });
   await loader.unregister();

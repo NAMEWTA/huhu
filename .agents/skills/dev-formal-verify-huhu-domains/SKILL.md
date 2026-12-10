@@ -11,7 +11,7 @@ description: 在 Huhu 能力清单、自动化门控或发生日志、知识快�
 | --- | --- |
 | `plugins/*/huhu-plugin.json`、Kernel `CapabilityRegistry.declare/knownPlugin`、`mcpToolName` | 遍历内置清单，检验能力名归属、外部工具名唯一性及完整登记。动态外部清单、活跃 handler 与权限策略另验 |
 | `plugins/automations/src/engine/schedule-gate.ts` | 四个严格递增 UTC 时刻，每次可设暂停或恢复，覆盖重复设置，每步从实际文件重开。逐槽检查严格恢复边界、日历窗口的点集与不重叠。并发写者、倒拨和崩溃落盘另验 |
-| `plugins/automations/src/engine/periodic-occurrences.ts` | 对两个发生 ID、一个计划、受理/完成及重开，用 BFS 枚举所有可达参考状态。每条边从最短参考轨迹在新的真实 SQLite 库执行，比较新增返回值、读取、枚举及最近发生；外部动作送达另验 |
+| `plugins/automations/src/engine/plan-database.ts`、`plan-journal.ts` 和 `plan-records.ts` | 对同一计划的一次排期和一次手动请求枚举 25 个联合状态。从真实 SQLite 重开，逐边检查重复领取、发生阶段、单/双效果键、过时回执、冻结输入和历史。见 [#24 03/07 映射](plan-journal.md) |
 | `plugins/notes/src/engine/knowledge/publication.ts` 的快照构造与 `entries` | 四个 Unicode/相邻路径的全部有序子集，八个前缀，外加重复路径拒绝。内容哈希、权限与任意发布事务另验 |
 | Tasks `TaskDependencies`、`TasksService`、`TaskBatch`、`TaskDeletion` 和 Vault `OperationLog` | T2。以三顶点所有拓扑序为独立判定，检查所有可达 DAG 上的单边增删，在真实 Vault 重放反向并发、写后丢回复、串联、复制和确认删除的持久前缀 |
 | Tasks `TaskDispatch`、`DispatchStore`、`TaskReceiptInbox`，Tasks `TaskAutomationRuns` 与 Automations `AutomationsService` | T3。真实扫描、受理、最后准入与恢复覆盖前置重开、未来 `startAt`、配置失效、可能送达、迟到及重复回执。执行端使用可观察的传输替身 |
