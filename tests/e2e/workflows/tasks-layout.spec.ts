@@ -502,6 +502,7 @@ test("P03 键盘完成与只读行", async () => {
     writeFileSync(externalPath, file);
     await expect.poll(() => call<TaskDto>(page, "tasks.read", { id: external.id })).toMatchObject({ readOnly: true });
     await openTasks(page);
+    await page.locator('[data-folder-id="@root"]').getByTestId("task-folder-link").click();
     const list = activeList(page);
     const row = list.locator(`[data-task-id="${personal.id}"]`);
     const readOnly = list.locator(`[data-task-id="${external.id}"]`);
@@ -545,6 +546,7 @@ test("P03 键盘完成与只读行", async () => {
     await page.keyboard.press("Escape");
 
     // 完成项已移出接下来。已完成页仍能通过原任务标题打开详情。
+    await page.getByTestId("task-nav-next").press("Enter");
     await expect(row).toHaveCount(0);
     await page.getByTestId("task-nav-completed").press("Enter");
     await expect(activeView(page).getByTestId("task-page-title")).toHaveText("已完成");
