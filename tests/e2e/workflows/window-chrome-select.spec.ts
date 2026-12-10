@@ -212,7 +212,8 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     const narrow = await page.evaluate(() => {
       const host = document.createElement("div");
       host.style.cssText = "container: notes-doc / inline-size; width: 300px; position: fixed; inset-block-start: 8px; inset-inline-start: 8px;";
-      host.innerHTML = '<div class="hu-knowledge-document-toolbar"><select class="notes-toolbar-mode-select" aria-label="窄容器模式"><option>编辑</option><option>预览</option></select></div>';
+      host.innerHTML =
+        '<div class="notes-document-toolbar"><div class="notes-toolbar-mode-select"><select class="hu-select" data-control-size="compact" aria-label="窄容器模式"><option>编辑</option><option>预览</option></select></div></div>';
       document.body.append(host);
       const select = host.querySelector("select")!;
       const style = getComputedStyle(select);

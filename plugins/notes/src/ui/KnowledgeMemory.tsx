@@ -773,7 +773,7 @@ function BatchReview({ action, rows, close, completed }: { action: "accept" | "r
 
   return (
     <Dialog
-      className="notes-kn-dialog"
+      compact
       open
       title={"批量" + label + "候选"}
       initialFocusRef={cancel}

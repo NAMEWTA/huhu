@@ -1,4 +1,5 @@
-import { Badge, Button, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
+import { Badge, Button, controlMotion, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
+import { ContentButton } from "@huhu/ui/controls";
 import { Archive, CalendarDays, FilePlus2, FileText, Folder, FolderPlus, Hash, MoreHorizontal, Star, Upload } from "lucide-react";
 import { useRef } from "react";
 import { ResourceTree } from "./explorer/ResourceTree.js";
@@ -52,6 +53,7 @@ export interface ExplorerProps {
   isFavorite(path: string): boolean;
   onNewFolder(parent?: string): void;
   onMenu(note: NoteRef, anchor: HTMLElement, point?: { x: number; y: number }): void;
+  menuAnchor?: HTMLElement | null | undefined;
   onOpenDaily(date: string): void;
   onImport(files: FileList): void;
   calendarDate: string;
@@ -72,24 +74,26 @@ export function NoteExplorer(p: ExplorerProps) {
   const caption = p.query ? n.caption.search(p.notes.length) : n.caption[p.section];
 
   const fileRow = (note: NoteRef, depth: number) => (
-    <div key={note.path} className={`hu-knowledge-tree-line${note.path === p.selected ? " is-selected" : ""}`} style={{ ["--tree-depth" as string]: depth }}>
-      <button
-        type="button"
-        aria-current={note.path === p.selected ? "true" : undefined}
-        className="notes-tree-item"
-        data-testid={note.file ? "file-item" : "note-item"}
-        onClick={() => p.onOpen(note.path)}
-        onContextMenu={(event) => {
-          if (note.file) return;
-          event.preventDefault();
-          p.onMenu(note, event.currentTarget, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
-        }}
-      >
-        <span className="notes-tree-spacer" />
-        <FileText size={15} aria-hidden />
-        <span className="notes-tree-label">{note.title}</span>
-        {note.favorite ? <Star size={11} className="notes-star" aria-label="已星标" /> : null}
-      </button>
+    <div
+      key={note.path}
+      className={`hu-knowledge-tree-line notes-search-tree-line${note.path === p.selected ? " is-selected" : ""}`}
+      data-control-toolbar=""
+      style={{ ["--tree-depth" as string]: depth }}
+      onContextMenu={(event) => {
+        const anchor = event.target instanceof Element ? event.target.closest<HTMLElement>('button[data-testid="note-item"]') : null;
+        if (note.file || !anchor) return;
+        event.preventDefault();
+        p.onMenu(note, anchor, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
+      }}
+    >
+      <ContentButton variant="row" aria-current={note.path === p.selected ? "true" : undefined} data-testid={note.file ? "file-item" : "note-item"} onClick={() => p.onOpen(note.path)}>
+        <span className="notes-tree-item">
+          <span className="notes-tree-spacer" />
+          <FileText size={15} aria-hidden />
+          <span className="notes-tree-label">{note.title}</span>
+          {note.favorite ? <Star size={11} className="notes-star" aria-label="已星标" /> : null}
+        </span>
+      </ContentButton>
       {p.section === "tags" && note.tags?.length ? (
         <span className="notes-row-tags">
           {note.tags.map((tag) => (
@@ -97,7 +101,19 @@ export function NoteExplorer(p: ExplorerProps) {
           ))}
         </span>
       ) : null}
-      {note.file ? null : <IconButton icon={MoreHorizontal} label={`文件操作 ${note.title}`} aria-haspopup="menu" className="hu-knowledge-tree-more" onClick={(e) => (e.stopPropagation(), p.onMenu(note, e.currentTarget))} />}
+      {note.file ? null : (
+        <span className={`notes-tree-actions ${controlMotion.opacity}`} data-open={p.menuAnchor?.dataset["notePath"] === note.path || undefined}>
+          <IconButton
+            icon={MoreHorizontal}
+            controlSize="compact"
+            label={`文件操作 ${note.title}`}
+            aria-haspopup="menu"
+            aria-expanded={p.menuAnchor?.dataset["notePath"] === note.path}
+            data-note-path={note.path}
+            onClick={(e) => p.onMenu(note, e.currentTarget)}
+          />
+        </span>
+      )}
     </div>
   );
   return (
@@ -114,17 +130,17 @@ export function NoteExplorer(p: ExplorerProps) {
           {SECTIONS.map((s) => {
             const on = !p.archivesActive && p.section === s;
             return (
-              <button key={s} type="button" role="tab" aria-selected={on} className={on ? "active" : ""} data-testid={`notes-section-${s}`} onClick={() => p.onSection(s)}>
+              <Button key={s} variant={on ? "secondary" : "ghost"} controlSize="micro" role="tab" aria-selected={on} data-testid={`notes-section-${s}`} onClick={() => p.onSection(s)}>
                 <SectionIcon section={s} />
                 <span>{n.sections[s]}</span>
-              </button>
+              </Button>
             );
           })}
           {p.onOpenArchives ? (
-            <button type="button" role="tab" aria-selected={p.archivesActive === true} className={p.archivesActive ? "active" : ""} data-testid="notes-open-archives" onClick={p.onOpenArchives}>
+            <Button variant={p.archivesActive ? "secondary" : "ghost"} controlSize="micro" role="tab" aria-selected={p.archivesActive === true} data-testid="notes-open-archives" onClick={p.onOpenArchives}>
               <Archive size={13} aria-hidden />
               <span>{n.sections.archives}</span>
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -138,13 +154,13 @@ export function NoteExplorer(p: ExplorerProps) {
       ) : null}
       {!p.archivesActive && p.section === "tags" ? (
         <div className="notes-tag-cloud">
-          <button type="button" className={`notes-chip${p.tag === null ? " active" : ""}`} onClick={() => p.onTag(null)}>
+          <ContentButton variant="chip" tone={p.tag === null ? "accent" : undefined} aria-pressed={p.tag === null} onClick={() => p.onTag(null)}>
             {n.allTags}
-          </button>
+          </ContentButton>
           {p.tags.map((t) => (
-            <button key={t.tag} type="button" className={`notes-chip${p.tag === t.tag ? " active" : ""}`} onClick={() => p.onTag(t.tag)}>
+            <ContentButton key={t.tag} variant="chip" tone={p.tag === t.tag ? "accent" : undefined} aria-pressed={p.tag === t.tag} onClick={() => p.onTag(t.tag)}>
               <Hash size={11} aria-hidden /> {t.tag}
-            </button>
+            </ContentButton>
           ))}
         </div>
       ) : null}

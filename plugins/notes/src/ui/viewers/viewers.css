@@ -20,15 +20,6 @@
     display: none;
   }
 
-  .notes-notes[data-knowledge-view="files"] {
-    > .notes-note-list,
-    > .notes-main > .notes-kn-head,
-    .notes-knowledge-files-panel > .hu-tabstrip,
-    .notes-knowledge-files-panel > .hu-tabstrip-panel > :is(.notes-inspector, .notes-kn-attachment-details) {
-      transition: opacity var(--motion-opacity-fast) var(--ease-exit);
-    }
-  }
-
   .notes-notes[data-knowledge-view="files"]:has([data-notes-image-detail]:not([hidden])) {
     > .notes-note-list,
     > .notes-main > .notes-kn-head,
@@ -36,19 +27,6 @@
     .notes-knowledge-files-panel > .hu-tabstrip-panel > :is(.notes-inspector, .notes-kn-attachment-details) {
       display: none;
       opacity: 0;
-    }
-  }
-
-  @supports (transition-behavior: allow-discrete) {
-    .notes-notes[data-knowledge-view="files"] {
-      > .notes-note-list,
-      > .notes-main > .notes-kn-head,
-      .notes-knowledge-files-panel > .hu-tabstrip,
-      .notes-knowledge-files-panel > .hu-tabstrip-panel > :is(.notes-inspector, .notes-kn-attachment-details) {
-        transition:
-          opacity var(--motion-opacity-fast) var(--ease-exit),
-          display var(--motion-opacity-fast) allow-discrete;
-      }
     }
   }
 
@@ -156,27 +134,12 @@
     list-style: none;
   }
 
-  .notes-image-tile {
-    display: grid;
-    inline-size: 100%;
-    overflow: hidden;
-    border: 1px solid var(--line);
+  .notes-image-grid > li:has(> [aria-current="true"]) {
+    outline: 1px solid var(--line-strong);
     border-radius: var(--radius-card);
-    background: var(--panel);
-    color: var(--text);
-    text-align: start;
   }
 
-  .notes-image-tile[aria-current="true"] {
-    border-color: var(--line-strong);
-  }
-
-  .notes-image-tile[aria-disabled="true"] {
-    color: var(--muted);
-    cursor: not-allowed;
-  }
-
-  .notes-image-tile img,
+  .notes-image-grid img,
   .notes-image-placeholder {
     display: grid;
     place-items: center;

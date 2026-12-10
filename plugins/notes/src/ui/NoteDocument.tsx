@@ -1,5 +1,5 @@
 import type { EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
-import { Banner, Button, Dialog, IconButton, ReviewDiff, Segmented, Select, useRetainedValue } from "@huhu/ui";
+import { Banner, Button, controlMotion, Dialog, IconButton, ReviewDiff, Segmented, Select, useRetainedValue } from "@huhu/ui";
 import { createRequestId, host, useCapability } from "@huhu/workbench";
 import { ChevronRight, MessageSquarePlus, Download, MoreHorizontal, PanelRight, Redo2, Save, Star, Undo2 } from "lucide-react";
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -54,7 +54,7 @@ const VIEW: Record<Mode, EditorViewMode> = { live: "rich", source: "source", pre
 
 function NoteLoading() {
   return (
-    <div className="notes-document-skeleton" role="status" aria-label={t.loading}>
+    <div className={`notes-document-skeleton ${controlMotion.fadeIn}`} role="status" aria-label={t.loading}>
       <span />
       <span />
       <span />
@@ -291,9 +291,9 @@ export function NoteDocument(props: NoteDocumentProps) {
   ];
 
   return (
-    <section className="notes-document-area notes-doc-container" data-testid="note-document">
+    <section className={`notes-document-area notes-doc-container ${controlMotion.fadeIn}`} data-testid="note-document">
       {/* 单行工具栏按文档容器宽度收纳，详情面板仅覆盖编辑区。 */}
-      <div className="hu-knowledge-document-toolbar" data-testid="note-toolbar">
+      <div className="notes-document-toolbar" data-testid="note-toolbar">
         <div className="row hu-flex-fill">
           <span className="notes-breadcrumb">{folder}</span>
           <ChevronRight size={12} aria-hidden />
@@ -307,14 +307,18 @@ export function NoteDocument(props: NoteDocumentProps) {
           <IconButton icon={Redo2} label={n.redoEdit} disabled={redoDisabled} onClick={redo} />
           <IconButton icon={Download} label={n.exportMd} onClick={exportMarkdown} />
         </div>
-        <Segmented<Mode> className="notes-toolbar-modes" label="编辑模式" value={mode} onChange={changeMode} options={MODES.map((m) => ({ value: m, label: n.modes[m] }))} />
-        <Select className="notes-toolbar-mode-select" aria-label="编辑模式" title={n.modes[mode]} value={mode} onChange={(event) => changeMode(event.currentTarget.value as Mode)}>
-          {MODES.map((option) => (
-            <option key={option} value={option}>
-              {option === "live" ? n.compactLiveMode : n.modes[option]}
-            </option>
-          ))}
-        </Select>
+        <div className="notes-toolbar-modes">
+          <Segmented<Mode> label="编辑模式" value={mode} onChange={changeMode} options={MODES.map((m) => ({ value: m, label: n.modes[m] }))} />
+        </div>
+        <div className="notes-toolbar-mode-select">
+          <Select controlSize="compact" aria-label="编辑模式" title={n.modes[mode]} value={mode} onChange={(event) => changeMode(event.currentTarget.value as Mode)}>
+            {MODES.map((option) => (
+              <option key={option} value={option}>
+                {option === "live" ? n.compactLiveMode : n.modes[option]}
+              </option>
+            ))}
+          </Select>
+        </div>
         <IconButton icon={MessageSquarePlus} label={n.addComment} disabled={reading || readOnly || !props.onAddComment} onClick={props.onAddComment} />
         <IconButton icon={Star} label={props.favorite ? n.unstar : n.star} className={props.favorite ? "notes-star" : ""} onClick={props.onToggleFavorite} />
         <IconButton
@@ -448,7 +452,7 @@ export function NoteDocument(props: NoteDocumentProps) {
       <div className="notes-document-status">
         {located.length > 0 && <span role="status">已记住 {located.length} 处正文</span>}
         {state === "saved" && passages.some(({ state }) => state === "unavailable") && <span role="status">部分已记住的正文选区已无法定位</span>}
-        <span aria-hidden className="notes-save-dot" data-save-state={flushError || snap.writeUnconfirmed ? "conflict" : state} />
+        <span aria-hidden className={`notes-save-dot ${controlMotion.highlight}`} data-save-state={flushError || snap.writeUnconfirmed ? "conflict" : state} />
         <span role="status" data-testid="save-state">
           {snap.writeUnconfirmed ? n.status.unknown : flushError && state === "dirty" ? n.status.error : n.status[state]}
         </span>

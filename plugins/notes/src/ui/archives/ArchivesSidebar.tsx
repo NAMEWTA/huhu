@@ -1,5 +1,6 @@
+import { ContentButton } from "@huhu/ui/controls";
 import type { ArchiveDto, ArchiveTypeDto } from "@huhu/contracts";
-import { EmptyState } from "@huhu/ui";
+import { controlMotion, EmptyState } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Archive, ChevronRight, FileText, Folder } from "lucide-react";
 import { archiveIcon } from "./icons.js";
@@ -33,10 +34,12 @@ function TypeRecords({ type, selected, onOpenArchive }: { type: ArchiveTypeDto; 
         const key = r.path.replace(/\/+$/, "");
         return (
           <div key={r.path} className={`hu-knowledge-tree-line${selected === key ? " is-selected" : ""}`} style={{ ["--tree-depth" as string]: 2 }}>
-            <button type="button" className="notes-tree-item" aria-current={selected === key ? "true" : undefined} data-testid="archives-tree-record" onClick={() => onOpenArchive(r.path)}>
-              <FileText size={14} aria-hidden />
-              <span className="notes-tree-label">{r.name}</span>
-            </button>
+            <ContentButton variant="row" aria-current={selected === key ? "true" : undefined} data-testid="archives-tree-record" onClick={() => onOpenArchive(r.path)}>
+              <span className="notes-tree-item">
+                <FileText size={14} aria-hidden />
+                <span className="notes-tree-label">{r.name}</span>
+              </span>
+            </ContentButton>
           </div>
         );
       })}
@@ -55,11 +58,13 @@ export function ArchivesSidebar(p: ArchivesSidebarProps) {
   return (
     <div data-testid="archives-sidebar">
       <div className={`hu-knowledge-tree-line${selectedRoot ? " is-selected" : ""}`} style={{ ["--tree-depth" as string]: 0 }}>
-        <button type="button" className="notes-tree-item" aria-current={selectedRoot ? "true" : undefined} data-testid="archives-tree-home" onClick={p.onOpenHome}>
-          <Archive size={15} aria-hidden />
-          <span className="notes-tree-label">{a.homeTitle}</span>
-          <small>{list.length}</small>
-        </button>
+        <ContentButton variant="row" aria-current={selectedRoot ? "true" : undefined} data-testid="archives-tree-home" onClick={p.onOpenHome}>
+          <span className="notes-tree-item">
+            <Archive size={15} aria-hidden />
+            <span className="notes-tree-label">{a.homeTitle}</span>
+            <small>{list.length}</small>
+          </span>
+        </ContentButton>
       </div>
       {list.length === 0 && !types.isLoading ? <EmptyState icon={Folder} title={a.noTypes} /> : null}
       {list.map((t) => {
@@ -69,14 +74,18 @@ export function ArchivesSidebar(p: ArchivesSidebarProps) {
         return (
           <div key={t.path} className="knowledge-tree-folder">
             <div className={`hu-knowledge-tree-line notes-folder-line${p.selected === key ? " is-selected" : ""}`} style={{ ["--tree-depth" as string]: 1 }}>
-              <button type="button" className="notes-tree-chevron" aria-label={`${open ? "折叠" : "展开"} ${t.name}`} aria-expanded={open} data-testid="archives-tree-toggle" onClick={() => p.onToggle(key)}>
-                <ChevronRight size={12} aria-hidden />
-              </button>
-              <button type="button" className="notes-tree-item" aria-current={p.selected === key ? "true" : undefined} data-testid="archives-tree-type" onClick={() => p.onOpenType(t.path)}>
-                <Icon size={15} aria-hidden />
-                <span className="notes-tree-label">{folderName(t.path)}</span>
-                <small>{t.count}</small>
-              </button>
+              <span className="notes-tree-chevron">
+                <ContentButton variant="text" aria-label={`${open ? "折叠" : "展开"} ${t.name}`} aria-expanded={open} data-testid="archives-tree-toggle" onClick={() => p.onToggle(key)}>
+                  <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
+                </ContentButton>
+              </span>
+              <ContentButton variant="row" aria-current={p.selected === key ? "true" : undefined} data-testid="archives-tree-type" onClick={() => p.onOpenType(t.path)}>
+                <span className="notes-tree-item">
+                  <Icon size={15} aria-hidden />
+                  <span className="notes-tree-label">{folderName(t.path)}</span>
+                  <small>{t.count}</small>
+                </span>
+              </ContentButton>
             </div>
             {open ? <TypeRecords type={t} selected={p.selected} onOpenArchive={p.onOpenArchive} /> : null}
           </div>

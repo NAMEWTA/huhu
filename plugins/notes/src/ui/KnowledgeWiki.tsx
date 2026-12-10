@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { decodeKnowledgeRef, type EventPayload, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
 import { Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, Select, type DataTableColumn } from "@huhu/ui";
 import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
@@ -191,11 +192,11 @@ export function KnowledgeWiki({
       </div>
       <div className="notes-kn-wiki-layout">
         <nav className="notes-kn-wiki-nav" aria-label="Wiki 目录">
-          <button type="button" aria-current={view === "home" && !current ? "page" : undefined} onClick={() => focusPage(null)}>
+          <ContentButton variant="navigation" aria-current={view === "home" && !current ? "page" : undefined} onClick={() => focusPage(null)}>
             <Home size={14} aria-hidden /> 总览
-          </button>
-          <button
-            type="button"
+          </ContentButton>
+          <ContentButton
+            variant="navigation"
             aria-current={view === "build" ? "page" : undefined}
             onClick={() => {
               select(null);
@@ -203,7 +204,7 @@ export function KnowledgeWiki({
             }}
           >
             <RefreshCw size={14} aria-hidden /> 构建状态
-          </button>
+          </ContentButton>
           {groups.map((kind) => {
             const group = pages.filter(({ category: value }) => value === kind);
             if (!group.length) return null;
@@ -213,9 +214,9 @@ export function KnowledgeWiki({
                   {category[kind]} · {group.length}
                 </h3>
                 {group.map((page) => (
-                  <button key={page.id} type="button" aria-current={current?.id === page.id ? "page" : undefined} onClick={() => focusPage(page.id)}>
+                  <ContentButton key={page.id} variant="navigation" aria-current={current?.id === page.id ? "page" : undefined} onClick={() => focusPage(page.id)}>
                     {page.title}
-                  </button>
+                  </ContentButton>
                 ))}
               </section>
             );
@@ -423,7 +424,7 @@ export function KnowledgeWiki({
       </div>
       {modelSettings && <ModelSettings close={() => setModelSettings(false)} />}
       <Dialog
-        className="notes-kn-dialog"
+        compact
         open={rebuild}
         title="完整重建 Wiki"
         initialFocusRef={cancelRebuild}
@@ -448,7 +449,7 @@ export function KnowledgeWiki({
         <p>从当前获准的来源逐批重建。核对完成后切换发布，人工段落会保留。</p>
       </Dialog>
       <Dialog
-        className="notes-kn-dialog"
+        compact
         open={preview}
         wide
         title="Wiki 更新预览"
@@ -707,7 +708,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
       )}
       {older && (
         <Dialog
-          className="notes-kn-dialog"
+          compact
           open={confirm}
           busy={busy}
           title="恢复 Wiki 修订"
@@ -789,7 +790,7 @@ function SourcePanel({ reference, close, open }: { reference: KnowledgeRef; clos
   const source = useCapability<Read>("knowledge.read", { ref: sourceRef, freshness: "allow_stale" }, { enabled: original && !!sourceRef });
   return (
     <Dialog
-      className="notes-kn-dialog"
+      compact
       open
       wide
       title={item?.title ?? "引用来源"}

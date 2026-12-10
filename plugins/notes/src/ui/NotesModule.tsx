@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { useHasCapability, SystemDeleteDialog } from "@huhu/workbench";
 import { useTextCopy, Button, Dialog, EmptyState, SlideDrawer, useNarrowNavigation, stripTabId, useWorkbenchFeedback, CrossfadeSwitch, useRetainedValue } from "@huhu/ui";
@@ -758,6 +759,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
       onNewFromTemplate={() => setDialog({ kind: "new", folder: currentFolder })}
       onNewFolder={(parent) => setDialog({ kind: "folder", parent: parent ?? "" })}
       onMenu={(note, anchor, point) => setMenu({ note, anchor, open: true, ...(point && { point }) })}
+      menuAnchor={menu?.open ? menu.anchor : null}
       onOpenDaily={selectDaily}
       onImport={(files) =>
         void (async () => {
@@ -880,9 +882,9 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
                               <>
                                 <div className="notes-archive-crumb-bar">
                                   <Folder size={13} aria-hidden />
-                                  <button type="button" data-testid="archive-open-markdown" onClick={() => openAsMarkdown(tabFilePath(archiveTab) ?? "")}>
+                                  <ContentButton variant="link" data-testid="archive-open-markdown" onClick={() => openAsMarkdown(tabFilePath(archiveTab) ?? "")}>
                                     {a.openAsMarkdown}
-                                  </button>
+                                  </ContentButton>
                                 </div>
                                 <ArchiveRecordView
                                   key={tabKey(archiveTab)}
@@ -944,17 +946,17 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
                         {archiveIndexOfTab ? (
                           <div className="notes-archive-crumb-bar">
                             <Folder size={13} aria-hidden />
-                            <button type="button" data-testid="archive-open-record-view" onClick={() => openArchive(archiveIndexOfTab)}>
+                            <ContentButton variant="link" data-testid="archive-open-record-view" onClick={() => openArchive(archiveIndexOfTab)}>
                               {a.openAsArchive}
-                            </button>
+                            </ContentButton>
                           </div>
                         ) : null}
                         {owningArchive ? (
                           <div className="notes-archive-crumb-bar">
                             <Folder size={13} aria-hidden />
-                            <button type="button" data-testid="archive-breadcrumb" onClick={() => openArchive(owningArchive)}>
+                            <ContentButton variant="link" data-testid="archive-breadcrumb" onClick={() => openArchive(owningArchive)}>
                               {a.breadcrumbBack(folderName(owningArchive))}
-                            </button>
+                            </ContentButton>
                           </div>
                         ) : null}
                         <NoteDocument

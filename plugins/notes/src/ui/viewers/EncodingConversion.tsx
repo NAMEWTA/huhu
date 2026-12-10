@@ -1,4 +1,4 @@
-import { Button } from "@huhu/ui";
+import { Button, Select } from "@huhu/ui";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useState } from "react";
 import { unsupportedEncoding, type LegacyTextEncoding } from "../../shared/text-encoding.js";
@@ -63,7 +63,7 @@ export function EncodingConversion({ path, onConverted, onConversionError }: { p
             <div>
               <label htmlFor={id}>原文件编码</label>
             </div>
-            <select
+            <Select
               id={id}
               name="encoding"
               required
@@ -81,7 +81,7 @@ export function EncodingConversion({ path, onConverted, onConversionError }: { p
                   {name}
                 </option>
               ))}
-            </select>{" "}
+            </Select>{" "}
             <Button type="submit" disabled={!encoding || pending}>
               预览解码
             </Button>
