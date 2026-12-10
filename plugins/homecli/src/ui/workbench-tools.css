@@ -948,53 +948,50 @@
   .homecli-machine-summary-name > svg {
     flex: none;
   }
-  .homecli-machine-connection {
-    .homecli-machine-dot {
-      display: inline-flex;
-      flex: none;
-    }
-    :is(.homecli-machine-dot, .hu-graph-connection)::before {
-      content: "";
-      display: inline-block;
-      flex: none;
-      inline-size: 8px;
-      block-size: 8px;
-      box-sizing: border-box;
-      border: 1px solid currentColor;
-      border-radius: 50%;
-      color: var(--faint);
-      background: transparent;
-      forced-color-adjust: none;
-    }
-    &[data-state="connected"] :is(.homecli-machine-dot, .hu-graph-connection)::before {
-      color: var(--success-text);
-      background: currentColor;
-    }
-    &[data-state="connecting"] :is(.homecli-machine-dot, .hu-graph-connection)::before {
-      border-style: dashed;
-      color: var(--warning-text);
-    }
-    &:is([data-state="failed"], [data-state="unreachable"]) :is(.homecli-machine-dot, .hu-graph-connection)::before {
-      color: var(--danger-text);
-      background: linear-gradient(var(--panel), var(--panel)) center / 4px 1px no-repeat currentColor;
-    }
+  .homecli-machine-connection > .homecli-machine-dot,
+  .homecli-machine-connection .hu-graph-connection::before {
+    display: inline-block;
+    flex: none;
+    inline-size: 8px;
+    block-size: 8px;
+    box-sizing: border-box;
+    border: 1px solid var(--faint);
+    border-radius: 50%;
+    background: transparent;
+    forced-color-adjust: none;
+  }
+  .homecli-machine-connection[data-state="connected"] > .homecli-machine-dot,
+  .homecli-machine-connection[data-state="connected"] .hu-graph-connection::before {
+    border-color: var(--success-text);
+    background: var(--success-text);
+  }
+  .homecli-machine-connection[data-state="connecting"] > .homecli-machine-dot,
+  .homecli-machine-connection[data-state="connecting"] .hu-graph-connection::before {
+    border: 1px dashed var(--warning-text);
+  }
+  .homecli-machine-connection:is([data-state="failed"], [data-state="unreachable"]) > .homecli-machine-dot,
+  .homecli-machine-connection:is([data-state="failed"], [data-state="unreachable"]) .hu-graph-connection::before {
+    border-color: var(--danger-text);
+    background: linear-gradient(var(--panel), var(--panel)) center / 4px 1px no-repeat var(--danger-text);
   }
   @media (forced-colors: active) {
-    .homecli-machine-connection {
-      :is(.homecli-machine-dot, .hu-graph-connection)::before {
-        color: CanvasText;
-      }
-      &[data-state="connected"] :is(.homecli-machine-dot, .hu-graph-connection)::before {
-        color: Highlight;
-      }
-      &[data-state="connecting"] :is(.homecli-machine-dot, .hu-graph-connection)::before {
-        color: CanvasText;
-      }
-      &:is([data-state="failed"], [data-state="unreachable"]) :is(.homecli-machine-dot, .hu-graph-connection)::before {
-        border: 3px double CanvasText;
-        color: CanvasText;
-        background: transparent;
-      }
+    .homecli-machine-connection > .homecli-machine-dot,
+    .homecli-machine-connection .hu-graph-connection::before {
+      border-color: CanvasText;
+    }
+    .homecli-machine-connection[data-state="connected"] > .homecli-machine-dot,
+    .homecli-machine-connection[data-state="connected"] .hu-graph-connection::before {
+      border-color: Highlight;
+      background: Highlight;
+    }
+    .homecli-machine-connection[data-state="connecting"] > .homecli-machine-dot,
+    .homecli-machine-connection[data-state="connecting"] .hu-graph-connection::before {
+      border-color: CanvasText;
+    }
+    .homecli-machine-connection:is([data-state="failed"], [data-state="unreachable"]) > .homecli-machine-dot,
+    .homecli-machine-connection:is([data-state="failed"], [data-state="unreachable"]) .hu-graph-connection::before {
+      border: 3px double CanvasText;
+      background: transparent;
     }
   }
   .homecli-machine-entry details[open] .homecli-machine-summary-name > svg {
