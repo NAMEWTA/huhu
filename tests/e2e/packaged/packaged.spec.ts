@@ -296,7 +296,7 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
 });
 
 test("打包后：自动化发生、运行抽屉与任务详情使用同一笔派遣", async () => {
-  const { page, call, vault, stop } = await start(undefined, { plugins: { homecli: true } });
+  const { page, call, vault, stop } = await start(undefined, { plugins: { homecli: true, automations: true, tasks: true } });
   try {
     const spaces = await call("homecli.workspaces.local.list");
     expect(spaces.ok).toBe(true);
@@ -330,47 +330,43 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
     expect(missing).toMatchObject({ ok: true, data: { type: "agent", status: "open" } });
     const missingId = missing.data.id as string;
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByTestId("rule-new").click();
-    await page.getByLabel("规则名称").fill("打包后的规则");
-    await page.getByTestId("rule-kind").selectOption("agent_tasks");
-    await page.getByRole("button", { name: "创建", exact: true }).click();
-    const runNow = page.getByRole("button", { name: "立即运行", exact: true });
-    await expect(runNow).toBeEnabled();
-    // 表单关闭与规则文件落盘、列表重读不是同一时刻：按列表实际读回为准。
-    let rule: { id: string; version: string; data: { title: string } } | undefined;
-    await expect
-      .poll(async () => {
-        const listed = await call("automations.list");
-        expect(listed.ok).toBe(true);
-        rule = (listed.data as { id: string; version: string; data: { title: string } }[]).find(({ data }) => data.title === "打包后的规则");
-        return rule !== undefined;
-      })
-      .toBe(true);
-    if (!rule) throw new Error("未找到已创建的扫描规则");
-    expect(await call("automations.preview", { id: rule.id, expectedVersion: rule.version })).toMatchObject({
-      ok: true,
-      data: {
-        candidates: [{ taskId }],
-        skipped: expect.arrayContaining([expect.objectContaining({ taskId: missingId, reason: "session-unavailable", detail: "session_unavailable" })]),
-      },
-    });
-    await runNow.click();
+    await page.getByRole("button", { name: "新建计划", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "新建计划" });
+    await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption("tasks.dispatch.scan");
+    await editor.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "高级 Cron" });
+    await editor.getByLabel("Cron 表达式", { exact: true }).fill("0 0 1 1 *");
+    await editor.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");
+    await editor.getByRole("button", { name: "预览计划" }).click();
+    await expect(editor.getByText("候选任务（1）")).toBeVisible();
+    await expect(editor).toContainText("打包后的原任务");
+    await expect(editor).toContainText("打包后原会话已不可用的任务");
+    const list = () => call("automations.plans.list", { actionId: "tasks.dispatch.scan", managementKind: "user", limit: 20 });
+    expect(await list()).toMatchObject({ ok: true, data: { plans: [] } });
+    await editor.getByRole("button", { name: "保存计划" }).click();
+    await expect(editor).toBeHidden();
+    const listed = await list();
+    expect(listed).toMatchObject({ ok: true, data: { plans: [{ intent: "enabled" }] } });
+    const { planId } = listed.data.plans[0];
+    const inspector = page.getByTestId("rule-detail");
+    await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
+    await page.getByRole("dialog", { name: "立即运行" }).getByRole("button", { name: "确认立即运行" }).click();
     await expect.poll(async () => (await call("tasks.dispatch.list", { taskId })).data, { timeout: 25_000 }).toMatchObject([{ dispatchId: expect.stringMatching(/^scan-/), state: "blocked", reason: "target_unsupported" }]);
-    const [dispatch] = (await call("tasks.dispatch.list", { taskId })).data as { runId: string }[];
-    const runId = dispatch!.runId;
-    await page.getByRole("button", { name: "查看本次运行", exact: true }).click();
-    const occurrence = page.getByRole("dialog", { name: "运行详情", exact: true });
-    const child = occurrence.getByTestId("occurrence-child-run");
-    await expect(child).toHaveCount(1);
-    await child.getByText("查看运行、原问题与输出", { exact: true }).click();
-    await expect(child).toContainText(runId);
-    await occurrence.getByRole("button", { name: "关闭", exact: true }).click();
+    const [{ runId }] = (await call("tasks.dispatch.list", { taskId })).data;
     expect(await call("tasks.dispatch.list", { taskId: missingId })).toMatchObject({ ok: true, data: [] });
-    expect(await call("automations.activations")).toMatchObject({
-      ok: true,
-      data: expect.arrayContaining([expect.objectContaining({ ruleId: rule.id, trigger: "manual", summary: { processed: 1, skipped: 1 } })]),
-    });
-    await page.getByRole("button", { name: "运行", exact: true }).click();
+    const history = await call("automations.plans.history", { planId, limit: 20 });
+    expect(history).toMatchObject({ ok: true, data: { occurrences: [{ timing: { trigger: "manual" } }] } });
+    const [{ operationRef, occurrenceId }] = history.data.occurrences;
+    const receipt = await call("tasks.automation.receipt", { operationRef });
+    expect(receipt).toMatchObject({ ok: true, data: { skipped: [expect.objectContaining({ taskId: missingId, reason: "session-unavailable", detail: "session_unavailable" })], executions: [{ receipt: { taskId, runId } }] } });
+    await inspector.getByRole("button", { name: "查看触发记录" }).click();
+    const row = page.locator(`tr[data-occurrence-id="${occurrenceId}"]`);
+    await row.hover();
+    await row.getByRole("button", { name: /^查看触发记录/ }).click();
+    const occurrence = page.getByTestId("occurrence-detail");
+    await expect(occurrence).toHaveAttribute("data-operation-ref", operationRef);
+    await expect(occurrence.getByRole("button", { name: /打包后的原任务/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("navigation", { name: "自动化导航" }).getByRole("button", { name: "运行结果", exact: true }).click();
     await page.getByTestId("run-row").getByRole("button", { name: "打包后的原任务", exact: true }).click();
     const drawer = page.getByTestId("run-detail").and(page.getByRole("dialog", { name: "打包后的原任务", exact: true }));
     await expect(drawer.locator("[data-run-id]")).toHaveAttribute("data-run-id", runId);
