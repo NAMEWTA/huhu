@@ -545,7 +545,9 @@ export function ConnectionWorkspace({
             </Button>
           </>
         }
-      />
+      >
+        {null}
+      </Dialog>
     </div>
   );
 }
