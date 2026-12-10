@@ -2,6 +2,12 @@
 
 **12 月 10 日 #28 用户定案。** 共享终端只接收普通变量，移除专用凭据启动入口。交互终端和自动化固定命令都不能从凭据库提取变量。已有凭据不复制、不迁移、不删除。普通环境可直接启动、按原程序回显，并在 Engine 重启后按原会话回读。 [决定记录](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)
 
+## Linux 开发安装包与性能实测
+
+`8213f4cf3` 的 AppImage 已通过普通终端重连和固定命令的批准、启动、撤销。任务扫描的具体原因在工作台预览核对，运行历史核对原任务与派遣。CLI 导出的资料库包恢复后，桌面显式启用 Mail、Safe 并核对恢复的数据。两条旅程在同一安装包上通过。[安装包证据](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/07-e2e-and-acceptance-suite-rewrite.md) · [两条复验](../../../../temp/dev/2026-12-10-seven-release/packaged-scan-restore.log)
+
+千条任务关闭详情的六组慢帧率均降至 2.5% 以内。打开详情仍有 18 个非 GC 长任务及 38.75%–47.5% 慢帧。正式候选尚未冻结。[240 个采样窗口](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+
 ## 公开工作台、普通终端与 Linux Server 开发验证
 
 五条 H5 导航与终端旅程、笔记原密钥草稿显式恢复、四入口插件停用并重启、SFTP 和数据包传输、邮箱授权回调均已实跑。Linux amd64 开发包在独立目录通过首次登录与重启。三个顾问节点已取消，冻结候选仅保留独立 GPT 终审。千行任务的慢帧与长任务预算、同一正式候选整体验收与发布仍待完成。[H5](../2026-12-05-issue-21-web-h5-unified-host/evidences/09-deep-links-and-h5.md) · [会话与草稿](../2026-12-05-issue-21-web-h5-unified-host/evidences/03-access-keys-and-browser-sessions.md) · [服务包](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md)

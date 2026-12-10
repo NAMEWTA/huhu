@@ -29,3 +29,7 @@ runs="$PWD/temp/dev/2026-12-05-program-issues-21-24-25/runs"
 ## 统一宿主契约
 
 `65a6890d1c204dd66309fe76a3734f5d59027ffc` 将共享工作台消费方切换到桌面或浏览器端点与真实能力目录。31 份定向记录共 540 项通过。`5b21bc3328ec29223e0bb5d8cd91f3f10e7f300b` 修正笔记编辑组件中遮蔽宿主访问函数的局部变量。独立检出的 Web、Workbench 和 Desktop 逐包类型检查通过，Web 重建后通过真实 HTTP LAN 的登录管理旅程。各模块的完整 LAN 使用仍待正式启动接线；Android Chrome 与 iPhone Safari 尚未实测。 [实施回执](../../../../system/herdr-core/2026-12-05-four-issue-delivery/t2d4/report03.md) · [Web 类型](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/public-access-web-types-fixed.log) · [新 Web 构建](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/public-access-web-build-fixed.log)
+
+## Linux 实际局域网与桌面读回
+
+浏览器在普通 HTTP 下完成任务新建、笔记正文和附件、手动剪贴、保险箱解锁、账本与 SSH。修复固定收支启用参数后，浏览器成功回执与桌面读回的 planId、意图一致。首次实跑保留了服务拒绝，修复提交为 `849a0ba59`。[首次拒绝](../../../../../temp/dev/2026-12-10-seven-release/lan-plan-result.log) · [完整旅程](../../../../../temp/dev/2026-12-10-seven-release/lan-plan-fixed.log)

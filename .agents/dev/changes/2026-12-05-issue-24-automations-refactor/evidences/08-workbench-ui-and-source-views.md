@@ -23,3 +23,7 @@ Linux Electron 实跑 90 分钟间隔，三次预览、保存后目录和重开�
 中心迁移后的五条桌面旅程在 `6b75e363` 复验通过，覆盖单效果重试、筛选后的计划身份、并发修订保留本地草稿、回执核对及专注来源返回。构建 `84ae889e` 在 1280×800、DPR 1 通过真实键盘填写起始日期和每天 09:30，核对台北时区连续三日预览、预览零写入及提交后的 planId、revision、nextAt。[中心五条](../../../../../temp/dev/2026-12-10-seven-release/ui07-plan-native.log) · [日历计划](../../../../../temp/dev/2026-12-10-seven-release/plan-clock-matrix.log) · [字段回归](../../../../../temp/dev/2026-12-10-seven-release/plan-clock-unit.log)
 
 同一构建补验桌面最小内容窗口 820×600 的整条日历键盘链，三日 09:30 与原计划读回通过。该轮也实测邮件、普通 HomeCLI 和扩展目录；账本倒向 Tab 及 SSH 目录入口各自复跑通过。[820px 开始与保存](../../../../../temp/dev/2026-12-10-seven-release/matrix-optional.log) · [账本键盘选择](../../../../../temp/dev/2026-12-10-seven-release/matrix-keyboard.log) · [SSH 普通工作区](../../../../../temp/dev/2026-12-10-seven-release/matrix-ssh.log)
+
+## Linux 桌面与公开 Web 交叉复验
+
+桌面与浏览器收到同一笔通知和发生。窄屏草稿返回焦点、停用任务来源后的计划状态、同资料库跨端目录及修订同步、独立 Web 资源加载五项全部通过。[五项实际结果](../../../../../temp/dev/2026-12-10-seven-release/public-plan-domain.log)

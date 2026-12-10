@@ -11,3 +11,7 @@
 ## 12 月 10 日集成复验
 
 通过真实 CLI 和 HTTP MCP 核对已经删除的凭据入口不可发现、不可调用；桌面固定命令批准入口对这两种工具返回未开放。重启后同一提醒意图读回原计划。定向 3/3。[工具回执](../../../../../temp/dev/2026-12-10-seven-release/ordinary-tool-plan-per-entry.log)
+
+## Linux AppImage 固定命令
+
+开发制品来自 `8213f4cf39650e86065ae607470062739a91814b`。固定命令按桌面批准在普通环境启动一次，撤销之后无法重新派发，已受理会话可回读。[安装包运行记录](../../../../../temp/dev/2026-12-10-seven-release/appimage-editor-sheet-rule.log)

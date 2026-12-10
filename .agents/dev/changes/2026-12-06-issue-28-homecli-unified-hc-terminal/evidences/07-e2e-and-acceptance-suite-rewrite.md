@@ -7,3 +7,7 @@
 ## 12 月 10 日按用户定案复验
 
 `170ca7ae3` 制品及 `8e1b40fef` 启动选项定位在真实 Linux 上核对键盘/粘贴、程序关闭回显、尺寸、Engine 进程重启后原 Core 与终端进程、退出码 17。[Electron 两条旅程](../../../../../temp/dev/2026-12-10-seven-release/ordinary-only-start-options.log)。同版本正式安装包尚待最终验收。
+
+## Linux AppImage 普通终端
+
+开发构建 `8213f4cf39650e86065ae607470062739a91814b` 的 x64 AppImage SHA-256 为 `d17168fdc9ed548a3d0bdc313d815e0fbc346347266a98dba268d0670abe891f`。使用独立桌面环境和临时资料库，普通变量、终端输出和重连读回通过。固定命令批准、单次启动与撤销另行通过。跨平台 CI 与正式补丁仍待验收。[安装包普通终端](../../../../../temp/dev/2026-12-10-seven-release/appimage-editor-sheet-native.log) · [固定命令](../../../../../temp/dev/2026-12-10-seven-release/appimage-editor-sheet-rule.log)
