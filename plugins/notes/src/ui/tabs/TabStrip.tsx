@@ -13,7 +13,7 @@ interface TabStripProps {
   onCloseMany(keys: readonly string[]): void;
   onCopyPath(path: string): void;
   onRevealPath(path: string): void;
-  onNew(): void;
+  onNew: (() => void) | undefined;
 }
 
 function tabLabel(tab: DocTab): { label: string; title: string } {
@@ -78,7 +78,7 @@ export function TabStrip({ idBase, tabs, activeKey, onFocus, onCloseMany, onCopy
           },
         ];
       }}
-      actions={<IconButton icon={Plus} label="在新标签新建笔记" onClick={onNew} />}
+      actions={<IconButton icon={Plus} label="在新标签新建笔记" disabled={!onNew} onClick={onNew} />}
     />
   );
 }

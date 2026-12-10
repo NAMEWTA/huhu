@@ -193,18 +193,18 @@ export function ForgottenMemory({ selected, select }: { selected: string | undef
       {!current && !list.isLoading && <EmptyState title="没有遗忘记录" />}
       {(list.data?.length ?? 0) > 1 && (
         <ul>
-          {list.data?.map((report) => (
+          {list.data?.map((report, index) => (
             <li key={report.cleanupId}>
-              <Button onClick={() => select(report.cleanupId)}>查看删除代次 {report.deletionEpoch}</Button>
+              <Button onClick={() => select(report.cleanupId)}>查看遗忘记录 {index + 1}</Button>
             </li>
           ))}
         </ul>
       )}
       {current && (
         <div className="notes-kn-card">
-          <Badge tone="danger">墓碑</Badge>
+          <Badge tone="danger">已遗忘记录</Badge>
           <h3>遗忘清理</h3>
-          <p role="status">已阻断读取 · 删除代次 {current.deletionEpoch}</p>
+          <p role="status">已阻止继续读取</p>
           <CleanupSteps steps={current.cleanup} />
           <p className="notes-kn-meta">外部备份、已发送内容与第三方日志仍由副本持有方管理。</p>
           {current.cleanup.some(({ state }) => state === "pending" || state === "failed") && (
@@ -245,8 +245,8 @@ export function MemoryTimeline({ reference, select }: { reference: KnowledgeRef;
   return (
     <div className="notes-kn-stack">
       <div className="notes-knowledge-fields">
-        <TimeQueryField label="生效时点" value={effective} set={setEffective} />
-        <TimeQueryField label="获知时点" value={known} set={setKnown} />
+        <TimeQueryField label="当时有效" value={effective} set={setEffective} />
+        <TimeQueryField label="记录时间" value={known} set={setKnown} />
       </div>
       {(effective || known) && <Banner tone="blue">{answer ? "匹配修订 " + decodeKnowledgeRef(answer.ref).revision : "此时点没有匹配的修订。"}</Banner>}
       {rows.map((row) => {
@@ -332,7 +332,7 @@ export function KnowledgeRestoreNotice({ writable }: { writable: boolean }) {
             </>
           }
         >
-          <p>确认后可在本机查看恢复的受管内容。已知墓碑继续生效，来源用途、外部主体和自动化计划须重新配置。</p>
+          <p>确认后可在本机查看恢复的受管内容。已有遗忘记录继续生效，来源用途、外部主体和自动化计划须重新配置。</p>
         </Dialog>
       )}
     </div>

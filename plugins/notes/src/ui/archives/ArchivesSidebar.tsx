@@ -1,7 +1,7 @@
 import type { ArchiveDto, ArchiveTypeDto } from "@huhu/contracts";
 import { EmptyState } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { Archive, ChevronDown, ChevronRight, FileText, Folder } from "lucide-react";
+import { Archive, ChevronRight, FileText, Folder } from "lucide-react";
 import { archiveIcon } from "./icons.js";
 import { a } from "./i18n.js";
 import { folderName } from "./route.js";
@@ -70,7 +70,7 @@ export function ArchivesSidebar(p: ArchivesSidebarProps) {
           <div key={t.path} className="knowledge-tree-folder">
             <div className={`hu-knowledge-tree-line notes-folder-line${p.selected === key ? " is-selected" : ""}`} style={{ ["--tree-depth" as string]: 1 }}>
               <button type="button" className="notes-tree-chevron" aria-label={`${open ? "折叠" : "展开"} ${t.name}`} aria-expanded={open} data-testid="archives-tree-toggle" onClick={() => p.onToggle(key)}>
-                {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
+                <ChevronRight size={12} aria-hidden />
               </button>
               <button type="button" className="notes-tree-item" aria-current={p.selected === key ? "true" : undefined} data-testid="archives-tree-type" onClick={() => p.onOpenType(t.path)}>
                 <Icon size={15} aria-hidden />

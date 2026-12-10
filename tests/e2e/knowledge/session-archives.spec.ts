@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openApp, rmTree } from "../helpers/launch.js";
-import { call, engineReady, holdBridgeTimers } from "./session-slow-bridge.js";
+import { call, engineReady, holdBridgeTimers, waitForVaultSwitch } from "./session-slow-bridge.js";
 
 const index = "Archives/类型/记录/index.md";
 const tail = "结算前末字";
@@ -24,7 +24,7 @@ async function seed(page: Page) {
 }
 
 for (const switching of [false, true]) {
-  test(`档案正文慢桥在${switching ? "切 Vault " : "退出"}前结算并在新实例读回`, async () => {
+  test(`档案正文慢桥在${switching ? "切换资料库" : "退出"}前结算并在新实例读回`, async () => {
     const { app, page, vault, close } = await openApp();
     const other = mkdtempSync(path.join(tmpdir(), "huhu-archive-vault-"));
     try {
@@ -39,17 +39,16 @@ for (const switching of [false, true]) {
       await expect(body(page)).toContainText(tail);
       expect(await source()).not.toContain(tail);
       if (switching) {
-        // Vault 弹窗的焦点移动不能替退出协议提前提交正文。
+        // 资料库切换弹窗的焦点移动不能替退出协议提前提交正文。
         await body(page).evaluate((editor) => editor.addEventListener("focusout", (event) => event.stopPropagation()));
         await app.evaluate(({ dialog }, target) => {
           dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] });
         }, other);
-        await page.getByRole("button", { name: "切换 Vault", exact: true }).click();
+        await page.getByRole("button", { name: "切换资料库", exact: true }).click();
         await page.getByTestId("vault-open-other").click();
         await expect(page.getByTestId("svault-dirty-list")).toContainText(index);
-        await Promise.all([page.waitForEvent("load"), page.getByTestId("svault-switch-save").click()]);
-        await engineReady(page);
-        await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault?.state())?.path)).toBe(other);
+        await page.getByTestId("svault-switch-save").click();
+        await waitForVaultSwitch(page, other);
       }
       await app.close();
       const reopened = await openApp({ HUHU_VAULT: vault });

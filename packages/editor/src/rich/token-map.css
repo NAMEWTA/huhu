@@ -200,3 +200,19 @@
     --content-max-width: 100%;
   }
 }
+
+/* OK ships its own animation utilities, scoped to the editor and its portals. */
+@layer vendor.ok-host {
+  html[data-motion="reduced"] .ok-root,
+  html[data-motion="reduced"] .ok-root :not(.animate-spin),
+  html[data-motion="reduced"] .ok-root *::before,
+  html[data-motion="reduced"] .ok-root *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+  html[data-motion="reduced"] .ok-root .animate-spin {
+    animation: var(--motion-spinner);
+  }
+}

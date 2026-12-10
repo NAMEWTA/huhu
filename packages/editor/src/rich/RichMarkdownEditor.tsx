@@ -14,7 +14,6 @@ import { toString } from "mdast-util-to-string";
 import { visit } from "unist-util-visit";
 import type { Editor } from "@tiptap/core";
 import type * as Y from "yjs";
-import { Toaster } from "sonner";
 import { getEditorForDoc, subscribeEditorRegistry } from "@/editor/active-editor";
 import { EmojiInsertPopover } from "@/editor/components/EmojiInsertPopover";
 import { captureModeSwitchAnchor, requestViewInSource } from "@/editor/mode-switch-landing";
@@ -628,12 +627,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     >
       <Boundary {...(props.onError ? { onError: props.onError } : {})}>
         <Suspense fallback={null}>
-          {variant === "document" ? (
-            <>
-              <Toaster richColors closeButton containerAriaLabel={t`Notifications`} />
-              {props.assetActions && mode !== "source" ? <EditorAssetMenu key={docName} scope={editorScope} docName={docName} actions={props.assetActions} /> : null}
-            </>
-          ) : null}
+          {variant === "document" && props.assetActions && mode !== "source" ? <EditorAssetMenu key={docName} scope={editorScope} docName={docName} actions={props.assetActions} /> : null}
           {provider && showProperties ? (
             <div className="editor-ok-properties" data-testid="editor-properties" style={{ flex: "0 0 auto" }}>
               {propertiesReadOnly ? (
@@ -652,9 +646,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
                     <TiptapEditor key={`t-${docName}`} provider={provider as never} isSourceMode={showSource} compact={variant === "compact"} portalTarget={portal} {...(placeholder ? { placeholder } : {})} />
                   </DocumentProvider>
                 ) : mode !== "source" ? (
-                  <div role="status" className="ok-editor-loading">
-                    …
-                  </div>
+                  <div role="status" aria-label={isChinese ? "正在打开文档" : t`Loading document`} className="ok-editor-loading" />
                 ) : null}
               </div>
               {richReady && variant === "document" ? <FindReplaceController activeDocName={docName} isSourceMode={mode !== "rich" || readOnly} /> : null}

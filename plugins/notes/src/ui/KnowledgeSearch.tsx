@@ -133,7 +133,7 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
                 data.index.partial ? "索引待追平" : undefined,
                 data.index.vector === "exact-cosine" ? "使用精确余弦计算" : data.index.vector !== "sqlite-vec" ? "使用词法检索" : undefined,
                 data.index.relaxed ? "已放宽匹配" : undefined,
-                data.budget.budgetExceeded ? "已达到读取预算" : undefined,
+                data.budget.budgetExceeded ? "已达到默认读取上限" : undefined,
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -272,8 +272,8 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
               >
                 {(draft, patch) => (
                   <>
-                    <TimeQueryField label="生效时点" value={draft.effective} set={(value) => patch({ effective: value })} />
-                    <TimeQueryField label="获知时点" value={draft.known} set={(value) => patch({ known: value })} />
+                    <TimeQueryField label="当时有效" value={draft.effective} set={(value) => patch({ effective: value })} />
+                    <TimeQueryField label="记录时间" value={draft.known} set={(value) => patch({ known: value })} />
                   </>
                 )}
               </KnowledgeFilter>
@@ -343,7 +343,7 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
       const result = await api.call<KnowledgeCapabilityOutput<"knowledge.jobs.run">>("knowledge.jobs.run", { stage: "promote" }, { write: true, intentKey: createPlanIntentId() });
       if (result.state === "blocked") {
         setError({ "scheduler-unavailable": "自动化中心不可用", "model-unconfigured": "尚未配置知识模型", "plan-unavailable": "未配置整理计划", "stage-unavailable": "核心评估当前不可用" }[result.reason]);
-      } else setNotice("已安排核心评估。完成后刷新核心上下文可查看结果。");
+      } else setNotice("已安排核心评估。完成后刷新核心记忆可查看结果。");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -377,9 +377,9 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
   const bytes = data ? new TextEncoder().encode(data.items.map((item) => JSON.stringify(item)).join("")).length : 0;
   const tokens = data && ("estimatedTokens" in data.tokens ? "估算 " + data.tokens.estimatedTokens : String(data.tokens.tokenCount));
   return (
-    <section aria-label="核心 L0" className="notes-wiki-content">
+    <section aria-label="核心记忆" className="notes-wiki-content">
       <header className="notes-kn-toolbar">
-        <h2>核心 L0</h2>
+        <h2>核心记忆</h2>
         <div className="notes-kn-toolbar-end">
           <Button
             onClick={() => {
@@ -387,7 +387,7 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
               setOpen(true);
             }}
           >
-            刷新核心上下文
+            刷新核心记忆
           </Button>
         </div>
       </header>
@@ -395,27 +395,30 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
       <p role="status">{notice}</p>
       {data && (
         <>
-          <div className="notes-kn-budgets">
-            <div className="notes-kn-budget">
-              <div className="notes-kn-budget-head">
-                <span>Token 预算</span>
-                <strong>
-                  {tokens} / {KNOWLEDGE_LIMITS.coreTokens}
-                </strong>
+          <details>
+            <summary>技术详情</summary>
+            <div className="notes-kn-budgets">
+              <div className="notes-kn-budget">
+                <div className="notes-kn-budget-head">
+                  <span>Token 预算</span>
+                  <strong>
+                    {tokens} / {KNOWLEDGE_LIMITS.coreTokens}
+                  </strong>
+                </div>
+                <progress value={"estimatedTokens" in data.tokens ? data.tokens.estimatedTokens : data.tokens.tokenCount} max={KNOWLEDGE_LIMITS.coreTokens} aria-label="核心上下文 token 用量" />
               </div>
-              <progress value={"estimatedTokens" in data.tokens ? data.tokens.estimatedTokens : data.tokens.tokenCount} max={KNOWLEDGE_LIMITS.coreTokens} aria-label="核心上下文 token 用量" />
-            </div>
-            <div className="notes-kn-budget">
-              <div className="notes-kn-budget-head">
-                <span>字节预算</span>
-                <strong>
-                  {bytes} / {KNOWLEDGE_LIMITS.coreBytes}
-                </strong>
+              <div className="notes-kn-budget">
+                <div className="notes-kn-budget-head">
+                  <span>字节预算</span>
+                  <strong>
+                    {bytes} / {KNOWLEDGE_LIMITS.coreBytes}
+                  </strong>
+                </div>
+                <progress value={bytes} max={KNOWLEDGE_LIMITS.coreBytes} aria-label="核心上下文字节用量" />
               </div>
-              <progress value={bytes} max={KNOWLEDGE_LIMITS.coreBytes} aria-label="核心上下文字节用量" />
             </div>
-          </div>
-          <p className="notes-kn-meta">L0 只放高价值、稳定、可信的小摘要；超预算按整条裁剪，不截半条事实。</p>
+          </details>
+          <p className="notes-kn-meta">这里保留稳定且可信的记忆摘要。超出默认加载上限时，按整条记忆省略。</p>
           <h3>常驻条目</h3>
           {data.omittedCount > 0 && <p>{data.omittedCount} 条在当前预算之外。</p>}
           {!data.items.length && <EmptyState title="没有可用核心记忆" />}

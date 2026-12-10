@@ -52,7 +52,7 @@ test("M9b Wiki 从版本面板恢复受权修订并保留人工段落", async ()
       await expect(rebuild.getByRole("button", { name: "取消" })).toBeFocused();
       await rebuild.getByRole("button", { name: "开始重建" }).click();
       await expect.poll(() => readFileSync(path.join(vault, first.path), "utf8")).toContain("铜湾允许通行。");
-      await wiki.getByRole("navigation", { name: "Wiki 目录" }).getByRole("button", { name: "首页 _index" }).click();
+      await wiki.getByRole("navigation", { name: "Wiki 目录" }).getByRole("button", { name: "总览" }).click();
       await wiki.getByRole("navigation", { name: "Wiki 目录" }).getByRole("button", { name: "铜湾", exact: true }).click();
       await wiki.getByRole("button", { name: "版本比较" }).click();
       await expect(wiki.getByLabel("历史修订")).toHaveValue(first.revision);

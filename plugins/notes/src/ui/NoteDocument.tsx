@@ -1,5 +1,5 @@
 import type { EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
-import { Banner, Button, Dialog, IconButton, ReviewDiff, Segmented } from "@huhu/ui";
+import { Banner, Button, Dialog, IconButton, ReviewDiff, Segmented, Select, useRetainedValue } from "@huhu/ui";
 import { createRequestId, host, useCapability } from "@huhu/workbench";
 import { ChevronRight, MessageSquarePlus, Download, MoreHorizontal, PanelRight, Redo2, Save, Star, Undo2 } from "lucide-react";
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -52,6 +52,16 @@ type Mode = "live" | "source" | "preview";
 const MODES: Mode[] = ["live", "source", "preview"];
 const VIEW: Record<Mode, EditorViewMode> = { live: "rich", source: "source", preview: "read" };
 
+function NoteLoading() {
+  return (
+    <div className="notes-document-skeleton" role="status" aria-label={t.loading}>
+      <span />
+      <span />
+      <span />
+    </div>
+  );
+}
+
 /** 文档区（原型 knowledge-document-area）：面包屑 + 模式切换 + 编辑工具条 → 编辑 / 阅读（含双栏）→ 状态栏。 */
 export function NoteDocument(props: NoteDocumentProps) {
   const { path } = props;
@@ -99,6 +109,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   const [verifying, setVerifying] = useState(false);
   const [confirmReload, setConfirmReload] = useState(false);
   const [diffOf, setDiffOf] = useState<string | null>(null); // 外部修改后的磁盘内容（查看差异对话框）
+  const presentedDiff = useRetainedValue(diffOf);
   const textTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editedText = useRef<string | null>(null); // 编辑器最近一次交给会话的全文：与之不同的文本变化 = 载入 / 合并 / 恢复草稿
   const { registerFlush, registerEditor, onText, sourceLocation, onSourceLocationHandled } = props;
@@ -237,7 +248,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   const merge = async (): Promise<void> => {
     const conflicts = await session?.merge();
     setConfirmReload(false);
-    if (conflicts && conflicts > 0) session?.setError(n.mergeConflicts(conflicts));
+    if (conflicts && conflicts > 0) await viewDiff();
   };
 
   // 编辑器按事务批交出全文：立即进会话（保存 / 退出 flush 看到的永远是最新文本）；
@@ -257,7 +268,7 @@ export function NoteDocument(props: NoteDocumentProps) {
     setCanRedo(e?.canRedo() ?? false);
   }, [snap.text, mode]);
 
-  if (text === null) return encodingNotice ?? (flushError ? <Banner tone="danger">{flushError}</Banner> : <p>{t.loading}</p>);
+  if (text === null) return encodingNotice ?? (flushError ? <Banner tone="danger">{flushError}</Banner> : <NoteLoading />);
   const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "根目录";
   const filename = path.split("/").at(-1) ?? path;
   const reading = mode === "preview";
@@ -270,8 +281,8 @@ export function NoteDocument(props: NoteDocumentProps) {
     link.click();
     URL.revokeObjectURL(link.href);
   };
-  const undoDisabled = !canUndo || reading || mode === "source";
-  const redoDisabled = !canRedo || reading || mode === "source";
+  const undoDisabled = readOnly || !canUndo || reading;
+  const redoDisabled = readOnly || !canRedo || reading;
   const secondaryActions = [
     { label: "选择附件", disabled: readOnly || reading || mode === "source", run: () => editor.current?.pickAttachment?.() },
     { label: n.undoEdit, disabled: undoDisabled, run: undo },
@@ -297,13 +308,13 @@ export function NoteDocument(props: NoteDocumentProps) {
           <IconButton icon={Download} label={n.exportMd} onClick={exportMarkdown} />
         </div>
         <Segmented<Mode> className="notes-toolbar-modes" label="编辑模式" value={mode} onChange={changeMode} options={MODES.map((m) => ({ value: m, label: n.modes[m] }))} />
-        <select className="notes-toolbar-mode-select" aria-label="编辑模式" title={n.modes[mode]} value={mode} onChange={(event) => changeMode(event.currentTarget.value as Mode)}>
+        <Select className="notes-toolbar-mode-select" aria-label="编辑模式" title={n.modes[mode]} value={mode} onChange={(event) => changeMode(event.currentTarget.value as Mode)}>
           {MODES.map((option) => (
             <option key={option} value={option}>
               {option === "live" ? n.compactLiveMode : n.modes[option]}
             </option>
           ))}
-        </select>
+        </Select>
         <IconButton icon={MessageSquarePlus} label={n.addComment} disabled={reading || readOnly || !props.onAddComment} onClick={props.onAddComment} />
         <IconButton icon={Star} label={props.favorite ? n.unstar : n.star} className={props.favorite ? "notes-star" : ""} onClick={props.onToggleFavorite} />
         <IconButton
@@ -314,7 +325,7 @@ export function NoteDocument(props: NoteDocumentProps) {
           className={props.inspectorOpen ? "active" : ""}
           onClick={(event) => props.onToggleInspector(event.currentTarget)}
         />
-        <IconButton icon={MoreHorizontal} label={n.noteActions} onClick={(e) => (e.stopPropagation(), props.onMenu(e.currentTarget, secondaryActions))} />
+        <IconButton icon={MoreHorizontal} label={n.noteActions} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), props.onMenu(e.currentTarget, secondaryActions))} />
       </div>
       {state === "conflict" || snap.writeUnconfirmed ? (
         <Banner
@@ -357,11 +368,9 @@ export function NoteDocument(props: NoteDocumentProps) {
           {snap.writeUnconfirmed && flushError ? <small className="notes-save-detail">{flushError}</small> : null}
         </Banner>
       ) : null}
-      {diffOf !== null ? (
-        <Dialog open wide title={n.diffTitle} onClose={() => setDiffOf(null)} testId="note-diff-dialog" actions={<Button onClick={() => setDiffOf(null)}>关闭</Button>}>
-          <ReviewDiff before={diffOf} after={session?.currentText() ?? ""} path={path} writeClipboard={host()?.copyText} />
-        </Dialog>
-      ) : null}
+      <Dialog open={diffOf !== null} wide title={n.diffTitle} onClose={() => setDiffOf(null)} testId="note-diff-dialog" actions={<Button onClick={() => setDiffOf(null)}>关闭</Button>}>
+        {presentedDiff !== null && <ReviewDiff before={presentedDiff} after={session?.currentText() ?? ""} path={path} writeClipboard={host()?.copyText} />}
+      </Dialog>
       {draft ? (
         <Banner
           tone="blue"
@@ -394,13 +403,7 @@ export function NoteDocument(props: NoteDocumentProps) {
           </Banner>
         ) : null)}
       {locationError && <Banner tone="warning">{locationError}</Banner>}
-      {vaultReadOnly ? <Banner tone="blue">此 Vault 以只读方式打开，不能编辑或保存文档。</Banner> : null}
-      <div className="notes-editor-mode-hint">
-        <strong>{n.modes[mode]}</strong>
-        <span>{n.modeHint[mode]}</span>
-        <span className="hu-flex-fill" />
-        <span>{ed?.autosave === false ? n.manualSave : n.autosave}</span>
-      </div>
+      {vaultReadOnly ? <Banner tone="blue">此资料库以只读方式打开，不能编辑或保存文档。</Banner> : null}
       <div className="notes-editor-layout">
         <div
           className="notes-editor-body"
@@ -416,7 +419,7 @@ export function NoteDocument(props: NoteDocumentProps) {
             }
           }}
         >
-          <Suspense fallback={<p>{t.loading}</p>}>
+          <Suspense fallback={<NoteLoading />}>
             {/* 阅读视图 = 同一个编辑器 editable:false；保留既有的阅读区测试标识 */}
             <div className="notes-editor-surface" {...(reading ? { "data-testid": "notes-reading-pane" } : {})} data-editor-mode={mode}>
               <NoteEditorSurface
@@ -445,14 +448,13 @@ export function NoteDocument(props: NoteDocumentProps) {
       <div className="notes-document-status">
         {located.length > 0 && <span role="status">已记住 {located.length} 处正文</span>}
         {state === "saved" && passages.some(({ state }) => state === "unavailable") && <span role="status">部分已记住的正文选区已无法定位</span>}
-        <span aria-hidden className={`notes-save-dot${state === "saved" && !flushError && !snap.writeUnconfirmed ? "" : " notes-unsaved"}`} />
+        <span aria-hidden className="notes-save-dot" data-save-state={flushError || snap.writeUnconfirmed ? "conflict" : state} />
         <span role="status" data-testid="save-state">
           {snap.writeUnconfirmed ? n.status.unknown : flushError && state === "dirty" ? n.status.error : n.status[state]}
         </span>
         <span>{n.words(stats.chars)}</span>
         <span>{n.lines(stats.lines)}</span>
         <span className="hu-flex-fill" />
-        <span>UTF-8</span>
         {ed?.autosave === false && !readOnly ? (
           <Button variant="primary" icon={Save} disabled={state !== "dirty" || snap.writeUnconfirmed} data-testid="note-save" onClick={() => void save()}>
             {t.save}

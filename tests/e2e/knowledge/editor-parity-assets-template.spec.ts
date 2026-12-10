@@ -67,8 +67,8 @@ test("从导入的本地模板新建笔记，保存重开后模板字节不变",
     await expect.poll(() => readIfPresent(destination), { timeout: 20_000 }).toBe(initial);
     expect(readFileSync(source, "utf8")).toBe(initial);
     await page
-      .getByRole("button", { name: "新建笔记", exact: true })
-      .and(page.getByTitle("新建笔记", { exact: true }))
+      .getByRole("button", { name: "从模板新建", exact: true })
+      .and(page.getByTitle("从模板新建", { exact: true }))
       .click();
     const dialog = page.getByTestId("new-note-dialog");
     await dialog.getByLabel("文件名", { exact: true }).fill("从模板创建");
@@ -154,8 +154,8 @@ test("树菜单只显示本地和祖先模板，甲的模板能从甲子目录�
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await page
-      .getByRole("button", { name: "新建笔记", exact: true })
-      .and(page.getByTitle("新建笔记", { exact: true }))
+      .getByRole("button", { name: "从模板新建", exact: true })
+      .and(page.getByTitle("从模板新建", { exact: true }))
       .click();
     const globalDialog = page.getByTestId("new-note-dialog");
     await expect(globalDialog.getByLabel("内容模板", { exact: true }).getByRole("option", { name: parentTemplate, exact: true })).toBeAttached();

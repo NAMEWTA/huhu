@@ -1264,18 +1264,17 @@ export class DocumentSession {
         continue;
       }
 
-      let conflicts = 0;
       if (action === "merge") {
         const ancestor = this.lateWriteConflict ? this.lateWriteConflict.ancestor : this.savedText;
         const merged = mergeText(ancestor ?? "", this.text, theirs.text);
+        if (merged.conflicts > 0) return merged.conflicts;
         this.text = merged.text;
-        conflicts = merged.conflicts;
         this.revision++;
       }
       this.acceptBaseline(theirs);
       this.state = this.text === theirs.text ? "saved" : "dirty";
       this.emit();
-      return conflicts;
+      return 0;
     }
     return -1;
   }

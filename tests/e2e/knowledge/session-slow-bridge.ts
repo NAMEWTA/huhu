@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import path from "node:path";
 
 interface BridgeDoc {
   emit(event: string, args: unknown[]): void;
@@ -56,6 +57,12 @@ export async function engineReady(page: Page): Promise<void> {
     await test.info().attach("engine-ready-failure", { body: JSON.stringify(document), contentType: "application/json" });
     throw error;
   }
+}
+
+export async function waitForVaultSwitch(page: Page, target: string): Promise<void> {
+  await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault?.state())?.path)).toBe(target);
+  await expect(page.getByTestId("vault-name")).toHaveText(path.basename(target));
+  await engineReady(page);
 }
 
 export async function call<T>(page: Page, capability: string, input: object, intentKey?: string, requestTimeoutMs?: number): Promise<T> {
