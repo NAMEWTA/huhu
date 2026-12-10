@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DOMAIN_AUTOMATION_ACTIONS, type PlanRef } from "../../../packages/contracts/src/index.js";
 import { HerdrClient } from "../../../packages/herdr-client/src/index.js";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { startHcMachineCore } from "../../../plugins/homecli/test/fixtures/hc-machine-core.js";
@@ -273,40 +274,58 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
   }
 });
 
-test("自动化中心可切换 HC 观察目标并暂停、删除计划", async () => {
+test("自动化中心切换 HC 观察草稿的机器，并恢复、暂停和删除保存的计划", async () => {
   const core = await startHcHistoryCore();
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
-    app = await launch(core.endpoint);
+    app = await launch(core.endpoint, undefined, { automations: true });
     const { page } = app;
     for (const name of ["box", "lab"]) {
       await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
     }
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByRole("button", { name: "计划", exact: true }).click();
     const plans = page.getByTestId("plan-directory");
-    await plans.getByRole("button", { name: "新建状态观察" }).click();
-    const editor = page.getByRole("dialog", { name: "新建状态观察" });
-    await editor.getByLabel("计划名称").fill("目标机连接观察");
-    await editor.getByLabel("观察类型").selectOption("hc-machine");
-    await editor.getByLabel("观察对象").selectOption({ label: "box" });
-    await editor.getByRole("button", { name: "保存观察" }).click();
-    const row = plans.locator("[data-plan-id]").filter({ hasText: "目标机连接观察" });
-    const planId = await row.getAttribute("data-plan-id");
-    await row.getByTestId("rule-row").click();
+    await plans.getByRole("button", { name: "新建计划" }).click();
+    const editor = page.getByRole("dialog", { name: "新建计划" });
+    const actionId = DOMAIN_AUTOMATION_ACTIONS.homecliObserve;
+    await editor.getByLabel("动作", { exact: true }).selectOption(actionId);
+    const machine = editor.getByLabel("会话或机器");
+    const machineKey = (id: string) => JSON.stringify(["hc-machine", id, "fixture-engine-core", id]);
+    await machine.selectOption({ label: "box" });
+    await expect(machine).toHaveValue(machineKey("host-box"));
+    await editor.getByLabel("提醒标题").fill("目标机连接观察");
+    await editor.getByLabel("运行频率").fill("60");
+    await editor.getByLabel("频率单位").selectOption({ label: "秒" });
+    await editor.getByRole("button", { name: "预览计划" }).click();
+    const save = editor.getByRole("button", { name: "保存计划" });
+    await expect(save).toBeEnabled();
+    await machine.selectOption({ label: "lab" });
+    await expect(save).toBeDisabled();
+    await editor.getByRole("button", { name: "预览计划" }).click();
+    await save.click();
+    await expect(editor).toBeHidden();
+
+    const target = { kind: "homecli-observation", id: machineKey("host-lab") };
+    const listed = await desktopCall<{ plans: PlanRef[] }>(page, "automations.plans.list", { actionId, limit: 10 });
+    expect(listed.plans).toHaveLength(1);
+    const { planId } = listed.plans[0]!;
+    const read = () => desktopCall(page, "automations.plans.read", { planId });
+    expect(await read()).toMatchObject({ target, state: "paused", policy: { fixedFields: expect.arrayContaining([expect.objectContaining({ path: "target" })]) } });
+    const row = plans.locator(`[data-plan-id="${planId}"]`);
     const detail = page.getByTestId("rule-detail");
-    await detail.getByRole("button", { name: "编辑观察" }).click();
-    const change = page.getByRole("dialog", { name: "编辑状态观察" });
-    await change.getByLabel("观察对象").selectOption({ label: "lab" });
-    await change.getByRole("button", { name: "保存观察" }).click();
-    await expect(change).toBeHidden();
-    expect(await desktopCall(page, "automations.plans.readObservation", { planId })).toMatchObject({ target: { kind: "hc-machine", machineId: "host-lab", coreId: "fixture-engine-core" } });
-    await detail.getByRole("button", { name: "启用", exact: true }).click();
-    await detail.getByRole("button", { name: "暂停", exact: true }).click();
-    await expect(detail).toContainText("已暂停");
-    await detail.getByRole("button", { name: "更多操作" }).click();
-    await page.getByRole("dialog", { name: "计划操作" }).getByRole("button", { name: "删除计划" }).click();
-    await page.getByRole("dialog", { name: "删除计划" }).getByRole("button", { name: "删除计划" }).click();
+    await expect(detail).toContainText("目标：lab");
+    for (const [operation, state] of [
+      ["恢复", "scheduled"],
+      ["暂停", "paused"],
+      ["删除计划", "retired"],
+    ] as const) {
+      await detail.getByRole("button", { name: operation, exact: true }).click();
+      await page
+        .getByRole("dialog", { name: operation, exact: true })
+        .getByRole("button", { name: "确认" + operation, exact: true })
+        .click();
+      await expect.poll(read).toMatchObject({ planId, target, state });
+    }
     await expect(row).toHaveCount(0);
   } finally {
     try {

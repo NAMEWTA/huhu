@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { PlanOccurrence, PlanSummary } from "../../../packages/contracts/src/automation-plan.js";
+import { OccurrenceDetailSchema, PlanHistoryPageSchema, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS } from "../../../packages/contracts/src/index.js";
 import { Vault } from "../../../packages/vault/src/index.js";
 import { rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -74,7 +74,7 @@ test("TW7 桌面附着当前常驻 Engine，退出工作台后同一端点继续
   }
 });
 
-test("AW7 AU18 桌面和获邀 Web 全部关闭后，同一常驻 Engine 按原计划只递送一次", async () => {
+test("AW7 AU18 桌面和获邀 Web 全部关闭后，常驻 Engine 到期只递送一次，重启后双端可查同一回执", async () => {
   test.skip(process.platform !== "linux");
   test.setTimeout(85_000);
   const fixture = residentFixture();
@@ -96,12 +96,24 @@ test("AW7 AU18 桌面和获邀 Web 全部关闭后，同一常驻 Engine 按原�
     const web = await openWeb(desktop);
     const intentId = randomUUID();
     const scheduledFor = new Date(Date.now() + 15_000).toISOString();
-    const plan = await call<PlanSummary>(desktop, "automations.plans.createTaskReminder", { taskId, scheduledFor, intentId }, intentId);
-    const { planId, revision } = plan;
+    const target = { kind: "task", id: taskId };
+    const created = PlanMutationResultSchema.parse(
+      await call(desktop, "automations.plans.createUser", {
+        actionId: TASK_AUTOMATION_ACTIONS.reminder,
+        target,
+        trigger: { kind: "once", at: scheduledFor },
+        params: {},
+        intent: "enabled",
+        intentId,
+      }),
+    );
+    if (created.outcome !== "completed") throw new Error(JSON.stringify(created));
+    const { planId, revision } = created.plan;
     const planInput = { planId };
-    expect(await call<PlanSummary>(web, "automations.plans.read", planInput)).toMatchObject({
+    expect(await call(web, "automations.plans.read", planInput)).toMatchObject({
       planId,
       revision,
+      target,
       nextAt: scheduledFor,
       lastOccurrence: null,
     });
@@ -114,56 +126,54 @@ test("AW7 AU18 桌面和获邀 Web 全部关闭后，同一常驻 Engine 按原�
     expect(await fixture.command("status")).toEqual(resident);
 
     // Observe the Engine directly while there are no renderer clients.
-    const readPlan = async () => {
+    const historyInput = { planId, limit: 10 };
+    const readHistory = async () => {
       const result = await fetch(`${endpoint.baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${endpoint.host.token}`, "content-type": "application/json" },
-        body: JSON.stringify({ requestId: randomUUID(), capability: "automations.plans.read", input: planInput }),
+        body: JSON.stringify({ requestId: randomUUID(), capability: "automations.plans.history", input: historyInput }),
       });
-      const reply = (await result.json()) as { ok: true; data: PlanSummary } | { ok: false; error: { code: string } };
-      if (!reply.ok) throw new Error(`automations.plans.read: ${reply.error.code}`);
-      return reply.data;
+      const reply = await result.json();
+      if (!reply.ok) throw new Error(`automations.plans.history: ${reply.error.code}`);
+      return PlanHistoryPageSchema.parse(reply.data).occurrences;
     };
-    await expect.poll(readPlan, { timeout: 30_000 }).toMatchObject({
-      planId,
-      revision,
-      nextAt: null,
-      lastOccurrence: { state: "completed", occurrenceId: expect.any(String) },
-    });
-    const { occurrenceId, at } = (await readPlan()).lastOccurrence!;
-    expect(Date.parse(at)).toBeGreaterThan(clientsClosedAt);
+    await expect.poll(readHistory, { timeout: 30_000 }).toMatchObject([
+      {
+        plan: { planId, revision },
+        state: "completed",
+        phase: "acknowledged",
+        timing: { trigger: "scheduled", scheduledFor },
+      },
+    ]);
+    const [occurrence] = await readHistory();
+    if (!occurrence?.actualAt) throw new Error("已确认的发生缺少实际执行时刻");
+    const { occurrenceId, actualAt } = occurrence;
+    expect(Date.parse(actualAt)).toBeGreaterThan(clientsClosedAt);
     expect(await fixture.command("status")).toEqual(resident);
 
+    expect(await fixture.command("stop")).toMatchObject({ state: "stopped" });
+    expect(await fixture.command("start")).toMatchObject({ vaultId: resident.vaultId, state: "running" });
     const reopened = await fixture.openDesktop();
     const invitedAgain = await openWeb(reopened);
     for (const page of [reopened, invitedAgain]) {
       await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "自动化", exact: true }).click();
       await page.getByTestId("plan-directory").locator(`[data-plan-id="${planId}"]`).getByTestId("rule-row").click();
-      await expect(page.getByTestId("rule-detail").getByRole("heading", { name: `任务提醒：${title}` })).toBeVisible();
-      expect(await call<PlanSummary>(page, "automations.plans.read", planInput)).toMatchObject({
-        planId,
-        revision,
-        lastOccurrence: { occurrenceId, at, state: "completed" },
-      });
+      const detail = page.getByTestId("rule-detail");
+      await expect(detail.getByRole("heading", { name: created.plan.title, exact: true })).toBeVisible();
+      await detail.getByRole("button", { name: "查看触发记录" }).click();
+      expect(await call(page, "automations.plans.read", planInput)).toMatchObject({ planId, revision, state: "finished", nextAt: null });
+      const row = page.getByRole("table", { name: "触发记录", exact: true }).locator(`tr[data-occurrence-id="${occurrenceId}"]`);
+      await row.hover();
+      await row.getByRole("button", { name: /^查看触发记录/ }).click();
+      await expect(page.getByTestId("occurrence-detail")).toHaveAttribute("data-operation-ref", occurrence.operationRef);
+      expect(PlanHistoryPageSchema.parse(await call(page, "automations.plans.history", historyInput)).occurrences).toEqual([occurrence]);
     }
-    const notifications = await call<{ id: string; title: string }[]>(reopened, "notifications.list", {});
+    const notifications = await call<{ id: string; title: string; occurrence?: { planId: string; occurrenceId: string } }[]>(reopened, "notifications.list", { module: "tasks" });
     const delivered = notifications.filter((notification) => notification.title === `任务提醒：${title}`);
-    expect(delivered).toHaveLength(1);
-    const occurrence = await call<PlanOccurrence>(reopened, "automations.plans.readOccurrence", { occurrenceId });
-    expect(occurrence).toMatchObject({
-      occurrenceId,
-      plan: { planId, revision },
-      state: "completed",
-      timing: { trigger: "scheduled", scheduledFor },
-      effects: expect.arrayContaining([
-        expect.objectContaining({
-          effectId: delivered[0]!.id,
-          kind: "notification",
-          state: "completed",
-          receiptId: delivered[0]!.id,
-        }),
-      ]),
-    });
+    expect(delivered).toMatchObject([{ occurrence: { planId, occurrenceId } }]);
+    const receipt = OccurrenceDetailSchema.parse(await call(reopened, "automations.plans.readOccurrence", { occurrenceId }));
+    expect(receipt.occurrence).toEqual(occurrence);
+    expect(receipt.effects).toMatchObject([{ occurrenceId, state: "completed", domainRef: { kind: "notification", id: delivered[0]!.id } }]);
   } finally {
     try {
       await browser?.close();
