@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -6,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { expect, test, type Page } from "@playwright/test";
-import type { CapabilityResult, PlanOccurrence, TaskDto, TaskRunSummary } from "../../../packages/contracts/src/index.js";
+import type { CapabilityResult, OccurrenceDetailSchema, PlanHistoryPageSchema, PlanRef, TaskDto, TaskRunSummary } from "../../../packages/contracts/src/index.js";
 import type { TaskQuestionView } from "../../../plugins/tasks/src/engine/receipt-inbox.js";
 import type { z } from "zod";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
@@ -204,6 +205,10 @@ async function githubDeliveryJourney(mode: "list" | "echo" | "success" | "schedu
       agents: { ...settings.agents, codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: home } } },
     });
     const [space] = await desktop<{ id: string }[]>("homecli.workspaces.local.list");
+    if (scheduled) {
+      const defaults = await desktop<{ plans: PlanRef[] }>("automations.plans.list", { limit: 10, actionId: "tasks.dispatch.scan", managementKind: "builtin" });
+      for (const scan of defaults.plans) expect(await desktop("automations.plans.pause", { planId: scan.planId, expectedRevision: scan.revision, intentId: randomUUID() })).toMatchObject({ outcome: "completed" });
+    }
     const original = await desktop<TaskDto>("tasks.read", { id });
     await desktop("tasks.update", { id, expectedVersion: original.version, patch: { type: "agent", execution: { spaceId: space!.id, provider: "codex" } } });
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
@@ -212,7 +217,14 @@ async function githubDeliveryJourney(mode: "list" | "echo" | "success" | "schedu
     const getRuns = () => desktop<TaskRunSummary[]>("tasks.runs", { id });
     if (scheduled) {
       const scheduledFor = new Date(Date.now() + 6_000).toISOString();
-      const followUp = await desktop<{ planId: string; followUpId: string }>("automations.followUps.schedule", { taskId: id, scheduledFor, expectedRevision: null });
+      const { plan } = await desktop<{ plan: PlanRef }>("automations.plans.createUser", {
+        actionId: "tasks.followup.dispatch",
+        target: { kind: "task", id },
+        params: {},
+        trigger: { kind: "once", at: scheduledFor },
+        intent: "enabled",
+        intentId: randomUUID(),
+      });
       expect(await getRuns()).toEqual([]);
       expect(responses.requests).toHaveLength(0);
       const questions = () => desktop<z.infer<typeof TaskQuestionView>[]>("tasks.questions.list", { taskId: id });
@@ -220,13 +232,18 @@ async function githubDeliveryJourney(mode: "list" | "echo" | "success" | "schedu
       const [question] = await questions();
       const { runId, sessionId, requestId, requestVersion } = question!;
       const questionRef = { taskId: id, runId, sessionId, requestId, requestVersion };
-      const accepted = await desktop<{ followUpId: string; runId: string }>("automations.followUps.get", { taskId: id });
-      expect(accepted).toMatchObject({ followUpId: followUp.followUpId, runId, state: "accepted", scheduledFor });
-      const readOccurrence = (occurrenceId: string) => desktop<PlanOccurrence>("automations.plans.readOccurrence", { occurrenceId });
-      expect(await readOccurrence(followUp.followUpId)).toMatchObject({
-        plan: { planId: followUp.planId },
-        timing: { trigger: "scheduled", scheduledFor },
-        effects: [{ effectId: runId, kind: "task-run", target: { kind: "task", id }, receiptId: runId }],
+      const history = await desktop<z.infer<typeof PlanHistoryPageSchema>>("automations.plans.history", { planId: plan.planId, limit: 10 });
+      expect(history.occurrences).toHaveLength(1);
+      const occurrence = history.occurrences[0]!;
+      const read = () => desktop<z.infer<typeof OccurrenceDetailSchema>>("automations.plans.readOccurrence", { occurrenceId: occurrence.occurrenceId });
+      await expect.poll(read).toMatchObject({
+        occurrence: { plan, timing: { trigger: "scheduled", scheduledFor } },
+        effects: [{ effectId: expect.any(String), operationRef: occurrence.operationRef, domainRef: { kind: "task-automation", id: occurrence.operationRef } }],
+      });
+      expect(await desktop("tasks.automation.receipt", { operationRef: occurrence.operationRef })).toMatchObject({
+        kind: "follow-up",
+        occurrence: { occurrenceId: occurrence.occurrenceId, plan },
+        executions: [{ receipt: { taskId: id, runId }, run: { id: runId } }],
       });
       await desktop("tasks.github.question.allow", { ...questionRef, sourceId: source.sourceId, issueId: githubIssue.id });
       const answer = `/huhu answer ${runId} ${sessionId} ${requestId} ${requestVersion}\nCircle`;
