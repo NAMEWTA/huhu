@@ -46,6 +46,14 @@ interface DateControlProps {
   "data-testid"?: string;
 }
 
+/** Opens the field's own calendar from a separate control in the same surface. */
+export interface DateCalendarControl {
+  anchor: HTMLElement | null;
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  onClosed?(): void;
+}
+
 function locale() {
   return globalThis.document?.documentElement.lang || "zh-CN";
 }
@@ -102,6 +110,7 @@ function ClearDate({ label, anchor, onClear }: { label: string; anchor: RefObjec
 
 function CalendarPopover({
   anchor,
+  control,
   open,
   onOpenChange,
   label,
@@ -109,6 +118,7 @@ function CalendarPopover({
   children,
 }: {
   anchor: RefObject<HTMLDivElement | null>;
+  control?: DateCalendarControl | undefined;
   open: boolean;
   onOpenChange(open: boolean): void;
   label: string;
@@ -118,7 +128,16 @@ function CalendarPopover({
   const group = anchor.current;
   const trigger = group?.querySelector<HTMLElement>("[data-date-trigger]") ?? null;
   return (
-    <AnchoredPopover anchor={group} open={open} onOpenChange={onOpenChange} returnFocus={trigger} className="hu-date-popover" align={align} autoFocus={false}>
+    <AnchoredPopover
+      anchor={control ? control.anchor : group}
+      open={open}
+      onOpenChange={onOpenChange}
+      returnFocus={control ? control.anchor : trigger}
+      {...(control?.onClosed && { onClosed: control.onClosed })}
+      className="hu-date-popover"
+      align={align}
+      autoFocus={false}
+    >
       <GroupContext.Provider value={null}>
         <ButtonContext.Provider value={null}>
           <LabelContext.Provider value={null}>
@@ -174,13 +193,14 @@ function MonthGrid({ offset = 0, currentDay }: { offset?: number; currentDay: Ca
 }
 
 interface CalendarDateFieldProps extends DateControlProps {
+  calendar?: DateCalendarControl | undefined;
   value?: string | null;
   defaultValue?: string | undefined;
   timeZone?: string;
   onChange?(value: string | null): void;
 }
 
-export function CalendarDateField({ label, showLabel, disabled, readOnly, required, clearable = !required, value, defaultValue, timeZone, onChange, ...props }: CalendarDateFieldProps) {
+export function CalendarDateField({ label, showLabel, disabled, readOnly, required, clearable = !required, value, defaultValue, timeZone, onChange, calendar, ...props }: CalendarDateFieldProps) {
   const language = locale();
   const labels = dateLabels(language, label);
   const anchor = useRef<HTMLDivElement>(null);
@@ -193,6 +213,7 @@ export function CalendarDateField({ label, showLabel, disabled, readOnly, requir
         {...(showLabel ? {} : { "aria-label": label })}
         {...(value !== undefined && { value: readHostDate(value) })}
         {...(defaultValue && { defaultValue: readHostDate(defaultValue) })}
+        {...(calendar && { isOpen: calendar.open, onOpenChange: calendar.onOpenChange })}
         className="hu-date-control"
         granularity="day"
         {...(language.startsWith("zh") && { firstDayOfWeek: "mon" as const })}
@@ -211,7 +232,7 @@ export function CalendarDateField({ label, showLabel, disabled, readOnly, requir
               <CalendarTrigger label={labels.open} />
             </Group>
             <FieldError className="hu-field-error" />
-            <CalendarPopover anchor={anchor} open={isOpen} onOpenChange={(next) => state.setOpen(next)} label={labels.open}>
+            <CalendarPopover anchor={anchor} control={calendar} open={isOpen} onOpenChange={(next) => state.setOpen(next)} label={labels.open}>
               <Calendar className="hu-date-calendar">
                 <CalendarNavigation language={language} />
                 <MonthGrid currentDay={currentDay} />
@@ -242,13 +263,14 @@ export function CalendarDateField({ label, showLabel, disabled, readOnly, requir
 }
 
 interface DateTimeFieldProps extends DateControlProps {
+  calendar?: DateCalendarControl | undefined;
   field: HostDateTime;
   timeZone?: string | null;
   onChange(field: HostDateTime): void;
   onUnresolvedChange?(value: boolean): void;
 }
 
-export function DateTimeField({ label, showLabel, disabled, readOnly, required, clearable = !required, field, timeZone, onChange, onUnresolvedChange, ...props }: DateTimeFieldProps) {
+export function DateTimeField({ label, showLabel, disabled, readOnly, required, clearable = !required, field, timeZone, onChange, onUnresolvedChange, calendar, ...props }: DateTimeFieldProps) {
   const language = locale();
   const labels = dateLabels(language, label);
   const anchor = useRef<HTMLDivElement>(null);
@@ -281,6 +303,7 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
       <AriaDatePicker
         {...props}
         {...(showLabel ? {} : { "aria-label": label })}
+        {...(calendar && { isOpen: calendar.open, onOpenChange: calendar.onOpenChange })}
         className="hu-date-control"
         value={wall}
         placeholderValue={toCalendarDateTime(currentDay)}
@@ -308,7 +331,7 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
               {overlap && occurrence ? ` · ${labels.overlap} · ${labels[occurrence]} (${formatOffset(overlap[occurrence].offset)})` : ""}
             </Text>
             <FieldError className="hu-field-error">{error ? <span role="alert">{error}</span> : undefined}</FieldError>
-            <CalendarPopover anchor={anchor} open={isOpen} onOpenChange={(next) => state.setOpen(next)} label={labels.open}>
+            <CalendarPopover anchor={anchor} control={calendar} open={isOpen} onOpenChange={(next) => state.setOpen(next)} label={labels.open}>
               <Calendar className="hu-date-calendar">
                 <CalendarNavigation language={language} />
                 <MonthGrid currentDay={currentDay} />
