@@ -9,6 +9,7 @@ import { calendarTrigger, dateSegment, expectDate, expectTime, fillDate, fillTim
 import { openApp, rmTree, stubSystemTrash, withPluginChoices } from "../helpers/launch.js";
 import { candidateHostHc } from "../helpers/candidate-package.js";
 import { openNoteProperties, treeItem, treeMenu } from "../helpers/tree.js";
+import { sshSidebar, sshTool } from "../ssh/workbench.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const candidate = process.env["HUHU_U09_DESKTOP_APP"];
@@ -354,7 +355,7 @@ async function ledger({ page }: Desktop, save: Checkpoint) {
   const range = page.getByRole("dialog", { name: "选择报表期间", exact: true });
   await expect(range.getByRole("grid")).toHaveCount(2);
   const month = range.getByRole("button", { name: "本月", exact: true });
-  await save("L2-D3-ledger-range", range, month);
+  await save("L2-D3-ledger-range", range, { backwards: month });
   await month.press("Enter");
   await expect(range).toBeHidden();
   await expect(period).toBeFocused();
@@ -561,7 +562,9 @@ async function homecli({ page }: Desktop, save: Checkpoint) {
     await reachWithTab(page, launch);
     await launch.press("Enter");
     const launcher = page.getByRole("dialog", { name: "新建会话" });
-    await expect(launcher.getByRole("radio", { name: "Shell", exact: true })).toBeChecked();
+    const ordinaryShell = launcher.getByRole("radio", { name: "Shell", exact: true });
+    await ordinaryShell.check();
+    await expect(ordinaryShell).toBeChecked();
     const shellAction = launcher.getByRole("button", { name: "启动会话", exact: true });
     await save("W1-homecli-launcher-" + count, launcher, shellAction);
     await shellAction.press("Enter");
@@ -582,8 +585,7 @@ async function ssh({ page }: Desktop, save: Checkpoint) {
   let runId: string | undefined;
   try {
     await enter(page, "远程连接");
-    const ssh = page.getByTestId("ssh-module");
-    const add = ssh.getByRole("button", { name: "新增 SSH 主机", exact: true });
+    const add = (await sshSidebar(page)).getByRole("button", { name: "新建主机", exact: true });
     await reachWithTab(page, add);
     await add.press("Enter");
     const host = page.getByTestId("ssh-host-dialog");
@@ -603,11 +605,8 @@ async function ssh({ page }: Desktop, save: Checkpoint) {
     });
     const started = await call<{ id: string }>(page, "ssh.workspace.runs.start", { name: "矩阵 SSH 工作区", layout: { kind: "tabs" }, panes: [{ hostId }] });
     runId = started.id;
-    await ssh.getByRole("button", { name: "工作区", exact: true }).click();
-    await page
-      .getByRole("complementary", { name: "工作区", exact: true })
-      .getByRole("button", { name: /矩阵 SSH 工作区.*代次 1/ })
-      .click();
+    await sshTool(page, "工作区模板");
+    await page.getByRole("button", { name: /矩阵 SSH 工作区.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await expect(run).toHaveAttribute("data-run-id", runId);
     const pane = run.getByRole("article", { name: label, exact: true });
@@ -632,12 +631,12 @@ type Scene = { title: string; run: (desktop: Desktop, save: Checkpoint, cell: Ma
 const scenes: Scene[] = [
   { title: "K1–K4 W1 知识库", run: knowledge, seed: seedNotes },
   { title: "T1–T2 F1 D1–D3 S1 任务与共享日期", run: tasks },
-  { title: "L1–L2 D1 D3 S1 账本总览与报表", run: ledger },
-  { title: "M1 S1 邮件", run: mail },
+  { title: "L1–L2 D1 D3 S1 账本总览与报表", run: ledger, plugins: { ledger: true } },
+  { title: "M1 S1 邮件", run: mail, plugins: { mail: true } },
   { title: "F2 D3 S1 自动化表单", run: automation, plugins: { automations: true, notes: false, tasks: false } },
-  { title: "X1 G1 W1 S1 扩展、网关与模块标签栏", run: extensionsAndGateway },
-  { title: "W1 homecli 工作台", run: homecli, needsCore: true },
-  { title: "W1 S1 SSH 工作台", run: ssh },
+  { title: "X1 G1 W1 S1 扩展、网关与模块标签栏", run: extensionsAndGateway, plugins: { ledger: true, mail: true, automations: true, ssh: true } },
+  { title: "W1 homecli 工作台", run: homecli, needsCore: true, plugins: { homecli: true } },
+  { title: "W1 S1 SSH 工作台", run: ssh, plugins: { ssh: true } },
 ];
 
 async function coreFixture() {

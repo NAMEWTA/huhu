@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
-import { engineReady } from "../knowledge/session-slow-bridge.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { sshSetting } from "../ssh/workbench.js";
 
 test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
@@ -239,7 +239,7 @@ test("T3 标签关闭槽、390px 滚入与取消归焦", async () => {
   }
 });
 
-test("UI01 外观重置与邮件工具栏继承核心键盘焦点宽度", async () => {
+test("UI01 外观重置、邮件工具栏和任务圆形提交继承核心键盘焦点宽度", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
   try {
     await engineReady(page);
@@ -255,6 +255,8 @@ test("UI01 外观重置与邮件工具栏继承核心键盘焦点宽度", async 
     await expect(reset).toHaveCSS("outline-width", "2px");
     const override = await page.addStyleTag({ content: ":root { --focus-width: 4px; }" });
     const settings = page.getByRole("button", { name: "邮件设置", exact: true });
+    const quickTitle = page.getByTestId("task-quick-title");
+    const quickSend = page.getByTestId("task-quick-send");
     try {
       await expect(reset).toHaveCSS("outline-width", "4px");
       await reset.press("Enter");
@@ -267,9 +269,25 @@ test("UI01 外观重置与邮件工具栏继承核心键盘焦点宽度", async 
       await page.keyboard.press("Tab");
       await settings.focus();
       await expect(settings).toHaveCSS("outline-width", "4px");
+      await rail.getByRole("button", { name: "任务", exact: true }).click();
+      await expect(quickSend).toBeDisabled();
+      await quickTitle.fill("核对三处焦点");
+      await page.getByTestId("task-quick-target").press("Tab");
+      await expect(quickSend).toBeFocused();
+      await expect(quickSend).toHaveAccessibleName("添加任务");
+      await expect(quickSend).toHaveCSS("outline-width", "4px");
+      await expect(quickSend).toHaveCSS("border-radius", "50%");
     } finally {
       await override.evaluate((style) => style.remove());
     }
+    await expect(quickSend).toHaveCSS("outline-width", "2px");
+    await quickSend.press("Enter");
+    await expect(quickTitle).toHaveValue("");
+    const rows = await call<{ title: string }[]>(page, "tasks.list", { category: "all" });
+    expect(rows.filter(({ title }) => title === "核对三处焦点")).toHaveLength(1);
+    await rail.getByRole("button", { name: "邮件", exact: true }).click();
+    await page.keyboard.press("Tab");
+    await settings.focus();
     await expect(settings).toHaveCSS("outline-width", "2px");
   } finally {
     await close();
