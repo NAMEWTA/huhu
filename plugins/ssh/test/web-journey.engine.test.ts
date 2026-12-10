@@ -47,9 +47,9 @@ test.skipIf(process.platform === "win32")("invited Web creates a four-hop SSH ro
   }
   const desktop = <T = unknown>(capability: string, input?: object) => raw<T>(engineUrl, { authorization: "Bearer " + engine.rendererToken }, capability, input);
   try {
-    const status = data(await desktop<PublicHostStatus>("host.configure", { enabled: true, bind: "127.0.0.1", port: 0 }));
-    if (status.state !== "running") throw new Error("公开 Host 未启动");
-    const origin = `http://127.0.0.1:${status.port}`;
+    const hostStatus = data(await desktop<PublicHostStatus>("host.configure", { enabled: true, bind: "127.0.0.1", port: 0 }));
+    if (hostStatus.state !== "running") throw new Error("公开 Host 未启动");
+    const origin = `http://127.0.0.1:${hostStatus.port}`;
     const { token } = data(await desktop<AccessKeyCreateResult>("access.keys.create", { name: "SSH 测试", purpose: "web" }));
     expect((await fetch(origin + "/api/v1/capabilities")).status).toBe(401);
     const joined = await fetch(origin + "/api/v1/session", { method: "POST", headers: { origin, authorization: "Bearer " + token } });

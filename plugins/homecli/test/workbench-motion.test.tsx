@@ -540,7 +540,7 @@ test("终端选区菜单用方向键移动，Escape 回到原终端且没有发�
 test("手机终端控制条复用本会话的输入授权，观察和隐藏时撤下", async () => {
   vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(width < 820px)" }));
   const render = (visible: boolean, paused = false) =>
-    mount(<ScopedTerminal workspace={{ id: space.id, revision: space.revision }} baseUrl="http://127.0.0.1:8765" sessionId="test-shell" ariaLabel="Shell" visible={visible} paused={paused} />);
+    mount(<ScopedTerminal workspace={{ id: space.id, revision: space.revision }} baseUrl="http://127.0.0.1:8765" token={undefined} sessionId="test-shell" ariaLabel="Shell" visible={visible} paused={paused} />);
   const toolbar = () => outer.querySelector('[aria-label="Shell 输入控制"]');
   const send = Object.assign(
     vi.fn(() => "sent" as const),
