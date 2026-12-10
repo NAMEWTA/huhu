@@ -16,4 +16,66 @@
 
 改渲染进程或共享前端前，按 Huhu 根 `AGENTS.md` 的 Web 指南核对目标环境。组件沿用 `@huhu/ui` 和工作台的 Engine 客户端。桌面专用操作走已有的 `window.huhuHost` preload 接口，共享界面通过现有宿主封装判断能力是否可用。
 
+## 用具名控件添加表单动作
+
+在收件箱的 `plugins/inbox/src/ui/` 下使用这个表单。调用方把 `onCapture` 接到现有 `inbox.capture` 写入流程，把 `pending` 接到写入状态。实际收集和回执处理可参考 `plugins/inbox/src/ui/InboxModule.tsx`。
+
+```tsx
+import { Field } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
+import { useId } from "react";
+
+export function CaptureForm({ onCapture, onCancel, pending }: { onCapture(body: string): void; onCancel(): void; pending: boolean }) {
+  const bodyId = useId();
+  return (
+    <form
+      className="inbox-capture-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const body = new FormData(event.currentTarget).get("body");
+        if (!pending && typeof body === "string" && body.trim()) onCapture(body.trim());
+      }}
+    >
+      <Field label="收集内容（必填）" htmlFor={bodyId}>
+        <input id={bodyId} name="body" required />
+      </Field>
+      <div className="inbox-capture-actions">
+        <Button type="button" variant="ghost" onClick={onCancel}>取消</Button>
+        <Button type="submit" variant="primary" loading={pending}>收集</Button>
+      </div>
+    </form>
+  );
+}
+```
+
+把下面两条规则加入插件已载入的 `modules` 层。表单拥有字段间距，动作容器拥有排列和换行。
+
+```css
+@layer modules {
+  .inbox-capture-form {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .inbox-capture-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+}
+```
+
+文字动作使用 `Button` 的 `primary`、`secondary`、`ghost` 或 `danger`。行、导航和内容卡片使用 `ContentButton` 的 `row`、`navigation` 或 `card`。任务完成用 `CompletionButton`，圆形提交用 `RoundSubmitButton`，从同一个入口导入。只有图标的动作使用 `@huhu/ui` 的 `IconButton` 并提供说明操作的 `label`。
+
+页面框架、设置组、弹窗和菜单使用 `@huhu/ui` 的 `PageLayout`、`SettingsGroup`、`SettingsRow`、`Dialog` 或 `ActionMenu`。异步反馈通过 `useWorkbenchFeedback` 送到工作台。手写 `<button>` 或可点击的 `<div>` 会收到 `@huhu/ui/controls Button` 的替代提示。需要调节按钮位置时修改插件自己的容器，按钮的配色、圆角、焦点和动效由共享控件提供。
+
+## 登记专业绘图表面
+
+专业绘图的登记精确到适配器文件、绘图库、配置操作和允许的角色。沿用 `scripts/ui-author-policy.mjs` 的 `drawingSurfaces`，在维护该规则的变更中登记新适配器。账本的 `LedgerChart.tsx` 和 `LedgerCanvas.tsx` 已登记 ECharts 的 `setOption`，可从宿主读取语义绘图色并配置图表。把图表旁的工具栏、筛选和菜单继续写成普通控件。相同绘图代码移到未登记的文件时，检查会报 `unregistered-drawing`。
+
+## 提交前检查
+
+在源码根执行 `node scripts/check-ui-authors.mjs`。检查从桌面渲染进程和 Web 工作台入口追踪可达的脚本与样式。它遇到违规会返回非零，并输出文件、行列、规则及替代写法。该入口目前单独运行，根 `pnpm lint` 尚未接入。
+
 在插件的 `test/` 下覆盖变更的业务行为，按根 `AGENTS.md` 定向运行具体测试文件。在实际入口核对清单、能力和界面能一起启用，停用后命令、视图和事件订阅均撤下。首页卡片还要核对能添加到看板，桌面与 Web 共享的行为分别从两个入口验证。
