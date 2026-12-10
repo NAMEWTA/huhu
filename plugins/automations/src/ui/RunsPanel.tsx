@@ -1,5 +1,5 @@
 import type { RecentTaskRun, TaskDto } from "@huhu/contracts";
-import { Badge, Banner, Button, DataTable, Dialog, EmptyState, SearchBox, type BadgeTone } from "@huhu/ui";
+import { Badge, Banner, Button, DataTable, Dialog, EmptyState, SearchBox, useRetainedValue, type BadgeTone } from "@huhu/ui";
 import { CapabilityError, requestOpenTask, useCapability, useEngine, useTaskAutomationViews, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { ArrowUpRight, CircleAlert, Plus, RotateCcw, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -36,12 +36,13 @@ const runTone: Record<string, BadgeTone> = {
   waiting_input: "warning",
 };
 
-export function RunsPanel({ onNavigate, onCreatePlan }: { onNavigate?: Navigate; onCreatePlan?: () => void }) {
-  const tasks = useCapability<RecentTaskRun[]>("tasks.dispatch.recent");
-  const terminal = useCapability<TerminalRunRow[]>("automations.runs.list");
+export function RunsPanel({ active = true, onNavigate, onCreatePlan }: { active?: boolean; onNavigate?: Navigate; onCreatePlan?: () => void }) {
+  const tasks = useCapability<RecentTaskRun[]>("tasks.dispatch.recent", {}, { enabled: active });
+  const terminal = useCapability<TerminalRunRow[]>("automations.runs.list", {}, { enabled: active });
   const views = useTaskAutomationViews();
   const timeZone = useWorkbenchTimeZone();
   const [selection, setSelection] = useState<Selection | null>(null);
+  const shown = useRetainedValue(selection);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const tasksDisabled = disabled(tasks.error);
@@ -66,8 +67,8 @@ export function RunsPanel({ onNavigate, onCreatePlan }: { onNavigate?: Navigate;
   }, [tasks.data, tasks.error, terminal.data, views]);
   const needle = query.trim().toLocaleLowerCase();
   const rows = needle ? runs.filter(({ title }) => title.toLocaleLowerCase().includes(needle)) : runs;
-  const task = (tasks.error ? undefined : tasks.data)?.find(({ dispatch }) => selection?.kind === "task" && dispatch.runId === selection.id);
-  const selected = runs.find(({ id, kind }) => id === selection?.id && kind === selection.kind);
+  const task = (tasks.error ? undefined : tasks.data)?.find(({ dispatch }) => shown?.kind === "task" && dispatch.runId === shown.id);
+  const selected = runs.find(({ id, kind }) => id === shown?.id && kind === shown.kind);
   const taskError = tasksDisabled ? null : tasks.error;
   const terminalError = terminal.error;
   const failure = [taskError && `任务运行：${taskError.message}`, terminalError && `终端运行：${terminalError.message}`].filter(Boolean).join("；");
@@ -160,10 +161,10 @@ export function RunsPanel({ onNavigate, onCreatePlan }: { onNavigate?: Navigate;
           </Button>
         )}
       />
-      <Dialog open={selection !== null} title={selected?.title ?? t.runs.detail} wide testId="run-detail" onClose={() => setSelection(null)}>
-        {selection?.kind === "task" && task ? <ManagedRun key={selection.id} row={task} onNavigate={onNavigate} /> : null}
-        {selection?.kind === "terminal" ? <TerminalRun key={selection.id} id={selection.id} onNavigate={onNavigate} /> : null}
-        {selection?.kind === "task" && !task ? <p role="status">当前查询中没有这条运行记录。</p> : null}
+      <Dialog open={selection !== null && active} title={selected?.title ?? t.runs.detail} wide testId="run-detail" onClose={() => setSelection(null)} onClosed={() => setSelection(null)}>
+        {shown?.kind === "task" && task ? <ManagedRun key={shown.id} row={task} onNavigate={onNavigate} /> : null}
+        {shown?.kind === "terminal" ? <TerminalRun key={shown.id} id={shown.id} onNavigate={onNavigate} /> : null}
+        {shown?.kind === "task" && !task ? <p role="status">当前查询中没有这条运行记录。</p> : null}
       </Dialog>
     </>
   );
@@ -248,12 +249,15 @@ export function TerminalRun({ id, onNavigate }: { id: string; onNavigate: Naviga
           <>
             <dt>{t.runs.terminal}</dt>
             <dd>
-              <code>{data.sessionId}</code>{" "}
               {onNavigate ? (
                 <Button data-testid="run-open-terminal" onClick={() => onNavigate("homecli")}>
                   {t.runs.openTerminal}
                 </Button>
               ) : null}
+              <details>
+                <summary>会话标识</summary>
+                <code>{data.sessionId}</code>
+              </details>
             </dd>
           </>
         ) : null}

@@ -1,7 +1,8 @@
-import { DOMAIN_AUTOMATION_ACTIONS, type ActionDescriptor, type PlanListPageSchema, type PlanOperation } from "@huhu/contracts";
-import { Button, DataTable, Dialog, MasterDetailPane, Select } from "@huhu/ui";
+import { DOMAIN_AUTOMATION_ACTIONS, type ActionDescriptor, type HcObservationOption, type PlanListPageSchema, type PlanMutationResultSchema, type PlanOperation } from "@huhu/contracts";
+import { ActionMenu, AnchoredPopover, Badge, Button, CrossfadeSwitch, DataTable, Dialog, Field, IconButton, MasterDetailPane, SearchBox, Select, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import {
   AutomationPlanFields,
+  createPlanIntentId,
   readAutomationPlanLink,
   requestAutomationSource,
   requestOpenAgentSession,
@@ -10,12 +11,14 @@ import {
   useEngine,
   useModuleIcons,
   useSettingsPages,
+  useQueryClient,
   usePlanSubmission,
   writeAutomationPlanLink,
   type AutomationPlanDetail,
   type ModuleProps,
 } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
+import { ListFilter, MoreHorizontal, Plus } from "lucide-react";
 import type { z } from "zod";
 import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import { NewPlanDialog } from "./NewPlanDialog.js";
@@ -26,8 +29,12 @@ import { TerminalPlanApproval } from "./TerminalApproval.js";
 
 type Page = z.infer<typeof PlanListPageSchema>;
 type Filters = { managementKind: string; actionId: string; sourcePlugin: string; state: string; query: string };
+type Operation = Exclude<PlanOperation, "update">;
+type OperationRequest = { id: string; revision: string; operation: Operation };
+type Row = Page["plans"][number];
 const empty: Filters = { managementKind: "", actionId: "", sourcePlugin: "", state: "", query: "" };
 const stateLabel = { scheduled: "已安排", paused: "已暂停", blocked: "受阻", finished: "已结束", retired: "已移除" };
+const operationSuccess = { pause: "计划已暂停", resume: "计划已启用", delete: "计划已删除", restoreDefaults: "已恢复计划默认值", runNow: "已受理运行请求" };
 const operationLabel = { pause: "暂停", resume: "恢复", delete: "删除计划", restoreDefaults: "还原默认值", runNow: "立即运行" };
 const navigation = new WeakMap<ReturnType<typeof useEngine>, { filter: Filters; cursors: string[] }>();
 export function PlanDirectory({
@@ -55,8 +62,14 @@ export function PlanDirectory({
   const [localId, setLocalId] = useState(() => readAutomationPlanLink(engine.vaultId));
   const id = selection ? selection.id : localId;
   const setId = selection?.set ?? setLocalId;
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<"open" | "closing" | null>(null);
+  const [filterOpen, setFilterOpen] = useState<"open" | "closing" | null>(null);
+  const [operation, setOperation] = useState<OperationRequest | null>(null);
+  const [paneLayout, setPaneLayout] = useState<"split" | "stack">("split");
+  const feedback = useWorkbenchFeedback(`automations:${engine.vaultId}`);
+  const clearOperation = () => setOperation(null);
   const filterLabels = useId();
+  const [filterAnchor, setFilterAnchor] = useState<HTMLButtonElement | null>(null);
   const fallback = useRef<HTMLInputElement>(null);
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const catalog = useCapability<{ actions: ActionDescriptor[] }>("automations.plans.actions", {}, { enabled: active });
@@ -78,14 +91,20 @@ export function PlanDirectory({
     if (requestedPlan.id) {
       setId(requestedPlan.id);
       writeAutomationPlanLink(engine.vaultId, requestedPlan.id);
-    } else setCreating(true);
+    } else setCreating("open");
     onPlanRequestHandled?.();
   }, [active, requestedPlan, onPlanRequestHandled, engine.vaultId]);
-  const change = async (key: keyof Filters, value: string) => {
-    if (beforeLeave && !(await beforeLeave())) return;
-    setFilter({ ...filter, [key]: value });
+  const change = async (values: Partial<Filters>) => {
+    if (beforeLeave && !(await beforeLeave())) return false;
+    setFilter((current) => ({ ...current, ...values }));
     setCursors([]);
     select(null);
+    return true;
+  };
+  const selectPlan = async (value: string) => {
+    if (beforeLeave && !(await beforeLeave())) return false;
+    select(value);
+    return true;
   };
   const reload = async () => {
     await Promise.all([list.refetch(), detail.refetch()]);
@@ -115,61 +134,34 @@ export function PlanDirectory({
     else if (plugin === "ledger") onNavigate?.("ledger", "recurring");
     else onNavigate?.(plugin === "kernel" ? "home" : plugin);
   }
-  if (!active) return null;
   return (
     <section className="automations-plan-directory" data-testid="plan-directory">
-      <header className="automations-plan-heading">
+      <header className="automations-plan-heading" data-control-toolbar>
         <h1>计划</h1>
-        <AutomaticRunControl compact />
-        {canCreate && <Button onClick={() => setCreating(true)}>新建计划</Button>}
+        {canCreate && (
+          <Button variant="primary" icon={Plus} onClick={() => setCreating("open")}>
+            新建计划
+          </Button>
+        )}
       </header>
       <div className="automations-plan-filters" data-control-toolbar>
-        <label>
-          搜索计划
-          <input ref={fallback} type="search" maxLength={256} value={filter.query} onChange={(e) => change("query", e.currentTarget.value)} />
-        </label>
-        <label>
-          <span id={filterLabels + "-managementKind"}>管理方式</span>
-          <Select aria-labelledby={filterLabels + "-managementKind"} value={filter.managementKind} onChange={(e) => change("managementKind", e.currentTarget.value)}>
-            <option value="">全部</option>
-            <option value="builtin">内置</option>
-            <option value="user">用户创建</option>
-          </Select>
-        </label>
-        <label>
-          <span id={filterLabels + "-sourcePlugin"}>来源</span>
-          <Select aria-labelledby={filterLabels + "-sourcePlugin"} value={filter.sourcePlugin} onChange={(e) => change("sourcePlugin", e.currentTarget.value)}>
-            <option value="">全部来源</option>
-            {Array.from(new Set([...actions.map((a) => a.pluginId), ...(list.data?.plans.map((p) => p.source.plugin) ?? []), filter.sourcePlugin].filter(Boolean))).map((id) => (
-              <option key={id} value={id}>
-                {planSourceName(id)}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label>
-          <span id={filterLabels + "-actionId"}>动作</span>
-          <Select aria-labelledby={filterLabels + "-actionId"} value={filter.actionId} onChange={(e) => change("actionId", e.currentTarget.value)}>
-            <option value="">全部动作</option>
-            {actions.map((a) => (
-              <option key={a.actionId} value={a.actionId}>
-                {a.title}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label>
-          <span id={filterLabels + "-state"}>状态</span>
-          <Select aria-labelledby={filterLabels + "-state"} value={filter.state} onChange={(e) => change("state", e.currentTarget.value)}>
-            <option value="">全部状态</option>
-            {Object.entries(stateLabel).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <SearchBox inputRef={fallback} label="搜索计划" placeholder="搜索计划" maxLength={256} value={filter.query} onChange={(query) => void change({ query })} />
+        <IconButton ref={setFilterAnchor} icon={ListFilter} label="筛选计划" aria-haspopup="dialog" aria-expanded={filterOpen === "open"} onClick={() => setFilterOpen("open")} />
+        <AutomaticRunControl compact />
       </div>
+      {filterOpen && (
+        <PlanFilterDialog
+          initial={filter}
+          actions={actions}
+          sources={list.data?.plans.map((plan) => plan.source.plugin) ?? []}
+          labelId={filterLabels}
+          anchor={filterAnchor}
+          open={filterOpen === "open"}
+          close={() => setFilterOpen("closing")}
+          closed={() => setFilterOpen(null)}
+          apply={change}
+        />
+      )}
       {catalog.error && (
         <p role="alert">
           {catalog.error.message} <Button onClick={() => void catalog.refetch()}>重读动作目录</Button>
@@ -181,6 +173,7 @@ export function PlanDirectory({
           breakpoint={820}
           containerSelector=".automations-center-host"
           open={!!id}
+          onLayoutChange={setPaneLayout}
           onBack={async () => {
             if (!beforeLeave || (await beforeLeave())) select(null);
           }}
@@ -212,13 +205,7 @@ export function PlanDirectory({
                     id: "title",
                     header: "计划",
                     cell: (p) => (
-                      <Button
-                        data-testid="rule-row"
-                        aria-label={`打开自动化 ${p.title}`}
-                        onClick={async () => {
-                          if (!beforeLeave || (await beforeLeave())) select(p.planId);
-                        }}
-                      >
+                      <Button data-testid="rule-row" aria-label={`打开计划 ${p.title}`} onClick={() => void selectPlan(p.planId)}>
                         {p.title}
                       </Button>
                     ),
@@ -238,49 +225,86 @@ export function PlanDirectory({
                     header: "状态与最近结果",
                     cell: (p) => (
                       <>
-                        {stateLabel[p.state]} · {p.lastOccurrence ? occurrenceStateLabel[p.lastOccurrence.state] : "尚未运行"}
+                        <span className="automations-plan-status" key={p.state}>
+                          <Badge tone={p.state === "scheduled" ? "success" : p.state === "blocked" ? "warning" : "neutral"}>{stateLabel[p.state]}</Badge>
+                        </span>
+                        <span> · {p.lastOccurrence ? occurrenceStateLabel[p.lastOccurrence.state] : "尚未运行"}</span>
                       </>
                     ),
                   },
                 ]}
+                rowActionsWidth={52}
+                rowActions={(row) => (
+                  <PlanRowActions
+                    row={row}
+                    writable={writable}
+                    openPlan={() => void selectPlan(row.planId)}
+                    openHistory={async () => {
+                      if (!beforeLeave || (await beforeLeave())) onOpenRuns(row.planId);
+                    }}
+                    operate={async (request) => {
+                      if (await selectPlan(row.planId)) setOperation(request);
+                    }}
+                  />
+                )}
               />
               {(cursors.length > 0 || list.data?.nextCursor) && (
-                <div>
+                <nav className="automations-pagination" data-control-toolbar aria-label="计划分页">
+                  <span role="status">
+                    第 {cursors.length + 1} 页 · 显示 {list.data?.plans.length ?? 0} 条
+                  </span>
                   <Button disabled={!cursors.length} onClick={() => setCursors(cursors.slice(0, -1))}>
                     上一页
                   </Button>
                   <Button disabled={!list.data?.nextCursor} onClick={() => list.data?.nextCursor && setCursors([...cursors, list.data.nextCursor])}>
                     下一页
                   </Button>
-                </div>
+                </nav>
               )}
             </section>
           }
           detail={
-            id ? (
-              <section className="automations-plan-inspector" data-testid="rule-detail">
-                {detail.error ? (
-                  <p role="alert">
-                    {detail.error.message}
-                    <Button onClick={() => void detail.refetch()}>重新读取</Button>
-                  </p>
-                ) : detail.data ? (
-                  <Inspector
-                    registerLeaveGuard={registerLeaveGuard}
-                    key={id}
-                    plan={detail.data}
-                    writable={writable}
-                    reload={reload}
-                    history={async () => {
-                      if (!beforeLeave || (await beforeLeave())) onOpenRuns(id);
-                    }}
-                    source={onNavigate && hasSource(detail.data.source.plugin) ? () => openSource(detail.data!) : undefined}
-                  />
-                ) : (
-                  <p role="status">{detail.isPending ? "正在读取计划…" : "原计划已移除或不可访问。"}</p>
-                )}
-              </section>
-            ) : null
+            <CrossfadeSwitch
+              className="automations-inspector-switch"
+              activeKey={id}
+              mode={paneLayout === "split" ? "peer" : "instant"}
+              panes={
+                id
+                  ? [
+                      {
+                        key: id,
+                        node: (
+                          <section className="automations-plan-inspector" data-testid="rule-detail">
+                            {detail.error ? (
+                              <p role="alert">
+                                {detail.error.message}
+                                <Button onClick={() => void detail.refetch()}>重新读取</Button>
+                              </p>
+                            ) : detail.data ? (
+                              <Inspector
+                                registerLeaveGuard={registerLeaveGuard}
+                                key={id}
+                                plan={detail.data}
+                                writable={writable}
+                                feedback={feedback}
+                                request={operation?.id === id ? operation : null}
+                                handled={clearOperation}
+                                reload={reload}
+                                history={async () => {
+                                  if (!beforeLeave || (await beforeLeave())) onOpenRuns(id);
+                                }}
+                                source={onNavigate && hasSource(detail.data.source.plugin) ? () => openSource(detail.data!) : undefined}
+                              />
+                            ) : (
+                              <p role="status">{detail.isPending ? "正在读取计划…" : "原计划已移除或不可访问。"}</p>
+                            )}
+                          </section>
+                        ),
+                      },
+                    ]
+                  : []
+              }
+            />
           }
         />
       </div>
@@ -288,15 +312,118 @@ export function PlanDirectory({
         <NewPlanDialog
           registerLeaveGuard={registerLeaveGuard}
           actions={actions}
-          close={() => setCreating(false)}
+          open={creating === "open"}
+          close={() => setCreating("closing")}
+          onClosed={() => setCreating(null)}
           saved={(p) => {
-            setCreating(false);
-            select(p);
+            setCreating("closing");
+            if (active) select(p);
+            feedback("计划已创建");
             void list.refetch();
           }}
         />
       )}
     </section>
+  );
+}
+
+function PlanFilterDialog({
+  initial,
+  actions,
+  sources,
+  labelId,
+  anchor,
+  open,
+  close,
+  closed,
+  apply,
+}: {
+  initial: Filters;
+  actions: readonly ActionDescriptor[];
+  sources: string[];
+  labelId: string;
+  anchor: HTMLElement | null;
+  open: boolean;
+  close(): void;
+  closed(): void;
+  apply(values: Partial<Filters>): Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const fields = [
+    {
+      key: "managementKind",
+      label: "管理方式",
+      entries: [
+        ["builtin", "内置"],
+        ["user", "用户创建"],
+      ],
+    },
+    { key: "sourcePlugin", label: "来源", entries: [...new Set([...actions.map(({ pluginId }) => pluginId), ...sources, initial.sourcePlugin].filter(Boolean))].map((id) => [id, planSourceName(id)]) },
+    { key: "actionId", label: "动作", entries: actions.map(({ actionId, title }) => [actionId, title]) },
+    { key: "state", label: "状态", entries: Object.entries(stateLabel) },
+  ] as const;
+  const applyDraft = async (values: Filters) => {
+    const { query: _query, ...filters } = values;
+    if (open && (await apply(filters))) close();
+  };
+  return (
+    <AnchoredPopover anchor={anchor} open={open} onOpenChange={(next) => !next && close()} onClosed={closed} align="end" autoFocus role="dialog" aria-label="筛选计划" className="automations-filter-popover">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void applyDraft(draft);
+        }}
+      >
+        <div className="hu-form-body">
+          {fields.map(({ key, label, entries }) => (
+            <Field key={key} label={label} htmlFor={labelId + key}>
+              <Select id={labelId + key} value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.currentTarget.value })}>
+                <option value="">全部</option>
+                {entries.map(([id, name]) => (
+                  <option value={id} key={id}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ))}
+        </div>
+        <div className="automations-filter-actions" data-control-toolbar>
+          <Button variant="ghost" onClick={() => void applyDraft(empty)}>
+            清除筛选
+          </Button>
+          <Button type="submit" variant="primary">
+            应用筛选
+          </Button>
+        </div>
+      </form>
+    </AnchoredPopover>
+  );
+}
+
+function PlanRowActions({ row, writable, openPlan, openHistory, operate }: { row: Row; writable: boolean; openPlan(): void; openHistory(): void; operate(request: OperationRequest): void }) {
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const query = useCapability<AutomationPlanDetail | null>("automations.plans.read", { planId: row.planId }, { enabled: open && writable });
+  const label = `更多操作 ${row.title}`;
+  const plan = query.data;
+  const operations = writable && plan?.revision === row.revision ? plan.policy.allowedOperations.filter((op) => op !== "update") : [];
+  return (
+    <>
+      <IconButton ref={setAnchor} icon={MoreHorizontal} label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((current) => !current)} />
+      <ActionMenu
+        open={open}
+        anchor={anchor}
+        align="end"
+        label={label}
+        onOpenChange={setOpen}
+        items={[
+          { id: "open", label: "打开计划", run: openPlan },
+          { id: "history", label: "查看触发记录", run: openHistory },
+          ...operations.map((operation) => ({ id: operation, label: operationLabel[operation], run: () => operate({ id: row.planId, revision: row.revision, operation }) })),
+        ]}
+      />
+    </>
   );
 }
 
@@ -307,6 +434,9 @@ function Inspector({
   source,
   history,
   registerLeaveGuard,
+  feedback,
+  request,
+  handled,
 }: {
   registerLeaveGuard: ModuleProps["registerLeaveGuard"];
   plan: AutomationPlanDetail;
@@ -314,18 +444,73 @@ function Inspector({
   reload(): Promise<unknown>;
   source: (() => void) | undefined;
   history(): void;
+  feedback: ReturnType<typeof useWorkbenchFeedback>;
+  request: OperationRequest | null;
+  handled(): void;
 }) {
   const write = usePlanSubmission("operate:" + plan.planId);
   const engine = useEngine();
-  const [confirm, setConfirm] = useState<Exclude<PlanOperation, "update"> | null>(null);
-  const [feedback, setFeedback] = useState("");
+  const cache = useQueryClient();
+  const [confirm, setConfirm] = useState<OperationRequest | null>(null);
+  const displayed = useRetainedValue(confirm);
   const cancel = useRef<HTMLButtonElement>(null);
-  const revision = useRef(plan.revision);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [plan.planId]);
-  const operation = confirm;
+  useEffect(() => {
+    if (!request) return;
+    if (writable && request.revision === plan.revision && plan.policy.allowedOperations.includes(request.operation) && !write.original) setConfirm(request);
+    else feedback("计划已变化，请重新核对后操作", "error");
+    handled();
+  }, [request, plan.revision, plan.policy.allowedOperations, writable, write.original, feedback, handled]);
+
+  async function submit(input: OperationRequest) {
+    const result = await write.submit("automations.plans." + input.operation, { planId: input.id, expectedRevision: input.revision });
+    if (!result) return;
+    if (result.outcome === "not-accepted") {
+      feedback("计划操作未完成", "error");
+      return;
+    }
+    setConfirm(null);
+    const message = operationSuccess[input.operation];
+    if (result.outcome === "completed" && (input.operation === "pause" || input.operation === "resume")) {
+      const next = input.operation === "pause" ? "resume" : "pause";
+      const receipt = result.plan;
+      const intentId = createPlanIntentId();
+      let used = false;
+      feedback(message, "success", {
+        duration: 5000,
+        action: { label: "撤销", onClick: () => void undo() },
+      });
+      async function undo() {
+        if (used) return;
+        used = true;
+        try {
+          const inverse = await engine.call<z.infer<typeof PlanMutationResultSchema>>(
+            "automations.plans." + next,
+            {
+              planId: receipt.planId,
+              expectedRevision: receipt.revision,
+              intentId,
+            },
+            { write: true, idempotencyKey: intentId },
+          );
+          if (inverse.outcome === "completed") feedback("已撤销，" + operationSuccess[next]);
+          else feedback("撤销未完成，请重新查看计划", "error");
+        } catch {
+          feedback("无法确认撤销结果，请重新查看计划", "error");
+        } finally {
+          await cache.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && ["automations.plans.read", "automations.plans.list"].includes(String(queryKey[1])) });
+        }
+      }
+    } else {
+      feedback(message);
+    }
+    await reload();
+  }
+
+  const operation = displayed?.operation;
   return (
     <>
       <h2 ref={heading} tabIndex={-1} data-detail-focus>
@@ -335,23 +520,17 @@ function Inspector({
         {plan.managementKind === "builtin" ? "内置计划" : "用户计划"} · {plan.action.title} · {stateLabel[plan.state]}
       </p>
       <p>{plan.scheduleSummary}</p>
+      <PlanTarget plan={plan} />
       {plan.availability.state === "blocked" && <p role="status">{plan.availability.reason === "needs-adjustment" ? "请调整计划" : blockedLabel[plan.availability.reason]}</p>}
       {!writable && <p>当前资料库只读。</p>}
-      <AutomationPlanFields registerLeaveGuard={registerLeaveGuard} plan={plan} writable={writable} reload={reload} />
+      <AutomationPlanFields registerLeaveGuard={registerLeaveGuard} plan={plan} writable={writable} reload={reload} onSaved={() => feedback("计划已更新")} />
       {plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal && writable && plan.state !== "retired" && engine.endpoint.host.kind === "desktop" && <TerminalPlanApproval planId={plan.planId} revision={plan.revision} />}
-      <div className="row">
+      <div className="row" data-control-toolbar>
         {writable &&
           plan.policy.allowedOperations
             .filter((op) => op !== "update")
             .map((op) => (
-              <Button
-                key={op}
-                disabled={write.busy || !!write.original}
-                onClick={() => {
-                  revision.current = plan.revision;
-                  setConfirm(op);
-                }}
-              >
+              <Button key={op} disabled={write.busy || !!write.original} onClick={() => setConfirm({ id: plan.planId, revision: plan.revision, operation: op })}>
                 {operationLabel[op]}
               </Button>
             ))}
@@ -362,46 +541,72 @@ function Inspector({
         <Button
           onClick={() => {
             const op = write.original?.capability.split(".").at(-1);
-            if (op && Object.hasOwn(operationLabel, op)) setConfirm(op as keyof typeof operationLabel);
+            const original = write.original?.input;
+            if (op && Object.hasOwn(operationLabel, op) && original?.["planId"] === plan.planId && typeof original["expectedRevision"] === "string") {
+              setConfirm({ id: plan.planId, revision: original["expectedRevision"], operation: op as Operation });
+            }
           }}
         >
           核对原请求
         </Button>
       )}
-      {feedback && <p role="status">{feedback}</p>}
-      {write.message && <p role="alert">{write.message}</p>}
-      {operation && (
+      {write.message && !confirm && <p role="alert">{write.message}</p>}
+      {displayed && operation && (
         <Dialog
-          open
+          open={confirm !== null}
           title={operationLabel[operation]}
           initialFocusRef={cancel}
           onClose={() => {
             if (!write.busy) setConfirm(null);
           }}
           busy={write.busy}
+          actions={
+            <>
+              <Button ref={cancel} disabled={write.busy} onClick={() => setConfirm(null)}>
+                取消
+              </Button>
+              <Button
+                variant={operation === "delete" ? "danger" : "primary"}
+                loading={write.busy}
+                onClick={() => {
+                  if (confirm && writable) void submit(confirm);
+                }}
+              >
+                {write.original ? "核对原请求" : "确认" + operationLabel[operation]}
+              </Button>
+            </>
+          }
         >
           <p>
             {operationLabel[operation]}「{plan.title}」 · {plan.action.title}
           </p>
-          <Button ref={cancel} disabled={write.busy} onClick={() => setConfirm(null)}>
-            取消
-          </Button>
           {operation === "runNow" && <p>立即运行将产生真实效果。</p>}
-          <Button
-            disabled={write.busy}
-            onClick={async () => {
-              const result = await write.submit("automations.plans." + operation, { planId: plan.planId, expectedRevision: revision.current });
-              if (result) {
-                setConfirm(null);
-                setFeedback(result.outcome === "admitted" ? "已受理 " + result.occurrence.occurrenceId : result.outcome === "completed" ? "计划已更新。" : "");
-                await reload();
-              }
-            }}
-          >
-            {write.original ? "核对原请求" : "确认" + operationLabel[operation]}
-          </Button>
+          {write.message && <p role="alert">{write.message}</p>}
         </Dialog>
       )}
     </>
   );
+}
+
+function PlanTarget({ plan }: { plan: AutomationPlanDetail }) {
+  const target = plan.target;
+  const task = useCapability<{ title: string }>("tasks.read", { id: target.id }, { enabled: target.kind === "task" });
+  const spaces = useCapability<{ id: string; name: string }[]>("homecli.workspaces.local.list", {}, { enabled: target.kind === "space" });
+  const drafts = useCapability<{ drafts: { draftId: string; subject: string }[] }>("mail.drafts.automationChoices", {}, { enabled: target.kind === "mail-draft" });
+  const sessions = useCapability<{ id: string; name: string }[]>("homecli.sessions.list", {}, { enabled: target.kind === "homecli-observation" && !target.id.startsWith("[") });
+  const observations = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: target.kind === "homecli-observation" && target.id.startsWith("[") });
+  const vault = useCapability<{ name: string }>("vault.info", {}, { enabled: target.kind === "vault" });
+  const label = plan.action.selectors.find((selector) => selector.selectorId === plan.action.targetSelectorId)?.label;
+  const name =
+    task.data?.title ??
+    spaces.data?.find(({ id }) => id === target.id)?.name ??
+    drafts.data?.drafts.find(({ draftId }) => draftId === target.id)?.subject ??
+    sessions.data?.find(({ id }) => id === target.id)?.name ??
+    observations.data?.find(({ target: t }) => JSON.stringify([t.kind, t.id, t.coreId, t.machineId, ...("processGeneration" in t ? [t.processGeneration] : [])]) === target.id)?.title ??
+    (target.kind === "vault" ? (vault.data?.name ?? "当前资料库") : null);
+  return label ? (
+    <p>
+      {label} · {name || plan.title}
+    </p>
+  ) : null;
 }
