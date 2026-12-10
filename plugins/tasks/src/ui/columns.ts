@@ -46,18 +46,6 @@ export function resolveColumns({ width, sidebarHidden, hasDetail, chosen }: { wi
   return { sidebar, detail, sidebarMax, detailMax };
 }
 
-/** 分隔线的键盘调整：方向键每次 16px，Home 还原标准宽度，End 到上限。左栏向右拉变宽，详情栏向左拉变宽。 */
-export function stepColumn(column: Column, current: number, key: string, max: number): number | null {
-  const { min, standard } = COLUMN_WIDTHS[column];
-  if (key === "Home") return standard;
-  if (key === "End") return max;
-  const grow = column === "sidebar" ? "ArrowRight" : "ArrowLeft";
-  const shrink = column === "sidebar" ? "ArrowLeft" : "ArrowRight";
-  if (key === grow) return clamp(current + KEY_STEP, min, max);
-  if (key === shrink) return clamp(current - KEY_STEP, min, max);
-  return null;
-}
-
 /** 栏宽按设备保存（不分 Vault）。 */
 export const COLUMN_STORAGE_KEY = "huhu.tasks.columns";
 

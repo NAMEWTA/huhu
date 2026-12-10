@@ -1,19 +1,44 @@
 import { Check, type LucideIcon } from "lucide-react";
-import type { ComponentPropsWithRef } from "react";
+import type { AriaAttributes, ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 
-type ContentButtonProps = Omit<ComponentPropsWithRef<"button">, "style"> & {
-  /** A preview uses the same action node, with label and summary stacked. */
-  layout?: "inline" | "preview";
-};
+interface ActionProps extends AriaAttributes, Pick<ComponentPropsWithRef<"button">, "ref" | "id" | "title" | "disabled" | "onClick" | "onFocus" | "onBlur" | "onKeyDown" | "onKeyUp"> {
+  className?: never;
+  style?: never;
+  [attribute: `data-${string}`]: string | number | boolean | undefined;
+}
 
-/** An action whose visible contents also serve as the row, card or heading label. */
-export function ContentButton({ layout = "inline", className = "", type = "button", onClick, ...props }: ContentButtonProps) {
+type ContentVariant = "text" | "row" | "preview" | "navigation" | "disclosure" | "property" | "link" | "chip" | "compact-chip" | "card" | "footer" | "calendar-day";
+
+interface ContentButtonProps extends ActionProps {
+  children: ReactNode;
+  variant?: ContentVariant;
+  tone?: "accent" | "warning" | "danger" | undefined;
+}
+
+function ActionButton({
+  action,
+  decoration,
+  geometry,
+  type = "button",
+  children,
+  ...appearance
+}: {
+  action: ActionProps;
+  type?: "button" | "submit";
+  decoration: string;
+  geometry?: CSSProperties;
+  children: ReactNode;
+  "data-content-variant"?: ContentVariant;
+  "data-content-tone"?: ContentButtonProps["tone"];
+}) {
+  const { style: _style, className: _className, onClick, ...props } = action;
   return (
     <button
       {...props}
+      {...appearance}
       type={type}
-      className={`hu-content-button ${className}`.trimEnd()}
-      data-content-layout={layout}
+      className={decoration}
+      style={geometry}
       onClick={(event) => {
         if (props["aria-disabled"] === true || props["aria-disabled"] === "true") {
           event.preventDefault();
@@ -21,34 +46,47 @@ export function ContentButton({ layout = "inline", className = "", type = "butto
         }
         onClick?.(event);
       }}
-    />
+    >
+      {children}
+    </button>
   );
 }
 
-type CompletionButtonProps = Omit<ContentButtonProps, "layout" | "children" | "disabled"> & {
+/** A button whose contents also serve as the visible row, card, or heading label. */
+export function ContentButton({ variant = "text", tone, children, ...props }: ContentButtonProps) {
+  return (
+    <ActionButton action={props} decoration={variant === "footer" ? "hu-control-content hu-card-footer-link" : "hu-control-content"} data-content-variant={variant} data-content-tone={tone}>
+      {children}
+    </ActionButton>
+  );
+}
+
+interface CompletionButtonProps extends Omit<ActionProps, "disabled"> {
   label: string;
   state: "available" | "waiting" | "complete";
-};
+}
 
-export function CompletionButton({ className = "", label, state, ...props }: CompletionButtonProps) {
+export function CompletionButton({ label, state, ...props }: CompletionButtonProps) {
   return (
-    <ContentButton {...props} className={`hu-completion-button ${className}`.trimEnd()} aria-label={label}>
+    <ActionButton action={props} decoration="hu-control-completion" aria-label={label}>
       <span className="hu-completion-indicator" data-state={state} aria-hidden>
         {state === "complete" && <Check size={14} aria-hidden />}
       </span>
-    </ContentButton>
+    </ActionButton>
   );
 }
 
-type RoundSubmitButtonProps = Omit<ContentButtonProps, "layout" | "children" | "type"> & {
+interface RoundSubmitButtonProps extends ActionProps {
   icon: LucideIcon;
   label: string;
-};
+  /** Pixel diameter of the visible circle. The core enforces the coarse-pointer hit size. */
+  diameter?: number;
+}
 
-export function RoundSubmitButton({ className = "", icon: Icon, label, ...props }: RoundSubmitButtonProps) {
+export function RoundSubmitButton({ icon: Icon, label, diameter, ...props }: RoundSubmitButtonProps) {
   return (
-    <ContentButton {...props} className={`hu-round-submit ${className}`.trimEnd()} type="submit" aria-label={label}>
+    <ActionButton action={props} decoration="hu-control-round-submit" type="submit" aria-label={label} {...(diameter !== undefined && { geometry: { inlineSize: diameter, blockSize: diameter } })}>
       <Icon className="hu-control-icon" aria-hidden />
-    </ContentButton>
+    </ActionButton>
   );
 }

@@ -1,6 +1,7 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { t } from "./i18n.js";
 import type { Settings, TaskDto } from "@huhu/contracts";
-import { Badge, EmptyState, IconButton, Segmented } from "@huhu/ui";
+import { Badge, EmptyState, IconButton, Segmented, Select } from "@huhu/ui";
 import { CapabilityError, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
 import { ArrowRight, CheckCircle2, ChevronRight, Plus, Square } from "lucide-react";
 import { useCallback, useState, type ComponentProps } from "react";
@@ -120,9 +121,9 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
           {matching.length === 0 ? <EmptyState icon={CheckCircle2} title={filter === "today" ? "今天没有待办任务" : "任务都完成了"} /> : null}
         </div>
       )}
-      <button type="button" className="hu-card-footer-link" onClick={() => onNavigate("tasks")}>
+      <ContentButton variant="footer" onClick={() => onNavigate("tasks")}>
         查看所有任务 <ArrowRight size={14} aria-hidden />
-      </button>
+      </ContentButton>
     </div>
   );
 }
@@ -131,10 +132,10 @@ export function TasksHomeWidgetConfig({ config, onChange, disabled }: ComponentP
   return (
     <label className="row">
       显示任务
-      <select disabled={disabled} value={taskFilter(config)} onChange={(event) => onChange({ filter: event.target.value })}>
+      <Select disabled={disabled} value={taskFilter(config)} onChange={(event) => onChange({ filter: event.target.value })}>
         <option value="all">全部待办</option>
         <option value="today">今日</option>
-      </select>
+      </Select>
     </label>
   );
 }

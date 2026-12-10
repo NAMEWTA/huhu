@@ -4,6 +4,7 @@ export const controlMotion = {
   popIn: "hu-motion-pop-in",
   count: "hu-motion-count",
   opacity: "hu-motion-opacity",
+  highlightIn: "hu-motion-highlight-in",
   highlight: "hu-motion-highlight",
   chevron: "hu-motion-chevron",
   disclosure: "hu-motion-disclosure",

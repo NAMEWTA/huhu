@@ -49,6 +49,7 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   /** 无障碍名称，同时作为悬停提示。 */
   label: string;
   controlSize?: ControlSize;
+  iconClassName?: string;
   /** Explicit glyph size for app-specific symbols such as the 12px tab close. */
   size?: number;
 }
@@ -58,7 +59,7 @@ export function SecretVisibilityButton({ visible, onChange }: { visible: boolean
   return <IconButton icon={visible ? EyeOff : Eye} label={visible ? "隐藏密钥" : "显示密钥"} aria-pressed={visible} onClick={() => onChange(!visible)} />;
 }
 
-export function IconButton({ icon: Icon, label, size, controlSize, className = "", onClick, ...rest }: IconButtonProps) {
+export function IconButton({ icon: Icon, label, size, controlSize, className = "", iconClassName, onClick, ...rest }: IconButtonProps) {
   return (
     <button
       type="button"
@@ -75,7 +76,7 @@ export function IconButton({ icon: Icon, label, size, controlSize, className = "
         onClick?.(event);
       }}
     >
-      <Icon {...(size === undefined ? { className: "hu-control-icon" } : { size })} aria-hidden />
+      <Icon {...(size === undefined ? { className: `hu-control-icon ${iconClassName ?? ""}`.trimEnd() } : { size, className: iconClassName })} aria-hidden />
     </button>
   );
 }

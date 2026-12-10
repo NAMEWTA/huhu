@@ -1,4 +1,5 @@
 import * as React from "react";
+import { controlMotion } from "./control-motion.js";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 
 export interface SwipeCategory<T extends string = string> {
@@ -25,6 +26,7 @@ export interface SwipeCategoryBarProps<T extends string = string> {
   panelLayout?: "fill" | "content";
   /** Rendered between the bar and the panels; it does not move with them. */
   toolbar?: React.ReactNode;
+  animateCounts?: boolean;
   className?: string;
   barClassName?: string;
   panelClassName?: string;
@@ -61,7 +63,7 @@ function readProgress(indicator: HTMLElement, fallback: number) {
  * A vertical gesture is left to the browser (touch-action: pan-y) and a drag only starts on the bar itself, so row
  * swipes inside a panel are never competed with. Reduced motion lands in the final state at once.
  */
-export function SwipeCategoryBar<T extends string = string>({ categories, value, onChange, label, renderPanel, panelLayout = "fill", toolbar, className = "", barClassName = "", panelClassName = "", testId }: SwipeCategoryBarProps<T>) {
+export function SwipeCategoryBar<T extends string = string>({ categories, value, onChange, label, renderPanel, panelLayout = "fill", toolbar, animateCounts = false, className = "", barClassName = "", panelClassName = "", testId }: SwipeCategoryBarProps<T>) {
   const { reduced } = useMotionPolicy();
   const baseId = React.useId();
   const barRef = React.useRef<HTMLDivElement>(null);
@@ -299,7 +301,7 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
           >
             <span className="hu-swipe-label">{category.label}</span>
             {category.count === undefined ? null : (
-              <span id={`${baseId}-count-${category.value}`} className="hu-swipe-count" aria-hidden="true">
+              <span key={animateCounts ? category.count : undefined} id={`${baseId}-count-${category.value}`} className={animateCounts ? `hu-swipe-count ${controlMotion.count}` : "hu-swipe-count"} aria-hidden="true">
                 {category.count}
               </span>
             )}

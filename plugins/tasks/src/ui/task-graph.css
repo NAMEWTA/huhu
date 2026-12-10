@@ -97,10 +97,6 @@
     font: inherit;
     text-align: start;
   }
-  .tasks-graph:not([data-reduced-motion]) .react-flow__edge,
-  .tasks-graph:not([data-reduced-motion]) .tasks-gnode {
-    transition: opacity var(--motion-opacity-fast) var(--ease-out);
-  }
   .tasks-gnode.is-ready {
     border-color: var(--success-text);
     background: var(--success-bg);
@@ -151,19 +147,9 @@
     accent-color: var(--accent-strong);
     cursor: inherit;
   }
-  .tasks-gnode-pick > input:focus-visible,
-  .tasks-gnode-open:focus-visible {
+  .tasks-gnode-pick > input:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
-  }
-  .tasks-gnode-open {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
   }
   .tasks-gnode-title {
     display: -webkit-box;
@@ -186,7 +172,7 @@
     gap: 3px;
     font-size: inherit;
   }
-  .tasks-gnode-meta .tasks-chip > span:last-child {
+  .tasks-gnode-meta > :first-child > span:last-child {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

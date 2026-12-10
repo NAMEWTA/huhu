@@ -11,7 +11,7 @@ interface AdjustableSeparatorProps {
   onChange(value: number): void;
   onReset(): void;
   className?: string;
-  style?: CSSProperties;
+  style?: CSSProperties | undefined;
   "data-column"?: string;
 }
 
