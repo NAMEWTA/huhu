@@ -1,5 +1,7 @@
+import type { AutomationPlanSummarySchema } from "@huhu/contracts";
+import type { z } from "zod";
 import { Button } from "@huhu/ui";
-import { useAutomationHomeSummary, useEngine, useWorkbenchTimeZone, writeAutomationPlanLink } from "@huhu/workbench";
+import { useCapability, useEngine, useWorkbenchTimeZone, writeAutomationPlanLink } from "@huhu/workbench";
 import { ArrowRight } from "lucide-react";
 import { planSourceName } from "../shared/plan-directory.js";
 import { formatMoment } from "./plan-presentation.js";
@@ -7,7 +9,7 @@ import { formatMoment } from "./plan-presentation.js";
 export function AutomationHomeWidget({ onNavigate }: { onNavigate: (id: string) => void }) {
   const { vaultId } = useEngine();
   const { zone } = useWorkbenchTimeZone();
-  const summary = useAutomationHomeSummary();
+  const summary = useCapability<{ enabled: number; blocked: number; next: z.infer<typeof AutomationPlanSummarySchema> | null }>("automations.plans.summary");
   const next = summary.data?.next;
 
   return (

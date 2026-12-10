@@ -1,15 +1,18 @@
 import type { PlanDraft, PlanPreviewSchema } from "@huhu/contracts";
 import { Button } from "@huhu/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { useCapability } from "./engine-client/react.js";
 import { usePlanSubmission } from "./AutomationPlanFields.js";
 
-export function PlanPreviewSave({ draft, scope, writable, saved, onBusy }: { draft: PlanDraft | null; scope: string; writable: boolean; saved(id: string): void; onBusy?(value: boolean): void }) {
+export function PlanPreviewSave({ draft, scope, writable, saved, onBusy, onPending }: { draft: PlanDraft | null; scope: string; writable: boolean; saved(id: string): void; onPending?(value: boolean): void; onBusy?(value: boolean): void }) {
   const [requested, setRequested] = useState<PlanDraft | null>(null);
   const current = draft !== null && JSON.stringify(requested) === JSON.stringify(draft);
   const preview = useCapability<z.infer<typeof PlanPreviewSchema>>("automations.plans.preview", requested, { enabled: current });
   const write = usePlanSubmission("create:" + scope);
+  useEffect(() => {
+    onPending?.(!!write.original);
+  }, [onPending, write.original]);
   return (
     <section>
       <Button

@@ -45,3 +45,37 @@ test("窄屏键盘改期返回原行，从中心返回同一任务", async () =>
     await close();
   }
 });
+
+test("全固定与混合修改反馈保留原计划修订", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ tasks: true, automations: true }));
+  try {
+    await engineReady(page);
+    const task = await call<TaskDto>(page, "tasks.create", { type: "human", title: "字段策略检查" });
+    const at = "2098-04-11T04:00:00.000Z";
+    const { plan } = await call<{ plan: PlanRef }>(page, "automations.plans.createUser", {
+      actionId: "tasks.todo.remind",
+      target: { kind: "task", id: task.id },
+      trigger: { kind: "once", at },
+      intent: "paused",
+      params: {},
+      intentId: randomUUID(),
+    });
+    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "自动化", exact: true }).click();
+    const directory = page.getByTestId("plan-directory");
+    await directory.locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row").click();
+    const panel = directory.getByTestId("rule-detail");
+    await expect(panel.getByRole("heading", { name: "可以调整" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "由模块固定" })).toBeVisible();
+    expect(await call(page, "automations.plans.update", { planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID(), patch: { "trigger.at": "2098-05-11T04:00:00.000Z", "owner.vaultId": "different" } })).toMatchObject({
+      outcome: "not-accepted",
+      error: { kind: "field-validation", fields: [{ path: "owner.vaultId", reason: "fixed" }] },
+    });
+    expect(await call(page, "automations.plans.read", { planId: plan.planId })).toMatchObject({ revision: plan.revision, policy: { fieldValues: { "trigger.at": { safeValue: at } } } });
+    await call(page, "plugins.setEnabled", { id: "tasks", enabled: false });
+    await expect(panel.getByRole("status")).toContainText("来源插件未启用");
+    await expect(panel.getByRole("heading", { name: "由模块固定" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "保存调整" })).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});

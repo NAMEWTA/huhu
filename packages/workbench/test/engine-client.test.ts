@@ -619,6 +619,24 @@ describe("查询失效", () => {
     qc.clear();
   });
 
+  test("效果写入只重读原计划、原发生及来源列表，另一计划的详情保留", async () => {
+    const qc = new QueryClient();
+    const keys = [
+      queryKey("v", "automations.plans.readOccurrence", { occurrenceId: "a" }),
+      queryKey("v", "automations.plans.readOccurrence", { occurrenceId: "b" }),
+      queryKey("v", "automations.plans.read", { planId: "first" }),
+      queryKey("v", "automations.plans.history", { planId: "second" }),
+      queryKey("v", "automations.plans.list", { sourcePlugin: "tasks" }),
+      queryKey("v", "automations.plans.list", { sourcePlugin: "mail" }),
+      queryKey("v", "automations.plans.summary"),
+    ];
+    for (const key of keys) qc.setQueryData(key, {});
+    const payload = { kind: "automation-occurrence", id: "a", planId: "first", sourcePlugin: "tasks", op: "updated" as const };
+    await invalidateForEvent(qc, "v", { type: "entity.changed", payload });
+    expect(keys.map((key) => qc.getQueryState(key)?.isInvalidated)).toEqual([true, false, true, false, true, false, true]);
+    qc.clear();
+  });
+
   test("周期发生只刷新中心和对应来源，停用 Automations 刷新各来源", async () => {
     const qc = new QueryClient();
     const names = ["automations.plans.list", "ssh.monitor.panels.run", "sync.get", "mail.sync.settings"];

@@ -1,6 +1,6 @@
 import { DOMAIN_AUTOMATION_ACTIONS, type Effect, type OccurrenceDetailSchema, type TaskDispatchView } from "@huhu/contracts";
 import { Button } from "@huhu/ui";
-import { requestOpenMailDelivery, requestOpenTask, createPlanIntentId, useCapability, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
+import { requestOpenAgentSession, requestOpenMailDelivery, requestOpenTask, createPlanIntentId, useCapability, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import type { z } from "zod";
 
@@ -48,6 +48,7 @@ export function OccurrenceDetail({ id, expectedPlanId, onOpenPlan, onNavigate }:
             <p>
               效果 {effect.effectId} · 操作 {effect.operationRef}
             </p>
+            {effect.domainRef?.kind === "homecli-session" && onNavigate && <SessionEffect id={effect.domainRef.id} navigate={onNavigate} />}
             {effect.domainRef?.kind === "mail-outbox" && onNavigate && (
               <Button
                 onClick={() => {
@@ -141,5 +142,23 @@ function EffectRecovery({ planId, effect, refresh }: { planId: string; effect: E
       </Button>
       {message && <p role="status">{message}</p>}
     </>
+  );
+}
+
+function SessionEffect({ id, navigate }: { id: string; navigate: NonNullable<ModuleProps["onNavigate"]> }) {
+  const engine = useEngine();
+  const sessions = useCapability<{ id: string; spaceId: string }[]>("homecli.sessions.list");
+  const session = sessions.data?.find((s) => s.id === id);
+  return session ? (
+    <Button
+      onClick={() => {
+        requestOpenAgentSession({ vaultId: engine.vaultId, sessionId: id, spaceId: session.spaceId });
+        navigate("homecli");
+      }}
+    >
+      打开原会话
+    </Button>
+  ) : (
+    <p role="status">{sessions.error?.message ?? (sessions.isPending ? "正在读取原会话…" : "原会话已不可用。")}</p>
   );
 }

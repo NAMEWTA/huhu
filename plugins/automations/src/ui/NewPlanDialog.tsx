@@ -1,7 +1,7 @@
-import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanDraftSchema, type ActionDescriptor, type PlanDraft, type PlanFieldView } from "@huhu/contracts";
+import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanDraftSchema, type HcObservationOption, type ActionDescriptor, type PlanDraft, type PlanFieldView } from "@huhu/contracts";
 import { Button, Dialog, Select } from "@huhu/ui";
 import { PlanFieldInput, PlanPreviewSave, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
-import { useDraftDismissal } from "./use-draft-dismissal.js";
+import { useDraftDismissal } from "@huhu/workbench";
 import { useState } from "react";
 
 const triggerKeys: Record<PlanDraft["trigger"]["kind"], string[]> = { once: ["at"], interval: ["every", "unit"], calendar: ["frequency", "time", "startOn", "weekdays", "dayOfMonth"], cron: ["expression"] };
@@ -38,7 +38,8 @@ export function NewPlanDialog({
   const [template, setTemplate] = useState(initialTemplate);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: saving, saving, close, registerLeaveGuard });
+  const [pending, setPending] = useState(false);
+  const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: pending || saving, saving, close, registerLeaveGuard });
   const action = actions.find((item) => item.actionId === id && item.userCreationAllowed);
   return (
     <>
@@ -48,7 +49,7 @@ export function NewPlanDialog({
           {templates.map((item, index) => (
             <Button
               key={item.action}
-              disabled={saving || !actions.some((a) => a.actionId === item.action && a.userCreationAllowed)}
+              disabled={pending || saving || !actions.some((a) => a.actionId === item.action && a.userCreationAllowed)}
               onClick={() => {
                 setId(item.action);
                 setTemplate(index);
@@ -63,7 +64,7 @@ export function NewPlanDialog({
           动作
           <Select
             value={id}
-            disabled={saving}
+            disabled={pending || saving}
             onChange={(e) => {
               setId(e.currentTarget.value);
               setTemplate(undefined);
@@ -80,7 +81,15 @@ export function NewPlanDialog({
           </Select>
         </label>
         {action ? (
-          <DraftFields key={action.actionId + ":" + template} action={action} saved={saved} initial={template === undefined ? {} : (templates[template]?.values ?? {})} changed={() => setDirty(true)} onBusy={setSaving} />
+          <DraftFields
+            key={action.actionId + ":" + template}
+            action={action}
+            saved={saved}
+            initial={template === undefined ? {} : (templates[template]?.values ?? {})}
+            changed={() => setDirty(true)}
+            onPending={setPending}
+            onBusy={setSaving}
+          />
         ) : (
           <p>当前没有可创建计划的动作。</p>
         )}
@@ -90,7 +99,7 @@ export function NewPlanDialog({
   );
 }
 
-function DraftFields({ action, saved, initial, changed, onBusy }: { action: ActionDescriptor; saved(id: string): void; initial: Record<string, unknown>; changed(): void; onBusy(v: boolean): void }) {
+function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { action: ActionDescriptor; saved(id: string): void; initial: Record<string, unknown>; changed(): void; onPending(v: boolean): void; onBusy(v: boolean): void }) {
   const { vaultId } = useEngine();
   const target = action.selectors.find((s) => s.selectorId === action.targetSelectorId)!;
   const [selected, setSelected] = useState(target.kind === "vault" ? vaultId : "");
@@ -99,6 +108,10 @@ function DraftFields({ action, saved, initial, changed, onBusy }: { action: Acti
   const tasks = useCapability<{ id: string; title: string }[]>("tasks.list", {}, { enabled: action.selectors.some((s) => s.kind === "task") });
   const mail = useCapability<{ drafts: { draftId: string; revision: string; subject: string; sender: string; recipientSummary: string }[] }>("mail.drafts.automationChoices", {}, { enabled: target.kind === "mail-draft" });
   const spaces = useCapability<{ id: string; name: string }[]>("homecli.workspaces.local.list", {}, { enabled: target.kind === "space" });
+  const observe = target.kind === "homecli-observation";
+  const sessions = useCapability<{ id: string; name: string }[]>("homecli.sessions.list", {}, { enabled: observe });
+  const objects = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: observe });
+  const selectionError = tasks.error ?? mail.error ?? spaces.error ?? sessions.error ?? objects.error;
   const chosen = mail.data?.drafts.find((d) => d.draftId === selected);
   const kind = values["trigger.kind"] as PlanDraft["trigger"]["kind"];
   const activeFields = action.fields.filter((field) => {
@@ -127,7 +140,12 @@ function DraftFields({ action, saved, initial, changed, onBusy }: { action: Acti
         ? (mail.data?.drafts.map((d) => ({ id: d.draftId, label: d.subject || "未填写主题" })) ?? [])
         : target.kind === "space"
           ? (spaces.data?.map((s) => ({ id: s.id, label: s.name })) ?? [])
-          : null;
+          : observe
+            ? [
+                ...(sessions.data ?? []).map((s) => ({ id: s.id, label: s.name })),
+                ...(objects.data ?? []).map(({ target: t, title }) => ({ id: JSON.stringify([t.kind, t.id, t.coreId, t.machineId, ...("processGeneration" in t ? [t.processGeneration] : [])]), label: title })),
+              ]
+            : null;
   return (
     <div className="hu-stack" onChange={changed}>
       <p>{action.description}</p>
@@ -146,7 +164,7 @@ function DraftFields({ action, saved, initial, changed, onBusy }: { action: Acti
           <input value={selected} readOnly={target.kind === "vault"} onChange={(e) => setSelected(e.currentTarget.value)} />
         )}
       </label>
-      {tasks.error || mail.error || spaces.error ? <p role="alert">{(tasks.error ?? mail.error ?? spaces.error)?.message}</p> : null}
+      {selectionError ? <p role="alert">{selectionError.message}</p> : null}
       {chosen && (
         <p>
           已保存版本 {chosen.revision} · {chosen.sender} · {chosen.recipientSummary}
@@ -178,7 +196,7 @@ function DraftFields({ action, saved, initial, changed, onBusy }: { action: Acti
           <option value="enabled">启用</option>
         </Select>
       </label>
-      <PlanPreviewSave onBusy={onBusy} scope={"centre:" + action.actionId} draft={draft.success ? draft.data : null} writable={action.userCreationAllowed} saved={saved} />
+      <PlanPreviewSave onPending={onPending} onBusy={onBusy} scope={"centre:" + action.actionId} draft={draft.success ? draft.data : null} writable={action.userCreationAllowed} saved={saved} />
     </div>
   );
 }

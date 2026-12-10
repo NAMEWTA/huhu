@@ -2,6 +2,8 @@ import type { PlanDetailSchema, PlanFieldView, PlanMutationResultSchema } from "
 import { Button, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
 import { useRef, useState } from "react";
 import type { z } from "zod";
+import { useDraftDismissal } from "./useDraftDismissal.js";
+import type { ModuleProps } from "./contributions.js";
 import { CapabilityError } from "./engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "./engine-client/react.js";
 import { useWorkbenchTimeZone } from "./settings/WorkbenchTimeZone.js";
@@ -131,13 +133,15 @@ export function PlanFieldInput({ field, value, change, disabled }: { field: Plan
   );
 }
 
-export function AutomationPlanFields({ plan, writable, reload }: { plan: AutomationPlanDetail; writable: boolean; reload(): Promise<unknown> }) {
+export function AutomationPlanFields({ plan, writable, reload, registerLeaveGuard }: { registerLeaveGuard?: ModuleProps["registerLeaveGuard"]; plan: AutomationPlanDetail; writable: boolean; reload(): Promise<unknown> }) {
   const [draft, setDraft] = useState<{ revision: string; patch: Record<string, unknown> }>();
   const write = usePlanSubmission("update:" + plan.planId);
+  const { confirmation } = useDraftDismissal({ dirty: !!draft, enabled: !!draft || !!write.original || write.busy, locked: write.busy || !!write.original, saving: write.busy, close: () => setDraft(undefined), registerLeaveGuard });
   const conflict = draft && draft.revision !== plan.revision;
   const editable = writable && plan.policy.allowedOperations.includes("update");
   return (
     <>
+      {confirmation}
       {plan.policy.fixedFields.length > 0 && (
         <section>
           <h3>由模块固定</h3>
