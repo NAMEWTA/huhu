@@ -190,13 +190,15 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
   );
 }
 
+type RunResultView = "execution" | "occurrences";
+
 function AutomationRuns({ active, onNavigate, create }: { active: boolean; onNavigate: ModuleProps["onNavigate"]; create(): void }) {
-  const [tab, setTab] = useState<"execution" | "occurrences">("execution");
+  const [tab, setTab] = useState<RunResultView>("execution");
   return (
     <section className="automations-run-results">
       <header className="automations-plan-heading" data-control-toolbar>
         <h1>运行结果</h1>
-        <Segmented
+        <Segmented<RunResultView>
           label="运行结果来源"
           value={tab}
           onChange={setTab}

@@ -6,7 +6,15 @@ import type { z } from "zod";
 import { formatMoment } from "../shared/schedule-summary.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
 
-export function OccurrenceHistory({ active, planId, back, onNavigate, runs = false }: { active: boolean; planId: string | null; back(): void; onNavigate: ModuleProps["onNavigate"]; runs?: boolean }) {
+interface OccurrenceHistoryProps {
+  active: boolean;
+  planId: string | null;
+  showAll?(): void;
+  back(): void;
+  onNavigate: ModuleProps["onNavigate"];
+  runs?: boolean;
+}
+export function OccurrenceHistory({ active, planId, showAll, back, onNavigate, runs = false }: OccurrenceHistoryProps) {
   const [cursors, setCursors] = useState<string[]>([]);
   const [selected, setSelected] = useState<Occurrence | null>(null);
   const shown = useRetainedValue(selected);

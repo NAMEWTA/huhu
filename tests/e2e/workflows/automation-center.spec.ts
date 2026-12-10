@@ -461,7 +461,8 @@ test("AW3 扫描预览无写入，关闭保护和并发冲突保留原输入", a
     const [plan] = (await listPlans(page, { actionId: tasks.scan, managementKind: "user" })).plans;
     await detail.getByLabel("补充指令").fill("并发时保留这份输入");
     expect(await call(page, "automations.plans.update", { ...operation(plan!), patch: { "params.instructions": "另一端已保存", "params.maxConcurrent": 2 } })).toMatchObject({ outcome: "completed" });
-    await expect(detail.getByText(/当前值为/)).toContainText("另一端已保存");
+    await expect(detail.getByText("当前值：另一端已保存", { exact: true })).toBeVisible();
+    await expect(detail.getByText("本次修改：并发时保留这份输入", { exact: true })).toBeVisible();
     await expect(detail.getByLabel("补充指令")).toHaveValue("并发时保留这份输入");
     await detail.getByRole("button", { name: "按当前修订继续编辑" }).click();
     await detail.getByRole("button", { name: "保存调整" }).click();
