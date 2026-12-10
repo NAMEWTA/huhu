@@ -53,7 +53,7 @@ async function show(active: string, options: { mode?: CrossfadeMode; origin?: Cr
 }
 const settle = (list: FakeAnimation[]) => act(async () => list.forEach((animation) => animation.finish()));
 
-test("03 同级切换：新旧层同时 200ms 线性淡入淡出，离场层立即 inert 且对读屏隐藏，结束后清理", async () => {
+test("03 同级切换：新旧层同时 200ms 缓出淡入淡出，离场层立即 inert 且对读屏隐藏，结束后清理", async () => {
   await show("a");
   expect(animations).toHaveLength(0);
   await show("b");
@@ -63,8 +63,8 @@ test("03 同级切换：新旧层同时 200ms 线性淡入淡出，离场层立�
   expect(paneOf("a")!.getAttribute("aria-hidden")).toBe("true");
   expect(paneOf("b")!.hasAttribute("inert")).toBe(false);
   expect(animations.map((animation) => [(animation.target as HTMLElement).dataset.pane, animation.options.duration, animation.options.easing])).toEqual([
-    ["a", 200, "linear"],
-    ["b", 200, "linear"],
+    ["a", 200, "cubic-bezier(0.16, 1, 0.3, 1)"],
+    ["b", 200, "cubic-bezier(0.16, 1, 0.3, 1)"],
   ]);
   expect(animations[0]!.frames).toEqual([{ opacity: 1 }, { opacity: 0 }]);
   expect(animations[1]!.frames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
@@ -119,7 +119,7 @@ test("instant 模式不播放转场", async () => {
   expect(layers()).toEqual({ b: "active" });
 });
 
-test("04 图标展开：以触发器中心相对工作区的坐标为缩放原点，220ms ease-out，新层先于代码加载就位", async () => {
+test("04 图标展开：以触发器中心相对工作区的坐标为缩放原点，240ms ease-out，新层先于代码加载就位", async () => {
   await show("a");
   const surface = host.querySelector<HTMLElement>(".hu-crossfade")!;
   surface.getBoundingClientRect = () => ({ left: 56, top: 78, width: 900, height: 600, right: 956, bottom: 678, x: 56, y: 78, toJSON: () => ({}) });
@@ -130,7 +130,7 @@ test("04 图标展开：以触发器中心相对工作区的坐标为缩放原�
   expect(incoming.dataset.layer).toBe("active");
   const zoom = animations.find((animation) => animation.target === incoming)!;
   expect(zoom.options).toMatchObject({ duration: 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
-  expect(zoom.frames[0]).toMatchObject({ transform: "scale(0.055)" });
+  expect(zoom.frames[0]).toMatchObject({ transform: "scale(0.96)" });
   expect(zoom.frames[1]).toMatchObject({ transform: "scale(1)", opacity: 1 });
 
   await settle(animations);
@@ -194,4 +194,16 @@ test("activeKey 之外没有窗格时不报错", async () => {
   );
   expect(host.querySelectorAll("[data-pane]")).toHaveLength(0);
   expect(names).toHaveLength(3);
+});
+
+test("快速反向时从两侧当前透明度接续", async () => {
+  await show("a");
+  await show("b");
+  paneOf("a")!.style.opacity = "0.42";
+  paneOf("b")!.style.opacity = "0.58";
+  await show("a");
+  expect(animations.at(-2)?.frames[0]).toMatchObject({ opacity: "0.58" });
+  expect(animations.at(-1)?.frames[0]).toMatchObject({ opacity: "0.42" });
+  await settle(animations);
+  expect(layers()).toEqual({ a: "active" });
 });

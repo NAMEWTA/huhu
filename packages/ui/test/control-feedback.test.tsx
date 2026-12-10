@@ -7,7 +7,8 @@ import { Button } from "@huhu/ui/controls";
 import { copyDeferredText, readClipboardText } from "../src/components/clipboard.js";
 import { ChoiceSegmented } from "../src/components/controls.js";
 import { CrossfadeSwitch } from "../src/components/CrossfadeSwitch.js";
-import { CopyFeedbackButton } from "../src/components/feedback.js";
+import { appearanceController } from "../src/theme.js";
+import { CopyFeedbackButton, showWorkbenchFeedback, WorkbenchToaster } from "../src/components/feedback.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
@@ -64,7 +65,7 @@ test.each([
   expect(document.activeElement).toBe(text);
   expect(text?.selectionStart).toBe(0);
   expect(text?.selectionEnd).toBe(text?.value.length);
-  expect(host.querySelector(".lucide-check")).toBeNull();
+  expect(host.querySelector('.hu-copy-feedback[data-status="success"] .lucide-check')).toBeNull();
 });
 
 test("浏览器缺少剪贴板时不读取秘密，原生复制等待写入完成", async () => {
@@ -109,15 +110,15 @@ test("等待真实结果，重复触发只执行一次，成功使用原槽并�
   expect(button.querySelector(".lucide-copy")).not.toBeNull();
   expect(host.querySelector('[role="status"]')?.textContent).toContain("正在复制");
   await act(async () => vi.advanceTimersByTime(1200));
-  expect(button.querySelector(".lucide-check")).toBeNull();
+  expect(button.closest(".hu-copy-feedback")?.getAttribute("data-status")).toBe("pending");
 
   await act(async () => write.finish());
   expect(host.querySelector("button")).toBe(button);
   expect(document.activeElement).toBe(button);
-  expect(button.querySelector(".lucide-check")).not.toBeNull();
+  expect(button.closest(".hu-copy-feedback")?.getAttribute("data-status")).toBe("success");
   expect(host.querySelector('[role="status"]')?.textContent).toContain("已复制");
   await act(async () => vi.advanceTimersByTime(999));
-  expect(button.querySelector(".lucide-check")).not.toBeNull();
+  expect(button.closest(".hu-copy-feedback")?.getAttribute("data-status")).toBe("success");
   await act(async () => vi.advanceTimersByTime(1));
   expect(button.querySelector(".lucide-copy")).not.toBeNull();
 });
@@ -159,7 +160,7 @@ test("带文字的按钮支持原生禁用和局部成功、拒绝文案", async
   expect(status.textContent).toBe("已复制地址。");
   expect(status.hasAttribute("data-visible")).toBe(true);
   expect(document.activeElement).toBe(button);
-  expect(button.querySelector(".lucide-check")).not.toBeNull();
+  expect(button.closest(".hu-copy-feedback")?.getAttribute("data-status")).toBe("success");
 });
 
 test("卸载清理复位计时，迟到的成功不为随后挂载的按钮显示对勾", async () => {
@@ -169,7 +170,7 @@ test("卸载清理复位计时，迟到的成功不为随后挂载的按钮显�
   await act(async () => root.render(<CopyFeedbackButton key="next" label="复制名称" onCopy={() => true} />));
   await act(async () => write.finish());
   expect(vi.getTimerCount()).toBe(0);
-  expect(host.querySelector(".lucide-check")).toBeNull();
+  expect(host.querySelector('.hu-copy-feedback[data-status="success"] .lucide-check')).toBeNull();
 
   await act(async () => host.querySelector("button")!.click());
   expect(vi.getTimerCount()).toBe(1);
@@ -262,5 +263,25 @@ test("分段指示条以首个选中项为起点，后续不同宽度只更新�
   } finally {
     left.mockRestore();
     width.mockRestore();
+  }
+});
+
+test("反馈宿主订阅已应用外观，主题改变时保留同一个宿主", async () => {
+  const appearance = appearanceController();
+  const original = appearance.get();
+  try {
+    await act(() => {
+      appearance.set({ ...original, mode: "light" });
+      root.render(<WorkbenchToaster scope="theme-check" />);
+    });
+    await act(() => showWorkbenchFeedback("theme-check", "主题切换"));
+    await act(async () => vi.advanceTimersByTime(1));
+    const toaster = host.querySelector("[data-sonner-toaster]");
+    expect(toaster?.getAttribute("data-sonner-theme")).toBe("light");
+    await act(() => appearance.set({ ...original, mode: "dark" }));
+    expect(toaster?.getAttribute("data-sonner-theme")).toBe("dark");
+    expect(host.querySelector("[data-sonner-toaster]")).toBe(toaster);
+  } finally {
+    await act(() => appearance.set(original));
   }
 });

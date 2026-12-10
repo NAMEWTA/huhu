@@ -846,8 +846,8 @@ test("父分类聚合与批选", async () => {
 
     await folderLink(a1.id).click({ button: "right" });
     const menu = page.getByTestId("task-folder-menu");
-    await expect(menu.getByRole("button", { name: /手工排序|置顶|上移|下移/ })).toHaveCount(0);
-    await menu.getByRole("button", { name: "移到另一父分类" }).click();
+    await expect(menu.getByRole("menuitem", { name: /手工排序|置顶|上移|下移/ })).toHaveCount(0);
+    await menu.getByRole("menuitem", { name: "移到另一父分类" }).click();
     const editor = page.getByRole("dialog", { name: "移动分类" });
     const parent = editor.getByLabel("父级分类");
     const save = editor.getByRole("button", { name: "保存分类" });

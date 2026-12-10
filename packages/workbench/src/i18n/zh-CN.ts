@@ -111,7 +111,7 @@ export const tHome = {
   description: "把灵感收好，把事情做好。这里是你的个人工作台。",
   newItem: "新建",
   sections: { label: "工作台页面", overview: "总览", today: "今日安排", activity: "最近活动" },
-  metrics: { tasks: ["待推进任务", "项"], notes: ["知识笔记", "篇"], inbox: ["等待整理", "条"], rules: ["已启用规则", "个"] },
+  metrics: { tasks: ["待推进任务", "项"], notes: ["知识笔记", "篇"], inbox: ["等待整理", "条"], plans: ["已启用计划", "个"] },
   tasksCard: {
     title: "我的任务",
     all: "全部",

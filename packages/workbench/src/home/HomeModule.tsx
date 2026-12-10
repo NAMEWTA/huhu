@@ -170,7 +170,7 @@ interface Summary {
   tasksOpen: number;
   inboxPending: number;
   notes: number;
-  rulesEnabled: number;
+  plansEnabled: number;
   enabled: { tasks: boolean; inbox: boolean; notes: boolean; automations: boolean };
 }
 
@@ -197,7 +197,7 @@ function MetricsCard({ title, onNavigate }: { title: Instance["title"]; onNaviga
       {data.enabled.tasks ? metric("card-open", <ListTodo size={19} aria-hidden />, tHome.metrics.tasks, data.tasksOpen, "tasks") : null}
       {data.enabled.notes ? metric("card-notes", <FileText size={19} aria-hidden />, tHome.metrics.notes, data.notes, "notes") : null}
       {data.enabled.inbox ? metric("card-inbox", <Inbox size={19} aria-hidden />, tHome.metrics.inbox, data.inboxPending, "inbox") : null}
-      {data.enabled.automations ? metric("card-rules", <RefreshCw size={19} aria-hidden />, tHome.metrics.rules, data.rulesEnabled, "automations") : null}
+      {data.enabled.automations ? metric("card-plans", <RefreshCw size={19} aria-hidden />, tHome.metrics.plans, data.plansEnabled, "automations") : null}
     </div>
   );
 }

@@ -1,13 +1,3 @@
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(calc(6px * var(--motion-distance)));
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 @keyframes knowledge-slide {
   from {
     transform: translateX(calc(12px * var(--motion-distance)));
@@ -18,116 +8,12 @@
     opacity: 1;
   }
 }
-@keyframes huhu-overlay-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes huhu-overlay-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-@keyframes huhu-dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(calc(4px * var(--motion-distance))) scale(calc(1 - 0.05 * var(--motion-distance)));
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-@keyframes huhu-dialog-out {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(calc(2px * var(--motion-distance))) scale(calc(1 - 0.02 * var(--motion-distance)));
-  }
-}
-@keyframes huhu-drawer-in {
-  from {
-    opacity: 0;
-    transform: translateX(calc(12px * var(--motion-distance)));
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-@keyframes huhu-drawer-out {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(calc(12px * var(--motion-distance)));
-  }
-}
 @keyframes huhu-content-in {
   from {
     opacity: 0;
   }
   to {
     opacity: 1;
-  }
-}
-@keyframes huhu-content-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-@keyframes huhu-panel-in {
-  from {
-    opacity: 0;
-    transform: translateX(calc(6px * var(--motion-distance)));
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-@keyframes huhu-panel-out {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(calc(6px * var(--motion-distance)));
-  }
-}
-@keyframes huhu-popover-in {
-  from {
-    opacity: 0;
-    transform: scale(calc(1 - 0.05 * var(--motion-distance)));
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-@keyframes huhu-popover-out {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(calc(1 - 0.02 * var(--motion-distance)));
   }
 }
 @keyframes huhu-hint-in {

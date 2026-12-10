@@ -21,7 +21,7 @@
 
 - **审查基线。** 2026-12-07 读取 [main@18aa6be](https://github.com/NAMEWTA/huhu/commit/18aa6bea6be8d15c80997ef41e80649ad5c7f8d8)。自 `b2b1352b` 起五次提交只修改 `.agents/`，本批次的生产代码、测试与工作流树一致。状态按本次读取的分票证据、Issue 和 Release 计算。后续启动先对实际 main 重算。[本轮审查与历史记录](review.md)
 - **历史协作记录**：[三项文档协作](../../../system/herdr-core/2026-12-05-issues-21-24-25-docs/topic.md) · [#27 与四项原型协作](../../../system/herdr-core/2026-12-05-issue-27-batch-prototypes/topic.md) · [四项实施派发清单](../../../system/herdr-core/2026-12-05-four-issue-delivery/manifest.tsv)
-- **项目约束、团队与发布手册**：[项目指令](../../../../AGENTS.md) · [环境记录](../../context/environment.md) · [全 GPT 团队](../../context/team/huhu-development-gpt.md) · [混合团队](../../context/team/huhu-development.md) · [发布手册](../../deploy/github/runbook.md)
+- **项目约束、团队与发布手册**：[项目指令](../../../../AGENTS.md) · [环境记录](../../context/environment.md) · [全 GPT 团队](../../context/team/huhu-development-gpt.md) · [发布手册](../../deploy/github/runbook.md)
 
 ---
 

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, createRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Hint, MotionProvider, SlideDrawer, type SlideDrawerProps } from "../src/index.js";
+import { Hint, MOTION_TOKENS, MotionProvider, SlideDrawer, type SlideDrawerProps } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -68,7 +68,7 @@ test("06 打开：左缘滑入 180ms ease-out，初始焦点由调用方指定",
   await render({ open: true });
   expect(dialog()!.hasAttribute("open")).toBe(true);
   expect(dialog()!.dataset.side).toBe("left");
-  expect(animations[0]).toMatchObject({ frames: [{ transform: "translateX(-100%)" }, { transform: "none" }], options: { duration: 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)" } });
+  expect(animations[0]).toMatchObject({ frames: [{ transform: "translateX(-100%)" }, { transform: "none" }], options: { duration: 180, easing: MOTION_TOKENS.easeSpringSmooth } });
 
   await render({ open: false });
   await settle();
@@ -94,7 +94,7 @@ test("初始焦点引用生效", async () => {
   expect(document.activeElement).toBe(ref.current);
 });
 
-test("Esc 只发出关闭请求；父级关闭后滑出 144ms，结束才关闭对话框、恢复触发器焦点并通知 onClosed", async () => {
+test("Esc 只发出关闭请求；父级关闭后滑出 140ms，结束才关闭对话框、恢复触发器焦点并通知 onClosed", async () => {
   const onClose = vi.fn();
   const onClosed = vi.fn();
   const returnFocusRef = { current: trigger };
@@ -110,7 +110,7 @@ test("Esc 只发出关闭请求；父级关闭后滑出 144ms，结束才关闭�
 
   await render({ open: false, onClose, onClosed, returnFocusRef });
   const exit = animations.at(-1)!;
-  expect(exit).toMatchObject({ frames: [{ transform: "none" }, { transform: "translateX(-100%)" }], options: { duration: 140, easing: "cubic-bezier(0.65, 0, 0.35, 1)" } });
+  expect(exit).toMatchObject({ frames: [{ transform: "none" }, { transform: "translateX(-100%)" }], options: { duration: 140, easing: "cubic-bezier(0.32, 0, 0.67, 0)" } });
   expect(dialog()!.hasAttribute("data-closing")).toBe(true);
   expect(onClosed).not.toHaveBeenCalled();
 
@@ -335,5 +335,42 @@ test("导航抽屉的当前项显示提示时，Esc 仍请求关闭抽屉", asyn
   await act(() => {
     current.current!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   });
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("左侧抽屉的触摸拖动实时跟随，取消回位，越阈只请求关闭一次", async () => {
+  const onClose = vi.fn();
+  await act(() =>
+    root.render(
+      <SlideDrawer open title="手势" onClose={onClose}>
+        <p>内容</p>
+      </SlideDrawer>,
+    ),
+  );
+  const element = dialog()!;
+  element.getBoundingClientRect = () => new DOMRect(0, 0, 320, 700);
+  const event = (type: string, x: number, y = 130) =>
+    act(() => {
+      const pointer = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+      Object.assign(pointer, { pointerId: 4, pointerType: "touch", isPrimary: true });
+      element.dispatchEvent(pointer);
+    });
+
+  await event("pointerdown", 200);
+  await event("pointermove", 198, 180);
+  expect(element.hasAttribute("data-dragging")).toBe(false);
+  await event("pointerup", 198, 180);
+
+  await event("pointerdown", 200);
+  await event("pointermove", 148);
+  expect(element.style.transform).toBe("translateX(-52px)");
+  await event("pointercancel", 148);
+  expect(element.style.transform).toBe("");
+  expect(onClose).not.toHaveBeenCalled();
+
+  await event("pointerdown", 200);
+  await event("pointermove", 55);
+  await event("pointerup", 55);
+  await event("lostpointercapture", 55);
   expect(onClose).toHaveBeenCalledTimes(1);
 });

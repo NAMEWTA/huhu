@@ -52,12 +52,14 @@ export async function readClipboardText(): Promise<{ status: "read"; text: strin
 
 export function useTextCopy(write?: ClipboardWriter) {
   const [manual, setManual] = useState<{ text: string; result: Exclude<CopyResult, "copied"> }>();
+  const [open, setOpen] = useState(false);
   const selection = useRef<HTMLTextAreaElement>(null);
-  const close = () => setManual(undefined);
+  const close = () => setOpen(false);
   const copy = useCallback(
     async (text: string) => {
       const result = await copyText(text, write);
-      setManual(result === "copied" ? undefined : { text, result });
+      if (result !== "copied") setManual({ text, result });
+      setOpen(result !== "copied");
       return result;
     },
     [write],
@@ -66,12 +68,13 @@ export function useTextCopy(write?: ClipboardWriter) {
     copy,
     dialog: manual ? (
       <Dialog
-        open
+        open={open}
         title="手动复制"
         description={manual.result === "denied" ? "剪贴板访问被拒绝，请复制下方文本。" : "当前页面无法访问剪贴板，请复制下方文本。"}
         initialFocusRef={selection}
         testId="manual-copy"
         onClose={close}
+        onClosed={() => setManual(undefined)}
         actions={<Button onClick={close}>关闭</Button>}
       >
         <div className="hu-field">

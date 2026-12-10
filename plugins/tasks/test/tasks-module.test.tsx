@@ -562,9 +562,9 @@ const openFolder = async (id: string) => {
 };
 const openMenu = async (action: string, treeId?: string) => {
   await click(treeId ? folderLine(treeId).querySelector<HTMLElement>(".tasks-folder-more")! : get("task-folder-menu-open"));
-  const menu = get("task-folder-menu");
+  const menu = document.querySelector<HTMLElement>('[data-testid="task-folder-menu"]')!;
   await click(button(action, menu));
-  expect(menu.hasAttribute("data-closing")).toBe(true);
+  expect(menu.isConnected).toBe(false);
   await settle();
 };
 
@@ -1005,9 +1005,9 @@ test("树保留分类颜色、同级顺序与改父级入口", async () => {
   expect(all("task-folder-link").map((link) => link.closest("[data-folder-id]")?.getAttribute("data-folder-id"))).toEqual(["@root", "a", "b", "c"]);
 
   await act(async () => folderLine("a").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
-  const menu = get("task-folder-menu");
+  const menu = document.querySelector<HTMLElement>('[role="menu"][data-testid="task-folder-menu"]')!;
   expect(menu.textContent).not.toMatch(/手工排序|置顶|上移|下移/);
-  expect(button("移到另一父分类", menu)).toBeDefined();
+  expect(menu.querySelector('[role="menuitem"][data-menu-action="move"]')?.textContent).toBe("移到另一父分类");
   expect(fixture.engine.call).not.toHaveBeenCalled();
 });
 

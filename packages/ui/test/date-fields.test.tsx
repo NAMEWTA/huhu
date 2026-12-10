@@ -319,7 +319,7 @@ test("原生对话框内的月历通过键盘选日，Esc 恢复日期按钮焦�
   expect(nextDay.getAttribute("data-calendar-date")).toBe("2026-12-18");
   await press(nextDay, "Escape");
   expect(host.querySelector('[role="dialog"]')).toBeNull();
-  expect(host.querySelector(".hu-date-layer")).toBeNull();
+  expect(host.querySelector(".hu-anchored-popover")).toBeNull();
   expect(host.open).toBe(true);
   await act(async () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(trigger));

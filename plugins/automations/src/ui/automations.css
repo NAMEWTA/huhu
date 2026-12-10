@@ -343,34 +343,6 @@
     line-height: 1.8;
     margin: 10px 0 0;
   }
-  .automations-rule-linked {
-    border-top: 1px solid var(--line);
-    margin-top: 23px;
-    padding-top: 3px;
-  }
-  .automations-rule-linked h3 {
-    font-size: 12px;
-    font-weight: 550;
-    margin: 18px 0 12px;
-  }
-  .automations-rule-linked > button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 10px 0;
-    text-align: left;
-    border: 0;
-    background: transparent;
-    font-size: 12px;
-  }
-  .automations-rule-linked > button > span {
-    flex: 1;
-  }
-  .automations-rule-linked small {
-    font-size: 10px;
-    color: var(--muted);
-  }
   .automations-table-title {
     padding: 0;
     color: var(--text);

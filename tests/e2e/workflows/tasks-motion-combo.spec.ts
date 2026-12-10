@@ -132,7 +132,7 @@ test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与 Inbo
     const deletion = page.getByTestId("task-folder-delete-dialog");
     const openDelete = async () => {
       await active.getByTestId("task-folder-menu-open").click();
-      await page.getByTestId("task-folder-menu").getByRole("button", { name: "删除分类", exact: true }).click();
+      await page.getByTestId("task-folder-menu").getByRole("menuitem", { name: "删除分类", exact: true }).click();
       await expectCentered(deletion);
       await expect(deletion).toContainText("1 个分类、1 项待办、1 条跨界关系");
     };

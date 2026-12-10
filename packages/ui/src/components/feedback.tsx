@@ -1,10 +1,21 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Toaster, toast as sonnerToast, type ExternalToast } from "sonner";
-import { Check, CheckCircle2, AlertCircle, Copy, Info, LoaderCircle, X } from "lucide-react";
+import { Check, CheckCircle2, AlertCircle, Copy, Info, LoaderCircle, X, type LucideProps } from "lucide-react";
 import { Button, IconButton } from "./ui.js";
 import { useTextCopy, type ClipboardWriter } from "./clipboard.js";
+import { APPEARANCE_CHANGED, appearanceController, resolveMode } from "../theme.js";
 
 export type FeedbackKind = "success" | "error" | "info" | "warning";
+
+const CopyFeedbackIcon = forwardRef<SVGSVGElement, LucideProps>(function CopyFeedbackIcon(props, ref) {
+  return (
+    <svg {...props} ref={ref} viewBox="0 0 24 24">
+      <Copy className="hu-copy-idle" />
+      <Check className="hu-copy-done" />
+      <LoaderCircle className="hu-copy-pending hu-spin" />
+    </svg>
+  );
+});
 
 /** Copy a value with a manual fallback, or report the outcome of a caller-owned write. */
 export function CopyFeedbackButton({
@@ -62,7 +73,7 @@ export function CopyFeedbackButton({
   }
 
   const button = {
-    icon: status === "success" ? Check : Copy,
+    icon: CopyFeedbackIcon,
     disabled,
     "aria-busy": pending || undefined,
     "aria-disabled": pending || undefined,
@@ -90,7 +101,7 @@ export function CopyFeedbackButton({
 /** Feedback owned by the target toaster, for operations that outlive the calling pane. */
 export function showWorkbenchFeedback(scope: string, message: string, kind: FeedbackKind = "success", options: ExternalToast = {}) {
   const method = ["success", "error", "warning", "info"].includes(kind) ? kind : "info";
-  return sonnerToast[method](message, { duration: kind === "error" ? 7000 : 3500, ...options, toasterId: scope });
+  return sonnerToast[method](message, { duration: kind === "error" ? 7000 : options.action ? 5000 : 3500, ...options, toasterId: scope });
 }
 
 export function useWorkbenchFeedback(scope: string) {
@@ -122,7 +133,17 @@ export function useWorkbenchFeedback(scope: string) {
   );
 }
 
-export function WorkbenchToaster({ scope, mode = "light" }: { scope: string; mode?: "light" | "dark" }) {
+function subscribeToAppearance(update: () => void) {
+  window.addEventListener(APPEARANCE_CHANGED, update);
+  return () => window.removeEventListener(APPEARANCE_CHANGED, update);
+}
+
+function resolvedToastMode() {
+  return resolveMode(appearanceController().get().mode, window.matchMedia?.("(prefers-color-scheme: dark)")?.matches === true);
+}
+
+export function WorkbenchToaster({ scope }: { scope: string }) {
+  const mode = useSyncExternalStore(subscribeToAppearance, resolvedToastMode, () => "light" as const);
   return (
     <Toaster
       id={scope}
@@ -132,7 +153,7 @@ export function WorkbenchToaster({ scope, mode = "light" }: { scope: string; mod
       visibleToasts={3}
       gap={8}
       offset={{ right: 20, bottom: 44 }}
-      mobileOffset={{ right: 12, bottom: 40, left: 12 }}
+      mobileOffset={{ right: 12, bottom: "calc(40px + env(safe-area-inset-bottom, 0px))", left: 12 }}
       closeButton
       expand={false}
       containerAriaLabel="操作反馈"
@@ -148,7 +169,7 @@ export function WorkbenchToaster({ scope, mode = "light" }: { scope: string; mod
       toastOptions={{
         closeButtonAriaLabel: "关闭消息",
         classNames: {
-          toast: "huhu-toast toast",
+          toast: "huhu-toast",
           title: "huhu-toast-title",
           description: "huhu-toast-description",
           success: "success",

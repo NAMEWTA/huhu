@@ -314,6 +314,55 @@ async function draftDialog(page: Page, actionId: string) {
   return dialog;
 }
 
+test("固定终端计划在桌面批准后只启动一次，撤销后保留原回执", async () => {
+  test.skip(process.platform !== "linux", "此用例使用本机 sh 和官方 HC");
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true, automations: true }));
+  try {
+    await engineReady(page);
+    const [space] = await call<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list", {});
+    if (!space) throw new Error("缺少本地工作区");
+    const initial = await call<{ enabled: number }>(page, "automations.plans.summary", {});
+    const originalSessions = new Set((await call<{ id: string }[]>(page, "homecli.sessions.list", {})).map(({ id }) => id));
+    await openPlanDirectory(page);
+    const dialog = await draftDialog(page, domain.terminal);
+    await dialog.getByRole("combobox", { name: "本机工作区" }).selectOption(space.id);
+    const command = "printf 'fixed-plan-ready\\n'";
+    await dialog.getByLabel("命令", { exact: true }).fill(command);
+    await dialog.getByRole("combobox", { name: "Shell", exact: true }).selectOption({ label: "sh" });
+    await dialog.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");
+    await dialog.getByRole("button", { name: "预览计划" }).click();
+    await dialog.getByRole("button", { name: "保存计划" }).click();
+    const inspector = page.getByTestId("rule-detail");
+    const approval = inspector.getByRole("region", { name: "本机终端批准" });
+    await expect(approval).toContainText(space.root);
+    await expect(approval).toContainText(command);
+    const { plans } = await listPlans(page, { actionId: domain.terminal });
+    expect(plans).toHaveLength(1);
+    const plan = plans[0]!;
+    expect(plan.state).toBe("blocked");
+    expect(await call(page, "home.summary", {})).toMatchObject({ plansEnabled: initial.enabled + 1 });
+    await approval.getByRole("button", { name: "批准此命令" }).click();
+    await expect(approval.getByRole("status")).toHaveText("本机已批准此命令。");
+    await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
+    await page.getByRole("dialog", { name: "立即运行" }).getByRole("button", { name: "确认立即运行" }).click();
+    await expect.poll(async () => (await history(page, plan)).length).toBe(1);
+    const [occurrence] = await history(page, plan);
+    const detail = () => occurrenceDetail(page, occurrence!.occurrenceId);
+    await expect.poll(async () => (await detail()).effects[0]?.domainRef?.kind).toBe("homecli-session");
+    const sessionId = (await detail()).effects[0]!.domainRef!.id;
+    await expect.poll(async () => (await call<{ text: string }>(page, "homecli.sessions.output", { id: sessionId })).text).toContain("fixed-plan-ready");
+    await approval.getByRole("button", { name: "撤销本机批准" }).click();
+    await expect(approval.getByRole("status")).toHaveText("此命令待本机批准。");
+    expect(await call(page, "automations.plans.runNow", operation(plan))).toMatchObject({ outcome: "not-accepted" });
+    expect(await history(page, plan)).toHaveLength(1);
+    expect((await detail()).effects[0]?.domainRef?.id).toBe(sessionId);
+    const sessions = await call<{ id: string }[]>(page, "homecli.sessions.list", {});
+    expect(sessions.map(({ id }) => id).filter((id) => !originalSessions.has(id))).toEqual([sessionId]);
+  } finally {
+    await close();
+  }
+});
+
 test("AW2 模板只填草稿，组合筛选保留原计划身份", async () => {
   const { page, close } = await openApp();
   try {

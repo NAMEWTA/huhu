@@ -34,7 +34,7 @@ import { TaskDetail } from "./TaskDetail.js";
 import { TaskEditor } from "./TaskEditor.js";
 import { TaskFilterDialog } from "./TaskFilterDialog.js";
 import { TaskFolderEditor, type FolderEdit } from "./TaskFolderEditor.js";
-import { TaskFolderMenu } from "./TaskFolderMenu.js";
+import { TaskFolderMenu, type FolderMenuOrigin } from "./TaskFolderMenu.js";
 import { FolderViewSwitch, GraphBody, MAX_LANES, type FolderView } from "./TaskFolderViews.js";
 import { CalendarBody, CompletedBody, FolderBody, FolderMenuButton, GraphPage, NavToggle, NextBody, NextHeaderActions, PageShell, SearchBody, type FoldState, type ListStatus } from "./TaskPages.js";
 import { TaskQuickAdd, useTaskQuickDrafts } from "./TaskQuickAdd.js";
@@ -134,7 +134,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const [graphCompleted, setGraphCompleted] = useState(true);
   const [picks, setPicks] = useState<ReadonlySet<string> | null>(null);
   const [calendarDay, setCalendarDay] = useState<string | null>(null);
-  const [organization, setOrganization] = useState<{ operation: TaskOperation; next?: TaskOperation | null } | null>(null);
+  const [organization, setOrganization] = useState<{ operation: TaskOperation; next?: TaskOperation | null; origin?: FolderMenuOrigin; removed?: boolean } | null>(null);
   const [operationRevision, setOperationRevision] = useState(0);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -151,8 +151,8 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
   const [editor, setEditor] = useState<EditorState | null>(null);
   const editorSession = useRef(0);
-  const [folderEdit, setFolderEdit] = useState<{ edit: FolderEdit; open: boolean; savedId?: string } | null>(null);
-  const [folderMenu, setFolderMenu] = useState<{ folder: Folder | null; afterClose?: (() => void) | null } | null>(null);
+  const [folderEdit, setFolderEdit] = useState<{ edit: FolderEdit; open: boolean; savedId?: string; origin?: FolderMenuOrigin } | null>(null);
+  const [folderMenu, setFolderMenu] = useState<{ origin: FolderMenuOrigin; open: boolean } | null>(null);
   const [filtering, setFiltering] = useState<"open" | "closing" | null>(null);
   const [deleting, setDeleting] = useState<(RowDeletion & { accepted?: boolean }) | null>(null);
   const [removed, setRemoved] = useState<(RowDeletion & { settled?: boolean }) | null>(null);
@@ -579,12 +579,16 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const toolbar = selection ? <BatchToolbar tasks={picked} completed={page === "completed"} disabled={batchDisabled} onAction={openOrganization} /> : null;
   const selectionTitle = selection ? `已选 ${picked.length} 项` : pageTitle;
 
-  function openOrganization(operation: TaskOperation) {
-    setOrganization({ operation });
+  function openOrganization(operation: TaskOperation, origin?: FolderMenuOrigin) {
+    setOrganization({ operation, ...(origin && { origin }) });
   }
 
   function closeOrganization(next: TaskOperation | null = null) {
-    setOrganization((current) => (current ? { ...current, next } : null));
+    setOrganization((current) => {
+      if (!current) return null;
+      const removed = current.removed || (next?.kind === "receipt" && next.receipt.foldersRemoved.includes(current.origin?.folder?.id ?? ""));
+      return { ...current, next, removed };
+    });
   }
 
   function finishOrganization() {
@@ -597,7 +601,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     }
     if (!next && organization?.operation.kind === "copy-result") focusTitle();
     setOperationRevision((revision) => revision + 1);
-    setOrganization((current) => (current === organization ? (next ? { operation: next } : null) : current));
+    setOrganization((current) => (current === organization && current ? (next ? { operation: next, ...(current.origin && { origin: current.origin }), ...(current.removed && { removed: true }) } : null) : current));
   }
 
   function organizationChanged(result: OrganizationOutcome) {
@@ -612,12 +616,20 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     void refreshOrganization();
   }
 
-  function closeFolderMenu(afterClose: (() => void) | null = null) {
-    setFolderMenu((current) => (current ? { ...current, afterClose } : null));
+  function openFolderMenu(origin: FolderMenuOrigin) {
+    setFolderMenu((current) => ({ origin, open: !current?.open || current.origin.anchor !== origin.anchor || Boolean(origin.point) }));
   }
 
-  function openFolderEditor(edit: FolderEdit) {
-    setFolderEdit({ edit, open: true });
+  function folderReturnFocus(origin: FolderMenuOrigin | undefined, removed = false) {
+    if (!origin) return null;
+    const find = (id: string | null) =>
+      [...(workspace.current?.querySelectorAll<HTMLElement>("[data-folder-id]") ?? [])].find((row) => row.dataset.folderId === (id ?? ROOT_KEY))?.querySelector<HTMLElement>('[data-testid="task-folder-link"]');
+    const candidates = [...(!removed ? [origin.anchor, find(origin.folder?.id ?? null)] : []), find(origin.folder?.parentId ?? null), activePage()?.querySelector<HTMLElement>('[data-testid="task-nav-toggle"]'), pageHeading()];
+    return candidates.find((candidate) => candidate?.isConnected && !candidate.closest("[hidden], [inert], [aria-hidden='true'], :disabled")) ?? null;
+  }
+
+  function openFolderEditor(edit: FolderEdit, origin?: FolderMenuOrigin) {
+    setFolderEdit({ edit, open: true, ...(origin && { origin }) });
   }
 
   function revealFolder(parentId: string | null) {
@@ -665,7 +677,11 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
           <>
             <FolderViewSwitch value={folderView} onChange={setFolderView} />
             {batchHeader}
-            <FolderMenuButton disabled={!writable || !tree || (folderId !== null && !folder)} onMenu={() => setFolderMenu({ folder: folder ?? null })} />
+            <FolderMenuButton
+              open={Boolean(folderMenu?.open && folderMenu.origin.anchor.dataset.testid === "task-folder-menu-open")}
+              disabled={!writable || !tree || (folderId !== null && !folder)}
+              onMenu={(anchor) => openFolderMenu({ folder: folder ?? null, anchor })}
+            />
           </>
         }
         entry={selection ? undefined : entry}
@@ -768,7 +784,8 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             onFolder={openFolder}
             onCollapsed={setCollapsedFolders}
             onNewFolder={(parentId) => openFolderEditor({ mode: "create", parentId })}
-            onFolderMenu={(entryFolder) => setFolderMenu({ folder: entryFolder })}
+            onFolderMenu={openFolderMenu}
+            activeMenuFolder={folderMenu?.open ? folderMenu.origin.anchor.closest<HTMLElement>("[data-folder-id]")?.dataset.folderId : undefined}
             onClose={closeNav}
           />
         </aside>
@@ -907,25 +924,23 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
       ) : null}
       {folderMenu && tree ? (
         <TaskFolderMenu
-          folder={folderMenu.folder}
-          open={folderMenu.afterClose === undefined}
-          onClosed={() => {
-            if (folderMenu.afterClose === undefined) return;
-            setFolderMenu((current) => (current === folderMenu ? null : current));
-            folderMenu.afterClose?.();
-          }}
-          onCopy={(folder) => closeFolderMenu(() => openOrganization({ kind: "copy", folder, treeVersion: tree.treeVersion }))}
-          onDelete={(folder) => closeFolderMenu(() => openOrganization({ kind: "folder-delete", folder }))}
-          onClose={() => closeFolderMenu()}
-          onNew={(parentId) => closeFolderMenu(() => openFolderEditor({ mode: "create", parentId }))}
-          onEdit={(folder) => closeFolderMenu(() => openFolderEditor({ mode: "edit", folder }))}
-          onMove={(folder) => closeFolderMenu(() => openFolderEditor({ mode: "move", folder }))}
+          origin={folderMenu.origin}
+          open={folderMenu.open}
+          onClosed={() => setFolderMenu((current) => (current?.origin === folderMenu.origin && !current.open ? null : current))}
+          resolveReturnFocus={() => folderReturnFocus(folderMenu.origin)}
+          onCopy={(folder) => openOrganization({ kind: "copy", folder, treeVersion: tree.treeVersion }, folderMenu.origin)}
+          onDelete={(folder) => openOrganization({ kind: "folder-delete", folder }, folderMenu.origin)}
+          onClose={() => setFolderMenu((current) => (current?.open ? { ...current, open: false } : current))}
+          onNew={(parentId) => openFolderEditor({ mode: "create", parentId }, folderMenu.origin)}
+          onEdit={(folder) => openFolderEditor({ mode: "edit", folder }, folderMenu.origin)}
+          onMove={(folder) => openFolderEditor({ mode: "move", folder }, folderMenu.origin)}
         />
       ) : null}
       {tree && folderEdit ? (
         <TaskFolderEditor
           edit={folderEdit.edit}
           open={folderEdit.open}
+          resolveReturnFocus={() => folderReturnFocus(folderEdit.origin)}
           tree={tree}
           onClose={() => setFolderEdit({ ...folderEdit, open: false })}
           onClosed={() => {
@@ -936,6 +951,8 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
           onSaved={(saved) => {
             if (folderEdit.edit.mode !== "edit") revealFolder(saved.parentId);
             setFolderEdit({ ...folderEdit, open: false, savedId: saved.id });
+            const verb = folderEdit.edit.mode === "create" ? "新建" : folderEdit.edit.mode === "move" ? "移动" : "更新";
+            feedback(`已${verb}分类「${saved.name}」`, "success");
             refreshFolders();
             void refresh();
           }}
@@ -946,6 +963,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
           key={operationRevision}
           operation={organization.operation}
           open={organization.next === undefined}
+          resolveReturnFocus={() => folderReturnFocus(organization.origin, organization.removed)}
           zone={zone}
           folders={folders}
           tasks={tasks}

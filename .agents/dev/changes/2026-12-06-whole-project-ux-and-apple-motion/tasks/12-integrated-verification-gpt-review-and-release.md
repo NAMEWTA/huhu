@@ -1,7 +1,7 @@
 # 12 整合亲手走查、性能实测、独立 GPT 审查与合并上线收尾
 
 规格：[spec.md](../spec.md#验收标准)、[design.md](../design.md#五性能预算与样式架构护栏)、[decisions.md](../decisions.md)（D14、D15、D16）
-共享上下文：[guide.md](../guide.md#五亲手走查动效实测与性能取证指南票-12-a)、`.agents/dev/context/environment.md`、`.agents/dev/context/team/huhu-development.md`
+共享上下文：[guide.md](../guide.md#五亲手走查动效实测与性能取证指南票-12-a)、`.agents/dev/context/environment.md`、`.agents/dev/context/team/huhu-development-gpt.md`
 交付：在单一整合候选版本上完成全部静态/单元/E2E/视觉回归、真实桌面+Web/H5 全路径亲手走查、1,000 条夹具 60Hz/120Hz 性能 trace 测量、独立 GPT（`gpt-6.2-sol high`）两轴审查与缺陷闭环、三平台 CI 产物验证、合并上线、`dev-archive` 知识提炼与本机资源彻底回收，并交付最终根 `evidence.md`。
 直接依赖：[04](04-shell-chrome-home-and-web-h5-ergonomics.md)、[05](05-settings-plugins-health-and-gateway-ux.md)、[06](06-tasks-ux-and-state-motion.md)、[07](07-notes-editor-and-knowledge-ux-motion.md)、[08](08-inbox-ux-and-state-motion.md)、[09](09-automations-ux-and-state-motion.md)、[10](10-mail-and-ledger-ux-motion.md)、[11](11-safe-ssh-homecli-and-versioning-ux-motion.md) 全部在整合分支合入并交回各自票据证据报告。
 边界：仅由 Lead 在单一整合 worktree 串行执行重负载验证与合并收尾；独立 GPT 审查使用隔离只读 Codex 会话；过程截图、录像与 trace 存 `temp/dev/2026-12-06-whole-project-ux-and-apple-motion/`（不入 Git）。

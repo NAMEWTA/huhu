@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, realpathSync, statSync } from "node:fs";
-import { errors, HuhuError, type AutomationRuleFrontmatter, type AgentProtectedDirectory as ProtectedDirectory } from "@huhu/contracts";
+import { errors, HuhuError, type AutomationRuleFrontmatter, type Plan, type PlanAvailability, type AgentProtectedDirectory as ProtectedDirectory } from "@huhu/contracts";
 import { bindCapability, CredentialError, defineCapabilityDescriptor, ExposureStore, ModuleCredentials, toolSelection, type CapabilityContext, type CredentialAction, type CredentialOwner, type HuhuApi } from "@huhu/kernel";
 import { filesystemIdentity, VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { inspectLinuxShell, unavailableLinuxImage, type ApprovedLinuxShell } from "./approved-linux-shell.js";
 import { automationReceipts, automationToolOwner } from "./external-intents.js";
+import { fixedTerminalSettings, terminalPlanTarget } from "./terminal-plan.js";
 import { hasLegacyTerminalEnvironment, sameDir, type ApprovedShellCancellation, type AutomationsService, type TerminalRuleLaunch } from "./service.js";
 
 const name = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,127}$/);
@@ -22,7 +23,11 @@ const approvedNames = z
   .min(1)
   .max(64)
   .refine((names) => new Set(names).size === names.length);
-const approval = z.strictObject({ id: z.uuidv4(), target: digest, names: approvedNames, namesRevision: z.uuidv4().optional() });
+const ruleApproval = z.strictObject({ id: z.uuidv4(), target: digest, names: approvedNames, namesRevision: z.uuidv4().optional() });
+const planApproval = z.strictObject({ id: z.uuidv4(), target: digest, names: z.tuple([]) });
+const approval = z.union([ruleApproval, planApproval]);
+const planId = z.strictObject({ planId: z.uuidv4() });
+const expectedPlan = planId.extend({ expectedRevision: z.uuidv4() });
 const approvalFile = z.strictObject({ format: z.literal(1), approval: approval.nullable(), suspended: z.literal(true).optional() });
 const review = z.strictObject({
   ruleVersion,
@@ -88,8 +93,8 @@ export const terminalEnvironmentDescriptors = {
     risk: "high",
     title: "核对外部使用的终端规则",
     description: "由桌面核对待批准的命令、Space 与变量名。",
-    input: id,
-    output: review,
+    input: z.union([id, planId]),
+    output: z.union([review, review.omit({ ruleVersion: true, executable: true, unavailableReason: true, names: true }).extend({ revision: z.uuidv4(), shell: fixedTerminalSettings.shape.shell, approved: z.boolean() })]),
   }),
   approve: defineCapabilityDescriptor({
     ...external,
@@ -100,7 +105,7 @@ export const terminalEnvironmentDescriptors = {
     risk: "high",
     title: "批准该终端规则供外部手动使用",
     description: "在本机批准所核对的固定目标与明确列出的变量名。",
-    input: id.extend({ expectedRuleVersion: ruleVersion, target: digest, names: approvedNames, expectedApprovalId: z.uuidv4().nullable() }),
+    input: z.union([id.extend({ expectedRuleVersion: ruleVersion, target: digest, names: approvedNames, expectedApprovalId: z.uuidv4().nullable() }), expectedPlan.extend({ target: digest, expectedApprovalId: z.uuidv4().nullable() })]),
     output: z.strictObject({ approvalId: z.uuidv4() }),
   }),
   revoke: defineCapabilityDescriptor({
@@ -111,7 +116,7 @@ export const terminalEnvironmentDescriptors = {
     risk: "high",
     title: "撤销该终端规则的本机批准",
     description: "撤销外部读取、更新配置和触发新手动运行的批准。",
-    input: id.extend({ expectedApprovalId: z.uuidv4(), expectedRuleVersion: ruleVersion.optional(), intentId }),
+    input: z.union([id.extend({ expectedApprovalId: z.uuidv4(), expectedRuleVersion: ruleVersion.optional(), intentId }), expectedPlan.extend({ expectedApprovalId: z.uuidv4() })]),
     output: z.strictObject({ revoked: z.literal(true) }),
   }),
   externalStatus: defineCapabilityDescriptor({
@@ -198,6 +203,7 @@ export function registerTerminalEnvironments(
   rules: Pick<AutomationsService, "rule" | "withRuleConfiguration" | "invokeApprovedTerminal" | "setApprovedShellCancellationLookup">,
   host?: AutomationCredentialHost,
   principalCurrent?: (caller: "cli" | "mcp" | "http", subject: string) => boolean,
+  planAccess?: { read(planId: string): Plan | undefined; protectedEnvironmentChanged(ruleId: string): void },
 ) {
   const store = host && new ModuleCredentials({ ...host, pluginId: "automations", definition: Definition, targets: (definition) => Object.fromEntries(definition.names.map((name) => [name, definition.fingerprint])) });
   const local = host && new VaultFiles(host.localRoot, undefined, host.vault.readOnly);
@@ -238,10 +244,35 @@ export function registerTerminalEnvironments(
       throw errors.permissionDenied("本机规则批准不可用");
     }
   };
-  const writeApproval = async (ruleId: string, next: Approval | null, expectedVersion: string | null, suspended = false) => {
+  const writeApproval = async (ruleId: string, next: Approval | null, expectedVersion: string | null, suspended = false, beforeCommit?: () => void) => {
     if (!local || api.vault.files.readOnly) throw errors.permissionDenied("本机规则批准不可用");
-    return local.write(approvalPath(ruleId), Buffer.from(JSON.stringify({ format: 1, approval: next, ...(suspended && { suspended: true }) }) + "\n"), { expectedVersion });
+    return local.write(approvalPath(ruleId), Buffer.from(JSON.stringify({ format: 1, approval: next, ...(suspended && { suspended: true }) }) + "\n"), { expectedVersion, ...(beforeCommit && { beforeCommit }) });
   };
+  const ordinaryPlan = (planId: string) => {
+    const plan = planAccess?.read(planId);
+    if (!plan) throw errors.notFound("本机固定终端计划不存在");
+    return plan;
+  };
+  const describePlan = (plan: Plan) => {
+    const target = terminalPlanTarget(api, plan);
+    if (portable(plan.planId)?.definition.names.length) throw errors.permissionDenied("普通终端计划不可配置保护变量");
+    return target;
+  };
+  const approvedPlan = (plan: Plan) => {
+    const grant = readApproval(plan.planId).approval;
+    if (!grant || grant.names.length !== 0) throw errors.permissionDenied("固定终端计划尚未获得本机批准");
+    const current = describePlan(plan);
+    if (grant.target !== current.target) throw errors.permissionDenied("固定终端计划已变化，请重新批准");
+    return current;
+  };
+  const requirePlanDesktop = (caller: Pick<CapabilityContext, "caller" | "delegatedBy" | "signal" | "assertCapabilityCurrent">) => {
+    requireDesktop(caller.caller);
+    if (caller.delegatedBy) throw errors.permissionDenied("由桌面用户核对并批准固定终端计划");
+    caller.signal.throwIfAborted();
+    caller.assertCapabilityCurrent?.();
+  };
+
+  const approvalChanged = (planId: string) => api.events.publish("entity.changed", { kind: "automation-plan", id: planId, planId, sourcePlugin: "automations", op: "updated" });
   const protectedTerminal = () => api.service<ProtectedTerminal>("homecliProtectedTerminal");
   rules.setApprovedShellCancellationLookup((requestId) => protectedTerminal()?.readApprovedShellCancellation?.(requestId));
   const canLaunchApprovedShell = () => typeof protectedTerminal()?.launchApprovedShell === "function";
@@ -295,14 +326,15 @@ export function registerTerminalEnvironments(
   const authorizeExternal = (c: CapabilityContext, capability: string, ruleId: string) => {
     assertExternal(c, capability);
     const grant = readApproval(ruleId).approval;
-    if (!grant) throw errors.permissionDenied("终端规则未获本机批准");
+    if (!grant || !grant.names.length) throw errors.permissionDenied("终端规则未获本机批准");
+    const protectedGrant = ruleApproval.parse(grant);
     const current = describeTarget(ruleId);
     requireApprovedShell(current.approvedShell);
     const config = portable(ruleId);
-    if (grant.target !== current.target || config?.definition.namesRevision !== grant.namesRevision || (config && !sameNames(config.definition.names, grant.names))) {
+    if (grant.target !== current.target || config?.definition.namesRevision !== protectedGrant.namesRevision || (config && !sameNames(config.definition.names, grant.names))) {
       throw errors.permissionDenied("终端规则目标或变量名已变化，需要重新批准");
     }
-    return { grant, current, config };
+    return { grant: protectedGrant, current, config };
   };
   const status = async (c: CapabilityContext, capability: string, ruleId: string) => {
     const before = authorizeExternal(c, capability, ruleId);
@@ -350,6 +382,7 @@ export function registerTerminalEnvironments(
         },
       })
       .catch(translate);
+    planAccess?.protectedEnvironmentChanged(ruleId);
     return { ruleVersion: current.ruleVersion, revision: saved.revision, states: saved.authState };
   };
   api.defineCapability(
@@ -408,6 +441,7 @@ export function registerTerminalEnvironments(
         const suspended = changed && prior.approval ? await writeApproval(ruleId, prior.approval, prior.version, true) : null;
         try {
           const saved = await store.save({ entityId: ruleId, expectedRevision, definition, actions, signal });
+          planAccess?.protectedEnvironmentChanged(ruleId);
           return { revision: saved.revision, localAvailable: true, names, states: saved.authState, targetChanged: false };
         } catch (error) {
           if (suspended && (portable(ruleId)?.revision ?? null) === expectedRevision) {
@@ -419,7 +453,14 @@ export function registerTerminalEnvironments(
     ),
   );
   api.defineCapability(
-    bindCapability(terminalEnvironmentDescriptors.review, (c, { ruleId }) => {
+    bindCapability(terminalEnvironmentDescriptors.review, (c, input) => {
+      if ("planId" in input) {
+        requirePlanDesktop(c);
+        const current = describePlan(ordinaryPlan(input.planId));
+        const grant = readApproval(input.planId).approval;
+        return { ...current, approvalId: grant?.id ?? null, approved: grant?.names.length === 0 && grant.target === current.target };
+      }
+      const { ruleId } = input;
       if (c.caller !== "desktop") assertExternal(c, terminalEnvironmentDescriptors.review.name);
       const current = describeRule(ruleId);
       let approvedShell: ApprovedLinuxShell | undefined;
@@ -444,10 +485,26 @@ export function registerTerminalEnvironments(
     }),
   );
   api.defineCapability(
-    bindCapability(terminalEnvironmentDescriptors.approve, ({ caller, signal }, { ruleId, expectedRuleVersion, target, names, expectedApprovalId }) =>
+    bindCapability(terminalEnvironmentDescriptors.approve, (c, input) =>
       rules.withRuleConfiguration(async () => {
-        requireDesktop(caller);
-        signal.throwIfAborted();
+        if ("planId" in input) {
+          const { planId, expectedRevision, target, expectedApprovalId } = input;
+          const assertCurrent = () => {
+            requirePlanDesktop(c);
+            const current = describePlan(ordinaryPlan(planId));
+            if (current.revision !== expectedRevision || current.target !== target) throw errors.versionConflict(current.revision);
+          };
+          assertCurrent();
+          const prior = readApproval(planId);
+          if ((prior.approval?.id ?? null) !== expectedApprovalId) throw errors.versionConflict(prior.approval?.id ?? "");
+          const approvalId = randomUUID();
+          await writeApproval(planId, { id: approvalId, target, names: [] }, prior.version, false, assertCurrent);
+          approvalChanged(planId);
+          return { approvalId };
+        }
+        const { ruleId, expectedRuleVersion, target, names, expectedApprovalId } = input;
+        requireDesktop(c.caller);
+        c.signal.throwIfAborted();
         const current = describeTarget(ruleId);
         requireApprovedShell(current.approvedShell);
         if (current.ruleVersion !== expectedRuleVersion || current.target !== target) throw errors.versionConflict(current.ruleVersion);
@@ -465,6 +522,20 @@ export function registerTerminalEnvironments(
   api.defineCapability(
     bindCapability(terminalEnvironmentDescriptors.revoke, (c, input) =>
       rules.withRuleConfiguration(async () => {
+        if ("planId" in input) {
+          const { planId, expectedRevision, expectedApprovalId } = input;
+          const assertCurrent = () => {
+            requirePlanDesktop(c);
+            const current = ordinaryPlan(planId);
+            if (current.revision !== expectedRevision) throw errors.versionConflict(current.revision);
+          };
+          assertCurrent();
+          const prior = readApproval(planId);
+          if (prior.approval?.id !== expectedApprovalId || prior.approval.names.length !== 0) throw errors.versionConflict(prior.approval?.id ?? "");
+          await writeApproval(planId, null, prior.version, false, assertCurrent);
+          approvalChanged(planId);
+          return { revoked: true as const };
+        }
         const { ruleId, expectedApprovalId, expectedRuleVersion, intentId } = input;
         c.signal.throwIfAborted();
         const prior = readApproval(ruleId);
@@ -568,20 +639,36 @@ export function registerTerminalEnvironments(
     ),
   );
   return {
+    hasProtectedEnvironment(ruleId: string) {
+      try {
+        return (portable(ruleId)?.definition.names.length ?? 0) > 0;
+      } catch {
+        return false;
+      }
+    },
+    fixedPlanAvailability(plan: Plan): PlanAvailability {
+      try {
+        if (api.service("homecliTerminal")) {
+          approvedPlan(plan);
+          return { state: "ready" };
+        }
+      } catch {
+        // Missing or invalid local approvals are editable but never eligible to dispatch.
+      }
+      return { state: "blocked", reason: "needs-adjustment" };
+    },
+    approvedFixedPlan: (planId: string) => approvedPlan(ordinaryPlan(planId)),
     async use<R>(
       ruleId: string,
       action: Pick<TerminalAction, "spaceId" | "shell" | "command">,
       target: { spaceId: string; spaceRevision: number },
       expectedRevision: string | null,
-      run: (env?: Record<string, string>) => Promise<R>,
+      run: (env: Record<string, string>) => Promise<R>,
     ): Promise<R> {
       const saved = portable(ruleId);
       if ((saved?.revision ?? null) !== expectedRevision) throw errors.versionConflict(saved?.revision ?? "");
-      if (!store) {
-        if (saved?.definition.names.length) throw errors.invalidInput("本机保护不可用，无法读取规则环境");
-        return run();
-      }
-      if (!saved?.definition.names.length) return run();
+      if (!saved?.definition.names.length) throw errors.permissionDenied("无保护变量的固定终端命令请使用计划");
+      if (!store) throw errors.invalidInput("本机保护不可用，无法读取规则环境");
       const current = targetOf(ruleId, action, target.spaceId, target.spaceRevision);
       let changed = false;
       return store

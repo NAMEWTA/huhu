@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { NativeDialogActive } from "./host-ui.js";
-import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
+import { MOTION_TOKENS, springEasing, useHorizontalSwipe, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
 export interface SlideDrawerProps {
@@ -104,6 +104,7 @@ export function SlideDrawer({
   const animation = useRef<Animation | null>(null);
   const invoker = useRef<HTMLElement | null>(null);
   const pointerStartedOutside = useRef(false);
+  const dragged = useRef(false);
   const handle = useRef<DrawerHandle>({
     requestClose() {
       if (!latest.current.busy) latest.current.onClose();
@@ -129,7 +130,10 @@ export function SlideDrawer({
     const dialog = dialogRef.current;
     if (!dialog) return;
     const token = ++run.current;
-    const interrupted = animation.current?.playState === "running" ? getComputedStyle(dialog).transform : null;
+    const interrupted = dragged.current || animation.current?.playState === "running" ? getComputedStyle(dialog).transform : null;
+    dragged.current = false;
+    dialog.style.removeProperty("transform");
+    dialog.removeAttribute("data-dragging");
     animation.current?.cancel();
     animation.current = null;
     pointerStartedOutside.current = false;
@@ -143,6 +147,7 @@ export function SlideDrawer({
     pendingFinish.current = null;
     if (open && active) {
       dialog.removeAttribute("data-closing");
+      dialog.removeAttribute("inert");
       for (const other of openDrawers) if (other !== handle.current) other.requestClose();
       const others = [...nativeOpen].filter((other) => other !== handle.current);
       // The one in front is mid-write: it cannot be closed, so this one does not open. The owner is told to close it.
@@ -166,7 +171,7 @@ export function SlideDrawer({
       }
       play([{ transform: interrupted || offscreen(latest.current.side) }, { transform: "none" }], {
         duration: latest.current.variant === "navigation" ? MOTION_TOKENS.move : MOTION_TOKENS.enter,
-        easing: MOTION_TOKENS.easeOut,
+        easing: springEasing("smooth"),
       });
       return;
     }
@@ -186,6 +191,7 @@ export function SlideDrawer({
       dialog.close();
       nativeOpen.delete(handle.current);
       dialog.removeAttribute("data-closing");
+      dialog.removeAttribute("inert");
       setPresent(false);
       const target = latest.current.returnFocusRef?.current ?? invoker.current;
       if (restoreFocus && target?.isConnected && !target.closest("[inert]")) target.focus({ preventScroll: true });
@@ -200,9 +206,10 @@ export function SlideDrawer({
       return;
     }
     dialog.setAttribute("data-closing", "");
+    dialog.setAttribute("inert", "");
     const exit = play([{ transform: interrupted || "none" }, { transform: offscreen(latest.current.side) }], {
       duration: latest.current.variant === "navigation" ? MOTION_TOKENS.peer : MOTION_TOKENS.exit,
-      easing: MOTION_TOKENS.easeInOut,
+      easing: MOTION_TOKENS.easeExit,
       fill: "forwards",
     });
     if (exit) void exit.finished.then(finish, () => undefined);
@@ -214,6 +221,10 @@ export function SlideDrawer({
     if (!reduced) return;
     if (pendingFinish.current) pendingFinish.current();
     else animation.current?.cancel();
+    const dialog = dialogRef.current;
+    dialog?.style.removeProperty("transform");
+    dialog?.removeAttribute("data-dragging");
+    dragged.current = false;
   }, [reduced]);
 
   useLayoutEffect(
@@ -230,10 +241,36 @@ export function SlideDrawer({
     [],
   );
 
-  const outside = (event: { clientX: number; clientY: number }, dialog: HTMLDialogElement) => {
-    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+  const outside = (event: { clientX: number; clientY: number }, element: HTMLElement) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
     return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
   };
+
+  const swipe = useHorizontalSwipe({
+    enabled: open && active && !busy,
+    direction: side === "left" ? -1 : 1,
+    canStart: (event) => !outside(event, event.currentTarget) && (!(event.target instanceof Element) || event.target.closest("dialog") === event.currentTarget),
+    onMove(distance) {
+      const dialog = dialogRef.current;
+      if (!dialog || reduced) return;
+      animation.current?.cancel();
+      animation.current = null;
+      dragged.current = true;
+      dialog.setAttribute("data-dragging", "");
+      dialog.style.transform = `translateX(${(side === "left" ? -1 : 1) * distance}px)`;
+    },
+    onEnd(dismiss) {
+      const dialog = dialogRef.current;
+      if (dialog && dragged.current) {
+        const transform = getComputedStyle(dialog).transform;
+        dragged.current = false;
+        dialog.style.removeProperty("transform");
+        dialog.removeAttribute("data-dragging");
+        if (!reduced && typeof dialog.animate === "function") animation.current = dialog.animate([{ transform }, { transform: "none" }], { duration: MOTION_TOKENS.settle, easing: springEasing("settle") });
+      }
+      if (dismiss) handle.current.requestClose();
+    },
+  });
 
   if (!open && !present && !keepMounted) return null;
   return (
@@ -267,18 +304,24 @@ export function SlideDrawer({
         }
       }}
       onPointerDown={(event) => {
+        swipe.onPointerDown(event);
         if ("closedBy" in event.currentTarget) return;
         pointerStartedOutside.current = event.target === event.currentTarget && outside(event, event.currentTarget);
       }}
+      onPointerMove={swipe.onPointerMove}
       onPointerUp={(event) => {
+        swipe.onPointerUp(event);
         if ("closedBy" in event.currentTarget) return;
         const started = pointerStartedOutside.current;
         pointerStartedOutside.current = false;
         if (open && started && event.target === event.currentTarget && outside(event, event.currentTarget)) handle.current.requestClose();
       }}
-      onPointerCancel={() => {
+      onPointerCancel={(event) => {
+        swipe.onPointerCancel(event);
         pointerStartedOutside.current = false;
       }}
+      onLostPointerCapture={swipe.onLostPointerCapture}
+      onClickCapture={swipe.onClickCapture}
     >
       <NativeDialogActive.Provider value={active && open && present}>
         <header className="hu-slide-drawer-head" data-control-toolbar={variant === "navigation" || undefined}>

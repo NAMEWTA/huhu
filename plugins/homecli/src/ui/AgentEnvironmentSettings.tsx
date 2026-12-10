@@ -226,8 +226,8 @@ function EnvironmentForm({ profile, draft, close, saved }: { profile: Profile | 
           <span>环境名称</span>
           <input id={`${form}-name`} autoFocus required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} />
         </label>
-        <label className="hu-field" htmlFor={`${form}-provider`}>
-          <span>智能体</span>
+        <div className="hu-field">
+          <label htmlFor={`${form}-provider`}>智能体</label>
           <select id={`${form}-provider`} disabled={busy} value={provider} onChange={(event) => setProvider(event.target.value as Profile["provider"])}>
             {providers.map(({ id, label }) => (
               <option key={id} value={id}>
@@ -235,7 +235,7 @@ function EnvironmentForm({ profile, draft, close, saved }: { profile: Profile | 
               </option>
             ))}
           </select>
-        </label>
+        </div>
         {rows.map((row, index) => {
           const name = `${form}-name-${row.id}`;
           const value = `${form}-value-${row.id}`;

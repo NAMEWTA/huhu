@@ -1,12 +1,3 @@
-.hu-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 28px;
-}
 .hu-modal {
   width: 480px;
   max-width: calc(100vw - 32px);
@@ -56,43 +47,9 @@
   --modal-inner-radius: max(0px, calc(var(--radius-popover) - 1px));
   border-radius: 0 0 var(--modal-inner-radius) var(--modal-inner-radius);
 }
-.toast {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow-dialog);
-  padding: 13px 15px;
-  font-size: 12px;
-  pointer-events: auto;
-  animation: slide-in 0.15s ease-out;
-}
-.toast > svg {
-  color: var(--success-text);
-}
-.toast.error > svg {
-  color: var(--danger-text);
-}
-.toast > button {
-  padding: 0;
-  color: var(--muted);
-  margin-left: 12px;
-}
-@media (max-width: 700px) {
-  .hu-modal-backdrop {
-    padding: 12px;
-  }
-}
 @media (max-width: 700px) {
   .hu-modal {
     max-height: calc(100dvh - 24px);
-  }
-}
-@media (max-width: 700px) {
-  .toast {
-    font-size: 12px;
   }
 }
 @media (max-width: 520px) {
@@ -100,69 +57,6 @@
   .hu-modal-body {
     padding: 17px;
   }
-}
-.hu-dialog-overlay[data-state="open"] {
-  animation: huhu-overlay-in var(--motion-enter) var(--ease-out) both;
-}
-.hu-dialog-overlay[data-state="closed"] {
-  animation: huhu-overlay-out var(--motion-exit) var(--ease-in-out) both;
-  pointer-events: none;
-}
-.hu-dialog-content {
-  transform-origin: 50% 35%;
-  outline: none;
-}
-.hu-dialog-content[data-state="open"] {
-  animation: huhu-dialog-in var(--motion-enter) var(--ease-out) both;
-}
-.hu-dialog-content[data-state="closed"] {
-  animation: huhu-dialog-out var(--motion-exit) var(--ease-in-out) both;
-  pointer-events: none;
-}
-.hu-dialog-overlay[data-variant="drawer"] {
-  align-items: stretch;
-  justify-content: flex-end;
-  padding: 16px;
-}
-.hu-dialog-drawer {
-  width: 440px;
-  height: 100%;
-  transform-origin: right center;
-  max-width: min(440px, calc(100vw - 32px));
-  max-height: 100%;
-}
-.hu-dialog-drawer[data-state="open"] {
-  animation-name: huhu-drawer-in;
-}
-.hu-dialog-drawer[data-state="closed"] {
-  animation-name: huhu-drawer-out;
-}
-.hu-motion-surface {
-  min-width: 0;
-}
-.hu-motion-surface[data-state="open"] {
-  animation: huhu-content-in var(--motion-enter) var(--ease-out) both;
-}
-.hu-motion-surface[data-state="closed"] {
-  animation: huhu-content-out var(--motion-exit) var(--ease-in-out) both;
-  pointer-events: none;
-}
-.hu-motion-panel[data-state="open"] {
-  animation-name: huhu-panel-in;
-}
-.hu-motion-panel[data-state="closed"] {
-  animation-name: huhu-panel-out;
-}
-.hu-motion-menu[data-state="open"] {
-  animation: huhu-popover-in var(--motion-enter) var(--ease-out) both;
-}
-.hu-motion-menu[data-state="closed"] {
-  animation: huhu-popover-out var(--motion-exit) var(--ease-in-out) both;
-  pointer-events: none;
-}
-.hu-modal-backdrop {
-  background: var(--overlay-scrim);
-  padding: 24px;
 }
 .hu-modal {
   border: 1px solid var(--line);
@@ -195,11 +89,6 @@
   background: var(--sidebar);
 }
 @media (max-width: 780px) {
-  .hu-modal-backdrop {
-    padding: 16px;
-  }
-}
-@media (max-width: 780px) {
   .hu-modal {
     max-height: calc(100dvh - 32px);
   }
@@ -221,14 +110,8 @@
   }
 }
 @media (max-width: 560px) {
-  .hu-dialog-overlay[data-variant="drawer"] {
-    padding: 8px;
-  }
 }
 @media (max-width: 560px) {
-  .hu-dialog-drawer {
-    max-width: calc(100vw - 16px);
-  }
 }
 dialog.hu-modal {
   padding: 0;
@@ -340,10 +223,12 @@ dialog.hu-modal[data-closing] {
   top: 0;
   bottom: 0;
   margin: 0;
-  padding: 0;
+  padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+  padding-inline: 0;
   height: 100dvh;
   max-height: none;
   width: min(320px, calc(100vw - 28px));
+  touch-action: pan-y;
   max-width: none;
   color: inherit;
   background: var(--panel);
@@ -356,11 +241,13 @@ dialog.hu-modal[data-closing] {
   left: 0;
   right: auto;
   border-radius: 0 12px 12px 0;
+  padding-left: env(safe-area-inset-left, 0px);
 }
 .hu-slide-drawer[data-side="right"] {
   left: auto;
   right: 0;
   border-radius: 12px 0 0 12px;
+  padding-right: env(safe-area-inset-right, 0px);
 }
 .hu-slide-drawer[open] {
   display: flex;
@@ -404,21 +291,17 @@ dialog.hu-modal[data-closing] {
   background: var(--sidebar);
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion="reduced"]) .hu-slide-drawer[open]::backdrop {
-    animation: huhu-drawer-backdrop-in var(--motion-enter) ease-out both;
+  :root:not([data-motion="reduced"]) .hu-slide-drawer::backdrop {
+    transition: opacity var(--motion-enter) var(--ease-out);
   }
-  html:not([data-motion="reduced"]) .hu-slide-drawer[data-closing]::backdrop {
-    animation: huhu-drawer-backdrop-out var(--motion-exit) ease-in both;
-  }
-}
-@keyframes huhu-drawer-backdrop-in {
-  from {
+  :root:not([data-motion="reduced"]) .hu-slide-drawer[data-closing]::backdrop {
     opacity: 0;
+    transition: opacity var(--motion-exit) var(--ease-exit);
   }
-}
-@keyframes huhu-drawer-backdrop-out {
-  to {
-    opacity: 0;
+  @starting-style {
+    :root:not([data-motion="reduced"]) .hu-slide-drawer[open]::backdrop {
+      opacity: 0;
+    }
   }
 }
 .hu-tooltip[data-state] {
@@ -428,4 +311,101 @@ dialog.hu-modal[data-closing] {
 /* The input focus ring follows the outer border of the search box. */
 .hu-search-box:has(> input:focus-visible) {
   outline-offset: -2px;
+}
+
+.hu-anchored-popover {
+  position: fixed;
+  inset: auto;
+  z-index: var(--z-popover);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+.hu-anchored-popover[data-closing] {
+  pointer-events: none;
+}
+.hu-anchored-surface {
+  max-inline-size: var(--hu-popup-max-width, calc(100vw - 16px));
+  max-block-size: var(--hu-popup-max-height, calc(100dvh - 16px));
+  overscroll-behavior: contain;
+  opacity: 1;
+  scale: 1;
+  transform-origin: var(--hu-popup-origin, top left);
+  transition:
+    opacity var(--motion-soft-enter) var(--ease-out),
+    scale var(--motion-soft-enter) var(--ease-spring-snappy);
+}
+.hu-anchored-popover[data-closing] > .hu-anchored-surface {
+  opacity: 0;
+  scale: calc(1 - 0.04 * var(--motion-distance));
+  transition:
+    opacity var(--motion-soft-exit) var(--ease-out),
+    scale var(--motion-soft-exit) var(--ease-exit);
+}
+@starting-style {
+  .hu-anchored-popover[data-open] > .hu-anchored-surface {
+    opacity: 0;
+    scale: calc(1 - 0.06 * var(--motion-distance));
+  }
+}
+@supports (position-area: block-end) {
+  .hu-anchored-popover[data-css-anchor] {
+    inset: auto;
+    margin: 4px 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    justify-self: start;
+  }
+  .hu-anchored-popover[data-css-anchor][data-align="end"] {
+    position-area: block-end span-inline-start;
+    justify-self: end;
+  }
+}
+@supports (overlay: auto) and (transition-behavior: allow-discrete) {
+  .hu-anchored-popover[data-discrete] {
+    transition:
+      display var(--motion-soft-exit),
+      overlay var(--motion-soft-exit);
+    transition-behavior: allow-discrete;
+  }
+}
+
+.hu-action-menu {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: min(190px, var(--hu-popup-max-width, 190px));
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-popover);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+  overflow: auto;
+}
+.hu-action-menu > [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-compact-h);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  text-align: start;
+}
+.hu-action-menu > [role="menuitem"][data-tone="danger"] {
+  color: var(--danger-text);
+}
+.hu-action-menu > [role="menuitem"]:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--muted-bg);
+  outline-offset: -2px;
+}
+:root[data-density="touch"] .hu-action-menu > [role="menuitem"] {
+  min-block-size: var(--control-hit-size);
+}
+@media (pointer: coarse) {
+  .hu-action-menu > [role="menuitem"] {
+    min-block-size: var(--control-hit-size);
+  }
 }

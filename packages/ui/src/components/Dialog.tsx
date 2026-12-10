@@ -1,8 +1,8 @@
 import { X } from "lucide-react";
 import { useContext, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
-import { NativeDialogActive } from "./host-ui.js";
-import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
+import { canRestoreOverlayFocus, NativeDialogActive } from "./host-ui.js";
+import { MOTION_TOKENS, springEasing, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
 export interface DialogProps {
@@ -19,6 +19,8 @@ export interface DialogProps {
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** 关闭后优先聚焦的控件，例如已收起菜单的入口。 */
   returnFocusRef?: RefObject<HTMLElement | null>;
+  /** 触发控件移除或布局变化时，调用方可根据当前页面返回可聚焦目标。 */
+  resolveReturnFocus?: (() => HTMLElement | null) | undefined;
   testId?: string;
   className?: string;
   wide?: boolean;
@@ -36,17 +38,17 @@ export interface DialogProps {
 
 const isUnfocused = (active: Element | null, dialog: HTMLDialogElement) => !active || active === dialog.ownerDocument.body || active === dialog.ownerDocument.documentElement || dialog.contains(active);
 
-function restoreFocus(dialog: HTMLDialogElement, explicit: HTMLElement | null | undefined, invoker: Element | null) {
+function restoreFocus(dialog: HTMLDialogElement, explicit: HTMLElement | null | undefined, invoker: Element | null, fallback?: () => HTMLElement | null) {
   const active = dialog.ownerDocument.activeElement;
-  const usable = (target: Element | null | undefined): target is HTMLElement => target instanceof HTMLElement && target.isConnected && !target.closest("[inert], [hidden], :disabled");
   // Native close restores its invoker. An explicit target can point to the control that owned a now-closed menu.
-  const target = usable(explicit) ? explicit : isUnfocused(active, dialog) && usable(invoker) ? invoker : null;
+  const resolved = canRestoreOverlayFocus(explicit) ? explicit : fallback?.();
+  const target = canRestoreOverlayFocus(resolved) ? resolved : isUnfocused(active, dialog) && canRestoreOverlayFocus(invoker) ? invoker : null;
   if (target && target !== active) target.focus({ preventScroll: true });
 }
 
 /**
  * 模态对话框（原型 .modal 结构）：基于原生 <dialog>，焦点陷阱、Esc、背景惰性由浏览器提供。
- * 200ms 居中淡入淡出，缩放在 .98 和 1 之间；退出播放完才 close()。
+ * 入场与退场可反转，退出播放完才 close()。
  * 遮罩同步淡入淡出。减少动效（含播放途中翻转）直达终态。需要退出动画的调用方让 Dialog 保持挂载并切换 open。
  */
 export function Dialog({
@@ -60,6 +62,7 @@ export function Dialog({
   titleActions,
   initialFocusRef,
   returnFocusRef,
+  resolveReturnFocus,
   testId,
   className,
   wide = false,
@@ -77,9 +80,9 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [present, setPresent] = useState(false);
-  const latest = useRef({ onClosed, busy, reduced, returnFocusRef });
+  const latest = useRef({ onClosed, busy, reduced, returnFocusRef, resolveReturnFocus });
   useLayoutEffect(() => {
-    latest.current = { onClosed, busy, reduced, returnFocusRef };
+    latest.current = { onClosed, busy, reduced, returnFocusRef, resolveReturnFocus };
   });
   const run = useRef(0);
   const animations = useRef<Animation[]>([]);
@@ -92,6 +95,10 @@ export function Dialog({
     if (!d) return;
     node.current = d;
     const token = ++run.current;
+    const moving = (animation: Animation | undefined) => animation?.playState === "running" || animation?.pending;
+    const sampled = moving(animations.current[0]) ? getComputedStyle(d) : null;
+    const bodyStart = sampled && { opacity: sampled.opacity, transform: sampled.transform };
+    const backdropStart = moving(animations.current[1]) ? { opacity: getComputedStyle(d, "::backdrop").opacity } : null;
     for (const animation of animations.current) animation.cancel();
     animations.current = [];
     const play = (frames: Keyframe[], backdrop: Keyframe[], options: KeyframeAnimationOptions) => {
@@ -121,14 +128,7 @@ export function Dialog({
           body?.querySelector<HTMLElement>('input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])')?.focus();
       }
       setPresent(true);
-      play(
-        [
-          { opacity: 0, transform: "scale(0.98)" },
-          { opacity: 1, transform: "none" },
-        ],
-        [{ opacity: 0 }, { opacity: 1 }],
-        { duration: MOTION_TOKENS.peer, easing: MOTION_TOKENS.easeOut },
-      );
+      play([bodyStart ?? { opacity: 0, transform: "scale(0.98)" }, { opacity: 1, transform: "none" }], [backdropStart ?? { opacity: 0 }, { opacity: 1 }], { duration: MOTION_TOKENS.enter, easing: springEasing("snappy") });
       return;
     }
 
@@ -144,7 +144,7 @@ export function Dialog({
       d.removeAttribute("data-closing");
       d.removeAttribute("inert");
       setPresent(false);
-      if (active) restoreFocus(d, latest.current.returnFocusRef?.current, invoker.current);
+      if (active) restoreFocus(d, latest.current.returnFocusRef?.current, invoker.current, latest.current.resolveReturnFocus);
       if (!open) {
         invoker.current = null;
         latest.current.onClosed?.();
@@ -158,14 +158,11 @@ export function Dialog({
     d.setAttribute("data-closing", "");
     // 退出动画期间内容不再接收键盘与指针：Esc 取消之后的 Enter 不能再提交表单或危险操作。
     d.setAttribute("inert", "");
-    const exit = play(
-      [
-        { opacity: 1, transform: "none" },
-        { opacity: 0, transform: "scale(0.98)" },
-      ],
-      [{ opacity: 1 }, { opacity: 0 }],
-      { duration: MOTION_TOKENS.peer, easing: MOTION_TOKENS.easeInOut, fill: "forwards" },
-    );
+    const exit = play([bodyStart ?? { opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.98)" }], [backdropStart ?? { opacity: 1 }, { opacity: 0 }], {
+      duration: MOTION_TOKENS.exit,
+      easing: MOTION_TOKENS.easeExit,
+      fill: "forwards",
+    });
     if (exit.length > 0) void Promise.allSettled(exit.map((animation) => animation.finished)).then(finish);
     else finish();
   }, [open, active]);
@@ -197,11 +194,12 @@ export function Dialog({
       if (!d?.open) return;
       const explicit = latest.current.returnFocusRef?.current;
       const target = invoker.current;
+      const fallback = latest.current.resolveReturnFocus;
       d.close();
       const restored = d.ownerDocument.activeElement;
       queueMicrotask(() => {
         const active = d.ownerDocument.activeElement;
-        if (!d.open && (active === restored || isUnfocused(active, d))) restoreFocus(d, explicit, target);
+        if (!d.open && (active === restored || isUnfocused(active, d))) restoreFocus(d, explicit, target, fallback);
       });
     };
   }, []);
