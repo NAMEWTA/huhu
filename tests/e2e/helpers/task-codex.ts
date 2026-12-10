@@ -7,6 +7,7 @@ import type { CapabilityResult } from "../../../packages/contracts/src/index.js"
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { withFixtureCleanup } from "./candidate-desktop.js";
+import { candidateHostHc } from "./candidate-package.js";
 import { isolatedRuntimeDisplayArgs, rmTree, root as desktopRoot, stopVaultCore } from "./launch.js";
 
 export type Call = <T>(capability: string, input?: unknown) => Promise<T>;
@@ -46,7 +47,8 @@ export async function withTaskCodex(
   test.skip(!requireProvider && !binary, "需要配置 HUHU_CODEX_DISPATCH_BIN。");
   if (!binary) throw new Error("请设置 HUHU_CODEX_DISPATCH_BIN，指向受控派遣白名单中的 Codex。");
   const provider = await realpath(binary);
-  const coreBin = process.env["HUHU_HOMECLI_HC_BIN"] || "hc";
+  const coreBin = await candidateHostHc();
+  if (!coreBin) throw new Error("任务派遣夹具需要宿主 HC，请将 HUHU_HOMECLI_HC_BIN 设为可执行文件的绝对路径。");
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "huhu-task-journey-")));
   const home = path.join(root, "provider");
   const interactiveHome = path.join(root, "interactive-codex");
