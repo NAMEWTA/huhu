@@ -79,7 +79,7 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
       busy={action.working}
       title={row ? "编辑流水" : "记一笔"}
       compact
-      className="ledger-record-form"
+      testId="ledger-record-form"
       error={action.error}
       onClose={() => setOpen(false)}
       onSubmit={submit}

@@ -10,7 +10,7 @@ async function checkViewport(page: Page) {
   const width = page.viewportSize()!.width;
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  for (const selector of [".web-access-card", ".shell-window-titlebar-content", ".shell-status-bar", '[data-testid="notification-panel"]']) {
+  for (const selector of [".shell-web-access-card", ".shell-window-titlebar-content", ".shell-status-bar", '[data-testid="notification-panel"]']) {
     const element = page.locator(selector);
     if (!(await element.isVisible())) continue;
     const box = (await element.boundingBox())!;

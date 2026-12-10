@@ -150,7 +150,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
                   {hasWorkspace ? "，或打开一个工作空间。" : "。"}
                 </p>
                 {hasWorkspace ? (
-                  <div className="home-welcome-action">
+                  <div className="shell-home-welcome-action">
                     <Button icon={SquareTerminal} controlSize="compact" onClick={() => navigate("homecli")}>
                       打开 HomeCLI
                     </Button>

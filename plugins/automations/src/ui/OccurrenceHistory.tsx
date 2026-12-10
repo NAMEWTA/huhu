@@ -31,7 +31,7 @@ export function OccurrenceHistory({ active, planId, showAll, back, onNavigate, r
       <header className="automations-plan-heading" data-control-toolbar>
         <h1>{title}</h1>
         {planId && (
-          <div className="automations-history-actions">
+          <div>
             {showAll && (
               <Button variant="ghost" onClick={showAll}>
                 查看全部触发记录

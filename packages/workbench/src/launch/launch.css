@@ -1,17 +1,17 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer shell {
-  .launch-recent-title {
+  .shell-launch-recent-title {
     flex: 1;
     min-inline-size: 0;
   }
 
-  .launch-recent-title strong {
+  .shell-launch-recent-title strong {
     display: block;
     font-size: var(--fs-list);
   }
 
-  .launch-recent-title small {
+  .shell-launch-recent-title small {
     display: block;
     max-inline-size: 230px;
     margin-block-start: var(--space-1);
@@ -23,7 +23,7 @@
     white-space: nowrap;
   }
 
-  .launch-recent-chevron {
+  .shell-launch-recent-chevron {
     flex: none;
     color: var(--faint);
   }

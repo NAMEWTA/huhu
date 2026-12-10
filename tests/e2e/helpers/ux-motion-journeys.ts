@@ -54,7 +54,7 @@ async function enterLedgerRecords(page: Page) {
 
 export async function sampleLedgerOverlays(page: Page, evidence: UxMotionEvidence, pointer: MotionPointer) {
   const ledger = await enterLedgerRecords(page);
-  const recordForm = "dialog.ledger-record-form";
+  const recordForm = 'dialog[data-testid="ledger-record-form"]';
   const openForm = ledger.getByRole("button", { name: "记一笔", exact: true });
   const closeForm = page.getByRole("dialog", { name: "记一笔", exact: true }).getByRole("button", { name: "取消", exact: true });
   await evidence.measure(page, "ledger-dialog", async (record) => {

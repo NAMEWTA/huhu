@@ -190,7 +190,7 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
         )}
       </div>
       <div className="notes-document-status">
-        <span className={`notes-save-dot${state === "saved" ? "" : " notes-unsaved"}`} />
+        <span aria-hidden className="notes-save-dot" data-save-state={state} />
         <span data-testid="save-state">{state === "saved" ? v.saved : state === "saving" ? v.saving : state === "conflict" ? v.conflictState : v.dirty}</span>
         <span className="hu-flex-fill" />
         {!autosave ? (

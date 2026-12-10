@@ -646,7 +646,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
                     <TiptapEditor key={`t-${docName}`} provider={provider as never} isSourceMode={showSource} compact={variant === "compact"} portalTarget={portal} {...(placeholder ? { placeholder } : {})} />
                   </DocumentProvider>
                 ) : mode !== "source" ? (
-                  <div role="status" aria-label={isChinese ? "正在打开文档" : t`Loading document`} className="ok-editor-loading" />
+                  <div role="status" aria-label={isChinese ? "正在打开文档" : t`Loading document`} className="editor-ok-loading" />
                 ) : null}
               </div>
               {richReady && variant === "document" ? <FindReplaceController activeDocName={docName} isSourceMode={mode !== "rich" || readOnly} /> : null}

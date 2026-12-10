@@ -314,7 +314,7 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
           <p>{pending.info.manifest.description}</p>
           {changed && <Banner data-testid="plugin-install-preview-updated">扩展内容已变化。请重新核对当前摘要与权限。</Banner>}
           {pending.info.contentDigest && (
-            <div className="plugin-center-digest">
+            <div className="shell-plugin-center-digest">
               <strong>内容摘要</strong>
               <code data-testid="plugin-install-digest">{pending.info.contentDigest}</code>
             </div>
@@ -331,10 +331,10 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
               ))}
             </ul>
           )}
-          <p className="plugin-center-reason" data-testid="plugin-install-default">
+          <p className="shell-plugin-center-reason" data-testid="plugin-install-default">
             普通安装后将跟随清单，默认{pending.info.manifest.defaultEnabled ? "开启" : "关闭"}。{pending.info.manifest.defaultEnabled && pending.info.manifest.activation === "on-demand" ? "等待首次获授权的能力调用。" : ""}
           </p>
-          <label className="plugin-center-check">
+          <label className="shell-plugin-center-check">
             <input type="checkbox" data-testid="plugin-install-enable" checked={enable} disabled={busy || writeBlocked} onChange={(event) => setEnable(event.currentTarget.checked)} />
             安装后显式启用
           </label>

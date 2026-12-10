@@ -31,7 +31,7 @@
     overflow-wrap: anywhere;
   }
 
-  .home-welcome-action {
+  .shell-home-welcome-action {
     margin-block-start: var(--space-3);
   }
 

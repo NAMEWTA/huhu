@@ -22,14 +22,14 @@ export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy:
     return () => clearInterval(interval);
   }, [retryAt]);
   return (
-    <main className="web-access">
-      <section className="web-access-card" aria-labelledby="login-title">
-        <BrandMark className="web-access-mark" />
+    <main className="shell-web-access">
+      <section className="shell-web-access-card" aria-labelledby="login-title">
+        <BrandMark className="shell-web-access-mark" />
         <h1 id="login-title">访问 HUHU 工作台</h1>
         <p id="login-help">使用管理员提供的网页访问密钥登录。</p>
         {message && <p role="alert">{message}</p>}
         {remaining > 0 && (
-          <p className="web-access-retry" role="status">
+          <p className="shell-web-access-retry" role="status">
             剩余 {remaining} 秒可重试
           </p>
         )}
@@ -41,7 +41,7 @@ export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy:
           }}
         >
           <Field label="网页访问密钥" htmlFor="web-key">
-            <div className="web-access-key">
+            <div className="shell-web-access-key">
               <input
                 className="hu-input"
                 id="web-key"
@@ -144,7 +144,7 @@ export function WebLogout({ count, busy, error, close, onClosed, logout }: { cou
     >
       <p>退出此浏览器后，其他会话和正在运行的任务会继续。</p>
       {visibleCount ? (
-        <fieldset className="web-draft-policy">
+        <fieldset className="shell-web-draft-policy">
           <legend>未保存到服务器的草稿 · {visibleCount}</legend>
           {(
             [

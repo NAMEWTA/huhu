@@ -49,7 +49,7 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
               ))}
             </tr>
           </thead>
-          <tbody key={ym} className={`tasks-calendar-month ${controlMotion.fadeIn}`}>
+          <tbody key={ym} className={controlMotion.fadeIn}>
             {monthGrid(year, month).map((week) => (
               <tr key={week[0]?.date}>
                 {week.map(({ date, inMonth }) => {

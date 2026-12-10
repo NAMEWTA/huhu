@@ -405,7 +405,7 @@ function Timeline({ task, zone, refs, onOpen }: { task: TaskDto; zone: string | 
             <time>{fmt(c.at, zone)}</time>
           </header>
           {c.ask ? <p className="tasks-ask">{t.detail.needsYou}</p> : null}
-          <div className="automations-markdown">
+          <div>
             <TaskMarkdownView id={`comment-${c.id}`} value={c.body} refs={refs} onOpen={onOpen} />
           </div>
         </article>

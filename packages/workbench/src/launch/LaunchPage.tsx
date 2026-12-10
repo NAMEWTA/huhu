@@ -115,11 +115,11 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
                   <span className="shell-vault-file-icon">
                     <Folder size={19} aria-hidden />
                   </span>
-                  <span className="launch-recent-title">
+                  <span className="shell-launch-recent-title">
                     <strong>{r.name}</strong>
                     <small>{r.path}</small>
                   </span>
-                  <ChevronRight className="launch-recent-chevron" size={15} aria-hidden />
+                  <ChevronRight className="shell-launch-recent-chevron" size={15} aria-hidden />
                 </ContentButton>
               </div>
             ))}

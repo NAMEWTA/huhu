@@ -1,5 +1,5 @@
 @layer shell {
-  .web-access {
+  .shell-web-access {
     display: grid;
     min-block-size: 100dvh;
     align-content: start;
@@ -8,7 +8,7 @@
     padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
     background: var(--bg);
   }
-  .web-access-card {
+  .shell-web-access-card {
     box-sizing: border-box;
     inline-size: min(100%, 420px);
     padding: clamp(14px, 4vw, 26px);
@@ -16,38 +16,38 @@
     border-radius: var(--radius-card);
     background: var(--panel);
   }
-  .web-access-mark {
+  .shell-web-access-mark {
     display: block;
     inline-size: 48px;
     block-size: 48px;
   }
-  .web-access-card h1 {
+  .shell-web-access-card h1 {
     margin-block: 0.75rem 0.25rem;
   }
-  .web-access-card p {
+  .shell-web-access-card p {
     color: var(--muted);
   }
-  .web-access-card form,
-  .web-draft-policy {
+  .shell-web-access-card form,
+  .shell-web-draft-policy {
     display: grid;
     gap: 0.75rem;
   }
-  .web-access-card form {
+  .shell-web-access-card form {
     margin-block: 1rem;
   }
-  .web-access-card input {
+  .shell-web-access-card input {
     inline-size: 100%;
   }
-  .web-access-card .web-access-key {
+  .shell-web-access-card .shell-web-access-key {
     display: flex;
     align-items: center;
     gap: var(--space-2);
   }
-  .web-access-key input {
+  .shell-web-access-key input {
     flex: 1;
     min-inline-size: 0;
   }
-  .web-access-retry {
+  .shell-web-access-retry {
     font-variant-numeric: tabular-nums;
   }
 }

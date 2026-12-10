@@ -10,7 +10,7 @@ async function expectCompleteActions(header: Locator, names: string[], singleRow
       buttons.evaluateAll((elements, oneRow) => {
         const first = elements[0]!;
         const head = first.closest("header")!.getBoundingClientRect();
-        const view = first.closest(".plugin-center-view")!.getBoundingClientRect();
+        const view = first.closest(".shell-plugin-center-view")!.getBoundingClientRect();
         const firstRect = first.getBoundingClientRect();
         return elements.every((button) => {
           const rect = button.getBoundingClientRect();
