@@ -1,4 +1,4 @@
-import { Badge, Banner, Button, Dialog, IconButton, SettingsGroup, SettingsRow } from "@huhu/ui";
+import { Badge, Banner, Button, Dialog, IconButton, SettingsGroup, SettingsRow, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Pause, Play } from "lucide-react";
 import { useRef, useState } from "react";
@@ -12,11 +12,13 @@ export function AutomaticRunControl({ compact = false }: { compact?: boolean }) 
   const cache = useQueryClient();
   const state = useCapability<State>("automations.plans.automationState", {});
   const [change, setChange] = useState<Change | null>(null);
+  const shown = useRetainedValue(change);
+  const feedback = useWorkbenchFeedback(`automation-run:${engine.vaultId}`);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const label = state.data?.paused ? "恢复自动运行" : "暂停自动运行";
-  const confirmLabel = change?.paused ? "暂停自动运行" : "恢复自动运行";
+  const confirmLabel = shown?.paused ? "暂停自动运行" : "恢复自动运行";
   const Icon = state.data?.paused ? Play : Pause;
 
   function requestChange() {
@@ -33,6 +35,7 @@ export function AutomaticRunControl({ compact = false }: { compact?: boolean }) 
     try {
       await engine.call("automations.plans.setAutomationState", { paused: input.paused, expectedRevision: input.expectedRevision }, { write: true, idempotencyKey: input.key, intentKey: input.key });
       setChange(null);
+      feedback(input.paused ? "自动运行已全局暂停" : "自动运行已恢复");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "暂时无法修改自动运行设置。");
     } finally {
@@ -63,9 +66,10 @@ export function AutomaticRunControl({ compact = false }: { compact?: boolean }) 
           ) : null}
         </>
       ) : null}
-      {change ? (
+      {shown ? (
         <Dialog
-          open
+          open={change !== null}
+          busy={busy}
           title={confirmLabel}
           onClose={() => {
             if (!busy) setChange(null);
@@ -73,15 +77,23 @@ export function AutomaticRunControl({ compact = false }: { compact?: boolean }) 
           actions={
             <>
               <Button disabled={busy} onClick={() => setChange(null)}>
-                关闭
+                取消
               </Button>
-              <Button disabled={busy || state.data?.revision !== change.expectedRevision} onClick={() => void submit(change)}>
+              <Button
+                variant={shown.paused ? "danger" : "primary"}
+                loading={busy}
+                disabled={!change || state.data?.revision !== shown.expectedRevision}
+                onClick={() => {
+                  if (change) void submit(change);
+                }}
+              >
                 {confirmLabel}
               </Button>
             </>
           }
         >
           <p>各计划的启用设置会保留。手动运行与已经发出的动作可以继续。</p>
+          {state.data && state.data.revision !== shown.expectedRevision && !busy && change ? <Banner tone="warning">自动运行状态已变化，请关闭后重新确认。</Banner> : null}
           {error ? <Banner tone="danger">{error}</Banner> : null}
         </Dialog>
       ) : null}

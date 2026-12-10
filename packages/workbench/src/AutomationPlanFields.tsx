@@ -1,6 +1,6 @@
 import type { PlanDetailSchema, PlanSchedule, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
 import { Button, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";
 import type { ModuleProps } from "./contributions.js";
@@ -83,16 +83,24 @@ export function planFieldApplies(path: string, kind: unknown, frequency: unknown
   return true;
 }
 
-export function PlanFieldInput({ field, value, change, disabled }: { field: PlanFieldView; value: unknown; change(value: unknown): void; disabled: boolean }) {
+export function PlanFieldInput({ field, value, change, disabled, error }: { field: PlanFieldView; value: unknown; change(value: unknown): void; disabled: boolean; error?: string }) {
   const { zone } = useWorkbenchTimeZone();
   const label = field.label;
   const labelId = useId();
-  if (field.kind === "instant") return <ScheduledInstantField label={label} required={field.required} timeZone={zone} value={typeof value === "string" ? value : null} onChange={change} disabled={disabled || !zone} />;
+  const errorId = labelId + "-error";
+  const errorAttributes = error ? { "aria-invalid": true as const, "aria-describedby": errorId } : {};
+  const warning = error ? (
+    <span id={errorId} className="hu-field-error">
+      {error}
+    </span>
+  ) : null;
+  if (field.kind === "instant")
+    return <ScheduledInstantField label={label} required={field.required} timeZone={zone} value={typeof value === "string" ? value : null} onChange={change} disabled={disabled || !zone} {...(error && { error })} />;
   if (field.kind === "enum")
     return (
       <label>
         <span id={labelId}>{label}</span>
-        <Select aria-labelledby={labelId} disabled={disabled} value={JSON.stringify(value) ?? ""} onChange={(e) => change(JSON.parse(e.currentTarget.value))}>
+        <Select {...errorAttributes} aria-labelledby={labelId} disabled={disabled} value={JSON.stringify(value) ?? ""} onChange={(e) => change(JSON.parse(e.currentTarget.value))}>
           <option value="" disabled>
             请选择
           </option>
@@ -102,18 +110,20 @@ export function PlanFieldInput({ field, value, change, disabled }: { field: Plan
             </option>
           ))}
         </Select>
+        {warning}
       </label>
     );
   if (field.kind === "boolean")
     return (
       <label>
-        <input type="checkbox" disabled={disabled} checked={value === true} onChange={(e) => change(e.currentTarget.checked)} />
+        <input {...errorAttributes} type="checkbox" disabled={disabled} checked={value === true} onChange={(e) => change(e.currentTarget.checked)} />
         {label}
+        {warning}
       </label>
     );
   if (field.kind === "weekdays")
     return (
-      <fieldset disabled={disabled}>
+      <fieldset {...errorAttributes} disabled={disabled}>
         <legend>{label}</legend>
         {["日", "一", "二", "三", "四", "五", "六"].map((day, index) => {
           const days: number[] = Array.isArray(value) ? value : [];
@@ -123,6 +133,7 @@ export function PlanFieldInput({ field, value, change, disabled }: { field: Plan
             </label>
           );
         })}
+        {warning}
       </fieldset>
     );
   if (field.kind === "object")
@@ -130,16 +141,19 @@ export function PlanFieldInput({ field, value, change, disabled }: { field: Plan
       <label>
         {label}
         <input
+          {...errorAttributes}
           disabled={disabled}
           value={typeof value === "object" && value && "id" in value ? String(value.id) : ""}
           onChange={(e) => change({ kind: typeof value === "object" && value && "kind" in value ? value.kind : field.selectorId, id: e.currentTarget.value })}
         />
+        {warning}
       </label>
     );
   return (
     <label>
       {label}
       <input
+        {...errorAttributes}
         disabled={disabled}
         type={field.kind === "number" || field.kind === "time" || field.kind === "date" ? field.kind : "text"}
         min={field.min}
@@ -149,13 +163,61 @@ export function PlanFieldInput({ field, value, change, disabled }: { field: Plan
         value={typeof value === "number" || typeof value === "string" ? value : ""}
         onChange={(e) => change(field.kind === "number" && e.currentTarget.value !== "" ? e.currentTarget.valueAsNumber : e.currentTarget.value)}
       />
+      {warning}
     </label>
   );
 }
 
-export function AutomationPlanFields({ plan, writable, reload, registerLeaveGuard }: { registerLeaveGuard?: ModuleProps["registerLeaveGuard"]; plan: AutomationPlanDetail; writable: boolean; reload(): Promise<unknown> }) {
+export function focusPlanField(form: HTMLElement | null, path: string) {
+  const field = [...(form?.querySelectorAll<HTMLElement>("[data-plan-field]") ?? [])].find((element) => element.dataset.planField === path);
+  const control = field?.querySelector<HTMLElement>('input:not(:disabled, [type="hidden"]), select:not(:disabled), button:not(:disabled), textarea:not(:disabled)');
+  for (let container = control?.parentElement; container && container !== form; container = container.parentElement) {
+    if (container instanceof HTMLDetailsElement) container.open = true;
+  }
+  control?.focus();
+}
+
+function displayPlanValue(field: PlanFieldView | undefined, value: unknown): string {
+  const label = field?.choices?.find((choice) => Object.is(choice.value, value))?.label;
+  if (label !== undefined) return label;
+  if (value === undefined || value === null || value === "") return "未设置";
+  if (typeof value === "boolean") return value ? "是" : "否";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) {
+    if (field?.kind === "weekdays")
+      return (
+        value
+          .map((day) => ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][Number(day)] ?? "")
+          .filter(Boolean)
+          .join("、") || "未选择"
+      );
+    return value.map((item) => displayPlanValue(undefined, item)).join("、") || "未设置";
+  }
+  if (typeof value === "object" && "title" in value && typeof value.title === "string") return value.title;
+  return "已选对象";
+}
+
+export function AutomationPlanFields({
+  plan,
+  writable,
+  reload,
+  registerLeaveGuard,
+  onSaved,
+}: {
+  registerLeaveGuard?: ModuleProps["registerLeaveGuard"];
+  plan: AutomationPlanDetail;
+  writable: boolean;
+  reload(): Promise<unknown>;
+  onSaved?(): void;
+}) {
   const [draft, setDraft] = useState<{ revision: string; patch: Record<string, unknown> }>();
   const write = usePlanSubmission("update:" + plan.planId);
+  const form = useRef<HTMLFormElement>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const badField = Object.keys(fieldErrors)[0];
+  useLayoutEffect(() => {
+    if (badField && !write.busy) focusPlanField(form.current, badField);
+  }, [badField, write.busy]);
   const { confirmation } = useDraftDismissal({ dirty: !!draft, enabled: !!draft || !!write.original || write.busy, locked: write.busy || !!write.original, saving: write.busy, close: () => setDraft(undefined), registerLeaveGuard });
   const conflict = draft && draft.revision !== plan.revision;
   const editable = writable && plan.policy.allowedOperations.includes("update");
@@ -178,7 +240,11 @@ export function AutomationPlanFields({ plan, writable, reload, registerLeaveGuar
               <div key={f.path}>
                 <dt>{plan.action.fields.find((v) => v.path === f.path)?.label ?? f.path}</dt>
                 <dd>
-                  {typeof f.safeValue === "string" ? f.safeValue : JSON.stringify(f.safeValue)} · {f.reason}
+                  {displayPlanValue(
+                    plan.action.fields.find((field) => field.path === f.path),
+                    f.safeValue,
+                  )}{" "}
+                  · {f.reason}
                 </dd>
               </div>
             ))}
@@ -187,23 +253,36 @@ export function AutomationPlanFields({ plan, writable, reload, registerLeaveGuar
       )}
       {fields.length > 0 && (
         <form
+          ref={form}
           onSubmit={async (e) => {
             e.preventDefault();
             if (!editable || (!write.original && (!draft || conflict))) return;
+            setFieldErrors({});
             const result = await write.submit("automations.plans.update", { planId: plan.planId, expectedRevision: draft?.revision, patch: draft && Object.fromEntries(Object.entries(draft.patch).filter(([path]) => applies(path))) });
-            if (result?.outcome === "completed") setDraft(undefined);
+            if (result?.outcome === "completed") {
+              setDraft(undefined);
+              onSaved?.();
+            }
+            if (result?.outcome === "not-accepted" && result.error.kind === "field-validation") {
+              setFieldErrors(Object.fromEntries(result.error.fields.map(({ path, message }) => [path, message])));
+            }
             if (result) await reload();
           }}
         >
           <h3>可以调整</h3>
           {fields.map((f) => (
-            <PlanFieldInput
-              key={f.path}
-              field={f}
-              disabled={!editable || write.busy || !!write.original}
-              value={valueOf(f.path)}
-              change={(value) => setDraft({ revision: draft?.revision ?? plan.revision, patch: { ...draft?.patch, [f.path]: value } })}
-            />
+            <div key={f.path} data-plan-field={f.path}>
+              <PlanFieldInput
+                field={f}
+                disabled={!editable || write.busy || !!write.original}
+                value={valueOf(f.path)}
+                {...(fieldErrors[f.path] && { error: fieldErrors[f.path] })}
+                change={(value) => {
+                  setFieldErrors({});
+                  setDraft({ revision: draft?.revision ?? plan.revision, patch: { ...draft?.patch, [f.path]: value } });
+                }}
+              />
+            </div>
           ))}
           {editable && (
             <Button type="submit" disabled={write.busy || (!write.original && (!draft || !!conflict))}>
@@ -212,11 +291,20 @@ export function AutomationPlanFields({ plan, writable, reload, registerLeaveGuar
           )}
           {conflict && (
             <div role="status">
-              当前值为{" "}
-              {Object.keys(draft.patch)
-                .map((key) => JSON.stringify(plan.policy.fieldValues[key]?.safeValue))
-                .join("、")}
-              。<Button onClick={() => setDraft({ ...draft, revision: plan.revision })}>按当前修订继续编辑</Button>
+              <p>计划已被其他操作更新。请比较当前值和本次修改。</p>
+              <dl>
+                {Object.entries(draft.patch).map(([path, value]) => {
+                  const field = plan.action.fields.find((candidate) => candidate.path === path);
+                  return (
+                    <div key={path}>
+                      <dt>{field?.label ?? "计划字段"}</dt>
+                      <dd>当前值：{displayPlanValue(field, plan.policy.fieldValues[path]?.safeValue)}</dd>
+                      <dd>本次修改：{displayPlanValue(field, value)}</dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              <Button onClick={() => setDraft({ ...draft, revision: plan.revision })}>按当前修订继续编辑</Button>
               <Button onClick={() => setDraft(undefined)}>采用当前值</Button>
             </div>
           )}

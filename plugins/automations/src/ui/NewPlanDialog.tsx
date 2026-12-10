@@ -1,10 +1,10 @@
-import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanDraftSchema, type HcObservationOption, type ActionDescriptor, type PlanDraft, type PlanFieldView } from "@huhu/contracts";
+import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanDraftSchema, type HcObservationOption, type ActionDescriptor, type PlanDraft, type PlanFieldError, type PlanFieldView } from "@huhu/contracts";
 import { Button, Dialog, Select } from "@huhu/ui";
-import { planFieldApplies, PlanFieldInput, PlanPreviewSave, useCapability, useEngine, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
+import { focusPlanField, planFieldApplies, PlanFieldInput, PlanPreviewSave, useCapability, useEngine, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import { useDraftDismissal } from "@huhu/workbench";
 import { t } from "./i18n.js";
 import { describeCron } from "../shared/schedule-summary.js";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 const templates = [
   { title: "收件箱整理提醒", action: DOMAIN_AUTOMATION_ACTIONS.reminder, values: { "params.text": "整理收件箱里的待处理记录。", "params.mode": "notification", "trigger.kind": "cron", "trigger.expression": "0 9 * * *" } },
@@ -12,19 +12,7 @@ const templates = [
   { title: "发布检查派遣", action: TASK_AUTOMATION_ACTIONS.template, values: { "trigger.kind": "cron", "trigger.expression": "0 9 * * 1-5" } },
 ];
 
-export function InboxScheduleDialog({
-  onClose,
-  onSaved,
-  open = true,
-  onClosed,
-  registerLeaveGuard,
-}: {
-  onClose(): void;
-  onSaved(id: string): void;
-  open?: boolean;
-  onClosed?(): void;
-  registerLeaveGuard: ModuleProps["registerLeaveGuard"];
-}) {
+export function InboxScheduleDialog({ onClose, onSaved, open = true, onClosed, registerLeaveGuard }: { onClose(): void; onSaved(id: string): void; open?: boolean; onClosed?(): void; registerLeaveGuard: ModuleProps["registerLeaveGuard"] }) {
   const catalog = useCapability<{ actions: ActionDescriptor[] }>("automations.plans.actions");
   const [loaded, setLoaded] = useState(catalog.data);
   // Keep the same dialog mounted while closing, even if the catalog changes.
@@ -35,9 +23,7 @@ export function InboxScheduleDialog({
         <p role="status">{catalog.error?.message ?? "正在读取动作目录…"}</p>
       </Dialog>
     );
-  return (
-    <NewPlanDialog open={open} {...(onClosed && { onClosed })} actions={loaded.actions} initialTemplate={0} close={onClose} saved={onSaved} registerLeaveGuard={registerLeaveGuard} />
-  );
+  return <NewPlanDialog open={open} {...(onClosed && { onClosed })} actions={loaded.actions} initialTemplate={0} close={onClose} saved={onSaved} registerLeaveGuard={registerLeaveGuard} />;
 }
 export function NewPlanDialog({
   actions,
@@ -114,6 +100,7 @@ export function NewPlanDialog({
         {action ? (
           <DraftFields
             key={action.actionId + ":" + template}
+            locked={pending || saving}
             action={action}
             saved={saved}
             initial={template === undefined ? {} : (templates[template]?.values ?? {})}
@@ -130,8 +117,30 @@ export function NewPlanDialog({
   );
 }
 
-function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { action: ActionDescriptor; saved(id: string): void; initial: Record<string, unknown>; changed(): void; onPending(v: boolean): void; onBusy(v: boolean): void }) {
+function DraftFields({
+  action,
+  saved,
+  initial,
+  changed,
+  onBusy,
+  onPending,
+  locked,
+}: {
+  action: ActionDescriptor;
+  locked: boolean;
+  saved(id: string): void;
+  initial: Record<string, unknown>;
+  changed(): void;
+  onPending(v: boolean): void;
+  onBusy(v: boolean): void;
+}) {
   const fieldsId = useId();
+  const form = useRef<HTMLDivElement>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const firstError = Object.keys(fieldErrors)[0];
+  useLayoutEffect(() => {
+    if (firstError && !locked) focusPlanField(form.current, firstError);
+  }, [firstError, locked, fieldErrors]);
   const { zone } = useWorkbenchTimeZone();
   const { vaultId } = useEngine();
   const target = action.selectors.find((s) => s.selectorId === action.targetSelectorId)!;
@@ -160,6 +169,28 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
     current[path.at(-1)!] = value;
   }
   const draft = PlanDraftSchema.safeParse({ ...data, actionId: action.actionId, target: { kind: target.kind, id: selected }, intent });
+  const missing = activeFields.filter((field) => {
+    if (!field.required) return false;
+    if (chosen && (field.path === "params.draftId" || field.path === "params.confirmedRevision")) return false;
+    const value = values[field.path];
+    return value === undefined || value === "" || (value === null && !field.nullable);
+  });
+  const valid = draft.success && missing.length === 0;
+  const setBackendErrors = (errors: readonly PlanFieldError[]) => setFieldErrors(Object.fromEntries(errors.map(({ path, message }) => [path, message])));
+  function validateDraft() {
+    const errors: Record<string, string> = {};
+    if (!selected) errors["target"] = `请选择${target.label}`;
+    for (const field of missing) errors[field.path] = `请填写${field.label}`;
+    if (!draft.success) {
+      for (const issue of draft.error.issues) {
+        const path = issue.path[0] === "target" ? "target" : issue.path.join(".");
+        const field = activeFields.find((candidate) => candidate.path === path);
+        if (field) errors[path] ??= `请检查${field.label}`;
+      }
+    }
+    if (Object.keys(errors).length === 0) errors["summary"] = "请检查动作、目标和排期。";
+    setFieldErrors(errors);
+  }
   const change = (f: PlanFieldView, value: unknown) => setValues((prev) => ({ ...prev, [f.path]: value }));
   const choices =
     target.kind === "task"
@@ -178,9 +209,16 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
     if (target.kind === "mail-draft" && ["params.draftId", "params.confirmedRevision"].includes(f.path)) return null;
     if (f.kind === "object" && action.selectors.some((s) => s.selectorId === f.selectorId && s.kind === "task")) {
       return (
-        <label key={f.path}>
+        <label key={f.path} data-plan-field={f.path}>
           <span id={fieldsId + f.path}>{f.label}</span>
-          <Select aria-labelledby={fieldsId + f.path} value={(values[f.path] as { id: string } | undefined)?.id ?? ""} onChange={(e) => change(f, { kind: "task", id: e.currentTarget.value })}>
+          <Select
+            disabled={locked}
+            aria-invalid={!!fieldErrors[f.path]}
+            aria-describedby={fieldErrors[f.path] ? fieldsId + f.path + "-error" : undefined}
+            aria-labelledby={fieldsId + f.path}
+            value={(values[f.path] as { id: string } | undefined)?.id ?? ""}
+            onChange={(e) => change(f, { kind: "task", id: e.currentTarget.value })}
+          >
             <option value="">请选择任务</option>
             {tasks.data?.map((t) => (
               <option key={t.id} value={t.id}>
@@ -188,23 +226,46 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
               </option>
             ))}
           </Select>
+          {fieldErrors[f.path] && (
+            <span className="hu-field-error" id={fieldsId + f.path + "-error"}>
+              {fieldErrors[f.path]}
+            </span>
+          )}
         </label>
       );
     }
-    return <PlanFieldInput key={f.path} field={f} value={values[f.path]} disabled={false} change={(v) => change(f, v)} />;
+    return (
+      <div key={f.path} data-plan-field={f.path}>
+        <PlanFieldInput field={f} value={values[f.path]} disabled={locked} {...(fieldErrors[f.path] && { error: fieldErrors[f.path] })} change={(value) => change(f, value)} />
+      </div>
+    );
   }
   const scheduleFields = activeFields.filter((field) => field.path.startsWith("trigger."));
   const actionFields = activeFields.filter((field) => field.path.startsWith("params."));
   const mainFields = actionFields.filter((field) => field.required);
   const options = actionFields.filter((field) => !field.required);
   return (
-    <div className="hu-form-columns" onChange={changed}>
+    <div
+      ref={form}
+      className="hu-form-columns"
+      onChange={() => {
+        changed();
+        setFieldErrors({});
+      }}
+    >
       <div className="hu-form-grid">
         <div className="hu-form-primary">
-          <label>
+          <label data-plan-field="target">
             <span id={fieldsId + "-target"}>{target.label}</span>
             {choices ? (
-              <Select aria-labelledby={fieldsId + "-target"} value={selected} onChange={(e) => setSelected(e.currentTarget.value)}>
+              <Select
+                disabled={locked}
+                aria-invalid={!!fieldErrors["target"]}
+                aria-describedby={fieldErrors["target"] ? fieldsId + "-target-error" : undefined}
+                aria-labelledby={fieldsId + "-target"}
+                value={selected}
+                onChange={(e) => setSelected(e.currentTarget.value)}
+              >
                 <option value="">请选择</option>
                 {choices.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -212,8 +273,15 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
                   </option>
                 ))}
               </Select>
+            ) : target.kind === "vault" ? (
+              <span>当前资料库</span>
             ) : (
-              <input value={selected} readOnly={target.kind === "vault"} onChange={(e) => setSelected(e.currentTarget.value)} />
+              <input disabled={locked} value={selected} aria-invalid={!!fieldErrors["target"]} aria-describedby={fieldErrors["target"] ? fieldsId + "-target-error" : undefined} onChange={(e) => setSelected(e.currentTarget.value)} />
+            )}
+            {fieldErrors["target"] && (
+              <span id={fieldsId + "-target-error"} className="hu-field-error">
+                {fieldErrors["target"]}
+              </span>
             )}
           </label>
           {selectionError ? <p role="alert">{selectionError.message}</p> : null}
@@ -222,12 +290,14 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
               已保存版本 {chosen.revision} · {chosen.sender} · {chosen.recipientSummary}
             </p>
           )}
-          {mainFields.map(renderField)}
+          <div className="automations-plan-editor-transition" key={action.actionId}>
+            {mainFields.map(renderField)}
+          </div>
           <label>
             <span id={fieldsId + "-intent"}>保存后</span>
-            <Select aria-labelledby={fieldsId + "-intent"} value={intent} onChange={(e) => setIntent(e.currentTarget.value === "enabled" ? "enabled" : "paused")}>
+            <Select disabled={locked} aria-labelledby={fieldsId + "-intent"} value={intent} onChange={(e) => setIntent(e.currentTarget.value === "enabled" ? "enabled" : "paused")}>
               <option value="paused">先暂停</option>
-              <option value="enabled">启用</option>
+              <option value="enabled">{action.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal ? "批准后启用" : "启用"}</option>
             </Select>
           </label>
           {options.length > 0 && (
@@ -238,14 +308,24 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
           )}
         </div>
         <div className="hu-form-aside">
-          {scheduleFields.map(renderField)}
+          {scheduleFields.filter((field) => field.path === "trigger.kind" || field.path === "trigger.frequency").map(renderField)}
+          <div className="automations-plan-editor-transition" key={String(values["trigger.kind"]) + ":" + String(values["trigger.frequency"])}>
+            {scheduleFields.filter((field) => field.path !== "trigger.kind" && field.path !== "trigger.frequency").map(renderField)}
+          </div>
+          {fieldErrors["summary"] && (
+            <p role="alert" tabIndex={-1} data-plan-field="summary">
+              {fieldErrors["summary"]}
+            </p>
+          )}
           {zone && values["trigger.kind"] === "cron" && typeof values["trigger.expression"] === "string" && values["trigger.expression"] && <p>{describeCron(values["trigger.expression"], zone)}</p>}
           <PlanPreviewSave
             reasonLabel={(reason) => t.reasons[reason as keyof typeof t.reasons] ?? reason}
             onPending={onPending}
             onBusy={onBusy}
             scope={"centre:" + action.actionId}
-            draft={draft.success ? draft.data : null}
+            draft={valid ? draft.data : null}
+            onInvalidDraft={validateDraft}
+            onFieldErrors={setBackendErrors}
             writable={action.userCreationAllowed}
             saved={saved}
           />

@@ -6,7 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { TaskDto } from "../../../packages/contracts/src/index.js";
+import { PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS, type PlanRef, type TaskDto } from "../../../packages/contracts/src/index.js";
 import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import { openApp, rmTree, root, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { candidateHostHc } from "../helpers/candidate-package.js";
@@ -1548,7 +1548,6 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
 test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务详情留下同一笔受控派遣", async () => {
   test.setTimeout(100_000);
   const title = "整理研究资料";
-  const ruleTitle = "处理 Agent 任务";
   const result = "研究资料已由回环夹具整理";
   await withTaskCodex(
     () => ({ result }),
@@ -1565,36 +1564,63 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       const taskId = converted.result.id;
       const runs = () => call<TaskDispatchView[]>("tasks.dispatch.list", { taskId });
 
+      const scan = TASK_AUTOMATION_ACTIONS.scan;
+      const planQuery = { actionId: scan, managementKind: "user" };
+      const readPlans = () => call<{ plans: (PlanRef & { title: string })[] }>("automations.plans.list", planQuery);
+      const scanReceipts = (operationRef: string) => call<{ executions: { receipt: TaskDispatchView }[] }>("tasks.automation.receipt", { operationRef });
+      const center = page.getByTestId("automations-module");
       await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-      await page.getByTestId("rule-new").click();
-      await page.getByLabel("规则名称").fill(ruleTitle);
-      await page.getByTestId("rule-kind").selectOption("agent_tasks");
-      await page.getByRole("button", { name: "创建", exact: true }).click();
-      await page.getByTestId("rule-row").filter({ hasText: ruleTitle }).click();
-      await page.getByRole("button", { name: "立即运行" }).click();
-      await page
-        .getByRole("button", { name: /激活记录/ })
-        .first()
-        .click();
-      await expect(page.getByTestId("activation-row")).toHaveCount(1);
-      await expect.poll(() => call("automations.activations")).toMatchObject([{ activationId: expect.stringMatching(/^inv-/), summary: { processed: 1 } }]);
-      await expect(page.getByTestId("activation-row")).toContainText("处理 1");
-      const rows = await runs();
-      expect(rows).toMatchObject([{ dispatchId: expect.stringMatching(/^scan-/) }]);
-      const { runId } = rows[0]!;
+      await center.getByRole("button", { name: "新建计划", exact: true }).click();
+      const editor = page.getByRole("dialog", { name: "新建计划", exact: true });
+      await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption(scan);
+      await editor.getByRole("combobox", { name: "触发方式", exact: true }).selectOption(JSON.stringify("cron"));
+      await editor.getByLabel("Cron 表达式", { exact: true }).fill("0 0 1 1 *");
+      await editor.getByRole("button", { name: "预览计划" }).click();
+      await expect(editor.getByText("候选任务（1）")).toBeVisible();
+      expect((await readPlans()).plans).toHaveLength(0);
+      await editor.getByRole("button", { name: "保存计划" }).click();
+      await expect(editor).toBeHidden();
+      const { plans: savedPlans } = await readPlans();
+      expect(savedPlans).toHaveLength(1);
+      const plan = savedPlans[0]!;
+      const planRow = center.locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row");
+      await planRow.click();
+      const inspector = center.getByTestId("rule-detail");
+      await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
+      await page.getByRole("dialog", { name: "立即运行", exact: true }).getByRole("button", { name: "确认立即运行", exact: true }).click();
+      await expect(page.getByText("已受理运行请求", { exact: true })).toBeVisible();
 
-      await page.getByRole("button", { name: "运行", exact: true }).click();
-      const listedRun = page.getByRole("button", { name: title, exact: true });
+      type Recorded = { occurrenceId: string; operationRef: string; timing: { trigger: string } };
+      const planHistory = () => call<{ occurrences: Recorded[] }>("automations.plans.history", { planId: plan.planId });
+      await expect.poll(async () => (await planHistory()).occurrences).toMatchObject([{ timing: { trigger: "manual" } }]);
+      const first = (await planHistory()).occurrences[0]!;
+      await expect.poll(() => scanReceipts(first.operationRef)).toMatchObject({ executions: [{ receipt: { taskId } }] });
+      const rows = await runs();
+      expect(rows).toHaveLength(1);
+      const { runId, dispatchId } = rows[0]!;
+      expect(dispatchId).toMatch(/^scan-/);
+      await inspector.getByRole("button", { name: "查看触发记录" }).click();
+      const trigger = center.locator(`[data-occurrence-id="${first.occurrenceId}"]`);
+      await trigger.getByRole("button", { name: /^查看触发记录/ }).click();
+      await expect(page.getByTestId("occurrence-detail")).toHaveAttribute("data-operation-ref", first.operationRef);
+      await expect(page.getByTestId("occurrence-detail").locator("[data-effect-id]")).toHaveCount(1);
+      await page.keyboard.press("Escape");
+
+      await page.getByRole("button", { name: "运行结果", exact: true }).click();
+      const listedRun = center.getByRole("button", { name: title, exact: true });
       await listedRun.click();
       const dialog = page.getByRole("dialog", { name: title, exact: true });
       await expect(dialog.locator("[data-run-id]")).toHaveAttribute("data-run-id", runId);
-      await expect(dialog.getByTestId("managed-run-result")).toContainText(result, { timeout: 45_000 });
+      const dialogResult = dialog.getByTestId("managed-run-result");
+      if (!(await dialogResult.isVisible())) await dialog.getByRole("button", { name: "展开结果", exact: true }).click();
+      await expect(dialogResult).toContainText(result, { timeout: 45_000 });
       await page.keyboard.press("Escape");
       await expect(listedRun).toBeFocused();
       await listedRun.click();
       await dialog.getByRole("button", { name: "打开原任务" }).click();
       const row = page.getByTestId("managed-task-run");
       await expect(row).toHaveAttribute("data-run-id", runId);
+      if (!(await row.getByTestId("managed-run-result").isVisible())) await row.getByRole("button", { name: "展开结果", exact: true }).click();
       await expect(row.getByTestId("managed-run-result")).toContainText(result);
       const task = await call<TaskDto>("tasks.read", { id: taskId });
       expect(task).toMatchObject({ status: "open", origin: { kind: "inbox", captureId: capture.id } });
@@ -1602,14 +1628,19 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       const sessionId = task.comments.find(({ event }) => event === "result")!.session;
       expect(await call("homecli.sessions.list", { spaceId: space!.id })).toMatchObject([{ id: sessionId }]);
 
-      const rules = await call<{ id: string; version: string; data: { title: string } }[]>("automations.list");
-      const rule = rules.find(({ data }) => data.title === ruleTitle)!;
+      const lifecycle = task.comments.filter(({ run }) => run === runId);
+      expect(lifecycle[0]).toMatchObject({ run: runId, event: "dispatched" });
+      expect(lifecycle.at(-1)).toMatchObject({ run: runId, event: "result", body: result, session: sessionId });
+
       const intentId = randomUUID();
-      const again = () => call("automations.runNow", { id: rule.id, expectedVersion: rule.version, intentId });
+      const again = async () => PlanMutationResultSchema.parse(await call("automations.plans.runNow", { planId: plan.planId, expectedRevision: plan.revision, intentId }));
       const repeat = await again();
-      expect(repeat).toMatchObject({ summary: { processed: 0 } });
+      expect(repeat.outcome).toBe("admitted");
+      if (repeat.outcome !== "admitted") throw new Error("重扫运行请求未受理");
+      expect(repeat.occurrence.occurrenceId).not.toBe(first.occurrenceId);
+      await expect.poll(() => scanReceipts(repeat.occurrence.operationRef)).toMatchObject({ executions: [] });
       expect(await again()).toEqual(repeat);
-      expect(await runs()).toMatchObject([{ runId, dispatchId: rows[0]!.dispatchId }]);
+      expect(await runs()).toMatchObject([{ runId, dispatchId }]);
       expect(responses.requests).toHaveLength(1);
       expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
     },

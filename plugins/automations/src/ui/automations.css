@@ -5,641 +5,229 @@
     overflow-wrap: anywhere;
   }
 
-  .hu-module-layout.hu-tw-workbench {
-    display: flex;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    background: var(--panel);
-    color: var(--text);
-  }
-  .hu-tw-navigation {
-    width: 184px;
-    flex: 0 0 184px;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    padding-inline: var(--space-2);
-    border-right: 1px solid var(--line);
-    background: var(--bg);
-  }
-  .hu-tw-nav-title {
-    height: 58px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 7px;
-    font-size: 13px;
-  }
-  .hu-tw-navigation nav {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .hu-tw-navigation nav button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border: 0;
-    border-radius: var(--radius-control);
-    background: transparent;
-    padding: var(--space-2) 10px;
-    text-align: left;
-    font-size: 12px;
-  }
-  .hu-tw-navigation nav button:hover {
-    background: var(--muted-bg);
-  }
-  .hu-tw-navigation nav button.active {
-    background: var(--accent-soft);
-    font-weight: 600;
-  }
-  .hu-tw-nav-bottom {
-    margin-top: auto;
-    border-top: 1px solid var(--line);
-    padding: 14px 0;
-  }
-  .hu-tw-nav-bottom p {
-    margin: 0;
-    padding: 8px 9px 0;
-    font-size: 11px;
-    line-height: 1.8;
-    color: var(--muted);
-  }
-  .automations-markdown .markdown {
-    font-size: 13px;
-    line-height: 1.85;
-  }
-  .automations-markdown h3 {
-    font-size: 13px;
-    font-weight: 550;
-    margin: 20px 0 12px;
-  }
-  .hu-tw-section-label {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 12px;
-    font-weight: 550;
-  }
-  .hu-tw-section-label strong {
-    font-size: 12px;
-    font-weight: 550;
-  }
-  .automations-rule-list {
-    width: 305px;
-    flex: 0 0 305px;
-    overflow: auto;
-    padding: 16px;
-    border-right: 1px solid var(--line);
-    background: var(--bg);
-  }
-  .hu-tw-rule-item {
-    width: 100%;
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    background: var(--panel);
-    padding: 15px;
-    margin-bottom: 10px;
-    text-align: left;
-  }
-  .hu-tw-rule-item.active {
-    border-color: var(--line-strong);
-  }
-  .hu-tw-rule-item > div {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .hu-tw-rule-item strong {
-    min-width: 0;
-    flex: 1;
-    font-size: 12px;
-    font-weight: 550;
-    line-height: 1.7;
-  }
-  .hu-tw-rule-item p {
-    font-size: 11px;
-    color: var(--muted);
-    line-height: 1.8;
-    margin: 10px 0 7px;
-  }
-  .hu-tw-rule-item small {
-    font-size: 10px;
-    color: var(--muted);
-  }
-  .hu-tw-rule-detail-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 15px;
-  }
-  .hu-tw-rule-detail-header h2 {
-    font-size: 21px;
-    font-weight: 600;
-    line-height: 1.5;
-    margin: 10px 0 16px;
-  }
-  .hu-tw-rule-detail-header > div:last-child {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .automations-run-summary {
-    padding: 10px 16px;
-  }
-  .automations-run-summary .markdown {
-    font-size: 12px;
-    line-height: 1.8;
-  }
-  .automations-scan-list {
-    max-height: 300px;
-    overflow: auto;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-  }
-  .automations-scan-list > div {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    font-size: 12px;
-    border-bottom: 1px solid var(--line);
-  }
-  .automations-scan-list > div:last-child {
-    border-block-end: 0;
-  }
-  .automations-scan-list strong {
-    font-size: 12px;
-    font-weight: 550;
-    flex: 1;
-  }
-  .automations-scan-list small {
-    font-size: 10px;
-    color: var(--muted);
-  }
-  .automations-scan-list .automations-scan-skipped {
-    background: var(--bg);
-    color: var(--muted);
-  }
-  @media (max-width: 1250px) {
-    .hu-tw-navigation {
-      width: 158px;
-      flex-basis: 158px;
-    }
-  }
-  @media (max-width: 1000px) {
-    .hu-tw-navigation {
-      width: 138px;
-      flex-basis: 138px;
-    }
-  }
-  @media (max-width: 780px) {
-    .hu-module-layout.hu-tw-workbench {
-      position: relative;
-    }
-  }
-  @media (max-width: 780px) {
-    .hu-tw-navigation {
-      width: 125px;
-      flex-basis: 125px;
-      padding: 0 6px;
-    }
-  }
-  @media (max-width: 780px) {
-    .hu-tw-rule-item {
-      padding: 11px;
-    }
-  }
-  @media (max-width: 780px) {
-    .hu-tw-rule-item > div {
-      flex-wrap: wrap;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    /* stylelint-disable declaration-no-important -- 减少动效：必须压过组件自己的动画 / 过渡声明 */
-    .hu-tw-workbench * {
-      animation: none !important;
-      transition: none !important;
-    }
-    /* stylelint-enable declaration-no-important */
-  }
-  .hu-btn-ghost:hover {
-    color: var(--text);
-  }
-  .hu-btn-ghost:hover:not(:disabled) {
-    background: var(--muted-bg);
-    color: var(--text);
-  }
-  .hu-tw-workbench .hu-btn-danger {
-    color: var(--danger-fg);
-  }
-  /* 由原型样式按“类名实际被哪个包使用”拆分而来；只使用 token（颜色见 themes.generated.css）。 */
-  .automations-automation-main {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    flex: 1;
-  }
-  .automations-automation-columns {
-    display: flex;
-    min-height: 0;
-    flex: 1;
-    overflow: hidden;
-  }
-  .automations-rule-detail {
-    min-width: 0;
-    flex: 1;
-    overflow: auto;
-    padding: 27px 30px;
-  }
-  .automations-rule-flow {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 9px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--bg);
-    padding: 15px;
-    margin: 5px 0 23px;
-    font-size: 11px;
-    color: var(--muted);
-  }
-  .automations-rule-flow span {
-    padding: 5px 7px;
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--panel);
-    color: var(--text);
-  }
-  .automations-schedule-error {
-    font-size: 11px;
-    color: var(--danger-text);
-    line-height: 1.8;
-  }
-  .automations-rule-preview-action {
-    border-top: 1px solid var(--line);
-    padding-top: 21px;
-    margin-top: 23px;
-  }
-  .automations-rule-preview-action > p {
-    font-size: 11px;
-    color: var(--muted);
-    line-height: 1.8;
-    margin: 10px 0 0;
-  }
-  .automations-table-title {
-    padding: 0;
-    color: var(--text);
-    text-align: start;
-    overflow-wrap: anywhere;
-  }
-  .automations-table-title:hover {
-    text-decoration: underline;
-  }
-  .automations-table-time {
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .automations-occurrence-counts {
-    color: var(--muted);
-    font-size: var(--fs-meta);
-    margin: var(--space-1) 0 0;
-  }
-  .automations-occurrence-status {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-  }
-  .automations-table-toolbar {
-    max-inline-size: 24rem;
-  }
-  .automations-scan-list > p {
-    padding: 15px;
-    font-size: 12px;
-    color: var(--muted);
-    margin: 0;
-  }
-  @media (max-width: 1250px) {
-    .automations-rule-list {
-      width: 270px;
-      flex-basis: 270px;
-    }
-    .automations-rule-detail {
-      padding: 24px;
-    }
-  }
-  @media (max-width: 1000px) {
-    .automations-rule-list {
-      width: 225px;
-      flex-basis: 225px;
-      padding: 12px;
-    }
-    .automations-rule-detail {
-      padding: 20px;
-    }
-    .hu-tw-rule-detail-header {
-      flex-wrap: wrap;
-    }
-  }
-  @media (max-width: 780px) {
-    .automations-rule-list {
-      width: 190px;
-      flex-basis: 190px;
-    }
-    .automations-rule-detail {
-      padding: 17px;
-    }
-    .hu-tw-rule-detail-header h2 {
-      font-size: 18px;
-    }
-    .automations-rule-flow {
-      gap: 5px;
-      padding: 10px;
-    }
-    .automations-rule-flow span {
-      padding: 4px;
-    }
-    .automations-scan-list > div {
-      flex-wrap: wrap;
-    }
-    .automations-scan-list small {
-      flex-basis: 100%;
-    }
-  }
-}
-
-@layer modules {
-  .automations-plan-center {
-    container: automation-center / inline-size;
-    padding: 1.25rem clamp(0.75rem, 3%, 1.75rem);
-    min-inline-size: 0;
-  }
-
-  .automations-plan-center[hidden] {
-    display: none;
-  }
-
-  .automations-plan-heading,
-  .automations-plan-facts {
-    display: flex;
-    align-items: start;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-  }
-
-  .automations-plan-heading h1,
-  .automations-plan-history h1 {
-    margin: 0;
-    font-size: var(--fs-page);
-  }
-
-  .automations-plan-heading .row,
-  .automations-plan-inspector .row {
-    flex-wrap: wrap;
-  }
-
-  /* 分栏与推入由 MasterDetailPane 按自身宽度决定；推入需要确定的高度，目录与详情各自滚动。 */
-  .automations-plan-columns {
-    block-size: clamp(24rem, calc(100dvh - 17rem), 56rem);
-    min-inline-size: 0;
-    margin-block-start: 1rem;
-  }
-
-  .automations-plan-columns .hu-master-detail {
-    gap: 1rem;
-  }
-
-  .automations-plan-columns .hu-master-detail-master,
-  .automations-plan-columns .hu-master-detail-detail {
-    background: var(--bg);
-  }
-
-  .automations-plan-columns .hu-master-detail[data-layout="split"] > .hu-master-detail-master {
-    border-inline-end: 0;
-  }
-
-  /* 分栏且未选计划时目录占满整行，与此前一致；选中后才分出详情栏。 */
-  .automations-plan-columns:not([data-has-detail]) .hu-master-detail[data-layout="split"] > .hu-master-detail-master {
-    flex: 1 1 auto;
-    inline-size: auto;
-  }
-
-  .automations-plan-columns:not([data-has-detail]) .hu-master-detail[data-layout="split"] > .hu-master-detail-detail {
-    display: none;
-  }
-
-  .automations-plan-inspector,
-  .automations-plan-template-grid article {
-    min-inline-size: 0;
-    border: 1px solid var(--line);
-    border-radius: 0.625rem;
-    padding: 0.875rem;
-    overflow-wrap: anywhere;
-  }
-
-  .automations-plan-filters {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-block-start: var(--space-3);
-    padding-block: var(--space-2);
-    border-block: 1px solid var(--line);
-  }
-
-  .automations-plan-filters > .hu-select {
-    inline-size: auto;
-    max-inline-size: 100%;
-  }
-
-  .automations-plan-search {
-    flex: 1 1 12rem;
-    max-inline-size: 16rem;
-  }
-
-  .automations-run-control {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .automations-plan-filters .automations-run-control {
-    margin-inline-start: auto;
-  }
-
-  .automations-plan-list-panel {
-    min-inline-size: 0;
-    min-block-size: 0;
-    flex: 1 1 0%;
-    overflow: auto;
-  }
-
-  .automations-plan-row-main {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    max-inline-size: 100%;
-    min-block-size: 28px;
-    padding-inline: var(--space-1);
-    border-radius: var(--radius-control);
-    text-align: start;
-  }
-
-  .automations-plan-row-main strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .automations-plan-row-main:hover {
-    background: var(--muted-bg);
-  }
-
-  .automations-plan-schedule {
-    white-space: nowrap;
-  }
-
-  .automations-plan-toggle {
-    display: flex;
-    justify-content: center;
-  }
-
-  .automations-hidden-header {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .automations-plan-row-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2);
-  }
-
-  .automations-plan-list-panel [data-occurrence-state="failed"] {
-    color: var(--danger-text);
-  }
-
-  .automations-plan-list-panel [data-occurrence-state="completed"] {
-    color: var(--success-text);
-  }
-
-  .automations-plan-inspector small {
-    color: var(--muted);
-  }
-
-  .automations-plan-inspector {
-    display: grid;
-    align-content: start;
-    gap: 0.65rem;
-    min-block-size: 0;
-    flex: 1 1 0%;
-    overflow: auto;
-  }
-  .automations-plan-inspector > * {
-    margin-block: 0;
-  }
-  .automations-plan-inspector h2 {
-    font-size: 1.25rem;
-  }
-  .automations-plan-facts > div {
-    display: grid;
-    justify-items: start;
-    gap: 0.25rem;
-  }
-  .automations-plan-detail-section {
-    border-block-start: 1px solid var(--line);
-    padding-block-start: 0.75rem;
-  }
-  .automations-plan-detail-section > :first-child {
-    margin-block-start: 0;
-  }
-
-  .automations-plan-template-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-    gap: 0.75rem;
-  }
-
-  .automations-plan-template-grid article {
-    display: grid;
-    align-content: start;
-    gap: 0.625rem;
-  }
-  .automations-plan-template-grid article :is(h3, p) {
-    margin: 0;
-  }
-  .automations-plan-history {
-    display: grid;
-    align-content: start;
-    min-inline-size: 0;
-    gap: var(--space-3);
-    padding: var(--space-6);
-  }
-}
-
-@layer modules {
   .automations-center-host {
     container: automation-workbench / inline-size;
     flex: 1 1 0%;
     min-inline-size: 0;
     min-block-size: 0;
   }
-
-  .automations-workbench .automations-automation-main {
+  .automations-workbench {
+    display: flex;
+    block-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow: hidden;
+    background: var(--panel);
+    color: var(--text);
+  }
+  .automations-workbench .hu-tw-navigation {
+    display: flex;
+    flex: 0 0 11.5rem;
+    flex-direction: column;
+    min-block-size: 0;
     overflow: auto;
+    padding-inline: var(--space-2);
+    border-inline-end: 1px solid var(--line);
+    background: var(--bg);
   }
-
-  @container automation-workbench (inline-size < 820px) {
-    .automations-workbench {
-      flex-direction: column;
+  .automations-workbench .hu-tw-nav-title {
+    display: flex;
+    align-items: center;
+    min-block-size: 3.5rem;
+    padding-inline: var(--space-2);
+    gap: var(--space-2);
+  }
+  .automations-navigation {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .automations-navigation button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-content: flex-start;
+    min-block-size: var(--control-h);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    padding-inline: var(--space-3);
+    text-align: start;
+  }
+  .automations-navigation button:hover {
+    background: var(--muted-bg);
+  }
+  .automations-navigation button.active {
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  .automations-workbench .hu-tw-nav-bottom {
+    margin-block-start: auto;
+    padding-block: var(--space-3);
+  }
+  .automations-run-results,
+  .automations-automation-main,
+  .automations-view-switch,
+  .automations-inspector-switch,
+  .automations-plan-directory {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow: hidden;
+  }
+  .automations-view-switch {
+    isolation: isolate;
+  }
+  .automations-plan-directory {
+    padding: var(--space-4) clamp(var(--space-3), 3%, var(--space-6));
+    gap: var(--space-3);
+  }
+  .automations-plan-heading,
+  .automations-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .automations-pagination {
+    justify-content: flex-end;
+    padding-block: var(--space-2);
+  }
+  .automations-pagination > span {
+    margin-inline-end: auto;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .automations-plan-heading h1,
+  .automations-plan-history h1 {
+    margin: 0;
+    font-size: var(--fs-page);
+  }
+  .automations-plan-filters {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .automations-plan-filters > .hu-search-box {
+    flex: 1 1 13rem;
+    min-inline-size: 0;
+  }
+  .automations-run-results > header,
+  .automations-run-list {
+    padding: var(--space-3);
+  }
+  .automations-filter-popover {
+    inline-size: min(18rem, calc(100vw - 2 * var(--space-3)));
+    padding: var(--space-3);
+  }
+  .automations-filter-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-block-start: var(--space-3);
+  }
+  .automations-run-control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .automations-plan-columns {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+  .automations-plan-columns .hu-master-detail {
+    flex: 1 1 0%;
+    min-block-size: 0;
+    gap: var(--space-3);
+  }
+  .automations-plan-columns:not([data-has-detail]) .hu-master-detail[data-layout="split"] > .hu-master-detail-master {
+    flex: 1 1 auto;
+  }
+  .automations-plan-columns:not([data-has-detail]) .hu-master-detail[data-layout="split"] > .hu-master-detail-detail {
+    display: none;
+  }
+  .automations-run-list,
+  .automations-plan-list-panel,
+  .automations-plan-inspector,
+  .automations-plan-history {
+    display: block;
+    flex: 1 1 0%;
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+  .automations-plan-inspector {
+    padding-inline: var(--space-3);
+  }
+  .automations-plan-inspector > * + * {
+    margin-block-start: var(--space-2);
+  }
+  .automations-plan-inspector .row {
+    flex-wrap: wrap;
+  }
+  .automations-plan-history {
+    padding: var(--space-4) clamp(var(--space-3), 3%, var(--space-6));
+  }
+  .automations-plan-history > * + * {
+    margin-block-start: var(--space-2);
+  }
+  .automations-history-search,
+  .automations-table-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .automations-table-title {
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .automations-table-time {
+    font-variant-numeric: tabular-nums;
+  }
+  .automations-plan-status,
+  .automations-plan-editor-transition {
+    animation: automations-status-in var(--motion-soft-enter) var(--ease-out) both;
+  }
+  .automations-plan-editor-transition {
+    min-inline-size: 0;
+  }
+  .automations-plan-list-panel [data-plan-id] {
+    transition: background-color var(--motion-opacity-fast) var(--ease-out);
+  }
+  @keyframes automations-status-in {
+    from {
+      opacity: 0;
     }
-    .automations-plan-history {
-      padding: var(--space-3);
-    }
-
-    .automations-workbench .hu-tw-navigation {
-      flex: 0 0 auto;
-      inline-size: auto;
-      border-inline-end: 0;
-      border-block-end: 1px solid var(--line);
-      padding: 0.25rem 0.5rem;
-      flex-flow: row wrap;
-      align-items: center;
-    }
-
-    .automations-workbench .hu-tw-nav-title,
-    .automations-workbench .hu-tw-nav-bottom {
-      display: none;
-    }
-
-    .automations-workbench .hu-tw-navigation nav {
-      flex-direction: row;
-      flex-wrap: wrap;
+    to {
+      opacity: 1;
     }
   }
-}
-
-@layer modules {
   .automations-narrow-nav {
     display: none;
   }
   @container automation-workbench (inline-size < 820px) {
+    .automations-workbench {
+      flex-direction: column;
+    }
     .automations-workbench > .hu-tw-navigation {
       display: none;
     }
     .automations-narrow-nav {
       display: flex;
       padding: var(--space-2);
+    }
+    .automations-plan-directory {
+      gap: var(--space-2);
+      padding-block-start: var(--space-2);
     }
   }
 }

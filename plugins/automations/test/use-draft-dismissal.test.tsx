@@ -5,6 +5,8 @@ import { checkExitParticipants, type ExitRequest } from "@huhu/workbench";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useDraftDismissal } from "@huhu/workbench";
+import { MotionProvider } from "@huhu/ui";
+import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
@@ -19,9 +21,15 @@ interface State {
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
+let onClose: () => void;
 function Host({ dirty, locked, saving }: State) {
-  const { confirmation } = useDraftDismissal({ dirty, locked, saving, close: () => {}, registerLeaveGuard: undefined });
-  return confirmation;
+  const { confirmation, dismiss } = useDraftDismissal({ dirty, locked, saving, close: onClose, registerLeaveGuard: undefined });
+  return (
+    <>
+      <button onClick={dismiss}>关闭表单</button>
+      {confirmation}
+    </>
+  );
 }
 
 const show = (state: State | null) => act(() => root.render(state && <Host {...state} />));
@@ -35,6 +43,7 @@ function exit(signal = new AbortController().signal) {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  onClose = vi.fn();
   HTMLDialogElement.prototype.showModal ??= function () {
     this.open = true;
   };
@@ -49,6 +58,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
+  removeFakeAnimate();
   vi.unstubAllGlobals();
 });
 
@@ -111,4 +121,34 @@ test("unmounting the editor while the save is in flight releases the quit", asyn
   const { result } = exit();
   await show(null);
   await expect(result).resolves.toBe(true);
+});
+
+test("dirty confirmation keeps focus and waits for exit before discarding", async () => {
+  const animations = installFakeAnimate();
+  await act(() =>
+    root.render(
+      <MotionProvider preference="full">
+        <Host dirty locked={false} saving={false} />
+      </MotionProvider>,
+    ),
+  );
+  const trigger = button("关闭表单")!;
+  trigger.focus();
+  await act(async () => trigger.click());
+  const confirmation = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+  expect(document.activeElement).toBe(button("继续编辑"));
+  await act(async () => button("继续编辑")!.click());
+  expect(confirmation.hasAttribute("inert")).toBe(true);
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => animations.slice(-2).forEach((animation) => animation.finish()));
+  expect(document.activeElement).toBe(trigger);
+
+  const { result } = exit();
+  await act(async () => {});
+  await act(async () => button("放弃更改")!.click());
+  expect(onClose).not.toHaveBeenCalled();
+  expect(document.querySelector("dialog[data-closing][open]")).not.toBeNull();
+  await act(async () => animations.slice(-2).forEach((animation) => animation.finish()));
+  await expect(result).resolves.toBe(true);
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

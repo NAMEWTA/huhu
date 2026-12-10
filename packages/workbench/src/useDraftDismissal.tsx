@@ -33,20 +33,28 @@ export function useDraftDismissal({
 }) {
   const [confirming, setConfirming] = useState(false);
   const keep = useRef<HTMLButtonElement>(null);
+  const discardAfterExit = useRef(false);
   const decision = useRef<{ promise: Promise<boolean>; resolve(value: boolean): void } | null>(null);
   const latest = useRef<DismissalState>({ dirty, enabled, locked, saving, mounted: true });
   const settling = useRef(new Set<() => void>());
 
-  const finish = useCallback(
-    (discard: boolean) => {
-      const pending = decision.current;
-      decision.current = null;
-      pending?.resolve(discard);
-      setConfirming(false);
-      if (discard) close();
-    },
-    [close],
-  );
+  const finish = useCallback((discard: boolean) => {
+    discardAfterExit.current = discard;
+    setConfirming(false);
+    if (discard) return;
+    const pending = decision.current;
+    decision.current = null;
+    pending?.resolve(false);
+  }, []);
+
+  const finishExit = () => {
+    if (!discardAfterExit.current) return;
+    discardAfterExit.current = false;
+    const pending = decision.current;
+    decision.current = null;
+    pending?.resolve(true);
+    close();
+  };
 
   const confirm = useCallback((): Promise<boolean> => {
     if (decision.current) return decision.current.promise;
@@ -113,6 +121,7 @@ export function useDraftDismissal({
       releaseSettling();
       decision.current?.resolve(false);
       decision.current = null;
+      discardAfterExit.current = false;
     };
   }, [releaseSettling]);
 
@@ -122,9 +131,10 @@ export function useDraftDismissal({
       if (dirty) void confirm();
       else close();
     },
-    confirmation: confirming ? (
+    confirmation: (
       <Dialog
-        open
+        open={confirming}
+        onClosed={finishExit}
         title="放弃未保存的更改？"
         initialFocusRef={keep}
         onClose={() => finish(false)}
@@ -141,6 +151,6 @@ export function useDraftDismissal({
       >
         <p>放弃后将清除当前表单中的更改。</p>
       </Dialog>
-    ) : null,
+    ),
   };
 }
