@@ -1,7 +1,9 @@
+import { PlanOccurrenceLinkSchema } from "@huhu/contracts";
+import { BrowserNavigation, useWebSelection } from "@huhu/workbench/web-location";
 import { Button, Dialog, SlideDrawer } from "@huhu/ui";
 import { ArrowUpRight, CalendarClock, List, Workflow } from "lucide-react";
-import { AUTOMATION_OCCURRENCE_NAVIGATION, readAutomationOccurrenceLink, useEngine, writeAutomationOccurrenceLink, type ModuleProps } from "@huhu/workbench";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { AUTOMATION_OCCURRENCE_NAVIGATION, readAutomationPlanLink, readAutomationOccurrenceLink, useEngine, writeAutomationOccurrenceLink, type ModuleProps } from "@huhu/workbench";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { PlanDirectory } from "./PlanDirectory.js";
 import { OccurrenceHistory } from "./OccurrenceHistory.js";
 import { OccurrenceDetail } from "./OccurrenceDetail.js";
@@ -17,22 +19,42 @@ export function AutomationsModule({ onNavigate, registerLeaveGuard }: ModuleProp
 
 function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: ModuleProps["onNavigate"]; registerLeaveGuard: ModuleProps["registerLeaveGuard"] }) {
   const { vaultId } = useEngine();
+  const browser = useContext(BrowserNavigation);
   const [view, setView] = useState<View>("plans");
   const [historyPlan, setHistoryPlan] = useState<string | null>(null);
   const [occurrence, setOccurrence] = useState(() => readAutomationOccurrenceLink(vaultId));
   const [requestedPlan, setRequestedPlan] = useState<{ id: string | null } | null>(null);
+  const [plan, setPlan] = useState(() => readAutomationPlanLink(vaultId));
+  const target = occurrence
+    ? ["occurrence", vaultId, occurrence.planId, occurrence.occurrenceId].join("/")
+    : view === "plans"
+      ? plan
+        ? ["plans", vaultId, plan].join("/")
+        : null
+      : view === "activations" && historyPlan
+        ? ["activations", vaultId, historyPlan].join("/")
+        : view;
+  useWebSelection("automations", target, (path) => {
+    const [page, vault, planId, occurrenceId] = (path ?? "").split("/");
+    const scoped = vault === vaultId && planId;
+    const link = page === "occurrence" && scoped ? PlanOccurrenceLinkSchema.safeParse({ planId, occurrenceId }) : null;
+    setOccurrence(link?.success ? link.data : !path ? readAutomationOccurrenceLink(vaultId) : null);
+    setPlan(page === "plans" && scoped ? planId : !path ? readAutomationPlanLink(vaultId) : null);
+    setHistoryPlan(page === "activations" && scoped ? planId : null);
+    setView(page === "activations" || page === "runs" ? page : "plans");
+  });
   const clearPlanRequest = useCallback(() => setRequestedPlan(null), []);
 
   useEffect(() => {
     const sync = () => setOccurrence(readAutomationOccurrenceLink(vaultId));
     window.addEventListener(AUTOMATION_OCCURRENCE_NAVIGATION, sync);
-    window.addEventListener("popstate", sync);
-    sync();
+    if (!browser) window.addEventListener("popstate", sync);
+
     return () => {
       window.removeEventListener(AUTOMATION_OCCURRENCE_NAVIGATION, sync);
       window.removeEventListener("popstate", sync);
     };
-  }, [vaultId]);
+  }, [browser, vaultId]);
   const closeOccurrence = () => writeAutomationOccurrenceLink(vaultId, null);
 
   const [drawer, setDrawer] = useState(false);
@@ -85,6 +107,7 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
         <main className="automations-automation-main">
           <PlanDirectory
             active={view === "plans"}
+            selection={{ id: plan, set: setPlan }}
             onNavigate={onNavigate}
             registerLeaveGuard={registerLeaveGuard}
             requestedPlan={requestedPlan}

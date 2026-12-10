@@ -1,3 +1,4 @@
+import { useWebSelection } from "@huhu/workbench/web-location";
 import { Badge, Button, ChangeFileTree, Combobox, CrossfadeSwitch, Dialog, EmptyState, ReviewDiff, ReviewPatch, Segmented, buildDiffRows } from "@huhu/ui";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { CapabilityError, host, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
@@ -50,6 +51,15 @@ function VersioningView({ onNavigate }: ModuleProps) {
     lastTabByEngine.set(engine, next);
     setTab(next);
   };
+  const [historyTarget, setHistoryTarget] = useState<string | null>(null);
+  const [gitTarget, setGitTarget] = useState<string | null>(null);
+  const location = tab === "history" ? historyTarget : tab === "git" ? (gitTarget ?? "git") : tab;
+  useWebSelection("versioning", location, (id) => {
+    const page = id?.split("/")[0];
+    if (page === "git") setGitTarget(id);
+    if (!page || page === "history") setHistoryTarget(id);
+    selectTab(page === "git" || page === "sync" || page === "conflicts" ? page : "history");
+  });
   const syncStatus = useCapability<{ name: string; detail: string }>("sync.status", {});
   const state = syncStatus.data?.name ?? "idle";
   return (
@@ -78,9 +88,9 @@ function VersioningView({ onNavigate }: ModuleProps) {
           key,
           node:
             key === "history" ? (
-              <FileHistory onNavigate={onNavigate} />
+              <FileHistory pathTarget={historyTarget} onTarget={setHistoryTarget} onNavigate={onNavigate} />
             ) : key === "git" ? (
-              <GitPage />
+              <GitPage pathTarget={gitTarget} onTarget={setGitTarget} />
             ) : (
               <div className="version-body">
                 <main className="hu-version-v9-main">
@@ -115,11 +125,14 @@ function useAct() {
   return { engine, act, error, clearError: () => setError(null) };
 }
 
-function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] }) {
+type VersionSelection = { pathTarget: string | null; onTarget(path: string): void };
+
+function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { onNavigate?: ModuleProps["onNavigate"] }) {
   const { engine, act, error, clearError } = useAct();
   const notes = useCapability<NoteRef[]>("notes.list", { filter: "all" });
-  const [path, setPath] = useState<string | null>(null);
-  const [sel, setSel] = useState<string | null>(null);
+  const parts = pathTarget?.split("/") ?? [];
+  const sel = parts[1] === "revision" ? parts[2] : null;
+  const path = parts.slice(sel ? 3 : 2).join("/");
   const [name, setName] = useState("");
   const [ok, setOk] = useState(false);
   const [confirmRestore, setConfirmRestore] = useState(false);
@@ -127,7 +140,7 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const keepVersion = useRef<HTMLButtonElement>(null);
   const chosenRow = useRef<HTMLButtonElement>(null);
-  const file = path ?? notes.data?.[0]?.path ?? null;
+  const file = path ? (notes.data?.find((note) => note.path === path)?.path ?? null) : (notes.data?.[0]?.path ?? null);
   const timeline = useCapability<Entry[]>("history.timeline", { path: file ?? "" }, { enabled: file !== null });
   const entries = file ? (timeline.data ?? []) : [];
   const chosen = entries.find((e) => e.id === sel) ?? entries[0] ?? null;
@@ -171,8 +184,7 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
             label={t.pickFile}
             value={file ?? ""}
             onChange={(v) => {
-              setPath(v);
-              setSel(null);
+              onTarget("history/file/" + v);
               setOk(false);
             }}
             options={(notes.data ?? []).map((n) => ({ value: n.path }))}
@@ -202,7 +214,7 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
               aria-current={chosen?.id === e.id}
               data-testid="history-entry"
               onClick={() => {
-                setSel(e.id);
+                onTarget(["history", "revision", e.id, e.path].join("/"));
                 setOk(false);
               }}
             >
@@ -350,21 +362,21 @@ function FileHistory({ onNavigate }: { onNavigate?: ModuleProps["onNavigate"] })
 
 type GitArea = "worktree" | "staged" | "commits";
 
-function GitPage() {
+function GitPage({ pathTarget, onTarget }: VersionSelection) {
   const { act, error } = useAct();
   const status = useCapability<GitStatus>("git.status", {});
   const log = useCapability<Commit[]>("git.log", { limit: 50 });
   const [msg, setMsg] = useState("");
-  const [area, setArea] = useState<GitArea>("worktree");
+  const [, group, ...identity] = pathTarget?.split("/") ?? [];
+  const area: GitArea = group === "commits" || group === "staged" ? group : "worktree";
   const [query, setQuery] = useState("");
-  const [selPath, setSelPath] = useState<string | null>(null);
-  const [selCommit, setSelCommit] = useState<string | null>(null);
+  const selected = identity.join("/");
   const files = status.data?.files ?? [];
   const staged = files.filter((f) => f.index !== " " && f.index !== "?");
   const changes = files.filter((f) => f.worktree !== " " || f.index === "?");
   const shown = (area === "staged" ? staged : changes).filter((f) => f.path.toLowerCase().includes(query.toLowerCase()));
-  const target = area === "commits" ? null : (shown.find((f) => f.path === selPath) ?? shown[0] ?? null);
-  const commit = (log.data ?? []).find((c) => c.id === selCommit) ?? (log.data ?? [])[0] ?? null;
+  const target = area === "commits" ? null : (shown.find((f) => f.path === selected) ?? shown[0] ?? null);
+  const commit = (log.data ?? []).find((c) => c.id === selected) ?? (log.data ?? [])[0] ?? null;
   const diff = useCapability<{ diff: string }>("git.diff", area === "commits" ? (commit ? { commit: commit.id } : {}) : target ? { path: target.path, staged: area === "staged" } : {});
   if (status.isError)
     return (
@@ -431,7 +443,7 @@ function GitPage() {
               ["commits", "提交历史"],
             ] as const
           ).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={area === k} onClick={() => setArea(k)}>
+            <button key={k} type="button" aria-pressed={area === k} onClick={() => onTarget("git/" + k)}>
               {label}
             </button>
           ))}
@@ -443,7 +455,7 @@ function GitPage() {
         <div className="version-entry-list">
           {area === "commits" ? (
             (log.data ?? []).map((c) => (
-              <button key={c.id} type="button" className={commit?.id === c.id ? "active" : ""} data-testid="git-commit" onClick={() => setSelCommit(c.id)}>
+              <button key={c.id} type="button" className={commit?.id === c.id ? "active" : ""} data-testid="git-commit" onClick={() => onTarget("git/commits/" + c.id)}>
                 <GitBranch size={14} aria-hidden />
                 <span>
                   <strong>{c.subject}</strong>
@@ -464,7 +476,7 @@ function GitPage() {
               }))}
               title={area === "staged" ? "暂存区文件" : "工作区文件"}
               selected={target?.path}
-              onSelect={setSelPath}
+              onSelect={(file) => onTarget(["git", area, file].join("/"))}
               empty={files.length === 0 ? t.git.clean : "此区域没有变更"}
               initialView="list"
               itemTestId={area === "staged" ? "git-staged" : "git-change"}

@@ -1,5 +1,6 @@
+import { useWebSelection } from "@huhu/workbench/web-location";
 import { useHasCapability, SystemDeleteDialog } from "@huhu/workbench";
-import { useTextCopy, Button, Dialog, EmptyState, stripTabId } from "@huhu/ui";
+import { useTextCopy, Button, Dialog, EmptyState, SlideDrawer, useNarrowNavigation, stripTabId } from "@huhu/ui";
 import type { EventPayload, KnowledgeCapabilityOutput, KnowledgeRef, Settings, VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { host, onOpenRequest, takeAutomationSource, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
@@ -63,6 +64,10 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const tab = activeTab(shell.tabs);
   /** 当前标签对应的真实文件：文件标签 = 其路径；档案记录标签 = 该档案的 index.md（同一文件同一会话，E04）。 */
   const selected = tab ? tabFilePath(tab) : null;
+  const narrow = useNarrowNavigation();
+  const [browse, setBrowse] = useState(false);
+  const browseTrigger = useRef<HTMLButtonElement>(null);
+
   const activeTabRef = useRef(tab);
   activeTabRef.current = tab;
   const archiveTab = tab && tab.kind !== "file" ? tab : null;
@@ -431,6 +436,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
     const t = archiveRecordTab(vaultRef.current, dir);
     if (!t) return openTarget(dir);
     const show = () => {
+      setBrowse(false);
       dispatch({ type: "open", tab: t });
       revealInArchives(archiveSelectionOf(t));
     };
@@ -468,6 +474,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   };
   /** 文件树 / 标签条的打开：永远是文件标签（Markdown 视图）；档案的 index.md 在这里也是 Markdown（E04）。 */
   const openNote = (path: string, restricted = false) => {
+    setBrowse(false);
     setKnowledgeView("files");
     pendingArchive.current = null;
     dispatch({ type: "open", tab: fileTab(vaultRef.current, path, restricted ? "viewer" : "rich") });
@@ -502,6 +509,22 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
 
   /** 链接 / 请求 / 命令面板的打开：档案的 index.md 就是档案记录标签，其余是文件标签。 */
   const openLinked = (path: string): void => (archiveNoteRoute(path) ? openArchive(path) : openNote(path));
+  useWebSelection(
+    "notes",
+    browse ? null : selected,
+    (path) => {
+      if (!path) {
+        setBrowse(true);
+        return;
+      }
+      if (every.data?.some((note) => note.path === path) || fileRefs.some((file) => file.path === path)) openLinked(path);
+      else {
+        setBrowse(true);
+        setError("此文件不存在或当前身份无法访问。");
+      }
+    },
+    active && listsReady,
+  );
   const openKnowledgePath = (path: string, quote?: string) => {
     setKnowledgeView("files");
     if (quote && /\.md$/i.test(path)) {
@@ -522,6 +545,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
     }
   };
   const focusTab = (key: string) => {
+    setBrowse(false);
     pendingArchive.current = null;
     const next = shell.tabs.tabs.find((x) => tabKey(x) === key);
     if (next?.kind === "archive-record" && tab?.kind === "file" && tab.path === tabFilePath(next)) {
@@ -610,84 +634,98 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
         {...(onNavigate ? { onNavigate } : {})}
       />
     ) : null;
+  const explorer = (
+    <NoteExplorer
+      section={section}
+      onSection={(s) => {
+        setSection(s);
+        setTag(null);
+        // 点“文件”分类只切显示上下文，不关闭任何标签（E02）
+        dispatch({ type: "sidebar", action: { type: "choose", context: "files" } });
+      }}
+      notes={notes}
+      allCount={(every.data ?? []).length}
+      beforeMutate={(paths) => documentSessions.flushPaths(vaultId, paths)}
+      holdOpenPaths={holdOpenPaths}
+      onMoved={(moved) => {
+        // 内部改名 / 移动：标签与选中项按映射重定位（文件夹按前缀）
+        for (const [from, to] of Object.entries(moved)) remapSelected(from, to);
+        void refresh();
+      }}
+      isFavorite={(path) => (every.data ?? []).find((x) => x.path === path)?.favorite === true}
+      onMenuAction={(action, path, kind) => {
+        const note: NoteRef = (every.data ?? []).find((x) => x.path === path) ?? { path, id: null, title: path.split("/").at(-1) ?? path, ...(kind === "folder" ? { folder: true } : {}) };
+        if (action === "favorite") void run("notes.setFavorite", { path, favorite: !(note.favorite === true) });
+        else setDialog({ kind: action, note });
+      }}
+      onDelete={(paths) => setDialog({ kind: "delete", paths })}
+      tags={tags.data ?? []}
+      tag={tag}
+      onTag={setTag}
+      query={query}
+      onQuery={setQuery}
+      selected={reveal?.path ?? (tab?.kind === "file" ? tab.path : null)}
+      onOpen={openNote}
+      onOpenArchives={openArchivesHome}
+      archivesActive={archivesActive && !reveal && knowledgeView === "files"}
+      archivesPanel={
+        <ArchivesSidebar
+          expanded={shell.sidebar.views.archives.expanded}
+          selected={archiveSelectionOf(archiveTab)}
+          onToggle={(key) => dispatch({ type: "sidebar", action: { type: "expand", path: key, open: !shell.sidebar.views.archives.expanded.includes(key), context: "archives" } })}
+          onOpenHome={openArchivesHome}
+          onOpenType={openArchiveType}
+          onOpenArchive={openArchive}
+        />
+      }
+      onNewNote={(folder) => setDialog({ kind: "new", folder: folder ?? "" })}
+      onNewFolder={(parent) => setDialog({ kind: "folder", parent: parent ?? "" })}
+      onMenu={(note, el) => {
+        const r = el.getBoundingClientRect();
+        setMenu({ note, x: r.right, y: r.bottom });
+      }}
+      onOpenDaily={selectDaily}
+      onImport={(files) =>
+        void (async () => {
+          for (const f of Array.from(files)) {
+            let text: string;
+            try {
+              text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await f.arrayBuffer());
+            } catch {
+              setError(`${f.name}：${unsupportedEncoding}`);
+              continue;
+            }
+            const created = await run<{ path: string }>("notes.create", { name: f.name.replace(/\.(md|markdown|txt)$/i, "") });
+            if (created) {
+              const read = await engine.call<{ version: string }>("notes.read", { path: created.path });
+              await run("notes.save", { path: created.path, text, expectedVersion: read.version });
+            }
+          }
+        })()
+      }
+      calendarDate={calendarDate}
+      calendarToday={calendarToday}
+      calendarLanguage={locale}
+      calendarWeekStart={settings.data?.dateTime.weekStartsOn ?? 1}
+      calendarAvailableDates={dailyDates}
+    />
+  );
   return (
     <div ref={notesRoot} className="hu-module-layout hu-knowledge-root notes-notes" data-testid="notes-module" data-notes-find-pane onClick={() => setMenu(null)}>
-      <NoteExplorer
-        section={section}
-        onSection={(s) => {
-          setSection(s);
-          setTag(null);
-          // 点“文件”分类只切显示上下文，不关闭任何标签（E02）
-          dispatch({ type: "sidebar", action: { type: "choose", context: "files" } });
-        }}
-        notes={notes}
-        allCount={(every.data ?? []).length}
-        beforeMutate={(paths) => documentSessions.flushPaths(vaultId, paths)}
-        holdOpenPaths={holdOpenPaths}
-        onMoved={(moved) => {
-          // 内部改名 / 移动：标签与选中项按映射重定位（文件夹按前缀）
-          for (const [from, to] of Object.entries(moved)) remapSelected(from, to);
-          void refresh();
-        }}
-        isFavorite={(path) => (every.data ?? []).find((x) => x.path === path)?.favorite === true}
-        onMenuAction={(action, path, kind) => {
-          const note: NoteRef = (every.data ?? []).find((x) => x.path === path) ?? { path, id: null, title: path.split("/").at(-1) ?? path, ...(kind === "folder" ? { folder: true } : {}) };
-          if (action === "favorite") void run("notes.setFavorite", { path, favorite: !(note.favorite === true) });
-          else setDialog({ kind: action, note });
-        }}
-        onDelete={(paths) => setDialog({ kind: "delete", paths })}
-        tags={tags.data ?? []}
-        tag={tag}
-        onTag={setTag}
-        query={query}
-        onQuery={setQuery}
-        selected={reveal?.path ?? (tab?.kind === "file" ? tab.path : null)}
-        onOpen={openNote}
-        onOpenArchives={openArchivesHome}
-        archivesActive={archivesActive && !reveal && knowledgeView === "files"}
-        archivesPanel={
-          <ArchivesSidebar
-            expanded={shell.sidebar.views.archives.expanded}
-            selected={archiveSelectionOf(archiveTab)}
-            onToggle={(key) => dispatch({ type: "sidebar", action: { type: "expand", path: key, open: !shell.sidebar.views.archives.expanded.includes(key), context: "archives" } })}
-            onOpenHome={openArchivesHome}
-            onOpenType={openArchiveType}
-            onOpenArchive={openArchive}
-          />
-        }
-        onNewNote={(folder) => setDialog({ kind: "new", folder: folder ?? "" })}
-        onNewFolder={(parent) => setDialog({ kind: "folder", parent: parent ?? "" })}
-        onMenu={(note, el) => {
-          const r = el.getBoundingClientRect();
-          setMenu({ note, x: r.right, y: r.bottom });
-        }}
-        onOpenDaily={selectDaily}
-        onImport={(files) =>
-          void (async () => {
-            for (const f of Array.from(files)) {
-              let text: string;
-              try {
-                text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await f.arrayBuffer());
-              } catch {
-                setError(`${f.name}：${unsupportedEncoding}`);
-                continue;
-              }
-              const created = await run<{ path: string }>("notes.create", { name: f.name.replace(/\.(md|markdown|txt)$/i, "") });
-              if (created) {
-                const read = await engine.call<{ version: string }>("notes.read", { path: created.path });
-                await run("notes.save", { path: created.path, text, expectedVersion: read.version });
-              }
-            }
-          })()
-        }
-        calendarDate={calendarDate}
-        calendarToday={calendarToday}
-        calendarLanguage={locale}
-        calendarWeekStart={settings.data?.dateTime.weekStartsOn ?? 1}
-        calendarAvailableDates={dailyDates}
-      />
+      {narrow ? (
+        <SlideDrawer open={browse && active} onClose={() => setBrowse(false)} title="笔记列表" variant="navigation" side="left" returnFocusRef={browseTrigger}>
+          {explorer}
+        </SlideDrawer>
+      ) : (
+        explorer
+      )}
       <div className="notes-main" ref={notesMain}>
         <header className="notes-kn-head">
+          {narrow && (
+            <Button ref={browseTrigger} aria-haspopup="dialog" aria-expanded={browse} onClick={() => setBrowse(true)}>
+              笔记列表
+            </Button>
+          )}
           <KnowledgeTabs<typeof knowledgeView>
             label="知识库视图"
             value={knowledgeView}

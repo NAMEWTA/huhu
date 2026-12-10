@@ -1,3 +1,4 @@
+import { useWebSelection } from "@huhu/workbench/web-location";
 import { MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
 import { Folder, List, PanelLeft, Play } from "lucide-react";
 import { createRequestId, host as desktopHost, queryKey, randomUuidV4, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
@@ -157,6 +158,12 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const byHost = new Map(connections.data?.filter(({ source, purpose }) => source !== "external" && !purpose).map((entry) => [entry.hostId, entry]));
   const currentTab = tabs.find(({ id }) => id === activeTab);
   const currentHost = hosts.find(({ id }) => id === (openingFiles?.hostId ?? currentTab?.hostId ?? selected)) ?? hosts[0] ?? null;
+  useWebSelection("ssh", settings === "directory" ? directoryHost ?? null : !settings ? selected ?? null : null, (id) => {
+    if (id && hosts.some((entry) => entry.id === id)) {
+      setDirectoryHost(id);
+      setSettings("directory");
+    } else { select(undefined); setDirectoryHost(undefined); }
+  }, hostQuery.isSuccess);
   const overviewHostId = settings === "directory" ? directoryHost : currentHost?.id;
   const outbound = useCapability<OutboundProxySummary>("ssh.outboundProxies.preview", overviewHostId ? { hostId: overviewHostId } : {}, { enabled: Boolean(overviewHostId) });
   const currentStatus = currentHost ? byHost.get(currentHost.id) : undefined;
