@@ -1185,7 +1185,7 @@ test("hc03 A7 超时与布局冲突核对原终端，切回 Space 和重新落�
   }
 });
 
-test("hc03 A8 本机模板回到发起 Space，取消受保护环境保持 HC 清单", async () => {
+test("hc03 A8 本机模板回到发起 Space，取消普通环境启动保持 HC 清单", async () => {
   const project = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-hc03-project-")));
   const core = await startHcMachineCore();
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
@@ -1196,10 +1196,8 @@ test("hc03 A8 本机模板回到发起 Space，取消受保护环境保持 HC �
     const profile = await desktopCall<{ id: string }>(page, "homecli.sessions.environments.save", {
       expectedRevision: null,
       name: "审查环境",
-      provider: "codex",
-      ordinary: [],
-      protectedNames: ["HUHU_HC03_FIXTURE"],
-      changes: [{ name: "HUHU_HC03_FIXTURE", action: "replace", value: "hc03-fixture-value" }],
+      provider: "shell",
+      ordinary: [{ name: "HUHU_FIXTURE_THEME", value: "apricot" }],
     });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
@@ -1208,13 +1206,12 @@ test("hc03 A8 本机模板回到发起 Space，取消受保护环境保持 HC �
     await start.click();
     const form = page.getByRole("dialog", { name: "新建会话" });
     await expect(form).toContainText("本机 / 模板项目");
+    await form.getByRole("radio", { name: "Shell", exact: true }).check();
     await form.getByText("启动选项", { exact: true }).click();
-    await form.getByRole("button", { name: "使用启动环境…" }).click();
-    const protectedForm = page.getByRole("dialog", { name: "使用启动环境" });
-    await protectedForm.getByLabel("启动环境").selectOption(profile.id);
+    await form.getByRole("combobox", { name: "启动环境", exact: true }).selectOption(profile.id);
     const before = [...core.terminals.values()];
-    await protectedForm.getByRole("button", { name: "取消", exact: true }).click();
-    await expect(protectedForm).toBeHidden();
+    await form.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(form).toBeHidden();
     expect([...core.terminals.values()]).toEqual(before);
     expect(core.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(0);
 

@@ -324,8 +324,8 @@ async function draftDialog(page: Page, actionId: string) {
 test.afterAll(disposeCandidate);
 
 test("固定终端计划在桌面批准后只启动一次，撤销后保留原回执", async () => {
-  test.skip(process.platform !== "linux", "此用例使用本机 sh 和官方 HC");
-  const choices = withPluginChoices({ homecli: true, automations: true });
+  test.skip(!["linux", "win32"].includes(process.platform), "此用例覆盖本机 sh 和 Windows PowerShell");
+  const choices = withPluginChoices({ homecli: true, automations: true, safe: true });
   const packaged = process.env["HUHU_ACCEPTANCE_MODE"] === "rule";
   const { page, close } = packaged ? await openCandidateDesktop({ prepareVault: choices, identityAttachment: "fixed-terminal-plan-candidate" }) : await openApp({}, choices);
   try {
@@ -337,9 +337,10 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
     await openPlanDirectory(page);
     const dialog = await draftDialog(page, domain.terminal);
     await dialog.getByRole("combobox", { name: "本机工作区" }).selectOption(space.id);
-    const command = "printf 'fixed-plan-ready\\n'";
+    const windows = process.platform === "win32";
+    const command = windows ? '[Console]::WriteLine("fixed-plan-ready")' : "printf 'fixed-plan-ready\\n'";
     await dialog.getByLabel("命令", { exact: true }).fill(command);
-    await dialog.getByRole("combobox", { name: "Shell", exact: true }).selectOption({ label: "sh" });
+    await dialog.getByRole("combobox", { name: "Shell", exact: true }).selectOption({ label: windows ? "powershell" : "sh" });
     await dialog.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");
     await dialog.getByRole("button", { name: "预览计划" }).click();
     await dialog.getByRole("button", { name: "保存计划" }).click();
@@ -354,6 +355,7 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
     expect(await call(page, "home.summary", {})).toMatchObject({ plansEnabled: initial.enabled + 1 });
     await approval.getByRole("button", { name: "批准此命令" }).click();
     await expect(approval.getByRole("status")).toHaveText("本机已批准此命令。");
+    await call(page, "plugins.setEnabled", { id: "safe", enabled: false });
     await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
     await page.getByRole("dialog", { name: "立即运行" }).getByRole("button", { name: "确认立即运行" }).click();
     await expect.poll(async () => (await history(page, plan)).length).toBe(1);
