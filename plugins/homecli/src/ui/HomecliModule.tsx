@@ -488,8 +488,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     if (!pending?.trigger) return;
     const trigger = pending.trigger;
     const document = trigger.ownerDocument;
-    const hasOtherFocus = (target: EventTarget | null) =>
-      target instanceof Element && target !== trigger && target !== document.body && target !== document.documentElement && !target.closest('dialog[data-testid="launch-menu"][data-closing]');
+    // A dismissed dialog can still contain the focused input until React unmounts it.
+    const hasOtherFocus = (target: EventTarget | null) => {
+      if (!(target instanceof Element) || target === trigger || target === document.body || target === document.documentElement) return false;
+      const dialog = target.closest<HTMLDialogElement>("dialog.homecli-launch-dialog");
+      return !dialog || (dialog.open && !dialog.hasAttribute("data-closing"));
+    };
     if (menu || !workspaceActive || pending.navigation !== navigation.current || !trigger.isConnected || trigger.closest("[hidden], [inert]") || hasOtherFocus(document.activeElement)) {
       pendingLaunchFocus.current = null;
       return;
