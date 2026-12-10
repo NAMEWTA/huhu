@@ -15,7 +15,7 @@ const password = "mail-chain-fixture";
 const receiver = "receiver@example.invalid";
 const refused = "refused@example.invalid";
 type Draft = { draftId: string; revision: string };
-type Account = { accountId: string; revision: string; exams(): number };
+type Account = { accountId: string; revision: string; examinedFolders: readonly string[] };
 type Session = { call: Call; restart(after?: number): Promise<void> };
 const test = base.extend<{
   smtp: Awaited<ReturnType<typeof loopbackSmtp>>;
@@ -71,7 +71,7 @@ const test = base.extend<{
     try {
       await use(async (name, folders = ["INBOX"]) => {
         const imap = await openImapFixture({
-          folders: folders.map((path) => ({ path, flags: [] })),
+          folders: [...folders, "Unselected"].map((path) => ({ path, flags: [] })),
           windows: Object.fromEntries(folders.map((folder) => [folder, { uidValidity: 42, messages: [] }])),
           acceptPassword: (value) => value === password,
         });
@@ -85,7 +85,7 @@ const test = base.extend<{
         const { accounts } = await call<{ accounts: { accountId: string; revision: string }[] }>("mail.accounts.list");
         const saved = accounts.find((row) => row.accountId === accountId);
         if (!saved) throw new Error("新账户未出现在 Mail 账户列表");
-        return { ...saved, exams: () => imap.commands.filter((verb) => verb === "EXAMINE").length };
+        return { ...saved, examinedFolders: imap.examinedFolders };
       });
     } finally {
       await Promise.all(servers.map((server) => server.close()));
@@ -208,13 +208,25 @@ test("两账户各自同步", async ({ session: { call }, account }) => {
   expect(a.planId).not.toBe(b.planId);
   const updated = await call<{ plan: PlanRef }>("automations.plans.update", { ...operation(a), patch: { "trigger.every": 1 } });
   const paused = await call<{ plan: PlanRef }>("automations.plans.pause", operation(updated.plan));
-  const before = [first.exams(), second.exams()] as const;
-  expect(await call("automations.plans.runNow", operation(paused.plan))).toMatchObject({ outcome: "admitted" });
-  await expect.poll(() => history(call, a.planId), { timeout: 15_000 }).toMatchObject([{ state: "completed" }]);
-  expect([first.exams(), second.exams()]).toEqual([before[0] + 2, before[1]]);
-  expect(await call("automations.plans.runNow", operation(b))).toMatchObject({ outcome: "admitted" });
-  await expect.poll(() => history(call, b.planId), { timeout: 15_000 }).toMatchObject([{ state: "completed" }]);
-  expect([first.exams(), second.exams()]).toEqual([before[0] + 2, before[1] + 1]);
+  async function refreshEmptyFolders(plan: PlanRef, accountId: string, count: number) {
+    const result = await call<{ outcome: string; occurrence: Occurrence }>("automations.plans.runNow", operation(plan));
+    expect(result.outcome).toBe("admitted");
+    const { occurrenceId, operationRef } = result.occurrence;
+    await expect
+      .poll(() => call("automations.plans.readOccurrence", { occurrenceId }), { timeout: 15_000 })
+      .toMatchObject({
+        occurrence: { occurrenceId, operationRef, plan: { planId: plan.planId }, state: "no-change" },
+        effects: [{ operationRef, state: "completed", domainRef: { kind: "mail-account", id: accountId }, safeSummary: `已刷新 ${count} 个目录，0 个有更新，0 个失败` }],
+      });
+  }
+  const firstStart = first.examinedFolders.length;
+  const secondStart = second.examinedFolders.length;
+  await refreshEmptyFolders(paused.plan, first.accountId, 2);
+  expect(first.examinedFolders.slice(firstStart).sort()).toEqual(["Archive", "INBOX"]);
+  expect(second.examinedFolders.slice(secondStart)).toEqual([]);
+  await refreshEmptyFolders(b, second.accountId, 1);
+  expect(first.examinedFolders.slice(firstStart).sort()).toEqual(["Archive", "INBOX"]);
+  expect(second.examinedFolders.slice(secondStart)).toEqual(["INBOX"]);
   await enable(call, false);
   await expect.poll(plans).toEqual(expect.arrayContaining([a, b].map(({ planId }) => expect.objectContaining({ planId, state: "blocked" }))));
   await enable(call);
