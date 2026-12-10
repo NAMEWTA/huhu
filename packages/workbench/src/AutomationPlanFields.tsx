@@ -1,5 +1,5 @@
 import type { PlanDetailSchema, PlanSchedule, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
-import { Button, CalendarDateField, ClockField, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
+import { DialogPresence, Button, CalendarDateField, ClockField, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";
@@ -362,36 +362,40 @@ function SourceOperations({ plan, writable, reload }: { plan: AutomationPlanDeta
               {sourceLabels[operation]}
             </Button>
           ))}
-      {confirmation && (
-        <Dialog
-          open
-          title={sourceLabels[confirmation.operation]}
-          initialFocusRef={cancel}
-          busy={write.busy}
-          onClose={() => {
-            if (!write.busy) setConfirmation(undefined);
-          }}
-        >
-          <p>
-            {sourceLabels[confirmation.operation]}「{plan.title}」
-          </p>
-          <Button ref={cancel} disabled={write.busy} onClick={() => setConfirmation(undefined)}>
-            取消
-          </Button>
-          <Button
-            disabled={!writable || write.busy}
-            onClick={async () => {
-              const r = await write.submit("automations.plans." + confirmation.operation, { planId: plan.planId, expectedRevision: confirmation.revision });
-              if (r) {
-                setConfirmation(undefined);
-                await reload();
-              }
-            }}
-          >
-            {write.original ? "核对原请求" : "确认" + sourceLabels[confirmation.operation]}
-          </Button>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          confirmation && (
+            <Dialog
+              {...presentation}
+              title={sourceLabels[confirmation.operation]}
+              initialFocusRef={cancel}
+              busy={write.busy}
+              onClose={() => {
+                if (!write.busy) setConfirmation(undefined);
+              }}
+            >
+              <p>
+                {sourceLabels[confirmation.operation]}「{plan.title}」
+              </p>
+              <Button ref={cancel} disabled={write.busy} onClick={() => setConfirmation(undefined)}>
+                取消
+              </Button>
+              <Button
+                disabled={!writable || write.busy}
+                onClick={async () => {
+                  const r = await write.submit("automations.plans." + confirmation.operation, { planId: plan.planId, expectedRevision: confirmation.revision });
+                  if (r) {
+                    setConfirmation(undefined);
+                    await reload();
+                  }
+                }}
+              >
+                {write.original ? "核对原请求" : "确认" + sourceLabels[confirmation.operation]}
+              </Button>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
       {writable && write.original && !confirmation && (
         <Button
           disabled={write.busy}

@@ -1,10 +1,10 @@
-import { Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import { MailField } from "./MailAccountDialog.js";
 import type { MailAccount } from "./mail-types.js";
 
-export function MailAccountNameDialog({ account, onClose, onSaved }: { account: MailAccount; onClose(): void; onSaved(): void }) {
+export function MailAccountNameDialog({ presentation, account, onClose, onSaved }: { account: MailAccount; onClose(): void; onSaved(): void } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const formId = useId();
   const request = useRef<AbortController | null>(null);
@@ -39,7 +39,7 @@ export function MailAccountNameDialog({ account, onClose, onSaved }: { account: 
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title="更改邮箱名称"
       description={account.definition.settings.email}
       error={error}

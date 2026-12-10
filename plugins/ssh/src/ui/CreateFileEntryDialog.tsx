@@ -1,9 +1,16 @@
-import { Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useId, useState, type FormEvent } from "react";
 import type { FileSession } from "../shared/files.js";
 
-export function CreateFileEntryDialog({ session, directory, kind, onClose, onSaved }: { session: FileSession; directory: string; kind: "file" | "link"; onClose: () => void; onSaved: () => void }) {
+export function CreateFileEntryDialog({
+  presentation,
+  session,
+  directory,
+  kind,
+  onClose,
+  onSaved,
+}: { session: FileSession; directory: string; kind: "file" | "link"; onClose: () => void; onSaved: () => void } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const id = useId();
   const [name, setName] = useState("");
@@ -35,7 +42,7 @@ export function CreateFileEntryDialog({ session, directory, kind, onClose, onSav
   }
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title={kind === "file" ? "新建远端文件" : "新建符号链接"}
       description={directory}
       error={error ?? null}

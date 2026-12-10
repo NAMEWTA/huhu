@@ -1,11 +1,11 @@
 import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView, TaskDto, TaskMcpTool } from "@huhu/contracts";
-import { Button, DataTable, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Button, DataTable, Dialog } from "@huhu/ui";
 import { useHasCapability, CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useId, useState } from "react";
 
 const keyOf = ({ sourceId, upstreamIdentity, sourceRevision }: TaskMcpTool) => JSON.stringify([sourceId, upstreamIdentity, sourceRevision]);
 
-export function TaskMcpAuthorization({ task, close, refresh }: { task: TaskDto; close(): void; refresh(): Promise<unknown> }) {
+export function TaskMcpAuthorization({ presentation, task, close, refresh }: { task: TaskDto; close(): void; refresh(): Promise<unknown> } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const caps = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
   const catalog = useCapability<McpCatalogView>("mcp.catalog.list");
@@ -65,7 +65,7 @@ export function TaskMcpAuthorization({ task, close, refresh }: { task: TaskDto; 
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       wide
       title="任务 MCP 授权"
       onClose={() => {

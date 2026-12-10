@@ -1,4 +1,4 @@
-import { Select, Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Select, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { SafeSession, Tag, TagFields } from "../engine/personal.js";
@@ -49,6 +49,7 @@ export function TagFieldsInput({ value, onChange, nested = false }: { value: Tag
 type ManagerView = { kind: "list" } | { kind: "create" } | { kind: "update" | "delete"; tag: Tag };
 
 export function TagManager({
+  presentation,
   tags,
   counts,
   revision,
@@ -66,7 +67,7 @@ export function TagManager({
   reload(signal: AbortSignal): Promise<unknown>;
   onError(error: unknown): boolean;
   onClose(): void;
-}) {
+} & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const [view, setView] = useState<ManagerView>({ kind: "list" });
   const [fields, setFields] = useState(emptyTag);
@@ -95,7 +96,6 @@ export function TagManager({
   function close() {
     if (active.current) return;
     if (view.kind === "list") {
-      root.current?.closest("dialog")?.close();
       onClose();
     } else open({ kind: "list" });
   }
@@ -146,7 +146,7 @@ export function TagManager({
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title={view.kind === "list" ? "标签管理" : view.kind === "delete" ? "删除标签" : view.kind === "update" ? "编辑标签" : "新建标签"}
       testId="safe-tag-dialog"
       onClose={close}

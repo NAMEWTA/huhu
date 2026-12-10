@@ -1,5 +1,5 @@
 import type { ArchiveDto, PluginStatus } from "@huhu/contracts";
-import { Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
@@ -30,12 +30,20 @@ export function FinancialNotesButton({ book, owner, title, readOnly, openResourc
       <Button aria-label={owner.kind === "book" ? "财务笔记" : `${title}的财务笔记`} onClick={() => setOpen(true)}>
         财务笔记
       </Button>
-      {open && <FinancialNotes book={book} owner={owner} title={title} readOnly={readOnly} close={() => setOpen(false)} openResource={openResource} />}
+      <DialogPresence>{(presentation) => open && <FinancialNotes presentation={presentation} book={book} owner={owner} title={title} readOnly={readOnly} close={() => setOpen(false)} openResource={openResource} />}</DialogPresence>
     </>
   );
 }
 
-export function FinancialNotes({ book, owner, title, readOnly, close, openResource }: { book: Book; owner: ReferenceOwner; title: string; readOnly: boolean; close(): void; openResource: OpenResource }) {
+export function FinancialNotes({
+  presentation,
+  book,
+  owner,
+  title,
+  readOnly,
+  close,
+  openResource,
+}: { book: Book; owner: ReferenceOwner; title: string; readOnly: boolean; close(): void; openResource: OpenResource } & { presentation?: DialogPresentation }) {
   const input = { bookId: book.id, owner };
   const notes = useNotesState();
   const references = useCapability<z.infer<typeof ReferenceList>>("ledger.references.list", input);
@@ -98,7 +106,7 @@ export function FinancialNotes({ book, owner, title, readOnly, close, openResour
   };
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       wide
       title={`${ownerLabels[owner.kind]}财务笔记`}
       error={action.error ?? notes.error?.message ?? references.error?.message}
@@ -254,7 +262,15 @@ function ResourcePicker({ replacing, existing, disabled, save, cancel }: { repla
 
 type ReviewQuery = z.infer<typeof ReportQuery>;
 type ReviewFields = Pick<ReviewQuery, "from" | "to" | "includeOffset"> & { currency: string };
-export function PeriodReview({ book, readOnly, initial, currencies, close, openResource }: { book: Book; readOnly: boolean; initial: ReviewFields; currencies: ReportView["currencies"]; close(): void; openResource: OpenResource }) {
+export function PeriodReview({
+  presentation,
+  book,
+  readOnly,
+  initial,
+  currencies,
+  close,
+  openResource,
+}: { book: Book; readOnly: boolean; initial: ReviewFields; currencies: ReportView["currencies"]; close(): void; openResource: OpenResource } & { presentation?: DialogPresentation }) {
   const formId = useId();
   const notes = useNotesState();
   const action = useLedgerAction();
@@ -305,7 +321,7 @@ export function PeriodReview({ book, readOnly, initial, currencies, close, openR
   };
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       wide
       title="期间复盘"
       onClose={dismiss}

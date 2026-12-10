@@ -1,4 +1,4 @@
-import { Button, FormDialog, Select, requestDialogClose } from "@huhu/ui";
+import { type DialogPresentation, Button, FormDialog, Select, requestDialogClose } from "@huhu/ui";
 import { host, scoreText, useCapability } from "@huhu/workbench";
 import { BookOpen, Search } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
@@ -38,6 +38,7 @@ const launchOrder: Record<string, number> = { codex: 0, claude: 1, pi: 2, agy: 3
 const launchAgents = [...AGENT_CATALOG].sort((left, right) => (launchOrder[left.id] ?? Infinity) - (launchOrder[right.id] ?? Infinity));
 
 export function LaunchMenu({
+  presentation,
   trigger,
   machine,
   space,
@@ -71,7 +72,7 @@ export function LaunchMenu({
   templates?: { name: string; description: string; error?: string }[] | undefined;
   templateError?: string | undefined;
   preferredTemplate?: string | undefined;
-}) {
+} & { presentation?: DialogPresentation }) {
   const [chosenProvider, setProvider] = useState<string | null>(preferredTemplate ? "template" : null);
   const [template, setTemplate] = useState(preferredTemplate ?? "");
   const [environment, setEnvironment] = useState<AgentEnvironmentSelection>();
@@ -151,7 +152,7 @@ export function LaunchMenu({
 
   return (
     <FormDialog
-      open
+      {...(presentation ?? { open: true })}
       compact
       className="homecli-launch-dialog"
       title="新建会话"

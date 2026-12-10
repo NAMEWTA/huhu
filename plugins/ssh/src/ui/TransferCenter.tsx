@@ -1,4 +1,4 @@
-import { Button, Dialog, EmptyState, SwipeCategoryBar } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, EmptyState, SwipeCategoryBar } from "@huhu/ui";
 import { Download, Upload } from "lucide-react";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
@@ -203,89 +203,97 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
           </div>
         }
       />
-      {detail && (
-        <Dialog open wide title={`传输详情 · ${leaf(detail.source)}`} onClose={() => setDetail(undefined)}>
-          <dl className="ssh-key-details">
-            <dt>来源</dt>
-            <dd>
-              {describe(detail.source)} <code>{detail.source.path}</code>
-            </dd>
-            <dt>目标</dt>
-            <dd>
-              {describe(detail.target)} <code>{detail.target.path}</code>
-            </dd>
-            <dt>状态</dt>
-            <dd>{labels[detail.state]}</dd>
-            <dt>进度</dt>
-            <dd>{detail.total === null ? "大小未知" : `${detail.bytes} / ${detail.total} B`}</dd>
-            {detail.message && (
-              <>
-                <dt>说明</dt>
-                <dd>{detail.message}</dd>
-              </>
-            )}
-            {detail.recovery && (
-              <>
-                <dt>暂存位置</dt>
+      <DialogPresence>
+        {(presentation) =>
+          detail && (
+            <Dialog {...presentation} wide title={`传输详情 · ${leaf(detail.source)}`} onClose={() => setDetail(undefined)}>
+              <dl className="ssh-key-details">
+                <dt>来源</dt>
                 <dd>
-                  <code>{detail.recovery.stagingPath}</code>
+                  {describe(detail.source)} <code>{detail.source.path}</code>
                 </dd>
-                {detail.recovery.backupPath && (
+                <dt>目标</dt>
+                <dd>
+                  {describe(detail.target)} <code>{detail.target.path}</code>
+                </dd>
+                <dt>状态</dt>
+                <dd>{labels[detail.state]}</dd>
+                <dt>进度</dt>
+                <dd>{detail.total === null ? "大小未知" : `${detail.bytes} / ${detail.total} B`}</dd>
+                {detail.message && (
                   <>
-                    <dt>备份位置</dt>
-                    <dd>
-                      <code>{detail.recovery.backupPath}</code>
-                    </dd>
+                    <dt>说明</dt>
+                    <dd>{detail.message}</dd>
                   </>
                 )}
-              </>
-            )}
-          </dl>
-        </Dialog>
-      )}
-      {selection && (
-        <Dialog
-          open
-          title={selection.directory ? "已存在同名目录" : "已存在同名文件"}
-          error={error}
-          initialFocusRef={keepOriginal}
-          onClose={() => {
-            if (!saving) select(undefined);
-          }}
-          actions={
-            <>
-              <Button ref={keepOriginal} disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "reject" }, () => select(undefined))}>
-                {selection.directory ? "保留原目录" : "保留原文件"}
-              </Button>
-              <Button disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "skip" }, () => select(undefined))}>
-                跳过
-              </Button>
-              {selection.directory ? (
-                <Button variant="primary" disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "merge" }, () => select(undefined))}>
-                  合并此目录
-                </Button>
-              ) : (
+                {detail.recovery && (
+                  <>
+                    <dt>暂存位置</dt>
+                    <dd>
+                      <code>{detail.recovery.stagingPath}</code>
+                    </dd>
+                    {detail.recovery.backupPath && (
+                      <>
+                        <dt>备份位置</dt>
+                        <dd>
+                          <code>{detail.recovery.backupPath}</code>
+                        </dd>
+                      </>
+                    )}
+                  </>
+                )}
+              </dl>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          selection && (
+            <Dialog
+              {...presentation}
+              title={selection.directory ? "已存在同名目录" : "已存在同名文件"}
+              error={error}
+              initialFocusRef={keepOriginal}
+              onClose={() => {
+                if (!saving) select(undefined);
+              }}
+              actions={
                 <>
-                  <Button disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "keep-both" }, () => select(undefined))}>
-                    保留两者
+                  <Button ref={keepOriginal} disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "reject" }, () => select(undefined))}>
+                    {selection.directory ? "保留原目录" : "保留原文件"}
                   </Button>
-                  <Button disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "resume" }, () => select(undefined))}>
-                    校验后续传
+                  <Button disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "skip" }, () => select(undefined))}>
+                    跳过
                   </Button>
-                  <Button variant="danger" disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "replace" }, () => select(undefined))}>
-                    确认覆盖
-                  </Button>
+                  {selection.directory ? (
+                    <Button variant="primary" disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "merge" }, () => select(undefined))}>
+                      合并此目录
+                    </Button>
+                  ) : (
+                    <>
+                      <Button disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "keep-both" }, () => select(undefined))}>
+                        保留两者
+                      </Button>
+                      <Button disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "resume" }, () => select(undefined))}>
+                        校验后续传
+                      </Button>
+                      <Button variant="danger" disabled={saving} onClick={() => void action("ssh.transfers.decide", { transferId: selection.transferId, choice: "replace" }, () => select(undefined))}>
+                        确认覆盖
+                      </Button>
+                    </>
+                  )}
                 </>
-              )}
-            </>
-          }
-        >
-          <p>
-            {describe(selection.target)} <code>{selection.target.path}</code>
-          </p>
-          <p>{selection.directory ? "仅合并此目录。内部同名目录及文件仍会分别确认。" : "覆盖和续传都会重新核对目标。续传还会验证已有字节是源文件的完整前缀。"}</p>
-        </Dialog>
-      )}
+              }
+            >
+              <p>
+                {describe(selection.target)} <code>{selection.target.path}</code>
+              </p>
+              <p>{selection.directory ? "仅合并此目录。内部同名目录及文件仍会分别确认。" : "覆盖和续传都会重新核对目标。续传还会验证已有字节是源文件的完整前缀。"}</p>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </section>
   );
 }

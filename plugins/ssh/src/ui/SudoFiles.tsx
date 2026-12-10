@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { DialogPresence, Button, Dialog } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { FileDirectory, FileDocument, FileProperties, FileSession } from "../shared/files.js";
@@ -289,42 +289,53 @@ export function SudoFiles({ session }: { session: FileSession }) {
             </div>
           )}
           {notice && <p role="status">{notice}</p>}
-          {propertyPath && (
-            <FilePropertiesDialog
-              session={session}
-              path={propertyPath}
-              sudoSignal={scope.signal}
-              sudoSessionId={sudoSessionId}
-              onClose={() => setPropertyPath(undefined)}
-              onSaved={() => {
-                if (directory) void open(directory.path, "directory");
-              }}
-            />
-          )}
-          {deleting && (
-            <Dialog
-              open
-              title="确认 sudo 删除"
-              description={deleting.path}
-              error={error}
-              onClose={() => {
-                if (!busy) setDeleting(undefined);
-              }}
-              actions={
-                <>
-                  <Button autoFocus disabled={busy} onClick={() => setDeleting(undefined)}>
-                    取消
-                  </Button>
-                  <Button variant="danger" loading={busy} onClick={() => void erase()}>
-                    确认删除
-                  </Button>
-                </>
-              }
-            >
-              <p>将删除这个文件或空目录。</p>
-            </Dialog>
-          )}
-          {editing && <RemoteTextEditor session={session} initial={editing} sudoSignal={scope.signal} sudoSessionId={sudoSessionId} onClose={() => setEditing(undefined)} />}
+          <DialogPresence>
+            {(presentation) =>
+              propertyPath && (
+                <FilePropertiesDialog
+                  presentation={presentation}
+                  session={session}
+                  path={propertyPath}
+                  sudoSignal={scope.signal}
+                  sudoSessionId={sudoSessionId}
+                  onClose={() => setPropertyPath(undefined)}
+                  onSaved={() => {
+                    if (directory) void open(directory.path, "directory");
+                  }}
+                />
+              )
+            }
+          </DialogPresence>
+          <DialogPresence>
+            {(presentation) =>
+              deleting && (
+                <Dialog
+                  {...presentation}
+                  title="确认 sudo 删除"
+                  description={deleting.path}
+                  error={error}
+                  onClose={() => {
+                    if (!busy) setDeleting(undefined);
+                  }}
+                  actions={
+                    <>
+                      <Button autoFocus disabled={busy} onClick={() => setDeleting(undefined)}>
+                        取消
+                      </Button>
+                      <Button variant="danger" loading={busy} onClick={() => void erase()}>
+                        确认删除
+                      </Button>
+                    </>
+                  }
+                >
+                  <p>将删除这个文件或空目录。</p>
+                </Dialog>
+              )
+            }
+          </DialogPresence>
+          <DialogPresence>
+            {(presentation) => editing && <RemoteTextEditor presentation={presentation} session={session} initial={editing} sudoSignal={scope.signal} sudoSessionId={sudoSessionId} onClose={() => setEditing(undefined)} />}
+          </DialogPresence>
         </>
       ) : showPassword ? (
         <form className="ssh-workspace-controls" onSubmit={(event) => void authenticate(event)}>

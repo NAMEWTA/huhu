@@ -1,5 +1,5 @@
 import { KNOWLEDGE_LIMITS, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
-import { Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, Segmented, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, Segmented, Select } from "@huhu/ui";
 import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Clock3, Filter, Search } from "lucide-react";
 import { useId, useState } from "react";
@@ -36,11 +36,17 @@ const gaps = {
 };
 const sessionStatus = { exact: "窗口已核对", partial: "部分片段可用", truncated: "窗口已截断", missingSource: "来源不可达" };
 
-export function KnowledgeReference({ reference, close, choose, open }: { reference: KnowledgeRef; close(): void; choose(ref: KnowledgeRef): void; open?: (path: string, locate?: string) => void }) {
+export function KnowledgeReference({
+  presentation,
+  reference,
+  close,
+  choose,
+  open,
+}: { reference: KnowledgeRef; close(): void; choose(ref: KnowledgeRef): void; open?: (path: string, locate?: string) => void } & { presentation?: DialogPresentation }) {
   const result = useCapability<Read>("knowledge.read", { ref: reference, freshness: "allow_stale", budget: { maxBytes: 12000 } });
   const item = result.error ? undefined : result.data;
   return (
-    <Dialog compact open wide title={item?.title ?? "准确版本"} ariaLabel="准确版本" onClose={close} actions={<Button onClick={close}>关闭</Button>}>
+    <Dialog compact {...(presentation ?? { open: true })} wide title={item?.title ?? "准确版本"} ariaLabel="准确版本" onClose={close} actions={<Button onClick={close}>关闭</Button>}>
       <div className="notes-kn-stack">
         {result.error && <Banner tone="danger">{result.error.message}</Banner>}
         {result.isLoading && <p role="status">正在读取准确版本…</p>}
@@ -313,7 +319,7 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
           下一页
         </Button>
       )}
-      {selected && <KnowledgeReference key={selected} reference={selected} close={() => select(undefined)} choose={select} open={open} />}
+      <DialogPresence>{(presentation) => selected && <KnowledgeReference presentation={presentation} key={selected} reference={selected} close={() => select(undefined)} choose={select} open={open} />}</DialogPresence>
     </div>
   );
 }
@@ -463,7 +469,7 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
           )}
         </>
       )}
-      {selected && <KnowledgeReference key={selected} reference={selected} close={() => select(undefined)} choose={select} />}
+      <DialogPresence>{(presentation) => selected && <KnowledgeReference presentation={presentation} key={selected} reference={selected} close={() => select(undefined)} choose={select} />}</DialogPresence>
     </section>
   );
 }

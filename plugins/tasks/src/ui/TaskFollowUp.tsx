@@ -1,5 +1,5 @@
 import { TASK_AUTOMATION_ACTIONS, type PlanListPageSchema, type TaskDto } from "@huhu/contracts";
-import { Button, Dialog, FormDialog, ScheduledInstantField } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, FormDialog, ScheduledInstantField } from "@huhu/ui";
 import { useDraftDismissal, useCapability, useHasCapability, usePlanSubmission, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type AutomationPlanDetail, type ModuleProps } from "@huhu/workbench";
 import { useState, type FormEvent } from "react";
 import { TaskPlanLink } from "./TaskPlanLink.js";
@@ -119,29 +119,33 @@ function FollowUpRow({ plan, task, onNavigate, changed, notify }: Props & { noti
           onSave={(at) => void save(at)}
         />
       )}
-      {editor?.mode === "cancel" && (
-        <Dialog
-          open
-          title="取消一次性跟进"
-          busy={write.busy}
-          onClose={() => {
-            if (!write.busy && !write.original) setEditor(undefined);
-          }}
-          error={write.message}
-          actions={
-            <>
-              <Button disabled={write.busy || !!write.original} onClick={() => setEditor(undefined)}>
-                保留跟进
-              </Button>
-              <Button disabled={write.busy} variant="danger" onClick={() => void save()}>
-                {write.original ? "核对原取消请求" : "确认取消"}
-              </Button>
-            </>
-          }
-        >
-          <p>取消「{task.title}」的这次跟进。</p>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          editor?.mode === "cancel" && (
+            <Dialog
+              {...presentation}
+              title="取消一次性跟进"
+              busy={write.busy}
+              onClose={() => {
+                if (!write.busy && !write.original) setEditor(undefined);
+              }}
+              error={write.message}
+              actions={
+                <>
+                  <Button disabled={write.busy || !!write.original} onClick={() => setEditor(undefined)}>
+                    保留跟进
+                  </Button>
+                  <Button disabled={write.busy} variant="danger" onClick={() => void save()}>
+                    {write.original ? "核对原取消请求" : "确认取消"}
+                  </Button>
+                </>
+              }
+            >
+              <p>取消「{task.title}」的这次跟进。</p>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </div>
   );
 }

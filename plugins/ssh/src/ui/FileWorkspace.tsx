@@ -1,5 +1,5 @@
 import { NewTabIconLink } from "@huhu/ui/controls";
-import { Button, EmptyState, IconButton, PageHead } from "@huhu/ui";
+import { DialogPresence, Button, EmptyState, IconButton, PageHead } from "@huhu/ui";
 import { ArrowLeftRight, Archive, Bookmark, ExternalLink, FolderOpen, X, ArrowLeft, ArrowRight, ArrowUp, Search } from "lucide-react";
 import { host, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
@@ -245,7 +245,11 @@ function LocalFiles({ id }: { id: string }) {
               />
             )}
           </div>
-          {archive && <ArchiveTools side="local" directory={where?.path ?? ""} entries={where?.entries ?? []} id={id} ready refresh={() => void navigate(parts)} onClose={() => setArchive(false)} />}
+          <DialogPresence>
+            {(presentation) =>
+              archive && <ArchiveTools presentation={presentation} side="local" directory={where?.path ?? ""} entries={where?.entries ?? []} id={id} ready refresh={() => void navigate(parts)} onClose={() => setArchive(false)} />
+            }
+          </DialogPresence>
         </>
       ) : (
         <p>系统目录选取可在桌面应用中使用。</p>

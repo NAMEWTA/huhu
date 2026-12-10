@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Select, SettingsRow, Button, Dialog, SortableControls, SortableList, SwipeActionRow, validTerminalPattern } from "@huhu/ui";
+import { DialogPresence, Select, SettingsRow, Button, Dialog, SortableControls, SortableList, SwipeActionRow, validTerminalPattern } from "@huhu/ui";
 import { randomUuidV4 } from "@huhu/workbench";
 import { maxHighlightRules, type DevicePreferences } from "./device-preferences.js";
 
@@ -90,27 +90,31 @@ export function TerminalHighlightSettings({ label, rules, change }: { label: str
           );
         }}
       />
-      {deleting && (
-        <Dialog
-          open
-          title={`删除高亮规则「${deleting.name}」？`}
-          initialFocusRef={cancel}
-          returnFocusRef={invoker}
-          onClose={() => setDeleting(undefined)}
-          actions={
-            <>
-              <Button ref={cancel} type="button" onClick={() => setDeleting(undefined)}>
-                取消
-              </Button>
-              <Button type="button" variant="danger" onClick={remove}>
-                删除高亮规则
-              </Button>
-            </>
-          }
-        >
-          <p>确认后会从当前设置草稿移除该规则。点击页面的保存按钮后生效。</p>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          deleting && (
+            <Dialog
+              {...presentation}
+              title={`删除高亮规则「${deleting.name}」？`}
+              initialFocusRef={cancel}
+              returnFocusRef={invoker}
+              onClose={() => setDeleting(undefined)}
+              actions={
+                <>
+                  <Button ref={cancel} type="button" onClick={() => setDeleting(undefined)}>
+                    取消
+                  </Button>
+                  <Button type="button" variant="danger" onClick={remove}>
+                    删除高亮规则
+                  </Button>
+                </>
+              }
+            >
+              <p>确认后会从当前设置草稿移除该规则。点击页面的保存按钮后生效。</p>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
       <div>
         <Button ref={addButton} type="button" disabled={rules.length >= maxHighlightRules} onClick={() => change([...rules, { id: randomUuidV4(), pattern: "", mode: "literal", enabled: true }])}>
           添加高亮规则

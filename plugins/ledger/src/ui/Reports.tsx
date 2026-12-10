@@ -1,5 +1,5 @@
 import { ledgerBusinessDate } from "@huhu/contracts";
-import { Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select } from "@huhu/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
@@ -151,7 +151,9 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
         </>
       }
     >
-      {review && <PeriodReview book={book} readOnly={readOnly} initial={{ ...dates, ...scope }} currencies={currencies} close={() => setReview(false)} openResource={openResource} />}
+      <DialogPresence>
+        {(presentation) => review && <PeriodReview presentation={presentation} book={book} readOnly={readOnly} initial={{ ...dates, ...scope }} currencies={currencies} close={() => setReview(false)} openResource={openResource} />}
+      </DialogPresence>
       {!valid ? <Banner tone="danger">请选择顺序正确且不超过 366 天的期间。</Banner> : null}
       {valid && result.isPending ? <Banner tone="blue">正在计算报表…</Banner> : null}
       {result.error ? <Banner tone="danger">{result.error.message}</Banner> : null}

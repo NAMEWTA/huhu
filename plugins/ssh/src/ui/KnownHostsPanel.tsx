@@ -1,4 +1,4 @@
-import { Button, Dialog, EmptyState, SwipeActionRow } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, EmptyState, SwipeActionRow } from "@huhu/ui";
 import { queryKey, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Fingerprint } from "lucide-react";
 import { useRef, useState } from "react";
@@ -107,38 +107,42 @@ export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review:
         <EmptyState icon={Fingerprint} title="尚无已保存的主机指纹" />
       )}
       {desktop && <HostAuthoritiesPanel />}
-      {selected ? (
-        <Dialog
-          open
-          title="移除保存的指纹"
-          initialFocusRef={cancelRemove}
-          busy={busy}
-          description="请先独立核对主机身份。下次连接会请求重新确认。"
-          onClose={() => {
-            if (!removing.current) setSelected(null);
-          }}
-          error={error}
-          actions={
-            <>
-              <Button ref={cancelRemove} disabled={busy} onClick={() => setSelected(null)}>
-                取消
-              </Button>
-              <Button variant="danger" loading={busy} onClick={() => void forget(selected)}>
-                移除指纹
-              </Button>
-            </>
-          }
-        >
-          <dl className="ssh-key-details">
-            <dt>主机地址</dt>
-            <dd>{hostEndpoint(selected)}</dd>
-            <dt>已保存指纹</dt>
-            <dd>
-              <code>{selected.fingerprint}</code>
-            </dd>
-          </dl>
-        </Dialog>
-      ) : null}
+      <DialogPresence>
+        {(presentation) =>
+          selected ? (
+            <Dialog
+              {...presentation}
+              title="移除保存的指纹"
+              initialFocusRef={cancelRemove}
+              busy={busy}
+              description="请先独立核对主机身份。下次连接会请求重新确认。"
+              onClose={() => {
+                if (!removing.current) setSelected(null);
+              }}
+              error={error}
+              actions={
+                <>
+                  <Button ref={cancelRemove} disabled={busy} onClick={() => setSelected(null)}>
+                    取消
+                  </Button>
+                  <Button variant="danger" loading={busy} onClick={() => void forget(selected)}>
+                    移除指纹
+                  </Button>
+                </>
+              }
+            >
+              <dl className="ssh-key-details">
+                <dt>主机地址</dt>
+                <dd>{hostEndpoint(selected)}</dd>
+                <dt>已保存指纹</dt>
+                <dd>
+                  <code>{selected.fingerprint}</code>
+                </dd>
+              </dl>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
     </div>
   );
 }

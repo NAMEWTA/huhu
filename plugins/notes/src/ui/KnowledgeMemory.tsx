@@ -1,5 +1,7 @@
 import { decodeKnowledgeRef, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
 import {
+  DialogPresence,
+  type DialogPresentation,
   ActionMenu,
   Badge,
   CrossfadeSwitch,
@@ -712,18 +714,24 @@ export function KnowledgeMemoryPanel({
           {notice}
         </p>
       )}
-      {batch && writable && (
-        <BatchReview
-          action={batch.action}
-          rows={batch.rows}
-          close={() => setBatch(undefined)}
-          completed={(count) => {
-            setReviewSelection(new Set());
-            select(undefined);
-            setNotice(count + (batch.action === "accept" ? " 条候选已接纳。" : " 条候选已拒绝。"));
-          }}
-        />
-      )}
+      <DialogPresence key={String(writable)}>
+        {(presentation) =>
+          batch &&
+          writable && (
+            <BatchReview
+              presentation={presentation}
+              action={batch.action}
+              rows={batch.rows}
+              close={() => setBatch(undefined)}
+              completed={(count) => {
+                setReviewSelection(new Set());
+                select(undefined);
+                setNotice(count + (batch.action === "accept" ? " 条候选已接纳。" : " 条候选已拒绝。"));
+              }}
+            />
+          )
+        }
+      </DialogPresence>
     </section>
   );
 }
@@ -732,7 +740,7 @@ function needsIndividualReview(row: KnowledgeReadItem) {
   return row.trust.epistemic === "disputed" || row.evidenceStatus !== "verified";
 }
 
-function BatchReview({ action, rows, close, completed }: { action: "accept" | "reject"; rows: KnowledgeReadItem[]; close(): void; completed(count: number): void }) {
+function BatchReview({ presentation, action, rows, close, completed }: { action: "accept" | "reject"; rows: KnowledgeReadItem[]; close(): void; completed(count: number): void } & { presentation?: DialogPresentation }) {
   const api = useEngine();
   const cache = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -774,7 +782,7 @@ function BatchReview({ action, rows, close, completed }: { action: "accept" | "r
   return (
     <Dialog
       compact
-      open
+      {...(presentation ?? { open: true })}
       title={"批量" + label + "候选"}
       initialFocusRef={cancel}
       onClose={() => {
@@ -1083,103 +1091,114 @@ function MemoryDetails({
           </div>
         </>
       )}
-      {editing && value && (
-        <FormDialog
-          open
-          title={candidate ? "修改后接纳候选" : "更正记忆"}
-          onClose={dismissEdit}
-          error={error}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (candidate) review(replacement ? (coexist ? "keep" : "replace") : undefined, true);
-            else void write("memory.correct", { statement: draft, reason: reason.trim(), resolution: coexist ? "coexist" : "correct", scope, ...(effective && { validFrom: effective }) });
-          }}
-          actions={(form) => (
-            <>
-              <Button disabled={busy} onClick={dismissEdit}>
-                放弃草稿
-              </Button>
-              <Button variant="primary" form={form} type="submit" loading={busy} disabled={conflict || !draft.trim() || (!candidate && !reason.trim())}>
-                {candidate ? "接纳修改稿" : "保存更正"}
-              </Button>
-            </>
-          )}
-          main={
-            <>
-              <Field label={candidate ? "候选编辑稿" : "更正草稿"} htmlFor={id + "-draft"}>
-                <textarea className="hu-input" id={id + "-draft"} rows={5} required maxLength={8000} value={draft} onChange={(event) => setDraft(event.target.value)} />
-              </Field>
-              {!candidate && (
-                <Field label="更正原因" htmlFor={id + "-reason"}>
-                  <input id={id + "-reason"} className="hu-input" required value={reason} onChange={(event) => setReason(event.target.value)} />
-                </Field>
-              )}
-            </>
-          }
-          aside={
-            <>
-              {!candidate && <TimeQueryField label="更正当时有效" value={effective} set={setEffective} />}
-              <div className="notes-knowledge-fields">
-                {(Object.keys(scopeFields) as (keyof ScopeFields)[]).map((key) => (
-                  <Field key={key} label={scopeFields[key]} htmlFor={id + key}>
-                    <input
-                      className="hu-input"
-                      id={id + key}
-                      value={scope[key] ?? ""}
-                      onChange={(event) => {
-                        const { [key]: _current, ...other } = scope;
-                        setScope(event.target.value.trim() ? { ...other, [key]: event.target.value } : other);
-                      }}
-                    />
-                  </Field>
-                ))}
-              </div>
-              {(!candidate || replacement) && (
-                <label className="notes-kn-switch-row">
-                  <input type="checkbox" checked={coexist} onChange={(event) => setCoexist(event.target.checked)} /> {candidate ? "保留争议" : "保留原结论为并存版本"}
-                </label>
-              )}
-              <section className="notes-knowledge-memory-preview">
-                <h3>当前修订 {value.revision}</h3>
-                <p className="notes-knowledge-memory-text">{value.content ?? value.title}</p>
-                {effective && <p>新版本自 {formatTime(effective)} 生效。</p>}
-                {prior.data?.content && candidate && <pre className="notes-knowledge-memory-text">{diff(prior.data.content, draft) || "正文一致。"}</pre>}
-                {conflict && (
-                  <Button
-                    onClick={() => {
-                      const { id: memoryId, kind } = decodeKnowledgeRef(reference);
-                      void api.call<Details>("knowledge.read", { ref: { id: memoryId, kind } }).then(
-                        (current) => {
-                          setLatest(current);
-                          setConflict(false);
-                          setError(null);
-                        },
-                        (failure) => setError(message(failure)),
-                      );
-                    }}
-                  >
-                    读取新版本并保留草稿
+      <DialogPresence>
+        {(presentation) =>
+          editing &&
+          value && (
+            <FormDialog
+              {...presentation}
+              title={candidate ? "修改后接纳候选" : "更正记忆"}
+              onClose={dismissEdit}
+              error={error}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (candidate) review(replacement ? (coexist ? "keep" : "replace") : undefined, true);
+                else void write("memory.correct", { statement: draft, reason: reason.trim(), resolution: coexist ? "coexist" : "correct", scope, ...(effective && { validFrom: effective }) });
+              }}
+              actions={(form) => (
+                <>
+                  <Button disabled={busy} onClick={dismissEdit}>
+                    放弃草稿
                   </Button>
-                )}
-              </section>
-            </>
-          }
-        />
-      )}
-      {proposingSkill && value && <ProposeSkill reference={value.ref} close={() => setProposingSkill(false)} saved={skill} />}
-      {forget && value && (
-        <ForgetMemory
-          item={value}
-          sourceAction={sourceAction}
-          close={() => setForget(false)}
-          forgotten={(id) => {
-            void qc.invalidateQueries({ queryKey: [api.vaultId, "knowledge.search"] });
-            void qc.invalidateQueries({ queryKey: [api.vaultId, "memory.cleanup.list"] });
-            void qc.invalidateQueries({ queryKey: [api.vaultId, "knowledge.context.get"] });
-            forgotten(id);
-          }}
-        />
-      )}
+                  <Button variant="primary" form={form} type="submit" loading={busy} disabled={conflict || !draft.trim() || (!candidate && !reason.trim())}>
+                    {candidate ? "接纳修改稿" : "保存更正"}
+                  </Button>
+                </>
+              )}
+              main={
+                <>
+                  <Field label={candidate ? "候选编辑稿" : "更正草稿"} htmlFor={id + "-draft"}>
+                    <textarea className="hu-input" id={id + "-draft"} rows={5} required maxLength={8000} value={draft} onChange={(event) => setDraft(event.target.value)} />
+                  </Field>
+                  {!candidate && (
+                    <Field label="更正原因" htmlFor={id + "-reason"}>
+                      <input id={id + "-reason"} className="hu-input" required value={reason} onChange={(event) => setReason(event.target.value)} />
+                    </Field>
+                  )}
+                </>
+              }
+              aside={
+                <>
+                  {!candidate && <TimeQueryField label="更正当时有效" value={effective} set={setEffective} />}
+                  <div className="notes-knowledge-fields">
+                    {(Object.keys(scopeFields) as (keyof ScopeFields)[]).map((key) => (
+                      <Field key={key} label={scopeFields[key]} htmlFor={id + key}>
+                        <input
+                          className="hu-input"
+                          id={id + key}
+                          value={scope[key] ?? ""}
+                          onChange={(event) => {
+                            const { [key]: _current, ...other } = scope;
+                            setScope(event.target.value.trim() ? { ...other, [key]: event.target.value } : other);
+                          }}
+                        />
+                      </Field>
+                    ))}
+                  </div>
+                  {(!candidate || replacement) && (
+                    <label className="notes-kn-switch-row">
+                      <input type="checkbox" checked={coexist} onChange={(event) => setCoexist(event.target.checked)} /> {candidate ? "保留争议" : "保留原结论为并存版本"}
+                    </label>
+                  )}
+                  <section className="notes-knowledge-memory-preview">
+                    <h3>当前修订 {value.revision}</h3>
+                    <p className="notes-knowledge-memory-text">{value.content ?? value.title}</p>
+                    {effective && <p>新版本自 {formatTime(effective)} 生效。</p>}
+                    {prior.data?.content && candidate && <pre className="notes-knowledge-memory-text">{diff(prior.data.content, draft) || "正文一致。"}</pre>}
+                    {conflict && (
+                      <Button
+                        onClick={() => {
+                          const { id: memoryId, kind } = decodeKnowledgeRef(reference);
+                          void api.call<Details>("knowledge.read", { ref: { id: memoryId, kind } }).then(
+                            (current) => {
+                              setLatest(current);
+                              setConflict(false);
+                              setError(null);
+                            },
+                            (failure) => setError(message(failure)),
+                          );
+                        }}
+                      >
+                        读取新版本并保留草稿
+                      </Button>
+                    )}
+                  </section>
+                </>
+              }
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>{(presentation) => proposingSkill && value && <ProposeSkill presentation={presentation} reference={value.ref} close={() => setProposingSkill(false)} saved={skill} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          forget &&
+          value && (
+            <ForgetMemory
+              presentation={presentation}
+              item={value}
+              sourceAction={sourceAction}
+              close={() => setForget(false)}
+              forgotten={(id) => {
+                void qc.invalidateQueries({ queryKey: [api.vaultId, "knowledge.search"] });
+                void qc.invalidateQueries({ queryKey: [api.vaultId, "memory.cleanup.list"] });
+                void qc.invalidateQueries({ queryKey: [api.vaultId, "knowledge.context.get"] });
+                forgotten(id);
+              }}
+            />
+          )
+        }
+      </DialogPresence>
     </section>
   );
 }

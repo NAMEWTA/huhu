@@ -1,4 +1,4 @@
-import { Button, Dialog, Select } from "@huhu/ui";
+import { type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { AccountsView, RecordFilters } from "../shared/entries.js";
@@ -13,7 +13,7 @@ function memberRefs(rows: ReconciliationRow[]) {
   return rows.map(({ record }) => ({ recordId: record.id, recordRevision: record.revision }));
 }
 
-export function ReconciliationDialog({ target, view, filters, onClose }: { target: ReconciliationTarget; view: AccountsView; filters: RecordFilters; onClose(): void }) {
+export function ReconciliationDialog({ presentation, target, view, filters, onClose }: { target: ReconciliationTarget; view: AccountsView; filters: RecordFilters; onClose(): void } & { presentation?: DialogPresentation }) {
   const { book } = view;
   const action = useLedgerAction();
   const [candidates, setCandidates] = useState<CandidateGroups>();
@@ -117,7 +117,7 @@ export function ReconciliationDialog({ target, view, filters, onClose }: { targe
   const blockedMerge = review?.mode === "merge" && review.preview.references.conflictingOccurrences.length !== 0;
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       wide
       title={title}
       error={action.error ?? removing.error?.message}

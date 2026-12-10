@@ -1,4 +1,4 @@
-import { Button, Dialog, PageHead, SearchBox, Select, SortableControls, SortableList } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, PageHead, SearchBox, Select, SortableControls, SortableList } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 import type { z } from "zod";
@@ -416,223 +416,236 @@ export function WorkspaceLibrary({
           )}
         </div>
       </main>
-      {draft && (
-        <Dialog
-          open
-          wide
-          title={draft.temporary ? "临时启动工作区" : draft.previous ? "编辑工作区模板" : "新建工作区模板"}
-          error={error}
-          onClose={() => {
-            if (!busy) setDraft(undefined);
-          }}
-          actions={
-            <>
-              <Button onClick={() => setDraft(undefined)} disabled={busy}>
-                取消
-              </Button>
-              <Button variant="primary" type="submit" form={formId} loading={busy}>
-                {draft.temporary ? "启动工作区" : "保存模板"}
-              </Button>
-            </>
-          }
-        >
-          <form
-            id={formId}
-            aria-label="工作区模板配置"
-            className="ssh-workspace-editor"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
-          >
-            <label>
-              {draft.temporary ? "工作区名称" : "模板名称"} <input value={draft.name} required maxLength={100} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-            </label>
-            <div className="ssh-workspace-controls">
-              <SearchBox
-                value={hostSearch}
-                onChange={(value) => {
-                  setHostSearch(value);
-                  chooseHost("");
-                }}
-                placeholder="筛选工作区主机…"
-              />
-              <Select
-                aria-label="工作区主机分组"
-                value={hostGroup === "" || groupScope ? hostGroup : "all"}
-                onChange={(event) => {
-                  setHostGroup(event.currentTarget.value);
-                  chooseHost("");
-                }}
-              >
-                <option value="all">全部分组</option>
-                <option value="">未分组</option>
-                {groups.map(({ groupId }) => (
-                  <option value={groupId} key={groupId}>
-                    {directoryGroupPath(groupById, groupId)}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="ssh-workspace-controls">
-              <label>
-                从主机目录选择
-                <Select value={canAdd ? hostToAdd : ""} onChange={(event) => chooseHost(event.target.value)}>
-                  <option value="">选择主机</option>
-                  {matchingHosts.map(({ hostId, name: title, host, user, port }) => (
-                    <option key={hostId} value={hostId} disabled={draft.panes.some((pane) => pane.hostId === hostId)}>
-                      {title}（{user}@{host}:{port}）
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <Button
-                disabled={!canAdd}
-                onClick={() => {
-                  const tree = draft.layout.kind === "custom" && draft.panes.length > 0 ? appendPane(draft.layout.tree) : undefined;
-                  changePanes([...draft.panes, { hostId: hostToAdd }], tree);
-                  chooseHost("");
-                }}
-              >
-                加入主机
-              </Button>
-              <span>
-                {draft.panes.length} / {MAX_WORKSPACE_PANES}
-              </span>
-            </div>
-            <SortableList
-              as="ol"
-              aria-label="主机顺序"
-              className="ssh-workspace-selected"
-              items={draft.panes}
-              getId={(pane) => pane.hostId}
-              getLabel={(pane) => name(pane.hostId)}
-              disabled={busy}
-              onReorder={(ids) => changePanes(ids.map((id) => draft.panes.find(({ hostId }) => hostId === id)!))}
-              renderItem={(pane, controls) => {
-                const index = draft.panes.indexOf(pane);
-                return (
-                  <>
-                    <div className="ssh-workspace-controls">
-                      <strong>{name(pane.hostId)}</strong>
-                      <SortableControls controls={controls} label={` ${name(pane.hostId)}`} />
-                      <Button
-                        controlSize="compact"
-                        variant="ghost"
-                        type="button"
-                        aria-label={`移除 ${name(pane.hostId)}`}
-                        onClick={() => {
-                          const tree = draft.layout.kind === "custom" ? removePaneAt(draft.layout.tree, index) : undefined;
-                          changePanes(
-                            draft.panes.filter((_, i) => i !== index),
-                            tree,
-                          );
-                        }}
-                      >
-                        移除
-                      </Button>
-                    </div>
-                    <label>
-                      登录命令（可选）
-                      <input maxLength={2048} value={pane.loginCommand ?? ""} onChange={(event) => changePanes(draft.panes.map((row, i) => (i === index ? { ...row, loginCommand: event.target.value } : row)))} />
-                    </label>
-                    {draft.previous?.panes.some(({ hostId }) => hostId === pane.hostId) && hosts.some(({ hostId }) => hostId === pane.hostId) && (
-                      <label className="ssh-workspace-rebind">
-                        <input
-                          type="checkbox"
-                          checked={draft.rebindHostIds.includes(pane.hostId)}
-                          onChange={(event) => setDraft({ ...draft, rebindHostIds: event.target.checked ? [...draft.rebindHostIds, pane.hostId] : draft.rebindHostIds.filter((id) => id !== pane.hostId) })}
-                        />
-                        重新绑定当前连接目标
-                      </label>
-                    )}
-                  </>
-                );
+      <DialogPresence>
+        {(presentation) =>
+          draft && (
+            <Dialog
+              {...presentation}
+              wide
+              title={draft.temporary ? "临时启动工作区" : draft.previous ? "编辑工作区模板" : "新建工作区模板"}
+              error={error}
+              onClose={() => {
+                if (!busy) setDraft(undefined);
               }}
-            />
-            <div className="ssh-workspace-field">
-              <label htmlFor={`${formId}-layout`}>布局</label>
-              <Select
-                id={`${formId}-layout`}
-                value={draft.layout.kind}
-                onChange={(event) => {
-                  const kind = event.target.value as Layout["kind"];
-                  setDraft({ ...draft, layout: kind === "custom" ? { kind, tree: splitTree(draft.panes.length) } : { kind } });
+              actions={
+                <>
+                  <Button onClick={() => setDraft(undefined)} disabled={busy}>
+                    取消
+                  </Button>
+                  <Button variant="primary" type="submit" form={formId} loading={busy}>
+                    {draft.temporary ? "启动工作区" : "保存模板"}
+                  </Button>
+                </>
+              }
+            >
+              <form
+                id={formId}
+                aria-label="工作区模板配置"
+                className="ssh-workspace-editor"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void save();
                 }}
               >
-                {Object.entries(LAYOUT_LABELS).map(([value, title]) => (
-                  <option value={value} key={value}>
-                    {title}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            {draft.layout.kind === "custom" && draft.panes.length > 0 && (
-              <ul className="ssh-workspace-splits">
-                <SplitEditor node={draft.layout.tree} first={1} change={(tree) => setDraft({ ...draft, layout: { kind: "custom", tree } })} />
-              </ul>
-            )}
-            <Preview {...draft} name={name} />
-          </form>
-        </Dialog>
-      )}
-      {deleting && (
-        <Dialog
-          open
-          title="删除工作区模板"
-          initialFocusRef={cancelDelete}
-          busy={busy}
-          error={error}
-          onClose={() => {
-            if (!busy) setDeleting(undefined);
-          }}
-          actions={
-            <>
-              <Button ref={cancelDelete} onClick={() => setDeleting(undefined)} disabled={busy}>
-                取消
-              </Button>
-              <Button variant="danger" onClick={() => void remove()} disabled={busy}>
-                确认删除
-              </Button>
-            </>
-          }
-        >
-          <p>删除「{deleting.name}」？</p>
-        </Dialog>
-      )}
-      {run && templateName !== undefined && (
-        <Dialog
-          open
-          title="将运行存为模板"
-          error={error}
-          onClose={() => {
-            if (!busy) setTemplateName(undefined);
-          }}
-          actions={
-            <>
-              <Button disabled={busy} onClick={() => setTemplateName(undefined)}>
-                取消
-              </Button>
-              <Button variant="primary" loading={busy} type="submit" form={saveRunFormId}>
-                保存模板
-              </Button>
-            </>
-          }
-        >
-          <form
-            id={saveRunFormId}
-            className="ssh-workspace-editor"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void runAction("saveTemplate", run.id);
-            }}
-          >
-            <label>
-              模板名称 <input value={templateName} required maxLength={100} onChange={(event) => setTemplateName(event.target.value)} />
-            </label>
-          </form>
-        </Dialog>
-      )}
+                <label>
+                  {draft.temporary ? "工作区名称" : "模板名称"} <input value={draft.name} required maxLength={100} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+                </label>
+                <div className="ssh-workspace-controls">
+                  <SearchBox
+                    value={hostSearch}
+                    onChange={(value) => {
+                      setHostSearch(value);
+                      chooseHost("");
+                    }}
+                    placeholder="筛选工作区主机…"
+                  />
+                  <Select
+                    aria-label="工作区主机分组"
+                    value={hostGroup === "" || groupScope ? hostGroup : "all"}
+                    onChange={(event) => {
+                      setHostGroup(event.currentTarget.value);
+                      chooseHost("");
+                    }}
+                  >
+                    <option value="all">全部分组</option>
+                    <option value="">未分组</option>
+                    {groups.map(({ groupId }) => (
+                      <option value={groupId} key={groupId}>
+                        {directoryGroupPath(groupById, groupId)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="ssh-workspace-controls">
+                  <label>
+                    从主机目录选择
+                    <Select value={canAdd ? hostToAdd : ""} onChange={(event) => chooseHost(event.target.value)}>
+                      <option value="">选择主机</option>
+                      {matchingHosts.map(({ hostId, name: title, host, user, port }) => (
+                        <option key={hostId} value={hostId} disabled={draft.panes.some((pane) => pane.hostId === hostId)}>
+                          {title}（{user}@{host}:{port}）
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                  <Button
+                    disabled={!canAdd}
+                    onClick={() => {
+                      const tree = draft.layout.kind === "custom" && draft.panes.length > 0 ? appendPane(draft.layout.tree) : undefined;
+                      changePanes([...draft.panes, { hostId: hostToAdd }], tree);
+                      chooseHost("");
+                    }}
+                  >
+                    加入主机
+                  </Button>
+                  <span>
+                    {draft.panes.length} / {MAX_WORKSPACE_PANES}
+                  </span>
+                </div>
+                <SortableList
+                  as="ol"
+                  aria-label="主机顺序"
+                  className="ssh-workspace-selected"
+                  items={draft.panes}
+                  getId={(pane) => pane.hostId}
+                  getLabel={(pane) => name(pane.hostId)}
+                  disabled={busy}
+                  onReorder={(ids) => changePanes(ids.map((id) => draft.panes.find(({ hostId }) => hostId === id)!))}
+                  renderItem={(pane, controls) => {
+                    const index = draft.panes.indexOf(pane);
+                    return (
+                      <>
+                        <div className="ssh-workspace-controls">
+                          <strong>{name(pane.hostId)}</strong>
+                          <SortableControls controls={controls} label={` ${name(pane.hostId)}`} />
+                          <Button
+                            controlSize="compact"
+                            variant="ghost"
+                            type="button"
+                            aria-label={`移除 ${name(pane.hostId)}`}
+                            onClick={() => {
+                              const tree = draft.layout.kind === "custom" ? removePaneAt(draft.layout.tree, index) : undefined;
+                              changePanes(
+                                draft.panes.filter((_, i) => i !== index),
+                                tree,
+                              );
+                            }}
+                          >
+                            移除
+                          </Button>
+                        </div>
+                        <label>
+                          登录命令（可选）
+                          <input maxLength={2048} value={pane.loginCommand ?? ""} onChange={(event) => changePanes(draft.panes.map((row, i) => (i === index ? { ...row, loginCommand: event.target.value } : row)))} />
+                        </label>
+                        {draft.previous?.panes.some(({ hostId }) => hostId === pane.hostId) && hosts.some(({ hostId }) => hostId === pane.hostId) && (
+                          <label className="ssh-workspace-rebind">
+                            <input
+                              type="checkbox"
+                              checked={draft.rebindHostIds.includes(pane.hostId)}
+                              onChange={(event) => setDraft({ ...draft, rebindHostIds: event.target.checked ? [...draft.rebindHostIds, pane.hostId] : draft.rebindHostIds.filter((id) => id !== pane.hostId) })}
+                            />
+                            重新绑定当前连接目标
+                          </label>
+                        )}
+                      </>
+                    );
+                  }}
+                />
+                <div className="ssh-workspace-field">
+                  <label htmlFor={`${formId}-layout`}>布局</label>
+                  <Select
+                    id={`${formId}-layout`}
+                    value={draft.layout.kind}
+                    onChange={(event) => {
+                      const kind = event.target.value as Layout["kind"];
+                      setDraft({ ...draft, layout: kind === "custom" ? { kind, tree: splitTree(draft.panes.length) } : { kind } });
+                    }}
+                  >
+                    {Object.entries(LAYOUT_LABELS).map(([value, title]) => (
+                      <option value={value} key={value}>
+                        {title}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                {draft.layout.kind === "custom" && draft.panes.length > 0 && (
+                  <ul className="ssh-workspace-splits">
+                    <SplitEditor node={draft.layout.tree} first={1} change={(tree) => setDraft({ ...draft, layout: { kind: "custom", tree } })} />
+                  </ul>
+                )}
+                <Preview {...draft} name={name} />
+              </form>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          deleting && (
+            <Dialog
+              {...presentation}
+              title="删除工作区模板"
+              initialFocusRef={cancelDelete}
+              busy={busy}
+              error={error}
+              onClose={() => {
+                if (!busy) setDeleting(undefined);
+              }}
+              actions={
+                <>
+                  <Button ref={cancelDelete} onClick={() => setDeleting(undefined)} disabled={busy}>
+                    取消
+                  </Button>
+                  <Button variant="danger" onClick={() => void remove()} disabled={busy}>
+                    确认删除
+                  </Button>
+                </>
+              }
+            >
+              <p>删除「{deleting.name}」？</p>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          run &&
+          templateName !== undefined && (
+            <Dialog
+              {...presentation}
+              title="将运行存为模板"
+              error={error}
+              onClose={() => {
+                if (!busy) setTemplateName(undefined);
+              }}
+              actions={
+                <>
+                  <Button disabled={busy} onClick={() => setTemplateName(undefined)}>
+                    取消
+                  </Button>
+                  <Button variant="primary" loading={busy} type="submit" form={saveRunFormId}>
+                    保存模板
+                  </Button>
+                </>
+              }
+            >
+              <form
+                id={saveRunFormId}
+                className="ssh-workspace-editor"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void runAction("saveTemplate", run.id);
+                }}
+              >
+                <label>
+                  模板名称 <input value={templateName} required maxLength={100} onChange={(event) => setTemplateName(event.target.value)} />
+                </label>
+              </form>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Card, Button, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Card, Button, Dialog, Select } from "@huhu/ui";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { backupModuleLabels, backupModules, maxLedgerArchiveBytes, missingBackupModules, type BackupDecision, type BackupModule, type BackupPreview, type ExportedBackup } from "../shared/backups.js";
@@ -52,17 +52,22 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
           <p>选择要备份的模块，或从快照预览并恢复到新账本。</p>
         </Card>
       </div>
-      {dialog === "import" && accounts.data && <ImportWizard view={accounts.data} onClose={close} />}
-      {dialog === "export" && book && <ExportDialog book={book} close={close} />}
-      {dialog === "restore" && (
-        <RestoreDialog
-          close={close}
-          restored={(book) => {
-            close();
-            restored(book);
-          }}
-        />
-      )}
+      <DialogPresence>{(presentation) => dialog === "import" && accounts.data && <ImportWizard presentation={presentation} view={accounts.data} onClose={close} />}</DialogPresence>
+      <DialogPresence>{(presentation) => dialog === "export" && book && <ExportDialog presentation={presentation} book={book} close={close} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          dialog === "restore" && (
+            <RestoreDialog
+              presentation={presentation}
+              close={close}
+              restored={(book) => {
+                close();
+                restored(book);
+              }}
+            />
+          )
+        }
+      </DialogPresence>
     </LedgerLayout>
   );
 }
@@ -94,7 +99,7 @@ function Dependencies({ modules }: { modules: readonly BackupModule[] }) {
   return missing.length ? <p role="status">请补选 {missing.map((module) => backupModuleLabels[module]).join("、")}。</p> : null;
 }
 
-function ExportDialog({ book, close }: { book: Book; close(): void }) {
+function ExportDialog({ presentation, book, close }: { book: Book; close(): void } & { presentation?: DialogPresentation }) {
   const action = useLedgerAction();
   const [modules, setModules] = useState<BackupModule[]>([...backupModules]);
   async function save() {
@@ -106,7 +111,7 @@ function ExportDialog({ book, close }: { book: Book; close(): void }) {
   }
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title="导出账本包"
       error={action.error}
       onClose={() => {
@@ -129,7 +134,7 @@ function ExportDialog({ book, close }: { book: Book; close(): void }) {
   );
 }
 
-function RestoreDialog({ close, restored }: { close(): void; restored(book: Book): void }) {
+function RestoreDialog({ presentation, close, restored }: { close(): void; restored(book: Book): void } & { presentation?: DialogPresentation }) {
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
   const [file, setFile] = useState<File>();
@@ -212,7 +217,7 @@ function RestoreDialog({ close, restored }: { close(): void; restored(book: Book
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       wide
       title="恢复账本包"
       error={action.error}

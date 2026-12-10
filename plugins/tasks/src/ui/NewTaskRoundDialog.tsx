@@ -1,5 +1,5 @@
 import type { TaskDto } from "@huhu/contracts";
-import { Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 import type { DispatchInput } from "../engine/dispatch-store.js";
@@ -10,7 +10,7 @@ function artifactPaths(task: TaskDto, messages: string[]) {
   return [...new Set(task.references.filter(({ kind, exists, from, path }) => kind === "file" && exists && /\.(md|markdown|txt)$/i.test(path) && (from === "task" || messages.includes(from))).map(({ path }) => path))];
 }
 
-export function NewTaskRoundDialog({ task, canStart, early, onClose, onStart }: { task: TaskDto; canStart: boolean; early: boolean; onClose(): void; onStart(context: Context): void }) {
+export function NewTaskRoundDialog({ presentation, task, canStart, early, onClose, onStart }: { task: TaskDto; canStart: boolean; early: boolean; onClose(): void; onStart(context: Context): void } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const form = useId();
   const description = useRef<HTMLParagraphElement>(null);
@@ -43,7 +43,7 @@ export function NewTaskRoundDialog({ task, canStart, early, onClose, onStart }: 
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title="开始新一轮"
       initialFocusRef={description}
       error={error}

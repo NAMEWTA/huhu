@@ -1,3 +1,4 @@
+import { DialogPresence } from "./DialogPresence.js";
 import { useRef, useState } from "react";
 import { Button } from "./ui.js";
 import { readClipboardText } from "./clipboard.js";
@@ -37,32 +38,36 @@ export function MobileTerminalControls({ input, target, host }: { input: Termina
       <Button disabled={!input.sendKeys} onClick={() => setCtrl(true)}>
         Ctrl
       </Button>
-      {ctrl && (
-        <Dialog
-          open
-          title="发送控制键"
-          onClose={() => setCtrl(false)}
-          actions={
-            <Button
-              onClick={() => {
-                input.sendKeys?.(String.fromCharCode(letter.charCodeAt(0) - 64));
-                setCtrl(false);
-              }}
+      <DialogPresence>
+        {(presentation) =>
+          ctrl && (
+            <Dialog
+              {...presentation}
+              title="发送控制键"
+              onClose={() => setCtrl(false)}
+              actions={
+                <Button
+                  onClick={() => {
+                    input.sendKeys?.(String.fromCharCode(letter.charCodeAt(0) - 64));
+                    setCtrl(false);
+                  }}
+                >
+                  发送 Ctrl+{letter}
+                </Button>
+              }
             >
-              发送 Ctrl+{letter}
-            </Button>
-          }
-        >
-          <label>
-            组合键字母
-            <select value={letter} onChange={(event) => setLetter(event.target.value)}>
-              {Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (choice) => (
-                <option key={choice}>{choice}</option>
-              ))}
-            </select>
-          </label>
-        </Dialog>
-      )}
+              <label>
+                组合键字母
+                <select value={letter} onChange={(event) => setLetter(event.target.value)}>
+                  {Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (choice) => (
+                    <option key={choice}>{choice}</option>
+                  ))}
+                </select>
+              </label>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
       {keys.map(([label, sequence]) => (
         <Button key={label} disabled={!input.sendKeys} onClick={() => input.sendKeys?.(sequence)}>
           {label}
@@ -85,31 +90,35 @@ export function MobileTerminalControls({ input, target, host }: { input: Termina
       >
         粘贴
       </Button>
-      {buffer !== null && (
-        <Dialog
-          open
-          title={"输入到 " + target}
-          error={error}
-          onClose={() => setBuffer(null)}
-          actions={
-            <Button disabled={!buffer} onClick={insert}>
-              插入终端
-            </Button>
-          }
-        >
-          <textarea
-            aria-label="终端输入文本"
-            value={buffer}
-            onChange={(event) => setBuffer(event.target.value)}
-            onCompositionStart={() => {
-              composing.current = true;
-            }}
-            onCompositionEnd={() => {
-              composing.current = false;
-            }}
-          />
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          buffer !== null && (
+            <Dialog
+              {...presentation}
+              title={"输入到 " + target}
+              error={error}
+              onClose={() => setBuffer(null)}
+              actions={
+                <Button disabled={!buffer} onClick={insert}>
+                  插入终端
+                </Button>
+              }
+            >
+              <textarea
+                aria-label="终端输入文本"
+                value={buffer}
+                onChange={(event) => setBuffer(event.target.value)}
+                onCompositionStart={() => {
+                  composing.current = true;
+                }}
+                onCompositionEnd={() => {
+                  composing.current = false;
+                }}
+              />
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </div>
   );
 }

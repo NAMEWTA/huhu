@@ -1,14 +1,20 @@
-import { Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import type { HostRouteImpact } from "../engine/route-edits.js";
 
 export function hasSharedRouteImpact(impact: HostRouteImpact, targets: readonly { hostId: string }[]): boolean {
   return impact.hosts.some(({ id }) => !targets.some(({ hostId }) => hostId === id)) || impact.templates.length > 0 || impact.rules.length > 0;
 }
 
-export function RouteImpactDialog({ impact, title = "确认修改 SSH 路由", onClose, onConfirm }: { impact: Omit<HostRouteImpact, "revision">; title?: string; onClose(): void; onConfirm(): void }) {
+export function RouteImpactDialog({
+  presentation,
+  impact,
+  title = "确认修改 SSH 路由",
+  onClose,
+  onConfirm,
+}: { impact: Omit<HostRouteImpact, "revision">; title?: string; onClose(): void; onConfirm(): void } & { presentation?: DialogPresentation }) {
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title={title}
       onClose={onClose}
       actions={

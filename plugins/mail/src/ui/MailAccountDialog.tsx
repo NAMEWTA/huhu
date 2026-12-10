@@ -1,4 +1,4 @@
-import { CopyFeedbackButton, Button, Dialog, Field, Select, StepFlow } from "@huhu/ui";
+import { type DialogPresentation, CopyFeedbackButton, Button, Dialog, Field, Select, StepFlow } from "@huhu/ui";
 import { CapabilityError, host, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import type { MailAccountSettings, MailFolder } from "../engine/account-definition.js";
@@ -89,7 +89,7 @@ function ServerFields({ label, endpoint, onChange, disabled }: { label: string; 
   );
 }
 
-export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailAccount; onClose(): void; onSaved(accountId: string): void }) {
+export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { repair?: MailAccount; onClose(): void; onSaved(accountId: string): void } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const formId = useId();
   const authErrorId = useId();
@@ -350,7 +350,7 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
   if (repair) {
     return (
       <Dialog
-        open
+        {...(presentation ?? { open: true })}
         title="修复邮箱认证"
         description={`只更新 ${repair.definition.settings.email} 的邮箱凭据。`}
         onClose={close}
@@ -420,7 +420,7 @@ export function MailAccountDialog({ repair, onClose, onSaved }: { repair?: MailA
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       compact
       busy={busy === "save"}
       title="添加邮箱"

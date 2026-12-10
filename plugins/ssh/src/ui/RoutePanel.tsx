@@ -1,4 +1,4 @@
-import { Select, Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
+import { DialogPresence, Select, Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useState } from "react";
 import type { ConfigureHost } from "../engine/auth-profile.js";
@@ -173,16 +173,21 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
   if (sharing) return <ProxySharePanel hosts={hosts} connections={connections} onBack={() => setSharing(false)} />;
   return (
     <section className="hu-view-content">
-      {confirmation && (
-        <RouteImpactDialog
-          impact={confirmation.impact}
-          onClose={() => setConfirmation(undefined)}
-          onConfirm={() => {
-            setConfirmation(undefined);
-            confirmation.confirm();
-          }}
-        />
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          confirmation && (
+            <RouteImpactDialog
+              presentation={presentation}
+              impact={confirmation.impact}
+              onClose={() => setConfirmation(undefined)}
+              onConfirm={() => {
+                setConfirmation(undefined);
+                confirmation.confirm();
+              }}
+            />
+          )
+        }
+      </DialogPresence>
       <PageHead title="跳板路由" description="查看目标的完整跳板链，设置直接跳板。" />
       <div className="ssh-workspace-controls">
         <Button onClick={() => setSync(true)}>OpenSSH 配置同步</Button>
@@ -351,7 +356,7 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
           })}
         </section>
       ))}
-      {commandHost ? <DeviceProxyCommand hostId={commandHost} onClose={() => setCommandHost(undefined)} onChanged={onChanged} /> : null}
+      <DialogPresence>{(presentation) => (commandHost ? <DeviceProxyCommand presentation={presentation} hostId={commandHost} onClose={() => setCommandHost(undefined)} onChanged={onChanged} /> : null)}</DialogPresence>
     </section>
   );
 }

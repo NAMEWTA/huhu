@@ -1,6 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { decodeKnowledgeRef, type EventPayload, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
-import { Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, Select, type DataTableColumn } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, Select, type DataTableColumn } from "@huhu/ui";
 import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
 import { BookOpen, Home, Layers, RefreshCw, Settings2 } from "lucide-react";
 import { lazy, Suspense, useId, useRef, useState } from "react";
@@ -422,7 +422,7 @@ export function KnowledgeWiki({
           )}
         </div>
       </div>
-      {modelSettings && <ModelSettings close={() => setModelSettings(false)} />}
+      <DialogPresence>{(presentation) => modelSettings && <ModelSettings presentation={presentation} close={() => setModelSettings(false)} />}</DialogPresence>
       <Dialog
         compact
         open={rebuild}
@@ -776,12 +776,12 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
         </section>
       )}
       {document.data?.truncated && <p role="status">预览已达到默认读取上限。打开笔记可查看全文。</p>}
-      {ref && <SourcePanel key={ref} reference={ref} close={() => setRef(undefined)} open={open} />}
+      <DialogPresence>{(presentation) => ref && <SourcePanel presentation={presentation} key={ref} reference={ref} close={() => setRef(undefined)} open={open} />}</DialogPresence>
     </article>
   );
 }
 
-function SourcePanel({ reference, close, open }: { reference: KnowledgeRef; close(): void; open(path: string, locate?: string): void }) {
+function SourcePanel({ presentation, reference, close, open }: { reference: KnowledgeRef; close(): void; open(path: string, locate?: string): void } & { presentation?: DialogPresentation }) {
   const result = useCapability<Read>("knowledge.read", { ref: reference, freshness: "allow_stale" });
   const item = result.error ? undefined : result.data;
   const properties = item?.sourceProperties;
@@ -791,7 +791,7 @@ function SourcePanel({ reference, close, open }: { reference: KnowledgeRef; clos
   return (
     <Dialog
       compact
-      open
+      {...(presentation ?? { open: true })}
       wide
       title={item?.title ?? "引用来源"}
       ariaLabel="引用来源"

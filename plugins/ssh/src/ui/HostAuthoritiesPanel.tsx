@@ -1,4 +1,4 @@
-import { Select, Button, Dialog } from "@huhu/ui";
+import { DialogPresence, Select, Button, Dialog } from "@huhu/ui";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { KnownHostAuthorities, KnownHostAuthority } from "../shared/trust.js";
@@ -105,68 +105,82 @@ export function HostAuthoritiesPanel() {
         </ul>
       )}
       <p role="status">{status}</p>
-      {change?.kind === "add" && (
-        <Dialog
-          open
-          title="批准主机证书 CA"
-          onClose={close}
-          error={dialogError}
-          actions={
-            <>
-              <Button type="button" disabled={saving} onClick={close}>
-                取消
-              </Button>
-              <Button type="submit" form={form} loading={saving} disabled={Boolean(revisionChanged)}>
-                批准 CA
-              </Button>
-            </>
-          }
-        >
-          <form id={form} method="post" className="hu-stack" onSubmit={add} onInput={() => setError(null)}>
-            <label className="hu-field" htmlFor={hostField}>
-              SSH 主机地址和端口
-              <Select id={hostField} name="hostId" defaultValue="" required autoFocus disabled={saving}>
-                <option value="" disabled>
-                  选择已保存的主机
-                </option>
-                {change.hosts.map((host) => (
-                  <option key={host.id} value={host.id}>
-                    {host.name} · {hostEndpoint(host)}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="hu-field" htmlFor={keyField}>
-              Ed25519 CA 公钥
-              <span id={keyHint}>请粘贴从可信渠道取得的单行 OpenSSH 公钥。批准后此地址的连接须通过主机证书校验。</span>
-              <textarea id={keyField} name="publicKey" rows={3} required maxLength={64 * 1024} spellCheck={false} autoCapitalize="none" aria-describedby={keyHint} readOnly={saving} />
-            </label>
-          </form>
-        </Dialog>
-      )}
-      {change?.kind === "remove" && (
-        <Dialog
-          open
-          title="移除主机证书 CA"
-          onClose={close}
-          error={dialogError}
-          actions={
-            <>
-              <Button type="button" autoFocus disabled={saving} onClick={close}>
-                取消
-              </Button>
-              <Button type="button" variant="danger" loading={saving} disabled={Boolean(revisionChanged)} onClick={() => void save("remove", { authority: change.authority, expectedTrustRevision: change.revision }, "已移除主机证书 CA。")}>
-                移除 CA
-              </Button>
-            </>
-          }
-        >
-          <p>
-            {change.authority.scope} · <code>{change.authority.fingerprint}</code>
-          </p>
-          <p>后续连接按更新后的信任规则核验。</p>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          change?.kind === "add" && (
+            <Dialog
+              {...presentation}
+              title="批准主机证书 CA"
+              onClose={close}
+              error={dialogError}
+              actions={
+                <>
+                  <Button type="button" disabled={saving} onClick={close}>
+                    取消
+                  </Button>
+                  <Button type="submit" form={form} loading={saving} disabled={Boolean(revisionChanged)}>
+                    批准 CA
+                  </Button>
+                </>
+              }
+            >
+              <form id={form} method="post" className="hu-stack" onSubmit={add} onInput={() => setError(null)}>
+                <label className="hu-field" htmlFor={hostField}>
+                  SSH 主机地址和端口
+                  <Select id={hostField} name="hostId" defaultValue="" required autoFocus disabled={saving}>
+                    <option value="" disabled>
+                      选择已保存的主机
+                    </option>
+                    {change.hosts.map((host) => (
+                      <option key={host.id} value={host.id}>
+                        {host.name} · {hostEndpoint(host)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <label className="hu-field" htmlFor={keyField}>
+                  Ed25519 CA 公钥
+                  <span id={keyHint}>请粘贴从可信渠道取得的单行 OpenSSH 公钥。批准后此地址的连接须通过主机证书校验。</span>
+                  <textarea id={keyField} name="publicKey" rows={3} required maxLength={64 * 1024} spellCheck={false} autoCapitalize="none" aria-describedby={keyHint} readOnly={saving} />
+                </label>
+              </form>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          change?.kind === "remove" && (
+            <Dialog
+              {...presentation}
+              title="移除主机证书 CA"
+              onClose={close}
+              error={dialogError}
+              actions={
+                <>
+                  <Button type="button" autoFocus disabled={saving} onClick={close}>
+                    取消
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    loading={saving}
+                    disabled={Boolean(revisionChanged)}
+                    onClick={() => void save("remove", { authority: change.authority, expectedTrustRevision: change.revision }, "已移除主机证书 CA。")}
+                  >
+                    移除 CA
+                  </Button>
+                </>
+              }
+            >
+              <p>
+                {change.authority.scope} · <code>{change.authority.fingerprint}</code>
+              </p>
+              <p>后续连接按更新后的信任规则核验。</p>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </section>
   );
 }

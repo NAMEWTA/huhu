@@ -1,4 +1,4 @@
-import { Button, DataTable, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Button, DataTable, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { useState, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
@@ -32,12 +32,14 @@ export function LedgerLoans({ book, readOnly, onRecord, headingRef }: { book: Bo
           rowActions={(loan) => <Button onClick={() => setPreview(loan)}>预览贷款历史补记</Button>}
         />
       )}
-      {preview && <History key={preview.id} loan={preview} readOnly={readOnly || book.status !== "active"} close={() => setPreview(undefined)} onRecord={onRecord} />}
+      <DialogPresence>
+        {(presentation) => preview && <History presentation={presentation} key={preview.id} loan={preview} readOnly={readOnly || book.status !== "active"} close={() => setPreview(undefined)} onRecord={onRecord} />}
+      </DialogPresence>
     </section>
   );
 }
 
-function History({ loan, readOnly, close, onRecord }: { loan: Loan; readOnly: boolean; close(): void; onRecord(recordId: string): void }) {
+function History({ presentation, loan, readOnly, close, onRecord }: { loan: Loan; readOnly: boolean; close(): void; onRecord(recordId: string): void } & { presentation?: DialogPresentation }) {
   const { bookId, id, definition } = loan;
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId });
   const [accountId, setAccountId] = useState(definition.accountId);
@@ -62,7 +64,7 @@ function History({ loan, readOnly, close, onRecord }: { loan: Loan; readOnly: bo
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       wide
       title="预览贷款历史补记"
       error={action.error ?? history.error?.message ?? accounts.error?.message}

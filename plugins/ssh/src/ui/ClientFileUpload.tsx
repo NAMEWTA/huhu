@@ -1,6 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { Button, Dialog, Field } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, Field } from "@huhu/ui";
 import { CapabilityError, createRequestId, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { FileProperties, FileSession } from "../shared/files.js";
@@ -164,34 +164,38 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
       )}
       {status && <p role="status">{status}</p>}
       {error && <p role="alert">{error}</p>}
-      {conflict && (
-        <Dialog
-          open
-          title="远端已有同名文件"
-          onClose={() => answer("skip")}
-          actions={
-            <>
-              <Button autoFocus onClick={() => answer("skip", applyToRemaining)}>
-                跳过
-              </Button>
-              <Button onClick={() => answer("keep-both", applyToRemaining)}>保留两者</Button>
-              <Button variant="danger" onClick={() => answer("replace", applyToRemaining)}>
-                确认覆盖
-              </Button>
-            </>
-          }
-        >
-          <p>
-            远端目标 <code>{join(directory, conflict.name)}</code> 已存在。
-          </p>
-          {conflict.following && (
-            <label className="row">
-              <input type="checkbox" checked={applyToRemaining} onChange={(event) => setApplyToRemaining(event.currentTarget.checked)} />
-              将此操作用于本批次后续的同名文件
-            </label>
-          )}
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          conflict && (
+            <Dialog
+              {...presentation}
+              title="远端已有同名文件"
+              onClose={() => answer("skip")}
+              actions={
+                <>
+                  <Button autoFocus onClick={() => answer("skip", applyToRemaining)}>
+                    跳过
+                  </Button>
+                  <Button onClick={() => answer("keep-both", applyToRemaining)}>保留两者</Button>
+                  <Button variant="danger" onClick={() => answer("replace", applyToRemaining)}>
+                    确认覆盖
+                  </Button>
+                </>
+              }
+            >
+              <p>
+                远端目标 <code>{join(directory, conflict.name)}</code> 已存在。
+              </p>
+              {conflict.following && (
+                <label className="row">
+                  <input type="checkbox" checked={applyToRemaining} onChange={(event) => setApplyToRemaining(event.currentTarget.checked)} />
+                  将此操作用于本批次后续的同名文件
+                </label>
+              )}
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </>
   );
 }

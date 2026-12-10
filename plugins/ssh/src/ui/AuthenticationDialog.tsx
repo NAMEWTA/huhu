@@ -1,10 +1,23 @@
+import type { DialogPresentation } from "@huhu/ui";
 import { Button, Dialog, Select } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { SshAuthenticationPrompt } from "../shared/trust.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
 
-export function AuthenticationDialog({ prompt, onClose, onAnswered, round }: { prompt: SshAuthenticationPrompt; onClose(): void; onAnswered(): void | Promise<unknown>; round?: number | undefined }) {
+export function AuthenticationDialog({
+  presentation,
+  prompt,
+  onClose,
+  onAnswered,
+  round,
+}: {
+  presentation?: DialogPresentation;
+  prompt: SshAuthenticationPrompt;
+  onClose(): void;
+  onAnswered(): void | Promise<unknown>;
+  round?: number | undefined;
+}) {
   const engine = useEngine();
   const formId = useId();
   const inFlight = useRef(false);
@@ -48,7 +61,7 @@ export function AuthenticationDialog({ prompt, onClose, onAnswered, round }: { p
   }
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title={prompt.recovery ? "恢复本机 SSH 身份" : prompt.method === "password" ? "输入密码" : "SSH 交互认证"}
       description={`目标 ${prompt.target.name} · 第 ${prompt.hop + 1} 跳 ${hostEndpoint(prompt.server)}`}
       onClose={() => {

@@ -1,4 +1,4 @@
-import { APPEARANCE_CHANGED, appearanceController, Button, Dialog, MobileTerminalControls, TerminalView, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
+import { DialogPresence, APPEARANCE_CHANGED, appearanceController, Button, Dialog, MobileTerminalControls, TerminalView, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
 import { host } from "@huhu/workbench";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { terminalLineHeights, useDevicePreferences } from "./device-preferences.js";
@@ -97,16 +97,22 @@ export function SshTerminal(props: TerminalViewProps) {
           />
         </div>
       </div>
-      {terminalCompletion && completing && input && (
-        <Dialog open title="终端命令补全" description="选择快捷命令插入当前终端。" error={completionError} onClose={() => setCompleting(false)}>
-          <ShortcutPicker
-            onSelect={(entry) => {
-              if (input(entry.text, false) === "sent") setCompleting(false);
-              else setCompletionError("当前终端无法插入这条快捷命令。");
-            }}
-          />
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          terminalCompletion &&
+          completing &&
+          input && (
+            <Dialog {...presentation} title="终端命令补全" description="选择快捷命令插入当前终端。" error={completionError} onClose={() => setCompleting(false)}>
+              <ShortcutPicker
+                onSelect={(entry) => {
+                  if (input(entry.text, false) === "sent") setCompleting(false);
+                  else setCompletionError("当前终端无法插入这条快捷命令。");
+                }}
+              />
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </>
   );
 }

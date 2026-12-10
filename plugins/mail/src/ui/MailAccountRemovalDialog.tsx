@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { AccountRemovalPreview } from "../engine/account-removals.js";
@@ -6,7 +6,7 @@ import type { MailAccount } from "./mail-types.js";
 
 export type RemovalTarget = { accountId: string; expectedRevision: string; label: string };
 
-export function MailAccountRemovalDialog({ target, onClose, onProgress }: { target: RemovalTarget; onClose(): void; onProgress(state?: "removed" | "pending"): void }) {
+export function MailAccountRemovalDialog({ presentation, target, onClose, onProgress }: { target: RemovalTarget; onClose(): void; onProgress(state?: "removed" | "pending"): void } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const cancel = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState<AccountRemovalPreview | null>(null);
@@ -62,7 +62,7 @@ export function MailAccountRemovalDialog({ target, onClose, onProgress }: { targ
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title="删除本地邮箱"
       description="删除仅影响此 Vault 中选定的邮箱。服务商邮箱和其他本地邮箱保留。"
       initialFocusRef={cancel}

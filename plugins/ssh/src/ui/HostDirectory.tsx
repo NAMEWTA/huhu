@@ -1,4 +1,4 @@
-import { ActionMenu, Badge, Button, Dialog, EmptyState, Field, PageHead, SearchBox, Segmented, Select, SortableControls, SortableList } from "@huhu/ui";
+import { DialogPresence, ActionMenu, Badge, Button, Dialog, EmptyState, Field, PageHead, SearchBox, Segmented, Select, SortableControls, SortableList } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { Server } from "lucide-react";
 import { useId, useRef, useState, type Ref } from "react";
@@ -394,79 +394,87 @@ export function HostDirectory({
       ) : (
         <EmptyState icon={Server} title={directory ? "没有符合条件的主机" : "等待读取主机目录"} />
       )}
-      {dialog ? (
-        <Dialog
-          open
-          title={dialogTitle[dialog.kind]}
-          {...(dialog.kind === "delete-group" && { initialFocusRef: cancelGroupDelete })}
-          error={error}
-          onClose={() => {
-            if (!busy) setDialog(undefined);
-          }}
-          actions={
-            <>
-              <Button ref={dialog.kind === "delete-group" ? cancelGroupDelete : null} disabled={busy} onClick={() => setDialog(undefined)}>
-                取消
-              </Button>
-              <Button type="submit" form={formId} loading={busy} disabled={groupNameField && !groupName.trim()}>
-                {dialog.kind === "delete-group" ? "确认删除" : "保存"}
-              </Button>
-            </>
-          }
-        >
-          <form
-            id={formId}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
-            {groupNameField ? (
-              <Field label="分组名称">
-                <input aria-label="分组名称" required value={groupName} onChange={(event) => setGroupName(event.target.value)} />
-              </Field>
-            ) : null}
-            {destinationField ? (
-              <Field label={destinationLabel}>
-                <Select aria-label={destinationLabel} value={destination} onChange={(event) => setDestination(event.target.value)}>
-                  <option value="">{dialog.kind === "move-hosts" ? "未分组" : "顶层"}</option>
-                  {groupOptions(dialog.kind === "move-group" ? groupsInScope(groups, dialog.groupId) : undefined)}
-                </Select>
-              </Field>
-            ) : null}
-            {dialog.kind === "delete-group" ? <p>删除「{managedGroup?.name}」前请移出该分组的主机与子分组。</p> : null}
-          </form>
-        </Dialog>
-      ) : null}
-      {removing ? (
-        <Dialog
-          open
-          title="删除所选主机"
-          initialFocusRef={cancelRemove}
-          onClose={() => {
-            if (!busy) setRemoving(undefined);
-          }}
-          actions={
-            <>
-              <Button ref={cancelRemove} disabled={busy} onClick={() => setRemoving(undefined)}>
-                取消
-              </Button>
-              <Button variant="danger" loading={busy} onClick={() => void removeHosts()}>
-                确认删除
-              </Button>
-            </>
-          }
-        >
-          <p>删除以下主机配置和本机认证资料。仍被引用的主机会保留。</p>
-          <ul>
-            {removing.map((host) => (
-              <li key={host.id}>
-                {host.name} · {hostEndpoint(host)}
-              </li>
-            ))}
-          </ul>
-        </Dialog>
-      ) : null}
+      <DialogPresence>
+        {(presentation) =>
+          dialog ? (
+            <Dialog
+              {...presentation}
+              title={dialogTitle[dialog.kind]}
+              {...(dialog.kind === "delete-group" && { initialFocusRef: cancelGroupDelete })}
+              error={error}
+              onClose={() => {
+                if (!busy) setDialog(undefined);
+              }}
+              actions={
+                <>
+                  <Button ref={dialog.kind === "delete-group" ? cancelGroupDelete : null} disabled={busy} onClick={() => setDialog(undefined)}>
+                    取消
+                  </Button>
+                  <Button type="submit" form={formId} loading={busy} disabled={groupNameField && !groupName.trim()}>
+                    {dialog.kind === "delete-group" ? "确认删除" : "保存"}
+                  </Button>
+                </>
+              }
+            >
+              <form
+                id={formId}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void submit();
+                }}
+              >
+                {groupNameField ? (
+                  <Field label="分组名称">
+                    <input aria-label="分组名称" required value={groupName} onChange={(event) => setGroupName(event.target.value)} />
+                  </Field>
+                ) : null}
+                {destinationField ? (
+                  <Field label={destinationLabel}>
+                    <Select aria-label={destinationLabel} value={destination} onChange={(event) => setDestination(event.target.value)}>
+                      <option value="">{dialog.kind === "move-hosts" ? "未分组" : "顶层"}</option>
+                      {groupOptions(dialog.kind === "move-group" ? groupsInScope(groups, dialog.groupId) : undefined)}
+                    </Select>
+                  </Field>
+                ) : null}
+                {dialog.kind === "delete-group" ? <p>删除「{managedGroup?.name}」前请移出该分组的主机与子分组。</p> : null}
+              </form>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          removing ? (
+            <Dialog
+              {...presentation}
+              title="删除所选主机"
+              initialFocusRef={cancelRemove}
+              onClose={() => {
+                if (!busy) setRemoving(undefined);
+              }}
+              actions={
+                <>
+                  <Button ref={cancelRemove} disabled={busy} onClick={() => setRemoving(undefined)}>
+                    取消
+                  </Button>
+                  <Button variant="danger" loading={busy} onClick={() => void removeHosts()}>
+                    确认删除
+                  </Button>
+                </>
+              }
+            >
+              <p>删除以下主机配置和本机认证资料。仍被引用的主机会保留。</p>
+              <ul>
+                {removing.map((host) => (
+                  <li key={host.id}>
+                    {host.name} · {hostEndpoint(host)}
+                  </li>
+                ))}
+              </ul>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
     </section>
   );
 }

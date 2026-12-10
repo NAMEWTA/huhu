@@ -1,4 +1,4 @@
-import { Select, Badge, Button, Dialog, PageHead } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Select, Badge, Button, Dialog, PageHead } from "@huhu/ui";
 import { terminalToken, randomUuidV4, useCapability, useEngine, useEngineEvents, useDiscoveredCapabilities } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { parseQuickEndpoint } from "../shared/quick-connection.js";
@@ -10,7 +10,7 @@ import { SshTerminal } from "./SshTerminal.js";
 export type QuickStatus = { status: ConnectionStatus; shellId?: string } | null;
 export type QuickSession = { id: string; hostId: string; endpoint: string };
 
-export function QuickConnectionDialog({ initial, onClose, onStarted }: { initial: string; onClose(): void; onStarted(session: QuickSession): void }) {
+export function QuickConnectionDialog({ presentation, initial, onClose, onStarted }: { initial: string; onClose(): void; onStarted(session: QuickSession): void } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const capabilities = useDiscoveredCapabilities();
   const allowed = !capabilities.isError && capabilities.data?.some(({ name }) => name === "ssh.quickConnections.start") === true;
@@ -57,7 +57,7 @@ export function QuickConnectionDialog({ initial, onClose, onStarted }: { initial
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title="快速连接"
       onClose={cancel}
       error={error ?? null}
@@ -156,10 +156,29 @@ export function QuickConnectionView({ session, active, onEnd, onRetry, onReview 
           {auth && dismissed === auth.promptId && <Button onClick={() => setDismissed(undefined)}>回答认证提示</Button>}
         </div>
       )}
-      {active && prompt && dismissed !== prompt.promptId && (
-        <HostKeyDialog key={prompt.promptId} prompt={prompt} changed={status?.state === "key-changed"} onClose={() => setDismissed(prompt.promptId)} onReview={() => onReview(prompt)} onRefresh={refetch} onCancel={onEnd} />
+      {active && prompt && (
+        <DialogPresence key={prompt.promptId}>
+          {(presentation) =>
+            dismissed !== prompt.promptId && (
+              <HostKeyDialog
+                presentation={presentation}
+                key={prompt.promptId}
+                prompt={prompt}
+                changed={status?.state === "key-changed"}
+                onClose={() => setDismissed(prompt.promptId)}
+                onReview={() => onReview(prompt)}
+                onRefresh={refetch}
+                onCancel={onEnd}
+              />
+            )
+          }
+        </DialogPresence>
       )}
-      {active && auth && dismissed !== auth.promptId && <AuthenticationDialog key={auth.promptId} prompt={auth} onClose={() => setDismissed(auth.promptId)} onAnswered={refetch} />}
+      {active && auth && (
+        <DialogPresence key={auth.promptId}>
+          {(presentation) => dismissed !== auth.promptId && <AuthenticationDialog presentation={presentation} key={auth.promptId} prompt={auth} onClose={() => setDismissed(auth.promptId)} onAnswered={refetch} />}
+        </DialogPresence>
+      )}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { Button, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useEffect, useId, useState } from "react";
 import type { ArchiveRequest, ArchiveResult, ArchiveSupport } from "../shared/archives.js";
@@ -8,12 +8,13 @@ type Operation = "compress" | "extract";
 type Props = { side: "local" | "remote"; directory: string; entries: FileEntry[]; id: string; ready: boolean; refresh: () => void; initial?: string | undefined; onClose(): void };
 
 /** ZIP 归档弹层：由「更多」菜单或批量栏打开，压缩、列出与解压都沿用原文件会话。 */
-export function ArchiveTools(props: Props) {
+export function ArchiveTools(props: Props & { presentation?: DialogPresentation }) {
+  const { presentation } = props;
   const [busy, setBusy] = useState(false);
   const device = props.side === "local" ? "本机" : "远端";
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       wide
       title={`${device} ZIP 归档`}
       onClose={() => {
@@ -138,42 +139,46 @@ function Actions({ side, directory, entries, id, ready, refresh, device, initial
           </ul>
         </section>
       )}
-      {dialog && (
-        <Dialog
-          open
-          title={dialog === "compress" ? "生成 ZIP 归档" : "解压 ZIP 到新目录"}
-          error={error}
-          onClose={() => {
-            if (!busy) setDialog(undefined);
-          }}
-          actions={
-            <>
-              <Button disabled={busy} onClick={() => setDialog(undefined)}>
-                取消
-              </Button>
-              <Button variant="primary" type="submit" form={formId} disabled={disabled || !output.trim()}>
-                确认
-              </Button>
-            </>
-          }
-        >
-          <p>
-            {device} · <code>{directory}</code> · {name}
-          </p>
-          <form
-            id={formId}
-            className="ssh-workspace-editor"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void run(dialog);
-            }}
-          >
-            <label>
-              {dialog === "compress" ? "新 ZIP 名称" : "新目录名称"} <input required value={output} onChange={(event) => setOutput(event.target.value)} />
-            </label>
-          </form>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          dialog && (
+            <Dialog
+              {...presentation}
+              title={dialog === "compress" ? "生成 ZIP 归档" : "解压 ZIP 到新目录"}
+              error={error}
+              onClose={() => {
+                if (!busy) setDialog(undefined);
+              }}
+              actions={
+                <>
+                  <Button disabled={busy} onClick={() => setDialog(undefined)}>
+                    取消
+                  </Button>
+                  <Button variant="primary" type="submit" form={formId} disabled={disabled || !output.trim()}>
+                    确认
+                  </Button>
+                </>
+              }
+            >
+              <p>
+                {device} · <code>{directory}</code> · {name}
+              </p>
+              <form
+                id={formId}
+                className="ssh-workspace-editor"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void run(dialog);
+                }}
+              >
+                <label>
+                  {dialog === "compress" ? "新 ZIP 名称" : "新目录名称"} <input required value={output} onChange={(event) => setOutput(event.target.value)} />
+                </label>
+              </form>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </section>
   );
 }

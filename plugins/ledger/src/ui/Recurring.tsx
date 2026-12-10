@@ -1,5 +1,5 @@
 import { ledgerBusinessDate, ledgerDecimalToMinor, PlanMutationResultSchema, type PlanOperationInput } from "@huhu/contracts";
-import { Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Select, SwipeCategoryBar } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Select, SwipeCategoryBar } from "@huhu/ui";
 import { randomUuidV4, useCapability, useEngine, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
@@ -251,123 +251,165 @@ export function LedgerRecurringPage({
         renderPanel={(category) => (category === "loan" ? loans : fixedCycles)}
       />
 
-      {calendar?.plan ? (
-        <Dialog open title="修改固定收支日历" error={action.error} onClose={() => { if (!action.working) setCalendar(null); }}>
-          <form className="hu-stack" onSubmit={async (event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            const intentId = randomUuidV4();
-            const saved = await action.run("ledger.recurring.editCalendar", {
-              bookId: book.id, ruleId: calendar.rule.id, expectedPlanRevision: calendar.plan!.revision,
-              frequency: fieldValue(data, "frequency"), startOn: fieldValue(data, "date"), intentId,
-            }, true, intentId);
-            if (saved) { setCalendar(null); setFeedback("原计划日历已更新。"); }
-          }}>
-            <CalendarDateField label="起始业务日" showLabel name="date" required defaultValue={calendar.rule.startOn} {...(zone && { timeZone: zone })} />
-            <LedgerField label="重复周期"><Select name="frequency" defaultValue={calendar.rule.frequency}>
-              {Object.entries(recurringLabels).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-            </Select></LedgerField>
-            <Button type="submit" variant="primary" disabled={action.working}>保存日历</Button>
-          </form>
-        </Dialog>
-      ) : null}
-      {previewId ? <Preview bookId={book.id} ruleId={previewId} close={() => setPreviewId(null)} /> : null}
-      {deleting ? (
-        <Dialog
-          open
-          title="删除固定收支计划"
-          error={action.error}
-          initialFocusRef={keepPlan}
-          onClose={() => {
-            if (!action.working && !pending) setDeleting(undefined);
-          }}
-          actions={
-            <>
-              <Button ref={keepPlan} disabled={action.working || !!pending} onClick={() => setDeleting(undefined)}>
-                取消
-              </Button>
-              <Button
-                variant="danger"
-                disabled={action.working}
-                onClick={() =>
-                  void writePlan(
-                    pending ?? {
-                      operation: "delete",
-                      planId: deleting.planId,
-                      expectedRevision: deleting.revision,
-                      intentId: randomUuidV4(),
+      <DialogPresence>
+        {(presentation) =>
+          calendar?.plan ? (
+            <Dialog
+              {...presentation}
+              title="修改固定收支日历"
+              error={action.error}
+              onClose={() => {
+                if (!action.working) setCalendar(null);
+              }}
+            >
+              <form
+                className="hu-stack"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const data = new FormData(event.currentTarget);
+                  const intentId = randomUuidV4();
+                  const saved = await action.run(
+                    "ledger.recurring.editCalendar",
+                    {
+                      bookId: book.id,
+                      ruleId: calendar.rule.id,
+                      expectedPlanRevision: calendar.plan!.revision,
+                      frequency: fieldValue(data, "frequency"),
+                      startOn: fieldValue(data, "date"),
+                      intentId,
                     },
-                  )
-                }
+                    true,
+                    intentId,
+                  );
+                  if (saved) {
+                    setCalendar(null);
+                    setFeedback("原计划日历已更新。");
+                  }
+                }}
               >
-                {pending ? "核对原删除请求" : "删除计划"}
-              </Button>
-            </>
-          }
-        >
-          <p>删除「{deleting.title}」的未来计划，保留已生成的流水和期次回执。</p>
-        </Dialog>
-      ) : null}
-      {draft ? (
-        <Dialog
-          open
-          title="新建固定收支"
-          error={action.error}
-          onClose={() => {
-            if (!action.working) setDraft(null);
-          }}
-          actions={
-            <Button type="submit" form={createForm} loading={action.working}>
-              创建暂停计划
-            </Button>
-          }
-        >
-          <form id={createForm} className="hu-stack" onSubmit={(event) => void create(event)}>
-            <LedgerField label="固定收支名称">
-              <input name="title" required maxLength={150} />
-            </LedgerField>
-            <LedgerField label="收支方向">
-              <Select name="type" defaultValue="expense">
-                <option value="expense">支出</option>
-                <option value="income">收入</option>
-              </Select>
-            </LedgerField>
-            <LedgerField label="资金账户">
-              <Select name="account" required>
-                {formAccounts.map(({ id, name, currency }) => (
-                  <option key={id} value={id}>
-                    {name} · {currency}
-                  </option>
-                ))}
-              </Select>
-            </LedgerField>
-            <LedgerField label="金额">
-              <input name="amount" required inputMode="decimal" />
-            </LedgerField>
-            <CalendarDateField label="起始业务日" showLabel {...(zone && { timeZone: zone })} name="date" required defaultValue={day} />
-            <LedgerField label="重复周期">
-              <Select name="frequency" defaultValue="monthly">
-                {Object.entries(recurringLabels).map(([id, title]) => (
-                  <option key={id} value={id}>
-                    {title}
-                  </option>
-                ))}
-              </Select>
-            </LedgerField>
-            <LedgerField label="备注">
-              <input name="memo" maxLength={500} />
-            </LedgerField>
-          </form>
-        </Dialog>
-      ) : null}
+                <CalendarDateField label="起始业务日" showLabel name="date" required defaultValue={calendar.rule.startOn} {...(zone && { timeZone: zone })} />
+                <LedgerField label="重复周期">
+                  <Select name="frequency" defaultValue={calendar.rule.frequency}>
+                    {Object.entries(recurringLabels).map(([id, title]) => (
+                      <option key={id} value={id}>
+                        {title}
+                      </option>
+                    ))}
+                  </Select>
+                </LedgerField>
+                <Button type="submit" variant="primary" disabled={action.working}>
+                  保存日历
+                </Button>
+              </form>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
+      <DialogPresence>{(presentation) => (previewId ? <Preview presentation={presentation} bookId={book.id} ruleId={previewId} close={() => setPreviewId(null)} /> : null)}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          deleting ? (
+            <Dialog
+              {...presentation}
+              title="删除固定收支计划"
+              error={action.error}
+              initialFocusRef={keepPlan}
+              onClose={() => {
+                if (!action.working && !pending) setDeleting(undefined);
+              }}
+              actions={
+                <>
+                  <Button ref={keepPlan} disabled={action.working || !!pending} onClick={() => setDeleting(undefined)}>
+                    取消
+                  </Button>
+                  <Button
+                    variant="danger"
+                    disabled={action.working}
+                    onClick={() =>
+                      void writePlan(
+                        pending ?? {
+                          operation: "delete",
+                          planId: deleting.planId,
+                          expectedRevision: deleting.revision,
+                          intentId: randomUuidV4(),
+                        },
+                      )
+                    }
+                  >
+                    {pending ? "核对原删除请求" : "删除计划"}
+                  </Button>
+                </>
+              }
+            >
+              <p>删除「{deleting.title}」的未来计划，保留已生成的流水和期次回执。</p>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          draft ? (
+            <Dialog
+              {...presentation}
+              title="新建固定收支"
+              error={action.error}
+              onClose={() => {
+                if (!action.working) setDraft(null);
+              }}
+              actions={
+                <Button type="submit" form={createForm} loading={action.working}>
+                  创建暂停计划
+                </Button>
+              }
+            >
+              <form id={createForm} className="hu-stack" onSubmit={(event) => void create(event)}>
+                <LedgerField label="固定收支名称">
+                  <input name="title" required maxLength={150} />
+                </LedgerField>
+                <LedgerField label="收支方向">
+                  <Select name="type" defaultValue="expense">
+                    <option value="expense">支出</option>
+                    <option value="income">收入</option>
+                  </Select>
+                </LedgerField>
+                <LedgerField label="资金账户">
+                  <Select name="account" required>
+                    {formAccounts.map(({ id, name, currency }) => (
+                      <option key={id} value={id}>
+                        {name} · {currency}
+                      </option>
+                    ))}
+                  </Select>
+                </LedgerField>
+                <LedgerField label="金额">
+                  <input name="amount" required inputMode="decimal" />
+                </LedgerField>
+                <CalendarDateField label="起始业务日" showLabel {...(zone && { timeZone: zone })} name="date" required defaultValue={day} />
+                <LedgerField label="重复周期">
+                  <Select name="frequency" defaultValue="monthly">
+                    {Object.entries(recurringLabels).map(([id, title]) => (
+                      <option key={id} value={id}>
+                        {title}
+                      </option>
+                    ))}
+                  </Select>
+                </LedgerField>
+                <LedgerField label="备注">
+                  <input name="memo" maxLength={500} />
+                </LedgerField>
+              </form>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
     </LedgerLayout>
   );
 }
 
-function Preview({ bookId, ruleId, close }: { bookId: string; ruleId: string; close(): void }) {
+function Preview({ presentation, bookId, ruleId, close }: { bookId: string; ruleId: string; close(): void } & { presentation?: DialogPresentation }) {
   const preview = useCapability<RecurringPreview>("ledger.recurring.preview", { bookId, ruleId });
   return (
-    <Dialog open title="预览固定收支补期" onClose={close} error={preview.error?.message}>
+    <Dialog {...(presentation ?? { open: true })} title="预览固定收支补期" onClose={close} error={preview.error?.message}>
       {preview.isPending ? <p role="status">正在读取原期次…</p> : null}
       {preview.data ? (
         <>

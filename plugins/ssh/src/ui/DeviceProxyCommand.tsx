@@ -1,10 +1,10 @@
-import { Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { DeviceProxyState } from "../engine/device-proxy-capabilities.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
 
-export function DeviceProxyCommand({ hostId, onClose, onChanged }: { hostId: string; onClose(): void; onChanged(): Promise<unknown> }) {
+export function DeviceProxyCommand({ presentation, hostId, onClose, onChanged }: { hostId: string; onClose(): void; onChanged(): Promise<unknown> } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const query = useCapability<DeviceProxyState>("ssh.proxyCommand.read", { hostId });
   const state = query.data;
@@ -48,7 +48,7 @@ export function DeviceProxyCommand({ hostId, onClose, onChanged }: { hostId: str
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title="本机 ProxyCommand"
       error={error ?? null}
       onClose={() => {
