@@ -1,6 +1,7 @@
 import { chromium, expect, test } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { formatWebLocation } from "../../../packages/contracts/src/public-host.js";
 import { openApp } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { treeFolder, treeItem, treeSettled } from "../helpers/tree.js";
@@ -99,7 +100,7 @@ test("Notes 手机浏览器切换 Wiki 与记忆后保留文档及检索输入",
     const listener = await startLocalHost(desktop);
     const { link } = await createWebAccess(desktop, listener, "Notes 手机验收");
     const url = new URL(link);
-    url.pathname = "/notes/" + encodeURIComponent("会议/原稿.md");
+    url.pathname = formatWebLocation({ module: "notes", target: "会议/原稿.md" });
     const browser = await chromium.launch();
     try {
       const web = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "zh-CN" });

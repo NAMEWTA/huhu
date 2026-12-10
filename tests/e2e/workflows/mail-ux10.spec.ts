@@ -62,6 +62,7 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
         await expect(drawer).toBeHidden();
         const contact = web.getByTestId("mail-conversation-row").first();
         await contact.tap();
+        await web.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: "早于今天的邮件" }).tap();
         await expect(web.getByText("A prior message.", { exact: true })).toBeVisible();
         await web.getByTestId("mail-pane-back").tap();
         await expect(contact).toBeFocused();

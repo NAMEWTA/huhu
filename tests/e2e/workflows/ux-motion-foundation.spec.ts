@@ -68,9 +68,8 @@ async function checkControls(page: Page) {
     await expect(indicator).toHaveCSS("transition-duration", "0s");
     expect(await skeleton.evaluate((element) => getComputedStyle(element, "::after").animationName)).toBe("none");
 
-    await page.getByTestId("settings-nav-data").click();
-    await page.getByRole("tab", { name: "导出与迁移" }).click();
-    const choice = page.getByRole("switch", { name: "关闭前提示导出数据包", exact: true });
+    await page.getByTestId("settings-nav-editor").click();
+    const choice = page.getByRole("switch", { name: "自动保存", exact: true });
     const thumb = choice.locator("span");
     await expect(thumb).toHaveCSS("width", "16px");
     await expect(thumb).toHaveCSS("transition-property", "transform, background-color");
@@ -81,6 +80,7 @@ async function checkControls(page: Page) {
     await page.mouse.move(1, 1);
     await page.mouse.up();
 
+    await page.getByTestId("settings-nav-data").click();
     await page.getByRole("tab", { name: "索引与恢复" }).click();
     const hold = Promise.withResolvers<void>();
     const continued = Promise.withResolvers<void>();

@@ -111,7 +111,8 @@ test("非安全上下文的 UUID 与复制", async () => {
         await expect(field).toBeFocused();
         expect(await field.evaluate((element: HTMLTextAreaElement) => [element.selectionStart, element.selectionEnd])).toEqual([0, vaultId.length]);
         await expect(web.getByTestId("svault-copy").locator(".hu-copy-feedback")).not.toHaveAttribute("data-status", "success");
-        await dialog.getByRole("button", { name: "关闭" }).click();
+        await field.press("Escape");
+        await expect(dialog).toBeHidden();
       });
 
       await test.step("Notes 中文编辑和附件写到同一个 Vault", async () => {
