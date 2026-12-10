@@ -32,13 +32,25 @@ async function desktopMailCalls(page: Page) {
   };
 }
 
+// Layout and account-management fixtures exercise explicit refreshes only.
+async function pauseMailSchedules(call: Awaited<ReturnType<typeof desktopMailCalls>>) {
+  const { accounts } = await call<{ accounts: { plan: { planId: string; revision: string; intent: string } }[] }>("mail.sync.settings");
+  expect(accounts.length).toBeGreaterThan(0);
+  for (const { plan } of accounts) {
+    if (plan.intent === "paused") continue;
+    expect(await call("automations.plans.pause", { planId: plan.planId, expectedRevision: plan.revision, intentId: crypto.randomUUID() })).toMatchObject({ outcome: "completed" });
+  }
+}
+
 async function createDesktopFixtureAccount(call: Awaited<ReturnType<typeof desktopMailCalls>>, name: string, label: string, port: number) {
   const endpoint = { host: "127.0.0.1", port, security: "none" };
   const { setupId } = await call<{ setupId: string }>("mail.accounts.testConnection", {
     settings: { provider: "custom_imap", email: `${name}@example.test`, label, auth: "password", imap: endpoint, smtpEnabled: false, smtp: endpoint },
     password: "synthetic-loopback-password",
   });
-  return call<{ accountId: string }>("mail.accounts.save", { setupId, folders: ["INBOX"] });
+  const account = await call<{ accountId: string }>("mail.accounts.save", { setupId, folders: ["INBOX"] });
+  await pauseMailSchedules(call);
+  return account;
 }
 
 async function openGraphWorkbench() {
@@ -624,7 +636,7 @@ test("邮件无账户时显示单一空态，认证失败保留输入，首个 I
   const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
   try {
     const call = await desktopMailCalls(page);
-    await call("mail.sync.setInterval", { minutes: 0 });
+    expect(await call("mail.sync.settings")).toMatchObject({ available: true, accounts: [] });
     await page.setViewportSize({ width: 1500, height: 950 });
     await page.getByRole("button", { name: "邮件", exact: true }).first().click();
     const mail = page.getByTestId("mail-workspace");
@@ -674,6 +686,7 @@ test("邮件无账户时显示单一空态，认证失败保留输入，首个 I
     await expect(add).toBeHidden();
     await expect(empty).toHaveCount(0);
     await expect(sidebar.getByRole("button", { name: "first@example.test", exact: true })).toBeVisible();
+    await pauseMailSchedules(call);
     await expect(sidebar.getByRole("navigation", { name: "邮箱文件夹" }).getByRole("button", { name: "INBOX" })).toBeVisible();
     await page.getByRole("button", { name: "同步目录" }).click();
     await expect(conversations).toContainText(subject);
@@ -706,7 +719,7 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
   const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
   try {
     const call = await desktopMailCalls(page);
-    await call("mail.sync.setInterval", { minutes: 0 });
+    expect(await call("mail.sync.settings")).toMatchObject({ available: true, accounts: [] });
     await page.setViewportSize({ width: 1500, height: 950 });
     await page.getByRole("button", { name: "邮件", exact: true }).first().click();
     const sidebar = page.getByRole("complementary", { name: "邮箱账号" });
@@ -761,6 +774,7 @@ test("添加邮箱三步流程：必填留在第一步，改动连接信息使�
     await expect(add).toBeHidden();
     await expect(empty).toHaveCount(0);
     await expect(accounts).toHaveCount(1);
+    await pauseMailSchedules(call);
     await expect(sidebar.getByRole("button", { name: "全部账号", exact: true })).toBeVisible();
     await expect(sidebar.getByRole("button", { name: "steps@example.test", exact: true })).toBeVisible();
   } finally {
@@ -784,7 +798,7 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
     try {
       await page.setViewportSize({ width: 1500, height: 950 });
       const call = await desktopMailCalls(page);
-      await call("mail.sync.setInterval", { minutes: 0 });
+      expect(await call("mail.sync.settings")).toMatchObject({ available: true, accounts: [] });
       const a = await createDesktopFixtureAccount(call, "first-account", "第一个邮箱", first.port);
       const b = await createDesktopFixtureAccount(call, "second-account", "第二个邮箱", second.port);
       await call("mail.sync.refresh", { accountId: a.accountId, folder: "INBOX" });
@@ -960,7 +974,7 @@ test("缓存越界时仍显示两个邮箱、健康邮箱可阅读、异常邮�
     try {
       await page.setViewportSize({ width: 1500, height: 950 });
       const call = await desktopMailCalls(page);
-      await call("mail.sync.setInterval", { minutes: 0 });
+      expect(await call("mail.sync.settings")).toMatchObject({ available: true, accounts: [] });
       const bad = await createDesktopFixtureAccount(call, "bad-cache", "异常缓存邮箱", imap.port);
       const good = await createDesktopFixtureAccount(call, "healthy", "健康缓存邮箱", imap.port);
       await call("mail.sync.refresh", { accountId: good.accountId, folder: "INBOX" });
@@ -1009,7 +1023,7 @@ test("邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值"
   }
   async function prepare(page: Page) {
     const call = await desktopMailCalls(page);
-    await call("mail.sync.setInterval", { minutes: 0 });
+    expect(await call("mail.sync.settings")).toMatchObject({ available: true, accounts: [] });
     await createDesktopFixtureAccount(call, "mail-layout", "分栏测试邮箱", imap.port);
     return call;
   }
@@ -1082,7 +1096,7 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
     const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
     try {
       const call = await desktopMailCalls(page);
-      await call("mail.sync.setInterval", { minutes: 0 });
+      expect(await call("mail.sync.settings")).toMatchObject({ available: true, accounts: [] });
       await createDesktopFixtureAccount(call, "pane-delayed", "分栏延迟测试邮箱", imap.port);
       const oldSettings = await call("settings.get");
       let reads = 0;
@@ -1157,7 +1171,7 @@ test("邮件分栏写入失败保留原值供重试，关闭资料库等重试�
     const { page, close, vault } = await openApp({}, withPluginChoices({ mail: true }));
     try {
       const call = await desktopMailCalls(page);
-      await call("mail.sync.setInterval", { minutes: 0 });
+      expect(await call("mail.sync.settings")).toMatchObject({ available: true, accounts: [] });
       await createDesktopFixtureAccount(call, "pane-retry", "分栏重试测试邮箱", imap.port);
       await page.setViewportSize({ width: 1500, height: 950 });
       await page.getByRole("button", { name: "邮件", exact: true }).first().click();
