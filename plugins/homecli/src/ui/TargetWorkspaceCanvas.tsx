@@ -516,8 +516,10 @@ export function TargetWorkspaceCanvas({
                       .filter(({ id }) => settledTabs.includes(id))
                       .map((item) => (
                         <Button
-                          key={item.id}
+                          role="menuitem"
+                          tabIndex={-1}
                           variant="ghost"
+                          key={item.id}
                           onClick={() => {
                             close();
                             select(item.id);

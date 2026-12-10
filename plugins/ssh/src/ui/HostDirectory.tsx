@@ -1,4 +1,4 @@
-import { Badge, Button, Dialog, EmptyState, Field, PageHead, Popover, SearchBox, Segmented, Select, SortableControls, SortableList } from "@huhu/ui";
+import { ActionMenu, Badge, Button, Dialog, EmptyState, Field, PageHead, SearchBox, Segmented, Select, SortableControls, SortableList } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { Server } from "lucide-react";
 import { useId, useRef, useState, type Ref } from "react";
@@ -61,7 +61,8 @@ export function HostDirectory({
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const cancelGroupDelete = useRef<HTMLButtonElement>(null);
   const [dialog, setDialog] = useState<DirectoryDialog>();
-  const [menuHostId, setMenuHostId] = useState<string>();
+  const [menu, setMenu] = useState<{ id: string; open: boolean; point?: { x: number; y: number } }>();
+  const menuTriggers = useRef(new Map<string, HTMLButtonElement>());
   const cancelRemove = useRef<HTMLButtonElement>(null);
   const [removing, setRemoving] = useState<Host[]>();
   const working = useRef(false);
@@ -306,16 +307,12 @@ export function HostDirectory({
                 const menuIds = checked.has(host.id) ? selected : [host.id];
                 const one = menuIds.length === 1;
                 const pin = entries.some(({ hostId, pinned }) => menuIds.includes(hostId) && !pinned);
-                const menuAction = (action: () => void) => () => {
-                  setMenuHostId(undefined);
-                  action();
-                };
                 return (
                   <div
                     className="ssh-directory-row-content"
                     onContextMenu={(event) => {
                       event.preventDefault();
-                      setMenuHostId(host.id);
+                      setMenu({ id: host.id, open: true, ...(event.clientX || event.clientY ? { point: { x: event.clientX, y: event.clientY } } : {}) });
                     }}
                   >
                     <div className="row">
@@ -343,59 +340,50 @@ export function HostDirectory({
                         </Button>
                       ) : null}
                       {manual && entries.length > 1 && <SortableControls controls={controls} label={host.name} />}
-                      <Popover.Root open={menuHostId === host.id} onOpenChange={(shown) => setMenuHostId((current) => (shown ? host.id : current === host.id ? undefined : current))}>
-                        <Popover.Trigger asChild>
-                          <Button variant="ghost" aria-label={`更多操作 ${host.name}`}>
-                            更多操作
-                          </Button>
-                        </Popover.Trigger>
-                        <Popover.Portal>
-                          <Popover.Content className="ssh-directory-actions" align="end" sideOffset={4} collisionPadding={8} aria-label={`${host.name}的操作`}>
-                            <Button variant="ghost" disabled={!one} onClick={menuAction(() => openDetails(host, entry))}>
-                              详情
-                            </Button>
-                            <Button variant="ghost" disabled={!one} onClick={menuAction(() => onFiles(host))}>
-                              打开独立文件管理
-                            </Button>
-                            <Button variant="ghost" disabled={menuIds.length > MAX_WORKSPACE_PANES || (one && openConnection)} onClick={menuAction(() => (one ? onConnect(host) : onWorkspace(menuIds, true)))}>
-                              连接
-                            </Button>
-                            <Button variant="ghost" disabled={busy} onClick={menuAction(() => open("move-hosts", menuIds))}>
-                              移动分组
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              disabled={busy}
-                              onClick={menuAction(() => {
-                                void organize({ type: "hosts.pin", hostIds: menuIds, pinned: pin });
-                              })}
-                            >
-                              {pin ? "置顶" : "取消置顶"}
-                            </Button>
-                            <Button variant="ghost" disabled={menuIds.length > MAX_WORKSPACE_PANES} onClick={menuAction(() => onWorkspace(menuIds, false))}>
-                              建立工作区
-                            </Button>
-                            {onRoute && (
-                              <Button variant="ghost" disabled={menuIds.length > maxRouteEditTargets} onClick={menuAction(() => onRoute(menuIds))}>
-                                关联跳板
-                              </Button>
-                            )}
-                            {onHostAction && (
-                              <>
-                                <Button variant="ghost" disabled={!one} onClick={menuAction(() => onHostAction("edit", host))}>
-                                  编辑
-                                </Button>
-                                <Button variant="ghost" disabled={!one} onClick={menuAction(() => onHostAction("copy", host))}>
-                                  复制
-                                </Button>
-                                <Button variant="ghost" disabled={busy} onClick={menuAction(() => (one ? onHostAction("remove", host) : confirmRemoval(menuIds)))}>
-                                  删除
-                                </Button>
-                              </>
-                            )}
-                          </Popover.Content>
-                        </Popover.Portal>
-                      </Popover.Root>
+                      <Button
+                        variant="ghost"
+                        aria-label={`更多操作 ${host.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={menu?.id === host.id && menu.open}
+                        ref={(trigger) => {
+                          if (trigger) menuTriggers.current.set(host.id, trigger);
+                          else menuTriggers.current.delete(host.id);
+                        }}
+                        onClick={() => setMenu({ id: host.id, open: !(menu?.id === host.id && menu.open) })}
+                        onKeyDown={(event) => {
+                          if (event.key !== "ArrowDown") return;
+                          event.preventDefault();
+                          setMenu({ id: host.id, open: true });
+                        }}
+                      >
+                        更多操作
+                      </Button>
+                      <ActionMenu
+                        open={menu?.id === host.id && menu.open}
+                        anchor={menuTriggers.current.get(host.id) ?? null}
+                        {...(menu?.id === host.id && menu.point ? { point: menu.point } : {})}
+                        align={menu?.point ? "start" : "end"}
+                        label={`${host.name}的操作`}
+                        onOpenChange={(shown) => {
+                          if (!shown) setMenu((current) => (current?.id === host.id ? { ...current, open: false } : current));
+                        }}
+                        items={[
+                          { id: "details", label: "详情", disabled: !one, run: () => openDetails(host, entry) },
+                          { id: "files", label: "打开独立文件管理", disabled: !one, run: () => onFiles(host) },
+                          { id: "connect", label: "连接", disabled: menuIds.length > MAX_WORKSPACE_PANES || (one && openConnection), run: () => (one ? onConnect(host) : onWorkspace(menuIds, true)) },
+                          { id: "move", label: "移动分组", disabled: busy, run: () => open("move-hosts", menuIds) },
+                          { id: "pin", label: pin ? "置顶" : "取消置顶", disabled: busy, run: () => void organize({ type: "hosts.pin", hostIds: menuIds, pinned: pin }) },
+                          { id: "workspace", label: "建立工作区", disabled: menuIds.length > MAX_WORKSPACE_PANES, run: () => onWorkspace(menuIds, false) },
+                          ...(onRoute ? [{ id: "route", label: "关联跳板", disabled: menuIds.length > maxRouteEditTargets, run: () => onRoute(menuIds) }] : []),
+                          ...(onHostAction
+                            ? ([
+                                { id: "edit", label: "编辑", disabled: !one, run: () => onHostAction("edit", host) },
+                                { id: "copy", label: "复制", disabled: !one, run: () => onHostAction("copy", host) },
+                                { id: "delete", label: "删除", tone: "danger", disabled: busy, run: () => (one ? onHostAction("remove", host) : confirmRemoval(menuIds)) },
+                              ] as const)
+                            : []),
+                        ]}
+                      />
                     </div>
                   </div>
                 );

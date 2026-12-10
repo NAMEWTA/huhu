@@ -2249,8 +2249,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                                 .filter(({ id }) => settledTabs.has(id))
                                 .map((entry) => (
                                   <Button
-                                    key={entry.id}
+                                    role="menuitem"
+                                    tabIndex={-1}
                                     variant="ghost"
+                                    key={entry.id}
                                     onClick={() => {
                                       close();
                                       selectTab(entry.id);

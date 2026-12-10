@@ -219,7 +219,7 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
     await expect(rows).toContainText(`FRONT-${pid}`);
     const menu = page.getByRole("button", { name: "分栏更多操作", exact: true });
     await menu.click();
-    await page.getByRole("button", { name: "中断当前命令" }).click();
+    await page.getByRole("menuitem", { name: "中断当前命令" }).click();
     const notice = page.getByRole("status").filter({ hasText: "已向原进程发送中断。" });
     await expect(notice).toHaveCount(1);
     await expect(notice).toBeVisible();
@@ -229,7 +229,7 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
 
     const openConfirmation = async () => {
       await menu.click();
-      await page.getByRole("button", { name: "终止进程…" }).click();
+      await page.getByRole("menuitem", { name: "终止进程…" }).click();
       const dialog = page.getByRole("dialog", { name: "终止进程" });
       await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
       await expect(dialog).toContainText(original!.terminalId);

@@ -17,28 +17,6 @@ let container: HTMLDivElement;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  // jsdom 没有 Popover API：用最小实现模拟开合并派发 toggle 事件。
-  Object.defineProperty(HTMLElement.prototype, "showPopover", {
-    configurable: true,
-    value(this: HTMLElement) {
-      this.setAttribute("data-open", "");
-      this.style.display = "grid";
-      const event = new Event("toggle");
-      Object.assign(event, { newState: "open" });
-      this.dispatchEvent(event);
-    },
-  });
-  Object.defineProperty(HTMLElement.prototype, "hidePopover", {
-    configurable: true,
-    value(this: HTMLElement) {
-      this.removeAttribute("data-open");
-      this.style.display = "none";
-      const event = new Event("toggle");
-      Object.assign(event, { newState: "closed" });
-      this.dispatchEvent(event);
-    },
-  });
-  Object.defineProperty(HTMLButtonElement.prototype, "command", { configurable: true, value: "" });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -47,9 +25,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
-  Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
-  Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
-  Reflect.deleteProperty(HTMLButtonElement.prototype, "command");
   vi.unstubAllGlobals();
 });
 
@@ -58,34 +33,39 @@ const key = (target: Element, name: string) => target.dispatchEvent(new Keyboard
 async function renderMenu(entries: readonly MenuEntry[]) {
   await act(() => root.render(<FloatingMenu label="更多" entries={entries} />));
   const trigger = container.querySelector<HTMLButtonElement>("button[aria-haspopup='menu']")!;
-  const menu = container.querySelector<HTMLElement>("[role='menu']")!;
-  return { trigger, menu, items: () => [...menu.querySelectorAll<HTMLButtonElement>("[role^='menuitem']")] };
+  return { trigger, items: () => [...menu()!.querySelectorAll<HTMLButtonElement>("[role^='menuitem']")] };
 }
 
-test("更多菜单：popover=auto、命令触发器、勾选项用 menuitemcheckbox 与 aria-checked 呈现状态", async () => {
-  const { trigger, menu, items } = await renderMenu([{ label: "新建文件", run() {} }, "separator", { label: "显示隐藏文件", checked: true, run() {} }, { label: "终端与目录跟随", checked: false, run() {} }]);
-  expect(menu.getAttribute("popover")).toBe("auto");
-  expect(trigger.getAttribute("aria-label")).toBe("更多");
+const menu = () => document.querySelector<HTMLElement>("[role='menu'][aria-label='更多']");
+const pointerdown = (target: Element) => target.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+
+test("更多菜单默认关闭，触发器可开关；勾选项使用 menuitemcheckbox 与 aria-checked", async () => {
+  const { trigger, items } = await renderMenu([{ label: "新建文件", run() {} }, "separator", { label: "显示隐藏文件", checked: true, run() {} }, { label: "终端与目录跟随", checked: false, run() {} }]);
+  expect(menu()).toBeNull();
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(trigger.getAttribute("title")).toBe("更多");
-  expect(trigger.getAttribute("commandfor")).toBe(menu.id);
-  expect(trigger.getAttribute("command")).toBe("toggle-popover");
+  await act(async () => trigger.click());
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  expect(trigger.getAttribute("aria-controls")).toBe(menu()?.id);
   expect(items().map((item) => [item.getAttribute("role"), item.getAttribute("aria-checked")])).toEqual([
     ["menuitem", null],
     ["menuitemcheckbox", "true"],
     ["menuitemcheckbox", "false"],
   ]);
-  expect(menu.querySelectorAll("hr")).toHaveLength(1);
+  expect(menu()?.querySelectorAll("[role='separator']")).toHaveLength(1);
+  await act(async () => trigger.click());
+  expect(menu()).toBeNull();
 });
 
 test("方向键、Home 与 End 在可用条目间循环，禁用项被跳过", async () => {
-  const { menu, items } = await renderMenu([
+  const { trigger, items } = await renderMenu([
     { label: "一", run() {} },
     { label: "二", disabled: true, run() {} },
     { label: "三", run() {} },
   ]);
-  await act(async () => menu.showPopover());
+  await act(async () => void key(trigger, "ArrowDown"));
   const [first, third] = items().filter((item) => !item.disabled);
-  await act(async () => first!.focus());
+  expect(document.activeElement).toBe(first);
   await act(async () => void key(first!, "ArrowDown"));
   expect(document.activeElement).toBe(third);
   await act(async () => void key(third!, "ArrowDown"));
@@ -96,26 +76,28 @@ test("方向键、Home 与 End 在可用条目间循环，禁用项被跳过", a
   expect(document.activeElement).toBe(first);
   await act(async () => void key(first!, "End"));
   expect(document.activeElement).toBe(third);
-  expect(menu.querySelectorAll("[disabled]")).toHaveLength(1);
+  expect(menu()?.querySelectorAll("[disabled]")).toHaveLength(1);
 });
 
 test("激活条目后菜单收起、焦点回到触发器并执行动作；Space 切换勾选项且菜单保持打开", async () => {
   const run = vi.fn();
   const toggle = vi.fn();
-  const { trigger, menu, items } = await renderMenu([
+  const { trigger, items } = await renderMenu([
     { label: "新建文件", run },
     { label: "显示隐藏文件", checked: false, run: toggle },
   ]);
   await act(async () => trigger.click());
-  await act(async () => menu.showPopover());
   await act(async () => void key(items()[1]!, " "));
   expect(toggle).toHaveBeenCalledTimes(1);
-  expect(menu.hasAttribute("data-open")).toBe(true);
+  expect(menu()).not.toBeNull();
   await act(async () => items()[0]!.click());
   await act(async () => Promise.resolve());
-  expect(menu.hasAttribute("data-open")).toBe(false);
+  expect(menu()).toBeNull();
   expect(document.activeElement).toBe(trigger);
   expect(run).toHaveBeenCalledTimes(1);
+  await act(async () => trigger.click());
+  await act(async () => void key(items()[0]!, "Tab"));
+  expect(menu()).toBeNull();
 });
 
 test("工具栏只有一个 Tab 入口，左右方向键与 Home/End 移动，菜单内的按键不被工具栏接管", async () => {
@@ -146,8 +128,8 @@ test("工具栏只有一个 Tab 入口，左右方向键与 Home/End 移动，�
   expect(document.activeElement).toBe(upload);
   await act(async () => void key(upload, "ArrowLeft"));
   expect(document.activeElement).toBe(more);
-  await act(async () => toolbar.querySelector<HTMLElement>("[popover]")!.showPopover());
-  const item = toolbar.querySelector<HTMLButtonElement>("[role='menuitem']")!;
+  await act(async () => more.click());
+  const item = menu()!.querySelector<HTMLButtonElement>("[role='menuitem']")!;
   await act(async () => item.focus());
   await act(async () => void key(item, "ArrowRight"));
   expect(document.activeElement).toBe(item);
@@ -209,11 +191,12 @@ test("地址栏：Enter 成功跳转后退出编辑，失败时保留输入并�
 });
 
 test("勾选项支持混合态：aria-checked=mixed，标记符号 aria-hidden 不进入可访问名称", async () => {
-  const { items } = await renderMenu([
+  const { trigger, items } = await renderMenu([
     { label: "终端与目录跟随", checked: "mixed", run() {} },
     { label: "显示隐藏文件", checked: true, run() {} },
     { label: "新建文件", run() {} },
   ]);
+  await act(async () => trigger.click());
   expect(items().map((item) => [item.getAttribute("aria-checked"), item.querySelector(".ssh-menu-mark")?.textContent, item.querySelector(".ssh-menu-mark")?.getAttribute("aria-hidden")])).toEqual([
     ["mixed", "–", "true"],
     ["true", "✓", "true"],
@@ -222,141 +205,30 @@ test("勾选项支持混合态：aria-checked=mixed，标记符号 aria-hidden �
   expect(items().map((item) => item.querySelector(":scope > span:not(.ssh-menu-mark)")?.textContent)).toEqual(["终端与目录跟随", "显示隐藏文件", "新建文件"]);
 });
 
-/** 模拟没有 Popover API 的独立 Web：移除 showPopover/hidePopover 后探测走脚本回退。 */
-function withoutPopover() {
-  Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
-  Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
-}
-const menuEntries = (run = () => {}): MenuEntry[] => [
-  { label: "新建文件", run },
-  { label: "停用项", disabled: true, run() {} },
-  { label: "显示隐藏文件", checked: false, run },
-];
-const pointerdown = (target: Element) => target.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-
-test("无 Popover API：菜单没有 popover 属性和 command 触发器，默认关闭并标记为脚本回退", async () => {
-  withoutPopover();
-  const { trigger, menu } = await renderMenu(menuEntries());
-  expect(menu.hasAttribute("popover")).toBe(false);
-  expect(menu.getAttribute("data-fallback")).toBe("true");
-  expect(menu.hasAttribute("data-open")).toBe(false);
-  expect(menu.getAttribute("role")).toBe("menu");
-  expect(trigger.hasAttribute("commandfor")).toBe(false);
-  expect(trigger.hasAttribute("popovertarget")).toBe(false);
-  expect(trigger.getAttribute("aria-expanded")).toBe("false");
-});
-
-test("无 Popover API：触发器切换 data-open 与 aria-expanded，并按视口定位为 fixed 坐标", async () => {
-  withoutPopover();
-  const { trigger, menu } = await renderMenu(menuEntries());
-  await act(async () => trigger.click());
-  expect(menu.getAttribute("data-open")).toBe("true");
-  expect(trigger.getAttribute("aria-expanded")).toBe("true");
-  expect(menu.style.position).toBe("fixed");
-  expect(Number.parseFloat(menu.style.top)).toBeGreaterThanOrEqual(8);
-  expect(Number.parseFloat(menu.style.left)).toBeGreaterThanOrEqual(8);
-  await act(async () => trigger.click());
-  expect(menu.hasAttribute("data-open")).toBe(false);
-  expect(trigger.getAttribute("aria-expanded")).toBe("false");
-});
-
-test("无 Popover API：键盘打开进入首个可用项，方向键、Home、End 循环并跳过禁用项，ArrowDown 可从触发器打开", async () => {
-  withoutPopover();
-  const { trigger, menu, items } = await renderMenu(menuEntries());
-  await act(async () => void key(trigger, "ArrowDown"));
-  const [first, , last] = items();
-  expect(menu.getAttribute("data-open")).toBe("true");
-  expect(document.activeElement).toBe(first);
-  await act(async () => void key(first!, "ArrowDown"));
-  expect(document.activeElement).toBe(last);
-  await act(async () => void key(last!, "ArrowDown"));
-  expect(document.activeElement).toBe(first);
-  await act(async () => void key(first!, "ArrowUp"));
-  expect(document.activeElement).toBe(last);
-  await act(async () => void key(last!, "Home"));
-  expect(document.activeElement).toBe(first);
-  await act(async () => void key(first!, "End"));
-  expect(document.activeElement).toBe(last);
-});
-
-test("无 Popover API：Esc 关闭并把焦点还给触发器，且不再向外冒泡给抽屉等上层", async () => {
-  withoutPopover();
+test("Escape 在菜单内消费，回焦触发器；外点和焦点离开也收起菜单", async () => {
   const outer = vi.fn();
-  document.addEventListener("keydown", outer);
-  const { trigger, menu, items } = await renderMenu(menuEntries());
-  await act(async () => trigger.click());
-  await act(async () => items()[0]!.focus());
-  await act(async () => void key(items()[0]!, "Escape"));
-  document.removeEventListener("keydown", outer);
-  expect(menu.hasAttribute("data-open")).toBe(false);
-  expect(document.activeElement).toBe(trigger);
-  expect(outer).not.toHaveBeenCalled();
-});
-
-test("无 Popover API：外点关闭并回焦触发器，菜单内按下不关闭", async () => {
-  withoutPopover();
-  const { trigger, menu, items } = await renderMenu(menuEntries());
-  await act(async () => trigger.click());
-  await act(async () => items()[0]!.focus());
-  await act(async () => void pointerdown(items()[0]!));
-  expect(menu.getAttribute("data-open")).toBe("true");
-  await act(async () => void pointerdown(trigger));
-  expect(menu.getAttribute("data-open")).toBe("true");
-  await act(async () => void pointerdown(document.body));
-  expect(menu.hasAttribute("data-open")).toBe(false);
-  expect(document.activeElement).toBe(trigger);
-});
-
-test("无 Popover API：点选条目先收起、回焦触发器再执行动作；Space 切换勾选项且保持打开；Tab 收起", async () => {
-  withoutPopover();
-  const run = vi.fn(() => {
-    expect(document.activeElement).toBe(trigger);
-  });
-  const toggle = vi.fn();
-  const { trigger, menu, items } = await renderMenu([
-    { label: "新建文件", run },
-    { label: "显示隐藏文件", checked: false, run: toggle },
-  ]);
-  await act(async () => trigger.click());
-  await act(async () => void key(items()[1]!, " "));
-  expect(toggle).toHaveBeenCalledTimes(1);
-  expect(menu.getAttribute("data-open")).toBe("true");
-  await act(async () => items()[0]!.click());
-  await act(async () => Promise.resolve());
-  expect(menu.hasAttribute("data-open")).toBe(false);
-  expect(document.activeElement).toBe(trigger);
-  expect(run).toHaveBeenCalledTimes(1);
-  await act(async () => trigger.click());
-  await act(async () => void key(items()[0]!, "Tab"));
-  expect(menu.hasAttribute("data-open")).toBe(false);
-});
-
-test("无 Popover API：鼠标打开后焦点从触发器移到菜单之外（Tab / Shift+Tab）即收起；移进菜单本身不收起", async () => {
-  withoutPopover();
   const outside = document.createElement("button");
   document.body.append(outside);
+  document.addEventListener("keydown", outer);
   try {
-    const { trigger, menu, items } = await renderMenu(menuEntries());
-    const leave = (from: Element, to: Element | null) => from.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: to }));
+    const { trigger, items } = await renderMenu([{ label: "新建文件", run() {} }]);
     await act(async () => trigger.click());
-    expect(menu.getAttribute("data-open")).toBe("true");
-    // 焦点移到菜单条目：仍在菜单系统里。
-    await act(async () => void leave(trigger, items()[0]!));
-    expect(menu.getAttribute("data-open")).toBe("true");
-    // 焦点离开文档时也收起。
-    await act(async () => void leave(trigger, null));
-    expect(menu.hasAttribute("data-open")).toBe(false);
-    // Tab 离开触发器到页面其他控件。
+    await act(async () => void pointerdown(items()[0]!));
+    expect(menu()).not.toBeNull();
+    await act(async () => void key(items()[0]!, "Escape"));
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(outer).not.toHaveBeenCalled();
     await act(async () => trigger.click());
-    await act(async () => void key(trigger, "Tab"));
-    expect(menu.hasAttribute("data-open")).toBe(false);
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    // 重新打开后 Shift+Tab 从菜单条目回到菜单外的控件同样收起。
+    await act(async () => void pointerdown(outside));
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
     await act(async () => trigger.click());
-    expect(menu.getAttribute("data-open")).toBe("true");
-    await act(async () => void leave(items()[0]!, outside));
-    expect(menu.hasAttribute("data-open")).toBe(false);
+    await act(async () => outside.focus());
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(outside);
   } finally {
+    document.removeEventListener("keydown", outer);
     outside.remove();
   }
 });

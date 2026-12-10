@@ -75,6 +75,14 @@ const pointer = (target: Element, type: string, x: number, y = 0) =>
     target.dispatchEvent(event);
   });
 const names = (nodes: Iterable<Element>) => [...nodes].map((node) => node.textContent);
+async function menuLabels(surface: Element) {
+  const trigger = surface.querySelector<HTMLButtonElement>("button[aria-haspopup='menu']")!;
+  await click(trigger);
+  const menu = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+  const result = names(menu.querySelectorAll("[role^='menuitem'] > span:not(.ssh-menu-mark)"));
+  await click(trigger);
+  return result;
+}
 const local = { kind: "local", path: "/tmp/a.bin" };
 const remote = { kind: "remote", path: "/home/test/a.bin", fileSessionId: "file-session", session: { name: "主机", user: "u", host: "h", port: 22 } };
 const job = (transferId: string, state: string, extra: Record<string, unknown> = {}) => ({ transferId, batchId: undefined, state, source: local, target: remote, directory: false, bytes: 5, total: 10, bytesPerSecond: 3, ...extra });
@@ -94,8 +102,8 @@ test("传输中心：状态筛选胶囊只显示对应任务，行末只有一�
   const row = (id: string) => center.querySelector(`[data-testid='ssh-transfer-row'][data-transfer-id='${id}']`)!;
   const mainActions = Object.fromEntries(["running", "paused", "waiting", "failed", "uncertain", "done"].map((id) => [id, [...row(id).querySelectorAll(":scope > button:not([aria-haspopup])")].map((button) => button.textContent)]));
   expect(mainActions).toEqual({ running: ["暂停"], paused: ["继续"], waiting: ["处理冲突"], failed: ["重试原任务"], uncertain: ["重查提交结果"], done: [] });
-  expect(names(row("running").querySelectorAll("[role='menuitem']"))).toEqual(["传输详情", "返回原文件会话", "取消传输"]);
-  expect(names(row("done").querySelectorAll("[role='menuitem']"))).toEqual(["传输详情", "返回原文件会话"]);
+  expect(await menuLabels(row("running"))).toEqual(["传输详情", "返回原文件会话", "取消传输"]);
+  expect(await menuLabels(row("done"))).toEqual(["传输详情", "返回原文件会话"]);
 
   await click(row("running").querySelector(":scope > button"));
   expect(call).toHaveBeenCalledWith("ssh.transfers.pause", { transferId: "running" }, { write: true });
@@ -179,7 +187,7 @@ test("端口转发：每条规则一个启停开关，自动端口、计划、�
   const toggle = row.querySelector<HTMLElement>("[role='switch']")!;
   expect(toggle.getAttribute("aria-label")).toBe("预览 启用转发");
   expect(toggle.getAttribute("aria-checked")).toBe("false");
-  expect(names(row.querySelectorAll("[role='menuitem']"))).toEqual(["断线恢复计划…", "编辑…", "删除…"]);
+  expect(await menuLabels(row)).toEqual(["断线恢复计划…", "编辑…", "删除…"]);
   expect(row.querySelectorAll("[role='status']")).toHaveLength(1);
   await click(toggle);
   expect(call).toHaveBeenCalledWith("ssh.forwarding.runs.start", { id: "rule", expectedRevision: 3 }, { write: true });
@@ -191,7 +199,7 @@ test("端口转发：监听中的规则开关为开，切换即停止；等待�
   await render(<ForwardingPanel hosts={[host] as never} onReview={() => {}} />);
   let row = container.querySelector("[data-testid='ssh-forward-rule']")!;
   expect(row.querySelector("[role='switch']")?.getAttribute("aria-checked")).toBe("true");
-  expect(names(row.querySelectorAll("[role='menuitem']"))).toEqual(["核对主机指纹…", "编辑…", "删除…"]);
+  expect(await menuLabels(row)).toEqual(["核对主机指纹…", "编辑…", "删除…"]);
   expect(row.querySelector("[role='status']")?.textContent).toBe("等待核对主机指纹");
   await click(row.querySelector("[role='switch']"));
   expect(call).toHaveBeenCalledWith("ssh.forwarding.runs.stop", { id: "rule", expectedRevision: 3 }, { write: true });
@@ -200,7 +208,7 @@ test("端口转发：监听中的规则开关为开，切换即停止；等待�
   await render(<ForwardingPanel hosts={[host] as never} onReview={() => {}} />);
   row = container.querySelector("[data-testid='ssh-forward-rule']")!;
   expect(row.querySelector("[role='switch']")?.getAttribute("aria-checked")).toBe("false");
-  expect(names(row.querySelectorAll("[role='menuitem']"))).toContain("改用自动分配端口并启动");
+  expect(await menuLabels(row)).toContain("改用自动分配端口并启动");
 });
 
 test("SSH 共享工具：能力目录、客户端配置、网关活动分段切换，配置示例不含令牌", async () => {
@@ -258,7 +266,7 @@ test("资源监控：分段周期、指标卡与详细采样弹层；暂停、�
   expect(side.querySelector("[role='status']")?.textContent).toBe("正在采样 · Linux");
   expect(names(side.querySelectorAll("article[aria-label] > strong"))).toEqual(["18.5%", "6.0 GiB / 32.0 GiB", "63%", "↓2.0 KiB/s ↑512 B/s"]);
   expect([...side.querySelectorAll("article[aria-label]")].map((card) => card.getAttribute("aria-label"))).toEqual(["CPU", "内存", "磁盘", "网络"]);
-  expect(names(side.querySelectorAll("[role='menu'] [role^='menuitem'] > span:not(.ssh-menu-mark)"))).toEqual(["停靠在左侧", "停靠在右侧", "暂停", "监控 sudo", "服务器工具", "关闭监控"]);
+  expect(await menuLabels(side)).toEqual(["停靠在左侧", "停靠在右侧", "暂停", "监控 sudo", "服务器工具", "关闭监控"]);
   await click(periods[2]);
   expect(call).toHaveBeenCalledWith("ssh.monitor.session.change", { action: "interval", interval: 5, id: "monitor" }, { write: true });
   await click([...side.querySelectorAll("button")].find((button) => button.textContent === "详细采样"));
@@ -275,5 +283,5 @@ test("资源监控：连接抽屉里的监控页签是固定页签，菜单没�
   data.set("ssh.monitor.session.get", session);
   await render(<MonitorSidebar hostId="host" shellId="shell" name="终端" shown />);
   const side = container.querySelector("[data-testid='ssh-monitor-sidebar']")!;
-  expect(names(side.querySelectorAll("[role='menu'] [role^='menuitem'] > span:not(.ssh-menu-mark)"))).toEqual(["暂停", "监控 sudo", "服务器工具"]);
+  expect(await menuLabels(side)).toEqual(["暂停", "监控 sudo", "服务器工具"]);
 });

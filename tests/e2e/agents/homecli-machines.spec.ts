@@ -1415,7 +1415,7 @@ test("hc07 A5 A7 断线保留布局并撤销旧输入，同代重连、改名和
     await expect.poll(() => core.attached.length).toBeGreaterThan(before);
     await expect.poll(() => core.attached.at(-1)).toBe(terminalAddress);
     await pane.getByRole("button", { name: "分栏更多操作", exact: true }).click();
-    await expect(page.getByRole("button", { name: "中断当前命令", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "中断当前命令", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await terminal.locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("resumed-by-new-lease");

@@ -75,6 +75,9 @@ async function render(props: Partial<Parameters<typeof FilesPanel>[0]> = {}) {
 const itemLabel = (node: Element) => node.querySelector(":scope > span:not(.ssh-menu-mark)")?.textContent ?? node.textContent;
 const labels = (nodes: Iterable<Element>) => [...nodes].map((node) => node.getAttribute("aria-label") ?? node.textContent);
 
+const menuByName = (name: string) => document.querySelector<HTMLElement>(`[role="menu"][aria-label="${name}"]`)!;
+const toggleMenu = (surface: Element, name: string) => act(async () => surface.querySelector<HTMLButtonElement>(`button[aria-haspopup="menu"][aria-label="${name}"]`)!.click());
+
 test("抽屉默认态：地址栏与单行操作栏之下就是文件列表，没有裸 details 和按钮墙", async () => {
   const panel = await render();
   expect(panel.querySelector("details")).toBeNull();
@@ -92,15 +95,16 @@ test("抽屉默认态：地址栏与单行操作栏之下就是文件列表，�
 
 test("更多菜单按三组排列，勾选项以 aria-checked 呈现状态；桌面端才有 ZIP 与文件后端", async () => {
   const web = await render({ openStandalone: { label: "在新页签打开独立文件视图", busy: false, disabled: false, run() {} } });
-  const menu = web.querySelector<HTMLElement>("[role='menu'][aria-label='更多']")!;
+  await toggleMenu(web, "更多");
+  const menu = menuByName("更多");
   const entries = () => [...menu.children].map((node) => (node.tagName === "HR" ? "—" : node.getAttribute("role") + ":" + itemLabel(node) + (node.hasAttribute("aria-checked") ? `=${node.getAttribute("aria-checked")}` : "")));
   expect(entries()).toEqual(["menuitem:新建文件", "menuitem:新建符号链接", "menuitem:回到登录目录", "—", "menuitemcheckbox:显示隐藏文件=true", "menuitemcheckbox:终端与目录跟随=mixed", "—", "menuitem:在新页签打开独立文件视图"]);
   // 默认偏好只开了「Shell → 文件」一个方向：菜单显示混合态而不是未勾选；没有活动 Shell 时整项禁用。
   expect(menu.querySelector("[role='menuitemcheckbox'][aria-checked='mixed']")?.hasAttribute("disabled")).toBe(true);
 
   Object.assign(globalThis, { huhuHost: { pickOpenPath: async () => null, pickSavePath: async () => null } });
-  const desktop = await render({ openStandalone: { label: "在新页签打开独立文件视图", busy: false, disabled: false, run() {} } });
-  const desktopMenu = desktop.querySelector<HTMLElement>("[role='menu'][aria-label='更多']")!;
+  await render({ openStandalone: { label: "在新页签打开独立文件视图", busy: false, disabled: false, run() {} } });
+  const desktopMenu = menuByName("更多");
   expect([...desktopMenu.querySelectorAll("[role^='menuitem']")].map(itemLabel)).toEqual(["新建文件", "新建符号链接", "回到登录目录", "显示隐藏文件", "终端与目录跟随", "远端 ZIP 归档…", "文件后端与权限…", "在新页签打开独立文件视图"]);
 });
 
@@ -123,9 +127,12 @@ test("勾选文件后在列表原位出现批量栏，清除后收起；属性�
   expect(panel.querySelector("[aria-label='已选文件']")).toBeNull();
   expect(selectAll.checked).toBe(false);
 
-  const rowMenu = panel.querySelector<HTMLElement>("[role='menu'][aria-label='操作 notes.txt']")!;
+  await toggleMenu(panel, "操作 notes.txt");
+  const rowMenu = menuByName("操作 notes.txt");
   expect([...rowMenu.children].map((node) => (node.tagName === "HR" ? "—" : node.textContent))).toEqual(["编辑", "下载", "—", "属性", "重命名", "—", "删除"]);
-  const folderMenu = panel.querySelector<HTMLElement>("[role='menu'][aria-label='操作 docs']")!;
+  await toggleMenu(panel, "操作 notes.txt");
+  await toggleMenu(panel, "操作 docs");
+  const folderMenu = menuByName("操作 docs");
   expect([...folderMenu.children].map((node) => (node.tagName === "HR" ? "—" : node.textContent))).toEqual(["属性", "重命名", "—", "删除"]);
 });
 
@@ -159,19 +166,20 @@ test("终端与目录跟随：已连接抽屉传入活动 Shell 后可用，单�
   vi.stubGlobal("localStorage", { getItem: (name: string) => store.get(name) ?? null, setItem: (name: string, value: string) => void store.set(name, value), removeItem: (name: string) => void store.delete(name) });
   const panel = await render({ session: { ...session, shellId: "shell" }, followDirectory: true });
   expect(panel.querySelector(".ssh-files-notices")).toBeNull();
-  const follow = () => [...panel.querySelectorAll<HTMLButtonElement>("[role='menuitemcheckbox']")].find((item) => itemLabel(item) === "终端与目录跟随")!;
+  const follow = () => [...menuByName("更多").querySelectorAll<HTMLButtonElement>("[role='menuitemcheckbox']")].find((item) => itemLabel(item) === "终端与目录跟随")!;
   const more = panel.querySelector<HTMLButtonElement>("button[aria-label='更多']")!;
+  await act(async () => more.click());
   // 默认偏好只有「Shell → 文件」一个方向，菜单显示混合态而不是未勾选。
   expect(follow().disabled).toBe(false);
   expect(follow().getAttribute("aria-checked")).toBe("mixed");
-  await act(async () => more.click());
   await act(async () => follow().click());
   await act(async () => Promise.resolve());
   expect(JSON.parse(store.get(key)!)).toMatchObject({ followShellDirectory: true, followFileDirectory: true });
-  expect(follow().getAttribute("aria-checked")).toBe("true");
   await act(async () => more.click());
+  expect(follow().getAttribute("aria-checked")).toBe("true");
   await act(async () => follow().click());
   await act(async () => Promise.resolve());
   expect(JSON.parse(store.get(key)!)).toMatchObject({ followShellDirectory: false, followFileDirectory: false });
+  await act(async () => more.click());
   expect(follow().getAttribute("aria-checked")).toBe("false");
 });
