@@ -118,7 +118,7 @@ export function NoteExplorer(p: ExplorerProps) {
   );
   return (
     <aside className="hu-resource-pane notes-note-list" aria-label="知识库" aria-hidden={!p.visible || undefined} inert={!p.visible}>
-      <div className="hu-resource-head hu-knowledge-explorer-head">
+      <div className="notes-explorer-head">
         <div className="row">
           <strong className="hu-flex-fill">{n.explorer}</strong>
           <IconButton icon={FilePlus2} label={n.newNote} disabled={!p.canCreate} onClick={() => p.onNewNote()} />
