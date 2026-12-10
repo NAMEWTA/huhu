@@ -118,7 +118,7 @@ test("路由按拨号顺序展示并统计真实共享跳板，缺失和环路�
   const route = resolveRoute(hosts, prod.id);
   expect(route.chain.map(({ id }) => id)).toEqual([gateway.id, prod.id]);
   await act(() => root.render(<RouteChain chain={route.chain} target={prod.id} hosts={hosts} />));
-  expect([...container.querySelectorAll("li strong")].map((node) => node.textContent)).toEqual(["Engine", "网关", "生产"]);
+  expect([...container.querySelectorAll("li strong")].map((node) => node.textContent)).toEqual(["服务端", "网关", "生产"]);
   expect(container.textContent).toContain("共用 · 还有 1 台");
   expect(container.querySelector("[data-target=true]")?.textContent).toContain("目标");
   expect(resolveRoute([prod], prod.id).error).toContain("主机或跳板已移除");

@@ -53,7 +53,7 @@ async function sshStatus(engine: RunningEngine, attemptId: string) {
 
 test.skipIf(process.platform !== "linux")("Mail and SSH authenticate after an Engine restart with the supplied root while Safe remains independent", { timeout: 30_000 }, async () => {
   const fixture = serverCredentialFixture();
-  using directory = fixture.directory;
+  using _directory = fixture.directory;
   const { state, vault: vaultPath, rootFile, protectedDirectory } = fixture;
   const originalRoot = fileDigest(rootFile);
   const mailPassword = randomUUID();

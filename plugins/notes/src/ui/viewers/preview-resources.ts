@@ -19,6 +19,7 @@ export function previewResources(path: string, source: string): string[] {
         const url = new URL(value, page);
         if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) continue;
         const segments = url.pathname.slice(root.pathname.length).split("/").map(decodeURIComponent);
+        // oxlint-disable-next-line no-control-regex -- Asset path segments exclude ASCII control bytes after URL decoding.
         if (segments.some((segment) => !segment || /[/\\\u0000-\u001f]/u.test(segment))) continue;
         const relative = segments.join("/");
         if (relative !== path) assets.add(relative);

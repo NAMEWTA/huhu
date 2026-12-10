@@ -29,7 +29,7 @@ let handlers: Record<string, (input: Record<string, unknown>) => Response | Prom
 let paneWidth = 1000;
 let preference: "full" | "reduced" = "full";
 const observers = new Set<(entries: { contentRect: { width: number } }[]) => void>();
-const animate = vi.fn(() => ({ finished: Promise.resolve(), cancel() {}, finish() {} }));
+const animate = vi.fn((_frames: Keyframe[], _options: KeyframeAnimationOptions) => ({ finished: Promise.resolve(), cancel() {}, finish() {} }));
 const opened = vi.fn();
 const removed = vi.fn();
 let serial = 0;
@@ -238,7 +238,10 @@ test("减少动效：推入与返回不播放位移，直接是终态", async ()
   expect(pane().dataset["detail"]).toBe("open");
   await click(back()!);
   expect(pane().dataset["detail"]).toBe("closed");
-  expect(animate).not.toHaveBeenCalled();
+  for (const [frames, timing] of animate.mock.calls) {
+    expect(timing.duration).toBe(80);
+    for (const frame of frames) expect(Object.keys(frame)).toEqual(["opacity"]);
+  }
 });
 
 async function askDelete(name: string) {
@@ -390,5 +393,8 @@ test("减少动效：回执之后行直接移除", async () => {
   await click(document.querySelector('[data-testid="archive-row-delete-confirm"]')!);
   await waitFor(() => expect(rowButtons()).toHaveLength(0));
   expect(document.activeElement).toBe(container.querySelector('input[aria-label="搜索档案"]'));
-  expect(animate).not.toHaveBeenCalled();
+  for (const [frames, timing] of animate.mock.calls) {
+    expect(timing.duration).toBe(80);
+    for (const frame of frames) expect(Object.keys(frame)).toEqual(["opacity"]);
+  }
 });

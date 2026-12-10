@@ -68,7 +68,7 @@ const leaf = z
   .trim()
   .min(1)
   .max(180)
-  .refine((name) => !/[\/\\:\p{Cc}]/u.test(name) && name !== "." && name !== ".." && !name.startsWith(".") && !name.endsWith("."), "请输入单个文件或目录名称");
+  .refine((name) => !/[/\\:\p{Cc}]/u.test(name) && name !== "." && name !== ".." && !name.startsWith(".") && !name.endsWith("."), "请输入单个文件或目录名称");
 const zipLeaf = leaf.refine((name) => name.toLowerCase().endsWith(".zip"), "请选择 ZIP 数据包");
 const maxUploadBytes = 1024 * 1024 * 1024;
 const browserPackage = { plugin: "kernel", exposable: false, defaultExposed: false, risk: "high" } as const;
