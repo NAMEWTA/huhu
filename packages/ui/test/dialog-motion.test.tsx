@@ -243,6 +243,49 @@ test("Esc returns focus to the explicit target after the native dialog restores 
   expect(onClosed).toHaveReturnedWith(target);
 });
 
+test("after a destructive action the dialog returns focus to the surviving folder", async () => {
+  function Fixture() {
+    const parent = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    const [removed, setRemoved] = useState(false);
+    return (
+      <>
+        <button type="button" ref={parent} data-testid="parent">
+          父分类
+        </button>
+        {!removed ? (
+          <button type="button" data-testid="invoker" onClick={() => setOpen(true)}>
+            待删除分类
+          </button>
+        ) : null}
+        <Dialog open={open} title="删除分类" onClose={() => setOpen(false)} resolveReturnFocus={() => parent.current}>
+          <button
+            type="button"
+            data-testid="confirm"
+            onClick={() => {
+              setRemoved(true);
+              setOpen(false);
+            }}
+          >
+            确认
+          </button>
+        </Dialog>
+      </>
+    );
+  }
+
+  await act(() => root.render(<Fixture />));
+  const invoker = host.querySelector<HTMLButtonElement>("[data-testid=invoker]")!;
+  invoker.focus();
+  click("invoker");
+  await settle();
+  click("confirm");
+  expect(invoker.isConnected).toBe(false);
+  await settle();
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(host.querySelector("[data-testid=parent]"));
+});
+
 test("Esc, the close button and the backdrop ask once; the backdrop only when allowed", async () => {
   const onClose = vi.fn();
   await act(() => root.render(<Harness onClose={onClose} />));

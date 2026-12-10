@@ -397,6 +397,10 @@ dialog.hu-modal[data-closing] {
 .hu-action-menu > [role="menuitem"][data-tone="danger"] {
   color: var(--danger-text);
 }
+.hu-action-menu > [role="menuitem"]:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
 .hu-action-menu > [role="menuitem"]:not(:disabled):is(:hover, :focus-visible) {
   background: var(--muted-bg);
   outline-offset: -2px;

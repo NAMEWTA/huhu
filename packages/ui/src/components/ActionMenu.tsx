@@ -16,13 +16,14 @@ export interface MenuAction {
   resolveNextFocus?(): HTMLElement | null;
 }
 
-export interface ActionMenuProps extends Omit<AnchoredPopoverProps, "children" | "role" | "autoFocus"> {
+export interface ActionMenuProps extends Pick<AnchoredPopoverProps, "anchor" | "point" | "align" | "open" | "onOpenChange" | "onClosed" | "resolveReturnFocus"> {
+  "data-testid"?: string;
   items: readonly MenuAction[];
   label: string;
 }
 
 /** Authors supply commands. The menu owns selection, close ordering, keyboard traversal and focus. */
-export function ActionMenu({ items, label, open, anchor, className = "", onOpenChange, onClosed, resolveReturnFocus, ...props }: ActionMenuProps) {
+export function ActionMenu({ items, label, open, anchor, onOpenChange, onClosed, resolveReturnFocus, ...props }: ActionMenuProps) {
   const pending = useRef<{ item: MenuAction; restoreFocus(): void } | null>(null);
   const active = useCrossfadePaneActive();
   useLayoutEffect(() => {
@@ -33,7 +34,7 @@ export function ActionMenu({ items, label, open, anchor, className = "", onOpenC
     <ContextMenu
       {...props}
       anchor={anchor}
-      className={`hu-action-menu ${className}`.trim()}
+      className="hu-action-menu"
       aria-label={label}
       open={open && !pending.current}
       resolveReturnFocus={resolveReturnFocus}
