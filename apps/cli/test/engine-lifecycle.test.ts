@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { PlanMutationResultSchema } from "@huhu/contracts";
 import { engineEndpointPath, probeEngine, readEngineEndpoint, Vault } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { connect, engineLifecycle } from "../src/connect.js";
@@ -24,11 +25,11 @@ test.skipIf(!process.getuid)("常驻 Engine 在无页面时运行计划，CLI �
     if (record.state !== "running") throw new Error(`expected live Engine, got ${record.state}`);
     const { status, rendererToken } = await probeEngine(record.endpoint, "attach");
     const baseUrl = `http://127.0.0.1:${status.port}`;
-    const call = async <T = unknown>(capability: string, input: unknown = {}, intentKey?: string): Promise<T> => {
+    const call = async <T = unknown>(capability: string, input: unknown = {}): Promise<T> => {
       const response = await fetch(`${baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${rendererToken}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: intentKey ?? randomUUID(), intentKey }),
+        body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }),
       });
       const reply = await response.json();
       if (!reply || typeof reply !== "object" || !("ok" in reply) || reply.ok !== true || !("data" in reply)) {
@@ -59,6 +60,7 @@ test.skipIf(!process.getuid)("常驻 Engine 在无页面时运行计划，CLI �
     let host = await attach();
     expect(readFileSync(guide)).toEqual(bundled);
     expect(await connect(root, { engineEntry: "" })).toMatchObject({ baseUrl: host.baseUrl, vaultId: host.status.vaultId });
+    await host.call("plugins.setEnabled", { id: "mcp", enabled: true });
     await host.call("gateway.mcp.update", { enabled: true });
     mkdirSync(path.dirname(engineEndpointPath(other)), { recursive: true });
     copyFileSync(engineEndpointPath(root), engineEndpointPath(other));
@@ -66,18 +68,26 @@ test.skipIf(!process.getuid)("常驻 Engine 在无页面时运行计划，CLI �
     expect(await command("status")).toEqual(duplicates[0]);
 
     await host.call("settings.update", { patch: { dateTime: { zone: "UTC" } } });
-    const online = new Date(Date.now() + 3_000);
-    const cron = [online.getUTCSeconds(), online.getUTCMinutes(), online.getUTCHours(), online.getUTCDate(), online.getUTCMonth() + 1, "*"].join(" ");
-    const rule = await host.call<{ id: string; version: string }>("automations.create", { title: "在线", trigger: { preset: "custom", cron }, action: { kind: "reminder", mode: "notification", text: "在线" } });
-    await host.call("automations.setEnabled", { id: rule.id, expectedVersion: rule.version, enabled: true });
+    const writePlan = async (operation: "createUser" | "pause" | "resume", input: object) => {
+      const intentId = randomUUID();
+      const saved = PlanMutationResultSchema.parse(await host.call(`automations.plans.${operation}`, { ...input, intentId }));
+      if (saved.outcome !== "completed") throw new Error(JSON.stringify(saved));
+      return saved.plan;
+    };
+    const online = await writePlan("createUser", {
+      actionId: "automations.reminder.notify", target: { kind: "vault", id: host.status.vaultId },
+      trigger: { kind: "once", at: new Date(Date.now() + 3_000).toISOString() },
+      params: { text: "在线", mode: "notification" }, intent: "paused",
+    });
+    await writePlan("resume", { planId: online.planId, expectedRevision: online.revision });
     await expect.poll(() => host.call("notifications.list"), { timeout: 7_000 }).toMatchObject([{ title: "在线" }]);
     const addReminder = async (title: string, at: string, enabled = true) => {
       const task = await host.call<{ id: string }>("tasks.create", { title, type: "human" });
-      const intentId = randomUUID();
-      const plan = await host.call<{ planId: string; revision: string }>("automations.plans.createTaskReminder", { taskId: task.id, scheduledFor: at, intentId }, intentId);
-      if (enabled) return;
-      const pauseIntent = randomUUID();
-      expect(await host.call("automations.plans.submit", { planId: plan.planId, expectedRevision: plan.revision, intentId: pauseIntent, change: "set-intent", intent: "paused" }, pauseIntent)).toMatchObject({ outcome: "completed" });
+      const plan = await writePlan("createUser", {
+        actionId: "tasks.todo.remind", target: { kind: "task", id: task.id },
+        trigger: { kind: "once", at }, params: {}, intent: "enabled",
+      });
+      if (!enabled) expect(await writePlan("pause", { planId: plan.planId, expectedRevision: plan.revision })).toMatchObject({ intent: "paused" });
     };
     const future = new Date(Date.now() + 3_100).toISOString();
     await addReminder("停机期间到点", future);

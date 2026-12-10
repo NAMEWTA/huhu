@@ -2295,15 +2295,13 @@ test("首页：专注计时到点（ACC-WB-06）、习惯勾选持久化、自�
     expect(
       await call(
         page,
-        "automations.plans.submit",
+        "automations.plans.update",
         {
           planId: plan.planId,
           expectedRevision: plan.revision,
           intentId,
-          change: "reschedule",
-          trigger: { kind: "once", scheduledFor },
+          patch: { "trigger.at": scheduledFor },
         },
-        intentId,
       ),
     ).toMatchObject({ outcome: "completed", plan: { planId: plan.planId, nextAt: scheduledFor } });
     // 正常退出会暂停运行中的专注，先验证 Engine 到点结算。

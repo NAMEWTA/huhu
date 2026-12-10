@@ -2,6 +2,7 @@ import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers
 import { calendarTrigger, dateSegment, fillDate } from "../helpers/date-fields.js";
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -2001,7 +2002,7 @@ test("F32：桌面和两个获邀 Web 页面切离专注卡片后由 Engine 到�
       rows.push(row);
     }
     const intentId = randomUUID();
-    const reschedule = await call("automations.plans.update", { planId, expectedRevision: revision, intentId, patch: { "trigger.at": new Date(Date.now() + 1_500).toISOString() } }, intentId);
+    const reschedule = await call("automations.plans.update", { planId, expectedRevision: revision, intentId, patch: { "trigger.at": new Date(Date.now() + 1_500).toISOString() } });
     expect(reschedule.data).toMatchObject({ outcome: "completed", plan: { planId } });
     await expect.poll(async () => (await call("home.focus.get")).data).toMatchObject({ running: false, completedToday: 1 });
     await expect.poll(async () => (await call("notifications.list")).data.filter(({ title }: { title: string }) => title === "专注完成").length).toBe(1);
@@ -2740,39 +2741,36 @@ test("AR-16 随包 demo vault：通讯录、双链、被链接和 YAML 标签可
 });
 
 test("GitPlan：完整同步与拉取在中心各有一个可修改的计划", async () => {
+  using remote = mkdtempDisposableSync(path.join(tmpdir(), "huhu-plan-remote-"));
+  execFileSync("git", ["init", "--bare", "--initial-branch=main", remote.path]);
   const { page, close } = await openApp({}, withPluginChoices({ versioning: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
+    expect(await call("git.init")).toMatchObject({ ok: true });
     const settings = await call("sync.get");
-    expect(await call("sync.update", { expectedRevision: settings.data.revision, mode: "full", pullIntervalSec: 60, pushIntervalSec: 120 })).toMatchObject({ ok: true });
+    expect(await call("sync.update", { expectedRevision: settings.data.revision, remote: remote.path, mode: "full", pullIntervalSec: 60, pushIntervalSec: 120 })).toMatchObject({ ok: true });
     const { pull, sync } = (await call("sync.get")).data.periodics;
     expect(pull.planId).not.toBe(sync.planId);
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByRole("button", { name: "计划", exact: true }).click();
     const directory = page.getByTestId("plan-directory");
-    await expect(directory.locator(`[data-plan-id="${pull.planId}"]`)).toContainText("每 1 分钟");
-    await expect(directory.locator(`[data-plan-id="${sync.planId}"]`)).toContainText("每 2 分钟");
+    await expect(directory.locator(`[data-plan-id="${pull.planId}"]`)).toContainText("每 60 秒");
+    await expect(directory.locator(`[data-plan-id="${sync.planId}"]`)).toContainText("每 120 秒");
     const intentId = randomUUID();
-    expect(
-      await call(
-        "automations.plans.submit",
-        {
-          planId: pull.planId,
-          expectedRevision: pull.revision,
-          intentId,
-          change: "set-intent",
-          intent: "paused",
-        },
-        intentId,
-      ),
-    ).toMatchObject({ ok: true, data: { outcome: "completed" } });
+    const paused = await call("automations.plans.pause", { planId: pull.planId, expectedRevision: pull.revision, intentId });
+    expect(paused).toMatchObject({ ok: true, data: { outcome: "completed", plan: { planId: pull.planId, intent: "paused" } } });
+    const currentRevision = paused.data.plan.revision;
+    expect(currentRevision).not.toBe(pull.revision);
+    const staleIntent = randomUUID();
+    expect(await call("automations.plans.resume", { planId: pull.planId, expectedRevision: pull.revision, intentId: staleIntent })).toMatchObject({
+      ok: true, data: { outcome: "not-accepted", error: { kind: "revision-conflict", currentRevision } },
+    });
     expect(await call("sync.get")).toMatchObject({
       ok: true,
       data: {
         periodics: {
-          pull: { planId: pull.planId, intent: "paused" },
-          sync: { planId: sync.planId, intent: "enabled" },
+          pull: { planId: pull.planId, revision: currentRevision, intent: "paused" },
+          sync: { planId: sync.planId, revision: sync.revision, intent: "enabled" },
         },
       },
     });

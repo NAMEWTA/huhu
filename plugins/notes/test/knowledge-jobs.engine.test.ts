@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempDisposableSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { type CapabilityResult, type KnowledgeCapabilityOutput, type PlanOccurrence, type PlanSummary, type PlanWrite } from "@huhu/contracts";
+import { type CapabilityResult, type KnowledgeCapabilityOutput, OccurrenceDetailSchema, PlanListPageSchema, PlanMutationResultSchema, type PlanRef } from "@huhu/contracts";
 import { expect, test } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
@@ -17,10 +17,10 @@ const result = <T>(answer: CapabilityResult<T>) => {
   return answer.data;
 };
 type Run = KnowledgeCapabilityOutput<"knowledge.jobs.run">;
-type PlanState = { schedulerAvailable: boolean; plan: PlanSummary | null };
+type PlanState = { schedulerAvailable: boolean; plan: (PlanRef & { intent: "paused" | "enabled" }) | null };
 type Job = KnowledgeCapabilityOutput<"knowledge.jobs.read">;
 
-test("knowledge uses one paused Automations plan, admits a durable manual occurrence, aborts on deletion and stays deleted after restart", async () => {
+test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a deleted user plan retired after restart", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-knowledge-jobs-"));
   const vaultPath = path.join(dir.path, "vault");
   const desktopUserData = path.join(dir.path, "desktop");
@@ -79,21 +79,31 @@ test("knowledge uses one paused Automations plan, admits a durable manual occurr
     }) as Promise<CapabilityResult<T>>;
   const call = async <T>(capability: string, input?: object, intentKey?: string) => result(await invoke<T>(capability, input, intentKey));
   const getPlan = () => call<PlanState>("knowledge.jobs.plan", { stage: "consolidate" });
-  const editPlan = <T extends PlanWrite["change"]>(write: Omit<Extract<PlanWrite, { change: T }>, "intentId">) => {
+  const mutate = async (operation: "createUser" | "update" | "pause" | "resume" | "delete" | "runNow", input: object) => {
     const intentId = randomUUID();
-    return call<{ outcome: string; plan?: PlanSummary }>("automations.plans.submit", { ...write, intentId }, intentId);
+    return PlanMutationResultSchema.parse(await call(`automations.plans.${operation}`, { ...input, intentId }));
+  };
+  const ref = ({ planId, revision }: PlanRef) => ({ planId, expectedRevision: revision });
+  const change = async (operation: "createUser" | "update" | "pause" | "resume" | "delete", input: object) => {
+    const saved = await mutate(operation, input);
+    if (saved.outcome !== "completed") throw new Error(JSON.stringify(saved));
+    return saved.plan;
   };
   try {
     engine = await start();
     expect(await call<Run>("knowledge.jobs.run", { stage: "consolidate" })).toMatchObject({ state: "blocked", reason: "model-unconfigured" });
     const plan = (await getPlan()).plan!;
-    expect(plan).toMatchObject({ planId: "knowledge-consolidate", intent: "paused" });
-    const directory = await call<{ plans: PlanSummary[] }>("automations.plans.list", { plugin: "notes" });
-    expect(directory.plans.map(({ planId }) => planId).sort()).toEqual(["knowledge-compile", "knowledge-consolidate", "knowledge-extract", "knowledge-index"]);
+    expect(plan.intent).toBe("paused");
+    const directory = PlanListPageSchema.parse(await call("automations.plans.list", { sourcePlugin: "notes", limit: 100 }));
+    expect(directory.plans.map(({ target }) => target)).toEqual(expect.arrayContaining([
+      { kind: "wiki", id: engine.vault.id },
+      ...["extract", "index", "consolidate"].map((id) => ({ kind: "knowledge-stage", id })),
+    ]));
+    expect(directory.plans).toHaveLength(4);
     expect(directory.plans.find(({ planId }) => planId === plan.planId)).toMatchObject({ revision: plan.revision });
-    const updated = await editPlan<"reschedule">({ change: "reschedule", planId: plan.planId, expectedRevision: plan.revision, trigger: { kind: "interval", every: 30, unit: "minutes" } });
-    expect(updated).toMatchObject({ outcome: "completed", plan: { intent: "paused", trigger: { every: 30, unit: "minutes" } } });
     await call("knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint, model: "fixture-model" });
+    const updated = await change("update", { ...ref(plan), patch: { "trigger.every": 1800 } });
+    expect(updated).toMatchObject({ intent: "paused", scheduleSummary: "每 1800 秒" });
 
     const input = { stage: "consolidate", sourceIds: [source.sourceId], scope };
     const key = "m07a-manual-occurrence";
@@ -102,16 +112,13 @@ test("knowledge uses one paused Automations plan, admits a durable manual occurr
     if (first.state === "blocked") throw new Error(first.reason);
     await expect.poll(() => calls).toBe(1);
     await expect.poll(async () => (await call<Job>("knowledge.jobs.read", { jobId: first.runId })).state).toBe("no-op");
-    await expect
-      .poll(() => call<PlanOccurrence>("automations.plans.readOccurrence", { occurrenceId: first.occurrenceId }))
-      .toMatchObject({
-        timing: { trigger: "manual" },
-        plan: { planId: plan.planId, revision: updated.plan!.revision },
-        state: "completed",
-      });
-    const history = await call<PlanOccurrence>("automations.plans.readOccurrence", { occurrenceId: first.occurrenceId });
-    expect(history.frozenInput).not.toHaveProperty("input");
-    expect((await getPlan()).plan).toMatchObject({ intent: "paused", revision: updated.plan!.revision });
+    const readOccurrence = async () => OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId: first.occurrenceId }));
+    await expect.poll(readOccurrence).toMatchObject({
+      occurrence: { timing: { trigger: "manual" }, plan: { planId: plan.planId, revision: updated.revision }, state: "no-change", frozenInputRef: expect.any(String) },
+      effects: [{ state: "completed", domainRef: { kind: "knowledge-run", id: first.occurrenceId } }],
+    });
+    expect(await call("automations.plans.readOccurrence", { occurrenceId: first.occurrenceId })).not.toHaveProperty("occurrence.frozenInput");
+    expect((await getPlan()).plan).toMatchObject({ intent: "paused", revision: updated.revision });
 
     blocked = true;
     const second = await call<Run>("knowledge.jobs.run", input, "m07a-cancel-manual");
@@ -122,12 +129,12 @@ test("knowledge uses one paused Automations plan, admits a durable manual occurr
     await expect.poll(async () => (await call<Job>("knowledge.jobs.read", { jobId: second.runId })).state).toBe("cancelled");
 
     requestClosed = false;
-    const enabled = await editPlan<"set-intent">({ change: "set-intent", planId: plan.planId, expectedRevision: updated.plan!.revision, intent: "enabled" });
+    const enabled = await change("resume", ref(updated));
     const third = await call<Run>("knowledge.jobs.run", input, "m07a-pause-manual");
     if (third.state === "blocked") throw new Error(third.reason);
     await expect.poll(() => calls).toBe(3);
-    const paused = await editPlan<"set-intent">({ change: "set-intent", planId: plan.planId, expectedRevision: enabled.plan!.revision, intent: "paused" });
-    expect(paused).toMatchObject({ outcome: "completed", plan: { intent: "paused" } });
+    const paused = await change("pause", ref(enabled));
+    expect(paused.intent).toBe("paused");
     await expect.poll(() => requestClosed).toBe(true);
     await expect.poll(async () => (await call<Job>("knowledge.jobs.read", { jobId: third.runId })).state).toBe("cancelled");
 
@@ -145,16 +152,29 @@ test("knowledge uses one paused Automations plan, admits a durable manual occurr
     engine = await start();
 
     requestClosed = false;
-    const fifth = await call<Run>("knowledge.jobs.run", input, "m07a-delete-manual");
-    if (fifth.state === "blocked") throw new Error(fifth.reason);
+    expect(await mutate("delete", ref(paused))).toMatchObject({ outcome: "not-accepted", error: { kind: "forbidden" } });
+    const backgroundFile = "Docs/Background.md";
+    fixture.put(backgroundFile, "A fresh source explicitly approved for background extraction");
+    await call("knowledge.sources.configure", {
+      registration: { kind: "vault", path: backgroundFile }, expectedRevision: "r0", scope,
+      permissions: { recall: true, model: true, extract: true, wiki: true }, retain: false, admission: "auto",
+    });
+    const userPlan = await change("createUser", {
+      actionId: "notes.knowledge.run", target: { kind: "knowledge-stage", id: "extract" },
+      trigger: { kind: "interval", every: 3600, unit: "seconds" }, intent: "paused", params: {},
+    });
+    const fifth = await mutate("runNow", ref(userPlan));
+    if (fifth.outcome !== "admitted") throw new Error(JSON.stringify(fifth));
     await expect.poll(() => calls).toBe(5);
-    expect(await editPlan<"delete">({ change: "delete", planId: plan.planId, expectedRevision: paused.plan!.revision })).toMatchObject({ outcome: "completed", plan: { intent: "deleted" } });
+    const retired = await change("delete", ref(userPlan));
+    expect(retired).toMatchObject({ planId: userPlan.planId, state: "retired", nextAt: null });
     await expect.poll(() => requestClosed).toBe(true);
-    await expect.poll(async () => (await call<Job>("knowledge.jobs.read", { jobId: fifth.runId })).state).toBe("cancelled");
+    await expect.poll(async () => (await call<Job>("knowledge.jobs.read", { jobId: fifth.occurrence.occurrenceId })).state).toBe("cancelled");
     await engine.shutdown();
     engine = await start();
-    expect(await call<Run>("knowledge.jobs.run", { stage: "consolidate" })).toMatchObject({ state: "blocked", reason: "plan-unavailable" });
-    expect(await getPlan()).toMatchObject({ plan: null });
+    expect(await getPlan()).toMatchObject({ plan: { planId: paused.planId, revision: paused.revision, intent: "paused" } });
+    expect(await call("automations.plans.read", { planId: retired.planId })).toMatchObject({ state: "retired", revision: retired.revision, nextAt: null });
+    expect(await mutate("runNow", ref(retired))).toMatchObject({ outcome: "not-accepted" });
     expect(calls).toBe(5);
     await call("plugins.setEnabled", { id: "automations", enabled: false });
     expect(await call<Run>("knowledge.jobs.run", { stage: "extract" })).toMatchObject({ state: "blocked", reason: "scheduler-unavailable" });
@@ -190,15 +210,12 @@ test("opening a Vault recovers a missed dirty wake for the enabled index plan on
     const intentId = randomUUID();
     expect(
       await call(
-        "automations.plans.submit",
+        "automations.plans.resume",
         {
-          change: "set-intent",
-          intent: "enabled",
           planId: status.plan!.planId,
           expectedRevision: status.plan!.revision,
           intentId,
         },
-        intentId,
       ),
     ).toMatchObject({ outcome: "completed" });
     await engine.shutdown();
