@@ -520,31 +520,33 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             </Button>
           </div>
         )}
-        <PageHead
-          title={titles[activeSection]!}
-          description={activeSection === "discover" ? "在安装前核对这个包所需的权限。" : "管理此 Vault 的内置功能与已安装扩展。"}
-          actions={
-            <div data-control-toolbar="">
-              {activeSection === "discover" ? (
-                <Button onClick={() => onSection("installed")}>返回插件中心</Button>
-              ) : (
-                <>
-                  {onNavigate && (
-                    <Button icon={House} onClick={() => onNavigate("home")}>
-                      固定卡片
+        <div className="plugin-center-header" data-control-toolbar="">
+          <PageHead
+            title={titles[activeSection]!}
+            description={activeSection === "discover" ? "在安装前核对这个包所需的权限。" : "管理此 Vault 的内置功能与已安装扩展。"}
+            actions={
+              <>
+                {activeSection === "discover" ? (
+                  <Button onClick={() => onSection("installed")}>返回插件中心</Button>
+                ) : (
+                  <>
+                    {onNavigate && (
+                      <Button icon={House} onClick={() => onNavigate("home")}>
+                        固定卡片
+                      </Button>
+                    )}
+                    <Button variant="primary" icon={PackageOpen} data-testid="plugin-discover-open" onClick={() => onSection("discover")}>
+                      发现插件
                     </Button>
-                  )}
-                  <Button variant="primary" icon={PackageOpen} data-testid="plugin-discover-open" onClick={() => onSection("discover")}>
-                    发现插件
-                  </Button>
-                </>
-              )}
-              <Button icon={RefreshCw} aria-label="刷新插件状态" onClick={() => void reread()}>
-                刷新
-              </Button>
-            </div>
-          }
-        />
+                  </>
+                )}
+                <Button icon={RefreshCw} aria-label="刷新插件状态" onClick={() => void reread()}>
+                  刷新
+                </Button>
+              </>
+            }
+          />
+        </div>
         <div className="shell-system-scroll hu-scroll plugin-center-content">
           {readOnly && <Banner data-testid="plugin-readonly">此 Vault 为只读，可查看当前选择与运行情况。</Banner>}
           {vault.isError && (
