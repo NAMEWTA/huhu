@@ -1663,8 +1663,10 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       expect(repeat).toMatchObject({ outcome: "admitted" });
       if (repeat.outcome !== "admitted") throw new Error("重扫运行请求未受理");
       expect(repeat.occurrence.occurrenceId).not.toBe(first.occurrenceId);
-      await expect.poll(() => scanReceipts(repeat.occurrence.operationRef)).toMatchObject({ executions: [] });
       expect(await again()).toEqual(repeat);
+      await expect.poll(async () => (await planHistory()).occurrences.find(({ occurrenceId }) => occurrenceId === repeat.occurrence.occurrenceId)?.state, { timeout: 45_000 }).toBe("no-change");
+      expect((await planHistory()).occurrences).toHaveLength(2);
+      expect(await scanReceipts(repeat.occurrence.operationRef)).toMatchObject({ executions: [] });
       expect(await runs()).toMatchObject([{ runId, dispatchId }]);
       expect(responses.requests).toHaveLength(1);
       expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
