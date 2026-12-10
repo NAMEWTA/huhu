@@ -59,6 +59,22 @@ describe("EngineClient", () => {
     await expect(client.capabilities(signal)).rejects.toThrow("无效的能力目录");
   });
 
+  test("重登后用当前 cookie 查询原意图或操作 ID，失效后冻结查询", async () => {
+    const endpoint = { ...browserEndpoint };
+    const request = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => Response.json({ ok: true, data: { state: "completed" } }));
+    const client = new EngineClient(endpoint, request);
+    await expect(client.readOperation({ capability: "tasks.create", intentKey: "previous-write" })).resolves.toEqual({ state: "completed" });
+    const [url, init] = request.mock.calls[0]!;
+    expect(String(url)).toBe(endpoint.baseUrl + "/api/v1/operations?capability=tasks.create&intentKey=previous-write");
+    expect(new Headers(init?.headers).has("authorization")).toBe(false);
+    const lookup = { operationId: "1ecd751c-38f9-44d7-afee-cbd1e2978c62" };
+    request.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    await expect(client.readOperation(lookup)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(String(request.mock.calls[1]![0])).toBe(endpoint.baseUrl + "/api/v1/operations?operationId=" + lookup.operationId);
+    await expect(client.readOperation(lookup)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   test("浏览器能力发现返回 401 时冻结该会话，之后的业务写入不会发出", async () => {
     const entry = { ...browserEndpoint };
     const lifetime = browserSessionLifetime(entry)!;

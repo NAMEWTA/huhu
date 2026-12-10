@@ -65,7 +65,7 @@ test("SSH management grants bind a named MCP credential, enforce owner receipts 
     const choice = (capability: string, exposed: boolean) => desktop("gateway.update", { capability, exposed });
     for (const capability of [configure, hostGet, prepare, jobGet, preview, routeEdit]) await choice(capability, true);
     await desktop("gateway.mcp.update", { enabled: true });
-    const createToken = async (name: string) => z.object({ id: z.string(), token: z.string() }).parse(await desktop("gateway.tokens.create", { name }));
+    const createToken = async (name: string) => z.object({ id: z.string(), token: z.string() }).parse(await desktop("access.keys.create", { purpose: "tool", name }));
     const manager = await createToken("SSH manager fixture");
     const legacy = await createToken("Existing MCP credential");
     const endpoint = () => `http://127.0.0.1:${engine!.port}/mcp`;
@@ -221,7 +221,7 @@ test.each(["cli", "mcp"] as const)("%s SSH Vault settings are individually autho
       return result.data;
     };
     await success("gateway.mcp.update", { enabled: true });
-    const { token } = z.object({ token: z.string() }).parse(await success("gateway.tokens.create", { name: "SSH settings fixture" }));
+    const { token } = z.object({ token: z.string() }).parse(await success("access.keys.create", { purpose: "tool", name: "SSH settings fixture" }));
     const endpoint = () => `http://127.0.0.1:${engine!.port}/mcp`;
     let session = entry === "mcp" ? await openRecoverableMcpSession(endpoint(), token) : undefined;
     const name = (capability: string) => (entry === "mcp" ? capability.replaceAll(".", "_") : capability);

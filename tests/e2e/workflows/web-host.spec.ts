@@ -35,13 +35,13 @@ async function openSharedApp(options: Parameters<typeof openCandidateDesktop>[0]
   return { ...(await openApp(options.vault ? { HUHU_VAULT: options.vault } : {}, options.prepareVault)), confirmEngine: undefined };
 }
 
-async function visitInvite(page: Page, link: string, origin: string) {
+async function visitWebKey(page: Page, link: string, origin: string) {
   try {
     const target = new URL(link);
-    if (target.origin === "null" || target.origin !== origin) throw new Error("Web 邀请的访问来源不符");
+    if (target.origin === "null" || target.origin !== origin) throw new Error("Web Key 链接的访问来源不符");
     await page.goto(link);
   } catch {
-    throw new Error("无法打开合成 Web 邀请");
+    throw new Error("无法打开测试 Web Key 链接");
   }
 }
 
@@ -107,7 +107,7 @@ test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作�
     const capability = "homecli.workspaces.local.list";
     const mcpName = capability.replaceAll(".", "_");
     await call(desktop.page, "gateway.update", { capability, exposed: true });
-    const { token } = await call<{ token: string }>(desktop.page, "gateway.tokens.create", { name: "homecli cutover" });
+    const { token } = await call<{ token: string }>(desktop.page, "access.keys.create", { purpose: "tool", name: "homecli cutover" });
     await call(desktop.page, "gateway.mcp.update", { enabled: true });
     const cli = packaged ? path.join((await candidatePackage()).resources, "cli", "cli.mjs") : path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
     const invokeCli = async (...args: string[]) => {
@@ -138,7 +138,7 @@ test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作�
   ]);
 });
 
-test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板保存重开", async () => {
+test("两把 Key 与三个会话：按 Key 撤销与看板保存重开", async () => {
   const testInfo = test.info();
   test.skip(!browserBinary, "当前环境未安装 Playwright Chromium 或 Microsoft Edge");
   test.setTimeout(packaged ? 180_000 : 120_000);
@@ -239,11 +239,11 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
       [a, a, b].map(async (link) => {
         const context = await browser!.newContext();
         const tab = await context.newPage();
-        await visitInvite(tab, link, webOrigin);
+        await visitWebKey(tab, link, webOrigin);
         await expect(tab.getByTestId("home-dashboard")).toBeVisible();
         expect(await tab.evaluate(() => "huhuHost" in window)).toBe(false);
         const current = new URL(tab.url());
-        expect(current.hash === "", "浏览器应移除邀请片段").toBe(true);
+        expect(current.hash === "", "浏览器应移除 Web Key 片段").toBe(true);
         expect(current.origin).toBe(webOrigin);
         return tab;
       }),
@@ -251,7 +251,7 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
     const [first, second, other] = browsers;
     await test.step("F18 HTTP 凭据从工作台事件流隔离，撤销一枚后另一枚仍可使用", async () => {
       const control = await page.evaluate(async () => (await window.huhuHost.engine()).baseUrl);
-      const makeToken = (name: string) => call<{ id: string; token: string }>(page, "gateway.tokens.create", { name });
+      const makeToken = (name: string) => call<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name });
       const firstCredential = await makeToken("F18 first");
       const secondCredential = await makeToken("F18 second");
       const probe = (token: string) =>
@@ -288,10 +288,10 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
       expect(await probe(firstCredential.token)).toBe(403);
       expect(await probe(secondCredential.token)).toBe(403);
       expect(await capabilities(firstCredential.token)).toBe(200);
-      await call(page, "gateway.tokens.revoke", { id: firstCredential.id });
+      await call(page, "access.keys.revoke", { id: firstCredential.id });
       expect(await probe(firstCredential.token)).toBe(401);
       expect(await capabilities(secondCredential.token)).toBe(200);
-      await call(page, "gateway.tokens.revoke", { id: secondCredential.id });
+      await call(page, "access.keys.revoke", { id: secondCredential.id });
     });
 
     await expect.poll(() => key(accessA.id)).toMatchObject({ sessions: 2 });
@@ -320,7 +320,7 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
     await expect(drawer).toHaveCount(0);
     await expect(navButton).toBeFocused();
 
-    // MO06：获邀 Web 同样从抽屉打开同一份导览，完成后焦点回到导航按钮，原页面与邀请会话不受影响
+    // MO06：获邀 Web 同样从抽屉打开同一份导览，完成后焦点回到导航按钮，原页面与 Web 会话不受影响
     await navButton.click();
     await drawer.getByTestId("drawer-tour").click();
     const tour = other!.getByTestId("workbench-tour");
@@ -395,7 +395,7 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
     await confirmation.getByRole("button", { name: "确认撤销" }).click();
     await expect.poll(keys).toMatchObject([{ id: accessB.id, sessions: 1 }]);
     await Promise.all([first!, second!].map((tab) => expect(tab.getByRole("alert").filter({ hasText: "浏览器会话已失效" })).toBeVisible({ timeout: 12_000 })));
-    await visitInvite(first!, a, webOrigin);
+    await visitWebKey(first!, a, webOrigin);
     await expect(first!.getByRole("alert")).toContainText("Web Key 无效或已撤销");
     await other!.reload();
     await expect(otherBoard).toBeVisible();
@@ -483,7 +483,7 @@ test("Web 分享：两份邀请和三个浏览器会话，单份撤销与看板�
   ]);
 });
 
-test("F06 浏览器刷新前询问，重开后恢复未提交正文", async () => {
+test("F06 浏览器刷新前询问，重登查询原意图并恢复草稿", async () => {
   test.skip(!browserBinary, "当前环境未安装 Playwright Chromium 或 Microsoft Edge");
   const desktop = await openSharedApp({
     identityAttachment: "web-draft-candidate-identity",
@@ -503,7 +503,7 @@ test("F06 浏览器刷新前询问，重开后恢复未提交正文", async () =
     const page = await browser.newPage();
     const link = new URL(access.link);
     link.pathname = "/notes/" + encodeURIComponent(noteName);
-    await visitInvite(page, link.href, access.origin);
+    await visitWebKey(page, link.href, access.origin);
     const editor = prose(page);
     await expect(editor).toContainText("桌面初始正文");
     const latest = "离场前的最后输入";
@@ -534,17 +534,56 @@ test("F06 浏览器刷新前询问，重开后恢复未提交正文", async () =
     await editor.click();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.insertText("仅在撤销前的会话出现");
-    const localDrafts = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("huhu:note-draft:")));
+    const localDrafts = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("huhu:web-draft:")));
     await expect.poll(localDrafts).toHaveLength(1);
-    await call(desktop.page, "access.keys.revoke", { id: access.id });
-    await expect(page.getByRole("alert")).toContainText("浏览器会话已失效");
-    expect(await localDrafts()).toHaveLength(1);
-    expect(readFileSync(path.join(desktop.vault, noteName), "utf8")).not.toContain("仅在撤销前的会话出现");
+    const capability = "tasks.create";
+    const intentKey = crypto.randomUUID();
+    const title = "重登后核对原意图";
+    const submitted = await page.request.post(new URL("/api/v1/call", access.origin).href, {
+      headers: { origin: access.origin },
+      data: { capability, input: { title, type: "human" }, requestId: crypto.randomUUID(), intentKey },
+    });
+    expect(submitted.status()).toBe(200);
+    await submitted.dispose();
+    const lookup = async () => {
+      const response = await page.request.get(new URL("/api/v1/operations", access.origin).href, { params: { capability, intentKey } });
+      try {
+        return await response.json();
+      } finally {
+        await response.dispose();
+      }
+    };
+    const ended = await page.request.delete(new URL("/api/v1/session", access.origin).href, { headers: { origin: access.origin } });
+    expect(ended.status()).toBe(204);
+    await ended.dispose();
+    await expect(page.getByLabel("Web Key", { exact: true })).toBeVisible();
+    await page.getByLabel("Web Key", { exact: true }).fill(new URLSearchParams(link.hash.slice(1)).get("key")!);
+    await page.getByRole("button", { name: "登录", exact: true }).click();
+    await expect(page.getByTestId("note-draft-restore")).toBeVisible();
+    await expect(editor).not.toContainText("仅在撤销前的会话出现");
+    expect(await lookup()).toMatchObject({ ok: true, data: { state: "completed", result: { ok: true, data: { title } } } });
+    await page.getByTestId("note-draft-restore").click();
+    await expect(editor).toContainText("仅在撤销前的会话出现");
     const { listener } = await call<HostAccessStatus>(desktop.page, "host.status", {});
     const other = await createWebAccess(desktop.page, listener, "另一枚草稿 Key");
     const otherLink = new URL(other.link);
     otherLink.pathname = link.pathname;
+    // Switch the live session through a same-document Key link, then return to the original draft.
     await connectWebWorkbench(page, otherLink.href);
+    await page.getByRole("button", { name: "保留草稿并继续" }).click();
+    expect(await lookup()).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    await expect(page.getByTestId("note-draft-restore")).toHaveCount(0);
+    await expect(editor).not.toContainText("仅在撤销前的会话出现");
+    await connectWebWorkbench(page, link.href);
+    await page.getByTestId("note-draft-restore").click();
+    await expect(editor).toContainText("仅在撤销前的会话出现");
+    await call(desktop.page, "access.keys.revoke", { id: access.id });
+    await expect(page.getByRole("alert")).toContainText("浏览器会话已失效");
+    expect(await localDrafts()).toHaveLength(1);
+    expect(readFileSync(path.join(desktop.vault, noteName), "utf8")).not.toContain("仅在撤销前的会话出现");
+    await connectWebWorkbench(page, otherLink.href);
+    await page.getByRole("button", { name: "保留草稿并继续" }).click();
+    expect(await lookup()).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     await expect(editor).toContainText(latest);
     await expect(page.getByTestId("note-draft-restore")).toHaveCount(0);
     await expect(editor).not.toContainText("仅在撤销前的会话出现");

@@ -94,7 +94,7 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     await expect(policy.locator('[data-cap="notes.read"]')).toContainText("服务已关闭");
 
     await call(page, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(page, "gateway.tokens.create", { name: "UX14 fixture" });
+    const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "UX14 fixture" });
     const rpc = await openClient(page, token);
     const { result: listed } = await rpc("tools/list");
     const cached = listed.tools.find(({ name }: { name: string }) => name === "notes_list");
@@ -256,7 +256,7 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
     await preview.getByRole("button", { name: "保存选择" }).click();
     await expect(panel.getByRole("status").filter({ hasText: "已保存 2 项工具选择" })).toBeVisible();
 
-    const token = await call<{ token: string }>(page, "gateway.tokens.create", { name: "U08 fixture" });
+    const token = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "U08 fixture" });
     await call(page, "gateway.mcp.update", { enabled: true });
     const rpc = await openClient(page, token.token);
     const listed = async (): Promise<string[]> => (await rpc("tools/list")).result.tools.map(({ name }: { name: string }) => name);
@@ -348,7 +348,7 @@ test("P1 Gateway 添加本地 stdio、检查并开放 echo，重开 Vault 后公
     await fromWorkbench(page, "mcp.sources.setEnabled", { ...sourceRef(source), enabled: true });
     await call(page, "gateway.update", { capability: "vault.info", exposed: true });
     await call(page, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(page, "gateway.tokens.create", { name: "MCP E2E" });
+    const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "MCP E2E" });
     const rpc = await openClient(page, token);
     expect((await rpc("tools/list")).result.tools).toEqual(expect.arrayContaining([expect.objectContaining({ name: "vault_info" }), expect.objectContaining({ name: "e2e_repo__echo" })]));
     expect((await rpc("tools/call", { name: "e2e_repo__echo", arguments: { value: "round trip" } })).result.structuredContent).toEqual({ value: "round trip" });
@@ -411,7 +411,7 @@ test("关闭发布后短检结束即回收，停插件和切库无旧连接", as
     const {
       mcp: { url },
     } = await status();
-    const issue = async (name: string) => (await call<{ token: string }>(page, "gateway.tokens.create", { name })).token;
+    const issue = async (name: string) => (await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name })).token;
     const first = await issue("Lifecycle first");
     const second = await issue("Lifecycle peer");
     const old = await openRecoverableMcpSession(url, first);
@@ -502,7 +502,7 @@ test("L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权�
     await publication(page, catalog, source.sourceId, "echo", true);
     await fromWorkbench(page, "mcp.sources.setEnabled", { ...sourceRef(source), enabled: true });
     await call(page, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(page, "gateway.tokens.create", { name: "账本联合验收" });
+    const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "账本联合验收" });
     const rpc = await openClient(page, token);
     const tool = "ledger_records_list";
     const echo = "ledger_fixture__echo";
@@ -600,7 +600,7 @@ test("P2 导入三个本地来源、聚合同名工具、刷新分页目录并�
     }
     await call(page, "gateway.update", { capability: "vault.info", exposed: true });
     await call(page, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(page, "gateway.tokens.create", { name: "P2 local test" });
+    const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "P2 local test" });
     const rpc = await openClient(page, token);
     const expected = ["vault_info", "repo__echo", "http_repo__echo", "sse_repo__echo"];
     expect((await rpc("tools/list")).result.tools.map(({ name }: { name: string }) => name)).toEqual(expected);
@@ -681,7 +681,7 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
     await selectEntry("catalog_page__review");
     await detail.getByRole("button", { name: "启用来源", exact: true }).click();
     await call(page, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(page, "gateway.tokens.create", { name: "UI catalog" });
+    const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "UI catalog" });
     const rpc = await openClient(page, token);
     expect((await rpc("tools/list")).result.tools).toContainEqual(expect.objectContaining({ name: "catalog_page__echo" }));
     expect((await rpc("tools/call", { name: "catalog_page__echo", arguments: { value: "目录工具" } })).result.structuredContent).toEqual({ value: "目录工具" });
@@ -767,7 +767,7 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
     await register("denied_source", "拒绝认证来源", upstream.url);
     await register("roots_source", "协议不兼容来源", incompatible.url);
     await call(desktop, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(desktop, "gateway.tokens.create", { name: "Delete preview fixture" });
+    const { token } = await call<{ token: string }>(desktop, "access.keys.create", { purpose: "tool", name: "Delete preview fixture" });
     const rpc = await openClient(desktop, token);
     expect((await rpc("tools/list")).result.tools).toEqual(expect.arrayContaining([expect.objectContaining({ name: "remove_source__echo" }), expect.objectContaining({ name: "keep_source__echo" })]));
     const tool = (namespace: string) => ({ name: namespace + "__echo", arguments: { value: namespace } });

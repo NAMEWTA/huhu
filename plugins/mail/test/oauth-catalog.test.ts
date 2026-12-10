@@ -67,7 +67,7 @@ engineTest(
           output: expect.any(Object),
         });
       }
-      const issued = await call("gateway.tokens.create", { name: "Mail catalog fixture" });
+      const issued = await call("access.keys.create", { purpose: "tool", name: "Mail catalog fixture" });
       expect(issued.ok).toBe(true);
       const { token } = z.object({ token: z.string() }).parse(issued.ok ? issued.data : undefined);
       expect(await discovered(token)).toEqual([]);

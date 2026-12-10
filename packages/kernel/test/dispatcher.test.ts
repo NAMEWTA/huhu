@@ -258,6 +258,29 @@ describe("Dispatcher 管线", () => {
     await d.call("desktop", req("tasks.create", { title: "a" }, "key-aaaa"));
     expect(code((await d.call("desktop", req("tasks.create", { title: "b" }, "key-aaaa"))) as never)).toBe("IDEMPOTENCY_MISMATCH");
   });
+  test("同一 Web Key 重登后复用普通幂等结果，并能在 Engine 重开后查询持久回执", async () => {
+    const { dir } = setup();
+    const reopen = () => setup({ operations: { ledger: new OperationReceipts(path.join(dir, "operations.ndjson")), vaultInstance: "vault" } });
+    const first = reopen();
+    const write = req("tasks.create", { title: "web" }, "web-retry");
+    const result = await first.d.call("web:one", write, undefined, "key-a");
+    expect(result.ok).toBe(true);
+    expect(await first.d.call("web:two", write, undefined, "key-a")).toEqual(result);
+    expect(first.calls()).toBe(1);
+    const stored = new IdempotencyStore(path.join(first.dir, "idem.ndjson"));
+    expect(stored.lookup(JSON.stringify(["vault", "web", "key-a"]), write.capability, "web-retry", write.input)).toMatchObject({ hit: true, result });
+    expect((await first.d.call("web:three", write, undefined, "key-b")).ok).toBe(true);
+    expect(first.calls()).toBe(2);
+
+    const lookup = { capability: write.capability, intentKey: "recover-original" };
+    const durable = await first.d.call("web:one", { ...write, ...lookup }, undefined, "key-a");
+    expect(durable).toMatchObject({ ok: true, opId: expect.any(String) });
+    const next = reopen();
+    expect(next.d.readOperation("web:later", "key-a", lookup)).toMatchObject({ ok: true, data: { state: "completed", result: durable } });
+    expect(next.d.readOperation("web:other", "key-b", lookup)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(await next.d.call("web:later", { ...write, ...lookup }, undefined, "key-a")).toEqual(durable);
+    expect(next.calls()).toBe(0);
+  });
   test("幂等记录持久化后重启仍有效", async () => {
     const s = setup();
     await s.d.call("desktop", req("tasks.create", { title: "a" }, "key-aaaa"));

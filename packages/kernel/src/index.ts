@@ -27,7 +27,6 @@ export * from "./plugins/external.js";
 export * from "./capabilities/external-plugins.js";
 export { ModuleCredentials, type CredentialAction, type CredentialOwner, type CredentialState, type CredentialSummary } from "./credentials/module-credentials.js";
 export { CredentialError, LocalProtectionError, type CredentialErrorCode, type LocalCredentialProtection } from "./credentials/protection.js";
-export { WebShareService } from "./server/web-share.js";
 export { PublicHostConfigService, type PublicHostOptions, type PublicHostStartMode, type PublicHostStatus } from "./server/public-host-config.js";
 export { registerPublicHostCapabilities } from "./capabilities/public-host.js";
 export { createPublicHostHttpHandler, createPublicMcpHttpHandler, type PublicHostHttpOptions } from "./server/public-host-http.js";
@@ -39,7 +38,6 @@ export { createPublicWebSessionHttp, type PublicWebSessionHttp, type PublicWebSe
 export { WebSessions, type WebSessionGeneration, type WebSessionPolicy, type WebSessionPrincipal } from "./server/web-sessions.js";
 export { TransferHandles, type AuthorizedDownload, type AuthorizedUpload, type StagedUpload } from "./server/transfer-handles.js";
 export { createTransferHttpHandler, type TransferHttpOptions } from "./server/transfer-http.js";
-export { registerWebShareCapabilities } from "./capabilities/web-share.js";
 export * from "./knowledge-access.js";
 export { modelEndpoint, postModelJson, type ModelOperation, type ModelTransportResult } from "./model-transport.js";
 export { AutomationCheckpoints, automationIntentId } from "./automation-checkpoints.js";

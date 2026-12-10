@@ -386,7 +386,7 @@ test("只重试失败的建任务效果，并始终沿用原任务和原发生�
 
 async function toolsFor(entry: ExternalEntry, engine: RunningEngine) {
   await invoke(engine, "plugins.setEnabled", { id: "mcp", enabled: true });
-  const { token } = await invoke<{ token: string }>(engine, "gateway.tokens.create", { name: "automations-domain-fixture" });
+  const { token } = await invoke<{ token: string }>(engine, "access.keys.create", { purpose: "tool", name: "automations-domain-fixture" });
   await invoke(engine, "gateway.mcp.update", { enabled: true });
   return { external: await externalToolEntry(entry, engine, token), token };
 }

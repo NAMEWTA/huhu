@@ -93,7 +93,7 @@ export function registerSystemCapabilities(
       status(): GatewayMcpStatus;
       update(settings: { enabled: boolean; port?: number }): GatewayMcpStatus;
     };
-    tokens: Pick<GatewayTokens, "list" | "create" | "revoke">;
+    tokens: Pick<GatewayTokens, "list">;
   },
   external?: Pick<ExternalPlugins, "admission" | "contentDigest" | "trust">,
 ): () => void {
@@ -297,45 +297,6 @@ export function registerSystemCapabilities(
         if (!gateway?.mcp) throw errors.invalidInput("MCP 监听器不可用");
         return gateway.mcp.update({ enabled, ...(port !== undefined && { port }) });
       },
-    }),
-    registerKernelCapability(registry, {
-      name: "gateway.tokens.list",
-      plugin: "kernel",
-      scope: "read",
-      risk: "high",
-      exposable: true,
-      defaultExposed: false,
-      input: z.object({}),
-      output: z.array(z.object({ id: z.string(), name: z.string(), createdAt: z.string() })),
-      handler: ({ caller, subject, session }) =>
-        toolKeys()
-          .filter(({ id }) => isWorkbenchCaller(caller) || caller === "cli" || (caller === "http" && id === (session?.credentialId ?? subject)))
-          .map(({ id, name, createdAt }) => ({ id, name, createdAt })),
-    }),
-    registerKernelCapability(registry, {
-      name: "gateway.tokens.create",
-      plugin: "kernel",
-      scope: "admin",
-      risk: "high",
-      exposable: false,
-      defaultExposed: false,
-      input: z.object({ name: z.string().min(1).max(60) }),
-      output: z.object({ id: z.string(), token: z.string() }),
-      handler: (_c, i) => {
-        if (!gateway) throw errors.invalidInput("HTTP 服务未启用");
-        return gateway.tokens.create({ name: i.name, purpose: "tool" });
-      },
-    }),
-    registerKernelCapability(registry, {
-      name: "gateway.tokens.revoke",
-      plugin: "kernel",
-      scope: "admin",
-      risk: "high",
-      exposable: false,
-      defaultExposed: false,
-      input: z.object({ id: z.string() }),
-      output: z.object({ revoked: z.boolean() }),
-      handler: (_c, i) => ({ revoked: gateway && toolKeys().some(({ id }) => id === i.id) ? gateway.tokens.revoke(i.id) : false }),
     }),
     registerKernelCapability(registry, {
       name: "gateway.update",

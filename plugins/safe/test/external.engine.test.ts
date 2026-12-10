@@ -122,7 +122,7 @@ engineTest(
       const allow = async (capability: string, exposed: boolean) => {
         expect(success(await desktop("gateway.update", { capability, exposed }))).toMatchObject({ exposed });
       };
-      const makeHttp = async () => success<{ token: string; id: string }>(await desktop("gateway.tokens.create", { name: "safe synthetic tool" }));
+      const makeHttp = async () => success<{ token: string; id: string }>(await desktop("access.keys.create", { purpose: "tool", name: "safe synthetic tool" }));
       const http = await makeHttp();
       const other = await makeHttp();
       const httpCall = (name: string, input: unknown = {}, key?: string) => request(e, http.token, name, input, key);
@@ -140,7 +140,7 @@ engineTest(
       const live = await open({ mcp: true });
       const control = (name: string, input: unknown = {}) => request(live, live.rendererToken, name, input);
       const set = async (capability: string, exposed: boolean) => success(await control("gateway.update", { capability, exposed }));
-      const auth = async () => success<{ token: string; id: string }>(await control("gateway.tokens.create", { name: "safe synthetic tool" }));
+      const auth = async () => success<{ token: string; id: string }>(await control("access.keys.create", { purpose: "tool", name: "safe synthetic tool" }));
       const principal = await auth(),
         otherPrincipal = await auth();
       const external = (name: string, input: unknown = {}, key?: string) => request(live, principal.token, name, input, key);
@@ -282,7 +282,7 @@ engineTest(
       const own = sessionOf(success<Status>(await desktop("safe.status")));
       const made = success<Created>(await desktop("safe.entries.create", { session: own, expectedRevision: 0, name: "Revocation fixture", accounts: [{ account: "fixture", password: marker }] }));
       for (const name of ["safe.status", "safe.entries.update", "safe.accounts.reveal"]) await allow(name, true);
-      const { token } = success<{ token: string }>(await desktop("gateway.tokens.create", { name: "revocation fixture" }));
+      const { token } = success<{ token: string }>(await desktop("access.keys.create", { purpose: "tool", name: "revocation fixture" }));
       const outside = (name: string, input: unknown = {}, key?: string) => request(e, token, name, input, key);
       const session = sessionOf(success<Status>(await outside("safe.status")));
       const entry = { session, entryId: made.entryId };
@@ -361,12 +361,12 @@ engineTest(
         return reading;
       }
 
-      const revokable = success<{ id: string; token: string }>(await desktop("gateway.tokens.create", { name: "second bearer" }));
+      const revokable = success<{ id: string; token: string }>(await desktop("access.keys.create", { purpose: "tool", name: "second bearer" }));
       const revokableSession = sessionOf(success<Status>(await request(e, revokable.token, "safe.status")));
       const account = { ...entry, accountId: made.accountIds[0]! };
       const bearer = await readDuringRevocation(
         () => requestResponse(e, revokable.token, "safe.accounts.reveal", { ...account, session: revokableSession }),
-        () => desktop("gateway.tokens.revoke", { id: revokable.id }),
+        () => desktop("access.keys.revoke", { id: revokable.id }),
       );
       expect(bearer.status).toBe(401);
       expect(bearer.headers.get("cache-control")).toBe("no-store");
@@ -401,7 +401,7 @@ engineTest(
 );
 
 engineTest(
-  "同源已登录 Web 使用同一条目和会话代，邀请撤销丢弃在途读取",
+  "同源已登录 Web 使用同一条目和会话代，Web Key 撤销丢弃在途读取",
   async () => {
     await fixture(async (open, temp) => {
       const assets = path.join(temp, "web");
@@ -409,11 +409,9 @@ engineTest(
       writeFileSync(path.join(assets, "index.html"), "<!doctype html><title>Safe synthetic fixture</title>");
       const e = await open({ webAssetsDir: assets });
       const desktop = (name: string, input: unknown = {}) => request(e, e.rendererToken, name, input);
-      const origin = success<{ addresses: { url: string }[] }>(await desktop("web.share.start", { mode: "local" })).addresses[0]!.url;
-      const invitation = success<{ id: string; links: string[] }>(await desktop("web.invitations.create"));
-      const invite = new URLSearchParams(new URL(invitation.links[0]!).hash.slice(1)).get("invite");
-      if (!invite) throw new Error("Missing synthetic web invitation");
-      const join = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${invite}` } });
+      const origin = success<{ addresses: { url: string }[] }>(await desktop("host.configure", { enabled: true, bind: "127.0.0.1", port: 0 })).addresses[0]!.url;
+      const key = success<{ id: string; token: string }>(await desktop("access.keys.create", { name: "Safe 工作台", purpose: "web" }));
+      const join = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${key.token}` } });
       expect(join.status).toBe(204);
       const cookie = join.headers.get("set-cookie")?.split(";")[0];
       if (!cookie) throw new Error("Missing synthetic web session cookie");
@@ -445,7 +443,7 @@ engineTest(
       const reading = web("safe.accounts.reveal", subject);
       try {
         await started(ready.promise, reading);
-        expect(success(await desktop("web.invitations.revoke", { id: invitation.id }))).toMatchObject({ revoked: true });
+        expect(success(await desktop("access.keys.revoke", { id: key.id }))).toMatchObject({ revoked: true });
       } finally {
         release.resolve();
       }

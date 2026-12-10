@@ -2,6 +2,7 @@ import { chromium, expect, test, type Browser } from "@playwright/test";
 import { existsSync } from "node:fs";
 import type {} from "../../../apps/desktop/src/renderer/env.js";
 import { openApp } from "../../../tests/e2e/helpers/launch.js";
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../../../tests/e2e/helpers/public-workbench.js";
 import { aiFixture } from "./fixtures/ai.js";
 import { openImapFixture, type FixtureImapMessage } from "./fixtures/imap.js";
 
@@ -211,13 +212,11 @@ test("桌面和 Web 工作台批准外部邮件 AI 请求，工具只能发送�
     const identity = { ...box, localMessageId: message.localMessageId };
     const { sourceDigest } = await desktop<{ sourceDigest: string }>("mail.messages.loadBody", identity);
     for (const name of ["mail.ai.prepare", "mail.ai.chat"]) await desktop("gateway.update", { capability: name, exposed: true });
-    const { token } = await desktop<{ token: string }>("gateway.tokens.create", { name: "AI approval UI fixture" });
-    const share = await desktop<{ state: string }>("web.share.start", { mode: "local", port: 0 });
-    expect(share.state).toBe("running");
-    const { links } = await desktop<{ links: string[] }>("web.invitations.create");
+    const { token } = await desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "AI approval UI fixture" });
+    const access = await createWebAccess(page, await startLocalHost(page), "Mail 工作台");
     browser = await chromium.launch({ headless: true });
     const web = await browser.newPage();
-    await web.goto(links[0]!);
+    await connectWebWorkbench(web, access.link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
 
     for (const workbench of [page, web]) {

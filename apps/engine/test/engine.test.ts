@@ -926,7 +926,7 @@ describe("Engine 启动与关闭", () => {
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: JSON.stringify({ capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }),
       });
-    const created = ((await (await call(e1, e1.rendererToken, "gateway.tokens.create", { name: "脚本" })).json()) as R).data as { id: string; token: string };
+    const created = ((await (await call(e1, e1.rendererToken, "access.keys.create", { purpose: "tool", name: "脚本" })).json()) as R).data as { id: string; token: string };
     expect(created.token).toMatch(/^huhu_/);
     const stored = readFileSync(path.join(dir, ".huhu/gateways.json"), "utf8");
     expect(stored).not.toContain(created.token); // 只保存哈希
@@ -935,12 +935,12 @@ describe("Engine 启动与关闭", () => {
     await allowTools(e1, "vault.info");
     expect(((await (await call(e1, created.token, "vault.info")).json()) as R).ok).toBe(true);
     expect(((await (await call(e1, created.token, "safe.status")).json()) as R).error?.code).toBe("CAPABILITY_NOT_EXPOSED"); // 外部入口规则同样适用
-    expect(((await (await call(e1, created.token, "gateway.tokens.list")).json()) as R).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
+    expect(((await (await call(e1, created.token, "access.keys.list")).json()) as R).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
     await e1.shutdown();
     const e2 = await boot({ vaultPath: dir });
     engines.push(e2);
     expect(((await (await call(e2, created.token, "vault.info")).json()) as R).ok).toBe(true);
-    expect(((await (await call(e2, e2.rendererToken, "gateway.tokens.revoke", { id: created.id })).json()) as R).data).toEqual({ revoked: true });
+    expect(((await (await call(e2, e2.rendererToken, "access.keys.revoke", { id: created.id })).json()) as R).data).toEqual({ revoked: true });
     expect((await call(e2, created.token, "vault.info")).status).toBe(401);
     expect(readFileSync(path.join(dir, ".huhu/gateways.json"), "utf8")).not.toContain("脚本");
   }, 30_000);
@@ -1159,7 +1159,7 @@ describe("Engine 启动与关闭", () => {
         idempotencyKey: crypto.randomUUID(),
       });
     const create = async (name: string) => {
-      const result = await manage("gateway.tokens.create", { name });
+      const result = await manage("access.keys.create", { purpose: "tool", name });
       expect(result.ok).toBe(true);
       return result.data as unknown as { id: string; token: string };
     };
@@ -1185,7 +1185,7 @@ describe("Engine 启动与关闭", () => {
     const ping = (token: string) => fetch(`http://127.0.0.1:${e.port}/api/v1/capabilities`, { headers: { authorization: `Bearer ${token}` } });
     expect((await ping(a.token)).status).toBe(200);
     expect((await ping(b.token)).status).toBe(200);
-    expect((await manage("gateway.tokens.revoke", { id: a.id })).ok).toBe(true);
+    expect((await manage("access.keys.revoke", { id: a.id })).ok).toBe(true);
     expect((await ping(a.token)).status).toBe(401);
     expect((await ping(b.token)).status).toBe(200);
     expect(await upgrade(a.token, "/ws/events")).toBe(401);
@@ -1310,7 +1310,7 @@ describe("Engine 启动与关闭", () => {
     const cap = await callTool("inbox_capture", { body: "来自 MCP HTTP", source: "quick" });
     expect(JSON.parse(cap.content[0]?.text ?? "{}").source).toBe("http");
     // 另一网关令牌也可初始化。关闭 MCP 后立即 404。
-    const tok = ((await call("gateway.tokens.create", { name: "mcp 客户端" })).data as { token: string }).token;
+    const tok = ((await call("access.keys.create", { purpose: "tool", name: "mcp 客户端" })).data as { token: string }).token;
     const independent = await openMcpSession(endpoint, tok);
     expect((await mcpRequest(endpoint, tok, listRequest, independent)).status).toBe(200);
     await call("gateway.mcp.update", { enabled: false });

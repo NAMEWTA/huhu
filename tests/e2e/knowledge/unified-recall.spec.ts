@@ -18,7 +18,7 @@ test("M04 CLI 与真实 MCP SDK 共用记忆修订和原文证据", async () => 
   try {
     await engineReady(page);
     const scope = { projectId: "项目 A", scopeId: "scope-projecta" };
-    const credential = await call<{ id: string; token: string }>(page, "gateway.tokens.create", { name: "M04 synthetic fixture" });
+    const credential = await call<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "M04 synthetic fixture" });
     await call(page, "gateway.mcp.update", { enabled: false });
     const policy = await call<{ revision: string }>(page, "knowledge.policy.read", {});
     await call(page, "knowledge.policy.update", {

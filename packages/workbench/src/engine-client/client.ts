@@ -1,4 +1,4 @@
-import type { CapabilityResult, HuhuEvent, WorkbenchEndpoint } from "@huhu/contracts";
+import type { CapabilityOperationLookup, CapabilityResult, HuhuEvent, WorkbenchEndpoint } from "@huhu/contracts";
 
 export type EngineEndpoint = WorkbenchEndpoint;
 
@@ -100,6 +100,17 @@ export class EngineClient {
     return result.map(({ name }) => ({ name }));
   }
 
+  /** Query the original write under this endpoint's authenticated identity. */
+  async readOperation<T>(lookup: CapabilityOperationLookup, signal?: AbortSignal): Promise<T> {
+    const headers = new Headers();
+    if (this.endpoint.host.kind === "desktop") headers.set("authorization", `Bearer ${this.endpoint.host.token}`);
+    const url = new URL("/api/v1/operations", this.endpoint.baseUrl);
+    url.search = new URLSearchParams(lookup).toString();
+    const requestSignal = this.signalFor(signal);
+    const response = await this.fetchImpl(url, { headers, cache: "no-store", ...(requestSignal && { signal: requestSignal }) });
+    return this.result<T>(response);
+  }
+
   async call<T>(capability: string, input: unknown = {}, opts: CallOptions = {}): Promise<T> {
     const signal = this.signalFor(opts.signal);
     const idempotencyKey = opts.idempotencyKey ?? (opts.write ? createRequestId() : undefined);
@@ -112,12 +123,16 @@ export class EngineClient {
       body: JSON.stringify(body),
       ...(signal ? { signal } : {}),
     });
+    return this.result<T>(res, opts.write);
+  }
+
+  private async result<T>(res: Response, write = false): Promise<T> {
     this.rejectExpired(res);
     let json: CapabilityResult<T>;
     try {
       json = (await res.json()) as CapabilityResult<T>;
     } catch {
-      throw new CapabilityError("INTERNAL", `引擎返回了无法解析的响应（HTTP ${res.status}）`, opts.write ? { outcome: "unknown" } : undefined);
+      throw new CapabilityError("INTERNAL", `引擎返回了无法解析的响应（HTTP ${res.status}）`, write ? { outcome: "unknown" } : undefined);
     }
     if (!json.ok) throw new CapabilityError(json.error.code, json.error.message, json.error.details);
     return json.data;

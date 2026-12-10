@@ -1286,8 +1286,8 @@ const exerciseOAuthEngine = async (
       return result.data as Status;
     };
     for (const capability of ["mail.oauth.begin", "mail.oauth.status", "mail.oauth.cancel"]) await call("gateway.update", { capability, exposed: true });
-    const a = await call<{ id: string; token: string }>("gateway.tokens.create", { name: "Mail test A" });
-    const b = await call<{ id: string; token: string }>("gateway.tokens.create", { name: "Mail test B" });
+    const a = await call<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "Mail test A" });
+    const b = await call<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "Mail test B" });
     const sharedKey = randomUUID();
     const inputA = { provider: "gmail", email: "lost-reply@example.invalid" };
     const inputB = { provider: "gmail", email: "second-token@example.invalid" };

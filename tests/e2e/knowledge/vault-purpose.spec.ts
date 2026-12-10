@@ -47,7 +47,7 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     const bootstrap = await web.request.get(origin + "/api/v1/bootstrap");
     expect(bootstrap.ok()).toBe(true);
     const { sessionId } = (await bootstrap.json()) as { sessionId: string };
-    const token = await call<{ id: string; token: string }>(page, "gateway.tokens.create", { name: "目录用途夹具" });
+    const token = await call<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "目录用途夹具" });
     const policy = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});
     await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: ["web:" + sessionId, "cli", "mcp:" + token.id].map((subject) => ({ subject, scope, purposes: ["recall", "evidence"] })) });
     const resources = { "knowledge.scopes": [scope.scopeId] };

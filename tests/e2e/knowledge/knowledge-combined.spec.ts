@@ -84,7 +84,7 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
     expect(boxBefore.messages[0]?.text).toBe("host-box 原句");
     expect(labBefore.messages[0]?.text).toBe("host-lab 原句");
 
-    const key = await call<{ id: string; token: string }>(page, "gateway.tokens.create", { name: "M11 synthetic consumer" });
+    const key = await call<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "M11 synthetic consumer" });
     const policy = await call<{ revision: string }>(page, "knowledge.policy.read", {});
     await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: ["cli", "mcp:" + key.id].map((subject) => ({ subject, scope, purposes: ["recall", "evidence"] })) });
     const resources = { "knowledge.scopes": [scope.scopeId] };
