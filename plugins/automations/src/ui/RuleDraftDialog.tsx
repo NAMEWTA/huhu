@@ -5,7 +5,7 @@ import { planIntentId } from "./PlanScheduleControls.js";
 import { RuleEditor, type EditableRule, type RuleDraft, type RuleTemplate } from "./RuleEditor.js";
 import { describeCron } from "./cron-presets.js";
 import { uncertainPlanWrite } from "./plan-write.js";
-import { useDraftDismissal } from "./use-draft-dismissal.js";
+import { useDraftDismissal } from "@huhu/workbench";
 
 type SaveRequest = { key: string; capability: string; input: unknown };
 

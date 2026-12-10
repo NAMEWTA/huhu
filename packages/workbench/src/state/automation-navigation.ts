@@ -1,4 +1,4 @@
-import { PlanOccurrenceLinkSchema, type PlanOccurrenceLink, type PlanSummary } from "@huhu/contracts";
+import { PlanOccurrenceLinkSchema, type PlanOccurrenceLink, type PlanSource } from "@huhu/contracts";
 import { randomUuidV4 } from "../engine-client/client.js";
 export type { PlanOccurrenceLink } from "@huhu/contracts";
 
@@ -47,9 +47,9 @@ export function writeAutomationOccurrenceLink(vaultId: string, link: PlanOccurre
   window.dispatchEvent(new Event(AUTOMATION_OCCURRENCE_NAVIGATION));
 }
 
-let pendingSource: { vaultId: string; plan: Pick<PlanSummary, "planId" | "source"> } | undefined;
+let pendingSource: { vaultId: string; plan: { planId: string; source: PlanSource } } | undefined;
 
-export function requestAutomationSource(vaultId: string, plan: Pick<PlanSummary, "planId" | "source">): void {
+export function requestAutomationSource(vaultId: string, plan: { planId: string; source: PlanSource }): void {
   pendingSource = { vaultId, plan };
 }
 

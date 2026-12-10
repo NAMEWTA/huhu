@@ -2,7 +2,7 @@ import { createTaskReminderWrite, futureReminderTime } from "@huhu/contracts";
 import { Button, Field, FormDialog, ScheduledInstantField, Select } from "@huhu/ui";
 import { CapabilityError, createPlanIntentId, useCapability, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { useId, useState, useSyncExternalStore } from "react";
-import { useDraftDismissal } from "./use-draft-dismissal.js";
+import { useDraftDismissal } from "@huhu/workbench";
 
 export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { onClose(): void; onSaved(planId: string): void; registerLeaveGuard: ModuleProps["registerLeaveGuard"] }) {
   const engine = useEngine();

@@ -4,7 +4,7 @@ import { URL as FileURL } from "node:url";
 import { checkExitParticipants, type ExitRequest } from "@huhu/workbench";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { useDraftDismissal } from "../src/ui/use-draft-dismissal.js";
+import { useDraftDismissal } from "@huhu/workbench";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };

@@ -1,8 +1,10 @@
 import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
-import type { PlanSummary } from "@huhu/contracts";
+import type { PlanListPageSchema } from "@huhu/contracts";
 import { Button, ChoiceSegmented, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, SlideDrawer, TabStrip, stripTabId, useNarrowNavigation, type StripTab, type TerminalControl } from "@huhu/ui";
 import { Activity, FileText, FolderOpen, FolderTree, GitBranch, History, Monitor, PanelBottom, PanelLeft, PanelLeftClose, PanelRight, Plus, Search, Server, SquareTerminal, X } from "lucide-react";
-import { terminalToken, AutomationPlanLink,
+import {
+  terminalToken,
+  AutomationPlanLink,
   CapabilityError,
   createRequestId,
   host,
@@ -2647,15 +2649,20 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 }
 
 function SessionPlanLinks({ sessionId, onNavigate }: { sessionId: string; onNavigate: ModuleProps["onNavigate"] }) {
-  const plans = useCapability<{ plans: PlanSummary[] }>("automations.plans.list", {
-    source: { plugin: "homecli", object: { kind: "homecli-session", id: sessionId } },
+  const plans = useCapability<typeof PlanListPageSchema._output>("automations.plans.list", {
+    limit: 100,
+    actionId: "homecli.observe.status",
+    sourcePlugin: "homecli",
+    sourceObject: { kind: "homecli-observation", id: sessionId },
   });
   if (!plans.data?.plans.length) return null;
   return (
     <div className="hu-row" aria-label="原会话的状态观察">
-      {plans.data.plans.map((plan) => (
-        <AutomationPlanLink key={plan.planId} planId={plan.planId} onNavigate={onNavigate} label={`管理观察 · ${plan.title}`} />
-      ))}
+      {plans.data.plans
+        .filter((p) => p.state !== "retired")
+        .map((plan) => (
+          <AutomationPlanLink key={plan.planId} planId={plan.planId} onNavigate={onNavigate} label={`管理观察 · ${plan.title}`} />
+        ))}
     </div>
   );
 }

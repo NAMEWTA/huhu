@@ -1,5 +1,6 @@
 import { Button, Dialog } from "@huhu/ui";
-import { registerExitParticipant, type ExitParticipant, type ModuleProps } from "@huhu/workbench";
+import { registerExitParticipant, type ExitParticipant } from "./state/exit-participants.js";
+import type { ModuleProps } from "./contributions.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface DismissalState {

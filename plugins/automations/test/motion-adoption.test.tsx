@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({
   calls: [] as { capability: string; input: unknown }[],
+  readOnly: false,
+  revision: "r1",
   release: undefined as undefined | (() => void),
 }));
 
@@ -31,6 +33,10 @@ const plan = (id: string, title: string) => ({
   nextAt: null,
   owner: { scope: "vault" },
 });
+const occurrence = {
+  occurrence: { occurrenceId: "original-occurrence", plan: { planId: "plan-1", revision: "r1" }, timing: { trigger: "manual" }, phase: "acknowledged", state: "unknown" },
+  effects: ["unknown", "completed", "failed"].map((state, i) => ({ effectId: "effect-" + i, occurrenceId: "original-occurrence", domainRef: { kind: "task", id: "target" }, state, operationRef: "op-" + i, safeSummary: "任务效果" })),
+};
 const plans = [plan("plan-1", "晨间提醒"), plan("plan-2", "周报整理")];
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
@@ -41,7 +47,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     call: (capability: string, input: unknown) => {
       harness.calls.push({ capability, input });
       if (capability === "automations.plans.delete") return new Promise((resolve) => (harness.release = () => resolve({ outcome: "completed", plan: plans[0] })));
-      return Promise.resolve(null);
+      return Promise.resolve(occurrence);
     },
   };
   const result = (data: unknown) => ({ data, error: null, isPending: false, isError: false, isFetching: false, isSuccess: true, refetch: async () => undefined });
@@ -51,16 +57,21 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
     useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei", error: null, retry: () => undefined }),
     useModuleIcons: () => ({}),
+    useHasCapability: () => true,
     useDiscoveredCapabilities: () => result([]),
     useTaskAutomationViews: () => undefined,
     useCapability: (name: string, input?: { planId?: string | null }) => {
       switch (name) {
+        case "automations.plans.readOccurrence":
+          return result(occurrence);
         case "automations.plans.list":
           return result({ plans, nextCursor: null });
-        case "automations.plans.read":
-          return result(plans.find(({ planId }) => planId === input?.planId) ?? null);
+        case "automations.plans.read": {
+          const selected = plans.find(({ planId }) => planId === input?.planId);
+          return result(selected ? { ...selected, actionId: "tasks.observe.activity" } : null);
+        }
         case "vault.info":
-          return result({ readOnly: false });
+          return result({ readOnly: harness.readOnly });
         case "tasks.list":
           return result([{ id: "t1", title: "核对采购" }]);
         default:
@@ -74,6 +85,7 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", async (origina
   const actual = await original<typeof import("../../../packages/workbench/src/engine-client/react.js")>();
   return {
     ...actual,
+    useCapability: () => ({ data: { ...plans[0], revision: harness.revision }, refetch: async () => undefined }),
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
     useEngine: () => ({
       vaultId: "vault-auto",
@@ -118,6 +130,8 @@ beforeEach(() => {
     return { width: w, height: 600, top: 0, left: 0, right: w, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   harness.calls = [];
+  harness.readOnly = false;
+  harness.revision = "r1";
   harness.release = undefined;
   window.history.replaceState(null, "", "/");
   host = document.body.appendChild(document.createElement("div"));
@@ -195,5 +209,39 @@ test("删除确认的初始焦点在取消上，且说明删除的是哪个计�
   });
   expect(harness.calls.filter((c) => c.capability === "automations.plans.delete")).toHaveLength(1);
   expect(dialog.getAttribute("aria-busy")).toBe("true");
+  await act(async () => harness.release?.());
+});
+
+test("核实和重试各自的原效果，已完成效果和只读详情没有写入口", async () => {
+  const { OccurrenceDetail } = await import("../src/ui/OccurrenceDetail.js");
+  const show = () => act(() => root.render(<OccurrenceDetail id="original-occurrence" onNavigate={undefined} />));
+  await show();
+  for (const [id, label] of [
+    ["effect-0", "核实该效果"],
+    ["effect-2", "重试该效果"],
+  ]) {
+    const article = host.querySelector(`[data-effect-id="${id}"]`)!;
+    const button = article.querySelector("button");
+    expect(button?.textContent).toBe(label);
+    await click(button);
+    expect(harness.calls.at(-1)).toEqual({ capability: "automations.plans.recoverEffect", input: { planId: "plan-1", occurrenceId: "original-occurrence", effectId: id } });
+  }
+  expect(host.querySelector('[data-effect-id="effect-1"] button')).toBeNull();
+  harness.readOnly = true;
+  await show();
+  expect(host.textContent).not.toMatch(/核实该效果|重试该效果/);
+});
+test("来源暂停提交确认时看到的原修订，只读来源没有写入口", async () => {
+  const { SourcePlanFields } = await import("@huhu/workbench");
+  const show = (writable: boolean) => act(() => root.render(<SourcePlanFields planId="plan-1" writable={writable} changed={async () => {}} />));
+  const button = (label: string) => Array.from(document.querySelectorAll("button")).find((b) => b.textContent === label);
+  await show(false);
+  expect(button("暂停计划")).toBeUndefined();
+  await show(true);
+  await click(button("暂停计划"));
+  harness.revision = "r2";
+  await show(true);
+  await click(button("确认暂停计划"));
+  expect(harness.calls).toMatchObject([{ capability: "automations.plans.pause", input: { planId: "plan-1", expectedRevision: "r1", intentId: expect.any(String) } }]);
   await act(async () => harness.release?.());
 });
