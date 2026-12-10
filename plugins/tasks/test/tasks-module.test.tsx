@@ -303,8 +303,8 @@ test("接下来只显示非空分组，顺序为已逾期、今天、7 天内、
   const groups = all("task-group");
   expect(groups.map((group) => group.dataset["group"])).toEqual(["overdue", "today", "week", "later", "none"]);
   expect(groups[0]!.querySelector(".tasks-group-title")!.textContent).toContain("2 项");
-  expect(groups[0]!.querySelector("button")!.className).toContain("is-danger");
-  expect(groups[1]!.querySelector("button")!.className).toContain("is-warn");
+  expect(groups[0]!.querySelector("button")!.getAttribute("data-content-tone")).toBe("danger");
+  expect(groups[1]!.querySelector("button")!.getAttribute("data-content-tone")).toBe("warning");
   expect(all("task-row").map((row) => row.dataset["taskId"])).toEqual(["over-1", "over-2", "today", "week", "later", "none"]);
   // 点整行标题折叠。
   act(() => groups[0]!.querySelector("button")!.click());
