@@ -434,9 +434,6 @@
     gap: 5px;
     margin-inline-start: auto;
   }
-  .homecli-space-actions-row > .hu-btn {
-    white-space: nowrap;
-  }
   .homecli-space-meta {
     margin-block-start: 7px;
     flex-wrap: wrap;
@@ -459,17 +456,9 @@
     font-size: 11px;
     color: var(--muted);
   }
-  .homecli-space-actions.homecli-action-popover {
+  .homecli-space-actions {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    min-inline-size: 0;
-    inline-size: min(248px, var(--radix-popover-content-available-width, calc(100vw - 16px)));
-    max-block-size: var(--radix-popover-content-available-height, calc(100dvh - 16px));
-    overflow: hidden auto;
-    overscroll-behavior: contain;
-    padding: 5px;
-    background: var(--elevated);
-    box-shadow: var(--shadow-dialog);
+    inline-size: min(248px, var(--hu-popup-max-width, calc(100vw - 16px)));
   }
   .homecli-space-menu-title {
     display: flex;
@@ -497,23 +486,6 @@
     min-inline-size: 0;
     flex: 1;
   }
-  .homecli-space-actions.homecli-action-popover > .hu-btn,
-  .homecli-space-menu-scope > .homecli-space-menu-machine {
-    --control-icon-size: var(--control-compact-icon-size);
-    justify-content: start;
-    min-block-size: 31px;
-    min-inline-size: 0;
-    padding: 4px 8px;
-    gap: 9px;
-    line-height: 1.35;
-    text-align: start;
-    color: var(--text);
-  }
-  .homecli-space-actions button[role="menuitem"]:focus {
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
-    background: var(--muted-bg);
-  }
   .homecli-space-menu-scope {
     display: flex;
     align-items: center;
@@ -522,6 +494,8 @@
   }
   .homecli-space-menu-scope > .homecli-space-menu-machine {
     flex: 1;
+    justify-content: start;
+    min-inline-size: 0;
   }
   .homecli-space-menu-scope :is(.homecli-space-menu-machine > svg, .homecli-hc-check) {
     flex: none;
@@ -532,17 +506,13 @@
     overflow-wrap: anywhere;
     line-height: 1.35;
   }
-  .homecli-space-actions.homecli-action-popover > hr {
+  .homecli-space-actions > hr {
     margin: 4px 6px;
     border: 0;
     border-block-start: 1px solid var(--line);
   }
-  .homecli-space-actions.homecli-action-popover > .homecli-space-menu-delete,
   .homecli-hc-check-status[data-failed="true"] {
     color: var(--danger-text);
-  }
-  .homecli-space-actions.homecli-action-popover > .homecli-space-menu-delete:is(:focus, :hover):not(:disabled) {
-    background: var(--danger-bg);
   }
   .homecli-hc-check-announcement {
     position: absolute;
@@ -705,30 +675,6 @@
   .homecli-sidebar-hidden .homecli-sidebar-link {
     justify-content: center;
     padding-inline: 0;
-  }
-  .homecli-action-popover {
-    display: grid;
-    gap: 2px;
-    z-index: 100;
-    min-inline-size: 8rem;
-    max-block-size: var(--radix-popover-content-available-height);
-    overflow: auto;
-    padding: 4px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-popover);
-    background: var(--panel);
-    box-shadow: var(--shadow-popover);
-  }
-  .homecli-action-popover > .hu-btn {
-    justify-content: start;
-    min-block-size: 26px;
-    padding-inline: 8px;
-    text-align: start;
-  }
-  .homecli-action-popover > hr {
-    margin: 2px 0;
-    border: 0;
-    border-block-start: 1px solid var(--line);
   }
 
   .homecli-tools-tree,
@@ -1010,10 +956,6 @@
   }
   .homecli-workbench-footer > .hu-btn {
     flex: none;
-    min-block-size: 24px;
-    padding: 2px 4px;
-    font-size: 11px;
-    white-space: nowrap;
   }
   .homecli-footer-notice {
     flex: 1;

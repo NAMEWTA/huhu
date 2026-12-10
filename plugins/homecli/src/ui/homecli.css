@@ -106,20 +106,8 @@
     display: block;
     color: var(--muted);
   }
-  :is(.homecli-close-dialog, .homecli-launch-dialog).hu-modal-compact > .hu-modal-head {
-    padding: 16px 18px 8px;
-  }
-  :is(.homecli-close-dialog, .homecli-launch-dialog).hu-modal-compact > .hu-modal-head h2 {
-    font: 700 18px/1.35 var(--font-ui);
-  }
-  .homecli-launch-dialog.hu-modal-compact > .hu-modal-body {
-    padding: 0 18px;
-  }
   .homecli-launch-dialog .hu-form-primary {
     gap: 10px;
-  }
-  .homecli-close-dialog.hu-modal-compact > .hu-modal-body {
-    padding: 0 18px;
   }
   .homecli-close-dialog.hu-modal-compact .hu-modal-body > p {
     margin: 4px 0;
@@ -131,23 +119,6 @@
   }
   .homecli-close-dialog.hu-modal-compact .homecli-close-impacts {
     margin: 8px 0 0;
-  }
-  :is(.homecli-close-dialog, .homecli-launch-dialog).hu-modal-compact > .hu-modal-footer {
-    gap: 6px;
-    padding: 8px 18px 16px;
-  }
-  :is(.homecli-close-dialog, .homecli-launch-dialog).hu-modal-compact .hu-modal-footer > .hu-btn {
-    min-block-size: 31px;
-    padding: 4px 8px;
-  }
-  .homecli-close-dialog .homecli-close-confirm {
-    border-color: var(--danger-text);
-    background: transparent;
-    color: var(--danger-text);
-  }
-  .homecli-close-dialog .homecli-close-confirm:hover:not(:disabled) {
-    border-color: var(--danger-text);
-    background: var(--danger-bg);
   }
   .homecli-workspace-canvas {
     flex: 1 1 auto;
@@ -322,11 +293,6 @@
     font-size: calc(var(--font-size) + 5px);
     font-weight: 700;
   }
-  .homecli-workspace-empty > .hu-empty-state .hu-btn {
-    min-block-size: 30px;
-    padding: 4px 8px;
-    line-height: 1.35;
-  }
   .homecli-workspace-empty > .hu-empty-state .hu-empty-icon {
     inline-size: auto;
     block-size: auto;
@@ -366,11 +332,6 @@
   .homecli-parked-notice .hu-empty-state p {
     margin: 6px 0 14px;
     max-inline-size: 36rem;
-  }
-  .homecli-parked-notice .hu-btn {
-    min-block-size: 31px;
-    padding: 4px 8px;
-    color: var(--text);
   }
   .homecli-history-section {
     min-inline-size: 0;
@@ -685,9 +646,6 @@
   .homecli-settings-loading > span {
     block-size: 1em;
     inline-size: min(66%, 25rem);
-    background: var(--muted-bg);
-    border-radius: var(--radius-control);
-    animation: var(--motion-skeleton);
   }
   .homecli-row-main[aria-expanded="false"] > svg:first-child {
     transform: rotate(-90deg);

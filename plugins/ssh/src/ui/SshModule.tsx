@@ -911,7 +911,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
         <span className="ssh-dot" data-tone={connections.isError ? "off" : connections.isPending ? "busy" : "on"} />
         <span>{connections.isError ? "引擎不可用" : connections.isPending ? "正在读取引擎" : "引擎就绪"}</span>
         <span>{connectedCount} 个连接</span>
-        <Button variant="ghost" onClick={() => showTransfers(true)}>
+        <Button variant="ghost" controlSize="compact" onClick={() => showTransfers(true)}>
           传输中心
         </Button>
         <span className="ssh-status-hosts">{hosts.length} 台主机</span>

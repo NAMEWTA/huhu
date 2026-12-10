@@ -8,15 +8,6 @@
     min-block-size: 24px;
   }
 
-  .ssh-tool-button:where([aria-pressed="true"], [aria-expanded="true"]) {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-  }
-
-  .ssh-tool-button:disabled {
-    cursor: default;
-  }
-
   .ssh-floating-menu {
     max-inline-size: min(22rem, var(--hu-popup-max-width, 22rem));
   }

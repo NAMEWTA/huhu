@@ -221,10 +221,6 @@
   .safe-tag-filters {
     padding: 0 12px 12px;
   }
-  .safe-tag-filters .hu-btn[aria-pressed="true"] {
-    border-color: var(--accent-strong);
-    background: var(--accent-soft);
-  }
   .safe-tag-badge {
     display: inline-block;
     padding: 2px 7px;
@@ -272,10 +268,6 @@
     min-width: 0;
     word-break: break-all;
     font-size: 12px;
-  }
-  .safe-secret-row,
-  .safe-account-row {
-    transition: background-color var(--motion-fast) var(--ease-out);
   }
   @media (max-width: 760px) {
     .hu-safe-locked {

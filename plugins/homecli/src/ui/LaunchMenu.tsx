@@ -175,10 +175,10 @@ export function LaunchMenu({
       }}
       actions={(form) => (
         <>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="ghost" controlSize="compact" onClick={onClose} disabled={busy}>
             取消
           </Button>
-          <Button type="submit" form={form} variant="primary" data-testid={provider === "shell" ? "launch-shell" : "launch-submenu-start"} disabled={busy || !available || !!unavailable || !selected}>
+          <Button type="submit" form={form} variant="primary" controlSize="compact" data-testid={provider === "shell" ? "launch-shell" : "launch-submenu-start"} disabled={busy || !available || !!unavailable || !selected}>
             启动会话
           </Button>
         </>

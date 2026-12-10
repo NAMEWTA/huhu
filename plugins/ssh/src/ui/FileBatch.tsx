@@ -164,7 +164,7 @@ export function useFileBatch(side: Side, directory: string, entries: FileEntry[]
   const blocked = disabled || !directory || !batch.locations[opposite(side)] || batch.busy;
   return {
     controls: (
-      <Button disabled={blocked || !names.length} onClick={() => batch.submit({ side, directory, names })}>
+      <Button controlSize="compact" disabled={blocked || !names.length} onClick={() => batch.submit({ side, directory, names })}>
         {side === "local" ? "上传所选项目" : "下载所选项目"}
       </Button>
     ),

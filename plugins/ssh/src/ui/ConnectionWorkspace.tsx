@@ -374,7 +374,7 @@ export function ConnectionWorkspace({
       <footer className="ssh-panel-footer" hidden={panelTab !== "files"}>
         <span>{connected && sftpReady ? "SFTP 子系统可用" : "SFTP 尚未就绪"}</span>
         {desktop && (
-          <Button variant="ghost" onClick={onTransfers}>
+          <Button variant="ghost" controlSize="compact" onClick={onTransfers}>
             传输中心
           </Button>
         )}

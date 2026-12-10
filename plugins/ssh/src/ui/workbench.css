@@ -269,12 +269,6 @@
     color: var(--muted);
   }
 
-  .ssh-module-status .hu-btn,
-  .ssh-panel-footer .hu-btn {
-    min-block-size: 24px;
-    padding-block: 0;
-  }
-
   .ssh-status-hosts {
     margin-inline-start: auto;
   }

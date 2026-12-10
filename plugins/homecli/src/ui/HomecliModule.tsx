@@ -1815,7 +1815,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       <span role="status" className="homecli-footer-notice" title={notice ?? undefined}>
         {notice}
       </span>
-      <Button variant="ghost" onClick={() => setPalette("commands")}>
+      <Button variant="ghost" controlSize="compact" onClick={() => setPalette("commands")}>
         Ctrl+Shift+P 命令
       </Button>
     </footer>

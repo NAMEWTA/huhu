@@ -66,9 +66,9 @@ export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string
   if (!loaded.data)
     return (
       <div className="homecli-settings-loading" role="status" aria-label="正在读取智能体设置">
-        <span />
-        <span />
-        <span />
+        <span className="hu-skeleton" />
+        <span className="hu-skeleton" />
+        <span className="hu-skeleton" />
       </div>
     );
   const settings = loaded.data.settings;

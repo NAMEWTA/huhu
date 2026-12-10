@@ -113,7 +113,7 @@ export function FileTable({
               )}
               {shown.map(({ key, label }) => (
                 <th className="ssh-file-value-header" key={key} scope="col" aria-label={label} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
-                  <Button type="button" variant="ghost" onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}>
+                  <Button type="button" variant="ghost" controlSize={compact ? "compact" : "standard"} onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}>
                     {label} {sort.key === key && <span aria-hidden="true">{sort.desc ? "↓" : "↑"}</span>}
                   </Button>
                   {!compact && <FileColumnResize label={label} width={widthFor(key)} preview={(width) => setPreview(width === undefined ? undefined : { key, width })} save={(width) => persist(() => saveFileColumnWidth(key, width))} />}
