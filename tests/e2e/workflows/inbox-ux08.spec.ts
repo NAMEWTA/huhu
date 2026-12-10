@@ -31,11 +31,16 @@ const captureByTitle = async (page: Page, title: string) => {
 const detailOf = (page: Page, capture: Capture) => inbox(page).locator(`[data-layer="active"] article[data-detail-capture-id="${capture.id}"]`);
 const undoAction = (page: Page, message: string) => page.locator("[data-sonner-toast]").filter({ hasText: message }).getByRole("button", { name: "撤销", exact: true });
 
-test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达", async () => {
+test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达", async ({}, testInfo) => {
   test.setTimeout(150_000);
   const desktop = await openUxMotionApp();
   const { page } = desktop;
+  const tracing = page.context().tracing;
+  let tracingStarted = false;
+  let complete = false;
   try {
+    await tracing.start({ snapshots: true, screenshots: true });
+    tracingStarted = true;
     const window = await desktop.app.browserWindow(page);
     await window.evaluate((native) => native.setContentSize(1280, 860));
     await engineReady(page);
@@ -93,10 +98,48 @@ test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达
     await expect(search).toBeFocused();
 
     for (const { label, kind, record, title } of destinations) {
-      await row(page, record).click();
-      await inbox(page)
-        .getByRole("button", { name: `转为${label}`, exact: true })
-        .click();
+      const original = await captureByTitle(page, record);
+      expect(original).toMatchObject({ status: "pending", result: null, body: "转换前原始正文" });
+      const trigger = row(page, record).and(page.locator(`[data-record-id="${original.id}"] > [data-testid="capture-item"]`));
+      const detail = detailOf(page, original);
+      const pointer = await page.evaluateHandle(() => {
+        const hits: { type: string; recordId: string | null; testId: string | null; target: string | null }[] = [];
+        function observe(event: Event) {
+          if (!event.isTrusted || !(event.target instanceof Element)) return;
+          hits.push({
+            type: event.type,
+            recordId: event.target.closest("[data-record-id]")?.getAttribute("data-record-id") ?? null,
+            testId: event.target.closest("button")?.getAttribute("data-testid") ?? null,
+            target: event.target.localName,
+          });
+        }
+        document.addEventListener("pointerdown", observe, true);
+        document.addEventListener("click", observe, true);
+        return {
+          finish() {
+            document.removeEventListener("pointerdown", observe, true);
+            document.removeEventListener("click", observe, true);
+            const activeDetail = document.querySelector('[data-layer="active"] article[data-detail-capture-id]');
+            const currentRow = document.querySelector('[data-testid="capture-item"][aria-current="true"]');
+            return {
+              hits,
+              detailId: activeDetail?.getAttribute("data-detail-capture-id") ?? null,
+              detailTitle: activeDetail?.querySelector("h2")?.textContent ?? null,
+              selectedId: currentRow?.closest("[data-record-id]")?.getAttribute("data-record-id") ?? null,
+            };
+          },
+        };
+      });
+      try {
+        await trigger.click();
+        await expect(trigger).toHaveAttribute("aria-current", "true");
+        await expect(detail.getByRole("heading", { name: record, exact: true })).toBeVisible();
+      } finally {
+        const observation = await pointer.evaluate((listener) => listener.finish());
+        await pointer.dispose();
+        await testInfo.attach(`收件点击-${kind}`, { body: JSON.stringify({ expectedId: original.id, ...observation }), contentType: "application/json" });
+      }
+      await detail.getByRole("button", { name: `转为${label}`, exact: true }).click();
       const dialog = page.getByRole("dialog", { name: `转为${label}`, exact: true });
       await dialog.getByRole("textbox", { name: `${label}名称`, exact: true }).fill(title);
       const body = dialog.getByTestId("capture-body-input").getByLabel("内容", { exact: true });
@@ -106,11 +149,11 @@ test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达
       if (kind === "archive") await dialog.getByRole("combobox", { name: "档案类型" }).selectOption(types.path);
       await dialog.getByRole("button", { name: `创建${label}并完成处理` }).click();
       await expect(dialog).toBeHidden();
-      const link = inbox(page).getByRole("button", { name: `打开原${label}`, exact: true });
+      const link = detail.getByRole("button", { name: `打开原${label}`, exact: true });
       await expect(link).toBeVisible();
       await expect(inbox(page).getByText(`已转为${label} · ${title}`, { exact: true })).toBeVisible();
       const converted = await captureByTitle(page, record);
-      expect(converted).toMatchObject({ status: "processed", result: { kind, id: expect.any(String) } });
+      expect(converted).toMatchObject({ id: original.id, status: "processed", result: { kind, id: expect.any(String) } });
       expect(converted.body).toBe("转换前原始正文");
       await expect(inbox(page).getByText(converted.result!.id, { exact: true })).toHaveCount(0);
       await link.click();
@@ -136,8 +179,17 @@ test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect((await readInbox(page)).find(({ title }) => title === "需要跟进")).toMatchObject({ status: "pending", result: null });
     expect(await call(page, "tasks.list", {})).toEqual(expect.arrayContaining([expect.objectContaining({ title: "真实验收任务" })]));
+    complete = true;
   } finally {
-    await desktop.close();
+    try {
+      if (tracingStarted) {
+        const path = complete ? undefined : testInfo.outputPath("inbox-electron-renderer.zip");
+        await tracing.stop(path ? { path } : undefined);
+        if (path) await testInfo.attach("Electron 渲染端点击与 DOM", { path, contentType: "application/zip" });
+      }
+    } finally {
+      await desktop.close();
+    }
   }
 });
 
@@ -238,8 +290,11 @@ test("UX08 整理提醒从头部菜单打开，目录到达与草稿关闭均返
     const confirmation = page.getByRole("dialog", { name: "放弃未保存的更改？", exact: true });
     await expect(confirmation.getByRole("button", { name: "继续编辑" })).toBeFocused();
     await confirmation.getByRole("button", { name: "继续编辑" }).click();
+    await expect(confirmation).toBeHidden();
     await expect(plan).toBeVisible();
+    await expect(plan.locator(":focus")).toHaveCount(1);
     await page.keyboard.press("Escape");
+    await expect(confirmation.getByRole("button", { name: "继续编辑" })).toBeFocused();
     await confirmation.getByRole("button", { name: "放弃更改" }).click();
     await expect(plan).toBeHidden();
     await expect(menu).toBeFocused();
