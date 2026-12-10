@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, freemem, totalmem } from "node:os";
 import path from "node:path";
 import { sampleMotion, traceMotion } from "./motion-perf.js";
-import { readUxMotionTrace, traceUxMotion, uxMotionWindows } from "./ux-motion-trace.js";
+import { readUxMotionTrace, traceUxMotion, summarizeUxMotionActions, percentile, uxMotionBudget as budget, uxMotionRepetitions as repetitions } from "./ux-motion-trace.js";
 
 type Sample = Awaited<ReturnType<typeof sampleMotion>>;
 type Probe = Parameters<typeof sampleMotion>[1];
@@ -12,11 +12,7 @@ type Evidence = ReturnType<typeof uxMotionEvidence>;
 export type UxMotionEvidence = Evidence;
 export type MotionPointer = "mouse" | "touch";
 
-const repetitions = 20;
-const budget = { feedbackP95Ms: 100, slowFrame60HzMs: 33.4, frame120HzMs: 8.3, slowFramesPct: 5, longTaskMs: 50 };
 const output = path.resolve(process.env["HUHU_UX12_OUTPUT"] ?? "temp/dev/2026-12-06-whole-project-ux-and-apple-motion/ux12");
-
-const percentile = (values: number[], rank: number) => [...values].sort((a, b) => a - b)[Math.ceil(values.length * rank) - 1] ?? null;
 
 function availableMemoryKiB() {
   if (process.platform !== "linux") return null;
@@ -47,9 +43,11 @@ export function uxMotionEvidence(testInfo: TestInfo, scenario: string) {
     },
     stages,
     failure: null as string | null,
+    assertionFailures: [] as string[],
   };
   let stage: (typeof stages)[number];
   async function save() {
+    metrics.assertionFailures = testInfo.errors.map((error) => error.message ?? String(error));
     writeFileSync(metricsPath, JSON.stringify(metrics, null, 2) + "\n");
     await testInfo.attach("ux12-motion-metrics", { path: metricsPath, contentType: "application/json" });
     console.log(`[ux12] ${metricsPath}`);
@@ -95,57 +93,12 @@ export function uxMotionEvidence(testInfo: TestInfo, scenario: string) {
             });
           }
         });
-        const readWindow = uxMotionWindows(tracePath);
-        const grouped = new Map<string, (Sample & ReturnType<typeof readWindow>)[]>();
-        for (const { step } of samples) {
-          const label = step.mark.split(":")[1]!;
-          const rows = grouped.get(label) ?? [];
-          rows.push({ ...step, ...readWindow(step) });
-          grouped.set(label, rows);
-        }
         await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe("visible");
-        const actions = Array.from(grouped, ([label, rows]) => {
-          const frameWindowsObserved = rows.filter(({ frameWindow }) => frameWindow.complete).length;
-          const frames = rows.flatMap(({ frameWindow }) => frameWindow.gapsMs);
-          const completeFrames = frameWindowsObserved === repetitions && frames.length > 0;
-          const slow = (limit: number) => frames.filter((gap) => gap > limit).length;
-          const at60Hz = cadence.band === 60 && completeFrames ? (100 * slow(budget.slowFrame60HzMs)) / frames.length : null;
-          const at120Hz = cadence.band === 120 && completeFrames ? (100 * slow(budget.frame120HzMs)) / frames.length : null;
-          const presented = rows.flatMap(({ presentation }) => presentation.inputToPresentationMs ?? []);
-          const presentationP95Ms = percentile(presented, 0.95);
-          const work = rows.flatMap(({ rendererTrace }) => rendererTrace);
-          const layout = work.filter(({ name }) => name === "Layout");
-          const styles = work.filter(({ name }) => name === "UpdateLayoutTree" || name === "RecalculateStyles");
-          const workMs = (events: typeof work) => events.reduce((total, { dur }) => total + (dur ?? 0), 0) / 1_000;
-          return {
-            label,
-            samples: rows,
-            frameCount: frames.length,
-            frameWindowsObserved,
-            businessFeedbackP95Ms: percentile(
-              rows.map(({ feedbackMs }) => feedbackMs),
-              0.95,
-            ),
-            presentation: {
-              observed: presented.length,
-              expected: rows.length,
-              p95Ms: presentationP95Ms,
-              budgetMet: presented.length === repetitions && presentationP95Ms !== null ? presentationP95Ms <= budget.feedbackP95Ms : null,
-            },
-            slowFrames60HzPct: at60Hz,
-            framesOver8_3MsAt120HzPct: at120Hz,
-            traceWork: {
-              layoutCount: layout.length,
-              layoutMs: workMs(layout),
-              styleCount: styles.length,
-              styleMs: workMs(styles),
-              paintCount: work.filter(({ name }) => name === "Paint").length,
-              drawFrameCount: work.filter(({ name }) => name === "DrawFrame").length,
-            },
-            gcLongTasks: rows.flatMap((row) => row.longTasks).filter(({ cause }) => cause === "gc").length,
-            nonGcLongTasks: rows.flatMap((row) => row.longTasks).filter(({ cause }) => cause !== "gc").length,
-          };
-        });
+        const actions = summarizeUxMotionActions(
+          tracePath,
+          samples.map(({ step }) => step),
+          cadence.band,
+        );
         observation.summary = { cadence, actions, filmstripFrames: readUxMotionTrace(warmupPath).filter(({ name }) => name === "Screenshot").length };
         expect(actions.length, name).toBeGreaterThan(0);
         for (const action of actions) {
