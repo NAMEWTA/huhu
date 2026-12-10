@@ -3518,7 +3518,7 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     await editor.getByTestId("task-body").locator(".ProseMirror").fill("整理本周完成的事项");
     await page.getByTestId("task-save").click();
     await expect(page.getByTestId("task-detail")).toContainText("写周报"); // 保存后自动打开详情
-    await expect(page.getByTestId("detail-body")).toContainText("整理本周完成的事项");
+    await expect(page.getByTestId("task-detail").getByTestId("task-body")).toContainText("整理本周完成的事项");
 
     // 新建 2：无截止日，空标题不能保存
     await page.getByTestId("task-new").click();
@@ -3574,19 +3574,19 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     const detail = page.getByTestId("task-detail");
     await expect(detail.getByTestId("detail-title")).toHaveText("写周报");
 
-    // 编辑已有任务时，确认放弃才收起并保留原任务。
-    await detail.getByTestId("detail-edit").click();
-    await editor.getByLabel("任务名称").fill("不应保存的标题");
-    await editor.getByRole("button", { name: "取消", exact: true }).click();
-    await editor.getByRole("button", { name: "放弃修改", exact: true }).click();
-    await expect(editor).toHaveCount(0);
+    // 详情内取消草稿，原任务保持原值。
+    const inline = detail.getByTestId("task-detail-editor");
+    await inline.getByLabel("任务名称").fill("不应保存的标题");
+    await inline.getByRole("button", { name: "取消", exact: true }).click();
+
+    await expect(inline).toHaveCount(0);
     await expect(detail.getByTestId("detail-title")).toHaveText("写周报");
 
     // 编辑：改标题
     await detail.getByTestId("detail-edit").click();
-    await editor.getByLabel("任务名称").fill("写本周周报");
-    await editor.getByTestId("task-save").click();
-    await expect(editor).toBeHidden();
+    await inline.getByLabel("任务名称").fill("写本周周报");
+    await inline.getByTestId("detail-save").click();
+    await expect(inline).toBeHidden();
     await expect(detail).toHaveCount(1);
     await expect(detail.getByTestId("detail-title")).toHaveText("写本周周报");
     await expect

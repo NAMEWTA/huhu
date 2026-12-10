@@ -40,7 +40,9 @@ vi.mock("@huhu/workbench", () => ({
   SourcePlanFields: () => null,
   useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei" }),
   WorkbenchTimeZoneStatus: () => null,
-  AutomationPlanLink: ({ planId, label }: { planId: string; label: string }) => <button onClick={() => fixture.navigate(planId)}>{label}</button>,
+  useModuleIcons: () => ({ automations: true }),
+  writeAutomationPlanLink: vi.fn(),
+  localExitRequest: () => ({ signal: new AbortController().signal, waitForUser: (p: Promise<boolean>) => p }),
 }));
 const { MotionProvider } = await import("@huhu/ui");
 const { TaskReminderEditor } = await import("../../automations/src/ui/TaskReminderEditor.js");
@@ -184,7 +186,7 @@ test("创建时间按全局时区解释，响应丢失用原意图核对，多�
   expect(row("plan-second")).not.toBeNull();
 
   await click(button(`在中心管理 · 任务提醒：${task.title}`, row("plan-first")));
-  expect(fixture.navigate).toHaveBeenCalledWith("plan-first");
+  expect(fixture.navigate).toHaveBeenCalledWith("automations");
 });
 
 test("自动化缺失时显示原因；读取现有计划可用但写入受限时仍提供中心入口", async () => {

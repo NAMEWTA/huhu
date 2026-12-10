@@ -292,7 +292,6 @@ for (const convert of [false, true]) {
       await engineReady(page);
       await page.getByRole("button", { name: "任务", exact: true }).first().click();
       await page.getByRole("button", { name: `打开任务 ${title}` }).click();
-      await page.getByTestId("detail-edit").click();
       await expect(page.getByTestId("task-body").locator(".ProseMirror")).toContainText(initial + "描述改动你好");
     } finally {
       await close();
@@ -310,12 +309,11 @@ test("H05 已有任务经 TaskEditor 输入、撤销、再次组合、保存与�
     const openTask = async () => {
       await page.getByRole("button", { name: "任务", exact: true }).first().click();
       await page.getByRole("button", { name: `打开任务 ${title}` }).click();
-      await page.getByTestId("detail-edit").click();
     };
     await openTask();
-    const dialog = page.getByTestId("task-editor");
+    const dialog = page.getByTestId("task-detail-editor");
     const editor = dialog.getByTestId("task-body").locator(".ProseMirror");
-    const save = dialog.getByTestId("task-save");
+    const save = dialog.getByTestId("detail-save");
     const folder = path.join(vault, "Tasks");
     const filename = readdirSync(folder).find((entry) => entry.endsWith(".md"))!;
     const read = () => readFileSync(path.join(folder, filename), "utf8");

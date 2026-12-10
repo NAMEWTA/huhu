@@ -1,0 +1,59 @@
+import type { TaskDto } from "@huhu/contracts";
+import { localExitRequest, type EngineClient, type ExitParticipant, type ExitRequest } from "@huhu/workbench";
+import { draftFromTask, draftToWritable, type TaskDraft } from "../shared/draft.js";
+
+type Writable = ReturnType<typeof draftToWritable>;
+
+export function detailPatch(base: TaskDto, draft: TaskDraft): Partial<Writable> {
+  const before = draftToWritable(draftFromTask(base));
+  const after = draftToWritable(draft);
+  // The rich editor exposes LF offsets and strips the file BOM. Opening an existing
+  // task with a different Markdown envelope must not turn a title edit into a body write.
+  const editorBody = (text: string) => text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if (editorBody(after.body) === editorBody(before.body)) after.body = before.body;
+  return Object.fromEntries(Object.entries(after).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof Writable])));
+}
+
+export interface TaskDetailSnapshot {
+  taskId: string;
+  expectedVersion: string;
+  baseEditHash: TaskDto["editHash"];
+  patch: Partial<Writable>;
+  inFlight: { capability: "tasks.update"; intentKey: string; operationId?: string } | null;
+}
+
+export interface TaskDetailSession {
+  leave: ExitParticipant;
+  freeze(): TaskDetailSnapshot | null;
+}
+
+// Match the mounted client instance, including its authenticated session.
+type DetailOwner = Pick<EngineClient, "vaultId">;
+const active = new WeakMap<DetailOwner, TaskDetailSession>();
+
+export function registerTaskDetailSession(engine: DetailOwner, session: TaskDetailSession) {
+  active.set(engine, session);
+  return () => {
+    if (active.get(engine) === session) active.delete(engine);
+  };
+}
+
+/** Called synchronously by the session owner before unmounting an expired engine. */
+export function freezeTaskDetailDraft(engine: DetailOwner): TaskDetailSnapshot | null {
+  return active.get(engine)?.freeze() ?? null;
+}
+
+export function checkTaskDetailLeave(engine: DetailOwner, request: ExitRequest) {
+  return active.get(engine)?.leave(request) ?? true;
+}
+
+export function leaveTaskDetail(engine: DetailOwner, action: () => void) {
+  const permission = checkTaskDetailLeave(engine, localExitRequest("navigation"));
+  if (typeof permission === "boolean") {
+    if (permission) action();
+  } else {
+    void permission.then((allowed) => {
+      if (allowed) action();
+    });
+  }
+}

@@ -1,14 +1,14 @@
 import type { RichEditorPort } from "@huhu/editor/rich";
-import type { PlanSummary, TaskDto, TaskStatus } from "@huhu/contracts";
+import { TASK_AUTOMATION_ACTIONS, type TaskFolderTree, type TaskDto, type TaskStatus } from "@huhu/contracts";
+import { TaskEditor } from "./TaskEditor.js";
 import { Badge, Button, IconButton } from "@huhu/ui";
-import { requestOpenPath, SystemDeleteDialog, useCapability, useDiscoveredCapabilities, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
+import { SystemDeleteDialog, useCapability, useDiscoveredCapabilities, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { Bell, CalendarClock, CalendarDays, Copy, Folder, Paperclip, Pencil, Trash2, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "./i18n.js";
 import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
 import { TaskCompletion } from "./TaskRows.js";
-import { confirmsComposition, MAX_TITLE, titleProblem } from "./TaskQuickAdd.js";
 import { formatInstant, readableReason, relativeDay } from "./format.js";
 import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
 import { TaskDispatchPanel } from "./TaskDispatchPanel.js";
@@ -39,111 +39,6 @@ function creationSource(origin: TaskDto["origin"]): string {
     case "external":
       return `外部 ${origin.caller.toUpperCase()}`;
   }
-}
-
-/** 详情顶部的标题：点击改名，回车或失焦保存（输入法合成中的回车不保存），Esc 放弃。 */
-function DetailTitle({ task, writable, onChanged, onMessage }: { task: TaskDto; writable: boolean; onChanged(): void; onMessage(message: string): void }) {
-  const engine = useEngine();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(task.title);
-  const field = useRef<HTMLTextAreaElement>(null);
-  const original = useRef(task);
-  const [savingTitle, setSavingTitle] = useState(false);
-  const [titleError, setTitleError] = useState(false);
-  const saving = useRef(false);
-  useLayoutEffect(() => {
-    if (!editing) return;
-    const element = field.current;
-    if (!element) return;
-    element.focus();
-    element.setSelectionRange(element.value.length, element.value.length);
-  }, [editing]);
-  useLayoutEffect(() => {
-    // 没有 field-sizing 的环境里按内容撑高，保证长标题换行完整可见。
-    const element = field.current;
-    if (!element || (typeof CSS !== "undefined" && CSS.supports?.("field-sizing", "content"))) return;
-    element.style.blockSize = "auto";
-    element.style.blockSize = `${element.scrollHeight}px`;
-  }, [draft, editing]);
-
-  function stopEditing() {
-    setEditing(false);
-    setTitleError(false);
-  }
-
-  async function commit(explicit = false) {
-    if (saving.current || (titleError && !explicit)) return;
-    const title = draft.trim();
-    const start = original.current;
-    if (title === start.title) {
-      stopEditing();
-      return;
-    }
-    const problem = titleProblem(title);
-    if (problem) {
-      onMessage(problem);
-      setTitleError(true);
-      return;
-    }
-    saving.current = true;
-    setSavingTitle(true);
-    try {
-      await engine.call("tasks.update", { id: start.id, expectedVersion: start.version, ...(start.editHash && { baseEditHash: start.editHash }), patch: { title } }, { write: true });
-      stopEditing();
-      onChanged();
-    } catch (error) {
-      setTitleError(true);
-      onChanged();
-      onMessage(error instanceof Error ? error.message : String(error));
-    } finally {
-      saving.current = false;
-      setSavingTitle(false);
-    }
-  }
-  const key = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Escape" && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!saving.current) stopEditing();
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      if (!confirmsComposition(event)) void commit(true);
-    }
-  };
-  return (
-    <h2 className="tasks-detail-heading" data-testid="detail-title" data-detail-focus tabIndex={-1}>
-      {editing ? (
-        <textarea
-          ref={field}
-          className="tasks-title-field"
-          rows={1}
-          maxLength={MAX_TITLE * 2}
-          value={draft}
-          readOnly={savingTitle}
-          aria-invalid={titleError || undefined}
-          aria-label={t.detail.titleLabel}
-          onChange={(event) => setDraft(event.currentTarget.value)}
-          onBlur={() => void commit()}
-          onKeyDown={key}
-        />
-      ) : writable && !task.readOnly ? (
-        <button
-          type="button"
-          className="tasks-title-button"
-          title={t.detail.renameTitle}
-          onClick={() => {
-            original.current = task;
-            setDraft(task.title);
-            setEditing(true);
-          }}
-        >
-          {task.title}
-        </button>
-      ) : (
-        task.title
-      )}
-    </h2>
-  );
 }
 
 function Prop({ icon: Icon, iconSize = 16, name, value, onClick, disabled }: { icon: typeof Folder; iconSize?: number; name: string; value: ReactNode; onClick?: (() => void) | undefined; disabled?: boolean }) {
@@ -183,12 +78,13 @@ export function TaskDetail({
   pending,
   previewStatus,
   onStatus,
-  onEdit,
+  folders,
   onDuplicate,
   onDelete,
   onClose,
   onMessage,
   onChanged,
+  onSaved,
   onOpenFolder,
   onOpenRelated,
   onOpenNotes,
@@ -204,18 +100,25 @@ export function TaskDetail({
   pending: boolean;
   previewStatus?: TaskStatus | undefined;
   onStatus(task: TaskDto, next: TaskStatus): void;
-  onEdit(): void;
+  folders: TaskFolderTree["folders"];
   onDuplicate(): void;
   onDelete(): void;
   onClose(): void;
   onMessage(m: string): void;
   onChanged(): void;
+  onSaved(task: TaskDto): void;
   onOpenFolder(id: string | null): void;
   onOpenRelated(id: string): void;
-  onOpenNotes(): void;
+  onOpenNotes(target: string): void;
   onOpenAgent(): void;
   onNavigate?: ModuleProps["onNavigate"];
 }) {
+  const [mode, setEditing] = useState<boolean | null>(null);
+  const editing = mode ?? writable;
+  useLayoutEffect(() => {
+    if (mode === null && writable) setEditing(true);
+  }, [mode, writable]);
+  const onEdit = () => setEditing(true);
   const problems = task.folderProblem ? [...task.problems, task.folderProblem] : task.problems;
   const [source, setSource] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -225,13 +128,16 @@ export function TaskDetail({
   const file = useCapability<{ text: string }>("vault.readFile", { path: task.path }, { enabled: source });
   const zone = useCapability<{ dateTime: { zone: string } }>("settings.get", {}).data?.dateTime.zone;
   const canListReminders = useDiscoveredCapabilities().data?.some(({ name }) => name === "automations.plans.list");
-  const plans = useCapability<{ plans: PlanSummary[]; nextCursor: string | null }>("automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: task.id } } }, { enabled: canListReminders !== false }).data;
-  const reminderCount = plans?.plans.filter(({ action, trigger }) => action.capability === "notifications.create" || action.capability === "automations.runNow" || trigger.kind === "observe").length;
+  const plans = useCapability<{ plans: unknown[]; nextCursor: string | null }>(
+    "automations.plans.list",
+    { limit: 20, sourcePlugin: "tasks", sourceObject: { kind: "task", id: task.id }, actionId: TASK_AUTOMATION_ACTIONS.reminder },
+    { enabled: canListReminders !== false },
+  ).data;
+  const reminderCount = plans?.plans.length;
   const refs = useReferenceIndex();
   const reminders = useRef<HTMLDivElement>(null);
   const openWiki = (target: string) => {
-    requestOpenPath(target);
-    onOpenNotes();
+    onOpenNotes(target);
   };
   const previewing = previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
@@ -241,7 +147,15 @@ export function TaskDetail({
         <div className="tasks-detail-head">
           <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable} onStatus={onStatus} />
           <div className="tasks-detail-name">
-            <DetailTitle task={task} writable={writable} onChanged={onChanged} onMessage={onMessage} />
+            <h2 className="tasks-detail-heading" data-testid="detail-title" data-detail-focus tabIndex={-1}>
+              {writable && !editing ? (
+                <button type="button" className="tasks-title-button" onClick={onEdit}>
+                  {task.title}
+                </button>
+              ) : (
+                task.title
+              )}
+            </h2>
             <div className="tasks-detail-chips">
               <span className={`tasks-state${task.status === "open" && task.readiness !== "ready" && !previewing ? " is-wait" : ""}`} data-testid="detail-state">
                 {stateLabel(task, previewStatus)}
@@ -298,17 +212,32 @@ export function TaskDetail({
             ))}
           </ul>
         ) : null}
-        <section className="tasks-detail-section">
-          <div className="tasks-detail-section-head">
-            <h3>描述</h3>
-            <Button icon={Pencil} variant="ghost" aria-label={t.detail.edit} data-testid="detail-edit" disabled={!writable || task.readOnly} onClick={onEdit}>
-              编辑
-            </Button>
-          </div>
-          <div className="tasks-detail-card tasks-detail-description" data-testid="detail-body">
-            <TaskDescriptionView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} refs={refs} onOpen={openWiki} />
-          </div>
-        </section>
+        {editing ? (
+          <TaskEditor
+            task={task}
+            onOpenPath={openWiki}
+            open
+            folders={folders}
+            writable={writable}
+            onClose={() => setEditing(false)}
+            onSaved={(saved) => {
+              setEditing(false);
+              onSaved(saved);
+            }}
+          />
+        ) : (
+          <section className="tasks-detail-section">
+            <div className="tasks-detail-section-head">
+              <h3>描述</h3>
+              <Button icon={Pencil} variant="ghost" aria-label={t.detail.edit} data-testid="detail-edit" disabled={!writable || task.readOnly} onClick={onEdit}>
+                编辑
+              </Button>
+            </div>
+            <div className="tasks-detail-card tasks-detail-description" data-testid="detail-body">
+              <TaskDescriptionView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} refs={refs} onOpen={openWiki} />
+            </div>
+          </section>
+        )}
         {task.references.length > 0 ? (
           <section className="tasks-detail-section" data-testid="detail-references">
             <div className="tasks-detail-section-head">
@@ -344,7 +273,7 @@ export function TaskDetail({
             <div className="tasks-detail-section-head">
               <h3>{t.detail.agentSection}</h3>
             </div>
-            <RunRecords task={task} zone={zone} destination={destination} onOpenAgent={onOpenAgent} onNavigate={onNavigate} />
+            <RunRecords task={writable ? task : { ...task, readOnly: true }} zone={zone} destination={destination} onOpenAgent={onOpenAgent} onNavigate={onNavigate} />
             {agent ? (
               <dl className="tasks-detail-facts">
                 <div>
@@ -353,11 +282,11 @@ export function TaskDetail({
                 </div>
               </dl>
             ) : null}
-            <TaskFollowUp task={task} onNavigate={onNavigate} />
+            <TaskFollowUp task={writable ? task : { ...task, readOnly: true }} onNavigate={onNavigate} />
           </section>
         ) : null}
         <Timeline task={task} zone={zone} refs={refs} onOpen={openWiki} />
-        <CommentComposer key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onWaitingCompletion={(updated) => onStatus(updated, "completed")} />
+        <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onWaitingCompletion={(updated) => onStatus(updated, "completed")} />
         <section className="hu-tw-detail-section" data-testid="detail-activity">
           <h3>{t.detail.activity}</h3>
           <dl className="tasks-detail-facts">
@@ -433,27 +362,48 @@ function Timeline({ task, zone, refs, onOpen }: { task: TaskDto; zone: string | 
 }
 
 /** 发表评论：追加一条 source=human 的评论；不会启动 Agent、不改变 inputRevision，会进入下一次派发的快照。 */
-function CommentComposer({ task, refs, onChanged, onMessage, onWaitingCompletion }: { task: TaskDto; refs: ReturnType<typeof useReferenceIndex>; onChanged(): void; onMessage(m: string): void; onWaitingCompletion(task: TaskDto): void }) {
+function CommentComposer({
+  writable,
+  task,
+  refs,
+  onChanged,
+  onMessage,
+  onWaitingCompletion,
+}: {
+  writable: boolean;
+  task: TaskDto;
+  refs: ReturnType<typeof useReferenceIndex>;
+  onChanged(): void;
+  onMessage(m: string): void;
+  onWaitingCompletion(task: TaskDto): void;
+}) {
   const engine = useEngine();
   const [text, setText] = useState("");
   const [port, setPort] = useState<RichEditorPort | null>(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
+  const allowed = useRef(writable);
+  useLayoutEffect(() => {
+    allowed.current = writable;
+    return () => {
+      allowed.current = false;
+    };
+  }, [writable]);
   async function submit(close: boolean) {
-    if (!port || submitting.current) return;
+    if (!allowed.current || !port || port.isComposing() || submitting.current) return;
     submitting.current = true;
     setBusy(true);
     try {
       await port.flush();
       const body = port.getDraft().trim();
-      if (!body) return;
+      if (!body || !allowed.current) return;
       await engine.call("tasks.comments.add", { taskId: task.id, body }, { write: true });
       setText("");
       onChanged();
-      if (close) {
+      if (close && allowed.current) {
         // 评论会推进同一个任务文件版本。关闭使用追加评论后的版本做 CAS。
         const updated = await engine.call<TaskDto>("tasks.read", { id: task.id });
-        if (updated.status !== "completed") {
+        if (allowed.current && !updated.readOnly && updated.status !== "completed") {
           if (updated.waitingReasons.length) {
             onWaitingCompletion(updated);
             return;
@@ -469,8 +419,18 @@ function CommentComposer({ task, refs, onChanged, onMessage, onWaitingCompletion
       setBusy(false);
     }
   }
+  if (!writable) return null;
   return (
-    <section className="hu-tw-detail-section tw-composer" data-testid="comment-composer">
+    <section
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+          event.preventDefault();
+          void submit(false);
+        }
+      }}
+      className="hu-tw-detail-section tw-composer"
+      data-testid="comment-composer"
+    >
       <h3>{t.detail.addComment}</h3>
       <div className="tasks-composer-editor" data-testid="comment-input">
         <TaskMarkdownInput id={`comment-input-${task.id}`} value={text} onChange={setText} onPort={setPort} refs={refs} placeholder={t.detail.addComment} />

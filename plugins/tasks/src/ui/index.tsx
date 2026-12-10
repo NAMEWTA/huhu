@@ -40,3 +40,5 @@ export function createTasksContributions(openTasks: (onOpen: () => void) => void
     homeWidgetSource: PluginManifestSchema.parse(manifest),
   };
 }
+
+export { checkTaskDetailLeave, freezeTaskDetailDraft, type TaskDetailSnapshot } from "./detail-draft.js";

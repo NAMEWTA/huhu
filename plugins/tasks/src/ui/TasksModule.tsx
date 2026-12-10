@@ -1,6 +1,22 @@
 import { type TaskDispatchSummary, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
 import { Banner, Button, CrossfadeSwitch, MasterDetailPane, WorkbenchToaster, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
-import { createRequestId, onOpenTaskRequest, queryKey, SystemDeleteDialog, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps, type TaskDestination } from "@huhu/workbench";
+import { checkTaskDetailLeave, leaveTaskDetail } from "./detail-draft.js";
+import {
+  requestOpenPath,
+  registerExitParticipant,
+  type ExitRequest,
+  createRequestId,
+  onOpenTaskRequest,
+  queryKey,
+  SystemDeleteDialog,
+  useCapability,
+  useEngine,
+  useQueryClient,
+  useWorkbenchTimeZone,
+  WorkbenchTimeZoneStatus,
+  type ModuleProps,
+  type TaskDestination,
+} from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { indexDependencies } from "../shared/dependency-index.js";
 import type { TaskDraft } from "../shared/draft.js";
@@ -35,7 +51,7 @@ const EMPTY_FOLDER_SCOPE: ReadonlySet<string | null> = new Set();
 const FRESH_MS = 1500;
 const SCOPE_ALL = { category: "all" } as const;
 
-type EditorInput = { mode: "new"; scope: string; initial: Partial<TaskDraft>; clearQuickDraft(): void } | { mode: "edit"; task: TaskDto };
+type EditorInput = { scope: string; initial: Partial<TaskDraft>; clearQuickDraft(): void };
 type EditorState = EditorInput & { open: boolean; session: number };
 type RowDeletion = { task: TaskDto; view: string; next: string[]; previous: string[]; sourceIndex: number };
 
@@ -81,9 +97,20 @@ export function TasksModule(props: TasksModuleProps) {
 
 const summaryKey = (task: Pick<TaskDto, "id" | "inputRevision" | "inputHash">) => `${task.id}:${task.inputRevision}:${task.inputHash}`;
 
-function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: TasksModuleProps & { today: string; zone: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
-  const paneActive = useCrossfadePaneActive();
+function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, zone, timeZone }: TasksModuleProps & { today: string; zone: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
   const engine = useEngine();
+  const leave = useCallback((request: ExitRequest) => checkTaskDetailLeave(engine, request), [engine]);
+  const paneActive = useCrossfadePaneActive();
+  useLayoutEffect(() => {
+    if (!paneActive) return;
+    const off = registerExitParticipant(leave);
+    const offModule = registerLeaveGuard?.(leave);
+    return () => {
+      off();
+      offModule?.();
+    };
+  }, [paneActive, registerLeaveGuard, leave]);
+  const depart = useCallback((action: () => void) => leaveTaskDetail(engine, action), [engine]);
   const qc = useQueryClient();
   const feedback = useWorkbenchFeedback(TASK_STATUS_FEEDBACK);
   const list = useCapability<TaskDto[]>("tasks.list", SCOPE_ALL);
@@ -138,12 +165,14 @@ function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: Ta
 
   useLayoutEffect(() => {
     if (!paneActive) return;
-    return onOpenTaskRequest((id, destination) => {
-      setSelectedId(id);
-      setTaskRequest({ taskId: id, destination });
-      setNavOpen(false);
-    });
-  }, [paneActive]);
+    return onOpenTaskRequest((id, destination) =>
+      depart(() => {
+        setSelectedId(id);
+        setTaskRequest({ taskId: id, destination });
+        setNavOpen(false);
+      }),
+    );
+  }, [paneActive, depart]);
   useEffect(() => () => void (freshTimer.current && clearTimeout(freshTimer.current)), []);
 
   // 布局：以 Tasks 自己的容器宽度为准
@@ -283,39 +312,49 @@ function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: Ta
   }
 
   function go(next: Exclude<PageKey, "folder">) {
-    setPicks(null);
-    setPage(next);
-    setQuery("");
-    setSelectedId(null);
-    setTaskRequest(null);
-    setNavOpen(false);
-    if (narrow) focusTitle();
+    depart(() => {
+      setPicks(null);
+      setPage(next);
+      setQuery("");
+      setSelectedId(null);
+      setTaskRequest(null);
+      setNavOpen(false);
+      if (narrow) focusTitle();
+    });
   }
   function openFolder(id: string | null) {
-    setPicks(null);
-    setPage("folder");
-    setFolderId(id);
-    setFolderView("list");
-    setQuery("");
-    setSelectedId(null);
-    setTaskRequest(null);
-    setNavOpen(false);
-    if (narrow) focusTitle();
+    depart(() => {
+      setPicks(null);
+      setPage("folder");
+      setFolderId(id);
+      setFolderView("list");
+      setQuery("");
+      setSelectedId(null);
+      setTaskRequest(null);
+      setNavOpen(false);
+      if (narrow) focusTitle();
+    });
   }
   const open = (task: TaskDto) => {
-    detailNeighbors.current = neighbors(task.id);
-    setTaskRequest(null);
-    setSelectedId((current) => (current === task.id ? null : task.id));
+    depart(() => {
+      detailNeighbors.current = neighbors(task.id);
+      setTaskRequest(null);
+      setSelectedId((current) => (current === task.id ? null : task.id));
+    });
   };
   const openById = (id: string) => {
-    detailNeighbors.current = neighbors(id);
-    setTaskRequest(null);
-    setSelectedId(id);
+    depart(() => {
+      detailNeighbors.current = neighbors(id);
+      setTaskRequest(null);
+      setSelectedId(id);
+    });
   };
   function closeDetail() {
-    setSelectedId(null);
-    setTaskRequest(null);
-    if (tier === "wide") requestAnimationFrame(() => resolveFocus(detailNeighbors.current)?.focus({ preventScroll: true }));
+    depart(() => {
+      setSelectedId(null);
+      setTaskRequest(null);
+      if (tier === "wide") requestAnimationFrame(() => resolveFocus(detailNeighbors.current)?.focus({ preventScroll: true }));
+    });
   }
   const resolveReturnFocus = () => resolveFocus(detailNeighbors.current, true);
 
@@ -457,7 +496,6 @@ function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: Ta
     detailedOpen.current = true;
     const saved = detailsDrafts[draftScope];
     openEditor({
-      mode: "new",
       scope: draftScope,
       initial: saved?.draft ?? { title: quick.draft, folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
       clearQuickDraft: saved?.clearQuickDraft ?? quick.clearSubmittedText,
@@ -507,15 +545,17 @@ function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: Ta
   const readOnlyBanner = !writable && vault.data ? <Banner tone="warning">{t.readOnlyVault}</Banner> : null;
 
   function toggleBatch() {
-    if (batchDisabled) return;
-    if (picks) {
-      setPicks(null);
-    } else {
-      setSelectedId(null);
-      setTaskRequest(null);
-      setPicks(new Set());
-    }
-    focusTitle();
+    depart(() => {
+      if (batchDisabled) return;
+      if (picks) {
+        setPicks(null);
+      } else {
+        setSelectedId(null);
+        setTaskRequest(null);
+        setPicks(new Set());
+      }
+      focusTitle();
+    });
   }
   const batchHeader = (
     <div className="tasks-batch-head">
@@ -712,7 +752,7 @@ function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: Ta
             collapsed={collapsedFolders}
             writable={writable}
             closable={narrow}
-            footer={onNavigate ? <AutomationsLink onClick={() => onNavigate("automations")} /> : null}
+            footer={onNavigate ? <AutomationsLink onClick={() => depart(() => onNavigate("automations"))} /> : null}
             onQuery={(value) => {
               setPicks(null);
               setQuery(value);
@@ -771,11 +811,22 @@ function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: Ta
                   onChanged={() => void refresh()}
                   onOpenFolder={openFolder}
                   onOpenRelated={openById}
-                  onOpenNotes={() => onNavigate?.("notes")}
-                  onOpenAgent={() => onNavigate?.("homecli")}
-                  onNavigate={onNavigate}
-                  onEdit={() => openEditor({ mode: "edit", task: selected })}
-                  onDuplicate={() => void duplicate(selected)}
+                  onOpenNotes={(path) =>
+                    depart(() => {
+                      requestOpenPath(path);
+                      onNavigate?.("notes");
+                    })
+                  }
+                  onOpenAgent={() => depart(() => onNavigate?.("homecli"))}
+                  onNavigate={onNavigate && ((moduleId, section) => depart(() => onNavigate(moduleId, section)))}
+                  folders={folders}
+                  onSaved={(saved) => {
+                    qc.setQueryData<TaskDto[]>(key, (rows) => rows?.map((row) => (row.id === saved.id ? saved : row)));
+                    qc.setQueryData(queryKey(engine.vaultId, "tasks.read", { id: saved.id }), saved);
+                    void refresh();
+                    refreshFolders();
+                  }}
+                  onDuplicate={() => depart(() => void duplicate(selected))}
                   onDelete={() => {
                     setSelectedId(null);
                     void refresh();
@@ -904,11 +955,11 @@ function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: Ta
           key={editor.session}
           open={editor.open}
           onClosed={() => setEditor((current) => (current?.session === editor.session && !current.open ? null : current))}
-          task={editor.mode === "edit" ? editor.task : null}
-          initial={editor.mode === "new" ? editor.initial : {}}
+          task={null}
+          initial={editor.initial}
           folders={folders}
           onCreate={async (input) => {
-            if (editor.mode !== "new" || !writable) throw new Error(t.readOnlyVault);
+            if (!writable) throw new Error(t.readOnlyVault);
             const encoded = JSON.stringify(input);
             const previous = detailedAttempts.current.get(editor.scope);
             const attempt = previous?.input === encoded ? previous : { input: encoded, intentKey: createRequestId() };
@@ -918,20 +969,16 @@ function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: Ta
             return saved;
           }}
           onClose={(draft) => {
-            if (editor.mode === "new") {
-              detailedOpen.current = false;
-              if (draft) setDetailsDrafts((current) => ({ ...current, [editor.scope]: { draft, clearQuickDraft: editor.clearQuickDraft } }));
-            }
+            detailedOpen.current = false;
+            if (draft) setDetailsDrafts((current) => ({ ...current, [editor.scope]: { draft, clearQuickDraft: editor.clearQuickDraft } }));
             setEditor({ ...editor, open: false });
           }}
           onSaved={(saved) => {
-            if (editor.mode === "new") {
-              detailedOpen.current = false;
-              setDetailsDrafts((current) => ({ ...current, [editor.scope]: undefined }));
-              editor.clearQuickDraft();
-            }
+            detailedOpen.current = false;
+            setDetailsDrafts((current) => ({ ...current, [editor.scope]: undefined }));
+            editor.clearQuickDraft();
             setEditor({ ...editor, open: false });
-            setSelectedId(saved.id);
+            depart(() => setSelectedId(saved.id));
             void refresh();
             refreshFolders();
           }}

@@ -225,8 +225,7 @@ withTasks("tasks-next-1024-dark", async (page, { draft }) => {
 withTasks("tasks-detail-1024-longtitle", async (page, { draft }) => {
   await window1024(page);
   await openTask(page, draft);
-  await page.getByTestId("detail-edit").click();
-  const editor = page.getByTestId("task-editor");
+  const editor = page.getByTestId("task-detail-editor");
   await editor.getByRole("textbox", { name: "任务名称" }).fill(longTitle);
   await button(editor, "保存任务").click();
   await expect(editor).toBeHidden();
@@ -300,7 +299,7 @@ withTasks("tasks-detail", async (page, { draft }) => {
   await page.mouse.move(0, 0);
   await expect(page.getByTestId("task-pane")).toHaveAttribute("data-layout", "split");
   await expect(taskRow(page, draft.id).getByTestId("task-chain-toggle")).toBeVisible();
-  const body = page.getByTestId("detail-body");
+  const body = page.getByTestId("task-detail-editor").getByTestId("task-body");
   await expect(body).toContainText(draft.body.split("\n")[0]!);
   await expect(body.locator("[data-wiki-link]")).toBeVisible();
 });
@@ -312,12 +311,15 @@ withTasks(
     await expect(pane).toHaveAttribute("data-layout", "stack");
     await expect(pane).toHaveAttribute("data-detail", "open");
     await expect(pane.getByTestId("task-pane-back")).toBeVisible();
-    const body = pane.getByTestId("detail-body");
+    const body = pane.getByTestId("task-detail-editor").getByTestId("task-body");
     await expect(body).toContainText(draft.body.split("\n")[0]!);
     await expect(body.locator("[data-wiki-link]")).toBeVisible();
     const reader = body.getByTestId("editor-scroll-container");
     await expect.poll(() => reader.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-    await expect(pane.getByTestId("task-dependencies").getByRole("button", { name: previewTitle, exact: true })).toBeInViewport({ ratio: 0.75 });
+    const dependency = pane.getByTestId("task-dependencies").getByRole("button", { name: previewTitle, exact: true });
+    await dependency.scrollIntoViewIfNeeded();
+    await expect(dependency).toBeInViewport({ ratio: 0.75 });
+    await body.scrollIntoViewIfNeeded();
   },
   390,
 );

@@ -121,8 +121,7 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
     const previousCount = Number(await nextCount.textContent());
     const search = web.getByTestId("task-search");
     await search.fill("MCP");
-    await web.getByTestId("detail-edit").click();
-    const editor = web.getByTestId("task-editor");
+    const editor = web.getByTestId("task-detail-editor");
     const draft = editor.getByRole("textbox", { name: "任务名称" });
     await draft.fill("尚未提交的本地草稿");
 
@@ -140,7 +139,6 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
     await expect(search).toHaveValue("MCP");
     await expect(web.getByTestId("detail-props").getByText(folder.name, { exact: true })).toHaveCount(1);
     await editor.getByRole("button", { name: "取消", exact: true }).click();
-    await editor.getByRole("button", { name: "放弃修改", exact: true }).click();
     await expect(nextCount).toHaveText(String(previousCount + 1));
     const regraphed = await mcp<{ graphVersion: string }>("tasks.dependencies.graph", {});
     expect(regraphed.structuredContent!.data.graphVersion).not.toBe(graph.structuredContent!.data.graphVersion);

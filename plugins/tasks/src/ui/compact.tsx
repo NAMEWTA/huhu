@@ -57,10 +57,36 @@ export function TaskRunMarkdownView({ id, value, refs }: { id: string; value: st
   );
 }
 
-export function TaskMarkdownInput({ id, value, onChange, onPort, refs, placeholder }: { id: string; value: string; onChange(text: string): void; onPort?(port: RichEditorPort | null): void; refs: ReferenceIndex; placeholder?: string }) {
+export function TaskMarkdownInput({
+  id,
+  value,
+  onChange,
+  onPort,
+  refs,
+  placeholder,
+  onOpen,
+}: {
+  id: string;
+  value: string;
+  onChange(text: string): void;
+  onPort?(port: RichEditorPort | null): void;
+  refs: ReferenceIndex;
+  placeholder?: string;
+  onOpen?(path: string): void;
+}) {
   return (
     <Suspense fallback={null}>
-      <Input id={id} value={value} onChange={onChange} {...(onPort ? { onPort } : {})} pages={refs.pages} referenceSearch={refs.search as (q: string) => readonly ReferenceCandidate[]} {...(placeholder ? { placeholder } : {})} />
+      <Input
+        id={id}
+        value={value}
+        onChange={onChange}
+        {...(onPort ? { onPort } : {})}
+        pages={refs.pages}
+        {...(onOpen && { onOpenPath: onOpen })}
+        ariaLabel={placeholder ?? "正文"}
+        referenceSearch={refs.search as (q: string) => readonly ReferenceCandidate[]}
+        {...(placeholder ? { placeholder } : {})}
+      />
     </Suspense>
   );
 }

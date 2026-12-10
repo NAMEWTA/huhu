@@ -1,6 +1,7 @@
+import { TaskPlanLink } from "./TaskPlanLink.js";
 import { createTaskReminderWrite, futureReminderTime, TASK_AUTOMATION_ACTIONS, type PlanListPageSchema, type TaskDto } from "@huhu/contracts";
 import { Button, FormDialog, ScheduledInstantField } from "@huhu/ui";
-import { AutomationPlanLink, CapabilityError, createPlanIntentId, useCapability, useDiscoveredCapabilities, useEngine, SourcePlanFields, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
+import { CapabilityError, createPlanIntentId, useCapability, useDiscoveredCapabilities, useEngine, SourcePlanFields, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type { z } from "zod";
@@ -77,7 +78,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
           {plan.nextAt && <time dateTime={plan.nextAt}>{zone ? new Date(plan.nextAt).toLocaleString(undefined, { timeZone: zone }) : plan.nextAt}</time>}
           <small>{plan.lastOccurrence?.state === "unknown" ? "待核实" : plan.lastOccurrence?.state === "completed" ? "已递送" : plan.intent === "paused" ? "已暂停" : plan.availability.state === "blocked" ? "暂不可用" : "待触发"}</small>
           <SourcePlanFields planId={plan.planId} writable={writable && !!canChange} changed={() => plans.refetch()} />
-          <AutomationPlanLink planId={plan.planId} onNavigate={onNavigate} label={`在中心管理 · ${plan.title}`} />
+          <TaskPlanLink planId={plan.planId} onNavigate={onNavigate} label={`在中心管理 · ${plan.title}`} />
         </div>
       ))}
       {cursor || plans.data?.nextCursor ? (

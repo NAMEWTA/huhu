@@ -4,10 +4,11 @@ import type { RichEditorPort } from "@huhu/editor/rich";
 import { agentById } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
 import { Button, CalendarDateField, DateTimeField, Field, FormDialog, Select } from "@huhu/ui";
-import { host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
+import { CapabilityError, createRequestId, host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ExitRequest } from "@huhu/workbench";
 import { FolderOpen, X } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
+import { detailPatch, registerTaskDetailSession, type TaskDetailSession, type TaskDetailSnapshot } from "./detail-draft.js";
 import { t } from "./i18n.js";
 import { confirmsComposition } from "./TaskQuickAdd.js";
 import { TaskMarkdownInput } from "./compact.js";
@@ -115,6 +116,8 @@ export function TaskEditor({
   onClose,
   onClosed,
   onCreate,
+  onOpenPath,
+  writable = true,
   onSaved,
 }: {
   open: boolean;
@@ -122,14 +125,19 @@ export function TaskEditor({
   initial?: Partial<TaskDraft>;
   folders: TaskFolderTree["folders"];
   onClose(draft?: TaskDraft): void;
-  onClosed(): void;
-  onCreate(input: ReturnType<typeof draftToWritable>): Promise<TaskDto>;
+  onClosed?(): void;
+  onOpenPath?(path: string): void;
+  writable?: boolean;
+  onCreate?(input: ReturnType<typeof draftToWritable>): Promise<TaskDto>;
   onSaved(saved: TaskDto): void;
 }) {
   const engine = useEngine();
   const qc = useQueryClient();
-  const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {});
-  const remoteSpaces = useCapability<(Space & { machineId: string; binding?: { status: string } })[]>("homecli.workspaces.list", {}, { enabled: Boolean(host()) });
+  const [start, setStart] = useState(task);
+  const [draft, setDraft] = useState<TaskDraft>(() => (start ? draftFromTask(start) : emptyDraft(initial)));
+  const agentFields = draft.type === "agent";
+  const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {}, { enabled: agentFields });
+  const remoteSpaces = useCapability<(Space & { machineId: string; binding?: { status: string } })[]>("homecli.workspaces.list", {}, { enabled: agentFields && Boolean(host()) });
   const refs = useReferenceIndex();
   const [tagInput, setTagInput] = useState("");
   const composingTag = useRef(false);
@@ -142,16 +150,27 @@ export function TaskEditor({
   const providerId = useId();
   const targetId = useId();
   const titleInput = useRef<HTMLInputElement>(null);
-  const providers = useCapability<Detected[]>("homecli.runtime.catalog.detect", {});
-  const start = useRef(task).current; // 打开时的快照：保存用它的 version 做冲突检测，不受后台刷新影响
-  const [draft, setDraft] = useState<TaskDraft>(() => (start ? draftFromTask(start) : emptyDraft(initial)));
+  const providers = useCapability<Detected[]>("homecli.runtime.catalog.detect", {}, { enabled: agentFields });
   const original = useRef(JSON.stringify(draft)).current;
   const [problems, setProblems] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [bodyPort, setBodyPort] = useState<RichEditorPort | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [discard, setDiscard] = useState(false);
+  const [conflict, setConflict] = useState<TaskDto | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const decision = useRef<((allow: boolean) => void) | null>(null);
+  const operation = useRef<TaskDetailSnapshot["inFlight"]>(null);
+  const [checkConflict, setCheckConflict] = useState(false);
+  const [startUnresolved, setStartUnresolved] = useState(false);
+  const [dispatchUnresolved, setDispatchUnresolved] = useState(false);
+  const unresolved = startUnresolved || (draft.type === "agent" && dispatchUnresolved);
+  const frozen = useRef(false);
+  const released = useRef(false);
+  const writeAllowed = useRef(writable);
+  useLayoutEffect(() => {
+    writeAllowed.current = writable;
+  }, [writable]);
   const timeZone = useWorkbenchTimeZone();
   const zone = timeZone.lastKnownZone;
   const scheduleZone = useMemo(() => {
@@ -185,13 +204,8 @@ export function TaskEditor({
     if (!open || savingRef.current) return;
     try {
       const current = await readDraft();
-      if (!start) {
-        const tag = normalizeTag(tagInput);
-        const tags = tag && !current.tags.includes(tag) && current.tags.length < 20 ? [...current.tags, tag] : current.tags;
-        const next = { ...current, tags };
-        onClose(JSON.stringify(next) === original ? undefined : next);
-      } else if (JSON.stringify(current) !== original) setDiscard(true);
-      else onClose();
+      const next = includeTag(current);
+      onClose(JSON.stringify(next) === original ? undefined : next);
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
     }
@@ -205,7 +219,7 @@ export function TaskEditor({
   /** 选择一个本地目录作为工作目录：复用路径相同的 Space，没有就通过 homecli.workspaces.local.save 新建，不另外保存目录数据。 */
   async function chooseLocalDir() {
     const picked = await host()?.pickOpenPath("directory");
-    if (!picked) return;
+    if (!picked || frozen.current || !writeAllowed.current) return;
     try {
       const same = (spaces.data ?? []).find((s) => s.root === picked);
       const sp = same ?? (await engine.call<Space>("homecli.workspaces.local.save", { name: picked.split(/[\\/]/).filter(Boolean).at(-1) ?? picked, root: picked }, { write: true }));
@@ -225,34 +239,118 @@ export function TaskEditor({
     }));
   }
 
+  function includeTag(current: TaskDraft) {
+    const tag = normalizeTag(tagInput);
+    return tag && !current.tags.includes(tag) && current.tags.length < 20 ? { ...current, tags: [...current.tags, tag] } : current;
+  }
+
+  function liveDraft() {
+    return includeTag({ ...draft, body: bodyPort?.getDraft() ?? draft.body });
+  }
+
+  function finishLeave(allow: boolean) {
+    if (allow) released.current = true;
+    decision.current?.(allow);
+    decision.current = null;
+    setChoosing(false);
+  }
+
+  useLayoutEffect(() => {
+    if (!start) return;
+    const session: TaskDetailSession = {
+      leave(request: ExitRequest) {
+        if (released.current) return true;
+        if (savingRef.current || frozen.current || decision.current || request.signal.aborted) return false;
+        if (composingTitle.current || composingTag.current || bodyPort?.isComposing()) return false;
+        if (!unresolved && !operation.current && !Object.keys(detailPatch(start, liveDraft())).length) return true;
+        const choice = new Promise<boolean>((resolve) => {
+          decision.current = resolve;
+        });
+        const abort = () => finishLeave(false);
+        request.signal.addEventListener("abort", abort, { once: true });
+        setChoosing(true);
+        return request.waitForUser(choice).finally(() => request.signal.removeEventListener("abort", abort));
+      },
+      freeze() {
+        frozen.current = true;
+        finishLeave(false);
+        const patch = detailPatch(start, liveDraft());
+        return Object.keys(patch).length || operation.current ? { taskId: start.id, expectedVersion: start.version, baseEditHash: start.editHash, patch, inFlight: operation.current } : null;
+      },
+    };
+    return registerTaskDetailSession(engine, session);
+  });
+  useLayoutEffect(() => {
+    frozen.current = false;
+    return () => {
+      frozen.current = true;
+      decision.current?.(false);
+    };
+  }, []);
+
+  async function readConflict() {
+    if (!start || frozen.current) return;
+    setCheckConflict(true);
+    try {
+      setConflict(await engine.call<TaskDto>("tasks.read", { id: start.id }));
+    } catch (error) {
+      setFailure(String(error));
+    }
+  }
+
   async function save() {
-    if (!open || savingRef.current || composingTag.current || composingTitle.current || bodyPort?.isComposing()) return;
+    if (!open || !writeAllowed.current || frozen.current || checkConflict || savingRef.current || composingTag.current || composingTitle.current || bodyPort?.isComposing()) return false;
     savingRef.current = true;
     setSaving(true);
     setFailure(null);
     try {
-      const current = await readDraft();
-      if (current.startAt !== (start?.startAt ?? null) && !timeZone.zone) {
-        setFailure("请在工作台时区读取成功后再保存最早可做时间");
-        return;
+      if (unresolved) {
+        setFailure("请确认日期字段中的时间。");
+        return false;
       }
-      if (current.type === "agent" && current.availableAt && !timeZone.zone) {
-        setFailure("请在工作台时区读取成功后再保存最早派遣时间");
-        return;
+      const current = includeTag(await readDraft());
+      if (frozen.current || !writeAllowed.current) return false;
+      const patch = start ? detailPatch(start, current) : undefined;
+      if ((current.startAt !== (start?.startAt ?? null) || current.availableAt !== (start?.availableAt ?? null)) && !timeZone.zone) {
+        setFailure("请在工作台时区读取成功后再保存时间");
+        return false;
       }
-      const bad = validateDraft(current);
+      const bad = validateDraft(current).filter((field) => field === "title" || !patch || "execution" in patch || "type" in patch);
       setProblems(bad);
       if (bad.length > 0) {
         const fields: Record<string, string> = { title: titleId, space: spaceId, provider: providerId, target: targetId };
         const first = fields[bad[0]!];
         if (first) requestAnimationFrame(() => document.getElementById(first)?.focus());
-        return;
+        return false;
       }
-      const w = draftToWritable(current);
-      const saved = start ? await engine.call<TaskDto>("tasks.update", { id: start.id, expectedVersion: start.version, baseEditHash: start.editHash, patch: w }, { write: true }) : await onCreate(w);
+      let saved: TaskDto;
+      if (start && patch) {
+        if (!Object.keys(patch).length) {
+          finishLeave(true);
+          onClose();
+          return true;
+        }
+        operation.current ??= { capability: "tasks.update", intentKey: createRequestId() };
+        saved = await engine.call<TaskDto>("tasks.update", { id: start.id, expectedVersion: start.version, baseEditHash: start.editHash, patch }, { write: true, intentKey: operation.current.intentKey });
+        operation.current = null;
+      } else {
+        if (!onCreate) return false;
+        saved = await onCreate(draftToWritable(current));
+      }
+      if (frozen.current) return false;
+      finishLeave(true);
       onSaved(saved);
+      return true;
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
+      if (e instanceof CapabilityError) {
+        if (operation.current && e.details?.["outcome"] !== "not-accepted" && (e.details?.["outcome"] === "unknown" || e.code === "UNAUTHENTICATED")) {
+          const operationId = e.details?.["operationId"];
+          if (typeof operationId === "string") operation.current = { ...operation.current, operationId };
+        } else operation.current = null;
+        if (e.code === "VERSION_CONFLICT") await readConflict();
+      }
+      return false;
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -260,16 +358,348 @@ export function TaskEditor({
   }
   const err = (k: string): string | null => (problems.includes(k) ? (t.editor.errors[k] ?? null) : null);
 
+  const fieldNames = { title: t.editor.name, body: t.editor.body, folderId: t.editor.folder, type: t.editor.type, tags: t.editor.tags, due: t.editor.due, availableAt: "最早派遣时间", startAt: "最早可做时间", execution: "Agent 执行目标" };
   const newSession = !draft.target || draft.target.mode === "new";
+  const titleField = (
+    <Field label={t.editor.name} htmlFor={titleId} error={err("title")}>
+      <input
+        ref={titleInput}
+        id={titleId}
+        aria-required="true"
+        aria-invalid={problems.includes("title")}
+        aria-describedby={err("title") ? `${titleId}-error` : undefined}
+        value={draft.title}
+        maxLength={200}
+        onChange={(event) => set("title", event.target.value)}
+        onCompositionStart={() => {
+          composingTitle.current = true;
+        }}
+        onCompositionEnd={() => {
+          composingTitle.current = false;
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (composingTitle.current || confirmsComposition(event))) event.preventDefault();
+        }}
+        placeholder={t.editor.namePlaceholder}
+      />
+    </Field>
+  );
+  const folderField = (
+    <Field label={t.editor.folder} htmlFor={folderFieldId}>
+      <Select id={folderFieldId} value={draft.folderId ?? ""} onChange={(event) => set("folderId", event.currentTarget.value || null)} data-testid="task-folder">
+        {draft.folderId && !folders.some(({ id }) => id === draft.folderId) ? (
+          <option value={draft.folderId} disabled>
+            分类不存在
+          </option>
+        ) : null}
+        <FolderOptions folders={folders} />
+      </Select>
+    </Field>
+  );
+  const typeField = (
+    <Field label={t.editor.type} htmlFor={typeId}>
+      <Select id={typeId} value={draft.type} onChange={(event) => set("type", event.target.value === "agent" ? "agent" : "human")} data-testid="task-type">
+        <option value="human">{t.editor.human}</option>
+        <option value="agent">{t.editor.agent}</option>
+      </Select>
+    </Field>
+  );
+  const tagsField = (
+    <Field label={t.editor.tags} htmlFor={tagId}>
+      <div className="hu-tw-tag-input" data-testid="task-tags">
+        {draft.tags.map((tag) => (
+          <span key={tag} className="tasks-tag">
+            {tag}
+            <button
+              type="button"
+              aria-label={t.editor.removeTag(tag)}
+              onClick={() =>
+                set(
+                  "tags",
+                  draft.tags.filter((x) => x !== tag),
+                )
+              }
+            >
+              <X size={11} aria-hidden />
+            </button>
+          </span>
+        ))}
+        <input
+          id={tagId}
+          value={tagInput}
+          placeholder={t.editor.tagPlaceholder}
+          onCompositionStart={() => {
+            composingTag.current = true;
+          }}
+          onCompositionEnd={() => {
+            composingTag.current = false;
+          }}
+          onChange={(e) => {
+            const next = e.target.value;
+            if (!composingTag.current && /[,，]$/.test(next)) addTag(next.slice(0, -1));
+            else setTagInput(next);
+          }}
+          onKeyDown={(e) => {
+            if (composingTag.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+            if (e.key === "Enter" && tagInput.trim()) {
+              e.preventDefault();
+              addTag(tagInput);
+            } else if (e.key === "Backspace" && tagInput === "" && draft.tags.length > 0) set("tags", draft.tags.slice(0, -1));
+          }}
+          onBlur={() => {
+            if (!composingTag.current && tagInput.trim()) addTag(tagInput);
+          }}
+        />
+      </div>
+    </Field>
+  );
+  const dates = (
+    <>
+      <WorkbenchTimeZoneStatus status={timeZone} />
+      <DateTimeField
+        label="最早可做时间"
+        name="startAt"
+        onUnresolvedChange={setStartUnresolved}
+        showLabel
+        field={{ kind: "instant", value: draft.startAt }}
+        timeZone={scheduleZone}
+        disabled={!timeZone.zone || !scheduleZone}
+        data-testid="task-start-at"
+        data-task-start-time=""
+        onChange={(next) => {
+          if (next.kind === "instant") set("startAt", next.value);
+        }}
+      />
+      <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
+    </>
+  );
+  const bodyField = (
+    <Field label={t.editor.body}>
+      <div className="tasks-body-editor" data-task-body-editor="" data-testid="task-body">
+        <TaskMarkdownInput id={`task-body-${start?.id ?? "new"}`} value={draft.body} onChange={(v) => set("body", v)} onPort={setBodyPort} {...(onOpenPath && { onOpen: onOpenPath })} refs={refs} placeholder={t.editor.bodyLabel} />
+      </div>
+      <p className="tasks-hint">{t.editor.bodyHint}</p>
+    </Field>
+  );
+  const fields = (
+    <>
+      {titleField}
+      {start && bodyField}
+      {folderField}
+      {!start && typeField}
+      {tagsField}
+      {dates}
+      {start ? typeField : bodyField}
+      {draft.type === "agent" ? (
+        <fieldset className="tasks-execution-fields" data-testid="task-agent-fields">
+          <legend className="hu-field-label">Agent 执行目标</legend>
+          <Field label={t.editor.space} htmlFor={spaceId} error={err("space")}>
+            <Select
+              id={spaceId}
+              aria-required="true"
+              aria-invalid={Boolean(err("space"))}
+              aria-describedby={err("space") ? `${spaceId}-error` : undefined}
+              value={draft.spaceId ?? ""}
+              onChange={(event) => chooseSpace(event.target.value || null)}
+            >
+              <option value="">{spaces.data?.length === 0 && !remoteSpaces.data?.length ? t.editor.spaceEmpty : t.editor.spaceNone}</option>
+              {(spaces.data ?? []).map((space) => (
+                <option key={space.id} value={space.id}>
+                  {space.name} · {space.root}
+                </option>
+              ))}
+              {remoteSpaces.data
+                ?.filter((space) => space.binding?.status !== "needs-binding")
+                .map((space) => (
+                  <option key={space.id} value={space.id}>
+                    {space.name} · {space.machineId} · {space.root}
+                  </option>
+                ))}
+            </Select>
+          </Field>
+          {draft.spaceId ? (
+            <DispatchTargetSelect
+              field={targetId}
+              spaceId={draft.spaceId}
+              target={draft.target}
+              error={err("target")}
+              onChange={(target, provider) => {
+                setProblems((current) => current.filter((problem) => problem !== "target" && problem !== "provider"));
+                setDraft((current) => (provider ? { ...current, target, provider, model: null, effort: null, fast: false } : { ...current, target }));
+              }}
+            />
+          ) : null}
+          {newSession ? (
+            <>
+              <Field label={t.editor.cli} htmlFor={providerId} error={err("provider")}>
+                <Select
+                  id={providerId}
+                  aria-label={t.editor.cliLabel}
+                  value={draft.provider ?? ""}
+                  aria-required="true"
+                  aria-invalid={Boolean(err("provider"))}
+                  aria-describedby={err("provider") ? `${providerId}-error` : undefined}
+                  onChange={(event) => {
+                    const provider = event.target.value || null;
+                    setProblems((previous) => previous.filter((problem) => problem !== "provider"));
+                    setDraft((current) => ({ ...current, provider, model: null, effort: null, fast: false }));
+                  }}
+                >
+                  <option value="">{providers.data && !usable.length ? t.editor.cliEmpty : t.editor.cliNone}</option>
+                  {usable.map((provider) => (
+                    <option key={provider.id} value={provider.id}>
+                      {provider.displayName}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={t.editor.model}>
+                <Select aria-label={t.editor.model} value={draft.model ?? ""} disabled={!models.length} onChange={(event) => setDraft((current) => ({ ...current, model: event.target.value || null, effort: null, fast: false }))}>
+                  <option value="">{t.editor.modelDefault}</option>
+                  {models.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </>
+          ) : null}
+          <DateTimeField
+            label="最早派遣时间"
+            name="availableAt"
+            onUnresolvedChange={setDispatchUnresolved}
+            showLabel
+            field={{ kind: "instant", value: draft.availableAt }}
+            timeZone={scheduleZone}
+            disabled={!timeZone.zone || !scheduleZone}
+            data-testid="task-available-at"
+            onChange={(next) => {
+              if (next.kind === "instant") set("availableAt", next.value);
+            }}
+          />
+          {host()?.pickOpenPath ? (
+            <Button className="tasks-pick-directory" icon={FolderOpen} data-testid="task-pick-dir" onClick={() => void chooseLocalDir()}>
+              {t.editor.pickDir}
+            </Button>
+          ) : null}
+          {newSession && model && model.efforts.length > 0 ? (
+            <Field label={t.editor.effort}>
+              <Select aria-label={t.editor.effort} value={draft.effort ?? ""} onChange={(event) => set("effort", event.target.value || null)}>
+                <option value="">{t.editor.effortDefault}</option>
+                {model.efforts.map((effort) => (
+                  <option key={effort} value={effort}>
+                    {effort}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+          {newSession && canFast ? (
+            <label className="row">
+              <input type="checkbox" checked={draft.fast} onChange={(event) => set("fast", event.target.checked)} />
+              {t.editor.fast}
+            </label>
+          ) : null}
+        </fieldset>
+      ) : null}
+    </>
+  );
+  if (start) {
+    return (
+      <>
+        <form
+          className="tasks-editor tasks-inline-editor"
+          data-testid="task-detail-editor"
+          aria-label={t.editor.editTitle}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <fieldset disabled={saving || !writable || frozen.current || !!operation.current} inert={saving || !writable || frozen.current || !!operation.current}>
+            {fields}
+          </fieldset>
+          {failure && <p role="alert">{failure}</p>}
+          {checkConflict && !conflict && <Button onClick={() => void readConflict()}>重新读取最新版本</Button>}
+          {conflict && (
+            <section aria-label="版本冲突">
+              <h3>核对最新版本</h3>
+              {Object.entries(detailPatch(start, liveDraft())).map(([name, mine]) => {
+                const key = name as keyof typeof fieldNames;
+                const latest = draftToWritable(draftFromTask(conflict))[key];
+                return (
+                  <div key={key}>
+                    <strong>{fieldNames[key]}</strong>
+                    <p>最新值 {JSON.stringify(latest)}</p>
+                    <p>我的改动 {JSON.stringify(mine)}</p>
+                  </div>
+                );
+              })}
+              <Button
+                onClick={() => {
+                  setDraft(draftFromTask({ ...conflict, ...detailPatch(start, liveDraft()) }));
+                  setTagInput("");
+                  setStart(conflict);
+                  setConflict(null);
+                  setCheckConflict(false);
+                  setFailure(null);
+                }}
+              >
+                基于最新版继续编辑
+              </Button>
+            </section>
+          )}
+          <div className="row">
+            <Button disabled={saving} onClick={() => onClose()}>
+              取消
+            </Button>
+            <Button type="submit" variant="primary" data-testid="detail-save" disabled={saving || !writable || checkConflict}>
+              {failure && !conflict ? "重试保存" : t.editor.save}
+            </Button>
+          </div>
+        </form>
+        {choosing && (
+          <FormDialog
+            open
+            title="保留任务草稿？"
+            onClose={() => finishLeave(false)}
+            main={<p>当前任务有未保存的改动。</p>}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save().then(finishLeave);
+            }}
+            actions={(id) => (
+              <>
+                <Button onClick={() => finishLeave(false)}>继续编辑</Button>
+                <Button
+                  disabled={saving}
+                  onClick={() => {
+                    finishLeave(true);
+                    onClose();
+                  }}
+                >
+                  放弃改动
+                </Button>
+                <Button type="submit" form={id} disabled={saving || !writable || checkConflict}>
+                  保存并离开
+                </Button>
+              </>
+            )}
+          />
+        )}
+      </>
+    );
+  }
   return (
     <FormDialog
       open={open}
       busy={saving}
       dismissOnBackdrop
-      onClosed={onClosed}
+      {...(onClosed && { onClosed })}
       className="tasks-form-dialog tasks-editor"
       testId="task-editor"
-      title={task ? t.editor.editTitle : t.editor.newTitle}
+      title={t.editor.newTitle}
       initialFocusRef={titleInput}
       error={failure ? `${t.editor.saveFailed}：${failure}` : null}
       onClose={requestClose}
@@ -277,242 +707,15 @@ export function TaskEditor({
         event.preventDefault();
         void save();
       }}
-      actions={(formId) =>
-        discard ? (
-          <>
-            <span role="alert">{t.editor.discardTitle}</span>
-            <Button onClick={() => setDiscard(false)}>{t.editor.discardKeep}</Button>
-            <Button variant="danger" onClick={() => onClose()}>
-              {t.editor.discardDo}
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button onClick={requestClose}>{t.editor.cancel}</Button>
-            <Button type="submit" form={formId} variant="primary" loading={saving} data-testid="task-save">
-              {t.editor.save}
-            </Button>
-          </>
-        )
-      }
-      main={
+      actions={(id) => (
         <>
-          <Field label={t.editor.name} htmlFor={titleId} error={err("title")}>
-            <input
-              ref={titleInput}
-              id={titleId}
-              aria-required="true"
-              aria-invalid={problems.includes("title")}
-              aria-describedby={err("title") ? `${titleId}-error` : undefined}
-              value={draft.title}
-              maxLength={200}
-              onChange={(event) => set("title", event.target.value)}
-              onCompositionStart={() => {
-                composingTitle.current = true;
-              }}
-              onCompositionEnd={() => {
-                composingTitle.current = false;
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (composingTitle.current || confirmsComposition(event))) event.preventDefault();
-              }}
-              placeholder={t.editor.namePlaceholder}
-            />
-          </Field>
-          <Field label={t.editor.folder} htmlFor={folderFieldId}>
-            <Select id={folderFieldId} value={draft.folderId ?? ""} onChange={(event) => set("folderId", event.currentTarget.value || null)} data-testid="task-folder">
-              {draft.folderId && !folders.some(({ id }) => id === draft.folderId) ? <option value={draft.folderId}>分类不存在</option> : null}
-              <FolderOptions folders={folders} />
-            </Select>
-          </Field>
-          <Field label={t.editor.type} htmlFor={typeId}>
-            <Select id={typeId} value={draft.type} onChange={(event) => set("type", event.target.value === "agent" ? "agent" : "human")} data-testid="task-type">
-              <option value="human">{t.editor.human}</option>
-              <option value="agent">{t.editor.agent}</option>
-            </Select>
-          </Field>
-          <Field label={t.editor.tags} htmlFor={tagId}>
-            <div className="hu-tw-tag-input" data-testid="task-tags">
-              {draft.tags.map((tag) => (
-                <span key={tag} className="tasks-tag">
-                  {tag}
-                  <button
-                    type="button"
-                    aria-label={t.editor.removeTag(tag)}
-                    onClick={() =>
-                      set(
-                        "tags",
-                        draft.tags.filter((x) => x !== tag),
-                      )
-                    }
-                  >
-                    <X size={11} aria-hidden />
-                  </button>
-                </span>
-              ))}
-              <input
-                id={tagId}
-                value={tagInput}
-                placeholder={t.editor.tagPlaceholder}
-                onCompositionStart={() => {
-                  composingTag.current = true;
-                }}
-                onCompositionEnd={() => {
-                  composingTag.current = false;
-                }}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  if (!composingTag.current && /[,，]$/.test(next)) addTag(next.slice(0, -1));
-                  else setTagInput(next);
-                }}
-                onKeyDown={(e) => {
-                  if (composingTag.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-                  if (e.key === "Enter" && tagInput.trim()) {
-                    e.preventDefault();
-                    addTag(tagInput);
-                  } else if (e.key === "Backspace" && tagInput === "" && draft.tags.length > 0) set("tags", draft.tags.slice(0, -1));
-                }}
-                onBlur={() => {
-                  if (!composingTag.current && tagInput.trim()) addTag(tagInput);
-                }}
-              />
-            </div>
-          </Field>
-          <WorkbenchTimeZoneStatus status={timeZone} />
-          <DateTimeField
-            label="最早可做时间"
-            name="startAt"
-            showLabel
-            field={{ kind: "instant", value: draft.startAt }}
-            timeZone={scheduleZone}
-            disabled={!timeZone.zone || !scheduleZone}
-            data-testid="task-start-at"
-            data-task-start-time=""
-            onChange={(next) => {
-              if (next.kind === "instant") set("startAt", next.value);
-            }}
-          />
-          <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
-          <Field label={t.editor.body}>
-            <div className="tasks-body-editor" data-task-body-editor="" data-testid="task-body">
-              <TaskMarkdownInput id={`task-body-${start?.id ?? "new"}`} value={draft.body} onChange={(v) => set("body", v)} onPort={setBodyPort} refs={refs} placeholder={t.editor.bodyLabel} />
-            </div>
-            <p className="tasks-hint">{t.editor.bodyHint}</p>
-          </Field>
-          {draft.type === "agent" ? (
-            <fieldset className="tasks-execution-fields" data-testid="task-agent-fields">
-              <legend className="hu-field-label">Agent 执行目标</legend>
-              <Field label={t.editor.space} htmlFor={spaceId} error={err("space")}>
-                <Select
-                  id={spaceId}
-                  aria-required="true"
-                  aria-invalid={Boolean(err("space"))}
-                  aria-describedby={err("space") ? `${spaceId}-error` : undefined}
-                  value={draft.spaceId ?? ""}
-                  onChange={(event) => chooseSpace(event.target.value || null)}
-                >
-                  <option value="">{spaces.data?.length === 0 && !remoteSpaces.data?.length ? t.editor.spaceEmpty : t.editor.spaceNone}</option>
-                  {(spaces.data ?? []).map((space) => (
-                    <option key={space.id} value={space.id}>
-                      {space.name} · {space.root}
-                    </option>
-                  ))}
-                  {remoteSpaces.data
-                    ?.filter((space) => space.binding?.status !== "needs-binding")
-                    .map((space) => (
-                      <option key={space.id} value={space.id}>
-                        {space.name} · {space.machineId} · {space.root}
-                      </option>
-                    ))}
-                </Select>
-              </Field>
-              {draft.spaceId ? (
-                <DispatchTargetSelect
-                  field={targetId}
-                  spaceId={draft.spaceId}
-                  target={draft.target}
-                  error={err("target")}
-                  onChange={(target, provider) => {
-                    setProblems((current) => current.filter((problem) => problem !== "target" && problem !== "provider"));
-                    setDraft((current) => (provider ? { ...current, target, provider, model: null, effort: null, fast: false } : { ...current, target }));
-                  }}
-                />
-              ) : null}
-              {newSession ? (
-                <>
-                  <Field label={t.editor.cli} htmlFor={providerId} error={err("provider")}>
-                    <Select
-                      id={providerId}
-                      aria-label={t.editor.cliLabel}
-                      value={draft.provider ?? ""}
-                      aria-required="true"
-                      aria-invalid={Boolean(err("provider"))}
-                      aria-describedby={err("provider") ? `${providerId}-error` : undefined}
-                      onChange={(event) => {
-                        const provider = event.target.value || null;
-                        setProblems((previous) => previous.filter((problem) => problem !== "provider"));
-                        setDraft((current) => ({ ...current, provider, model: null, effort: null, fast: false }));
-                      }}
-                    >
-                      <option value="">{providers.data && !usable.length ? t.editor.cliEmpty : t.editor.cliNone}</option>
-                      {usable.map((provider) => (
-                        <option key={provider.id} value={provider.id}>
-                          {provider.displayName}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field label={t.editor.model}>
-                    <Select aria-label={t.editor.model} value={draft.model ?? ""} disabled={!models.length} onChange={(event) => setDraft((current) => ({ ...current, model: event.target.value || null, effort: null, fast: false }))}>
-                      <option value="">{t.editor.modelDefault}</option>
-                      {models.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                </>
-              ) : null}
-              <DateTimeField
-                label="最早派遣时间"
-                name="availableAt"
-                showLabel
-                field={{ kind: "instant", value: draft.availableAt }}
-                timeZone={scheduleZone}
-                disabled={!timeZone.zone || !scheduleZone}
-                data-testid="task-available-at"
-                onChange={(next) => {
-                  if (next.kind === "instant") set("availableAt", next.value);
-                }}
-              />
-              {host()?.pickOpenPath ? (
-                <Button className="tasks-pick-directory" icon={FolderOpen} data-testid="task-pick-dir" onClick={() => void chooseLocalDir()}>
-                  {t.editor.pickDir}
-                </Button>
-              ) : null}
-              {newSession && model && model.efforts.length > 0 ? (
-                <Field label={t.editor.effort}>
-                  <Select aria-label={t.editor.effort} value={draft.effort ?? ""} onChange={(event) => set("effort", event.target.value || null)}>
-                    <option value="">{t.editor.effortDefault}</option>
-                    {model.efforts.map((effort) => (
-                      <option key={effort} value={effort}>
-                        {effort}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ) : null}
-              {newSession && canFast ? (
-                <label className="row">
-                  <input type="checkbox" checked={draft.fast} onChange={(event) => set("fast", event.target.checked)} />
-                  {t.editor.fast}
-                </label>
-              ) : null}
-            </fieldset>
-          ) : null}
+          <Button onClick={requestClose}>{t.editor.cancel}</Button>
+          <Button type="submit" form={id} variant="primary" loading={saving} data-testid="task-save">
+            {t.editor.save}
+          </Button>
         </>
-      }
+      )}
+      main={fields}
     />
   );
 }

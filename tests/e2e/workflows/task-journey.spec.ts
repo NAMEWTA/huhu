@@ -641,11 +641,10 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
     const task = await call<TaskDto>("tasks.create", { title: "回拨与截止", type: "agent", execution: { spaceId: space!.id, provider: "codex" }, due: "2099-12-01" });
     const detail = await openTask(page, task.title);
-    await detail.getByTestId("detail-edit").click();
-    const editor = page.getByTestId("task-editor");
+    const editor = detail.getByTestId("task-detail-editor");
     const availableAt = editor.getByTestId("task-available-at");
     await fillDate(availableAt, "2026-03-08T02:30");
-    await editor.getByTestId("task-save").click();
+    await editor.getByTestId("detail-save").click();
     await expect(editor.getByRole("alert")).toContainText("此时区没有这个时间");
     expect(await call("tasks.read", { id: task.id })).toMatchObject({ availableAt: null });
     await fillDate(availableAt, "2026-11-01T01:30");
@@ -669,7 +668,7 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
           const payload = request.postDataJSON();
           return payload?.capability === "tasks.update" && payload.input?.id === task.id;
         }),
-        editor.getByTestId("task-save").click(),
+        editor.getByTestId("detail-save").click(),
       ]);
       const result: CapabilityResult<TaskDto> = await receipt.json();
       expect(result).toMatchObject({ ok: true, data: { id: task.id, due: "2099-12-01", availableAt: expected } });

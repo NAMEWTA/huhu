@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
+import type { ExitParticipant } from "@huhu/workbench";
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
-import { act, type ReactNode } from "react";
+import { act, useLayoutEffect, useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "../../../packages/ui/test/fake-animate.js";
 import { requestOpenTask } from "../../../packages/workbench/src/state/open-request.js";
@@ -18,7 +19,11 @@ const fixture = vi.hoisted(() => ({
   taskById: undefined as TaskDto | undefined,
   openPath: vi.fn(),
   listError: null as Error | null,
+  plan: null as { planId: string; revision: string; nextAt: string } | null,
+  navigate: vi.fn(),
+  registerLeaveGuard: vi.fn<(guard: ExitParticipant) => () => void>(() => () => undefined),
   readOnly: false,
+  flush: vi.fn<() => Promise<void>>(),
   tree: undefined as TaskFolderTree | undefined,
   deletions: [] as unknown[],
   deletionPreview: undefined as unknown,
@@ -39,10 +44,31 @@ const MockCapabilityError = vi.hoisted(
     },
 );
 
-vi.mock("../../../packages/workbench/src/engine-client/react.js", () => ({ useEngine: () => fixture.engine }));
+vi.mock("../../../packages/workbench/src/engine-client/react.js", () => ({
+  useEngine: () => fixture.engine,
+  useQueryClient: () => fixture.cache,
+  useCapability: () => ({
+    data: fixture.plan && {
+      ...fixture.plan,
+      policy: {
+        allowedOperations: ["update"],
+        fixedFields: [],
+        editableFields: [{ path: "trigger.at", label: "执行时间", kind: "instant" }],
+        fieldValues: { "trigger.at": { safeValue: fixture.plan.nextAt } },
+      },
+    },
+    refetch: fixture.refetch,
+  }),
+}));
+vi.mock("../../../packages/workbench/src/settings/WorkbenchTimeZone.js", () => ({ useWorkbenchTimeZone: () => fixture.zone }));
 vi.mock("@huhu/workbench", async () => ({
   defineHomeWidgetContribution: (await import("../../../packages/workbench/src/contributions.js")).defineHomeWidgetContribution,
   SystemDeleteDialog: (await import("../../../packages/workbench/src/resources/SystemDeleteDialog.js")).SystemDeleteDialog,
+  ...(await import("../../../packages/workbench/src/state/exit-participants.js")),
+  SourcePlanFields: (await import("../../../packages/workbench/src/AutomationPlanFields.js")).SourcePlanFields,
+  useModuleIcons: () => ({ automations: true }),
+  writeAutomationPlanLink: (await import("../../../packages/workbench/src/state/automation-navigation.js")).writeAutomationPlanLink,
+  createPlanIntentId: () => "plan-intent",
   host: () => undefined,
   CapabilityError: MockCapabilityError,
   onOpenTaskRequest: (await import("../../../packages/workbench/src/state/open-request.js")).onOpenTaskRequest,
@@ -51,25 +77,27 @@ vi.mock("@huhu/workbench", async () => ({
   createRequestId: () => "intent",
   useCapability: (capability: string, input?: { id?: string }, options?: { enabled?: boolean }) => ({
     data:
-      capability === "tasks.list"
-        ? fixture.tasks
-        : capability === "tasks.read" && options?.enabled && input?.id === fixture.taskById?.id
-          ? fixture.taskById
-          : capability === "vault.info"
-            ? { name: "库", readOnly: fixture.readOnly }
-            : capability === "tasks.folders.list"
-              ? fixture.tree
-              : capability === "tasks.deletions.list"
-                ? fixture.deletions
-                : capability === "tasks.folders.deletePreview"
-                  ? fixture.deletionPreview
-                  : undefined,
+      capability === "automations.plans.list"
+        ? { plans: fixture.plan ? [{ ...fixture.plan, title: "T2 提醒", availability: { state: "ready" } }] : [], nextCursor: null }
+        : capability === "tasks.list"
+          ? fixture.tasks
+          : capability === "tasks.read" && options?.enabled && input?.id === fixture.taskById?.id
+            ? fixture.taskById
+            : capability === "vault.info"
+              ? { name: "库", readOnly: fixture.readOnly }
+              : capability === "tasks.folders.list"
+                ? fixture.tree
+                : capability === "tasks.deletions.list"
+                  ? fixture.deletions
+                  : capability === "tasks.folders.deletePreview"
+                    ? fixture.deletionPreview
+                    : undefined,
     isLoading: false,
     error: capability === "tasks.list" ? fixture.listError : null,
     refetch: fixture.refetch,
   }),
   useEngine: () => fixture.engine,
-  useDiscoveredCapabilities: () => ({ data: undefined }),
+  useDiscoveredCapabilities: () => ({ data: ["automations.plans.list", "automations.plans.update", "automations.plans.createUser"].map((name) => ({ name })) }),
   useQueryClient: () => fixture.cache,
   registerFlusher: () => () => undefined,
   useWorkbenchTimeZone: () => fixture.zone,
@@ -81,7 +109,6 @@ vi.mock("@huhu/workbench", async () => ({
       </div>
     ) : null,
 }));
-vi.mock("../src/ui/TaskReminderPlans.js", () => ({ TaskReminderPlans: () => null }));
 vi.mock("../src/ui/TaskGraphView.js", () => ({
   default: (props: TaskGraphViewProps) => (
     <div
@@ -113,7 +140,14 @@ vi.mock("@huhu/editor/rich", () => ({
 vi.mock("../src/ui/compact.js", async (importOriginal) => ({
   TaskDescriptionView: (await importOriginal<typeof import("../src/ui/compact.js")>()).TaskDescriptionView,
   TaskMarkdownView: ({ value }: { value: string }) => <p>{value}</p>,
-  TaskMarkdownInput: ({ value, onChange }: { value: string; onChange(value: string): void }) => <textarea aria-label="正文" value={value} onChange={(event) => onChange(event.currentTarget.value)} />,
+  TaskMarkdownInput: ({ id, value, onChange, onPort }: { id: string; value: string; onChange(value: string): void; onPort?(port: unknown): void }) => {
+    const field = useRef<HTMLTextAreaElement>(null);
+    useLayoutEffect(() => {
+      onPort?.({ flush: fixture.flush, getDraft: () => field.current?.value ?? "", isComposing: () => false });
+      return () => onPort?.(null);
+    }, [onPort]);
+    return <textarea ref={field} aria-label={id.startsWith("comment-input") ? "评论" : "正文"} value={value} onChange={(event) => onChange(event.currentTarget.value)} />;
+  },
 }));
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -136,7 +170,7 @@ const render = () =>
   act(() =>
     root.render(
       <MotionProvider preference="full">
-        <TasksModule section="" onSection={vi.fn()} />
+        <TasksModule section="" onSection={vi.fn()} onNavigate={fixture.navigate} registerLeaveGuard={fixture.registerLeaveGuard} />
       </MotionProvider>,
     ),
   );
@@ -170,9 +204,11 @@ beforeEach(() => {
   fixture.taskById = undefined;
   fixture.listError = null;
   fixture.readOnly = false;
+  fixture.plan = null;
   fixture.tree = undefined;
   fixture.deletions = [];
   fixture.deletionPreview = undefined;
+  fixture.flush.mockReset().mockResolvedValue(undefined);
   fixture.engine.call.mockReset();
   fixture.cache.getQueryData.mockImplementation(() => fixture.tasks);
   fixture.cache.invalidateQueries.mockReset();
@@ -206,7 +242,7 @@ test("按命中身份打开任务：首次时区读取期间收到请求，列�
   fixture.zone = { ...fixture.zone, zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei" };
   await act(async () => render());
   expect(get("task-detail").querySelector("h2")?.textContent).toBe("定位任务甲");
-  expect(get("detail-body").textContent).toBe("打开命中的任务正文");
+  expect(get("task-body").querySelector("textarea")?.value).toBe("打开命中的任务正文");
 });
 
 test("后台刷新时区失败不卸载工作台：编辑草稿与撤销窗口存活，显示重试条且沿用全局时区", async () => {
@@ -361,7 +397,8 @@ test("窄容器进入详情后返回，焦点回到列表里的任务标题", as
   expect(host.contains(document.activeElement)).toBe(true);
 });
 
-test("人工任务详情先显示属性和描述，再列资源、标签及前后关系", () => {
+test("只读人工任务详情先显示属性和描述，再列资源、标签及前后关系", () => {
+  fixture.readOnly = true;
   fixture.tasks = [
     makeTask("draft", {
       title: "写文案",
@@ -390,7 +427,8 @@ test("人工任务详情先显示属性和描述，再列资源、标签及前�
   expect(get("task-detail").dataset["detailTaskId"]).toBe("publish");
 });
 
-test("详情描述的 wiki 链接使用内嵌富文本阅读布局并委托宿主打开", async () => {
+test("只读详情描述的 wiki 链接使用内嵌富文本阅读布局并委托宿主打开", async () => {
+  fixture.readOnly = true;
   fixture.tasks = [makeTask("draft", { body: "参照 [[首页文案.md]]。" })];
   render();
   await act(async () => get("task-open").click());
@@ -1284,27 +1322,204 @@ test("行删除事件先于回执，原位保留至收缩结束后交接焦点",
   expect(document.activeElement).toBe(row("after").querySelector('[data-testid="task-open"]'));
 });
 
-test("行内标题沿用进入编辑时的版本和编辑摘要，冲突保留本地草稿直到用户放弃", async () => {
-  const original = makeTask("name", { title: "原始标题", version: "old", editHash: "old-hash" });
+test("缺失分类的标题差量沿用原版本，冲突核对后只重交本人编辑", async () => {
+  const original = makeTask("name", { title: "原始标题", body: "原来第一行\r\n原来第二行", folderId: "missing", folderProblem: "分类不存在", version: "old", editHash: "old-hash" });
+  const latest = { ...original, title: "外部修改", body: "新正文", version: "new", editHash: "new-hash" };
   fixture.tasks = [original];
-  fixture.engine.call.mockRejectedValueOnce(new Error("版本冲突"));
+  fixture.engine.call
+    .mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "版本冲突"))
+    .mockResolvedValueOnce(latest)
+    .mockResolvedValueOnce({ ...latest, title: "我的草稿" });
   render();
   await click(get("task-open"));
-  await click(get("detail-title").querySelector("button")!);
-  const title = get("detail-title").querySelector("textarea")!;
-  typeInput(title, "我的草稿");
-  fixture.tasks = [{ ...original, title: "外部修改", version: "new", editHash: "new-hash" }];
+
+  typeInput(get("task-detail-editor").querySelector<HTMLInputElement>('input[aria-required="true"]')!, "我的草稿");
+  await click(get("detail-save"));
+  expect(fixture.engine.call.mock.calls[0]?.[1]).toEqual({ id: original.id, expectedVersion: "old", baseEditHash: "old-hash", patch: { title: "我的草稿" } });
+  expect(get("task-detail-editor").querySelector<HTMLInputElement>('input[aria-required="true"]')!.value).toBe("我的草稿");
+  expect(host.textContent).toContain("外部修改");
+  expect(get<HTMLButtonElement>("detail-save").disabled).toBe(true);
+  await click(button("基于最新版继续编辑"));
+  expect(get("task-body").querySelector("textarea")?.value).toBe("新正文");
+  await click(get("detail-save"));
+  expect(fixture.engine.call.mock.calls[2]?.[1]).toEqual({ id: original.id, expectedVersion: "new", baseEditHash: "new-hash", patch: { title: "我的草稿" } });
+  expect(get("task-detail").dataset["detailTaskId"]).toBe(original.id);
+});
+
+test.each([
+  ["", null],
+  ["new-folder", "new-folder"],
+])("显式选择分类 %s 才写入归属", async (choice, folderId) => {
+  const task = makeTask("lost", { folderId: "missing" });
+  fixture.tasks = [task];
+  organizeFolders([folderFixture("new-folder")]);
+  fixture.engine.call.mockResolvedValueOnce({ ...task, folderId });
   render();
-  await act(async () => title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
-  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.update", { id: original.id, expectedVersion: "old", baseEditHash: "old-hash", patch: { title: "我的草稿" } }, { write: true });
-  expect(get("detail-title").querySelector("textarea")).toBe(title);
-  expect(title.value).toBe("我的草稿");
-  expect(title.getAttribute("aria-invalid")).toBe("true");
-  expect(host.textContent).toContain("版本冲突");
-  act(() => title.blur());
-  expect(fixture.engine.call).toHaveBeenCalledOnce();
-  await act(async () => title.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
-  expect(get("detail-title").querySelector("button")?.textContent).toBe("外部修改");
+  await click(get("task-open"));
+  const select = get<HTMLSelectElement>("task-folder");
+  act(() => {
+    select.value = choice ?? "";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await click(get("detail-save"));
+  expect(fixture.engine.call.mock.calls[0]?.[1].patch).toEqual({ folderId });
+});
+
+test("切换任务先处理原正文，失败保留草稿，重试保存后才导航", async () => {
+  const task = makeTask("T2");
+  fixture.tasks = [task, makeTask("T1")];
+  render();
+  await click(row("T2").querySelector("button[data-testid=task-open]")!);
+  typeInput(get("task-body").querySelector("textarea")!, "未保存正文");
+  act(() => requestOpenTask("T1"));
+  await click(button("继续编辑"));
+  expect(get("task-detail").dataset["detailTaskId"]).toBe("T2");
+  fixture.engine.call.mockRejectedValueOnce(new Error("写入失败")).mockResolvedValueOnce(task);
+  act(() => requestOpenTask("T1"));
+  await click(button("保存并离开"));
+  expect(get("task-body").querySelector("textarea")?.value).toBe("未保存正文");
+  expect(host.textContent).toContain("写入失败");
+  act(() => requestOpenTask("T1"));
+  await click(button("保存并离开"));
+  expect(get("task-detail").dataset["detailTaskId"]).toBe("T1");
+  expect(fixture.engine.call.mock.calls[1]?.[1].patch).toEqual({ body: "未保存正文" });
+});
+
+test("失效同步冻结 Agent 正文差量及在途操作，不触发额外写入", async () => {
+  const task = makeTask("T2", { type: "agent", version: "before", editHash: "before-hash" });
+  fixture.tasks = [task];
+  const receipt = deferred<TaskDto>();
+  fixture.engine.call.mockReturnValueOnce(receipt.promise);
+  render();
+  act(() => requestOpenTask("T2"));
+  typeInput(get("task-body").querySelector("textarea")!, "草稿");
+  await click(get("detail-save"));
+  const { freezeTaskDetailDraft } = await import("../src/ui/detail-draft.js");
+  act(() => {
+    expect(freezeTaskDetailDraft(fixture.engine)).toEqual({ taskId: "T2", expectedVersion: "before", baseEditHash: "before-hash", patch: { body: "草稿" }, inFlight: { capability: "tasks.update", intentKey: "intent" } });
+  });
+  await act(async () => receipt.resolve(task));
+  await click(get("detail-save"));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+});
+
+test.each(["vault", "task"])("只读 %s 保留评论时间线，评论、快捷键、状态和提醒均零写入", async (kind) => {
+  fixture.plan = { planId: "plan-task-t2", revision: "r1", nextAt: "2099-12-16T01:30:00.000Z" };
+  const original = makeTask("T2", { comments: [{ id: "C1", source: "human", body: "原评论", at: "2026-12-01T00:00:00Z" }] });
+  fixture.tasks = [original];
+  render();
+  act(() => requestOpenTask("T2"));
+  const composer = get("comment-input").querySelector("textarea")!;
+  typeInput(composer, "待发表");
+  const flushing = deferred<void>();
+  fixture.flush.mockReturnValueOnce(flushing.promise);
+  act(() => get("comment-submit-close").click());
+  if (kind === "vault") fixture.readOnly = true;
+  else fixture.tasks = [{ ...original, readOnly: true }];
+  render();
+  await act(async () => flushing.resolve());
+  expect(get("task-timeline").textContent).toContain("原评论");
+  expect(get("comment-submit")).toBeNull();
+  expect(get("comment-submit-close")).toBeNull();
+  const section = get("task-detail");
+  act(() => {
+    section.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+    section.querySelector<HTMLButtonElement>('[data-testid="task-status"]')!.click();
+    get("task-detail-editor").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  const reminders = get("detail-reminders");
+  expect(reminders.textContent).not.toContain("添加提醒");
+  act(() => reminders.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+});
+
+test("T2 来源改期独立递增计划修订，中心跳转保护正文", async () => {
+  const task = makeTask("T2", { body: "原正文" });
+  fixture.tasks = [task];
+  fixture.plan = { planId: "plan-task-t2", revision: "r1", nextAt: "2099-12-16T01:30:00.000Z" };
+  fixture.engine.call.mockImplementation(async (capability, input) => {
+    expect(capability).toBe("automations.plans.update");
+    expect(input).toMatchObject({ planId: "plan-task-t2", expectedRevision: "r1", patch: { "trigger.at": "2099-12-17T01:30:00.000Z" } });
+    fixture.plan = { planId: input.planId, revision: "r2", nextAt: input.patch["trigger.at"] };
+    return { outcome: "completed" };
+  });
+  render();
+  act(() => requestOpenTask(task.id));
+  typeInput(get("task-body").querySelector("textarea")!, "未保存正文");
+  const source = get("detail-reminders");
+  const day = source.querySelector<HTMLElement>('[data-segment="day"]')!;
+  await act(() => day.focus());
+  for (const data of "17") await act(() => day.dispatchEvent(new InputEvent("beforeinput", { data, inputType: "insertText", bubbles: true, cancelable: true })));
+  await click(button("保存调整", source));
+  expect(fixture.plan.revision).toBe("r2");
+  expect(task.version).toBe("v1");
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+  expect(get("task-body").querySelector("textarea")?.value).toBe("未保存正文");
+  await click(button("在中心管理 · T2 提醒", source));
+  await click(button("继续编辑"));
+  expect(fixture.navigate).not.toHaveBeenCalled();
+  expect(new URLSearchParams(window.location.search).has("automation-plan")).toBe(false);
+  await click(button("在中心管理 · T2 提醒", source));
+  await click(button("放弃改动"));
+  expect(fixture.navigate).toHaveBeenCalledWith("automations", undefined);
+  expect(new URLSearchParams(window.location.search).get("automation-plan")).toBe("plan-task-t2");
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+});
+
+test("工作台切模块与窗口退出共用离开选择，撤销退出保留表单", async () => {
+  const { checkExitParticipants, localExitRequest } = await import("../../../packages/workbench/src/state/exit-participants.js");
+  fixture.tasks = [makeTask("T2")];
+  render();
+  act(() => requestOpenTask("T2"));
+  typeInput(get("task-body").querySelector("textarea")!, "继续写");
+  const guard = fixture.registerLeaveGuard.mock.calls.at(-1)![0];
+  const controller = new AbortController();
+  let result!: Promise<boolean> | boolean;
+  act(() => { result = guard({ ...localExitRequest("navigation"), signal: controller.signal }); });
+  expect(button("保存并离开")).toBeDefined();
+  act(() => controller.abort());
+  expect(await result).toBe(false);
+  act(() => { result = checkExitParticipants(localExitRequest("vault")); });
+  await click(button("继续编辑"));
+  expect(await result).toBe(false);
+  expect(get("task-body").querySelector("textarea")?.value).toBe("继续写");
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+});
+
+test("正文 flush 期间确认失效只导出差量，flush 结束也不发送原提交", async () => {
+  const { freezeTaskDetailDraft } = await import("../src/ui/detail-draft.js");
+  fixture.tasks = [makeTask("T2", { version: "v1", editHash: "A" })];
+  render(); act(() => requestOpenTask("T2"));
+  typeInput(get("task-body").querySelector("textarea")!, "未提交的正文");
+  const flushing = deferred<void>();
+  fixture.flush.mockReturnValueOnce(flushing.promise);
+  await click(get("detail-save"));
+  act(() => {
+    expect(freezeTaskDetailDraft(fixture.engine)).toEqual({ taskId: "T2", expectedVersion: "v1", baseEditHash: "A", patch: { body: "未提交的正文" }, inFlight: null });
+  });
+  await act(async () => flushing.resolve());
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+});
+
+test("正文 flush 失败与输入法确认均保留当前位置，放弃后零写入", async () => {
+  fixture.tasks = [makeTask("T2")];
+  render();
+  act(() => requestOpenTask("T2"));
+  const title = get("task-detail-editor").querySelector("input")!;
+  typeInput(title, "中文标题");
+  act(() => title.dispatchEvent(new Event("compositionstart", { bubbles: true })));
+  await click(get("detail-save"));
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  act(() => title.dispatchEvent(new Event("compositionend", { bubbles: true })));
+  fixture.flush.mockRejectedValueOnce(new Error("正文未就绪"));
+  await click(get("detail-close"));
+  await click(button("保存并离开"));
+  expect(get("task-detail").textContent).toContain("正文未就绪");
+  expect(title.value).toBe("中文标题");
+  await click(get("detail-close"));
+  await click(button("放弃改动"));
+  expect(get("task-detail")).toBeNull();
+  expect(fixture.engine.call).not.toHaveBeenCalled();
 });
 
 test("完成前置的回执后仍显示原投影，权威列表到齐才一起移走前置并解锁后续", async () => {

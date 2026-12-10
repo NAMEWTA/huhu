@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { fillDate } from "../helpers/date-fields.js";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
@@ -853,9 +855,8 @@ test("多级分类与任务移动", async () => {
     await page.getByRole("dialog", { name: "筛选任务" }).getByRole("button", { name: "清除筛选" }).click();
 
     await row.getByRole("button", { name: "打开任务 核对网站预览" }).click();
-    await page.getByTestId("detail-edit").click();
     await page.getByTestId("task-folder").selectOption({ label: "工作 / 网站 / 草稿" });
-    await page.getByTestId("task-save").click();
+    await page.getByTestId("detail-save").click();
     await expect.poll(read).toMatchObject({ id: task.id, path: task.path, folderId: draft.id, inputRevision: task.inputRevision, inputHash: task.inputHash });
     await expect(row.getByRole("button", { name: "定位分类 工作 / 网站 / 草稿", exact: true })).toBeVisible();
     const detail = page.getByTestId("task-detail");
@@ -915,6 +916,52 @@ test("多级分类与任务移动", async () => {
     } finally {
       await cdp.detach();
     }
+  } finally {
+    await close();
+  }
+});
+
+test("T2 详情正文草稿跨来源改期保留，进入中心先处理草稿", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await call(page, "settings.update", { patch: { dateTime: { zone: "UTC" } } });
+    await page.reload();
+    await engineReady(page);
+    const task = await call<TaskDto>(page, "tasks.create", { title: "T2 核对交付", body: "原正文" });
+    const { plan } = await call<{ plan: { planId: string; revision: string; title: string } }>(page, "automations.plans.createUser", {
+      actionId: "tasks.todo.remind",
+      target: { kind: "task", id: task.id },
+      trigger: { kind: "once", at: "2099-12-16T09:30:00.000Z" },
+      params: {},
+      intent: "enabled",
+      intentId: randomUUID(),
+    });
+    await openTasks(page);
+    await page.getByRole("button", { name: "打开任务 T2 核对交付" }).click();
+    const detail = page.getByTestId("task-detail");
+    const body = detail.getByTestId("task-body").locator(".ProseMirror");
+    await body.fill("未保存的 T2 正文");
+    const reminder = detail.getByTestId("detail-reminders").locator(`[data-plan-id="${plan.planId}"]`);
+    await fillDate(reminder, "2099-12-17T09:30");
+    await reminder.getByRole("button", { name: "保存调整" }).click();
+    const read = () => call<{ revision: string; nextAt: string | null }>(page, "automations.plans.read", { planId: plan.planId });
+    await expect.poll(read).toMatchObject({ nextAt: "2099-12-17T09:30:00.000Z" });
+    const changed = await read();
+    expect(changed.revision).not.toBe(plan.revision);
+    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ version: task.version, body: "原正文" });
+    await expect(body).toHaveText("未保存的 T2 正文");
+    const center = reminder.getByRole("button", { name: /在中心管理/ });
+    await center.click();
+    const leave = page.getByRole("dialog", { name: "保留任务草稿？" });
+    await leave.getByRole("button", { name: "继续编辑" }).click();
+    await expect(body).toHaveText("未保存的 T2 正文");
+    await center.click();
+    await leave.getByRole("button", { name: "放弃改动" }).click();
+    await expect(page.getByTestId("rule-detail").getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
+    await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${plan.planId}"] time`)).toHaveAttribute("datetime", changed.nextAt!);
+    expect(await read()).toMatchObject({ revision: changed.revision, nextAt: changed.nextAt });
+    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ version: task.version, body: "原正文" });
   } finally {
     await close();
   }

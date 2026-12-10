@@ -163,6 +163,17 @@
   .tasks-editor .tasks-execution-fields {
     gap: var(--space-2);
   }
+  .tasks-inline-editor,
+  .tasks-inline-editor > fieldset {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+  .tasks-inline-editor > fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
   .tasks-editor .hu-modal-body {
     --control-h: 32px;
   }
@@ -1325,18 +1336,6 @@
   }
   .tasks-title-button:hover {
     background: var(--muted-bg);
-  }
-  .tasks-title-field {
-    inline-size: 100%;
-    min-block-size: 1.5em;
-    padding: 2px 6px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-control);
-    background: var(--panel);
-    color: var(--text);
-    font: inherit;
-    field-sizing: content;
-    resize: none;
   }
   .tasks-detail-chips {
     display: flex;
