@@ -1,5 +1,5 @@
 import { mailSize } from "./MailPresentation.js";
-import { Banner, Button, CollapsibleRow, Dialog } from "@huhu/ui";
+import { Banner, Button, CollapsibleRow, Dialog, Select } from "@huhu/ui";
 import type { CapabilityResult } from "@huhu/contracts";
 import { CapabilityError, createRequestId, host, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -515,7 +515,7 @@ export function MailComposer({
               <MailField
                 label="发件人"
                 control={(id) => (
-                  <select
+                  <Select
                     id={id}
                     ref={senderControl}
                     name="accountId"
@@ -539,7 +539,7 @@ export function MailComposer({
                         {settings.email}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 )}
               />
               <p id={recipientsId} className="hu-mail-help">

@@ -1,4 +1,4 @@
-import { Button } from "@huhu/ui";
+import { Button, Select } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MailAiSettings as Settings } from "../engine/ai-settings.js";
@@ -117,8 +117,7 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
           </label>
           <label>
             Key 操作
-            <select
-              className="hu-input"
+            <Select
               disabled={!!busy}
               value={form.keyMode}
               onChange={(event) => {
@@ -129,7 +128,7 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
               <option value="keep">保留</option>
               <option value="replace">替换</option>
               <option value="clear">清除</option>
-            </select>
+            </Select>
           </label>
           {form.keyMode === "replace" && (
             <label>
