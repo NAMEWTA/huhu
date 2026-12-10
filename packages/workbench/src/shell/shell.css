@@ -1087,14 +1087,6 @@
   .shell-status-bar .row {
     gap: 12px;
   }
-  .shell-status-bar button {
-    font-size: 12px;
-    color: var(--muted);
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
   .shell-status-divider {
     width: 1px;
     height: 10px;
@@ -1180,24 +1172,12 @@
     overflow: auto;
     overscroll-behavior: contain;
   }
-  .shell-command-results > button {
+  .shell-command-result-layout {
     display: grid;
     grid-template-columns: var(--control-icon-size, 18px) minmax(0, 1fr) 5ch;
     align-items: center;
     gap: var(--space-2);
     inline-size: 100%;
-    min-block-size: var(--control-h);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-control);
-    font-size: var(--fs-list);
-    text-align: start;
-  }
-  .shell-command-results > button:hover {
-    background: var(--muted-bg);
-  }
-  .shell-command-results > button[aria-selected="true"] {
-    background: var(--accent-soft);
-    color: var(--accent-text);
   }
   .shell-command-name {
     display: flex;
@@ -1235,11 +1215,6 @@
     border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: var(--fs-meta);
-  }
-  @media (pointer: coarse) {
-    .shell-command-results > button {
-      min-block-size: var(--control-hit-size, 44px);
-    }
   }
   .shell-notice-item {
     display: flex;
@@ -1712,11 +1687,6 @@
     .shell-status-bar {
       font-size: 12px;
       padding: 0 8px;
-    }
-  }
-  @media (max-width: 520px) {
-    .shell-status-bar button {
-      font-size: 12px;
     }
   }
   @media (max-width: 520px) {
@@ -2758,9 +2728,6 @@
   .shell-status-bar .row {
     min-width: 0;
     gap: 12px;
-  }
-  .shell-status-bar button {
-    white-space: nowrap;
   }
   .shell-column-resizer:is(:hover, [data-resizing])::after {
     background: var(--focus);

@@ -12,7 +12,7 @@ type ContentVariant = "text" | "row" | "preview" | "navigation" | "disclosure" |
 type ContentButtonProps = ActionProps & {
   children: ReactNode;
   tone?: "accent" | "warning" | "danger" | undefined;
-} & ({ variant?: ContentVariant } | { variant: "option"; id: string; "aria-selected": boolean });
+} & ({ variant?: ContentVariant } | { variant: "option"; id: string; "aria-selected": boolean; onPointerMove?: ComponentPropsWithRef<"button">["onPointerMove"] });
 
 function renderAction({
   action,

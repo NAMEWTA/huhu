@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { AnchoredPopover, IconButton, useWorkbenchFeedback } from "@huhu/ui";
 import { Command, FileText, LayoutGrid, Search } from "lucide-react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -398,11 +399,9 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
                   {it.groupLabel}
                 </div>
               ) : null}
-              <button
+              <ContentButton
                 id={`${listId}-option-${i}`}
-                type="button"
-                role="option"
-                tabIndex={-1}
+                variant="option"
                 aria-selected={i === sel}
                 aria-disabled={it.isCurrent?.() === false || undefined}
                 data-testid="palette-item"
@@ -410,17 +409,19 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
                 onPointerMove={() => setSel(i)}
                 onClick={() => run(it)}
               >
-                <span className="shell-command-icon" aria-hidden>
-                  {it.icon}
+                <span className="shell-command-result-layout">
+                  <span className="shell-command-icon" aria-hidden>
+                    {it.icon}
+                  </span>
+                  <span className="shell-command-name" title={it.hint ? `${it.title} · ${it.hint}` : it.title}>
+                    <strong>{it.title}</strong>
+                    {it.hint ? <small>{it.hint}</small> : null}
+                  </span>
+                  <kbd className="shell-command-shortcut" aria-hidden>
+                    {i === sel ? "Enter" : ""}
+                  </kbd>
                 </span>
-                <span className="shell-command-name" title={it.hint ? `${it.title} · ${it.hint}` : it.title}>
-                  <strong>{it.title}</strong>
-                  {it.hint ? <small>{it.hint}</small> : null}
-                </span>
-                <kbd className="shell-command-shortcut" aria-hidden>
-                  {i === sel ? "Enter" : ""}
-                </kbd>
-              </button>
+              </ContentButton>
             </Fragment>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import type { PluginStatus } from "@huhu/contracts";
 import { IconButton, appearanceController, useWorkbenchFeedback, type Mode, type ThemeId } from "@huhu/ui";
 import { Command, Keyboard, Moon, Sun } from "lucide-react";
@@ -54,20 +55,20 @@ export function ShellStatusBar({ ui }: { ui: StoreApi<UiState> }) {
   return (
     <>
       <div className="row">
-        <button type="button" onClick={() => open("plugins")}>
+        <ContentButton onClick={() => open("plugins")}>
           {plugins.data ? `${active} 个插件` : "插件状态"}
-        </button>
-        <button type="button" onClick={() => open("gateway")}>
+        </ContentButton>
+        <ContentButton onClick={() => open("gateway")}>
           MCP {gw.data?.mcp.enabled ? "已开启" : "已关闭"}
-        </button>
+        </ContentButton>
       </div>
       <div className="row">
-        <button type="button" onClick={() => ui.getState().setPaletteOpen(true)}>
+        <ContentButton onClick={() => ui.getState().setPaletteOpen(true)}>
           <Command size={11} aria-hidden /> 命令面板
-        </button>
-        <button type="button" aria-label="快捷键" onClick={() => openSettings(ui, "shortcuts")}>
+        </ContentButton>
+        <ContentButton aria-label="快捷键" onClick={() => openSettings(ui, "shortcuts")}>
           <Keyboard size={13} aria-hidden />
-        </button>
+        </ContentButton>
       </div>
     </>
   );
