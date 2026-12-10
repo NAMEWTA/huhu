@@ -146,7 +146,10 @@ export function useHorizontalSwipe({ enabled, direction, canStart, onMove, onEnd
       onEnd(enabled && (current.distance >= Math.min(120, current.width * 0.35) || fast));
     },
     onPointerCancel: cancel,
-    onLostPointerCapture: cancel,
+    onLostPointerCapture(event: React.PointerEvent<HTMLElement>) {
+      // Touch starts with capture on the descendant. Its loss bubbles when the pane takes capture.
+      if (event.target === event.currentTarget) cancel(event);
+    },
     onClickCapture(event: React.MouseEvent<HTMLElement>) {
       if (!suppressClick.current || event.detail === 0) return;
       suppressClick.current = false;

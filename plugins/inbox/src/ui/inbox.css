@@ -288,6 +288,9 @@
     overflow: auto;
     container: inbox-reader / inline-size;
   }
+  [data-layout="stack"] .inbox-knowledge-inbox-main {
+    touch-action: pan-y pinch-zoom;
+  }
   .inbox-quick-capture > svg {
     color: var(--faint);
     flex: none;
