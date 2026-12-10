@@ -122,7 +122,9 @@ export function OkRoot({ children, locale, host, routes, config, poolKey, commen
   useEffect(() => {
     let live = true;
     const target = locale ? (locale.toLowerCase().startsWith("zh") ? "zh-Hans" : "en") : getRequestedLocale();
-    void dynamicActivate(target).then(() => {
+    // Mounting another editor in the active locale must not broadcast a language change to every open editor.
+    const activation = i18n.locale === target && getRequestedLocale() === target ? Promise.resolve() : dynamicActivate(target);
+    void activation.then(() => {
       if (!live) return;
       for (const link of root.current?.querySelectorAll(".footnote-backref") ?? []) link.setAttribute("aria-label", t`Back to reference`);
       for (const link of root.current?.querySelectorAll("[data-link]") ?? []) link.setAttribute("aria-label", linkLabel(link.getAttribute("href") ?? ""));
