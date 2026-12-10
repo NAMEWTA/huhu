@@ -74,7 +74,9 @@ function preparePackages(vault: string, marker: string, packages: Record<string,
 
 function observeStartup(marker: string, extendTasks?: string): () => kernel.PluginManager {
   const register = kernel.PluginManager.prototype.register;
-  const registration = vi.spyOn(kernel.PluginManager.prototype, "register").mockImplementation(function (this: kernel.PluginManager, entry, pendingInstall) {
+  let manager: kernel.PluginManager | undefined;
+  vi.spyOn(kernel.PluginManager.prototype, "register").mockImplementation(function (this: kernel.PluginManager, entry, pendingInstall) {
+    manager = this;
     if (entry.manifest.id !== "tasks" && entry.manifest.id !== "notes") return register.call(this, entry, pendingInstall);
     const dependsOn = entry.manifest.id === "tasks" && extendTasks ? [extendTasks] : entry.manifest.dependsOn;
     register.call(
@@ -99,7 +101,10 @@ function observeStartup(marker: string, extendTasks?: string): () => kernel.Plug
     appendFileSync(marker, "listener\n");
     return server;
   });
-  return () => registration.mock.contexts.at(-1)!;
+  return () => {
+    if (!manager) throw new Error("插件注册尚未开始");
+    return manager;
+  };
 }
 
 const order = (marker: string) => readFileSync(marker, "utf8").trim().split("\n");
