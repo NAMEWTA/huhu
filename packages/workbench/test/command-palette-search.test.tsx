@@ -43,6 +43,7 @@ beforeEach(() => {
   registry.register({ modules: [module("inbox", "收件箱"), module("mail", "邮件")] });
   ui = createUiStore({ activeModule: "inbox", openTabs: ["inbox"] });
   host = document.body.appendChild(document.createElement("div"));
+  host.className = "hu-app";
   root = createRoot(host);
 });
 afterEach(async () => {
@@ -108,7 +109,7 @@ test("命令行提供固定图槽和选中项的 Enter 提示，Esc 回到实际
   try {
     opener.focus();
     await modK(opener);
-    const rows = [...panel()!.querySelectorAll<HTMLButtonElement>('[role="option"]')];
+    const rows = [...host.querySelectorAll<HTMLButtonElement>('[role="listbox"] [role="option"]')];
     expect(rows.map((row) => row.querySelector(".shell-command-icon")?.getAttribute("aria-hidden"))).toEqual(["true", "true"]);
     const shortcuts = () => rows.map((row) => row.querySelector("kbd")?.textContent);
     expect(shortcuts()).toEqual(["Enter", ""]);
@@ -214,6 +215,25 @@ test("旧查询的晚到响应不会改写新查询的结果，并且旧请求�
   await act(async () => pending[0]!.resolve([{ path: "notes/old.md", kind: "note", title: "旧的命中" }]));
   expect(options()).toContain("新的命中");
   expect(options()).not.toContain("旧的命中");
+});
+
+test("单字中文搜索保留上一轮命中，且旧项在新请求完成前无法打开", async () => {
+  await mount();
+  await modK();
+  await type("税");
+  await debounce();
+  expect(pending.map((request) => request.query)).toEqual(["税"]);
+  await act(async () => pending[0]!.resolve([{ path: "税.md", kind: "note", title: "税表" }]));
+
+  await type("税务");
+  const stale = [...host.querySelectorAll<HTMLButtonElement>('[role="option"]')].find((row) => row.textContent?.includes("税表"))!;
+  expect(stale.getAttribute("aria-disabled")).toBe("true");
+  await act(async () => stale.click());
+  expect(opened).toEqual([]);
+  expect(panel()).not.toBeNull();
+  await debounce();
+  await act(async () => pending[1]!.resolve([{ path: "新税.md", kind: "note", title: "税务明细" }]));
+  expect(options()).toEqual(["税务明细"]);
 });
 
 test("切换 Vault 的客户端后，旧 Vault 的响应被丢弃；关闭后迟到响应也不出现", async () => {

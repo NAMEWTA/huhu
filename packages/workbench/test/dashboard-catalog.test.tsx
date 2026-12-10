@@ -43,6 +43,7 @@ const habitsType = homeWidgetType("kernel", "habits");
 
 async function open(overrides: Partial<Parameters<typeof DashboardCatalog>[0]> = {}) {
   const props = {
+    open: true,
     definitions,
     instances: [] as Parameters<typeof DashboardCatalog>[0]["instances"],
     allowed: (type: string) => type !== habitsType,

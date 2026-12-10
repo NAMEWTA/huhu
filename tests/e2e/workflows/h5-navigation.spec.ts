@@ -182,7 +182,7 @@ test("T2 会话失效后按原 Key 显式恢复正文", async ({ page }) => {
     const response = await page.request.delete(new URL("/api/v1/session", link.origin).href, { headers: { origin: link.origin } });
     expect(response.status()).toBe(204);
     await response.dispose();
-    await expect(page.getByLabel("Web Key", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("网页访问密钥", { exact: true })).toBeVisible();
     const other = await createWebAccess(desktop, await call<{ listener: Awaited<ReturnType<typeof startLocalHost>> }>(desktop, "host.status", {}).then((s) => s.listener), "另一把 Key");
     const otherLink = new URL(other.link);
     otherLink.pathname = url.pathname;
