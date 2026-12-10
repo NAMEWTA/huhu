@@ -690,11 +690,12 @@ test.skipIf(!bin).each(["CLI-only", "HTTP MCP-only"] as const)("%s creates, edit
 
     signalFixture("allow-turn-end");
     const timeline = async () => (await readTask()).comments.filter(({ event }) => event === "answer" || event === "result");
-    await expect.poll(timeline, { timeout: 15_000 }).toMatchObject([
-      { event: "answer", run: runId, session: sessionId, ask: requestId, body: reply.answer, source: "external", author: origin.caller },
+    await expect.poll(timeline, { timeout: 15_000 }).toHaveLength(2);
+    const originalTimeline = await timeline();
+    expect(originalTimeline).toMatchObject([
+      { event: "answer", run: runId, session: sessionId, ask: requestId, body: reply.answer, source: "external", author: cliOnly ? "cli" : "http" },
       { event: "result", run: runId, session: sessionId, body: "Synthetic result from the original turn." },
     ]);
-    const originalTimeline = await timeline();
     await expect.poll(questions).toMatchObject([{ runId, requestId, requestVersion, sessionId, status: "closed", reply: accepted }]);
     await expect.poll(acks).toHaveLength(2);
     const originalAcks = acks();
