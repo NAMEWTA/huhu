@@ -85,7 +85,19 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", async (origina
   const actual = await original<typeof import("../../../packages/workbench/src/engine-client/react.js")>();
   return {
     ...actual,
-    useCapability: () => ({ data: { ...plans[0], revision: harness.revision }, refetch: async () => undefined }),
+    useCapability: (name: string) => ({
+      isSuccess: true,
+      data:
+        name === "automations.plans.preview"
+          ? {
+              timeZone: "UTC",
+              safeSummary: "可派遣任务 23 项",
+              next: [],
+              details: { candidateCount: 23, candidates: [{ title: "有资格的任务" }], skippedCount: 3, skipped: [{ title: "等待任务", reason: "task-blocked", detail: "依赖采购确认" }] },
+            }
+          : { ...plans[0], revision: harness.revision },
+      refetch: async () => undefined,
+    }),
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
     useEngine: () => ({
       vaultId: "vault-auto",
@@ -244,4 +256,25 @@ test("来源暂停提交确认时看到的原修订，只读来源没有写入�
   await click(button("确认暂停计划"));
   expect(harness.calls).toMatchObject([{ capability: "automations.plans.pause", input: { planId: "plan-1", expectedRevision: "r1", intentId: expect.any(String) } }]);
   await act(async () => harness.release?.());
+});
+
+test("预览分别展示候选、真实跳过原因和超出展示范围的数量，预览不创建计划", async () => {
+  const { PlanPreviewSave } = await import("@huhu/workbench");
+  await act(() =>
+    root.render(
+      <PlanPreviewSave
+        scope="preview"
+        saved={() => {}}
+        writable
+        draft={{ actionId: "tasks.dispatch.scan", target: { kind: "vault", id: "v" }, trigger: { kind: "interval", every: 5, unit: "minutes" }, intent: "paused", params: {} }}
+        reasonLabel={(reason) => (reason === "task-blocked" ? "前置任务尚未完成" : reason)}
+      />,
+    ),
+  );
+  const preview = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "预览计划");
+  await click(preview);
+  const group = host.querySelector('[aria-label="候选与跳过"]');
+  expect(group?.textContent).toContain("候选任务（23）有资格的任务另有 22 项候选未列出。");
+  expect(group?.textContent).toContain("跳过任务（3）等待任务 · 前置任务尚未完成 · 依赖采购确认另有 2 项跳过未列出。");
+  expect(harness.calls).toEqual([]);
 });
