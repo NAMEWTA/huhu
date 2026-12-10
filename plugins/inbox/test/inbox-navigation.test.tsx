@@ -34,7 +34,10 @@ vi.mock("@huhu/editor/rich", () => ({ CompactMarkdownView: () => null, CompactMa
 vi.mock("@huhu/workbench", () => {
   const call = vi.fn(async (capability: string, input: { id: string }) => {
     if (capability === "inbox.dismiss") {
-      store.rows = (store.rows as Row[]).map((entry) => (entry.id === input.id ? { ...entry, status: "dismissed" } : entry));
+      const row = (store.rows as Row[]).find((entry) => entry.id === input.id)!;
+      const archived = { ...row, status: "dismissed", version: "2" };
+      store.rows = (store.rows as Row[]).map((entry) => (entry.id === input.id ? archived : entry));
+      return archived;
     }
   });
   const engine = { vaultId: "vault", call };
@@ -272,7 +275,7 @@ test("narrow: when the opened record left the group, back lands on the adjacent 
   await mount();
   rowOf("第二条").focus();
   click(rowOf("第二条"));
-  const archive = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent?.includes("归档这条记录"))!;
+  const archive = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent?.includes("归档记录"))!;
   await act(async () => archive.click());
   // 详情仍显示已归档的这一条，可以干净退出
   expect(heading()).toBe("第二条");
@@ -282,17 +285,17 @@ test("narrow: when the opened record left the group, back lands on the adjacent 
   expect(document.activeElement).not.toBe(document.body);
 });
 
-test("narrow: with every row gone back lands on the new button", async () => {
+test("narrow: with every row gone back lands on the quick capture input", async () => {
   store.rows = [row("c1", "唯一一条", "pending")];
   paneWidth = 700;
   await mount();
   rowOf("唯一一条").focus();
   click(rowOf("唯一一条"));
-  const archive = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent?.includes("归档这条记录"))!;
+  const archive = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent?.includes("归档记录"))!;
   await act(async () => archive.click());
   click(back()!);
   expect(rows()).toHaveLength(0);
-  expect((document.activeElement as HTMLElement).getAttribute("aria-label")).toBe("新建收集条目");
+  expect((document.activeElement as HTMLElement).getAttribute("aria-label")).toBe("快速捕获想法");
 });
 
 test("switching category in the narrow layout keeps the list in front", async () => {

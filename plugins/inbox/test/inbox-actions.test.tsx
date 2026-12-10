@@ -27,18 +27,46 @@ const store = vi.hoisted(() => ({
   /** 删除回执已到，但 inbox.list 还没追上（慢刷新）。 */
   holdList: false,
   captures: [] as unknown[],
+  writes: [] as { capability: string; id: string; expectedVersion: string | undefined }[],
+  feedback: vi.fn<(message: string, kind?: string, options?: { duration: number; action: { label: string; onClick(event: MouseEvent): void } }) => void>(),
+  refresh: vi.fn(),
+  links: {} as Record<string, unknown>,
+  navigate: vi.fn(),
+  failId: "",
+  keepReceiptAhead: false,
+  waitForWrite: undefined as ((id: string) => Promise<void>) | undefined,
+  accepted: new Map<string, unknown>(),
   notify() {
     store.version++;
     for (const listener of store.listeners) listener();
   },
 }));
 
+vi.mock("@huhu/ui", async (load) => ({
+  ...(await load<typeof import("@huhu/ui")>()),
+  useWorkbenchFeedback: () => store.feedback,
+}));
 vi.mock("@huhu/editor/reading", () => ({
   CompactMarkdownReader: ({ value }: { value: string }) => <div data-testid="reader-body">{value}</div>,
 }));
 vi.mock("@huhu/editor/rich", () => ({ CompactMarkdownView: () => null, CompactMarkdownInput: () => null }));
 vi.mock("@huhu/workbench", () => {
-  const call = vi.fn(async (capability: string, input: { title?: string; body?: string; source?: string }) => {
+  const call = vi.fn(async (capability: string, input: { id?: string; expectedVersion?: string; title?: string; body?: string; source?: string }) => {
+    if (capability === "inbox.dismiss" || capability === "inbox.restore" || capability === "inbox.undo") {
+      const id = input.id!;
+      store.writes.push({ capability, id, expectedVersion: input.expectedVersion });
+      await store.waitForWrite?.(id);
+      const previous = (store.accepted.get(id) as Row | undefined) ?? (store.rows as Row[]).find((row) => row.id === id)!;
+      if (id === store.failId || previous.version !== input.expectedVersion) throw new Error("记录已变化");
+      const status = capability === "inbox.dismiss" ? "dismissed" : capability === "inbox.restore" && previous.result ? "processed" : "pending";
+      const changed = { ...previous, status, version: String(Number(previous.version) + 1), result: capability === "inbox.undo" ? null : previous.result };
+      store.accepted.set(id, changed);
+      if (!store.keepReceiptAhead) {
+        store.rows = (store.rows as Row[]).map((row) => (row.id === id ? changed : row));
+        store.notify();
+      }
+      return changed;
+    }
     if (capability !== "inbox.capture") return;
     store.captures.push(input);
     if (store.failNext) {
@@ -48,7 +76,7 @@ vi.mock("@huhu/workbench", () => {
     const created: Row = {
       path: `Inbox/new-${store.captures.length}.md`,
       id: `new-${store.captures.length}`,
-      title: input.title ?? "",
+      title: input.title ?? input.body?.trim().split("\n")[0] ?? "",
       body: input.body ?? "",
       source: input.source ?? "quick",
       status: "pending",
@@ -66,6 +94,7 @@ vi.mock("@huhu/workbench", () => {
   };
   return {
     // The real dialog is covered in the workbench package; this double speaks its public contract.
+    WidgetReadStatus: () => null,
     SystemDeleteDialog: ({ entries, onClose, onRemoved }: { entries: { path: string; input: { id: string } }[]; onClose(): void; onRemoved?(result: unknown): void }) => (
       <div data-testid="delete-double">
         <span data-testid="delete-path">{entries[0]!.path}</span>
@@ -89,18 +118,26 @@ vi.mock("@huhu/workbench", () => {
     requestOpenTask: vi.fn(),
     useDiscoveredCapabilities: () => ({ data: [] }),
     useEngine: () => engine,
-    useQueryClient: () => ({ invalidateQueries: () => store.notify() }),
+    useQueryClient: () => ({
+      invalidateQueries: (options: unknown) => {
+        store.refresh(options);
+        store.notify();
+        return Promise.resolve();
+      },
+    }),
     useReferenceIndex: () => ({ pages: [], search: () => [] }),
     useTaskAutomationViews: () => undefined,
     useCapability: (capability: string) => {
       useSyncExternalStore(subscribe, () => store.version);
       const fixed: Record<string, unknown> = { "vault.info": { readOnly: store.readOnly }, "archives.types.list": [], "tasks.attention": [], "mail.outbox.list": { operations: [] } };
-      return { data: capability === "inbox.list" ? store.rows : fixed[capability], isPending: false, error: null };
+      return { data: capability === "inbox.list" ? store.rows : (store.links[capability] ?? fixed[capability]), isPending: false, error: null };
     },
   };
 });
 
+const { requestOpenPath, requestOpenTask } = await import("@huhu/workbench");
 const { InboxModule } = await import("../src/ui/InboxModule.js");
+const { InboxHomeWidget } = await import("../src/ui/HomeWidget.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
@@ -155,6 +192,17 @@ beforeEach(() => {
   store.failNext = false;
   store.holdList = false;
   store.captures = [];
+  store.writes = [];
+  store.links = {};
+  store.failId = "";
+  store.keepReceiptAhead = false;
+  store.waitForWrite = undefined;
+  store.accepted.clear();
+  store.feedback.mockClear();
+  store.refresh.mockClear();
+  store.navigate.mockClear();
+  vi.mocked(requestOpenPath).mockClear();
+  vi.mocked(requestOpenTask).mockClear();
   observers.clear();
   animations = [];
   host = document.body.appendChild(document.createElement("div"));
@@ -173,7 +221,7 @@ const mount = (preference: "full" | "reduced" = "reduced") =>
   act(() =>
     root.render(
       <MotionProvider preference={preference}>
-        <InboxModule />
+        <InboxModule onNavigate={store.navigate} />
       </MotionProvider>,
     ),
   );
@@ -197,16 +245,17 @@ const typeInto = (input: HTMLInputElement | HTMLSelectElement, value: string) =>
 const cancelEvent = (dialog: Element) => act(() => void dialog.dispatchEvent(new Event("cancel", { cancelable: true })));
 const outsidePress = (dialog: Element) => act(() => void dialog.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -5, clientY: -5 })));
 
-test("new opens as a centred dialog with the first field focused; an empty title is called out and focused, nothing is written", async () => {
+test("new opens as a centred dialog with the first field focused; an empty capture is called out and focused, nothing is written", async () => {
   await mount();
-  click(byLabel("新建收集条目"));
+  click(byText("展开完整编辑"));
   expect(quick()?.hasAttribute("open")).toBe(true);
   expect(quick()?.classList.contains("hu-modal-compact")).toBe(true);
   expect(quick()?.querySelector(".hu-modal-head p")).toBeNull();
   expect(document.activeElement).toBe(titleInput());
   expect(titleInput().labels?.item(0)?.textContent).toBe("标题");
-  click(byText("收进收件箱"));
-  expect(quick()?.textContent).toContain("请输入标题");
+  expect(sourceSelect(quick()!)).toBeNull();
+  await clickAsync(byText("收进收件箱"));
+  expect(quick()?.textContent).toContain("请输入标题或内容");
   expect(document.activeElement).toBe(titleInput());
   expect(store.captures).toHaveLength(0);
 });
@@ -214,22 +263,20 @@ test("new opens as a centred dialog with the first field focused; an empty title
 test("closing, Esc and a press on the backdrop only fold the dialog; the draft comes back on reopening", async () => {
   await mount();
   for (const close of [() => click(byText("关闭（保留草稿）")), () => cancelEvent(quick()!), () => outsidePress(quick()!)]) {
-    click(byLabel("新建收集条目"));
+    click(byText("展开完整编辑"));
     typeInto(titleInput(), "半截想法");
-    typeInto(sourceSelect(quick()!), "homecli");
     close();
     expect(quick()).toBeNull();
     expect(store.captures).toHaveLength(0);
-    click(byLabel("新建收集条目"));
+    click(byText("展开完整编辑"));
     expect(titleInput().value).toBe("半截想法");
-    expect(sourceSelect(quick()!).value).toBe("homecli");
     close();
   }
 });
 
 test("a failed write keeps the draft and the message; the retry adds exactly one record, updates the count and clears the draft", async () => {
   await mount();
-  click(byLabel("新建收集条目"));
+  click(byText("展开完整编辑"));
   typeInto(titleInput(), "要保存的想法");
   store.failNext = true;
   await clickAsync(byText("收进收件箱"));
@@ -242,14 +289,14 @@ test("a failed write keeps the draft and the message; the retry adds exactly one
   expect(quick()).toBeNull();
   expect(tabCount("pending")).toBe("4");
   expect(titles().filter((title) => title === "要保存的想法")).toHaveLength(1);
-  click(byLabel("新建收集条目"));
+  click(byText("展开完整编辑"));
   expect(titleInput().value).toBe("");
 });
 
 test("a read-only vault disables every write entry", async () => {
   store.readOnly = true;
   await mount();
-  expect(byLabel("新建收集条目").disabled).toBe(true);
+  expect(byText("展开完整编辑").disabled).toBe(true);
   expect(host.querySelector<HTMLButtonElement>(".hu-swipe-row-delete")!.disabled).toBe(true);
   expect(host.querySelector<HTMLInputElement>('input[aria-label="快速捕获想法"]')!.disabled).toBe(true);
 });
@@ -282,7 +329,7 @@ test("the filter applies only on 应用筛选; cancel and Esc drop the pending c
   expect(titles()).toEqual(["第二条"]);
   expect(tabCount("pending")).toBe("1");
   expect(tabCount("processed")).toBe("0");
-  expect(host.querySelector(".inbox-knowledge-inbox-source-chip")?.textContent).toBe("来源：homecli");
+  expect(host.querySelector(".inbox-knowledge-inbox-source-chip")?.textContent).toBe("来源：Agent 终端");
 
   click(byLabel("筛选"));
   expect(source().value).toBe("homecli");
@@ -302,7 +349,7 @@ test("a filter without matches shows the empty state and keeps the filter entry"
   expect(host.textContent).toContain("这个来源下没有匹配的记录");
   expect(byLabel("筛选")).toBeTruthy();
   click(byText("清除筛选"));
-  expect(host.querySelector(".inbox-knowledge-inbox-source-chip")).toBeNull();
+  expect(host.querySelector(".inbox-knowledge-inbox-source-chip")?.closest("[inert]")).not.toBeNull();
 });
 
 test("every row offers the same delete through its … button, named after the record", async () => {
@@ -334,7 +381,7 @@ test("cancelling the confirmation keeps the row untouched", async () => {
 test("a removed receipt updates the count and the detail at once and collapses only that row, which unmounts after the collapse", async () => {
   animations = installFakeAnimate();
   await mount("full");
-  const detailTitle = () => host.querySelector("h2.inbox-knowledge-inbox-detail-title")?.textContent;
+  const detailTitle = () => host.querySelector('[data-layer="active"] h2.inbox-knowledge-inbox-detail-title')?.textContent;
   expect(detailTitle()).toBe("第三条");
   click(byLabel("删除 第三条"));
   await clickAsync(host.querySelector("[data-testid=delete-confirm]")!);
@@ -343,7 +390,7 @@ test("a removed receipt updates the count and the detail at once and collapses o
   expect(host.querySelectorAll(".hu-swipe-row[data-collapsing]")).toHaveLength(1);
   expect(host.querySelector(".hu-swipe-row[data-collapsing] strong")?.textContent).toBe("第三条");
   expect(detailTitle()).not.toBe("第三条");
-  const collapse = animations.find((animation) => animation.frames.some((frame) => frame["height"] === "0px"));
+  const collapse = animations.find((animation) => animation.frames.some((frame) => frame.scale === "1 0"));
   expect(collapse).toBeTruthy();
 
   await act(async () => collapse!.finish());
@@ -364,13 +411,13 @@ test("a slow list refresh does not bring the removed row, the count or the selec
   animations = installFakeAnimate();
   store.holdList = true;
   await mount("full");
-  const detailTitle = () => host.querySelector("h2.inbox-knowledge-inbox-detail-title")?.textContent;
+  const detailTitle = () => host.querySelector('[data-layer="active"] h2.inbox-knowledge-inbox-detail-title')?.textContent;
   expect(detailTitle()).toBe("第三条");
   click(byLabel("删除 第三条"));
   await clickAsync(host.querySelector("[data-testid=delete-confirm]")!);
   expect(tabCount("pending")).toBe("2");
 
-  const collapse = animations.find((animation) => animation.frames.some((frame) => frame["height"] === "0px"));
+  const collapse = animations.find((animation) => animation.frames.some((frame) => frame.scale === "1 0"));
   await act(async () => collapse!.finish());
   // The collapse is over but inbox.list still returns the old row.
   expect(host.querySelector(".hu-swipe-row[data-collapsing]")).toBeNull();
@@ -397,7 +444,7 @@ test("a read-only vault also blocks the detail delete and the empty-list capture
   await act(async () => store.notify());
   expect(host.querySelector('[role="tabpanel"]:not([inert])')?.textContent).toContain("收件箱已清空");
   expect(byText("捕获新想法")).toBeUndefined();
-  const newCapture = byLabel("新建收集条目");
+  const newCapture = byText("展开完整编辑");
   const quickCapture = host.querySelector<HTMLInputElement>('input[aria-label="快速捕获想法"]')!;
   const submit = quickCapture.form!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   expect(newCapture.disabled).toBe(true);
@@ -412,10 +459,116 @@ test("a read-only vault also blocks the detail delete and the empty-list capture
 test("after Esc cancels the new-capture dialog, an Enter during the exit cannot save", async () => {
   animations = installFakeAnimate();
   await mount("full");
-  click(byLabel("新建收集条目"));
+  click(byText("展开完整编辑"));
   typeInto(titleInput(), "不该被保存");
   cancelEvent(quick()!);
   expect(quick()?.hasAttribute("inert")).toBe(true);
   click(byText("收进收件箱"));
   expect(store.captures).toHaveLength(0);
+});
+
+test("body-only full capture derives its title through the same write as the inline entry", async () => {
+  await mount();
+  typeInto(host.querySelector<HTMLInputElement>('input[aria-label="快速捕获想法"]')!, "正文首行");
+  click(byText("展开完整编辑"));
+  expect(titleInput().value).toBe("");
+  await clickAsync(byText("收进收件箱"));
+  expect(store.captures).toEqual([{ body: "正文首行" }]);
+  expect(titles()).toContain("正文首行");
+  expect(host.querySelector<HTMLInputElement>('input[aria-label="快速捕获想法"]')?.value).toBe("");
+});
+
+test("archive and undo project accepted versions before the list catches up", async () => {
+  store.keepReceiptAhead = true;
+  await mount();
+  await clickAsync(byText("归档记录"));
+  expect(titles()).toEqual(["第二条", "第一条"]);
+  expect(tabCount("pending")).toBe("2");
+  expect(tabCount("dismissed")).toBe("1");
+  expect(store.writes).toEqual([{ capability: "inbox.dismiss", id: "c3", expectedVersion: "1" }]);
+  expect(store.refresh.mock.calls).toEqual([[{ queryKey: ["vault", "inbox.list"] }]]);
+  const undo = store.feedback.mock.calls.find(([message]) => message === "记录已归档")?.[2];
+  expect(undo?.duration).toBe(5000);
+  expect(undo?.action.label).toBe("撤销");
+  await act(async () => undo!.action.onClick(new MouseEvent("click", { cancelable: true })));
+  expect(store.writes.at(-1)).toEqual({ capability: "inbox.restore", id: "c3", expectedVersion: "2" });
+  expect(titles()).toEqual(["第三条", "第二条", "第一条"]);
+  expect(tabCount("pending")).toBe("3");
+  expect(tabCount("dismissed")).toBe("0");
+});
+
+test("batch archive ignores a repeated submit, invalidates once and undoes only successful writes", async () => {
+  await mount();
+  store.failId = "c2";
+  const select = (name: string) => click(host.querySelector(`input[aria-label="选择收集记录 ${name}"]`)!);
+  select("第三条");
+  select("第二条");
+  const archive = byText("归档");
+  await act(async () => {
+    archive.click();
+    archive.click();
+  });
+  expect(store.writes.map(({ id }) => id)).toEqual(["c3", "c2"]);
+  expect(store.refresh).toHaveBeenCalledTimes(1);
+  expect(titles()).toEqual(["第二条", "第一条"]);
+  expect(host.textContent).toContain("1 条记录未能归档");
+  const undo = store.feedback.mock.calls.find(([message]) => message === "记录已归档")?.[2];
+  await act(async () => undo!.action.onClick(new MouseEvent("click", { cancelable: true })));
+  expect(store.writes.at(-1)?.id).toBe("c3");
+  expect(store.writes.filter(({ capability }) => capability === "inbox.restore")).toHaveLength(1);
+});
+
+test.each([
+  ["task", "任务", "tasks.read", { title: "真实任务名称" }, "真实任务名称", "tasks", null],
+  ["note", "笔记", "notes.list", [{ id: "raw-id", path: "资料/真实笔记.md", title: "真实笔记名称" }], "真实笔记名称", "notes", "资料/真实笔记.md"],
+  ["archive", "档案", "archives.read", { name: "真实档案名称", path: "Archives/类型/真实档案名称/" }, "真实档案名称", "notes", "Archives/类型/真实档案名称/"],
+] as const)("shows the actual %s title and opens its destination; undo clears the link directly", async (kind, label, capability, data, title, module, path) => {
+  store.links[capability] = data;
+  store.rows = [{ ...row("c1", "原始收件条目", "homecli", "processed"), result: { kind, id: "raw-id" } }];
+  await mount();
+  click(tab("processed"));
+  expect(host.textContent).toContain(title);
+  expect(host.textContent).not.toContain("raw-id");
+  expect(host.textContent).toContain("Agent 终端");
+  click(byText(`打开原${label}`));
+  expect(store.navigate).toHaveBeenCalledWith(module);
+  if (path) expect(requestOpenPath).toHaveBeenCalledWith(path, true);
+  else expect(requestOpenTask).toHaveBeenCalledWith("raw-id");
+
+  await clickAsync(byText("撤销处理"));
+  expect(host.querySelector("dialog[open]")).toBeNull();
+  expect(store.writes).toEqual([{ capability: "inbox.undo", id: "c1", expectedVersion: "1" }]);
+  expect(tabCount("pending")).toBe("1");
+  expect(tabCount("processed")).toBe("0");
+  expect(byText(`打开原${label}`)).toBeUndefined();
+});
+
+test("batch keeps rows together through an early Engine refresh and collapses them only once the group settles", async () => {
+  let release = () => {};
+  const second = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  store.waitForWrite = (id) => (id === "c2" ? second : Promise.resolve());
+  await mount();
+  click(host.querySelector('input[aria-label="选择收集记录 第三条"]')!);
+  click(host.querySelector('input[aria-label="选择收集记录 第二条"]')!);
+  await clickAsync(byText("归档"));
+  expect(store.accepted.has("c3")).toBe(true);
+  expect(store.accepted.has("c2")).toBe(false);
+  expect(titles()).toEqual(["第三条", "第二条", "第一条"]);
+  expect(tabCount("pending")).toBe("3");
+  expect(byText("归档").getAttribute("aria-busy")).toBe("true");
+  await act(async () => release());
+  expect(titles()).toEqual(["第一条"]);
+  expect(tabCount("pending")).toBe("1");
+  expect(tabCount("dismissed")).toBe("2");
+  expect(store.refresh).toHaveBeenCalledTimes(1);
+});
+
+test("the Home widget uses the same readable source name", async () => {
+  store.rows = [row("c2", "终端捕获", "homecli")];
+  await act(() => root.render(<InboxHomeWidget onNavigate={store.navigate} config={{}} />));
+  expect(host.querySelector(".shell-inbox-preview small")?.textContent).toBe("Agent 终端");
+  click(byLabel("打开收件 终端捕获"));
+  expect(store.navigate).toHaveBeenCalledWith("inbox");
 });

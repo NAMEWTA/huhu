@@ -487,7 +487,7 @@ capture("motion-04-rail", async ({ page }) => {
   await expect.poll(() => card.evaluate((element) => Math.abs(element.getBoundingClientRect().height - 194))).toBeLessThanOrEqual(2);
 });
 withInbox("motion-05-new", async (page) => {
-  await button(page, "新建收集条目").click();
+  await button(page, "展开完整编辑").click();
   await page.getByTestId("quick-capture-dialog").getByRole("textbox", { name: "标题", exact: true }).fill("补记海岸步道");
 });
 withInbox("motion-05-filter", async (page) => {

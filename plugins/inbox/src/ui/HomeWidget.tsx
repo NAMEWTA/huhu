@@ -3,6 +3,7 @@ import { useCapability, useEngine, WidgetReadStatus, type HomeWidgetContribution
 import { ArrowRight, ChevronRight } from "lucide-react";
 import type { ComponentProps } from "react";
 import type { Capture } from "./InboxModule.js";
+import { sourceLabel } from "./i18n.js";
 import { requestOpenCapture } from "./open-capture.js";
 
 export function InboxHomeWidget({ onNavigate }: ComponentProps<HomeWidgetContribution["component"]>) {
@@ -24,7 +25,7 @@ export function InboxHomeWidget({ onNavigate }: ComponentProps<HomeWidgetContrib
               <span className="shell-inbox-bullet" />
               <span>
                 <strong>{item.title}</strong>
-                <small>{item.source}</small>
+                <small>{sourceLabel(item.source)}</small>
               </span>
               <IconButton
                 icon={ChevronRight}

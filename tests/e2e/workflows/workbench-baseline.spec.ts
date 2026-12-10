@@ -225,8 +225,8 @@ test("U0 快速捕获对话框的 slash 命中与层次", async ({ browserName }
   void browserName;
   await runOnHosts(info, async (page, name) => {
     await openWorkbenchModule(page, "收件箱");
-    await page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "快速捕获" });
+    await page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "完整编辑收集记录" });
     const editor = dialog.locator(".ProseMirror");
     await editor.click();
     await page.keyboard.type("/");
@@ -260,9 +260,9 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
 
     await openWorkbenchModule(page, "收件箱");
-    const capture = page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true });
+    const capture = page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true });
     await capture.click();
-    const inbox = page.getByRole("dialog", { name: "快速捕获" });
+    const inbox = page.getByRole("dialog", { name: "完整编辑收集记录" });
     const editor = inbox.locator(".ProseMirror");
     await editor.click();
     await page.keyboard.type("/");
@@ -816,8 +816,8 @@ test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢�
     await expect(opener).toBeFocused();
 
     await openWorkbenchModule(page, "收件箱");
-    await page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true }).click();
-    const outer = page.getByRole("dialog", { name: "快速捕获" });
+    await page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true }).click();
+    const outer = page.getByRole("dialog", { name: "完整编辑收集记录" });
     const title = outer.getByRole("textbox", { name: "标题" });
     await expect(title).toBeFocused();
     await page.keyboard.press("ControlOrMeta+k");
