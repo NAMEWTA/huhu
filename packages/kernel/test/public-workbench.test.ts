@@ -162,6 +162,7 @@ async function fixture(authorize = true) {
     webVersion: "fixture-web",
     generation: (id) => (generation?.generation === id ? generation : undefined),
   });
+  let plansEnabled = true;
   const capabilities = createPublicCapabilityHttpHandler({ dispatcher, tokens, webSessions });
   const hostStatus = () => service.status();
   const handler = createPublicHostHttpHandler({ assetRoot, hostStatus, enginePhase: () => "ready", webSessions, handlers: { capabilities } });
@@ -176,6 +177,7 @@ async function fixture(authorize = true) {
         hostStatus,
         webSessions,
         events,
+        plansEnabled: () => plansEnabled,
         ...(authorize && { knowledgeAccess, terminal }),
       });
       return () => {
@@ -251,6 +253,7 @@ async function fixture(authorize = true) {
     requests,
     owners,
     attachments,
+    disablePlans: () => { plansEnabled = false; },
     revokeKey: (id: string) => keys.revoke(id),
     session: (caller: string, subject: string) => generation?.principal(caller, subject),
     removeGrant: (subject: string) => {
@@ -391,4 +394,24 @@ test("no public event or terminal route is admitted without its resource authori
   await expect(f.upgradeStatus("/ws/events", { cookie, origin: f.origin })).resolves.toBe(403);
   await expect(f.upgradeStatus("/ws/terminal/fixture-terminal", { cookie, origin: f.origin })).resolves.toBe(404);
   expect(f.attachments).toEqual([]);
+});
+
+test("authenticated public workbenches receive plan hints and cannot replay them after Automations is disabled", async () => {
+  const f = await fixture();
+  const a = await f.login();
+  const b = await f.login(f.bKey.token);
+  const one = f.open("/ws/events", a.cookie);
+  const two = f.open("/ws/events", b.cookie);
+  const head = await frame<StreamHead>(one.messages);
+  await frame(two.messages);
+  const planId = randomUUID();
+  const payload = { kind: "automation-occurrence", id: randomUUID(), planId, sourcePlugin: "tasks", op: "updated" } as const;
+  f.events.publish("entity.changed", payload);
+  for (const stream of [one, two]) expect(await frame(stream.messages, 1)).toMatchObject({ seq: 1, type: "entity.changed", payload });
+  f.disablePlans();
+  f.events.publish("entity.changed", payload);
+  f.events.publish("safe.unlocked", {});
+  for (const stream of [one, two]) expect(await frame(stream.messages, 2)).toMatchObject({ seq: 2, type: "safe.unlocked" });
+  const replay = f.open(`/ws/events?lastSeq=0&epoch=${head.epoch}`, a.cookie);
+  expect(await frame(replay.messages)).toMatchObject({ type: "resync" });
 });

@@ -1,6 +1,6 @@
 import { dailyNotePath, todayInZone } from "../shared/daily.js";
 import { legacyTextEncodings } from "../shared/text-encoding.js";
-import { errors, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult, type EventPayload } from "@huhu/contracts";
+import { errors, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, systemDeletionOptions } from "@huhu/kernel";
@@ -584,10 +584,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   api.events.subscribe((event) => {
     if (event.type === "plugin.stateChanged" && event.payload && "id" in event.payload && event.payload.id === "automations") {
       void knowledgeReady.then(jobs.wakeDirty).catch(() => undefined);
-    }
-    if (event.type === "entity.changed") {
-      const { kind, sourcePlugin } = event.payload as EventPayload<"entity.changed">;
-      if (kind === "periodic-plan" && sourcePlugin === "notes") void knowledgeReady.then(jobs.wakeDirty).catch(() => undefined);
     }
     if (event.type !== "vault.fileChanged") return;
     const { path, from } = event.payload as { path: string; from?: string };

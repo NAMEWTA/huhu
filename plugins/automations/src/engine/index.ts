@@ -14,14 +14,13 @@ import {
   type TaskAutomationAdmission,
   type TaskAutomationSelectionService,
 } from "@huhu/contracts";
-import { AutomationActionSchema, errors, isWorkbenchCaller, PERIODIC_PLANS_SERVICE, periodicPlanSourceService, type PeriodicPlanSource } from "@huhu/contracts";
+import { AutomationActionSchema, errors, isWorkbenchCaller } from "@huhu/contracts";
 import { z } from "zod";
 import { automationReceipts, automationToolOwner } from "./external-intents.js";
 import { registerFocus } from "./focus-plan.js";
 import { provideActivityPlans } from "./activity-plans.js";
 import { registerWorkbenchPlans } from "./workbench-plans.js";
 import { HoldStore } from "./holds.js";
-import { PeriodicPlans } from "./periodic-plans.js";
 import { planManagementDescriptors } from "./plan-management.js";
 import { applyPlanRuntime, type PlanRuntimeOptions } from "./plan-runtime.js";
 import { planDescriptors, registerPlanCatalogue } from "./plans.js";
@@ -246,11 +245,10 @@ export interface AutomationsOptions {
   isClosing?: () => boolean;
   schedule?: boolean;
   schedulingReady?: Promise<void>;
-  periodicClock?: { now(): number };
   now?: () => Date;
 }
 
-export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {}): { service: AutomationsService; scheduler: Scheduler; periodic: PeriodicPlans; runtime: ReturnType<typeof applyPlanRuntime> } {
+export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {}): { service: AutomationsService; scheduler: Scheduler; runtime: ReturnType<typeof applyPlanRuntime> } {
   const mid = machineId();
   const now = opts.now ?? (() => new Date());
   const zone = opts.zone ?? (() => Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -356,17 +354,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       return undefined;
     }
   };
-  const periodic = new PeriodicPlans(
-    stateFiles,
-    { vaultId: api.vault.vaultId, machineId: mid, instance: terminalOwner },
-    svc,
-    [],
-    (plugin) => api.service<PeriodicPlanSource>(periodicPlanSourceService(plugin)),
-    opts.periodicClock ?? { now: Date.now },
-    (id, sourcePlugin, kind) => api.events.publish("entity.changed", { kind, id, sourcePlugin, op: "updated" }),
-    gate,
-  );
-  api.provide(PERIODIC_PLANS_SERVICE, periodic);
   type TaskObservation = { comment(taskId: string, id: string, body: string): Promise<unknown> };
   const focus = opts.focusDeadline;
   const reminders: ReminderDeliveries | undefined = opts.reminderNotifications
@@ -411,9 +398,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     let beats = 0;
     const heartbeat = () => {
       void runtime.tick().catch((error: unknown) => ctx.logger.error(error));
-      if (!gate.view().paused) {
-        void periodic.tick().catch(() => undefined);
-      }
       if (beats++ % 5 === 0) {
         void svc.reconcileTerminals().catch(() => undefined);
       }
@@ -422,7 +406,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     let stopped = false;
     const start = () => {
       if (stopped || opts.schedule === false || stateFiles.readOnly) return;
-      // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 计划调度与逐步切换中的来源共用发生时钟。
+      // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 统一计划的发生时钟，每五拍对账受保护终端。
       timer = setInterval(heartbeat, 1_000);
       timer.unref();
       heartbeat();
@@ -433,7 +417,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       stopped = true;
       clearInterval(timer);
       runtime.stop();
-      return Promise.all([periodic.close(), reminders?.close()]).then(() => undefined);
+      return reminders?.close();
     };
   });
 
@@ -496,7 +480,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     const p = e.payload as { path?: string; kind?: string; id?: string };
     if (e.type === "entity.changed" && p.kind === "settings" && p.id === "date-time-zone") {
       resync();
-      periodic.timeZoneChanged();
     }
     if ((e.type === "vault.fileChanged" && p.path?.startsWith("Automations/")) || (e.type === "entity.changed" && p.kind === "automation-rule")) resync();
   });
@@ -532,11 +515,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   const activations = () => svc.activations();
   const scheduleChanged = () => {
     skipPausedDeadline();
-    periodic.scheduleChanged();
     resync();
     api.events.publish("entity.changed", { kind: "automation-rule", id: "automation-state", op: "updated" });
   };
-  registerPlanCatalogue(api, { rules: svc, activeRules: legacyRules, database: runtime.plans.database, canRecover: (id) => runtime.allowsSourceWork(id, true), periodic, now, zone, activations, deleteRule, gate, scheduleChanged, reminders });
+  registerPlanCatalogue(api, { rules: svc, activeRules: legacyRules, database: runtime.plans.database, canRecover: (id) => runtime.allowsSourceWork(id, true), now, zone, activations, deleteRule, gate, scheduleChanged, reminders });
   const defineRuleTool = <I, O>(descriptor: CapabilityDescriptor<I, O>, handler: CapabilityDefinition<NoInfer<I>, NoInfer<O>>["handler"]) =>
     api.defineCapability(opts.taskScanPrincipalCurrent ? bindCapability(descriptor, handler) : { ...descriptor, handler });
   defineRuleTool(ruleToolDescriptors.delete, async (c, i) => {
@@ -620,5 +602,5 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       return { cancelled, state: cancelled ? "cancelling" : typeof data.state === "string" ? data.state : "unknown" };
     }),
   );
-  return { service: svc, scheduler, periodic, runtime };
+  return { service: svc, scheduler, runtime };
 }

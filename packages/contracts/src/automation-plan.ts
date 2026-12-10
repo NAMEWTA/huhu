@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { automationId as id, AutomationObjectRefSchema as domainObject, PlanOwnerSchema as owner, PlanRefSchema, PlanSourceSchema, type PlanRef, type PlanSource } from "./automation-plan-identity.js";
+import { automationId as id, AutomationObjectRefSchema as domainObject, PlanOwnerSchema as owner, PlanRefSchema, PlanSourceSchema } from "./automation-plan-identity.js";
 import { HuhuErrorSchema } from "./errors.js";
 import { ExecutionBindingSchema, ExecutionSessionBindingSchema } from "./execution-receipt.js";
 import { TaskStatusSchema } from "./kinds/task.js";
@@ -139,72 +139,6 @@ export const PlanWriteResultSchema = z.discriminatedUnion("outcome", [
 ]);
 export type PlanWriteResult = z.infer<typeof PlanWriteResultSchema>;
 
-/** Consumer ports for the directory implementation, with authorization owned by Dispatcher. */
-export interface PlanDirectory {
-  list(input: { source?: PlanSource; cursor?: string; limit: number }, signal: AbortSignal): Promise<{ plans: PlanSummary[]; nextCursor: string | null }>;
-  read(planId: string, signal: AbortSignal): Promise<PlanSummary | null>;
-  readOccurrence(occurrenceId: string, signal: AbortSignal): Promise<PlanOccurrence | null>;
-  readOperation(operationId: string, signal: AbortSignal): Promise<PlanWriteResult | null>;
-  submit(write: PlanWrite, signal: AbortSignal): Promise<PlanWriteResult>;
-}
-
 export interface TaskActivityQuery {
   readTaskActivity(taskId: string, signal: AbortSignal): Promise<TaskActivity | null>;
 }
-
-/** Existing source actions, executed by Automations under one plan revision. */
-export const PeriodicPlanSpecSchema = z.strictObject({
-  planId: id,
-  source: PlanSourceSchema,
-  title: z.string().min(1).max(200),
-  everySeconds: z.int().min(1).max(86_400),
-  catchUp: z.literal("enabled-windows").optional(),
-  businessSchedule: businessSchedule.optional(),
-  calendar: CalendarPlanTriggerSchema.optional(),
-  calendarHistory: z.array(z.strictObject({ trigger: CalendarPlanTriggerSchema, until: instant })).optional(),
-  bounds: intervalBounds.optional(),
-  action,
-  intent,
-  manual: z.literal(true).optional(),
-});
-export type PeriodicPlanSpec = z.infer<typeof PeriodicPlanSpecSchema>;
-export type PeriodicPlanChange = PeriodicPlanSpec & { expectedRevision: string | null };
-export const PeriodicEnabledWindowSchema = z.strictObject({ from: instant, until: instant.nullable() });
-export type PeriodicEnabledWindow = z.infer<typeof PeriodicEnabledWindowSchema>;
-export type PeriodicRunOutcome = "skipped" | "failed";
-export type PeriodicRunContext = PlanRef & {
-  occurrenceId: string;
-  scheduledFor: string;
-  observedAt?: string;
-  manualInput?: z.infer<ReturnType<typeof z.json>> | undefined;
-  enabledWindows?: readonly PeriodicEnabledWindow[];
-  signal: AbortSignal;
-  isCurrent(): boolean;
-  /** Ask Automations to wake the same still-active plan for a protocol event or bounded continuation. */
-  wake(delayMs: number): void;
-};
-export interface PeriodicPlanSource {
-  readonly signal: AbortSignal;
-  defaults?(): readonly PeriodicPlanSpec[];
-  legacy?(): readonly PeriodicPlanSpec[];
-  availability?(plan: PeriodicPlanSpec): PlanSummary["availability"];
-  /** Calendar owners decide which unhandled business occurrence is next. */
-  nextDue?(plan: PeriodicPlanSpec, windows: readonly PeriodicEnabledWindow[]): string | null;
-  calendar?(plan: PeriodicPlanSpec): CalendarPlanTrigger | null;
-  rescheduleCalendar?(plan: PeriodicPlanSpec, trigger: CalendarPlanTrigger): NonNullable<PeriodicPlanSpec["businessSchedule"]>;
-  suspend?(): void;
-  run(plan: PeriodicPlanSpec, context: PeriodicRunContext): Promise<PeriodicRunOutcome | void>;
-}
-export interface PeriodicPlanControl {
-  read(planId: string): PlanSummary | null;
-  inspect(planId: string): (PeriodicPlanSpec & PlanRef) | null;
-  enabledWindows(planId: string): readonly PeriodicEnabledWindow[];
-  configure(changes: readonly PeriodicPlanChange[], signal: AbortSignal): Promise<PlanSummary[]>;
-  wake(plan: PlanRef, delayMs: number): void;
-  importSource(plugin: string): Promise<void>;
-  runManual(plan: PlanRef, intentKey: string, input: z.infer<ReturnType<typeof z.json>>, signal: AbortSignal): Promise<PlanOccurrence>;
-  cancelOccurrence(id: string, plugin: string): boolean;
-  sourceOccurrences(plugin: string): PlanOccurrence[];
-}
-export const PERIODIC_PLANS_SERVICE = "automations.periodicPlans";
-export const periodicPlanSourceService = (plugin: string) => `automations.periodicSource:${plugin}`;

@@ -1,5 +1,5 @@
 import { Context } from "@huhu/cordis";
-import { errors, type EventPayload, type EventType, type HuhuEvent } from "@huhu/contracts";
+import { errors, isAutomationPlanEvent, type EventPayload, type EventType, type HuhuEvent } from "@huhu/contracts";
 import type { SemanticRepository, SystemDeletion, VaultFiles, VaultIndex } from "@huhu/vault";
 import type { CapabilityDefinition, CapabilityRegistry } from "./capabilities/define.js";
 
@@ -158,11 +158,19 @@ export function createHuhuContext(deps: RootDeps): { root: Context; facade: Plug
   const facade: PluginFacade = (pluginId, ctx, authority) => ({
     // 订阅挂到插件作用域，停用后不再收到事件
     events: {
-      publish: (type, payload) => deps.events.publish(type, payload),
+      publish: (type, payload) => {
+        if (isAutomationPlanEvent(type, payload) && pluginId !== "automations") throw errors.permissionDenied("发布计划变更");
+        return deps.events.publish(type, payload);
+      },
       subscribe: (fn: (e: HuhuEvent) => void) => {
         let off: (() => void) | undefined;
         ctx.effect(() => {
-          off = deps.events.subscribe(fn);
+          off = deps.events.subscribe((event) => {
+            if (isAutomationPlanEvent(event.type, event.payload)) {
+              if (event.payload.sourcePlugin !== pluginId || !authority || (authority.origin === "external" && !authority.grants().includes("automations.register"))) return;
+            }
+            fn(event);
+          });
           return () => off?.();
         });
         return () => off?.();

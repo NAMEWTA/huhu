@@ -45,6 +45,7 @@ import {
 import type { CapabilityContext, HuhuApi, ScopedServiceBinding, VaultServices } from "@huhu/kernel";
 import { directoryInstance, machineId } from "@huhu/vault";
 import { z } from "zod";
+import type { PlanChange } from "./plan-changes.js";
 import { ActionRegistry, type RegisteredAutomationAction } from "./action-registry.js";
 import { nextPlanSlot, previewPlanSchedule } from "./clock.js";
 import { PlanDatabase } from "./plan-database.js";
@@ -114,12 +115,13 @@ export class PlanService {
   constructor(
     private readonly vault: Pick<VaultServices, "vaultId" | "files">,
     private readonly options: PlanServiceOptions = {},
+    publish?: (change: PlanChange) => void,
   ) {
     const physical = directoryInstance(vault.files.root);
     this.instance = physical ? JSON.stringify([vault.vaultId, ...physical]) : vault.vaultId;
     this.now = options.now ?? (() => new Date());
     this.timeZone = options.timeZone ?? (() => Intl.DateTimeFormat().resolvedOptions().timeZone);
-    this.database = new PlanDatabase(vault.files);
+    this.database = new PlanDatabase(vault.files, publish && { instance: this.instance, vaultId: vault.vaultId, publish });
     this.registry = new ActionRegistry(vault.vaultId);
   }
 

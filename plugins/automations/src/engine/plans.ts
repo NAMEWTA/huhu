@@ -1,9 +1,8 @@
-import { errors, isHuhuError, isWorkbenchCaller, PlanOccurrenceLinkSchema, OccurrenceDetailSchema, PlanRefSchema, PlanSummarySchema, PlanWriteResultSchema, PlanWriteSchema, type PlanSummary, type PlanWrite } from "@huhu/contracts";
+import { errors, isHuhuError, isWorkbenchCaller, PlanOccurrenceLinkSchema, OccurrenceDetailSchema, PlanRefSchema, PlanWriteResultSchema, PlanWriteSchema, type PlanSummary, type PlanWrite } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { PlanHomeSummary, summarizePlans } from "../shared/plan-directory.js";
 import { nextRuns, validateSchedule } from "../shared/cron.js";
-import type { PeriodicPlans } from "./periodic-plans.js";
 import { hasLegacyTerminalEnvironment, type ActivationRecord, type AutomationsService } from "./service.js";
 import { ScheduleGateView, type ScheduleGate } from "./schedule-gate.js";
 import type { PlanDatabase } from "./plan-database.js";
@@ -71,7 +70,6 @@ type Rule = ReturnType<AutomationsService["rule"]>;
 type CatalogueDeps = {
   rules: AutomationsService;
   activeRules(): Rule[];
-  periodic: PeriodicPlans;
   now(): Date;
   zone(): string;
   activations(): ActivationRecord[];
@@ -192,8 +190,8 @@ async function changeRule(rule: Rule, change: PlanWrite, deps: CatalogueDeps, ap
 }
 
 export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
-  function withAvailableSchedule(plan: PlanSummary | null): PlanSummary | null {
-    if (plan?.nextAt && (deps.gate.view().paused || (plan.trigger.kind === "once" && !deps.gate.allows(plan.nextAt)))) {
+  function withAvailableSchedule(plan: PlanSummary): PlanSummary {
+    if (plan.nextAt && (deps.gate.view().paused || (plan.trigger.kind === "once" && !deps.gate.allows(plan.nextAt)))) {
       return { ...plan, nextAt: null };
     }
     return plan;
@@ -222,7 +220,7 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
     bindCapability(planDescriptors.summary, ({ caller, signal }) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("查看工作台计划摘要");
       signal.throwIfAborted();
-      return summarizePlans([...deps.activeRules().map((rule) => rulePlan(rule, api, deps, deps.now())), ...deps.periodic.list()].map((plan) => withAvailableSchedule(plan)!));
+      return summarizePlans(deps.activeRules().map((rule) => withAvailableSchedule(rulePlan(rule, api, deps, deps.now()))));
     }),
   );
   api.defineCapability(
@@ -242,14 +240,8 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
         assertCurrent();
         api.vault.files.assertWritable();
         const rule = deps.activeRules().find(({ id }) => id === planId);
-        const periodic = deps.periodic.read(planId);
-        if (periodic?.source.plugin === "notes" && context.caller !== "desktop") throw errors.permissionDenied("管理知识计划");
-        const plan = rule
-          ? await changeRule(rule, change, deps, api, assertCurrent)
-          : periodic
-            ? await deps.periodic.change(change, context.signal)
-            : null;
-        if (!plan) throw errors.notFound("原计划不可用");
+        if (!rule) throw errors.notFound("原计划不可用");
+        const plan = await changeRule(rule, change, deps, api, assertCurrent);
         return { outcome: "completed", intentId, operationId, plan } as const;
       } catch (error) {
         if (isHuhuError(error) && (error.code === "INVALID_INPUT" || error.code === "NOT_FOUND" || error.code === "VERSION_CONFLICT" || error.code === "READ_ONLY_VAULT" || error.code === "PERMISSION_DENIED"))

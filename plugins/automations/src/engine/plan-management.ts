@@ -48,7 +48,7 @@ export const planManagementDescriptors = {
 
 /** Core assembly used by the isolated integration fixture and the consumer cutover. */
 export function applyPlanManagement(ctx: Context, api: HuhuApi, options?: PlanServiceOptions, wake?: Parameters<PlanService["provide"]>[1]): PlanService {
-  const plans = new PlanService(api.vault, options);
+  const plans = new PlanService(api.vault, options, (change) => api.events.publish("entity.changed", { ...change, op: "updated" }));
   ctx.effect(() => () => plans.close());
   plans.provide(api, wake);
   const descriptors = planManagementDescriptors;

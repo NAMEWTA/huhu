@@ -134,6 +134,7 @@ export function createEnginePublicHost(options: Options) {
         hostStatus,
         webSessions,
         knowledgeAccess,
+        plansEnabled: () => options.pluginEnabled("automations"),
         terminal: {
           ownerOf: (id, viewer) => terminal(id)?.ownerOf(id, viewer),
           bridge: (id, socket, settings, viewer) => terminal(id)?.bridge(id, socket, settings, viewer) ?? false,
