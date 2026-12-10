@@ -1785,10 +1785,12 @@ test("UX10 新建账本在正常及减动模式从入场中反向取消，退出
   const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
     await engineReady(page);
-    await enterLedger(page);
     const trigger = page.getByRole("button", { name: "创建第一个账本" });
     for (const motion of ["standard", "reduced"] as const) {
       await call(page, "settings.update", { patch: { appearance: { motion } } });
+      await page.reload();
+      await engineReady(page);
+      await enterLedger(page);
       await expect(page.locator("html")).toHaveAttribute("data-motion", motion === "standard" ? "full" : "reduced");
       // Hold the real entry shortly after it starts at a low playback rate so keyboard delivery
       // can interrupt it even on slower test hosts. The exit runs at normal speed.
