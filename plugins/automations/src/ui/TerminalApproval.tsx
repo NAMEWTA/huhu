@@ -1,5 +1,5 @@
 import { Button, Dialog } from "@huhu/ui";
-import { useEngine } from "@huhu/workbench";
+import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useState } from "react";
 
 interface Review {
@@ -12,6 +12,67 @@ interface Review {
   space: { root: string };
   names: string[];
   approvalId: string | null;
+}
+
+type PlanReview = Pick<Review, "command" | "space" | "approvalId"> & { revision: string; shell: string; target: string; approved: boolean };
+
+export function TerminalPlanApproval({ planId, revision }: { planId: string; revision: string }) {
+  const engine = useEngine();
+  const review = useCapability<PlanReview>("automations.terminal.approval.review", { planId });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const current = review.data;
+
+  async function change() {
+    if (!current || current.revision !== revision || busy) return;
+    const input = { planId, expectedRevision: current.revision, expectedApprovalId: current.approvalId };
+    setBusy(true);
+    setError("");
+    try {
+      if (current.approved) {
+        await engine.call("automations.terminal.approval.revoke", input, { write: true });
+      } else {
+        await engine.call("automations.terminal.approval.approve", { ...input, target: current.target }, { write: true });
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "无法更新本机批准。");
+    } finally {
+      await review.refetch();
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-label="本机终端批准" className="hu-stack">
+      {review.error ? (
+        <p role="alert">
+          {review.error.message} <Button onClick={() => void review.refetch()}>重新读取</Button>
+        </p>
+      ) : current ? (
+        <>
+          <dl>
+            <dt>工作目录</dt>
+            <dd>
+              <code>{current.space.root}</code>
+            </dd>
+            <dt>{current.shell} 命令</dt>
+            <dd>
+              <pre className="hu-tw-source-preview">
+                <code>{current.command}</code>
+              </pre>
+            </dd>
+          </dl>
+          <p role="status">{current.approved ? "本机已批准此命令。" : "此命令待本机批准。"}</p>
+          <Button loading={busy} disabled={current.revision !== revision} onClick={() => void change()}>
+            {current.approved ? "撤销本机批准" : "批准此命令"}
+          </Button>
+        </>
+      ) : (
+        <p role="status">正在读取命令和工作目录…</p>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
 }
 
 export function TerminalApproval({ ruleId }: { ruleId: string }) {

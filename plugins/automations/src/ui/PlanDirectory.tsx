@@ -1,4 +1,4 @@
-import type { ActionDescriptor, PlanListPageSchema, PlanOperation } from "@huhu/contracts";
+import { DOMAIN_AUTOMATION_ACTIONS, type ActionDescriptor, type PlanListPageSchema, type PlanOperation } from "@huhu/contracts";
 import { Button, DataTable, Dialog, MasterDetailPane, Select } from "@huhu/ui";
 import {
   AutomationPlanFields,
@@ -22,6 +22,7 @@ import { NewPlanDialog } from "./NewPlanDialog.js";
 import { blockedLabel } from "./plan-presentation.js";
 import { planSourceName } from "../shared/plan-directory.js";
 import { occurrenceStateLabel } from "./OccurrenceDetail.js";
+import { TerminalPlanApproval } from "./TerminalApproval.js";
 
 type Page = z.infer<typeof PlanListPageSchema>;
 type Filters = { managementKind: string; actionId: string; sourcePlugin: string; state: string; query: string };
@@ -311,6 +312,7 @@ function Inspector({
   history(): void;
 }) {
   const write = usePlanSubmission("operate:" + plan.planId);
+  const engine = useEngine();
   const [confirm, setConfirm] = useState<Exclude<PlanOperation, "update"> | null>(null);
   const [feedback, setFeedback] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
@@ -332,6 +334,7 @@ function Inspector({
       {plan.availability.state === "blocked" && <p role="status">{plan.availability.reason === "needs-adjustment" ? "请调整计划" : blockedLabel[plan.availability.reason]}</p>}
       {!writable && <p>当前资料库只读。</p>}
       <AutomationPlanFields registerLeaveGuard={registerLeaveGuard} plan={plan} writable={writable} reload={reload} />
+      {plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal && writable && plan.state !== "retired" && engine.endpoint.host.kind === "desktop" && <TerminalPlanApproval planId={plan.planId} revision={plan.revision} />}
       <div className="row">
         {writable &&
           plan.policy.allowedOperations

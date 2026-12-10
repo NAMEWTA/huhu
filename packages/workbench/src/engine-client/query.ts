@@ -27,7 +27,7 @@ const ENTITY_CAPS: Record<string, string[]> = {
   ledger: ["ledger."],
   gateway: ["gateway.get", "host.status", "access.keys.list"],
   "automation-activation": ["automations.activations", "automations.plans."],
-  "automation-plan": ["automations.plans."],
+  "automation-plan": ["automations.plans.", "automations.terminal.approval.review"],
   "automation-occurrence": ["automations.plans."],
   "mail-ai-settings": ["mail.ai.getSettings"],
   "knowledge-model": ["knowledge.model.", "knowledge.jobs.", "knowledge.describe"],
@@ -216,6 +216,7 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
       const parameters = input as { planId?: string; occurrenceId?: string; sourcePlugin?: string } | undefined;
       const changedPlan = p["planId"] ?? (entityKind === "automation-plan" ? p["id"] : undefined);
       if (capability === "automations.plans.readOccurrence") return entityKind === "automation-occurrence" && parameters?.occurrenceId === p["id"];
+      if (capability === "automations.terminal.approval.review") return !!parameters?.planId && parameters.planId === changedPlan;
       if ((capability === "automations.plans.read" || capability === "automations.plans.history") && parameters?.planId && changedPlan) return parameters.planId === changedPlan;
       if (capability === "automations.plans.list" && parameters?.sourcePlugin && p["sourcePlugin"]) return parameters.sourcePlugin === p["sourcePlugin"];
       return capability !== "automations.plans.actions";
