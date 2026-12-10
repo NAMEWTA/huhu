@@ -14,7 +14,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const cli = path.resolve(import.meta.dirname, "../../../apps/cli/src/bin.ts");
 const entry = path.resolve(import.meta.dirname, "../../../apps/engine/src/main.ts");
-const tsx = createRequire(import.meta.url).resolve("tsx/cli");
+const tsx = createRequire(cli).resolve("tsx/cli");
 
 function residentFixture() {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-engine-lifecycle-"));
