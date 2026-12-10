@@ -3,7 +3,7 @@ import { useWebSelection } from "@huhu/workbench/web-location";
 import { MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
 import { Folder, List, PanelLeft, Play } from "lucide-react";
 import { createRequestId, host as desktopHost, queryKey, randomUuidV4, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import type { ConfigureHost } from "../engine/auth-profile.js";
 import type { DirectoryView } from "../engine/directory-schema.js";
@@ -124,6 +124,9 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const directoryReturnFocus = useRef<DirectoryReturnFocus>(null);
   const [palette, showPalette] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
+  const commandButton = useRef<HTMLButtonElement>(null);
+  const paletteInvoker = useRef<HTMLElement | null>(null);
+  const importInvoker = useRef<HTMLElement | null>(null);
   const [transfers, showTransfers] = useState(false);
   const [selected, select] = useState<string>();
   const [tabs, setTabs] = useState<WorkspaceTab[]>([]);
@@ -248,6 +251,17 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     closeDirectory();
   }
 
+  const openCommands = useCallback((origin: HTMLElement | null) => {
+    paletteInvoker.current = origin;
+    setCommandQuery("");
+    showPalette(true);
+  }, []);
+
+  function openImport(origin: HTMLElement | null) {
+    importInvoker.current = origin;
+    setImportOpen(true);
+  }
+
   useEffect(() => {
     if (!active) return;
     function keys(event: KeyboardEvent) {
@@ -255,13 +269,12 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         event.stopPropagation();
-        setCommandQuery("");
-        showPalette(true);
+        openCommands(event.target instanceof HTMLElement ? event.target : null);
       }
     }
     window.addEventListener("keydown", keys, true);
     return () => window.removeEventListener("keydown", keys, true);
-  }, [active]);
+  }, [active, openCommands]);
 
   useEngineEvents((event) => {
     if (event.type === "ssh.hostKeyPrompt" || event.type === "ssh.connectionChanged") {
@@ -499,7 +512,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     { label: "快速连接", run: () => setQuickTarget("") },
     { label: "新建主机", run: () => setHostAction({ kind: "create" }) },
     { label: "打开传输中心", run: () => showTransfers(true) },
-    ...(desktop ? [{ label: "导入主机", run: () => setImportOpen(true) }] : []),
+    ...(desktop ? [{ label: importResult?.pending ? "补齐导入分组" : "导入主机", run: () => openImport(paletteInvoker.current) }] : []),
     ...(fileSessions.data ?? []).map((session) => ({ label: `${session.source === "external" ? "外部文件会话" : "独立文件会话"} · ${session.name}`, run: () => void openFiles(session, true) })),
     ...settingsPages.map((page) => ({ label: settingsLabels[page], run: () => openSetting(page) })),
     ...hosts.filter((host) => matchesHostSearch(host, hostSearchTerms(commandQuery))).map((host) => ({ label: `连接 ${host.name}`, run: () => void connect(host), host: true })),
@@ -762,7 +775,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
         onSelect={chooseHost}
         onFiles={(host) => void openHostFiles(host)}
         onAction={setHostAction}
-        onImport={desktop ? () => setImportOpen(true) : undefined}
+        onImport={desktop ? openImport : undefined}
       />
     );
   }
@@ -782,12 +795,8 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       onAction={(action) => fromDirectory(() => setHostAction(action))}
       onQuick={() => fromDirectory(() => setQuickTarget(""))}
       onSettings={() => fromDirectory(() => openSetting(lastSetting ?? "grants"))}
-      onCommands={() =>
-        fromDirectory(() => {
-          setCommandQuery("");
-          showPalette(true);
-        })
-      }
+      commandRef={commandButton}
+      onCommands={() => fromDirectory(() => openCommands(drawerButton.current ?? commandButton.current))}
     />
   );
 
@@ -957,6 +966,8 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
         <HostImportDialog
           key={engine.vaultId}
           open={importOpen}
+          returnFocusRef={importInvoker}
+          resolveReturnFocus={() => drawerButton.current ?? commandButton.current}
           onClose={() => setImportOpen(false)}
           onResult={async ({ imported, groups }) => {
             const pending = groups.state === "pending";

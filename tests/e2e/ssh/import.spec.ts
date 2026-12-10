@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink, sshSetting } from "./workbench.js";
+import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar } from "./workbench.js";
 
 const imports = [
   ["openssh", "config", "Host openssh\n HostName openssh.invalid\n User fixture\n Port 2222"],
@@ -33,10 +33,19 @@ const moduleView = (page: Page) => page.getByTestId("ssh-module");
 const hostList = (page: Page) => moduleView(page).getByRole("complementary", { name: "远程连接" });
 const modal = (page: Page) => page.getByTestId("ssh-import-dialog");
 const importButton = (page: Page) => moduleView(page).getByRole("button", { name: "导入主机", exact: true });
-const openImport = async (page: Page) => {
-  await sshSetting(page, "导入");
-  await importButton(page).click();
-};
+const commandButton = (page: Page) => hostList(page).getByRole("button", { name: /^命令/u });
+const directoryButton = (page: Page) => moduleView(page).getByRole("button", { name: "主机目录", exact: true });
+const commandDialog = (page: Page) => page.getByRole("dialog", { name: "SSH 命令", exact: true });
+async function openCommands(page: Page) {
+  await sshSidebar(page);
+  await commandButton(page).click();
+  return commandDialog(page);
+}
+async function openImport(page: Page, command = "导入主机") {
+  const commands = await openCommands(page);
+  await commands.getByRole("button", { name: command, exact: true }).click();
+  await expect(commands).toBeHidden();
+}
 const submit = (page: Page) => modal(page).getByRole("button", { name: "导入所选主机" });
 
 async function openSsh(page: Page) {
@@ -203,7 +212,7 @@ test("SSH 取消零写入、过期重新预览、冲突处理和相同主机身�
     await modal(page).screenshot({ path: test.info().outputPath("ssh-conflict.png") });
     await page.keyboard.press("Escape");
     await expect(modal(page)).toBeHidden();
-    await expect(importButton(page)).toBeFocused();
+    await expect((await directoryButton(page).isVisible()) ? directoryButton(page) : commandButton(page)).toBeFocused();
     expect(await desktopCall(page, "ssh.hosts.list")).toEqual([existing]);
     expect(await desktopCall(page, "ssh.hosts.directory")).toEqual(initial);
 
@@ -237,11 +246,18 @@ test("SSH 取消零写入、过期重新预览、冲突处理和相同主机身�
     await modal(page).getByRole("button", { name: "关闭", exact: true }).last().click();
     await expect(modal(page)).toBeHidden();
     await expect(hostList(page).locator(".ssh-host-select").filter({ hasText: "Mirror Copy" })).toBeVisible();
+    await expect(moduleView(page).getByRole("status").filter({ hasText: "已保存 2 台主机，分组待补齐。" })).toBeVisible();
     rmSync(directoryFile);
-    await moduleView(page).getByRole("button", { name: "补齐导入分组" }).click();
+    await openImport(page, "补齐导入分组");
+    await expect(modal(page)).toHaveAccessibleName("补齐导入分组");
     await modal(page).getByRole("button", { name: "重试保存分组" }).click();
     await expect(modal(page)).toBeHidden();
     await expect(moduleView(page).getByRole("status").filter({ hasText: "已导入 2 台主机。" })).toBeVisible();
+    const commands = await openCommands(page);
+    await expect(commands.getByRole("button", { name: "补齐导入分组", exact: true })).toHaveCount(0);
+    await expect(commands.getByRole("button", { name: "导入主机", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(commands).toBeHidden();
     expect(await desktopCall(page, "ssh.hosts.list")).toEqual(pending);
     const directory = await desktopCall<Directory>(page, "ssh.hosts.directory");
     const group = directory.groups.find(({ name }) => name === "Lab");
@@ -289,6 +305,10 @@ test("SSH Web 入口可查看已保存主机和分组，导入入口仅出现在
     await expect(web.getByRole("definition").filter({ hasText: /^Fixtures \/ Cat$/ })).toBeVisible();
     await imported.click();
     await expect(importButton(tab)).toHaveCount(0);
+    const commands = await openCommands(tab);
+    await expect(commands.getByRole("button", { name: /导入主机|补齐导入分组/u })).toHaveCount(0);
+    await tab.keyboard.press("Escape");
+    await expect(commands).toBeHidden();
     for (const name of ["新建主机", "编辑"]) {
       await expect(web.getByRole("button", { name, exact: true })).toBeVisible();
     }

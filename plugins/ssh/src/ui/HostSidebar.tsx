@@ -1,7 +1,7 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { controlMotion, ActionMenu as CoreActionMenu, Button, EmptyState, IconButton, SearchBox } from "@huhu/ui";
 import { ChevronRight, Clock, Command, Ellipsis, Play, Plus, Server, Settings2, Zap } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { directoryGroupPath, hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
 import type { ConnectionStatus } from "../shared/trust.js";
 import type { Host } from "./host-record.js";
@@ -92,6 +92,7 @@ export function HostSidebar({
   onQuick,
   onSettings,
   onCommands,
+  commandRef,
 }: {
   hosts: readonly Host[];
   directory: Directory | undefined;
@@ -107,6 +108,7 @@ export function HostSidebar({
   onQuick(): void;
   onSettings(): void;
   onCommands(): void;
+  commandRef?: Ref<HTMLButtonElement>;
 }) {
   const [query, search] = useState("");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
@@ -241,7 +243,7 @@ export function HostSidebar({
         <ContentButton variant="navigation" aria-current={settings ? "page" : undefined} data-autofocus={settings || undefined} onClick={onSettings}>
           <Settings2 className="hu-control-icon" aria-hidden /> 设置
         </ContentButton>
-        <ContentButton variant="navigation" onClick={onCommands}>
+        <ContentButton ref={commandRef} variant="navigation" onClick={onCommands}>
           <Command className="hu-control-icon" aria-hidden /> 命令 <kbd>Ctrl K</kbd>
         </ContentButton>
       </div>
