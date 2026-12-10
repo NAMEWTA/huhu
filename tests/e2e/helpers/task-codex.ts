@@ -1,9 +1,10 @@
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CapabilityResult } from "../../../packages/contracts/src/index.js";
+import { PlanListPageSchema, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS, type CapabilityResult } from "../../../packages/contracts/src/index.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { withFixtureCleanup } from "./candidate-desktop.js";
@@ -31,9 +32,13 @@ export function caller(page: Page): Call {
   };
 }
 
-export async function pauseRules(call: Call) {
-  for (const rule of await call<{ id: string; version: string; data: { enabled: boolean } }[]>("automations.list")) {
-    if (rule.data.enabled) await call("automations.setEnabled", { id: rule.id, enabled: false, expectedVersion: rule.version });
+export async function pauseDefaultTaskScan(call: Call) {
+  const page = PlanListPageSchema.parse(await call("automations.plans.list", { actionId: TASK_AUTOMATION_ACTIONS.scan, managementKind: "builtin", sourcePlugin: "tasks", limit: 2 }));
+  expect(page.plans).toHaveLength(1);
+  const plan = page.plans[0]!;
+  if (plan.intent === "enabled") {
+    const result = PlanMutationResultSchema.parse(await call("automations.plans.pause", { planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID() }));
+    expect(result.outcome).toBe("completed");
   }
 }
 
@@ -90,7 +95,7 @@ export async function withTaskCodex(
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
-    await pauseRules(call);
+    await pauseDefaultTaskScan(call);
     const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
     await call("homecli.runtime.settings.update", {
       ...settings,

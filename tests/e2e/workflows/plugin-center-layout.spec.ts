@@ -1,0 +1,92 @@
+import { expect, test, type Locator } from "@playwright/test";
+import { openApp } from "../helpers/launch.js";
+import { engineReady } from "../knowledge/session-slow-bridge.js";
+
+async function expectCompleteActions(header: Locator, names: string[], singleRow: boolean) {
+  const buttons = header.getByRole("button");
+  await expect(buttons).toHaveText(names);
+  await expect
+    .poll(() =>
+      buttons.evaluateAll((elements, oneRow) => {
+        const first = elements[0]!;
+        const head = first.closest("header")!.getBoundingClientRect();
+        const view = first.closest(".plugin-center-view")!.getBoundingClientRect();
+        const firstRect = first.getBoundingClientRect();
+        return elements.every((button) => {
+          const rect = button.getBoundingClientRect();
+          const label = Array.from(button.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+          if (!label || rect.width <= 2 || rect.height <= 2) return false;
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const text = range.getBoundingClientRect();
+          if (!text.width || !text.height || text.left < rect.left || text.right > rect.right || text.top < rect.top || text.bottom > rect.bottom) return false;
+          if (rect.left < Math.max(0, view.left, head.left) || rect.right > Math.min(innerWidth, view.right, head.right) || rect.top < Math.max(0, view.top, head.top) || rect.bottom > Math.min(innerHeight, view.bottom, head.bottom))
+            return false;
+          if (oneRow && Math.abs(rect.top + rect.bottom - (firstRect.top + firstRect.bottom)) > 2) return false;
+          // Hit-test both ends inside the rounded border as well as the label itself.
+          const midY = (rect.top + rect.bottom) / 2;
+          return [rect.left + 2, (text.left + text.right) / 2, rect.right - 2].every((x) => button.contains(document.elementFromPoint(x, midY)));
+        });
+      }, singleRow),
+    )
+    .toBe(true);
+}
+
+test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命中", async () => {
+  test.setTimeout(90_000);
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await page.setViewportSize({ width: 1360, height: 840 });
+    const rail = page.locator('[data-region="rail"]');
+    const center = page.getByTestId("plugin-center");
+    const header = center.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) });
+    const actions = ["固定卡片", "发现插件", "刷新"];
+    for (const [mode, appliedMode] of [
+      ["浅色", "light"],
+      ["深色", "dark"],
+    ] as const) {
+      for (const [density, appliedDensity] of [
+        ["紧凑", "compact"],
+        ["默认", "default"],
+        ["触摸", "touch"],
+      ] as const) {
+        await rail.getByRole("button", { name: "设置", exact: true }).click();
+        await page.getByTestId("settings-nav-appearance").click();
+        const appearance = page.getByTestId("settings-appearance");
+        await appearance.getByTestId("theme-claude").click();
+        await appearance.getByRole("tab", { name: mode, exact: true }).click();
+        await appearance.getByRole("radio", { name: density, exact: true }).check();
+        await expect(page.locator("html")).toHaveAttribute("data-mode", appliedMode);
+        await expect(page.locator("html")).toHaveAttribute("data-density", appliedDensity);
+        await rail.getByRole("button", { name: "插件中心", exact: true }).click();
+        await expect(center.getByTestId("plugin-detail")).toBeVisible();
+        await expectCompleteActions(header, actions, true);
+      }
+    }
+    const tabs = page.getByRole("tablist", { name: "插件中心页面" });
+    await expect(tabs.getByRole("tab")).toHaveCount(4);
+    for (const [name, title] of [
+      ["运行时", "插件运行时"],
+      ["权限与依赖", "权限与依赖"],
+      ["已安装", "插件中心"],
+    ] as const) {
+      await tabs.getByRole("tab", { name, exact: true }).click();
+      await expect(header.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      await expectCompleteActions(header, actions, true);
+    }
+
+    await page.setViewportSize({ width: 390, height: 840 });
+    await center.getByTestId("plugin-list-open").click();
+    await page.getByTestId("plugin-list-drawer").locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
+    await expect(center.getByTestId("plugin-detail")).toBeVisible();
+    await expectCompleteActions(header, actions, false);
+    await header.getByRole("button", { name: "发现插件" }).click();
+    await expect(tabs.getByRole("tab", { name: "发现插件" })).toHaveAttribute("aria-selected", "true");
+    await expectCompleteActions(header, ["返回插件中心", "刷新"], false);
+    await header.getByRole("button", { name: "返回插件中心" }).click();
+    await expect(header.getByRole("heading", { name: "插件中心" })).toBeVisible();
+  } finally {
+    await close();
+  }
+});

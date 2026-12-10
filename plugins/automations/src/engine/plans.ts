@@ -1,7 +1,6 @@
 import { errors, isHuhuError, isWorkbenchCaller, PlanOccurrenceLinkSchema, OccurrenceDetailSchema, PlanRefSchema, PlanWriteResultSchema, PlanWriteSchema, type PlanSummary, type PlanWrite } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { PlanHomeSummary, summarizePlans } from "../shared/plan-directory.js";
 import { nextRuns, validateSchedule } from "../shared/cron.js";
 import { hasLegacyTerminalEnvironment, type ActivationRecord, type AutomationsService } from "./service.js";
 import { ScheduleGateView, type ScheduleGate } from "./schedule-gate.js";
@@ -31,16 +30,6 @@ export const planDescriptors = {
     title: "暂停或恢复自动运行",
     description: "更新当前 Vault 的自动触发开关。",
     risk: "high",
-  }),
-  summary: defineCapabilityDescriptor({
-    ...workbench,
-    name: "automations.plans.summary",
-    scope: "read",
-    input: z.strictObject({}),
-    output: PlanHomeSummary,
-    title: "计划摘要",
-    description: "读取各来源的启用、受阻和最近安排。",
-    risk: "normal",
   }),
   recoverEffect: defineCapabilityDescriptor({
     ...workbench,
@@ -190,13 +179,6 @@ async function changeRule(rule: Rule, change: PlanWrite, deps: CatalogueDeps, ap
 }
 
 export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
-  function withAvailableSchedule(plan: PlanSummary): PlanSummary {
-    if (plan.nextAt && (deps.gate.view().paused || (plan.trigger.kind === "once" && !deps.gate.allows(plan.nextAt)))) {
-      return { ...plan, nextAt: null };
-    }
-    return plan;
-  }
-
   api.defineCapability(
     bindCapability(planDescriptors.automationState, ({ caller, signal }) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("查看自动运行状态");
@@ -216,13 +198,6 @@ export function registerPlanCatalogue(api: HuhuApi, deps: CatalogueDeps): void {
     }),
   );
 
-  api.defineCapability(
-    bindCapability(planDescriptors.summary, ({ caller, signal }) => {
-      if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("查看工作台计划摘要");
-      signal.throwIfAborted();
-      return summarizePlans(deps.activeRules().map((rule) => withAvailableSchedule(rulePlan(rule, api, deps, deps.now()))));
-    }),
-  );
   api.defineCapability(
     bindCapability(planDescriptors.recoverEffect, ({ caller, signal }, { effectId, ...link }) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("处理工作台发生效果");

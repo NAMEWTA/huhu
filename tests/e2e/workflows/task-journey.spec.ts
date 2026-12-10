@@ -39,7 +39,7 @@ import { candidateCoreEndpoint, openCandidateDesktop, stopCandidateCore, withFix
 import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-persistent-source.js";
 import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
-import { caller, pauseRules, withTaskCodex, type Call } from "../helpers/task-codex.js";
+import { caller, pauseDefaultTaskScan, withTaskCodex, type Call } from "../helpers/task-codex.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 
 test.afterAll(disposeCandidate);
@@ -190,7 +190,7 @@ test("完成与重开独立于 Agent 回执", async ({ browserName }) => {
     const { page } = desktop;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
-    await pauseRules(call);
+    await pauseDefaultTaskScan(call);
     const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
     const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
     await call("homecli.runtime.settings.update", {
@@ -276,7 +276,7 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(960, 600));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
-    await pauseRules(call);
+    await pauseDefaultTaskScan(call);
     const [space] = await call<{ id: string; root: string }[]>("homecli.workspaces.local.list");
     const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
     await call("homecli.runtime.settings.update", {
@@ -531,7 +531,7 @@ test("TW6 历史消失后从所选摘要与产物显式开始新轮次", async (
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(960, 600));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
-    await pauseRules(call);
+    await pauseDefaultTaskScan(call);
     const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
     const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
     await call("homecli.runtime.settings.update", {
@@ -633,7 +633,7 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
-    await pauseRules(call);
+    await pauseDefaultTaskScan(call);
     await call("settings.update", { patch: { dateTime: { zone: "America/New_York" } } });
     // The backdoor caller bypasses the workbench cache invalidation, so reload to read the new zone.
     await page.reload();
@@ -798,7 +798,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 25_000 });
       const candidateIdentity = await confirmCandidate(app, page);
       const call = caller(page);
-      await pauseRules(call);
+      await pauseDefaultTaskScan(call);
       const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
       const seed = await call<TaskDto>("tasks.agent.create", {
         title: "原会话夹具",

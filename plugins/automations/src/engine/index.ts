@@ -5,6 +5,9 @@ import type { Context } from "@huhu/cordis";
 import { bindCapability, defineCapabilityDescriptor, ExposureStore, toolSelection, type CapabilityContext, type CapabilityDefinition, type CapabilityDescriptor, type FocusDeadlinePort, type HuhuApi } from "@huhu/kernel";
 import { filesystemIdentity, machineId, VaultFiles } from "@huhu/vault";
 import {
+  PLAN_PREVIEW_ROW_LIMIT,
+  PLAN_PREVIEW_DETAIL_LIMIT,
+  type PlanPreviewDetails,
   TASK_AUTOMATION_ACTIONS,
   DOMAIN_AUTOMATION_ACTIONS,
   TASK_AUTOMATION_ADMISSION_SERVICE,
@@ -91,7 +94,7 @@ export const automationToolDescriptors = {
   plansDelete: planManagementDescriptors.delete,
   plansRestoreDefaults: planManagementDescriptors.restoreDefaults,
   plansRunNow: planManagementDescriptors.runNow,
-  plansSummary: planDescriptors.summary,
+  plansSummary: planManagementDescriptors.summary,
   plansPreviewRuleDraft: RuleDraftPreview,
   recoverEffect: planDescriptors.recoverEffect,
   plansSubmit: planDescriptors.submit,
@@ -333,6 +336,28 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   api.provide("taskScheduleAdmission", runtime.allowsTaskDispatch);
   const selection: TaskAutomationSelectionService = {
     refresh: () => svc.refreshTaskScanTargets(),
+    preview: (input, instructions, signal, access) =>
+      svc.withTaskScanSelection(
+        { body: instructions, data: { action: { kind: "agent", input } } },
+        ({ tasksDisabled, candidates, skipped }) => {
+          if (tasksDisabled) return { kind: "skipped" as const, reason: "tasks-unavailable" };
+          const summary = { kind: "ready" as const, safeSummary: `可派遣任务 ${candidates.length} 项` };
+          if (!access) return summary;
+          const details: PlanPreviewDetails = { candidates: [], skipped: [], candidateCount: 0, skippedCount: 0 };
+          for (const { task } of candidates) {
+            if (!access.canRead(task.path)) continue;
+            details.candidateCount++;
+            if (details.candidates.length < PLAN_PREVIEW_ROW_LIMIT) details.candidates.push({ title: task.title });
+          }
+          for (const { task, reason, detail } of skipped) {
+            if (!access.canRead(task.path)) continue;
+            details.skippedCount++;
+            if (details.skipped.length < PLAN_PREVIEW_ROW_LIMIT) details.skipped.push({ title: task.title, reason, ...(access.includeReasonDetail && detail && { detail: detail.slice(0, PLAN_PREVIEW_DETAIL_LIMIT) }) });
+          }
+          return { ...summary, details };
+        },
+        { signal },
+      ),
     scan: (input, instructions, signal) =>
       svc.withTaskScanSelection(
         { body: instructions, data: { action: { kind: "agent", input } } },

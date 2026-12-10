@@ -140,7 +140,7 @@ export type TaskScanRule = {
   data: Omit<RuleData, "action"> & { action: { kind: "agent"; input: TaskScanInput } };
 };
 type TaskScanSource = { body: string; data: Pick<TaskScanRule["data"], "action"> };
-type ScanTask = SnapshotTask & { version: string };
+type ScanTask = SnapshotTask & { version: string; path: string };
 export type TaskScanSelection = { tasksDisabled: boolean; candidates: Candidate<ScanTask>[]; skipped: Skipped<ScanTask>[] };
 type ScanTargetProbe = {
   task: Pick<ScanTask, "id" | "inputRevision" | "inputHash">;
@@ -453,6 +453,7 @@ export class AutomationsService {
     return {
       id: t.id,
       version: t.version,
+      path: t.path,
       title: t.title,
       type: t.type,
       status: t.status,

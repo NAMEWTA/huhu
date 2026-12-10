@@ -390,3 +390,20 @@ describe("通用注册与用户草稿", () => {
     });
   });
 });
+
+test("AW6 disabling a known source only grants pause on its enabled user plan to an authorized workbench", () => {
+  const offline: PlanPolicyInput = { ...reminderInput, action: null, availability: { state: "blocked", reason: "plugin-disabled", sourceReason: "plugin-disabled" } };
+  const operations = (change: Partial<PlanPolicyInput> = {}) => policy({ ...offline, ...change }).allowedOperations;
+  expect(operations()).toEqual(["pause", "delete"]);
+  const web: PolicyPrincipal = { ...principal, identity: ["vault-instance", "web", "key"] };
+  expect(operations({ principal: web })).toContain("pause");
+  expect(operations({ principal: web, plan: { ...user, actionSnapshot: { ...user.actionSnapshot, workbenchUse: "desktop" } } })).not.toContain("pause");
+  for (const reason of ["foreign-owner", "read-only", "connection-unavailable", "plugin-disabled"] as const) {
+    expect(operations({ availability: { state: "blocked", reason } })).not.toContain("pause");
+  }
+  for (const entry of ["cli", "http", "mcp"] as const) expect(operations({ principal: { ...principal, identity: ["vault-instance", entry, "key"] } })).not.toContain("pause");
+  expect(operations({ principal: { ...principal, actingPlugin: "tasks" } })).not.toContain("pause");
+  expect(operations({ principal: { ...principal, vaultReadOnly: true } })).not.toContain("pause");
+  expect(operations({ plan: builtin, definition: null })).not.toContain("pause");
+  expect(operations({ plan: { ...user, intent: "paused" } })).toEqual(["delete"]);
+});

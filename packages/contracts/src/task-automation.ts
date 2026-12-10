@@ -1,4 +1,4 @@
-import type { AutomationActionReceipt, AutomationInspectResult, Occurrence } from "./automation-plan-model.js";
+import type { ActionPreflightResult, WorkbenchPreviewAccess, AutomationActionReceipt, AutomationInspectResult, Occurrence } from "./automation-plan-model.js";
 import type { AgentInputSchema } from "./kinds/automation.js";
 import type { TaskDispatchInputSchema } from "./task-dispatch.js";
 import type { z } from "zod";
@@ -18,6 +18,7 @@ export type TaskAutomationScanInput = Extract<z.infer<typeof AgentInputSchema>, 
 type TaskDispatchIdentity = Omit<z.infer<typeof TaskDispatchInputSchema>, "dispatchId">;
 export interface TaskAutomationSelectionService {
   refresh(): Promise<void>;
+  preview(input: TaskAutomationScanInput, instructions: string, signal: AbortSignal, access?: WorkbenchPreviewAccess): Promise<ActionPreflightResult>;
   scan(
     input: TaskAutomationScanInput,
     instructions: string,

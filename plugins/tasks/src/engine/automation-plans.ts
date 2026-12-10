@@ -157,13 +157,11 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
 
   const registration: Record<keyof typeof actionIds, ScopedAutomationHandlers> = {
     scan: {
-      async preflight({ params }, { signal }) {
+      async preflight({ params }, { signal, workbenchPreview }) {
         const source = scanner();
         if (!source) return skipped("scan-unavailable");
         const { filter, instructions } = scanInput(params);
-        const selection = await source.scan(filter, instructions, signal);
-        if (!selection.available) return skipped("tasks-unavailable");
-        return ready(`可派遣任务 ${selection.candidates.length} 项`);
+        return source.preview(filter, instructions, signal, workbenchPreview);
       },
       async execute({ params }, context) {
         const source = scanner();

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, fsyncSync, mkdirSync, mkdtempSync, openSync, statSync, writeFileSync } from "node:fs";
 import { cpus, release, totalmem } from "node:os";
 import path from "node:path";
 import type { Occurrence, PlanRef } from "@huhu/contracts";
@@ -126,10 +126,19 @@ test(
 
     const restore = async () => {
       await env.close();
+      const copyStart = performance.now();
       copyFileSync(baseline, file);
+      // The first production COMMIT would otherwise flush dirty fixture pages
+      // from the entire restored snapshot as part of its measured latency.
+      const fd = openSync(file, "r+");
+      try {
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
       const start = performance.now();
       env = await open(root, { at: dueTime });
-      return performance.now() - start;
+      return { copyAndSyncMs: start - copyStart, reopenMs: performance.now() - start };
     };
     const verifyRecovery = async () => {
       expect(counters()).toEqual({ plans: count, occurrences: total + 1, pending: 0 });
@@ -154,7 +163,8 @@ test(
     await verifyRecovery();
     for (let i = 0; i < repeats; i++) {
       for (const cache of ["cold", "warm"]) {
-        const reopenMs = await restore();
+        const { copyAndSyncMs, reopenMs } = await restore();
+        record("fixtureCopyAndSync", copyAndSyncMs);
         if (cache === "warm") {
           // Prime the relevant B-trees through production selectors on the unchanged snapshot.
           await list(env);
@@ -188,7 +198,7 @@ test(
       limit,
       repeats,
       conditions:
-        "Single dispatcher request, SQLite page cache released before cold reads, immediate repeat warm. OS cache retained. Recovery restores identical bytes and reopens Vault for each tick; warm primes directory and history first. Reopen timing excludes file copy and profiling.",
+        "Single dispatcher request. SQLite page cache released before cold reads, immediate repeat warm. OS cache retained. Recovery starts from an identical fsynced snapshot. Copy and sync are timed separately. Warm recovery primes directory and history before the tick.",
       correctness: { globalIdsChecked: oracle.global.length, singlePlanIdsChecked: oracle.single.length, recoveredEffects: 2, repeatTickAdditionalEffects: 0 },
       metrics: Object.fromEntries([...metrics].map(([key, samples]) => [key, summary(samples)])),
       diagnostics,

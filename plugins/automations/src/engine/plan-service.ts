@@ -7,6 +7,7 @@ import {
   AutomationObjectRefSchema,
   PlanCreateInputSchema,
   PlanDetailSchema,
+  PlanSchema,
   PlanDraftSchema,
   PlanHistoryInputSchema,
   PlanListInputSchema,
@@ -51,7 +52,7 @@ import { nextPlanSlot, previewPlanSchedule } from "./clock.js";
 import { PlanDatabase } from "./plan-database.js";
 import { automationDigest as digest, historyCursor, insertOccurrence, journalEntry, occupiedPlan, readHistoryPage, updateOccurrence } from "./plan-journal.js";
 import { declaredFields, fieldError, getField } from "./policy-fields.js";
-import { getBuiltinPlan, getPlan, hasRetiredSourceObject, insertPlan, latestPlanOccurrence, readIntent, readPlanOccurrence, readPlanPage, replacePlan, saveIntent, type CurrentPlanSources, type PlanRecord } from "./plan-records.js";
+import { getBuiltinPlan, getPlan, hasRetiredSourceObject, insertPlan, latestPlanOccurrence, readHomeCounts, readIntent, readPlanOccurrence, readPlanPage, replacePlan, saveIntent, type CurrentPlanSources, type PlanRecord } from "./plan-records.js";
 import {
   canReadPlan,
   canReplayPlanMutation,
@@ -74,7 +75,7 @@ type Detail = z.infer<typeof PlanDetailSchema>;
 type ListInput = z.infer<typeof PlanListInputSchema>;
 type BuiltinPlan = Extract<Plan, { managementKind: "builtin" }>;
 type UserPlan = Extract<Plan, { managementKind: "user" }>;
-type PlanCaller = Pick<CapabilityContext, "caller" | "subject" | "signal" | "assertCapabilityCurrent" | "delegatedBy">;
+type PlanCaller = Pick<CapabilityContext, "caller" | "subject" | "signal" | "assertCapabilityCurrent" | "delegatedBy" | "knowledge" | "currentKnowledge">;
 
 const denied = (error: PlanMutationError): Mutation => ({ outcome: "not-accepted", error });
 const ready = { state: "ready" } as const;
@@ -85,6 +86,7 @@ const isExternal = (principal: PolicyPrincipal) => ["cli", "mcp", "http"].includ
 
 export interface PlanServiceOptions {
   focusDeadline?: FocusDeadlinePort;
+  scheduleState?: () => { paused: boolean; changedAt: string | null };
   now?: () => Date;
   timeZone?: () => string;
   sourceReason?: (plugin: string) => PluginReasonCode | undefined;
@@ -121,8 +123,11 @@ export class PlanService {
     this.instance = physical ? JSON.stringify([vault.vaultId, ...physical]) : vault.vaultId;
     this.now = options.now ?? (() => new Date());
     this.timeZone = options.timeZone ?? (() => Intl.DateTimeFormat().resolvedOptions().timeZone);
-    this.database = new PlanDatabase(vault.files, publish && { instance: this.instance, vaultId: vault.vaultId, publish });
     this.registry = new ActionRegistry(vault.vaultId);
+    this.database = new PlanDatabase(vault.files, (stored) => {
+      const plan = PlanSchema.parse(JSON.parse(stored));
+      return this.domainAvailability(plan, this.actionFor(plan)).state === "blocked";
+    }, publish && { instance: this.instance, vaultId: vault.vaultId, publish });
   }
 
   provide(api: HuhuApi, wake?: (ref: { planId: string; revision: string }) => void): () => void | Promise<void> {
@@ -236,7 +241,11 @@ export class PlanService {
     if (!action || (action.origin === "external" && this.options.canSchedule?.(plan.actionId) && !action.commandRevision)) return blocked("plugin-disabled");
     if (hasRetiredSourceObject(database, plan)) return blocked("target-unavailable");
     if (record.state === "blocked" || action.definition.version !== plan.actionSnapshot.version || (plan.managementKind === "builtin" && definition?.version !== plan.definitionVersion)) return blocked("needs-adjustment");
-    if (action.availability) {
+    return this.domainAvailability(plan, action);
+  }
+
+  private domainAvailability(plan: Plan, action: RegisteredAutomationAction | undefined): PlanAvailability {
+    if (action?.availability) {
       const configuration = resolvePlanConfiguration(plan, action.definition);
       if (configuration) return action.availability({ target: plan.target, params: configuration.params });
     }
@@ -325,6 +334,19 @@ export class PlanService {
       return [describeAction(action.definition, action.pluginId, principal)];
     });
     return { actions };
+  }
+
+  summary(caller: PlanCaller) {
+    if (!isWorkbenchCaller(caller.caller)) throw errors.permissionDenied("查看工作台计划摘要");
+    const { principal } = this.access(caller, "read");
+    const sources = this.currentSources(principal);
+    const dynamicActions = this.registry.listActions().filter((action) => action.availability).map((action) => action.definition.actionId);
+    const gate = this.options.scheduleState?.() ?? { paused: false, changedAt: null };
+    return this.database.read((db) => {
+      const { enabled, blocked, nextId } = readHomeCounts(db, sources, dynamicActions, gate, this.vault.vaultId);
+      const next = nextId && getPlan(db, nextId);
+      return { enabled, blocked, next: next ? summaryOf(this.project(db, next, principal)) : null };
+    }) ?? { enabled: 0, blocked: 0, next: null };
   }
 
   list(caller: PlanCaller, raw: ListInput) {
@@ -460,17 +482,34 @@ export class PlanService {
     const plan = this.makeUser(access.principal, checked.value, action, owner, now);
     const ownerAvailability = this.ownerAvailability(owner);
     if (ownerAvailability.state !== "ready" || this.database.read((database) => hasRetiredSourceObject(database, plan))) throw errors.permissionDenied("计划目标");
-    const preflight = await action.handlers.preflight({ target: plan.target, params: plan.params }, { principal: plan.createdBy, signal: access.signal });
+    const workbench = action.origin === "builtin" && isWorkbenchCaller(caller.caller) && !caller.delegatedBy;
+    const knowledge = workbench ? (caller.currentKnowledge?.() ?? caller.knowledge) : undefined;
+    const preflight = await action.handlers.preflight(
+      { target: plan.target, params: plan.params },
+      {
+        principal: plan.createdBy,
+        signal: access.signal,
+        ...(workbench && {
+          workbenchPreview: {
+            canRead: (path: string) => !knowledge?.active || knowledge.allowPath(path),
+            // A blocker may name a different task that the caller cannot read.
+            includeReasonDetail: !knowledge?.active,
+          },
+        }),
+      },
+    );
     this.assertObjectActive(action, access);
     // Preview can describe a read-only Vault, but never changes it.
     const availability = this.database.readOnly ? blocked("read-only") : ready;
-    return previewPlanSchedule(plan.trigger, now, {
+    const preview = previewPlanSchedule(plan.trigger, now, {
       target: plan.target,
       safeSummary: preflight.kind === "ready" ? preflight.safeSummary : preflight.reason,
       timeZone: this.timeZone(),
       missed: action.missedPolicy(checked.value),
       policy: computePolicy(plan, action.definition, null, access.principal, availability),
     });
+    if (workbench && preflight.details && (!caller.currentKnowledge || caller.currentKnowledge().stamp === knowledge?.stamp)) preview.details = preflight.details;
+    return preview;
   }
 
   async createUser(caller: PlanCaller, raw: unknown): Promise<Mutation> {
@@ -609,6 +648,8 @@ export class PlanService {
         replacePlan(database, payload.expectedRevision, replacement);
         return replay.save(database, replacement);
       }
+      // A disabled source cannot resolve live fields. Pausing preserves the stored user configuration.
+      if (operation === "pause" && !current && plan.managementKind === "user") configuration = { trigger: plan.trigger, params: plan.params };
       const replacement = this.schedule({ ...plan, updatedAt: now.toISOString(), revision: randomUUID() }, configuration, now);
       // Edits to parameters do not rearm an exhausted once trigger or advance an unaffected interval.
       if ((operation === "update" || operation === "restoreDefaults") && stored.state !== "blocked" && replacement.state === "scheduled" && current && isDeepStrictEqual(currentTrigger, nextTrigger)) {

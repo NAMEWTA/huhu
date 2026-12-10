@@ -159,6 +159,7 @@ export class PlanDatabase {
 
   constructor(
     private readonly files: VaultFiles,
+    private readonly domainBlocked: (payload: string) => boolean,
     private readonly observer?: { instance: string; vaultId: string; publish(change: PlanChange): void },
   ) {
     this.readOnly = files.readOnly;
@@ -193,6 +194,7 @@ export class PlanDatabase {
       if (database.prepare("PRAGMA application_id").get()?.["application_id"] !== applicationId || database.prepare("PRAGMA user_version").get()?.["user_version"] !== schemaVersion) {
         throw storageError("invalid-schema");
       }
+      database.function("plan_domain_blocked", { directOnly: true }, (payload) => Number(this.domainBlocked(String(payload))));
       if (this.observer && !this.readOnly) observePlanWrites(database);
       this.database = database;
       return database;

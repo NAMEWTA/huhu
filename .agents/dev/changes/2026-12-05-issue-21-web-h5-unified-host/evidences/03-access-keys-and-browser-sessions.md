@@ -11,3 +11,7 @@
 ## 登录界面、会话与本机草稿
 
 `65a6890d1c204dd66309fe76a3734f5d59027ffc` 接入公开 cookie 登录、失效冻结、按原 Key 选择恢复、跨 Key 处理与退出草稿选择。用户确认的 P1 访问页在真实 HTTP LAN 的 Chromium 158 验证了无效 fragment 清除且保留路径、表单登录、HttpOnly cookie、生成链接登录第二个浏览器、从第一个浏览器撤销并使第二个浏览器返回登录。主动退出取消后仍能操作，确认退出后 bootstrap 返回 401。此开发验收使用真实 Engine、独立 Web 产物及公开监听组合，夹具另建了专用 Key 文件。正式 boot、持久意图回查、完整草稿编辑旅程及真机留待整合。 [访问测试](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/public-access-ui-source.log) · [登录画面](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/public-access-login-linux.png) · [草稿隔离单测](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/browser-foreign-drafts-unit.log)
+
+## 12 月 10 日接续
+
+`06364d1e` 已在保留的导航分支退役旧邀请/分享服务，接入稳定主体和真实调用方。9 个定向文件共 226 项通过。`9159f413` 合入计划通知作用域后，Dispatcher 复跑 30/30。真实 boot、公开双端与 P40 必须等 #24 07 交接。[开发回执](../../../../system/herdr-core/2026-12-10-seven-change-release/t2df/report02.md)

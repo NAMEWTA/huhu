@@ -635,6 +635,24 @@ describe("查询失效", () => {
     qc.clear();
   });
 
+  test("效果写入只重读原计划、原发生及来源列表，另一计划的详情保留", async () => {
+    const qc = new QueryClient();
+    const keys = [
+      queryKey("v", "automations.plans.readOccurrence", { occurrenceId: "a" }),
+      queryKey("v", "automations.plans.readOccurrence", { occurrenceId: "b" }),
+      queryKey("v", "automations.plans.read", { planId: "first" }),
+      queryKey("v", "automations.plans.history", { planId: "second" }),
+      queryKey("v", "automations.plans.list", { sourcePlugin: "tasks" }),
+      queryKey("v", "automations.plans.list", { sourcePlugin: "mail" }),
+      queryKey("v", "automations.plans.summary"),
+    ];
+    for (const key of keys) qc.setQueryData(key, {});
+    const payload = { kind: "automation-occurrence", id: "a", planId: "first", sourcePlugin: "tasks", op: "updated" as const };
+    await invalidateForEvent(qc, "v", { type: "entity.changed", payload });
+    expect(keys.map((key) => qc.getQueryState(key)?.isInvalidated)).toEqual([true, false, true, false, true, false, true]);
+    qc.clear();
+  });
+
   test("周期发生只刷新中心和对应来源，停用 Automations 刷新各来源", async () => {
     const qc = new QueryClient();
     const names = ["automations.plans.list", "ssh.monitor.panels.run", "sync.get", "mail.sync.settings"];
@@ -652,7 +670,7 @@ describe("查询失效", () => {
 
   test.each([
     ["automation-rule", "automations.read"],
-    ["task-follow-up", "automations.followUps.get"],
+    ["task-run", "tasks.automation.receipt"],
   ])("%s 同时刷新同一 Vault 的源查询与计划目录", async (kind, sourceCapability) => {
     const clients = [new QueryClient(), new QueryClient()];
     const capabilities = [sourceCapability, "automations.plans.list", "automations.plans.read"];
@@ -709,7 +727,7 @@ describe("插件启停", () => {
 
   test("任务插件启停刷新同一 Vault 的运行、跟进和计划来源", async () => {
     const qc = new QueryClient();
-    const capabilities = ["tasks.dispatch.recent", "automations.followUps.get", "automations.plans.list"];
+    const capabilities = ["tasks.dispatch.recent", "tasks.automation.receipt", "automations.plans.list"];
     for (const vault of ["local", "other"]) {
       for (const capability of capabilities) qc.setQueryData(queryKey(vault, capability), {});
     }

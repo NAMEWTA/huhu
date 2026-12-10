@@ -4,16 +4,18 @@ import {
   AutomationPlanFields,
   readAutomationPlanLink,
   requestAutomationSource,
+  requestOpenAgentSession,
   requestOpenTask,
   useCapability,
   useEngine,
   useModuleIcons,
+  useSettingsPages,
   usePlanSubmission,
   writeAutomationPlanLink,
   type AutomationPlanDetail,
   type ModuleProps,
 } from "@huhu/workbench";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { z } from "zod";
 import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import { NewPlanDialog } from "./NewPlanDialog.js";
@@ -35,7 +37,9 @@ export function PlanDirectory({
   requestedPlan,
   onPlanRequestHandled,
   registerLeaveGuard,
+  beforeLeave,
 }: {
+  beforeLeave?(): Promise<boolean>;
   active: boolean;
   selection?: { id: string | null; set(value: string | null): void };
   onNavigate: ModuleProps["onNavigate"];
@@ -51,6 +55,7 @@ export function PlanDirectory({
   const id = selection ? selection.id : localId;
   const setId = selection?.set ?? setLocalId;
   const [creating, setCreating] = useState(false);
+  const filterLabels = useId();
   const fallback = useRef<HTMLInputElement>(null);
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const catalog = useCapability<{ actions: ActionDescriptor[] }>("automations.plans.actions", {}, { enabled: active });
@@ -60,6 +65,9 @@ export function PlanDirectory({
   const writable = vault.data?.readOnly === false;
   const canCreate = writable && actions.some((a) => a.userCreationAllowed);
   const modules = useModuleIcons();
+  const [sourceError, setSourceError] = useState("");
+  const settingsPages = useSettingsPages();
+  const hasSource = (plugin: string) => !!modules[plugin] || (plugin === "versioning" && settingsPages.some((p) => p.id === plugin));
   function select(value: string | null) {
     setId(value);
     writeAutomationPlanLink(engine.vaultId, value);
@@ -72,7 +80,8 @@ export function PlanDirectory({
     } else setCreating(true);
     onPlanRequestHandled?.();
   }, [active, requestedPlan, onPlanRequestHandled, engine.vaultId]);
-  const change = (key: keyof Filters, value: string) => {
+  const change = async (key: keyof Filters, value: string) => {
+    if (beforeLeave && !(await beforeLeave())) return;
     setFilter({ ...filter, [key]: value });
     setCursors([]);
     select(null);
@@ -80,9 +89,25 @@ export function PlanDirectory({
   const reload = async () => {
     await Promise.all([list.refetch(), detail.refetch()]);
   };
-  function openSource(plan: AutomationPlanDetail) {
+  async function openSource(plan: AutomationPlanDetail) {
     const { plugin, object } = plan.source;
+    setSourceError("");
     navigation.set(engine, { filter, cursors });
+    if (plugin === "homecli" && object.kind === "homecli-observation" && !object.id.startsWith("[")) {
+      try {
+        const sessions = await engine.call<{ id: string; spaceId: string }[]>("homecli.sessions.list", {});
+        const session = sessions.find((s) => s.id === object.id);
+        if (!session) {
+          setSourceError("原会话已不可用。");
+          return;
+        }
+        requestOpenAgentSession({ vaultId: engine.vaultId, spaceId: session.spaceId, sessionId: session.id });
+        onNavigate?.("homecli");
+      } catch (e) {
+        setSourceError(e instanceof Error ? e.message : "无法读取原会话。");
+      }
+      return;
+    }
     if (plugin === "tasks" && object.kind === "task") requestOpenTask(object.id);
     else requestAutomationSource(engine.vaultId, plan);
     if (plugin === "versioning") onNavigate?.("settings", "versioning");
@@ -103,16 +128,16 @@ export function PlanDirectory({
           <input ref={fallback} type="search" maxLength={256} value={filter.query} onChange={(e) => change("query", e.currentTarget.value)} />
         </label>
         <label>
-          管理方式
-          <Select value={filter.managementKind} onChange={(e) => change("managementKind", e.currentTarget.value)}>
+          <span id={filterLabels + "-managementKind"}>管理方式</span>
+          <Select aria-labelledby={filterLabels + "-managementKind"} value={filter.managementKind} onChange={(e) => change("managementKind", e.currentTarget.value)}>
             <option value="">全部</option>
             <option value="builtin">内置</option>
             <option value="user">用户创建</option>
           </Select>
         </label>
         <label>
-          来源
-          <Select value={filter.sourcePlugin} onChange={(e) => change("sourcePlugin", e.currentTarget.value)}>
+          <span id={filterLabels + "-sourcePlugin"}>来源</span>
+          <Select aria-labelledby={filterLabels + "-sourcePlugin"} value={filter.sourcePlugin} onChange={(e) => change("sourcePlugin", e.currentTarget.value)}>
             <option value="">全部来源</option>
             {Array.from(new Set([...actions.map((a) => a.pluginId), ...(list.data?.plans.map((p) => p.source.plugin) ?? []), filter.sourcePlugin].filter(Boolean))).map((id) => (
               <option key={id} value={id}>
@@ -122,8 +147,8 @@ export function PlanDirectory({
           </Select>
         </label>
         <label>
-          动作
-          <Select value={filter.actionId} onChange={(e) => change("actionId", e.currentTarget.value)}>
+          <span id={filterLabels + "-actionId"}>动作</span>
+          <Select aria-labelledby={filterLabels + "-actionId"} value={filter.actionId} onChange={(e) => change("actionId", e.currentTarget.value)}>
             <option value="">全部动作</option>
             {actions.map((a) => (
               <option key={a.actionId} value={a.actionId}>
@@ -133,8 +158,8 @@ export function PlanDirectory({
           </Select>
         </label>
         <label>
-          状态
-          <Select value={filter.state} onChange={(e) => change("state", e.currentTarget.value)}>
+          <span id={filterLabels + "-state"}>状态</span>
+          <Select aria-labelledby={filterLabels + "-state"} value={filter.state} onChange={(e) => change("state", e.currentTarget.value)}>
             <option value="">全部状态</option>
             {Object.entries(stateLabel).map(([k, v]) => (
               <option key={k} value={k}>
@@ -150,11 +175,14 @@ export function PlanDirectory({
         </p>
       )}
       <div className="automations-plan-columns" data-has-detail={id || undefined}>
+        {sourceError && <p role="alert">{sourceError}</p>}
         <MasterDetailPane
           breakpoint={820}
           containerSelector=".automations-center-host"
           open={!!id}
-          onBack={() => select(null)}
+          onBack={async () => {
+            if (!beforeLeave || (await beforeLeave())) select(null);
+          }}
           backLabel="计划目录"
           resolveReturnFocus={() => fallback.current}
           testId="plan-pane"
@@ -183,7 +211,13 @@ export function PlanDirectory({
                     id: "title",
                     header: "计划",
                     cell: (p) => (
-                      <Button data-testid="rule-row" aria-label={`打开自动化 ${p.title}`} onClick={() => select(p.planId)}>
+                      <Button
+                        data-testid="rule-row"
+                        aria-label={`打开自动化 ${p.title}`}
+                        onClick={async () => {
+                          if (!beforeLeave || (await beforeLeave())) select(p.planId);
+                        }}
+                      >
                         {p.title}
                       </Button>
                     ),
@@ -230,7 +264,17 @@ export function PlanDirectory({
                     <Button onClick={() => void detail.refetch()}>重新读取</Button>
                   </p>
                 ) : detail.data ? (
-                  <Inspector key={id} plan={detail.data} writable={writable} reload={reload} history={() => onOpenRuns(id)} source={onNavigate && modules[detail.data.source.plugin] ? () => openSource(detail.data!) : undefined} />
+                  <Inspector
+                    registerLeaveGuard={registerLeaveGuard}
+                    key={id}
+                    plan={detail.data}
+                    writable={writable}
+                    reload={reload}
+                    history={async () => {
+                      if (!beforeLeave || (await beforeLeave())) onOpenRuns(id);
+                    }}
+                    source={onNavigate && hasSource(detail.data.source.plugin) ? () => openSource(detail.data!) : undefined}
+                  />
                 ) : (
                   <p role="status">{detail.isPending ? "正在读取计划…" : "原计划已移除或不可访问。"}</p>
                 )}
@@ -255,7 +299,21 @@ export function PlanDirectory({
   );
 }
 
-function Inspector({ plan, writable, reload, source, history }: { plan: AutomationPlanDetail; writable: boolean; reload(): Promise<unknown>; source: (() => void) | undefined; history(): void }) {
+function Inspector({
+  plan,
+  writable,
+  reload,
+  source,
+  history,
+  registerLeaveGuard,
+}: {
+  registerLeaveGuard: ModuleProps["registerLeaveGuard"];
+  plan: AutomationPlanDetail;
+  writable: boolean;
+  reload(): Promise<unknown>;
+  source: (() => void) | undefined;
+  history(): void;
+}) {
   const write = usePlanSubmission("operate:" + plan.planId);
   const [confirm, setConfirm] = useState<Exclude<PlanOperation, "update"> | null>(null);
   const [feedback, setFeedback] = useState("");
@@ -277,7 +335,7 @@ function Inspector({ plan, writable, reload, source, history }: { plan: Automati
       <p>{plan.scheduleSummary}</p>
       {plan.availability.state === "blocked" && <p role="status">{plan.availability.reason === "needs-adjustment" ? "请调整计划" : blockedLabel[plan.availability.reason]}</p>}
       {!writable && <p>当前资料库只读。</p>}
-      <AutomationPlanFields plan={plan} writable={writable} reload={reload} />
+      <AutomationPlanFields registerLeaveGuard={registerLeaveGuard} plan={plan} writable={writable} reload={reload} />
       <div className="row">
         {writable &&
           plan.policy.allowedOperations

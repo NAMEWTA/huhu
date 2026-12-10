@@ -99,7 +99,9 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
   const [imageOrigin, setImageOrigin] = useState<{ path: string; origin: OpenOrigin } | null>(null);
   const [searchRequest, setSearchRequest] = useState<{ vaultId: string; query: string; sequence: number }>();
   useEffect(() => {
-    if (active && takeAutomationSource(vaultId, "notes")) setKnowledgeView("memory");
+    if (!active) return;
+    const source = takeAutomationSource(vaultId, "notes");
+    if (source) setKnowledgeView(source.source.object.kind === "wiki" ? "wiki" : "memory");
   }, [active, vaultId]);
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged") {

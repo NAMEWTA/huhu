@@ -162,7 +162,25 @@
     user-select: all;
   }
 
-  .plugin-center-view [data-control-toolbar] {
+  /* Measure the full header so the actions can take their width from their labels. */
+  .plugin-center-header {
+    flex: none;
+  }
+
+  .plugin-center-header > .hu-page-head {
+    flex-wrap: wrap;
+  }
+
+  .plugin-center-header .hu-flex-fill {
+    flex-basis: 16rem;
+  }
+
+  .plugin-center-header .hu-page-actions {
+    max-inline-size: 100%;
+  }
+
+  .plugin-center-header .hu-page-actions,
+  .plugin-center-view .hu-plugin-detail-actions[data-control-toolbar] {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);

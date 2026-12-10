@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({
   calls: [] as { capability: string; input: unknown }[],
+  readOnly: false,
+  revision: "r1",
   release: undefined as undefined | (() => void),
 }));
 
@@ -31,6 +33,10 @@ const plan = (id: string, title: string) => ({
   nextAt: null,
   owner: { scope: "vault" },
 });
+const occurrence = {
+  occurrence: { occurrenceId: "original-occurrence", plan: { planId: "plan-1", revision: "r1" }, timing: { trigger: "manual" }, phase: "acknowledged", state: "unknown" },
+  effects: ["unknown", "completed", "failed"].map((state, i) => ({ effectId: "effect-" + i, occurrenceId: "original-occurrence", domainRef: { kind: "task", id: "target" }, state, operationRef: "op-" + i, safeSummary: "任务效果" })),
+};
 const plans = [plan("plan-1", "晨间提醒"), plan("plan-2", "周报整理")];
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
@@ -41,7 +47,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     call: (capability: string, input: unknown) => {
       harness.calls.push({ capability, input });
       if (capability === "automations.plans.delete") return new Promise((resolve) => (harness.release = () => resolve({ outcome: "completed", plan: plans[0] })));
-      return Promise.resolve(null);
+      return Promise.resolve(occurrence);
     },
   };
   const result = (data: unknown) => ({ data, error: null, isPending: false, isError: false, isFetching: false, isSuccess: true, refetch: async () => undefined });
@@ -50,17 +56,22 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useEngine: () => engine,
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
     useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei", error: null, retry: () => undefined }),
-    useModuleIcons: () => ({}),
+    useModuleIcons: () => ({ kernel: true }),
+    useHasCapability: () => true,
     useDiscoveredCapabilities: () => result([]),
     useTaskAutomationViews: () => undefined,
     useCapability: (name: string, input?: { planId?: string | null }) => {
       switch (name) {
+        case "automations.plans.readOccurrence":
+          return result(occurrence);
         case "automations.plans.list":
           return result({ plans, nextCursor: null });
-        case "automations.plans.read":
-          return result(plans.find(({ planId }) => planId === input?.planId) ?? null);
+        case "automations.plans.read": {
+          const selected = plans.find(({ planId }) => planId === input?.planId);
+          return result(selected ? { ...selected, actionId: "tasks.observe.activity", ...(selected.planId === "plan-2" && { source: { plugin: "kernel", object: { kind: "focus-session", id: "session" } } }) } : null);
+        }
         case "vault.info":
-          return result({ readOnly: false });
+          return result({ readOnly: harness.readOnly });
         case "tasks.list":
           return result([{ id: "t1", title: "核对采购" }]);
         default:
@@ -74,6 +85,19 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", async (origina
   const actual = await original<typeof import("../../../packages/workbench/src/engine-client/react.js")>();
   return {
     ...actual,
+    useCapability: (name: string) => ({
+      isSuccess: true,
+      data:
+        name === "automations.plans.preview"
+          ? {
+              timeZone: "UTC",
+              safeSummary: "可派遣任务 23 项",
+              next: [],
+              details: { candidateCount: 23, candidates: [{ title: "有资格的任务" }], skippedCount: 3, skipped: [{ title: "等待任务", reason: "task-blocked", detail: "依赖采购确认" }] },
+            }
+          : { ...plans[0], revision: harness.revision },
+      refetch: async () => undefined,
+    }),
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
     useEngine: () => ({
       vaultId: "vault-auto",
@@ -85,6 +109,7 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", async (origina
   };
 });
 
+vi.mock("../../../packages/workbench/src/settings/WorkbenchTimeZone.js", () => ({ useWorkbenchTimeZone: () => ({ zone: "UTC" }) }));
 const { PlanDirectory } = await import("../src/ui/PlanDirectory.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -118,6 +143,8 @@ beforeEach(() => {
     return { width: w, height: 600, top: 0, left: 0, right: w, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   harness.calls = [];
+  harness.readOnly = false;
+  harness.revision = "r1";
   harness.release = undefined;
   window.history.replaceState(null, "", "/");
   host = document.body.appendChild(document.createElement("div"));
@@ -196,4 +223,121 @@ test("删除确认的初始焦点在取消上，且说明删除的是哪个计�
   expect(harness.calls.filter((c) => c.capability === "automations.plans.delete")).toHaveLength(1);
   expect(dialog.getAttribute("aria-busy")).toBe("true");
   await act(async () => harness.release?.());
+});
+
+test("核实和重试各自的原效果，已完成效果和只读详情没有写入口", async () => {
+  const { OccurrenceDetail } = await import("../src/ui/OccurrenceDetail.js");
+  const show = () => act(() => root.render(<OccurrenceDetail id="original-occurrence" onNavigate={undefined} />));
+  await show();
+  for (const [id, label] of [
+    ["effect-0", "核实该效果"],
+    ["effect-2", "重试该效果"],
+  ]) {
+    const article = host.querySelector(`[data-effect-id="${id}"]`)!;
+    const button = article.querySelector("button");
+    expect(button?.textContent).toBe(label);
+    await click(button);
+    expect(harness.calls.at(-1)).toEqual({ capability: "automations.plans.recoverEffect", input: { planId: "plan-1", occurrenceId: "original-occurrence", effectId: id } });
+  }
+  expect(host.querySelector('[data-effect-id="effect-1"] button')).toBeNull();
+  harness.readOnly = true;
+  await show();
+  expect(host.textContent).not.toMatch(/核实该效果|重试该效果/);
+});
+test("来源暂停提交确认时看到的原修订，只读来源没有写入口", async () => {
+  const { SourcePlanFields } = await import("@huhu/workbench");
+  const show = (writable: boolean) => act(() => root.render(<SourcePlanFields planId="plan-1" writable={writable} changed={async () => {}} />));
+  const button = (label: string) => Array.from(document.querySelectorAll("button")).find((b) => b.textContent === label);
+  await show(false);
+  expect(button("暂停计划")).toBeUndefined();
+  await show(true);
+  await click(button("暂停计划"));
+  harness.revision = "r2";
+  await show(true);
+  await click(button("确认暂停计划"));
+  expect(harness.calls).toMatchObject([{ capability: "automations.plans.pause", input: { planId: "plan-1", expectedRevision: "r1", intentId: expect.any(String) } }]);
+  await act(async () => harness.release?.());
+});
+
+test("预览分别展示候选、真实跳过原因和超出展示范围的数量，预览不创建计划", async () => {
+  const { PlanPreviewSave } = await import("@huhu/workbench");
+  await act(() =>
+    root.render(
+      <PlanPreviewSave
+        scope="preview"
+        saved={() => {}}
+        writable
+        draft={{ actionId: "tasks.dispatch.scan", target: { kind: "vault", id: "v" }, trigger: { kind: "interval", every: 5, unit: "minutes" }, intent: "paused", params: {} }}
+        reasonLabel={(reason) => (reason === "task-blocked" ? "前置任务尚未完成" : reason)}
+      />,
+    ),
+  );
+  const preview = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "预览计划");
+  await click(preview);
+  const group = host.querySelector('[aria-label="候选与跳过"]');
+  expect(group?.textContent).toContain("候选任务（23）有资格的任务另有 22 项候选未列出。");
+  expect(group?.textContent).toContain("跳过任务（3）等待任务 · 前置任务尚未完成 · 依赖采购确认另有 2 项跳过未列出。");
+  expect(harness.calls).toEqual([]);
+});
+
+test("目录筛选用独立标签命名；专注注册在 kernel，入口返回 home 并保留原计划", async () => {
+  const navigate = vi.fn();
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <PlanDirectory active onNavigate={navigate} registerLeaveGuard={undefined} onOpenRuns={() => {}} requestedPlan={null} />
+      </MotionProvider>,
+    ),
+  );
+  for (const name of ["管理方式", "来源", "动作", "状态"]) {
+    const select = Array.from(host.querySelectorAll("select")).find((el) => document.getElementById(el.getAttribute("aria-labelledby") ?? "")?.textContent === name);
+    expect(select).toBeDefined();
+  }
+  await click(rowOf("周报整理"));
+  const source = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "打开来源专注");
+  await click(source);
+  expect(navigate).toHaveBeenCalledWith("home");
+});
+
+test("创建弹窗的动作、目标、排期与领域选择器由可见标签精确命名", async () => {
+  const { NewPlanDialog } = await import("../src/ui/NewPlanDialog.js");
+  const fields = ["触发方式", "任务派遣窗口", "Agent"].map((label, i) => ({
+    label,
+    path: ["trigger.kind", "params.window", "params.provider"][i]!,
+    required: true,
+    nullable: false,
+    kind: "enum" as const,
+    choices: [{ value: "cron", label: "选项" }],
+  }));
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <NewPlanDialog
+          close={() => {}}
+          saved={() => {}}
+          registerLeaveGuard={undefined}
+          actions={[
+            {
+              actionId: "test.form",
+              version: "1",
+              pluginId: "tasks",
+              title: "测试动作",
+              description: "",
+              triggers: ["cron"],
+              fields,
+              selectors: [{ selectorId: "space", kind: "space", label: "工作区" }],
+              targetSelectorId: "space",
+              missed: { allowed: [{ kind: "skip" }], default: { kind: "skip" } },
+              externalUse: "write",
+              workbenchUse: "desktop",
+              operations: ["update"],
+              userCreationAllowed: true,
+            },
+          ]}
+        />
+      </MotionProvider>,
+    ),
+  );
+  const names = Array.from(document.querySelectorAll("dialog[open] select"), (s) => document.getElementById(s.getAttribute("aria-labelledby") ?? "")?.textContent);
+  expect(names).toEqual(["动作", "工作区", "触发方式", "任务派遣窗口", "Agent", "保存后"]);
 });
