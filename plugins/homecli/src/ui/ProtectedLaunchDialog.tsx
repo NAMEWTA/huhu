@@ -39,7 +39,7 @@ export function ProtectedLaunchDialog({
   const [error, setError] = useState<string | null>(null);
   const fieldId = useId();
   const statusId = useId();
-  const available = profiles.data?.profiles.filter((profile) => provider === "shell" || profile.provider === provider);
+  const available = profiles.data?.profiles.filter((profile) => profile.protectedNames.length > 0 && (provider === "shell" || profile.provider === provider));
   const selected = available?.find((profile) => profile.id === id);
   const needsProtection = (selected?.protectedNames.length ?? 0) > 0;
   const missingHost = needsProtection && profiles.data?.nativeAvailable === false;

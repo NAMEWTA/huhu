@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useRef, useState, type ReactNode } from "react";
 import { CrossfadeSwitch, MotionProvider, type MotionPreference, type TerminalConnectionState, type TerminalControl } from "@huhu/ui";
+import { CapabilityError } from "@huhu/workbench";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { AssignSessionDialog } from "../src/ui/AssignSessionDialog.js";
@@ -116,6 +117,11 @@ const fill = (node: HTMLInputElement, value: string) =>
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(node, value);
     node.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const chooseOption = (select: HTMLSelectElement, value: string) =>
+  act(() => {
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
   });
 const space = { id: "local", name: "开发", root: "/work/example", machineId: "local", createdAt: "2026-01-01", revision: 1, colorSlot: 0, hidden: false };
 const capability = (name: string) => fake.call.mock.calls.filter(([id]) => id === name);
@@ -508,9 +514,14 @@ test("Escape 先收起文件面板内的工作树提示或预览，再关闭文�
   expect(document.activeElement).toBe(toolTab("文件"));
 });
 
-test("启动表单使用选中检出和分栏方向，重复提交只发一次", async () => {
+const shellTheme = { id: "shell-theme", revision: "shell-theme-rev", name: "Shell 主题", provider: "shell", ordinary: [{ name: "HUHU_FIXTURE_THEME", value: "fixture-apricot" }], protectedNames: [] };
+const codexTheme = { ...shellTheme, id: "codex-theme", revision: "codex-theme-rev", name: "Codex 主题", provider: "codex" };
+
+test("启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次", async () => {
+  fake.desktop = true;
+  fake.data.set("homecli.sessions.environments.list", { profiles: [shellTheme, codexTheme, { ...codexTheme, id: "protected", name: "受保护配置", protectedNames: ["HUHU_FIXTURE_PROTECTED"] }] });
   const launch = vi.fn();
-  const environment = vi.fn();
+  const openProtected = vi.fn();
   await mount(
     <LaunchMenu
       trigger={null}
@@ -526,31 +537,84 @@ test("启动表单使用选中检出和分栏方向，重复提交只发一次",
       detected={[{ id: "codex", displayName: "Codex", installed: true }]}
       settings={emptyAgentSettings()}
       onLaunch={launch}
-      onOpenEnvironment={environment}
+      onOpenProtectedEnvironment={openProtected}
       onOpenSettings={() => undefined}
       onClose={() => undefined}
     />,
   );
   const form = dialog().querySelector("form")!;
-  const setSelect = (name: string, value: string) =>
-    act(() => {
-      const select = form.elements.namedItem(name) as HTMLSelectElement;
-      select.value = value;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-  await setSelect("checkout", "/srv/review");
-  await setSelect("position", "up");
+  const select = (name: string) => form.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+  const environment = select("environment");
+  expect(environment.classList.contains("hu-select")).toBe(true);
+  expect(environment.labels?.[0]?.firstChild?.textContent).toBe("启动环境");
+  expect([...environment.options].map(({ value }) => value)).toEqual(["", shellTheme.id]);
+  await chooseOption(environment, shellTheme.id);
+  expect(launch).not.toHaveBeenCalled();
+  await chooseOption(select("checkout"), "/srv/review");
+  await chooseOption(select("position"), "up");
   await click(form.querySelector<HTMLInputElement>('input[value="codex"]')!);
+  expect(environment.value).toBe("");
+  expect([...environment.options].map(({ value }) => value)).toEqual(["", codexTheme.id]);
+  await chooseOption(environment, codexTheme.id);
   const argumentsField = form.elements.namedItem("args") as HTMLTextAreaElement;
   argumentsField.value = "--fixture\nliteral words";
-  const selection = { provider: "codex", checkoutRoot: "/srv/review", target: { kind: "leaf", tab: "main", leaf: "shell", direction: "up" }, options: { args: ["--fixture", "literal words"] } };
-  await click(button("使用启动环境…"));
-  expect(environment.mock.calls).toEqual([[selection]]);
-  expect(launch).not.toHaveBeenCalled();
+  const selection = {
+    provider: "codex",
+    checkoutRoot: "/srv/review",
+    target: { kind: "leaf", tab: "main", leaf: "shell", direction: "up" },
+    options: { args: ["--fixture", "literal words"], environment: { id: codexTheme.id, revision: codexTheme.revision } },
+  };
   await act(() => {
     for (let count = 0; count < 2; count++) form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
   expect(launch.mock.calls).toEqual([[selection]]);
+  expect(openProtected).not.toHaveBeenCalled();
+});
+
+test.each([false, true])("桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=%s）", async (useEnvironment) => {
+  fake.desktop = true;
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 7, layout: { tabs: [{ id: "before", pane: { id: "pane", kind: "leaf", sessionId: "shell" } }] } });
+  fake.data.set("homecli.sessions.list", [{ id: "shell", spaceId: space.id, name: "原终端", provider: "shell", state: "exited", cwd: space.root }]);
+  fake.data.set("homecli.sessions.environments.list", { profiles: [shellTheme] });
+  const message = "启动环境已变化，请重新选择";
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.sessions.launchInWorkspace") throw new CapabilityError("VERSION_CONFLICT", message);
+    return {};
+  });
+  rememberSpaceSelection("fixture", space.id);
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  const tab = () => outer.querySelector('[data-testid="homecli-workspace-tabstrip"] [role="tab"][aria-selected="true"]');
+  const originalTab = tab();
+  expect(originalTab?.textContent).toContain("原终端");
+  const trigger = button("新建会话");
+  expect(trigger.disabled).toBe(false);
+  await click(trigger);
+  if (useEnvironment) await chooseOption(dialog().querySelector<HTMLSelectElement>('[data-testid="launch-environment"]')!, shellTheme.id);
+  await click(button("启动会话"));
+  expect(capability("homecli.sessions.launchInWorkspace")).toEqual([
+    [
+      "homecli.sessions.launchInWorkspace",
+      {
+        spaceId: space.id,
+        spaceRevision: space.revision,
+        baseVersion: 7,
+        requestId: expect.any(String),
+        target: { kind: "tab" },
+        provider: "shell",
+        ...(useEnvironment && { environment: { id: shellTheme.id, revision: shellTheme.revision } }),
+      },
+      { write: true },
+    ],
+  ]);
+  expect(capability("homecli.sessions.launchProtected")).toHaveLength(0);
+  expect(capability("homecli.sessions.environments.preview")).toHaveLength(0);
+  expect(dialog()).toBeNull();
+  expect(outer.querySelector('[role="alert"]')?.textContent).toBe(message);
+  expect(tab()).toBe(originalTab);
 });
 
 test("模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点", async () => {
