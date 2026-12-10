@@ -14,7 +14,6 @@ import type {
   CapabilityResult,
   Occurrence,
   PlanDraft,
-  PlanSummary,
   TaskFolderWriteResult,
   TaskRunSummary,
   ExecutionReceipt,
@@ -49,7 +48,6 @@ import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 test.afterAll(disposeCandidate);
 
 type Rule = { id: string; version: string; data: { enabled: boolean; trigger: { preset: string; cron: string } } };
-type Activation = { activationId: string; ruleId: string; trigger: string; scheduledFor: string | null; summary?: { processed: number; skipped: number } };
 function schedule(secondsFromNow: number) {
   const at = new Date(Math.ceil((Date.now() + secondsFromNow * 1_000) / 1_000) * 1_000);
   const cron = `${at.getUTCSeconds()} ${at.getUTCMinutes()} ${at.getUTCHours()} * * *`;
@@ -2083,23 +2081,19 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
       await expect(row(agent.id)).toHaveCount(0);
       expect(await read(agent.id)).toMatchObject({ id: agent.id, prerequisiteIds: [before.id] });
 
-      const rule = await call<Rule>("automations.create", {
-        title: "NX10 待办派发",
-        trigger: { preset: "custom", cron: "0 0 0 * * *" },
-        action: { kind: "agent", input: { source: "tasks", tags: ["nx10"], maxConcurrent: 1 } },
-      });
-      const ruleVersion = { id: rule.id, expectedVersion: rule.version };
-      expect(await call("automations.preview", ruleVersion)).toMatchObject({
+      const { plan: scan, draft } = await createTaskScan(call, "nx10", { kind: "cron", expression: "0 0 1 1 *" });
+      const preview = () => call("automations.plans.preview", draft);
+      expect(await preview()).toMatchObject({ details: {
         candidates: [],
-        skipped: expect.arrayContaining([{ taskId: agent.id, title: agent.title, reason: "task-blocked", detail: expect.stringContaining(before.title) }]),
-      });
+        skipped: expect.arrayContaining([expect.objectContaining({ title: agent.title, reason: "task-blocked", detail: expect.stringContaining(before.title) })]),
+      } });
       expect(await listDispatches(call, agent.id)).toEqual([]);
       expect(responses.requests).toHaveLength(0);
 
       await row(before.id).getByTestId("task-status").click();
       await expect.poll(async () => (await read(before.id)).status, { timeout: 10_000 }).toBe("completed");
       await expect(row(agent.id)).toBeVisible();
-      expect(await call("automations.preview", ruleVersion)).toMatchObject({ candidates: [expect.objectContaining({ taskId: agent.id })] });
+      expect(await preview()).toMatchObject({ details: { candidates: [{ title: agent.title }] } });
       await row(agent.id).getByTestId("task-open").click();
       const reminders = page.getByTestId("detail-reminders");
       await reminders.getByRole("button", { name: "添加提醒", exact: true }).click();
@@ -2107,9 +2101,8 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
       await fillDate(reminderDialog, "2099-04-13T09:30");
       await reminderDialog.getByRole("button", { name: "保存提醒", exact: true }).click();
       await expect(reminderDialog).toBeHidden();
-      const source = { plugin: "tasks", object: { kind: "task", id: agent.id } };
-      const { plans } = await call<{ plans: PlanSummary[] }>("automations.plans.list", { source });
-      expect(plans).toMatchObject([{ planId: expect.any(String), source, trigger: { kind: "once", scheduledFor: "2099-04-13T01:30:00.000Z" } }]);
+      const { plans } = PlanListPageSchema.parse(await call("automations.plans.list", { sourcePlugin: "tasks", sourceObject: { kind: "task", id: agent.id }, actionId: TASK_AUTOMATION_ACTIONS.reminder, limit: 10 }));
+      expect(plans).toMatchObject([{ planId: expect.any(String), target: { kind: "task", id: agent.id }, nextAt: "2099-04-13T01:30:00.000Z" }]);
       const plan = plans[0]!;
       await reminders
         .locator(`[data-plan-id="${plan.planId}"]`)
@@ -2117,18 +2110,20 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
         .click();
       const center = page.getByTestId("rule-detail");
       await expect(center).toContainText(plan.title);
-      await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row")).toHaveAttribute("aria-current", "true");
+      await expect(page.getByRole("table", { name: "计划列表" }).locator(`tr[data-plan-id="${plan.planId}"]`)).toHaveAttribute("data-selected", "true");
       await center.getByRole("button", { name: "打开来源任务", exact: true }).click();
       await expect(page.getByTestId("detail-title")).toHaveText(agent.title);
 
-      const intent = { ...ruleVersion, intentId: randomUUID() };
-      const activation = await call<{ activationId: string }>("automations.runNow", intent);
-      expect(await call("automations.runNow", intent)).toEqual(activation);
+      const intent = { planId: scan.planId, expectedRevision: scan.revision, intentId: randomUUID() };
+      const activation = PlanMutationResultSchema.parse(await call("automations.plans.runNow", intent));
+      if (activation.outcome !== "admitted") throw new Error("扫描未获受理：" + JSON.stringify(activation));
+      expect(await call("automations.plans.runNow", intent)).toEqual(activation);
+      await expect.poll(() => listDispatches(call, agent.id)).toHaveLength(1);
       const [dispatch] = await listDispatches(call, agent.id);
       expect(dispatch).toMatchObject({ taskId: agent.id, dispatchId: expect.any(String), runId: expect.any(String), attempt: 1 });
       const dispatchIdentity = { taskId: agent.id, dispatchId: dispatch!.dispatchId, runId: dispatch!.runId };
-      expect(await call("automations.activations.dispatches", { ruleId: rule.id, activationId: activation.activationId })).toEqual({
-        dispatches: [{ ...dispatchIdentity, state: "accepted" }],
+      await expect.poll(() => call("tasks.automation.receipt", { operationRef: activation.occurrence.operationRef })).toMatchObject({
+        executions: [{ receipt: dispatchIdentity }],
       });
       await expectTaskResult(call, agent, marker);
       const runs = () => call<TaskRunSummary[]>("tasks.runs", { id: agent.id });
@@ -2152,7 +2147,7 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
       expect(await readFile(path.join(vault, completed.path), "utf8")).toContain(marker);
       expect(await listDispatches(call, agent.id)).toMatchObject([dispatchIdentity]);
       await testInfo.attach("nx10-identities", {
-        body: JSON.stringify({ predecessorId: before.id, captureId: capture.id, convertedTaskId: converted, folderId: folder.id, planId: plan.planId, activationId: activation.activationId, receiptId, ...dispatchIdentity }),
+        body: JSON.stringify({ predecessorId: before.id, captureId: capture.id, convertedTaskId: converted, folderId: folder.id, planId: plan.planId, occurrenceId: activation.occurrence.occurrenceId, receiptId, ...dispatchIdentity }),
         contentType: "application/json",
       });
     },
