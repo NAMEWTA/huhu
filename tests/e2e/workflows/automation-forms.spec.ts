@@ -73,7 +73,15 @@ test("U07 四种动作在 1280×800、125% 下可一屏创建，排期摘要与�
       if (actionId === actions.reminder) expect(saved.policy.fieldValues["params.text"]?.safeValue).toBe("手动核对提醒");
     }
   } finally {
-    await close();
+    try {
+      if (await page.getByRole("dialog", { name: "新建计划" }).isVisible()) {
+        await page.keyboard.press("Escape");
+        const discard = page.getByRole("button", { name: "放弃更改" });
+        if (await discard.isVisible()) await discard.click();
+      }
+    } finally {
+      await close();
+    }
   }
 });
 

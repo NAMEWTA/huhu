@@ -202,6 +202,13 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
             </p>
           )}
           {mainFields.map(renderField)}
+          <label>
+            <span id={fieldsId + "-intent"}>保存后</span>
+            <Select aria-labelledby={fieldsId + "-intent"} value={intent} onChange={(e) => setIntent(e.currentTarget.value === "enabled" ? "enabled" : "paused")}>
+              <option value="paused">先暂停</option>
+              <option value="enabled">启用</option>
+            </Select>
+          </label>
           {options.length > 0 && (
             <details className="hu-form-advanced">
               <summary>更多动作选项</summary>
@@ -212,13 +219,6 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
         <div className="hu-form-aside">
           {scheduleFields.map(renderField)}
           {zone && values["trigger.kind"] === "cron" && typeof values["trigger.expression"] === "string" && values["trigger.expression"] && <p>{describeCron(values["trigger.expression"], zone)}</p>}
-          <label>
-            <span id={fieldsId + "-intent"}>保存后</span>
-            <Select aria-labelledby={fieldsId + "-intent"} value={intent} onChange={(e) => setIntent(e.currentTarget.value === "enabled" ? "enabled" : "paused")}>
-              <option value="paused">先暂停</option>
-              <option value="enabled">启用</option>
-            </Select>
-          </label>
           <PlanPreviewSave
             reasonLabel={(reason) => t.reasons[reason as keyof typeof t.reasons] ?? reason}
             onPending={onPending}
