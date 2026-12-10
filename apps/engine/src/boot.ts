@@ -194,7 +194,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       lastOperationEnd = Date.now();
     };
   };
-  mkdirSync(runtime, { recursive: true });
+  mkdirSync(runtime, { recursive: true, mode: 0o700 });
   const rootIdentity = directoryInstance(vault.root);
   const mcpVaultInstance = rootIdentity ? JSON.stringify([vault.id, ...rootIdentity]) : vault.id;
   const tokens = new TokenTable();
