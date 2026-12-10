@@ -1,7 +1,8 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Context } from "@huhu/cordis";
 import { bindCapability, defineCapability as def, type CapabilityContext, type HuhuApi, type WebSessionGeneration } from "@huhu/kernel";
 import { isAgentTool, vaultWorkspaceDirectory, workspaceStamp } from "./tool-access.js";
-import { errors, HuhuError, isWorkbenchCaller, type HcObservationTarget, type TaskFinalDispatchAdmission } from "@huhu/contracts";
+import { errors, HuhuError, isWorkbenchCaller, HcObservationTarget, type TaskFinalDispatchAdmission } from "@huhu/contracts";
 import { filesystemIdentity, machineId, protectedKindOf } from "@huhu/vault";
 import { lstatSync, statSync } from "node:fs";
 import path from "node:path";
@@ -283,10 +284,44 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       sessions.setWaitingTaskRun(sess.id, w.n, { taskId: execution.taskId, runId: execution.runId });
     },
   });
-  api.provide("homecliObservation", {
-    status: (id: string) => sessions.observeStatus(id),
-    hcStatus: (target: HcObservationTarget, signal: AbortSignal) => machines.observe(target, signal).catch(() => "unknown" as const),
+  api.provideScoped<import("@huhu/contracts").AutomationPromptSessions>("homecli.promptSessions", (binding) => {
+    if (binding.consumer.pluginId !== "automations" || binding.consumer.origin !== "builtin") throw errors.permissionDenied("定时提示词");
+    return {
+      hasSpace: (spaceId) => spaceCanLaunch(spaces.list().find((space) => space.id === spaceId)),
+      async launch(spaceId, input, operationRef, signal) {
+        binding.assertActive();
+        const space = spaces.get(spaceId);
+        await sessions.launch({ spaceId, spaceRevision: space.revision, ...input, requestId: "plan-prompt-" + operationRef }, AbortSignal.any([binding.signal, signal]));
+        waiting.poke();
+      },
+      async inspect(operationRef, signal) {
+        const session = await sessions.inspectPromptLaunch(operationRef, AbortSignal.any([binding.signal, signal]));
+        if (!session) return { kind: "confirmed-not-accepted", reason: "prompt-not-registered" };
+        const state = session.state === "unknown" || session.state === "launching" ? "unknown" : session.state === "running" ? "accepted" : session.state === "failed" || session.exitCode ? "failed" : session.exitCode === 0 ? "completed" : "unknown";
+        return { kind: "accepted", effect: { state, operationRef, domainRef: { kind: "homecli-session", id: session.id }, safeSummary: "定时提示词会话：" + session.state } };
+      },
+    };
   });
+  api.useService<import("@huhu/contracts").ActivityObservationRegistration>("automations.activityPlans", (registration) =>
+    api.useService<import("@huhu/contracts").AutomationPlanHost>("automations.host", (host) => {
+      const target = (key: string) => {
+        if (!key.startsWith("[")) return undefined;
+        const [kind, id, coreId, machineId, processGeneration] = JSON.parse(key);
+        return HcObservationTarget.parse({ kind, id, coreId, machineId, ...(processGeneration && { processGeneration }) });
+      };
+      registration.register(host, {
+        kind: "homecli-observation",
+        async owns(key) {
+          const hc = target(key);
+          return hc ? (await machines.observationTargets()).some((row) => isDeepStrictEqual(row.target, hc)) : !!sessions.find(key);
+        },
+        async read(key, _condition, signal) {
+          const hc = target(key);
+          return hc ? machines.observe(hc, signal) : sessions.observeStatus(key);
+        },
+      });
+    }),
+  );
   waiting.start();
   ctx.effect(() => () => waiting.stop()); // 停用时关闭订阅连接；重新启用后 apply 再次运行，重连并用快照补齐期间的 blocked
   const workspaceLayout = registerWorkspaceLayout(api, {

@@ -1198,6 +1198,13 @@ export class SessionsService {
     return this.findLaunch(origin, signal);
   }
 
+  async inspectPromptLaunch(operationRef: string, signal: AbortSignal) {
+    const record = this.recordedLaunch("plan-prompt-" + operationRef);
+    if (!record || record.state === "failed" || record.state === "exited") return record;
+    if (!record.launchReceipt?.attempt) return record;
+    return this.recover(record.id, signal);
+  }
+
   hasLaunchAttempt(requestId: string): boolean {
     return this.recordedLaunch(requestId)?.launchReceipt?.attempt !== undefined;
   }
