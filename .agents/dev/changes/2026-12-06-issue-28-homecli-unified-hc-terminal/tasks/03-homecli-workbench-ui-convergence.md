@@ -25,19 +25,19 @@
 1. **严格复用 `LaunchMenu.tsx` 既有表单结构**：
    - 在 `<details className="hu-form-advanced">`（“启动选项”）中，当 `!remoteScope && Boolean(host()) && provider !== "template"` 时，查询 `homecli.sessions.environments.list`；
    - 沿用“目标工作树”“打开位置”的排列，用核心 `Select name="environment"` 和关联标签「启动环境」，首项为 `不使用（默认）`。业务传入选项、选中值与可用状态，保留既有测试定位；
-   - 仅列出与当前 `provider` 匹配的启动环境（切 `provider` 时重置为默认，避免跨 provider 错配）；对包含未配置/损坏本机变量的配置项设为 `disabled` 并标注 `· 需在智能体设置中配置本机变量`；
+   - 仅列出与当前 `provider` 匹配的启动环境（切 `provider` 时重置为默认，避免跨 provider 错配）；
    - `readSelection()` 在用户选中有效配置时直接带上 `environment: { id, revision }`，提交仍复用 `LaunchMenu` 主确认按钮与既有 `HomecliModule` 启动流；
    - 保留 `智能体设置…` 按钮（`data-testid="launch-open-settings"`）。
 2. **清理 `HomecliModule.tsx`**：
    - 删除 `ProtectedLaunchDialog` 导入、JSX、`environmentIntent` state、`onOpenEnvironment` prop 以及 L564 的 `settings.environment ? "homecli.sessions.launchProtected" : ...` 分支，使带/不带启动环境均统一调用 `homecli.sessions.launchInWorkspace`。
 3. **保留既有 `AgentEnvironmentSettings.tsx` 入口**：
-   - 保持 `homecli.sessions.environments.{list,save,remove}` 与 `localAvailable` 检查不变，新增一行简明 `.hu-hint-text` 说明：已配置的变量会在启动时作为目标进程环境变量直接传给 Herdr Core，终端回显与历史沿用程序原生行为。
+   - 通过 `homecli.sessions.environments.{list,save,remove}` 管理普通变量，新增一行简明 `.hu-hint-text` 说明：已配置的变量会在启动时作为目标进程环境变量直接传给 Herdr Core，终端回显与历史沿用程序原生行为。
 
 ## 验收
 
 - [ ] `plugins/homecli/src/ui/ProtectedLaunchDialog.tsx` 已删除，工作台 `LaunchMenu` 与 `HomecliModule` 不再出现 `"使用启动环境…"`、`homecli-protected-launch`、`homecli.sessions.environments.preview`、`homecli.sessions.launchProtected` 或 `nativeAvailable` → 源码核对与单测确认。
-- [ ] 在本地 `LaunchMenu` 展开「启动选项」时可见「启动环境」核心选择控件，切换 `provider` 自动筛选并重置，未配齐本机变量项禁用并给出提示，选中有效配置后提交直接调用 `homecli.sessions.launchInWorkspace` 并携带 `{ environment: { id, revision } }` → `plugins/homecli/test/workbench-motion.test.tsx` 新增/更新组件单测通过。
-- [ ] `AgentEnvironmentSettings` 仍可正常创建/编辑/清除启动环境（仅保留普通值与受保护变量名并在提交后清空输入），且展示清晰的直传 HC 语义提示 → `plugins/homecli/test/workbench-motion.test.tsx` 通过。
+- [ ] 在本地 `LaunchMenu` 展开「启动选项」时可见「启动环境」核心选择控件，切换 `provider` 自动筛选并重置，选中有效配置后提交直接调用 `homecli.sessions.launchInWorkspace` 并携带 `{ environment: { id, revision } }` → `plugins/homecli/test/workbench-motion.test.tsx` 新增/更新组件单测通过。
+- [ ] `AgentEnvironmentSettings` 仍可正常创建/编辑/清除启动环境（可编辑已有普通值），且展示清晰的直传 HC 语义提示 → `plugins/homecli/test/workbench-motion.test.tsx` 通过。
 - [ ] `WorkspaceCloseDialog.tsx` 的任务/子终端关闭保护未受任何误改 → `git diff` 核对确认。
 
 03 完成后由 #21 09 接 H5，再由 UX11/UI06 复核共享终端与外围控件。[七项批次](../../2026-12-05-program-issues-21-24-25/program.md) · [UI06](../../2026-12-07-core-ui-plugin-contract/tasks/06-homecli-ssh-and-safe.md)

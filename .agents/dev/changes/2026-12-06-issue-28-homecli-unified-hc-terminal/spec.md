@@ -13,10 +13,10 @@ HomeCLI 当前虽由宿主 Herdr Core（HC）托管普通会话与远端机器�
 
 用户与外部自动化调用者使用 HomeCLI 时，体验与上游 Herdr App 一致：
 - **所有 HomeCLI 终端只由 Herdr Core 直接创建和托管**：无论是普通 Shell/Agent、带启动环境的桌面会话、远端机器终端还是无人值守自动化 Shell，HC 直接运行所选程序或正常命令解释器，不存在任何嵌套 PTY/ConPTY 或管道过滤代理。
-- **三种凭证与环境使用方式清晰直白**：
+- **三种终端使用方式**：
   1. **交互输入**：手工键入或粘贴内容直接交付原生 CLI，回显/关回显完全遵从程序本身行为；
-  2. **启动环境**：在既有「智能体设置 → 启动环境」中配置普通与本机加密变量，在启动菜单既有「启动选项」中直接选中即启动，无需二次预览/审批弹窗；变量按原值作为目标进程环境变量直传 HC；
-  3. **无人值守**：自动化终端规则在执行时解密本机变量并按原值直传 HC 非交互执行，无需人工到场输入。
+  2. **启动环境**：在既有「智能体设置 → 启动环境」中配置普通变量，在启动菜单既有「启动选项」中直接选中即启动，无需二次预览/审批弹窗；变量按原值作为目标进程环境变量直传 HC；
+  3. **无人值守**：固定命令计划按桌面批准的命令、Shell 和工作区调用 HC 非交互执行。
 - **输出读写始终一致可重连**：程序主动回显的文本在直接 HC、HomeCLI 工作台终端及已授权的 CLI/MCP `homecli.sessions.output` 中保持一致明文；保持原 Core 与会话存活时，重启 Engine 后重连仍可读回原输出。
 - **独立职责零退化**：WebSocket 实时附着与单写者控制、Space 布局、外部 `hc` worker 发现、受控 Codex 任务派遣与回执、MCP 网关工具开放与会话绑定、以及 SSH 插件独立路径全部继续正常工作。
 
@@ -46,23 +46,23 @@ HomeCLI 当前虽由宿主 Herdr Core（HC）托管普通会话与远端机器�
   - 保留 `requestId` 索引（`launch-requests/*.json`）、`LaunchReceipt`、进程代次（`sessionGeneration`）与 HC `launchLabels` 对账，以便 RPC 超时或结果未知时找回原进程，不重复拉起第二份终端。
 
 ### S02 普通交互与带启动环境的统一启动（D01, D02, D04, D09）
-- **条件**：用户已在桌面工作台选择本地或远端 Space，并可选在「智能体设置 → 启动环境」中配置普通变量与本机加密变量（`ModuleCredentials`）。
+- **条件**：用户已在桌面工作台选择本地或远端 Space，并可选在「智能体设置 → 启动环境」中配置普通变量。
 - **行为**：
   1. 在工作台启动 Shell 或真实交互式 Agent（本地或远端）；
   2. 或在本地启动菜单既有「启动选项」下拉中选中一个已保存的启动环境，直接点击启动（统一调用 `homecli.sessions.launchInWorkspace`，不再经过 `homecli.sessions.environments.preview`、`homecli.sessions.launchProtected` 或独立 `ProtectedLaunchDialog`）。
 - **结果**：
   - 终端直接连接 HC `terminal.attach`，正常支持键入、粘贴、无换行提示（raw/unbuffered prompt）、分栏 `resize`、中断（`Ctrl+C` / `interrupt`）、退出、后台继续运行及重新附着；
   - 原生 CLI 自身开启回显时显示回显，密码提示关闭回显时遵从程序自身不回显行为；
-  - 若选择了启动环境，Engine 在提交 `terminal.run` 前一次性解密本机变量并与 `ordinary` 及 Agent 默认环境按平台大小写规则合并，作为目标进程 `env` 直传 HC；
-  - 启动环境配置页继续通过 `homecli.sessions.environments.{list,save,remove}` 工作，`list` 返回 `{ localAvailable, profiles }`（无 `nativeAvailable`）。
+  - 若选择了启动环境，Engine 在提交 `terminal.run` 前将所选普通变量与 Agent 默认环境按平台大小写规则合并，作为目标进程 `env` 直传 HC；
+  - 启动环境配置页继续通过 `homecli.sessions.environments.{list,save,remove}` 工作，`list` 返回 `{ profiles }`。
 - **重要边界**：
-  - 所选启动环境版本过期、provider 不匹配或存在未配置/损坏的本机变量时，提交前明确报错（`VERSION_CONFLICT` / `INVALID_INPUT`）且不创建 HC 终端；
+  - 所选启动环境版本过期或 provider 不匹配时，提交前明确报错（`VERSION_CONFLICT` / `INVALID_INPUT`）且不创建 HC 终端；
   - `LaunchReceipt`、`launch-requests/*.json` 与前端会话视图中**不持久化或回传**明文变量值；
-  - 在关闭 Safe 或未初始化 Safe 的环境下，本机 `ModuleCredentials` 启动环境与终端启动仍可独立运行（不依赖 Safe）；
+  - 在关闭 Safe 或未初始化 Safe 的环境下，仍可保存普通启动环境并启动终端；
   - 非桌面调用方（Web 或外部 CLI/MCP）在 `homecli.sessions.launch` / `homecli.sessions.launchInWorkspace` 中传入 `environment` 时，服务端拒绝并返回 `PERMISSION_DENIED`（D04）。
 
 ### S03 终端输出明文语义一致与 Engine 重启可重读（D02, D06）
-- **条件**：通过手工键入/粘贴，或通过启动环境/自动化环境变量向目标进程传入无敏感性合成标记（例如 `HUHU_SYNTH_...`），目标程序主动将该标记回显到终端输出。
+- **条件**：通过手工键入/粘贴，或通过普通启动环境向目标进程传入无敏感性合成标记（例如 `HUHU_SYNTH_...`），目标程序主动将该标记回显到终端输出。
 - **行为**：
   1. 分别通过直接 HC（`terminal.read`）、HomeCLI 工作台终端视图与已授权的 CLI/MCP `homecli.sessions.output` 读取该会话输出；
   2. 保持原 Herdr Core 及该终端会话存活，重启 Huhu Engine 后重连并再次读取 `homecli.sessions.output`。
@@ -73,23 +73,12 @@ HomeCLI 当前虽由宿主 Herdr Core（HC）托管普通会话与远端机器�
   - 继续明确区分**正常退出**（已退出但 HC 终端仍保留输出时仍可读）、**Core 断线**（返回不可核对或连接错误）、**会话对象/进程代次已变化**（`VERSION_CONFLICT`）与**启动结果未知**（`RUN_UNKNOWN`）；
   - 静态边界不受放宽：Vault 文件、CLI `save` 响应、审计日志与 Vault ZIP 导出仍不得包含静态加密变量值。
 
-### S04 自动化无人值守 Shell 执行、幂等对账与变量轮换（D01, D02, D05, D06, D08）
-- **条件**：已配置本机变量（`automations.terminal.environment.save`）的自动化终端规则，由定时触发、桌面手工触发，或经桌面批准（`automations.terminal.approval.approve`）后由外部 CLI/MCP 触发（`automations.terminal.external.run`）。
-- **行为**：
-  1. 执行规则（无人到场交互）；
-  2. 以相同 `requestId` / `intentId` 发起重试；
-  3. 通过桌面或已授权的 `automations.terminal.external.save` 轮换变量值后发起下一次新执行；
-  4. 桌面点击撤销批准（`automations.terminal.approval.revoke`）后尝试再次外部执行。
-- **结果**：
-  - 规则在指定 Space 目录以 HC 直接启动对应命令解释器（如 `/bin/sh -c ...` 或 `powershell.exe ...`）并传入本次解析的变量，**不经 `native/agent-pty`、`approved-linux-shell.ts` 或 `protected-launch-helper.cjs`**；
-  - 无人值守全程无需人工输入；目标进程读到本次变量，退出码正确；运行记录正文完整保存终端明文输出（无 `***` 遮蔽）；
-  - 相同请求标识（`autorun-${runId}` / 同 `intentId`）重试只产生**一份** HC 终端运行与运行记录；
-  - 轮换变量后下一次执行取得新值且不再包含旧值；
-  - 撤销批准后外部 `status`/`save`/`run` 被拒（`PERMISSION_DENIED`）；
-  - 不再调用 `homecli.sessions.release`，运行记录不再写入 `terminalReleasePending`，`reconcileTerminals()` 在 Engine 重启后仍能对未终结的 `running`/`unknown` 运行完成对账结算。
-- **重要边界**：
-  - `automations.terminal.approval.review` 不再返回或依赖 `/bin/sh` ELF 固定的 `executable` 与原生宿主 `unavailableReason`，但继续校验规则版本、Space 目录存在性与身份指纹、变量名集合及配置状态；
-  - 若规则变量已清除或目标（命令/Space/目录）发生变化，执行前明确失败并提示需重新配置/重新批准。
+### S04 固定命令的桌面批准、调度与重启对账
+
+- 在桌面创建固定命令计划，选择本机工作区、命令解释器和命令。桌面用户核对目标后批准。普通命令也可在 Safe 停用时运行。
+- 计划触发时，Automations 经 `homecliTerminal.launch` 请求 HC 在该工作区启动命令。相同发生与效果使用稳定的请求标识。若未收到启动答复，按原请求查会话与回执，避免再启动。
+- 用户从运行结果打开同一个会话，核对普通输出。命令或工作区身份变更需要重新批准。用户撤销批准后，新执行不能启动，已完成的发生与会话可继续核对。
+- 专用凭据配置、轮换和启动入口已移除。工作台的固定命令批准与 HomeCLI 的普通环境分别使用各自的产品入口。[批准与同一会话实跑](evidences/07-e2e-and-acceptance-suite-rewrite.md)
 
 ### S05 外部 HC Worker 发现与既有会话重附着（D01, D10）
 - **条件**：同一宿主 Herdr Core 中存在通过外部 `hc run` 直接启动的终端 worker，以及 HomeCLI 既有已创建的活跃会话。
@@ -106,7 +95,7 @@ HomeCLI 当前虽由宿主 Herdr Core（HC）托管普通会话与远端机器�
   - 受控派遣继续拒绝额外 `env` / `environment` 注入；受控 Codex `app-server` stdio 通信、HMAC 签名回执、rollout 校验与任务作用域短时 MCP bearer 均无回归。
 
 ### S07 MCP 网关与外部工具权限边界保持不变（D04, D10）
-- **条件**：分别在 Gateway 工具开放配置中将目标能力设为**已开放**与**未开放**（`homecli.sessions.output`、`homecli.sessions.launch`、`homecli.sessions.launchInWorkspace`、`automations.terminal.external.*`）。
+- **条件**：分别在 Gateway 工具开放配置中将目标能力设为**已开放**与**未开放**（`homecli.sessions.output`、`homecli.sessions.launch`、`homecli.sessions.launchInWorkspace`）。
 - **行为**：外部 CLI / MCP 客户端分别在已开放与未开放状态下调用上述能力，并尝试携带错误 `spaceId`/`generation` 或在 `launch` 中携带 `environment`。
 - **结果**：
   - 工具**未开放**时，Dispatcher 返回 `CAPABILITY_NOT_EXPOSED`；
@@ -115,7 +104,7 @@ HomeCLI 当前虽由宿主 Herdr Core（HC）托管普通会话与远端机器�
   - 已删除的 `homecli.sessions.environments.preview`、`homecli.sessions.launchProtected`、`homecli.sessions.release` 不再出现在能力清单或 MCP 工具目录中。
 
 ### S08 界面、CLI、MCP 与产品文档收拢（D03, D09, D11）
-- **条件**：用户打开工作台 HomeCLI 启动菜单、智能体设置、自动化外部授权弹窗，或阅读 `README.md`、`docs/mcp.md` 及通过 `huhu --skill` / Vault 同步获取 `huhu-guide`。
+- **条件**：用户打开工作台 HomeCLI 启动菜单、智能体设置、自动化固定命令批准弹窗，或阅读 `README.md`、`docs/mcp.md` 及通过 `huhu --skill` / Vault 同步获取 `huhu-guide`。
 - **行为**：浏览与操作上述界面和文档。
 - **结果**：
   - 工作台不再出现 `"使用启动环境…"` 按钮、`ProtectedLaunchDialog` 弹窗、原生受保护宿主缺失提示，也不再在自动化授权弹窗出现 Linux `sh` ELF 解释器校验提示；
@@ -150,7 +139,7 @@ HomeCLI 当前虽由宿主 Herdr Core（HC）托管普通会话与远端机器�
 - [ ] **A1（能证明没有嵌套）**：检查 Windows 与 Linux 实际发行构建包内容，确认均不含 `huhu-agent-pty`、`huhu-agent-pty.exe`、`protected-launch-helper.cjs`、`agent-pty/`、`protected-launch/` 及对应环境变量注入；对普通交互、带环境交互和无人值守 Shell 三条路径记录 HC 实际收到的 `argv` 及运行进程，确认均为所选目标程序或正常命令解释器（仅统计一次 `terminal.run` 不算通过）。
 - [ ] **A2（普通交互可用）**：从 HomeCLI 启动 Shell 与真实交互式 Agent（覆盖已支持的本地与远端路径），验证键入、粘贴、无换行提示、分栏 `resize`、中断、退出、后台继续运行及重新附着，且原生 CLI 自身启用或关闭的回显按原行为呈现。
 - [ ] **A3（明文语义一致与重启重读）**：使用无敏感合成字符串分别验证手工输入与启动环境；当测试程序主动回显该值时，直接 HC、HomeCLI 终端与已授权 CLI/MCP `homecli.sessions.output` 读到相同明文；保持原 Core 及会话存活、重启 Engine 后重连再次调用 `homecli.sessions.output` 仍读回同一段输出；所有旧 `***`、保护宿主拒读和失表拒读断言已更新。
-- [ ] **A4（自动化无人值守）**：已配置变量的规则在目标目录非交互执行，目标进程读到本次配置，输出（明文）、退出码与运行记录正确；用相同请求标识（`requestId` / `intentId`）重试只产生一份运行；轮换变量后下次执行取得更新后的值。
+- [ ] **A4（自动化无人值守）**：桌面批准后，固定命令在原工作区启动并生成可核对的会话回执。同一意图重试只启动一次。撤销后新执行被拒，原发生与会话身份保持可读。
 - [ ] **A5（业务会话、受控任务与网关边界）**：外部 `hc` worker 可被工作台发现；既有会话按原绑定附着；受控 Codex 的 provider 接受、答复、停止与任务回执均可核对；分别验证工具**已开放**与**未开放**两种情况及外部调用方传入 `environment` 被拒，确认未扩大外部工具权限范围。
 - [ ] **A6（没有残留依赖且实包启动通过）**：在无 `native/agent-pty`、无 `HUHU_AGENT_PTY_HOST` / `HUHU_PROTECTED_LAUNCH_HELPER` 的环境下，`pnpm lint`（含架构回归护栏与规则反证）、`pnpm knip`、逐包串行 `typecheck`、`node .agents/skills/dev-formal-verify-huhu-domains/check.mjs`、全量单测、全量 E2E 通过；原先“包里必须有 helper”的断言已改为验证其不存在，且实际从桌面包与 Linux Server 包各启动并验证一次。
 - [ ] **A7（Issue #28 强制交付四项证据齐全）**：在根 `evidence.md` 随交付一并附上：① Windows/Linux 包内容核对结果；② HC 实际启动目标（`argv` 与进程）证据；③ 一次真实交互会话结果；④ 一次真实无人值守自动化运行结果。
@@ -160,7 +149,7 @@ HomeCLI 当前虽由宿主 Herdr Core（HC）托管普通会话与远端机器�
 ## 实现决定
 
 架构形态、调用者接口、替代方案比较、接受的权衡与护栏细节见权威设计文档 [design.md](design.md) 与 [decisions.md](decisions.md)，摘要如下：
-- **模块所有权**：`launch-environment.ts` 拥有启动环境配置与 `resolveEnv`；`sessions.ts` 拥有单一 HC 终端生命周期与重启对账；`automations/src/engine/terminal-environment.ts` 拥有规则本机加密变量与桌面审批并通过 `homecliTerminal` 内部直连服务提交 HC；`codex-dispatch.ts` 独立拥有受控 Codex 协议。
+- **模块所有权**：`launch-environment.ts` 管理普通环境配置，`sessions.ts` 负责 HC 会话与重启对账。`terminal-approvals.ts` 管理桌面批准，`terminal-plan.ts` 通过 `homecliTerminal` 启动固定命令并核对原请求。`codex-dispatch.ts` 独立负责受控任务协议。
 - **能力契约变更**：删除 `homecli.sessions.environments.preview`、`homecli.sessions.launchProtected`、`homecli.sessions.release`；`homecli.sessions.environments.list` 移除 `nativeAvailable`；`homecli.sessions.launch` 与 `homecli.sessions.launchInWorkspace` 新增可选桌面专用 `environment: { id, revision }`；`automations.terminal.approval.review` 移除 `executable` 与 `unavailableReason`。
 - **可推迟到实施时决定的局部细节**：`sessions.ts` 内平台环境变量大小写合并函数的内部实现组织、Node/POSIX 探针脚本的文件存放位置（`tests/e2e/helpers/` 或 `tests/e2e/agents/`）、`LaunchMenu.tsx` 下拉选项的禁用文案细节（符合既有简洁中文风格即可）。
 

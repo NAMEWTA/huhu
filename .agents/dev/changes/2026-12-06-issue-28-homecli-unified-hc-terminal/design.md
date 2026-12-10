@@ -37,30 +37,27 @@ await call("homecli.sessions.launchInWorkspace", {
   target: destination.target,
   baseVersion: workspace.version,
 });
-// 结果：HC 直接收到 terminal.run({ argv: ["/path/to/codex", ...], cwd, env: { ...ordinary, ...localSecrets }, labels, name })
+// 结果：HC 直接收到 terminal.run({ argv: ["/path/to/codex", ...], cwd, env: mergedOrdinary, labels, name })
 // 无 huhu-agent-pty，无预览/approval 哈希，无 *** 遮蔽。
 ```
 
-### 调用者 B：Automations 定时或外部批准规则无人值守执行 Shell
+### 调用者 B：桌面用户批准无人值守固定命令
+
+桌面在计划详情核对工作区、命令和 Shell，通过 `automations.terminal.approval.approve` 批准当前修订。调度器或桌面发起一次运行时，`terminal-plan.ts` 重新核对批准对象，用发生日志的操作标识启动 HC 会话。
+
 ```ts
-// plugins/automations/src/engine/index.ts & terminal-environment.ts
-// 定时触发、桌面手工运行与外部批准运行（automations.terminal.external.run）统一走同一路径：
-const env = Object.fromEntries(decryptedValues); // 由 ModuleCredentials.use 在执行瞬间解密
-const { id: sessionId } = await homecliTerminal.launch(
-  {
-    provider: "shell",
-    shell: action.shell,         // "default" | "sh" | "powershell"
-    command: action.command,
-    spaceId: space.id,
-    spaceRevision: space.revision,
-    requestId: `autorun-${runId}`,
-    env,                         // 无变量时省略
-  },
-  signal,
-);
-// 结果：HC 直接收到 terminal.run({ argv: shellCommand(shell, command), cwd, env, labels, name })
-// 退出后直接调用 homecli.sessions.output 读回完整明文写入运行记录；无 sessions.release / terminalReleasePending。
+const { id } = await homecliTerminal.launch({
+  provider: "shell",
+  requestId: requestIdFor(operationRef),
+  spaceId: approved.space.id,
+  spaceRevision: approved.space.revision,
+  cwd: approved.space.root,
+  command: approved.command,
+  shell: approved.shell,
+}, signal);
 ```
+
+答复丢失或 Engine 重启后，执行器通过 `homecli.sessions.list` 按该请求标识核对原会话及退出状态。撤销批准后，已发生的执行仍可从原回执查阅。
 
 ### 调用者 C：已授权 CLI / MCP 调用者读取终端输出（含 Engine 重启后）
 ```ts
@@ -75,7 +72,7 @@ const out = await call("homecli.sessions.output", {
 // 结果：{ text: "...与 HC terminal.read 一致的原生明文...", complete: true }
 // 即使原会话曾带启动环境且 Engine 已重启（HC 与原会话存活），只要重连核对绑定成功即返回原输出。
 // 若 Gateway 未开放 homecli.sessions.output，则 Dispatcher 仍返回 CAPABILITY_NOT_EXPOSED。
-// 若外部工具试图在 homecli.sessions.launch / launchInWorkspace 传入 environment，被 externalLaunch 拒绝（PERMISSION_DENIED），不扩大本机凭据使用面。
+// 若外部工具试图在 homecli.sessions.launch / launchInWorkspace 传入 environment，被 externalLaunch 拒绝（PERMISSION_DENIED）。
 ```
 
 ### 调用者 D：开发与 CI 执行架构回归护栏
@@ -106,7 +103,7 @@ flowchart LR
   subgraph After["改造后：单一 HC 终端后端"]
     direction TB
     A_UI["LaunchMenu 既有启动选项<br/>(inline environment select)"] --> A_UNI["homecli.sessions.launchInWorkspace / launch<br/>(桌面选择 environment)"]
-    A_AUTO["Automations 定时 / 外部批准<br/>(ModuleCredentials.use 解密 env)"] --> A_INT["内部服务 homecliTerminal.launch"]
+    A_AUTO["Automations 固定命令<br/>桌面批准计划修订和工作区"] --> A_INT["内部服务 homecliTerminal.launch"]
     A_UNI --> A_SESS["SessionsService.launch<br/>(写前 LaunchReceipt + launchLabels + 合并 env)"]
     A_INT --> A_SESS
     A_SESS --> A_HC["Herdr Core terminal.run<br/>(直接目标 argv + 合并 env)"]
@@ -120,7 +117,7 @@ flowchart LR
 ```mermaid
 sequenceDiagram
   participant Caller as Desktop / Automations / Authorized Tool
-  participant EnvStore as ModuleCredentials (本地加密)
+  participant EnvStore as 当前资料库普通启动环境
   participant Sess as SessionsService
   participant HC as Herdr Core (唯一终端后端)
 
@@ -131,9 +128,7 @@ sequenceDiagram
   end
   Sess->>HC: core.ensure() + identifyCore(client)
   Sess->>Sess: 写前落盘 LaunchReceipt { attempt: { id, core }, argvHash } (不含密钥值)
-  opt 带有 environment 且含 protectedNames
-    Sess->>EnvStore: use(selection, provider, protectedNames) 瞬时解密并合并 env
-  end
+  Sess->>Sess: 合并当前配置的普通变量
   Sess->>HC: terminal.run({ argv: 目标程序或 Shell, cwd, env: mergedEnv, labels, name })
   HC-->>Sess: Terminal { address, pid, created_ms }
   Sess->>Sess: bind(session, terminal, processBinding)
@@ -146,26 +141,10 @@ sequenceDiagram
 
 ### 3.3 核心模块职责与类型草图
 
-1. **`plugins/homecli/src/engine/launch-environment.ts`（深模块：拥有启动环境配置与本机解密）**
-   - 本地定义并导出：
-     ```ts
-     export interface AgentEnvironmentSelection {
-       id: string;
-       revision: string;
-     }
-     ```
-   - 保留 `homecli.sessions.environments.{list,save,remove}`（仍为 `desktopOnly: true`，`risk: "high"`）。
-   - `list` 输出收缩为 `{ localAvailable: boolean; profiles: ProfileSummary[] }`，**移除 `nativeAvailable`**。
-   - `registerAgentEnvironments(api, host)` 不再接收 `nativeAvailable` 回调。
-   - `AgentEnvironmentAccess` 提供最小深度接口：
-     ```ts
-     export interface AgentEnvironmentAccess {
-       available: boolean;
-       profile(selection: AgentEnvironmentSelection, provider: LaunchProvider): Promise<AgentEnvironmentProfile>;
-       resolveEnv(selection: AgentEnvironmentSelection, provider: LaunchProvider): Promise<Record<string, string>>;
-     }
-     ```
-     *设计要点*：将 `ordinary` 与 `protectedNames` 的读取、版本复核与平台大小写兼容合并封装在 `resolveEnv` 内（内部仍通过 `store.use(...)` 一次性读取、不缓存明文、不把明文写入 `LaunchReceipt` 或日志）。调用方 `SessionsService` 只需在 `terminal.run` 前一步拿到纯 `Record<string, string>` 即可，无需了解 `ModuleCredentials` 细节。
+1. **`plugins/homecli/src/engine/launch-environment.ts` 管理当前资料库的普通变量。**
+   - `registerAgentEnvironments(api)` 注册 `homecli.sessions.environments.{list,save,remove}`，并返回一个按环境 ID、修订与 provider 查找配置的函数。
+   - `.huhu/homecli/launch-environments.json` 保存名称、provider 和普通键值。保存与删除核对预期修订。
+   - `list({})` 返回 `{ profiles }`。桌面可编辑普通值，已授权工具收到变量名摘要。终端与固定命令均不读取凭据库。
 
 2. **`plugins/homecli/src/engine/launch-binding.ts`（收缩后的持久化对账结构）**
    - `LaunchAttempt` 仅保留：`{ id: string; core: CoreIdentity; addressHint?: string; binding?: ProcessBinding; issue?: string }`。
@@ -175,7 +154,7 @@ sequenceDiagram
 3. **`plugins/homecli/src/engine/sessions.ts`（单一 HC 生命周期所有者）**
    - **删除**：`this.secrets`、`launchNative`、`deliverNative`、`prepareApprovedShell`、`launchApprovedShell`、`cancelApprovedShellPreflight`、`readApprovedShellCancellation`、`cleanupNativeHost`、`previewEnvironment`、`release()`、`ProtectedLaunch` 票据与 `hasEnv`。
    - **合并环境变量规则**：
-     - 优先级（由低到高）：`prepared.env`（来自 `resolveAgentLaunch` / `agents.json`） → `profile.ordinary` → `profile.protectedNames`（或自动化传入的 `input.env`）。
+     - 优先级（由低到高）：`prepared.env`（来自 `resolveAgentLaunch` / `agents.json`） → 桌面选择的 `profile.ordinary`。
      - 合并 helper 按平台遵循与 HC `platform::merge_env` 一致的语义（Unix 区分大小写；Windows 按 ASCII 忽略大小写覆盖旧键，避免大小写重复键）。
    - **受控 Codex 与历史恢复保留特例**：
      - `controlled === "codex"` 仍拒绝 `input.env` 与 `input.environment`，并在 `terminal.run` 仅传 `{ ELECTRON_RUN_AS_NODE: "1" }`（确保打包 Electron 环境下 `process.execPath` 以 Node 模式运行 `codex-dispatch-helper.cjs`）。
@@ -210,33 +189,18 @@ sequenceDiagram
      }
      ```
      与已有 `checkoutRoot` / `args` 的 `c.caller !== "desktop"` 守卫完全同构。
-   - **跨插件内部服务**：将 `api.provide("homecliProtectedTerminal", ...)` 直接替换为：
-     ```ts
-     export interface HomecliTerminalService {
-       launch(
-         input: Omit<LaunchInput, "provider" | "command"> & {
-           provider: "shell";
-           command: string;
-           env?: Record<string, string>;
-         },
-         signal?: AbortSignal,
-       ): Promise<{ id: string }>;
-     }
-     api.provide("homecliTerminal", { launch: ... });
-     ```
-     按“未发布不做兼容”原则，同步改名调用方 `plugins/automations/src/engine/{index.ts, terminal-environment.ts}`，不保留旧服务名。
+   - **跨插件内部服务**：`api.provide("homecliTerminal", { launch })` 将普通 Shell 启动交给同一个 SessionsService。
 
-5. **`plugins/automations/src/engine/{terminal-environment.ts, service.ts, index.ts}`**
-   - 删除 `approved-linux-shell.ts` 及所有 `approvedShell` / `executable` / `unavailableReason` / `AgentProtectedDirectory` / `readApprovedShellCancellation` / `onPending` / `terminalReleasePending` / `releaseTerminal`。
-   - `automations.terminal.approval.review` 输出收缩为：
-     `{ ruleVersion, command, shell, space: { id, root, revision }, target: string, names: string[], approvalId: string | null }`。
-   - `identifyTarget` 统一按 目录身份、planId、计划修订及批准配置身份（与 #24 06 的新计划模型同批落地，配置或目标变化时旧批准失效） 计算批准指纹（跨平台一致，不再分叉 `linux-sh` ELF 哈希）。
-   - `externalRun` 与定时/桌面 `use()` 均在 `ModuleCredentials.use(...)` 回调内将 `Object.fromEntries(values)` 交给 `homecliTerminal.launch({ ...input, env }, signal)`。
-   - 保留 `autorun-${runId}` 幂等、`terminalLaunch` 写前提交、`settleTerminalRun` 读 `homecli.sessions.output` 与 `reconcileTerminals()`（删除 `finishedAt && terminalReleasePending` 分支，只对未终结的 `running`/`unknown` 运行做重启对账）。
+5. **`plugins/automations/src/engine/{terminal-approvals.ts,terminal-plan.ts}`**
+   - 桌面 `review/approve/revoke` 绑定计划及修订、命令、Shell、Space 和目录的文件系统身份。
+   - 一次发生使用稳定的 `plan-terminal-` 请求标识和原 `operationRef`。效果记录指向原 HomeCLI 会话，后续按同一身份对账。
+   - 已有凭据继续保存在原凭据库。创建与运行固定命令不依赖 Safe。
 
 ---
 
 ## 4. 考虑过的替代方案与综合决策
+
+以下为原设计的比较记录。启动环境存储和固定命令执行以 12 月 10 日的[用户决定](decisions.md)及第 2、3 节为准。
 
 ### 议题 1：统一启动能力的 `environment` 字段对外部 CLI/MCP 的访问策略
 - **方案 1A（选定）**：将可选 `environment: { id, revision }` 合并进 `homecli.sessions.launchInWorkspace` / `homecli.sessions.launch`，并在 `externalLaunch` 中限定 `environment` 仅允许 `caller === "desktop"`（与已有 `args` / `checkoutRoot` 守卫一致）。外部 CLI/MCP 无人值守运行带变量任务继续走经桌面审批的 `automations.terminal.external.*`；外部读取已授权会话输出走 `homecli.sessions.output`。
@@ -263,9 +227,9 @@ sequenceDiagram
 ## 5. 接受的权衡
 
 1. **我们接受**显式传入的启动环境变量进入 HC 进程环境并可能写入 HC 本地状态文件 `terminals.json`（`terminal.restart_env = p.env`），且程序主动回显的值会出现在 HC 屏幕、历史与已授权 `sessions.output` 中，**以换取**彻底消除嵌套 PTY/ConPTY 与管道代理造成的跨平台脆弱性、TTY 语义失真、Go 构建链负担与 Engine 重启失表拒读问题（已由 Issue #28 产品决定明确接受）。
-2. **我们接受**保留 `ModuleCredentials` 的静态本机加密（`AgentEnvironmentSettings` 与 `automations.terminal.environment`），而不将其降级为明文 Vault 文件，**以换取**密钥仍不进入 Git 同步、Vault ZIP 导出、审计日志与前端状态快照（`sessions.output` 明文规则仅作用于运行期进程环境与终端输出）。
+2. 桌面用户在当前资料库保存普通变量。程序主动回显的值沿用 HC 原生屏幕、历史与读取语义。
 3. **我们接受**在 `01` 落地接口收缩后至 `02`/`03` 合入同一集成分支前的中间提交暂时不承诺全仓 typecheck 通过（宽范围重构的诚实整合边界），**以换取**零过渡兼容层、零双套接口包袱。
-4. **我们接受** `automations.terminal.approval` 继续保留 `linux + sh` 与 `win32 + powershell` 的外部批准 shell 范围（不在本单扩大外部 CLI/MCP 可批准的任意 shell 类型），**以换取**不偏离既有安全审批面与 `#5` 自动化联测边界。
+4. 固定命令的创建与批准属于桌面。改动命令、计划修订或目标工作区后需重新核对。
 
 ---
 

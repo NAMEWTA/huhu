@@ -54,7 +54,7 @@
 - [ ] **A1**：Windows 与 Linux 实际发行包内容核对记录齐全，均不含 `huhu-agent-pty`、`huhu-agent-pty.exe`、`protected-launch-helper.cjs` 或旧环境变量注入；普通交互、带环境交互、无人值守 Shell 三条路径均有 HC 实际 `argv` 及目标进程证据 → `evidence.md` + CI/本地日志核实。
 - [ ] **A2**：本机与远端 Shell 及交互式 Agent 启动、键入、粘贴、无换行提示、分栏 resize、中断、退出、后台运行、重新附着与原生回显/关回显均通过实测 → `linux-environment.spec.ts` + `homecli-machines.spec.ts` + `homecli-candidate.spec.ts` 结果核实。
 - [ ] **A3**：手工输入与启动环境的合成字符串在直接 HC、HomeCLI 终端与已授权 CLI/MCP `sessions.output` 三端明文一致；保持 Core 与会话存活重启 Engine 后重读仍返回同一明文 → `linux-environment.spec.ts` + `sessions.test.ts` 结果核实。
-- [ ] **A4**：自动化带变量规则无人值守执行目录、环境变量、明文输出、退出码、运行记录、同请求幂等与变量轮换全部通过 → `automation-linux-environment.spec.ts` + `approved-terminal.test.ts` 结果核实。
+- [ ] **A4**：固定命令按桌面批准的修订和工作区执行。同一意图只启动一次，撤销后仍可查原会话与回执。核对 `automation-center.spec.ts` 和 `fixed-terminal-plan.test.ts`。
 - [ ] **A5**：外部 `hc` worker 发现、既有会话重附着、受控 Codex 任务派遣/问答/停止/回执（`#17`）及 MCP 工具开放/未开放双态与外部传入 `environment` 拒权全部通过 → `homecli-candidate.spec.ts` + `task-journey.spec.ts` + `tool-exposure.test.ts` + `linux-environment.spec.ts` 结果核实。
 - [ ] **A6**：在无 `native/agent-pty`、无 Go 与无旧环境变量条件下，`pnpm lint`（含护栏与反证）、`pnpm knip`、逐包串行 `typecheck`、`dev-formal-verify-huhu-domains/check.mjs`、全量单测、桌面包与 Linux Server 包构建及实包启动均通过 → 全套命令退出码 0 核实。
 - [ ] **A7**：根 `evidence.md` 已汇总四项必需证据，长期 `.agents/dev/notes/` 与 `environment.md` 已同步，三平台 CI 绿灯且资源/worktree/残留进程全部回收。

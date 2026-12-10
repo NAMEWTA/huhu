@@ -27,7 +27,7 @@
   - `plugins/homecli/src/shared/shell.ts:11-14`（删 `redactSecrets`，留 `ShellName`/`shellCommand`）
   - `plugins/homecli/huhu-plugin.json:29,77`（删 `homecli.sessions.environments.preview`、`homecli.sessions.launchProtected`）
   - `plugins/homecli/src/engine/launch-binding.ts:38-41,52`（删 `nativeStatus`/`nativeConsumed`/`nativeCleanup`/`nativeCancelledBeforeStart`）
-  - `plugins/homecli/src/engine/launch-environment.ts:6,52,132,143,167-189`（本地导出 `AgentEnvironmentSelection`，删 `nativeAvailable`，提供 `resolveEnv`）
+  - `plugins/homecli/src/engine/launch-environment.ts:6,52,132,143,167-189`（本地导出 `AgentEnvironmentSelection`，注册普通启动环境读写）
   - `plugins/homecli/src/engine/capabilities.ts:38-62,80,254-264,325-337`（删 `ApprovedEnvironment`/`Session.hasEnv`/`launchEnvironmentsPreview`/`workspaceLaunchProtected`；为 `LaunchTarget` 与 `WorkspaceLaunch` 增加可选 `environment: EnvironmentSelection`）
   - `plugins/homecli/src/engine/sessions.ts`（L458-554, L656-723, L789-964, L966-1182, L1736-1831：删原生与管道分支、`this.secrets`、`release()`；直传合并 `env` 给 HC；`output()` 原文透传）
   - `plugins/homecli/src/engine/index.ts`（L48,53,112-114,150,188,204-205,335-344,385,444-461,505-550,1120-1135：删旧环境变量与旧能力；`externalLaunch` 拒非 desktop 传入 `environment`；`sessionsOutput` 删 `nativeStatus` 拒读；`spacesDelete` 删 `nativeCleanup`；提供 `homecliTerminal` 内部服务）
@@ -36,7 +36,7 @@
 ## 实施要点
 
 1. **环境变量合并与静态安全顺序**：
-   - 在 `launch-environment.ts` 实现 `resolveEnv(selection, provider)`（先校 `id`/`revision`/`provider` 与配置状态，有 `protectedNames` 时经 `store.use` 一次性解密合并 `ordinary` + 解密值）；
+   - `registerAgentEnvironments(api)` 返回按 ID、修订和 provider 核对普通环境的读取函数。
    - `SessionsService.launch` 按 `prepared.env` → 启动环境（或 `input.env`）的优先级做平台大小写合并（Windows 按 ASCII 忽略大小写覆盖旧键，POSIX 区分大小写），在写前 `LaunchReceipt` 之后提交 `terminal.run({ argv, cwd, env, labels, name })`；
    - 严禁将变量值写入 `LaunchReceipt`、`executionHash`、`launch-requests/*.json`、`sessions/<id>.json` 或错误消息（`executionHash` 仅纳入 `environment: { id, revision }` 与变量**名称列表**）。
 2. **保留受控 Codex 与历史恢复特例**：
@@ -50,10 +50,10 @@
 ## 验收
 
 - [ ] `native/agent-pty/` 与 `plugins/homecli/src/engine/{native-pty.ts, linux-interactive-program.ts, protected-launch.ts, protected-launch-helper.cjs, interactive-environment.ts}` 已完全删除，且 `plugins/homecli/huhu-plugin.json` 不再包含 `homecli.sessions.environments.preview` 与 `homecli.sessions.launchProtected` → 目录与文件核对确认。
-- [ ] 带启动环境（含普通与本机加密变量）或带 `env` 的 Shell 启动调用 `SessionsService.launch` 后，传给 HC `terminal.run` 的 `argv` 为所选目标程序或 `shellCommand`（绝非 helper），且 `env` 包含合并后的明文键值，`LaunchReceipt` 持久化 JSON 不含明文值 → `plugins/homecli/test/sessions.test.ts` 定向单测通过。
+- [ ] 带启动环境（仅含普通变量）或带 `env` 的 Shell 启动调用 `SessionsService.launch` 后，传给 HC `terminal.run` 的 `argv` 为所选目标程序或 `shellCommand`（绝非 helper），且 `env` 包含合并后的明文键值，`LaunchReceipt` 持久化 JSON 不含明文值 → `plugins/homecli/test/sessions.test.ts` 定向单测通过。
 - [ ] 对带环境会话调用 `sessions.output` 直接返回与 HC `terminal.read` 一致的明文（无 `***` 或 `[REDACTED]`）；模拟 Engine 重启（`reopen()`，保持同一 Core 与会话存活）后再次调用 `sessions.output` 仍返回原明文（无失表拒读与 `nativeStatus` 拒读） → `plugins/homecli/test/sessions.test.ts` 定向单测通过。
 - [ ] 外部 CLI/MCP 调用方：在工具未开放时调用 `homecli.sessions.output` 返回 `CAPABILITY_NOT_EXPOSED`；在工具已开放且绑定匹配时返回明文；向 `homecli.sessions.launch` 或 `homecli.sessions.launchInWorkspace` 传入 `environment` 时返回 `PERMISSION_DENIED`；已删除的 3 项旧能力不可调用 → `plugins/homecli/test/tool-exposure.test.ts` 定向单测通过。
-- [ ] `homecli.sessions.environments.list` 输出仅含 `{ localAvailable, profiles }`（无 `nativeAvailable`）；受控 Codex `controlled` 启动仍携带 `ELECTRON_RUN_AS_NODE: "1"` 且拒绝 `env`/`environment` → `plugins/homecli/test/sessions.test.ts` 定向单测通过。
+- [ ] `homecli.sessions.environments.list` 输出仅含 `{ profiles }`（无 `nativeAvailable`）；受控 Codex `controlled` 启动仍携带 `ELECTRON_RUN_AS_NODE: "1"` 且拒绝 `env`/`environment` → `plugins/homecli/test/sessions.test.ts` 定向单测通过。
 
 ## 验证入口
 
