@@ -1992,7 +1992,7 @@ test("Automations 停用后，人工受理、两规则竞争及任务正文快�
   fake.ready = vi.fn<TaskDispatchExecutor["ready"]>().mockResolvedValue("busy");
   fixture.executor = fake;
   const reopened = await start(root);
-  expect(await call(reopened, "automations.list", {})).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+  expect(await call(reopened, "automations.plans.list", { limit: 1 })).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
   await waitDispatch(reopened, receipt, { state: "pending", reason: "waiting_resource", runId: receipt.runId });
   expect(await call(reopened, "tasks.read", { id: task.id })).toMatchObject({ ok: true, data: { status: "open" } });
   expect(fake.dispatch).not.toHaveBeenCalled();

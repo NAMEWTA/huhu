@@ -40,7 +40,7 @@ test("HomeCLI 手机深链回到同一分栏，仅控制者可以使用输入条
     expect(space).toBeDefined();
     const read = () => call<WorkspaceView>(desktop, "homecli.layout.local.get", { spaceId: space!.id });
     const launch = async (name: string) =>
-      call<WorkspaceLaunchView>(desktop, "homecli.sessions.launchInWorkspace", {
+      call<WorkspaceLaunchView>(page, "homecli.sessions.launchInWorkspace", {
         provider: "shell",
         name,
         spaceId: space!.id,
@@ -148,16 +148,19 @@ test("手机主从在 320、390、819 与 820 像素的导航断点", async ({ p
     for (const width of [320, 390, 819, 820]) {
       await page.setViewportSize({ width, height: 844 });
       const trigger = page.getByRole("button", { name: "工作台导航", exact: true });
+      const rail = page.getByRole("navigation", { name: "功能图标栏" });
       if (width === 820) {
-        await expect(trigger).toBeHidden();
+        await expect(rail).toBeVisible();
+        await expect(rail.getByRole("button", { name: "任务", exact: true })).toHaveAttribute("aria-current", "page");
         continue;
       }
+      await expect(rail).toBeHidden();
       await expect(page.getByTestId("task-detail")).toHaveAttribute("data-detail-task-id", task.id);
       await trigger.click();
       await expect(page.getByRole("navigation", { name: "工作台导航" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();
-      await page.getByTestId("detail-close").click();
+      await page.getByRole("button", { name: "返回接下来", exact: true }).click();
       await expect(page).toHaveURL(new URL("/tasks", link.origin).href);
       await page.goBack();
       await expect(page.getByTestId("detail-title")).toHaveText(task.title);

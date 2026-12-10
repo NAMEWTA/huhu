@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { WebBootstrapSchema, type AccessKeyCreateResult, type CapabilityOperationLookup, type CapabilityResult, type PublicHostStatus, type TaskDto } from "@huhu/contracts";
+import { PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS, WebBootstrapSchema, type AccessKeyCreateResult, type CapabilityOperationLookup, type CapabilityResult, type PublicHostStatus, type TaskDto } from "@huhu/contracts";
 import { OperationReceipts } from "@huhu/kernel";
 import { directoryInstance, OperationLog } from "@huhu/vault";
 import { expect, test } from "vitest";
@@ -113,18 +113,28 @@ test("C12base 桌面和 Web 按原路径、计划修订及派遣标识核实写�
       expect(receipt).toMatchObject({ data: { operationId: attached.opId, state: "completed", result: attached } });
       expect(await lookup(other, noteIdentity)).toMatchObject(noReceipt);
 
-      // 计划先拒绝过期任务版本。响应丢失后按同一任务读取已提交的计划修订。
+      // A lost creation response replays the same plan. A stale edit cannot advance its revision.
       const created = committed(await call<TaskDto>(entry, "tasks.create", { title: name, type: "agent", body: "C12base", execution: { spaceId: space!.id, provider: "codex" } }));
       const taskId = created.id;
-      const plan = { taskId, scheduledFor: new Date(Date.now() + 86_400_000).toISOString(), expectedRevision: null, expectedTaskVersion: created.version };
-      const schedule = "automations.followUps.schedule";
-      expect(await call(entry, schedule, { ...plan, expectedTaskVersion: "stale" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-      expect(await call(entry, "automations.followUps.get", { taskId })).toEqual({ ok: true, data: null });
+      const target = { kind: "task", id: taskId };
+      const at = new Date(Date.now() + 86_400_000).toISOString();
+      const actionId = TASK_AUTOMATION_ACTIONS.followUp;
+      const draft = { actionId, target, trigger: { kind: "once", at }, intent: "enabled", params: {}, intentId: randomUUID() };
+      const query = { actionId, sourceObject: target, limit: 20 };
+      expect(await call(entry, "automations.plans.list", query)).toMatchObject({ ok: true, data: { plans: [] } });
       const unchecked = clientWithoutReply(entry);
-      await expect(unchecked.call(schedule, plan, { write: true })).rejects.toMatchObject({ details: { outcome: "unknown" } });
-      const followUp = await call(entry, "automations.followUps.get", { taskId });
-      expect(followUp).toMatchObject({ ok: true, data: { taskId, scheduledFor: plan.scheduledFor, revision: expect.any(String), followUpId: expect.any(String), state: "scheduled" } });
-      expect(await call(other, "automations.followUps.get", { taskId })).toEqual(followUp);
+      await expect(unchecked.call("automations.plans.createUser", draft, { write: true })).rejects.toMatchObject({ details: { outcome: "unknown" } });
+      const replay = PlanMutationResultSchema.parse(committed(await call(entry, "automations.plans.createUser", draft)));
+      if (replay.outcome !== "completed") throw new Error("未能核对原跟进计划");
+      const { planId, revision } = replay.plan;
+      expect(await call(entry, "automations.plans.update", { planId, expectedRevision: "stale", intentId: randomUUID(), patch: { "trigger.at": at } })).toMatchObject({
+        ok: true,
+        data: { outcome: "not-accepted", error: { kind: "revision-conflict", currentRevision: revision } },
+      });
+      for (const reader of [entry, other]) {
+        expect(await call(reader, "automations.plans.list", query)).toMatchObject({ ok: true, data: { plans: [{ planId, revision }] } });
+        expect(await call(reader, "automations.plans.read", { planId })).toMatchObject({ ok: true, data: { planId, revision, nextAt: at, policy: { fieldValues: { "trigger.at": { safeValue: at } } } } });
+      }
 
       // 受控派遣只验证本地受理回执。空执行器替身使样例不拉起外部 CLI。
       const dispatchId = randomUUID();

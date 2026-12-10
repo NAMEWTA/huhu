@@ -232,7 +232,7 @@ test.skipIf(!bin)(
         expect(await call(engine, "homecli.sessions.list", { spaceId: space!.id })).toMatchObject([original]);
         expect(pidOf(original!.terminalId)).toBe(originalPid);
         expect(count(id)).toBe(1);
-        expect(await post(engine, "automations.list", {})).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+        expect(await post(engine, "automations.plans.list", { limit: 1 })).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
         console.info(JSON.stringify({ phase: "lost-launch-and-input-reconciled", coreStatus, session: original, pid: originalPid, runId: receipt.runId, count: count(id) }));
 
         const selected = await start(engine, space!);
