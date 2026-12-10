@@ -116,8 +116,8 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
   if (field.kind === "boolean")
     return (
       <label>
-        <input {...errorAttributes} type="checkbox" disabled={disabled} checked={value === true} onChange={(e) => change(e.currentTarget.checked)} />
-        {label}
+        <input {...errorAttributes} aria-labelledby={labelId} type="checkbox" disabled={disabled} checked={value === true} onChange={(e) => change(e.currentTarget.checked)} />
+        <span id={labelId}>{label}</span>
         {warning}
       </label>
     );
@@ -139,9 +139,10 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
   if (field.kind === "object")
     return (
       <label>
-        {label}
+        <span id={labelId}>{label}</span>
         <input
           {...errorAttributes}
+          aria-labelledby={labelId}
           disabled={disabled}
           value={typeof value === "object" && value && "id" in value ? String(value.id) : ""}
           onChange={(e) => change({ kind: typeof value === "object" && value && "kind" in value ? value.kind : field.selectorId, id: e.currentTarget.value })}
@@ -151,9 +152,10 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
     );
   return (
     <label>
-      {label}
+      <span id={labelId}>{label}</span>
       <input
         {...errorAttributes}
+        aria-labelledby={labelId}
         disabled={disabled}
         type={field.kind === "number" || field.kind === "time" || field.kind === "date" ? field.kind : "text"}
         min={field.min}

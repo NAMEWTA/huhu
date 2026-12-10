@@ -99,6 +99,13 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     await expect(trigger).toBeFocused();
     expect((await call<{ title: string }[]>(page, "notifications.list", {})).filter(({ title }) => title === text)).toHaveLength(1);
   } finally {
+    // A failed assertion can leave the isolated fixture's real form dirty.
+    const editor = page.getByRole("dialog", { name: "新建计划", exact: true });
+    if (!page.isClosed() && (await editor.isVisible())) {
+      await page.keyboard.press("Escape");
+      const discard = page.getByRole("button", { name: "放弃更改", exact: true });
+      if (await discard.isVisible()) await discard.click({ timeout: 2500 });
+    }
     await close();
   }
 });
