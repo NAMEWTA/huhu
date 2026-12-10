@@ -94,7 +94,7 @@ export const automationToolDescriptors = {
   plansDelete: planManagementDescriptors.delete,
   plansRestoreDefaults: planManagementDescriptors.restoreDefaults,
   plansRunNow: planManagementDescriptors.runNow,
-  plansSummary: planDescriptors.summary,
+  plansSummary: planManagementDescriptors.summary,
   plansPreviewRuleDraft: RuleDraftPreview,
   recoverEffect: planDescriptors.recoverEffect,
   plansSubmit: planDescriptors.submit,
