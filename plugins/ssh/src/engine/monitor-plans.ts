@@ -39,8 +39,8 @@ export class MonitorPlans {
           context.assertAdmissible();
           const outcome = await monitors.sampleDashboard(target.id, context);
           return {
-            state: "completed", ...(outcome === "skipped" && { outcome: "no-change" as const }),
-            operationRef: context.occurrence.operationRef, domainRef: { kind: "ssh-monitor-panel", id: target.id }, safeSummary: outcome === "skipped" ? "此槽没有新采样" : "已采样原 SSH 面板",
+            state: outcome === "skipped" ? "completed" : outcome, ...(outcome === "skipped" && { outcome: "no-change" as const }),
+            operationRef: context.occurrence.operationRef, domainRef: { kind: "ssh-monitor-panel", id: target.id }, safeSummary: { skipped: "此槽没有新采样", completed: "已采样原 SSH 面板", partial: "部分主机采样失败", failed: "主机采样失败" }[outcome],
           };
         },
       });

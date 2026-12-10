@@ -318,6 +318,18 @@ test("Dispatcher validates atomic CAS, exact intent replay, target ownership and
   expect(await reopened.mutate("update", appliedRequest)).toEqual(applied);
 });
 
+test("source confirmations require the original action, expected object and an explicitly approved field", async () => {
+  const env = await setup(temporaryVault());
+  const plan = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
+  const caller = { caller: "desktop" as const, signal: new AbortController().signal };
+  const update = { ...request(plan), patch: { "trigger.every": 9 } };
+  await expect(env.other.updateUser(update, caller, { expectedTarget: first })).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  await expect(env.host.updateUser(update, caller, { expectedTarget: second })).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  await expect(env.host.updateUser(update, caller, { expectedTarget: first, confirmedFields: ["trigger.every"] })).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  expect(await env.invoke("update", { ...update, confirmedFields: ["trigger.every"] })).toMatchObject({ ok: false });
+  expect((await env.read(plan.planId)).revision).toBe(plan.revision);
+});
+
 test("an aborted asynchronous object check and a foreign owner never commit a plan", async () => {
   const env = await setup(temporaryVault());
   let release!: () => void;
