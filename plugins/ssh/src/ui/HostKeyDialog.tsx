@@ -33,6 +33,8 @@ export function HostKeyDialog({ prompt, changed, onClose, onReview, onRefresh, o
   return (
     <Dialog
       open
+      compact
+      className="ssh-host-key-dialog"
       title={changed ? "主机密钥发生变化" : "首次连接：确认主机身份"}
       description={changed ? "已阻断本次连接。请通过独立渠道核对该跳的主机身份。" : "请通过独立渠道核对服务器指纹，再决定是否信任。"}
       testId="hostkey-dialog"

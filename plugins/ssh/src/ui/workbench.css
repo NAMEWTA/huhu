@@ -187,10 +187,6 @@
     border-block-start: 1px solid var(--line);
   }
 
-  .ssh-sidebar-foot .hu-btn {
-    justify-content: start;
-  }
-
   .ssh-sidebar-foot kbd {
     margin-inline-start: auto;
     padding-inline: 4px;
@@ -200,7 +196,6 @@
     font-size: var(--fs-meta);
   }
 
-  .ssh-sidebar-foot [aria-current="true"],
   .ssh-settings-view nav [aria-current="true"] {
     color: var(--accent-text);
     background: var(--accent-soft);
@@ -787,11 +782,6 @@
 
   .ssh-editor-test-action {
     margin-inline-end: auto;
-  }
-
-  .ssh-command-results .hu-btn {
-    justify-content: start;
-    inline-size: 100%;
   }
 
   .ssh-quick-terminal {

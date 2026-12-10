@@ -231,7 +231,8 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
       open={open}
       title={retry ? "补齐导入分组" : "导入 SSH 主机"}
       {...(!retry && { description: "选择配置文件，预览并确认要导入的主机。" })}
-      wide
+      compact
+      className="ssh-form-dialog"
       testId="ssh-import-dialog"
       onClose={close}
       error={error}

@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
 import { Folder, List, PanelLeft, Play } from "lucide-react";
@@ -922,15 +923,15 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           <ul className="ssh-command-results">
             {commandResults.map(({ label, run }, index) => (
               <li key={index}>
-                <Button
-                  variant="ghost"
+                <ContentButton
+                  variant="navigation"
                   onClick={() => {
                     showPalette(false);
                     run();
                   }}
                 >
                   {label}
-                </Button>
+                </ContentButton>
               </li>
             ))}
           </ul>

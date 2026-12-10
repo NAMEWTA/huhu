@@ -114,6 +114,8 @@ function RuleEditor({
   return (
     <Dialog
       open
+      compact
+      className="ssh-form-dialog"
       title={previous ? "编辑转发规则" : "新建转发规则"}
       dismissOnBackdrop={!previous}
       busy={busy}
@@ -132,7 +134,7 @@ function RuleEditor({
     >
       <form
         id={id}
-        className="hu-stack ssh-forward-form"
+        className="hu-stack"
         onSubmit={submit}
         onChange={(event) => {
           const field = event.target;

@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { controlMotion, ActionMenu as CoreActionMenu, Button, EmptyState, IconButton, SearchBox } from "@huhu/ui";
 import { ChevronRight, Clock, Command, Ellipsis, Play, Plus, Server, Settings2, Zap } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -237,12 +238,12 @@ export function HostSidebar({
         )}
       </nav>
       <div className="ssh-sidebar-foot">
-        <Button variant="ghost" icon={Settings2} aria-current={settings} data-autofocus={settings || undefined} onClick={onSettings}>
-          设置
-        </Button>
-        <Button variant="ghost" icon={Command} onClick={onCommands}>
-          命令 <kbd>Ctrl K</kbd>
-        </Button>
+        <ContentButton variant="navigation" aria-current={settings ? "page" : undefined} data-autofocus={settings || undefined} onClick={onSettings}>
+          <Settings2 className="hu-control-icon" aria-hidden /> 设置
+        </ContentButton>
+        <ContentButton variant="navigation" onClick={onCommands}>
+          <Command className="hu-control-icon" aria-hidden /> 命令 <kbd>Ctrl K</kbd>
+        </ContentButton>
       </div>
     </aside>
   );
