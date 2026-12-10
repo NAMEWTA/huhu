@@ -51,11 +51,13 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
   const [end, setEnd] = useState<string | null>(null);
   const [core, setCore] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(true);
+  const savedReference = useRef<KnowledgeRef | null>(null);
   const [error, setError] = useState<string | null>(null);
   const invalidDate = !!(start && end && start >= end);
 
   async function submit() {
-    if (busy || !statement.trim() || invalidDate) return;
+    if (!open || busy || !statement.trim() || invalidDate) return;
     setBusy(true);
     setError(null);
     try {
@@ -81,7 +83,8 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
         { write: true },
       );
       if (!result.ref) throw new Error("未收到已保存的记忆引用");
-      saved(result.ref);
+      savedReference.current = result.ref;
+      setOpen(false);
     } catch (failure) {
       setError(message(failure));
     } finally {
@@ -91,12 +94,15 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
 
   return (
     <FormDialog
-      open
+      open={open}
+      busy={busy}
       title="记住"
       testId="knowledge-remember"
       error={error}
-      onClose={() => {
-        if (!busy) close();
+      onClose={() => setOpen(false)}
+      onClosed={() => {
+        if (savedReference.current) saved(savedReference.current);
+        else close();
       }}
       onSubmit={(event) => {
         event.preventDefault();
@@ -104,7 +110,7 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
       }}
       actions={(form) => (
         <>
-          <Button onClick={close} disabled={busy}>
+          <Button onClick={() => setOpen(false)} disabled={busy}>
             取消
           </Button>
           <Button variant="primary" form={form} type="submit" loading={busy} disabled={invalidDate}>
