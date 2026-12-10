@@ -239,19 +239,19 @@ test("接下来打开、切换与关闭详情时，只重算选中项所在批�
 
   pending.mockClear();
   await render("next-0");
-  expect(pending).toHaveBeenCalledTimes(24);
+  expect(pending).toHaveBeenCalledTimes(8);
   expect(title("next-0").getAttribute("aria-current")).toBe("true");
 
   pending.mockClear();
   await render("next-64");
-  expect(pending).toHaveBeenCalledTimes(24 + 17);
+  expect(pending).toHaveBeenCalledTimes(8 + 9);
   expect(title("next-0").hasAttribute("aria-current")).toBe(false);
   expect(title("next-64").getAttribute("aria-current")).toBe("true");
   expect(chainLine.classList.contains("selected")).toBe(true);
 
   pending.mockClear();
   await render(null);
-  expect(pending).toHaveBeenCalledTimes(17);
+  expect(pending).toHaveBeenCalledTimes(9);
   expect(title("next-64").hasAttribute("aria-current")).toBe(false);
   expect(chainLine.classList.contains("selected")).toBe(false);
   expect(title("next-24")).toBe(middle);

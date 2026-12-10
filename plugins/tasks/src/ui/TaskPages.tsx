@@ -166,7 +166,9 @@ const NextBatch = memo(function NextBatch({ tasks, data, selectedId, fresh, star
 });
 
 function NextRows({ tasks, data, selectedId, fresh }: NextRowProps) {
-  const batches = useStableRowGroups(tasks, 24, 32);
+  // Each pinned neighbour is a whole mounted group. Small groups keep keyboard
+  // neighbours available without laying out dozens of offscreen rows on resize.
+  const batches = useStableRowGroups(tasks, 8, 12);
 
   // Only expandable chains can reference a selection outside their own batch.
   const chainBatches = useMemo(() => {
@@ -177,7 +179,7 @@ function NextRows({ tasks, data, selectedId, fresh }: NextRowProps) {
     return keys;
   }, [batches, tasks, data.hasFollowing]);
   const selectedIndex = selectedId === null ? -1 : tasks.findIndex(({ id }) => id === selectedId);
-  const windowed = batches.length > 3;
+  const windowed = tasks.length > 80;
   const renderBatch = ({ key, start, end }: VirtualRowGroup) => (
     <NextDetailSelection.Provider value={chainBatches.has(key) ? selectedId : null}>
       <NextBatch batchKey={key} tasks={tasks} data={data} selectedId={selectedIndex >= start && selectedIndex < end ? selectedId : null} fresh={fresh} start={start} end={end} />
