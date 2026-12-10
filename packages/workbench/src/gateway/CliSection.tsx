@@ -1,4 +1,5 @@
-import { Button, useTextCopy } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
+import { useTextCopy } from "@huhu/ui";
 import { SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { tCli as c } from "../i18n/zh-CN.js";
@@ -114,9 +115,9 @@ export function CliSection() {
       </div>
       <div className="shell-cli-suggestions">
         {c.cheat.map((l) => (
-          <button key={l} type="button" onClick={() => void clipboard.copy(l).then((result) => setMsg(result === "copied" ? { kind: "ok", text: "已复制命令。" } : null))} title="点击复制">
+          <Button key={l} controlSize="compact" onClick={() => void clipboard.copy(l).then((result) => setMsg(result === "copied" ? { kind: "ok", text: "已复制命令。" } : null))} title="点击复制">
             <code>{l}</code>
-          </button>
+          </Button>
         ))}
       </div>
       {clipboard.dialog}

@@ -32,6 +32,11 @@ b {
     transform: rotate(360deg);
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .hu-status-pulse {
+    animation: hu-spinner-pulse 1.6s var(--ease-in-out) infinite;
+  }
+}
 @keyframes hu-spinner-pulse {
   50% {
     opacity: 0.65;

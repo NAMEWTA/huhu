@@ -2079,17 +2079,6 @@
     gap: 7px;
     margin: 18px 0;
   }
-  .shell-cli-suggestions button {
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--sidebar);
-    padding: 4px 8px;
-    color: var(--muted);
-  }
-  .shell-cli-suggestions button:hover {
-    background: var(--accent-soft);
-    color: var(--text);
-  }
   .shell-cli-suggestions code {
     font-size: 12px;
   }
@@ -3171,9 +3160,6 @@
   @media (prefers-reduced-motion: no-preference) {
     html:not([data-motion="reduced"]) :is(.shell-notification-button i, .shell-habit-row.done > span > svg) {
       animation: shell-state-settle var(--motion-enter) var(--ease-spring-settle);
-    }
-    html:not([data-motion="reduced"]) .shell-timer-display[data-running] > span {
-      animation: hu-spinner-pulse 2s var(--ease-in-out) infinite;
     }
     html:not([data-motion="reduced"]) .shell-rail-item svg {
       transition: transform var(--motion-enter) var(--ease-out);

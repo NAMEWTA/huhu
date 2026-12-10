@@ -1,5 +1,5 @@
 import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView, ToolAccessSnapshot } from "@huhu/contracts";
-import { AnchoredPopover, Badge, Banner, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, SearchBox } from "@huhu/ui";
+import { ActionMenu, Badge, Banner, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, SearchBox } from "@huhu/ui";
 import { Activity, ChevronDown, Filter as FilterIcon, X } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { CapabilityError } from "../engine-client/client.js";
@@ -294,6 +294,7 @@ export function ToolPolicyCatalog({
 
   const batchPolicies = [
     {
+      id: "enable-all-read",
       label: "启用全部只读",
       changes: changesFor(
         directory.rows.filter((row) => row.kind === "builtin" && row.capability.scope === "read"),
@@ -301,6 +302,7 @@ export function ToolPolicyCatalog({
       ),
     },
     {
+      id: "keep-standard-read",
       label: "仅保留常规只读",
       changes: [
         ...changesFor(
@@ -313,16 +315,16 @@ export function ToolPolicyCatalog({
         ),
       ],
     },
-    { label: "开启筛选结果", changes: changesFor(list, true) },
-    { label: "关闭筛选结果", changes: changesFor(list, false) },
-    { label: "开启全目录", changes: changesFor(directory.rows, true) },
-    { label: "关闭全目录", changes: changesFor(directory.rows, false) },
+    { id: "enable-filtered", label: "开启筛选结果", changes: changesFor(list, true) },
+    { id: "disable-filtered", label: "关闭筛选结果", changes: changesFor(list, false) },
+    { id: "enable-directory", label: "开启全目录", changes: changesFor(directory.rows, true) },
+    { id: "disable-directory", label: "关闭全目录", changes: changesFor(directory.rows, false) },
     ...directory.sources.flatMap((source) => {
       const rows = directory.rows.filter((row) => row.source.id === source.id);
       const name = source.kind === "builtin" ? "插件" : "来源";
       return [
-        { label: `开启${name}全部 · ${source.label}`, changes: changesFor(rows, true) },
-        { label: `关闭${name}全部 · ${source.label}`, changes: changesFor(rows, false) },
+        { id: `enable:${source.id}`, label: `开启${name}全部 · ${source.label}`, changes: changesFor(rows, true) },
+        { id: `disable:${source.id}`, label: `关闭${name}全部 · ${source.label}`, changes: changesFor(rows, false) },
       ];
     }),
   ];
@@ -360,33 +362,26 @@ export function ToolPolicyCatalog({
           <span className="hu-tool-count">
             {directory.rows.filter((row) => row.selected).length} / {directory.rows.length} 已开放
           </span>
-          <Button ref={moreTrigger} icon={ChevronDown} aria-expanded={moreOpen} aria-controls={moreOpen ? moreId : undefined} onClick={() => setMoreOpen(!moreOpen)}>
+          <Button ref={moreTrigger} icon={ChevronDown} aria-haspopup="menu" aria-expanded={moreOpen} aria-controls={moreOpen ? moreId : undefined} onClick={() => setMoreOpen(!moreOpen)}>
             更多
           </Button>
-          <AnchoredPopover id={moreId} role="dialog" anchor={moreTrigger.current} open={moreOpen} onOpenChange={setMoreOpen} className="hu-tool-popover" align="end" aria-label="批量策略">
-            {batchPolicies.map(({ label, changes }) => (
-              <Button
-                key={label}
-                variant="ghost"
-                disabled={working || changes.length === 0}
-                onClick={() => {
-                  setMoreOpen(false);
-                  void openPreview(label, changes, moreTrigger.current);
-                }}
-              >
-                {label}
-              </Button>
-            ))}
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setMoreOpen(false);
-                void gatewayRefresh();
-              }}
-            >
-              刷新来源目录
-            </Button>
-          </AnchoredPopover>
+          <ActionMenu
+            id={moreId}
+            label="批量策略"
+            anchor={moreTrigger.current}
+            open={moreOpen}
+            align="end"
+            onOpenChange={setMoreOpen}
+            items={[
+              ...batchPolicies.map(({ id, label, changes }) => ({
+                id,
+                label,
+                disabled: working || changes.length === 0,
+                run: () => void openPreview(label, changes, moreTrigger.current),
+              })),
+              { id: "refresh", label: "刷新来源目录", run: () => void gatewayRefresh() },
+            ]}
+          />
         </search>
         {picked.length > 0 ? (
           <div className="hu-data-table-bulk" role="group" aria-label="批量操作">

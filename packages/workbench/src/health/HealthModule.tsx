@@ -12,7 +12,6 @@ import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 import { registerExitParticipant } from "../state/exit-participants.js";
 import { registerFlusher } from "../state/flushers.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
-import "./health.css";
 
 interface Check {
   id: string;
@@ -356,7 +355,7 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                   ) : (
                     <>
                       <div className="hu-health-hero hu-card">
-                        <div className="shell-health-orb" data-running={running || undefined}>
+                        <div className={running ? "shell-health-orb hu-status-pulse" : "shell-health-orb"} data-running={running || undefined}>
                           <HeartPulse size={36} aria-hidden />
                         </div>
                         <div>

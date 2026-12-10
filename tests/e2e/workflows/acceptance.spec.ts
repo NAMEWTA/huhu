@@ -1400,6 +1400,16 @@ test("能力网关：逐项即时保存，批量预览遇版本冲突可刷新�
     await expect(single).toBeEnabled();
     const currentRevision = readPolicy().revision;
 
+    const menuTrigger = page.getByTestId("mcp-tools").getByRole("button", { name: "更多", exact: true });
+    await menuTrigger.press("Enter");
+    const policies = page.getByRole("menu", { name: "批量策略" });
+    await policies.getByRole("menuitem", { name: "开启筛选结果" }).click();
+    const filteredPreview = page.getByRole("dialog", { name: "开启筛选结果" });
+    await expect(filteredPreview.getByRole("listitem")).toHaveText(/notes\.read/);
+    await filteredPreview.getByRole("button", { name: "取消" }).click();
+    await expect(menuTrigger).toBeFocused();
+    expect(readPolicy().revision).toBe(currentRevision);
+
     await page.getByRole("checkbox", { name: "选择 notes.read", exact: true }).check();
     await filter.fill("notes.list");
     await page.getByRole("checkbox", { name: "选择 notes.list", exact: true }).check();

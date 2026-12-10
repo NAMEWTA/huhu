@@ -72,7 +72,7 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
       </div>
       <div className="shell-timer-display" data-testid="focus-time" data-running={v.running || undefined} role="timer" aria-live="off">
         {fmt(remaining).slice(0, 2)}
-        <span>:</span>
+        <span className={v.running ? "hu-status-pulse" : undefined}>:</span>
         {fmt(remaining).slice(3)}
       </div>
       <div className="hu-timer-buttons">
