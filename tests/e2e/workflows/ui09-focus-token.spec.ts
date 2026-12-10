@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { chromium, expect, test, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { screen } from "../helpers/a09/screens.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -48,6 +49,7 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
       const value = await measureFocus(button, previous);
       measurements.push({ phase, module, value });
       expect(value).toMatchObject({ keyboardFocus: true, token: width, outlineWidth: width, outlineStyle: "solid", density: "default" });
+      if (process.env["HUHU_A09_ROOT"] && phase === "更改") await screen(page, `ui-focus-${host}-${module}.product.png`);
       return value;
     }
     await enter("设置");
