@@ -159,15 +159,19 @@ test("UX12 Electron · 知识库图片头图滚动收起和恢复", async ({}, t
     async (page, evidence) => {
       await enterMotionModule(page, "知识库");
       await treeSettled(page);
-      await treeItem(page, imageName).click();
       const detail = page.getByRole("region", { name: `${imageName} 图片详情` });
+      const row = treeItem(page, imageName);
+      await expect(detail.or(row).filter({ visible: true }).first()).toBeVisible();
+      const restored = await detail.isVisible();
+      if (!restored) await row.click();
+      await expect(detail).toBeVisible();
       const cover = detail.locator(".hu-collapsible-header-cover");
       const img = detail.getByTestId("file-image");
       await expect.poll(() => img.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
       await expect(cover).toHaveCSS("opacity", "1");
       const range = await detail.evaluate((node) => node.scrollHeight - node.clientHeight);
       expect(range).toBeGreaterThan(0);
-      evidence.observe("imageScroll", { input: "可信滚轮", range, cssScrollTimeline: (await detail.getAttribute("data-native")) !== null, presentation: "滚轮单列 User Timing/rAF；没有指针 EventTiming 时不计输入呈现" });
+      evidence.observe("imageScroll", { input: "可信滚轮", restored, range, cssScrollTimeline: (await detail.getAttribute("data-native")) !== null, presentation: "滚轮单列 User Timing/rAF；没有指针 EventTiming 时不计输入呈现" });
       const box = (await detail.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await evidence.measure(page, "image-cover-wheel", async (record) => {
