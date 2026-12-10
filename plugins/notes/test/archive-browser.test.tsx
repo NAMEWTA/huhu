@@ -238,10 +238,7 @@ test("减少动效：推入与返回不播放位移，直接是终态", async ()
   expect(pane().dataset["detail"]).toBe("open");
   await click(back()!);
   expect(pane().dataset["detail"]).toBe("closed");
-  for (const [frames, timing] of animate.mock.calls) {
-    expect(timing.duration).toBe(80);
-    for (const frame of frames) expect(Object.keys(frame)).toEqual(["opacity"]);
-  }
+  expect(animate).not.toHaveBeenCalled();
 });
 
 async function askDelete(name: string) {
