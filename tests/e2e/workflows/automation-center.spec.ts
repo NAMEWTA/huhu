@@ -63,11 +63,15 @@ async function run(page: Page, plan: PlanRef, intentId = randomUUID()) {
 const rowFor = (page: Page, id: string) => page.getByTestId("plan-directory").locator(`[data-plan-id="${id}"]`);
 const occurrenceRow = (page: Page, id: string) => page.locator(`[data-layer="active"] [data-testid="automation-occurrence-history"] tr[data-occurrence-id="${id}"]`);
 const occurrenceTrigger = (page: Page, id: string) => occurrenceRow(page, id).getByRole("button", { name: /^查看(计划运行回执|触发记录)/ });
+async function openOccurrence(page: Page, id: string) {
+  await occurrenceRow(page, id).hover();
+  await occurrenceTrigger(page, id).click();
+}
 async function inspect(page: Page, plan: PlanRef, occurrence: Occurrence) {
   await openPlanDirectory(page);
   await rowFor(page, plan.planId).getByTestId("rule-row").click();
   await page.getByRole("button", { name: "查看触发记录" }).click();
-  await occurrenceTrigger(page, occurrence.occurrenceId).click();
+  await openOccurrence(page, occurrence.occurrenceId);
   return page.getByTestId("occurrence-detail");
 }
 
@@ -422,6 +426,7 @@ test("AW2 模板只填草稿，组合筛选保留原计划身份", async () => {
     await expect(rowFor(page, plan!.planId)).toBeVisible();
     await inspector.getByRole("button", { name: "恢复", exact: true }).click();
     await page.getByRole("dialog", { name: "恢复" }).getByRole("button", { name: "取消" }).click();
+    await expect(page.locator("dialog:modal")).toHaveCount(0);
     await expect(inspector).toBeVisible();
     expect(await readPlan(page, plan!.planId)).toMatchObject({ revision: plan!.revision, intent: "paused" });
     await center.getByLabel("搜索计划").fill("没有匹配值");
@@ -454,12 +459,14 @@ test("AW3 扫描预览无写入，关闭保护和并发冲突保留原输入", a
     await page.getByRole("button", { name: "继续编辑" }).click();
     await expect(dialog.getByLabel("补充指令")).toHaveValue("初版草稿");
     await dialog.getByRole("button", { name: "保存计划" }).click();
+    await expect(page.locator("dialog:modal")).toHaveCount(0);
     const detail = page.getByTestId("rule-detail");
     await expect(detail.getByLabel("同时派遣上限")).toHaveValue("3");
     await expect(detail.getByLabel("包括已到期任务")).toBeChecked();
     await expect(detail.getByLabel("任务派遣窗口")).toHaveValue(JSON.stringify("week"));
     const [plan] = (await listPlans(page, { actionId: tasks.scan, managementKind: "user" })).plans;
     await detail.getByLabel("补充指令").fill("并发时保留这份输入");
+    await expect(detail.getByRole("button", { name: "保存调整" })).toBeEnabled();
     expect(await call(page, "automations.plans.update", { ...operation(plan!), patch: { "params.instructions": "另一端已保存", "params.maxConcurrent": 2 } })).toMatchObject({ outcome: "completed" });
     await expect(detail.getByText("当前值：另一端已保存", { exact: true })).toBeVisible();
     await expect(detail.getByText("本次修改：并发时保留这份输入", { exact: true })).toBeVisible();
@@ -501,7 +508,7 @@ test("AW3：暂停规则的手动请求断线后从原意图核实", async () =>
     const records = await history(page, plan);
     expect(records).toMatchObject([{ timing: { trigger: "manual" } }]);
     await detail.getByRole("button", { name: "查看触发记录" }).click();
-    await occurrenceTrigger(page, records[0]!.occurrenceId).click();
+    await openOccurrence(page, records[0]!.occurrenceId);
     await expect(page.getByTestId("occurrence-detail")).toContainText("立即运行");
     expect(await readPlan(page, plan.planId)).toMatchObject({ revision: plan.revision, intent: "paused" });
   } finally {
@@ -585,6 +592,7 @@ test("AW4 AU16 专注来源与中心共享计划修订和下次时间", async ()
     await expect(inspector.getByRole("heading", { name: "专注计时" })).toBeVisible();
     await inspector.getByRole("button", { name: "暂停", exact: true }).click();
     await page.getByRole("dialog", { name: "暂停" }).getByRole("button", { name: "确认暂停" }).click();
+    await expect(page.locator("dialog:modal")).toHaveCount(0);
     await expect.poll(read).toMatchObject({ planId: source.plan.planId, intent: "paused", nextAt: null });
     expect(await readFocus()).toMatchObject({ running: false, plan: { planId: source.plan.planId, revision: (await read()).revision } });
     await inspector.getByRole("button", { name: "打开来源专注", exact: true }).press("Enter");
@@ -1002,7 +1010,7 @@ test("任务解锁至自动派发仅受理一次", async () => {
       await rail.getByRole("button", { name: "自动化", exact: true }).click();
       await page.getByRole("navigation", { name: "自动化导航" }).getByRole("button", { name: "运行结果", exact: true }).click();
       await page.getByRole("tab", { name: "计划运行回执", exact: true }).click();
-      await occurrenceTrigger(page, first.occurrenceId).click();
+      await openOccurrence(page, first.occurrenceId);
       const runDetail = page.getByTestId("occurrence-detail");
       await expect(runDetail).toHaveAttribute("data-operation-ref", first.operationRef);
       await runDetail.getByRole("button", { name: "查看任务 " + task.title }).click();
