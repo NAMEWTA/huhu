@@ -453,6 +453,14 @@ for (const mobile of [false, true]) {
       await proto.locator("#mail-action").click();
       await expect(proto.locator("#mail-action")).toHaveText("标为未读");
       await expect(proto.locator("#mail-body")).toHaveText(body);
+      const participant = app.getByRole("group", { name: "公开参与者" }).getByText("sender@example.test", { exact: true });
+      await expect(participant).toBeVisible();
+      const lines = await participant.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set(Array.from(range.getClientRects(), (rect) => rect.top)).size;
+      });
+      expect(lines, "当前详情栏能单行显示这条参与者地址").toBe(1);
       const state = { host: mobile ? "Chromium H5" : "Electron", subject, contact: "陈意", read: true };
       if (mobile) {
         await pair(proto, app, "ui-mail-detail", state);

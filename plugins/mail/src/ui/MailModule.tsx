@@ -1522,12 +1522,12 @@ function ConversationTimeline({
 
   return (
     <section className="hu-mail-timeline-pane" aria-label="缓存邮件往来">
-      <header className="hu-mail-timeline-head">
+      <header className="hu-mail-timeline-head" data-control-toolbar="">
         <h3 tabIndex={-1} ref={heading}>
           往来 · {conversation.count} 封邮件
         </h3>
         {conversation.participants.length > 0 && (
-          <div className="hu-mail-row" aria-label="公开参与者" role="group" data-control-toolbar="">
+          <div className="hu-mail-row" aria-label="公开参与者" role="group">
             {conversation.participants.map((address) => (
               <CopyFeedbackButton key={address} text={address} label={`复制 ${address}`} value={address} writeText={host()?.copyText} successMessage="已复制地址。" errorMessage="无法复制地址。" />
             ))}
