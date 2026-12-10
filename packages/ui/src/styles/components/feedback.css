@@ -88,9 +88,6 @@
   border-color: color-mix(in srgb, var(--danger) 25%, var(--line));
   background: var(--danger-bg);
 }
-.hu-spin-alt {
-  animation: spin 1s linear infinite;
-}
 .hu-health-check .hu-btn {
   font-size: 12px;
 }

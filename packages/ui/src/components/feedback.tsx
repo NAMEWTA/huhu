@@ -142,7 +142,7 @@ export function WorkbenchToaster({ scope, mode = "light" }: { scope: string; mod
         error: <AlertCircle size={17} />,
         warning: <AlertCircle size={17} />,
         info: <Info size={17} />,
-        loading: <LoaderCircle size={17} className="hu-spin-alt" />,
+        loading: <LoaderCircle size={17} className="hu-spin" />,
         close: <X size={13} />,
       }}
       toastOptions={{

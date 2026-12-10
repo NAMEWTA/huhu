@@ -5,6 +5,7 @@ import { act, createRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button } from "@huhu/ui/controls";
 import { copyDeferredText, readClipboardText } from "../src/components/clipboard.js";
+import { ChoiceSegmented } from "../src/components/controls.js";
 import { CopyFeedbackButton } from "../src/components/feedback.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -212,4 +213,28 @@ test("作者按钮在业务网格中保留名称、焦点引用、表单提交�
   }
   expect(clicked).toHaveBeenCalledTimes(1);
   expect(submitted).toHaveBeenCalledTimes(1);
+});
+
+test("分段指示条以首个选中项为起点，后续不同宽度只更新变换", async () => {
+  const dimensions = { short: { left: 0, width: 36 }, long: { left: 36, width: 80 } };
+  const left = vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+    return dimensions[this.textContent as keyof typeof dimensions]?.left ?? 0;
+  });
+  const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return dimensions[this.textContent as keyof typeof dimensions]?.width ?? 0;
+  });
+  try {
+    const items = Object.keys(dimensions).map((id) => ({ id, label: id }));
+    await act(async () => root.render(<ChoiceSegmented items={items} value="long" onChange={() => undefined} />));
+    const indicator = host.querySelector<HTMLElement>(".hu-segmented-indicator")!;
+    expect(indicator.style.transform).toBe("translateX(36px) scaleX(1)");
+    expect(indicator.style.width).toBe("80px");
+    await act(async () => root.render(<ChoiceSegmented items={items} value="short" onChange={() => undefined} />));
+    expect(host.querySelector(".hu-segmented-indicator")).toBe(indicator);
+    expect(indicator.style.transform).toBe("translateX(0px) scaleX(0.45)");
+    expect(indicator.style.width).toBe("80px");
+  } finally {
+    left.mockRestore();
+    width.mockRestore();
+  }
 });

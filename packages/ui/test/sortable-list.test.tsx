@@ -301,8 +301,8 @@ test("正常动效：键盘调序让相关行滑到新位置，拖动让位使�
   await act(async () => {
     handle("b").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
   });
-  expect(animate).toHaveBeenCalledWith({ translate: ["0px 60px", "0px 0px"] }, expect.objectContaining({ duration: 220 }));
-  expect(animate).toHaveBeenCalledWith({ translate: ["0px -60px", "0px 0px"] }, expect.objectContaining({ duration: 220 }));
+  expect(animate).toHaveBeenCalledWith({ translate: ["0px 60px", "0px 0px"] }, expect.objectContaining({ duration: 240 }));
+  expect(animate).toHaveBeenCalledWith({ translate: ["0px -60px", "0px 0px"] }, expect.objectContaining({ duration: 240 }));
   await pointer("pointerdown", handle("a"), { y: 325 });
   await pointer("pointermove", handle("a"), { y: 395 });
   expect(item("b").style.transition).toContain("translate");
