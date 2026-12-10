@@ -214,7 +214,7 @@ test("离场即提交，快返、计时和桌面 flush 共享一次写入，离�
   await act(async () => root.render(<Probe />));
   expect(fixture.engine.call).toHaveBeenCalledOnce();
   await act(async () => write.reject(new Error("磁盘拒写")));
-  expect(fixture.globalFeedback).toHaveBeenCalledWith("reminders", "任务状态保存失败：磁盘拒写", "error", {});
+  expect(fixture.globalFeedback).toHaveBeenCalledWith("任务状态保存失败：磁盘拒写", "error", {});
   fixture.active = true;
   await act(async () => root.render(<Probe />));
   expect(current.departureFailure).toContain("磁盘拒写");
@@ -281,7 +281,7 @@ test("保存在离场结束前失败，卸载后常驻 Toaster 仍显示错误�
   const write = deferred<unknown>();
   fixture.engine.call.mockReturnValueOnce(write.promise);
   try {
-    await act(async () => shell.render(<WorkbenchToaster scope="reminders" />));
+    await act(async () => shell.render(<WorkbenchToaster />));
     await act(async () => current.changeStatus(task, "completed", true));
     fixture.active = false;
     await act(async () => root.render(<Probe />));

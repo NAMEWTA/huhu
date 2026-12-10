@@ -58,7 +58,7 @@ async function stubPick(app: ElectronApplication, ...paths: string[]): Promise<v
   }, paths);
 }
 
-test("启动页：新建空白 Vault、非空目录被拒绝、示例 Vault、切换 Vault 回到启动页", async () => {
+test("启动页：在非空目录中新建资料库，直接返回并打开空白资料库和示例", async () => {
   const base = mkdtempSync(path.join(tmpdir(), "huhu-launch-"));
   const empty = path.join(base, "空白");
   const busy = path.join(base, "已有内容");
@@ -72,8 +72,16 @@ test("启动页：新建空白 Vault、非空目录被拒绝、示例 Vault、�
 
     await stubPick(app, busy);
     await page.getByTestId("vault-new").click();
-    await expect(page.getByTestId("vault-error")).toContainText("必须为空");
-    expect(readdirSync(busy)).toEqual(["a.txt"]); // 不动已有内容
+    await engineReady(page);
+    const subdirectories = readdirSync(busy, { withFileTypes: true }).filter((item) => item.isDirectory());
+    expect(subdirectories).toHaveLength(1);
+    const created = path.join(busy, subdirectories[0]!.name);
+    expect(existsSync(path.join(created, ".huhu/vault.json"))).toBe(true);
+    expect(readFileSync(path.join(busy, "a.txt"), "utf8")).toBe("已有");
+    await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault.state()).path)).toBe(created);
+    await page.getByTestId("vault-name").click();
+    await page.getByTestId("vault-close").click();
+    await expect(page.getByTestId("vault-launch")).toBeVisible();
 
     await stubPick(app, empty);
     mkdirSync(empty);
@@ -85,9 +93,8 @@ test("启动页：新建空白 Vault、非空目录被拒绝、示例 Vault、�
     await page.getByRole("button", { name: "设置" }).first().click();
     await page.getByTestId("settings-nav-vault").click();
     await page.getByTestId("svault-switch").click();
-    await page.getByTestId("svault-switch-confirm").click();
     await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId("vault-recent")).toContainText("空白");
+    await expect(page.getByTestId("vault-recent").filter({ hasText: "空白" })).toBeVisible();
     await stubPick(app, demo);
     await page.getByTestId("vault-demo").click();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });

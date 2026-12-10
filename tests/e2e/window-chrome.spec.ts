@@ -149,8 +149,8 @@ test("launch and workbench share one native caption at minimum size with a long 
     expect(expandedHits.hits).toMatchObject({ searchToggle: 1, searchInput: 1, minimize: 8, maximize: 9, close: 20 });
     await page.keyboard.press("Escape");
     await expect(search).toBeFocused();
-    await page.getByRole("button", { name: "切换 Vault", exact: true }).click();
-    await expect(page.getByRole("menu", { name: "Vault 菜单" })).toBeVisible();
+    await page.getByRole("button", { name: "切换资料库", exact: true }).click();
+    await expect(page.getByRole("menu", { name: "资料库菜单" })).toBeVisible();
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "专注模式", exact: true }).click();
     await expectOverlay(page);

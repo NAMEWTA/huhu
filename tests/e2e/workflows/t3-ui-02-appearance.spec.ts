@@ -39,7 +39,7 @@ test("T3 外观三档密度重开、换 Vault 与失败回退", async () => {
     }, target);
     await page.getByTestId("vault-name").click();
     await page.getByTestId("vault-open-other").click();
-    await page.getByTestId("svault-switch-confirm").click();
+    await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault.state()).path)).toBe(target);
     await engineReady(page);
     await expect(page.getByTestId("vault-name")).toContainText(path.basename(target));
     await openAppearance(page);

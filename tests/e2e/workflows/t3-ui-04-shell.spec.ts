@@ -117,7 +117,7 @@ test("T3 命令面板图槽、输入法与焦点恢复", async () => {
     const input = palette.getByRole("combobox");
     await plus.click();
     await expect(input).toBeFocused();
-    const rows = palette.getByRole("option");
+    const rows = page.getByRole("listbox", { name: "搜索结果" }).getByRole("option");
     const columns = await rows.evaluateAll((elements) =>
       elements.slice(0, 3).map((element) =>
         [".shell-command-icon", ".shell-command-name", ".shell-command-shortcut"].map((selector) => {
@@ -143,7 +143,7 @@ test("T3 命令面板图槽、输入法与焦点恢复", async () => {
 
     await plus.click();
     await input.fill("没有匹配项的测试查询");
-    await expect(palette.getByRole("status")).toHaveText("没有找到结果");
+    await expect(page.getByText("没有找到结果", { exact: true })).toBeVisible();
     await input.fill("任务");
     await page.keyboard.press("Enter");
     await expect(palette).toHaveCount(0);
