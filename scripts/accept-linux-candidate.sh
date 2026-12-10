@@ -23,7 +23,7 @@ hc_binary=${HUHU_HOMECLI_HC_BIN:-$(command -v hc || command -v herdr-core || tru
 if [[ -z "$hc_binary" && -x "$HOME/.local/bin/hc" ]]; then hc_binary="$HOME/.local/bin/hc"; fi
 if [[ -n "$hc_binary" ]]; then hc_binary=$(realpath -e "$hc_binary"); fi
 playwright_cli=$(realpath -e node_modules/@playwright/test/cli.js)
-for command in dbus-run-session gnome-keyring-daemon xvfb-run; do command -v "$command" >/dev/null; done
+for command in dbus-run-session gnome-keyring-daemon xvfb-run python3; do command -v "$command" >/dev/null; done
 mkdir -p temp/candidate-acceptance
 report_directory=$(mktemp -d "$PWD/temp/candidate-acceptance/$mode.XXXXXX")
 report_file="$report_directory/result.json"
@@ -43,6 +43,7 @@ import { stopScopedCore } from "./tests/e2e/helpers/core-cleanup.ts";
 await stopScopedCore(process.argv[2], process.env, process.argv[3]);
 NODE
   fi
+  python3 tests/e2e/helpers/ui09-ime/wait-for-session.py "$acceptance_root" || return 1
   rm -rf -- "$acceptance_root"
 }
 trap 'cleanup_acceptance || exit 1' EXIT
@@ -50,13 +51,13 @@ mkdir -m 700 "$acceptance_root"/{home,data,config,state,cache,runtime,tmp}
 exec 9>/tmp/huhu-heavy.lock
 flock 9
 # The child receives no developer renderer, alternate Engine, Core address or login history.
-env -i PATH="$(dirname "$node_binary"):/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-8 \
+env -i PATH="$(dirname "$node_binary"):/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-8 GIO_USE_VFS=local \
   HOME="$acceptance_root/home" USERPROFILE="$acceptance_root/home" \
   XDG_DATA_HOME="$acceptance_root/data" XDG_CONFIG_HOME="$acceptance_root/config" \
   XDG_STATE_HOME="$acceptance_root/state" XDG_CACHE_HOME="$acceptance_root/cache" \
   XDG_RUNTIME_DIR="$acceptance_root/runtime" TMPDIR="$acceptance_root/tmp" \
   PLAYWRIGHT_BROWSERS_PATH="$browser_cache" \
-  PLAYWRIGHT_JSON_OUTPUT_FILE="$report_file" \
+  HUHU_ACCEPTANCE_RESULTS="$report_directory/results" PLAYWRIGHT_JSON_OUTPUT_FILE="$report_file" \
   HUHU_ACCEPTANCE_NODE="$node_binary" HUHU_ACCEPTANCE_PLAYWRIGHT="$playwright_cli" \
   HUHU_ACCEPTANCE_PROFILE_ROOT="$acceptance_root" HUHU_ACCEPTANCE_MODE="$mode" \
   HUHU_TASK_JOURNEY_PACKAGE_ARTIFACT="$artifact" HUHU_TASK_JOURNEY_PACKAGE_SHA="$artifact_sha" \
@@ -66,55 +67,56 @@ env -i PATH="$(dirname "$node_binary"):/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-
     set -euo pipefail
     printf "%s" "huhu-isolated-acceptance" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
     export HUHU_ACCEPTANCE_DBUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
+    run_spec() { xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json --output="$HUHU_ACCEPTANCE_RESULTS" "$@"; }
     case "$HUHU_ACCEPTANCE_MODE" in
       tasks)
         export HUHU_TASK_JOURNEY_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/task-journey.spec.ts -g "T7.2 候选安装包" ;;
+        run_spec tests/e2e/workflows/task-journey.spec.ts -g "T7.2 候选安装包" ;;
       homecli)
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/agents/homecli-candidate.spec.ts ;;
+        run_spec tests/e2e/agents/homecli-candidate.spec.ts ;;
       workspace)
         export HUHU_AGENT_WORKSPACE_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/task-journey.spec.ts -g "W8\.1 候选安装包|W8\.2/W8\.3 候选安装包" ;;
+        run_spec tests/e2e/workflows/task-journey.spec.ts -g "W8\.1 候选安装包|W8\.2/W8\.3 候选安装包" ;;
       native)
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/agents/linux-environment.spec.ts ;;
+        run_spec tests/e2e/agents/linux-environment.spec.ts ;;
       web)
         export HUHU_WEB_SHARE_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/web-host.spec.ts ;;
+        run_spec tests/e2e/workflows/web-host.spec.ts ;;
       standalone-web)
         export HUHU_STANDALONE_WEB_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/standalone-web.spec.ts ;;
+        run_spec tests/e2e/workflows/standalone-web.spec.ts ;;
       dashboard)
         export HUHU_DASHBOARD_APPEARANCE_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/dashboard-appearance-package.spec.ts ;;
+        run_spec tests/e2e/workflows/dashboard-appearance-package.spec.ts ;;
       external-agent)
         export HUHU_EXTERNAL_AGENT_DESKTOP_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/external-agent-desktop.spec.ts ;;
+        run_spec tests/e2e/workflows/external-agent-desktop.spec.ts ;;
       close)
         export HUHU_CLOSE_PACKAGE_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/close-package.spec.ts ;;
+        run_spec tests/e2e/workflows/close-package.spec.ts ;;
       gateway)
         export HUHU_GATEWAY_BOUNDARY_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/gateway-package-boundaries.spec.ts ;;
+        run_spec tests/e2e/workflows/gateway-package-boundaries.spec.ts ;;
       tools-web)
         export HUHU_EXTERNAL_TASK_WEB_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/external-task-web.spec.ts ;;
+        run_spec tests/e2e/workflows/external-task-web.spec.ts ;;
       git)
         export HUHU_GIT_PACKAGE_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/git-credentials-package.spec.ts ;;
+        run_spec tests/e2e/workflows/git-credentials-package.spec.ts ;;
       web-terminal)
         export HUHU_WEB_TERMINAL_WIDGET_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/web-terminal-widgets.spec.ts ;;
+        run_spec tests/e2e/workflows/web-terminal-widgets.spec.ts ;;
       rule)
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json tests/e2e/workflows/automation-center.spec.ts -g "固定终端计划在桌面批准后" ;;
+        run_spec tests/e2e/workflows/automation-center.spec.ts -g "固定终端计划在桌面批准后" ;;
       package)
         export HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json -c playwright.packaged.config.ts ;;
+        run_spec -c playwright.packaged.config.ts ;;
       credentials)
         export HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json -c playwright.packaged.config.ts -g "CLI 与 HTTP MCP" ;;
+        run_spec -c playwright.packaged.config.ts -g "CLI 与 HTTP MCP" ;;
       ssh)
         export HUHU_PACKAGED_SSH_ACCEPTANCE=1
-        xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json -c playwright.packaged.config.ts -g "打包后：SSH 连接回环主机、读回测试文件并在退出后回收" ;;
+        run_spec -c playwright.packaged.config.ts -g "打包后：SSH 连接回环主机、读回测试文件并在退出后回收" ;;
     esac
   '
 
