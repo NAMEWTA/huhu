@@ -96,6 +96,24 @@ test("UX06 千条任务在三种密度下可滚动、顺序键盘导航和批选
         await expect(next).toBeInViewport();
         await tabToAdjacentTitle(page, previous, "Shift+Tab");
 
+        const batches = list.locator(".tasks-next-row-batch");
+        const beforeBatchBoundary = batches.first().getByTestId("task-open").last();
+        const afterBatchBoundary = batches.nth(1).getByTestId("task-open").first();
+        const boundaryTitle = await afterBatchBoundary.getAttribute("title");
+        expect(boundaryTitle).toBeTruthy();
+        const afterBoundaryAx = await chromiumAxNode(page, `${activeView} .tasks-next-row-batch + .tasks-next-row-batch ${openTask}`);
+        expect(afterBoundaryAx).toMatchObject({ ignored: false, role: { value: "button" }, name: { value: `打开任务 ${boundaryTitle}` } });
+
+        await beforeBatchBoundary.evaluate((button) => {
+          const scroll = button.closest('[data-testid="task-list"]')!;
+          button.focus();
+          scroll.scrollTop += button.getBoundingClientRect().bottom - scroll.getBoundingClientRect().bottom + 2;
+        });
+        await expect(beforeBatchBoundary).toBeInViewport();
+        await tabToAdjacentTitle(page, afterBatchBoundary, "Tab");
+        await expect(afterBatchBoundary).toBeInViewport();
+        await tabToAdjacentTitle(page, beforeBatchBoundary, "Shift+Tab");
+
         await wheelToEnd(page, list);
         await expect.poll(() => list.evaluate((element) => element.scrollTop / element.clientHeight)).toBeGreaterThan(20);
         const tail = titles.last();
@@ -143,7 +161,7 @@ test("UX06 千条任务在三种密度下可滚动、顺序键盘导航和批选
         expect(checkboxAx).toMatchObject({ ignored: false, role: { value: "checkbox" }, name: { value: checkboxName } });
         const checked = checkboxAx?.properties?.find((property) => property.name === "checked")?.value.value;
         expect(checked).toBe("true");
-        await testInfo.attach(`chromium-ax-${density}`, { body: JSON.stringify({ id, button: buttonAx, checkbox: checkboxAx }, null, 2), contentType: "application/json" });
+        await testInfo.attach(`chromium-ax-${density}`, { body: JSON.stringify({ id, afterBoundary: afterBoundaryAx, button: buttonAx, checkbox: checkboxAx }, null, 2), contentType: "application/json" });
 
         await page.keyboard.press("Space");
         await expect(checkbox).not.toBeChecked();
