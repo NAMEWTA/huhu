@@ -93,7 +93,16 @@ export function SpaceActionsMenu({
   const version = remote ? targetMachine?.version : localHcVersion;
   const machineDetail = `机器管理 · ${version ? `HC ${version}` : "HC 版本待核对"}`;
   const menuTarget = (status: ReactNode) => (
-    <Button role="menuitem" tabIndex={-1} icon={Device} variant="ghost" className="homecli-space-menu-machine" aria-label={`管理机器 ${machineName}`} onClick={() => run(() => actions.manage(machineId, invoker.current))}>
+    <Button
+      role="menuitem"
+      tabIndex={-1}
+      icon={Device}
+      variant="ghost"
+      controlSize="compact"
+      className="homecli-space-menu-machine"
+      aria-label={`管理机器 ${machineName}`}
+      onClick={() => run(() => actions.manage(machineId, invoker.current))}
+    >
       <span>
         <strong>{machineName}</strong>
         {status}
@@ -124,7 +133,7 @@ export function SpaceActionsMenu({
         open={open}
         onOpenChange={setOpen}
         aria-label={label}
-        className="homecli-action-popover homecli-space-actions"
+        className="hu-action-menu homecli-space-actions"
         align={point ? "start" : "end"}
         onClosed={() => {
           const action = afterClose.current;
@@ -157,7 +166,7 @@ export function SpaceActionsMenu({
         <hr />
         <div className="homecli-space-menu-scope">{canMaintain && (!remote || targetMachine) ? <HcUpdateControl machine={targetMachine} menuTarget={menuTarget} fallback={machineDetail} /> : menuTarget(<small>{machineDetail}</small>)}</div>
         <hr />
-        <Button role="menuitem" tabIndex={-1} icon={Trash2} variant="ghost" className="homecli-space-menu-delete" disabled={!actionable} title={reason} onClick={() => run(() => actions.remove(space, invoker.current))}>
+        <Button role="menuitem" tabIndex={-1} icon={Trash2} variant="ghost" data-tone="danger" disabled={!actionable} title={reason} onClick={() => run(() => actions.remove(space, invoker.current))}>
           删除 Space 配置…
         </Button>
       </ContextMenu>

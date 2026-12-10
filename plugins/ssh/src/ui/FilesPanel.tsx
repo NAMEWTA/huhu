@@ -640,11 +640,11 @@ export function FilesPanel({
           </span>
           {batch.controls}
           {queuedTransfers && (
-            <Button variant="ghost" icon={Archive} disabled={!ready || busy || !singleArchiveTarget} onClick={() => setArchiveOpen({ name: pickedNames[0]! })}>
+            <Button variant="ghost" icon={Archive} controlSize="compact" disabled={!ready || busy || !singleArchiveTarget} onClick={() => setArchiveOpen({ name: pickedNames[0]! })}>
               归档
             </Button>
           )}
-          <Button variant="danger" icon={Trash2} disabled={!ready || busy} onClick={() => setRemoveSelected(pickedNames)}>
+          <Button variant="danger" icon={Trash2} controlSize="compact" disabled={!ready || busy} onClick={() => setRemoveSelected(pickedNames)}>
             删除
           </Button>
           <IconButton type="button" className="ssh-tool-button" icon={X} label="清除选择" size={14} onClick={() => (fileSelection.clear ?? (() => setSelection(undefined)))()} />

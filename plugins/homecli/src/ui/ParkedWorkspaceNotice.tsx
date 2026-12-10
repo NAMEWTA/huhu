@@ -10,7 +10,7 @@ export function ParkedWorkspaceNotice({ count, onOpen, disabled }: { count?: num
         hint={count ? `这里有 ${count} 个活跃会话，可重新接入原进程。` : "这个 Space 的标签已收起，进程仍在运行。"}
         action={
           onOpen && (
-            <Button icon={Link2} variant="ghost" disabled={disabled} onClick={onOpen}>
+            <Button icon={Link2} variant="ghost" controlSize="compact" disabled={disabled} onClick={onOpen}>
               打开原终端
             </Button>
           )

@@ -131,13 +131,7 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
  * 终端自己的隐藏输入框不拦截还原最大化。
  */
 function innerLayerOpen(doc: Document) {
-  let popover = false;
-  try {
-    popover = doc.querySelector(":popover-open") !== null;
-  } catch {
-    // 没有 :popover-open 的浏览器没有原生 Popover，回退菜单由下面的 data-open 判断。
-  }
-  if (popover || doc.querySelector("dialog[open], [data-fallback='true'][data-open='true']")) return true;
+  if (doc.querySelector("dialog[open], .hu-anchored-popover[data-open]")) return true;
   const focused = doc.activeElement;
   return (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && !focused.classList.contains("xterm-helper-textarea");
 }
@@ -374,7 +368,7 @@ export function ConnectionWorkspace({
       <footer className="ssh-panel-footer" hidden={panelTab !== "files"}>
         <span>{connected && sftpReady ? "SFTP 子系统可用" : "SFTP 尚未就绪"}</span>
         {desktop && (
-          <Button variant="ghost" onClick={onTransfers}>
+          <Button variant="ghost" controlSize="compact" onClick={onTransfers}>
             传输中心
           </Button>
         )}
@@ -421,7 +415,16 @@ export function ConnectionWorkspace({
             ]}
           >
             {(open) => (
-              <Button icon={Plus} onClick={(event) => open(event.currentTarget)}>
+              <Button
+                icon={Plus}
+                aria-haspopup="menu"
+                onClick={(event) => open(event.currentTarget)}
+                onKeyDown={(event) => {
+                  if (event.key !== "ArrowDown") return;
+                  event.preventDefault();
+                  open(event.currentTarget);
+                }}
+              >
                 分栏
               </Button>
             )}
@@ -499,9 +502,10 @@ export function ConnectionWorkspace({
                     <strong>{name}</strong>
                     <RecordTerminal shellId={id} />
                     {move}
-                    {panes.length > 1 && <IconButton icon={ArrowLeftRight} label={`交换 ${name}`} onClick={() => swap(id)} />}
-                    <IconButton icon={max === id ? Minimize : Maximize} label={`${max === id ? "还原" : "最大化"} ${name}`} onClick={() => maximize(max === id ? undefined : id)} />
+                    {panes.length > 1 && <IconButton controlSize="compact" icon={ArrowLeftRight} label={`交换 ${name}`} onClick={() => swap(id)} />}
+                    <IconButton controlSize="compact" icon={max === id ? Minimize : Maximize} label={`${max === id ? "还原" : "最大化"} ${name}`} onClick={() => maximize(max === id ? undefined : id)} />
                     <IconButton
+                      controlSize="compact"
                       icon={X}
                       label={`关闭 ${name}`}
                       disabled={endingBusy}
@@ -527,7 +531,7 @@ export function ConnectionWorkspace({
       <Dialog
         open={active && !!ending}
         title={ending?.shellId ? "关闭正在运行的终端？" : "断开 SSH 连接？"}
-        description={ending ? `此操作会结束 ${ending.count} 个正在运行的终端。` : undefined}
+        {...(ending ? { description: `此操作会结束 ${ending.count} 个正在运行的终端。` } : {})}
         testId="ssh-end-session"
         initialFocusRef={keepTerminal}
         returnFocusRef={endTrigger}

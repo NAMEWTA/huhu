@@ -232,7 +232,7 @@ export function ReviewPanel({
                   <p>{c.noChanges}</p>
                 ) : (
                   file.hunks.map((h, hi) => (
-                    <table key={hi} aria-label={h.header} style={{ fontFamily: "monospace", width: "100%", borderCollapse: "collapse" }}>
+                    <table key={hi} aria-label={h.header} className="homecli-review-diff">
                       <caption style={{ textAlign: "left" }}>{h.header}</caption>
                       <thead>
                         <tr>
@@ -249,9 +249,9 @@ export function ReviewPanel({
                           const here = n === null ? [] : forFile(side, n);
                           return (
                             <Fragment key={`${hi}-${li}`}>
-                              <tr data-testid="diff-line" data-kind={l.kind} style={{ background: l.kind === "add" ? "var(--success-bg, #e6f6ea)" : l.kind === "del" ? "var(--danger-bg, #fdeaea)" : undefined }}>
-                                <td style={{ width: "3.5rem", textAlign: "right", opacity: 0.6 }}>{l.oldLine ?? ""}</td>
-                                <td style={{ width: "3.5rem", textAlign: "right", opacity: 0.6 }}>{l.newLine ?? ""}</td>
+                              <tr data-testid="diff-line" data-kind={l.kind}>
+                                <td className="homecli-review-line-number">{l.oldLine ?? ""}</td>
+                                <td className="homecli-review-line-number">{l.newLine ?? ""}</td>
                                 <td style={{ width: "1.5rem" }}>
                                   {n !== null ? (
                                     <Button

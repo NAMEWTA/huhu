@@ -269,12 +269,6 @@
     color: var(--muted);
   }
 
-  .ssh-module-status .hu-btn,
-  .ssh-panel-footer .hu-btn {
-    min-block-size: 24px;
-    padding-block: 0;
-  }
-
   .ssh-status-hosts {
     margin-inline-start: auto;
   }
@@ -636,11 +630,6 @@
     white-space: nowrap;
     text-overflow: ellipsis;
     font-size: var(--fs-meta);
-  }
-
-  .ssh-terminal-heading .hu-icon-btn {
-    min-inline-size: 24px;
-    min-block-size: 24px;
   }
 
   .ssh-terminal-pane .hu-terminal-wrap:has(.hu-terminal-search[data-search-open="false"]) {

@@ -1,7 +1,7 @@
-import { Button, MobileTerminalControls, readClipboardText, TerminalView, useTextCopy, type TerminalControl, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
+import { Button, ContextMenu, MobileTerminalControls, readClipboardText, TerminalView, useTextCopy, type TerminalControl, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
 import { host, useEngine } from "@huhu/workbench";
 import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 export type TerminalWorkspace = { id: string; revision: number };
 
@@ -34,17 +34,9 @@ function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl
   const [pasteFocus, setPasteFocus] = useState(0);
   const clipboard = useTextCopy(props.writeClipboard);
   const busy = useRef(false);
-  const [menu, setMenu] = useState<{ x: number; y: number; selection: string }>();
-  const menuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const dismiss = (event: PointerEvent) => {
-      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setMenu(undefined);
-    };
-    document.addEventListener("pointerdown", dismiss);
-    menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, [menu]);
+  const surface = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; point: { x: number; y: number }; selection: string }>();
+  const [menuOpen, setMenuOpen] = useState(false);
   const setInput = useCallback((next: TerminalInput | undefined) => {
     input.current = next;
     setMobileInput(() => next);
@@ -93,6 +85,8 @@ function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl
   return (
     <div
       className="homecli-scoped-terminal"
+      ref={surface}
+      tabIndex={-1}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes("Files")) event.preventDefault();
       }}
@@ -120,7 +114,12 @@ function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl
         displayOptions={display}
         {...(preferences.bell && { onBell: () => setFeedback("终端响铃") })}
         referenceLinks
-        onContextRequest={setMenu}
+        onContextRequest={({ x, y, selection }) => {
+          const anchor = surface.current?.querySelector<HTMLTextAreaElement>("textarea.xterm-helper-textarea") ?? surface.current;
+          if (!anchor) return;
+          setMenu({ anchor, point: { x, y }, selection });
+          setMenuOpen(true);
+        }}
         onTerminalInput={setInput}
         onTerminalControl={(next) => {
           control.current = next;
@@ -129,33 +128,27 @@ function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl
         }}
       />
       {menu && (
-        <div
-          ref={menuRef}
-          role="group"
-          aria-label="终端操作"
-          className="homecli-terminal-context"
-          style={{ left: Math.max(0, Math.min(menu.x, window.innerWidth - 174)), top: Math.max(0, Math.min(menu.y, window.innerHeight - 92)) }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              setMenu(undefined);
-              event.stopPropagation();
-            }
-          }}
-        >
+        <ContextMenu anchor={menu.anchor} point={menu.point} open={menuOpen && props.visible !== false && !props.paused} onOpenChange={setMenuOpen} onClosed={() => setMenu(undefined)} aria-label="终端操作" className="hu-action-menu">
           <Button
+            variant="ghost"
+            role="menuitem"
+            tabIndex={-1}
             disabled={!menu.selection}
             onClick={() => {
               void clipboard.copy(menu.selection).then((result) => setFeedback(result === "copied" ? "已复制选区。" : undefined));
-              setMenu(undefined);
+              setMenuOpen(false);
             }}
           >
             复制选区
           </Button>
           <Button
+            variant="ghost"
+            role="menuitem"
+            tabIndex={-1}
             disabled={!control.current?.canInput}
             onClick={() => {
               const original = input.current;
-              setMenu(undefined);
+              setMenuOpen(false);
               void readClipboardText().then((result) => {
                 if (result.status !== "read") {
                   setFeedback(result.status === "denied" ? "剪贴板访问被拒绝，请使用终端的系统粘贴快捷键。" : "当前页面无法读取剪贴板，请使用终端的系统粘贴快捷键。");
@@ -166,7 +159,7 @@ function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl
           >
             粘贴文本
           </Button>
-        </div>
+        </ContextMenu>
       )}
       {feedback && (
         <p className="homecli-terminal-transfer-status" role="status">

@@ -46,16 +46,16 @@ export function WorkspaceCloseDialog({
       }}
       actions={
         <>
-          <Button ref={cancel} variant={single || kind === "space" ? "ghost" : "secondary"} disabled={busy} onClick={onCancel}>
+          <Button ref={cancel} controlSize={single || kind === "space" ? "compact" : "standard"} variant={single || kind === "space" ? "ghost" : "secondary"} disabled={busy} onClick={onCancel}>
             {single && !canTerminate ? "返回" : "取消"}
           </Button>
           {(!single || !canTerminate) && (
-            <Button disabled={busy} variant={kind === "space" ? "primary" : "secondary"} onClick={() => onConfirm(false)}>
+            <Button disabled={busy} controlSize={kind === "space" ? "compact" : "standard"} variant={kind === "space" ? "primary" : "secondary"} onClick={() => onConfirm(false)}>
               仅收起视图
             </Button>
           )}
           {kind !== "space" && canTerminate && (
-            <Button disabled={busy} variant={single ? "secondary" : "danger"} className={single ? "homecli-close-confirm" : undefined} onClick={() => onConfirm(true)}>
+            <Button disabled={busy} variant="danger" controlSize={single ? "compact" : "standard"} onClick={() => onConfirm(true)}>
               {single ? "终止列出的进程" : "终止并关闭"}
             </Button>
           )}

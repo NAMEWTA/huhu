@@ -324,11 +324,6 @@
     font-size: var(--fs-meta);
   }
 
-  .ssh-file-batch .hu-btn {
-    min-block-size: 27px;
-    padding-block: 0;
-  }
-
   .ssh-files-notices {
     display: grid;
     flex: none;
@@ -473,12 +468,6 @@
 
   .ssh-files-compact .ssh-file-value-header {
     padding-inline-end: 4px;
-  }
-
-  .ssh-files-compact .ssh-file-value-header .hu-btn {
-    min-block-size: 24px;
-    padding: 0 2px;
-    font-size: var(--fs-meta);
   }
 
   .ssh-file-name {
