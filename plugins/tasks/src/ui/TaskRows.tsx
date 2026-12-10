@@ -1,10 +1,9 @@
 import { CompletionButton, ContentButton } from "@huhu/ui/controls";
 import type { TaskDispatchSummary, TaskDto, TaskReachableDependent, TaskStatus } from "@huhu/contracts";
-import { IconButton, SwipeActionRow, controlMotion } from "@huhu/ui";
+import { IconButton, SwipeActionRow, controlMotion, VirtualRowGroupRetention } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Bell, Bot, CalendarClock, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch, Plus, SquareCheck } from "lucide-react";
 import { createContext, memo, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { NextBatchRetention } from "./NextTaskWindow.js";
 import { startTimeWaitingReason } from "../shared/task-board.js";
 import { formatInstant, readableReason, relativeDay } from "./format.js";
 import { t } from "./i18n.js";
@@ -219,7 +218,7 @@ function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
 
 /** Only active disclosures and exit animations need to hold a virtual batch. */
 function RetainNextRow({ id, batchKey }: { id: string; batchKey: number }) {
-  const retain = useContext(NextBatchRetention);
+  const retain = useContext(VirtualRowGroupRetention);
   useLayoutEffect(() => {
     if (!retain) return;
     retain(id, batchKey);

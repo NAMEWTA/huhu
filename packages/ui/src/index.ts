@@ -44,3 +44,4 @@ export * from "./components/CollapsibleHeader.js";
 export * from "./components/shared-element.js";
 export { AdjustableSeparator } from "./components/AdjustableSeparator.js";
 export { controlMotion } from "./components/control-motion.js";
+export * from "./components/VirtualRowGroups.js";

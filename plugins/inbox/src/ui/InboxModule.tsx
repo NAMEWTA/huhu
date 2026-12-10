@@ -27,7 +27,8 @@ import {
   awaitImageArrival,
   imageArrivalKey,
   runSharedImageTransition,
-  useCrossfadePaneActive,
+  VirtualRowGroups,
+  useStableRowGroups,
   useMotionPolicy,
   useRetainedValue,
   useWorkbenchFeedback,
@@ -35,7 +36,7 @@ import {
 } from "@huhu/ui";
 import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useReferenceIndex, useTaskAutomationViews, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
 import { Archive, ArrowRight, ArrowUpRight, Check, ChevronRight, CircleCheck, FileText, Inbox, ListFilter, MoreHorizontal, Paperclip, Pencil, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
-import { Suspense, lazy, memo, startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { sourceGroup, sourceLabel, t } from "./i18n.js";
 import { onOpenCaptureRequest, requestOpenCapture } from "./open-capture.js";
 
@@ -152,16 +153,21 @@ interface CaptureListRowProps {
   checked: boolean;
   readOnly: boolean;
   collapsing: boolean;
+  position: number;
+  total: number;
   onSelect(id: string): void;
   onCheck(id: string, checked: boolean): void;
   onDelete(item: Capture, invoker: HTMLElement): void;
   onCollapsed(id: string): void;
 }
 
-const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, readOnly, collapsing, onSelect, onCheck, onDelete, onCollapsed }: CaptureListRowProps) {
+const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, readOnly, collapsing, position, total, onSelect, onCheck, onDelete, onCollapsed }: CaptureListRowProps) {
   return (
     <SwipeActionRow
       className={`inbox-knowledge-inbox-row ${controlMotion.highlight}`}
+      role="listitem"
+      aria-posinset={position}
+      aria-setsize={total}
       data-selected={selected ? "" : undefined}
       label={item.title}
       disabled={readOnly}
@@ -195,77 +201,59 @@ interface CaptureRowsProps extends Pick<CaptureListRowProps, "readOnly" | "onSel
   selected: string | null;
   checked: ReadonlySet<string>;
   goneIds: ReadonlySet<string>;
+  returnId: string | null;
 }
 
-const CAPTURE_ROW_BATCH = 96;
-const CAPTURE_ROWS_PER_BLOCK = 16;
-
-interface CaptureBlock {
-  key: number;
-  rows: Capture[];
-}
-
-// Reuse a block when its first record is removed. Creating a new parent for every
-// following row would also replace focused buttons and in-progress swipe controls.
-function groupCaptureRows(rows: readonly Capture[], previous: readonly CaptureBlock[]): CaptureBlock[] {
-  const membership = new Map<string, number>();
-  let nextKey = 0;
-  for (const block of previous) {
-    nextKey = Math.max(nextKey, block.key + 1);
-    for (const row of block.rows) membership.set(row.id, block.key);
-  }
-  const blocks: CaptureBlock[] = [];
-  const used = new Set<number>();
-  let block: CaptureBlock | undefined;
-  let previousGroup: number | undefined;
-  for (const row of rows) {
-    const group = membership.get(row.id);
-    const startsKnownGroup = group !== undefined && group !== previousGroup;
-    if (!block || startsKnownGroup || (group === undefined && block.rows.length >= CAPTURE_ROWS_PER_BLOCK)) {
-      const key = group !== undefined && !used.has(group) ? group : nextKey++;
-      block = { key, rows: [] };
-      blocks.push(block);
-      used.add(key);
-      previousGroup = group;
+const CaptureRows = memo(function CaptureRows({ rows, selected, checked, goneIds, returnId, ...actions }: CaptureRowsProps) {
+  const batches = useStableRowGroups(rows, 8, 12);
+  const selectedIndex = rows.findIndex((item) => item.id === selected);
+  const livePositions = useMemo(() => {
+    if (!goneIds.size) return null;
+    const positions = new Map<string, number>();
+    for (const item of rows) if (!goneIds.has(item.id)) positions.set(item.id, positions.size + 1);
+    return positions;
+  }, [rows, goneIds]);
+  const pinnedKeys = useMemo(() => {
+    const keys = new Set<number>();
+    for (const { key, start, end } of batches) {
+      for (let index = start; index < end; index++) {
+        const id = rows[index]!.id;
+        if (goneIds.has(id) || id === returnId) {
+          keys.add(key);
+          break;
+        }
+      }
     }
-    block.rows.push(row);
-  }
-  return blocks;
-}
-
-const CaptureRows = memo(function CaptureRows({ rows, selected, checked, goneIds, ...actions }: CaptureRowsProps) {
-  const active = useCrossfadePaneActive();
-  const [shown, setShown] = useState(CAPTURE_ROW_BATCH);
-
-  // The first screen must be interactive on entry. Mount the remainder in bounded commits so DOM
-  // creation for a cold list does not all run inside the tab input task.
-  useEffect(() => {
-    if (!active || shown >= rows.length) return;
-    const frame = requestAnimationFrame(() => {
-      startTransition(() => setShown(Math.min(rows.length, shown + CAPTURE_ROW_BATCH)));
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [active, rows.length, shown]);
-
-  const previous = useRef<readonly CaptureBlock[]>([]);
-  const blocks = useMemo(() => groupCaptureRows(rows, previous.current), [rows]);
-  useLayoutEffect(() => {
-    previous.current = blocks;
-  }, [blocks]);
-
-  let remaining = shown;
-  return blocks.map((block) => {
-    if (remaining <= 0) return null;
-    const visible = block.rows.slice(0, remaining);
-    remaining -= visible.length;
-    return (
-      <div key={block.key} className="inbox-capture-block" style={{ containIntrinsicBlockSize: `auto ${visible.length * 110}px` }}>
-        {visible.map((item) => (
-          <CaptureListRow key={item.id} item={item} selected={item.id === selected} checked={checked.has(item.id)} collapsing={goneIds.has(item.id)} {...actions} />
-        ))}
-      </div>
-    );
-  });
+    return keys;
+  }, [batches, rows, goneIds, returnId]);
+  return (
+    <VirtualRowGroups
+      batches={batches}
+      selectedIndex={selectedIndex}
+      pinnedKeys={pinnedKeys}
+      windowed={rows.length > 64}
+      estimatedRowHeight={110}
+      scrollSelector=".hu-resource-list"
+      rowSelector=".inbox-knowledge-inbox-row"
+      groupClassName="inbox-capture-block"
+      renderBatch={({ start, end }) =>
+        rows
+          .slice(start, end)
+          .map((item, index) => (
+            <CaptureListRow
+              key={item.id}
+              item={item}
+              selected={item.id === selected}
+              checked={checked.has(item.id)}
+              collapsing={goneIds.has(item.id)}
+              position={livePositions?.get(item.id) ?? start + index + 1}
+              total={livePositions?.size ?? rows.length}
+              {...actions}
+            />
+          ))
+      }
+    />
+  );
 });
 
 /** 列表栏管理快速捕获与筛选，读图区显示所选记录及其操作。 */
@@ -285,6 +273,8 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const [selected, setSelected] = useState<string | null>(null);
   // 窄屏下是否停在详情：与选中身份分开保存，返回列表后选中项仍保留，展宽时不丢
   const [reading, setReading] = useState(false);
+  const [revealId, setRevealId] = useState<string | null>(null);
+  const externalFocus = useRef<"reading" | "returning" | null>(null);
   const [layout, setLayout] = useState<MasterDetailLayout>("split");
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -296,6 +286,12 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   // 从图片详情返回时要交还焦点的那张图（按记录 id + 图片路径）；用过一次就清掉
   const [returned, setReturned] = useState<{ id: string; image: string } | null>(null);
   const lastIndex = useRef(0);
+  const focusOrigin = useRef<{ id: string; next?: string | undefined; previous?: string | undefined } | null>(null);
+  const rememberOrigin = useCallback((id: string, order: readonly Capture[]) => {
+    const index = order.findIndex((row) => row.id === id);
+    lastIndex.current = Math.max(0, index);
+    focusOrigin.current = { id, next: index >= 0 ? order[index + 1]?.id : undefined, previous: order[index - 1]?.id };
+  }, []);
   // 窄屏返回会卸载详情：把阅读位置按记录 id 记下，重开同一条时恢复；换成另一条则从顶部开始
   const readingScroll = useRef<{ id: string; top: number } | null>(null);
   const [query, setQuery] = useState("");
@@ -356,6 +352,9 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   useEffect(
     () =>
       onOpenCaptureRequest(engine, ({ id, image }) => {
+        focusOrigin.current = null;
+        setRevealId(id);
+        externalFocus.current = "reading";
         setSelected(id);
         setReading(true);
         setReturned(image === undefined ? null : { id, image });
@@ -386,10 +385,12 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   }, [all, source, query]);
   const items = lists[status];
   // Row callbacks read the committed selection and order without changing identity on every click.
-  const listState = useRef({ selected, items });
+  const origin = focusOrigin.current;
+  const returnId = [origin?.id ?? selected, origin?.next, origin?.previous].find((id) => id && items.some((item) => item.id === id)) ?? items[Math.min(lastIndex.current, items.length - 1)]?.id ?? null;
+  const listState = useRef({ selected, items, returnId });
   useLayoutEffect(() => {
-    listState.current = { selected, items };
-  }, [selected, items]);
+    listState.current = { selected, items, returnId };
+  }, [selected, items, returnId]);
   // 宽屏进入收件箱默认选中第一条，右侧直接显示详情；窄屏停在列表，不自动推入详情
   const firstId = items[0]?.id ?? null;
   useEffect(() => {
@@ -470,38 +471,66 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   }, [reading, selected]);
 
   const clearSelection = () => {
+    setRevealId(null);
+    externalFocus.current = null;
     setSelected(null);
     setReading(false);
   };
-  const select = useCallback((id: string) => {
-    const { selected, items } = listState.current;
-    if (id !== selected) {
-      readingScroll.current = null;
-      if (mainRef.current) mainRef.current.scrollTop = 0;
-    }
-    lastIndex.current = Math.max(
-      0,
-      items.findIndex((c) => c.id === id),
-    );
-    setSelected(id);
-    setReading(true);
-  }, []);
+  const select = useCallback(
+    (id: string) => {
+      const { selected, items } = listState.current;
+      if (id !== selected) {
+        readingScroll.current = null;
+        if (mainRef.current) mainRef.current.scrollTop = 0;
+      }
+      rememberOrigin(id, items);
+      externalFocus.current = null;
+      setSelected(id);
+      setReading(true);
+    },
+    [rememberOrigin],
+  );
   useWebSelection(
     "inbox",
     reading ? selected : null,
     (id) => {
-      if (id && byId.has(id)) select(id);
-      else clearSelection();
+      if (id && byId.has(id)) {
+        select(id);
+        setRevealId(id);
+        externalFocus.current = "reading";
+      } else clearSelection();
     },
     every.isSuccess,
   );
   // 触发行已离开当前分组（归档、转换）时，焦点落到同组相邻行，列表空了就落到「新建」
   const resolveReturnFocus = useCallback(() => {
     const panel = rootRef.current?.querySelector('[role="tabpanel"]:not([inert])');
-    const rows = [...(panel?.querySelectorAll<HTMLElement>('[data-testid="capture-item"]') ?? [])].filter((row) => !row.closest("[data-collapsing]"));
-    const selected = rows.find((row) => row.closest<HTMLElement>("[data-record-id]")?.dataset.recordId === listState.current.selected);
-    return selected ?? rows[Math.min(lastIndex.current, rows.length - 1)] ?? (quickInput.current?.disabled ? searchRef.current : quickInput.current) ?? null;
+    const target = Array.from(panel?.querySelectorAll<HTMLElement>("[data-record-id]") ?? []).find((row) => row.dataset.recordId === listState.current.returnId);
+    return target?.querySelector<HTMLElement>('[data-testid="capture-item"]') ?? (quickInput.current?.disabled ? searchRef.current : quickInput.current) ?? null;
   }, []);
+  useLayoutEffect(() => {
+    if (!revealId || selected !== revealId) return;
+    const item = byId.get(revealId);
+    if (!item) return;
+    if (item.status !== status || !matchesFilter(item, source, query.toLowerCase())) {
+      setStatus(item.status);
+      setSource("");
+      setQuery("");
+      setChecked(new Set());
+      return;
+    }
+    rememberOrigin(item.id, items);
+    if (layout === "split") resolveReturnFocus()?.scrollIntoView?.({ block: "nearest" });
+    setRevealId(null);
+  }, [revealId, selected, byId, status, source, query, items, layout, rememberOrigin, resolveReturnFocus]);
+  useLayoutEffect(() => {
+    if (!reading && externalFocus.current === "returning") {
+      externalFocus.current = null;
+      const target = resolveReturnFocus();
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [reading, resolveReturnFocus]);
   const finishGone = useCallback(
     (id: string) => {
       setGone((rows) => rows.filter(({ item }) => item.id !== id));
@@ -524,13 +553,10 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const deleteRow = useCallback(
     (item: Capture, invoker: HTMLElement) => {
       deleteReturnFocus.current = invoker.closest(".hu-swipe-row")?.querySelector<HTMLElement>(".hu-swipe-row-more") ?? invoker;
-      lastIndex.current = Math.max(
-        0,
-        listState.current.items.findIndex(({ id }) => id === item.id),
-      );
+      rememberOrigin(item.id, listState.current.items);
       openDialog({ kind: "delete", item });
     },
-    [openDialog],
+    [openDialog, rememberOrigin],
   );
 
   async function write(reportError: (message: string | null) => void, run: () => Promise<void>): Promise<boolean> {
@@ -565,11 +591,14 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       }
       return next;
     });
+    // Only mounted controls have a visual exit. Checked records outside the window
+    // still receive the same receipts and immediately leave the logical count.
+    const mounted = new Set(Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[role="tabpanel"]:not([inert]) [data-record-id]') ?? [], (row) => row.dataset.recordId));
     setGone((current) => {
       const next = current.filter(({ item }) => !changes.some(({ before }) => before.id === item.id));
       for (const { before, after } of changes) {
         const index = lists[before.status].findIndex(({ id }) => id === before.id);
-        if (after.status !== before.status && index >= 0 && status === before.status) next.push({ item: before, index });
+        if (after.status !== before.status && index >= 0 && status === before.status && mounted.has(before.id)) next.push({ item: before, index });
       }
       return next.toSorted((a, b) => a.index - b.index);
     });
@@ -703,7 +732,18 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           </div>
         </div>
         <div className="hu-resource-list">
-          <CaptureRows rows={rowsOf(s)} selected={selected} checked={checked} goneIds={goneIds} readOnly={readOnly} onSelect={select} onCheck={checkRow} onDelete={deleteRow} onCollapsed={finishGone} />
+          <CaptureRows
+            rows={rowsOf(s)}
+            returnId={s === status ? returnId : null}
+            selected={selected}
+            checked={checked}
+            goneIds={goneIds}
+            readOnly={readOnly}
+            onSelect={select}
+            onCheck={checkRow}
+            onDelete={deleteRow}
+            onCollapsed={finishGone}
+          />
           {list.length === 0 ? (
             <EmptyState
               icon={Inbox}
@@ -742,7 +782,10 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
         masterWidth="clamp(290px, 29%, 385px)"
         open={selected !== null && reading}
         backLabel={t.title}
-        onBack={() => setReading(false)}
+        onBack={() => {
+          if (externalFocus.current === "reading") externalFocus.current = "returning";
+          setReading(false);
+        }}
         onLayoutChange={setLayout}
         resolveReturnFocus={resolveReturnFocus}
         testId="inbox-pane"
@@ -818,6 +861,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
               label="收集状态"
               value={status}
               onChange={(s) => {
+                focusOrigin.current = null;
                 setStatus(s);
                 clearSelection();
                 setChecked(new Set());

@@ -1,12 +1,11 @@
 import type { TaskDto } from "@huhu/contracts";
-import { Banner, Button, EmptyState, IconButton } from "@huhu/ui";
+import { Banner, Button, EmptyState, IconButton, VirtualRowGroups, useStableRowGroups, type VirtualRowGroup } from "@huhu/ui";
 import { Ellipsis, ListTodo, PanelLeft, SlidersHorizontal } from "lucide-react";
-import { memo, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useMemo, useRef, type ReactNode } from "react";
 import type { DependencyIndex } from "../shared/dependency-index.js";
 import { RailList, RailNote, useRail } from "./TaskFolderViews.js";
 import { TaskCalendar } from "./TaskCalendar.js";
 import { NextDetailSelection, TaskGroup, TaskRow, type RowContext, type RowData } from "./TaskRows.js";
-import { NextTaskWindow, type NextRowBatch } from "./NextTaskWindow.js";
 import { relativeDay } from "./format.js";
 import { type CompletedDay, type NextSection } from "./task-lists.js";
 import { t } from "./i18n.js";
@@ -148,46 +147,6 @@ export function NextHeaderActions({ filters, onOpen }: { filters: readonly { id:
   );
 }
 
-const NEXT_BATCH_SIZE = 24;
-const NEXT_BATCH_LIMIT = 32;
-
-interface NextRowLayout {
-  tasks: readonly TaskDto[];
-  batches: NextRowBatch[];
-  nextKey: number;
-}
-
-function groupNextRows(tasks: readonly TaskDto[], previous?: NextRowLayout): NextRowLayout {
-  const batches: NextRowBatch[] = [];
-  let nextKey = previous?.nextKey ?? 0;
-  let key = previous?.batches[0]?.key ?? nextKey++;
-  let start = 0;
-
-  function append(end: number) {
-    while (end - start > NEXT_BATCH_LIMIT) {
-      batches.push({ key, start, end: start + NEXT_BATCH_SIZE });
-      start += NEXT_BATCH_SIZE;
-      key = nextKey++;
-    }
-    if (end > start) batches.push({ key, start, end });
-    start = end;
-  }
-
-  if (previous && previous.batches.length > 1) {
-    // Keep a boundary at the first surviving row in each batch so a routine
-    // insertion or removal does not remount controls in every later batch.
-    const positions = new Map(tasks.map(({ id }, index) => [id, index]));
-    for (const batch of previous.batches.slice(1)) {
-      const boundary = previous.tasks.slice(batch.start, batch.end).find(({ id }) => (positions.get(id) ?? -1) >= start);
-      if (!boundary) continue;
-      append(positions.get(boundary.id)!);
-      key = batch.key;
-    }
-  }
-  append(tasks.length);
-  return { tasks, batches, nextKey };
-}
-
 interface NextRowProps {
   tasks: readonly TaskDto[];
   data: RowData;
@@ -195,7 +154,7 @@ interface NextRowProps {
   fresh: ReadonlySet<string>;
 }
 
-const NextBatch = memo(function NextBatch({ tasks, data, selectedId, fresh, start, end, batchKey }: NextRowProps & { batchKey: number } & Pick<NextRowBatch, "start" | "end">) {
+const NextBatch = memo(function NextBatch({ tasks, data, selectedId, fresh, start, end, batchKey }: NextRowProps & { batchKey: number } & Pick<VirtualRowGroup, "start" | "end">) {
   const ctx: RowContext = { ...data, selectedId };
   return (
     <>
@@ -207,26 +166,37 @@ const NextBatch = memo(function NextBatch({ tasks, data, selectedId, fresh, star
 });
 
 function NextRows({ tasks, data, selectedId, fresh }: NextRowProps) {
-  const [previous, setLayout] = useState(() => groupNextRows(tasks));
-  const layout = previous.tasks === tasks ? previous : groupNextRows(tasks, previous);
-  if (layout !== previous) setLayout(layout);
+  const batches = useStableRowGroups(tasks, 24, 32);
 
   // Only expandable chains can reference a selection outside their own batch.
   const chainBatches = useMemo(() => {
     const keys = new Set<number>();
-    for (const { key, start, end } of layout.batches) {
+    for (const { key, start, end } of batches) {
       if (tasks.slice(start, end).some(data.hasFollowing)) keys.add(key);
     }
     return keys;
-  }, [layout, tasks, data.hasFollowing]);
+  }, [batches, tasks, data.hasFollowing]);
   const selectedIndex = selectedId === null ? -1 : tasks.findIndex(({ id }) => id === selectedId);
-  const windowed = layout.batches.length > 3;
-  const renderBatch = ({ key, start, end }: NextRowBatch) => (
+  const windowed = batches.length > 3;
+  const renderBatch = ({ key, start, end }: VirtualRowGroup) => (
     <NextDetailSelection.Provider value={chainBatches.has(key) ? selectedId : null}>
       <NextBatch batchKey={key} tasks={tasks} data={data} selectedId={selectedIndex >= start && selectedIndex < end ? selectedId : null} fresh={fresh} start={start} end={end} />
     </NextDetailSelection.Provider>
   );
-  return <NextTaskWindow batches={layout.batches} selectedIndex={selectedIndex} windowed={windowed} renderBatch={renderBatch} />;
+  return (
+    <VirtualRowGroups
+      scrollSelector=".tasks-scroll"
+      rowSelector=".tasks-row"
+      headingSelector="h2"
+      rowGap={1}
+      estimatedRowHeight={58}
+      groupClassName="tasks-next-row-batch"
+      batches={batches}
+      selectedIndex={selectedIndex}
+      windowed={windowed}
+      renderBatch={renderBatch}
+    />
+  );
 }
 
 export function NextBody({

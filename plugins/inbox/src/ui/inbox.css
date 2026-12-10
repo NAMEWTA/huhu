@@ -246,10 +246,6 @@
     font-size: 12px;
     color: var(--success-text);
   }
-  /* One visibility check per block during resize. All records remain in keyboard and document order. */
-  .inbox-capture-block:not(:first-child):not(:has([data-collapsing])) {
-    content-visibility: auto;
-  }
   .inbox-knowledge-inbox-filters > .inbox-source-reveal {
     grid-column: 1 / -1;
   }

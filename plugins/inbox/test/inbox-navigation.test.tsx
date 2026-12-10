@@ -95,6 +95,7 @@ beforeEach(() => {
       observe() {
         observers.add(this.callback);
       }
+      unobserve() {}
       disconnect() {
         observers.delete(this.callback);
       }
@@ -113,6 +114,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   host.remove();
+  delete document.documentElement.dataset.density;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -189,34 +191,51 @@ test("removing a preceding capture preserves the focused control at a render-blo
   expect(target.closest(".inbox-capture-block")).toBe(blocks[1]);
 });
 
-test("a large list is usable on entry and mounts the remaining rows in bounded batches", async () => {
-  store.rows = Array.from({ length: 202 }, (_, index) => row(`capture-${index}`, `收集 ${index}`, "pending"));
-  let nextId = 0;
-  const frames = new Map<number, FrameRequestCallback>();
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    frames.set(++nextId, callback);
-    return nextId;
+test.each([
+  ["compact", 82],
+  ["default", 96],
+  ["touch", 118],
+] as const)("千条收集在 %s 行高下保留逻辑位置、勾选与归档后的原相邻项", async (density, height) => {
+  paneWidth = 700;
+  document.documentElement.dataset.density = density;
+  store.rows = Array.from({ length: 1000 }, (_, index) => row(`capture-${index}`, `收集 ${index}`, "pending"));
+  // jsdom supplies no boxes. Use explicit measurements here; the browser test
+  // below the plugin exercises the actual CSS at each density.
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    if (this.classList.contains("inbox-capture-block")) return this.childElementCount * height;
+    if (this.classList.contains("inbox-knowledge-inbox-row")) return height;
+    return this.classList.contains("hu-resource-list") ? 600 : 0;
   });
-  vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
-  const nextFrame = () =>
-    act(async () => {
-      const callbacks = [...frames.values()];
-      frames.clear();
-      for (const callback of callbacks) callback(performance.now());
-    });
-
+  vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+    return [this.getBoundingClientRect()] as unknown as DOMRectList;
+  });
   await mount();
-  const firstRows = rows();
-  expect(firstRows).toHaveLength(96);
-  expect(tab("pending").textContent).toBe("待处理202");
-  click(firstRows[2]!);
-  expect(heading()).toBe("收集 199");
+  const list = host.querySelector<HTMLElement>(".hu-resource-list")!;
+  const at = (position: number) => list.querySelector<HTMLElement>(`[role="listitem"][aria-posinset="${position}"]`);
+  expect(tab("pending").textContent).toBe("待处理1000");
+  expect(rows().length).toBeLessThan(100);
+  expect(at(1000)?.getAttribute("aria-setsize")).toBe("1000");
+  expect(at(501)).toBeNull();
 
-  await nextFrame();
-  expect(rows()).toHaveLength(192);
-  await nextFrame();
-  expect(rows()).toHaveLength(202);
-  expect(rows().slice(0, firstRows.length)).toEqual(firstRows);
+  act(() => {
+    list.scrollTop = 500 * height;
+    list.dispatchEvent(new Event("scroll"));
+  });
+  const original = at(501)!;
+  const next = at(502)!.querySelector<HTMLButtonElement>('[data-testid="capture-item"]')!;
+  const check = original.querySelector<HTMLInputElement>("input")!;
+  click(check);
+  expect(check.checked).toBe(true);
+  const trigger = original.querySelector<HTMLButtonElement>('[data-testid="capture-item"]')!;
+  act(() => trigger.focus());
+  click(trigger);
+  expect(heading()).toBe("收集 499");
+  const archive = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent?.includes("归档记录"))!;
+  await act(async () => archive.click());
+  click(back()!);
+  expect(tab("pending").textContent).toBe("待处理999");
+  expect(document.activeElement).toBe(next);
+  expect(next.closest("[role=listitem]")?.getAttribute("aria-posinset")).toBe("501");
 });
 
 test("wide: selecting the same long record keeps the reading position, another record starts at the top", async () => {
