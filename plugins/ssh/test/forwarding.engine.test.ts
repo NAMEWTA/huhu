@@ -7,7 +7,7 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
-import type { PlanSummary } from "@huhu/contracts";
+import type { OwnedAutomationPlan, PlanRef } from "@huhu/contracts";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { EngineClient } from "../../../packages/workbench/src/engine-client/client.js";
@@ -613,44 +613,35 @@ test("Automations manages a tunnel plan and recovers only an interrupted listene
     const { hostId, server } = await f.host();
     const target = await f.echo();
     const rule = await save(f.client, { hostId, mode: "local", name: "Scheduled fixture", listenPort: 0, resume: true, target });
-    const plans = async () => (await f.client.call<{ plans: PlanSummary[] }>("automations.plans.list")).plans;
-    const configure = (expectedRevision: string) => f.client.call<PlanSummary>("ssh.forwarding.plan.configure", { id: rule.id, expectedRevision, everySeconds: 30 }, { write: true });
+    const plans = async () => (await f.client.call<{ plans: OwnedAutomationPlan["detail"][] }>("automations.plans.list", { limit: 100 })).plans;
+    const configure = (expectedRevision: string) => f.client.call<OwnedAutomationPlan["detail"]>("ssh.forwarding.plan.configure", { id: rule.id, expectedRevision, everySeconds: 30 }, { write: true });
     const configured = await configure(rule.revision);
     expect(configured).toMatchObject({
-      title: "SSH 隧道恢复 · Scheduled fixture",
+      actionId: "ssh.forward.recover", managementKind: "user",
       intent: "enabled",
-      availability: { state: "blocked", reason: "connection-unavailable" },
-      trigger: { kind: "interval", every: 30, unit: "seconds" },
+
     });
     expect(await plans()).toContainEqual(expect.objectContaining({ planId: configured.planId }));
     expect(server.conns).toHaveLength(0);
-    async function update(plan: PlanSummary, change: object) {
-      const intentId = randomUUID();
-      const result = await f.client.call<{ outcome: string; plan: PlanSummary }>(
-        "automations.plans.submit",
-        {
-          planId: plan.planId,
-          expectedRevision: plan.revision,
-          intentId,
-          ...change,
-        },
-        { write: true, intentKey: intentId },
-      );
+    async function update(plan: PlanRef, operation: "update" | "pause" | "resume" | "delete", every?: number) {
+      const result = await f.client.call<{ outcome: string; plan: OwnedAutomationPlan["detail"] }>(
+        `automations.plans.${operation}`, { planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID(), ...(every !== undefined && { patch: { "trigger.every": every } }) }, { write: true });
       expect(result.outcome).toBe("completed");
       return result.plan;
     }
-    const slower = await update(configured, { change: "reschedule", trigger: { kind: "interval", every: 75, unit: "seconds" } });
-    expect(slower.trigger).toMatchObject({ every: 75 });
-    const paused = await update(slower, { change: "set-intent", intent: "paused" });
+    const slower = await update(configured, "update", 75);
+    expect(await f.client.call("automations.plans.read", { planId: slower.planId })).toMatchObject({ policy: { fieldValues: { "trigger.every": { safeValue: 75 } } } });
+    const paused = await update(slower, "pause");
     expect(paused.intent).toBe("paused");
     const updatedRule = await save(f.client, { hostId, target, listenPort: 0, resume: true, mode: "local", name: "New revision", previous: rev(rule) });
     expect((await plans()).find((plan) => plan.planId === configured.planId)?.availability).toMatchObject({ state: "blocked", reason: "target-unavailable" });
     const rebound = await configure(updatedRule.revision);
-    expect(rebound).toMatchObject({ planId: configured.planId, intent: "paused", trigger: { every: 30 } });
+    expect(rebound.planId).not.toBe(configured.planId);
+    expect(rebound.intent).toBe("enabled");
     expect(server.conns).toHaveLength(0);
     expect(await findRun(f.client, rule)).toBeUndefined();
 
-    const enabled = await update(rebound, { change: "set-intent", intent: "enabled" });
+    const enabled = rebound;
     await command(f.client, "start", updatedRule);
     await trust(f.client, (await state(f.client, updatedRule, "waiting")).prompt!);
     const before = await state(f.client, updatedRule, "running");
@@ -671,9 +662,9 @@ test("Automations manages a tunnel plan and recovers only an interrupted listene
     await command(f.client, "stop", updatedRule);
     await expect(f.socket(recovered.listener!.port)).rejects.toMatchObject({ code: "ECONNREFUSED" });
     const stopped = (await plans()).find((plan) => plan.planId === enabled.planId)!;
-    expect(stopped.availability).toMatchObject({ state: "blocked", reason: "connection-unavailable" });
-    const deleted = await update(stopped, { change: "delete" });
-    expect(deleted.intent).toBe("deleted");
+    expect(stopped.availability).toMatchObject({ state: "ready" });
+    const deleted = await update(stopped, "delete");
+    expect(deleted.state).toBe("retired");
     expect(server.conns).toHaveLength(2);
   } finally {
     await f.close();

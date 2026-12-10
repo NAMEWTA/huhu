@@ -176,7 +176,7 @@ export class Monitors {
     }
   }
 
-  async sampleDashboard(id: string, context: Parameters<ScopedAutomationHandlers["execute"]>[1]): Promise<"skipped" | void> {
+  async sampleDashboard(id: string, context: Parameters<ScopedAutomationHandlers["execute"]>[1]): Promise<"completed" | "skipped" | "partial" | "failed"> {
     const run = this.dashboards.get(id);
     if (run?.state !== "running") return "skipped";
     context.assertAdmissible();
@@ -190,8 +190,10 @@ export class Monitors {
         return true;
       }),
     );
-    for (const sample of samples) if (sample.status === "rejected") throw sample.reason;
-    if (!samples.some((sample) => sample.status === "fulfilled" && sample.value)) return "skipped";
+    context.signal.throwIfAborted();
+    const sampled = samples.some((sample) => sample.status === "fulfilled" && sample.value);
+    if (samples.some((sample) => sample.status === "rejected")) return sampled ? "partial" : "failed";
+    return sampled ? "completed" : "skipped";
   }
 
   save(input: SaveMonitorPanel, signal: AbortSignal, scope?: MonitorPanelScope) {

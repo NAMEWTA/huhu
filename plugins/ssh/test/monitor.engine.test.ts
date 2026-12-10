@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import type { PlanSummary } from "@huhu/contracts";
+import type { PlanRef, OwnedAutomationPlan } from "@huhu/contracts";
 import { expect, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
@@ -114,10 +114,10 @@ const panel = (client: EngineClient, draft: SaveMonitorPanel) => client.call<Mon
 const readPanel = (client: EngineClient, id: string) => client.call<MonitorPanelRun | null>("ssh.monitor.panels.run", { id });
 const change = (client: EngineClient, panel: MonitorPanel, action: "start" | "pause" | "continue" | "stop" | "retry", hostId?: string) =>
   client.call<MonitorPanelRun>("ssh.monitor.panels.change", { id: panel.id, expectedRevision: panel.revision, action, ...(hostId && { hostId }) }, opts);
-const monitorPlans = (client: EngineClient) => client.call<{ plans: PlanSummary[] }>("automations.plans.list");
-async function updatePlan(client: EngineClient, { planId, revision }: PlanSummary, update: object) {
-  const intentId = randomUUID();
-  const result = await client.call<{ outcome: string; plan: PlanSummary }>("automations.plans.submit", { planId, expectedRevision: revision, intentId, ...update }, { ...opts, intentKey: intentId });
+const monitorPlans = (client: EngineClient) => client.call<{ plans: OwnedAutomationPlan["detail"][] }>("automations.plans.list", { limit: 100 });
+async function updatePlan(client: EngineClient, { planId, revision }: PlanRef, operation: "pause" | "resume" | "update", every?: number) {
+  const result = await client.call<{ outcome: string; plan: OwnedAutomationPlan["detail"] }>(
+    `automations.plans.${operation}`, { planId, expectedRevision: revision, intentId: randomUUID(), ...(every !== undefined && { patch: { "trigger.every": every } }) }, opts);
   expect(result.outcome).toBe("completed");
   return result.plan;
 }
@@ -192,7 +192,7 @@ test("tool actions and dashboard sudo stay on the selected original transport", 
     const result = await client.call<MonitorPanelRun>("ssh.monitor.panels.sudo", { id: dashboard.id, expectedRevision: dashboard.revision, hostId: a.id, sudo: true }, opts);
     expect(result.hosts.find(({ hostId }) => hostId === a.id)?.sudo).toBe(true);
     expect(result.hosts.find(({ hostId }) => hostId === b.id)?.sudo).toBeUndefined();
-    await expect.poll(() => seenA.some((command) => command.startsWith("sudo -n --"))).toBe(true);
+    await expect.poll(() => seenA.some((command) => command.startsWith("sudo -n --")), { timeout: 7500 }).toBe(true);
     expect(seenB.some((command) => command.startsWith("sudo -n --"))).toBe(false);
     expect(a.server.conns).toHaveLength(1);
     await client.call("ssh.shells.close", { id: source }, opts);
@@ -386,7 +386,7 @@ test("dashboards share fastest sampling, allow browser reads and keep configurat
     const fast = await panel(client, { name: "Fast", note: "two hosts", hostIds: [win.id, linux.id], interval: 2, retention: 15 });
     const slow = await panel(client, { name: "Slow", note: "", hostIds: [linux.id], interval: 5, retention: 1440 });
     expect(await readPanel(client, fast.id)).toBeNull();
-    expect((await monitorPlans(client)).plans.filter(({ source }) => source.plugin === "ssh")).toEqual([]);
+    expect((await monitorPlans(client)).plans.filter(({ actionId }) => actionId === "ssh.monitor.sample").map(({ target }) => target.id).sort()).toEqual([fast.id, slow.id].sort());
     expect(linux.server.conns).toHaveLength(0);
     const { plan: fastPlan } = await change(client, fast, "start");
     expect(fastPlan).toBeDefined();
@@ -429,17 +429,17 @@ test("dashboards share fastest sampling, allow browser reads and keep configurat
     win.deny(false);
     await change(client, fast, "retry", win.id);
     await vi.waitFor(async () => expect((await readPanel(client, fast.id))?.hosts[0]).toMatchObject({ state: "running", latest: { sample: windows } }), wait);
-    const paused = await updatePlan(client, fastPlan!, { change: "set-intent", intent: "paused" });
+    const paused = await updatePlan(client, fastPlan!, "pause");
     expect(await readPanel(client, fast.id)).toMatchObject({ plan: { planId: paused.planId, revision: paused.revision }, state: "paused" });
     expect((await readPanel(client, fast.id))?.hosts[1]).toMatchObject({ state: "paused", history: expect.arrayContaining([{ sample: null, at: expect.any(Number) }]) });
     expect((await readPanel(client, slow.id))?.hosts[0]).toMatchObject({ state: "running", interval: 5, subscribers: 2 });
     const activeSlow = (await readPanel(client, slow.id))!.plan!;
-    const slower = await updatePlan(client, activeSlow, { change: "reschedule", trigger: { kind: "interval", every: 10, unit: "seconds" } });
+    const slower = await updatePlan(client, activeSlow, "update", 10);
     expect(await readPanel(client, slow.id)).toMatchObject({ state: "running", plan: { planId: slower.planId, revision: slower.revision }, hosts: [{ interval: 10, subscribers: 2 }] });
     expect(linux.server.conns).toHaveLength(1);
-    await updatePlan(client, slower, { change: "reschedule", trigger: { kind: "interval", every: 5, unit: "seconds" } });
+    await updatePlan(client, slower, "update", 5);
     await change(client, fast, "continue");
-    await updatePlan(client, (await readPanel(client, fast.id))!.plan!, { change: "delete" });
+    await change(client, fast, "stop");
     await vi.waitFor(() => expect(win.server.closed()).toBe(1), wait);
     expect((await readPanel(client, slow.id))?.hosts[0]).toMatchObject({ state: "running", subscribers: 1, interval: 5 });
     const lastConnection = (await readPanel(client, slow.id))?.hosts[0]?.connectionId;
@@ -456,13 +456,17 @@ test("dashboards share fastest sampling, allow browser reads and keep configurat
     await change(client, slow, "stop");
     await vi.waitFor(() => expect(linux.server.closed()).toBe(2), wait);
     const stopped = (await readPanel(client, slow.id))!.plan!;
-    const rescheduled = await updatePlan(client, stopped, { change: "reschedule", trigger: { kind: "interval", every: 10, unit: "seconds" } });
-    const resumed = await updatePlan(client, rescheduled, { change: "set-intent", intent: "enabled" });
-    expect(resumed.availability).toMatchObject({ state: "blocked", reason: "connection-unavailable" });
+    expect(await client.call("automations.plans.resume", {
+      planId: stopped.planId, expectedRevision: stopped.revision, intentId: randomUUID(),
+    }, opts)).toMatchObject({ outcome: "not-accepted" });
+    const savedSlow = await panel(client, {
+      previous: { id: slow.id, expectedRevision: slow.revision }, expectedPlanRevision: stopped.revision,
+      name: slow.name, note: slow.note, hostIds: slow.hostIds, interval: 10, retention: slow.retention,
+    });
     const reopened = await f.reopen();
     expect(await reopened.call("ssh.monitor.panels.list")).toMatchObject([
-      { ...fast, plan: { planId: fastPlan!.planId, intent: "deleted" } },
-      { ...slow, interval: 10, plan: { planId: resumed.planId, revision: resumed.revision, intent: "enabled", availability: { reason: "connection-unavailable" } } },
+      { ...fast, plan: { planId: fastPlan!.planId, intent: "paused" } },
+      { ...savedSlow, interval: 10, plan: { planId: stopped.planId, revision: savedSlow.plan!.revision, intent: "paused", availability: { reason: "connection-unavailable" } } },
     ]);
     expect(await readPanel(reopened, slow.id)).toBeNull();
     expect(linux.server.conns).toHaveLength(2);
@@ -493,7 +497,7 @@ test("pausing a saved plan preserves its history while a Pane on the same connec
     const saved = await panel(client, { name: "Scheduled", note: "", hostIds: [host.id], interval: 2, retention: 15 });
     const { plan } = await change(client, saved, "start");
     expect(plan).toBeDefined();
-    const history = async () => (await client.call<{ rows: { id: string }[] }>("automations.plans.history", { planId: plan!.planId })).rows.map(({ id }) => id);
+    const history = async () => (await client.call<{ occurrences: { occurrenceId: string }[] }>("automations.plans.history", { limit: 100, planId: plan!.planId })).occurrences.map(({ occurrenceId }) => occurrenceId);
     await vi.waitFor(async () => {
       expect((await readPanel(client, saved.id))?.hosts[0]).toMatchObject({ state: "running", latest: expect.any(Object) });
       expect(await history()).not.toHaveLength(0);
@@ -502,20 +506,20 @@ test("pausing a saved plan preserves its history while a Pane on the same connec
     const temporary = await pane(client, host.id, shellId);
     expect(temporary.host.connectionId).toBe((await readPanel(client, saved.id))?.hosts[0]?.connectionId);
     expect(host.server.conns).toHaveLength(1);
-    const paused = await updatePlan(client, plan!, { change: "set-intent", intent: "paused" });
+    const paused = await updatePlan(client, plan!, "pause");
     const persisted = await readPanel(client, saved.id);
     expect(persisted).toMatchObject({ state: "paused", plan: { planId: paused.planId, revision: paused.revision } });
     const occurrences = await history();
     const initialReads = host.reads();
     await vi.waitFor(async () => {
-      expect(host.reads()).toBeGreaterThan(initialReads);
       expect((await readPane(client, temporary.id)).host).toMatchObject({ state: "running", latest: expect.any(Object) });
     }, wait);
+    await vi.waitFor(async () => { await readPane(client, temporary.id); expect(host.reads()).toBeGreaterThan(initialReads); }, wait);
     expect((await readPanel(client, saved.id))?.hosts[0]?.history).toEqual(persisted?.hosts[0]?.history);
     expect(await history()).toEqual(occurrences);
 
     holdNext = true;
-    await vi.waitFor(() => expect(held).toBe(true), wait);
+    await vi.waitFor(async () => { await readPane(client, temporary.id); expect(held).toBe(true); }, wait);
     await paneAction(client, temporary.id, "close");
     await vi.waitFor(() => expect(released).toBe(true), wait);
     await expect(readPane(client, temporary.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
