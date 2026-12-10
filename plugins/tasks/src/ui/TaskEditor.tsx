@@ -463,7 +463,7 @@ export function TaskEditor({
   );
   const tagsField = (
     <Field label={t.editor.tags} htmlFor={tagId}>
-      <div className="hu-tw-tag-input" data-testid="task-tags">
+      <div className="tasks-tag-field" data-testid="task-tags">
         {draft.tags.map((tag) => (
           <span key={tag} className="tasks-tag">
             {tag}
@@ -483,6 +483,7 @@ export function TaskEditor({
         ))}
         <input
           id={tagId}
+          data-control-size="compact"
           value={tagInput}
           placeholder={t.editor.tagPlaceholder}
           onCompositionStart={() => {

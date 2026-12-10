@@ -913,7 +913,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                         </Button>
                       ) : null}
                       {cur.status === "processed" && cur.result ? (
-                        <div className="hu-knowledge-converted-result">
+                        <div className="inbox-converted-result">
                           <span className={`inbox-knowledge-result-check ${controlMotion.popIn}`} key={cur.version}>
                             <Check size={22} aria-hidden />
                           </span>
@@ -922,6 +922,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                             <ConvertedTarget result={cur.result} onNavigate={onNavigate} />
                             <Button
                               variant="ghost"
+                              controlSize="compact"
                               icon={Undo2}
                               disabled={readOnly}
                               loading={busy}
@@ -1067,6 +1068,7 @@ function ConvertedTarget({ result, onNavigate }: { result: NonNullable<Capture["
       {destination && onNavigate ? (
         <Button
           variant="ghost"
+          controlSize="compact"
           icon={ArrowUpRight}
           onClick={() => {
             if (kind === "task") {

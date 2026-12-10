@@ -222,7 +222,7 @@ test("categories are a tablist whose counts match the lists and whose switch cle
   expect(rows().map((button) => button.textContent)).toEqual([expect.stringContaining("已整理的想法")]);
   expect(host.querySelector('[role="tabpanel"]')?.getAttribute("aria-labelledby")).toBe(tab("processed").id);
   expect(heading()).toBe("已整理的想法");
-  expect(host.querySelector(".hu-knowledge-converted-result")).not.toBeNull();
+  expect(host.querySelector(".inbox-converted-result")).not.toBeNull();
 });
 
 test("an empty category shows its own empty state and a cleared detail", async () => {
