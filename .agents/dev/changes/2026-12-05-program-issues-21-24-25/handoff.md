@@ -4,7 +4,7 @@
 
 ## 12 月 11 日 01:44
 
-任务详情已在完整淡入和可编辑状态的口径下测到六组打开慢帧均低于 5%；三组关闭恰为 5.00%。收件箱共享窗口化已通过三密度滚轮和跨组键盘、批选、H5 直达第 501 条与原控件返焦。账本的六种交互两主题均通过。首轮七项原型实屏走查发现邮件地址折行与计划技术字段占首屏，邮件已通过双端重拍。旧基线 Electron 已实采 288 格；旧 Web 的登录与设置支持范围正在以原版服务复核。已回收 t2f6、t2f4 的 HC，t2f4 检出已移除；t2f6 原检出仍用于历史 Web 制品。公开正式版为 v0.0.3，远端 main 为 `c38e8c9443a3`，五个 Issue 均为 OPEN。[性能原始指标](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md) · [七项图对](../2026-12-06-whole-project-ux-and-apple-motion/evidences/13-seven-prototype-screen-pairs.md) · [收件箱窗口旅程](../../../../temp/dev/2026-12-10-seven-release/window-presence-inbox-long-list.log)
+任务详情已在完整淡入和可编辑状态的口径下测到六组打开慢帧均低于 5%；三组关闭恰为 5.00%。收件箱共享窗口化已通过三密度滚轮和跨组键盘、批选、H5 直达第 501 条与原控件返焦。账本的六种交互两主题均通过。首轮七项原型实屏走查发现邮件地址折行与计划技术字段占首屏，邮件已通过双端重拍。旧基线 Electron 已实采 288 格；旧 Web 的登录与设置支持范围正在以原版服务复核。已回收 t2f6、t2f4 的 HC，t2f4 检出已移除；t2f6 原检出仍用于历史 Web 制品。公开正式版为 v0.0.3，远端 main 为 `c38e8c9443a3`，五个 Issue 均为 OPEN。[性能原始指标](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md) · [七项图对](../2026-12-06-whole-project-ux-and-apple-motion/evidences/01-prototype-alignment.md) · [收件箱窗口旅程](../../../../temp/dev/2026-12-10-seven-release/window-presence-inbox-long-list.log)
 
 ## 12 月 11 日开发候选实测
 
@@ -13,23 +13,23 @@
 
 ## 12 月 11 日部署和工作台验证
 
-Linux Server 已在 systemd 中停止并重启原资料库。Compose 的首次启动定位到 Debian 镜像缺少随包 Node 的 libatomic 依赖，已修 Dockerfile，等待新包复验。桌面时区、70 天离线恢复、固定提示词编辑、扫描结果定位原 HC 会话通过。正式候选仍待冻结。[部署](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md) · [中心旅程](../2026-12-05-issue-24-automations-refactor/evidences/08-workbench-ui-and-source-views.md) · [千条任务详情的剩余开销](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+Linux Server 已在 systemd 中停止并重启原资料库。Compose 的首次启动定位到 Debian 镜像缺少随包 Node 的 libatomic 依赖，已修 Dockerfile，等待新包复验。桌面时区、70 天离线恢复、固定提示词编辑、扫描结果定位原 HC 会话通过。正式候选仍待冻结。[部署](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md) · [中心旅程](../2026-12-05-issue-24-automations-refactor/evidences/08-workbench-ui-and-source-views.md) · [千条任务详情的剩余开销](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md)
 
 ## 12 月 11 日开发验证
 
-同一 Linux 开发安装包的六条实包用例集中跑过，另在该包上完成后台派遣、问答、恢复和人工完成的 T7.2。G1、AU13 与 NX10 在开发桌面分别通过。千条任务详情打开的非 GC 长任务已从 18 降至 10，慢帧仍超预算，正式版本待冻结。[六条实包用例](../../../../temp/dev/2026-12-10-seven-release/packaged-six-restored.log) · [任务旅程](../2026-12-05-issue-27-task-tree-and-detail/evidences/06-integrated-acceptance.md) · [性能对照](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+同一 Linux 开发安装包的六条实包用例集中跑过，另在该包上完成后台派遣、问答、恢复和人工完成的 T7.2。G1、AU13 与 NX10 在开发桌面分别通过。千条任务详情打开的非 GC 长任务已从 18 降至 10，慢帧仍超预算，正式版本待冻结。[六条实包用例](../../../../temp/dev/2026-12-10-seven-release/packaged-six-restored.log) · [任务旅程](../2026-12-05-issue-27-task-tree-and-detail/evidences/06-integrated-acceptance.md) · [性能对照](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md)
 
 ## Linux 开发安装包与性能实测
 
 `8213f4cf3` 的 AppImage 已通过普通终端重连和固定命令的批准、启动、撤销。任务扫描的具体原因在工作台预览核对，运行历史核对原任务与派遣。CLI 导出的资料库包恢复后，桌面显式启用 Mail、Safe 并核对恢复的数据。两条旅程在同一安装包上通过。[安装包证据](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/07-e2e-and-acceptance-suite-rewrite.md) · [两条复验](../../../../temp/dev/2026-12-10-seven-release/packaged-scan-restore.log)
 
-千条任务关闭详情的六组慢帧率均降至 2.5% 以内。打开详情仍有 18 个非 GC 长任务及 38.75%–47.5% 慢帧。正式候选尚未冻结。[240 个采样窗口](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+千条任务关闭详情的六组慢帧率均降至 2.5% 以内。打开详情仍有 18 个非 GC 长任务及 38.75%–47.5% 慢帧。正式候选尚未冻结。[240 个采样窗口](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md)
 
 ## 公开工作台、普通终端与 Linux Server 开发验证
 
 五条 H5 导航与终端旅程、笔记原密钥草稿显式恢复、四入口插件停用并重启、SFTP 和数据包传输、邮箱授权回调均已实跑。Linux amd64 开发包在独立目录通过首次登录与重启。三个顾问节点已取消，冻结候选仅保留独立 GPT 终审。千行任务的慢帧与长任务预算、同一正式候选整体验收与发布仍待完成。[H5](../2026-12-05-issue-21-web-h5-unified-host/evidences/09-deep-links-and-h5.md) · [会话与草稿](../2026-12-05-issue-21-web-h5-unified-host/evidences/03-access-keys-and-browser-sessions.md) · [服务包](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md)
 
-桌面与公开 Web 的共享减动反馈、手机笔记与邮件、收件箱、账本、版本历史、任务菜单、抽屉手势和 320px 终端已完成定向开发验证。手机尺寸取自 Chromium 仿真。真机仍按 G05 豁免。[共享动效](../2026-12-06-whole-project-ux-and-apple-motion/evidences/02-motion-foundation.md) · [终端与版本历史](../2026-12-06-whole-project-ux-and-apple-motion/evidences/11-safe-ssh-homecli-and-versioning-ux-motion.md)
+桌面与公开 Web 的共享减动反馈、手机笔记与邮件、收件箱、账本、版本历史、任务菜单、抽屉手势和 320px 终端已完成定向开发验证。手机尺寸取自 Chromium 仿真。真机仍按 G05 豁免。[共享动效](../2026-12-06-whole-project-ux-and-apple-motion/evidences/02-motion-tokens-and-reduced-motion-engine.md) · [终端与版本历史](../2026-12-06-whole-project-ux-and-apple-motion/evidences/11-safe-ssh-homecli-and-versioning-ux-motion.md)
 
 ## 普通终端与公开 Host 集成
 
@@ -39,19 +39,19 @@ Linux Server 已在 systemd 中停止并重启原资料库。Compose 的首次�
 
 用户取消 A、B、C 三个顾问节点，只保留 Wave 7 的独立 GPT 终审。UX01 已有原型走查和 G01–G03 签收。UX02 从该版本接续。#28 的用户要求为普通终端输出。
 
-12 月 10 日 22:04，开发构建 `84ae889e` 在 1280×800 的真实 Electron 窗口使用键盘创建每天台北 09:30 的日历计划，核对了三次预览、预览零写入、保存身份和下次触发。构建 `3047d0ae` 的三条 SSH 导入及命令面板、抽屉打断和任务完成动效均通过。千行任务详情预算仍未通过。作者检查已按固定上游文件收窄范围，生产扫描退出 0。三个实施会话的 CLI 报本期用量耗尽，Lead 已核对分支头全部在集成历史中，保全原始取证并回收三个会话与额外检出。独立终审仍在冻结候选阶段。[计划表单](../2026-12-05-issue-24-automations-refactor/evidences/08-workbench-ui-and-source-views.md) · [作者检查](../2026-12-07-core-ui-plugin-contract/evidences/08-author-checks-and-cutover.md) · [性能结果](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+12 月 10 日 22:04，开发构建 `84ae889e` 在 1280×800 的真实 Electron 窗口使用键盘创建每天台北 09:30 的日历计划，核对了三次预览、预览零写入、保存身份和下次触发。构建 `3047d0ae` 的三条 SSH 导入及命令面板、抽屉打断和任务完成动效均通过。千行任务详情预算仍未通过。作者检查已按固定上游文件收窄范围，生产扫描退出 0。三个实施会话的 CLI 报本期用量耗尽，Lead 已核对分支头全部在集成历史中，保全原始取证并回收三个会话与额外检出。独立终审仍在冻结候选阶段。[计划表单](../2026-12-05-issue-24-automations-refactor/evidences/08-workbench-ui-and-source-views.md) · [作者检查](../2026-12-07-core-ui-plugin-contract/evidences/08-author-checks-and-cutover.md) · [性能结果](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md)
 
-12 月 10 日 21:29，开发构建 `6b75e363` 的桌面资料库菜单、单稿和双稿跨库、自动化撤销和原运行历史通过。看板整卡点击、键盘翻面也通过。AppImage 两项看板用例待固定包验收。作者检查余下 18 条，集中在三个运维模块。构建 `ead3e4c0` 的 240 次任务详情操作全数取得呈现，慢帧仍为 25–35%。正式 Host 与发行门禁仍待完成。[壳层结果](../2026-12-07-core-ui-plugin-contract/evidences/07-shell-settings-and-automations.md) · [性能结果](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+12 月 10 日 21:29，开发构建 `6b75e363` 的桌面资料库菜单、单稿和双稿跨库、自动化撤销和原运行历史通过。看板整卡点击、键盘翻面也通过。AppImage 两项看板用例待固定包验收。作者检查余下 18 条，集中在三个运维模块。构建 `ead3e4c0` 的 240 次任务详情操作全数取得呈现，慢帧仍为 25–35%。正式 Host 与发行门禁仍待完成。[壳层结果](../2026-12-07-core-ui-plugin-contract/evidences/07-shell-settings-and-automations.md) · [性能结果](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md)
 
-12 月 10 日 21:06，W-A 两次意图只产生一次派遣，中心与原任务都读回同一笔结果。保险箱编辑后保留搜索、四主题保留终端、SSH 窄屏原终端，以及账本三项桌面回归通过。千行任务详情两轮各 240 次均取得呈现，打开仍有长任务。当前三个检出分别收尾 Mail/Notes/Versioning、Tasks/Inbox、Safe/SSH/HomeCLI 的共享控件。公开 Host、性能门槛与整批冻结验收仍待完成。[W-A 与自动化中心](../2026-12-06-whole-project-ux-and-apple-motion/evidences/09-automations-ux-and-state-motion.md) · [性能原件与样本数](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+12 月 10 日 21:06，W-A 两次意图只产生一次派遣，中心与原任务都读回同一笔结果。保险箱编辑后保留搜索、四主题保留终端、SSH 窄屏原终端，以及账本三项桌面回归通过。千行任务详情两轮各 240 次均取得呈现，打开仍有长任务。当前三个检出分别收尾 Mail/Notes/Versioning、Tasks/Inbox、Safe/SSH/HomeCLI 的共享控件。公开 Host、性能门槛与整批冻结验收仍待完成。[W-A 与自动化中心](../2026-12-06-whole-project-ux-and-apple-motion/evidences/09-automations-ux-and-state-motion.md) · [性能原件与样本数](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md)
 
 12 月 10 日 20:30，千条收件的归档、撤销和三种转换、Versioning 暂存与提交以及一次性提醒通知到原任务均通过 Electron 开发验证。账本三组开关在浅深色取得 240/240 个呈现样本。自动化交互、插件作者规则和 Safe/SSH/HomeCLI 正在整合。[收件箱](../2026-12-06-whole-project-ux-and-apple-motion/evidences/08-inbox-ux-and-state-motion.md) · [账本](../2026-12-06-whole-project-ux-and-apple-motion/evidences/10-mail-and-ledger-ux-motion.md) · [版本历史](../2026-12-06-whole-project-ux-and-apple-motion/evidences/11-safe-ssh-homecli-and-versioning-ux-motion.md)
 
-12 月 10 日晚间，Wave 5 的壳层、任务列表和 Mail/Ledger 分别由 t2dv、t2dw、t2dx 实施。主检出和三个实施检出在用。Notes 桌面编辑旅程、普通终端在 Engine 进程重启后重连、时区切换不重复触发、收件箱和任务提醒共用表单均已取得定向实证。千条任务详情的 240 个生产开发样本均取得显式呈现，打开和关闭的 P95 均低于 100ms。各组仍有 50% 慢帧。窗口化实验也未达到慢帧门槛。C06 单稿和双稿的跨库恢复均已在 Electron 通过。公开 Host 启动接线、最终候选与发布仍待完成。[Notes 旅程](../2026-12-06-whole-project-ux-and-apple-motion/evidences/07-notes-editor-and-knowledge-ux-motion.md) · [终端重连](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/07-e2e-and-acceptance-suite-rewrite.md) · [性能采样](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+12 月 10 日晚间，Wave 5 的壳层、任务列表和 Mail/Ledger 分别由 t2dv、t2dw、t2dx 实施。主检出和三个实施检出在用。Notes 桌面编辑旅程、普通终端在 Engine 进程重启后重连、时区切换不重复触发、收件箱和任务提醒共用表单均已取得定向实证。千条任务详情的 240 个生产开发样本均取得显式呈现，打开和关闭的 P95 均低于 100ms。各组仍有 50% 慢帧。窗口化实验也未达到慢帧门槛。C06 单稿和双稿的跨库恢复均已在 Electron 通过。公开 Host 启动接线、最终候选与发布仍待完成。[Notes 旅程](../2026-12-06-whole-project-ux-and-apple-motion/evidences/07-notes-editor-and-knowledge-ux-motion.md) · [终端重连](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/07-e2e-and-acceptance-suite-rewrite.md) · [性能采样](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md)
 
-当前实施者见[派发表](../../../system/herdr-core/2026-12-10-seven-change-release/manifest.tsv)。普通启动菜单及已批准的固定普通命令均已通过实际 Linux HC 和桌面验证。待决定的是已存凭据在共享终端里的使用范围。UX03 已在桌面验证，UI02 正从同一共享实现接入任务分类菜单。千条任务列表改前构建为 `f6c41e22`。[普通启动](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/03-homecli-workbench-ui-convergence.md) · [固定命令](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/02-automations-direct-hc-env-and-approval-simplification.md) · [UX03](../2026-12-06-whole-project-ux-and-apple-motion/evidences/03-overlays-popovers-and-interruptible-primitives.md) · [改前性能](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+当前实施者见[派发表](../../../system/herdr-core/2026-12-10-seven-change-release/manifest.tsv)。普通启动菜单及已批准的固定普通命令均已通过实际 Linux HC 和桌面验证。待决定的是已存凭据在共享终端里的使用范围。UX03 已在桌面验证，UI02 正从同一共享实现接入任务分类菜单。千条任务列表改前构建为 `f6c41e22`。[普通启动](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/03-homecli-workbench-ui-convergence.md) · [固定命令](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/02-automations-direct-hc-env-and-approval-simplification.md) · [UX03](../2026-12-06-whole-project-ux-and-apple-motion/evidences/03-overlays-popovers-and-interruptible-primitives.md) · [改前性能](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md)
 
-当日较早时三个额外检出分别处理壳层、Tasks 和 Notes。后文「全部 worker 和额外检出已回收」是本日早先批次的回收快照。当时的千行候选 `ae21e4b3` 的 240 个输入均关联到显式呈现，关详情 P95 为 82–96ms，开详情为 118–142ms，慢帧仍超预算。三种密度键盘和滚动旅程通过。Tasks 的生产扫描选择已脱离旧规则执行器，T3 默认入口的故障验证完整通过。[千行实测](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md) · [扫描与恢复](../2026-12-05-issue-24-automations-refactor/evidences/07-legacy-removal-and-lint-gate.md)
+当日较早时三个额外检出分别处理壳层、Tasks 和 Notes。后文「全部 worker 和额外检出已回收」是本日早先批次的回收快照。当时的千行候选 `ae21e4b3` 的 240 个输入均关联到显式呈现，关详情 P95 为 82–96ms，开详情为 118–142ms，慢帧仍超预算。三种密度键盘和滚动旅程通过。Tasks 的生产扫描选择已脱离旧规则执行器，T3 默认入口的故障验证完整通过。[千行实测](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md) · [扫描与恢复](../2026-12-05-issue-24-automations-refactor/evidences/07-legacy-removal-and-lint-gate.md)
 
 ## 2026-12-10 接续
 
@@ -74,14 +74,14 @@ UX01 的 Gemini A 已尝试使用本机 Antigravity 的 Gemini 4 Neon (High)。�
 
 ### 12 月 10 日开发验证续记
 
-- 实际 SQLite 查询从检查 1,250 个计划候选降至 1 个，固定种子下对满 100,000 个发生 ID 校验无缺漏。`5026efe8` 加入事务提交后的事件后仍通过同一访问行数断言。外部登记包在笔记受理前、后两处中断重开，均找到原操作，效果次数正确。[规模与注册](../2026-12-05-issue-24-automations-refactor/evidences/09-registration-and-scale.md)
+- 实际 SQLite 查询从检查 1,250 个计划候选降至 1 个，固定种子下对满 100,000 个发生 ID 校验无缺漏。`5026efe8` 加入事务提交后的事件后仍通过同一访问行数断言。外部登记包在笔记受理前、后两处中断重开，均找到原操作，效果次数正确。[规模与注册](../2026-12-05-issue-24-automations-refactor/evidences/09-registration-scale-e2e.md)
 - #27 05 在 `535cf6c3` 的 Linux Electron 实跑 T2 草稿、提醒改期和分类移动。#24 08 在 `79bc4620` 实跑一次性跟进改期、取消以及模板筛选。首页生产汇总已接 SQLite。[任务详情](../2026-12-05-issue-27-task-tree-and-detail/evidences/05-inline-detail.md) · [中心与来源](../2026-12-05-issue-24-automations-refactor/evidences/08-workbench-ui-and-source-views.md)
 - 工作树 `batch/seven-navigation` 整合 #21 03–05、#27 05 与 #21 09 的路由、SSH 窄屏和失效冻结。公开 Host 接线仍待 C01 与 `boot.ts` 交接。#25 桌面 1360×840 的六组明暗/密度截图显示页首操作裁切，已回派。UI08 当前的 3/22 是切换前实测覆盖。[夹具回执](../../../system/herdr-core/2026-12-10-seven-change-release/t2dr/report03.md)
 - `t2dn` 启动时触发 Codex CLI 的全局 npm 更新并退出。本机后续读取 `codex --version` 为 `0.174.0`。#28 需要保留外部工具对受保护凭据回显的隔离，原票要求的跨重启明文读取尚无可交付方案。G05 仅豁免 Android Chrome 与 iPhone Safari 真机；公开补丁和五个 Issue 仍待统一终验。
 
 ### 开发验证与现场回收
 
-`2e9256eb` 的 Mail 回执已由真实邮件到达验证。原账户、Git 计划与 SSH 面板在换实例、切库和只读重开后复验通过。计划编辑 AW3 冲突后能保存本地输入及对端并发上限，私有 CLI 可按同一意图重放一次原发生。P03 和根任务分别从真正的只读任务、只读 Vault 进入。最新证据见 [Mail](../2026-12-05-issue-24-automations-refactor/evidences/05-mail-chain.md)、[私有 CLI](../2026-12-05-issue-24-automations-refactor/evidences/09-registration-and-scale.md)及[只读任务](../2026-12-05-issue-27-task-tree-and-detail/evidences/06-integrated-acceptance.md)。
+`2e9256eb` 的 Mail 回执已由真实邮件到达验证。原账户、Git 计划与 SSH 面板在换实例、切库和只读重开后复验通过。计划编辑 AW3 冲突后能保存本地输入及对端并发上限，私有 CLI 可按同一意图重放一次原发生。P03 和根任务分别从真正的只读任务、只读 Vault 进入。最新证据见 [Mail](../2026-12-05-issue-24-automations-refactor/evidences/05-mail-chain.md)、[私有 CLI](../2026-12-05-issue-24-automations-refactor/evidences/09-registration-scale-e2e.md)及[只读任务](../2026-12-05-issue-27-task-tree-and-detail/evidences/06-integrated-acceptance.md)。
 
 2026-12-10 再次回读 GitHub，远端 main 仍为 `c38e8c9443a3d79f3da9ec7da5ef9b243beccef8`，最新正式版 v0.0.3，五个 Issue 均 OPEN。本批全部 worker 和额外检出已回收。保留主检出和已提交的开发分支，含 `batch/seven-navigation@f8ae9610`，以便 C01/C04 和正式 Host 接线就绪后继续。各阶段的开发日志和视觉证据保存在主检出的 temp/dev/2026-12-10-seven-release。独立 GPT 终审、统一候选门禁、发布和归档仍待完成。
 

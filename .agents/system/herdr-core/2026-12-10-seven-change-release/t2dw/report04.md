@@ -19,4 +19,4 @@
 
 240 个候选 click 均匹配到构建文件 `index-D3wET2C1.js:92039` 的 React 同步调度微任务。click 内该位置的最长回调中位为打开 73.72／73.88 ms、关闭 63.48／59.51 ms。Trace 没有逐组件 CPU profile。源码可确认详情选中切换重建 RowContext 并重渲染所有任务行。后续按 task05 隔离行呈现与动作引用，再由 Lead 用同口径量实际呈现、慢帧与长任务。
 
-[候选原件](/home/wta/projects/huhu/temp/dev/2026-12-10-seven-release/task-list-a113-metrics/electron-baseline-1796899921485-488673) · [旧基线](/home/wta/projects/huhu/.agents/dev/changes/2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+[候选原件](/home/wta/projects/huhu/temp/dev/2026-12-10-seven-release/task-list-a113-metrics/electron-baseline-1796899921485-488673) · [旧基线](/home/wta/projects/huhu/.agents/dev/changes/2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md)

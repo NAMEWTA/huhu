@@ -4,7 +4,7 @@
 
 ## 证据与修改
 
-- 旧实现 240 个匹配窗口的各主题各动作输入到呈现 P95 为 349.192–454.651 ms。浅色首行打开的样式树更新中位数为 220 ms，Layout 为 22 ms。临时 CSS A/B/A 每个条件预热一次、取四对样本。启用离屏行布局延迟后，打开的 rAF 首反馈从 353–412 ms 降至 117–127 ms，关闭从 314–337 ms 降至 88–91 ms。撤掉样式后，打开回到 343–354 ms，关闭回到 302–309 ms。[基线与复算](/home/wta/projects/huhu/.agents/dev/changes/2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md) · [A/B/A 原始记录](/home/wta/projects/huhu/temp/dev/2026-12-10-seven-release/task-row-probe.log)
+- 旧实现 240 个匹配窗口的各主题各动作输入到呈现 P95 为 349.192–454.651 ms。浅色首行打开的样式树更新中位数为 220 ms，Layout 为 22 ms。临时 CSS A/B/A 每个条件预热一次、取四对样本。启用离屏行布局延迟后，打开的 rAF 首反馈从 353–412 ms 降至 117–127 ms，关闭从 314–337 ms 降至 88–91 ms。撤掉样式后，打开回到 343–354 ms，关闭回到 302–309 ms。[基线与复算](/home/wta/projects/huhu/.agents/dev/changes/2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md) · [A/B/A 原始记录](/home/wta/projects/huhu/temp/dev/2026-12-10-seven-release/task-row-probe.log)
 - 沿用 Inbox 的 `content-visibility: auto` 模式。分组从第 33 个直接子任务行起由浏览器按可见性跳过渲染，首次遇到离屏行按现有最小行高 57px 估算，显示后记忆真实高度。聚焦、操作已展开、右滑完成已触发阈值及删除收行中保持常规布局。依赖轨道继续按真实行高布局。浏览器不支持该属性时使用原布局。
 - 详情选中和批选共用行壳的 `data-selected` 来着色，避免选中变化时跨后代匹配；标题继续提供 `aria-current`，批选继续使用原生复选框。沿用既有任务节点、交互原语和焦点入口。
 - 当前证据直接指向样式与布局，局部 CSS 因此先落地供复测。仅做 React memo 仍须处理逐行状态、动作闭包和筛选后分类标签更新；现有 DataTable 虚拟化按表格组织行，会要求在 Tasks 新增离屏焦点和拖放管理、估算动态行高及桥接依赖轨道。保留原生列表结构的改动边界更小。
