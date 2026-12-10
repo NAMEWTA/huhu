@@ -500,11 +500,6 @@ pre {
     font-size: 12px;
   }
 }
-@media (max-width: 520px) {
-  .hu-home-task-row .hu-badge {
-    display: none;
-  }
-}
 .hu-knowledge-root .hu-resource-head .hu-search-box {
   font-size: 12px;
 }
@@ -549,9 +544,6 @@ pre {
 .hu-knowledge-detail-section > .hu-btn {
   display: flex;
   margin: 9px 0;
-}
-.hu-knowledge-converted-result .hu-btn {
-  margin-right: 12px;
 }
 @media (max-width: 1280px) {
   .hu-knowledge-root .hu-view-content > .hu-page-head {
