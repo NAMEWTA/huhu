@@ -267,6 +267,10 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   });
   const knowledgeWriter = new notes.KnowledgeWriter(vault.files, operations);
   registerPackageCapabilities(registry, vault, {
+    browserTransfers: {
+      principal: (caller, subject) => publicAccess.principal(caller, subject),
+      issue: (transfer) => publicAccess.handles.issue(transfer),
+    },
     withSnapshot: async (read, signal, desktop, includeAttachments) => {
       const activeAgent = desktop && plugins.isEnabled("homecli") ? getService<{ core: HerdrCore }>("homecli") : undefined;
       const workspace = desktop ? await homecli.workspacePackageSnapshot(vault, signal, activeAgent?.core) : undefined;

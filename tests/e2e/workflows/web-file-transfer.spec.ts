@@ -237,7 +237,8 @@ test("隔离预览与邮箱回调", async () => {
     const key = await engineCall<AccessKeyCreateResult>(engine, "access.keys.create", { name: "预览 OAuth 测试", purpose: "web" });
     const browser = await chromium.launch({ executablePath: browserBinary });
     try {
-      const web = await browser.newPage({ ignoreHTTPSErrors: true, acceptDownloads: true, viewport: { width: 1360, height: 900 } });
+      const context = await browser.newContext({ ignoreHTTPSErrors: true, acceptDownloads: true, viewport: { width: 1360, height: 900 } });
+      const web = await context.newPage();
       const lan = await browser.newPage({ viewport: { width: 1360, height: 900 } });
       const { publicOrigin: _publicOrigin, ...lanStatus } = status;
       await login(lan, lanStatus, key);
