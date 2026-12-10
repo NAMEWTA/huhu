@@ -153,8 +153,8 @@ test("C12base HTTP 主体在重启后以原意图区分未受理、已提交和�
     const local = desktop(engine);
     const capability = "tasks.create";
     committed(await call(local, "gateway.update", { capability, exposed: true }));
-    const owner = committed(await call<{ id: string; token: string }>(local, "gateway.tokens.create", { name: "owner" }));
-    const stranger = committed(await call<{ id: string; token: string }>(local, "gateway.tokens.create", { name: "stranger" }));
+    const owner = committed(await call<{ id: string; token: string }>(local, "access.keys.create", { purpose: "tool", name: "owner" }));
+    const stranger = committed(await call<{ id: string; token: string }>(local, "access.keys.create", { purpose: "tool", name: "stranger" }));
     const http = (host: RunningEngine, credential: { token: string }): Entry => ({
       endpoint: { baseUrl: `http://127.0.0.1:${host.port}`, vaultId: host.vault.id },
       headers: { authorization: `Bearer ${credential.token}` },

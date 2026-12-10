@@ -3843,9 +3843,9 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(row.getByRole("switch")).toBeEnabled();
     await row.getByRole("switch").click();
     await expect.poll(() => JSON.parse(readFileSync(policyFile, "utf8")).choices["tasks.create"]).toBe(false);
-    await filter.fill("gateway.tokens.create");
-    await expect(page.getByTestId("cap-row").filter({ hasText: "gateway.tokens.create" }).getByRole("switch")).toHaveCount(0);
-    await expect(page.getByTestId("cap-row").filter({ hasText: "gateway.tokens.create" })).toContainText("不可开放");
+    await filter.fill("access.keys.create");
+    await expect(page.getByTestId("cap-row").filter({ hasText: "access.keys.create" }).getByRole("switch")).toHaveCount(0);
+    await expect(page.getByTestId("cap-row").filter({ hasText: "access.keys.create" })).toContainText("不可开放");
     await filter.fill("safe.accounts.reveal");
     const revealRow = page.locator('[data-cap="safe.accounts.reveal"]');
     await expect(revealRow).toContainText("逐项开放");
@@ -3900,7 +3900,7 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await capabilityInput.fill("tasks.create");
     await check.click();
     await expect(page.getByTestId("bench-row").first()).toHaveAttribute("data-allowed", "false"); // 刚才关掉了
-    await capabilityInput.fill("gateway.tokens.create");
+    await capabilityInput.fill("access.keys.create");
     await check.click();
     await expect(page.getByTestId("bench-row").first()).toContainText("永不对外");
     await capabilityInput.fill("no.such.cap");

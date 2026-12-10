@@ -1351,7 +1351,7 @@ test("UX13 能力网关 MCP：保存本机端点、复制 HTTP 客户端配置�
     const endpoint = configuration.mcpServers.huhu.url as string;
     const call = await caller(page);
     expect((await call("gateway.update", { capability: "vault.info", exposed: true })).ok).toBe(true);
-    const credential = await call("gateway.tokens.create", { name: "U7 fixed endpoint client" });
+    const credential = await call("access.keys.create", { purpose: "tool", name: "U7 fixed endpoint client" });
     expect(credential.ok).toBe(true);
     const { id, token } = credential.data as { id: string; token: string };
     const session = await openMcpSession(endpoint, token);
@@ -1359,7 +1359,7 @@ test("UX13 能力网关 MCP：保存本机端点、复制 HTTP 客户端配置�
     const authorized = await request();
     expect(authorized.status).toBe(200);
     expect(await authorized.json()).toMatchObject({ result: { structuredContent: { data: { id: expect.any(String) } } } });
-    expect((await call("gateway.tokens.revoke", { id })).ok).toBe(true);
+    expect((await call("access.keys.revoke", { id })).ok).toBe(true);
     const revoked = await request();
     expect(revoked.status).toBe(401);
     await info.attach("fixed-endpoint-client", {
@@ -2600,7 +2600,7 @@ test("DataTable：网关“调用记录”显示外部调用；超过 200 行时
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    const tok = (await call("gateway.tokens.create", { name: "e2e" })).data as { token: string };
+    const tok = (await call("access.keys.create", { purpose: "tool", name: "e2e" })).data as { token: string };
     const ep = await page.evaluate(() => window.huhuHost.engine());
     const sent = await page.evaluate(
       async ([e, token]) => {

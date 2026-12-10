@@ -117,7 +117,7 @@ test("a single MCP session charges tools, resources and bootstrap, with bounds a
   const desktop = (capability: string, input: object) => engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
   try {
     const scope = { scopeId: "scope-budget", projectId: "test" };
-    const credential = success(await desktop("gateway.tokens.create", { name: "Budget fixture" })) as { id: string; token: string };
+    const credential = success(await desktop("access.keys.create", { purpose: "tool", name: "Budget fixture" })) as { id: string; token: string };
     success(await desktop("gateway.mcp.update", { enabled: true }));
     success(await desktop("knowledge.policy.update", { expectedRevision: "r0", grants: [{ subject: `mcp:${credential.id}`, scope, purposes: ["recall"] }] }));
     const resources = { "knowledge.scopes": [scope.scopeId] };

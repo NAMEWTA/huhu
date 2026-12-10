@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { CapabilityCatalogEntrySchema, CapabilityDiscoveryEntrySchema, CapabilityResultSchema } from "@huhu/contracts";
+import { AccessKeyCreateResultSchema, CapabilityCatalogEntrySchema, CapabilityDiscoveryEntrySchema, CapabilityResultSchema } from "@huhu/contracts";
 import sshManifest from "@huhu/plugin-ssh/manifest" with { type: "json" };
 import { expect, test } from "vitest";
 import { z } from "zod";
@@ -93,7 +93,7 @@ test("静态目录在 SSH 停用、重启和重新启用后保留描述，由同
     const names = await discoveredNames(origin, headers);
     expect(names).toEqual(full.map(({ name }) => name));
     expect(names).toContain("ssh.hosts.list");
-    expect(names).toContain("web.share.start");
+    expect(names).toContain("host.configure");
     expect(await call(engine, "ssh.hosts.list", {}, engine.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
 
     expect(await call(engine, "plugins.setEnabled", { id: "ssh", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
@@ -180,7 +180,7 @@ test("任务插件停用时可预配置静态工具，重开与启用沿用相�
   }
 }, 60_000);
 
-test("Web 名称目录沿用会话权限，邀请撤销后拒绝原 cookie", async () => {
+test("Web 名称目录沿用会话权限，Web Key 撤销后拒绝原 cookie", async () => {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-web-catalog-"));
   const vaultPath = path.join(root, "vault");
   const webAssetsDir = path.join(root, "web");
@@ -190,19 +190,15 @@ test("Web 名称目录沿用会话权限，邀请撤销后拒绝原 cookie", asy
     mkdirSync(webAssetsDir);
     writeFileSync(path.join(webAssetsDir, "index.html"), "<!doctype html><title>工作台</title>");
     engine = await boot({ vaultPath, webAssetsDir, create: true });
-    const started = await call(engine, "web.share.start", { mode: "local" });
+    const started = await call(engine, "host.configure", { enabled: true, bind: "127.0.0.1", port: 0 });
     if (!started.ok) throw new Error(started.error.message);
     const {
       addresses: [{ url: origin }],
     } = z.object({ addresses: z.tuple([z.object({ url: z.string() })], z.unknown()) }).parse(started.data);
-    const invitation = await call(engine, "web.invitations.create");
-    if (!invitation.ok) throw new Error(invitation.error.message);
-    const {
-      id,
-      links: [link],
-    } = z.object({ id: z.string(), links: z.tuple([z.string()], z.string()) }).parse(invitation.data);
-    const secret = new URLSearchParams(new URL(link).hash.slice(1)).get("invite");
-    const joined = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${secret}` } });
+    const created = await call(engine, "access.keys.create", { name: "能力目录", purpose: "web" });
+    if (!created.ok) throw new Error(created.error.message);
+    const { id, token } = AccessKeyCreateResultSchema.parse(created.data);
+    const joined = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${token}` } });
     expect(joined.status).toBe(204);
     const cookie = joined.headers.get("set-cookie")!.split(";")[0]!;
     const headers = { origin, cookie };
@@ -212,8 +208,8 @@ test("Web 名称目录沿用会话权限，邀请撤销后拒绝原 cookie", asy
     const names = await discoveredNames(origin, headers);
     expect(names).toEqual(full.map(({ name }) => name));
     expect(names).toContain("tasks.create");
-    expect(names).not.toContain("web.share.start");
-    expect(await call(engine, "web.invitations.revoke", { id })).toMatchObject({ ok: true, data: { revoked: true } });
+    expect(names).not.toContain("host.configure");
+    expect(await call(engine, "access.keys.revoke", { id })).toMatchObject({ ok: true, data: { revoked: true } });
     expect((await fetch(`${origin}${namesPath}`, { headers })).status).toBe(401);
   } finally {
     try {

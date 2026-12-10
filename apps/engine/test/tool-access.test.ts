@@ -62,7 +62,7 @@ test("两个 Vault 分开保存工具选择，重启保持版本，未配置的�
     a = await boot({ vaultPath: dirA, create: true });
     b = await boot({ vaultPath: dirB, create: true });
 
-    const http = z.object({ token: z.string() }).parse(await data(call(a, "gateway.tokens.create", { name: "fixture" }))).token;
+    const http = z.object({ token: z.string() }).parse(await data(call(a, "access.keys.create", { purpose: "tool", name: "fixture" }))).token;
     const input = { path: "fixture.md" };
     const deny = { ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } };
     const initial = await access(a);
@@ -85,7 +85,7 @@ test("两个 Vault 分开保存工具选择，重启保持版本，未配置的�
     let httpSession = await openMcpSession(url(a, "/mcp"), http);
     expect(await mcp(a, http, httpSession, "tools/list")).toMatchObject({ result: { tools: [] } });
     expect(await mcp(a, http, httpSession, "resources/list")).toMatchObject({ result: { resources: [] } });
-    expect(await call(a, "gateway.update", { capability: "gateway.tokens.create", exposed: true })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await call(a, "gateway.update", { capability: "access.keys.create", exposed: true })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     expect(await data(call(a, "gateway.update", { capability: "notes.read", exposed: true }))).toEqual({ exposed: true, revision: 1 });
     for (const token of [a.cliToken, http]) {
       expect(await names(a, token)).toEqual(["notes.read"]);

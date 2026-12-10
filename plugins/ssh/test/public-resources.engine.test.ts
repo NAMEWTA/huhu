@@ -570,7 +570,7 @@ async function fixture() {
 async function externalTool(f: Awaited<ReturnType<typeof fixture>>, entry: "cli" | "mcp") {
   if (entry === "cli") return f.cli;
   await f.desktop("gateway.mcp.update", { enabled: true });
-  const { token } = await f.desktop<{ token: string }>("gateway.tokens.create", { name: "SSH tool fixture" });
+  const { token } = await f.desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "SSH tool fixture" });
   const session = await openMcpSession(f.mcpEndpoint(), token);
   return async (id: string, args: object) => {
     const result = await f.mcp(token, "tools/call", { name: id.replaceAll(".", "_"), arguments: args }, session);
@@ -887,7 +887,7 @@ test.each(["cli", "mcp"] as const)("%s selects and revokes SSH hosts across all 
     await f.chooseHosts([]);
 
     await f.desktop("gateway.mcp.update", { enabled: true });
-    const { token } = await f.desktop<{ token: string }>("gateway.tokens.create", { name: "resource matrix" });
+    const { token } = await f.desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "resource matrix" });
     let session = entry === "mcp" ? await openRecoverableMcpSession(f.mcpEndpoint(), token) : undefined;
     const name = (id: string) => (entry === "mcp" ? id.replaceAll(".", "_") : id);
     const discover = async () => {
@@ -1046,7 +1046,7 @@ test.each(["cli", "mcp"] as const)("%s confines host edits, copies, directory ch
     const placedHidden = await place(hidden.hostId, hiddenId, placedTarget.version);
 
     await f.desktop("gateway.mcp.update", { enabled: true });
-    const { token } = await f.desktop<{ token: string }>("gateway.tokens.create", { name: "host mutation fixture" });
+    const { token } = await f.desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "host mutation fixture" });
     let session = entry === "mcp" ? await openRecoverableMcpSession(f.mcpEndpoint(), token) : undefined;
     const invoke = async (id: string, args: object = {}): Promise<CapabilityResult<unknown>> => {
       if (entry === "cli") return f.cli(id, args);
@@ -1316,8 +1316,8 @@ test("first trust stays with the original attempt, route and external subject th
     const { hostId, server } = await f.host("owner fixture", [], { onAuth: (_user, method) => auth.push(method) });
     const another = await f.host("other fixture");
     await f.desktop("plugins.setEnabled", { id: "safe", enabled: false });
-    const a = await f.desktop<{ id: string; token: string }>("gateway.tokens.create", { name: "fixture A" });
-    const b = await f.desktop<{ id: string; token: string }>("gateway.tokens.create", { name: "fixture B" });
+    const a = await f.desktop<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "fixture A" });
+    const b = await f.desktop<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "fixture B" });
     const { routeRevision } = await f.desktop<z.infer<typeof ResourceHost>>(hostGet, { hostId });
     await f.allow(probeGet);
     await f.allow(probeList);
@@ -1365,7 +1365,7 @@ test("first trust stays with the original attempt, route and external subject th
 
     const next = await beginProbe(f, a.token, hostId);
     const held = await awaitPrompt(f, a.token, { hostId, attemptId: next.attemptId });
-    await f.desktop("gateway.tokens.revoke", { id: a.id });
+    await f.desktop("access.keys.revoke", { id: a.id });
     expect(await f.call(a.token, trustDecide, decision(held))).toMatchObject({ ok: false, error: { code: "HTTP_401" } });
     expect(auth.filter((method) => method === "password")).toHaveLength(1);
     expect(another.server.conns).toHaveLength(0);
@@ -1526,7 +1526,7 @@ test.each(["cli", "mcp"] as const)("%s reads current SSH connection, known host 
     const { hostId } = target;
     const { routeRevision } = await f.desktop<z.infer<typeof ResourceHost>>(hostGet, { hostId });
     await f.desktop("gateway.mcp.update", { enabled: true });
-    const { token } = await f.desktop<{ token: string }>("gateway.tokens.create", { name: "metadata fixture" });
+    const { token } = await f.desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "metadata fixture" });
     const session = await openMcpSession(f.mcpEndpoint(), token);
     const otherSession = await openMcpSession(f.mcpEndpoint(), token);
     const mcp = async (id: string, input: object, handle: string) => {
@@ -1640,7 +1640,7 @@ test.each(["cli", "mcp"] as const)("%s scopes monitor reads and edits to authori
     const panel = await f.desktop<MonitorPanel>(save, draft);
     const binding = { id: panel.id, expectedRevision: panel.revision };
     await f.desktop("gateway.mcp.update", { enabled: true });
-    const { token } = await f.desktop<{ token: string }>("gateway.tokens.create", { name: "monitor fixture" });
+    const { token } = await f.desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "monitor fixture" });
     const session = entry === "mcp" ? await openMcpSession(f.mcpEndpoint(), token) : undefined;
     const invoke = async (id: string, args: object = {}) => {
       if (entry === "cli") return f.cli(id, args);
@@ -2039,7 +2039,7 @@ test.each(["cli", "mcp"] as const)("%s owns a live connection and controls only 
     const { routeRevision } = await f.desktop<ResourceHost>(hostGet, { hostId });
     const binding = { hostId, routeRevision };
     const invoke = await externalTool(f, entry);
-    const { token } = await f.desktop<{ token: string }>("gateway.tokens.create", { name: "independent HTTP probe" });
+    const { token } = await f.desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "independent HTTP probe" });
     for (const capability of [connect, disconnect, decide]) {
       expect(await invoke(capability, {})).toMatchObject(notExposed);
       await f.allow(capability);
@@ -2508,7 +2508,7 @@ test.each(["cli", "mcp"] as const)("%s previews inline SSH import bytes against 
     const selected = await f.host("import selected", [jump.hostId]);
     const hidden = await f.host("import hidden");
     const invoke = await externalTool(f, entry);
-    const holder = await f.desktop<{ token: string }>("gateway.tokens.create", { name: "independent import preview" });
+    const holder = await f.desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "independent import preview" });
     const source = {
       format: "openssh",
       filename: "/synthetic/import/config",
@@ -2809,8 +2809,8 @@ test("HTTP MCP isolates SSH owners under one token and never replays a job after
     await f.allow(execCancel);
     await f.allow(execRun);
     await f.allow("ssh.jobs.list");
-    const a = await f.desktop<{ id: string; token: string }>("gateway.tokens.create", { name: "jobs MCP A" });
-    const b = await f.desktop<{ id: string; token: string }>("gateway.tokens.create", { name: "independent MCP token" });
+    const a = await f.desktop<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "jobs MCP A" });
+    const b = await f.desktop<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "independent MCP token" });
     const original = await openRecoverableMcpSession(f.mcpEndpoint(), a.token);
     const sessionA = original.handle;
     const archive = path.join(path.dirname(f.engine.vault.root), "mcp-recovery-fixture.zip");
@@ -2980,7 +2980,7 @@ test("HTTP MCP isolates SSH owners under one token and never replays a job after
     const beforeRevoke = await openRecoverableMcpSession(f.mcpEndpoint(), a.token);
     const revokedStream = await mcpRequest(f.mcpEndpoint(), a.token, undefined, beforeRevoke.handle, { method: "GET" });
     expect(revokedStream.status).toBe(200);
-    await f.desktop("gateway.tokens.revoke", { id: a.id });
+    await f.desktop("access.keys.revoke", { id: a.id });
     expect(await revokedStream.body!.getReader().read()).toMatchObject({ done: true });
     expect((await mcpRequest(f.mcpEndpoint(), a.token, mcpRpc("tools/list"), beforeRevoke.handle)).status).toBe(401);
     await f.restart();

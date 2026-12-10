@@ -580,7 +580,7 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     await expect(revision).toHaveText(String(initial.toolAccess.revision));
     await expect(desktopCall(page, "gateway.policy.preview", { changes: [{ capability: "ssh.fileSessions.localList", exposed: true }] })).rejects.toThrow("INVALID_INPUT");
 
-    const { id, token } = await desktopCall<{ id: string; token: string }>(page, "gateway.tokens.create", { name: "temporary MCP loopback fixture" });
+    const { id, token } = await desktopCall<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "temporary MCP loopback fixture" });
     const url = await page.evaluate(async () => (await (window as unknown as { huhuHost: { engine(): Promise<{ baseUrl: string }> } }).huhuHost.engine()).baseUrl + "/mcp");
     expect(new URL(url).hostname).toBe("127.0.0.1");
     let session: string | undefined;
@@ -656,7 +656,7 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     if (!(await shared.isVisible())) await openSharedTools();
     await shared.getByRole("tab", { name: "网关活动", exact: true }).click();
     await expect(shared.getByRole("region", { name: "SSH 网关最近活动" }).getByText("ssh.hosts.list", { exact: true })).toBeVisible();
-    await desktopCall(page, "gateway.tokens.revoke", { id });
+    await desktopCall(page, "access.keys.revoke", { id });
     await desktopCall(page, "ssh.hosts.remove", { hostId, expectedRevision: hostRevision });
     await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false });
     const catalog = await desktopCall<CapabilityCatalogEntry[]>(page, "capabilities.list", { includeInactive: true });

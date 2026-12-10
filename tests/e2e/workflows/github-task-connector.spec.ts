@@ -53,7 +53,7 @@ test("TW4 GitHub 回环源通过公开入口创建任务并在桌面显示讨论
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const api = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const desktop = caller(page);
-    const connector = await desktop<{ id: string; token: string }>("gateway.tokens.create", { name: "回环 GitHub" });
+    const connector = await desktop<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "回环 GitHub" });
     const source = await desktop<{ sourceId: string }>("tasks.github.source.create", {
       connectorId: connector.id,
       repositoryId: githubRepository.id,
@@ -159,7 +159,7 @@ async function githubDeliveryJourney(mode: "list" | "echo" | "success" | "schedu
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const desktop = caller(page);
-    const connector = await desktop<{ id: string; token: string }>("gateway.tokens.create", { name: "回环 GitHub 投递" });
+    const connector = await desktop<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "回环 GitHub 投递" });
     const source = await desktop<{ sourceId: string }>("tasks.github.source.create", {
       connectorId: connector.id,
       repositoryId: githubRepository.id,

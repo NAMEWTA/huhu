@@ -300,7 +300,7 @@ test("real HTTP and MCP discovery project a cold declaration without starting th
 
   expect(await http("gateway.update", { capability: name, exposed: true })).toMatchObject({ ok: true });
   expect(await http("gateway.mcp.update", { enabled: true })).toMatchObject({ ok: true });
-  const key = z.object({ ok: z.literal(true), data: AccessKeyCreateResultSchema.omit({ purpose: true }) }).parse(await http("gateway.tokens.create", { name: "demand fixture" }));
+  const key = z.object({ ok: z.literal(true), data: AccessKeyCreateResultSchema }).parse(await http("access.keys.create", { purpose: "tool", name: "demand fixture" }));
   const { token } = key.data;
   const session = await openMcpSession(endpoint, token);
   const tool = name.replaceAll(".", "_");

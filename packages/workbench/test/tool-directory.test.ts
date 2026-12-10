@@ -39,7 +39,7 @@ it("uses namespaced source filters and combines text, sources and selected state
 
 it("preserves individual opening, unavailable, revocation, and unpublishable tool rules", () => {
   const { rows } = toolDirectory(
-    [capability("safe.reveal", "safe", { individualExposure: true }), capability("tasks.create", "tasks", { availability: "plugin-disabled", selected: true }), capability("gateway.tokens.create", "kernel", { exposable: false })],
+    [capability("safe.reveal", "safe", { individualExposure: true }), capability("tasks.create", "tasks", { availability: "plugin-disabled", selected: true }), capability("access.keys.create", "kernel", { exposable: false })],
     catalog,
     [externalSource("notes", "Docs A")],
   );

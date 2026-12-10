@@ -153,7 +153,7 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
             intentId,
           });
           await expect.poll(() => !!observations).toBe(true);
-          const scheduler = tick.mock.contexts.at(-1)!;
+          const scheduler = observations! as PlanScheduler;
           fixture.now = new Date(fixture.now.getTime() + 1000);
           await realTick.call(scheduler);
           scheduler.plans.database.write((db) => {

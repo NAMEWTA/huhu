@@ -53,8 +53,8 @@ test("P6 a standard MCP client uses the same configured URL for both tool origin
     engine = await boot({ vaultPath: root, create: true });
     const vaultId = engine.vault.id;
     const { url } = await publishFixture(engine, upstream.url);
-    const first = await desktop<Credential>(engine, "gateway.tokens.create", { name: "P6 client A" });
-    const second = await desktop<Credential>(engine, "gateway.tokens.create", { name: "P6 client B" });
+    const first = await desktop<Credential>(engine, "access.keys.create", { purpose: "tool", name: "P6 client A" });
+    const second = await desktop<Credential>(engine, "access.keys.create", { purpose: "tool", name: "P6 client B" });
     expect(first.id).not.toBe(second.id);
     const makeClient = () => {
       const client = new Client({ name: "huhu-p6-standard-client", version: "1" });
@@ -90,7 +90,7 @@ test("P6 a standard MCP client uses the same configured URL for both tool origin
     const revoked = await connect(a);
     const kept = await connect(b);
     await verify(revoked, "after");
-    await desktop(engine, "gateway.tokens.revoke", { id: first.id });
+    await desktop(engine, "access.keys.revoke", { id: first.id });
     await expect(revoked.callTool({ name: "p6_fixture__echo", arguments: { value: "denied" } })).rejects.toMatchObject({ code: 401 });
     await expect(connect(a)).rejects.toMatchObject({ code: 401 });
     await verify(kept, "independent");
@@ -138,7 +138,7 @@ requires_openai_auth = false
       seedPluginPreferences(vaultPath, { mcp: true });
       engine = await boot({ vaultPath, create: true });
       const { url } = await publishFixture(engine, upstream.url);
-      const { token } = await desktop<Credential>(engine, "gateway.tokens.create", { name: "P6 Codex" });
+      const { token } = await desktop<Credential>(engine, "access.keys.create", { purpose: "tool", name: "P6 Codex" });
       const env = { ...process.env, CODEX_HOME: profile, HUHU_P6_TEST_BEARER: token };
       const native = (...args: string[]) => promisify(execFile)(codex!, args, { cwd: workspace, env, timeout: 5_000 });
       await native("mcp", "add", "huhu", "--url", url, "--bearer-token-env-var", "HUHU_P6_TEST_BEARER");

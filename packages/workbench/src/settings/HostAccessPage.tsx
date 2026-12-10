@@ -450,7 +450,7 @@ export function HostAccessPage() {
   return (
     <div className="host-access-settings">
       {readOnly && <p role="status">当前资料库为只读，无法修改监听设置或访问密钥。</p>}
-      <HostConnectionForm info={status.data} canConfigure={canConfigure && canWrite} refresh={() => void status.refetch()} />
+      <HostConnectionForm key={JSON.stringify(status.data.listener.requested)} info={status.data} canConfigure={canConfigure && canWrite} refresh={() => void status.refetch()} />
       <AccessKeys listener={status.data.listener} readOnly={!canWrite} />
     </div>
   );

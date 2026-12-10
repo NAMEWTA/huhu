@@ -1,4 +1,4 @@
-import { SshManagementGrantSchema, sshManagementGrantActive, type ToolAccessResources, type GatewayMcpStatus, type SshManagementGrant, type ToolAccessSnapshot } from "@huhu/contracts";
+import { SshManagementGrantSchema, sshManagementGrantActive, type WorkbenchAccessKey, type ToolAccessResources, type GatewayMcpStatus, type SshManagementGrant, type ToolAccessSnapshot } from "@huhu/contracts";
 import { Select, Button, CalendarDateField, DataTable, Dialog } from "@huhu/ui";
 import { CapabilityError, host as desktopHost, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useState } from "react";
@@ -17,15 +17,16 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
   const [error, setError] = useState("");
   const refresh = () => query.invalidateQueries({ queryKey: [engine.vaultId, "gateway.get"] });
   const gateway = useCapability<{ toolAccess: ToolAccessSnapshot; mcp: GatewayMcpStatus }>("gateway.get", {});
-  const tokens = useCapability<{ id: string; name: string }[]>("gateway.tokens.list", {});
+  const tokens = useCapability<WorkbenchAccessKey[]>("access.keys.list", {});
+  const toolKeys = tokens.data?.filter(({ purpose }) => purpose === "tool") ?? [];
   const policy = gateway.data?.toolAccess;
   if (gateway.isPending) return <p role="status">正在读取 SSH 授权…</p>;
   if (policy?.state !== "ready") return <p role="alert">无法读取 SSH 授权。</p>;
   const writable = vault.data?.readOnly === false;
   const hostIds = policy.resources?.["ssh.hosts"] ?? [];
   const grants = policy.resources?.["ssh.management"] ?? [];
-  const applicable = (grant: SshManagementGrant) => sshManagementGrantActive(grant) && (grant.subject === "cli" || tokens.data?.some(({ id }) => grant.subject === `mcp:${id}`) === true);
-  const rows = [{ id: "cli", name: "CLI", enabled: true }, ...(tokens.data ?? []).map(({ id, name }) => ({ id: `mcp:${id}`, name, enabled: gateway.data?.mcp.enabled === true }))];
+  const applicable = (grant: SshManagementGrant) => sshManagementGrantActive(grant) && (grant.subject === "cli" || toolKeys.some(({ id }) => grant.subject === `mcp:${id}`));
+  const rows = [{ id: "cli", name: "CLI", enabled: true }, ...toolKeys.map(({ id, name }) => ({ id: `mcp:${id}`, name, enabled: gateway.data?.mcp.enabled === true }))];
   const subjectName = (id: string) => rows.find((row) => row.id === id)?.name ?? id;
 
   const revision = policy.revision;

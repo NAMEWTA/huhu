@@ -21,7 +21,7 @@ import {
   PluginManager,
   PluginPreferences,
   TokenTable,
-  WebShareService,
+  PublicHostConfigService,
   createHuhuContext,
   defineCapability,
   mcpToolName,
@@ -31,7 +31,7 @@ import {
   registerPackageCapabilities,
   registerSystemCapabilities,
   registerVaultCapabilities,
-  registerWebShareCapabilities,
+  registerPublicHostCapabilities,
   startEngineServer,
 } from "../src/index.js";
 import { readDashboard } from "../src/capabilities/home-dashboard.js";
@@ -126,9 +126,16 @@ async function setup(entry: Entry) {
   const assets = path.join(workspace.path, "assets");
   mkdirSync(assets);
   writeFileSync(path.join(assets, "index.html"), "test fixture");
-  const share = new WebShareService(vault.id, assets, dispatch, events, () => false);
-  registerWebShareCapabilities(registry, share);
-  cleanup.push(() => share.stop().then(() => undefined));
+  const host = new PublicHostConfigService(vault, { assetRoot: assets, handler: (_request, response) => response.end() });
+  registerPublicHostCapabilities(registry, host, gateway, {
+    engineMode: "temporary",
+    mcp: () => ({ enabled: false, url: null }),
+    sessionCurrent: () => false,
+    countSessions: () => 0,
+  });
+  cleanup.push(async () => {
+    await host.close();
+  });
   await exposure.initialize(registry.knownNames());
 
   const desktopToken = tokens.issue("desktop");
@@ -256,7 +263,6 @@ const readCases: [name: string, risk: "normal" | "high", input: GetInput][] = [
   ["plugins.list", "normal", none],
   ["plugins.preferences.status", "normal", none],
   ["gateway.get", "normal", none],
-  ["gateway.tokens.list", "high", none],
   ["gateway.policy.preview", "normal", policyPreview],
   ["gateway.audit.list", "high", none],
   ["gateway.check", "normal", () => ({ capability: "vault.info" })],
@@ -273,8 +279,6 @@ const readCases: [name: string, risk: "normal" | "high", input: GetInput][] = [
   ["vault.search", "normal", () => ({ query: "kernel" })],
   ["vault.readBinary", "high", relativeFile],
   ["vault.readFile", "normal", relativeFile],
-  ["web.share.status", "normal", none],
-  ["web.invitations.list", "normal", none],
 ];
 
 const writeCases: [name: string, scope: "write" | "admin", risk: "normal" | "high", input: GetInput][] = [
@@ -337,16 +341,14 @@ const writeCases: [name: string, scope: "write" | "admin", risk: "normal" | "hig
 
 const closed = [
   "gateway.mcp.update",
-  "gateway.tokens.create",
-  "gateway.tokens.revoke",
+  "access.keys.create",
+  "access.keys.revoke",
   "gateway.update",
   "gateway.policy.update",
   "gateway.audit.clear",
-  "web.share.start",
-  "web.share.stop",
-  "web.invitations.get",
-  "web.invitations.create",
-  "web.invitations.revoke",
+  "host.status",
+  "host.configure",
+  "access.keys.list",
 ];
 
 function vaultBytes(root: string) {
@@ -406,7 +408,7 @@ describe.each(["http", "mcp"] as const)("Kernel 外部能力 %s", (entry) => {
     expect(await external(name, input, key)).toMatchObject(notExposed);
   });
 
-  test("批量全开排除 11 项工作台管理能力，已知名称直接调用拒绝", async () => {
+  test("批量全开排除工作台管理能力，已知名称直接调用拒绝", async () => {
     const { desktop, external, discover } = await setup(entry);
     const catalog = z.array(z.object({ name: z.string(), exposable: z.boolean() })).parse(data(await desktop("capabilities.list", { includeInactive: true })));
     const changes = catalog.filter(({ exposable }) => exposable).map(({ name }) => ({ capability: name, exposed: true }));
@@ -424,7 +426,7 @@ describe.each(["http", "mcp"] as const)("Kernel 外部能力 %s", (entry) => {
 
 test.each(["ssh-first", "knowledge-first"] as const)("工具资源组预览和更新共用全策略 CAS (%s)", async (order) => {
   const { desktop, external, select, vault } = await setup("http");
-  const { id } = z.object({ id: z.string() }).parse(data(await desktop("gateway.tokens.create", { name: "SSH manager" })));
+  const { id } = z.object({ id: z.string() }).parse(data(await desktop("access.keys.create", { purpose: "tool", name: "SSH manager" })));
   const grant = { subject: `mcp:${id}`, expiresOn: "2030-01-05" };
   const ssh = { "ssh.hosts": ["host-example1"], "ssh.management": [grant, { subject: "cli", expiresOn: null }] };
   const knowledge = { "knowledge.scopes": ["scope-example1"] };

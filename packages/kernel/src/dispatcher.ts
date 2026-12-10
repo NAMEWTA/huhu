@@ -4,6 +4,7 @@ import {
   errors,
   isWorkbenchCaller,
   isAutomationPlanEvent,
+  stablePrincipal,
   mcpSessionSubject,
   CapabilityIntentKeySchema,
   type Caller,
@@ -179,9 +180,9 @@ export class Dispatcher {
     return { ok: false, error: e.toJSON() };
   }
 
-  filterKnowledgeEvent(caller: Caller, event: HuhuEvent): HuhuEvent | null {
+  filterKnowledgeEvent(caller: Caller, event: HuhuEvent, subject: string = caller): HuhuEvent | null {
     if (isAutomationPlanEvent(event.type, event.payload) && (!isWorkbenchCaller(caller) || !this.d.isPluginEnabled("automations"))) return null;
-    const actor = { caller, subject: caller };
+    const actor = { caller, subject };
     if (this.d.knowledgeAccess?.allowsEvent(actor, event.type, event.payload) === false) return null;
     if (caller !== "desktop" && event.type === "vault.fileChanged" && this.d.knowledgeAccess?.guard(actor).active) {
       const { noteIndex: _delta, ...payload } = event.payload as Record<string, unknown>;
@@ -215,7 +216,7 @@ export class Dispatcher {
   }
 
   private operationOwner(caller: Caller, subject: string): string {
-    return JSON.stringify([this.d.operations?.vaultInstance, caller, subject]);
+    return JSON.stringify([this.d.operations?.vaultInstance, ...stablePrincipal(caller, subject)]);
   }
 
   readOperation(caller: Caller, principal: string | McpSessionPrincipal, lookup: CapabilityOperationLookup): CapabilityResult<unknown> {
@@ -549,7 +550,7 @@ export class Dispatcher {
     const key = req.idempotencyKey;
 
     if (def.idempotency === "handler" || def.resourceGuarded) return this.execute(def, invocation, req, parsed.data, signal);
-    const owner = subject === caller ? caller : JSON.stringify([caller, subject]);
+    const owner = caller.startsWith("web:") ? this.operationOwner(caller, subject) : subject === caller ? caller : JSON.stringify(stablePrincipal(caller, subject));
     const flightKey = `${owner}|${def.name}|${key}`;
     const running = this.inflight.get(flightKey);
     if (running) {

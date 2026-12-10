@@ -1,3 +1,6 @@
+import enginePackage from "../package.json" with { type: "json" };
+import { createEnginePublicHost } from "./public-host.js";
+import type { PublicHostConfig } from "@huhu/contracts";
 import { syncBundledSkills } from "./bundled-skills.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, renameSync, rmSync, writeFileSync, existsSync } from "node:fs";
@@ -50,8 +53,9 @@ import {
   registerVaultCapabilities,
   startEngineServer,
   type RunningServer,
-  WebShareService,
-  registerWebShareCapabilities,
+  McpRegistries,
+  McpSessionResources,
+  type PublicHostStartMode,
 } from "@huhu/kernel";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
@@ -119,6 +123,8 @@ export interface BootOptions {
   desktopUserData?: string;
   /** 仅供进程内测试替换系统钥匙串。 */
   moduleCredentialProtection?: LocalCredentialProtection;
+  moduleCredentialRoot?: string;
+  publicHost?: { mode: PublicHostStartMode; overrides?: Partial<PublicHostConfig> };
   /** 仅供进程内测试替换任务执行器，避免拉起真实外部 CLI。 */
   taskDispatchExecutor?: tasks.TaskDispatchExecutor | null;
   /** 当前桌面宿主的邮箱授权配置与可信浏览器入口。 */
@@ -141,6 +147,7 @@ export interface RunningEngine {
   lastLongOperationActivity(): number;
   /** 仅供 Engine 进程内受信模块和验证入口使用。 */
   moduleCredentialHost?: ModuleCredentialHost;
+  publicHost: ReturnType<typeof createEnginePublicHost>["host"];
   addMailDraftAttachment(request: PrivateMailAttachmentRequest, signal: AbortSignal): Promise<SelectDraftAttachmentResult>;
   /** 按顺序关闭：拒绝新写 → 通知客户端 → 停服务 → 释放锁 → 删除端点描述。 */
   shutdown(): Promise<void>;
@@ -172,7 +179,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   registry.declareDescriptors("mcp", mcpSourceDescriptors);
 
   const vault = await Vault.open(opts.vaultPath, { ...(opts.create !== undefined ? { create: opts.create } : {}), ...(opts.readOnly !== undefined ? { readOnly: opts.readOnly } : {}) });
-  const moduleCredentialHost = opts.desktopUserData ? createModuleCredentialHost(vault, opts.desktopUserData, opts.moduleCredentialProtection) : undefined;
+  const credentialRoot = opts.moduleCredentialRoot ?? opts.desktopUserData;
+  const moduleCredentialHost = credentialRoot ? createModuleCredentialHost(vault, credentialRoot, opts.moduleCredentialProtection) : undefined;
   const runtime = vault.runtimeDir;
   let activeOperations = 0;
   let lastOperationEnd = 0;
@@ -328,7 +336,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     else registry.declare(m.id, m.contributes.capabilities, pendingInstall);
   };
   plugins.onUnregister = (id) => registry.forgetPlugin(id);
-  const serverRef: { current?: RunningServer } = {};
+  const mcpRegistries = new McpRegistries();
   let closing = false;
   let planRuntime: ReturnType<typeof automations.apply>["runtime"] | undefined;
   let startScheduling!: () => void;
@@ -384,7 +392,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(notesManifest),
-    apply: (ctx, api) => void notes.apply(ctx, api, { zone: settingsZone, ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }) }),
+    apply: (ctx, api) => void notes.apply(ctx, api, { zone: settingsZone, preview: publicAccess.previews, ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }) }),
   });
   plugins.register({
     manifest: PluginManifestSchema.parse(inboxManifest),
@@ -408,7 +416,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         mail.createMailSmtpTransport({ SMTPConnection, MailComposer }),
         { notify: ({ id, ...notice }) => void notifications.create(notice, id) },
         opts.mailOAuth,
-        { aiCatalogDeclared: true },
+        { aiCatalogDeclared: true, webPrincipal: publicAccess.principal, webOAuth: { callbackOrigin: publicAccess.callbackOrigin, issuers: mail.createMailWebOAuthIssuers(process.env) } },
       ),
   });
   plugins.register({
@@ -424,6 +432,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     manifest: PluginManifestSchema.parse(homecliManifest),
     apply: (ctx, api) =>
       void homecli.apply(ctx, api, {
+        webSessionPrincipal: publicAccess.principal,
         ...(dispatchBudget && { dispatchBudget }),
         ...(homecliBin && { herdrBin: homecliBin }),
         ...(borrowedCoreEndpoint && {
@@ -652,7 +661,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       const { runtime: scheduler } = automations.apply(ctx, api, {
         zone: settingsZone,
         schedulingReady,
-        taskScanPrincipalCurrent: (caller, subject) => (serverRef.current?.hasMcpPrincipal(caller, subject) ?? false) || (caller !== "mcp" && tokens.hasPrincipal(caller, subject)),
+        taskScanPrincipalCurrent: (caller, subject) => mcpRegistries.hasPrincipal(caller, subject) || (caller !== "mcp" && tokens.hasPrincipal(caller, subject)),
         planPrincipalCurrent: ([instance, kind, subject]) => {
           if (instance !== mcpVaultInstance || kind !== "web") return false;
           try {
@@ -712,6 +721,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         api,
         moduleCredentialHost ? { ...moduleCredentialHost, vault } : undefined,
         !vault.files.readOnly && rootIdentity ? { runtimeDir: runtime, vaultInstance: JSON.stringify([vault.id, ...rootIdentity]), retainActivity: retainLongOperation } : undefined,
+        { webPrincipal: publicAccess.principal, browserDownload: publicAccess.handles },
       );
     },
   });
@@ -751,6 +761,35 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     pluginOrigin: (id) => plugins.originOf(id),
   });
   dispatcherRef.current = real;
+  const mcpOptions = {
+    mcpHttp: { enabled: () => mcpListener.enabled() && plugins.isEnabled("mcp") },
+    externalMcpTools: () => (plugins.isEnabled("mcp") ? getService<ExternalMcpTools>(MCP_SOURCES_SERVICE) : undefined),
+    mcpSignal: () => gatewayTokens.mcpSignal(),
+    vaultInstance: mcpVaultInstance,
+    ...(!vault.files.readOnly && rootIdentity && { mcpRecovery: { directory: runtime, generation: () => gatewayTokens.mcpRecoveryGeneration() } }),
+    dispatcher: real,
+    registry,
+    events,
+    tokens,
+  };
+  const resources = new McpSessionResources(mcpOptions);
+  let ready = false;
+  const publicAccess = createEnginePublicHost({
+    ...mcpOptions,
+    resources,
+    registries: mcpRegistries,
+    vault,
+    keys: gatewayTokens,
+    knowledgeAccess,
+    getService,
+    ...(opts.webAssetsDir && { assetRoot: opts.webAssetsDir }),
+    hostVersion: enginePackage.version,
+    webVersion: enginePackage.version,
+    engineMode: opts.lifecycle?.mode ?? "temporary",
+    enginePhase: () => (closing ? "closing" : ready ? "ready" : "starting"),
+    localMcpStatus: () => mcpListener.status(),
+    pluginEnabled: (id) => plugins.isEnabled(id),
+  });
   await plugins.reconcile({ origin: "builtin" });
   let lastSync = "";
   events.subscribe((e) => {
@@ -788,27 +827,13 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     const bridge = getService<(i: string, w: typeof ws, x: typeof options) => Promise<boolean>>(id.startsWith("ssh-") ? "terminalBridge:ssh" : "terminalBridge:homecli");
     return bridge ? bridge(id, ws, options) : false;
   };
-  const webTerminal: typeof terminal = (id, ws, options) => !id.startsWith("ssh-quick-") && terminal(id, ws, options);
-  const webShare = new WebShareService(vault.id, opts.webAssetsDir, real, events, webTerminal, async (...input) => {
-    const upload = plugins.isEnabled("mail") && getService<mail.MailWebAttachmentUpload>(mail.MAIL_WEB_ATTACHMENTS_SERVICE);
-    if (!upload || vault.readOnly) throw errors.permissionDenied("上传邮件附件");
-    return upload(...input);
-  });
-  registerWebShareCapabilities(registry, webShare);
   const port = mcpListener.port ?? opts.port;
   try {
     server = await startEngineServer({
+      ...mcpOptions,
       taskMcp,
-      mcpHttp: { enabled: () => mcpListener.enabled() && plugins.isEnabled("mcp") },
-      externalMcpTools: () => (plugins.isEnabled("mcp") ? getService<ExternalMcpTools>(MCP_SOURCES_SERVICE) : undefined),
-      mcpSignal: () => gatewayTokens.mcpSignal(),
-      vaultInstance: mcpVaultInstance,
-      ...(!vault.files.readOnly && rootIdentity && { mcpRecovery: { directory: runtime, generation: () => gatewayTokens.mcpRecoveryGeneration() } }),
       terminal,
-      dispatcher: real,
-      registry,
-      tokens,
-      events,
+      mcpResources: resources,
       ...(port !== undefined ? { port } : {}),
     });
     mcpListener.bound(server.port);
@@ -817,7 +842,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     planRuntime?.stop();
     await server?.close().catch(() => undefined);
     await plugins.disposeAll().catch(() => undefined);
-    await webShare.stop().catch(() => undefined);
+    await publicAccess.close().catch(() => undefined);
     await vault.close();
     if ((error as NodeJS.ErrnoException).code === "EADDRINUSE") {
       throw Object.assign(new Error(`Engine 无法使用本机端口 ${port}，该端口已被占用`, { cause: error }), { code: "EADDRINUSE" });
@@ -847,11 +872,10 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   }
 
   // 只读引擎不取写者锁，也不能覆盖或删除写者的端点描述
-  serverRef.current = server;
+  mcpRegistries.add(server.mcpRegistry);
   // 外部扩展可通过私有回环访问 Engine，监听就绪后才执行入口。
   await plugins.reconcile({ origin: "external" });
   await exposure.initialize(registry.knownNames());
-  startScheduling();
   const descriptorPath = endpointPath(vault);
   const lifecycle = !vault.readOnly && process.getuid ? opts.lifecycle : undefined;
   const descriptor: EndpointDescriptor = {
@@ -883,7 +907,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         await plugins.disposeAll();
       } finally {
         try {
-          await webShare.stop();
+          mcpRegistries.remove(server.mcpRegistry);
+          await publicAccess.close();
         } finally {
           try {
             await server.close();
@@ -901,7 +926,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   if (!vault.readOnly) {
     const temp = `${descriptorPath}.${process.pid}.tmp`;
     try {
-      if (lifecycle) closeControl = await startLocalControl(descriptor, rendererToken, lifecycle.requestStop, syncSkills);
+      if (lifecycle) closeControl = await startLocalControl(descriptor, rendererToken, lifecycle.requestStop, syncSkills, publicAccess);
+      await publicAccess.host.start(opts.publicHost?.mode ?? "optional", opts.publicHost?.overrides);
       writeFileSync(temp, JSON.stringify(descriptor), { mode: 0o600 });
       renameSync(temp, descriptorPath);
       published = true;
@@ -913,8 +939,11 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     }
   }
 
+  ready = true;
+  startScheduling();
   scheduleSshGrantExpiry();
   return {
+    publicHost: publicAccess.host,
     vault,
     port: server.port,
     rendererToken,

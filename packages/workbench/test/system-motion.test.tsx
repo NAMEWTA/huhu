@@ -12,6 +12,7 @@ import { HealthModule } from "../src/health/HealthModule.js";
 import { SshHostGrants } from "../src/gateway/SshHostGrants.js";
 import { NotificationBell } from "../src/notifications/NotificationBell.js";
 import { PluginCenterModule } from "../src/plugins/PluginCenterModule.js";
+import { HostAccessPage } from "../src/settings/HostAccessPage.js";
 import { SettingsModule } from "../src/settings/SettingsModule.js";
 import { createUiStore } from "../src/state/ui-store.js";
 

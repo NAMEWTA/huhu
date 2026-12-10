@@ -39,8 +39,8 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
   try {
     const scope = { scopeId: "scope-context", projectId: "client test" };
     const other = { scopeId: "scope-other", projectId: "other client" };
-    const first = await desktop<{ id: string; token: string }>("gateway.tokens.create", { name: "First context client" });
-    const second = await desktop<{ id: string; token: string }>("gateway.tokens.create", { name: "Other context client" });
+    const first = await desktop<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "First context client" });
+    const second = await desktop<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "Other context client" });
     const grants = [
       { subject: "cli", scope, purposes: ["recall"] },
       { subject: "mcp:" + first.id, scope, purposes: ["recall"] },

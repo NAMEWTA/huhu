@@ -52,7 +52,7 @@ test("skill approval pins exact bytes while source withdrawal and forgetting hid
     );
     const hit = success(await call("knowledge.search", { query: "aurora-marker", view: "raw" })).hits[0]!;
     const saved = success(await call("memory.remember", { statement: "We measured the read-only verification workflow", type: "experience", scope, sourceRefs: [hit.ref] }));
-    const credential = success(await call("gateway.tokens.create", { name: "Skills fixture" })) as { id: string; token: string };
+    const credential = success(await call("access.keys.create", { purpose: "tool", name: "Skills fixture" })) as { id: string; token: string };
     success(await call("gateway.mcp.update", { enabled: true }));
     const policy = success(await call("knowledge.policy.read"));
     success(

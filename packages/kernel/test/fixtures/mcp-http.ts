@@ -64,8 +64,8 @@ export async function issueMcpCredential(engine: RunningMcpEngine): Promise<stri
     method: "POST",
     headers: { authorization: `Bearer ${engine.rendererToken}`, "content-type": "application/json" },
     body: JSON.stringify({
-      capability: "gateway.tokens.create",
-      input: { name: "MCP test fixture" },
+      capability: "access.keys.create",
+      input: { purpose: "tool", name: "MCP test fixture" },
       requestId: randomUUID(),
       idempotencyKey: randomUUID(),
     }),
