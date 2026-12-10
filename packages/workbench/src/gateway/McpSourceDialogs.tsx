@@ -20,7 +20,9 @@ type Operation = (name: string, input: unknown) => Promise<unknown>;
 
 const transportLabels = { stdio: "stdio", "streamable-http": "Streamable HTTP", sse: "HTTP + SSE（旧版）" };
 
-export function McpSourceEditor({ source, busy, error, onClose, save }: { source?: McpSource; busy: boolean; error: string | null; onClose(): void; save: Operation }) {
+type FormDialogProps = { open: boolean; busy: boolean; error: string | null; onClose(): void; onClosed(): void };
+
+export function McpSourceEditor({ source, open, busy, error, onClose, onClosed, save }: FormDialogProps & { source?: McpSource; save: Operation }) {
   const id = useId();
   const saved = source?.configuration;
   const [transport, setTransport] = useState<McpSource["configuration"]["transport"]>(saved?.transport ?? "stdio");
@@ -74,7 +76,9 @@ export function McpSourceEditor({ source, busy, error, onClose, save }: { source
 
   return (
     <Dialog
-      open
+      open={open}
+      busy={busy}
+      onClosed={onClosed}
       title={source ? "编辑 MCP 服务" : "添加 MCP 服务"}
       onClose={onClose}
       error={error ?? invalid}
@@ -83,7 +87,7 @@ export function McpSourceEditor({ source, busy, error, onClose, save }: { source
           <Button onClick={onClose} disabled={busy}>
             取消
           </Button>
-          <Button type="submit" form={id} variant="primary" disabled={busy}>
+          <Button type="submit" form={id} variant="primary" loading={busy}>
             保存配置
           </Button>
         </>
@@ -162,7 +166,7 @@ export function McpSourceEditor({ source, busy, error, onClose, save }: { source
   );
 }
 
-export function McpImportDialog({ busy, error, onClose, run }: { busy: boolean; error: string | null; onClose(): void; run: Operation }) {
+export function McpImportDialog({ open, busy, error, onClose, onClosed, run }: FormDialogProps & { run: Operation }) {
   const id = useId();
   const [draft, setDraft] = useState("");
   const [preview, setPreview] = useState<McpImportPreview | null>(null);
@@ -172,7 +176,7 @@ export function McpImportDialog({ busy, error, onClose, run }: { busy: boolean; 
     setPreview(null);
   }
   function close() {
-    clearPreview();
+    if (preview) void run("mcp.sources.importCancel", { previewId: preview.previewId });
     onClose();
   }
   async function previewImport() {
@@ -193,7 +197,9 @@ export function McpImportDialog({ busy, error, onClose, run }: { busy: boolean; 
   }
   return (
     <Dialog
-      open
+      open={open}
+      busy={busy}
+      onClosed={onClosed}
       title="导入 MCP 配置"
       onClose={close}
       error={error}

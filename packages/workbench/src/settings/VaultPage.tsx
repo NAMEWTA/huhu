@@ -1,6 +1,6 @@
-import { SettingsGroup, SettingsRow, Button, Field, useTextCopy } from "@huhu/ui";
-import { Copy, Folder, FolderOpen } from "lucide-react";
-import { useContext, useState } from "react";
+import { SettingsGroup, SettingsRow, Button, CopyFeedbackButton, Field } from "@huhu/ui";
+import { Folder, FolderOpen } from "lucide-react";
+import { useContext, useRef, useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { t } from "../i18n/zh-CN.js";
 import { VaultSwitchContext } from "../shell/VaultSwitchDialog.js";
@@ -28,6 +28,8 @@ export function VaultPage() {
   const summary = useCapability<Summary>("home.summary", {});
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
   if (info.isError)
     return (
       <div role="alert" className="hu-overdue">
@@ -35,6 +37,7 @@ export function VaultPage() {
       </div>
     );
   if (!info.data || !loc.data) return <p>{t.loading}</p>;
+  const vaultInfo = info.data;
   return (
     <VaultForm
       key={`${info.data.name}\n${loc.data.description}`}
@@ -44,7 +47,11 @@ export function VaultPage() {
       summary={summary.data ?? null}
       error={error}
       note={note}
+      saving={saving}
       onSave={async (name, description) => {
+        if (saveInFlight.current || vaultInfo.readOnly) return;
+        saveInFlight.current = true;
+        setSaving(true);
         setError(null);
         setNote(null);
         try {
@@ -53,10 +60,10 @@ export function VaultPage() {
           setNote(t.settings.vault.saved);
         } catch (e) {
           setError(e instanceof Error ? e.message : String(e));
+        } finally {
+          saveInFlight.current = false;
+          setSaving(false);
         }
-      }}
-      onCopied={(ok) => {
-        setNote(ok ? t.settings.vault.copied : null);
       }}
     />
   );
@@ -69,8 +76,8 @@ function VaultForm({
   summary,
   error,
   note,
+  saving,
   onSave,
-  onCopied,
 }: {
   info: Info;
   description: string;
@@ -78,8 +85,8 @@ function VaultForm({
   summary: Summary | null;
   error: string | null;
   note: string | null;
+  saving: boolean;
   onSave(n: string, d: string): Promise<void>;
-  onCopied(ok: boolean): void;
 }) {
   const [name, setName] = useState(info.name);
   const [desc, setDesc] = useState(description);
@@ -87,7 +94,6 @@ function VaultForm({
   const dirty = name !== info.name || desc !== description;
   const valid = name.trim().length > 0 && name.trim().length <= 80 && desc.trim().length <= 500;
   const c = t.settings.vault;
-  const clipboard = useTextCopy(host()?.copyText);
   return (
     <div className="hu-settings-stack" data-testid="settings-vault">
       {info.readOnly ? (
@@ -100,17 +106,17 @@ function VaultForm({
           className="hu-form-body"
           onSubmit={(e) => {
             e.preventDefault();
-            if (dirty && valid) void onSave(name.trim(), desc.trim());
+            if (dirty && valid && !saving) void onSave(name.trim(), desc.trim());
           }}
         >
           <Field label={c.name}>
-            <input data-testid="svault-name" aria-label={c.name} value={name} maxLength={80} disabled={info.readOnly} onChange={(e) => setName(e.target.value)} />
+            <input data-testid="svault-name" aria-label={c.name} value={name} maxLength={80} disabled={info.readOnly || saving} onChange={(e) => setName(e.target.value)} />
           </Field>
           <Field label={c.description}>
-            <textarea data-testid="svault-description" aria-label={c.description} rows={2} maxLength={500} value={desc} disabled={info.readOnly} onChange={(e) => setDesc(e.target.value)} />
+            <textarea data-testid="svault-description" aria-label={c.description} rows={2} maxLength={500} value={desc} disabled={info.readOnly || saving} onChange={(e) => setDesc(e.target.value)} />
           </Field>
           <div className="row">
-            <Button type="submit" variant="primary" disabled={!dirty || !valid || info.readOnly} data-testid="svault-save">
+            <Button type="submit" variant="primary" loading={saving} disabled={!dirty || !valid || info.readOnly} data-testid="svault-save">
               {c.save}
             </Button>
           </div>
@@ -125,7 +131,7 @@ function VaultForm({
             {error}
           </div>
         ) : null}
-        <Field label={c.root} description="引擎直接读写此 Vault 目录；名称与描述的修改不会移动目录。">
+        <Field label={c.root} description="修改名称或描述后，目录位置保持原样。">
           <div className="row">
             <input readOnly aria-label={c.root} data-testid="svault-root" value={root || "…"} />
             {host()?.revealVault ? (
@@ -136,7 +142,7 @@ function VaultForm({
           </div>
         </Field>
         {requestVaultSwitch ? (
-          <SettingsRow title="切换资料库" description="关闭当前资料库并回到启动页。有未保存的文档时，可以先保存或保留草稿。">
+          <SettingsRow title="切换资料库" description="有未保存的文档时，可以先保存或保留草稿。">
             <Button icon={FolderOpen} data-testid="svault-switch" onClick={requestVaultSwitch}>
               切换资料库…
             </Button>
@@ -150,12 +156,11 @@ function VaultForm({
             </p>
           }
         >
-          <Button icon={Copy} onClick={() => void clipboard.copy(info.id).then((result) => onCopied(result === "copied"))} data-testid="svault-copy">
-            {c.copy}
-          </Button>
+          <div data-testid="svault-copy">
+            <CopyFeedbackButton label={c.copy} text={c.copy} value={info.id} writeText={host()?.copyText} successMessage={c.copied} />
+          </div>
         </SettingsRow>
       </SettingsGroup>
-      {clipboard.dialog}
       <SettingsGroup title={c.overview}>
         <div className="shell-metric-grid" data-testid="svault-counts">
           <div>

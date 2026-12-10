@@ -1,6 +1,6 @@
 import { McpLocalPortSchema, publicHostOrigin, type CapabilityCatalogEntry, type GatewayMcpStatus, type HostAccessStatus, type WorkbenchAccessKey, type McpEntryKind, type ToolAccessSnapshot } from "@huhu/contracts";
 import { Badge, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead, Segmented } from "@huhu/ui";
-import { Activity, Blocks, Code2, Command, Database, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
+import { Activity, Blocks, Code2, Command, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ModuleProps } from "../contributions.js";
@@ -68,19 +68,21 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
   const mcp = gw.data?.mcp;
   const canEditVault = vault.data?.readOnly === false;
   const toolPolicyRestriction = vault.data?.readOnly
-    ? "Vault 以只读方式打开，可以查看已有授权。"
+    ? "资料库以只读方式打开，可以查看已有授权。"
     : !canManagePolicy
       ? "当前浏览器连接可以查看内置工具授权。请在桌面工作台更改授权。"
       : canEditVault
         ? undefined
-        : "Vault 状态暂不可用，工具授权无法修改。";
+        : "资料库状态暂不可用，工具授权无法修改。";
   const [configOpen, setConfigOpen] = useState(false);
+  const [savingPort, setSavingPort] = useState(false);
+  const portWrite = useRef(false);
   const [portDraft, setPortDraft] = useState("");
   const [invalidPort, setInvalidPort] = useState(false);
   const portId = useId();
   const portInput = useRef<HTMLInputElement>(null);
   async function configurePort(): Promise<void> {
-    if (!mcp) return;
+    if (!mcp || portWrite.current) return;
     const port = McpLocalPortSchema.safeParse(Number(portDraft));
     if (!port.success) {
       setInvalidPort(true);
@@ -88,13 +90,19 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
       portInput.current?.focus();
       return;
     }
-    const status = await act<GatewayMcpStatus>("gateway.mcp.update", { enabled: mcp.enabled, port: port.data });
-    if (status) setConfigOpen(false);
+    portWrite.current = true;
+    setSavingPort(true);
+    try {
+      if (await act<GatewayMcpStatus>("gateway.mcp.update", { enabled: mcp.enabled, port: port.data })) setConfigOpen(false);
+    } finally {
+      portWrite.current = false;
+      setSavingPort(false);
+    }
   }
   const listener = publicHost.data?.listener;
   const publicOrigin = listener && publicHostOrigin(listener, engine.endpoint.host.kind === "browser" ? engine.endpoint.baseUrl : undefined);
   const mcpAddress = mcp?.enabled ? (publicOrigin ? publicOrigin + "/mcp" : publicHost.data?.localMcpUrl) : undefined;
-  const clientConfig = mcpAddress ? JSON.stringify({ mcpServers: { huhu: { url: mcpAddress, headers: { Authorization: "Bearer <在“Host 与访问”中创建的 Tool Key>" } } } }, null, 2) : "";
+  const clientConfig = mcpAddress ? JSON.stringify({ mcpServers: { huhu: { url: mcpAddress, headers: { Authorization: "Bearer <在“网页与远程访问”中创建的外部工具访问密钥>" } } } }, null, 2) : "";
   const all = caps.data ?? [];
   const open = all.filter((c) => c.exposed).length;
   const eligible = all.filter((c) => c.exposable).length;
@@ -119,13 +127,10 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
   }
 
   const tester = (
-    <section className="hu-panel-frame shell-capability-tester" id="capability-tester">
-      <div className="shell-card-head">
-        <h2>
-          <Code2 size={17} aria-hidden /> {g.bench}
-        </h2>
-        <Badge>共享应用服务</Badge>
-      </div>
+    <details className="hu-panel-frame shell-capability-tester" id="capability-tester">
+      <summary>
+        <Code2 size={17} aria-hidden /> 开发者测试台
+      </summary>
       <p className="hu-hint-text">{g.benchHint}</p>
       <form
         className="shell-tester-grid"
@@ -200,13 +205,13 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
           </div>
         ) : null}
       </form>
-    </section>
+    </details>
   );
 
   return (
     <div className="hu-module-layout" data-testid="gateway-module">
       <div className="hu-view-content interfaces-view">
-        <PageHead eyebrow="ONE CAPABILITY, EVERYWHERE" title={TITLE[section] ?? TITLE["mcp"]!} description="统一注册、统一鉴权、统一应用服务。任何客户端都可以调用，无需绑定大模型。" />
+        <PageHead title={TITLE[section] ?? TITLE["mcp"]!} />
         <div className="shell-system-scroll hu-scroll">
           {error ? (
             <div role="alert" className="hu-callout danger">
@@ -230,7 +235,7 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                             <Server size={24} aria-hidden />
                           </span>
                           <div className="hu-flex-fill">
-                            <h2>公开 Host</h2>
+                            <h2>浏览器访问</h2>
                             <p>
                               {publicHost.data?.listener.state === "running"
                                 ? `监听 ${publicHost.data.listener.bind}，端口 ${publicHost.data.listener.port}`
@@ -238,11 +243,11 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                                   ? publicHost.data.listener.message
                                   : publicHost.isPending
                                     ? "正在读取监听状态…"
-                                    : "公开监听已停止。"}
+                                    : "浏览器访问已停止。"}
                             </p>
                           </div>
                           <Button icon={Settings} onClick={() => openSettings(ui, "host-access")}>
-                            Host 与访问
+                            网页与远程访问
                           </Button>
                         </div>
                       </section>
@@ -289,30 +294,11 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                             <Monitor size={26} aria-hidden />
                           </span>
                           <div className="hu-flex-fill">
-                            <h2>Electron Desktop</h2>
-                            <p>React Renderer → Typed Preload → Main Adapter → Engine（HTTP 能力调度）</p>
+                            <h2>本机工作台</h2>
+                            <p>从系统文件管理器打开资料库，或前往设置调整连接。</p>
                           </div>
-                          <Badge tone="success">Electron Vault 端口已接入</Badge>
                         </div>
                       </section>
-                      <div className="shell-desktop-layer-grid">
-                        {[
-                          ["Renderer", Monitor, "React 视图与交互状态", "不直接访问文件、数据库、凭据或进程。"],
-                          ["Preload Bridge", ShieldCheck, "窄接口 / 输入验证", "按能力提供类型化入口，禁止暴露任意 invoke。"],
-                          ["Main / Runtime", Blocks, "装配 / 调度 / 生命周期", "Engine 在独立进程里托管插件与能力调度，Main 只负责窗口与系统集成。"],
-                          ["Infrastructure", Database, "文件 / 进程 / 网络", "通过端口注入。其他宿主可以替换适配实现。"],
-                        ].map(([title, Icon, strong, text]) => {
-                          const I = Icon as typeof Monitor;
-                          return (
-                            <div className="hu-card shell-desktop-layer" key={String(title)}>
-                              <I size={24} aria-hidden />
-                              <h3>{String(title)}</h3>
-                              <strong>{String(strong)}</strong>
-                              <p>{String(text)}</p>
-                            </div>
-                          );
-                        })}
-                      </div>
                       <section className="hu-panel-frame shell-system-section">
                         <div className="shell-card-head">
                           <h2>桌面交互入口</h2>
@@ -348,7 +334,7 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                           <ChoiceSwitch checked={mcp?.enabled ?? false} label={g.mcpEnabled} onChange={(enabled) => void act("gateway.mcp.update", { enabled })} />
                         </div>
                         <p className="small muted">
-                          {mcp?.enabled ? "使用 Tool Key 连接已开放的工具。" : "MCP 服务当前关闭。"}
+                          {mcp?.enabled ? "使用外部工具访问密钥连接已开放的工具。" : "MCP 服务当前关闭。"}
                           {mcp?.enabled && publicOrigin && <code> {publicOrigin}/mcp · 公开</code>}
                           {publicHost.data?.localMcpUrl && (
                             <>
@@ -359,12 +345,12 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                         </p>
                         {mcp?.restartRequired && (
                           <p role="status" className="small muted">
-                            重启 Engine 后将使用端口 {mcp.configuredPort}。
+                            下次启动后将使用端口 {mcp.configuredPort}。
                           </p>
                         )}
                         <div className="shell-gateway-meta" data-control-toolbar="">
-                          <button
-                            type="button"
+                          <Button
+                            icon={Settings}
                             data-testid="gateway-mcp-config"
                             disabled={!mcp}
                             onClick={() => {
@@ -374,8 +360,8 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                               setConfigOpen(true);
                             }}
                           >
-                            <Settings size={14} aria-hidden /> 配置本机端点
-                          </button>
+                            配置本机端口
+                          </Button>
                           <div data-testid="gateway-mcp-copy">
                             <CopyFeedbackButton
                               key={mcpAddress}
@@ -388,22 +374,28 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                               errorMessage="复制失败：剪贴板不可用"
                             />
                           </div>
-                          <button type="button" onClick={() => ui.getState().openModule("plugins")}>
-                            <Blocks size={14} aria-hidden /> 管理所属插件
-                          </button>
+                          <Button icon={Blocks} onClick={() => ui.getState().openModule("plugins")}>
+                            管理所属插件
+                          </Button>
                         </div>
                       </section>
                       <Dialog
                         open={configOpen}
                         title="MCP 配置"
-                        description="端口设置在 Engine 下次启动时生效。"
+                        description="端口设置在应用下次启动时生效。"
                         error={error}
+                        busy={savingPort}
                         onClose={() => setConfigOpen(false)}
                         testId="gateway-mcp-dialog"
                         actions={
-                          <Button type="submit" form={portId}>
-                            保存端口
-                          </Button>
+                          <>
+                            <Button disabled={savingPort} onClick={() => setConfigOpen(false)}>
+                              取消
+                            </Button>
+                            <Button variant="primary" type="submit" form={portId} loading={savingPort}>
+                              保存端口
+                            </Button>
+                          </>
                         }
                       >
                         <form
@@ -427,6 +419,7 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                             max={65535}
                             step={1}
                             aria-invalid={invalidPort || undefined}
+                            disabled={savingPort}
                             value={portDraft}
                             onChange={(event) => {
                               setPortDraft(event.target.value);

@@ -50,9 +50,7 @@
   .hu-tool-popover {
     display: grid;
     gap: 2px;
-    min-inline-size: min(11rem, var(--radix-popover-content-available-width));
-    max-inline-size: var(--radix-popover-content-available-width);
-    max-block-size: var(--radix-popover-content-available-height);
+    min-inline-size: min(11rem, 100%);
     overflow: auto;
     overscroll-behavior: contain;
     padding: var(--space-2);

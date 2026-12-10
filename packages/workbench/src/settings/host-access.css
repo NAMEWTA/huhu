@@ -17,6 +17,12 @@
     inline-size: 100%;
     min-inline-size: 0;
   }
+  .host-access-advanced {
+    grid-column: 1 / -1;
+  }
+  .host-access-advanced[open] > summary {
+    margin-block-end: var(--space-3, 12px);
+  }
   .host-access-actions {
     display: flex;
     justify-content: flex-end;

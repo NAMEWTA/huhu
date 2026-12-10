@@ -4,9 +4,15 @@ import { SHORTCUTS, displayKeys } from "../shortcuts.js";
 import { t } from "../i18n/zh-CN.js";
 import { host } from "./host.js";
 
+function browserPlatform(): string {
+  if (typeof navigator === "undefined") return "linux";
+  const { userAgentData, platform } = navigator as Navigator & { userAgentData?: { platform?: string } };
+  return /mac/i.test(userAgentData?.platform ?? platform) ? "darwin" : "linux";
+}
+
 /** 设置 → 快捷键：只读，来自已实现快捷键的登记表。 */
 export function ShortcutsPage() {
-  const [platform, setPlatform] = useState("linux");
+  const [platform, setPlatform] = useState(browserPlatform);
   useEffect(() => {
     void host()
       ?.appInfo()

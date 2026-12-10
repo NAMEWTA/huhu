@@ -1,8 +1,8 @@
 import { APPEARANCE_DENSITIES, SettingsSchema } from "@huhu/contracts";
 import { Button } from "@huhu/ui/controls";
-import { Segmented, SettingsGroup, SettingsRow, THEMES, resolveMode, themeList, type ThemeId } from "@huhu/ui";
+import { Segmented, SettingsGroup, SettingsRow, THEMES, resolveMode, themeList, useWorkbenchFeedback, type ThemeId } from "@huhu/ui";
 import { Check, Moon, Sun } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { t } from "../i18n/zh-CN.js";
 import { RangeField } from "./RangeField.js";
 import { useSettingsData } from "./SettingsModule.js";
@@ -34,9 +34,9 @@ function ThemeMini({ theme, mode }: { theme: ThemeId; mode: "light" | "dark" }) 
 
 /** 外观：主题（Claude / Apple / Notion / Vercel）、明暗、字号、密度、动效、导航宽度。 */
 export function AppearancePage() {
-  const { s, updateAppearance, densitySave } = useSettingsData();
+  const { s, updateAppearance, previewAppearance, cancelAppearancePreview, densitySave } = useSettingsData();
   const a = s.appearance;
-  const densityName = useId();
+  const feedback = useWorkbenchFeedback();
   const [resetting, setResetting] = useState(false);
   // 预览卡的明暗跟随当前设置；选“跟随系统”时随系统变化
   const [dark, setDark] = useState(prefersDark());
@@ -89,22 +89,27 @@ export function AppearancePage() {
       <SettingsGroup title="字体与密度">
         <SettingsRow title={t.settings.density} description={t.settings.densityNote}>
           <div className="shell-appearance-density-control">
-            <fieldset className="shell-appearance-density">
-              <legend>{t.settings.density}</legend>
-              {APPEARANCE_DENSITIES.map((density) => (
-                <label key={density} className="shell-appearance-density-option">
-                  <input type="radio" name={densityName} value={density} checked={(densitySave?.phase === "pending" ? densitySave.value : a.density) === density} onChange={() => void updateAppearance({ density })} />
-                  <span>{t.settings.densityOptions[density]}</span>
-                </label>
-              ))}
-            </fieldset>
+            <Segmented
+              label={t.settings.density}
+              value={densitySave?.phase === "pending" ? densitySave.value : a.density}
+              options={APPEARANCE_DENSITIES.map((value) => ({ value, label: t.settings.densityOptions[value] }))}
+              onChange={(density) => void updateAppearance({ density })}
+            />
             <p className={densitySave?.phase === "error" ? "shell-appearance-density-status hu-field-error" : "shell-appearance-density-status"} role="status">
               {densitySave?.phase === "error" ? t.settings.densitySaveFailed(densitySave.message) : densitySave?.phase === "saved" ? t.settings.densitySaved : null}
             </p>
           </div>
         </SettingsRow>
         <SettingsRow title={t.settings.fontSize} description="按外观选择 12 至 18 px。">
-          <RangeField label={t.settings.fontSize} value={a.fontSize} min={12} max={18} onCommit={(n) => void updateAppearance({ fontSize: n })} />
+          <RangeField
+            label={t.settings.fontSize}
+            value={a.fontSize}
+            min={12}
+            max={18}
+            onPreview={(n) => previewAppearance("fontSize", n)}
+            onCancel={() => cancelAppearancePreview("fontSize")}
+            onCommit={(fontSize) => updateAppearance({ fontSize })}
+          />
         </SettingsRow>
         <SettingsRow title={t.settings.motion} description="跟随系统或减少动态效果。系统要求减少时，标准模式也会遵循。">
           <Segmented
@@ -119,7 +124,16 @@ export function AppearancePage() {
           />
         </SettingsRow>
         <SettingsRow title={t.settings.navWidth} description="仅影响此类分类导航，不增加重复栏位。">
-          <RangeField label={t.settings.navWidth} value={a.navWidth} min={176} max={300} step={4} onCommit={(n) => void updateAppearance({ navWidth: n })} />
+          <RangeField
+            label={t.settings.navWidth}
+            value={a.navWidth}
+            min={176}
+            max={300}
+            step={4}
+            onPreview={(n) => previewAppearance("navWidth", n)}
+            onCancel={() => cancelAppearancePreview("navWidth")}
+            onCommit={(navWidth) => updateAppearance({ navWidth })}
+          />
         </SettingsRow>
         <div className="row">
           <Button
@@ -128,7 +142,9 @@ export function AppearancePage() {
             onClick={async () => {
               setResetting(true);
               try {
-                await updateAppearance(SettingsSchema.shape.appearance.parse(undefined));
+                if (await updateAppearance(SettingsSchema.shape.appearance.parse(undefined))) {
+                  feedback("已恢复默认外观", "success", { action: { label: "撤销", onClick: () => void updateAppearance(a) } });
+                }
               } finally {
                 setResetting(false);
               }

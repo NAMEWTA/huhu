@@ -1,7 +1,7 @@
 import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView, ToolAccessSnapshot } from "@huhu/contracts";
-import { Badge, Banner, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, Popover, SearchBox } from "@huhu/ui";
+import { AnchoredPopover, Badge, Banner, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, SearchBox } from "@huhu/ui";
 import { Activity, ChevronDown, Filter as FilterIcon, X } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { CapabilityError } from "../engine-client/client.js";
 import { useEngine, useQueryClient } from "../engine-client/react.js";
 import { tGateway as g } from "../i18n/zh-CN.js";
@@ -138,6 +138,7 @@ export function ToolPolicyCatalog({
   const [notice, setNotice] = useState("");
   const [undo, setUndo] = useState<Undo | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const previewTrigger = useRef<HTMLButtonElement>(null);
   const moreTrigger = useRef<HTMLButtonElement>(null);
@@ -359,39 +360,33 @@ export function ToolPolicyCatalog({
           <span className="hu-tool-count">
             {directory.rows.filter((row) => row.selected).length} / {directory.rows.length} 已开放
           </span>
-          <Popover.Root open={moreOpen} onOpenChange={setMoreOpen}>
-            <Popover.Trigger asChild>
-              <Button ref={moreTrigger} icon={ChevronDown}>
-                更多
+          <Button ref={moreTrigger} icon={ChevronDown} aria-expanded={moreOpen} aria-controls={moreOpen ? moreId : undefined} onClick={() => setMoreOpen(!moreOpen)}>
+            更多
+          </Button>
+          <AnchoredPopover id={moreId} role="dialog" anchor={moreTrigger.current} open={moreOpen} onOpenChange={setMoreOpen} className="hu-tool-popover" align="end" aria-label="批量策略">
+            {batchPolicies.map(({ label, changes }) => (
+              <Button
+                key={label}
+                variant="ghost"
+                disabled={working || changes.length === 0}
+                onClick={() => {
+                  setMoreOpen(false);
+                  void openPreview(label, changes, moreTrigger.current);
+                }}
+              >
+                {label}
               </Button>
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content className="hu-tool-popover" sideOffset={4} align="end" aria-label="批量策略">
-                {batchPolicies.map(({ label, changes }) => (
-                  <Button
-                    key={label}
-                    variant="ghost"
-                    disabled={working || changes.length === 0}
-                    onClick={() => {
-                      setMoreOpen(false);
-                      void openPreview(label, changes, moreTrigger.current);
-                    }}
-                  >
-                    {label}
-                  </Button>
-                ))}
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    void gatewayRefresh();
-                  }}
-                >
-                  刷新来源目录
-                </Button>
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
+            ))}
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setMoreOpen(false);
+                void gatewayRefresh();
+              }}
+            >
+              刷新来源目录
+            </Button>
+          </AnchoredPopover>
         </search>
         {picked.length > 0 ? (
           <div className="hu-data-table-bulk" role="group" aria-label="批量操作">

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SshModule } from "../../../plugins/ssh/src/ui/SshModule.js";
 import { SettingsPagesContext } from "../src/contributions.js";
 import { GatewayModule } from "../src/gateway/GatewayModule.js";
+import { HealthModule } from "../src/health/HealthModule.js";
 import { SshHostGrants } from "../src/gateway/SshHostGrants.js";
 import { NotificationBell } from "../src/notifications/NotificationBell.js";
 import { PluginCenterModule } from "../src/plugins/PluginCenterModule.js";
@@ -42,6 +43,14 @@ beforeEach(() => {
   fixtures.invalidateQueries.mockClear();
   width = 650;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 0, width, 520));
   Object.assign(HTMLDialogElement.prototype, {
@@ -252,13 +261,21 @@ test("Host 设置显示只读原因，可写时沿用本机 CLI 保存的 HTTP �
   fixtures.data.set("access.keys.list", []);
   fixtures.data.set("vault.info", { readOnly: true });
   await mount(<HostAccessPage />);
-  expect(container.textContent).toContain("当前 Vault 为只读");
-  expect(container.querySelector<HTMLInputElement>("#host-port")?.disabled).toBe(true);
-  expect(button("创建 Key").disabled).toBe(true);
+  expect(container.textContent).toContain("只读");
+  expect(container.querySelector("#host-port")).toBeNull();
+  expect(button("允许浏览器访问").disabled).toBe(true);
+  expect(button("创建密钥").disabled).toBe(true);
 
   fixtures.data.set("vault.info", { readOnly: false });
   await mount(<HostAccessPage />);
-  expect(button("创建 Key").disabled).toBe(false);
+  expect(button("创建密钥").disabled).toBe(false);
+  await click(button("允许浏览器访问"));
+  expect(container.querySelector<HTMLInputElement>("#host-port")?.value).toBe("0");
+  expect(container.querySelector("details")?.open).toBe(false);
+  expect(container.querySelector<HTMLInputElement>("#host-origin")?.value).toBe(config.publicOrigin);
+  await click(button("允许浏览器访问"));
+  expect(container.querySelector("#host-port")).toBeNull();
+  fixtures.call.mockResolvedValueOnce({ state: "stopped" });
   await act(async () => button("应用设置").click());
   expect(fixtures.call).toHaveBeenCalledWith("host.configure", config);
 });
@@ -453,5 +470,65 @@ test("设置普通动效使用两层 200ms 交叉渐变，减少动效立即回�
     expect(container.querySelectorAll('[data-layer="active"]')).toHaveLength(1);
   } finally {
     Reflect.deleteProperty(Element.prototype, "animate");
+  }
+});
+
+test("健康中心恢复动作失败时保留检查结果，重试成功后才重新诊断", async () => {
+  const health = {
+    overall: "error",
+    checks: [{ id: "herdr", title: "Herdr Core", status: "error", detail: "暂时无法连接", action: { label: "重启 Core", target: "homecli", capability: "homecli.runtime.coreRestart" } }],
+  };
+  fixtures.call.mockResolvedValueOnce(health).mockRejectedValueOnce(new Error("重启请求被拒绝")).mockResolvedValueOnce({}).mockResolvedValueOnce({ overall: "ok", checks: [] });
+  await mount(<HealthModule section="all" ui={createUiStore()} onSection={noop} />);
+  await act(async () => button("运行诊断").click());
+  const issue = container.querySelector('[data-testid="health-check"][data-status="error"]');
+  expect(issue?.textContent).toContain("HomeCLI");
+  await click(button("重启 HomeCLI"));
+  expect(fixtures.call).toHaveBeenCalledTimes(1);
+  await act(async () => button("确认重启（会中断运行中的终端）").click());
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("重启请求被拒绝");
+  expect(container.querySelector('[data-testid="health-check"][data-status="error"]')).toBe(issue);
+  expect(fixtures.call.mock.calls.map(([capability]) => capability)).toEqual(["health.run", "homecli.runtime.coreRestart"]);
+  await act(async () => button("重试恢复").click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.querySelector('[data-testid="health-overall"]')?.textContent).toBe("资料库状态良好");
+  expect(fixtures.call.mock.calls.map(([capability]) => capability)).toEqual(["health.run", "homecli.runtime.coreRestart", "homecli.runtime.coreRestart", "health.run"]);
+});
+
+test("取消 MCP 服务编辑时保留离场表单，重新打开使用新草稿", async () => {
+  fixtures.data.set("gateway.get", { mcp: { enabled: false } });
+  fixtures.data.set("mcp.sources.list", { sources: [], readOnly: false });
+  const endings: Array<() => void> = [];
+  const originalAnimate = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
+  Object.defineProperty(Element.prototype, "animate", {
+    configurable: true,
+    value(this: Element, _frames: Keyframe[], options: KeyframeAnimationOptions) {
+      const finished = this instanceof HTMLDialogElement && options.duration === 140 ? new Promise<void>((resolve) => endings.push(resolve)) : Promise.resolve();
+      return { finished, cancel() {} };
+    },
+  });
+  try {
+    await mount(<GatewayModule section="mcp" ui={createUiStore()} onSection={noop} />, "full");
+    const trigger = button("添加服务");
+    await click(trigger);
+    const current = dialog();
+    const name = current.querySelector<HTMLInputElement>('input[name="displayName"]')!;
+    name.value = "暂存名称";
+    await esc();
+    expect(current).toBe(dialog());
+    expect(current.hasAttribute("data-closing")).toBe(true);
+    expect(current.hasAttribute("inert")).toBe(true);
+    expect(name.value).toBe("暂存名称");
+    await act(async () => {
+      for (const finish of endings) finish();
+    });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    await click(trigger);
+    expect(dialog().querySelector<HTMLInputElement>('input[name="displayName"]')?.value).toBe("");
+    expect(fixtures.call).not.toHaveBeenCalled();
+  } finally {
+    if (originalAnimate) Object.defineProperty(Element.prototype, "animate", originalAnimate);
+    else Reflect.deleteProperty(Element.prototype, "animate");
   }
 });

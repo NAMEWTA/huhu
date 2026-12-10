@@ -1,6 +1,6 @@
 import { SettingsGroup, SettingsRow, Button, ChoiceSwitch, CrossfadeSwitch, PageHead, Select, appearanceController, useWorkbenchFeedback } from "@huhu/ui";
 import { RangeField } from "./RangeField.js";
-import type { AppearanceDensity, Settings } from "@huhu/contracts";
+import { SettingsSchema, type AppearanceDensity, type Settings } from "@huhu/contracts";
 import { NotebookPen } from "lucide-react";
 import { createContext, useContext, useId, useLayoutEffect, useMemo, useState } from "react";
 import { useSettingsPages, type ModuleProps } from "../contributions.js";
@@ -12,10 +12,13 @@ import { workbenchTimeZoneOptions } from "./WorkbenchTimeZone.js";
 
 export interface SettingsData {
   s: Settings;
-  update(patch: Record<string, unknown>): Promise<void>;
-  updateAppearance(patch: Partial<Settings["appearance"]>): Promise<void>;
+  update(patch: Record<string, unknown>): Promise<boolean>;
+  updateAppearance(patch: Partial<Settings["appearance"]>): Promise<boolean>;
+  previewAppearance(key: AppearanceRange, value: number): void;
+  cancelAppearancePreview(key: AppearanceRange): void;
   densitySave: DensitySave | null;
 }
+type AppearanceRange = "fontSize" | "navWidth";
 type DensitySave = { phase: "pending"; value: AppearanceDensity } | { phase: "saved" } | { phase: "error"; message: string };
 
 interface SettingsWrites {
@@ -23,13 +26,14 @@ interface SettingsWrites {
   tail: Promise<void>;
   saved: Settings | null;
   densityResult: DensitySave | null;
+  preview: Partial<Pick<Settings["appearance"], AppearanceRange>>;
 }
 const settingsWrites = new WeakMap<EngineClient, SettingsWrites>();
 
 function writesFor(engine: EngineClient) {
   let writes = settingsWrites.get(engine);
   if (!writes) {
-    writes = { latest: 0, tail: Promise.resolve(), saved: null, densityResult: null };
+    writes = { latest: 0, tail: Promise.resolve(), saved: null, densityResult: null, preview: {} };
     settingsWrites.set(engine, writes);
   }
   return writes;
@@ -74,6 +78,26 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
     );
   if (!settings.data) return <p>{t.loading}</p>;
   const s = settings.data;
+  const key = queryKey(engine.vaultId, "settings.get", {});
+  const applyAppearance = (patch: Partial<Settings["appearance"]>) => {
+    const controller = appearanceController();
+    controller.setForVault(engine.endpoint, { ...controller.get(), ...patch });
+  };
+  function previewAppearance(field: AppearanceRange, value: number) {
+    writes.preview[field] = value;
+    applyAppearance({ [field]: value });
+  }
+  function cancelAppearancePreview(field: AppearanceRange) {
+    if (writes.preview[field] === undefined) return;
+    delete writes.preview[field];
+    const saved = writes.saved ?? qc.getQueryData<Settings>(key) ?? s;
+    applyAppearance({ [field]: saved.appearance[field] });
+  }
+  function updateAppearance(patch: Partial<Settings["appearance"]>) {
+    if (patch.fontSize !== undefined) delete writes.preview.fontSize;
+    if (patch.navWidth !== undefined) delete writes.preview.navWidth;
+    return update({ appearance: patch }, patch.density);
+  }
 
   function update(patch: Record<string, unknown>, density?: AppearanceDensity) {
     setError(null);
@@ -95,16 +119,21 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
 
       const saved = writes.saved;
       if (request === writes.latest) {
-        if (saved) appearanceController().setForVault(engine.endpoint, saved.appearance);
+        if (saved || patch.appearance) {
+          const durable = saved ?? qc.getQueryData<Settings>(key) ?? s;
+          appearanceController().setForVault(engine.endpoint, { ...durable.appearance, ...writes.preview });
+        }
         if (view.active) {
           if (saved) {
-            const key = queryKey(engine.vaultId, "settings.get", {});
             // 取消旧读取时保留可用查询状态，避免迟到的取消错误卸载正在操作的设置页。
             void qc.cancelQueries({ queryKey: key, exact: true });
             qc.setQueryData(key, saved);
           }
           if (writes.densityResult) setDensitySave(writes.densityResult);
-          if (density === undefined) setError(errorMessage);
+          if (density === undefined) {
+            if (patch.appearance && errorMessage) feedback(`保存外观失败，已恢复原设置。${errorMessage}`, "error");
+            else setError(errorMessage);
+          }
         }
         writes.saved = null;
         writes.densityResult = null;
@@ -114,22 +143,26 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
           if (view.active && zoneChanged) feedback(`全局时区已设为 ${saved.dateTime.zone}，规则预览与账本归集已重算`);
         });
       }
+      return errorMessage === null;
     });
-    writes.tail = submitted;
-    return submitted.then(() => refresh);
+    writes.tail = submitted.then(() => undefined);
+    return submitted.then(async (saved) => {
+      await refresh;
+      return saved;
+    });
   }
 
   return (
     <div className="hu-module-layout" data-testid="settings-module">
       <div className="hu-view-content">
-        <PageHead title={page?.title ?? "设置"} description={page?.id === "appearance" ? "调整工作台的主题、文字和反馈。" : page?.id === "host-access" ? "配置当前 Vault 的访问地址与凭据。" : "修改立即生效，随当前 Vault 独立保存。"} />
+        <PageHead title={page?.title ?? "设置"} />
         <div className="shell-system-scroll hu-scroll shell-settings-content">
           {error ? (
             <div role="alert" className="hu-field-error">
               {error}
             </div>
           ) : null}
-          <SettingsDataContext.Provider value={{ s, update, updateAppearance: (patch) => update({ appearance: patch }, patch.density), densitySave }}>
+          <SettingsDataContext.Provider value={{ s, update, updateAppearance, previewAppearance, cancelAppearancePreview, densitySave }}>
             <CrossfadeSwitch activeKey={page?.id ?? null} paneClassName="hu-stack" panes={pages.filter(({ id }) => visited.has(id)).map(({ id, component: Page }) => ({ key: id, node: <Page {...(onNavigate && { onNavigate })} /> }))} />
           </SettingsDataContext.Provider>
         </div>
@@ -141,39 +174,51 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
 export function EditorPage() {
   const { s, update } = useSettingsData();
   const e = s.editor;
-  const set = (patch: Record<string, unknown>) => void update({ editor: patch });
+  const set = (patch: Record<string, unknown>) => update({ editor: patch });
+  const feedback = useWorkbenchFeedback();
+  const [resetting, setResetting] = useState(false);
+  async function reset() {
+    setResetting(true);
+    try {
+      if (await set(SettingsSchema.shape.editor.parse(undefined))) {
+        feedback("已恢复默认编辑器设置", "success", { action: { label: "撤销", onClick: () => void set(e) } });
+      }
+    } finally {
+      setResetting(false);
+    }
+  }
   return (
     <div data-testid="settings-editor">
       <SettingsGroup title="阅读与编辑">
         <SettingsRow title={<label htmlFor="knowledge-editor-language">知识库编辑器语言</label>}>
-          <select id="knowledge-editor-language" value={e.knowledgeLocale} onChange={(ev) => set({ knowledgeLocale: ev.target.value })}>
+          <Select id="knowledge-editor-language" value={e.knowledgeLocale} onChange={(ev) => void set({ knowledgeLocale: ev.target.value })}>
             <option value="zh-Hans" lang="zh-Hans">
               简体中文
             </option>
             <option value="en" lang="en">
               English
             </option>
-          </select>
+          </Select>
         </SettingsRow>
         <SettingsRow title={t.settings.editorFontSize} description="同步到 Markdown 编辑与阅读区域。">
           <RangeField label={t.settings.editorFontSize} value={e.fontSize} min={14} max={20} onCommit={(n) => set({ fontSize: n })} />
         </SettingsRow>
         <SettingsRow title={t.settings.editorLineHeight} description="调整阅读节奏。">
-          <select aria-label={t.settings.editorLineHeight} value={String(e.lineHeight)} onChange={(ev) => set({ lineHeight: Number(ev.target.value) })}>
+          <Select aria-label={t.settings.editorLineHeight} value={String(e.lineHeight)} onChange={(ev) => void set({ lineHeight: Number(ev.target.value) })}>
             {[1.5, 1.65, 1.8, 2].map((v) => (
               <option key={v} value={String(v)}>
                 {v.toFixed(v === 1.65 ? 2 : 1)}
               </option>
             ))}
-          </select>
+          </Select>
         </SettingsRow>
         <SettingsRow title={t.settings.editorWidth} description="阅读区域的最大宽度。">
-          <select aria-label={t.settings.editorWidth} value={e.readableWidth} onChange={(ev) => set({ readableWidth: ev.target.value })}>
+          <Select aria-label={t.settings.editorWidth} value={e.readableWidth} onChange={(ev) => void set({ readableWidth: ev.target.value })}>
             <option value="680">680</option>
             <option value="760">760</option>
             <option value="880">880</option>
             <option value="full">{t.settings.widthFull}</option>
-          </select>
+          </Select>
         </SettingsRow>
         <SettingsRow title={t.settings.autosave} description={t.settings.autosaveNote}>
           <ChoiceSwitch checked={e.autosave} onChange={(v) => set({ autosave: v })} label={t.settings.autosave} />
@@ -190,7 +235,7 @@ export function EditorPage() {
           </SettingsRow>
         ) : null}
         <div className="row">
-          <Button icon={NotebookPen} variant="ghost" onClick={() => set({ fontSize: 16, lineHeight: 1.8, readableWidth: "full", autosave: true, lineNumbers: true, spellcheck: false, linkPreviews: false, knowledgeLocale: "zh-Hans" })}>
+          <Button icon={NotebookPen} variant="ghost" loading={resetting} onClick={() => void reset()}>
             {t.settings.resetEditor}
           </Button>
         </div>
@@ -240,18 +285,6 @@ export function DateTimePage() {
           <div>
             <span>此刻</span>
             <code data-testid="settings-zone-now">{t.settings.todayIn(today(s.dateTime.zone))}</code>
-          </div>
-        </div>
-      </SettingsGroup>
-      <SettingsGroup title="统一交互规范">
-        <div className="shell-date-help-grid">
-          <div>
-            <strong>日期</strong>
-            <p>原生日期控件：年／月／日逐项输入，方向键移动，周一开始一周。</p>
-          </div>
-          <div>
-            <strong>时间</strong>
-            <p>24 小时制，时／分逐项输入；提醒按所选时区保存为绝对时间。</p>
           </div>
         </div>
       </SettingsGroup>

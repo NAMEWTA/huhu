@@ -1,5 +1,5 @@
 import { hasPluginContributions, type PluginReasonCode, type PluginSelectionResult, type PluginStatus } from "@huhu/contracts";
-import { Badge, Banner, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, PageHead, SearchBox, Segmented, SlideDrawer, SwipeCategoryBar, useNarrowNavigation } from "@huhu/ui";
+import { Badge, Banner, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, PageHead, SearchBox, Segmented, SlideDrawer, SwipeCategoryBar, useNarrowNavigation, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import { Blocks, ExternalLink, House, List, PackageOpen, RefreshCw, RotateCcw, Settings2 } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useModuleIcons, useSettingsPages, type ModuleProps } from "../contributions.js";
@@ -23,12 +23,12 @@ const reasonText: Record<PluginReasonCode, string> = {
   "plugin-disabled": "已按当前选择停用。",
   "dependency-disabled": "所需依赖尚未运行。",
   "missing-dependency": "所需依赖未安装。",
-  "read-only": "只读 Vault 无法启动外部扩展。",
+  "read-only": "只读资料库无法启动外部扩展。",
   "hash-mismatch": "当前包内容已更改，请核对摘要与权限。",
   untrusted: "当前设备尚未信任这个包。",
-  "cleanup-unconfirmed": "资源回收尚待确认，已停止接单。",
-  "activation-failed": "启动失败，开启意图已保存。",
-  "awaiting-activation": "等待首次获授权的能力调用。",
+  "cleanup-unconfirmed": "插件已停止接收新请求，仍在等待后台资源释放。",
+  "activation-failed": "启动失败，启用设置已保存。",
+  "awaiting-activation": "首次使用此插件功能时启动。",
   "invalid-manifest": "扩展清单无法识别。",
 };
 
@@ -61,10 +61,14 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [selectedId, setSelectedId] = useState<string>();
   const [drawer, setDrawer] = useState(false);
-  const [review, setReview] = useState<Review>();
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const [uninstall, setUninstall] = useState<{ id: string; title: string; erase: boolean }>();
-  const [uninstallOpen, setUninstallOpen] = useState(false);
+  const [reviewDraft, setReview] = useState<Review>();
+  const [uninstallDraft, setUninstall] = useState<{ id: string; title: string; erase: boolean }>();
+  const review = useRetainedValue(reviewDraft);
+  const uninstall = useRetainedValue(uninstallDraft);
+  const reviewOpen = reviewDraft !== undefined;
+  const uninstallOpen = uninstallDraft !== undefined;
+  const toast = useWorkbenchFeedback(engine.vaultId);
+  const latestChange = useRef<(input: Change) => Promise<void>>(null);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean; command?: boolean }>();
   const [dialogError, setDialogError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -73,7 +77,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   const drawerTrigger = useRef<HTMLButtonElement>(null);
   const selectionFromDrawer = useRef(false);
   const focusInstalled = useRef<string | undefined>(undefined);
-  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const detailHeadings = useRef(new Map<string, HTMLHeadingElement>());
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const cancelReview = useRef<HTMLButtonElement>(null);
   const cancelUninstall = useRef<HTMLButtonElement>(null);
@@ -90,11 +94,12 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   const current = visible.find((p) => p.id === selectedId) ?? visible[0];
   const activeSection = Object.hasOwn(titles, section) ? section : "installed";
   const installed = activeSection === "installed";
+  const pane = installed && current ? `plugin:${current.id}` : activeSection;
   const titleOf = (id: string) => plugins.find((p) => p.id === id)?.title ?? id;
   const counts = { builtin: plugins.filter((p) => p.origin === "builtin").length, external: plugins.filter((p) => p.origin === "external").length };
   useLayoutEffect(() => {
     if (!installed || !current || current.id !== focusInstalled.current) return;
-    detailHeading.current?.focus({ preventScroll: true });
+    detailHeadings.current.get(current.id)?.focus({ preventScroll: true });
     focusInstalled.current = undefined;
   }, [installed, current]);
 
@@ -105,11 +110,6 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
       qc.invalidateQueries({ predicate: ({ queryKey: [vaultId, capability] }) => vaultId === engine.vaultId && typeof capability === "string" && /^(?:plugins\.(?:commands|examples)|capabilities\.|health\.|home\.)/.test(capability) }),
     ]);
     return latest?.isError ? undefined : latest?.data;
-  }
-
-  function openReview(next: Review) {
-    setReview(next);
-    setReviewOpen(true);
   }
 
   async function change(input: Change) {
@@ -130,14 +130,39 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
       }
       const latest = await reread();
       if (result) {
-        setReviewOpen(false);
+        setReview(undefined);
         setFeedback({ text: result.runtimeState === "failed" ? "选择已保存，插件启动失败。" : "已更新插件选择。" });
+        const previous = plugins.find(({ id }) => id === input.id);
+        if (input.enabled === false && previous?.desiredEnabled && !result.desiredEnabled) {
+          const { id, title, version, selectionSource } = previous;
+          toast(`已停用「${title}」`, "success", {
+            action: {
+              label: "撤销",
+              onClick: () => {
+                void list.refetch().then((fresh) => {
+                  if (fresh.isError) {
+                    toast("无法读取最新插件状态，请刷新后重试。", "error");
+                    return;
+                  }
+                  const plugin = fresh.data?.find((candidate) => candidate.id === id);
+                  if (!plugin || plugin.version !== version) {
+                    toast("插件已变化，请核对后重新启用。", "error");
+                    return;
+                  }
+                  if (!plugin.desiredEnabled) {
+                    return latestChange.current?.({ id, expectedVersion: version, ...(selectionSource === "user" && { enabled: true }) });
+                  }
+                });
+              },
+            },
+          });
+        }
         return;
       }
       if (failure instanceof CapabilityError) {
         const reason = failure.details?.["reason"];
         if (reason === "dependency-confirmation") {
-          openReview({ kind: "dependencies", change: input, alsoEnabled: strings(failure.details?.["alsoEnabled"]), alsoDisabled: strings(failure.details?.["alsoDisabled"]) });
+          setReview({ kind: "dependencies", change: input, alsoEnabled: strings(failure.details?.["alsoEnabled"]), alsoDisabled: strings(failure.details?.["alsoDisabled"]) });
           return;
         }
         const changed = failure.code === "VERSION_CONFLICT" && input.trustContent !== undefined;
@@ -146,10 +171,10 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           if (refreshed?.contentDigest) {
             const updated: Change = { ...input, expectedVersion: refreshed.version };
             delete updated.trustContent;
-            openReview({ kind: "trust", change: updated, plugin: refreshed, changed });
+            setReview({ kind: "trust", change: updated, plugin: refreshed, changed });
             return;
           }
-          setReviewOpen(false);
+          setReview(undefined);
           setFeedback({ text: "暂时无法核对扩展摘要，请重新读取插件状态。", error: true });
           return;
         }
@@ -157,7 +182,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
       const message = failure instanceof CapabilityError && failure.details?.["outcome"] === "unknown" ? "结果仍待确认，已重新请求插件状态。" : errorMessage(failure);
       if (reviewOpen && !(failure instanceof CapabilityError && (failure.code === "VERSION_CONFLICT" || failure.details?.["outcome"] === "unknown"))) setDialogError(message);
       else {
-        setReviewOpen(false);
+        setReview(undefined);
         setFeedback({ text: message, error: true });
       }
     } finally {
@@ -166,13 +191,15 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     }
   }
 
+  latestChange.current = change;
+
   function start(plugin: PluginStatus, trigger: HTMLButtonElement, enabled?: boolean) {
     returnFocus.current = trigger;
     const input: Change = { id: plugin.id, expectedVersion: plugin.version, ...(enabled !== undefined && { enabled }) };
     if ((enabled ?? plugin.defaultEnabled) && requiresTrust(plugin.reasonCode) && plugin.contentDigest) {
       setFeedback(undefined);
       setDialogError(undefined);
-      openReview({ kind: "trust", change: input, plugin, changed: false });
+      setReview({ kind: "trust", change: input, plugin, changed: false });
     } else void change(input);
   }
 
@@ -190,7 +217,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     try {
       await engine.call("plugins.uninstall", { id: uninstall.id, eraseData: uninstall.erase }, { write: true });
       await reread();
-      setUninstallOpen(false);
+      setUninstall(undefined);
       setSelectedId(undefined);
       setFeedback({ text: "扩展已卸载。" });
     } catch (error) {
@@ -225,7 +252,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     if (!list.data && list.isPending)
       return (
         <p role="status" className="plugin-center-placeholder">
-          正在读取 Vault…
+          正在读取插件…
         </p>
       );
     if (!list.data && list.isError)
@@ -274,12 +301,12 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
         onChange={setFilter}
         categories={[
           { value: "all", label: "全部" },
-          { value: "enabled", label: "期望开启" },
-          { value: "disabled", label: "期望关闭" },
+          { value: "enabled", label: "已选启用" },
+          { value: "disabled", label: "已选停用" },
         ]}
         renderPanel={renderList}
       />
-      <div className="shell-resource-footer">{origin === "builtin" ? "随应用交付 · 可按 Vault 启停" : "本机安装 · 权限按包核对"}</div>
+      <div className="shell-resource-footer">{origin === "builtin" ? "随应用交付 · 可按资料库启停" : "本机安装 · 权限按包核对"}</div>
     </>
   );
 
@@ -307,9 +334,9 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     const trust = requiresTrust(plugin.reasonCode);
     const commandList = available && external ? (commands.data ?? []).filter(({ pluginId }) => pluginId === plugin.id) : [];
     const details = [
-      ["选择来源", plugin.selectionSource === "user" ? "用户选择" : "清单默认"],
-      ["激活时机", plugin.activation === "on-demand" ? "首次获授权的能力调用" : "打开 Vault"],
-      ["硬依赖", plugin.dependsOn.map(titleOf).join("、") || "无"],
+      ["选择来源", plugin.selectionSource === "user" ? "用户选择" : "插件默认"],
+      ["激活时机", plugin.activation === "on-demand" ? "首次使用时" : "打开资料库时"],
+      ["所需插件", plugin.dependsOn.map(titleOf).join("、") || "无"],
       ["所需权限", plugin.permissions.join("、") || (external ? "无" : "内置清单")],
       ...(external ? [["本机信任", trust ? "需重新核对" : plugin.runtimeState === "active" ? "已核对当前包" : "启动时核对"]] : []),
     ];
@@ -319,7 +346,13 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           <div className="plugin-center-summary">
             <span className="shell-plugin-hero-icon">{icons[plugin.id] ?? <Blocks size={24} aria-hidden />}</span>
             <div className="hu-flex-fill">
-              <h2 ref={detailHeading} tabIndex={-1}>
+              <h2
+                ref={(node) => {
+                  if (node) detailHeadings.current.set(plugin.id, node);
+                  else detailHeadings.current.delete(plugin.id);
+                }}
+                tabIndex={-1}
+              >
                 {plugin.title}
               </h2>
               <p className="small muted">
@@ -331,12 +364,12 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           {plugin.description && <p>{plugin.description}</p>}
           <div className="plugin-center-selection">
             <div>
-              <h3>在此 Vault 启用</h3>
+              <h3>在此资料库启用</h3>
               <p className="small muted">
                 默认{plugin.defaultEnabled ? "开启" : "关闭"} · {plugin.selectionSource === "user" ? "用户选择" : "跟随插件默认"}
               </p>
             </div>
-            <ChoiceSwitch label="在此 Vault 启用" checked={plugin.desiredEnabled} disabled={blocked} onChange={(enabled, trigger) => start(plugin, trigger, enabled)} />
+            <ChoiceSwitch label="在此资料库启用" checked={plugin.desiredEnabled} disabled={blocked} onChange={(enabled, trigger) => start(plugin, trigger, enabled)} />
           </div>
           <div className="plugin-center-reason" data-testid="plugin-runtime-reason" data-reason={plugin.reasonCode}>
             {plugin.reasonCode ? reasonText[plugin.reasonCode] : plugin.runtimeState === "active" ? "已就绪。已获授权的入口可使用此插件。" : "插件当前未运行。"}
@@ -354,7 +387,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             )}
             {retry && (
               <Button variant="primary" data-testid="plugin-retry" disabled={blocked} onClick={(event) => start(plugin, event.currentTarget, plugin.desiredEnabled)}>
-                {plugin.reasonCode === "cleanup-unconfirmed" ? "重试资源回收" : "重试启动"}
+                {plugin.reasonCode === "cleanup-unconfirmed" ? "重试释放资源" : "重试启动"}
               </Button>
             )}
             {canEnableDeps && (
@@ -381,7 +414,6 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
                   returnFocus.current = event.currentTarget;
                   setDialogError(undefined);
                   setUninstall({ id: plugin.id, title: plugin.title, erase: false });
-                  setUninstallOpen(true);
                 }}
               >
                 卸载扩展
@@ -497,7 +529,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
               { id: "state", header: "运行状态", width: 140, cell: (p) => <RuntimeBadge plugin={p} /> },
               {
                 id: "description",
-                header: activeSection === "permissions" ? "所需权限与硬依赖" : "运行原因",
+                header: activeSection === "permissions" ? "权限与所需插件" : "运行原因",
                 width: 300,
                 cell: (p) => (activeSection === "permissions" ? [...p.permissions, ...p.dependsOn.map(titleOf)].join("、") || "无" : p.reasonCode ? reasonText[p.reasonCode] : stateLabel(p)),
               },
@@ -523,7 +555,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
         <div className="plugin-center-header" data-control-toolbar="">
           <PageHead
             title={titles[activeSection]!}
-            description={activeSection === "discover" ? "在安装前核对这个包所需的权限。" : "管理此 Vault 的内置功能与已安装扩展。"}
+            description={activeSection === "discover" ? "在安装前核对这个包所需的权限。" : "管理此资料库的内置功能与已安装扩展。"}
             actions={
               <>
                 {activeSection === "discover" ? (
@@ -548,10 +580,10 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           />
         </div>
         <div className="shell-system-scroll hu-scroll plugin-center-content">
-          {readOnly && <Banner data-testid="plugin-readonly">此 Vault 为只读，可查看当前选择与运行情况。</Banner>}
+          {readOnly && <Banner data-testid="plugin-readonly">此资料库为只读，可查看插件设置和运行状态。</Banner>}
           {vault.isError && (
             <Banner tone="danger" action={<Button onClick={() => void vault.refetch()}>重试</Button>}>
-              无法读取 Vault 的写入状态。
+              无法读取资料库的写入状态。
             </Banner>
           )}
           {list.isError && list.data && (
@@ -559,7 +591,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
               暂时无法读取最新插件状态，当前显示上次读取的结果。
             </Banner>
           )}
-          {preferences.data?.state === "unrecognized" && <Banner data-testid="plugin-preferences-unrecognized">无法识别插件偏好，现按清单默认展示。下次手动更改将按新格式保存。</Banner>}
+          {preferences.data?.state === "unrecognized" && <Banner data-testid="plugin-preferences-unrecognized">无法识别插件偏好，现按插件默认展示。下次手动更改将按新格式保存。</Banner>}
           {feedback && (
             <p
               className={`plugin-center-feedback ${feedback.error ? "danger" : ""}`}
@@ -569,7 +601,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
               {feedback.text}
             </p>
           )}
-          <CrossfadeSwitch activeKey={activeSection} paneClassName="hu-stack" panes={[{ key: activeSection, node: content() }]} />
+          <CrossfadeSwitch activeKey={pane} paneClassName="hu-stack" panes={[{ key: pane, node: content() }]} />
         </div>
       </div>
       {narrow && (
@@ -582,7 +614,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           returnFocusRef={drawerTrigger}
           onClose={() => setDrawer(false)}
           onClosed={() => {
-            if (selectionFromDrawer.current) detailHeading.current?.focus({ preventScroll: true });
+            if (selectionFromDrawer.current && current) detailHeadings.current.get(current.id)?.focus({ preventScroll: true });
             selectionFromDrawer.current = false;
           }}
         >
@@ -602,11 +634,10 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           returnFocusRef={returnFocus}
           busy={busy}
           error={dialogError}
-          onClose={() => setReviewOpen(false)}
-          onClosed={() => setReview(undefined)}
+          onClose={() => setReview(undefined)}
           actions={
             <>
-              <Button ref={cancelReview} disabled={busy} onClick={() => setReviewOpen(false)}>
+              <Button ref={cancelReview} disabled={busy} onClick={() => setReview(undefined)}>
                 取消
               </Button>
               <Button variant="primary" loading={busy} disabled={writeBlocked} data-testid={review.kind === "trust" ? "plugin-trust-confirm" : "plugin-dependency-confirm"} onClick={acceptReview}>
@@ -661,7 +692,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
                   </ul>
                 </>
               )}
-              <p className="muted">{review.alsoEnabled.length ? "确认后一次保存这些选择。" : "依赖者保留自己的开启意图，依赖恢复后可继续运行。"}</p>
+              <p className="muted">{review.alsoEnabled.length ? "确认后一次保存这些选择。" : "这些插件的启用设置会保留，所需插件恢复后可继续运行。"}</p>
             </>
           )}
         </Dialog>
@@ -677,11 +708,10 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           returnFocusRef={returnFocus}
           busy={busy}
           error={dialogError}
-          onClose={() => setUninstallOpen(false)}
-          onClosed={() => setUninstall(undefined)}
+          onClose={() => setUninstall(undefined)}
           actions={
             <>
-              <Button ref={cancelUninstall} disabled={busy} onClick={() => setUninstallOpen(false)}>
+              <Button ref={cancelUninstall} disabled={busy} onClick={() => setUninstall(undefined)}>
                 取消
               </Button>
               <Button variant="danger" data-testid="plugin-uninstall-confirm" loading={busy} disabled={writeBlocked} onClick={() => void submitUninstall()}>

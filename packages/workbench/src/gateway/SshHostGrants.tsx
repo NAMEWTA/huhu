@@ -1,5 +1,5 @@
 import { sshManagementGrantActive, type SshManagementGrant, type ToolAccessResources, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Field, Select, SwipeActionRow } from "@huhu/ui";
+import { Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Field, Select, SwipeActionRow, useRetainedValue } from "@huhu/ui";
 import { useId, useRef, useState } from "react";
 import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "../engine-client/react.js";
@@ -128,6 +128,7 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
   const subjectField = useId();
   const cancelRevoke = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<ManagementDraft | null>(null);
+  const retainedDraft = useRetainedValue(draft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -241,11 +242,12 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
           恢复管理权
         </Button>
       )}
-      {draft && (
+      {retainedDraft && (
         <Dialog
-          open
-          title={draft.action === "grant" ? "授予 SSH 配置管理权" : "撤销 SSH 配置管理权"}
-          {...(draft.action === "revoke" && { initialFocusRef: cancelRevoke })}
+          open={draft !== null}
+          busy={busy}
+          title={retainedDraft.action === "grant" ? "授予 SSH 配置管理权" : "撤销 SSH 配置管理权"}
+          {...(retainedDraft.action === "revoke" && { initialFocusRef: cancelRevoke })}
           onClose={() => {
             if (!busy) setDraft(null);
           }}
@@ -255,8 +257,8 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
               <Button type="button" ref={cancelRevoke} disabled={busy} onClick={() => setDraft(null)}>
                 取消
               </Button>
-              <Button type="submit" form={form} variant={draft.action === "grant" ? "primary" : "danger"} disabled={busy || stale || expired || !writable} loading={busy}>
-                {draft.action === "grant" ? "保存管理授权" : "确认撤销"}
+              <Button type="submit" form={form} variant={retainedDraft.action === "grant" ? "primary" : "danger"} disabled={busy || stale || expired || !writable} loading={busy}>
+                {retainedDraft.action === "grant" ? "保存管理授权" : "确认撤销"}
               </Button>
             </>
           }
@@ -266,19 +268,19 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
             method="post"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!stale && !expired) void save(draft);
+              if (draft && !stale && !expired) void save(draft);
             }}
           >
-            {draft.action === "grant" ? (
+            {retainedDraft.action === "grant" ? (
               <>
                 <Field label="主体" htmlFor={subjectField}>
                   <Select
                     id={subjectField}
-                    value={draft.grant.subject}
+                    value={retainedDraft.grant.subject}
                     disabled={busy}
                     onChange={(event) => {
                       const next = [...subjects.keys()].find((subject) => subject === event.target.value);
-                      if (next) setDraft({ ...draft, grant: grants.find(({ subject }) => subject === next) ?? { subject: next, expiresOn: null } });
+                      if (next) setDraft({ ...retainedDraft, grant: grants.find(({ subject }) => subject === next) ?? { subject: next, expiresOn: null } });
                     }}
                   >
                     {[...subjects].map(([id, label]) => (
@@ -288,11 +290,11 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
                     ))}
                   </Select>
                 </Field>
-                <CalendarDateField label="到期日" showLabel timeZone="UTC" value={draft.grant.expiresOn} disabled={busy} onChange={(expiresOn) => setDraft({ ...draft, grant: { ...draft.grant, expiresOn } })} />
+                <CalendarDateField label="到期日" showLabel timeZone="UTC" value={retainedDraft.grant.expiresOn} disabled={busy} onChange={(expiresOn) => setDraft({ ...retainedDraft, grant: { ...retainedDraft.grant, expiresOn } })} />
                 <p>授权在到期日结束时失效（UTC）。留空为长期。</p>
               </>
             ) : (
-              <p>{subjectLabel(draft.grant.subject)} 将失去配置管理权。已选主机仍可按当前工具授权使用。</p>
+              <p>{subjectLabel(retainedDraft.grant.subject)} 将失去配置管理权。已选主机仍可按当前工具授权使用。</p>
             )}
           </form>
         </Dialog>
