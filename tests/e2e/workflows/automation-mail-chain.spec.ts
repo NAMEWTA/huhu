@@ -147,25 +147,28 @@ test("异步受理、部分成功与未知只核对原投递", async ({ session,
   const first = await save(call, accountId, [receiver, refused]);
   const release = Promise.withResolvers<void>();
   smtp.configure("partial", () => release.promise);
-  const partial = await schedule(call, first);
   const status = (operationId: string) => call("mail.outbox.status", { operationId });
   const detail = (occurrenceId: string) => call("automations.plans.readOccurrence", { occurrenceId });
-  await expect.poll(() => history(call, partial), { timeout: 15_000 }).toMatchObject([{ state: "running" }]);
-  const [submitted] = await history(call, partial);
-  const id = submitted!.operationRef;
+  let submitted: Occurrence;
   try {
-    await expect.poll(() => status(id)).toMatchObject({ operationId: id, draftId: first.draftId, state: "sending" });
+    const partial = await schedule(call, first);
+    await expect.poll(() => history(call, partial), { timeout: 15_000 }).toMatchObject([{ state: "running" }]);
+    const [running] = await history(call, partial);
+    if (!running) throw new Error("未找到已受理投递的原始发生记录");
+    submitted = running;
+    await expect.poll(() => status(submitted.operationRef)).toMatchObject({ operationId: submitted.operationRef, draftId: first.draftId, state: "sending" });
   } finally {
     release.resolve();
   }
+  const id = submitted.operationRef;
   await expect
-    .poll(() => detail(submitted!.occurrenceId), { timeout: 15_000 })
+    .poll(() => detail(submitted.occurrenceId), { timeout: 15_000 })
     .toMatchObject({
       occurrence: { state: "completed", operationRef: id },
       effects: [{ state: "partial", domainRef: { kind: "mail-outbox", id } }],
     });
   expect(await status(id)).toMatchObject({ state: "partially-accepted", retryableRecipients: [refused] });
-  const projection = JSON.stringify(await detail(submitted!.occurrenceId));
+  const projection = JSON.stringify(await detail(submitted.occurrenceId));
   for (const privateValue of [receiver, refused, password, "private fixture body"]) expect(projection).not.toContain(privateValue);
   smtp.configure("accept");
   const retry = await call<{ operationId: string }>("mail.outbox.retry", { parentOperationId: id, expectedRevision: first.revision, recipients: [refused] });
