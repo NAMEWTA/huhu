@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, useRef, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { AnchoredPopover, placeAnchoredPopover } from "../src/components/AnchoredPopover.js";
+import { Combobox } from "../src/components/Combobox.js";
+import { ContextMenu } from "../src/components/ContextMenu.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
+};
+
+let host: HTMLElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  host.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const key = (target: Element, key: string) => act(() => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+
+test("fallback flips and clamps the placement at the bottom-right corner", () => {
+  const viewport = { left: 0, top: 0, right: 390, bottom: 800 };
+  const anchor = { left: 340, right: 373, top: 755, bottom: 780 };
+  const size = { width: 160, height: 180 };
+  expect(placeAnchoredPopover(anchor, size, viewport, "start")).toEqual({ left: 213, top: 571 });
+  expect(placeAnchoredPopover(anchor, { width: 370, height: 780 }, viewport, "start")).toEqual({ left: 12, top: 12 });
+});
+
+test("fallback retains the overlay under the host dialog and returns keyboard focus through Esc", async () => {
+  function Fixture() {
+    const anchor = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    return (
+      <dialog open>
+        <button ref={anchor} aria-expanded={open} onClick={() => setOpen(true)}>
+          入口
+        </button>
+        <ContextMenu anchor={anchor.current} open={open} onOpenChange={setOpen} aria-label="操作">
+          <button role="menuitem" disabled>
+            不可用
+          </button>
+          <button role="menuitem">第一项</button>
+          <button role="menuitem">末项</button>
+        </ContextMenu>
+      </dialog>
+    );
+  }
+  await act(() => root.render(<Fixture />));
+  const trigger = host.querySelector("button")!;
+  await act(() => trigger.click());
+  const menu = host.querySelector('[role="menu"]')!;
+  expect(menu.closest("dialog")).toBe(host.querySelector("dialog"));
+  expect(document.activeElement?.textContent).toBe("第一项");
+  await key(menu.lastElementChild!, "End");
+  expect(document.activeElement?.textContent).toBe("末项");
+  await key(menu.lastElementChild!, "ArrowDown");
+  expect(document.activeElement?.textContent).toBe("第一项");
+  await key(menu, "Escape");
+  expect(document.activeElement).toBe(trigger);
+  expect(host.querySelector('[role="menu"]')).toBeNull();
+  expect(host.querySelector("dialog")?.open).toBe(true);
+});
+
+test("a closing surface is inert and reopening cancels the pending exit", async () => {
+  let finishExit!: () => void;
+  const exit = new Promise<void>((resolve) => {
+    finishExit = resolve;
+  });
+  function Fixture({ open }: { open: boolean }) {
+    const anchor = useRef<HTMLButtonElement>(null);
+    return (
+      <>
+        <button ref={anchor}>入口</button>
+        <AnchoredPopover anchor={anchor.current} open={open} onOpenChange={() => undefined} aria-label="操作" autoFocus={false}>
+          <button>内容</button>
+        </AnchoredPopover>
+      </>
+    );
+  }
+  const render = (open: boolean) => act(() => root.render(<Fixture open={open} />));
+  await render(false);
+  await render(true);
+  const layer = document.querySelector<HTMLElement>(".hu-anchored-popover")!;
+  Object.defineProperty(layer, "getAnimations", { value: () => [{ finished: exit }] });
+  await render(false);
+  expect(layer.hasAttribute("data-closing")).toBe(true);
+  expect(layer.hasAttribute("inert")).toBe(true);
+  await render(true);
+  await act(() => finishExit());
+  expect(document.querySelector(".hu-anchored-popover")).toBe(layer);
+  expect(layer.hasAttribute("inert")).toBe(false);
+});
+
+test("Tab focus keeps the combobox closed; arrows open and Enter selects", async () => {
+  const changed = vi.fn();
+  await act(() => root.render(<Combobox label="文件" value="" options={[{ value: "甲" }, { value: "乙" }]} onChange={changed} />));
+  const input = host.querySelector("input")!;
+  await act(() => input.focus());
+  expect(input.getAttribute("aria-expanded")).toBe("false");
+  await key(input, "ArrowDown");
+  expect(input.getAttribute("aria-expanded")).toBe("true");
+  expect(document.querySelector('[role="listbox"]')?.textContent).toContain("甲");
+  expect(document.activeElement).toBe(input);
+  await key(input, "Enter");
+  expect(changed).toHaveBeenCalledExactlyOnceWith("甲");
+  expect(input.getAttribute("aria-expanded")).toBe("false");
+});

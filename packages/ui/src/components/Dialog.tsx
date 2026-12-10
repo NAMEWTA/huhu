@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useContext, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { NativeDialogActive } from "./host-ui.js";
-import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
+import { MOTION_TOKENS, springEasing, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
 export interface DialogProps {
@@ -46,7 +46,7 @@ function restoreFocus(dialog: HTMLDialogElement, explicit: HTMLElement | null | 
 
 /**
  * 模态对话框（原型 .modal 结构）：基于原生 <dialog>，焦点陷阱、Esc、背景惰性由浏览器提供。
- * 200ms 居中淡入淡出，缩放在 .98 和 1 之间；退出播放完才 close()。
+ * 入场与退场可反转，退出播放完才 close()。
  * 遮罩同步淡入淡出。减少动效（含播放途中翻转）直达终态。需要退出动画的调用方让 Dialog 保持挂载并切换 open。
  */
 export function Dialog({
@@ -92,6 +92,10 @@ export function Dialog({
     if (!d) return;
     node.current = d;
     const token = ++run.current;
+    const moving = (animation: Animation | undefined) => animation?.playState === "running" || animation?.pending;
+    const sampled = moving(animations.current[0]) ? getComputedStyle(d) : null;
+    const bodyStart = sampled && { opacity: sampled.opacity, transform: sampled.transform };
+    const backdropStart = moving(animations.current[1]) ? { opacity: getComputedStyle(d, "::backdrop").opacity } : null;
     for (const animation of animations.current) animation.cancel();
     animations.current = [];
     const play = (frames: Keyframe[], backdrop: Keyframe[], options: KeyframeAnimationOptions) => {
@@ -121,14 +125,7 @@ export function Dialog({
           body?.querySelector<HTMLElement>('input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])')?.focus();
       }
       setPresent(true);
-      play(
-        [
-          { opacity: 0, transform: "scale(0.98)" },
-          { opacity: 1, transform: "none" },
-        ],
-        [{ opacity: 0 }, { opacity: 1 }],
-        { duration: MOTION_TOKENS.peer, easing: MOTION_TOKENS.easeOut },
-      );
+      play([bodyStart ?? { opacity: 0, transform: "scale(0.98)" }, { opacity: 1, transform: "none" }], [backdropStart ?? { opacity: 0 }, { opacity: 1 }], { duration: MOTION_TOKENS.enter, easing: springEasing("snappy") });
       return;
     }
 
@@ -158,14 +155,11 @@ export function Dialog({
     d.setAttribute("data-closing", "");
     // 退出动画期间内容不再接收键盘与指针：Esc 取消之后的 Enter 不能再提交表单或危险操作。
     d.setAttribute("inert", "");
-    const exit = play(
-      [
-        { opacity: 1, transform: "none" },
-        { opacity: 0, transform: "scale(0.98)" },
-      ],
-      [{ opacity: 1 }, { opacity: 0 }],
-      { duration: MOTION_TOKENS.peer, easing: MOTION_TOKENS.easeInOut, fill: "forwards" },
-    );
+    const exit = play([bodyStart ?? { opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.98)" }], [backdropStart ?? { opacity: 1 }, { opacity: 0 }], {
+      duration: MOTION_TOKENS.exit,
+      easing: MOTION_TOKENS.easeExit,
+      fill: "forwards",
+    });
     if (exit.length > 0) void Promise.allSettled(exit.map((animation) => animation.finished)).then(finish);
     else finish();
   }, [open, active]);

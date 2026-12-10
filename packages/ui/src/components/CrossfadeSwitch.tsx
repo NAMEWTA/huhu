@@ -34,6 +34,8 @@ export interface CrossfadeSwitchProps extends Omit<React.HTMLAttributes<HTMLDivE
   /** Used by `zoom`. A missing or illegal origin falls back to `peer`. */
   origin?: CrossfadeOrigin | null;
   paneClassName?: string;
+  /** Optional vertical distance for a peer transition (CSS pixels). */
+  peerOffset?: number;
 }
 
 interface Leaving {
@@ -58,7 +60,7 @@ export function useCrossfadePaneActive(): boolean {
  * animation, so lazy module code or data never delays the first visual response. The outgoing pane is inert and
  * aria-hidden immediately; it only lingers as a picture. A newer navigation cancels the previous one on the spot.
  */
-export function CrossfadeSwitch({ activeKey, panes, mode = "peer", origin = null, className = "", paneClassName = "", ...rest }: CrossfadeSwitchProps) {
+export function CrossfadeSwitch({ activeKey, panes, mode = "peer", origin = null, className = "", paneClassName = "", peerOffset = 0, ...rest }: CrossfadeSwitchProps) {
   const { reduced } = useMotionPolicy();
   const parentActive = useCrossfadePaneActive();
   const [tracked, setTracked] = React.useState(activeKey);
@@ -68,6 +70,13 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", origin = null
   const rootRef = React.useRef<HTMLDivElement>(null);
   const paneElements = React.useRef(new Map<string, HTMLDivElement>());
   const lastFocus = React.useRef(new Map<string, HTMLElement>());
+  const running = React.useRef<{ animations: Animation[]; participants: Set<HTMLDivElement>; origin?: HTMLDivElement } | null>(null);
+  const cancelRun = () => {
+    const current = running.current;
+    running.current = null;
+    for (const animation of current?.animations ?? []) animation.cancel();
+    current?.origin?.style.removeProperty("transform-origin");
+  };
 
   // A change of intent is derived while rendering so the first painted frame already has both layers.
   if (tracked !== activeKey) {
@@ -98,54 +107,50 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", origin = null
     target.focus({ preventScroll: true });
   }, [activeKey, parentActive]);
 
+  React.useLayoutEffect(() => () => cancelRun(), []);
+
   React.useLayoutEffect(() => {
+    const outgoing = leaving ? paneElements.current.get(leaving.key) : undefined;
+    const incoming = activeKey === null ? undefined : paneElements.current.get(activeKey);
+    const sample = (pane: HTMLDivElement | undefined) => {
+      if (!pane || !running.current?.participants.has(pane)) return null;
+      const { opacity, transform } = getComputedStyle(pane);
+      if (opacity === "") return null;
+      return { opacity, transform: transform || "none" };
+    };
+    const fromOutgoing = sample(outgoing);
+    const fromIncoming = sample(incoming);
+    cancelRun();
     if (!leaving) return;
     const done = () => setLeaving((current) => (current?.token === leaving.token ? null : current));
-    const outgoing = paneElements.current.get(leaving.key);
-    const incoming = activeKey === null ? undefined : paneElements.current.get(activeKey);
-    if (reduced || !outgoing || typeof outgoing.animate !== "function") {
+    if (reduced || !parentActive || !outgoing || typeof outgoing.animate !== "function") {
       done();
       return;
     }
 
-    let kind = leaving.mode;
-    let transformOrigin: string | null = null;
-    if (kind === "zoom") {
-      const box = rootRef.current?.getBoundingClientRect();
-      if (legalOrigin(leaving.origin) && box && box.width > 0 && box.height > 0) transformOrigin = `${leaving.origin.x - box.left}px ${leaving.origin.y - box.top}px`;
-      else kind = "peer";
+    const box = leaving.mode === "zoom" ? rootRef.current?.getBoundingClientRect() : undefined;
+    const zoomOrigin = incoming && legalOrigin(leaving.origin) && box && box.width > 0 && box.height > 0 ? `${leaving.origin.x - box.left}px ${leaving.origin.y - box.top}px` : null;
+    const zoom = zoomOrigin !== null;
+    const options = { duration: zoom ? MOTION_TOKENS.move : MOTION_TOKENS.peer, easing: MOTION_TOKENS.easeOut };
+    const incomingTransform = zoom ? "scale(0.96)" : peerOffset ? `translateY(${peerOffset}px)` : undefined;
+    const outgoingTransform = !zoom && peerOffset ? `translateY(${-peerOffset}px)` : undefined;
+    const outgoingStart = fromOutgoing ?? (outgoingTransform ? { opacity: 1, transform: "none" } : { opacity: 1 });
+    const outgoingEnd = outgoingTransform ? { opacity: 0, transform: outgoingTransform } : fromOutgoing ? { opacity: 0, transform: fromOutgoing.transform } : { opacity: 0 };
+    const animations = [outgoing.animate([outgoingStart, outgoingEnd], { ...options, fill: "forwards" })];
+    const participants = new Set([outgoing]);
+    if (incoming && typeof incoming.animate === "function") {
+      if (zoomOrigin !== null) incoming.style.transformOrigin = zoomOrigin;
+      const start = fromIncoming ?? (incomingTransform ? { opacity: zoom ? 0.12 : 0, transform: incomingTransform } : { opacity: 0 });
+      const end = incomingTransform || fromIncoming ? { opacity: 1, transform: zoom ? "scale(1)" : "none" } : { opacity: 1 };
+      animations.push(incoming.animate([start, end], options));
+      participants.add(incoming);
     }
-
-    const animations: Animation[] = [];
-    if (kind === "zoom" && incoming && transformOrigin) {
-      incoming.style.transformOrigin = transformOrigin;
-      const options = { duration: MOTION_TOKENS.move, easing: MOTION_TOKENS.easeOut };
-      animations.push(outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { ...options, fill: "forwards" }));
-      animations.push(
-        incoming.animate(
-          [
-            { opacity: 0.12, transform: "scale(0.055)" },
-            { opacity: 1, transform: "scale(1)" },
-          ],
-          options,
-        ),
-      );
-    } else {
-      const options = { duration: MOTION_TOKENS.peer, easing: "linear" };
-      animations.push(outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { ...options, fill: "forwards" }));
-      if (incoming) animations.push(incoming.animate([{ opacity: 0 }, { opacity: 1 }], options));
-    }
-
-    let live = true;
+    const next = { animations, participants, ...(zoom && incoming ? { origin: incoming } : {}) };
+    running.current = next;
     void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
-      if (live) done();
+      if (running.current === next) done();
     });
-    return () => {
-      live = false;
-      for (const animation of animations) animation.cancel();
-      incoming?.style.removeProperty("transform-origin");
-    };
-  }, [leaving, reduced, activeKey]);
+  }, [leaving, reduced, activeKey, parentActive, peerOffset]);
 
   const entries: (CrossfadePane & { layer: "active" | "leaving" | "hidden" })[] = panes.map((pane) => ({
     ...pane,
