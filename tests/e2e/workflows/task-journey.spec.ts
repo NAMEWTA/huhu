@@ -119,7 +119,7 @@ test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定
       });
       expect(await call("tasks.dispatch.targets", { spaceId: space!.id })).toEqual(expect.arrayContaining([expect.objectContaining({ mode: "new", provider: "codex", available: false, reason: "provider_acceptance_unavailable" })]));
       await call("settings.update", { patch: { dateTime: { zone: "UTC" } } });
-      const { at, trigger } = schedule(18);
+      const { at } = schedule(18);
       const availableAt = new Date(at.getTime() - 2_000).toISOString();
       const task = await call<TaskDto>("tasks.create", {
         title: "后台派遣的原任务",
@@ -137,31 +137,29 @@ test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定
         availableAt,
         execution: { spaceId: space!.id, target: { mode: "existing", sessionId: "fixture-closed-session" } },
       });
-      const draft = await call<Rule>("automations.create", {
-        title: "任务旅程定时规则",
-        trigger,
-        action: { kind: "agent", input: { source: "tasks", tags: ["journey"], maxConcurrent: 1 } },
-      });
-      const rule = await call<Rule>("automations.setEnabled", { id: draft.id, enabled: true, expectedVersion: draft.version });
-      const manualIntent = { id: rule.id, expectedVersion: rule.version, intentId: randomUUID() };
+      const { plan, draft } = await createTaskScan(call, "journey", { kind: "once", at: at.toISOString() });
+      const manualIntent = { planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID() };
       expect(Date.now()).toBeLessThan(Date.parse(availableAt));
-      const early = await call<{ activationId: string; summary: { processed: number } }>("automations.runNow", manualIntent);
-      expect(early.summary.processed).toBe(0);
+      const early = PlanMutationResultSchema.parse(await call("automations.plans.runNow", manualIntent));
+      if (early.outcome !== "admitted") throw new Error("提前手动运行未受理：" + JSON.stringify(early));
+      const receipt = (operationRef: string) => call<ReturnType<typeof TaskAutomationReceiptView.parse> | null>("tasks.automation.receipt", { operationRef });
+      await expect.poll(() => receipt(early.occurrence.operationRef)).toMatchObject({ pending: false, executions: [] });
       expect(await listDispatches(call, task.id)).toEqual([]);
       expect(await listDispatches(call, missing.id)).toEqual([]);
-      expect(await call("automations.runNow", manualIntent)).toEqual(early);
+      expect(await call("automations.plans.runNow", manualIntent)).toEqual(early);
 
-      const scheduledOccurrence = async () => (await call<Activation[]>("automations.activations")).find((row) => row.ruleId === rule.id && row.scheduledFor === at.toISOString());
-      await expect.poll(scheduledOccurrence, { timeout: 30_000 }).toMatchObject({ trigger: "schedule", summary: { processed: 1, skipped: 1 } });
+      const scheduledOccurrence = async () => (await scanHistory(call, plan.planId)).find(({ timing }) => timing.trigger === "scheduled" && timing.scheduledFor === at.toISOString());
+      await expect.poll(scheduledOccurrence, { timeout: 30_000 }).toMatchObject({ state: "failed" });
       const scheduled = (await scheduledOccurrence())!;
       const dispatches = await listDispatches(call, task.id);
       expect(dispatches).toHaveLength(1);
       const dispatch = dispatches[0]!;
-      expect(await call("automations.activations.dispatches", { ruleId: rule.id, activationId: scheduled.activationId })).toEqual({
-        dispatches: [{ taskId: task.id, dispatchId: dispatch.dispatchId, runId: dispatch.runId, state: "accepted" }],
+      expect(await receipt(scheduled.operationRef)).toMatchObject({
+        executions: [{ receipt: { taskId: task.id, dispatchId: dispatch.dispatchId, runId: dispatch.runId } }],
+        skipped: [{ taskId: missing.id, reason: "session-unavailable" }],
       });
-      expect(await call("automations.preview", { id: rule.id, expectedVersion: rule.version })).toMatchObject({
-        skipped: expect.arrayContaining([expect.objectContaining({ taskId: missing.id, reason: "session-unavailable", detail: "session_unavailable" })]),
+      expect(await call("automations.plans.preview", draft)).toMatchObject({
+        details: { skipped: expect.arrayContaining([expect.objectContaining({ title: missing.title, reason: "session-unavailable", detail: "session_unavailable" })]) },
       });
       expect(await listDispatches(call, missing.id)).toEqual([]);
       await expect.poll(() => listDispatches(call, task.id), { timeout: 12_000 }).toMatchObject([{ runId: dispatch.runId, state: "blocked", reason: "target_unsupported" }]);
@@ -175,15 +173,18 @@ test("T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定
       await detail.getByTestId("task-status").click();
       await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).status, { timeout: 10_000 }).toBe("completed");
       await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-      await page.getByRole("button", { name: "激活记录", exact: true }).click();
-      await page.getByRole("combobox", { name: /^发生状态/ }).selectOption("attention");
-      const attention = page.getByTestId("activation-row").filter({ hasText: "任务旅程定时规则" });
-      await expect(attention).toHaveCount(1);
+      await page.getByRole("navigation", { name: "自动化导航" }).getByRole("button", { name: "触发记录", exact: true }).click();
+      const attention = page.getByRole("table", { name: "触发记录", exact: true }).locator(`tr[data-occurrence-id="${scheduled.occurrenceId}"]`);
       await expect(attention).toContainText("按排期触发");
-      await expect(attention).toContainText("子运行待处理");
-      await attention.getByRole("button", { name: "任务旅程定时规则", exact: true }).click();
-      await expect(page.getByTestId("occurrence-child-run")).toContainText("无法派遣");
-      await testInfo.attach("dispatch-identities", { body: JSON.stringify({ occurrenceId: scheduled.activationId, taskId: task.id, missingTaskId: missing.id, dispatch }), contentType: "application/json" });
+      await expect(attention).toContainText("失败");
+      await attention.hover();
+      await attention.getByRole("button", { name: /^查看触发记录/ }).click();
+      const occurrenceDetail = page.getByTestId("occurrence-detail");
+      await expect(occurrenceDetail).toHaveAttribute("data-operation-ref", scheduled.operationRef);
+      await occurrenceDetail.getByRole("button", { name: "查看任务 " + task.title }).click();
+      await expect(managed).toHaveAttribute("data-run-id", dispatch.runId);
+      await expect(managed).toContainText("此 Agent 或会话目标不支持受控派遣");
+      await testInfo.attach("dispatch-identities", { body: JSON.stringify({ occurrenceId: scheduled.occurrenceId, taskId: task.id, missingTaskId: missing.id, dispatch }), contentType: "application/json" });
     },
     { requireProvider: true },
   );
