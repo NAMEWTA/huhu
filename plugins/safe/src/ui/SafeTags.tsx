@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Select, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { SafeSession, Tag, TagFields } from "../engine/personal.js";
@@ -33,13 +33,13 @@ export function TagFieldsInput({ value, onChange, nested = false }: { value: Tag
       <FormField label="标签名称">{(id) => <input id={id} required={!nested} pattern={String.raw`.*\S.*`} value={value.name} onChange={(event) => onChange({ ...value, name: event.target.value })} />}</FormField>
       <FormField label="颜色">
         {(id) => (
-          <select id={id} value={value.color} onChange={(event) => onChange({ ...value, color: event.target.value as SafeTagColor })}>
+          <Select id={id} value={value.color} onChange={(event) => onChange({ ...value, color: event.target.value as SafeTagColor })}>
             {SAFE_TAG_COLORS.map((color) => (
               <option key={color} value={color}>
                 {colorText[color]}
               </option>
             ))}
-          </select>
+          </Select>
         )}
       </FormField>
     </div>

@@ -1,4 +1,4 @@
-import { Button, ChoiceSwitch, Select, SettingsGroup, SettingsRow, useWorkbenchFeedback } from "@huhu/ui";
+import { IconButton, Button, ChoiceSwitch, Select, SettingsGroup, SettingsRow, useWorkbenchFeedback } from "@huhu/ui";
 import { host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { ChevronDown, ExternalLink, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -222,7 +222,7 @@ function AgentRow({
   return (
     <article className={`homecli-row${enabled ? "" : " off"}`} data-testid="homecli-provider-row" data-provider={entry.id}>
       <header className="homecli-row-head">
-        <button type="button" className="homecli-row-main" aria-expanded={open} onClick={onToggleOpen}>
+        <Button variant="ghost" type="button" className="homecli-row-main" aria-expanded={open} onClick={onToggleOpen}>
           <ChevronDown size={14} aria-hidden />
           <AgentIcon id={entry.id} size={20} name={entry.displayName} />
           <span className="homecli-row-title">
@@ -232,7 +232,7 @@ function AgentRow({
             </strong>
             <code data-testid="homecli-command-preview">{text(line.interactive)}</code>
           </span>
-        </button>
+        </Button>
         <span className="small muted" title={det?.path}>
           {status}
         </span>
@@ -295,9 +295,7 @@ function AgentRow({
               {args.map((a, i) => (
                 <span key={`${a}-${i}`} className="homecli-chip">
                   <code>{a}</code>
-                  <button type="button" disabled={busy} aria-label={`删除参数 ${a}`} onClick={() => onRemove({ args: args.filter((_, j) => j !== i) }, { args: user.args }, "已删除参数")}>
-                    <X size={11} aria-hidden />
-                  </button>
+                  <IconButton controlSize="micro" disabled={busy} icon={X} label={`删除参数 ${a}`} size={11} onClick={() => onRemove({ args: args.filter((_, j) => j !== i) }, { args: user.args }, "已删除参数")} />
                 </span>
               ))}
               <input
@@ -326,9 +324,7 @@ function AgentRow({
             {env.map(([k, v]) => (
               <div key={k} className="row">
                 <code>{k}</code>=<code>{"•".repeat(Math.min(v.length, 8))}</code>
-                <button type="button" disabled={busy} aria-label={`删除环境变量 ${k}`} onClick={() => onRemove({ env: Object.fromEntries(env.filter(([x]) => x !== k)) }, { env: user.env }, "已删除环境变量")}>
-                  <X size={11} aria-hidden />
-                </button>
+                <IconButton controlSize="micro" disabled={busy} icon={X} label={`删除环境变量 ${k}`} size={11} onClick={() => onRemove({ env: Object.fromEntries(env.filter(([x]) => x !== k)) }, { env: user.env }, "已删除环境变量")} />
               </div>
             ))}
             <div className="row">

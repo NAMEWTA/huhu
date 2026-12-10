@@ -1,4 +1,4 @@
-import { Button, IconButton, Popover, identityColor } from "@huhu/ui";
+import { Button, ContextMenu, IconButton, identityColor, useCrossfadePaneActive } from "@huhu/ui";
 import { ChevronRight, Ellipsis, Eye, Folder, FolderOpen, FolderTree, Monitor, PanelLeftClose, Pencil, Server, Trash2 } from "lucide-react";
 import { useRef, useState, type CSSProperties, type MouseEvent, type KeyboardEvent, type ReactNode } from "react";
 import type { Space } from "../shared/space.js";
@@ -58,22 +58,20 @@ export function SpaceActionsMenu({
   row?(bindings: Bindings): ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const [portal, setPortal] = useState<HTMLElement>();
-  const [anchor, setAnchor] = useState<{ x: number; y: number }>();
+  const [point, setPoint] = useState<{ x: number; y: number }>();
   const invoker = useRef<HTMLElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const afterClose = useRef<(() => void) | null>(null);
+  const active = useCrossfadePaneActive();
   const label = `${space.name} 的 Space 操作`;
   const targetMachine = remote && machine?.id === space.machineId ? machine : undefined;
   const online = !remote || targetMachine?.state === "connected";
   const reason = !writable ? "当前 Vault 为只读" : !online ? (targetMachine?.why ?? "目标机未连接") : undefined;
   const actionable = !reason;
-  const buttons = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)')];
   function show(element: HTMLButtonElement, point?: { x: number; y: number }) {
     invoker.current = element;
-    setPortal(element.closest("dialog") ?? undefined);
     element.focus({ preventScroll: true });
-    setAnchor(point);
+    setPoint(point);
     setOpen(true);
   }
   function run(action: () => void) {
@@ -104,93 +102,65 @@ export function SpaceActionsMenu({
     </Button>
   );
   return (
-    <Popover.Root
-      open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          invoker.current = trigger.current;
-          setPortal(trigger.current?.closest("dialog") ?? undefined);
-          setAnchor(undefined);
-        }
-        setOpen(next);
-      }}
-    >
+    <>
       {row?.({ onContextMenu: context, onKeyDown: keyboard })}
-      <Popover.Trigger asChild>
-        <IconButton ref={trigger} icon={Ellipsis} label={label} aria-haspopup="menu" className="homecli-chrome-button" onContextMenu={context} onKeyDown={keyboard} />
-      </Popover.Trigger>
-      {anchor && <Popover.Anchor aria-hidden style={{ position: "fixed", left: anchor.x, top: anchor.y, width: 0, height: 0, pointerEvents: "none" }} />}
-      <Popover.Portal {...(portal && { container: portal })}>
-        <Popover.Content
-          role="menu"
-          aria-label={label}
-          className="homecli-action-popover homecli-space-actions"
-          sideOffset={4}
-          align={anchor ? "start" : "end"}
-          collisionPadding={8}
-          onOpenAutoFocus={(event) => {
-            const menu = event.target;
-            if (menu instanceof HTMLElement) {
-              event.preventDefault();
-              buttons(menu)[0]?.focus({ preventScroll: true });
-            }
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            const action = afterClose.current;
-            afterClose.current = null;
-            if (invoker.current?.isConnected) invoker.current.focus({ preventScroll: true });
-            action?.();
-          }}
-          onInteractOutside={(event) => {
-            if (event.target === invoker.current && event.target !== trigger.current) event.preventDefault();
-            else if (event.target !== trigger.current) invoker.current = null;
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Tab") {
-              setOpen(false);
-              return;
-            }
-            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-            event.preventDefault();
-            const items = buttons(event.currentTarget);
-            const at = items.findIndex((item) => item === document.activeElement);
-            const step = event.key === "ArrowUp" ? -1 : 1;
-            const index = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (at + step + items.length) % items.length;
-            items[index]?.focus({ preventScroll: true });
-          }}
-        >
-          <div className="homecli-space-menu-title" role="presentation">
-            <SpaceMark slot={space.colorSlot} open />
-            <div>
-              <strong>{space.name}</strong>
-              <code title={space.root}>{space.root || "目录待绑定"}</code>
-            </div>
+      <IconButton
+        ref={trigger}
+        icon={Ellipsis}
+        label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="homecli-chrome-button"
+        onContextMenu={context}
+        onKeyDown={keyboard}
+        onClick={(event) => {
+          if (open) setOpen(false);
+          else show(event.currentTarget);
+        }}
+      />
+      <ContextMenu
+        anchor={invoker.current}
+        {...(point && { point })}
+        open={open}
+        onOpenChange={setOpen}
+        aria-label={label}
+        className="homecli-action-popover homecli-space-actions"
+        align={point ? "start" : "end"}
+        onClosed={() => {
+          const action = afterClose.current;
+          afterClose.current = null;
+          if (!action || !active) return;
+          action();
+        }}
+      >
+        <div className="homecli-space-menu-title" role="presentation">
+          <SpaceMark slot={space.colorSlot} open />
+          <div>
+            <strong>{space.name}</strong>
+            <code title={space.root}>{space.root || "目录待绑定"}</code>
           </div>
-          <Button role="menuitem" tabIndex={-1} icon={Pencil} variant="ghost" data-testid="space-edit" disabled={!actionable} title={reason} onClick={() => run(() => actions.edit(space, invoker.current))}>
-            编辑名称与目录…
+        </div>
+        <Button role="menuitem" tabIndex={-1} icon={Pencil} variant="ghost" data-testid="space-edit" disabled={!actionable} title={reason} onClick={() => run(() => actions.edit(space, invoker.current))}>
+          编辑名称与目录…
+        </Button>
+        {branch && (
+          <Button role="menuitem" tabIndex={-1} icon={FolderTree} variant="ghost" disabled={!actionable} title={reason} onClick={() => run(() => actions.worktree(space))}>
+            新建 Git 工作树…
           </Button>
-          {branch && (
-            <Button role="menuitem" tabIndex={-1} icon={FolderTree} variant="ghost" disabled={!actionable} title={reason} onClick={() => run(() => actions.worktree(space))}>
-              新建 Git 工作树…
-            </Button>
-          )}
-          <Button role="menuitem" tabIndex={-1} icon={PanelLeftClose} variant="ghost" disabled={!actionable || closeable === false} title={reason} onClick={() => run(() => actions.closeAllViews(space, invoker.current))}>
-            收起全部视图…
-          </Button>
-          <Button role="menuitem" tabIndex={-1} icon={Eye} variant="ghost" disabled={!writable} title={writable ? undefined : reason} onClick={() => run(() => actions.visibility(space, true))}>
-            从侧栏隐藏
-          </Button>
-          <hr />
-          <div className="homecli-space-menu-scope">
-            {canMaintain && (!remote || targetMachine) ? <HcUpdateControl machine={targetMachine} menuTarget={menuTarget} fallback={machineDetail} /> : menuTarget(<small>{machineDetail}</small>)}
-          </div>
-          <hr />
-          <Button role="menuitem" tabIndex={-1} icon={Trash2} variant="ghost" className="homecli-space-menu-delete" disabled={!actionable} title={reason} onClick={() => run(() => actions.remove(space, invoker.current))}>
-            删除 Space 配置…
-          </Button>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+        )}
+        <Button role="menuitem" tabIndex={-1} icon={PanelLeftClose} variant="ghost" disabled={!actionable || closeable === false} title={reason} onClick={() => run(() => actions.closeAllViews(space, invoker.current))}>
+          收起全部视图…
+        </Button>
+        <Button role="menuitem" tabIndex={-1} icon={Eye} variant="ghost" disabled={!writable} title={writable ? undefined : reason} onClick={() => run(() => actions.visibility(space, true))}>
+          从侧栏隐藏
+        </Button>
+        <hr />
+        <div className="homecli-space-menu-scope">{canMaintain && (!remote || targetMachine) ? <HcUpdateControl machine={targetMachine} menuTarget={menuTarget} fallback={machineDetail} /> : menuTarget(<small>{machineDetail}</small>)}</div>
+        <hr />
+        <Button role="menuitem" tabIndex={-1} icon={Trash2} variant="ghost" className="homecli-space-menu-delete" disabled={!actionable} title={reason} onClick={() => run(() => actions.remove(space, invoker.current))}>
+          删除 Space 配置…
+        </Button>
+      </ContextMenu>
+    </>
   );
 }

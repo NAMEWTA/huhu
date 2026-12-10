@@ -408,6 +408,9 @@ export function WorkspaceCanvas({
                     {(close) => (
                       <>
                         <Button
+                          role="menuitem"
+                          tabIndex={-1}
+                          variant="ghost"
                           disabled={!editable}
                           onClick={(event) => {
                             onClose(leaf.id, event.currentTarget);
@@ -420,6 +423,9 @@ export function WorkspaceCanvas({
                           .filter(({ id }) => retained || id === "left" || id === "up")
                           .map(({ id, label, icon }) => (
                             <Button
+                              role="menuitem"
+                              tabIndex={-1}
+                              variant="ghost"
                               key={id}
                               icon={icon}
                               data-testid={id === "left" || id === "up" ? `workspace-split-${id}` : undefined}
@@ -437,6 +443,9 @@ export function WorkspaceCanvas({
                             </Button>
                           ))}
                         <Button
+                          role="menuitem"
+                          tabIndex={-1}
+                          variant="ghost"
                           disabled={!editable}
                           data-testid="workspace-pane-move"
                           onClick={() => {
@@ -449,6 +458,9 @@ export function WorkspaceCanvas({
                         </Button>
                         {retained && !isSource && (
                           <Button
+                            role="menuitem"
+                            tabIndex={-1}
+                            variant="ghost"
                             onClick={() => {
                               close();
                               onMoveDrop(leaf.id, "center");
@@ -459,6 +471,9 @@ export function WorkspaceCanvas({
                         )}
                         {!retained && onSwap && paneCount > 1 && (
                           <Button
+                            role="menuitem"
+                            tabIndex={-1}
+                            variant="ghost"
                             disabled={!editable}
                             onClick={() => {
                               const adjacent =
@@ -477,6 +492,9 @@ export function WorkspaceCanvas({
                           <>
                             {onPark && (
                               <Button
+                                role="menuitem"
+                                tabIndex={-1}
+                                variant="ghost"
                                 disabled={!editable || canControl?.(leaf.id) === false}
                                 onClick={() => {
                                   close();
@@ -488,6 +506,9 @@ export function WorkspaceCanvas({
                             )}
                             {onInterrupt && canControl?.(leaf.id) && (
                               <Button
+                                role="menuitem"
+                                tabIndex={-1}
+                                variant="ghost"
                                 disabled={!editable}
                                 onClick={() => {
                                   close();
@@ -499,6 +520,9 @@ export function WorkspaceCanvas({
                             )}
                             {onTerminate && canControl?.(leaf.id) && (
                               <Button
+                                role="menuitem"
+                                tabIndex={-1}
+                                variant="ghost"
                                 disabled={!editable}
                                 onClick={() => {
                                   const anchor = host.current?.querySelector<HTMLButtonElement>(`[data-pane-id="${CSS.escape(leaf.id)}"] [data-testid="workspace-pane-menu"]`);
@@ -512,6 +536,9 @@ export function WorkspaceCanvas({
                             )}
                             {onReview && (
                               <Button
+                                role="menuitem"
+                                tabIndex={-1}
+                                variant="ghost"
                                 data-testid="homecli-review-toggle"
                                 onClick={() => {
                                   close();
@@ -523,6 +550,9 @@ export function WorkspaceCanvas({
                             )}
                             {onRename && (
                               <Button
+                                role="menuitem"
+                                tabIndex={-1}
+                                variant="ghost"
                                 icon={Pencil}
                                 disabled={!editable || canControl?.(leaf.id) === false}
                                 onClick={() => {

@@ -1,6 +1,6 @@
-import { AnchoredPopover, Button, EmptyState, IconButton, SearchBox } from "@huhu/ui";
+import { ActionMenu as CoreActionMenu, Button, EmptyState, IconButton, SearchBox } from "@huhu/ui";
 import { ChevronDown, Clock, Command, Ellipsis, Play, Plus, Server, Settings2, Zap } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { directoryGroupPath, hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
 import type { ConnectionStatus } from "../shared/trust.js";
 import type { Host } from "./host-record.js";
@@ -10,46 +10,47 @@ type Directory = {
   hosts: readonly { hostId: string; groupId: string | null }[];
 };
 export type HostAction = { kind: "create" } | { kind: "edit" | "copy" | "remove"; host: Host; route?: boolean };
-type MenuAction = { label: string; run: () => void; danger?: boolean; disabled?: boolean };
+type HostActionItem = { label: string; run(): void; danger?: boolean; disabled?: boolean };
 
-export function ActionMenu({ label, actions, children }: { label: string; actions: readonly MenuAction[]; children?: (open: (trigger: HTMLElement) => void) => ReactNode }) {
+export function ActionMenu({ label, actions, children }: { label: string; actions: readonly HostActionItem[]; children?(open: (trigger: HTMLElement, point?: { x: number; y: number }) => void): ReactNode }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [point, setPoint] = useState<{ x: number; y: number }>();
   const [open, setOpen] = useState(false);
-  const afterClose = useRef<(() => void) | null>(null);
-  function openMenu(trigger: HTMLElement) {
+  function show(trigger: HTMLElement, at?: { x: number; y: number }) {
     setAnchor(trigger);
-    setOpen((current) => (anchor === trigger ? !current : true));
+    setPoint(at);
+    setOpen(true);
   }
   return (
     <>
-      {children ? children(openMenu) : <IconButton icon={Ellipsis} label={label} aria-expanded={open} onClick={(event) => openMenu(event.currentTarget)} />}
-      <AnchoredPopover
+      {children ? (
+        children(show)
+      ) : (
+        <IconButton
+          icon={Ellipsis}
+          label={label}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={(event) => {
+            if (open) setOpen(false);
+            else show(event.currentTarget);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowDown") return;
+            event.preventDefault();
+            show(event.currentTarget);
+          }}
+        />
+      )}
+      <CoreActionMenu
+        label={label}
         anchor={anchor}
         open={open}
         onOpenChange={setOpen}
-        align="end"
-        className="ssh-action-menu"
-        aria-label={label}
-        onClosed={() => {
-          const run = afterClose.current;
-          afterClose.current = null;
-          run?.();
-        }}
-      >
-        {actions.map(({ label: item, run, danger, disabled }) => (
-          <Button
-            key={item}
-            variant={danger ? "danger" : "ghost"}
-            disabled={disabled ?? false}
-            onClick={() => {
-              afterClose.current = run;
-              setOpen(false);
-            }}
-          >
-            {item}
-          </Button>
-        ))}
-      </AnchoredPopover>
+        align={point ? "start" : "end"}
+        {...(point && { point })}
+        items={actions.map(({ label: item, run, danger, disabled }) => ({ id: item, label: item, run, disabled: disabled ?? false, ...(danger && { tone: "danger" }) }))}
+      />
     </>
   );
 }
@@ -133,7 +134,8 @@ export function HostSidebar({
           ]}
         >
           {(open) => (
-            <button
+            <Button
+              variant="ghost"
               type="button"
               className="ssh-host-select"
               aria-current={selected === host.id}
@@ -148,13 +150,13 @@ export function HostSidebar({
               onContextMenu={(event) => {
                 event.preventDefault();
                 event.currentTarget.focus();
-                open(event.currentTarget);
+                open(event.currentTarget, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
               }}
             >
               <span className="ssh-dot" data-tone={tone} role="img" aria-label={state} />
               <strong>{host.name}</strong>
               <code>{host.host}</code>
-            </button>
+            </Button>
           )}
         </ActionMenu>
         <IconButton className="ssh-host-play" icon={Play} label={`连接 ${host.name}`} onClick={() => onConnect(host)} />
@@ -183,7 +185,8 @@ export function HostSidebar({
           const expanded = terms.length > 0 || !collapsed.has(key);
           return (
             <section key={key}>
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 className="ssh-group-head"
                 aria-expanded={expanded}
@@ -199,7 +202,7 @@ export function HostSidebar({
                 <ChevronDown size={12} aria-hidden />
                 <span>{directoryGroupPath(groups, groupId) || "未分组"}</span>
                 <span className="ssh-group-count">{list.length}</span>
-              </button>
+              </Button>
               {expanded && <ul>{list.map(hostRow)}</ul>}
             </section>
           );
@@ -210,10 +213,10 @@ export function HostSidebar({
             <ul>
               {temporary.map(({ id, name, selected, activate }) => (
                 <li className="ssh-host-row" key={id} data-selected={selected}>
-                  <button type="button" className="ssh-host-select" aria-current={selected} data-autofocus={selected || undefined} onClick={activate}>
+                  <Button variant="ghost" type="button" className="ssh-host-select" aria-current={selected} data-autofocus={selected || undefined} onClick={activate}>
                     <span className="ssh-dot" data-tone="idle" />
                     <strong>{name}</strong>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

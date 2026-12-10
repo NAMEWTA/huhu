@@ -1,4 +1,4 @@
-import { IconButton } from "@huhu/ui";
+import { Button, IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { ChevronDown, ChevronRight, CornerDownRight } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -69,7 +69,8 @@ export function AgentRow({
   return (
     <li>
       <div className="homecli-tools-tree-row" data-activity={agentActivity(agent)}>
-        <button
+        <Button
+          variant="ghost"
           className="homecli-tools-item"
           type="button"
           data-testid="space-session"
@@ -88,7 +89,7 @@ export function AgentRow({
           {origin && <small>{origin}</small>}
           <SessionMarker activity={agentActivity(agent)} text={address} />
           {address && <ChevronRight className="homecli-session-enter" size={14} aria-hidden />}
-        </button>
+        </Button>
         {children.length > 0 ? (
           <IconButton className="homecli-chrome-button" icon={expanded ? ChevronDown : ChevronRight} label={expanded ? "收起子 Agent" : "展开子 Agent"} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} />
         ) : null}

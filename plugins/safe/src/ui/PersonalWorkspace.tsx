@@ -84,7 +84,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   const accountHeading = useRef<HTMLHeadingElement>(null);
   const selectedAccount = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<string | null>(null);
-  const focusWithin = useRef<"entry-heading" | "account-heading" | "account-row" | null>(null);
+  const focusWithin = useRef<{ target: "entry-heading" | "account-heading" | "account-row"; from: Element | null } | null>(null);
 
   /** 锁库或会话结束：同一次提交里丢掉目录、选择和所有对话框，离场层与分栏里不会留下明文。 */
   function clearSensitive() {
@@ -175,9 +175,14 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
 
   useLayoutEffect(() => {
     if (focusWithin.current && entry) {
-      const target = focusWithin.current === "entry-heading" ? entryHeading.current : focusWithin.current === "account-heading" ? accountHeading.current : selectedAccount.current;
+      const { target, from } = focusWithin.current;
       focusWithin.current = null;
-      target?.focus();
+      const element = target === "entry-heading" ? entryHeading.current : target === "account-heading" ? accountHeading.current : selectedAccount.current;
+      if (element) {
+        const doc = element.ownerDocument;
+        // A save may wait for a catalog read before its target exists. Keep focus the user moved meanwhile.
+        if (doc.activeElement === from || doc.activeElement === doc.body) element.focus();
+      }
     }
     if (returnTo.current !== null) {
       const row = rows.current.get(returnTo.current);
@@ -216,7 +221,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   }
 
   function select(next: Selection, nextPane: "accounts" | "detail") {
-    focusWithin.current = nextPane === "accounts" ? "entry-heading" : "account-heading";
+    focusWithin.current = { target: nextPane === "accounts" ? "entry-heading" : "account-heading", from: document.activeElement };
     setSelection(next);
     setPane(nextPane);
   }
@@ -321,7 +326,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   }
 
   function backToAccounts() {
-    focusWithin.current = "account-row";
+    focusWithin.current = { target: "account-row", from: document.activeElement };
     setPane("accounts");
   }
 
@@ -435,7 +440,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                     onCollapsed={finishLeaving}
                     onDelete={() => confirmRemove({ kind: "entry", entry: item })}
                   >
-                    <button
+                    <Button
+                      variant="ghost"
                       ref={(node) => {
                         if (node) rows.current.set(item.entryId, node);
                         else rows.current.delete(item.entryId);
@@ -463,7 +469,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                         ) : null}
                       </span>
                       <ChevronRight size={14} aria-hidden />
-                    </button>
+                    </Button>
                   </SwipeActionRow>
                 ))}
               </section>
@@ -516,7 +522,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                                   onCollapsed={finishLeaving}
                                   onDelete={() => confirmRemove({ kind: "account", entry, account: item })}
                                 >
-                                  <button
+                                  <Button
+                                    variant="ghost"
                                     type="button"
                                     className="safe-account-row"
                                     ref={item.accountId === account?.accountId ? selectedAccount : undefined}
@@ -529,7 +536,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                                       {index + 1}. {item.account}
                                     </strong>
                                     <small>{item.hasPassword ? "密码 · ••••••••" : "未设置密码"}</small>
-                                  </button>
+                                  </Button>
                                 </SwipeActionRow>
                               </li>
                             ))}

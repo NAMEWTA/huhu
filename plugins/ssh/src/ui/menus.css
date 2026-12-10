@@ -18,77 +18,21 @@
   }
 
   .ssh-floating-menu {
-    min-inline-size: 11rem;
-    max-inline-size: min(22rem, calc(100vw - 16px));
-    padding: 4px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-popover, 8px);
-    background: var(--panel);
-    color: var(--text);
-    box-shadow: var(--shadow-popover);
-    overflow: auto;
-    overscroll-behavior: contain;
+    max-inline-size: min(22rem, var(--hu-popup-max-width, 22rem));
   }
 
-  .ssh-floating-menu:popover-open {
-    display: grid;
-    align-content: start;
+  .ssh-floating-menu > [role="menuitemcheckbox"] {
+    justify-content: flex-start;
   }
 
-  /* 没有原生 Popover API 时由脚本开合：默认隐藏，data-open 才显示，定位由 FloatingMenu 脚本写入 fixed 坐标。 */
-  .ssh-floating-menu[data-fallback="true"] {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    z-index: var(--z-popover);
-  }
-
-  .ssh-floating-menu[data-fallback="true"]:not([data-open="true"]) {
-    display: none;
-  }
-
-  .ssh-floating-menu[data-fallback="true"][data-open="true"] {
-    display: grid;
-    align-content: start;
-  }
-
-  .ssh-floating-menu > button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-block-size: 28px;
-    padding: 2px 8px;
-    border: 0;
-    border-radius: var(--radius-control);
-    background: transparent;
-    color: inherit;
-    text-align: start;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .ssh-floating-menu > button > span {
+  .ssh-floating-menu > [role^="menuitem"] > span {
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .ssh-floating-menu > button > .ssh-menu-mark {
+  .ssh-floating-menu > [role^="menuitem"] > .ssh-menu-mark {
     flex: none;
     inline-size: 1rem;
-    overflow: visible;
-  }
-
-  .ssh-floating-menu > button:where(:hover, :focus-visible):not(:disabled) {
-    background: var(--muted-bg);
-  }
-
-  .ssh-floating-menu > button:disabled {
-    color: var(--faint);
-    cursor: default;
-  }
-
-  .ssh-floating-menu > button[data-danger] {
-    color: var(--danger-text, var(--danger));
   }
 
   .ssh-floating-menu > hr {
@@ -103,47 +47,6 @@
     padding: 4px 8px 2px;
     color: var(--muted);
     font-size: var(--fs-meta);
-  }
-
-  @supports (position-area: block-end) {
-    .ssh-floating-menu:not([data-fallback]) {
-      inset: auto;
-      margin: 0;
-      position-area: block-end span-inline-end;
-      position-try-fallbacks:
-        flip-block,
-        flip-inline,
-        flip-block flip-inline;
-      max-block-size: min(24rem, 100%);
-    }
-
-    .ssh-floating-menu:not([data-fallback])[data-align="end"] {
-      position-area: block-end span-inline-start;
-    }
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .ssh-floating-menu {
-      opacity: 0;
-      transition:
-        opacity var(--motion-soft-exit),
-        display var(--motion-soft-exit) allow-discrete,
-        overlay var(--motion-soft-exit) allow-discrete;
-    }
-
-    .ssh-floating-menu:popover-open {
-      opacity: 1;
-      transition-duration: var(--motion-soft-enter);
-
-      @starting-style {
-        opacity: 0;
-      }
-    }
-
-    .ssh-floating-menu[data-fallback="true"] {
-      opacity: 1;
-      transition: none;
-    }
   }
 
   .ssh-toolbar {

@@ -1,4 +1,4 @@
-import { SwipeActionRow, Button, ChoiceSwitch, Dialog, EmptyState, Field } from "@huhu/ui";
+import { Select, SwipeActionRow, Button, ChoiceSwitch, Dialog, EmptyState, Field } from "@huhu/ui";
 import { Plus } from "lucide-react";
 import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -146,18 +146,17 @@ function RuleEditor({
           <input className="hu-input" name="name" defaultValue={fields.current.name ?? previous?.name} maxLength={80} required />
         </label>
         <Field label="SSH 主机" htmlFor={`${id}-host`}>
-          <select id={`${id}-host`} className="hu-input" name="hostId" defaultValue={hostId ?? fields.current.hostId ?? previous?.hostId ?? hosts[0]?.id} required>
+          <Select id={`${id}-host`} name="hostId" defaultValue={hostId ?? fields.current.hostId ?? previous?.hostId ?? hosts[0]?.id} required>
             {hosts.map((host) => (
               <option key={host.id} value={host.id}>
                 {host.name} · {hostEndpoint(host)}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="转发模式" htmlFor={`${id}-mode`}>
-          <select
+          <Select
             id={`${id}-mode`}
-            className="hu-input"
             value={mode}
             onChange={(event) => {
               setValidation("");
@@ -169,7 +168,7 @@ function RuleEditor({
                 {forwardLabels[key]}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <fieldset className="hu-stack">
           <legend>
@@ -205,10 +204,10 @@ function RuleEditor({
           <p className="muted">此模式使用 SSH 远端监听，无法配置 Shell 中继。</p>
         ) : (
           <Field label="出口中继" htmlFor={`${id}-relay`}>
-            <select id={`${id}-relay`} className="hu-input" name="relay" defaultValue={fields.current.relay ?? previous?.relay ?? "ssh"}>
+            <Select id={`${id}-relay`} name="relay" defaultValue={fields.current.relay ?? previous?.relay ?? "ssh"}>
               <option value="ssh">SSH TCP 通道</option>
               <option value="shell">ViaShell（SSH 主机需要 Python 3.8+）</option>
-            </select>
+            </Select>
           </Field>
         )}
         <label className="row">

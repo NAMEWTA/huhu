@@ -2249,8 +2249,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                                 .filter(({ id }) => settledTabs.has(id))
                                 .map((entry) => (
                                   <Button
-                                    key={entry.id}
+                                    role="menuitem"
+                                    tabIndex={-1}
                                     variant="ghost"
+                                    key={entry.id}
                                     onClick={() => {
                                       close();
                                       selectTab(entry.id);
@@ -2491,9 +2493,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 actions={
                   aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || remoteOnline) && localWritable && worktreeSpace !== toolSpace.id ? (
                     <Hint label={<span data-homecli-worktree-hint>新建 Git 工作树</span>}>
-                      <button ref={fileWorktreeTrigger} type="button" className="hu-icon-btn" aria-label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)}>
-                        <FolderTree size={16} aria-hidden />
-                      </button>
+                      <IconButton ref={fileWorktreeTrigger} type="button" icon={FolderTree} label="新建 Git 工作树" size={16} onClick={() => showWorktrees(toolSpace.id)} />
                     </Hint>
                   ) : undefined
                 }

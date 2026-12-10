@@ -241,9 +241,9 @@ export function EntryEditor({
       actions={
         confirm ? (
           <>
-            <button ref={continueButton} type="button" className="hu-btn" onClick={() => setConfirm(null)}>
+            <Button ref={continueButton} type="button" onClick={() => setConfirm(null)}>
               继续编辑
-            </button>
+            </Button>
             <Button variant="danger" aria-describedby={`${formId}-confirm`} onClick={confirm === "discard" ? close : () => void readLatest()}>
               {confirm === "discard" ? "放弃更改" : "重读并替换表单"}
             </Button>
@@ -318,9 +318,9 @@ export function EntryEditor({
                         <TagBadge tag={tag} />
                       </label>
                     ))}
-                    <button ref={addTag} type="button" className="hu-btn" aria-expanded={newTag !== null} onClick={() => (newTag ? closeNewTag() : setNewTag(emptyTag))}>
+                    <Button ref={addTag} type="button" aria-expanded={newTag !== null} onClick={() => (newTag ? closeNewTag() : setNewTag(emptyTag))}>
                       新增标签
-                    </button>
+                    </Button>
                   </div>
                   {newTag ? (
                     <div ref={inlineTag} className="hu-stack">

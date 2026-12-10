@@ -25,7 +25,8 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
         return (
           <li key={agent.id}>
             <Hint label={agent.title} side="right">
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 aria-current={selected === agent.id || (selected !== null && selected === agent.sessionId) ? "true" : undefined}
                 aria-label={[`打开会话 ${agent.title}`, origin, activityLabels[activity]].filter(Boolean).join(" · ")}
@@ -48,7 +49,7 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
                   )}
                   <SessionMarker activity={activity} decorative />
                 </span>
-              </button>
+              </Button>
             </Hint>
             <SpaceSessions rows={children} selected={selected} onSelect={onSelect} sessionStarts={sessionStarts} nested />
           </li>
@@ -84,7 +85,8 @@ function ProjectCheckout({
     <li>
       <div className="homecli-project-checkout-row">
         <IconButton icon={ChevronDown} controlSize="compact" className="homecli-chrome-button homecli-tree-toggle" label={`${open ? "收起" : "展开"} ${label} 的会话`} aria-expanded={open} onClick={() => setOpen(!open)} />
-        <button
+        <Button
+          variant="ghost"
           type="button"
           className="homecli-space-item"
           aria-pressed={selected}
@@ -101,7 +103,7 @@ function ProjectCheckout({
           <small className="homecli-space-count" aria-hidden>
             {agents.length}
           </small>
-        </button>
+        </Button>
       </div>
       {open && <SpaceSessions rows={agentBranches(agents, false)} selected={selectedSession} onSelect={(agent) => actions.session(space, agent)} sessionStarts={sessionStarts} />}
     </li>
@@ -175,7 +177,8 @@ function SpaceRow({
           canMaintain={desktop && writable}
           actions={actions}
           row={(bindings) => (
-            <button
+            <Button
+              variant="ghost"
               type="button"
               className="homecli-space-item"
               data-testid="homecli-space-item"
@@ -195,7 +198,7 @@ function SpaceRow({
               <small className="homecli-space-count" aria-hidden>
                 {agents.length}
               </small>
-            </button>
+            </Button>
           )}
         />
       </div>
@@ -327,11 +330,11 @@ export function WorkbenchSpaces({
           return (
             <section key={id} aria-label={name}>
               <header className="homecli-machine-row">
-                <button type="button" className="homecli-machine-name" aria-expanded={open} onClick={toggle}>
+                <Button variant="ghost" type="button" className="homecli-machine-name" aria-expanded={open} onClick={toggle}>
                   <ChevronDown size={12} aria-hidden />
                   {machine ? <Server size={16} aria-hidden /> : <Monitor size={16} aria-hidden />}
                   <span>{name}</span>
-                </button>
+                </Button>
                 <small className="homecli-machine-state" data-state={machine?.state}>
                   {status}
                 </small>

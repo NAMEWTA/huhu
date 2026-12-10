@@ -1,5 +1,5 @@
 import { SshManagementGrantSchema, sshManagementGrantActive, type ToolAccessResources, type GatewayMcpStatus, type SshManagementGrant, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Button, CalendarDateField, DataTable, Dialog } from "@huhu/ui";
+import { Select, Button, CalendarDateField, DataTable, Dialog } from "@huhu/ui";
 import { CapabilityError, host as desktopHost, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useState } from "react";
 import type { Host } from "./host-record.js";
@@ -179,7 +179,7 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
             <div className="hu-stack">
               <label className="hu-field">
                 授权主体
-                <select
+                <Select
                   value={draft.subject}
                   disabled={busy || stale}
                   onChange={(event) => {
@@ -192,7 +192,7 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
                       {name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <CalendarDateField label="到期日（UTC）" timeZone="UTC" value={draft.expiresOn} disabled={busy || stale} onChange={(expiresOn) => setDraft({ ...draft, expiresOn })} showLabel />
               <p className="muted">到期日留空表示长期有效。工具开放、主机信任和当前任务委派仍适用。</p>

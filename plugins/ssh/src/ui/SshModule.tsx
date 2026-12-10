@@ -340,7 +340,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   async function disconnectTab(hostId: string) {
     const currentShells = await engine.call<Shell[]>("ssh.shells.list", { hostId });
     const runs = await engine.call<WorkspaceRun[]>("ssh.workspace.runs.list", {});
-    const templateShells = new Set(runs.flatMap(({ panes }) => panes.map(({ sessionId }) => sessionId)));
+    const templateShells = new Set(runs.flatMap(({ panes }) => panes.map(({ sessionId }) => sessionId)).filter((sessionId) => sessionId !== undefined));
     for (const shell of runningConnectionShells(currentShells, templateShells)) await engine.call("ssh.shells.close", { id: shell.id }, { write: true });
     await disconnect(hostId);
     await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.shells.list"] });

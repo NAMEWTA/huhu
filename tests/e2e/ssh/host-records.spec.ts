@@ -135,18 +135,18 @@ test("A01 SSH 目录右键保留选区，手动排序与部分删除可回读", 
     await sshSetting(page, "分组管理");
     const view = page.getByRole("region", { name: "SSH 主机目录" });
     const row = (name: string) => view.getByRole("listitem").filter({ has: page.getByRole("checkbox", { name: `选择 ${name}`, exact: true }) });
-    const menu = (name: string) => page.getByRole("dialog", { name: `${name}的操作` });
+    const menu = (name: string) => page.getByRole("menu", { name: `${name}的操作` });
     await row("Alpha").getByRole("checkbox").check();
     await row("Beta").getByRole("checkbox").check();
 
     await row("Gamma").getByText("Gamma", { exact: true }).click({ button: "right" });
-    await expect(menu("Gamma").getByRole("button", { name: "编辑", exact: true })).toBeEnabled();
-    await menu("Gamma").getByRole("button", { name: "置顶", exact: true }).click();
+    await expect(menu("Gamma").getByRole("menuitem", { name: "编辑", exact: true })).toBeEnabled();
+    await menu("Gamma").getByRole("menuitem", { name: "置顶", exact: true }).click();
     await expect.poll(async () => (await directory(page)).hosts.filter(({ pinned }) => pinned).map(({ hostId }) => hostId)).toEqual([gamma.hostId]);
     await expect(view.getByRole("status")).toHaveText("已选 2 台");
     const trigger = row("Beta").getByRole("button", { name: "更多操作 Beta", exact: true });
     await trigger.click();
-    await expect(menu("Beta").getByRole("button", { name: "编辑", exact: true })).toBeDisabled();
+    await expect(menu("Beta").getByRole("menuitem", { name: "编辑", exact: true })).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     await view.getByRole("combobox", { name: "主机排序", exact: true }).selectOption("manual");
@@ -285,7 +285,7 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
 
     const copy = page.getByTestId("ssh-host-copy-dialog");
     await moduleView(page).getByRole("button", { name: "更多操作", exact: true }).click();
-    await page.getByRole("button", { name: "复制主机", exact: true }).click();
+    await page.getByRole("menuitem", { name: "复制主机", exact: true }).click();
     await expect(copy.getByLabel("显示名称")).toHaveValue("并发版本 副本");
     await copy.getByLabel("显示名称").fill("独立副本");
     await copy.getByRole("button", { name: "复制主机", exact: true }).click();
@@ -411,7 +411,7 @@ test("SSH 删除前列出引用并进入编辑，解绑后可取消或确认删�
     await form.getByRole("button", { name: "取消", exact: true }).click();
     const openRemove = async () => {
       await moduleView(page).getByRole("button", { name: "更多操作", exact: true }).click();
-      await page.getByRole("button", { name: "删除…", exact: true }).click();
+      await page.getByRole("menuitem", { name: "删除…", exact: true }).click();
     };
     const remove = page.getByTestId("ssh-host-remove-dialog");
     await openRemove();

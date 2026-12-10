@@ -120,8 +120,13 @@ export function LiveWorkspaceTerminal({
             <WorkbenchMenu label="分栏更多操作" testId="live-terminal-menu">
               {(close) => (
                 <>
-                  <Button onClick={() => close(() => onInterrupt(control.id))}>中断当前命令</Button>
+                  <Button role="menuitem" tabIndex={-1} variant="ghost" onClick={() => close(() => onInterrupt(control.id))}>
+                    中断当前命令
+                  </Button>
                   <Button
+                    role="menuitem"
+                    tabIndex={-1}
+                    variant="ghost"
                     onClick={() => {
                       const anchor = heading.current?.querySelector<HTMLElement>('[data-testid="live-terminal-menu"]');
                       close(() => {

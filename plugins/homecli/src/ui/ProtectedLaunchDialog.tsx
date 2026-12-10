@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Select, Button, Dialog } from "@huhu/ui";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useState } from "react";
 import { AGENT_CATALOG } from "../shared/catalog.js";
@@ -74,7 +74,7 @@ export function ProtectedLaunchDialog({
     <Dialog open title="使用启动环境" onClose={onClose} testId="homecli-protected-launch">
       <div>
         <label htmlFor={fieldId}>启动环境</label>
-        <select
+        <Select
           id={fieldId}
           value={id}
           disabled={busy}
@@ -91,7 +91,7 @@ export function ProtectedLaunchDialog({
               {profile.name} · {AGENT_CATALOG.find((entry) => entry.id === profile.provider)?.displayName ?? "终端"}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {profiles.isError ? <p role="alert">{profiles.error.message}</p> : null}
       {status ? (

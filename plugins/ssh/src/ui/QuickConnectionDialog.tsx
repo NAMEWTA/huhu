@@ -1,4 +1,4 @@
-import { Badge, Button, Dialog, PageHead } from "@huhu/ui";
+import { Select, Badge, Button, Dialog, PageHead } from "@huhu/ui";
 import { terminalToken, randomUuidV4, useCapability, useEngine, useEngineEvents, useDiscoveredCapabilities } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { parseQuickEndpoint } from "../shared/quick-connection.js";
@@ -79,10 +79,10 @@ export function QuickConnectionDialog({ initial, onClose, onStarted }: { initial
         <p id={hint}>格式为 user@host[:port]，IPv6 地址用方括号。目标和密码仅用于本次连接。</p>
         <label className="hu-field">
           认证方式
-          <select value={authKind} disabled={busy} onChange={(event) => setAuthKind(event.currentTarget.value === "agent" ? "agent" : "password")}>
+          <Select value={authKind} disabled={busy} onChange={(event) => setAuthKind(event.currentTarget.value === "agent" ? "agent" : "password")}>
             <option value="password">密码</option>
             <option value="agent">SSH Agent</option>
-          </select>
+          </Select>
         </label>
         {authKind === "password" && (
           <label className="hu-field">

@@ -1,4 +1,4 @@
-import { Badge, Button, Dialog, IconButton } from "@huhu/ui";
+import { Select, Badge, Button, Dialog, IconButton } from "@huhu/ui";
 import { queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Pin, PinOff } from "lucide-react";
 import { useState } from "react";
@@ -103,7 +103,8 @@ export function HistoryPanel({
         <ul className="homecli-history-rows" aria-busy={loading}>
           {data?.entries.map((item) => (
             <li key={item.historyId} className="homecli-history-list-row" data-testid="history-item">
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 className="homecli-history-entry"
                 aria-expanded={item.historyId === chosen}
@@ -115,7 +116,7 @@ export function HistoryPanel({
                 <strong data-testid="history-title">{item.title}</strong>
                 <Badge tone={item.partial ? "warning" : "success"}>{item.partial ? "部分" : "完整"}</Badge>
                 <small title={item.cwd}>本机 · {agentById(item.provider)?.displayName}</small>
-              </button>
+              </Button>
               <span className="homecli-history-tail">
                 <time dateTime={item.updatedAt} title={new Date(item.updatedAt).toLocaleString("zh-CN")}>
                   {new Date(item.updatedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
@@ -260,10 +261,10 @@ export function HistoryPanel({
           </p>
           <label>
             打开位置{" "}
-            <select value={destination} onChange={(event) => setDestination(event.currentTarget.value === "pane" ? "pane" : "tab")}>
+            <Select value={destination} onChange={(event) => setDestination(event.currentTarget.value === "pane" ? "pane" : "tab")}>
               <option value="tab">打开新标签页</option>
               {confirmation.plan.pane ? <option value="pane">{confirmation.plan.paneLabel}</option> : null}
-            </select>
+            </Select>
           </label>
         </Dialog>
       ) : null}
