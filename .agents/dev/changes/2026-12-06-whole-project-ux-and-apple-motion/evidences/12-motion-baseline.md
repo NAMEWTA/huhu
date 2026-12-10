@@ -39,3 +39,11 @@
 `ae21e4b3` 包含行渲染优化 `657bcbfb`。原 240 次可信输入全部关联到显式呈现。浅色/深色打开的 P95 为 120.4、127.0、123.4 ms / 117.6、124.4、142.4 ms，关闭为 95.8、89.0、93.1 ms / 88.7、85.2、82.2 ms。关闭已低于 100 ms，打开仍超标。各组慢帧 50–70%，存在非 GC 长任务。测试请求应用正常退出并完成清理。[每次采样及原始轨迹索引](../../../../../temp/dev/2026-12-10-seven-release/task-rows-memo-metrics/electron-baseline-1796900738603-505468/metrics.json) · [预算判定](../../../../../temp/dev/2026-12-10-seven-release/task-rows-memo-perf.log)
 
 同一制品单跑千行长列表，三种密度下的真实滚动、Tab 越过首屏、尾项详情返回焦点、批选行位置均通过。该用例采集 Chromium 可访问性树；真实读屏器未在该运行中使用。[Linux Electron 旅程](../../../../../temp/dev/2026-12-10-seven-release/task-long-list.log)
+
+## 分栏宽度与账本改前样本
+
+稳定继承宽度的 `a106b206` 让 240 次输入全部观测到显式呈现。两主题打开详情的 P95 为 100.086–112.232ms，关闭为 70.590–95.714ms，仍有 50–58% 的慢帧和主线程长任务。将布局延迟上移至整行的 `f3332c28` 未见进一步改善，经 `9b399004` 撤下。在该整行实验制品上，三密度键盘和滚动回归通过。[宽度样本](../../../../../temp/dev/2026-12-10-seven-release/task-width-metrics/electron-baseline-1796901074591-513484/metrics.json) · [整行样本](../../../../../temp/dev/2026-12-10-seven-release/task-row-shell-metrics/electron-baseline-1796901345237-518898/metrics.json) · [整行键盘与滚动](../../../../../temp/dev/2026-12-10-seven-release/task-row-shell-keys.log)
+
+账本在 UX10 开工前用相同的三类千条夹具和 20 次协议采样。浅/深色弹窗及筛选浮层的实际窗口均无慢帧。流水图表下钻打开慢帧为 7.5% / 7.1%，关闭为 48.8% / 50%。这四组没有非 GC 长任务。各组成功关联的呈现数见指标文件。[账本原始指标](../../../../../temp/dev/2026-12-10-seven-release/ledger-before-ux10-metrics/electron-ledger-1796901238954-516702/metrics.json)
+
+开发候选 `2cfe2d39` 的千条任务列表共取得 240/240 个 Chromium 实际呈现样本。浅色打开 P95 为 122.525–158.589ms，深色为 110.307–119.890ms；两主题慢帧占比 48.78%–65%。将评论编辑器延迟到可见时初始化仍未达到预算，已交回 Tasks 实施者。[候选采样](../../../../../temp/dev/2026-12-10-seven-release/task-detail-2cfe-metrics/electron-baseline-1796902126917-534642/metrics.json)

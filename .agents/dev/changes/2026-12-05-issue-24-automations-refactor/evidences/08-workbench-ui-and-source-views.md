@@ -13,3 +13,5 @@ Linux Electron `5026efe8` 的 11 项定向用例中 6 项通过，覆盖全局�
 `dc81584e` 的 GitHub 跟进用例通过，范围含一次性本地 provider、真实 Codex 派遣、按来源身份接纳回答并将结果回传至夹具的原 Issue。`7b227b70` 修复其他触发方式的必填字段后，桌面仍有两个可选时刻被原生表单当作必填。开发提交 `267ce1c6` 改为按字段声明设置必填。单文件 10/10，构建信息标记 `e25ca356` 的 Linux Electron AW3 1/1，最终同时读回本地指令和另一端保存的并发上限 2。[GitHub 旅程](../../../../../temp/dev/2026-12-10-seven-release/desktop-dc8158-e2e.log) · [AW3 复验](../../../../../temp/dev/2026-12-10-seven-release/aw3-267c.log)
 
 `2e35ce53` 删除无生产调用者的旧 RuleDraftDialog、RuleEditor、CronScheduleFields 及其样式。统一动作声明表单、原有时区及当前计划的日程摘要继续使用。15 项定向用例通过，覆盖间隔、工作日、指定星期、自定义日程和夏令时边界。[日程摘要复验](../../../../../temp/dev/2026-12-10-seven-release/retired-rule-form.log)
+
+Linux Electron 实跑 90 分钟间隔，三次预览、保存后目录和重开详情读值一致。随后 `1d04ae3d` 从收件箱保存每日 09:00 的暂停提醒，从同一表单模板为实际任务保存一次性提醒，核对 Asia/Taipei 本地时刻、UTC 回执及原任务标识。两项各 1/1。[90 分钟间隔](../../../../../temp/dev/2026-12-10-seven-release/plan-frequency-page.log) · [收件箱和任务模板](../../../../../temp/dev/2026-12-10-seven-release/plan-templates.log)

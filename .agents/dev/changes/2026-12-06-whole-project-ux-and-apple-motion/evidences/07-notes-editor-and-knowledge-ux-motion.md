@@ -1,0 +1,3 @@
+# UX07 与 UI05 的 Notes 编辑器及知识库
+
+Notes 两个实现提交 `c221de0e`、`b5ec4137` 与资料库切换断言 `53fd0d82` 在原开发分支保留。146 项逐文件单测通过。开发构建 `f340e81f` 的 Linux Electron 已走通新建笔记、源码撤销、换色保留选区、菜单回焦与关联任务。独立公开 Web 的 390px Wiki/记忆往返，以及 UX04 壳层接线后的资料库切换仍需复验。[Notes 实施与定向证据](../../../../system/herdr-core/2026-12-10-seven-change-release/t2dx/report06.md) · [桌面实跑](../../../../../temp/dev/2026-12-10-seven-release/notes-ux07.log)

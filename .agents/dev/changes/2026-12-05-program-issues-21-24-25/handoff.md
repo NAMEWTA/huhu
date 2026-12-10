@@ -4,6 +4,8 @@
 
 用户取消 A、B、C 三个顾问节点，只保留 Wave 7 的独立 GPT 终审。UX01 已有原型走查和 G01–G03 签收。UX02 从该版本接续。#28 的用户要求为普通终端输出。
 
+12 月 10 日晚间，Wave 5 的壳层、任务列表和 Mail/Ledger 分别由 t2dv、t2dw、t2dx 实施。主检出和三个实施检出在用。Notes 桌面编辑旅程、普通终端在 Engine 进程重启后重连、时区切换不重复触发、收件箱和任务提醒共用表单均已取得定向实证。千条任务打开的呈现时间和慢帧比例仍超预算。公开 Host 启动接线、最终候选与发布仍待完成。[Notes 旅程](../2026-12-06-whole-project-ux-and-apple-motion/evidences/07-notes-editor-and-knowledge-ux-motion.md) · [终端重连](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/07-e2e-and-acceptance-suite-rewrite.md) · [性能采样](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+
 当前实施者见[派发表](../../../system/herdr-core/2026-12-10-seven-change-release/manifest.tsv)。普通启动菜单及已批准的固定普通命令均已通过实际 Linux HC 和桌面验证。待决定的是已存凭据在共享终端里的使用范围。UX03 已在桌面验证，UI02 正从同一共享实现接入任务分类菜单。千条任务列表改前构建为 `f6c41e22`。[普通启动](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/03-homecli-workbench-ui-convergence.md) · [固定命令](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/02-automations-direct-hc-env-and-approval-simplification.md) · [UX03](../2026-12-06-whole-project-ux-and-apple-motion/evidences/03-overlays-popovers-and-interruptible-primitives.md) · [改前性能](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
 
 当前执行中有三个额外检出，分别处理壳层、Tasks 和 Notes。后文「全部 worker 和额外检出已回收」是本日早先批次的回收快照。最新千行候选 `ae21e4b3` 的 240 个输入均关联到显式呈现，关详情 P95 为 82–96ms，开详情为 118–142ms，慢帧仍超预算。三种密度键盘和滚动旅程通过。Tasks 的生产扫描选择已脱离旧规则执行器，T3 默认入口的故障验证完整通过。[千行实测](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md) · [扫描与恢复](../2026-12-05-issue-24-automations-refactor/evidences/07-legacy-removal-and-lint-gate.md)
