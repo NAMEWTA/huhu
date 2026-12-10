@@ -48,6 +48,8 @@ const LaunchTarget = z.object({
   command: z.string().min(1).max(4000).optional(),
   shell: z.enum(["default", "bash", "zsh", "sh", "powershell", "cmd"]).optional(),
 });
+const SessionLaunchInput = LaunchTarget.extend({ requestId: z.string().min(8) }).strict();
+export const ShellLaunchInput = SessionLaunchInput.extend({ provider: z.literal("shell") });
 const EnvironmentSelection = z.strictObject({ id: z.uuidv4(), revision: z.uuidv4() });
 const ApprovedEnvironment = EnvironmentSelection.extend({ approval: z.string().regex(/^[0-9a-f]{64}$/) });
 const InteractiveTarget = LaunchTarget.omit({ command: true, shell: true }).extend({ checkoutRoot: z.string().min(1).max(4096).optional() });
@@ -307,7 +309,7 @@ export const mainAgentDescriptors = {
     description: "在选定的 Space 中启动会话，按请求标识核对结果。",
     timeoutMs: hostPreparationTimeoutMs,
     idempotency: "handler",
-    input: LaunchTarget.extend({ requestId: z.string().min(8) }).strict(),
+    input: SessionLaunchInput,
     output: Session,
   }),
   workspaceLaunch: defineCapabilityDescriptor({

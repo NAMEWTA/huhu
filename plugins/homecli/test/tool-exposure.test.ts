@@ -403,6 +403,24 @@ type SessionView = {
   state: string;
 };
 
+test("桌面和已授权的自动化调用在普通终端入口保留会话回执", async () => {
+  const root = scratch();
+  const core = coreFixture();
+  const engine = await start(root, true);
+  const manage = desktop(engine);
+  const selection = selectedSpace(await rootSpace(manage, root));
+  for (const caller of ["desktop", "plugin:automations"] as const) {
+    const input = { ...selection, provider: "shell", shell: "sh", command: "echo ordinary", requestId: randomUUID() };
+    const call = () => engine.dispatcher.call(caller, { capability: "homecli.sessions.launch", input, requestId: randomUUID(), idempotencyKey: input.requestId });
+    const first = unwrap(await call());
+    expect(first).toMatchObject({ requestId: input.requestId, state: "running", spaceId: selection.spaceId });
+    expect(unwrap(await call())).toEqual(first);
+  }
+  const runs = core.rpc.mock.calls.filter(([method]) => method === "terminal.run");
+  expect(runs).toHaveLength(2);
+  for (const [, payload] of runs) expect(payload).toMatchObject({ argv: ["sh", "-c", "echo ordinary"], cwd: root });
+});
+
 test.each(entries)("%s 核对会话、布局和审查的当前对象代次，同意图只执行一次", { timeout: 60_000 }, async (entry) => {
   const fixture = scratch();
   const root = path.join(fixture, "vault");
@@ -455,6 +473,8 @@ test.each(entries)("%s 核对会话、布局和审查的当前对象代次，同
   const pokeBefore = vi.mocked(WaitingWatcher.prototype.poke).mock.calls.length;
   await withTool("homecli.sessions.output", scope, async () => {
     const before = snapshot(root);
+    expect(await tool.call("homecli.sessions.output", { id: sess.id })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(await tool.call("homecli.sessions.output", { ...selection, id: sess.id })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     expect(await tool.call("homecli.sessions.output", scope)).toMatchObject({ ok: true, data: { complete: true, text: "fixture terminal output" } });
     expect(await tool.call("homecli.sessions.output", { ...scope, spaceId: "wrong-space" })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(await tool.call("homecli.sessions.output", { ...scope, generation: "old" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
