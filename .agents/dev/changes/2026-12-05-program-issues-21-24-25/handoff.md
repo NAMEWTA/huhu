@@ -2,6 +2,10 @@
 
 **12 月 10 日 #28 用户定案。** 共享终端只接收普通变量，移除专用凭据启动入口。交互终端和自动化固定命令都不能从凭据库提取变量。已有凭据不复制、不迁移、不删除。普通环境可直接启动、按原程序回显，并在 Engine 重启后按原会话回读。 [决定记录](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)
 
+## 12 月 11 日开发验证
+
+同一 Linux 开发安装包的六条实包用例集中跑过，另在该包上完成后台派遣、问答、恢复和人工完成的 T7.2。G1、AU13 与 NX10 在开发桌面分别通过。千条任务详情打开的非 GC 长任务已从 18 降至 10，慢帧仍超预算，正式版本待冻结。[六条实包用例](../../../../temp/dev/2026-12-10-seven-release/packaged-six-restored.log) · [任务旅程](../2026-12-05-issue-27-task-tree-and-detail/evidences/06-integrated-acceptance.md) · [性能对照](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+
 ## Linux 开发安装包与性能实测
 
 `8213f4cf3` 的 AppImage 已通过普通终端重连和固定命令的批准、启动、撤销。任务扫描的具体原因在工作台预览核对，运行历史核对原任务与派遣。CLI 导出的资料库包恢复后，桌面显式启用 Mail、Safe 并核对恢复的数据。两条旅程在同一安装包上通过。[安装包证据](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/07-e2e-and-acceptance-suite-rewrite.md) · [两条复验](../../../../temp/dev/2026-12-10-seven-release/packaged-scan-restore.log)
