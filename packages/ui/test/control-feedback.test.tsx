@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { act, type ReactNode } from "react";
+import { act, createRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Button } from "@huhu/ui/controls";
 import { copyDeferredText, readClipboardText } from "../src/components/clipboard.js";
 import { CopyFeedbackButton } from "../src/components/feedback.js";
 
@@ -172,4 +173,43 @@ test("卸载清理复位计时，迟到的成功不为随后挂载的按钮显�
   expect(vi.getTimerCount()).toBe(1);
   await act(async () => root.render(null));
   expect(vi.getTimerCount()).toBe(0);
+});
+
+test("作者按钮在业务网格中保留名称、焦点引用、表单提交与忙碌状态", async () => {
+  const clicked = vi.fn();
+  const submitted = vi.fn();
+  const ref = createRef<HTMLButtonElement>();
+  function render(disabled: boolean, loading: boolean) {
+    return root.render(
+      <form
+        style={{ display: "grid", gap: "var(--space-2)" }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          submitted();
+        }}
+      >
+        <Button variant="ghost" type="submit" ref={ref} onClick={clicked} disabled={disabled} loading={loading}>
+          恢复默认外观
+        </Button>
+      </form>,
+    );
+  }
+
+  await act(async () => render(false, false));
+  const button = ref.current!;
+  expect(button.textContent).toBe("恢复默认外观");
+  button.focus();
+  expect(document.activeElement).toBe(button);
+  await act(async () => button.click());
+  expect(clicked).toHaveBeenCalledTimes(1);
+  expect(submitted).toHaveBeenCalledTimes(1);
+  for (const loading of [true, false]) {
+    await act(async () => render(!loading, loading));
+    expect(ref.current).toBe(button);
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-busy")).toBe(String(loading));
+    await act(async () => button.click());
+  }
+  expect(clicked).toHaveBeenCalledTimes(1);
+  expect(submitted).toHaveBeenCalledTimes(1);
 });

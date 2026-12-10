@@ -50,3 +50,34 @@
 ## 平台依据
 
 已执行 Modern Web Guidance 的 `search` 与 `retrieve`，核对 `css`、`color`、`dark-mode`、`motion`、`natural-interactions`、`dialog`、`accessibility` 与 `size-aware-styling`。据此将可见焦点、关闭回焦、尺寸随容器、触屏替代操作、减少动效时仍有结果反馈列入验收。当前工作区通过 Electron 二进制的 `process.versions` 读得 **Electron 44.9.1 / Chromium 152.0.7977.167**。独立 Web 的共同能力按 Baseline Widely available 判断，范围外特性的回退放在核心组件中。[Huhu 平台约定](../../../../AGENTS.md) · [原生对话框的平台行为](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog)
+
+## UI01 作者入口与生产调用交接
+
+在 `c38e8c9443a3` 的两个宿主入口核对了 `WorkbenchShell` 的实际装配。以下每行的业务所有者负责操作、数据及卸载；共享控件、状态反馈与外观仍由 `@huhu/ui` 维护。每个插件的注册根均为 `plugins/<插件>/src/ui/index.tsx`。[双端组合根](../../../../packages/workbench-app/src/workbench.tsx) · [登记与启停过滤](../../../../packages/workbench/src/contributions.ts)
+
+| 所有者 → 承接票 | 模块、设置与首页贡献 | 辅助界面、专业内容与待替换写法 |
+| --- | --- | --- |
+| tasks → UI03 / #27 | TasksModule；TasksHomeWidget 与配置 | TaskQuickAdd 的手写圆形提交、TaskRows 的完成操作；TaskOrganization 的批量按钮覆盖；TaskGraphView 的业务关系图节点与旁侧工具栏分别核对。 |
+| inbox → UI03 | InboxModule；InboxHomeWidget | InboxModule 的列表按钮、批选条和详情。图像内容、选择项及焦点恢复由插件持有。 |
+| mail → UI04 | MailModule；命令 mail.search；账号设置在模块内 | MailAccountRow 的账号菜单、MailPaneSeparator 的拖动与键盘、MailModule 的页头操作。MailOAuthControls 打开身份提供方页面。 |
+| ledger → UI04 | LedgerModule；账本设置是模块分区；命令 ledger.record | LedgerChart 在 ledger-chart 容器内读取文字、表面、描边、身份色与字体并订阅外观；LedgerCanvas 管理 ECharts 实例。ReportCharts 中的图外筛选与表格仍走普通控件。 |
+| notes → UI05 | NotesModule；RecentNotesHomeWidget | NoteContextMenu 的手写菜单。编辑内容的主题映射限 packages/editor/src/rich/token-map.css 的 OK 内容根，文档会话和草稿由 Notes 保留。 |
+| versioning → UI05 | VersioningModule；SyncSettingsPage；VersioningHomeWidget | 历史选择、冲突和同步操作；VersioningModule 的原生按钮与 ReviewDiff/ReviewPatch、sync/SyncPage 的 CommitGraph 分开处理。 |
+| homecli → UI06 / #28 | HomecliModule；HomecliSettingsPage；HomecliEntryHomeWidget；动态 homecli 命令 | SpaceActionsMenu 直接组合底层浮层。ScopedTerminal、LiveWorkspaceTerminal 消费共享 TerminalView 的 xterm、ANSI 与字体，周边启动工具栏归普通控件。 |
+| ssh → UI06 | SshModule；SshSettingsPage；SshHomeWidget 与配置 | SshFileWindow、SshWorkspaceWindow、SshTerminalWindow、SshToolWindow 由组合根按 hash 装配。SshTerminal 使用共享 TerminalView；FloatingMenu 与核心 tw.css 中的 SSH 按钮选择器须同步收敛。 |
+| safe → UI06 | SafeModule；SafeSettingsPage | EntryEditor 的确认及添加标签按钮手写 hu-btn。条目授权、敏感值的显隐与复制仍归 Safe。 |
+| automations → UI07 / #24 | AutomationsModule；AutomaticRunSettings；AutomationHomeWidget | RuleEditor 的原生动作。InboxScheduleDialog 与 PlanScheduleControls 也经工作台注入其他模块，沿用其调用方的焦点目标。 |
+| kernel → UI07 / #25 | home、health、gateway、plugins、settings；system-pages.tsx 注册外观、Vault、编辑器、日期时间、快捷键、Host 与访问、存储、关于 | 插件中心始终可达。桌面 LaunchPage / WindowTitleBar，浏览器 WebLogin / PreviousDrafts / WebLogout，工作台 AppShell、命令面板、设置行和首页卡片插槽都需核对。HomeModule 直接渲染 metrics、focus、habits、activity 四个内核卡片。AppearancePage 的主题卡片和密度控件交 UI07。 |
+| mcp → #25；管理控件 UI07 | 内核可选能力，在 packages/kernel/src/mcp-sources/index.ts 登记；无独立 React 模块、设置贡献或首页卡片 | 用户从 kernel 的 gateway/mcp 及插件中心管理。贡献可见性归 #25，不能用十模块数推断可选插件数。 |
+
+**普通动作取样。** UI09 在相同的默认密度、可写、空闲、键盘聚焦状态比较 TaskDetail 的“编辑”动作、MailModule 页头“邮件设置”和 AppearancePage“恢复默认外观”。三个都是标准档 ghost Button，文本或 aria-label 提供名称，默认最小高度 36px，默认焦点宽 2px，外观根的 `--focus-width` 决定宽度。快录另有选择目标文件夹的 secondary Button，其 `tasks-quick-target` 重设外形，UI03 负责移除。上述尺寸取自源码，UI09 记录实测值。[任务详情](../../../../plugins/tasks/src/ui/TaskDetail.tsx) · [邮件工具栏](../../../../plugins/mail/src/ui/MailModule.tsx) · [外观设置](../../../../packages/workbench/src/settings/AppearancePage.tsx)
+
+| #27 角色、名称与现状 | 已有部件、所需变体及命中要求 |
+| --- | --- |
+| Plus「新建任务」开详细表单 | 复用 IconButton 的 label、aria-haspopup 和回调。标准图标 18px，默认控件 36px；粗指针命中至少 44 × 44px。 |
+| 向上箭头「添加任务」，与 Enter 提交同一草稿 | TaskQuickAdd 手写原生 submit，现有可见与命中盒均为 32px 圆。UI03 需具名圆形提交变体，保留 type=submit、名称、busy、disabled 与输入法保护，粗指针独立命中至少 44 × 44px。 |
+| 行首完成/重新打开，名称随任务及状态变化 | TaskRows 的完成按钮内绘制 20px 圆，按钮当前最小 40 × 44px。UI03 需具名完成操作，映射已完成、等待、预览撤销与只读；粗指针至少 44 × 44px。 |
+| 分类色点与文字标签 | tasks-chip-dot 为 6px 装饰圆，无独立焦点或命中区，名称来自相邻文字。沿用 identityColor 的分类槽，包围它的可点击分类另具名称和命中区。 |
+| 普通文字按钮 | Button 沿用主题的 radius-control；standard / compact / micro 的基准高度为 36 / 28 / 20px。粗指针与 touch 档分别核查，现有 btn.css 的粗指针扩展限工具栏等作用域。 |
+
+**作者参数与布局。** 从 `@huhu/ui/controls` 导入 Button，文字子节点或 ARIA 提供名称，ref 指向原生按钮。通过 variant、controlSize、disabled、loading 选择核心状态，type、form、onClick 等保留原生表单行为。实现与既有按钮共用同一函数。插件自有容器可使用 grid/flex、列轨、滚动与 `--space-1/2/3/4/5/6/8` 间距。UI08 在其余调用切换后收紧包根的宽 Button、ActionButton、IconActionButton 和底层 Popover 导出，并核对核心样式中的业务祖先选择器。外观由 SettingsModule 经现有 AppearanceController 写入；本票的焦点宽度角色不改变密度或动效数值。[公共按钮](../../../../packages/ui/src/controls.ts) · [布局与间距](../../../../packages/ui/src/styles/tokens.css) · [设置保存](../../../../packages/workbench/src/settings/SettingsModule.tsx)
