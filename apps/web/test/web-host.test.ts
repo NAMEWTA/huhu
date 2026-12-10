@@ -34,7 +34,7 @@ test("清理链接中的 Web Key 时保留深链与其他片段，失败后不�
   const key = takeWebKey();
   expect(fetch).not.toHaveBeenCalled();
   expect(key).toBe("test-key");
-  await expect(loginWithWebKey(key!, signal)).rejects.toThrow("Web Key 无效");
+  await expect(loginWithWebKey(key!, signal)).rejects.toMatchObject({ message: expect.stringContaining("网页访问密钥无效"), clearKey: true });
   expect(takeWebKey()).toBeNull();
 });
 
