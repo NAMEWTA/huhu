@@ -7,3 +7,7 @@
 ## 12 月 10 日按用户定案复验
 
 `2bc45e99e` 以同一发生日志记录固定命令，桌面批准绑定计划修订、命令和工作区。丢失响应和重开 SQLite 后核对原会话。[固定命令 3/3](../../../../../temp/dev/2026-12-10-seven-release/ordinary-fixed-plan-migrated.log)。在 `f55e02d1b` 的桌面制品执行批准、运行、撤销后拒绝再次启动，并核对只有一个新 sessionId。[Electron 固定命令与任务键盘 2/2](../../../../../temp/dev/2026-12-10-seven-release/ordinary-host-ux.log)。
+
+## 12 月 10 日集成复验
+
+通过真实 CLI 和 HTTP MCP 核对已经删除的凭据入口不可发现、不可调用；桌面固定命令批准入口对这两种工具返回未开放。重启后同一提醒意图读回原计划。定向 3/3。[工具回执](../../../../../temp/dev/2026-12-10-seven-release/ordinary-tool-plan-per-entry.log)

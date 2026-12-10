@@ -2,6 +2,10 @@
 
 **12 月 10 日 #28 用户定案。** 共享终端只接收普通变量，移除专用凭据启动入口。交互终端和自动化固定命令都不能从凭据库提取变量。已有凭据不复制、不迁移、不删除。普通环境可直接启动、按原程序回显，并在 Engine 重启后按原会话回读。 [决定记录](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)
 
+## 公开工作台、普通终端与 Linux Server 开发验证
+
+五条 H5 导航与终端旅程、笔记原密钥草稿显式恢复、四入口插件停用并重启、SFTP 和数据包传输、邮箱授权回调均已实跑。Linux amd64 开发包在独立目录通过首次登录与重启。三个顾问节点已取消，冻结候选仅保留独立 GPT 终审。千行任务的慢帧与长任务预算、同一正式候选整体验收与发布仍待完成。[H5](../2026-12-05-issue-21-web-h5-unified-host/evidences/09-deep-links-and-h5.md) · [会话与草稿](../2026-12-05-issue-21-web-h5-unified-host/evidences/03-access-keys-and-browser-sessions.md) · [服务包](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md)
+
 ## 普通终端与公开 Host 集成
 
 共享终端已移除专用凭据入口；自动化固定命令按桌面批准直接使用 Core。公开 Host 与本机监听已接到同一 Engine。候选 `f55e02d1b` 的无桌面控制、双 MCP registry、浏览器重登及反代旅程 4/4，固定终端计划与任务表单键盘旅程 2/2。架构边界与 UI 作者规则在 `278e3c700` 接入根检查。仍在开发验证，尚未冻结、发布或关单。[公开入口日志](../../../../temp/dev/2026-12-10-seven-release/public-host-schema.log) · [桌面日志](../../../../temp/dev/2026-12-10-seven-release/ordinary-host-ux.log)

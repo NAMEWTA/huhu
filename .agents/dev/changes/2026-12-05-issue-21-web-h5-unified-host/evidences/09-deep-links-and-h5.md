@@ -11,3 +11,7 @@
 `20e5d5d6` 接入 15 模块路径、浏览器历史回退、Tasks 草稿主动离开与会话失效冻结、SSH 手机控制。7 个定向文件 129 例通过。Lead 已核对该提交与双亲合并，并在 `batch/seven-navigation@f8ae9610` 合入后续计划编辑修复。独立检出和 worker 均已回收，分支保留。正式 Host 接线后串行运行 h5-navigation.spec.ts 四条真实浏览器旅程，再接 #28 的 HomeCLI 入口。Android Chrome、iPhone Safari 真机按 G05 当版豁免，系统输入法、键盘、安全区及前后台网络行为未实测。[实施回执与逐例入口](../../../../system/herdr-core/2026-12-10-seven-change-release/t2dq/report02.md)
 
 `c48e977d` 接上 HomeCLI 的工作区、分栏与会话深链，并复用手机控制条。取得 45/45 项组件结果，包括同一会话定位、中文输入、只读观察、归焦及失效链接。该提交保存在 `batch/seven-homecli-navigation`，公开 Host 接线后再实跑 h5-navigation.spec.ts 的第五条旅程。[HomeCLI 交付和验证命令](../../../../system/herdr-core/2026-12-10-seven-change-release/t2dx/report03.md)
+
+## 12 月 10 日集成复验
+
+在公开 Host 的 Chromium 工作台核对全部 15 个模块路径、中文定位以及 320、390、819、820px 的主从切换。两页共用登录态时，创建终端的页面可输入，另一页只观察；T2 会话失效后以原密钥显式恢复。五条 H5 旅程与一条 Linux 桌面普通变量实跑共 6/6。Android Chrome、iPhone Safari 真机依 G05 豁免。[逐例结果](../../../../../temp/dev/2026-12-10-seven-release/h5-layout.log)

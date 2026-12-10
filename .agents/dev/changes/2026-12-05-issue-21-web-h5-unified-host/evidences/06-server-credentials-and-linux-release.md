@@ -7,3 +7,7 @@
 在 `509777266fc64fd2f229d9ffa1a5c96f85d10d03`，测试通过 Engine 私有 HTTP 入口建立真实 Mail、SSH 与 Safe 记录，关闭全部连接后用同一个 Vault 和根文件再次 boot。IMAP 使用已保存凭据取到关机后才加入的新邮件。SMTP 夹具完成认证并在收件人阶段返回 550，投递数据为零。SSH 对回环协议服务重新完成密码认证。Safe 保持锁定直至输入自己的主密码，原数据可读。独立 Linux 检出去掉 DISPLAY、WAYLAND_DISPLAY 和 DBUS_SESSION_BUS_ADDRESS 后通过。测试在同一 Node 进程中启动两次 Engine，服务根为受控夹具。正式 serve CLI、Compose、systemd 和发布制品仍待验收。[真实协议回执](../../../../system/herdr-core/2026-12-05-four-issue-delivery/t2cx/report09.md) · [Linux 独立复验](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-50977726-credentials.log)
 
 2026-12-06，提交 `1332781e` 交付 Linux 命令 `huhu host init-credentials`。首次运行以专属权限原子创建根密钥，再次运行保全已有字节。实际 CLI 覆盖 Vault 内路径、权限过宽和同时初始化。三个 CLI 用例与十五个凭据提供器用例通过。 [修复前](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/host-init-before.log) · [实际 CLI](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/host-init-final.log) · [存取回归](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/host-root-provider.log)
+
+## 12 月 10 日集成复验
+
+Linux amd64 开发包（0.0.3）SHA-256 为 `ed4dce653c316a59c800a3d666ed0073b983941f5b7a0b11b152f343bb56ac38`。在独立目录解压后通过首次启动、登录、重启和已有数据回读，检查了自带 Node、向量扩展和随包 CLI。正式版本制品仍待冻结。[构建日志](../../../../../temp/dev/2026-12-10-seven-release/public-server-package.log) · [干净服务包实跑](../../../../../temp/dev/2026-12-10-seven-release/public-server-start.log)
