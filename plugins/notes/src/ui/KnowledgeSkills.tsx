@@ -1,5 +1,5 @@
 import type { KnowledgeCapabilityInput, KnowledgeCapabilityOutput, KnowledgeRef } from "@huhu/contracts";
-import { Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, IconButton, MasterDetailPane, buildDiffRows, type DataTableColumn, type MasterDetailLayout } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, IconButton, MasterDetailPane, buildDiffRows, type DataTableColumn, type MasterDetailLayout } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { FileText, RefreshCw, X } from "lucide-react";
 import { DETAIL_BREAKPOINT, DETAIL_MASTER_WIDTH } from "./KnowledgeControls.js";
@@ -33,7 +33,7 @@ const columns: DataTableColumn<Skill>[] = [
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const template = "## 适用场景\n\n## 环境与前提\n\n## 步骤\n\n## 禁用条件\n\n## 验证与成功判据\n\n## 失败案例\n";
 
-export function ProposeSkill({ reference, close, saved }: { reference: KnowledgeRef; close(): void; saved(id: string): void }) {
+export function ProposeSkill({ presentation, reference, close, saved }: { reference: KnowledgeRef; close(): void; saved(id: string): void } & { presentation?: DialogPresentation }) {
   const api = useEngine();
   const id = useId();
   const [title, setTitle] = useState("");
@@ -56,7 +56,7 @@ export function ProposeSkill({ reference, close, saved }: { reference: Knowledge
   return (
     <Dialog
       compact
-      open
+      {...(presentation ?? { open: true })}
       title="从经验新建技能草案"
       wide
       error={error || undefined}
@@ -412,33 +412,37 @@ function SkillDetails({ skillId, entry, writable, close, showClose }: { skillId:
           </Button>
         )}
       </footer>
-      {confirmation && (
-        <Dialog
-          compact
-          open
-          title="批准这个内容 hash？"
-          onClose={() => setConfirmation(undefined)}
-          actions={
-            <>
-              <Button onClick={() => setConfirmation(undefined)}>取消</Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setConfirmation(undefined);
-                  void act("approve", confirmation);
-                }}
-              >
-                批准
-              </Button>
-            </>
-          }
-        >
-          <p>获准的 Agent 将读取此版本。后续编辑需要重新审核。</p>
-          <p className="notes-knowledge-memory-text">
-            <code>{confirmation.contentHash}</code>
-          </p>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          confirmation && (
+            <Dialog
+              compact
+              {...presentation}
+              title="批准这个内容 hash？"
+              onClose={() => setConfirmation(undefined)}
+              actions={
+                <>
+                  <Button onClick={() => setConfirmation(undefined)}>取消</Button>
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      setConfirmation(undefined);
+                      void act("approve", confirmation);
+                    }}
+                  >
+                    批准
+                  </Button>
+                </>
+              }
+            >
+              <p>获准的 Agent 将读取此版本。后续编辑需要重新审核。</p>
+              <p className="notes-knowledge-memory-text">
+                <code>{confirmation.contentHash}</code>
+              </p>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </section>
   );
 }

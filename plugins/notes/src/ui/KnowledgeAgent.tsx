@@ -1,5 +1,5 @@
 import type { CapabilityCatalogEntry, GatewayMcpStatus, KnowledgeCapabilityOutput, KnowledgeRef, ToolAccessSnapshot } from "@huhu/contracts";
-import { Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field } from "@huhu/ui";
+import { DialogPresence, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field } from "@huhu/ui";
 import { createRequestId, useCapability, useEngine, useEngineEvents, useHasCapability, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Play, Server, Terminal } from "lucide-react";
 import { useId, useState } from "react";
@@ -210,7 +210,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
                   打开证据 {index + 1}
                 </Button>
               ))}
-            {evidence && <KnowledgeReference key={evidence} reference={evidence} close={() => setEvidence(undefined)} choose={setEvidence} />}
+            <DialogPresence>{(presentation) => evidence && <KnowledgeReference presentation={presentation} key={evidence} reference={evidence} close={() => setEvidence(undefined)} choose={setEvidence} />}</DialogPresence>
           </li>
         </ol>
       </section>

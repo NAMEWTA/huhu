@@ -1,5 +1,5 @@
 import { decodeKnowledgeRef, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
-import { Badge, Banner, Button, DataTable, DateTimeField, Dialog, EmptyState, Field, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, DateTimeField, Dialog, EmptyState, Field, Select } from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -51,7 +51,7 @@ function CleanupSteps({ steps }: { steps: Cleanup["cleanup"] }) {
 
 type SourceAction = (path: string, action: "purposes" | "delete") => void;
 
-export function ForgetMemory({ item, close, forgotten, sourceAction }: { item: KnowledgeReadItem; close(): void; forgotten(id: string): void; sourceAction: SourceAction }) {
+export function ForgetMemory({ presentation, item, close, forgotten, sourceAction }: { item: KnowledgeReadItem; close(): void; forgotten(id: string): void; sourceAction: SourceAction } & { presentation?: DialogPresentation }) {
   const api = useEngine();
   const cancel = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState<Preview>();
@@ -87,7 +87,7 @@ export function ForgetMemory({ item, close, forgotten, sourceAction }: { item: K
   return (
     <Dialog
       compact
-      open
+      {...(presentation ?? { open: true })}
       title="遗忘记忆"
       wide
       initialFocusRef={cancel}
@@ -311,30 +311,34 @@ export function KnowledgeRestoreNotice({ writable }: { writable: boolean }) {
     <div className="notes-kn-toolbar notes-kn-notice-bar">
       <p role="status">恢复的知识已隔离。无法证明旧备份含有后续全部删除记录。</p>
       <Button onClick={() => setConfirm(true)}>核对恢复治理</Button>
-      {confirm && (
-        <Dialog
-          compact
-          open
-          title="确认恢复治理"
-          initialFocusRef={cancel}
-          error={error}
-          onClose={() => {
-            if (!busy) setConfirm(false);
-          }}
-          actions={
-            <>
-              <Button ref={cancel} disabled={busy} onClick={() => setConfirm(false)}>
-                取消
-              </Button>
-              <Button loading={busy} onClick={() => void acknowledge()}>
-                确认已核对
-              </Button>
-            </>
-          }
-        >
-          <p>确认后可在本机查看恢复的受管内容。已有遗忘记录继续生效，来源用途、外部主体和自动化计划须重新配置。</p>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          confirm && (
+            <Dialog
+              compact
+              {...presentation}
+              title="确认恢复治理"
+              initialFocusRef={cancel}
+              error={error}
+              onClose={() => {
+                if (!busy) setConfirm(false);
+              }}
+              actions={
+                <>
+                  <Button ref={cancel} disabled={busy} onClick={() => setConfirm(false)}>
+                    取消
+                  </Button>
+                  <Button loading={busy} onClick={() => void acknowledge()}>
+                    确认已核对
+                  </Button>
+                </>
+              }
+            >
+              <p>确认后可在本机查看恢复的受管内容。已有遗忘记录继续生效，来源用途、外部主体和自动化计划须重新配置。</p>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </div>
   );
 }

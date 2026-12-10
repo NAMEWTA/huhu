@@ -1,5 +1,5 @@
 import type { EventPayload, KnowledgeCapabilityOutput } from "@huhu/contracts";
-import { AnchoredPopover, Button, Dialog, Field } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, AnchoredPopover, Button, Dialog, Field } from "@huhu/ui";
 import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
 import { ArrowUpRight, History, RefreshCw, Settings2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -135,23 +135,23 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
           {status}
         </span>
       )}
-      {edit && <ModelSettings close={() => setEdit(false)} />}
+      <DialogPresence>{(presentation) => edit && <ModelSettings presentation={presentation} close={() => setEdit(false)} />}</DialogPresence>
     </div>
   );
 }
 
-export function ModelSettings({ close }: { close(): void }) {
+export function ModelSettings({ presentation, close }: { close(): void } & { presentation?: DialogPresentation }) {
   const info = useCapability<Model>("knowledge.model.read", {});
   return info.data ? (
-    <ModelForm key={info.data.revision} model={info.data} close={close} />
+    <ModelForm {...(presentation && { presentation })} key={info.data.revision} model={info.data} close={close} />
   ) : (
-    <Dialog compact open title="知识模型设置" onClose={close} error={info.error?.message}>
+    <Dialog compact {...(presentation ?? { open: true })} title="知识模型设置" onClose={close} error={info.error?.message}>
       <p role="status">读取配置…</p>
     </Dialog>
   );
 }
 
-function ModelForm({ model, close }: { model: Model; close(): void }) {
+function ModelForm({ presentation, model, close }: { model: Model; close(): void } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const qc = useQueryClient();
   const id = useId();
@@ -199,7 +199,7 @@ function ModelForm({ model, close }: { model: Model; close(): void }) {
   return (
     <Dialog
       compact
-      open
+      {...(presentation ?? { open: true })}
       title="知识模型设置"
       error={error}
       onClose={() => {

@@ -1,5 +1,5 @@
 import { KnowledgePurpose, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeVaultPurposeRule } from "@huhu/contracts";
-import { Badge, Button, DataTable, Dialog, Field, Select, type DataTableColumn } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Button, DataTable, Dialog, Field, Select, type DataTableColumn } from "@huhu/ui";
 import { useHasCapability, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 
@@ -65,21 +65,26 @@ export function KnowledgeVaultPurposes({ writable }: { writable: boolean }) {
           {...(writable && data && { onSelect: (rule: KnowledgeVaultPurposeRule) => setEditing({ rule, revision: data.revision }) })}
         />
       </div>
-      {editing && (
-        <VaultPurposeForm
-          {...editing}
-          close={() => setEditing(undefined)}
-          saved={() => {
-            setEditing(undefined);
-            refresh();
-          }}
-        />
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          editing && (
+            <VaultPurposeForm
+              presentation={presentation}
+              {...editing}
+              close={() => setEditing(undefined)}
+              saved={() => {
+                setEditing(undefined);
+                refresh();
+              }}
+            />
+          )
+        }
+      </DialogPresence>
     </section>
   );
 }
 
-function VaultPurposeForm({ rule, revision, close, saved }: { rule?: KnowledgeVaultPurposeRule; revision: string; close(): void; saved(): void }) {
+function VaultPurposeForm({ presentation, rule, revision, close, saved }: { rule?: KnowledgeVaultPurposeRule; revision: string; close(): void; saved(): void } & { presentation?: DialogPresentation }) {
   const api = useEngine();
   const id = useId();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -118,7 +123,7 @@ function VaultPurposeForm({ rule, revision, close, saved }: { rule?: KnowledgeVa
   return (
     <Dialog
       compact
-      open
+      {...(presentation ?? { open: true })}
       title={rule ? `编辑用途 · ${ruleLabel(rule)}` : "添加目录用途"}
       error={error || undefined}
       initialFocusRef={cancel}

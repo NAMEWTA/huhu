@@ -1,5 +1,5 @@
 import { KnowledgePurpose, type KnowledgeCapabilityOutput, type KnowledgeSource } from "@huhu/contracts";
-import { Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, FormDialog, Select, type BadgeTone, type DataTableColumn } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, FormDialog, Select, type BadgeTone, type DataTableColumn } from "@huhu/ui";
 import { useHasCapability, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Database, Plus, RefreshCw } from "lucide-react";
 import { useId, useState } from "react";
@@ -300,24 +300,36 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
       {path && canWrite && !source && !list.error && list.data && <Button onClick={() => edit(true)}>为当前文件登记用途…</Button>}
       {memoryPath && <SourceMemories key={memoryPath} path={memoryPath} open={setReference} />}
       {readError && <p role="alert">{readError}</p>}
-      {reference && <KnowledgeReference key={reference} reference={reference} close={() => setReference(undefined)} choose={setReference} />}
-      {editing && (
-        <SourceForm
-          path={path}
-          source={source}
-          change={sessionChange}
-          close={() => edit(false)}
-          saved={() => {
-            edit(false);
-            refresh();
-          }}
-        />
-      )}
+      <DialogPresence>{(presentation) => reference && <KnowledgeReference presentation={presentation} key={reference} reference={reference} close={() => setReference(undefined)} choose={setReference} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          editing && (
+            <SourceForm
+              presentation={presentation}
+              path={path}
+              source={source}
+              change={sessionChange}
+              close={() => edit(false)}
+              saved={() => {
+                edit(false);
+                refresh();
+              }}
+            />
+          )
+        }
+      </DialogPresence>
     </div>
   );
 }
 
-function SourceForm({ path, source, change, close, saved }: { path?: string | undefined; source?: Source | undefined; change: { purpose: SessionPurpose; checked: boolean } | undefined; close(): void; saved(): void }) {
+function SourceForm({
+  presentation,
+  path,
+  source,
+  change,
+  close,
+  saved,
+}: { path?: string | undefined; source?: Source | undefined; change: { purpose: SessionPurpose; checked: boolean } | undefined; close(): void; saved(): void } & { presentation?: DialogPresentation }) {
   const api = useEngine();
   const id = useId();
   const [file, setFile] = useState(path ?? "");
@@ -353,7 +365,7 @@ function SourceForm({ path, source, change, close, saved }: { path?: string | un
   }
   return (
     <FormDialog
-      open
+      {...(presentation ?? { open: true })}
       title={source ? "复核来源用途" : "登记知识来源"}
       error={error || undefined}
       onClose={() => {
