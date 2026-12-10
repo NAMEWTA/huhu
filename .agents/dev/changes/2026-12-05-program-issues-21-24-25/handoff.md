@@ -8,8 +8,14 @@ Lead 已 fetch，远端 `main` 为 `c38e8c9443a3d79f3da9ec7da5ef9b243beccef8`。
 
 UX01 的 Gemini A 已尝试使用本机 Antigravity 的 Gemini 4 Neon (High)。服务返回 HTTP 400，提示当前地区不支持 API 使用。Pi 的可用模型清单没有 Gemini，HC 没有已配置的远程机器。该次调用没有产生评审。G01–G03 保持签收，Wave 4 的顾问门禁待补。
 
-## 12 月 7 日基线
+### 已在集成历史中核对的交付
 
+- #24 04 的任务提醒、两次模板派遣和跟进回读，均经 Linux Electron 在同一 spec 实跑。修正的是 HC 可执行文件的测试定位。#24 05 的草稿变更及过窗、部分投递及重启核对、双账户独立同步也已取得真实 Electron 证据。[04](../2026-12-05-issue-24-automations-refactor/evidences/04-tasks-chain.md) · [05](../2026-12-05-issue-24-automations-refactor/evidences/05-mail-chain.md)
+- #25 06/07 的共享断言及分票报告已入集成分支。#21 03 已收到 P40；#24 09 将保留 P36/P37。UI01 在外观设置采用公共控件，并提交十插件清单，单文件 8/8。当前开发验收见[插件断言交接](../2026-12-05-issue-25-plugin-default-enabled/evidences/07-fixtures-and-e2e-regression.md)与[UI01](../2026-12-07-core-ui-plugin-contract/evidences/01-public-controls-and-author-contract.md)。
+- #28 01 部分提交 `ed143ab3` 已合入；受控启动及覆盖顺序通过定向验证。外部工具读取带保护值的历史输出与统一服务尚未交付。当前不能解除自动化终端对 `homecliTerminal` 的依赖。[局部交付](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/01-contracts-kernel-and-homecli-unified-hc-engine.md)
+- 其余具备前提的工作按[派发清单](../../../system/herdr-core/2026-12-10-seven-change-release/manifest.tsv)接续。#21 03 处理访问 Key 和旧入口；#24 06 分开完成四个已迁入消费者以及提醒、专注、固定提示词和活动观察。终端动作等统一接口交接。此时尚无冻结发布候选。
+
+## 12 月 7 日基线
 
 2026-12-07 核对 [main@18aa6be](https://github.com/NAMEWTA/huhu/commit/18aa6bea6be8d15c80997ef41e80649ad5c7f8d8)、七成员的实施票、分票证据与 GitHub 状态。从 `b2b1352b` 到该提交共五次提交，只涉及 `.agents/`。#21、#24、#25、#27、#28 均 OPEN、零评论。最新正式版为 [v0.0.3](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.3)，读取时未有正式 v0.0.4 标签。[父编排](program.md) · [启动词](goal.md) · [团队配置](../../context/team/huhu-development-gpt.md) · [本轮审查](review.md)
 
