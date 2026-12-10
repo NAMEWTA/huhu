@@ -126,24 +126,10 @@
   overflow-wrap: anywhere;
 }
 
-.hu-date-layer {
-  position: fixed;
-  inset: 0;
-  inline-size: auto;
-  block-size: auto;
-  margin: 0;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  background: transparent;
-  pointer-events: none;
-  z-index: var(--z-popover);
-}
-
 .hu-date-popover {
   box-sizing: border-box;
   inline-size: max-content;
-  max-inline-size: calc(100dvw - 16px);
+  max-inline-size: var(--hu-popup-max-width, calc(100dvw - 16px));
   overflow: auto;
   overscroll-behavior: contain;
   padding: var(--space-3);
@@ -457,7 +443,7 @@
 }
 .hu-combobox-list {
   z-index: 200;
-  max-height: min(260px, var(--radix-popover-content-available-height, 260px));
+  max-height: min(260px, var(--hu-popup-max-height, 260px));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 5px;

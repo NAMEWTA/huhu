@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { Dialog } from "./Dialog.js";
+import { useRetainedValue } from "./motion.js";
 import { Button } from "./ui.js";
 
 export type CopyResult = "copied" | "unavailable" | "denied";
@@ -53,6 +54,7 @@ export async function readClipboardText(): Promise<{ status: "read"; text: strin
 export function useTextCopy(write?: ClipboardWriter) {
   const [manual, setManual] = useState<{ text: string; result: Exclude<CopyResult, "copied"> }>();
   const selection = useRef<HTMLTextAreaElement>(null);
+  const retained = useRetainedValue(manual);
   const close = () => setManual(undefined);
   const copy = useCallback(
     async (text: string) => {
@@ -64,18 +66,18 @@ export function useTextCopy(write?: ClipboardWriter) {
   );
   return {
     copy,
-    dialog: manual ? (
+    dialog: retained ? (
       <Dialog
-        open
+        open={Boolean(manual)}
         title="手动复制"
-        description={manual.result === "denied" ? "剪贴板访问被拒绝，请复制下方文本。" : "当前页面无法访问剪贴板，请复制下方文本。"}
+        description={retained.result === "denied" ? "剪贴板访问被拒绝，请复制下方文本。" : "当前页面无法访问剪贴板，请复制下方文本。"}
         initialFocusRef={selection}
         testId="manual-copy"
         onClose={close}
         actions={<Button onClick={close}>关闭</Button>}
       >
         <div className="hu-field">
-          <textarea ref={selection} aria-label="待复制文本" rows={5} readOnly value={manual.text} onFocus={(event) => event.currentTarget.select()} />
+          <textarea ref={selection} aria-label="待复制文本" rows={5} readOnly value={retained.text} onFocus={(event) => event.currentTarget.select()} />
         </div>
       </Dialog>
     ) : null,

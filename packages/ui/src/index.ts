@@ -24,6 +24,8 @@ export * from "./components/CollapsibleRow.js";
 export * as Popover from "@radix-ui/react-popover";
 export * from "./components/ReviewDiff.js";
 export * from "./components/Combobox.js";
+export { AnchoredPopover, type AnchoredPopoverProps } from "./components/AnchoredPopover.js";
+export { ContextMenu } from "./components/ContextMenu.js";
 export * from "./components/DataTable.js";
 export * from "./components/TabStrip.js";
 export * from "./components/PageLayout.js";

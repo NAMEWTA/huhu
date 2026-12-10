@@ -1,4 +1,4 @@
-import React, { createContext, forwardRef, useContext, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ElementType, type ReactElement, type ReactNode } from "react";
+import React, { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ElementType, type ReactElement, type ReactNode } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import * as Switch from "@radix-ui/react-switch";
@@ -56,33 +56,6 @@ export function Hint({ label, children, side = "bottom" }: { label: ReactNode; c
 }
 
 type Icon = ElementType<{ size?: number; className?: string; "aria-hidden"?: boolean }>;
-export interface ActionButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: string;
-  icon?: Icon;
-}
-
-export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(function ActionButton({ variant = "default", icon: Icon, children, className = "", ...props }, ref) {
-  return (
-    <button ref={ref} type="button" className={`hu-btn hu-btn-${variant} ${className}`} {...props}>
-      {Icon && <Icon className="hu-control-icon" aria-hidden />} {children}
-    </button>
-  );
-});
-
-export interface IconActionButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  icon: Icon;
-  label: string;
-}
-
-export const IconActionButton = forwardRef<HTMLButtonElement, IconActionButtonProps>(function IconActionButton({ icon: Icon, label, className = "", ...props }, ref) {
-  const button = (
-    <button ref={ref} type="button" className={`hu-icon-btn ${className}`} aria-label={label} title={props.disabled ? label : undefined} {...props}>
-      <Icon className="hu-control-icon" aria-hidden />
-    </button>
-  );
-  return props.disabled ? button : <Hint label={label}>{button}</Hint>;
-});
-
 export interface SegmentedItem {
   id: string;
   label: ReactNode;
