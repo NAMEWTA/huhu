@@ -1918,7 +1918,10 @@ test("同步设置用 Versioning 凭据补配旧 HTTPS 目标，换目标后明�
     await expect(panel.getByLabel("用户名")).toHaveValue("");
     await remote.fill(second);
     await expect(panel).toHaveCount(0);
-    await expect(page.getByText("先保存远端地址，再配置该远端的认证。")).toBeVisible();
+    const combinedAuth = page.getByTestId("sync-auth-with-remote");
+    await expect(combinedAuth).toBeVisible();
+    await expect(combinedAuth.getByLabel("用户名")).toHaveValue("");
+    await expect(combinedAuth.getByLabel("密码或令牌")).toHaveValue("");
     await page.getByTestId("sync-save").click();
     await expect(state).toHaveText("请在此重新配置该 Git 远端的认证");
     const cfg = readFileSync(path.join(configDir, "config.json"), "utf8");
@@ -1943,6 +1946,19 @@ test("同步设置用 Versioning 凭据补配旧 HTTPS 目标，换目标后明�
     await confirmClear.getByRole("button", { name: "清除认证", exact: true }).click();
     await expect(confirmClear).toBeHidden();
     await expect(state).toHaveText("尚未配置认证");
+    await remote.fill(second);
+    await combinedAuth.getByLabel("用户名").fill("second-fixture-user");
+    const secondToken = crypto.randomUUID();
+    await combinedAuth.getByLabel("密码或令牌").fill(secondToken);
+    await page.getByTestId("sync-save").click();
+    await expect(page.getByTestId("sync-message")).toHaveText("已保存，认证已保存");
+    await expect(remote).toHaveValue(second);
+    await expect(state).toHaveText("认证已配置");
+    await expect(panel.getByLabel("密码或令牌")).toHaveValue("");
+    const configured = readFileSync(path.join(configDir, "config.json"), "utf8");
+    expect(JSON.parse(configured)).toMatchObject({ remote: second, branch: "main" });
+    expect(configured).not.toContain(secondToken);
+    expect(configured).not.toContain("second-fixture-user");
   } finally {
     await app?.close();
     rmTree(vault);
@@ -2379,9 +2395,8 @@ test("文件历史：保存后立即切出 Vault 或关闭，重开只记录一�
 
     await page.getByRole("button", { name: "设置" }).first().click();
     await page.getByTestId("settings-nav-vault").click();
-    await page.getByTestId("svault-switch").click();
     await save("切出 Vault 前的正文");
-    await page.getByTestId("svault-switch-confirm").click();
+    await page.getByTestId("svault-switch").click();
     await expect(page.getByTestId("vault-launch")).toBeVisible();
     await app.close();
     app = undefined;
@@ -3104,7 +3119,9 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
     await page.getByRole("button", { name: "版本历史" }).first().click();
     await page.getByTestId("versioning-nav-sync").click();
     await expect(page.getByTestId("sync-page")).toBeVisible();
-    await expect(page.getByTestId("sync-run")).toBeDisabled(); // 没有远端时不能同步
+    await expect(page.getByRole("heading", { name: "配置同步远端", exact: true })).toBeVisible();
+    await expect(page.getByTestId("sync-open-settings")).toBeFocused();
+    await expect(page.getByTestId("sync-run")).toHaveCount(0);
 
     await page.getByTestId("sync-open-settings").click(); // 同步配置在设置页的“版本与同步”里
     await page.getByTestId("sync-remote").fill(remote);
