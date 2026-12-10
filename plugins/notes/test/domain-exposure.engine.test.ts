@@ -439,7 +439,9 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const entries = z.array(catalog).parse(await f.callDesktop("capabilities.list"));
     const catalogEntries = entries.filter(({ plugin }) => ["notes", "inbox"].includes(plugin));
     const isKnowledge = ({ name }: { name: string }) => /^(knowledge|memory|wiki)\./.test(name);
-    const shared = catalogEntries.filter((item) => !isKnowledge(item));
+    const previewGrant = catalogEntries.find(({ name }) => name === "notes.preview.grant");
+    expect(previewGrant).toMatchObject({ availability: "active", exposable: false, exposed: false });
+    const shared = catalogEntries.filter((item) => item.name !== "notes.preview.grant" && !isKnowledge(item));
     const knowledge = catalogEntries.filter(isKnowledge);
     expect(shared).toHaveLength(48);
     expect(knowledge).toHaveLength(48);
@@ -474,6 +476,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       "wiki.status",
     ]);
     const initialTools = new Set((await f.tools()).map(({ name }) => name));
+    expect(initialTools.has(entry === "mcp" ? "notes_preview_grant" : "notes.preview.grant")).toBe(false);
     for (const item of knowledge) {
       expect(item).toMatchObject({ availability: "active", exposed: false });
       expect(f.engine().registry.get(item.name)?.defaultExposed).toBe(false);
