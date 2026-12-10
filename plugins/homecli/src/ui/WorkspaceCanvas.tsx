@@ -88,6 +88,15 @@ function revealTerminalPane(canvas: HTMLElement, pane: HTMLElement) {
   else if (bounds.top < top && bounds.height <= canvas.clientHeight) canvas.scrollTop -= Math.ceil(top - bounds.top);
   if (bounds.right > right) canvas.scrollLeft += Math.ceil(bounds.right - right);
   else if (bounds.left < left && bounds.width <= canvas.clientWidth) canvas.scrollLeft -= Math.ceil(left - bounds.left);
+
+  const main = canvas.closest<HTMLElement>(".homecli-main");
+  if (main && main.scrollHeight > main.clientHeight) {
+    const paneBounds = pane.getBoundingClientRect();
+    const mainTop = main.getBoundingClientRect().top + main.clientTop;
+    const mainBottom = mainTop + main.clientHeight;
+    if (paneBounds.bottom > mainBottom) main.scrollTop += Math.ceil(paneBounds.bottom - mainBottom);
+    else if (paneBounds.top < mainTop && paneBounds.height <= main.clientHeight) main.scrollTop -= Math.ceil(mainTop - paneBounds.top);
+  }
 }
 
 function dropDirection(bounds: DOMRect, clientX: number, clientY: number): PaneDrop {

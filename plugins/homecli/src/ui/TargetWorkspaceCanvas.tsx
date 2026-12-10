@@ -596,7 +596,7 @@ export function TargetWorkspaceCanvas({
         </div>
       )}
       {activePane && hasPane(activePane.pane) && !parkPreview ? (
-        <div className="homecli-workspace-panel homecli-target-terminal" id={`${idBase}-panel`} role="tabpanel" aria-labelledby={stripTabId(idBase, activePane.id)} hidden={!!parkPreview || !tab}>
+        <div className="homecli-workspace-panel" id={`${idBase}-panel`} role="tabpanel" aria-labelledby={stripTabId(idBase, activePane.id)} hidden={!!parkPreview || !tab}>
           <WorkspaceCanvas
             workspace={{ id: spaceId, revision: spaceRevision }}
             pane={activePane.pane}

@@ -187,6 +187,17 @@ test("focusing the lower terminal reveals its bottom inside the canvas", async (
   expect(outer.scrollTop).toBe(23);
 });
 
+test("聚焦下栏时工作区滚过 Space 标题，让终端末行进入可视区", async () => {
+  outer.className = "homecli-main";
+  Object.defineProperty(outer, "scrollHeight", { value: 600 });
+  vi.spyOn(outer, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 620, canvasHeight));
+  await render("rows", sibling.id);
+  await act(() => input().focus());
+  expect(canvas().scrollTop).toBe(14);
+  expect(outer.scrollTop).toBe(80);
+  expect(document.activeElement).toBe(input());
+});
+
 test("reordering and shrinking keep the focused terminal visible without remounting it", async () => {
   await render("columns");
   const originalInput = input();

@@ -25,7 +25,7 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
     });
     const terminal = view.getByRole("application");
     await terminal.click();
-    const screen = terminal.locator(".xterm-screen");
+    const screen = terminal.locator(".xterm-rows");
     for (const [kind, name, type] of [
       ["drop", "demo.txt", "text/plain"],
       ["paste", "image.png", "image/png"],
@@ -194,6 +194,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await expect(graph.getByRole("region", { name: "差异 src/same.md" })).toContainText("共同版本");
     await graph.getByRole("button", { name: "返回工作区变更" }).click();
     const reviewPanel = page.getByTestId("review-panel");
+    const reviewToggle = page.getByRole("menu", { name: "分栏更多操作", exact: true }).getByTestId("homecli-review-toggle");
     for (const [session, checkoutRoot, label] of [
       [left, undefined, "左栏未提交"],
       [right, review, "右栏未提交"],
@@ -206,7 +207,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
           const call = request.postDataJSON();
           return call?.capability === "homecli.workspaces.review.diff" && call.input?.spaceId === space.id;
         }),
-        page.getByTestId("homecli-review-toggle").click(),
+        reviewToggle.click(),
       ]);
       expect(response.request().postDataJSON().input.checkoutRoot).toBe(checkoutRoot);
       expect(await response.json()).toMatchObject({ ok: true, data: { files: [expect.objectContaining({ path: "src/same.md" })] } });
@@ -214,7 +215,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
       await expect(reviewPanel.getByTestId("review-file-title")).toHaveText("src/same.md");
       await expect(reviewPanel).toContainText(label);
       await pane(session.sessionId).getByTestId("workspace-pane-menu").click();
-      await page.getByTestId("homecli-review-toggle").click();
+      await reviewToggle.click();
       await expect(reviewPanel).toBeHidden();
     }
     await page.getByRole("button", { name: "新建会话", exact: true }).click();

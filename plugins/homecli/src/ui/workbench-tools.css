@@ -1116,9 +1116,39 @@
   }
 
   @container agent-workbench (max-width: 62rem) {
+    /* In a short workbench the Space header and tools can scroll away together.
+       Keep the split canvas measurable independently of its absolute-positioned panes. */
+    .homecli-main:has(.homecli-workspace-panel:not([hidden])) {
+      overflow-y: auto;
+    }
+    .homecli-space-body:has(.homecli-workspace-panel:not([hidden])) {
+      min-block-size: min-content;
+      grid-template-rows: minmax(min-content, 1fr);
+    }
+    .homecli-space-content:has(.homecli-workspace-panel:not([hidden])),
+    .homecli-target-canvas:has(.homecli-workspace-panel:not([hidden])) {
+      min-block-size: min-content;
+    }
+    .homecli-workspace-panel {
+      min-block-size: min(400px, 65dvh);
+    }
+    .homecli-workspace-canvas {
+      contain: size;
+    }
+    .homecli-scoped-terminal > .hu-terminal-mobile-controls {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .homecli-scoped-terminal > .hu-terminal-mobile-controls > * {
+      flex-shrink: 0;
+    }
     .homecli-aux-open .homecli-space-body {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: minmax(0, 1fr) minmax(0, 38%);
+    }
+    .homecli-aux-open .homecli-space-body:has(.homecli-workspace-panel:not([hidden])) {
+      grid-template-rows: minmax(min-content, 1fr) clamp(10rem, 26dvh, 19rem);
     }
     .homecli-aux-open .homecli-workbench-auxiliary {
       border-inline-start: 0;
