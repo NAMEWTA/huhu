@@ -149,8 +149,8 @@ test("directory revocation invalidates published Wiki and the export projections
     const policy = await call<Policy>("knowledge.policy.update", { expectedRevision: "r0", vaultRule: { path: "Sources", permissions: { recall: true, evidence: true, model: true, wiki: true, export: true } } });
     await expect.poll(async () => (await call<Sources>("knowledge.sources.list", { path: relative })).sources.length).toBe(1);
     await call("knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: provider.endpoint, model: "wiki-fixture" });
-    await call("wiki.compile");
-    await expect.poll(() => call("wiki.status")).toMatchObject({ lastSuccessful: { manifest: { expected: 1, processed: 1 } } });
+    const receipt = await call<KnowledgeCapabilityOutput<"wiki.compile">>("wiki.compile");
+    await expect.poll(() => call("wiki.status"), { timeout: 12_000 }).toMatchObject({ lastSuccessful: { occurrenceId: receipt.occurrenceId, manifest: { expected: 1, processed: 1 } } });
     const before = await call<Search>("knowledge.search", { view: "wiki", query: "铜湾" });
     const page = before.hits.find(({ title }) => title === "铜湾")!;
     expect(await call("knowledge.read", { ref: page.ref })).toMatchObject({ content: expect.stringContaining(text.trim()) });

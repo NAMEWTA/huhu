@@ -205,6 +205,7 @@ engineTest(
         });
         const routed = await engine.dispatcher.call("web:mail-draft-fixture", { capability: "mail.drafts.get", input: { draftId: id }, requestId: randomUUID() });
         expect(routed).toEqual({ ok: true, data: { draft: switched } });
+        expect(await call(engine, "plugins.setEnabled", { id: "mcp", enabled: true })).toMatchObject({ ok: true });
         expect(await call(engine, "gateway.mcp.update", { enabled: true })).toMatchObject({ ok: true });
         const mcp = await openFixtureMcp(engine);
         expect(await mcp.call("mail.drafts.get", { draftId: id })).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });

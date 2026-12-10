@@ -22,7 +22,7 @@ test("邮件 AI 仅使用当次确认，拒绝重放、换 Vault 和旧目的地
   const second = await aiFixture();
   const hold = Promise.withResolvers<void>();
   const moduleCredentialProtection = new TestProtection(desktopUserData);
-  seedPluginPreferences(vaultPath, { mail: true });
+  seedPluginPreferences(vaultPath, { mail: true, mcp: true });
   const engine = await boot({
     vaultPath,
     desktopUserData,
