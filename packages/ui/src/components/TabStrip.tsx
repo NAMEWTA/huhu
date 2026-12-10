@@ -38,6 +38,8 @@ interface TabStripProps {
   onActivate(id: string): void | boolean | Promise<boolean>;
   onClose?: ((ids: readonly string[]) => void | boolean | Promise<boolean>) | undefined;
   orientation?: "horizontal" | "vertical";
+  /** Framed tabs keep their visible outer border when selected. */
+  appearance?: "framed";
   activateOnFocus?: boolean;
   /** Evaluated at the moment of closing. Return the consequence shown in the shared confirmation. */
   closeImpact?(tab: StripTab): string | undefined | Promise<string | undefined>;
@@ -69,7 +71,24 @@ interface CloseFocus {
   neighbours: string[];
 }
 
-export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientation = "horizontal", activateOnFocus = false, closeImpact, extraActions, actions, className = "", testId, tabTestId, closeLabel, idBase }: TabStripProps) {
+export function TabStrip({
+  label,
+  tabs,
+  activeId,
+  onActivate,
+  onClose,
+  orientation = "horizontal",
+  appearance,
+  activateOnFocus = false,
+  closeImpact,
+  extraActions,
+  actions,
+  className = "",
+  testId,
+  tabTestId,
+  closeLabel,
+  idBase,
+}: TabStripProps) {
   const vertical = orientation === "vertical";
   const preference = useContext(TabLayoutContext);
   const [localLayout, setLocalLayout] = useState<TabLayout>("single");
@@ -304,7 +323,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
   }, [pending, stillPending]);
 
   return (
-    <div className={`hu-tabstrip ${className}`.trimEnd()} data-layout={layout} data-orientation={orientation} data-testid={testId}>
+    <div className={`hu-tabstrip ${className}`.trimEnd()} data-layout={layout} data-orientation={orientation} data-appearance={appearance} data-testid={testId}>
       <RovingFocus.Root asChild orientation={orientation} loop>
         <div className="hu-tabstrip-list" ref={list} onScroll={measure} data-fade-start={leadingFade > 0 || undefined} style={leadingFade > 0 ? ({ "--tab-leading-fade": `${leadingFade}px` } as CSSProperties) : undefined}>
           {/* The visual rows also contain the separate close buttons. */}

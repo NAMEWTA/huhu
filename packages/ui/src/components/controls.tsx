@@ -64,7 +64,21 @@ export interface SegmentedItem {
 }
 
 /** Radix owns arrow/Home/End roving focus; Enter/Space activates the focused option. */
-export function ChoiceSegmented({ items, value, onChange, className = "", label = "视图选项" }: { items: SegmentedItem[]; value: string; onChange: (id: string) => void; className?: string; label?: string }) {
+export function ChoiceSegmented({
+  items,
+  value,
+  onChange,
+  className = "",
+  label = "视图选项",
+  appearance,
+}: {
+  items: SegmentedItem[];
+  value: string;
+  onChange: (id: string) => void;
+  className?: string;
+  label?: string;
+  appearance?: "underline";
+}) {
   const root = useRef<HTMLDivElement>(null);
   const paneActive = useCrossfadePaneActive();
   const [ready, setReady] = useState(false);
@@ -79,6 +93,12 @@ export function ChoiceSegmented({ items, value, onChange, className = "", label 
         setIndicator(null);
         return;
       }
+      if (appearance === "underline") {
+        const viewport = element.getBoundingClientRect();
+        const bounds = active.getBoundingClientRect();
+        if (bounds.left < viewport.left) element.scrollLeft += bounds.left - viewport.left;
+        else if (bounds.right > viewport.right) element.scrollLeft += bounds.right - viewport.right;
+      }
       const x = active.offsetLeft;
       const width = active.offsetWidth;
       if (!width) return;
@@ -90,7 +110,7 @@ export function ChoiceSegmented({ items, value, onChange, className = "", label 
     observer.observe(element);
     for (const child of element.querySelectorAll("button")) observer.observe(child);
     return () => observer.disconnect();
-  }, [value, identity, paneActive]);
+  }, [value, identity, paneActive, appearance]);
 
   const measured = indicator !== null;
   useLayoutEffect(() => {
@@ -106,7 +126,14 @@ export function ChoiceSegmented({ items, value, onChange, className = "", label 
   const style: CSSProperties | undefined = indicator ? { width: indicator.baseWidth, transform: `translateX(${indicator.x}px) scaleX(${indicator.width / indicator.baseWidth})` } : undefined;
   return (
     <RovingFocus.Root orientation="horizontal" loop asChild>
-      <div ref={root} className={`hu-segmented-alt hu-segmented hu-control-group ${className}`} role="tablist" aria-label={label} data-measured={measured ? "true" : undefined} data-indicator-ready={paneActive && ready ? "" : undefined}>
+      <div
+        ref={root}
+        className={`hu-segmented ${appearance === "underline" ? "hu-segmented-underline" : "hu-segmented-alt hu-control-group"} ${className}`.trimEnd()}
+        role="tablist"
+        aria-label={label}
+        data-measured={measured ? "true" : undefined}
+        data-indicator-ready={paneActive && ready ? "" : undefined}
+      >
         {indicator && <span className="hu-segmented-indicator" style={style} aria-hidden="true" />}
         {items.map((item) => {
           const Icon = item.icon;

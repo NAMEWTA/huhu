@@ -479,6 +479,7 @@ export function TargetWorkspaceCanvas({
         <TabStrip
           idBase={idBase}
           label="目标工作区标签"
+          appearance="framed"
           testId="homecli-workspace-tabstrip"
           tabs={tabs
             .filter(({ pane }) => hasPane(pane))
