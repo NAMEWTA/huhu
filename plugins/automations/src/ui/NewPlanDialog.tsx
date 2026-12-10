@@ -7,6 +7,7 @@ import { useId, useState } from "react";
 
 const templates = [
   { title: "收件箱整理提醒", action: DOMAIN_AUTOMATION_ACTIONS.reminder, values: { "params.text": "整理收件箱里的待处理记录。", "params.mode": "notification", "trigger.kind": "cron", "trigger.expression": "0 9 * * *" } },
+  { title: "一次性任务提醒", action: TASK_AUTOMATION_ACTIONS.reminder, values: { "trigger.kind": "once" } },
   { title: "发布检查派遣", action: TASK_AUTOMATION_ACTIONS.template, values: { "trigger.kind": "cron", "trigger.expression": "0 9 * * 1-5" } },
 ];
 

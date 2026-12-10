@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { DOMAIN_AUTOMATION_ACTIONS, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS, type Occurrence, type PlanRef } from "../../../packages/contracts/src/index.js";
+import { DOMAIN_AUTOMATION_ACTIONS, PlanDetailSchema, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS, type Occurrence, type PlanRef } from "../../../packages/contracts/src/index.js";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -140,7 +140,7 @@ test("U07 保存 90 分钟间隔，预览、目录与重开详情保持一致", 
 });
 
 test("U07 收件箱整理提醒和任务一次性提醒共用表单，保存实际计划", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true, tasks: true, automations: true }));
   try {
     await engineReady(page);
     await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
@@ -151,31 +151,36 @@ test("U07 收件箱整理提醒和任务一次性提醒共用表单，保存实�
     await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
     const invoker = page.getByRole("button", { name: "安排整理提醒" });
     await invoker.click();
-    const editor = page.getByTestId("rule-dialog");
-    await expect(editor.getByLabel("规则名称")).toHaveValue("收件箱整理提醒");
-    await expect(editor.getByTestId("schedule-summary")).toHaveText("每天 09:00（Asia/Taipei）");
-    await editor.getByTestId("rule-save").click();
+    const editor = page.getByRole("dialog", { name: "新建计划" });
+    await expect(editor.getByLabel("提醒文本")).toHaveValue("整理收件箱里的待处理记录。");
+    await expect(editor.getByLabel("Cron 表达式")).toHaveValue("0 9 * * *");
+    await editor.getByRole("button", { name: "预览计划" }).click();
+    await expect(editor.locator("ol time")).toHaveCount(3);
+    await editor.getByRole("button", { name: "保存计划" }).click();
     await expect(invoker).toBeFocused();
-    const plans = await call<{ plans: { title: string }[] }>(page, "automations.plans.list", {});
-    expect(plans.plans).toContainEqual(
-      expect.objectContaining({
-        title: "收件箱整理提醒",
-        intent: "paused",
-        trigger: { kind: "cron", expression: "0 9 * * *" },
-      }),
-    );
+    const readPlan = async (ref: PlanRef) => PlanDetailSchema.parse(await call(page, "automations.plans.read", { planId: ref.planId }));
+    const inbox = await call<{ plans: PlanRef[] }>(page, "automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.reminder, limit: 10 });
+    expect(inbox.plans).toHaveLength(1);
+    expect(await readPlan(inbox.plans[0]!)).toMatchObject({
+      intent: "paused",
+      scheduleSummary: "每天 09:00（Asia/Taipei）",
+      policy: { fieldValues: { "trigger.expression": { safeValue: "0 9 * * *" }, "params.text": { safeValue: "整理收件箱里的待处理记录。" } } },
+    });
 
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByRole("button", { name: "从模板新建" }).click();
-    await page.getByRole("button", { name: "使用模板 · 一次性任务提醒" }).click();
-    const reminder = page.getByRole("dialog", { name: "一次性任务提醒" });
-    await reminder.getByLabel("关联任务").selectOption(task.id);
-    await fillDate(reminder.getByRole("group", { name: "提醒时间", exact: true }), "2099-04-10T09:00");
-    await expect(reminder.getByTestId("schedule-summary")).toContainText("Asia/Taipei");
-    await reminder.getByRole("button", { name: "保存提醒" }).click();
-    await expect(reminder).toBeHidden();
-    const taskPlans = await call<{ plans: unknown[] }>(page, "automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: task.id } } });
-    expect(taskPlans.plans).toContainEqual(expect.objectContaining({ intent: "paused", trigger: expect.objectContaining({ kind: "once", scheduledFor: "2099-04-10T01:00:00.000Z" }) }));
+    await page.getByRole("button", { name: "新建计划", exact: true }).click();
+    await editor.getByText("从模板填入", { exact: true }).click();
+    await editor.getByRole("button", { name: "一次性任务提醒" }).click();
+    await editor.getByRole("combobox", { name: "任务", exact: true }).selectOption(task.id);
+    await fillDate(editor.getByRole("group", { name: "执行时间", exact: true }), "2099-04-10T09:00");
+    await editor.getByRole("button", { name: "预览计划" }).click();
+    await expect(editor.locator("ol time")).toHaveAttribute("datetime", "2099-04-10T01:00:00.000Z");
+    await editor.getByRole("button", { name: "保存计划" }).click();
+    await expect(editor).toBeHidden();
+    const target = { kind: "task", id: task.id };
+    const reminders = await call<{ plans: PlanRef[] }>(page, "automations.plans.list", { actionId: TASK_AUTOMATION_ACTIONS.reminder, sourcePlugin: "tasks", sourceObject: target, limit: 10 });
+    expect(reminders.plans).toHaveLength(1);
+    expect(await readPlan(reminders.plans[0]!)).toMatchObject({ intent: "paused", target, source: { plugin: "tasks", object: target }, policy: { fieldValues: { "trigger.at": { safeValue: "2099-04-10T01:00:00.000Z" } } } });
   } finally {
     await close();
   }
