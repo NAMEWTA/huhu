@@ -7,7 +7,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { folderBadgeLabels } from "../src/ui/TaskBadges.js";
-import { TaskGroup, TaskRow, type RowContext } from "../src/ui/TaskRows.js";
+import { TaskGroup, TaskRow, useTaskRowActions, type RowContext } from "../src/ui/TaskRows.js";
 import { baseTask, makeTask } from "./ui-task-fixture.js";
 
 const fixture = vi.hoisted(() => ({ dependents: [] as TaskReachableDependent[] }));
@@ -293,7 +293,9 @@ test("长分组末行保留原生焦点，详情与批量选中分别更新行�
   const renderGroup = (context: RowContext) =>
     mount(
       <TaskGroup id="long" label="任务" count={tasks.length} collapsed={false} onToggle={vi.fn()}>
-        {tasks.map((task) => <TaskRow key={task.id} task={task} ctx={context} />)}
+        {tasks.map((task) => (
+          <TaskRow key={task.id} task={task} ctx={context} />
+        ))}
       </TaskGroup>,
     );
 
@@ -321,4 +323,27 @@ test("长分组末行保留原生焦点，详情与批量选中分别更新行�
 
   await renderGroup(ctx);
   expect(shell.hasAttribute("data-selected")).toBe(false);
+});
+
+test("行呈现参数不变时，动作仍使用最新提交的处理器", async () => {
+  function StableRow({ state }: { state: RowContext }) {
+    const { onOpenFolder, ...actions } = useTaskRowActions({ ...state, onOpenFolder: state.folderBadges.onOpenFolder, onPick: vi.fn() });
+    return <TaskRow task={baseTask} ctx={{ ...state, ...actions, folderBadges: { ...state.folderBadges, onOpenFolder } }} />;
+  }
+
+  await mount(<StableRow state={ctx} />);
+  const button = title(baseTask.id);
+  const path = rowOf(baseTask.id).querySelector<HTMLButtonElement>('[data-testid="task-path"]')!;
+  const onOpen = vi.fn();
+  const onOpenFolder = vi.fn();
+  await mount(<StableRow state={{ ...ctx, onOpen, folderBadges: { ...ctx.folderBadges, onOpenFolder } }} />);
+  expect(title(baseTask.id)).toBe(button);
+  await act(async () => {
+    button.click();
+    path.click();
+  });
+  expect(onOpen).toHaveBeenCalledExactlyOnceWith(baseTask);
+  expect(onOpenFolder).toHaveBeenCalledExactlyOnceWith(baseTask.folderId);
+  expect(ctx.onOpen).not.toHaveBeenCalled();
+  expect(ctx.folderBadges.onOpenFolder).not.toHaveBeenCalled();
 });
