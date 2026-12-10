@@ -1,4 +1,5 @@
 import { MAIL_PANE_WIDTHS } from "@huhu/contracts";
+import { AdjustableSeparator } from "@huhu/ui";
 import { useLayoutEffect, useRef, useState } from "react";
 
 const separatorWidth = 12;
@@ -26,57 +27,41 @@ export function useMailColumn(pane: keyof typeof MAIL_PANE_WIDTHS, preferred: nu
 
 export function MailPaneSeparator({ label, controls, column, onResize }: { label: string; controls: string; column: ReturnType<typeof useMailColumn>; onResize(width: number): void }) {
   const { width, min, max, setPreview } = column;
-  const drag = useRef<{ id: number; x: number; width: number } | null>(null);
-  const clamp = (next: number) => Math.max(min, Math.min(max, Math.round(next)));
-  const cancelDrag = () => {
+  const drag = useRef<{ id: number; initialWidth: number; width: number } | null>(null);
+  const finish = (pointerId: number, commit: boolean) => {
+    const pending = drag.current;
+    if (pending?.id !== pointerId) return;
     drag.current = null;
     setPreview(null);
+    if (commit && pending.width !== pending.initialWidth) onResize(pending.width);
+  };
+  const changeWidth = (next: number) => {
+    if (drag.current) {
+      drag.current.width = next;
+      setPreview(next);
+    } else if (next !== width) {
+      onResize(next);
+    }
   };
 
   return (
     <div
       className="hu-mail-pane-separator"
-      role="separator"
-      tabIndex={0}
-      aria-label={label}
-      aria-controls={controls}
-      aria-orientation="vertical"
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuenow={width}
       onPointerDown={(event) => {
-        if (!event.isPrimary || event.button !== 0) return;
-        event.preventDefault();
-        event.currentTarget.focus();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { id: event.pointerId, x: event.clientX, width };
+        if (event.button === 0 && event.isPrimary !== false) drag.current = { id: event.pointerId, initialWidth: width, width };
       }}
-      onPointerMove={(event) => {
-        if (drag.current?.id !== event.pointerId) return;
-        setPreview(clamp(drag.current.width + event.clientX - drag.current.x));
-      }}
-      onPointerUp={(event) => {
-        const start = drag.current;
-        if (start?.id !== event.pointerId) return;
-        const next = clamp(start.width + event.clientX - start.x);
-        cancelDrag();
-        if (event.clientX !== start.x && next !== start.width) onResize(next);
-      }}
-      onLostPointerCapture={cancelDrag}
+      onPointerUp={(event) => finish(event.pointerId, true)}
+      onPointerCancel={(event) => finish(event.pointerId, false)}
+      onLostPointerCapture={(event) => finish(event.pointerId, false)}
       onKeyDown={(event) => {
-        const { key } = event;
-        if (key === "Escape" && drag.current) {
-          const { id } = drag.current;
-          cancelDrag();
-          event.currentTarget.releasePointerCapture(id);
-        } else {
-          const target = key === "ArrowLeft" ? width - 12 : key === "ArrowRight" ? width + 12 : key === "Home" ? min : key === "End" ? max : undefined;
-          if (target === undefined) return;
-          const next = clamp(target);
-          if (next !== width) onResize(next);
-        }
+        if (event.key !== "Escape" || !drag.current) return;
+        const { id } = drag.current;
+        finish(id, false);
+        if (event.target instanceof Element && event.target.hasPointerCapture?.(id)) event.target.releasePointerCapture(id);
         event.preventDefault();
       }}
-    />
+    >
+      <AdjustableSeparator label={label} controls={controls} value={width} min={min} max={max} step={12} edge="start" onChange={changeWidth} onReset={() => changeWidth(min)} />
+    </div>
   );
 }

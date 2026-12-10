@@ -117,7 +117,7 @@ const mountMailbox = async () => {
   );
   await settle();
 };
-const rowOf = (who: string) => Array.from(host.querySelectorAll<HTMLElement>(".hu-mail-conversation-row")).find((row) => row.textContent?.includes(who))!;
+const rowOf = (who: string) => Array.from(host.querySelectorAll<HTMLElement>('[data-testid="mail-conversation-row"]')).find((row) => row.textContent?.includes(who))!;
 const pane = () => host.querySelector<HTMLElement>('[data-testid="mail-pane"]')!;
 const master = () => host.querySelector<HTMLElement>(".hu-master-detail-master")!;
 

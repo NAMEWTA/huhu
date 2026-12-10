@@ -1,4 +1,4 @@
-import { CopyFeedbackButton, useTextCopy, Banner, Button, Dialog } from "@huhu/ui";
+import { CopyFeedbackButton, useTextCopy, Banner, Button, ContentButton, Dialog } from "@huhu/ui";
 import { CapabilityError, host, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ReplySeed } from "../engine/prepare-reply.js";
@@ -239,9 +239,7 @@ export function MailReader({
           </a>
         );
       return (
-        <button
-          type="button"
-          className="hu-mail-copy-link"
+        <ContentButton
           title={href}
           onClick={() =>
             void (async () => {
@@ -254,8 +252,8 @@ export function MailReader({
             })()
           }
         >
-          {children}
-        </button>
+          <span className="hu-mail-copy-link">{children}</span>
+        </ContentButton>
       );
     },
     [copyLink],

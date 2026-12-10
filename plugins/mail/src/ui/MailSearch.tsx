@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Button, ContentButton, Dialog } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { MailLocationTarget, MailSearchPage } from "../engine/conversations.js";
@@ -192,17 +192,21 @@ export function MailSearch({
             const identity = hit.target.source === "sent" ? hit.target.operationId : hit.target.localMessageId;
             const sender = hit.senderNames.join("、") || hit.participants.join("、");
             return (
-              <li id={`${id}-hit-${index}`} key={identity} role="option" aria-selected={index === selection} onClick={() => void choose(hit.target)}>
-                <MailAvatar name={sender || owner?.definition.settings.email || ""} group={hit.participants.length > 1} />
-                <div className="hu-mail-search-result-label">
-                  <div className="hu-mail-contact-heading">
-                    <strong>{highlight(hit.subject || "无主题", match)}</strong>
-                    <MailTime date={hit.date} zone={zone} />
-                  </div>
-                  <span>{owner?.definition.settings.label || owner?.definition.settings.email || hit.target.accountId}</span>
-                  {sender && <span>{highlight(sender, match)}</span>}
-                  {hit.excerpt && <span>{highlight(hit.excerpt, match)}</span>}
-                </div>
+              <li key={identity} role="presentation">
+                <ContentButton id={`${id}-hit-${index}`} role="option" aria-selected={index === selection} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => void choose(hit.target)}>
+                  <span className="hu-mail-search-result">
+                    <MailAvatar name={sender || owner?.definition.settings.email || ""} group={hit.participants.length > 1} />
+                    <span className="hu-mail-search-result-label">
+                      <span className="hu-mail-contact-heading">
+                        <strong>{highlight(hit.subject || "无主题", match)}</strong>
+                        <MailTime date={hit.date} zone={zone} />
+                      </span>
+                      <span>{owner?.definition.settings.label || owner?.definition.settings.email || hit.target.accountId}</span>
+                      {sender && <span>{highlight(sender, match)}</span>}
+                      {hit.excerpt && <span>{highlight(hit.excerpt, match)}</span>}
+                    </span>
+                  </span>
+                </ContentButton>
               </li>
             );
           })}
