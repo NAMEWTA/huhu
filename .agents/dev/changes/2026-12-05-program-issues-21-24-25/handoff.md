@@ -2,6 +2,12 @@
 
 **12 月 10 日 #28 用户定案。** 共享终端只接收普通变量，移除专用凭据启动入口。交互终端和自动化固定命令都不能从凭据库提取变量。已有凭据不复制、不迁移、不删除。普通环境可直接启动、按原程序回显，并在 Engine 重启后按原会话回读。 [决定记录](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)
 
+## 12 月 11 日 03:28
+
+候选 `2d5255593ce22a53a8e5e5ff12da2e414a07e52f` 的八项门禁均通过，包括 32 项 Node 检查、4,106 项 Vitest 通过和 9 项按条件跳过。Linux AppImage、DEB 和 Server 成功构建。AppImage 六项基础用例通过，17 组验收中 11 组通过。Server 实包通过 Compose、systemd 重启及 Nginx HTTPS/WSS；1,000 计划、100,000 次发生的规模基准以及真实 Linux IBus 拼音输入通过。原型对照和共享控件合跑 23 项通过、1 项失败。[八项门禁](../../../../temp/dev/2026-12-10-seven-release/frozen-2d5255593ce22a53a8e5e5ff12da2e414a07e52f/status.tsv) · [本机制品摘要](../../../../temp/dev/2026-12-10-seven-release/frozen-2d5255593ce22a53a8e5e5ff12da2e414a07e52f/linux.sha256) · [分项结果](../../../../temp/dev/2026-12-10-seven-release/frozen-2d5255593ce22a53a8e5e5ff12da2e414a07e52f/artifact-status.tsv)
+
+未放行的项目为公开工作台插件撤权后的夹具清理、外部任务正文同步、网页所属终端接管、外部 MCP 派遣显式启用、工作区分栏菜单、看板触摸排序和普通变量启动后的键盘输入。已记录原错误、修复代码与夹具，等待使用新制品逐项复验。性能、全量视觉和 Playwright 留在修复后的候选集中执行。公开版本仍为 `v0.0.3`。
+
 ## 12 月 11 日 02:36
 
 首轮 0.0.4 候选 `d8b019199` 通过开发证据、版本和领域形式检查。整仓 Vitest 的 4,115 例中，4,049 例通过、57 例失败、9 例跳过，另有一个桌面窗口模拟遗漏事件方法导致的未处理异常。Linux 公开 Web 千条收件箱的原条件复测已通过。浅色和深色慢帧分别为 3/180 和 4/180，非 GC 长任务均为零。账本跨月复制在桌面与公开 Web 通过。运行记录密度已在 199、200、201 行的真实桌面用例通过。验收脚本已校正 Core 版本，独立派遣测试使用已核验的 0.1.19，日常编排沿用本机 HC。正式发布等待下一候选的全量门禁、制品和终审。[首轮门禁](../../../../temp/dev/2026-12-10-seven-release/frozen-d8b01919910eb0dfcc7f50080a6a6fed09eea230/status.tsv) · [Web 性能](../../../../temp/dev/2026-12-10-seven-release/geometry-rail-browser.log) · [跨月复制](../../../../temp/dev/2026-12-10-seven-release/ledger-month.log) · [运行记录密度](../../../../temp/dev/2026-12-10-seven-release/repairs-b86358598d6b/table.log)
