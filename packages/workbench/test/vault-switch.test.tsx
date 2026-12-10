@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MotionProvider } from "@huhu/ui";
 import { VaultSwitchDialog } from "../src/shell/VaultSwitchDialog.js";
 import type { VaultHostState } from "../src/settings/host.js";
-import { registerDirtyDoc } from "../src/state/flushers.js";
+import { bindVaultExitScope, collectDirtyDocs, registerDirtyDoc, registerFlusher, runFlushers } from "../src/state/flushers.js";
 
 const fixture = vi.hoisted(() => ({ backup: false, call: vi.fn(), open: vi.fn(), close: vi.fn(), state: vi.fn() }));
 vi.mock("../src/engine-client/react.js", () => ({
@@ -50,11 +50,11 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const mount = (onVaultChange: (vault: VaultHostState) => void) =>
+const mount = (onVaultChange: (vault: VaultHostState) => void, target = destination) =>
   act(async () =>
     root.render(
       <MotionProvider preference="reduced">
-        <VaultSwitchDialog open target={destination} onClose={() => undefined} onVaultChange={onVaultChange} />
+        <VaultSwitchDialog open target={target} onClose={() => undefined} onVaultChange={onVaultChange} />
       </MotionProvider>,
     ),
   );
@@ -102,4 +102,75 @@ test("开启备份要求时把干净切换留在确认框，导出且确认后�
   await act(() => host.querySelector<HTMLInputElement>('[data-testid="svault-backup-confirm"]')!.click());
   await act(async () => button("svault-switch-confirm").click());
   expect(opened).toHaveBeenCalledExactlyOnceWith(nextVault);
+});
+
+test("保留 A 草稿切到 B 后，B 的返回请求不会排空 A 的断开会话", async () => {
+  const leaveA = bindVaultExitScope("desktop:A");
+  const keepDraft = vi.fn(async () => undefined);
+  const drain = vi.fn(async () => undefined);
+  const flush = vi.fn(async () => "draft" as const);
+  const unregister = registerDirtyDoc({ label: "A 的草稿", isDirty: () => true, drain, keepDraft, save: async () => false });
+  const unregisterFlush = registerFlusher(flush);
+  try {
+    const switched = vi.fn();
+    await mount(switched);
+    await act(async () => button("svault-switch-draft").click());
+    expect(keepDraft).toHaveBeenCalledTimes(1);
+    expect(switched).toHaveBeenCalledTimes(1);
+    await act(() => root.unmount());
+    root = createRoot(host);
+    fixture.open.mockClear();
+    drain.mockReset().mockRejectedValue(new Error("A 的连接已关闭"));
+    leaveA();
+
+    const leaveB = bindVaultExitScope("desktop:B");
+    try {
+      const returned = vi.fn();
+      const original = { path: "/original-vault", name: "最初的资料库" };
+      const originalVault = { ...nextVault, path: original.path };
+      fixture.state.mockResolvedValue(originalVault);
+      await mount(returned, original);
+      expect(host.querySelector("dialog")).toBeNull();
+      expect(fixture.open).toHaveBeenCalledExactlyOnceWith(original.path);
+      expect(returned).toHaveBeenCalledExactlyOnceWith(originalVault);
+      expect(drain).not.toHaveBeenCalled();
+      expect(await runFlushers()).toEqual({ files: 0, drafts: 0 });
+      expect(flush).not.toHaveBeenCalled();
+    } finally {
+      leaveB();
+    }
+    const rejoinA = bindVaultExitScope("desktop:A");
+    try {
+      expect(await runFlushers()).toEqual({ files: 0, drafts: 1 });
+    } finally {
+      rejoinA();
+    }
+  } finally {
+    unregister();
+    unregisterFlush();
+    leaveA();
+  }
+});
+
+test("旧资料库在途的检查结束时，不会读取下一库的脏稿", async () => {
+  const leaveA = bindVaultExitScope("desktop:A");
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const unregisterA = registerDirtyDoc({ label: "A 的草稿", drain: () => hold, isDirty: () => true, keepDraft: async () => undefined, save: async () => false });
+  const stale = collectDirtyDocs();
+  const assertion = expect(stale).rejects.toHaveProperty("name", "AbortError");
+  const leaveB = bindVaultExitScope("desktop:B");
+  const unregisterB = registerDirtyDoc({ label: "B 的草稿", drain: async () => undefined, isDirty: () => true, keepDraft: async () => undefined, save: async () => false });
+  try {
+    release();
+    await assertion;
+    expect((await collectDirtyDocs()).map(({ label }) => label)).toEqual(["B 的草稿"]);
+  } finally {
+    unregisterA();
+    unregisterB();
+    leaveB();
+    leaveA();
+  }
 });

@@ -29,7 +29,7 @@ function subscribeWindowChromeColors() {
   return () => window.removeEventListener(APPEARANCE_CHANGED, syncWindowChromeColors);
 }
 
-function DesktopApp({ onVaultChange }: { onVaultChange(vault: VaultHostState): void }) {
+function DesktopApp({ vaultPath, onVaultChange }: { vaultPath: string; onVaultChange(vault: VaultHostState): void }) {
   const [endpoint, setEndpointRaw] = useState<DesktopWorkbenchEndpoint | null>(null);
   // 同一端点重复到达时保持引用不变，避免重建连接
   const setEndpoint = (e: DesktopWorkbenchEndpoint | null) => setEndpointRaw((cur) => (cur && e && cur.baseUrl === e.baseUrl && cur.host.token === e.host.token && cur.vaultId === e.vaultId ? cur : e));
@@ -44,9 +44,9 @@ function DesktopApp({ onVaultChange }: { onVaultChange(vault: VaultHostState): v
         setEndpoint(null);
         return;
       }
-      void window.huhuHost.engine().then(
-        (endpoint) => {
-          if (!disposed && generation === current) setEndpoint(endpoint);
+      void Promise.all([window.huhuHost.engine(), window.huhuHost.vault.state()]).then(
+        ([endpoint, vault]) => {
+          if (!disposed && generation === current && vault.path === vaultPath) setEndpoint(endpoint);
         },
         () => {
           if (!disposed && generation === current) setEndpoint(null);
@@ -61,7 +61,7 @@ function DesktopApp({ onVaultChange }: { onVaultChange(vault: VaultHostState): v
       disposed = true;
       off();
     };
-  }, []);
+  }, [vaultPath]);
 
   return <WorkbenchApp endpoint={endpoint} state={state} onVaultChange={onVaultChange} onRestartEngine={() => void window.huhuHost.restartEngine()} />;
 }
@@ -168,7 +168,7 @@ function DesktopRoot() {
   if (vault.path === null) return <LaunchPage state={vault} onOpened={setVault} />;
   return (
     <>
-      <DesktopApp key={vault.path} onVaultChange={setVault} />
+      <DesktopApp key={vault.path} vaultPath={vault.path} onVaultChange={setVault} />
       <ExitSaveFeedback vaultPath={vault.path} />
     </>
   );

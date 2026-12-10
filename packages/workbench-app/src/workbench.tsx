@@ -16,6 +16,7 @@ import { contributions as versioningUi } from "@huhu/plugin-versioning/ui";
 import { createTasksContributions, TaskRunDetails, taskRunLabel } from "@huhu/plugin-tasks/ui";
 import {
   AppShell,
+  bindVaultExitScope,
   ContributionRegistry,
   EngineProvider,
   focusOpenedModule,
@@ -52,7 +53,7 @@ import {
   type VaultHostState,
 } from "@huhu/workbench";
 import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Plug, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
 const taskAutomationViews = { InboxScheduleDialog, PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
@@ -123,6 +124,14 @@ interface AppProps {
 }
 
 export function WorkbenchApp(props: AppProps) {
+  const endpoint = props.endpoint;
+  const scope = endpoint ? (endpoint.host.kind === "browser" ? `browser:${endpoint.vaultId}:${endpoint.host.sessionId}` : `desktop:${endpoint.vaultId}`) : undefined;
+  const currentScope = useRef(scope);
+  if (scope !== undefined) currentScope.current = scope;
+  const exitScope = currentScope.current;
+  useInsertionEffect(() => {
+    if (exitScope) return bindVaultExitScope(exitScope);
+  }, [exitScope]);
   return (
     <>
       <WorkbenchToaster />

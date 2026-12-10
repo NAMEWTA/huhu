@@ -87,6 +87,27 @@ test("UX04 Electron 窗口下限、快速收集与干净资料库无重载切换
     await engineReady(page);
     await expect(page.getByTestId("svault-switch-dialog")).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("data-ux04-document", "same-document");
+
+    await page.getByRole("button", { name: "切换资料库", exact: true }).click();
+    await page
+      .getByTestId("vault-recent-item")
+      .filter({ hasText: path.basename(desktop.vault) })
+      .click();
+    try {
+      await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault.state()).path)).toBe(desktop.vault);
+    } catch (cause) {
+      const observation = await page.evaluate(async () => ({
+        vaultPath: (await window.huhuHost.vault.state()).path,
+        menu: document.querySelector('[data-testid="vault-menu"]')?.closest(".hu-anchored-popover")?.getAttribute("data-closing"),
+        dialog: document.querySelector('[data-testid="svault-switch-dialog"]')?.textContent,
+        alerts: [...document.querySelectorAll('[role="alert"]')].map(({ textContent }) => textContent),
+      }));
+      await test.info().attach("recent-vault-switch-state", { contentType: "application/json", body: JSON.stringify(observation) });
+      throw cause;
+    }
+    await expect(page.getByTestId("vault-name")).toHaveText(path.basename(desktop.vault));
+    await engineReady(page);
+    await expect(page.locator("html")).toHaveAttribute("data-ux04-document", "same-document");
   } finally {
     await desktop.close();
     await rm(next, { recursive: true, force: true });
