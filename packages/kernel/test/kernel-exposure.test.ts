@@ -657,16 +657,22 @@ test("管理投影保留损坏扩展与启动失败，非工作台收不到原�
 
 test("慢回收第一步即拒绝旧调用，重试再次确认设备停止", async () => {
   const f = await setup("http");
-  const started = Promise.withResolvers<void>();
-  const unblock = Promise.withResolvers<void>();
+  let markStarted!: () => void;
+  let allowCleanup!: () => void;
+  const started = new Promise<void>((resolve) => {
+    markStarted = resolve;
+  });
+  const unblock = new Promise<void>((resolve) => {
+    allowCleanup = resolve;
+  });
   const entered = vi.fn(() => true);
   let stopConfirmed = false;
   f.plugins.register({
     manifest: PluginManifestSchema.parse({ id: "slow-cleanup", title: "设备资源", version: "1.0.0", description: "", origin: "builtin" }),
     apply: (ctx, api) => {
       ctx.effect(() => async () => {
-        started.resolve();
-        await unblock.promise;
+        markStarted();
+        await unblock;
       });
       api.defineCapability(defineCapability({ name: "slow-cleanup.peek", plugin: "slow-cleanup", scope: "read", exposable: true, defaultExposed: false, input: z.strictObject({}), output: z.boolean(), handler: entered }));
     },
@@ -678,11 +684,11 @@ test("慢回收第一步即拒绝旧调用，重试再次确认设备停止", as
   await f.select("slow-cleanup.peek", true);
   const stopping = f.desktop("plugins.setEnabled", { id: "slow-cleanup", enabled: false });
   try {
-    await started.promise;
+    await started;
     expect(await f.external("slow-cleanup.peek")).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
     expect(entered).not.toHaveBeenCalled();
   } finally {
-    unblock.resolve();
+    allowCleanup();
   }
   expect(await stopping).toMatchObject({ ok: false, error: { details: { outcome: "unknown", runtimeState: "inactive" } } });
   expect(f.plugins.status("slow-cleanup")).toMatchObject({ desiredEnabled: false, runtimeState: "inactive", reasonCode: "cleanup-unconfirmed" });

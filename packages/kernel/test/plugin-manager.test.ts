@@ -404,8 +404,14 @@ describe("PluginManager", () => {
     const { registry, pm } = setup();
     pm.onRegister = (m, installing) => registry.declare(m.id, m.contributes.capabilities, installing);
     pm.onUnregister = (id) => registry.forgetPlugin(id);
-    const entered = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
+    let enter!: () => void;
+    let finish!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      enter = resolve;
+    });
+    const release = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     const name = "fixture.concurrent.read";
     const entry = (id: string, capability: string): PluginEntry => ({
       manifest: PluginManifestSchema.parse({ ...manifest(id), origin: "external", contributes: { capabilities: [capability] } }),
@@ -418,17 +424,17 @@ describe("PluginManager", () => {
     expect(apply).not.toHaveBeenCalled();
     expect(pm.status("failed")).toBeUndefined();
     const rollback = pm.unregister("failed", async () => {
-      entered.resolve();
-      await release.promise;
+      enter();
+      await release;
     });
     const challenger = entry("challenger", name);
     try {
-      await entered.promise;
+      await entered;
       expect(registry.knownPlugin(name)).toBe("failed");
       expect(() => pm.register(challenger, true)).toThrow(expect.objectContaining({ code: "NAME_CONFLICT" }));
       expect(() => pm.register(entry("alias", "fixture.concurrent_read"), true)).toThrow(expect.objectContaining({ code: "NAME_CONFLICT" }));
     } finally {
-      release.resolve();
+      finish();
       await rollback;
     }
     expect(registry.get(name)).toBeUndefined();
