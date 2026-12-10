@@ -8,7 +8,7 @@ import { HerdrClient } from "@huhu/herdr-client";
 import { CapabilityRegistry, Dispatcher, EventBus, GatewayAudit, IdempotencyStore, PERMISSION_TABLE, PluginManager, createHuhuContext, type VaultServices } from "@huhu/kernel";
 import { Vault, machineId } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
-import { PluginManifestSchema, type ExecutionBinding } from "@huhu/contracts";
+import { PluginManifestSchema, type ExecutionBinding, type TaskFinalDispatchAdmission } from "@huhu/contracts";
 import { agentToolDescriptors, apply } from "../src/engine/index.js";
 import type { DispatchInput, DispatchLookup } from "../src/engine/dispatch-store.js";
 import { HerdrCore } from "../src/engine/herdr-core.js";
@@ -57,6 +57,11 @@ test.skipIf(!bin)(
     const { adapter, controls, proofDir, script, readers, pidOf } = createDispatchProviderFixture(sandbox, cli);
     const permission = "test.agent.dispatch";
     const permissions = PERMISSION_TABLE as Record<string, readonly string[]>;
+    const issued = new Map<string, DispatchLookup>();
+    const finalAdmission: TaskFinalDispatchAdmission = ({ taskId, runId, dispatchId, attempt }) => {
+      const intent = issued.get(dispatchId);
+      return intent?.taskId === taskId && intent.runId === runId && intent.attempt === attempt ? undefined : "No matching fixture dispatch";
+    };
     const openViewers: FixtureViewer[] = [];
     const fallbackCalls: string[] = [];
     const waitingChanges: string[] = [];
@@ -96,6 +101,11 @@ test.skipIf(!bin)(
       });
       manager = new PluginManager(root, facade, events);
       manager.register({
+        manifest: PluginManifestSchema.parse({ id: "tasks", title: "tasks", description: "", version: "1.0.0", origin: "builtin", defaultEnabled: true }),
+        apply: (_ctx, api) => api.provide("taskFinalDispatchAdmission", finalAdmission),
+      });
+      expect(await manager.enable("tasks")).toBe("active");
+      manager.register({
         manifest: PluginManifestSchema.parse({ id: "homecli", title: "homecli", description: "", version: "1.0.0", origin: "builtin", defaultEnabled: true }),
         apply: (ctx, api) => {
           apply(ctx, api, { herdrBin: bin!, history: { home: sandbox, env: {} }, waitingBackoffMs: { min: 50, max: 200 }, ...(withAdapter ? { dispatchProviders: { claude: adapter } } : {}) });
@@ -120,14 +130,18 @@ test.skipIf(!bin)(
     const body = (dispatchId: string, exitWithoutProof = false) => JSON.stringify({ kind: "fixture-task", dispatchId, text: "isolated input", exitWithoutProof });
     const recordFile = (id: string) => path.join(vault.stateDir, "homecli", "dispatches", createHash("sha256").update(JSON.stringify(id)).digest("hex") + ".json");
     const key = (dispatchId: string): DispatchLookup => ({ ...scope, taskId: "task-" + dispatchId, runId: "run-" + dispatchId, attempt: 1, dispatchId });
-    const work = (dispatchId: string, target: DispatchInput["target"], exitWithoutProof = false): DispatchInput => ({
-      ...key(dispatchId),
-      target,
-      eventIds: ["event-1", "event-2"],
-      inputSnapshotRef: "snapshot-" + dispatchId,
-      inputSnapshotHash: "a".repeat(64),
-      input: body(dispatchId, exitWithoutProof),
-    });
+    const work = (dispatchId: string, target: DispatchInput["target"], exitWithoutProof = false): DispatchInput => {
+      const intent = key(dispatchId);
+      issued.set(dispatchId, intent);
+      return {
+        ...intent,
+        target,
+        eventIds: ["event-1", "event-2"],
+        inputSnapshotRef: "snapshot-" + dispatchId,
+        inputSnapshotHash: "a".repeat(64),
+        input: body(dispatchId, exitWithoutProof),
+      };
+    };
     try {
       expect(cli("server", "status").status).toBe(5);
       started = true;
