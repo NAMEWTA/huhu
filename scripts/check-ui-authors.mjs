@@ -103,39 +103,54 @@ export function readAuthorSources(root, entries = rendererEntries) {
   return { sources, plugins };
 }
 
+function collectRenderedClasses(source, classes) {
+  function collect(node) {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+      for (const token of node.text.split(/\s+/)) {
+        if (/^[A-Za-z_][\w-]*$/.test(token) && !token.endsWith("-")) classes.add(token);
+      }
+    } else ts.forEachChild(node, collect);
+  }
+  function visit(node) {
+    if (ts.isJsxAttribute(node) && ["class", "className"].includes(node.name.getText()) && node.initializer) collect(node.initializer);
+    else ts.forEachChild(node, visit);
+  }
+  visit(source);
+}
+
 function cssDiagnostics(sources, plugins) {
   const coreTokens = new Set();
-  const coreControls = new Set();
   const pluginClasses = new Set();
+  const sharedClasses = new Set();
   const identities = new Set(plugins.flatMap((plugin) => [plugin.id, ...(plugin.contributes?.modules ?? [])]));
   const titles = new Set(plugins.map((plugin) => plugin.title));
   const rules = [];
   for (const [file, sheet] of sources) {
-    if (!file.endsWith(".css")) continue;
+    if (!file.endsWith(".css")) {
+      collectRenderedClasses(sheet, file.startsWith("plugins/") ? pluginClasses : sharedClasses);
+      continue;
+    }
     if (isCoreCss(file))
       sheet.walkDecls(/^--/, ({ prop }) => {
         coreTokens.add(prop);
       });
     sheet.walkRules((rule) => {
       if (rule.parent?.type === "atrule" && /keyframes$/i.test(rule.parent.name)) return;
-      const nodes = [];
-      const ownNodes = [];
+      let groups = [[]];
       for (let ancestor = rule; ancestor; ancestor = ancestor.parent) {
         if (ancestor.type !== "rule") continue;
-        selectorParser()
-          .astSync(ancestor.selector)
-          .walk((node) => {
+        const selectors = selectorParser().astSync(ancestor.selector).nodes.map((selector) => {
+          const nodes = [];
+          selector.walk((node) => {
             if (node.type !== "class" && node.type !== "attribute") return;
             nodes.push(node);
-            if (ancestor === rule) ownNodes.push(node);
+            if (ancestor === rule && node.type === "class" && file.startsWith("plugins/") && !node.value.startsWith("hu-")) pluginClasses.add(node.value);
           });
+          return nodes;
+        });
+        groups = groups.flatMap((children) => selectors.map((parents) => parents.concat(children)));
       }
-      for (const node of ownNodes) {
-        if (node.type !== "class") continue;
-        if (isCoreCss(file) && authoredControls.test(node.value)) coreControls.add(node.value);
-        if (file.startsWith("plugins/") && !node.value.startsWith("hu-")) pluginClasses.add(node.value);
-      }
-      rules.push({ file, rule, nodes });
+      rules.push({ file, rule, groups });
     });
   }
   const output = [];
@@ -143,11 +158,15 @@ function cssDiagnostics(sources, plugins) {
     output.push({ file, line: node.source.start.line, column: node.source.start.column, boundary, alternative: alternatives[boundary] });
   };
   const moduleIds = [...identities];
-  const isPluginClass = (value) => pluginClasses.has(value) || moduleIds.some((id) => value === id || value.startsWith(id + "-") || value === "hu-module-" + id || value.startsWith("hu-module-" + id + "-"));
-  const isControl = (node) => (node.type === "class" ? authoredControls.test(node.value) || coreControls.has(node.value) : authoredControls.test(node.attribute));
-  for (const { file, rule, nodes } of rules) {
+  const isPluginClass = (value) => {
+    if (moduleIds.some((id) => [id, "hu-" + id, "hu-module-" + id].some((prefix) => value === prefix || value.startsWith(prefix + "-")))) return true;
+    return pluginClasses.has(value) && !sharedClasses.has(value) && !authoredControls.test(value);
+  };
+  const isControl = (node) => authoredControls.test(node.type === "class" ? node.value : node.attribute);
+  for (const { file, rule, groups } of rules) {
     if (isCoreCss(file)) {
-      if (!nodes.some(isControl) || !(rule.nodes ?? []).some((node) => node.type === "decl" && !slotProperty.test(node.prop))) continue;
+      if (!(rule.nodes ?? []).some((node) => node.type === "decl" && !slotProperty.test(node.prop))) continue;
+      const nodes = groups.filter((group) => group.some(isControl)).flat();
       const pluginId = nodes.some((node) => node.type === "attribute" && moduleAttribute.test(node.attribute) && (identities.has(node.value) || node.value === undefined));
       const pluginClass = nodes.some((node) => (node.type === "class" || (node.type === "attribute" && node.attribute === "class")) && node.value?.split(/\s+/).some(isPluginClass));
       const pageTitle = nodes.some((node) => node.type === "attribute" && ["aria-label", "title", "data-page-title"].includes(node.attribute) && titles.has(node.value));
@@ -155,6 +174,7 @@ function cssDiagnostics(sources, plugins) {
       continue;
     }
     if (!isAuthor(file)) continue;
+    const nodes = groups.flat();
     if (nodes.some((node) => node.type === "attribute" && themeAttribute.test(node.attribute))) {
       report(file, rule, "theme-branch");
       continue;

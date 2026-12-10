@@ -144,7 +144,19 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
   );
   write(unregistered, ['import type { ECharts as LedgerSurface } from "echarts";', "export function renderOutside(chart: LedgerSurface, accent: string) { chart.setOption({ color: [accent] }); }"].join("\n"));
   const reverse = "packages/ui/src/styles/components/btn.css";
-  write(reverse, readFileSync(path.join(sandbox, reverse), "utf8") + "\n@layer components { .ledger-chart { :is(.hu-btn, .hu-icon-btn) { color: var(--accent); } } }");
+  const append = (file, lines) => write(file, readFileSync(path.join(sandbox, file), "utf8") + lines.join("\n") + "\n");
+  append("packages/workbench-app/src/workbench.tsx", [
+    '\nexport const Segment = ({ selected }) => <button className={selected ? "active" : ""} />;',
+    'export const Row = () => <div className="row" />;',
+  ]);
+  append("plugins/tasks/src/ui/index.tsx", ['export const Widget = () => <aside className="hu-private-widget row active" />;']);
+  append("plugins/tasks/src/ui/tasks.css", ['.tasks-grid .row.active { display: flex; }']);
+  append(reverse, [
+    "\n@layer components { .ledger-chart { :is(.hu-btn, .hu-icon-btn) { color: var(--accent); } } }",
+    ".hu-segmented-alt > button.active, .row > .hu-btn { color: var(--text); }",
+    ".hu-private-widget, .hu-btn { min-height: 28px; }",
+    ".hu-private-widget .hu-btn { color: var(--text); }",
+  ]);
   const scoped = checkUiAuthors(sandbox);
   assert.deepEqual(
     scoped.filter(({ file }) => file === chart).map(({ line, boundary }) => [line, boundary]),
@@ -164,6 +176,7 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
       [4, "plugin-class-in-core"],
       [5, "page-title-in-core"],
       [8, "plugin-class-in-core"],
+      [11, "plugin-class-in-core"],
     ],
   );
 });
