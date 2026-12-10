@@ -61,8 +61,9 @@ test("registered reminders persist both domain effects and observations compare 
     expect(await call("home.focus.get")).toMatchObject({ completedToday: 1 });
     const focusHistory = await call<{ occurrences: { occurrenceId: string }[] }>("automations.plans.history", { planId: started.planId, limit: 5 });
     expect(focusHistory.occurrences).toHaveLength(1);
-    const focusReceipt = OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId: focusHistory.occurrences[0]!.occurrenceId }));
-    expect(focusReceipt.effects.map((entry) => entry.domainRef?.kind).sort()).toEqual(["focus-session", "notification"]);
+    const focusReceipt = async () => OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId: focusHistory.occurrences[0]!.occurrenceId }));
+    await expect.poll(async () => (await focusReceipt()).occurrence.state).toBe("completed");
+    expect((await focusReceipt()).effects.map((entry) => entry.domainRef?.kind).sort()).toEqual(["focus-session", "notification"]);
     const plan = await create("automations.reminder.notify", { kind: "vault", id: engine.vault.id }, { text: "交付检查", mode: "both" });
     const createTask = vi.spyOn(TasksService.prototype, "createFromRule").mockRejectedValueOnce(new Error("任务写入中断"));
     const delivered = await run(plan, "completed").finally(() => createTask.mockRestore());

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PlanMutationResultSchema, type HcObservationTarget } from "@huhu/contracts";
+import { HuhuError, PlanMutationResultSchema, type HcObservationTarget } from "@huhu/contracts";
 import { expect, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
@@ -99,6 +99,12 @@ test("桌面固定提示词用原发生查同一启动，Web 不能创建或立�
       .toMatchObject({ occurrence: { state: "completed" }, effects: [{ domainRef: { kind: "homecli-session", id: record.id } }] });
     expect(launch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ spaceId: space!.id, prompt: draft.params.prompt, requestId: "plan-prompt-" + admitted.occurrence.operationRef }), expect.any(AbortSignal));
     expect(inspect).toHaveBeenCalledWith(admitted.occurrence.operationRef, expect.any(AbortSignal));
+    launch.mockRejectedValueOnce(new HuhuError("AGENT_NOT_FOUND", "测试 Agent 未安装"));
+    const unavailable = PlanMutationResultSchema.parse(await call("automations.plans.runNow", { ...input, intentId: randomUUID() }));
+    if (unavailable.outcome !== "admitted") throw new Error(JSON.stringify(unavailable));
+    await expect
+      .poll(() => call("automations.plans.readOccurrence", { occurrenceId: unavailable.occurrence.occurrenceId }))
+      .toMatchObject({ occurrence: { state: "failed", reason: "AGENT_NOT_FOUND" }, effects: [{ state: "failed", domainRef: null }] });
   } finally {
     await engine.shutdown();
     vi.restoreAllMocks();
