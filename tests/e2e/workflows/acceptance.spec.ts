@@ -1613,7 +1613,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       await page.getByRole("dialog", { name: "立即运行", exact: true }).getByRole("button", { name: "确认立即运行", exact: true }).click();
       await expect(page.getByText("已受理运行请求", { exact: true })).toBeVisible();
 
-      type Recorded = { occurrenceId: string; operationRef: string; timing: { trigger: string } };
+      type Recorded = { occurrenceId: string; operationRef: string; state: string; timing: { trigger: string } };
       const planHistory = () => call<{ occurrences: Recorded[] }>("automations.plans.history", { planId: plan.planId, limit: 20 });
       await expect.poll(async () => (await planHistory()).occurrences).toMatchObject([{ timing: { trigger: "manual" } }]);
       const first = (await planHistory()).occurrences[0]!;
@@ -1656,10 +1656,11 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       expect(lifecycle[0]).toMatchObject({ run: runId, event: "dispatched" });
       expect(lifecycle.at(-1)).toMatchObject({ run: runId, event: "result", body: result, session: sessionId });
 
+      await expect.poll(async () => (await planHistory()).occurrences.find(({ occurrenceId }) => occurrenceId === first.occurrenceId)?.state, { timeout: 45_000 }).toBe("completed");
       const intentId = randomUUID();
       const again = async () => PlanMutationResultSchema.parse(await call("automations.plans.runNow", { planId: plan.planId, expectedRevision: plan.revision, intentId }));
       const repeat = await again();
-      expect(repeat.outcome).toBe("admitted");
+      expect(repeat).toMatchObject({ outcome: "admitted" });
       if (repeat.outcome !== "admitted") throw new Error("重扫运行请求未受理");
       expect(repeat.occurrence.occurrenceId).not.toBe(first.occurrenceId);
       await expect.poll(() => scanReceipts(repeat.occurrence.operationRef)).toMatchObject({ executions: [] });
