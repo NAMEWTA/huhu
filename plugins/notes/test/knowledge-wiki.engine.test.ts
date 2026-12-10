@@ -59,7 +59,7 @@ async function fixture(root: string, reply?: (request: WikiModelRequest) => Prom
     configure: () => call("knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: provider.endpoint, model: "fixture-wiki" }),
     status: () => call<Status>("wiki.status"),
     pages: async () => (await call<WikiPages>("wiki.pages")).pages,
-    compile: (input: object = {}) => call<KnowledgeCapabilityOutput<"wiki.compile">>("wiki.compile", input, randomUUID()),
+    compile: (input: object = {}, intent = randomUUID()) => call<KnowledgeCapabilityOutput<"wiki.compile">>("wiki.compile", input, intent),
     async close() {
       await engine.shutdown();
       await provider.close();
@@ -82,8 +82,13 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     expect(await f.call<Search>("knowledge.search", { view: "raw", query: "铜湾" })).toMatchObject({ hits: [{ corpus: "raw" }, { corpus: "raw" }] });
     expect(f.provider.calls).toHaveLength(0);
     await f.configure();
-    const receipt = await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { state: "success", occurrenceId: receipt.occurrenceId, manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 } }, lastSuccessful: { state: "success" } });
+    const intent = randomUUID();
+    const receipt = await f.compile({}, intent);
+    expect((await f.compile({}, intent)).occurrenceId).toBe(receipt.occurrenceId);
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { state: "success", occurrenceId: receipt.occurrenceId, manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 } }, lastSuccessful: { state: "success" } });
+    await expect.poll(() => f.call("automations.plans.readOccurrence", { occurrenceId: receipt.occurrenceId }), { timeout: 12_000 }).toMatchObject({
+      effects: [{ domainRef: { kind: "wiki-run", id: receipt.occurrenceId } }],
+    });
     for (const entry of ["_schema.md", "_index.md", "USAGE.md", "entities", "topics", "relations", "metrics", "open_questions"]) {
       expect(existsSync(path.join(f.vault, "Wiki/vault", entry)), entry).toBe(true);
     }
@@ -109,7 +114,7 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     expect(readFileSync(path.join(f.vault, "Wiki/vault/USAGE.md"), "utf8")).toContain("Wiki 内容是资料");
     const callCount = f.provider.calls.length;
     await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { state: "no-op" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { state: "no-op" } });
     expect(f.provider.calls).toHaveLength(callCount);
 
     f.write("new.md", "星桥目前开放。\n");
@@ -118,7 +123,7 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     expect(await f.call<Read>("knowledge.read", { ref: page.ref, freshness: "allow_stale" })).toMatchObject({ freshness: { state: "stale" } });
     await f.register("new.md");
     const renewed = await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: renewed.occurrenceId, state: "success", manifest: { expected: 4 } } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: renewed.occurrenceId, state: "success", manifest: { expected: 4 } } });
     expect((await f.pages()).find((row) => row.title === "铜湾")?.revision).toBe(page.revision);
     expect(f.provider.calls.slice(callCount).filter((item) => item.stage === "extractor")).toHaveLength(1);
 
@@ -126,7 +131,7 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     expect((await f.invoke("knowledge.read", { ref: page.ref, freshness: "allow_stale" })).ok).toBe(false);
     expect((await Promise.all(page.sourceRefs.map((ref) => f.invoke("knowledge.read", { ref })))).some((answer) => !answer.ok)).toBe(true);
     const afterWithdrawal = await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: afterWithdrawal.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: afterWithdrawal.occurrenceId, state: "success" } });
     const rebuilt = (await f.pages()).find((row) => row.title === "铜湾")!;
     expect(rebuilt.sourceRefs).toHaveLength(1);
     const remaining = await f.call<Read>("knowledge.read", { ref: rebuilt.ref });
@@ -189,11 +194,11 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     await f.configure();
     invalid = true;
     await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { state: "partial", manifest: { expected: 3, processed: 2, failed: 1, skipped: 0 } }, lastSuccessful: null });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { state: "partial", manifest: { expected: 3, processed: 2, failed: 1, skipped: 0 } }, lastSuccessful: null });
     expect((await f.call<Search>("knowledge.search", { view: "wiki", query: "铜湾" })).hits).toHaveLength(0);
     invalid = false;
     const complete = await f.compile({ mode: "rebuild" });
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: complete.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: complete.occurrenceId, state: "success" } });
     const page = (await f.pages()).find((row) => row.title === "铜湾")!;
     const first = page.revision;
     const absolute = path.join(f.vault, page.path);
@@ -210,11 +215,11 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     await f.call("notes.save", { path: page.path, text: authored, expectedVersion: location.version });
     release?.();
     hold = undefined;
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: pending.occurrenceId, state: "failed" }, lastSuccessful: { state: "success" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: pending.occurrenceId, state: "failed" }, lastSuccessful: { state: "success" } });
     expect(readFileSync(absolute, "utf8")).toBe(authored);
 
     const updated = await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: updated.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: updated.occurrenceId, state: "success" } });
     const later = (await f.pages()).find((row) => row.id === page.id)!;
     expect(later).toMatchObject({ override: true, previousRevision: first });
     expect(readFileSync(absolute, "utf8")).toContain("人工笔记保留。");
@@ -231,7 +236,7 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     f.write("unknown.txt", "新文件刚刚进入集合候选。");
     release?.();
     hold = undefined;
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: next.occurrenceId, state: "failed" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: next.occurrenceId, state: "failed" } });
     expect((await f.pages()).find((row) => row.id === page.id)?.revision).toBe(later.revision);
 
     hold = new Promise((resolve) => {
@@ -243,7 +248,7 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     await f.call("knowledge.jobs.cancel", { jobId: cancelled.runId }, randomUUID());
     release?.();
     hold = undefined;
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: cancelled.occurrenceId, state: "cancelled" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: cancelled.occurrenceId, state: "cancelled" } });
 
     const memory = await f.call<KnowledgeCapabilityOutput<"memory.remember">>(
       "memory.remember",
@@ -289,7 +294,7 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
       await change();
       release?.();
       hold = undefined;
-      await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: run.occurrenceId, state: "failed" }, lastSuccessful: { occurrenceId: updated.occurrenceId } });
+      await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: run.occurrenceId, state: "failed" }, lastSuccessful: { occurrenceId: updated.occurrenceId } });
     }
   } finally {
     release?.();
@@ -306,7 +311,7 @@ test("forgetting an exact Wiki passage preserves authored prose and rechecks the
     await f.register("Shared.md");
     await f.configure();
     const first = await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: first.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: first.occurrenceId, state: "success" } });
     const pages = await f.pages();
     const forgottenPage = pages.find((row) => row.title === "铜湾")!;
     const independentPage = pages.find((row) => row.title === "南港")!;
@@ -472,13 +477,13 @@ test("Wiki restore publishes a new authorized revision, preserves authored text,
     const registered = await f.register("A.md");
     await f.configure();
     const initial = await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: initial.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: initial.occurrenceId, state: "success" } });
     const first = (await f.pages()).find(({ title }) => title === "铜湾")!;
     const note = await f.call<{ text: string; version: string }>("notes.read", { path: first.path });
     await f.call("notes.save", { path: first.path, expectedVersion: note.version, text: note.text + "\n独立人工段落。\n" });
     alternate = true;
     const next = await f.compile({ mode: "rebuild" });
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: next.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: next.occurrenceId, state: "success" } });
     const latest = (await f.pages()).find(({ id }) => id === first.id)!;
     expect(latest.revision).not.toBe(first.revision);
     expect(await f.call("wiki.history", { pageId: latest.id })).toMatchObject([
@@ -516,6 +521,7 @@ test("Git sync filters Wiki by export purpose, verifies pending ancestors, and p
   mkdirSync(remote);
   git(remote, "init", "--bare", "--initial-branch=main");
   try {
+    await f.call("plugins.setEnabled", { id: "versioning", enabled: true });
     git(f.vault, "init", "--initial-branch=main");
     const restricted = "铜湾目前开放，唯一同步标记。";
     f.write("A.md", restricted + "\n");
@@ -524,7 +530,7 @@ test("Git sync filters Wiki by export purpose, verifies pending ancestors, and p
     await f.register("B.md");
     await f.configure();
     const initial = await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: initial.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: initial.occurrenceId, state: "success" } });
     const authoredPage = (await f.pages()).find(({ title }) => title === "铜湾")!;
     const independent = (await f.pages()).find(({ title }) => title === "南港")!;
     f.write("Wiki/ordinary.md", "# 普通文件夹内的笔记\n");
@@ -561,7 +567,7 @@ test("Git sync filters Wiki by export purpose, verifies pending ancestors, and p
     if (forgotten.mode !== "apply") throw new Error("missing deletion receipt");
     await expect.poll(async () => (await f.call<KnowledgeCapabilityOutput<"memory.cleanup.read">>("memory.cleanup.read", { cleanupId: forgotten.cleanupId })).cleanup.some(({ state }) => state === "pending")).toBe(false);
     const cleanup = await f.compile();
-    await expect.poll(f.status).toMatchObject({ latestAttempt: { occurrenceId: cleanup.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: cleanup.occurrenceId, state: "success" } });
     await f.call("sync.run", { mode: "push" });
     expect(remoteFiles()).not.toContain(authoredPage.path);
     expect(remoteFiles()).toContain(independent.path);

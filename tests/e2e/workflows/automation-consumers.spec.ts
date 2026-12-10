@@ -24,3 +24,22 @@ test("同步与知识运行 · Git 同步设置和中心共用两个内置计划
     await close();
   }
 });
+
+test("同步与知识运行 · 索引阶段手动运行保留发生，Wiki 保持模型阻塞", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ notes: true, automations: true }));
+  try {
+    await engineReady(page);
+    const plans = async (actionId: string) => (await call<{ plans: Plan[] }>(page, "automations.plans.list", { actionId })).plans;
+    const phases = await plans("notes.knowledge.run");
+    expect(phases.map(({ target }) => target.id).sort()).toEqual(["consolidate", "extract", "index"]);
+    expect(await plans("notes.wiki.compile")).toMatchObject([{ managementKind: "builtin", intent: "paused", availability: { reason: "credentials-unavailable" } }]);
+    const index = phases.find(({ target }) => target.id === "index")!;
+    const run = await call<{ occurrence: { occurrenceId: string } }>(page, "automations.plans.runNow", operation(index));
+    await expect.poll(() => call(page, "automations.plans.readOccurrence", { occurrenceId: run.occurrence.occurrenceId })).toMatchObject({
+      effects: [{ domainRef: { kind: "knowledge-run", id: run.occurrence.occurrenceId } }],
+    });
+    expect(await call(page, "knowledge.jobs.read", { jobId: run.occurrence.occurrenceId })).toMatchObject({ occurrenceId: run.occurrence.occurrenceId });
+  } finally {
+    await close();
+  }
+});

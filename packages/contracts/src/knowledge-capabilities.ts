@@ -159,7 +159,7 @@ export const KnowledgeMaintenanceUsage = z.strictObject({
   dailyLimit: KnowledgeSequence,
 });
 const job = z.strictObject({
-  jobId: KnowledgeId,
+  jobId: z.uuid(),
   stage: jobStage,
   state: z.enum(["pending", "running", "committed", "no-op", "retry", "dead-letter", "blocked", "cancelled"]),
   sourceId: sourceId.optional(),
@@ -346,12 +346,12 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     input: z.strictObject({ scope, sourceId: sourceId.optional(), stage: jobStage.optional(), cursor, limit: KnowledgeQueryLimit }),
     output: z.strictObject({ jobs: z.array(job), nextCursor: cursor }),
   },
-  "knowledge.jobs.read": { input: z.strictObject({ jobId: KnowledgeId }), output: job },
+  "knowledge.jobs.read": { input: z.strictObject({ jobId: z.uuid() }), output: job },
   "knowledge.jobs.run": {
     input: z.strictObject({ stage: jobStage, sourceIds: z.array(sourceId).optional(), scope, budget, maxDailyTokens: z.int().min(100).max(1_000_000).optional(), batchSize: z.int().min(1).max(24).optional() }),
     output: z.union([occurrenceReceipt, operationReceipt.omit({ state: true }).extend({ state: z.literal("blocked"), reason: jobBlocked })]),
   },
-  "knowledge.jobs.cancel": { input: z.strictObject({ jobId: KnowledgeId }), output: operationReceipt },
+  "knowledge.jobs.cancel": { input: z.strictObject({ jobId: z.uuid() }), output: operationReceipt },
   "knowledge.index.status": { input: z.strictObject({ scope }), output: KnowledgeIndexStatus },
   "knowledge.index.rebuild": {
     input: z.union([z.strictObject({ scope, targetSpace: z.string().min(1).optional(), budget }), z.strictObject({ cancelOperationId: z.string().min(1) })]),
