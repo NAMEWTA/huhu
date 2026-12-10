@@ -17,8 +17,8 @@ test("registered reminders persist both domain effects and observations compare 
       if (!result.ok) throw new Error(JSON.stringify(result.error));
       return result.data as T;
     }
-    async function create(actionId: string, target: PlanDraft["target"], params: PlanDraft["params"]) {
-      const saved = PlanMutationResultSchema.parse(await call("automations.plans.createUser", { actionId, target, params, intent: "enabled", trigger: { kind: "interval", every: 24, unit: "hours" }, intentId: randomUUID() }));
+    async function create(actionId: string, target: PlanDraft["target"], params: PlanDraft["params"], intent: "enabled" | "paused" = "enabled") {
+      const saved = PlanMutationResultSchema.parse(await call("automations.plans.createUser", { actionId, target, params, intent, trigger: { kind: "interval", every: 24, unit: "hours" }, intentId: randomUUID() }));
       if (saved.outcome !== "completed") throw new Error(JSON.stringify(saved));
       return saved.plan;
     }
@@ -64,9 +64,10 @@ test("registered reminders persist both domain effects and observations compare 
     const focusReceipt = async () => OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId: focusHistory.occurrences[0]!.occurrenceId }));
     await expect.poll(async () => (await focusReceipt()).occurrence.state).toBe("completed");
     expect((await focusReceipt()).effects.map((entry) => entry.domainRef?.kind).sort()).toEqual(["focus-session", "notification"]);
-    const plan = await create("automations.reminder.notify", { kind: "vault", id: engine.vault.id }, { text: "交付检查", mode: "both" });
+    const plan = await create("automations.reminder.notify", { kind: "vault", id: engine.vault.id }, { text: "交付检查", mode: "both" }, "paused");
     const createTask = vi.spyOn(TasksService.prototype, "createFromRule").mockRejectedValueOnce(new Error("任务写入中断"));
     const delivered = await run(plan, "completed").finally(() => createTask.mockRestore());
+    expect(await call("automations.plans.read", { planId: plan.planId })).toMatchObject({ planId: plan.planId, revision: plan.revision, intent: "paused" });
     expect(delivered.effects.map((e) => [e.state, e.domainRef?.kind]).sort()).toEqual([
       ["completed", "notification"],
       ["completed", "task"],

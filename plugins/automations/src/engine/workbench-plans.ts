@@ -36,6 +36,7 @@ const reminder: ActionDefinition = {
   missed: { allowed: [skip], default: skip },
   overlap: "skip",
   redeliver: "idempotent",
+  runWhenPaused: true,
   externalUse: "write",
   workbenchUse: "desktop-and-web",
   operations: ["update", "pause", "resume", "runNow", "delete"],
@@ -66,6 +67,7 @@ const prompt: ActionDefinition = {
   missed: { allowed: [grace], default: grace },
   overlap: "coalesce",
   redeliver: "never",
+  runWhenPaused: false,
   workbenchUse: "desktop",
   externalUse: "none",
 };
