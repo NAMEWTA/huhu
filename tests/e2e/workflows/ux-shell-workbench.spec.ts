@@ -165,3 +165,32 @@ test("UX04 公开 Web 320／390 安全布局、导览命中和 819／820 断点"
     await desktop.close();
   }
 });
+
+test("UI07 Electron 看板卡片两面点击与键盘共用同一个参数按钮", async () => {
+  const desktop = await openApp({});
+  const { page } = desktop;
+  try {
+    await engineReady(page);
+    await page.getByTestId("home-customize").click();
+    await page.getByRole("button", { name: "添加卡片", exact: true }).click();
+    const catalog = page.getByRole("dialog", { name: "添加卡片" });
+    const card = catalog.getByRole("article", { name: "专注", exact: true });
+    const flip = card.getByRole("button", { name: "查看 专注 的参数" });
+    const front = card.getByRole("heading", { name: "专注", exact: true });
+    const back = card.getByText("专注 · 参数", { exact: true });
+    await front.click();
+    await expect(flip).toHaveAttribute("aria-pressed", "true");
+    await expect(flip).toBeFocused();
+    await back.click();
+    await expect(flip).toHaveAttribute("aria-pressed", "false");
+    await expect(flip).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(flip).toHaveAttribute("aria-pressed", "true");
+    await expect(card.getByRole("button", { name: "已添加 专注", exact: true })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(catalog).not.toBeVisible();
+    await page.getByRole("button", { name: "取消编辑", exact: true }).click();
+  } finally {
+    await desktop.close();
+  }
+});
