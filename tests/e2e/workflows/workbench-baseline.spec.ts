@@ -10,6 +10,7 @@ import { openApp, rmTree, root, withPluginChoices } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { fragmentHerdrEvents } from "../helpers/herdr-fragment-proxy.js";
+import { DOMAIN_AUTOMATION_ACTIONS } from "../../../packages/contracts/src/index.js";
 import type { DashboardView } from "../../../packages/contracts/src/home.js";
 import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 
@@ -252,9 +253,7 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
   void browserName;
   await runOnHosts(info, async (page, name) => {
     page.setDefaultTimeout(10_000);
-    const settings = page.getByRole("button", { name: "设置", exact: true }).first();
-    await settings.click();
-    await page.getByTestId("settings-nav-appearance").click();
+    await openSettingsPage(page, "appearance");
     await page.getByTestId("theme-vercel").click();
     await page.getByRole("tab", { name: "深色" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
@@ -339,9 +338,9 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
       .poll(
         async () => {
           const [form, first, date, text] = await Promise.all([task.locator(".hu-form-columns").boundingBox(), titleField.boundingBox(), due.boundingBox(), bodyField.boundingBox()]);
-          return !!form && form.width <= 460 && !!first && !!date && !!text && first.y + first.height <= date.y && date.y + date.height <= text.y && Math.abs(first.x - date.x) < 1 && Math.abs(date.x - text.x) < 1;
+          return !!form && form.width <= 460 && !!first && !!date && !!text && first.y + first.height <= text.y && text.y + text.height <= date.y && Math.abs(first.x - date.x) < 1 && Math.abs(date.x - text.x) < 1;
         },
-        { message: `${name} 任务名称、截止日期和正文在窄表单中自上而下排列` },
+        { message: `${name} 任务名称、正文和截止日期在窄表单中自上而下排列` },
       )
       .toBe(true);
     const title = `${"包含较长名称且同时保留正文和截止日期的任务".repeat(3)} ${name}`;
@@ -377,29 +376,32 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     });
 
     await openWorkbenchModule(page, "自动化");
-    const ruleNew = page.getByTestId("rule-new");
-    await ruleNew.click();
-    const rule = page.getByTestId("rule-dialog");
-    await expectNarrowForm(rule, `${name} 自动化规则`);
-    const kind = rule.getByTestId("rule-kind");
-    await expect(kind.locator('option[value="terminal"]')).toHaveText("运行命令");
-    if (await kind.evaluate(() => CSS.supports("appearance", "base-select"))) {
-      await kind.click();
-      await expect.poll(() => kind.evaluate((select) => select.matches(":open"))).toBe(true);
+    const newPlan = page.getByTestId("plan-directory").getByRole("button", { name: "新建计划", exact: true });
+    await newPlan.click();
+    const plan = page.getByRole("dialog", { name: "新建计划", exact: true });
+    const action = plan.getByRole("combobox", { name: "动作", exact: true });
+    await expect(action.getByRole("option", { name: "固定终端命令" })).toHaveValue(DOMAIN_AUTOMATION_ACTIONS.terminal);
+    if (await action.evaluate(() => CSS.supports("appearance", "base-select"))) {
+      await action.click();
+      await expect.poll(() => action.evaluate((select) => select.matches(":open"))).toBe(true);
       await page.keyboard.press("Escape");
-      await expect.poll(() => kind.evaluate((select) => select.matches(":open"))).toBe(false);
-      await expect(rule).toBeVisible();
-      await expect(kind).toBeFocused();
+      await expect.poll(() => action.evaluate((select) => select.matches(":open"))).toBe(false);
+      await expect(plan).toBeVisible();
+      await expect(action).toBeFocused();
     }
-    await kind.selectOption("reminder");
-    await rule.getByLabel("规则名称").fill("按容器重排的提醒规则");
-    await rule.getByLabel("通知内容").fill("内容");
-    await expect(rule.getByTestId("rule-upcoming").locator("time")).toHaveCount(3);
-    await expect(rule.getByTestId("rule-save")).toBeEnabled();
+    await action.selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder);
+    await expectNarrowForm(plan, `${name} 自动化计划`);
+    await plan.getByLabel("提醒文本").fill("按容器重排的提醒");
+    await plan.getByLabel("触发方式").selectOption({ label: "高级 Cron" });
+    await plan.getByLabel("Cron 表达式").fill("30 9 * * *");
+    await plan.getByLabel("保存后").selectOption("enabled");
+    await plan.getByRole("button", { name: "预览计划" }).click();
+    await expect(plan.locator("ol time")).toHaveCount(3);
+    await expect(plan.getByRole("button", { name: "保存计划" })).toBeEnabled();
     await page.keyboard.press("Escape");
     await page.getByRole("dialog", { name: "放弃未保存的更改？" }).getByRole("button", { name: "放弃更改" }).click();
-    await expect(rule).toBeHidden();
-    await expect(ruleNew).toBeFocused();
+    await expect(plan).toBeHidden();
+    await expect(newPlan).toBeFocused();
   }, withPluginChoices({ inbox: true }));
 });
 
@@ -850,6 +852,12 @@ function newTerminalButton(page: Page) {
   return page.getByRole("button", { name: "新建会话", exact: true });
 }
 
+async function launchShellPane(page: Page) {
+  const editor = page.getByRole("dialog", { name: "新建会话", exact: true });
+  await editor.getByRole("radio", { name: "Shell", exact: true }).check();
+  return launchWorkspacePane(page, editor.getByRole("button", { name: "启动会话", exact: true }));
+}
+
 async function launchWorkspacePane(page: Page, launch: Locator) {
   const [response] = await Promise.all([
     page.waitForResponse((response) => {
@@ -909,7 +917,7 @@ test("普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍
       async (page, host) => {
         await showAgent(page);
         await newTerminalButton(page).click();
-        const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
+        const pane = await launchShellPane(page);
         const id = (await pane.getAttribute("data-session-id"))!;
         const label = `工作区 ${bytes.toString("utf8")} ${host}`;
         await call(page, "homecli.sessions.rename", { id, name: label });
@@ -956,10 +964,10 @@ test("U0 真实 PTY 分栏拖动后的末行与光标", async ({ browserName }, 
       if (name === "web") await page.setViewportSize({ width: 800, height: 700 });
       await showAgent(page);
       await newTerminalButton(page).click();
-      const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
+      const pane = await launchShellPane(page);
       const affected = pane.getByTestId("terminal-view");
       await pane.getByTestId("workspace-split-down").click();
-      await launchWorkspacePane(page, page.getByTestId("launch-shell"));
+      await launchShellPane(page);
       await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveCount(2);
       const handle = page.getByRole("separator", { name: "上下分栏高度" });
       await expect.poll(() => handle.evaluate((element) => Number(element.getAttribute("aria-valuemax")) - Number(element.getAttribute("aria-valuemin")))).toBeGreaterThan(0);
@@ -1039,7 +1047,7 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
       const history = page.getByRole("complementary", { name: "会话历史", exact: true });
       if (await history.isVisible()) await history.getByRole("button", { name: "关闭 会话历史" }).click();
       await newTerminalButton(page).click();
-      const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
+      const pane = await launchShellPane(page);
       const terminal = pane.getByTestId("terminal-view");
       await expect(terminal.getByTestId("terminal-observer")).toHaveCount(0);
       const session = (await pane.getAttribute("data-session-id"))!;
@@ -1103,7 +1111,7 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
         });
       const initial = await verify("initial");
       await pane.getByTestId("workspace-split-down").click();
-      const sibling = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
+      const sibling = await launchShellPane(page);
       await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveCount(2);
       await expect.poll(() => grid()?.rows ?? Infinity).toBeLessThan(initial.rows);
       await verify("split");
@@ -1196,7 +1204,7 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
         if (name === "electron") await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.setZoomFactor(1.25));
       }
     },
-    (vault) =>
+    withPluginChoices({ homecli: true }, (vault) =>
       writeFileSync(
         path.join(vault, ".ux08-terminal.sh"),
         `
@@ -1220,6 +1228,7 @@ read -r answer
 printf '\\033[?1049l'
 `,
       ),
+    ),
     { width: 1180, height: 940 },
   );
 });
@@ -1241,10 +1250,10 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
       if (name === "electron") {
         const start = async () => {
           await newTerminalButton(page).click();
-          const pane = await launchWorkspacePane(page, page.getByTestId("launch-shell"));
+          const pane = await launchShellPane(page);
           await expect(panes.getByTestId("terminal-view")).toHaveCount(1);
           await pane.getByTestId("workspace-split-down").click();
-          await launchWorkspacePane(page, page.getByTestId("launch-shell"));
+          await launchShellPane(page);
           await expect(panes.getByTestId("terminal-view")).toHaveCount(2);
         };
         await start();
@@ -1351,7 +1360,7 @@ while IFS= read -r line; do :; done
         const advanced = menu.getByText("启动选项", { exact: true });
         const search = menu.getByRole("searchbox", { name: "搜索模型" });
         const submit = menu.getByRole("button", { name: "启动会话", exact: true });
-        await expect(menu.getByRole("radio", { name: "Shell", exact: true })).toBeChecked();
+        await menu.getByRole("radio", { name: "Shell", exact: true }).check();
         await expect(provider).toBeEnabled();
         await expect(search).toBeHidden();
         const compact = await menu.boundingBox();
