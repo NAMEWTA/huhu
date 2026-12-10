@@ -27,6 +27,9 @@ async function prepareDesktop(desktop: Awaited<ReturnType<typeof openUxMotionApp
 
 async function prepareTheme(desktop: Page, page: Page, mode: (typeof themes)[number], viewport: typeof desktopViewport) {
   await call(desktop, "settings.update", { patch: { appearance: { theme: "apple", mode, motion: "system", density: "default", fontSize: 14 } } });
+  // On startup the renderer binds the settings stored in this Vault. A raw RPC does not refresh an open workbench.
+  await page.reload();
+  await engineReady(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.bringToFront();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "apple");
