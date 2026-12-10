@@ -1,5 +1,24 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { Badge, Button, CollapsibleRow, Combobox, CrossfadeSwitch, Dialog, EmptyState, FileIcon, FileTree, MasterDetailPane, ReviewDiff, ReviewPatch, Segmented, buildDiffRows, useNarrowNavigation, useWorkbenchFeedback } from "@huhu/ui";
+import {
+  Badge,
+  Button,
+  CollapsibleRow,
+  Combobox,
+  controlMotion,
+  CrossfadeSwitch,
+  Dialog,
+  EmptyState,
+  FileIcon,
+  FileTree,
+  MasterDetailPane,
+  ReviewDiff,
+  ReviewPatch,
+  Segmented,
+  buildDiffRows,
+  useNarrowNavigation,
+  useWorkbenchFeedback,
+} from "@huhu/ui";
+import { ContentButton } from "@huhu/ui/controls";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { CapabilityError, host, queryKey, requestOpenPath, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
@@ -78,10 +97,10 @@ function VersioningView({ onNavigate }: ModuleProps) {
           {(["history", "git", "sync"] as const).map((k) => {
             const Icon = TAB_ICON[k];
             return (
-              <button key={k} type="button" aria-pressed={tab === k || (k === "sync" && tab === "conflicts")} data-testid={`versioning-nav-${k}`} onClick={() => selectTab(k)}>
-                <Icon size={14} aria-hidden /> {t.nav[k]}
+              <Button key={k} variant="ghost" controlSize="compact" icon={Icon} aria-pressed={tab === k || (k === "sync" && tab === "conflicts")} data-testid={`versioning-nav-${k}`} onClick={() => selectTab(k)}>
+                {t.nav[k]}
                 {k === "sync" && state !== "idle" && state !== "not-configured" ? <Badge tone={state === "conflict" || state === "auth-failed" ? "danger" : "warning"}>{t.sync.state[state] ?? state}</Badge> : null}
-              </button>
+              </Button>
             );
           })}
         </nav>
@@ -235,27 +254,29 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
             </form>
             <div className="version-entry-list">
               {entries.map((e) => (
-                <button
-                  key={e.id}
-                  ref={chosen?.id === e.id ? chosenRow : undefined}
-                  type="button"
-                  className={chosen?.id === e.id ? "active" : ""}
-                  aria-current={chosen?.id === e.id}
-                  data-testid="history-entry"
-                  onClick={() => {
-                    onTarget(["history", "revision", e.id, e.path].join("/"));
-                    setReturnedFrom(null);
-                    setOk(false);
-                  }}
-                >
-                  <History size={14} aria-hidden />
-                  <span>
-                    <strong>{e.title ?? new Date(e.at).toLocaleString("zh-CN")}</strong>
-                    <small>
-                      {new Date(e.at).toLocaleString("zh-CN")} · {(t.source as Record<string, string>)[e.source] ?? e.source}
-                    </small>
-                  </span>
-                </button>
+                <div key={e.id} className={`version-entry ${controlMotion.highlight}`}>
+                  <ContentButton
+                    variant="row"
+                    ref={chosen?.id === e.id ? chosenRow : undefined}
+                    aria-current={chosen?.id === e.id}
+                    data-testid="history-entry"
+                    onClick={() => {
+                      onTarget(["history", "revision", e.id, e.path].join("/"));
+                      setReturnedFrom(null);
+                      setOk(false);
+                    }}
+                  >
+                    <span className="version-entry-content">
+                      <History size={14} aria-hidden />
+                      <span className="version-entry-label">
+                        <strong>{e.title ?? new Date(e.at).toLocaleString("zh-CN")}</strong>
+                        <small>
+                          {new Date(e.at).toLocaleString("zh-CN")} · {(t.source as Record<string, string>)[e.source] ?? e.source}
+                        </small>
+                      </span>
+                    </span>
+                  </ContentButton>
+                </div>
               ))}
               {notes.isError || (file && timeline.isError) ? (
                 <div role="alert">
@@ -562,12 +583,12 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
                   ["commits", "提交历史"],
                 ] as const
               ).map(([k, label]) => (
-                <button key={k} type="button" aria-label={label} aria-describedby={`${countId}-${k}`} aria-pressed={area === k} onClick={() => selectTarget("git/" + k)}>
+                <Button key={k} variant="ghost" controlSize="micro" aria-label={label} aria-describedby={`${countId}-${k}`} aria-pressed={area === k} onClick={() => selectTarget("git/" + k)}>
                   {label}
                   <span id={`${countId}-${k}`} className="version-tab-count">
                     {k === "worktree" ? changes.length : k === "staged" ? staged.length : (log.data?.length ?? 0)}
                   </span>
-                </button>
+                </Button>
               ))}
             </div>
             <div className="version-search">
@@ -600,23 +621,19 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
             <div className="version-entry-list">
               {area === "commits" ? (
                 commits.map((c) => (
-                  <button
-                    key={c.id}
-                    ref={commit?.id === c.id ? selectedRow : undefined}
-                    type="button"
-                    className={commit?.id === c.id ? "active" : ""}
-                    aria-current={commit?.id === c.id}
-                    data-testid="git-commit"
-                    onClick={() => selectTarget("git/commits/" + c.id)}
-                  >
-                    <GitBranch size={14} aria-hidden />
-                    <span>
-                      <strong>{c.subject}</strong>
-                      <small>
-                        {new Date(c.at).toLocaleString("zh-CN")} · <code>{c.short}</code> · {c.author}
-                      </small>
-                    </span>
-                  </button>
+                  <div key={c.id} className={`version-entry ${controlMotion.highlight}`}>
+                    <ContentButton variant="row" ref={commit?.id === c.id ? selectedRow : undefined} aria-current={commit?.id === c.id} data-testid="git-commit" onClick={() => selectTarget("git/commits/" + c.id)}>
+                      <span className="version-entry-content">
+                        <GitBranch size={14} aria-hidden />
+                        <span className="version-entry-label">
+                          <strong>{c.subject}</strong>
+                          <small>
+                            {new Date(c.at).toLocaleString("zh-CN")} · <code>{c.short}</code> · {c.author}
+                          </small>
+                        </span>
+                      </span>
+                    </ContentButton>
+                  </div>
                 ))
               ) : fileLayout === "tree" && shown.length ? (
                 <>
@@ -648,20 +665,15 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
                           data-testid={exiting ? undefined : area === "staged" ? "git-staged" : "git-change"}
                           onCollapsed={() => setTransition((current) => current && { ...current, rows: current.rows.filter((row) => row.file.path !== file.path) })}
                         >
-                          <button
-                            ref={target?.path === file.path ? selectedRow : undefined}
-                            type="button"
-                            className="hu-file-path-row"
-                            aria-pressed={target?.path === file.path}
-                            title={title}
-                            onClick={() => selectTarget(["git", area, file.path].join("/"))}
-                          >
-                            <FileIcon name={file.path} />
-                            <span className="hu-file-path-name">{title}</span>
-                            <span className="hu-file-path-status" aria-label={fileStatusLabels[code] ?? code}>
-                              {code}
+                          <ContentButton variant="row" ref={target?.path === file.path ? selectedRow : undefined} aria-pressed={target?.path === file.path} title={title} onClick={() => selectTarget(["git", area, file.path].join("/"))}>
+                            <span className={`version-path-content ${controlMotion.highlight}`}>
+                              <FileIcon name={file.path} />
+                              <span className="hu-file-path-name">{title}</span>
+                              <span className="hu-file-path-status" aria-label={fileStatusLabels[code] ?? code}>
+                                {code}
+                              </span>
                             </span>
-                          </button>
+                          </ContentButton>
                           {rowAction(file)}
                         </CollapsibleRow>
                       );

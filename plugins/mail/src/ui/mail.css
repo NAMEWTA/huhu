@@ -601,10 +601,7 @@
     align-items: center;
     inline-size: 100%;
     gap: 4px;
-    min-block-size: 44px;
     padding: 8px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-control);
     overflow-wrap: anywhere;
   }
 
@@ -617,11 +614,6 @@
 
   .hu-mail-search-result-label > span {
     color: var(--muted);
-  }
-
-  [aria-selected="true"] > .hu-mail-search-result {
-    border-color: var(--accent);
-    background: var(--sidebar);
   }
 
   .hu-mail-search-results mark {
@@ -983,13 +975,6 @@
 
   .hu-mail-ai-text {
     overflow-wrap: anywhere;
-  }
-
-  .hu-mail-copy-link {
-    color: var(--accent-text);
-    background: transparent;
-    text-decoration: underline;
-    word-break: break-word;
   }
 
   @container mail (width < 700px) {

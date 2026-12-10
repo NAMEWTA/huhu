@@ -194,7 +194,7 @@ export function MailSearch({
             const sender = hit.senderNames.join("、") || hit.participants.join("、");
             return (
               <li key={identity} role="presentation">
-                <ContentButton id={`${id}-hit-${index}`} role="option" aria-selected={index === selection} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => void choose(hit.target)}>
+                <ContentButton variant="option" id={`${id}-hit-${index}`} aria-selected={index === selection} onClick={() => void choose(hit.target)}>
                   <span className="hu-mail-search-result">
                     <MailAvatar name={sender || owner?.definition.settings.email || ""} group={hit.participants.length > 1} />
                     <span className="hu-mail-search-result-label">

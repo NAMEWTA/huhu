@@ -1,4 +1,5 @@
 import { Badge, Banner, Button, Dialog, EmptyState } from "@huhu/ui";
+import { ContentButton } from "@huhu/ui/controls";
 import { useCapability } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n.js";
@@ -153,14 +154,24 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
           const count = resolvedCount(f);
           const total = f.kind === "blocks" ? f.blocks : 1;
           return (
-            <button key={f.path} type="button" className="hu-nav-item" aria-label={f.path} aria-describedby={`${fileProgressId}-${index}`} aria-current={f.path === current?.path} data-testid="conflict-file" onClick={() => setSel(f.path)}>
-              <span>{f.path}</span>
-              <Badge tone={count === total ? "success" : "neutral"}>
-                <span id={`${fileProgressId}-${index}`}>
-                  {count}/{total}
-                </span>
-              </Badge>
-            </button>
+            <ContentButton
+              key={f.path}
+              variant="navigation"
+              aria-label={f.path}
+              aria-describedby={`${fileProgressId}-${index}`}
+              aria-current={f.path === current?.path ? "page" : undefined}
+              data-testid="conflict-file"
+              onClick={() => setSel(f.path)}
+            >
+              <span className="version-conflict-file">
+                <span>{f.path}</span>
+                <Badge tone={count === total ? "success" : "neutral"}>
+                  <span id={`${fileProgressId}-${index}`}>
+                    {count}/{total}
+                  </span>
+                </Badge>
+              </span>
+            </ContentButton>
           );
         })}
       </div>

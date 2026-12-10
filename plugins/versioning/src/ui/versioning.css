@@ -31,11 +31,6 @@
     margin: 0;
     overflow-wrap: anywhere;
   }
-  .hu-sync-fields .hu-input {
-    box-sizing: border-box;
-    inline-size: 100%;
-    min-inline-size: 0;
-  }
   .hu-sync-actions {
     display: flex;
     flex-wrap: wrap;
@@ -80,25 +75,20 @@
     overflow: auto;
     flex: 1;
   }
-  .version-entry-list > button {
+  .version-entry {
+    border: 1px solid transparent;
+    margin-block-end: 4px;
+    border-radius: var(--radius-control);
+  }
+  .version-entry-content {
     display: flex;
     align-items: center;
     gap: 8px;
-    width: 100%;
-    border: 1px solid transparent;
-    background: transparent;
+    inline-size: 100%;
+    min-inline-size: 0;
     padding: 11px 8px;
-    margin-bottom: 4px;
-    border-radius: 7px;
-    text-align: left;
-    color: var(--text);
-    font: inherit;
-    cursor: pointer;
-    transition:
-      background-color var(--motion-fast) var(--ease-out),
-      border-color var(--motion-fast) var(--ease-out);
   }
-  .version-entry-list > button.active {
+  .version-entry:has(> [aria-current="true"]) {
     background: var(--panel);
     border-color: var(--line);
   }
@@ -213,32 +203,8 @@
   .version-top nav {
     display: flex;
     height: 100%;
-    gap: 4px;
-  }
-  .version-top nav button {
-    display: flex;
-    min-block-size: 32px;
     align-items: center;
-    gap: 7px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    padding: 0 13px;
-    color: var(--muted);
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-    transition:
-      color var(--motion-fast) var(--ease-out),
-      border-color var(--motion-fast) var(--ease-out),
-      background-color var(--motion-fast) var(--ease-out);
-  }
-  .version-top nav button:hover {
-    background: var(--muted-bg);
-  }
-  .version-top nav button[aria-pressed="true"] {
-    border-bottom-color: var(--text);
-    color: var(--text);
+    gap: 4px;
   }
   .version-sidebar {
     flex: 1;
@@ -256,10 +222,10 @@
     font-size: 11px;
     padding: 0 12px 10px;
   }
-  .version-entry-list > button:hover {
+  .version-entry:hover {
     background: var(--muted-bg);
   }
-  .version-entry-list > button > span {
+  .version-entry-label {
     flex: 1;
     min-width: 0;
   }
@@ -311,28 +277,6 @@
     gap: 3px;
     padding: 0 9px 12px;
   }
-  .version-git-filters button {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: 11px;
-    padding: 5px 6px;
-    border-radius: 5px;
-    cursor: pointer;
-    transition:
-      background-color var(--motion-fast) var(--ease-out),
-      color var(--motion-fast) var(--ease-out);
-  }
-  .version-git-filters button:hover {
-    background: var(--muted-bg);
-  }
-  .version-git-filters button[aria-pressed="true"] {
-    background: var(--muted-bg);
-    color: var(--text);
-  }
   .version-search {
     display: flex;
     align-items: center;
@@ -368,9 +312,29 @@
     gap: 6px;
     padding: 0 12px 10px;
   }
-  .version-path-list .hu-file-path-row {
-    padding-inline-start: 6px;
-    transition: background-color var(--motion-fast) var(--ease-out);
+  .version-path-list > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .version-path-content {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 28px;
+    padding: 2px 6px;
+    border-radius: var(--radius-control);
+    font-size: var(--fs-meta);
+  }
+  .version-path-content > svg {
+    flex: none;
+  }
+  .version-path-content:hover {
+    background: var(--muted-bg);
+  }
+  [aria-pressed="true"] > .version-path-content {
+    background: var(--accent-soft);
   }
   .version-loading {
     display: grid;
@@ -382,7 +346,6 @@
     block-size: 1em;
     border-radius: var(--radius-sm);
     background: var(--muted-bg);
-    animation: var(--motion-skeleton);
   }
   .version-loading > span:nth-child(2) {
     inline-size: min(62%, 24rem);
@@ -423,9 +386,11 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  .version-conflict-files button {
+  .version-conflict-file {
     display: flex;
     justify-content: space-between;
+    inline-size: 100%;
+    min-inline-size: 0;
     gap: 6px;
     overflow-wrap: anywhere;
   }
