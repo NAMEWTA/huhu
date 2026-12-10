@@ -357,7 +357,27 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     await fillDate(due, "2028-02-29");
     await expectDate(due, "2028-02-29");
     await dateButton.press("Enter");
-    await expect(calendar.getByRole("gridcell", { selected: true })).toContainText("29");
+    try {
+      await expect(calendar.getByRole("gridcell", { selected: true })).toContainText("29");
+    } catch (error) {
+      const snapshot = await task.evaluate((form) => {
+        const field = form.querySelector('[data-testid="task-due"]');
+        const popup = form.querySelector(".hu-date-popover");
+        return {
+          locale: document.documentElement.lang,
+          trigger: field?.querySelector("[data-date-trigger]")?.outerHTML,
+          fieldValue: field?.querySelector<HTMLInputElement>("input")?.value,
+          clearAvailable: !!field?.querySelector('button[aria-label="Clear 截止日期"]'),
+          segments: Array.from(field?.querySelectorAll("[aria-valuenow]") ?? [], (part) => [part.getAttribute("data-segment"), part.getAttribute("aria-valuenow")]),
+          activeElement: document.activeElement?.outerHTML.slice(0, 1200),
+          month: popup?.querySelector<HTMLSelectElement>(".hu-date-month-picker")?.selectedOptions[0]?.textContent,
+          layer: popup?.closest(".hu-anchored-popover")?.getAttributeNames(),
+          grid: popup?.querySelector('[role="grid"]')?.outerHTML,
+        };
+      });
+      await info.attach(`u1-${name}-leap-day`, { body: JSON.stringify(snapshot, null, 2), contentType: "application/json" });
+      throw error;
+    }
     await page.keyboard.press("Escape");
     await expectDate(due, "2028-02-29");
     await expect(dateButton).toBeFocused();

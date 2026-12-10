@@ -333,6 +333,56 @@ test("原生对话框内的月历通过键盘选日，Esc 恢复日期按钮焦�
   });
 });
 
+test("退出动画内键盘录入闰日后重开月历，显示已提交的二月并恢复焦点", async () => {
+  document.documentElement.lang = "en-US";
+  const changed = vi.fn();
+  function DueDate() {
+    const [value, setValue] = useState<string | null>("2027-12-01");
+    return (
+      <CalendarDateField
+        label="截止日期"
+        value={value}
+        onChange={(next) => {
+          setValue(next);
+          changed(next);
+        }}
+      />
+    );
+  }
+  await act(() =>
+    root.render(
+      <dialog open>
+        <DueDate />
+      </dialog>,
+    ),
+  );
+  const trigger = container.querySelector<HTMLButtonElement>("[data-date-trigger]")!;
+  await act(() => trigger.click());
+  const layer = container.querySelector<HTMLElement>(".hu-anchored-popover")!;
+  let finishExit!: () => void;
+  const exit = new Promise<void>((resolve) => {
+    finishExit = resolve;
+  });
+  Object.defineProperty(layer, "getAnimations", { value: () => [{ finished: exit }] });
+  try {
+    await press(layer, "Escape");
+    expect(layer.hasAttribute("data-closing")).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+    await typePart("year", "2028");
+    await typePart("month", "02");
+    await typePart("day", "29");
+    await act(() => segment("day").blur());
+    expect(changed).toHaveBeenLastCalledWith("2028-02-29");
+    await act(() => trigger.click());
+    const selected = layer.querySelector('[role="gridcell"][aria-selected="true"]');
+    expect(selected?.querySelector("[data-calendar-date]")?.getAttribute("data-calendar-date")).toBe("2028-02-29");
+    await press(layer, "Escape");
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    await act(async () => finishExit());
+  }
+});
+
 test.each(["date", "instant"] as const)("%s 日历从属性按钮打开并在 Esc 后回到该按钮", async (kind) => {
   const closed = vi.fn();
   function Harness() {
