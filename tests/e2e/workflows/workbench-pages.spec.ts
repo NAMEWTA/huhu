@@ -176,16 +176,16 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
   }
 });
 
-test("UX06：快速捕获的斜线菜单在模态框内，中文正文和来源可保存并核实原转换", async () => {
+test("UX06：快速捕获的斜线菜单在模态框内，保存中文正文、自动标注来源并核实原转换", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
   const title = "快速捕获，保留来源和正文";
   try {
     await engineReady(page);
     await navigate(page, "收件箱");
-    await page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true }).click();
+    await page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true }).click();
     const dialog = page.getByTestId("quick-capture-dialog");
     await dialog.getByRole("textbox", { name: "标题" }).fill(title);
-    await dialog.getByRole("combobox", { name: "来源" }).selectOption("import");
+    await expect(dialog.getByRole("combobox", { name: "来源" })).toHaveCount(0);
     const editor = dialog.getByLabel("内容", { exact: true });
     await editor.click();
     await page.keyboard.type("/");
@@ -216,7 +216,7 @@ test("UX06：快速捕获的斜线菜单在模态框内，中文正文和来源�
     await expect(dialog).toBeHidden();
     const captures = () => call<{ id: string; title: string; body: string; source: string; result: { id: string } | null }[]>(page, "inbox.list", {});
     const [capture] = await captures();
-    expect(capture).toMatchObject({ title, source: "import" });
+    expect(capture).toMatchObject({ title, source: "quick" });
     expect(capture!.body).toContain("中文标题");
     expect(capture!.body).toContain("保留原始正文及第二段。");
 

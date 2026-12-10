@@ -62,7 +62,7 @@ test("T3 Tasks、Inbox、Mail 的列表操作、空态与窄屏回焦", async ()
       await inboxBack.click();
       await expect(record).toBeFocused();
       await record.click();
-      await page.getByRole("button", { name: "归档这条记录" }).click();
+      await page.getByRole("button", { name: "归档记录" }).click();
       await expect(page.getByRole("button", { name: "放回收件箱" })).toBeVisible();
       await inboxBack.click();
       await expect(page.getByTestId("capture-item").filter({ hasText: "下一条收集记录", visible: true })).toBeFocused();

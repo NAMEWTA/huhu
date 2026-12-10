@@ -64,7 +64,7 @@ const editableScenarios: { name: string; navigate(page: Page): Promise<Locator>;
     name: "收件箱想法",
     async navigate(page) {
       await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
-      return page.getByTestId("inbox-module").getByRole("button", { name: "新建收集条目", exact: true });
+      return page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true });
     },
     editor: '[data-testid="quick-capture-dialog"][open] .ProseMirror[contenteditable="true"]',
   },

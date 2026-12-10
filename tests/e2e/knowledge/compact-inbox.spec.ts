@@ -5,11 +5,11 @@ import path from "node:path";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
-const captureBody = (page: Page) => page.locator(".inbox-knowledge-inbox-note");
+const captureBody = (page: Page) => page.locator('[data-layer="active"] > article > .inbox-knowledge-inbox-note');
 const captureRow = (page: Page, title: string) => page.getByTestId("capture-item").filter({ has: page.getByText(title, { exact: true }) });
 const openInbox = (page: Page) => page.getByRole("button", { name: "收件箱", exact: true }).first().click();
 const inboxPane = (page: Page) => page.getByTestId("inbox-pane");
-const inboxTitle = (page: Page) => page.locator("h2.inbox-knowledge-inbox-detail-title");
+const inboxTitle = (page: Page) => page.locator('[data-layer="active"] h2.inbox-knowledge-inbox-detail-title');
 const resizeWindow = (app: ElectronApplication, width: number, height = 860) => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size[0]!, size[1]!), [width, height]);
 const editCapture = (page: Page) => page.getByRole("button", { name: "编辑收集条目" }).click();
 
@@ -22,8 +22,16 @@ test("桌面与 Web 将捕获的 Markdown 直接写入笔记并保留关联", as
     await host.getByRole("button", { name: /转为笔记/ }).click();
     const dialog = host.getByTestId("convert-dialog");
     const body = dialog.getByLabel("内容", { exact: true });
-    await expect(body).toHaveValue(markdown);
-    if (edited !== undefined) await body.fill(edited);
+    await expect(body).toBeEditable();
+    await expect(body).toContainText("正文第一段");
+    await expect(body).toContainText("const kept = 42");
+    if (edited === "") await body.fill("");
+    else if (edited !== undefined) {
+      await body.click();
+      await host.keyboard.press("ControlOrMeta+Home");
+      await host.keyboard.press("Shift+End");
+      await host.keyboard.insertText(edited.split("\n")[0]!);
+    }
     await dialog.getByRole("button", { name: "创建笔记并完成处理" }).click();
     await expect(dialog).toBeHidden();
     expect(readFileSync(path.join(vault, `${title}.md`), "utf8")).toBe(edited ?? markdown);
@@ -449,14 +457,14 @@ for (const [layout, width] of [
   ["宽屏", 1500],
   ["窄屏", 760],
 ] as const) {
-  test(`MO03 收件箱新建弹窗（${layout}）：居中、焦点在标题，关闭保留草稿，空标题报错，写入后草稿清空`, async () => {
+  test(`MO03 收件箱新建弹窗（${layout}）：居中、焦点在标题，关闭保留草稿，空内容报错，写入后草稿清空`, async () => {
     const { app, page, close } = await openApp();
     try {
       await engineReady(page);
       await call(page, "inbox.capture", { title: "已有一条", body: "正文" });
       await resizeWindow(app, width);
       await openInbox(page);
-      const opener = page.getByRole("button", { name: "新建收集条目" });
+      const opener = page.getByRole("button", { name: "展开完整编辑" });
       const title = quickDialog(page).getByRole("textbox", { name: "标题" });
       const tab = page.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "待处理", exact: true });
 
@@ -467,9 +475,9 @@ for (const [layout, width] of [
       const view = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
       expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(2);
 
-      // 空标题：提示并回到标题，不写入
+      // 空白记录提示并回到标题，不写入
       await quickDialog(page).getByRole("button", { name: "收进收件箱" }).click();
-      await expect(quickDialog(page)).toContainText("请输入标题");
+      await expect(quickDialog(page)).toContainText("请输入标题或内容");
       await expect(title).toBeFocused();
       await expect(tab).toContainText("1");
 
