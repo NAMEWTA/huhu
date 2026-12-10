@@ -357,6 +357,9 @@
     display: grid;
     justify-items: center;
   }
+  .homecli-collapsed-spaces .homecli-space-mark {
+    margin-inline: auto;
+  }
   .homecli-space-frame {
     flex: none;
     min-inline-size: 0;
