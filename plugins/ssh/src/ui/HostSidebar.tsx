@@ -133,7 +133,8 @@ export function HostSidebar({
           ]}
         >
           {(open) => (
-            <button
+            <Button
+              variant="ghost"
               type="button"
               className="ssh-host-select"
               aria-current={selected === host.id}
@@ -154,7 +155,7 @@ export function HostSidebar({
               <span className="ssh-dot" data-tone={tone} role="img" aria-label={state} />
               <strong>{host.name}</strong>
               <code>{host.host}</code>
-            </button>
+            </Button>
           )}
         </ActionMenu>
         <IconButton className="ssh-host-play" icon={Play} label={`连接 ${host.name}`} onClick={() => onConnect(host)} />
@@ -183,7 +184,8 @@ export function HostSidebar({
           const expanded = terms.length > 0 || !collapsed.has(key);
           return (
             <section key={key}>
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 className="ssh-group-head"
                 aria-expanded={expanded}
@@ -199,7 +201,7 @@ export function HostSidebar({
                 <ChevronDown size={12} aria-hidden />
                 <span>{directoryGroupPath(groups, groupId) || "未分组"}</span>
                 <span className="ssh-group-count">{list.length}</span>
-              </button>
+              </Button>
               {expanded && <ul>{list.map(hostRow)}</ul>}
             </section>
           );
@@ -210,10 +212,10 @@ export function HostSidebar({
             <ul>
               {temporary.map(({ id, name, selected, activate }) => (
                 <li className="ssh-host-row" key={id} data-selected={selected}>
-                  <button type="button" className="ssh-host-select" aria-current={selected} data-autofocus={selected || undefined} onClick={activate}>
+                  <Button variant="ghost" type="button" className="ssh-host-select" aria-current={selected} data-autofocus={selected || undefined} onClick={activate}>
                     <span className="ssh-dot" data-tone="idle" />
                     <strong>{name}</strong>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

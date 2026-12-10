@@ -1,3 +1,4 @@
+import { Button } from "@huhu/ui/controls";
 import { useState, type ReactNode } from "react";
 import { paneCount, type SplitTree, type WorkspaceLayout as Layout } from "../shared/workspace.js";
 import { useDevicePreferences } from "./device-preferences.js";
@@ -35,9 +36,9 @@ export function WorkspaceLayout({ layout, labels, pane, active, onActive }: { la
       <div className="ssh-workspace-tabs" data-tab-side={tabs}>
         <div aria-label="内部标签">
           {labels.map((label, index) => (
-            <button key={index} type="button" aria-pressed={index === current} onClick={() => activate(index)}>
+            <Button variant="ghost" key={index} type="button" aria-pressed={index === current} onClick={() => activate(index)}>
               {label}
-            </button>
+            </Button>
           ))}
         </div>
         {pane(current)}

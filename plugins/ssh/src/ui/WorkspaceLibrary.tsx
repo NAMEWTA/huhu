@@ -281,7 +281,8 @@ export function WorkspaceLibrary({
         <div className="hu-resource-list">
           {runs.data?.length ? <div className="ssh-list-label">工作区运行</div> : null}
           {runs.data?.map(({ id, name: title, generation, source }) => (
-            <button
+            <Button
+              variant="ghost"
               className={`ssh-resource-row${id === runId ? " active" : ""}`}
               type="button"
               key={id}
@@ -298,11 +299,12 @@ export function WorkspaceLibrary({
                 {title}
               </strong>
               <span>代次 {generation}</span>
-            </button>
+            </Button>
           ))}
           <div className="ssh-list-label">模板</div>
           {templates.data?.map(({ id, name: title, panes, layout }) => (
-            <button
+            <Button
+              variant="ghost"
               className={`ssh-resource-row${id === selected ? " active" : ""}`}
               type="button"
               key={id}
@@ -319,7 +321,7 @@ export function WorkspaceLibrary({
               <span id={`${templateSummaryId}-${id}`}>
                 {panes.length} 台 · {LAYOUT_LABELS[layout.kind]}
               </span>
-            </button>
+            </Button>
           ))}
         </div>
       </aside>
@@ -514,7 +516,9 @@ export function WorkspaceLibrary({
                     <div className="ssh-workspace-controls">
                       <strong>{name(pane.hostId)}</strong>
                       <SortableControls controls={controls} label={` ${name(pane.hostId)}`} />
-                      <button
+                      <Button
+                        controlSize="compact"
+                        variant="ghost"
                         type="button"
                         aria-label={`移除 ${name(pane.hostId)}`}
                         onClick={() => {
@@ -526,7 +530,7 @@ export function WorkspaceLibrary({
                         }}
                       >
                         移除
-                      </button>
+                      </Button>
                     </div>
                     <label>
                       登录命令（可选）

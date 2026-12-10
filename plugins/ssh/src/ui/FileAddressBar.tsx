@@ -1,3 +1,4 @@
+import { Button, IconButton } from "@huhu/ui";
 import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Pencil, RefreshCw, X, MoreHorizontal } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { crumbs, foldCrumbs } from "./file-address.js";
@@ -88,9 +89,9 @@ export function FileAddressBar({
   }
 
   const crumb = ({ path: target, name }: { path: string; name: string }) => (
-    <button key={target} type="button" className="ssh-crumb" disabled={!ready} title={target} aria-current={target === path ? "location" : undefined} onClick={() => void onNavigate(target)}>
+    <Button variant="ghost" key={target} type="button" className="ssh-crumb" disabled={!ready} title={target} aria-current={target === path ? "location" : undefined} onClick={() => void onNavigate(target)}>
       {name}
-    </button>
+    </Button>
   );
   const separated = (items: ReactNode[]) =>
     items.map((item, index) => (
@@ -106,15 +107,9 @@ export function FileAddressBar({
   return (
     <div className="ssh-address">
       <div className="ssh-address-history" role="group" aria-label="目录导航">
-        <button type="button" className="hu-icon-btn ssh-tool-button" aria-label="后退" title="后退" disabled={!ready || !canBack} onClick={onBack} data-testid="files-back">
-          <ArrowLeft size={16} aria-hidden />
-        </button>
-        <button type="button" className="hu-icon-btn ssh-tool-button" aria-label="前进" title="前进" disabled={!ready || !canForward} onClick={onForward} data-testid="files-forward">
-          <ArrowRight size={16} aria-hidden />
-        </button>
-        <button type="button" className="hu-icon-btn ssh-tool-button" aria-label="上级" title="上级" disabled={!ready || !canUp} onClick={onUp} data-testid="files-up">
-          <ArrowUp size={16} aria-hidden />
-        </button>
+        <IconButton type="button" className="ssh-tool-button" icon={ArrowLeft} label="后退" size={16} disabled={!ready || !canBack} onClick={onBack} data-testid="files-back" />
+        <IconButton type="button" className="ssh-tool-button" icon={ArrowRight} label="前进" size={16} disabled={!ready || !canForward} onClick={onForward} data-testid="files-forward" />
+        <IconButton type="button" className="ssh-tool-button" icon={ArrowUp} label="上级" size={16} disabled={!ready || !canUp} onClick={onUp} data-testid="files-up" />
       </div>
       <span className="ssh-visually-hidden" data-testid="files-path">
         {path}
@@ -148,24 +143,18 @@ export function FileAddressBar({
               }
             }}
           />
-          <button type="button" className="hu-icon-btn ssh-tool-button" aria-label="取消编辑路径" title="取消编辑路径" onClick={cancel}>
-            <X size={16} aria-hidden />
-          </button>
+          <IconButton type="button" className="ssh-tool-button" icon={X} label="取消编辑路径" size={16} onClick={cancel} />
         </form>
       ) : (
         <>
           <nav className="ssh-crumbs" aria-label="远端路径导航">
             {separated(shown)}
-            <button type="button" className="ssh-crumb-fill" aria-label="编辑路径" tabIndex={-1} disabled={!ready} onClick={startEditing} />
+            <Button variant="ghost" type="button" className="ssh-crumb-fill" aria-label="编辑路径" tabIndex={-1} disabled={!ready} onClick={startEditing} />
           </nav>
-          <button ref={edit} type="button" className="hu-icon-btn ssh-tool-button" aria-label="编辑路径" title="编辑路径" disabled={!ready} onClick={startEditing} data-testid="files-edit-path">
-            <Pencil size={14} aria-hidden />
-          </button>
+          <IconButton ref={edit} type="button" className="ssh-tool-button" icon={Pencil} label="编辑路径" size={14} disabled={!ready} onClick={startEditing} data-testid="files-edit-path" />
         </>
       )}
-      <button type="button" className="hu-icon-btn ssh-tool-button" aria-label="刷新目录" title="刷新目录" disabled={refreshDisabled} onClick={onRefresh}>
-        <RefreshCw size={14} aria-hidden />
-      </button>
+      <IconButton type="button" className="ssh-tool-button" icon={RefreshCw} label="刷新目录" size={14} disabled={refreshDisabled} onClick={onRefresh} />
     </div>
   );
 }

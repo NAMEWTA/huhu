@@ -1,4 +1,4 @@
-import { Dialog, IconButton } from "@huhu/ui";
+import { Button, Dialog, IconButton } from "@huhu/ui";
 import { ChevronDown, PanelRight, X, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { SpaceLayout } from "../shared/workspace-layout.js";
@@ -68,13 +68,13 @@ export function WorkbenchPalette({ mode, actions, onClose }: { mode: "commands" 
         <ul className="homecli-tools-command-list">
           {results.map((action, index) => (
             <li key={action.id}>
-              <button type="button" className="homecli-tools-item" data-agent-command-active={index === active} onClick={() => choose(action)}>
+              <Button variant="ghost" type="button" className="homecli-tools-item" data-agent-command-active={index === active} onClick={() => choose(action)}>
                 <span className="homecli-command-space-label">
                   {action.colorSlot !== undefined && <SpaceMark slot={action.colorSlot} />}
                   {action.label}
                 </span>
                 <small>{action.detail}</small>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -162,12 +162,12 @@ export function WorkbenchAuxiliary({
 export function WorkbenchToolGroup({ icon: Icon, label, count, expanded, onToggle, children }: { icon: LucideIcon; label: string; count?: number | undefined; expanded: boolean; onToggle?: (() => void) | undefined; children?: ReactNode }) {
   return (
     <section className="homecli-tool-group">
-      <button type="button" className="homecli-tool-group-head" aria-expanded={expanded} disabled={!onToggle} onClick={onToggle}>
+      <Button variant="ghost" type="button" className="homecli-tool-group-head" aria-expanded={expanded} disabled={!onToggle} onClick={onToggle}>
         <Icon size={14} aria-hidden />
         <strong>{label}</strong>
         <span className="homecli-tool-group-count">{count}</span>
         <ChevronDown size={12} aria-hidden />
-      </button>
+      </Button>
       {expanded && children}
     </section>
   );

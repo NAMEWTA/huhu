@@ -107,7 +107,7 @@ export function TargetHistory({
         <ul className="homecli-history-rows" aria-busy={connected && !panelRows}>
           {visible?.map((row) => (
             <li key={row.sourceId} className="homecli-history-list-row" data-testid="history-item">
-              <button type="button" className="homecli-history-entry" aria-expanded={selected === row.sourceId} onClick={() => setSelected(selected === row.sourceId ? undefined : row.sourceId)}>
+              <Button variant="ghost" type="button" className="homecli-history-entry" aria-expanded={selected === row.sourceId} onClick={() => setSelected(selected === row.sourceId ? undefined : row.sourceId)}>
                 <AgentIcon id={row.provider} />
                 <strong data-testid="history-title">
                   {row.pinned ? "已固定 · " : ""}
@@ -117,7 +117,7 @@ export function TargetHistory({
                 <small title={row.cwd}>
                   {machine} · {row.nativeSessionId}
                 </small>
-              </button>
+              </Button>
               <span className="homecli-history-tail">
                 <time dateTime={row.updatedAt} title={new Date(row.updatedAt).toLocaleString("zh-CN")}>
                   {new Date(row.updatedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}

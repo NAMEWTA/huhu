@@ -1,4 +1,4 @@
-import { Button, Dialog, EmptyState } from "@huhu/ui";
+import { IconButton, Button, Dialog, EmptyState } from "@huhu/ui";
 import { Archive, Bookmark, FolderPlus, Search, Trash2, Upload, X } from "lucide-react";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -541,48 +541,45 @@ export function FilesPanel({
         onNavigate={(path) => navigate(path)}
       />
       <Toolbar label="远端文件操作" controlsId={listId}>
-        <button
+        <IconButton
           type="button"
-          className="hu-icon-btn ssh-tool-button"
-          aria-label="上传"
-          title="上传"
+          className="ssh-tool-button"
+          icon={Upload}
+          label="上传"
+          size={15}
           disabled={!ready || !cwd}
           onClick={() => {
             setError(null);
             showUploadDialog(true);
           }}
-        >
-          <Upload size={15} aria-hidden />
-        </button>
-        <button
+        />
+        <IconButton
           type="button"
-          className="hu-icon-btn ssh-tool-button"
-          aria-label={t.files.newFolder}
-          title={t.files.newFolder}
+          className="ssh-tool-button"
+          icon={FolderPlus}
+          label={t.files.newFolder}
+          size={15}
           disabled={!ready || !cwd}
           onClick={() => {
             setError(null);
             showFolderDialog(true);
           }}
-        >
-          <FolderPlus size={15} aria-hidden />
-        </button>
+        />
         <span className="ssh-toolbar-divider" role="separator" aria-orientation="vertical" />
-        <button
+        <IconButton
           ref={searchButton}
           type="button"
-          className="hu-icon-btn ssh-tool-button"
-          aria-label="搜索"
-          title="搜索"
+          className="ssh-tool-button"
+          icon={Search}
+          label="搜索"
+          size={15}
           aria-pressed={searchOpen}
           disabled={!ready}
           onClick={() => {
             if (searchOpen) void cancelSearch();
             else setSearchOpen(true);
           }}
-        >
-          <Search size={15} aria-hidden />
-        </button>
+        />
         <FloatingMenu label="书签" icon={Bookmark} align="start" disabled={!ready} entries={bookmarkEntries} />
         <span className="ssh-toolbar-divider" role="separator" aria-orientation="vertical" />
         <FloatingMenu label="更多" entries={moreEntries} />
@@ -632,14 +629,8 @@ export function FilesPanel({
             />
             递归
           </label>
-          {recursive && (
-            <button type="submit" className="hu-icon-btn ssh-tool-button" aria-label="开始搜索" title="开始搜索" disabled={!ready || !query.trim() || searching}>
-              <Search size={14} aria-hidden />
-            </button>
-          )}
-          <button type="button" className="hu-icon-btn ssh-tool-button" aria-label="取消搜索" title="取消搜索" onClick={() => void cancelSearch()}>
-            <X size={14} aria-hidden />
-          </button>
+          {recursive && <IconButton type="submit" className="ssh-tool-button" icon={Search} label="开始搜索" size={14} disabled={!ready || !query.trim() || searching} />}
+          <IconButton type="button" className="ssh-tool-button" icon={X} label="取消搜索" size={14} onClick={() => void cancelSearch()} />
         </form>
       )}
       {pickedNames.length > 0 && (
@@ -656,9 +647,7 @@ export function FilesPanel({
           <Button variant="danger" icon={Trash2} disabled={!ready || busy} onClick={() => setRemoveSelected(pickedNames)}>
             删除
           </Button>
-          <button type="button" className="hu-icon-btn ssh-tool-button" aria-label="清除选择" title="清除选择" onClick={() => (fileSelection.clear ?? (() => setSelection(undefined)))()}>
-            <X size={14} aria-hidden />
-          </button>
+          <IconButton type="button" className="ssh-tool-button" icon={X} label="清除选择" size={14} onClick={() => (fileSelection.clear ?? (() => setSelection(undefined)))()} />
         </Toolbar>
       )}
       {hasNotices && (
@@ -731,7 +720,8 @@ export function FilesPanel({
             <ul>
               {hits.map(({ folder, entry }) => (
                 <li key={join(folder, entry.name)}>
-                  <button
+                  <Button
+                    variant="ghost"
                     type="button"
                     className="hu-nav-item"
                     disabled={!ready}
@@ -741,7 +731,7 @@ export function FilesPanel({
                     }}
                   >
                     {join(folder, entry.name)}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

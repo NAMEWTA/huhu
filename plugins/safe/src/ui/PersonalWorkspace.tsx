@@ -435,7 +435,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                     onCollapsed={finishLeaving}
                     onDelete={() => confirmRemove({ kind: "entry", entry: item })}
                   >
-                    <button
+                    <Button
+                      variant="ghost"
                       ref={(node) => {
                         if (node) rows.current.set(item.entryId, node);
                         else rows.current.delete(item.entryId);
@@ -463,7 +464,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                         ) : null}
                       </span>
                       <ChevronRight size={14} aria-hidden />
-                    </button>
+                    </Button>
                   </SwipeActionRow>
                 ))}
               </section>
@@ -516,7 +517,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                                   onCollapsed={finishLeaving}
                                   onDelete={() => confirmRemove({ kind: "account", entry, account: item })}
                                 >
-                                  <button
+                                  <Button
+                                    variant="ghost"
                                     type="button"
                                     className="safe-account-row"
                                     ref={item.accountId === account?.accountId ? selectedAccount : undefined}
@@ -529,7 +531,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                                       {index + 1}. {item.account}
                                     </strong>
                                     <small>{item.hasPassword ? "密码 · ••••••••" : "未设置密码"}</small>
-                                  </button>
+                                  </Button>
                                 </SwipeActionRow>
                               </li>
                             ))}

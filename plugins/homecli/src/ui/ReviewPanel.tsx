@@ -254,7 +254,9 @@ export function ReviewPanel({
                                 <td style={{ width: "3.5rem", textAlign: "right", opacity: 0.6 }}>{l.newLine ?? ""}</td>
                                 <td style={{ width: "1.5rem" }}>
                                   {n !== null ? (
-                                    <button
+                                    <Button
+                                      controlSize="micro"
+                                      variant="ghost"
                                       type="button"
                                       aria-label={c.addAt(file.path, side === "new" ? c.newSide : c.oldSide, n)}
                                       data-testid="diff-comment-btn"
@@ -264,7 +266,7 @@ export function ReviewPanel({
                                       }}
                                     >
                                       ＋
-                                    </button>
+                                    </Button>
                                   ) : null}
                                 </td>
                                 <td style={{ whiteSpace: "pre-wrap" }}>

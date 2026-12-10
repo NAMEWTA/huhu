@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { GripVertical } from "lucide-react";
-import { FileIcon } from "@huhu/ui";
+import { Button, FileIcon } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
 import { fileColumnDefaults, saveDevicePreferences, saveFileColumnWidth, useDevicePreferences, type FileColumn } from "./device-preferences.js";
@@ -77,9 +77,9 @@ export function FileTable({
   return (
     <>
       {!compact && Object.keys(fileColumnWidths).length > 0 && (
-        <button type="button" className="hu-btn hu-btn-ghost" onClick={() => persist(() => saveDevicePreferences({ fileColumnWidths: {} }))}>
+        <Button type="button" variant="ghost" onClick={() => persist(() => saveDevicePreferences({ fileColumnWidths: {} }))}>
           恢复默认列宽
-        </button>
+        </Button>
       )}
       {error && <p role="alert">{error}</p>}
       <div className="ssh-file-table" role="region" aria-labelledby={captionId} tabIndex={0}>
@@ -113,9 +113,9 @@ export function FileTable({
               )}
               {shown.map(({ key, label }) => (
                 <th className="ssh-file-value-header" key={key} scope="col" aria-label={label} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
-                  <button type="button" className="hu-btn hu-btn-ghost" onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}>
+                  <Button type="button" variant="ghost" onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}>
                     {label} {sort.key === key && <span aria-hidden="true">{sort.desc ? "↓" : "↑"}</span>}
-                  </button>
+                  </Button>
                   {!compact && <FileColumnResize label={label} width={widthFor(key)} preview={(width) => setPreview(width === undefined ? undefined : { key, width })} save={(width) => persist(() => saveFileColumnWidth(key, width))} />}
                 </th>
               ))}
@@ -157,10 +157,10 @@ export function FileTable({
                   )}
                   <td className="ssh-file-value">
                     {entry.type === "dir" || actions ? (
-                      <button type="button" className="hu-nav-item ssh-file-name" disabled={disabled} aria-current={current === entry.name ? "location" : undefined} onClick={() => onOpen(entry)} data-testid="files-open">
+                      <Button variant="ghost" type="button" className="hu-nav-item ssh-file-name" disabled={disabled} aria-current={current === entry.name ? "location" : undefined} onClick={() => onOpen(entry)} data-testid="files-open">
                         <FileIcon name={entry.name} dir={entry.type === "dir"} />
                         <span>{entry.name}</span>
-                      </button>
+                      </Button>
                     ) : (
                       entry.name
                     )}
