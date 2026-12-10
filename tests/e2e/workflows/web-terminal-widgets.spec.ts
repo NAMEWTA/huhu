@@ -354,9 +354,11 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
     .click();
   await expect(desktopTerminal).toHaveCount(0);
 
+  const terminalLocation = web.url();
+  expect(new URL(terminalLocation).pathname).toMatch(/^\/homecli(?:\/|$)/);
   await web.reload();
-  await expect(web.getByTestId("home-dashboard")).toBeVisible();
-  await openAgent(web);
+  await expect(web).toHaveURL(terminalLocation);
+  await expect(web.getByTestId("homecli-module")).toBeVisible();
   await expect(webTerminal).toHaveAttribute("data-state", "open", { timeout: 20_000 });
   await expect(webRows).toContainText(`web-control:${pid}`);
   await printShellPid(webTerminal, "web-reloaded");
