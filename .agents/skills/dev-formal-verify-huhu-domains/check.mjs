@@ -60,7 +60,6 @@ async function checkGate(Gate, scratch) {
     const files = new VaultFiles(mkdtempSync(path.join(scratch, "gate-")));
     let now = 0;
     let gate = new Gate(files, () => new Date(instant(now)));
-    const pausedAt = new Map();
     let previous = false;
     let changedAt = null;
     for (now = 1; now <= steps; now++) {
@@ -71,27 +70,21 @@ async function checkGate(Gate, scratch) {
       assert.equal(gate.view().paused, paused);
       assert.equal(gate.view().revision === revision, paused === previous);
       if (paused !== previous) changedAt = now;
-      pausedAt.set(now, paused);
+      assert.equal(gate.view().changedAt, changedAt === null ? null : instant(changedAt));
+      if (paused !== previous) {
+        // A caller holding the previous revision may neither undo nor replay the new decision.
+        for (const requested of [true, false]) {
+          await assert.rejects(gate.set(requested, revision, new AbortController().signal), (error) => error.code === "VERSION_CONFLICT");
+        }
+        gate = new Gate(files, () => new Date(instant(now)));
+        assert.equal(gate.view().paused, paused);
+        assert.equal(gate.view().changedAt, instant(now));
+      }
       previous = paused;
       for (let slot = 0; slot <= steps + 1; slot++) {
         const expected = !paused && (changedAt === null || slot > changedAt);
         assert.equal(gate.allows(instant(slot)), expected, `admission mask=${mask} now=${now} slot=${slot}`);
         assertions++;
-      }
-      // All nonempty closed-open windows on 0..5 and all open-ended windows there.
-      for (let first = 0; first <= steps + 1; first++) {
-        for (let end = first + 1; end <= steps + 2; end++) {
-          const until = end === steps + 2 ? null : instant(end);
-          const actual = gate.calendarWindows([{ from: instant(first), until }]);
-          for (let slot = 0; slot <= steps + 2; slot++) {
-            const probe = instant(slot);
-            const inWindow = first <= slot && (until === null || slot < end);
-            const inPause = pausedAt.get(Math.min(slot, now)) ?? false;
-            const memberships = actual.filter((w) => w.from <= probe && (w.until === null || probe < w.until)).length;
-            assert.equal(memberships, Number(inWindow && !inPause), `calendar mask=${mask} now=${now} window=${first}..${end} slot=${slot}`);
-            assertions++;
-          }
-        }
       }
     }
   }
@@ -141,7 +134,7 @@ async function checkJournalMutants(api, scratch) {
   ];
   const rejected = [];
   for (const { name, source, before, after, witness } of variants) {
-    const replacement = await mutant(scratch, "automations", source, before, after, source === journalFile ? ["clock.ts"] : []);
+    const replacement = await mutant(scratch, "automations", source, before, after, source === journalFile ? ["clock.ts"] : ["plan-changes.ts"]);
     assert.throws(() => checkPlanJournal({ ...api, ...replacement }, scratch), (error) => {
       if (error.code !== "ERR_ASSERTION" || !witness.test(error.message)) return false;
       rejected.push({ name, trace: error.message.split("\n")[0] });

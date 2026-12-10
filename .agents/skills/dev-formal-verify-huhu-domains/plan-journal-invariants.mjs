@@ -47,7 +47,7 @@ function effectValues(name, operationRef, state) {
 
 function checkTrace(api, directory, trace) {
   const files = new api.VaultFiles(directory);
-  let db = new api.PlanDatabase(files);
+  let db = new api.PlanDatabase(files, () => false);
   const claims = {};
   const snapshots = {};
   const label = trace.map(({ operation, name }) => [operation, name].filter(Boolean).join(":")).join(" → ");
@@ -63,11 +63,11 @@ function checkTrace(api, directory, trace) {
       // Exercise the outgoing edge with a new connection after its entire committed prefix.
       if (trace.length > 1 && step === trace.at(-1) && operation !== "reopen") {
         db.close();
-        db = new api.PlanDatabase(files);
+        db = new api.PlanDatabase(files, () => false);
       }
       if (operation === "reopen") {
         db.close();
-        db = new api.PlanDatabase(files);
+        db = new api.PlanDatabase(files, () => false);
         continue;
       }
       const { timing, principal } = requests[name];
