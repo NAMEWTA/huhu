@@ -382,8 +382,8 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
     await newPlan.click();
     const plan = page.getByRole("dialog", { name: "新建计划", exact: true });
     const action = plan.getByRole("combobox", { name: "动作", exact: true });
-    const terminal = action.locator(`option[value="${DOMAIN_AUTOMATION_ACTIONS.terminal}"]`);
-    if (name === "electron") await expect(terminal).toHaveText("固定终端命令");
+    const terminal = action.getByRole("option", { name: "固定终端命令", exact: true });
+    if (name === "electron") await expect(terminal).toHaveAttribute("value", DOMAIN_AUTOMATION_ACTIONS.terminal);
     else await expect(terminal).toHaveCount(0);
     if (await action.evaluate(() => CSS.supports("appearance", "base-select"))) {
       await action.click();

@@ -58,6 +58,14 @@ async function openAuditApp(temp: string, env: Record<string, string> | undefine
       async close() {
         // Unblock Engine flushes initiated as the main window closes.
         await Promise.all(app.windows().map((window) => window.unrouteAll({ behavior: "ignoreErrors" })));
+        const plan = dialog(page, "新建计划");
+        if (!page.isClosed() && (await plan.isVisible())) {
+          await page.keyboard.press("Escape");
+          const discard = button(dialog(page, "放弃未保存的更改？"), "放弃更改");
+          await expect.poll(async () => (await discard.isVisible()) || !(await plan.isVisible())).toBe(true);
+          if (await discard.isVisible()) await discard.click();
+          await expect(plan).toBeHidden();
+        }
         await app.close();
       },
     };
@@ -580,7 +588,10 @@ test.describe("已确认工作台修复", () => {
     await editor.getByText("从模板填入", { exact: true }).click();
     await button(editor, "一次性任务提醒").click();
     await expect(editor.getByLabel("动作", { exact: true })).toHaveValue(TASK_AUTOMATION_ACTIONS.reminder);
-    await expect(editor.getByLabel("触发方式")).toHaveValue("once");
+    const trigger = editor.getByRole("combobox", { name: "触发方式", exact: true });
+    const selected = trigger.locator("option:checked");
+    await expect(selected).toHaveText("一次");
+    await expect(selected).toHaveAttribute("value", JSON.stringify("once"));
   });
   for (const install of [false, true]) {
     capture(install ? "ux-extensions-install" : "ux-extensions-discover", async ({ page }) => {
