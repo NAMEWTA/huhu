@@ -131,7 +131,21 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
           const surface = page.getByTestId(id === "mail" ? "mail-workspace" : `${id}-module`).filter({ visible: true });
           await expect(surface).toBeVisible();
           await expect(surface).toContainText(/\S/);
-          await capture("module", id);
+          const notesList = page.getByRole("dialog", { name: "笔记列表" });
+          if (touch && id === "notes" && await notesList.isVisible()) {
+            const explorer = notesList.getByRole("complementary", { name: "知识库" });
+            await expect.poll(() => explorer.evaluate((node) => {
+              const body = node.parentElement!;
+              const styles = getComputedStyle(body);
+              const contentWidth = body.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
+              return Math.abs(contentWidth - node.getBoundingClientRect().width);
+            })).toBeLessThanOrEqual(1);
+            await capture("module", id);
+            await notesList.getByRole("button", { name: "关闭", exact: true }).click();
+            await expect(notesList).toBeHidden();
+          } else {
+            await capture("module", id);
+          }
         });
       }
       await navigate(page, "settings");

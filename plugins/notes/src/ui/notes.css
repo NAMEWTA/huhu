@@ -730,7 +730,7 @@
       padding: 22px;
     }
   }
-  .hu-knowledge-root .notes-note-list {
+  .hu-knowledge-root > .notes-note-list {
     width: 264px;
     flex-basis: 264px;
   }
@@ -869,13 +869,13 @@
     min-height: 24px;
   }
   @media (max-width: 1280px) {
-    .hu-knowledge-root .notes-note-list {
+    .hu-knowledge-root > .notes-note-list {
       width: 246px;
       flex-basis: 246px;
     }
   }
   @media (max-width: 1050px) {
-    .hu-knowledge-root .notes-note-list {
+    .hu-knowledge-root > .notes-note-list {
       width: 232px;
       flex-basis: 232px;
     }
@@ -1236,11 +1236,10 @@
   .notes-toolbar-mode-select {
     display: none;
   }
-  @media (max-width: 620px) {
-    .hu-knowledge-root .notes-note-list {
-      width: min(232px, 44vw);
-      flex-basis: min(232px, 44vw);
-    }
+  .hu-knowledge-root dialog .notes-note-list {
+    width: 100%;
+    height: 100%;
+    border-inline-end: 0;
   }
   @container notes-doc (max-width: 330px) {
     .notes-document-toolbar {
