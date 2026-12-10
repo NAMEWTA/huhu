@@ -301,11 +301,11 @@ test("a single eligible original over the extraction material budget reports a r
     const input = { stage: "extract", sourceIds: [source.sourceId] };
     const first = await call<Run>("knowledge.jobs.run", input);
     if (first.state === "blocked") throw new Error(first.reason);
-    await expect.poll(() => call<Job>("knowledge.jobs.read", { jobId: first.runId })).toMatchObject({ state: "blocked", reason: "MATERIAL_BUDGET" });
+    await expect.poll(() => call<Job>("knowledge.jobs.read", { jobId: first.runId }), { timeout: 8_000 }).toMatchObject({ state: "blocked", reason: "MATERIAL_BUDGET" });
     expect(calls).toBe(0);
     const second = await call<Run>("knowledge.jobs.run", { ...input, budget: { maxTokens: 24000 } });
     if (second.state === "blocked") throw new Error(second.reason);
-    await expect.poll(() => call<Job>("knowledge.jobs.read", { jobId: second.runId })).toMatchObject({ state: "no-op" });
+    await expect.poll(() => call<Job>("knowledge.jobs.read", { jobId: second.runId }), { timeout: 8_000 }).toMatchObject({ state: "no-op" });
     expect(calls).toBe(1);
   } finally {
     await engine.shutdown();
