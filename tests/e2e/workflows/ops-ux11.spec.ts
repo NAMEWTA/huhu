@@ -45,7 +45,7 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
     await expect(search).toHaveValue("演示账号");
     for (const label of ["复制账号", "复制手机号", "复制邮箱"]) await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "复制密码", exact: true }).click();
-    await expect(page.getByTestId("safe-clipboard-countdown")).toContainText(/剪贴板将在 d+ 秒后自动清除/);
+    await expect(page.getByTestId("safe-clipboard-countdown")).toContainText(/剪贴板将在 \d+ 秒后自动清除/);
     await page.getByRole("button", { name: "手动锁定", exact: true }).click();
     await expect(page.getByLabel("主密码", { exact: true })).toBeFocused();
 
