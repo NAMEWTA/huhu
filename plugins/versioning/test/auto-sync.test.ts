@@ -1,4 +1,4 @@
-import { HuhuError, type PeriodicRunContext } from "@huhu/contracts";
+import { HuhuError } from "@huhu/contracts";
 import { expect, test, vi } from "vitest";
 import { AutoSync, type AutoSyncConfig, type RunMode } from "../src/engine/auto-sync.js";
 import { SyncAuthFailure, type VersioningAuth } from "../src/engine/remote-auth.js";
@@ -17,15 +17,7 @@ function setup() {
     now: () => state.now,
   });
   const controller = new AbortController();
-  const context: PeriodicRunContext = {
-    planId: "periodic-versioning-sync",
-    revision: "plan-r1",
-    occurrenceId: "plan-occurrence",
-    scheduledFor: new Date(0).toISOString(),
-    signal: controller.signal,
-    isCurrent: () => !controller.signal.aborted,
-    wake: vi.fn(),
-  };
+  const context = { signal: controller.signal, isCurrent: () => !controller.signal.aborted, manual: false };
   const auth = (revision: string | null): VersioningAuth => ({ source: "versioning", target: state.target, revision });
   return { auto, config, state, run, wake, context, controller, auth };
 }

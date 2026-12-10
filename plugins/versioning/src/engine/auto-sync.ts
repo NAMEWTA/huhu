@@ -39,6 +39,7 @@ export class AutoSync {
   private authFailure: SyncAuthFailure | undefined;
   private latestRevision: string | null | undefined;
   private repair: VersioningAuth | undefined;
+  private repairRunMode: RunMode | null = null;
 
   constructor(private readonly d: AutoSyncDeps) {}
 
@@ -48,7 +49,7 @@ export class AutoSync {
 
   availability(mode: RunMode): PlanSummary["availability"] {
     if (this.d.hasConflict() || this.paused === "conflict") return { state: "blocked", reason: "domain-conflict", detail: "存在待解决的 Git 冲突" };
-    if (this.paused === "auth-failed" && this.authFailure?.scope.target === this.d.authTarget() && (!this.repair || this.repairMode(this.repair) !== mode)) return { state: "blocked", reason: "credentials-unavailable" };
+    if (this.paused === "auth-failed" && this.authFailure?.scope.target === this.d.authTarget() && (!this.repair || this.repairRunMode !== mode)) return { state: "blocked", reason: "credentials-unavailable" };
     if (this.retryAt > (this.d.now?.() ?? Date.now())) return { state: "blocked", reason: "domain-conflict", detail: "Git 正在等待重试" };
     return { state: "ready" };
   }
@@ -86,7 +87,10 @@ export class AutoSync {
 
   configChanged(): void {
     if (!this.authFailure) this.restart();
-    else if (this.repair && !this.repairMode(this.repair)) this.repair = undefined;
+    else if (this.repair) {
+      this.repairRunMode = this.repairMode(this.repair);
+      if (!this.repairRunMode) this.repair = undefined;
+    }
   }
 
   credentialsChanged(previous: string | null, next: VersioningAuth, replaced: boolean): void {
@@ -98,6 +102,7 @@ export class AutoSync {
     const mode = this.repairMode(next);
     if (replaced && follows && failure?.target === next.target && mode) {
       this.repair = next;
+      this.repairRunMode = mode;
       this.d.wake(mode);
     }
     this.d.onChange?.();

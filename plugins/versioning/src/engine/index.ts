@@ -265,7 +265,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     wake: (mode) => plans.wake(mode),
     onChange: () => publishStatus(),
   });
-  plans.register(auto, () => !!sync.config().remote, async () => (await git.baseline()).head);
+  plans.register(auto, () => !!sync.remote(), async () => (await git.baseline()).head);
   publishStatus = () => {
     const st = sync.status();
     const paused = auto.state().pausedReason;

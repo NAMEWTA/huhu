@@ -225,19 +225,28 @@ export class VaultSync {
     return resolveInVault(this.root, ".huhu/sync/config.json");
   }
 
-  private readConfig(): StoredSyncConfig {
+  private readStoredConfig(): StoredSyncConfig {
     try {
       const raw = JSON.parse(readFileSync(this.cfgFile(), "utf8")) as Partial<SyncConfig> & { credential?: unknown; authReconfigurationRequired?: unknown };
       const c = { ...DEFAULT_SYNC, ...raw };
       // 手改文件写出的非法间隔回退默认值，避免调度器拿到 NaN
       for (const k of ["pullIntervalSec", "pushIntervalSec"] as const) if (!Number.isInteger(c[k]) || c[k] < 30 || c[k] > 3600) c[k] = DEFAULT_SYNC[k];
-      const config = SyncConfigSchema.parse({ ...c, ...this.planConfig?.() });
+      const config = SyncConfigSchema.parse(c);
       // 旧字段只用来判断是否需要补配，任何值都不进入能力输出或网络路径。
       const authReconfigurationRequired = c.authReconfigurationRequired === true || (typeof c.credential === "string" && c.credential.trim().length > 0);
       return { config, authReconfigurationRequired };
     } catch {
-      return { config: { ...DEFAULT_SYNC, ...this.planConfig?.() }, authReconfigurationRequired: false };
+      return { config: { ...DEFAULT_SYNC }, authReconfigurationRequired: false };
     }
+  }
+
+  private readConfig(): StoredSyncConfig {
+    const stored = this.readStoredConfig();
+    return { ...stored, config: { ...stored.config, ...this.planConfig?.() } };
+  }
+
+  remote(): string {
+    return this.readStoredConfig().config.remote;
   }
 
   config(): SyncConfig {
@@ -447,7 +456,7 @@ export class VaultSync {
   }
 
   authTarget(): string | null {
-    return httpTarget(this.config().remote);
+    return httpTarget(this.remote());
   }
 
   private async networkAuth({ config, authReconfigurationRequired }: StoredSyncConfig): Promise<NetworkAuth | null> {
