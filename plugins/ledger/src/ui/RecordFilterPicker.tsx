@@ -1,6 +1,7 @@
-import { Button, IconButton, invokerOverlayContainer, Popover } from "@huhu/ui";
+import { AnchoredPopover, IconButton } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
 import { ChevronDown, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 
 interface RecordFilterPickerProps<T extends string> {
   label: string;
@@ -11,51 +12,46 @@ interface RecordFilterPickerProps<T extends string> {
 
 export function RecordFilterPicker<T extends string>({ label, options, value, onChange }: RecordFilterPickerProps<T>) {
   const idPrefix = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = `${idPrefix}-options`;
+  const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
-  const container = open && trigger.current ? invokerOverlayContainer(trigger.current) : null;
   const title = `按${label}筛选`;
   const selected = new Set(value);
   const without = (id: T) => value.filter((entry) => entry !== id);
 
   return (
     <div className="ledger-filter-picker">
-      <Popover.Root open={open} onOpenChange={setOpen}>
-        <Popover.Trigger asChild>
-          <Button ref={trigger} icon={ChevronDown} aria-label={title} disabled={!options.length}>
-            {label}
-            {value.length > 0 && <span className="ledger-filter-count">{value.length}</span>}
+      <Button ref={setTrigger} icon={ChevronDown} aria-label={title} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined} disabled={!options.length} onClick={() => setOpen((wasOpen) => !wasOpen)}>
+        {label}
+        {value.length > 0 && <span className="ledger-filter-count">{value.length}</span>}
+      </Button>
+      <AnchoredPopover id={panelId} anchor={trigger} open={open} onOpenChange={setOpen} returnFocus={trigger} className="ledger-filter-popover" role="dialog" aria-label={title}>
+        <fieldset>
+          <legend>{label}</legend>
+          {options.map((option) => {
+            const id = `${idPrefix}-${option.id}`;
+            return (
+              <label className="ledger-filter-choice" key={option.id} htmlFor={id}>
+                <input id={id} type="checkbox" checked={selected.has(option.id)} onChange={(event) => onChange(event.currentTarget.checked ? [...value, option.id] : without(option.id))} />
+                {option.label}
+              </label>
+            );
+          })}
+        </fieldset>
+        <div className="ledger-filter-actions">
+          <Button
+            variant="ghost"
+            disabled={!value.length}
+            onClick={() => {
+              onChange([]);
+              setOpen(false);
+            }}
+          >
+            清除
           </Button>
-        </Popover.Trigger>
-        {container && (
-          <Popover.Portal container={container}>
-            <Popover.Content className="ledger-filter-popover" align="start" sideOffset={4} collisionPadding={12} aria-label={title}>
-              <fieldset>
-                <legend>{label}</legend>
-                {options.map((option) => {
-                  const id = `${idPrefix}-${option.id}`;
-                  return (
-                    <label className="ledger-filter-choice" key={option.id} htmlFor={id}>
-                      <input id={id} type="checkbox" checked={selected.has(option.id)} onChange={(event) => onChange(event.currentTarget.checked ? [...value, option.id] : without(option.id))} />
-                      {option.label}
-                    </label>
-                  );
-                })}
-              </fieldset>
-              <div className="ledger-filter-actions">
-                <Popover.Close asChild>
-                  <Button variant="ghost" disabled={!value.length} onClick={() => onChange([])}>
-                    清除
-                  </Button>
-                </Popover.Close>
-                <Popover.Close asChild>
-                  <Button>完成</Button>
-                </Popover.Close>
-              </div>
-            </Popover.Content>
-          </Popover.Portal>
-        )}
-      </Popover.Root>
+          <Button onClick={() => setOpen(false)}>完成</Button>
+        </div>
+      </AnchoredPopover>
       {options
         .filter(({ id }) => selected.has(id))
         .map((option) => (
@@ -63,11 +59,11 @@ export function RecordFilterPicker<T extends string>({ label, options, value, on
             {label} {option.label}
             <IconButton
               icon={X}
-              size={12}
+              controlSize="micro"
               label={`移除${label} ${option.label}`}
               onClick={() => {
                 onChange(without(option.id));
-                trigger.current?.focus();
+                trigger?.focus();
               }}
             />
           </span>

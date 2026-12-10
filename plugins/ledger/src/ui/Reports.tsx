@@ -397,7 +397,14 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
                       <td key={cellDate ?? column} data-calendar-selected={cellDate === date || undefined}>
                         {cellDate ? (
                           <>
-                            <Button variant="ghost" aria-label={cellDate} aria-pressed={cellDate === date} aria-current={cellDate === today ? "date" : undefined} onClick={() => setSelectedDate(cellDate)}>
+                            <Button
+                              variant={cellDate === today ? "secondary" : "ghost"}
+                              controlSize="compact"
+                              aria-label={cellDate}
+                              aria-pressed={cellDate === date}
+                              aria-current={cellDate === today ? "date" : undefined}
+                              onClick={() => setSelectedDate(cellDate)}
+                            >
                               {Number(cellDate.slice(-2))}
                             </Button>
                             {marking ? (

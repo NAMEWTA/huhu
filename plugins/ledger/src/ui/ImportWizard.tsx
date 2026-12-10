@@ -1,4 +1,5 @@
-import { Button, DataTable, Dialog, Field, Select, StepFlow, useRetainedValue } from "@huhu/ui";
+import { DataTable, Dialog, Field, Select, StepFlow, useRetainedValue } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
 import { createRequestId, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { AccountsView } from "../shared/entries.js";
@@ -44,6 +45,7 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
   const [fixSession, setFixSession] = useState(0);
   const [result, setResult] = useState<ImportResult>();
   const [reading, setReading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const fileScan = useRef(0);
   const confirmKey = useRef<{ body: string; key: string }>(null);
   const formId = useId();
@@ -213,22 +215,22 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
           if (!busy) void chooseFile(event.dataTransfer.files[0]);
         }}
       >
-        <Field label="账单文件" htmlFor={`${formId}-file`}>
+        <Field label="账单文件">
           <div className="ledger-import-file">
-            <span className="hu-btn ledger-import-file-picker">
-              <span aria-hidden="true">选择文件</span>
-              <input
-                id={`${formId}-file`}
-                data-step-focus
-                type="file"
-                accept=".xlsx,.csv,text/csv"
-                disabled={busy}
-                onChange={(event) => {
-                  const next = event.currentTarget.files?.[0];
-                  if (next) void chooseFile(next);
-                }}
-              />
-            </span>
+            <Button data-step-focus disabled={busy} onClick={() => fileInput.current?.click()}>
+              选择文件
+            </Button>
+            <input
+              ref={fileInput}
+              hidden
+              type="file"
+              accept=".xlsx,.csv,text/csv"
+              disabled={busy}
+              onChange={(event) => {
+                const next = event.currentTarget.files?.[0];
+                if (next) void chooseFile(next);
+              }}
+            />
             {file ? <span className="ledger-import-file-name">{file.name}</span> : <span className="muted">也可把账单拖到此处。</span>}
           </div>
         </Field>

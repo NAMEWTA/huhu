@@ -17,21 +17,6 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
-  .ledger-import-file-picker {
-    position: relative;
-  }
-  .ledger-import-file-picker > input {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .ledger-import-file-picker:has(input:focus-visible) {
-    outline: 2px solid var(--focus);
-    outline-offset: 1px;
-  }
   .ledger-import-file-name {
     min-inline-size: 0;
     overflow-wrap: anywhere;
@@ -107,18 +92,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .ledger-record-filters > details[open] > .hu-toolbar,
-  .ledger-summary-grid,
-  .ledger-transfer-field {
-    animation: ledger-details-enter var(--motion-soft-enter) var(--ease-out);
-  }
-
-  @keyframes ledger-details-enter {
-    from {
-      opacity: 0;
-    }
-  }
-
   .ledger-record-totals {
     display: flex;
     flex-wrap: wrap;
@@ -143,10 +116,6 @@
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-1);
-  }
-  .ledger-record-actions > .hu-btn:not([data-control-size]) {
-    --control-h: var(--control-compact-h);
-    padding-inline: 7px;
   }
   .ledger-row-actions {
     flex-wrap: nowrap;
@@ -263,26 +232,17 @@
   .ledger-filter-chip {
     overflow-wrap: anywhere;
   }
-  .ledger-filter-chip .hu-icon-btn {
-    inline-size: 1.5rem;
-    block-size: 1.5rem;
-    min-block-size: 1.5rem;
-  }
   .ledger-filter-popover {
     display: grid;
     gap: var(--space-2);
-    min-inline-size: min(11rem, var(--radix-popover-content-available-width));
-    max-inline-size: var(--radix-popover-content-available-width);
-    max-block-size: var(--radix-popover-content-available-height);
+    inline-size: min(16rem, calc(100vw - 2 * var(--space-3)));
     overflow: auto;
-    overscroll-behavior: contain;
     padding: var(--space-2);
     background: var(--panel);
     color: var(--text);
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
     box-shadow: var(--shadow-popover);
-    z-index: var(--z-popover);
   }
   .ledger-filter-popover fieldset {
     min-inline-size: 0;
@@ -307,12 +267,8 @@
     justify-content: end;
   }
   @media (pointer: coarse) {
-    .ledger-filter-choice,
-    .ledger-filter-chip .hu-icon-btn {
-      min-block-size: 44px;
-    }
-    .ledger-filter-chip .hu-icon-btn {
-      min-inline-size: 44px;
+    .ledger-filter-choice {
+      min-block-size: var(--control-hit-size);
     }
   }
   .ledger-recurring-actions {
@@ -323,12 +279,6 @@
   .ledger-recurring-actions ul {
     padding-inline-start: var(--space-4);
     overflow-wrap: anywhere;
-  }
-  .ledger-record-form > :is(.hu-modal-head, .hu-modal-footer) {
-    padding-block: var(--space-2);
-  }
-  .ledger-record-form .hu-modal-body {
-    padding-block: var(--space-3);
   }
   .ledger-record-tags {
     display: flex;
@@ -374,14 +324,6 @@
   }
   .ledger-calendar-grid td[data-calendar-selected] {
     background: var(--accent-soft);
-  }
-  .ledger-calendar-grid td > .hu-btn {
-    min-block-size: 27px;
-    padding: 0 var(--space-2);
-  }
-  .ledger-calendar-grid button[aria-current="date"] {
-    color: var(--accent-text);
-    font-weight: 700;
   }
   @container ledger-page (max-width: 760px) {
     .ledger-summary-grid[data-assets] {
