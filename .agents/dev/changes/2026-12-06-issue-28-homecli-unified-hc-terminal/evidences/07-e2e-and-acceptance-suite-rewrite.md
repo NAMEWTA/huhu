@@ -11,3 +11,7 @@
 ## Linux AppImage 普通终端
 
 开发构建 `8213f4cf39650e86065ae607470062739a91814b` 的 x64 AppImage SHA-256 为 `d17168fdc9ed548a3d0bdc313d815e0fbc346347266a98dba268d0670abe891f`。使用独立桌面环境和临时资料库，普通变量、终端输出和重连读回通过。固定命令批准、单次启动与撤销另行通过。跨平台 CI 与正式补丁仍待验收。[安装包普通终端](../../../../../temp/dev/2026-12-10-seven-release/appimage-editor-sheet-native.log) · [固定命令](../../../../../temp/dev/2026-12-10-seven-release/appimage-editor-sheet-rule.log)
+
+## 同一 AppImage 的六条安装包旅程
+
+`04119c4e4` 的用例在上述 `8213f4cf3` AppImage 上串行通过 6/6，包括 CLI、SSH、任务派遣与恢复新资料库。旧用例将预览细节写入运行历史预期，同时假设 CLI 导出的数据包携带插件启用偏好。修订后的用例在各自入口核对原数据和回执。[完整 6/6](../../../../../temp/dev/2026-12-10-seven-release/packaged-six-restored.log)
