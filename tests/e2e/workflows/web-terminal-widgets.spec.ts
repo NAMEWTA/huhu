@@ -261,9 +261,16 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
       if (frame.type === "mode" && frame.mode === "control") desktopControlId = frame.controlId;
     });
   });
+  // The browser owns public access to the session it launches. Leave the shell
+  // running while releasing its first attachment so the desktop takes control.
+  await openAgent(web);
+  await web.getByRole("button", { name: "新建会话", exact: true }).click();
+  await web.getByTestId("launch-shell").click();
+  await expect(web.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
+  await web.getByRole("button", { name: "工作台", exact: true }).first().click();
+  await web.getByTestId("workbench-tabs").getByRole("button", { name: /^关闭HomeCLI标签$/i }).click();
+  await expect(web.getByTestId("terminal-view")).toHaveCount(0);
   await openAgent(page);
-  await page.getByRole("button", { name: "新建会话", exact: true }).click();
-  await page.getByTestId("launch-shell").click();
   await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
   await expect.poll(() => desktopControlId).toMatch(/^[\da-f-]{36}$/i);
   const originalControl = desktopControlId!;
@@ -314,7 +321,7 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
 
   await page.getByRole("button", { name: "工作台", exact: true }).first().click();
   await expect(desktopTerminal).toBeHidden();
-  await page.getByTestId("workbench-tabs").getByRole("button", { name: "关闭homecli标签", exact: true }).click();
+  await page.getByTestId("workbench-tabs").getByRole("button", { name: /^关闭HomeCLI标签$/i }).click();
   await expect(desktopTerminal).toHaveCount(0);
   await expect.poll(() => serverControlReleased, { message: "候选 Engine 应通知观察者接管同一会话" }).toBe(true);
   await expect(webTerminal.getByTestId("terminal-observer")).toHaveCount(0);
@@ -330,7 +337,7 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
   await expect(webRows).not.toContainText(`former-controller:${pid}`);
   // A waiting desktop observer is first in line when the Web controller leaves; close it so the reload reclaims input.
   await page.getByRole("button", { name: "工作台", exact: true }).first().click();
-  await page.getByTestId("workbench-tabs").getByRole("button", { name: "关闭homecli标签", exact: true }).click();
+  await page.getByTestId("workbench-tabs").getByRole("button", { name: /^关闭HomeCLI标签$/i }).click();
   await expect(desktopTerminal).toHaveCount(0);
 
   await web.reload();

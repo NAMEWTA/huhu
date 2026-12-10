@@ -331,6 +331,15 @@ export async function openCandidateDesktop(options: { identityAttachment: string
       expect(endpoint).toEqual({ baseUrl: current.endpoint, vaultId: current.vaultId });
       return current;
     };
+    const confirmRestartedEngine = async (previousPid: number) => {
+      expect(previousPid).toBe(engine?.pid);
+      await expect.poll(() => fixtureProcessRunning(previousPid)).toBe(false);
+      const replacement = await readEngine();
+      expect(replacement.pid).not.toBe(previousPid);
+      expect(replacement.vaultId).toBe(engine?.vaultId);
+      engine = replacement;
+      return confirmEngine();
+    };
     const identity = await confirmEngine();
     const proof = await confirmCandidate(app, page);
     await test.info().attach(options.identityAttachment, {
@@ -338,7 +347,7 @@ export async function openCandidateDesktop(options: { identityAttachment: string
       contentType: "application/json",
     });
     opened = true;
-    return { app, page, vault, env, resources: candidate.resources, close, confirmEngine, confirmCore };
+    return { app, page, vault, env, resources: candidate.resources, close, confirmEngine, confirmRestartedEngine, confirmCore };
   }, [
     [
       "清理启动失败的候选桌面",

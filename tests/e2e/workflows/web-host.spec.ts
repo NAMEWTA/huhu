@@ -32,7 +32,7 @@ test.afterAll(disposeCandidate);
 
 async function openSharedApp(options: Parameters<typeof openCandidateDesktop>[0]) {
   if (packaged) return openCandidateDesktop(options);
-  return { ...(await openApp(options.vault ? { HUHU_VAULT: options.vault } : {}, options.prepareVault)), confirmEngine: undefined };
+  return { ...(await openApp(options.vault ? { HUHU_VAULT: options.vault } : {}, options.prepareVault)), confirmEngine: undefined, confirmRestartedEngine: undefined };
 }
 
 async function visitWebKey(page: Page, link: string, origin: string) {
@@ -736,6 +736,7 @@ test("P40 保持工具授权后停用插件", async () => {
     const next = await writerPid();
     expect(next).toBeGreaterThan(1);
     expect(next).not.toBe(previous);
+    if (desktop.confirmRestartedEngine) expect((await desktop.confirmRestartedEngine(previous)).pid).toBe(next);
     expect(await call<PluginStatus[]>(page, "plugins.list", {})).toContainEqual(expect.objectContaining({ id: "inbox", selectionSource: "user", desiredEnabled: false, runtimeState: "inactive" }));
     expect(await key()).toEqual(keyBefore);
     expect(await policy()).toEqual(accessBefore);
