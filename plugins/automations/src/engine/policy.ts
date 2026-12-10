@@ -1,4 +1,5 @@
 import {
+  DOMAIN_AUTOMATION_ACTIONS,
   AutomationObjectRefSchema,
   PluginDiagnosticReasonCodeSchema,
   PlanDraftSchema,
@@ -102,8 +103,8 @@ function canRead({ plan, principal, action }: PlanPolicyInput): boolean {
   return canReadPlan(plan, principal, action);
 }
 
-function hasWriteGrant(action: Pick<ActionDescriptor, "externalUse" | "workbenchUse">, principal: PolicyPrincipal, operation: Permission): boolean {
-  if (principal.vaultReadOnly || !principal.permissions.includes(operation)) return false;
+function hasWriteGrant(action: Pick<ActionDescriptor, "actionId" | "externalUse" | "workbenchUse">, principal: PolicyPrincipal, operation: Permission): boolean {
+  if (principal.vaultReadOnly || !principal.permissions.includes(operation) || (action.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal && principal.actingPlugin)) return false;
   switch (principal.identity[1]) {
     case "desktop":
       return true;
@@ -153,7 +154,10 @@ function mayUseOperation(input: PlanPolicyInput, operation: PlanOperation): bool
   if (operation === "delete" || !action) return false;
   if (plan.managementKind === "builtin" && !activeDefinition(input)?.operations.includes(operation)) return false;
   if (availability.state === "blocked") {
-    if (availability.reason !== "needs-adjustment" || !["update", "restoreDefaults", "pause"].includes(operation)) return false;
+    // A resume records the user's scheduling intent. The new terminal revision
+    // stays blocked until it is approved, so there is no reason to approve the paused revision first.
+    const resumeFixedTerminal = plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal && operation === "resume";
+    if (availability.reason !== "needs-adjustment" || (!resumeFixedTerminal && !["update", "restoreDefaults", "pause"].includes(operation))) return false;
   }
   switch (operation) {
     case "pause":

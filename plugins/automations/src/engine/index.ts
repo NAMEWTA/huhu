@@ -34,6 +34,7 @@ import { ScheduleGate } from "./schedule-gate.js";
 import { AutomationsService, hasLegacyTerminalEnvironment, TASK_SCAN_INSTRUCTIONS_LIMIT, type ActivationRecord, type AutomationsDeps, type TaskQueryLike } from "./service.js";
 import { ruleToolDescriptors, type GatewayPrincipalCheck } from "./rule-tools.js";
 import { registerTerminalEnvironments, type AutomationCredentialHost } from "./terminal-environment.js";
+import { registerTerminalPlan } from "./terminal-plan.js";
 
 export { AutomationsService } from "./service.js";
 export { ActionRegistry, AUTOMATIONS_HOST_SERVICE, type AutomationRegistration, type RegisteredAutomationAction } from "./action-registry.js";
@@ -280,7 +281,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     call: (capability, input, idempotencyKey) => api.call(capability, input, idempotencyKey ? { idempotencyKey } : undefined),
     launchTerminal: (ruleId, action, input, signal, expectedEnvironmentRevision) =>
       terminalEnvironments.use(ruleId, action, input, expectedEnvironmentRevision, async (env) => {
-        if (!env) return (await api.call("homecli.sessions.launch", input, { idempotencyKey: input.requestId, signal })) as { id: string };
         const agent = api.service<{ launch(request: typeof input & { env: Record<string, string> }, signal: AbortSignal): Promise<{ id: string }> }>("homecliProtectedTerminal");
         if (!agent) throw errors.invalidInput("homecli 的受保护启动服务不可用");
         return agent.launch({ ...input, env }, signal);
@@ -291,7 +291,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     allowsSchedule: gate.allows,
     zone,
   });
-  const terminalEnvironments = registerTerminalEnvironments(api, svc, opts.credentialHost, opts.taskScanPrincipalCurrent);
+  let runtime: ReturnType<typeof applyPlanRuntime>;
+  const terminalEnvironments = registerTerminalEnvironments(api, svc, opts.credentialHost, opts.taskScanPrincipalCurrent, {
+    read: (id) => runtime.plans.fixedTerminalPlan(id),
+    protectedEnvironmentChanged: (id) => api.events.publish("entity.changed", { kind: "automation-rule", id, op: "updated" }),
+  });
 
   const publishActivation = ({ ruleId, activationId, trigger, finishedAt }: ActivationRecord) => {
     if (finishedAt) api.events.publish("entity.changed", { kind: "automation-activation", id: activationId, op: "updated" });
@@ -312,14 +316,15 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     if (!isLegacyRule(rule)) throw errors.notFound("原普通规则不可用");
     return rule;
   };
-  const runtime = applyPlanRuntime(ctx, api, {
+  runtime = applyPlanRuntime(ctx, api, {
     gate,
     ...(opts.focusDeadline && { focusDeadline: opts.focusDeadline }),
     now,
     timeZone: zone,
     actionIds: () => [...Object.values(TASK_AUTOMATION_ACTIONS), ...Object.values(DOMAIN_AUTOMATION_ACTIONS), "mail.sync.refresh", "mail.draft.send", ...(opts.externalPlanActions?.() ?? [])],
     autostart: false,
-    userOwner: (action) => [DOMAIN_AUTOMATION_ACTIONS.prompt, DOMAIN_AUTOMATION_ACTIONS.homecliObserve].some((id) => id === action.actionId) ? { scope: "device", vaultId: api.vault.vaultId, machineId: mid } : { scope: "vault", vaultId: api.vault.vaultId },
+    fixedTerminalAvailability: terminalEnvironments.fixedPlanAvailability,
+    userOwner: (action) => [DOMAIN_AUTOMATION_ACTIONS.prompt, DOMAIN_AUTOMATION_ACTIONS.homecliObserve, DOMAIN_AUTOMATION_ACTIONS.terminal].some((id) => id === action.actionId) ? { scope: "device", vaultId: api.vault.vaultId, machineId: mid } : { scope: "vault", vaultId: api.vault.vaultId },
     ...(opts.planSourceReason && { sourceReason: opts.planSourceReason }),
     ...(opts.planCallerGrants && { callerGrants: opts.planCallerGrants }),
     ...(opts.planExternalRetry && { authorizeExternalRetry: opts.planExternalRetry }),
@@ -332,6 +337,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       return opts.planPrincipalCurrent?.(principal) === true;
     },
   });
+  registerTerminalPlan(api, terminalEnvironments.approvedFixedPlan);
   api.provide(TASK_AUTOMATION_ADMISSION_SERVICE, ((occurrenceId) => runtime.allowsSourceWork(occurrenceId)) satisfies TaskAutomationAdmission);
   api.provide("taskScheduleAdmission", runtime.allowsTaskDispatch);
   const selection: TaskAutomationSelectionService = {
@@ -448,6 +454,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
 
   const activate = async (ruleId: string, at: Date | null, assertCurrent?: () => void): Promise<ActivationRecord | null> => {
     legacyRule(ruleId);
+    if (!terminalEnvironments.hasProtectedEnvironment(ruleId)) throw errors.permissionDenied("无保护变量的固定终端命令请使用计划");
     return svc.activateTerminal(ruleId, at ? "schedule" : "manual", at, undefined, assertCurrent);
   };
   const scheduler = new Scheduler({
@@ -477,7 +484,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       legacyRules().map((r) => ({
         id: r.id,
         version: r.version,
-        enabled: r.data.enabled && !hasLegacyTerminalEnvironment(r.data.action),
+        enabled: r.data.enabled && !hasLegacyTerminalEnvironment(r.data.action) && terminalEnvironments.hasProtectedEnvironment(r.id),
         cron: r.data.trigger.cron,
         zone: currentZone,
         missedRunGraceMinutes: r.data.missedRunGraceMinutes,
@@ -560,6 +567,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       (action) => {
         legacyRule(i.id);
         assertRuleAction(c, action);
+        if (i.enabled && !terminalEnvironments.hasProtectedEnvironment(i.id)) throw errors.permissionDenied("无保护变量的固定终端命令请使用计划");
       },
       i.expectedVersion,
       () => c.signal.throwIfAborted(),
@@ -577,6 +585,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       signal.throwIfAborted();
       const { action } = legacyRule(id).data;
       assertRuleAction({ caller }, action);
+      if (!terminalEnvironments.hasProtectedEnvironment(id)) throw errors.permissionDenied("无保护变量的固定终端命令请使用计划");
       let a: ActivationRecord | null;
       if (isWorkbenchCaller(caller) && intentId === undefined && expectedVersion === undefined) {
         a = await activate(id, null);
