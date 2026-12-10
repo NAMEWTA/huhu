@@ -3,11 +3,6 @@
     margin-right: auto;
   }
 }
-@media (max-width: 1100px) {
-  .hu-knowledge-document-toolbar .hu-segmented-alt button {
-    padding: 4px 9px;
-  }
-}
 @media (max-width: 700px) {
   .hu-knowledge-document-toolbar > .hu-segmented-alt {
     flex: 1;
@@ -16,7 +11,6 @@
 @media (max-width: 700px) {
   .hu-knowledge-document-toolbar .hu-segmented-alt button {
     flex: 1;
-    padding: 4px 6px;
   }
 }
 * {
@@ -316,24 +310,6 @@ pre {
   font-size: 12px;
   margin-top: 8px;
 }
-.hu-home-task-card .hu-segmented-alt {
-  background: none;
-  border: 0;
-  padding: 0;
-}
-.hu-home-task-card .hu-segmented-alt button {
-  padding: 3px 8px;
-  min-height: 23px;
-  font-size: 12px;
-}
-.hu-home-task-card .hu-segmented-alt button.active {
-  background: var(--muted-bg);
-  box-shadow: none;
-}
-.hu-home-task-row .hu-badge {
-  font-size: 12px;
-  padding: 1px 6px;
-}
 .hu-focus-card .hu-badge {
   font-size: 12px;
 }
@@ -532,10 +508,6 @@ pre {
 .hu-knowledge-root .hu-resource-head .hu-search-box {
   font-size: 12px;
 }
-.hu-knowledge-root .hu-icon-btn.active {
-  background: var(--accent-soft);
-  color: var(--text);
-}
 .hu-knowledge-root .hu-empty-state {
   padding: 42px 18px;
 }
@@ -565,27 +537,8 @@ pre {
   font-size: 12px;
   margin-top: 7px;
 }
-.hu-knowledge-resource-footer .hu-btn {
-  font-size: 12px;
-  padding: 4px;
-  min-height: 28px;
-  gap: 5px;
-}
-.hu-knowledge-resource-footer .hu-btn svg {
-  width: 13px;
-}
 .hu-knowledge-document-toolbar > .hu-segmented-alt {
   flex-shrink: 0;
-}
-.hu-knowledge-document-toolbar .hu-segmented-alt button {
-  font-size: 12px;
-  padding: 3px 9px;
-  min-height: 26px;
-}
-.hu-knowledge-document-toolbar .hu-icon-btn {
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
 }
 .hu-knowledge-trash-banner .hu-btn {
   font-size: 12px;
@@ -593,13 +546,9 @@ pre {
 }
 .hu-knowledge-inspector-nav .hu-segmented-alt {
   width: 100%;
-  gap: 1px;
 }
 .hu-knowledge-inspector-nav .hu-segmented-alt button {
-  font-size: 12px;
-  padding: 4px 7px;
   flex: 1;
-  min-height: 27px;
 }
 .hu-knowledge-comment-compose .hu-btn {
   align-self: flex-end;
@@ -621,30 +570,15 @@ pre {
   line-height: 1.65;
 }
 .hu-knowledge-detail-section > .hu-btn {
-  font-size: 12px;
   display: flex;
   margin: 9px 0;
-}
-.hu-knowledge-inbox-detail-meta > .hu-icon-btn {
-  width: 27px;
-  height: 27px;
-  min-height: 27px;
-}
-.hu-knowledge-inbox-detail-meta > .hu-icon-btn svg {
-  width: 14px;
 }
 .hu-knowledge-inbox-bottom .hu-btn {
   font-size: 12px;
   min-height: 31px;
 }
 .hu-knowledge-converted-result .hu-btn {
-  font-size: 12px;
-  min-height: 28px;
-  padding: 4px 0;
   margin-right: 12px;
-}
-.hu-knowledge-converted-result .hu-btn svg {
-  width: 13px;
 }
 .hu-knowledge-dismissed-result .hu-btn {
   font-size: 12px;
@@ -668,11 +602,6 @@ pre {
   .hu-knowledge-quick-capture {
     margin-left: 23px;
     margin-right: 23px;
-  }
-}
-@media (max-width: 1050px) {
-  .hu-knowledge-resource-footer .hu-btn {
-    font-size: 12px;
   }
 }
 @media (max-width: 900px) {
@@ -717,37 +646,9 @@ pre {
   }
 }
 @media (max-width: 620px) {
-  .hu-knowledge-root .hu-page-head .hu-btn {
-    font-size: 12px;
-    padding: 5px 8px;
-    min-height: 30px;
-  }
-}
-@media (max-width: 620px) {
   .hu-knowledge-document-toolbar > .hu-segmented-alt {
     margin-right: auto;
   }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-inbox-detail-meta > .hu-icon-btn {
-    width: 23px;
-    height: 23px;
-    min-height: 23px;
-  }
-}
-@media (max-width: 620px) {
-  .hu-knowledge-inbox-detail-meta .hu-badge {
-    font-size: 12px;
-  }
-}
-.hu-knowledge-explorer-head > .row > .hu-icon-btn {
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
-}
-.hu-knowledge-explorer-head > .row > .hu-icon-btn svg {
-  width: 15px;
-  height: 15px;
 }
 .hu-knowledge-explorer-head .hu-search-box {
   min-height: 32px;
@@ -768,16 +669,6 @@ pre {
   min-height: 32px;
   font-size: 12px;
   justify-content: center;
-}
-.hu-knowledge-document-toolbar .hu-segmented-alt button {
-  font-size: 12px;
-  min-height: 28px;
-}
-.hu-knowledge-resource-footer .hu-btn {
-  font-size: 12px;
-}
-.hu-knowledge-resource-footer .hu-btn {
-  min-height: 28px;
 }
 .hu-knowledge-root .hu-page-head h1 {
   font-size: 21px;
@@ -810,11 +701,6 @@ pre {
     font-size: 12px;
   }
 }
-@media (max-width: 620px) {
-  .hu-knowledge-document-toolbar .hu-segmented-alt button {
-    font-size: 12px;
-  }
-}
 .hu-execution-module button,
 .hu-execution-module input,
 .hu-execution-module textarea,
@@ -826,12 +712,6 @@ pre {
 }
 .hu-execution-connection-route > .hu-btn {
   font-size: 12px;
-}
-.hu-execution-module .hu-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
 }
 .hu-execution-module .hu-badge > svg {
   flex-shrink: 0;
@@ -857,30 +737,6 @@ pre {
     font-size: 12px;
   }
 }
-@media (max-width: 800px) {
-  .hu-execution-module .hu-page-head .hu-page-actions .hu-icon-btn {
-    width: 27px;
-    height: 27px;
-    min-height: 27px;
-  }
-}
-@media (max-width: 800px) {
-  .hu-execution-module .hu-page-head .hu-page-actions .hu-icon-btn svg {
-    width: 14px;
-  }
-}
-@media (max-width: 800px) {
-  .hu-execution-module .hu-segmented-alt button {
-    font-size: 12px;
-    padding-left: 8px;
-    padding-right: 8px;
-  }
-}
-@media (max-width: 800px) {
-  .hu-execution-module .hu-segmented-alt button > svg {
-    width: 12px;
-  }
-}
 .hu-execution-module .hu-page-head p {
   font-size: 12px;
 }
@@ -893,11 +749,6 @@ pre {
 }
 .hu-safe-detail-body > .hu-btn {
   align-self: flex-start;
-}
-.hu-secret-value .hu-icon-btn {
-  width: 27px;
-  height: 27px;
-  min-height: 27px;
 }
 .hu-settings-section {
   padding: 24px;
@@ -1249,19 +1100,6 @@ select[aria-invalid="true"]:focus-visible {
   font-size: 24px;
   line-height: 1.45;
 }
-.hu-home-task-card .hu-segmented-alt {
-  padding: 3px;
-  border: 1px solid transparent;
-  background: var(--muted-bg);
-}
-.hu-home-task-card .hu-segmented-alt button {
-  min-height: 24px;
-  font-size: 12px;
-  padding: 3px 9px;
-}
-.hu-home-task-row .hu-badge {
-  font-size: var(--fs-meta);
-}
 .hu-focus-card .hu-badge {
   font-size: var(--fs-meta);
 }
@@ -1280,23 +1118,12 @@ select[aria-invalid="true"]:focus-visible {
   height: 28px;
   min-height: 28px;
 }
-.hu-knowledge-document-toolbar .hu-segmented-alt button {
-  min-height: 26px;
-  padding: 4px 9px;
-  font-size: 12px;
-}
 .hu-knowledge-root .hu-view-content > .hu-page-head {
   padding: 24px var(--page-gutter) 20px;
 }
 .hu-knowledge-root .hu-view-content > .hu-page-head h1 {
   font-size: 22px;
   font-weight: 600;
-}
-.hu-knowledge-resource-footer .hu-btn {
-  min-height: 28px;
-  font-size: 12px;
-  padding: 3px 8px;
-  line-height: 20px;
 }
 @media (max-width: 1440px) {
   .hu-home-content .hu-page-head {
@@ -1374,13 +1201,6 @@ select[aria-invalid="true"]:focus-visible {
   .hu-setting-row {
     flex-wrap: wrap;
     gap: 12px;
-  }
-}
-@media (max-width: 560px) {
-  .hu-home-task-row .hu-badge {
-    font-size: 12px;
-    padding-left: 4px;
-    padding-right: 4px;
   }
 }
 @media (hover: none) {
