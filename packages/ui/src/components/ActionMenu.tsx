@@ -17,6 +17,7 @@ export interface MenuAction {
 }
 
 export interface ActionMenuProps extends Pick<AnchoredPopoverProps, "anchor" | "point" | "align" | "open" | "onOpenChange" | "onClosed" | "resolveReturnFocus"> {
+  id?: string;
   "data-testid"?: string;
   items: readonly MenuAction[];
   label: string;

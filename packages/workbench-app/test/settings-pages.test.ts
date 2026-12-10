@@ -43,7 +43,7 @@ describe("设置页：清单与 UI 注册对齐（SF-06）", () => {
     expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance", "safe", "versioning"]);
     r.setEnabledPlugins(["versioning"]);
     expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance", "versioning"]);
-    r.setEnabledPlugins(null);
+    r.setEnabledPlugins("pending");
     expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance"]);
     r.removePlugin("safe");
     r.setEnabledPlugins(["safe", "versioning"]);

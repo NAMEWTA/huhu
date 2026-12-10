@@ -1,6 +1,6 @@
 import { ActionMenu, Button, IconButton } from "@huhu/ui";
 import { Mail, MoreHorizontal, RefreshCw, type LucideProps } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { forwardRef, useId, useRef, useState } from "react";
 
 export type MailAccountAction = "repair" | "rename" | "remove";
 export type MailAccountStatus = { text: string; warning?: boolean };
@@ -10,9 +10,9 @@ const accountActions: { kind: MailAccountAction; label: string }[] = [
   { kind: "remove", label: "删除邮箱" },
 ];
 
-function RefreshSpinner({ className = "", ...props }: LucideProps) {
-  return <RefreshCw {...props} className={`hu-spin ${className}`.trim()} />;
-}
+const RefreshSpinner = forwardRef<SVGSVGElement, LucideProps>(function RefreshSpinner({ className = "", ...props }, ref) {
+  return <RefreshCw ref={ref} {...props} className={`hu-spin ${className}`.trim()} />;
+});
 
 export function MailAccountRow({
   accountId,

@@ -61,9 +61,10 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
 
   return (
     <div className="hu-home-task-card" data-testid="card-tasks">
-      {earlyCompletion ? (
+      {earlyCompletion && settings.data?.dateTime.zone ? (
         <EarlyTaskCompletionDialog
           task={earlyCompletion}
+          zone={settings.data.dateTime.zone}
           onCancel={() => setEarlyCompletion(null)}
           onConfirm={() => {
             setEarlyCompletion(null);

@@ -71,7 +71,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     if (requested?.source.object.kind === "ledger-recurring") {
       try {
         const ids: unknown = JSON.parse(requested.source.object.id);
-        if (Array.isArray(ids) && ids.length === 2 && ids.every((v) => typeof v === "string")) setSource({ bookId: ids[0], planId: requested.planId });
+        if (Array.isArray(ids) && ids.length === 2 && typeof ids[0] === "string" && typeof ids[1] === "string") setSource({ bookId: ids[0], planId: requested.planId });
       } catch {
         /* The source object is no longer addressable. */
       }

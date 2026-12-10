@@ -1,4 +1,4 @@
-import { ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
+import { LedgerCurrency, ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
 import {
   ActionMenu,
   Banner,
@@ -41,7 +41,7 @@ type Editor = { book: Book; row?: RecordView };
 type Batch = { input: z.infer<typeof InputBatch>; preview: BatchPreview };
 const textFilterKeys = ["toAccountId", "categoryId", "tagId", "payee", "memo"] as const;
 
-function resolveRecordAmounts(min: string, max: string, currency: string | undefined) {
+function resolveRecordAmounts(min: string, max: string, currency: RecordFilters["currency"]) {
   if (!min && !max) return {};
   if (!currency) return { error: "筛选金额时请选择对应币种" };
   try {
@@ -95,6 +95,7 @@ export function RecordsSection({
   closeLinkedRecord(): void;
   openResource(path: string): void;
 }) {
+  const dialogForm = useId();
   const [picked, setPicked] = useState<Pick<RecordFilters, "types" | "accountIds">>({});
   const [dates, setDates] = useState<DateRange | null>(null);
   const [offset, setOffset] = useState<boolean>();
@@ -106,7 +107,7 @@ export function RecordsSection({
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const bookCurrencies = new Set(view?.accounts.map(({ currency }) => currency) ?? [book.defaultCurrency]);
   const inferredCurrency = bookCurrencies.size === 1 ? bookCurrencies.values().next().value : undefined;
-  const chosenCurrency = formValues["currency"] || undefined;
+  const chosenCurrency = LedgerCurrency.safeParse(formValues["currency"]).data;
   const range = resolveRecordAmounts(formValues["min"]?.trim() ?? "", formValues["max"]?.trim() ?? "", chosenCurrency ?? inferredCurrency);
   const currency = chosenCurrency ?? range.currency;
   const filters: RecordFilters = {
