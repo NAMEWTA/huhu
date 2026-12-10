@@ -1,0 +1,12 @@
+/** Shared motion treatments applied directly to the recipient's semantic element. */
+export const controlMotion = {
+  fadeIn: "hu-motion-fade-in",
+  popIn: "hu-motion-pop-in",
+  count: "hu-motion-count",
+  opacity: "hu-motion-opacity",
+  highlight: "hu-motion-highlight",
+  chevron: "hu-motion-chevron",
+  disclosure: "hu-motion-disclosure",
+  reveal: "hu-motion-reveal",
+  compactGroup: "hu-motion-compact-group",
+} as const;

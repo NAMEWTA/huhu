@@ -1,0 +1,101 @@
+.hu-motion-fade-in {
+  animation: hu-motion-fade-in var(--motion-soft-enter) var(--ease-out) both;
+}
+
+.hu-motion-pop-in {
+  animation: hu-motion-pop-in var(--motion-soft-enter) var(--ease-spring-snappy) both;
+}
+
+.hu-motion-count {
+  font-variant-numeric: tabular-nums;
+  animation: hu-motion-pop-in var(--motion-soft-enter) var(--ease-out) both;
+}
+
+.hu-motion-opacity {
+  transition: opacity var(--motion-opacity-fast) var(--ease-out);
+}
+
+.hu-motion-highlight {
+  transition:
+    background-color var(--motion-opacity-fast) var(--ease-out),
+    border-color var(--motion-opacity-fast) var(--ease-out);
+}
+
+.hu-motion-chevron {
+  rotate: var(--hu-chevron-closed, 0deg);
+  transition: rotate var(--motion-spatial-fast) var(--ease-spring-snappy);
+}
+[aria-expanded="true"] > .hu-motion-chevron,
+details[open] > summary > .hu-motion-chevron {
+  rotate: var(--hu-chevron-open, 90deg);
+}
+
+.hu-motion-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--motion-spatial-move) var(--ease-out),
+    opacity var(--motion-opacity-fast) var(--ease-out);
+}
+.hu-motion-reveal[data-visible] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.hu-motion-reveal > :first-child {
+  min-block-size: 0;
+  overflow: clip;
+}
+
+@supports (interpolate-size: allow-keywords) and selector(::details-content) {
+  .hu-motion-disclosure {
+    interpolate-size: allow-keywords;
+  }
+  .hu-motion-disclosure::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size var(--motion-spatial-move) var(--ease-out),
+      content-visibility var(--motion-spatial-move) allow-discrete;
+  }
+  .hu-motion-disclosure[open]::details-content {
+    block-size: auto;
+  }
+}
+
+@supports (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
+  .hu-motion-compact-group {
+    interpolate-size: allow-keywords;
+    block-size: auto;
+    transition:
+      block-size var(--motion-spatial-fast) var(--ease-out),
+      display var(--motion-spatial-fast) allow-discrete;
+  }
+  .hu-motion-compact-group[hidden] {
+    block-size: 0;
+  }
+  @starting-style {
+    .hu-motion-compact-group:not([hidden]) {
+      block-size: 0;
+    }
+  }
+}
+
+@keyframes hu-motion-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hu-motion-pop-in {
+  from {
+    opacity: 0;
+    scale: calc(1 - var(--motion-distance) * 0.15);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
