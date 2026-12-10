@@ -1560,7 +1560,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       const runs = () => call<TaskDispatchView[]>("tasks.dispatch.list", { taskId });
 
       const scan = TASK_AUTOMATION_ACTIONS.scan;
-      const planQuery = { actionId: scan, managementKind: "user" };
+      const planQuery = { actionId: scan, managementKind: "user", limit: 20 };
       const readPlans = () => call<{ plans: (PlanRef & { title: string })[] }>("automations.plans.list", planQuery);
       const scanReceipts = (operationRef: string) => call<{ executions: { receipt: TaskDispatchView }[] }>("tasks.automation.receipt", { operationRef });
       const center = page.getByTestId("automations-module");
@@ -1586,7 +1586,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       await expect(page.getByText("已受理运行请求", { exact: true })).toBeVisible();
 
       type Recorded = { occurrenceId: string; operationRef: string; timing: { trigger: string } };
-      const planHistory = () => call<{ occurrences: Recorded[] }>("automations.plans.history", { planId: plan.planId });
+      const planHistory = () => call<{ occurrences: Recorded[] }>("automations.plans.history", { planId: plan.planId, limit: 20 });
       await expect.poll(async () => (await planHistory()).occurrences).toMatchObject([{ timing: { trigger: "manual" } }]);
       const first = (await planHistory()).occurrences[0]!;
       await expect.poll(() => scanReceipts(first.operationRef)).toMatchObject({ executions: [{ receipt: { taskId } }] });
