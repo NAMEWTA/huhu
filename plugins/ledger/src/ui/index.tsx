@@ -1,5 +1,5 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { Banner, Button, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback } from "@huhu/ui";
+import { DialogPresence, Banner, Button, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback } from "@huhu/ui";
 import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleContribution, type ModuleProps } from "@huhu/workbench";
 import { BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings2, Target, Wallet } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -296,9 +296,9 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
       <LedgerHeader.Provider value={{ controls, status }}>
         <CrossfadeSwitch className="ledger-sections" activeKey={pageKey} panes={[{ key: pageKey, node: page }]} />
       </LedgerHeader.Provider>
-      {editor && (
+      <DialogPresence>{(presentation) => editor && (
         <Dialog
-          open
+          {...presentation}
           title={editor.mode === "create" ? "新建账本" : editor.mode === "rename" ? "重命名账本" : "删除账本"}
           onClose={() => {
             if (!working) setEditor(undefined);
@@ -349,7 +349,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
             )}
           </form>
         </Dialog>
-      )}
+      )}</DialogPresence>
     </div>
   );
 }

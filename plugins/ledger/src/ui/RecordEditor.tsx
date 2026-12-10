@@ -1,5 +1,5 @@
 import { ledgerBusinessDate, ledgerDecimalToMinor, ledgerMinorToDecimal, ledgerSourceTime } from "@huhu/contracts";
-import { Button, CalendarDateField, Dialog, FormDialog, Select } from "@huhu/ui";
+import { type DialogPresentation, Button, CalendarDateField, Dialog, FormDialog, Select } from "@huhu/ui";
 import { createRequestId, useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { Book } from "../shared/books.js";
@@ -192,7 +192,7 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
   );
 }
 
-export function AttachmentsDialog({ book, recordId, readOnly, onClose }: { book: Book; recordId: string; readOnly: boolean; onClose(): void }) {
+export function AttachmentsDialog({ presentation, book, recordId, readOnly, onClose }: { book: Book; recordId: string; readOnly: boolean; onClose(): void } & { presentation?: DialogPresentation }) {
   const query = useCapability<RecordView>("ledger.records.get", { bookId: book.id, recordId });
   const action = useLedgerAction();
   const [file, setFile] = useState<File>();
@@ -241,7 +241,7 @@ export function AttachmentsDialog({ book, recordId, readOnly, onClose }: { book:
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title="流水凭证"
       error={action.error ?? query.error?.message}
       onClose={() => {

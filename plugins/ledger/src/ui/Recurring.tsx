@@ -1,5 +1,5 @@
 import { ledgerBusinessDate, ledgerDecimalToMinor, PlanMutationResultSchema, type PlanOperationInput } from "@huhu/contracts";
-import { Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Select, SwipeCategoryBar } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Select, SwipeCategoryBar } from "@huhu/ui";
 import { randomUuidV4, useCapability, useEngine, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
@@ -251,8 +251,8 @@ export function LedgerRecurringPage({
         renderPanel={(category) => (category === "loan" ? loans : fixedCycles)}
       />
 
-      {calendar?.plan ? (
-        <Dialog open title="修改固定收支日历" error={action.error} onClose={() => { if (!action.working) setCalendar(null); }}>
+      <DialogPresence>{(presentation) => calendar?.plan ? (
+        <Dialog {...presentation} title="修改固定收支日历" error={action.error} onClose={() => { if (!action.working) setCalendar(null); }}>
           <form className="hu-stack" onSubmit={async (event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
@@ -270,11 +270,11 @@ export function LedgerRecurringPage({
             <Button type="submit" variant="primary" disabled={action.working}>保存日历</Button>
           </form>
         </Dialog>
-      ) : null}
-      {previewId ? <Preview bookId={book.id} ruleId={previewId} close={() => setPreviewId(null)} /> : null}
-      {deleting ? (
+      ) : null}</DialogPresence>
+      <DialogPresence>{(presentation) => previewId ? <Preview presentation={presentation} bookId={book.id} ruleId={previewId} close={() => setPreviewId(null)} /> : null}</DialogPresence>
+      <DialogPresence>{(presentation) => deleting ? (
         <Dialog
-          open
+          {...presentation}
           title="删除固定收支计划"
           error={action.error}
           initialFocusRef={keepPlan}
@@ -307,10 +307,10 @@ export function LedgerRecurringPage({
         >
           <p>删除「{deleting.title}」的未来计划，保留已生成的流水和期次回执。</p>
         </Dialog>
-      ) : null}
-      {draft ? (
+      ) : null}</DialogPresence>
+      <DialogPresence>{(presentation) => draft ? (
         <Dialog
-          open
+          {...presentation}
           title="新建固定收支"
           error={action.error}
           onClose={() => {
@@ -359,15 +359,15 @@ export function LedgerRecurringPage({
             </LedgerField>
           </form>
         </Dialog>
-      ) : null}
+      ) : null}</DialogPresence>
     </LedgerLayout>
   );
 }
 
-function Preview({ bookId, ruleId, close }: { bookId: string; ruleId: string; close(): void }) {
+function Preview({ presentation, bookId, ruleId, close }: { bookId: string; ruleId: string; close(): void } & { presentation?: DialogPresentation }) {
   const preview = useCapability<RecurringPreview>("ledger.recurring.preview", { bookId, ruleId });
   return (
-    <Dialog open title="预览固定收支补期" onClose={close} error={preview.error?.message}>
+    <Dialog {...(presentation ?? { open: true })} title="预览固定收支补期" onClose={close} error={preview.error?.message}>
       {preview.isPending ? <p role="status">正在读取原期次…</p> : null}
       {preview.data ? (
         <>

@@ -1,5 +1,5 @@
 import { LedgerAccount, ledgerDecimalToMinor, ledgerMinorToDecimal } from "@huhu/contracts";
-import { Banner, Button, CalendarDateField, DataTable, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, Banner, Button, CalendarDateField, DataTable, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -189,9 +189,9 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
           />
         )}
       </section>
-      {editor && (
+      <DialogPresence>{(presentation) => editor && (
         <Dialog
-          open
+          {...presentation}
           title={editor.kind === "balance" ? "校准余额" : editor.kind === "dictionary" ? "编辑分类与标签" : editor.row ? "编辑资金账户" : "新增资金账户"}
           onClose={() => {
             if (!action.working) setEditor(undefined);
@@ -301,7 +301,7 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
             )}
           </form>
         </Dialog>
-      )}
+      )}</DialogPresence>
     </LedgerLayout>
   );
 }

@@ -1,4 +1,4 @@
-import { DataTable, Dialog, Field, Select, StepFlow, useRetainedValue } from "@huhu/ui";
+import { type DialogPresentation, DataTable, Dialog, Field, Select, StepFlow, useRetainedValue } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { createRequestId, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -30,7 +30,7 @@ async function detectStatement(file: File): Promise<BillSource> {
   return "csv";
 }
 
-export function ImportWizard({ view, onClose }: { view: AccountsView; onClose(): void }) {
+export function ImportWizard({ presentation, view, onClose }: { view: AccountsView; onClose(): void } & { presentation?: DialogPresentation }) {
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
   const [sourceZone, setSourceZone] = useState<string | null>(null);
@@ -434,7 +434,7 @@ export function ImportWizard({ view, onClose }: { view: AccountsView; onClose():
 
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       compact
       wide={!choosingSource && !result}
       title="导入账单"

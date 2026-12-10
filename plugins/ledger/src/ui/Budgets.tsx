@@ -1,5 +1,5 @@
 import { ledgerDecimalToMinor, ledgerMinorToDecimal } from "@huhu/contracts";
-import { Banner, Button, CalendarDateField, Card, DataTable, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Banner, Button, CalendarDateField, Card, DataTable, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -207,9 +207,9 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
           />
         </>
       )}
-      {dialog?.kind === "detail" && <BudgetDetails query={{ ...query, budgetId: dialog.budget.id }} budget={dialog.budget} view={view} readOnly={readOnly} openResource={openResource} close={() => setDialog(undefined)} />}
-      {dialog?.kind === "edit" && (
-        <BudgetEditor
+      <DialogPresence>{(presentation) => dialog?.kind === "detail" && <BudgetDetails presentation={presentation} query={{ ...query, budgetId: dialog.budget.id }} budget={dialog.budget} view={view} readOnly={readOnly} openResource={openResource} close={() => setDialog(undefined)} />}</DialogPresence>
+      <DialogPresence>{(presentation) => dialog?.kind === "edit" && (
+        <BudgetEditor presentation={presentation}
           view={view}
           budgets={dialog.budgets}
           revision={dialog.revision}
@@ -223,13 +223,13 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
             setNotice(`已保存 ${count} 项预算。`);
           }}
         />
-      )}
-      {dialog?.kind === "copy" && <BudgetCopy bookId={book.id} revision={dialog.revision} period={period} locked={locked} close={() => setDialog(undefined)} />}
+      )}</DialogPresence>
+      <DialogPresence>{(presentation) => dialog?.kind === "copy" && <BudgetCopy presentation={presentation} bookId={book.id} revision={dialog.revision} period={period} locked={locked} close={() => setDialog(undefined)} />}</DialogPresence>
     </LedgerLayout>
   );
 }
 
-function BudgetDetails({
+function BudgetDetails({ presentation,
   query,
   budget,
   view,
@@ -243,7 +243,7 @@ function BudgetDetails({
   readOnly: boolean;
   openResource(path: string): void;
   close(): void;
-}) {
+} & { presentation?: DialogPresentation }) {
   const [page, setPage] = useState(1);
   const [slice, setSlice] = useState<{ label: string; categoryId: string | null; from?: string; to?: string }>();
   const caption = useId();
@@ -273,7 +273,7 @@ function BudgetDetails({
   };
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       wide
       title={`预算明细 · ${budget.definition.name}`}
       onClose={close}
@@ -363,7 +363,7 @@ function BudgetDetails({
   );
 }
 
-function BudgetEditor({
+function BudgetEditor({ presentation,
   view,
   budgets,
   revision,
@@ -381,7 +381,7 @@ function BudgetEditor({
   locked: boolean;
   close(): void;
   saved(count: number): void;
-}) {
+} & { presentation?: DialogPresentation }) {
   const formId = useId();
   const action = useLedgerAction();
   const drafts = budgets.length ? budgets : [{ id: undefined, definition: undefined }];
@@ -420,7 +420,7 @@ function BudgetEditor({
   };
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       wide
       title={budgets.length ? "批量编辑预算" : "新增预算"}
       onClose={dismiss}
@@ -526,7 +526,7 @@ function nextMonth(period: string, offset: number) {
   return `${String(year + Math.floor(monthIndex / 12)).padStart(4, "0")}-${months[monthIndex % 12]}`;
 }
 
-function BudgetCopy({ bookId, revision, period, locked, close }: { bookId: string; revision: string; period: string; locked: boolean; close(): void }) {
+function BudgetCopy({ presentation, bookId, revision, period, locked, close }: { bookId: string; revision: string; period: string; locked: boolean; close(): void } & { presentation?: DialogPresentation }) {
   const formId = useId();
   const action = useLedgerAction();
   const [targets, setTargets] = useState(1);
@@ -552,7 +552,7 @@ function BudgetCopy({ bookId, revision, period, locked, close }: { bookId: strin
   };
   return (
     <Dialog
-      open
+      {...(presentation ?? { open: true })}
       title="跨月复制固定预算"
       onClose={dismiss}
       error={action.error}
