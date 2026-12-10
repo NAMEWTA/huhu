@@ -1,8 +1,8 @@
 import { host, terminalToken } from "@huhu/workbench";
-import { Badge, Button, IconButton, TerminalView, type TerminalConnectionState, type TerminalControl } from "@huhu/ui";
+import { Badge, Button, IconButton, MobileTerminalControls, TerminalView, type TerminalConnectionState, type TerminalControl, type TerminalInput } from "@huhu/ui";
 import type { EngineEndpoint } from "@huhu/workbench";
 import { ArrowLeft, Folder, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { agentActivity, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { SessionMarker } from "./SessionMarker.js";
 import { AgentIcon } from "./AgentIcon.js";
@@ -60,6 +60,8 @@ export function LiveWorkspaceTerminal({
 }) {
   const [state, setState] = useState<TerminalConnectionState>("connecting");
   const [control, setControl] = useState<TerminalControl>();
+  const [input, setInput] = useState<TerminalInput>();
+  const onTerminalInput = useCallback((next: TerminalInput | undefined) => setInput(() => next), []);
   useEffect(() => {
     if (!offline && !invalid && !ended) return;
     setControl(undefined);
@@ -69,6 +71,7 @@ export function LiveWorkspaceTerminal({
   const preferences = useTerminalPreferences();
   const display = useMemo(() => terminalDisplay(preferences), [preferences]);
   const { agent, owner, sessionId, request, error } = selection;
+  const terminalLabel = `${agent.address ?? agent.title} 终端`;
   const finished = ended || state === "ended";
   const disconnected = !finished && !invalid && (offline || state === "lost" || !!error);
   const label = invalid ? "原进程已失效" : finished ? "进程已退出" : disconnected ? "待核对" : state !== "open" ? "正在附着" : control?.canInput ? "已附着 · 可交互输入" : "已附着";
@@ -139,6 +142,9 @@ export function LiveWorkspaceTerminal({
             {disconnected && !offline && <Button onClick={onReconnect}>重新附着</Button>}
           </div>
         ) : null}
+        {sessionId && input && control?.canInput && state === "open" && visible && !finished && !disconnected && !invalid && (
+          <MobileTerminalControls key={sessionId} input={input} target={terminalLabel} host={new URL(endpoint.baseUrl, window.location.href).host} />
+        )}
         {sessionId && !invalid && (
           <TerminalView
             writeClipboard={host()?.copyText}
@@ -147,11 +153,12 @@ export function LiveWorkspaceTerminal({
             sessionId={sessionId}
             visible={visible && !finished}
             paused={offline}
-            ariaLabel={`${agent.address ?? agent.title} 终端`}
+            ariaLabel={terminalLabel}
             displayOptions={display}
             {...(!selection.retainNavigationFocus && { focusRequest: request })}
             onConnectionStateChange={setState}
             onTerminalControl={setControl}
+            onTerminalInput={onTerminalInput}
           />
         )}
       </section>

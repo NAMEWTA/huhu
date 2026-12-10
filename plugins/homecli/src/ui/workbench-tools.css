@@ -1231,6 +1231,20 @@
     min-height: 0;
     min-width: 0;
   }
+  .homecli-scoped-terminal:has(> .hu-terminal-mobile-controls) {
+    display: flex;
+    flex-direction: column;
+  }
+  .homecli-scoped-terminal:has(> .hu-terminal-mobile-controls) > .hu-terminal-wrap {
+    flex: 1;
+    min-block-size: 0;
+  }
+  :is(.homecli-scoped-terminal, .homecli-live-terminal) > .hu-terminal-mobile-controls {
+    flex: none;
+    max-block-size: 45%;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
   .homecli-terminal-transfer-status {
     position: absolute;
     inset: auto 0.25rem 0.25rem;

@@ -1,4 +1,4 @@
-import { Button, readClipboardText, TerminalView, useTextCopy, type TerminalControl, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
+import { Button, MobileTerminalControls, readClipboardText, TerminalView, useTextCopy, type TerminalControl, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
 import { host, useEngine } from "@huhu/workbench";
 import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,16 +16,19 @@ function encoded(bytes: Uint8Array) {
   return btoa(chunks.join(""));
 }
 
-export function ScopedTerminal({ workspace, ...props }: TerminalViewProps & { workspace?: TerminalWorkspace | undefined }) {
+export function ScopedTerminal({ workspace, mobileControls = true, ...props }: TerminalViewProps & { workspace?: TerminalWorkspace | undefined; mobileControls?: boolean }) {
   const writeClipboard = host()?.copyText;
-  return workspace ? <ControlledScopedTerminal workspace={workspace} {...props} writeClipboard={writeClipboard} /> : <TerminalView {...props} writeClipboard={writeClipboard} />;
+  return workspace ? <ControlledScopedTerminal key={props.sessionId} workspace={workspace} mobileControls={mobileControls} {...props} writeClipboard={writeClipboard} /> : <TerminalView {...props} writeClipboard={writeClipboard} />;
 }
 
-function ControlledScopedTerminal({ workspace, onTerminalControl, ...props }: TerminalViewProps & { workspace: TerminalWorkspace }) {
+function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl, onTerminalInput, ...props }: TerminalViewProps & { workspace: TerminalWorkspace; mobileControls: boolean }) {
   const engine = useEngine();
   const preferences = useTerminalPreferences();
   const display = useMemo(() => terminalDisplay(preferences), [preferences]);
   const input = useRef<TerminalInput | undefined>(undefined);
+  const [mobileInput, setMobileInput] = useState<TerminalInput>();
+  const originalInput = useRef(onTerminalInput);
+  originalInput.current = onTerminalInput;
   const control = useRef<TerminalControl | undefined>(undefined);
   const [feedback, setFeedback] = useState<string>();
   const [pasteFocus, setPasteFocus] = useState(0);
@@ -44,6 +47,8 @@ function ControlledScopedTerminal({ workspace, onTerminalControl, ...props }: Te
   }, [menu]);
   const setInput = useCallback((next: TerminalInput | undefined) => {
     input.current = next;
+    setMobileInput(() => next);
+    originalInput.current?.(next);
   }, []);
 
   async function receive(files: File[]) {
@@ -106,6 +111,9 @@ function ControlledScopedTerminal({ workspace, onTerminalControl, ...props }: Te
         void receive([...event.clipboardData.files]);
       }}
     >
+      {mobileControls && mobileInput && control.current?.canInput && props.visible !== false && !props.paused && !props.observe && (
+        <MobileTerminalControls key={props.sessionId} input={mobileInput} target={props.ariaLabel} host={new URL(props.baseUrl, window.location.href).host} />
+      )}
       <TerminalView
         {...props}
         {...(pasteFocus > 0 && { focusRequest: JSON.stringify([props.focusRequest, pasteFocus]) })}
@@ -116,6 +124,7 @@ function ControlledScopedTerminal({ workspace, onTerminalControl, ...props }: Te
         onTerminalInput={setInput}
         onTerminalControl={(next) => {
           control.current = next;
+          if (!next?.canInput) setMobileInput(undefined);
           onTerminalControl?.(next);
         }}
       />

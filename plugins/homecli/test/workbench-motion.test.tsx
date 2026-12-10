@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useRef, useState, type ReactNode } from "react";
-import { CrossfadeSwitch, MotionProvider, type MotionPreference, type TerminalConnectionState, type TerminalControl } from "@huhu/ui";
-import { CapabilityError } from "@huhu/workbench";
+import { CrossfadeSwitch, MotionProvider, type MotionPreference, type TerminalViewProps } from "@huhu/ui";
+import { CapabilityError, createUiStore } from "@huhu/workbench";
+import { BrowserNavigation, createBrowserNavigation } from "@huhu/workbench/web-location";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { AssignSessionDialog } from "../src/ui/AssignSessionDialog.js";
@@ -18,6 +19,7 @@ import type { WorkbenchAgent } from "../src/shared/workbench-agents.js";
 import { LiveWorkspaceTerminal } from "../src/ui/LiveWorkspaceTerminal.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
 import { LaunchMenu } from "../src/ui/LaunchMenu.js";
+import { ScopedTerminal } from "../src/ui/ScopedTerminal.js";
 import { emptyAgentSettings } from "../src/shared/settings.js";
 import { rememberSpaceFocus, rememberSpaceSelection, readSpaceSelection } from "../src/ui/space-navigation.js";
 import { TargetHistory } from "../src/ui/TargetHistory.js";
@@ -34,7 +36,7 @@ const fake = vi.hoisted(() => ({
   fetching: new Set<string>(),
   call: vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({})),
   historyReads: vi.fn(),
-  terminalView: vi.fn<(props: { onConnectionStateChange?: (state: TerminalConnectionState) => void; onTerminalControl?: (control: TerminalControl) => void }) => void>(),
+  terminalView: vi.fn<(props: TerminalViewProps) => void>(),
   qc: { cancelQueries: vi.fn(async () => undefined), invalidateQueries: vi.fn(async () => undefined), getQueryData: vi.fn(), setQueryData: vi.fn() },
   refetch: vi.fn(async () => undefined),
 }));
@@ -61,7 +63,7 @@ vi.mock("@huhu/workbench", async (original) => {
 });
 vi.mock("@huhu/ui", async (original) => ({
   ...(await original<typeof import("@huhu/ui")>()),
-  TerminalView: (props: { visible: boolean; paused?: boolean; onConnectionStateChange?: (state: TerminalConnectionState) => void; onTerminalControl?: (control: TerminalControl) => void }) => {
+  TerminalView: (props: TerminalViewProps) => {
     fake.terminalView(props);
     return <div data-testid="homecli-pty" data-visible={props.visible} data-paused={props.paused} />;
   },
@@ -439,6 +441,104 @@ test("手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实�
   expect(outer.querySelector('[data-testid="homecli-sidebar-drawer"]')).toBeNull();
   expect(outer.querySelector('aside[aria-label="Home CLI 导航"]')).not.toBeNull();
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+});
+
+test("浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端", async () => {
+  const media = new EventTarget();
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(media, { matches: query === "(width < 820px)" }));
+  const other = { ...space, id: "other", name: "另一工作区" };
+  fake.data.set("homecli.workspaces.local.list", [other, space]);
+  fake.data.set("homecli.layout.local.get", {
+    spaceId: space.id,
+    writable: true,
+    version: 1,
+    layout: {
+      tabs: [
+        { id: "first", pane: { kind: "leaf", id: "first-pane", sessionId: "first-session" } },
+        { id: "second", pane: { kind: "leaf", id: "second-pane", sessionId: "second-session" } },
+      ],
+    },
+  });
+  fake.data.set("homecli.sessions.list", [
+    { id: "first-session", spaceId: space.id, name: "第一终端", cwd: space.root, provider: "shell", terminalId: "t1", state: "running" },
+    { id: "second-session", spaceId: space.id, name: "第二终端", cwd: space.root, provider: "shell", terminalId: "t2", state: "running" },
+  ]);
+  rememberSpaceSelection("fixture", other.id);
+  const path = "/homecli/local/pane/second/second-pane/second-session";
+  window.history.replaceState({ huhuPosition: 1 }, "", path);
+  const navigation = createBrowserNavigation(createUiStore({ activeModule: "homecli" }), window);
+  const stop = navigation.start();
+  const push = vi.spyOn(window.history, "pushState");
+  const pop = (next: string, index: number) =>
+    act(async () => {
+      window.history.replaceState({ huhuPosition: index }, "", next);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+  const pane = () => outer.querySelector<HTMLElement>('[data-testid="workspace-pane"][data-active="true"]');
+  try {
+    await mount(
+      <BrowserNavigation.Provider value={navigation}>
+        <HomecliModule section="" onSection={() => {}} />
+      </BrowserNavigation.Provider>,
+    );
+    expect(pane()?.dataset.sessionId).toBe("second-session");
+    expect(readSpaceSelection("fixture")).toBe(space.id);
+    await pop("/homecli", 0);
+    expect(pane()).toBeNull();
+    expect(dialog().dataset.testid).toBe("homecli-sidebar-drawer");
+    expect(document.activeElement?.getAttribute("data-space-id")).toBe(space.id);
+    await pop(path, 1);
+    expect(pane()?.dataset.sessionId).toBe("second-session");
+    await pop("/homecli/local/pane/second/second-pane/missing-session", 2);
+    expect(pane()).toBeNull();
+    expect(outer.querySelector('[role="alert"]')?.textContent).toBe("链接中的会话或分栏当前不可用。");
+    expect(push).not.toHaveBeenCalled();
+  } finally {
+    stop();
+    push.mockRestore();
+    window.history.replaceState({}, "", "/");
+  }
+});
+
+test("手机终端控制条复用本会话的输入授权，观察和隐藏时撤下", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(width < 820px)" }));
+  const render = (visible: boolean, paused = false) =>
+    mount(<ScopedTerminal workspace={{ id: space.id, revision: space.revision }} baseUrl="http://127.0.0.1:8765" sessionId="test-shell" ariaLabel="Shell" visible={visible} paused={paused} />);
+  const toolbar = () => outer.querySelector('[aria-label="Shell 输入控制"]');
+  const send = Object.assign(
+    vi.fn(() => "sent" as const),
+    { sendKeys: vi.fn() },
+  );
+  await render(true);
+  expect(toolbar()).toBeNull();
+  const terminal = fake.terminalView.mock.lastCall![0];
+  await act(() => {
+    terminal.onTerminalControl?.({ id: "grant", canInput: true });
+    terminal.onTerminalInput?.(send);
+  });
+  expect(toolbar()?.textContent).toContain("127.0.0.1:8765");
+  await click(button("Esc"));
+  await click(button("↑"));
+  expect(send.sendKeys.mock.calls).toEqual([["\u001b"], ["\u001b[A"]]);
+  const inputTrigger = button("输入文本");
+  await act(() => inputTrigger.focus());
+  await click(inputTrigger);
+  const field = dialog().querySelector("textarea")!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "中文主题");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(button("插入终端"));
+  expect(send.mock.calls).toEqual([["中文主题", false]]);
+  expect(document.activeElement).toBe(inputTrigger);
+  await render(false);
+  expect(toolbar()).toBeNull();
+  await render(true, true);
+  expect(toolbar()).toBeNull();
+  await render(true);
+  expect(fake.terminalView.mock.lastCall![0].onTerminalInput).toBe(terminal.onTerminalInput);
+  await act(() => terminal.onTerminalControl?.({ id: "observer", canInput: false }));
+  expect(toolbar()).toBeNull();
 });
 
 test("窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮", async () => {
