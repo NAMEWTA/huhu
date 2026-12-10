@@ -270,3 +270,30 @@ test("从邮件草稿往返同一计划，修改发送窗口后保留原草稿�
   await expect(page.getByTestId("rule-detail").getByLabel("有效发送窗口（分钟）")).toHaveValue("7");
   expect(smtp.messages).toHaveLength(0);
 });
+
+test("MailPlan：邮件设置和自动化中心管理同一账户的周期同步计划", async ({ session, account }) => {
+  const { call } = session;
+  await enable(call);
+  const { accountId } = await account("centre");
+  const settings = async () => {
+    const result = await call<{ accounts: { accountId: string; minutes: number; plan: PlanRef & { intent: string } }[] }>("mail.sync.settings");
+    return result.accounts.find((row) => row.accountId === accountId);
+  };
+  await expect.poll(settings).toMatchObject({ accountId, minutes: 15, plan: { intent: "enabled" } });
+  const { planId, revision } = (await settings())!.plan;
+  const page = await session.page();
+  await page.getByRole("button", { name: "自动化", exact: true }).first().click();
+  const row = page.getByTestId("plan-directory").locator(`[data-plan-id="${planId}"]`);
+  await expect(row).toContainText("每 15 分钟");
+  await row.getByTestId("rule-row").click();
+  const detail = page.getByTestId("rule-detail");
+  await detail.getByLabel("刷新间隔（分钟）").fill("10");
+  await detail.getByRole("button", { name: "保存调整" }).click();
+  await expect(row).toContainText("每 10 分钟");
+  await expect.poll(settings).toMatchObject({ minutes: 10, plan: { planId, intent: "enabled" } });
+  expect((await settings())!.plan.revision).not.toBe(revision);
+  await detail.getByRole("button", { name: "暂停", exact: true }).click();
+  await page.getByRole("dialog", { name: "暂停", exact: true }).getByRole("button", { name: "确认暂停" }).click();
+  await expect(detail).toContainText("已暂停");
+  await expect.poll(settings).toMatchObject({ minutes: 10, plan: { planId, intent: "paused" } });
+});

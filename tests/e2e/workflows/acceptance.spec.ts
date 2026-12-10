@@ -370,11 +370,14 @@ test("ACC-AG-11 本机没有任何受支持 CLI：新建会话默认选中 Shell
   if (!core) throw new Error("验收 Shell 回退需要宿主 Herdr Core，请配置 HUHU_HOMECLI_HC_BIN");
   using home = mkdtempDisposableSync(path.join(tmpdir(), "huhu-nohome-"));
   // Keep the runtime available while hiding agent CLIs. Electron still needs the system profile on Windows.
-  const { page, close } = await openApp({
-    HUHU_HOMECLI_HC_BIN: core,
-    PATH: path.join(home.path, "bin"),
-    ...(process.platform !== "win32" && { HOME: home.path, USERPROFILE: home.path }),
-  }, withPluginChoices({ homecli: true }));
+  const { page, close } = await openApp(
+    {
+      HUHU_HOMECLI_HC_BIN: core,
+      PATH: path.join(home.path, "bin"),
+      ...(process.platform !== "win32" && { HOME: home.path, USERPROFILE: home.path }),
+    },
+    withPluginChoices({ homecli: true }),
+  );
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
@@ -1523,10 +1526,10 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     const rescheduled = (await call("automations.plans.read", { planId: first.planId })).data;
     expect(rescheduled).toMatchObject({ planId: first.planId, nextAt: "2099-11-01T08:45:00.000Z", state: "scheduled" });
     expect(rescheduled.revision).not.toBe(first.revision);
-    await section.getByRole("button", { name:"管理原跟进计划" }).click();
-    await expect(page).toHaveURL(new RegExp("automation-plan="+first.planId));
-    await page.getByTestId("rule-detail").getByRole("button",{name:"打开来源任务"}).click();
-    await expect(detail).toHaveAttribute("data-detail-task-id",taskId);
+    await section.getByRole("button", { name: "管理原跟进计划" }).click();
+    await expect(page).toHaveURL(new RegExp("automation-plan=" + first.planId));
+    await page.getByTestId("rule-detail").getByRole("button", { name: "打开来源任务" }).click();
+    await expect(detail).toHaveAttribute("data-detail-task-id", taskId);
     await section.getByRole("button", { name: "取消跟进", exact: true }).click();
     await page.getByRole("dialog", { name: "取消一次性跟进" }).getByRole("button", { name: "确认取消" }).click();
     await expect(section).toContainText("已取消");
@@ -1821,11 +1824,14 @@ test("homecli 智能体设置页：列出检测状态，设置默认模型并持
   const writeVersion = (version: string) =>
     writeFileSync(claude, `#!/bin/sh\ncase "$1" in\n  --version) echo "${version}" >> "$HUHU_E2E_AGENT_PROBE_LOG"; echo "${version} (Claude Code)" ;;\n  --help) echo '  --resume [id]' ;;\n  *) exit 1 ;;\nesac\n`, { mode: 0o755 });
   writeVersion("2.1.0");
-  const { page, vault, close } = await openApp({ PATH: `${bin}:${process.env["PATH"] ?? ""}`, HUHU_E2E_AGENT_PROBE_LOG: probeLog }, withPluginChoices({ homecli: true, automations: false }, (vault) => {
-    const directory = path.join(vault, ".huhu/homecli");
-    mkdirSync(directory, { recursive: true });
-    writeFileSync(path.join(directory, "agents.json"), JSON.stringify({ schema: 1, revision: 0, defaultAgent: null, agents: { codex: { enabled: false }, pi: { enabled: false } } }));
-  }));
+  const { page, vault, close } = await openApp(
+    { PATH: `${bin}:${process.env["PATH"] ?? ""}`, HUHU_E2E_AGENT_PROBE_LOG: probeLog },
+    withPluginChoices({ homecli: true, automations: false }, (vault) => {
+      const directory = path.join(vault, ".huhu/homecli");
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(path.join(directory, "agents.json"), JSON.stringify({ schema: 1, revision: 0, defaultAgent: null, agents: { codex: { enabled: false }, pi: { enabled: false } } }));
+    }),
+  );
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
@@ -1938,36 +1944,6 @@ test("F28：关联任务的周期提醒在任务来源和中心使用同一计�
   }
 });
 
-test("MailPlan：邮件设置和自动化中心管理同一周期同步计划", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
-  try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const call = await caller(page);
-    expect(await call("mail.sync.settings")).toMatchObject({ ok: true, data: { minutes: 0, plan: null } });
-    expect(await call("mail.sync.setInterval", { minutes: 5, expectedRevision: null })).toMatchObject({ ok: true });
-    const { planId, revision } = (await call("mail.sync.settings")).data.plan;
-    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByRole("button", { name: "计划", exact: true }).click();
-    const row = page.getByTestId("plan-directory").locator(`[data-plan-id="${planId}"]`);
-    await expect(row).toContainText("每 5 分钟");
-    await row.getByTestId("rule-row").click();
-    const detail = page.getByTestId("rule-detail");
-    await detail.getByRole("button", { name: "改期" }).click();
-    const dialog = page.getByRole("dialog", { name: "更改计划时间" });
-    await dialog.getByLabel("执行间隔").fill("10");
-    await dialog.getByRole("button", { name: "保存" }).click();
-    await expect(row).toContainText("每 10 分钟");
-    const updated = await call("mail.sync.settings");
-    expect(updated.data).toMatchObject({ minutes: 10, plan: { planId } });
-    expect(updated.data.revision).not.toBe(revision);
-    await detail.getByRole("button", { name: "暂停", exact: true }).click();
-    await expect(detail).toContainText("已暂停");
-    expect(await call("mail.sync.settings")).toMatchObject({ data: { minutes: 0, plan: { planId, intent: "paused" } } });
-  } finally {
-    await close();
-  }
-});
-
 test("F32：桌面和两个获邀 Web 页面切离专注卡片后由 Engine 到点结算", async () => {
   test.setTimeout(120_000);
   const { page, close } = await openApp();
@@ -1996,13 +1972,12 @@ test("F32：桌面和两个获邀 Web 页面切离专注卡片后由 Engine 到�
       await expect(focusCard).toBeVisible();
       await client.getByRole("button", { name: "自动化", exact: true }).first().click();
       await expect(focusCard).toBeHidden();
-      await client.getByRole("button", { name: "计划", exact: true }).click();
       const row = client.getByTestId("plan-directory").locator(`[data-plan-id="${planId}"]`);
       await expect(row).toContainText("专注计时");
       rows.push(row);
     }
     const intentId = randomUUID();
-    const reschedule = await call("automations.plans.submit", { planId, expectedRevision: revision, intentId, change: "reschedule", trigger: { kind: "once", scheduledFor: new Date(Date.now() + 1_500).toISOString() } }, intentId);
+    const reschedule = await call("automations.plans.update", { planId, expectedRevision: revision, intentId, patch: { "trigger.at": new Date(Date.now() + 1_500).toISOString() } }, intentId);
     expect(reschedule.data).toMatchObject({ outcome: "completed", plan: { planId } });
     await expect.poll(async () => (await call("home.focus.get")).data).toMatchObject({ running: false, completedToday: 1 });
     await expect.poll(async () => (await call("notifications.list")).data.filter(({ title }: { title: string }) => title === "专注完成").length).toBe(1);
@@ -2014,52 +1989,56 @@ test("F32：桌面和两个获邀 Web 页面切离专注卡片后由 Engine 到�
 });
 
 test("F31：自动化中心建立、改期、暂停和删除任务观察", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ automations: true, tasks: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
-    const task = await call("tasks.create", { title: "待观察的编辑任务" });
-    const nextTask = await call("tasks.create", { title: "替换观察对象" });
-    expect(task.ok).toBe(true);
-    expect(nextTask.ok).toBe(true);
+    const { data: task } = await call("tasks.create", { title: "核对任务活动" });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByRole("button", { name: "计划", exact: true }).click();
-    const plans = page.getByTestId("plan-directory");
-    await plans.getByRole("button", { name: "新建状态观察" }).click();
-    const editor = page.getByRole("dialog", { name: "新建状态观察" });
-    await editor.getByLabel("计划名称").fill("编辑任务状态观察");
-    await editor.getByLabel("观察对象").selectOption(task.data.id);
-    await editor.getByLabel("检查间隔").fill("1");
-    await editor.getByLabel("间隔单位").selectOption("seconds");
-    await editor.getByRole("button", { name: "保存观察" }).click();
-    const row = plans.locator("[data-plan-id]").filter({ hasText: "编辑任务状态观察" });
-    await expect(row).toContainText("每 1 秒检查");
-    const planId = await row.getAttribute("data-plan-id");
-    await row.getByTestId("rule-row").click();
+    await page.getByRole("button", { name: "新建计划", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "新建计划" });
+    const actionId = "tasks.observe.activity";
+    await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption(actionId);
+    await editor.getByRole("combobox", { name: "任务", exact: true }).selectOption(task.id);
+    await editor.getByLabel("提醒标题").fill("编辑任务状态观察");
+    await editor.getByLabel("运行频率").fill("1");
+    await editor.getByLabel("频率单位").selectOption({ label: "秒" });
+    await editor.getByRole("button", { name: "预览计划" }).click();
+    await editor.getByRole("button", { name: "保存计划" }).click();
+    await expect(editor).toBeHidden();
+    const target = { kind: "task", id: task.id };
+    const listed = await call("automations.plans.list", { actionId, sourceObject: target, limit: 10 });
+    expect(listed.data.plans).toHaveLength(1);
+    const original = listed.data.plans[0];
+    const { planId } = original;
+    const read = async () => (await call("automations.plans.read", { planId })).data;
+    expect(original).toMatchObject({ intent: "paused", scheduleSummary: "每 1 秒", target });
     const detail = page.getByTestId("rule-detail");
-    await expect(detail).toContainText("已暂停");
-    await detail.getByRole("button", { name: "编辑观察" }).click();
-    const change = page.getByRole("dialog", { name: "编辑状态观察" });
-    await change.getByLabel("观察对象").selectOption(nextTask.data.id);
-    await change.getByLabel("触发条件").selectOption("threshold");
-    await change.getByLabel("持续秒数").fill("20");
-    await change.getByLabel("条件持续满足时重复递送").check();
-    await change.getByRole("button", { name: "保存观察" }).click();
-    await expect(change).toBeHidden();
-    await expect(row).toHaveAttribute("data-plan-id", planId!);
-    expect((await call("automations.plans.readObservation", { planId })).data).toMatchObject({ target: { id: nextTask.data.id }, condition: { kind: "threshold", seconds: 20 }, repeat: true });
-    await detail.getByRole("button", { name: "改期" }).click();
-    const revise = page.getByRole("dialog", { name: "更改计划时间" });
-    await revise.getByLabel("检查间隔（秒）").fill("2");
-    await revise.getByRole("button", { name: "保存" }).click();
-    await expect(detail).toContainText("每 2 秒检查");
-    await detail.getByRole("button", { name: "启用", exact: true }).click();
-    await expect(detail).toContainText("已启用");
-    await detail.getByRole("button", { name: "暂停", exact: true }).click();
-    await expect(detail).toContainText("已暂停");
-    await detail.getByRole("button", { name: "更多操作" }).click();
-    await page.getByRole("dialog", { name: "计划操作" }).getByRole("button", { name: "删除计划" }).click();
-    await page.getByRole("dialog", { name: "删除计划" }).getByRole("button", { name: "删除计划" }).click();
+    await detail.getByRole("combobox", { name: "触发条件" }).selectOption({ label: "待推进" });
+    await detail.getByLabel("持续秒数").fill("20");
+    await detail.getByLabel("重复提醒").check();
+    await detail.getByLabel("运行频率").fill("2");
+    await detail.getByRole("button", { name: "保存调整" }).click();
+    await expect.poll(read).toMatchObject({
+      planId,
+      target,
+      scheduleSummary: "每 2 秒",
+      policy: { fieldValues: { "params.condition": { safeValue: "open" }, "params.seconds": { safeValue: 20 }, "params.repeat": { safeValue: true } } },
+    });
+    const row = page.getByTestId("plan-directory").locator(`[data-plan-id="${planId}"]`);
+    await expect(row).toContainText("每 2 秒");
+    for (const [action, state] of [
+      ["恢复", "scheduled"],
+      ["暂停", "paused"],
+      ["删除计划", "retired"],
+    ] as const) {
+      await detail.getByRole("button", { name: action, exact: true }).click();
+      await page
+        .getByRole("dialog", { name: action, exact: true })
+        .getByRole("button", { name: "确认" + action, exact: true })
+        .click();
+      await expect.poll(read).toMatchObject({ planId, target, state });
+    }
     await expect(row).toHaveCount(0);
   } finally {
     await close();
