@@ -667,7 +667,7 @@ test("Escape 先收起文件面板内的工作树提示或预览，再关闭文�
   expect(panel()?.querySelector('[aria-label="刷新目录"]')).toBeNull();
   const worktree = button("新建 Git 工作树");
   await act(() => worktree.focus());
-  const hint = () => document.querySelector(".hu-tooltip [data-homecli-worktree-hint]");
+  const hint = () => document.querySelector(".hu-tooltip[data-dismiss=instant] [role=tooltip]");
   await vi.waitFor(() => expect(hint()?.textContent).toBe("新建 Git 工作树"));
   await escape(worktree);
   expect(hint()).toBeNull();
