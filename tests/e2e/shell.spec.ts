@@ -9,7 +9,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { nextPlanSlot } from "../../plugins/automations/src/engine/clock.js";
 import { AUTOMATION_DATABASE_PATH } from "../../packages/vault/src/paths.js";
-import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanListPageSchema, PlanMutationResultSchema, type Occurrence } from "../../packages/contracts/src/index.js";
+import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanSchema, PlanListPageSchema, PlanMutationResultSchema, type Occurrence } from "../../packages/contracts/src/index.js";
 import type { CapabilityResult, PluginStatus, TaskDto } from "../../packages/contracts/src/index.js";
 import { seedPluginPreferences } from "../../apps/engine/test/fixtures/plugin-preferences.js";
 import { patchFrontmatter } from "../../packages/vault/src/semantic/frontmatter.js";
@@ -3051,41 +3051,55 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
   }
 });
 
-test("自动化：新 Vault 没有内置规则；新建任务扫描规则后预览列出跳过原因；新建提醒规则并立即运行 → 激活记录与状态栏通知", async () => {
+async function newWorkbenchPlan(page: Page, action: string) {
+  await page.getByRole("button", { name: "新建计划", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "新建计划", exact: true });
+  await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption(action);
+  return editor;
+}
+
+test("任务扫描预览列出跳过原因且零写入，手动提醒产生原触发记录与工作台通知", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
+  seedPluginPreferences(vault, { tasks: true, automations: true });
   const app = await launch(vault);
   try {
     const page = await app.firstWindow();
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    // 一个 human 任务：预览时应出现在"跳过"里
+    await engineReady(page);
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
     await page.getByTestId("task-new").click();
     await page.getByTestId("task-editor").getByLabel("任务名称").fill("手动事项");
     await page.getByTestId("task-save").click();
     await expect(page.getByTestId("task-row")).toHaveCount(1);
-
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await expect(page.getByTestId("rule-row")).toHaveCount(0); // 没有内置规则
-    await page.getByTestId("rule-new").click();
-    await page.getByLabel("规则名称").fill("处理 Agent 任务");
-    await page.getByTestId("rule-kind").selectOption("agent_tasks");
-    await page.getByRole("button", { name: "创建", exact: true }).click();
-    await page.getByTestId("rule-row").filter({ hasText: "处理 Agent 任务" }).click();
-    await page.getByRole("button", { name: "预览将处理的任务" }).click();
-    await expect(page.getByTestId("preview-skipped").filter({ hasText: "手动事项" })).toContainText("执行方式非 Agent");
-    expect(existsSync(path.join(vault, "Task Runs"))).toBe(false); // 预览不写文件
-
-    await page.getByTestId("rule-new").click();
-    await page.getByLabel("规则名称").fill("喝水提醒");
-    await page.getByTestId("rule-kind").selectOption("reminder");
-    await page.getByLabel("通知内容").fill("该喝水了");
-    await page.getByRole("button", { name: "创建", exact: true }).click();
-    await page.getByTestId("rule-row").filter({ hasText: "喝水提醒" }).click();
-    await page.getByRole("button", { name: "立即运行" }).click();
-    await page.getByRole("button", { name: "激活记录" }).click();
-    await expect(page.getByTestId("activation-row").filter({ hasText: "喝水提醒" })).toContainText("立即", { timeout: 10_000 });
+    const list = (actionId: string) => call(page, "automations.plans.list", { managementKind: "user", actionId, limit: 20 }).then((result) => PlanListPageSchema.parse(result).plans);
+    expect(await list(TASK_AUTOMATION_ACTIONS.scan)).toEqual([]);
+    const scan = await newWorkbenchPlan(page, TASK_AUTOMATION_ACTIONS.scan);
+    await scan.getByLabel("触发方式", { exact: true }).selectOption({ label: "高级 Cron" });
+    await scan.getByLabel("Cron 表达式").fill("0 0 1 1 *");
+    await scan.getByRole("button", { name: "预览计划" }).click();
+    const skipped = scan.getByRole("region", { name: "候选与跳过" }).getByRole("listitem").filter({ hasText: "手动事项" });
+    await expect(skipped).toContainText("执行方式非 Agent");
+    expect(await list(TASK_AUTOMATION_ACTIONS.scan)).toEqual([]);
+    expect(await call(page, "automations.plans.history", { limit: 20 })).toMatchObject({ occurrences: [] });
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "放弃更改" }).click();
+    const reminder = await newWorkbenchPlan(page, DOMAIN_AUTOMATION_ACTIONS.reminder);
+    await reminder.getByText("从模板填入", { exact: true }).click();
+    await reminder.getByRole("button", { name: "收件箱整理提醒" }).click();
+    await reminder.getByLabel("提醒文本", { exact: true }).fill("该喝水了");
+    await reminder.getByRole("button", { name: "预览计划" }).click();
+    await reminder.getByRole("button", { name: "保存计划" }).click();
+    const inspector = page.getByTestId("rule-detail");
+    await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
+    await page.getByRole("dialog", { name: "立即运行" }).getByRole("button", { name: "确认立即运行" }).click();
+    const [plan] = await list(DOMAIN_AUTOMATION_ACTIONS.reminder);
+    const history = () => call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId: plan!.planId, limit: 20 });
+    await expect.poll(history).toMatchObject({ occurrences: [{ state: "completed", timing: { trigger: "manual" } }] });
+    const [occurrence] = (await history()).occurrences;
+    await inspector.getByRole("button", { name: "查看触发记录" }).click();
+    await expect(page.locator(`tr[data-occurrence-id="${occurrence!.occurrenceId}"]`)).toContainText("已完成");
     await page.getByTestId("bell").click();
-    await expect(page.getByTestId("notification-panel")).toContainText("该喝水了", { timeout: 10_000 });
+    await expect(page.getByTestId("notification-panel")).toContainText("该喝水了");
   } finally {
     await app.close();
     rmTree(vault);
@@ -3145,68 +3159,53 @@ test("每分钟提醒离线 70 天后记录错过的计划点，重启仍是原�
   }
 });
 
-test("自动化规则编辑器：新建 Agent 规则（Space / CLI / 提示词 / 每天 09:30）默认暂停，编辑后提示词与时间写入规则文件", async () => {
-  test.skip(process.platform === "win32", "用 POSIX 脚本冒充 claude；Windows 需要 .cmd 假程序，待补");
-  const { chmodSync } = await import("node:fs");
-  const bin = mkdtempSync(path.join(tmpdir(), "huhu-e2e-bin-"));
-  writeFileSync(path.join(bin, "claude"), "#!/bin/sh\necho '2.0.0 (Claude Code)'\n");
-  chmodSync(path.join(bin, "claude"), 0o755);
+test("固定提示词计划从每日改为工作日，保留原工作区、Agent 和暂停状态", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
-  const app = await launch(vault, { PATH: `${bin}${path.delimiter}${process.env["PATH"] ?? ""}` });
-  const ruleFile = () => {
-    const dir = path.join(vault, "Automations");
-    const f = readdirSync(dir).find((n) => n.includes("整理周报"));
-    return f ? readFileSync(path.join(dir, f), "utf8") : "";
-  };
+  seedPluginPreferences(vault, { automations: true, homecli: true });
+  const app = await launch(vault);
   try {
     const page = await app.firstWindow();
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await engineReady(page);
+    const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-dialog");
-    await editor.getByLabel("规则名称").fill("整理周报");
-    await editor.getByTestId("rule-kind").selectOption("agent_prompt");
-    await expect(editor.getByTestId("rule-provider")).toContainText("Claude Code", { timeout: 15_000 }); // PATH 上的 claude 被检测到
-    await expect(editor.getByTestId("rule-save")).toBeDisabled(); // 缺 Space / CLI / 提示词不能保存
-    await editor.getByTestId("rule-space").selectOption({ index: 1 });
-    await editor.getByTestId("rule-provider").selectOption("claude");
-    await editor.getByTestId("rule-prompt").fill("请整理本周的工作记录，写成周报。");
-    await editor.getByTestId("rule-preset").selectOption("daily");
-    await fillTime(editor.getByRole("group", { name: "时刻", exact: true }), "09:30");
-    await expect(editor.getByTestId("rule-cron")).toHaveCount(0);
-    await expect(editor.getByTestId("schedule-summary")).toContainText("每天 09:30");
-    await expect(editor.getByTestId("rule-upcoming")).toContainText("接下来三次"); // 合法时显示接下来三次激活
-    await editor.getByTestId("rule-preset").selectOption("custom");
-    await editor.getByLabel("cron 表达式").fill("not a cron");
-    await expect(editor.getByTestId("rule-trigger-error")).toContainText("cron 表达式无效");
-    await expect(editor.getByTestId("rule-save")).toBeDisabled();
-    await editor.getByTestId("rule-preset").selectOption("daily");
-    await editor.getByTestId("rule-save").click();
-    await expect(page.getByTestId("rule-row").filter({ hasText: "整理周报" })).toContainText("已暂停", { timeout: 10_000 });
-    await expect.poll(ruleFile).toContain("请整理本周的工作记录，写成周报。");
-    expect(ruleFile()).toContain("source: prompt");
-    expect(ruleFile()).toMatch(/enabled: false/);
-
-    // 编辑：改提示词和时间
-    await page.getByTestId("rule-row").filter({ hasText: "整理周报" }).click();
-    await page.getByTestId("rule-edit").click();
-    const edit = page.getByTestId("rule-dialog");
-    await expect(edit.getByTestId("rule-prompt")).toHaveValue("请整理本周的工作记录，写成周报。");
-    await expectTime(edit.getByRole("group", { name: "时刻", exact: true }), "09:30");
-    await edit.getByTestId("rule-prompt").fill("改成：只列出已完成的事项。");
-    await edit.getByTestId("rule-preset").selectOption("weekly");
-    for (const day of ["周一", "周二", "周三", "周四", "周五"]) {
-      await edit.getByRole("checkbox", { name: day, exact: true }).check();
-    }
-    await fillTime(edit.getByRole("group", { name: "时刻", exact: true }), "18:00");
-    await edit.getByTestId("rule-save").click();
-    await expect.poll(ruleFile).toContain("改成：只列出已完成的事项。");
-    expect(ruleFile()).toContain("0 18 * * 1-5");
-    expect(ruleFile()).not.toContain("请整理本周的工作记录");
+    const editor = await newWorkbenchPlan(page, DOMAIN_AUTOMATION_ACTIONS.prompt);
+    await expect(editor.getByRole("button", { name: "保存计划" })).toBeDisabled();
+    await editor.getByRole("combobox", { name: "工作区", exact: true }).selectOption(space!.id);
+    await editor.getByRole("combobox", { name: "Agent", exact: true }).selectOption({ label: "codex" });
+    await editor.getByLabel("提示词", { exact: true }).fill("请整理本周的工作记录，写成周报。");
+    await editor.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "日历" });
+    await editor.getByRole("combobox", { name: "周期", exact: true }).selectOption({ label: "每天" });
+    await fillDate(editor.getByRole("group", { name: "起始日期", exact: true }), "2099-04-13");
+    await fillTime(editor.getByRole("group", { name: "本地时间", exact: true }), "09:30");
+    await editor.getByRole("button", { name: "预览计划" }).click();
+    await expect(editor.locator("ol time")).toHaveCount(3);
+    await editor.getByRole("button", { name: "保存计划" }).click();
+    await expect(editor).toBeHidden();
+    const plans = PlanListPageSchema.parse(await call(page, "automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.prompt, limit: 20 })).plans;
+    expect(plans).toHaveLength(1);
+    const inspector = page.getByTestId("rule-detail");
+    const time = inspector.getByRole("group", { name: "本地时间", exact: true });
+    await expectTime(time, "09:30");
+    // The shared directory redacts prompt text. Verify authored values in this disposable Vault's actual plan row.
+    const stored = () => {
+      const db = new DatabaseSync(path.join(vault, AUTOMATION_DATABASE_PATH), { readOnly: true });
+      try {
+        const row = db.prepare("SELECT payload FROM plans WHERE plan_id = ?").get(plans[0]!.planId);
+        return PlanSchema.parse(JSON.parse(String(row?.["payload"])));
+      } finally {
+        db.close();
+      }
+    };
+    expect(stored()).toMatchObject({ intent: "paused", target: { id: space!.id }, trigger: { kind: "calendar", frequency: "daily", time: "09:30" }, params: { provider: "codex", prompt: "请整理本周的工作记录，写成周报。" } });
+    await inspector.getByLabel("提示词", { exact: true }).fill("改成：只列出已完成的事项。");
+    await inspector.getByRole("combobox", { name: "周期", exact: true }).selectOption({ label: "每周" });
+    for (const day of ["周一", "周二", "周三", "周四", "周五"]) await inspector.getByRole("checkbox", { name: day, exact: true }).check();
+    await fillTime(time, "18:00");
+    await inspector.getByRole("button", { name: "保存调整" }).click();
+    await expect.poll(stored).toMatchObject({ intent: "paused", target: { id: space!.id }, trigger: { kind: "calendar", frequency: "weekly", startOn: "2099-04-13", weekdays: [1, 2, 3, 4, 5], time: "18:00" }, params: { provider: "codex", prompt: "改成：只列出已完成的事项。" } });
   } finally {
     await app.close();
     rmTree(vault);
-    rmTree(bin);
   }
 });
 
