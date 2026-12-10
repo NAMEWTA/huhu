@@ -1,10 +1,10 @@
-/* 折叠头图（CollapsibleHeader）：封面 sticky 在顶部，随滚动进度从底部收起；标题栏吸顶，字号收紧。
+/* 折叠头图（CollapsibleHeader）：封面粘在顶部，随滚动淡出；吸顶标题栏的标题同步缩小。
    --hu-fold（0..1）由脚本写入；浏览器支持滚动驱动动画时改由时间线直接驱动，脚本不再参与。 */
 .hu-collapsible-header {
   --hu-cover-h: clamp(205px, 38dvh, 350px);
   --hu-bar-h: 48px;
   --hu-heading-size: calc(var(--fs-page) * 27 / 24);
-  --hu-tight-heading-size: calc(var(--fs-section) * 18 / 16);
+  --hu-tight-heading-scale: calc(2 / 3);
   --hu-fold: 0;
   position: relative;
   flex: 1;
@@ -20,7 +20,7 @@
   inset-block-start: 0;
   block-size: var(--hu-cover-h);
   overflow: hidden;
-  clip-path: inset(0 0 calc(var(--hu-fold) * 100%) 0);
+  opacity: calc(1 - var(--hu-fold) * var(--motion-distance));
   background: var(--panel);
   pointer-events: none;
 }
@@ -50,7 +50,9 @@
   min-inline-size: 0;
   margin: 0;
   overflow: hidden;
-  font-size: calc(var(--hu-heading-size) - (var(--hu-heading-size) - var(--hu-tight-heading-size)) * var(--hu-fold));
+  font-size: var(--hu-heading-size);
+  transform: scale(calc(1 - (1 - var(--hu-tight-heading-scale)) * var(--hu-fold) * var(--motion-distance)));
+  transform-origin: left center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -76,37 +78,39 @@
 }
 
 /* 浏览器自带滚动驱动动画：封面与标题由 CSS 直接按滚动进度推进。 */
-@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
-  .hu-collapsible-header:not([data-reduced]) .hu-collapsible-header-cover {
-    animation: hu-collapsible-cover linear both;
-    animation-timeline: scroll(nearest block);
-    animation-range: 0 var(--hu-cover-h);
-  }
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+    :where(:root:not([data-motion="reduced"])) .hu-collapsible-header[data-native] .hu-collapsible-header-cover {
+      animation: hu-collapsible-cover linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0 var(--hu-cover-h);
+    }
 
-  .hu-collapsible-header:not([data-reduced]) .hu-collapsible-header-title {
-    animation: hu-collapsible-title linear both;
-    animation-timeline: scroll(nearest block);
-    animation-range: 0 var(--hu-cover-h);
+    :where(:root:not([data-motion="reduced"])) .hu-collapsible-header[data-native] .hu-collapsible-header-title {
+      animation: hu-collapsible-title linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0 var(--hu-cover-h);
+    }
   }
 }
 
 @keyframes hu-collapsible-cover {
   from {
-    clip-path: inset(0 0 0 0);
+    opacity: 1;
   }
 
   to {
-    clip-path: inset(0 0 100% 0);
+    opacity: 0;
   }
 }
 
 @keyframes hu-collapsible-title {
   from {
-    font-size: var(--hu-heading-size);
+    transform: scale(1);
   }
 
   to {
-    font-size: var(--hu-tight-heading-size);
+    transform: scale(var(--hu-tight-heading-scale));
   }
 }
 
@@ -137,12 +141,29 @@
   }
 }
 
-/* 减少动效：封面不再粘住与裁剪，随内容滚走；只保留吸顶的紧凑标题栏与返回按钮。 */
-.hu-collapsible-header[data-reduced] .hu-collapsible-header-cover {
+/* 减少动效时封面随正文滚动，标题栏直接采用紧凑字号。 */
+:is(:root[data-motion="reduced"] .hu-collapsible-header, .hu-collapsible-header[data-reduced]) .hu-collapsible-header-cover {
   position: relative;
-  clip-path: none;
+  opacity: 1;
 }
 
-.hu-collapsible-header[data-reduced] .hu-collapsible-header-title {
-  font-size: var(--hu-tight-heading-size);
+:is(:root[data-motion="reduced"] .hu-collapsible-header, .hu-collapsible-header[data-reduced]) .hu-collapsible-header-title {
+  font-size: calc(var(--hu-heading-size) * var(--hu-tight-heading-scale));
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hu-collapsible-header-cover {
+    position: relative;
+  }
+
+  .hu-collapsible-header-title {
+    font-size: calc(var(--hu-heading-size) * var(--hu-tight-heading-scale));
+    transform: none;
+  }
+}
+:root[data-motion="reduced"]::view-transition-group(*.hu-shared-image),
+:root[data-motion="reduced"]::view-transition-old(*.hu-shared-image),
+:root[data-motion="reduced"]::view-transition-new(*.hu-shared-image) {
+  animation: none;
 }

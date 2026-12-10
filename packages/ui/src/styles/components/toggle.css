@@ -1,4 +1,4 @@
-.toggle {
+.hu-switch {
   position: relative;
   width: 36px;
   min-width: 36px;
@@ -9,98 +9,49 @@
   background: var(--line-strong);
   border: 0;
   flex-shrink: 0;
-}
-.toggle span {
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--on-solid);
-  display: block;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-ink) 13%, transparent);
-  transition: transform 0.12s;
-}
-.toggle.is-on {
-  background: var(--accent-strong);
-}
-.toggle.is-on span {
-  transform: translateX(13px);
-  background: var(--accent-fg);
-}
-.toggle:disabled {
-  opacity: 0.4;
+  transition: background-color var(--motion-fast) var(--ease-out);
 }
 .hu-switch > span {
-  transform-origin: center;
-  transition:
-    transform var(--motion-move, 220ms) var(--ease-in-out, ease-in-out),
-    width var(--motion-fast, 120ms) var(--ease-out, ease-out);
-}
-.hu-switch:active:not(:disabled) > span {
-  width: 18px;
-  transition-duration: 0ms;
-}
-:root[data-motion="reduced"] .hu-switch > span {
-  transition: none;
-}
-:root[data-motion="reduced"] .hu-switch:active:not(:disabled) > span {
-  width: 16px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .hu-switch > span {
-    transition: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hu-switch:active:not(:disabled) > span {
-    width: 16px;
-  }
-}
-.toggle > span {
+  display: block;
   width: 16px;
   height: 16px;
   border-radius: 50%;
   background: var(--panel);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-ink) 10%, transparent);
-  transform: translateX(0);
+  transform: translateX(0) scaleX(1);
+  transform-origin: left center;
   transition:
-    transform var(--motion-move, 220ms) var(--ease-in-out, ease-in-out),
-    width var(--motion-fast, 120ms) var(--ease-out, ease-out);
+    transform var(--motion-spatial-move) var(--ease-spring-snappy),
+    background-color var(--motion-fast) var(--ease-out);
 }
-.toggle.is-on > span {
+.hu-switch[aria-checked="true"] {
+  background: var(--accent-strong);
+}
+.hu-switch[aria-checked="true"] > span {
   background: var(--accent-fg);
-  transform: translateX(14px);
+  transform: translateX(14px) scaleX(1);
+  transform-origin: right center;
 }
-.toggle.is-on.hu-switch:active:not(:disabled) > span {
-  transform: translateX(12px);
+.hu-switch:disabled {
+  opacity: 0.4;
 }
-:root[data-motion="reduced"] .toggle > span {
-  transition: none;
-}
-:root[data-motion="reduced"] .toggle.is-on.hu-switch:active:not(:disabled) > span {
-  transform: translateX(14px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .toggle > span {
-    transition: none;
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) .hu-switch:active:not(:disabled) > span {
+    transform: translateX(0) scaleX(1.12);
+    transition-duration: var(--motion-instant), var(--motion-fast);
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .toggle.is-on.hu-switch:active:not(:disabled) > span {
-    transform: translateX(14px);
+  :where(:root:not([data-motion="reduced"])) .hu-switch[aria-checked="true"]:active:not(:disabled) > span {
+    transform: translateX(14px) scaleX(1.12);
   }
 }
 @media (forced-colors: active) {
-  .toggle {
+  .hu-switch {
     border: 1px solid ButtonText;
   }
-}
-@media (forced-colors: active) {
-  .toggle.is-on {
+  .hu-switch[aria-checked="true"] {
     background: Highlight;
   }
-}
-@media (forced-colors: active) {
-  .toggle > span {
+  .hu-switch > span {
     background: ButtonText;
   }
 }

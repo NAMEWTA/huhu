@@ -92,17 +92,21 @@ export interface SegmentedItem {
 /** Radix owns arrow/Home/End roving focus; Enter/Space activates the focused option. */
 export function ChoiceSegmented({ items, value, onChange, className = "", label = "视图选项" }: { items: SegmentedItem[]; value: string; onChange: (id: string) => void; className?: string; label?: string }) {
   const root = useRef<HTMLDivElement>(null);
-  const [indicator, setIndicator] = useState({ x: 0, width: 0 });
+  const [indicator, setIndicator] = useState<{ x: number; width: number; baseWidth: number } | null>(null);
   const identity = items.map((item) => `${item.id}:${!!item.disabled}`).join("|");
   useLayoutEffect(() => {
     const element = root.current;
     if (!element) return;
     const update = () => {
       const active = element.querySelector<HTMLButtonElement>('[aria-selected="true"]');
-      if (!active) return;
+      if (!active) {
+        setIndicator(null);
+        return;
+      }
       const x = active.offsetLeft;
       const width = active.offsetWidth;
-      setIndicator((last) => (last.x === x && last.width === width ? last : { x, width }));
+      if (!width) return;
+      setIndicator((last) => (last?.x === x && last.width === width ? last : { x, width, baseWidth: last?.baseWidth ?? width }));
     };
     update();
     if (typeof ResizeObserver === "undefined") return;
@@ -111,14 +115,11 @@ export function ChoiceSegmented({ items, value, onChange, className = "", label 
     for (const child of element.querySelectorAll("button")) observer.observe(child);
     return () => observer.disconnect();
   }, [value, identity]);
-  const style: CSSProperties = {
-    transform: `translateX(${indicator.x}px)`,
-    width: indicator.width,
-  };
+  const style: CSSProperties | undefined = indicator ? { width: indicator.baseWidth, transform: `translateX(${indicator.x}px) scaleX(${indicator.width / indicator.baseWidth})` } : undefined;
   return (
     <RovingFocus.Root orientation="horizontal" loop asChild>
-      <div ref={root} className={`hu-segmented-alt hu-segmented hu-control-group ${className}`} role="tablist" aria-label={label} data-measured={indicator.width > 0 ? "true" : undefined}>
-        <span className="hu-segmented-indicator" style={style} aria-hidden="true" />
+      <div ref={root} className={`hu-segmented-alt hu-segmented hu-control-group ${className}`} role="tablist" aria-label={label} data-measured={indicator ? "true" : undefined}>
+        {indicator && <span className="hu-segmented-indicator" style={style} aria-hidden="true" />}
         {items.map((item) => {
           const Icon = item.icon;
           const selected = value === item.id;
@@ -146,7 +147,7 @@ export function ChoiceSwitch({ checked, onChange, label, disabled = false }: { c
       }}
       aria-label={label}
       disabled={disabled}
-      className={`toggle hu-switch ${checked ? "is-on" : ""}`}
+      className="hu-switch"
     >
       <Switch.Thumb />
     </Switch.Root>
