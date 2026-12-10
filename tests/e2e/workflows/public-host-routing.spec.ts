@@ -183,7 +183,8 @@ test("配置冲突与反代来源", async () => {
     const tlsAddress = await listenHttp(proxy, "127.0.0.1", 0);
     const origin = "https://127.0.0.1:" + tlsAddress.port;
     await page.getByLabel("端口", { exact: true }).fill("0");
-    await page.getByLabel("公开 HTTP(S) Origin（可选）").fill(origin);
+    await page.getByText("高级选项", { exact: true }).click();
+    await page.getByLabel("外部访问域名（HTTPS，可选）").fill(origin);
     await page.getByRole("button", { name: "应用设置" }).click();
     await expect.poll(async () => (await call<HostAccessStatus>(page, "host.status", {})).listener.state).toBe("running");
     const { listener } = await call<{ listener: PublicHostStatus }>(page, "host.status", {});

@@ -171,5 +171,6 @@ export const CapabilityResultSchema = z.discriminatedUnion("ok", [z.object({ ok:
 /** 把 zod 模式导出为 JSON Schema，供 capabilities.list 与 MCP 使用。 */
 export function toJsonSchema(schema: z.ZodType, io: "input" | "output" = "input"): unknown {
   // 入参按“调用方要传什么”导出（带默认值的字段可省略，transform 取其输入形态）；出参按返回值导出
-  return z.toJSONSchema(schema, { io, unrepresentable: "any" });
+  // The MCP SDK validates advertised schemas with its draft-07 validator, including fixed tuples.
+  return z.toJSONSchema(schema, { target: "draft-7", io, unrepresentable: "any" });
 }
