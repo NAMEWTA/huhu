@@ -119,6 +119,7 @@ export function TaskEditor({
   onOpenPath,
   startCalendar,
   dueCalendar,
+  showDates = true,
   writable = true,
   onSaved,
 }: {
@@ -129,6 +130,7 @@ export function TaskEditor({
   onClose(draft?: TaskDraft): void;
   onClosed?(): void;
   onOpenPath?(path: string): void;
+  showDates?: boolean;
   startCalendar?: DateCalendarControl | undefined;
   dueCalendar?: DateCalendarControl | undefined;
   writable?: boolean;
@@ -550,7 +552,7 @@ export function TaskEditor({
       {bodyField}
       {folderField}
       {tagsField}
-      {dates}
+      {showDates && dates}
       {typeField}
       {agentFields && missingCli && !executionInvalid ? (
         <Button variant="ghost" aria-expanded={executionVisible} aria-controls={executionId} onClick={() => setShowExecution(!executionVisible)}>

@@ -5,7 +5,7 @@ import { TaskEditor } from "./TaskEditor.js";
 import { Badge, Button, IconButton, controlMotion, type DateCalendarControl } from "@huhu/ui";
 import { SystemDeleteDialog, useCapability, useDiscoveredCapabilities, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { Bell, CalendarClock, CalendarDays, Copy, Folder, Paperclip, Pencil, Trash2, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
+import { useDeferredValue, useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
 import { t } from "./i18n.js";
 import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
@@ -139,6 +139,9 @@ export function TaskDetail({
     if (mode === null && writable) setEditing(true);
   }, [mode, writable]);
   const onEdit = () => setEditing(true);
+  // The heading, body editor and draft guard belong to the first commit. React can
+  // interrupt the lower form fields and timeline when the user picks another row.
+  const secondaryReady = useDeferredValue(true, false);
   const [calendars, setCalendars] = useState<Partial<Record<DateProperty, CalendarAnchor>>>({});
   function openCalendar(field: DateProperty, anchor: HTMLButtonElement) {
     setEditing(true);
@@ -255,6 +258,7 @@ export function TaskDetail({
             open
             folders={folders}
             writable={writable}
+            showDates={secondaryReady || Boolean(startCalendar?.open || dueCalendar?.open)}
             startCalendar={startCalendar}
             dueCalendar={dueCalendar}
             onClose={() => {
@@ -328,8 +332,12 @@ export function TaskDetail({
             <TaskFollowUp task={writable ? task : { ...task, readOnly: true }} onNavigate={onNavigate} />
           </section>
         ) : null}
-        <Timeline task={task} zone={zone} refs={refs} onOpen={openWiki} />
-        <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onComplete={(updated) => onStatus(updated, "completed")} />
+        {secondaryReady && (
+          <>
+            <Timeline task={task} zone={zone} refs={refs} onOpen={openWiki} />
+            <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onComplete={(updated) => onStatus(updated, "completed")} />
+          </>
+        )}
         <section className="hu-tw-detail-section" data-testid="detail-activity">
           <h3>{t.detail.activity}</h3>
           <dl className="tasks-detail-facts">

@@ -18,7 +18,7 @@ import {
   type ModuleProps,
   type TaskDestination,
 } from "@huhu/workbench";
-import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { indexDependencies } from "../shared/dependency-index.js";
 import type { TaskDraft } from "../shared/draft.js";
 import { taskFolderScope } from "../shared/folders.js";
@@ -382,11 +382,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     depart(() => {
       detailNeighbors.current = neighbors(task.id);
       setTaskRequest(null);
-      const toggle = () => setSelectedId((current) => (current === task.id ? null : task.id));
-      // Yield while mounting the first detail. An existing editor leaves immediately
-      // after its draft guard resolves so it cannot accept edits during navigation.
-      if (selectedId === null) startTransition(toggle);
-      else toggle();
+      setSelectedId((current) => (current === task.id ? null : task.id));
     });
   };
   const openById = (id: string) => {
