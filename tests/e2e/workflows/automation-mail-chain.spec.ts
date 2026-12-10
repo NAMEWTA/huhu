@@ -1,0 +1,216 @@
+import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { _electron as electron, expect, test as base } from "@playwright/test";
+import type { Occurrence, PlanDraft, PlanRef } from "../../../packages/contracts/src/index.js";
+import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
+import { loopbackSmtp } from "../../../plugins/mail/test/fixtures/smtp.js";
+import { electronEnvironment, openApp, root, testEnv, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
+import { caller, type Call } from "../helpers/task-codex.js";
+import { engineReady } from "../knowledge/session-slow-bridge.js";
+
+const password = "mail-chain-fixture";
+const receiver = "receiver@example.invalid";
+const refused = "refused@example.invalid";
+type Draft = { draftId: string; revision: string };
+type Account = { accountId: string; revision: string; exams(): number };
+type Session = { call: Call; restart(after?: number): Promise<void> };
+const test = base.extend<{
+  smtp: Awaited<ReturnType<typeof loopbackSmtp>>;
+  session: Session;
+  account(name: string, folders?: string[]): Promise<Account>;
+}>({
+  smtp: async ({}, use) => {
+    const smtp = await loopbackSmtp(password);
+    try {
+      await use(smtp);
+    } finally {
+      await smtp.close();
+    }
+  },
+  session: async ({}, use) => {
+    const first = await openApp({}, withPluginChoices({ mail: false, automations: true }));
+    let reopened: Awaited<ReturnType<typeof electron.launch>> | undefined;
+    try {
+      await engineReady(first.page);
+      let active = caller(first.page);
+      await use({
+        call: (capability, input) => active(capability, input),
+        async restart(after = 0) {
+          await first.app.close();
+          if (after > Date.now()) await delay(after - Date.now());
+          reopened = await electron.launch({
+            args: [root, "--no-sandbox", USER_DATA_ARG],
+            env: electronEnvironment({ ...testEnv(), HUHU_VAULT: first.vault }),
+          });
+          const page = await reopened.firstWindow();
+          await engineReady(page);
+          active = caller(page);
+        },
+      });
+    } finally {
+      try {
+        await reopened?.close();
+      } finally {
+        await first.close();
+      }
+    }
+  },
+  account: async ({ session: { call }, smtp }, use) => {
+    const servers: Awaited<ReturnType<typeof openImapFixture>>[] = [];
+    try {
+      await use(async (name, folders = ["INBOX"]) => {
+        const imap = await openImapFixture({
+          folders: folders.map((path) => ({ path, flags: [] })),
+          windows: Object.fromEntries(folders.map((folder) => [folder, { uidValidity: 42, messages: [] }])),
+          acceptPassword: (value) => value === password,
+        });
+        servers.push(imap);
+        const local = { host: "127.0.0.1", security: "none" };
+        const { setupId } = await call<{ setupId: string }>("mail.accounts.testConnection", {
+          settings: { provider: "custom_imap", email: name + "@example.invalid", label: name, auth: "password", imap: { ...local, port: imap.port }, smtpEnabled: true, smtp: { ...local, port: smtp.port } },
+          password,
+        });
+        const { accountId } = await call<{ accountId: string }>("mail.accounts.save", { setupId, folders });
+        const { accounts } = await call<{ accounts: { accountId: string; revision: string }[] }>("mail.accounts.list");
+        const saved = accounts.find((row) => row.accountId === accountId);
+        if (!saved) throw new Error("新账户未出现在 Mail 账户列表");
+        return { ...saved, exams: () => imap.commands.filter((verb) => verb === "EXAMINE").length };
+      });
+    } finally {
+      await Promise.all(servers.map((server) => server.close()));
+    }
+  },
+});
+
+const enable = (call: Call, enabled = true) => call("plugins.setEnabled", { id: "mail", enabled });
+const history = async (call: Call, planId: string) => (await call<{ occurrences: Occurrence[] }>("automations.plans.history", { planId, limit: 10 })).occurrences;
+const operation = (plan: PlanRef) => ({ planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID() });
+
+async function save(call: Call, accountId: string, to = [receiver], previous?: Draft) {
+  return call<Draft>("mail.drafts.save", {
+    draftId: previous?.draftId ?? randomUUID(),
+    expectedRevision: previous?.revision ?? null,
+    draft: { accountId, to, cc: [], bcc: [], subject: "预约投递", body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "private fixture body" }] }] } },
+  });
+}
+
+async function schedule(call: Call, draft: Draft, at = Date.now() + 3_000) {
+  const input: PlanDraft = {
+    actionId: "mail.draft.send",
+    target: { kind: "mail-draft", id: draft.draftId },
+    trigger: { kind: "once", at: new Date(at).toISOString() },
+    intent: "enabled",
+    params: { draftId: draft.draftId, confirmedRevision: draft.revision, sendWindowMinutes: 1 },
+  };
+  const preview = await call("automations.plans.preview", input);
+  expect(preview).toMatchObject({ missed: { kind: "bounded-window", windowMinutes: 1 } });
+  expect(JSON.stringify(preview)).not.toContain(receiver);
+  const result = await call<{ outcome: string; plan: PlanRef }>("automations.plans.createUser", { ...input, intentId: randomUUID() });
+  expect(result.outcome).toBe("completed");
+  return result.plan.planId;
+}
+
+test("草稿变更与过窗均未发送", async ({ session, account, smtp }) => {
+  test.setTimeout(150_000);
+  const { call } = session;
+  await enable(call);
+  const { accountId } = await account("sender");
+  const original = await save(call, accountId);
+  const stale = await schedule(call, original, Date.now() + 5_000);
+  await save(call, accountId, [refused], original);
+  await expect.poll(() => history(call, stale), { timeout: 15_000 }).toMatchObject([{ state: "skipped", reason: "draft-revision-changed" }]);
+
+  const valid = await save(call, accountId);
+  const due = Date.now() + 8_000;
+  const expired = await schedule(call, valid, due);
+  await session.restart(due + 61_000);
+  await expect.poll(() => history(call, expired), { timeout: 15_000 }).toMatchObject([{ state: "missed", reason: "outside-schedule-window" }]);
+  expect(smtp.counts.data).toBe(0);
+});
+
+test("异步受理、部分成功与未知只核对原投递", async ({ session, account, smtp }) => {
+  test.setTimeout(90_000);
+  const { call } = session;
+  await enable(call);
+  const { accountId } = await account("sender");
+  const first = await save(call, accountId, [receiver, refused]);
+  const release = Promise.withResolvers<void>();
+  smtp.configure("partial", () => release.promise);
+  const partial = await schedule(call, first);
+  const status = (operationId: string) => call("mail.outbox.status", { operationId });
+  const detail = (occurrenceId: string) => call("automations.plans.readOccurrence", { occurrenceId });
+  await expect.poll(() => history(call, partial), { timeout: 15_000 }).toMatchObject([{ state: "running" }]);
+  const [submitted] = await history(call, partial);
+  const id = submitted!.operationRef;
+  try {
+    await expect.poll(() => status(id)).toMatchObject({ operationId: id, draftId: first.draftId, state: "sending" });
+  } finally {
+    release.resolve();
+  }
+  await expect
+    .poll(() => detail(submitted!.occurrenceId), { timeout: 15_000 })
+    .toMatchObject({
+      occurrence: { state: "completed", operationRef: id },
+      effects: [{ state: "partial", domainRef: { kind: "mail-outbox", id } }],
+    });
+  expect(await status(id)).toMatchObject({ state: "partially-accepted", retryableRecipients: [refused] });
+  const projection = JSON.stringify(await detail(submitted!.occurrenceId));
+  for (const privateValue of [receiver, refused, password, "private fixture body"]) expect(projection).not.toContain(privateValue);
+  smtp.configure("accept");
+  const retry = await call<{ operationId: string }>("mail.outbox.retry", { parentOperationId: id, expectedRevision: first.revision, recipients: [refused] });
+  await expect.poll(() => status(retry.operationId)).toMatchObject({ state: "accepted", retry: { originalOperationId: id } });
+
+  smtp.configure("lose-reply");
+  const second = await save(call, accountId);
+  const uncertain = await schedule(call, second);
+  await expect.poll(() => history(call, uncertain), { timeout: 20_000 }).toMatchObject([{ state: "unknown" }]);
+  const [lost] = await history(call, uncertain);
+  await session.restart();
+  // A new scheduled delivery proves the reopened Engine has resumed processing.
+  smtp.configure("accept");
+  const third = await save(call, accountId, ["third@example.invalid"]);
+  const successful = await schedule(call, third);
+  await expect.poll(() => history(call, successful), { timeout: 20_000 }).toMatchObject([{ state: "completed" }]);
+  const [delivered] = await history(call, successful);
+  expect(await status(delivered!.operationRef)).toMatchObject({ operationId: delivered!.operationRef, draftId: third.draftId, state: "accepted" });
+  expect(await history(call, uncertain)).toMatchObject([{ occurrenceId: lost!.occurrenceId, operationRef: lost!.operationRef, state: "unknown" }]);
+  expect(await status(lost!.operationRef)).toMatchObject({ draftId: second.draftId, state: "unknown", retryableRecipients: [] });
+  await expect(call("mail.outbox.retry", { parentOperationId: lost!.operationRef, expectedRevision: second.revision, recipients: [receiver] })).rejects.toThrow(/INVALID_INPUT/);
+  expect(smtp.messages.map(({ recipients }) => recipients)).toEqual([[receiver], [refused], [receiver], ["third@example.invalid"]]);
+});
+
+test("两账户各自同步", async ({ session: { call }, account }) => {
+  test.setTimeout(60_000);
+  const plans = async () => (await call<{ plans: (PlanRef & { target: { id: string } })[] }>("automations.plans.list", { actionId: "mail.sync.refresh", limit: 10 })).plans;
+  expect(await plans()).toEqual([]);
+  await enable(call);
+  expect(await plans()).toEqual([]);
+  const first = await account("first", ["INBOX", "Archive"]);
+  const second = await account("second");
+  await expect.poll(plans).toHaveLength(2);
+  const entries = await plans();
+  const a = entries.find(({ target }) => target.id === first.accountId)!;
+  const b = entries.find(({ target }) => target.id === second.accountId)!;
+  expect(a.planId).not.toBe(b.planId);
+  const updated = await call<{ plan: PlanRef }>("automations.plans.update", { ...operation(a), patch: { "trigger.every": 1 } });
+  const paused = await call<{ plan: PlanRef }>("automations.plans.pause", operation(updated.plan));
+  const before = [first.exams(), second.exams()];
+  expect(await call("automations.plans.runNow", operation(paused.plan))).toMatchObject({ outcome: "admitted" });
+  await expect.poll(() => history(call, a.planId), { timeout: 15_000 }).toMatchObject([{ state: "completed" }]);
+  expect([first.exams(), second.exams()]).toEqual([before[0]! + 2, before[1]]);
+  await enable(call, false);
+  await expect.poll(plans).toEqual(expect.arrayContaining([a, b].map(({ planId }) => expect.objectContaining({ planId, state: "blocked" }))));
+  await enable(call);
+  const settings = () => call("mail.sync.settings");
+  await expect.poll(settings).toMatchObject({
+    accounts: expect.arrayContaining([
+      expect.objectContaining({ accountId: first.accountId, minutes: 1, plan: expect.objectContaining({ planId: a.planId, intent: "paused" }) }),
+      expect.objectContaining({ accountId: second.accountId, minutes: 15, plan: expect.objectContaining({ planId: b.planId, intent: "enabled" }) }),
+    ]),
+  });
+  const key = { accountId: first.accountId, expectedRevision: first.revision };
+  const { impactKey } = await call<{ impactKey: string }>("mail.accounts.previewRemoval", key);
+  await call("mail.accounts.remove", { ...key, impactKey });
+  await expect.poll(settings).toMatchObject({ accounts: [{ accountId: second.accountId, plan: { planId: b.planId } }] });
+  await expect.poll(() => call("automations.plans.read", { planId: a.planId })).toMatchObject({ state: "retired" });
+});
