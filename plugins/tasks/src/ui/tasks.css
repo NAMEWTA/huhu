@@ -854,12 +854,20 @@
     border-block-start: 1px solid var(--line);
   }
   .tasks-swipe {
+    --tasks-row-min-height: 57px;
     background: var(--panel);
+  }
+  @supports (content-visibility: auto) {
+    /* Keep the first rows and the height-measured dependency tracks in normal layout. */
+    .tasks-groupbox > .tasks-row-wrap:nth-child(n + 33) > .tasks-swipe:not(:focus-within, [data-open], [data-armed], [data-collapsing]) {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto var(--tasks-row-min-height);
+    }
   }
   .tasks-swipe:hover {
     background: var(--muted-bg);
   }
-  .tasks-swipe:has(.tasks-row.selected) {
+  .tasks-swipe[data-selected] {
     background: var(--selection);
   }
   .tasks-swipe .hu-swipe-row-more {
@@ -874,7 +882,7 @@
     display: flex;
     align-items: center;
     gap: 1px;
-    min-height: 57px;
+    min-height: var(--tasks-row-min-height);
     padding-inline: 2px 9px;
   }
   .tasks-row.is-fresh {
@@ -1614,7 +1622,7 @@
   .tasks-rail-list .tasks-swipe:hover {
     background: color-mix(in srgb, var(--muted-bg), transparent 40%);
   }
-  .tasks-rail-list .tasks-swipe:has(.tasks-row.selected) {
+  .tasks-rail-list .tasks-swipe[data-selected] {
     background: color-mix(in srgb, var(--selection), transparent 30%);
   }
   .tasks-row.is-rail {

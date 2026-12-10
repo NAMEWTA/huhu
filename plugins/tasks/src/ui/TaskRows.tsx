@@ -213,12 +213,13 @@ export function TaskRow({
   const readOnly = ctx.readOnly || !canOrganize(task);
   const selection = ctx.selection;
   const chosen = selection?.selected.has(task.id) ?? false;
+  const current = ctx.selectedId === task.id;
   const canPick = selection?.eligible.has(task.id) ?? false;
   const canSwipeComplete = !done && !ctx.pending(task) && !readOnly;
   const state = done ? "done" : task.readiness === "ready" ? "ready" : "wait";
   const row = (
     <div
-      className={`tasks-row is-${state}${chosen || ctx.selectedId === task.id ? " selected" : ""}${fresh ? " is-fresh" : ""}${railX === undefined ? "" : " is-rail"}`}
+      className={`tasks-row is-${state}${fresh ? " is-fresh" : ""}${railX === undefined ? "" : " is-rail"}`}
       style={railX === undefined ? undefined : ({ "--rail-x": `${railX}px` } as CSSProperties)}
       data-task-id={task.id}
       data-testid="task-row"
@@ -233,7 +234,7 @@ export function TaskRow({
         <TaskCompletion task={task} status={status} previewing={previewing} pending={ctx.pending(task)} readOnly={readOnly} onStatus={ctx.onStatus} />
       )}
       <div className="tasks-row-body">
-        <button type="button" className="tasks-row-open" data-testid="task-open" aria-label={t.openTask(task.title)} title={task.title} aria-current={ctx.selectedId === task.id ? "true" : undefined} onClick={() => ctx.onOpen(task)}>
+        <button type="button" className="tasks-row-open" data-testid="task-open" aria-label={t.openTask(task.title)} title={task.title} aria-current={current ? "true" : undefined} onClick={() => ctx.onOpen(task)}>
           <span className="tasks-row-title">{task.title}</span>
           {showChain && task.chainProgress ? (
             <small className="tasks-chain-progress">
@@ -265,6 +266,7 @@ export function TaskRow({
       <SwipeActionRow
         className="tasks-swipe"
         data-chain={showChain && followingOpen ? "" : undefined}
+        data-selected={chosen || current ? "" : undefined}
         label={task.title}
         disabled={readOnly || Boolean(selection) || Boolean(task.recoveryProblem)}
         disabledReason={t.readOnlyReason}
