@@ -7,7 +7,7 @@ import { HerdrError, type CoreHello, type HerdrClient } from "@huhu/herdr-client
 import { claudeHistoryChild, codexHistoryChild, historyProfileKey, isValidNativeId, isWithin, nativeHistoryCandidates, nativeHistorySourceMatches } from "./history/scanner.js";
 import { prepareCodexHistory, readCodexHistoryReceipt, stageCodexHistory, type CodexHistoryReceipt } from "./history/codex-fork.js";
 import { agentById, type AgentId } from "../shared/catalog.js";
-import { redactSecrets, shellCommand, type ShellName } from "../shared/shell.js";
+import { redactSecrets, shellCommand, shellProgram, type ShellName } from "../shared/shell.js";
 import { matchesProtectedDirectory, type ProtectedDirectory, type ProtectedLaunch } from "./protected-launch.js";
 import type { HistoryLaunch, ResolvedLaunch, ResolveInput } from "./launch.js";
 import { hasLaunchLabels, identifyCore, launchHash, launchLabels, processBinding, sameCore, sameProcess, type LaunchAttempt, type LaunchReceipt, type ProcessBinding, type Terminal } from "./launch-binding.js";
@@ -616,6 +616,8 @@ export class SessionsService {
       if (input.provider !== "shell") throw errors.invalidInput("command 只能与终端（shell）一起用");
       argv = input.approvedShell?.argv ?? shellCommand(input.shell ?? "default", input.command);
       if (input.env && Object.keys(input.env).length > 0) env = input.env;
+    } else if (input.provider === "shell" && input.shell && input.shell !== "default") {
+      argv = [shellProgram(input.shell)];
     } else if (input.provider !== "shell") {
       const r = await this.d.resolve({
         agentId: input.provider,

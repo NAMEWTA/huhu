@@ -46,6 +46,7 @@ import { agentById, type AgentId } from "../shared/catalog.js";
 import { CodexDispatch, type CodexDispatchOptions } from "./codex-dispatch.js";
 import { ExecutionReceipts, pollExecutionReceipts } from "./execution-receipts.js";
 import { registerAgentEnvironments, type AgentCredentialHost } from "./launch-environment.js";
+import { createHomecliTerminal } from "./homecli-terminal.js";
 import { ProtectedLaunch } from "./protected-launch.js";
 import { launchHash } from "./launch-binding.js";
 import { sessionPlacement } from "../shared/workspace-layout.js";
@@ -71,6 +72,7 @@ import { registerHcMachines } from "./machine-capabilities.js";
 
 export { agentToolDescriptors } from "./capabilities.js";
 export { HerdrCore } from "./herdr-core.js";
+export type { HomecliTerminalService } from "./homecli-terminal.js";
 export { SessionsService } from "./sessions.js";
 export { createTerminalBridge, type TerminalBridge } from "./terminal-bridge.js";
 export { AgentDetector } from "./detect.js";
@@ -344,6 +346,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   });
 
   const writable = () => api.vault.files.assertWritable();
+  const homecliTerminal = createHomecliTerminal(sessions, { assertWritable: writable, onLaunch: () => waiting.poke() });
+  api.provide("homecliTerminal", homecliTerminal);
   const checkedSession = ({ caller }: CapabilityContext, id: string, selection: z.infer<typeof SessionSelection>, check: "binding" | "version" | "space") => {
     if (!isAgentTool(caller)) return;
     const session = sessions.get(id);
@@ -525,7 +529,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   api.defineCapability(
     bindCapability(mainAgentDescriptors.sessionsLaunch, async (c, i) => {
       if (i.command !== undefined && i.provider !== "shell") throw errors.invalidInput("只有终端会话可以运行指定命令");
-      const s = await sessions.launch(externalLaunch(c, i), c.signal, undefined, onLaunch(c));
+      const input = externalLaunch(c, i);
+      if (input.provider === "shell" && (c.caller === "desktop" || c.caller === "plugin:automations")) {
+        const { id } = await homecliTerminal.launch({ ...input, provider: "shell" }, c.signal);
+        return replayableSession(c, sessions.get(id), i.requestId);
+      }
+      const s = await sessions.launch(input, c.signal, undefined, onLaunch(c));
       waiting.poke(); // Core 可能刚被这次启动拉起：立刻订阅，不等退避
       return replayableSession(c, s, i.requestId);
     }),

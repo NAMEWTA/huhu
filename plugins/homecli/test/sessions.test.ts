@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,6 +14,8 @@ import { InputOwnership } from "../src/engine/input-ownership.js";
 import { resolveAgentLaunch } from "../src/engine/launch.js";
 import { emptyAgentSettings } from "../src/shared/index.js";
 import { SessionsService } from "../src/engine/sessions.js";
+import { createHomecliTerminal } from "../src/engine/homecli-terminal.js";
+import { shellCommand } from "../src/shared/shell.js";
 import { SpaceStore } from "../src/engine/spaces.js";
 import { InteractiveEnvironment } from "../src/engine/interactive-environment.js";
 import { mergeLaunchEnvironment, type AgentEnvironmentProfile } from "../src/engine/launch-environment.js";
@@ -132,6 +135,43 @@ const req = (space: { id: string; revision: number }, over: Record<string, unkno
   provider: "shell" as const,
   requestId: `req-${Math.random().toString(36).slice(2)}`,
   ...over,
+});
+
+test("普通终端在绑定目录直接启动；请求并发与实例重连保持原进程归属", async () => {
+  const core = fakeClient({ output: "ordinary output" });
+  const { svc, reopen, space, work } = setup(core.client);
+  const cwd = realpathSync(work);
+  const terminal = createHomecliTerminal(svc, { assertWritable: vi.fn(), onLaunch: vi.fn() });
+  const input = { ...req(space), cwd, command: "echo ordinary", shell: "default" as const };
+  const [first, concurrent] = await Promise.all([terminal.launch(input), terminal.launch(input)]);
+  expect(concurrent).toEqual(first);
+  expect(core.runs).toEqual([{ cwd, argv: shellCommand("default", input.command) }]);
+  expect(core.runEnvironments).toEqual([undefined]);
+  const restarted = reopen();
+  expect(await createHomecliTerminal(restarted, { assertWritable: vi.fn(), onLaunch: vi.fn() }).launch(input)).toEqual(first);
+  expect(await restarted.output(first.id)).toEqual({ text: "ordinary output", complete: true });
+  await expect(terminal.launch({ ...input, command: "echo second" })).rejects.toMatchObject({ code: "IDEMPOTENCY_MISMATCH" });
+  expect(core.runs).toHaveLength(1);
+
+  core.terminals[0]!.pid += 1;
+  await expect(restarted.output(first.id)).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
+  expect(core.calls.filter((method) => method === "terminal.read")).toHaveLength(1);
+});
+
+test("普通内部入口拒绝附带环境、失效目录或其他工作区版本", async () => {
+  const core = fakeClient();
+  const { svc, space } = setup(core.client);
+  const terminal = createHomecliTerminal(svc, { assertWritable: vi.fn(), onLaunch: vi.fn() });
+  const input = req(space);
+  for (const extra of [{ env: {} }, { environment: {} }, { approvedShell: {} }, { cwd: tmp() }]) {
+    await expect(terminal.launch({ ...input, ...extra })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  }
+  await expect(terminal.launch({ ...input, spaceRevision: -1 })).rejects.toMatchObject({ code: "SPACE_INVALID" });
+  expect(core.runs).toEqual([]);
+  await terminal.launch({ ...input, shell: "powershell" });
+  expect(core.runs[0]?.argv).toEqual([process.platform === "win32" ? "powershell.exe" : "pwsh"]);
+  expect(shellCommand("default", "echo test", "win32")).toEqual(["cmd.exe", "/d", "/s", "/c", "echo test"]);
+  expect(shellCommand("default", "echo test", "linux")).toEqual(["/bin/sh", "-c", "echo test"]);
 });
 
 test("启动环境覆盖按平台区分大小写，保留空值和所选变量名", () => {
@@ -1182,19 +1222,27 @@ const REAL = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 describe.skipIf(!existsSync(REAL))("真实 Herdr Core（Linux）", () => {
   test("启动实例、launch shell 会话、按标签查回、结束会话；Core 实例相互隔离", async () => {
     const rt = tmp();
-    const core = new HerdrCore({ bin: REAL, vaultId: "vault-realtest", machineId: "m1abc", runtimeDir: rt });
+    const core = new HerdrCore({ bin: REAL, vaultId: randomUUID(), machineId: "m1abc", runtimeDir: rt });
     try {
       expect((await core.status()).state).toBe("connected");
-      const { svc, space } = setup(await core.ensure());
-      const s = await svc.launch(req(space));
+      const { svc, space, reopen } = setup(await core.ensure());
+      const terminal = createHomecliTerminal(svc, { assertWritable: vi.fn(), onLaunch: vi.fn() });
+      const command = process.platform === "win32" ? "echo huhu-ordinary-output && pause" : "echo huhu-ordinary-output; read line";
+      const input = { ...req(space), command };
+      const { id } = await terminal.launch(input);
+      const s = svc.get(id);
       expect(s.state).toBe("running");
       const c = await core.ensure();
       const found = await c.call<{ terminals: { address: string; cwd: string }[] }>("terminal.list", { labels: { "huhu.session": s.id } });
       expect(found.terminals).toHaveLength(1);
       expect(found.terminals[0]?.address).toBe(s.terminalId);
-      await svc.kill(s.id);
+      core.dispose();
+      const restarted = reopen({ core: () => core.ensure() });
+      await expect.poll(async () => (await restarted.output(id)).text).toContain("huhu-ordinary-output");
+      expect((await restarted.launch(input)).id).toBe(id);
+      await restarted.kill(id);
     } finally {
-      await core.stop();
+      await core.stop({ requireConfirmation: true });
     }
   }, 60_000);
 });
