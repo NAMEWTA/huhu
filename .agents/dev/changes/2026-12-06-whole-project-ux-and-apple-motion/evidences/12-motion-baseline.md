@@ -89,3 +89,15 @@
 开发构建 `8213f4cf3` 采集原千条夹具的 240 个窗口。打开有 118/120 个显式呈现，分组 P95 为 63.29–69.89 ms，非 GC 长任务由前次 76 个降至 18 个，慢帧率仍为 38.75%–47.5%。关闭有 117/120 个显式呈现，分组 P95 为 39.77–46.68 ms，非 GC 长任务为零，各组慢帧率 0–2.5%。三种密度的滚动、键盘与批选通过，打开详情仍未通过预算。[原始指标](../../../../../temp/dev/2026-12-10-seven-release/editor-sheet-metrics/electron-baseline-1796917096778-881631/metrics.json) · [实际运行](../../../../../temp/dev/2026-12-10-seven-release/editor-sheet.log)
 
 2026-12-11，`a9f60d22b` 将 Next 列表的详情选择订阅缩到实际相关的批次。相同 240 个开合窗口中，打开的非 GC 长任务从 18 个降至 10 个，关闭仍为 0。打开有 120/120 个显式呈现，六组 P95 为 60.295–67.760 ms，但慢帧率仍为 35.0%–45.0%；关闭有 118/120 个显式呈现。三种密度的真实滚动、键盘与批选通过。另行诊断的固定列表宽度改变了签收布局，仅用于估算布局成本。[原始指标](../../../../../temp/dev/2026-12-10-seven-release/chain-context-metrics/electron-baseline-1796918259881-1057423/metrics.json) · [临时几何对照](../../../../../temp/dev/2026-12-10-seven-release/row-scroll-layout/test.log)
+
+## 12 月 11 日编辑器与日期控件对照
+
+仅用于定位的同一进程对照中，完整详情、略去两组日期、略去两份富文本、同时略去两类、恢复完整布局的打开中位数分别为 68.4、55.2、48.9、33.2、68.7 ms，每种状态取预热后 9 次。正式采样保留全部控件。[对照原件](../../../../../temp/dev/2026-12-10-seven-release/detail-component-cost/test.log)
+
+下表每行是原夹具浅深色各 120 次操作。打开与关闭均按六组列出慢帧率的范围。输入至首个业务反馈的 P95 与 Chromium 实际呈现指标分别存于原件中。修改语言激活的实验已撤回。后两行均未通过预算。
+
+| 开发构建 | 打开非 GC 长任务 | 打开慢帧率 | 关闭非 GC 长任务 | 关闭慢帧率 | 原件 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `d479f9271` 语言目录 | 46 | 35.0–42.0% | 0 | 2.5–10.0% | [metrics.json](../../../../../temp/dev/2026-12-10-seven-release/active-locale-metrics/electron-baseline-1796919599820-1181151/metrics.json) |
+| `1f881f12e` 日期分隔符 | 18 | 35.0–44.4% | 0 | 0–5.0% | [metrics.json](../../../../../temp/dev/2026-12-10-seven-release/literal-date-metrics/electron-baseline-1796920215539-1261954/metrics.json) |
+| `ba499e57d` 共享 Markdown 转换器 | 71 | 36.25–41.25% | 0 | 4.88–17.5% | [metrics.json](../../../../../temp/dev/2026-12-10-seven-release/clipboard-singleton-metrics/electron-baseline-1796920580902-1273336/metrics.json) |

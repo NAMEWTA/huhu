@@ -2,6 +2,10 @@
 
 **12 月 10 日 #28 用户定案。** 共享终端只接收普通变量，移除专用凭据启动入口。交互终端和自动化固定命令都不能从凭据库提取变量。已有凭据不复制、不迁移、不删除。普通环境可直接启动、按原程序回显，并在 Engine 重启后按原会话回读。 [决定记录](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)
 
+## 12 月 11 日部署和工作台验证
+
+Linux Server 已在 systemd 中停止并重启原资料库。Compose 的首次启动定位到 Debian 镜像缺少随包 Node 的 libatomic 依赖，已修 Dockerfile，等待新包复验。桌面时区、70 天离线恢复、固定提示词编辑、扫描结果定位原 HC 会话通过。正式候选仍待冻结。[部署](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md) · [中心旅程](../2026-12-05-issue-24-automations-refactor/evidences/08-workbench-ui-and-source-views.md) · [千条任务详情的剩余开销](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+
 ## 12 月 11 日开发验证
 
 同一 Linux 开发安装包的六条实包用例集中跑过，另在该包上完成后台派遣、问答、恢复和人工完成的 T7.2。G1、AU13 与 NX10 在开发桌面分别通过。千条任务详情打开的非 GC 长任务已从 18 降至 10，慢帧仍超预算，正式版本待冻结。[六条实包用例](../../../../temp/dev/2026-12-10-seven-release/packaged-six-restored.log) · [任务旅程](../2026-12-05-issue-27-task-tree-and-detail/evidences/06-integrated-acceptance.md) · [性能对照](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)

@@ -11,3 +11,5 @@
 ## 12 月 10 日集成复验
 
 Linux amd64 开发包（0.0.3）SHA-256 为 `ed4dce653c316a59c800a3d666ed0073b983941f5b7a0b11b152f343bb56ac38`。在独立目录解压后通过首次启动、登录、重启和已有数据回读，检查了自带 Node、向量扩展和随包 CLI。正式版本制品仍待冻结。[构建日志](../../../../../temp/dev/2026-12-10-seven-release/public-server-package.log) · [干净服务包实跑](../../../../../temp/dev/2026-12-10-seven-release/public-server-start.log)
+
+同一开发包在真实 systemd 用户服务内实跑 1/1，验证 MainPID 与写者 PID、HTTP 服务、排他写者、停止后端口与锁释放，以及原 Vault 重启。Compose 首轮构建成功，启动退出 127。原镜像中执行随包 Node 证实缺少 `libatomic.so.1`。已更新 [Dockerfile](../../../../../apps/server/deploy/Dockerfile)，新包的两条部署路径待复验。[systemd 实跑](../../../../../temp/dev/2026-12-10-seven-release/deploy-systemd.log) · [Compose 故障](../../../../../temp/dev/2026-12-10-seven-release/deploy-compose.log) · [动态链接器诊断](../../../../../temp/dev/2026-12-10-seven-release/compose-node-linker.log)

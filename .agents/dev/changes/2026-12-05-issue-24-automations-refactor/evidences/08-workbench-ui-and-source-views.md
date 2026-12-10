@@ -29,3 +29,5 @@ Linux Electron 实跑 90 分钟间隔，三次预览、保存后目录和重开�
 桌面与浏览器收到同一笔通知和发生。窄屏草稿返回焦点、停用任务来源后的计划状态、同资料库跨端目录及修订同步、独立 Web 资源加载五项全部通过。[五项实际结果](../../../../../temp/dev/2026-12-10-seven-release/public-plan-domain.log)
 
 构建 `b7012ba39` 的 T4.1/T5.5 在纽约 DST 缺口拒绝保存，秋季折叠可选较晚时刻。计划草稿读取伦敦时区失败时保留输入并停止保存，重试后在台北时区显示三个与 Engine 一致的 UTC 预览。提交后保持启用，并发修订保留两个值用于比较。[Linux Electron 实跑](../../../../../temp/dev/2026-12-10-seven-release/t4-zone-integrated.log)
+
+开发桌面已核对时区回拨与缺口、三次 UTC 预览、计划冲突及原启用状态。另两条壳层旅程确认扫描预览零写入、真实通知到原发生，以及固定提示词从每日改为工作日后保留原工作区、Agent 和暂停状态。任务扫描派遣通过实际 Codex 执行，并从运行页打开同一 HC 会话。[时区](../../../../../temp/dev/2026-12-10-seven-release/t4-zone-integrated.log) · [计划编辑](../../../../../temp/dev/2026-12-10-seven-release/shell-plan-edits.log) · [派遣结果](../../../../../temp/dev/2026-12-10-seven-release/shell-plan-session.log)
