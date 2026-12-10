@@ -89,7 +89,7 @@ export function HostOverview({
   onConnect(host: Host): void;
   onSelect(host: Host): void;
   onFiles(host: Host): void;
-  onImport?: (() => void) | undefined;
+  onImport?: ((trigger: HTMLButtonElement) => void) | undefined;
 }) {
   const [query, setQuery] = useState("");
   if (!host)
@@ -97,7 +97,7 @@ export function HostOverview({
       <div className="ssh-empty-host">
         {onImport && (
           <div className="ssh-empty-import">
-            <Button onClick={onImport}>导入主机</Button>
+            <Button onClick={(event) => onImport(event.currentTarget)}>导入主机</Button>
           </div>
         )}
         <EmptyState

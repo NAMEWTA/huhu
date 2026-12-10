@@ -479,3 +479,57 @@ test("主机导入保留选中的文件并通过 StepFlow 往返，关闭不发�
   expect(close).toHaveBeenCalledOnce();
   expect(fixtures.call.mock.calls.map(([name]) => name)).toEqual(["ssh.hosts.import.preview"]);
 });
+
+test("主机目录命令保留分组待补齐请求，重试前后焦点回到同一入口", async () => {
+  const [existing, imported] = hosts;
+  fixtures.data.set("ssh.hosts.list", [existing]);
+  fixtures.data.set("ssh.hosts.directory", directory);
+  fixtures.call.mockResolvedValueOnce({
+    format: "openssh",
+    filename: "config",
+    token: "preview",
+    issues: [],
+    rows: [{ index: 1, location: { kind: "line", index: 1 }, state: "ready", issues: [], profile: imported }],
+  });
+  fixtures.call.mockResolvedValueOnce({ imported: [imported], groups: { state: "pending", message: "分组目录不可写" } });
+  fixtures.call.mockResolvedValueOnce({ imported: [imported], groups: { state: "saved" } });
+  await render(<SshModule />);
+
+  const commands = [...container.querySelectorAll("button")].find((item) => item.textContent?.trim().startsWith("命令"))!;
+  const dialog = () => container.querySelector<HTMLDialogElement>('[data-testid="ssh-import-dialog"][open]');
+  commands.focus();
+  await click(commands);
+  await click(button("导入主机"));
+  const file = dialog()!.querySelector('input[type="file"]')!;
+  Object.defineProperty(file, "files", { value: [new File(["Host fixture"], "config")] });
+  await act(() => {
+    file.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => {
+    button("预览文件", dialog()!).click();
+    await vi.waitFor(() => expect(fixtures.call.mock.calls[0]?.[0]).toBe("ssh.hosts.import.preview"));
+  });
+  await act(async () => button("导入所选主机", dialog()!).click());
+  expect(dialog()?.querySelector('[role="status"]')?.textContent).toContain("已保存 1 台主机，分组待补齐。");
+  const dismiss = [...dialog()!.querySelectorAll("button")].find((item) => item.textContent?.trim() === "关闭")!;
+  dismiss.focus();
+  await click(dismiss);
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(commands);
+
+  await click(commands);
+  await click(button("补齐导入分组"));
+  expect(dialog()?.textContent).toContain("分组目录不可写");
+  const retry = button("重试保存分组", dialog()!);
+  retry.focus();
+  await act(async () => retry.click());
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(commands);
+  const confirmations = fixtures.call.mock.calls.filter(([name]) => name === "ssh.hosts.import.confirm");
+  expect(confirmations).toHaveLength(2);
+  expect(confirmations[1]?.[1]).toEqual(confirmations[0]?.[1]);
+  expect(container.querySelector('[role="status"]')?.textContent).toContain("已导入 1 台主机。");
+  await click(commands);
+  expect(button("导入主机")).toBeDefined();
+  expect(button("补齐导入分组")).toBeUndefined();
+});

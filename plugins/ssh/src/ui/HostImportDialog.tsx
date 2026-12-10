@@ -1,6 +1,6 @@
 import { Select, StepFlow, Badge, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import type { z } from "zod";
 import type { hostImportConfirmDescriptor, hostImportPreviewDescriptor } from "../engine/import/capability.js";
 import { importFormats, MAX_BYTES, type HostImportFormat, type ImportLocation } from "../shared/host-import.js";
@@ -104,9 +104,11 @@ type Props = {
   open: boolean;
   onClose(): void;
   onResult(result: Result): Promise<void>;
+  returnFocusRef?: RefObject<HTMLElement | null>;
+  resolveReturnFocus?: (() => HTMLElement | null) | undefined;
 };
 
-export function HostImportDialog({ open, onClose, onResult }: Props) {
+export function HostImportDialog({ open, onClose, onResult, returnFocusRef, resolveReturnFocus }: Props) {
   const engine = useEngine();
   const formId = useId();
   const previewRequest = useRef<AbortController | null>(null);
@@ -234,6 +236,8 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
       compact
       className="ssh-form-dialog"
       testId="ssh-import-dialog"
+      {...(returnFocusRef && { returnFocusRef })}
+      resolveReturnFocus={resolveReturnFocus}
       onClose={close}
       error={error}
       actions={
