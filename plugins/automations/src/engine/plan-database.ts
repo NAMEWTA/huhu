@@ -5,7 +5,7 @@ import { errors, HuhuError } from "@huhu/contracts";
 import { AUTOMATION_DATABASE_PATH, type VaultFiles } from "@huhu/vault";
 
 const applicationId = 0x48554150;
-const schemaVersion = 2;
+const schemaVersion = 3;
 
 const schema = `
   CREATE TABLE plans (
@@ -82,6 +82,16 @@ const schema = `
   ) STRICT;
   CREATE INDEX effects_by_occurrence ON effects (occurrence_id, effect_id);
   CREATE INDEX effects_by_operation ON effects (operation_ref, occurrence_id);
+
+  CREATE TABLE activity_samples (
+    sequence INTEGER PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES plans(plan_id),
+    revision TEXT NOT NULL,
+    action_id TEXT NOT NULL,
+    operation_ref TEXT NOT NULL UNIQUE,
+    payload TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX activity_samples_by_plan ON activity_samples(plan_id, revision, sequence DESC);
 
   CREATE TABLE intents (
     principal TEXT NOT NULL,

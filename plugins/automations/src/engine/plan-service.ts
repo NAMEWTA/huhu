@@ -1,3 +1,5 @@
+import { isFocusPlan, changeFocus } from "./focus-plan.js";
+import type { FocusDeadlinePort } from "@huhu/kernel";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
@@ -81,6 +83,7 @@ const summaryOf = ({ createdVia: _entry, action: _action, policy: _policy, ...su
 const isExternal = (principal: PolicyPrincipal) => ["cli", "mcp", "http"].includes(principal.identity[1]);
 
 export interface PlanServiceOptions {
+  focusDeadline?: FocusDeadlinePort;
   now?: () => Date;
   timeZone?: () => string;
   sourceReason?: (plugin: string) => PluginReasonCode | undefined;
@@ -181,7 +184,7 @@ export class PlanService {
 
   private actionFor(plan: Plan): RegisteredAutomationAction | undefined {
     const action = this.registry.getAction(plan.actionId);
-    return action?.pluginId === plan.source.plugin ? action : undefined;
+    return action?.pluginId === (isFocusPlan(plan) ? "automations" : plan.source.plugin) ? action : undefined;
   }
 
   private definitionFor(plan: Plan): BuiltinPlanDefinition | null {
@@ -240,7 +243,14 @@ export class PlanService {
 
   private policyInput(database: DatabaseSync, record: PlanRecord, principal: PolicyPrincipal, action = this.actionFor(record.plan)): PlanPolicyInput {
     const definition = this.definitionFor(record.plan);
-    return { plan: record.plan, action: action?.definition ?? null, definition, principal, availability: this.availability(database, record, action, definition) };
+    let policyAction = action?.definition ?? null;
+    if (policyAction && isFocusPlan(record.plan)) {
+      const current = this.options.focusDeadline?.current();
+      if (current?.planId !== record.plan.planId) policyAction = { ...policyAction, operations: [] };
+      else if (current.state === "completed") policyAction = { ...policyAction, operations: ["delete"] };
+      else if (current.state === "skipped") policyAction = { ...policyAction, operations: ["update", "delete"] };
+    }
+    return { plan: record.plan, action: policyAction, definition, principal, availability: this.availability(database, record, action, definition) };
   }
 
   private project(database: DatabaseSync, record: PlanRecord, principal: PolicyPrincipal): Detail {
@@ -585,11 +595,17 @@ export class PlanService {
       if (operation === "pause" || operation === "resume") plan.intent = operation === "pause" ? "paused" : "enabled";
       const currentTrigger = current && resolvePlanConfiguration(input.plan, current.definition)?.trigger;
       const nextTrigger = configuration?.trigger;
-      if (plan.intent === "enabled" && nextTrigger?.kind === "once" && (operation === "resume" || (operation === "update" && !isDeepStrictEqual(currentTrigger, nextTrigger))) && !nextPlanSlot(nextTrigger, this.timeZone(), now))
+      if (!(isFocusPlan(plan) && operation === "resume") && plan.intent === "enabled" && nextTrigger?.kind === "once" && (operation === "resume" || (operation === "update" && !isDeepStrictEqual(currentTrigger, nextTrigger))) && !nextPlanSlot(nextTrigger, this.timeZone(), now))
         return denied({ kind: "field-validation", fields: [fieldError("trigger.at", "out-of-range")] });
       if (sourceEdit && plan.actionId === "ledger.recurring.generate" && stored.nextAt && Date.parse(stored.nextAt) <= now.getTime() && !isDeepStrictEqual(currentTrigger, nextTrigger)) {
         // The scheduler must record due business dates before replacing their calendar.
         return denied({ kind: "unavailable" });
+      }
+      if (isFocusPlan(plan)) {
+        if (!this.options.focusDeadline) return denied({ kind: "unavailable" });
+        const replacement = changeFocus(this.options.focusDeadline, plan, operation, payload.intentId);
+        replacePlan(database, payload.expectedRevision, replacement);
+        return replay.save(database, replacement);
       }
       const replacement = this.schedule({ ...plan, updatedAt: now.toISOString(), revision: randomUUID() }, configuration, now);
       // Edits to parameters do not rearm an exhausted once trigger or advance an unaffected interval.

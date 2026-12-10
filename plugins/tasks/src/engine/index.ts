@@ -1073,7 +1073,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   );
   api.defineCapability(bindCapability(taskToolDescriptors.dispatchStopRead, (c, input) => dispatch.readStop(input, toolOwner(c, true))));
   api.provide("taskDispatch", {
-    createFromRule: (input) => svc.createFromRule(input),
+    createFromRule: (input, beforeCommit) => svc.createFromRule(input, beforeCommit),
     readAcceptedRule: (input, source) => dispatch.readAcceptedRule(input, source),
     acceptRule: async (input, source, beforeCommit) => {
       const receipt = await dispatch.acceptRule(input, source, beforeCommit);
@@ -1302,6 +1302,18 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       return executor?.targetEligibility?.(requests, signal) ?? requests.map(() => ({ state: "unsupported", reason: "target_unverified" }));
     },
   } satisfies TaskQuery);
+  api.useService<import("@huhu/contracts").ActivityObservationRegistration>("automations.activityPlans", (registration) =>
+    api.useService<import("@huhu/contracts").AutomationPlanHost>("automations.host", (host) => registration.register(host, {
+      kind: "task", owns: (id) => { try { return svc.read(id).id === id; } catch (error) { if (error instanceof HuhuError && error.code === "NOT_FOUND") return false; throw error; } },
+      async read(id, condition, signal) {
+        signal.throwIfAborted();
+        const fact = await dispatch.activity(svc.read(id));
+        if (condition === "change" || condition === "open" || condition === "completed") return fact.status;
+        const state = fact.execution.state;
+        return state === "none" ? "unknown" : state === "completed" ? "succeeded" : state === "waiting-input" ? "waiting_input" : state;
+      },
+    })),
+  );
   api.provide("taskObservation", {
     comment(taskId: string, id: string, body: string) {
       return svc.addComment(taskId, { id, at: now().toISOString(), source: "system", event: "observation", body });

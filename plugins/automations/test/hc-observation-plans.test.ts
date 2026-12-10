@@ -1,144 +1,107 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { HcObservationTarget } from "@huhu/contracts";
-import { VaultFiles } from "@huhu/vault";
+import { PlanMutationResultSchema, type HcObservationTarget } from "@huhu/contracts";
 import { expect, test, vi } from "vitest";
-import { ObservationPlans, type ObservationStatus } from "../src/engine/observations.js";
-import { planReminderOccurrenceId, type ReminderDeliveries } from "../src/engine/reminder-deliveries.js";
+import { boot } from "../../../apps/engine/src/boot.js";
+import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
+import { HcMachines } from "../../homecli/src/engine/hc-machines.js";
 
-const signal = new AbortController().signal;
-const box: HcObservationTarget = { kind: "hc-session", id: "same-view-id", machineId: "box-id", coreId: "hub", processGeneration: "box-generation" };
-const lab: HcObservationTarget = { ...box, machineId: "lab-id", processGeneration: "lab-generation" };
-const intent = (x: number) => `99a8f41b-b5e3-45da-89f9-00000000000${x}`;
-
-test("HC observation retargets later occurrences, pauses, and stays deleted after restart", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "huhu-hc-observation-"));
-  const time = { current: Date.parse("2026-11-30T10:00:00Z") };
-  const advance = () => {
-    time.current += 1500;
-  };
-  const pending = new Map<string, { occurrenceId: string; state: "completed"; acceptedAt: string }>();
-  function occurrenceId(planId: string, revision: string, scheduledFor: string) {
-    return planReminderOccurrenceId({ planId, revision, scheduledFor });
-  }
-  const deliveries = {
-    readPlanOccurrence: (id: string) => pending.get(id),
-    async activatePlanReminder(input: { planId: string; revision: string; scheduledFor: string }) {
-      const id = occurrenceId(input.planId, input.revision, input.scheduledFor);
-      pending.set(id, { occurrenceId: id, state: "completed", acceptedAt: new Date(time.current).toISOString() });
-    },
-  } as unknown as ReminderDeliveries;
-  let status: ObservationStatus = "running";
-  let enabled = true;
-  const observe = vi.fn(async (_target: unknown) => status);
-  const rules = { withRuleConfiguration: <T>(fn: () => T | Promise<T>): Promise<T> => Promise.resolve(fn()) };
-  const open = () =>
-    new ObservationPlans(
-      new VaultFiles(root),
-      { vaultId: "vault", machineId: "engine-device" },
-      rules,
-      () => deliveries,
-      observe,
-      () => new Date(time.current),
-      () => undefined,
-      () => enabled,
-    );
-  const setting = { title: "远端状态", target: box, everySeconds: 1, condition: { kind: "change" as const }, repeat: false, stopAtTerminal: false, effect: "notification" as const };
-  const store = open();
+test("观察只读原 Core、机器与进程世代，替换目标后不再采样", async () => {
+  const vaultPath = mkdtempSync(path.join(tmpdir(), "huhu-hc-observation-"));
+  seedPluginPreferences(vaultPath, { homecli: true });
+  const box: HcObservationTarget = { kind: "hc-session", id: "same-view", coreId: "hub", machineId: "box", processGeneration: "first" };
+  const targets = vi.spyOn(HcMachines.prototype, "observationTargets").mockResolvedValue([{ target: box, title: "夹具" }]);
+  const observe = vi.spyOn(HcMachines.prototype, "observe").mockResolvedValue("running");
+  const engine = await boot({ vaultPath, create: true });
   try {
-    const created = await store.create({ ...setting, intentId: intent(1) }, signal);
-    await store.tick();
-    expect(observe).toHaveBeenLastCalledWith(box, expect.any(AbortSignal));
-    advance();
-    status = "waiting_input";
-    await store.tick();
-    const old = store.read(created.planId)!.lastOccurrence!;
-    expect(pending.has(old.occurrenceId)).toBe(true);
-    const updated = await store.update({ ...setting, target: lab, intentId: intent(2), planId: created.planId, expectedRevision: created.revision }, signal);
-    expect(updated.lastOccurrence?.occurrenceId).toBe(old.occurrenceId);
-    advance();
-    await store.tick();
-    expect(observe).toHaveBeenLastCalledWith(lab, expect.any(AbortSignal));
-    enabled = false;
-    advance();
-    observe.mockClear();
-    await store.tick();
-    expect(observe).not.toHaveBeenCalled();
-    expect(store.read(updated.planId)?.availability).toMatchObject({ state: "blocked" });
-    enabled = true;
-    const paused = await store.change({ change: "set-intent", intent: "paused", intentId: intent(3), planId: updated.planId, expectedRevision: updated.revision }, signal);
-    await store.tick();
-    expect(observe).not.toHaveBeenCalled();
-    await store.change({ change: "delete", intentId: intent(4), planId: paused.planId, expectedRevision: paused.revision }, signal);
-    await store.close();
-    const restored = open();
-    try {
-      await restored.tick();
-      expect(restored.list()).toEqual([]);
-      expect(restored.configuration(paused.planId)).toBeNull();
-      expect(observe).not.toHaveBeenCalled();
-      expect(pending.has(old.occurrenceId)).toBe(true);
-    } finally {
-      await restored.close();
+    async function call(name: string, input: object) {
+      const response = await engine.dispatcher.call("desktop", { capability: "automations.plans." + name, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      if (!response.ok) throw new Error(JSON.stringify(response.error));
+      return response.data;
     }
+    const result = PlanMutationResultSchema.parse(
+      await call("createUser", {
+        actionId: "homecli.observe.status",
+        target: { kind: "homecli-observation", id: JSON.stringify([box.kind, box.id, box.coreId, box.machineId, box.processGeneration]) },
+        params: { title: "状态" },
+        trigger: { kind: "interval", every: 24, unit: "hours" },
+        intent: "enabled",
+        intentId: randomUUID(),
+      }),
+    );
+    if (result.outcome !== "completed") throw new Error(JSON.stringify(result));
+    const input = { planId: result.plan.planId, expectedRevision: result.plan.revision };
+    expect(await call("runNow", { ...input, intentId: randomUUID() })).toMatchObject({ outcome: "admitted" });
+    await expect.poll(() => observe.mock.calls.length).toBe(1);
+    expect(observe).toHaveBeenCalledWith(box, expect.any(AbortSignal));
+    await expect.poll(() => call("history", { planId: input.planId, limit: 1 })).toMatchObject({ occurrences: [{ state: "no-change" }] });
+    targets.mockResolvedValue([{ target: { ...box, processGeneration: "next" }, title: "新进程" }]);
+    const retry = await call("runNow", { ...input, intentId: randomUUID() });
+    if (PlanMutationResultSchema.parse(retry).outcome === "admitted") await expect.poll(() => call("history", { planId: input.planId, limit: 1 })).toMatchObject({ occurrences: [{ state: "skipped" }] });
+    expect(observe).toHaveBeenCalledTimes(1);
   } finally {
-    await store.close();
-    await rm(root, { recursive: true, force: true });
+    await engine.shutdown();
+    vi.restoreAllMocks();
+    rmSync(vaultPath, { recursive: true, force: true });
   }
-});
+}, 25000);
 
-test("已退役的会话目标保留计划并要求重建，其他观察继续执行", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "huhu-observation-cutover-"));
-  const files = new VaultFiles(root);
-  const now = () => new Date("2026-11-30T10:00:00Z");
-  const observe = vi.fn(async (_target: unknown): Promise<ObservationStatus> => "running");
-  const deliveries = { readPlanOccurrence: () => undefined } as unknown as ReminderDeliveries;
-  const rules = { withRuleConfiguration: async <T>(fn: () => T | Promise<T>) => fn() };
-  const store = new ObservationPlans(
-    files,
-    { vaultId: "vault", machineId: "device" },
-    rules,
-    () => deliveries,
-    observe,
-    now,
-    () => undefined,
-  );
-  const file = files.abs("automations/observation-plans.json");
+test("桌面固定提示词用原发生查同一启动，Web 不能创建或立即运行", async () => {
+  const vaultPath = mkdtempSync(path.join(tmpdir(), "huhu-prompt-plan-"));
+  seedPluginPreferences(vaultPath, { homecli: true });
+  const engine = await boot({ vaultPath, create: true });
   try {
-    const retired = {
-      planId: "observation-retired",
-      revision: "old-revision",
-      title: "原会话观察",
-      target: { kind: "agent-session", id: "old-session", originalBinding: "preserve" },
-      everySeconds: 1,
-      condition: { kind: "change" },
-      repeat: false,
-      stopAtTerminal: false,
-      effect: "notification",
-      createdAt: now().toISOString(),
-      updatedAt: now().toISOString(),
-      nextAt: now().toISOString(),
-      intent: "enabled",
-      stopped: false,
-      machineId: "device",
-      status: null,
-      since: null,
-      alerted: false,
-      lastOccurrenceId: null,
+    const { SessionsService } = await import("../../homecli/src/engine/sessions.js");
+    const record = {
+      id: "fixture-session",
+      spaceId: "local",
+      provider: "codex" as const,
+      model: null,
+      state: "exited" as const,
+      exitCode: 0,
+      requestId: "",
+      terminalId: null,
+      name: "测试",
+      cwd: vaultPath,
+      createdAt: new Date().toISOString(),
     };
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, JSON.stringify([retired]));
-    const setting = { title: "现有 HC 会话", target: box, everySeconds: 1, condition: { kind: "change" as const }, repeat: false, stopAtTerminal: false, effect: "notification" as const };
-    await store.create({ ...setting, intentId: intent(1) }, signal);
-    await store.tick();
-    expect(observe).toHaveBeenCalledExactlyOnceWith(box, expect.any(AbortSignal));
-    expect(store.read(retired.planId)).toMatchObject({ availability: { state: "blocked", reason: "target-unavailable", detail: expect.stringContaining("重新创建") }, nextAt: null });
-    expect(store.configuration(retired.planId)).toBeNull();
-    await expect(store.change({ change: "set-intent", intent: "enabled", intentId: intent(2), planId: retired.planId, expectedRevision: retired.revision }, signal)).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    expect(JSON.parse(await readFile(file, "utf8"))[0]).toEqual(retired);
+    const launch = vi.spyOn(SessionsService.prototype, "launch").mockImplementation(async (input) => {
+      record.requestId = input.requestId;
+      return record;
+    });
+    const inspect = vi.spyOn(SessionsService.prototype, "inspectPromptLaunch").mockImplementation(async (ref) => (record.requestId === "plan-prompt-" + ref ? record : undefined));
+    async function call<T>(name: string, input: object, caller: "desktop" | "web:local" = "desktop"): Promise<T> {
+      const result = await engine.dispatcher.call(caller, { capability: name, input, requestId: randomUUID(), idempotencyKey: randomUUID() }, undefined, caller);
+      if (!result.ok) throw new Error(JSON.stringify(result.error));
+      return result.data as T;
+    }
+    const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list", {});
+    const draft = {
+      actionId: "automations.agent.prompt",
+      target: { kind: "space", id: space!.id },
+      params: { provider: "codex", prompt: "原始提示词" },
+      trigger: { kind: "interval", every: 24, unit: "hours" },
+      intent: "enabled",
+      intentId: randomUUID(),
+    };
+    expect(await call("automations.plans.createUser", draft, "web:local")).toMatchObject({ outcome: "not-accepted" });
+    const created = PlanMutationResultSchema.parse(await call("automations.plans.createUser", draft));
+    if (created.outcome !== "completed") throw new Error(JSON.stringify(created));
+    const input = { planId: created.plan.planId, expectedRevision: created.plan.revision, intentId: randomUUID() };
+    expect(await call("automations.plans.runNow", input, "web:local")).toMatchObject({ outcome: "not-accepted" });
+    const admitted = PlanMutationResultSchema.parse(await call("automations.plans.runNow", input));
+    if (admitted.outcome !== "admitted") throw new Error(JSON.stringify(admitted));
+    expect(await call("automations.plans.runNow", input)).toEqual(admitted);
+    await expect
+      .poll(() => call("automations.plans.readOccurrence", { occurrenceId: admitted.occurrence.occurrenceId }))
+      .toMatchObject({ occurrence: { state: "completed" }, effects: [{ domainRef: { kind: "homecli-session", id: record.id } }] });
+    expect(launch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ spaceId: space!.id, prompt: draft.params.prompt, requestId: "plan-prompt-" + admitted.occurrence.operationRef }), expect.any(AbortSignal));
+    expect(inspect).toHaveBeenCalledWith(admitted.occurrence.operationRef, expect.any(AbortSignal));
   } finally {
-    await store.close();
-    await rm(root, { recursive: true, force: true });
+    await engine.shutdown();
+    vi.restoreAllMocks();
+    rmSync(vaultPath, { recursive: true, force: true });
   }
-});
+}, 25000);
