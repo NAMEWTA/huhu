@@ -4,7 +4,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
-import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
+import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, type KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { startHcMachineCore } from "../../plugins/homecli/test/fixtures/hc-machine-core.js";
 import { startHcTargetWorkspaces } from "../../plugins/homecli/test/fixtures/hc-target-workspaces.js";
 import type { WorkspaceView } from "../../plugins/homecli/src/shared/workspace-layout.js";
@@ -13,7 +13,7 @@ import { wikiModel } from "../../plugins/notes/test/fixtures/wiki-model.js";
 import { genHostKey, startFakeSsh } from "../../plugins/ssh/test/fake-server.js";
 import { startWorkbenchTopology } from "../../plugins/ssh/test/workbench-topology.js";
 import { calendarTrigger, fillDate, fillTime } from "./helpers/date-fields.js";
-import { rmTree, root, stopVaultCore, testEnv } from "./helpers/launch.js";
+import { rmTree, root, stopVaultCore, testEnv, withPluginChoices } from "./helpers/launch.js";
 import { openNoteProperties, treeFolder, treeItem, treeMenu, treeSettled } from "./helpers/tree.js";
 import { engineReady } from "./knowledge/session-slow-bridge.js";
 import { desktopCall as call, localWebLink, sshSessionPanel, sshSetting, sshSidebar } from "./ssh/workbench.js";
@@ -40,7 +40,7 @@ type Setup = {
 async function openAuditApp(temp: string, env: Record<string, string> | undefined, seed: Setup["seed"]): Promise<Desktop> {
   const vault = path.join(temp, "vault");
   mkdirSync(vault);
-  seed?.(vault);
+  withPluginChoices({ inbox: true, ledger: true, mail: true, homecli: true, safe: true, ssh: true, versioning: true }, seed)(vault);
   // Module tab layout is stored in Chromium's profile. Two independent Vaults can
   // otherwise inherit each other's device preferences during the same run.
   const app = await electron.launch({
@@ -319,15 +319,10 @@ async function mailAccount({ page, defer }: Audit) {
 const planDirectory = (page: Page) => page.getByTestId("plan-directory");
 async function newAutomation(page: Page) {
   await enterModule(page, "自动化");
-  await page.getByTestId("rule-new").click();
-  const editor = page.getByTestId("rule-dialog");
+  await button(planDirectory(page), "新建计划").click();
+  const editor = dialog(page, "新建计划");
   await confirm(editor);
   return editor;
-}
-async function showTemplates(page: Page) {
-  await enterModule(page, "自动化");
-  await button(planDirectory(page), "从模板新建").click();
-  await confirm(dialog(page, "从模板新建"));
 }
 const gateway = (page: Page) => page.getByTestId("gateway-module");
 async function gatewayTable(page: Page) {
@@ -545,28 +540,37 @@ test.describe("已确认工作台修复", () => {
     );
   }
   capture("ux-automation-list", async ({ page }) => {
-    const rule = await newAutomation(page);
-    await rule.getByLabel("规则名称").fill("发布提醒");
-    await rule.getByTestId("rule-kind").selectOption("reminder");
-    await rule.getByLabel("通知内容").fill(releaseText);
-    await rule.getByTestId("rule-preset").selectOption("daily");
-    await fillTime(rule.getByRole("group", { name: "时刻", exact: true }), "09:30");
-    await rule.getByTestId("rule-save").click();
-    await button(page.getByTestId("rule-detail"), "返回计划目录").click();
-    await confirm(page.getByTestId("rule-row").filter({ hasText: "发布提醒" }));
+    const editor = await newAutomation(page);
+    await editor.getByLabel("动作", { exact: true }).selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder);
+    await editor.getByLabel("提醒文本").fill(releaseText);
+    await editor.getByLabel("触发方式").selectOption({ label: "日历" });
+    await editor.getByLabel("周期", { exact: true }).selectOption({ label: "每天" });
+    await fillDate(editor.getByRole("group", { name: "起始日期", exact: true }), "2099-04-13");
+    await fillTime(editor.getByRole("group", { name: "本地时间", exact: true }), "09:30");
+    await editor.getByLabel("保存后").selectOption("enabled");
+    await button(editor, "预览计划").click();
+    await button(editor, "保存计划").click();
+    await expect(editor).toBeHidden();
+    const pane = planDirectory(page).getByTestId("plan-pane");
+    await expect(pane.getByRole("heading", { name: "通用提醒", exact: true })).toBeVisible();
+    if ((await pane.getAttribute("data-layout")) === "stack") await button(pane, "返回计划目录").click();
+    await confirm(button(pane, "打开计划 通用提醒"));
   });
   capture("ux-automation-new", async ({ page }) => {
     await newAutomation(page);
   });
   capture("ux-automation-cron", async ({ page }) => {
-    const rule = await newAutomation(page);
-    await rule.getByTestId("rule-preset").selectOption("custom");
-    await confirm(rule.getByTestId("rule-cron"));
+    const editor = await newAutomation(page);
+    await editor.getByLabel("动作", { exact: true }).selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder);
+    await editor.getByLabel("触发方式").selectOption({ label: "高级 Cron" });
+    await confirm(editor.getByLabel("Cron 表达式"));
   });
   capture("ux-automation-template", async ({ page }) => {
-    await showTemplates(page);
-    await button(dialog(page, "从模板新建"), /任务提醒/).click();
-    await confirm(page.getByTestId("rule-dialog"));
+    const editor = await newAutomation(page);
+    await editor.getByText("从模板填入", { exact: true }).click();
+    await button(editor, "一次性任务提醒").click();
+    await expect(editor.getByLabel("动作", { exact: true })).toHaveValue(TASK_AUTOMATION_ACTIONS.reminder);
+    await expect(editor.getByLabel("触发方式")).toHaveValue("once");
   });
   for (const install of [false, true]) {
     capture(install ? "ux-extensions-install" : "ux-extensions-discover", async ({ page }) => {
