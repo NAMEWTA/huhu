@@ -522,8 +522,7 @@ test("工作台重开后续跑同地址 Mail 原批次并保留未完成邮箱�
     await reopened.getByRole("button", { name: "续跑原批次" }).click();
     await expect(reopened.getByText(/无法核对原批次/)).toBeVisible();
     expect((await list()).accounts).toEqual([first]);
-    await independent.uncheck();
-    await reopened.getByRole("button", { name: "续跑原批次" }).click();
+    await reopened.getByRole("button", { name: "继续上次未完成的恢复" }).click();
     await expect(page.getByRole("status").filter({ hasText: "原批次的 2 个邮箱已恢复" })).toBeVisible();
     const restored = (await list()).accounts;
     expect(restored.map(({ accountId }) => accountId).sort()).toEqual([firstId, secondId].sort());
