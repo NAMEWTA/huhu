@@ -8,7 +8,7 @@ import { WorkbenchApp } from "@huhu/workbench-app";
 
 vi.mock("@huhu/plugin-notes/ui", () => ({ DocumentSessionConnection: () => null, contributions: {} }));
 
-test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确认贡献", async () => {
+test("桌面首屏、重连和换库等待插件列表，后台刷新保留已确认贡献", async () => {
   const sockets: Socket[] = [];
   class Socket {
     onopen?: () => void;
@@ -69,7 +69,7 @@ test("首屏、重连和换 Vault 等待插件列表，后台刷新保留已确�
   const advance = (ms = 20) => vi.advanceTimersByTimeAsync(ms);
   const show = (target: EngineEndpoint) =>
     act(async () => {
-      root.render(<WorkbenchApp endpoint={target} state="ready" browser />);
+      root.render(<WorkbenchApp endpoint={target} state="ready" />);
     });
   const rail = (label: string) => container.querySelector(`.shell-rail-item[aria-label="${label}"]`);
   const widget = () => container.querySelector('[data-testid="card-ssh-hosts"]');
