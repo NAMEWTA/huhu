@@ -12,8 +12,8 @@ UX01 的 Gemini A 已尝试使用本机 Antigravity 的 Gemini 4 Neon (High)。�
 
 - #24 04 的任务提醒、两次模板派遣和跟进回读，均经 Linux Electron 在同一 spec 实跑。修正的是 HC 可执行文件的测试定位。#24 05 的草稿变更及过窗、部分投递及重启核对、双账户独立同步也已取得真实 Electron 证据。[04](../2026-12-05-issue-24-automations-refactor/evidences/04-tasks-chain.md) · [05](../2026-12-05-issue-24-automations-refactor/evidences/05-mail-chain.md)
 - #25 06/07 的共享断言及分票报告已入集成分支。#21 03 已收到 P40；#24 09 将保留 P36/P37。UI01 在外观设置采用公共控件，并提交十插件清单，单文件 8/8。当前开发验收见[插件断言交接](../2026-12-05-issue-25-plugin-default-enabled/evidences/07-fixtures-and-e2e-regression.md)与[UI01](../2026-12-07-core-ui-plugin-contract/evidences/01-public-controls-and-author-contract.md)。
-- #28 01 部分提交 `ed143ab3` 已合入；受控启动及覆盖顺序通过定向验证。外部工具读取带保护值的历史输出与统一服务尚未交付。当前不能解除自动化终端对 `homecliTerminal` 的依赖。[局部交付](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/01-contracts-kernel-and-homecli-unified-hc-engine.md)
-- 其余具备前提的工作按[派发清单](../../../system/herdr-core/2026-12-10-seven-change-release/manifest.tsv)接续。#21 03 处理访问 Key 和旧入口；#24 06 分开完成四个已迁入消费者以及提醒、专注、固定提示词和活动观察。终端动作等统一接口交接。此时尚无冻结发布候选。
+- #28 01 部分提交 `ed143ab3` 已合入；受控启动及覆盖顺序通过定向验证。随后 `cbd81862` 交付普通本机 Shell 的 homecliTerminal 服务并实测 HC 重连；受保护终端和对应的无人值守迁移仍待解决。[局部交付](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/01-contracts-kernel-and-homecli-unified-hc-engine.md)
+- 四个已迁入消费者在 Linux Electron 4/4 通过，证据见[06](../2026-12-05-issue-24-automations-refactor/evidences/06-remaining-consumers.md)。其余具备前提的工作按[派发清单](../../../system/herdr-core/2026-12-10-seven-change-release/manifest.tsv)接续。#21 03 处理访问 Key 和旧入口；#24 06 分开完成四个已迁入消费者以及提醒、专注、固定提示词和活动观察。终端动作等统一接口交接。此时尚无冻结发布候选。
 
 ## 12 月 7 日基线
 
