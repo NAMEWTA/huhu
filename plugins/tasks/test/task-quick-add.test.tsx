@@ -108,6 +108,26 @@ test("目标按钮显示分类本身的名字，可访问名称与提示保留�
   expect(target.title).toBe("工作 / 网站改版");
 });
 
+test("改归属使用就地弹层，保留标题并归还触发点焦点", async () => {
+  await act(async () => root.render(<Harness />));
+  type("仍在编辑的标题");
+  const anchor = host.querySelector<HTMLButtonElement>('[data-testid="task-quick-target"]')!;
+  await act(async () => {
+    anchor.focus();
+    anchor.click();
+  });
+  const select = document.querySelector<HTMLSelectElement>('[data-testid="task-target-popover"] select')!;
+  expect(document.activeElement).toBe(select);
+  await act(async () => {
+    select.value = "";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(anchor.textContent).toBe("根目录");
+  expect(document.activeElement).toBe(anchor);
+  expect(input().value).toBe("仍在编辑的标题");
+  expect(fixture.call).not.toHaveBeenCalled();
+});
+
 test("成功创建：带上目标分类与去空格标题，清空输入并通知调用方", async () => {
   const created = makeTask("new", { title: "写周报" });
   fixture.call.mockResolvedValue(created);

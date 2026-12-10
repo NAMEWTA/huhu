@@ -1,7 +1,7 @@
 import type { TaskDto } from "@huhu/contracts";
-import { Button, Dialog, Field, IconButton, Select } from "@huhu/ui";
+import { Button, Combobox, Dialog, IconButton } from "@huhu/ui";
 import { CornerDownRight, Plus, X } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useDependencyEdit } from "./dependency-edit.js";
 import { t } from "./i18n.js";
 
@@ -13,12 +13,10 @@ const directions = ["before", "after"] as const;
 export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }: { task: TaskDto; tasks: readonly TaskDto[]; writable: boolean; onOpen(id: string): void; onChanged(): void }) {
   const [dialog, setDialog] = useState<RelationDialog | null>(null);
   const edits = useDependencyEdit(onChanged);
-  const inputId = useId();
-  const picker = useRef<HTMLSelectElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const addBefore = useRef<HTMLButtonElement>(null);
   const addAfter = useRef<HTMLButtonElement>(null);
-  const returnAfterRemove = useRef<HTMLButtonElement>(null);
+  const returnAfterRemove = useRef<Direction | null>(null);
   const relatedIds = { before: task.prerequisiteIds, after: task.dependentIds };
   const hasRelations = task.prerequisiteIds.length + task.dependentIds.length > 0;
   const byId = useMemo(() => (hasRelations ? new Map(tasks.map((row) => [row.id, row])) : null), [hasRelations, tasks]);
@@ -31,7 +29,7 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
 
   function openAdd(direction: Direction) {
     edits.clear();
-    setDialog({ kind: "add", direction, otherId: optionsFor(direction)[0]?.id ?? "", open: true });
+    setDialog({ kind: "add", direction, otherId: "", open: true });
   }
 
   function openRemove(direction: Direction, id: string, title: string) {
@@ -58,9 +56,16 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
   const add = dialog?.kind === "add" ? dialog : null;
   const remove = dialog?.kind === "remove" ? dialog : null;
   const options = add ? optionsFor(add.direction) : [];
+  const choices = options.map((row) => ({ value: row.id, label: [...(row.folderPath.length ? row.folderPath : [t.folderRoot]), row.title].join(" / ") })).sort((a, b) => a.label.localeCompare(b.label, "zh"));
   const chosen = add && options.some((row) => row.id === add.otherId);
   const stale = Boolean(remove && remove.graphVersion !== task.graphVersion);
   const canWrite = canEdit && !edits.busy;
+  const empty = !relatedIds.before.length && !relatedIds.after.length;
+  const addButton = (direction: Direction) => (
+    <Button key={direction} ref={direction === "before" ? addBefore : addAfter} variant="ghost" icon={Plus} disabled={!canWrite} onClick={() => openAdd(direction)}>
+      添加{t.graph[direction]}
+    </Button>
+  );
 
   async function submitAdd() {
     if (!add?.open || !canWrite || !chosen) return;
@@ -71,42 +76,46 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
   async function submitRemove() {
     if (!remove?.open || !canWrite || stale) return;
     if (await edits.run("remove", remove.beforeId, remove.afterId, remove.graphVersion)) {
-      returnAfterRemove.current = (remove.direction === "before" ? addBefore : addAfter).current;
+      returnAfterRemove.current = remove.direction;
       close();
     }
   }
 
   return (
     <div data-testid="task-dependencies">
-      {directions.map((direction) => (
-        <section key={direction} className="tasks-detail-section">
-          <div className="tasks-detail-section-head">
-            <h3>{t.graph[direction]}</h3>
-          </div>
-          <div className="tasks-detail-card tasks-detail-relations">
-            {relatedIds[direction].length ? (
-              <ul>
-                {relatedIds[direction].map((id) => {
-                  const related = byId?.get(id);
-                  const title = related?.title ?? id;
-                  const removable = canEdit && (direction === "before" || (related && !related.readOnly && !related.recoveryProblem));
-                  return (
-                    <li key={id}>
-                      <Button variant="ghost" icon={CornerDownRight} disabled={!related} onClick={() => onOpen(id)}>
-                        {title}
-                      </Button>
-                      {removable ? <IconButton icon={X} label={`移除关联 ${title}`} disabled={!canWrite} onClick={() => openRemove(direction, id, title)} /> : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
-            <Button ref={direction === "before" ? addBefore : addAfter} variant="ghost" icon={Plus} disabled={!canWrite} onClick={() => openAdd(direction)}>
-              添加{t.graph[direction]}
-            </Button>
-          </div>
-        </section>
-      ))}
+      {empty ? (
+        <div className="tasks-dependency-add" role="group" aria-label="添加前后置关系">
+          {directions.map(addButton)}
+        </div>
+      ) : (
+        directions.map((direction) => (
+          <section key={direction} className="tasks-detail-section">
+            <div className="tasks-detail-section-head">
+              <h3>{t.graph[direction]}</h3>
+            </div>
+            <div className="tasks-detail-card tasks-detail-relations">
+              {relatedIds[direction].length ? (
+                <ul>
+                  {relatedIds[direction].map((id) => {
+                    const related = byId?.get(id);
+                    const title = related?.title ?? id;
+                    const removable = canEdit && (direction === "before" || (related && !related.readOnly && !related.recoveryProblem));
+                    return (
+                      <li key={id}>
+                        <Button variant="ghost" icon={CornerDownRight} disabled={!related} onClick={() => onOpen(id)}>
+                          {title}
+                        </Button>
+                        {removable ? <IconButton icon={X} label={`移除关联 ${title}`} disabled={!canWrite} onClick={() => openRemove(direction, id, title)} /> : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+              {addButton(direction)}
+            </div>
+          </section>
+        ))
+      )}
       {add ? (
         <Dialog
           open={add.open}
@@ -115,7 +124,7 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
           title={`添加${t.graph[add.direction]}`}
           description={add.direction === "before" ? `所选任务完成后，「${task.title}」才可做。` : `「${task.title}」完成后，所选任务才可做。`}
           testId="detail-dependency-add"
-          initialFocusRef={options.length ? picker : cancel}
+          {...(!options.length && { initialFocusRef: cancel })}
           busy={edits.busy}
           error={edits.error}
           compact
@@ -130,18 +139,19 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
             </>
           }
         >
-          <Field label="选择任务" htmlFor={inputId}>
-            <Select ref={picker} id={inputId} value={chosen ? add.otherId : ""} disabled={!options.length || edits.busy} onChange={(event) => setDialog({ ...add, otherId: event.currentTarget.value })}>
-              <option value="" disabled>
-                {options.length ? "选择任务" : "没有可关联的任务"}
-              </option>
-              {options.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {[...row.folderPath, row.title].join(" / ")}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {choices.length ? (
+            <fieldset className="tasks-dependency-picker" disabled={edits.busy || !canEdit}>
+              <Combobox
+                label="选择任务"
+                placeholder="按分类或标题搜索"
+                options={choices}
+                value={chosen ? add.otherId : ""}
+                onChange={(otherId) => setDialog((current) => (current?.kind === "add" && current.open ? { ...current, otherId } : current))}
+              />
+            </fieldset>
+          ) : (
+            <p>没有可关联的任务</p>
+          )}
         </Dialog>
       ) : null}
       {remove ? (
@@ -153,7 +163,7 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
           description={t.graph.unlinkBody(remove.beforeTitle, remove.afterTitle)}
           testId="detail-dependency-remove"
           initialFocusRef={cancel}
-          returnFocusRef={returnAfterRemove}
+          resolveReturnFocus={() => (returnAfterRemove.current === null ? null : (returnAfterRemove.current === "before" ? addBefore : addAfter).current)}
           busy={edits.busy}
           error={edits.error || (stale ? t.graph.confirmAgain : undefined)}
           compact

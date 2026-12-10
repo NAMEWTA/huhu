@@ -1,10 +1,10 @@
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { TASK_AUTOMATION_ACTIONS, type TaskFolderTree, type TaskDto, type TaskStatus } from "@huhu/contracts";
 import { TaskEditor } from "./TaskEditor.js";
-import { Badge, Button, IconButton } from "@huhu/ui";
+import { Badge, Button, IconButton, type DateCalendarControl } from "@huhu/ui";
 import { SystemDeleteDialog, useCapability, useDiscoveredCapabilities, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { Bell, CalendarClock, CalendarDays, Copy, Folder, Paperclip, Pencil, Trash2, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
 import { t } from "./i18n.js";
 import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
@@ -41,7 +41,23 @@ function creationSource(origin: TaskDto["origin"]): string {
   }
 }
 
-function Prop({ icon: Icon, iconSize = 16, name, value, onClick, disabled }: { icon: typeof Folder; iconSize?: number; name: string; value: ReactNode; onClick?: (() => void) | undefined; disabled?: boolean }) {
+function Prop({
+  icon: Icon,
+  iconSize = 16,
+  name,
+  value,
+  onClick,
+  disabled,
+  expanded,
+}: {
+  icon: typeof Folder;
+  iconSize?: number;
+  name: string;
+  value: ReactNode;
+  onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
+  disabled?: boolean;
+  expanded?: boolean;
+}) {
   const content = (
     <>
       <Icon size={iconSize} aria-hidden />
@@ -50,13 +66,16 @@ function Prop({ icon: Icon, iconSize = 16, name, value, onClick, disabled }: { i
     </>
   );
   return onClick ? (
-    <button type="button" className="tasks-prop" disabled={disabled} onClick={onClick}>
+    <button type="button" className="tasks-prop" disabled={disabled} onClick={onClick} aria-expanded={expanded} aria-haspopup={expanded === undefined ? undefined : "dialog"}>
       {content}
     </button>
   ) : (
     <div className="tasks-prop">{content}</div>
   );
 }
+
+type DateProperty = "startAt" | "due";
+type CalendarAnchor = { anchor: HTMLButtonElement; open: boolean };
 
 function stateLabel(task: TaskDto, previewStatus: TaskStatus | undefined): string {
   if (task.status === "completed") return t.detail.stateDone;
@@ -119,6 +138,33 @@ export function TaskDetail({
     if (mode === null && writable) setEditing(true);
   }, [mode, writable]);
   const onEdit = () => setEditing(true);
+  const [calendars, setCalendars] = useState<Partial<Record<DateProperty, CalendarAnchor>>>({});
+  function openCalendar(field: DateProperty, anchor: HTMLButtonElement) {
+    setEditing(true);
+    setCalendars((current) => ({ ...current, [field]: { anchor, open: !current[field]?.open } }));
+  }
+  function calendarControl(field: DateProperty): DateCalendarControl | undefined {
+    const calendar = calendars[field];
+    if (!calendar) return undefined;
+    return {
+      ...calendar,
+      open: calendar.open && writable && !task.readOnly,
+      onOpenChange(open) {
+        setCalendars((current) => (current[field]?.anchor === calendar.anchor ? { ...current, [field]: { ...calendar, open } } : current));
+      },
+      onClosed() {
+        setCalendars((current) => {
+          const previous = current[field];
+          if (!previous || previous.anchor !== calendar.anchor || previous.open) return current;
+          const next = { ...current };
+          delete next[field];
+          return next;
+        });
+      },
+    };
+  }
+  const startCalendar = calendarControl("startAt");
+  const dueCalendar = calendarControl("due");
   const problems = task.folderProblem ? [...task.problems, task.folderProblem] : task.problems;
   const [source, setSource] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -160,7 +206,7 @@ export function TaskDetail({
               <span className={`tasks-state${task.status === "open" && task.readiness !== "ready" && !previewing ? " is-wait" : ""}`} data-testid="detail-state">
                 {stateLabel(task, previewStatus)}
               </span>
-              <span className="tasks-detail-type">{task.type === "agent" ? "Agent 任务" : "人工任务"}</span>
+              {task.type === "agent" ? <span className="tasks-detail-type">Agent 任务</span> : null}
             </div>
           </div>
           <IconButton icon={X} size={16} label={t.detail.close} className="tasks-detail-close" data-testid="detail-close" onClick={onClose} />
@@ -185,10 +231,11 @@ export function TaskDetail({
             iconSize={14}
             name={t.detail.startAt}
             value={task.startAt ? <time dateTime={task.startAt}>{zone ? formatInstant(task.startAt, zone) : task.startAt}</time> : t.detail.dueNone}
-            onClick={onEdit}
+            expanded={startCalendar?.open ?? false}
+            onClick={(event) => openCalendar("startAt", event.currentTarget)}
             disabled={!writable || task.readOnly}
           />
-          <Prop icon={CalendarDays} name="截止" value={task.due ?? t.detail.dueNone} onClick={onEdit} disabled={!writable || task.readOnly} />
+          <Prop icon={CalendarDays} name="截止" value={task.due ?? t.detail.dueNone} expanded={dueCalendar?.open ?? false} onClick={(event) => openCalendar("due", event.currentTarget)} disabled={!writable || task.readOnly} />
           <Prop
             icon={Bell}
             name={t.detail.reminders}
@@ -219,9 +266,15 @@ export function TaskDetail({
             open
             folders={folders}
             writable={writable}
-            onClose={() => setEditing(false)}
+            startCalendar={startCalendar}
+            dueCalendar={dueCalendar}
+            onClose={() => {
+              setEditing(false);
+              setCalendars({});
+            }}
             onSaved={(saved) => {
               setEditing(false);
+              setCalendars({});
               onSaved(saved);
             }}
           />
@@ -286,7 +339,7 @@ export function TaskDetail({
           </section>
         ) : null}
         <Timeline task={task} zone={zone} refs={refs} onOpen={openWiki} />
-        <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onWaitingCompletion={(updated) => onStatus(updated, "completed")} />
+        <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onComplete={(updated) => onStatus(updated, "completed")} />
         <section className="hu-tw-detail-section" data-testid="detail-activity">
           <h3>{t.detail.activity}</h3>
           <dl className="tasks-detail-facts">
@@ -302,13 +355,15 @@ export function TaskDetail({
                 </dd>
               </div>
             ) : null}
-            <div>
-              <dt>{t.detail.path}</dt>
-              <dd className="tasks-path-text">{task.path}</dd>
-            </div>
           </dl>
           <details className="tasks-detail-source" onToggle={(event) => setSource(event.currentTarget.open)}>
-            <summary>查看 Markdown 原文</summary>
+            <summary>更多信息</summary>
+            <dl className="tasks-detail-facts">
+              <div>
+                <dt>{t.detail.path}</dt>
+                <dd className="tasks-path-text">{task.path}</dd>
+              </div>
+            </dl>
             <pre className="hu-tw-source-preview" data-testid="detail-source">
               {file.data?.text ?? ""}
             </pre>
@@ -368,14 +423,14 @@ function CommentComposer({
   refs,
   onChanged,
   onMessage,
-  onWaitingCompletion,
+  onComplete,
 }: {
   writable: boolean;
   task: TaskDto;
   refs: ReturnType<typeof useReferenceIndex>;
   onChanged(): void;
   onMessage(m: string): void;
-  onWaitingCompletion(task: TaskDto): void;
+  onComplete(task: TaskDto): void;
 }) {
   const engine = useEngine();
   const [text, setText] = useState("");
@@ -403,14 +458,7 @@ function CommentComposer({
       if (close && allowed.current) {
         // 评论会推进同一个任务文件版本。关闭使用追加评论后的版本做 CAS。
         const updated = await engine.call<TaskDto>("tasks.read", { id: task.id });
-        if (allowed.current && !updated.readOnly && updated.status !== "completed") {
-          if (updated.waitingReasons.length) {
-            onWaitingCompletion(updated);
-            return;
-          }
-          await engine.call("tasks.setStatus", { id: updated.id, status: "completed", expectedVersion: updated.version }, { write: true });
-          onChanged();
-        }
+        if (allowed.current && !updated.readOnly && updated.status !== "completed") onComplete(updated);
       }
     } catch (e) {
       onMessage(e instanceof Error ? e.message : String(e));
@@ -436,11 +484,11 @@ function CommentComposer({
         <TaskMarkdownInput id={`comment-input-${task.id}`} value={text} onChange={setText} onPort={setPort} refs={refs} placeholder={t.detail.addComment} />
       </div>
       <div className="row">
-        <Button variant="primary" loading={busy} disabled={!port || busy} data-testid="comment-submit" onClick={() => void submit(false)}>
+        <Button variant="primary" loading={busy} disabled={!port || !text.trim() || busy} data-testid="comment-submit" onClick={() => void submit(false)}>
           {t.detail.postComment}
         </Button>
         {task.status !== "completed" ? (
-          <Button loading={busy} disabled={!port || busy} data-testid="comment-submit-close" onClick={() => void submit(true)}>
+          <Button loading={busy} disabled={!port || !text.trim() || busy} data-testid="comment-submit-close" onClick={() => void submit(true)}>
             {t.detail.postAndClose}
           </Button>
         ) : null}

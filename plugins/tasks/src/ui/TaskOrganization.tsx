@@ -45,9 +45,9 @@ export function TaskDeletionRecovery({ records, writable, onOpen }: { records: r
         <span>
           有 {pending.length} 个删除操作待恢复。{pending.some(({ state }) => state === "needs_attention") ? "待核实操作的相关任务受恢复保护，暂停自动派发。" : ""}
         </span>
-        {pending.map((receipt) => (
+        {pending.map((receipt, index) => (
           <Button key={receipt.operationId} disabled={!writable} data-operation-id={receipt.operationId} onClick={() => onOpen(receipt)}>
-            继续恢复 {receipt.operationId.slice(0, 8)}
+            {pending.length === 1 ? "继续恢复" : `继续恢复第 ${index + 1} 项`}
           </Button>
         ))}
       </div>
@@ -62,7 +62,7 @@ export function BatchHeader({ active, disabled, visible, picked, onToggle, onSel
     <>
       <span role="status">已选 {picked.length} 项</span>
       <Button disabled={!visible.length} aria-pressed={all} aria-label={all ? "全不选" : "全选"} onClick={onSelectAll}>
-        全选 / 全不选
+        {all ? "全不选" : "全选"}
       </Button>
       <Button onClick={onToggle}>退出</Button>
     </>
@@ -156,6 +156,7 @@ export function TaskOrganizationDialog({
   const writing = useRef(false);
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
+  const [reviewed, setReviewed] = useState<readonly TaskDto[] | null>(null);
   const [permanent, setPermanent] = useState(false);
   const intent = useRef<{ signature: string; key: string } | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -172,7 +173,7 @@ export function TaskOrganizationDialog({
   const titleOf = (id: string) => tasks.find((task) => task.id === id)?.title ?? id;
   const title = operation.kind === "status" ? (operation.status === "open" ? "批量重开任务" : waiting.length ? "提前完成任务" : "批量完成任务") : titleFor[operation.kind];
   const receipt = operation.kind === "receipt" ? operation.receipt : null;
-  const selected = "tasks" in operation ? operation.tasks : [];
+  const selected = reviewed ?? ("tasks" in operation ? operation.tasks : []);
   const copy = operation.kind === "copy-result" ? operation.receipt : null;
   const plan = deletePreview;
   const folderToPreview = receipt?.folderConflictReason ? folders.find(({ id }) => id === receipt.folderId) : undefined;
@@ -181,7 +182,14 @@ export function TaskOrganizationDialog({
   const canResume = receipt && (receipt.state === "needs_attention" || receipt.items.some(({ result }) => result.status === "pending" || result.status === "uncertain"));
   const showConfirm = !copy && (!receipt || permanent || canResume);
   const readError = operation.kind === "folder-delete" && !plan ? preview.error?.message : undefined;
-  const ready = open && !stale && writable && (operation.kind !== "folder-delete" || Boolean(plan)) && ((operation.kind !== "chain" && operation.kind !== "batch-delete") || Boolean(version));
+  const ready =
+    open &&
+    !stale &&
+    writable &&
+    (!("tasks" in operation) || selected.length > 0) &&
+    (operation.kind !== "folder-delete" || Boolean(plan)) &&
+    ((operation.kind !== "chain" && operation.kind !== "batch-delete") || Boolean(version)) &&
+    (operation.kind !== "chain" || selected.length >= 2);
 
   async function write<T>(capability: string, input: unknown) {
     const signature = JSON.stringify([capability, input]);
@@ -237,13 +245,37 @@ export function TaskOrganizationDialog({
         setStale(true);
         const id = details?.["taskId"];
         const affected = typeof id === "string" ? titleOf(id) : "folder" in operation ? operation.folder.name : selected.map((task) => task.title).join("、");
-        setError(`${cause.message}${affected ? `。涉及：${affected}` : ""}。${operation.kind === "folder-delete" ? "请重新预览后确认删除。" : "已重新读取列表，请关闭后重新选择。"}`);
+        setError(`${cause.message}${affected ? `。涉及：${affected}` : ""}。${operation.kind === "folder-delete" ? "请重新预览后确认删除。" : "tasks" in operation ? "请读取最新任务后重新确认。" : "请关闭后重新选择。"}`);
       } else if (Array.isArray(details?.["cycle"])) {
         setError(`任务依赖不能成环：${(details["cycle"] as string[]).map(titleOf).join(" → ")}`);
       } else {
         setError(cause instanceof Error ? cause.message : String(cause));
       }
       onRefresh();
+    } finally {
+      writing.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function reviewLatestTasks() {
+    if (!open || !writable || !stale || writing.current || !("tasks" in operation)) return;
+    writing.current = true;
+    setBusy(true);
+    try {
+      const latest = new Map((await engine.call<TaskDto[]>("tasks.list", { category: "all" })).map((task) => [task.id, task]));
+      const current = selected.flatMap(({ id }) => {
+        const task = latest.get(id);
+        return task && canOrganize(task) && (operation.kind !== "status" || task.status !== operation.status) ? [task] : [];
+      });
+      setReviewed(current);
+      if (operation.kind === "status") setWaiting(waitingFor({ ...operation, tasks: current }));
+      setStale(false);
+      setError(current.length < (operation.kind === "chain" ? 2 : 1) ? "所选任务已不足以继续此操作。" : current.length < selected.length ? "已移除不可操作的任务，请确认其余任务。" : "");
+      refocusCancel.current = true;
+      intent.current = null;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       writing.current = false;
       setBusy(false);
@@ -312,6 +344,11 @@ export function TaskOrganizationDialog({
               重新预览删除
             </Button>
           ) : null}
+          {stale && "tasks" in operation ? (
+            <Button disabled={busy || !writable} onClick={() => void reviewLatestTasks()}>
+              按最新列表继续
+            </Button>
+          ) : null}
           {showConfirm ? (
             <Button type="submit" form={formId} disabled={!ready || busy} variant={permanent || operation.kind.endsWith("delete") ? "danger" : "primary"}>
               {permanent ? "永久删除" : receipt ? "继续原删除" : operation.kind === "copy" ? "复制" : "确认"}
@@ -368,9 +405,7 @@ export function TaskOrganizationDialog({
         ) : null}
         {receipt ? (
           <div data-operation-id={receipt.operationId}>
-            <p>
-              删除操作 {receipt.operationId}。已移除 {receipt.foldersRemoved.length} 个分类。
-            </p>
+            <p>已移除 {receipt.foldersRemoved.length} 个分类。</p>
             {receipt.state === "needs_attention" ? <p>删除结果待核实，相关任务处于恢复保护，暂停自动派发。</p> : null}
             {receipt.folderConflictReason ? <p role="alert">{receipt.folderConflictReason}</p> : null}
             {receipt.recoveryProblem ? <p role="alert">{receipt.recoveryProblem}</p> : null}

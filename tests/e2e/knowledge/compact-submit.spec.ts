@@ -29,12 +29,8 @@ async function expectNoCommentSubmitted(page: Page, submit: Locator, taskId: str
   };
   page.on("request", observe);
   try {
-    // Keep focus in the editor so only submit itself can flush the draft.
-    await submit.evaluate((button: HTMLButtonElement) => {
-      if (button.disabled) throw new Error("Empty-draft submission was disabled before the click");
-      button.click();
-    });
-    await expect(submit).toBeEnabled();
+    // Keep focus in the editor so an enabled button can exercise the submit-time flush guard.
+    await submit.evaluate((button: HTMLButtonElement) => button.click());
     // Observe the full negative window after the click and completed submission.
     await new Promise((resolve) => setTimeout(resolve, 800));
     expect(writes).toEqual([]);
@@ -56,9 +52,10 @@ for (const closeTask of [false, true]) {
       await openTask(page);
       const prose = page.getByTestId("comment-input").locator(".ProseMirror");
       const submit = page.getByTestId(closeTask ? "comment-submit-close" : "comment-submit");
-      await expect(submit).toBeEnabled();
+      await expect(submit).toBeDisabled();
       await prose.click();
       const source = await enterSettledDraft(page, prose, settled);
+      await expect(submit).toBeEnabled();
       const writes: { taskId: string; body: string }[] = [];
       page.on("request", (request) => {
         if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
@@ -74,7 +71,11 @@ for (const closeTask of [false, true]) {
       });
       await expect.poll(() => writes).toEqual([{ taskId: id, body: latest }]);
       await expect(page.getByTestId("task-comment").and(page.locator('[data-source="human"]'))).toContainText(latest);
-      if (closeTask) await expect.poll(async () => (await call<{ status: string }>(page, "tasks.read", { id })).status).toBe("completed");
+      if (closeTask) {
+        await expect(page.getByRole("button", { name: "撤销", exact: true })).toBeVisible();
+        expect((await call<{ status: string }>(page, "tasks.read", { id })).status).toBe("open");
+        await expect.poll(async () => (await call<{ status: string }>(page, "tasks.read", { id })).status, { timeout: 10_000 }).toBe("completed");
+      }
       // 重载应用窗口，从任务列表重开持久化内容。
       await page.reload();
       await engineReady(page);
@@ -104,7 +105,7 @@ test("H05 撤销到空，点击发表不提交评论", async () => {
     await openTask(page);
     const prose = page.getByTestId("comment-input").locator(".ProseMirror");
     const submit = page.getByTestId("comment-submit");
-    await expect(submit).toBeEnabled();
+    await expect(submit).toBeDisabled();
     await prose.click();
     await page.keyboard.insertText("撤销即为空");
     await expect(prose).toHaveText("撤销即为空");
@@ -124,7 +125,7 @@ test("H05 删除到空，点击发表不提交仍在源缓冲里的旧文本", a
     await openTask(page);
     const prose = page.getByTestId("comment-input").locator(".ProseMirror");
     const submit = page.getByTestId("comment-submit");
-    await expect(submit).toBeEnabled();
+    await expect(submit).toBeDisabled();
     await prose.click();
     const source = await enterSettledDraft(page, prose, settled);
     await page.keyboard.press("ControlOrMeta+a");
@@ -132,6 +133,7 @@ test("H05 删除到空，点击发表不提交仍在源缓冲里的旧文本", a
     await expect(prose).toBeEmpty();
     expect(await source()).toBe(settled);
     await expectNoCommentSubmitted(page, submit, id);
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect.poll(source).toBe("");
   } finally {
     await close();

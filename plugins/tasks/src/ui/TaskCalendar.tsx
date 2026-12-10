@@ -48,7 +48,7 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody key={ym} className="tasks-calendar-month">
             {monthGrid(year, month).map((week) => (
               <tr key={week[0]?.date}>
                 {week.map(({ date, inMonth }) => {

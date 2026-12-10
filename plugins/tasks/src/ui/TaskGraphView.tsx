@@ -2,7 +2,7 @@
 // 选节点高亮经过它的整条链并打开同一个详情；「连线」依次选前置与后续；点线或用键盘面板删除前先确认。
 // 本文件、graph-layout.ts 和 task-graph.css 是 @xyflow/react 与 elkjs 唯一的入口，只经 React.lazy 在打开关系图时加载。
 import type { TaskDto } from "@huhu/contracts";
-import { Banner, Button, Dialog, IconButton, Select, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
+import { Banner, Button, Dialog, IconButton, MOTION_TOKENS, Select, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import { Background, BackgroundVariant, BaseEdge, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type EdgeProps, type Node, type NodeHandle, type NodeProps, type Viewport } from "@xyflow/react";
 import { Check, CheckCheck, GitBranch, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -21,7 +21,6 @@ import "./task-graph.css";
 const MIN_START_ZOOM = 0.8;
 const MIN_ZOOM = 0.35;
 const FALLBACK_WIDTH = 360;
-const PAN_MS = 300;
 
 function frameGraph(width: number, height: number, graph: Size, minZoom: number): Viewport {
   const zoom = Math.max(minZoom, Math.min(1, width / graph.width, height / graph.height));
@@ -173,9 +172,9 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
     const [left, top] = [at.x * zoom + x, at.y * zoom + y];
     if (left < 0 || top < 0 || left + laid.node.width * zoom > element.clientWidth || top + laid.node.height * zoom > element.clientHeight) {
       const target = { x: element.clientWidth / 2 - (at.x + laid.node.width / 2) * zoom, y: element.clientHeight / 2 - (at.y + laid.node.height / 2) * zoom, zoom };
-      const movement = reduced ? null : { target, endsAt: performance.now() + PAN_MS };
+      const movement = reduced ? null : { target, endsAt: performance.now() + MOTION_TOKENS.move };
       pan.current = movement;
-      void flow.setViewport(target, { duration: reduced ? 0 : PAN_MS }).then(() => {
+      void flow.setViewport(target, { duration: reduced ? MOTION_TOKENS.instant : MOTION_TOKENS.move }).then(() => {
         if (pan.current === movement) pan.current = null;
       });
     }

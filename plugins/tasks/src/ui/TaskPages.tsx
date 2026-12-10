@@ -1,7 +1,7 @@
 import type { TaskDto } from "@huhu/contracts";
 import { Banner, Button, EmptyState, IconButton } from "@huhu/ui";
 import { Ellipsis, ListTodo, PanelLeft, SlidersHorizontal } from "lucide-react";
-import { type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import type { DependencyIndex } from "../shared/dependency-index.js";
 import { RailList, RailNote, useRail } from "./TaskFolderViews.js";
 import { TaskCalendar } from "./TaskCalendar.js";
@@ -77,8 +77,8 @@ function Skeleton() {
     <div className="tasks-skeleton" role="status" aria-label={t.loading}>
       {Array.from({ length: 5 }, (_, index) => (
         <div key={index} className="tasks-row-skeleton" aria-hidden="true">
-          <span />
-          <span />
+          <span className="hu-skeleton" />
+          <span className="hu-skeleton" />
         </div>
       ))}
     </div>
@@ -115,15 +115,34 @@ function Content({ status, children }: { status: ListStatus; children: ReactNode
 
 const TONE = { overdue: "danger", today: "warn" } as const;
 
-export function NextHeaderActions({ active, label, onOpen }: { active: boolean; label: string; onOpen(): void }) {
+export function NextHeaderActions({ filters, onOpen }: { filters: readonly { id: string; label: string; remove(): void }[]; onOpen(): void }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <IconButton icon={SlidersHorizontal} label={t.filter.open} aria-haspopup="dialog" data-active={active ? "" : undefined} className={active ? "is-filtering" : undefined} data-testid="task-filter-open" onClick={onOpen} />
-      {label ? (
-        <button type="button" className="tasks-filter-chip" aria-haspopup="dialog" data-testid="task-filter-chip" onClick={onOpen}>
-          {label}
-        </button>
-      ) : null}
+      <IconButton
+        ref={trigger}
+        icon={SlidersHorizontal}
+        label={t.filter.open}
+        aria-haspopup="dialog"
+        data-active={filters.length ? "" : undefined}
+        className={filters.length ? "is-filtering" : undefined}
+        data-testid="task-filter-open"
+        onClick={onOpen}
+      />
+      {filters.map(({ id, label, remove }) => (
+        <Button
+          key={id}
+          controlSize="compact"
+          className="tasks-filter-chip"
+          aria-label={`移除筛选 ${label}`}
+          onClick={() => {
+            remove();
+            trigger.current?.focus({ preventScroll: true });
+          }}
+        >
+          {label} ×
+        </Button>
+      ))}
     </>
   );
 }

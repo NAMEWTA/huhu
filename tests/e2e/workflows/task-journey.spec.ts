@@ -1803,7 +1803,8 @@ test("前置解锁、有效截止与循环拒绝", async () => {
     const panel = page.getByTestId("task-dependencies");
     const dependencyPicker = page.getByTestId("detail-dependency-add");
     await panel.getByRole("button", { name: "添加前置", exact: true }).click();
-    await dependencyPicker.getByLabel("选择任务").selectOption(a.id);
+    await dependencyPicker.getByRole("combobox", { name: "选择任务" }).fill(a.title);
+    await dependencyPicker.getByRole("option").filter({ hasText: a.title }).click();
     await dependencyPicker.getByRole("button", { name: "添加", exact: true }).click();
     await expect(dependencyPicker).toBeHidden();
     await expect(page.getByTestId("task-readiness-reasons")).toContainText("等待前置「核对首页文案」");
@@ -1823,7 +1824,8 @@ test("前置解锁、有效截止与循环拒绝", async () => {
     await expect(confirmation).toBeHidden();
     await expect.poll(async () => (await read(b.id)).prerequisiteIds).toEqual([]);
     await panel.getByRole("button", { name: "添加后续", exact: true }).click();
-    await dependencyPicker.getByLabel("选择任务").selectOption(b.id);
+    await dependencyPicker.getByRole("combobox", { name: "选择任务" }).fill(b.title);
+    await dependencyPicker.getByRole("option").filter({ hasText: b.title }).click();
     await dependencyPicker.getByRole("button", { name: "添加", exact: true }).click();
     await expect(dependencyPicker).toBeHidden();
     await expect.poll(async () => (await read(b.id)).prerequisiteIds).toEqual([a.id]);
@@ -2072,7 +2074,8 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
       const dependencies = page.getByTestId("task-dependencies");
       await dependencies.getByRole("button", { name: "添加前置", exact: true }).click();
       const dependencyPicker = page.getByTestId("detail-dependency-add");
-      await dependencyPicker.getByLabel("选择任务").selectOption(before.id);
+      await dependencyPicker.getByRole("combobox", { name: "选择任务" }).fill(before.title);
+      await dependencyPicker.getByRole("option").filter({ hasText: before.title }).click();
       await dependencyPicker.getByRole("button", { name: "添加", exact: true }).click();
       await expect(dependencyPicker).toBeHidden();
       await expect(page.getByTestId("task-readiness-reasons")).toContainText(`等待前置「${before.title}」`);

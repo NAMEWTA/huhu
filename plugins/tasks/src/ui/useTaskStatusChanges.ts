@@ -1,7 +1,7 @@
 import type { TaskDto, TaskStatus } from "@huhu/contracts";
 import { showWorkbenchFeedback, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import { queryKey, registerFlusher, useEngine, useQueryClient } from "@huhu/workbench";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "./i18n.js";
 
 export const TASK_STATUS_FEEDBACK = "tasks-status";
@@ -52,7 +52,7 @@ function statusStore(engine: ReturnType<typeof useEngine>) {
   return store;
 }
 
-export function useTaskStatusChanges() {
+export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => void) {
   const engine = useEngine();
   const query = useQueryClient();
   const key = useMemo(() => queryKey(engine.vaultId, "tasks.list", { category: "all" }), [engine.vaultId]);
@@ -62,6 +62,10 @@ export function useTaskStatusChanges() {
   const { changes, publish, rejectedVersions } = store;
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const pane = useMemo(() => ({ active: false, mounted: false }), [store]);
+  const completion = useRef(onCompletionAccepted);
+  useLayoutEffect(() => {
+    completion.current = onCompletionAccepted;
+  }, [onCompletionAccepted]);
 
   const report = useCallback(
     (message: string, change: Change, retry?: () => void) => {
@@ -120,6 +124,7 @@ export function useTaskStatusChanges() {
           report(`${t.statusFailed}：${error instanceof Error ? error.message : String(error)}`, change);
           publish();
         }
+        if (!change.failed && next === "completed" && pane.mounted && pane.active) completion.current?.(task);
         const refreshed = await reconcile(change);
         if (!change.failed && refreshed && pane.mounted && pane.active && change.toast !== undefined) {
           feedback(t.completed(task.title), "success", { id: change.toast, action: null, duration: 1800 });
