@@ -420,7 +420,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         mail.createMailSmtpTransport({ SMTPConnection, MailComposer }),
         { notify: ({ id, ...notice }) => void notifications.create(notice, id) },
         opts.mailOAuth,
-        { aiCatalogDeclared: true, webPrincipal: publicAccess.principal, webOAuth: { callbackOrigin: publicAccess.callbackOrigin, issuers: mail.createMailWebOAuthIssuers(process.env) } },
+        { aiCatalogDeclared: true, webPrincipal: publicAccess.principal, webOAuth: { callbackOrigin: publicAccess.callbackOrigin, issuers: opts.mailOAuth?.webIssuers ?? mail.createMailWebOAuthIssuers(process.env) } },
       ),
   });
   plugins.register({
