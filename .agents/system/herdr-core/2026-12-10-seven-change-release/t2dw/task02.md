@@ -1,0 +1,5 @@
+# #24 06 已批准固定终端计划的普通执行路径（C01）
+
+Lead t2dd，本机 Core 执行者 t2dw。工作目录 /home/wta/projects/huhu/.agents/dev/worktree/seven-ux-perf。阅读本目录上级 topic.md、manifest.tsv、根 AGENTS.md，按票与 program.md 的冲突裁决执行。不得自行派发。工作树已切 batch/seven-approved-terminal，含 8445fb04。依据 #24 06 和 #28 02 的固定目标批准与原有授权边界，接入已有 homecliTerminal.launch 的普通、无凭据配置路径。在统一 action registry/PlanService 真实登记 automations.terminal.run，仅桌面配置与批准固定计划，修改命令/目标后原批准失效，错过跳过，稳定 occurrence.operationRef 绑定启动/回执，响应未知时核对原会话，不重启第二次。优先重用已有批准记录、已有 HC 回执，不另设保护层、额外审批步骤或并行旧实现。禁止将凭据库的内容、受保护的终端输出或受保护回执暴露给工具；已有带密钥计划的交付仍单列，不触碰其授权边界。外部工具不能向该路径注入指令或环境。只写 #24 06 Automations 后端和对应定向单测，先核实现有实现及授权可否完整复用；如需现有 HomeCLI 写者补查原请求回执接口，交 Lead 协调。只用固定无敏感自建夹具。授权 /tmp/huhu-seven-run 12 单文件串行，E2E 只写，依赖已装。不要将 #24 06 或 #28 02 全票记为通过。
+
+单写者仅处理上述范围。前端工作先执行 zh-modern-web-guidance 的 search 与 retrieve。仅按 Lead 的测试时段运行单个定向单测，其他验证交 Lead。写代码时仅在指定检出提交自己的文件，禁止推送、发布或操作其他检出。读取其他目录只用于核对。交付实际 SHA、修改、已测与缺口，在 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dw/report02.md 原子写入终稿，通过 hc send t2dd 回告；不自行领下一票。
