@@ -467,7 +467,7 @@ test("ACC-TK-06 任务内容里输入 @ 引用 Vault 文件夹：补全列出匹
   }
 });
 
-test("ACC-WB-03 切换资料库 时有未保存修改：选“保留草稿并切换”，B 中看不到 A 的数据，回到 A 提示恢复草稿且内容一致", async () => {
+test("ACC-WB-03 切换资料库时有未保存修改：选“保留草稿并切换”，B 中看不到 A 的数据，回到 A 提示恢复草稿且内容一致", async () => {
   const base = mkdtempSync(path.join(tmpdir(), "huhu-wb03-"));
   const A = path.join(base, "甲库");
   const B = path.join(base, "乙库");
@@ -491,7 +491,7 @@ test("ACC-WB-03 切换资料库 时有未保存修改：选“保留草稿并切
     await page.getByTestId("settings-nav-editor").click();
     await page.getByRole("switch", { name: "自动保存" }).click();
     await page.getByRole("button", { name: "知识库" }).first().click();
-    await page.getByRole("button", { name: "新建笔记" }).first().click();
+    await page.getByRole("button", { name: "从模板新建", exact: true }).first().click();
     await page.getByTestId("new-note-dialog").getByLabel("文件名").fill("草稿甲");
     await page.getByTestId("new-note-submit").click();
     await page.getByTestId("markdown-editor").locator(".ProseMirror").click();
@@ -2203,7 +2203,7 @@ test("笔记被外部修改且有未保存编辑：Banner 有“查看差异 / �
     await page.getByTestId("settings-nav-editor").click();
     await page.getByRole("switch", { name: "自动保存" }).click(); // 手动保存，才会有未保存编辑
     await page.getByRole("button", { name: "知识库" }).first().click();
-    await page.getByRole("button", { name: "新建笔记" }).first().click();
+    await page.getByRole("button", { name: "从模板新建", exact: true }).first().click();
     await page.getByTestId("new-note-dialog").getByLabel("文件名").fill("外改笔记");
     await page.getByTestId("new-note-submit").click();
     const editor = page.getByTestId("markdown-editor");
@@ -2408,7 +2408,7 @@ test("homecli：Space 可以编辑（改名）与删除（只删配置，不动�
   }
 });
 
-test("数据与存储：开启“关闭前提示导出数据包”后，切换资料库 必须先导出并确认备份可用", async () => {
+test("数据与存储：开启“关闭前提示导出数据包”后，切换资料库必须先导出并确认备份可用", async () => {
   const out = mkdtempSync(path.join(tmpdir(), "huhu-bk-"));
   const { page, close } = await openApp();
   try {
@@ -2602,7 +2602,7 @@ test("ACC-KN-02 输入法正在组合中文时点击“源码”：组合结束�
   }
 });
 
-test("有未完成操作：数据页列出它，关闭 / 切换资料库 前即使没开提示也要先导出并确认备份", async () => {
+test("有未完成操作：数据页列出它，关闭 / 切换资料库前即使没开提示也要先导出并确认备份", async () => {
   const { page, close, vault } = await openApp();
   const out = mkdtempSync(path.join(tmpdir(), "huhu-pend-"));
   try {

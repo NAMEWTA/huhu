@@ -68,7 +68,7 @@ test("键盘：不碰鼠标新建笔记、新建任务并用空格勾选", async
     // 笔记：用键盘进入知识库并创建笔记。
     await page.getByRole("button", { name: "知识库", exact: true }).first().focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("button", { name: "新建笔记" }).first().focus();
+    await page.getByRole("button", { name: "从模板新建", exact: true }).first().focus();
     await page.keyboard.press("Enter");
     await page.getByTestId("new-note-dialog").getByLabel("文件名").fill("键盘笔记");
     await page.keyboard.press("Enter");

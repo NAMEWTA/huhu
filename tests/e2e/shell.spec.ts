@@ -275,7 +275,7 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
 
 /** 知识库：新建一篇笔记（对话框流程）。 */
 async function newNote(page: import("@playwright/test").Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "新建笔记" }).first().click();
+  await page.getByRole("button", { name: "从模板新建", exact: true }).first().click();
   await page.getByTestId("new-note-dialog").getByLabel("文件名").fill(name);
   await page.getByTestId("new-note-submit").click();
   await expect(treeItem(page, name)).toBeVisible(); // 树经事件合并后重新列举，等行出现再继续
