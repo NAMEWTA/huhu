@@ -1,5 +1,5 @@
 import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanDraftSchema, type HcObservationOption, type ActionDescriptor, type PlanDraft, type PlanFieldError, type PlanFieldView } from "@huhu/contracts";
-import { Button, Dialog, Select } from "@huhu/ui";
+import { Button, Dialog, Select, controlMotion } from "@huhu/ui";
 import { focusPlanField, planFieldApplies, PlanFieldInput, PlanPreviewSave, useCapability, useEngine, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import { useDraftDismissal } from "@huhu/workbench";
 import { t } from "./i18n.js";
@@ -290,7 +290,7 @@ function DraftFields({
               已保存版本 {chosen.revision} · {chosen.sender} · {chosen.recipientSummary}
             </p>
           )}
-          <div className="automations-plan-editor-transition" key={action.actionId}>
+          <div className={`automations-plan-editor-transition ${controlMotion.fadeIn}`} key={action.actionId}>
             {mainFields.map(renderField)}
           </div>
           <label>
@@ -309,7 +309,7 @@ function DraftFields({
         </div>
         <div className="hu-form-aside">
           {scheduleFields.filter((field) => field.path === "trigger.kind" || field.path === "trigger.frequency").map(renderField)}
-          <div className="automations-plan-editor-transition" key={String(values["trigger.kind"]) + ":" + String(values["trigger.frequency"])}>
+          <div className={`automations-plan-editor-transition ${controlMotion.fadeIn}`} key={String(values["trigger.kind"]) + ":" + String(values["trigger.frequency"])}>
             {scheduleFields.filter((field) => field.path !== "trigger.kind" && field.path !== "trigger.frequency").map(renderField)}
           </div>
           {fieldErrors["summary"] && (

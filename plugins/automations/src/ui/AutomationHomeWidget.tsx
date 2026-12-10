@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import type { AutomationHomeSummarySchema } from "@huhu/contracts";
 import type { z } from "zod";
 import { Button } from "@huhu/ui";
@@ -45,9 +46,9 @@ export function AutomationHomeWidget({ onNavigate }: { onNavigate: (id: string) 
           <p>正在读取计划摘要…</p>
         )}
       </div>
-      <button type="button" className="hu-card-footer-link" onClick={() => onNavigate("automations")}>
+      <ContentButton variant="footer" onClick={() => onNavigate("automations")}>
         打开自动化 <ArrowRight size={14} aria-hidden />
-      </button>
+      </ContentButton>
     </>
   );
 }

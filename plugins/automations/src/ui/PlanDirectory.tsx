@@ -1,5 +1,5 @@
 import { DOMAIN_AUTOMATION_ACTIONS, type ActionDescriptor, type HcObservationOption, type PlanListPageSchema, type PlanMutationResultSchema, type PlanOperation } from "@huhu/contracts";
-import { ActionMenu, AnchoredPopover, Badge, Button, CrossfadeSwitch, DataTable, Dialog, Field, IconButton, MasterDetailPane, SearchBox, Select, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
+import { ActionMenu, AnchoredPopover, Badge, Button, CrossfadeSwitch, DataTable, Dialog, Field, IconButton, MasterDetailPane, SearchBox, Select, controlMotion, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import {
   AutomationPlanFields,
   createPlanIntentId,
@@ -225,7 +225,7 @@ export function PlanDirectory({
                     header: "状态与最近结果",
                     cell: (p) => (
                       <>
-                        <span className="automations-plan-status" key={p.state}>
+                        <span className={controlMotion.fadeIn} key={p.state}>
                           <Badge tone={p.state === "scheduled" ? "success" : p.state === "blocked" ? "warning" : "neutral"}>{stateLabel[p.state]}</Badge>
                         </span>
                         <span> · {p.lastOccurrence ? occurrenceStateLabel[p.lastOccurrence.state] : "尚未运行"}</span>

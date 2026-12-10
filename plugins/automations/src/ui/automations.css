@@ -41,25 +41,6 @@
     display: grid;
     gap: var(--space-1);
   }
-  .automations-navigation button {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    justify-content: flex-start;
-    min-block-size: var(--control-h);
-    border: 0;
-    border-radius: var(--radius-control);
-    background: transparent;
-    padding-inline: var(--space-3);
-    text-align: start;
-  }
-  .automations-navigation button:hover {
-    background: var(--muted-bg);
-  }
-  .automations-navigation button.active {
-    background: var(--accent-soft);
-    font-weight: 600;
-  }
   .automations-workbench .hu-tw-nav-bottom {
     margin-block-start: auto;
     padding-block: var(--space-3);
@@ -187,30 +168,11 @@
     align-items: center;
     gap: var(--space-2);
   }
-  .automations-table-title {
-    text-align: start;
-    overflow-wrap: anywhere;
-  }
   .automations-table-time {
     font-variant-numeric: tabular-nums;
   }
-  .automations-plan-status,
-  .automations-plan-editor-transition {
-    animation: automations-status-in var(--motion-soft-enter) var(--ease-out) both;
-  }
   .automations-plan-editor-transition {
     min-inline-size: 0;
-  }
-  .automations-plan-list-panel [data-plan-id] {
-    transition: background-color var(--motion-opacity-fast) var(--ease-out);
-  }
-  @keyframes automations-status-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
   }
   .automations-narrow-nav {
     display: none;
