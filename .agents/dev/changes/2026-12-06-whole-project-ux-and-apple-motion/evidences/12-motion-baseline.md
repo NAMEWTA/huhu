@@ -57,3 +57,11 @@
 `6658fd8d` 使用隔离的 Mutter 1920×1080@120 虚拟输出。探针先观测到原生窗口隐藏时 500ms 内无渲染帧，显示窗口后实测中位节拍 8.3ms。Huhu Apple 浅深色各完成 120 次可信输入，两主题中位节拍均为 8.3ms，240 次全部匹配 Chromium 显式呈现。打开详情的呈现 P95 为 91.039–97.656ms，关闭为 67.033–69.043ms。超过 8.3ms 的帧占各组 90–100%，打开共 120 个非 GC 长任务，关闭共 3 个。本项是 Linux 虚拟显示输出采样。[显示模式](../../../../../temp/dev/2026-12-10-seven-release/virtual120-shown-display.txt) · [窗口与节拍](../../../../../temp/dev/2026-12-10-seven-release/virtual120-visibility.log) · [两主题原始指标](../../../../../temp/dev/2026-12-10-seven-release/virtual120-shown-metrics/electron-baseline-1796905911911-636026/metrics.json)
 
 `59aa55fe` 的账本卡片拖拽以真实指针重排，浅深色各 20 次，实际呈现分别匹配 19/20 与 20/20，P95 分别为 19.525ms 与 19.893ms，长任务为零。三模块在两次切换中途继续响应输入，浅深各 20/20 次匹配实际呈现，慢帧分别为 11.15% 与 10.80%，非 GC 长任务分别为 4 与 9，未达预算。[拖拽样本](../../../../../temp/dev/2026-12-10-seven-release/ux12-extra-desktop-metrics/electron-sortable-1796905681490-626729/metrics.json) · [连续切换样本](../../../../../temp/dev/2026-12-10-seven-release/ux12-extra-desktop-metrics/electron-module-interruption-1796905614135-625150/metrics.json)
+
+## 长列表分组与原生键盘复核
+
+`a74be033` 将长组的原生任务行分批保留。两轮各取 240 次打开与关闭，均 240/240 匹配显式呈现。构建 `760caa60` 打开 P95 为 74.525–81.145ms，关闭为 48.216–54.640ms。构建 `204f6755` 打开为 75.246–80.760ms，关闭为 50.608–55.315ms。每轮打开的 120 个窗口均有非 GC 长任务，关闭为零。慢帧比例仍超过 5%。原生三密度滚动、Tab 与 Shift+Tab 跨首屏、回焦、批选和 AX 节点验证通过。[首次实测](../../../../../temp/dev/2026-12-10-seven-release/grouped-rows-metrics/electron-baseline-1796906691082-654913/metrics.json) · [重复实测](../../../../../temp/dev/2026-12-10-seven-release/grouped-repeat-metrics/electron-baseline-1796906989436-664546/metrics.json) · [键盘与列表](../../../../../temp/dev/2026-12-10-seven-release/grouped-rows.log)
+
+`1d9732ce` 另复用原列表快照和焦点节点。233/240 个输入关联到显式呈现。打开 P95 为 69.467–77.433ms，关闭为 47.038–49.854ms，打开各组仍有 16–20 个非 GC 长任务。该次三密度交互再次通过。[实际呈现与缺失样本](../../../../../temp/dev/2026-12-10-seven-release/task-return-snapshot-metrics/electron-baseline-1796907657375-685119/metrics.json) · [交互结果](../../../../../temp/dev/2026-12-10-seven-release/task-return-snapshot.log)
+
+知识库图片头图在浅深色下分别用实际滚轮折叠与恢复，各动作 20 次，共 80 次。首个业务反馈 rAF P95 为 33.5–33.8ms，慢帧和非 GC 长任务均为零。滚轮窗口按实际业务帧计算。[图片头图指标](../../../../../temp/dev/2026-12-10-seven-release/ux12-image-retry-metrics/electron-image-header-1796906119111-640189/metrics.json)
