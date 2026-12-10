@@ -1148,14 +1148,32 @@ test("L6 预算页依同一筛选分页、批量编辑并显示逐月复制冲�
       [3, 1],
       [0, 4],
     ]) {
-      await webLedger.getByRole("button", { name: "跨月复制" }).click();
-      await copy.getByLabel("目标月份", { exact: true }).fill("2026-03");
+      const openCopy = webLedger.getByRole("button", { name: "跨月复制" });
+      await openCopy.click();
+      const sourceYear = copy.getByRole("group", { name: "源月份", exact: true }).getByLabel("年份");
+      const confirm = copy.getByRole("button", { name: "确认复制" });
+      await sourceYear.fill("");
+      await confirm.click();
+      await expect(sourceYear).toBeFocused();
+      await sourceYear.fill("2026");
+      const firstMonth = copy.getByRole("group", { name: "目标月份", exact: true }).getByLabel("月份", { exact: true });
+      await firstMonth.selectOption("04");
       await copy.getByRole("button", { name: "添加目标月" }).click();
-      await copy.getByLabel("目标月份 2").fill("2026-04");
-      await copy.getByRole("button", { name: "确认复制" }).click();
+      const secondMonth = copy.getByRole("group", { name: "目标月份 2", exact: true }).getByLabel("月份", { exact: true });
+      await expect(secondMonth).toHaveValue("04");
+      await confirm.click();
+      await expect(copy.getByText("目标月份不能重复", { exact: true })).toBeVisible();
+      await firstMonth.selectOption("03");
+      expect(await copy.locator("form").evaluate((form) => Array.from(new FormData(form as HTMLFormElement).entries()))).toEqual([
+        ["source", "2026-02"],
+        ["target", "2026-03"],
+        ["target", "2026-04"],
+      ]);
+      await confirm.click();
       await expect(copy.getByRole("status")).toContainText(`已复制 ${created} 项 · 跳过 ${skipped} 项同名预算`);
       await expect(copy.getByRole("status")).toContainText("2026-03 · 日常支出（保留已有规则）");
       await copy.getByRole("button", { name: "完成", exact: true }).click();
+      await expect(openCopy).toBeFocused();
     }
     await month.selectOption("03");
     await expect(webLedger.getByTestId(`ledger-budget-${conflicting!.id}`)).toContainText("TWD 0.00 / TWD 500.00");
