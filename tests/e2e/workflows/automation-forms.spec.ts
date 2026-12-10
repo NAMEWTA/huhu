@@ -231,7 +231,7 @@ test("P02 设置变更重排未来计划且发生项唯一", async () => {
     );
     expect(updated.outcome).toBe("completed");
     await setZone("Asia/Taipei");
-    const occurrence = { plan: { planId: plan.planId }, effectiveZone: "Asia/Taipei", phase: "settled", timing: { trigger: "scheduled", scheduledFor: slot.toISOString() } };
+    const occurrence = { plan: { planId: plan.planId }, effectiveZone: "Asia/Taipei", phase: "acknowledged", state: "completed", timing: { trigger: "scheduled", scheduledFor: slot.toISOString() } };
     await expect.poll(history, { timeout: 20_000 }).toMatchObject([occurrence]);
     const [original] = await history();
     await setZone("UTC");
