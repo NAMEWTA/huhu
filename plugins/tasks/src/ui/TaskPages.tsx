@@ -278,8 +278,23 @@ export function GraphPage({ status, children }: { status: ListStatus; children: 
   );
 }
 
-export function FolderMenuButton({ disabled, onMenu }: { disabled: boolean; onMenu(): void }) {
-  return <IconButton icon={Ellipsis} label={t.nav.folderActions} aria-haspopup="dialog" disabled={disabled} data-testid="task-folder-menu-open" onClick={onMenu} />;
+export function FolderMenuButton({ disabled, open, onMenu }: { disabled: boolean; open: boolean; onMenu(anchor: HTMLButtonElement): void }) {
+  return (
+    <IconButton
+      icon={Ellipsis}
+      label={t.nav.folderActions}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      disabled={disabled}
+      data-testid="task-folder-menu-open"
+      onClick={(event) => onMenu(event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || (event.key !== "ArrowDown" && event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))) return;
+        event.preventDefault();
+        if (!open) onMenu(event.currentTarget);
+      }}
+    />
+  );
 }
 
 export function CalendarBody({ tasks, day, ctx, status, onDay }: { tasks: readonly TaskDto[]; day: string; ctx: RowContext; status: ListStatus; onDay(day: string | null): void }) {

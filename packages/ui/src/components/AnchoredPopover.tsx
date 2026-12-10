@@ -1,7 +1,7 @@
 import { useContext, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type Ref } from "react";
 import { Root as PortalRoot, Portal } from "@radix-ui/react-popover";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
-import { invokerOverlayContainer, NativeDialogActive } from "./host-ui.js";
+import { canRestoreOverlayFocus, invokerOverlayContainer, NativeDialogActive, restoreOverlayFocus } from "./host-ui.js";
 
 const GUTTER = 8;
 const GAP = 4;
@@ -28,6 +28,8 @@ export interface AnchoredPopoverProps extends Omit<HTMLAttributes<HTMLDivElement
   anchor: HTMLElement | null;
   open: boolean;
   onOpenChange(open: boolean): void;
+  onClosed?(): void;
+  resolveReturnFocus?: (() => HTMLElement | null) | undefined;
   point?: { x: number; y: number };
   align?: Align;
   matchAnchor?: boolean;
@@ -37,10 +39,25 @@ export interface AnchoredPopoverProps extends Omit<HTMLAttributes<HTMLDivElement
 }
 
 /** Controlled nonmodal surface. Keep its anchor available until the exit finishes. */
-export function AnchoredPopover({ anchor, open, onOpenChange, point, align = "start", matchAnchor = false, autoFocus = true, returnFocus, surfaceRef, className = "", children, ...props }: AnchoredPopoverProps) {
+export function AnchoredPopover({
+  anchor,
+  open,
+  onOpenChange,
+  onClosed,
+  resolveReturnFocus,
+  point,
+  align = "start",
+  matchAnchor = false,
+  autoFocus = true,
+  returnFocus,
+  surfaceRef,
+  className = "",
+  children,
+  ...props
+}: AnchoredPopoverProps) {
   const paneActive = useCrossfadePaneActive();
   const dialogActive = useContext(NativeDialogActive);
-  const visible = open && paneActive && dialogActive && anchor?.isConnected === true;
+  const visible = open && paneActive && dialogActive && canRestoreOverlayFocus(anchor);
   const native = typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.showPopover === "function";
   const anchorName = `--hu-popover-${useId().replace(/[^a-z0-9_-]/gi, "")}`;
   const cssAnchor = native && !point && typeof CSS !== "undefined" && CSS.supports("position-area", "block-end") && CSS.supports("position-try-fallbacks", "flip-block, flip-inline, flip-block flip-inline");
@@ -49,18 +66,33 @@ export function AnchoredPopover({ anchor, open, onOpenChange, point, align = "st
   const surface = useRef<HTMLDivElement>(null);
   const [present, setPresent] = useState(false);
   const shown = useRef(false);
+  const presenting = useRef(false);
   const lastPosition = useRef<{ left: number; top: number } | null>(null);
-  const latest = useRef({ onOpenChange, autoFocus, returnFocus });
+  const latest = useRef({ onOpenChange, onClosed, autoFocus, returnFocus, resolveReturnFocus });
   useLayoutEffect(() => {
-    latest.current = { onOpenChange, autoFocus, returnFocus };
+    latest.current = { onOpenChange, onClosed, autoFocus, returnFocus, resolveReturnFocus };
+    if (open && presenting.current && !canRestoreOverlayFocus(anchor)) onOpenChange(false);
   });
 
   useLayoutEffect(() => {
     const node = layer.current;
     const body = surface.current;
-    if (!node || !body || !anchor) return;
+    const finishClose = () => {
+      if (!presenting.current) return;
+      presenting.current = false;
+      setPresent(false);
+      latest.current.onClosed?.();
+    };
+    if (!node || !body || !anchor) {
+      if (!visible && presenting.current) {
+        shown.current = false;
+        if (paneActive && dialogActive) restoreOverlayFocus(null, latest.current.resolveReturnFocus);
+        finishClose();
+      }
+      return;
+    }
     if (!visible) {
-      if (!present) return;
+      if (!presenting.current) return;
       let live = true;
       const saved = lastPosition.current;
       if (saved) {
@@ -69,17 +101,20 @@ export function AnchoredPopover({ anchor, open, onOpenChange, point, align = "st
         node.style.top = `${saved.top}px`;
       }
       const focused = anchor.ownerDocument.activeElement;
-      if (returnFocus?.isConnected && (!focused || focused === anchor.ownerDocument.body || body.contains(focused))) returnFocus.focus({ preventScroll: true });
+      if (paneActive && dialogActive && (!canRestoreOverlayFocus(focused) || focused === anchor.ownerDocument.body || body.contains(focused))) {
+        restoreOverlayFocus(latest.current.returnFocus, latest.current.resolveReturnFocus);
+      }
       const hide = () => {
         if (!shown.current) return;
         shown.current = false;
         if (native && node.isConnected) node.hidePopover();
       };
       if (discrete || !paneActive || !dialogActive) hide();
+      if (open && (!paneActive || !dialogActive)) latest.current.onOpenChange(false);
       const finish = () => {
         if (!live) return;
         hide();
-        setPresent(false);
+        finishClose();
       };
       const running = [...(node.getAnimations?.() ?? []), ...(body.getAnimations?.() ?? [])];
       if (!paneActive || !dialogActive || !running.length) finish();
@@ -98,12 +133,13 @@ export function AnchoredPopover({ anchor, open, onOpenChange, point, align = "st
       node.showPopover();
       shown.current = true;
     }
+    presenting.current = true;
     setPresent(true);
     const doc = anchor.ownerDocument;
     const win = doc.defaultView;
     const visual = win?.visualViewport;
     const position = () => {
-      if (!anchor.isConnected) {
+      if (!canRestoreOverlayFocus(anchor)) {
         latest.current.onOpenChange(false);
         return;
       }
@@ -140,17 +176,22 @@ export function AnchoredPopover({ anchor, open, onOpenChange, point, align = "st
       const target = body.querySelector<HTMLElement>("[data-popover-focus]") ?? body.querySelector<HTMLElement>(FOCUSABLE) ?? body;
       target.focus({ preventScroll: true });
     }
+    let closing = false;
+    const dismiss = () => {
+      if (closing) return;
+      closing = true;
+      latest.current.onOpenChange(false);
+    };
     const outside = (event: Event) => {
       const target = event.target;
-      if (target instanceof Node && !node.contains(target) && !anchor.contains(target)) latest.current.onOpenChange(false);
+      if (target instanceof Node && !node.contains(target) && !anchor.contains(target)) dismiss();
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      const focus = latest.current.returnFocus ?? anchor;
-      if (focus.isConnected) focus.focus({ preventScroll: true });
-      latest.current.onOpenChange(false);
+      dismiss();
+      restoreOverlayFocus(latest.current.returnFocus ?? anchor, latest.current.resolveReturnFocus);
     };
     doc.addEventListener("pointerdown", outside, true);
     doc.addEventListener("focusin", outside, true);
@@ -176,7 +217,7 @@ export function AnchoredPopover({ anchor, open, onOpenChange, point, align = "st
       visual?.removeEventListener("scroll", position);
       observer?.disconnect();
     };
-  }, [visible, anchor, align, cssAnchor, discrete, native, paneActive, dialogActive, point?.x, point?.y, matchAnchor]);
+  }, [visible, open, anchor, align, cssAnchor, discrete, native, paneActive, dialogActive, point?.x, point?.y, matchAnchor]);
 
   const container = anchor && (visible || present) ? invokerOverlayContainer(anchor) : null;
   if (!container) return null;

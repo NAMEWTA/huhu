@@ -128,6 +128,7 @@ export function TaskOrganizationDialog({
   onChanged,
   onRepreview,
   onRefresh,
+  resolveReturnFocus,
 }: {
   operation: TaskOperation;
   open: boolean;
@@ -140,6 +141,7 @@ export function TaskOrganizationDialog({
   onChanged(result: OrganizationOutcome): void;
   onRepreview(operation: Extract<TaskOperation, { kind: "folder-delete" }>): void;
   onRefresh(): void;
+  resolveReturnFocus?: (() => HTMLElement | null) | undefined;
 }) {
   const engine = useEngine();
   const preview = useCapability<Preview>("tasks.folders.deletePreview", operation.kind === "folder-delete" ? { folderId: operation.folder.id } : {}, { enabled: operation.kind === "folder-delete" });
@@ -274,6 +276,7 @@ export function TaskOrganizationDialog({
     <Dialog
       open={open}
       onClosed={onClosed}
+      resolveReturnFocus={resolveReturnFocus}
       title={permanent ? "确认永久删除" : title}
       {...("folder" in operation && { description: operation.folder.path.join(" / ") })}
       busy={busy}

@@ -3,6 +3,7 @@ import { IconButton } from "@huhu/ui";
 import { ArrowUpRight, CalendarDays, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, FolderPlus, History, ListChecks, Search, Workflow, X } from "lucide-react";
 import { useId, useMemo, type CSSProperties, type ReactNode } from "react";
 import { FolderGlyph } from "./FolderGlyph.js";
+import type { FolderMenuOrigin } from "./TaskFolderMenu.js";
 import { folderTree, type FolderNode } from "./task-lists.js";
 import { t } from "./i18n.js";
 
@@ -25,7 +26,8 @@ interface FolderNavigation {
   collapsed: ReadonlySet<string>;
   toggle(key: string): void;
   onFolder(id: string | null): void;
-  onMenu?(folder: Folder | null): void;
+  onMenu?(origin: FolderMenuOrigin): void;
+  activeMenuFolder: string | undefined;
 }
 
 function FolderBranch({ folder, count, children, depth, navigation }: { folder: Folder | null; count: number; children: FolderNode[]; depth: number; navigation: FolderNavigation }) {
@@ -45,11 +47,18 @@ function FolderBranch({ folder, count, children, depth, navigation }: { folder: 
           navigation.onMenu
             ? (event) => {
                 event.preventDefault();
-                event.currentTarget.querySelector<HTMLButtonElement>(".tasks-folder-more")?.focus();
-                navigation.onMenu?.(folder);
+                const anchor = event.currentTarget.querySelector<HTMLButtonElement>(".tasks-folder-more");
+                if (anchor) navigation.onMenu?.({ folder, anchor, point: { x: event.clientX, y: event.clientY } });
               }
             : undefined
         }
+        onKeyDown={(event) => {
+          if (!navigation.onMenu || event.nativeEvent.isComposing || (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))) return;
+          const anchor = event.target instanceof HTMLButtonElement ? event.target : event.currentTarget.querySelector<HTMLButtonElement>(".tasks-folder-more");
+          if (!anchor) return;
+          event.preventDefault();
+          navigation.onMenu({ folder, anchor });
+        }}
       >
         {children.length ? (
           <IconButton icon={expanded ? ChevronDown : ChevronRight} size={14} label={expanded ? t.nav.fold(path) : t.nav.unfold(path)} aria-expanded={expanded} aria-controls={branchId} onClick={() => navigation.toggle(key)} />
@@ -63,7 +72,20 @@ function FolderBranch({ folder, count, children, depth, navigation }: { folder: 
         </button>
         {navigation.onMenu ? (
           <div className="tasks-folder-actions">
-            <IconButton icon={Ellipsis} size={14} className="tasks-folder-more" label={t.nav.folderMenu(path)} aria-haspopup="dialog" onClick={() => navigation.onMenu?.(folder)} />
+            <IconButton
+              icon={Ellipsis}
+              size={14}
+              className="tasks-folder-more"
+              label={t.nav.folderMenu(path)}
+              aria-haspopup="menu"
+              aria-expanded={navigation.activeMenuFolder === key}
+              onClick={(event) => navigation.onMenu?.({ folder, anchor: event.currentTarget })}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowDown" || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                if (navigation.activeMenuFolder !== key) navigation.onMenu?.({ folder, anchor: event.currentTarget });
+              }}
+            />
           </div>
         ) : null}
       </div>
@@ -97,6 +119,7 @@ export function TasksNav({
   onCollapsed,
   onNewFolder,
   onFolderMenu,
+  activeMenuFolder,
   onClose,
 }: {
   id: string;
@@ -116,7 +139,8 @@ export function TasksNav({
   onFolder(id: string | null): void;
   onCollapsed(next: ReadonlySet<string>): void;
   onNewFolder(parentId: string | null): void;
-  onFolderMenu(folder: Folder | null): void;
+  onFolderMenu(origin: FolderMenuOrigin): void;
+  activeMenuFolder?: string | undefined;
   onClose(): void;
 }) {
   const nodes = useMemo(() => folderTree(tree?.folders ?? []), [tree]);
@@ -134,6 +158,7 @@ export function TasksNav({
     collapsed,
     toggle,
     onFolder,
+    activeMenuFolder,
     ...(writable && { onMenu: onFolderMenu }),
   };
 

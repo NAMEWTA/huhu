@@ -27,6 +27,7 @@ export * from "./components/ReviewDiff.js";
 export * from "./components/Combobox.js";
 export { AnchoredPopover, type AnchoredPopoverProps } from "./components/AnchoredPopover.js";
 export { ContextMenu } from "./components/ContextMenu.js";
+export { ActionMenu, type ActionMenuProps, type MenuAction } from "./components/ActionMenu.js";
 export * from "./components/DataTable.js";
 export * from "./components/TabStrip.js";
 export * from "./components/PageLayout.js";
