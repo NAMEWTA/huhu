@@ -1,6 +1,6 @@
 import type { ModuleProps } from "@huhu/workbench";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { Badge, Button, DataTable, EmptyState, Field, PageHead, useCrossfadePaneActive } from "@huhu/ui";
+import { Badge, Button, DataTable, EmptyState, Field, PageHead, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { History, Lock, Settings, Unlock as UnlockIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -14,7 +14,6 @@ interface Status {
   cooldownSeconds: number;
   autoLockMinutes: number;
   lockOnLeave: boolean;
-  corruptFile?: "keyring.json" | "manifest.json";
   instanceId: string;
   generation: number;
 }
@@ -30,7 +29,6 @@ function invalidates(session: Session, locked: Session): boolean {
 interface AuditRow {
   at: string;
   action: string;
-  itemId: string | null;
   subject: string;
   result: string;
 }
@@ -182,7 +180,7 @@ function SafeWorkspace({ section, onNavigate }: ModuleProps) {
         <div className="shell-system-scroll hu-scroll">
           {st.corrupt ? (
             <div role="alert" className="hu-callout danger">
-              <p>{st.corruptFile ?? "keyring.json"} 文件损坏，保险箱不可用。</p>
+              <p>保险箱数据损坏，暂时无法打开。</p>
             </div>
           ) : !st.initialized ? (
             <Setup onSetup={(password) => act("safe.setup", { password, session })} error={error} />
@@ -206,7 +204,7 @@ function SafeWorkspace({ section, onNavigate }: ModuleProps) {
           ) : section === "audit" ? (
             <Audit />
           ) : locked ? (
-            <UnlockScreen onUnlock={(password) => act("safe.unlock", { password, session })} error={error} cooldown={st.cooldownSeconds} />
+            <UnlockScreen onUnlock={(password) => act("safe.unlock", { password, session })} error={error} cooldown={st.cooldownSeconds} statusTime={status.dataUpdatedAt} refreshStatus={status.refetch} />
           ) : (
             <>
               {error ? (
@@ -218,7 +216,6 @@ function SafeWorkspace({ section, onNavigate }: ModuleProps) {
                 key={`${st.instanceId}:${st.generation}`}
                 instanceId={st.instanceId}
                 generation={st.generation}
-                onLock={() => void lockNow()}
                 onSessionEnded={() => {
                   setLastLock(st);
                   void status.refetch();
@@ -272,31 +269,62 @@ function Setup({ onSetup, error }: { onSetup(p: string): void; error: string | n
   );
 }
 
-function UnlockScreen({ onUnlock, error, cooldown }: { onUnlock(p: string): void; error: string | null; cooldown: number }) {
+function UnlockScreen({ onUnlock, error, cooldown, statusTime, refreshStatus }: { onUnlock(p: string): Promise<unknown>; error: string | null; cooldown: number; statusTime: number; refreshStatus(): Promise<unknown> }) {
   const [pw, setPw] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
+  const [seconds, setSeconds] = useState(cooldown);
+  const pending = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  const { reduced } = useMotionPolicy();
+  useEffect(() => {
+    if (!cooldown) {
+      setSeconds(0);
+      return;
+    }
+    const until = (statusTime || Date.now()) + cooldown * 1000;
+    let timeout: ReturnType<typeof setTimeout>;
+    function tick() {
+      const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setSeconds(remaining);
+      if (remaining > 0) timeout = setTimeout(tick, Math.max(1, until - Date.now() - (remaining - 1) * 1000));
+      else void refreshStatus();
+    }
+    tick();
+    return () => clearTimeout(timeout);
+  }, [cooldown, refreshStatus, statusTime]);
+  useEffect(() => {
+    if (!error || unlocking || !input.current) return;
+    input.current.focus({ preventScroll: true });
+    if (!reduced) input.current.animate?.([{ translate: "0" }, { translate: "-4px" }, { translate: "3px" }, { translate: "0" }], { duration: 160, easing: "ease-out" });
+  }, [error, reduced, unlocking]);
   return (
     <div className="hu-safe-locked" data-testid="safe-locked">
       <div className="safe-lock-icon">
         <Lock size={31} aria-hidden />
       </div>
       <h2>{t.lockedTitle}</h2>
-      <p>让敏感信息留在它应该在的地方。</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onUnlock(pw);
+          if (pending.current || !pw || seconds > 0) return;
+          pending.current = true;
+          setUnlocking(true);
+          void onUnlock(pw).finally(() => {
+            pending.current = false;
+            setUnlocking(false);
+          });
           setPw("");
         }}
       >
         <Field label={t.password} error={error}>
-          <input type="password" aria-label={t.password} autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} />
+          <input ref={input} autoFocus type="password" aria-label={t.password} autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} />
         </Field>
-        {cooldown > 0 ? (
-          <p role="alert" className="hu-field-error">
-            {t.cooldown}（{cooldown}s）
+        {seconds > 0 ? (
+          <p className="hu-field-error safe-time" data-testid="safe-unlock-cooldown">
+            {t.cooldown}（{seconds} 秒）
           </p>
         ) : null}
-        <Button type="submit" variant="primary" icon={UnlockIcon} disabled={!pw || cooldown > 0}>
+        <Button type="submit" variant="primary" icon={UnlockIcon} disabled={!pw || seconds > 0} loading={unlocking}>
           {t.unlock}
         </Button>
       </form>
@@ -321,12 +349,6 @@ function Audit() {
           columns={[
             { id: "at", header: "时间", width: 170, className: "mono", cell: (a) => fmt(a.at) },
             { id: "action", header: "动作", width: 140, cell: (a) => ACTION_TEXT[a.action] ?? a.action },
-            {
-              id: "item",
-              header: "记录 ID",
-              width: 260,
-              cell: (a) => <code>{a.itemId ?? "—"}</code>,
-            },
             { id: "subject", header: "主体", width: 160, cell: (a) => a.subject },
             { id: "result", header: "结果", width: 100, cell: (a) => <Badge tone={a.result === "ok" ? "success" : "danger"}>{a.result === "ok" ? "成功" : a.result === "denied" ? "被拒绝" : "失败"}</Badge> },
           ]}

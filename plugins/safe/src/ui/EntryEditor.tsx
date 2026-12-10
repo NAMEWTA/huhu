@@ -1,6 +1,6 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Button, ChoiceSwitch, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine, type EngineClient } from "@huhu/workbench";
-import { Lock, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { CreateEntry, SafeSession, Tag, TagFields, UpdateAccount, UpdateEntry, UpdateEntryReceipt } from "../engine/personal.js";
@@ -8,14 +8,18 @@ import type { PersonalEntry } from "./PersonalWorkspace.js";
 import { emptyTag, FormField, TagBadge, TagFieldsInput } from "./SafeTags.js";
 
 type Account = PersonalEntry["accounts"][number];
-type PasswordMode = UpdateAccount["password"]["kind"];
-type AccountDraft = Pick<Account, "account" | "phone" | "email" | "note"> & { password: string; passwordMode: PasswordMode; key: number };
+type AccountDraft = Pick<Account, "account" | "phone" | "email" | "note"> & { password: string; clearPassword: boolean; key: number };
 type Fields = { name: string; url: string; accounts: AccountDraft[]; tagIds: string[]; newTags: TagFields[] };
 type SaveFeedback = "failed" | "conflict" | "uncertain" | "verified" | "reload-failed";
 export type EditTarget = { kind: "create"; revision: number } | { kind: "entry"; entry: PersonalEntry } | { kind: "add-account"; entry: PersonalEntry } | { kind: "account"; entry: PersonalEntry; account: Account };
 export type SaveReceipt = z.output<typeof UpdateEntryReceipt> & { accountId?: string };
 
-const blankAccount = (key: number): AccountDraft => ({ key, account: "", phone: "", email: "", note: "", password: "", passwordMode: "keep" });
+const blankAccount = (key: number): AccountDraft => ({ key, account: "", phone: "", email: "", note: "", password: "", clearPassword: false });
+
+function normalizeWebAddress(input: string) {
+  const value = input.trim();
+  return value && !/^[a-z][\da-z+.-]*:\/\//i.test(value) ? `https://${value}` : value;
+}
 
 function fieldsFor(target: EditTarget): Fields {
   if (target.kind === "create") return { name: "", url: "", accounts: [blankAccount(0)], tagIds: [], newTags: [] };
@@ -36,7 +40,7 @@ async function write(engine: EngineClient, session: SafeSession, target: EditTar
       session,
       expectedRevision: target.revision,
       name: fields.name.trim(),
-      url: fields.url.trim(),
+      url: normalizeWebAddress(fields.url),
       tagIds: fields.tagIds,
       newTags: fields.newTags,
       accounts: fields.accounts.map((account) => ({ ...accountFields(account), password: account.password })),
@@ -45,14 +49,14 @@ async function write(engine: EngineClient, session: SafeSession, target: EditTar
   }
   const base = { session, entryId: target.entry.entryId, expectedRevision: target.entry.revision };
   if (target.kind === "entry") {
-    const input: UpdateEntry = { ...base, name: fields.name.trim(), url: fields.url.trim(), tagIds: fields.tagIds, newTags: fields.newTags };
+    const input: UpdateEntry = { ...base, name: fields.name.trim(), url: normalizeWebAddress(fields.url), tagIds: fields.tagIds, newTags: fields.newTags };
     return engine.call<SaveReceipt>("safe.entries.update", input, options);
   }
   const account = fields.accounts[0]!;
   if (target.kind === "add-account") {
     return engine.call<SaveReceipt>("safe.accounts.create", { ...base, ...accountFields(account), password: account.password }, options);
   }
-  const password = account.passwordMode === "set" ? { kind: "set" as const, value: account.password } : { kind: account.passwordMode };
+  const password: UpdateAccount["password"] = account.clearPassword ? { kind: "clear" } : account.password ? { kind: "set", value: account.password } : { kind: "keep" };
   const input: UpdateAccount = { ...base, accountId: target.account.accountId, ...accountFields(account), password };
   return engine.call<SaveReceipt>("safe.accounts.update", input, options);
 }
@@ -73,7 +77,6 @@ export function EntryEditor({
   reload,
   onSaved,
   onClose,
-  onLock,
   onError,
 }: {
   target: EditTarget;
@@ -83,7 +86,6 @@ export function EntryEditor({
   reload(signal: AbortSignal): Promise<{ revision: number; entries: PersonalEntry[]; tags: Tag[] }>;
   onSaved(receipt: SaveReceipt): void;
   onClose(): void;
-  onLock(): void;
   onError(error: unknown): boolean;
 }) {
   const engine = useEngine();
@@ -248,9 +250,6 @@ export function EntryEditor({
           </>
         ) : (
           <>
-            <Button variant="ghost" icon={Lock} className="safe-editor-lock" onClick={onLock}>
-              锁定保险箱
-            </Button>
             <Button disabled={busy !== null} onClick={requestClose}>
               取消编辑
             </Button>
@@ -278,7 +277,20 @@ export function EntryEditor({
               {editsEntry ? (
                 <div className="safe-form-pair">
                   <FormField label="名称（必填）">{(id) => <input id={id} required pattern={String.raw`.*\S.*`} value={fields.name} onChange={(event) => update({ ...fields, name: event.target.value })} />}</FormField>
-                  <FormField label="网址">{(id) => <input id={id} type="url" pattern="[Hh][Tt][Tt][Pp][Ss]?://.+" value={fields.url} onChange={(event) => update({ ...fields, url: event.target.value })} />}</FormField>
+                  <FormField label="网址">
+                    {(id) => (
+                      <input
+                        id={id}
+                        inputMode="url"
+                        value={fields.url}
+                        onChange={(event) => update({ ...fields, url: event.target.value })}
+                        onBlur={(event) => {
+                          const url = normalizeWebAddress(event.target.value);
+                          if (url !== fields.url) update({ ...fields, url });
+                        }}
+                      />
+                    )}
+                  </FormField>
                 </div>
               ) : null}
               {editsEntry ? (
@@ -388,15 +400,10 @@ function AccountFields({ draft, creating, onChange }: { draft: AccountDraft; cre
       <FormField label="邮箱">{(id) => <input id={id} type="email" value={draft.email} onChange={(event) => onChange({ ...draft, email: event.target.value })} />}</FormField>
       <FormField label="备注">{(id) => <textarea id={id} value={draft.note} onChange={(event) => onChange({ ...draft, note: event.target.value })} />}</FormField>
       {!creating ? (
-        <FormField label="密码操作">
-          {(id) => (
-            <select id={id} value={draft.passwordMode} onChange={(event) => onChange({ ...draft, password: "", passwordMode: event.target.value as PasswordMode })}>
-              <option value="keep">保留原密码</option>
-              <option value="set">设置新密码</option>
-              <option value="clear">清空密码</option>
-            </select>
-          )}
-        </FormField>
+        <div className="row">
+          <span>清空密码</span>
+          <ChoiceSwitch checked={draft.clearPassword} label="清空密码" onChange={(clearPassword) => onChange({ ...draft, password: "", clearPassword })} />
+        </div>
       ) : null}
       <FormField label={creating ? "密码" : "新密码"}>
         {(id) => (
@@ -404,8 +411,8 @@ function AccountFields({ draft, creating, onChange }: { draft: AccountDraft; cre
             id={id}
             type="password"
             autoComplete="off"
-            disabled={!creating && draft.passwordMode !== "set"}
-            required={!creating && draft.passwordMode === "set"}
+            disabled={draft.clearPassword}
+            placeholder={!creating && !draft.clearPassword ? "留空保留原密码" : undefined}
             value={draft.password}
             onChange={(event) => onChange({ ...draft, password: event.target.value })}
           />
