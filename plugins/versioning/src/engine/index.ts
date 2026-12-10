@@ -231,7 +231,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     ),
   );
   const plans = new GitSyncPlans(api);
-  const planLifetime = new AbortController();
   const sync = new VaultSync(
     files.root,
     undefined,
@@ -272,17 +271,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     api.events.publish("sync.statusChanged", { status: st.name, ahead: 0, behind: 0, conflicts: st.name === "conflict" ? st.detail.split("、").filter(Boolean).length : 0, ...(paused ? { pausedReason: paused } : {}) });
   };
   ctx.effect(() => async () => {
-    planLifetime.abort();
     sync.dispose();
     await sync.idle();
     await pending.close();
   });
   api.events.subscribe((e) => {
-    if (e.type === "engine.closing") {
-      planLifetime.abort();
-      sync.dispose();
-    }
-    if (e.type === "entity.changed" && "kind" in e.payload && e.payload.kind === "periodic-plan" && e.payload.id?.startsWith("periodic-versioning-")) publishStatus();
+    if (e.type === "engine.closing") sync.dispose();
   });
   api.defineCapability(
     bindCapability(caps.syncGet, async (c) => {

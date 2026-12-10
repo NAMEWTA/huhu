@@ -38,7 +38,7 @@ function LedgerModule(props: ModuleProps & { quick: QuickEntry }) {
   return <LedgerPage key={engine.vaultId} {...props} />;
 }
 
-function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard }: ModuleProps & { quick: QuickEntry }) {
+function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { quick: QuickEntry }) {
   const { vaultId } = useEngine();
   const quickEntry = useSyncExternalStore(quick.subscribe, quick.get);
   const list = useCapability<BookList>("ledger.books.list", {});
@@ -244,7 +244,6 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
             linkedPlanId={source?.planId}
             target={target}
             headingRef={target === "fixed" ? cycleHeading : undefined}
-            registerLeaveGuard={registerLeaveGuard}
             loans={
               <LedgerLoans
                 book={current}

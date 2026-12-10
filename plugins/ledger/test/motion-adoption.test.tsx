@@ -14,6 +14,7 @@ const harness = vi.hoisted(() => ({
   cancelFailure: false,
   recordQueries: [] as unknown[],
   records: undefined as unknown,
+  recurring: [] as unknown[],
   accountId: "a1",
 }));
 
@@ -34,12 +35,12 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         if (harness.cancelFailure) throw new Error("暂时无法取消预览");
         return { cancelled: true };
       }
-      if (capability === "ledger.recurring.create") return { plan: {} };
+      if (capability === "ledger.recurring.create" || capability === "ledger.recurring.editCalendar") return { plan: {} };
       return null;
     },
   };
   const cycles: Record<string, unknown> = {
-    "ledger.recurring.list": { revision: "r1", rows: [] },
+    get "ledger.recurring.list"() { return { revision: "r1", rows: harness.recurring }; },
     get "ledger.accounts.list"() {
       return { book: { id: "b1" }, accounts: [{ id: harness.accountId, name: "现金", status: "active", currency: "CNY" }], zone: "UTC", businessDate: "2026-12-02", dictionary: [] };
     },
@@ -51,7 +52,6 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useWorkbenchTimeZone: () => ({ zone: "UTC", source: "system" }),
     WorkbenchTimeZoneStatus: () => null,
     workbenchTimeZoneOptions: () => ["UTC"],
-    useTaskAutomationViews: () => undefined,
     useCapability: (capability: string, input: unknown) => {
       if (capability === "ledger.records.list") harness.recordQueries.push(input);
       return { data: capability === "ledger.records.list" ? harness.records : cycles[capability], isPending: false, isError: false, error: null, refetch: async () => undefined };
@@ -103,6 +103,7 @@ const view = {
 } as never;
 
 beforeEach(() => {
+  harness.recurring = [];
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -248,7 +249,6 @@ const cycleHost = (onSection?: string) => (
       onNavigate={undefined}
       linkedPlanId={undefined}
       headingRef={undefined}
-      registerLeaveGuard={undefined}
       target={undefined}
       loans={<p>贷款面板{onSection}</p>}
     />
@@ -269,6 +269,22 @@ test("固定收支与贷款用滑动分类：点击与方向键走同一条选�
   expect(document.querySelector('[role="tabpanel"]')?.textContent).toContain("贷款面板");
   await act(async () => void tabs()[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })));
   expect(tabs()[0]?.getAttribute("aria-selected")).toBe("true");
+});
+
+test("从固定收支条目保存日历时携带原条目和当前计划修订", async () => {
+  harness.recurring = [{
+    rule: { id: "rent", planId: "plan", title: "房租", amountMinor: "1250", currency: "CNY", startOn: "2026-12-02", frequency: "monthly" },
+    plan: { planId: "plan", revision: "calendar-revision", intent: "paused", state: "paused" }, periods: [],
+  }];
+  await act(() => root.render(cycleHost()));
+  await click(button("修改日历"));
+  const form = host.querySelector<HTMLFormElement>("dialog[open] form")!;
+  form.querySelector<HTMLSelectElement>('[name="frequency"]')!.value = "weekly";
+  await click(button("保存日历"));
+  expect(harness.calls).toMatchObject([{ capability: "ledger.recurring.editCalendar", input: {
+    bookId: "b1", ruleId: "rent", expectedPlanRevision: "calendar-revision", frequency: "weekly", startOn: "2026-12-02", intentId: expect.any(String),
+  } }]);
+  expect(host.textContent).toContain("原计划日历已更新。");
 });
 
 test("普通 HTTP 可从固定收支页面提交通用 UUID v4 草稿", async () => {

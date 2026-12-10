@@ -4,7 +4,7 @@ import {
 } from "@huhu/contracts";
 import { automationIntentId, canonicalJson, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import type { z } from "zod";
-import { recurringPlanId, type OpenRecurring, type RecurringList, type RecurringPeriod, type RecurringPreview, type RecurringRule, type RetryRecurring } from "../shared/recurring.js";
+import { recurringPlanId, type EditRecurringCalendar, type OpenRecurring, type RecurringList, type RecurringPeriod, type RecurringPreview, type RecurringRow, type RecurringRule, type RetryRecurring } from "../shared/recurring.js";
 import { requireActiveBook, validateLedgerAccount } from "./accounts.js";
 import { saveRecord } from "./records.js";
 import type { BookState, LedgerStore, StoredBookState } from "./store.js";
@@ -14,14 +14,21 @@ type Slot = { periodId: string; date: string; scheduledAt: string };
 const actionId = DOMAIN_AUTOMATION_ACTIONS.recurring;
 const target = (bookId: string, ruleId: string): AutomationObjectRef => ({ kind: "ledger-recurring", id: JSON.stringify([bookId, ruleId]) });
 const businessWindow = { kind: "bounded-window" as const, windowMinutes: 45 * 24 * 60, limit: 31 };
+const calendarField = { required: true, nullable: false, fixedReason: "请在账本固定收支条目中修改日历" };
 const action: ActionDefinition = {
   actionId, version: "1", title: "生成固定收支", description: "按账本业务日期生成已启用的固定收支",
-  triggers: ["calendar"], fields: [], selectors: [{ selectorId: "rule", kind: "ledger-recurring", label: "固定收支条目" }], targetSelectorId: "rule",
-  missed: { allowed: [businessWindow], default: businessWindow }, operations: ["pause", "resume", "delete"],
+  triggers: ["calendar"], fields: [
+    { ...calendarField, path: "trigger.frequency", label: "周期", kind: "enum", choices: [{ value: "daily", label: "每日" }, { value: "weekly", label: "每周" }, { value: "monthly", label: "每月" }] },
+    { ...calendarField, path: "trigger.startOn", label: "起始业务日", kind: "date" },
+    { ...calendarField, path: "trigger.time", label: "本地时间", kind: "time" },
+    { ...calendarField, required: false, path: "trigger.dayOfMonth", label: "月内日期", kind: "number", min: 1, max: 31, step: 1 },
+    { ...calendarField, required: false, path: "trigger.weekdays", label: "星期", kind: "weekdays" },
+  ], selectors: [{ selectorId: "rule", kind: "ledger-recurring", label: "固定收支条目" }], targetSelectorId: "rule",
+  missed: { allowed: [businessWindow], default: businessWindow }, operations: ["update", "pause", "resume", "delete"],
   externalUse: "write", overlap: "skip", redeliver: "idempotent",
 };
 
-function schedule(rule: RecurringRule): Extract<PlanSchedule, { kind: "calendar" }> {
+function schedule(rule: Pick<RecurringRule, "startOn" | "frequency">): Extract<PlanSchedule, { kind: "calendar" }> {
   const { startOn, frequency } = rule;
   const start = new Date(startOn + "T00:00:00Z");
   return { kind: "calendar", frequency, startOn, time: "00:00", ...(frequency === "weekly" && { weekdays: [start.getUTCDay()] }), ...(frequency === "monthly" && { dayOfMonth: start.getUTCDate() }) };
@@ -56,9 +63,11 @@ export class LedgerRecurring {
             throw error;
           }
         },
-        validatePlan: ({ target: reference, trigger }) => {
+        validatePlan: ({ target: reference, trigger, operation }) => {
           const { rule } = this.binding(reference);
-          return canonicalJson(trigger) === canonicalJson(schedule(rule)) ? [] : [{ path: "trigger", reason: "fixed", message: "请在账本固定收支条目中修改日历" }];
+          const initial = operation === "preview" || operation === "create";
+          const calendar = schedule(!initial && trigger.kind === "calendar" ? trigger : rule);
+          return canonicalJson(trigger) === canonicalJson(calendar) ? [] : [{ path: "trigger", reason: "fixed", message: "请在账本固定收支条目中修改日历" }];
         },
         availability: ({ target: reference }) => {
           try { return this.binding(reference).state.book.status === "active" ? { state: "ready" } : { state: "blocked", reason: "target-unavailable" }; }
@@ -144,21 +153,46 @@ export class LedgerRecurring {
       }, { ...c, signal });
       if (result.outcome !== "completed") throw errors.invalidInput("无法创建固定收支计划", result);
     }
-    const plan = this.plan(bookId, rule.id);
-    return { rule: plan ? { ...rule, planId: plan.planId } : rule, plan, periods: this.store.snapshot(bookId).recurringPeriods.filter(({ ruleId }) => ruleId === rule.id) };
+    return this.row(this.store.snapshot(bookId), rule);
   }
 
-  list(state: BookState): RecurringList {
+  private row(state: StoredBookState, rule: RecurringRule): RecurringRow {
+    const owned = this.host?.userPlan(actionId, target(state.book.id, rule.id));
+    const trigger = owned?.configuration?.trigger;
     return {
-      revision: state.book.revision,
-      rows: state.recurring.map((rule) => {
-        const plan = this.plan(state.book.id, rule.id);
-        return { rule: plan ? { ...rule, planId: plan.planId } : rule, plan, periods: state.recurringPeriods.filter(({ ruleId }) => ruleId === rule.id).sort((a, b) => b.date.localeCompare(a.date)) };
-      }),
+      rule: { ...rule, ...(owned && { planId: owned.detail.planId }), ...(trigger?.kind === "calendar" && { startOn: trigger.startOn, frequency: trigger.frequency }) },
+      plan: owned?.detail ?? null,
+      periods: state.recurringPeriods.filter(({ ruleId }) => ruleId === rule.id).sort((a, b) => b.date.localeCompare(a.date)),
     };
   }
 
-  backupRules(state: StoredBookState): RecurringRule[] { return state.recurring; }
+  list(state: BookState): RecurringList {
+    return { revision: state.book.revision, rows: state.recurring.map((rule) => this.row(state, rule)) };
+  }
+
+  backupRules(state: StoredBookState): RecurringRule[] {
+    return state.recurring.map((rule) => ({ ...this.row(state, rule).rule, planId: rule.planId }));
+  }
+
+  async editCalendar(c: Authorization, input: z.output<typeof EditRecurringCalendar>): Promise<RecurringRow> {
+    const state = this.store.snapshot(input.bookId);
+    requireActiveBook(state);
+    const rule = this.find(state, input.ruleId);
+    const host = this.host;
+    if (!host) throw errors.pluginDisabled("automations");
+    const object = target(input.bookId, rule.id);
+    const prior = host.userPlan(actionId, object);
+    if (!prior) throw errors.notFound("固定收支计划");
+    const next = schedule(input);
+    const result = await host.updateUser({
+      planId: prior.detail.planId, expectedRevision: input.expectedPlanRevision, intentId: input.intentId,
+      patch: { "trigger.frequency": next.frequency, "trigger.startOn": next.startOn,
+        ...(next.weekdays && { "trigger.weekdays": next.weekdays }), ...(next.dayOfMonth && { "trigger.dayOfMonth": next.dayOfMonth }) },
+    }, c, { expectedTarget: object, confirmedFields: ["trigger.frequency", "trigger.startOn", "trigger.weekdays", "trigger.dayOfMonth"] });
+    if (result.outcome === "not-accepted" && result.error.kind === "revision-conflict") throw errors.versionConflict(result.error.currentRevision);
+    if (result.outcome !== "completed") throw errors.invalidInput("无法更新日历，请核对计划状态与待结算期次", result);
+    return this.row(this.store.snapshot(input.bookId), rule);
+  }
 
   ensure(c: Authorization, bookId: string, ruleId: string) {
     const state = this.store.snapshot(bookId);
