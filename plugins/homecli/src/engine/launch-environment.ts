@@ -3,8 +3,22 @@ import { errors, HuhuError } from "@huhu/contracts";
 import { bindCapability, CredentialError, defineCapabilityDescriptor, durableExternal, LocalProtectionError, ModuleCredentials, type CredentialAction, type CredentialOwner, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { AGENT_CATALOG } from "../shared/catalog.js";
-import type { AgentEnvironmentSelection } from "./interactive-environment.js";
 import { isAgentTool, publicAgentTool } from "./tool-access.js";
+
+export interface AgentEnvironmentSelection {
+  id: string;
+  revision: string;
+}
+
+export function mergeLaunchEnvironment(base: Record<string, string> | undefined, overlay: Record<string, string>, platform = process.platform): Record<string, string> {
+  if (platform !== "win32") return { ...base, ...overlay };
+  const entries = new Map<string, [string, string]>();
+  for (const [name, value] of [...Object.entries(base ?? {}), ...Object.entries(overlay)]) {
+    const folded = name.replace(/[a-z]/g, (letter) => letter.toUpperCase());
+    entries.set(folded, [name, value]);
+  }
+  return Object.fromEntries(entries.values());
+}
 
 const key = z
   .string()

@@ -18,7 +18,8 @@ import type { CodexDispatch, TaskMcpDispatch } from "./codex-dispatch.js";
 import type { DeviceDispatchBudget } from "@huhu/vault";
 import type { NativeAnswer, NativeAnswerStatus } from "./native-answer.js";
 import type { NativeStop, NativeStopStatus } from "./native-stop.js";
-import type { AgentEnvironmentApproval, AgentEnvironmentSelection, InteractiveEnvironment, InteractiveNativePlan } from "./interactive-environment.js";
+import type { AgentEnvironmentSelection } from "./launch-environment.js";
+import type { AgentEnvironmentApproval, InteractiveEnvironment, InteractiveNativePlan } from "./interactive-environment.js";
 import { nativeAgentEnvironment, nativeHostPlatform, NativePtyBroker, type ApprovedLinuxShell, type BrokerOutcome, type NativeLaunchPlan } from "./native-pty.js";
 
 export interface SessionRecord {
@@ -480,6 +481,8 @@ export class SessionsService {
   async launch(input: LaunchInput, callerSignal?: AbortSignal, approvedDelivery?: Pick<ApprovedShellInput, "names" | "use" | "onPending" | "assertCurrent">, onCreated?: OnSessionCreated): Promise<SessionRecord> {
     const signal = callerSignal && this.d.signal ? AbortSignal.any([callerSignal, this.d.signal]) : (callerSignal ?? this.d.signal);
     signal?.throwIfAborted();
+    // Replayed requests can return their receipt without preparing a new launch.
+    if (input.controlled && (input.env !== undefined || input.environment !== undefined)) this.rejectDispatchEnvironment();
     const intent = this.launchIntent(input);
     const previous = this.recordedLaunch(input.requestId, intent);
     if (previous) this.verifyIntent(previous, intent);

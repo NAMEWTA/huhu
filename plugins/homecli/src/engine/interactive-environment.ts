@@ -4,14 +4,9 @@ import { errors } from "@huhu/contracts";
 import { findOnPath } from "./detect.js";
 import { launchHash } from "./launch-binding.js";
 import { linuxInstallationEnvironment, linuxInteractiveProgram } from "./linux-interactive-program.js";
-import type { AgentEnvironmentAccess } from "./launch-environment.js";
+import { mergeLaunchEnvironment, type AgentEnvironmentAccess, type AgentEnvironmentSelection } from "./launch-environment.js";
 import type { LaunchInput } from "./sessions.js";
 import { nativeDirectory, nativeHostPlatform, pinNativeImage, nativeAgentEnvironment, protectedLinuxVariable, type NativeLaunchPlan, type PinnedImage } from "./native-pty.js";
-
-export interface AgentEnvironmentSelection {
-  id: string;
-  revision: string;
-}
 
 export interface AgentEnvironmentApproval extends AgentEnvironmentSelection {
   approval: string;
@@ -140,7 +135,7 @@ export class InteractiveEnvironment {
     const overlay = Object.fromEntries(profile.ordinary.map(({ name, value }) => [name, value]));
     const version = { id: selection.id, revision: selection.revision };
     if (!profile.protectedNames.length) {
-      const ordinary = process.platform === "win32" ? Object.fromEntries(new Map(Object.entries({ ...env, ...overlay }).map(([name, value]) => [name.toUpperCase(), [name, value]] as const)).values()) : { ...env, ...overlay };
+      const ordinary = mergeLaunchEnvironment(env, overlay);
       return { kind: "ordinary", env: ordinary, approval: launchHash({ kind: "ordinary", cwd, argv, ordinary, selection: version, provider }) };
     }
 

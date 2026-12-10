@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, assert, describe, expect, test, vi } from "vitest";
 import { HerdrError, type CoreHello, type HerdrClient } from "@huhu/herdr-client";
 import { filesystemIdentity } from "@huhu/vault";
+import { launchHash } from "../src/engine/launch-binding.js";
+import { CodexDispatch } from "../src/engine/codex-dispatch.js";
 import { HerdrCore } from "../src/engine/herdr-core.js";
 import { AgentDetector } from "../src/engine/detect.js";
 import { InputOwnership } from "../src/engine/input-ownership.js";
@@ -13,7 +15,7 @@ import { emptyAgentSettings } from "../src/shared/index.js";
 import { SessionsService } from "../src/engine/sessions.js";
 import { SpaceStore } from "../src/engine/spaces.js";
 import { InteractiveEnvironment } from "../src/engine/interactive-environment.js";
-import type { AgentEnvironmentProfile } from "../src/engine/launch-environment.js";
+import { mergeLaunchEnvironment, type AgentEnvironmentProfile } from "../src/engine/launch-environment.js";
 import type { BrokerOutcome, NativePtyBroker } from "../src/engine/native-pty.js";
 import type { SessionRecord } from "../src/engine/sessions.js";
 import { readHistoryEntry } from "../src/engine/history/scanner.js";
@@ -130,6 +132,46 @@ const req = (space: { id: string; revision: number }, over: Record<string, unkno
   provider: "shell" as const,
   requestId: `req-${Math.random().toString(36).slice(2)}`,
   ...over,
+});
+
+test("启动环境覆盖按平台区分大小写，保留空值和所选变量名", () => {
+  const base = { Path: "first", PATH: "second", Keep: "unchanged" };
+  const overlay = { Path: "" };
+  expect(mergeLaunchEnvironment(base, overlay, "win32")).toEqual({ Path: "", Keep: "unchanged" });
+  expect(mergeLaunchEnvironment(base, overlay, "linux")).toEqual({ Path: "", PATH: "second", Keep: "unchanged" });
+});
+
+test("受控 Codex 拒绝附加环境，包括已发送请求在 Engine 重启后的重试", async () => {
+  const core = fakeClient();
+  const root = tmp();
+  const codex = new CodexDispatch({ root }, emptyAgentSettings);
+  vi.spyOn(codex, "prepare").mockResolvedValue({
+    node: process.execPath,
+    helper: "fixture-helper",
+    command: "fixture-codex",
+    args: [],
+    home: root,
+    fast: false,
+    binaryStamp: "binary",
+    helperStamp: "helper",
+    configStamp: null,
+    nativeChoiceBridge: false,
+  });
+  vi.spyOn(codex, "start").mockReturnValue([process.execPath, "fixture-helper"]);
+  const { svc, reopen, space } = setup(core.client, { codex });
+  const input = { ...req(space), provider: "codex" as const, controlled: "codex" as const };
+  const selected = { id: "profile", revision: "revision", approval: "approval" };
+  for (const extra of [{ env: {} }, { environment: selected }]) {
+    await expect(svc.launch({ ...input, ...extra })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  }
+  expect(core.calls).toEqual([]);
+  const session = await svc.launch(input);
+  const restarted = reopen();
+  for (const extra of [{ env: {} }, { environment: selected }]) {
+    await expect(restarted.launch({ ...input, ...extra })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  }
+  await expect(restarted.launch(input)).resolves.toMatchObject({ id: session.id });
+  expect(core.runEnvironments).toEqual([{ ELECTRON_RUN_AS_NODE: "1" }]);
 });
 
 test("本机分栏附着按启动回执复核 Core 和原进程代次", async () => {
@@ -257,7 +299,7 @@ function ordinaryProfile(provider: AgentEnvironmentProfile["provider"]) {
 test("普通 Agent 配置复用 resolver 和原 Core 启动，保留空字符串与单次请求归属", async () => {
   const { client, runs, runEnvironments } = fakeClient({ output: "ordinary portable-value" });
   const { profile, environment } = ordinaryProfile("claude");
-  const { svc, reopen, space, work } = setup(client, {
+  const { svc, reopen, space, work, sessionsDir } = setup(client, {
     interactiveEnvironment: environment,
     resolve: async () => ({ command: path.join(work, "agent"), argv: ["argument with spaces"], warnings: [], env: { SAMPLE: "original", CLEARED: "original", BASE: "kept" } }),
   });
@@ -269,6 +311,8 @@ test("普通 Agent 配置复用 resolver 和原 Core 启动，保留空字符串
   const approved = { ...input, environment: preview.environment };
   const result = await svc.launch(approved);
   expect(result.hasEnv).toBeUndefined();
+  expect(readFileSync(path.join(sessionsDir, result.id + ".json"), "utf8")).not.toContain("portable-value");
+  expect(readFileSync(path.join(sessionsDir, "..", "launch-requests", launchHash(input.requestId) + ".json"), "utf8")).not.toContain("portable-value");
   expect(await svc.output(result.id)).toEqual({ text: "ordinary portable-value", complete: true });
   expect(await reopen().output(result.id)).toEqual({ text: "ordinary portable-value", complete: true });
   expect(runs).toEqual([{ cwd: work, argv: preview.argv }]);
