@@ -464,7 +464,7 @@ test("ACC-TK-06 任务内容里输入 @ 引用 Vault 文件夹：补全列出匹
   }
 });
 
-test("ACC-WB-03 切换 Vault 时有未保存修改：选“保留草稿并切换”，B 中看不到 A 的数据，回到 A 提示恢复草稿且内容一致", async () => {
+test("ACC-WB-03 切换资料库 时有未保存修改：选“保留草稿并切换”，B 中看不到 A 的数据，回到 A 提示恢复草稿且内容一致", async () => {
   const base = mkdtempSync(path.join(tmpdir(), "huhu-wb03-"));
   const A = path.join(base, "甲库");
   const B = path.join(base, "乙库");
@@ -496,8 +496,8 @@ test("ACC-WB-03 切换 Vault 时有未保存修改：选“保留草稿并切换
     await page.keyboard.type("\nA库未保存的内容");
     await expect(page.getByTestId("save-state")).toHaveText("未保存修改");
 
-    await page.getByRole("button", { name: "切换 Vault" }).click(); // 标题栏的 Vault 切换器（下拉菜单）；笔记仍在编辑中
-    await page.getByRole("menuitem", { name: "关闭 Vault" }).click();
+    await page.getByRole("button", { name: "切换资料库" }).click(); // 标题栏的 Vault 切换器（下拉菜单）；笔记仍在编辑中
+    await page.getByRole("menuitem", { name: "关闭资料库" }).click();
     await expect(page.getByTestId("svault-dirty-list")).toContainText("草稿甲");
     await page.getByTestId("svault-switch-draft").click();
     await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
@@ -512,9 +512,8 @@ test("ACC-WB-03 切换 Vault 时有未保存修改：选“保留草稿并切换
     await expect(page.getByText("草稿甲")).toHaveCount(0);
 
     // 回到 A：笔记提示恢复草稿，内容与切换前一致
-    await page.getByRole("button", { name: "切换 Vault" }).click();
-    await page.getByRole("menuitem", { name: "关闭 Vault" }).click();
-    await page.getByTestId("svault-switch-confirm").click();
+    await page.getByRole("button", { name: "切换资料库" }).click();
+    await page.getByRole("menuitem", { name: "关闭资料库" }).click();
     await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
     await page.getByTestId("vault-recent").filter({ hasText: "甲库" }).click();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
@@ -1610,7 +1609,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
   );
 });
 
-test("U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换 Vault", async () => {
+test("U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换资料库", async () => {
   const { app, page, close } = await openApp();
   const other = mkdtempSync(path.join(tmpdir(), "huhu-switch-vault-"));
   try {
@@ -1621,13 +1620,13 @@ test("U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换 Vau
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     const explorer = page.getByRole("complementary", { name: "知识库", exact: true });
     await expect(explorer.getByText("文件资源管理器")).toBeVisible();
-    await expect(explorer.getByRole("button", { name: "切换 Vault" })).toHaveCount(0);
+    await expect(explorer.getByRole("button", { name: "切换资料库" })).toHaveCount(0);
     await page.getByTestId("vault-name").click();
     await page.getByTestId("vault-open-other").click();
-    const switcher = page.getByTestId("svault-switch-dialog");
-    await expect(switcher.getByRole("heading")).toHaveText(`切换到 ${path.basename(other)}`);
-    await switcher.getByRole("button", { name: "取消" }).click();
-    await expect(switcher).toHaveCount(0);
+    await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault.state()).path)).toBe(other);
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("svault-switch-dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await expect(explorer.getByText("文件资源管理器")).toBeVisible();
   } finally {
     await close();
@@ -2430,7 +2429,7 @@ test("homecli：Space 可以编辑（改名）与删除（只删配置，不动�
   }
 });
 
-test("数据与存储：开启“关闭前提示导出数据包”后，切换 Vault 必须先导出并确认备份可用", async () => {
+test("数据与存储：开启“关闭前提示导出数据包”后，切换资料库 必须先导出并确认备份可用", async () => {
   const out = mkdtempSync(path.join(tmpdir(), "huhu-bk-"));
   const { page, close } = await openApp();
   try {
@@ -2457,20 +2456,19 @@ test("数据与存储：开启“关闭前提示导出数据包”后，切换 V
   }
 });
 
-test("顶栏 Vault 菜单：列出最近打开的 Vault、打开其他 Vault…、关闭 Vault；选“关闭 Vault”回到启动页", async () => {
+test("顶栏资料库菜单：列出最近打开的资料库、打开其他资料库…、关闭资料库；选“关闭资料库”回到启动页", async () => {
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByTestId("vault-name").click();
     const menu = page.getByTestId("vault-menu");
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: "打开其他 Vault…" })).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: "关闭 Vault" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "打开其他资料库…" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "关闭资料库" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await page.getByTestId("vault-name").click();
-    await menu.getByRole("menuitem", { name: "关闭 Vault" }).click();
-    await page.getByTestId("svault-switch-confirm").click();
+    await menu.getByRole("menuitem", { name: "关闭资料库" }).click();
     await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
   } finally {
     await close();
@@ -2625,7 +2623,7 @@ test("ACC-KN-02 输入法正在组合中文时点击“源码”：组合结束�
   }
 });
 
-test("有未完成操作：数据页列出它，关闭 / 切换 Vault 前即使没开提示也要先导出并确认备份", async () => {
+test("有未完成操作：数据页列出它，关闭 / 切换资料库 前即使没开提示也要先导出并确认备份", async () => {
   const { page, close, vault } = await openApp();
   const out = mkdtempSync(path.join(tmpdir(), "huhu-pend-"));
   try {
@@ -2637,7 +2635,7 @@ test("有未完成操作：数据页列出它，关闭 / 切换 Vault 前即使�
     await page.getByRole("tab", { name: "索引与恢复" }).click();
     await expect(page.getByTestId("storage-pending-op")).toContainText("rename-note");
     await page.getByTestId("vault-name").click();
-    await page.getByRole("menuitem", { name: "关闭 Vault" }).click();
+    await page.getByRole("menuitem", { name: "关闭资料库" }).click();
     await expect(page.getByTestId("svault-backup")).toContainText("有未完成的操作");
     await expect(page.getByTestId("svault-switch-confirm")).toBeDisabled();
     await page.getByTestId("svault-backup-path").fill(path.join(out, "x.zip"));

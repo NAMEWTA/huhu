@@ -47,7 +47,7 @@ export function PlanPreviewSave({
           <p>
             {preview.data.safeSummary} · {preview.data.timeZone}
           </p>
-          {preview.data.details && (
+          {preview.data.details && (preview.data.details.candidateCount > 0 || preview.data.details.skippedCount > 0) && (
             <section aria-label="候选与跳过">
               <h4>候选任务（{preview.data.details.candidateCount}）</h4>
               <ul>

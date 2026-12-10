@@ -118,7 +118,7 @@ test("干净服务包首登与重启", async () => {
     browser = await chromium.launch({ args: ["--no-proxy-server"] });
     const page = await browser.newPage();
     await page.goto(base);
-    await page.getByLabel("Web Key", { exact: true }).fill(web.token);
+    await page.getByLabel("网页访问密钥", { exact: true }).fill(web.token);
     await page.getByRole("button", { name: "登录", exact: true }).click();
     await expect(page.getByRole("button", { name: "退出登录", exact: true })).toBeVisible();
     const cookies = await page.context().cookies(base);
