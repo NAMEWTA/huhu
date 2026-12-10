@@ -52,7 +52,6 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
     if (!/^\d+$/.test(port) || Number(port) > 65535) return setError("端口应为 0 到 65535 的整数。0 代表自动选择。");
     if (isBlockedHttpPort(Number(port))) return setError("浏览器限制了此端口。请选择可用的 HTTP 端口。");
     const url = origin.trim();
-    if (url && !url.startsWith("https://")) return setError("公开 Origin 需要使用 HTTPS。");
     const config = PublicHostConfigSchema.safeParse({ enabled, bind: bind.trim(), port: Number(port), ...(url && { publicOrigin: url }) });
     if (!config.success) return setError("请检查监听 IP 和公开 Origin。Origin 只能包含主机和可选端口。");
     if (active && !enabled && !approved) return setStopping(true);
@@ -88,7 +87,7 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
             <Field label="端口" htmlFor="host-port">
               <input id="host-port" className="hu-input" type="number" inputMode="numeric" min={0} max={65535} disabled={!canConfigure || busy} value={port} onChange={(e) => setPort(e.target.value)} />
             </Field>
-            <Field label="公开 HTTPS Origin（可选）" htmlFor="host-origin">
+            <Field label="公开 HTTP(S) Origin（可选）" htmlFor="host-origin">
               <input id="host-origin" className="hu-input" type="url" placeholder="https://huhu.example" autoCapitalize="none" spellCheck={false} disabled={!canConfigure || busy} value={origin} onChange={(e) => setOrigin(e.target.value)} />
             </Field>
           </div>
@@ -146,7 +145,7 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
   );
 }
 
-function AccessKeys({ listener }: { listener: PublicHostStatus }) {
+function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOnly: boolean }) {
   const engine = useEngine();
   const keys = useCapability<WorkbenchAccessKey[]>("access.keys.list");
   const [search, setSearch] = useState("");
@@ -188,6 +187,7 @@ function AccessKeys({ listener }: { listener: PublicHostStatus }) {
           <Button
             variant="primary"
             icon={Plus}
+            disabled={readOnly}
             onClick={() => {
               setName("");
               setPurpose("web");
@@ -239,6 +239,7 @@ function AccessKeys({ listener }: { listener: PublicHostStatus }) {
                 header: "操作",
                 cell: (key) => (
                   <Button
+                    disabled={readOnly}
                     aria-label={`撤销 ${key.name}`}
                     variant="ghost"
                     onClick={() => {
@@ -377,11 +378,14 @@ function AccessKeys({ listener }: { listener: PublicHostStatus }) {
 export function HostAccessPage() {
   const status = useCapability<HostAccessStatus>("host.status");
   const canConfigure = useHasCapability("host.configure");
+  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const readOnly = vault.data?.readOnly === true;
   if (!status.data) return <p role={status.isError ? "alert" : "status"}>{status.isError ? status.error.message : "正在读取 Host 状态…"}</p>;
   return (
     <div className="host-access-settings">
-      <HostConnectionForm key={JSON.stringify(status.data.listener.requested)} info={status.data} canConfigure={canConfigure} refresh={() => void status.refetch()} />
-      <AccessKeys listener={status.data.listener} />
+      {readOnly && <p role="status">当前 Vault 为只读，无法修改监听设置或访问 Key。</p>}
+      <HostConnectionForm key={JSON.stringify(status.data.listener.requested)} info={status.data} canConfigure={canConfigure && !readOnly} refresh={() => void status.refetch()} />
+      <AccessKeys listener={status.data.listener} readOnly={readOnly} />
     </div>
   );
 }
