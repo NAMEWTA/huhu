@@ -1,4 +1,4 @@
-import { AUTOMATIONS_HOST_SERVICE, DOMAIN_AUTOMATION_ACTIONS, type ActionDefinition, type AutomationPromptSessions, type AutomationPlanHost } from "@huhu/contracts";
+import { AUTOMATIONS_HOST_SERVICE, DOMAIN_AUTOMATION_ACTIONS, isHuhuError, type ActionDefinition, type AutomationPromptSessions, type AutomationPlanHost } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import type { ReminderDeliveries } from "./reminder-deliveries.js";
@@ -88,9 +88,17 @@ export function registerWorkbenchPlans(api: HuhuApi, deliveries: ReminderDeliver
         const source = sessions;
         if (!source) throw new Error("工作区不可用");
         assertAdmissible();
-        await source.launch(target.id, promptInput.parse(params), occurrence.operationRef, signal);
+        let rejected: string | undefined;
+        try {
+          await source.launch(target.id, promptInput.parse(params), occurrence.operationRef, signal);
+        } catch (error) {
+          if (!isHuhuError(error) || !["INVALID_INPUT", "SPACE_INVALID", "AGENT_DISABLED", "AGENT_NOT_FOUND"].includes(error.code)) throw error;
+          rejected = error.code;
+        }
         const result = await source.inspect(occurrence.operationRef, signal);
-        return result.kind === "accepted" ? result.effect : { state: "unknown", operationRef: occurrence.operationRef, domainRef: null, safeSummary: result.reason };
+        if (result.kind === "accepted") return result.effect;
+        if (rejected && result.kind === "confirmed-not-accepted") return { state: "failed", reason: rejected, operationRef: occurrence.operationRef, domainRef: null, safeSummary: "工作区未接受启动：" + rejected };
+        return { state: "unknown", operationRef: occurrence.operationRef, domainRef: null, safeSummary: result.reason };
       },
       inspect: async (ref, { signal }) => sessions?.inspect(ref, signal) ?? { kind: "unknown", reason: "homecli-unavailable" },
     });
