@@ -94,10 +94,11 @@ test("registered reminders persist both domain effects and observations compare 
     await run(observe, "no-change");
     expect(await call("notifications.list")).toHaveLength(4);
 
-    const firstTaskRef = { kind: "task", id: task.id };
+    const original = await call<TaskDto>("tasks.create", { title: "本周核对" });
+    const firstTaskRef = { kind: "task", id: original.id };
     const linked = await create("automations.reminder.notify", { kind: "vault", id: engine.vault.id }, { text: "定期核对", task: firstTaskRef }, "paused");
     const taskReminders = (id: string) => call<{ plans: PlanRef[] }>("automations.plans.list", { reminderTaskId: id, limit: 10 });
-    expect((await taskReminders(task.id)).plans.map(({ planId }) => planId)).toEqual([linked.planId]);
+    expect((await taskReminders(original.id)).plans.map(({ planId }) => planId)).toEqual([linked.planId]);
     const other = await call<TaskDto>("tasks.create", { title: "接手提醒" });
     const moved = PlanMutationResultSchema.parse(
       await call("automations.plans.update", {
@@ -108,7 +109,7 @@ test("registered reminders persist both domain effects and observations compare 
       }),
     );
     if (moved.outcome !== "completed") throw new Error(JSON.stringify(moved));
-    expect((await taskReminders(task.id)).plans).toEqual([]);
+    expect((await taskReminders(original.id)).plans).toEqual([]);
     expect((await taskReminders(other.id)).plans).toMatchObject([{ planId: linked.planId, revision: moved.plan.revision }]);
   } finally {
     vi.restoreAllMocks();
