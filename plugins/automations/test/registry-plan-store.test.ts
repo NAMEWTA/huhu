@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
+  ActionDirectorySchema,
   PlanDetailSchema,
   PlanListPageSchema,
   PlanMutationResultSchema,
@@ -456,4 +457,21 @@ test("readonly diagnostics preserve a real hot journal, WAL format, unreadable a
   }
   expect(readdirSync(directory)).toEqual(["automations.sqlite"]);
   expect(readFileSync(file)).toEqual(damaged);
+});
+
+
+test("工作台目录反映已启用动作、桌面限定创建与当前来源，工具不能读取", async () => {
+  const env = await setup(temporaryVault());
+  const desktopOnly = { ...action, actionId: "other.desktop", workbenchUse: "desktop" as const };
+  env.other.registerAction(desktopOnly, env.callbacks);
+  const directory = async (caller: Caller) => ActionDirectorySchema.parse(await env.call("actions", {}, caller)).actions;
+  expect(await directory("desktop")).toContainEqual(expect.objectContaining({ actionId: desktopOnly.actionId, userCreationAllowed: true }));
+  expect(await directory("web:local")).toContainEqual(expect.objectContaining({ actionId: desktopOnly.actionId, userCreationAllowed: false }));
+  expect((await directory("web:local")).find((item) => item.actionId === action.actionId)?.userCreationAllowed).toBe(true);
+  expect(planManagementDescriptors.actions.exposable).toBe(false);
+  for (const caller of ["cli", "mcp", "http"] as const) expect((await env.invoke("actions", {}, caller)).ok).toBe(false);
+  await env.manager.disable("other");
+  expect((await directory("desktop")).map((item) => item.actionId)).toEqual([action.actionId]);
+  env.source("plugin-disabled");
+  expect(await directory("desktop")).toEqual([]);
 });

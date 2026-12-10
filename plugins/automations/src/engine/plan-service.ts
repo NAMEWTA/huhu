@@ -303,6 +303,18 @@ export class PlanService {
     };
   }
 
+  actions(caller: PlanCaller) {
+    if (!isWorkbenchCaller(caller.caller)) throw errors.permissionDenied("查看工作台动作目录");
+    const { principal } = this.access(caller, "read");
+    const sources = this.currentSources(principal);
+    const actions = sources.actions.flatMap(([id]) => {
+      const action = this.registry.getAction(id);
+      if (!action || (sources.actingPlugin && sources.actingPlugin !== action.pluginId)) return [];
+      return [describeAction(action.definition, action.pluginId, principal)];
+    });
+    return { actions };
+  }
+
   list(caller: PlanCaller, raw: ListInput) {
     const { principal } = this.access(caller, "read");
     const input = PlanListInputSchema.parse(raw);

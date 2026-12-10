@@ -79,6 +79,7 @@ const RunRow = z.object({
 export const automationToolDescriptors = {
   automationState: planDescriptors.automationState,
   setAutomationState: planDescriptors.setAutomationState,
+  plansActions: planManagementDescriptors.actions,
   plansList: planManagementDescriptors.list,
   plansRead: planManagementDescriptors.detail,
   plansReadOccurrence: planManagementDescriptors.occurrence,
