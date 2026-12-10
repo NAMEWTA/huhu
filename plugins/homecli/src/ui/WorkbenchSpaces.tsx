@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { controlMotion, Button, EmptyState, Hint, IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
@@ -314,9 +315,9 @@ export function WorkbenchSpaces({
           spaces
             .filter(({ hidden }) => !hidden)
             .map((item) => (
-              <Button key={item.id} variant="ghost" title={item.root} aria-label={`${name} / ${item.name}`} aria-pressed={selected === item.id} onClick={() => actions.select(item)}>
+              <ContentButton key={item.id} variant="navigation" title={item.root} aria-label={`${name} / ${item.name}`} aria-current={selected === item.id || undefined} onClick={() => actions.select(item)}>
                 <SpaceMark slot={item.colorSlot} open={selected === item.id} />
-              </Button>
+              </ContentButton>
             )),
         )}
       </section>

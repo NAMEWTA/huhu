@@ -1,6 +1,7 @@
+import { useControlErrorMotion } from "@huhu/ui/controls";
 import type { ModuleProps } from "@huhu/workbench";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { controlMotion, Badge, Button, DataTable, EmptyState, Field, PageHead, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
+import { controlMotion, Badge, Button, DataTable, EmptyState, Field, PageHead, useCrossfadePaneActive } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { History, Lock, Settings, Unlock as UnlockIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -276,7 +277,7 @@ function UnlockScreen({ onUnlock, error, cooldown, statusTime, refreshStatus }: 
   const [seconds, setSeconds] = useState(cooldown);
   const pending = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  const { reduced } = useMotionPolicy();
+  useControlErrorMotion(input, unlocking ? null : error);
   useEffect(() => {
     if (!cooldown) {
       setSeconds(0);
@@ -296,8 +297,7 @@ function UnlockScreen({ onUnlock, error, cooldown, statusTime, refreshStatus }: 
   useEffect(() => {
     if (!error || unlocking || !input.current) return;
     input.current.focus({ preventScroll: true });
-    if (!reduced) input.current.animate?.([{ translate: "0" }, { translate: "-4px" }, { translate: "3px" }, { translate: "0" }], { duration: 160, easing: "ease-out" });
-  }, [error, reduced, unlocking]);
+  }, [error, unlocking]);
   return (
     <div className={`safe-auth ${controlMotion.fadeIn}`} data-testid="safe-locked">
       <div className="safe-lock-icon">

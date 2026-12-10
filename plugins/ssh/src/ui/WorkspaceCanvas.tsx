@@ -1,4 +1,5 @@
-import { Button, TabStrip, stripTabId, type TabMenuAction } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
+import { TabStrip, stripTabId, type TabMenuAction } from "@huhu/ui";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { ConnectionStatus } from "../shared/trust.js";
 import { paneCount, resizeSplit, type SplitTree, type WorkspaceLayout, type WorkspaceRunPane } from "../shared/workspace.js";
@@ -306,9 +307,9 @@ export function WorkspaceCanvas({
                 }}
               >
                 {panes.length > 1 && visible && !maximized && !resizingDisabled && (
-                  <button
-                    type="button"
-                    className="ssh-pane-drag"
+                  <Button
+                    variant="ghost"
+                    controlSize="compact"
                     draggable
                     aria-label={`拖动${pane.label}分栏`}
                     onDragStart={(event) => {
@@ -321,7 +322,7 @@ export function WorkspaceCanvas({
                     }}
                   >
                     拖动
-                  </button>
+                  </Button>
                 )}
                 {render(pane, visible)}
               </div>

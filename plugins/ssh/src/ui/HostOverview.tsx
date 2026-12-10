@@ -150,21 +150,23 @@ export function HostOverview({
         <Button variant="primary" icon={Play} onClick={() => onConnect(host)}>
           {connected ? "切换到连接" : "连接"}
         </Button>
-        <Select
-          aria-label="主机"
-          value={host.id}
-          onChange={(event) => {
-            const next = hosts.find(({ id }) => id === event.target.value);
-            if (next) onSelect(next);
-          }}
-        >
-          {!matchingHosts.some(({ id }) => id === host.id) && <option value={host.id}>{host.name}</option>}
-          {matchingHosts.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </Select>
+        <div className="ssh-host-picker">
+          <Select
+            aria-label="主机"
+            value={host.id}
+            onChange={(event) => {
+              const next = hosts.find(({ id }) => id === event.target.value);
+              if (next) onSelect(next);
+            }}
+          >
+            {!matchingHosts.some(({ id }) => id === host.id) && <option value={host.id}>{host.name}</option>}
+            {matchingHosts.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </div>
         <SearchBox value={query} onChange={setQuery} placeholder="搜索主机" />
         <Button icon={FolderOpen} aria-label="打开独立文件管理" onClick={() => onFiles(host)}>
           SFTP

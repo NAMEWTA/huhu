@@ -73,7 +73,7 @@
   .homecli-launch-dialog .hu-form-primary {
     gap: 10px;
   }
-  .homecli-close-dialog.hu-modal-compact .hu-modal-body > p {
+  .homecli-close-summary {
     margin: 4px 0;
   }
   .homecli-close-space-context {
@@ -81,7 +81,7 @@
     overflow-wrap: anywhere;
     color: var(--muted);
   }
-  .homecli-close-dialog.hu-modal-compact .homecli-close-impacts {
+  .homecli-close-impact-list {
     margin: 8px 0 0;
   }
   .homecli-workspace-canvas {
@@ -537,12 +537,16 @@
     background: var(--term-ansi-0);
   }
   .homecli-icon-fallback {
+    container-type: inline-size;
     display: inline-grid;
     place-items: center;
     border-radius: 50%;
     background: var(--muted-bg);
     color: var(--text);
     font-weight: 600;
+  }
+  .homecli-icon-fallback > span {
+    font-size: 65cqi;
   }
   .homecli-rows {
     display: flex;

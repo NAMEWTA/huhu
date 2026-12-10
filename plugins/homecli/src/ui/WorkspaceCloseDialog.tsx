@@ -35,7 +35,6 @@ export function WorkspaceCloseDialog({
     <Dialog
       open
       compact={single || kind === "space"}
-      className="homecli-close-dialog"
       title={single ? "终止进程" : kind === "tabs" ? "关闭选中的标签？" : "收起全部视图"}
       testId={single ? "workspace-pane-close-dialog" : kind === "space" ? "workspace-hide-all-dialog" : "workspace-close-dialog"}
       initialFocusRef={cancel}
@@ -64,7 +63,7 @@ export function WorkspaceCloseDialog({
     >
       {space ? (
         <>
-          <p>
+          <p className="homecli-close-summary">
             {space.name} 的 {preview.tabs} 个标签将收起。{space.running} 个活跃会话仍可从侧栏打开。
           </p>
           {space.root !== undefined && (
@@ -74,12 +73,12 @@ export function WorkspaceCloseDialog({
           )}
         </>
       ) : single ? (
-        <p>{canTerminate ? "确认后结束以下进程，工作空间与项目目录会保留。" : "可以收起视图，或先从原任务入口处理受保护的终端。"}</p>
+        <p className="homecli-close-summary">{canTerminate ? "确认后结束以下进程，工作空间与项目目录会保留。" : "可以收起视图，或先从原任务入口处理受保护的终端。"}</p>
       ) : (
         <p>{preview.machine}</p>
       )}
       {preview.terminals.length > 0 && (
-        <ul className="homecli-close-impacts">
+        <ul className={single || kind === "space" ? "homecli-close-impacts homecli-close-impact-list" : "homecli-close-impacts"}>
           {preview.terminals.map((entry) => (
             <li key={entry.address}>
               <strong>{entry.name}</strong> · <code>{entry.address}</code>

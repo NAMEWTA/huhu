@@ -5,7 +5,30 @@ import { Button as CoreButton, type ButtonProps as CoreButtonProps } from "./com
 export interface ButtonProps
   extends
     AriaAttributes,
-    Pick<CoreButtonProps, "children" | "ref" | "id" | "title" | "type" | "name" | "value" | "form" | "disabled" | "loading" | "onClick" | "onFocus" | "onBlur" | "onKeyDown" | "onKeyUp" | "variant" | "icon" | "controlSize"> {
+    Pick<
+      CoreButtonProps,
+      | "children"
+      | "ref"
+      | "id"
+      | "title"
+      | "type"
+      | "name"
+      | "value"
+      | "form"
+      | "disabled"
+      | "loading"
+      | "onClick"
+      | "onFocus"
+      | "onBlur"
+      | "onKeyDown"
+      | "onKeyUp"
+      | "draggable"
+      | "onDragStart"
+      | "onDragEnd"
+      | "variant"
+      | "icon"
+      | "controlSize"
+    > {
   "data-testid"?: string;
   className?: never;
   style?: never;
@@ -14,3 +37,5 @@ export interface ButtonProps
 export const Button: (props: ButtonProps) => ReactElement = CoreButton;
 
 export { CompletionButton, ContentButton, RoundSubmitButton } from "./components/ContentButton.js";
+export { NewTabIconLink } from "./components/IconLink.js";
+export { useControlErrorMotion } from "./components/control-error-motion.js";

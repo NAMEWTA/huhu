@@ -1,4 +1,4 @@
-import { Button, Dialog, Segmented } from "@huhu/ui";
+import { Button, Dialog, Segmented, controlMotion } from "@huhu/ui";
 import { Activity, Cpu, HardDrive, MemoryStick } from "lucide-react";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";
@@ -202,7 +202,7 @@ function MonitorCards({ host }: { host: MonitorHost }) {
           <strong>{value}</strong>
           <div className="ssh-monitor-bars" aria-hidden="true">
             {points.map((point, index) => (
-              <i key={index} style={{ transform: `scaleY(${point / 100})` }} />
+              <i key={index} className={controlMotion.transform} style={{ transform: `scaleY(${point / 100})` }} />
             ))}
           </div>
         </article>

@@ -14,8 +14,8 @@ export function AgentIcon({ id, size = 16, name }: { id: string; size?: number; 
   const src = Object.hasOwn(icons, normalized) ? icons[normalized as keyof typeof icons] : undefined;
   if (src) return <img src={src} alt="" width={size} height={size} className="homecli-icon" data-provider-icon={normalized} />;
   return (
-    <span className="homecli-icon-fallback" style={{ width: size, height: size, fontSize: Math.round(size * 0.65) }} aria-hidden>
-      {(name ?? id).slice(0, 1).toUpperCase()}
+    <span className="homecli-icon-fallback" style={{ inlineSize: size, blockSize: size }} aria-hidden>
+      <span>{(name ?? id).slice(0, 1).toUpperCase()}</span>
     </span>
   );
 }

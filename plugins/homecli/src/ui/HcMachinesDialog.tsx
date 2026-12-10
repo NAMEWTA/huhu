@@ -396,6 +396,7 @@ export function HcMachinesDialog({
         title="机器管理"
         className="homecli-machines-dialog"
         compact
+        narrowGutters="compact"
         dismissOnBackdrop={desktop && !workspaceMachine && !selection}
         busy={busy}
         error={error}
