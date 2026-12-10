@@ -56,7 +56,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useEngine: () => engine,
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
     useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei", error: null, retry: () => undefined }),
-    useModuleIcons: () => ({}),
+    useModuleIcons: () => ({ kernel: true }),
     useHasCapability: () => true,
     useDiscoveredCapabilities: () => result([]),
     useTaskAutomationViews: () => undefined,
@@ -68,7 +68,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
           return result({ plans, nextCursor: null });
         case "automations.plans.read": {
           const selected = plans.find(({ planId }) => planId === input?.planId);
-          return result(selected ? { ...selected, actionId: "tasks.observe.activity" } : null);
+          return result(selected ? { ...selected, actionId: "tasks.observe.activity", ...(selected.planId === "plan-2" && { source: { plugin: "kernel", object: { kind: "focus-session", id: "session" } } }) } : null);
         }
         case "vault.info":
           return result({ readOnly: harness.readOnly });
@@ -277,4 +277,23 @@ test("预览分别展示候选、真实跳过原因和超出展示范围的数�
   expect(group?.textContent).toContain("候选任务（23）有资格的任务另有 22 项候选未列出。");
   expect(group?.textContent).toContain("跳过任务（3）等待任务 · 前置任务尚未完成 · 依赖采购确认另有 2 项跳过未列出。");
   expect(harness.calls).toEqual([]);
+});
+
+test("目录筛选用独立标签命名；专注注册在 kernel，入口返回 home 并保留原计划", async () => {
+  const navigate = vi.fn();
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <PlanDirectory active onNavigate={navigate} registerLeaveGuard={undefined} onOpenRuns={() => {}} requestedPlan={null} />
+      </MotionProvider>,
+    ),
+  );
+  for (const name of ["管理方式", "来源", "动作", "状态"]) {
+    const select = Array.from(host.querySelectorAll("select")).find((el) => document.getElementById(el.getAttribute("aria-labelledby") ?? "")?.textContent === name);
+    expect(select).toBeDefined();
+  }
+  await click(rowOf("周报整理"));
+  const source = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "打开来源专注");
+  await click(source);
+  expect(navigate).toHaveBeenCalledWith("home");
 });
