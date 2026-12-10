@@ -1,7 +1,7 @@
 import type { TaskDto } from "@huhu/contracts";
 import { Banner, Button, EmptyState, IconButton } from "@huhu/ui";
 import { Ellipsis, ListTodo, PanelLeft, SlidersHorizontal } from "lucide-react";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { DependencyIndex } from "../shared/dependency-index.js";
 import { RailList, RailNote, useRail } from "./TaskFolderViews.js";
 import { TaskCalendar } from "./TaskCalendar.js";
@@ -147,6 +147,66 @@ export function NextHeaderActions({ filters, onOpen }: { filters: readonly { id:
   );
 }
 
+const NEXT_BATCH_SIZE = 24;
+const NEXT_BATCH_LIMIT = 32;
+
+interface NextRowBatch {
+  key: number;
+  start: number;
+  end: number;
+}
+
+interface NextRowLayout {
+  tasks: readonly TaskDto[];
+  batches: NextRowBatch[];
+  nextKey: number;
+}
+
+function groupNextRows(tasks: readonly TaskDto[], previous?: NextRowLayout): NextRowLayout {
+  const batches: NextRowBatch[] = [];
+  let nextKey = previous?.nextKey ?? 0;
+  let key = previous?.batches[0]?.key ?? nextKey++;
+  let start = 0;
+
+  function append(end: number) {
+    while (end - start > NEXT_BATCH_LIMIT) {
+      batches.push({ key, start, end: start + NEXT_BATCH_SIZE });
+      start += NEXT_BATCH_SIZE;
+      key = nextKey++;
+    }
+    if (end > start) batches.push({ key, start, end });
+    start = end;
+  }
+
+  if (previous && previous.batches.length > 1) {
+    // Keep a boundary at the first surviving row in each batch so a routine
+    // insertion or removal does not remount controls in every later batch.
+    const positions = new Map(tasks.map(({ id }, index) => [id, index]));
+    for (const batch of previous.batches.slice(1)) {
+      const boundary = previous.tasks.slice(batch.start, batch.end).find(({ id }) => (positions.get(id) ?? -1) >= start);
+      if (!boundary) continue;
+      append(positions.get(boundary.id)!);
+      key = batch.key;
+    }
+  }
+  append(tasks.length);
+  return { tasks, batches, nextKey };
+}
+
+function NextRows({ tasks, ctx, fresh }: { tasks: readonly TaskDto[]; ctx: RowContext; fresh: ReadonlySet<string> }) {
+  const [previous, setLayout] = useState(() => groupNextRows(tasks));
+  const layout = previous.tasks === tasks ? previous : groupNextRows(tasks, previous);
+  if (layout !== previous) setLayout(layout);
+
+  return layout.batches.map(({ key, start, end }) => (
+    <div key={key} className="tasks-next-row-batch" style={{ "--tasks-next-row-count": end - start } as CSSProperties}>
+      {tasks.slice(start, end).map((task) => (
+        <TaskRow key={task.id} task={task} ctx={ctx} showChain fresh={fresh.has(task.id)} />
+      ))}
+    </div>
+  ));
+}
+
 export function NextBody({
   sections,
   ctx,
@@ -188,9 +248,7 @@ export function NextBody({
             onToggle={() => folds.toggle(`next-${group}`)}
             {...(group in TONE && { tone: TONE[group as keyof typeof TONE] })}
           >
-            {tasks.map((task) => (
-              <TaskRow key={task.id} task={task} ctx={ctx} showChain fresh={fresh.has(task.id)} />
-            ))}
+            <NextRows tasks={tasks} ctx={ctx} fresh={fresh} />
           </TaskGroup>
         ))
       )}

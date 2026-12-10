@@ -311,6 +311,34 @@ test("接下来只显示非空分组，顺序为已逾期、今天、7 天内、
   expect(groups[0]!.querySelector<HTMLElement>(".tasks-groupbox")!.hidden).toBe(true);
 });
 
+test("接下来长组保留标题顺序，前段增删后后段标题仍持有焦点和选择", () => {
+  const tasks = Array.from({ length: 65 }, (_, index) => makeTask(`task-${index}`, { order: index }));
+  fixture.tasks = tasks;
+  render();
+  const group = get("task-group");
+  const batches = () => Array.from(group.querySelectorAll(".tasks-next-row-batch"));
+  const titles = () => Array.from(group.querySelectorAll<HTMLButtonElement>('[data-testid="task-open"]'));
+  expect(batches().map((batch) => batch.children.length)).toEqual([24, 24, 17]);
+  expect(titles().map(({ title }) => title)).toEqual(tasks.map(({ title }) => title));
+
+  const chosen = titles()[24]!;
+  const successor = titles()[25]!;
+  act(() => chosen.click());
+  chosen.focus();
+  expect(chosen.getAttribute("aria-current")).toBe("true");
+  fixture.tasks = [makeTask("new-first", { order: -1 }), ...tasks];
+  render();
+  expect(titles()[25]).toBe(chosen);
+  expect(chosen.getAttribute("aria-current")).toBe("true");
+  expect(document.activeElement).toBe(chosen);
+
+  fixture.tasks = tasks.slice(0, 24).concat(tasks.slice(25));
+  render();
+  expect(titles()[24]).toBe(successor);
+  expect(successor.getAttribute("aria-label")).toBe("打开任务 task-25");
+  expect(batches()[1]?.contains(successor)).toBe(true);
+});
+
 test("筛选后没有可做任务：显示筛选空状态，「看全部」清除筛选", () => {
   fixture.tasks = [makeTask("a")];
   localStorage.setItem(filterStorageKey("vault"), JSON.stringify({ folders: [], type: "agent", tags: [] }));
