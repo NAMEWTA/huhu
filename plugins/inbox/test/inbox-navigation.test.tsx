@@ -215,6 +215,7 @@ test.each([
   expect(tab("pending").textContent).toBe("待处理1000");
   expect(rows().length).toBeLessThan(100);
   expect(at(1000)?.getAttribute("aria-setsize")).toBe("1000");
+  expect(at(999)).toBeNull();
   expect(at(501)).toBeNull();
 
   act(() => {

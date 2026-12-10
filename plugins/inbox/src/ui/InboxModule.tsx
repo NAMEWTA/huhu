@@ -205,9 +205,9 @@ interface CaptureRowsProps extends Pick<CaptureListRowProps, "readOnly" | "onSel
 }
 
 const CaptureRows = memo(function CaptureRows({ rows, selected, checked, goneIds, returnId, ...actions }: CaptureRowsProps) {
-  // Neighbour and tail groups stay mounted for keyboard navigation. Keep those groups small
-  // so resizing the scrollport reflows fewer offscreen swipe controls.
-  const batches = useStableRowGroups(rows, 4, 6);
+  // Each capture has its own measured height. Pinning the return target, its keyboard
+  // neighbours or the last item should only mount those individual swipe controls.
+  const batches = useStableRowGroups(rows, 1, 1);
   const selectedIndex = rows.findIndex((item) => item.id === selected);
   const livePositions = useMemo(() => {
     if (!goneIds.size) return null;
