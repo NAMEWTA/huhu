@@ -5,8 +5,6 @@ import {
   FLASH_DURATION_MS,
   hasNewEntries,
 } from '@inkeep/open-knowledge-core/constants/activity';
-import { sharedExtensions as coreExtensions } from '@inkeep/open-knowledge-core/extensions/shared';
-import { MarkdownManager } from '@inkeep/open-knowledge-core/markdown';
 import type { AgentFlashEntry } from '@inkeep/open-knowledge-core/types/awareness';
 import { deriveIconColor } from '@inkeep/open-knowledge-core/utils/identity';
 import { randomUUID } from '@inkeep/open-knowledge-core/utils/random-uuid';
@@ -68,13 +66,7 @@ import { buildAwarenessUser } from './awareness-user';
 import { bindingStalenessGuardPlugin, type WedgeDetail } from './binding-staleness-guard';
 import { BubbleMenuBar } from './bubble-menu/BubbleMenuBar';
 import { attachCaretLabel, caretLabelLayerPlugin } from './caret-label-layer';
-import {
-  createClipboardHtmlSerializer,
-  createClipboardTextSerializer,
-  createCopyCutHandler,
-  createHandleDrop,
-  createHandlePaste,
-} from './clipboard/index.ts';
+import { buildClipboardState } from './clipboard/index.ts';
 import { useDocumentContext } from './DocumentContext';
 import { documentHistory } from './document-history';
 import { EditorContent } from './EditorContent';
@@ -213,18 +205,6 @@ function repairDetachedEditorContent(editor: Editor, portalTarget: HTMLElement):
 }
 
 type ProsemirrorMapping = ReturnType<typeof initProseMirrorDoc>['mapping'];
-
-function buildClipboardState() {
-  const mdManager = new MarkdownManager({ extensions: coreExtensions });
-  return {
-    mdManager,
-    text: createClipboardTextSerializer({ mdManager }),
-    html: createClipboardHtmlSerializer({ mdManager }),
-    paste: createHandlePaste({ mdManager }),
-    copy: createCopyCutHandler({ mdManager }),
-    drop: createHandleDrop({ mdManager }),
-  };
-}
 
 interface BuildEditorOptionsArgs {
   compact?: boolean;
