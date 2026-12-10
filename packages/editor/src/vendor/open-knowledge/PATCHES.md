@@ -669,3 +669,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## UX12 富文本剪贴板挂载
 
 - `app/src/editor/TiptapEditor.tsx`、`app/src/editor/clipboard/index.ts`、`app/src/editor/clipboard/wysiwyg.ts`：剪贴板初始化复用既有 Markdown 转换器。每个挂载的编辑器单独创建绑定自身视图的 HTML 序列化器。上游固定点为 Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4`。
+
+## UX12 紧凑编辑器的代理插入高亮
+
+- `app/src/editor/TiptapEditor.tsx`：只为活动文档注册代理插入范围高亮插件及其监听器。紧凑表单无活动文档，挂载和卸载时省去一次 ProseMirror 插件视图重配。活动笔记沿用原插入高亮和滚动行为。

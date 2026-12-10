@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "a2518c75960f96de336722f8e3f76278ba9e808e31efd4bfaa148c5ba36eab43",
+      "sha256": "db9a6864c336b95d37d196e35f8869f23bacd00596e7709a03aa33d499cf4a7c",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -2221,7 +2221,7 @@
       "target": "app/src/editor/TiptapEditor.tsx",
       "upstream": "packages/app/src/editor/TiptapEditor.tsx",
       "blob": "dc5884c87bff1042f17c535856abaecb5dd61a1a",
-      "sha256": "306869988b755ef6c2f0ba554fc270264e000b00dc8b2472a061880ae134555e",
+      "sha256": "0f7c670e9074b75a62114df597c1e1bd08bed1c98f32790484310bc6b152fd70",
       "method": "patch",
       "description": "PATCHES.md:323 - P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。"
     },

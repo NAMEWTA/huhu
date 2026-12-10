@@ -953,6 +953,7 @@ const TiptapEditorChrome: FC<TiptapEditorChromeProps> = ({
 
   const lastAgentFlashKeyRef = useRef<string | null>(null);
   useEffect(() => {
+    if (docName !== activeDocName) return;
     const plugin = createAgentInsertFlashPlugin();
     const activityMap = provider.document.getMap('agent-flash');
     let sweepTimeout: number | null = null;
@@ -1044,7 +1045,6 @@ const TiptapEditorChrome: FC<TiptapEditorChromeProps> = ({
         | undefined;
       if (syncMeta?.isChangeOrigin !== true) return;
       if (!hasNewEntries(activityMap, Date.now() - AGENT_INSERT_FLASH_MS)) return;
-      if (docName !== activeDocName) return;
       const fresh = freshestFlashEntry(activityMap, Date.now() - AGENT_INSERT_FLASH_MS);
       if (fresh !== null && fresh.key === lastAgentFlashKeyRef.current) return;
       const range = computeChangedRange(transaction.before, transaction.doc);
@@ -1057,7 +1057,7 @@ const TiptapEditorChrome: FC<TiptapEditorChromeProps> = ({
     editor.on('transaction', onTransaction);
 
     const replayFromEntry = (): void => {
-      if (disposed || docName !== activeDocName) return;
+      if (disposed) return;
       const view = liveView();
       if (view == null) return;
       const fresh = freshestFlashEntry(activityMap, Date.now() - AGENT_INSERT_FLASH_ACTIVATION_MS);
