@@ -32,6 +32,8 @@
 
 ### 控件、密度与焦点
 
+- 插件的普通文字动作从 `@huhu/ui/controls` 导入 `Button`。整行、导航和内容卡片用 `ContentButton` 的具名变体，任务完成与圆形提交分别用 `CompletionButton` 和 `RoundSubmitButton`。这些入口由核心拥有控件外观。只有图标的动作使用 `@huhu/ui` 的 `IconButton` 并提供 `label`。 [受限控件入口](../../../../packages/ui/src/controls.ts) · [插件表单示例](../../../../skills/huhu-dev/references/builtin-plugins.md#用具名控件添加表单动作)
+- 插件容器处理网格、间距、滚动、分栏尺寸和窄屏重排。优先使用 `PageLayout`、`SettingsGroup`、`SettingsRow` 和 `AdjustableSeparator` 表达已有结构，使用 `ActionMenu` 和 `useWorkbenchFeedback` 承接菜单及异步回执。核心样式用控件角色表达外观，按插件身份、插件类名或业务页标题选择共享控件会触发作者诊断。 [共享组件入口](../../../../packages/ui/src/index.ts) · [作者诊断](../../../../scripts/ui-author-policy.mjs)
 - 界面密度控制列表行高，默认 36px、紧凑 32px、触摸 44px。按钮、搜索和选择框以控件角色取尺寸，标准 36px／18px，紧凑 28px／14px，微型 20px／12px。触摸档的标准控件高 44px。应用字号独立通过共享字阶派生。 [尺寸与字阶](../../../../packages/ui/src/styles/tokens.css)
 - 给有可用宽度的工具区标记 `data-control-toolbar`。容器在 820px 起采用其宽布局档，粗指针下控件及分段选项保留 44px 命中区。使用控件的可访问名称和可见焦点，分段用共享 `Segmented` 的标签、方向键和选中指示。窄屏对话框及抽屉关合后把焦点交还给触发点或明确的返回行。 [控件样式](../../../../packages/ui/src/styles/components/btn.css) · [分段选择](../../../../packages/ui/src/components/Segmented.tsx) · [模态焦点](../../../../packages/ui/src/components/Dialog.tsx)
 - 用 Lucide 图槽标记操作，保持图标和可访问名称各自稳定。插件中心打开设置及账本设置区使用 `Settings2`。首页欢迎区复用静态 `BrandMark`，按当前注册入口提供 homecli 导航。 [插件中心](../../../../packages/workbench/src/plugins/PluginCenterModule.tsx) · [账本注册](../../../../plugins/ledger/src/ui/index.tsx) · [首页](../../../../packages/workbench/src/home/HomeModule.tsx)
@@ -54,6 +56,8 @@
 - 版本历史按差异阅读区可用宽度换行，保留对比基准和变更摘要。首页看板网格保留稳定滚动槽，进入编辑态时卡片宽度稳定。 [差异视图](../../../../plugins/versioning/src/ui/versioning.css) · [看板](../../../../packages/workbench/src/home/dashboard.css)
 
 ### 样式守护
+
+`node scripts/check-ui-authors.mjs` 直接执行作者检查，从桌面渲染与 Web 入口追踪脚本和样式，并报告越界位置及共用入口。当前以独立命令执行，根 `pnpm lint` 尚未接入。专业绘图只在登记的文件、绘图库、操作和绘图角色内使用语义绘图色和动效配置。适配层旁的工具栏仍由普通控件提供。 [检查入口](../../../../scripts/check-ui-authors.mjs) · [专业表面登记](../../../../scripts/ui-author-policy.mjs) · [正反夹具](../../../../scripts/ui-author-fixtures.test.mjs)
 
 2026-11-23 按 `fc43ceef` 核对 OK 样式守护。桌面构建扫描所有 CSS 资产中的 `vendor.ok-*` 与 `properties.huhu-ok`。A 检查与宿主层的类名交集，B 检查宿主使用但自身缺少 CSS 规则的类名，C 检查选择器是否限定在 `.ok-root`；任一违规均失败。映射文件现在位于 `vendor.ok-host`，纳入检查，取代早期放在 `modules.huhu-ok` 的做法和仅 C 阻断的说明。产物守护与真实浮层视觉验证各有验收证据。 [碰撞守护](../../../../scripts/check-ok-class-collisions.mjs) · [主题映射](../../../../packages/editor/src/rich/token-map.css)
 

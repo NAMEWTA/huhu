@@ -1,11 +1,12 @@
 // Standalone pre-cutover measurement. The root lint entry remains owned by the cutover ticket.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import stylelint from "stylelint";
 import { uiAuthorFixtures } from "./fixtures/ui-author.mjs";
 import { checkUiAuthors, readAuthorSources } from "./check-ui-authors.mjs";
@@ -13,6 +14,101 @@ import { checkUiAuthors, readAuthorSources } from "./check-ui-authors.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const files = uiAuthorFixtures.map(({ file }) => file);
 const expected = uiAuthorFixtures.flatMap(({ file, diagnostics }) => diagnostics.map(([line, boundary, alternative]) => ({ file, line, boundary, alternative })));
+
+test("作者指南的收件箱表单可提交，写错控件或样式时报告原位置和替代入口", (t) => {
+  const guide = readFileSync(path.join(root, "skills/huhu-dev/references/builtin-plugins.md"), "utf8");
+  const [form, styles] = [...guide.matchAll(/^```(?:tsx|css)\n([\s\S]+?)^```/gm)].map(([, source]) => source);
+  assert.ok(form && styles, "指南必须提供可直接使用的 TSX 与 CSS");
+
+  const sandbox = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-inbox-author-")));
+  t.after(() => rmSync(sandbox, { recursive: true, force: true }));
+  function write(file, source) {
+    const destination = path.join(sandbox, file);
+    mkdirSync(path.dirname(destination), { recursive: true });
+    writeFileSync(destination, source);
+  }
+  const formFile = "plugins/inbox/src/ui/CaptureForm.tsx";
+  const styleFile = "plugins/inbox/src/ui/inbox.css";
+  write(formFile, form);
+  write(styleFile, styles);
+  write("apps/web/src/main.tsx", `import "../../../${formFile}";\nimport "../../../${styleFile}";`);
+  write("apps/desktop/src/renderer/main.tsx", 'import "../../../web/src/main.js";');
+
+  function node(args, status) {
+    const result = spawnSync(process.execPath, args, { cwd: sandbox, encoding: "utf8" });
+    if (result.error) throw result.error;
+    assert.equal(result.status, status, result.stderr + result.stdout);
+    return result.stderr;
+  }
+  const check = path.join(root, "scripts/check-ui-authors.mjs");
+  assert.equal(node([check], 0), "");
+
+  const dependencies = path.join(root, "apps/desktop/node_modules");
+  mkdirSync(path.join(sandbox, "node_modules/@huhu"), { recursive: true });
+  for (const name of ["@huhu/ui", "jsdom", "react", "react-dom"]) {
+    symlinkSync(realpathSync(path.join(dependencies, name)), path.join(sandbox, "node_modules", name), "junction");
+  }
+  write("package.json", '{"type":"module"}');
+  write("tsconfig.json", JSON.stringify({ compilerOptions: { jsx: "react-jsx" }, include: ["plugins/**/*.tsx", path.join(root, "packages/ui/src/**/*")] }));
+  const requireUi = createRequire(path.join(root, "packages/ui/package.json"));
+  const rendererEntries = Object.fromEntries(
+    ["@xterm/xterm", "@xterm/addon-fit"].map((name) => {
+      const manifest = requireUi.resolve(`${name}/package.json`);
+      const { module } = JSON.parse(readFileSync(manifest, "utf8"));
+      return [name, pathToFileURL(path.resolve(path.dirname(manifest), module)).href];
+    }),
+  );
+  write(
+    "verify.mjs",
+    `import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { JSDOM } from "jsdom";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+const { window } = new JSDOM("<main></main>");
+Object.assign(globalThis, { window, document: window.document, FormData: window.FormData, IS_REACT_ACT_ENVIRONMENT: true });
+// Use xterm's renderer entries for the controls barrel, as the app's bundler does.
+const rendererEntries = new Map(Object.entries(${JSON.stringify(rendererEntries)}));
+registerHooks({ resolve: (id, context, nextResolve) => nextResolve(rendererEntries.get(id) ?? id, context) });
+const { CaptureForm } = await import("./${formFile}");
+const root = createRoot(document.querySelector("main"));
+const captured = [];
+let cancellations = 0;
+const render = (pending) => act(() => root.render(createElement(CaptureForm, { onCapture: (body) => captured.push(body), onCancel: () => cancellations++, pending })));
+await render(false);
+const form = document.querySelector("form");
+const input = form.elements.namedItem("body");
+const submit = form.querySelector('button[type="submit"]');
+assert.equal(input.labels[0].textContent, "收集内容（必填）");
+await act(() => submit.click());
+assert.deepEqual(captured, []);
+input.value = "  会后跟进  ";
+await act(() => form.querySelector('button[type="button"]').click());
+assert.equal(cancellations, 1);
+assert.deepEqual(captured, []);
+await act(() => submit.click());
+assert.deepEqual(captured, ["会后跟进"]);
+await render(true);
+assert.equal(submit.disabled, true);
+await act(() => form.requestSubmit());
+assert.deepEqual(captured, ["会后跟进"]);
+await act(() => root.unmount());
+window.close();
+`,
+  );
+  node(["--import", pathToFileURL(requireUi.resolve("tsx")).href, "verify.mjs"], 0);
+
+  const nativeForm = form.replace('<Button type="submit" variant="primary" loading={pending}>收集</Button>', '<button type="submit">收集</button>');
+  const nativeLine = nativeForm.split("\n").findIndex((line) => line.includes("<button "));
+  assert.ok(nativeLine >= 0, "反例必须替换正常的提交控件");
+  const override = ".inbox-capture-actions .hu-btn { border-radius: 0; }";
+  write(formFile, nativeForm);
+  write(styleFile, styles + override + "\n");
+  assert.deepEqual(node([check], 1).trim().split("\n"), [
+    `${formFile}:${nativeLine + 1}:${nativeForm.split("\n")[nativeLine].indexOf("<button") + 2} [native-button] 请使用 @huhu/ui/controls Button。`,
+    `${styleFile}:${styles.split("\n").length}:${override.indexOf("border-radius") + 1} [shared-control-override] 请使用 @huhu/ui/controls Button。`,
+  ]);
+});
 
 test("UI08 切换前：生产规则对正反夹具的逐文件、逐行诊断", async (t) => {
   const sandbox = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-ui-author-")));
