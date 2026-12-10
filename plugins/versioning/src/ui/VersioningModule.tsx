@@ -119,7 +119,7 @@ function useAct() {
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
-  const act = async <T,>(cap: string, input: unknown, options?: { key?: string; success?: string }): Promise<T | null> => {
+  const act = async <T,>(cap: string, input: unknown, options?: { key?: string; success?: string; refresh?: () => Promise<unknown> }): Promise<T | null> => {
     if (inFlight.current) return null;
     const key = options?.key ?? cap;
     inFlight.current = key;
@@ -127,7 +127,7 @@ function useAct() {
     setError(null);
     try {
       const r = await engine.call<T>(cap, input, { write: true });
-      await refresh();
+      await (options?.refresh ?? refresh)();
       if (options?.success) feedback(options.success);
       return r;
     } catch (e) {
@@ -451,12 +451,17 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
   const indexAction = area === "staged" ? "git.unstage" : "git.stage";
   const indexLabel = area === "staged" ? t.git.unstage : t.git.stage;
   const countId = useId();
+  async function refreshGit() {
+    await status.refetch({ cancelRefetch: true, throwOnError: true });
+    void qc.invalidateQueries({ predicate: ({ queryKey: [vaultId, capability] }) => vaultId === engine.vaultId && (capability === "git.log" || capability === "git.diff") });
+  }
+
   async function moveIndex(chosen: GitFile[], key: string) {
     if (area === "commits" || !chosen.length || pending) return;
     const affected = new Set(chosen.map((file) => file.path));
     const paths = [...new Set(chosen.flatMap((file) => (area === "staged" && file.index === "R" && file.from ? [file.path, file.from] : [file.path])))];
     setTransition({ area, confirmed: false, rows: shown.flatMap((file, index) => (affected.has(file.path) ? [{ file, index }] : [])) });
-    const receipt = await act(indexAction, { paths }, { key, success: `已${indexLabel} ${chosen.length} 个文件` });
+    const receipt = await act(indexAction, { paths }, { key, success: `已${indexLabel} ${chosen.length} 个文件`, refresh: refreshGit });
     const currentFiles = qc.getQueryData<GitStatus>(queryKey(engine.vaultId, "git.status"))?.files;
     const remaining = new Set(currentFiles?.filter(area === "staged" ? isStaged : hasChanges).map((file) => file.path));
     setTransition((current) => (receipt && current && currentFiles ? { ...current, confirmed: true, rows: current.rows.filter(({ file }) => !remaining.has(file.path)) } : null));
@@ -516,7 +521,7 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
             title={t.git.notRepo}
             hint={t.git.initNote}
             action={
-              <Button variant="primary" loading={pending === "git.init"} onClick={() => void act("git.init", {}, { success: "已初始化 Git 仓库" })}>
+              <Button variant="primary" loading={pending === "git.init"} onClick={() => void act("git.init", {}, { success: "已初始化 Git 仓库", refresh: refreshGit })}>
                 {t.git.init}
               </Button>
             }
@@ -690,7 +695,7 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
                   className="hu-version-v9-sidebar-actions"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (msg.trim() && staged.length) void act("git.commit", { message: msg.trim() }, { success: "已创建提交" }).then((r) => r !== null && setMsg(""));
+                    if (msg.trim() && staged.length) void act("git.commit", { message: msg.trim() }, { success: "已创建提交", refresh: refreshGit }).then((r) => r !== null && setMsg(""));
                   }}
                 >
                   <input aria-label={t.git.message} placeholder={t.git.message} value={msg} onChange={(e) => setMsg(e.target.value)} />
