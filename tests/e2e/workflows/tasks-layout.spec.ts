@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { fillDate } from "../helpers/date-fields.js";
 import { expect, test, type Page } from "@playwright/test";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
@@ -487,7 +487,7 @@ test("U04 创建写入失败保留表单，重试只创建一次", async () => {
 });
 
 test("P03 键盘完成与只读行", async () => {
-  const { page, close } = await openApp();
+  const { page, vault, close } = await openApp();
   try {
     await engineReady(page);
     const personal = await call<TaskDto>(page, "tasks.create", { title: "键盘完成个人任务" });
@@ -496,14 +496,11 @@ test("P03 键盘完成与只读行", async () => {
     page.on("request", (request) => {
       if (request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "tasks.setStatus") writes += 1;
     });
-    // 外部来源任务由 Engine 标记 readOnly；这里只改列表响应，状态写入走真实通道以证明不会发出。
-    await page.route("**/api/v1/call", async (route) => {
-      if (route.request().postDataJSON()?.capability !== "tasks.list") return route.continue();
-      const response = await route.fetch();
-      const body = await response.json();
-      if (body.ok && Array.isArray(body.data)) body.data = body.data.map((task: TaskDto) => (task.id === external.id ? { ...task, readOnly: true } : task));
-      return route.fulfill({ response, json: body });
-    });
+    await call(page, "tasks.comments.add", { taskId: external.id, body: "只读任务原有评论" });
+    const externalPath = join(vault, external.path);
+    const file = readFileSync(externalPath, "utf8").replace("schema: 3", "schema: 999");
+    writeFileSync(externalPath, file);
+    await expect.poll(() => call<TaskDto>(page, "tasks.read", { id: external.id })).toMatchObject({ readOnly: true });
     await openTasks(page);
     const list = activeList(page);
     const row = list.locator(`[data-task-id="${personal.id}"]`);
@@ -537,6 +534,15 @@ test("P03 键盘完成与只读行", async () => {
     await locked.click({ force: true });
     await locked.press("Space");
     expect(writes).toBe(1);
+
+    await readOnly.getByTestId("task-open").press("Enter");
+    const detail = page.getByTestId("task-detail");
+    await expect(detail.getByTestId("task-timeline")).toContainText("只读任务原有评论");
+    await expect(detail.getByTestId("comment-composer")).toHaveCount(0);
+    await expect(detail.getByRole("button", { name: "添加提醒" })).toHaveCount(0);
+    await detail.getByTestId("task-status").press("Control+Enter");
+    expect(readFileSync(externalPath, "utf8")).toBe(file);
+    await page.keyboard.press("Escape");
 
     // 完成项已移出接下来。已完成页仍能通过原任务标题打开详情。
     await expect(row).toHaveCount(0);
