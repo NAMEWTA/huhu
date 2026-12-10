@@ -3,6 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { errors, HuhuError } from "@huhu/contracts";
 import { AUTOMATION_DATABASE_PATH, type VaultFiles } from "@huhu/vault";
+import { drainPlanChanges, observePlanWrites, type PlanChange } from "./plan-changes.js";
 
 const applicationId = 0x48554150;
 const schemaVersion = 3;
@@ -156,7 +157,10 @@ export class PlanDatabase {
   private database?: DatabaseSync;
   private closed = false;
 
-  constructor(private readonly files: VaultFiles) {
+  constructor(
+    private readonly files: VaultFiles,
+    private readonly observer?: { instance: string; vaultId: string; publish(change: PlanChange): void },
+  ) {
     this.readOnly = files.readOnly;
   }
 
@@ -189,6 +193,7 @@ export class PlanDatabase {
       if (database.prepare("PRAGMA application_id").get()?.["application_id"] !== applicationId || database.prepare("PRAGMA user_version").get()?.["user_version"] !== schemaVersion) {
         throw storageError("invalid-schema");
       }
+      if (this.observer && !this.readOnly) observePlanWrites(database);
       this.database = database;
       return database;
     } catch (error) {
@@ -208,11 +213,20 @@ export class PlanDatabase {
 
   write<T>(run: (database: DatabaseSync) => T): T {
     if (this.readOnly) throw errors.readOnlyVault();
+    const observer = this.observer;
+    let changes: PlanChange[] = [];
+    let result: T;
     try {
-      return transaction(this.open(true)!, true, run);
+      result = transaction(this.open(true)!, true, (db) => {
+        const value = run(db);
+        if (observer) changes = drainPlanChanges(db, observer.instance, observer.vaultId);
+        return value;
+      });
     } catch (error) {
       throw sqliteFailure(error);
     }
+    for (const change of changes) observer?.publish(change);
+    return result;
   }
 
   close(): void {

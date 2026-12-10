@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { getRequestListener } from "@hono/node-server";
-import type { HuhuEvent } from "@huhu/contracts";
+import { isAutomationPlanEvent, type HuhuEvent } from "@huhu/contracts";
 import { Hono } from "hono";
 import type { EventBus } from "../context.js";
 import type { Dispatcher } from "../dispatcher.js";
@@ -62,11 +62,12 @@ interface PublicWorkbenchStreamsOptions {
   hostStatus(): PublicHostStatus;
   webSessions: WebAuthentication;
   knowledgeAccess?: Pick<KnowledgeAccessGate, "allowsEvent" | "guard">;
+  plansEnabled?(): boolean;
   terminal?: PublicTerminalAccess;
 }
 
 /** Attach once per public listener generation, and close with that generation. */
-export function attachPublicWorkbenchStreams(server: Server, { events, generation, hostStatus, webSessions, knowledgeAccess, terminal }: PublicWorkbenchStreamsOptions) {
+export function attachPublicWorkbenchStreams(server: Server, { events, generation, hostStatus, webSessions, knowledgeAccess, plansEnabled, terminal }: PublicWorkbenchStreamsOptions) {
   return attachWorkbenchStreams(server, {
     events,
     authorize(req, terminalRequest) {
@@ -85,6 +86,7 @@ export function attachPublicWorkbenchStreams(server: Server, { events, generatio
       return terminalRequest || knowledgeAccess ? principal : { status: 403 };
     },
     filterEvent(_caller, event, principal) {
+      if (isAutomationPlanEvent(event.type, event.payload) && !plansEnabled?.()) return null;
       if (!knowledgeAccess?.allowsEvent(principal, event.type, event.payload)) return null;
       if (event.type === "vault.fileChanged" && knowledgeAccess.guard(principal).active) {
         const { noteIndex: _delta, ...payload } = event.payload as Record<string, unknown>;

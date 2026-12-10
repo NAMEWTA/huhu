@@ -15,9 +15,8 @@ const rootsPath = KNOWLEDGE_DIR + "/governance/managed-roots.json";
 const resources = KNOWLEDGE_DIR + "/governance/resources/";
 const sourcePrefix = KNOWLEDGE_DIR + "/records/sources/";
 const versions = ".huhu/history/managed-versions/";
-const plans = ".huhu/automations/periodic-plans.json";
 const credentials = ".huhu/module-credentials/" + hashKnowledgeBytes(JSON.stringify(["knowledge-model"])) + ".json";
-const activityDirectories = [".huhu/automations/periodic-occurrences/", ".huhu/operations/"];
+const operations = ".huhu/operations";
 const bytes = (value: unknown) => Buffer.from(JSON.stringify(value) + "\n");
 const matchPath = (path: string, root: string) => path === root || path.startsWith(root + "/");
 const folded = (value: string) => value.normalize("NFC").toLowerCase();
@@ -60,7 +59,7 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
   const included = new Map<string, string>();
   const includeFile = (path: string) => {
     const key = folded(path);
-    if (key === credentials || activityDirectories.some((part) => key.startsWith(part))) return false;
+    if (key === credentials || key.startsWith(operations + "/") || key.startsWith(".huhu/automations/periodic-occurrences/")) return false;
     if (!backup && (key.startsWith(".huhu/drafts/") || (key.startsWith(".huhu/module-credentials/") && !portableDefinitions?.has(path)))) return false;
     if (matchPath(key, KNOWLEDGE_DIR)) return backup && captured.has(path);
     if (key.startsWith(versions)) {
@@ -165,25 +164,13 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
       }
       add(TOMBSTONES + row.id + ".json", bytes(row));
     }
-    for (const relative of [credentials, ...activityDirectories]) rmSync(staged.abs(relative.replace(/\/$/, "")), { recursive: true, force: true });
+    for (const relative of [credentials, operations]) rmSync(staged.abs(relative), { recursive: true, force: true });
     const managed = staged.abs(versions.replace(/\/$/, ""));
     if (existsSync(managed))
       for (const entry of readdirSync(managed, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue;
         if (selectors.some((row) => row.entities.includes(entry.name))) rmSync(path.join(managed, entry.name), { recursive: true, force: true });
       }
-    const storedPlans = staged.read(plans);
-    if (storedPlans) {
-      const data = json(storedPlans.bytes) as { plans: Array<{ source: { plugin: string }; intent: string; enabledWindows?: unknown[] }> };
-      if (Array.isArray(data.plans)) {
-        for (const plan of data.plans)
-          if (plan.source.plugin === "notes" && plan.intent !== "deleted") {
-            plan.intent = "paused";
-            plan.enabledWindows = [];
-          }
-        writeStaged(staged.root, plans, bytes(data));
-      }
-    }
     add(knowledgePolicyPath, bytes({ revision: `r${commitSeq}`, grants: [], vaultRules: [], policyEpoch, deletionEpoch }));
     if (isolated) add(RESTORE_ISOLATION, bytes({ at: new Date().toISOString(), reason: "无法证明旧备份包含此后全部删除记录。请核对后重新授权。" }));
     const manifest = bytes(KnowledgePublicationManifest.parse({ commitSeq, files: [...output.values()], collections: incoming.manifest.collections }));

@@ -32,6 +32,7 @@ export const EVENT_PAYLOADS = {
     id: z.string(),
     op,
     sourcePlugin: z.string().optional(),
+    planId: z.string().optional(),
     /** 档案等按路径标识的实体：文件夹路径与其 index.md 的笔记 id。 */ path: z.string().optional(),
     noteId: z.string().nullable().optional(),
   }),
@@ -54,6 +55,10 @@ export const EVENT_PAYLOADS = {
 
 export type EventType = keyof typeof EVENT_PAYLOADS;
 export type EventPayload<T extends EventType> = z.infer<(typeof EVENT_PAYLOADS)[T]>;
+
+export function isAutomationPlanEvent(type: EventType, payload: EventPayload<EventType>): payload is EventPayload<"entity.changed"> {
+  return type === "entity.changed" && "kind" in payload && (payload.kind === "automation-plan" || payload.kind === "automation-occurrence");
+}
 
 export interface HuhuEvent<T extends EventType = EventType> {
   id: string;

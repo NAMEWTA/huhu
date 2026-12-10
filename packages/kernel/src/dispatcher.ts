@@ -3,6 +3,7 @@ import {
   HuhuError,
   errors,
   isWorkbenchCaller,
+  isAutomationPlanEvent,
   mcpSessionSubject,
   CapabilityIntentKeySchema,
   type Caller,
@@ -179,6 +180,7 @@ export class Dispatcher {
   }
 
   filterKnowledgeEvent(caller: Caller, event: HuhuEvent): HuhuEvent | null {
+    if (isAutomationPlanEvent(event.type, event.payload) && (!isWorkbenchCaller(caller) || !this.d.isPluginEnabled("automations"))) return null;
     const actor = { caller, subject: caller };
     if (this.d.knowledgeAccess?.allowsEvent(actor, event.type, event.payload) === false) return null;
     if (caller !== "desktop" && event.type === "vault.fileChanged" && this.d.knowledgeAccess?.guard(actor).active) {

@@ -21,7 +21,7 @@ function setup() {
       registry.provide(api);
     },
   });
-  return { manager, registry };
+  return { manager, registry, events };
 }
 
 function manifest(id: string) {
@@ -100,7 +100,8 @@ test("binds action and object ownership to the live host, and removes dependent 
 });
 
 test("uses current external grants and cancels an in-flight handler when its consumer stops", async () => {
-  const { manager, registry } = setup();
+  const { manager, registry, events } = setup();
+  const observed = vi.fn();
   const declined = vi.fn();
   let markStarted!: (signal: AbortSignal) => void;
   let releaseHandler!: () => void;
@@ -124,6 +125,10 @@ test("uses current external grants and cancels an in-flight handler when its con
     manifest: { ...parsedExtension, defaultEnabled: true },
     grantedPermissions: () => grants,
     apply: (_, api) => {
+      api.events.subscribe((event) => {
+        if (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "automation-plan") observed(event.payload.id);
+      });
+      expect(() => api.events.publish("entity.changed", { kind: "automation-plan", id: "spoof", op: "updated" })).toThrow(expect.objectContaining({ code: "PERMISSION_DENIED" }));
       api.useService<AutomationRegistration>(AUTOMATIONS_HOST_SERVICE, (host) => {
         expect(() => host.registerBuiltin({} as BuiltinPlanDefinition)).toThrow(expect.objectContaining({ code: "PERMISSION_DENIED" }));
         host.registerAction(action, externalHandlers);
@@ -145,7 +150,13 @@ test("uses current external grants and cancels an in-flight handler when its con
     expect(declined).not.toHaveBeenCalled();
     const registered = registry.getAction(action.actionId)!;
     const context = { principal: ["instance", "desktop", "fixture"] as PlanPrincipal, signal: new AbortController().signal };
+    const hint = { kind: "automation-plan", planId: "sample", id: "sample", op: "updated" } as const;
+    events.publish("entity.changed", { ...hint, sourcePlugin: "other" });
+    events.publish("entity.changed", { ...hint, sourcePlugin: parsedExtension.id });
+    expect(observed.mock.calls).toEqual([["sample"]]);
     grants = [];
+    events.publish("entity.changed", { ...hint, sourcePlugin: parsedExtension.id });
+    expect(observed).toHaveBeenCalledTimes(1);
     expect(registry.getAction(action.actionId)).toBeUndefined();
     await expect(registered.handlers.preflight({ target, params: {} }, context)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
     grants = ["automations.register"];

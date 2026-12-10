@@ -101,6 +101,7 @@ async function setup(root: string, readOnly = false, options: PlanServiceOptions
   let definition = action;
   let now = instant;
   let sourceReason: PluginReasonCode | undefined;
+  const pluginChanges = { fixture: [] as string[], other: [] as string[] };
   const callbacks = {
     preflight: vi.fn(async () => ({ kind: "ready", safeSummary: "verified" }) as const),
     execute: vi.fn(async () => ({ state: "accepted", operationRef: "unused", domainRef: null, safeSummary: "unused" }) as const),
@@ -115,6 +116,9 @@ async function setup(root: string, readOnly = false, options: PlanServiceOptions
   manager.register({
     manifest: manifest("fixture"),
     apply(_, api) {
+      api.events.subscribe((event) => {
+        if (event.type === "entity.changed" && "planId" in event.payload && event.payload.planId) pluginChanges.fixture.push(event.payload.planId);
+      });
       api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, (registration) => {
         registration.registerAction(definition, callbacks);
         registration.registerBuiltin(builtin);
@@ -125,6 +129,9 @@ async function setup(root: string, readOnly = false, options: PlanServiceOptions
   manager.register({
     manifest: manifest("other"),
     apply(_, api) {
+      api.events.subscribe((event) => {
+        if (event.type === "entity.changed" && "planId" in event.payload && event.payload.planId) pluginChanges.other.push(event.payload.planId);
+      });
       api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, (registration) => {
         other = registration;
       });
@@ -158,6 +165,8 @@ async function setup(root: string, readOnly = false, options: PlanServiceOptions
     manager,
     vault,
     callbacks,
+    events,
+    pluginChanges,
     invoke,
     close,
     call,
@@ -474,4 +483,37 @@ test("工作台目录反映已启用动作、桌面限定创建与当前来源�
   expect((await directory("desktop")).map((item) => item.actionId)).toEqual([action.actionId]);
   env.source("plugin-disabled");
   expect(await directory("desktop")).toEqual([]);
+});
+
+test("commits notify both workbench sessions once per projection, while replay, rollback and idle writes stay silent", async () => {
+  const env = await setup(temporaryVault());
+  const sessions = (["desktop", "web:subscriber"] as const).map((caller) => {
+    const updates: Array<{ payload: unknown; projection: Promise<unknown> }> = [];
+    const off = env.events.subscribe((event) => {
+      if (event.type !== "entity.changed" || !("kind" in event.payload)) return;
+      const payload = event.payload;
+      if (payload.kind === "automation-plan") updates.push({ payload, projection: env.call("read", { planId: payload.id }, caller) });
+      if (payload.kind === "automation-occurrence") updates.push({ payload, projection: env.call("readOccurrence", { occurrenceId: payload.id }, caller) });
+    });
+    cleanups.push(off);
+    return updates;
+  });
+  const command = { ...draft, intentId: randomUUID() };
+  const saved = completed(await env.mutate("createUser", command));
+  await env.mutate("createUser", command);
+  const original = addOccurrence(env.plans, saved, "acknowledged", "completed");
+  expect(() => env.plans.database.write((db) => {
+    db.prepare("UPDATE plans SET suspended = 1 WHERE plan_id = ?").run(saved.planId);
+    throw new Error("rollback");
+  })).toThrow();
+  env.plans.database.write((db) => db.prepare("UPDATE plans SET suspended = suspended WHERE plan_id = ?").run(saved.planId));
+  expect(env.pluginChanges).toEqual({ fixture: [saved.planId, saved.planId], other: [] });
+  for (const updates of sessions) {
+    expect(updates.map(({ payload }) => payload)).toEqual([
+      { kind: "automation-plan", planId: saved.planId, id: saved.planId, sourcePlugin: "fixture", op: "updated" },
+      { kind: "automation-occurrence", planId: saved.planId, id: original.occurrence.occurrenceId, sourcePlugin: "fixture", op: "updated" },
+    ]);
+    await expect(updates[0]!.projection).resolves.toMatchObject({ revision: saved.revision });
+    await expect(updates[1]!.projection).resolves.toEqual(original);
+  }
 });
