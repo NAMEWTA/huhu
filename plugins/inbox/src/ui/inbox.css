@@ -207,12 +207,7 @@
     margin-block-start: 3px;
   }
   .inbox-knowledge-inbox-item > button {
-    display: grid;
     flex: 1;
-    min-inline-size: 0;
-    gap: 5px;
-    padding: 0;
-    text-align: start;
   }
   .inbox-knowledge-inbox-item-meta {
     display: flex;
@@ -267,22 +262,10 @@
   .inbox-skeleton > div {
     min-block-size: 4rem;
   }
-  .inbox-knowledge-inbox-source-chip {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
-    gap: 6px;
-    margin-block-start: var(--space-2);
-    max-width: 100%;
-    min-height: 26px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    font-size: 12px;
+  .inbox-source-reveal > div {
+    padding-block-start: var(--space-2);
   }
-  .inbox-knowledge-inbox-source-chip > span {
+  .inbox-source-reveal > div > button > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -386,19 +369,7 @@
     margin-block-start: 15px;
     min-inline-size: 0;
   }
-  .inbox-attachment {
-    display: block;
-    inline-size: 100%;
-    min-inline-size: 0;
-    overflow: clip;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    background: var(--panel);
-    color: var(--text);
-    text-align: start;
-  }
-  .inbox-attachment > img,
+  .inbox-knowledge-inbox-note > button > img,
   .inbox-attachment-placeholder {
     display: block;
     inline-size: 100%;

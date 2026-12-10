@@ -505,7 +505,17 @@ function GraphPicker({ candidates, kind, label, busy, onCommit }: { candidates: 
 
 function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
   const metaId = useId();
-  const cls = ["tasks-gnode", controlMotion.opacity, `is-${data.state}`, data.outside && "is-outside", data.pick && "is-pickable", (data.selected || data.pick?.checked) && "is-selected", data.dim && "is-dim", data.source && "is-source"]
+  const cls = [
+    "tasks-gnode",
+    "nopan",
+    controlMotion.opacity,
+    `is-${data.state}`,
+    data.outside && "is-outside",
+    data.pick && "is-pickable",
+    (data.selected || data.pick?.checked) && "is-selected",
+    data.dim && "is-dim",
+    data.source && "is-source",
+  ]
     .filter(Boolean)
     .join(" ");
   return (
@@ -518,7 +528,6 @@ function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
           </label>
         ) : null}
         <ContentButton
-          className="tasks-gnode-open nodrag nopan"
           aria-label={data.label}
           aria-describedby={metaId}
           aria-current={data.selected ? "true" : undefined}
@@ -532,7 +541,7 @@ function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
           <span className="tasks-gnode-title">{data.task.title}</span>
         </ContentButton>
         <div className="tasks-gnode-meta">
-          <TaskFolderBadge task={data.task} {...taskFolderBadgeProps(data.task, data.folderBadges)} />
+          <TaskFolderBadge compact task={data.task} {...taskFolderBadgeProps(data.task, data.folderBadges)} />
           <span id={metaId} className="tasks-gnode-status">
             {data.meta}
           </span>

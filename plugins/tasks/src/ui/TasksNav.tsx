@@ -14,7 +14,7 @@ export const ROOT_KEY = "@root";
 
 function NavLink({ icon: Icon, label, count, active, onClick, testId }: { icon: typeof ListChecks; label: string; count?: number | undefined; active: boolean; onClick(): void; testId: string }) {
   return (
-    <ContentButton type="button" className={`tasks-navlink${active ? " active" : ""}`} aria-current={active ? "page" : undefined} data-testid={testId} onClick={onClick}>
+    <ContentButton variant="navigation" aria-current={active ? "page" : undefined} data-testid={testId} onClick={onClick}>
       <Icon size={16} aria-hidden />
       <span className="tasks-truncate">{label}</span>
       {count === undefined ? null : (
@@ -81,7 +81,7 @@ function FolderBranch({ folder, count, children, depth, navigation }: { folder: 
         ) : (
           <span className="tasks-fold-space" />
         )}
-        <ContentButton type="button" className="tasks-navlink" aria-current={active ? "page" : undefined} aria-label={`${path}，未完成 ${count} 项`} data-testid="task-folder-link" title={path} onClick={() => navigation.onFolder(id)}>
+        <ContentButton variant="navigation" aria-current={active ? "page" : undefined} aria-label={`${path}，未完成 ${count} 项`} data-testid="task-folder-link" title={path} onClick={() => navigation.onFolder(id)}>
           <FolderGlyph icon={folder?.icon ?? null} colorSlot={folder?.colorSlot ?? null} root={id === null} size={18} />
           <span className="tasks-truncate">{folder?.name ?? t.folderRoot}</span>
           <span key={count} className={`tasks-count ${controlMotion.count}`}>
@@ -243,7 +243,7 @@ export function TasksNav({
 
 export function AutomationsLink({ onClick }: { onClick(): void }) {
   return (
-    <ContentButton type="button" className="tasks-navlink" data-testid="tasks-open-automations" onClick={onClick}>
+    <ContentButton variant="navigation" data-testid="tasks-open-automations" onClick={onClick}>
       <Workflow size={16} aria-hidden />
       <span className="tasks-truncate">{t.automations}</span>
       <ArrowUpRight size={13} aria-hidden />

@@ -103,7 +103,7 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
                     const removable = canEdit && (direction === "before" || (related && !related.readOnly && !related.recoveryProblem));
                     return (
                       <li key={id}>
-                        <ContentButton className="tasks-detail-link" disabled={!related} onClick={() => onOpen(id)}>
+                        <ContentButton variant="link" disabled={!related} onClick={() => onOpen(id)}>
                           <CornerDownRight size={14} aria-hidden />
                           <span>{title}</span>
                         </ContentButton>

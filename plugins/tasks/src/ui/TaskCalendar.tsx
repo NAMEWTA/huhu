@@ -60,8 +60,7 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
                     <td key={date} className="tasks-calendar-cell">
                       {inMonth ? (
                         <ContentButton
-                          className={controlMotion.highlight}
-                          type="button"
+                          variant="calendar-day"
                           aria-label={`${date}${due ? " 有截止" : ""}${completed ? " 有完成" : ""}`}
                           aria-pressed={date === day}
                           aria-current={date === ctx.today ? "date" : undefined}

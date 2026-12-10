@@ -329,12 +329,12 @@ test("the filter applies only on 应用筛选; cancel and Esc drop the pending c
   expect(titles()).toEqual(["第二条"]);
   expect(tabCount("pending")).toBe("1");
   expect(tabCount("processed")).toBe("0");
-  expect(host.querySelector(".inbox-knowledge-inbox-source-chip")?.textContent).toBe("来源：Agent 终端");
+  expect(host.querySelector('button[aria-label^="清除来源筛选："]')?.textContent).toBe("来源：Agent 终端");
 
   click(byLabel("筛选"));
   expect(source().value).toBe("homecli");
   click(byText("取消"));
-  click(host.querySelector(".inbox-knowledge-inbox-source-chip")!);
+  click(host.querySelector('button[aria-label^="清除来源筛选："]')!);
   expect(titles()).toHaveLength(3);
 });
 
@@ -349,7 +349,7 @@ test("a filter without matches shows the empty state and keeps the filter entry"
   expect(host.textContent).toContain("这个来源下没有匹配的记录");
   expect(byLabel("筛选")).toBeTruthy();
   click(byText("清除筛选"));
-  expect(host.querySelector(".inbox-knowledge-inbox-source-chip")?.closest("[inert]")).not.toBeNull();
+  expect(host.querySelector('button[aria-label^="清除来源筛选："]')?.closest("[inert]")).not.toBeNull();
 });
 
 test("every row offers the same delete through its … button, named after the record", async () => {

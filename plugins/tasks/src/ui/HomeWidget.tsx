@@ -121,7 +121,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
           {matching.length === 0 ? <EmptyState icon={CheckCircle2} title={filter === "today" ? "今天没有待办任务" : "任务都完成了"} /> : null}
         </div>
       )}
-      <ContentButton className="hu-card-footer-link" onClick={() => onNavigate("tasks")}>
+      <ContentButton variant="footer" onClick={() => onNavigate("tasks")}>
         查看所有任务 <ArrowRight size={14} aria-hidden />
       </ContentButton>
     </div>

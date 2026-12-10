@@ -170,11 +170,11 @@ test("the pushed reader renders a standalone Vault image with its own file strip
   store.rows = [row("c1", "海岸笔记", "pending", "沿步道向下看。\n\n![[a.png|海岸线]]\n\n```md\n![[b.jpg]]\n```")];
   await mount();
   await click(host.querySelector('[data-testid="capture-item"]')!);
-  const attachment = host.querySelector<HTMLButtonElement>('.inbox-attachment[aria-label="打开关联图片 a.png"]')!;
+  const attachment = host.querySelector<HTMLButtonElement>('[data-testid="inbox-attachment"][aria-label="打开关联图片 a.png"]')!;
   expect(attachment.querySelector("img")?.getAttribute("alt")).toBe("海岸线");
   expect(attachment.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,AA==");
   expect(attachment.textContent).toContain("a.png");
-  expect(host.querySelectorAll(".inbox-attachment")).toHaveLength(1);
+  expect(host.querySelectorAll('[data-testid="inbox-attachment"]')).toHaveLength(1);
   await click(attachment);
   expect(requestOpenPath).toHaveBeenLastCalledWith("附件/a.png", false, expect.any(Object));
 

@@ -41,7 +41,7 @@ export function InboxHomeWidget({ onNavigate }: ComponentProps<HomeWidgetContrib
           {pending.data.length === 0 ? <div className="hu-mini-empty">收件箱已清空</div> : null}
         </>
       )}
-      <ContentButton className="hu-card-footer-link" onClick={() => onNavigate("inbox")}>
+      <ContentButton variant="footer" onClick={() => onNavigate("inbox")}>
         整理收件箱 <ArrowRight size={14} aria-hidden />
       </ContentButton>
     </div>

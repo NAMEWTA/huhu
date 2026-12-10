@@ -67,7 +67,7 @@ function Prop({
     </>
   );
   return onClick ? (
-    <ContentButton type="button" className="tasks-prop" disabled={disabled} onClick={onClick} aria-expanded={expanded} aria-haspopup={expanded === undefined ? undefined : "dialog"}>
+    <ContentButton variant="property" disabled={disabled} onClick={onClick} aria-expanded={expanded} aria-haspopup={expanded === undefined ? undefined : "dialog"}>
       {content}
     </ContentButton>
   ) : (
@@ -191,13 +191,7 @@ export function TaskDetail({
           <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable} onStatus={onStatus} />
           <div className="tasks-detail-name">
             <h2 className="tasks-detail-heading" data-testid="detail-title" data-detail-focus tabIndex={-1}>
-              {writable && !editing ? (
-                <ContentButton type="button" className="tasks-title-button" onClick={onEdit}>
-                  {task.title}
-                </ContentButton>
-              ) : (
-                task.title
-              )}
+              {writable && !editing ? <ContentButton onClick={onEdit}>{task.title}</ContentButton> : task.title}
             </h2>
             <div className="tasks-detail-chips">
               <span className={`tasks-state${task.status === "open" && task.readiness !== "ready" && !previewing ? " is-wait" : ""}`} data-testid="detail-state">
@@ -243,10 +237,8 @@ export function TaskDetail({
         {task.effectiveDue && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.status === "open" ? (
           <p className="tasks-effective-due" data-testid="detail-effective-due">
             后续「
-            <ContentButton type="button" onClick={() => onOpenRelated(task.effectiveDueSourceId!)}>
-              {tasks.find(({ id }) => id === task.effectiveDueSourceId)?.title ?? task.effectiveDueSourceId}
-            </ContentButton>
-            」<time dateTime={task.effectiveDue}>{relativeDay(task.effectiveDue, today)}</time>截止
+            <ContentButton onClick={() => onOpenRelated(task.effectiveDueSourceId!)}>{tasks.find(({ id }) => id === task.effectiveDueSourceId)?.title ?? task.effectiveDueSourceId}</ContentButton>」
+            <time dateTime={task.effectiveDue}>{relativeDay(task.effectiveDue, today)}</time>截止
           </p>
         ) : null}
         {task.type === "human" && reasons.length > 0 ? (
@@ -296,7 +288,7 @@ export function TaskDetail({
             <ul className="tasks-detail-card tasks-detail-links">
               {task.references.map((r) => (
                 <li key={`${r.from}:${r.path}`} className={`tasks-reference${r.exists ? "" : " is-missing"}`} title={r.path}>
-                  <ContentButton className="tasks-detail-link" disabled={!r.exists} onClick={() => openWiki(r.path)}>
+                  <ContentButton variant="link" disabled={!r.exists} onClick={() => openWiki(r.path)}>
                     <Paperclip size={14} aria-hidden />
                     {r.path}
                   </ContentButton>

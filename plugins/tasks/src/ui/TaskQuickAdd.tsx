@@ -176,7 +176,7 @@ export function TaskQuickAdd({
         >
           <span className="tasks-truncate">{targetName}</span>
         </Button>
-        <RoundSubmitButton className="tasks-quick-send" icon={ArrowUp} label={t.quick.send} disabled={readOnly || sending || titleProblem(draft) !== null} data-testid="task-quick-send" />
+        <RoundSubmitButton diameter={32} icon={ArrowUp} label={t.quick.send} disabled={readOnly || sending || titleProblem(draft) !== null} data-testid="task-quick-send" />
       </form>
       {due ? (
         <span id={dueId} hidden>

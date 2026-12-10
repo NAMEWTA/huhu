@@ -167,3 +167,43 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
     ],
   );
 });
+
+test("UI03 内容控件接受具名角色，阻止插件覆盖内部外观", (t) => {
+  const sandbox = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-ui03-author-")));
+  t.after(() => rmSync(sandbox, { recursive: true, force: true }));
+  const file = "plugins/tasks/src/ui/TaskQuickAdd.tsx";
+  const styles = "plugins/tasks/src/ui/tasks.css";
+  mkdirSync(path.join(sandbox, path.dirname(file)), { recursive: true });
+  writeFileSync(
+    path.join(sandbox, file),
+    [
+      'import { CompletionButton, ContentButton, RoundSubmitButton } from "@huhu/ui/controls";',
+      'import { ArrowUp } from "lucide-react";',
+      'import "./tasks.css";',
+      'export const Entry = () => <div className="task-entry"><ContentButton variant="row">查看</ContentButton><CompletionButton label="完成" state="available" /><RoundSubmitButton icon={ArrowUp} label="提交" diameter={32} /></div>;',
+      'export const Tint = () => <ContentButton style={{ color: "var(--accent)" }} variant="chip">查看</ContentButton>;',
+    ].join("\n"),
+  );
+  writeFileSync(
+    path.join(sandbox, styles),
+    [
+      "@layer modules {",
+      ".task-entry { display: grid; grid-template-columns: 1fr auto; }",
+      ".task-entry > .hu-control-content { grid-column: 1; }",
+      ".task-entry > .hu-control-content { border-radius: 0; }",
+      ".task-entry > .hu-control-completion:hover { background: var(--accent); }",
+      ".task-entry > .hu-control-round-submit { box-shadow: none; }",
+      "}",
+    ].join("\n"),
+  );
+  const diagnostics = checkUiAuthors(sandbox, [file]);
+  assert.deepEqual(
+    diagnostics.map(({ file, line, boundary }) => [file, line, boundary]),
+    [
+      [file, 5, "inline-visual"],
+      [styles, 4, "shared-control-override"],
+      [styles, 5, "shared-control-override"],
+      [styles, 6, "shared-control-override"],
+    ],
+  );
+});

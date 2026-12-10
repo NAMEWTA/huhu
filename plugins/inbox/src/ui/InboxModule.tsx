@@ -172,7 +172,7 @@ const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, r
     >
       <div className={`inbox-knowledge-inbox-item${selected ? " active" : ""}`} data-record-id={item.id}>
         <input type="checkbox" aria-label={`选择收集记录 ${item.title}`} checked={checked} onChange={(event) => onCheck(item.id, event.currentTarget.checked)} />
-        <ContentButton layout="preview" data-testid="capture-item" aria-current={selected || undefined} onClick={() => onSelect(item.id)}>
+        <ContentButton variant="preview" data-testid="capture-item" aria-current={selected || undefined} onClick={() => onSelect(item.id)}>
           <div className="inbox-knowledge-inbox-item-meta">
             <span>{sourceLabel(item.source)}</span>
             <time dateTime={item.createdAt}>{shortDate(item.createdAt)}</time>
@@ -787,8 +787,8 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                     <div>
                       {shownSource ? (
                         <ContentButton
-                          type="button"
-                          className="inbox-knowledge-inbox-source-chip"
+                          variant="chip"
+                          tone="accent"
                           aria-label={`清除来源筛选：${sourceLabel(shownSource)}`}
                           onClick={() => {
                             setSource("");
@@ -1156,7 +1156,7 @@ function CaptureAttachment({ path, alt, onOpen }: { path: string; alt: string | 
   const src = image.data?.base64 ? `data:${IMAGE_MIME[ext]};base64,${image.data.base64}` : undefined;
   const [failed, setFailed] = useState<string>();
   return (
-    <ContentButton type="button" className="inbox-attachment" aria-label={`打开关联图片 ${file}`} onClick={() => onOpen(path)}>
+    <ContentButton variant="card" data-testid="inbox-attachment" aria-label={`打开关联图片 ${file}`} onClick={() => onOpen(path)}>
       {src && failed !== src ? (
         <img src={src} alt={alt || file} data-record-image-path={path} onError={() => setFailed(src)} />
       ) : (

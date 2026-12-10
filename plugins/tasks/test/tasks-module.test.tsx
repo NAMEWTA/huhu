@@ -484,7 +484,7 @@ test("只读人工任务详情先显示属性和描述，再列资源、标签�
   const detail = get("task-detail");
   expect(detail.textContent).not.toContain("人工任务");
   expect(get("detail-state").textContent?.trim()).toBe("可做");
-  expect([...get("detail-props").querySelectorAll(".tasks-prop > span:first-of-type")].map((label) => label.textContent)).toEqual(["分类", "可做时间", "截止", "提醒"]);
+  expect([...get("detail-props").querySelectorAll(":scope > :is(div, button) > span:first-of-type")].map((label) => label.textContent)).toEqual(["分类", "可做时间", "截止", "提醒"]);
   expect(get("detail-effective-due").textContent?.replace(/\s+/g, "")).toBe("后续「发布上线」今天截止");
   expect([...detail.querySelectorAll("h3")].slice(0, 2).map((heading) => heading.textContent)).toEqual(["描述", "相关资源"]);
   expect(get("detail-body").querySelector("[data-compact-paragraphs] p")?.textContent).toBe("补齐发布页文案");
