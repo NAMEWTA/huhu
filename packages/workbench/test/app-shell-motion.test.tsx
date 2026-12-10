@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { appearanceController } from "@huhu/ui";
+import { appearanceController, MOTION_TOKENS } from "@huhu/ui";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
@@ -160,7 +160,7 @@ test("工作台动效设置即时更新根属性和真实模块转场", async ()
   }
 });
 
-test("03 顶部标签切换：同级 200ms 线性交叉渐变，不带来源；离场视图 inert 且不截留焦点", async () => {
+test("03 顶部标签切换：同级交叉渐变采用共享缓动，离场视图 inert 且不截留焦点", async () => {
   await mount();
   await click(rail("收件箱"));
   await settle();
@@ -173,8 +173,8 @@ test("03 顶部标签切换：同级 200ms 线性交叉渐变，不带来源；�
   expect(surface().dataset.transition).toBe("peer");
   expect(panes()).toEqual({ home: "active", inbox: "leaving" });
   expect(animations.map((animation) => [(animation.target as HTMLElement).dataset.pane, animation.options.duration, animation.options.easing])).toEqual([
-    ["inbox", 200, "linear"],
-    ["home", 200, "linear"],
+    ["inbox", MOTION_TOKENS.peer, MOTION_TOKENS.easeOut],
+    ["home", MOTION_TOKENS.peer, MOTION_TOKENS.easeOut],
   ]);
   expect(surface().querySelector('[data-pane="inbox"]')!.hasAttribute("inert")).toBe(true);
   expect(host.querySelector('[data-testid="workbench-tabs"]')).not.toBeNull();
@@ -373,7 +373,7 @@ test("04 功能栏图标：以按钮实际中心相对工作区的坐标展开�
   expect(ui.getState().navigationOrigin).toEqual({ x: 28, y: 318 });
   expect(surface().dataset.transition).toBe("zoom");
   expect(surface().querySelector<HTMLElement>('[data-pane="mail"]')!.style.transformOrigin).toBe("-28px 238px");
-  expect(animations.map((animation) => animation.options.duration)).toEqual([220, 220]);
+  expect(animations.map((animation) => animation.options.duration)).toEqual([MOTION_TOKENS.move, MOTION_TOKENS.move]);
   await settle();
 
   box(rail("收件箱"), { left: 10, top: 200, width: 36, height: 36 });
