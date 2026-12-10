@@ -54,15 +54,20 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
       </div>
       <DialogPresence>{(presentation) => dialog === "import" && accounts.data && <ImportWizard presentation={presentation} view={accounts.data} onClose={close} />}</DialogPresence>
       <DialogPresence>{(presentation) => dialog === "export" && book && <ExportDialog presentation={presentation} book={book} close={close} />}</DialogPresence>
-      <DialogPresence>{(presentation) => dialog === "restore" && (
-        <RestoreDialog presentation={presentation}
-          close={close}
-          restored={(book) => {
-            close();
-            restored(book);
-          }}
-        />
-      )}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          dialog === "restore" && (
+            <RestoreDialog
+              presentation={presentation}
+              close={close}
+              restored={(book) => {
+                close();
+                restored(book);
+              }}
+            />
+          )
+        }
+      </DialogPresence>
     </LedgerLayout>
   );
 }

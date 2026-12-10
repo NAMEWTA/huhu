@@ -151,7 +151,9 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
         </>
       }
     >
-      <DialogPresence>{(presentation) => review && <PeriodReview presentation={presentation} book={book} readOnly={readOnly} initial={{ ...dates, ...scope }} currencies={currencies} close={() => setReview(false)} openResource={openResource} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) => review && <PeriodReview presentation={presentation} book={book} readOnly={readOnly} initial={{ ...dates, ...scope }} currencies={currencies} close={() => setReview(false)} openResource={openResource} />}
+      </DialogPresence>
       {!valid ? <Banner tone="danger">请选择顺序正确且不超过 366 天的期间。</Banner> : null}
       {valid && result.isPending ? <Banner tone="blue">正在计算报表…</Banner> : null}
       {result.error ? <Banner tone="danger">{result.error.message}</Banner> : null}

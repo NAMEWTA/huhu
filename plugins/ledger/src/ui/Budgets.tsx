@@ -207,29 +207,41 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
           />
         </>
       )}
-      <DialogPresence>{(presentation) => dialog?.kind === "detail" && <BudgetDetails presentation={presentation} query={{ ...query, budgetId: dialog.budget.id }} budget={dialog.budget} view={view} readOnly={readOnly} openResource={openResource} close={() => setDialog(undefined)} />}</DialogPresence>
-      <DialogPresence>{(presentation) => dialog?.kind === "edit" && (
-        <BudgetEditor presentation={presentation}
-          view={view}
-          budgets={dialog.budgets}
-          revision={dialog.revision}
-          period={period}
-          options={options}
-          locked={locked}
-          close={() => setDialog(undefined)}
-          saved={(count) => {
-            setDialog(undefined);
-            setSelected(new Set());
-            setNotice(`已保存 ${count} 项预算。`);
-          }}
-        />
-      )}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          dialog?.kind === "detail" && (
+            <BudgetDetails presentation={presentation} query={{ ...query, budgetId: dialog.budget.id }} budget={dialog.budget} view={view} readOnly={readOnly} openResource={openResource} close={() => setDialog(undefined)} />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          dialog?.kind === "edit" && (
+            <BudgetEditor
+              presentation={presentation}
+              view={view}
+              budgets={dialog.budgets}
+              revision={dialog.revision}
+              period={period}
+              options={options}
+              locked={locked}
+              close={() => setDialog(undefined)}
+              saved={(count) => {
+                setDialog(undefined);
+                setSelected(new Set());
+                setNotice(`已保存 ${count} 项预算。`);
+              }}
+            />
+          )
+        }
+      </DialogPresence>
       <DialogPresence>{(presentation) => dialog?.kind === "copy" && <BudgetCopy presentation={presentation} bookId={book.id} revision={dialog.revision} period={period} locked={locked} close={() => setDialog(undefined)} />}</DialogPresence>
     </LedgerLayout>
   );
 }
 
-function BudgetDetails({ presentation,
+function BudgetDetails({
+  presentation,
   query,
   budget,
   view,
@@ -363,7 +375,8 @@ function BudgetDetails({ presentation,
   );
 }
 
-function BudgetEditor({ presentation,
+function BudgetEditor({
+  presentation,
   view,
   budgets,
   revision,

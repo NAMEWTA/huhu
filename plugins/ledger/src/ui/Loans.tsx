@@ -32,7 +32,9 @@ export function LedgerLoans({ book, readOnly, onRecord, headingRef }: { book: Bo
           rowActions={(loan) => <Button onClick={() => setPreview(loan)}>预览贷款历史补记</Button>}
         />
       )}
-      <DialogPresence>{(presentation) => preview && <History presentation={presentation} key={preview.id} loan={preview} readOnly={readOnly || book.status !== "active"} close={() => setPreview(undefined)} onRecord={onRecord} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) => preview && <History presentation={presentation} key={preview.id} loan={preview} readOnly={readOnly || book.status !== "active"} close={() => setPreview(undefined)} onRecord={onRecord} />}
+      </DialogPresence>
     </section>
   );
 }

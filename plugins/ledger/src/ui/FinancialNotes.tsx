@@ -35,7 +35,15 @@ export function FinancialNotesButton({ book, owner, title, readOnly, openResourc
   );
 }
 
-export function FinancialNotes({ presentation, book, owner, title, readOnly, close, openResource }: { book: Book; owner: ReferenceOwner; title: string; readOnly: boolean; close(): void; openResource: OpenResource } & { presentation?: DialogPresentation }) {
+export function FinancialNotes({
+  presentation,
+  book,
+  owner,
+  title,
+  readOnly,
+  close,
+  openResource,
+}: { book: Book; owner: ReferenceOwner; title: string; readOnly: boolean; close(): void; openResource: OpenResource } & { presentation?: DialogPresentation }) {
   const input = { bookId: book.id, owner };
   const notes = useNotesState();
   const references = useCapability<z.infer<typeof ReferenceList>>("ledger.references.list", input);
@@ -254,7 +262,15 @@ function ResourcePicker({ replacing, existing, disabled, save, cancel }: { repla
 
 type ReviewQuery = z.infer<typeof ReportQuery>;
 type ReviewFields = Pick<ReviewQuery, "from" | "to" | "includeOffset"> & { currency: string };
-export function PeriodReview({ presentation, book, readOnly, initial, currencies, close, openResource }: { book: Book; readOnly: boolean; initial: ReviewFields; currencies: ReportView["currencies"]; close(): void; openResource: OpenResource } & { presentation?: DialogPresentation }) {
+export function PeriodReview({
+  presentation,
+  book,
+  readOnly,
+  initial,
+  currencies,
+  close,
+  openResource,
+}: { book: Book; readOnly: boolean; initial: ReviewFields; currencies: ReportView["currencies"]; close(): void; openResource: OpenResource } & { presentation?: DialogPresentation }) {
   const formId = useId();
   const notes = useNotesState();
   const action = useLedgerAction();

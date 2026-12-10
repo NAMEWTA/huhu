@@ -1780,3 +1780,58 @@ test("P02 两本账切区跨月与导入来源", async () => {
     await close();
   }
 });
+
+test("UX10 新建账本在正常及减动模式从入场中反向取消，退出后还焦", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
+  try {
+    await engineReady(page);
+    await enterLedger(page);
+    const trigger = page.getByRole("button", { name: "创建第一个账本" });
+    for (const motion of ["standard", "reduced"] as const) {
+      await call(page, "settings.update", { patch: { appearance: { motion } } });
+      await expect(page.locator("html")).toHaveAttribute("data-motion", motion === "standard" ? "full" : "reduced");
+      // Hold the real entry shortly after it starts at a low playback rate so keyboard delivery
+      // can interrupt it even on slower test hosts. The exit runs at normal speed.
+      await page.evaluate(() => {
+        const root = document.documentElement;
+        delete root.dataset["ledgerDialogExit"];
+        const observer = new MutationObserver(() => {
+          const dialog = document.querySelector<HTMLDialogElement>('[data-testid="ledger-module"] dialog[open]');
+          if (!dialog) return;
+          const body = dialog.getAnimations().find((animation) => animation.effect instanceof KeyframeEffect && !animation.effect.pseudoElement);
+          if (!body || !(body.effect instanceof KeyframeEffect)) return;
+          if (dialog.hasAttribute("data-closing")) {
+            const frames = body.effect.getKeyframes();
+            root.dataset["ledgerDialogExit"] = JSON.stringify({
+              duration: body.effect.getTiming().duration,
+              opacity: Number(frames[0]?.opacity),
+              scale: frames.some((frame) => frame.transform !== undefined),
+              inert: dialog.inert,
+              name: dialog.querySelector<HTMLInputElement>('[name="name"]')?.value,
+            });
+            observer.disconnect();
+          } else if (!dialog.dataset["interrupted"]) {
+            dialog.dataset["interrupted"] = "true";
+            body.playbackRate = 0.001;
+            body.currentTime = Number(body.effect.getTiming().duration) / 8;
+          }
+        });
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "data-closing"] });
+      });
+      await trigger.click();
+      const form = page.getByRole("dialog", { name: "新建账本" });
+      await form.getByLabel("账本名称").fill("退出时保留的输入");
+      await page.keyboard.press("Escape");
+      await expect(form).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      const raw = await page.locator("html").getAttribute("data-ledger-dialog-exit");
+      expect(raw).toBeTruthy();
+      const observed = JSON.parse(raw!);
+      expect(observed).toMatchObject({ duration: motion === "standard" ? 140 : 80, scale: motion === "standard", inert: true, name: "退出时保留的输入" });
+      expect(observed.opacity).toBeGreaterThan(0);
+      expect(observed.opacity).toBeLessThan(1);
+    }
+  } finally {
+    await close();
+  }
+});

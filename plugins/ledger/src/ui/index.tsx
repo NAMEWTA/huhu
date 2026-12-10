@@ -296,60 +296,64 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
       <LedgerHeader.Provider value={{ controls, status }}>
         <CrossfadeSwitch className="ledger-sections" activeKey={pageKey} panes={[{ key: pageKey, node: page }]} />
       </LedgerHeader.Provider>
-      <DialogPresence>{(presentation) => editor && (
-        <Dialog
-          {...presentation}
-          title={editor.mode === "create" ? "新建账本" : editor.mode === "rename" ? "重命名账本" : "删除账本"}
-          onClose={() => {
-            if (!working) setEditor(undefined);
-          }}
-          error={error}
-          {...(editor.mode === "remove" && { initialFocusRef: cancel })}
-          actions={
-            <>
-              <Button ref={cancel} disabled={working} onClick={() => setEditor(undefined)}>
-                取消
-              </Button>
-              <Button type="submit" form={formId} variant={editor.mode === "remove" ? "danger" : "primary"} disabled={locked || (editor.mode === "remove" && confirmedName !== editor.preview.book.name)}>
-                {editor.mode === "create" ? "创建账本" : editor.mode === "rename" ? "保存名称" : "确认删除"}
-              </Button>
-            </>
-          }
-        >
-          <form key={editor.mode} id={formId} className="hu-stack" onSubmit={submit}>
-            {editor.mode === "remove" ? (
-              <>
-                <p>
-                  「{editor.preview.book.name}」有 {editor.preview.accounts} 个账户、{editor.preview.records} 笔流水和 {editor.preview.attachments} 份凭证。
-                </p>
-                <LedgerField label="输入完整账本名称">
-                  <input required value={confirmedName} onChange={(event) => setConfirmedName(event.currentTarget.value)} />
-                </LedgerField>
-              </>
-            ) : (
-              <>
-                <LedgerField label="账本名称">
-                  <input name="name" maxLength={100} required defaultValue={editor.mode === "rename" ? editor.book.name : ""} />
-                </LedgerField>
-                {editor.mode === "create" && (
+      <DialogPresence>
+        {(presentation) =>
+          editor && (
+            <Dialog
+              {...presentation}
+              title={editor.mode === "create" ? "新建账本" : editor.mode === "rename" ? "重命名账本" : "删除账本"}
+              onClose={() => {
+                if (!working) setEditor(undefined);
+              }}
+              error={error}
+              {...(editor.mode === "remove" && { initialFocusRef: cancel })}
+              actions={
+                <>
+                  <Button ref={cancel} disabled={working} onClick={() => setEditor(undefined)}>
+                    取消
+                  </Button>
+                  <Button type="submit" form={formId} variant={editor.mode === "remove" ? "danger" : "primary"} disabled={locked || (editor.mode === "remove" && confirmedName !== editor.preview.book.name)}>
+                    {editor.mode === "create" ? "创建账本" : editor.mode === "rename" ? "保存名称" : "确认删除"}
+                  </Button>
+                </>
+              }
+            >
+              <form key={editor.mode} id={formId} className="hu-stack" onSubmit={submit}>
+                {editor.mode === "remove" ? (
                   <>
-                    <LedgerField label="默认币种">
-                      <Select name="currency" defaultValue="CNY">
-                        {currencies.map((value) => (
-                          <option key={value}>{value}</option>
-                        ))}
-                      </Select>
-                    </LedgerField>
-                    <LedgerField label="首个资金账户">
-                      <input name="account" maxLength={100} required placeholder="例如银行卡" />
+                    <p>
+                      「{editor.preview.book.name}」有 {editor.preview.accounts} 个账户、{editor.preview.records} 笔流水和 {editor.preview.attachments} 份凭证。
+                    </p>
+                    <LedgerField label="输入完整账本名称">
+                      <input required value={confirmedName} onChange={(event) => setConfirmedName(event.currentTarget.value)} />
                     </LedgerField>
                   </>
+                ) : (
+                  <>
+                    <LedgerField label="账本名称">
+                      <input name="name" maxLength={100} required defaultValue={editor.mode === "rename" ? editor.book.name : ""} />
+                    </LedgerField>
+                    {editor.mode === "create" && (
+                      <>
+                        <LedgerField label="默认币种">
+                          <Select name="currency" defaultValue="CNY">
+                            {currencies.map((value) => (
+                              <option key={value}>{value}</option>
+                            ))}
+                          </Select>
+                        </LedgerField>
+                        <LedgerField label="首个资金账户">
+                          <input name="account" maxLength={100} required placeholder="例如银行卡" />
+                        </LedgerField>
+                      </>
+                    )}
+                  </>
                 )}
-              </>
-            )}
-          </form>
-        </Dialog>
-      )}</DialogPresence>
+              </form>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </div>
   );
 }

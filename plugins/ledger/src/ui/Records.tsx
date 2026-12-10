@@ -1,5 +1,7 @@
 import { LedgerCurrency, ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation,
+import {
+  DialogPresence,
+  type DialogPresentation,
   ActionMenu,
   Banner,
   IconButton,
@@ -597,64 +599,87 @@ export function RecordsSection({
           </>
         )}
       />
-      <DialogPresence>{(presentation) => linkedRecordId && <LinkedRecord presentation={presentation} book={book} recordId={linkedRecordId} close={closeLinkedRecord} />}</DialogPresence>
+      <DialogPresence>{(presentation) => linkedRecordId && <LinkedRecord key={linkedRecordId} presentation={presentation} book={book} recordId={linkedRecordId} close={closeLinkedRecord} />}</DialogPresence>
       <DialogPresence>{(presentation) => importOpen && <ImportWizard presentation={presentation} view={view} onClose={() => setImportOpen(false)} />}</DialogPresence>
-      <DialogPresence>{(presentation) => reconciliation && <ReconciliationDialog presentation={presentation} view={view} target={reconciliation} filters={filters} onClose={() => setReconciliation(undefined)} />}</DialogPresence>
-      <DialogPresence>{(presentation) => attachment && <AttachmentsDialog presentation={presentation} book={data?.book ?? view.book} recordId={attachment} readOnly={locked} onClose={() => setAttachment(undefined)} />}</DialogPresence>
-      <DialogPresence>{(presentation) => financialRecord && <FinancialNotes presentation={presentation} book={book} owner={{ kind: "record", id: financialRecord.record.id }} title={financialRecord.title} readOnly={readOnly} close={() => setFinancialRecord(undefined)} openResource={openResource} />}</DialogPresence>
-      <DialogPresence>{(presentation) => batchAction && (
-        <Dialog
-          {...presentation}
-          title={batchAction === "delete" ? "批量删除流水" : "批量编辑流水"}
-          error={action.error}
-          onClose={() => {
-            if (!action.working) setBatchAction(undefined);
-          }}
-          initialFocusRef={cancel}
-          actions={
-            <>
-              <Button ref={cancel} disabled={action.working} onClick={() => setBatchAction(undefined)}>
-                取消
-              </Button>
-              <Button type="submit" form={dialogForm} variant={batchAction === "delete" && batch ? "danger" : "primary"} disabled={action.working}>
-                {batch ? (batchAction === "delete" ? "确认删除" : "确认修改") : "预览变更"}
-              </Button>
-            </>
-          }
-        >
-          <form id={dialogForm} className="hu-stack" onSubmit={submitBatch}>
-            <p>已选 {selection.length} 笔流水。</p>
-            {batch ? (
-              <p>
-                此次变更涉及 {batch.preview.count} 笔和 {batch.preview.attachmentCount} 份票据附件。
-              </p>
-            ) : (
-              batchAction === "update" && (
+      <DialogPresence>
+        {(presentation) => reconciliation && <ReconciliationDialog key={JSON.stringify(reconciliation)} presentation={presentation} view={view} target={reconciliation} filters={filters} onClose={() => setReconciliation(undefined)} />}
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) => attachment && <AttachmentsDialog key={attachment} presentation={presentation} book={data?.book ?? view.book} recordId={attachment} readOnly={locked} onClose={() => setAttachment(undefined)} />}
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          financialRecord && (
+            <FinancialNotes
+              key={financialRecord.record.id}
+              presentation={presentation}
+              book={book}
+              owner={{ kind: "record", id: financialRecord.record.id }}
+              title={financialRecord.title}
+              readOnly={readOnly}
+              close={() => setFinancialRecord(undefined)}
+              openResource={openResource}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          batchAction && (
+            <Dialog
+              {...presentation}
+              title={batchAction === "delete" ? "批量删除流水" : "批量编辑流水"}
+              error={action.error}
+              onClose={() => {
+                if (!action.working) setBatchAction(undefined);
+              }}
+              initialFocusRef={cancel}
+              actions={
                 <>
-                  <LedgerField label="修改字段">
-                    <Select value={batchField} onChange={(event) => setBatchField(event.currentTarget.value)}>
-                      <option value="memo">备注</option>
-                      <option value="payee">交易对方</option>
-                      <option value="categoryId">分类</option>
-                      <option value="tagIds">标签</option>
-                    </Select>
-                  </LedgerField>
-                  <LedgerField label="新值">
-                    {batchField === "categoryId" || batchField === "tagIds" ? (
-                      <Select key={batchField} name="value">
-                        <option value="">清空</option>
-                        {dictionaryOptions(batchField === "categoryId" ? "category" : "tag", true)}
-                      </Select>
-                    ) : (
-                      <input key={batchField} name="value" maxLength={500} />
-                    )}
-                  </LedgerField>
+                  <Button ref={cancel} disabled={action.working} onClick={() => setBatchAction(undefined)}>
+                    取消
+                  </Button>
+                  <Button type="submit" form={dialogForm} variant={batchAction === "delete" && batch ? "danger" : "primary"} disabled={action.working}>
+                    {batch ? (batchAction === "delete" ? "确认删除" : "确认修改") : "预览变更"}
+                  </Button>
                 </>
-              )
-            )}
-          </form>
-        </Dialog>
-      )}</DialogPresence>
+              }
+            >
+              <form id={dialogForm} className="hu-stack" onSubmit={submitBatch}>
+                <p>已选 {selection.length} 笔流水。</p>
+                {batch ? (
+                  <p>
+                    此次变更涉及 {batch.preview.count} 笔和 {batch.preview.attachmentCount} 份票据附件。
+                  </p>
+                ) : (
+                  batchAction === "update" && (
+                    <>
+                      <LedgerField label="修改字段">
+                        <Select value={batchField} onChange={(event) => setBatchField(event.currentTarget.value)}>
+                          <option value="memo">备注</option>
+                          <option value="payee">交易对方</option>
+                          <option value="categoryId">分类</option>
+                          <option value="tagIds">标签</option>
+                        </Select>
+                      </LedgerField>
+                      <LedgerField label="新值">
+                        {batchField === "categoryId" || batchField === "tagIds" ? (
+                          <Select key={batchField} name="value">
+                            <option value="">清空</option>
+                            {dictionaryOptions(batchField === "categoryId" ? "category" : "tag", true)}
+                          </Select>
+                        ) : (
+                          <input key={batchField} name="value" maxLength={500} />
+                        )}
+                      </LedgerField>
+                    </>
+                  )
+                )}
+              </form>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </LedgerLayout>
   );
 }
@@ -793,24 +818,37 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
       </div>
       <OverviewActivityCards book={book} openBudgets={() => onSection("budgets")} openCycles={onCycle} />
       {recordBook && accounts.data && <RecordEditor book={recordBook} view={accounts.data} onClose={() => setRecordBook(undefined)} />}
-      <DialogPresence>{(presentation) => draft ? (
-        <OverviewCardsDialog presentation={presentation}
-          cards={draft.cards}
-          error={action.error}
-          working={action.working}
-          onChange={(cards) => setDraft({ ...draft, cards })}
-          onSave={() => void save()}
-          onClose={() => {
-            if (!action.working) setDraft(null);
-          }}
-        />
-      ) : null}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          draft ? (
+            <OverviewCardsDialog
+              presentation={presentation}
+              cards={draft.cards}
+              error={action.error}
+              working={action.working}
+              onChange={(cards) => setDraft({ ...draft, cards })}
+              onSave={() => void save()}
+              onClose={() => {
+                if (!action.working) setDraft(null);
+              }}
+            />
+          ) : null
+        }
+      </DialogPresence>
     </LedgerLayout>
   );
 }
 
 /** 总览卡片顺序与显示：手柄拖动、方向键和上/下移走同一条路径，真实顺序写进草稿，保存才落库，取消还原。 */
-export function OverviewCardsDialog({ presentation, cards, error, working, onChange, onSave, onClose }: { cards: ReportCards; error: string | undefined; working: boolean; onChange(cards: ReportCards): void; onSave(): void; onClose(): void } & { presentation?: DialogPresentation }) {
+export function OverviewCardsDialog({
+  presentation,
+  cards,
+  error,
+  working,
+  onChange,
+  onSave,
+  onClose,
+}: { cards: ReportCards; error: string | undefined; working: boolean; onChange(cards: ReportCards): void; onSave(): void; onClose(): void } & { presentation?: DialogPresentation }) {
   function reorder(ids: string[]) {
     const byId = new Map(cards.map((card) => [card.id, card]));
     onChange(ids.flatMap((id) => byId.get(id as ReportCards[number]["id"]) ?? []));
