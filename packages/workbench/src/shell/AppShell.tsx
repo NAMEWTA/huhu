@@ -201,7 +201,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     [s.openTabs, modules],
   );
   const [switchOpen, setSwitchOpen] = useState(false);
-  const switchChecking = useRef(false);
+  const switchChecking = useRef<AbortController | null>(null);
   const narrow = useNarrowNavigation();
   const [nav, setNav] = useState<ShellNavigation | null>(null);
   const navOpen = nav?.kind === "workbench" && nav.narrow === narrow && nav.open;
@@ -213,6 +213,13 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const afterNavClosed = useRef<(() => void) | null>(null);
   useRegionCycle();
   const [switchTarget, setSwitchTarget] = useState<{ path: string; name: string } | undefined>(undefined);
+  useLayoutEffect(
+    () => () => {
+      switchChecking.current?.abort();
+      switchChecking.current = null;
+    },
+    [vaultId],
+  );
   const [vaultWritable, setVaultWritable] = useState(false);
   useEffect(() => {
     let mounted = true;
@@ -235,16 +242,19 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const requestVaultSwitch = useCallback(
     (target?: { path: string; name: string }) => {
       if (!onVaultChange || switchOpen || switchChecking.current) return;
-      switchChecking.current = true;
-      void checkExitParticipants(localExitRequest("vault"))
+      const attempt = new AbortController();
+      switchChecking.current = attempt;
+      void checkExitParticipants({ ...localExitRequest("vault"), signal: attempt.signal })
         .then((allowed) => {
-          if (!allowed) return;
+          if (!allowed || attempt.signal.aborted) return;
           setSwitchTarget(target);
           setSwitchOpen(true);
         })
-        .catch((cause: unknown) => feedback(cause instanceof Error ? cause.message : "无法切换资料库", "error"))
+        .catch((cause: unknown) => {
+          if (!attempt.signal.aborted) feedback(cause instanceof Error ? cause.message : "无法切换资料库", "error");
+        })
         .finally(() => {
-          switchChecking.current = false;
+          if (switchChecking.current === attempt) switchChecking.current = null;
         });
     },
     [feedback, onVaultChange, switchOpen],

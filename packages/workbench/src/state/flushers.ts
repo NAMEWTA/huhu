@@ -1,14 +1,30 @@
 /** 退出前需要落盘的东西（编辑器里防抖中的内容等）：模块注册，Main 请求时统一执行。 */
 type Flusher = () => Promise<"file" | "draft" | void>;
-const flushers = new Set<Flusher>();
+type Scope = string | undefined;
+let activeScope: { key: Scope } | undefined;
+const flushers = new Map<Flusher, Scope>();
+
+/** A renderer can retain disconnected document sessions for a Vault that was switched away. */
+export function bindVaultExitScope(key: string): () => void {
+  const scope = { key };
+  activeScope = scope;
+  return () => {
+    if (activeScope === scope) activeScope = undefined;
+  };
+}
+
+function activeEntries<T>(registrations: ReadonlyMap<T, Scope>): T[] {
+  const key = activeScope?.key;
+  return [...registrations].filter(([, owner]) => owner === key).map(([entry]) => entry);
+}
 
 export function registerFlusher(fn: Flusher): () => void {
-  flushers.add(fn);
+  flushers.set(fn, activeScope?.key);
   return () => flushers.delete(fn);
 }
 
 export async function runFlushers(): Promise<{ files: number; drafts: number; failed?: true }> {
-  const results = await Promise.allSettled([...flushers].map(async (flush) => flush()));
+  const results = await Promise.allSettled(activeEntries(flushers).map(async (flush) => flush()));
   const failures = results.flatMap((result) => (result.status === "rejected" ? [result.reason as unknown] : []));
   if (failures.length) console.error(new AggregateError(failures, "退出前保存失败"));
   return {
@@ -31,7 +47,7 @@ export interface DirtyDoc {
   checkpoint?(): void;
   subscribe?(changed: () => void): () => void;
 }
-const dirtyDocs = new Set<DirtyDoc>();
+const dirtyDocs = new Map<DirtyDoc, Scope>();
 const dirtyListeners = new Set<() => void>();
 
 function notifyDirtyDocs(): void {
@@ -39,7 +55,7 @@ function notifyDirtyDocs(): void {
 }
 
 export function registerDirtyDoc(doc: DirtyDoc): () => void {
-  dirtyDocs.add(doc);
+  dirtyDocs.set(doc, activeScope?.key);
   const off = doc.subscribe?.(notifyDirtyDocs);
   notifyDirtyDocs();
   return () => {
@@ -51,11 +67,11 @@ export function registerDirtyDoc(doc: DirtyDoc): () => void {
 
 /** Take the in-memory editor snapshot synchronously, before a session unmounts. */
 export function checkpointBrowserDrafts(): void {
-  for (const item of dirtyDocs) item.checkpoint?.();
+  for (const item of activeEntries(dirtyDocs)) item.checkpoint?.();
 }
 
 export function installBrowserDraftGuard(win: Window = window, doc: Document = document): () => void {
-  const currentDocs = () => [...dirtyDocs].filter((item) => item.checkpoint);
+  const currentDocs = () => activeEntries(dirtyDocs).filter((item) => item.checkpoint);
   const checkpoint = checkpointBrowserDrafts;
   const unload = (event: BeforeUnloadEvent) => {
     checkpoint();
@@ -94,8 +110,11 @@ export function installBrowserDraftGuard(win: Window = window, doc: Document = d
 }
 
 export async function collectDirtyDocs(): Promise<DirtyDoc[]> {
-  await Promise.all([...dirtyDocs].map((doc) => doc.drain()));
-  return [...dirtyDocs].filter((doc) => doc.isDirty());
+  const scope = activeScope;
+  const docs = activeEntries(dirtyDocs);
+  await Promise.all(docs.map((doc) => doc.drain()));
+  if (activeScope !== scope) throw new DOMException("资料库已切换", "AbortError");
+  return activeEntries(dirtyDocs).filter((doc) => doc.isDirty());
 }
 
 /** 按用户选择处理全部未保存文档；保存失败的改存草稿。返回仍然没能保住内容的文档名（保存与草稿都失败）。 */
