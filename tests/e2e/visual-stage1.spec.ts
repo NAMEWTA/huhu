@@ -717,7 +717,7 @@ capture("motion-ssh-drawer", async ({ page, defer }) => {
 capture(
   "motion-homecli-space",
   async ({ page }) => {
-    await rail(page, "homecli");
+    await rail(page, "HomeCLI");
     await page.getByTestId("space-new").click();
     await expect(dialog(page, "新建 Space")).toBeVisible();
   },

@@ -56,7 +56,7 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
     await page.getByRole("button", { name: "手动锁定", exact: true }).click();
     await expect(page.getByLabel("主密码", { exact: true })).toBeFocused();
 
-    const workspace = page.getByRole("button", { name: "homecli", exact: true }).first();
+    const workspace = page.getByRole("button", { name: "HomeCLI", exact: true }).first();
     await workspace.click();
     await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();

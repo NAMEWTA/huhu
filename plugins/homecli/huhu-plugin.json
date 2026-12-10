@@ -1,6 +1,6 @@
 {
   "id": "homecli",
-  "title": "homecli",
+  "title": "HomeCLI",
   "description": "CLI 工作台。管理本机和远程工作区、分栏终端与原生会话历史。",
   "version": "0.0.3",
   "origin": "builtin",

@@ -131,7 +131,7 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
     const [box, lab] = rows;
     expect(box.terminal.address.split("/")[1]).toBe(lab.terminal.address.split("/")[1]);
     expect(box.machine.id).not.toBe(lab.machine.id);
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const open = async (name: string) => {
       const spaceName = name + " 项目";
       await page.getByTestId("homecli-space-item").filter({ hasText: spaceName }).click();

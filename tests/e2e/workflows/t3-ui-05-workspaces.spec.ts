@@ -15,7 +15,7 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
     const directory = path.join(vault, "用于核对窄窗路径缩短行为的工作区目录".repeat(3), "保留的工作目录");
     mkdirSync(directory, { recursive: true });
     await call(page, "homecli.workspaces.local.save", { name: "布局与复制验收", root: directory });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     const space = module.getByTestId("homecli-space-item").filter({ hasText: "布局与复制验收" });
     await space.click();

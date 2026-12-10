@@ -207,7 +207,7 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
   const desk = await startDesktop(false);
   try {
     const { app, page, proof, program, endpoint } = desk;
-    const openWorkbench = () => page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    const openWorkbench = () => page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const launcher = page.getByRole("dialog", { name: "新建会话" });
     const openLauncher = () => page.getByRole("button", { name: "新建会话", exact: true }).click();
     const start = () => launcher.getByRole("button", { name: "启动会话", exact: true }).click();
@@ -391,7 +391,7 @@ test("Linux 受保护 Agent 在 Safe 三态使用真实 PTY、键盘和 resize�
       changes: [{ name: protectedName, action: "replace", value: synthetic }],
     });
     expect(await call(page, "safe.status", {})).toMatchObject({ initialized: false });
-    await page.getByRole("button", { name: "homecli" }).first().click();
+    await page.getByRole("button", { name: "HomeCLI" }).first().click();
 
     for (const stage of ["uninitialized", "locked", "disabled"]) {
       if (stage === "locked") {
@@ -422,7 +422,7 @@ test("Linux 受保护 Agent 在 Safe 三态使用真实 PTY、键盘和 resize�
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(920, 680));
         await expect.poll(() => observe(proof).some(({ event, columns, rows }) => event === "resized" && (columns !== started.columns || rows !== started.rows))).toBe(true);
         await page.getByRole("button", { name: "知识库" }).first().click();
-        await page.getByRole("button", { name: "homecli" }).first().click();
+        await page.getByRole("button", { name: "HomeCLI" }).first().click();
       }
       await finishProtectedTerminal(page, session, proof);
       await expect.poll(() => existsSync(`/proc/${started.detached}`)).toBe(false);

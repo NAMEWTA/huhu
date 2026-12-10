@@ -86,7 +86,7 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 test.afterAll(disposeCandidate);
 
 async function openAgent(page: Page) {
-  await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+  await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
   await expect(page.getByTestId("homecli-module")).toBeVisible();
 }
 

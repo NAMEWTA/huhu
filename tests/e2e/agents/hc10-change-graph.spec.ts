@@ -47,7 +47,7 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
   }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
     await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
     const changes = page.getByRole("complementary", { name: "工作区变更" });

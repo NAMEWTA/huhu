@@ -75,7 +75,7 @@ test("homecli 停用 SSH 后添加 HC machine 并在断线后重挂原终端", a
     const { page } = app;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false });
-    await page.getByRole("button", { name: "homecli" }).first().click();
+    await page.getByRole("button", { name: "HomeCLI" }).first().click();
     await page.getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
     const local = dialog.locator('[data-machine-id="local"]');
@@ -131,7 +131,7 @@ test("homecli 区分机器协议重连和可见的官方登录终端", async () 
     await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
     const status = (await desktopCall<{ machines: MachineStatus[] }>(page, "homecli.machines.list")).machines[0]!;
     core.machines.get("box")!.state = "disconnected";
-    await page.getByRole("button", { name: "homecli" }).first().click();
+    await page.getByRole("button", { name: "HomeCLI" }).first().click();
     await page.getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
     const machineRow = dialog.locator('[data-machine-id="host-box"]');
@@ -174,7 +174,7 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
     for (const name of ["box", "lab"]) {
       await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
     }
-    await page.getByRole("button", { name: "homecli" }).first().click();
+    await page.getByRole("button", { name: "HomeCLI" }).first().click();
     const workbench = page.getByTestId("homecli-module");
     for (const name of ["box", "lab"]) {
       await workbench.getByRole("button", { name: `在 ${name} 新建 Space`, exact: true }).click();
@@ -241,7 +241,7 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
       await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
       await desktopCall(page, "homecli.workspaces.save", { machineId: `host-${name}`, name: `历史 ${name}`, directory: "/srv/app" });
     }
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const workbench = page.getByTestId("homecli-module");
     for (const name of ["box", "lab"]) {
       const project = workbench.getByTestId("homecli-space-item").filter({ hasText: `历史 ${name}` });
@@ -323,7 +323,7 @@ test("homecli 添加机器遇到需要登录或首次指纹时可在可见终端
   try {
     app = await launch(core.endpoint);
     const { page } = app;
-    await page.getByRole("button", { name: "homecli" }).first().click();
+    await page.getByRole("button", { name: "HomeCLI" }).first().click();
     await page.getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
     await dialog.getByRole("button", { name: "添加 HC 机器" }).click();
@@ -363,7 +363,7 @@ test("#19 09 工作台在同路径双机查看文件，从 Space 树与搜索定
       Object.assign(child, { parent: origin.address, title: "原 Agent 的子项", status: { state: "working", app: "pi" } });
       core.terminals.set(child.address, child);
     }
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await expect(page.getByRole("complementary", { name: "会话历史", exact: true })).toHaveCount(0);
     for (const name of ["box", "lab"]) {
       await page
@@ -422,7 +422,7 @@ test("P04 接入宿主模式的测试端点，关闭视图和窗口保留共享 
     const live = { pid: 7342, created_ms: Date.now(), state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/app" };
     core.terminals.set("ubuntu26/t23z", { ...live, address: "ubuntu26/t23z", title: "外部 Pi", status: { state: "working", app: "pi" } });
     core.terminals.set("t5", { ...live, address: "t5", title: "结束的 Codex", state: "finished", finished_ms: live.created_ms + 500, exit_code: 0, argv: ["codex"] });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const workbench = page.getByTestId("homecli-module");
     const host = workbench.getByRole("region", { name: "机器与 Space", exact: true }).getByRole("region", { name: "ubuntu26", exact: true });
     await expect(host.getByRole("button", { name: "ubuntu26", exact: true })).toBeVisible();
@@ -458,7 +458,7 @@ test("P04 同目录派生保存与最后退出", async () => {
     core.terminals.set("box/t3", { ...live, address: "box/t3", title: "外部 Shell 一", cwd: "/srv/app" });
     core.terminals.set("box/t4", { ...live, address: "box/t4", title: "外部 Shell 二", cwd: "/srv/app/" });
     core.terminals.set("lab/t3", { ...live, address: "lab/t3", title: "实验机 Shell", cwd: "/srv/app" });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const machine = (name: string) => page.getByRole("region", { name, exact: true });
     const box = machine("box").getByRole("button", { name: /未归类/ });
     const lab = machine("lab").getByRole("button", { name: /未归类/ });
@@ -510,7 +510,7 @@ test("P04 外部终端交互、租约和代次重连", async () => {
     const live = { address, title: "原终端", pid: 7342, created_ms: Date.now(), state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/app" };
     core.terminals.set(address, live);
     core.terminals.set("t8", { ...live, address: "t8", title: "本机终端", cwd: app.vault });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const openSession = async (title: RegExp) => {
       await page.getByRole("button", { name: "全部会话", exact: true }).click();
       await page.getByRole("region", { name: "全部会话", exact: true }).getByRole("button", { name: title }).click();
@@ -586,7 +586,7 @@ test("homecli Codex 启动菜单在 1280 和 1440 宽度保留完整顶栏和原
     const { page } = app;
     await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
     await desktopCall(page, "homecli.workspaces.save", { machineId: "host-box", name: "启动器 Space", directory: "/srv/app" });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const workbench = page.getByTestId("homecli-module");
     await workbench.getByTestId("homecli-space-item").filter({ hasText: "启动器 Space" }).click();
     for (const width of [1280, 1440]) {
@@ -635,7 +635,7 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     }
     async function openWorkbench() {
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
-      await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+      await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     }
     await openWorkbench();
     const runsBefore = core.calls.filter(({ method }) => method === "terminal.run").length;
@@ -736,7 +736,7 @@ test("hc01 A14 窄窗的机器行展开完整 SSH 目标与原因，键盘重试
     const box = core.machines.get("box")!;
     box.state = "unreachable";
     box.why = "连接超时，测试机返回的完整失败原因";
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.setViewportSize({ width: 520, height: 640 });
     await page.getByTestId("homecli-module").getByRole("button", { name: "会话导航", exact: true }).click();
     await page.getByTestId("homecli-sidebar-drawer").getByRole("button", { name: "机器管理", exact: true }).click();
@@ -797,7 +797,7 @@ test("hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都�
     const target = await desktopCall<Space>(page, "homecli.workspaces.save", { name: "同名", machineId: "host-box", directory: "/srv/app" });
     await desktopCall(page, "homecli.workspaces.launch", { spaceId: target.id, spaceRevision: target.revision, baseVersion: 0, id: id(), provider: "shell", target: { kind: "tab" } });
     await desktopCall(page, "homecli.workspaces.local.save", { name: "同名", root: path.dirname(app.vault) });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     await module.getByRole("region", { name: "本机", exact: true }).getByTestId("homecli-space-item").filter({ hasText: "同名" }).click();
     await module.getByRole("button", { name: "新建会话", exact: true }).click();
@@ -881,7 +881,7 @@ test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Sp
     for (const name of ["box", "lab"]) {
       await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
     }
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     const editor = page.getByTestId("space-dialog");
     async function save(machine: string, name: string, folder: string) {
@@ -949,7 +949,7 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
     const space = await desktopCall<Space>(page, "homecli.workspaces.save", { name: "项目", machineId: "host-box", directory: "/srv/app" });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     const region = module.getByRole("region", { name: "box", exact: true });
     await region.getByTestId("homecli-space-item").click();
@@ -1057,7 +1057,7 @@ test("hc02 本机关联工作树添加后只保存主 Space，分离 HEAD 可直
     app = await launch(core.endpoint);
     const { page } = app;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     const sidebar = module.getByRole("region", { name: "本机", exact: true });
     await sidebar.getByTestId("space-new").click();
@@ -1104,7 +1104,7 @@ test("hc03 A2 主树 Shell 与关联检出 Agent 在原 Space 分别落位", asy
     }
     const box = await desktopCall<Space>(page, "homecli.workspaces.save", { machineId: "host-box", name: "启动目标", directory: "/srv/app" });
     await desktopCall<Space>(page, "homecli.workspaces.save", { machineId: "host-lab", name: "启动目标", directory: "/srv/app" });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     await module.getByRole("region", { name: "box", exact: true }).getByTestId("homecli-space-item").click();
     await module.getByRole("button", { name: "启动第一个会话", exact: true }).click();
@@ -1150,7 +1150,7 @@ test("hc03 A7 超时与布局冲突核对原终端，切回 Space 和重新落�
       await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
       await desktopCall<Space>(page, "homecli.workspaces.save", { machineId: "host-" + name, name, directory: "/srv/app" });
     }
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     const select = (name: string) => module.getByRole("region", { name, exact: true }).getByTestId("homecli-space-item").click();
     await select("box");
@@ -1201,7 +1201,7 @@ test("hc03 A8 本机模板回到发起 Space，取消受保护环境保持 HC �
       protectedNames: ["HUHU_HC03_FIXTURE"],
       changes: [{ name: "HUHU_HC03_FIXTURE", action: "replace", value: "hc03-fixture-value" }],
     });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     await module.getByRole("region", { name: "本机", exact: true }).getByTestId("homecli-space-item").filter({ hasText: "模板项目" }).click();
     const start = module.getByRole("button", { name: "启动第一个会话", exact: true });
@@ -1265,7 +1265,7 @@ test("hc04 独立 HC 启动匹配同机检出，单独归入与保存目录均�
     await run("host-lab", "/srv/linked/src", "另一台机器");
     const pendingRuns = core.calls.filter(({ method }) => method === "terminal.run").length;
 
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const machine = page.getByRole("region", { name: "box", exact: true });
     await machine.getByRole("button", { name: "展开 项目 项目" }).click();
     const linkedCheckout = machine.getByTestId("homecli-checkout").filter({ hasText: "review" });
@@ -1329,7 +1329,7 @@ test("hc04 A15 A18 全部会话组合筛选、分组计数、原终端定位与�
     core.terminals.set("box/t5", { ...live, address: "box/t5", title: "当前运行" });
     core.terminals.set("box/t6", { ...live, address: "box/t6", title: "当前待命", status: { state: "idle" } });
     core.terminals.set("lab/t3", { ...live, address: "lab/t3", title: "修订另一台", status: { state: "blocked" } });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const openAll = page.getByRole("button", { name: "全部会话", exact: true });
     await openAll.click();
     const all = page.getByRole("region", { name: "全部会话", exact: true });
@@ -1405,7 +1405,7 @@ test("hc07 A5 A7 断线保留布局并撤销旧输入，同代重连、改名和
     const scope = { spaceId: space.id, spaceRevision: space.revision };
     const launched = await desktopCall<{ terminal: { address: string }; workspace: WorkspaceView }>(page, "homecli.workspaces.launch", { ...scope, baseVersion: 0, id: id(), provider: "shell", target: { kind: "tab" } });
     core.terminals.get(launched.terminal.address)!.status = { app: "pi", state: "idle" };
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByTestId("homecli-space-item").filter({ hasText: space.name }).click();
     const workspace = page.getByRole("region", { name: space.name, exact: true });
     const pane = workspace.getByTestId("workspace-pane");
@@ -1477,7 +1477,7 @@ test("hc07 A14 机器管理保持当前行，展示失败原因并重试到已�
     await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
     core.machines.get("box")!.state = "disconnected";
     core.faults.connectFailure = true;
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
     const row = dialog.locator('[data-machine-id="host-box"]');
@@ -1521,7 +1521,7 @@ test("hc07 A17 Space 菜单与机器管理共享指定机器的检测结果", as
     });
     await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
     await desktopCall<Space>(page, "homecli.workspaces.save", { name: "远端更新检查", machineId: "host-box", directory: "/srv/app" });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByTestId("homecli-space-item").filter({ hasText: "远端更新检查" }).click({ button: "right" });
     const menu = page.getByRole("menu", { name: "远端更新检查 的 Space 操作" });
     await menu.getByRole("menuitem", { name: "检测与更新" }).press("Enter");

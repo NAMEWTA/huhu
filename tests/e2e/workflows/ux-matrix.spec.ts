@@ -555,7 +555,7 @@ async function extensionsAndGateway({ page }: Desktop, save: Checkpoint, cell: M
 }
 
 async function homecli({ page }: Desktop, save: Checkpoint) {
-  await enter(page, "homecli");
+  await enter(page, "HomeCLI");
   const strip = page.getByTestId("homecli-workspace-tabstrip");
   for (let count = 1; count <= 2; count++) {
     const launch = page.getByRole("button", { name: "新建会话", exact: true });
@@ -574,7 +574,7 @@ async function homecli({ page }: Desktop, save: Checkpoint) {
     await expect(terminal).toHaveAttribute("data-state", "open");
     await expect.poll(() => pane.evaluate((node) => node.contains(document.activeElement))).toBe(true);
     await page.keyboard.press("F6");
-    await expect(area(page).getByRole("button", { name: "homecli", exact: true })).toBeFocused();
+    await expect(area(page).getByRole("button", { name: "HomeCLI", exact: true })).toBeFocused();
   }
   await tabMenu(page, strip, save, "W1-homecli");
 }
@@ -635,7 +635,7 @@ const scenes: Scene[] = [
   { title: "M1 S1 邮件", run: mail, plugins: { mail: true } },
   { title: "F2 D3 S1 自动化表单", run: automation, plugins: { automations: true, notes: false, tasks: false } },
   { title: "X1 G1 W1 S1 扩展、网关与模块标签栏", run: extensionsAndGateway, plugins: { ledger: true, mail: true, automations: true, ssh: true } },
-  { title: "W1 homecli 工作台", run: homecli, needsCore: true, plugins: { homecli: true } },
+  { title: "W1 HomeCLI 工作台", run: homecli, needsCore: true, plugins: { homecli: true } },
   { title: "W1 S1 SSH 工作台", run: ssh, plugins: { ssh: true } },
 ];
 

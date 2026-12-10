@@ -30,7 +30,7 @@ test("桌面键盘选择普通启动环境，版本冲突保留原工作区", as
       const body = request.postDataJSON() as { capability: string; input: unknown };
       if ([launch, "homecli.sessions.environments.preview", "homecli.sessions.launchProtected"].includes(body.capability)) launchRequests.push(body);
     });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const { id: spaceId } = (await call<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list", {})).find(({ root }) => root === vault)!;
     const readWorkspace = () => call<WorkspaceView>(page, "homecli.layout.local.get", { spaceId });
     const tabs = page.getByTestId("homecli-workspace-tabstrip").getByRole("tab");

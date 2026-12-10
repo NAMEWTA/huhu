@@ -203,7 +203,7 @@ async function localProject({ page, vault }: Surface) {
   const [initial] = await call<Space[]>(page, "homecli.workspaces.local.list", {});
   if (!initial) throw new Error("隔离 Vault 没有默认 Space");
   const owner = await call<Space>(page, "homecli.workspaces.local.save", { id: initial.id, name: project, root: vault, expectedRevision: initial.revision });
-  await rail(page, "homecli");
+  await rail(page, "HomeCLI");
   await spaceRow(page, owner).click();
   await expect(page.getByRole("heading", { name: project, exact: true })).toBeVisible();
   return owner;
@@ -234,7 +234,7 @@ async function splitProject(surface: Surface) {
   // 重新进入工作台，从已保存的布局装入两个终端。
   await page.reload();
   await engineReady(page);
-  await rail(page, "homecli");
+  await rail(page, "HomeCLI");
   await spaceRow(page, owner).click();
   const shell = pane(page, first.leaf);
   const review = pane(page, second.leaf);
@@ -286,7 +286,7 @@ async function remoteProject(surface: Surface, name = project) {
     target: { kind: "tab" },
     name: name === project ? "远端审查" : "构建检查",
   });
-  await rail(page, "homecli");
+  await rail(page, "HomeCLI");
   await spaceRow(page, owner).click();
   const canvas = page.getByRole("region", { name: "目标终端画布" });
   await expect(canvas.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
@@ -394,7 +394,7 @@ capture("stage3-empty", localCore, async ({ page, vault }) => {
   const release = path.join(path.dirname(vault), "release");
   mkdirSync(release);
   const owner = await call<Space>(page, "homecli.workspaces.local.save", { name: "发布清单", root: release });
-  await rail(page, "homecli");
+  await rail(page, "HomeCLI");
   await spaceRow(page, owner).click();
   const heading = page.locator(".homecli-space-heading");
   await expect(heading.getByRole("heading", { name: "发布清单", exact: true })).toBeVisible();
@@ -563,7 +563,7 @@ async function sessions({ page, vault, sessionCores }: Surface) {
     core.dispose();
   }
 
-  await rail(page, "homecli");
+  await rail(page, "HomeCLI");
   await button(page, "全部会话").click();
   const all = page.getByRole("region", { name: "全部会话", exact: true });
   for (const [name, provider] of [
@@ -594,7 +594,7 @@ capture("stage3-unclassified", remoteCore, async ({ page, core }) => {
   const live = { pid: 7342, created_ms: 1796024000000, state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/ops" };
   core!.terminals.set("lab/t12", { ...live, address: "lab/t12", title: "日志检查", argv: ["/bin/sh"] });
   core!.terminals.set("lab/t13", { ...live, address: "lab/t13", title: "部署检查", argv: ["/opt/fixture/bin/pi"], status: { state: "idle" } });
-  await rail(page, "homecli");
+  await rail(page, "HomeCLI");
   await button(page.getByRole("region", { name: "lab", exact: true }), /^未归类/).click();
   const inbox = page.getByRole("region", { name: "lab / 未归类", exact: true });
   await expect(inbox.getByRole("heading", { name: /\/srv\/ops/ })).toBeVisible();

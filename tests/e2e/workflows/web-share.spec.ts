@@ -100,7 +100,7 @@ test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作�
     const web = await browser.newPage();
     await connectWebWorkbench(web, access.link);
     for (const page of [desktop.page, web]) {
-      await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+      await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
       await expect(page.getByTestId("homecli-space-item").filter({ hasText: "共用工作区" })).toHaveAttribute("data-space-id", id);
       await expect(page.getByRole("button", { name: "Agent CLI", exact: true })).toHaveCount(0);
     }
@@ -130,7 +130,7 @@ test("#19 10 桌面、获邀 Web、CLI 和 MCP SDK 发现同一 homecli 工作�
     await call(desktop.page, "gateway.update", { capability, exposed: false });
     expect((await client.listTools()).tools).not.toEqual(expect.arrayContaining([expect.objectContaining({ name: mcpName })]));
     await call(desktop.page, "plugins.setEnabled", { id: "homecli", enabled: false });
-    for (const page of [desktop.page, web]) await expect(page.getByRole("button", { name: "homecli", exact: true })).toHaveCount(0);
+    for (const page of [desktop.page, web]) await expect(page.getByRole("button", { name: "HomeCLI", exact: true })).toHaveCount(0);
   }, [
     ["关闭 MCP SDK", () => sdk?.close()],
     ["关闭获邀浏览器", () => browser?.close()],

@@ -7,7 +7,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function createTabs(page: Page, total = 2) {
   await engineReady(page);
-  await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+  await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
   const strip = page.getByTestId("homecli-workspace-tabstrip");
   for (let count = 1; count <= total; count++) {
     await page.getByRole("button", { name: "新建会话" }).click();

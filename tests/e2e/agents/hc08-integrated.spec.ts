@@ -128,7 +128,7 @@ async function identities(core: Core) {
 }
 
 async function openWorkbench(page: Page) {
-  await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+  await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
   return page.getByRole("region", { name: "机器与 Space", exact: true });
 }
 

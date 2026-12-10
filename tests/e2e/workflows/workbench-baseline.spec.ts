@@ -842,7 +842,7 @@ test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢�
 });
 
 async function showAgent(page: Page) {
-  await openWorkbenchModule(page, "homecli");
+  await openWorkbenchModule(page, "HomeCLI");
   await expect(page.getByTestId("homecli-module")).toBeVisible();
 }
 

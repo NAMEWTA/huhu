@@ -300,7 +300,7 @@ test("W05-W06 Agent 入口随插件启停，最近活动在看板内筛选", asy
     expect((await call("notes.create", { name: "活动笔记", folder: "样例" })).ok).toBe(true);
     expect((await call("inbox.capture", { title: "活动捕获", body: "样例" })).ok).toBe(true);
     await page.getByTestId("home-customize").click();
-    for (const name of ["homecli", "最近活动"]) {
+    for (const name of ["HomeCLI", "最近活动"]) {
       await page.getByRole("button", { name: "添加卡片", exact: true }).click();
       await page.getByRole("button", { name: `添加 ${name}`, exact: true }).click();
     }
@@ -380,7 +380,7 @@ test("ACC-AG-11 本机没有任何受支持 CLI：新建会话默认选中 Shell
   );
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByRole("button", { name: "新建会话" }).first().click();
     const menu = page.getByRole("dialog", { name: "新建会话" });
     await expect(menu).toBeVisible();
@@ -552,7 +552,7 @@ test("ACC-AG-05 切换 Space：右侧历史只显示当前 Space 目录的会话
   const { page, close } = await openApp({ CLAUDE_CONFIG_DIR: claude }, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     for (const [name, dir] of [
       ["空间甲", dirA],
       ["空间乙", dirB],
@@ -700,7 +700,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
   const { page, vault, close } = await openApp({ CLAUDE_CONFIG_DIR: claude }, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByTestId("space-new").click();
     await page.getByLabel("工作空间名称").fill("项目");
     await page.getByLabel("工作目录").fill(dir);
@@ -722,7 +722,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     writeFileSync(pinsFile, JSON.stringify({ [spaceId]: [legacy, "claude:old"] }));
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByTestId("homecli-space-item").filter({ hasText: "项目" }).click();
     await openAgentHistory(page);
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
@@ -739,7 +739,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     expect(JSON.parse(readFileSync(pinsFile, "utf8"))).toEqual({ [spaceId]: [selected.historyId] });
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByTestId("homecli-space-item").filter({ hasText: "项目" }).click();
     await openAgentHistory(page);
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
@@ -1859,7 +1859,7 @@ test("homecli 新建会话：选择智能体及模型、附加提示词后启动
   const { page, close } = await openApp({ PATH: `${bin}:${process.env["PATH"] ?? ""}` }, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByRole("button", { name: "新建会话" }).first().click();
     const menu = page.getByRole("dialog", { name: "新建会话" });
     await menu.getByRole("group", { name: "程序" }).getByRole("radio", { name: "Claude Code", exact: true }).check();
@@ -1897,7 +1897,7 @@ test("homecli 智能体设置页：列出检测状态，设置默认模型并持
   );
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     // 从启动选项进入插件设置页。
     await page.getByRole("button", { name: "新建会话" }).first().click();
     const launcher = page.getByRole("dialog", { name: "新建会话" });
@@ -2487,7 +2487,7 @@ test("homecli：Space 可以编辑（改名）与删除（只删配置，不动�
     }
 
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByTestId("space-new").click();
     await page.getByLabel("工作空间名称").fill("旧名字");
     await page.getByLabel("工作目录").fill(dir);

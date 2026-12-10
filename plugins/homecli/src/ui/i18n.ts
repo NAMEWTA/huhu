@@ -1,5 +1,5 @@
 export const t = {
-  title: "homecli",
+  title: "HomeCLI",
   launch: "启动终端",
   noProviders: "此主机未检测到支持的 CLI",
   sessions: "会话",

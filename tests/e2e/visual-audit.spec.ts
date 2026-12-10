@@ -519,7 +519,7 @@ test.describe("已确认工作台修复", () => {
     capture(
       `ux-tabs-${state}`,
       async ({ page }) => {
-        for (const name of ["知识库", "任务", "账本", "邮件", "自动化", "远程连接", "homecli", "能力网关", "插件中心", "设置", "收件箱", "版本历史", "健康中心", "保险箱"]) {
+        for (const name of ["知识库", "任务", "账本", "邮件", "自动化", "远程连接", "HomeCLI", "能力网关", "插件中心", "设置", "收件箱", "版本历史", "健康中心", "保险箱"]) {
           await enterModule(page, name);
         }
         const strip = page.getByTestId("workbench-tabs");
@@ -599,7 +599,7 @@ test.describe("已确认工作台修复", () => {
 
 const home = (page: Page) => page.getByTestId("homecli-module");
 const spaces = (page: Page) => home(page).getByRole("region", { name: "机器与 Space", exact: true });
-const homeCli = (page: Page) => enterModule(page, "homecli");
+const homeCli = (page: Page) => enterModule(page, "HomeCLI");
 const homeTitle = "Herdr-core workbench wave report02";
 const homeDirectory = "/home/wta/projects/huhu";
 const homeAddress = "ubuntu26/t23z";

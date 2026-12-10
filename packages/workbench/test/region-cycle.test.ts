@@ -35,7 +35,7 @@ describe("F6 区域循环", () => {
 
   test("从会消耗键盘事件的终端用 F6 回到工作台导航，Tab 仍交给终端", () => {
     const regions = document.body.appendChild(document.createElement("div"));
-    regions.innerHTML = '<nav data-region="rail"><button aria-current="page">homecli</button></nav><main data-region="content"><textarea></textarea></main>';
+    regions.innerHTML = '<nav data-region="rail"><button aria-current="page">HomeCLI</button></nav><main data-region="content"><textarea></textarea></main>';
     for (const region of regions.querySelectorAll<HTMLElement>("[data-region], button, textarea")) {
       Object.defineProperty(region, "getClientRects", { value: () => [new DOMRect(0, 0, 10, 10)] });
     }

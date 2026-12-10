@@ -1116,7 +1116,7 @@ esac
     await call("homecli.runtime.settings.update", { expectedRevision: settings.settings.revision, defaultAgent: null, agents: { claude: { enabled: false }, pi: { command: pi, args: [] } } });
     const sessions = (spaceId: string) => call<Session[]>("homecli.sessions.list", { spaceId });
     const workspace = (spaceId: string) => call<WorkspaceView>("homecli.layout.local.get", { spaceId });
-    const agent = () => page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    const agent = () => page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${id}"]`));
     const newTerminal = () => page.getByRole("button", { name: "新建会话", exact: true });
     const startShell = async (trigger: ReturnType<Page["getByTestId"]>, count: number) => {
@@ -1339,7 +1339,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     const space = spaces.find(({ root }) => root === source?.vault)!;
     expect(space).toBeDefined();
     const outside = await call<{ id: string }>("homecli.workspaces.local.save", { root: external, name: "原外部目录" });
-    await page.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page
       .getByTestId("homecli-space-item")
       .filter({ has: page.getByText(space.name, { exact: true }) })
@@ -1365,7 +1365,7 @@ test("W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保
     // 恢复数据包本身不启动 Core；打开 homecli 时按 #19 的首屏准备核对宿主 HC，不属于隐式启动会话。
     expect(await read("homecli.runtime.coreStatus")).toMatchObject({ state: "idle" });
     await expect(lstat(candidateCoreEndpoint(target.env))).rejects.toMatchObject({ code: "ENOENT" });
-    await restoredPage.getByRole("button", { name: "homecli", exact: true }).first().click();
+    await restoredPage.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await restoredPage
       .getByTestId("homecli-space-item")
       .filter({ has: restoredPage.getByText(space.name, { exact: true }) })
