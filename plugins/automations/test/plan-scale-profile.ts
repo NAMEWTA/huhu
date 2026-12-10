@@ -15,9 +15,9 @@ export async function profile<T>(env: Runtime, file: string, cli: string | undef
   // A database-file copy excludes connection-local change tracking. Recreate
   // that schema and replay its transaction boundaries and cleanup on the copy.
   const tempSchema = db.prepare("SELECT sql FROM temp.sqlite_schema WHERE sql IS NOT NULL ORDER BY rowid").all();
-  const script = [".bail on", ".mode off", ...tempSchema.map(row => String(row["sql"]).replace(/^CREATE /, "CREATE TEMP ") + ";")];
+  const script = [".bail on", ".mode off", ...tempSchema.map((row) => String(row["sql"]).replace(/^CREATE /, "CREATE TEMP ") + ";")];
   const exec = db.exec.bind(db);
-  const execSpy = vi.spyOn(db, "exec").mockImplementation(sql => {
+  const execSpy = vi.spyOn(db, "exec").mockImplementation((sql) => {
     exec(sql);
     if (cli) script.push(".scanstats off", sql + ";");
   });

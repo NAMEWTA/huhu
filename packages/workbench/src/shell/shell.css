@@ -2920,8 +2920,12 @@
     animation: shell-feedback-appear var(--motion-soft-enter) var(--ease-out);
   }
   @keyframes shell-feedback-appear {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
     html:not([data-motion="reduced"]) .shell-notification-button i {
@@ -2929,8 +2933,14 @@
     }
   }
   @keyframes shell-state-settle {
-    from { opacity: 0.5; transform: scale(0.8); }
-    to { opacity: 1; transform: scale(1); }
+    from {
+      opacity: 0.5;
+      transform: scale(0.8);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
   }
   @media (pointer: coarse) {
     .rail [data-shell-rail-item] {

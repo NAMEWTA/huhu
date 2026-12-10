@@ -47,7 +47,10 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
   const scope = { scopeId: "scope-combined", projectId: "combined" };
   const statement = "铜湾目前开放。";
   try {
-    desktop = await openApp({ HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint, HUHU_HOMECLI_CORE_SESSION: "m11-fixture" }, withPluginChoices({ homecli: true, mcp: true }, (vault) => writeFileSync(path.join(vault, "铜湾.md"), statement + "\n")));
+    desktop = await openApp(
+      { HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint, HUHU_HOMECLI_CORE_SESSION: "m11-fixture" },
+      withPluginChoices({ homecli: true, mcp: true }, (vault) => writeFileSync(path.join(vault, "铜湾.md"), statement + "\n")),
+    );
     const { page, vault } = desktop;
     await engineReady(page);
     const configuredSources = [];

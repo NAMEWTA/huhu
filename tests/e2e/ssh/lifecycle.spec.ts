@@ -138,11 +138,14 @@ test("H12.1 旧主机保留原件且不会显示在 SSH 工作台", async () => 
   const oldName = "仅存在于旧 SSH 数据";
   const oldFile = path.join(".huhu", "ssh", "hosts", `${hostId}.json`);
   const original = JSON.stringify({ id: hostId, name: oldName, host: "legacy.invalid", user: "fixture", auth: { kind: "password", secretRef: "safe://synthetic-legacy" } });
-  const { page, vault, close } = await openApp({}, withPluginChoices({ ssh: true }, (root) => {
-    const file = path.join(root, oldFile);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, original);
-  }));
+  const { page, vault, close } = await openApp(
+    {},
+    withPluginChoices({ ssh: true }, (root) => {
+      const file = path.join(root, oldFile);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, original);
+    }),
+  );
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();

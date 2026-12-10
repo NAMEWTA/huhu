@@ -153,7 +153,7 @@ export function TaskEditor({
   const engine = useEngine();
   const qc = useQueryClient();
   const [start, setStart] = useState(task);
-  const storage = useMemo(() => task && engine.endpoint?.host?.kind === "browser" ? browserDraftStorage(engine.endpoint, "tasks/" + task.id) : undefined, [engine, task?.id]);
+  const storage = useMemo(() => (task && engine.endpoint?.host?.kind === "browser" ? browserDraftStorage(engine.endpoint, "tasks/" + task.id) : undefined), [engine, task?.id]);
   const [recovery, setRecovery] = useState(() => storage?.read() ?? null);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
   const [comparison, setComparison] = useState<{ latest: TaskDto; draft: TaskDraft } | null>(null);
@@ -323,7 +323,10 @@ export function TaskEditor({
       else storage.remove();
     };
     const remove = registerDirtyDoc({ label: start.title, drain: async () => {}, isDirty: () => !!snapshot(), save, checkpoint, keepDraft: async () => checkpoint() });
-    return () => { unregister(); remove(); };
+    return () => {
+      unregister();
+      remove();
+    };
   });
   useLayoutEffect(() => {
     frozen.current = false;
@@ -359,8 +362,11 @@ export function TaskEditor({
       const recovered = draftFromTask(TaskDtoSchema.parse({ ...latest, ...patch }));
       setComparison({ latest, draft: recovered });
       setFailure(latest.version !== saved.expectedVersion || latest.editHash !== saved.baseEditHash ? "任务版本已变化，请对照最新内容后决定是否恢复。" : null);
-    } catch (error) { if (!frozen.current) setFailure(error instanceof Error ? error.message : String(error)); }
-    finally { if (!frozen.current) setCheckingRecovery(false); }
+    } catch (error) {
+      if (!frozen.current) setFailure(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (!frozen.current) setCheckingRecovery(false);
+    }
   }
 
   async function readConflict() {
@@ -699,17 +705,49 @@ export function TaskEditor({
             void save();
           }}
         >
-          {recovery && <section aria-label="本机任务草稿">
-            <Button disabled={checkingRecovery} onClick={() => void inspectRecovery()}>核对草稿与原操作</Button>
-            {comparison && <>
-              {Object.entries(detailPatch(comparison.latest, comparison.draft)).map(([name, mine]) => {
-                const key = name as keyof typeof fieldNames;
-                return <div key={key}><strong>{fieldNames[key]}</strong><p>最新值 {JSON.stringify(draftToWritable(draftFromTask(comparison.latest))[key])}</p><p>我的改动 {JSON.stringify(mine)}</p></div>;
-              })}
-              <Button onClick={() => { setStart(comparison.latest); setDraft(comparison.draft); setRecovery(null); setComparison(null); setFailure(null); }}>恢复到编辑器</Button>
-            </>}
-            <Button disabled={checkingRecovery} onClick={() => { storage?.remove(); setRecovery(null); setComparison(null); setFailure(null); }}>删除本机草稿</Button>
-          </section>}
+          {recovery && (
+            <section aria-label="本机任务草稿">
+              <Button disabled={checkingRecovery} onClick={() => void inspectRecovery()}>
+                核对草稿与原操作
+              </Button>
+              {comparison && (
+                <>
+                  {Object.entries(detailPatch(comparison.latest, comparison.draft)).map(([name, mine]) => {
+                    const key = name as keyof typeof fieldNames;
+                    return (
+                      <div key={key}>
+                        <strong>{fieldNames[key]}</strong>
+                        <p>最新值 {JSON.stringify(draftToWritable(draftFromTask(comparison.latest))[key])}</p>
+                        <p>我的改动 {JSON.stringify(mine)}</p>
+                      </div>
+                    );
+                  })}
+                  <Button
+                    onClick={() => {
+                      setStart(comparison.latest);
+                      setDraft(comparison.draft);
+                      setRecovery(null);
+                      setComparison(null);
+                      setFailure(null);
+                    }}
+                  >
+                    恢复到编辑器
+                  </Button>
+                </>
+              )}
+              <Button
+                disabled={checkingRecovery}
+                onClick={() => {
+                  storage?.remove();
+                  setRecovery(null);
+                  setComparison(null);
+                  setFailure(null);
+                }}
+              >
+                删除本机草稿
+              </Button>
+            </section>
+          )}
           <fieldset disabled={saving || !writable || !!recovery || frozen.current || !!operation.current} inert={saving || !writable || !!recovery || frozen.current || !!operation.current}>
             {fields}
           </fieldset>
@@ -744,7 +782,13 @@ export function TaskEditor({
             </section>
           )}
           <div className="row">
-            <Button disabled={saving || checkingRecovery} onClick={() => { if (!recovery) storage?.remove(); onClose(); }}>
+            <Button
+              disabled={saving || checkingRecovery}
+              onClick={() => {
+                if (!recovery) storage?.remove();
+                onClose();
+              }}
+            >
               取消
             </Button>
             <Button type="submit" variant="primary" data-testid="detail-save" disabled={saving || !writable || !!recovery || checkConflict}>

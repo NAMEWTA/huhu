@@ -46,9 +46,11 @@ test("同步与知识运行 · 索引阶段手动运行保留发生，Wiki 保�
     expect(await plans("notes.wiki.compile")).toMatchObject([{ managementKind: "builtin", intent: "paused", availability: { reason: "credentials-unavailable" } }]);
     const index = phases.find(({ target }) => target.id === "index")!;
     const run = await call<{ occurrence: { occurrenceId: string } }>(page, "automations.plans.runNow", operation(index));
-    await expect.poll(() => call(page, "automations.plans.readOccurrence", { occurrenceId: run.occurrence.occurrenceId })).toMatchObject({
-      effects: [{ domainRef: { kind: "knowledge-run", id: run.occurrence.occurrenceId } }],
-    });
+    await expect
+      .poll(() => call(page, "automations.plans.readOccurrence", { occurrenceId: run.occurrence.occurrenceId }))
+      .toMatchObject({
+        effects: [{ domainRef: { kind: "knowledge-run", id: run.occurrence.occurrenceId } }],
+      });
     expect(await call(page, "knowledge.jobs.read", { jobId: run.occurrence.occurrenceId })).toMatchObject({ occurrenceId: run.occurrence.occurrenceId });
   } finally {
     await close();
@@ -87,8 +89,13 @@ test("固定收支与 SSH 唤醒 · 同一面板复用连接并记录统一采�
   try {
     await engineReady(page);
     const { hostId } = await call<{ hostId: string }>(page, "ssh.hosts.configure", {
-      name: "采样目标", host: "127.0.0.1", port: server.port, user: "fixture", authKind: "password",
-      expectedRevision: null, credentials: [{ purpose: "password", action: "replace", value: "pw" }],
+      name: "采样目标",
+      host: "127.0.0.1",
+      port: server.port,
+      user: "fixture",
+      authKind: "password",
+      expectedRevision: null,
+      credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     const panel = await call<MonitorPanel>(page, "ssh.monitor.panels.save", { name: "面板采样", note: "", hostIds: [hostId], interval: 2, retention: 15 });
     const ref = { id: panel.id, expectedRevision: panel.revision };

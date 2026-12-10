@@ -2,7 +2,6 @@ import { Button, Dialog, Field, SecretVisibilityButton, useRetainedValue } from 
 import { BrandMark, clearBrowserDrafts, hasPreviousBrowserDrafts } from "@huhu/workbench";
 import { useEffect, useLayoutEffect, useState } from "react";
 
-
 export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy: boolean; message: string; retryAt: number; keyRejected: number; login(key: string): void }) {
   const [key, setKey] = useState("");
   const [visible, setVisible] = useState(false);

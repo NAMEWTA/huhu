@@ -4,11 +4,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 async function configureSpanSelectors(suppress) {
-  const selectors = [
-    ".shell-recent-note > div:last-child > span",
-    ".shell-recent-note > div:last-child > span:last-child",
-    ".notes-document-status .row:last-child > span",
-  ];
+  const selectors = [".shell-recent-note > div:last-child > span", ".shell-recent-note > div:last-child > span:last-child", ".notes-document-status .row:last-child > span"];
   const found = new Set();
   function visit(rules) {
     for (const rule of rules) {
@@ -35,9 +31,8 @@ function summarize(directory) {
   const { traceEvents } = JSON.parse(readFileSync(join(directory, "trace.json"), "utf8"));
   const actions = JSON.parse(readFileSync(join(directory, "actions.json"), "utf8"));
   const marks = new Map(traceEvents.filter((event) => event.name.endsWith(":input")).map((event) => [event.name, event]));
-  const rootSchedules = traceEvents.filter(({ name, args }) =>
-    name === "ScheduleStyleInvalidationTracking" && args.data?.nodeName === "DIV id='root'" &&
-    args.data.changedPseudo === "last-child" && args.data.stackTrace?.[0]?.functionName === "createLintTooltip"
+  const rootSchedules = traceEvents.filter(
+    ({ name, args }) => name === "ScheduleStyleInvalidationTracking" && args.data?.nodeName === "DIV id='root'" && args.data.changedPseudo === "last-child" && args.data.stackTrace?.[0]?.functionName === "createLintTooltip",
   );
   const windows = actions.map(({ mark, feedbackMs }) => {
     const input = marks.get(mark + ":input");
@@ -48,9 +43,14 @@ function summarize(directory) {
   for (const root of rootSchedules) {
     const set = root.args.data.invalidationSet;
     const thread = traceEvents.filter((e) => e.pid === root.pid && e.tid === root.tid);
-    const pending = thread.find((e) => e.ts >= root.ts && e.name === "StyleInvalidatorInvalidationTracking" &&
-      e.args.data.reason === "Element has pending invalidation list" && e.args.data.nodeId === root.args.data.nodeId &&
-      e.args.data.invalidationList?.some((entry) => entry.id === set));
+    const pending = thread.find(
+      (e) =>
+        e.ts >= root.ts &&
+        e.name === "StyleInvalidatorInvalidationTracking" &&
+        e.args.data.reason === "Element has pending invalidation list" &&
+        e.args.data.nodeId === root.args.data.nodeId &&
+        e.args.data.invalidationList?.some((entry) => entry.id === set),
+    );
     if (!pending) continue;
     const layout = thread.find((e) => e.name === "UpdateLayoutTree" && e.ts <= pending.ts && pending.ts < e.ts + e.dur);
     if (!layout) throw new Error("Missing enclosing style update");
@@ -62,8 +62,7 @@ function summarize(directory) {
       if (data.reason !== "Invalidation set matched tagName" || !data.invalidationList?.some((entry) => entry.id === set)) continue;
       counts[data.selectorPart] = (counts[data.selectorPart] ?? 0) + 1;
       for (const window of windows) {
-        if (window.pid === event.pid && window.tid === event.tid && event.ts >= window.start && event.ts < window.end)
-          withinFeedback[window.action] = (withinFeedback[window.action] ?? 0) + 1;
+        if (window.pid === event.pid && window.tid === event.tid && event.ts >= window.start && event.ts < window.end) withinFeedback[window.action] = (withinFeedback[window.action] ?? 0) + 1;
       }
     }
     batches.push({ scheduleUs: root.ts, pendingUs: pending.ts, updateMs: layout.dur / 1000, counts, withinFeedback });
@@ -90,4 +89,7 @@ const setup = `    const arm = process.env["HUHU_SELECTOR_ARM"];
     writeFileSync(path.join(base, "selector-arm.json"), JSON.stringify({ arm, ...setup }));`;
 mkdirSync(destination);
 for (const name of ["motion-invalidation.ts", "playwright.config.ts"]) copyFileSync(join(source, name), join(destination, name));
-writeFileSync(join(destination, file), original.replace(insertion, () => setup + "\n" + insertion));
+writeFileSync(
+  join(destination, file),
+  original.replace(insertion, () => setup + "\n" + insertion),
+);

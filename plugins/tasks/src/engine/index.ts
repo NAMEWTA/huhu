@@ -1303,16 +1303,26 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     },
   } satisfies TaskQuery);
   api.useService<import("@huhu/contracts").ActivityObservationRegistration>("automations.activityPlans", (registration) =>
-    api.useService<import("@huhu/contracts").AutomationPlanHost>("automations.host", (host) => registration.register(host, {
-      kind: "task", owns: (id) => { try { return svc.read(id).id === id; } catch (error) { if (error instanceof HuhuError && error.code === "NOT_FOUND") return false; throw error; } },
-      async read(id, condition, signal) {
-        signal.throwIfAborted();
-        const fact = await dispatch.activity(svc.read(id));
-        if (condition === "change" || condition === "open" || condition === "completed") return fact.status;
-        const state = fact.execution.state;
-        return state === "none" ? "unknown" : state === "completed" ? "succeeded" : state === "waiting-input" ? "waiting_input" : state;
-      },
-    })),
+    api.useService<import("@huhu/contracts").AutomationPlanHost>("automations.host", (host) =>
+      registration.register(host, {
+        kind: "task",
+        owns: (id) => {
+          try {
+            return svc.read(id).id === id;
+          } catch (error) {
+            if (error instanceof HuhuError && error.code === "NOT_FOUND") return false;
+            throw error;
+          }
+        },
+        async read(id, condition, signal) {
+          signal.throwIfAborted();
+          const fact = await dispatch.activity(svc.read(id));
+          if (condition === "change" || condition === "open" || condition === "completed") return fact.status;
+          const state = fact.execution.state;
+          return state === "none" ? "unknown" : state === "completed" ? "succeeded" : state === "waiting-input" ? "waiting_input" : state;
+        },
+      }),
+    ),
   );
   api.provide("taskObservation", {
     comment(taskId: string, id: string, body: string) {

@@ -382,7 +382,8 @@ export function WorkspaceRunView({
                       {shown && pane.authPrompt && (
                         <DialogPresence key={pane.authPrompt.promptId}>
                           {(presentation) =>
-                            pane.authPrompt && authentication === pane.authPrompt.promptId && (
+                            pane.authPrompt &&
+                            authentication === pane.authPrompt.promptId && (
                               <AuthenticationDialog presentation={presentation} key={authentication} prompt={pane.authPrompt} onClose={() => setAuthentication(undefined)} onAnswered={() => setAuthentication(undefined)} />
                             )
                           }

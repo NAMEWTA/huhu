@@ -83,7 +83,12 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
     const native = await desktop.app.browserWindow(owner);
     await native.evaluate((window, size) => window.setContentSize(size.width, size.height), wide);
     const initial = await call<PluginStatus[]>(owner, "plugins.list", {});
-    expect(initial.filter((plugin) => plugin.desiredEnabled).map(({ id }) => id).sort()).toEqual(defaults);
+    expect(
+      initial
+        .filter((plugin) => plugin.desiredEnabled)
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual(defaults);
     for (const id of [...defaults, ...optional]) {
       expect(initial.find((plugin) => plugin.id === id)).toMatchObject({ selectionSource: "default", runtimeState: defaults.includes(id) ? "active" : "inactive" });
     }
@@ -112,8 +117,12 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
     for (const { name, page, width, touch } of hosts) {
       await page.bringToFront();
       const geometry = await page.evaluate(() => ({
-        width: innerWidth, height: innerHeight, touch: navigator.maxTouchPoints > 0,
-        theme: document.documentElement.dataset.theme, mode: document.documentElement.dataset.mode, density: document.documentElement.dataset.density,
+        width: innerWidth,
+        height: innerHeight,
+        touch: navigator.maxTouchPoints > 0,
+        theme: document.documentElement.dataset.theme,
+        mode: document.documentElement.dataset.mode,
+        density: document.documentElement.dataset.density,
       }));
       expect(geometry.width).toBe(width);
       if (name !== "electron") expect(geometry.touch).toBe(touch);
@@ -132,14 +141,18 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
           await expect(surface).toBeVisible();
           await expect(surface).toContainText(/\S/);
           const notesList = page.getByRole("dialog", { name: "笔记列表" });
-          if (touch && id === "notes" && await notesList.isVisible()) {
+          if (touch && id === "notes" && (await notesList.isVisible())) {
             const explorer = notesList.getByRole("complementary", { name: "知识库" });
-            await expect.poll(() => explorer.evaluate((node) => {
-              const body = node.parentElement!;
-              const styles = getComputedStyle(body);
-              const contentWidth = body.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
-              return Math.abs(contentWidth - node.getBoundingClientRect().width);
-            })).toBeLessThanOrEqual(1);
+            await expect
+              .poll(() =>
+                explorer.evaluate((node) => {
+                  const body = node.parentElement!;
+                  const styles = getComputedStyle(body);
+                  const contentWidth = body.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
+                  return Math.abs(contentWidth - node.getBoundingClientRect().width);
+                }),
+              )
+              .toBeLessThanOrEqual(1);
             await capture("module", id);
             await notesList.getByRole("button", { name: "关闭", exact: true }).click();
             await expect(notesList).toBeHidden();
@@ -165,7 +178,10 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
         await card.scrollIntoViewIfNeeded();
         await capture("card", id);
         if (id === "versioning") {
-          const instance = await board.locator("[data-instance-id]").filter({ has: page.getByTestId("card-versioning-git") }).getAttribute("data-instance-id");
+          const instance = await board
+            .locator("[data-instance-id]")
+            .filter({ has: page.getByTestId("card-versioning-git") })
+            .getAttribute("data-instance-id");
           expect(instance).toBeTruthy();
           versionCards.set(name, instance!);
         }

@@ -34,9 +34,15 @@ for (const dep of ["node_modules", "resources"]) symlinkSync(path.join(source, d
 symlinkSync(path.resolve(source, "../../examples"), path.join(directory, "examples"), "dir");
 const privateChunk = path.join(shadow, chunk);
 if (!realpathSync(privateChunk).startsWith(realpathSync(shadow) + path.sep)) throw new Error("Expected a private renderer chunk");
-writeFileSync(privateChunk, original.replace(hook, () => replacement));
-writeFileSync(path.join(directory, "playwright.config.mjs"), `export default {
+writeFileSync(
+  privateChunk,
+  original.replace(hook, () => replacement),
+);
+writeFileSync(
+  path.join(directory, "playwright.config.mjs"),
+  `export default {
   testDir: ${JSON.stringify(import.meta.dirname)}, testMatch: 'date-segment-options.probe.ts',
   workers: 1, timeout: 180000, reporter: 'list'
-};\n`);
+};\n`,
+);
 console.log(JSON.stringify({ shadow, chunk, build: JSON.parse(readFileSync(path.join(shadow, "out/build-info.json"), "utf8")) }));

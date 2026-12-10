@@ -2,7 +2,7 @@ import { OccurrenceDetailSchema, PlanHistoryPageSchema, PlanListPageSchema, Plan
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { initializeMcp, issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -756,12 +756,18 @@ describe("Engine 启动与关闭", () => {
     const e1 = await boot({ vaultPath: dir, create: true });
     engines.push(e1);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
-    const call = (e: RunningEngine, capability: string, input: unknown): Promise<R> =>
-      post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: randomUUID() }) as unknown as Promise<R>;
+    const call = (e: RunningEngine, capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: randomUUID() }) as unknown as Promise<R>;
     const t = (await call(e1, "tasks.create", { title: "到点提醒", type: "human" })).data as { id: string };
     const intentId = randomUUID();
     const dueAt = Date.now() + 1_200;
-    const reminder = await call(e1, "automations.plans.createUser", { actionId: "tasks.todo.remind", target: { kind: "task", id: t.id }, trigger: { kind: "once", at: new Date(dueAt).toISOString() }, params: {}, intent: "enabled", intentId });
+    const reminder = await call(e1, "automations.plans.createUser", {
+      actionId: "tasks.todo.remind",
+      target: { kind: "task", id: t.id },
+      trigger: { kind: "once", at: new Date(dueAt).toISOString() },
+      params: {},
+      intent: "enabled",
+      intentId,
+    });
     expect(reminder.ok).toBe(true);
     await e1.shutdown();
     engines.pop();
@@ -806,16 +812,12 @@ describe("Engine 启动与关闭", () => {
       const { planId, revision } = (started.data as unknown as { plan: { planId: string; revision: string } }).plan;
       const intentId = randomUUID();
       const scheduledFor = new Date(Date.now() + 3_000).toISOString();
-      const moved = await call(
-        original,
-        "automations.plans.update",
-        {
-          planId,
-          expectedRevision: revision,
-          intentId,
-          patch: { "trigger.at": scheduledFor },
-        },
-      );
+      const moved = await call(original, "automations.plans.update", {
+        planId,
+        expectedRevision: revision,
+        intentId,
+        patch: { "trigger.at": scheduledFor },
+      });
       expect(moved).toMatchObject({ ok: true, data: { outcome: "completed", plan: { planId, revision: expect.any(String) } } });
       const updated = await call(original, "home.focus.get", {});
       const ref = (updated.data as unknown as { plan: { planId: string; revision: string } }).plan;
@@ -1005,17 +1007,14 @@ describe("Engine 启动与关闭", () => {
         await expect.poll(waiting, { timeout: 15_000 }).toMatchObject({ active: true, n: 1 });
         expect(await reminders()).toEqual([]);
         const intentId = randomUUID();
-        const result = await call(
-          "automations.plans.createUser",
-          {
-            actionId: "homecli.observe.status",
-            target: { kind: "homecli-observation", id: s.id },
-            trigger: { kind: "interval", every: 1, unit: "seconds" },
-            params: { title: "需要核对原会话", condition: "waiting_input", seconds: 1, stopAtTerminal: true, effect: "both" },
-            intent: "enabled",
-            intentId,
-          },
-        );
+        const result = await call("automations.plans.createUser", {
+          actionId: "homecli.observe.status",
+          target: { kind: "homecli-observation", id: s.id },
+          trigger: { kind: "interval", every: 1, unit: "seconds" },
+          params: { title: "需要核对原会话", condition: "waiting_input", seconds: 1, stopAtTerminal: true, effect: "both" },
+          intent: "enabled",
+          intentId,
+        });
         expect(result).toMatchObject({ ok: true, data: { outcome: "completed", plan: { scheduleSummary: "每 1 秒" } } });
         await expect.poll(reminders, { timeout: 12_000 }).toEqual([
           expect.objectContaining({
@@ -1328,7 +1327,7 @@ describe("Engine 启动与关闭", () => {
   }, 30_000);
   test("ACC-SY-08：导出受管数据包 → 在新目录导入：Markdown 与保险箱密文哈希一致，保险箱用原主密码解锁；导出结果的 SHA-256 与文件一致", async () => {
     const { createHash } = await import("node:crypto");
-    const { mkdirSync, readdirSync, statSync } = await import("node:fs");
+    const { mkdirSync, statSync } = await import("node:fs");
     const pluginVault = tmp();
     seedPluginPreferences(pluginVault, { safe: true });
     const e = await boot({ vaultPath: pluginVault, create: true });
@@ -1528,7 +1527,9 @@ describe("Engine 启动与关闭", () => {
     const plans = async () => {
       const result = await post(e, e.rendererToken, { capability: "automations.plans.list", input: { limit: 100 }, requestId: randomUUID() });
       expect(result.ok).toBe(true);
-      return PlanListPageSchema.parse(result.data).plans.map(({ planId, revision }) => ({ planId, revision })).sort((a, b) => a.planId.localeCompare(b.planId));
+      return PlanListPageSchema.parse(result.data)
+        .plans.map(({ planId, revision }) => ({ planId, revision }))
+        .sort((a, b) => a.planId.localeCompare(b.planId));
     };
     const before = await plans();
     expect(before.length).toBeGreaterThan(0);

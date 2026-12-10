@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Context } from "@huhu/cordis";
-import { bindCapability, defineCapability as def, type CapabilityContext, type HuhuApi, type WebSessionGeneration } from "@huhu/kernel";
+import { bindCapability, type CapabilityContext, type HuhuApi, type WebSessionGeneration } from "@huhu/kernel";
 import { isAgentTool, vaultWorkspaceDirectory, workspaceStamp } from "./tool-access.js";
 import { errors, HuhuError, isWorkbenchCaller, HcObservationTarget, type TaskFinalDispatchAdmission } from "@huhu/contracts";
 import { filesystemIdentity, machineId, protectedKindOf } from "@huhu/vault";

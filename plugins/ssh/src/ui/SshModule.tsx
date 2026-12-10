@@ -989,6 +989,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           {(presentation) =>
             dismissed !== trust.promptId && (
               <HostKeyDialog
+                presentation={presentation}
                 key={trust.promptId}
                 prompt={trust}
                 changed={challenge?.state === "key-changed"}

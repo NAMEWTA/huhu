@@ -59,7 +59,8 @@ async function runOnDesktop(evidence: UxMotionEvidence, journey: (page: Page, ev
   });
 }
 
-test("UX12 Electron · 三模块连续切换打断交叉渐变", async ({}, testInfo) => {
+test("UX12 Electron · 三模块连续切换打断交叉渐变", async () => {
+  const testInfo = test.info();
   await runOnDesktop(uxMotionEvidence(testInfo, "electron-module-interruption"), async (page, evidence) => {
     const rail = page.getByRole("navigation", { name: "功能图标栏" });
     const surface = ".shell-page-surface";
@@ -103,7 +104,8 @@ test("UX12 Electron · 三模块连续切换打断交叉渐变", async ({}, test
   });
 });
 
-test("UX12 Electron · 账本总览卡片真实拖拽重排", async ({}, testInfo) => {
+test("UX12 Electron · 账本总览卡片真实拖拽重排", async () => {
+  const testInfo = test.info();
   await runOnDesktop(uxMotionEvidence(testInfo, "electron-sortable"), async (page, evidence) => {
     await enterMotionModule(page, "账本");
     await page.getByTestId("ledger-nav-overview").click();
@@ -153,7 +155,8 @@ test("UX12 Electron · 账本总览卡片真实拖拽重排", async ({}, testInf
   });
 });
 
-test("UX12 Electron · 知识库图片头图滚动收起和恢复", async ({}, testInfo) => {
+test("UX12 Electron · 知识库图片头图滚动收起和恢复", async () => {
+  const testInfo = test.info();
   await runOnDesktop(
     uxMotionEvidence(testInfo, "electron-image-header"),
     async (page, evidence) => {

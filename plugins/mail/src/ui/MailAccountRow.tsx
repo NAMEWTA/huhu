@@ -21,7 +21,6 @@ export function MailAccountRow({
   unread,
   status,
   busy,
-  oauth,
   onSelect,
   onRefresh,
   onManage,
@@ -32,7 +31,6 @@ export function MailAccountRow({
   unread: number | undefined;
   status?: MailAccountStatus;
   busy: boolean;
-  oauth?: boolean;
   onSelect(): void;
   onRefresh?: () => void;
   onManage?(kind: MailAccountAction, trigger: HTMLButtonElement): void;

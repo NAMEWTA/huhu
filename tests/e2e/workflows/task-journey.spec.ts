@@ -290,7 +290,11 @@ test("C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生
     const configHome = path.join(runtime, "config");
     await mkdir(path.join(configHome, "huhu"), { recursive: true });
     await writeFile(path.join(configHome, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 1, retained: 2 }));
-    desktop = await openApp({ HUHU_CODEX_DISPATCH_HOME: privateHome, HUHU_CODEX_DISPATCH_BIN: provider, HUHU_HOMECLI_HC_BIN: coreBin, XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: configHome }, withPluginChoices({ homecli: true }), process.env["HUHU_C01_DESKTOP_APP"]);
+    desktop = await openApp(
+      { HUHU_CODEX_DISPATCH_HOME: privateHome, HUHU_CODEX_DISPATCH_BIN: provider, HUHU_HOMECLI_HC_BIN: coreBin, XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: configHome },
+      withPluginChoices({ homecli: true }),
+      process.env["HUHU_C01_DESKTOP_APP"],
+    );
     const { app, page } = desktop;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(960, 600));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -729,9 +733,7 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await dialog.getByRole("button", { name: "重试", exact: true }).click();
     await expect(dialog).toContainText("Europe/London");
 
-    const responseFor = (capability: string) => page.waitForResponse((response) =>
-      response.url().endsWith("/api/v1/call") && response.request().method() === "POST" && response.request().postDataJSON()?.capability === capability
-    );
+    const responseFor = (capability: string) => page.waitForResponse((response) => response.url().endsWith("/api/v1/call") && response.request().method() === "POST" && response.request().postDataJSON()?.capability === capability);
     const nextPreview = responseFor("automations.plans.preview");
     await call("settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
     const previewResponse = await nextPreview;
@@ -757,9 +759,14 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await expect.poll(read).toMatchObject({ intent: "enabled", nextAt: preview.next[0], policy: { fieldValues: { "params.text": { safeValue: "启用后编辑" } } } });
     const saved = await read();
     await text.fill("编辑器里的旧草稿");
-    const concurrent = PlanMutationResultSchema.parse(await call("automations.plans.update", {
-      planId: saved.planId, expectedRevision: saved.revision, intentId: randomUUID(), patch: { "params.text": "其他窗口已保存" },
-    }));
+    const concurrent = PlanMutationResultSchema.parse(
+      await call("automations.plans.update", {
+        planId: saved.planId,
+        expectedRevision: saved.revision,
+        intentId: randomUUID(),
+        patch: { "params.text": "其他窗口已保存" },
+      }),
+    );
     if (concurrent.outcome !== "completed") throw new Error("另一窗口未能保存提醒");
     await expect(inspector.getByText("当前值：其他窗口已保存", { exact: true })).toBeVisible();
     await expect(inspector.getByText("本次修改：编辑器里的旧草稿", { exact: true })).toBeVisible();
@@ -977,10 +984,17 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
         const available = await call<{ id: string; installed: boolean; headless: boolean; path?: string }[]>("homecli.runtime.catalog.refresh");
         expect(available.find(({ id }) => id === "codex")).toMatchObject({ installed: true, headless: true, path: provider });
         const source = await call<TaskDto>("tasks.agent.create", {
-          title: "候选包新模板", body: "只回复 TEMPLATE-JOURNEY-RESULT",
+          title: "候选包新模板",
+          body: "只回复 TEMPLATE-JOURNEY-RESULT",
           execution: { provider: "codex", spaceId: space!.id, target: { mode: "new" } },
         });
-        const template = await createUserPlan(call, { actionId: TASK_AUTOMATION_ACTIONS.template, target: scan.target, trigger: { kind: "cron", expression: "0 0 1 1 *" }, params: { template: { kind: "task", id: source.id } }, intent: "enabled" });
+        const template = await createUserPlan(call, {
+          actionId: TASK_AUTOMATION_ACTIONS.template,
+          target: scan.target,
+          trigger: { kind: "cron", expression: "0 0 1 1 *" },
+          params: { template: { kind: "task", id: source.id } },
+          intent: "enabled",
+        });
         const intent = { planId: template.planId, expectedRevision: template.revision, intentId: randomUUID() };
         const invocation = PlanMutationResultSchema.parse(await call("automations.plans.runNow", intent));
         if (invocation.outcome !== "admitted") throw new Error("模板未获受理：" + JSON.stringify(invocation));
@@ -995,7 +1009,12 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
         await expect.poll(async () => (await templateTask()).comments.filter(({ event }) => event === "result"), { timeout: 45_000 }).toMatchObject([{ run: created.runId, body: "TEMPLATE-JOURNEY-RESULT" }]);
         expect(await templateTask()).toMatchObject({ title: "候选包新模板", body: "只回复 TEMPLATE-JOURNEY-RESULT", origin: { kind: "automation", ruleId: template.planId, activationId: invocation.occurrence.occurrenceId } });
         expect(templateResponses.requests).toHaveLength(1);
-        await page.getByTestId("task-row").filter({ visible: true }).and(page.locator(`[data-task-id="${created.taskId}"]`)).getByTestId("task-open").click();
+        await page
+          .getByTestId("task-row")
+          .filter({ visible: true })
+          .and(page.locator(`[data-task-id="${created.taskId}"]`))
+          .getByTestId("task-open")
+          .click();
         const templateDetail = page.getByTestId("task-detail");
         await expect(templateDetail).toHaveAttribute("data-detail-task-id", created.taskId);
         await expect(templateDetail.getByTestId("task-timeline")).toContainText("TEMPLATE-JOURNEY-RESULT");
@@ -2086,10 +2105,12 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
 
       const { plan: scan, draft } = await createTaskScan(call, "nx10", { kind: "cron", expression: "0 0 1 1 *" });
       const preview = () => call("automations.plans.preview", draft);
-      expect(await preview()).toMatchObject({ details: {
-        candidates: [],
-        skipped: expect.arrayContaining([expect.objectContaining({ title: agent.title, reason: "task-blocked", detail: expect.stringContaining(before.title) })]),
-      } });
+      expect(await preview()).toMatchObject({
+        details: {
+          candidates: [],
+          skipped: expect.arrayContaining([expect.objectContaining({ title: agent.title, reason: "task-blocked", detail: expect.stringContaining(before.title) })]),
+        },
+      });
       expect(await listDispatches(call, agent.id)).toEqual([]);
       expect(responses.requests).toHaveLength(0);
 
@@ -2125,9 +2146,11 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
       const [dispatch] = await listDispatches(call, agent.id);
       expect(dispatch).toMatchObject({ taskId: agent.id, dispatchId: expect.any(String), runId: expect.any(String), attempt: 1 });
       const dispatchIdentity = { taskId: agent.id, dispatchId: dispatch!.dispatchId, runId: dispatch!.runId };
-      await expect.poll(() => call("tasks.automation.receipt", { operationRef: activation.occurrence.operationRef })).toMatchObject({
-        executions: [{ receipt: dispatchIdentity }],
-      });
+      await expect
+        .poll(() => call("tasks.automation.receipt", { operationRef: activation.occurrence.operationRef }))
+        .toMatchObject({
+          executions: [{ receipt: dispatchIdentity }],
+        });
       await expectTaskResult(call, agent, marker);
       const runs = () => call<TaskRunSummary[]>("tasks.runs", { id: agent.id });
       await expect

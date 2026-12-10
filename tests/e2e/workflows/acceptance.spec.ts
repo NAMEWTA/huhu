@@ -2763,7 +2763,8 @@ test("GitPlan：完整同步与拉取在中心各有一个可修改的计划", a
     expect(currentRevision).not.toBe(pull.revision);
     const staleIntent = randomUUID();
     expect(await call("automations.plans.resume", { planId: pull.planId, expectedRevision: pull.revision, intentId: staleIntent })).toMatchObject({
-      ok: true, data: { outcome: "not-accepted", error: { kind: "revision-conflict", currentRevision } },
+      ok: true,
+      data: { outcome: "not-accepted", error: { kind: "revision-conflict", currentRevision } },
     });
     expect(await call("sync.get")).toMatchObject({
       ok: true,

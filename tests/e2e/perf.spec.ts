@@ -892,16 +892,19 @@ test("F09 Agent 历史分页与原记录预览", async () => {
       writeFileSync(file, jsonl({ type: "session", version: 3, id, cwd }, { type: "message", message: { role: "user", content: title } }));
       return file;
     };
-    fixture = await openApp({ CODEX_HOME: codex, PI_CODING_AGENT_SESSION_DIR: pi, CLAUDE_CONFIG_DIR: path.join(directory, "empty") }, withPluginChoices({ homecli: true }, (vault) => {
-      const cwd = realpathSync(vault);
-      const old = new Date("2026-09-01T00:00:00Z");
-      for (const file of [writeCodex(cwd, "f09-codex", "Codex 原有记录"), writePi(cwd, "f09-pi", "Pi 原有记录")]) utimesSync(file, old, old);
-      for (let index = 0; index < 2_001; index++) {
-        writeCodex(directory, `outside-${index}`, "异 Space");
-        writePi(directory, `outside-${index}`, "异 Space");
-      }
-      for (let index = 0; index < 50; index++) writePi(cwd, `inside-${index}`, `较新记录 ${index}`);
-    }));
+    fixture = await openApp(
+      { CODEX_HOME: codex, PI_CODING_AGENT_SESSION_DIR: pi, CLAUDE_CONFIG_DIR: path.join(directory, "empty") },
+      withPluginChoices({ homecli: true }, (vault) => {
+        const cwd = realpathSync(vault);
+        const old = new Date("2026-09-01T00:00:00Z");
+        for (const file of [writeCodex(cwd, "f09-codex", "Codex 原有记录"), writePi(cwd, "f09-pi", "Pi 原有记录")]) utimesSync(file, old, old);
+        for (let index = 0; index < 2_001; index++) {
+          writeCodex(directory, `outside-${index}`, "异 Space");
+          writePi(directory, `outside-${index}`, "异 Space");
+        }
+        for (let index = 0; index < 50; index++) writePi(cwd, `inside-${index}`, `较新记录 ${index}`);
+      }),
+    );
     const { page } = fixture;
     await engineReady(page);
     const [space] = await engineCall<{ id: string }[]>(page, "homecli.workspaces.local.list", {});

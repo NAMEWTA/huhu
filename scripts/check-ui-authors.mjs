@@ -201,15 +201,17 @@ function cssDiagnostics(sources, plugins) {
       let groups = [[]];
       for (let ancestor = rule; ancestor; ancestor = ancestor.parent) {
         if (ancestor.type !== "rule") continue;
-        const selectors = selectorParser().astSync(ancestor.selector).nodes.map((selector) => {
-          const nodes = [];
-          selector.walk((node) => {
-            if (node.type !== "class" && node.type !== "attribute") return;
-            nodes.push(node);
-            if (ancestor === rule && node.type === "class" && file.startsWith("plugins/") && !node.value.startsWith("hu-")) pluginClasses.add(node.value);
+        const selectors = selectorParser()
+          .astSync(ancestor.selector)
+          .nodes.map((selector) => {
+            const nodes = [];
+            selector.walk((node) => {
+              if (node.type !== "class" && node.type !== "attribute") return;
+              nodes.push(node);
+              if (ancestor === rule && node.type === "class" && file.startsWith("plugins/") && !node.value.startsWith("hu-")) pluginClasses.add(node.value);
+            });
+            return nodes;
           });
-          return nodes;
-        });
         groups = groups.flatMap((children) => selectors.map((parents) => parents.concat(children)));
       }
       rules.push({ file, rule, groups });

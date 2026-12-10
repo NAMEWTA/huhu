@@ -243,9 +243,12 @@ test("UX06：快速捕获的斜线菜单在模态框内，保存中文正文、�
 test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原任务和投递", async () => {
   test.setTimeout(60_000);
   const notice = "待处理验收通知";
-  const { page, vault, close } = await openApp({}, withPluginChoices({ homecli: true, inbox: true, mail: true }, (dir) => {
-    new NotificationStore(path.join(dir, ".huhu", "notifications.ndjson")).create({ title: notice, module: "tasks" });
-  }));
+  const { page, vault, close } = await openApp(
+    {},
+    withPluginChoices({ homecli: true, inbox: true, mail: true }, (dir) => {
+      new NotificationStore(path.join(dir, ".huhu", "notifications.ndjson")).create({ title: notice, module: "tasks" });
+    }),
+  );
   let browser: Browser | undefined;
   try {
     await engineReady(page);

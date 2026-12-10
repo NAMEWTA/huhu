@@ -1,4 +1,3 @@
-import type { LucideIcon } from "lucide-react";
 import type { IconButtonProps } from "./ui.js";
 
 interface NewTabIconLinkProps extends Pick<IconButtonProps, "icon" | "label" | "size" | "controlSize"> {

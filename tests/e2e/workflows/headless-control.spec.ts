@@ -93,6 +93,7 @@ async function fixture(directory: string) {
 }
 
 const test = base.extend<{ resident: Awaited<ReturnType<typeof fixture>> }>({
+  // oxlint-disable-next-line no-empty-pattern -- Playwright requires fixture dependency destructuring.
   resident: async ({}, use) => {
     const dir = mkdtempSync(path.join(tmpdir(), "huhu-headless-e2e-"));
     try {

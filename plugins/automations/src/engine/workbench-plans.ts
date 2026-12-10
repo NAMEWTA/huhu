@@ -80,8 +80,7 @@ export function registerWorkbenchPlans(api: HuhuApi, deliveries: ReminderDeliver
       if (sessions === service) sessions = undefined;
     };
   });
-  const promptAvailable = (spaceId: string, provider: unknown) =>
-    sessions?.hasSpace(spaceId) && typeof provider === "string" && sessions.hasProvider(provider);
+  const promptAvailable = (spaceId: string, provider: unknown) => sessions?.hasSpace(spaceId) && typeof provider === "string" && sessions.hasProvider(provider);
   api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, (host) => {
     host.registerAction(prompt, {
       verifyObject: (_selector, target) => (sessions?.hasSpace(target.id) ? "allowed" : "not-owned"),

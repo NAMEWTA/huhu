@@ -34,7 +34,7 @@ export async function ledgerEngine(directory: string, readOnly = false, clock?: 
     },
   });
   const plugins = new PluginManager(lifecycle.root, lifecycle.facade, events, {
-    selection: (id) => (id === "ledger" || id === "automations") ? { source: "user", enabled: true } : { source: "default" },
+    selection: (id) => (id === "ledger" || id === "automations" ? { source: "user", enabled: true } : { source: "default" }),
   });
   let runtime: PlanScheduler | undefined;
   const zone = options?.zone ?? (() => "Asia/Taipei");
@@ -46,7 +46,11 @@ export async function ledgerEngine(directory: string, readOnly = false, clock?: 
       apply(context, api) {
         runtime = applyPlanRuntime(context, api, {
           gate: new ScheduleGate(new VaultFiles(vault.stateDir, undefined, readOnly), now),
-          now, timeZone: zone, sourceReason: (id) => plugins.status(id)?.reasonCode, autostart: false, actionIds: () => [DOMAIN_AUTOMATION_ACTIONS.recurring],
+          now,
+          timeZone: zone,
+          sourceReason: (id) => plugins.status(id)?.reasonCode,
+          autostart: false,
+          actionIds: () => [DOMAIN_AUTOMATION_ACTIONS.recurring],
         });
       },
     });

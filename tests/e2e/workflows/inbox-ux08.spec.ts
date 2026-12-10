@@ -31,7 +31,8 @@ const captureByTitle = async (page: Page, title: string) => {
 const detailOf = (page: Page, capture: Capture) => inbox(page).locator(`[data-layer="active"] article[data-detail-capture-id="${capture.id}"]`);
 const undoAction = (page: Page, message: string) => page.locator("[data-sonner-toast]").filter({ hasText: message }).getByRole("button", { name: "撤销", exact: true });
 
-test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达", async ({}, testInfo) => {
+test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达", async () => {
+  const testInfo = test.info();
   test.setTimeout(150_000);
   const desktop = await openUxMotionApp();
   const { page } = desktop;

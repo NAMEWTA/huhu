@@ -474,7 +474,8 @@ export function ForwardingPanel({ hosts, hostId, onReview, onPlan }: { hosts: Ho
       {selected?.prompt && !editor && !deleting && (
         <DialogPresence key={selected.prompt.promptId}>
           {(presentation) =>
-            selected.prompt && reviewId === selected.id && (
+            selected.prompt &&
+            reviewId === selected.id && (
               <HostKeyDialog
                 presentation={presentation}
                 key={selected.prompt.promptId}

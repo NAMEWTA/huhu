@@ -89,7 +89,7 @@ test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居�
 });
 
 test("扩展命令等待当前 Vault 的列表，停用时从已打开的搜索面板移除", async () => {
-  const call = vi.fn(async (name: string) => name === "plugins.commands.list" ? [{ pluginId: "sample", id: "clip", title: "样例命令" }] : { result: "完成" });
+  const call = vi.fn(async (name: string) => (name === "plugins.commands.list" ? [{ pluginId: "sample", id: "clip", title: "样例命令" }] : { result: "完成" }));
   await mount({ vaultId: "vault-a", call } as unknown as EngineClient);
   await modK();
   expect(call).not.toHaveBeenCalled();

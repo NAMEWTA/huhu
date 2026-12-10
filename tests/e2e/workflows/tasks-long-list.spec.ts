@@ -53,7 +53,8 @@ async function chromiumAxNode(page: Page, selector: string) {
   }
 }
 
-test("UX06 千条任务在三种密度下可滚动、顺序键盘导航和批选", async ({}, testInfo) => {
+test("UX06 千条任务在三种密度下可滚动、顺序键盘导航和批选", async () => {
+  const testInfo = test.info();
   test.setTimeout(180_000);
   const { app, page, close } = await openUxMotionApp();
   try {

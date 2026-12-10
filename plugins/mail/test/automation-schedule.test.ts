@@ -2,15 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import {
-  OccurrenceDetailSchema,
-  PlanHistoryPageSchema,
-  PlanListPageSchema,
-  PlanMutationResultSchema,
-  PlanPreviewSchema,
-  type PlanDraft,
-  type PlanRef,
-} from "@huhu/contracts";
+import { OccurrenceDetailSchema, PlanHistoryPageSchema, PlanListPageSchema, PlanMutationResultSchema, PlanPreviewSchema, type PlanDraft, type PlanRef } from "@huhu/contracts";
 import { ModuleCredentials } from "@huhu/kernel";
 import { afterEach, assert, beforeEach, expect, test, vi } from "vitest";
 import type { PlanScheduler } from "../../automations/src/engine/plan-scheduler.js";
@@ -41,7 +33,10 @@ vi.mock("../../automations/src/engine/index.js", async (original) => {
   };
 });
 
-beforeEach(() => { clock.now = start; clock.runtime = undefined; });
+beforeEach(() => {
+  clock.now = start;
+  clock.runtime = undefined;
+});
 afterEach(async () => {
   for (const dispose of fixtures.splice(0).reverse()) await dispose();
   vi.restoreAllMocks();
@@ -163,22 +158,26 @@ test("account plans are independently scheduled, preserved while Mail is disable
   expect(await occurrence(engine, manual.occurrence.occurrenceId)).toMatchObject({ effects: [{ domainRef: a.target, safeSummary: expect.stringContaining("2 个目录") }] });
 
   await call(engine, "plugins.setEnabled", { id: "mail", enabled: false });
-  expect(await plans()).toEqual(expect.arrayContaining([
-    expect.objectContaining({ planId: a.planId, state: "blocked", availability: { state: "blocked", reason: "plugin-disabled", sourceReason: expect.any(String) } }),
-    expect.objectContaining({ planId: b.planId, state: "blocked" }),
-  ]));
+  expect(await plans()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ planId: a.planId, state: "blocked", availability: { state: "blocked", reason: "plugin-disabled", sourceReason: expect.any(String) } }),
+      expect.objectContaining({ planId: b.planId, state: "blocked" }),
+    ]),
+  );
   await tick(start + 15 * 60_000);
   expect(before(second.imap)).toBe(oldB);
   await engine.shutdown();
   engine = await fixture.open();
   await call(engine, "plugins.setEnabled", { id: "mail", enabled: true });
-  await expect.poll(() => call(engine, "mail.sync.settings")).toMatchObject({
-    available: true,
-    accounts: expect.arrayContaining([
-      expect.objectContaining({ accountId: a.target.id, minutes: 1, plan: expect.objectContaining({ planId: a.planId, intent: "paused" }) }),
-      expect.objectContaining({ accountId: b.target.id, minutes: 15, plan: expect.objectContaining({ planId: b.planId, intent: "enabled" }) }),
-    ]),
-  });
+  await expect
+    .poll(() => call(engine, "mail.sync.settings"))
+    .toMatchObject({
+      available: true,
+      accounts: expect.arrayContaining([
+        expect.objectContaining({ accountId: a.target.id, minutes: 1, plan: expect.objectContaining({ planId: a.planId, intent: "paused" }) }),
+        expect.objectContaining({ accountId: b.target.id, minutes: 15, plan: expect.objectContaining({ planId: b.planId, intent: "enabled" }) }),
+      ]),
+    });
 
   const key = { accountId: first.accountId, expectedRevision: first.revision };
   const { impactKey } = await call<{ impactKey: string }>(engine, "mail.accounts.previewRemoval", key);
@@ -209,7 +208,10 @@ test("preview and stale, removed, unconfigured or expired drafts do not send; re
   const deleted = await create(engine, draftPlan(deletedDraft, due));
   await call(engine, "mail.drafts.discard", { draftId: deletedDraft.draftId, expectedRevision: deletedDraft.revision });
   const changed = await save(engine, sender.accountId, [refused], original.draftId, original.revision);
-  expect(await mutate(engine, "update", { ...operation(editable), patch: { "params.confirmedRevision": changed.revision } })).toMatchObject({ outcome: "not-accepted", error: { kind: "field-validation", fields: [{ path: "params.confirmedRevision", reason: "fixed" }] } });
+  expect(await mutate(engine, "update", { ...operation(editable), patch: { "params.confirmedRevision": changed.revision } })).toMatchObject({
+    outcome: "not-accepted",
+    error: { kind: "field-validation", fields: [{ path: "params.confirmedRevision", reason: "fixed" }] },
+  });
   expect(await mutate(engine, "runNow", operation(editable))).toMatchObject({ outcome: "not-accepted" });
   await expect(call(engine, "mail.drafts.reconfirmSchedule", { ...operation(editable), draftId: deletedDraft.draftId, confirmedRevision: changed.revision })).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
   const reconfirm = { ...operation(editable), draftId: original.draftId, confirmedRevision: changed.revision, scheduledFor: displayAt(due + 150_000) };

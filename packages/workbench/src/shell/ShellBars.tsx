@@ -55,12 +55,8 @@ export function ShellStatusBar({ ui }: { ui: StoreApi<UiState> }) {
   return (
     <>
       <div className="row">
-        <ContentButton onClick={() => open("plugins")}>
-          {plugins.data ? `${active} 个插件` : "插件状态"}
-        </ContentButton>
-        <ContentButton onClick={() => open("gateway")}>
-          MCP {gw.data?.mcp.enabled ? "已开启" : "已关闭"}
-        </ContentButton>
+        <ContentButton onClick={() => open("plugins")}>{plugins.data ? `${active} 个插件` : "插件状态"}</ContentButton>
+        <ContentButton onClick={() => open("gateway")}>MCP {gw.data?.mcp.enabled ? "已开启" : "已关闭"}</ContentButton>
       </div>
       <div className="row">
         <ContentButton onClick={() => ui.getState().setPaletteOpen(true)}>

@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, assert, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { HerdrError, type CoreHello, type HerdrClient } from "@huhu/herdr-client";
-import { filesystemIdentity } from "@huhu/vault";
 import { launchHash } from "../src/engine/launch-binding.js";
 import { CodexDispatch } from "../src/engine/codex-dispatch.js";
 import { HerdrCore } from "../src/engine/herdr-core.js";
@@ -18,7 +17,6 @@ import { createHomecliTerminal } from "../src/engine/homecli-terminal.js";
 import { shellCommand } from "../src/shared/shell.js";
 import { SpaceStore } from "../src/engine/spaces.js";
 import { mergeLaunchEnvironment, type AgentEnvironmentProfile } from "../src/engine/launch-environment.js";
-import type { SessionRecord } from "../src/engine/sessions.js";
 import { readHistoryEntry } from "../src/engine/history/scanner.js";
 
 const dirs: string[] = [];

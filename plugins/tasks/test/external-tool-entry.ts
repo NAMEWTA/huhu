@@ -33,7 +33,10 @@ export async function externalToolEntry(entry: ExternalEntry, engine: RunningEng
   const rpc = async (method: string, params: unknown) => {
     const response = await mcpRequest(endpoint, token, mcpRpc(method, params), session);
     expect(response.status).toBe(200);
-    const reply = (await response.json()) as { error?: { code: number; message: string }; result: { tools?: { name: string; inputSchema: unknown }[]; isError?: boolean; content?: { text: string }[]; structuredContent?: { data: unknown; opId?: string } } };
+    const reply = (await response.json()) as {
+      error?: { code: number; message: string };
+      result: { tools?: { name: string; inputSchema: unknown }[]; isError?: boolean; content?: { text: string }[]; structuredContent?: { data: unknown; opId?: string } };
+    };
     if (reply.error) throw Object.assign(new Error(reply.error.message), { code: reply.error.code });
     return reply.result;
   };

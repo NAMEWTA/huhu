@@ -217,7 +217,9 @@ async function githubDeliveryJourney(mode: "list" | "echo" | "success" | "schedu
     const getRuns = () => desktop<TaskRunSummary[]>("tasks.runs", { id });
     if (scheduled) {
       const scheduledFor = new Date(Date.now() + 6_000).toISOString();
-      const { plan: { planId, revision } } = await desktop<{ plan: PlanRef }>("automations.plans.createUser", {
+      const {
+        plan: { planId, revision },
+      } = await desktop<{ plan: PlanRef }>("automations.plans.createUser", {
         actionId: "tasks.followup.dispatch",
         target: { kind: "task", id },
         params: {},

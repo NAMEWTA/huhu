@@ -253,7 +253,9 @@ async function fixture(authorize = true) {
     requests,
     owners,
     attachments,
-    disablePlans: () => { plansEnabled = false; },
+    disablePlans: () => {
+      plansEnabled = false;
+    },
     revokeKey: (id: string) => keys.revoke(id),
     session: (caller: string, subject: string) => generation?.principal(caller, subject),
     removeGrant: (subject: string) => {

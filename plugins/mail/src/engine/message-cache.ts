@@ -687,10 +687,13 @@ export function registerMessageCache(
     const contentChanged = (snapshot: Snapshot) => {
       const previous = visibleMailboxEntries(before.snapshot);
       const current = visibleMailboxEntries(snapshot);
-      return previous.length !== current.length || current.some((entry, index) => {
-        const old = previous[index]!;
-        return old.source !== entry.source || !isDeepStrictEqual(old.summary, entry.summary);
-      });
+      return (
+        previous.length !== current.length ||
+        current.some((entry, index) => {
+          const old = previous[index]!;
+          return old.source !== entry.source || !isDeepStrictEqual(old.summary, entry.summary);
+        })
+      );
     };
     const marked = readOverrides(files, input.accountId).ids;
     const oldImap = before.record?.format === 1 ? before.record : before.record?.imap;

@@ -65,7 +65,20 @@ export class ActionRegistry {
     const entry = this.actions.get(id);
     if (!entry || !this.isCurrent(entry)) return undefined;
     const { definition, pluginId, origin, commandRevision, signal, handlers, verifyObject, availability, operationRef, missedPolicy, validatePlan, assertCurrent } = entry;
-    return { definition: structuredClone(definition), pluginId, origin, commandRevision, signal, handlers: { ...handlers }, verifyObject, ...(availability && { availability }), ...(operationRef && { operationRef }), missedPolicy, ...(validatePlan && { validatePlan }), assertCurrent };
+    return {
+      definition: structuredClone(definition),
+      pluginId,
+      origin,
+      commandRevision,
+      signal,
+      handlers: { ...handlers },
+      verifyObject,
+      ...(availability && { availability }),
+      ...(operationRef && { operationRef }),
+      missedPolicy,
+      ...(validatePlan && { validatePlan }),
+      assertCurrent,
+    };
   }
 
   listActions(): RegisteredAutomationAction[] {
@@ -183,27 +196,36 @@ export class ActionRegistry {
         assertCurrent();
         if (!callbacks.missedPolicy) return structuredClone(definition.missed.default);
         const policy = PlanMissedPolicySchema.parse(callbacks.missedPolicy(structuredClone(input)));
-        if (!definition.missed.allowed.some((maximum) => {
-          if (policy.kind === "skip") return maximum.kind === "skip";
-          if (policy.kind === "latest-within-grace") return maximum.kind === policy.kind && policy.graceMinutes <= maximum.graceMinutes;
-          return maximum.kind === policy.kind && policy.windowMinutes <= maximum.windowMinutes && policy.limit <= maximum.limit;
-        })) throw errors.invalidInput("错过策略超出动作声明范围");
+        if (
+          !definition.missed.allowed.some((maximum) => {
+            if (policy.kind === "skip") return maximum.kind === "skip";
+            if (policy.kind === "latest-within-grace") return maximum.kind === policy.kind && policy.graceMinutes <= maximum.graceMinutes;
+            return maximum.kind === policy.kind && policy.windowMinutes <= maximum.windowMinutes && policy.limit <= maximum.limit;
+          })
+        )
+          throw errors.invalidInput("错过策略超出动作声明范围");
         return policy;
       },
-      ...(callbacks.operationRef && { operationRef: (input: Parameters<NonNullable<ActionRegistrationHandlers["operationRef"]>>[0]) => {
-        assertCurrent();
-        const ref = callbacks.operationRef!(structuredClone(input));
-        if (typeof ref !== "string" || ref.length === 0 || ref.length > 256) throw errors.invalidInput("发生操作引用无效");
-        return ref;
-      } }),
-      ...(callbacks.validatePlan && { validatePlan: (input: Parameters<NonNullable<ActionRegistrationHandlers["validatePlan"]>>[0]) => {
-        assertCurrent();
-        return callbacks.validatePlan!(structuredClone(input)).map((error) => PlanFieldErrorSchema.parse(error));
-      } }),
-      ...(callbacks.availability && { availability: (input: Parameters<NonNullable<ActionRegistrationHandlers["availability"]>>[0]) => {
-        assertCurrent();
-        return callbacks.availability!(structuredClone(input));
-      } }),
+      ...(callbacks.operationRef && {
+        operationRef: (input: Parameters<NonNullable<ActionRegistrationHandlers["operationRef"]>>[0]) => {
+          assertCurrent();
+          const ref = callbacks.operationRef!(structuredClone(input));
+          if (typeof ref !== "string" || ref.length === 0 || ref.length > 256) throw errors.invalidInput("发生操作引用无效");
+          return ref;
+        },
+      }),
+      ...(callbacks.validatePlan && {
+        validatePlan: (input: Parameters<NonNullable<ActionRegistrationHandlers["validatePlan"]>>[0]) => {
+          assertCurrent();
+          return callbacks.validatePlan!(structuredClone(input)).map((error) => PlanFieldErrorSchema.parse(error));
+        },
+      }),
+      ...(callbacks.availability && {
+        availability: (input: Parameters<NonNullable<ActionRegistrationHandlers["availability"]>>[0]) => {
+          assertCurrent();
+          return callbacks.availability!(structuredClone(input));
+        },
+      }),
       verifyObject: async (selector, reference, principal) => {
         assertCurrent();
         if (principal.vaultId !== this.vaultId) return "not-owned";

@@ -117,7 +117,10 @@ const change = (client: EngineClient, panel: MonitorPanel, action: "start" | "pa
 const monitorPlans = (client: EngineClient) => client.call<{ plans: OwnedAutomationPlan["detail"][] }>("automations.plans.list", { limit: 100 });
 async function updatePlan(client: EngineClient, { planId, revision }: PlanRef, operation: "pause" | "resume" | "update", every?: number) {
   const result = await client.call<{ outcome: string; plan: OwnedAutomationPlan["detail"] }>(
-    `automations.plans.${operation}`, { planId, expectedRevision: revision, intentId: randomUUID(), ...(every !== undefined && { patch: { "trigger.every": every } }) }, opts);
+    `automations.plans.${operation}`,
+    { planId, expectedRevision: revision, intentId: randomUUID(), ...(every !== undefined && { patch: { "trigger.every": every } }) },
+    opts,
+  );
   expect(result.outcome).toBe("completed");
   return result.plan;
 }
@@ -386,7 +389,12 @@ test("dashboards share fastest sampling, allow browser reads and keep configurat
     const fast = await panel(client, { name: "Fast", note: "two hosts", hostIds: [win.id, linux.id], interval: 2, retention: 15 });
     const slow = await panel(client, { name: "Slow", note: "", hostIds: [linux.id], interval: 5, retention: 1440 });
     expect(await readPanel(client, fast.id)).toBeNull();
-    expect((await monitorPlans(client)).plans.filter(({ actionId }) => actionId === "ssh.monitor.sample").map(({ target }) => target.id).sort()).toEqual([fast.id, slow.id].sort());
+    expect(
+      (await monitorPlans(client)).plans
+        .filter(({ actionId }) => actionId === "ssh.monitor.sample")
+        .map(({ target }) => target.id)
+        .sort(),
+    ).toEqual([fast.id, slow.id].sort());
     expect(linux.server.conns).toHaveLength(0);
     const { plan: fastPlan } = await change(client, fast, "start");
     expect(fastPlan).toBeDefined();
@@ -456,12 +464,25 @@ test("dashboards share fastest sampling, allow browser reads and keep configurat
     await change(client, slow, "stop");
     await vi.waitFor(() => expect(linux.server.closed()).toBe(2), wait);
     const stopped = (await readPanel(client, slow.id))!.plan!;
-    expect(await client.call("automations.plans.resume", {
-      planId: stopped.planId, expectedRevision: stopped.revision, intentId: randomUUID(),
-    }, opts)).toMatchObject({ outcome: "not-accepted" });
+    expect(
+      await client.call(
+        "automations.plans.resume",
+        {
+          planId: stopped.planId,
+          expectedRevision: stopped.revision,
+          intentId: randomUUID(),
+        },
+        opts,
+      ),
+    ).toMatchObject({ outcome: "not-accepted" });
     const savedSlow = await panel(client, {
-      previous: { id: slow.id, expectedRevision: slow.revision }, expectedPlanRevision: stopped.revision,
-      name: slow.name, note: slow.note, hostIds: slow.hostIds, interval: 10, retention: slow.retention,
+      previous: { id: slow.id, expectedRevision: slow.revision },
+      expectedPlanRevision: stopped.revision,
+      name: slow.name,
+      note: slow.note,
+      hostIds: slow.hostIds,
+      interval: 10,
+      retention: slow.retention,
     });
     const reopened = await f.reopen();
     expect(await reopened.call("ssh.monitor.panels.list")).toMatchObject([
@@ -514,12 +535,18 @@ test("pausing a saved plan preserves its history while a Pane on the same connec
     await vi.waitFor(async () => {
       expect((await readPane(client, temporary.id)).host).toMatchObject({ state: "running", latest: expect.any(Object) });
     }, wait);
-    await vi.waitFor(async () => { await readPane(client, temporary.id); expect(host.reads()).toBeGreaterThan(initialReads); }, wait);
+    await vi.waitFor(async () => {
+      await readPane(client, temporary.id);
+      expect(host.reads()).toBeGreaterThan(initialReads);
+    }, wait);
     expect((await readPanel(client, saved.id))?.hosts[0]?.history).toEqual(persisted?.hosts[0]?.history);
     expect(await history()).toEqual(occurrences);
 
     holdNext = true;
-    await vi.waitFor(async () => { await readPane(client, temporary.id); expect(held).toBe(true); }, wait);
+    await vi.waitFor(async () => {
+      await readPane(client, temporary.id);
+      expect(held).toBe(true);
+    }, wait);
     await paneAction(client, temporary.id, "close");
     await vi.waitFor(() => expect(released).toBe(true), wait);
     await expect(readPane(client, temporary.id)).rejects.toMatchObject({ code: "NOT_FOUND" });

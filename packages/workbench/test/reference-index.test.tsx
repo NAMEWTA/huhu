@@ -20,7 +20,15 @@ test("两个编辑器共用目录快照，换库后旧补全函数使用新库�
     results[index] = useReferenceIndex();
     return null;
   }
-  const render = () => act(() => root.render(<><Editor index={0} /><Editor index={1} /></>));
+  const render = () =>
+    act(() =>
+      root.render(
+        <>
+          <Editor index={0} />
+          <Editor index={1} />
+        </>,
+      ),
+    );
   try {
     query.data = { revision: 1, entries: [{ path: "甲库文档.md", type: "file", size: 8, mtimeMs: 1 }] };
     await render();

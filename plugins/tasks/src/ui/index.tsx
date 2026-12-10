@@ -25,17 +25,29 @@ export function createTasksContributions(openTasks: (onOpen: () => void) => void
     };
   };
   return {
-    modules: [{
-      id: "tasks", plugin: "tasks", title: t.title, group: "primary", order: 30, icon: <ListTodo size={18} aria-hidden />,
-      component: (props) => <TasksModule {...props} onCreateReady={onCreateReady} />,
-    }] satisfies ModuleContribution[],
-    commands: [{
-      id: "tasks.new", plugin: "tasks", title: t.create,
-      run: () => openTasks(() => {
-        if (showEditor) showEditor();
-        else pending = true;
-      }),
-    }] satisfies CommandContribution[],
+    modules: [
+      {
+        id: "tasks",
+        plugin: "tasks",
+        title: t.title,
+        group: "primary",
+        order: 30,
+        icon: <ListTodo size={18} aria-hidden />,
+        component: (props) => <TasksModule {...props} onCreateReady={onCreateReady} />,
+      },
+    ] satisfies ModuleContribution[],
+    commands: [
+      {
+        id: "tasks.new",
+        plugin: "tasks",
+        title: t.create,
+        run: () =>
+          openTasks(() => {
+            if (showEditor) showEditor();
+            else pending = true;
+          }),
+      },
+    ] satisfies CommandContribution[],
     homeWidgets: [defineHomeWidgetContribution(tasksHomeWidget, 10, TasksHomeWidget, TasksHomeWidgetConfig)],
     homeWidgetSource: PluginManifestSchema.parse(manifest),
   };

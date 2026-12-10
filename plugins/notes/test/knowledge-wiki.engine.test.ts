@@ -85,10 +85,14 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     const intent = randomUUID();
     const receipt = await f.compile({}, intent);
     expect((await f.compile({}, intent)).occurrenceId).toBe(receipt.occurrenceId);
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { state: "success", occurrenceId: receipt.occurrenceId, manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 } }, lastSuccessful: { state: "success" } });
-    await expect.poll(() => f.call("automations.plans.readOccurrence", { occurrenceId: receipt.occurrenceId }), { timeout: 12_000 }).toMatchObject({
-      effects: [{ domainRef: { kind: "wiki-run", id: receipt.occurrenceId } }],
-    });
+    await expect
+      .poll(f.status, { timeout: 12_000 })
+      .toMatchObject({ latestAttempt: { state: "success", occurrenceId: receipt.occurrenceId, manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 } }, lastSuccessful: { state: "success" } });
+    await expect
+      .poll(() => f.call("automations.plans.readOccurrence", { occurrenceId: receipt.occurrenceId }), { timeout: 12_000 })
+      .toMatchObject({
+        effects: [{ domainRef: { kind: "wiki-run", id: receipt.occurrenceId } }],
+      });
     for (const entry of ["_schema.md", "_index.md", "USAGE.md", "entities", "topics", "relations", "metrics", "open_questions"]) {
       expect(existsSync(path.join(f.vault, "Wiki/vault", entry)), entry).toBe(true);
     }

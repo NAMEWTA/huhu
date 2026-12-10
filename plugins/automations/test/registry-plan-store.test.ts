@@ -469,7 +469,6 @@ test("readonly diagnostics preserve a real hot journal, WAL format, unreadable a
   expect(readFileSync(file)).toEqual(damaged);
 });
 
-
 test("工作台目录反映已启用动作、桌面限定创建与当前来源，工具不能读取", async () => {
   const env = await setup(temporaryVault());
   const desktopOnly = { ...action, actionId: "other.desktop", workbenchUse: "desktop" as const };
@@ -503,10 +502,12 @@ test("commits notify both workbench sessions once per projection, while replay, 
   const saved = completed(await env.mutate("createUser", command));
   await env.mutate("createUser", command);
   const original = addOccurrence(env.plans, saved, "acknowledged", "completed");
-  expect(() => env.plans.database.write((db) => {
-    db.prepare("UPDATE plans SET suspended = 1 WHERE plan_id = ?").run(saved.planId);
-    throw new Error("rollback");
-  })).toThrow();
+  expect(() =>
+    env.plans.database.write((db) => {
+      db.prepare("UPDATE plans SET suspended = 1 WHERE plan_id = ?").run(saved.planId);
+      throw new Error("rollback");
+    }),
+  ).toThrow();
   env.plans.database.write((db) => db.prepare("UPDATE plans SET suspended = suspended WHERE plan_id = ?").run(saved.planId));
   expect(env.pluginChanges).toEqual({ fixture: [saved.planId, saved.planId], other: [] });
   for (const updates of sessions) {
@@ -526,7 +527,7 @@ test("AW4 home aggregates visible plans and projects just the earliest ready row
   expect(await summary()).toEqual({ enabled: 0, blocked: 0, next: null });
   let reachable = true;
   const other = { ...action, actionId: "other.dynamic" };
-  env.other.registerAction(other, { ...env.callbacks, availability: () => reachable ? { state: "ready" } : { state: "blocked", reason: "connection-unavailable" } });
+  env.other.registerAction(other, { ...env.callbacks, availability: () => (reachable ? { state: "ready" } : { state: "blocked", reason: "connection-unavailable" }) });
   const firstDue = completed(await env.mutate("createUser", { ...draft, actionId: other.actionId, trigger: { ...draft.trigger, every: 1 }, intentId: randomUUID() }));
   const later = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
   const retired = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
@@ -544,8 +545,12 @@ test("AW4 home aggregates visible plans and projects just the earliest ready row
   } finally {
     prepare.mockRestore();
   }
-  const delegated = env.plans.summary({ caller: "desktop", subject: "desktop", signal: new AbortController().signal,
-    delegatedBy: { caller: "desktop", subject: "desktop", command: "fixture", pluginId: "other", vaultInstance: env.plans.executionScope().instance } });
+  const delegated = env.plans.summary({
+    caller: "desktop",
+    subject: "desktop",
+    signal: new AbortController().signal,
+    delegatedBy: { caller: "desktop", subject: "desktop", command: "fixture", pluginId: "other", vaultInstance: env.plans.executionScope().instance },
+  });
   expect(delegated).toEqual({ enabled: 1, blocked: 0, next: expected });
   reachable = false;
   expect(await summary()).toMatchObject({ enabled: 1000, blocked: 1, next: { actionId: action.actionId, revision: later.revision } });
@@ -569,7 +574,8 @@ test("home excludes other Vaults, counts foreign devices and disconnected owners
       ["disconnected", { scope: "connection", vaultId, machineId: machine, connectionId: "offline" }],
       ["connected", { scope: "connection", vaultId, machineId: machine, connectionId: "connected" }],
       ["other-vault", { scope: "vault", vaultId: "foreign-vault" }],
-    ] as const) insertPlan(db, { ...row, plan: { ...row.plan, planId: id, owner } });
+    ] as const)
+      insertPlan(db, { ...row, plan: { ...row.plan, planId: id, owner } });
   });
   expect(await env.call("summary", {})).toMatchObject({ enabled: 4, blocked: 2, next: { state: "scheduled" } });
   await env.close();

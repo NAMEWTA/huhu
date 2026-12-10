@@ -63,7 +63,20 @@ function readProgress(indicator: HTMLElement, fallback: number) {
  * A vertical gesture is left to the browser (touch-action: pan-y) and a drag only starts on the bar itself, so row
  * swipes inside a panel are never competed with. Reduced motion lands in the final state at once.
  */
-export function SwipeCategoryBar<T extends string = string>({ categories, value, onChange, label, renderPanel, panelLayout = "fill", toolbar, animateCounts = false, className = "", barClassName = "", panelClassName = "", testId }: SwipeCategoryBarProps<T>) {
+export function SwipeCategoryBar<T extends string = string>({
+  categories,
+  value,
+  onChange,
+  label,
+  renderPanel,
+  panelLayout = "fill",
+  toolbar,
+  animateCounts = false,
+  className = "",
+  barClassName = "",
+  panelClassName = "",
+  testId,
+}: SwipeCategoryBarProps<T>) {
   const { reduced } = useMotionPolicy();
   const baseId = React.useId();
   const barRef = React.useRef<HTMLDivElement>(null);

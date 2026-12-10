@@ -11,7 +11,6 @@ import {
   PlanUpdateInputSchema,
   type ActionDefinition,
   type ActionDescriptor,
-  type AutomationObjectRef,
   type BuiltinPlanDefinition,
   type Plan,
   type PlanAvailability,

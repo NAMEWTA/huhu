@@ -409,7 +409,7 @@ function FixedPlanFields({ plan, targetName, sourceName, initiallyExpanded }: { 
       if (known) value = known[1];
       else if (path === "params.draftId" && safeValue === plan.target.id) value = business["target"]![1];
       else if (path === "params.confirmedRevision") value = "已确认的版本";
-      else if (/Id$/.test(path) || technicalId.safeParse(safeValue).success) value = "由来源模块绑定";
+      else if (path.endsWith("Id") || technicalId.safeParse(safeValue).success) value = "由来源模块绑定";
     }
     return [
       <div key={path}>

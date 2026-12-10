@@ -95,10 +95,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     const plan = (await getPlan()).plan!;
     expect(plan.intent).toBe("paused");
     const directory = PlanListPageSchema.parse(await call("automations.plans.list", { sourcePlugin: "notes", limit: 100 }));
-    expect(directory.plans.map(({ target }) => target)).toEqual(expect.arrayContaining([
-      { kind: "wiki", id: engine.vault.id },
-      ...["extract", "index", "consolidate"].map((id) => ({ kind: "knowledge-stage", id })),
-    ]));
+    expect(directory.plans.map(({ target }) => target)).toEqual(expect.arrayContaining([{ kind: "wiki", id: engine.vault.id }, ...["extract", "index", "consolidate"].map((id) => ({ kind: "knowledge-stage", id }))]));
     expect(directory.plans).toHaveLength(4);
     expect(directory.plans.find(({ planId }) => planId === plan.planId)).toMatchObject({ revision: plan.revision });
     await call("knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint, model: "fixture-model" });
@@ -156,12 +153,19 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     const backgroundFile = "Docs/Background.md";
     fixture.put(backgroundFile, "A fresh source explicitly approved for background extraction");
     await call("knowledge.sources.configure", {
-      registration: { kind: "vault", path: backgroundFile }, expectedRevision: "r0", scope,
-      permissions: { recall: true, model: true, extract: true, wiki: true }, retain: false, admission: "auto",
+      registration: { kind: "vault", path: backgroundFile },
+      expectedRevision: "r0",
+      scope,
+      permissions: { recall: true, model: true, extract: true, wiki: true },
+      retain: false,
+      admission: "auto",
     });
     const userPlan = await change("createUser", {
-      actionId: "notes.knowledge.run", target: { kind: "knowledge-stage", id: "extract" },
-      trigger: { kind: "interval", every: 3600, unit: "seconds" }, intent: "paused", params: {},
+      actionId: "notes.knowledge.run",
+      target: { kind: "knowledge-stage", id: "extract" },
+      trigger: { kind: "interval", every: 3600, unit: "seconds" },
+      intent: "paused",
+      params: {},
     });
     const fifth = await mutate("runNow", ref(userPlan));
     if (fifth.outcome !== "admitted") throw new Error(JSON.stringify(fifth));
@@ -217,14 +221,11 @@ test("opening a Vault recovers a missed dirty wake for the enabled index plan on
     const status = await call<PlanState>("knowledge.jobs.plan", { stage: "index" });
     const intentId = randomUUID();
     expect(
-      await call(
-        "automations.plans.resume",
-        {
-          planId: status.plan!.planId,
-          expectedRevision: status.plan!.revision,
-          intentId,
-        },
-      ),
+      await call("automations.plans.resume", {
+        planId: status.plan!.planId,
+        expectedRevision: status.plan!.revision,
+        intentId,
+      }),
     ).toMatchObject({ outcome: "completed" });
     await engine.shutdown();
     engine = undefined;

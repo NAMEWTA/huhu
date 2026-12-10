@@ -162,7 +162,16 @@ export function LedgerRecurringPage({
             <div className="ledger-recurring-actions">
               <div className="hu-toolbar">
                 <Button onClick={() => setPreviewId(rule.id)}>预览固定收支补期</Button>
-                {writable && plan && plan.state !== "retired" ? <Button onClick={() => { action.clearError(); setCalendar({ rule, plan, periods }); }}>修改日历</Button> : null}
+                {writable && plan && plan.state !== "retired" ? (
+                  <Button
+                    onClick={() => {
+                      action.clearError();
+                      setCalendar({ rule, plan, periods });
+                    }}
+                  >
+                    修改日历
+                  </Button>
+                ) : null}
                 {plan && onNavigate && plan.state !== "retired" ? <Button onClick={() => center(plan)}>在自动化中心管理计划</Button> : null}
                 {writable && !plan ? (
                   <Button disabled={action.working} onClick={() => void action.run("ledger.recurring.ensurePlan", { bookId: book.id, ruleId: rule.id })}>

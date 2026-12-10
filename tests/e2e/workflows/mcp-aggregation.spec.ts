@@ -283,10 +283,13 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
 
 test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async () => {
   const scope = { scopeId: newId("scope"), projectId: "u08" };
-  const { page, close } = await openApp({}, withPluginChoices({ ssh: true, mcp: true }, (vault) => {
-    mkdirSync(path.join(vault, "Docs"));
-    writeFileSync(path.join(vault, "Docs", "Fixture.md"), "U08 knowledge scope fixture\n");
-  }));
+  const { page, close } = await openApp(
+    {},
+    withPluginChoices({ ssh: true, mcp: true }, (vault) => {
+      mkdirSync(path.join(vault, "Docs"));
+      writeFileSync(path.join(vault, "Docs", "Fixture.md"), "U08 knowledge scope fixture\n");
+    }),
+  );
   try {
     await gateway(page);
     const knowledge = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});

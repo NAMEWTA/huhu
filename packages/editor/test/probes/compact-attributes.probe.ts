@@ -75,7 +75,8 @@ function installProbe(dom: Element) {
   };
 }
 
-test("同进程比较首次与再次打开任务时两份真实编辑器的节点视图属性扫描", async ({}, info) => {
+test("同进程比较首次与再次打开任务时两份真实编辑器的节点视图属性扫描", async () => {
+  const info = test.info();
   const desktop = process.env["HUHU_UX12_DESKTOP_APP"];
   if (!desktop) throw new Error("HUHU_UX12_DESKTOP_APP must name the unpackaged desktop build under test");
   const build = JSON.parse(readFileSync(path.resolve(desktop, "out/build-info.json"), "utf8"));

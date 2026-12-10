@@ -62,7 +62,10 @@ test("M03 Desktop、邀请 Web、CLI 和 MCP 共用授权与撤回", async () =>
         ),
       ),
     });
-    desktop = await openApp({}, withPluginChoices({ mcp: true }, (root) => cpSync(seed, root, { recursive: true })));
+    desktop = await openApp(
+      {},
+      withPluginChoices({ mcp: true }, (root) => cpSync(seed, root, { recursive: true })),
+    );
     const { page } = desktop;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const owner = await call<{ text: string }>(page, "notes.read", { path: boreal });

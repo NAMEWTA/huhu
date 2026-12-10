@@ -15,10 +15,13 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
   const relative = "Docs/Nested/项目.md";
   const statement = "目录授权独有原句 VaultPurposeFixture";
   const scope = { scopeId: "scope-vaultpurpose" };
-  const desktop = await openApp({}, withPluginChoices({ mcp: true }, (vault) => {
-    mkdirSync(path.dirname(path.join(vault, relative)), { recursive: true });
-    writeFileSync(path.join(vault, relative), statement);
-  }));
+  const desktop = await openApp(
+    {},
+    withPluginChoices({ mcp: true }, (vault) => {
+      mkdirSync(path.dirname(path.join(vault, relative)), { recursive: true });
+      writeFileSync(path.join(vault, relative), statement);
+    }),
+  );
   const { page, vault } = desktop;
   let browser: Browser | undefined;
   try {

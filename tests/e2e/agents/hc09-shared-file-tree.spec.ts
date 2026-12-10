@@ -28,14 +28,17 @@ const item = (tree: Locator, relative: string) => tree.locator(`[role="treeitem"
 const spriteGlyph = (row: Locator, glyph: string) => row.locator(`[data-item-section="icon"] use[href="#huhu-tree-${glyph}"]`);
 
 test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切换", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
-    const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" });
-    git("init", "-b", "main");
-    git("config", "user.name", "Fixture");
-    git("config", "user.email", "tree@example.invalid");
-    git("-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "initial");
-    prepare(root);
-  }));
+  const { page, close } = await openApp(
+    {},
+    withPluginChoices({ homecli: true }, (root) => {
+      const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" });
+      git("init", "-b", "main");
+      git("config", "user.name", "Fixture");
+      git("config", "user.email", "tree@example.invalid");
+      git("-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "initial");
+      prepare(root);
+    }),
+  );
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();

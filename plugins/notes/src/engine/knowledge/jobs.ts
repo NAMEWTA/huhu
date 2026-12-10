@@ -1,7 +1,13 @@
 import { lstatSync } from "node:fs";
 import {
-  AUTOMATIONS_HOST_SERVICE, DOMAIN_AUTOMATION_ACTIONS,
-  type ActionDefinition, type AutomationPlanHost, type AutomationPlanSummarySchema, type BuiltinPlanDefinition, type OwnedAutomationOccurrence, type ScopedAutomationHandlers,
+  AUTOMATIONS_HOST_SERVICE,
+  DOMAIN_AUTOMATION_ACTIONS,
+  type ActionDefinition,
+  type AutomationPlanHost,
+  type AutomationPlanSummarySchema,
+  type BuiltinPlanDefinition,
+  type OwnedAutomationOccurrence,
+  type ScopedAutomationHandlers,
   KNOWLEDGE_CAPABILITY_CONTRACTS as contracts,
   KnowledgeCandidateBatch,
   encodeKnowledgeRef,
@@ -100,7 +106,7 @@ export function registerKnowledgeJobs(
   let scheduler: AutomationPlanHost | undefined;
   const running = new Map<string, { planId: string; controller: AbortController; assertAdmissible(): void }>();
   let queue: Promise<unknown> = Promise.resolve();
-  const stageTarget = (name: Stage) => name === "compile" ? { kind: "wiki", id: api.vault.vaultId } : { kind: "knowledge-stage", id: name };
+  const stageTarget = (name: Stage) => (name === "compile" ? { kind: "wiki", id: api.vault.vaultId } : { kind: "knowledge-stage", id: name });
   const stagePlan = (name: Stage) => scheduler?.builtin(name === "compile" ? wikiDefinition : stageDefinition, stageTarget(name));
   const wakeStage = (name: Stage) => {
     const plan = stagePlan(name)?.detail;
@@ -115,8 +121,11 @@ export function registerKnowledgeJobs(
       if (
         (name === "consolidate" && maintenance.hasRows({ stage: name })) ||
         (name === "compile" && wiki.nextBatch()) ||
-        dirty.some(({ key }) => !seen.has(key)) || needsInitialIndex(name) || (name === "extract" && ingestion.hasPendingSweep(view))
-      ) wakeStage(name);
+        dirty.some(({ key }) => !seen.has(key)) ||
+        needsInitialIndex(name) ||
+        (name === "extract" && ingestion.hasPendingSweep(view))
+      )
+        wakeStage(name);
     }
   };
   const model = registerKnowledgeModel(api, host, lifetime, async () => {
@@ -364,15 +373,28 @@ export function registerKnowledgeJobs(
       const missed = wikiBuild ? { kind: "skip" as const } : { kind: "latest-within-grace" as const, graceMinutes: 60 };
       const selector = { selectorId: "target", kind: wikiBuild ? "wiki" : "knowledge-stage", label: wikiBuild ? "当前资料库" : "知识阶段" };
       const action: ActionDefinition = {
-        actionId, version: "1", title: wikiBuild ? "构建 Wiki" : "处理知识阶段", description: "按知识来源授权运行当前处理队列",
+        actionId,
+        version: "1",
+        title: wikiBuild ? "构建 Wiki" : "处理知识阶段",
+        description: "按知识来源授权运行当前处理队列",
         triggers: wikiBuild ? ["interval", "once"] : ["interval", "once", "calendar", "cron"],
         fields: wikiBuild ? [{ path: "params.collectionId", kind: "text", label: "Wiki 集合", required: false, nullable: false }] : [],
-        selectors: [selector], targetSelectorId: selector.selectorId, missed: { allowed: [missed], default: missed },
-        externalUse: "none", workbenchUse: "desktop", redeliver: "never", overlap: wikiBuild ? "skip" : "coalesce",
-        operations: ["pause", "resume", "update", "runNow", "delete"], runWhenPaused: true,
+        selectors: [selector],
+        targetSelectorId: selector.selectorId,
+        missed: { allowed: [missed], default: missed },
+        externalUse: "none",
+        workbenchUse: "desktop",
+        redeliver: "never",
+        overlap: wikiBuild ? "skip" : "coalesce",
+        operations: ["pause", "resume", "update", "runNow", "delete"],
+        runWhenPaused: true,
       };
       const definition: BuiltinPlanDefinition = {
-        definitionId: wikiBuild ? wikiDefinition : stageDefinition, actionId, version: "1", instanceScope: wikiBuild ? "vault" : "object", initialIntent: "paused",
+        definitionId: wikiBuild ? wikiDefinition : stageDefinition,
+        actionId,
+        version: "1",
+        instanceScope: wikiBuild ? "vault" : "object",
+        initialIntent: "paused",
         defaults: { trigger: { kind: "interval", unit: "seconds", every: 3600 }, params: {} },
         fixed: wikiBuild
           ? { "trigger.kind": { value: "interval", reason: "固定 Wiki 排期" }, "trigger.every": { value: 3600, reason: "固定 Wiki 间隔" }, "trigger.unit": { value: "seconds", reason: "按秒计算" } }
@@ -383,7 +405,15 @@ export function registerKnowledgeJobs(
       const perform: ScopedAutomationHandlers["execute"] = async ({ target, params }, context) => {
         const selected = wikiBuild ? "compile" : stage.parse(target.id);
         const { occurrence, signal } = context;
-        const isCurrent = () => { try { signal.throwIfAborted(); context.assertAdmissible(); return true; } catch { return false; } };
+        const isCurrent = () => {
+          try {
+            signal.throwIfAborted();
+            context.assertAdmissible();
+            return true;
+          } catch {
+            return false;
+          }
+        };
         const manualInput = params["manualInput"] ?? (wikiBuild && typeof params["collectionId"] === "string" ? { collectionId: params["collectionId"], mode: "incremental" } : undefined);
         const runContext: KnowledgeRunContext = { ...occurrence.plan, occurrenceId: occurrence.occurrenceId, signal, isCurrent, wake: () => wakeStage(selected), ...(manualInput !== undefined && { manualInput }) };
         let outcome: KnowledgeRunOutcome | void;
@@ -395,16 +425,17 @@ export function registerKnowledgeJobs(
         }
         const recorded = readKnowledgeRecord(catalog.writer.snapshot(), resultPath(occurrence.occurrenceId), resultRecord)?.data;
         return {
-          operationRef: occurrence.operationRef, domainRef: { kind: wikiBuild ? "wiki-run" : "knowledge-run", id: occurrence.occurrenceId },
+          operationRef: occurrence.operationRef,
+          domainRef: { kind: wikiBuild ? "wiki-run" : "knowledge-run", id: occurrence.occurrenceId },
           state: outcome === "failed" ? "failed" : "completed",
-          ...(outcome === "skipped" && { outcome: signal.aborted ? "cancelled" as const : "skipped" as const, reason: signal.aborted ? "knowledge-cancelled" : "knowledge-unavailable" }),
+          ...(outcome === "skipped" && { outcome: signal.aborted ? ("cancelled" as const) : ("skipped" as const), reason: signal.aborted ? "knowledge-cancelled" : "knowledge-unavailable" }),
           ...((recorded?.state === "no-op" || (!recorded && !wikiBuild && !outcome)) && { outcome: "no-change" as const }),
           safeSummary: stages[selected].summary,
         };
       };
       service.registerAction(action, {
-        verifyObject: (_, target) => (wikiBuild ? target.id === api.vault.vaultId : stage.safeParse(target.id).success && target.id !== "compile") ? "allowed" : "not-owned",
-        availability: ({ target }) => (!wikiBuild && target.id === "index") || model.configured() ? { state: "ready" } : { state: "blocked", reason: "credentials-unavailable" },
+        verifyObject: (_, target) => ((wikiBuild ? target.id === api.vault.vaultId : stage.safeParse(target.id).success && target.id !== "compile") ? "allowed" : "not-owned"),
+        availability: ({ target }) => ((!wikiBuild && target.id === "index") || model.configured() ? { state: "ready" } : { state: "blocked", reason: "credentials-unavailable" }),
         async preflight({ target, params }) {
           if (wikiBuild && typeof params["collectionId"] === "string") wiki.collection({}, params["collectionId"]);
           return { kind: "ready", safeSummary: stages[wikiBuild ? "compile" : stage.parse(target.id)].summary };
@@ -414,13 +445,17 @@ export function registerKnowledgeJobs(
           const controller = new AbortController();
           running.set(id, { planId: context.occurrence.plan.planId, controller, assertAdmissible: context.assertAdmissible });
           const signal = AbortSignal.any([context.signal, lifetime, controller.signal]);
-          return checkpoints.run(context, () => {
-            const turn = queue.then(() => perform(input, { ...context, signal }));
-            queue = turn.catch(() => undefined);
-            return turn;
-          }).finally(() => running.delete(id));
+          return checkpoints
+            .run(context, () => {
+              const turn = queue.then(() => perform(input, { ...context, signal }));
+              queue = turn.catch(() => undefined);
+              return turn;
+            })
+            .finally(() => running.delete(id));
         },
-        async inspect(ref) { return checkpoints.inspect(ref); },
+        async inspect(ref) {
+          return checkpoints.inspect(ref);
+        },
       });
       service.registerBuiltin(definition);
     };
@@ -432,7 +467,9 @@ export function registerKnowledgeJobs(
     binding.assertActive();
     scheduler = service;
     wakeDirty();
-    return () => { if (scheduler === service) scheduler = undefined; };
+    return () => {
+      if (scheduler === service) scheduler = undefined;
+    };
   });
 
   function project(row: OwnedAutomationOccurrence): Job {
@@ -442,12 +479,18 @@ export function registerKnowledgeJobs(
     const saved = readKnowledgeRecord(snapshot, resultPath(occurrence.occurrenceId), resultRecord)?.data;
     const processed = maintenance.work.result(snapshot, occurrence.occurrenceId);
     const input = run.input.safeParse(row.params["manualInput"]);
-    const state = occurrence.state === "waiting" ? "pending" : occurrence.state === "running" ? "running"
-      : processed?.state ?? saved?.state ?? ({ completed: "committed", "no-change": "no-op", skipped: "no-op", missed: "no-op", cancelled: "cancelled", failed: "dead-letter", unknown: "retry" } as const)[occurrence.state];
+    const state =
+      occurrence.state === "waiting"
+        ? "pending"
+        : occurrence.state === "running"
+          ? "running"
+          : (processed?.state ?? saved?.state ?? ({ completed: "committed", "no-change": "no-op", skipped: "no-op", missed: "no-op", cancelled: "cancelled", failed: "dead-letter", unknown: "retry" } as const)[occurrence.state]);
     const sourceId = input.success && input.data.sourceIds?.length === 1 ? input.data.sourceIds[0] : undefined;
     return {
-      jobId: occurrence.occurrenceId, occurrenceId: occurrence.occurrenceId,
-      stage: name === "consolidate" && input.success ? input.data.stage : name, state,
+      jobId: occurrence.occurrenceId,
+      occurrenceId: occurrence.occurrenceId,
+      stage: name === "consolidate" && input.success ? input.data.stage : name,
+      state,
       ...(processed && { maintenance: processed.maintenance }),
       ...(saved?.reason ? { reason: saved.reason } : !processed && occurrence.state === "failed" && name !== "index" ? { reason: "MODEL_UNAVAILABLE" as const } : {}),
       ...(sourceId && { sourceId }),
@@ -460,53 +503,65 @@ export function registerKnowledgeJobs(
     const known = stagePlan(name)?.detail;
     if (!known || !scheduler) return null;
     ctx.assertCapabilityCurrent?.();
-    const admitted = scheduler.runNow(
-      { planId: known.planId, expectedRevision: known.revision, intentId: automationIntentId(ctx.intentKey ?? ctx.idempotencyKey ?? ctx.requestId) },
-      { manualInput: JSON.parse(JSON.stringify(input)) },
-    );
+    const admitted = scheduler.runNow({ planId: known.planId, expectedRevision: known.revision, intentId: automationIntentId(ctx.intentKey ?? ctx.idempotencyKey ?? ctx.requestId) }, { manualInput: JSON.parse(JSON.stringify(input)) });
     return admitted.outcome === "admitted" ? admitted.occurrence : null;
   };
 
-  api.defineCapability(bindCapability(plan, (_ctx, { stage }) => {
-    const known = stagePlan(stage);
-    return { schedulerAvailable: !!scheduler, plan: known ? planProjection(known.detail) : null };
-  }));
-  api.defineCapability(bindCapability(list, (_ctx, input) => {
-    const rows = history().filter((row) => {
-      const name = row.actionId === wikiAction ? "compile" : row.target.id;
-      const requested = run.input.safeParse(row.params["manualInput"]);
-      const wikiRequest = name === "compile" ? contracts["wiki.compile"].input.safeParse(row.params["manualInput"]) : undefined;
-      const filter = requested.success ? requested.data : wikiRequest?.success ? wikiRequest.data : undefined;
-      return (!input.stage || (requested.success ? requested.data.stage : name) === input.stage) &&
-        (!input.sourceId || filter?.sourceIds?.includes(input.sourceId)) && (!input.scope || (!!filter?.scope && scopeMatches(filter.scope, input.scope)));
-    }).map(project);
-    const previous = input.cursor ? rows.findIndex(({ jobId }) => jobId === input.cursor) : -1;
-    if (input.cursor && previous < 0) throw errors.invalidInput("任务分页游标已失效");
-    const jobs = rows.slice(previous + 1, previous + 1 + input.limit);
-    return { jobs, ...(previous + 1 + jobs.length < rows.length && { nextCursor: jobs.at(-1)!.jobId }) };
-  }));
-  api.defineCapability(bindCapability(read, (_ctx, input) => {
-    const row = history().find(({ occurrence }) => occurrence.occurrenceId === input.jobId);
-    if (!row) throw errors.notFound("知识任务");
-    return project(row);
-  }));
-  api.defineCapability(bindCapability(run, (ctx, input): KnowledgeCapabilityOutput<"knowledge.jobs.run"> => {
-    const receipt = receiptId(ctx);
-    if (!scheduler) return { ...receipt, state: "blocked", reason: "scheduler-unavailable" };
-    const selected = stage.safeParse(input.stage);
-    const name = selected.success ? selected.data : maintenanceStage.safeParse(input.stage).success ? "consolidate" : undefined;
-    if (!name) return { ...receipt, state: "blocked", reason: "stage-unavailable" };
-    if (name !== "index" && !model.configured()) return { ...receipt, state: "blocked", reason: "model-unconfigured" };
-    const occurrence = runStage(ctx, name, input);
-    return occurrence ? { ...receipt, state: "pending", runId: occurrence.occurrenceId, occurrenceId: occurrence.occurrenceId } : { ...receipt, state: "blocked", reason: "plan-unavailable" };
-  }));
-  api.defineCapability(bindCapability(cancel, (ctx, input) => {
-    ctx.assertCapabilityCurrent?.();
-    const active = running.get(input.jobId);
-    if (active) active.controller.abort();
-    else if (!scheduler?.cancelOccurrence(input.jobId)) throw errors.notFound("知识任务");
-    return { ...receiptId(ctx), state: "committed" as const };
-  }));
+  api.defineCapability(
+    bindCapability(plan, (_ctx, { stage }) => {
+      const known = stagePlan(stage);
+      return { schedulerAvailable: !!scheduler, plan: known ? planProjection(known.detail) : null };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(list, (_ctx, input) => {
+      const rows = history()
+        .filter((row) => {
+          const name = row.actionId === wikiAction ? "compile" : row.target.id;
+          const requested = run.input.safeParse(row.params["manualInput"]);
+          const wikiRequest = name === "compile" ? contracts["wiki.compile"].input.safeParse(row.params["manualInput"]) : undefined;
+          const filter = requested.success ? requested.data : wikiRequest?.success ? wikiRequest.data : undefined;
+          return (
+            (!input.stage || (requested.success ? requested.data.stage : name) === input.stage) &&
+            (!input.sourceId || filter?.sourceIds?.includes(input.sourceId)) &&
+            (!input.scope || (!!filter?.scope && scopeMatches(filter.scope, input.scope)))
+          );
+        })
+        .map(project);
+      const previous = input.cursor ? rows.findIndex(({ jobId }) => jobId === input.cursor) : -1;
+      if (input.cursor && previous < 0) throw errors.invalidInput("任务分页游标已失效");
+      const jobs = rows.slice(previous + 1, previous + 1 + input.limit);
+      return { jobs, ...(previous + 1 + jobs.length < rows.length && { nextCursor: jobs.at(-1)!.jobId }) };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(read, (_ctx, input) => {
+      const row = history().find(({ occurrence }) => occurrence.occurrenceId === input.jobId);
+      if (!row) throw errors.notFound("知识任务");
+      return project(row);
+    }),
+  );
+  api.defineCapability(
+    bindCapability(run, (ctx, input): KnowledgeCapabilityOutput<"knowledge.jobs.run"> => {
+      const receipt = receiptId(ctx);
+      if (!scheduler) return { ...receipt, state: "blocked", reason: "scheduler-unavailable" };
+      const selected = stage.safeParse(input.stage);
+      const name = selected.success ? selected.data : maintenanceStage.safeParse(input.stage).success ? "consolidate" : undefined;
+      if (!name) return { ...receipt, state: "blocked", reason: "stage-unavailable" };
+      if (name !== "index" && !model.configured()) return { ...receipt, state: "blocked", reason: "model-unconfigured" };
+      const occurrence = runStage(ctx, name, input);
+      return occurrence ? { ...receipt, state: "pending", runId: occurrence.occurrenceId, occurrenceId: occurrence.occurrenceId } : { ...receipt, state: "blocked", reason: "plan-unavailable" };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(cancel, (ctx, input) => {
+      ctx.assertCapabilityCurrent?.();
+      const active = running.get(input.jobId);
+      if (active) active.controller.abort();
+      else if (!scheduler?.cancelOccurrence(input.jobId)) throw errors.notFound("知识任务");
+      return { ...receiptId(ctx), state: "committed" as const };
+    }),
+  );
   return { wakeDirty, configured: model.configured, model, wiki, runWiki: (ctx: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.compile">) => runStage(ctx, "compile", input) };
 }
 

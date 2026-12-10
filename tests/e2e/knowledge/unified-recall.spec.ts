@@ -12,7 +12,10 @@ import { call, engineReady } from "./session-slow-bridge.js";
 test("M04 CLI 与真实 MCP SDK 共用记忆修订和原文证据", async () => {
   test.setTimeout(75_000);
   const statement = "项目 A 采用 Qt6。";
-  const desktop = await openApp({}, withPluginChoices({ mcp: true }, (vault) => writeFileSync(path.join(vault, "技术决定.md"), statement + "\n")));
+  const desktop = await openApp(
+    {},
+    withPluginChoices({ mcp: true }, (vault) => writeFileSync(path.join(vault, "技术决定.md"), statement + "\n")),
+  );
   const { page, vault } = desktop;
   let sdk: { close(): Promise<void> } | undefined;
   try {

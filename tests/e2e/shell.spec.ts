@@ -3,7 +3,7 @@ import { expectTime, fillDate, fillTime } from "./helpers/date-fields.js";
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -12,7 +12,6 @@ import { AUTOMATION_DATABASE_PATH } from "../../packages/vault/src/paths.js";
 import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanSchema, PlanListPageSchema, PlanMutationResultSchema, type Occurrence } from "../../packages/contracts/src/index.js";
 import type { CapabilityResult, PluginStatus, TaskDto } from "../../packages/contracts/src/index.js";
 import { seedPluginPreferences } from "../../apps/engine/test/fixtures/plugin-preferences.js";
-import { patchFrontmatter } from "../../packages/vault/src/semantic/frontmatter.js";
 import { startCodexResponsesFixture } from "../../plugins/homecli/test/fixtures/codex-responses.js";
 import type { RecentTaskRun } from "../../plugins/tasks/src/engine/dispatch-store.js";
 import { pauseDefaultTaskScan } from "./helpers/task-codex.js";
@@ -2293,16 +2292,12 @@ test("首页：专注计时到点（ACC-WB-06）、习惯勾选持久化、自�
     const intentId = crypto.randomUUID();
     const scheduledFor = new Date(Date.now() + 3_000).toISOString();
     expect(
-      await call(
-        page,
-        "automations.plans.update",
-        {
-          planId: plan.planId,
-          expectedRevision: plan.revision,
-          intentId,
-          patch: { "trigger.at": scheduledFor },
-        },
-      ),
+      await call(page, "automations.plans.update", {
+        planId: plan.planId,
+        expectedRevision: plan.revision,
+        intentId,
+        patch: { "trigger.at": scheduledFor },
+      }),
     ).toMatchObject({ outcome: "completed", plan: { planId: plan.planId, nextAt: scheduledFor } });
     // 正常退出会暂停运行中的专注，先验证 Engine 到点结算。
     await expect(page.getByTestId("focus-completed")).toHaveText("今日完成 1 次", { timeout: 15_000 });
@@ -3116,9 +3111,16 @@ test("每分钟提醒离线 70 天后记录错过的计划点，重启仍是原�
     const builtin = PlanListPageSchema.parse(await call(page, "automations.plans.list", { actionId: TASK_AUTOMATION_ACTIONS.scan, managementKind: "builtin", limit: 2 })).plans;
     expect(builtin).toHaveLength(1);
     const trigger = { kind: "cron", expression: "* * * * *" } as const;
-    const result = PlanMutationResultSchema.parse(await call(page, "automations.plans.createUser", {
-      actionId: DOMAIN_AUTOMATION_ACTIONS.reminder, target: builtin[0]!.target, trigger, params: { mode: "notification", text: "恢复定时检查" }, intent: "enabled", intentId: randomUUID(),
-    }));
+    const result = PlanMutationResultSchema.parse(
+      await call(page, "automations.plans.createUser", {
+        actionId: DOMAIN_AUTOMATION_ACTIONS.reminder,
+        target: builtin[0]!.target,
+        trigger,
+        params: { mode: "notification", text: "恢复定时检查" },
+        intent: "enabled",
+        intentId: randomUUID(),
+      }),
+    );
     if (result.outcome !== "completed") throw new Error("未能创建每分钟提醒");
     const { planId, revision } = result.plan;
     const settings = await call<{ dateTime: { zone: string } }>(page, "settings.get", {});
@@ -3201,7 +3203,12 @@ test("固定提示词计划从每日改为工作日，保留原工作区、Agent
     for (const day of ["周一", "周二", "周三", "周四", "周五"]) await inspector.getByRole("checkbox", { name: day, exact: true }).check();
     await fillTime(time, "18:00");
     await inspector.getByRole("button", { name: "保存调整" }).click();
-    await expect.poll(stored).toMatchObject({ intent: "paused", target: { id: space!.id }, trigger: { kind: "calendar", frequency: "weekly", startOn: "2099-04-13", weekdays: [1, 2, 3, 4, 5], time: "18:00" }, params: { provider: "codex", prompt: "改成：只列出已完成的事项。" } });
+    await expect.poll(stored).toMatchObject({
+      intent: "paused",
+      target: { id: space!.id },
+      trigger: { kind: "calendar", frequency: "weekly", startOn: "2099-04-13", weekdays: [1, 2, 3, 4, 5], time: "18:00" },
+      params: { provider: "codex", prompt: "改成：只列出已完成的事项。" },
+    });
   } finally {
     await app.close();
     rmTree(vault);

@@ -617,15 +617,18 @@ test("Automations manages a tunnel plan and recovers only an interrupted listene
     const configure = (expectedRevision: string) => f.client.call<OwnedAutomationPlan["detail"]>("ssh.forwarding.plan.configure", { id: rule.id, expectedRevision, everySeconds: 30 }, { write: true });
     const configured = await configure(rule.revision);
     expect(configured).toMatchObject({
-      actionId: "ssh.forward.recover", managementKind: "user",
+      actionId: "ssh.forward.recover",
+      managementKind: "user",
       intent: "enabled",
-
     });
     expect(await plans()).toContainEqual(expect.objectContaining({ planId: configured.planId }));
     expect(server.conns).toHaveLength(0);
     async function update(plan: PlanRef, operation: "update" | "pause" | "resume" | "delete", every?: number) {
       const result = await f.client.call<{ outcome: string; plan: OwnedAutomationPlan["detail"] }>(
-        `automations.plans.${operation}`, { planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID(), ...(every !== undefined && { patch: { "trigger.every": every } }) }, { write: true });
+        `automations.plans.${operation}`,
+        { planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID(), ...(every !== undefined && { patch: { "trigger.every": every } }) },
+        { write: true },
+      );
       expect(result.outcome).toBe("completed");
       return result.plan;
     }

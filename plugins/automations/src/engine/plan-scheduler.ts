@@ -107,7 +107,7 @@ export class PlanScheduler {
 
   start(): void {
     if (this.timer || this.plans.database.readOnly || this.lifetime.signal.aborted) return;
-    // 技术定时：Automations 计划端口。业务排期、领取与恢复均由此心跳驱动。
+    // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- Automations 计划端口。业务排期、领取与恢复均由此心跳驱动。
     this.timer = setInterval(() => void this.tick().catch((error: unknown) => this.options.onError?.(error)), this.heartbeatMs);
     this.timer.unref();
   }

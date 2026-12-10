@@ -3,7 +3,7 @@ import { chromium, expect, test, type Page } from "@playwright/test";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+import { engineReady } from "../knowledge/session-slow-bridge.js";
 import { openApp, rmTree, stopVaultCore, withPluginChoices } from "../helpers/launch.js";
 
 async function openAppearance(page: Page) {

@@ -156,19 +156,28 @@ describe("外部扩展（W16.2）", () => {
     expect(existsSync(path.join(vault, PLUGIN_PREFERENCES_FILE))).toBe(false);
     const latest = await call(e, "plugins.inspect", { source: zip });
     expect(latest.data.contentDigest).not.toBe(directory.data.contentDigest);
-    expect(await call(e, "plugins.install", { source: zip, grants: [], expectedDigest: latest.data.contentDigest })).toMatchObject({ ok: true, data: { id, runtimeState: "inactive", contentDigest: latest.data.contentDigest, selectionSource: "default" } });
+    expect(await call(e, "plugins.install", { source: zip, grants: [], expectedDigest: latest.data.contentDigest })).toMatchObject({
+      ok: true,
+      data: { id, runtimeState: "inactive", contentDigest: latest.data.contentDigest, selectionSource: "default" },
+    });
   });
 
   test("目录和 ZIP 安装按清单或明确选择运行，按需命令等首调，卸载清除覆盖并等待 Host 退出", async () => {
     const vault = tmp();
     const marker = path.join(vault, "host-starts");
-    const create = (id: string, extra: Record<string, unknown> = {}) => fixture(id, [], `
+    const create = (id: string, extra: Record<string, unknown> = {}) =>
+      fixture(
+        id,
+        [],
+        `
       import { appendFileSync } from "node:fs";
       export function activate(api) {
         ${id === "installed-cold" ? 'process.on("SIGTERM", () => {});' : ""}
         appendFileSync(${JSON.stringify(marker)}, ${JSON.stringify(id + "\n")});
         api.registerCommand("pid", () => process.pid);
-      }`, { contributes: { commandDescriptors: [command(id, "pid", { output: { type: "integer" } })] }, ...extra });
+      }`,
+        { contributes: { commandDescriptors: [command(id, "pid", { output: { type: "integer" } })] }, ...extra },
+      );
     const enabled = create("default-on", { defaultEnabled: true });
     const disabled = create("default-off", { defaultEnabled: false });
     const omitted = create("default-omitted");
@@ -197,7 +206,10 @@ describe("外部扩展（W16.2）", () => {
     const blocked = await runPid("default-off");
     expect(blocked).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
     const calls = await Promise.all([runPid("installed-cold"), runPid("installed-cold")]);
-    expect(calls).toEqual([{ ok: true, data: expect.any(Number) }, { ok: true, data: calls[0]!.data }]);
+    expect(calls).toEqual([
+      { ok: true, data: expect.any(Number) },
+      { ok: true, data: calls[0]!.data },
+    ]);
     expect(started().filter((id) => id === "installed-cold")).toHaveLength(1);
     expect(await call(e, "plugins.setEnabled", { id: "installed-cold", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
     expect(() => process.kill(calls[0]!.data as number, 0)).toThrow(expect.objectContaining({ code: "ESRCH" }));
@@ -422,15 +434,24 @@ describe("外部扩展（W16.2）", () => {
     const stable = [".huhu/plugins/external.json", ".huhu/local/external-trust.json", ".huhu/plugins/external-owners.json", PLUGIN_PREFERENCES_FILE].map((file) => path.join(vault, file));
     const bytes = stable.map((file) => readFileSync(file));
     const marker = path.join(vault, "attempt-started");
-    const replacement = fixture(id, [], `import { writeFileSync } from "node:fs";
-      export function activate() { writeFileSync(${JSON.stringify(marker)}, "started"); }`, { contributes: { capabilities: [oldName, newName] } });
+    const replacement = fixture(
+      id,
+      [],
+      `import { writeFileSync } from "node:fs";
+      export function activate() { writeFileSync(${JSON.stringify(marker)}, "started"); }`,
+      { contributes: { capabilities: [oldName, newName] } },
+    );
     const data = path.join(vault, `.huhu/plugins/data/${id}/keep`);
     mkdirSync(path.dirname(data), { recursive: true });
     writeFileSync(data, "仍归用户");
     let enter!: () => void;
     let finish!: () => void;
-    const entered = new Promise<void>((resolve) => { enter = resolve; });
-    const release = new Promise<void>((resolve) => { finish = resolve; });
+    const entered = new Promise<void>((resolve) => {
+      enter = resolve;
+    });
+    const release = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     const files = e.vault.files;
     const write = files.write.bind(files);
     const fail = vi.spyOn(files, "write").mockImplementation(async (file, contents, options) => {
@@ -441,7 +462,12 @@ describe("外部扩展（W16.2）", () => {
     });
     const installing = call(e, "plugins.install", { source: replacement, grants: [], enable: true });
     try {
-      await Promise.race([entered, installing.then((outcome) => { throw new Error(JSON.stringify(outcome)); })]);
+      await Promise.race([
+        entered,
+        installing.then((outcome) => {
+          throw new Error(JSON.stringify(outcome));
+        }),
+      ]);
       expect(e.registry.knownPlugin(newName)).toBe(id);
       expect((await call(e, "plugins.list")).data.find((plugin: { id: string }) => plugin.id === id)).toBeUndefined();
       expect(existsSync(marker)).toBe(false);
@@ -643,10 +669,10 @@ describe("外部扩展（W16.2）", () => {
     expect(await call(reader, "plugins.list")).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ id: "legacy-on", desiredEnabled: true, reasonCode: "read-only" })]) });
     await reader.shutdown();
     e = await start(vault);
-    expect(await call(e, "plugins.list")).toMatchObject({ ok: true, data: expect.arrayContaining([
-      expect.objectContaining({ id: "legacy-off", selectionSource: "default", runtimeState: "inactive" }),
-      expect.objectContaining({ id: "legacy-on", selectionSource: "default", runtimeState: "active" }),
-    ]) });
+    expect(await call(e, "plugins.list")).toMatchObject({
+      ok: true,
+      data: expect.arrayContaining([expect.objectContaining({ id: "legacy-off", selectionSource: "default", runtimeState: "inactive" }), expect.objectContaining({ id: "legacy-on", selectionSource: "default", runtimeState: "active" })]),
+    });
     expect(files.map((file) => readFileSync(file))).toEqual(original);
     expect(await call(e, "plugins.setEnabled", { id: "legacy-off", enabled: true })).toMatchObject({ ok: true, data: { selectionSource: "user" } });
     expect(JSON.parse(readFileSync(preferences, "utf8"))).toMatchObject({ formatVersion: 1, overrides: { "legacy-off": { enabled: true } } });

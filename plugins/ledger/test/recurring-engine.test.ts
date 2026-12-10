@@ -63,8 +63,7 @@ test("L7 catch-up preserves original business dates, skips disabled windows, and
 
     now = Date.parse("2026-03-01T01:00:00Z");
     engine = await ledgerEngine(root, false, clock);
-    const overdue = { ...key, ruleId: rule.id, expectedPlanRevision: (await read()).revision,
-      intentId: randomUUID(), frequency: "daily", startOn: "2026-03-02" };
+    const overdue = { ...key, ruleId: rule.id, expectedPlanRevision: (await read()).revision, intentId: randomUUID(), frequency: "daily", startOn: "2026-03-02" };
     await expect(engine.call("ledger.recurring.editCalendar", overdue)).rejects.toBeDefined();
     expect((await read()).revision).toBe(overdue.expectedPlanRevision);
     await engine.runtime!.tick();

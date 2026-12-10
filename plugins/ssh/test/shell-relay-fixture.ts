@@ -28,13 +28,15 @@ export function openPosixTestPty(channel: ServerChannel, cwd: string): Promise<v
   pty.stdin.on("error", () => channel.end());
   pty.once("error", () => channel.destroy());
   channel.once("close", () => pty.kill());
-  return new Promise((resolve) => pty.once("close", (code) => {
-    if (!channel.destroyed) {
-      channel.exit(code ?? 1);
-      channel.end();
-    }
-    resolve();
-  }));
+  return new Promise((resolve) =>
+    pty.once("close", (code) => {
+      if (!channel.destroyed) {
+        channel.exit(code ?? 1);
+        channel.end();
+      }
+      resolve();
+    }),
+  );
 }
 
 export function relayToLoopback(port: number) {

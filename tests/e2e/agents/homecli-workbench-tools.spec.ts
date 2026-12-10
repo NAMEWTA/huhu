@@ -54,18 +54,21 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
 
 test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", async () => {
   const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
-  const { page, vault, close } = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
-    git(root, "init", "-b", "main");
-    git(root, "config", "user.name", "Fixture");
-    git(root, "config", "user.email", "workbench@example.invalid");
-    git(root, "config", "core.hooksPath", process.platform === "win32" ? "NUL" : "/dev/null");
-    git(root, "config", "commit.gpgsign", "false");
-    const file = path.join(root, "reviewed.txt");
-    writeFileSync(file, "base contents\n");
-    git(root, "add", "--", "reviewed.txt");
-    git(root, "commit", "-m", "initial");
-    writeFileSync(file, "reviewed edit\n");
-  }));
+  const { page, vault, close } = await openApp(
+    {},
+    withPluginChoices({ homecli: true }, (root) => {
+      git(root, "init", "-b", "main");
+      git(root, "config", "user.name", "Fixture");
+      git(root, "config", "user.email", "workbench@example.invalid");
+      git(root, "config", "core.hooksPath", process.platform === "win32" ? "NUL" : "/dev/null");
+      git(root, "config", "commit.gpgsign", "false");
+      const file = path.join(root, "reviewed.txt");
+      writeFileSync(file, "base contents\n");
+      git(root, "add", "--", "reviewed.txt");
+      git(root, "commit", "-m", "initial");
+      writeFileSync(file, "reviewed edit\n");
+    }),
+  );
   try {
     const initial = git(vault, "rev-parse", "HEAD");
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
@@ -96,22 +99,25 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
   test.setTimeout(90_000);
   let review = "";
   const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
-  const { page, vault, close } = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
-    review = `${root}-review`;
-    git(root, "init", "-b", "main", "--template=");
-    mkdirSync(path.join(root, "src"));
-    // Vault boot installs bundled skills and runtime state in the main checkout.
-    writeFileSync(path.join(root, ".gitignore"), "/.agents/\n/.huhu/\n");
-    writeFileSync(path.join(root, "src", "same.md"), "共同版本\n");
-    git(root, "add", ".gitignore", "src/same.md");
-    git(root, "commit", "-m", "共同提交");
-    git(root, "worktree", "add", "-b", "review", review);
-    writeFileSync(path.join(review, "review.md"), "仅右栏的提交\n");
-    git(review, "add", "review.md");
-    git(review, "commit", "-m", "右侧提交");
-    writeFileSync(path.join(root, "src", "same.md"), "左栏未提交\n");
-    writeFileSync(path.join(review, "src", "same.md"), "右栏未提交\n");
-  }));
+  const { page, vault, close } = await openApp(
+    {},
+    withPluginChoices({ homecli: true }, (root) => {
+      review = `${root}-review`;
+      git(root, "init", "-b", "main", "--template=");
+      mkdirSync(path.join(root, "src"));
+      // Vault boot installs bundled skills and runtime state in the main checkout.
+      writeFileSync(path.join(root, ".gitignore"), "/.agents/\n/.huhu/\n");
+      writeFileSync(path.join(root, "src", "same.md"), "共同版本\n");
+      git(root, "add", ".gitignore", "src/same.md");
+      git(root, "commit", "-m", "共同提交");
+      git(root, "worktree", "add", "-b", "review", review);
+      writeFileSync(path.join(review, "review.md"), "仅右栏的提交\n");
+      git(review, "add", "review.md");
+      git(review, "commit", "-m", "右侧提交");
+      writeFileSync(path.join(root, "src", "same.md"), "左栏未提交\n");
+      writeFileSync(path.join(review, "src", "same.md"), "右栏未提交\n");
+    }),
+  );
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(page, "homecli.workspaces.local.list");
@@ -233,19 +239,22 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
   const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
   try {
     writeFileSync(command, "#!/bin/sh\ncase \"$1\" in --version) echo 'pi 1.0.0';; --help) echo '  --session PATH';; *) echo 'hc05 Pi ready'; cat;; esac\n", { mode: 0o755 });
-    fixture = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
-      review = root + "-history";
-      git(root, "init", "-b", "main", "--template=");
-      git(root, "commit", "--allow-empty", "-m", "共同提交");
-      git(root, "worktree", "add", "-b", "review-history", review);
-      mkdirSync(path.join(review, "src"));
-      const timestamp = "2026-12-01T10:00:00.000Z";
-      const rows = [
-        { type: "session", version: 3, id: historyId, timestamp, cwd: path.join(review, "src") },
-        { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: [{ type: "text", text: historyTitle }] } },
-      ];
-      writeFileSync(path.join(config, historyId + ".jsonl"), rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
-    }));
+    fixture = await openApp(
+      {},
+      withPluginChoices({ homecli: true }, (root) => {
+        review = root + "-history";
+        git(root, "init", "-b", "main", "--template=");
+        git(root, "commit", "--allow-empty", "-m", "共同提交");
+        git(root, "worktree", "add", "-b", "review-history", review);
+        mkdirSync(path.join(review, "src"));
+        const timestamp = "2026-12-01T10:00:00.000Z";
+        const rows = [
+          { type: "session", version: 3, id: historyId, timestamp, cwd: path.join(review, "src") },
+          { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: [{ type: "text", text: historyTitle }] } },
+        ];
+        writeFileSync(path.join(config, historyId + ".jsonl"), rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
+      }),
+    );
     const { page, vault } = fixture;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     await desktopCall(page, "homecli.runtime.settings.update", {
@@ -329,20 +338,23 @@ test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文�
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     git(scratch, "init", "--bare", "-q", "-b", "main", remote);
-    fixture = await openApp({}, withPluginChoices({ homecli: true, versioning: true }, (root) => {
-      git(root, "init", "-q", "-b", "main", "--template=");
-      writeFileSync(path.join(root, "local.md"), "本地初始版本\n");
-      git(root, "add", "local.md");
-      git(root, "commit", "-qm", "共同提交");
-      git(root, "switch", "-qc", "fixture-remote");
-      writeFileSync(path.join(root, "a-first.md"), "远端首个文件\n");
-      writeFileSync(path.join(root, "b-selected.md"), "远端选中的版本\n");
-      git(root, "add", "a-first.md", "b-selected.md");
-      git(root, "commit", "-qm", "远端新增两份文件");
-      git(root, "push", "-q", remote, "HEAD:main");
-      git(root, "switch", "-q", "main");
-      writeFileSync(path.join(root, "local.md"), "原窗格的本地草稿\n");
-    }));
+    fixture = await openApp(
+      {},
+      withPluginChoices({ homecli: true, versioning: true }, (root) => {
+        git(root, "init", "-q", "-b", "main", "--template=");
+        writeFileSync(path.join(root, "local.md"), "本地初始版本\n");
+        git(root, "add", "local.md");
+        git(root, "commit", "-qm", "共同提交");
+        git(root, "switch", "-qc", "fixture-remote");
+        writeFileSync(path.join(root, "a-first.md"), "远端首个文件\n");
+        writeFileSync(path.join(root, "b-selected.md"), "远端选中的版本\n");
+        git(root, "add", "a-first.md", "b-selected.md");
+        git(root, "commit", "-qm", "远端新增两份文件");
+        git(root, "push", "-q", remote, "HEAD:main");
+        git(root, "switch", "-q", "main");
+        writeFileSync(path.join(root, "local.md"), "原窗格的本地草稿\n");
+      }),
+    );
     const { page, vault } = fixture;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     let previewRequests = 0;

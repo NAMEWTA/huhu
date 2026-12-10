@@ -122,7 +122,8 @@ function stateArguments(sources: CurrentPlanSources) {
 export function readHomeCounts(db: DatabaseSync, sources: CurrentPlanSources, dynamicActions: string[], gate: { paused: boolean; changedAt: string | null }, vaultId: string) {
   // Normalize optional/fractional UTC seconds before comparing; '!' sorts before every fractional digit.
   const rank = `substr(next_at,1,19) || '.' || rtrim(substr(next_at,21,max(length(next_at)-21,0)), '0') || '!' || plan_id`;
-  const row = db.prepare(`
+  const row = db
+    .prepare(`
     WITH visible AS (
       SELECT plan_id, intent, next_at, next_at_ms, suspended,
         CASE WHEN (${projectedState}) = 'blocked' THEN 'blocked'
@@ -138,7 +139,8 @@ export function readHomeCounts(db: DatabaseSync, sources: CurrentPlanSources, dy
            min(CASE WHEN NOT ? AND current_state = 'scheduled' AND intent = 'enabled' AND NOT suspended
                      AND next_at IS NOT NULL ${gate.changedAt ? "AND next_at_ms > ?" : ""} THEN ${rank} END) AS next_key
     FROM visible
-  `).get(...stateArguments(sources), JSON.stringify(dynamicActions), sources.instance, vaultId, ...(sources.actingPlugin ? [sources.actingPlugin] : []), Number(gate.paused), ...(gate.changedAt ? [Date.parse(gate.changedAt)] : []))!;
+  `)
+    .get(...stateArguments(sources), JSON.stringify(dynamicActions), sources.instance, vaultId, ...(sources.actingPlugin ? [sources.actingPlugin] : []), Number(gate.paused), ...(gate.changedAt ? [Date.parse(gate.changedAt)] : []))!;
   const key = row["next_key"];
   return { enabled: Number(row["enabled"]), blocked: Number(row["blocked"]), nextId: typeof key === "string" ? key.slice(key.indexOf("!") + 1) : null };
 }

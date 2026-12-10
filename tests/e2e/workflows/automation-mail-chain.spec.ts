@@ -22,6 +22,7 @@ const test = base.extend<{
   session: Session;
   account(name: string, folders?: string[]): Promise<Account>;
 }>({
+  // oxlint-disable-next-line no-empty-pattern -- Playwright requires fixture dependency destructuring.
   smtp: async ({}, use) => {
     const smtp = await loopbackSmtp(password);
     try {
@@ -30,6 +31,7 @@ const test = base.extend<{
       await smtp.close();
     }
   },
+  // oxlint-disable-next-line no-empty-pattern -- Playwright requires fixture dependency destructuring.
   session: async ({}, use) => {
     const directory = mkdtempSync(path.join(tmpdir(), "huhu-mail-chain-"));
     const vault = path.join(directory, "vault");

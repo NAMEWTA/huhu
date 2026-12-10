@@ -70,7 +70,10 @@ export async function controlledMenu(trigger: Locator) {
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   const id = await trigger.getAttribute("aria-controls");
   if (!id) throw new Error("菜单触发器缺少 aria-controls");
-  const menu = trigger.page().getByRole("menu").and(trigger.page().locator(`[id=${JSON.stringify(id)}]`));
+  const menu = trigger
+    .page()
+    .getByRole("menu")
+    .and(trigger.page().locator(`[id=${JSON.stringify(id)}]`));
   await expect(menu).toBeVisible();
   return menu;
 }

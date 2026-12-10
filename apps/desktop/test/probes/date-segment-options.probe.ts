@@ -9,7 +9,8 @@ declare global {
   }
 }
 
-test("比较首次打开任务时各日期分段读取格式选项的次数和反馈耗时", async ({}, info) => {
+test("比较首次打开任务时各日期分段读取格式选项的次数和反馈耗时", async () => {
+  const info = test.info();
   if (!process.env["HUHU_UX12_DESKTOP_APP"]) throw new Error("HUHU_UX12_DESKTOP_APP must point to the prepared build");
   const { app, page, close } = await openUxMotionApp();
   try {
@@ -38,7 +39,10 @@ test("比较首次打开任务时各日期分段读取格式选项的次数和�
       const selector = '[data-testid="task-detail"][data-detail-task-id=' + JSON.stringify(id) + "]";
       const open = await clickMotion(page, row.getByTestId("task-open"), { label: "open", feedback: { selector } });
       const detail = page.locator(selector);
-      for (const [fieldId, count] of [["task-due", 3], ["task-start-at", 5]] as const) {
+      for (const [fieldId, count] of [
+        ["task-due", 3],
+        ["task-start-at", 5],
+      ] as const) {
         const field = detail.getByTestId(fieldId);
         await expect(field.locator('[data-segment][contenteditable="true"]')).toHaveCount(count);
         await expect(field.locator("[data-date-trigger]")).toHaveCount(1);

@@ -374,7 +374,10 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
       ["small", 3],
       ["large", 1_000],
     ] as const) {
-      const desktop = await openApp({}, withPluginChoices({ inbox: true }, (vault) => prepareMotionVault(vault, recordCount)));
+      const desktop = await openApp(
+        {},
+        withPluginChoices({ inbox: true }, (vault) => prepareMotionVault(vault, recordCount)),
+      );
       try {
         const { app, page } = desktop;
         await engineReady(page);

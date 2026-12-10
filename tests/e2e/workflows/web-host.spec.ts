@@ -613,7 +613,12 @@ test("P40 保持工具授权后停用插件", async () => {
     const inputs = (entry: string) => ({ title: `入口 ${entry}`, body: `回执 ${entry}` });
     const files = () => {
       const inbox = path.join(desktop.vault, "Inbox");
-      return existsSync(inbox) ? readdirSync(inbox).filter((file) => file.endsWith(".md")).sort().map((file) => [file, readFileSync(path.join(inbox, file), "utf8")]) : [];
+      return existsSync(inbox)
+        ? readdirSync(inbox)
+            .filter((file) => file.endsWith(".md"))
+            .sort()
+            .map((file) => [file, readFileSync(path.join(inbox, file), "utf8")])
+        : [];
     };
     await call(page, "gateway.update", { capability, exposed: true });
     await call(page, "gateway.mcp.update", { enabled: true });
@@ -632,7 +637,9 @@ test("P40 保持工具授权后停用插件", async () => {
     const pattern = "**/api/v1/call";
     let release = () => {};
     let entered = false;
-    const pending = new Promise<void>((resolve) => { release = resolve; });
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     await web.route(pattern, async (route) => {
       if (route.request().postDataJSON()?.capability === "plugins.list") {
         entered = true;
@@ -677,7 +684,10 @@ test("P40 保持工具授权后停用插件", async () => {
     expect(await client.callTool({ name: toolName, arguments: inputs("SDK") })).toMatchObject({ structuredContent: { data: expect.any(Object) } });
 
     const rail = (workbench: Page) => workbench.getByRole("navigation", { name: "功能图标栏" });
-    for (const [entry, workbench] of [["Desktop", page], ["Web", web]] as const) {
+    for (const [entry, workbench] of [
+      ["Desktop", page],
+      ["Web", web],
+    ] as const) {
       await expect(rail(workbench).getByRole("button", { name: "收件箱", exact: true })).toBeVisible();
       expect(await call(workbench, capability, inputs(entry))).toEqual(expect.any(Object));
     }

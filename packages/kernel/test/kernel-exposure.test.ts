@@ -339,17 +339,7 @@ const writeCases: [name: string, scope: "write" | "admin", risk: "normal" | "hig
   ],
 ];
 
-const closed = [
-  "gateway.mcp.update",
-  "access.keys.create",
-  "access.keys.revoke",
-  "gateway.update",
-  "gateway.policy.update",
-  "gateway.audit.clear",
-  "host.status",
-  "host.configure",
-  "access.keys.list",
-];
+const closed = ["gateway.mcp.update", "access.keys.create", "access.keys.revoke", "gateway.update", "gateway.policy.update", "gateway.audit.clear", "host.status", "host.configure", "access.keys.list"];
 
 function vaultBytes(root: string) {
   return readdirSync(root, { recursive: true, withFileTypes: true })
@@ -610,7 +600,8 @@ test("管理调用核对双向连带集合并原子保存，连带停用者保�
   const enableLeaf = { id: "leaf", enabled: true };
   const confirmation = { reason: "dependency-confirmation", alsoEnabled: ["base", "middle"], alsoDisabled: [] };
   expect(await f.desktop("plugins.setEnabled", stopBase)).toMatchObject({
-    ok: false, error: { details: { reason: "dependency-confirmation", alsoDisabled: ["dependent"] } },
+    ok: false,
+    error: { details: { reason: "dependency-confirmation", alsoDisabled: ["dependent"] } },
   });
   expect(await f.desktop("plugins.setEnabled", { ...stopBase, alsoDisabled: ["dependent"] })).toMatchObject({ ok: true });
   for (const alsoEnabled of [undefined, ["middle"], ["base", "middle", "middle"], ["base", "middle", "orphan"]]) {
@@ -622,15 +613,18 @@ test("管理调用核对双向连带集合并原子保存，连带停用者保�
     expect(await f.external("plugins.setEnabled", { ...enableLeaf, expectedVersion, alsoEnabled: ["base", "middle"] }, randomUUID())).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
   }
   expect(await f.external("plugins.setEnabled", { ...enableLeaf, expectedVersion: "1.0.0", alsoEnabled: ["middle", "base"] }, randomUUID())).toMatchObject({
-    ok: true, data: { selectionSource: "user", desiredEnabled: true, runtimeState: "active", alsoEnabled: ["base", "middle"] },
+    ok: true,
+    data: { selectionSource: "user", desiredEnabled: true, runtimeState: "active", alsoEnabled: ["base", "middle"] },
   });
   expect(await f.desktop("plugins.preferences.status")).toMatchObject({ ok: true, data: { state: "ready", revision: 2 } });
   expect(await f.desktop("plugins.setEnabled", { id: "orphan", enabled: true })).toMatchObject({
-    ok: true, data: { runtimeState: "inactive", desiredEnabled: true, reasonCode: "missing-dependency", missingOrDisabledDeps: ["missing-required"] },
+    ok: true,
+    data: { runtimeState: "inactive", desiredEnabled: true, reasonCode: "missing-dependency", missingOrDisabledDeps: ["missing-required"] },
   });
   expect(await f.desktop("plugins.resetToDefault", { id: "middle" })).toMatchObject({ ok: false, error: { details: { alsoDisabled: ["leaf"] } } });
   expect(await f.desktop("plugins.resetToDefault", { id: "middle", alsoDisabled: ["leaf"] })).toMatchObject({
-    ok: true, data: { selectionSource: "default", runtimeState: "inactive", alsoDisabled: ["leaf"] },
+    ok: true,
+    data: { selectionSource: "default", runtimeState: "inactive", alsoDisabled: ["leaf"] },
   });
   expect(f.plugins.status("leaf")).toMatchObject({ selectionSource: "user", desiredEnabled: true, reasonCode: "dependency-disabled" });
   expect(await f.desktop("plugins.setEnabled", { id: "middle", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
@@ -642,10 +636,13 @@ test("管理投影保留损坏扩展与启动失败，非工作台收不到原�
   f.plugins.reportInvalidManifest({ id: "broken-extension", title: "损坏扩展", version: "1.0.0", error: secretMarker });
   f.plugins.register({
     manifest: PluginManifestSchema.parse({ id: "failed-builtin", title: "无法启动", version: "1.0.0", description: "", origin: "builtin" }),
-    apply: () => { throw new Error(secretMarker); },
+    apply: () => {
+      throw new Error(secretMarker);
+    },
   });
   expect(await f.desktop("plugins.setEnabled", { id: "failed-builtin", enabled: true })).toMatchObject({
-    ok: true, data: { desiredEnabled: true, runtimeState: "failed", reasonCode: "activation-failed", error: secretMarker },
+    ok: true,
+    data: { desiredEnabled: true, runtimeState: "failed", reasonCode: "activation-failed", error: secretMarker },
   });
   const diagnostic = { id: "broken-extension", origin: "external", runtimeState: "inactive", reasonCode: "invalid-manifest" };
   expect(await f.desktop("plugins.list")).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ ...diagnostic, error: secretMarker })]) });
@@ -653,7 +650,8 @@ test("管理投影保留损坏扩展与启动失败，非工作台收不到原�
   expect(visible).toEqual(expect.arrayContaining([expect.objectContaining(diagnostic)]));
   expect(JSON.stringify(visible)).not.toContain(secretMarker);
   expect(await f.desktop("plugins.resetToDefault", { id: "failed-builtin" })).toMatchObject({
-    ok: true, data: { desiredEnabled: false, selectionSource: "default", runtimeState: "inactive", reasonCode: "plugin-disabled" },
+    ok: true,
+    data: { desiredEnabled: false, selectionSource: "default", runtimeState: "inactive", reasonCode: "plugin-disabled" },
   });
 });
 

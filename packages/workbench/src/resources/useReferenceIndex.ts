@@ -26,7 +26,7 @@ const referenceLists = new WeakMap<VaultIndexSnapshot["entries"], { candidates: 
 function referenceList(entries: VaultIndexSnapshot["entries"]) {
   const existing = referenceLists.get(entries);
   if (existing) return existing;
-  const candidates = buildCandidates(entries).map((candidate) => candidate.kind === "folder" ? { ...candidate, path: candidate.path + "/" } : candidate);
+  const candidates = buildCandidates(entries).map((candidate) => (candidate.kind === "folder" ? { ...candidate, path: candidate.path + "/" } : candidate));
   const list = { candidates, known: new Set(candidates.map((candidate) => candidate.path)) };
   referenceLists.set(entries, list);
   return list;

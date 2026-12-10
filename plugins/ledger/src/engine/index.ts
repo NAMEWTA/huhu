@@ -96,7 +96,17 @@ const descriptors = {
   copyBudgets: descriptor({ ...write, name: "ledger.budgets.copy", title: "复制月度预算", description: "复制固定预算到目标月份，保留已有同名项。", input: CopyBudgets, output: CopyBudgetResult }),
   recurring: descriptor({ ...read, name: "ledger.recurring.list", title: "查询固定收支", description: "读取账本规则、统一计划及原期次回执。", input: BookRef, output: RecurringList }),
   createRecurring: descriptor({ ...publicTool, scope: "write", idempotency: "handler", name: "ledger.recurring.create", title: "创建固定收支", description: "按稳定规则身份建立暂停的统一计划。", input: OpenRecurring, output: RecurringRow }),
-  editRecurringCalendar: descriptor({ ...publicTool, exposable: false, scope: "write", idempotency: "handler", name: "ledger.recurring.editCalendar", title: "修改固定收支日历", description: "按原计划修订修改固定收支条目的频率与起始业务日。", input: EditRecurringCalendar, output: RecurringRow }),
+  editRecurringCalendar: descriptor({
+    ...publicTool,
+    exposable: false,
+    scope: "write",
+    idempotency: "handler",
+    name: "ledger.recurring.editCalendar",
+    title: "修改固定收支日历",
+    description: "按原计划修订修改固定收支条目的频率与起始业务日。",
+    input: EditRecurringCalendar,
+    output: RecurringRow,
+  }),
   ensureRecurring: descriptor({
     ...publicTool,
     scope: "write",

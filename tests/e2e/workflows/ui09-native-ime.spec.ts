@@ -56,9 +56,13 @@ test("UI09 Linux Electron 真实中文候选确认、创建失败保留原稿与
     await title.evaluate((input) => {
       const observer = window as unknown as { ui09Composition(event: Composition): Promise<void> };
       for (const type of ["compositionstart", "compositionupdate", "compositionend"] as const) {
-        input.addEventListener(type, (event) => {
-          void observer.ui09Composition({ type, data: (event as CompositionEvent).data, trusted: event.isTrusted });
-        }, true);
+        input.addEventListener(
+          type,
+          (event) => {
+            void observer.ui09Composition({ type, data: (event as CompositionEvent).data, trusted: event.isTrusted });
+          },
+          true,
+        );
       }
     });
     const tasks = () => call<{ id: string; title: string }[]>(page, "tasks.list", { category: "all" });

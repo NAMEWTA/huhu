@@ -33,9 +33,12 @@ test("非安全上下文的 UUID 与复制", async () => {
     .find(({ family, internal, address }) => family === "IPv4" && !internal && !address.startsWith("169.254."))?.address;
   if (!bind) throw new Error("联验需要本机有非回环 IPv4 网卡");
   if (!browserBinary) throw new Error("联验需要 Playwright Chromium 或 Microsoft Edge");
-  const desktop = await openApp({}, withPluginChoices({ ledger: true, safe: true, ssh: true }, (vault) => {
-    writeFileSync(path.join(vault, noteName), "# LAN 笔记\n\n原始正文。\n");
-  }));
+  const desktop = await openApp(
+    {},
+    withPluginChoices({ ledger: true, safe: true, ssh: true }, (vault) => {
+      writeFileSync(path.join(vault, noteName), "# LAN 笔记\n\n原始正文。\n");
+    }),
+  );
   try {
     await engineReady(desktop.page);
     await moduleButton(desktop.page, "保险箱").click();

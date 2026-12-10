@@ -447,7 +447,8 @@ export function MonitorDashboard({
       {pending?.prompt && !edit && !remove && (
         <DialogPresence key={pending.prompt.promptId}>
           {(presentation) =>
-            pending.prompt && trust === pending.hostId && (
+            pending.prompt &&
+            trust === pending.hostId && (
               <HostKeyDialog
                 presentation={presentation}
                 key={pending.prompt.promptId}

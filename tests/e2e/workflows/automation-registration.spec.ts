@@ -55,7 +55,8 @@ test("已安装的登记扩展在真实时钟到期后交付一次笔记回执",
 });
 
 for (const cut of ["before", "after"] as const) {
-  test(`登记扩展在笔记受理${cut === "before" ? "前" : "后"}中断引擎，重开原库按原发生核对`, async ({}, info) => {
+  test(`登记扩展在笔记受理${cut === "before" ? "前" : "后"}中断引擎，重开原库按原发生核对`, async () => {
+    const info = test.info();
     test.setTimeout(100_000);
     const extension = info.outputPath("extension");
     cpSync(source, extension, { recursive: true });
@@ -88,10 +89,11 @@ for (const cut of ["before", "after"] as const) {
               .map((line) => JSON.parse(line) as { capability: string; phase: string; operationId: string; input: string; owner: string })
               .filter((row) => row.capability === "extensions.automation-fixture.execute")
           : [];
-      const parentReceipts = () => executionReceipts().filter((row) => {
-        const [, caller, subject] = JSON.parse(row.owner) as string[];
-        return caller === "plugin:" + id && subject === "automation:" + actionId;
-      });
+      const parentReceipts = () =>
+        executionReceipts().filter((row) => {
+          const [, caller, subject] = JSON.parse(row.owner) as string[];
+          return caller === "plugin:" + id && subject === "automation:" + actionId;
+        });
       const at = new Date(Date.now() + 4_000).toISOString();
       const { plan } = await call<{ plan: { planId: string; revision: string } }>(page, "automations.plans.createUser", {
         actionId,
@@ -110,10 +112,11 @@ for (const cut of ["before", "after"] as const) {
       const notes = () => readdirSync(vault).filter((name) => name.startsWith("automation-fixture-"));
       const expectedNotes = cut === "after" ? [receipt] : [];
       await expect.poll(notes).toEqual(expectedNotes);
-      const stepReceipts = () => executionReceipts().filter((row) => {
-        const [kind, , parentId] = JSON.parse(row.owner) as string[];
-        return kind === "extension-step" && parentId === parents[0]!.operationId;
-      });
+      const stepReceipts = () =>
+        executionReceipts().filter((row) => {
+          const [kind, , parentId] = JSON.parse(row.owner) as string[];
+          return kind === "extension-step" && parentId === parents[0]!.operationId;
+        });
       if (cut === "after") {
         await expect.poll(stepReceipts).toMatchObject([{ phase: "accepted" }, { phase: "completed" }]);
       } else {

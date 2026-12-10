@@ -106,12 +106,7 @@ function choiceFor(draft: Draft, sender: string): z.infer<typeof draftChoice> {
   };
 }
 
-export function registerMailDraftAutomation(
-  api: HuhuApi,
-  accounts: ReturnType<typeof openMailAccounts> | undefined,
-  drafts: MailDrafts,
-  outbox: MailOutbox,
-) {
+export function registerMailDraftAutomation(api: HuhuApi, accounts: ReturnType<typeof openMailAccounts> | undefined, drafts: MailDrafts, outbox: MailOutbox) {
   let host: AutomationPlanHost | undefined;
   const draftObject = (id: string): AutomationObjectRef => ({ kind: draftKind, id });
   const draftWithSender = (draft: Draft | null) => {
@@ -162,7 +157,7 @@ export function registerMailDraftAutomation(
 
   api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, (service, binding) => {
     service.registerAction(sendAction, {
-      verifyObject: (selector, target) => selector.kind === draftKind && target.kind === draftKind && !!drafts.get(target.id) ? "allowed" : "invalid",
+      verifyObject: (selector, target) => (selector.kind === draftKind && target.kind === draftKind && !!drafts.get(target.id) ? "allowed" : "invalid"),
       validatePlan,
       operationRef: ({ params }) => {
         const { draftId, confirmedRevision } = confirmedInput.parse(params);
@@ -225,27 +220,39 @@ export function registerMailDraftAutomation(
       },
     });
     host = service;
-    binding.signal.addEventListener("abort", () => {
-      if (host === service) host = undefined;
-    }, { once: true });
+    binding.signal.addEventListener(
+      "abort",
+      () => {
+        if (host === service) host = undefined;
+      },
+      { once: true },
+    );
   });
 
-  api.defineCapability(bindCapability(draftAutomationDescriptors.choices, ({ caller }, { draftId }) => {
-    if (!isWorkbenchCaller(caller)) throw errors.permissionDenied(draftAutomationDescriptors.choices.name);
-    const ids = draftId ? [draftId] : drafts.list().map((draft) => draft.draftId);
-    return {
-      drafts: ids.flatMap((id) => {
-        const item = draftWithSender(drafts.get(id));
-        return item ? [choiceFor(item.draft, item.sender.settings.email)] : [];
-      }),
-    };
-  }));
-  api.defineCapability(bindCapability(draftAutomationDescriptors.reconfirm, async (context, { draftId, confirmedRevision, scheduledFor, ...operation }) => {
-    if (!isWorkbenchCaller(context.caller)) throw errors.permissionDenied(draftAutomationDescriptors.reconfirm.name);
-    if (!host) return { outcome: "not-accepted", error: { kind: "unavailable" } } as const;
-    return host.updateUser({
-      ...operation,
-      patch: { "params.confirmedRevision": confirmedRevision, ...(scheduledFor !== undefined && { "trigger.at": scheduledFor }) },
-    }, { ...context, caller: context.caller }, { confirmedFields: ["params.confirmedRevision"], expectedTarget: draftObject(draftId) });
-  }));
+  api.defineCapability(
+    bindCapability(draftAutomationDescriptors.choices, ({ caller }, { draftId }) => {
+      if (!isWorkbenchCaller(caller)) throw errors.permissionDenied(draftAutomationDescriptors.choices.name);
+      const ids = draftId ? [draftId] : drafts.list().map((draft) => draft.draftId);
+      return {
+        drafts: ids.flatMap((id) => {
+          const item = draftWithSender(drafts.get(id));
+          return item ? [choiceFor(item.draft, item.sender.settings.email)] : [];
+        }),
+      };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(draftAutomationDescriptors.reconfirm, async (context, { draftId, confirmedRevision, scheduledFor, ...operation }) => {
+      if (!isWorkbenchCaller(context.caller)) throw errors.permissionDenied(draftAutomationDescriptors.reconfirm.name);
+      if (!host) return { outcome: "not-accepted", error: { kind: "unavailable" } } as const;
+      return host.updateUser(
+        {
+          ...operation,
+          patch: { "params.confirmedRevision": confirmedRevision, ...(scheduledFor !== undefined && { "trigger.at": scheduledFor }) },
+        },
+        { ...context, caller: context.caller },
+        { confirmedFields: ["params.confirmedRevision"], expectedTarget: draftObject(draftId) },
+      );
+    }),
+  );
 }

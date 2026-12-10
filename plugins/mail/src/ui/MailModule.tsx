@@ -669,7 +669,6 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
                     selected={row.accountId === account?.accountId}
                     unread={row.mailbox?.unread}
                     busy={!!isSyncing(row.accountId)}
-                    oauth={!!row.definition.oauth}
                     status={accountStatus(row, !!isSyncing(row.accountId), rowSync.get(row.accountId)?.failure, scheduledSync.get(row.accountId), accounts.isError)}
                     {...(!readOnly && canRefreshAccount(row) && { onRefresh: () => void refreshAccount(row) })}
                     {...(canManageAccounts && accountSetupAvailable && { onManage: (kind: MailAccountAction, trigger: HTMLButtonElement) => manageAccount(row, kind, trigger) })}

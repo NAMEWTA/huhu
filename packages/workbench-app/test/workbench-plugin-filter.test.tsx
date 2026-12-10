@@ -38,10 +38,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     { id: "ssh", runtimeState: "inactive", desiredEnabled: false, title: "远程连接" },
     { id: "ledger", runtimeState: "active", desiredEnabled: true, title: "账本" },
   ];
-  const coldSsh = [
-    { id: "ssh", runtimeState: "inactive", desiredEnabled: true, reasonCode: "awaiting-activation", title: "远程连接" },
-    activeSsh[1]!,
-  ];
+  const coldSsh = [{ id: "ssh", runtimeState: "inactive", desiredEnabled: true, reasonCode: "awaiting-activation", title: "远程连接" }, activeSsh[1]!];
   vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
     const { origin, pathname } = new URL(url);
     if (pathname === "/api/v1/capabilities") return Promise.resolve(new Response(JSON.stringify([{ name: "ssh.hosts.list" }])));

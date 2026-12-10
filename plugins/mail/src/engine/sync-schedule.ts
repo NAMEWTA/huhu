@@ -1,13 +1,4 @@
-import {
-  AUTOMATIONS_HOST_SERVICE,
-  PlanDetailSchema,
-  type ActionDefinition,
-  type AutomationObjectRef,
-  type AutomationPlanHost,
-  type BuiltinPlanDefinition,
-  type ScopedAutomationHandlers,
-  type VerifyAutomationObject,
-} from "@huhu/contracts";
+import { AUTOMATIONS_HOST_SERVICE, PlanDetailSchema, type ActionDefinition, type AutomationObjectRef, type AutomationPlanHost, type BuiltinPlanDefinition, type ScopedAutomationHandlers, type VerifyAutomationObject } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import type { MailAccount, openMailAccounts } from "./accounts.js";
@@ -74,13 +65,7 @@ export const syncSettingsDescriptor = defineCapabilityDescriptor({
   output: z.strictObject({ available: z.boolean(), accounts: z.array(syncAccount) }),
 });
 
-export function registerMailSyncSchedule(
-  api: HuhuApi,
-  accounts: ReturnType<typeof openMailAccounts> | undefined,
-  messages: Pick<ReturnType<typeof registerMessageCache>, "refresh" | "signal">,
-  stopped: AbortSignal,
-  now: () => number,
-) {
+export function registerMailSyncSchedule(api: HuhuApi, accounts: ReturnType<typeof openMailAccounts> | undefined, messages: Pick<ReturnType<typeof registerMessageCache>, "refresh" | "signal">, stopped: AbortSignal, now: () => number) {
   let planHost: AutomationPlanHost | undefined;
   let reconciliation: Promise<void> = Promise.resolve();
   const states = new Map<string, SyncState>();
@@ -108,13 +93,19 @@ export function registerMailSyncSchedule(
     const signal = AbortSignal.any([binding, stopped, controller.signal, accounts.signal(accountId), messages.signal()]);
     watchers.set(accountId, controller);
     const task = accounts
-      .waitForInbox(accountId, cursor.folder, cursor, () => {
-        if (signal.aborted) return;
-        stopWatcher(accountId);
-        if (accounts.visibleDefinition(accountId)?.revision !== revision) return;
-        const plan = planHost?.builtin(definitionId, accountObject(accountId));
-        if (plan) planHost?.wake(plan.detail);
-      }, signal)
+      .waitForInbox(
+        accountId,
+        cursor.folder,
+        cursor,
+        () => {
+          if (signal.aborted) return;
+          stopWatcher(accountId);
+          if (accounts.visibleDefinition(accountId)?.revision !== revision) return;
+          const plan = planHost?.builtin(definitionId, accountObject(accountId));
+          if (plan) planHost?.wake(plan.detail);
+        },
+        signal,
+      )
       .catch(() => undefined)
       .finally(() => {
         if (watchers.get(accountId) === controller) watchers.delete(accountId);
@@ -123,8 +114,7 @@ export function registerMailSyncSchedule(
     waiting.add(task);
   }
 
-  const verifyObject: VerifyAutomationObject = (selector, target) =>
-    selector.kind === accountKind && target.kind === accountKind && !!accounts?.visibleDefinition(target.id) ? "allowed" : "invalid";
+  const verifyObject: VerifyAutomationObject = (selector, target) => (selector.kind === accountKind && target.kind === accountKind && !!accounts?.visibleDefinition(target.id) ? "allowed" : "invalid");
 
   async function refreshAccount(target: AutomationObjectRef, context: Parameters<ScopedAutomationHandlers["execute"]>[1], binding: AbortSignal) {
     const accountId = target.id;
@@ -175,7 +165,7 @@ export function registerMailSyncSchedule(
       if (accounts.visibleDefinition(accountId)?.revision !== revision) return skipped("account-changed", "邮箱账户配置已变化");
       if (idle && !failed) watchInbox({ ...account, revision }, idle, binding);
       const safeSummary = `已刷新 ${succeeded} 个目录，${updated} 个有更新，${failed} 个失败`;
-      if (failed) return { ...receipt, state: succeeded ? "partial" as const : "failed" as const, safeSummary };
+      if (failed) return { ...receipt, state: succeeded ? ("partial" as const) : ("failed" as const), safeSummary };
       return { ...receipt, state: "completed" as const, safeSummary, ...(!updated && { outcome: "no-change" as const }) };
     } catch (error) {
       signal.throwIfAborted();
@@ -196,23 +186,25 @@ export function registerMailSyncSchedule(
   }
 
   function reconcile(host: AutomationPlanHost, signal: AbortSignal) {
-    const next = reconciliation.catch(() => undefined).then(async () => {
-      if (signal.aborted || stopped.aborted || api.vault.files.readOnly || !accounts) return;
-      const rows = await accounts.list();
-      if (signal.aborted || stopped.aborted) return;
-      const ids = new Set(rows.map(({ accountId }) => accountId));
-      for (const { detail } of host.builtins(definitionId)) {
-        if (ids.has(detail.target.id) || accounts.visibleDefinition(detail.target.id)) continue;
-        host.retireBuiltin(definitionId, detail.target);
-        states.delete(detail.target.id);
-        stopWatcher(detail.target.id);
-      }
-      for (const { accountId } of rows) {
+    const next = reconciliation
+      .catch(() => undefined)
+      .then(async () => {
+        if (signal.aborted || stopped.aborted || api.vault.files.readOnly || !accounts) return;
+        const rows = await accounts.list();
         if (signal.aborted || stopped.aborted) return;
-        if (accounts.visibleDefinition(accountId)) await host.ensureBuiltin(definitionId, accountObject(accountId));
-      }
-      changed();
-    });
+        const ids = new Set(rows.map(({ accountId }) => accountId));
+        for (const { detail } of host.builtins(definitionId)) {
+          if (ids.has(detail.target.id) || accounts.visibleDefinition(detail.target.id)) continue;
+          host.retireBuiltin(definitionId, detail.target);
+          states.delete(detail.target.id);
+          stopWatcher(detail.target.id);
+        }
+        for (const { accountId } of rows) {
+          if (signal.aborted || stopped.aborted) return;
+          if (accounts.visibleDefinition(accountId)) await host.ensureBuiltin(definitionId, accountObject(accountId));
+        }
+        changed();
+      });
     reconciliation = next;
     return next;
   }
@@ -237,29 +229,35 @@ export function registerMailSyncSchedule(
     host.registerBuiltin(syncDefinition);
     planHost = host;
     sourceSignal = binding.signal;
-    binding.signal.addEventListener("abort", () => {
-      if (planHost !== host) return;
-      planHost = undefined;
-      sourceSignal = undefined;
-      for (const id of watchers.keys()) stopWatcher(id);
-      states.clear();
-      changed();
-    }, { once: true });
+    binding.signal.addEventListener(
+      "abort",
+      () => {
+        if (planHost !== host) return;
+        planHost = undefined;
+        sourceSignal = undefined;
+        for (const id of watchers.keys()) stopWatcher(id);
+        states.clear();
+        changed();
+      },
+      { once: true },
+    );
     await reconcile(host, binding.signal);
   });
 
-  api.defineCapability(bindCapability(syncSettingsDescriptor, async ({ caller }) => {
-    requireMailCaller(caller, syncSettingsDescriptor.name);
-    await reconciliation;
-    const host = planHost;
-    if (!host || !accounts) return { available: false, accounts: [] };
-    const rows = host.builtins(definitionId).flatMap(({ detail, configuration }) => {
-      const accountId = detail.target.id;
-      if (configuration?.trigger.kind !== "interval" || !accounts.visibleDefinition(accountId)) return [];
-      return [{ accountId, plan: detail, minutes: configuration.trigger.every, ...(states.get(accountId) ?? { phase: "idle" as const, at: null }) }];
-    });
-    return { available: true, accounts: rows };
-  }));
+  api.defineCapability(
+    bindCapability(syncSettingsDescriptor, async ({ caller }) => {
+      requireMailCaller(caller, syncSettingsDescriptor.name);
+      await reconciliation;
+      const host = planHost;
+      if (!host || !accounts) return { available: false, accounts: [] };
+      const rows = host.builtins(definitionId).flatMap(({ detail, configuration }) => {
+        const accountId = detail.target.id;
+        if (configuration?.trigger.kind !== "interval" || !accounts.visibleDefinition(accountId)) return [];
+        return [{ accountId, plan: detail, minutes: configuration.trigger.every, ...(states.get(accountId) ?? { phase: "idle" as const, at: null }) }];
+      });
+      return { available: true, accounts: rows };
+    }),
+  );
 
   const off = api.events.subscribe((event) => {
     if (event.type !== "entity.changed" || !("kind" in event.payload)) return;

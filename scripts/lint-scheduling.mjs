@@ -46,10 +46,7 @@ function localCallee(callee, sourceCode) {
     if (parent.type !== "MethodDefinition" && parent.type !== "PropertyDefinition") continue;
     const methodName = memberName(callee);
     if (!methodName) return;
-    return parent.parent.body.find(member =>
-      member.static === parent.static && (member.computed ? member.key.value : member.key.name) === methodName
-      && functionTypes.has(member.value?.type)
-    )?.value;
+    return parent.parent.body.find((member) => member.static === parent.static && (member.computed ? member.key.value : member.key.name) === methodName && functionTypes.has(member.value?.type))?.value;
   }
 }
 

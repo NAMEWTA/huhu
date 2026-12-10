@@ -161,7 +161,10 @@ for (const entry of ["CLI", "HTTP MCP"]) {
         .first()
         .click();
       await expect(moduleView.getByRole("heading", { name: "外部工具连接" })).toBeVisible();
-      await moduleView.getByTestId("ssh-external-shell-end").and(moduleView.locator(`[data-shell-id="${firstId}"]`)).click();
+      await moduleView
+        .getByTestId("ssh-external-shell-end")
+        .and(moduleView.locator(`[data-shell-id="${firstId}"]`))
+        .click();
       await expect.poll(() => closed).toBe(1);
 
       const { shellId } = accepted<{ shellId: string }>(await invoke(open, { ...openIntent, intentKey: randomUUID() }));

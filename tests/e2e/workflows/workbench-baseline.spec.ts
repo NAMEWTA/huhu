@@ -226,207 +226,215 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
 
 test("U0 快速捕获对话框的 slash 命中与层次", async ({ browserName }, info) => {
   void browserName;
-  await runOnHosts(info, async (page, name) => {
-    await openWorkbenchModule(page, "收件箱");
-    await page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "完整编辑收集记录" });
-    const editor = dialog.locator(".ProseMirror");
-    await editor.click();
-    await page.keyboard.type("/");
-    const option = dialog.locator('[data-slash-command="heading2"]');
-    await expect(option).toBeVisible();
-    await option.click({ trial: true });
-    const observation = await option.evaluate((element) => {
-      const bounds = element.getBoundingClientRect();
-      const top = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-      return { modal: !!element.closest("dialog:modal"), optionHit: element.contains(top), bounds: bounds.toJSON() };
-    });
-    expect(observation).toMatchObject({ modal: true, optionHit: true });
-    await screenshot(info, page, `${name}-10-slash`);
-    await page.keyboard.press("Escape");
-    await expect(option).toBeHidden();
-    await expect(dialog).toBeVisible();
-    const afterEsc = await dialog.isVisible();
-    await info.attach(`${name}-slash`, { body: JSON.stringify({ ...observation, dialogAfterEsc: afterEsc }), contentType: "application/json" });
-  }, withPluginChoices({ inbox: true }));
+  await runOnHosts(
+    info,
+    async (page, name) => {
+      await openWorkbenchModule(page, "收件箱");
+      await page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "完整编辑收集记录" });
+      const editor = dialog.locator(".ProseMirror");
+      await editor.click();
+      await page.keyboard.type("/");
+      const option = dialog.locator('[data-slash-command="heading2"]');
+      await expect(option).toBeVisible();
+      await option.click({ trial: true });
+      const observation = await option.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const top = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+        return { modal: !!element.closest("dialog:modal"), optionHit: element.contains(top), bounds: bounds.toJSON() };
+      });
+      expect(observation).toMatchObject({ modal: true, optionHit: true });
+      await screenshot(info, page, `${name}-10-slash`);
+      await page.keyboard.press("Escape");
+      await expect(option).toBeHidden();
+      await expect(dialog).toBeVisible();
+      const afterEsc = await dialog.isVisible();
+      await info.attach(`${name}-slash`, { body: JSON.stringify({ ...observation, dialogAfterEsc: afterEsc }), contentType: "application/json" });
+    },
+    withPluginChoices({ inbox: true }),
+  );
 });
 
 test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单行为", async ({ browserName }, info) => {
   void browserName;
-  await runOnHosts(info, async (page, name) => {
-    page.setDefaultTimeout(10_000);
-    await openSettingsPage(page, "appearance");
-    await page.getByTestId("theme-vercel").click();
-    await page.getByRole("tab", { name: "深色" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+  await runOnHosts(
+    info,
+    async (page, name) => {
+      page.setDefaultTimeout(10_000);
+      await openSettingsPage(page, "appearance");
+      await page.getByTestId("theme-vercel").click();
+      await page.getByRole("tab", { name: "深色" }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
 
-    await openWorkbenchModule(page, "收件箱");
-    const capture = page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true });
-    await capture.click();
-    const inbox = page.getByRole("dialog", { name: "完整编辑收集记录" });
-    const editor = inbox.locator(".ProseMirror");
-    await editor.click();
-    await page.keyboard.type("/");
-    const slash = inbox.locator('[data-slash-command="heading2"]');
-    await expect(slash).toBeVisible();
-    await slash.click({ trial: true });
-    await page.keyboard.press("Escape");
-    await expect(slash).toHaveCount(0);
-    await expect(editor).toBeFocused();
-    await page.keyboard.press("Backspace");
-    await page.keyboard.type("/");
-    await slash.click();
-    await expect(editor.locator("h2")).toHaveCount(1);
-    await expect(editor).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(inbox).toBeHidden();
-    await expect(capture).toBeFocused();
-
-    if (name === "electron") {
-      for (let index = 1; index <= 14; index++) {
-        await call(page, "tasks.folders.create", { parentId: null, name: `UX12 分类${String(index).padStart(2, "0")}` });
-      }
-    }
-    await openWorkbenchModule(page, "任务");
-    const taskNew = page.getByTestId("task-new");
-    await taskNew.click();
-    const task = page.getByTestId("task-editor");
-    await expect(task).toBeVisible();
-    const due = task.getByTestId("task-due");
-    await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
-    const folder = task.getByTestId("task-folder");
-    await expect(folder.getByRole("option")).toHaveCount(15);
-    await folder.selectOption({ label: "UX12 分类14" });
-    const folderId = await folder.inputValue();
-    expect(folderId).not.toBe("");
-
-    const dateButton = calendarTrigger(due);
-    await expect(dateButton).toHaveAccessibleName("选择截止日期");
-    await dateButton.press("Enter");
-    let calendar = task.getByRole("dialog", { name: "选择截止日期", exact: true });
-    // React Aria keeps weekday headers visual and includes their names in the date cells.
-    await expect(calendar.getByRole("grid").locator("thead th").first()).toHaveText(/一/);
-    expect(
-      await calendar.evaluate((element) => {
-        const probe = document.createElement("span");
-        probe.style.backgroundColor = "var(--panel)";
-        element.append(probe);
-        const themed = getComputedStyle(element).backgroundColor === getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        return themed;
-      }),
-    ).toBe(true);
-    await page.keyboard.press("Escape");
-    await expect(calendar).toBeHidden();
-    await expect(dateButton).toBeFocused();
-    await expect(task).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(task).toBeHidden();
-    await expect(taskNew).toBeFocused();
-
-    // Exercise the component with a host-provided document locale and with a narrow form on the same viewport.
-    await page.evaluate(() => {
-      document.documentElement.lang = "en-US";
-    });
-    await taskNew.click();
-    await expect(folder).toHaveValue(folderId);
-    const titleField = task.getByLabel("任务名称");
-    const bodyField = task.getByTestId("task-body");
-    await task.evaluate((element) => {
-      element.style.inlineSize = "460px";
-    });
-    await expect(task.locator(".hu-form-aside")).toHaveCount(0);
-    await expect
-      .poll(
-        async () => {
-          const [form, first, date, text] = await Promise.all([task.locator(".hu-form-columns").boundingBox(), titleField.boundingBox(), due.boundingBox(), bodyField.boundingBox()]);
-          return !!form && form.width <= 460 && !!first && !!date && !!text && first.y + first.height <= text.y && text.y + text.height <= date.y && Math.abs(first.x - date.x) < 1 && Math.abs(date.x - text.x) < 1;
-        },
-        { message: `${name} 任务名称、正文和截止日期在窄表单中自上而下排列` },
-      )
-      .toBe(true);
-    const title = `${"包含较长名称且同时保留正文和截止日期的任务".repeat(3)} ${name}`;
-    await titleField.fill(title);
-    await bodyField.locator(".ProseMirror").fill("正文仍然可编辑");
-    await expect(dateButton).toHaveAccessibleName("Choose 截止日期");
-    await dateButton.press("Enter");
-    calendar = task.getByRole("dialog", { name: "Choose 截止日期", exact: true });
-    await expect(calendar.getByRole("grid").locator("thead th").first()).toHaveText("Sun");
-    await page.keyboard.press("Escape");
-    await expect(dateButton).toBeFocused();
-    await fillDate(due, "2028-02-29");
-    await expectDate(due, "2028-02-29");
-    await dateButton.press("Enter");
-    try {
-      await expect(calendar.getByRole("gridcell", { selected: true })).toContainText("29");
-    } catch (error) {
-      const snapshot = await task.evaluate((form) => {
-        const field = form.querySelector('[data-testid="task-due"]');
-        const popup = form.querySelector(".hu-date-popover");
-        return {
-          locale: document.documentElement.lang,
-          trigger: field?.querySelector("[data-date-trigger]")?.outerHTML,
-          fieldValue: field?.querySelector<HTMLInputElement>("input")?.value,
-          clearAvailable: !!field?.querySelector('button[aria-label="Clear 截止日期"]'),
-          segments: Array.from(field?.querySelectorAll("[aria-valuenow]") ?? [], (part) => [part.getAttribute("data-segment"), part.getAttribute("aria-valuenow")]),
-          activeElement: document.activeElement?.outerHTML.slice(0, 1200),
-          month: popup?.querySelector<HTMLSelectElement>(".hu-date-month-picker")?.selectedOptions[0]?.textContent,
-          layer: popup?.closest(".hu-anchored-popover")?.getAttributeNames(),
-          grid: popup?.querySelector('[role="grid"]')?.outerHTML,
-        };
-      });
-      await info.attach(`u1-${name}-leap-day`, { body: JSON.stringify(snapshot, null, 2), contentType: "application/json" });
-      throw error;
-    }
-    await page.keyboard.press("Escape");
-    await expectDate(due, "2028-02-29");
-    await expect(dateButton).toBeFocused();
-    await dateButton.press("Enter");
-    await calendar.getByRole("button", { name: "Clear", exact: true }).click();
-    await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
-    await expect(dateButton).toBeFocused();
-    await fillDate(due, "2028-02-29");
-    await task.getByRole("button", { name: "Clear 截止日期" }).click();
-    await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
-    await expect(dateSegment(due, "month")).toBeFocused();
-    await task.getByTestId("task-save").click();
-    await expect(task).toBeHidden();
-    const tasks = await call<{ title: string; due: string | null; body: string; folderId: string | null }[]>(page, "tasks.list", { category: "all" });
-    expect(tasks.find((row) => row.title === title)).toMatchObject({ due: null, folderId, body: expect.stringContaining("正文仍然可编辑") });
-    await page.evaluate(() => {
-      document.documentElement.lang = "zh-CN";
-    });
-
-    await openWorkbenchModule(page, "自动化");
-    const newPlan = page.getByTestId("plan-directory").getByRole("button", { name: "新建计划", exact: true });
-    await newPlan.click();
-    const plan = page.getByRole("dialog", { name: "新建计划", exact: true });
-    const action = plan.getByRole("combobox", { name: "动作", exact: true });
-    const terminal = action.getByRole("option", { name: "固定终端命令", exact: true });
-    if (name === "electron") await expect(terminal).toHaveAttribute("value", DOMAIN_AUTOMATION_ACTIONS.terminal);
-    else await expect(terminal).toHaveCount(0);
-    if (await action.evaluate(() => CSS.supports("appearance", "base-select"))) {
-      await action.click();
-      await expect.poll(() => action.evaluate((select) => select.matches(":open"))).toBe(true);
+      await openWorkbenchModule(page, "收件箱");
+      const capture = page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true });
+      await capture.click();
+      const inbox = page.getByRole("dialog", { name: "完整编辑收集记录" });
+      const editor = inbox.locator(".ProseMirror");
+      await editor.click();
+      await page.keyboard.type("/");
+      const slash = inbox.locator('[data-slash-command="heading2"]');
+      await expect(slash).toBeVisible();
+      await slash.click({ trial: true });
       await page.keyboard.press("Escape");
-      await expect.poll(() => action.evaluate((select) => select.matches(":open"))).toBe(false);
-      await expect(plan).toBeVisible();
-      await expect(action).toBeFocused();
-    }
-    await action.selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder);
-    await expectNarrowForm(plan, `${name} 自动化计划`);
-    await plan.getByLabel("提醒文本").fill("按容器重排的提醒");
-    await plan.getByLabel("触发方式").selectOption({ label: "高级 Cron" });
-    await plan.getByLabel("Cron 表达式").fill("30 9 * * *");
-    await plan.getByLabel("保存后").selectOption("enabled");
-    await plan.getByRole("button", { name: "预览计划" }).click();
-    await expect(plan.locator("ol time")).toHaveCount(3);
-    await expect(plan.getByRole("button", { name: "保存计划" })).toBeEnabled();
-    await page.keyboard.press("Escape");
-    await page.getByRole("dialog", { name: "放弃未保存的更改？" }).getByRole("button", { name: "放弃更改" }).click();
-    await expect(plan).toBeHidden();
-    await expect(newPlan).toBeFocused();
-  }, withPluginChoices({ inbox: true }));
+      await expect(slash).toHaveCount(0);
+      await expect(editor).toBeFocused();
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type("/");
+      await slash.click();
+      await expect(editor.locator("h2")).toHaveCount(1);
+      await expect(editor).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(inbox).toBeHidden();
+      await expect(capture).toBeFocused();
+
+      if (name === "electron") {
+        for (let index = 1; index <= 14; index++) {
+          await call(page, "tasks.folders.create", { parentId: null, name: `UX12 分类${String(index).padStart(2, "0")}` });
+        }
+      }
+      await openWorkbenchModule(page, "任务");
+      const taskNew = page.getByTestId("task-new");
+      await taskNew.click();
+      const task = page.getByTestId("task-editor");
+      await expect(task).toBeVisible();
+      const due = task.getByTestId("task-due");
+      await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
+      const folder = task.getByTestId("task-folder");
+      await expect(folder.getByRole("option")).toHaveCount(15);
+      await folder.selectOption({ label: "UX12 分类14" });
+      const folderId = await folder.inputValue();
+      expect(folderId).not.toBe("");
+
+      const dateButton = calendarTrigger(due);
+      await expect(dateButton).toHaveAccessibleName("选择截止日期");
+      await dateButton.press("Enter");
+      let calendar = task.getByRole("dialog", { name: "选择截止日期", exact: true });
+      // React Aria keeps weekday headers visual and includes their names in the date cells.
+      await expect(calendar.getByRole("grid").locator("thead th").first()).toHaveText(/一/);
+      expect(
+        await calendar.evaluate((element) => {
+          const probe = document.createElement("span");
+          probe.style.backgroundColor = "var(--panel)";
+          element.append(probe);
+          const themed = getComputedStyle(element).backgroundColor === getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return themed;
+        }),
+      ).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(calendar).toBeHidden();
+      await expect(dateButton).toBeFocused();
+      await expect(task).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(task).toBeHidden();
+      await expect(taskNew).toBeFocused();
+
+      // Exercise the component with a host-provided document locale and with a narrow form on the same viewport.
+      await page.evaluate(() => {
+        document.documentElement.lang = "en-US";
+      });
+      await taskNew.click();
+      await expect(folder).toHaveValue(folderId);
+      const titleField = task.getByLabel("任务名称");
+      const bodyField = task.getByTestId("task-body");
+      await task.evaluate((element) => {
+        element.style.inlineSize = "460px";
+      });
+      await expect(task.locator(".hu-form-aside")).toHaveCount(0);
+      await expect
+        .poll(
+          async () => {
+            const [form, first, date, text] = await Promise.all([task.locator(".hu-form-columns").boundingBox(), titleField.boundingBox(), due.boundingBox(), bodyField.boundingBox()]);
+            return !!form && form.width <= 460 && !!first && !!date && !!text && first.y + first.height <= text.y && text.y + text.height <= date.y && Math.abs(first.x - date.x) < 1 && Math.abs(date.x - text.x) < 1;
+          },
+          { message: `${name} 任务名称、正文和截止日期在窄表单中自上而下排列` },
+        )
+        .toBe(true);
+      const title = `${"包含较长名称且同时保留正文和截止日期的任务".repeat(3)} ${name}`;
+      await titleField.fill(title);
+      await bodyField.locator(".ProseMirror").fill("正文仍然可编辑");
+      await expect(dateButton).toHaveAccessibleName("Choose 截止日期");
+      await dateButton.press("Enter");
+      calendar = task.getByRole("dialog", { name: "Choose 截止日期", exact: true });
+      await expect(calendar.getByRole("grid").locator("thead th").first()).toHaveText("Sun");
+      await page.keyboard.press("Escape");
+      await expect(dateButton).toBeFocused();
+      await fillDate(due, "2028-02-29");
+      await expectDate(due, "2028-02-29");
+      await dateButton.press("Enter");
+      try {
+        await expect(calendar.getByRole("gridcell", { selected: true })).toContainText("29");
+      } catch (error) {
+        const snapshot = await task.evaluate((form) => {
+          const field = form.querySelector('[data-testid="task-due"]');
+          const popup = form.querySelector(".hu-date-popover");
+          return {
+            locale: document.documentElement.lang,
+            trigger: field?.querySelector("[data-date-trigger]")?.outerHTML,
+            fieldValue: field?.querySelector<HTMLInputElement>("input")?.value,
+            clearAvailable: !!field?.querySelector('button[aria-label="Clear 截止日期"]'),
+            segments: Array.from(field?.querySelectorAll("[aria-valuenow]") ?? [], (part) => [part.getAttribute("data-segment"), part.getAttribute("aria-valuenow")]),
+            activeElement: document.activeElement?.outerHTML.slice(0, 1200),
+            month: popup?.querySelector<HTMLSelectElement>(".hu-date-month-picker")?.selectedOptions[0]?.textContent,
+            layer: popup?.closest(".hu-anchored-popover")?.getAttributeNames(),
+            grid: popup?.querySelector('[role="grid"]')?.outerHTML,
+          };
+        });
+        await info.attach(`u1-${name}-leap-day`, { body: JSON.stringify(snapshot, null, 2), contentType: "application/json" });
+        throw error;
+      }
+      await page.keyboard.press("Escape");
+      await expectDate(due, "2028-02-29");
+      await expect(dateButton).toBeFocused();
+      await dateButton.press("Enter");
+      await calendar.getByRole("button", { name: "Clear", exact: true }).click();
+      await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
+      await expect(dateButton).toBeFocused();
+      await fillDate(due, "2028-02-29");
+      await task.getByRole("button", { name: "Clear 截止日期" }).click();
+      await expect(dateSegment(due, "year")).toHaveAttribute("data-placeholder", "true");
+      await expect(dateSegment(due, "month")).toBeFocused();
+      await task.getByTestId("task-save").click();
+      await expect(task).toBeHidden();
+      const tasks = await call<{ title: string; due: string | null; body: string; folderId: string | null }[]>(page, "tasks.list", { category: "all" });
+      expect(tasks.find((row) => row.title === title)).toMatchObject({ due: null, folderId, body: expect.stringContaining("正文仍然可编辑") });
+      await page.evaluate(() => {
+        document.documentElement.lang = "zh-CN";
+      });
+
+      await openWorkbenchModule(page, "自动化");
+      const newPlan = page.getByTestId("plan-directory").getByRole("button", { name: "新建计划", exact: true });
+      await newPlan.click();
+      const plan = page.getByRole("dialog", { name: "新建计划", exact: true });
+      const action = plan.getByRole("combobox", { name: "动作", exact: true });
+      const terminal = action.getByRole("option", { name: "固定终端命令", exact: true });
+      if (name === "electron") await expect(terminal).toHaveAttribute("value", DOMAIN_AUTOMATION_ACTIONS.terminal);
+      else await expect(terminal).toHaveCount(0);
+      if (await action.evaluate(() => CSS.supports("appearance", "base-select"))) {
+        await action.click();
+        await expect.poll(() => action.evaluate((select) => select.matches(":open"))).toBe(true);
+        await page.keyboard.press("Escape");
+        await expect.poll(() => action.evaluate((select) => select.matches(":open"))).toBe(false);
+        await expect(plan).toBeVisible();
+        await expect(action).toBeFocused();
+      }
+      await action.selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder);
+      await expectNarrowForm(plan, `${name} 自动化计划`);
+      await plan.getByLabel("提醒文本").fill("按容器重排的提醒");
+      await plan.getByLabel("触发方式").selectOption({ label: "高级 Cron" });
+      await plan.getByLabel("Cron 表达式").fill("30 9 * * *");
+      await plan.getByLabel("保存后").selectOption("enabled");
+      await plan.getByRole("button", { name: "预览计划" }).click();
+      await expect(plan.locator("ol time")).toHaveCount(3);
+      await expect(plan.getByRole("button", { name: "保存计划" })).toBeEnabled();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog", { name: "放弃未保存的更改？" }).getByRole("button", { name: "放弃更改" }).click();
+      await expect(plan).toBeHidden();
+      await expect(newPlan).toBeFocused();
+    },
+    withPluginChoices({ inbox: true }),
+  );
 });
 
 test("UX15 同步表单按容器重排，保存后从原计划继续管理", async ({ browserName }, info) => {
@@ -436,48 +444,52 @@ test("UX15 同步表单按容器重排，保存后从原计划继续管理", asy
     const repository = path.join(fixture, `remote-${"long-repository-path-".repeat(5)}sync.git`);
     execFileSync("git", ["init", "--bare", repository]);
     const remote = pathToFileURL(repository).href;
-    await runOnHosts(info, async (page, name) => {
-      // Keep a locator failure from consuming the shared budget for both host samples.
-      page.setDefaultTimeout(10_000);
-      const mode = name === "electron" ? "full" : "follow";
-      const branch = `ux15/${name}`;
-      const rules = ["私有草稿/**", "scratch/**/*.tmp", "generated/"];
-      const settings = page.getByTestId("sync-settings");
-      const grid = settings.locator(".hu-sync-settings-grid");
-      const save = settings.getByTestId("sync-save");
-      const columns = () => grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
-      await page.setViewportSize({ width: 1600, height: 930 });
-      await openSettingsPage(page, "versioning");
-      await expect(settings).toBeVisible();
-      await expect.poll(columns).toBe(2);
-      await page.setViewportSize({ width: 480, height: 800 });
-      await expect(page.locator('[data-region="sidebar"]')).toHaveCount(0);
-      await expect.poll(columns).toBe(1);
-      await settings.getByTestId("sync-remote").fill(remote);
-      await settings.getByTestId("sync-branch").fill(branch);
-      await settings.getByTestId(`sync-mode-${mode}`).click();
-      await settings.getByTestId("sync-pull-sec").fill("3600");
-      if (mode === "full") await settings.getByTestId("sync-push-sec").fill("3600");
-      await settings.getByTestId("sync-exclude").fill(rules.join("\n"));
-      await expect.poll(() => settings.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-      const button = await save.boundingBox();
-      expect(button?.height).toBeLessThan(60);
-      await save.click();
-      await expect(settings.getByTestId("sync-message")).toHaveText("已保存");
-      const persisted = await call<{ remote: string; branch: string; mode: string; exclude: string[]; periodics: { pull: { planId: string }; sync: { planId: string } } }>(page, "sync.get", {});
-      expect(persisted).toMatchObject({ remote, branch, mode, exclude: rules });
-      const plan = mode === "full" ? persisted.periodics.sync : persisted.periodics.pull;
-      await settings.getByRole("button", { name: mode === "full" ? "管理 Git 同步计划" : "管理 Git 拉取计划" }).click();
-      await expect(page.getByTestId("plan-directory")).toBeVisible();
-      await expect.poll(() => new URL(page.url()).searchParams.get("automation-plan")).toBe(plan.planId);
-      await page.setViewportSize({ width: 1600, height: 930 });
-      await openSettingsPage(page, "versioning");
-      await expect(settings.getByTestId("sync-remote")).toHaveValue(remote);
-      await expect(settings.getByTestId("sync-branch")).toHaveValue(branch);
-      await expect(settings.getByTestId("sync-exclude")).toHaveValue(rules.join("\n"));
-      await expect(settings.getByTestId(`sync-mode-${mode}`)).toBeChecked();
-      await expect(save).toBeDisabled();
-    }, withPluginChoices({ versioning: true }));
+    await runOnHosts(
+      info,
+      async (page, name) => {
+        // Keep a locator failure from consuming the shared budget for both host samples.
+        page.setDefaultTimeout(10_000);
+        const mode = name === "electron" ? "full" : "follow";
+        const branch = `ux15/${name}`;
+        const rules = ["私有草稿/**", "scratch/**/*.tmp", "generated/"];
+        const settings = page.getByTestId("sync-settings");
+        const grid = settings.locator(".hu-sync-settings-grid");
+        const save = settings.getByTestId("sync-save");
+        const columns = () => grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+        await page.setViewportSize({ width: 1600, height: 930 });
+        await openSettingsPage(page, "versioning");
+        await expect(settings).toBeVisible();
+        await expect.poll(columns).toBe(2);
+        await page.setViewportSize({ width: 480, height: 800 });
+        await expect(page.locator('[data-region="sidebar"]')).toHaveCount(0);
+        await expect.poll(columns).toBe(1);
+        await settings.getByTestId("sync-remote").fill(remote);
+        await settings.getByTestId("sync-branch").fill(branch);
+        await settings.getByTestId(`sync-mode-${mode}`).click();
+        await settings.getByTestId("sync-pull-sec").fill("3600");
+        if (mode === "full") await settings.getByTestId("sync-push-sec").fill("3600");
+        await settings.getByTestId("sync-exclude").fill(rules.join("\n"));
+        await expect.poll(() => settings.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+        const button = await save.boundingBox();
+        expect(button?.height).toBeLessThan(60);
+        await save.click();
+        await expect(settings.getByTestId("sync-message")).toHaveText("已保存");
+        const persisted = await call<{ remote: string; branch: string; mode: string; exclude: string[]; periodics: { pull: { planId: string }; sync: { planId: string } } }>(page, "sync.get", {});
+        expect(persisted).toMatchObject({ remote, branch, mode, exclude: rules });
+        const plan = mode === "full" ? persisted.periodics.sync : persisted.periodics.pull;
+        await settings.getByRole("button", { name: mode === "full" ? "管理 Git 同步计划" : "管理 Git 拉取计划" }).click();
+        await expect(page.getByTestId("plan-directory")).toBeVisible();
+        await expect.poll(() => new URL(page.url()).searchParams.get("automation-plan")).toBe(plan.planId);
+        await page.setViewportSize({ width: 1600, height: 930 });
+        await openSettingsPage(page, "versioning");
+        await expect(settings.getByTestId("sync-remote")).toHaveValue(remote);
+        await expect(settings.getByTestId("sync-branch")).toHaveValue(branch);
+        await expect(settings.getByTestId("sync-exclude")).toHaveValue(rules.join("\n"));
+        await expect(settings.getByTestId(`sync-mode-${mode}`)).toBeChecked();
+        await expect(save).toBeDisabled();
+      },
+      withPluginChoices({ versioning: true }),
+    );
   } finally {
     rmTree(fixture);
   }
@@ -488,110 +500,114 @@ test("UX16 Safe 三栏按账号取用明文，窄窗逐级返回并清理", asyn
   const password = "UX16 synthetic fixture master";
   const accountSecret = "UX16 synthetic second password";
   type Session = { instanceId: string; generation: number; locked: boolean };
-  await runOnHosts(info, async (page, name) => {
-    page.setDefaultTimeout(10_000);
-    if (name === "electron") {
-      const initial = await call<Session>(page, "safe.status", {});
-      await call(page, "safe.setup", { password, session: { instanceId: initial.instanceId, generation: initial.generation } });
-      const status = await call<Session>(page, "safe.status", {});
-      const session = { instanceId: status.instanceId, generation: status.generation };
-      const first = await call<{ revision: number }>(page, "safe.entries.create", {
-        session,
-        expectedRevision: 0,
-        name: "UX16 三账号站点",
-        url: "https://three.example.test",
-        accounts: [
-          { account: "账号甲", password: "UX16 synthetic first password" },
-          { account: "账号乙", password: accountSecret, email: "ux16-second@example.test" },
-          { account: "账号丙", password: "UX16 synthetic third password" },
-        ],
+  await runOnHosts(
+    info,
+    async (page, name) => {
+      page.setDefaultTimeout(10_000);
+      if (name === "electron") {
+        const initial = await call<Session>(page, "safe.status", {});
+        await call(page, "safe.setup", { password, session: { instanceId: initial.instanceId, generation: initial.generation } });
+        const status = await call<Session>(page, "safe.status", {});
+        const session = { instanceId: status.instanceId, generation: status.generation };
+        const first = await call<{ revision: number }>(page, "safe.entries.create", {
+          session,
+          expectedRevision: 0,
+          name: "UX16 三账号站点",
+          url: "https://three.example.test",
+          accounts: [
+            { account: "账号甲", password: "UX16 synthetic first password" },
+            { account: "账号乙", password: accountSecret, email: "ux16-second@example.test" },
+            { account: "账号丙", password: "UX16 synthetic third password" },
+          ],
+        });
+        await call(page, "safe.entries.create", { session, expectedRevision: first.revision, name: "UX16 另一个站点", accounts: [{ account: "另一个站点的账号" }] });
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.locator('[data-region="rail"]').getByRole("button", { name: "保险箱", exact: true }).click();
+      if ((await call<Session>(page, "safe.status", {})).locked) {
+        await page.getByLabel("主密码", { exact: true }).fill(password);
+        await page.getByRole("button", { name: "解锁保险箱" }).click();
+      }
+      const grid = page.getByTestId("safe-unlocked");
+      const entriesPane = grid.getByTestId("safe-pane");
+      const accountPane = grid.getByTestId("safe-account-pane");
+      const entry = grid.getByTestId("safe-item").filter({ hasText: "UX16 三账号站点" });
+      const summary = grid.getByTestId("safe-accounts");
+      const backToEntries = entriesPane.getByRole("button", { name: "返回条目", exact: true });
+      const backToAccounts = accountPane.getByRole("button", { name: "返回账号", exact: true });
+      const accountRows = summary.getByTestId("safe-account-row");
+      const second = accountRows.filter({ hasText: "账号乙" });
+      const detail = grid.getByTestId("safe-account-detail");
+      const secret = detail.getByTestId("secret-value");
+      const reveals: string[] = [];
+      page.on("request", (request) => {
+        if (!request.url().endsWith("/api/v1/call") || request.method() !== "POST") return;
+        const body = request.postDataJSON();
+        if (body?.capability === "safe.accounts.reveal") reveals.push(body.input.accountId);
       });
-      await call(page, "safe.entries.create", { session, expectedRevision: first.revision, name: "UX16 另一个站点", accounts: [{ account: "另一个站点的账号" }] });
-    }
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.locator('[data-region="rail"]').getByRole("button", { name: "保险箱", exact: true }).click();
-    if ((await call<Session>(page, "safe.status", {})).locked) {
-      await page.getByLabel("主密码", { exact: true }).fill(password);
-      await page.getByRole("button", { name: "解锁保险箱" }).click();
-    }
-    const grid = page.getByTestId("safe-unlocked");
-    const entriesPane = grid.getByTestId("safe-pane");
-    const accountPane = grid.getByTestId("safe-account-pane");
-    const entry = grid.getByTestId("safe-item").filter({ hasText: "UX16 三账号站点" });
-    const summary = grid.getByTestId("safe-accounts");
-    const backToEntries = entriesPane.getByRole("button", { name: "返回条目", exact: true });
-    const backToAccounts = accountPane.getByRole("button", { name: "返回账号", exact: true });
-    const accountRows = summary.getByTestId("safe-account-row");
-    const second = accountRows.filter({ hasText: "账号乙" });
-    const detail = grid.getByTestId("safe-account-detail");
-    const secret = detail.getByTestId("secret-value");
-    const reveals: string[] = [];
-    page.on("request", (request) => {
-      if (!request.url().endsWith("/api/v1/call") || request.method() !== "POST") return;
-      const body = request.postDataJSON();
-      if (body?.capability === "safe.accounts.reveal") reveals.push(body.input.accountId);
-    });
-    await entry.click();
-    await expect(entriesPane).toHaveAttribute("data-layout", "split");
-    await expect(accountPane).toHaveAttribute("data-layout", "split");
-    await expect(accountRows).toHaveCount(3);
-    await expect(entry).toBeVisible();
-    await expect(summary).toBeVisible();
-    await expect(detail).toBeVisible();
-    const entries = grid.getByRole("region", { name: "个人条目", exact: true });
-    await expect
-      .poll(async () => {
-        const [left, middle, right] = await Promise.all([entries.boundingBox(), summary.boundingBox(), detail.boundingBox()]);
-        return !!left && !!middle && !!right && left.x + left.width <= middle.x && middle.x + middle.width <= right.x;
-      })
-      .toBe(true);
-    await second.press("Enter");
-    await expect(detail.getByRole("heading", { name: "账号乙", exact: true })).toBeFocused();
-    await expect(detail).toContainText("ux16-second@example.test");
-    await expect(secret).toHaveText("••••••••");
-    expect(reveals).toEqual([]);
-    await detail.getByRole("button", { name: "显示密码", exact: true }).click();
-    await expect(secret).toHaveText(accountSecret);
-    expect(reveals).toEqual([await second.getAttribute("data-account-id")]);
+      await entry.click();
+      await expect(entriesPane).toHaveAttribute("data-layout", "split");
+      await expect(accountPane).toHaveAttribute("data-layout", "split");
+      await expect(accountRows).toHaveCount(3);
+      await expect(entry).toBeVisible();
+      await expect(summary).toBeVisible();
+      await expect(detail).toBeVisible();
+      const entries = grid.getByRole("region", { name: "个人条目", exact: true });
+      await expect
+        .poll(async () => {
+          const [left, middle, right] = await Promise.all([entries.boundingBox(), summary.boundingBox(), detail.boundingBox()]);
+          return !!left && !!middle && !!right && left.x + left.width <= middle.x && middle.x + middle.width <= right.x;
+        })
+        .toBe(true);
+      await second.press("Enter");
+      await expect(detail.getByRole("heading", { name: "账号乙", exact: true })).toBeFocused();
+      await expect(detail).toContainText("ux16-second@example.test");
+      await expect(secret).toHaveText("••••••••");
+      expect(reveals).toEqual([]);
+      await detail.getByRole("button", { name: "显示密码", exact: true }).click();
+      await expect(secret).toHaveText(accountSecret);
+      expect(reveals).toEqual([await second.getAttribute("data-account-id")]);
 
-    await page.setViewportSize({ width: 490, height: 830 });
-    await expect(entriesPane).toHaveAttribute("data-layout", "stack");
-    await expect(accountPane).toHaveAttribute("data-layout", "stack");
-    await expect(accountPane.getByRole("region", { name: "条目和账号", exact: true })).toHaveCount(0);
-    await backToAccounts.click();
-    await expect(second).toBeFocused();
-    await expect(grid).not.toContainText(accountSecret);
-    await expect(detail).toBeHidden();
-    await second.click();
-    await expect(secret).toHaveText("••••••••");
-    expect(reveals).toHaveLength(1);
-    await backToAccounts.click();
-    await expect(second).toBeFocused();
-    await backToEntries.click();
-    await expect(entry).toBeFocused();
-    await entry.click();
-    await expect(second).toHaveAttribute("aria-pressed", "true");
-    const addedName = `UX16 新增账号 ${name}`;
-    await summary.getByRole("button", { name: "新增账号", exact: true }).click();
-    const editor = page.getByRole("dialog", { name: "新增账号" });
-    await editor.getByLabel("账号（必填）").fill(addedName);
-    await editor.getByLabel("密码", { exact: true }).fill("UX16 synthetic new password");
-    await editor.getByTestId("safe-save").click();
-    await expect(detail.getByRole("heading", { name: addedName, exact: true })).toBeFocused();
-    await expect(secret).toHaveText("••••••••");
-    expect(reveals).toHaveLength(1);
-    await detail.getByRole("button", { name: "删除账号", exact: true }).click();
-    await page.getByTestId("safe-remove-confirmation").getByRole("button", { name: "确认删除账号" }).click();
-    await expect(accountRows).toHaveCount(3);
-    await backToEntries.click();
-    await grid.getByTestId("safe-item").filter({ hasText: "UX16 另一个站点" }).click();
-    await accountRows.filter({ hasText: "另一个站点的账号" }).click();
-    await expect(detail.getByRole("heading", { name: "另一个站点的账号" })).toBeVisible();
-    await expect(secret).toHaveText("未设置");
-    await page.getByRole("button", { name: "手动锁定" }).click();
-    await expect(page.getByTestId("safe-locked")).toBeVisible();
-    await expect(secret).toHaveCount(0);
-  }, withPluginChoices({ safe: true }));
+      await page.setViewportSize({ width: 490, height: 830 });
+      await expect(entriesPane).toHaveAttribute("data-layout", "stack");
+      await expect(accountPane).toHaveAttribute("data-layout", "stack");
+      await expect(accountPane.getByRole("region", { name: "条目和账号", exact: true })).toHaveCount(0);
+      await backToAccounts.click();
+      await expect(second).toBeFocused();
+      await expect(grid).not.toContainText(accountSecret);
+      await expect(detail).toBeHidden();
+      await second.click();
+      await expect(secret).toHaveText("••••••••");
+      expect(reveals).toHaveLength(1);
+      await backToAccounts.click();
+      await expect(second).toBeFocused();
+      await backToEntries.click();
+      await expect(entry).toBeFocused();
+      await entry.click();
+      await expect(second).toHaveAttribute("aria-pressed", "true");
+      const addedName = `UX16 新增账号 ${name}`;
+      await summary.getByRole("button", { name: "新增账号", exact: true }).click();
+      const editor = page.getByRole("dialog", { name: "新增账号" });
+      await editor.getByLabel("账号（必填）").fill(addedName);
+      await editor.getByLabel("密码", { exact: true }).fill("UX16 synthetic new password");
+      await editor.getByTestId("safe-save").click();
+      await expect(detail.getByRole("heading", { name: addedName, exact: true })).toBeFocused();
+      await expect(secret).toHaveText("••••••••");
+      expect(reveals).toHaveLength(1);
+      await detail.getByRole("button", { name: "删除账号", exact: true }).click();
+      await page.getByTestId("safe-remove-confirmation").getByRole("button", { name: "确认删除账号" }).click();
+      await expect(accountRows).toHaveCount(3);
+      await backToEntries.click();
+      await grid.getByTestId("safe-item").filter({ hasText: "UX16 另一个站点" }).click();
+      await accountRows.filter({ hasText: "另一个站点的账号" }).click();
+      await expect(detail.getByRole("heading", { name: "另一个站点的账号" })).toBeVisible();
+      await expect(secret).toHaveText("未设置");
+      await page.getByRole("button", { name: "手动锁定" }).click();
+      await expect(page.getByTestId("safe-locked")).toBeVisible();
+      await expect(secret).toHaveCount(0);
+    },
+    withPluginChoices({ safe: true }),
+  );
 });
 
 test("UX17 外观按工作区重排四套主题，窄窗切换并重开保留", async ({ browserName }, info) => {
@@ -821,50 +837,54 @@ test("UX19 看板目录可按用途与来源搜索，区分单例、恢复、多
 
 test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢复", async ({ browserName }, info) => {
   void browserName;
-  await runOnHosts(info, async (page) => {
-    const opener = page.getByTestId("window-titlebar").getByRole("button", { name: "搜索与命令", exact: true });
-    const palette = page.getByTestId("window-titlebar").getByRole("search", { name: "搜索与命令" });
-    const search = palette.getByRole("combobox");
-    await opener.click();
-    await expect(search).toBeFocused();
-    await expect(opener).toHaveAttribute("aria-expanded", "true");
-    await expect(palette.getByRole("listbox", { name: "搜索结果" })).toBeVisible();
-    await page.keyboard.press("Shift+Tab");
-    await expect(opener).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await expect(palette).toBeHidden();
-    await expect(opener).not.toBeFocused();
-
-    await opener.click();
-    await expect(search).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(palette).toBeHidden();
-    await expect(opener).toBeFocused();
-
-    await openWorkbenchModule(page, "收件箱");
-    await page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true }).click();
-    const outer = page.getByRole("dialog", { name: "完整编辑收集记录" });
-    const title = outer.getByRole("textbox", { name: "标题" });
-    await expect(title).toBeFocused();
-    await page.keyboard.press("ControlOrMeta+k");
-    await expect(palette).toBeHidden();
-    await expect(outer).toBeVisible();
-    await expect(title).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(outer).toBeHidden();
-
-    await opener.click();
-    await search.fill("任务");
-    for (const key of ["Escape", "Enter"]) {
-      await search.dispatchEvent("keydown", { key, isComposing: true, bubbles: true, cancelable: true });
+  await runOnHosts(
+    info,
+    async (page) => {
+      const opener = page.getByTestId("window-titlebar").getByRole("button", { name: "搜索与命令", exact: true });
+      const palette = page.getByTestId("window-titlebar").getByRole("search", { name: "搜索与命令" });
+      const search = palette.getByRole("combobox");
+      await opener.click();
       await expect(search).toBeFocused();
-    }
-    await page.keyboard.press("Enter");
-    await expect(palette).toBeHidden();
-    const destination = page.getByTestId("workbench-tabs").getByRole("tab", { name: "任务", exact: true });
-    await expect(destination).toHaveAttribute("aria-selected", "true");
-    await expect(destination).toBeFocused();
-  }, withPluginChoices({ inbox: true }));
+      await expect(opener).toHaveAttribute("aria-expanded", "true");
+      await expect(palette.getByRole("listbox", { name: "搜索结果" })).toBeVisible();
+      await page.keyboard.press("Shift+Tab");
+      await expect(opener).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(palette).toBeHidden();
+      await expect(opener).not.toBeFocused();
+
+      await opener.click();
+      await expect(search).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(palette).toBeHidden();
+      await expect(opener).toBeFocused();
+
+      await openWorkbenchModule(page, "收件箱");
+      await page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true }).click();
+      const outer = page.getByRole("dialog", { name: "完整编辑收集记录" });
+      const title = outer.getByRole("textbox", { name: "标题" });
+      await expect(title).toBeFocused();
+      await page.keyboard.press("ControlOrMeta+k");
+      await expect(palette).toBeHidden();
+      await expect(outer).toBeVisible();
+      await expect(title).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(outer).toBeHidden();
+
+      await opener.click();
+      await search.fill("任务");
+      for (const key of ["Escape", "Enter"]) {
+        await search.dispatchEvent("keydown", { key, isComposing: true, bubbles: true, cancelable: true });
+        await expect(search).toBeFocused();
+      }
+      await page.keyboard.press("Enter");
+      await expect(palette).toBeHidden();
+      const destination = page.getByTestId("workbench-tabs").getByRole("tab", { name: "任务", exact: true });
+      await expect(destination).toHaveAttribute("aria-selected", "true");
+      await expect(destination).toBeFocused();
+    },
+    withPluginChoices({ inbox: true }),
+  );
 });
 
 async function showAgent(page: Page) {
@@ -1020,7 +1040,8 @@ test("U0 真实 PTY 分栏拖动后的末行与光标", async ({ browserName }, 
       writeFileSync(
         path.join(vault, ".u0-terminal.sh"),
         "stty size > \"$1\"\nread rows cols < \"$1\"\nprintf '\\033[2J\\033[H'\nfor i in 1 2 3 4 5 6 7 8 9; do printf 'PTY sample %s\\r\\n' \"$i\"; done\nprintf '\\033[%s;1H%s%s' \"$rows\" 'U0-LAST-' 'ROW'\nread answer\n",
-      )),
+      ),
+    ),
     { width: 1160, height: 960 },
   );
 });

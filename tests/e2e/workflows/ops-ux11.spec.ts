@@ -101,7 +101,12 @@ test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同�
   test.setTimeout(90_000);
   const { page: desktop, vault, close } = await openApp({}, withPluginChoices({ ssh: true }));
   let ptyClosed: Promise<void> | undefined;
-  const server = await startFakeSsh({ password: "fixture", onInteractiveShell(channel) { ptyClosed = openPosixTestPty(channel, vault); } });
+  const server = await startFakeSsh({
+    password: "fixture",
+    onInteractiveShell(channel) {
+      ptyClosed = openPosixTestPty(channel, vault);
+    },
+  });
   try {
     await engineReady(desktop);
     const { hostId } = await call<{ hostId: string }>(desktop, "ssh.hosts.configure", {

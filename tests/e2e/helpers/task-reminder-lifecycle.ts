@@ -5,11 +5,7 @@ import type { PlanDetailSchema, PlanMutationResultSchema } from "../../../packag
 import type { z } from "zod";
 import { call } from "../knowledge/session-slow-bridge.js";
 
-export async function exerciseTaskReminderLifecycle(
-  page: Page,
-  toggle: (enabled: boolean) => Promise<void>,
-  beforeDisable?: () => Promise<void>,
-) {
+export async function exerciseTaskReminderLifecycle(page: Page, toggle: (enabled: boolean) => Promise<void>, beforeDisable?: () => Promise<void>) {
   type Mutation = z.infer<typeof PlanMutationResultSchema>;
   type Notification = { id: string; module: string; title: string; occurrence?: { planId: string; occurrenceId: string } };
   const task = await call<TaskDto>(page, "tasks.create", { title: "启停计数任务", type: "human" });
@@ -19,29 +15,53 @@ export async function exerciseTaskReminderLifecycle(
     return result.plan;
   };
   const create = async (at: string, intent: "enabled" | "paused") =>
-    saved(await call<Mutation>(page, "automations.plans.createUser", {
-      actionId: TASK_AUTOMATION_ACTIONS.reminder, target, trigger: { kind: "once", at }, params: {}, intent, intentId: randomUUID(),
-    }));
+    saved(
+      await call<Mutation>(page, "automations.plans.createUser", {
+        actionId: TASK_AUTOMATION_ACTIONS.reminder,
+        target,
+        trigger: { kind: "once", at },
+        params: {},
+        intent,
+        intentId: randomUUID(),
+      }),
+    );
   const reschedule = async (plan: PlanRef, at: string) =>
-    saved(await call<Mutation>(page, "automations.plans.update", {
-      planId: plan.planId, expectedRevision: plan.revision, patch: { "trigger.at": at }, intentId: randomUUID(),
-    }));
+    saved(
+      await call<Mutation>(page, "automations.plans.update", {
+        planId: plan.planId,
+        expectedRevision: plan.revision,
+        patch: { "trigger.at": at },
+        intentId: randomUUID(),
+      }),
+    );
   const read = (plan: PlanRef) => call<z.infer<typeof PlanDetailSchema>>(page, "automations.plans.read", { planId: plan.planId });
   const history = async (plan: PlanRef) => (await call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId: plan.planId, limit: 10 })).occurrences;
   const deliveries = async (plan: PlanRef) => (await call<Notification[]>(page, "notifications.list", { module: "tasks" })).filter((notice) => notice.occurrence?.planId === plan.planId);
   const due = (after = 4_000) => new Date(Date.now() + after).toISOString();
-  const scanPlans = async () => (await call<{ plans: PlanRef[] }>(page, "automations.plans.list", {
-    sourcePlugin: "tasks", managementKind: "builtin", actionId: TASK_AUTOMATION_ACTIONS.scan, limit: 10,
-  })).plans.map(({ planId }) => planId);
+  const scanPlans = async () =>
+    (
+      await call<{ plans: PlanRef[] }>(page, "automations.plans.list", {
+        sourcePlugin: "tasks",
+        managementKind: "builtin",
+        actionId: TASK_AUTOMATION_ACTIONS.scan,
+        limit: 10,
+      })
+    ).plans.map(({ planId }) => planId);
   const initialScanPlans = await scanPlans();
   expect(initialScanPlans).toHaveLength(1);
 
   const firstAt = due();
   const plan = await create(firstAt, "enabled");
   async function expectDeliveries(plan: PlanRef, times: string[]) {
-    await expect.poll(() => history(plan), { timeout: 20_000 }).toMatchObject(times.map((scheduledFor) => ({
-      timing: { trigger: "scheduled", scheduledFor }, state: "completed", operationRef: expect.any(String),
-    })));
+    await expect
+      .poll(() => history(plan), { timeout: 20_000 })
+      .toMatchObject(
+        times.map((scheduledFor) => ({
+          timing: { trigger: "scheduled", scheduledFor },
+          state: "completed",
+          operationRef: expect.any(String),
+        })),
+      );
     const occurrences = await history(plan);
     expect(new Set(occurrences.map(({ operationRef }) => operationRef)).size).toBe(times.length);
     await expect.poll(async () => (await deliveries(plan)).map((item) => item.occurrence?.occurrenceId).sort()).toEqual(occurrences.map(({ occurrenceId }) => occurrenceId).sort());
@@ -58,8 +78,13 @@ export async function exerciseTaskReminderLifecycle(
   const deliveriesBefore = await deliveries(plan);
   await toggle(false);
   expect(await read(upcoming)).toMatchObject({
-    planId: plan.planId, revision: upcoming.revision, state: "blocked", intent: "enabled",
-    availability: { state: "blocked", reason: "plugin-disabled" }, nextAt: null, target,
+    planId: plan.planId,
+    revision: upcoming.revision,
+    state: "blocked",
+    intent: "enabled",
+    availability: { state: "blocked", reason: "plugin-disabled" },
+    nextAt: null,
+    target,
     policy: { fixedFields: expect.arrayContaining([expect.objectContaining({ path: "trigger.at", safeValue: elapsedAt })]) },
   });
   expect(Date.now()).toBeLessThan(Date.parse(elapsedAt));
@@ -70,9 +95,16 @@ export async function exerciseTaskReminderLifecycle(
   expect(await deliveries(paused)).toEqual([]);
 
   await toggle(true);
-  await expect.poll(() => read(upcoming)).toMatchObject({
-    planId: plan.planId, revision: upcoming.revision, state: "finished", availability: { state: "ready" }, target, policy: before.policy,
-  });
+  await expect
+    .poll(() => read(upcoming))
+    .toMatchObject({
+      planId: plan.planId,
+      revision: upcoming.revision,
+      state: "finished",
+      availability: { state: "ready" },
+      target,
+      policy: before.policy,
+    });
   expect(await history(plan)).toEqual(historyBefore);
   expect(await deliveries(plan)).toEqual(deliveriesBefore);
   expect(await read(paused)).toMatchObject({ planId: paused.planId, revision: paused.revision, intent: "paused", nextAt: null, target });
@@ -82,9 +114,15 @@ export async function exerciseTaskReminderLifecycle(
   await toggle(false);
   expect(await read(next)).toMatchObject({ state: "blocked", nextAt: null });
   await toggle(true);
-  await expect.poll(() => read(next)).toMatchObject({
-    planId: next.planId, revision: next.revision, intent: "enabled", state: "scheduled", nextAt,
-  });
+  await expect
+    .poll(() => read(next))
+    .toMatchObject({
+      planId: next.planId,
+      revision: next.revision,
+      intent: "enabled",
+      state: "scheduled",
+      nextAt,
+    });
   await expectDeliveries(next, [nextAt, firstAt]);
   expect(await scanPlans()).toEqual(initialScanPlans);
   expect(await read(paused)).toMatchObject({ planId: paused.planId, revision: paused.revision, intent: "paused", nextAt: null });

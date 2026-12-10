@@ -139,7 +139,8 @@ const desktopJourneys: readonly [string, string, Journey][] = [
 ];
 
 for (const [scenario, title, journey] of desktopJourneys) {
-  test(title, async ({}, testInfo) => {
+  test(title, async () => {
+    const testInfo = test.info();
     const evidence = uxMotionEvidence(testInfo, scenario);
     await evidence.capture(async () => {
       const desktop = await openUxMotionApp();
@@ -156,7 +157,8 @@ for (const { title, viewport, pointer } of [
   { title: "Web 1280", viewport: desktopViewport, pointer: "mouse" },
   { title: "H5 390", viewport: { width: 390, height: 844 }, pointer: "touch" },
 ] as const) {
-  test(`UX12 ${title} · independent Chromium workbench`, async ({}, testInfo) => {
+  test(`UX12 ${title} · independent Chromium workbench`, async () => {
+    const testInfo = test.info();
     const touch = pointer === "touch";
     const evidence = uxMotionEvidence(testInfo, touch ? "web-h5-390" : "web-1280");
     await evidence.capture(async () => {
