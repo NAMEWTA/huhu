@@ -47,3 +47,7 @@ HUHU_SHOTS_DIR="$candidate_dir" pnpm e2e tests/e2e/visual-audit.spec.ts -g 'ux-a
 逐图复核发现两处影响阅读的问题。邮件详情页首在整行有余量时仍将参与者地址折为单字符列。`65b107780` 将工具栏宽度查询移到整行，桌面拖动分栏、390px 阅读与返回均通过，地址文本实际只占一行。[修复后两端实屏](../../../../../temp/dev/2026-12-10-seven-release/a09.K7PjhYRu/mail-geometry-results/) · [几何及返焦结果](../../../../../temp/dev/2026-12-10-seven-release/a09-mail-geometry.log)
 
 自动化中心显示相同的来源计划，但固定技术字段和修订标识占据详情首屏，目录排期过窄。该处仍待产品修复和重拍。#27 父分类聚合与 T2 详情、#25 依赖确认、#21 网页访问设置及窄屏 SSH、暗色工作记录及普通终端均已按真实状态与原型并排核对。最终归档以冻结制品的复验为准。
+
+`b1f75b3a3` 的计划目录与检查器已在 Linux Electron 和独立 Web 通过 2/2。两张实屏均能从首屏读到任务标题、一次性排期、工作台时区、启停与来源按钮。技术字段由键盘展开，窄屏返回后保留所选计划；现行组件单测 13/13。[两端新图](../../../../../temp/dev/2026-12-10-seven-release/a09.K7PjhYRu/readable-plan-results/) · [旅程](../../../../../temp/dev/2026-12-10-seven-release/readable-plan-a09.log)
+
+旧版本 `f6c41e22` 的 Electron 已取到全部 288 个外观组合。独立 Web 和 H5 分别取得 8 个登录画面；用同一版服务成功建立会话（204），随后前端拒绝只有三个字段的 bootstrap（200），无法到达设置。该版本实际可配对的画面为 304 个。两个浏览器宿主的候选设置画面各按 288 格单边取证，保留这一历史限制。[旧 Web 实跑](../../../../../temp/dev/2026-12-10-seven-release/a09-old-historical-web.log) · [旧 H5 实跑](../../../../../temp/dev/2026-12-10-seven-release/a09-old-historical-h5.log)
