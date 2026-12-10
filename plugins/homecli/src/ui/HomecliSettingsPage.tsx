@@ -1,6 +1,6 @@
-import { Button, ChoiceSwitch, SettingsGroup, SettingsRow } from "@huhu/ui";
+import { Button, ChoiceSwitch, Select, SettingsGroup, SettingsRow, useWorkbenchFeedback } from "@huhu/ui";
 import { host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
-import { ChevronDown, ChevronRight, ExternalLink, RefreshCw, X } from "lucide-react";
+import { ChevronDown, ExternalLink, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AGENT_CATALOG, entryOf, isEnabled, renderCommandLine, type AgentCatalogEntry, type AgentSettingsEntry, type AgentSettingsFile } from "../shared/index.js";
 import { HcMachinesDialog } from "./HcMachinesDialog.js";
@@ -34,6 +34,7 @@ const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("zh-CN", { hour: 
 export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string, section?: string): void }) {
   const engine = useEngine();
   const qc = useQueryClient();
+  const feedback = useWorkbenchFeedback("homecli-settings");
   const loaded = useCapability<{ settings: AgentSettingsFile; warning?: string }>("homecli.runtime.settings.get", {});
   const detected = useCapability<Detected[]>("homecli.runtime.catalog.detect", {});
   const [busy, setBusy] = useState(false);
@@ -62,10 +63,33 @@ export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string
         {loaded.error instanceof Error ? loaded.error.message : String(loaded.error)}
       </div>
     );
-  if (!loaded.data) return <p>…</p>;
+  if (!loaded.data)
+    return (
+      <div className="homecli-settings-loading" role="status" aria-label="正在读取智能体设置">
+        <span />
+        <span />
+        <span />
+      </div>
+    );
   const settings = loaded.data.settings;
-  const save = (next: Pick<AgentSettingsFile, "defaultAgent" | "agents">) => call("homecli.runtime.settings.update", { expectedRevision: settings.revision, ...next });
+  const save = (next: Pick<AgentSettingsFile, "defaultAgent" | "agents">) => call<AgentSettingsFile>("homecli.runtime.settings.update", { expectedRevision: settings.revision, ...next });
   const commit = (id: string, patch: AgentSettingsEntry) => save({ defaultAgent: settings.defaultAgent, agents: { ...settings.agents, [id]: { ...entryOf(settings, id), ...patch } } });
+  async function removeWithUndo(id: string, patch: AgentSettingsEntry, undo: AgentSettingsEntry, label: string) {
+    const saved = await commit(id, patch);
+    if (!saved) return;
+    feedback(label, "success", {
+      duration: 5000,
+      action: {
+        label: "撤销",
+        onClick: () =>
+          void call("homecli.runtime.settings.update", {
+            expectedRevision: saved.revision,
+            defaultAgent: saved.defaultAgent,
+            agents: { ...saved.agents, [id]: { ...entryOf(saved, id), ...undo } },
+          }),
+      },
+    });
+  }
   const found = (detected.data ?? []).filter((d) => d.installed);
   const checkedAt = detected.data?.[0]?.detectedAt;
   const enabledEntries = AGENT_CATALOG.filter((e) => isEnabled(settings, e.id));
@@ -96,21 +120,21 @@ export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string
             </Button>
           }
         >
-          <SettingsRow label title="默认智能体" description="新建菜单里排第一，Ctrl+T 之外的快速启动也用它。">
-            <select
+          <SettingsRow label title="默认智能体" description="新建会话时优先选择。Ctrl+T 仍打开普通终端。">
+            <Select
               aria-label="默认智能体"
               data-testid="homecli-default"
               value={settings.defaultAgent ?? ""}
               disabled={busy}
               onChange={(e) => void save({ defaultAgent: (e.target.value || null) as AgentSettingsFile["defaultAgent"], agents: settings.agents })}
             >
-              <option value="">自动（第一个可用）</option>
+              <option value="">未指定（普通终端）</option>
               {enabledEntries.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.displayName}
                 </option>
               ))}
-            </select>
+            </Select>
           </SettingsRow>
           <div className="homecli-rows">
             {AGENT_CATALOG.map((e) => (
@@ -125,6 +149,7 @@ export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string
                 busy={busy}
                 onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
                 onCommit={(patch) => void commit(e.id, patch)}
+                onRemove={(patch, undo, label) => void removeWithUndo(e.id, patch, undo, label)}
                 preview={(draft, mode) => engine.call<Resolved>("homecli.sessions.resolveLaunch", { agentId: e.id, mode, draft, preview: true })}
               />
             ))}
@@ -149,6 +174,7 @@ function AgentRow({
   busy,
   onToggleOpen,
   onCommit,
+  onRemove,
   preview,
 }: {
   entry: AgentCatalogEntry;
@@ -160,6 +186,7 @@ function AgentRow({
   busy: boolean;
   onToggleOpen(): void;
   onCommit(patch: AgentSettingsEntry): void;
+  onRemove(patch: AgentSettingsEntry, undo: AgentSettingsEntry, label: string): void;
   preview(draft: AgentSettingsEntry, mode: "interactive" | "headless"): Promise<Resolved>;
 }) {
   const [cmd, setCmd] = useState(user.command ?? "");
@@ -196,7 +223,7 @@ function AgentRow({
     <article className={`homecli-row${enabled ? "" : " off"}`} data-testid="homecli-provider-row" data-provider={entry.id}>
       <header className="homecli-row-head">
         <button type="button" className="homecli-row-main" aria-expanded={open} onClick={onToggleOpen}>
-          {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+          <ChevronDown size={14} aria-hidden />
           <AgentIcon id={entry.id} size={20} name={entry.displayName} />
           <span className="homecli-row-title">
             <strong>
@@ -231,32 +258,32 @@ function AgentRow({
           {models.length > 0 ? (
             <label>
               模型
-              <select aria-label={`${entry.displayName} 模型`} value={user.model ?? ""} disabled={busy} onChange={(e) => onCommit({ model: e.target.value })}>
+              <Select aria-label={`${entry.displayName} 模型`} value={user.model ?? ""} disabled={busy} onChange={(e) => onCommit({ model: e.target.value })}>
                 <option value="">智能体默认</option>
                 {models.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : null}
           {entry.options.effort && efforts.length > 0 ? (
             <label>
-              Effort
-              <select aria-label={`${entry.displayName} Effort`} value={user.effort ?? ""} disabled={busy} onChange={(e) => onCommit({ effort: e.target.value })}>
+              推理档位
+              <Select aria-label={`${entry.displayName} 推理档位`} value={user.effort ?? ""} disabled={busy} onChange={(e) => onCommit({ effort: e.target.value })}>
                 <option value="">智能体默认</option>
                 {efforts.map((x) => (
                   <option key={x} value={x}>
                     {x}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : null}
           {canFast ? (
             <label className="row">
-              <input type="checkbox" checked={user.fast === true} disabled={busy} onChange={(e) => onCommit({ fast: e.target.checked })} /> 速度：Fast
+              <input type="checkbox" checked={user.fast === true} disabled={busy} onChange={(e) => onCommit({ fast: e.target.checked })} /> 快速模式
             </label>
           ) : null}
           <div>
@@ -268,7 +295,7 @@ function AgentRow({
               {args.map((a, i) => (
                 <span key={`${a}-${i}`} className="homecli-chip">
                   <code>{a}</code>
-                  <button type="button" aria-label={`删除参数 ${a}`} onClick={() => onCommit({ args: args.filter((_, j) => j !== i) })}>
+                  <button type="button" disabled={busy} aria-label={`删除参数 ${a}`} onClick={() => onRemove({ args: args.filter((_, j) => j !== i) }, { args: user.args }, "已删除参数")}>
                     <X size={11} aria-hidden />
                   </button>
                 </span>
@@ -299,7 +326,7 @@ function AgentRow({
             {env.map(([k, v]) => (
               <div key={k} className="row">
                 <code>{k}</code>=<code>{"•".repeat(Math.min(v.length, 8))}</code>
-                <button type="button" aria-label={`删除环境变量 ${k}`} onClick={() => onCommit({ env: Object.fromEntries(env.filter(([x]) => x !== k)) })}>
+                <button type="button" disabled={busy} aria-label={`删除环境变量 ${k}`} onClick={() => onRemove({ env: Object.fromEntries(env.filter(([x]) => x !== k)) }, { env: user.env }, "已删除环境变量")}>
                   <X size={11} aria-hidden />
                 </button>
               </div>

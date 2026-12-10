@@ -677,12 +677,24 @@
     font-family: var(--font-mono);
     font-size: 12px;
   }
-  [data-motion="reduced"] .homecli-launcher {
-    animation: none;
+  .homecli-settings-loading {
+    display: grid;
+    gap: 8px;
+    padding: 16px;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .homecli-launcher {
-      animation: none;
+  .homecli-settings-loading > span {
+    block-size: 1em;
+    inline-size: min(66%, 25rem);
+    background: var(--muted-bg);
+    border-radius: var(--radius-control);
+    animation: var(--motion-skeleton);
+  }
+  .homecli-row-main[aria-expanded="false"] > svg:first-child {
+    transform: rotate(-90deg);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion="reduced"]) .homecli-row-main > svg:first-child {
+      transition: transform var(--motion-fast) var(--ease-out);
     }
   }
 }

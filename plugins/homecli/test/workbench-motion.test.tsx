@@ -108,7 +108,7 @@ afterEach(async () => {
 
 const mount = (node: ReactNode, preference: MotionPreference = "reduced") => act(async () => root.render(<MotionProvider preference={preference}>{node}</MotionProvider>));
 const button = (label: string) => [...outer.querySelectorAll("button")].find((item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label)!;
-const toolTab = (label: string) => [...outer.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="Space 工具"] [role="tab"]')].find((item) => item.textContent?.trim() === label)!;
+const toolTab = (label: string) => [...outer.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="工作空间工具"] [role="tab"]')].find((item) => item.textContent?.trim() === label)!;
 const click = (node: HTMLElement) => act(async () => node.click());
 const dialog = () => outer.querySelector<HTMLDialogElement>("dialog[open]")!;
 const dismiss = (kind: "escape" | "backdrop") =>
@@ -128,6 +128,19 @@ const chooseOption = (select: HTMLSelectElement, value: string) =>
 const space = { id: "local", name: "开发", root: "/work/example", machineId: "local", createdAt: "2026-01-01", revision: 1, colorSlot: 0, hidden: false };
 const capability = (name: string) => fake.call.mock.calls.filter(([id]) => id === name);
 const historyPanel = (provider: string) => outer.querySelector(`[role="tabpanel"][data-value="${provider}"]`);
+
+test("已安装的默认智能体置顶并选中，手动切回普通终端后保持选择", async () => {
+  const detected = [{ id: "claude", displayName: "Claude Code", installed: true }];
+  const settings = { ...emptyAgentSettings(), defaultAgent: "claude" as const };
+  await mount(
+    <LaunchMenu trigger={null} machine="本机" space="开发" root="/work/example" destination={{ target: { kind: "tab" } }} detected={detected} settings={settings} onLaunch={() => {}} onClose={() => {}} onOpenSettings={() => {}} />,
+  );
+  const shortcuts = [...dialog().querySelectorAll<HTMLInputElement>('input[name="provider"]')];
+  expect(shortcuts[0]?.value).toBe("claude");
+  expect(shortcuts[0]?.checked).toBe(true);
+  await click(shortcuts.find(({ value }) => value === "shell")!);
+  expect(shortcuts.find(({ value }) => value === "shell")?.checked).toBe(true);
+});
 
 test("新建会话按原型排列程序，使用 HC 返回的可用模板", async () => {
   const launch = vi.fn();
@@ -152,7 +165,7 @@ test("新建会话按原型排列程序，使用 HC 返回的可用模板", asyn
   expect(choices.map(({ value }) => value)).toEqual(["codex", "claude", "pi", "agy", "shell", "template"]);
   expect(choices.find(({ value }) => value === "shell")?.checked).toBe(true);
   await click(choices.find(({ value }) => value === "template")!);
-  expect(dialog().textContent).toContain("目标机没有可用的 HC 模板。");
+  expect(dialog().textContent).toContain("目标机没有可用的会话模板。");
   expect(button("启动会话").disabled).toBe(true);
   await render([{ name: "reviewer", description: "代码审查" }]);
   expect(dialog().querySelector<HTMLSelectElement>('select[name="template"]')?.value).toBe("reviewer");
@@ -373,7 +386,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   expect(fake.historyReads).toHaveBeenLastCalledWith(expect.objectContaining({ checkoutRoot: review }));
 });
 
-test("Space 工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端", async () => {
+test("工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端", async () => {
   fake.data.set("homecli.workspaces.local.list", [space]);
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "leaf", sessionId: "shell" } }] } });
   fake.data.set("homecli.sessions.list", [{ id: "shell", spaceId: space.id, name: "原终端", cwd: space.root, provider: "shell", terminalId: "t1", state: "running" }]);
@@ -392,12 +405,11 @@ test("Space 工具可用方向键切换焦点，打开与关闭辅助栏时保�
   expect(row?.querySelector("small")?.textContent).toBe("受控任务");
 
   const press = (node: HTMLElement, key: string) => act(() => void node.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
-  const terminalTab = toolTab("终端");
   const filesTab = toolTab("文件");
-  await act(() => terminalTab.focus());
-  await press(terminalTab, "ArrowRight");
-  await act(() => vi.waitFor(() => expect(document.activeElement).toBe(filesTab)));
-  expect(terminalTab.getAttribute("aria-selected")).toBe("true");
+  await act(() => filesTab.focus());
+  await press(filesTab, "ArrowRight");
+  await act(() => vi.waitFor(() => expect(document.activeElement).toBe(toolTab("变更"))));
+  expect(filesTab.getAttribute("aria-selected")).toBe("false");
   await click(filesTab);
   expect(filesTab.getAttribute("aria-selected")).toBe("true");
   const filesPanel = outer.querySelector('aside[aria-label="工作区文件"]');
@@ -408,8 +420,8 @@ test("Space 工具可用方向键切换焦点，打开与关闭辅助栏时保�
   await click(toolTab("历史"));
   expect(outer.querySelector('aside[aria-label="会话历史"]')).not.toBeNull();
   expect(outer.querySelector('aside[aria-label="工作区文件"]')).toBeNull();
-  await click(terminalTab);
-  expect(terminalTab.getAttribute("aria-selected")).toBe("true");
+  await click(toolTab("历史"));
+  expect(toolTab("历史").getAttribute("aria-selected")).toBe("false");
   expect(outer.querySelector('aside[aria-label="会话历史"]')).toBeNull();
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
 });
@@ -570,6 +582,34 @@ test("窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的�
   const heading = outer.querySelector<HTMLButtonElement>(`.homecli-space-heading ${menuButton}`)!;
   await cancelDelete(heading);
   expect(document.activeElement).toBe(heading);
+});
+
+test.each(["ended", "running"] as const)("停止回执为 %s 时按原有工作空间关闭预览决定是否删除", async (state) => {
+  fake.desktop = true;
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  const layout = { spaceId: space.id, writable: true, version: 3, layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "leaf", sessionId: "shell" } }] } };
+  fake.data.set("homecli.layout.local.get", layout);
+  fake.data.set("homecli.sessions.list", [{ id: "shell", spaceId: space.id, name: "原终端", cwd: space.root, provider: "shell", terminalId: "t1", state: "running" }]);
+  fake.data.set("homecli.sessions.agents", [{ id: "agent", sessionId: "shell", spaceId: space.id, title: "原终端", provider: "shell", address: "t1", parentId: null, cwd: space.root, activity: "running" }]);
+  const impact = { confirmation: "fixture-review", machine: "本机", tabs: 1, terminals: [{ address: "t1", name: "原终端", state: "running", action: "terminate", ownership: "manual" }], closesTab: true, closesSpace: true };
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.layout.local.get") return layout;
+    if (name === "homecli.layout.local.closePreview") return impact;
+    if (name === "homecli.layout.local.close") return { ...layout, results: [{ address: "t1", name: "原终端", state }] };
+    return {};
+  });
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  await click(button("开发 的 Space 操作"));
+  const remove = [...document.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')].find((item) => item.textContent?.trim() === "删除 Space 配置…")!;
+  await click(remove);
+  expect(dialog().textContent).toContain("原终端");
+  await act(async () => button("查看停止范围").click());
+  expect(capability("homecli.layout.local.get").at(-1)?.[1]).toEqual({ spaceId: space.id });
+  expect(capability("homecli.workspaces.local.delete")).toHaveLength(0);
+  await act(async () => button("停止后删除配置").click());
+  expect(capability("homecli.layout.local.close").at(-1)?.[1]).toMatchObject({ selection: { kind: "space" }, confirmation: impact.confirmation, terminate: true });
+  expect(capability("homecli.workspaces.local.delete")).toHaveLength(state === "ended" ? 1 : 0);
+  if (state === "running") expect(dialog().textContent).toContain("仍在运行");
 });
 
 test("Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板", async () => {
@@ -838,9 +878,11 @@ test("新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清�
   fake.call.mockResolvedValue(space);
   await mount(<HomecliModule section="" onSection={() => {}} />);
   const open = () => act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", ctrlKey: true, shiftKey: true, cancelable: true })));
-  const name = () => dialog().querySelector<HTMLInputElement>('[aria-label="Space 名称"]')!;
+  const name = () => dialog().querySelector<HTMLInputElement>('[aria-label="工作空间名称"]')!;
   const folder = () => dialog().querySelector<HTMLInputElement>('[aria-label="工作目录"]')!;
   await open();
+  await fill(folder(), "/work/inferred");
+  expect(name().value).toBe("inferred");
   await fill(name(), "开发");
   await fill(folder(), "/work/example");
   await dismiss("backdrop");
@@ -1028,7 +1070,7 @@ test("远端未连接显示空心点和离线提示，同代接回采用实际�
   expect(connection().getAttribute("data-state")).toBe("unreachable");
   const notice = frame.querySelector(".homecli-relay-notice")!;
   expect(notice.previousElementSibling?.classList.contains("homecli-space-heading")).toBe(true);
-  expect(notice.nextElementSibling?.querySelector('[aria-label="Space 工具"]')).not.toBeNull();
+  expect(notice.nextElementSibling?.querySelector('[aria-label="工作空间工具"]')).not.toBeNull();
   const retry = notice.querySelector("button")!;
   expect(notice.querySelector('[role="status"]')?.nextElementSibling).toBe(retry);
   expect(retry.textContent).toBe("重新连接");
@@ -1420,7 +1462,7 @@ test.each(["full", "reduced"] as const)("切离保活的 HomeCLI 时立即退出
   const terminal = outer.querySelector('[data-testid="homecli-pty"]');
   expect(terminal).not.toBeNull();
   await act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", ctrlKey: true, shiftKey: true, cancelable: true })));
-  await fill(dialog().querySelector<HTMLInputElement>('[aria-label="Space 名称"]')!, "未保存 Space");
+  await fill(dialog().querySelector<HTMLInputElement>('[aria-label="工作空间名称"]')!, "未保存 Space");
   await fill(dialog().querySelector<HTMLInputElement>('[aria-label="工作目录"]')!, "/work/draft");
   await switchTo("other");
   expect(outer.querySelector('[data-pane="other"][data-layer="active"]')).not.toBeNull();
@@ -1428,7 +1470,7 @@ test.each(["full", "reduced"] as const)("切离保活的 HomeCLI 时立即退出
   if (motion === "full") expect(animations.some(({ target, state }) => target.getAttribute("data-pane") === "homecli" && state === "running")).toBe(true);
   expect(terminal?.isConnected).toBe(true);
   await switchTo("homecli");
-  expect(dialog().querySelector<HTMLInputElement>('[aria-label="Space 名称"]')?.value).toBe("未保存 Space");
+  expect(dialog().querySelector<HTMLInputElement>('[aria-label="工作空间名称"]')?.value).toBe("未保存 Space");
   expect(dialog().querySelector<HTMLInputElement>('[aria-label="工作目录"]')?.value).toBe("/work/draft");
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
 });

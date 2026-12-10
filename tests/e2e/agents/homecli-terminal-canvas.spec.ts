@@ -281,7 +281,7 @@ test("A16 从非当前 Space 收起全部视图保留两个 Space 的原进程�
     mkdirSync(directory);
     await page.getByTestId("space-new").click();
     const creation = page.getByTestId("space-dialog");
-    await creation.getByLabel("Space 名称").fill("当前项目");
+    await creation.getByLabel("工作空间名称").fill("当前项目");
     await creation.getByLabel("工作目录").fill(directory);
     await creation.getByTestId("space-save").click();
     const currentRow = page.getByTestId("homecli-space-item").filter({ hasText: "当前项目" });

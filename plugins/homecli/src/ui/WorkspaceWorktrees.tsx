@@ -131,7 +131,7 @@ export function WorkspaceWorktrees({
   }
 
   return (
-    <section className="homecli-tools-panel-section" aria-label="Git worktree">
+    <section className="homecli-tools-panel-section" aria-label="Git 工作树">
       <div className="row">
         <Button icon={ArrowLeft} disabled={busy} onClick={onBack}>
           返回文件
