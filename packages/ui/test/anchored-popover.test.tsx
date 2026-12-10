@@ -72,7 +72,10 @@ test("fallback retains the overlay under the host dialog and returns keyboard fo
 });
 
 test("a closing surface is inert and reopening cancels the pending exit", async () => {
-  const exit = Promise.withResolvers<void>();
+  let finishExit!: () => void;
+  const exit = new Promise<void>((resolve) => {
+    finishExit = resolve;
+  });
   function Fixture({ open }: { open: boolean }) {
     const anchor = useRef<HTMLButtonElement>(null);
     return (
@@ -88,12 +91,12 @@ test("a closing surface is inert and reopening cancels the pending exit", async 
   await render(false);
   await render(true);
   const layer = document.querySelector<HTMLElement>(".hu-anchored-popover")!;
-  Object.defineProperty(layer, "getAnimations", { value: () => [{ finished: exit.promise }] });
+  Object.defineProperty(layer, "getAnimations", { value: () => [{ finished: exit }] });
   await render(false);
   expect(layer.hasAttribute("data-closing")).toBe(true);
   expect(layer.hasAttribute("inert")).toBe(true);
   await render(true);
-  await act(() => exit.resolve());
+  await act(() => finishExit());
   expect(document.querySelector(".hu-anchored-popover")).toBe(layer);
   expect(layer.hasAttribute("inert")).toBe(false);
 });
