@@ -31,3 +31,5 @@ Linux Electron 实跑 90 分钟间隔，三次预览、保存后目录和重开�
 构建 `b7012ba39` 的 T4.1/T5.5 在纽约 DST 缺口拒绝保存，秋季折叠可选较晚时刻。计划草稿读取伦敦时区失败时保留输入并停止保存，重试后在台北时区显示三个与 Engine 一致的 UTC 预览。提交后保持启用，并发修订保留两个值用于比较。[Linux Electron 实跑](../../../../../temp/dev/2026-12-10-seven-release/t4-zone-integrated.log)
 
 开发桌面已核对时区回拨与缺口、三次 UTC 预览、计划冲突及原启用状态。另两条壳层旅程确认扫描预览零写入、真实通知到原发生，以及固定提示词从每日改为工作日后保留原工作区、Agent 和暂停状态。任务扫描派遣通过实际 Codex 执行，并从运行页打开同一 HC 会话。[时区](../../../../../temp/dev/2026-12-10-seven-release/t4-zone-integrated.log) · [计划编辑](../../../../../temp/dev/2026-12-10-seven-release/shell-plan-edits.log) · [派遣结果](../../../../../temp/dev/2026-12-10-seven-release/shell-plan-session.log)
+
+12 月 11 日，U1 在 Electron 与独立 Web 上走完收件箱、任务和自动化三套真实浮层。修复日历在退场时重开所遗留的选中月份后，共享日期组件 18/18，双宿主组合 1/1。自动化模板另行生成实屏截图，选择栏显示「一次性任务提醒」，触发方式显示「一次」。[日期组件](../../../../../temp/dev/2026-12-10-seven-release/calendar-reopen-unit.log) · [双宿主 U1](../../../../../temp/dev/2026-12-10-seven-release/calendar-reopen.log) · [自动化模板实屏](../../../../../temp/dev/2026-12-10-seven-release/visual-template-second/ux-automation-template.app.png)

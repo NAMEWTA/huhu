@@ -1,12 +1,15 @@
-# GitHub 预览版交付
+# GitHub 版本交付
 
-仓库为 NAMEWTA/huhu，代码直接交付 main。当前正式版为 [v0.0.3](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.3)，[发布记录](releases/2026-12-05-0.0.3.md)（由 `.github/workflows/release.yml` 监听 `v*` 标签一次构建 Windows x64、macOS arm64、Linux x64 三平台制品并执行冒烟与包内 E2E，核验 5 项资产与 `SHA256SUMS.txt` 后由 `gh release edit <tag> --draft=false` 公开）。
+仓库为 NAMEWTA/huhu。正式发布从已验收的 `main` 提交打补丁标签。上一份发布记录列出了 v0.0.3 的四个桌面安装包与校验清单。[v0.0.3 发布记录](releases/2026-12-05-0.0.3.md)
 
-沿用根目录 `pnpm build`，再由 `apps/desktop` 的 electron-builder 生成制品。脚本 `scripts/accept-linux-candidate.sh` 绑定源码提交、制品哈希和固定 provider，按模式串行验证。分别记录 GitHub CI 和本机验收结果。
+## 正式补丁
 
-发布先创建 prerelease 草稿上传附件，使用 GitHub Release API 逐项核对 uploaded 状态、大小与 SHA-256 后才公开。认证使用已配置 gh 登录，不在仓库保存令牌。发布标签必须指向实际制品提交，后续测试、工作流和文档提交另记。
+1. 用 `gh release view --repo NAMEWTA/huhu`、远端标签和 `origin/main` 核对可用补丁号与基线。在整合分支修改根 `package.json` 的版本，运行 `node scripts/sync-version.mjs` 和 `node scripts/sync-version.mjs --check`，把版本变更包含在验收提交中。
+2. 在同一提交完成批次指定的整体验收。Linux 桌面验收脚本核对候选 SHA、AppImage 摘要和固定 provider。Linux amd64 Server 验收使用实际 tar.gz，分别验证无桌面启动、Web、systemd、Compose 与 Nginx。记录实跑命令、源码和制品摘要。[Linux 桌面验收](../../../../scripts/accept-linux-candidate.sh) · [Server 运行指南](../../../../docs/linux-server.md)
+3. 放行后再复核远端，将候选合入 `main` 并推送，推送指向该提交的正式 `vX.Y.Z` 标签。核对 Actions 的 `headSha`、标签解析的提交和已验收的 Git SHA。标签工作流在 Windows x64、macOS arm64 与 Linux x64 上打桌面包并运行包内验收，另一个 Linux 作业打包并解压验证含 Web 的 Server。所有产物就绪后工作流核对合并的校验清单，上传草稿。[标签发布工作流](../../../../.github/workflows/release.yml)
+4. 在空目录下载草稿附件，核实 Windows EXE、macOS DMG、Linux AppImage 与 DEB、Linux amd64 Server tar.gz 和 `SHA256SUMS.txt` 六项齐备。执行 `sha256sum -c SHA256SUMS.txt`，从 Release API 核对每项附件的文件名、字节数、`state=uploaded` 和 `digest`，包括清单本身的 SHA-256。全部匹配后执行 `gh release edit <tag> --repo NAMEWTA/huhu --draft=false`，再回读公开 Release，核实标签、资产和 `isDraft=false`、`isPrerelease=false`。
 
-回退可取上一版制品，数据降级兼容性需单独验证。当前无服务器部署、数据迁移或自动更新操作。各平台制品、线上账号及用户实机验证见本版发布记录。
+桌面安装包的使用说明随 Release 提供。Server 的凭据与 Vault 备份、服务停止及恢复步骤见部署指南。[Linux Server](../../../../docs/linux-server.md)
 
 ## Windows 与 macOS 补包
 
