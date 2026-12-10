@@ -24,6 +24,7 @@ export async function openImapFixture(
 ) {
   const commands: string[] = [];
   const listRequests: string[] = [];
+  const examinedFolders: string[] = [];
   const fetchRequests: string[] = [];
   const storeRequests: string[] = [];
   const sockets = new Set<Socket>();
@@ -123,6 +124,7 @@ export async function openImapFixture(
         case "EXAMINE":
         case "SELECT": {
           selected = line.slice(`${tag} ${verb} `.length).trim().replace(/^"|"$/g, "");
+          if (command === "EXAMINE") examinedFolders.push(selected);
           const box = current();
           if (!box) return socket.write(`${tag} BAD mailbox not configured\r\n`);
           const mode = command === "SELECT" ? "READ-WRITE" : "READ-ONLY";
@@ -184,6 +186,7 @@ export async function openImapFixture(
     port,
     commands,
     listRequests,
+    examinedFolders,
     fetchRequests,
     storeRequests,
     listed,
