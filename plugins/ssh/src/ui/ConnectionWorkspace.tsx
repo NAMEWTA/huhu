@@ -415,7 +415,16 @@ export function ConnectionWorkspace({
             ]}
           >
             {(open) => (
-              <Button icon={Plus} onClick={(event) => open(event.currentTarget)}>
+              <Button
+                icon={Plus}
+                aria-haspopup="menu"
+                onClick={(event) => open(event.currentTarget)}
+                onKeyDown={(event) => {
+                  if (event.key !== "ArrowDown") return;
+                  event.preventDefault();
+                  open(event.currentTarget);
+                }}
+              >
                 分栏
               </Button>
             )}
@@ -493,9 +502,10 @@ export function ConnectionWorkspace({
                     <strong>{name}</strong>
                     <RecordTerminal shellId={id} />
                     {move}
-                    {panes.length > 1 && <IconButton icon={ArrowLeftRight} label={`交换 ${name}`} onClick={() => swap(id)} />}
-                    <IconButton icon={max === id ? Minimize : Maximize} label={`${max === id ? "还原" : "最大化"} ${name}`} onClick={() => maximize(max === id ? undefined : id)} />
+                    {panes.length > 1 && <IconButton controlSize="compact" icon={ArrowLeftRight} label={`交换 ${name}`} onClick={() => swap(id)} />}
+                    <IconButton controlSize="compact" icon={max === id ? Minimize : Maximize} label={`${max === id ? "还原" : "最大化"} ${name}`} onClick={() => maximize(max === id ? undefined : id)} />
                     <IconButton
+                      controlSize="compact"
                       icon={X}
                       label={`关闭 ${name}`}
                       disabled={endingBusy}

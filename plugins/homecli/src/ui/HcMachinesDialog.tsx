@@ -292,12 +292,12 @@ export function HcMachinesDialog({
                 {machine?.why && <p className="homecli-machine-failure">{machine.why}</p>}
                 <div className="homecli-machine-detail-actions">
                   {machine && canMaintain && loginRequired && (
-                    <Button variant="ghost" disabled={busy} onClick={login}>
+                    <Button variant="ghost" controlSize="compact" disabled={busy} onClick={login}>
                       {fingerprint ? "确认指纹" : "登录"}
                     </Button>
                   )}
                   {desktop && (
-                    <Button variant="ghost" aria-expanded={maintenanceOpen} aria-controls={`${aliases}-ops-${row.id}`} onClick={() => setMaintenanceMachine(maintenanceOpen ? undefined : row.id)}>
+                    <Button variant="ghost" controlSize="compact" aria-expanded={maintenanceOpen} aria-controls={`${aliases}-ops-${row.id}`} onClick={() => setMaintenanceMachine(maintenanceOpen ? undefined : row.id)}>
                       维护操作
                     </Button>
                   )}
@@ -305,12 +305,13 @@ export function HcMachinesDialog({
                 <div id={`${aliases}-ops-${row.id}`} className="row" hidden={!maintenanceOpen}>
                   {maintenanceOpen && machine && (
                     <>
-                      <Button variant="ghost" disabled={busy} onClick={() => setWorkspaceMachine(machine.id)}>
+                      <Button variant="ghost" controlSize="compact" disabled={busy} onClick={() => setWorkspaceMachine(machine.id)}>
                         工作区
                       </Button>
                       {!machine.os && machine.state === "connected" && (
                         <Button
                           variant="ghost"
+                          controlSize="compact"
                           disabled={busy}
                           onClick={() =>
                             void action(async () => {
@@ -323,18 +324,18 @@ export function HcMachinesDialog({
                       )}
                       {canMaintain && (
                         <>
-                          <Button variant="ghost" disabled={busy || machine.state !== "connected"} onClick={() => setSelection({ machine, action: "shell", id: terminalId() })}>
+                          <Button variant="ghost" controlSize="compact" disabled={busy || machine.state !== "connected"} onClick={() => setSelection({ machine, action: "shell", id: terminalId() })}>
                             打开 Shell
                           </Button>
                           {!loginRequired && (
-                            <Button variant="ghost" disabled={busy} onClick={login}>
+                            <Button variant="ghost" controlSize="compact" disabled={busy} onClick={login}>
                               登录
                             </Button>
                           )}
-                          <Button variant="ghost" disabled={busy} onClick={() => setSelection({ machine, action: "rename", id: terminalId() })}>
+                          <Button variant="ghost" controlSize="compact" disabled={busy} onClick={() => setSelection({ machine, action: "rename", id: terminalId() })}>
                             重命名
                           </Button>
-                          <Button variant="ghost" disabled={busy} onClick={() => setSelection({ machine, action: "remove", id: terminalId() })}>
+                          <Button variant="ghost" controlSize="compact" disabled={busy} onClick={() => setSelection({ machine, action: "remove", id: terminalId() })}>
                             移除
                           </Button>
                         </>

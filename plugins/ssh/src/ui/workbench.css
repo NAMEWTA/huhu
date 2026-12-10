@@ -632,11 +632,6 @@
     font-size: var(--fs-meta);
   }
 
-  .ssh-terminal-heading .hu-icon-btn {
-    min-inline-size: 24px;
-    min-block-size: 24px;
-  }
-
   .ssh-terminal-pane .hu-terminal-wrap:has(.hu-terminal-search[data-search-open="false"]) {
     overflow: visible;
   }

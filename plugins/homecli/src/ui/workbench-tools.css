@@ -381,10 +381,6 @@
     display: grid;
     justify-items: center;
   }
-  .homecli-collapsed-spaces > .hu-btn[aria-pressed="true"] {
-    border-color: var(--line);
-    background: var(--muted-bg);
-  }
   .homecli-space-frame {
     flex: none;
     min-inline-size: 0;
@@ -1096,10 +1092,6 @@
   .homecli-machine-details .row[hidden],
   .homecli-machine-detail-actions:empty {
     display: none;
-  }
-  .homecli-machine-details .hu-btn {
-    min-block-size: 26px;
-    padding: 2px 5px;
   }
   .homecli-machine-failure {
     margin: 0;
