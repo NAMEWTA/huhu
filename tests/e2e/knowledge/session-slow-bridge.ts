@@ -73,6 +73,7 @@ export async function waitForVaultSwitch(page: Page, target: string): Promise<vo
         dirtyCount: dialog?.querySelectorAll('[data-testid="svault-dirty-list"] li').length ?? 0,
       };
     });
+    await test.info().attach("资料库切换状态", { body: JSON.stringify(status), contentType: "application/json" });
     throw new Error("切换资料库超时 " + JSON.stringify(status), { cause: error });
   }
   await expect(page.getByTestId("vault-name")).toHaveText(path.basename(target), { timeout: 20_000 });
