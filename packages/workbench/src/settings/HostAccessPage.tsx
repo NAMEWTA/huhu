@@ -82,7 +82,6 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
     <>
       <SettingsGroup title="监听与连接" actions={<Badge tone={active ? "success" : listener.state === "error" ? "danger" : "neutral"}>{statusLabel}</Badge>}>
         <form
-          className="host-access-form"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -104,7 +103,7 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
                       key: "network",
                       node: (
                         <>
-                          <div className="host-access-fields" data-testid="host-network-fields">
+                          <div className="shell-host-access-fields" data-testid="host-network-fields">
                             <Field label="监听地址" htmlFor="host-bind">
                               <input id="host-bind" className="hu-input" list="host-listeners" autoCapitalize="none" spellCheck={false} disabled={!canConfigure || busy} value={bind} onChange={(e) => setBind(e.target.value)} />
                               <datalist id="host-listeners">
@@ -117,7 +116,7 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
                               <input id="host-port" className="hu-input" type="number" inputMode="numeric" min={0} max={65535} disabled={!canConfigure || busy} value={port} onChange={(e) => setPort(e.target.value)} />
                             </Field>
                           </div>
-                          <details className="host-access-advanced">
+                          <details className="shell-host-access-advanced">
                             <summary>高级选项</summary>
                             <Field label="外部访问域名（HTTPS，可选）" htmlFor="host-origin">
                               <input
@@ -140,7 +139,7 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
                 : []
             }
           />
-          <div className="host-access-actions">
+          <div className="shell-host-access-actions">
             {canConfigure ? (
               <Button type="submit" variant="primary" loading={busy}>
                 应用设置
@@ -257,7 +256,7 @@ function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOn
           </Button>
         }
       >
-        <div className="host-access-fields">
+        <div className="shell-host-access-fields">
           <Field label="查找密钥">
             <SearchBox label="查找密钥" placeholder="输入名称" value={search} onChange={setSearch} />
           </Field>
@@ -285,7 +284,7 @@ function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOn
                 cell: (key) => (
                   <div>
                     <strong>{key.name}</strong>
-                    <details className="host-key-id">
+                    <details className="shell-host-key-id">
                       <summary>技术详情</summary>
                       <code>{key.id}</code>
                     </details>
@@ -448,7 +447,7 @@ export function HostAccessPage() {
   const canWrite = vault.data?.readOnly === false && !vault.isError;
   if (!status.data) return <p role={status.isError ? "alert" : "status"}>{status.isError ? status.error.message : "正在读取网页访问状态…"}</p>;
   return (
-    <div className="host-access-settings">
+    <div className="shell-host-access-settings">
       {readOnly && <p role="status">当前资料库为只读，无法修改监听设置或访问密钥。</p>}
       <HostConnectionForm key={JSON.stringify(status.data.listener.requested)} info={status.data} canConfigure={canConfigure && canWrite} refresh={() => void status.refetch()} />
       <AccessKeys listener={status.data.listener} readOnly={!canWrite} />

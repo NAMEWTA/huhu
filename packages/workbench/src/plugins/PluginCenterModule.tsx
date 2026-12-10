@@ -252,7 +252,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     const selected = rows.find((p) => p.id === selectedId) ?? rows[0];
     if (!list.data && list.isPending)
       return (
-        <p role="status" className="plugin-center-placeholder">
+        <p role="status" className="shell-plugin-center-placeholder">
           正在读取插件…
         </p>
       );
@@ -271,7 +271,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             <span className={`shell-tiny-status ${p.runtimeState === "active" ? "on" : p.runtimeState === "failed" ? "failed" : ""}`} aria-label={stateLabel(p)} />
           </ContentButton>
         ))}
-        {!rows.length && <p className="plugin-center-placeholder">{term || status !== "all" ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "没有内置插件"}</p>}
+        {!rows.length && <p className="shell-plugin-center-placeholder">{term || status !== "all" ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "没有内置插件"}</p>}
       </div>
     );
   }
@@ -343,8 +343,8 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     ];
     return (
       <>
-        <article className="hu-card plugin-center-card" data-testid="plugin-detail">
-          <div className="plugin-center-summary">
+        <article className="hu-card shell-plugin-center-card" data-testid="plugin-detail">
+          <div className="shell-plugin-center-summary">
             <span className="shell-plugin-hero-icon">{icons[plugin.id] ?? <Blocks size={24} aria-hidden />}</span>
             <div className="hu-flex-fill">
               <h2
@@ -363,7 +363,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             <RuntimeBadge plugin={plugin} />
           </div>
           {plugin.description && <p>{plugin.description}</p>}
-          <div className="plugin-center-selection">
+          <div className="shell-plugin-center-selection">
             <div>
               <h3>在此资料库启用</h3>
               <p className="small muted">
@@ -372,7 +372,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             </div>
             <ChoiceSwitch label="在此资料库启用" checked={plugin.desiredEnabled} disabled={blocked} onChange={(enabled, trigger) => start(plugin, trigger, enabled)} />
           </div>
-          <div className="plugin-center-reason" data-testid="plugin-runtime-reason" data-reason={plugin.reasonCode}>
+          <div className="shell-plugin-center-reason" data-testid="plugin-runtime-reason" data-reason={plugin.reasonCode}>
             {plugin.reasonCode ? reasonText[plugin.reasonCode] : plugin.runtimeState === "active" ? "已就绪。已获授权的入口可使用此插件。" : "插件当前未运行。"}
             {blockedDeps.length > 0 && <p>所需插件 {blockedDeps.map(titleOf).join("、")}</p>}
             {plugin.error && <p className="small">{plugin.error}</p>}
@@ -422,9 +422,9 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             )}
           </div>
         </article>
-        <section className="hu-card plugin-center-card" data-testid="plugin-permissions-runtime">
+        <section className="hu-card shell-plugin-center-card" data-testid="plugin-permissions-runtime">
           <h2>权限与运行</h2>
-          <table className="plugin-center-properties">
+          <table className="shell-plugin-center-properties">
             <tbody>
               {details.map(([label, value]) => (
                 <tr key={label}>
@@ -438,7 +438,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             <div data-testid="plugin-commands">
               <h3>扩展命令</h3>
               {commandList.map((command) => (
-                <div className="plugin-center-command" key={command.id}>
+                <div className="shell-plugin-center-command" key={command.id}>
                   <span>{command.title}</span>
                   <Button
                     data-testid="plugin-command-run"
@@ -492,7 +492,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
       );
     if (list.isPending && !list.data)
       return (
-        <div className="hu-card plugin-center-card" role="status" data-testid="plugin-loading">
+        <div className="hu-card shell-plugin-center-card" role="status" data-testid="plugin-loading">
           正在读取插件状态…
         </div>
       );
@@ -504,7 +504,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
       );
     if (activeSection === "runtime" || activeSection === "permissions") {
       return (
-        <section className="hu-card plugin-center-card">
+        <section className="hu-card shell-plugin-center-card">
           <DataTable
             label={titles[activeSection]!}
             rows={plugins}
@@ -541,17 +541,17 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   }
 
   return (
-    <div className="hu-module-layout shell-system-layout shell-plugin-v3 plugin-center-layout" data-testid="plugin-center">
+    <div className="hu-module-layout shell-system-layout shell-plugin-v3 shell-plugin-center-layout" data-testid="plugin-center">
       {!narrow && <aside className="hu-resource-pane">{directory}</aside>}
-      <div className="hu-view-content plugin-center-view">
+      <div className="hu-view-content shell-plugin-center-view">
         {narrow && (
-          <div className="plugin-center-list-button">
+          <div className="shell-plugin-center-list-button">
             <Button ref={drawerTrigger} icon={List} data-testid="plugin-list-open" aria-expanded={drawer} aria-controls={drawer ? drawerId : undefined} onClick={() => setDrawer(true)}>
               插件列表
             </Button>
           </div>
         )}
-        <div className="plugin-center-header" data-control-toolbar="">
+        <div className="shell-plugin-center-header" data-control-toolbar="">
           <PageHead
             title={titles[activeSection]!}
             description={activeSection === "discover" ? "在安装前核对这个包所需的权限。" : "管理此资料库的内置功能与已安装扩展。"}
@@ -578,7 +578,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             }
           />
         </div>
-        <div className="shell-system-scroll hu-scroll plugin-center-content">
+        <div className="shell-system-scroll hu-scroll shell-plugin-center-content">
           {readOnly && <Banner data-testid="plugin-readonly">此资料库为只读，可查看插件设置和运行状态。</Banner>}
           {vault.isError && (
             <Banner tone="danger" action={<Button onClick={() => void vault.refetch()}>重试</Button>}>
@@ -593,7 +593,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           {preferences.data?.state === "unrecognized" && <Banner data-testid="plugin-preferences-unrecognized">无法识别插件偏好，现按插件默认展示。下次手动更改将按新格式保存。</Banner>}
           {feedback && (
             <p
-              className={`plugin-center-feedback ${feedback.error ? "danger" : ""}`}
+              className={`shell-plugin-center-feedback ${feedback.error ? "danger" : ""}`}
               data-testid={feedback.error ? "plugin-change-error" : feedback.command ? "plugin-command-result" : "plugin-action-result"}
               role={feedback.error ? "alert" : "status"}
             >
@@ -617,7 +617,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             selectionFromDrawer.current = false;
           }}
         >
-          <div id={drawerId} className="plugin-center-directory">
+          <div id={drawerId} className="shell-plugin-center-directory">
             {directory}
           </div>
         </SlideDrawer>
@@ -648,7 +648,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           {review.kind === "trust" ? (
             <>
               {review.changed && <Banner data-testid="plugin-trust-updated">内容再次变化。请重新核对下面的摘要。</Banner>}
-              <div className="plugin-center-digest">
+              <div className="shell-plugin-center-digest">
                 <strong>内容摘要</strong>
                 <code data-testid="plugin-trust-digest">{review.plugin.contentDigest}</code>
               </div>
@@ -719,7 +719,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             </>
           }
         >
-          <label className="plugin-center-check">
+          <label className="shell-plugin-center-check">
             <input type="checkbox" checked={uninstall.erase} disabled={busy} onChange={(event) => setUninstall({ ...uninstall, erase: event.currentTarget.checked })} />
             同时擦除扩展数据（不可恢复）
           </label>

@@ -1,5 +1,5 @@
 @layer shell {
-  .storage-view-v6 .shell-storage-metrics strong {
+  .shell-storage-view .shell-storage-metrics strong {
     font-variant-numeric: tabular-nums;
   }
 }

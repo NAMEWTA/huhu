@@ -842,7 +842,6 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                 <Button type="submit" data-control-hit-box="" variant="primary" aria-label="收集" title="收集" icon={ArrowRight} loading={busy} disabled={readOnly || !draft.trim()} />
               </form>
               <Button
-                className="inbox-expand-capture"
                 variant="ghost"
                 controlSize="compact"
                 aria-haspopup="dialog"

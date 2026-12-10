@@ -155,7 +155,7 @@ export function StoragePage() {
   if (!info.data) return <p>{t.loading}</p>;
   const indexing = info.data.indexing || busy === "reindex";
   return (
-    <div data-testid="settings-storage" className="storage-view-v6">
+    <div data-testid="settings-storage" className="shell-storage-view">
       <section className="shell-storage-ownership hu-card">
         <div className="shell-storage-symbol">
           <Folder size={29} strokeWidth={1.5} aria-hidden />

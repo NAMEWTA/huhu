@@ -190,7 +190,7 @@ export function NoteExplorer(p: ExplorerProps) {
           ) : null}
         </div>
       )}
-      <div className="hu-knowledge-resource-footer">
+      <div>
         <input ref={fileInput} type="file" hidden accept=".md,.markdown,.txt" multiple onChange={(e) => e.target.files && p.onImport(e.target.files)} />
         <Button variant="ghost" icon={Upload} onClick={() => fileInput.current?.click()}>
           {n.import}
