@@ -117,7 +117,7 @@ function VersioningView({ onNavigate }: ModuleProps) {
               <GitPage pathTarget={gitTarget} onTarget={(git) => select({ git })} />
             ) : (
               <div className="version-body">
-                <main className="hu-version-v9-main">
+                <main className="version-main">
                   <div className="version-sync-main">
                     {key === "sync" ? <SyncPage onResolve={() => selectTab("conflicts")} onOpenSettings={() => onNavigate?.("settings", "versioning")} /> : <ConflictView onBack={() => selectTab("sync")} />}
                   </div>
@@ -224,7 +224,7 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
         resolveReturnFocus={() => chosenRow.current}
         master={
           <aside className="version-sidebar">
-            <div className="hu-version-v9-sidebar-title">{t.nav.history}</div>
+            <div className="version-sidebar-title">{t.nav.history}</div>
             <label className="version-file-picker">
               {t.pickFile}
               <Combobox
@@ -241,7 +241,7 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
               />
             </label>
             <form
-              className="hu-version-v9-sidebar-actions"
+              className="version-sidebar-actions"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (file && name.trim()) void act("history.checkpoint", { path: file, title: name.trim() }, { success: "版本已保存" }).then((r) => r !== null && setName(""));
@@ -299,7 +299,7 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
           </aside>
         }
         detail={
-          <main className="hu-version-v9-main">
+          <main className="version-main">
             {error ? (
               <p role="alert" className="version-error">
                 {error}
@@ -310,7 +310,7 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
                 {t.restored}
               </div>
             ) : null}
-            <div className="hu-version-v9-diff-heading">
+            <div className="version-diff-heading">
               <div ref={diffHeading} data-detail-focus tabIndex={-1}>
                 <FileText size={15} aria-hidden />
                 <strong title={file ?? ""}>{file ?? "—"}</strong>
@@ -363,7 +363,7 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
               </div>
             </div>
             {chosen ? (
-              <div className="hu-version-v9-diff version-diff-surface" data-testid="history-content">
+              <div className="version-diff version-diff-surface" data-testid="history-content">
                 <div className="version-diff-labels" data-testid="version-diff-labels">
                   {base === "current" ? (
                     <>
@@ -390,7 +390,9 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
                     />
                   </div>
                 ) : diffBefore !== null && diffAfter !== null ? (
-                  <ReviewDiff before={diffBefore} after={diffAfter} path={file ?? "document.md"} writeClipboard={host()?.copyText} />
+                  <div className="version-panel-fill">
+                    <ReviewDiff before={diffBefore} after={diffAfter} path={file ?? "document.md"} writeClipboard={host()?.copyText} />
+                  </div>
                 ) : (
                   <VersioningLoading label="正在读取版本差异" />
                 )}
@@ -398,7 +400,9 @@ function FileHistory({ onNavigate, pathTarget, onTarget }: VersionSelection & { 
             ) : notes.isPending ? (
               <VersioningLoading label="正在读取笔记" />
             ) : file ? null : (
-              <EmptyState icon={History} variant="page" title="暂无可查看历史的笔记" />
+              <div className="version-panel-fill">
+                <EmptyState icon={History} variant="page" title="暂无可查看历史的笔记" />
+              </div>
             )}
           </main>
         }
@@ -523,7 +527,7 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
   if (status.data.installed === false) {
     return (
       <div className="version-body" data-testid="git-missing">
-        <main className="hu-version-v9-main">
+        <main className="version-main">
           <EmptyState
             icon={GitBranch}
             title="需要安装 Git"
@@ -536,7 +540,7 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
   if (!status.data.isRepo) {
     return (
       <div className="version-body" data-testid="git-not-repo">
-        <main className="hu-version-v9-main">
+        <main className="version-main">
           <EmptyState
             icon={GitBranch}
             title={t.git.notRepo}
@@ -572,7 +576,7 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
         resolveReturnFocus={() => selectedRow.current ?? listSearch.current}
         master={
           <aside className="version-sidebar">
-            <div className="hu-version-v9-sidebar-title">
+            <div className="version-sidebar-title">
               <GitBranch size={14} aria-hidden /> {status.data.branch ?? "-"}
             </div>
             <div className="version-git-filters">
@@ -704,7 +708,7 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
             {area === "staged" ? (
               <div className="hu-version-v9-manual">
                 <form
-                  className="hu-version-v9-sidebar-actions"
+                  className="version-sidebar-actions"
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (msg.trim() && staged.length) void act("git.commit", { message: msg.trim() }, { success: "已创建提交", refresh: refreshGit }).then((r) => r !== null && setMsg(""));
@@ -720,21 +724,23 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
           </aside>
         }
         detail={
-          <main className="hu-version-v9-main">
-            <div className="hu-version-v9-diff-heading">
+          <main className="version-main">
+            <div className="version-diff-heading">
               <div data-detail-focus tabIndex={-1}>
                 <FileText size={15} aria-hidden />
                 <strong>{commit?.subject ?? target?.path ?? "—"}</strong>
               </div>
               {target && fileLayout === "tree" && narrow ? rowAction(target) : null}
             </div>
-            <div className="hu-version-v9-diff version-diff-surface">
+            <div className="version-diff version-diff-surface">
               {diff.isError ? (
                 <div role="alert">
                   <EmptyState icon={GitBranch} title="无法读取 Git 差异" action={<Button onClick={() => void diff.refetch()}>重试读取</Button>} />
                 </div>
               ) : diff.data?.diff ? (
-                <ReviewPatch patch={diff.data.diff} label={diffLabel} />
+                <div className="version-panel-fill">
+                  <ReviewPatch patch={diff.data.diff} label={diffLabel} />
+                </div>
               ) : diff.isPending && (target || commit) ? (
                 <VersioningLoading label="正在读取 Git 差异" />
               ) : (
