@@ -72,7 +72,7 @@ export function SshTerminal(props: TerminalViewProps) {
   }
   return (
     <>
-      {input && props.visible !== false && !props.paused && <MobileTerminalControls key={props.sessionId} input={input} target={props.ariaLabel} />}
+      {input && props.visible !== false && !props.paused && <MobileTerminalControls key={props.sessionId} input={input} target={props.ariaLabel} host={new URL(props.baseUrl, window.location.href).host} />}
       {terminalCompletion && (
         <Button type="button" disabled={!input} aria-keyshortcuts="Control+Space" onClick={openCompletion}>
           命令补全

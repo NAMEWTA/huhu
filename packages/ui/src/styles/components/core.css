@@ -1513,3 +1513,11 @@ textarea,
 .hu-module-local-tabs {
   overflow-y: hidden;
 }
+
+  .hu-terminal-mobile-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1, 4px);
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+    padding-block-end: env(safe-area-inset-bottom);
+  }
