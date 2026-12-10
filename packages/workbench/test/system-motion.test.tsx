@@ -259,7 +259,7 @@ test("Host 设置显示只读原因，可写时沿用本机 CLI 保存的 HTTP �
   fixtures.data.set("vault.info", { readOnly: false });
   await mount(<HostAccessPage />);
   expect(button("创建 Key").disabled).toBe(false);
-  await click(button("应用设置"));
+  await act(async () => button("应用设置").click());
   expect(fixtures.call).toHaveBeenCalledWith("host.configure", config);
 });
 
