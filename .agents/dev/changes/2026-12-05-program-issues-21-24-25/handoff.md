@@ -4,6 +4,8 @@
 
 用户取消 A、B、C 三个顾问节点，只保留 Wave 7 的独立 GPT 终审。UX01 已有原型走查和 G01–G03 签收。UX02 从该版本接续。#28 的用户要求为普通终端输出。
 
+12 月 10 日 21:29，开发构建 `6b75e363` 的桌面资料库菜单、单稿和双稿跨库、自动化撤销和原运行历史通过。看板整卡点击、键盘翻面也通过。AppImage 两项看板用例待固定包验收。作者检查余下 18 条，集中在三个运维模块。构建 `ead3e4c0` 的 240 次任务详情操作全数取得呈现，慢帧仍为 25–35%。正式 Host 与发行门禁仍待完成。[壳层结果](../2026-12-07-core-ui-plugin-contract/evidences/07-shell-settings-and-automations.md) · [性能结果](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
+
 12 月 10 日 21:06，W-A 两次意图只产生一次派遣，中心与原任务都读回同一笔结果。保险箱编辑后保留搜索、四主题保留终端、SSH 窄屏原终端，以及账本三项桌面回归通过。千行任务详情两轮各 240 次均取得呈现，打开仍有长任务。当前三个检出分别收尾 Mail/Notes/Versioning、Tasks/Inbox、Safe/SSH/HomeCLI 的共享控件。公开 Host、性能门槛与整批冻结验收仍待完成。[W-A 与自动化中心](../2026-12-06-whole-project-ux-and-apple-motion/evidences/09-automations-ux-and-state-motion.md) · [性能原件与样本数](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-motion-baseline.md)
 
 12 月 10 日 20:30，千条收件的归档、撤销和三种转换、Versioning 暂存与提交以及一次性提醒通知到原任务均通过 Electron 开发验证。账本三组开关在浅深色取得 240/240 个呈现样本。自动化交互、插件作者规则和 Safe/SSH/HomeCLI 正在整合。[收件箱](../2026-12-06-whole-project-ux-and-apple-motion/evidences/08-inbox-ux-and-state-motion.md) · [账本](../2026-12-06-whole-project-ux-and-apple-motion/evidences/10-mail-and-ledger-ux-motion.md) · [版本历史](../2026-12-06-whole-project-ux-and-apple-motion/evidences/11-safe-ssh-homecli-and-versioning-ux-motion.md)

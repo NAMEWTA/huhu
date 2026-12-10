@@ -65,3 +65,5 @@
 `1d9732ce` 另复用原列表快照和焦点节点。233/240 个输入关联到显式呈现。打开 P95 为 69.467–77.433ms，关闭为 47.038–49.854ms，打开各组仍有 16–20 个非 GC 长任务。该次三密度交互再次通过。[实际呈现与缺失样本](../../../../../temp/dev/2026-12-10-seven-release/task-return-snapshot-metrics/electron-baseline-1796907657375-685119/metrics.json) · [交互结果](../../../../../temp/dev/2026-12-10-seven-release/task-return-snapshot.log)
 
 知识库图片头图在浅深色下分别用实际滚轮折叠与恢复，各动作 20 次，共 80 次。首个业务反馈 rAF P95 为 33.5–33.8ms，慢帧和非 GC 长任务均为零。滚轮窗口按实际业务帧计算。[图片头图指标](../../../../../temp/dev/2026-12-10-seven-release/ux12-image-retry-metrics/electron-image-header-1796906119111-640189/metrics.json)
+
+构建 `ead3e4c0` 将选择变化的重算限制在旧、新选中行所在批次。浅深色共 240/240 次匹配呈现，打开 P95 为 66.32–73.40ms，关闭为 45.58–50.87ms。慢帧比例为 25–35%，共 67 个打开长任务，关闭长任务为零。三密度列表交互通过，性能门槛仍未通过。[同轴采样](../../../../../temp/dev/2026-12-10-seven-release/next-row-select-metrics/electron-baseline-1796909113364-735863/metrics.json) · [验收与长列表结果](../../../../../temp/dev/2026-12-10-seven-release/next-row-select.log)
