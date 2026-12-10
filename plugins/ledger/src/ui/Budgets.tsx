@@ -12,6 +12,11 @@ import { CategoryTrend, DistributionChart } from "./ReportCharts.js";
 import { currencies, displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
 
 const months = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0"));
+const monthOptions = months.map((value, index) => (
+  <option key={value} value={value}>
+    {index + 1} 月
+  </option>
+));
 const monthPattern = "[0-9]{4}-(0[1-9]|1[0-2])";
 const pageSize = 10;
 const budgetKind = (type: "fixed" | "free", direction?: "income" | "expense") => (type === "free" ? "自由预算" : direction === "income" ? "固定收入预算" : "固定支出预算");
@@ -136,11 +141,7 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
           <LedgerField label="预算月份">
             <Select value={filter.month} onChange={(event) => change({ month: event.currentTarget.value })}>
               <option value="">全年</option>
-              {months.map((month, index) => (
-                <option key={month} value={month}>
-                  {index + 1} 月
-                </option>
-              ))}
+              {monthOptions}
             </Select>
           </LedgerField>
           <LedgerField label="预算币种">
@@ -539,6 +540,29 @@ function nextMonth(period: string, offset: number) {
   return `${String(year + Math.floor(monthIndex / 12)).padStart(4, "0")}-${months[monthIndex % 12]}`;
 }
 
+function BudgetCopyMonth({ label, name, initial }: { label: string; name: "source" | "target"; initial: string }) {
+  const [initialYear, initialMonth] = initial.split("-");
+  const [year, setYear] = useState(initialYear?.length === 4 ? initialYear : "");
+  const [month, setMonth] = useState(initialMonth ?? "");
+  return (
+    <fieldset className="ledger-budget-fields">
+      <legend>{label}</legend>
+      <div className="ledger-budget-fields-grid">
+        <LedgerField label="年份">
+          <input inputMode="numeric" required pattern="(?!0000)[0-9]{4}" maxLength={4} value={year} onChange={(event) => setYear(event.currentTarget.value)} />
+        </LedgerField>
+        <LedgerField label="月份">
+          <Select required value={month} onChange={(event) => setMonth(event.currentTarget.value)}>
+            <option value="">请选择月份</option>
+            {monthOptions}
+          </Select>
+        </LedgerField>
+      </div>
+      <input type="hidden" name={name} value={year && month ? `${year}-${month}` : ""} />
+    </fieldset>
+  );
+}
+
 function BudgetCopy({ presentation, bookId, revision, period, locked, close }: { bookId: string; revision: string; period: string; locked: boolean; close(): void } & { presentation?: DialogPresentation }) {
   const formId = useId();
   const action = useLedgerAction();
@@ -603,13 +627,9 @@ function BudgetCopy({ presentation, bookId, revision, period, locked, close }: {
         </div>
       ) : (
         <form id={formId} className="hu-stack" onSubmit={submit}>
-          <LedgerField label="源月份">
-            <input name="source" type="month" required pattern={monthPattern} defaultValue={period} />
-          </LedgerField>
+          <BudgetCopyMonth name="source" label="源月份" initial={period} />
           {Array.from({ length: targets }, (_, index) => (
-            <LedgerField key={index} label={index ? `目标月份 ${index + 1}` : "目标月份"}>
-              <input name="target" type="month" required pattern={monthPattern} defaultValue={nextMonth(period, index + 1)} />
-            </LedgerField>
+            <BudgetCopyMonth key={index} name="target" label={index ? `目标月份 ${index + 1}` : "目标月份"} initial={nextMonth(period, index + 1)} />
           ))}
           <div>
             <Button disabled={targets >= 120} onClick={() => setTargets(targets + 1)}>
