@@ -26,7 +26,7 @@ import type {
   TasksReceiptConsumption,
   TaskDispatchSummary,
 } from "../../../packages/contracts/src/index.js";
-import { PlanListPageSchema, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS } from "../../../packages/contracts/src/index.js";
+import { DOMAIN_AUTOMATION_ACTIONS, PlanDetailSchema, PlanPreviewSchema, PlanListPageSchema, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS } from "../../../packages/contracts/src/index.js";
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
 import { patchFrontmatter } from "../../../packages/vault/src/semantic/frontmatter.js";
@@ -47,7 +47,6 @@ import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 
 test.afterAll(disposeCandidate);
 
-type Rule = { id: string; version: string; data: { enabled: boolean; trigger: { preset: string; cron: string } } };
 function schedule(secondsFromNow: number) {
   const at = new Date(Math.ceil((Date.now() + secondsFromNow * 1_000) / 1_000) * 1_000);
   const cron = `${at.getUTCSeconds()} ${at.getUTCMinutes()} ${at.getUTCHours()} * * *`;
@@ -649,7 +648,7 @@ test("TW6 历史消失后从所选摘要与产物显式开始新轮次", async (
 });
 
 test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态并预览三次新触发", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true, automations: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
@@ -669,7 +668,7 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     expect(await call("tasks.read", { id: task.id })).toMatchObject({ availableAt: null });
     await fillDate(availableAt, "2026-11-01T01:30");
     await calendarTrigger(availableAt).click();
-    const calendar = editor.getByRole("dialog", { name: "选择最早派遣时间" });
+    const calendar = page.getByRole("dialog", { name: "选择最早派遣时间" });
     await expect(calendar.getByRole("radio")).toHaveCount(2);
     const later = calendar.getByRole("radio", { name: /较晚.*UTC-05:00/ });
     await calendar
@@ -704,66 +703,70 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await saveAvailableAt(null);
     await expect(detail.locator(`time[datetime="${laterInstant}"]`)).toHaveCount(0);
 
-    const rule = await call<Rule>("automations.create", {
-      title: "保持启用的规则",
-      trigger: { preset: "custom", cron: "0 0 1 1 *" },
-      action: { kind: "reminder", mode: "notification", text: "一次提醒", taskId: null },
-    });
-    await call("automations.setEnabled", { id: rule.id, enabled: true, expectedVersion: rule.version });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByRole("button", { name: "打开自动化 保持启用的规则" }).click();
-    await page.getByTestId("rule-edit").click();
-    const ruleEditor = page.getByTestId("rule-dialog");
-    await expect(ruleEditor).toContainText("保存后保持启用");
-    await expect(ruleEditor.getByText("修改时区", { exact: true })).toHaveCount(0);
-    const interceptSettings = "**/api/v1/call";
-    const blockSettings = async (route: Route) => {
+    await page.getByRole("button", { name: "新建计划", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "新建计划" });
+    await dialog.getByText("从模板填入", { exact: true }).click();
+    await dialog.getByRole("button", { name: "收件箱整理提醒" }).click();
+    const message = dialog.getByLabel("提醒文本", { exact: true });
+    await message.fill("设置不可读时保留的草稿");
+    await dialog.getByLabel("Cron 表达式").fill("0 0 1 1 *");
+    await dialog.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");
+    const save = dialog.getByRole("button", { name: "保存计划" });
+    await dialog.getByRole("button", { name: "预览计划" }).click();
+    await expect(save).toBeEnabled();
+    const readSettings = async (route: Route) => {
       if (route.request().postDataJSON()?.capability === "settings.get") await route.abort();
-      else await route.continue();
+      else await route.fallback();
     };
-    const title = ruleEditor.getByLabel("规则名称");
-    await title.fill("设置不可读时保留的草稿");
-    await page.route(interceptSettings, blockSettings);
+    const endpoint = "**/api/v1/call";
+    await page.route(endpoint, readSettings);
     await call("settings.update", { patch: { dateTime: { zone: "Europe/London" } } });
-    await expect(ruleEditor.getByRole("alert").filter({ hasText: "无法读取工作台时区" })).toBeVisible();
-    await expect(ruleEditor.getByTestId("rule-save")).toBeDisabled();
-    await expect(title).toHaveValue("设置不可读时保留的草稿");
-    await page.unroute(interceptSettings, blockSettings);
-    await ruleEditor.getByRole("button", { name: "重试", exact: true }).click();
-    await expect(ruleEditor.getByTestId("schedule-summary")).toContainText("Europe/London");
-    await expect(ruleEditor.getByTestId("rule-upcoming").locator("time").first()).toBeVisible();
-    await title.fill("保持启用的规则");
-    const enginePreview = page.waitForResponse((response) => {
-      const request = response.request();
-      if (!response.url().endsWith("/api/v1/call") || request.method() !== "POST") return false;
-      const payload = request.postDataJSON();
-      return payload?.capability === "automations.plans.previewRuleDraft" && payload.input?.trigger?.cron === "0 0 1 1 *" && !("zone" in payload.input.trigger);
-    });
-    await call("settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
-    await expect(ruleEditor.getByTestId("schedule-summary")).toContainText("Asia/Taipei");
-    const { data: draftPreview } = (await (await enginePreview).json()) as { data: { next: string[] } };
-    const previewTimes = ruleEditor.getByTestId("rule-upcoming").locator("time");
-    await expect(previewTimes).toHaveCount(3);
-    const proposed = await previewTimes.evaluateAll((elements) => elements.map((element) => element.getAttribute("datetime")));
-    expect(proposed).toEqual(draftPreview.next);
-    await ruleEditor.getByTestId("rule-save").click();
-    await expect(ruleEditor).toBeHidden();
-    const saved = await call<Rule>("automations.read", { id: rule.id });
-    expect(saved.data).toMatchObject({ enabled: true, trigger: { cron: "0 0 1 1 *" } });
-    expect(saved.data.trigger).not.toHaveProperty("zone");
-    expect(await call("automations.preview", { id: rule.id, expectedVersion: saved.version })).toMatchObject({ next: proposed });
+    await expect(dialog.getByRole("alert")).toContainText("无法读取工作台时区");
+    await expect(save).toBeDisabled();
+    await expect(message).toHaveValue("设置不可读时保留的草稿");
+    await page.unroute(endpoint, readSettings);
+    await dialog.getByRole("button", { name: "重试", exact: true }).click();
+    await expect(dialog).toContainText("Europe/London");
 
-    await page.getByTestId("rule-edit").click();
-    await ruleEditor.getByLabel("规则名称").fill("编辑器里的旧草稿");
-    const concurrent = await call<Rule>("automations.update", { id: rule.id, expectedVersion: saved.version, patch: { title: "其他窗口已保存" } });
-    await expect(page.getByTestId("rule-detail").locator("h2")).toHaveText("其他窗口已保存");
-    await ruleEditor.getByTestId("rule-save").click();
-    const dialog = page.getByTestId("rule-dialog");
-    await expect(dialog.getByRole("alert")).toContainText("文件已被修改");
-    await dialog.getByRole("button", { name: "取消", exact: true }).click();
-    await page.getByRole("dialog", { name: "放弃未保存的更改？" }).getByRole("button", { name: "放弃更改" }).click();
+    const responseFor = (capability: string) => page.waitForResponse((response) =>
+      response.url().endsWith("/api/v1/call") && response.request().method() === "POST" && response.request().postDataJSON()?.capability === capability
+    );
+    const nextPreview = responseFor("automations.plans.preview");
+    await call("settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+    const previewResponse = await nextPreview;
+    expect(previewResponse.request().postDataJSON().input.trigger).toEqual({ kind: "cron", expression: "0 0 1 1 *" });
+    const preview = PlanPreviewSchema.parse((await previewResponse.json()).data);
+    expect(preview.timeZone).toBe("Asia/Taipei");
+    expect(preview.next).toHaveLength(3);
+    for (const time of preview.next) expect(time).toMatch(/-12-31T16:00:00\.000Z$/);
+    const previewTimes = dialog.locator("ol time");
+    await expect(previewTimes).toHaveCount(3);
+    expect(await previewTimes.evaluateAll((times) => times.map((time) => time.getAttribute("datetime")))).toEqual(preview.next);
+    const reminderPlans = () => call("automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.reminder, managementKind: "user", limit: 20 }).then((page) => PlanListPageSchema.parse(page).plans);
+    expect(await reminderPlans()).toHaveLength(0);
+    await save.click();
     await expect(dialog).toBeHidden();
-    expect(await call("automations.read", { id: rule.id })).toMatchObject({ version: concurrent.version, data: { enabled: true, title: "其他窗口已保存" } });
+    const [plan] = await reminderPlans();
+    expect(plan).toMatchObject({ intent: "enabled", nextAt: preview.next[0] });
+    const read = () => call("automations.plans.read", { planId: plan!.planId }).then((result) => PlanDetailSchema.parse(result));
+    const inspector = page.getByTestId("rule-detail");
+    const text = inspector.getByLabel("提醒文本", { exact: true });
+    await text.fill("启用后编辑");
+    await inspector.getByRole("button", { name: "保存调整" }).click();
+    await expect.poll(read).toMatchObject({ intent: "enabled", nextAt: preview.next[0], policy: { fieldValues: { "params.text": { safeValue: "启用后编辑" } } } });
+    const saved = await read();
+    await text.fill("编辑器里的旧草稿");
+    const concurrent = PlanMutationResultSchema.parse(await call("automations.plans.update", {
+      planId: saved.planId, expectedRevision: saved.revision, intentId: randomUUID(), patch: { "params.text": "其他窗口已保存" },
+    }));
+    if (concurrent.outcome !== "completed") throw new Error("另一窗口未能保存提醒");
+    await expect(inspector.getByText("当前值：其他窗口已保存", { exact: true })).toBeVisible();
+    await expect(inspector.getByText("本次修改：编辑器里的旧草稿", { exact: true })).toBeVisible();
+    await expect(inspector.getByRole("button", { name: "保存调整" })).toBeDisabled();
+    await inspector.getByRole("button", { name: "采用当前值" }).click();
+    await expect(text).toHaveValue("其他窗口已保存");
+    expect(await read()).toMatchObject({ intent: "enabled", revision: concurrent.plan.revision, policy: { fieldValues: { "params.text": { safeValue: "其他窗口已保存" } } } });
   } finally {
     await close();
   }
