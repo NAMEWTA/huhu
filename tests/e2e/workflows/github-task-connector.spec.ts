@@ -14,7 +14,7 @@ import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/sett
 import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { githubAuthor, githubCommentEvent, githubIssue, githubIssueEvent, githubRepository } from "../../../plugins/tasks/test/github-fixture.js";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
-import { openApp, rmTree } from "../helpers/launch.js";
+import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 
 const run = promisify(execFile);
 
@@ -145,7 +145,7 @@ async function githubDeliveryJourney(mode: "list" | "echo" | "success" | "schedu
   });
   try {
     await writeFile(path.join(home, "config.toml"), responses.config, { mode: 0o600 });
-    app = await openApp({ HUHU_CODEX_DISPATCH_HOME: home, HUHU_CODEX_DISPATCH_BIN: provider });
+    app = await openApp({ HUHU_CODEX_DISPATCH_HOME: home, HUHU_CODEX_DISPATCH_BIN: provider }, withPluginChoices({ homecli: true }));
     const { app: electronApp, page } = app;
     await electronApp.evaluate(({ BrowserWindow, dialog, shell }) => {
       BrowserWindow.getAllWindows()[0]?.setSize(960, 600);
