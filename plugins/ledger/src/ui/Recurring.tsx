@@ -97,7 +97,7 @@ export function LedgerRecurringPage({
   async function writePlan(intent: PlanWrite) {
     setPending(intent);
     const { operation, ...input } = intent;
-    const reply = await action.run<typeof PlanMutationResultSchema._output>(`automations.plans.${operation}`, input, true, intent.intentId);
+    const reply = await action.run<typeof PlanMutationResultSchema._output>(`automations.plans.${operation}`, input);
     if (!reply) return;
     setPending(null);
     if (reply.outcome === "not-accepted") action.setError(reply.error.kind === "revision-conflict" ? "计划已变化，请重新核对。" : "当前计划无法执行此操作。");

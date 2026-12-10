@@ -45,6 +45,8 @@ test("非安全上下文的 UUID 与复制", async () => {
     await desktop.page.getByLabel("我已了解").check();
     await desktop.page.getByRole("button", { name: "创建保险箱" }).click();
     await expect(desktop.page.getByTestId("safe-new")).toBeEnabled({ timeout: 15_000 });
+    await desktop.page.getByRole("button", { name: "手动锁定" }).click();
+    await expect(desktop.page.getByTestId("safe-locked")).toBeVisible();
 
     const status = await call<PublicHostStatus>(desktop.page, "host.configure", { enabled: true, bind, port: 0 });
     expect(status.state).toBe("running");
@@ -151,12 +153,11 @@ test("非安全上下文的 UUID 与复制", async () => {
         const row = web.getByTestId("task-row").filter({ hasText: "HTTP 创建的任务" });
         const id = await row.getAttribute("data-task-id");
         await row.getByTestId("task-open").click();
-        const detail = web.getByTestId("task-detail").getByTestId("detail-title");
-        await detail.getByRole("button", { name: "HTTP 创建的任务" }).click();
-        const title = detail.getByRole("textbox");
-        await title.fill("HTTP 修改后的任务");
-        await title.press("Enter");
-        await expect(detail).toContainText("HTTP 修改后的任务");
+        const detail = web.getByRole("region", { name: "任务详情 HTTP 创建的任务" });
+        const form = detail.getByRole("form", { name: "编辑任务" });
+        await form.getByRole("textbox", { name: "任务名称" }).fill("HTTP 修改后的任务");
+        await form.getByRole("button", { name: "保存任务" }).click();
+        await expect(web.getByTestId("detail-title")).toHaveText("HTTP 修改后的任务");
         await expect.poll(() => call<{ title: string }>(desktop.page, "tasks.read", { id })).toMatchObject({ title: "HTTP 修改后的任务" });
       });
 
@@ -190,7 +191,12 @@ test("非安全上下文的 UUID 与复制", async () => {
         const row = ledger.getByTestId("ledger-recurring-row");
         await expect(row).toContainText("LAN 固定支出");
         await row.hover();
-        await row.getByRole("button", { name: "启用计划" }).click();
+        const [resumed] = await Promise.all([
+          web.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/call" && response.request().postDataJSON()?.capability === "automations.plans.resume"),
+          row.getByRole("button", { name: "启用计划" }).click(),
+        ]);
+        const receipt = await resumed.json();
+        expect(receipt, receipt.error?.message).toMatchObject({ ok: true, data: { outcome: "completed" } });
         await expect(row).toContainText("已启用");
         const { rows } = await call<{ rows: { rule: { id: string; title: string }; plan: { intent: string } | null }[] }>(desktop.page, "ledger.recurring.list", { bookId });
         const saved = rows.find(({ rule }) => rule.title === "LAN 固定支出");
