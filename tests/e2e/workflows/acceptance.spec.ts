@@ -1927,6 +1927,8 @@ test("F28：关联任务的周期提醒在任务来源和中心使用同一计�
     await editor.getByRole("combobox", { name: "关联任务", exact: true }).selectOption(task.data.id);
     await editor.getByRole("combobox", { name: "触发方式" }).selectOption({ label: "高级 Cron" });
     await editor.getByLabel("Cron 表达式").fill("30 9 * * 1");
+    await editor.getByRole("button", { name: "预览计划", exact: true }).click();
+    await expect(editor.locator("ol time")).toHaveCount(3);
     await editor.getByRole("button", { name: "保存计划", exact: true }).click();
     await expect(editor).toBeHidden();
     const related = await call("automations.plans.list", { limit: 10, reminderTaskId: task.data.id });
