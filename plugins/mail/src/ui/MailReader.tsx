@@ -241,6 +241,7 @@ export function MailReader({
         );
       return (
         <ContentButton
+          variant="link"
           title={href}
           onClick={() =>
             void (async () => {
@@ -253,7 +254,7 @@ export function MailReader({
             })()
           }
         >
-          <span className="hu-mail-copy-link">{children}</span>
+          {children}
         </ContentButton>
       );
     },
