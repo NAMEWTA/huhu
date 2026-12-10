@@ -360,6 +360,7 @@ export function registerKnowledgeJobs(
   };
   const checkpoints = new AutomationCheckpoints(api.vault, "notes");
   api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, async (service, binding) => {
+    const pendingReceipts = new Set<ReturnType<ScopedAutomationHandlers["execute"]>>();
     const register = (actionId: string, wikiBuild: boolean) => {
       const missed = wikiBuild ? { kind: "skip" as const } : { kind: "latest-within-grace" as const, graceMinutes: 60 };
       const selector = { selectorId: "target", kind: wikiBuild ? "wiki" : "knowledge-stage", label: wikiBuild ? "当前资料库" : "知识阶段" };
@@ -414,11 +415,16 @@ export function registerKnowledgeJobs(
           const controller = new AbortController();
           running.set(id, { planId: context.occurrence.plan.planId, controller, assertAdmissible: context.assertAdmissible });
           const signal = AbortSignal.any([context.signal, lifetime, controller.signal]);
-          return checkpoints.run(context, () => {
+          const receipt = checkpoints.run(context, () => {
             const turn = queue.then(() => perform(input, { ...context, signal }));
             queue = turn.catch(() => undefined);
             return turn;
-          }).finally(() => running.delete(id));
+          });
+          pendingReceipts.add(receipt);
+          return receipt.finally(() => {
+            pendingReceipts.delete(receipt);
+            running.delete(id);
+          });
         },
         async inspect(ref) { return checkpoints.inspect(ref); },
       });
@@ -432,7 +438,11 @@ export function registerKnowledgeJobs(
     binding.assertActive();
     scheduler = service;
     wakeDirty();
-    return () => { if (scheduler === service) scheduler = undefined; };
+    return async () => {
+      if (scheduler === service) scheduler = undefined;
+      // The binding signal has stopped execution. Finish writing its receipts before closing the Vault.
+      await Promise.allSettled(pendingReceipts);
+    };
   });
 
   function project(row: OwnedAutomationOccurrence): Job {
