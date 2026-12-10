@@ -17,6 +17,15 @@ export function invokerOverlayContainer(invoker: HTMLElement): HTMLElement | nul
   return overlayContainer(workbench, invoker);
 }
 
+export function canRestoreOverlayFocus(element: Element | null | undefined): element is HTMLElement {
+  return element instanceof HTMLElement && element.isConnected && !element.closest("[inert], [hidden], [aria-hidden='true'], :disabled");
+}
+
+export function restoreOverlayFocus(target: Element | null | undefined, fallback?: (() => HTMLElement | null) | undefined): void {
+  const next = canRestoreOverlayFocus(target) ? target : fallback?.();
+  if (canRestoreOverlayFocus(next) && next.ownerDocument.activeElement !== next) next.focus({ preventScroll: true });
+}
+
 /** Lets editor key handlers ask the host to close without bypassing its cancel policy. */
 export function requestDialogClose(dialog: HTMLDialogElement): void {
   if (typeof dialog.requestClose === "function") dialog.requestClose();

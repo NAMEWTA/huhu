@@ -361,15 +361,14 @@ createTaskState("tasks-new-agent", "生成验收摘要", true);
 
 withTasks("tasks-batch", async (page) => {
   await openFolder(page);
-  await taskView(page).getByTestId("task-folder-menu-open").click();
-  await button(page.getByTestId("task-folder-menu"), "批量选择").click();
+  await button(taskView(page), "批量选择").click();
   await button(taskView(page), "全选").click();
   await expect(taskView(page).getByRole("checkbox", { checked: true })).toHaveCount(3);
 });
 withTasks("tasks-copy", async (page) => {
   await openFolder(page);
   await taskView(page).getByTestId("task-folder-menu-open").click();
-  await button(page.getByTestId("task-folder-menu"), "复制分类").click();
+  await page.getByTestId("task-folder-menu").getByRole("menuitem", { name: "复制分类", exact: true }).click();
   await button(page.getByTestId("task-copy-dialog"), "复制").click();
   const receipt = page.getByTestId("task-copy-receipt");
   await expect(receipt).toContainText(siteName + " 副本");

@@ -1885,20 +1885,19 @@ test("复制分类、批量串联和删除恢复", async () => {
     const showTasks = () => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
     const folderLink = (id: string) => page.locator(`[data-folder-id="${id}"]`).getByTestId("task-folder-link");
     const active = page.locator('.tasks-views > [data-layer="active"]');
-    const menu = page.getByTestId("tasks-module").getByTestId("task-folder-menu");
+    const menu = page.getByTestId("task-folder-menu");
     const action = (name: string) => active.getByRole("button", { name, exact: true });
     const bulk = (name: string) => active.getByRole("group", { name: "批量操作", exact: true }).getByRole("button", { name, exact: true });
     const row = (id: string) => active.getByTestId("task-list").locator(`[data-task-id="${id}"]`);
     const confirm = (testId: string) => page.getByTestId(testId).getByRole("button", { name: "确认", exact: true }).click();
     const startBatch = async () => {
-      await active.getByTestId("task-folder-menu-open").click();
-      await menu.getByRole("button", { name: "批量选择", exact: true }).click();
+      await action("批量选择").click();
       await action("全选").click();
     };
     await showTasks();
     await folderLink(source.id).click();
     await active.getByTestId("task-folder-menu-open").click();
-    await menu.getByRole("button", { name: "复制分类", exact: true }).click();
+    await menu.getByRole("menuitem", { name: "复制分类", exact: true }).click();
     await page.getByTestId("task-copy-dialog").getByRole("button", { name: "复制", exact: true }).click();
     const copied = page.getByTestId("task-copy-receipt");
     await expect(copied).toContainText("交付模板 副本");
@@ -1971,7 +1970,7 @@ test("复制分类、批量串联和删除恢复", async () => {
     await folderLink(copiedId).click();
     const openDelete = async () => {
       await active.getByTestId("task-folder-menu-open").click();
-      await menu.getByRole("button", { name: "删除分类", exact: true }).click();
+      await menu.getByRole("menuitem", { name: "删除分类", exact: true }).click();
       await expect(page.getByTestId("task-folder-delete-dialog")).toContainText("2 个分类、2 项待办、0 条跨界关系");
     };
     const deletion = page.getByTestId("task-folder-delete-dialog");

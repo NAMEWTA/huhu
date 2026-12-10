@@ -1,10 +1,13 @@
 import { AnchoredPopover, type AnchoredPopoverProps } from "./AnchoredPopover.js";
+import { restoreOverlayFocus } from "./host-ui.js";
 
-export function ContextMenu({ onKeyDown, onOpenChange, anchor, ...props }: AnchoredPopoverProps) {
+export function ContextMenu({ onKeyDown, onOpenChange, anchor, returnFocus, resolveReturnFocus, ...props }: AnchoredPopoverProps) {
   return (
     <AnchoredPopover
       {...props}
       anchor={anchor}
+      returnFocus={returnFocus ?? anchor}
+      resolveReturnFocus={resolveReturnFocus}
       role="menu"
       onOpenChange={onOpenChange}
       onKeyDown={(event) => {
@@ -12,7 +15,7 @@ export function ContextMenu({ onKeyDown, onOpenChange, anchor, ...props }: Ancho
         if (event.defaultPrevented || event.nativeEvent.isComposing) return;
         if (event.key === "Tab") {
           event.preventDefault();
-          anchor?.focus({ preventScroll: true });
+          restoreOverlayFocus(returnFocus ?? anchor, resolveReturnFocus);
           onOpenChange(false);
           return;
         }

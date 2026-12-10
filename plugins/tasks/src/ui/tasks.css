@@ -1245,14 +1245,6 @@
     min-height: 32px;
     padding-inline-start: calc(var(--depth, 0) * 14px);
   }
-  .tasks-menu-list {
-    display: grid;
-    gap: var(--space-2);
-  }
-  .tasks-menu-list .hu-btn {
-    justify-content: flex-start;
-  }
-
   /* ───────── 右侧详情 ───────── */
   .tasks-task-detail {
     display: flex;

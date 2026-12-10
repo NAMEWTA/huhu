@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useContext, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
-import { NativeDialogActive } from "./host-ui.js";
+import { canRestoreOverlayFocus, NativeDialogActive } from "./host-ui.js";
 import { MOTION_TOKENS, springEasing, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
@@ -19,6 +19,8 @@ export interface DialogProps {
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** 关闭后优先聚焦的控件，例如已收起菜单的入口。 */
   returnFocusRef?: RefObject<HTMLElement | null>;
+  /** 触发控件移除或布局变化时，调用方可根据当前页面返回可聚焦目标。 */
+  resolveReturnFocus?: (() => HTMLElement | null) | undefined;
   testId?: string;
   className?: string;
   wide?: boolean;
@@ -36,11 +38,11 @@ export interface DialogProps {
 
 const isUnfocused = (active: Element | null, dialog: HTMLDialogElement) => !active || active === dialog.ownerDocument.body || active === dialog.ownerDocument.documentElement || dialog.contains(active);
 
-function restoreFocus(dialog: HTMLDialogElement, explicit: HTMLElement | null | undefined, invoker: Element | null) {
+function restoreFocus(dialog: HTMLDialogElement, explicit: HTMLElement | null | undefined, invoker: Element | null, fallback?: () => HTMLElement | null) {
   const active = dialog.ownerDocument.activeElement;
-  const usable = (target: Element | null | undefined): target is HTMLElement => target instanceof HTMLElement && target.isConnected && !target.closest("[inert], [hidden], :disabled");
   // Native close restores its invoker. An explicit target can point to the control that owned a now-closed menu.
-  const target = usable(explicit) ? explicit : isUnfocused(active, dialog) && usable(invoker) ? invoker : null;
+  const resolved = canRestoreOverlayFocus(explicit) ? explicit : fallback?.();
+  const target = canRestoreOverlayFocus(resolved) ? resolved : isUnfocused(active, dialog) && canRestoreOverlayFocus(invoker) ? invoker : null;
   if (target && target !== active) target.focus({ preventScroll: true });
 }
 
@@ -60,6 +62,7 @@ export function Dialog({
   titleActions,
   initialFocusRef,
   returnFocusRef,
+  resolveReturnFocus,
   testId,
   className,
   wide = false,
@@ -77,9 +80,9 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [present, setPresent] = useState(false);
-  const latest = useRef({ onClosed, busy, reduced, returnFocusRef });
+  const latest = useRef({ onClosed, busy, reduced, returnFocusRef, resolveReturnFocus });
   useLayoutEffect(() => {
-    latest.current = { onClosed, busy, reduced, returnFocusRef };
+    latest.current = { onClosed, busy, reduced, returnFocusRef, resolveReturnFocus };
   });
   const run = useRef(0);
   const animations = useRef<Animation[]>([]);
@@ -141,7 +144,7 @@ export function Dialog({
       d.removeAttribute("data-closing");
       d.removeAttribute("inert");
       setPresent(false);
-      if (active) restoreFocus(d, latest.current.returnFocusRef?.current, invoker.current);
+      if (active) restoreFocus(d, latest.current.returnFocusRef?.current, invoker.current, latest.current.resolveReturnFocus);
       if (!open) {
         invoker.current = null;
         latest.current.onClosed?.();
@@ -191,11 +194,12 @@ export function Dialog({
       if (!d?.open) return;
       const explicit = latest.current.returnFocusRef?.current;
       const target = invoker.current;
+      const fallback = latest.current.resolveReturnFocus;
       d.close();
       const restored = d.ownerDocument.activeElement;
       queueMicrotask(() => {
         const active = d.ownerDocument.activeElement;
-        if (!d.open && (active === restored || isUnfocused(active, d))) restoreFocus(d, explicit, target);
+        if (!d.open && (active === restored || isUnfocused(active, d))) restoreFocus(d, explicit, target, fallback);
       });
     };
   }, []);
