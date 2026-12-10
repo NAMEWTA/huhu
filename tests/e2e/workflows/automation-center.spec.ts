@@ -353,13 +353,13 @@ test("AW2 模板只填草稿，组合筛选保留原计划身份", async () => {
     await expect(dialog).toBeHidden();
     const [plan] = (await listPlans(page, filter)).plans;
     expect(plan).toMatchObject({ intent: "paused" });
-    await center.getByLabel("来源", { exact: true }).selectOption("automations");
-    await center.getByLabel("状态", { exact: true }).selectOption("paused");
-    await center.getByLabel("动作", { exact: true }).selectOption(domain.reminder);
+    await center.getByRole("combobox",{name:"来源",exact:true}).selectOption("automations");
+    await center.getByRole("combobox",{name:"状态",exact:true}).selectOption("paused");
+    await center.getByRole("combobox",{name:"动作",exact:true}).selectOption(domain.reminder);
     await center.getByLabel("搜索计划").fill(plan!.title);
     await expect(center.getByTestId("rule-row")).toHaveCount(1);
     await expect(center.getByTestId("rule-detail")).toHaveCount(0);
-    await rowFor(page, plan!.planId).getByTestId("rule-row").click();
+    await rowFor(page, plan!.planId).getByTestId("rule-row").press("Enter");
     await expect(page).toHaveURL(new RegExp("automation-plan=" + plan!.planId));
     await expect(center.getByRole("heading", { name: plan!.title, exact: true })).toBeFocused();
     const inspector = center.getByTestId("rule-detail");
@@ -529,7 +529,7 @@ test("AW4 AU16 专注来源与中心共享计划修订和下次时间", async ()
     await page.getByRole("dialog", { name: "暂停" }).getByRole("button", { name: "确认暂停" }).click();
     await expect.poll(read).toMatchObject({ planId: source.plan.planId, intent: "paused", nextAt: null });
     expect(await readFocus()).toMatchObject({ running: false, plan: { planId: source.plan.planId, revision: (await read()).revision } });
-    await inspector.getByRole("button", { name: /打开来源/ }).click();
+    await inspector.getByRole("button", { name: "打开来源专注",exact:true }).press("Enter");
     await expect(focus.getByTestId("focus-start")).toBeVisible();
     await focus.getByTestId("focus-start").click();
     await expect.poll(read).toMatchObject({ planId: source.plan.planId, intent: "enabled" });

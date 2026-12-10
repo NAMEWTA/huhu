@@ -9,12 +9,13 @@ import {
   useCapability,
   useEngine,
   useModuleIcons,
+  useSettingsPages,
   usePlanSubmission,
   writeAutomationPlanLink,
   type AutomationPlanDetail,
   type ModuleProps,
 } from "@huhu/workbench";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { z } from "zod";
 import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import { NewPlanDialog } from "./NewPlanDialog.js";
@@ -50,6 +51,7 @@ export function PlanDirectory({
   const [cursors, setCursors] = useState<string[]>(navigation.get(engine)?.cursors ?? []);
   const [id, setId] = useState(() => readAutomationPlanLink(engine.vaultId));
   const [creating, setCreating] = useState(false);
+  const filterLabels = useId();
   const fallback = useRef<HTMLInputElement>(null);
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const catalog = useCapability<{ actions: ActionDescriptor[] }>("automations.plans.actions", {}, { enabled: active });
@@ -60,7 +62,8 @@ export function PlanDirectory({
   const canCreate = writable && actions.some((a) => a.userCreationAllowed);
   const modules = useModuleIcons();
   const [sourceError, setSourceError] = useState("");
-  const sourceModule = (plugin: string) => (plugin === "kernel" ? "home" : plugin === "versioning" ? "settings" : plugin);
+  const settingsPages = useSettingsPages();
+  const hasSource = (plugin: string) => !!modules[plugin] || (plugin === "versioning" && settingsPages.some((p) => p.id === plugin));
   function select(value: string | null) {
     setId(value);
     writeAutomationPlanLink(engine.vaultId, value);
@@ -121,16 +124,16 @@ export function PlanDirectory({
           <input ref={fallback} type="search" maxLength={256} value={filter.query} onChange={(e) => change("query", e.currentTarget.value)} />
         </label>
         <label>
-          管理方式
-          <Select value={filter.managementKind} onChange={(e) => change("managementKind", e.currentTarget.value)}>
+          <span id={filterLabels + "-managementKind"}>管理方式</span>
+          <Select aria-labelledby={filterLabels + "-managementKind"} value={filter.managementKind} onChange={(e) => change("managementKind", e.currentTarget.value)}>
             <option value="">全部</option>
             <option value="builtin">内置</option>
             <option value="user">用户创建</option>
           </Select>
         </label>
         <label>
-          来源
-          <Select value={filter.sourcePlugin} onChange={(e) => change("sourcePlugin", e.currentTarget.value)}>
+          <span id={filterLabels + "-sourcePlugin"}>来源</span>
+          <Select aria-labelledby={filterLabels + "-sourcePlugin"} value={filter.sourcePlugin} onChange={(e) => change("sourcePlugin", e.currentTarget.value)}>
             <option value="">全部来源</option>
             {Array.from(new Set([...actions.map((a) => a.pluginId), ...(list.data?.plans.map((p) => p.source.plugin) ?? []), filter.sourcePlugin].filter(Boolean))).map((id) => (
               <option key={id} value={id}>
@@ -140,8 +143,8 @@ export function PlanDirectory({
           </Select>
         </label>
         <label>
-          动作
-          <Select value={filter.actionId} onChange={(e) => change("actionId", e.currentTarget.value)}>
+          <span id={filterLabels + "-actionId"}>动作</span>
+          <Select aria-labelledby={filterLabels + "-actionId"} value={filter.actionId} onChange={(e) => change("actionId", e.currentTarget.value)}>
             <option value="">全部动作</option>
             {actions.map((a) => (
               <option key={a.actionId} value={a.actionId}>
@@ -151,8 +154,8 @@ export function PlanDirectory({
           </Select>
         </label>
         <label>
-          状态
-          <Select value={filter.state} onChange={(e) => change("state", e.currentTarget.value)}>
+          <span id={filterLabels + "-state"}>状态</span>
+          <Select aria-labelledby={filterLabels + "-state"} value={filter.state} onChange={(e) => change("state", e.currentTarget.value)}>
             <option value="">全部状态</option>
             {Object.entries(stateLabel).map(([k, v]) => (
               <option key={k} value={k}>
@@ -266,7 +269,7 @@ export function PlanDirectory({
                     history={async () => {
                       if (!beforeLeave || (await beforeLeave())) onOpenRuns(id);
                     }}
-                    source={onNavigate && modules[sourceModule(detail.data.source.plugin)] ? () => openSource(detail.data!) : undefined}
+                    source={onNavigate && hasSource(detail.data.source.plugin) ? () => openSource(detail.data!) : undefined}
                   />
                 ) : (
                   <p role="status">{detail.isPending ? "正在读取计划…" : "原计划已移除或不可访问。"}</p>
