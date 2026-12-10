@@ -146,6 +146,8 @@ test("an action runs once after the exit and can send focus to its successor", a
   });
   expect(layer.hasAttribute("inert")).toBe(true);
   expect(run).not.toHaveBeenCalled();
+  await act(() => host.querySelector("button")!.click());
+  expect(layer.hasAttribute("inert")).toBe(true);
   await act(() => finishExit());
   expect(disabled).not.toHaveBeenCalled();
   expect(run).toHaveBeenCalledTimes(1);
