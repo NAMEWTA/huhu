@@ -8,7 +8,7 @@ import { copyDeferredText, readClipboardText } from "../src/components/clipboard
 import { ChoiceSegmented } from "../src/components/controls.js";
 import { CrossfadeSwitch } from "../src/components/CrossfadeSwitch.js";
 import { appearanceController } from "../src/theme.js";
-import { CopyFeedbackButton, WorkbenchToaster } from "../src/components/feedback.js";
+import { CopyFeedbackButton, showWorkbenchFeedback, WorkbenchToaster } from "../src/components/feedback.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
@@ -274,6 +274,8 @@ test("反馈宿主订阅已应用外观，主题改变时保留同一个宿主",
       appearance.set({ ...original, mode: "light" });
       root.render(<WorkbenchToaster scope="theme-check" />);
     });
+    await act(() => showWorkbenchFeedback("theme-check", "主题切换"));
+    await act(async () => vi.advanceTimersByTime(1));
     const toaster = host.querySelector("[data-sonner-toaster]");
     expect(toaster?.getAttribute("data-sonner-theme")).toBe("light");
     await act(() => appearance.set({ ...original, mode: "dark" }));
