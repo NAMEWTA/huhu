@@ -1,5 +1,5 @@
 {
-  "jsPlugins": ["./scripts/lint-scheduling.mjs", "./scripts/lint-shared-layout.mjs", "./scripts/lint-date-inputs.mjs"],
+  "jsPlugins": ["./scripts/lint-scheduling.mjs", "./scripts/lint-shared-layout.mjs", "./scripts/lint-date-inputs.mjs", "./scripts/lint-homecli-terminal.mjs"],
   "categories": {
     "correctness": "error"
   },
@@ -25,6 +25,10 @@
     ]
   },
   "overrides": [
+    {
+      "files": ["plugins/homecli/src/engine/**"],
+      "rules": { "huhu-terminal/use-herdr-core": "error" }
+    },
     {
       "files": ["apps/*/src/**/*.tsx", "packages/workbench/src/**/*.tsx", "packages/workbench-app/src/**/*.tsx", "plugins/*/src/ui/**/*.tsx"],
       "rules": { "huhu-shared-layout/use-shared-layout": "error" }

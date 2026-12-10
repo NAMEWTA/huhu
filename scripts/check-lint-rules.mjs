@@ -12,7 +12,13 @@ const periodicTimer = "huhu-scheduling(no-private-periodic-timer)";
 const directNotification = "huhu-scheduling(no-direct-notification-fallback)";
 const nativeDate = "huhu-date-inputs(no-native-date-input)";
 const sharedLayout = "huhu-shared-layout(use-shared-layout)";
+const terminal = "huhu-terminal(use-herdr-core)";
 const cases = [
+  { file: "plugins/homecli/src/engine/allocator.ts", source: 'export * from "node-pty";', code: terminal },
+  { file: "plugins/homecli/src/engine/dynamic.ts", source: 'export const load = () => import("node-pty-prebuilt-multiarch");', code: terminal },
+  { file: "plugins/homecli/src/engine/host.cjs", source: 'module.exports = process.env["HUHU_AGENT_PTY_HOST"];', code: terminal },
+  { file: "plugins/homecli/src/engine/spawn.ts", source: 'export const launch = (client) => client.call("terminal.run", { argv: ["/bin/huhu-agent-pty"] });', code: terminal },
+  { file: "plugins/homecli/src/engine/dispatch.ts", source: 'export const dispatch = (client) => client.call("terminal.run", { argv: ["node", "codex-dispatch-helper.cjs"] });' },
   { file: "plugins/check/src/ui/raw-page.tsx", source: 'export const Page = () => <div className="hu-page"><main /></div>;', code: sharedLayout },
   { file: "packages/workbench/src/sample/legacy-card.tsx", source: 'export const Card = ({ inset }) => <section className={inset ? "hu-card-alt sample" : "hu-panel-frame"} />;', code: sharedLayout },
   { file: "plugins/check/src/ui/allowed-layout.tsx", source: 'import { PageLayout } from "@huhu/ui"; export const Page = () => <PageLayout title="示例"><section className="hu-card" /><section className="hu-panel-frame" /></PageLayout>;' },
@@ -76,6 +82,7 @@ try {
   // The production directory selectors are relative to the config.
   copyFileSync(config, sandboxConfig);
   mkdirSync(path.join(sandbox, "scripts"));
+  copyFileSync(new URL("./lint-homecli-terminal.mjs", import.meta.url), path.join(sandbox, "scripts/lint-homecli-terminal.mjs"));
   copyFileSync(new URL("./lint-scheduling.mjs", import.meta.url), path.join(sandbox, "scripts/lint-scheduling.mjs"));
   copyFileSync(new URL("./lint-shared-layout.mjs", import.meta.url), path.join(sandbox, "scripts/lint-shared-layout.mjs"));
   copyFileSync(new URL("./lint-date-inputs.mjs", import.meta.url), path.join(sandbox, "scripts/lint-date-inputs.mjs"));
@@ -125,7 +132,13 @@ try {
     cases.filter(({ code }) => code !== periodicTimer && code !== directNotification),
     "移除调度门禁后的配置",
   );
-  console.log("lint 规则拦截样例及调度门禁删除反证：OK");
+  for (const { rules } of withoutScheduling.overrides) delete rules["huhu-terminal/use-herdr-core"];
+  writeFileSync(sandboxConfig, JSON.stringify(withoutScheduling));
+  check(
+    cases.filter(({ code }) => code !== periodicTimer && code !== directNotification && code !== terminal),
+    "移除终端门禁后的配置",
+  );
+  console.log("lint 样例及调度、终端规则删除反证通过");
 } finally {
   rmSync(sandbox, { recursive: true, force: true });
 }
