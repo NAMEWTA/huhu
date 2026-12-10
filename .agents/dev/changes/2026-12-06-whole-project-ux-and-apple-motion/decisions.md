@@ -1,6 +1,6 @@
 # 关键设计、交互与工程决策台账
 
-> 本文记录 `2026-12-06-whole-project-ux-and-apple-motion` 的核心取舍。每条标明状态：**已定（Locked）** 来源于用户本次请求、根 `AGENTS.md`、`dev-huhu-mode` 或已核实的缺陷事实，实施阶段可直接执行；**原型确认（Prototype-Gated）** 需在 [01 原型校准与顾问评审](tasks/01-prototype-alignment-and-gemini-advisory.md) 中由 Gemini 顾问与用户通过可交互原型最终定版后再全面铺开。
+> 本文记录 `2026-12-06-whole-project-ux-and-apple-motion` 的核心取舍。每条标明状态：**已定（Locked）** 来源于用户本次请求、根 `AGENTS.md`、`dev-huhu-mode` 或已核实的缺陷事实，实施阶段可直接执行；**原型确认（Prototype-Gated）** 需在 [01 原型校准](tasks/01-prototype-alignment-and-gemini-advisory.md) 中核对用户已签的原型版本与确认范围。
 
 ---
 
@@ -98,9 +98,8 @@
 - **现状问题**：`CommandPalette` 每次按键清空旧结果导致「没有找到结果」频闪，且忽略 1 字中文搜索；`DataTable` 重拉时空白整张表；桌面/Web 启动加载页误用带「收件箱图标」的 `EmptyState`；多个模块加载显示裸 `<p>…</p>`。
 - **决定**：`CommandPalette` 采用 stale-while-revalidate 保留旧结果并轻微降透明，放开单字中文搜索；`DataTable` 刷新保留旧数据 + 顶缘轻进度指示；启动加载与模块初次加载使用带温柔骨架微光（shimmer，减少动效下静态）的专用加载态。
 
-## D14 — Gemini 顾问与独立 GPT 审查的制度化协作（已定）
-- **决定**：严格落实用户要求的两类外部专家角色，写入 [guide.md](guide.md) 与 [tasks/01](tasks/01-prototype-alignment-and-gemini-advisory.md) / [tasks/12](tasks/12-integrated-verification-gpt-review-and-release.md)：
-  - **Gemini 顾问**：作为方案、文案、交互顾问，参与「01 方案与原型定稿」及「高复杂度切片（Shell/Notes/Automations/Mail/Ledger）交互复核」，针对八项原则、中文文案自然度、动效物理隐喻给出独立评审并沉淀到 `decisions.md`。
+## D14 — 独立 GPT 终审（2026-12-10 用户更新）
+- 用户取消原方案中的 A、B、C 三个顾问节点，保留 [UX12 独立终审](tasks/12-integrated-verification-gpt-review-and-release.md)。
   - **独立 GPT 审查**：全部实现并经亲手走查与性能取证后，由独立上下文的 Codex `gpt-6.2-sol`（`high`）执行 `dev-review` 两轴只读审查（不预设结论，提供精确 diff、规格、正常播放帧与性能轨迹），所有实质问题闭环后复核最终提交。
 
 ## D15 — 本机资源上限与分批实施纪律（已定）

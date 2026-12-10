@@ -3,7 +3,7 @@
 规格：[spec.md](../spec.md#s01--统一物理动效引擎精细化减少动效与零重排基础)、[design.md](../design.md#二统一-motion-token-与物理曲线规范tokenscss--motion_tokens)、[decisions.md](../decisions.md)（D03、D04、D05）
 共享上下文：[reuse.md](../reuse.md)（`motion`、`physics-based-easing`、`individual-transform-properties`、`animate-to-intrinsic-sizes`）、[guide.md](../guide.md#四现代前端与-apple-级动效编码实战红线)
 交付：在 `packages/ui` 建立全仓唯一的 Apple 物理曲线与语义动效令牌，彻底修复 `base.css` 减少动效冻死 Spinner 与扼杀 80ms 淡变的系统性缺陷，清理所有重复/僵尸 keyframes，并将 5 处触发布局重排或全树重绘的共享组件改造为纯合成层实现。
-直接依赖：[01 原型校准与 Gemini 顾问评审](01-prototype-alignment-and-gemini-advisory.md) 中 `decisions.md`（D03）锁定的 `linear()` 物理弹簧曲线精确参数与 `prototype-review.md` 确认记录。
+直接依赖：[01 原型校准与用户签收](01-prototype-alignment-and-gemini-advisory.md) 中 `decisions.md`（D03）锁定的 `linear()` 物理弹簧曲线精确参数与 `prototype-review.md` 确认记录。
 边界：独占写入 `packages/ui/src/styles/{tokens.css,base.css}`、`packages/ui/src/styles/components/{btn.css,core.css,global.css,toggle.css,collapsible-header.css,data.css,tabs.css,swipe-categories.css,sortable.css,swipe-row.css,master-detail.css}` 及对应组件 `packages/ui/src/components/{motion.tsx,controls.tsx,CollapsibleRow.tsx,MasterDetailPane.tsx,SwipeActionRow.tsx,SortableList.tsx}` 与 `packages/ui/test/**`；不改动 `Dialog`/`SlideDrawer`/`feedback`（归票 `03`）。
 当前代码指针（`main@b2b1352b`）：
 - `packages/ui/src/styles/tokens.css:54-65`、`packages/ui/src/components/motion.tsx:7-18`

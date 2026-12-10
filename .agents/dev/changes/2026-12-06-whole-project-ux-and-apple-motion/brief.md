@@ -59,7 +59,6 @@
 1. **未发布不做兼容**：删除孤立的 `MotionDialog`/`ActionButton`/`IconActionButton`、重复 `Toaster`、废弃 CSS 规则与重复 `@keyframes`，调用方一次切换干净。
 2. **Modern Web Guidance 先行**：全部前端改动已对照 12 篇现代 Web 指南（见 [reuse.md](reuse.md)），桌面按 Electron 44.9.1 / Chromium 152，独立 Web 按 Baseline Widely available + 显式能力检测降级。
 3. **协作与质量闭环**（见 [guide.md](guide.md)）：
-   - **Gemini 担任方案、文案、交互顾问**：在原型校准阶段及关键切片评审中把关产品直觉、中文文案、信息减法与动效质感。
    - **确认原型先行（`dev-prototype`）**：在规模化修改 10 个模块前，先以离线可交互 HTML 原型对齐物理曲线、Popovers/Dialogs 打断、Chrome 减噪、手机 H5 边滑与核心业务状态切换，取得用户明确版本确认。
    - **亲手走查 + 真实性能测量**：在桌面与 Web/H5 真实入口逐路径亲手操作并录制 Chromium Performance trace 与正常播放连续帧，绝不只靠 `toHaveScreenshot()` 静态截图过关。
    - **独立 GPT 审查（`dev-review`）**：实施并自验完成后，将原始目标、规则、精确 diff 与真实运行证据交独立 Codex `gpt-6.2-sol high` 会话审查并闭环所有发现。
@@ -77,6 +76,6 @@
 | [reuse.md](reuse.md) | 复用评估台账与 Modern Web Platform 能力/回退策略矩阵 |
 | [decisions.md](decisions.md) | 关键产品/设计/工程决策台账（D01–D18，区分已定约束与待用户/原型确认项） |
 | [spec.md](spec.md) | **正式行为契约与验收规格**（S01–S10 场景契约、逐项可核验收清单、验证与上线门禁） |
-| [guide.md](guide.md) | **面向最新设计/交互/动效类的详尽实施与协作引导手册**（技能联动、Gemini 顾问工作流、原型走查、动效编码规范、性能采样、GPT 审查与资源纪律） |
+| [guide.md](guide.md) | **面向最新设计/交互/动效类的详尽实施与协作引导手册**（技能联动、原型走查、动效编码规范、性能采样、GPT 审查与资源纪律） |
 | [plan.md](plan.md) | **实施计划与依赖 DAG**（12 张垂直切片票据、规格覆盖反查表、并行写入边界、整合验收） |
 | `tasks/01`–`12` | 12 张自包含可执行票据（每票自带规格范围、直接依赖、独占写入边界、当前代码指针与验收入口） |

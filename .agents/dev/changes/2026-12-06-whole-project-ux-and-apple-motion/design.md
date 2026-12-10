@@ -1,6 +1,6 @@
 # 整体方案设计：用户体验架构、文案规范与 Apple 级动效语言
 
-> 本设计文档以 [research.md](research.md) 全仓取证、[decisions.md](decisions.md) 决策台账与 [reuse.md](reuse.md) Modern Web Guidance 规范为依据，面向后续所有实施者、Gemini 顾问与独立 GPT 审查者提供唯一权威的设计蓝图。
+> 本设计文档以 [research.md](research.md) 全仓取证、[decisions.md](decisions.md) 决策台账与 [reuse.md](reuse.md) Modern Web Guidance 规范为依据，面向后续所有实施者与独立 GPT 审查者提供唯一权威的设计蓝图。
 
 ---
 
@@ -23,7 +23,7 @@
 
 ### 二、全仓文案与术语净化词典
 
-> 原则：界面面向人，不面向代码库。确需排障的底层字段（路径、UUID、Message-ID、token 用量、文件编码、缓存代）一律收纳在折叠的「技术详情」内。用户已确认术语口径，见[决策 D07](decisions.md)。UX01 仍需 Gemini 顾问复核。
+> 原则：界面面向人，不面向代码库。确需排障的底层字段（路径、UUID、Message-ID、token 用量、文件编码、缓存代）一律收纳在折叠的「技术详情」内。用户已确认术语口径，见[决策 D07](decisions.md)。
 
 | 现行工程黑话 / 生硬译词 | 建议用户中文表达 | 涉及模块 |
 | --- | --- | --- |
