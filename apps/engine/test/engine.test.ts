@@ -1,4 +1,4 @@
-import { PlanHistoryPageSchema, PlanListPageSchema, PlanMutationResultSchema, PlanPreviewSchema } from "@huhu/contracts";
+import { OccurrenceDetailSchema, PlanHistoryPageSchema, PlanListPageSchema, PlanMutationResultSchema, PlanPreviewSchema } from "@huhu/contracts";
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { initializeMcp, issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { spawn } from "node:child_process";
@@ -756,12 +756,12 @@ describe("Engine 启动与关闭", () => {
     const e1 = await boot({ vaultPath: dir, create: true });
     engines.push(e1);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
-    const call = (e: RunningEngine, capability: string, input: unknown, intentKey?: string): Promise<R> =>
-      post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: intentKey ?? randomUUID(), intentKey }) as unknown as Promise<R>;
+    const call = (e: RunningEngine, capability: string, input: unknown): Promise<R> =>
+      post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: randomUUID() }) as unknown as Promise<R>;
     const t = (await call(e1, "tasks.create", { title: "到点提醒", type: "human" })).data as { id: string };
     const intentId = randomUUID();
     const dueAt = Date.now() + 1_200;
-    const reminder = await call(e1, "automations.plans.createTaskReminder", { taskId: t.id, scheduledFor: new Date(dueAt).toISOString(), intentId }, intentId);
+    const reminder = await call(e1, "automations.plans.createUser", { actionId: "tasks.todo.remind", target: { kind: "task", id: t.id }, trigger: { kind: "once", at: new Date(dueAt).toISOString() }, params: {}, intent: "enabled", intentId });
     expect(reminder.ok).toBe(true);
     await e1.shutdown();
     engines.pop();
@@ -777,9 +777,11 @@ describe("Engine 启动与关闭", () => {
     }
     expect(list.map((n) => [n.title, n.module])).toEqual([["任务提醒：到点提醒", "tasks"]]);
     expect((await call(e2, "tasks.read", { id: t.id })).data).toMatchObject({ status: "open" });
-    const { planId, revision } = reminder.data as { planId: string; revision: string };
+    const saved = PlanMutationResultSchema.parse(reminder.data);
+    if (saved.outcome !== "completed") throw new Error(JSON.stringify(saved));
+    const { planId, revision } = saved.plan;
     await expect
-      .poll(async () => (await call(e2, "automations.plans.list", { source: { plugin: "tasks", object: { kind: "task", id: t.id } } })).data)
+      .poll(async () => (await call(e2, "automations.plans.list", { actionId: "tasks.todo.remind", reminderTaskId: t.id, limit: 10 })).data)
       .toMatchObject({ plans: [{ planId, revision, nextAt: null, lastOccurrence: { state: "completed" } }] });
     const ids = ((await call(e2, "notifications.list", {})).data as { id: string }[]).map((n) => n.id);
     expect(((await call(e2, "notifications.markRead", { ids })).data as { changed: number }).changed).toBe(1);
@@ -793,7 +795,7 @@ describe("Engine 启动与关闭", () => {
       const dir = tmp();
       const original = await boot({ vaultPath: dir, create: true });
       engines.push(original);
-      const call = (engine: RunningEngine, capability: string, input: unknown, intentKey?: string) => post(engine, engine.rendererToken, { capability, input, requestId: randomUUID(), idempotencyKey: intentKey ?? randomUUID(), intentKey });
+      const call = (engine: RunningEngine, capability: string, input: unknown) => post(engine, engine.rendererToken, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
       expect((await call(original, "plugins.setEnabled", { id: "automations", enabled: false })).ok).toBe(true);
       expect(await call(original, "home.focus.update", { action: "start" })).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
       expect((await call(original, "home.focus.get", {})).data).toMatchObject({ running: false, endsAt: null, completedToday: 0 });
@@ -806,15 +808,13 @@ describe("Engine 启动与关闭", () => {
       const scheduledFor = new Date(Date.now() + 3_000).toISOString();
       const moved = await call(
         original,
-        "automations.plans.submit",
+        "automations.plans.update",
         {
           planId,
           expectedRevision: revision,
           intentId,
-          change: "reschedule",
-          trigger: { kind: "once", scheduledFor },
+          patch: { "trigger.at": scheduledFor },
         },
-        intentId,
       );
       expect(moved).toMatchObject({ ok: true, data: { outcome: "completed", plan: { planId, revision: expect.any(String) } } });
       const updated = await call(original, "home.focus.get", {});
@@ -990,7 +990,7 @@ describe("Engine 启动与关闭", () => {
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
       type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
-      const call = (capability: string, input: unknown, intentKey?: string): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: intentKey ?? randomUUID(), intentKey }) as unknown as Promise<R>;
+      const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: randomUUID() }) as unknown as Promise<R>;
       const { HerdrCore } = await import("@huhu/plugin-homecli/engine");
       const { machineId } = await import("@huhu/vault");
       const core = new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") });
@@ -1000,25 +1000,23 @@ describe("Engine 启动与关闭", () => {
         const command = ["printf '\\033]7501;state=blocked:kind=permission:app=e2e\\033\\\\'", "read -r answer", "printf '\\033]7501;state=working:app=e2e\\033\\\\'", "read -r answer"].join("\n");
         const s = (await call("homecli.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", shell: "sh", command, requestId: "req-wait-1234" })).data as { id: string; terminalId: string };
         const client = await core.ensure();
-        const reminders = async () => ((await call("notifications.list", {})).data as { title: string }[]).filter(({ title }) => title.startsWith("需要核对原会话"));
+        const reminders = async () => ((await call("notifications.list", {})).data as { title: string; occurrence: { planId: string; occurrenceId: string } }[]).filter(({ title }) => title.startsWith("需要核对原会话"));
         const waiting = async () => ((await call("homecli.sessions.list", {})).data as { id: string; waiting?: { active: boolean; n: number } }[]).find(({ id }) => id === s.id)?.waiting;
         await expect.poll(waiting, { timeout: 15_000 }).toMatchObject({ active: true, n: 1 });
         expect(await reminders()).toEqual([]);
         const intentId = randomUUID();
         const result = await call(
-          "automations.plans.createObservation",
+          "automations.plans.createUser",
           {
-            title: "需要核对原会话",
-            target: { kind: "homecli-session", id: s.id },
-            everySeconds: 1,
-            condition: { kind: "threshold", status: "waiting_input", seconds: 1 },
-            stopAtTerminal: true,
-            effect: "both",
+            actionId: "homecli.observe.status",
+            target: { kind: "homecli-observation", id: s.id },
+            trigger: { kind: "interval", every: 1, unit: "seconds" },
+            params: { title: "需要核对原会话", condition: "waiting_input", seconds: 1, stopAtTerminal: true, effect: "both" },
+            intent: "enabled",
             intentId,
           },
-          intentId,
         );
-        expect(result).toMatchObject({ ok: true, data: { trigger: { kind: "observe", everySeconds: 1 } } });
+        expect(result).toMatchObject({ ok: true, data: { outcome: "completed", plan: { scheduleSummary: "每 1 秒" } } });
         await expect.poll(reminders, { timeout: 12_000 }).toEqual([
           expect.objectContaining({
             title: "需要核对原会话：等待输入",
@@ -1026,9 +1024,12 @@ describe("Engine 启动与关闭", () => {
             module: "automations",
             at: expect.any(String),
             read: false,
-            occurrence: { planId: result.data.planId, occurrenceId: expect.stringMatching(/^rem-/) },
+            occurrence: { planId: result.data.plan.planId, occurrenceId: expect.any(String) },
           }),
         ]);
+        const [notice] = await reminders();
+        const occurrence = OccurrenceDetailSchema.parse((await call("automations.plans.readOccurrence", { occurrenceId: notice!.occurrence.occurrenceId })).data).occurrence;
+        expect(occurrence).toMatchObject({ plan: { planId: result.data.plan.planId, revision: result.data.plan.revision }, timing: { trigger: "scheduled" } });
         const tasks = async () => ((await call("tasks.list", {})).data as { title: string }[]).filter(({ title }) => title.startsWith("需要核对原会话"));
         await expect.poll(async () => (await tasks()).map(({ title }) => title)).toEqual(["需要核对原会话：等待输入"]);
         for (let i = 0; i < 6; i++) await Promise.all([waiting(), waiting(), waiting()]);
@@ -1466,21 +1467,24 @@ describe("Engine 启动与关闭", () => {
     const engine = await boot({ vaultPath: root });
     engines.push(engine);
     const [space] = (await configure(engine, "homecli.workspaces.local.list")).data as unknown as { id: string }[];
-    const created = await configure(engine, "automations.create", {
-      title: "整理周报",
-      body: "请整理本周的工作记录。",
-      trigger: { preset: "daily", cron: "30 9 * * *" },
-      action: { kind: "agent", input: { source: "prompt", spaceId: space!.id, provider: "codex" } },
+    const created = await configure(engine, "automations.plans.createUser", {
+      actionId: "automations.agent.prompt",
+      target: { kind: "space", id: space!.id },
+      trigger: { kind: "cron", expression: "30 9 * * *" },
+      params: { prompt: "请整理本周的工作记录。", provider: "codex" },
+      intent: "paused",
+      intentId: randomUUID(),
     });
-    expect(created).toMatchObject({ ok: true });
-    const { id, version } = created.data as unknown as { id: string; version: string };
-    const identity = { planId: id, revision: version, intent: "paused", nextAt: null, lastOccurrence: null };
+    const saved = PlanMutationResultSchema.parse(created.data);
+    if (saved.outcome !== "completed") throw new Error(JSON.stringify(saved));
+    const { planId: id, revision } = saved.plan;
+    const identity = { planId: id, revision, intent: "paused", nextAt: null, lastOccurrence: null };
     const read = () => configure(engine, "automations.plans.read", { planId: id });
-    const unavailable = { state: "blocked", reason: "target-unavailable", detail: "原 CLI 当前不可用" };
+    const unavailable = { state: "blocked", reason: "target-unavailable" };
     expect(await read()).toMatchObject({ ok: true, data: { ...identity, availability: unavailable } });
 
     await setCodex(engine, true);
-    expect(await read()).toMatchObject({ ok: true, data: { ...identity, availability: { state: "ready" }, actions: expect.arrayContaining(["resume"]) } });
+    expect(await read()).toMatchObject({ ok: true, data: { ...identity, availability: { state: "ready" }, policy: { allowedOperations: expect.arrayContaining(["resume"]) } } });
     await setCodex(engine, false);
     expect(await read()).toMatchObject({ ok: true, data: { ...identity, availability: unavailable } });
   }, 15_000);
