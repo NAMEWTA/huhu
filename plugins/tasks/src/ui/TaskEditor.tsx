@@ -1,10 +1,10 @@
-import type { TaskFolderTree } from "@huhu/contracts";
+import { TaskDtoSchema, TaskPatchSchema, type TaskFolderTree } from "@huhu/contracts";
 import { FolderOptions } from "./TaskFolderEditor.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { agentById } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
 import { Button, CalendarDateField, DateTimeField, Field, FormDialog, Select } from "@huhu/ui";
-import { CapabilityError, createRequestId, host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ExitRequest } from "@huhu/workbench";
+import { browserDraftStorage, browserSessionLifetime, registerDirtyDoc, CapabilityError, createRequestId, host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ExitRequest } from "@huhu/workbench";
 import { FolderOpen, X } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
@@ -134,6 +134,10 @@ export function TaskEditor({
   const engine = useEngine();
   const qc = useQueryClient();
   const [start, setStart] = useState(task);
+  const storage = useMemo(() => task && engine.endpoint?.host?.kind === "browser" ? browserDraftStorage(engine.endpoint, "tasks/" + task.id) : undefined, [engine, task?.id]);
+  const [recovery, setRecovery] = useState(() => storage?.read() ?? null);
+  const [checkingRecovery, setCheckingRecovery] = useState(false);
+  const [comparison, setComparison] = useState<{ latest: TaskDto; draft: TaskDraft } | null>(null);
   const [draft, setDraft] = useState<TaskDraft>(() => (start ? draftFromTask(start) : emptyDraft(initial)));
   const agentFields = draft.type === "agent";
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {}, { enabled: agentFields });
@@ -257,6 +261,11 @@ export function TaskEditor({
 
   useLayoutEffect(() => {
     if (!start) return;
+    function snapshot(): TaskDetailSnapshot | null {
+      if (!start) return null;
+      const patch = detailPatch(start, liveDraft());
+      return Object.keys(patch).length || operation.current ? { taskId: start.id, expectedVersion: start.version, baseEditHash: start.editHash, patch, inFlight: operation.current } : null;
+    }
     const session: TaskDetailSession = {
       leave(request: ExitRequest) {
         if (released.current) return true;
@@ -274,11 +283,19 @@ export function TaskEditor({
       freeze() {
         frozen.current = true;
         finishLeave(false);
-        const patch = detailPatch(start, liveDraft());
-        return Object.keys(patch).length || operation.current ? { taskId: start.id, expectedVersion: start.version, baseEditHash: start.editHash, patch, inFlight: operation.current } : null;
+        return snapshot();
       },
     };
-    return registerTaskDetailSession(engine, session);
+    const unregister = registerTaskDetailSession(engine, session);
+    if (!storage) return unregister;
+    const checkpoint = () => {
+      const value = browserSessionLifetime(engine.endpoint)?.signal.aborted ? session.freeze() : snapshot();
+      if (recovery) return;
+      if (value) storage.write(JSON.stringify(value));
+      else storage.remove();
+    };
+    const remove = registerDirtyDoc({ label: start.title, drain: async () => {}, isDirty: () => !!snapshot(), save, checkpoint, keepDraft: async () => checkpoint() });
+    return () => { unregister(); remove(); };
   });
   useLayoutEffect(() => {
     frozen.current = false;
@@ -287,6 +304,36 @@ export function TaskEditor({
       decision.current?.(false);
     };
   }, []);
+
+  async function inspectRecovery() {
+    if (!recovery || !start || !storage || frozen.current || checkingRecovery) return;
+    setCheckingRecovery(true);
+    try {
+      const saved = JSON.parse(recovery) as TaskDetailSnapshot;
+      if (saved.taskId !== start.id || typeof saved.expectedVersion !== "string") throw new Error("草稿与当前任务不匹配");
+      const patch = TaskPatchSchema.parse(saved.patch);
+      if (saved.inFlight) {
+        if (saved.inFlight.capability !== "tasks.update" || !saved.inFlight.intentKey) throw new Error("草稿缺少原操作标识");
+        const receipt = await engine.readOperation<{ state: string; operationId: string }>({ capability: "tasks.update", intentKey: saved.inFlight.intentKey });
+        if (saved.inFlight.operationId && saved.inFlight.operationId !== receipt.operationId) throw new Error("操作标识不匹配");
+        if (receipt.state === "completed") {
+          const latest = await engine.call<TaskDto>("tasks.read", { id: start.id });
+          if (frozen.current) return;
+          storage.remove();
+          setRecovery(null);
+          onSaved(latest);
+          return;
+        }
+        if (receipt.state !== "failed") throw new Error("原操作结果尚未确认，请稍后重新核对。");
+      }
+      const latest = await engine.call<TaskDto>("tasks.read", { id: start.id });
+      if (frozen.current) return;
+      const recovered = draftFromTask(TaskDtoSchema.parse({ ...latest, ...patch }));
+      setComparison({ latest, draft: recovered });
+      setFailure(latest.version !== saved.expectedVersion || latest.editHash !== saved.baseEditHash ? "任务版本已变化，请对照最新内容后决定是否恢复。" : null);
+    } catch (error) { if (!frozen.current) setFailure(error instanceof Error ? error.message : String(error)); }
+    finally { if (!frozen.current) setCheckingRecovery(false); }
+  }
 
   async function readConflict() {
     if (!start || frozen.current) return;
@@ -299,7 +346,7 @@ export function TaskEditor({
   }
 
   async function save() {
-    if (!open || !writeAllowed.current || frozen.current || checkConflict || savingRef.current || composingTag.current || composingTitle.current || bodyPort?.isComposing()) return false;
+    if (recovery || !open || !writeAllowed.current || frozen.current || checkConflict || savingRef.current || composingTag.current || composingTitle.current || bodyPort?.isComposing()) return false;
     savingRef.current = true;
     setSaving(true);
     setFailure(null);
@@ -338,6 +385,7 @@ export function TaskEditor({
         saved = await onCreate(draftToWritable(current));
       }
       if (frozen.current) return false;
+      storage?.remove();
       finishLeave(true);
       onSaved(saved);
       return true;
@@ -617,7 +665,18 @@ export function TaskEditor({
             void save();
           }}
         >
-          <fieldset disabled={saving || !writable || frozen.current || !!operation.current} inert={saving || !writable || frozen.current || !!operation.current}>
+          {recovery && <section aria-label="本机任务草稿">
+            <Button disabled={checkingRecovery} onClick={() => void inspectRecovery()}>核对草稿与原操作</Button>
+            {comparison && <>
+              {Object.entries(detailPatch(comparison.latest, comparison.draft)).map(([name, mine]) => {
+                const key = name as keyof typeof fieldNames;
+                return <div key={key}><strong>{fieldNames[key]}</strong><p>最新值 {JSON.stringify(draftToWritable(draftFromTask(comparison.latest))[key])}</p><p>我的改动 {JSON.stringify(mine)}</p></div>;
+              })}
+              <Button onClick={() => { setStart(comparison.latest); setDraft(comparison.draft); setRecovery(null); setComparison(null); setFailure(null); }}>恢复到编辑器</Button>
+            </>}
+            <Button disabled={checkingRecovery} onClick={() => { storage?.remove(); setRecovery(null); setComparison(null); setFailure(null); }}>删除本机草稿</Button>
+          </section>}
+          <fieldset disabled={saving || !writable || !!recovery || frozen.current || !!operation.current} inert={saving || !writable || !!recovery || frozen.current || !!operation.current}>
             {fields}
           </fieldset>
           {failure && <p role="alert">{failure}</p>}
@@ -651,10 +710,10 @@ export function TaskEditor({
             </section>
           )}
           <div className="row">
-            <Button disabled={saving} onClick={() => onClose()}>
+            <Button disabled={saving || checkingRecovery} onClick={() => { if (!recovery) storage?.remove(); onClose(); }}>
               取消
             </Button>
-            <Button type="submit" variant="primary" data-testid="detail-save" disabled={saving || !writable || checkConflict}>
+            <Button type="submit" variant="primary" data-testid="detail-save" disabled={saving || !writable || !!recovery || checkConflict}>
               {failure && !conflict ? "重试保存" : t.editor.save}
             </Button>
           </div>
@@ -675,6 +734,7 @@ export function TaskEditor({
                 <Button
                   disabled={saving}
                   onClick={() => {
+                    storage?.remove();
                     finishLeave(true);
                     onClose();
                   }}
