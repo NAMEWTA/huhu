@@ -66,7 +66,7 @@
       opacity: 1;
     }
   }
-  .editor-ok-document :is([data-testid="editor-scroll-container"], .cm-editor) {
+  .editor-ok-document [data-testid="editor-scroll-container"] {
     animation: editor-content-enter var(--motion-soft-enter) var(--ease-exit);
   }
   .editor-ok-document .ok-editor-loading::before {
