@@ -334,11 +334,23 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await openWorkbench();
     await expect(screen).toContainText("fixture:quiet-accepted");
 
-    const engineUrl = () => page.evaluate(async () => (await window.huhuHost.engine()).baseUrl);
-    const previous = await engineUrl();
-    await page.evaluate(() => window.huhuHost.restartEngine());
-    await expect.poll(() => engineUrl().catch(() => previous), { timeout: 30_000 }).not.toBe(previous);
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    const engineProcesses = () =>
+      app.evaluate(({ app }) =>
+        app
+          .getAppMetrics()
+          .filter(({ type, name }) => type === "Utility" && name === "huhu-engine")
+          .map(({ pid }) => pid),
+      );
+    const previous = await engineProcesses();
+    expect(previous).toHaveLength(1);
+    process.kill(previous[0]!, "SIGKILL");
+    const restart = page.getByRole("button", { name: "重启引擎", exact: true });
+    await expect(restart).toBeVisible({ timeout: 10_000 });
+    await restart.click();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
+    const replacement = await engineProcesses();
+    expect(replacement).toHaveLength(1);
+    expect(replacement[0]).not.toBe(previous[0]);
     await openWorkbench();
     const restartedCore = await coreStatus();
     expect({ id: restartedCore.core.id, pid: restartedCore.pid }).toEqual({ id: originalCore.core.id, pid: originalCore.pid });
