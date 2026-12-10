@@ -223,8 +223,8 @@ test("B04 B05 更换共享跳板先列出目标、工作区模板和规则", asy
     await form.getByLabel("更换直接跳板", { exact: true }).selectOption(alternative.hostId);
     await form.getByTestId("ssh-host-save").click();
     const confirm = page.getByRole("dialog", { name: "确认修改共用跳板", exact: true });
-    await expect(confirm).toContainText("当前 · Engine → A → B → C → D");
-    await expect(confirm).toContainText("修改后 · Engine → 备用跳板 → C → D");
+    await expect(confirm).toContainText("当前 · 服务端 → A → B → C → D");
+    await expect(confirm).toContainText("修改后 · 服务端 → 备用跳板 → C → D");
     await expect(confirm).toContainText("D 的模板");
     await expect(confirm).toContainText("D 的规则");
     expect((await list(page)).find(({ id }) => id === c.hostId)?.jumpHostIds).toEqual([b.hostId]);

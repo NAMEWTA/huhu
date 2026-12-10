@@ -23,7 +23,11 @@ const selectHost = async (page: Page, name: string) =>
     .click();
 const disconnect = async (page: Page) => {
   await moduleView(page).getByRole("button", { name: "断开", exact: true }).click();
-  await expect(moduleView(page).getByRole("button", { name: "重新连接", exact: true })).toBeVisible();
+  const reconnect = moduleView(page).getByRole("button", { name: "重新连接", exact: true });
+  const confirm = page.getByTestId("ssh-end-session").getByRole("button", { name: "断开并结束终端", exact: true });
+  await expect(reconnect.or(confirm).first()).toBeVisible();
+  if (await confirm.isVisible()) await confirm.click();
+  await expect(reconnect).toBeVisible();
 };
 
 async function openSsh(page: Page) {

@@ -24,7 +24,7 @@ const remoteRoot = "/srv/app";
 const zone = "Asia/Taipei";
 const hcRequestId = () => `hc-terminal-${randomUUID()}`;
 const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
-const tool = (page: Page, name: string) => page.getByRole("tablist", { name: "Space 工具" }).getByRole("tab", { name, exact: true });
+const tool = (page: Page, name: string) => page.getByRole("tablist", { name: "工作空间工具" }).getByRole("tab", { name, exact: true });
 const rail = (page: Page, name: string) => button(page.getByRole("navigation", { name: "功能图标栏" }), name).click();
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const aside = (page: Page, name: string) => page.getByRole("complementary", { name, exact: true });

@@ -278,7 +278,7 @@ test("hc08 A4 保存远端同目录后重试原回执，自然退出只收起未
   await page.getByRole("button", { name: "保存为常用 Space", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "保存为常用 Space", exact: true });
   const name = "常用远端目录";
-  await dialog.getByLabel("Space 名称").fill(name);
+  await dialog.getByLabel("工作空间名称").fill(name);
   const saveRequest = page.waitForRequest((request) => request.url().endsWith("/api/v1/call") && request.method() === "POST" && request.postDataJSON()?.capability === "homecli.workspaces.saveDiscovered");
   await dialog.getByRole("button", { name: "保存并打开", exact: true }).click();
   const { input } = (await saveRequest).postDataJSON() as { input: unknown };
@@ -353,7 +353,7 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   await menu.getByRole("menuitem", { name: "编辑名称与目录…" }).click();
   const edit = page.getByRole("dialog", { name: "编辑 Space", exact: true });
   await expect(edit.getByLabel("工作目录")).toHaveValue(remoteRoot);
-  await edit.getByLabel("Space 名称").fill("取消的名称");
+  await edit.getByLabel("工作空间名称").fill("取消的名称");
   await edit.getByRole("button", { name: "取消", exact: true }).click();
   await expect(row).toBeFocused();
 
@@ -364,8 +364,8 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   await close.getByRole("button", { name: "取消", exact: true }).click();
   await expect(row).toBeFocused();
   await expect(spaceRow(page, localSpace)).toHaveAttribute("aria-pressed", "true");
-  const tools = workspace.getByRole("tablist", { name: "Space 工具", exact: true });
-  await expect(tools.getByRole("tab", { name: "终端", exact: true })).toHaveAttribute("aria-selected", "true");
+  const tools = workspace.getByRole("tablist", { name: "工作空间工具", exact: true });
+  await expect(tools.locator('[aria-selected="true"]')).toHaveCount(0);
   expect(await panes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-pane-id")))).toEqual(paneIds);
   expect([await localLayout(), await remoteLayout()]).toEqual(layouts);
 

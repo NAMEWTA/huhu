@@ -51,9 +51,11 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
       .getByRole("button", { name: /关闭 Shell/ })
       .first()
       .click();
+    await page.getByTestId("ssh-end-session").getByRole("button", { name: "关闭终端", exact: true }).click();
     await expect(terminal).toHaveCount(1);
     await expect(files.getByTestId("files-path")).toHaveText("/home/test");
     await module.getByRole("button", { name: /关闭 Shell/ }).click();
+    await page.getByTestId("ssh-end-session").getByRole("button", { name: "关闭终端", exact: true }).click();
     await expect(module.getByRole("button", { name: "打开新终端", exact: true })).toBeVisible();
 
     await fileMore(files, "在新页签打开独立文件视图");

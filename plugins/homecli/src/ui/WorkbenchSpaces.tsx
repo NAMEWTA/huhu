@@ -97,7 +97,7 @@ function ProjectCheckout({
         >
           <GitBranch size={14} aria-hidden />
           <span>{label}</span>
-          <small>{missing ? "目录不可用" : !online ? "待核对" : item.primary ? "主工作树" : "worktree"}</small>
+          <small>{missing ? "目录不可用" : !online ? "待核对" : item.primary ? "主工作树" : "工作树"}</small>
           <small className="homecli-space-count" aria-hidden>
             {agents.length}
           </small>

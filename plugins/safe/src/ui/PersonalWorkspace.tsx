@@ -3,7 +3,7 @@ import { EVENT_PAYLOADS } from "@huhu/contracts";
 import { copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
 import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient } from "@huhu/workbench";
 import { ChevronRight, Eye, EyeOff, KeyRound, Plus } from "lucide-react";
-import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { EntryDetail, EntryIndex, SafeSession, Tag, TagList, UpdateEntryReceipt } from "../engine/personal.js";
 import { EntryEditor, type EditTarget, type SaveReceipt } from "./EntryEditor.js";
@@ -57,7 +57,7 @@ async function readCatalog(engine: EngineClient, session: SafeSession, signal: A
   throw new Error("Safe changed while reading");
 }
 
-export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLock }: SafeSession & { onSessionEnded(): void; onLock(): void }) {
+export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: SafeSession & { onSessionEnded(): void }) {
   const engine = useEngine();
   const session = { instanceId, generation };
   const lifetime = useRef<AbortController | null>(null);
@@ -247,11 +247,9 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
   function finishSave(receipt: SaveReceipt) {
     const signal = lifetime.current?.signal;
     if (!signal || signal.aborted) return;
+    catalogEpoch.current++;
     setEditor(null);
     setSaved(true);
-    setQuery("");
-    setTagFilter([]);
-    setCatalog(null);
     const sameEntry = entry?.entryId === receipt.entryId;
     const accountId = receipt.accountId ?? (sameEntry ? account?.accountId : undefined);
     const nextPane = receipt.accountId || (sameEntry && pane === "detail") ? "detail" : "accounts";
@@ -497,7 +495,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
                         </div>
                         {!entriesVisible && view === "accounts" && catalogError}
                         <div className="hu-stack hu-safe-detail-body">
-                          <div className="safe-read-value">{entry.url || "未填网址"}</div>
+                          <CopyableValue value={entry.url} label="网址" empty="未填网址" />
                           {entry.tagIds.length ? <div className="safe-tag-strip">{renderTags(entry)}</div> : null}
                           <div className="safe-account-head">
                             <h3>
@@ -560,6 +558,9 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
                         </div>
                         {!entriesVisible && view === "detail" && catalogError}
                         <div className="hu-stack hu-safe-detail-body">
+                          <Field label="账号">
+                            <CopyableValue value={account.account} label="账号" />
+                          </Field>
                           <Field label="密码">
                             <PasswordValue
                               key={`${entry.entryId}:${account.accountId}`}
@@ -570,10 +571,10 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
                             />
                           </Field>
                           <Field label="手机号">
-                            <div className="safe-read-value">{account.phone || "未设置"}</div>
+                            <CopyableValue value={account.phone} label="手机号" />
                           </Field>
                           <Field label="邮箱">
-                            <div className="safe-read-value">{account.email || "未设置"}</div>
+                            <CopyableValue value={account.email} label="邮箱" />
                           </Field>
                           <Field label="备注">
                             <div className="safe-read-value">{account.note || "未填写"}</div>
@@ -593,7 +594,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
       {managingTags && catalog ? (
         <TagManager tags={tags} counts={tagCounts} revision={catalog.revision} session={session} getSignal={() => lifetime.current?.signal} reload={reload} onError={handleError} onClose={() => setManagingTags(false)} />
       ) : null}
-      {editor && <EntryEditor target={editor} tags={tags} session={session} getSessionSignal={() => lifetime.current?.signal} reload={reload} onSaved={finishSave} onClose={() => setEditor(null)} onLock={onLock} onError={handleError} />}
+      {editor && <EntryEditor target={editor} tags={tags} session={session} getSessionSignal={() => lifetime.current?.signal} reload={reload} onSaved={finishSave} onClose={() => setEditor(null)} onError={handleError} />}
       {removal ? (
         <Dialog
           key={removal.kind}
@@ -640,12 +641,34 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, onLo
   );
 }
 
+function CopyableValue({ value, label, empty = "未设置" }: { value: string; label: string; empty?: string }) {
+  return (
+    <div className="safe-read-value safe-readable-field">
+      <span>{value || empty}</span>
+      {value ? <CopyFeedbackButton label={`复制${label}`} onCopy={async () => (await copyDeferredText(async () => value, host()?.copyText)) === "copied"} /> : null}
+    </div>
+  );
+}
+
 function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded }: { hasPassword: boolean; request(signal: AbortSignal): Promise<{ password: string }>; getSessionSignal(): AbortSignal | undefined; onSessionEnded(): void }) {
   const [password, setPassword] = useState<string | null>(null);
   const [pending, setPending] = useState<"reveal" | "copy" | null>(null);
   const [feedback, setFeedback] = useState("");
+  const [clearAt, setClearAt] = useState(0);
+  const [clipboardSeconds, setClipboardSeconds] = useState(0);
   const active = useRef<AbortController | null>(null);
   const visible = useContext(SecretGate);
+  useEffect(() => {
+    if (!visible || !clearAt) return;
+    function tick() {
+      const remaining = Math.max(0, Math.ceil((clearAt - Date.now()) / 1000));
+      setClipboardSeconds(remaining);
+      if (!remaining) setClearAt(0);
+    }
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [clearAt, visible]);
   useLayoutEffect(
     () => () => {
       const controller = active.current;
@@ -693,6 +716,10 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
       }
       const result = await copyDeferredText(readPassword, desktop?.copyText ? (value) => desktop.copyText(value, { clearAfterMs: 30_000 }) : undefined);
       if (result !== "copied") throw new DOMException("Clipboard write failed", result === "unavailable" ? "NotSupportedError" : "NotAllowedError");
+      if (desktop?.copyText && !signal.aborted) {
+        setClipboardSeconds(30);
+        setClearAt(Date.now() + 30_000);
+      }
       return !signal.aborted;
     } catch (cause) {
       if (signal.aborted) return false;
@@ -731,6 +758,13 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
           />
         )}
       </div>
+      {visible && clearAt && clipboardSeconds > 0 ? (
+        <Badge>
+          <span className="safe-time" data-testid="safe-clipboard-countdown">
+            剪贴板将在 {clipboardSeconds} 秒后自动清除
+          </span>
+        </Badge>
+      ) : null}
       <div role="status">{visible ? feedback : ""}</div>
     </>
   );

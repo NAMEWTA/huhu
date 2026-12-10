@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Button, Dialog, Select } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { SshAuthenticationPrompt } from "../shared/trust.js";
@@ -56,12 +56,6 @@ export function AuthenticationDialog({ prompt, onClose, onAnswered, round }: { p
       }}
       actions={
         <>
-          <Button disabled={busy} onClick={onClose}>
-            稍后回答
-          </Button>
-          <Button disabled={busy} onClick={() => void answer(null)}>
-            拒绝回答
-          </Button>
           <Button disabled={busy} onClick={() => void answer(null, true)}>
             取消连接
           </Button>
@@ -78,10 +72,10 @@ export function AuthenticationDialog({ prompt, onClose, onAnswered, round }: { p
           <>
             <label className="hu-field">
               替代凭据
-              <select value={alternate} disabled={busy} onChange={(event) => setAlternate(event.currentTarget.value === "password" ? "password" : "keyboard-interactive")}>
+              <Select value={alternate} disabled={busy} onChange={(event) => setAlternate(event.currentTarget.value === "password" ? "password" : "keyboard-interactive")}>
                 <option value="password">一次性密码</option>
                 <option value="keyboard-interactive">服务器交互认证</option>
-              </select>
+              </Select>
             </label>
             {alternate === "password" && (
               <label className="hu-field">
@@ -107,13 +101,21 @@ export function AuthenticationDialog({ prompt, onClose, onAnswered, round }: { p
           ))
         )}
         {prompt.expiresAt && (
-          <p>
+          <p className="ssh-auth-time">
             <span aria-hidden="true">{expired ? "认证提示已过期" : `剩余 ${remaining} 秒`}</span>
             <time dateTime={prompt.expiresAt} className="ssh-auth-deadline">
               {new Date(prompt.expiresAt).toLocaleTimeString()} 截止
             </time>
           </p>
         )}
+        <div className="ssh-workspace-controls">
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            稍后回答
+          </Button>
+          <Button variant="ghost" disabled={busy} onClick={() => void answer(null)}>
+            拒绝回答
+          </Button>
+        </div>
         {round && prompt.method !== "password" && <p>第 {round} 轮认证</p>}
         {expired && <p role="status">认证提示已过期。</p>}
         {error && <p role="alert">{error}</p>}

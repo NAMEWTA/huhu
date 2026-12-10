@@ -75,7 +75,7 @@ export function LaunchMenu({
   templateError?: string | undefined;
   preferredTemplate?: string | undefined;
 }) {
-  const [provider, setProvider] = useState(preferredTemplate ? "template" : "shell");
+  const [chosenProvider, setProvider] = useState<string | null>(preferredTemplate ? "template" : null);
   const [template, setTemplate] = useState(preferredTemplate ?? "");
   const [environment, setEnvironment] = useState<AgentEnvironmentSelection>();
   const [directory, setDirectory] = useState(destination.checkoutRoot ?? root);
@@ -93,12 +93,15 @@ export function LaunchMenu({
     { ...remoteScope, ...(selected?.checkoutRoot && { checkoutRoot: selected.checkoutRoot }) },
     { enabled: !!remoteScope && checkout?.availability !== "missing" },
   );
+  const installed = new Set(remoteScope ? targetCli.data?.filter(({ path }) => !!path).map(({ provider }) => provider) : detected?.filter(({ installed }) => installed).map(({ id }) => id));
+  const recommended = settings.defaultAgent;
+  const provider = chosenProvider ?? (recommended && installed.has(recommended) && isEnabled(settings, recommended) ? recommended : "shell");
+  const orderedAgents = recommended ? [...launchAgents.filter(({ id }) => id === recommended), ...launchAgents.filter(({ id }) => id !== recommended)] : launchAgents;
   const canChooseEnvironment = Boolean(host()) && !remoteScope && provider !== "template";
   const environmentQuery = useCapability<{ profiles: Pick<AgentEnvironmentProfile, "id" | "revision" | "name" | "provider" | "protectedNames">[] }>("homecli.sessions.environments.list", {}, { enabled: canChooseEnvironment });
   const profiles = canChooseEnvironment ? (environmentQuery.data?.profiles ?? []) : [];
   const ordinaryProfiles = profiles.filter((profile) => profile.provider === provider && profile.protectedNames.length === 0);
   const hasProtectedProfiles = profiles.some((profile) => profile.protectedNames.length > 0 && (provider === "shell" || profile.provider === provider));
-  const installed = new Set(remoteScope ? targetCli.data?.filter(({ path }) => !!path).map(({ provider }) => provider) : detected?.filter(({ installed }) => installed).map(({ id }) => id));
   const entry = AGENT_CATALOG.find(({ id }) => id === provider);
   const unavailable = checkout?.availability === "missing" ? "所选工作树目录不可用" : remoteScope && targetCli.isError ? targetCli.error.message : undefined;
   const templateName = template || templates?.find((item) => !item.error)?.name || "";
@@ -190,7 +193,7 @@ export function LaunchMenu({
           {!!worktrees?.length && (
             <label className="homecli-launch-field">
               目标工作树
-              <select name="checkout" value={directory} onChange={(event) => setDirectory(event.target.value)}>
+              <Select name="checkout" value={directory} onChange={(event) => setDirectory(event.target.value)}>
                 {!checkout && <option value={directory}>{directory}</option>}
                 {worktrees.map((tree) => (
                   <option key={tree.root} value={tree.root} disabled={tree.availability === "missing"}>
@@ -198,7 +201,7 @@ export function LaunchMenu({
                     {tree.availability === "missing" ? " · 待核对" : ""}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           {unavailable && (
@@ -209,7 +212,7 @@ export function LaunchMenu({
           <fieldset className="homecli-launch-program">
             <legend>程序</legend>
             <div className="homecli-launch-programs">
-              {launchAgents.map((agent) => {
+              {orderedAgents.map((agent) => {
                 const reason = !isEnabled(settings, agent.id) ? "已停用" : !installed.has(agent.id) ? (remoteScope && targetCli.isPending ? "探测中" : unavailable ? "无法探测" : "未安装") : "";
                 return (
                   <label key={agent.id} data-testid="launch-agent" data-agent={agent.id}>
@@ -226,7 +229,7 @@ export function LaunchMenu({
               {(!remoteScope || !!templates?.length) && (
                 <label>
                   <input type="radio" name="provider" value="template" checked={provider === "template"} onChange={() => chooseProgram("template")} />
-                  <BookOpen size={16} aria-hidden /> HC 模板
+                  <BookOpen size={16} aria-hidden /> 会话模板
                 </label>
               )}
             </div>
@@ -237,7 +240,7 @@ export function LaunchMenu({
           </label>
           <label className="homecli-launch-field">
             打开位置
-            <select name="position" value={position} onChange={(event) => setPosition(event.target.value as typeof position)}>
+            <Select name="position" value={position} onChange={(event) => setPosition(event.target.value as typeof position)}>
               <option value="tab">新标签</option>
               {destination.target.kind === "leaf" && !destination.target.direction && <option value="empty">当前空分栏</option>}
               {split &&
@@ -246,7 +249,7 @@ export function LaunchMenu({
                     {label}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
           <details className="hu-form-advanced" open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
             <summary>启动选项</summary>
@@ -259,18 +262,18 @@ export function LaunchMenu({
             {provider === "template" && !!templates?.length && (
               <label className="homecli-launch-field">
                 目标机模板
-                <select name="template" value={templateName} onChange={(event) => setTemplate(event.target.value)}>
+                <Select name="template" value={templateName} onChange={(event) => setTemplate(event.target.value)}>
                   {templates?.map(({ name, description, error }) => (
                     <option key={name} value={name} disabled={!!error}>
                       {name} · {error || description}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
             {provider === "template" && !templates?.length && (
               <p role="status" className="hu-hint-text">
-                {templateError ?? (templates ? "目标机没有可用的 HC 模板。" : "正在读取目标机模板…")}
+                {templateError ?? (templates ? "目标机没有可用的会话模板。" : "正在读取目标机模板…")}
               </p>
             )}
             {canChooseEnvironment && (
@@ -397,20 +400,20 @@ function LaunchConfiguration({ entry, settings }: { entry: AgentCatalogEntry; se
       {efforts.length > 0 ? (
         <label className="homecli-launch-field">
           推理档位
-          <select name="effort" value={selectedEffort ?? ""} onChange={(event) => setEffort(event.target.value || undefined)}>
+          <Select name="effort" value={selectedEffort ?? ""} onChange={(event) => setEffort(event.target.value || undefined)}>
             <option value="">{configuredEffort ? `使用设置（${configuredEffort}）` : "使用设置"}</option>
             {efforts.map((value) => (
               <option key={value} value={value}>
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : null}
       {canFast ? (
         <label className="homecli-launch-fast">
           <input type="checkbox" name="fast" checked={selectedFast} onChange={(event) => setFast(event.target.checked)} />
-          快速模式 · Fast
+          快速模式
         </label>
       ) : null}
       {entry.interactive.prompt !== "none" ? (

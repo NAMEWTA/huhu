@@ -74,7 +74,7 @@ export function WorkspaceCloseDialog({
           )}
         </>
       ) : single ? (
-        <p>{canTerminate ? "HC 会结束以下进程，Space 与项目目录保留。" : "可以收起视图，或先从原任务入口处理受保护的终端。"}</p>
+        <p>{canTerminate ? "确认后结束以下进程，工作空间与项目目录会保留。" : "可以收起视图，或先从原任务入口处理受保护的终端。"}</p>
       ) : (
         <p>{preview.machine}</p>
       )}

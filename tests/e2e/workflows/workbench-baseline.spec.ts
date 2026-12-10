@@ -1250,7 +1250,7 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
         await start();
         await spaces.getByRole("button", { name: "在 本机 新建 Space", exact: true }).click();
         const form = page.getByTestId("space-dialog");
-        await form.getByLabel("Space 名称").fill(otherName);
+        await form.getByLabel("工作空间名称").fill(otherName);
         await form.getByLabel("工作目录", { exact: true }).fill(path.join(vault, "ux09-other"));
         await form.getByTestId("space-save").click();
         await expect(form).toBeHidden();

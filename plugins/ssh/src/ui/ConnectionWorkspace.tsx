@@ -1,4 +1,4 @@
-import { Badge, Button, CrossfadeSwitch, EmptyState, IconButton, Segmented, SlideDrawer } from "@huhu/ui";
+import { Badge, Button, CrossfadeSwitch, Dialog, EmptyState, IconButton, Segmented, SlideDrawer } from "@huhu/ui";
 import { ArrowLeftRight, Maximize, Minimize, PanelRight, Plus, Terminal, Unplug, X } from "lucide-react";
 import { terminalToken, host as desktopHost, queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -24,6 +24,10 @@ export interface Shell {
   name: string;
   state: "running" | "ended";
   source?: "external";
+}
+
+export function runningConnectionShells(shells: readonly Shell[], workspaceShells?: ReadonlySet<string>) {
+  return shells.filter(({ id, source, state }) => source !== "external" && state === "running" && !workspaceShells?.has(id));
 }
 
 const routeStages: Record<ConnectionHop["stage"], string> = {
@@ -64,7 +68,7 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
             <h2>
               {pending ? "正在连接" : cancelled ? "已取消" : failure || status?.state === "key-changed" ? "连接失败" : "已断开"} · {host.name}
             </h2>
-            <p className="muted">Engine → {display.map(({ name }) => name).join(" → ")}</p>
+            <p className="muted">服务端 → {display.map(({ name }) => name).join(" → ")}</p>
           </div>
           <div className="ssh-workspace-controls">{actions}</div>
         </header>
@@ -157,7 +161,7 @@ export function ConnectionWorkspace({
   status: ConnectionStatus | undefined;
   active: boolean;
   tunnels: ReactNode;
-  onDisconnect(): void;
+  onDisconnect(): void | Promise<void>;
   onReconnect(): void;
   workspaceShells: ReadonlySet<string> | undefined;
   onFiles(session: FileSession): void | Promise<void>;
@@ -186,6 +190,11 @@ export function ConnectionWorkspace({
   // 先等初始终端就绪再绑定文件会话：附属文件面板按活动终端绑定，少一次无终端会话的先开后关。
   const [shellReady, setShellReady] = useState(false);
   const [error, setError] = useState("");
+  const [ending, setEnding] = useState<{ shellId?: string; connection?: string; count: number }>();
+  const [endingBusy, setEndingBusy] = useState(false);
+  const endRequest = useRef(false);
+  const keepTerminal = useRef<HTMLButtonElement>(null);
+  const endTrigger = useRef<HTMLButtonElement>(null);
   const opening = useRef<AbortController | null>(null);
   const [openingShell, setOpeningShell] = useState<AbortController>();
   const initialConnection = useRef<string>(undefined);
@@ -199,7 +208,7 @@ export function ConnectionWorkspace({
   const panes = [...running].sort((a, b) => (order.indexOf(a.id) + 1 || Number.MAX_SAFE_INTEGER) - (order.indexOf(b.id) + 1 || Number.MAX_SAFE_INTEGER));
   const selected = panes.find(({ id }) => id === focused)?.id ?? panes.at(-1)?.id;
   const max = panes.some(({ id }) => id === maximized) ? maximized : undefined;
-  const route = ["Engine", ...(status?.route?.map(({ name }) => name) ?? [host.name])];
+  const route = ["服务端", ...(status?.route?.map(({ name }) => name) ?? [host.name])];
   const tunnelCount = forwards.data?.filter((run) => run.connection?.id === status?.connectionId && run.state === "running").length ?? 0;
 
   useEffect(() => {
@@ -250,13 +259,41 @@ export function ConnectionWorkspace({
 
   useEffect(() => () => opening.current?.abort(), []);
 
-  async function closeShell(id: string) {
+  async function endSession(shellId?: string, approved = false) {
+    if (endRequest.current) return;
+    if (approved && ending?.connection !== (status?.connectionId ?? status?.attemptId)) {
+      setEnding(undefined);
+      setError("连接已变化，请重新核对当前终端。");
+      return;
+    }
+    endRequest.current = true;
+    setEndingBusy(true);
     setError("");
     try {
-      await engine.call("ssh.shells.close", { id }, { write: true });
-      await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.shells.list"] });
+      if (!approved || shellId) {
+        const current = await engine.call<Shell[]>("ssh.shells.list", { hostId: host.id });
+        const affected = runningConnectionShells(current, workspaceShells).filter(({ id }) => !shellId || shellId === id);
+        if (shellId && !affected.length) {
+          setEnding(undefined);
+          await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.shells.list"] });
+          return;
+        }
+        if (!approved && affected.length) {
+          const connection = status?.connectionId ?? status?.attemptId;
+          setEnding({ ...(shellId && { shellId }), ...(connection && { connection }), count: affected.length });
+          return;
+        }
+      }
+      if (shellId) {
+        await engine.call("ssh.shells.close", { id: shellId }, { write: true });
+        await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.shells.list"] });
+      } else await onDisconnect();
+      setEnding(undefined);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      endRequest.current = false;
+      setEndingBusy(false);
     }
   }
 
@@ -392,7 +429,19 @@ export function ConnectionWorkspace({
           <Button ref={panelButton} icon={PanelRight} aria-expanded={panelOpen} aria-pressed={panelOpen} aria-controls={panelId} onClick={() => showPanel(!panelOpen)}>
             面板
           </Button>
-          <Button variant="ghost" icon={Unplug} onClick={connected ? onDisconnect : onReconnect}>
+          <Button
+            variant="ghost"
+            icon={Unplug}
+            disabled={endingBusy}
+            onClick={
+              connected
+                ? (event) => {
+                    endTrigger.current = event.currentTarget;
+                    void endSession();
+                  }
+                : onReconnect
+            }
+          >
             {connected ? "断开" : "重新连接"}
           </Button>
           <ActionMenu
@@ -452,7 +501,15 @@ export function ConnectionWorkspace({
                     {move}
                     {panes.length > 1 && <IconButton icon={ArrowLeftRight} label={`交换 ${name}`} onClick={() => swap(id)} />}
                     <IconButton icon={max === id ? Minimize : Maximize} label={`${max === id ? "还原" : "最大化"} ${name}`} onClick={() => maximize(max === id ? undefined : id)} />
-                    <IconButton icon={X} label={`关闭 ${name}`} onClick={() => void closeShell(id)} />
+                    <IconButton
+                      icon={X}
+                      label={`关闭 ${name}`}
+                      disabled={endingBusy}
+                      onClick={(event) => {
+                        endTrigger.current = event.currentTarget;
+                        void endSession(id);
+                      }}
+                    />
                   </div>
                 )}
               />
@@ -460,13 +517,35 @@ export function ConnectionWorkspace({
           ))}
         </div>
         {narrow ? (
-          <SlideDrawer open={active && panelOpen} title="SSH 面板" side="left" className="ssh-session-drawer" returnFocusRef={panelButton} onClose={() => showPanel(false)} keepMounted>
+          <SlideDrawer open={active && panelOpen} title="SSH 面板" side="right" className="ssh-session-drawer" returnFocusRef={panelButton} onClose={() => showPanel(false)} keepMounted>
             {panelContent}
           </SlideDrawer>
         ) : (
           panelContent
         )}
       </div>
+      <Dialog
+        open={active && !!ending}
+        title={ending?.shellId ? "关闭正在运行的终端？" : "断开 SSH 连接？"}
+        description={ending ? `此操作会结束 ${ending.count} 个正在运行的终端。` : undefined}
+        testId="ssh-end-session"
+        initialFocusRef={keepTerminal}
+        returnFocusRef={endTrigger}
+        resolveReturnFocus={() => panelButton.current}
+        busy={endingBusy}
+        error={endingBusy ? null : error || null}
+        onClose={() => setEnding(undefined)}
+        actions={
+          <>
+            <Button ref={keepTerminal} disabled={endingBusy} onClick={() => setEnding(undefined)}>
+              继续使用
+            </Button>
+            <Button variant="danger" loading={endingBusy} onClick={() => void endSession(ending?.shellId, true)}>
+              {ending?.shellId ? "关闭终端" : "断开并结束终端"}
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

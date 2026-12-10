@@ -77,7 +77,7 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
     const row = web.getByTestId("ssh-forward-rule").filter({ hasText: "获邀 Web 监听" });
     const toggle = row.getByRole("switch", { name: "获邀 Web 监听 启用转发", exact: true });
     await toggle.click();
-    await expect(row).toContainText(/Engine 实际绑定 127\.0\.0\.1:[1-9]/);
+    await expect(row).toContainText(/服务端实际监听 127\.0\.0\.1:[1-9]/);
     await toggle.click();
     await expect(row.getByRole("status")).toHaveText("已停止");
   } finally {

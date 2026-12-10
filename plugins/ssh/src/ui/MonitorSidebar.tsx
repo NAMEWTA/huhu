@@ -78,13 +78,11 @@ export function MonitorMetrics({ host, details = true, status = true }: { host: 
               <dt>磁盘</dt>
               <dd>{sample.disk ? `${sample.disk.mount} · ${size(sample.disk.available)} 可用 / ${size(sample.disk.total)}` : unknown}</dd>
               <dt>网络</dt>
-              <dd>{sample.network ? `接收 ${Math.round(sample.network.received)} B/s · 发送 ${Math.round(sample.network.sent)} B/s` : unknown}</dd>
+              <dd>{sample.network ? `接收 ${rate(sample.network.received)} · 发送 ${rate(sample.network.sent)}` : unknown}</dd>
               <dt>负载</dt>
               <dd>{sample.load ?? (host.platform === "windows" ? "本采样器未提供" : unknown)}</dd>
               <dt>运行时长</dt>
-              <dd>{sample.uptimeSec === undefined ? unknown : `${Math.floor(sample.uptimeSec)} 秒`}</dd>
-              <dt>GPU</dt>
-              <dd>本采样器未提供</dd>
+              <dd>{sample.uptimeSec === undefined ? unknown : uptime(sample.uptimeSec)}</dd>
             </>
           )}
         </dl>
@@ -101,7 +99,7 @@ export function MonitorMetrics({ host, details = true, status = true }: { host: 
                 <ul>
                   {sample.interfaces.map(({ name, received, sent }) => (
                     <li key={name}>
-                      {name} · 接收 {Math.round(received)} B/s · 发送 {Math.round(sent)} B/s
+                      {name} · 接收 {rate(received)} · 发送 {rate(sent)}
                     </li>
                   ))}
                 </ul>
@@ -151,7 +149,15 @@ export function MonitorMetrics({ host, details = true, status = true }: { host: 
   );
 }
 
-const rate = (value: number) => (value >= 1024 ** 2 ? `${(value / 1024 ** 2).toFixed(1)} MiB/s` : value >= 1024 ? `${(value / 1024).toFixed(1)} KiB/s` : `${Math.round(value)} B/s`);
+const rate = (value: number) => (value < 1024 ? `${Math.round(value)} 字节/秒` : value < 1024 ** 2 ? `${(value / 1024).toFixed(1)} KiB/秒` : `${size(value)}/秒`);
+function uptime(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  if (!minutes) return `${Math.floor(seconds)} 秒`;
+  const hours = Math.floor(minutes / 60);
+  if (!hours) return `${minutes} 分钟`;
+  const days = Math.floor(hours / 24);
+  return days ? `${days} 天 ${hours % 24} 小时` : `${hours} 小时 ${minutes % 60} 分钟`;
+}
 const SERIES_POINTS = 12;
 
 /** 取最近若干个有样本的历史点，换算成 0–100 的柱高；全为空时没有曲线。 */
@@ -196,7 +202,7 @@ function MonitorCards({ host }: { host: MonitorHost }) {
           <strong>{value}</strong>
           <div className="ssh-monitor-bars" aria-hidden="true">
             {points.map((point, index) => (
-              <i key={index} style={{ blockSize: `${point}%` }} />
+              <i key={index} style={{ transform: `scaleY(${point / 100})` }} />
             ))}
           </div>
         </article>

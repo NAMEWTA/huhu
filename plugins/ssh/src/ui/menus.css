@@ -126,14 +126,14 @@
     .ssh-floating-menu {
       opacity: 0;
       transition:
-        opacity 0.15s,
-        display 0.15s allow-discrete,
-        overlay 0.15s allow-discrete;
+        opacity var(--motion-soft-exit),
+        display var(--motion-soft-exit) allow-discrete,
+        overlay var(--motion-soft-exit) allow-discrete;
     }
 
     .ssh-floating-menu:popover-open {
       opacity: 1;
-      transition-duration: 0.1s;
+      transition-duration: var(--motion-soft-enter);
 
       @starting-style {
         opacity: 0;

@@ -15,6 +15,7 @@ import { LINUX_SAMPLE, PLATFORM_COMMAND } from "../../../plugins/ssh/src/engine/
 import { readEngineEndpoint } from "../../../packages/vault/src/engine-endpoint.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { waitForVaultSwitch } from "../knowledge/session-slow-bridge.js";
 import { desktopCall, sshTool } from "./workbench.js";
 
 async function bindLoopback(port = 0) {
@@ -293,8 +294,14 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
         await expect(desktopCall(page, "notes.list")).resolves.toBeDefined();
         await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: true });
       } else {
-        expect(await page.evaluate((target) => window.huhuHost.vault.open(target, { kind: "new" }), nextVault)).toMatchObject({ ok: true });
-        await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+        const documentOrigin = await page.evaluate(() => performance.timeOrigin);
+        await app.app.evaluate(({ dialog }, target) => {
+          dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] });
+        }, nextVault);
+        await page.getByRole("button", { name: "切换资料库", exact: true }).click();
+        await page.getByTestId("vault-open-other").click();
+        await waitForVaultSwitch(page, nextVault);
+        expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentOrigin);
         await expect(desktopCall(page, "ssh.hosts.list")).resolves.toEqual([]);
         await expect(desktopCall(page, "notes.list")).resolves.toBeDefined();
       }

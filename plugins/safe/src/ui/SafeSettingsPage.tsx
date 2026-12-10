@@ -1,6 +1,7 @@
-import { SettingsGroup, SettingsRow, Button, ChoiceSwitch, Field } from "@huhu/ui";
+import { SettingsGroup, SettingsRow, Button, ChoiceSwitch, Field, Select } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
-import { Info, Settings } from "lucide-react";
+import type { ModuleProps } from "@huhu/workbench";
+import { Info, Lock, Unlock } from "lucide-react";
 import { useState } from "react";
 
 interface Status {
@@ -14,7 +15,7 @@ interface Status {
 }
 
 /** 保险箱设置页（safe 插件）：锁定策略与主密码。 */
-export function SafeSettingsPage() {
+export function SafeSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
   const engine = useEngine();
   const qc = useQueryClient();
   const status = useCapability<Status>("safe.status", {});
@@ -40,7 +41,12 @@ export function SafeSettingsPage() {
       <div data-testid="safe-settings">
         <div className="hu-callout shell-system-note">
           <Info size={17} aria-hidden />
-          <p>{st.corrupt ? "keyring 文件损坏，保险箱不可用。" : !st.initialized ? "保险箱尚未初始化，请先在保险箱模块里设置主密码。" : "保险箱已锁定，请先在保险箱模块里解锁，再修改这些设置。"}</p>
+          <p>{st.corrupt ? "保险箱数据损坏，暂时无法打开。" : !st.initialized ? "请先在保险箱中设置主密码。" : "解锁保险箱后可以修改设置。"}</p>
+          {!st.corrupt && onNavigate ? (
+            <Button icon={Unlock} onClick={() => onNavigate("safe", "all")}>
+              {st.initialized ? "前往解锁" : "前往设置主密码"}
+            </Button>
+          ) : null}
         </div>
       </div>
     );
@@ -55,13 +61,13 @@ function LockSettings({ st, act, error }: { st: Status; act<T>(c: string, i: Rec
     <div className="hu-settings-stack" data-testid="safe-settings">
       <SettingsGroup title="锁定策略">
         <SettingsRow title="自动锁定" description="在此保险箱页面没有交互达到指定时间后锁定。">
-          <select aria-label="自动锁定" value={String(st.autoLockMinutes)} onChange={(e) => void act("safe.settings.update", { autoLockMinutes: Number(e.target.value) })}>
+          <Select aria-label="自动锁定" value={String(st.autoLockMinutes)} onChange={(e) => void act("safe.settings.update", { autoLockMinutes: Number(e.target.value) })}>
             {[1, 5, 15, 30].map((m) => (
               <option key={m} value={m}>
                 {m} 分钟
               </option>
             ))}
-          </select>
+          </Select>
         </SettingsRow>
         <SettingsRow title="离开页面时锁定" description="离开保险箱后，临时解锁状态立即销毁。">
           <ChoiceSwitch checked={st.lockOnLeave} onChange={(v) => void act("safe.settings.update", { lockOnLeave: v })} label="离开页面时锁定" />
@@ -93,7 +99,7 @@ function LockSettings({ st, act, error }: { st: Status; act<T>(c: string, i: Rec
             <Button type="submit" variant="primary" disabled={!oldPw || [...newPw].length < 10}>
               修改主密码
             </Button>
-            <Button icon={Settings} variant="ghost" onClick={() => void act("safe.lock", {})}>
+            <Button icon={Lock} variant="ghost" onClick={() => void act("safe.lock", {})}>
               立即锁定
             </Button>
           </div>

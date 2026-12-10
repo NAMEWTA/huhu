@@ -20,6 +20,7 @@ const harness = vi.hoisted(() => ({
   status: undefined as unknown,
   failCatalog: false,
   extraAccount: false,
+  statusRefetch: vi.fn(async () => undefined),
 }));
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
@@ -54,6 +55,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         }
         case "safe.accounts.reveal":
           return harness.revealImpl?.(options!.signal) ?? { password: SECRET };
+        case "safe.accounts.update":
+          return { entryId: input["entryId"], accountId: input["accountId"], revision: 2, catalogRevision: 2 };
         case "safe.accounts.delete":
         case "safe.entries.delete":
           return harness.deleteImpl ? harness.deleteImpl() : { status: "deleted" };
@@ -66,7 +69,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   return {
     ...actual,
     useEngine: () => engine,
-    useCapability: () => ({ data: harness.status }),
+    useCapability: () => ({ data: harness.status, refetch: harness.statusRefetch, dataUpdatedAt: Date.now() }),
     useQueryClient: () => queries,
     useEngineEvents: (listener: typeof harness.listener) => {
       harness.listener = listener;
@@ -94,6 +97,7 @@ beforeEach(() => {
     "ResizeObserver",
     class {
       observe() {}
+      unobserve() {}
       disconnect() {}
     },
   );
@@ -139,6 +143,7 @@ afterEach(async () => {
   host.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   delete (Element.prototype as unknown as { animate?: unknown }).animate;
 });
 
@@ -160,7 +165,7 @@ async function mount(preference: "system" | "reduced" | "full" = "full") {
   await act(() =>
     root.render(
       <MotionProvider preference={preference}>
-        <PersonalWorkspace {...SESSION} onSessionEnded={() => undefined} onLock={() => undefined} />
+        <PersonalWorkspace {...SESSION} onSessionEnded={() => undefined} />
       </MotionProvider>,
     ),
   );
@@ -374,6 +379,49 @@ test("收到手动锁定事件后，已取回但迟到的密码响应不能写�
   await act(() => revealPending.resolve({ password: SECRET }));
   expect(copyText).not.toHaveBeenCalled();
   expect(host.textContent).not.toContain(SECRET);
+});
+
+test("保存账号保留搜索，留空时仅发送保留密码的操作", async () => {
+  await mount("reduced");
+  const search = host.querySelector<HTMLInputElement>('input[placeholder="搜索名称、账号、标签或备注…"]')!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "第一");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await openFirstDetail();
+  await click(button("编辑账号"));
+  const phone = host.querySelector<HTMLInputElement>('dialog input[type="tel"]')!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(phone, "12345");
+    phone.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(button("保存"));
+  await settle();
+  expect(search.value).toBe("第一");
+  expect(host.contains(search)).toBe(true);
+  expect(harness.calls.find(({ capability }) => capability === "safe.accounts.update")?.input).toMatchObject({ phone: "12345", password: { kind: "keep" } });
+});
+
+test("锁定屏幕自动聚焦，冷却按秒更新并在到期后刷新", async () => {
+  vi.useFakeTimers();
+  harness.statusRefetch.mockClear();
+  harness.status = { ...SESSION, initialized: true, locked: true, corrupt: false, autoLockMinutes: 5, cooldownSeconds: 2 };
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <SafeModule section="all" onSection={() => {}} />
+      </MotionProvider>,
+    ),
+  );
+  const password = host.querySelector<HTMLInputElement>('input[type="password"]')!;
+  expect(document.activeElement).toBe(password);
+  const remaining = () => host.querySelector('[data-testid="safe-unlock-cooldown"]')?.textContent;
+  expect(remaining()).toContain("2 秒");
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  expect(remaining()).toContain("1 秒");
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  expect(remaining()).toBeUndefined();
+  expect(harness.statusRefetch).toHaveBeenCalledOnce();
 });
 
 test.each(["full", "reduced"] as const)("外壳离开 Safe 当帧脱敏和中止读取，快返仍等待原会话锁库（%s）", async (preference) => {

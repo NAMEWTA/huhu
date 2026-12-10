@@ -1,4 +1,4 @@
-import { Button, EmptyState, IconButton, Popover, SearchBox } from "@huhu/ui";
+import { AnchoredPopover, Button, EmptyState, IconButton, SearchBox } from "@huhu/ui";
 import { ChevronDown, Clock, Command, Ellipsis, Play, Plus, Server, Settings2, Zap } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { directoryGroupPath, hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
@@ -13,64 +13,44 @@ export type HostAction = { kind: "create" } | { kind: "edit" | "copy" | "remove"
 type MenuAction = { label: string; run: () => void; danger?: boolean; disabled?: boolean };
 
 export function ActionMenu({ label, actions, children }: { label: string; actions: readonly MenuAction[]; children?: (open: (trigger: HTMLElement) => void) => ReactNode }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const afterClose = useRef<(() => void) | null>(null);
-  const invoker = useRef<HTMLElement | null>(null);
-  const [portal, setPortal] = useState<HTMLElement>();
   function openMenu(trigger: HTMLElement) {
-    invoker.current = trigger;
-    setPortal(trigger.closest("dialog") ?? undefined);
-    setOpen(true);
+    setAnchor(trigger);
+    setOpen((current) => (anchor === trigger ? !current : true));
   }
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      {children ? (
-        <Popover.Anchor asChild>{children(openMenu)}</Popover.Anchor>
-      ) : (
-        <Popover.Trigger asChild>
-          <IconButton
-            icon={Ellipsis}
-            label={label}
-            onClick={(event) => {
-              invoker.current = event.currentTarget;
-              setPortal(event.currentTarget.closest("dialog") ?? undefined);
+    <>
+      {children ? children(openMenu) : <IconButton icon={Ellipsis} label={label} aria-expanded={open} onClick={(event) => openMenu(event.currentTarget)} />}
+      <AnchoredPopover
+        anchor={anchor}
+        open={open}
+        onOpenChange={setOpen}
+        align="end"
+        className="ssh-action-menu"
+        aria-label={label}
+        onClosed={() => {
+          const run = afterClose.current;
+          afterClose.current = null;
+          run?.();
+        }}
+      >
+        {actions.map(({ label: item, run, danger, disabled }) => (
+          <Button
+            key={item}
+            variant={danger ? "danger" : "ghost"}
+            disabled={disabled ?? false}
+            onClick={() => {
+              afterClose.current = run;
+              setOpen(false);
             }}
-          />
-        </Popover.Trigger>
-      )}
-      <Popover.Portal {...(portal && { container: portal })}>
-        <Popover.Content
-          className="ssh-action-menu"
-          align="end"
-          collisionPadding={8}
-          sideOffset={4}
-          aria-label={label}
-          onCloseAutoFocus={(event) => {
-            const run = afterClose.current;
-            afterClose.current = null;
-            if (run || children) {
-              event.preventDefault();
-              if (invoker.current?.isConnected) invoker.current.focus({ preventScroll: true });
-            }
-            if (run) queueMicrotask(run);
-          }}
-        >
-          {actions.map(({ label: item, run, danger, disabled }) => (
-            <Button
-              key={item}
-              variant={danger ? "danger" : "ghost"}
-              disabled={disabled ?? false}
-              onClick={() => {
-                afterClose.current = run;
-                setOpen(false);
-              }}
-            >
-              {item}
-            </Button>
-          ))}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+          >
+            {item}
+          </Button>
+        ))}
+      </AnchoredPopover>
+    </>
   );
 }
 

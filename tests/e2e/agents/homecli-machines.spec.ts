@@ -178,7 +178,7 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
     const workbench = page.getByTestId("homecli-module");
     for (const name of ["box", "lab"]) {
       await workbench.getByRole("button", { name: `在 ${name} 新建 Space`, exact: true }).click();
-      await page.getByLabel("Space 名称", { exact: true }).fill(name);
+      await page.getByLabel("工作空间名称", { exact: true }).fill(name);
       await page.getByLabel("工作目录", { exact: true }).fill("/srv/app");
       await page.getByTestId("space-save").click();
       const workspace = workbench.getByRole("region", { name, exact: true }).filter({ has: page.getByRole("tab", { name: "文件", exact: true }) });
@@ -206,7 +206,7 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
     expect(core.runGit("host-lab", ["log", "-1", "--format=%s"]).trim()).toBe("initial");
     await workbench.getByTestId("homecli-space-item").filter({ hasText: "box" }).click({ button: "right" });
     await page.getByRole("menu", { name: "box 的 Space 操作" }).getByRole("menuitem", { name: "新建 Git 工作树…", exact: true }).click();
-    const worktree = page.getByRole("region", { name: "Git worktree" }).locator(".homecli-tools-worktree").filter({ hasText: "/srv/linked" });
+    const worktree = page.getByRole("region", { name: "Git 工作树" }).locator(".homecli-tools-worktree").filter({ hasText: "/srv/linked" });
     await worktree.getByRole("button", { name: "移除…" }).click();
     const removal = page.getByRole("dialog", { name: "移除 worktree？" });
     await expect(removal.getByText("dirty.txt", { exact: true })).toBeVisible();
@@ -488,7 +488,7 @@ test("P04 同目录派生保存与最后退出", async () => {
     await dialog.getByRole("button", { name: "取消", exact: true }).click();
     expect(await desktopCall(page, "homecli.workspaces.list", {})).toEqual([]);
     await page.getByRole("button", { name: "保存为常用 Space" }).click();
-    await dialog.getByLabel("Space 名称").fill("常用项目");
+    await dialog.getByLabel("工作空间名称").fill("常用项目");
     await dialog.getByRole("button", { name: "保存并打开", exact: true }).click();
     await expect(machine("box").getByTestId("homecli-space-item")).toContainText("常用项目");
     expect(await desktopCall(page, "homecli.workspaces.list", {})).toEqual([expect.objectContaining({ name: "常用项目", machineId: "host-box", root: "/srv/app" })]);
@@ -592,8 +592,8 @@ test("homecli Codex 启动菜单在 1280 和 1440 宽度保留完整顶栏和原
     for (const width of [1280, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       const launch = workbench.getByRole("button", { name: "新建会话", exact: true });
-      const tools = workbench.getByRole("tablist", { name: "Space 工具" });
-      for (const control of [launch, ...["终端", "文件", "变更", "历史"].map((name) => tools.getByRole("tab", { name, exact: true }))]) {
+      const tools = workbench.getByRole("tablist", { name: "工作空间工具" });
+      for (const control of [launch, ...["文件", "变更", "历史"].map((name) => tools.getByRole("tab", { name, exact: true }))]) {
         await expect(control).toBeVisible();
         const bounds = await control.boundingBox();
         expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
@@ -643,7 +643,7 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     let form = page.getByTestId("space-dialog");
     async function fillSpace(trigger: string, name: string, root: string) {
       await module.getByRole("button", { name: trigger, exact: true }).click();
-      await form.getByLabel("Space 名称").fill(name);
+      await form.getByLabel("工作空间名称").fill(name);
       await form.getByLabel("工作目录").fill(root);
       await form.getByTestId("space-save").click();
     }
@@ -809,7 +809,7 @@ test("hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都�
     const editor = page.getByTestId("space-dialog");
     await expect(editor).toContainText("box · /fixture");
     await expect(editor.getByLabel("工作目录")).toHaveValue("/srv/app");
-    await editor.getByLabel("Space 名称").fill("放弃的修改");
+    await editor.getByLabel("工作空间名称").fill("放弃的修改");
     await editor.getByRole("button", { name: "取消" }).click();
     await expect(navigationToggle).toBeFocused();
     await expect(module.locator(".homecli-space-heading")).toContainText("本机");
@@ -864,7 +864,7 @@ test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Sp
     const editor = page.getByTestId("space-dialog");
     async function save(machine: string, name: string, folder: string) {
       await module.getByRole("button", { name: `在 ${machine} 新建 Space`, exact: true }).click();
-      await editor.getByLabel("Space 名称").fill(name);
+      await editor.getByLabel("工作空间名称").fill(name);
       await editor.getByLabel("工作目录").fill(folder);
       await editor.getByTestId("space-save").click();
       await expect(editor).toBeHidden();
@@ -962,7 +962,7 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await expect(files.getByLabel("所选文件")).toBeVisible();
     await page.keyboard.press("Enter");
 
-    const tools = files.getByRole("region", { name: "Git worktree" });
+    const tools = files.getByRole("region", { name: "Git 工作树" });
     await expect(tools).toContainText("/srv/app");
     await expect(tools.getByLabel("新分支")).toBeVisible();
     await tools.getByRole("button", { name: "返回文件" }).click();
@@ -1040,7 +1040,7 @@ test("hc02 本机关联工作树添加后只保存主 Space，分离 HEAD 可直
     const sidebar = module.getByRole("region", { name: "本机", exact: true });
     await sidebar.getByTestId("space-new").click();
     const creation = page.getByTestId("space-dialog");
-    await creation.getByLabel("Space 名称").fill("本机项目");
+    await creation.getByLabel("工作空间名称").fill("本机项目");
     await creation.getByLabel("工作目录").fill(linked);
     await creation.getByTestId("space-save").click();
     await expect(creation).toBeHidden();
@@ -1197,7 +1197,7 @@ test("hc03 A8 本机模板回到发起 Space，取消受保护环境保持 HC �
     expect(core.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(0);
 
     await start.click();
-    await form.getByRole("radio", { name: "HC 模板", exact: true }).check();
+    await form.getByRole("radio", { name: "会话模板", exact: true }).check();
     await expect(form.getByLabel("目标机模板")).toHaveValue("fixture-review");
     await form.getByRole("button", { name: "启动会话", exact: true }).click();
     await expect(module.getByTestId("workspace-pane").filter({ hasText: "fixture-review" })).toBeVisible();
@@ -1276,7 +1276,7 @@ test("hc04 独立 HC 启动匹配同机检出，单独归入与保存目录均�
     await expect(terminal).toContainText(first);
     await page.getByRole("button", { name: "保存为常用 Space", exact: true }).click();
     const saveDirectory = page.getByRole("dialog", { name: "保存为常用 Space" });
-    await saveDirectory.getByLabel("Space 名称").fill("保存两个终端");
+    await saveDirectory.getByLabel("工作空间名称").fill("保存两个终端");
     await saveDirectory.getByRole("button", { name: "保存并打开" }).click();
     await expect(terminal).toContainText(first);
     await expect(machine.getByTestId("homecli-space-item").filter({ hasText: "保存两个终端" })).toHaveCount(1);

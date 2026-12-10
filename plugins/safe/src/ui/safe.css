@@ -39,6 +39,11 @@
   .safe-grid {
     block-size: clamp(26rem, calc(100dvh - 15rem), 52rem);
     min-inline-size: 0;
+    inline-size: 100%;
+  }
+  .hu-safe-locked,
+  .safe-grid {
+    animation: huhu-content-in var(--motion-soft-enter) var(--ease-out);
   }
   .safe-grid .hu-panel-frame {
     min-inline-size: 0;
@@ -155,7 +160,7 @@
     border: 0;
   }
   .safe-entry-create-dialog {
-    width: 560px;
+    width: min(560px, calc(100vw - 24px));
     max-height: min(78dvh, 680px);
   }
   .safe-entry-create-dialog .safe-editor-fields {
@@ -171,8 +176,14 @@
   .safe-editor-add-account {
     justify-self: start;
   }
-  .safe-editor-lock {
-    margin-inline-end: auto;
+  .safe-readable-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+  .safe-time {
+    font-variant-numeric: tabular-nums;
   }
   .safe-form-pair {
     display: grid;
@@ -261,6 +272,10 @@
     min-width: 0;
     word-break: break-all;
     font-size: 12px;
+  }
+  .safe-secret-row,
+  .safe-account-row {
+    transition: background-color var(--motion-fast) var(--ease-out);
   }
   @media (max-width: 760px) {
     .hu-safe-locked {

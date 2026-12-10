@@ -558,7 +558,7 @@ test("ACC-AG-05 切换 Space：右侧历史只显示当前 Space 目录的会话
       ["空间乙", dirB],
     ] as const) {
       await page.getByTestId("space-new").click();
-      await page.getByLabel("Space 名称").fill(name);
+      await page.getByLabel("工作空间名称").fill(name);
       await page.getByLabel("工作目录").fill(dir);
       await page.getByTestId("space-save").click();
       await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -702,7 +702,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByTestId("space-new").click();
-    await page.getByLabel("Space 名称").fill("项目");
+    await page.getByLabel("工作空间名称").fill("项目");
     await page.getByLabel("工作目录").fill(dir);
     await page.getByTestId("space-save").click();
     await expect(page.getByRole("button", { name: "项目", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -2462,12 +2462,12 @@ test("homecli：Space 可以编辑（改名）与删除（只删配置，不动�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "homecli", exact: true }).first().click();
     await page.getByTestId("space-new").click();
-    await page.getByLabel("Space 名称").fill("旧名字");
+    await page.getByLabel("工作空间名称").fill("旧名字");
     await page.getByLabel("工作目录").fill(dir);
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "旧名字" })).toBeVisible();
     await (await openSpaceMenu("旧名字")).getByRole("menuitem", { name: "编辑名称与目录…" }).click();
-    await page.getByLabel("Space 名称").fill("新名字");
+    await page.getByLabel("工作空间名称").fill("新名字");
     await page.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "新名字" })).toBeVisible();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "旧名字" })).toHaveCount(0);
