@@ -80,7 +80,7 @@ for (const cut of ["before", "after"] as const) {
       expect(descriptors).toHaveLength(1);
       const { folder, engine } = descriptors[0]!;
       const ledger = path.join(folder, "invocation-intents.ndjson");
-      const parentReceipts = () =>
+      const executionReceipts = () =>
         existsSync(ledger)
           ? readFileSync(ledger, "utf8")
               .split("\n")
@@ -88,6 +88,10 @@ for (const cut of ["before", "after"] as const) {
               .map((line) => JSON.parse(line) as { capability: string; phase: string; operationId: string; input: string; owner: string })
               .filter((row) => row.capability === "extensions.automation-fixture.execute")
           : [];
+      const parentReceipts = () => executionReceipts().filter((row) => {
+        const [, caller, subject] = JSON.parse(row.owner) as string[];
+        return caller === "plugin:" + id && subject === "automation:" + actionId;
+      });
       const at = new Date(Date.now() + 4_000).toISOString();
       const { plan } = await call<{ plan: { planId: string; revision: string } }>(page, "automations.plans.createUser", {
         actionId,
@@ -106,6 +110,16 @@ for (const cut of ["before", "after"] as const) {
       const notes = () => readdirSync(vault).filter((name) => name.startsWith("automation-fixture-"));
       const expectedNotes = cut === "after" ? [receipt] : [];
       await expect.poll(notes).toEqual(expectedNotes);
+      const stepReceipts = () => executionReceipts().filter((row) => {
+        const [kind, , parentId] = JSON.parse(row.owner) as string[];
+        return kind === "extension-step" && parentId === parents[0]!.operationId;
+      });
+      if (cut === "after") {
+        await expect.poll(stepReceipts).toMatchObject([{ phase: "accepted" }, { phase: "completed" }]);
+      } else {
+        expect(stepReceipts()).toEqual([]);
+      }
+      const steps = stepReceipts();
       expect(engine.pid).toBeGreaterThan(1);
       process.kill(engine.pid, "SIGKILL");
       await page.getByRole("button", { name: "重启引擎" }).click();
@@ -117,6 +131,7 @@ for (const cut of ["before", "after"] as const) {
         .poll(detail, { timeout: 35_000 })
         .toMatchObject({ occurrence: { ...expected, operationRef: occurrence!.operationRef }, effects: cut === "before" ? [] : [{ operationRef: occurrence!.operationRef, domainRef: { kind: "note", id: receipt } }] });
       expect(parentReceipts()).toEqual(parents);
+      expect(stepReceipts()).toEqual(steps);
       expect(await history()).toHaveLength(1);
       expect(notes()).toEqual(expectedNotes);
       if (cut === "after") expect(JSON.parse(readFileSync(path.join(vault, receipt), "utf8"))).toMatchObject({ operationRef: occurrence!.operationRef, acceptedCount: 1 });
