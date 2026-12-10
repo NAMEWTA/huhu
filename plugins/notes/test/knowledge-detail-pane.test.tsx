@@ -251,7 +251,7 @@ const searchInputs = () => calls.filter((call) => call.capability === "knowledge
 
 test("记忆筛选：范围在居中对话框里编辑，取消与 Esc 不生效，只有「应用」才改变查询", async () => {
   await mountMemory();
-  const trigger = [...container.querySelectorAll<HTMLButtonElement>("button.notes-kn-filter")].find((item) => item.textContent?.includes("范围"))!;
+  const trigger = [...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')].find((item) => item.textContent?.includes("范围"))!;
   expect(searchInputs().every((input) => !("scope" in input))).toBe(true);
   await click(trigger);
   const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
@@ -267,7 +267,7 @@ test("记忆筛选：范围在居中对话框里编辑，取消与 Esc 不生效
   expect(searchInputs().every((input) => !("scope" in input))).toBe(true);
   await click(named("取消")!);
   await act(() => delay(0));
-  expect(trigger.hasAttribute("data-active")).toBe(false);
+  expect(trigger.getAttribute("aria-pressed")).toBe("false");
   expect(searchInputs().every((input) => !("scope" in input))).toBe(true);
 
   await click(trigger);
@@ -279,5 +279,5 @@ test("记忆筛选：范围在居中对话框里编辑，取消与 Esc 不生效
   });
   await click(named("应用")!);
   await waitFor(() => expect(searchInputs().at(-1)).toMatchObject({ scope: { projectId: "huhu" } }));
-  expect(trigger.hasAttribute("data-active")).toBe(true);
+  expect(trigger.getAttribute("aria-pressed")).toBe("true");
 });

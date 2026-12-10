@@ -309,7 +309,7 @@ test("原文、Wiki 与记忆按已执行的视图渐变 200ms，晚到结果不
 test("知识检索：作用域在居中对话框里编辑，「应用」之前不触发也不改变查询；对话框里回车不会提交外层检索", async () => {
   handlers["knowledge.search"] = () => ok(result("深色主题"));
   await act(async () => root.render(wrap(<KnowledgeSearch open={() => undefined} />)));
-  const trigger = [...container.querySelectorAll<HTMLButtonElement>("button.notes-kn-filter")].find((item) => item.textContent?.includes("作用域"))!;
+  const trigger = [...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')].find((item) => item.textContent?.includes("作用域"))!;
   await click(trigger);
   const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
   expect(container.contains(dialog)).toBe(false);
@@ -319,7 +319,7 @@ test("知识检索：作用域在居中对话框里编辑，「应用」之前�
   await act(async () => dialog.querySelector("form")!.requestSubmit());
   await release();
   expect(searches()).toEqual([]);
-  expect(trigger.hasAttribute("data-active")).toBe(true);
+  expect(trigger.getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector("dialog[open]")).toBeNull();
 
   await type(container.querySelector<HTMLInputElement>('input[aria-label="知识查询"]')!, "主题");
@@ -331,7 +331,7 @@ test("知识检索：作用域在居中对话框里编辑，「应用」之前�
   await act(async () => document.querySelector("dialog[open]")!.dispatchEvent(new Event("cancel", { cancelable: true })));
   await release();
   expect(document.querySelector("dialog[open]")).toBeNull();
-  expect(trigger.hasAttribute("data-active")).toBe(true);
+  expect(trigger.getAttribute("aria-pressed")).toBe("true");
   await click(trigger);
   expect(document.querySelector<HTMLInputElement>("dialog[open] input")!.value).toBe("huhu");
 });
