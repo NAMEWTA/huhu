@@ -62,7 +62,9 @@ function isWritableDir(dir: string): boolean {
 
 /** 本机标识：用于 runtime/<machineId>/ 目录名，同一台机器稳定。 */
 export function machineId(): string {
-  return createHash("sha256").update(`${os.hostname()}|${os.userInfo().username}`).digest("hex").slice(0, 12);
+  // A numeric container UID can own the Vault without an entry in /etc/passwd.
+  const user = process.getuid?.() ?? os.userInfo().username;
+  return createHash("sha256").update(`${os.hostname()}|${user}`).digest("hex").slice(0, 12);
 }
 
 /** 持锁进程的 pid 记录：获取锁之后立即写入，释放时删除。 */

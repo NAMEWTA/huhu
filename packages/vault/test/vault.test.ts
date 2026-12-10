@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import os, { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
-import { Vault, findVaultRoot } from "../src/index.js";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { Vault, findVaultRoot, machineId } from "../src/index.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -15,6 +15,24 @@ const tmp = () => {
 };
 
 describe("Vault 生命周期", () => {
+  test.skipIf(!process.getuid)("无 passwd 条目的数字 UID 也有稳定、按用户隔离的运行目录标识", () => {
+    const uid = vi.spyOn(process as Required<Pick<NodeJS.Process, "getuid">>, "getuid").mockReturnValue(42001);
+    const lookup = vi.spyOn(os, "userInfo").mockImplementation(() => {
+      throw new Error("uv_os_get_passwd failed");
+    });
+    try {
+      const first = machineId();
+      expect(first).toMatch(/^[0-9a-f]{12}$/);
+      expect(machineId()).toBe(first);
+      uid.mockReturnValue(42002);
+      expect(machineId()).not.toBe(first);
+      expect(lookup).not.toHaveBeenCalled();
+    } finally {
+      lookup.mockRestore();
+      uid.mockRestore();
+    }
+  });
+
   test("新建：只创建 .huhu/vault.json，不动已有文件", async () => {
     const d = tmp();
     writeFileSync(path.join(d, "readme.md"), "hi");
