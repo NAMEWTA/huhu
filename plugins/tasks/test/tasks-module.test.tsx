@@ -25,6 +25,7 @@ const fixture = vi.hoisted(() => ({
   registerLeaveGuard: vi.fn<(guard: ExitParticipant) => () => void>(() => () => undefined),
   readOnly: false,
   flush: vi.fn<() => Promise<void>>(),
+  renderMarkdownInput: vi.fn<(id: string) => void>(),
   tree: undefined as TaskFolderTree | undefined,
   deletions: [] as unknown[],
   deletionPreview: undefined as unknown,
@@ -150,6 +151,7 @@ vi.mock("../src/ui/compact.js", async (importOriginal) => ({
   TaskDescriptionView: (await importOriginal<typeof import("../src/ui/compact.js")>()).TaskDescriptionView,
   TaskMarkdownView: ({ value }: { value: string }) => <p>{value}</p>,
   TaskMarkdownInput: ({ id, value, onChange, onPort }: { id: string; value: string; onChange(value: string): void; onPort?(port: unknown): void }) => {
+    fixture.renderMarkdownInput(id);
     const field = useRef<HTMLTextAreaElement>(null);
     useLayoutEffect(() => {
       onPort?.({ flush: fixture.flush, getDraft: () => field.current?.value ?? "", isComposing: () => false });
@@ -1446,6 +1448,20 @@ test("行删除事件先于回执，原位保留至收缩结束后交接焦点",
   await act(() => vi.advanceTimersByTimeAsync(0));
   expect(row("origin")).toBeNull();
   expect(document.activeElement).toBe(row("after").querySelector('[data-testid="task-open"]'));
+});
+
+test("正文端口就绪不重渲任务表单，保存仍刷新并读取正文", async () => {
+  const original = makeTask("draft", { body: "原正文" });
+  fixture.tasks = [original];
+  fixture.engine.call.mockResolvedValueOnce({ ...original, body: "新正文" });
+  render();
+  await click(get("task-open"));
+  expect(fixture.renderMarkdownInput.mock.calls.filter(([id]) => id === "task-body-draft")).toEqual([["task-body-draft"]]);
+
+  typeInput(get("task-body").querySelector("textarea")!, "新正文");
+  await click(get("detail-save"));
+  expect(fixture.flush).toHaveBeenCalledOnce();
+  expect(fixture.engine.call.mock.calls[0]?.[1].patch).toEqual({ body: "新正文" });
 });
 
 test("缺失分类的标题差量沿用原版本，冲突核对后只重交本人编辑", async () => {

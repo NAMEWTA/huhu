@@ -6,7 +6,7 @@ import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/con
 import { Button, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select, type DateCalendarControl } from "@huhu/ui";
 import { browserDraftStorage, browserSessionLifetime, registerDirtyDoc, CapabilityError, createRequestId, host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ExitRequest } from "@huhu/workbench";
 import { FolderOpen, X } from "lucide-react";
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
 import { detailPatch, registerTaskDetailSession, type TaskDetailSession, type TaskDetailSnapshot } from "./detail-draft.js";
 import { t } from "./i18n.js";
@@ -165,7 +165,10 @@ export function TaskEditor({
   const [problems, setProblems] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
-  const [bodyPort, setBodyPort] = useState<RichEditorPort | null>(null);
+  const bodyPort = useRef<RichEditorPort | null>(null);
+  const connectBodyPort = useCallback((port: RichEditorPort | null) => {
+    bodyPort.current = port;
+  }, []);
   const [failure, setFailure] = useState<string | null>(null);
   const [conflict, setConflict] = useState<TaskDto | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -209,9 +212,10 @@ export function TaskEditor({
   const model = models.find((m) => m.id === draft.model);
   const canFast = model?.fast === true;
   const readDraft = async (): Promise<TaskDraft> => {
-    if (!bodyPort) return draft;
-    await bodyPort.flush();
-    return { ...draft, body: bodyPort.getDraft() };
+    const port = bodyPort.current;
+    if (!port) return draft;
+    await port.flush();
+    return { ...draft, body: port.getDraft() };
   };
   const requestClose = async () => {
     if (!open || savingRef.current) return;
@@ -258,7 +262,7 @@ export function TaskEditor({
   }
 
   function liveDraft() {
-    return includeTag({ ...draft, body: bodyPort?.getDraft() ?? draft.body });
+    return includeTag({ ...draft, body: bodyPort.current?.getDraft() ?? draft.body });
   }
 
   function finishLeave(allow: boolean) {
@@ -279,7 +283,7 @@ export function TaskEditor({
       leave(request: ExitRequest) {
         if (released.current) return true;
         if (savingRef.current || frozen.current || decision.current || request.signal.aborted) return false;
-        if (composingTitle.current || composingTag.current || bodyPort?.isComposing()) return false;
+        if (composingTitle.current || composingTag.current || bodyPort.current?.isComposing()) return false;
         if (!unresolved && !operation.current && !Object.keys(detailPatch(start, liveDraft())).length) return true;
         const choice = new Promise<boolean>((resolve) => {
           decision.current = resolve;
@@ -355,7 +359,7 @@ export function TaskEditor({
   }
 
   async function save() {
-    if (recovery || !open || !writeAllowed.current || frozen.current || checkConflict || savingRef.current || composingTag.current || composingTitle.current || bodyPort?.isComposing()) return false;
+    if (recovery || !open || !writeAllowed.current || frozen.current || checkConflict || savingRef.current || composingTag.current || composingTitle.current || bodyPort.current?.isComposing()) return false;
     savingRef.current = true;
     setSaving(true);
     setFailure(null);
@@ -535,7 +539,7 @@ export function TaskEditor({
   const bodyField = (
     <Field label={t.editor.body}>
       <div className="tasks-body-editor" data-task-body-editor="" data-testid="task-body">
-        <TaskMarkdownInput id={`task-body-${start?.id ?? "new"}`} value={draft.body} onChange={(v) => set("body", v)} onPort={setBodyPort} {...(onOpenPath && { onOpen: onOpenPath })} refs={refs} placeholder={t.editor.bodyLabel} />
+        <TaskMarkdownInput id={`task-body-${start?.id ?? "new"}`} value={draft.body} onChange={(v) => set("body", v)} onPort={connectBodyPort} {...(onOpenPath && { onOpen: onOpenPath })} refs={refs} placeholder={t.editor.bodyLabel} />
       </div>
       <p className="tasks-hint">{t.editor.bodyHint}</p>
     </Field>
