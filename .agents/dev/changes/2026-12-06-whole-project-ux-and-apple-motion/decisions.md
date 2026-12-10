@@ -1,6 +1,6 @@
 # 关键设计、交互与工程决策台账
 
-> 本文记录 `2026-12-06-whole-project-ux-and-apple-motion` 的核心取舍。每条标明状态：**已定（Locked）** 来源于用户本次请求、根 `AGENTS.md`、`dev-huhu-mode` 或已核实的缺陷事实，实施阶段可直接执行；**原型确认（Prototype-Gated）** 需在 [01 原型校准](tasks/01-prototype-alignment-and-gemini-advisory.md) 中核对用户已签的原型版本与确认范围。
+> 本文记录 `2026-12-06-whole-project-ux-and-apple-motion` 的核心取舍。每条标明状态：**已定（Locked）** 来源于用户本次请求、根 `AGENTS.md`、`dev-huhu-mode` 或已核实的缺陷事实，实施阶段可直接执行；**原型确认（Prototype-Gated）** 需在 [01 原型校准](tasks/01-prototype-alignment.md) 中核对用户已签的原型版本与确认范围。
 
 ---
 

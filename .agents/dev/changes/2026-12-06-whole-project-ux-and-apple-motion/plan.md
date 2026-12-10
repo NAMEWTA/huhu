@@ -24,8 +24,8 @@
 
 | 票据 | 交付摘要 | 直接依赖与必需产物 | 独占写入域 |
 | --- | --- | --- | --- |
-| [01 原型校准](tasks/01-prototype-alignment-and-gemini-advisory.md) | 离线 5 工作台交互原型与用户书面确认 | 无 | 本 Change 的 `prototype/**`、`prototype-review.md`、`decisions.md`、`design.md` |
-| [02 统一 Apple 物理动效令牌与零重排基础](tasks/02-motion-tokens-and-reduced-motion-engine.md) | 物理弹簧 `linear()` 令牌、精细化减少动效（不冻 Spinner）、清零 5 处重排动效、去除全局 `display: none` 吞说明 | [01](tasks/01-prototype-alignment-and-gemini-advisory.md) 的 `decisions.md`（D03 定稿曲线）与 `prototype-review.md` | `packages/ui` 令牌、基础/组件样式与基础微交互组件 |
+| [01 原型校准](tasks/01-prototype-alignment.md) | 离线 5 工作台交互原型与用户书面确认 | 无 | 本 Change 的 `prototype/**`、`prototype-review.md`、`decisions.md`、`design.md` |
+| [02 统一 Apple 物理动效令牌与零重排基础](tasks/02-motion-tokens-and-reduced-motion-engine.md) | 物理弹簧 `linear()` 令牌、精细化减少动效（不冻 Spinner）、清零 5 处重排动效、去除全局 `display: none` 吞说明 | [01](tasks/01-prototype-alignment.md) 的 `decisions.md`（D03 定稿曲线）与 `prototype-review.md` | `packages/ui` 令牌、基础/组件样式与基础微交互组件 |
 | [03 唯一自适应 Toast、可打断模态与锚定浮层原语](tasks/03-overlays-popovers-and-interruptible-primitives.md) | 唯一明暗自适应 `WorkbenchToaster`、可打断 `Dialog`、`AnchoredPopover`/`ContextMenu`、触屏边滑与滑出抽屉、删除孤立双轨组件 | [02](tasks/02-motion-tokens-and-reduced-motion-engine.md) 的令牌与减少动效基础 | `packages/ui` 浮层、抽屉、主从、交叉切换与反馈组件 |
 | [04 工作台壳层减噪、首页、命令面板、通知与 Web/H5](tasks/04-shell-chrome-home-and-web-h5-ergonomics.md) | 壳层减噪、去假箭头、无重载切 Vault、`QuickCapture` 保草稿、`CommandPalette` 稳态、首页/通知统一、Web/H5 安全区与 320px 零溢出 | [02](tasks/02-motion-tokens-and-reduced-motion-engine.md)、[03](tasks/03-overlays-popovers-and-interruptible-primitives.md) | `packages/workbench/src/{shell,home,command-palette,notifications,launch}`、`packages/workbench-app`、`apps/web`、`apps/desktop` |
 | [05 系统设置、插件中心、健康中心与能力网关](tasks/05-settings-plugins-health-and-gateway-ux.md) | 乐观滑块/主题、Host 渐进显露、一步导出、Web macOS 快捷键、插件/健康/网关术语净化与错误/弹窗闭环 | [02](tasks/02-motion-tokens-and-reduced-motion-engine.md)、[03](tasks/03-overlays-popovers-and-interruptible-primitives.md)（与 [04](tasks/04-shell-chrome-home-and-web-h5-ergonomics.md) 共享顶层 Toaster 约定） | `packages/workbench/src/{settings,plugins,health,gateway}` |
@@ -74,7 +74,7 @@ flowchart LR
 
 | 规格要求 / 交付目标 | 实现归属 | 验证归属与入口 |
 | --- | --- | --- |
-| S01 物理动效令牌、精细减少动效、零重排基础 | [01](tasks/01-prototype-alignment-and-gemini-advisory.md)（曲线定稿）、[02](tasks/02-motion-tokens-and-reduced-motion-engine.md) | `02` 定向单测 + `12` Performance trace & 双路径减少动效实测 |
+| S01 物理动效令牌、精细减少动效、零重排基础 | [01](tasks/01-prototype-alignment.md)（曲线定稿）、[02](tasks/02-motion-tokens-and-reduced-motion-engine.md) | `02` 定向单测 + `12` Performance trace & 双路径减少动效实测 |
 | S02 唯一自适应 Toast、可打断模态、锚定浮层、删双轨组件 | [03](tasks/03-overlays-popovers-and-interruptible-primitives.md)（并由 `04`/`05`/`06`/`07`/`08`/`10` 清理各自多余 Toaster） | `03` 定向单测 + `12` 连点打断 & 边缘翻转 & 深浅色 Toast 实测 |
 | S03 壳层减噪、无闪切 Vault、搜索稳态、Web/H5 手机体验 | [04](tasks/04-shell-chrome-home-and-web-h5-ergonomics.md) | `04` 定向单测 + `12` 320/390/820/1280px 桌面/H5 走查与 E2E |
 | S04 系统设置、插件中心、健康中心、能力网关一致性 | [05](tasks/05-settings-plugins-health-and-gateway-ux.md) | `05` 定向单测 + `12` 乐观保存/错误恢复/一步导出 E2E |
@@ -84,7 +84,7 @@ flowchart LR
 | S08 Automations 术语统一与反馈闭环 | [09](tasks/09-automations-ux-and-state-motion.md) | `09` 定向单测 + `12` 窄/短屏无双滚动条与 Toast/弹窗退场 E2E |
 | S09 Mail 智能接入与 Ledger 丝滑记账 | [10](tasks/10-mail-and-ledger-ux-motion.md) | `10` 定向单测 + `12` 域名识别/即时筛选/ECharts 动效实测 |
 | S10 Safe / SSH / HomeCLI / Versioning 体验与动效 | [11](tasks/11-safe-ssh-homecli-and-versioning-ux-motion.md) | `11` 定向单测 + `12` 倒计时/活跃终端保护/默认 Agent/窄屏 diff 走查 |
-| 跨切片约束：沿用已签原型 | [01](tasks/01-prototype-alignment-and-gemini-advisory.md) | `prototype-review.md` & `decisions.md` |
+| 跨切片约束：沿用已签原型 | [01](tasks/01-prototype-alignment.md) | `prototype-review.md` & `decisions.md` |
 | 跨切片约束：亲手用一遍、性能自测、独立 GPT 审查、合并三平台上线 | [12](tasks/12-integrated-verification-gpt-review-and-release.md) | 根 `evidence.md` + `temp/dev/...` 帧与 trace + GPT 终版 SHA 复核 + 三平台 CI |
 
 ---

@@ -36,7 +36,7 @@ Huhu 已具备桌面与独立 Web/H5 双宿主及 10 大完整业务模块，但
   1. `tokens.css` 与 `MOTION_TOKENS` 暴露统一的物理弹簧曲线（`linear()` + `cubic-bezier` 回退）与 `instant/fast/exit/enter/peer/move/settle/reducedFade` 语义时长，所有重复旋转 keyframes（`spin`/`execution-spin`/`hu-mail-refresh-spin`）收敛为唯一 `hu-spin`，消除全仓散落硬编码时长/曲线。
   2. 减少动效开启时（同步覆盖 `html[data-motion="reduced"]`、`@media (prefers-reduced-motion: reduce)` 及 `::before`/`::after`/`::backdrop` 伪元素）：取消空间位移、缩放、弹跳与装饰性循环，**保留** 80ms 轻柔透明度交叉、按钮/链接色值反馈与可辨认的加载状态（Spinner 绝不冻死为静止缺口圆）。播放途中切换偏好时，在途动画立刻落到合法终态。
   3. 清除全部 5+ 处布局重排/高代价重绘动效：`collapsible-header.css` 不再动画 `font-size`；`ChoiceSegmented` 改用 `translateX() scaleX()` 且首帧静默不误滑；`toggle.css` 改 `scaleX()`；`MasterDetailPane` 改轻量 `::after` 遮罩层 `opacity`（废除 `filter: brightness`）；`MonitorSidebar` 柱条改 `scaleY()`；`swipe-categories.css` 闲置态不再常驻 `will-change`。
-- **体验依据**：需经 [tasks/01](tasks/01-prototype-alignment-and-gemini-advisory.md) 交互原型曲线实验室确认后锁定精确 `linear()` 参数。
+- **体验依据**：需经 [tasks/01](tasks/01-prototype-alignment.md) 交互原型曲线实验室确认后锁定精确 `linear()` 参数。
 
 ### S02 — 唯一自适应 Toast、可打断模态与锚定浮层原语
 - **条件**：用户在任意模块触发提示、打开/快速连点关闭对话框、展开下拉菜单/右键菜单/日期选择/搜索下拉或复制文本。
