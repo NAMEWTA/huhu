@@ -525,7 +525,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         tasksOpen: z.number(),
         inboxPending: z.number(),
         notes: z.number(),
-        rulesEnabled: z.number(),
+        plansEnabled: z.number(),
         recentNotes: z.array(RecentNote),
         enabled: z.object({ tasks: z.boolean(), inbox: z.boolean(), notes: z.boolean(), automations: z.boolean(), homecli: z.boolean() }),
       }),
@@ -539,14 +539,14 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         const today = await ask<{ id: string }[]>("tasks.list", { category: "today", status: ["open"] }, []);
         const inbox = await ask<{ id: string }[]>("inbox.list", { status: "pending" }, []);
         const notesList = await ask<{ path: string; title: string }[]>("notes.list", { filter: "all" }, []);
-        const rules = await ask<{ data: { enabled: boolean } }[]>("automations.list", {}, []);
+        const plans = await ask("automations.plans.summary", {}, { enabled: 0 });
         return {
           vault: { id: vault.id, name: vault.info.name },
           tasksToday: today.length,
           tasksOpen: open.length,
           inboxPending: inbox.length,
           notes: notesList.length,
-          rulesEnabled: rules.filter((r) => r.data.enabled).length,
+          plansEnabled: plans.enabled,
           recentNotes: await recentNotes(notesList, async (relative) => (await ask("notes.read", { path: relative }, { text: "" })).text),
           enabled: { tasks: plugins.isEnabled("tasks"), inbox: plugins.isEnabled("inbox"), notes: plugins.isEnabled("notes"), automations: plugins.isEnabled("automations"), homecli: plugins.isEnabled("homecli") },
         };

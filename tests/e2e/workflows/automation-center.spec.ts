@@ -321,6 +321,8 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
     await engineReady(page);
     const [space] = await call<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list", {});
     if (!space) throw new Error("缺少本地工作区");
+    const initial = await call<{ enabled: number }>(page, "automations.plans.summary", {});
+    const originalSessions = new Set((await call<{ id: string }[]>(page, "homecli.sessions.list", {})).map(({ id }) => id));
     await openPlanDirectory(page);
     const dialog = await draftDialog(page, domain.terminal);
     await dialog.getByRole("combobox", { name: "本机工作区" }).selectOption(space.id);
@@ -338,6 +340,7 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
     expect(plans).toHaveLength(1);
     const plan = plans[0]!;
     expect(plan.state).toBe("blocked");
+    expect(await call(page, "home.summary", {})).toMatchObject({ plansEnabled: initial.enabled + 1 });
     await approval.getByRole("button", { name: "批准此命令" }).click();
     await expect(approval.getByRole("status")).toHaveText("本机已批准此命令。");
     await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
@@ -353,6 +356,8 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
     expect(await call(page, "automations.plans.runNow", operation(plan))).toMatchObject({ outcome: "not-accepted" });
     expect(await history(page, plan)).toHaveLength(1);
     expect((await detail()).effects[0]?.domainRef?.id).toBe(sessionId);
+    const sessions = await call<{ id: string }[]>(page, "homecli.sessions.list", {});
+    expect(sessions.map(({ id }) => id).filter((id) => !originalSessions.has(id))).toEqual([sessionId]);
   } finally {
     await close();
   }
