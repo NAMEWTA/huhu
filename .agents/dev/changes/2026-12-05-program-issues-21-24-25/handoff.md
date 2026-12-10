@@ -2,6 +2,10 @@
 
 **12 月 10 日 #28 用户定案。** 共享终端只接收普通变量，移除专用凭据启动入口。交互终端和自动化固定命令都不能从凭据库提取变量。已有凭据不复制、不迁移、不删除。普通环境可直接启动、按原程序回显，并在 Engine 重启后按原会话回读。 [决定记录](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)
 
+## 12 月 11 日 02:12
+
+已将版本同步为 0.0.4。三个实施者的末端提交均在集成历史中，已关闭其 HC 会话并移除额外检出。Linux CLI 已实证停机到期记为错过，同一计划改期后在线投递一次，重启回读原发生。Linux Electron 千条任务详情在 60Hz 下的十二组开合均通过。独立 Web 收件箱在单行窗口化后，浅色跨断点慢帧为 9/180，深色为 6/180。已合入壳层在断点同步隐藏导航栏的修复，等原条件复测。公开 Release、统一归档和五项关单仍待整体验收。[CLI](../../../../temp/dev/2026-12-10-seven-release/plan-real-apps-cli-test-engine-lifecycle.test.ts.log) · [桌面性能](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md) · [Web 复测前的原始结果](../../../../temp/dev/2026-12-10-seven-release/geometry-row-browser.log)
+
 ## 12 月 11 日 01:44
 
 任务详情已在完整淡入和可编辑状态的口径下测到六组打开慢帧均低于 5%；三组关闭恰为 5.00%。收件箱共享窗口化已通过三密度滚轮和跨组键盘、批选、H5 直达第 501 条与原控件返焦。账本的六种交互两主题均通过。首轮七项原型实屏走查发现邮件地址折行与计划技术字段占首屏，邮件已通过双端重拍。旧基线 Electron 已实采 288 格；旧 Web 的登录与设置支持范围正在以原版服务复核。已回收 t2f6、t2f4 的 HC，t2f4 检出已移除；t2f6 原检出仍用于历史 Web 制品。公开正式版为 v0.0.3，远端 main 为 `c38e8c9443a3`，五个 Issue 均为 OPEN。[性能原始指标](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md) · [七项图对](../2026-12-06-whole-project-ux-and-apple-motion/evidences/01-prototype-alignment.md) · [收件箱窗口旅程](../../../../temp/dev/2026-12-10-seven-release/window-presence-inbox-long-list.log)
