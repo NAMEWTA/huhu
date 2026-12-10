@@ -20,7 +20,7 @@ export async function sampleH5Inbox(page: Page, evidence: UxMotionEvidence) {
   const pane = page.getByTestId("inbox-pane");
   const back = pane.getByTestId("inbox-pane-back");
   const animations = '[data-testid="inbox-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail)';
-  const detailTitle = '[data-testid="inbox-pane"] .hu-master-detail-detail:not([inert]) .inbox-knowledge-inbox-detail-title';
+  const detailTitle = '[data-testid="inbox-pane"] .hu-master-detail-detail:not([inert]) [data-layer="active"] .inbox-knowledge-inbox-detail-title';
   const list = '[data-testid="inbox-pane"][data-detail="closed"] .hu-master-detail-master:not([inert])';
   await expect(pane).toHaveAttribute("data-layout", "stack");
   const search = pane.getByPlaceholder("搜索收集内容…");
@@ -28,6 +28,7 @@ export async function sampleH5Inbox(page: Page, evidence: UxMotionEvidence) {
   await expect(pane.locator('[data-record-id="cap-uxmotionrr"]').getByTestId("capture-item")).toBeInViewport();
   await search.clear();
   const first = pane.locator('[data-record-id="cap-uxmotion0"]').getByTestId("capture-item");
+  await first.scrollIntoViewIfNeeded();
   await expect(first).toBeInViewport();
   await evidence.measure(page, "h5-inbox-detail", async (record) => {
     for (const index of [0, 1, 2]) {
@@ -245,14 +246,14 @@ export async function sampleWidthInterruption(page: Page, evidence: UxMotionEvid
   await enterMotionModule(page, "收件箱");
   const pane = page.getByTestId("inbox-pane");
   const row = (index: number) => pane.locator(`[data-record-id="cap-uxmotion${index}"]`).getByTestId("capture-item");
-  const detail = '[data-testid="inbox-pane"] .hu-master-detail-detail:not([inert]) .inbox-knowledge-inbox-detail-title';
+  const detail = '[data-testid="inbox-pane"] .hu-master-detail-detail:not([inert]) [data-layer="active"] .inbox-knowledge-inbox-detail-title';
   const nextTitle = "UX12 收件 1";
   const resizes: { resizedAtMs: number; animationInProgress: boolean }[] = [];
   evidence.observe("inboxWidthInterruptions", resizes);
   await evidence.measure(page, "inbox-width-interruption", async (record) => {
     await expect(pane).toHaveAttribute("data-layout", "split");
     await row(0).click();
-    await expect(pane.locator(detail)).toHaveText("UX12 收件 0");
+    await expect(page.locator(detail)).toHaveText("UX12 收件 0");
     const point = await motionPoint(row(1));
     try {
       await record(
@@ -261,7 +262,7 @@ export async function sampleWidthInterruption(page: Page, evidence: UxMotionEvid
           {
             label: "inbox-open-while-resizing",
             feedback: { selector: detail, text: nextTitle },
-            settled: { selector: '[data-testid="inbox-pane"][data-layout="stack"] .hu-master-detail-detail:not([inert]) .inbox-knowledge-inbox-detail-title', text: nextTitle },
+            settled: { selector: '[data-testid="inbox-pane"][data-layout="stack"] .hu-master-detail-detail:not([inert]) [data-layer="active"] .inbox-knowledge-inbox-detail-title', text: nextTitle },
             animations: '[data-testid="inbox-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail)',
           },
           async () => {
@@ -276,7 +277,7 @@ export async function sampleWidthInterruption(page: Page, evidence: UxMotionEvid
         ),
       );
       await expect(pane).toHaveAttribute("data-layout", "stack");
-      await expect(pane.locator(detail)).toHaveText(nextTitle);
+      await expect(page.locator(detail)).toHaveText(nextTitle);
     } finally {
       await page.setViewportSize(wide);
     }
