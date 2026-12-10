@@ -3,6 +3,7 @@ import {
   ActionMenu,
   Banner,
   IconButton,
+  useRetainedValue,
   useWorkbenchFeedback,
   type MenuAction,
   Button,
@@ -19,7 +20,7 @@ import {
   SortableList,
   type DateRange,
 } from "@huhu/ui";
-import { host, useCapability } from "@huhu/workbench";
+import { host, useCapability, useEngine } from "@huhu/workbench";
 import { CircleAlert, ListFilter, MoreHorizontal, Plus, RotateCcw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
@@ -97,6 +98,7 @@ export function RecordsSection({
 }) {
   const dialogForm = useId();
   const [picked, setPicked] = useState<Pick<RecordFilters, "types" | "accountIds">>({});
+  const { vaultId } = useEngine();
   const [dates, setDates] = useState<DateRange | null>(null);
   const [offset, setOffset] = useState<boolean>();
   const includeOffset = offset !== false;
@@ -125,6 +127,13 @@ export function RecordsSection({
   const page = paging.key === filterKey ? paging.page : 1;
   const setPage = (next: number) => setPaging({ key: filterKey, page: next });
   const records = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, filters, page, pageSize });
+  const { query: _query, ...scopeFilters } = filters;
+  const rowScope = JSON.stringify([vaultId, book.id, page, scopeFilters]);
+  // A text query can begin while an existing row owns an open menu. Keep its
+  // anchor until the same page supplies the replacement rows, keyed by record ID.
+  const lastRows = useRetainedValue(records.data && !records.isError ? { scope: rowScope, data: records.data } : undefined);
+  const updating = records.isPending && lastRows?.scope === rowScope;
+  const data = records.data ?? (updating ? lastRows?.data : undefined);
   const [editor, setEditor] = useState<Editor>();
   const [attachment, setAttachment] = useState<string>();
   const [financialRecord, setFinancialRecord] = useState<RecordView>();
@@ -148,7 +157,6 @@ export function RecordsSection({
     [book.id],
   );
   const locked = readOnly || book.status === "archived";
-  const data = records.data;
   if (paging.key !== filterKey) {
     setPage(1);
     setSelection([]);
@@ -180,11 +188,12 @@ export function RecordsSection({
   }
 
   function changeSelection(keys: ReadonlySet<string>) {
-    if (!data) return;
+    const confirmed = records.data;
+    if (!confirmed) return;
     setSelection((previous) => {
       const kept = previous.filter(({ record }) => keys.has(record.id));
       const keptIds = new Set(kept.map(({ record }) => record.id));
-      return [...kept, ...data.rows.filter(({ record }) => keys.has(record.id) && !keptIds.has(record.id))];
+      return [...kept, ...confirmed.rows.filter(({ record }) => keys.has(record.id) && !keptIds.has(record.id))];
     });
   }
 
@@ -435,7 +444,7 @@ export function RecordsSection({
       <section className="ledger-record-table">
         <div className="hu-toolbar">
           <h3>流水明细</h3>
-          {data && !records.isError ? <p role="status">{data.total} 笔</p> : null}
+          {data && !records.isError ? <p role="status">{updating ? "正在更新流水…" : `${data.total} 笔`}</p> : null}
         </div>
         {data?.totals.length && !records.isError ? (
           <ul className="ledger-record-totals" aria-label="筛选汇总">
@@ -452,7 +461,7 @@ export function RecordsSection({
           label="流水明细"
           rows={records.isError ? [] : (data?.rows.filter(({ record }) => record.id !== pendingDelete) ?? [])}
           rowKey={(row) => row.record.id}
-          loading={records.isPending}
+          loading={records.isPending && !data}
           loadingLabel="正在读取流水…"
           empty={
             records.error ? (
@@ -553,11 +562,11 @@ export function RecordsSection({
         />
         {data && !records.isError ? (
           <div className="hu-toolbar" aria-label="分页">
-            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            <Button disabled={updating || page <= 1} onClick={() => setPage(page - 1)}>
               上一页
             </Button>
             <span>第 {page} 页</span>
-            <Button disabled={page * pageSize >= data.total} onClick={() => setPage(page + 1)}>
+            <Button disabled={updating || page * pageSize >= data.total} onClick={() => setPage(page + 1)}>
               下一页
             </Button>
           </div>
