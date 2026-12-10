@@ -13,22 +13,22 @@ const prefersDark = (): boolean => typeof window.matchMedia === "function" && wi
 /** 主题预览卡：用局部 data-theme / data-mode 套用对应主题，渲染一个迷你工作台；不使用任何硬编码的预览色。 */
 function ThemeMini({ theme, mode }: { theme: ThemeId; mode: "light" | "dark" }) {
   return (
-    <div className="shell-theme-mini" data-theme={theme} data-mode={mode} aria-hidden>
-      <div className="shell-theme-mini-side">
+    <span className="shell-theme-mini" data-theme={theme} data-mode={mode} aria-hidden>
+      <span className="shell-theme-mini-side">
         <i />
         <i />
         <i />
-      </div>
-      <div className="shell-theme-mini-main">
+      </span>
+      <span className="shell-theme-mini-main">
         <strong>{THEMES[theme].name}</strong>
         <span />
         <span />
-        <div className="shell-theme-mini-row">
+        <small className="shell-theme-mini-row">
           <b>主按钮</b>
           <em>标签</em>
-        </div>
-      </div>
-    </div>
+        </small>
+      </span>
+    </span>
   );
 }
 

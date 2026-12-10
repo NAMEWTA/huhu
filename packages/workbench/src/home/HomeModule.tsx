@@ -208,13 +208,13 @@ function MetricsCard({ title, onNavigate }: { title: Instance["title"]; onNaviga
   const metric = (testId: string, icon: ReactNode, [label, unit]: readonly [string, string], value: number, target: string) => (
     <ContentButton variant="property" data-testid={testId} onClick={() => onNavigate(target)}>
       {icon}
-      <div className="hu-dashboard-metric-value">
+      <span className="hu-dashboard-metric-value">
         <span>{label}</span>
         <strong>
           {value}
           <small>{unit}</small>
         </strong>
-      </div>
+      </span>
       <ChevronRight size={14} aria-hidden />
     </ContentButton>
   );

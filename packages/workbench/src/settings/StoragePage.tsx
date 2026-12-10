@@ -496,7 +496,7 @@ function FileBrowser({ files, loading, error }: { files: ManagedFile[]; loading:
             />
           ) : null}
           {visible.slice(0, 500).map((f) => (
-            <ContentButton key={f.path} variant="navigation" aria-current={selected === f.path || undefined} aria-pressed={selected === f.path} data-testid="storage-file" onClick={() => setSelected(f.path)}>
+            <ContentButton key={f.path} variant="navigation" aria-current={selected === f.path || undefined} data-testid="storage-file" onClick={() => setSelected(f.path)}>
               {f.path.endsWith(".json") ? <Braces size={15} aria-hidden /> : <FileText size={15} aria-hidden />}
               <span>
                 <strong>{f.path.split("/").at(-1)}</strong>
