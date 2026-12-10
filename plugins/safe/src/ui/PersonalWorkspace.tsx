@@ -247,6 +247,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   function finishSave(receipt: SaveReceipt) {
     const signal = lifetime.current?.signal;
     if (!signal || signal.aborted) return;
+    catalogEpoch.current++;
     setEditor(null);
     setSaved(true);
     const sameEntry = entry?.entryId === receipt.entryId;
