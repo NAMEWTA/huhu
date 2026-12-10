@@ -218,7 +218,7 @@ async function openNarrowDrawer() {
   expect(drawer.open).toBe(false);
   await act(async () => toggle.click());
   expect(drawer.open).toBe(true);
-  expect(drawer.dataset.side).toBe("left");
+  expect(drawer.dataset.side).toBe("right");
   return { drawer, toggle };
 }
 
