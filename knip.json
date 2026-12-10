@@ -18,7 +18,7 @@
         "playwright.visual.config.ts"
       ],
       "ignoreBinaries": ["volta", "magick"],
-      "ignoreDependencies": ["pdfjs-dist/package.json"]
+      "ignoreDependencies": ["pdfjs-dist"]
     },
     "packages/vault": {
       "entry": ["test/fixtures/*.mjs"],
