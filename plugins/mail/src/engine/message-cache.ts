@@ -1,6 +1,7 @@
 import { clearMailSearchProjections, mailSourceStamp, readMailProjection, removeMailProjections, saveMailProjection } from "./mail-projection.js";
 import { mailRequestId, mailTool, requireMailCaller } from "./tool-access.js";
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { lstatSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
 import { bindCapability, CredentialError, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
@@ -682,6 +683,15 @@ export function registerMessageCache(
       if (accounts!.readDefinition(input.accountId)?.revision !== generation.revision) throw new MailAccountError("mailbox-changed");
     };
     const before = readSnapshot(files, input);
+    // A cursor or UIDVALIDITY change is distinct from messages appearing, changing or disappearing.
+    const contentChanged = (snapshot: Snapshot) => {
+      const previous = visibleMailboxEntries(before.snapshot);
+      const current = visibleMailboxEntries(snapshot);
+      return previous.length !== current.length || current.some((entry, index) => {
+        const old = previous[index]!;
+        return old.source !== entry.source || !isDeepStrictEqual(old.summary, entry.summary);
+      });
+    };
     const marked = readOverrides(files, input.accountId).ids;
     const oldImap = before.record?.format === 1 ? before.record : before.record?.imap;
     const cachedGmail = before.record?.format === 2 ? before.record.gmail : undefined;
@@ -715,7 +725,7 @@ export function registerMessageCache(
         const next: CacheRecord = { format: 2, active: "gmail", gmail: snapshot, ...(oldImap && { imap: oldImap }) };
         const mailboxChanged = Boolean(before.snapshot && (!activeGmail || !previous || gmail.initial));
         await publishSync(input, next, before.record, before.version, signal, assertCurrent, mailboxChanged);
-        return { message: snapshot.message?.summary ?? null, mailboxChanged, sync: snapshotStatus(next), more: false, idle: undefined };
+        return { message: snapshot.message?.summary ?? null, mailboxChanged, contentChanged: contentChanged(snapshot), sync: snapshotStatus(next), more: false, idle: undefined };
       }
     }
     if (identity?.route === "graph") {
@@ -766,7 +776,7 @@ export function registerMessageCache(
         const checkpoint: CacheRecord = oldImap && !activeGraph ? { format: 3, active: "imap", imap: oldImap, graph: snapshot } : { format: 3, active: "graph", graph: snapshot, ...(oldImap && { imap: oldImap }) };
         await write(input, checkpoint, before.version, signal, assertCurrent);
         assertCurrent();
-        return { message: activeSnapshot(checkpoint).message?.summary ?? null, mailboxChanged: false, sync: snapshotStatus(checkpoint), more: true, idle: undefined };
+        return { message: activeSnapshot(checkpoint).message?.summary ?? null, mailboxChanged: false, contentChanged: false, sync: snapshotStatus(checkpoint), more: true, idle: undefined };
       }
       const entries = await apiEntries(input, "graph", graph, binding, oldEntries, marked);
       const carried = new Set(previous?.pendingNotices);
@@ -812,7 +822,7 @@ export function registerMessageCache(
       const mailboxChanged = Boolean(before.snapshot && (!activeGraph || !previous || graph.initial));
       assertCurrent();
       await publishSync(input, next, before.record, before.version, signal, assertCurrent, mailboxChanged);
-      return { message: snapshot.message?.summary ?? null, mailboxChanged, sync: snapshotStatus(next), more: graph.pending.length > 0, idle: undefined };
+      return { message: snapshot.message?.summary ?? null, mailboxChanged, contentChanged: contentChanged(snapshot), sync: snapshotStatus(next), more: graph.pending.length > 0, idle: undefined };
     }
     const makeRecord = (snapshot: ImapSnapshot): CacheRecord => {
       if (fallback) return { format: 2, active: "imap", imap: snapshot, ...(cachedGmail && { gmail: cachedGmail }), fallback };
@@ -876,7 +886,7 @@ export function registerMessageCache(
     const next = makeRecord(snapshot);
     await publishSync(input, next, before.record, version, signal, assertCurrent, activeApi);
     const idle = result.canIdle && !result.more && input.folder.toLowerCase() === "inbox" ? { folder: input.folder, uidValidity: result.uidValidity, through: result.through } : undefined;
-    return { message: snapshot.message?.summary ?? null, mailboxChanged: mailboxChanged || activeApi, sync: snapshotStatus(next), more: result.more, idle };
+    return { message: snapshot.message?.summary ?? null, mailboxChanged: mailboxChanged || activeApi, contentChanged: contentChanged(snapshot), sync: snapshotStatus(next), more: result.more, idle };
   }
 
   function refresh(input: Mailbox, signal: AbortSignal, expectedRevision?: string) {

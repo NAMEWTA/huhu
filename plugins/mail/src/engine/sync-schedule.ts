@@ -155,16 +155,16 @@ export function registerMailSyncSchedule(
         if (accounts.visibleDefinition(accountId)?.revision !== revision) return skipped("account-changed", "邮箱账户配置已变化");
         try {
           let more: boolean;
-          let mailboxChanged = false;
+          let folderUpdated = false;
           do {
             assertAdmissible();
             const result = await messages.refresh({ accountId, folder: folder.path }, signal);
             more = result.more;
-            mailboxChanged ||= result.mailboxChanged;
+            folderUpdated ||= result.mailboxChanged || result.contentChanged;
             idle ??= result.idle;
           } while (more);
           succeeded++;
-          if (mailboxChanged) updated++;
+          if (folderUpdated) updated++;
         } catch (error) {
           signal.throwIfAborted();
           assertAdmissible();
