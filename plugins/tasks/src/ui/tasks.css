@@ -855,18 +855,16 @@
   .tasks-groupbox[hidden] {
     display: none;
   }
-  .tasks-row-wrap {
-    --tasks-row-min-height: 57px;
-  }
   .tasks-row-wrap + .tasks-row-wrap {
     border-block-start: 1px solid var(--line);
   }
   .tasks-swipe {
+    --tasks-row-min-height: 57px;
     background: var(--panel);
   }
   @supports (content-visibility: auto) {
-    /* Skip the whole offscreen row, including the swipe shell. Expanded chains and animated rows need real geometry. */
-    .tasks-groupbox > .tasks-row-wrap:nth-child(n + 17):not(:focus-within, :has(> .tasks-swipe:is([data-open], [data-armed], [data-collapsing]), > [id])) {
+    /* Keep the first rows and the height-measured dependency tracks in normal layout. */
+    .tasks-groupbox > .tasks-row-wrap:nth-child(n + 33) > .tasks-swipe:not(:focus-within, [data-open], [data-armed], [data-collapsing]) {
       content-visibility: auto;
       contain-intrinsic-block-size: auto var(--tasks-row-min-height);
     }
