@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import {
+  DOMAIN_AUTOMATION_ACTIONS,
   AutomationObjectRefSchema,
   PlanCreateInputSchema,
   PlanDetailSchema,
@@ -97,6 +98,7 @@ export interface PlanServiceOptions {
   callerGrants?: (caller: PlanCaller) => PolicyPrincipal["permissions"];
   /** Actions whose production execution has moved to the new scheduler. */
   canSchedule?: (actionId: string) => boolean;
+  fixedTerminalAvailability?: (plan: Plan) => PlanAvailability;
 }
 
 interface CallerAccess {
@@ -244,7 +246,13 @@ export class PlanService {
     return this.domainAvailability(plan, action);
   }
 
+  fixedTerminalPlan(planId: string): Plan | undefined {
+    const plan = this.database.read((db) => getPlan(db, planId)?.plan);
+    if (plan && plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal && !plan.retiredAt && plan.createdBy[0] === this.instance && this.ownerAvailability(plan.owner).state === "ready") return plan;
+  }
+
   private domainAvailability(plan: Plan, action: RegisteredAutomationAction | undefined): PlanAvailability {
+    if (plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal) return this.options.fixedTerminalAvailability?.(plan) ?? blocked("needs-adjustment");
     if (action?.availability) {
       const configuration = resolvePlanConfiguration(plan, action.definition);
       if (configuration) return action.availability({ target: plan.target, params: configuration.params });
@@ -340,7 +348,7 @@ export class PlanService {
     if (!isWorkbenchCaller(caller.caller)) throw errors.permissionDenied("查看工作台计划摘要");
     const { principal } = this.access(caller, "read");
     const sources = this.currentSources(principal);
-    const dynamicActions = this.registry.listActions().filter((action) => action.availability).map((action) => action.definition.actionId);
+    const dynamicActions = this.registry.listActions().filter((action) => action.availability || action.definition.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal).map((action) => action.definition.actionId);
     const gate = this.options.scheduleState?.() ?? { paused: false, changedAt: null };
     return this.database.read((db) => {
       const { enabled, blocked, nextId } = readHomeCounts(db, sources, dynamicActions, gate, this.vault.vaultId);
