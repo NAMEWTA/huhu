@@ -1,7 +1,7 @@
 import type { TaskDto } from "@huhu/contracts";
 import { Button, Dialog, Field, IconButton, Select } from "@huhu/ui";
 import { CornerDownRight, Plus, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useDependencyEdit } from "./dependency-edit.js";
 import { t } from "./i18n.js";
 
@@ -19,8 +19,9 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
   const addBefore = useRef<HTMLButtonElement>(null);
   const addAfter = useRef<HTMLButtonElement>(null);
   const returnAfterRemove = useRef<HTMLButtonElement>(null);
-  const byId = new Map(tasks.map((row) => [row.id, row]));
   const relatedIds = { before: task.prerequisiteIds, after: task.dependentIds };
+  const hasRelations = task.prerequisiteIds.length + task.dependentIds.length > 0;
+  const byId = useMemo(() => (hasRelations ? new Map(tasks.map((row) => [row.id, row])) : null), [hasRelations, tasks]);
   const canEdit = writable && !task.readOnly;
 
   function optionsFor(direction: Direction) {
@@ -86,7 +87,7 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
             {relatedIds[direction].length ? (
               <ul>
                 {relatedIds[direction].map((id) => {
-                  const related = byId.get(id);
+                  const related = byId?.get(id);
                   const title = related?.title ?? id;
                   const removable = canEdit && (direction === "before" || (related && !related.readOnly && !related.recoveryProblem));
                   return (
