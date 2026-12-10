@@ -1,7 +1,7 @@
 import type { TaskDto } from "@huhu/contracts";
 import { Banner, Button, EmptyState, IconButton } from "@huhu/ui";
 import { Ellipsis, ListTodo, PanelLeft, SlidersHorizontal } from "lucide-react";
-import { memo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { DependencyIndex } from "../shared/dependency-index.js";
 import { RailList, RailNote, useRail } from "./TaskFolderViews.js";
 import { TaskCalendar } from "./TaskCalendar.js";
@@ -216,8 +216,20 @@ function NextRows({ tasks, data, selectedId, fresh }: NextRowProps) {
   const layout = previous.tasks === tasks ? previous : groupNextRows(tasks, previous);
   if (layout !== previous) setLayout(layout);
 
+  // Only expandable chains can reference a selection outside their own batch.
+  const chainBatches = useMemo(() => {
+    const keys = new Set<number>();
+    for (const { key, start, end } of layout.batches) {
+      if (tasks.slice(start, end).some(data.hasFollowing)) keys.add(key);
+    }
+    return keys;
+  }, [layout, tasks, data.hasFollowing]);
   const selectedIndex = selectedId === null ? -1 : tasks.findIndex(({ id }) => id === selectedId);
-  return layout.batches.map(({ key, start, end }) => <NextBatch key={key} tasks={tasks} data={data} selectedId={selectedIndex >= start && selectedIndex < end ? selectedId : null} fresh={fresh} start={start} end={end} />);
+  return layout.batches.map(({ key, start, end }) => (
+    <NextDetailSelection.Provider key={key} value={chainBatches.has(key) ? selectedId : null}>
+      <NextBatch tasks={tasks} data={data} selectedId={selectedIndex >= start && selectedIndex < end ? selectedId : null} fresh={fresh} start={start} end={end} />
+    </NextDetailSelection.Provider>
+  ));
 }
 
 export function NextBody({
@@ -240,36 +252,34 @@ export function NextBody({
   onClearFilter(): void;
 }) {
   return (
-    <NextDetailSelection.Provider value={selectedId}>
-      <Content status={status}>
-        {sections.length === 0 ? (
-          <EmptyNote
-            text={filtered ? t.nextEmptyFiltered : t.nextEmpty}
-            action={
-              filtered ? (
-                <Button variant="ghost" controlSize="compact" data-testid="task-filter-clear" onClick={onClearFilter}>
-                  {t.seeAll}
-                </Button>
-              ) : null
-            }
-          />
-        ) : (
-          sections.map(({ group, tasks }) => (
-            <TaskGroup
-              key={group}
-              id={group}
-              label={t.groups[group]}
-              count={tasks.length}
-              collapsed={folds.isCollapsed(`next-${group}`)}
-              onToggle={() => folds.toggle(`next-${group}`)}
-              {...(group in TONE && { tone: TONE[group as keyof typeof TONE] })}
-            >
-              <NextRows tasks={tasks} data={data} selectedId={selectedId} fresh={fresh} />
-            </TaskGroup>
-          ))
-        )}
-      </Content>
-    </NextDetailSelection.Provider>
+    <Content status={status}>
+      {sections.length === 0 ? (
+        <EmptyNote
+          text={filtered ? t.nextEmptyFiltered : t.nextEmpty}
+          action={
+            filtered ? (
+              <Button variant="ghost" controlSize="compact" data-testid="task-filter-clear" onClick={onClearFilter}>
+                {t.seeAll}
+              </Button>
+            ) : null
+          }
+        />
+      ) : (
+        sections.map(({ group, tasks }) => (
+          <TaskGroup
+            key={group}
+            id={group}
+            label={t.groups[group]}
+            count={tasks.length}
+            collapsed={folds.isCollapsed(`next-${group}`)}
+            onToggle={() => folds.toggle(`next-${group}`)}
+            {...(group in TONE && { tone: TONE[group as keyof typeof TONE] })}
+          >
+            <NextRows tasks={tasks} data={data} selectedId={selectedId} fresh={fresh} />
+          </TaskGroup>
+        ))
+      )}
+    </Content>
   );
 }
 
