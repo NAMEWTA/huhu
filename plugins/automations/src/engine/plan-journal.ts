@@ -142,7 +142,7 @@ export function acknowledgeOccurrence(db: DatabaseSync, before: Occurrence, rece
   const refs = new Set(values.map((effect) => effect.operationRef));
   if (previous.length && (previous.length !== refs.size || previous.some((row) => !refs.has(String(row["operation_ref"]))))) return false;
   const state = receipt.state === "accepted" ? "running" : receipt.state === "partial" ? "completed" : receipt.state;
-  const next: Occurrence = { ...before, phase: "acknowledged", state: outcome === "skipped" ? "skipped" : outcome === "no-change" && state === "completed" ? "no-change" : state, reason: reason ?? null };
+  const next: Occurrence = { ...before, phase: "acknowledged", state: state === "completed" && outcome ? outcome : state, reason: reason ?? null };
   if (!updateOccurrence(db, before, next, retryAt)) return false;
   const save = db.prepare(`
     INSERT INTO effects (effect_id, occurrence_id, operation_ref, payload)

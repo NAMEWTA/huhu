@@ -23,6 +23,7 @@ export interface AutomationPromptInput {
 
 export interface AutomationPromptSessions {
   hasSpace(spaceId: string): boolean;
+  hasProvider(provider: string): boolean;
   launch(spaceId: string, input: AutomationPromptInput, operationRef: string, signal: AbortSignal): Promise<void>;
   inspect(operationRef: string, signal: AbortSignal): Promise<import("./automation-plan-model.js").AutomationInspectResult>;
 }

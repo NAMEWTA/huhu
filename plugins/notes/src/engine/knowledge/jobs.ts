@@ -98,7 +98,7 @@ export function registerKnowledgeJobs(
   candidateStore: () => KnowledgeMemory,
 ) {
   let scheduler: AutomationPlanHost | undefined;
-  const running = new Map<string, AbortController>();
+  const running = new Map<string, { planId: string; controller: AbortController; assertAdmissible(): void }>();
   let queue: Promise<unknown> = Promise.resolve();
   const stageTarget = (name: Stage) => name === "compile" ? { kind: "wiki", id: api.vault.vaultId } : { kind: "knowledge-stage", id: name };
   const stagePlan = (name: Stage) => scheduler?.builtin(name === "compile" ? wikiDefinition : stageDefinition, stageTarget(name));
@@ -125,6 +125,16 @@ export function registerKnowledgeJobs(
 
   const maintenance = new KnowledgeMaintenance(api, catalog, candidateStore, model);
   api.events.subscribe((event) => {
+    if (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "automation-plan") {
+      for (const job of running.values()) {
+        if (job.planId !== event.payload.id) continue;
+        try {
+          job.assertAdmissible();
+        } catch {
+          job.controller.abort();
+        }
+      }
+    }
     if (event.type === "vault.fileChanged" || event.type === "knowledge.policyChanged" || (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "knowledge-use")) wakeDirty();
   });
   const wiki = new WikiCompiler(api, catalog, model);
@@ -372,21 +382,25 @@ export function registerKnowledgeJobs(
       };
       const perform: ScopedAutomationHandlers["execute"] = async ({ target, params }, context) => {
         const selected = wikiBuild ? "compile" : stage.parse(target.id);
-        return checkpoints.run(context, async () => {
-          const { occurrence, signal } = context;
-          const isCurrent = () => { try { signal.throwIfAborted(); context.assertAdmissible(); return true; } catch { return false; } };
-          const manualInput = params["manualInput"] ?? (wikiBuild && typeof params["collectionId"] === "string" ? { collectionId: params["collectionId"], mode: "incremental" } : undefined);
-          const runContext: KnowledgeRunContext = { ...occurrence.plan, occurrenceId: occurrence.occurrenceId, signal, isCurrent, wake: () => wakeStage(selected), ...(manualInput !== undefined && { manualInput }) };
-          const outcome = await execute(selected, runContext);
-          const recorded = readKnowledgeRecord(catalog.writer.snapshot(), resultPath(occurrence.occurrenceId), resultRecord)?.data;
-          return {
-            operationRef: occurrence.operationRef, domainRef: { kind: wikiBuild ? "wiki-run" : "knowledge-run", id: occurrence.occurrenceId },
-            state: outcome === "failed" ? "failed" : "completed",
-            ...(outcome === "skipped" && { outcome: "skipped" as const, reason: "knowledge-unavailable" }),
-            ...((recorded?.state === "no-op" || (!recorded && !wikiBuild && !outcome)) && { outcome: "no-change" as const }),
-            safeSummary: stages[selected].summary,
-          };
-        });
+        const { occurrence, signal } = context;
+        const isCurrent = () => { try { signal.throwIfAborted(); context.assertAdmissible(); return true; } catch { return false; } };
+        const manualInput = params["manualInput"] ?? (wikiBuild && typeof params["collectionId"] === "string" ? { collectionId: params["collectionId"], mode: "incremental" } : undefined);
+        const runContext: KnowledgeRunContext = { ...occurrence.plan, occurrenceId: occurrence.occurrenceId, signal, isCurrent, wake: () => wakeStage(selected), ...(manualInput !== undefined && { manualInput }) };
+        let outcome: KnowledgeRunOutcome | void;
+        try {
+          outcome = await execute(selected, runContext);
+        } catch (error) {
+          if (!signal.aborted) throw error;
+          outcome = "skipped";
+        }
+        const recorded = readKnowledgeRecord(catalog.writer.snapshot(), resultPath(occurrence.occurrenceId), resultRecord)?.data;
+        return {
+          operationRef: occurrence.operationRef, domainRef: { kind: wikiBuild ? "wiki-run" : "knowledge-run", id: occurrence.occurrenceId },
+          state: outcome === "failed" ? "failed" : "completed",
+          ...(outcome === "skipped" && { outcome: signal.aborted ? "cancelled" as const : "skipped" as const, reason: signal.aborted ? "knowledge-cancelled" : "knowledge-unavailable" }),
+          ...((recorded?.state === "no-op" || (!recorded && !wikiBuild && !outcome)) && { outcome: "no-change" as const }),
+          safeSummary: stages[selected].summary,
+        };
       };
       service.registerAction(action, {
         verifyObject: (_, target) => (wikiBuild ? target.id === api.vault.vaultId : stage.safeParse(target.id).success && target.id !== "compile") ? "allowed" : "not-owned",
@@ -398,11 +412,13 @@ export function registerKnowledgeJobs(
         execute(input, context) {
           const id = context.occurrence.occurrenceId;
           const controller = new AbortController();
-          running.set(id, controller);
-          const signal = AbortSignal.any([context.signal, controller.signal]);
-          const turn = queue.then(() => perform(input, { ...context, signal })).finally(() => running.delete(id));
-          queue = turn.catch(() => undefined);
-          return turn;
+          running.set(id, { planId: context.occurrence.plan.planId, controller, assertAdmissible: context.assertAdmissible });
+          const signal = AbortSignal.any([context.signal, lifetime, controller.signal]);
+          return checkpoints.run(context, () => {
+            const turn = queue.then(() => perform(input, { ...context, signal }));
+            queue = turn.catch(() => undefined);
+            return turn;
+          }).finally(() => running.delete(id));
         },
         async inspect(ref) { return checkpoints.inspect(ref); },
       });
@@ -487,7 +503,7 @@ export function registerKnowledgeJobs(
   api.defineCapability(bindCapability(cancel, (ctx, input) => {
     ctx.assertCapabilityCurrent?.();
     const active = running.get(input.jobId);
-    if (active) active.abort();
+    if (active) active.controller.abort();
     else if (!scheduler?.cancelOccurrence(input.jobId)) throw errors.notFound("知识任务");
     return { ...receiptId(ctx), state: "committed" as const };
   }));

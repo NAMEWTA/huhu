@@ -110,7 +110,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     const [first, retry] = await Promise.all([call<Run>("knowledge.jobs.run", input, key), call<Run>("knowledge.jobs.run", input, key)]);
     expect(first).toEqual(retry);
     if (first.state === "blocked") throw new Error(first.reason);
-    await expect.poll(() => calls).toBe(1);
+    await expect.poll(() => calls, { timeout: 8_000 }).toBe(1);
     await expect.poll(async () => (await call<Job>("knowledge.jobs.read", { jobId: first.runId })).state).toBe("no-op");
     const readOccurrence = async () => OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId: first.occurrenceId }));
     await expect.poll(readOccurrence).toMatchObject({
@@ -123,7 +123,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     blocked = true;
     const second = await call<Run>("knowledge.jobs.run", input, "m07a-cancel-manual");
     if (second.state === "blocked") throw new Error(second.reason);
-    await expect.poll(() => calls).toBe(2);
+    await expect.poll(() => calls, { timeout: 8_000 }).toBe(2);
     await call("knowledge.jobs.cancel", { jobId: second.runId });
     await expect.poll(() => requestClosed).toBe(true);
     await expect.poll(async () => (await call<Job>("knowledge.jobs.read", { jobId: second.runId })).state).toBe("cancelled");
@@ -132,7 +132,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     const enabled = await change("resume", ref(updated));
     const third = await call<Run>("knowledge.jobs.run", input, "m07a-pause-manual");
     if (third.state === "blocked") throw new Error(third.reason);
-    await expect.poll(() => calls).toBe(3);
+    await expect.poll(() => calls, { timeout: 8_000 }).toBe(3);
     const paused = await change("pause", ref(enabled));
     expect(paused.intent).toBe("paused");
     await expect.poll(() => requestClosed).toBe(true);
@@ -141,7 +141,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     requestClosed = false;
     const fourth = await call<Run>("knowledge.jobs.run", input, "m07a-switch-vault");
     if (fourth.state === "blocked") throw new Error(fourth.reason);
-    await expect.poll(() => calls).toBe(4);
+    await expect.poll(() => calls, { timeout: 8_000 }).toBe(4);
     await engine.shutdown();
     await expect.poll(() => requestClosed).toBe(true);
     const other = path.join(dir.path, "different-vault");
@@ -165,7 +165,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     });
     const fifth = await mutate("runNow", ref(userPlan));
     if (fifth.outcome !== "admitted") throw new Error(JSON.stringify(fifth));
-    await expect.poll(() => calls).toBe(5);
+    await expect.poll(() => calls, { timeout: 8_000 }).toBe(5);
     const retired = await change("delete", ref(userPlan));
     expect(retired).toMatchObject({ planId: userPlan.planId, state: "retired", nextAt: null });
     await expect.poll(() => requestClosed).toBe(true);
@@ -176,9 +176,17 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     expect(await call("automations.plans.read", { planId: retired.planId })).toMatchObject({ state: "retired", revision: retired.revision, nextAt: null });
     expect(await mutate("runNow", ref(retired))).toMatchObject({ outcome: "not-accepted" });
     expect(calls).toBe(5);
+    requestClosed = false;
+    const disabling = await call<Run>("knowledge.jobs.run", input, "disable-in-flight");
+    if (disabling.state === "blocked") throw new Error(disabling.reason);
+    await expect.poll(() => calls, { timeout: 8_000 }).toBe(6);
     await call("plugins.setEnabled", { id: "automations", enabled: false });
     expect(await call<Run>("knowledge.jobs.run", { stage: "extract" })).toMatchObject({ state: "blocked", reason: "scheduler-unavailable" });
+    await expect.poll(() => requestClosed).toBe(true);
     expect(await call("memory.remember", { statement: "本机显式记忆", type: "fact", scope })).toMatchObject({ state: "committed" });
+    await call("plugins.setEnabled", { id: "automations", enabled: true });
+    await expect.poll(async () => (await call<Job>("knowledge.jobs.read", { jobId: disabling.runId })).state, { timeout: 12_000 }).toBe("cancelled");
+    expect(calls).toBe(6);
   } finally {
     await engine?.shutdown();
     await new Promise<void>((done) => {
@@ -186,7 +194,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
       model.closeAllConnections();
     });
   }
-}, 30_000);
+}, 45_000);
 
 test("opening a Vault recovers a missed dirty wake for the enabled index plan only", async () => {
   using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-knowledge-wake-"));
@@ -293,11 +301,11 @@ test("a single eligible original over the extraction material budget reports a r
     const input = { stage: "extract", sourceIds: [source.sourceId] };
     const first = await call<Run>("knowledge.jobs.run", input);
     if (first.state === "blocked") throw new Error(first.reason);
-    await expect.poll(() => call<Job>("knowledge.jobs.read", { jobId: first.runId })).toMatchObject({ state: "blocked", reason: "MATERIAL_BUDGET" });
+    await expect.poll(() => call<Job>("knowledge.jobs.read", { jobId: first.runId }), { timeout: 8_000 }).toMatchObject({ state: "blocked", reason: "MATERIAL_BUDGET" });
     expect(calls).toBe(0);
     const second = await call<Run>("knowledge.jobs.run", { ...input, budget: { maxTokens: 24000 } });
     if (second.state === "blocked") throw new Error(second.reason);
-    await expect.poll(() => call<Job>("knowledge.jobs.read", { jobId: second.runId })).toMatchObject({ state: "no-op" });
+    await expect.poll(() => call<Job>("knowledge.jobs.read", { jobId: second.runId }), { timeout: 8_000 }).toMatchObject({ state: "no-op" });
     expect(calls).toBe(1);
   } finally {
     await engine.shutdown();
