@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
+import { productScreen } from "../helpers/a09/screens.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -81,11 +82,15 @@ test("桌面键盘选择普通启动环境，版本冲突保留原工作区", as
     await openMenu();
     await chooseTheme();
     expect(launchRequests).toHaveLength(1);
+    await productScreen(page, "28-shell-launch-options", { spaceId, profile: theme.name, provider: "shell", stage: "启动前" });
     await submit.press("Enter");
     await expect(tabs).toHaveCount(2);
     await assertTheme("fixture-apricot");
     expect(launchRequests).toHaveLength(2);
     expect(launchRequests[1]).toMatchObject({ capability: launch, input: { spaceId, baseVersion: oneTab.version, provider: "shell", environment: { id: profile.id, revision: profile.revision } } });
+
+    if (process.env["HUHU_A09_ROOT"]) await expect(tabs.and(page.locator('[aria-selected="true"]'))).toHaveCount(1);
+    await productScreen(page, "28-active-shell", { spaceId, profile: theme.name, output: "theme:<fixture-apricot>", stage: "已启动" });
 
     const before = await readWorkspace();
     const activeTab = tabs.and(page.locator('[aria-selected="true"]'));
