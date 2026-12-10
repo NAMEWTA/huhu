@@ -50,14 +50,14 @@ Linux amd64 服务发行包自带 Node 和 Web 工作台，可通过前台 CLI�
 
 ## 从源码开发
 
-需要 Node.js 24 或更高版本（[`.node-version`](.node-version) 指定 24）和 pnpm 12.10.1。构建 Linux 原生 PTY 辅助程序还需要 Go 1.26 或更高版本。用下面的命令安装依赖并启动 Electron 开发版。
+需要 Node.js 24 或更高版本（[`.node-version`](.node-version) 指定 24）和 pnpm 12.10.1。用下面的命令安装依赖并启动 Electron 开发版。
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-要验证依赖 Linux 原生 PTY 的流程，运行 `native/agent-pty/build.sh`。Linux 桌面 E2E 可在 Xvfb 中运行，浏览器旅程还需安装 Playwright Chromium。依赖本机凭据存储的旅程需可用的 Secret Service。环境准备可参照 [CI 配置](.github/workflows/ci.yml)。
+HomeCLI 的交互终端由 Herdr Core 托管。验证真实终端旅程时，请安装可执行的 `hc`。Linux 桌面 E2E 可在 Xvfb 中运行，浏览器旅程还需安装 Playwright Chromium。依赖本机凭据存储的旅程需可用的 Secret Service。环境准备可参照 [CI 配置](.github/workflows/ci.yml)。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -77,7 +77,6 @@ pnpm dev
 | [`packages/`](packages/) | 共享契约、Vault、Kernel、编辑器、UI、[基础工作台](packages/workbench/)与[两端共用的工作台装配](packages/workbench-app/)，以及 Herdr 客户端。 |
 | [`plugins/`](plugins/) | 知识库、任务、自动化、SSH、账本等内置模块。 |
 | [`skills/`](skills/) | 随应用分发的 Agent 技能，包含 CLI / MCP 操作指南和带可运行示例的插件开发指南。 |
-| [`native/`](native/) | Linux 原生 PTY 辅助程序。 |
 | [`vendor/`](vendor/) | 保留来源和许可的上游源码。 |
 | [`docs/`](docs/) | MCP 接入与上游来源文档。 |
 

@@ -22,6 +22,10 @@ HUHU MCP 只把本应用的能力提供给外部客户端。服务管理在「�
 
 写能力要同时满足：模块可用、MCP 已启用、该能力已开放、调用者已授权。本指南不是授权凭据，不会替客户端放行任何工具。
 
+### HomeCLI 的会话输出
+
+在工具目录确认已开放 `homecli_sessions_output` 后，按当前主体获准的会话身份读取 Core 保留的屏幕和历史。输出遵循原程序的回显行为。普通启动环境的选择和固定命令计划的批准在桌面完成。
+
 ### SSH 客户端文件
 
 在同一 MCP 会话打开 SSH 文件会话后，用 `ssh_transfers_upload_start`、`ssh_transfers_upload_chunk`、`ssh_transfers_upload_complete` 提交客户端字节。每块至多 256 KiB，以原偏移和 SHA-256 重放。用 `ssh_sftp_download` 下载时，每页沿用第一页的远端修订并核对内容摘要。`ssh_transfers_upload_cancel` 只取消本主体的未发布上传。

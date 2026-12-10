@@ -18,6 +18,8 @@ description: 在 Huhu Vault 中使用 CLI 或 MCP 查询笔记和任务、捕获
 - CLI：见 [references/cli.md](references/cli.md)。
 - MCP：见 [references/mcp.md](references/mcp.md)。这里只介绍 HUHU 自己提供的服务。
 
+HomeCLI 的交互输入、普通启动环境和定时命令见[终端使用说明](references/cli.md#homecli-工作台)。
+
 知识任务沿用 [CLI 手册的知识读取流程](references/cli.md#知识读取)。
 
 ## 约束
