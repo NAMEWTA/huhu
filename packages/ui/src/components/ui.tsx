@@ -50,6 +50,8 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   label: string;
   controlSize?: ControlSize;
   iconClassName?: string;
+  /** Row actions expand their touch target. Use a data-row-actions ancestor to reveal them on interaction. */
+  rowAction?: "always" | "on-interaction";
   /** Explicit glyph size for app-specific symbols such as the 12px tab close. */
   size?: number;
 }
@@ -59,13 +61,14 @@ export function SecretVisibilityButton({ visible, onChange }: { visible: boolean
   return <IconButton icon={visible ? EyeOff : Eye} label={visible ? "隐藏密钥" : "显示密钥"} aria-pressed={visible} onClick={() => onChange(!visible)} />;
 }
 
-export function IconButton({ icon: Icon, label, size, controlSize, className = "", iconClassName, onClick, ...rest }: IconButtonProps) {
+export function IconButton({ icon: Icon, label, size, controlSize, className = "", iconClassName, rowAction, onClick, ...rest }: IconButtonProps) {
   return (
     <button
       type="button"
       {...rest}
       className={`hu-icon-btn ${className}`.trim()}
       data-control-size={controlSize}
+      data-row-action={rowAction}
       aria-label={label}
       title={rest.title ?? label}
       onClick={(event) => {

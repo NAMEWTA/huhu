@@ -102,7 +102,7 @@ export function HistoryPanel({
         ) : null}
         <ul className="homecli-history-rows" aria-busy={loading}>
           {data?.entries.map((item) => (
-            <li key={item.historyId} className="homecli-history-list-row" data-testid="history-item">
+            <li key={item.historyId} className="homecli-history-list-row" data-row-actions="" data-testid="history-item">
               <Button
                 variant="ghost"
                 type="button"
@@ -126,6 +126,7 @@ export function HistoryPanel({
                   label={item.pinned ? `取消固定 ${item.title}` : `固定会话 ${item.title}`}
                   aria-pressed={item.pinned}
                   controlSize="compact"
+                  rowAction="on-interaction"
                   data-testid="history-pin"
                   disabled={!writable || busy}
                   onClick={() =>

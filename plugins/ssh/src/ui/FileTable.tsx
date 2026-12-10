@@ -132,6 +132,7 @@ export function FileTable({
               return (
                 <tr
                   key={entry.name}
+                  data-row-actions=""
                   data-testid="files-row"
                   data-selected={selectable && selected.has(entry.name) ? "true" : undefined}
                   onContextMenu={(event) => {

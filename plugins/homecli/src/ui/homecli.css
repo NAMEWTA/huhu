@@ -375,28 +375,12 @@
     font-size: var(--fs-meta);
     font-variant-numeric: tabular-nums;
   }
-  .homecli-history-tail > .hu-icon-btn {
-    opacity: 0;
-  }
-  .homecli-history-list-row:is(:hover, :focus-within) .homecli-history-tail > .hu-icon-btn,
-  .homecli-history-tail > .hu-icon-btn[aria-pressed="true"] {
-    opacity: 1;
-  }
-  @media (hover: none) {
-    .homecli-history-tail > .hu-icon-btn {
-      opacity: 1;
-    }
-  }
   @media (pointer: coarse) {
     .homecli-history-tail {
       grid-template-columns: auto var(--control-hit-size);
     }
-    .homecli-history-entry,
-    .homecli-history-tail > .hu-icon-btn {
+    .homecli-history-entry {
       min-block-size: var(--control-hit-size);
-    }
-    .homecli-history-tail > .hu-icon-btn {
-      min-inline-size: var(--control-hit-size);
     }
   }
   .homecli-history-entry > small {

@@ -1,7 +1,7 @@
 import React, { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Toaster, toast as sonnerToast, type ExternalToast } from "sonner";
 import { Check, CheckCircle2, AlertCircle, Copy, Info, LoaderCircle, X, type LucideProps } from "lucide-react";
-import { Button, IconButton } from "./ui.js";
+import { Button, IconButton, type IconButtonProps } from "./ui.js";
 import { useTextCopy, type ClipboardWriter } from "./clipboard.js";
 import { APPEARANCE_CHANGED, appearanceController, resolveMode } from "../theme.js";
 
@@ -28,6 +28,7 @@ export function CopyFeedbackButton({
   successMessage,
   errorMessage = "复制失败，可重试",
   className = "",
+  rowAction,
 }: {
   label: string;
   text?: string;
@@ -35,6 +36,7 @@ export function CopyFeedbackButton({
   successMessage?: string;
   errorMessage?: string | ((cause: unknown) => string);
   className?: string;
+  rowAction?: IconButtonProps["rowAction"];
 } & ({ value: string | (() => string); writeText?: ClipboardWriter | undefined; onCopy?: never } | { value?: never; writeText?: never; onCopy(): void | boolean | Promise<void | boolean> })) {
   const [status, setStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
   const [failure, setFailure] = useState("");
@@ -84,7 +86,7 @@ export function CopyFeedbackButton({
   return (
     <div className={`hu-copy-feedback ${className}`.trimEnd()} data-status={status} data-local-feedback={text !== undefined || successMessage !== undefined || undefined}>
       {text === undefined ? (
-        <IconButton {...button} controlSize="micro" label={label} />
+        <IconButton {...button} {...(rowAction && { rowAction })} controlSize="micro" label={label} />
       ) : (
         <Button {...button} variant="ghost" controlSize="compact" aria-label={label}>
           <span>{text}</span>

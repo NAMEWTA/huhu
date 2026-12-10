@@ -172,28 +172,10 @@
     grid-row: 1 / span 2;
   }
 
-  .ssh-host-play {
-    flex: none;
-    opacity: 0;
-    transition: opacity var(--motion-opacity-fast) var(--ease-out);
-  }
-
-  .ssh-host-row:is(:hover, :focus-within) .ssh-host-play {
-    opacity: 1;
-  }
-
-  @media (hover: none) {
-    .ssh-host-play {
-      opacity: 1;
-    }
-  }
   @media (pointer: coarse) {
-    .ssh-host-row > :is(.ssh-host-select, .ssh-host-play),
+    .ssh-host-row > .ssh-host-select,
     button.ssh-group-head {
       min-block-size: var(--control-hit-size);
-    }
-    .ssh-host-row > .ssh-host-play {
-      min-inline-size: var(--control-hit-size);
     }
   }
 

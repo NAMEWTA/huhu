@@ -787,12 +787,6 @@
   .homecli-directory-copy[data-status="error"] > .hu-copy-feedback-status {
     grid-column: 1 / -1;
   }
-  @media (pointer: coarse) {
-    .homecli-directory-copy > .hu-icon-btn {
-      min-inline-size: var(--control-hit-size);
-      min-block-size: var(--control-hit-size);
-    }
-  }
   .homecli-aux-open .homecli-space-body {
     grid-template-columns: minmax(0, 1fr) clamp(16rem, 24cqi, 22rem);
   }

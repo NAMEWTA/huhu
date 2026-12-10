@@ -123,7 +123,7 @@ export function HostSidebar({
     const tone = pending.has(host.id) ? "busy" : connectionTone(statuses.get(host.id)?.state);
     const state = { on: "已连接", busy: "连接中", off: "不可达", idle: "未连接" }[tone];
     return (
-      <li key={host.id} className="ssh-host-row" data-selected={selected === host.id}>
+      <li key={host.id} className="ssh-host-row" data-row-actions="" data-selected={selected === host.id}>
         <ActionMenu
           label={`${host.name}的操作`}
           actions={[
@@ -159,7 +159,7 @@ export function HostSidebar({
             </Button>
           )}
         </ActionMenu>
-        <IconButton className="ssh-host-play" icon={Play} label={`连接 ${host.name}`} onClick={() => onConnect(host)} />
+        <IconButton icon={Play} rowAction="on-interaction" label={`连接 ${host.name}`} onClick={() => onConnect(host)} />
       </li>
     );
   }

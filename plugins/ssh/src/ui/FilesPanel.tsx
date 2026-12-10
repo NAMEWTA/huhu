@@ -750,7 +750,7 @@ export function FilesPanel({
             onOpen={(entry) => void openEntry(entry)}
             compact={compact}
             fit={fit}
-            actions={(entry) => <FloatingMenu label={`操作 ${entry.name}`} entries={rowMenu(entry)} disabled={!ready} />}
+            actions={(entry) => <FloatingMenu label={`操作 ${entry.name}`} entries={rowMenu(entry)} disabled={!ready} rowAction="on-interaction" />}
           />
         )}
         {preview ? (
