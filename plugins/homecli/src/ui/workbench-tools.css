@@ -1219,18 +1219,6 @@
 }
 
 @layer modules {
-  .homecli-terminal-context {
-    position: fixed;
-    z-index: 8;
-    display: grid;
-    gap: 0.125rem;
-    padding: 0.25rem;
-    background: var(--panel);
-    border: 1px solid var(--line);
-  }
-}
-
-@layer modules {
   .homecli-history-transcript {
     display: grid;
     gap: 0.625rem;
