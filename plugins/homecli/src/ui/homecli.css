@@ -562,6 +562,23 @@
     resize: vertical;
   }
 
+  .homecli-review-diff {
+    font-family: var(--font-mono);
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .homecli-review-diff [data-kind="add"] {
+    background: var(--success-bg);
+  }
+  .homecli-review-diff [data-kind="del"] {
+    background: var(--danger-bg);
+  }
+  .homecli-review-line-number {
+    width: 3.5rem;
+    text-align: right;
+    color: var(--muted);
+  }
+
   .homecli-icon,
   .homecli-icon-fallback {
     flex: none;

@@ -88,6 +88,7 @@ export function SessionBrowser({
                 <div className="homecli-session-controls">
                   <Button
                     className="homecli-session-filter"
+                    controlSize="compact"
                     data-applied={filtered || undefined}
                     icon={ListFilter}
                     ref={filterToggle}

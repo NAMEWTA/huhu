@@ -131,13 +131,7 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
  * 终端自己的隐藏输入框不拦截还原最大化。
  */
 function innerLayerOpen(doc: Document) {
-  let popover = false;
-  try {
-    popover = doc.querySelector(":popover-open") !== null;
-  } catch {
-    // 没有 :popover-open 的浏览器没有原生 Popover，回退菜单由下面的 data-open 判断。
-  }
-  if (popover || doc.querySelector("dialog[open], [data-fallback='true'][data-open='true']")) return true;
+  if (doc.querySelector("dialog[open], .hu-anchored-popover[data-open]")) return true;
   const focused = doc.activeElement;
   return (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && !focused.classList.contains("xterm-helper-textarea");
 }

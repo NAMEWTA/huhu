@@ -120,6 +120,7 @@ export function WorkbenchChanges({
             {writable && changes.data.files.length > 0 ? (
               <Button
                 variant="ghost"
+                controlSize="compact"
                 disabled={changes.isFetching || busy}
                 onClick={() => {
                   if (!changes.data) return;
@@ -129,7 +130,7 @@ export function WorkbenchChanges({
                 提交…
               </Button>
             ) : null}
-            <IconButton icon={RotateCw} label="刷新" size={14} disabled={changes.isFetching} onClick={() => void changes.refetch()} />
+            <IconButton controlSize="compact" icon={RotateCw} label="刷新" size={14} disabled={changes.isFetching} onClick={() => void changes.refetch()} />
           </div>
         </div>
       ) : null}
