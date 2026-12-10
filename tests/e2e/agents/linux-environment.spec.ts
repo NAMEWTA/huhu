@@ -235,9 +235,9 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     const settings = page.getByTestId("homecli-environment-settings");
     const profileName = "Linux 普通实测";
     await settings.getByRole("button", { name: "新建启动环境", exact: true }).click();
-    const create = page.getByRole("dialog", { name: "新建启动环境" });
-    await create.getByLabel("环境名称").fill(profileName);
-    await create.getByLabel("智能体", { exact: true }).selectOption("codex");
+    const create = page.getByRole("dialog", { name: "新建启动环境", exact: true });
+    await create.getByLabel("环境名称", { exact: true }).fill(profileName);
+    await create.getByRole("combobox", { name: "智能体", exact: true }).selectOption({ value: "codex", label: "Codex" });
     for (const [index, [name, value]] of (
       [
         [proofName, proof],
@@ -245,16 +245,18 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
       ] as const
     ).entries()) {
       await create.getByRole("button", { name: "添加普通变量", exact: true }).click();
-      await create.getByLabel("变量名", { exact: true }).nth(index).fill(name);
-      await create.getByLabel("变量值", { exact: true }).nth(index).fill(value);
+      const row = create.getByRole("group", { name: `普通变量 ${index + 1}`, exact: true });
+      await row.getByLabel("变量名", { exact: true }).fill(name);
+      await row.getByLabel("变量值", { exact: true }).fill(value);
     }
-    await create.getByRole("button", { name: "保存启动环境" }).click();
+    await create.getByRole("button", { name: "保存启动环境", exact: true }).click();
     await expect(create).toBeHidden();
     await settings.getByRole("button", { name: "编辑启动环境 " + profileName, exact: true }).press("Enter");
-    const edit = page.getByRole("dialog", { name: "编辑启动环境" });
-    await expect(edit.getByLabel("变量值", { exact: true }).nth(1)).toHaveValue("original");
-    await edit.getByLabel("变量值", { exact: true }).nth(1).fill("fixture-ordinary");
-    await edit.getByRole("button", { name: "保存启动环境" }).click();
+    const edit = page.getByRole("dialog", { name: "编辑启动环境", exact: true });
+    const ordinaryValue = edit.getByRole("group", { name: "普通变量 2", exact: true }).getByLabel("变量值", { exact: true });
+    await expect(ordinaryValue).toHaveValue("original");
+    await ordinaryValue.fill("fixture-ordinary");
+    await edit.getByRole("button", { name: "保存启动环境", exact: true }).click();
     await expect(edit).toBeHidden();
     const { profiles } = await call<{ profiles: Profile[] }>(page, "homecli.sessions.environments.list", {});
     const profile = profiles.find(({ name }) => name === profileName)!;
