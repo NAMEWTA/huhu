@@ -11,13 +11,15 @@ export const t = {
   source: { edit: "编辑", restore: "恢复", checkpoint: "命名版本", sync: "同步拉入", external: "外部修改" },
   conflict: "文件已被修改，请重新选择后再试",
   git: {
-    notRepo: "此 Vault 不是 Git 仓库",
+    notRepo: "此资料库尚未初始化 Git",
     init: "初始化 Git 仓库",
     initNote: "将创建 .gitignore，忽略 .huhu/runtime/、.huhu/cache/、.huhu/ui/、.huhu/history/",
     status: "变更",
     clean: "没有变更",
     stage: "暂存",
+    stageAll: "全部暂存",
     unstage: "取消暂存",
+    unstageAll: "全部取消暂存",
     commit: "提交",
     message: "提交说明",
     log: "提交历史",
@@ -39,7 +41,9 @@ export const t = {
     credentialSaved: "认证已保存",
     credentialCleared: "认证已清除",
     credentialDesktop: "请在桌面端配置该远端的认证。",
-    credentialSaveRemote: "先保存远端地址，再配置该远端的认证。",
+    credentialOptional: "需要身份验证的远端可以同时保存用户名和密码或令牌。",
+    credentialRequired: "请填写用户名和密码或令牌。",
+    credentialRetrySave: "远端地址已保存。请重新保存该远端的认证。",
     credentialLoadError: "无法读取 Git 认证状态，请重试。",
     credentialRetry: "重试读取认证状态",
     credentialSaveError: "无法保存认证。请检查输入和本机保护状态后重试。",
@@ -61,7 +65,6 @@ export const t = {
     pull: "拉取",
     push: "推送",
     run: "同步",
-    needRemote: "先保存远端地址",
     willPush: "待推送",
     willPull: "待拉取",
     skipped: "已跳过",
@@ -95,7 +98,12 @@ export const t = {
     whole: "此文件只能整体选择",
     absent: "（已删除）",
     binary: "二进制文件，无法预览",
-    size: (n: number) => `${n} 字节`,
+    size: (n: number) => {
+      if (n < 1024) return `${n} 字节`;
+      const unit = n < 1024 ** 2 ? "KB" : "MB";
+      const amount = n / (unit === "KB" ? 1024 : 1024 ** 2);
+      return `${new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 }).format(amount)} ${unit}`;
+    },
     unchanged: (n: number) => `… ${n} 行未改动 …`,
     progress: (done: number, total: number) => `已选 ${done} / ${total}`,
     apply: "应用并同步",

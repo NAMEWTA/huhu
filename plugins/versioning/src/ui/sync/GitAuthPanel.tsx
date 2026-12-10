@@ -5,6 +5,21 @@ import type { ConfigureGitAuth, GitAuthSummary } from "../../engine/remote-auth.
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
 
+export function GitCredentialFields({ username, token, onUsername, onToken }: { username: string; token: string; onUsername(value: string): void; onToken(value: string): void }) {
+  return (
+    <>
+      <label>
+        {t.sync.credentialUser}
+        <input className="hu-input" value={username} autoComplete="off" maxLength={128} onChange={(event) => onUsername(event.currentTarget.value)} />
+      </label>
+      <label>
+        {t.sync.credentialToken}
+        <input className="hu-input" type="password" value={token} autoComplete="off" maxLength={4096} onChange={(event) => onToken(event.currentTarget.value)} />
+      </label>
+    </>
+  );
+}
+
 export function GitAuthPanel({ remote, readOnly }: { remote: string; readOnly: boolean }) {
   const auth = useCapability<GitAuthSummary>("sync.auth.get", {});
   const call = useCall();
@@ -61,16 +76,9 @@ export function GitAuthPanel({ remote, readOnly }: { remote: string; readOnly: b
         <p role="status" data-testid="sync-auth-state">
           {current && t.sync.credentialState[current.state]}
         </p>
-        <label>
-          {t.sync.credentialUser}
-          <input className="hu-input" value={username} autoComplete="off" maxLength={128} onChange={(event) => setUsername(event.currentTarget.value)} />
-        </label>
-        <label>
-          {t.sync.credentialToken}
-          <input className="hu-input" type="password" value={token} autoComplete="off" maxLength={4096} onChange={(event) => setToken(event.currentTarget.value)} />
-        </label>
+        <GitCredentialFields username={username} token={token} onUsername={setUsername} onToken={setToken} />
         <div className="hu-row">
-          <Button type="submit" variant="primary" disabled={!username.trim() || !token}>
+          <Button type="submit" variant="primary" loading={busy && clearing === null} disabled={!username.trim() || !token}>
             {t.sync.credentialSave}
           </Button>
           {current?.state === "configured" ? (

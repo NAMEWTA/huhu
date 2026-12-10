@@ -6,6 +6,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { VersioningModule } from "../src/ui/VersioningModule.js";
 import { GitAuthPanel } from "../src/ui/sync/GitAuthPanel.js";
+import { SyncSettingsPage } from "../src/ui/sync/SyncSettingsPage.js";
 import { ConflictView } from "../src/ui/conflicts/ConflictView.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -15,6 +16,7 @@ const data = vi.hoisted(() => new Map<string, unknown>());
 const call = vi.hoisted(() => vi.fn(async (_capability: string, _input: unknown): Promise<unknown> => ({ ok: true })));
 const connection = vi.hoisted(() => ({ engine: { vaultId: "fixture", connectionGeneration: 1, call } }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const requestOpenPath = vi.hoisted(() => vi.fn());
 const CapabilityError = vi.hoisted(
   () =>
     class extends Error {
@@ -28,8 +30,11 @@ const CapabilityError = vi.hoisted(
 );
 vi.mock("@huhu/workbench", () => ({
   CapabilityError,
+  host: () => ({}),
+  queryKey: (_vault: string, name: string) => [name],
+  requestOpenPath,
   useEngine: () => connection.engine,
-  useQueryClient: () => ({ invalidateQueries }),
+  useQueryClient: () => ({ invalidateQueries, getQueryData: ([name]: [string]) => data.get(name) }),
   useCapability: (name: string, input?: { path?: string }) => ({ data: data.get(`${name}:${input?.path}`) ?? data.get(name), refetch: async () => undefined }),
 }));
 
@@ -43,6 +48,7 @@ beforeEach(() => {
   call.mockResolvedValue({ ok: true });
   invalidateQueries.mockReset();
   invalidateQueries.mockResolvedValue(undefined);
+  requestOpenPath.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
@@ -78,6 +84,89 @@ const button = (label: string, within: ParentNode = container) => [...within.que
 const clickButton = (element: HTMLButtonElement) => act(async () => element.click());
 const dialog = () => container.querySelector<HTMLDialogElement>("dialog[open]")!;
 const render = (node: ReactNode) => act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
+const fill = (field: HTMLInputElement, value: string) =>
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+test("文件历史把含井号的确切路径交给 Notes 并在返回时保留所选修订", async () => {
+  const path = "会议/记录 #1.md";
+  const at = "2026-12-09T12:00:00Z";
+  data.set("notes.list", [{ path, title: "记录 #1" }]);
+  data.set("history.timeline", [
+    { id: "latest", path, title: "最新", at, source: "checkpoint" },
+    { id: "old", path, title: "旧版", at, source: "checkpoint" },
+  ]);
+  const onNavigate = vi.fn();
+  const view = <VersioningModule section="" onSection={() => {}} onNavigate={onNavigate} />;
+  await render(view);
+  const row = () => [...container.querySelectorAll<HTMLButtonElement>('[data-testid="history-entry"]')].find((entry) => entry.textContent?.startsWith("旧版"))!;
+  await clickButton(row());
+  await click("history-edit-current");
+  expect(requestOpenPath).toHaveBeenCalledExactlyOnceWith(path, true);
+  expect(onNavigate).toHaveBeenCalledExactlyOnceWith("notes");
+  expect(requestOpenPath.mock.invocationCallOrder[0]!).toBeLessThan(onNavigate.mock.invocationCallOrder[0]!);
+  await render(null);
+  await render(view);
+  expect(row().getAttribute("aria-current")).toBe("true");
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命名两侧", async () => {
+  const status = (files: unknown[]) => data.set("git.status", { isRepo: true, branch: "main", files });
+  status([
+    { path: "alpha.md", index: " ", worktree: "M" },
+    { path: "beta.md", index: "?", worktree: "?" },
+  ]);
+  data.set("git.log", []);
+  await mount();
+  await click("versioning-nav-git");
+  await fill(container.querySelector<HTMLInputElement>('[aria-label="搜索变更文件"]')!, "alpha");
+  expect(container.querySelectorAll('[data-testid="git-change"]')).toHaveLength(1);
+  let finish!: (result: unknown) => void;
+  call.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await clickButton(button("全部暂存"));
+  expect(button("全部暂存").getAttribute("aria-busy")).toBe("true");
+  expect(button("暂存").getAttribute("aria-busy")).toBeNull();
+  expect(call).toHaveBeenCalledExactlyOnceWith("git.stage", { paths: ["alpha.md", "beta.md"] }, { write: true });
+  status([
+    { path: "alpha.md", from: "old.md", index: "R", worktree: " " },
+    { path: "beta.md", index: "A", worktree: " " },
+  ]);
+  await act(async () => finish({ ok: true }));
+  expect(container.querySelectorAll('[data-testid="git-change"]')).toHaveLength(0);
+  await clickButton(button("暂存区"));
+  await clickButton(button("全部取消暂存"));
+  expect(call).toHaveBeenLastCalledWith("git.unstage", { paths: ["alpha.md", "old.md", "beta.md"] }, { write: true });
+});
+
+test("一次保存远端及认证，认证失败后只重试原远端的认证", async () => {
+  const config = { remote: "", branch: "main", exclude: [], mode: "off", pullIntervalSec: 300, pushIntervalSec: 600, revision: "previous" };
+  const remote = "https://git.example/team/project.git";
+  const savedConfig = { ...config, remote, revision: "saved" };
+  data.set("sync.get", config);
+  call.mockImplementation(async (capability) => {
+    if (capability === "sync.update") {
+      data.set("sync.get", savedConfig);
+      return savedConfig;
+    }
+    if (capability === "sync.auth.get") return { revision: null, state: "unconfigured" };
+    if (call.mock.calls.filter(([name]) => name === "sync.auth.configure").length === 1) throw new Error("test failure");
+    return { revision: "auth-saved", state: "configured" };
+  });
+  await render(<SyncSettingsPage />);
+  await fill(container.querySelector<HTMLInputElement>('[data-testid="sync-remote"]')!, remote);
+  const credentials = container.querySelector('[data-testid="sync-auth-with-remote"]')!;
+  await fill(credentials.querySelector<HTMLInputElement>('input:not([type="password"])')!, "fixture");
+  await fill(credentials.querySelector<HTMLInputElement>('input[type="password"]')!, "test-token");
+  await click("sync-save");
+  expect(container.querySelector('[data-testid="sync-message"]')?.textContent).toBe("远端地址已保存。请重新保存该远端的认证。");
+  await click("sync-save");
+  expect(call.mock.calls.map(([name]) => name)).toEqual(["sync.update", "sync.auth.get", "sync.auth.configure", "sync.auth.get", "sync.auth.configure"]);
+  expect(call).toHaveBeenLastCalledWith("sync.auth.configure", { remote, expectedRevision: null, credential: { action: "replace", username: "fixture", token: "test-token" } }, { write: true });
+  expect(container.querySelector('[data-testid="sync-message"]')?.textContent).toBe("已保存，认证已保存");
+});
 
 test("版本历史与 Git、同步切换即时落位，历史草稿和冲突手工编辑保持同一节点", async () => {
   data.set("sync.get", { remote: "fixture" });
@@ -94,6 +183,7 @@ test("版本历史与 Git、同步切换即时落位，历史草稿和冲突手�
   await click("sync-resolve");
   await click("block-pick-custom");
   const conflictDraft = container.querySelector<HTMLTextAreaElement>('[data-testid="block-custom-text"]')!;
+  expect(document.activeElement).toBe(conflictDraft);
   await act(() => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(conflictDraft, "手工合并");
     conflictDraft.dispatchEvent(new Event("input", { bubbles: true }));
@@ -144,6 +234,28 @@ test("同步对比按方向显示领先数和待同步文件，为受保护文�
   const comparison = preview.querySelector(`[aria-label="差异 ${protectedPath}"]`)!;
   expect([...comparison.querySelectorAll('[role="status"]')].map((status) => status.textContent)).toEqual(["本地 HEAD · 受保护文件，无法预览内容", "待同步文件 · 受保护文件，无法预览内容"]);
   expect(preview.querySelector('[role="alert"]')).toBeNull();
+});
+
+test("未配置同步时聚焦设置入口，配置后只有当前操作显示加载", async () => {
+  data.set("sync.get", { remote: "" });
+  await mount();
+  await click("versioning-nav-sync");
+  expect(document.activeElement?.getAttribute("data-testid")).toBe("sync-open-settings");
+  expect(container.querySelector('[data-testid="sync-run"]')).toBeNull();
+  expect(call).not.toHaveBeenCalled();
+
+  data.set("sync.get", { remote: "fixture" });
+  await mount();
+  let finish!: (result: unknown) => void;
+  call.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await click("sync-pull");
+  const action = (id: string) => container.querySelector<HTMLButtonElement>(`[data-testid="sync-${id}"]`)!;
+  expect(action("pull").getAttribute("aria-busy")).toBe("true");
+  expect(action("push").getAttribute("aria-busy")).toBeNull();
+  expect(action("push").disabled).toBe(true);
+  expect(call).toHaveBeenCalledExactlyOnceWith("sync.run", { mode: "pull" }, { write: true });
+  await act(async () => finish({ pulled: true, pushed: false, committed: false }));
+  expect(action("pull").getAttribute("aria-busy")).toBeNull();
 });
 
 test("离开版本管理后恢复同步子页、原预览与非首个文件，另一 Vault 不使用该预览", async () => {
