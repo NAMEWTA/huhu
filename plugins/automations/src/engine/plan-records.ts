@@ -71,6 +71,7 @@ export function readPlanPage(database: DatabaseSync, input: ListInput, key: { at
   equal("source_plugin", input.sourcePlugin);
   equal("object_kind", input.sourceObject?.kind);
   equal("object_id", input.sourceObject?.id);
+  equal("reminder_task_id", input.reminderTaskId);
   equal("action_id", input.actionId);
   equal("management_kind", input.managementKind);
   if (input.query) {

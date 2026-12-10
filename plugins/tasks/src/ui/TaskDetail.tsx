@@ -1,5 +1,5 @@
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { TASK_AUTOMATION_ACTIONS, type TaskFolderTree, type TaskDto, type TaskStatus } from "@huhu/contracts";
+import type { TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
 import { TaskEditor } from "./TaskEditor.js";
 import { Badge, Button, IconButton, type DateCalendarControl } from "@huhu/ui";
 import { SystemDeleteDialog, useCapability, useDiscoveredCapabilities, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
@@ -174,11 +174,7 @@ export function TaskDetail({
   const file = useCapability<{ text: string }>("vault.readFile", { path: task.path }, { enabled: source });
   const zone = useCapability<{ dateTime: { zone: string } }>("settings.get", {}).data?.dateTime.zone;
   const canListReminders = useDiscoveredCapabilities().data?.some(({ name }) => name === "automations.plans.list");
-  const plans = useCapability<{ plans: unknown[]; nextCursor: string | null }>(
-    "automations.plans.list",
-    { limit: 20, sourcePlugin: "tasks", sourceObject: { kind: "task", id: task.id }, actionId: TASK_AUTOMATION_ACTIONS.reminder },
-    { enabled: canListReminders !== false },
-  ).data;
+  const plans = useCapability<{ plans: unknown[]; nextCursor: string | null }>("automations.plans.list", { limit: 20, reminderTaskId: task.id }, { enabled: canListReminders !== false }).data;
   const reminderCount = plans?.plans.length;
   const refs = useReferenceIndex();
   const reminders = useRef<HTMLDivElement>(null);

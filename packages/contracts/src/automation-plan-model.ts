@@ -256,6 +256,7 @@ export const PlanListInputSchema = z.strictObject({
   managementKind: PlanManagementKindSchema.optional(),
   sourcePlugin: automationId.optional(),
   sourceObject: AutomationObjectRefSchema.optional(),
+  reminderTaskId: automationId.optional(),
   actionId: automationId.optional(),
   state: planRow.shape.state.optional(),
   query: z.string().max(256).optional(),

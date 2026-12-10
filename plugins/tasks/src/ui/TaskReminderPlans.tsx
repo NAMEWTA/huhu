@@ -1,5 +1,5 @@
 import { TaskPlanLink } from "./TaskPlanLink.js";
-import { createTaskReminderWrite, futureReminderTime, TASK_AUTOMATION_ACTIONS, type PlanListPageSchema, type TaskDto } from "@huhu/contracts";
+import { createTaskReminderWrite, futureReminderTime, type PlanListPageSchema, type TaskDto } from "@huhu/contracts";
 import { Button, FormDialog, ScheduledInstantField } from "@huhu/ui";
 import { CapabilityError, createPlanIntentId, useCapability, useDiscoveredCapabilities, useEngine, SourcePlanFields, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -32,11 +32,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
   const canChange = has("automations.plans.update");
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
-  const plans = useCapability<PlanPage>(
-    "automations.plans.list",
-    { limit: 20, sourcePlugin: "tasks", sourceObject: { kind: "task", id: task.id }, actionId: TASK_AUTOMATION_ACTIONS.reminder, ...(cursor && { cursor }) },
-    { enabled: canList !== false },
-  );
+  const plans = useCapability<PlanPage>("automations.plans.list", { limit: 20, reminderTaskId: task.id, ...(cursor && { cursor }) }, { enabled: canList !== false });
   const settings = useWorkbenchTimeZone();
   const { zone } = settings;
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
@@ -72,7 +68,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
       <h3>提醒</h3>
       {block ? <p role="status">{block}</p> : plans.isLoading ? <p role="status">正在读取提醒…</p> : null}
       {plans.data?.plans.map((plan) => (
-        <div key={plan.planId} className="tasks-reminder-read" data-plan-id={plan.planId}>
+        <div key={plan.planId} className="tasks-reminder-read" data-plan-id={plan.planId} data-plan-revision={plan.revision}>
           <span>{plan.title}</span>
           <span>{plan.scheduleSummary}</span>
           {plan.nextAt && <time dateTime={plan.nextAt}>{zone ? new Date(plan.nextAt).toLocaleString(undefined, { timeZone: zone }) : plan.nextAt}</time>}

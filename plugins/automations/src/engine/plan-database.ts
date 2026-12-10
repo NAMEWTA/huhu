@@ -1,12 +1,12 @@
 import { closeSync, lstatSync, mkdirSync, openSync, readSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { errors, HuhuError } from "@huhu/contracts";
+import { DOMAIN_AUTOMATION_ACTIONS, errors, HuhuError, TASK_AUTOMATION_ACTIONS } from "@huhu/contracts";
 import { AUTOMATION_DATABASE_PATH, type VaultFiles } from "@huhu/vault";
 import { drainPlanChanges, observePlanWrites, type PlanChange } from "./plan-changes.js";
 
 const applicationId = 0x48554150;
-const schemaVersion = 4;
+const schemaVersion = 5;
 
 const schema = `
   CREATE TABLE plans (
@@ -34,7 +34,11 @@ const schema = `
     suspended INTEGER NOT NULL DEFAULT 0 CHECK (suspended IN (0, 1)),
     created_at TEXT NOT NULL,
     search_text TEXT NOT NULL,
-    payload TEXT NOT NULL
+    payload TEXT NOT NULL,
+    reminder_task_id TEXT GENERATED ALWAYS AS (CASE
+      WHEN management_kind = 'user' AND source_plugin = 'tasks' AND action_id = '${TASK_AUTOMATION_ACTIONS.reminder}' AND object_kind = 'task' THEN object_id
+      WHEN management_kind = 'user' AND source_plugin = 'automations' AND action_id = '${DOMAIN_AUTOMATION_ACTIONS.reminder}' THEN json_extract(payload, '$.params.task.id')
+    END) VIRTUAL
   ) STRICT;
   CREATE UNIQUE INDEX builtin_instance ON plans (definition_id, scope_key, object_kind, object_id) WHERE management_kind = 'builtin';
   CREATE INDEX plans_due ON plans (next_at_ms, plan_id) WHERE next_at_ms IS NOT NULL;
@@ -44,6 +48,7 @@ const schema = `
   CREATE INDEX plans_directory ON plans (vault_instance, created_at DESC, plan_id DESC) WHERE state <> 'retired';
   CREATE INDEX plans_source ON plans (vault_instance, source_plugin, created_at DESC, plan_id DESC) WHERE state <> 'retired';
   CREATE INDEX plans_object ON plans (vault_instance, object_kind, object_id, created_at DESC, plan_id DESC) WHERE state <> 'retired';
+  CREATE INDEX plans_reminder_task ON plans (vault_instance, reminder_task_id, created_at DESC, plan_id DESC) WHERE reminder_task_id IS NOT NULL;
   CREATE INDEX plans_retired_object ON plans (vault_instance, source_plugin, object_kind, object_id, owner_scope, owner_machine) WHERE state = 'retired' AND management_kind = 'builtin';
   CREATE INDEX plans_kind ON plans (vault_instance, management_kind, created_at DESC, plan_id DESC) WHERE state <> 'retired';
   CREATE INDEX plans_action ON plans (vault_instance, action_id, created_at DESC, plan_id DESC) WHERE state <> 'retired';

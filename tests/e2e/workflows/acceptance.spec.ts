@@ -1919,18 +1919,31 @@ test("F28：关联任务的周期提醒在任务来源和中心使用同一计�
     const task = await call("tasks.create", { title: "核对周期提醒" });
     expect(task.ok).toBe(true);
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-dialog");
-    await editor.getByLabel("规则名称").fill("周期校对提醒");
-    await editor.getByLabel("关联任务").selectOption(task.data.id);
-    await editor.getByLabel("通知内容").fill("检查校对记录");
-    await page.getByRole("button", { name: "创建", exact: true }).click();
-    const source = { plugin: "tasks", object: { kind: "task", id: task.data.id } };
-    await expect.poll(async () => (await call("automations.plans.list", { source })).data.plans.length).toBe(1);
-    const linked = (await call("automations.plans.list", { source })).data.plans[0];
-    expect(linked).toMatchObject({ planId: expect.any(String), revision: expect.any(String), trigger: { kind: "cron" } });
-    await page.getByRole("button", { name: "计划", exact: true }).click();
-    await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${linked.planId}"]`)).toContainText("周期校对提醒");
+    await page.getByRole("button", { name: "新建计划", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "新建计划", exact: true });
+    await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption("automations.reminder.notify");
+    await editor.getByLabel("提醒文本").fill("检查校对记录");
+    await editor.getByText("更多动作选项", { exact: true }).click();
+    await editor.getByRole("combobox", { name: "关联任务", exact: true }).selectOption(task.data.id);
+    await editor.getByRole("combobox", { name: "触发方式" }).selectOption({ label: "高级 Cron" });
+    await editor.getByLabel("Cron 表达式").fill("30 9 * * 1");
+    await editor.getByRole("button", { name: "保存计划", exact: true }).click();
+    await expect(editor).toBeHidden();
+    const related = await call("automations.plans.list", { limit: 10, reminderTaskId: task.data.id });
+    expect(related.data.plans).toHaveLength(1);
+    const linked = related.data.plans[0];
+    const read = await call("automations.plans.read", { planId: linked.planId });
+    expect(read.data).toMatchObject({
+      revision: linked.revision,
+      policy: {
+        fieldValues: {
+          "params.task": { safeValue: { kind: "task", id: task.data.id } },
+          "params.text": { safeValue: "检查校对记录" },
+          "trigger.expression": { safeValue: "30 9 * * 1" },
+        },
+      },
+    });
+    await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${linked.planId}"]`)).toContainText(linked.title);
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
     await page.getByTestId("task-nav-next").click();
     await page.locator(`[data-task-id="${task.data.id}"]`).getByRole("button", { name: "打开任务 核对周期提醒", exact: true }).click();
@@ -1939,6 +1952,7 @@ test("F28：关联任务的周期提醒在任务来源和中心使用同一计�
     const plan = reminders.locator(`[data-plan-id="${linked.planId}"]`);
     await expect(plan).toHaveCount(1);
     await expect(plan).toBeVisible();
+    await expect(plan).toHaveAttribute("data-plan-revision", linked.revision);
   } finally {
     await close();
   }
