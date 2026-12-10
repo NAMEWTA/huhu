@@ -188,7 +188,7 @@ it("successful module departure closes only the saved composer and lets Mail res
   let failDraftSave = true;
   const mail = await mount({ keepMailMounted: true, failDraftSave: () => failDraftSave });
   const button = (text: string) => Array.from(container.querySelectorAll("button")).find((entry) => entry.textContent?.trim() === text)!;
-  const composer = () => container.querySelector<HTMLDialogElement>("dialog.hu-mail-compose-modal");
+  const composer = () => container.querySelector<HTMLDialogElement>('[data-testid="mail-composer-dialog"]');
   const subject = () => composer()?.querySelector<HTMLInputElement>('input[name="subject"]');
   const editSubject = (value: string) =>
     act(() => {
@@ -235,6 +235,39 @@ it("persists the first resize once the Vault is confirmed writable", async () =>
   expect(mail.width()).toBe("440");
   await act(() => access.resolve(ok({ readOnly: false })));
   await waitFor(() => expect(mail.writes).toEqual([{ accountWidth: 440 }]));
+});
+
+it("previews pointer moves and saves only the committed width, preserving Home and End", async () => {
+  const mail = await mount();
+  const separator = container.querySelector<HTMLElement>('[role="separator"][aria-label="调整账号栏宽度"]')!;
+  const pointer = (type: string, clientX: number) =>
+    act(() => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX });
+      Object.defineProperties(event, { pointerId: { value: 1 }, isPrimary: { value: true } });
+      separator.dispatchEvent(event);
+    });
+
+  await pointer("pointerdown", 300);
+  await pointer("pointermove", 340);
+  expect(mail.width()).toBe("300");
+  expect(mail.writes).toEqual([]);
+  await pointer("pointercancel", 340);
+  expect(mail.width()).toBe("260");
+  expect(mail.writes).toEqual([]);
+
+  await pointer("pointerdown", 300);
+  await pointer("pointermove", 336);
+  await pointer("pointermove", 350);
+  expect(mail.width()).toBe("310");
+  expect(mail.writes).toEqual([]);
+  await pointer("pointerup", 350);
+  await waitFor(() => expect(mail.writes).toEqual([{ accountWidth: 310 }]));
+
+  await mail.resize("Home");
+  expect(mail.width()).toBe("220");
+  await mail.resize("End");
+  expect(mail.width()).toBe("440");
+  await waitFor(() => expect(mail.writes).toEqual([{ accountWidth: 310 }, { accountWidth: 220 }, { accountWidth: 440 }]));
 });
 
 it("keeps module navigation and Vault close pending until queued widths settle", async () => {

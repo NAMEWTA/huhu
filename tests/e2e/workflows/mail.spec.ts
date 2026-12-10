@@ -897,7 +897,7 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
           })
           .toBe(width);
       };
-      const conversation = page.locator(".hu-mail-conversation-row").first();
+      const conversation = page.getByTestId("mail-conversation-row").first();
       await expect(conversation).toBeVisible();
       await conversation.click();
       await expect(conversation).toHaveAttribute("aria-current", "true");

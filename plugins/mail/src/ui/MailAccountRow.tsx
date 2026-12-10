@@ -1,4 +1,4 @@
-import { ActionMenu, Button, IconButton } from "@huhu/ui";
+import { ActionMenu, Button, controlMotion, IconButton } from "@huhu/ui";
 import { Mail, MoreHorizontal, RefreshCw, type LucideProps } from "lucide-react";
 import { forwardRef, useId, useRef, useState } from "react";
 
@@ -54,7 +54,7 @@ export function MailAccountRow({
   return (
     <>
       <div
-        className="hu-mail-account-row"
+        className={`hu-mail-account-row ${controlMotion.highlight}`}
         data-selected={selected}
         data-refreshing={busy}
         data-has-refresh={onRefresh || busy ? true : undefined}
@@ -95,17 +95,18 @@ export function MailAccountRow({
             {unread ?? "—"}
           </span>
           {(onRefresh || busy) && (
-            <IconButton
-              icon={busy ? RefreshSpinner : RefreshCw}
-              label={`刷新 ${title}`}
-              size={14}
-              className="hu-mail-account-refresh"
-              aria-disabled={busy || !onRefresh}
-              tabIndex={onRefresh ? undefined : -1}
-              onClick={() => {
-                if (!busy) onRefresh?.();
-              }}
-            />
+            <span className={`hu-mail-account-refresh ${controlMotion.opacity}`}>
+              <IconButton
+                icon={busy ? RefreshSpinner : RefreshCw}
+                label={`刷新 ${title}`}
+                size={14}
+                aria-disabled={busy || !onRefresh}
+                tabIndex={onRefresh ? undefined : -1}
+                onClick={() => {
+                  if (!busy) onRefresh?.();
+                }}
+              />
+            </span>
           )}
         </div>
         {canOpen && (

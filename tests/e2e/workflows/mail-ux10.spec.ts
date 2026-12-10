@@ -43,7 +43,7 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
 
       const row = page.getByRole("complementary", { name: "邮箱账号" }).getByTestId("mail-account-row").filter({ hasText: "fixture@example.test" });
       await row.getByRole("button", { name: "刷新 fixture@example.test" }).press("Enter");
-      const conversation = page.locator(".hu-mail-conversation-row").first();
+      const conversation = page.getByTestId("mail-conversation-row").first();
       await expect(conversation).toBeVisible();
       await expect(page.getByLabel("时间", { exact: true })).toHaveValue("all");
 
@@ -60,7 +60,7 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
         await expect(drawer).toBeVisible();
         await drawer.getByRole("button", { name: "fixture@example.test", exact: true }).tap();
         await expect(drawer).toBeHidden();
-        const contact = web.locator(".hu-mail-conversation-row").first();
+        const contact = web.getByTestId("mail-conversation-row").first();
         await contact.tap();
         await expect(web.getByText("A prior message.", { exact: true })).toBeVisible();
         await web.getByTestId("mail-pane-back").tap();

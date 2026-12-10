@@ -50,8 +50,7 @@ function fromSettings(settings: MailAccountSettings): AccountForm {
 export function MailField({ label, control, error, errorId }: { label: string; control(id: string): ReactElement; error?: string; errorId?: string }) {
   const id = useId();
   return (
-    <Field label="">
-      <label htmlFor={id}>{label}</label>
+    <Field label={label} htmlFor={id}>
       {control(id)}
       {error && (
         <span id={errorId} className="hu-field-error" role="alert">

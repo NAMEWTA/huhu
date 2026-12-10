@@ -1,6 +1,6 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import type { Settings } from "@huhu/contracts";
-import { Banner, Button, CopyFeedbackButton, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, Select, SlideDrawer, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
+import { Banner, Button, ContentButton, controlMotion, CopyFeedbackButton, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, Select, SlideDrawer, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import {
   useHasCapability,
   CapabilityError,
@@ -635,7 +635,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
         {[...groups].map(([provider, members]) => (
           <div key={provider} className="hu-mail-provider">
             <Button variant="ghost" aria-expanded={!collapsed.has(provider)} onClick={() => setCollapsed((current) => (current.has(provider) ? new Set([...current].filter((item) => item !== provider)) : new Set([...current, provider])))}>
-              <ChevronRight className="hu-mail-provider-chevron" size={14} aria-hidden="true" />
+              <ChevronRight className={controlMotion.chevron} size={14} aria-hidden="true" />
               {mailPreset(provider).label}
             </Button>
             <div className="hu-mail-provider-accounts" hidden={collapsed.has(provider)}>
@@ -1290,10 +1290,9 @@ export function Mailbox({
                   {conversations.map((row) => {
                     const participants = row.participants.join("、");
                     return (
-                      <li key={row.conversationId}>
-                        <button
-                          type="button"
-                          className="hu-mail-conversation-row"
+                      <li key={row.conversationId} className={`hu-mail-conversation-item ${controlMotion.highlight}`}>
+                        <ContentButton
+                          data-testid="mail-conversation-row"
                           aria-current={row.conversationId === conversation?.conversationId ? "true" : undefined}
                           onClick={() => {
                             setOpened(null);
@@ -1303,20 +1302,22 @@ export function Mailbox({
                             setShowConversation(true);
                           }}
                         >
-                          <MailAvatar name={row.participants[0] ?? ""} group={row.participants.length > 1} unread={row.unread} />
-                          <span className="hu-mail-contact-label">
-                            <span className="hu-mail-contact-heading">
-                              <strong title={participants}>{participants}</strong>
-                              <MailTime date={row.latest.date} zone={zone} />
-                            </span>
-                            <span className="hu-mail-contact-subject" title={row.latest.subject}>
-                              {row.latest.subject || "无主题"}
-                            </span>
-                            <span className="hu-mail-help">
-                              {row.count} 封邮件 · {row.latest.source === "sent" ? "本机已发" : row.latest.folder}
+                          <span className="hu-mail-conversation-row">
+                            <MailAvatar name={row.participants[0] ?? ""} group={row.participants.length > 1} unread={row.unread} />
+                            <span className="hu-mail-contact-label">
+                              <span className="hu-mail-contact-heading">
+                                <strong title={participants}>{participants}</strong>
+                                <MailTime date={row.latest.date} zone={zone} />
+                              </span>
+                              <span className="hu-mail-contact-subject" title={row.latest.subject}>
+                                {row.latest.subject || "无主题"}
+                              </span>
+                              <span className="hu-mail-help">
+                                {row.count} 封邮件 · {row.latest.source === "sent" ? "本机已发" : row.latest.folder}
+                              </span>
                             </span>
                           </span>
-                        </button>
+                        </ContentButton>
                       </li>
                     );
                   })}
@@ -1511,9 +1512,9 @@ function ConversationTimeline({
                       <span>{address}</span>
                       <MailTime date={message.date} zone={zone} />
                     </div>
-                    <Button data-mail-timeline-message={key} aria-expanded={selected} onClick={(event) => onOpen(selected ? null : message, event.currentTarget)}>
-                      {subject}
-                    </Button>
+                    <ContentButton data-mail-timeline-message={key} aria-expanded={selected} onClick={(event) => onOpen(selected ? null : message, event.currentTarget)}>
+                      <span className="hu-mail-message-subject">{subject}</span>
+                    </ContentButton>
                     {message.source !== "sent" && message.readState === "unread" && <span className="hu-mail-message-unread">未读</span>}
                     {selected && reader && (
                       <div ref={targetReader} {...(isTarget && { tabIndex: -1, role: "group", "aria-label": "已定位邮件", "data-mail-highlighted": highlighted })}>

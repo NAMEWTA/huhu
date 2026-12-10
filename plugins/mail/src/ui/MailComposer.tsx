@@ -1,5 +1,5 @@
 import { mailSize } from "./MailPresentation.js";
-import { Banner, Button, CollapsibleRow, Dialog, Select } from "@huhu/ui";
+import { Banner, Button, CollapsibleRow, controlMotion, Dialog, Select } from "@huhu/ui";
 import type { CapabilityResult } from "@huhu/contracts";
 import { CapabilityError, createRequestId, host, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -457,7 +457,7 @@ export function MailComposer({
     <>
       <form
         ref={form}
-        className="hu-mail-form"
+        className={inline ? "hu-mail-form" : "hu-mail-form hu-mail-compose-window"}
         aria-labelledby={titleId}
         method="post"
         onSubmit={(event) => {
@@ -512,72 +512,74 @@ export function MailComposer({
             <legend className="hu-mail-visually-hidden">邮件内容</legend>
             <details className="hu-mail-compose-addresses" open={inline ? undefined : true}>
               <summary>发件人、收件人和主题</summary>
-              <MailField
-                label="发件人"
-                control={(id) => (
-                  <Select
-                    id={id}
-                    ref={senderControl}
-                    name="accountId"
-                    disabled={!!reply}
-                    value={accountId}
-                    onChange={(e) => {
-                      setAccountId(e.target.value);
-                      onSenderChange(e.target.value || null);
-                      setEdited();
-                    }}
-                  >
-                    {!reply && <option value="">稍后选择发件人</option>}
-                    {accountId && !senderInList && (
-                      <option value={accountId} disabled>
-                        {sender?.definition.settings.email ?? "原邮箱不可用"}
-                      </option>
-                    )}
-                    {senderOptions.map(({ accountId, definition: { settings } }) => (
-                      <option key={accountId} value={accountId}>
-                        {settings.label ? `${settings.label} · ` : ""}
-                        {settings.email}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              />
-              <p id={recipientsId} className="hu-mail-help">
-                多个邮箱地址用逗号分隔。
-              </p>
-              {addressField(primaryAddress)}
-              <Button
-                variant="ghost"
-                icon={copiesVisible ? ChevronDown : ChevronRight}
-                className="hu-mail-copies-toggle"
-                aria-expanded={copiesVisible}
-                aria-controls={copiesId}
-                disabled={copiesLocked}
-                onClick={() => setCopiesOpen(!copiesOpen)}
-              >
-                抄送 / 密送
-              </Button>
-              <div id={copiesId} className="hu-mail-addresses" hidden={!copiesVisible}>
-                {copiesVisible && copyAddresses.map(addressField)}
+              <div className="hu-mail-address-fields">
+                <MailField
+                  label="发件人"
+                  control={(id) => (
+                    <Select
+                      id={id}
+                      ref={senderControl}
+                      name="accountId"
+                      disabled={!!reply}
+                      value={accountId}
+                      onChange={(e) => {
+                        setAccountId(e.target.value);
+                        onSenderChange(e.target.value || null);
+                        setEdited();
+                      }}
+                    >
+                      {!reply && <option value="">稍后选择发件人</option>}
+                      {accountId && !senderInList && (
+                        <option value={accountId} disabled>
+                          {sender?.definition.settings.email ?? "原邮箱不可用"}
+                        </option>
+                      )}
+                      {senderOptions.map(({ accountId, definition: { settings } }) => (
+                        <option key={accountId} value={accountId}>
+                          {settings.label ? `${settings.label} · ` : ""}
+                          {settings.email}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                />
+                <p id={recipientsId} className="hu-mail-help">
+                  多个邮箱地址用逗号分隔。
+                </p>
+                {addressField(primaryAddress)}
+                <Button
+                  variant="ghost"
+                  icon={copiesVisible ? ChevronDown : ChevronRight}
+                  className="hu-mail-copies-toggle"
+                  aria-expanded={copiesVisible}
+                  aria-controls={copiesId}
+                  disabled={copiesLocked}
+                  onClick={() => setCopiesOpen(!copiesOpen)}
+                >
+                  抄送 / 密送
+                </Button>
+                <div id={copiesId} className="hu-mail-addresses" hidden={!copiesVisible}>
+                  {copiesVisible && copyAddresses.map(addressField)}
+                </div>
+                <MailField
+                  label="主题"
+                  {...(fieldError?.name === "subject" && { error: fieldError.message, errorId: `${recipientsId}-error` })}
+                  control={(id) => (
+                    <input
+                      id={id}
+                      name="subject"
+                      aria-invalid={fieldError?.name === "subject" || undefined}
+                      aria-describedby={fieldError?.name === "subject" ? `${recipientsId}-error` : undefined}
+                      value={subject}
+                      maxLength={8192}
+                      onChange={(e) => {
+                        setSubject(e.target.value);
+                        setEdited();
+                      }}
+                    />
+                  )}
+                />
               </div>
-              <MailField
-                label="主题"
-                {...(fieldError?.name === "subject" && { error: fieldError.message, errorId: `${recipientsId}-error` })}
-                control={(id) => (
-                  <input
-                    id={id}
-                    name="subject"
-                    aria-invalid={fieldError?.name === "subject" || undefined}
-                    aria-describedby={fieldError?.name === "subject" ? `${recipientsId}-error` : undefined}
-                    value={subject}
-                    maxLength={8192}
-                    onChange={(e) => {
-                      setSubject(e.target.value);
-                      setEdited();
-                    }}
-                  />
-                )}
-              />
             </details>
             <div className="hu-mail-row" aria-label="正文格式" role="group">
               <Button disabled={editorError || !editor} onClick={() => editor?.chain().focus().toggleBold().run()}>
@@ -683,11 +685,11 @@ export function MailComposer({
   return (
     <>
       {inline ? (
-        <section className="hu-mail-compose" aria-labelledby={titleId}>
+        <section className={`hu-mail-compose ${controlMotion.fadeIn}`} aria-labelledby={titleId}>
           {formContent}
         </section>
       ) : (
-        <Dialog open title={composerTitle} wide className="hu-mail-compose-modal" onClose={requestClose} {...(readOnly ? { initialFocusRef: title } : forwarding || newTopic ? { initialFocusRef: recipientControl } : {})}>
+        <Dialog open title={composerTitle} wide compact testId="mail-composer-dialog" onClose={requestClose} {...(readOnly ? { initialFocusRef: title } : forwarding || newTopic ? { initialFocusRef: recipientControl } : {})}>
           {formContent}
         </Dialog>
       )}
