@@ -191,9 +191,52 @@ for (const host of ["Electron", "Web"] as const) {
       }
       expect(await call(app, "tasks.read", { id: task.id })).toMatchObject({ body: original.body, version: original.version });
       await expect(app.getByTestId("rule-detail").getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
-      await expect(app.getByTestId("plan-directory").locator(`[data-plan-id="${plan.planId}"] time`)).toHaveAttribute("datetime", at);
+      const inspector = app.getByTestId("rule-detail");
+      const row = app.getByTestId("plan-directory").locator(`[data-plan-id="${plan.planId}"]`);
+      await expect(inspector.locator("hgroup")).toHaveText(name);
+      await expect(row.getByTestId("rule-row")).toHaveText(name);
+      const nextTime = row.locator("time");
+      await expect(nextTime).toHaveAttribute("datetime", at);
+      await expect(nextTime).toContainText("16:30");
+      await expect(inspector.getByText(`来源：任务 · 目标：${title}`, { exact: true })).toBeVisible();
+      const raw = inspector.locator("details").filter({ has: app.getByText("查看技术详情", { exact: true }) });
+      await expect(raw).not.toHaveAttribute("open", "");
+      const visibleText = await inspector.innerText();
+      for (const identity of ["planId", "revision", "managementKind", "createdVia", plan.planId, changed.revision]) expect(visibleText).not.toContain(identity);
+      const geometry = await row.evaluate((element) => {
+        const master = element.closest(".hu-master-detail-master")!.getBoundingClientRect();
+        const detail = element.closest(".hu-master-detail")!.querySelector(".hu-master-detail-detail")!.getBoundingClientRect();
+        const time = element.querySelector("time")!;
+        const range = document.createRange();
+        range.selectNodeContents(time);
+        const text = range.getBoundingClientRect();
+        return { master: master.width, detail: detail.width, lines: range.getClientRects().length, fits: text.right <= time.closest("td")!.getBoundingClientRect().right + 1 };
+      });
+      expect(geometry.master).toBeGreaterThan(geometry.detail);
+      expect(geometry.detail).toBeGreaterThanOrEqual(315);
+      expect(geometry.lines).toBe(1);
+      expect(geometry.fits).toBe(true);
+      await raw.locator("summary").press("Enter");
+      await expect(raw.getByText(changed.revision, { exact: true })).toBeVisible();
+      await raw.locator("summary").press("Enter");
+      // Return the inspector to its first screen before capturing the pair.
+      await inspector.getByRole("heading", { name: plan.title, exact: true }).focus();
+
       await expect.poll(read).toMatchObject({ nextAt: at, revision: changed.revision });
       await pair(proto, app, "24-center-" + host, state);
+      await app.setViewportSize({ width: 390, height: 760 });
+      await app.getByTestId("plan-pane-back").click();
+      await expect(row.getByTestId("rule-row")).toBeVisible();
+      await expect(row).toHaveCSS("display", "grid");
+      expect(
+        await nextTime.evaluate((time) => {
+          const range = document.createRange();
+          range.selectNodeContents(time);
+          const rect = range.getBoundingClientRect();
+          const cell = time.closest("td")!.getBoundingClientRect();
+          return range.getClientRects().length === 1 && rect.left >= cell.left - 1 && rect.right <= cell.right + 1;
+        }),
+      ).toBe(true);
     } finally {
       if (app !== owner) await app.close();
     }

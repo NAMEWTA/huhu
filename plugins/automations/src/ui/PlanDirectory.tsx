@@ -1,7 +1,9 @@
-import { DOMAIN_AUTOMATION_ACTIONS, type ActionDescriptor, type HcObservationOption, type PlanListPageSchema, type PlanMutationResultSchema, type PlanOperation } from "@huhu/contracts";
+import { DOMAIN_AUTOMATION_ACTIONS, type ActionDescriptor, type PluginStatus, type PlanListPageSchema, type PlanMutationResultSchema, type PlanOperation } from "@huhu/contracts";
 import { ActionMenu, AnchoredPopover, Badge, Button, CrossfadeSwitch, DataTable, Dialog, Field, IconButton, MasterDetailPane, SearchBox, Select, controlMotion, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import {
   AutomationPlanFields,
+  useAutomationPlanTargetName,
+  useWorkbenchTimeZone,
   createPlanIntentId,
   readAutomationPlanLink,
   requestAutomationSource,
@@ -23,6 +25,7 @@ import { z } from "zod";
 import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import { NewPlanDialog } from "./NewPlanDialog.js";
 import { blockedLabel } from "./plan-presentation.js";
+import { formatMoment } from "../shared/schedule-summary.js";
 import { planSourceName } from "../shared/plan-directory.js";
 import { occurrenceStateLabel } from "./OccurrenceDetail.js";
 import { TerminalPlanApproval } from "./TerminalApproval.js";
@@ -57,6 +60,7 @@ export function PlanDirectory({
   onPlanRequestHandled?(): void;
 }) {
   const engine = useEngine();
+  const { zone } = useWorkbenchTimeZone();
   const [filter, setFilter] = useState(navigation.get(engine)?.filter ?? empty);
   const [cursors, setCursors] = useState<string[]>(navigation.get(engine)?.cursors ?? []);
   const [localId, setLocalId] = useState(() => readAutomationPlanLink(engine.vaultId));
@@ -72,9 +76,15 @@ export function PlanDirectory({
   const [filterAnchor, setFilterAnchor] = useState<HTMLButtonElement | null>(null);
   const fallback = useRef<HTMLInputElement>(null);
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const plugins = useCapability<PluginStatus[]>("plugins.list", {}, { enabled: active });
+  function sourceTitle(plugin: string) {
+    const name = planSourceName(plugin);
+    return name !== plugin ? name : (plugins.data?.find((item) => item.id === plugin)?.title ?? "来源模块");
+  }
   const catalog = useCapability<{ actions: ActionDescriptor[] }>("automations.plans.actions", {}, { enabled: active });
   const list = useCapability<Page>("automations.plans.list", { limit: 20, ...Object.fromEntries(Object.entries(filter).filter(([, v]) => v)), ...(cursors.length > 0 && { cursor: cursors.at(-1) }) }, { enabled: active });
   const detail = useCapability<AutomationPlanDetail | null>("automations.plans.read", { planId: id }, { enabled: active && !!id });
+  const targetName = useAutomationPlanTargetName(active ? detail.data : null);
   const actions = catalog.data?.actions ?? [];
   const writable = vault.data?.readOnly === false;
   const canCreate = writable && actions.some((a) => a.userCreationAllowed);
@@ -171,6 +181,7 @@ export function PlanDirectory({
         {sourceError && <p role="alert">{sourceError}</p>}
         <MasterDetailPane
           breakpoint={820}
+          masterWidth="min(65%, calc(100% - 20rem))"
           containerSelector=".automations-center-host"
           open={!!id}
           onLayoutChange={setPaneLayout}
@@ -204,21 +215,34 @@ export function PlanDirectory({
                   {
                     id: "title",
                     header: "计划",
-                    cell: (p) => (
-                      <Button data-testid="rule-row" aria-label={`打开计划 ${p.title}`} onClick={() => void selectPlan(p.planId)}>
-                        {p.title}
-                      </Button>
-                    ),
+                    className: "automations-directory-title",
+                    cell: (p) => {
+                      const title = p.planId === detail.data?.planId && targetName !== p.title ? `${p.title} · ${targetName}` : p.title;
+                      return (
+                        <>
+                          <Button variant="ghost" data-testid="rule-row" aria-label={`打开计划 ${title}`} onClick={() => void selectPlan(p.planId)}>
+                            {title}
+                          </Button>
+                          <small>
+                            {sourceTitle(p.source.plugin)} · {p.managementKind === "builtin" ? "内置计划" : "用户计划"}
+                          </small>
+                        </>
+                      );
+                    },
                   },
                   {
                     id: "schedule",
                     header: "排期与下次时间",
-                    cell: (p) => (
-                      <>
-                        {p.scheduleSummary}
-                        {p.nextAt && <time dateTime={p.nextAt}> · {new Date(p.nextAt).toLocaleString()}</time>}
-                      </>
-                    ),
+                    cell: (p) => {
+                      const next = p.nextAt && formatMoment(p.nextAt, zone);
+                      const once = next && p.scheduleSummary === `一次性 · ${next}`;
+                      return (
+                        <div className="automations-directory-schedule">
+                          <span>{once ? "一次性" : p.scheduleSummary}</span>
+                          {p.nextAt && <time dateTime={p.nextAt}>{next}</time>}
+                        </div>
+                      );
+                    },
                   },
                   {
                     id: "state",
@@ -285,6 +309,8 @@ export function PlanDirectory({
                                 registerLeaveGuard={registerLeaveGuard}
                                 key={id}
                                 plan={detail.data}
+                                sourceName={sourceTitle(detail.data.source.plugin)}
+                                targetName={targetName}
                                 writable={writable}
                                 feedback={feedback}
                                 request={operation?.id === id ? operation : null}
@@ -432,6 +458,8 @@ function Inspector({
   writable,
   reload,
   source,
+  sourceName,
+  targetName,
   history,
   registerLeaveGuard,
   feedback,
@@ -443,6 +471,8 @@ function Inspector({
   writable: boolean;
   reload(): Promise<unknown>;
   source: (() => void) | undefined;
+  sourceName: string;
+  targetName: string;
   history(): void;
   feedback: ReturnType<typeof useWorkbenchFeedback>;
   request: OperationRequest | null;
@@ -511,12 +541,17 @@ function Inspector({
   }
 
   const operation = displayed?.operation;
+  const { zone } = useWorkbenchTimeZone();
+  const nextTime = plan.nextAt && formatMoment(plan.nextAt, zone);
   return (
     <>
       <header className="automations-inspector-heading" data-control-toolbar>
-        <h2 ref={heading} tabIndex={-1} data-detail-focus>
-          {plan.title}
-        </h2>
+        <hgroup className="automations-inspector-name">
+          <h2 ref={heading} tabIndex={-1} data-detail-focus>
+            {plan.title}
+          </h2>
+          {targetName !== plan.title && <p> · {targetName}</p>}
+        </hgroup>
         <Button variant="ghost" onClick={history}>
           查看触发记录
         </Button>
@@ -525,10 +560,17 @@ function Inspector({
         {plan.managementKind === "builtin" ? "内置计划" : "用户计划"} · {plan.action.title} · {stateLabel[plan.state]}
       </p>
       <p>{plan.scheduleSummary}</p>
-      <PlanTarget plan={plan} />
+      {nextTime && !plan.scheduleSummary.includes(nextTime) && (
+        <p>
+          下次执行：<time dateTime={plan.nextAt!}>{nextTime}</time>
+        </p>
+      )}
+      <p>
+        来源：{sourceName} · 目标：{targetName}
+      </p>
       {plan.availability.state === "blocked" && <p role="status">{plan.availability.reason === "needs-adjustment" ? "请调整计划" : blockedLabel[plan.availability.reason]}</p>}
       {!writable && <p>当前资料库只读。</p>}
-      <AutomationPlanFields registerLeaveGuard={registerLeaveGuard} plan={plan} writable={writable} reload={reload} onSaved={() => feedback("计划已更新")} />
+      <AutomationPlanFields sourceName={sourceName} targetName={targetName} registerLeaveGuard={registerLeaveGuard} plan={plan} writable={writable} reload={reload} onSaved={() => feedback("计划已更新")} />
       {plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal && writable && plan.state !== "retired" && engine.endpoint.host.kind === "desktop" && <TerminalPlanApproval planId={plan.planId} revision={plan.revision} />}
       <div className="row" data-control-toolbar>
         {writable &&
@@ -539,7 +581,7 @@ function Inspector({
                 {operationLabel[op]}
               </Button>
             ))}
-        {source && <Button onClick={source}>打开来源{plan.source.plugin === "tasks" ? "任务" : planSourceName(plan.source.plugin)}</Button>}
+        {source && <Button onClick={source}>打开来源{sourceName}</Button>}
       </div>
       {write.original && !confirm && (
         <Button
@@ -590,41 +632,4 @@ function Inspector({
       )}
     </>
   );
-}
-
-function PlanTarget({ plan }: { plan: AutomationPlanDetail }) {
-  const target = plan.target;
-  const task = useCapability<{ title: string }>("tasks.read", { id: target.id }, { enabled: target.kind === "task" });
-  const spaces = useCapability<{ id: string; name: string }[]>("homecli.workspaces.local.list", {}, { enabled: target.kind === "space" });
-  const drafts = useCapability<{ drafts: { draftId: string; subject: string }[] }>("mail.drafts.automationChoices", {}, { enabled: target.kind === "mail-draft" });
-  const sessions = useCapability<{ id: string; name: string }[]>("homecli.sessions.list", {}, { enabled: target.kind === "homecli-observation" && !target.id.startsWith("[") });
-  const observations = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: target.kind === "homecli-observation" && target.id.startsWith("[") });
-  const vault = useCapability<{ name: string }>("vault.info", {}, { enabled: target.kind === "vault" });
-  const account = useCapability<{ accounts: { accountId: string; definition: { settings: { label: string; email: string } } }[] }>("mail.accounts.list", {}, { enabled: target.kind === "mail-account" });
-  const accountSettings = account.data?.accounts.find(({ accountId }) => accountId === target.id)?.definition.settings;
-  const recurring = target.kind === "ledger-recurring" ? recurringBook(target.id) : undefined;
-  const entries = useCapability<{ rows: { rule: { planId: string; memo: string | null } }[] }>("ledger.recurring.list", { bookId: recurring }, { enabled: !!recurring });
-  const memo = entries.data?.rows.find(({ rule }) => rule.planId === plan.planId)?.rule.memo;
-  const label = plan.action.selectors.find((selector) => selector.selectorId === plan.action.targetSelectorId)?.label;
-  const name =
-    task.data?.title ??
-    spaces.data?.find(({ id }) => id === target.id)?.name ??
-    drafts.data?.drafts.find(({ draftId }) => draftId === target.id)?.subject ??
-    sessions.data?.find(({ id }) => id === target.id)?.name ??
-    observations.data?.find(({ target: t }) => JSON.stringify([t.kind, t.id, t.coreId, t.machineId, ...("processGeneration" in t ? [t.processGeneration] : [])]) === target.id)?.title ??
-    (target.kind === "vault" ? (vault.data?.name ?? "当前资料库") : null);
-  return label ? (
-    <p>
-      {label} · {name || plan.title}
-    </p>
-  ) : null;
-}
-
-const recurringTarget = z.tuple([z.string(), z.string()]);
-function recurringBook(id: string) {
-  try {
-    return recurringTarget.safeParse(JSON.parse(id)).data?.[0];
-  } catch {
-    return undefined;
-  }
 }

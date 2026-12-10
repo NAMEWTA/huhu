@@ -98,14 +98,18 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", async (origina
     useCapability: (name: string) => ({
       isSuccess: true,
       data:
-        name === "automations.plans.preview"
-          ? {
-              timeZone: "UTC",
-              safeSummary: "可派遣任务 23 项",
-              next: [],
-              details: { candidateCount: 23, candidates: [{ title: "有资格的任务" }], skippedCount: 3, skipped: [{ title: "等待任务", reason: "task-blocked", detail: "依赖采购确认" }] },
-            }
-          : { ...plans[0], revision: harness.revision },
+        name === "plugins.list"
+          ? [{ id: "automations", title: "自动化" }]
+          : name === "tasks.read"
+            ? { title: "来源真实标题" }
+            : name === "automations.plans.preview"
+              ? {
+                  timeZone: "UTC",
+                  safeSummary: "可派遣任务 23 项",
+                  next: [],
+                  details: { candidateCount: 23, candidates: [{ title: "有资格的任务" }], skippedCount: 3, skipped: [{ title: "等待任务", reason: "task-blocked", detail: "依赖采购确认" }] },
+                }
+              : { ...plans[0], revision: harness.revision },
       refetch: async () => undefined,
     }),
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
@@ -365,6 +369,34 @@ test("创建弹窗的动作、目标、排期与领域选择器由可见标签�
   const text = dialog.querySelector<HTMLInputElement>('[data-plan-field="params.text"] input')!;
   expect(document.getElementById(text.getAttribute("aria-labelledby")!)?.textContent).toBe("提醒文本");
   expect(document.getElementById(text.getAttribute("aria-describedby")!)?.textContent).toBe("请填写提醒文本");
+});
+
+test("固定字段只展示策略提供的值和原因，技术编号可展开核对", async () => {
+  const { AutomationPlanFields } = await import("@huhu/workbench");
+  const detail = {
+    ...plans[0],
+    createdVia: "centre",
+    policy: {
+      ...plans[0]!.policy,
+      fixedFields: [
+        { path: "revision", safeValue: "原修订标识", reason: "修订由系统维护" },
+        { path: "target", safeValue: { kind: "task", id: "原目标标识" }, reason: "目标在创建后固定" },
+        { path: "createdVia", safeValue: "centre", reason: "创建入口由宿主记录" },
+      ],
+    },
+  } as unknown as import("@huhu/workbench").AutomationPlanDetail;
+  await act(() => root.render(<AutomationPlanFields plan={detail} targetName="核对采购" sourceName="任务" writable={false} reload={async () => {}} />));
+  const [business, technical] = host.querySelectorAll("details");
+  expect(business?.open).toBe(true);
+  expect(business?.textContent).toContain("执行目标核对采购");
+  expect(business?.textContent).toContain("自动化中心");
+  expect(business?.textContent).not.toContain("原目标标识");
+  expect(technical?.open).toBe(false);
+  await click(technical?.querySelector("summary"));
+  expect(technical?.open).toBe(true);
+  expect(technical?.textContent).toContain("原修订标识");
+  expect(technical?.textContent).toContain("原目标标识");
+  expect(technical?.textContent).not.toContain("planId");
 });
 
 test.each(["固定", "可编辑"])("采用当前修订后，仅写回本地修改，其他触发方式的必填项不阻止保存（%s触发方式）", async (kindPolicy) => {
