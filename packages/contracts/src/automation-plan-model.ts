@@ -105,7 +105,7 @@ export const AutomationExecutionReceiptSchema = AutomationActionReceiptSchema.ex
     .max(16)
     .refine((rows) => new Set(rows.map((row) => row.operationRef)).size === rows.length)
     .optional(),
-  outcome: z.enum(["no-change", "skipped"]).optional(),
+  outcome: z.enum(["no-change", "skipped", "cancelled"]).optional(),
   reason: automationId.optional(),
 });
 export type AutomationExecutionReceipt = z.infer<typeof AutomationExecutionReceiptSchema>;
