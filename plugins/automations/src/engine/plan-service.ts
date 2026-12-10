@@ -1,3 +1,4 @@
+import { projectedScheduleSummary } from "../shared/schedule-summary.js";
 import { isFocusPlan, changeFocus } from "./focus-plan.js";
 import type { FocusDeadlinePort } from "@huhu/kernel";
 import { randomUUID } from "node:crypto";
@@ -278,10 +279,6 @@ export class PlanService {
     const { planId, revision, source, owner, target, actionId, intent, managementKind, createdVia } = plan;
     const state = record.state === "retired" ? "retired" : availability.state === "blocked" ? "blocked" : record.state;
     const policy = computePolicy(plan, input.action, input.definition, principal, availability);
-    const trigger = plan.managementKind === "builtin" ? plan.definitionSnapshot.defaults.trigger : plan.trigger;
-    const scheduleKind = policy.fieldValues["trigger.kind"]?.safeValue ?? policy.fixedFields.find(({ path }) => path === "trigger.kind")?.safeValue ?? trigger.kind;
-    const labels = { once: "一次性", interval: "间隔", calendar: "日历", cron: "Cron" };
-    const scheduleSummary = labels[scheduleKind as keyof typeof labels] ?? "计划";
     return {
       planId,
       revision,
@@ -297,7 +294,7 @@ export class PlanService {
       availability,
       state,
       policy,
-      scheduleSummary,
+      scheduleSummary: projectedScheduleSummary(policy, this.timeZone()),
       nextAt: state === "scheduled" ? record.nextAt : null,
       lastOccurrence: latestPlanOccurrence(database, planId),
     };

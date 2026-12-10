@@ -4,7 +4,7 @@ import { Button } from "@huhu/ui";
 import { useCapability, useEngine, useWorkbenchTimeZone, writeAutomationPlanLink } from "@huhu/workbench";
 import { ArrowRight } from "lucide-react";
 import { planSourceName } from "../shared/plan-directory.js";
-import { formatMoment } from "./plan-presentation.js";
+import { formatMoment } from "../shared/schedule-summary.js";
 
 export function AutomationHomeWidget({ onNavigate }: { onNavigate: (id: string) => void }) {
   const { vaultId } = useEngine();

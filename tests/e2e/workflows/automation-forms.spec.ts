@@ -95,50 +95,45 @@ test("U07 四种规则动作在 1280×800、125% 下可一屏创建，预设摘�
   }
 });
 
-test("U07 保存 90 分钟间隔，预览与重开规则一致", async () => {
-  const { page, close } = await openApp();
+test("U07 保存 90 分钟间隔，预览、目录与重开详情保持一致", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ automations: true }));
   try {
     await engineReady(page);
-    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-dialog");
-    await editor.getByLabel("规则名称").fill("每 90 分钟提醒");
-    await editor.getByTestId("rule-kind").selectOption("reminder");
-    await editor.getByLabel("通知内容").fill("核对分钟间隔");
-    const interval = editor.getByRole("spinbutton", { name: "间隔（分钟）" });
-    await interval.fill("90");
-    const summary = editor.getByTestId("schedule-summary");
-    await expect(summary).toContainText("每 90 分钟");
-    const times = editor.getByTestId("rule-upcoming").locator("time");
+    const openCenter = () => page.getByRole("button", { name: "自动化", exact: true }).first().click();
+    await openCenter();
+    await page.getByRole("button", { name: "新建计划", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "新建计划" });
+    await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder);
+    await editor.getByLabel("提醒文本").fill("核对分钟间隔");
+    await editor.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "固定间隔" });
+    await editor.getByLabel("运行频率").fill("90");
+    await editor.getByLabel("频率单位").selectOption({ label: "分钟" });
+    await editor.getByRole("button", { name: "预览计划" }).click();
     await expect
-      .poll(async () => {
-        const [first, second, third] = await times.evaluateAll((nodes) => nodes.map((node) => Date.parse(node.getAttribute("datetime") ?? "")));
-        return first && second && third ? [(second - first) / 60_000, (third - second) / 60_000] : [];
-      })
+      .poll(() =>
+        editor.locator("ol time").evaluateAll((times) => {
+          const values = times.map((node) => Date.parse(node.getAttribute("datetime")!));
+          return values.slice(1).map((at, index) => (at - values[index]!) / 60_000);
+        }),
+      )
       .toEqual([90, 90]);
-    await editor.getByTestId("rule-save").click();
+    await editor.getByRole("button", { name: "保存计划" }).click();
     await expect(editor).toBeHidden();
-    const rules = await call<{ data: { title: string }; id: string }[]>(page, "automations.list", {});
-    const saved = rules.find(({ data }) => data.title === "每 90 分钟提醒")!;
-    expect(await call(page, "automations.read", { id: saved.id })).toMatchObject({ data: { trigger: { cron: "@every 90m" } } });
-    const rowButton = page.getByTestId("rule-row").filter({ hasText: "每 90 分钟提醒" });
-    await rowButton.click();
-    await expect(page.getByTestId("rule-detail")).toBeVisible();
+    const { plans } = await call<{ plans: Array<PlanRef & { intent: string; scheduleSummary: string }> }>(page, "automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.reminder });
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toMatchObject({ intent: "paused", scheduleSummary: "每 90 分钟" });
+    await page.reload();
+    await engineReady(page);
+    await openCenter();
     const table = page.getByRole("table", { name: "计划列表" });
-    const row = table.getByRole("row").filter({ has: rowButton });
-    await expect(row.locator("td.automations-plan-schedule")).toHaveCSS("white-space", "nowrap");
-    const header = table.getByRole("columnheader", { name: /^启用/ }).getByText("启用", { exact: true });
-    const toggle = row.getByRole("switch", { name: "启用 每 90 分钟提醒" });
-    await expect
-      .poll(async () => {
-        const heading = await header.boundingBox();
-        const control = await toggle.boundingBox();
-        return heading && control ? Math.abs(heading.x + heading.width / 2 - control.x - control.width / 2) : Infinity;
-      })
-      .toBeLessThan(2);
-    await page.getByTestId("rule-edit").click();
-    await expect(interval).toHaveValue("90");
-    await expect(summary).toContainText("每 90 分钟");
+    const row = table.locator(`[data-plan-id="${plans[0]!.planId}"]`);
+    await expect(row.getByRole("cell", { name: "每 90 分钟", exact: true })).toBeVisible();
+    await expect(row).toContainText("已暂停");
+    await row.getByTestId("rule-row").press("Enter");
+    const detail = page.getByTestId("rule-detail");
+    await expect(detail.getByLabel("运行频率")).toHaveValue("90");
+    await expect(detail.getByLabel("频率单位").locator("option:checked")).toHaveText("分钟");
+    await expect(detail.getByRole("button", { name: "恢复", exact: true })).toBeVisible();
   } finally {
     await close();
   }

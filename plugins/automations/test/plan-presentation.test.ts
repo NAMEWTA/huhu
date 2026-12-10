@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { formatMoment } from "../src/ui/plan-presentation.js";
+import { formatMoment } from "../src/shared/schedule-summary.js";
 
 const instant = "2026-12-01T04:05:00Z";
 

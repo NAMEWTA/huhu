@@ -4,7 +4,7 @@ import { CapabilityError, requestOpenTask, useCapability, useEngine, useTaskAuto
 import { ArrowUpRight, CircleAlert, Plus, RotateCcw, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { t } from "./i18n.js";
-import { formatMoment } from "./plan-presentation.js";
+import { formatMoment } from "../shared/schedule-summary.js";
 
 interface TerminalRunRow {
   id: string;

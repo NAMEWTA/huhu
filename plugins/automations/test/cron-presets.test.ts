@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { nextRuns } from "../src/shared/cron.js";
-import { describeCron } from "../src/ui/cron-presets.js";
+import { describeCron } from "../src/shared/schedule-summary.js";
 
 const zone = "Asia/Taipei";
 
