@@ -217,7 +217,7 @@ async function githubDeliveryJourney(mode: "list" | "echo" | "success" | "schedu
     const getRuns = () => desktop<TaskRunSummary[]>("tasks.runs", { id });
     if (scheduled) {
       const scheduledFor = new Date(Date.now() + 6_000).toISOString();
-      const { plan } = await desktop<{ plan: PlanRef }>("automations.plans.createUser", {
+      const { plan: { planId, revision } } = await desktop<{ plan: PlanRef }>("automations.plans.createUser", {
         actionId: "tasks.followup.dispatch",
         target: { kind: "task", id },
         params: {},
@@ -232,17 +232,17 @@ async function githubDeliveryJourney(mode: "list" | "echo" | "success" | "schedu
       const [question] = await questions();
       const { runId, sessionId, requestId, requestVersion } = question!;
       const questionRef = { taskId: id, runId, sessionId, requestId, requestVersion };
-      const history = await desktop<z.infer<typeof PlanHistoryPageSchema>>("automations.plans.history", { planId: plan.planId, limit: 10 });
+      const history = await desktop<z.infer<typeof PlanHistoryPageSchema>>("automations.plans.history", { planId, limit: 10 });
       expect(history.occurrences).toHaveLength(1);
       const occurrence = history.occurrences[0]!;
       const read = () => desktop<z.infer<typeof OccurrenceDetailSchema>>("automations.plans.readOccurrence", { occurrenceId: occurrence.occurrenceId });
       await expect.poll(read).toMatchObject({
-        occurrence: { plan, timing: { trigger: "scheduled", scheduledFor } },
+        occurrence: { plan: { planId, revision }, timing: { trigger: "scheduled", scheduledFor } },
         effects: [{ effectId: expect.any(String), operationRef: occurrence.operationRef, domainRef: { kind: "task-automation", id: occurrence.operationRef } }],
       });
       expect(await desktop("tasks.automation.receipt", { operationRef: occurrence.operationRef })).toMatchObject({
         kind: "follow-up",
-        occurrence: { occurrenceId: occurrence.occurrenceId, plan },
+        occurrence: { occurrenceId: occurrence.occurrenceId, plan: { planId, revision } },
         executions: [{ receipt: { taskId: id, runId }, run: { id: runId } }],
       });
       await desktop("tasks.github.question.allow", { ...questionRef, sourceId: source.sourceId, issueId: githubIssue.id });
