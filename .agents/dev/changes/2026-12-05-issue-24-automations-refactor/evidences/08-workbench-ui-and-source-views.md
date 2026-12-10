@@ -10,4 +10,4 @@ Linux Electron `5026efe8` 的 11 项定向用例中 6 项通过，覆盖全局�
 
 同一开发构建另实跑全固定与混合字段修改，1/1 通过。拒绝的变更保留原修订和原字段值。[固定与混合字段复验](../../../../../temp/dev/2026-12-10-seven-release/fields-79bc-e2e.log)
 
-`dc81584e` 的 GitHub 跟进用例通过，范围含一次性本地 provider、真实 Codex 派遣、按来源身份接纳回答并将结果回传至夹具的原 Issue。`7b227b70` 修复其他触发方式的必填字段后，桌面仍有两个可选时刻被原生表单当作必填。开发提交 `267ce1c6` 改为按字段声明设置必填。单文件 10/10，Linux Electron AW3 1/1，最终同时读回本地指令和另一端保存的并发上限 2。[GitHub 旅程](../../../../../temp/dev/2026-12-10-seven-release/desktop-dc8158-e2e.log) · [AW3 复验](../../../../../temp/dev/2026-12-10-seven-release/aw3-267c.log)
+`dc81584e` 的 GitHub 跟进用例通过，范围含一次性本地 provider、真实 Codex 派遣、按来源身份接纳回答并将结果回传至夹具的原 Issue。`7b227b70` 修复其他触发方式的必填字段后，桌面仍有两个可选时刻被原生表单当作必填。开发提交 `267ce1c6` 改为按字段声明设置必填。单文件 10/10，构建信息标记 `e25ca356` 的 Linux Electron AW3 1/1，最终同时读回本地指令和另一端保存的并发上限 2。[GitHub 旅程](../../../../../temp/dev/2026-12-10-seven-release/desktop-dc8158-e2e.log) · [AW3 复验](../../../../../temp/dev/2026-12-10-seven-release/aw3-267c.log)
