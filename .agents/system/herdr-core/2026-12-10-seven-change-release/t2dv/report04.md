@@ -28,12 +28,13 @@
 - `20017543` 的诊断实测中，B 未编辑，但从 B 点最近资料库 A 后，菜单已经退出，切换框显示一条脏稿。A 的 Notes 会话需要等待重连而继续保留注册，壳层之前会跨资料库读取登记。记录见 `c06-diagnostics-results` 的「资料库切换状态」附件。
 - `7ba59246` 将退出登记绑定到当前桌面资料库或网页会话，保留 A 的注册供回库恢复。桌面子树拒收其他资料库的端点，壳层丢弃旧资料库尚未完成的退出检查。Notes 源文件和原始断言未更改。
 - 修复后定向通过切库 5/5、壳层 20/20、工作台贡献 1/1。其中两个新增用例核对旧脏稿隔离、回库后恢复原归属，以及旧检查不能读取新库。
-- 包含整合提交 `78866761` 的实跑通过两篇草稿 C06、ACC-WB-03 和新增 UX04 桌面往返。第一条 C06 已进入 A，并从 `notes.draft.get` 验到内容，余下在 `reopenFromSearch` 仍从旧搜索容器查找已移至浮层的结果。实际角色定位已交 Notes 写者 C，保留精确文件名和后续恢复断言。日志 `/home/wta/projects/huhu/temp/dev/2026-12-10-seven-release/ux04-scope.log`。
+- 整合制品 `78866761` 通过双草稿 C06、ACC-WB-03 和独立 UX04 桌面往返。单草稿 C06 已进入 A，并从 `notes.draft.get` 验到内容。该轮在 `reopenFromSearch` 停于旧搜索容器定位。日志 `/home/wta/projects/huhu/temp/dev/2026-12-10-seven-release/ux04-scope.log`。
+- Lead 在同一实际构建 `78866761` 上以定位修正 `54c84dc3` 复验单草稿路径，完整通过回库、重新打开笔记和恢复草稿。两条 C06 草稿路径合计 2/2。日志 `/home/wta/projects/huhu/temp/dev/2026-12-10-seven-release/c06-palette-retry.log`。
 
 ## Lead 验收
 
 - `tests/e2e/workflows/ux-shell-workbench.spec.ts -g 'UX04 Electron'` 验证实际窗口 820px 下限、捕获草稿与一次保存、一次反馈、干净资料库切换保留同一文档。
 - `tests/e2e/workflows/ux-shell-workbench.spec.ts -g 'UX04 公开 Web'` 验证网页访问密钥、320px/390px、44px 导览目标、通知抽屉与 819px/820px。浏览器仿真覆盖可观察宽度和位置，真实非零安全区留整合验收。
 - Lead 在整合制品 `20017543` 上通过独立 Electron 旅程 1/1，核验实际最小窗口宽度 820px、快速捕获单次写入、干净资料库直切保留同一 renderer document。日志 `/home/wta/projects/huhu/temp/dev/2026-12-10-seven-release/ux04-integrated.log`。
-- 同一整合制品中，知识镜像/画板快照、PDF 切库快照和档案慢桥切库三条均通过。日志 `/home/wta/projects/huhu/temp/dev/2026-12-10-seven-release/ux04-vault.log`。其余切库用例和公开 Web 的 C06 阈值复验由 Lead 接续。
+- 同一整合制品中，知识镜像/画板快照、PDF 切库快照和档案慢桥切库三条均通过。日志 `/home/wta/projects/huhu/temp/dev/2026-12-10-seven-release/ux04-vault.log`。同一日志也记录非空目录创建资料库的实际启动用例通过。公开 Web 阈值由 Lead 接续。
 - UX05 / UI07 设置与插件中心沿同检出接续，单独提交和回执。
