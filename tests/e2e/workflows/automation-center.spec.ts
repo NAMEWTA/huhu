@@ -338,6 +338,7 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
     const dialog = await draftDialog(page, domain.terminal);
     await dialog.getByRole("combobox", { name: "本机工作区" }).selectOption(space.id);
     const windows = process.platform === "win32";
+    await expect(dialog.getByRole("button", { name: "保存计划" })).toBeDisabled();
     const command = windows ? '[Console]::WriteLine("fixed-plan-ready")' : "printf 'fixed-plan-ready\\n'";
     await dialog.getByLabel("命令", { exact: true }).fill(command);
     await dialog.getByRole("combobox", { name: "Shell", exact: true }).selectOption({ label: windows ? "powershell" : "sh" });

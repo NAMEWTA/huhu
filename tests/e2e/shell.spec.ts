@@ -15,7 +15,8 @@ import { seedPluginPreferences } from "../../apps/engine/test/fixtures/plugin-pr
 import { patchFrontmatter } from "../../packages/vault/src/semantic/frontmatter.js";
 import { startCodexResponsesFixture } from "../../plugins/homecli/test/fixtures/codex-responses.js";
 import type { RecentTaskRun } from "../../plugins/tasks/src/engine/dispatch-store.js";
-import { candidateEnvironment } from "./helpers/candidate-package.js";
+import { pauseDefaultTaskScan } from "./helpers/task-codex.js";
+import { candidateEnvironment, candidateHostHc } from "./helpers/candidate-package.js";
 import { clearProfileZoom, rmTree, stopVaultCore, stubSystemTrash, testEnv, USER_DATA_ARG } from "./helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost, stopLocalHost } from "./helpers/public-workbench.js";
 import { exerciseTaskReminderLifecycle } from "./helpers/task-reminder-lifecycle.js";
@@ -3209,7 +3210,7 @@ test("固定提示词计划从每日改为工作日，保留原工作区、Agent
   }
 });
 
-test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成和结果并可定位原会话", async ({ browserName }, testInfo) => {
+test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并可定位原会话", async ({ browserName }, testInfo) => {
   void browserName;
   test.setTimeout(100_000);
   const provider = process.env["HUHU_CODEX_DISPATCH_BIN"];
@@ -3224,7 +3225,7 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
   const result = "周报已整理";
   const env: Record<string, string> = {
     ...candidateEnvironment(),
-    HUHU_HOMECLI_HC_BIN: path.resolve(HERDR),
+    HUHU_HOMECLI_HC_BIN: await candidateHostHc(),
     HUHU_VAULT: vault,
     HOME: home,
     USERPROFILE: home,
@@ -3254,6 +3255,7 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
   const cleanupFailures: string[] = [];
   try {
     for (const dir of [vault, home, providerHome, runtime, userData]) mkdirSync(dir, { mode: 0o700 });
+    seedPluginPreferences(vault, { homecli: true, tasks: true, automations: true });
     responses = await startCodexResponsesFixture({ seedReply: result });
     writeFileSync(path.join(providerHome, "config.toml"), responses.config, { mode: 0o600 });
     app = await electron.launch({ args: [root, "--no-sandbox", `--user-data-dir=${userData}`], env });
@@ -3300,18 +3302,20 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
       });
     });
 
+    await pauseDefaultTaskScan(call);
+    const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
+    const sourceTask = await call<TaskDto>("tasks.create", { title, body: "请整理本周的工作记录。", type: "agent", execution: { spaceId: space!.id, provider: "codex" } });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-dialog");
-    await editor.getByLabel("规则名称").fill(title);
-    await editor.getByTestId("rule-kind").selectOption("agent_prompt");
-    await editor.getByTestId("rule-space").selectOption({ index: 1 });
-    await editor.getByTestId("rule-provider").selectOption("codex");
-    await editor.getByTestId("rule-prompt").fill("请整理本周的工作记录。");
-    await editor.getByTestId("rule-save").click();
-    await page.getByTestId("rule-row").filter({ hasText: title }).click();
-    await page.getByRole("button", { name: "立即运行" }).click();
-    await page.getByRole("button", { name: "运行", exact: true }).click();
+    const editor = await newWorkbenchPlan(page, TASK_AUTOMATION_ACTIONS.scan);
+    await editor.getByLabel("触发方式", { exact: true }).selectOption({ label: "高级 Cron" });
+    await editor.getByLabel("Cron 表达式").fill("0 0 1 1 *");
+    await editor.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");
+    await editor.getByRole("button", { name: "预览计划" }).click();
+    await expect(editor.getByRole("region", { name: "候选与跳过" })).toContainText(title);
+    await editor.getByRole("button", { name: "保存计划" }).click();
+    await page.getByTestId("rule-detail").getByRole("button", { name: "立即运行", exact: true }).click();
+    await page.getByRole("dialog", { name: "立即运行" }).getByRole("button", { name: "确认立即运行" }).click();
+    await page.getByRole("navigation", { name: "自动化导航" }).getByRole("button", { name: "运行结果", exact: true }).click();
     const row = page.getByTestId("run-row").filter({ hasText: title });
     await expect(row).toContainText("已完成", { timeout: 45_000 });
     await row.getByRole("button", { name: title, exact: true }).click();
@@ -3331,6 +3335,7 @@ test("自动化运行：Agent 规则经 Tasks 派遣，运行页显示已完成�
     const runs = (await call<RecentTaskRun[]>("tasks.dispatch.recent")).filter((run) => run.title === title);
     expect(runs).toHaveLength(1);
     const { dispatch } = runs[0]!;
+    expect(dispatch.taskId).toBe(sourceTask.id);
     const task = await call<TaskDto>("tasks.read", { id: dispatch.taskId });
     const receipts = task.comments.filter(({ run, event }) => run === dispatch.runId && event === "result");
     expect(receipts).toMatchObject([{ session: expect.any(String), body: result }]);
@@ -3929,42 +3934,6 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(page.getByTestId("mcp-prompts")).toContainText("knowledge-synthesis");
     await page.getByRole("tab", { name: "Tools" }).click();
     await expect(page.getByTestId("cap-row").first()).toBeVisible();
-  } finally {
-    await app.close();
-    rmTree(vault);
-  }
-});
-
-test("自动化终端命令：新建 terminal 规则并立即运行，输出写入运行记录文件", async () => {
-  test.skip(process.platform === "win32", "命令用 POSIX echo");
-  const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
-  const app = await launch(vault);
-  try {
-    const page = await app.firstWindow();
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByTestId("rule-new").click();
-    const editor = page.getByTestId("rule-dialog");
-    await editor.getByLabel("规则名称").fill("打招呼");
-    await editor.getByTestId("rule-kind").selectOption("terminal");
-    await expect(editor.getByTestId("rule-save")).toBeDisabled(); // 没有命令不能保存
-    await editor.getByTestId("rule-command").fill("echo e2e-terminal-ok");
-    await editor.getByTestId("rule-save").click();
-    await page.getByTestId("rule-row").filter({ hasText: "打招呼" }).click();
-    await page.getByRole("button", { name: "立即运行" }).click();
-    await expect
-      .poll(
-        () => {
-          const dir = path.join(vault, "Automation Runs");
-          return existsSync(dir)
-            ? readdirSync(dir)
-                .map((f) => readFileSync(path.join(dir, f), "utf8"))
-                .join("\n")
-            : "";
-        },
-        { timeout: 15_000 },
-      )
-      .toContain("e2e-terminal-ok");
   } finally {
     await app.close();
     rmTree(vault);
