@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import type { PlanRef } from "../../../packages/contracts/src/index.js";
 import { expect, test, type Page } from "@playwright/test";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
@@ -72,14 +74,17 @@ test("T3 Tasks、Inbox、Mail 的列表操作、空态与窄屏回焦", async ()
       await expect(accountEmpty.getByText("还没有邮箱账户")).toBeVisible();
       await expect(accountEmpty.getByRole("button", { name: "添加第一个邮箱" })).toHaveCount(1);
       await openModule(page, "收件箱");
-      await call(page, "mail.sync.setInterval", { minutes: 0 });
       const endpoint = { host: "127.0.0.1", port: imap.port, security: "none" };
       const { setupId } = await call<{ setupId: string }>(page, "mail.accounts.testConnection", {
         settings: { provider: "custom_imap", email: "modules@example.test", label: "模块接入邮箱", auth: "password", imap: endpoint, smtpEnabled: false, smtp: endpoint },
         password: "synthetic-loopback-password",
       });
       const { accountId } = await call<{ accountId: string }>(page, "mail.accounts.save", { setupId, folders: ["INBOX"] });
-      await call(page, "mail.sync.refresh", { accountId, folder: "INBOX" });
+      const { accounts } = await call<{ accounts: { accountId: string; plan: PlanRef }[] }>(page, "mail.sync.settings", {});
+      const sync = accounts.find((account) => account.accountId === accountId);
+      expect(sync).toBeDefined();
+      await call(page, "automations.plans.pause", { planId: sync!.plan.planId, expectedRevision: sync!.plan.revision, intentId: randomUUID() });
+      await call(page, "mail.sync.refresh", { accountId, folder: "INBOX", requestId: randomUUID() });
       await page.reload();
       await engineReady(page);
       await openModule(page, "邮件");
@@ -173,7 +178,7 @@ test("T3 历史差异、保险箱锁定与复制反馈", async () => {
         };
       });
       await copy.click();
-      await expect(page.getByText(/^无法复制密码。/)).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: "剪贴板访问被拒绝。可选择「显示密码」后手动复制。" })).toBeVisible();
       await copy.click();
       await expect(page.getByText("已复制密码。", { exact: true })).toBeVisible();
       expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(password);
@@ -198,7 +203,7 @@ test("T3 历史差异、保险箱锁定与复制反馈", async () => {
 });
 
 test("T3 插件中心、网关及健康中心的入口和状态", async () => {
-  const { app, page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  const { app, page, close } = await openApp({}, withPluginChoices({ safe: true, mcp: true }));
   try {
     await engineReady(page);
     await expect(page.getByRole("heading", { name: "欢迎使用 huhu" })).toBeVisible();
@@ -207,17 +212,17 @@ test("T3 插件中心、网关及健康中心的入口和状态", async () => {
     const source = center.getByRole("tablist", { name: "插件来源" });
     const builtin = source.getByRole("tab", { name: /^内置 [1-9]/ });
     const external = source.getByRole("tab", { name: /^外部 \d+$/ });
-    await center.getByRole("textbox", { name: "搜索内置功能…" }).fill("找不到此插件");
-    await center.getByRole("tab", { name: "已启用" }).click();
+    await center.getByRole("textbox", { name: "搜索插件" }).fill("找不到此插件");
+    await center.getByRole("tab", { name: "已选启用" }).click();
     await external.click();
     await expect(external).toHaveAttribute("aria-selected", "true");
-    await expect(center.getByRole("textbox", { name: "搜索外部扩展…" })).toHaveValue("");
+    await expect(center.getByRole("textbox", { name: "搜索插件" })).toHaveValue("");
     await expect(center.getByRole("tab", { name: "全部" })).toHaveAttribute("aria-selected", "true");
     await builtin.click();
     await expect(builtin).toHaveAttribute("aria-selected", "true");
     const availablePlugins = center.getByRole("tabpanel", { name: "全部", exact: true });
     await availablePlugins.locator('[data-testid="plugin-row"][data-plugin="safe"]').click();
-    const safeSwitch = center.getByRole("switch", { name: /保险箱/ });
+    const safeSwitch = center.getByTestId("plugin-detail").getByRole("switch", { name: "在此资料库启用" });
     await expect(safeSwitch).toBeChecked();
     await safeSwitch.click();
     await expect(safeSwitch).not.toBeChecked();
@@ -240,7 +245,13 @@ test("T3 插件中心、网关及健康中心的入口和状态", async () => {
     });
     await copy.click();
     await expect(page.getByText("复制失败：剪贴板不可用", { exact: true })).toBeVisible();
-    await expect(copy.locator(".lucide-check")).toHaveCount(0);
+    const feedback = page.getByTestId("gateway-mcp-copy").locator("[data-status]");
+    await expect(feedback).toHaveAttribute("data-status", "error");
+    await expect(feedback.locator(".hu-copy-done")).toHaveCSS("opacity", "0");
+    const manual = page.getByRole("dialog", { name: "手动复制" });
+    await expect(manual).toBeVisible();
+    await manual.press("Escape");
+    await expect(manual).toBeHidden();
 
     await openModule(page, "健康中心");
     await expect(page.getByTestId("health-overall")).toHaveText("尚未检查");
