@@ -117,12 +117,24 @@ export const AutomationInspectResultSchema = z.discriminatedUnion("kind", [
 export type AutomationInspectResult = z.infer<typeof AutomationInspectResultSchema>;
 
 export const AutomationPreflightResultSchema = z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("ready"), safeSummary: z.string() }), z.strictObject({ kind: z.literal("skipped"), reason: z.string() })]);
+export const PLAN_PREVIEW_ROW_LIMIT = 20;
+export const PLAN_PREVIEW_DETAIL_LIMIT = 256;
+const previewRow = z.strictObject({ title: z.string().max(200) });
+const previewDetails = z.strictObject({
+  candidates: z.array(previewRow).max(PLAN_PREVIEW_ROW_LIMIT),
+  skipped: z.array(previewRow.extend({ reason: automationId, detail: z.string().max(PLAN_PREVIEW_DETAIL_LIMIT).optional() })).max(PLAN_PREVIEW_ROW_LIMIT),
+  candidateCount: z.int().nonnegative(),
+  skippedCount: z.int().nonnegative(),
+});
+export type PlanPreviewDetails = z.infer<typeof previewDetails>;
+export type WorkbenchPreviewAccess = { canRead(path: string): boolean; includeReasonDetail: boolean };
+export type ActionPreflightResult = z.infer<typeof AutomationPreflightResultSchema> & { details?: PlanPreviewDetails };
 type FrozenActionInput = { target: z.infer<typeof AutomationObjectRefSchema>; params: z.infer<typeof PlanParamsSchema> };
 type ActionContext = { signal: AbortSignal; principal: PlanPrincipal };
 
 /** Callbacks live in the scoped registry. The action descriptor is the serializable declaration. */
 export interface AutomationActionHandlers {
-  preflight(input: FrozenActionInput, context: ActionContext): Promise<z.infer<typeof AutomationPreflightResultSchema>>;
+  preflight(input: FrozenActionInput, context: ActionContext & { workbenchPreview?: WorkbenchPreviewAccess }): Promise<ActionPreflightResult>;
   execute(input: FrozenActionInput, context: ActionContext & { occurrence: Occurrence }): Promise<AutomationActionReceipt>;
   inspect?(operationRef: string, context: ActionContext): Promise<AutomationInspectResult>;
 }
@@ -261,6 +273,7 @@ export const PlanDraftSchema = z.strictObject({
 });
 export type PlanDraft = z.infer<typeof PlanDraftSchema>;
 export const PlanPreviewSchema = z.strictObject({
+  details: previewDetails.optional(),
   target: AutomationObjectRefSchema,
   safeSummary: z.string(),
   timeZone: automationId,

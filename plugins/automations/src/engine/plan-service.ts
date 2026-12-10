@@ -74,7 +74,7 @@ type Detail = z.infer<typeof PlanDetailSchema>;
 type ListInput = z.infer<typeof PlanListInputSchema>;
 type BuiltinPlan = Extract<Plan, { managementKind: "builtin" }>;
 type UserPlan = Extract<Plan, { managementKind: "user" }>;
-type PlanCaller = Pick<CapabilityContext, "caller" | "subject" | "signal" | "assertCapabilityCurrent" | "delegatedBy">;
+type PlanCaller = Pick<CapabilityContext, "caller" | "subject" | "signal" | "assertCapabilityCurrent" | "delegatedBy" | "knowledge" | "currentKnowledge">;
 
 const denied = (error: PlanMutationError): Mutation => ({ outcome: "not-accepted", error });
 const ready = { state: "ready" } as const;
@@ -460,17 +460,34 @@ export class PlanService {
     const plan = this.makeUser(access.principal, checked.value, action, owner, now);
     const ownerAvailability = this.ownerAvailability(owner);
     if (ownerAvailability.state !== "ready" || this.database.read((database) => hasRetiredSourceObject(database, plan))) throw errors.permissionDenied("计划目标");
-    const preflight = await action.handlers.preflight({ target: plan.target, params: plan.params }, { principal: plan.createdBy, signal: access.signal });
+    const workbench = action.origin === "builtin" && isWorkbenchCaller(caller.caller) && !caller.delegatedBy;
+    const knowledge = workbench ? (caller.currentKnowledge?.() ?? caller.knowledge) : undefined;
+    const preflight = await action.handlers.preflight(
+      { target: plan.target, params: plan.params },
+      {
+        principal: plan.createdBy,
+        signal: access.signal,
+        ...(workbench && {
+          workbenchPreview: {
+            canRead: (path: string) => !knowledge?.active || knowledge.allowPath(path),
+            // A blocker may name a different task that the caller cannot read.
+            includeReasonDetail: !knowledge?.active,
+          },
+        }),
+      },
+    );
     this.assertObjectActive(action, access);
     // Preview can describe a read-only Vault, but never changes it.
     const availability = this.database.readOnly ? blocked("read-only") : ready;
-    return previewPlanSchedule(plan.trigger, now, {
+    const preview = previewPlanSchedule(plan.trigger, now, {
       target: plan.target,
       safeSummary: preflight.kind === "ready" ? preflight.safeSummary : preflight.reason,
       timeZone: this.timeZone(),
       missed: action.missedPolicy(checked.value),
       policy: computePolicy(plan, action.definition, null, access.principal, availability),
     });
+    if (workbench && preflight.details && (!caller.currentKnowledge || caller.currentKnowledge().stamp === knowledge?.stamp)) preview.details = preflight.details;
+    return preview;
   }
 
   async createUser(caller: PlanCaller, raw: unknown): Promise<Mutation> {
