@@ -1,6 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { isTaskAvailable, type TaskDispatchSummary, type TaskDto } from "@huhu/contracts";
-import { Badge, Button, Dialog, Field } from "@huhu/ui";
+import { DialogPresence, Badge, Button, Dialog, Field } from "@huhu/ui";
 import { CapabilityError, createRequestId, host, requestOpenAgentSession, requestOpenMailDelivery, useCapability, useEngine, useQueryClient, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { Bot, CalendarClock, Info, Send } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -246,7 +246,7 @@ export function TaskDispatchPanel({
           <span>{task.mcpAuthorization ? `已授权 ${task.mcpAuthorization.tools.length} 项工具` : "未授权工具"}</span>
         </div>
       ) : null}
-      {mcpOpen ? <TaskMcpAuthorization task={task} close={() => setMcpOpen(false)} refresh={refresh} /> : null}
+      <DialogPresence>{(presentation) => (mcpOpen ? <TaskMcpAuthorization presentation={presentation} task={task} close={() => setMcpOpen(false)} refresh={refresh} /> : null)}</DialogPresence>
       {summaryError ? <p role="status">暂时无法读取派遣摘要。</p> : null}
       {summary?.occupiedByOtherInput ? <p role="status">旧输入仍有派遣占用。</p> : null}
       {showNewRound ? (
@@ -312,18 +312,23 @@ export function TaskDispatchPanel({
       >
         <p>最早派遣时间为 {task.availableAt ? new Date(task.availableAt).toLocaleString(undefined, zone ? { timeZone: zone } : {}) : "未设置"}。确认后仅对此次派遣提前。</p>
       </Dialog>
-      {newRoundOpen ? (
-        <NewTaskRoundDialog
-          task={task}
-          canStart={canStartRound}
-          early={early}
-          onClose={() => setNewRoundOpen(false)}
-          onStart={(context) => {
-            setNewRoundOpen(false);
-            void submit({ ...newRequest(early), newRound: true, context });
-          }}
-        />
-      ) : null}
+      <DialogPresence>
+        {(presentation) =>
+          newRoundOpen ? (
+            <NewTaskRoundDialog
+              presentation={presentation}
+              task={task}
+              canStart={canStartRound}
+              early={early}
+              onClose={() => setNewRoundOpen(false)}
+              onStart={(context) => {
+                setNewRoundOpen(false);
+                void submit({ ...newRequest(early), newRound: true, context });
+              }}
+            />
+          ) : null
+        }
+      </DialogPresence>
     </section>
   );
 }

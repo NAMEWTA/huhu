@@ -3,8 +3,21 @@ import { FolderOptions } from "./TaskFolderEditor.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { agentById } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
-import { Button, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select, type DateCalendarControl } from "@huhu/ui";
-import { browserDraftStorage, browserSessionLifetime, registerDirtyDoc, CapabilityError, createRequestId, host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ExitRequest } from "@huhu/workbench";
+import { DialogPresence, Button, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select, type DateCalendarControl } from "@huhu/ui";
+import {
+  browserDraftStorage,
+  browserSessionLifetime,
+  registerDirtyDoc,
+  CapabilityError,
+  createRequestId,
+  host,
+  useCapability,
+  useEngine,
+  useQueryClient,
+  useWorkbenchTimeZone,
+  WorkbenchTimeZoneStatus,
+  type ExitRequest,
+} from "@huhu/workbench";
 import { FolderOpen, X } from "lucide-react";
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
@@ -737,36 +750,40 @@ export function TaskEditor({
             </Button>
           </div>
         </form>
-        {choosing && (
-          <FormDialog
-            open
-            title="保留任务草稿？"
-            onClose={() => finishLeave(false)}
-            main={<p>当前任务有未保存的改动。</p>}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save().then(finishLeave);
-            }}
-            actions={(id) => (
-              <>
-                <Button onClick={() => finishLeave(false)}>继续编辑</Button>
-                <Button
-                  disabled={saving}
-                  onClick={() => {
-                    storage?.remove();
-                    finishLeave(true);
-                    onClose();
-                  }}
-                >
-                  放弃改动
-                </Button>
-                <Button type="submit" form={id} disabled={saving || !writable || checkConflict}>
-                  保存并离开
-                </Button>
-              </>
-            )}
-          />
-        )}
+        <DialogPresence>
+          {(presentation) =>
+            choosing && (
+              <FormDialog
+                {...presentation}
+                title="保留任务草稿？"
+                onClose={() => finishLeave(false)}
+                main={<p>当前任务有未保存的改动。</p>}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void save().then(finishLeave);
+                }}
+                actions={(id) => (
+                  <>
+                    <Button onClick={() => finishLeave(false)}>继续编辑</Button>
+                    <Button
+                      disabled={saving}
+                      onClick={() => {
+                        storage?.remove();
+                        finishLeave(true);
+                        onClose();
+                      }}
+                    >
+                      放弃改动
+                    </Button>
+                    <Button type="submit" form={id} disabled={saving || !writable || checkConflict}>
+                      保存并离开
+                    </Button>
+                  </>
+                )}
+              />
+            )
+          }
+        </DialogPresence>
       </>
     );
   }
