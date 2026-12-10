@@ -1,28 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
-import {
-  errors,
-  isHuhuError,
-  newId,
-  taskReadinessBlocker,
-  type AutomationRuleFrontmatter,
-  type AutomationRunFrontmatter,
-  type EventPayload,
-  type EventType,
-  type PlanOccurrenceLink,
-  type TaskDispatchSummaryQuery,
-  type TaskDto,
-  type TaskTargetEligibility,
-  type TaskTargetPreflight,
-  type TaskTargetRequest,
-} from "@huhu/contracts";
+import { errors, isHuhuError, newId, type AutomationRuleFrontmatter, type AutomationRunFrontmatter, type EventPayload, type EventType, type PlanOccurrenceLink } from "@huhu/contracts";
 import { ModuleCredentials } from "@huhu/kernel";
 import { VaultFiles, type Entity, type SemanticRepository } from "@huhu/vault";
 import { z } from "zod";
 import { nextRuns, validateSchedule } from "../shared/cron.js";
-import { dispatchWindow } from "./dispatch-window.js";
-import { classify, type Candidate, type ScanFilter, type Skipped, type SnapshotTask } from "./scan.js";
+import type { TaskScanSelector } from "./task-scan-selector.js";
 
 /** 两个目录是否是同一个目录（macOS 上临时目录 /var 是 /private/var 的符号链接，Windows 上大小写不敏感）：优先比 realpath。 */
 export function sameDir(a: string, b: string): boolean {
@@ -38,25 +22,11 @@ export function sameDir(a: string, b: string): boolean {
   return process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y;
 }
 
-export interface TaskQueryLike extends TaskDispatchSummaryQuery {
-  withGraph?<T>(read: () => Promise<T>): Promise<T>;
-  listAll(now?: Date): TaskDto[];
-  snapshot(taskId: string): TaskDto;
-  agentDispatchBlocker?(task: TaskDto): string | undefined;
-  targetEligibility?: TaskTargetPreflight;
-  workspaceRevision?(spaceId: string): number | undefined;
-}
-
 export interface AutomationsDeps {
   repo: SemanticRepository;
   /** activations/*.ndjson 所在目录。 */
   activationsDir: string;
-  taskQuery(): TaskQueryLike | undefined;
-  spaceState(spaceId: string): { state: "ok" | "missing" | "inaccessible"; root?: string };
-  cliAvailable(provider: string): boolean;
-  /** 每次扫描前刷新“有哪些 CLI 可用”（启动时探测的结果会过期：之后才安装的 CLI、启动时探测超时的 CLI）；失败不影响扫描。 */
-  refreshClis?(): Promise<void>;
-  holds(taskId: string, inputHash: string): boolean;
+  taskSelection: TaskScanSelector;
   /** 默认终端 Space 对应的 Vault 根。 */
   vaultRoot: string;
   terminalOwner: string | null;
@@ -132,43 +102,7 @@ function actionForWrite(action: RuleData["action"]): RuleData["action"] {
   const { envRefs: _, ...current } = action;
   return current;
 }
-type TaskScanInput = Extract<Extract<RuleData["action"], { kind: "agent" }>["input"], { source: "tasks" }>;
-export type TaskScanRule = {
-  id: string;
-  version: string;
-  body: string;
-  data: Omit<RuleData, "action"> & { action: { kind: "agent"; input: TaskScanInput } };
-};
-type TaskScanSource = { body: string; data: Pick<TaskScanRule["data"], "action"> };
-type ScanTask = SnapshotTask & { version: string; path: string };
-export type TaskScanSelection = { tasksDisabled: boolean; candidates: Candidate<ScanTask>[]; skipped: Skipped<ScanTask>[] };
-type ScanTargetProbe = {
-  task: Pick<ScanTask, "id" | "inputRevision" | "inputHash">;
-  request: TaskTargetRequest;
-  workspaceRevision: number | undefined;
-};
-type ScanTargetEvidence = Omit<ScanTargetProbe, "request"> & {
-  query: TaskQueryLike | undefined;
-  result: TaskTargetEligibility;
-};
-type TaskScanRound<T> = { value: T } | { query: TaskQueryLike | undefined; pending: ScanTargetProbe[] };
-const maxTaskScanProbeRounds = 3;
-
-export function isTaskScanRule(rule: { data: RuleData }): rule is TaskScanRule {
-  return rule.data.action.kind === "agent" && rule.data.action.input.source === "tasks";
-}
-
 export const TASK_SCAN_INSTRUCTIONS_LIMIT = 20_000;
-
-function taskScanFilter(input: TaskScanInput, zone: string, now: Date): ScanFilter {
-  return {
-    tags: input.tags,
-    now,
-    ...(input.window && { window: dispatchWindow(input.window, zone, now) }),
-    includeOverdue: input.includeOverdue ?? false,
-    includeUnscheduled: input.includeUnscheduled ?? !input.window,
-  };
-}
 
 export class AutomationsService {
   private readonly abort = new AbortController();
@@ -194,6 +128,7 @@ export class AutomationsService {
   /** 停用时结束等待。已经创建的终端交给原会话继续。 */
   abortAll(): void {
     this.abort.abort();
+    this.d.taskSelection.close();
   }
 
   private readonly runAbort = new Map<string, AbortController>();
@@ -341,130 +276,13 @@ export class AutomationsService {
     const next = nextRuns(trigger.cron, zone, 3, now);
     if (action?.kind !== "agent" || action.input.source !== "tasks") return { at, next, tasksDisabled: false, candidates: [], skipped: [] };
     const input = action.input;
-    const rule: TaskScanSource = { data: { action: { kind: "agent", input } }, body };
-    const { tasksDisabled, candidates, skipped } = await this.withTaskScanSelection(rule, (selection) => selection, { signal, zone });
+    const { tasksDisabled, candidates, skipped } = await this.d.taskSelection.select(input, body, signal, zone);
     return {
       at,
       next,
       tasksDisabled,
       candidates: candidates.map((c) => ({ taskId: c.task.id, title: c.task.title, inputRevision: c.task.inputRevision, processingKey: c.processingKey })),
       skipped: skipped.map((s) => ({ taskId: s.task.id, title: s.task.title, reason: s.reason, ...(s.detail ? { detail: s.detail } : {}) })),
-    };
-  }
-
-  private withTaskGraph<T>(read: () => Promise<T>): Promise<T> {
-    return this.d.taskQuery()?.withGraph?.(read) ?? read();
-  }
-
-  private taskScanSnapshot(rule: TaskScanSource, now: Date, zone: string) {
-    const query = this.d.taskQuery();
-    const targets = { holds: this.d.holds, spaceAccessible: (id: string) => this.d.spaceState(id).state, cliAvailable: this.d.cliAvailable };
-    const snapshots = query?.listAll(now) ?? [];
-    const byId = new Map(snapshots.map((task) => [task.id, task]));
-    const inputs = snapshots.filter(({ type, status }) => type === "agent" && status === "open").map(({ id, inputRevision, inputHash }) => ({ taskId: id, inputRevision, inputHash }));
-    const summaries = new Map(query?.summaries(inputs).map((summary) => [summary.taskId, summary]));
-    const classified = classify(
-      snapshots.map((task) => this.scanSnapshot(task, query, summaries.get(task.id) ?? null)),
-      targets,
-      taskScanFilter(rule.data.action.input, zone, now),
-    );
-    return { query, byId, ...classified };
-  }
-
-  /** Probe outside both locks. Only the final classification may freeze an occurrence. */
-  async withTaskScanSelection<T>(
-    rule: TaskScanSource,
-    finish: (selection: TaskScanSelection, now: Date) => T | Promise<T>,
-    { signal: callerSignal, zone, guard }: { signal?: AbortSignal | undefined; zone?: string; guard?: { current(): boolean; skipped: T } } = {},
-  ): Promise<T> {
-    const signal = callerSignal ? AbortSignal.any([this.abort.signal, callerSignal]) : this.abort.signal;
-    const evidence = new Map<string, ScanTargetEvidence>();
-    for (let round = 0; ; round++) {
-      signal.throwIfAborted();
-      const select = () =>
-        this.withTaskGraph<TaskScanRound<T>>(async () => {
-          signal.throwIfAborted();
-          const now = this.d.now();
-          const { query, pending, selection } = this.classifyTaskScan(rule, now, zone ?? this.d.zone(), evidence);
-          if (pending.length && round < maxTaskScanProbeRounds) return { query, pending };
-          return { value: await finish(selection, now) };
-        });
-      const outcome = guard ? await this.withRuleConfiguration(() => (guard.current() ? select() : { value: guard.skipped })) : await select();
-      if ("value" in outcome) return outcome.value;
-      const { query, pending } = outcome;
-      signal.throwIfAborted();
-      const results = await query?.targetEligibility?.(
-        pending.map(({ request }) => request),
-        signal,
-      );
-      for (const [index, { task, workspaceRevision }] of pending.entries()) {
-        evidence.set(task.id, { task, workspaceRevision, query, result: results?.[index] ?? { state: "unsupported" } });
-      }
-    }
-  }
-
-  private classifyTaskScan(rule: TaskScanSource, now: Date, zone: string, evidence: ReadonlyMap<string, ScanTargetEvidence>) {
-    const { query, byId, candidates, skipped } = this.taskScanSnapshot(rule, now, zone);
-    const eligible: typeof candidates = [];
-    const pending: ScanTargetProbe[] = [];
-    for (const candidate of candidates) {
-      const { task } = candidate;
-      const mode = task.execution?.target;
-      const proof = evidence.get(task.id);
-      if (!mode) {
-        if (proof) skipped.push({ task, reason: "task-blocked", detail: "任务输入或执行目标已变化，请重新预览" });
-        else eligible.push(candidate);
-        continue;
-      }
-      const spaceId = task.execution?.spaceId;
-      const workspaceRevision = spaceId ? query?.workspaceRevision?.(spaceId) : undefined;
-      if (!proof) {
-        const { execution, body } = byId.get(task.id)!;
-        pending.push({ task, request: { execution: execution!, body, instructions: rule.body }, workspaceRevision });
-        skipped.push({ task, reason: "target-preflight-incomplete", detail: "候选持续变化，未能在本轮扫描中核实执行目标" });
-        continue;
-      }
-      const result =
-        query === proof.query && proof.task.inputRevision === task.inputRevision && proof.task.inputHash === task.inputHash && proof.workspaceRevision === workspaceRevision
-          ? proof.result
-          : { state: "unavailable" as const, reason: "任务输入或执行目标已变化，请重新预览" };
-      if (result.state === "ready") eligible.push(candidate);
-      else skipped.push({ task: candidate.task, reason: `${mode === "resume" ? "history" : "session"}-${result.state}`, ...(result.reason && { detail: result.reason }) });
-    }
-    return { query, pending, selection: { tasksDisabled: !query, candidates: eligible, skipped } satisfies TaskScanSelection };
-  }
-
-  async refreshTaskScanTargets(): Promise<void> {
-    await this.d.refreshClis?.();
-  }
-
-  templateIssue(spaceId: string, provider: string, body: string): string | undefined {
-    if (!body.trim()) return "empty-template";
-    if (!spaceId.trim()) return "missing-space";
-    const { state } = this.d.spaceState(spaceId);
-    if (state !== "ok") return state === "missing" ? "missing-space" : "space-inaccessible";
-    if (!provider.trim() || !this.d.cliAvailable(provider)) return "cli-missing";
-    return undefined;
-  }
-
-  private scanSnapshot(t: TaskDto, query: TaskQueryLike | undefined, dispatch: SnapshotTask["dispatch"]): ScanTask {
-    const blocker = query?.agentDispatchBlocker?.(t);
-    const readinessBlocker = t.readOnly ? "任务或 Vault 只读" : (t.recoveryProblem ?? taskReadinessBlocker(t));
-    return {
-      id: t.id,
-      version: t.version,
-      path: t.path,
-      title: t.title,
-      type: t.type,
-      status: t.status,
-      dispatch,
-      tags: t.tags,
-      availableAt: t.availableAt ?? null,
-      execution: t.execution ? { spaceId: t.execution.spaceId, provider: t.execution.provider, ...(t.execution.target?.mode !== "new" && { target: t.execution.target?.mode }) } : null,
-      inputRevision: t.inputRevision,
-      inputHash: t.inputHash,
-      dispatchBlockers: query?.agentDispatchBlocker ? (blocker ? [blocker] : []) : t.dispatchBlockers,
-      ...(readinessBlocker && { readinessBlocker }),
     };
   }
 

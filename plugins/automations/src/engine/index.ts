@@ -5,9 +5,6 @@ import type { Context } from "@huhu/cordis";
 import { bindCapability, defineCapabilityDescriptor, ExposureStore, toolSelection, type CapabilityContext, type CapabilityDefinition, type CapabilityDescriptor, type FocusDeadlinePort, type HuhuApi } from "@huhu/kernel";
 import { filesystemIdentity, machineId, VaultFiles } from "@huhu/vault";
 import {
-  PLAN_PREVIEW_ROW_LIMIT,
-  PLAN_PREVIEW_DETAIL_LIMIT,
-  type PlanPreviewDetails,
   TASK_AUTOMATION_ACTIONS,
   DOMAIN_AUTOMATION_ACTIONS,
   TASK_AUTOMATION_ADMISSION_SERVICE,
@@ -15,7 +12,6 @@ import {
   TASK_AUTOMATION_SELECTION_SERVICE,
   type PlanPrincipal,
   type TaskAutomationAdmission,
-  type TaskAutomationSelectionService,
 } from "@huhu/contracts";
 import { AutomationActionSchema, errors, isWorkbenchCaller } from "@huhu/contracts";
 import { z } from "zod";
@@ -31,7 +27,8 @@ import { ReminderDeliveries, type ReminderNotifications } from "./reminder-deliv
 import { MissedRunGraceMinutes, Rule, RuleVersion, Trigger } from "./rule-schemas.js";
 import { Scheduler } from "./scheduler.js";
 import { ScheduleGate } from "./schedule-gate.js";
-import { AutomationsService, hasLegacyTerminalEnvironment, TASK_SCAN_INSTRUCTIONS_LIMIT, type ActivationRecord, type AutomationsDeps, type TaskQueryLike } from "./service.js";
+import { AutomationsService, hasLegacyTerminalEnvironment, TASK_SCAN_INSTRUCTIONS_LIMIT, type ActivationRecord, type AutomationsDeps } from "./service.js";
+import { TaskScanSelector, type TaskQueryLike } from "./task-scan-selector.js";
 import { ruleToolDescriptors, type GatewayPrincipalCheck } from "./rule-tools.js";
 import { registerTerminalEnvironments, type AutomationCredentialHost } from "./terminal-environment.js";
 import { registerTerminalPlan } from "./terminal-plan.js";
@@ -237,7 +234,7 @@ export interface AutomationsOptions {
   spaceState?: (spaceId: string) => { state: "ok" | "missing" | "inaccessible"; root?: string };
   /** CLI 是否已检测到（来自智能体目录的检测结果）。 */
   cliAvailable?: (provider: string) => boolean;
-  /** 扫描前刷新 CLI 可用性（见 AutomationsDeps.refreshClis）。 */
+  /** 扫描前刷新 CLI 可用性。 */
   refreshClis?: () => Promise<void>;
   /** 复查已认证的网关身份是否仍可用。 */
   taskScanPrincipalCurrent?: GatewayPrincipalCheck;
@@ -268,14 +265,19 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
           .digest("hex")
       : null;
   const holdStore = new HoldStore(path.join(api.vault.stateDir, "automations", "holds.json"));
-  const svc = new AutomationsService({
-    repo: api.vault.repo,
-    activationsDir: path.join(api.vault.stateDir, "automations", "activations"),
+  const taskSelection = new TaskScanSelector({
     taskQuery: () => api.service<TaskQueryLike>("taskQuery"),
     spaceState: opts.spaceState ?? (() => ({ state: "missing" })),
     cliAvailable,
     ...(opts.refreshClis ? { refreshClis: opts.refreshClis } : {}),
     holds: (t, h) => holdStore.isHeld(t, h),
+    now,
+    zone,
+  });
+  const svc = new AutomationsService({
+    repo: api.vault.repo,
+    activationsDir: path.join(api.vault.stateDir, "automations", "activations"),
+    taskSelection,
     vaultRoot: api.vault.files.root,
     terminalOwner,
     call: (capability, input, idempotencyKey) => api.call(capability, input, idempotencyKey ? { idempotencyKey } : undefined),
@@ -324,7 +326,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     actionIds: () => [...Object.values(TASK_AUTOMATION_ACTIONS), ...Object.values(DOMAIN_AUTOMATION_ACTIONS), "mail.sync.refresh", "mail.draft.send", ...(opts.externalPlanActions?.() ?? [])],
     autostart: false,
     fixedTerminalAvailability: terminalEnvironments.fixedPlanAvailability,
-    userOwner: (action) => [DOMAIN_AUTOMATION_ACTIONS.prompt, DOMAIN_AUTOMATION_ACTIONS.homecliObserve, DOMAIN_AUTOMATION_ACTIONS.terminal].some((id) => id === action.actionId) ? { scope: "device", vaultId: api.vault.vaultId, machineId: mid } : { scope: "vault", vaultId: api.vault.vaultId },
+    userOwner: (action) =>
+      [DOMAIN_AUTOMATION_ACTIONS.prompt, DOMAIN_AUTOMATION_ACTIONS.homecliObserve, DOMAIN_AUTOMATION_ACTIONS.terminal].some((id) => id === action.actionId)
+        ? { scope: "device", vaultId: api.vault.vaultId, machineId: mid }
+        : { scope: "vault", vaultId: api.vault.vaultId },
     ...(opts.planSourceReason && { sourceReason: opts.planSourceReason }),
     ...(opts.planCallerGrants && { callerGrants: opts.planCallerGrants }),
     ...(opts.planExternalRetry && { authorizeExternalRetry: opts.planExternalRetry }),
@@ -340,43 +345,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
   registerTerminalPlan(api, terminalEnvironments.approvedFixedPlan);
   api.provide(TASK_AUTOMATION_ADMISSION_SERVICE, ((occurrenceId) => runtime.allowsSourceWork(occurrenceId)) satisfies TaskAutomationAdmission);
   api.provide("taskScheduleAdmission", runtime.allowsTaskDispatch);
-  const selection: TaskAutomationSelectionService = {
-    refresh: () => svc.refreshTaskScanTargets(),
-    preview: (input, instructions, signal, access) =>
-      svc.withTaskScanSelection(
-        { body: instructions, data: { action: { kind: "agent", input } } },
-        ({ tasksDisabled, candidates, skipped }) => {
-          if (tasksDisabled) return { kind: "skipped" as const, reason: "tasks-unavailable" };
-          const summary = { kind: "ready" as const, safeSummary: `可派遣任务 ${candidates.length} 项` };
-          if (!access) return summary;
-          const details: PlanPreviewDetails = { candidates: [], skipped: [], candidateCount: 0, skippedCount: 0 };
-          for (const { task } of candidates) {
-            if (!access.canRead(task.path)) continue;
-            details.candidateCount++;
-            if (details.candidates.length < PLAN_PREVIEW_ROW_LIMIT) details.candidates.push({ title: task.title });
-          }
-          for (const { task, reason, detail } of skipped) {
-            if (!access.canRead(task.path)) continue;
-            details.skippedCount++;
-            if (details.skipped.length < PLAN_PREVIEW_ROW_LIMIT) details.skipped.push({ title: task.title, reason, ...(access.includeReasonDetail && detail && { detail: detail.slice(0, PLAN_PREVIEW_DETAIL_LIMIT) }) });
-          }
-          return { ...summary, details };
-        },
-        { signal },
-      ),
-    scan: (input, instructions, signal) =>
-      svc.withTaskScanSelection(
-        { body: instructions, data: { action: { kind: "agent", input } } },
-        ({ tasksDisabled, candidates, skipped }) => ({
-          available: !tasksDisabled,
-          candidates: candidates.map(({ task }) => ({ taskId: task.id, expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash })),
-          skipped: skipped.map(({ task, reason }) => ({ taskId: task.id, reason })),
-        }),
-        { signal },
-      ),
-    templateIssue: (spaceId, provider, body) => svc.templateIssue(spaceId, provider, body),
-  };
-  api.provide(TASK_AUTOMATION_SELECTION_SERVICE, selection);
+  api.provide(TASK_AUTOMATION_SELECTION_SERVICE, taskSelection);
   const cancelReceipt = automationReceipts(stateFiles.abs("automations/cancel-receipts.ndjson"));
   const currentTask = (id: string) => {
     try {

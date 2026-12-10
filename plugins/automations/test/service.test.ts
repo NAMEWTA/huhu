@@ -13,6 +13,7 @@ import { SpaceStore } from "../../homecli/src/engine/spaces.js";
 import { createAgentDispatchExecutor } from "../../tasks/src/engine/agent-dispatch-executor.js";
 import type { ApprovedLinuxShell } from "../src/engine/approved-linux-shell.js";
 import { Scheduler } from "../src/engine/scheduler.js";
+import { TaskScanSelector, type TaskQueryLike } from "../src/engine/task-scan-selector.js";
 import { AutomationsService } from "../src/engine/service.js";
 import { registerTerminalEnvironments } from "../src/engine/terminal-environment.js";
 
@@ -75,7 +76,7 @@ function setup(
   opts: {
     tasks?: TaskDto[];
     tasksEnabled?: boolean;
-    targetEligibility?: NonNullable<import("../src/engine/service.js").TaskQueryLike["targetEligibility"]>;
+    targetEligibility?: NonNullable<TaskQueryLike["targetEligibility"]>;
     cliAvailable?: boolean;
     /** 假 homecli：按命令返回会话；output 为命令的“输出”。 */
     terminal?: { exitCode?: number | null; output?: string; stayRunning?: boolean; launchError?: string; lostReply?: Error; unavailable?: () => boolean; releaseUnavailable?: () => boolean; hasEnv?: boolean };
@@ -97,7 +98,7 @@ function setup(
   const open = (owner = terminalOwner) => {
     const files = new VaultFiles(root);
     const repo = new SemanticRepository(files, new OperationLog(files, path.join(d, "ops")));
-    const taskQuery: import("../src/engine/service.js").TaskQueryLike = {
+    const taskQuery: TaskQueryLike = {
       listAll: () => tasks,
       summaries: (inputs) => inputs.map((input) => ({ ...input, state: "unsubmitted", occupied: false, occupiedByOtherInput: false })),
       snapshot: (id) => tasks.find((t) => t.id === id) as TaskDto,
@@ -106,11 +107,15 @@ function setup(
     const svc = new AutomationsService({
       repo,
       activationsDir: path.join(d, "act"),
-      taskQuery: () => (opts.tasksEnabled === false ? undefined : taskQuery),
       terminalPollMs: 5,
-      spaceState: () => ({ state: opts.spaceState ?? "ok", root: "/work" }),
-      cliAvailable: () => opts.cliAvailable ?? true,
-      holds: () => false,
+      taskSelection: new TaskScanSelector({
+        taskQuery: () => (opts.tasksEnabled === false ? undefined : taskQuery),
+        spaceState: () => ({ state: opts.spaceState ?? "ok", root: "/work" }),
+        cliAvailable: () => opts.cliAvailable ?? true,
+        holds: () => false,
+        now: opts.now ?? (() => new Date("2026-11-10T12:00:00Z")),
+        zone: opts.zone ?? (() => "UTC"),
+      }),
       vaultRoot: root,
       terminalOwner: owner,
       call: async (capability, input, key) => {

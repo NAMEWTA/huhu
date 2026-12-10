@@ -517,7 +517,7 @@ async function checkDispatchCut(modules, scratch, cut) {
 
 function openScan(modules, root, external, now) {
   const vault = openDispatch(modules, root, external, { scheduleAllows: (_source) => external.configurationValid });
-  const { tasks, dispatch, repo } = vault;
+  const { tasks, dispatch } = vault;
   dispatch.wakeAfterReceipt = () => {};
   const query = {
     listAll: (at) => tasks.list({}, at),
@@ -526,12 +526,12 @@ function openScan(modules, root, external, now) {
     summaries: (inputs) => dispatch.summaries(inputs),
     agentDispatchBlocker: modules.agentDispatchBlocker,
   };
-  const rules = new modules.AutomationsService({
-    repo, taskQuery: () => query, now, zone: () => "UTC", spaceState: () => ({ state: "ok" }), cliAvailable: () => true, holds: () => false, publish: () => {},
+  const selector = new modules.TaskScanSelector({
+    taskQuery: () => query, now, zone: () => "UTC", spaceState: () => ({ state: "ok" }), cliAvailable: () => true, holds: () => false,
   });
   const scans = new modules.TaskAutomationRuns(vault.stateFiles, tasks, dispatch, () => () => external.configurationValid);
   scans.enable(signal);
-  return { ...vault, rules, scans };
+  return { ...vault, selector, scans };
 }
 
 async function checkScanCut(modules, scratch, cut, revoke) {
@@ -548,13 +548,10 @@ async function checkScanCut(modules, scratch, cut, revoke) {
         timing: { trigger: "scheduled", scheduledFor: at, slotKey: at },
         actualAt: at, effectiveZone: "UTC", frozenInputRef: "proof-input", phase: "dispatched", state: "running", reason: null,
       };
-      const freeze = () => current.rules.withTaskScanSelection(
-        { body: "", data: { action: { kind: "agent", input: { source: "tasks", tags: [], maxConcurrent: 1, includeUnscheduled: true } } } },
-        ({ candidates }) => ({
-          kind: "scan", instructions: "", maxConcurrent: 1, skipped: [],
-          candidates: candidates.map(({ task }) => ({ taskId: task.id, expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash })),
-        }),
-      );
+      const freeze = async () => {
+        const { candidates, skipped } = await current.selector.scan({ source: "tasks", tags: [], maxConcurrent: 1, includeUnscheduled: true }, "", signal);
+        return { kind: "scan", instructions: "", maxConcurrent: 1, candidates, skipped };
+      };
       let accepted;
       const reached = stopAfterWrite(current.stateFiles, (file, bytes) => {
         if (cut === "task-pending") return dispatchState(file, bytes) === "pending";
@@ -594,7 +591,7 @@ export async function taskProofModules(load, root, source = path.join(root, "plu
   const entries = [
     path.join(root, "packages/vault/src/index.ts"),
     ...["service", "dispatch", "dispatch-store", "receipt-inbox", "native-replies"].map((module) => path.join(source, `engine/${module}.ts`)),
-    path.join(root, "plugins/automations/src/engine/service.ts"),
+    path.join(root, "plugins/automations/src/engine/task-scan-selector.ts"),
     path.join(source, "engine/automation-runs.ts"),
   ];
   return Object.assign({}, ...await Promise.all(entries.map(load)));
