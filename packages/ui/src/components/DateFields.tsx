@@ -54,6 +54,15 @@ export interface DateCalendarControl {
   onClosed?(): void;
 }
 
+function useCalendarOpen(control: DateCalendarControl | undefined) {
+  const [open, setOpen] = useState(false);
+  const controlled = control !== undefined;
+  useLayoutEffect(() => {
+    if (controlled) setOpen(false);
+  }, [controlled]);
+  return { isOpen: control?.open ?? open, onOpenChange: control?.onOpenChange ?? setOpen };
+}
+
 function locale() {
   return globalThis.document?.documentElement.lang || "zh-CN";
 }
@@ -201,6 +210,7 @@ interface CalendarDateFieldProps extends DateControlProps {
 }
 
 export function CalendarDateField({ label, showLabel, disabled, readOnly, required, clearable = !required, value, defaultValue, timeZone, onChange, calendar, ...props }: CalendarDateFieldProps) {
+  const calendarOpen = useCalendarOpen(calendar);
   const language = locale();
   const labels = dateLabels(language, label);
   const anchor = useRef<HTMLDivElement>(null);
@@ -213,7 +223,7 @@ export function CalendarDateField({ label, showLabel, disabled, readOnly, requir
         {...(showLabel ? {} : { "aria-label": label })}
         {...(value !== undefined && { value: readHostDate(value) })}
         {...(defaultValue && { defaultValue: readHostDate(defaultValue) })}
-        {...(calendar && { isOpen: calendar.open, onOpenChange: calendar.onOpenChange })}
+        {...calendarOpen}
         className="hu-date-control"
         granularity="day"
         {...(language.startsWith("zh") && { firstDayOfWeek: "mon" as const })}
@@ -271,6 +281,7 @@ interface DateTimeFieldProps extends DateControlProps {
 }
 
 export function DateTimeField({ label, showLabel, disabled, readOnly, required, clearable = !required, field, timeZone, onChange, onUnresolvedChange, calendar, ...props }: DateTimeFieldProps) {
+  const calendarOpen = useCalendarOpen(calendar);
   const language = locale();
   const labels = dateLabels(language, label);
   const anchor = useRef<HTMLDivElement>(null);
@@ -303,7 +314,7 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
       <AriaDatePicker
         {...props}
         {...(showLabel ? {} : { "aria-label": label })}
-        {...(calendar && { isOpen: calendar.open, onOpenChange: calendar.onOpenChange })}
+        {...calendarOpen}
         className="hu-date-control"
         value={wall}
         placeholderValue={toCalendarDateTime(currentDay)}

@@ -331,10 +331,28 @@ test.each(["date", "instant"] as const)("%s 日历从属性按钮打开并在 Es
   function Harness() {
     const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
     const [open, setOpen] = useState(false);
-    const calendar = { anchor, open, onOpenChange: setOpen, onClosed: closed };
+    const [external, setExternal] = useState(false);
+    const calendar = external
+      ? {
+          anchor,
+          open,
+          onOpenChange: setOpen,
+          onClosed: () => {
+            closed();
+            setExternal(false);
+          },
+        }
+      : undefined;
     return (
       <>
-        <button ref={setAnchor} type="button" onClick={() => setOpen(true)}>
+        <button
+          ref={setAnchor}
+          type="button"
+          onClick={() => {
+            setExternal(true);
+            setOpen(true);
+          }}
+        >
           修改日期属性
         </button>
         {kind === "date" ? (
@@ -358,6 +376,14 @@ test.each(["date", "instant"] as const)("%s 日历从属性按钮打开并在 Es
   expect(document.querySelector(".hu-date-popover")).toBeNull();
   expect(document.activeElement).toBe(anchor);
   expect(closed).toHaveBeenCalledTimes(1);
+  const internal = container.querySelector<HTMLButtonElement>("[data-date-trigger]")!;
+  await act(() => {
+    internal.focus();
+    internal.click();
+  });
+  const reopened = document.querySelector<HTMLElement>(".hu-date-popover")!;
+  await press(reopened, "Escape");
+  expect(document.activeElement).toBe(internal);
 });
 
 test("重复时刻在弹层提供两个可选择的偏移并写回消歧选项", async () => {
