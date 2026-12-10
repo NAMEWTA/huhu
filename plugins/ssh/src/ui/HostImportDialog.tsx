@@ -1,4 +1,4 @@
-import { StepFlow, Badge, Button, Dialog } from "@huhu/ui";
+import { Select, StepFlow, Badge, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
@@ -285,7 +285,7 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
                   <div className="hu-field-grid">
                     <label className="hu-field">
                       <span className="hu-field-label">来源格式</span>
-                      <select
+                      <Select
                         name="format"
                         value={format}
                         disabled={busy !== null}
@@ -300,7 +300,7 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
                             {formatLabels[value]}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
                     <label className="hu-field">
                       <span className="hu-field-label">配置文件</span>
@@ -318,7 +318,7 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
                   {format === "mobaxterm" ? (
                     <label className="hu-field">
                       <span className="hu-field-label">文件编码</span>
-                      <select
+                      <Select
                         name="encoding"
                         value={encoding ?? ""}
                         disabled={busy !== null}
@@ -329,7 +329,7 @@ export function HostImportDialog({ open, onClose, onResult }: Props) {
                       >
                         <option value="">自动（UTF-8 或带 BOM 的 UTF-16）</option>
                         <option value="gb18030">GB18030</option>
-                      </select>
+                      </Select>
                     </label>
                   ) : null}
                 </div>

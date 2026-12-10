@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Select, Button, Dialog } from "@huhu/ui";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { KnownHostAuthorities, KnownHostAuthority } from "../shared/trust.js";
@@ -125,7 +125,7 @@ export function HostAuthoritiesPanel() {
           <form id={form} method="post" className="hu-stack" onSubmit={add} onInput={() => setError(null)}>
             <label className="hu-field" htmlFor={hostField}>
               SSH 主机地址和端口
-              <select id={hostField} name="hostId" defaultValue="" required autoFocus disabled={saving}>
+              <Select id={hostField} name="hostId" defaultValue="" required autoFocus disabled={saving}>
                 <option value="" disabled>
                   选择已保存的主机
                 </option>
@@ -134,7 +134,7 @@ export function HostAuthoritiesPanel() {
                     {host.name} · {hostEndpoint(host)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="hu-field" htmlFor={keyField}>
               Ed25519 CA 公钥

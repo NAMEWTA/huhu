@@ -1,4 +1,4 @@
-import { Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
+import { Select, Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useState } from "react";
 import type { ConfigureHost } from "../engine/auth-profile.js";
@@ -214,7 +214,7 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
           </search>
           <label className="hu-field">
             批量跳板
-            <select aria-label="批量跳板" value={batchJump} onChange={(event) => setBatchJump(event.currentTarget.value)}>
+            <Select aria-label="批量跳板" value={batchJump} onChange={(event) => setBatchJump(event.currentTarget.value)}>
               <option value="">选择直接跳板</option>
               {batchJump && !chosenJump && (
                 <option value={batchJump} disabled>
@@ -227,7 +227,7 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
                   {issue && ` · ${issue}`}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="row">
             <input type="checkbox" checked={ifExists === "replace"} onChange={(event) => setIfExists(event.currentTarget.checked ? "replace" : "skip")} />
@@ -289,7 +289,7 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
                 <div className="ssh-workspace-controls">
                   <label className="row">
                     直接跳板
-                    <select
+                    <Select
                       value={currentJump}
                       disabled={Boolean(saving)}
                       onChange={(event) => {
@@ -313,12 +313,12 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
                           </option>
                         );
                       })}
-                    </select>
+                    </Select>
                   </label>
                   {currentJump ? (
                     <label className="row">
                       中继方式
-                      <select
+                      <Select
                         value={viaShell ? "shell" : "tcp"}
                         disabled={Boolean(saving)}
                         onChange={(event) => {
@@ -328,7 +328,7 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
                       >
                         <option value="tcp">SSH TCP 转发</option>
                         <option value="shell">ViaShell（跳板需要 nc）</option>
-                      </select>
+                      </Select>
                     </label>
                   ) : null}
                   {pendingChange ? (

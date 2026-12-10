@@ -1,4 +1,4 @@
-import { SortableControls, SortableList, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
+import { Select, SortableControls, SortableList, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
 import { AutomationPlanLink, host as desktopHost, useCapability, useEngine, useEngineEvents, type ModuleProps } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
@@ -70,23 +70,23 @@ function Editor({ previous, directory, error, busy, close, save }: { previous?: 
         <div className="ssh-workspace-controls">
           <label>
             采样周期{" "}
-            <select name="interval" defaultValue={previous?.interval ?? 5}>
+            <Select name="interval" defaultValue={previous?.interval ?? 5}>
               {PANEL_INTERVALS.map((seconds) => (
                 <option key={seconds} value={seconds}>
                   {seconds} 秒
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             保留历史{" "}
-            <select name="retention" defaultValue={previous?.retention ?? 15}>
+            <Select name="retention" defaultValue={previous?.retention ?? 15}>
               {RETENTION_MINUTES.map((value) => (
                 <option key={value} value={value}>
                   {historyLabel[value]}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
         <fieldset className="hu-stack">
@@ -97,14 +97,14 @@ function Editor({ previous, directory, error, busy, close, save }: { previous?: 
             </label>
             <label>
               主机分组{" "}
-              <select value={group} onChange={(event) => setGroup(event.target.value)}>
+              <Select value={group} onChange={(event) => setGroup(event.target.value)}>
                 <option value="">全部分组</option>
                 {directory?.groups.map((entry) => (
                   <option key={entry.groupId} value={entry.groupId}>
                     {entry.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="row">
               <input type="checkbox" checked={onlyChosen} onChange={(event) => setOnlyChosen(event.target.checked)} />

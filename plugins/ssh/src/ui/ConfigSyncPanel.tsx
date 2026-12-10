@@ -1,4 +1,4 @@
-import { Button, PageHead } from "@huhu/ui";
+import { Select, Button, PageHead } from "@huhu/ui";
 import { host as desktopHost, useEngine } from "@huhu/workbench";
 import { useState, type FormEvent } from "react";
 import type { ConfigField, ConfigSyncPreview } from "../shared/config-sync.js";
@@ -77,14 +77,14 @@ export function ConfigSyncPanel({ hosts, onBack, onChanged }: { hosts: readonly 
         </label>
         <label className="hu-field">
           Huhu 主机
-          <select value={source.hostId} required disabled={busy} onChange={(event) => edit({ hostId: event.currentTarget.value })}>
+          <Select value={source.hostId} required disabled={busy} onChange={(event) => edit({ hostId: event.currentTarget.value })}>
             <option value="">选择主机</option>
             {hosts.map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <Button type="submit" loading={busy} disabled={!source.path}>
           预览同步

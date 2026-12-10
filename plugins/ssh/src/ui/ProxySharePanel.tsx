@@ -1,4 +1,4 @@
-import { useTextCopy, Button, PageHead } from "@huhu/ui";
+import { Select, useTextCopy, Button, PageHead } from "@huhu/ui";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useState, type FormEvent } from "react";
 import { proxyShareText, type ProxyShareStatus } from "../shared/proxy-share.js";
@@ -57,7 +57,7 @@ export function ProxySharePanel({ hosts, connections, onBack }: { hosts: readonl
       <form className="hu-card hu-form-body" onSubmit={submit}>
         <label className="hu-field">
           已连接主机
-          <select
+          <Select
             required
             value={target}
             disabled={busy || active}
@@ -72,7 +72,7 @@ export function ProxySharePanel({ hosts, connections, onBack }: { hosts: readonl
                 {hosts.find(({ id }) => id === hostId)?.name ?? hostId}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="hu-field">
           本机代理端口

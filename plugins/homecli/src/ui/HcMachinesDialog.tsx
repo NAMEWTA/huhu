@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
-import { Button, Dialog, IconButton, TerminalView } from "@huhu/ui";
+import { Select, Button, Dialog, IconButton, TerminalView } from "@huhu/ui";
 import { Cable, ChevronRight, Monitor, Plus, RotateCcw, Server } from "lucide-react";
 import { HcUpdateControl } from "./HcUpdateControl.js";
 import { TargetWorkspacePanel } from "./TargetWorkspacePanel.js";
@@ -461,10 +461,10 @@ export function HcMachinesDialog({
             <form className="homecli-hc-machine-form" aria-label="添加机器" onSubmit={submitAdd} onChange={() => setInteractive(undefined)}>
               <div className="hu-field">
                 <label htmlFor={`${aliases}-kind`}>连接方式</label>
-                <select id={`${aliases}-kind`} ref={addKind} className="hu-input" value={kind} onChange={(event) => setKind(event.target.value === "via" ? "via" : "ssh")}>
+                <Select id={`${aliases}-kind`} ref={addKind} value={kind} onChange={(event) => setKind(event.target.value === "via" ? "via" : "ssh")}>
                   <option value="ssh">OpenSSH</option>
                   <option value="via">自定义命令 --via</option>
-                </select>
+                </Select>
               </div>
               <div className="hu-field">
                 <label htmlFor={`${aliases}-target`}>{kind === "ssh" ? "OpenSSH 目标或 Host 别名" : "自定义命令"}</label>

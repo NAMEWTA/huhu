@@ -1,4 +1,4 @@
-import { Button, SettingsGroup, SettingsRow, type TerminalViewProps } from "@huhu/ui";
+import { Select, Button, SettingsGroup, SettingsRow, type TerminalViewProps } from "@huhu/ui";
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
@@ -68,7 +68,7 @@ export function TerminalPreferences({ onNavigate }: { onNavigate?(module: string
   return (
     <SettingsGroup title="终端显示" aria-label="终端显示">
       <SettingsRow label title="等宽字体">
-        <select
+        <Select
           value={preferences.font}
           onChange={(event) => {
             const choice = font.safeParse(event.target.value);
@@ -79,16 +79,16 @@ export function TerminalPreferences({ onNavigate }: { onNavigate?(module: string
           {font.options.slice(1).map((family) => (
             <option key={family}>{family}</option>
           ))}
-        </select>
+        </Select>
       </SettingsRow>
       <SettingsRow label title="字号">
         <input type="range" min={10} max={26} value={preferences.size} onChange={(event) => save({ size: event.target.valueAsNumber })} />
       </SettingsRow>
       <SettingsRow label title="字重">
-        <select value={preferences.weight} onChange={(event) => save({ weight: event.target.value === "bold" ? "bold" : "normal" })}>
+        <Select value={preferences.weight} onChange={(event) => save({ weight: event.target.value === "bold" ? "bold" : "normal" })}>
           <option value="normal">常规</option>
           <option value="bold">粗体</option>
-        </select>
+        </Select>
       </SettingsRow>
       <SettingsRow label title="行高">
         <input type="range" min={1} max={1.6} step={0.1} value={preferences.line} onChange={(event) => save({ line: event.target.valueAsNumber })} />

@@ -1,4 +1,4 @@
-import { Badge, Button, Dialog, IconButton } from "@huhu/ui";
+import { Select, Badge, Button, Dialog, IconButton } from "@huhu/ui";
 import { queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Pin, PinOff } from "lucide-react";
 import { useState } from "react";
@@ -260,10 +260,10 @@ export function HistoryPanel({
           </p>
           <label>
             打开位置{" "}
-            <select value={destination} onChange={(event) => setDestination(event.currentTarget.value === "pane" ? "pane" : "tab")}>
+            <Select value={destination} onChange={(event) => setDestination(event.currentTarget.value === "pane" ? "pane" : "tab")}>
               <option value="tab">打开新标签页</option>
               {confirmation.plan.pane ? <option value="pane">{confirmation.plan.paneLabel}</option> : null}
-            </select>
+            </Select>
           </label>
         </Dialog>
       ) : null}

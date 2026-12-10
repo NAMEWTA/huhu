@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Select, Button, Dialog } from "@huhu/ui";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { ProxyProfile, ProxyRouting } from "../shared/outbound-proxy.js";
@@ -104,7 +104,7 @@ export function OutboundProxyPanel() {
         >
           <label className="hu-field">
             Vault 默认出站代理
-            <select name="proxy" value={selectedDefault} disabled={saving} onChange={(event) => setSelected({ profileId: event.currentTarget.value, revision: currentRevision })}>
+            <Select name="proxy" value={selectedDefault} disabled={saving} onChange={(event) => setSelected({ profileId: event.currentTarget.value, revision: currentRevision })}>
               <option value="">直连</option>
               {profiles.map((profile) => (
                 <option key={profile.id} value={profile.id}>
@@ -112,7 +112,7 @@ export function OutboundProxyPanel() {
                 </option>
               ))}
               {selectedDefault && !profiles.some(({ id }) => id === selectedDefault) ? <option value={selectedDefault}>原代理配置缺失</option> : null}
-            </select>
+            </Select>
           </label>
           <Button type="submit" loading={saving} disabled={currentDefault === selectedDefault || Boolean(staleSelection) || !selectedAvailable}>
             保存默认设置
@@ -204,10 +204,10 @@ export function OutboundProxyPanel() {
             </label>
             <label className="hu-field">
               协议
-              <select name="protocol" defaultValue={editor?.protocol ?? "socks5"}>
+              <Select name="protocol" defaultValue={editor?.protocol ?? "socks5"}>
                 <option value="socks5">SOCKS5</option>
                 <option value="http-connect">HTTP CONNECT</option>
-              </select>
+              </Select>
             </label>
             <label className="hu-field">
               代理地址
@@ -221,11 +221,11 @@ export function OutboundProxyPanel() {
               <legend>代理认证</legend>
               <label className="hu-field">
                 凭据处理
-                <select name="auth" value={auth} onChange={(event) => setAuth(event.currentTarget.value)}>
+                <Select name="auth" value={auth} onChange={(event) => setAuth(event.currentTarget.value)}>
                   <option value="none">无需认证</option>
                   {editor?.authenticated ? <option value="keep">保留本机凭据</option> : null}
                   <option value="replace">填写代理账号和口令</option>
-                </select>
+                </Select>
               </label>
               {auth === "replace" ? (
                 <>

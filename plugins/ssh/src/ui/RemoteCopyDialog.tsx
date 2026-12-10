@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { Select, Button, Dialog } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { useId, useState } from "react";
 import type { FileSession } from "../shared/files.js";
@@ -49,14 +49,14 @@ export function RemoteCopyDialog({ source, name, error, onClose, onCopy }: { sou
       >
         <div className="ssh-workspace-field">
           <label htmlFor={`${formId}-session`}>目标文件会话</label>
-          <select id={`${formId}-session`} required value={selected} onChange={(event) => setSelected(event.target.value)}>
+          <Select id={`${formId}-session`} required value={selected} onChange={(event) => setSelected(event.target.value)}>
             <option value="">选择其他已连接的独立会话</option>
             {valid.map((session) => (
               <option key={session.fileSessionId} value={session.fileSessionId}>
                 {session.name} · {session.user}@{session.host}:{session.port}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <label>
           远端目标绝对文件路径 <input required value={path} onChange={(event) => setPath(event.target.value)} />

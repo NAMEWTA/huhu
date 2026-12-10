@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { SettingsRow, Button, Dialog, SortableControls, SortableList, SwipeActionRow, validTerminalPattern } from "@huhu/ui";
+import { Select, SettingsRow, Button, Dialog, SortableControls, SortableList, SwipeActionRow, validTerminalPattern } from "@huhu/ui";
 import { randomUuidV4 } from "@huhu/workbench";
 import { maxHighlightRules, type DevicePreferences } from "./device-preferences.js";
 
@@ -67,10 +67,10 @@ export function TerminalHighlightSettings({ label, rules, change }: { label: str
                   <input type="checkbox" checked={rule.enabled} onChange={(event) => patch(rule.id, { enabled: event.currentTarget.checked })} />
                 </SettingsRow>
                 <SettingsRow label title="匹配方式">
-                  <select value={rule.mode} onChange={(event) => patch(rule.id, { mode: event.currentTarget.value === "regex" ? "regex" : "literal" })}>
+                  <Select value={rule.mode} onChange={(event) => patch(rule.id, { mode: event.currentTarget.value === "regex" ? "regex" : "literal" })}>
                     <option value="literal">字面文本</option>
                     <option value="regex">正则表达式</option>
-                  </select>
+                  </Select>
                 </SettingsRow>
                 <SettingsRow label title="规则内容">
                   <textarea

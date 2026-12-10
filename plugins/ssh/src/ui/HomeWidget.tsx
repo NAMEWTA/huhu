@@ -1,3 +1,4 @@
+import { Select } from "@huhu/ui";
 import { ArrowRight, Server } from "lucide-react";
 import { useCapability, type HomeWidgetContribution } from "@huhu/workbench";
 import type { ComponentProps } from "react";
@@ -49,7 +50,7 @@ export function SshHomeWidgetConfig({ config, onChange, disabled }: ComponentPro
   return (
     <label className="row">
       显示主机
-      <select value={hostId} disabled={disabled || !hosts.data} onChange={(event) => onChange(event.target.value ? { hostId: event.target.value } : {})}>
+      <Select value={hostId} disabled={disabled || !hosts.data} onChange={(event) => onChange(event.target.value ? { hostId: event.target.value } : {})}>
         <option value="">最近主机</option>
         {hostId && !options.some((host) => host.id === hostId) ? <option value={hostId}>找不到所选主机</option> : null}
         {options.map((host) => (
@@ -57,7 +58,7 @@ export function SshHomeWidgetConfig({ config, onChange, disabled }: ComponentPro
             {host.name}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }

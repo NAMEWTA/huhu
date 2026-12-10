@@ -43,10 +43,10 @@ function SplitEditor({ node, first, change }: { node: SplitTree; first: number; 
       <div className="ssh-workspace-controls">
         <label>
           从分栏 {first} 开始的方向
-          <select value={node.axis} onChange={(event) => change({ ...node, axis: event.target.value === "row" ? "row" : "column" })}>
+          <Select value={node.axis} onChange={(event) => change({ ...node, axis: event.target.value === "row" ? "row" : "column" })}>
             <option value="row">左右</option>
             <option value="column">上下</option>
-          </select>
+          </Select>
         </label>
         <label>
           首区比例（%）
@@ -475,14 +475,14 @@ export function WorkspaceLibrary({
             <div className="ssh-workspace-controls">
               <label>
                 从主机目录选择
-                <select value={canAdd ? hostToAdd : ""} onChange={(event) => chooseHost(event.target.value)}>
+                <Select value={canAdd ? hostToAdd : ""} onChange={(event) => chooseHost(event.target.value)}>
                   <option value="">选择主机</option>
                   {matchingHosts.map(({ hostId, name: title, host, user, port }) => (
                     <option key={hostId} value={hostId} disabled={draft.panes.some((pane) => pane.hostId === hostId)}>
                       {title}（{user}@{host}:{port}）
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <Button
                 disabled={!canAdd}
@@ -548,7 +548,7 @@ export function WorkspaceLibrary({
             />
             <div className="ssh-workspace-field">
               <label htmlFor={`${formId}-layout`}>布局</label>
-              <select
+              <Select
                 id={`${formId}-layout`}
                 value={draft.layout.kind}
                 onChange={(event) => {
@@ -561,7 +561,7 @@ export function WorkspaceLibrary({
                     {title}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             {draft.layout.kind === "custom" && draft.panes.length > 0 && (
               <ul className="ssh-workspace-splits">

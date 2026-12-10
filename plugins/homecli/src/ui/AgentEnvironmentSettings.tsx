@@ -1,4 +1,4 @@
-import { Button, Dialog, SettingsGroup, SettingsRow, SwipeActionRow } from "@huhu/ui";
+import { Select, Button, Dialog, SettingsGroup, SettingsRow, SwipeActionRow } from "@huhu/ui";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -228,13 +228,13 @@ function EnvironmentForm({ profile, draft, close, saved }: { profile: Profile | 
         </label>
         <div className="hu-field">
           <label htmlFor={`${form}-provider`}>智能体</label>
-          <select id={`${form}-provider`} disabled={busy} value={provider} onChange={(event) => setProvider(event.target.value as Profile["provider"])}>
+          <Select id={`${form}-provider`} disabled={busy} value={provider} onChange={(event) => setProvider(event.target.value as Profile["provider"])}>
             {providers.map(({ id, label }) => (
               <option key={id} value={id}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         {rows.map((row, index) => {
           const name = `${form}-name-${row.id}`;

@@ -1,4 +1,4 @@
-import { Button, Dialog, Field } from "@huhu/ui";
+import { Select, Button, Dialog, Field } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type RefObject } from "react";
 import type { Space } from "../shared/space.js";
@@ -54,14 +54,14 @@ export function AssignSessionDialog({ agent, spaces, trigger, onClose, onAssigne
         {agent.title} · <code>{agent.address}</code>
       </p>
       <Field label="这台机器上的 Space" htmlFor={destinationId}>
-        <select id={destinationId} value={selected} disabled={busy} onChange={(event) => setSelected(event.currentTarget.value)}>
+        <Select id={destinationId} value={selected} disabled={busy} onChange={(event) => setSelected(event.currentTarget.value)}>
           <option value="">选择 Space</option>
           {spaces.map(({ id, name, root }) => (
             <option key={id} value={id}>
               {name} · {root}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       {!spaces.length && <p>这台机器还没有可用的 Space。</p>}
     </Dialog>

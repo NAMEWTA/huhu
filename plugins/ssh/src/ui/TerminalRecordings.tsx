@@ -1,4 +1,4 @@
-import { Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
+import { Select, Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
 import { host as desktopHost, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { RecordingContent, RecordingSummary } from "../shared/recordings.js";
@@ -232,7 +232,7 @@ export function TerminalRecordingsPanel() {
       <PageHead title="会话日志" description="查看此设备显式录制的 SSH Shell 输出。" />
       <label className="hu-field">
         Shell 会话
-        <select
+        <Select
           value={shellId}
           onChange={(event) => {
             setShellId(event.currentTarget.value);
@@ -245,7 +245,7 @@ export function TerminalRecordingsPanel() {
               {label} · {id}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {(records.error || content.error) && <p role="alert">{(records.error || content.error)?.message}</p>}
       {records.data && entries.length === 0 && <EmptyState title="当前范围没有录制" />}

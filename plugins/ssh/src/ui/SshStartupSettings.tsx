@@ -1,4 +1,4 @@
-import { SettingsGroup, SettingsRow, Button } from "@huhu/ui";
+import { Select, SettingsGroup, SettingsRow, Button } from "@huhu/ui";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { useState } from "react";
 import { defaultStartupPreferences, readStartupPreferences, saveStartupPreferences, type StartupPreferences } from "./startup-preferences.js";
@@ -31,11 +31,11 @@ export function SshStartupSettings() {
       }}
     >
       <SettingsRow label title="工作区恢复策略">
-        <select value={draft.restore} onChange={(event) => setDraft({ ...draft, restore: event.currentTarget.value as StartupPreferences["restore"] })}>
+        <Select value={draft.restore} onChange={(event) => setDraft({ ...draft, restore: event.currentTarget.value as StartupPreferences["restore"] })}>
           <option value="manual">手动重连</option>
           <option value="last">重连上次打开的工作区</option>
           <option value="all">重连已保存的工作区</option>
-        </select>
+        </Select>
       </SettingsRow>
       <fieldset className="hu-stack">
         <legend>启动时自动连接的主机（最多 8 台）</legend>
