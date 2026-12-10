@@ -1089,7 +1089,6 @@ test("W8.2/W8.3 候选安装包：跨 Space 分栏、原生会话重连、消费
   type Session = { id: string; terminalId: string; nativeSessionId?: string; state: string };
   let app: ElectronApplication | undefined;
   const launch = async () => {
-    seedPluginPreferences(vault, { homecli: true });
     app = await electron.launch({ executablePath, args: ["--no-sandbox", `--user-data-dir=${userData}`], env });
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 25_000 });
@@ -1128,6 +1127,7 @@ esac
     execFileSync("git", ["-C", vault, "init", "-q"], { env });
     await writeFile(path.join(vault, "w8-review.md"), "合成工作区改动\n");
 
+    seedPluginPreferences(vault, { homecli: true });
     let { page, call } = await launch();
     const catalog = await call<{ name: string; exposed: boolean; exposable: boolean }[]>("capabilities.list", { includeInactive: true });
     expect(catalog.every(({ exposed }) => !exposed)).toBe(true);
