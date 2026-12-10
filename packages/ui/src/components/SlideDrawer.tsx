@@ -241,8 +241,8 @@ export function SlideDrawer({
     [],
   );
 
-  const outside = (event: { clientX: number; clientY: number }, dialog: HTMLDialogElement) => {
-    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+  const outside = (event: { clientX: number; clientY: number }, element: HTMLElement) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
     return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
   };
 
