@@ -216,7 +216,7 @@ test("远端目录树保留唯一根节点，更多菜单同步切换目录与�
         expect(rootRows()![0]!.getAttribute("aria-expanded")).toBe("true");
         expect(button(".hidden.txt")).toBeDefined();
 
-        const hiddenToggle = () => [...container.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')].find(({ textContent }) => textContent?.includes("显示隐藏文件"))!;
+        const hiddenToggle = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="更多"] [role="menuitemcheckbox"]')].find(({ textContent }) => textContent?.includes("显示隐藏文件"))!;
         await click(button("更多"));
         expect(hiddenToggle().getAttribute("aria-checked")).toBe("true");
         await act(async () => hiddenToggle().click());
@@ -426,11 +426,9 @@ test("主机导入保留选中的文件并通过 StepFlow 往返，关闭不发�
   await act(() => {
     file.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await act(async () => {
-    button("预览文件").click();
-    await vi.waitFor(() => expect(fixtures.call).toHaveBeenCalledOnce());
-  });
-  expect(currentStep()).toContain("核对并导入");
+  await click(button("预览文件"));
+  await vi.waitFor(() => expect(currentStep()).toContain("核对并导入"));
+  expect(fixtures.call).toHaveBeenCalledOnce();
   await click(button("返回选文件"));
   expect(currentStep()).toContain("选择文件");
   expect(container.querySelector('input[type="file"]')).toBe(file);

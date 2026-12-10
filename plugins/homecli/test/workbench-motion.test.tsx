@@ -512,6 +512,31 @@ test("浏览器深链优先于本机记忆，返回聚焦原 Space，失效链�
   }
 });
 
+test("终端选区菜单用方向键移动，Escape 回到原终端且没有发送输入", async () => {
+  await mount(<ScopedTerminal workspace={{ id: space.id, revision: space.revision }} baseUrl="http://127.0.0.1:8765" token={undefined} sessionId="test-shell" ariaLabel="Shell" />);
+  const surface = outer.querySelector<HTMLElement>(".homecli-scoped-terminal")!;
+  const terminal = fake.terminalView.mock.lastCall![0];
+  const send = Object.assign(
+    vi.fn(() => "sent" as const),
+    { sendKeys: vi.fn() },
+  );
+  await act(() => {
+    terminal.onTerminalControl?.({ id: "grant", canInput: true });
+    terminal.onTerminalInput?.(send);
+    surface.focus();
+    terminal.onContextRequest?.({ x: 20, y: 30, selection: "已选终端输出" });
+  });
+  const menu = document.querySelector('[role="menu"][aria-label="终端操作"]')!;
+  const [copy, paste] = [...menu.querySelectorAll('[role="menuitem"]')];
+  expect(document.activeElement).toBe(copy);
+  await act(() => copy!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })));
+  expect(document.activeElement).toBe(paste);
+  await act(() => paste!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  expect(menu.isConnected).toBe(false);
+  expect(document.activeElement).toBe(surface);
+  expect(send).not.toHaveBeenCalled();
+});
+
 test("手机终端控制条复用本会话的输入授权，观察和隐藏时撤下", async () => {
   vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(width < 820px)" }));
   const render = (visible: boolean, paused = false) =>
