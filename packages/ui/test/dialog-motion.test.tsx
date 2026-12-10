@@ -362,6 +362,21 @@ test("reopening during the exit cancels it and keeps the dialog open", async () 
   expect(onClosed).not.toHaveBeenCalled();
 });
 
+test.each([false, true])("showModal takes the intended initial focus in one move (explicit: %s)", async (initialFocus) => {
+  vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+    const first = this.querySelector<HTMLElement>("[autofocus]") ?? this.querySelector<HTMLElement>("button");
+    first?.focus();
+  });
+  await act(() => root.render(<Harness initialFocus={initialFocus} />));
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  await click("invoker");
+  const target = dialog()!.querySelector(initialFocus ? "[data-testid=later]" : "input");
+  expect(document.activeElement).toBe(target);
+  expect(focus.mock.contexts).toEqual([target]);
+  expect(target!.hasAttribute("autofocus")).toBe(false);
+});
+
 test("an initialFocusRef wins over the first field", async () => {
   await act(() => root.render(<Harness initialFocus />));
   click("invoker");

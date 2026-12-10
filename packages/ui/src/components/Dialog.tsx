@@ -121,14 +121,25 @@ export function Dialog({
       d.removeAttribute("data-closing");
       d.removeAttribute("inert");
       const wasOpen = d.open;
-      if (!wasOpen) {
-        invoker.current ??= d.ownerDocument.activeElement;
-        d.showModal();
-      }
       if (reopening || !wasOpen) {
-        const body = d.querySelector(".hu-modal-body");
-        if (!initialFocusRef?.current)
-          body?.querySelector<HTMLElement>('input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])')?.focus();
+        const explicit = initialFocusRef?.current;
+        const target =
+          explicit ??
+          d
+            .querySelector(".hu-modal-body")
+            ?.querySelector<HTMLElement>('input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])');
+        if (!wasOpen) {
+          invoker.current ??= d.ownerDocument.activeElement;
+          // Let showModal focus the intended field directly, before it defaults to the header button.
+          const mark = target && d.contains(target) && !target.closest("[hidden], [inert], :disabled") && !target.hasAttribute("autofocus");
+          if (mark) target.setAttribute("autofocus", "");
+          try {
+            d.showModal();
+          } finally {
+            if (mark) target.removeAttribute("autofocus");
+          }
+        }
+        if (!explicit && target && d.ownerDocument.activeElement !== target) target.focus();
       }
       setPresent(true);
       play([bodyStart ?? { opacity: 0, transform: "scale(0.98)" }, { opacity: 1, transform: "none" }], [backdropStart ?? { opacity: 0 }, { opacity: 1 }], { duration: MOTION_TOKENS.enter, easing: springEasing("snappy") });
@@ -179,7 +190,7 @@ export function Dialog({
       return;
     }
     if (focusedTarget.current === target || target.closest("[hidden], [inert], :disabled")) return;
-    target.focus();
+    if (d.ownerDocument.activeElement !== target) target.focus();
     focusedTarget.current = target;
   });
 
