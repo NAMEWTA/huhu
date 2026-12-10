@@ -12,3 +12,30 @@
 浅色首行打开时，20 次输入到状态稳定的窗口内，主渲染线程的样式树更新耗时中位数为 220ms，Layout 为 22ms。基线列表挂载了 1,000 个任务行。UX06 和 UI03 可在同条件测量列表渲染与详情切换。随后在同一桌面进程对首行做了 A/B/A 诊断，每种条件预热一次再取四组。为离屏行启用浏览器布局延迟后，打开从 353–412ms 降至 117–127ms，关闭从 314–337ms 降至 88–91ms。移除实验样式后打开回到 343–354ms，关闭回到 302–309ms。这是临时样式实验；发行门槛仍按 UX12 的完整协议复验。[A/B/A 脚本](../../../../../temp/dev/2026-12-10-seven-release/task-row-layout-probe.spec.ts) · [数据](../../../../../temp/dev/2026-12-10-seven-release/task-row-probe.log)
 
 [夹具与操作](../../../../../tests/e2e/workflows/ux-motion-budget.spec.ts) · [运行日志](../../../../../temp/dev/2026-12-10-seven-release/ux12-before-theme.log) · [指标及每个窗口的轨迹索引](../../../../../temp/dev/2026-12-10-seven-release/ux12-before-f6c41e22/electron-baseline-1796897754444-366740/metrics.json)
+
+## 首次离屏布局调整后的同口径复测
+
+桌面构建 `a113f68f`，同样的 1,000 × 3 夹具、两种主题和 240 次实际输入。240 个输入窗口均取得相邻渲染帧，236 个取得可关联的显式呈现事件。下表的呈现 P95 仅取各组可关联样本。
+
+| 主题及动作 | 呈现样本 | 呈现 P95（ms） | 业务反馈 P95（ms） | 超过 33.4ms 的帧间隔 |
+| --- | ---: | ---: | ---: | ---: |
+| light / task-detail-open-0 | 19/20 | 561.1 | 457.1 | 100.0% |
+| light / task-detail-close-0 | 18/20 | 467.5 | 286.3 | 56.1% |
+| light / task-detail-open-1 | 20/20 | 651.8 | 576.1 | 100.0% |
+| light / task-detail-close-1 | 20/20 | 500.7 | 407.8 | 59.5% |
+| light / task-detail-open-2 | 19/20 | 879.4 | 533.5 | 100.0% |
+| light / task-detail-close-2 | 20/20 | 415.6 | 339.9 | 58.5% |
+| dark / task-detail-open-0 | 20/20 | 204.6 | 184.5 | 97.6% |
+| dark / task-detail-close-0 | 20/20 | 145.9 | 123.9 | 50.0% |
+| dark / task-detail-open-1 | 20/20 | 196.7 | 178.6 | 100.0% |
+| dark / task-detail-close-1 | 20/20 | 151.9 | 126.4 | 48.8% |
+| dark / task-detail-open-2 | 20/20 | 199.6 | 182.3 | 100.0% |
+| dark / task-detail-close-2 | 20/20 | 148.6 | 122.9 | 50.0% |
+
+两种主题均未达到预算。采样结束后，专用 Electron 出现「无法确认退出」原生对话框。Lead 核对隔离 X 显示器与所属进程后结束该测试实例，保留全部原始轨迹与指标。后续复验从 `app.quit()` 请求正常退出并等候回执。[指标及原始轨迹索引](../../../../../temp/dev/2026-12-10-seven-release/task-list-a113-metrics/electron-baseline-1796899921485-488673/metrics.json) · [本轮日志](../../../../../temp/dev/2026-12-10-seven-release/task-list-a113-perf.log)
+
+## 按行隔离详情选择后的复测
+
+`ae21e4b3` 包含行渲染优化 `657bcbfb`。原 240 次可信输入全部关联到显式呈现。浅色/深色打开的 P95 为 120.4、127.0、123.4 ms / 117.6、124.4、142.4 ms，关闭为 95.8、89.0、93.1 ms / 88.7、85.2、82.2 ms。关闭已低于 100 ms，打开仍超标。各组慢帧 50–70%，存在非 GC 长任务。测试请求应用正常退出并完成清理。[每次采样及原始轨迹索引](../../../../../temp/dev/2026-12-10-seven-release/task-rows-memo-metrics/electron-baseline-1796900738603-505468/metrics.json) · [预算判定](../../../../../temp/dev/2026-12-10-seven-release/task-rows-memo-perf.log)
+
+同一制品单跑千行长列表，三种密度下的真实滚动、Tab 越过首屏、尾项详情返回焦点、批选行位置均通过。该用例采集 Chromium 可访问性树；真实读屏器未在该运行中使用。[Linux Electron 旅程](../../../../../temp/dev/2026-12-10-seven-release/task-long-list.log)
