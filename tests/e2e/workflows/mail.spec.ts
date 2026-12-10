@@ -1196,6 +1196,7 @@ test("邮件分栏写入失败保留原值供重试，关闭资料库等重试�
       const requestVaultClose = async () => {
         await page.getByRole("button", { name: "切换资料库", exact: true }).click();
         await page.getByTestId("vault-close").click();
+        await expect(page.getByTestId("vault-menu")).toHaveCount(0);
       };
       const currentVault = () => page.evaluate(async () => (await window.huhuHost.vault.state()).path);
       const launch = page.getByTestId("vault-launch");
