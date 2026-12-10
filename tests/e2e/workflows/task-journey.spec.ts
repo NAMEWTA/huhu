@@ -12,6 +12,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type {
   CapabilityResult,
+  Occurrence,
+  PlanDraft,
   PlanSummary,
   TaskFolderWriteResult,
   TaskRunSummary,
@@ -25,6 +27,7 @@ import type {
   TasksReceiptConsumption,
   TaskDispatchSummary,
 } from "../../../packages/contracts/src/index.js";
+import { PlanListPageSchema, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS } from "../../../packages/contracts/src/index.js";
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
 import { patchFrontmatter } from "../../../packages/vault/src/semantic/frontmatter.js";
@@ -32,6 +35,7 @@ import { machineId } from "../../../packages/vault/src/vault.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { leaves, placeSession, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import { huhuMcpStep, huhuMcpTools, startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
+import type { TaskAutomationReceiptView } from "../../../plugins/tasks/src/engine/automation-runs.js";
 import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import type { TaskQuestionView } from "../../../plugins/tasks/src/engine/receipt-inbox.js";
 import { candidateHostHc, candidatePackage, candidateEnvironment, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
@@ -50,6 +54,23 @@ function schedule(secondsFromNow: number) {
   const at = new Date(Math.ceil((Date.now() + secondsFromNow * 1_000) / 1_000) * 1_000);
   const cron = `${at.getUTCSeconds()} ${at.getUTCMinutes()} ${at.getUTCHours()} * * *`;
   return { at, trigger: { preset: "custom", cron } };
+}
+
+async function createTaskScan(call: Call, tags: string, trigger: PlanDraft["trigger"]) {
+  const { plans } = PlanListPageSchema.parse(await call("automations.plans.list", { actionId: TASK_AUTOMATION_ACTIONS.scan, managementKind: "builtin", limit: 2 }));
+  expect(plans).toHaveLength(1);
+  const draft: PlanDraft = { actionId: TASK_AUTOMATION_ACTIONS.scan, target: plans[0]!.target, params: { tags, maxConcurrent: 1 }, trigger, intent: "enabled" };
+  return { plan: await createUserPlan(call, draft), draft };
+}
+
+async function createUserPlan(call: Call, draft: PlanDraft) {
+  const result = PlanMutationResultSchema.parse(await call("automations.plans.createUser", { ...draft, intentId: randomUUID() }));
+  if (result.outcome !== "completed") throw new Error("未能建立计划：" + JSON.stringify(result));
+  return result.plan;
+}
+
+async function scanHistory(call: Call, planId: string) {
+  return (await call<{ occurrences: Occurrence[] }>("automations.plans.history", { planId, limit: 20 })).occurrences;
 }
 
 async function listDispatches(call: Call, taskId: string) {
@@ -816,7 +837,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
 
       const zone = "UTC";
       await call("settings.update", { patch: { dateTime: { zone } } });
-      const { at, trigger } = schedule(33);
+      const { at } = schedule(33);
       const day = (instant: string) => new Date(instant).toISOString().slice(0, 10);
       const task = await call<TaskDto>("tasks.agent.create", {
         title: "原生问答任务旅程",
@@ -832,12 +853,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       await expect.poll(async () => (await call<TaskDto>("tasks.read", { id: task.id })).createdAt).toBe(createdAt);
       const createdDay = day(createdAt);
       expect(createdDay).not.toBe(scheduledDay);
-      const draft = await call<Rule>("automations.create", {
-        title: "后台原生问答",
-        trigger,
-        action: { kind: "agent", input: { source: "tasks", tags: ["native-journey"], maxConcurrent: 1 } },
-      });
-      const rule = await call<Rule>("automations.setEnabled", { id: draft.id, enabled: true, expectedVersion: draft.version });
+      const { plan: scan } = await createTaskScan(call, "native-journey", { kind: "once", at: at.toISOString() });
       expect(Date.now()).toBeLessThan(at.getTime());
       expect(await listDispatches(call, task.id)).toEqual([]);
       expect(responses.requests).toHaveLength(1);
@@ -884,11 +900,11 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
       const answers = responses.requests[2]!.input.filter(({ type, call_id }) => type === "function_call_output" && call_id === responses.callId);
       expect(answers).toHaveLength(1);
       expect(answers[0]!.output).toContain("Circle");
-      const occurrences = await call<Activation[]>("automations.activations");
-      const occurrence = occurrences.find(({ ruleId, scheduledFor }) => ruleId === rule.id && scheduledFor === at.toISOString());
-      expect(occurrence?.summary?.processed).toBe(1);
-      expect(occurrence?.trigger).toBe("schedule");
-      expect(occurrences.filter(({ ruleId }) => ruleId === rule.id)).toHaveLength(1);
+      const occurrences = await scanHistory(call, scan.planId);
+      expect(occurrences).toHaveLength(1);
+      const occurrence = occurrences[0]!;
+      expect(occurrence.timing).toMatchObject({ trigger: "scheduled", scheduledFor: at.toISOString() });
+      expect(await call("tasks.automation.receipt", { operationRef: occurrence.operationRef })).toMatchObject({ executions: [{ receipt: { taskId: task.id, runId: run!.runId } }] });
       expect(day((await call<TaskDto>("tasks.read", { id: task.id })).createdAt)).toBe(createdDay);
       expect(day(at.toISOString())).toBe(scheduledDay);
       const readResultReceipt = async () => {
@@ -937,7 +953,7 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
           candidateIdentity,
           receiptRecovery: { pending, firstDroppedAck: held, phases: ["agent-saved", "tasks-empty", "tasks-disabled", "tasks-enabled", "ack-dropped-once", "matching-ack-saved"] },
           calendar: { zone, createdAt, createdDay, scheduledFor: at.toISOString(), scheduledDay },
-          occurrenceId: occurrence!.activationId,
+          occurrenceId: occurrence.occurrenceId,
           taskId: task.id,
           runId: run!.runId,
           attempt: run!.attempt,
@@ -958,49 +974,35 @@ test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次
         });
         const available = await call<{ id: string; installed: boolean; headless: boolean; path?: string }[]>("homecli.runtime.catalog.refresh");
         expect(available.find(({ id }) => id === "codex")).toMatchObject({ installed: true, headless: true, path: provider });
-        const template = await call<Rule>("automations.create", {
-          title: "候选包新模板",
-          body: "只回复 TEMPLATE-JOURNEY-RESULT",
-          trigger: { preset: "custom", cron: "0 0 0 * * *" },
-          action: { kind: "agent", input: { source: "prompt", provider: "codex", spaceId: space!.id } },
+        const source = await call<TaskDto>("tasks.agent.create", {
+          title: "候选包新模板", body: "只回复 TEMPLATE-JOURNEY-RESULT",
+          execution: { provider: "codex", spaceId: space!.id, target: { mode: "new" } },
         });
-        const intent = { id: template.id, expectedVersion: template.version, intentId: randomUUID() };
-        const invocation = await call<{ activationId: string }>("automations.runNow", intent);
-        expect(await call("automations.runNow", intent)).toEqual(invocation);
-        const linked = await call<{ dispatches: { taskId: string; runId: string }[] }>("automations.activations.dispatches", { ruleId: template.id, activationId: invocation.activationId });
-        if (linked.dispatches.length !== 1) {
-          const catalog = await call<{ id: string; installed: boolean; headless: boolean; path?: string }[]>("homecli.runtime.catalog.detect");
-          const detected = catalog.find(({ id }) => id === "codex");
-          const occurrence = JSON.parse(await readFile(path.join(vault, ".huhu", "automations", "task-scan-occurrences", `${invocation.activationId}.json`), "utf8")) as {
-            id: string;
-            ruleId: string;
-            finishedAt?: string;
-            template?: { issue?: string };
-            items: { state: string; reason?: string }[];
-          };
-          const evidence = {
-            invocation,
-            detector: detected && { installed: detected.installed, headless: detected.headless, pinnedPath: detected.path === provider },
-            occurrence: { id: occurrence.id, ruleId: occurrence.ruleId, finishedAt: occurrence.finishedAt, issue: occurrence.template?.issue, items: occurrence.items.map(({ state, reason }) => ({ state, reason })) },
-          };
-          await testInfo.attach("模板派遣未受理原因", { contentType: "application/json", body: JSON.stringify(evidence) });
-          console.log("template-admission", JSON.stringify(evidence));
-        }
-        expect(linked.dispatches).toHaveLength(1);
-        const created = linked.dispatches[0]!;
-        expect(created.taskId).not.toBe(task.id);
+        const template = await createUserPlan(call, { actionId: TASK_AUTOMATION_ACTIONS.template, target: scan.target, trigger: { kind: "cron", expression: "0 0 1 1 *" }, params: { template: { kind: "task", id: source.id } }, intent: "enabled" });
+        const intent = { planId: template.planId, expectedRevision: template.revision, intentId: randomUUID() };
+        const invocation = PlanMutationResultSchema.parse(await call("automations.plans.runNow", intent));
+        if (invocation.outcome !== "admitted") throw new Error("模板未获受理：" + JSON.stringify(invocation));
+        expect(await call("automations.plans.runNow", intent)).toEqual(invocation);
+        const readReceipt = () => call<ReturnType<typeof TaskAutomationReceiptView.parse> | null>("tasks.automation.receipt", { operationRef: invocation.occurrence.operationRef });
+        await expect.poll(readReceipt, { timeout: 30_000 }).toMatchObject({ template: { id: source.id }, executions: [{ receipt: { runId: expect.any(String) } }] });
+        const linked = (await readReceipt())!;
+        const created = linked.executions[0]!.receipt;
+        expect(created.taskId).toBe(linked.createdTaskId);
+        expect([task.id, source.id]).not.toContain(created.taskId);
         const templateTask = () => call<TaskDto>("tasks.read", { id: created.taskId });
         await expect.poll(async () => (await templateTask()).comments.filter(({ event }) => event === "result"), { timeout: 45_000 }).toMatchObject([{ run: created.runId, body: "TEMPLATE-JOURNEY-RESULT" }]);
-        expect(await templateTask()).toMatchObject({ title: "候选包新模板", body: "只回复 TEMPLATE-JOURNEY-RESULT", origin: { kind: "automation", ruleId: template.id, activationId: invocation.activationId } });
+        expect(await templateTask()).toMatchObject({ title: "候选包新模板", body: "只回复 TEMPLATE-JOURNEY-RESULT", origin: { kind: "automation", ruleId: template.planId, activationId: invocation.occurrence.occurrenceId } });
         expect(templateResponses.requests).toHaveLength(1);
-        const templateDetail = await openTask(page, "候选包新模板");
+        await page.getByTestId("task-row").filter({ visible: true }).and(page.locator(`[data-task-id="${created.taskId}"]`)).getByTestId("task-open").click();
+        const templateDetail = page.getByTestId("task-detail");
+        await expect(templateDetail).toHaveAttribute("data-detail-task-id", created.taskId);
         await expect(templateDetail.getByTestId("task-timeline")).toContainText("TEMPLATE-JOURNEY-RESULT");
         await testInfo.attach("T7.2 人工立即派与新模板", {
           contentType: "application/json",
           body: JSON.stringify({
             candidateIdentity,
             manual: { taskId: seed.id, runId: initial.runId },
-            template: { ruleId: template.id, activationId: invocation.activationId, ...created },
+            template: { ruleId: template.planId, activationId: invocation.occurrence.occurrenceId, ...created },
             nativeTemplateInputs: templateResponses.requests.length,
           }),
         });
@@ -1669,15 +1671,11 @@ test("停用时已受理的手动和定时运行继续收尾，未受理队列�
         await call("settings.update", { patch: { dateTime: { zone: "UTC" } } });
         const late = schedule(33);
         const skipped = await create("G1-UNACCEPTED", ["g1-skipped"], late.at.toISOString());
-        async function rule(title: string, tags: string[], trigger: ReturnType<typeof schedule>["trigger"]) {
-          const draft = await call<Rule>("automations.create", { title, trigger, action: { kind: "agent", input: { source: "tasks", tags, maxConcurrent: 1 } } });
-          return call<Rule>("automations.setEnabled", { id: draft.id, enabled: true, expectedVersion: draft.version });
-        }
-        const manualRule = await rule("手动受理", ["g1-manual"], { preset: "custom", cron: "0 0 0 1 1 *" });
-        await rule("未受理队列", ["g1-skipped"], late.trigger);
+        const { plan: manualPlan } = await createTaskScan(call, "g1-manual", { kind: "cron", expression: "0 0 1 1 *" });
+        await createTaskScan(call, "g1-skipped", { kind: "once", at: late.at.toISOString() });
         const due = schedule(8);
-        const timedRule = await rule("定时受理", ["g1-scheduled"], due.trigger);
-        await call("automations.runNow", { id: manualRule.id, expectedVersion: manualRule.version, intentId: randomUUID() });
+        const { plan: timedPlan } = await createTaskScan(call, "g1-scheduled", { kind: "once", at: due.at.toISOString() });
+        expect(await call("automations.plans.runNow", { planId: manualPlan.planId, expectedRevision: manualPlan.revision, intentId: randomUUID() })).toMatchObject({ outcome: "admitted" });
         await expect.poll(() => responses.requests.length, { timeout: 25_000 }).toBe(2);
         const accepted = async (taskId: string) => (await listDispatches(call, taskId))[0];
         await expect.poll(() => accepted(manual.id), { timeout: 12_000 }).toMatchObject({ state: "running", attempt: 1 });
@@ -1685,8 +1683,9 @@ test("停用时已受理的手动和定时运行继续收尾，未受理队列�
         const originalManual = (await accepted(manual.id))!;
         const originalTimed = (await accepted(timed.id))!;
         expect(originalManual.runId).not.toBe(originalTimed.runId);
-        const scheduleRow = (await call<Activation[]>("automations.activations")).find(({ ruleId, scheduledFor }) => ruleId === timedRule.id && scheduledFor === due.at.toISOString());
-        expect(scheduleRow?.activationId).toBeTruthy();
+        const scheduled = (await scanHistory(call, timedPlan.planId)).find(({ timing }) => timing.trigger === "scheduled" && timing.scheduledFor === due.at.toISOString());
+        expect(scheduled?.occurrenceId).toBeTruthy();
+        expect(await call("tasks.automation.receipt", { operationRef: scheduled!.operationRef })).toMatchObject({ executions: [{ receipt: { taskId: timed.id, runId: originalTimed.runId } }] });
         expect(await listDispatches(call, skipped.id)).toEqual([]);
         expect(Date.now()).toBeLessThan(late.at.getTime());
         expect(await call("plugins.setEnabled", { id: "automations", enabled: false })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
