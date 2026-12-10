@@ -53,16 +53,53 @@
   --z-palette: 80;
 
   /* 动效 */
+  --motion-instant: 0ms;
   --motion-fast: 120ms;
-  --motion-base: 180ms;
+  --motion-exit: 140ms;
   --motion-enter: 180ms;
-  --motion-exit: 144ms;
-  --motion-move: 220ms;
   --motion-peer: 200ms;
+  --motion-move: 240ms;
+  --motion-settle: 280ms;
   --motion-reduced-fade: 80ms;
-  --motion-stagger: 30ms;
+  --motion-stagger: 25ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.32, 0, 0.67, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring-snappy: var(--ease-out);
+  --ease-spring-smooth: var(--ease-out);
+  --ease-spring-settle: var(--ease-out);
+
+  --motion-distance: 0;
+  --motion-spatial-fast: var(--motion-instant);
+  --motion-spatial-move: var(--motion-instant);
+  --motion-opacity-fast: var(--motion-reduced-fade);
+  --motion-soft-enter: var(--motion-reduced-fade);
+  --motion-soft-exit: var(--motion-reduced-fade);
+  --motion-stagger-delay: var(--motion-instant);
+  --motion-spinner: hu-spinner-pulse 1.6s var(--ease-in-out) infinite;
+  --motion-skeleton: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) {
+    --motion-distance: 1;
+    --motion-spatial-fast: var(--motion-fast);
+    --motion-spatial-move: var(--motion-move);
+    --motion-opacity-fast: var(--motion-fast);
+    --motion-soft-enter: var(--motion-enter);
+    --motion-soft-exit: var(--motion-exit);
+    --motion-stagger-delay: var(--motion-stagger);
+    --motion-spinner: hu-spin 850ms linear infinite;
+    --motion-skeleton: hu-skeleton-shimmer 1.5s linear infinite;
+  }
+}
+
+/* 自定义属性能接受未知函数，必须检测实际的缓动属性再覆写。 */
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring-snappy: linear(0, 0.012 1%, 0.048 2.3%, 0.19 5.3%, 0.562 12.6%, 0.768 18%, 0.903 23.6%, 0.976 29.4%, 1.01 35.8%, 1.015 41.2%, 1.008 49.4%, 1.002 60%, 1 78%, 1);
+    --ease-spring-smooth: linear(0, 0.009 1%, 0.036 2.2%, 0.145 5.2%, 0.45 12.5%, 0.68 19%, 0.835 26%, 0.928 34%, 0.974 44%, 0.993 56%, 0.999 72%, 1);
+    --ease-spring-settle: linear(0, 0.014 1%, 0.056 2.2%, 0.22 5.2%, 0.64 12.5%, 0.89 18.8%, 1.008 25.4%, 1.03 31.8%, 1.018 40.2%, 1.004 51.5%, 0.999 66%, 1);
+  }
 }
 :root[data-density="compact"] {
   --row-h: 32px;

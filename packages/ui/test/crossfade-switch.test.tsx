@@ -129,7 +129,7 @@ test("04 图标展开：以触发器中心相对工作区的坐标为缩放原�
   expect(incoming.style.transformOrigin).toBe("-28px 62px");
   expect(incoming.dataset.layer).toBe("active");
   const zoom = animations.find((animation) => animation.target === incoming)!;
-  expect(zoom.options).toMatchObject({ duration: 220, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+  expect(zoom.options).toMatchObject({ duration: 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
   expect(zoom.frames[0]).toMatchObject({ transform: "scale(0.055)" });
   expect(zoom.frames[1]).toMatchObject({ transform: "scale(1)", opacity: 1 });
 

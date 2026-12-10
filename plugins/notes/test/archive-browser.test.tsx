@@ -350,7 +350,7 @@ test("档案变化事件先刷新列表、回执后到：原行保持位置并�
   HTMLElement.prototype.animate = function (frames) {
     let finished: Promise<void> = Promise.resolve();
     if (this instanceof HTMLDialogElement && this.hasAttribute("data-closing")) finished = dialogExit.promise;
-    if (this.classList.contains("hu-swipe-row")) {
+    if (this.hasAttribute("data-collapse-detached")) {
       startCollapse(frames);
       finished = collapse.promise;
     }
@@ -370,7 +370,8 @@ test("档案变化事件先刷新列表、回执后到：原行保持位置并�
   expect(startCollapse).not.toHaveBeenCalled();
 
   await act(async () => pending.resolve(ok({ status: "removed", path: contacts[0]!.path, disposition: "trash" })));
-  expect(startCollapse).toHaveBeenCalledExactlyOnceWith(expect.arrayContaining([{ height: "0px", opacity: 0 }]));
+  expect(startCollapse).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ translate: expect.any(String), scale: "1 1", opacity: 1 }), expect.objectContaining({ translate: expect.any(String), scale: "1 0", opacity: 0 })]);
+  expect(original.closest("[data-collapse-detached]")).not.toBeNull();
   expect(rowButtons()[0]).toBe(original);
   await act(async () => collapse.resolve());
   expect(rowButtons()).toEqual([row("李四")]);

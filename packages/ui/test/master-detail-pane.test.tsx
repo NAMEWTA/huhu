@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CrossfadeSwitch, MasterDetailPane, MotionProvider, type MasterDetailLayout } from "../src/index.js";
+import { CrossfadeSwitch, MasterDetailPane, MOTION_TOKENS, MotionProvider, type MasterDetailLayout } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -147,11 +147,11 @@ test("narrow: the detail is pushed in from the right while the master slides 7% 
   expect(document.activeElement).toBe(host.querySelector("[data-testid=title]"));
 
   const push = animations.find((animation) => animation.target === detailEl())!;
-  const dim = animations.find((animation) => animation.target === masterEl())!;
+  const shift = animations.find((animation) => animation.target === masterEl())!;
   expect(push.frames).toEqual([{ transform: "translateX(100%)" }, { transform: "translateX(0%)" }]);
-  expect(push.options).toMatchObject({ duration: 220, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
-  expect(dim.frames[0]).toEqual({ transform: "translateX(0%)", filter: "brightness(1)" });
-  expect(dim.frames[1]).toEqual({ transform: "translateX(-7%)", filter: "brightness(0.82)" });
+  expect(push.options).toMatchObject({ duration: 240, easing: MOTION_TOKENS.easeSpringSmooth });
+  expect(shift.frames[0]).toEqual({ transform: "translateX(0%)" });
+  expect(shift.frames[1]).toEqual({ transform: "translateX(-7%)" });
   await settle();
   expect(pane().dataset.moving).toBeUndefined();
 });

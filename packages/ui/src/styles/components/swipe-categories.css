@@ -29,8 +29,12 @@
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
 }
 .hu-swipe-tab:hover:not(:disabled) {
+  background: var(--muted-bg);
   color: var(--text);
 }
 .hu-swipe-tab[aria-selected="true"] {
@@ -61,6 +65,10 @@
   font-size: 11px;
   font-weight: 500;
   line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
   text-align: center;
 }
 .hu-swipe-tab[aria-selected="true"] .hu-swipe-count {
@@ -75,7 +83,6 @@
   height: 2px;
   background: var(--accent);
   pointer-events: none;
-  will-change: transform;
 }
 .hu-swipe-viewport {
   position: relative;
@@ -87,6 +94,8 @@
 .hu-swipe-track {
   position: absolute;
   inset: 0;
+}
+.hu-swipe-categories[data-dragging] :is(.hu-swipe-indicator, .hu-swipe-track) {
   will-change: transform;
 }
 .hu-swipe-panel {

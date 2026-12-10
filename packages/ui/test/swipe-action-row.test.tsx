@@ -215,17 +215,24 @@ test("swipeRight: the row rests on its face, a release past the threshold trigge
   expect(scroller("第一条").scrollLeft).toBe(126);
   touchStart("第一条");
   scrollTo_("第一条", 126 - 60);
+  expect(row("第一条").hasAttribute("data-armed")).toBe(false);
   touchEnd("第一条");
   expect(onTrigger).not.toHaveBeenCalled();
   touchStart("第一条");
   scrollTo_("第一条", 126 - 90);
+  expect(row("第一条").hasAttribute("data-armed")).toBe(false);
   touchEnd("第一条");
   expect(onTrigger).not.toHaveBeenCalled();
   touchStart("第一条");
   scrollTo_("第一条", 126 - 91);
+  expect(row("第一条").hasAttribute("data-armed")).toBe(true);
+  scrollTo_("第一条", 126 - 75);
+  expect(row("第一条").hasAttribute("data-armed")).toBe(false);
+  scrollTo_("第一条", 126 - 91);
   scrollTo.mockClear();
   touchEnd("第一条");
   expect(onTrigger).toHaveBeenCalledTimes(1);
+  expect(row("第一条").hasAttribute("data-armed")).toBe(false);
   expect(scrollTo).toHaveBeenLastCalledWith({ left: 126, behavior: "smooth" });
   // The tap that ends the swipe arrives as a pointer click.
   act(() => void host.querySelector<HTMLElement>("[data-testid=face-第一条]")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
@@ -244,7 +251,7 @@ test("swipeRight honours a custom threshold and springs back instantly under red
   expect(scrollTo).toHaveBeenLastCalledWith({ left: 70, behavior: "instant" });
 });
 
-test("only a receipt-driven collapse shrinks the row: height eases to zero and onCollapsed runs once afterwards", async () => {
+test("only a receipt-driven collapse shrinks the row: compositor frames end the row once after layout has settled", async () => {
   const onCollapsed = vi.fn();
   await mount(<Row name="第一条" onCollapsed={onCollapsed} />);
   expect(animations).toHaveLength(0);
@@ -252,13 +259,39 @@ test("only a receipt-driven collapse shrinks the row: height eases to zero and o
   expect(animations).toHaveLength(1);
   expect(animations[0]?.target).toBe(row("第一条"));
   expect(animations[0]?.frames).toEqual([
-    { height: "52px", opacity: 1 },
-    { height: "0px", opacity: 0 },
+    { translate: "0px 0px", scale: "1 1", opacity: 1 },
+    { translate: "0px 0px", scale: "1 0", opacity: 0 },
   ]);
-  expect(animations[0]?.options).toMatchObject({ duration: 144, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "forwards" });
+  expect(animations[0]?.options).toMatchObject({ duration: 140, easing: "cubic-bezier(0.32, 0, 0.67, 0)", fill: "forwards" });
   expect(onCollapsed).not.toHaveBeenCalled();
   await act(async () => animations[0]!.finish());
   expect(onCollapsed).toHaveBeenCalledTimes(1);
+});
+
+test("a batch of removed siblings goes out of flow together and preserves the next row's first painted position", async () => {
+  vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+    let top = 0;
+    for (let previous = this.previousElementSibling; previous; previous = previous.previousElementSibling) {
+      if (!previous.hasAttribute("data-collapse-detached")) top += 60;
+    }
+    return new DOMRect(0, top, 400, 52);
+  });
+  const onCollapsed = vi.fn();
+  await mount(
+    <>
+      <Row name="甲" collapsing onCollapsed={onCollapsed} />
+      <Row name="乙" collapsing onCollapsed={onCollapsed} />
+      <Row name="丙" />
+    </>,
+  );
+  expect(row("甲").hasAttribute("data-collapse-detached")).toBe(true);
+  expect(row("乙").hasAttribute("data-collapse-detached")).toBe(true);
+  expect(animations.find(({ target }) => target === row("丙"))?.frames).toEqual([{ translate: "0px 120px" }, { translate: "0px 0px" }]);
+  expect(onCollapsed).not.toHaveBeenCalled();
+  await act(async () => {
+    for (const animation of animations) animation.finish();
+  });
+  expect(onCollapsed).toHaveBeenCalledTimes(2);
 });
 
 test("collapse under reduced motion is immediate and a preference flip mid-way ends it", async () => {
