@@ -29,9 +29,9 @@ test("T3 外观三档密度重开、换 Vault 与失败回退", async () => {
   const other = mkdtempSync(path.join(tmpdir(), "huhu-t3-density-"));
   const html = page.locator("html");
   const appearance = page.getByTestId("settings-appearance");
-  const defaultDensity = appearance.getByRole("radio", { name: "默认", exact: true });
-  const compact = appearance.getByRole("radio", { name: "紧凑", exact: true });
-  const touch = appearance.getByRole("radio", { name: "触摸", exact: true });
+  const defaultDensity = appearance.getByRole("tab", { name: "默认", exact: true });
+  const compact = appearance.getByRole("tab", { name: "紧凑", exact: true });
+  const touch = appearance.getByRole("tab", { name: "触摸", exact: true });
 
   async function switchVault(target: string) {
     await app.evaluate(({ dialog }, selected) => {
@@ -50,12 +50,13 @@ test("T3 外观三档密度重开、换 Vault 与失败回退", async () => {
     await page.setViewportSize({ width: 1440, height: 930 });
     await openAppearance(page);
     await expect(html).toHaveAttribute("data-density", "default");
-    await expect(defaultDensity).toBeChecked();
+    await expect(defaultDensity).toHaveAttribute("aria-selected", "true");
     await appearance.getByTestId("theme-vercel").focus();
     await page.keyboard.press("Tab");
     await expect(defaultDensity).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(compact).toBeFocused();
+    await page.keyboard.press("Space");
     await expect(html).toHaveAttribute("data-density", "compact");
     await expect.poll(() => readDensity(vault)).toBe("compact");
 
@@ -88,11 +89,12 @@ test("T3 外观三档密度重开、换 Vault 与失败回退", async () => {
       await expect(compact).toBeFocused();
       await page.keyboard.press("ArrowRight");
       await expect(touch).toBeFocused();
+      await page.keyboard.press("Space");
       await expect.poll(() => failure.evaluate((probe) => probe.intercepted())).toBe(true);
       await failure.evaluate((probe) => probe.release());
       await expect(appearance.getByRole("status")).toContainText(failureMessage);
       await expect(touch).toBeFocused();
-      await expect(compact).toBeChecked();
+      await expect(compact).toHaveAttribute("aria-selected", "true");
       await expect(html).toHaveAttribute("data-density", "compact");
       expect(readDensity(vault)).toBe("compact");
     } finally {
@@ -105,27 +107,27 @@ test("T3 外观三档密度重开、换 Vault 与失败回退", async () => {
 
     await touch.click();
     await expect(html).toHaveAttribute("data-density", "touch");
-    await expect(touch).toBeChecked();
+    await expect(touch).toHaveAttribute("aria-selected", "true");
     await expect.poll(() => readDensity(vault)).toBe("touch");
 
     await page.reload();
     await engineReady(page);
     await openAppearance(page);
     await expect(html).toHaveAttribute("data-density", "touch");
-    await expect(touch).toBeChecked();
+    await expect(touch).toHaveAttribute("aria-selected", "true");
 
     await switchVault(other);
     await expect(html).toHaveAttribute("data-density", "default");
-    await expect(defaultDensity).toBeChecked();
+    await expect(defaultDensity).toHaveAttribute("aria-selected", "true");
     await compact.click();
     await expect(html).toHaveAttribute("data-density", "compact");
     await expect.poll(() => readDensity(other)).toBe("compact");
 
     await switchVault(vault);
-    await expect(touch).toBeChecked();
+    await expect(touch).toHaveAttribute("aria-selected", "true");
     await appearance.getByRole("button", { name: "恢复默认外观" }).click();
     await expect(html).toHaveAttribute("data-density", "default");
-    await expect(defaultDensity).toBeChecked();
+    await expect(defaultDensity).toHaveAttribute("aria-selected", "true");
     await expect.poll(() => readDensity(vault)).toBe("default");
     expect(readDensity(other)).toBe("compact");
   } finally {
@@ -228,11 +230,11 @@ test("T3 四主题设置组 12px 与 32rem 断点", async () => {
         await expect(html).toHaveCSS("--font-size", "18px");
         await page.setViewportSize({ width: 390, height: 844 });
         await expect.poll(() => appearance.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-        const touch = appearance.getByRole("radio", { name: "触摸", exact: true });
+        const touch = appearance.getByRole("tab", { name: "触摸", exact: true });
         await touch.click();
         await expect(html).toHaveAttribute("data-density", "touch");
         await expect.poll(() => touch.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-        await appearance.getByRole("radio", { name: "默认", exact: true }).click();
+        await appearance.getByRole("tab", { name: "默认", exact: true }).click();
         await expect(html).toHaveAttribute("data-density", "default");
       }
     } finally {

@@ -104,8 +104,8 @@ test("F08：四主题的明暗色、紧凑与减少动效", async () => {
         await page.getByTestId("settings-nav-appearance").click();
         await page.getByTestId(`theme-${theme}`).click();
         await page.getByRole("tab", { name: mode }).click();
-        const compact = page.getByRole("radio", { name: "紧凑", exact: true });
-        if (!(await compact.isChecked())) await compact.check();
+        const compact = page.getByRole("tab", { name: "紧凑", exact: true });
+        if ((await compact.getAttribute("aria-selected")) !== "true") await compact.click();
         await page.getByRole("tab", { name: "减少" }).click();
         await expect(root).toHaveAttribute("data-theme", theme);
         await expect(root).toHaveAttribute("data-mode", id.split("-")[1]!);
