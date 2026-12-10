@@ -1,4 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { DOMAIN_AUTOMATION_ACTIONS, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS, type Occurrence, type PlanRef } from "@huhu/contracts";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -186,36 +188,54 @@ test("U07 收件箱整理提醒和任务一次性提醒共用表单，保存实�
 
 test("P02 设置变更重排未来计划且发生项唯一", async () => {
   test.setTimeout(75_000);
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ automations: true, tasks: true }));
   try {
     await engineReady(page);
     const setZone = (zone: string) => call(page, "settings.update", { patch: { dateTime: { zone } } });
     const cronAt = (date: Date) => `${date.getUTCSeconds()} ${date.getUTCMinutes()} ${date.getUTCHours()} * * *`;
     await setZone("UTC");
+    const directory = await call<{ plans: { owner: { vaultId: string } }[] }>(page, "automations.plans.list", { actionId: TASK_AUTOMATION_ACTIONS.scan, limit: 1 });
     const oldSlot = new Date(Math.ceil((Date.now() + 12_000) / 1000) * 1000);
-    const draft = await call<{ id: string; version: string }>(page, "automations.create", {
-      title: "切区验证",
-      trigger: { preset: "custom", cron: cronAt(oldSlot) },
-      action: { kind: "reminder", mode: "notification", text: "切区验证" },
-    });
-    const rule = await call<typeof draft>(page, "automations.setEnabled", { id: draft.id, enabled: true, expectedVersion: draft.version });
-    const preview = () => call<{ next: string[] }>(page, "automations.preview", { id: rule.id });
-    const activations = async () => (await call<{ ruleId: string; scheduledFor: string }[]>(page, "automations.activations", {})).filter(({ ruleId }) => ruleId === rule.id);
+    const draft = {
+      actionId: DOMAIN_AUTOMATION_ACTIONS.reminder,
+      target: { kind: "vault", id: directory.plans[0]!.owner.vaultId },
+      params: { mode: "notification", text: "切区验证" },
+      trigger: { kind: "cron", expression: cronAt(oldSlot) },
+      intent: "enabled",
+    };
+    const mutation = PlanMutationResultSchema.parse(await call(page, "automations.plans.createUser", { ...draft, intentId: randomUUID() }));
+    expect(mutation.outcome).toBe("completed");
+    if (mutation.outcome !== "completed") throw new Error("创建切区验证计划失败");
+    const plan = mutation.plan;
+    const preview = () => call<{ next: string[] }>(page, "automations.plans.preview", draft);
+    const read = () => call<PlanRef & { nextAt: string | null }>(page, "automations.plans.read", { planId: plan.planId });
+    const history = async () => (await call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId: plan.planId, limit: 10 })).occurrences;
     expect((await preview()).next[0]).toBe(oldSlot.toISOString());
+
     await setZone("Asia/Taipei");
     const nextAt = new Date(oldSlot.getTime() + 16 * 60 * 60_000).toISOString();
     expect((await preview()).next[0]).toBe(nextAt);
-    expect(await call(page, "automations.plans.read", { planId: rule.id })).toMatchObject({ nextAt });
+    await expect.poll(read).toMatchObject({ nextAt });
     await expect.poll(Date.now, { timeout: 20_000 }).toBeGreaterThan(oldSlot.getTime() + 500);
-    expect(await activations()).toEqual([]);
+    expect(await history()).toEqual([]);
 
     const slot = new Date(Math.ceil((Date.now() + 10_000) / 1000) * 1000);
     const local = new Date(slot.getTime() + 8 * 60 * 60_000);
-    await call(page, "automations.update", { id: rule.id, expectedVersion: rule.version, patch: { trigger: { preset: "custom", cron: cronAt(local) } } });
+    const updated = PlanMutationResultSchema.parse(
+      await call(page, "automations.plans.update", {
+        planId: plan.planId,
+        expectedRevision: (await read()).revision,
+        intentId: randomUUID(),
+        patch: { "trigger.expression": cronAt(local) },
+      }),
+    );
+    expect(updated.outcome).toBe("completed");
     await setZone("Asia/Taipei");
-    await expect.poll(activations, { timeout: 20_000 }).toMatchObject([{ ruleId: rule.id, scheduledFor: slot.toISOString() }]);
+    const occurrence = { plan: { planId: plan.planId }, effectiveZone: "Asia/Taipei", phase: "settled", timing: { trigger: "scheduled", scheduledFor: slot.toISOString() } };
+    await expect.poll(history, { timeout: 20_000 }).toMatchObject([occurrence]);
+    const [original] = await history();
     await setZone("UTC");
-    expect(await activations()).toMatchObject([{ ruleId: rule.id, scheduledFor: slot.toISOString() }]);
+    expect(await history()).toMatchObject([{ ...occurrence, occurrenceId: original!.occurrenceId, operationRef: original!.operationRef }]);
   } finally {
     await close();
   }
