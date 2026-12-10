@@ -84,6 +84,7 @@
     gap: var(--space-3);
   }
   .automations-plan-heading,
+  .automations-inspector-heading,
   .automations-pagination {
     display: flex;
     align-items: center;

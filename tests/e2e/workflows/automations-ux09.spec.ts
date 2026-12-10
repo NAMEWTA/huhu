@@ -81,7 +81,9 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
 
     const inspector = plans(page).getByTestId("rule-detail");
     await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
-    await page.getByRole("dialog", { name: "立即运行", exact: true }).getByRole("button", { name: "确认立即运行", exact: true }).click();
+    const confirmRun = page.getByRole("dialog", { name: "立即运行", exact: true });
+    await confirmRun.getByRole("button", { name: "确认立即运行", exact: true }).click();
+    await expect(confirmRun).toBeHidden();
     await expect(toast(page, "已受理运行请求")).toBeVisible();
     const { occurrences } = await call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId: plan!.planId, limit: 20 });
     expect(occurrences).toHaveLength(1);

@@ -1561,7 +1561,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
 
       const scan = TASK_AUTOMATION_ACTIONS.scan;
       const planQuery = { actionId: scan, managementKind: "user", limit: 20 };
-      const readPlans = () => call<{ plans: (PlanRef & { title: string })[] }>("automations.plans.list", planQuery);
+      const readPlans = () => call<{ plans: (PlanRef & { title: string; intent: string })[] }>("automations.plans.list", planQuery);
       const scanReceipts = (operationRef: string) => call<{ executions: { receipt: TaskDispatchView }[] }>("tasks.automation.receipt", { operationRef });
       const center = page.getByTestId("automations-module");
       await page.getByRole("button", { name: "自动化", exact: true }).first().click();
@@ -1571,6 +1571,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
         await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption(scan);
         await editor.getByRole("combobox", { name: "触发方式", exact: true }).selectOption(JSON.stringify("cron"));
         await editor.getByLabel("Cron 表达式", { exact: true }).fill("0 0 1 1 *");
+        await editor.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");
         await editor.getByRole("button", { name: "预览计划" }).click();
         await expect(editor.getByText("候选任务（1）")).toBeVisible();
         expect((await readPlans()).plans).toHaveLength(0);
@@ -1586,10 +1587,14 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       const { plans: savedPlans } = await readPlans();
       expect(savedPlans).toHaveLength(1);
       const plan = savedPlans[0]!;
+      expect(plan.intent).toBe("enabled");
       const planRow = center.locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row");
       await planRow.click();
       const inspector = center.getByTestId("rule-detail");
-      await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
+      await expect(inspector.getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
+      const running = inspector.getByRole("button", { name: "立即运行", exact: true });
+      await expect(running).toBeEnabled();
+      await running.click();
       await page.getByRole("dialog", { name: "立即运行", exact: true }).getByRole("button", { name: "确认立即运行", exact: true }).click();
       await expect(page.getByText("已受理运行请求", { exact: true })).toBeVisible();
 

@@ -513,9 +513,14 @@ function Inspector({
   const operation = displayed?.operation;
   return (
     <>
-      <h2 ref={heading} tabIndex={-1} data-detail-focus>
-        {plan.title}
-      </h2>
+      <header className="automations-inspector-heading" data-control-toolbar>
+        <h2 ref={heading} tabIndex={-1} data-detail-focus>
+          {plan.title}
+        </h2>
+        <Button variant="ghost" onClick={history}>
+          查看触发记录
+        </Button>
+      </header>
       <p>
         {plan.managementKind === "builtin" ? "内置计划" : "用户计划"} · {plan.action.title} · {stateLabel[plan.state]}
       </p>
@@ -535,7 +540,6 @@ function Inspector({
               </Button>
             ))}
         {source && <Button onClick={source}>打开来源{plan.source.plugin === "tasks" ? "任务" : planSourceName(plan.source.plugin)}</Button>}
-        <Button onClick={history}>查看触发记录</Button>
       </div>
       {write.original && !confirm && (
         <Button
