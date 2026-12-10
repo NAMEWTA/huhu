@@ -14,7 +14,10 @@ type Execution = Parameters<ScopedAutomationHandlers["execute"]>[1];
 export class AutomationCheckpoints {
   private readonly files: VaultFiles;
 
-  constructor(vault: Pick<VaultServices, "files" | "stateDir">, private readonly domain: string) {
+  constructor(
+    vault: Pick<VaultServices, "files" | "stateDir">,
+    private readonly domain: string,
+  ) {
     this.files = new VaultFiles(vault.stateDir, undefined, vault.files.readOnly);
   }
 

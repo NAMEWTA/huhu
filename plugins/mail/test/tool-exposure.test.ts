@@ -138,7 +138,17 @@ test("Mail 静态目录完整，默认关闭且秘密编辑和工作台批准不
       .filter(({ exposable }) => !exposable)
       .map(({ name }) => name)
       .sort(),
-  ).toEqual(["mail.ai.approvals.approve", "mail.ai.approvals.cancel", "mail.ai.approvals.review", "mail.ai.saveSettings", "mail.ai.verifyConnection", "mail.drafts.automationChoices", "mail.drafts.beginAttachmentUpload", "mail.drafts.cancelAttachmentUpload", "mail.drafts.reconfirmSchedule"]);
+  ).toEqual([
+    "mail.ai.approvals.approve",
+    "mail.ai.approvals.cancel",
+    "mail.ai.approvals.review",
+    "mail.ai.saveSettings",
+    "mail.ai.verifyConnection",
+    "mail.drafts.automationChoices",
+    "mail.drafts.beginAttachmentUpload",
+    "mail.drafts.cancelAttachmentUpload",
+    "mail.drafts.reconfirmSchedule",
+  ]);
 });
 
 test.each(entries)(

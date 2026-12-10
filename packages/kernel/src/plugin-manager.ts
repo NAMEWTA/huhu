@@ -159,9 +159,7 @@ export class PluginManager {
     const active = this.isEnabled(id);
     if (!active) {
       const canWait = activation === "on-demand" && !this.disabling.has(id) && !this.unregistering.has(id);
-      reasonCode = rt.cleanupError
-        ? "cleanup-unconfirmed"
-        : this.policyBlock(manifest, desired, deps) ?? (rt.state === "failed" ? "activation-failed" : canWait ? "awaiting-activation" : undefined);
+      reasonCode = rt.cleanupError ? "cleanup-unconfirmed" : (this.policyBlock(manifest, desired, deps) ?? (rt.state === "failed" ? "activation-failed" : canWait ? "awaiting-activation" : undefined));
     }
     const contentDigest = origin === "external" && reasonCode !== "read-only" ? this.policy.contentDigest?.(id) : undefined;
     return {
@@ -236,7 +234,7 @@ export class PluginManager {
 
   private policyBlock(manifest: PluginManifest, desired: boolean, deps: DependencyBlock | undefined): PluginReasonCode | undefined {
     if (!desired) return "plugin-disabled";
-    return deps?.reasonCode ?? (manifest.origin === "external" ? this.policy.admission?.(manifest.id) ?? undefined : undefined);
+    return deps?.reasonCode ?? (manifest.origin === "external" ? (this.policy.admission?.(manifest.id) ?? undefined) : undefined);
   }
 
   /** 已授权调用才可触发；并发请求共用同一次启动。 */
@@ -347,7 +345,9 @@ export class PluginManager {
     const running = this.disabling.get(id);
     if (running) return running;
     const enabling = this.enabling.get(id);
-    const pending = Promise.resolve().then(() => this.doDisable(id, enabling, failure)).finally(() => this.disabling.delete(id));
+    const pending = Promise.resolve()
+      .then(() => this.doDisable(id, enabling, failure))
+      .finally(() => this.disabling.delete(id));
     this.disabling.set(id, pending);
     return pending;
   }

@@ -102,12 +102,14 @@ engineTest(
     async function changeSchedule(operation: "pause" | "resume" | "update", patch?: Record<string, number>) {
       const plan = (await schedule()).accounts[0]?.plan;
       assert(plan);
-      const result = PlanMutationResultSchema.parse(await call(`automations.plans.${operation}`, {
-        planId: plan.planId,
-        expectedRevision: plan.revision,
-        intentId: randomUUID(),
-        ...(patch && { patch }),
-      }));
+      const result = PlanMutationResultSchema.parse(
+        await call(`automations.plans.${operation}`, {
+          planId: plan.planId,
+          expectedRevision: plan.revision,
+          intentId: randomUUID(),
+          ...(patch && { patch }),
+        }),
+      );
       assert(result.outcome === "completed", JSON.stringify(result));
       return result.plan;
     }
@@ -117,7 +119,15 @@ engineTest(
       assert(injection.runtime, "the Automations fixture clock was not installed");
       expect((await schedule()).accounts).toEqual([]);
       const { setupId } = await call<{ setupId: string }>("mail.accounts.testConnection", {
-        settings: { provider: "custom_imap", email: "fixture@example.test", label: "Fixture", auth: "password", imap: { host: "127.0.0.1", port: imap.port, security: "none" }, smtpEnabled: false, smtp: { host: "", port: 465, security: "tls" } },
+        settings: {
+          provider: "custom_imap",
+          email: "fixture@example.test",
+          label: "Fixture",
+          auth: "password",
+          imap: { host: "127.0.0.1", port: imap.port, security: "none" },
+          smtpEnabled: false,
+          smtp: { host: "", port: 465, security: "tls" },
+        },
         password: `synthetic-${randomUUID()}`,
       });
       const { accountId } = await call<{ accountId: string }>("mail.accounts.save", { setupId, folders: ["INBOX"] });

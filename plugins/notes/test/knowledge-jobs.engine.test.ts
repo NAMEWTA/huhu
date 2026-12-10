@@ -148,9 +148,11 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     await engine.shutdown();
     engine = await start();
     // Shutdown closes the request immediately. The reopened scheduler reconciles its durable receipt on a later tick.
-    await expect.poll(() => call("automations.plans.readOccurrence", { occurrenceId: fourth.occurrenceId }), { timeout: 12_000 }).toMatchObject({
-      occurrence: { occurrenceId: fourth.occurrenceId, plan: { planId: paused.planId, revision: paused.revision }, state: "cancelled" },
-    });
+    await expect
+      .poll(() => call("automations.plans.readOccurrence", { occurrenceId: fourth.occurrenceId }), { timeout: 12_000 })
+      .toMatchObject({
+        occurrence: { occurrenceId: fourth.occurrenceId, plan: { planId: paused.planId, revision: paused.revision }, state: "cancelled" },
+      });
 
     requestClosed = false;
     expect(await mutate("delete", ref(paused))).toMatchObject({ outcome: "not-accepted", error: { kind: "forbidden" } });

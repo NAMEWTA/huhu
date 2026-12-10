@@ -150,7 +150,12 @@ test.skipIf(!bin)(
       const [space] = await call<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {}, "desktop");
       const listing = { ...scope, spaceId: space!.id };
       const disabled = await call<Target[]>("homecli.workspaces.targets", listing);
-      expect(disabled.map(({ provider, mode }) => [provider, mode]).sort()).toEqual(AGENT_CATALOG.flatMap(({ id }) => [[id, "new"], [id, "resume"]]).sort());
+      expect(disabled.map(({ provider, mode }) => [provider, mode]).sort()).toEqual(
+        AGENT_CATALOG.flatMap(({ id }) => [
+          [id, "new"],
+          [id, "resume"],
+        ]).sort(),
+      );
       expect(disabled.every((item) => !item.available && item.reason)).toBe(true);
       expect(await request("homecli.workspaces.targets", listing, "desktop")).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
       expect(await request("homecli.workspaces.targets", listing, "plugin:automations")).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });

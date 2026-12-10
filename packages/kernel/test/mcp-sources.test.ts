@@ -81,7 +81,7 @@ async function fixture(directory: string, readOnly = false, options: { localRoot
     }),
   );
   const plugins = new PluginManager(lifecycle.root, lifecycle.facade, events, {
-    selection: (id) => id === "mcp" ? { source: "user", enabled: true } : { source: "default" },
+    selection: (id) => (id === "mcp" ? { source: "user", enabled: true } : { source: "default" }),
   });
   plugins.register(
     createMcpSourcePlugin({
