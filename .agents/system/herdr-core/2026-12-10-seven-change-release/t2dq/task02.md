@@ -1,0 +1,5 @@
+# #21 09 共享导航与十五模块深链、Tasks 草稿边界
+
+Lead t2dd，本机 Core 执行者 t2dq。工作目录 /home/wta/projects/huhu/.agents/dev/worktree/seven-mail。阅读本目录上级 topic.md、manifest.tsv、根 AGENTS.md，按票与 program.md 的冲突裁决执行。不得自行派发。请本票所有编辑/提交 cd 到指定独立检出 batch/seven-navigation@9159f413，已双亲集成 #21 03 与 04/05 入口、#24 08 来源、#27 05 详情真实回执。按 09 票和 P2 已签原型落实可独立就绪的共享壳/15 模块实际 URL 双向导航、前进后退、刷新、深层权限、窄屏主从返回、T2 主动离开及失效前同步冻结，在恢复时仅同 Key/Vault 可显式恢复并先核原意图/版本。用 Host 接口，保留各域入口和功能。HomeCLI 与 SSH 中 #28 03 尚占用的启动对话/终端控制条文件暂不写；若需修改先回告具体文件，15 路由注册/恢复其可见模块仍可实现。不得改 boot.ts 或另造替身 Host。tests/e2e/workflows/h5-navigation.spec.ts 归你，已有编排记录中的 819/820、320/390 两档与跨会话场景按本票。新代码查重/小切片提交，实际 API 及测试回报，唯一写权包含 workbench.tsx 和 task shell 草稿接线，不动正在主检出独写的 automation-center.spec.ts。单文件单测 /tmp/huhu-seven-run 12，E2E 与整合由 Lead 负责。不在主检出提交。
+
+单写者仅处理上述范围。前端工作先执行 zh-modern-web-guidance 的 search 与 retrieve。仅按 Lead 的测试时段运行单个定向单测，其他验证交 Lead。写代码时仅在指定检出提交自己的文件，禁止推送、发布或操作其他检出。读取其他目录只用于核对。交付实际 SHA、修改、已测与缺口，在 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dq/report02.md 原子写入终稿，通过 hc send t2dd 回告；不自行领下一票。

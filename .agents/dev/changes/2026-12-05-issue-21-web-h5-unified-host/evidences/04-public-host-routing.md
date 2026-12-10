@@ -21,3 +21,7 @@ SSH 公开桥（`77066d22`）绑定创建普通 Shell 的会话。Homecli 公开
 ## 公开监听组合与实际 Host 设置页
 
 `677b2477` 提供 Engine 持有的公开监听组合，`938538f0ffc1050192659ae4131c0e005f84375a` 接入共享设置页和 Key 管理。Linux Chromium 在独立 Web 构建上核实监听字段只读、新 Key 只显示一次、另一个浏览器登录后列表中的使用会话数变为 1，撤销对话框显示该数并结束正确会话。真实公开 HTTP 请求另验证了 Tool 对管理入口的拒绝和重绑后的原会话失效。此处使用生产监听类与临时 Vault。统一 boot、私有附接和服务包整体验收待后续交接。 [监听用例](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/host-settings-kernel-view.log) · [实际设置画面](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/public-access-host-linux.png) · [浏览器结果](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/public-access-ui-source.log)
+
+## 12 月 10 日接续
+
+`ca137f92` 提供 Host 设置及前台服务的独立旅程，直接使用生产入口。04/05 共五个定向文件 33 项通过，公开 Host、私有/公开 MCP 注册表及生产停机的桌面 E2E 仍待正式接线。[实际调用方与用例](../../../../system/herdr-core/2026-12-10-seven-change-release/t2dj/report03.md)

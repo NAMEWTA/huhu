@@ -5,3 +5,7 @@
 隔离检出 `d4a33fe366940f1453070e87baec9e33b5d7e830` 通过 CLI 类型检查、6 项真实子进程回归和 CLI 构建。另在 `ae83337a` 确认 Desktop/Kernel 类型检查和冻结依赖安装。前台 serve、本机 Unix 控制接口及正式包的业务验证仍待装配。[独立 CLI 测试](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-d4a33fe3-cli.log) · [类型检查](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-d4a33fe3-types-cli.log) · [CLI 构建](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-d4a33fe3-cli-build.log)
 
 2026-12-06，提交 `0b3cdbda` 在真实 Unix 控制套接字接入本机 CLI 的 Host 状态、配置与 Key 的创建、列出和撤销。控制请求校验端点实例和凭据，使用同一公开监听配置服务和 Key 存储。独立 CLI 类型检查通过。启动进程的生产 boot 参数与前台 serve 仍待统一启动入口交接。 [真实 CLI 与 Unix socket](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/host-cli-control-local.log) · [配置服务回归](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/host-cli-control-config.log) · [CLI 类型检查](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/host-cli-control-types-fixed.log)
+
+## 12 月 10 日接续
+
+`ca137f92` 新增真实前台服务旅程，与 04 共计五个单文件 33 项通过。独立 CLI 启动、控制及 SIGTERM 的进程级结果须在正式 boot 接线后采集。[开发回执](../../../../system/herdr-core/2026-12-10-seven-change-release/t2dj/report03.md)
