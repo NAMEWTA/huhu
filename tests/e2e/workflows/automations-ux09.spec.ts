@@ -90,7 +90,9 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     const [first] = occurrences;
     expect(first?.timing.trigger).toBe("manual");
     await inspector.getByRole("button", { name: "查看触发记录", exact: true }).click();
-    const trigger = page.locator(`tr[data-occurrence-id="${first!.occurrenceId}"]`).getByRole("button", { name: /^查看触发记录/ });
+    const occurrenceRow = page.locator(`tr[data-occurrence-id="${first!.occurrenceId}"]`);
+    await occurrenceRow.hover();
+    const trigger = occurrenceRow.getByRole("button", { name: /^查看触发记录/ });
     await trigger.click();
     const detail = page.getByTestId("occurrence-detail");
     await expect(detail).toHaveAttribute("data-operation-ref", first!.operationRef);

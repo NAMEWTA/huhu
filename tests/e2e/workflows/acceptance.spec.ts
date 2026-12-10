@@ -1623,7 +1623,8 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       const { runId, dispatchId } = rows[0]!;
       expect(dispatchId).toMatch(/^scan-/);
       await inspector.getByRole("button", { name: "查看触发记录" }).click();
-      const trigger = center.locator(`[data-occurrence-id="${first.occurrenceId}"]`);
+      const trigger = center.locator(`tr[data-occurrence-id="${first.occurrenceId}"]`);
+      await trigger.hover();
       await trigger.getByRole("button", { name: /^查看触发记录/ }).click();
       await expect(page.getByTestId("occurrence-detail")).toHaveAttribute("data-operation-ref", first.operationRef);
       await expect(page.getByTestId("occurrence-detail").locator("[data-effect-id]")).toHaveCount(1);
