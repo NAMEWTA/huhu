@@ -9,12 +9,6 @@ import { useDraftDismissal } from "./use-draft-dismissal.js";
 
 type SaveRequest = { key: string; capability: string; input: unknown };
 
-export const inboxReminderTemplate: RuleTemplate = { kind: "reminder", title: "收件箱整理提醒", text: "整理收件箱里的待处理记录。", cron: "0 9 * * *" };
-
-export function InboxScheduleDialog(props: { onClose(): void; onSaved(id: string): void; registerLeaveGuard: ModuleProps["registerLeaveGuard"] }) {
-  return <RuleDraftDialog {...props} template={inboxReminderTemplate} />;
-}
-
 function unchangedAction(draft: RuleDraft["action"], saved: EditableRule["data"]["action"]): boolean {
   if (draft.kind === "agent" && draft.input.source === "tasks" && saved.kind === "agent" && saved.input.source === "tasks") {
     const { window, includeOverdue, includeUnscheduled, ...input } = saved.input;

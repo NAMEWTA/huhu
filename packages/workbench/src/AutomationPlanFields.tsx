@@ -1,5 +1,5 @@
 import type { PlanDetailSchema, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
-import { Button, ScheduledInstantField, Select } from "@huhu/ui";
+import { Button, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
 import { useRef, useState } from "react";
 import type { z } from "zod";
 import { CapabilityError } from "./engine-client/client.js";
@@ -203,16 +203,75 @@ export function SourcePlanFields({ planId, writable, changed }: { planId: string
         {detail.error.message} <Button onClick={() => void detail.refetch()}>重新读取</Button>
       </p>
     );
-  return detail.data ? (
-    <AutomationPlanFields
-      plan={detail.data}
-      writable={writable}
-      reload={async () => {
-        await detail.refetch();
-        await changed();
-      }}
-    />
-  ) : (
-    <p role="status">{detail.isPending ? "正在读取计划…" : "原计划已移除或不可访问。"}</p>
+  if (!detail.data) return <p role="status">{detail.isPending ? "正在读取计划…" : "原计划已移除或不可访问。"}</p>;
+  async function reload() {
+    await detail.refetch();
+    await changed();
+  }
+  return (
+    <>
+      <AutomationPlanFields key={planId} plan={detail.data} writable={writable} reload={reload} />
+      <SourceOperations key={"operations:" + planId} plan={detail.data} writable={writable} reload={reload} />
+    </>
+  );
+}
+
+const sourceLabels = { pause: "暂停计划", resume: "启用计划", delete: "删除计划" } as const;
+function SourceOperations({ plan, writable, reload }: { plan: AutomationPlanDetail; writable: boolean; reload(): Promise<unknown> }) {
+  const write = usePlanSubmission("source-operations:" + plan.planId);
+  const [confirmation, setConfirmation] = useState<{ operation: keyof typeof sourceLabels; revision: string }>();
+  const cancel = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      {writable &&
+        (Object.keys(sourceLabels) as (keyof typeof sourceLabels)[])
+          .filter((op) => plan.policy.allowedOperations.includes(op))
+          .map((operation) => (
+            <Button key={operation} disabled={write.busy || !!write.original} onClick={() => setConfirmation({ operation, revision: plan.revision })}>
+              {sourceLabels[operation]}
+            </Button>
+          ))}
+      {confirmation && (
+        <Dialog
+          open
+          title={sourceLabels[confirmation.operation]}
+          initialFocusRef={cancel}
+          busy={write.busy}
+          onClose={() => {
+            if (!write.busy) setConfirmation(undefined);
+          }}
+        >
+          <p>
+            {sourceLabels[confirmation.operation]}「{plan.title}」
+          </p>
+          <Button ref={cancel} disabled={write.busy} onClick={() => setConfirmation(undefined)}>
+            取消
+          </Button>
+          <Button
+            disabled={!writable || write.busy}
+            onClick={async () => {
+              const r = await write.submit("automations.plans." + confirmation.operation, { planId: plan.planId, expectedRevision: confirmation.revision });
+              if (r) {
+                setConfirmation(undefined);
+                await reload();
+              }
+            }}
+          >
+            {write.original ? "核对原请求" : "确认" + sourceLabels[confirmation.operation]}
+          </Button>
+        </Dialog>
+      )}
+      {writable && write.original && !confirmation && (
+        <Button
+          disabled={write.busy}
+          onClick={async () => {
+            if (await write.submit(write.original!.capability, write.original!.input)) await reload();
+          }}
+        >
+          核对原请求
+        </Button>
+      )}
+      {write.message && <p role="alert">{write.message}</p>}
+    </>
   );
 }

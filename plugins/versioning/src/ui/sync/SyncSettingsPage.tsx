@@ -152,8 +152,8 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
             ) : null}
             {!cfg.periodics ? <p role="status">周期计划服务暂不可用。</p> : null}
             <div className="hu-sync-actions">
-              {cfg.periodics?.pull && cfg.periodics.pull.intent !== "deleted" && <AutomationPlanLink planId={cfg.periodics.pull.planId} onNavigate={onNavigate} label="管理 Git 拉取计划" />}
-              {cfg.periodics?.sync && cfg.periodics.sync.intent !== "deleted" && <AutomationPlanLink planId={cfg.periodics.sync.planId} onNavigate={onNavigate} label="管理 Git 同步计划" />}
+              {cfg.periodics?.pull && cfg.periodics.pull.state !== "retired" && <AutomationPlanLink planId={cfg.periodics.pull.planId} onNavigate={onNavigate} label="管理 Git 拉取计划" />}
+              {cfg.periodics?.sync && cfg.periodics.sync.state !== "retired" && <AutomationPlanLink planId={cfg.periodics.sync.planId} onNavigate={onNavigate} label="管理 Git 同步计划" />}
             </div>
           </SettingsGroup>
         </div>

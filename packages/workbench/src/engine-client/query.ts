@@ -10,7 +10,7 @@ const ENTITY_CAPS: Record<string, string[]> = {
   "task-run": ["tasks.", "automations.plans."],
   "task-follow-up": ["automations.followUps.get", "automations.plans."],
   "automation-rule": ["automations.list", "automations.read", "automations.plans."],
-  "homecli-catalog": ["homecli.runtime.catalog.detect", "homecli.runtime.settings.get", "automations.plans.list", "automations.plans.read", "automations.plans.summary"],
+  "homecli-catalog": ["homecli.runtime.catalog.detect", "homecli.runtime.settings.get", "automations.plans.list", "automations.plans.read", "automations.plans.actions"],
   "homecli-session": ["homecli.sessions.list", "homecli.history.local.list"],
   "homecli-workspace": ["homecli.layout.local.get"],
   note: ["notes.", "vault.", "archives.", "ledger.references."], // 档案的 index.md 就是笔记：笔记变了，档案视图也要刷新
@@ -28,12 +28,14 @@ const ENTITY_CAPS: Record<string, string[]> = {
   ledger: ["ledger."],
   gateway: ["gateway.get", "host.status", "access.keys.list"],
   "automation-activation": ["automations.activations", "automations.plans."],
-  "periodic-plan": ["automations.plans."],
-  "periodic-occurrence": ["automations.plans."],
+  "automation-plan": ["automations.plans."],
+  "automation-occurrence": ["automations.plans."],
   "mail-ai-settings": ["mail.ai.getSettings"],
   "knowledge-model": ["knowledge.model.", "knowledge.jobs.", "knowledge.describe"],
 };
-const PERIODIC_SOURCE_CAPS: Record<string, string[]> = {
+const PLAN_SOURCE_CAPS: Record<string, string[]> = {
+  tasks: ["tasks.list", "tasks.read"],
+  home: ["home.focus.get"],
   ledger: ["ledger.recurring.", "ledger.overview.activity"],
   mail: ["mail.sync.settings"],
   versioning: ["sync.get"],
@@ -181,12 +183,12 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
     });
     return waitForRefresh(refresh, signal);
   }
-  const periodic = entityKind === "periodic-plan" || entityKind === "periodic-occurrence";
+  const planEvent = entityKind === "automation-plan" || entityKind === "automation-occurrence";
   if (e.type === "entity.changed") {
     prefixes.push(...(ENTITY_CAPS[entityKind] ?? []));
     if (entityKind === "plugins") prefixes.push("plugins.", "capabilities.");
-    if (periodic && typeof p["sourcePlugin"] === "string" && Object.hasOwn(PERIODIC_SOURCE_CAPS, p["sourcePlugin"])) {
-      prefixes.push(...PERIODIC_SOURCE_CAPS[p["sourcePlugin"]]!);
+    if (planEvent && typeof p["sourcePlugin"] === "string" && Object.hasOwn(PLAN_SOURCE_CAPS, p["sourcePlugin"])) {
+      prefixes.push(...PLAN_SOURCE_CAPS[p["sourcePlugin"]]!);
     }
   } else if (e.type === "vault.dirChanged") prefixes.push("vault.", "notes.", "ledger.references.");
   else if (e.type === "task.statusChanged" || e.type === "task.inputChanged") prefixes.push(...ENTITY_CAPS.task!);
@@ -198,9 +200,9 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
     if (p["id"] === "notes") prefixes.push("ledger.references.");
     if (p["id"] === "ssh") prefixes.push("ssh.hosts.");
     if (p["id"] === "mcp") prefixes.push("mcp.", "gateway.get");
-    if (p["id"] === "automations") prefixes.push("automations.plans.", ...Object.values(PERIODIC_SOURCE_CAPS).flat());
-    else if (typeof p["id"] === "string" && Object.hasOwn(PERIODIC_SOURCE_CAPS, p["id"])) {
-      prefixes.push("automations.plans.", ...PERIODIC_SOURCE_CAPS[p["id"]]!);
+    if (p["id"] === "automations") prefixes.push("automations.plans.", ...Object.values(PLAN_SOURCE_CAPS).flat());
+    else if (typeof p["id"] === "string" && Object.hasOwn(PLAN_SOURCE_CAPS, p["id"])) {
+      prefixes.push("automations.plans.", ...PLAN_SOURCE_CAPS[p["id"]]!);
     }
   } else if (e.type === "sync.statusChanged") prefixes.push("sync.", "conflicts.");
   else if (e.type === "notification.created") prefixes.push("notifications.");
@@ -220,5 +222,5 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
       signal,
     );
   }
-  return waitForRefresh(refreshQueries(qc, matches(periodic ? prefixes : [...prefixes, ...summaries]), [signal]), signal);
+  return waitForRefresh(refreshQueries(qc, matches(planEvent ? prefixes : [...prefixes, ...summaries]), [signal]), signal);
 }

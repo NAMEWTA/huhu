@@ -58,8 +58,13 @@ function LedgerPage({ section, onSection, onNavigate, quick, registerLeaveGuard 
   useEffect(() => {
     if (section !== "recurring") return;
     const requested = takeAutomationSource(vaultId, "ledger");
-    if (requested?.source.object.kind === "ledger-book") {
-      setSource({ bookId: requested.source.object.id, planId: requested.planId });
+    if (requested?.source.object.kind === "ledger-recurring") {
+      try {
+        const ids: unknown = JSON.parse(requested.source.object.id);
+        if (Array.isArray(ids) && ids.length === 2 && ids.every((v) => typeof v === "string")) setSource({ bookId: ids[0], planId: requested.planId });
+      } catch {
+        /* The source object is no longer addressable. */
+      }
     }
   }, [vaultId, section]);
   useEffect(() => {

@@ -193,7 +193,7 @@ export function MonitorDashboard({
       visible &&
       event.type === "entity.changed" &&
       "kind" in event.payload &&
-      (event.payload.kind === "ssh-monitor-panel" || (event.payload.kind === "periodic-plan" && "sourcePlugin" in event.payload && event.payload.sourcePlugin === "ssh"))
+      (event.payload.kind === "ssh-monitor-panel" || ((event.payload.kind === "automation-plan" || event.payload.kind === "automation-occurrence") && "sourcePlugin" in event.payload && event.payload.sourcePlugin === "ssh"))
     )
       void panels.refetch();
     if (visible && desktop && event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "ssh-external-monitor") {

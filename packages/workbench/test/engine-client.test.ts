@@ -213,7 +213,7 @@ describe("查询失效", () => {
       }
       await invalidateForEvent(qc, "vault-a", {
         type: "entity.changed",
-        payload: { kind: "periodic-plan", id: "plan", op: "updated", sourcePlugin: "ledger" },
+        payload: { kind: "automation-plan", id: "plan", op: "updated", sourcePlugin: "ledger" },
       });
       expect(qc.getQueryState(overview("vault-a"))?.isInvalidated).toBe(true);
       expect(qc.getQueryState(references("vault-a"))?.isInvalidated).toBe(false);
@@ -605,7 +605,7 @@ describe("查询失效", () => {
 
   test("Agent 目录变动刷新当前 Vault 的计划可用性与提供者，运行历史保持缓存", async () => {
     const qc = new QueryClient();
-    const affected = ["homecli.runtime.settings.get", "homecli.runtime.catalog.detect", "automations.plans.list", "automations.plans.read", "automations.plans.summary"];
+    const affected = ["homecli.runtime.settings.get", "homecli.runtime.catalog.detect", "automations.plans.list", "automations.plans.read", "automations.plans.actions"];
     const unrelated = ["automations.plans.history", "homecli.sessions.list"];
     for (const vault of ["vault-a", "vault-b"]) {
       for (const name of [...affected, ...unrelated]) qc.setQueryData(queryKey(vault, name), {});
@@ -626,7 +626,7 @@ describe("查询失效", () => {
     for (const key of keys) qc.setQueryData(key, {});
     await invalidateForEvent(qc, "vault-a", {
       type: "entity.changed",
-      payload: { kind: "periodic-occurrence", id: "plan", sourcePlugin: "ssh", op: "updated" },
+      payload: { kind: "automation-occurrence", id: "plan", sourcePlugin: "ssh", op: "updated" },
     });
     expect(keys.map((key) => qc.getQueryState(key)?.isInvalidated)).toEqual([true, true, false, false]);
     await invalidateForEvent(qc, "vault-a", { type: "plugin.stateChanged", payload: { id: "automations", state: "disabled" } });

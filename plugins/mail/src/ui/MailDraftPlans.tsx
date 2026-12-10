@@ -19,7 +19,7 @@ export function MailDraftPlans({ draftId, revision, writable, onNavigate }: { dr
   );
   const choice = useCapability<{ drafts: Choice[] }>("mail.drafts.automationChoices", { draftId }, { enabled: canRead && !!revision });
   const selected = choice.data?.drafts.find((d) => d.revision === revision);
-  const write = usePlanSubmission("confirm:" + draftId);
+
   return (
     <details>
       <summary>定时发送</summary>
@@ -42,21 +42,11 @@ export function MailDraftPlans({ draftId, revision, writable, onNavigate }: { dr
           {plans.data?.plans
             .filter((p) => p.state !== "retired")
             .map((p) => (
-              <section key={p.planId}>
+              <section key={p.planId} data-plan-id={p.planId}>
                 <h4>{p.title}</h4>
                 <p>{p.scheduleSummary}</p>
                 <SourcePlanFields planId={p.planId} writable={writable} changed={plans.refetch} />
-                {canConfirm && selected && (
-                  <Button
-                    disabled={!writable || write.busy}
-                    onClick={async () => {
-                      const r = await write.submit("mail.drafts.reconfirmSchedule", { planId: p.planId, expectedRevision: p.revision, draftId, confirmedRevision: selected.revision });
-                      if (r) await plans.refetch();
-                    }}
-                  >
-                    {write.original ? "核对原确认" : "确认此版本用于原计划"}
-                  </Button>
-                )}
+                {canConfirm && selected && <ConfirmDraft planId={p.planId} expectedRevision={p.revision} choice={selected} writable={writable} changed={plans.refetch} />}
                 <AutomationPlanLink planId={p.planId} onNavigate={onNavigate} />
               </section>
             ))}
@@ -82,9 +72,26 @@ export function MailDraftPlans({ draftId, revision, writable, onNavigate }: { dr
               />
             </>
           )}
-          {write.message && <p role="alert">{write.message}</p>}
         </>
       )}
     </details>
+  );
+}
+
+function ConfirmDraft({ planId, expectedRevision, choice, writable, changed }: { planId: string; expectedRevision: string; choice: Choice; writable: boolean; changed(): Promise<unknown> }) {
+  const write = usePlanSubmission("confirm:" + planId);
+  return (
+    <>
+      <Button
+        disabled={!writable || write.busy}
+        onClick={async () => {
+          const r = await write.submit("mail.drafts.reconfirmSchedule", { planId, expectedRevision, draftId: choice.draftId, confirmedRevision: choice.revision });
+          if (r) await changed();
+        }}
+      >
+        {write.original ? "核对原确认" : "确认此版本用于原计划"}
+      </Button>
+      {write.message && <p role="alert">{write.message}</p>}
+    </>
   );
 }
