@@ -660,48 +660,8 @@ pre {
     font-size: 12px;
   }
 }
-.hu-execution-module button,
-.hu-execution-module input,
-.hu-execution-module textarea,
-.hu-execution-module select {
-  font: inherit;
-}
-.hu-execution-module .hu-badge > svg {
-  flex-shrink: 0;
-}
-@media (max-width: 1200px) {
-  .hu-execution-module .hu-page-head {
-    gap: 12px;
-  }
-}
-@media (max-width: 1200px) {
-  .hu-execution-module .hu-page-head .hu-page-actions {
-    gap: 3px;
-    flex-wrap: wrap;
-  }
-}
-@media (max-width: 1200px) {
-  .hu-execution-module .hu-page-head h1 {
-    font-size: 18px;
-  }
-}
-@media (max-width: 1200px) {
-  .hu-execution-module .hu-page-head p {
-    font-size: 12px;
-  }
-}
-.hu-execution-module .hu-page-head p {
-  font-size: 12px;
-}
 .hu-plugin-detail-top .hu-switch {
   margin-top: 8px;
-}
-.hu-safe-locked form .hu-btn {
-  width: 100%;
-  margin-top: 3px;
-}
-.hu-safe-detail-body > .hu-btn {
-  align-self: flex-start;
 }
 .hu-settings-section {
   padding: 24px;
@@ -1198,9 +1158,6 @@ select[aria-invalid="true"]:focus-visible {
 [data-radix-popper-content-wrapper] > * {
   border-radius: 12px;
   box-shadow: var(--shadow-popover);
-}
-.hu-safe-locked form .hu-field + .hu-field {
-  margin-top: 0;
 }
 .hu-settings-section .hu-form-body,
 .hu-settings-section .row {

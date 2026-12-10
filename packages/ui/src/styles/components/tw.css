@@ -7,18 +7,6 @@
   height: 38px;
   justify-content: center;
 }
-.hu-version-v9-sidebar-title .hu-badge {
-  margin-left: auto;
-}
-.hu-version-v9-sidebar-actions .hu-btn {
-  width: 100%;
-}
-.hu-version-v9-diff > .hu-review-diff {
-  flex: 1;
-}
-.hu-version-v9-main > .hu-empty-state {
-  flex: 1;
-}
 .hu-tw-workbench button {
   font: inherit;
   cursor: pointer;
@@ -147,7 +135,4 @@
   flex: 1;
   justify-content: center;
   font-size: 12px;
-}
-.hu-version-v9-stats .added {
-  color: var(--success-text);
 }
