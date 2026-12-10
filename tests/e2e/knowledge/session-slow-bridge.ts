@@ -60,7 +60,21 @@ export async function engineReady(page: Page): Promise<void> {
 }
 
 export async function waitForVaultSwitch(page: Page, target: string): Promise<void> {
-  await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault?.state())?.path), { timeout: 20_000 }).toBe(target);
+  try {
+    await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault?.state())?.path), { timeout: 20_000 }).toBe(target);
+  } catch (error) {
+    const status = await page.evaluate(() => {
+      const menu = document.querySelector('[data-testid="vault-menu"]');
+      const dialog = document.querySelector('[data-testid="svault-switch-dialog"][open]');
+      return {
+        menu: menu ? { closing: menu.hasAttribute("data-closing"), state: menu.getAttribute("data-state") } : null,
+        switchDialog: dialog?.querySelector("h2")?.textContent ?? null,
+        alert: dialog?.querySelector('[role="alert"]')?.textContent ?? null,
+        dirtyCount: dialog?.querySelectorAll('[data-testid="svault-dirty-list"] li').length ?? 0,
+      };
+    });
+    throw new Error("切换资料库超时 " + JSON.stringify(status), { cause: error });
+  }
   await expect(page.getByTestId("vault-name")).toHaveText(path.basename(target), { timeout: 20_000 });
   await engineReady(page);
 }
