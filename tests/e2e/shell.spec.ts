@@ -4171,29 +4171,31 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
     app = await launch(vault);
     const page = await app.firstWindow();
     await engineReady(page);
-    let unblock = () => {};
-    let observed = () => {};
-    const held = new Promise<void>((resolve) => { unblock = resolve; });
-    const entered = new Promise<void>((resolve) => { observed = resolve; });
-    const pattern = "**/api/v1/call";
-    await page.route(pattern, async (route) => {
-      if (route.request().postDataJSON()?.capability === "plugins.list") {
-        observed();
-        await held;
-      }
-      await route.continue();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    await page.exposeFunction("holdPluginList", () => {
+      entered.resolve();
+      return release.promise;
+    });
+    await page.addInitScript(() => {
+      const fetch = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        if (typeof input === "string" && input.endsWith("/api/v1/call") && typeof init?.body === "string" && JSON.parse(init.body).capability === "plugins.list") {
+          await (window as Window & { holdPluginList(): Promise<void> }).holdPluginList();
+        }
+        return fetch(input, init);
+      };
     });
     try {
       await page.reload();
-      await entered;
+      await entered.promise;
       await expect(railButton(page, "任务")).toHaveCount(0);
       await expect(page.locator('[data-instance-id="default-tasks"]')).toContainText("正在读取卡片目录");
       await railButton(page, "插件中心").click();
       await expect(page.getByTestId("plugin-loading")).toBeVisible();
       await expect(railButton(page, "设置")).toBeVisible();
     } finally {
-      unblock();
-      await page.unroute(pattern);
+      release.resolve();
     }
     expect((await pluginList(page)).filter(({ origin }) => origin === "builtin").map(({ id }) => id).sort()).toEqual(ids);
     expect((await pluginList(page)).every(({ desiredEnabled, runtimeState }) => !desiredEnabled && runtimeState === "inactive")).toBe(true);
@@ -4299,6 +4301,7 @@ test("P42 旧 Vault 重开与恢复默认", async () => {
   };
   const verifyDefault = async (page: Page, readOnly = false) => {
     await engineReady(page);
+    expect(await call(page, "vault.info", {})).toMatchObject({ readOnly });
     const list = await pluginList(page);
     expect(list).toContainEqual(expect.objectContaining({ id: "notes", selectionSource: "default", desiredEnabled: true }));
     expect(list).toContainEqual(expect.objectContaining({ id: "inbox", selectionSource: "default", desiredEnabled: false }));
@@ -4315,6 +4318,7 @@ test("P42 旧 Vault 重开与恢复默认", async () => {
       const page = await app.firstWindow();
       if (readOnly) {
         expect(await page.evaluate((directory) => window.huhuHost.vault.open(directory, { kind: "open", readOnly: true }), vault)).toEqual({ ok: true });
+        await page.reload();
       }
       await verifyDefault(page, readOnly);
       await app.close();

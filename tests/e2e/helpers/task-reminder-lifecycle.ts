@@ -31,7 +31,7 @@ export async function exerciseTaskReminderLifecycle(
   const deliveries = async (plan: PlanRef) => (await call<Notification[]>(page, "notifications.list", { module: "tasks" })).filter((notice) => notice.occurrence?.planId === plan.planId);
   const due = (after = 4_000) => new Date(Date.now() + after).toISOString();
   const scanPlans = async () => (await call<{ plans: PlanRef[] }>(page, "automations.plans.list", {
-    sourcePlugin: "tasks", managementKind: "builtin", actionId: TASK_AUTOMATION_ACTIONS.scan,
+    sourcePlugin: "tasks", managementKind: "builtin", actionId: TASK_AUTOMATION_ACTIONS.scan, limit: 10,
   })).plans.map(({ planId }) => planId);
   const initialScanPlans = await scanPlans();
   expect(initialScanPlans).toHaveLength(1);
@@ -90,7 +90,7 @@ export async function exerciseTaskReminderLifecycle(
   expect(await read(paused)).toMatchObject({ planId: paused.planId, revision: paused.revision, intent: "paused", nextAt: null });
   expect(await history(paused)).toEqual([]);
   expect(await deliveries(paused)).toEqual([]);
-  const { plans } = await call<{ plans: PlanRef[] }>(page, "automations.plans.list", { sourcePlugin: "tasks", sourceObject: target, managementKind: "user", actionId: TASK_AUTOMATION_ACTIONS.reminder });
+  const { plans } = await call<{ plans: PlanRef[] }>(page, "automations.plans.list", { sourcePlugin: "tasks", sourceObject: target, managementKind: "user", actionId: TASK_AUTOMATION_ACTIONS.reminder, limit: 10 });
   expect(plans.map(({ planId }) => planId).sort()).toEqual([plan.planId, paused.planId].sort());
   expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ id: task.id, status: "open" });
 }
