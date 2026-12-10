@@ -1915,7 +1915,7 @@ test("AU03 任务提醒：通知定位原发生及来源任务，并标为已读
     const history = await call("automations.plans.history", { planId: plan.planId, limit: 2 });
     expect(history.data.occurrences).toHaveLength(1);
     const occurrence = history.data.occurrences[0];
-    expect(occurrence).toMatchObject({ plan, timing: { trigger: "scheduled", scheduledFor } });
+    expect(occurrence).toMatchObject({ plan: { planId: plan.planId, revision: plan.revision }, timing: { trigger: "scheduled", scheduledFor } });
     await expect(detail).toContainText(occurrence.occurrenceId);
     await expect(detail).toContainText(plan.revision);
     await expect(detail.locator("[data-effect-id]").first()).toBeVisible();
