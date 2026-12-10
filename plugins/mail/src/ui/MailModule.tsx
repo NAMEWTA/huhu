@@ -30,6 +30,7 @@ import { MailAccountRow, type MailAccountAction, type MailAccountStatus } from "
 import { MailCacheSettings } from "./MailCacheSettings.js";
 import { MailAiApprovals } from "./MailAiApprovals.js";
 import { MailAiSettings } from "./MailAiSettings.js";
+import { MailDraftPlans } from "./MailDraftPlans.js";
 import { MailComposer } from "./MailComposer.js";
 import { MailAvatar, MailTime } from "./MailPresentation.js";
 import { MailReader, type MessageSummary, type RelatedDraft } from "./MailReader.js";
@@ -125,9 +126,22 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsFromPlan, setSettingsFromPlan] = useState(false);
+  const [sourceAccount, setSourceAccount] = useState<string>();
   const syncSummary = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!takeAutomationSource(engine.vaultId, "mail")) return;
+    const source = takeAutomationSource(engine.vaultId, "mail")?.source.object;
+    if (!source) return;
+    if (source.kind === "mail-draft") {
+      setDraftId(source.id);
+      setLibrary("drafts");
+      return;
+    }
+    if (source.kind === "mail-outbox") {
+      setOperationId(source.id);
+      setLibrary("outbox");
+      return;
+    }
+    setSourceAccount(source.id);
     setSettingsFromPlan(true);
     setSettingsOpen(true);
   }, [engine.vaultId]);
@@ -214,7 +228,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
     if (members) members.push(row);
     else groups.set(provider, [row]);
   }
-  const draft = drafts.data?.drafts.find((row) => row.draftId === draftId) ?? drafts.data?.drafts[0];
+  const draft = draftId ? drafts.data?.drafts.find((row) => row.draftId === draftId) : drafts.data?.drafts[0];
   const operation = deliveries.data?.operations.find((row) => row.operationId === operationId) ?? deliveries.data?.operations[0];
   const activeOperationId = operationId ?? operation?.operationId;
   const readOnly = access.data?.readOnly !== false;
@@ -233,7 +247,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
       void syncSettings.refetch().then(({ data }) => {
         if (id !== "schedule" || !data) return;
         setRowSync((current) => {
-          const recovered = data.accounts.filter(({ accountId, phase, at }) => phase === "ready" && Date.parse(at) > (current.get(accountId)?.failedAt ?? Infinity));
+          const recovered = data.accounts.filter(({ accountId, phase, at }) => phase === "ready" && at !== null && Date.parse(at) > (current.get(accountId)?.failedAt ?? Infinity));
           return recovered.length ? new Map([...current].filter(([accountId]) => !recovered.some((entry) => entry.accountId === accountId))) : current;
         });
       });
@@ -594,7 +608,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
           }}
         >
           <div className="hu-mail-settings">
-            <MailSyncSettings readOnly={readOnly} accountNames={accountNames} settings={syncSettings} onNavigate={onNavigate} {...(settingsFromPlan && { openInitially: true, summaryRef: syncSummary })} />
+            <MailSyncSettings selectedAccount={sourceAccount} readOnly={readOnly} accountNames={accountNames} settings={syncSettings} onNavigate={onNavigate} {...(settingsFromPlan && { openInitially: true, summaryRef: syncSummary })} />
             <MailAiSettings key={engine.endpoint.baseUrl} readOnly={readOnly} desktop={aiSettings} />
             <MailCacheSettings readOnly={readOnly} />
             <MailSubsetSettings readOnly={readOnly} canRestore={accounts.data?.available === true} accounts={accountNames} />
@@ -783,6 +797,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
                 <article className="hu-mail-detail">
                   <h3>{draft.subject || "未填写主题"}</h3>
                   <p>{rows.find((row) => row.accountId === draft.accountId)?.definition.settings.email ?? "未选发件人"}</p>
+                  <MailDraftPlans key={draft.draftId} draftId={draft.draftId} revision={draft.revision} writable={!readOnly} onNavigate={onNavigate} />
                   <Button variant="primary" loading={loadingDraft} onClick={() => void resume(draft.draftId)}>
                     {readOnly ? "查看草稿" : "继续编辑"}
                   </Button>
@@ -879,6 +894,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
         )}
         {composer && (
           <MailComposer
+            onNavigate={onNavigate}
             draft={composer.draft}
             {...(composer.seed && { seed: composer.seed })}
             inline={!!original && original.localMessageId === readingMessage}
