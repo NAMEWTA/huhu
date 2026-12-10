@@ -240,10 +240,10 @@ it("persists the first resize once the Vault is confirmed writable", async () =>
 it("previews pointer moves and saves only the committed width, preserving Home and End", async () => {
   const mail = await mount();
   const separator = container.querySelector<HTMLElement>('[role="separator"][aria-label="调整账号栏宽度"]')!;
-  const pointer = (type: string, clientX: number) =>
+  const pointer = (type: string, clientX: number, pointerId = 1) =>
     act(() => {
       const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX });
-      Object.defineProperties(event, { pointerId: { value: 1 }, isPrimary: { value: true } });
+      Object.defineProperties(event, { pointerId: { value: pointerId }, isPrimary: { value: pointerId === 1 } });
       separator.dispatchEvent(event);
     });
 
@@ -256,11 +256,25 @@ it("previews pointer moves and saves only the committed width, preserving Home a
   expect(mail.writes).toEqual([]);
 
   await pointer("pointerdown", 300);
+  await pointer("pointermove", 340);
+  await pointer("pointerup", 340, 2);
+  await pointer("pointercancel", 340, 2);
+  await pointer("lostpointercapture", 340, 2);
+  expect(separator.hasAttribute("data-resizing")).toBe(true);
+  expect(mail.width()).toBe("300");
+  expect(mail.writes).toEqual([]);
+  await pointer("lostpointercapture", 340);
+  expect(separator.hasAttribute("data-resizing")).toBe(false);
+  expect(mail.width()).toBe("260");
+  expect(mail.writes).toEqual([]);
+
+  await pointer("pointerdown", 300);
   await pointer("pointermove", 336);
   await pointer("pointermove", 350);
   expect(mail.width()).toBe("310");
   expect(mail.writes).toEqual([]);
   await pointer("pointerup", 350);
+  await pointer("lostpointercapture", 350);
   await waitFor(() => expect(mail.writes).toEqual([{ accountWidth: 310 }]));
 
   await mail.resize("Home");

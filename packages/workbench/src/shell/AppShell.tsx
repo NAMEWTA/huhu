@@ -315,6 +315,16 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const sidebarId = useId();
   const [sidebarPreview, setSidebarPreview] = useState<number | null>(null);
   const sidebarWidth = sidebarPreview ?? s.sidebarWidth;
+  const sidebarSeparator = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
+    return () => {
+      const doc = element.ownerDocument;
+      if (doc.activeElement !== element) return;
+      queueMicrotask(() => {
+        if (!element.isConnected && doc.activeElement === doc.body) sectionNavButtonRef.current?.focus({ preventScroll: true });
+      });
+    };
+  }, []);
   useLayoutEffect(() => {
     setSidebarPreview(null);
   }, [active?.id, narrow, s.focusMode, s.sidebarCollapsed, shellNav]);
@@ -635,6 +645,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                         />
                         {!s.focusMode && !s.sidebarCollapsed ? (
                           <AdjustableSeparator
+                            ref={sidebarSeparator}
                             key={active.id}
                             className="shell-column-resizer"
                             label="调整导航栏宽度"
