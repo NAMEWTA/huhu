@@ -1,5 +1,16 @@
 # 七项 Change 统一批次接续记录
 
+## 2026-12-10 接续
+
+Lead 已 fetch，远端 `main` 为 `c38e8c9443a3d79f3da9ec7da5ef9b243beccef8`。与 `b2b1352b` 比较，变更集中在开发资料和根 AGENTS.md。已回读五个 Issue 的正文及讨论，均为 OPEN，评论数均为零。最新正式版为 v0.0.3，远端尚无 v0.0.4 标签。
+
+首波实施分别为 #28 01、#24 05、#25 06/07 和 UI01。#28 复用旧的 four-issue-linux 检出，旧 HEAD 已在 main 历史内。各派发的实际工作目录及测试责任见[本轮清单](../../../system/herdr-core/2026-12-10-seven-change-release/manifest.tsv)。本轮起点主检出干净，使用 batch/seven-release 集成。启动时文件系统可用 117 GiB，inode 使用率 16%，系统可用内存约 27 GiB，各级父 cgroup 无有限内存上限。
+
+UX01 的 Gemini A 已尝试使用本机 Antigravity 的 Gemini 4 Neon (High)。服务返回 HTTP 400，提示当前地区不支持 API 使用。Pi 的可用模型清单没有 Gemini，HC 没有已配置的远程机器。该次调用没有产生评审。G01–G03 保持签收，Wave 4 的顾问门禁待补。
+
+## 12 月 7 日基线
+
+
 2026-12-07 核对 [main@18aa6be](https://github.com/NAMEWTA/huhu/commit/18aa6bea6be8d15c80997ef41e80649ad5c7f8d8)、七成员的实施票、分票证据与 GitHub 状态。从 `b2b1352b` 到该提交共五次提交，只涉及 `.agents/`。#21、#24、#25、#27、#28 均 OPEN、零评论。最新正式版为 [v0.0.3](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.3)，读取时未有正式 v0.0.4 标签。[父编排](program.md) · [启动词](goal.md) · [团队配置](../../context/team/huhu-development-gpt.md) · [本轮审查](review.md)
 
 ## 七成员与 61 张票的现状

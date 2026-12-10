@@ -1,0 +1,5 @@
+# 七项 Change 实施与交接
+
+本机默认 Core，Lead 地址 t2dd。共享根为 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release 。各检出均通过此绝对路径访问派发与回执。交付范围、依赖与放行条件见[正式 Goal](../../../dev/changes/2026-12-05-program-issues-21-24-25/goal.md)。Lead 统一安排验证时段。
+
+Gemini 顾问 t2dg 在 turn 1 返回 HTTP 400 FAILED_PRECONDITION，服务不支持当前地区。Lead 从 hc get 与 hc read 复核，未收到顾问报告。
