@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { PlanMutationResultSchema } from "@huhu/contracts";
+import { OccurrenceDetailSchema, PlanHistoryPageSchema, PlanMutationResultSchema, type PlanRef } from "@huhu/contracts";
 import { engineEndpointPath, probeEngine, readEngineEndpoint, Vault } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { connect, engineLifecycle } from "../src/connect.js";
@@ -11,7 +11,7 @@ import { run } from "../src/main.js";
 
 const engineEntry = path.resolve(import.meta.dirname, "../../engine/src/main.ts");
 
-test.skipIf(!process.getuid)("常驻 Engine 在无页面时运行计划，CLI 同实例，退出重启后按原身份补偿", { timeout: 55_000 }, async () => {
+test.skipIf(!process.getuid)("常驻 Engine 在无页面时运行计划，CLI 同实例，重启记录错过，原计划改期只通知一次", { timeout: 55_000 }, async () => {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-engine-lifecycle-"));
   const other = mkdtempSync(path.join(tmpdir(), "huhu-engine-lifecycle-other-"));
   const command = async (action: string, vault = root, extra: string[] = []) => {
@@ -68,51 +68,92 @@ test.skipIf(!process.getuid)("常驻 Engine 在无页面时运行计划，CLI �
     expect(await command("status")).toEqual(duplicates[0]);
 
     await host.call("settings.update", { patch: { dateTime: { zone: "UTC" } } });
-    const writePlan = async (operation: "createUser" | "pause" | "resume", input: object) => {
-      const intentId = randomUUID();
+    const writePlan = async (operation: "createUser" | "pause" | "resume" | "update", input: object, intentId = randomUUID()) => {
       const saved = PlanMutationResultSchema.parse(await host.call(`automations.plans.${operation}`, { ...input, intentId }));
       if (saved.outcome !== "completed") throw new Error(JSON.stringify(saved));
       return saved.plan;
     };
     const online = await writePlan("createUser", {
-      actionId: "automations.reminder.notify", target: { kind: "vault", id: host.status.vaultId },
+      actionId: "automations.reminder.notify",
+      target: { kind: "vault", id: host.status.vaultId },
       trigger: { kind: "once", at: new Date(Date.now() + 3_000).toISOString() },
-      params: { text: "在线", mode: "notification" }, intent: "paused",
+      params: { text: "在线", mode: "notification" },
+      intent: "paused",
     });
     await writePlan("resume", { planId: online.planId, expectedRevision: online.revision });
     await expect.poll(() => host.call("notifications.list"), { timeout: 7_000 }).toMatchObject([{ title: "在线" }]);
     const addReminder = async (title: string, at: string, enabled = true) => {
       const task = await host.call<{ id: string }>("tasks.create", { title, type: "human" });
-      const plan = await writePlan("createUser", {
-        actionId: "tasks.todo.remind", target: { kind: "task", id: task.id },
-        trigger: { kind: "once", at }, params: {}, intent: "enabled",
-      });
-      if (!enabled) expect(await writePlan("pause", { planId: plan.planId, expectedRevision: plan.revision })).toMatchObject({ intent: "paused" });
+      const draft = {
+        actionId: "tasks.todo.remind",
+        target: { kind: "task", id: task.id },
+        trigger: { kind: "once", at },
+        params: {},
+        intent: "enabled",
+      };
+      const intentId = randomUUID();
+      const plan = await writePlan("createUser", draft, intentId);
+      expect(await writePlan("createUser", draft, intentId)).toEqual(plan);
+      return enabled ? plan : writePlan("pause", { planId: plan.planId, expectedRevision: plan.revision });
     };
+    const history = async ({ planId }: PlanRef) => PlanHistoryPageSchema.parse(await host.call("automations.plans.history", { planId, limit: 10 })).occurrences;
+    const detail = async (occurrenceId: string) => OccurrenceDetailSchema.parse(await host.call("automations.plans.readOccurrence", { occurrenceId }));
+    const notices = () => host.call<{ id: string; title: string; occurrence?: { planId: string; occurrenceId: string } }[]>("notifications.list");
+    const before = await notices();
     const future = new Date(Date.now() + 3_100).toISOString();
-    await addReminder("停机期间到点", future);
-    await addReminder("已停用", future, false);
+    const due = await addReminder("停机期间到点", future);
+    const paused = await addReminder("已停用", future, false);
+    expect(due).toMatchObject({ nextAt: future, intent: "enabled" });
+    expect(paused).toMatchObject({ nextAt: null, intent: "paused" });
+    expect(await history(due)).toEqual([]);
+    expect(await history(paused)).toEqual([]);
     expect(await command("stop")).toEqual({ code: 0, result: { state: "stopped" } });
     expect(readEngineEndpoint(root).state).toBe("stopped");
-    await delay(Math.max(0, Date.parse(future) - Date.now() + 150));
+    expect(Date.now()).toBeLessThan(Date.parse(future));
+    // Restart outside the scheduler's one-second heartbeat tolerance for skip.
+    await delay(Math.max(0, Date.parse(future) + 1_100 - Date.now()));
 
-    const firstUrl = host.baseUrl;
+    const first = host;
     expect(await command("start")).toMatchObject({ code: 0, result: { mode: "resident", state: "running" } });
     host = await attach();
-    expect(host.baseUrl).toBe(firstUrl);
-    const check = async () => {
-      const notifications = await host.call<{ title: string }[]>("notifications.list");
-      expect(notifications.map(({ title }) => title).sort()).toEqual(["任务提醒：停机期间到点", "在线"].sort());
-    };
+    expect(host.baseUrl).toBe(first.baseUrl);
+    expect(host.status.vaultId).toBe(first.status.vaultId);
     await expect
-      .poll(
-        async () => {
-          await check();
-          return true;
+      .poll(() => history(due))
+      .toMatchObject([
+        {
+          plan: { planId: due.planId, revision: due.revision },
+          timing: { trigger: "scheduled", scheduledFor: future },
+          state: "missed",
+          reason: "outside-schedule-window",
+          actualAt: null,
         },
-        { timeout: 5_000 },
-      )
-      .toBe(true);
+      ]);
+    const [missed] = await history(due);
+    expect(await detail(missed!.occurrenceId)).toEqual({ occurrence: missed, effects: [] });
+    expect(await notices()).toEqual(before);
+
+    const nextAt = new Date(Date.now() + 3_000).toISOString();
+    const updated = await writePlan("update", { planId: due.planId, expectedRevision: due.revision, patch: { "trigger.at": nextAt } });
+    const expectedHistory = [{ plan: { planId: due.planId, revision: updated.revision }, timing: { trigger: "scheduled", scheduledFor: nextAt }, phase: "acknowledged", state: "completed" }, missed];
+    await expect.poll(() => history(due), { timeout: 7_000 }).toMatchObject(expectedHistory);
+    const journal = await history(due);
+    const delivered = await detail(journal[0]!.occurrenceId);
+    expect(delivered.occurrence).toEqual(journal[0]);
+    expect(delivered.effects).toMatchObject([{ state: "completed", occurrenceId: journal[0]!.occurrenceId, domainRef: { kind: "notification" } }]);
+    const check = async () => {
+      const notifications = await notices();
+      expect(notifications.map(({ title }) => title).sort()).toEqual(["任务提醒：停机期间到点", "在线"].sort());
+      expect(notifications.find(({ id }) => id === delivered.effects[0]!.domainRef!.id)).toMatchObject({
+        title: "任务提醒：停机期间到点",
+        occurrence: { planId: due.planId, occurrenceId: journal[0]!.occurrenceId },
+      });
+      expect(await history(due)).toEqual(journal);
+      expect(await detail(journal[0]!.occurrenceId)).toEqual(delivered);
+      expect(await host.call("automations.plans.read", { planId: paused.planId })).toMatchObject({ revision: paused.revision, state: "paused", nextAt: null });
+      expect(await history(paused)).toEqual([]);
+    };
+    await check();
     await command("stop");
     await engineLifecycle("start", root, "temporary", { engineEntry, idleExitMs: 850 });
     host = await attach();
