@@ -359,7 +359,10 @@ dialog.hu-modal[data-closing] {
     inset: auto;
     margin: 4px 0;
     position-area: block-end span-inline-end;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
     justify-self: start;
   }
   .hu-anchored-popover[data-css-anchor][data-align="end"] {
@@ -388,7 +391,23 @@ dialog.hu-modal[data-closing] {
   box-shadow: var(--shadow-popover);
   overflow: auto;
 }
-.hu-action-menu > [role="menuitem"] {
+.hu-action-menu-group {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.hu-action-menu-heading {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+.hu-action-menu > hr {
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+}
+:is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"] {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -397,22 +416,22 @@ dialog.hu-modal[data-closing] {
   border-radius: var(--radius-control);
   text-align: start;
 }
-.hu-action-menu > [role="menuitem"][data-tone="danger"] {
+:is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"][data-tone="danger"] {
   color: var(--danger-text);
 }
-.hu-action-menu > [role="menuitem"]:disabled {
+:is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"]:disabled {
   opacity: 0.48;
   cursor: not-allowed;
 }
-.hu-action-menu > [role="menuitem"]:not(:disabled):is(:hover, :focus-visible) {
+:is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"]:not(:disabled):is(:hover, :focus-visible) {
   background: var(--muted-bg);
   outline-offset: -2px;
 }
-:root[data-density="touch"] .hu-action-menu > [role="menuitem"] {
+:root[data-density="touch"] :is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"] {
   min-block-size: var(--control-hit-size);
 }
 @media (pointer: coarse) {
-  .hu-action-menu > [role="menuitem"] {
+  :is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"] {
     min-block-size: var(--control-hit-size);
   }
 }

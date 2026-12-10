@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 
 interface AdjustableSeparatorProps {
   label: string;
@@ -10,16 +10,34 @@ interface AdjustableSeparatorProps {
   edge: "start" | "end";
   onChange(value: number): void;
   onReset(): void;
+  /** If supplied, pointer motion is a preview and onChange commits only on release. */
+  onPreviewChange?(value: number | null): void;
   className?: string;
   style?: CSSProperties | undefined;
   "data-column"?: string;
 }
 
 /** A focusable vertical splitter. Its owner supplies the pane geometry and persists width changes. */
-export function AdjustableSeparator({ label, controls, value, min, max, step, edge, onChange, onReset, className = "", ...props }: AdjustableSeparatorProps) {
-  const drag = useRef<{ pointer: number; x: number; value: number } | null>(null);
+export function AdjustableSeparator({ label, controls, value, min, max, step, edge, onChange, onReset, onPreviewChange, className = "", ...props }: AdjustableSeparatorProps) {
+  const drag = useRef<{ pointer: number; x: number; start: number; width: number } | null>(null);
+  const [resizing, setResizing] = useState(false);
   const direction = edge === "start" ? 1 : -1;
   const clamp = (next: number) => Math.max(min, Math.min(max, Math.round(next)));
+
+  function finish(pointer: number, commit: boolean) {
+    const pending = drag.current;
+    if (!pending || pending.pointer !== pointer) return;
+    drag.current = null;
+    setResizing(false);
+    if (onPreviewChange) {
+      onPreviewChange(null);
+      const width = clamp(pending.width);
+      if (commit && width !== pending.start) onChange(width);
+    } else if (!commit && pending.width !== pending.start) {
+      onChange(clamp(pending.start));
+    }
+  }
+
   return (
     <div
       {...props}
@@ -32,29 +50,35 @@ export function AdjustableSeparator({ label, controls, value, min, max, step, ed
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={value}
+      data-resizing={resizing || undefined}
       onPointerDown={(event) => {
-        if (event.button !== 0 || event.isPrimary === false) return;
+        if (drag.current || event.button !== 0 || event.isPrimary === false) return;
         event.preventDefault();
         event.currentTarget.focus({ preventScroll: true });
-        drag.current = { pointer: event.pointerId, x: event.clientX, value };
+        drag.current = { pointer: event.pointerId, x: event.clientX, start: value, width: value };
         event.currentTarget.setPointerCapture?.(event.pointerId);
+        setResizing(true);
       }}
       onPointerMove={(event) => {
-        const start = drag.current;
-        if (start?.pointer === event.pointerId) onChange(clamp(start.value + direction * (event.clientX - start.x)));
+        const current = drag.current;
+        if (!current || current.pointer !== event.pointerId) return;
+        const width = clamp(current.start + direction * (event.clientX - current.x));
+        if (width === current.width) return;
+        current.width = width;
+        (onPreviewChange ?? onChange)(width);
       }}
-      onPointerUp={() => {
-        drag.current = null;
-      }}
-      onPointerCancel={() => {
-        drag.current = null;
-      }}
-      onLostPointerCapture={() => {
-        drag.current = null;
-      }}
+      onPointerUp={(event) => finish(event.pointerId, true)}
+      onPointerCancel={(event) => finish(event.pointerId, false)}
+      onLostPointerCapture={(event) => finish(event.pointerId, false)}
       onDoubleClick={onReset}
       onKeyDown={(event) => {
-        if (event.key === "Home") onReset();
+        if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+        if (drag.current) {
+          if (event.key !== "Escape") return;
+          const { pointer } = drag.current;
+          finish(pointer, false);
+          if (event.currentTarget.hasPointerCapture?.(pointer)) event.currentTarget.releasePointerCapture(pointer);
+        } else if (event.key === "Home") onReset();
         else if (event.key === "End") onChange(max);
         else if (event.key === "ArrowLeft") onChange(clamp(value - direction * step));
         else if (event.key === "ArrowRight") onChange(clamp(value + direction * step));

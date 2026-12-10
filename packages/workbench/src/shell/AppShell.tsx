@@ -1,5 +1,6 @@
 import { Button, ContentButton } from "@huhu/ui/controls";
 import {
+  AdjustableSeparator,
   Banner,
   ControlsProvider,
   CrossfadeSwitch,
@@ -18,24 +19,7 @@ import {
   type CrossfadePane,
 } from "@huhu/ui";
 import { AlertCircle, ChevronRight, Compass, Folder, LayoutGrid, LogOut, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
-import {
-  Component,
-  Fragment,
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ErrorInfo,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { Component, Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode, type RefObject } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { ModuleIconsContext, SettingsPagesContext, type ContributionRegistry, type ModuleContribution } from "../contributions.js";
@@ -69,9 +53,7 @@ class ModuleBoundary extends Component<{ children: ReactNode; moduleId: string }
         <div className="hu-module-error" role="alert">
           <strong>这个模块出错了</strong>
           <span>{this.state.error.message}</span>
-          <Button onClick={() => this.setState({ error: null })}>
-            重新加载模块
-          </Button>
+          <Button onClick={() => this.setState({ error: null })}>重新加载模块</Button>
         </div>
       );
     }
@@ -330,37 +312,21 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     const trigger = nav.kind === "section" ? sectionNavButtonRef.current : navButtonRef.current;
     trigger?.focus({ preventScroll: true });
   }, [active?.id, narrow, nav, shellNav]);
-  const resizing = useRef<{ id: number; x: number; width: number } | null>(null);
-  const [isResizing, setResizing] = useState(false);
-  useEffect(() => {
-    if (narrow || s.focusMode || s.sidebarCollapsed || !shellNav) {
-      resizing.current = null;
-      setResizing(false);
-    }
-  }, [narrow, s.focusMode, s.sidebarCollapsed, shellNav]);
-  const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!e.isPrimary || e.button !== 0) return;
-    e.preventDefault();
-    e.currentTarget.focus({ preventScroll: true });
-    e.currentTarget.setPointerCapture(e.pointerId);
-    resizing.current = { id: e.pointerId, x: e.clientX, width: s.sidebarWidth };
-    setResizing(true);
-  };
-  const endResize = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (resizing.current?.id !== e.pointerId) return;
-    if (e.type === "pointercancel") s.setSidebarWidth(resizing.current.width);
-    resizing.current = null;
-    setResizing(false);
-  };
+  const sidebarId = useId();
+  const [sidebarPreview, setSidebarPreview] = useState<number | null>(null);
+  const sidebarWidth = sidebarPreview ?? s.sidebarWidth;
+  useLayoutEffect(() => {
+    setSidebarPreview(null);
+  }, [active?.id, narrow, s.focusMode, s.sidebarCollapsed, shellNav]);
 
   const railItem = (m: (typeof modules)[number]) => {
     const badge = m.badge?.() ?? null;
     const on = m.id === s.activeModule;
     return (
       <Hint key={m.id} label={m.title} side="right">
-        <button
-          className={`shell-rail-item${on ? " active" : ""}`}
-          type="button"
+        <ContentButton
+          variant="navigation"
+          data-shell-rail-item=""
           data-press
           aria-label={m.title}
           data-module-id={m.id}
@@ -373,7 +339,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
         >
           {m.icon}
           {badge ? <span className="shell-rail-dot" aria-label={`${badge} 项待处理`} /> : null}
-        </button>
+        </ContentButton>
       </Hint>
     );
   };
@@ -440,25 +406,9 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
             <EmptyState title="正在读取插件…" />
           </div>
         ) : installedModule ? (
-          <EmptyState
-            title="此功能当前不可用"
-            hint={registry.moduleUnavailableReason(s.activeModule!) ?? "请查看插件状态。"}
-            action={
-              <Button onClick={() => void s.openModule("plugins")}>
-                打开插件中心
-              </Button>
-            }
-          />
+          <EmptyState title="此功能当前不可用" hint={registry.moduleUnavailableReason(s.activeModule!) ?? "请查看插件状态。"} action={<Button onClick={() => void s.openModule("plugins")}>打开插件中心</Button>} />
         ) : (
-          <EmptyState
-            title="没有打开的功能"
-            hint={narrow ? "从工作台导航选择模块。" : "选择左侧的模块开始。"}
-            action={
-              <Button onClick={openPaletteFromButton}>
-                打开功能标签
-              </Button>
-            }
-          />
+          <EmptyState title="没有打开的功能" hint={narrow ? "从工作台导航选择模块。" : "选择左侧的模块开始。"} action={<Button onClick={openPaletteFromButton}>打开功能标签</Button>} />
         ),
     });
   }
@@ -657,7 +607,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                       <>
                         <CrossfadeSwitch
                           className="shell-sidebar-surface"
-                          style={{ width: s.sidebarCollapsed || s.focusMode ? 0 : s.sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : s.sidebarWidth }}
+                          style={{ width: s.sidebarCollapsed || s.focusMode ? 0 : sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : sidebarWidth }}
                           activeKey={s.sidebarCollapsed || s.focusMode ? null : active.id}
                           panes={
                             s.sidebarCollapsed || s.focusMode
@@ -666,7 +616,13 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                                   {
                                     key: active.id,
                                     node: (
-                                      <aside className="hu-primary-nav" aria-label="模块侧栏" data-region="sidebar" style={{ width: s.sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : s.sidebarWidth }}>
+                                      <aside
+                                        id={`${sidebarId}-${active.id}`}
+                                        className="hu-primary-nav"
+                                        aria-label="模块侧栏"
+                                        data-region="sidebar"
+                                        style={{ width: sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : sidebarWidth }}
+                                      >
                                         <div className="hu-nav-heading">
                                           <strong>{active.title}</strong>
                                         </div>
@@ -678,29 +634,19 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                           }
                         />
                         {!s.focusMode && !s.sidebarCollapsed ? (
-                          <div
+                          <AdjustableSeparator
+                            key={active.id}
                             className="shell-column-resizer"
-                            role="separator"
-                            aria-label="调整导航栏宽度"
-                            aria-orientation="vertical"
-                            aria-valuenow={s.sidebarWidth}
-                            aria-valuemin={SIDEBAR_MIN}
-                            aria-valuemax={SIDEBAR_MAX}
-                            tabIndex={0}
-                            data-resizing={isResizing || undefined}
-                            onPointerDown={startResize}
-                            onPointerMove={(event) => {
-                              const drag = resizing.current;
-                              if (drag?.id === event.pointerId) s.setSidebarWidth(drag.width + event.clientX - drag.x);
-                            }}
-                            onPointerUp={endResize}
-                            onPointerCancel={endResize}
-                            onLostPointerCapture={endResize}
-                            onDoubleClick={() => s.setSidebarWidth(SIDEBAR_DEFAULT)}
-                            onKeyDown={(e) => {
-                              if (e.key === "ArrowRight") s.setSidebarWidth(s.sidebarWidth + 12);
-                              if (e.key === "ArrowLeft") s.setSidebarWidth(s.sidebarWidth - 12);
-                            }}
+                            label="调整导航栏宽度"
+                            controls={`${sidebarId}-${active.id}`}
+                            value={sidebarWidth}
+                            min={SIDEBAR_MIN}
+                            max={SIDEBAR_MAX}
+                            step={12}
+                            edge="start"
+                            onPreviewChange={setSidebarPreview}
+                            onChange={s.setSidebarWidth}
+                            onReset={() => s.setSidebarWidth(SIDEBAR_DEFAULT)}
                           />
                         ) : null}
                       </>
@@ -722,16 +668,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                         </div>
                       </div>
                       {engineState !== "ready" ? (
-                        <Banner
-                          tone={engineState === "starting" ? "blue" : "danger"}
-                          action={
-                            engineState === "crashed" || engineState === "stopped" ? (
-                              <Button onClick={onRestartEngine}>
-                                重启引擎
-                              </Button>
-                            ) : null
-                          }
-                        >
+                        <Banner tone={engineState === "starting" ? "blue" : "danger"} action={engineState === "crashed" || engineState === "stopped" ? <Button onClick={onRestartEngine}>重启引擎</Button> : null}>
                           {engineState === "starting" ? "工作台引擎正在启动…" : "工作台引擎未连接"}
                         </Banner>
                       ) : null}

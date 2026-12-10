@@ -1,5 +1,6 @@
 import type { PlanOccurrenceLink } from "@huhu/contracts";
 import { CollapsibleRow } from "@huhu/ui";
+import { ContentButton } from "@huhu/ui/controls";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { t } from "../i18n/zh-CN.js";
@@ -57,9 +58,9 @@ export function NotificationList({
   return rows.map((notice) => (
     <CollapsibleRow key={notice.id} collapsing={leaving?.(notice.id) === true} onCollapsed={() => onExited?.(notice.id)}>
       <div className="shell-notice-row">
-        <button type="button" className={`shell-notice-item${notice.read ? "" : " shell-unread"}`} data-read={notice.read} data-testid="notice-item" disabled={leaving?.(notice.id)} onClick={() => onOpen(notice)}>
-          <span className="shell-notice-dot" />
-          <span>
+        <ContentButton variant="navigation" data-read={notice.read} data-testid="notice-item" aria-description={notice.read ? "已读" : "未读"} disabled={leaving?.(notice.id) === true} onClick={() => onOpen(notice)}>
+          <span className="shell-notice-dot" aria-hidden />
+          <span className="shell-notice-copy">
             <strong>{notice.title}</strong>
             {notice.body ? <small>{notice.body}</small> : null}
             <small>
@@ -68,7 +69,7 @@ export function NotificationList({
             </small>
           </span>
           <ChevronRight size={14} aria-hidden />
-        </button>
+        </ContentButton>
         {actions?.(notice)}
       </div>
     </CollapsibleRow>
