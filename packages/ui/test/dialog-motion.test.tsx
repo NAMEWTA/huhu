@@ -196,7 +196,7 @@ test("focuses the new step's target once, even when a stable ref points at a rep
   expect(document.activeElement).toBe(target.current);
 });
 
-test("closes with scale .98 / opacity 0 over 200ms, only then closes the dialog, returns focus and reports once", async () => {
+test("closes with scale .98 / opacity 0 over 140ms, only then closes the dialog, returns focus and reports once", async () => {
   const onClosed = vi.fn();
   await act(() => root.render(<Harness onClosed={onClosed} />));
   const invoker = host.querySelector<HTMLButtonElement>("[data-testid=invoker]")!;
@@ -322,15 +322,30 @@ test("busy ignores Esc, the close button and the backdrop", async () => {
   expect(dialog()?.getAttribute("aria-busy")).toBe("true");
 });
 
-test("reduced motion shows and hides at once without animations", async () => {
+test("reduced motion fades the dialog and backdrop for 80ms and restores focus after exit", async () => {
   const onClosed = vi.fn();
   await act(() => root.render(<Harness preference="reduced" onClosed={onClosed} />));
+  const invoker = host.querySelector<HTMLButtonElement>("[data-testid=invoker]")!;
+  invoker.focus();
   click("invoker");
-  expect(animations).toHaveLength(0);
-  expect(dialog()?.hasAttribute("open")).toBe(true);
+  expect(dialog()?.open).toBe(true);
+  expect(animations).toHaveLength(2);
+  for (const animation of animations) {
+    expect(animation.frames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(animation.options.duration).toBe(80);
+  }
+  await settle();
+  animations.length = 0;
   cancelEvent();
-  expect(animations).toHaveLength(0);
+  expect(dialog()?.hasAttribute("inert")).toBe(true);
+  expect(animations).toHaveLength(2);
+  for (const animation of animations) {
+    expect(animation.frames).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+    expect(animation.options.duration).toBe(80);
+  }
+  await settle();
   expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(invoker);
   expect(onClosed).toHaveBeenCalledTimes(1);
 });
 

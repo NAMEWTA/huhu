@@ -10,6 +10,7 @@ export const recordKinds = { expense: "支出", income: "收入", transfer: "转
 type RecordKind = keyof typeof recordKinds;
 
 export function RecordEditor({ book, view, row, onClose }: { book: Book; view: AccountsView; row?: RecordView; onClose(): void }) {
+  const [open, setOpen] = useState(true);
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
   const previous = row?.record;
@@ -63,7 +64,7 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
       const result = previous
         ? await action.run("ledger.records.update", { ...payload, recordId: previous.id, recordRevision: previous.revision }, true, intent)
         : await action.run("ledger.records.create", { ...payload, intentKey: intent }, true, intent);
-      if (result) onClose();
+      if (result) setOpen(false);
     } catch (error) {
       action.setError(error instanceof Error ? error.message : "请输入有效的金额和日期");
     }
@@ -73,18 +74,18 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
   const oldTo = previous?.type === "transfer" ? previous.toAccountId : undefined;
   return (
     <FormDialog
-      open
+      open={open}
+      onClosed={onClose}
+      busy={action.working}
       title={row ? "编辑流水" : "记一笔"}
       compact
       className="ledger-record-form"
       error={action.error}
-      onClose={() => {
-        if (!action.working) onClose();
-      }}
+      onClose={() => setOpen(false)}
       onSubmit={submit}
       actions={(formId) => (
         <>
-          <Button disabled={action.working} onClick={onClose}>
+          <Button disabled={action.working} onClick={() => setOpen(false)}>
             取消
           </Button>
           <Button form={formId} type="submit" variant="primary" disabled={action.working || (!row?.offset && !settings.zone)}>

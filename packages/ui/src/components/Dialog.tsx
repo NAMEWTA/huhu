@@ -51,7 +51,7 @@ function restoreFocus(dialog: HTMLDialogElement, explicit: HTMLElement | null | 
 /**
  * 模态对话框（原型 .modal 结构）：基于原生 <dialog>，焦点陷阱、Esc、背景惰性由浏览器提供。
  * 入场与退场可反转，退出播放完才 close()。
- * 遮罩同步淡入淡出。减少动效（含播放途中翻转）直达终态。需要退出动画的调用方让 Dialog 保持挂载并切换 open。
+ * 遮罩同步淡入淡出。减动模式只淡变，播放中切到减动则结束当前空间动画。需要退出动画的调用方让 Dialog 保持挂载并切换 open。
  */
 export function Dialog({
   open,
@@ -105,10 +105,12 @@ export function Dialog({
     for (const animation of animations.current) animation.cancel();
     animations.current = [];
     const play = (frames: Keyframe[], backdrop: Keyframe[], options: KeyframeAnimationOptions) => {
-      if (latest.current.reduced || typeof d.animate !== "function") return [];
-      const next = [d.animate(frames, options)];
+      if (typeof d.animate !== "function") return [];
+      const fade = latest.current.reduced;
+      const timing = fade ? { ...options, duration: MOTION_TOKENS.reducedFade, easing: "linear" } : options;
+      const next = [d.animate(fade ? frames.map(({ opacity }) => ({ opacity })) : frames, timing)];
       try {
-        next.push(d.animate(backdrop, { ...options, pseudoElement: "::backdrop" }));
+        next.push(d.animate(backdrop, { ...timing, pseudoElement: "::backdrop" }));
       } catch {
         // 不支持给 ::backdrop 做 Web Animations 的环境里遮罩直接出现。
       }
@@ -194,9 +196,11 @@ export function Dialog({
     focusedTarget.current = target;
   });
 
-  // 播放途中偏好翻转：立刻到终态，退出由 finished 收尾。
+  // A preference change during a spatial transition settles that transition immediately.
+  const previousReduced = useRef(reduced);
   useLayoutEffect(() => {
-    if (reduced) for (const animation of animations.current) animation.finish();
+    if (reduced && !previousReduced.current) for (const animation of animations.current) animation.finish();
+    previousReduced.current = reduced;
   }, [reduced]);
 
   // 组件在打开状态下被卸载（调用方用 open && <Dialog/>）：不播放动画，直接关闭并补焦点。
