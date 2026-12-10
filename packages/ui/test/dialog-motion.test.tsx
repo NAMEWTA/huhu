@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CrossfadeSwitch, Dialog, FormDialog, MOTION_TOKENS, MotionProvider, SlideDrawer } from "../src/index.js";
+import { CrossfadeSwitch, Dialog, DialogPresence, FormDialog, MOTION_TOKENS, MotionProvider, SlideDrawer } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -492,4 +492,47 @@ test("反向入场时采样当前对话框矩阵与遮罩透明度", async () =>
   click("reopen");
   expect(animations.at(-2)?.frames[0]).toEqual({ opacity: "0.6", transform: matrix });
   expect(animations.at(-1)?.frames[0]).toEqual({ opacity: "0.55" });
+});
+
+test.each(["full", "reduced"] as const)("conditional dialog retains its input, reverses and releases once (%s)", async (preference) => {
+  const closed = vi.fn();
+  const mount = (title: string | null, busy = false) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference={preference}>
+          <DialogPresence afterClose={closed}>
+            {(presentation) =>
+              title && (
+                <Dialog {...presentation} title={title} onClose={() => mount(null)} busy={busy}>
+                  <input defaultValue={title} aria-label="内容" />
+                </Dialog>
+              )
+            }
+          </DialogPresence>
+        </MotionProvider>,
+      ),
+    );
+  mount("正文", true);
+  cancelEvent();
+  expect(dialog()?.inert).not.toBe(true);
+  mount("正文");
+  const native = dialog();
+  const input = host.querySelector("input")!;
+  input.value = "未提交的草稿";
+  cancelEvent();
+  expect(native?.hasAttribute("data-closing")).toBe(true);
+  expect(input.isConnected).toBe(true);
+  expect(animations.at(-1)?.options.duration).toBe(preference === "full" ? MOTION_TOKENS.exit : MOTION_TOKENS.reducedFade);
+  mount("正文");
+  await settle();
+  expect(dialog()).toBe(native);
+  expect(dialog()?.hasAttribute("data-closing")).toBe(false);
+  expect(host.querySelector("input")?.value).toBe("未提交的草稿");
+  expect(closed).not.toHaveBeenCalled();
+  cancelEvent();
+  await settle();
+  expect(dialog()).toBeNull();
+  expect(closed).toHaveBeenCalledTimes(1);
+  mount("另一条");
+  expect(host.querySelector("input")?.value).toBe("另一条");
 });
