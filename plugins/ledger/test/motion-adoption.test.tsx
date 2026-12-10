@@ -15,6 +15,7 @@ const harness = vi.hoisted(() => ({
   cancelFailure: false,
   recordQueries: [] as unknown[],
   records: undefined as unknown,
+  recordSearchPending: false,
   recurring: [] as unknown[],
   accountId: "a1",
 }));
@@ -57,7 +58,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     workbenchTimeZoneOptions: () => ["UTC"],
     useCapability: (capability: string, input: unknown) => {
       if (capability === "ledger.records.list") harness.recordQueries.push(input);
-      return { data: capability === "ledger.records.list" ? harness.records : cycles[capability], isPending: false, isError: false, error: null, refetch: async () => undefined };
+      const isPending = capability === "ledger.records.list" && harness.recordSearchPending && Boolean((input as { filters?: { query?: string } }).filters?.query);
+      return { data: capability === "ledger.records.list" ? (isPending ? undefined : harness.records) : cycles[capability], isPending, isError: false, error: null, refetch: async () => undefined };
     },
   };
 });
@@ -131,6 +133,7 @@ beforeEach(() => {
   harness.cancelFailure = false;
   harness.saved = undefined;
   harness.recordQueries = [];
+  harness.recordSearchPending = false;
   harness.accountId = "a1";
   harness.records = {
     book: (view as { book: unknown }).book,
@@ -508,6 +511,60 @@ test("窄屏改变类型和金额立即筛选，并用账本唯一币种解释�
   expect(harness.recordQueries.at(-1)).toMatchObject({ filters: { minMinor: "1250" } });
   await click(button("清除筛选"));
   expect(harness.recordQueries.at(-1)).toMatchObject({ page: 1, filters: {} });
+});
+
+test("搜索换请求期间保留同一笔流水的菜单，复制使用最新结果中的流水身份", async () => {
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return new DOMRect(0, 0, this.classList.contains("ledger-content") ? 920 : 0, 0);
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const mount = () =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <RecordsSection
+            book={(view as { book: never }).book}
+            readOnly={false}
+            quickEntry={false}
+            consumeQuickEntry={() => undefined}
+            linkedRecordId={undefined}
+            openLinkedRecord={() => undefined}
+            closeLinkedRecord={() => undefined}
+            openResource={() => undefined}
+          />
+        </MotionProvider>,
+      ),
+    );
+  try {
+    await mount();
+    const search = host.querySelector<HTMLInputElement>('input[aria-label="搜索流水"]')!;
+    expect(search).not.toBeNull();
+    await act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "午餐");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const trigger = button("午餐的更多操作")!;
+    await click(trigger);
+    const menu = document.querySelector('[role="menu"][aria-label="午餐的更多操作"]');
+    expect(menu).not.toBeNull();
+
+    harness.recordSearchPending = true;
+    await act(() => vi.advanceTimersByTimeAsync(220));
+    expect(harness.recordQueries.at(-1)).toMatchObject({ filters: { query: "午餐" } });
+    expect(button("午餐的更多操作")).toBe(trigger);
+    expect(menu?.isConnected).toBe(true);
+
+    harness.recordSearchPending = false;
+    const previous = harness.records as { rows: { record: object }[] };
+    harness.records = { ...previous, rows: previous.rows.map((row) => ({ ...row, record: { ...row.record, revision: "最新修订" } })) };
+    await mount();
+    expect(button("午餐的更多操作")).toBe(trigger);
+    expect(menu?.isConnected).toBe(true);
+    await click(menu?.querySelector('[data-menu-action="clone"]'));
+    expect(harness.calls.filter(({ capability }) => capability === "ledger.records.clone")).toMatchObject([{ input: { recordId: "r1", recordRevision: "最新修订" } }]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("打开和关闭明细不会重新渲染其所属报表", async () => {
