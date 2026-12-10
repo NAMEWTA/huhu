@@ -4097,7 +4097,9 @@ const pluginList = (page: Page) => call<PluginStatus[]>(page, "plugins.list", {}
 const pluginRow = (page: Page, id: string) => page.getByTestId("plugin-row").and(page.locator(`[data-plugin="${id}"]`));
 const railButton = (page: Page, name: string) => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name, exact: true });
 async function openPlugin(page: Page, id: string, origin = "builtin") {
-  if (!(await page.getByTestId("plugin-center").isVisible())) await railButton(page, "插件中心").click();
+  const center = railButton(page, "插件中心");
+  if ((await center.getAttribute("aria-current")) !== "page") await center.click();
+  await expect(center).toHaveAttribute("aria-current", "page");
   await page.getByRole("tablist", { name: "插件来源" }).getByRole("tab", { name: origin === "external" ? /^外部 / : /^内置 / }).click();
   await pluginRow(page, id).click();
   return page.getByTestId("plugin-detail");
