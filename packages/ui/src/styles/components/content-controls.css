@@ -70,6 +70,11 @@
   background: var(--accent-strong);
   color: var(--accent-fg);
 }
+@media (hover: hover) {
+  .hu-round-submit:hover:not(:disabled) {
+    background: var(--accent);
+  }
+}
 .hu-round-submit:disabled {
   opacity: 0.5;
 }
@@ -77,10 +82,12 @@
   .hu-content-button {
     min-block-size: var(--control-hit-size);
   }
-  [data-control-hit-box] :is(.hu-btn, .hu-icon-btn, .hu-swipe-tab, .hu-master-detail-back) {
+  [data-control-hit-box] :is(.hu-btn, .hu-icon-btn, .hu-swipe-tab, .hu-master-detail-back),
+  button[data-control-hit-box] {
     min-block-size: var(--control-hit-size);
   }
   [data-control-hit-box] .hu-icon-btn,
+  button[data-control-hit-box],
   .hu-completion-button,
   .hu-round-submit {
     min-inline-size: var(--control-hit-size);
