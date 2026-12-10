@@ -177,7 +177,9 @@ async function toReview() {
   await mountWizard();
   await chooseFile();
   await click(button("预览账单"));
-  await settle();
+  await act(async () => {
+    await vi.waitFor(() => expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.imports.preview", input: { fileName: "bill.csv" } }));
+  });
 }
 
 test("导入向导用分步条的四步：选择账单、核对账单、处理账单行、导入结果", async () => {
@@ -408,12 +410,13 @@ test("更换为无法解析的文件后仍可返回核对并提交原账单", as
   await chooseFile(new File(["不是账单\n无法解析"], "bad.csv", { type: "text/csv" }));
   harness.previewError = new Error("账单缺少必要的列");
   await click(button("更换来源并预览"));
-  await settle();
+  await act(async () => {
+    await vi.waitFor(() => expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.imports.preview", input: { fileName: "bad.csv" } }));
+  });
   expect(activePanel()?.getAttribute("data-step")).toBe("source");
   expect(host.querySelector("dialog [role=alert]")?.textContent).toContain("账单缺少必要的列");
   const back = [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === "返回核对" && !node.closest("[inert]"));
   expect(back).toBeDefined();
-  expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.imports.preview", input: { fileName: "bad.csv" } });
   expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel")).toHaveLength(0);
 
   await click(back);
@@ -432,12 +435,14 @@ test.each([false, true])("新来源解析后才释放原预览并切换核对（
   harness.preview = { ...preview(), previewId: "p2", rows: [row("r3", 2, "早餐")] };
   harness.cancelFailure = cancelFailure;
   await click(button("更换来源并预览"));
-  await settle();
-
-  expect(harness.calls.slice(1)).toMatchObject([
-    { capability: "ledger.imports.preview", input: { fileName: "new.csv" } },
-    { capability: "ledger.imports.cancel", input: { previewId: "p1" } },
-  ]);
+  await act(async () => {
+    await vi.waitFor(() =>
+      expect(harness.calls.slice(1)).toMatchObject([
+        { capability: "ledger.imports.preview", input: { fileName: "new.csv" } },
+        { capability: "ledger.imports.cancel", input: { previewId: "p1" } },
+      ]),
+    );
+  });
   expect(activePanel()?.getAttribute("data-step")).toBe("review");
   expect(activePanel()?.textContent).toContain("早餐");
   expect(host.querySelector("dialog [role=alert]")).toBeNull();
