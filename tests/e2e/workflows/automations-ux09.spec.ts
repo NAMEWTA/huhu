@@ -163,11 +163,14 @@ test("UX09 公开 Web 小屏计划目录与结果筛选保持，详情返焦和�
 
       async function withinCenter(label: string) {
         await page.getByRole("button", { name: /^自动化导航 ·/ }).tap();
-        await page.getByRole("dialog", { name: "自动化导航", exact: true }).getByRole("button", { name: label, exact: true }).tap();
+        const drawer = page.getByRole("dialog", { name: "自动化导航", exact: true });
+        await drawer.getByRole("button", { name: label, exact: true }).tap();
+        await expect(drawer).toBeHidden();
       }
       await withinCenter("触发记录");
       const historySearch = page.getByRole("textbox", { name: "筛选本页触发记录", exact: true });
       await historySearch.fill("已完成");
+      await expect(historySearch).toHaveValue("已完成");
       await withinCenter("计划");
       await expect(search).toHaveValue(plan.title);
       await withinCenter("触发记录");

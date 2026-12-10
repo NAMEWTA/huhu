@@ -1,5 +1,5 @@
 import { chromium, expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import { spawn } from "node:child_process";
+import { openPosixTestPty } from "../../../plugins/ssh/test/shell-relay-fixture.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -63,23 +63,7 @@ test("H5.1 SSH Linux 真实分页器显示宽字符并还原原终端画面", as
   const server = await startFakeSsh({
     password,
     onInteractiveShell(channel) {
-      const pty = spawn("/usr/bin/script", ["-qefc", "/bin/sh", "/dev/null"], {
-        cwd: vault,
-        env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8", TERM: "xterm-256color" },
-      });
-      ptyClosed = new Promise((resolve) => pty.once("close", () => resolve()));
-      channel.pipe(pty.stdin);
-      pty.stdout.pipe(channel, { end: false });
-      pty.stderr.pipe(channel, { end: false });
-      pty.stdin.on("error", () => channel.end());
-      pty.once("error", () => channel.destroy());
-      pty.once("close", (code) => {
-        if (!channel.destroyed) {
-          channel.exit(code ?? 1);
-          channel.end();
-        }
-      });
-      channel.once("close", () => pty.kill());
+      ptyClosed = openPosixTestPty(channel, vault);
     },
   });
   try {

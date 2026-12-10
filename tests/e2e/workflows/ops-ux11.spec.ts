@@ -1,6 +1,6 @@
 import { chromium, expect, test, type Page } from "@playwright/test";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { localPosixRelayShell } from "../../../plugins/ssh/test/shell-relay-fixture.js";
+import { openPosixTestPty } from "../../../plugins/ssh/test/shell-relay-fixture.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -99,8 +99,9 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
 test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同一终端", async () => {
   test.skip(process.platform === "win32", "回环 SSH 夹具使用 POSIX shell");
   test.setTimeout(90_000);
-  const server = await startFakeSsh({ password: "fixture", onInteractiveShell: localPosixRelayShell });
-  const { page: desktop, close } = await openApp({}, withPluginChoices({ ssh: true }));
+  const { page: desktop, vault, close } = await openApp({}, withPluginChoices({ ssh: true }));
+  let ptyClosed: Promise<void> | undefined;
+  const server = await startFakeSsh({ password: "fixture", onInteractiveShell(channel) { ptyClosed = openPosixTestPty(channel, vault); } });
   try {
     await engineReady(desktop);
     const { hostId } = await call<{ hostId: string }>(desktop, "ssh.hosts.configure", {
@@ -172,5 +173,6 @@ test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同�
   } finally {
     await close();
     await server.close();
+    await ptyClosed;
   }
 });

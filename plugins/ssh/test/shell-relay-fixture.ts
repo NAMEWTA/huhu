@@ -18,6 +18,25 @@ export function localPosixCommand(channel: ServerChannel, command?: string) {
 
 export const localPosixRelayShell = (channel: ServerChannel) => localPosixCommand(channel);
 
+/** The OpenSSH PTY normally translates Enter (CR) to LF for the remote shell. */
+export function openPosixTestPty(channel: ServerChannel, cwd: string): Promise<void> {
+  const args = process.platform === "darwin" ? ["-q", "/dev/null", "/bin/sh"] : ["-qefc", "/bin/sh", "/dev/null"];
+  const pty = spawn("/usr/bin/script", args, { cwd, env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8", TERM: "xterm-256color" } });
+  channel.pipe(pty.stdin);
+  pty.stdout.pipe(channel, { end: false });
+  pty.stderr.pipe(channel, { end: false });
+  pty.stdin.on("error", () => channel.end());
+  pty.once("error", () => channel.destroy());
+  channel.once("close", () => pty.kill());
+  return new Promise((resolve) => pty.once("close", (code) => {
+    if (!channel.destroyed) {
+      channel.exit(code ?? 1);
+      channel.end();
+    }
+    resolve();
+  }));
+}
+
 export function relayToLoopback(port: number) {
   return (channel: ServerChannel) => {
     channel.write("fixture shell startup\n");
