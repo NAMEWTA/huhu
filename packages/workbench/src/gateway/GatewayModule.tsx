@@ -127,7 +127,7 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
   }
 
   const tester = (
-    <details className="hu-panel-frame shell-capability-tester" id="capability-tester">
+    <details className="hu-panel-frame shell-capability-tester" aria-label="开发者测试台">
       <summary>
         <Code2 size={17} aria-hidden /> 开发者测试台
       </summary>

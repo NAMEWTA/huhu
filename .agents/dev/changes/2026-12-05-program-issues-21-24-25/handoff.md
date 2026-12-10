@@ -2,6 +2,12 @@
 
 **12 月 10 日 #28 用户定案。** 共享终端只接收普通变量，移除专用凭据启动入口。交互终端和自动化固定命令都不能从凭据库提取变量。已有凭据不复制、不迁移、不删除。普通环境可直接启动、按原程序回显，并在 Engine 重启后按原会话回读。 [决定记录](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)
 
+## 12 月 11 日 07:16
+
+候选 `d4d2ee4ae2d71299cd6fafd535b785831a600795` 的静态门禁、Linux 实包和专项取证均已落盘。Node 32 项通过，Vitest 4,109 项通过、7 项条件跳过。通用 Playwright 的 1,248 项中，989 项通过、197 项失败、62 项条件跳过。另有 83 项截图场景在日志里记了取图失败，测试原先仍返回成功。汇总、明细与原图保存在[本轮验收目录](../../../../temp/dev/2026-12-10-seven-release/frozen-d4d2ee4ae2d71299cd6fafd535b785831a600795/)。
+
+`648a76eb2` 修复了窄栏、终端焦点及相关产品问题，`08836acc16b5d003582c425ac2e166ccd0e429ad` 同步了测试的实际入口并将截图失败改为断言失败。新候选构建及 SCP、终端焦点和分栏的 59 项单测通过，280 项定向旅程正在串行复验。后续整体验收、独立 GPT 终审、正式发布、归档和五个 Issue 关单均待完成。真机仍按 G05 豁免。[定向命令和原始记录](../../../../temp/dev/2026-12-10-seven-release/targeted-08836acc16b5d003582c425ac2e166ccd0e429ad/)
+
 ## 12 月 11 日 03:28
 
 候选 `2d5255593ce22a53a8e5e5ff12da2e414a07e52f` 的八项门禁均通过，包括 32 项 Node 检查、4,106 项 Vitest 通过和 9 项按条件跳过。Linux AppImage、DEB 和 Server 成功构建。AppImage 六项基础用例通过，17 组验收中 11 组通过。Server 实包通过 Compose、systemd 重启及 Nginx HTTPS/WSS；1,000 计划、100,000 次发生的规模基准以及真实 Linux IBus 拼音输入通过。原型对照和共享控件合跑 23 项通过、1 项失败。[八项门禁](../../../../temp/dev/2026-12-10-seven-release/frozen-2d5255593ce22a53a8e5e5ff12da2e414a07e52f/status.tsv) · [本机制品摘要](../../../../temp/dev/2026-12-10-seven-release/frozen-2d5255593ce22a53a8e5e5ff12da2e414a07e52f/linux.sha256) · [分项结果](../../../../temp/dev/2026-12-10-seven-release/frozen-2d5255593ce22a53a8e5e5ff12da2e414a07e52f/artifact-status.tsv)

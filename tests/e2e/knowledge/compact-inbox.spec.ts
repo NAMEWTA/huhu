@@ -461,7 +461,14 @@ test("MO02 收件箱状态分类：点击、方向键、横向拖动与减少动
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.getByRole("tab", { name: /待处理/ }).click();
     await expect(page.getByRole("tab", { name: /待处理/ })).toHaveAttribute("aria-selected", "true");
-    expect(await page.evaluate(() => document.getAnimations().filter((animation) => animation.effect instanceof KeyframeEffect && (animation.effect.target as Element | null)?.closest(".hu-swipe-categories")).length)).toBe(0);
+    const activeAnimations = await categories.evaluate((element) =>
+      element.getAnimations({ subtree: true }).map((animation) => ({
+        target: animation.effect instanceof KeyframeEffect ? animation.effect.target?.className : null,
+        properties: animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : [],
+        preference: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      })),
+    );
+    expect(activeAnimations).toEqual([]);
   } finally {
     await close();
   }

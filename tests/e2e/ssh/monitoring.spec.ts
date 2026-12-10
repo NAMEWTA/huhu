@@ -251,7 +251,9 @@ test("Workbench monitors a saved panel in the background and controls the active
     await editor.getByRole("button", { name: "保存面板" }).click();
     await expect(dashboard.getByText("历史 1 小时", { exact: false })).toBeVisible();
     const sshPlans = () => call<{ plans: PlanSummary[] }>(page, "automations.plans.list", { sourcePlugin: "ssh", limit: 100 }).then(({ plans }) => plans.filter(({ source }) => source.plugin === "ssh"));
-    expect(await sshPlans()).toEqual([]);
+    const dormant = await sshPlans();
+    expect(dormant).toHaveLength(1);
+    expect(dormant[0]).toMatchObject({ actionId: "ssh.monitor.sample", intent: "paused", lastOccurrence: null });
     expect(reads).toBe(0);
     expect(server.conns).toHaveLength(0);
     await dashboard.getByRole("button", { name: "开始监控" }).click();
@@ -264,10 +266,11 @@ test("Workbench monitors a saved panel in the background and controls the active
     await expect.poll(() => reads).toBeGreaterThan(before);
 
     const [plan] = await sshPlans();
-    expect(plan).toMatchObject({ title: "回环仪表盘", intent: "enabled", trigger: { kind: "interval", every: 2, unit: "seconds" } });
+    expect(plan).toMatchObject({ planId: dormant[0]!.planId, title: "回环仪表盘", intent: "enabled", trigger: { kind: "interval", every: 2, unit: "seconds" } });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByRole("button", { name: "计划", exact: true }).click();
-    await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${plan!.planId}"]`)).toContainText("回环仪表盘");
+    const directory = page.getByTestId("plan-directory");
+    if (!(await directory.isVisible())) await page.getByRole("button", { name: "计划", exact: true }).click();
+    await expect(directory.locator(`[data-plan-id="${plan!.planId}"]`)).toContainText("回环仪表盘");
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await call(page, "ssh.workspace.runs.start", { name: "分栏监控验收", layout: { kind: "tabs" }, panes: [{ hostId }] });
     await sshTool(page, "工作区模板");

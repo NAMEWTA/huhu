@@ -73,7 +73,8 @@ test("插件停用：模块入口消失，页面不报错", async () => {
     await page.locator('[data-plugin="inbox"]').click();
     await page.getByRole("switch", { name: "在此资料库启用", exact: true }).click();
     await expect(page.getByRole("button", { name: "收件箱", exact: true })).toHaveCount(0, { timeout: 5000 });
-    await expect(page.getByTestId("plugin-detail")).toContainText("已停用");
+    const inboxPane = page.getByTestId("plugin-center").locator('[data-pane="plugin:inbox"][data-layer="active"]');
+    await expect(inboxPane.getByTestId("plugin-detail")).toContainText("已停用");
   } finally {
     await close();
   }

@@ -180,9 +180,11 @@ test("P07 Workbench ViaShell confirms a TCP exit and cannot be selected for Remo
     await editor.getByLabel("固定监听端口").fill(String(listenPort));
     await editor.getByLabel("目标端口").fill(String(targetPort));
     await editor.getByRole("button", { name: "保存规则" }).click();
+    await expect(editor).toBeHidden();
     const rule = page.getByTestId("ssh-forward-rule").filter({ has: page.getByText("ViaShell 回环", { exact: true }) });
     await expect(rule).toContainText("Local · ViaShell");
     await toggle(rule).click();
+    await expect(rule.getByRole("status")).toHaveText("等待核对主机指纹");
     await ruleAction(rule, "核对主机指纹…");
     await page.getByRole("button", { name: "信任并连接" }).click();
     await expect(rule.getByRole("status")).toHaveText("监听中");
@@ -237,6 +239,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
         await expect(dialog.getByLabel("目标端口")).toHaveCount(0);
       }
       await dialog.getByRole("button", { name: "保存规则" }).click();
+      await expect(dialog).toBeHidden();
       const row = rules.filter({ has: page.getByText(`测试 ${forwardLabels[mode]}`, { exact: true }) });
       await expect(row.getByRole("status")).toHaveText("已配置");
       if (listenPort !== undefined) await expect(dial(listenPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });

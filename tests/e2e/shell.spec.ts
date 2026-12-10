@@ -923,6 +923,7 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await continueEditing.press("Enter");
     await expect(dialog.getByLabel("网址")).toHaveValue(changedUrl);
     await save.press("Enter");
+    await expect(dialog).toBeHidden();
     await expect(row).toContainText(changedUrl);
     await expect(row).toContainText("3 个账号");
 
@@ -1418,9 +1419,12 @@ test("远程连接：使用模块密码完成指纹确认、Exec、交互终端�
     await expect(ssh.getByTestId("exec-output")).toContainText("来自远端");
     await expect(ssh.getByRole("status").filter({ hasText: /退出码 0/ })).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "执行远程命令" })).toBeHidden();
 
     await expect(ssh.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 10_000 });
-    await page.locator(".xterm-helper-textarea").focus();
+    const terminalInput = ssh.getByTestId("terminal-view").locator(".xterm-helper-textarea");
+    await terminalInput.focus();
+    await expect(terminalInput).toBeFocused();
     await page.keyboard.type("Z"); // 假服务器按收到的每个按键回显 ECHO:<按键>
     await expect(page.locator(".xterm-rows")).toContainText("ECHO:Z", { timeout: 10_000 });
 
@@ -3922,7 +3926,7 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
 
     await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
     await page.getByRole("tab", { name: "MCP" }).click();
-    const tester = page.locator("#capability-tester");
+    const tester = page.getByRole("group", { name: "开发者测试台", exact: true });
     await expect(tester).not.toHaveAttribute("open");
     await tester.getByText("开发者测试台", { exact: true }).click();
     const capabilityInput = tester.getByRole("textbox", { name: "测试台", exact: true });

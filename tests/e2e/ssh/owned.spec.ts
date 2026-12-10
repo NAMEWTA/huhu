@@ -81,7 +81,7 @@ for (const entry of ["CLI", "HTTP MCP"]) {
     });
     server.fs.dirs.add("/home/test/selected");
     const target = await startFakeSsh({ password });
-    const app = await openApp({}, withPluginChoices({ ssh: true }));
+    const app = await openApp({}, withPluginChoices({ ssh: true, mcp: true }));
     const { page, vault } = app;
     try {
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
