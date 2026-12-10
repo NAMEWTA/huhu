@@ -125,7 +125,10 @@ test("F08：四主题的明暗色、紧凑与减少动效", async () => {
         await page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" }).click();
         await detail.getByRole("tab", { name: "批注" }).click();
         await expect(page.getByTestId("comments-panel")).toBeVisible();
-        await expect(detail).toHaveCSS("animation-name", "none");
+        await expect(detail).toHaveCSS("animation-name", "hu-motion-fade-in");
+        await expect(detail).toHaveCSS("animation-duration", "0.08s");
+        await expect(detail).toHaveCSS("transform", "none");
+        await expect(detail).toHaveCSS("opacity", "1");
         const comments = await auditColors(page);
         await file.click({ button: "right" });
         await expect(page.getByRole("menu").last()).toBeVisible();

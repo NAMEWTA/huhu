@@ -170,7 +170,8 @@
 }
 .hu-segmented-alt.hu-control-group > button {
   --control-icon-size: var(--control-compact-icon-size);
-  min-block-size: var(--control-compact-h);
+  min-block-size: var(--segmented-hit-size, var(--control-compact-h));
+  min-inline-size: var(--segmented-hit-size, auto);
 }
 .hu-segmented-alt.hu-control-group > button[aria-selected="true"] {
   background: var(--accent-soft);
@@ -197,10 +198,12 @@
   outline-offset: -2px;
   z-index: 2;
 }
+/* Joined controls share a border, so the target size applies to each button box. */
+[data-density="touch"] .hu-segmented-alt.hu-control-group {
+  --segmented-hit-size: var(--control-hit-size);
+}
 @media (pointer: coarse) {
-  .hu-segmented-alt.hu-control-group > button {
-    /* Joined controls share a border, so expand their boxes instead of overlaying adjacent targets. */
-    min-block-size: var(--control-hit-size);
-    min-inline-size: var(--control-hit-size);
+  .hu-segmented-alt.hu-control-group {
+    --segmented-hit-size: var(--control-hit-size);
   }
 }
