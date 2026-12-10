@@ -1,4 +1,4 @@
-import type { PlanDraft, PlanPreviewSchema } from "@huhu/contracts";
+import type { PlanDraft, PlanFieldError, PlanPreviewSchema } from "@huhu/contracts";
 import { Button } from "@huhu/ui";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
@@ -13,10 +13,14 @@ export function PlanPreviewSave({
   onBusy,
   onPending,
   reasonLabel,
+  onInvalidDraft,
+  onFieldErrors,
 }: {
   draft: PlanDraft | null;
   scope: string;
   reasonLabel?(reason: string): string;
+  onInvalidDraft?(): void;
+  onFieldErrors?(errors: readonly PlanFieldError[]): void;
   writable: boolean;
   saved(id: string): void;
   onPending?(value: boolean): void;
@@ -32,8 +36,12 @@ export function PlanPreviewSave({
   return (
     <section>
       <Button
-        disabled={!draft || write.busy || !!write.original}
+        disabled={(!draft && !onInvalidDraft) || write.busy || !!write.original}
         onClick={() => {
+          if (!draft) {
+            onInvalidDraft?.();
+            return;
+          }
           if (current) void preview.refetch();
           else setRequested(draft);
         }}
@@ -83,6 +91,7 @@ export function PlanPreviewSave({
           onBusy?.(true);
           const result = await write.submit("automations.plans.createUser", { ...draft });
           onBusy?.(false);
+          if (result?.outcome === "not-accepted" && result.error.kind === "field-validation") onFieldErrors?.(result.error.fields);
           if (result?.outcome === "completed") {
             setRequested(null);
             saved(result.plan.planId);
