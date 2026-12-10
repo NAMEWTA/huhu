@@ -549,6 +549,45 @@ test("P03 键盘完成与只读行", async () => {
   }
 });
 
+test("只读 Vault 的根任务可浏览评论，快捷键、状态和排期均无写入", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    await engineReady(page);
+    const task = await call<TaskDto>(page, "tasks.create", { title: "T6 保留交接记录" });
+    await call(page, "tasks.comments.add", { taskId: task.id, body: "交接评论保留在原任务" });
+    const before = await call<TaskDto>(page, "tasks.read", { id: task.id });
+    const contents = readFileSync(join(vault, before.path));
+    expect(await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault)).toMatchObject({ ok: true });
+    await page.reload();
+    await engineReady(page);
+    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ readOnly: true, folderId: null, version: before.version });
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (!request.url().endsWith("/api/v1/call")) return;
+      const name = request.postDataJSON()?.capability;
+      if (typeof name === "string" && /^(tasks\.(comments\.add|setStatus|update)|automations\.plans\.(create|update|delete|pause|resume|runNow))$/.test(name)) writes.push(name);
+    });
+    await openTasks(page);
+    const row = activeList(page).locator(`[data-task-id="${task.id}"]`);
+    await row.getByTestId("task-open").press("Enter");
+    const detail = page.getByTestId("task-detail");
+    await expect(detail.getByTestId("task-timeline")).toContainText("交接评论保留在原任务");
+    await expect(detail.getByTestId("comment-composer")).toHaveCount(0);
+    await expect(detail.getByRole("button", { name: "添加提醒" })).toHaveCount(0);
+    const status = detail.getByTestId("task-status");
+    await expect(status).toHaveAttribute("aria-disabled", "true");
+    await status.press("Space");
+    await status.press("Control+Enter");
+    await status.click({ force: true });
+    await expect(status).toHaveAttribute("data-status", "open");
+    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ version: before.version, status: "open", comments: before.comments });
+    expect(readFileSync(join(vault, before.path))).toEqual(contents);
+    expect(writes).toEqual([]);
+  } finally {
+    await close();
+  }
+});
+
 test("分类色号自动分配，前八项取主题色且第九项使用扩展色", async () => {
   const { page, close } = await openApp();
   try {
