@@ -45,7 +45,7 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
     await expect(separator).toHaveAttribute("aria-valuenow", "280");
 
     await module.getByRole("button", { name: "分栏", exact: true }).click();
-    await page.getByRole("button", { name: "向右分栏", exact: true }).click();
+    await page.getByRole("menuitem", { name: "向右分栏", exact: true }).click();
     await expect(terminal).toHaveCount(2);
     await module
       .getByRole("button", { name: /关闭 Shell/ })

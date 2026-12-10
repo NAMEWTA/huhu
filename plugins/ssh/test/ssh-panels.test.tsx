@@ -264,7 +264,7 @@ test("资源监控：分段周期、指标卡与详细采样弹层；暂停、�
   expect(names(periods).map((text) => text?.trim())).toEqual(["1 秒", "2 秒", "5 秒"]);
   expect(periods[1]?.getAttribute("aria-selected")).toBe("true");
   expect(side.querySelector("[role='status']")?.textContent).toBe("正在采样 · Linux");
-  expect(names(side.querySelectorAll("article[aria-label] > strong"))).toEqual(["18.5%", "6.0 GiB / 32.0 GiB", "63%", "↓2.0 KiB/s ↑512 B/s"]);
+  expect(names(side.querySelectorAll("article[aria-label] > strong"))).toEqual(["18.5%", "6.0 GiB / 32.0 GiB", "63%", "↓2.0 KiB/秒 ↑512 字节/秒"]);
   expect([...side.querySelectorAll("article[aria-label]")].map((card) => card.getAttribute("aria-label"))).toEqual(["CPU", "内存", "磁盘", "网络"]);
   expect(await menuLabels(side)).toEqual(["停靠在左侧", "停靠在右侧", "暂停", "监控 sudo", "服务器工具", "关闭监控"]);
   await click(periods[2]);

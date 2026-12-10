@@ -285,7 +285,7 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
 
     const copy = page.getByTestId("ssh-host-copy-dialog");
     await moduleView(page).getByRole("button", { name: "更多操作", exact: true }).click();
-    await page.getByRole("button", { name: "复制主机", exact: true }).click();
+    await page.getByRole("menuitem", { name: "复制主机", exact: true }).click();
     await expect(copy.getByLabel("显示名称")).toHaveValue("并发版本 副本");
     await copy.getByLabel("显示名称").fill("独立副本");
     await copy.getByRole("button", { name: "复制主机", exact: true }).click();
@@ -411,7 +411,7 @@ test("SSH 删除前列出引用并进入编辑，解绑后可取消或确认删�
     await form.getByRole("button", { name: "取消", exact: true }).click();
     const openRemove = async () => {
       await moduleView(page).getByRole("button", { name: "更多操作", exact: true }).click();
-      await page.getByRole("button", { name: "删除…", exact: true }).click();
+      await page.getByRole("menuitem", { name: "删除…", exact: true }).click();
     };
     const remove = page.getByTestId("ssh-host-remove-dialog");
     await openRemove();
