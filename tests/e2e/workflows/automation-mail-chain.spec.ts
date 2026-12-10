@@ -205,10 +205,13 @@ test("两账户各自同步", async ({ session: { call }, account }) => {
   expect(a.planId).not.toBe(b.planId);
   const updated = await call<{ plan: PlanRef }>("automations.plans.update", { ...operation(a), patch: { "trigger.every": 1 } });
   const paused = await call<{ plan: PlanRef }>("automations.plans.pause", operation(updated.plan));
-  const before = [first.exams(), second.exams()];
+  const before = [first.exams(), second.exams()] as const;
   expect(await call("automations.plans.runNow", operation(paused.plan))).toMatchObject({ outcome: "admitted" });
   await expect.poll(() => history(call, a.planId), { timeout: 15_000 }).toMatchObject([{ state: "completed" }]);
-  expect([first.exams(), second.exams()]).toEqual([before[0]! + 2, before[1]]);
+  expect([first.exams(), second.exams()]).toEqual([before[0] + 2, before[1]]);
+  expect(await call("automations.plans.runNow", operation(b))).toMatchObject({ outcome: "admitted" });
+  await expect.poll(() => history(call, b.planId), { timeout: 15_000 }).toMatchObject([{ state: "completed" }]);
+  expect([first.exams(), second.exams()]).toEqual([before[0] + 2, before[1] + 1]);
   await enable(call, false);
   await expect.poll(plans).toEqual(expect.arrayContaining([a, b].map(({ planId }) => expect.objectContaining({ planId, state: "blocked" }))));
   await enable(call);
