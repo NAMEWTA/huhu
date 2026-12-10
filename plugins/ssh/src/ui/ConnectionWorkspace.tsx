@@ -531,7 +531,7 @@ export function ConnectionWorkspace({
       <Dialog
         open={active && !!ending}
         title={ending?.shellId ? "关闭正在运行的终端？" : "断开 SSH 连接？"}
-        description={ending ? `此操作会结束 ${ending.count} 个正在运行的终端。` : undefined}
+        {...(ending ? { description: `此操作会结束 ${ending.count} 个正在运行的终端。` } : {})}
         testId="ssh-end-session"
         initialFocusRef={keepTerminal}
         returnFocusRef={endTrigger}

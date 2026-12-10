@@ -526,7 +526,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                                     variant="ghost"
                                     type="button"
                                     className="safe-account-row"
-                                    ref={item.accountId === account?.accountId ? selectedAccount : undefined}
+                                    {...(item.accountId === account?.accountId ? { ref: selectedAccount } : {})}
                                     aria-pressed={item.accountId === account?.accountId}
                                     data-testid="safe-account-row"
                                     data-account-id={item.accountId}
