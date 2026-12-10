@@ -8,17 +8,25 @@
 
 .hu-motion-count {
   font-variant-numeric: tabular-nums;
-  animation: hu-motion-pop-in var(--motion-soft-enter) var(--ease-out) both;
+  animation: hu-motion-count var(--motion-spatial-fast) var(--ease-out);
 }
 
 .hu-motion-opacity {
   transition: opacity var(--motion-opacity-fast) var(--ease-out);
 }
 
+.hu-motion-highlight-in {
+  animation: hu-motion-highlight-in var(--motion-soft-enter) var(--ease-out);
+}
+
 .hu-motion-highlight {
   transition:
     background-color var(--motion-opacity-fast) var(--ease-out),
-    border-color var(--motion-opacity-fast) var(--ease-out);
+    border-color var(--motion-opacity-fast) var(--ease-out),
+    color var(--motion-opacity-fast) var(--ease-out);
+}
+.hu-motion-highlight .hu-swipe-row-face {
+  transition: border-inline-start-color var(--motion-opacity-fast) var(--ease-out);
 }
 
 .hu-motion-chevron {
@@ -68,15 +76,18 @@ details[open] > summary > .hu-motion-chevron {
     interpolate-size: allow-keywords;
     block-size: auto;
     transition:
-      block-size var(--motion-spatial-fast) var(--ease-out),
+      block-size var(--motion-spatial-fast) var(--ease-spring-snappy),
+      opacity var(--motion-opacity-fast) var(--ease-out),
       display var(--motion-spatial-fast) allow-discrete;
   }
   .hu-motion-compact-group[hidden] {
     block-size: 0;
+    opacity: 0;
   }
   @starting-style {
     .hu-motion-compact-group:not([hidden]) {
       block-size: 0;
+      opacity: 0;
     }
   }
 }
@@ -97,5 +108,16 @@ details[open] > summary > .hu-motion-chevron {
   to {
     opacity: 1;
     scale: 1;
+  }
+}
+
+@keyframes hu-motion-count {
+  from {
+    scale: calc(1 + var(--motion-distance) * 0.12);
+  }
+}
+@keyframes hu-motion-highlight-in {
+  from {
+    background: var(--success-bg);
   }
 }

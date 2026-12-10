@@ -1,7 +1,7 @@
 import { Check, type LucideIcon } from "lucide-react";
 import type { ComponentPropsWithRef } from "react";
 
-type ContentButtonProps = Omit<ComponentPropsWithRef<"button">, "style"> & {
+type ContentButtonProps = ComponentPropsWithRef<"button"> & {
   /** A preview uses the same action node, with label and summary stacked. */
   layout?: "inline" | "preview";
 };
