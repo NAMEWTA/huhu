@@ -1,4 +1,4 @@
-import { chromium, expect, test, type Page } from "@playwright/test";
+import { chromium, expect, test, type Page, type Route } from "@playwright/test";
 import path from "node:path";
 import { openApp, stubSystemTrash, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
@@ -82,17 +82,28 @@ async function checkControls(page: Page) {
     await page.mouse.up();
 
     await page.getByRole("tab", { name: "索引与恢复" }).click();
-    let release!: () => void;
-    const hold = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route("**/api/v1/call", async (route) => {
-      if (route.request().method() === "POST" && route.request().postDataJSON()?.capability === "vault.reindex") await hold;
-      await route.continue();
-    });
+    const hold = Promise.withResolvers<void>();
+    const continued = Promise.withResolvers<void>();
+    let intercepted = false;
+    const interceptReindex = async (route: Route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || request.postDataJSON()?.capability !== "vault.reindex") {
+        await route.fallback();
+        return;
+      }
+      intercepted = true;
+      await hold.promise;
+      try {
+        await route.continue();
+      } finally {
+        continued.resolve();
+      }
+    };
+    await page.route("**/api/v1/call", interceptReindex);
     const reindex = page.getByTestId("storage-reindex");
     try {
       await reindex.click();
+      await expect.poll(() => intercepted).toBe(true);
       const spinner = reindex.locator(".hu-spin");
       await expect(reindex).toHaveAttribute("aria-busy", "true");
       await expect(spinner).toHaveCSS("animation-name", "hu-spinner-pulse");
@@ -103,8 +114,9 @@ async function checkControls(page: Page) {
       expect(pulse.some(({ opacity }) => opacity === "0.65")).toBe(true);
       expect(pulse.every(({ transform }) => transform === undefined)).toBe(true);
     } finally {
-      release();
-      await page.unroute("**/api/v1/call");
+      hold.resolve();
+      if (intercepted) await continued.promise;
+      await page.unroute("**/api/v1/call", interceptReindex);
     }
     await expect(reindex).not.toHaveAttribute("aria-busy", "true");
   } finally {
