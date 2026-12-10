@@ -63,10 +63,11 @@ export async function sampleLedgerOverlays(page: Page, evidence: UxMotionEvidenc
   });
 
   if (pointer === "touch") return; // H5 puts these controls in its filter dialog.
-  const search = ledger.getByRole("searchbox", { name: "搜索流水", exact: true });
-  await search.fill("UX12 样本 0");
-  await search.press("Enter");
-  await expect(ledger.getByRole("cell", { name: "UX12 流水 0", exact: true })).toBeInViewport();
+  const search = ledger.getByRole("search", { name: "筛选流水" }).getByLabel("搜索流水", { exact: true });
+  for (const index of [0, uxMotionRecordCount - 1]) {
+    await search.fill(`UX12 样本 ${index}`);
+    await expect(ledger.getByRole("cell", { name: `UX12 流水 ${index}`, exact: true })).toBeInViewport();
+  }
   await ledger.getByRole("button", { name: "清除筛选", exact: true }).click();
   await expect(ledger.getByText(`${uxMotionRecordCount} 笔`, { exact: true })).toBeVisible();
   const typeFilter = ledger.getByRole("button", { name: "按类型筛选", exact: true });
