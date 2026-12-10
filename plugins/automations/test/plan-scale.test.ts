@@ -143,6 +143,14 @@ test(
     await restore();
     const recovery = await profile(env, file, cli, () => env.runtime.tick());
     diagnostics["recovery"] = recovery.diagnostics;
+    if (full) {
+      const selection = recovery.diagnostics.queries.find(({ sql }) => sql.includes("ORDER BY next_at_ms, plan_id"));
+      const visits = selection?.scanLoops.flat().filter((line) => /(?:SCAN|SEARCH) plans\b/.test(line));
+      expect(visits?.length, "SQLite must report visits to the plan table or its indexes").toBeGreaterThan(0);
+      // The fixture has one due plan, no suspended plans and no time-zone changes.
+      const visited = visits!.reduce((sum, line) => sum + Number(line.trim().split(/\s+/).at(-1)), 0);
+      expect(visited, "recovery visited plans unrelated to this tick").toBe(1);
+    }
     await verifyRecovery();
     for (let i = 0; i < repeats; i++) {
       for (const cache of ["cold", "warm"]) {
