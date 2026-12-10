@@ -2,7 +2,7 @@ import { ledgerBusinessDate } from "@huhu/contracts";
 import { Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select } from "@huhu/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
-import { useState } from "react";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { Book } from "../shared/books.js";
 import type { RecordFilters, RecordsPage } from "../shared/entries.js";
 import { calendarMonth, HolidayData, ReportQuery, type ReportView } from "../shared/reports.js";
@@ -54,14 +54,25 @@ function OffsetSwitch({ scope, setScope }: { scope: Filter; setScope(scope: Filt
   );
 }
 
-export function RecordDrill({ book, drill, close }: { book: Book; drill: Drill; close(): void }) {
+function RecordDrill({ book, controller }: { book: Book; controller: Ref<(drill: Drill) => void> }) {
+  const [drill, setDrill] = useState<Drill | null>(null);
+  const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const data = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, filters: drill.filters, page });
+  useImperativeHandle(
+    controller,
+    () => (next: Drill) => {
+      setDrill(next);
+      setPage(1);
+      setOpen(true);
+    },
+    [],
+  );
+  const data = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, filters: drill?.filters, page }, { enabled: open });
   return (
-    <Dialog open title={drill.title} wide onClose={close}>
+    <Dialog open={open} title={drill?.title ?? "流水明细"} wide onClose={() => setOpen(false)} onClosed={() => setDrill(null)}>
       {data.isPending ? <p role="status">正在读取明细…</p> : null}
       {data.error ? <p role="alert">{data.error.message}</p> : null}
-      {data.data ? (
+      {data.data && drill ? (
         <>
           <p role="status">{data.data.total} 笔</p>
           <ReportTable title={drill.title}>
@@ -98,11 +109,19 @@ export function RecordDrill({ book, drill, close }: { book: Book; drill: Drill; 
   );
 }
 
+export function useRecordDrill(book: Book) {
+  const controller = useRef<((drill: Drill) => void) | null>(null);
+  return {
+    showDrill: (drill: Drill) => controller.current?.(drill),
+    drillDialog: <RecordDrill book={book} controller={controller} />,
+  };
+}
+
 export function LedgerReports({ book, readOnly, openResource }: { book: Book; readOnly: boolean; openResource(path: string): void }) {
   const { today, zone, settings, scope, setScope } = useScope(book);
   const [selectedDates, setDates] = useState<{ from: string; to: string } | null>();
   const dates = selectedDates ?? { from: today.slice(0, 7) + "-01", to: today };
-  const [drill, setDrill] = useState<Drill | null>(null);
+  const { showDrill, drillDialog } = useRecordDrill(book);
   const [review, setReview] = useState(false);
   const input = { bookId: book.id, ...dates, ...scope, chartDetail: true };
   const valid = Boolean(zone) && ReportQuery.safeParse(input).success;
@@ -110,7 +129,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
   const row = result.data?.series[0];
   const currencies = result.data?.currencies ?? [scope.currency];
   const filters: RecordFilters = { ...dates, currency: scope.currency, ...(!scope.includeOffset && { offset: false }) };
-  const open = (title: string, extra: RecordFilters = {}) => setDrill({ title, filters: { ...filters, ...extra } });
+  const open = (title: string, extra: RecordFilters = {}) => showDrill({ title, filters: { ...filters, ...extra } });
   const charts = row?.charts;
   const recent = row?.days.slice(-10) ?? [];
   if (!zone) return <WorkbenchTimeZoneStatus status={settings} />;
@@ -280,7 +299,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
           <p>储蓄能力 {row.savingsScore === null ? "数据不足" : `${row.savingsScore} / 100`}</p>
         </>
       ) : null}
-      {drill ? <RecordDrill book={book} drill={drill} close={() => setDrill(null)} /> : null}
+      {drillDialog}
     </LedgerLayout>
   );
 }
@@ -291,7 +310,7 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
   const [pickedDate, setSelectedDate] = useState<string>();
   const month = selectedMonth ?? (today ? today.slice(0, 7) : "1970-01");
   const selectedDate = pickedDate ?? today;
-  const [drill, setDrill] = useState<Drill | null>(null);
+  const { showDrill, drillDialog } = useRecordDrill(book);
   const [feedback, setFeedback] = useState("");
   const action = useLedgerAction();
   const dates = calendarMonth(month);
@@ -398,7 +417,7 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
             </tbody>
           </ReportTable>
         </Card>
-        <Card title={`${date} 流水`} actions={records.data && records.data.total > 0 ? <Button onClick={() => setDrill({ title: `${date} 流水`, filters: dayFilters })}>查看当日完整流水</Button> : null}>
+        <Card title={`${date} 流水`} actions={records.data && records.data.total > 0 ? <Button onClick={() => showDrill({ title: `${date} 流水`, filters: dayFilters })}>查看当日完整流水</Button> : null}>
           {records.isPending ? <Banner tone="blue">正在读取当日流水…</Banner> : null}
           {records.isError ? <Banner tone="danger">{records.error.message}</Banner> : null}
           {records.data &&
@@ -444,7 +463,7 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
           {feedback ? <Banner tone="blue">{feedback}</Banner> : null}
         </div>
       </Card>
-      {drill ? <RecordDrill book={book} drill={drill} close={() => setDrill(null)} /> : null}
+      {drillDialog}
     </LedgerLayout>
   );
 }

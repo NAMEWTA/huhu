@@ -14,7 +14,7 @@ export default function LedgerCanvas({ option, onReady, onSelect }: { option: EC
     <ReactECharts
       echarts={echarts}
       option={option}
-      notMerge
+      replaceMerge={["series"]}
       autoResize={false}
       onChartReady={onReady}
       onEvents={

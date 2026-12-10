@@ -19,7 +19,7 @@ export type MoneySlice = { name: string; amountMinor: string };
 type Metric = { label: string; rule: string; score: number | null };
 
 function base(theme: ChartTheme): EChartsOption {
-  return { color: theme.palette, textStyle: { color: theme.foreground, fontFamily: theme.fontFamily }, animation: false };
+  return { color: theme.palette, textStyle: { color: theme.foreground, fontFamily: theme.fontFamily } };
 }
 
 function tooltip(theme: ChartTheme): TooltipComponentOption {

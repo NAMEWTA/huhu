@@ -1,6 +1,6 @@
-import { APPEARANCE_CHANGED } from "@huhu/ui";
+import { APPEARANCE_CHANGED, MOTION_TOKENS, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import type { ECharts, EChartsOption } from "echarts";
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { ChartSelection } from "./LedgerCanvas.js";
 import type { ChartTheme } from "./report-chart-options.js";
 
@@ -11,9 +11,15 @@ export function LedgerChart({ id, build, onSelect, compact = false }: { id: stri
   const instance = useRef<ECharts | null>(null);
   const [theme, setTheme] = useState<ChartTheme>();
   const [sized, setSized] = useState(false);
+  const active = useCrossfadePaneActive();
+  const { reduced } = useMotionPolicy();
+  const onReady = useCallback((chart: ECharts) => {
+    instance.current = chart;
+  }, []);
 
   useEffect(() => {
-    const element = container.current!;
+    const element = container.current;
+    if (!element || !active) return;
     const updateTheme = () => {
       const styles = getComputedStyle(element);
       const token = (name: string) => styles.getPropertyValue(name).trim();
@@ -29,10 +35,12 @@ export function LedgerChart({ id, build, onSelect, compact = false }: { id: stri
         fontFamily: styles.fontFamily,
       });
     };
-    const resize = () => {
-      if (!element.clientWidth || !element.clientHeight) return;
+    const resize = ([entry]: ResizeObserverEntry[]) => {
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      if (!width || !height) return;
       setSized(true);
-      if (instance.current && !instance.current.isDisposed()) instance.current.resize();
+      if (instance.current && !instance.current.isDisposed()) instance.current.resize({ width, height });
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
@@ -41,19 +49,23 @@ export function LedgerChart({ id, build, onSelect, compact = false }: { id: stri
     return () => {
       observer.disconnect();
       window.removeEventListener(APPEARANCE_CHANGED, updateTheme);
-      instance.current = null;
     };
-  }, []);
+  }, [active]);
 
   return (
     <div ref={container} className={compact ? "ledger-chart ledger-chart-compact" : "ledger-chart"} data-testid={`ledger-chart-${id}`} aria-hidden="true">
       {sized && theme && (
         <Suspense fallback={null}>
           <LedgerCanvas
-            option={build(theme)}
-            onReady={(chart) => {
-              instance.current = chart;
+            option={{
+              ...build(theme),
+              animation: !reduced,
+              animationDuration: MOTION_TOKENS.enter,
+              animationDurationUpdate: MOTION_TOKENS.peer,
+              animationEasing: "cubicOut",
+              animationEasingUpdate: "cubicOut",
             }}
+            onReady={onReady}
             onSelect={onSelect}
           />
         </Suspense>

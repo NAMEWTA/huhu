@@ -1,18 +1,18 @@
 import { Button, Card } from "@huhu/ui";
 import { useCapability, useWorkbenchTimeZone } from "@huhu/workbench";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
 import type { OverviewActivity } from "../shared/overview.js";
 import { shiftMonth, type ReportView } from "../shared/reports.js";
 import { BudgetTotals } from "./Budgets.js";
 import { DistributionChart, MonthlyTrend, categoryFilter, type OpenDrill } from "./ReportCharts.js";
-import { RecordDrill, type Drill } from "./Reports.js";
+import { useRecordDrill } from "./Reports.js";
 
 export type CycleTarget = "fixed" | "loan";
 
 export function OverviewReportCharts({ book, today, openReports }: { book: Book; today: string; openReports(): void }) {
-  const [drill, setDrill] = useState<Drill | null>(null);
+  const { showDrill, drillDialog } = useRecordDrill(book);
   const month = today.slice(0, 7);
   const from = shiftMonth(month, -5) + "-01";
   const result = useCapability<ReportView>("ledger.reports.query", { bookId: book.id, from, to: today, chartDetail: true });
@@ -35,7 +35,7 @@ export function OverviewReportCharts({ book, today, openReports }: { book: Book;
       {series.map(({ currency, charts }) => {
         if (!charts) return null;
         const latest = charts.periods.at(-1);
-        const open: OpenDrill = (title, filters) => setDrill({ title, filters: { ...filters, currency, offset: false } });
+        const open: OpenDrill = (title, filters) => showDrill({ title, filters: { ...filters, currency, offset: false } });
         return (
           <Fragment key={currency}>
             <DistributionChart
@@ -52,7 +52,7 @@ export function OverviewReportCharts({ book, today, openReports }: { book: Book;
           </Fragment>
         );
       })}
-      {drill && <RecordDrill book={book} drill={drill} close={() => setDrill(null)} />}
+      {drillDialog}
     </>
   );
 }
