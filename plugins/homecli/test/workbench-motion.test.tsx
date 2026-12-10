@@ -258,6 +258,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   await mount(<HomecliModule section="" onSection={() => {}} />);
   const pane = (id: string) => outer.querySelector<HTMLElement>(`[data-pane-id="${id}"]`)!;
   const terminalTab = outer.querySelector('[data-testid="homecli-workspace-tabstrip"] [role="tab"]')!;
+  expect(terminalTab.closest(".hu-tabstrip")?.getAttribute("data-appearance")).toBe("framed");
   const focus = (id: string) => act(async () => pane(id).focus());
   const row = (path: string) => outer.querySelector("file-tree-container")?.shadowRoot?.querySelector<HTMLElement>(`[data-item-path="${path}"]`);
   const activeToolCount = () => outer.querySelector('.homecli-tool-group-head[aria-expanded="true"] .homecli-tool-group-count')?.textContent;
@@ -406,6 +407,12 @@ test("工作空间工具可用方向键切换焦点，打开与关闭辅助栏�
 
   const press = (node: HTMLElement, key: string) => act(() => void node.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
   const filesTab = toolTab("文件");
+  const tablist = filesTab.closest<HTMLElement>('[role="tablist"]')!;
+  expect(tablist.classList.contains("hu-segmented-underline")).toBe(true);
+  const last = toolTab("历史");
+  const box = (left: number, right: number) => ({ left, right, top: 0, bottom: 24, width: right - left, height: 24 }) as DOMRect;
+  tablist.getBoundingClientRect = () => box(0, 80);
+  last.getBoundingClientRect = () => box(76, 112);
   await act(() => filesTab.focus());
   await press(filesTab, "ArrowRight");
   await act(() => vi.waitFor(() => expect(document.activeElement).toBe(toolTab("变更"))));
@@ -417,7 +424,8 @@ test("工作空间工具可用方向键切换焦点，打开与关闭辅助栏�
   expect([...filesPanel!.querySelectorAll(".homecli-tool-group-head strong")].map((heading) => heading.textContent)).toEqual(["工作区文件", "Git 变更", "预览与审查"]);
   expect(filesPanel?.querySelector('[role="tabpanel"]')?.getAttribute("aria-label")).toBe("文件");
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
-  await click(toolTab("历史"));
+  await click(last);
+  expect(tablist.scrollLeft).toBe(32);
   expect(outer.querySelector('aside[aria-label="会话历史"]')).not.toBeNull();
   expect(outer.querySelector('aside[aria-label="工作区文件"]')).toBeNull();
   await click(toolTab("历史"));
