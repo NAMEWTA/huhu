@@ -157,7 +157,8 @@ test("次行：分类路径可点进文件夹，逾期用危险色，等待前�
   const badge = meta.querySelector<HTMLButtonElement>('[data-testid="task-path"]')!;
   expect(badge.textContent).toBe("发布");
   expect(badge.getAttribute("aria-label")).toBe("定位分类 工作 / 发布");
-  expect(badge.style.getPropertyValue("--tasks-chip-fill")).toBe("var(--tag-4-bg)");
+  expect(badge.hasAttribute("style")).toBe(false);
+  expect(badge.querySelector<HTMLElement>('[aria-hidden="true"]')?.style.getPropertyValue("--tasks-chip-dot")).toBe("var(--tag-4)");
   expect(meta.querySelector(".tasks-piece.is-danger")?.textContent).toBe("昨天");
   expect(meta.textContent).toContain("解锁 2 项");
   expect(meta.querySelector('[data-testid="task-agent-mark"]')?.textContent).toBe("待派发");
@@ -180,7 +181,8 @@ test("同名分类取最短路径后缀，普通标签规范化后使用相同�
   const tags = (id: string) => [...rowOf(id).querySelectorAll<HTMLElement>('[data-testid="task-tag-badge"]')];
   expect(badge("first").textContent).toBe("A / 项目 / 发布");
   expect(badge("second").dataset["colorSlot"]).toBe("8");
-  expect(badge("second").style.getPropertyValue("--tasks-folder-ink-dark")).toBe("hsl(24 59% 73%)");
+  expect(badge("second").hasAttribute("style")).toBe(false);
+  expect(badge("second").querySelector<HTMLElement>('[aria-hidden="true"]')?.style.getPropertyValue("--tasks-folder-ink-dark")).toBe("hsl(24 59% 73%)");
   expect(badge("root").textContent).toBe("未分类");
   expect(badge("root").hasAttribute("data-color-slot")).toBe(false);
   expect(tags("first").map((tag) => tag.textContent)).toEqual(["#Café", "#QA", "#qa"]);
@@ -208,8 +210,9 @@ test("后续展开：先列 8 项，其余折成「还有 N 项」，展开点�
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
   const lines = () => host.querySelectorAll(".tasks-chain-line");
   expect(lines()).toHaveLength(8);
-  expect(host.querySelector(".tasks-chain > .tasks-text-button")?.textContent).toBe("还有 2 项");
-  await act(async () => host.querySelector<HTMLButtonElement>(".tasks-chain > .tasks-text-button")!.click());
+  const more = host.querySelector<HTMLButtonElement>(".tasks-chain > button")!;
+  expect(more.textContent).toBe("还有 2 项");
+  await act(async () => more.click());
   expect(lines()).toHaveLength(10);
   await act(async () => lines()[0]!.querySelector("button")!.click());
   expect(ctx.onOpenTask).toHaveBeenCalledWith("n0");
