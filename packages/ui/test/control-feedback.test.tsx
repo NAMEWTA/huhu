@@ -207,7 +207,7 @@ test("作者按钮在业务网格中保留名称、焦点引用、表单提交�
     await act(async () => render(!loading, loading));
     expect(ref.current).toBe(button);
     expect(button.disabled).toBe(true);
-    expect(button.getAttribute("aria-busy")).toBe(String(loading));
+    expect(button.getAttribute("aria-busy")).toBe(loading ? "true" : null);
     await act(async () => button.click());
   }
   expect(clicked).toHaveBeenCalledTimes(1);
