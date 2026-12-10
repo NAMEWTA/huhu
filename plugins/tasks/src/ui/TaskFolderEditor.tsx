@@ -21,7 +21,23 @@ export function FolderOptions({ folders }: { folders: readonly Folder[] }) {
   );
 }
 
-export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved }: { edit: FolderEdit; open: boolean; tree: TaskFolderTree; onClose(): void; onClosed(): void; onSaved(folder: TaskFolderWriteResult["folder"]): void }) {
+export function TaskFolderEditor({
+  edit,
+  open,
+  tree,
+  onClose,
+  onClosed,
+  onSaved,
+  resolveReturnFocus,
+}: {
+  edit: FolderEdit;
+  open: boolean;
+  tree: TaskFolderTree;
+  onClose(): void;
+  onClosed(): void;
+  onSaved(folder: TaskFolderWriteResult["folder"]): void;
+  resolveReturnFocus?: (() => HTMLElement | null) | undefined;
+}) {
   const engine = useEngine();
   const treeVersion = useRef(tree.treeVersion).current;
   const folder = edit.mode === "create" ? undefined : edit.folder;
@@ -81,6 +97,7 @@ export function TaskFolderEditor({ edit, open, tree, onClose, onClosed, onSaved 
     <FormDialog
       open={open}
       onClosed={onClosed}
+      resolveReturnFocus={resolveReturnFocus}
       title={title}
       busy={busy}
       onClose={onClose}

@@ -1,54 +1,62 @@
 import type { TaskFolderTree } from "@huhu/contracts";
-import { Button, Dialog } from "@huhu/ui";
+import { ActionMenu, type MenuAction } from "@huhu/ui";
 import { Copy, FolderInput, FolderPlus, Paintbrush, Trash2 } from "lucide-react";
 import { t } from "./i18n.js";
 
 type Folder = TaskFolderTree["folders"][number];
 
+export interface FolderMenuOrigin {
+  folder: Folder | null;
+  anchor: HTMLButtonElement;
+  point?: { x: number; y: number };
+}
+
 export function TaskFolderMenu({
-  folder,
+  origin,
   open,
+  onClose,
   onClosed,
+  resolveReturnFocus,
   onNew,
   onEdit,
   onMove,
   onCopy,
   onDelete,
-  onClose,
 }: {
-  folder: Folder | null;
+  origin: FolderMenuOrigin;
   open: boolean;
+  onClose(): void;
   onClosed(): void;
+  resolveReturnFocus(): HTMLElement | null;
   onNew(parentId: string | null): void;
   onEdit(folder: Folder): void;
   onMove(folder: Folder): void;
   onCopy(folder: Folder): void;
   onDelete(folder: Folder): void;
-  onClose(): void;
 }) {
+  const { folder, anchor, point } = origin;
+  const items: MenuAction[] = [{ id: "create", label: t.folderMenu.create, icon: FolderPlus, run: () => onNew(folder?.id ?? null) }];
+  if (folder) {
+    items.push(
+      { id: "edit", label: t.folderMenu.edit, icon: Paintbrush, run: () => onEdit(folder) },
+      { id: "move", label: t.folderMenu.move, icon: FolderInput, run: () => onMove(folder) },
+      { id: "copy", label: "复制分类", icon: Copy, run: () => onCopy(folder) },
+      { id: "delete", label: "删除分类", icon: Trash2, tone: "danger", run: () => onDelete(folder) },
+    );
+  }
   return (
-    <Dialog open={open} onClosed={onClosed} title={t.folderMenu.title} description={folder ? folder.path.join(" / ") : t.folderRoot} testId="task-folder-menu" onClose={onClose}>
-      <div className="tasks-menu-list" data-testid="task-folder-menu-items">
-        <Button icon={FolderPlus} onClick={() => onNew(folder?.id ?? null)}>
-          {t.folderMenu.create}
-        </Button>
-        {folder ? (
-          <>
-            <Button icon={Paintbrush} onClick={() => onEdit(folder)}>
-              {t.folderMenu.edit}
-            </Button>
-            <Button icon={FolderInput} onClick={() => onMove(folder)}>
-              {t.folderMenu.move}
-            </Button>
-            <Button icon={Copy} onClick={() => onCopy(folder)}>
-              复制分类
-            </Button>
-            <Button icon={Trash2} variant="danger" onClick={() => onDelete(folder)}>
-              删除分类
-            </Button>
-          </>
-        ) : null}
-      </div>
-    </Dialog>
+    <ActionMenu
+      anchor={anchor}
+      {...(point && { point })}
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      onClosed={onClosed}
+      resolveReturnFocus={resolveReturnFocus}
+      label={`${t.folderMenu.title} · ${folder?.path.join(" / ") ?? t.folderRoot}`}
+      data-testid="task-folder-menu"
+      items={items}
+    />
   );
 }

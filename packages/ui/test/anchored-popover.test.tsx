@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ActionMenu } from "../src/components/ActionMenu.js";
 import { AnchoredPopover, placeAnchoredPopover } from "../src/components/AnchoredPopover.js";
 import { Combobox } from "../src/components/Combobox.js";
 import { ContextMenu } from "../src/components/ContextMenu.js";
@@ -99,6 +100,99 @@ test("a closing surface is inert and reopening cancels the pending exit", async 
   await act(() => finishExit());
   expect(document.querySelector(".hu-anchored-popover")).toBe(layer);
   expect(layer.hasAttribute("inert")).toBe(false);
+});
+
+test("an action runs once after the exit and can send focus to its successor", async () => {
+  const run = vi.fn();
+  const disabled = vi.fn();
+  let finishExit!: () => void;
+  const exit = new Promise<void>((resolve) => {
+    finishExit = resolve;
+  });
+
+  function Fixture() {
+    const anchor = useRef<HTMLButtonElement>(null);
+    const successor = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button ref={anchor} onClick={() => setOpen(true)}>
+          入口
+        </button>
+        <button ref={successor}>后继</button>
+        <ActionMenu
+          label="分类"
+          anchor={anchor.current}
+          open={open}
+          onOpenChange={setOpen}
+          items={[
+            { id: "unavailable", label: "不可用", disabled: true, run: disabled },
+            { id: "save", label: "保存", run, resolveNextFocus: () => successor.current },
+          ]}
+        />
+      </>
+    );
+  }
+
+  await act(() => root.render(<Fixture />));
+  await act(() => host.querySelector("button")!.click());
+  const action = document.querySelector<HTMLButtonElement>('[data-menu-action="save"]')!;
+  expect(document.activeElement).toBe(action);
+  const layer = action.closest<HTMLElement>(".hu-anchored-popover")!;
+  Object.defineProperty(layer, "getAnimations", { value: () => [{ finished: exit }] });
+  await act(() => {
+    action.click();
+    action.click();
+  });
+  expect(layer.hasAttribute("inert")).toBe(true);
+  expect(run).not.toHaveBeenCalled();
+  await act(() => finishExit());
+  expect(disabled).not.toHaveBeenCalled();
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(layer.isConnected).toBe(false);
+  expect(document.activeElement).toBe(host.querySelector("button:last-of-type"));
+});
+
+test.each(["removed", "hidden"] as const)("a %s invoker closes the menu and returns focus to the author's fallback", async (state) => {
+  const dismissed = vi.fn();
+  const closed = vi.fn();
+  function Fixture({ unavailable }: { unavailable: boolean }) {
+    const anchor = useRef<HTMLButtonElement>(null);
+    const successor = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        {unavailable && state === "removed" ? null : (
+          <button ref={anchor} hidden={unavailable} onClick={() => setOpen(true)}>
+            入口
+          </button>
+        )}
+        <button ref={successor}>后继</button>
+        <ActionMenu
+          label="分类"
+          anchor={anchor.current}
+          open={open}
+          onOpenChange={(next) => {
+            dismissed(next);
+            setOpen(next);
+          }}
+          onClosed={closed}
+          resolveReturnFocus={() => successor.current}
+          items={[{ id: "save", label: "保存", run: vi.fn() }]}
+        />
+      </>
+    );
+  }
+
+  const render = (unavailable: boolean) => act(() => root.render(<Fixture unavailable={unavailable} />));
+  await render(false);
+  await act(() => host.querySelector("button")!.click());
+  expect(document.activeElement?.textContent).toBe("保存");
+  await render(true);
+  expect(dismissed).toHaveBeenCalledExactlyOnceWith(false);
+  expect(closed).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('[role="menu"]')).toBeNull();
+  expect(document.activeElement).toBe(host.querySelector("button:last-of-type"));
 });
 
 test("Tab focus keeps the combobox closed; arrows open and Enter selects", async () => {

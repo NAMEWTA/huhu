@@ -372,3 +372,40 @@ dialog.hu-modal[data-closing] {
     transition-behavior: allow-discrete;
   }
 }
+
+.hu-action-menu {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: min(190px, var(--hu-popup-max-width, 190px));
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-popover);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+  overflow: auto;
+}
+.hu-action-menu > [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-compact-h);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  text-align: start;
+}
+.hu-action-menu > [role="menuitem"][data-tone="danger"] {
+  color: var(--danger-text);
+}
+.hu-action-menu > [role="menuitem"]:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--muted-bg);
+  outline-offset: -2px;
+}
+:root[data-density="touch"] .hu-action-menu > [role="menuitem"] {
+  min-block-size: var(--control-hit-size);
+}
+@media (pointer: coarse) {
+  .hu-action-menu > [role="menuitem"] {
+    min-block-size: var(--control-hit-size);
+  }
+}
