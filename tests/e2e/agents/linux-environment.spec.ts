@@ -223,6 +223,7 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await openWorkbench();
     await openLauncher();
     await launcher.getByRole("radio", { name: "Codex", exact: true }).check();
+    await launcher.getByText("启动选项", { exact: true }).press("Enter");
     await launcher.getByRole("combobox", { name: "启动环境", exact: true }).selectOption(profile.id);
     await expect(launcher).not.toContainText("fixture-ordinary");
     expect(existsSync(proof)).toBe(false);
