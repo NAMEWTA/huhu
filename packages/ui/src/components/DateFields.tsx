@@ -126,6 +126,18 @@ function ClearDate({ label, anchor, onClear }: { label: string; anchor: RefObjec
   );
 }
 
+function CalendarDialog({ open, label, children }: { open: boolean; label: string; children: ReactNode }) {
+  // An interrupted exit keeps the old grid mounted. Each opening starts from
+  // the field's committed date, even when the previous grid is still present.
+  const [session, setSession] = useState({ open, key: 0 });
+  if (open !== session.open) setSession({ open, key: open ? session.key + 1 : session.key });
+  return (
+    <Dialog key={session.key} className="hu-date-popup" aria-label={label} aria-labelledby="">
+      {children}
+    </Dialog>
+  );
+}
+
 function CalendarPopover({
   anchor,
   control,
@@ -160,9 +172,9 @@ function CalendarPopover({
         <ButtonContext.Provider value={null}>
           <LabelContext.Provider value={null}>
             <TextContext.Provider value={null}>
-              <Dialog className="hu-date-popup" aria-label={label} aria-labelledby="">
+              <CalendarDialog open={open} label={label}>
                 {children}
-              </Dialog>
+              </CalendarDialog>
             </TextContext.Provider>
           </LabelContext.Provider>
         </ButtonContext.Provider>
