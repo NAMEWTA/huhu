@@ -181,11 +181,11 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     await calendarTrigger(due).click();
     const month = page.locator(".hu-date-navigation select.hu-date-month-picker");
     await expect(month).toBeVisible();
+    await expect.poll(() => month.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(28);
     const nav = await month.evaluate((element) => {
       const style = getComputedStyle(element);
-      return { height: element.getBoundingClientRect().height, alignItems: style.alignItems, paddingTop: parseFloat(style.paddingTop), paddingBottom: parseFloat(style.paddingBottom) };
+      return { alignItems: style.alignItems, paddingTop: parseFloat(style.paddingTop), paddingBottom: parseFloat(style.paddingBottom) };
     });
-    expect(nav.height).toBeGreaterThanOrEqual(28);
     if (supported) expect(nav).toMatchObject({ alignItems: "center", paddingTop: 0, paddingBottom: 0 });
     const yearOf = (select: Locator) => select.evaluate((element) => Number((element as HTMLSelectElement).selectedOptions[0]!.textContent!.match(/\d{4}/)![0]));
     const currentYear = await yearOf(month);
