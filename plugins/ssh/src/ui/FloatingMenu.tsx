@@ -50,7 +50,8 @@ export function FloatingMenu({
         icon={icon}
         label={label}
         size={16}
-        className={`ssh-tool-button ${className}`.trim()}
+        controlSize="compact"
+        className={className}
         {...(rowAction && { rowAction })}
         aria-haspopup="menu"
         aria-expanded={open && !disabled}

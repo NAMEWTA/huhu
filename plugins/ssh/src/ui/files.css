@@ -447,14 +447,9 @@
     border-block-end: 1px solid var(--line);
   }
 
-  /* 抽屉行高约 28px：行末菜单按钮与名称按钮都收到 24px。 */
+  /* 文件名保留紧凑行高；菜单按钮随共享控件密度。 */
   .ssh-files-compact .ssh-file-table .ssh-file-name {
     min-block-size: 24px;
-  }
-
-  .ssh-files-compact .ssh-file-table td:last-child .ssh-tool-button {
-    inline-size: 24px;
-    block-size: 24px;
   }
 
   .ssh-files-compact .ssh-file-table th {

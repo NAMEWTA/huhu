@@ -127,6 +127,9 @@ test("勾选文件后在列表原位出现批量栏，清除后收起；属性�
   expect(panel.querySelector("[aria-label='已选文件']")).toBeNull();
   expect(selectAll.checked).toBe(false);
 
+  const operation = panel.querySelector('[aria-label="操作 notes.txt"]')!;
+  expect(operation.closest("[data-row-actions]")?.getAttribute("data-testid")).toBe("files-row");
+  expect(operation.getAttribute("data-row-action")).toBe("on-interaction");
   await toggleMenu(panel, "操作 notes.txt");
   const rowMenu = menuByName("操作 notes.txt");
   expect([...rowMenu.children].map((node) => (node.tagName === "HR" ? "—" : node.textContent))).toEqual(["编辑", "下载", "—", "属性", "重命名", "—", "删除"]);

@@ -22,7 +22,9 @@
     transition:
       opacity var(--motion-opacity-fast) var(--ease-out),
       background-color var(--motion-fast) var(--ease-out),
-      color var(--motion-fast) var(--ease-out);
+      border-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out),
+      scale var(--motion-fast) var(--ease-spring-snappy);
   }
   [data-row-actions]:is(:hover, :focus-within) .hu-icon-btn[data-row-action="on-interaction"],
   [data-row-actions] .hu-icon-btn[data-row-action="on-interaction"]:is([aria-pressed="true"], [aria-expanded="true"]) {
