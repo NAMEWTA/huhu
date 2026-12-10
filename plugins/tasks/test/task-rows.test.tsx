@@ -286,3 +286,39 @@ test("分组标题整行可折叠并显示条数", async () => {
   expect(host.querySelector<HTMLElement>(".tasks-groupbox")!.hidden).toBe(true);
   expect(host.querySelector(".tasks-group-title button")?.getAttribute("aria-expanded")).toBe("false");
 });
+
+test("长分组末行保留原生焦点，详情与批量选中分别更新行状态", async () => {
+  const tasks = Array.from({ length: 34 }, (_, index) => makeTask(`row-${index}`));
+  const last = tasks[33]!;
+  const renderGroup = (context: RowContext) =>
+    mount(
+      <TaskGroup id="long" label="任务" count={tasks.length} collapsed={false} onToggle={vi.fn()}>
+        {tasks.map((task) => <TaskRow key={task.id} task={task} ctx={context} />)}
+      </TaskGroup>,
+    );
+
+  await renderGroup(ctx);
+  const button = title(last.id);
+  const shell = button.closest(".tasks-swipe")!;
+  button.focus();
+  await act(async () => button.click());
+  expect(ctx.onOpen).toHaveBeenCalledExactlyOnceWith(last);
+
+  await renderGroup({ ...ctx, selectedId: last.id });
+  expect(title(last.id)).toBe(button);
+  expect(document.activeElement).toBe(button);
+  expect(button.getAttribute("aria-current")).toBe("true");
+  expect(shell.hasAttribute("data-selected")).toBe(true);
+
+  const toggle = vi.fn();
+  await renderGroup({ ...ctx, selection: { eligible: new Set([last.id]), selected: new Set([last.id]), toggle } });
+  const checkbox = rowOf(last.id).querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(checkbox.checked).toBe(true);
+  expect(button.hasAttribute("aria-current")).toBe(false);
+  expect(shell.hasAttribute("data-selected")).toBe(true);
+  await act(async () => checkbox.click());
+  expect(toggle).toHaveBeenCalledExactlyOnceWith(last);
+
+  await renderGroup(ctx);
+  expect(shell.hasAttribute("data-selected")).toBe(false);
+});
