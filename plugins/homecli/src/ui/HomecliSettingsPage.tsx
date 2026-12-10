@@ -1,6 +1,6 @@
-import { IconButton, Button, ChoiceSwitch, Select, SettingsGroup, SettingsRow, useWorkbenchFeedback } from "@huhu/ui";
+import { controlMotion, IconButton, Button, ChoiceSwitch, Select, SettingsGroup, SettingsRow, useWorkbenchFeedback } from "@huhu/ui";
 import { host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
-import { ChevronDown, ExternalLink, RefreshCw, X } from "lucide-react";
+import { ChevronRight, ExternalLink, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AGENT_CATALOG, entryOf, isEnabled, renderCommandLine, type AgentCatalogEntry, type AgentSettingsEntry, type AgentSettingsFile } from "../shared/index.js";
 import { HcMachinesDialog } from "./HcMachinesDialog.js";
@@ -223,7 +223,7 @@ function AgentRow({
     <article className={`homecli-row${enabled ? "" : " off"}`} data-testid="homecli-provider-row" data-provider={entry.id}>
       <header className="homecli-row-head">
         <Button variant="ghost" type="button" className="homecli-row-main" aria-expanded={open} onClick={onToggleOpen}>
-          <ChevronDown size={14} aria-hidden />
+          <ChevronRight className={controlMotion.chevron} size={14} aria-hidden />
           <AgentIcon id={entry.id} size={20} name={entry.displayName} />
           <span className="homecli-row-title">
             <strong>

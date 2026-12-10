@@ -16,6 +16,25 @@
     color: var(--text);
   }
 }
+@media (hover: hover) and (pointer: fine) {
+  [data-row-actions] .hu-icon-btn[data-row-action="on-interaction"] {
+    opacity: 0;
+    transition:
+      opacity var(--motion-opacity-fast) var(--ease-out),
+      background-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out);
+  }
+  [data-row-actions]:is(:hover, :focus-within) .hu-icon-btn[data-row-action="on-interaction"],
+  [data-row-actions] .hu-icon-btn[data-row-action="on-interaction"]:is([aria-pressed="true"], [aria-expanded="true"]) {
+    opacity: 1;
+  }
+}
+@media (pointer: coarse) {
+  .hu-icon-btn[data-row-action] {
+    min-inline-size: var(--control-hit-size);
+    min-block-size: var(--control-hit-size);
+  }
+}
 .badge-neutral {
   background: var(--muted-bg);
   color: var(--muted);

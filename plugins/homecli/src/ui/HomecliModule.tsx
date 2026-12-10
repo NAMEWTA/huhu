@@ -1773,7 +1773,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const mainTools = (
     <div className="homecli-space-toolbar" data-control-toolbar>
       <ChoiceSegmented
-        className="homecli-space-views"
+        appearance="underline"
         label="工作空间工具"
         items={spaceViews.map((item) => ({ ...item, disabled: toolsDisabled }))}
         value={aux ?? ""}
@@ -2226,6 +2226,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                   <TabStrip
                     idBase={tabsId}
                     label="工作区标签"
+                    appearance="framed"
                     tabs={visibleTabs.filter(({ pane }) => hasPane(pane)).map(tabDisplay)}
                     activeId={preview || !tab || !hasPane(tab.pane) ? null : tab.id}
                     tabTestId="workspace-tab"
@@ -2492,7 +2493,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
                 actions={
                   aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || remoteOnline) && localWritable && worktreeSpace !== toolSpace.id ? (
-                    <Hint label={<span data-homecli-worktree-hint>新建 Git 工作树</span>}>
+                    <Hint label="新建 Git 工作树" dismiss="instant">
                       <IconButton ref={fileWorktreeTrigger} type="button" icon={FolderTree} label="新建 Git 工作树" size={16} onClick={() => showWorktrees(toolSpace.id)} />
                     </Hint>
                   ) : undefined

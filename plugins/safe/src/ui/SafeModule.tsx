@@ -1,6 +1,6 @@
 import type { ModuleProps } from "@huhu/workbench";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { Badge, Button, DataTable, EmptyState, Field, PageHead, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
+import { controlMotion, Badge, Button, DataTable, EmptyState, Field, PageHead, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { History, Lock, Settings, Unlock as UnlockIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -235,13 +235,14 @@ function Setup({ onSetup, error }: { onSetup(p: string): void; error: string | n
   const [ok, setOk] = useState(false);
   const valid = [...pw].length >= 10 && pw === pw2 && ok;
   return (
-    <div className="hu-safe-locked" data-testid="safe-setup">
+    <div className={`safe-auth ${controlMotion.fadeIn}`} data-testid="safe-setup">
       <div className="safe-lock-icon">
         <Lock size={31} aria-hidden />
       </div>
       <h2>{t.setupTitle}</h2>
       <p role="note">{t.warning}</p>
       <form
+        className="safe-auth-form"
         onSubmit={(e) => {
           e.preventDefault();
           if (valid) onSetup(pw);
@@ -298,12 +299,13 @@ function UnlockScreen({ onUnlock, error, cooldown, statusTime, refreshStatus }: 
     if (!reduced) input.current.animate?.([{ translate: "0" }, { translate: "-4px" }, { translate: "3px" }, { translate: "0" }], { duration: 160, easing: "ease-out" });
   }, [error, reduced, unlocking]);
   return (
-    <div className="hu-safe-locked" data-testid="safe-locked">
+    <div className={`safe-auth ${controlMotion.fadeIn}`} data-testid="safe-locked">
       <div className="safe-lock-icon">
         <Lock size={31} aria-hidden />
       </div>
       <h2>{t.lockedTitle}</h2>
       <form
+        className="safe-auth-form"
         onSubmit={(e) => {
           e.preventDefault();
           if (pending.current || !pw || seconds > 0) return;

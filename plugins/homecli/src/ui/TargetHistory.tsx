@@ -106,7 +106,7 @@ export function TargetHistory({
         {visible?.length === 0 ? <p role="status">当前 Space 没有匹配的会话。</p> : null}
         <ul className="homecli-history-rows" aria-busy={connected && !panelRows}>
           {visible?.map((row) => (
-            <li key={row.sourceId} className="homecli-history-list-row" data-testid="history-item">
+            <li key={row.sourceId} className="homecli-history-list-row" data-row-actions="" data-testid="history-item">
               <Button variant="ghost" type="button" className="homecli-history-entry" aria-expanded={selected === row.sourceId} onClick={() => setSelected(selected === row.sourceId ? undefined : row.sourceId)}>
                 <AgentIcon id={row.provider} />
                 <strong data-testid="history-title">
@@ -127,6 +127,7 @@ export function TargetHistory({
                   label={row.pinned ? `取消固定 ${row.title}` : `固定会话 ${row.title}`}
                   aria-pressed={row.pinned}
                   controlSize="compact"
+                  rowAction="on-interaction"
                   disabled={!view?.writable || busy}
                   onClick={() =>
                     void perform(async () => {

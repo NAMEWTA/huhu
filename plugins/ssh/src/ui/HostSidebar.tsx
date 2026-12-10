@@ -1,5 +1,5 @@
-import { ActionMenu as CoreActionMenu, Button, EmptyState, IconButton, SearchBox } from "@huhu/ui";
-import { ChevronDown, Clock, Command, Ellipsis, Play, Plus, Server, Settings2, Zap } from "lucide-react";
+import { controlMotion, ActionMenu as CoreActionMenu, Button, EmptyState, IconButton, SearchBox } from "@huhu/ui";
+import { ChevronRight, Clock, Command, Ellipsis, Play, Plus, Server, Settings2, Zap } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { directoryGroupPath, hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
 import type { ConnectionStatus } from "../shared/trust.js";
@@ -71,6 +71,11 @@ export function connectionTone(state: ConnectionStatus["state"] | undefined) {
   }
 }
 
+export function ConnectionDot({ tone, label }: { tone: ReturnType<typeof connectionTone>; label?: string }) {
+  const busy = tone === "busy";
+  return <span className={`ssh-dot${busy ? " hu-status-pulse" : ""}`} data-tone={tone} data-pulse={busy ? "brief" : undefined} role={label ? "img" : undefined} aria-label={label} />;
+}
+
 export function HostSidebar({
   hosts,
   directory,
@@ -123,7 +128,7 @@ export function HostSidebar({
     const tone = pending.has(host.id) ? "busy" : connectionTone(statuses.get(host.id)?.state);
     const state = { on: "已连接", busy: "连接中", off: "不可达", idle: "未连接" }[tone];
     return (
-      <li key={host.id} className="ssh-host-row" data-selected={selected === host.id}>
+      <li key={host.id} className={`ssh-host-row ${controlMotion.highlight}`} data-row-actions="" data-selected={selected === host.id}>
         <ActionMenu
           label={`${host.name}的操作`}
           actions={[
@@ -153,13 +158,13 @@ export function HostSidebar({
                 open(event.currentTarget, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
               }}
             >
-              <span className="ssh-dot" data-tone={tone} role="img" aria-label={state} />
+              <ConnectionDot tone={tone} label={state} />
               <strong>{host.name}</strong>
               <code>{host.host}</code>
             </Button>
           )}
         </ActionMenu>
-        <IconButton className="ssh-host-play" icon={Play} label={`连接 ${host.name}`} onClick={() => onConnect(host)} />
+        <IconButton icon={Play} rowAction="on-interaction" label={`连接 ${host.name}`} onClick={() => onConnect(host)} />
       </li>
     );
   }
@@ -174,7 +179,7 @@ export function HostSidebar({
       <nav className="ssh-host-tree" aria-label="主机目录">
         {terms.length === 0 && recentHosts.length > 0 && (
           <section aria-label="最近">
-            <h3 className="ssh-group-head">
+            <h3 className={`ssh-group-head ${controlMotion.highlight}`}>
               <Clock size={13} aria-hidden /> 最近
             </h3>
             <ul>{recentHosts.slice(0, 5).map(hostRow)}</ul>
@@ -188,7 +193,7 @@ export function HostSidebar({
               <Button
                 variant="ghost"
                 type="button"
-                className="ssh-group-head"
+                className={`ssh-group-head ${controlMotion.highlight}`}
                 aria-expanded={expanded}
                 onClick={() =>
                   setCollapsed((current) => {
@@ -199,7 +204,7 @@ export function HostSidebar({
                   })
                 }
               >
-                <ChevronDown size={12} aria-hidden />
+                <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
                 <span>{directoryGroupPath(groups, groupId) || "未分组"}</span>
                 <span className="ssh-group-count">{list.length}</span>
               </Button>
@@ -209,12 +214,12 @@ export function HostSidebar({
         })}
         {temporary.length > 0 && terms.length === 0 && (
           <section aria-label="临时主机">
-            <h3 className="ssh-group-head">临时</h3>
+            <h3 className={`ssh-group-head ${controlMotion.highlight}`}>临时</h3>
             <ul>
               {temporary.map(({ id, name, selected, activate }) => (
                 <li className="ssh-host-row" key={id} data-selected={selected}>
                   <Button variant="ghost" type="button" className="ssh-host-select" aria-current={selected} data-autofocus={selected || undefined} onClick={activate}>
-                    <span className="ssh-dot" data-tone="idle" />
+                    <ConnectionDot tone="idle" />
                     <strong>{name}</strong>
                   </Button>
                 </li>

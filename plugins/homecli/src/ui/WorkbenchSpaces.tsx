@@ -1,6 +1,6 @@
-import { Button, EmptyState, Hint, IconButton } from "@huhu/ui";
+import { controlMotion, Button, EmptyState, Hint, IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { ChevronDown, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
+import { ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { MachineStatus } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
@@ -84,7 +84,15 @@ function ProjectCheckout({
   return (
     <li>
       <div className="homecli-project-checkout-row">
-        <IconButton icon={ChevronDown} controlSize="compact" className="homecli-chrome-button homecli-tree-toggle" label={`${open ? "收起" : "展开"} ${label} 的会话`} aria-expanded={open} onClick={() => setOpen(!open)} />
+        <IconButton
+          icon={ChevronRight}
+          iconClassName={controlMotion.chevron}
+          controlSize="compact"
+          className="homecli-chrome-button homecli-tree-toggle"
+          label={`${open ? "收起" : "展开"} ${label} 的会话`}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        />
         <Button
           variant="ghost"
           type="button"
@@ -166,7 +174,15 @@ function SpaceRow({
   return (
     <li>
       <div className="homecli-space-row">
-        <IconButton icon={ChevronDown} label={`${open ? "收起" : "展开"} ${space.name} 项目`} controlSize="compact" className="homecli-chrome-button homecli-tree-toggle" aria-expanded={open} onClick={() => setOpen(!open)} />
+        <IconButton
+          icon={ChevronRight}
+          iconClassName={controlMotion.chevron}
+          label={`${open ? "收起" : "展开"} ${space.name} 项目`}
+          controlSize="compact"
+          className="homecli-chrome-button homecli-tree-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        />
         <SpaceActionsMenu
           space={space}
           remote={remote}
@@ -331,7 +347,7 @@ export function WorkbenchSpaces({
             <section key={id} aria-label={name}>
               <header className="homecli-machine-row">
                 <Button variant="ghost" type="button" className="homecli-machine-name" aria-expanded={open} onClick={toggle}>
-                  <ChevronDown size={12} aria-hidden />
+                  <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
                   {machine ? <Server size={16} aria-hidden /> : <Monitor size={16} aria-hidden />}
                   <span>{name}</span>
                 </Button>

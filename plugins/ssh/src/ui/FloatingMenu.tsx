@@ -13,6 +13,7 @@ export type MenuItem = {
   /** 禁用或状态说明，悬停时显示。 */
   title?: string;
   testId?: string;
+  rowAction?: "on-interaction";
 };
 export type MenuEntry = MenuItem | "separator" | { heading: string };
 
@@ -24,6 +25,7 @@ export function FloatingMenu({
   disabled = false,
   className = "",
   testId,
+  rowAction,
 }: {
   label: string;
   entries: readonly MenuEntry[];
@@ -32,6 +34,7 @@ export function FloatingMenu({
   disabled?: boolean;
   className?: string;
   testId?: string;
+  rowAction?: "on-interaction";
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -48,6 +51,7 @@ export function FloatingMenu({
         label={label}
         size={16}
         className={`ssh-tool-button ${className}`.trim()}
+        {...(rowAction && { rowAction })}
         aria-haspopup="menu"
         aria-expanded={open && !disabled}
         aria-controls={open && !disabled ? id : undefined}

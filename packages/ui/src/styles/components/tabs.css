@@ -264,3 +264,81 @@
   padding-inline-start: var(--space-5);
   list-style: disc;
 }
+
+.hu-tabstrip[data-appearance="framed"] {
+  --hu-tab-height: 38px;
+}
+.hu-tabstrip[data-appearance="framed"] .hu-tabstrip-list {
+  align-items: center;
+  gap: 3px;
+  padding: 4px 10px;
+}
+.hu-tabstrip[data-appearance="framed"] .hu-tabstrip-item {
+  min-inline-size: 0;
+  max-inline-size: min(16rem, 100%);
+  block-size: auto;
+  min-block-size: 30px;
+  border: 1px solid transparent;
+}
+.hu-tabstrip[data-appearance="framed"] .hu-tabstrip-item[data-selected] {
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
+.hu-tabstrip[data-appearance="framed"] .hu-tabstrip-item > [role="tab"] {
+  align-self: stretch;
+  block-size: auto;
+  padding-inline: var(--space-2);
+}
+.hu-tabstrip[data-appearance="framed"] .hu-tabstrip-tools {
+  gap: 2px;
+}
+
+.hu-segmented-underline {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  overflow-x: auto;
+}
+.hu-segmented-underline > button {
+  flex: none;
+  min-block-size: var(--control-h);
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+.hu-segmented-underline > button[aria-selected="true"] {
+  color: var(--accent-text);
+}
+.hu-segmented-underline > .hu-segmented-indicator,
+.hu-segmented-underline:not([data-measured]) > button[aria-selected="true"]::after {
+  position: absolute;
+  inset-block: auto 0;
+  block-size: 2px;
+  border-radius: 0;
+  background: var(--accent-strong);
+  box-shadow: none;
+}
+.hu-segmented-underline:not([data-measured]) > button[aria-selected="true"]::after {
+  inset-inline: 0;
+  content: "";
+}
+.hu-segmented-underline > button:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (forced-colors: active) {
+  .hu-tabstrip[data-appearance="framed"] .hu-tabstrip-item[data-selected] {
+    border-color: Highlight;
+  }
+
+  .hu-segmented-underline > .hu-segmented-indicator,
+  .hu-segmented-underline:not([data-measured]) > button[aria-selected="true"]::after {
+    border-block-end: 2px solid Highlight;
+  }
+}
+@media (pointer: coarse) {
+  .hu-tabstrip[data-appearance="framed"] .hu-tabstrip-item,
+  .hu-segmented-underline > button {
+    min-block-size: var(--control-hit-size);
+  }
+}
