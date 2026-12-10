@@ -75,6 +75,7 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
     <FormDialog
       open
       title={row ? "编辑流水" : "记一笔"}
+      compact
       className="ledger-record-form"
       error={action.error}
       onClose={() => {
@@ -114,7 +115,7 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
               </LedgerField>
               {type === "transfer" && (
                 <LedgerField label="转入实际金额">
-                  <input className="ledger-transfer-field" name="toAmount" inputMode="decimal" defaultValue={previous?.type === "transfer" ? ledgerMinorToDecimal(previous.toAmountMinor, previous.toCurrency) : ""} />
+                  <input name="toAmount" inputMode="decimal" defaultValue={previous?.type === "transfer" ? ledgerMinorToDecimal(previous.toAmountMinor, previous.toCurrency) : ""} />
                 </LedgerField>
               )}
             </>

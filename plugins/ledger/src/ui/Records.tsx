@@ -428,7 +428,7 @@ export function RecordsSection({
         </div>
       ) : (
         <form className="ledger-record-filters" role="search" aria-label="筛选流水" onSubmit={(event) => event.preventDefault()}>
-          <div className="hu-toolbar">
+          <div className="hu-toolbar" data-control-toolbar="">
             {searchField}
             {rangeField}
             {pickers}
@@ -580,7 +580,7 @@ export function RecordsSection({
         onClose={() => setFilterOpen(false)}
         dismissOnBackdrop
         main={
-          <div className="hu-stack">
+          <div className="hu-stack" data-control-toolbar="">
             {searchField}
             {rangeField}
             {pickers}

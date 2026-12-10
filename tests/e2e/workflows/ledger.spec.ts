@@ -157,7 +157,8 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
     const selectBill = async (source: string, fileName: string) => {
       await ledger.getByRole("button", { name: "导入账单", exact: true }).click();
       const wizard = page.getByRole("dialog", { name: "导入账单" });
-      await wizard.getByLabel("账单文件", { exact: true }).setInputFiles(path.resolve(import.meta.dirname, "../../fixtures/ledger", fileName));
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), wizard.getByRole("button", { name: "选择文件", exact: true }).press("Enter")]);
+      await chooser.setFiles(path.resolve(import.meta.dirname, "../../fixtures/ledger", fileName));
       await expect(wizard.getByLabel("账单来源", { exact: true })).toHaveValue(source);
       await wizard.getByRole("button", { name: "预览账单", exact: true }).click();
       await expect(wizard.getByRole("heading", { name: "核对账单" })).toBeFocused();
@@ -183,7 +184,7 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
     await pane.getByRole("button", { name: "应用处理" }).click();
     await expect(pane.getByRole("status")).toContainText("1 跳过");
     await pane.getByRole("button", { name: "返回修改文件来源" }).click();
-    await expect(pane.getByLabel("账单文件", { exact: true })).toBeFocused();
+    await expect(pane.getByRole("button", { name: "选择文件", exact: true })).toBeFocused();
     await pane.getByRole("button", { name: "返回核对" }).click();
     await expect(pane.getByRole("status")).toContainText("1 跳过");
     const checked = pane.getByRole("checkbox", { name: "导入第 4 行" });

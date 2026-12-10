@@ -186,9 +186,13 @@ test("导入向导用分步条的四步：选择账单、核对账单、处理�
   expect(labels).toEqual(["1/4 选择账单", "2/4 核对账单", "3/4 处理账单行", "4/4 导入结果"]);
   expect(activePanel()?.getAttribute("data-step")).toBe("source");
   const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]')!;
-  expect(fileInput.labels?.[0]?.textContent).toBe("账单文件");
-  expect(fileInput.tabIndex).toBe(0);
-  expect(activePanel()?.textContent).toContain("选择文件");
+  const chooser = button("选择文件")!;
+  const invokePicker = vi.spyOn(fileInput, "click");
+  expect(fileInput.hidden).toBe(true);
+  expect(chooser.tabIndex).toBe(0);
+  expect(document.activeElement).toBe(chooser);
+  await click(chooser);
+  expect(invokePicker).toHaveBeenCalledOnce();
   expect(activePanel()?.textContent).not.toContain("bill.csv");
   await chooseFile();
   expect(activePanel()?.textContent?.match(/bill\.csv/g)).toEqual(["bill.csv"]);
@@ -474,7 +478,7 @@ test("窄屏改变类型和金额立即筛选，并用账本唯一币种解释�
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     return new DOMRect(0, 0, this.classList.contains("ledger-content") ? 640 : 0, 0);
   });
-  await act(() =>
+  await act(async () =>
     root.render(
       <MotionProvider preference="reduced">
         <RecordsSection
@@ -493,11 +497,14 @@ test("窄屏改变类型和金额立即筛选，并用账本唯一币种解释�
   await click(button("下一页"));
   await click(host.querySelector('input[aria-label="选择第 1 行"]'));
   await click(button("筛选"));
-  await click(button("按类型筛选"));
+  const typeTrigger = button("按类型筛选")!;
+  await click(typeTrigger);
   const picker = host.querySelector<HTMLElement>('[role="dialog"][aria-label="按类型筛选"]')!;
   await click([...picker.querySelectorAll("label")].find((entry) => entry.textContent?.trim() === "收入")?.querySelector("input"));
   expect(harness.recordQueries.at(-1)).toMatchObject({ page: 1, filters: { types: ["income"] } });
   await click([...picker.querySelectorAll("button")].find((element) => element.textContent === "完成"));
+  expect(document.activeElement).toBe(typeTrigger);
+  expect(typeTrigger.getAttribute("aria-expanded")).toBe("false");
   const min = host.querySelector<HTMLInputElement>('dialog input[name="min"]')!;
   await act(async () => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -519,7 +526,7 @@ test("搜索换请求期间保留同一笔流水的菜单，复制使用最新�
   });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const mount = () =>
-    act(() =>
+    act(async () =>
       root.render(
         <MotionProvider preference="reduced">
           <RecordsSection
