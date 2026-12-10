@@ -23,11 +23,11 @@ export interface ActionMenuProps extends Omit<AnchoredPopoverProps, "children" |
 
 /** Authors supply commands. The menu owns selection, close ordering, keyboard traversal and focus. */
 export function ActionMenu({ items, label, open, anchor, className = "", onOpenChange, onClosed, resolveReturnFocus, ...props }: ActionMenuProps) {
-  const pending = useRef<MenuAction | null>(null);
+  const pending = useRef<{ item: MenuAction; restoreFocus(): void } | null>(null);
   const active = useCrossfadePaneActive();
   useLayoutEffect(() => {
-    if (open) pending.current = null;
-  }, [open, anchor]);
+    if (open && pending.current) onOpenChange(false);
+  }, [open, onOpenChange]);
 
   return (
     <ContextMenu
@@ -35,7 +35,7 @@ export function ActionMenu({ items, label, open, anchor, className = "", onOpenC
       anchor={anchor}
       className={`hu-action-menu ${className}`.trim()}
       aria-label={label}
-      open={open}
+      open={open && !pending.current}
       resolveReturnFocus={resolveReturnFocus}
       onOpenChange={onOpenChange}
       onClosed={() => {
@@ -43,9 +43,9 @@ export function ActionMenu({ items, label, open, anchor, className = "", onOpenC
         pending.current = null;
         onClosed?.();
         if (!chosen || !active) return;
-        restoreOverlayFocus(anchor, resolveReturnFocus);
-        chosen.run();
-        if (chosen.resolveNextFocus) queueMicrotask(() => restoreOverlayFocus(chosen.resolveNextFocus?.()));
+        chosen.restoreFocus();
+        chosen.item.run();
+        if (chosen.item.resolveNextFocus) queueMicrotask(() => restoreOverlayFocus(chosen.item.resolveNextFocus?.()));
       }}
     >
       {items.map((item) => {
@@ -61,7 +61,7 @@ export function ActionMenu({ items, label, open, anchor, className = "", onOpenC
             tabIndex={-1}
             onClick={() => {
               if (!open || disabled || pending.current) return;
-              pending.current = item;
+              pending.current = { item, restoreFocus: () => restoreOverlayFocus(anchor, resolveReturnFocus) };
               onOpenChange(false);
             }}
           >
