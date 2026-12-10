@@ -1636,7 +1636,6 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       const dialog = page.getByRole("dialog", { name: title, exact: true });
       await expect(dialog.locator("[data-run-id]")).toHaveAttribute("data-run-id", runId);
       const dialogResult = dialog.getByTestId("managed-run-result");
-      if (!(await dialogResult.isVisible())) await dialog.getByRole("button", { name: "展开结果", exact: true }).click();
       await expect(dialogResult).toContainText(result, { timeout: 45_000 });
       await page.keyboard.press("Escape");
       await expect(listedRun).toBeFocused();
@@ -1644,7 +1643,8 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       await dialog.getByRole("button", { name: "打开原任务" }).click();
       const row = page.getByTestId("managed-task-run");
       await expect(row).toHaveAttribute("data-run-id", runId);
-      if (!(await row.getByTestId("managed-run-result").isVisible())) await row.getByRole("button", { name: "展开结果", exact: true }).click();
+      const expand = row.getByRole("button", { name: "展开结果", exact: true });
+      if (await expand.isVisible()) await expand.click();
       await expect(row.getByTestId("managed-run-result")).toContainText(result);
       const task = await call<TaskDto>("tasks.read", { id: taskId });
       expect(task).toMatchObject({ status: "open", origin: { kind: "inbox", captureId: capture.id } });
