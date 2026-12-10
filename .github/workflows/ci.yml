@@ -16,7 +16,7 @@ jobs:
       matrix:
         os: [windows-2022, macos-15, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -96,6 +96,8 @@ jobs:
         run: dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --reporter=list,json,github'
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/journeys.json
+      - if: runner.os != 'Linux'
+        run: pnpm exec playwright install chromium
       - if: runner.os != 'Linux'
         run: pnpm e2e --reporter=list,json
         env:

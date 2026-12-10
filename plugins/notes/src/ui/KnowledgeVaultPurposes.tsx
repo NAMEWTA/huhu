@@ -150,7 +150,7 @@ function VaultPurposeForm({ presentation, rule, revision, close, saved }: { rule
         }}
       >
         {!rule && (
-          <Field label="Vault 内目录路径" htmlFor={id + "-directory"}>
+          <Field label="资料库内目录路径" htmlFor={id + "-directory"}>
             <input className="hu-input" id={id + "-directory"} required value={directory} onChange={(event) => setDirectory(event.target.value)} />
           </Field>
         )}

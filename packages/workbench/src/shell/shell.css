@@ -955,6 +955,15 @@
   .shell-tab-strip {
     --hu-tab-height: max(38px, var(--control-h));
   }
+  .shell-section-nav-space {
+    display: none;
+  }
+  @media (width >= 820px) {
+    .shell-tab-strip[data-layout="multi"] .shell-section-nav-space {
+      display: block;
+      inline-size: var(--control-h);
+    }
+  }
   .hu-main-shell {
     flex: 1;
     min-width: 0;

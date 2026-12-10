@@ -731,13 +731,12 @@
   }
   .notes-explorer-filters {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 3px;
     padding: 0;
     width: 100%;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
   }
   .hu-knowledge-root .hu-resource-list.notes-explorer-tree {
     padding: 7px 8px 16px;

@@ -663,6 +663,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 ## #21 普通 HTTP 下的笔记附图
 
+- `app/src/editor/slash-command/component-items.tsx` 导出原有附件选择函数供编辑器工具栏复用。斜线命令与工具栏共用文件选择、上传和光标位置，验收通过 `note-attachment-file` 定位同一个原生控件。
 - `app/src/editor/components/Image.tsx`、`app/src/components/ui/loading-image.tsx`：Notes Web 宿主用受权的附件读取渲染 Vault 图片，切换或卸载时取消读取并释放对象 URL。加载与错误反馈沿用原组件，错误显示原引用地址。
 - `app/src/editor/extensions/WikiLinkEmbedImageView.tsx`、`app/src/editor/extensions/jsx-render-contract.ts`：行内和块级 Wiki 图片都按 Wiki 的字面路径读取，保留文件名中的百分号序列。
 

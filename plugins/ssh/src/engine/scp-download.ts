@@ -87,7 +87,7 @@ class ScpReader {
   }
 }
 
-async function openScp(client: Client, command: string, signal: AbortSignal): Promise<ClientChannel> {
+async function openScp(client: Client, command: string, signal: AbortSignal): Promise<{ channel: ClientChannel; closed: Promise<number | undefined> }> {
   return new Promise((resolve, reject) => {
     const abort = () => reject(new HuhuError("SSH_DISCONNECTED", "SCP 传输已取消或超时"));
     if (signal.aborted) return abort();
@@ -100,7 +100,11 @@ async function openScp(client: Client, command: string, signal: AbortSignal): Pr
           return abort();
         }
         if (error) return reject(new HuhuError("SSH_DISCONNECTED", "原 SSH 连接无法打开 SCP 通道"));
-        resolve(channel);
+        // A short command can exit in the same packet that acknowledges exec.
+        // ssh2 repeats the process status on close, after stdout is drained.
+        const closed = once(channel, "close", { signal }).then(([code]) => (typeof code === "number" ? code : undefined));
+        void closed.catch(() => undefined);
+        resolve({ channel, closed });
       });
     } catch {
       signal.removeEventListener("abort", abort);
@@ -116,14 +120,8 @@ export async function downloadScp(client: Client, remote: string, local: string,
   assertCurrent();
   const quoted = shellQuote(remote);
   const command = `test -f ${quoted} && test ! -L ${quoted} && exec scp -f -- ${quoted}`;
-  const channel = await openScp(client, command, signal);
+  const { channel, closed } = await openScp(client, command, signal);
   if (channel.closed) throw protocolError();
-  const ended = once(channel, "close", { signal });
-  void ended.catch(() => undefined);
-  let exitCode: number | undefined;
-  channel.on("exit", (code) => {
-    exitCode = typeof code === "number" ? code : undefined;
-  });
   channel.stderr.resume();
   const stop = () => channel.destroy();
   signal.addEventListener("abort", stop, { once: true });
@@ -145,8 +143,7 @@ export async function downloadScp(client: Client, remote: string, local: string,
     await reader.checkAck();
     channel.end(ack);
     await reader.checkEnd();
-    await ended;
-    if (exitCode !== 0) throw protocolError();
+    if ((await closed) !== 0) throw protocolError();
     signal.throwIfAborted();
     assertCurrent();
     try {
@@ -191,15 +188,9 @@ export async function uploadScp(client: Client, local: string, remote: string, s
   try {
     const info = await fd.stat();
     if (!info.isFile() || `${info.dev}:${info.ino}:${info.birthtimeMs}` !== snapshot.identity || !sameSnapshot(snapshot, await source.stat())) throw transferChanged("本机源文件");
-    const channel = await openScp(client, prepare, signal);
+    const { channel, closed } = await openScp(client, prepare, signal);
     const stop = () => channel.destroy();
     signal.addEventListener("abort", stop, { once: true });
-    const ended = once(channel, "close", { signal });
-    void ended.catch(() => undefined);
-    let exitCode: number | undefined;
-    channel.on("exit", (code) => {
-      exitCode = typeof code === "number" ? code : undefined;
-    });
     channel.stderr.resume();
     const reader = new ScpReader(channel);
     async function write(data: Buffer | string) {
@@ -210,8 +201,7 @@ export async function uploadScp(client: Client, local: string, remote: string, s
       try {
         await reader.checkAck();
       } catch (error) {
-        await ended;
-        if (exitCode === 73) throw errors.nameConflict(remote);
+        if ((await closed) === 73) throw errors.nameConflict(remote);
         throw error;
       }
       ownsStage = true;
@@ -229,8 +219,7 @@ export async function uploadScp(client: Client, local: string, remote: string, s
       await reader.checkAck();
       channel.end();
       await reader.checkEnd();
-      await ended;
-      if (exitCode !== 0) throw protocolError();
+      if ((await closed) !== 0) throw protocolError();
     } finally {
       signal.removeEventListener("abort", stop);
       channel.destroy();

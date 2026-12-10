@@ -218,8 +218,9 @@ export function useAutomationPlanTargetName(plan: AutomationPlanDetail | null | 
   const observations = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: target.kind === "homecli-observation" && target.id.startsWith("[") });
   const vault = useCapability<{ name: string }>("vault.info", {}, { enabled: target.kind === "vault" });
   const account = useCapability<{ accounts: { accountId: string; definition: { settings: { label: string; email: string } } }[] }>("mail.accounts.list", {}, { enabled: target.kind === "mail-account" });
+  const forwards = useCapability<{ id: string; revision: string; name: string }[]>("ssh.forwarding.rules.list", {}, { enabled: target.kind === "ssh-forward-recovery" });
   const recurring = target.kind === "ledger-recurring" ? recurringBook(target.id) : undefined;
-  const entries = useCapability<{ rows: { rule: { planId: string; memo: string | null } }[] }>("ledger.recurring.list", { bookId: recurring }, { enabled: !!recurring });
+  const entries = useCapability<{ rows: { rule: { planId: string; title: string } }[] }>("ledger.recurring.list", { bookId: recurring }, { enabled: !!recurring });
   const label = plan?.action.selectors.find((selector) => selector.selectorId === plan.action.targetSelectorId)?.label;
   switch (target.kind) {
     case "task":
@@ -232,8 +233,10 @@ export function useAutomationPlanTargetName(plan: AutomationPlanDetail | null | 
       const settings = account.data?.accounts.find(({ accountId }) => accountId === target.id)?.definition.settings;
       return settings?.label || settings?.email || label || "邮箱账号";
     }
+    case "ssh-forward-recovery":
+      return forwards.data?.find(({ id, revision }) => JSON.stringify([id, revision]) === target.id)?.name || label || "转发规则";
     case "ledger-recurring":
-      return entries.data?.rows.find(({ rule }) => rule.planId === plan?.planId)?.rule.memo || label || "固定收支";
+      return entries.data?.rows.find(({ rule }) => rule.planId === plan?.planId)?.rule.title || label || "固定收支";
     case "homecli-observation": {
       if (!target.id.startsWith("[")) return sessions.data?.find(({ id }) => id === target.id)?.name || label || "终端会话";
       return observations.data?.find(({ target: t }) => JSON.stringify([t.kind, t.id, t.coreId, t.machineId, ...("processGeneration" in t ? [t.processGeneration] : [])]) === target.id)?.title || label || "终端会话";

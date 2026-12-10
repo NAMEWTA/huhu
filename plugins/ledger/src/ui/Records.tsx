@@ -207,7 +207,9 @@ export function RecordsSection({
   }
 
   async function exportSelection() {
-    const result = await action.run<import("zod").infer<typeof CsvResult>>("ledger.exports.csv", { bookId: book.id, filters }, false);
+    const term = search.trim();
+    const exportFilters = { ...scopeFilters, ...(term && { query: term }) };
+    const result = await action.run<import("zod").infer<typeof CsvResult>>("ledger.exports.csv", { bookId: book.id, filters: exportFilters }, false);
     if (!result) return;
     try {
       const desktop = host();

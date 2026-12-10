@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "db9a6864c336b95d37d196e35f8869f23bacd00596e7709a03aa33d499cf4a7c",
+      "sha256": "5ba3b8f09f1ad7da5fa4093c024b38215ad2e1bf90d40bad212ac0c1a5cc6091",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -1982,7 +1982,7 @@
       "blob": "3308dcb79540bc1f2770835f2ecdae392ecfe0a5",
       "sha256": "e930d0dd0ad52551d962c6674f0ecb74124d34cc08aefa5a3a71bdc5a377e935",
       "method": "patch",
-      "description": "PATCHES.md:666 - `app/src/editor/components/Image.tsx`、`app/src/components/ui/loading-image.tsx`：Notes Web 宿主用受权的附件读取渲染 Vault 图片，切换或卸载时取消读取并释放对象 URL。加载与错误反馈沿用原组件，错误显示原引用地址。"
+      "description": "PATCHES.md:667 - `app/src/editor/components/Image.tsx`、`app/src/components/ui/loading-image.tsx`：Notes Web 宿主用受权的附件读取渲染 Vault 图片，切换或卸载时取消读取并释放对象 URL。加载与错误反馈沿用原组件，错误显示原引用地址。"
     },
     {
       "target": "app/src/components/ui/pane-card.dom.test.tsx",
@@ -2711,7 +2711,7 @@
       "blob": "dcf06d9a7631c8599cdc69d8c66a89259f314c9e",
       "sha256": "5257a82114c1d141cb6e6c61e054657c8c784da4dc20170ae697cb0c07bc079b",
       "method": "patch",
-      "description": "PATCHES.md:671 - `app/src/editor/TiptapEditor.tsx`、`app/src/editor/clipboard/index.ts`、`app/src/editor/clipboard/wysiwyg.ts`：剪贴板初始化复用既有 Markdown 转换器。每个挂载的编辑器单独创建绑定自身视图的 HTML 序列化器。上游固定点为 Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4`。"
+      "description": "PATCHES.md:672 - `app/src/editor/TiptapEditor.tsx`、`app/src/editor/clipboard/index.ts`、`app/src/editor/clipboard/wysiwyg.ts`：剪贴板初始化复用既有 Markdown 转换器。每个挂载的编辑器单独创建绑定自身视图的 HTML 序列化器。上游固定点为 Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4`。"
     },
     {
       "target": "app/src/editor/clipboard/instrument.test.ts",
@@ -2877,7 +2877,7 @@
       "blob": null,
       "sha256": "d3d8534887d80464b157f4e503791a0a85542ba724d0dd2819faf5ae74f13b85",
       "method": "local",
-      "description": "PATCHES.md:671 - `app/src/editor/TiptapEditor.tsx`、`app/src/editor/clipboard/index.ts`、`app/src/editor/clipboard/wysiwyg.ts`：剪贴板初始化复用既有 Markdown 转换器。每个挂载的编辑器单独创建绑定自身视图的 HTML 序列化器。上游固定点为 Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4`。"
+      "description": "PATCHES.md:672 - `app/src/editor/TiptapEditor.tsx`、`app/src/editor/clipboard/index.ts`、`app/src/editor/clipboard/wysiwyg.ts`：剪贴板初始化复用既有 Markdown 转换器。每个挂载的编辑器单独创建绑定自身视图的 HTML 序列化器。上游固定点为 Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4`。"
     },
     {
       "target": "app/src/editor/code-mirror-content-attributes.ts",
@@ -3684,7 +3684,7 @@
       "blob": "311d3fe7474cbc2852ca01b6e6e872bdd5f1acdd",
       "sha256": "e2cb610def035b1981d874173453fe5b880f357c60ad78aefad0845c7d0d9653",
       "method": "patch",
-      "description": "PATCHES.md:667 - `app/src/editor/extensions/WikiLinkEmbedImageView.tsx`、`app/src/editor/extensions/jsx-render-contract.ts`：行内和块级 Wiki 图片都按 Wiki 的字面路径读取，保留文件名中的百分号序列。"
+      "description": "PATCHES.md:668 - `app/src/editor/extensions/WikiLinkEmbedImageView.tsx`、`app/src/editor/extensions/jsx-render-contract.ts`：行内和块级 Wiki 图片都按 Wiki 的字面路径读取，保留文件名中的百分号序列。"
     },
     {
       "target": "app/src/editor/extensions/WikiLinkPropPanel.dom.test.tsx",
@@ -3996,7 +3996,7 @@
       "blob": "0b823e7190dd20c9839dd7ced63c3ac4f5784f08",
       "sha256": "8658d0dec45864ce9018d1c1e927ed275c30272c131dd8c8650b3d05b196b9d9",
       "method": "patch",
-      "description": "PATCHES.md:667 - `app/src/editor/extensions/WikiLinkEmbedImageView.tsx`、`app/src/editor/extensions/jsx-render-contract.ts`：行内和块级 Wiki 图片都按 Wiki 的字面路径读取，保留文件名中的百分号序列。"
+      "description": "PATCHES.md:668 - `app/src/editor/extensions/WikiLinkEmbedImageView.tsx`、`app/src/editor/extensions/jsx-render-contract.ts`：行内和块级 Wiki 图片都按 Wiki 的字面路径读取，保留文件名中的百分号序列。"
     },
     {
       "target": "app/src/editor/extensions/link-edit-autoopen.test.ts",
@@ -5353,7 +5353,7 @@
       "target": "app/src/editor/slash-command/component-items.tsx",
       "upstream": "packages/app/src/editor/slash-command/component-items.tsx",
       "blob": "033deba8e7f0d9be047027583419ce832e2f2f91",
-      "sha256": "806ae56c1a084c35aac28cfc67146b114925338811046597cfbeb3aab350dc79",
+      "sha256": "15831e825003360f45fe3e357bca7511092704d3fa781664dd73b334bc0fa832",
       "method": "patch",
       "description": "PATCHES.md:105 - `app/src/editor/slash-command/SlashCommandMenu.tsx`、`app/src/editor/slash-command/component-items.tsx`、`app/src/editor/slash-command/embed-starter-items.tsx`：翻译分组、内置块和预览模板名称，原英文名称保留在搜索别名中。"
     },

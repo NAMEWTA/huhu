@@ -607,7 +607,9 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                               setNav({ kind: "section", narrow, moduleId: active.id, open: true });
                             }}
                           />
-                        ) : null}
+                        ) : (
+                          <span className="shell-section-nav-space" aria-hidden="true" />
+                        )}
                         <IconButton icon={s.focusMode ? Minimize2 : Maximize2} label={s.focusMode ? "退出专注模式" : "专注模式"} onClick={() => s.setFocusMode(!s.focusMode)} />
                       </>
                     }

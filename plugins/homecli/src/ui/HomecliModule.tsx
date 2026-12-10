@@ -474,14 +474,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     };
   }, [moving]);
 
-  useLayoutEffect(() => {
+  const focusPlacedPane = useCallback(() => {
     if (!focusTarget || !workspaceActive) return;
     const pane = document.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(focusTarget)}"]`);
-    if (pane && !pane.hidden) {
-      (pane.querySelector<HTMLElement>(".xterm-helper-textarea") ?? pane).focus();
-      setFocusTarget(null);
-    }
-  }, [focusTarget, tab, workspaceActive]);
+    if (!pane || pane.hidden || pane.closest("[inert], [hidden]")) return;
+    if (pane.ownerDocument.querySelector("dialog.homecli-launch-dialog[open]")) return;
+    (pane.querySelector<HTMLElement>(".xterm-helper-textarea") ?? pane).focus({ preventScroll: true });
+    if (pane.contains(pane.ownerDocument.activeElement)) setFocusTarget(null);
+  }, [focusTarget, workspaceActive]);
+  useLayoutEffect(focusPlacedPane, [focusPlacedPane, tab]);
 
   useLayoutEffect(() => {
     const pending = pendingLaunchFocus.current;
@@ -2799,7 +2800,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             ) : null
           }
         </DialogPresence>
-        <DialogPresence>
+        <DialogPresence afterClose={focusPlacedPane}>
           {(presentation) =>
             menu ? (
               <LaunchMenu

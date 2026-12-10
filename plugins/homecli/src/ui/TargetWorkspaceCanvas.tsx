@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { FolderOpen, Plus } from "lucide-react";
 import { DialogPresence, Button, Dialog, EmptyState, Field, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
 import { terminalToken, CapabilityError, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
@@ -230,13 +230,15 @@ export function TargetWorkspaceCanvas({
     return () => controller.abort();
   }, [connectionKey, engine, spaceId, spaceRevision, view.version]);
 
-  useEffect(() => {
+  const focusPlacedPane = useCallback(() => {
     if (!focusTarget) return;
     const pane = root.current?.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(focusTarget)}"]:not([hidden])`);
-    if (!pane) return;
+    if (!pane || pane.closest("[inert], [hidden]")) return;
+    if (pane.ownerDocument.querySelector("dialog.homecli-launch-dialog[open]")) return;
     (pane.querySelector<HTMLElement>(".xterm-helper-textarea") ?? pane).focus({ preventScroll: true });
-    setFocusTarget(undefined);
+    if (pane.contains(pane.ownerDocument.activeElement)) setFocusTarget(undefined);
   }, [focusTarget]);
+  useEffect(focusPlacedPane, [focusPlacedPane, view]);
 
   useEffect(() => {
     if (!waitingTabs.length) return;
@@ -545,7 +547,7 @@ export function TargetWorkspaceCanvas({
           onLaunch={(trigger) => chooseLaunch({ kind: "tab" }, trigger)}
         />
       )}
-      <DialogPresence>
+      <DialogPresence afterClose={focusPlacedPane}>
         {(presentation) =>
           launcher ? (
             <LaunchMenu

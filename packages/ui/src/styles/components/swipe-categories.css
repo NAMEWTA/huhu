@@ -29,9 +29,13 @@
   font: inherit;
   font-size: 13px;
   cursor: pointer;
-  transition:
-    background-color var(--motion-fast) var(--ease-out),
-    color var(--motion-fast) var(--ease-out);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) :is(.hu-swipe-tab, .hu-swipe-count) {
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out);
+  }
 }
 .hu-swipe-tab:hover:not(:disabled) {
   background: var(--muted-bg);
@@ -66,9 +70,6 @@
   font-weight: 500;
   line-height: 18px;
   font-variant-numeric: tabular-nums;
-  transition:
-    background-color var(--motion-fast) var(--ease-out),
-    color var(--motion-fast) var(--ease-out);
   text-align: center;
 }
 .hu-swipe-tab[aria-selected="true"] .hu-swipe-count {

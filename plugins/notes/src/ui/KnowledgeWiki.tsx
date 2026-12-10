@@ -372,7 +372,6 @@ export function KnowledgeWiki({
             <>
               <header className="notes-kn-stack">
                 <div className="notes-knowledge-memory-actions">
-                  <Badge tone="violet">_index.md</Badge>
                   <Badge>受管 · 只读</Badge>
                 </div>
                 <h2>Wiki 首页</h2>

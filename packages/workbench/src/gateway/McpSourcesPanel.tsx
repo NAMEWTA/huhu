@@ -191,7 +191,7 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
             </Button>
           </div>
         </div>
-        {sources.data?.readOnly ? <p role="status">Vault 以只读方式打开。可以查看配置和目录。</p> : null}
+        {sources.data?.readOnly ? <p role="status">资料库以只读方式打开，可以查看配置和目录。</p> : null}
         {sources.isPending ? (
           <p role="status">正在读取外部来源…</p>
         ) : sources.isError ? (
