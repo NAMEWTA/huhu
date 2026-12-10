@@ -1,4 +1,5 @@
-import { Button, ContentButton, Dialog } from "@huhu/ui";
+import { Button, Dialog } from "@huhu/ui";
+import { ContentButton } from "@huhu/ui/controls";
 import { useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { MailLocationTarget, MailSearchPage } from "../engine/conversations.js";

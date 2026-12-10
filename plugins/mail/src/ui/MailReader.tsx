@@ -1,4 +1,5 @@
-import { CopyFeedbackButton, useTextCopy, Banner, Button, ContentButton, Dialog } from "@huhu/ui";
+import { CopyFeedbackButton, useTextCopy, Banner, Button, Dialog } from "@huhu/ui";
+import { ContentButton } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ReplySeed } from "../engine/prepare-reply.js";
