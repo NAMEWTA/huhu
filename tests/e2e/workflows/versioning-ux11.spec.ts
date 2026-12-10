@@ -51,6 +51,8 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     await expect(page.getByTestId("note-toolbar")).toContainText("议程 #1.md");
     await expect(page.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("第二版正文");
 
+    git(vault, "add", "-A");
+    if (git(vault, "diff", "--cached", "--name-only")) git(vault, "commit", "-qm", "资料库初始化基线");
     writeFileSync(path.join(vault, "一号待提交.md"), "一号内容\n");
     writeFileSync(path.join(vault, "二号待提交.md"), "二号内容\n");
     await versioning.click();
@@ -69,6 +71,8 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     await page.getByRole("button", { name: "提交", exact: true }).click();
     await expect(page.getByText("已创建提交", { exact: true })).toBeVisible();
     await expect.poll(() => git(vault, "log", "-1", "--format=%s")).toBe("验收批量提交");
+    expect(git(vault, "show", "HEAD:一号待提交.md")).toBe("一号内容");
+    expect(git(vault, "show", "HEAD:二号待提交.md")).toBe("二号内容");
     await page.getByRole("button", { name: "提交历史", exact: true }).click();
     await page.getByRole("searchbox", { name: "搜索提交历史" }).fill("修订议程");
     const commit = page.getByTestId("git-commit");
