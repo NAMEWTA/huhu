@@ -506,8 +506,7 @@
     .homecli-space-menu-title > .homecli-space-mark {
       border: 1px solid CanvasText;
     }
-    .homecli-space-row:has([aria-pressed="true"]),
-    .homecli-collapsed-spaces > .hu-btn[aria-pressed="true"] {
+    .homecli-space-row:has([aria-pressed="true"]) {
       outline: 1px solid Highlight;
       outline-offset: -1px;
     }
@@ -947,44 +946,52 @@
     flex: none;
   }
   .homecli-machine-connection {
-    --homecli-connection-ring: var(--faint);
-    --homecli-connection-online: var(--success-text);
-    --homecli-connection-failed: var(--danger-text);
-    --homecli-connection-progress: var(--warning-text);
-    --homecli-connection-notch: var(--panel);
-    --homecli-connection-fill: transparent;
-    --homecli-connection-border: 1px solid var(--homecli-connection-ring);
-  }
-  .homecli-machine-connection[data-state="connected"] {
-    --homecli-connection-fill: var(--homecli-connection-online);
-    --homecli-connection-border: 1px solid var(--homecli-connection-online);
-  }
-  .homecli-machine-connection[data-state="connecting"] {
-    --homecli-connection-border: 1px dashed var(--homecli-connection-progress);
-  }
-  .homecli-machine-connection:is([data-state="failed"], [data-state="unreachable"]) {
-    --homecli-connection-fill: linear-gradient(var(--homecli-connection-notch), var(--homecli-connection-notch)) center / 4px 1px no-repeat var(--homecli-connection-failed);
-    --homecli-connection-border: 1px solid var(--homecli-connection-failed);
-  }
-  .homecli-machine-connection > .homecli-machine-dot,
-  .homecli-graph-main.homecli-machine-connection .hu-graph-connection::before {
-    display: inline-block;
-    flex: none;
-    inline-size: 8px;
-    block-size: 8px;
-    box-sizing: border-box;
-    border-radius: 50%;
-    background: var(--homecli-connection-fill);
-    border: var(--homecli-connection-border);
-    forced-color-adjust: none;
+    .homecli-machine-dot {
+      display: inline-flex;
+      flex: none;
+    }
+    :is(.homecli-machine-dot, .hu-graph-connection)::before {
+      content: "";
+      display: inline-block;
+      flex: none;
+      inline-size: 8px;
+      block-size: 8px;
+      box-sizing: border-box;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      color: var(--faint);
+      background: transparent;
+      forced-color-adjust: none;
+    }
+    &[data-state="connected"] :is(.homecli-machine-dot, .hu-graph-connection)::before {
+      color: var(--success-text);
+      background: currentColor;
+    }
+    &[data-state="connecting"] :is(.homecli-machine-dot, .hu-graph-connection)::before {
+      border-style: dashed;
+      color: var(--warning-text);
+    }
+    &:is([data-state="failed"], [data-state="unreachable"]) :is(.homecli-machine-dot, .hu-graph-connection)::before {
+      color: var(--danger-text);
+      background: linear-gradient(var(--panel), var(--panel)) center / 4px 1px no-repeat currentColor;
+    }
   }
   @media (forced-colors: active) {
     .homecli-machine-connection {
-      --homecli-connection-ring: CanvasText;
-      --homecli-connection-online: Highlight;
-      --homecli-connection-failed: CanvasText;
-      --homecli-connection-progress: CanvasText;
-      --homecli-connection-notch: Canvas;
+      :is(.homecli-machine-dot, .hu-graph-connection)::before {
+        color: CanvasText;
+      }
+      &[data-state="connected"] :is(.homecli-machine-dot, .hu-graph-connection)::before {
+        color: Highlight;
+      }
+      &[data-state="connecting"] :is(.homecli-machine-dot, .hu-graph-connection)::before {
+        color: CanvasText;
+      }
+      &:is([data-state="failed"], [data-state="unreachable"]) :is(.homecli-machine-dot, .hu-graph-connection)::before {
+        border: 3px double CanvasText;
+        color: CanvasText;
+        background: transparent;
+      }
     }
   }
   .homecli-machine-entry details[open] .homecli-machine-summary-name > svg {
@@ -1060,9 +1067,6 @@
     margin: 0;
   }
   @media (max-width: 440px) {
-    .homecli-machines-dialog > :is(.hu-modal-head, .hu-modal-body) {
-      padding-inline: 10px;
-    }
     .homecli-machine-summary {
       grid-template-columns: 15px minmax(40px, 0.75fr) minmax(0, 1.25fr) 10px;
       gap: 5px;

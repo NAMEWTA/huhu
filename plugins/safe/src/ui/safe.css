@@ -185,7 +185,7 @@
     grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
     gap: 12px;
   }
-  .safe-form-pair .hu-field {
+  .safe-form-pair > * {
     min-inline-size: 0;
   }
   .safe-workspace-actions,

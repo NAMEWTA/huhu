@@ -151,9 +151,6 @@
     border: 1px solid var(--line);
     border-radius: var(--radius-control, 8px);
   }
-  .ssh-host-fields details > .hu-field-grid {
-    margin-block-start: 8px;
-  }
   .ssh-host-references {
     display: grid;
     gap: 8px;
@@ -387,7 +384,7 @@
     outline-offset: -2px;
   }
 
-  .ssh-pane-drag {
+  .ssh-workspace-spot > button[draggable="true"] {
     cursor: grab;
   }
 

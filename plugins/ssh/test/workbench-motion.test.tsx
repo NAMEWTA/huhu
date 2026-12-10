@@ -14,6 +14,7 @@ import { ShortcutPanel } from "../src/ui/ShortcutPanel.js";
 import { SshModule } from "../src/ui/SshModule.js";
 import { TerminalHighlightSettings } from "../src/ui/TerminalHighlightSettings.js";
 import { WorkspaceLibrary } from "../src/ui/WorkspaceLibrary.js";
+import { WorkspaceCanvas } from "../src/ui/WorkspaceCanvas.js";
 import type { Host } from "../src/ui/host-record.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -236,6 +237,46 @@ test("远端目录树保留唯一根节点，更多菜单同步切换目录与�
     if (before === null) localStorage.removeItem(key);
     else localStorage.setItem(key, before);
   }
+});
+
+test("SSH 分栏的原生拖动句柄保留数据类型和交换目标", async () => {
+  const onSwap = vi.fn();
+  const onActive = vi.fn();
+  await render(
+    <WorkspaceCanvas
+      layout={{ kind: "two" }}
+      panes={hosts.map(({ id, name }) => ({ paneId: id, hostId: id, label: name, phase: "ready" }))}
+      active="a"
+      maximized={false}
+      tabs="top"
+      groupVerticalTabs={false}
+      collapseVerticalGroups={false}
+      connections={[]}
+      layoutRevision="fixture"
+      resizingDisabled={false}
+      onActive={onActive}
+      onSwap={onSwap}
+      onResize={async () => undefined}
+      render={(pane) => <span>{pane.label}</span>}
+    />,
+  );
+  const handle = container.querySelector<HTMLButtonElement>('button[aria-label="拖动A分栏"]')!;
+  const target = container.querySelector<HTMLElement>('[data-workspace-spot="b"]')!;
+  const types: string[] = [];
+  const setData = vi.fn((type: string) => types.push(type));
+  const dataTransfer = { types, dropEffect: "none", effectAllowed: "none", setData };
+  const drag = (element: HTMLElement, type: string) => act(() => void element.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer })));
+
+  expect(handle.draggable).toBe(true);
+  drag(handle, "dragstart");
+  expect(dataTransfer.effectAllowed).toBe("move");
+  expect(setData).toHaveBeenCalledExactlyOnceWith("application/x-huhu-ssh-pane", "a");
+  drag(target, "dragover");
+  expect(dataTransfer.dropEffect).toBe("move");
+  drag(target, "drop");
+  drag(handle, "dragend");
+  expect(onSwap).toHaveBeenCalledExactlyOnceWith("a", "b");
+  expect(onActive).toHaveBeenLastCalledWith("a");
 });
 
 test.each(["full", "reduced"] as const)("切离保活的 SSH 时立即退出模态并保留终端与主机草稿（%s）", async (motion) => {

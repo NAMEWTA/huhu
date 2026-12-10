@@ -1,3 +1,4 @@
+import { NewTabIconLink } from "@huhu/ui/controls";
 import { Button, EmptyState, IconButton, PageHead } from "@huhu/ui";
 import { ArrowLeftRight, Archive, Bookmark, ExternalLink, FolderOpen, X, ArrowLeft, ArrowRight, ArrowUp, Search } from "lucide-react";
 import { host, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
@@ -319,20 +320,9 @@ export function FileWorkspace({ active, selectedId, seed, onClose, focus }: { ac
                 来源 Shell <code>{current.shellId}</code>
               </span>
             )}
-            <div className="ssh-file-session-actions">
+            <div className="ssh-file-session-actions" data-control-hit-box="">
               {panes.length > 0 && <IconButton className="ssh-tool-button" icon={ArrowLeftRight} label="交换左右位置" onClick={() => setReverse(!reverse)} />}
-              {onClose && !host() && (
-                <a
-                  className="hu-icon-btn ssh-tool-button"
-                  href={sshFileWindowUrl(window.location.href, { vaultId: engine.vaultId, fileSessionId: selectedId })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="在浏览器新标签页打开"
-                  title="在浏览器新标签页打开"
-                >
-                  <ExternalLink size={15} aria-hidden />
-                </a>
-              )}
+              {onClose && !host() && <NewTabIconLink href={sshFileWindowUrl(window.location.href, { vaultId: engine.vaultId, fileSessionId: selectedId })} icon={ExternalLink} size={15} controlSize="compact" label="在浏览器新标签页打开" />}
               <IconButton className="ssh-tool-button" icon={X} label={current.source === "external" ? "关闭外部文件会话" : "关闭独立文件视图"} onClick={() => void close()} />
             </div>
           </header>
