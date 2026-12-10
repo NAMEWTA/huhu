@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { normalizeTags, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
 import { taskColorStyle } from "./FolderGlyph.js";
 import { t } from "./i18n.js";
@@ -50,9 +51,9 @@ export function taskFolderBadgeProps(task: Pick<TaskDto, "folderId">, badges: Ta
   return { folder, label: folder && (badges.labels.get(folder.id) ?? folder.name), onOpenFolder: badges.onOpenFolder };
 }
 
-export function TaskFolderBadge({ task, folder, label, onOpenFolder }: { task: Pick<TaskDto, "folderId" | "folderPath" | "folderProblem"> } & ReturnType<typeof taskFolderBadgeProps>) {
+export function TaskFolderBadge({ task, folder, label, onOpenFolder, compact = false }: { task: Pick<TaskDto, "folderId" | "folderPath" | "folderProblem">; compact?: boolean } & ReturnType<typeof taskFolderBadgeProps>) {
   const id = task.folderId;
-  const dot = <span className="tasks-chip-dot" aria-hidden />;
+  const dot = <span className="tasks-chip-dot" style={taskColorStyle(folder?.colorSlot ?? null)} aria-hidden />;
   if (id !== null && !folder) {
     return (
       <span className="tasks-chip" title={task.folderProblem ?? (task.folderPath.join(" / ") || undefined)}>
@@ -63,19 +64,10 @@ export function TaskFolderBadge({ task, folder, label, onOpenFolder }: { task: P
   }
   const path = folder?.path.join(" / ") ?? t.folderRoot;
   return (
-    <button
-      type="button"
-      className="tasks-chip tasks-folder-chip"
-      data-testid="task-path"
-      data-color-slot={folder?.colorSlot}
-      style={taskColorStyle(folder?.colorSlot ?? null)}
-      title={path}
-      aria-label={`定位分类 ${path}`}
-      onClick={() => onOpenFolder(id)}
-    >
+    <ContentButton variant={compact ? "compact-chip" : "chip"} data-testid="task-path" data-color-slot={folder?.colorSlot ?? undefined} title={path} aria-label={`定位分类 ${path}`} onClick={() => onOpenFolder(id)}>
       {dot}
       <span>{label ?? "未分类"}</span>
-    </button>
+    </ContentButton>
   );
 }
 

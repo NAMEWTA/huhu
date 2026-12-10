@@ -51,25 +51,6 @@
   }
   .inbox-attention > summary > svg {
     color: var(--muted);
-    transition: transform var(--motion-spatial-fast) var(--ease-out);
-  }
-  @supports (interpolate-size: allow-keywords) and selector(::details-content) {
-    .inbox-attention {
-      interpolate-size: allow-keywords;
-    }
-    .inbox-attention::details-content {
-      block-size: 0;
-      overflow: clip;
-      transition:
-        block-size var(--motion-spatial-move) var(--ease-out),
-        content-visibility var(--motion-spatial-move) allow-discrete;
-    }
-    .inbox-attention[open]::details-content {
-      block-size: auto;
-    }
-  }
-  .inbox-attention[open] > summary > svg {
-    transform: rotate(90deg);
   }
   .inbox-attention-notice {
     padding: var(--space-2) var(--space-3);
@@ -186,7 +167,6 @@
   .inbox-knowledge-inbox-row {
     border-block-end: 1px solid var(--line);
     background: var(--panel);
-    transition: background-color var(--motion-opacity-fast) var(--ease-out);
   }
   /* The selected state is on the row itself: a `:has()` subtree query on each of 1,000 rows dominated the style
      recalculation of every inbox selection. */
@@ -201,7 +181,6 @@
   }
   .inbox-knowledge-inbox-row .hu-swipe-row-face {
     border-inline-start: 3px solid transparent;
-    transition: border-inline-start-color var(--motion-opacity-fast) var(--ease-out);
   }
   .inbox-knowledge-inbox-row[data-selected] .hu-swipe-row-face {
     border-inline-start-color: var(--accent);
@@ -228,12 +207,7 @@
     margin-block-start: 3px;
   }
   .inbox-knowledge-inbox-item > button {
-    display: grid;
     flex: 1;
-    min-inline-size: 0;
-    gap: 5px;
-    padding: 0;
-    text-align: start;
   }
   .inbox-knowledge-inbox-item-meta {
     display: flex;
@@ -277,31 +251,8 @@
     content-visibility: auto;
     contain-intrinsic-block-size: auto 110px;
   }
-  .inbox-knowledge-inbox-filters .hu-icon-btn[data-active] {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-  }
-  .inbox-list-reveal {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
-    transition:
-      grid-template-rows var(--motion-spatial-move) var(--ease-out),
-      opacity var(--motion-opacity-fast) var(--ease-out);
-  }
-  .inbox-list-reveal[data-visible] {
-    grid-template-rows: 1fr;
-    opacity: 1;
-  }
-  .inbox-list-reveal > div {
-    min-block-size: 0;
-    overflow: clip;
-  }
-  .inbox-knowledge-inbox-filters > .inbox-list-reveal {
+  .inbox-knowledge-inbox-filters > .inbox-source-reveal {
     grid-column: 1 / -1;
-  }
-  .inbox-knowledge-inbox-categories .hu-swipe-count {
-    font-variant-numeric: tabular-nums;
   }
   .inbox-skeleton {
     display: grid;
@@ -311,22 +262,10 @@
   .inbox-skeleton > div {
     min-block-size: 4rem;
   }
-  .inbox-knowledge-inbox-source-chip {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
-    gap: 6px;
-    margin-block-start: var(--space-2);
-    max-width: 100%;
-    min-height: 26px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    font-size: 12px;
+  .inbox-source-reveal > div {
+    padding-block-start: var(--space-2);
   }
-  .inbox-knowledge-inbox-source-chip > span {
+  .inbox-source-reveal > div > button > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -430,19 +369,7 @@
     margin-block-start: 15px;
     min-inline-size: 0;
   }
-  .inbox-attachment {
-    display: block;
-    inline-size: 100%;
-    min-inline-size: 0;
-    overflow: clip;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    background: var(--panel);
-    color: var(--text);
-    text-align: start;
-  }
-  .inbox-attachment > img,
+  .inbox-knowledge-inbox-note > button > img,
   .inbox-attachment-placeholder {
     display: block;
     inline-size: 100%;
@@ -503,7 +430,6 @@
   }
   .inbox-knowledge-result-check {
     display: grid;
-    animation: inbox-result-check var(--motion-soft-enter) var(--ease-spring-snappy) both;
     place-items: center;
     width: 38px;
     height: 38px;
@@ -526,25 +452,10 @@
     margin-top: 6px;
     line-height: 1.9;
   }
-  @keyframes inbox-result-check {
-    from {
-      opacity: 0;
-      scale: calc(1 - var(--motion-distance) * 0.15);
-    }
-    to {
-      opacity: 1;
-      scale: 1;
-    }
-  }
   @media (pointer: coarse) {
-    .inbox-module :is(.hu-btn, .hu-icon-btn, .hu-swipe-tab, .inbox-knowledge-inbox-source-chip, summary),
-    .inbox-module .inbox-quick-capture > input,
-    .inbox-module .hu-master-detail-back {
+    .inbox-attention > summary,
+    .inbox-quick-capture > input {
       min-block-size: 44px;
-    }
-    .inbox-module .hu-icon-btn,
-    .inbox-module .inbox-quick-submit {
-      min-inline-size: 44px;
     }
     .inbox-knowledge-inbox-item > input {
       min-inline-size: 44px;

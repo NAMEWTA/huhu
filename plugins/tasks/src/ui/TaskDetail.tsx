@@ -1,7 +1,8 @@
+import { ContentButton } from "@huhu/ui/controls";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import type { TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
 import { TaskEditor } from "./TaskEditor.js";
-import { Badge, Button, IconButton, type DateCalendarControl } from "@huhu/ui";
+import { Badge, Button, IconButton, controlMotion, type DateCalendarControl } from "@huhu/ui";
 import { SystemDeleteDialog, useCapability, useDiscoveredCapabilities, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { Bell, CalendarClock, CalendarDays, Copy, Folder, Paperclip, Pencil, Trash2, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
@@ -66,9 +67,9 @@ function Prop({
     </>
   );
   return onClick ? (
-    <button type="button" className="tasks-prop" disabled={disabled} onClick={onClick} aria-expanded={expanded} aria-haspopup={expanded === undefined ? undefined : "dialog"}>
+    <ContentButton variant="property" disabled={disabled} onClick={onClick} aria-expanded={expanded} aria-haspopup={expanded === undefined ? undefined : "dialog"}>
       {content}
-    </button>
+    </ContentButton>
   ) : (
     <div className="tasks-prop">{content}</div>
   );
@@ -184,19 +185,13 @@ export function TaskDetail({
   const previewing = previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
   return (
-    <section id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail" data-detail-task-id={task.id}>
+    <section id={id} className={`tasks-task-detail ${controlMotion.fadeIn}`} aria-label={t.detail.label(task.title)} data-testid="task-detail" data-detail-task-id={task.id}>
       <div className="tasks-detail-scroll">
         <div className="tasks-detail-head">
           <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable} onStatus={onStatus} />
           <div className="tasks-detail-name">
             <h2 className="tasks-detail-heading" data-testid="detail-title" data-detail-focus tabIndex={-1}>
-              {writable && !editing ? (
-                <button type="button" className="tasks-title-button" onClick={onEdit}>
-                  {task.title}
-                </button>
-              ) : (
-                task.title
-              )}
+              {writable && !editing ? <ContentButton onClick={onEdit}>{task.title}</ContentButton> : task.title}
             </h2>
             <div className="tasks-detail-chips">
               <span className={`tasks-state${task.status === "open" && task.readiness !== "ready" && !previewing ? " is-wait" : ""}`} data-testid="detail-state">
@@ -242,10 +237,8 @@ export function TaskDetail({
         {task.effectiveDue && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.status === "open" ? (
           <p className="tasks-effective-due" data-testid="detail-effective-due">
             后续「
-            <button type="button" onClick={() => onOpenRelated(task.effectiveDueSourceId!)}>
-              {tasks.find(({ id }) => id === task.effectiveDueSourceId)?.title ?? task.effectiveDueSourceId}
-            </button>
-            」<time dateTime={task.effectiveDue}>{relativeDay(task.effectiveDue, today)}</time>截止
+            <ContentButton onClick={() => onOpenRelated(task.effectiveDueSourceId!)}>{tasks.find(({ id }) => id === task.effectiveDueSourceId)?.title ?? task.effectiveDueSourceId}</ContentButton>」
+            <time dateTime={task.effectiveDue}>{relativeDay(task.effectiveDue, today)}</time>截止
           </p>
         ) : null}
         {task.type === "human" && reasons.length > 0 ? (
@@ -278,7 +271,7 @@ export function TaskDetail({
           <section className="tasks-detail-section">
             <div className="tasks-detail-section-head">
               <h3>描述</h3>
-              <Button icon={Pencil} variant="ghost" aria-label={t.detail.edit} data-testid="detail-edit" disabled={!writable || task.readOnly} onClick={onEdit}>
+              <Button icon={Pencil} variant="ghost" controlSize="compact" aria-label={t.detail.edit} data-testid="detail-edit" disabled={!writable || task.readOnly} onClick={onEdit}>
                 编辑
               </Button>
             </div>
@@ -295,9 +288,10 @@ export function TaskDetail({
             <ul className="tasks-detail-card tasks-detail-links">
               {task.references.map((r) => (
                 <li key={`${r.from}:${r.path}`} className={`tasks-reference${r.exists ? "" : " is-missing"}`} title={r.path}>
-                  <Button icon={Paperclip} variant="ghost" disabled={!r.exists} onClick={() => openWiki(r.path)}>
+                  <ContentButton variant="link" disabled={!r.exists} onClick={() => openWiki(r.path)}>
+                    <Paperclip size={14} aria-hidden />
                     {r.path}
-                  </Button>
+                  </ContentButton>
                   {!r.exists ? <small data-testid="reference-missing">{t.detail.missing}</small> : null}
                 </li>
               ))}

@@ -3,7 +3,7 @@ import { FolderOptions } from "./TaskFolderEditor.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { agentById } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
-import { Button, CalendarDateField, DateTimeField, Field, FormDialog, Select, type DateCalendarControl } from "@huhu/ui";
+import { Button, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select, type DateCalendarControl } from "@huhu/ui";
 import { browserDraftStorage, browserSessionLifetime, registerDirtyDoc, CapabilityError, createRequestId, host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ExitRequest } from "@huhu/workbench";
 import { FolderOpen, X } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -467,18 +467,18 @@ export function TaskEditor({
         {draft.tags.map((tag) => (
           <span key={tag} className="tasks-tag">
             {tag}
-            <button
-              type="button"
-              aria-label={t.editor.removeTag(tag)}
+            <IconButton
+              icon={X}
+              size={11}
+              controlSize="micro"
+              label={t.editor.removeTag(tag)}
               onClick={() =>
                 set(
                   "tags",
                   draft.tags.filter((x) => x !== tag),
                 )
               }
-            >
-              <X size={11} aria-hidden />
-            </button>
+            />
           </span>
         ))}
         <input
@@ -772,6 +772,7 @@ export function TaskEditor({
       busy={saving}
       dismissOnBackdrop
       {...(onClosed && { onClosed })}
+      compact
       className="tasks-form-dialog tasks-editor"
       testId="task-editor"
       title={t.editor.newTitle}

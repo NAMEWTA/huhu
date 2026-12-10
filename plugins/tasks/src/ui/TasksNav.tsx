@@ -1,5 +1,6 @@
+import { ContentButton } from "@huhu/ui/controls";
 import type { TaskFolderTree } from "@huhu/contracts";
-import { IconButton } from "@huhu/ui";
+import { IconButton, controlMotion } from "@huhu/ui";
 import { ArrowUpRight, CalendarDays, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, FolderPlus, History, ListChecks, Search, Workflow } from "lucide-react";
 import { useId, useMemo, type CSSProperties, type ReactNode } from "react";
 import { FolderGlyph } from "./FolderGlyph.js";
@@ -13,15 +14,15 @@ export const ROOT_KEY = "@root";
 
 function NavLink({ icon: Icon, label, count, active, onClick, testId }: { icon: typeof ListChecks; label: string; count?: number | undefined; active: boolean; onClick(): void; testId: string }) {
   return (
-    <button type="button" className={`tasks-navlink${active ? " active" : ""}`} aria-current={active ? "page" : undefined} data-testid={testId} onClick={onClick}>
+    <ContentButton variant="navigation" aria-current={active ? "page" : undefined} data-testid={testId} onClick={onClick}>
       <Icon size={16} aria-hidden />
       <span className="tasks-truncate">{label}</span>
       {count === undefined ? null : (
-        <span key={count} className="tasks-count">
+        <span key={count} className={`tasks-count ${controlMotion.count}`}>
           {count}
         </span>
       )}
-    </button>
+    </ContentButton>
   );
 }
 
@@ -47,6 +48,7 @@ function FolderBranch({ folder, count, children, depth, navigation }: { folder: 
         className={`tasks-folderline${active ? " active" : ""}`}
         style={{ "--depth": Math.min(depth, 8) } as CSSProperties}
         data-folder-id={key}
+        data-control-hit-box=""
         onContextMenu={
           navigation.onMenu
             ? (event) => {
@@ -65,23 +67,34 @@ function FolderBranch({ folder, count, children, depth, navigation }: { folder: 
         }}
       >
         {children.length ? (
-          <IconButton icon={ChevronRight} size={14} label={expanded ? t.nav.fold(path) : t.nav.unfold(path)} aria-expanded={expanded} aria-controls={branchId} onClick={() => navigation.toggle(key)} />
+          <IconButton
+            icon={ChevronRight}
+            size={14}
+            controlSize="micro"
+            iconClassName={controlMotion.chevron}
+            className="tasks-folder-toggle"
+            label={expanded ? t.nav.fold(path) : t.nav.unfold(path)}
+            aria-expanded={expanded}
+            aria-controls={branchId}
+            onClick={() => navigation.toggle(key)}
+          />
         ) : (
           <span className="tasks-fold-space" />
         )}
-        <button type="button" className="tasks-navlink" aria-current={active ? "page" : undefined} aria-label={`${path}，未完成 ${count} 项`} data-testid="task-folder-link" title={path} onClick={() => navigation.onFolder(id)}>
+        <ContentButton variant="navigation" aria-current={active ? "page" : undefined} aria-label={`${path}，未完成 ${count} 项`} data-testid="task-folder-link" title={path} onClick={() => navigation.onFolder(id)}>
           <FolderGlyph icon={folder?.icon ?? null} colorSlot={folder?.colorSlot ?? null} root={id === null} size={18} />
           <span className="tasks-truncate">{folder?.name ?? t.folderRoot}</span>
-          <span key={count} className="tasks-count">
+          <span key={count} className={`tasks-count ${controlMotion.count}`}>
             {count}
           </span>
-        </button>
+        </ContentButton>
         {navigation.onMenu ? (
-          <div className="tasks-folder-actions">
+          <div className={`tasks-folder-actions ${controlMotion.opacity}`}>
             <IconButton
               icon={Ellipsis}
               size={14}
               className="tasks-folder-more"
+              controlSize="micro"
               label={t.nav.folderMenu(path)}
               aria-haspopup="menu"
               aria-expanded={navigation.activeMenuFolder === key}
@@ -230,10 +243,10 @@ export function TasksNav({
 
 export function AutomationsLink({ onClick }: { onClick(): void }) {
   return (
-    <button type="button" className="tasks-navlink" data-testid="tasks-open-automations" onClick={onClick}>
+    <ContentButton variant="navigation" data-testid="tasks-open-automations" onClick={onClick}>
       <Workflow size={16} aria-hidden />
       <span className="tasks-truncate">{t.automations}</span>
       <ArrowUpRight size={13} aria-hidden />
-    </button>
+    </ContentButton>
   );
 }

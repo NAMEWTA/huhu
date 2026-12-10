@@ -117,8 +117,8 @@ test("依赖轨道：有连线的 svg、实心与虚线圆点、圆圈落在轨�
   const rows = [...list.querySelectorAll<HTMLElement>(".tasks-row.is-rail")];
   expect(rows.map((row) => row.style.getPropertyValue("--rail-x"))).toEqual(["28px", "28px"]);
   // 前置未完成的后续是虚线圈，可做的是实线圈；可做的前置那段线是「活」的。
-  expect(host.querySelector('[data-task-id="first"] .tasks-circle')!.className).not.toContain("is-waiting");
-  expect(host.querySelector('[data-task-id="second"] .tasks-circle')!.className).toContain("is-waiting");
+  expect(host.querySelector('[data-task-id="first"] .hu-completion-indicator')!.getAttribute("data-state")).toBe("available");
+  expect(host.querySelector('[data-task-id="second"] .hu-completion-indicator')!.getAttribute("data-state")).toBe("waiting");
   expect(list.querySelector("svg.tasks-rail path")!.getAttribute("class")).toBe("is-live");
   expect(host.querySelector('[data-testid="task-rail-note"]')).toBeNull();
 });
@@ -199,7 +199,7 @@ test("关系图按需加载：渲染列表时不加载；打开后先显示加�
 
 test("恢复中的前置依服务端投影显示等待，轨道线不点亮", async () => {
   await mountBody([mk("second", { prerequisiteIds: ["first"], readiness: "waiting" }), mk("first", { readiness: "broken", recoveryProblem: "恢复中" })], 5);
-  expect(host.querySelector('[data-task-id="first"] .tasks-circle')?.classList.contains("is-waiting")).toBe(true);
+  expect(host.querySelector('[data-task-id="first"] .hu-completion-indicator')?.getAttribute("data-state")).toBe("waiting");
   expect(host.querySelector("svg.tasks-rail path")?.classList.contains("is-live")).toBe(false);
 });
 

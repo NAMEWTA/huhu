@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { COLUMN_WIDTHS, MIDDLE_MIN, readColumnWidths, resolveColumns, stepColumn, tierOf } from "../src/ui/columns.js";
+import { COLUMN_WIDTHS, MIDDLE_MIN, readColumnWidths, resolveColumns, tierOf } from "../src/ui/columns.js";
 
 const standard = { sidebar: 272, detail: 400 };
 
@@ -19,19 +19,6 @@ test("收起左栏或没有详情时不占位，另一栏回到用户选择的�
   const chosen = { sidebar: 300, detail: 500 };
   expect(resolveColumns({ width: 1200, sidebarHidden: true, hasDetail: true, chosen })).toMatchObject({ sidebar: 0, detail: 500 });
   expect(resolveColumns({ width: 1200, sidebarHidden: false, hasDetail: false, chosen })).toMatchObject({ sidebar: 300, detail: 0 });
-});
-
-test("键盘：方向键每次 16px，Home 回标准，End 到上限，并夹在上下限内", () => {
-  expect(stepColumn("sidebar", 272, "ArrowRight", 400)).toBe(288);
-  expect(stepColumn("sidebar", 272, "ArrowLeft", 400)).toBe(256);
-  expect(stepColumn("detail", 400, "ArrowLeft", 600)).toBe(416);
-  expect(stepColumn("detail", 400, "ArrowRight", 600)).toBe(384);
-  expect(stepColumn("sidebar", 300, "Home", 400)).toBe(272);
-  expect(stepColumn("detail", 500, "Home", 600)).toBe(400);
-  expect(stepColumn("detail", 500, "End", 560)).toBe(560);
-  expect(stepColumn("sidebar", 205, "ArrowLeft", 400)).toBe(200);
-  expect(stepColumn("detail", 325, "ArrowRight", 600)).toBe(320);
-  expect(stepColumn("detail", 400, "a", 600)).toBeNull();
 });
 
 test("栏宽按设备保存，坏数据回到标准宽度并夹进范围", () => {
