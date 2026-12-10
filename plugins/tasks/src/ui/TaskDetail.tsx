@@ -4,7 +4,7 @@ import { TaskEditor } from "./TaskEditor.js";
 import { Badge, Button, IconButton } from "@huhu/ui";
 import { SystemDeleteDialog, useCapability, useDiscoveredCapabilities, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { Bell, CalendarClock, CalendarDays, Copy, Folder, Paperclip, Pencil, Trash2, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "./i18n.js";
 import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
@@ -113,7 +113,7 @@ export function TaskDetail({
   onOpenAgent(): void;
   onNavigate?: ModuleProps["onNavigate"];
 }) {
-  const [mode, setEditing] = useState<boolean | null>(null);
+  const [mode, setEditing] = useState<boolean | null>(() => (writable ? true : null));
   const editing = mode ?? writable;
   useLayoutEffect(() => {
     if (mode === null && writable) setEditing(true);
@@ -381,8 +381,32 @@ function CommentComposer({
   const [text, setText] = useState("");
   const [port, setPort] = useState<RichEditorPort | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editorReady, setEditorReady] = useState(() => typeof IntersectionObserver !== "function");
+  const editorRegion = useRef<HTMLDivElement>(null);
+  const entry = useRef<HTMLButtonElement>(null);
+  const focusEditor = useRef(false);
+  const registerPort = useCallback((next: RichEditorPort | null) => {
+    if (next && entry.current === document.activeElement) focusEditor.current = true;
+    setPort(next);
+  }, []);
   const submitting = useRef(false);
   const allowed = useRef(writable);
+  useEffect(() => {
+    const region = editorRegion.current;
+    if (!region || editorReady || !writable) return;
+    const observer = new IntersectionObserver(([target]) => {
+      if (!target?.isIntersecting) return;
+      observer.disconnect();
+      setEditorReady(true);
+    }, { root: region.closest(".tasks-detail-scroll"), rootMargin: "80px 0px" });
+    observer.observe(region);
+    return () => observer.disconnect();
+  }, [editorReady, writable]);
+  useLayoutEffect(() => {
+    if (!port || !focusEditor.current) return;
+    focusEditor.current = false;
+    port.focus();
+  }, [port]);
   useLayoutEffect(() => {
     allowed.current = writable;
     return () => {
@@ -432,8 +456,11 @@ function CommentComposer({
       data-testid="comment-composer"
     >
       <h3>{t.detail.addComment}</h3>
-      <div className="tasks-composer-editor" data-testid="comment-input">
-        <TaskMarkdownInput id={`comment-input-${task.id}`} value={text} onChange={setText} onPort={setPort} refs={refs} placeholder={t.detail.addComment} />
+      <div ref={editorRegion} className="tasks-composer-editor" data-testid="comment-input">
+        {!port && typeof IntersectionObserver === "function" ? <Button ref={entry} variant="ghost" onClick={() => setEditorReady(true)} onFocus={() => setEditorReady(true)}>{t.detail.addComment}</Button> : null}
+        {editorReady ? (
+          <TaskMarkdownInput id={`comment-input-${task.id}`} value={text} onChange={setText} onPort={registerPort} refs={refs} placeholder={t.detail.addComment} />
+        ) : null}
       </div>
       <div className="row">
         <Button variant="primary" loading={busy} disabled={!port || busy} data-testid="comment-submit" onClick={() => void submit(false)}>
