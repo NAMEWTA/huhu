@@ -1,9 +1,10 @@
-import * as Popover from "@radix-ui/react-popover";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import { ChevronDown, List, X } from "lucide-react";
-import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Dialog } from "./Dialog.js";
-import { invokerOverlayContainer } from "./host-ui.js";
+import { AnchoredPopover } from "./AnchoredPopover.js";
+import { ContextMenu } from "./ContextMenu.js";
+import { useRetainedValue } from "./motion.js";
 import { Button, IconButton } from "./ui.js";
 
 export type TabLayout = "single" | "multi";
@@ -68,17 +69,6 @@ interface CloseFocus {
   neighbours: string[];
 }
 
-function moveMenuFocus(event: KeyboardEvent<HTMLDivElement>) {
-  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-  const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
-  if (!items.length) return;
-  const current = items.indexOf(event.currentTarget.ownerDocument.activeElement as HTMLButtonElement);
-  const direction = event.key === "ArrowDown" ? 1 : -1;
-  const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (current + direction + items.length) % items.length;
-  event.preventDefault();
-  items[next]?.focus();
-}
-
 export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientation = "horizontal", activateOnFocus = false, closeImpact, extraActions, actions, className = "", testId, tabTestId, closeLabel, idBase }: TabStripProps) {
   const vertical = orientation === "vertical";
   const preference = useContext(TabLayoutContext);
@@ -92,12 +82,14 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
   const cancelButton = useRef<HTMLButtonElement>(null);
   const [hidden, setHidden] = useState<string[]>([]);
   const [leadingFade, setLeadingFade] = useState(0);
-  const [popup, setPopup] = useState<Popup | null>(null);
+  const [openMenu, setPopup] = useState<Popup | null>(null);
+  const popup = useRetainedValue(openMenu);
   const [query, setQuery] = useState("");
   const [option, setOption] = useState(0);
   const latestTabs = useRef(tabs);
   latestTabs.current = tabs;
   const [closeError, setCloseError] = useState<string | null>(null);
+  const retainedError = useRetainedValue(closeError);
   const [pending, setPending] = useState<CloseRequest | null>(null);
   const closing = useRef(false);
   const closeFocus = useRef<CloseFocus | null>(null);
@@ -286,10 +278,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
   const visibleTabs = tabs.filter((tab) => !tab.collapsed);
   const results = visibleTabs.filter((tab) => hidden.includes(tab.id) && tab.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const selectedOption = results[Math.min(option, results.length - 1)];
-  const anchor = {
-    current: popup ? { getBoundingClientRect: () => popup.point ?? popup.trigger.getBoundingClientRect() } : null,
-  };
-  const panel = popup && invokerOverlayContainer(popup.trigger);
+  const Popup = popup?.kind === "overflow" ? AnchoredPopover : ContextMenu;
   const closeActions =
     popup && target && onClose
       ? [
@@ -322,7 +311,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
           {visibleTabs.length > 0 ? <div className="hu-tabstrip-semantics" role="tablist" aria-label={label} aria-orientation={orientation} aria-owns={visibleTabs.map(({ id }) => stripTabId(tabBase, id)).join(" ")} /> : null}
           {visibleTabs.map((tab) => {
             const selected = tab.id === activeId;
-            const contextOpen = popup?.kind === "context" && popup.tabId === tab.id;
+            const contextOpen = openMenu?.kind === "context" && openMenu.tabId === tab.id;
             const hasMenu = Boolean(onClose || extraActions?.(tab).length);
             return (
               <Fragment key={tab.id}>
@@ -407,133 +396,107 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
             className="hu-tabstrip-more"
             aria-label={`另有 ${hidden.length} 个标签被收起`}
             aria-haspopup="dialog"
-            aria-expanded={popup?.kind === "overflow"}
+            aria-expanded={openMenu?.kind === "overflow"}
             onClick={(event) => openPopup({ kind: "overflow", trigger: event.currentTarget })}
           >
             {hidden.length}
           </Button>
         ) : null}
-        {!vertical && <IconButton ref={layoutButton} icon={List} label="标签排列" aria-haspopup="menu" aria-expanded={popup?.kind === "layout"} onClick={(event) => openPopup({ kind: "layout", trigger: event.currentTarget })} />}
+        {!vertical && <IconButton ref={layoutButton} icon={List} label="标签排列" aria-haspopup="menu" aria-expanded={openMenu?.kind === "layout"} onClick={(event) => openPopup({ kind: "layout", trigger: event.currentTarget })} />}
         {actions}
       </div>
-      {popup && panel ? (
-        <Popover.Root
-          open
+      {popup ? (
+        <Popup
+          anchor={popup.trigger}
+          open={openMenu !== null}
           onOpenChange={(open) => {
             if (!open) setPopup(null);
           }}
+          {...(popup.point && { point: popup.point })}
+          align={popup.kind === "context" ? "start" : "end"}
+          className="hu-tabstrip-popup"
+          role={popup.kind === "overflow" ? "dialog" : "menu"}
+          aria-label={popup.kind === "context" ? "标签页操作" : popup.kind === "layout" ? "标签排列" : "被收起的标签"}
         >
-          <Popover.Anchor virtualRef={anchor} />
-          <Popover.Portal container={panel}>
-            <Popover.Content
-              className="hu-tabstrip-popup"
-              role={popup.kind === "overflow" ? "dialog" : "menu"}
-              aria-label={popup.kind === "context" ? "标签页操作" : popup.kind === "layout" ? "标签排列" : "被收起的标签"}
-              align={popup.kind === "context" ? "start" : "end"}
-              sideOffset={4}
-              collisionPadding={8}
-              onInteractOutside={(event) => {
-                if (event.target instanceof Node && popup.trigger.contains(event.target)) event.preventDefault();
-              }}
-              onCloseAutoFocus={(event) => event.preventDefault()}
-              onEscapeKeyDown={(event) => {
-                event.preventDefault();
-                setPopup(null);
-                popup.trigger.focus({ preventScroll: true });
-              }}
-              onKeyDown={
-                popup.kind === "overflow"
-                  ? undefined
-                  : (event) => {
-                      if (event.key === "Tab") {
-                        event.preventDefault();
-                        setPopup(null);
-                        popup.trigger.focus({ preventScroll: true });
-                      } else moveMenuFocus(event);
-                    }
-              }
-            >
-              {popup.kind === "overflow" ? (
-                <>
-                  <input
-                    role="combobox"
-                    aria-label="过滤被收起的标签"
-                    aria-expanded="true"
-                    aria-controls={resultsId}
-                    aria-activedescendant={selectedOption ? stripTabId(resultsId, selectedOption.id) : undefined}
-                    placeholder="过滤标签…"
-                    value={query}
-                    onChange={(event) => {
-                      setQuery(event.target.value);
-                      setOption(0);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.nativeEvent.isComposing) return;
-                      if (event.key === "Enter" && selectedOption) {
-                        event.preventDefault();
-                        setPopup(null);
-                        popup.trigger.focus({ preventScroll: true });
-                        activate(selectedOption.id);
-                      }
-                      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && results.length) {
-                        event.preventDefault();
-                        const current = results.findIndex((tab) => tab.id === selectedOption?.id);
-                        const next = (current + (event.key === "ArrowDown" ? 1 : -1) + results.length) % results.length;
-                        setOption(next);
-                        panel.ownerDocument.getElementById(stripTabId(resultsId, results[next]!.id))?.scrollIntoView({ block: "nearest" });
-                      }
-                    }}
-                  />
-                  <div id={resultsId} className="hu-tabstrip-results" role="listbox" aria-label="被收起的标签">
-                    {results.map((tab) => (
-                      <div
-                        key={tab.id}
-                        id={stripTabId(resultsId, tab.id)}
-                        role="option"
-                        aria-selected={tab.id === selectedOption?.id}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => {
-                          setPopup(null);
-                          popup.trigger.focus({ preventScroll: true });
-                          activate(tab.id);
-                        }}
-                      >
-                        {tab.icon}
-                        {tab.label}
-                      </div>
-                    ))}
-                  </div>
-                  {!results.length ? <p role="status">没有匹配的标签</p> : null}
-                </>
-              ) : popup.kind === "layout" ? (
-                (["single", "multi"] as const).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={value === layout}
+          {popup.kind === "overflow" ? (
+            <>
+              <input
+                role="combobox"
+                aria-label="过滤被收起的标签"
+                aria-expanded="true"
+                aria-controls={resultsId}
+                aria-activedescendant={selectedOption ? stripTabId(resultsId, selectedOption.id) : undefined}
+                placeholder="过滤标签…"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setOption(0);
+                }}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === "Enter" && selectedOption) {
+                    event.preventDefault();
+                    setPopup(null);
+                    popup.trigger.focus({ preventScroll: true });
+                    activate(selectedOption.id);
+                  }
+                  if ((event.key === "ArrowDown" || event.key === "ArrowUp") && results.length) {
+                    event.preventDefault();
+                    const current = results.findIndex((tab) => tab.id === selectedOption?.id);
+                    const next = (current + (event.key === "ArrowDown" ? 1 : -1) + results.length) % results.length;
+                    setOption(next);
+                    popup.trigger.ownerDocument.getElementById(stripTabId(resultsId, results[next]!.id))?.scrollIntoView({ block: "nearest" });
+                  }
+                }}
+              />
+              <div id={resultsId} className="hu-tabstrip-results" role="listbox" aria-label="被收起的标签">
+                {results.map((tab) => (
+                  <div
+                    key={tab.id}
+                    id={stripTabId(resultsId, tab.id)}
+                    role="option"
+                    aria-selected={tab.id === selectedOption?.id}
+                    onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
                       setPopup(null);
-                      setLayout(value);
-                      popup.trigger.focus();
+                      popup.trigger.focus({ preventScroll: true });
+                      activate(tab.id);
                     }}
                   >
-                    {value === "single" ? "单行（放不下的标签收起）" : "多行（换行显示全部标签）"}
-                  </button>
-                ))
-              ) : (
-                <>
-                  {closeActions.map(renderAction)}
-                  {extra.length ? <div role="separator" /> : null}
-                  {extra.map(renderAction)}
-                </>
-              )}
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root>
+                    {tab.icon}
+                    {tab.label}
+                  </div>
+                ))}
+              </div>
+              {!results.length ? <p role="status">没有匹配的标签</p> : null}
+            </>
+          ) : popup.kind === "layout" ? (
+            (["single", "multi"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={value === layout}
+                onClick={() => {
+                  setPopup(null);
+                  setLayout(value);
+                  popup.trigger.focus();
+                }}
+              >
+                {value === "single" ? "单行（放不下的标签收起）" : "多行（换行显示全部标签）"}
+              </button>
+            ))
+          ) : (
+            <>
+              {closeActions.map(renderAction)}
+              {extra.length ? <div role="separator" /> : null}
+              {extra.map(renderAction)}
+            </>
+          )}
+        </Popup>
       ) : null}
-      {closeError ? (
-        <Dialog open title="无法关闭标签" error={closeError} onClose={() => setCloseError(null)} actions={<Button onClick={() => setCloseError(null)}>关闭</Button>}>
+      {retainedError ? (
+        <Dialog open={closeError !== null} title="无法关闭标签" error={retainedError} onClose={() => setCloseError(null)} actions={<Button onClick={() => setCloseError(null)}>关闭</Button>}>
           <p>标签仍然打开，可关闭提示后重试。</p>
         </Dialog>
       ) : null}

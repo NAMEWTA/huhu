@@ -3,6 +3,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Button,
+  ButtonContext,
   Calendar,
   CalendarCell,
   CalendarGrid,
@@ -18,17 +19,19 @@ import {
   Dialog,
   FieldError,
   Group,
+  GroupContext,
   I18nProvider,
   Label,
-  Popover,
+  LabelContext,
   Radio,
   RadioGroup,
   RangeCalendar,
   Text,
+  TextContext,
   TimeField as AriaTimeField,
 } from "react-aria-components";
 import { readHostDate, readHostDateTime, resolveWallTime, writeHostDateTime, type HostDateTime, type Occurrence } from "./date-values.js";
-import { invokerOverlayContainer } from "./host-ui.js";
+import { AnchoredPopover } from "./AnchoredPopover.js";
 
 interface DateControlProps {
   id?: string;
@@ -97,31 +100,37 @@ function ClearDate({ label, anchor, onClear }: { label: string; anchor: RefObjec
   );
 }
 
-function CalendarPopover({ anchor, open, label, placement = "bottom end", children }: { anchor: RefObject<HTMLDivElement | null>; open: boolean; label: string; placement?: "bottom end" | "bottom start"; children: ReactNode }) {
-  const [container, setContainer] = useState<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    if (!open || !anchor.current) return;
-    const parent = invokerOverlayContainer(anchor.current);
-    if (!parent) return;
-    const layer = parent.ownerDocument.createElement("div");
-    layer.className = "hu-date-layer";
-    parent.append(layer);
-    // Keep the portal inside the native modal's focus scope and above its scroll clipping.
-    if (typeof layer.showPopover === "function") {
-      layer.setAttribute("popover", "manual");
-      layer.showPopover();
-    }
-    setContainer(layer);
-    return () => layer.remove();
-  }, [anchor, open]);
-
-  if (!open || !container?.isConnected) return null;
+function CalendarPopover({
+  anchor,
+  open,
+  onOpenChange,
+  label,
+  align = "end",
+  children,
+}: {
+  anchor: RefObject<HTMLDivElement | null>;
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  label: string;
+  align?: "start" | "end";
+  children: ReactNode;
+}) {
+  const group = anchor.current;
+  const trigger = group?.querySelector<HTMLElement>("[data-date-trigger]") ?? null;
   return (
-    <Popover className="hu-date-popover" triggerRef={anchor} placement={placement} shouldFlip containerPadding={8} UNSTABLE_portalContainer={container}>
-      <Dialog className="hu-date-popup" aria-label={label} aria-labelledby="">
-        {children}
-      </Dialog>
-    </Popover>
+    <AnchoredPopover anchor={group} open={open} onOpenChange={onOpenChange} returnFocus={trigger} className="hu-date-popover" align={align} autoFocus={false}>
+      <GroupContext.Provider value={null}>
+        <ButtonContext.Provider value={null}>
+          <LabelContext.Provider value={null}>
+            <TextContext.Provider value={null}>
+              <Dialog className="hu-date-popup" aria-label={label} aria-labelledby="">
+                {children}
+              </Dialog>
+            </TextContext.Provider>
+          </LabelContext.Provider>
+        </ButtonContext.Provider>
+      </GroupContext.Provider>
+    </AnchoredPopover>
   );
 }
 
@@ -202,7 +211,7 @@ export function CalendarDateField({ label, showLabel, disabled, readOnly, requir
               <CalendarTrigger label={labels.open} />
             </Group>
             <FieldError className="hu-field-error" />
-            <CalendarPopover anchor={anchor} open={isOpen} label={labels.open}>
+            <CalendarPopover anchor={anchor} open={isOpen} onOpenChange={(next) => state.setOpen(next)} label={labels.open}>
               <Calendar className="hu-date-calendar">
                 <CalendarNavigation language={language} />
                 <MonthGrid currentDay={currentDay} />
@@ -299,7 +308,7 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
               {overlap && occurrence ? ` · ${labels.overlap} · ${labels[occurrence]} (${formatOffset(overlap[occurrence].offset)})` : ""}
             </Text>
             <FieldError className="hu-field-error">{error ? <span role="alert">{error}</span> : undefined}</FieldError>
-            <CalendarPopover anchor={anchor} open={isOpen} label={labels.open}>
+            <CalendarPopover anchor={anchor} open={isOpen} onOpenChange={(next) => state.setOpen(next)} label={labels.open}>
               <Calendar className="hu-date-calendar">
                 <CalendarNavigation language={language} />
                 <MonthGrid currentDay={currentDay} />
@@ -448,8 +457,8 @@ export function CalendarDateRangeField({ label, value, disabled, readOnly, requi
               <CalendarTrigger label={labels.open} />
             </Group>
             <FieldError className="hu-field-error" />
-            {/* 双月弹层约 480px 宽，远宽于触发器：向右展开（start 对齐），不向左压住侧栏；放不下时 React Aria 沿横轴平移。 */}
-            <CalendarPopover anchor={anchor} open={isOpen} label={labels.open} placement="bottom start">
+            {/* 双月弹层约 480px 宽，远宽于触发器：向右展开（start 对齐），不向左压住侧栏；空间不足时翻转并限界。 */}
+            <CalendarPopover anchor={anchor} open={isOpen} onOpenChange={(next) => state.setOpen(next)} label={labels.open} align="start">
               <div className="hu-date-range-layout">
                 {presets.length > 0 && (
                   <div className="hu-date-presets">

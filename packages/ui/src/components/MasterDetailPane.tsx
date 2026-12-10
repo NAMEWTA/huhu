@@ -1,7 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import * as React from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
-import { MOTION_TOKENS, springEasing, useMotionPolicy } from "./motion.js";
+import { MOTION_TOKENS, springEasing, useHorizontalSwipe, useMotionPolicy } from "./motion.js";
 
 /** split: master and detail side by side. stack: one at a time, the detail is pushed over the master. */
 export type MasterDetailLayout = "split" | "stack";
@@ -95,6 +95,7 @@ export function MasterDetailPane({
   const [moving, setMoving] = React.useState<Moving>(null);
   const held = React.useRef<React.ReactNode>(null);
   const animations = React.useRef<Animation[]>([]);
+  const dragged = React.useRef<number | null>(null);
   const trigger = React.useRef<HTMLElement | null>(null);
   const settled = React.useRef(open);
   const layoutRef = React.useRef<MasterDetailLayout>("split");
@@ -146,6 +147,14 @@ export function MasterDetailPane({
     animations.current = [];
   };
 
+  const clearDrag = () => {
+    dragged.current = null;
+    detailRef.current?.style.removeProperty("transform");
+    masterRef.current?.style.removeProperty("transform");
+    rootRef.current?.style.removeProperty("--hu-master-shade");
+    rootRef.current?.removeAttribute("data-dragging");
+  };
+
   const focusReturn = () => {
     const detailElement = detailRef.current;
     const masterElement = masterRef.current;
@@ -161,6 +170,7 @@ export function MasterDetailPane({
   // detail's focus target (or the row that opened it).
   React.useLayoutEffect(() => {
     cancelAnimations();
+    clearDrag();
     setMoving(null);
     const from = handoff.current;
     handoff.current = null;
@@ -181,8 +191,9 @@ export function MasterDetailPane({
     settled.current = open;
     if (!stack || !detailElement || !masterElement || wasOpen === open) return;
 
-    const start = animations.current.length > 0 ? readOffset(detailElement, open ? 1 : 0) : open ? 1 : 0;
+    const start = dragged.current ?? (animations.current.length > 0 ? readOffset(detailElement, open ? 1 : 0) : open ? 1 : 0);
     cancelAnimations();
+    clearDrag();
     const end = open ? 0 : 1;
     const distance = Math.abs(start - end);
     let finished = true;
@@ -227,6 +238,7 @@ export function MasterDetailPane({
   React.useLayoutEffect(() => {
     if (!reduced) return;
     for (const animation of animations.current) animation.finish();
+    clearDrag();
     setMoving(null);
   }, [reduced]);
 
@@ -257,6 +269,43 @@ export function MasterDetailPane({
     return () => document.removeEventListener("keydown", onEscape);
   }, [paneActive, stack, open, onBack]);
 
+  const swipe = useHorizontalSwipe({
+    enabled: paneActive && stack && open,
+    direction: 1,
+    canStart: (event) => {
+      const distance = event.clientX - event.currentTarget.getBoundingClientRect().left;
+      return distance >= 0 && distance <= 24 && (!(event.target instanceof Element) || !event.target.closest("[popover], dialog"));
+    },
+    onMove(distance, width) {
+      const root = rootRef.current;
+      const masterElement = masterRef.current;
+      const detailElement = detailRef.current;
+      if (reduced || !root || !masterElement || !detailElement || width <= 0) return;
+      cancelAnimations();
+      const offset = distance / width;
+      dragged.current = offset;
+      root.setAttribute("data-dragging", "");
+      root.style.setProperty("--hu-master-shade", String(0.18 * (1 - offset)));
+      detailElement.style.transform = detailFrame(offset).transform;
+      masterElement.style.transform = masterFrame(offset).transform;
+    },
+    onEnd(dismiss) {
+      const from = dragged.current;
+      const masterElement = masterRef.current;
+      const detailElement = detailRef.current;
+      clearDrag();
+      if (from !== null && !reduced && detailElement && masterElement && typeof detailElement.animate === "function" && typeof masterElement.animate === "function") {
+        const options = { duration: MOTION_TOKENS.settle, easing: springEasing("settle") };
+        const returning = [detailElement.animate([detailFrame(from), detailFrame(0)], options), masterElement.animate([masterFrame(from), masterFrame(0)], options)];
+        animations.current = returning;
+        void Promise.allSettled(returning.map(({ finished }) => finished)).then(() => {
+          if (animations.current === returning) animations.current = [];
+        });
+      }
+      if (dismiss) onBack();
+    },
+  });
+
   const detailActive = !stack || open;
   const body = stack && !open ? (motion?.direction === "closing" ? held.current : null) : detail;
   const state = !stack ? undefined : open ? "open" : "closed";
@@ -278,7 +327,7 @@ export function MasterDetailPane({
       <div ref={masterRef} className={`hu-master-detail-master ${masterClassName}`.trim()} inert={stack && open} aria-hidden={stack && open ? true : undefined} onClickCapture={remember} onFocusCapture={remember}>
         {master}
       </div>
-      <div ref={detailRef} className={`hu-master-detail-detail ${detailClassName}`.trim()} tabIndex={-1} inert={!detailActive} aria-hidden={!detailActive ? true : undefined} onKeyDown={onDetailKeyDown}>
+      <div ref={detailRef} className={`hu-master-detail-detail ${detailClassName}`.trim()} tabIndex={-1} inert={!detailActive} aria-hidden={!detailActive ? true : undefined} onKeyDown={onDetailKeyDown} {...swipe}>
         {stack ? (
           <button type="button" className="hu-master-detail-back" onClick={onBack} data-testid={testId ? `${testId}-back` : undefined}>
             <ChevronLeft size={16} aria-hidden />

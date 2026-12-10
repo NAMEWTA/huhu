@@ -35,6 +35,7 @@
   block-size: 3px;
   border-radius: 3px;
   background: var(--line);
+  transition: background-color var(--motion-fast) var(--ease-out);
 }
 
 .hu-step-flow-step:is([data-state="done"], [data-state="current"]) .hu-step-flow-bar {

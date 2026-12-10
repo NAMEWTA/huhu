@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CrossfadeSwitch, Dialog, FormDialog, MotionProvider, SlideDrawer } from "../src/index.js";
+import { CrossfadeSwitch, Dialog, FormDialog, MOTION_TOKENS, MotionProvider, SlideDrawer } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -156,9 +156,9 @@ test("opens centred with a micro-scale fade and a soft backdrop, focusing the fi
     { opacity: 0, transform: "scale(0.98)" },
     { opacity: 1, transform: "none" },
   ]);
-  expect(body?.options).toMatchObject({ duration: 200, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+  expect(body?.options).toMatchObject({ duration: 180, easing: MOTION_TOKENS.easeSpringSnappy });
   expect(backdrop?.frames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
-  expect(backdrop?.options).toMatchObject({ pseudoElement: "::backdrop", duration: 200 });
+  expect(backdrop?.options).toMatchObject({ pseudoElement: "::backdrop", duration: 180 });
 });
 
 test("focuses the new step's target once, even when a stable ref points at a replacement button", async () => {
@@ -213,7 +213,7 @@ test("closes with scale .98 / opacity 0 over 200ms, only then closes the dialog,
     { opacity: 1, transform: "none" },
     { opacity: 0, transform: "scale(0.98)" },
   ]);
-  expect(body?.options).toMatchObject({ duration: 200, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "forwards" });
+  expect(body?.options).toMatchObject({ duration: 140, easing: "cubic-bezier(0.32, 0, 0.67, 0)", fill: "forwards" });
   expect(backdrop?.frames).toEqual([{ opacity: 1 }, { opacity: 0 }]);
   expect(onClosed).not.toHaveBeenCalled();
 
@@ -405,4 +405,18 @@ test("while the exit plays the whole dialog is inert, so Esc followed by Enter c
   cancelEvent();
   await settle();
   expect(dialog()).toBeNull();
+});
+
+test("反向入场时采样当前对话框矩阵与遮罩透明度", async () => {
+  await act(() => root.render(<Harness />));
+  click("invoker");
+  await settle();
+  cancelEvent();
+  for (const animation of animations.slice(-2)) Object.defineProperty(animation, "playState", { value: "running" });
+  const computed = window.getComputedStyle;
+  const matrix = "matrix(0.99, 0, 0, 0.99, 0, 0)";
+  vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => (element === dialog() ? ({ opacity: pseudo ? "0.55" : "0.6", transform: matrix } as CSSStyleDeclaration) : computed(element, pseudo)));
+  click("reopen");
+  expect(animations.at(-2)?.frames[0]).toEqual({ opacity: "0.6", transform: matrix });
+  expect(animations.at(-1)?.frames[0]).toEqual({ opacity: "0.55" });
 });

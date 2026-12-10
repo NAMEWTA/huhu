@@ -197,7 +197,7 @@
   gap: var(--space-1);
   min-width: 190px;
   max-width: min(300px, calc(100vw - 16px));
-  max-height: var(--radix-popover-content-available-height, 70vh);
+  max-height: var(--hu-popup-max-height, 70vh);
   overflow: auto;
   padding: var(--space-1);
   border: 1px solid var(--line);

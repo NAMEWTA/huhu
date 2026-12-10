@@ -1,7 +1,4 @@
 import * as React from "react";
-import * as Dialog from "@radix-ui/react-dialog";
-import { Presence } from "@radix-ui/react-presence";
-import { X } from "lucide-react";
 import { APPEARANCE_CHANGED, appearanceController, resolveMotionPreference, type MotionPolicy, type MotionPreference } from "../theme.js";
 
 export const MOTION_TOKENS = Object.freeze({
@@ -77,164 +74,84 @@ export function useRetainedValue<T>(value: T | null | undefined): T | null {
   return value ?? previous.current;
 }
 
-/** Mature lifecycle implementation, exported without a second presence engine. */
-export const MotionPresence = Presence;
+type HorizontalSwipeOptions = {
+  enabled: boolean;
+  direction: 1 | -1;
+  canStart?(event: React.PointerEvent<HTMLElement>): boolean;
+  onMove(distance: number, width: number): void;
+  onEnd(dismiss: boolean): void;
+};
 
-export interface MotionSurfaceProps extends React.HTMLAttributes<HTMLDivElement> {
-  present: boolean;
-  variant?: "page" | "panel" | "menu";
-}
-
-export const MotionSurface = React.forwardRef<HTMLDivElement, MotionSurfaceProps>(function MotionSurface({ present, variant = "page", className = "", children, ...props }, ref) {
-  const { reduced } = useMotionPolicy();
-  // CSS animation cancellation alone is not a reliable completion signal when
-  // the OS preference changes during an exit. End visual presence directly.
-  if (reduced && !present) return null;
-  return (
-    <Presence present={present}>
-      <div {...props} ref={ref} className={`hu-motion-surface hu-motion-${variant} ${className}`} data-state={present ? "open" : "closed"} data-motion-surface={variant} aria-hidden={present ? undefined : true} inert={!present}>
-        {children}
-      </div>
-    </Presence>
-  );
-});
-
-export interface MotionDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: React.ReactNode;
-  description?: React.ReactNode;
-  children: React.ReactNode;
-  wide?: boolean;
-  variant?: "dialog" | "drawer";
-  className?: string;
-  contentClassName?: string;
-  closeLabel?: string;
-  busy?: boolean;
-  initialFocusRef?: React.RefObject<HTMLElement | null>;
-  returnFocusRef?: React.RefObject<HTMLElement | null>;
-}
-
-/**
- * Radix owns modal layering, Escape, focus trapping, scroll lock and presence.
- * huhu owns typography, motion tokens, close policy and explicit focus targets.
- */
-export function MotionDialog({
-  open,
-  onOpenChange,
-  title,
-  description,
-  children,
-  wide = false,
-  variant = "dialog",
-  className = "",
-  contentClassName = "",
-  closeLabel = "关闭对话框",
-  busy = false,
-  initialFocusRef,
-  returnFocusRef,
-}: MotionDialogProps) {
-  const { reduced } = useMotionPolicy();
-  const contentRef = React.useRef<HTMLDivElement>(null);
-  const capturedFocus = React.useRef<HTMLElement | null>(null);
-  const previouslyOpen = React.useRef(open);
-
-  const focusFirstField = React.useCallback(() => {
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && !contentRef.current?.contains(active)) {
-      capturedFocus.current = active;
-    }
-    const firstField = contentRef.current?.querySelector<HTMLElement>('input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled])');
-    const target = initialFocusRef?.current ?? firstField;
-    target?.focus({ preventScroll: true });
-    return Boolean(target);
-  }, [initialFocusRef]);
-
-  const restoreFocus = React.useCallback(() => {
-    const requestedTarget = returnFocusRef?.current ?? capturedFocus.current;
-    const canFocus = (element: HTMLElement | null | undefined) => Boolean(element?.isConnected && !element.closest("[inert]") && !element.matches(":disabled"));
-    const target = canFocus(requestedTarget) ? requestedTarget : document.querySelector<HTMLElement>("[data-default-focus]");
-    const active = document.activeElement;
-    const currentOwnsFocus = !active || active === document.body || active === document.documentElement || Boolean(contentRef.current?.contains(active));
-    // A user may have focused a new dialog or another control during an exit.
-    // The departing dialog must never steal that focus back.
-    if (currentOwnsFocus && target && canFocus(target)) {
-      target.focus({ preventScroll: true });
-    }
-  }, [returnFocusRef]);
-
+/** Locks a touch gesture only after horizontal intent is clear. Vertical scrolling stays native. */
+export function useHorizontalSwipe({ enabled, direction, canStart, onMove, onEnd }: HorizontalSwipeOptions) {
+  const gesture = React.useRef<{ id: number; x: number; y: number; width: number; distance: number; time: number; velocity: number; captured: boolean } | null>(null);
+  const suppressClick = React.useRef(false);
   React.useLayoutEffect(() => {
-    const changed = previouslyOpen.current !== open;
-    previouslyOpen.current = open;
-    if (!changed) return;
-    if (!open) {
-      restoreFocus();
-      return;
-    }
-    // Presence may reuse the still-mounted FocusScope when an exit is interrupted.
-    // Its mount autofocus does not run again, so reentry needs an explicit target.
-    const content = contentRef.current;
-    if (content && !content.contains(document.activeElement) && !focusFirstField()) {
-      const firstButton = content.querySelector<HTMLElement>("button:not([disabled])");
-      (firstButton ?? content).focus({ preventScroll: true });
-    }
-  }, [open, restoreFocus, focusFirstField]);
+    if (enabled) return;
+    const current = gesture.current;
+    gesture.current = null;
+    if (current?.captured) onEnd(false);
+  }, [enabled]);
+  const cancel = (event: React.PointerEvent<HTMLElement>) => {
+    const current = gesture.current;
+    if (!current || event.pointerId !== current.id) return;
+    gesture.current = null;
+    if (current.captured) onEnd(false);
+  };
 
-  const showPortal = open || !reduced;
-  return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen && busy) return;
-        onOpenChange(nextOpen);
-      }}
-    >
-      {showPortal && (
-        <Dialog.Portal>
-          <Dialog.Overlay className={`hu-modal-backdrop hu-dialog-overlay ${className}`} data-variant={variant}>
-            <Dialog.Content
-              {...(description ? {} : { "aria-describedby": undefined })}
-              ref={contentRef}
-              className={`hu-modal hu-dialog-content hu-dialog-${variant} ${wide ? "hu-modal-wide" : ""} ${contentClassName}`}
-              aria-busy={busy || undefined}
-              data-ui-busy={busy ? "true" : undefined}
-              inert={!open}
-              onEscapeKeyDown={(event) => {
-                if (busy) event.preventDefault();
-              }}
-              onInteractOutside={(event) => {
-                if (busy) event.preventDefault();
-              }}
-              onOpenAutoFocus={(event) => {
-                if (focusFirstField()) event.preventDefault();
-              }}
-              onCloseAutoFocus={(event) => {
-                event.preventDefault();
-                restoreFocus();
-              }}
-            >
-              <div className="hu-modal-head">
-                <div>
-                  <Dialog.Title asChild>
-                    <h2>{title}</h2>
-                  </Dialog.Title>
-                  {description && (
-                    <Dialog.Description asChild>
-                      <p>{description}</p>
-                    </Dialog.Description>
-                  )}
-                </div>
-                <Dialog.Close asChild>
-                  <button type="button" className="hu-icon-btn" aria-label={closeLabel} title={closeLabel} disabled={busy}>
-                    <X size={17} aria-hidden="true" />
-                  </button>
-                </Dialog.Close>
-              </div>
-              {children}
-            </Dialog.Content>
-          </Dialog.Overlay>
-        </Dialog.Portal>
-      )}
-    </Dialog.Root>
-  );
+  return {
+    onPointerDown(event: React.PointerEvent<HTMLElement>) {
+      if (gesture.current) return;
+      suppressClick.current = false;
+      if (!enabled || event.pointerType !== "touch" || !event.isPrimary || canStart?.(event) === false) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      gesture.current = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        width: event.currentTarget.getBoundingClientRect().width,
+        distance: 0,
+        time: event.timeStamp,
+        velocity: 0,
+        captured: false,
+      };
+    },
+    onPointerMove(event: React.PointerEvent<HTMLElement>) {
+      const current = gesture.current;
+      if (!enabled || !current || event.pointerId !== current.id) return;
+      const distance = (event.clientX - current.x) * direction;
+      if (!current.captured) {
+        const vertical = Math.abs(event.clientY - current.y);
+        if ((vertical > 8 && vertical > Math.abs(distance)) || distance < -8) {
+          gesture.current = null;
+          return;
+        }
+        if (distance <= 8 || distance < vertical) return;
+        current.captured = true;
+        suppressClick.current = true;
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      }
+      const moved = Math.max(0, Math.min(current.width, distance));
+      current.velocity = (moved - current.distance) / Math.max(1, event.timeStamp - current.time);
+      current.distance = moved;
+      current.time = event.timeStamp;
+      onMove(moved, current.width);
+    },
+    onPointerUp(event: React.PointerEvent<HTMLElement>) {
+      const current = gesture.current;
+      if (!current || event.pointerId !== current.id) return;
+      gesture.current = null;
+      if (!current.captured) return;
+      const fast = event.timeStamp - current.time < 100 && current.velocity > 0.45 && current.distance >= 24;
+      onEnd(enabled && (current.distance >= Math.min(120, current.width * 0.35) || fast));
+    },
+    onPointerCancel: cancel,
+    onLostPointerCapture: cancel,
+    onClickCapture(event: React.MouseEvent<HTMLElement>) {
+      if (!suppressClick.current || event.detail === 0) return;
+      suppressClick.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+  };
 }
