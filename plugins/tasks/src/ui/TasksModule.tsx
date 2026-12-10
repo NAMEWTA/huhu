@@ -172,6 +172,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   );
   const lastSeenSelection = useRef<string | null>(null);
   const detailNeighbors = useRef<string[]>([]);
+  const detailTrigger = useRef<HTMLElement | null>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const navId = useId();
   const detailId = useId();
@@ -242,6 +243,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     () => (listTasks === tasks ? sections : nextSections(listTasks, today, filter, folders).map((section) => ({ ...section, tasks: keepRowPosition(section.tasks, retained) }))),
     [listTasks, tasks, sections, today, filter, folders, retained],
   );
+  const visibleNextTasks = useMemo(() => visibleSections.flatMap(({ group, tasks }) => (toggled.has(`next-${group}`) ? [] : tasks)), [visibleSections, toggled]);
   const filtered = isFiltered(filter);
   const allTags = useMemo(() => [...new Set(tasks.flatMap((task) => task.tags))].sort((a, b) => a.localeCompare(b)), [tasks]);
 
@@ -302,12 +304,12 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const pageHeading = () => activePage()?.querySelector<HTMLElement>('[data-testid="task-page-title"]');
   const focusTitle = () => requestAnimationFrame(() => pageHeading()?.focus({ preventScroll: true }));
   const closeNav = () => setNavOpen(false);
-  const triggers = (returning = false) =>
-    [...(activePage()?.querySelectorAll<HTMLElement>(TASK_TRIGGER) ?? [])].filter((element) => {
-      // In stack mode the master only becomes interactive at the end of the shared return transition.
-      const hidden = element.closest("[hidden], [inert]");
-      return !element.matches(":disabled") && (!hidden || (returning && hidden.classList.contains("tasks-master")));
-    });
+  function canFocusTrigger(element: HTMLElement, returning: boolean) {
+    // In stack mode the master only becomes interactive at the end of the shared return transition.
+    const hidden = element.closest("[hidden], [inert]");
+    return !element.matches(":disabled") && (!hidden || (returning && hidden.classList.contains("tasks-master")));
+  }
+  const triggers = (returning = false) => [...(activePage()?.querySelectorAll<HTMLElement>(TASK_TRIGGER) ?? [])].filter((element) => canFocusTrigger(element, returning));
   const taskOf = (element: HTMLElement) => element.closest<HTMLElement>("[data-task-id]")?.dataset["taskId"];
   function rowPosition(id: string) {
     const ids = triggers().flatMap((element) => taskOf(element) ?? []);
@@ -315,6 +317,13 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     return at < 0 ? { next: [], previous: [] } : { next: ids.slice(at + 1), previous: ids.slice(0, at).reverse() };
   }
   function neighbors(id: string) {
+    const origin = document.activeElement;
+    detailTrigger.current = origin instanceof HTMLElement && origin.matches(TASK_TRIGGER) && taskOf(origin) === id ? origin : null;
+    if (page === "next" && !searching) {
+      const index = visibleNextTasks.findIndex((task) => task.id === id);
+      if (index < 0) return [id];
+      return [...visibleNextTasks.slice(index), ...visibleNextTasks.slice(0, index).reverse()].map((task) => task.id);
+    }
     const { next, previous } = rowPosition(id);
     return [id, ...next, ...previous];
   }
@@ -327,6 +336,8 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   }
 
   function resolveFocus(ids: readonly string[], returning = false) {
+    const origin = detailTrigger.current;
+    if (origin && taskOf(origin) === ids[0] && activePage()?.contains(origin) && canFocusTrigger(origin, returning)) return origin;
     const candidates = triggers(returning);
     for (const id of ids) {
       const match = candidates.find((element) => taskOf(element) === id);
@@ -486,7 +497,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     : page === "completed"
       ? visibleDone()
       : page === "next"
-        ? visibleSections.flatMap(({ group, tasks: rows }) => (folds.isCollapsed(`next-${group}`) ? [] : rows))
+        ? visibleNextTasks
         : folderPage && folderView === "list"
           ? visibleFolderRows(showOpen, showDone)
           : EMPTY_TASKS;
