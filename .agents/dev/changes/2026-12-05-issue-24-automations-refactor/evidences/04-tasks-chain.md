@@ -11,3 +11,5 @@
 Lead 重建集成分支的桌面端，产物 build-info 为 `2ce0d26a`。在单 worker 下运行 `pnpm e2e tests/e2e/workflows/automation-tasks-chain.spec.ts --workers=1`，使用回环 Responses 夹具与白名单 Codex 0.170.0（SHA-256 `880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971`）。首次只有完成的 To Do 不提醒通过。模板与跟进均已受理，Task 的 session 一直为空。观测 HomeCLI 返回 not_sent / launch_unverified。夹具默认将相对名称 hc 作为显式配置，而启动器要求配置项为可执行文件绝对路径。[首次结果](../../../../../temp/dev/2026-12-10-seven-release/task-chain-e2e.log) · [调度结果观测](../../../../../temp/dev/2026-12-10-seven-release/dispatch-reason.ndjson)
 
 测试提交 `6f672715` 复用宿主 HC 定位。以原命令和同一桌面产物重跑，三例全过，耗时 37.9 秒。两次模板时隙分别创建独立任务，同意图重传保留原发生；跟进沿原任务、派遣与原生会话回读。独立 Web、正式包与冻结候选验收待整合。[复验日志](../../../../../temp/dev/2026-12-10-seven-release/task-chain-hc.log)
+
+同一开发集成的领域检查 `node .agents/skills/dev-formal-verify-huhu-domains/check.mjs` 返回零，T2 枚举 25 个依赖图、450 次转换；T3 核对 36 个准入场景、11 处派发/回执中断和 4 处扫描中断。四个领域故障变体和三个 Tasks 变体均被拒绝，恢复生产映射后复验通过。该检查不会证明外部进程已受理原生输入。[JSON 与变体结果](../../../../../temp/dev/2026-12-10-seven-release/task-domains.log)
