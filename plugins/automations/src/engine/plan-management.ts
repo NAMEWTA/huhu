@@ -1,6 +1,7 @@
 import type { Context } from "@huhu/cordis";
 import {
   ActionDirectorySchema,
+  AutomationHomeSummarySchema,
   OccurrenceDetailSchema,
   PlanCreateInputSchema,
   PlanDetailSchema,
@@ -24,6 +25,7 @@ const read = { plugin: "automations", scope: "read", exposable: true, defaultExp
 const write = { ...read, scope: "write", idempotency: "handler", output: PlanMutationResultSchema } as const;
 
 export const planManagementDescriptors = {
+  summary: defineCapabilityDescriptor({ ...read, exposable: false, name: "automations.plans.summary", title: "计划摘要", description: "读取当前工作台启用和受阻的计划数及下次安排。", input: z.strictObject({}), output: AutomationHomeSummarySchema }),
   actions: defineCapabilityDescriptor({ ...read, exposable: false, name: "automations.plans.actions", title: "查看动作目录", description: "读取当前工作台可见的已登记动作与创建权限。", input: z.strictObject({}), output: ActionDirectorySchema }),
   list: defineCapabilityDescriptor({ ...read, name: "automations.plans.list", title: "列出计划", description: "按来源、动作或状态分页查询计划。", input: PlanListInputSchema, output: PlanListPageSchema }),
   detail: defineCapabilityDescriptor({ ...read, name: "automations.plans.read", title: "查看计划", description: "读取计划、字段策略及来源状态。", input: PlanRefSchema.pick({ planId: true }), output: PlanDetailSchema.nullable() }),
@@ -52,6 +54,7 @@ export function applyPlanManagement(ctx: Context, api: HuhuApi, options?: PlanSe
   ctx.effect(() => () => plans.close());
   plans.provide(api, wake);
   const descriptors = planManagementDescriptors;
+  api.defineCapability(bindCapability(descriptors.summary, (caller) => plans.summary(caller)));
   api.defineCapability(bindCapability(descriptors.actions, (caller) => plans.actions(caller)));
   api.defineCapability(bindCapability(descriptors.list, (caller, input) => plans.list(caller, input)));
   api.defineCapability(bindCapability(descriptors.detail, (caller, input) => plans.read(caller, input.planId)));
