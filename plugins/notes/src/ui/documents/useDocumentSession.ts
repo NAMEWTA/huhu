@@ -24,7 +24,7 @@ export function documentProviderScope(engine: ReturnType<typeof useEngine>): str
   return `${engine.vaultId}:${engine.connectionGeneration}`;
 }
 
-/** Owns the desktop transport even when the Notes module is hidden. */
+/** Keeps document connections scoped to the active workbench, including while Notes is hidden. */
 export function DocumentSessionConnection() {
   const engine = useEngine();
   const qc = useQueryClient();

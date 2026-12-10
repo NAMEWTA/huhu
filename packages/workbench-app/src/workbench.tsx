@@ -389,7 +389,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   );
   const withFilter = (
     <>
-      {endpoint?.host.kind === "desktop" ? <DocumentSessionConnection /> : null}
+      {endpoint ? <DocumentSessionConnection /> : null}
       {endpoint && !browser && host() ? <SshStartup /> : null}
       {shell}
       {endpoint ? <PluginFilter registry={registry} resetList={resetPluginList} /> : null}
