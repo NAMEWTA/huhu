@@ -422,129 +422,125 @@ export function KnowledgeWiki({
         </div>
       </div>
       {modelSettings && <ModelSettings close={() => setModelSettings(false)} />}
-      {rebuild && (
-        <Dialog
-          className="notes-kn-dialog"
-          open
-          title="完整重建 Wiki"
-          initialFocusRef={cancelRebuild}
-          onClose={() => setRebuild(false)}
-          actions={
-            <>
-              <Button ref={cancelRebuild} onClick={() => setRebuild(false)}>
-                取消
-              </Button>
+      <Dialog
+        className="notes-kn-dialog"
+        open={rebuild}
+        title="完整重建 Wiki"
+        initialFocusRef={cancelRebuild}
+        onClose={() => setRebuild(false)}
+        actions={
+          <>
+            <Button ref={cancelRebuild} onClick={() => setRebuild(false)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setRebuild(false);
+                void enqueue("rebuild");
+              }}
+            >
+              开始重建
+            </Button>
+          </>
+        }
+      >
+        <p>从当前获准的来源逐批重建。核对完成后切换发布，人工段落会保留。</p>
+      </Dialog>
+      <Dialog
+        className="notes-kn-dialog"
+        open={preview}
+        wide
+        title="Wiki 更新预览"
+        error={error || undefined}
+        onClose={() => setPreview(false)}
+        actions={
+          <>
+            <Button onClick={() => setPreview(false)}>关闭</Button>
+            {writable && (
               <Button
                 variant="primary"
+                disabled={running || busy}
                 onClick={() => {
-                  setRebuild(false);
-                  void enqueue("rebuild");
+                  setPreview(false);
+                  void enqueue("incremental");
                 }}
               >
-                开始重建
+                立即更新
               </Button>
-            </>
-          }
-        >
-          <p>从当前获准的来源逐批重建。核对完成后切换发布，人工段落会保留。</p>
-        </Dialog>
-      )}
-      {preview && (
-        <Dialog
-          className="notes-kn-dialog"
-          open
-          wide
-          title="Wiki 更新预览"
-          error={error || undefined}
-          onClose={() => setPreview(false)}
-          actions={
-            <>
-              <Button onClick={() => setPreview(false)}>关闭</Button>
-              {writable && (
-                <Button
-                  variant="primary"
-                  disabled={running || busy}
-                  onClick={() => {
-                    setPreview(false);
-                    void enqueue("incremental");
-                  }}
-                >
-                  立即更新
-                </Button>
-              )}
-            </>
-          }
-        >
-          <div className="notes-kn-stack">
-            <Field label="项目范围" htmlFor={id}>
-              <input
-                className="hu-input"
-                id={id}
-                value={project}
-                onChange={(event) => {
-                  setProject(event.target.value);
-                  setChecked([]);
-                  select(null);
-                  setPreviewPage(undefined);
-                }}
-                placeholder="当前资料库"
-              />
+            )}
+          </>
+        }
+      >
+        <div className="notes-kn-stack">
+          <Field label="项目范围" htmlFor={id}>
+            <input
+              className="hu-input"
+              id={id}
+              value={project}
+              onChange={(event) => {
+                setProject(event.target.value);
+                setChecked([]);
+                select(null);
+                setPreviewPage(undefined);
+              }}
+              placeholder="当前资料库"
+            />
+          </Field>
+          {writable && !fileSource.isLoading && !fileSource.error && selectedFile && /\.(md|txt)$/i.test(selectedFile) && (!selectedSource?.permissions.wiki || !selectedSource?.permissions.model) && (
+            <Button
+              disabled={busy}
+              onClick={() =>
+                void act(
+                  () =>
+                    engine.call(
+                      "knowledge.sources.configure",
+                      {
+                        ...selector,
+                        ...(selectedSource ? { sourceId: selectedSource.sourceId, expectedRevision: selectedSource.configurationRevision } : { registration: { kind: "vault", path: selectedFile }, expectedRevision: "r0" }),
+                        permissions: { ...selectedSource?.permissions, wiki: true, model: true, evidence: true },
+                        retain: selectedSource?.retain ?? false,
+                      },
+                      { write: true, intentKey: createPlanIntentId() },
+                    ),
+                  "已允许当前笔记参与 Wiki 编译。",
+                )
+              }
+            >
+              允许当前笔记用于 Wiki、模型和引用
+            </Button>
+          )}
+          {writable && (
+            <fieldset className="notes-kn-card">
+              <legend>构建范围</legend>
+              {sources.error && <Banner tone="danger">{message(sources.error)}</Banner>}
+              <p className="notes-kn-meta">未选择时沿用集合现有范围。</p>
+              {available.map((source) => (
+                <label key={source.sourceId} className="notes-kn-switch-row">
+                  <input type="checkbox" checked={checked.includes(source.sourceId)} onChange={(event) => setChecked(event.target.checked ? [...checked, source.sourceId] : checked.filter((value) => value !== source.sourceId))} />
+                  {source.locator.kind === "vault" && source.locator.path}
+                </label>
+              ))}
+              {!available.length && !sources.isLoading && <p>没有已授权的编译来源。</p>}
+            </fieldset>
+          )}
+          {rows.some(({ override }) => override) && (
+            <Field label="人工覆盖冲突" htmlFor={id + "-override"}>
+              <Select id={id + "-override"} value={comparePage?.id ?? ""} onChange={(event) => setPreviewPage(event.target.value)}>
+                <option value="">选择页面</option>
+                {rows
+                  .filter(({ override }) => override)
+                  .map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.title}
+                    </option>
+                  ))}
+              </Select>
             </Field>
-            {writable && !fileSource.isLoading && !fileSource.error && selectedFile && /\.(md|txt)$/i.test(selectedFile) && (!selectedSource?.permissions.wiki || !selectedSource?.permissions.model) && (
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  void act(
-                    () =>
-                      engine.call(
-                        "knowledge.sources.configure",
-                        {
-                          ...selector,
-                          ...(selectedSource ? { sourceId: selectedSource.sourceId, expectedRevision: selectedSource.configurationRevision } : { registration: { kind: "vault", path: selectedFile }, expectedRevision: "r0" }),
-                          permissions: { ...selectedSource?.permissions, wiki: true, model: true, evidence: true },
-                          retain: selectedSource?.retain ?? false,
-                        },
-                        { write: true, intentKey: createPlanIntentId() },
-                      ),
-                    "已允许当前笔记参与 Wiki 编译。",
-                  )
-                }
-              >
-                允许当前笔记用于 Wiki、模型和引用
-              </Button>
-            )}
-            {writable && (
-              <fieldset className="notes-kn-card">
-                <legend>构建范围</legend>
-                {sources.error && <Banner tone="danger">{message(sources.error)}</Banner>}
-                <p className="notes-kn-meta">未选择时沿用集合现有范围。</p>
-                {available.map((source) => (
-                  <label key={source.sourceId} className="notes-kn-switch-row">
-                    <input type="checkbox" checked={checked.includes(source.sourceId)} onChange={(event) => setChecked(event.target.checked ? [...checked, source.sourceId] : checked.filter((value) => value !== source.sourceId))} />
-                    {source.locator.kind === "vault" && source.locator.path}
-                  </label>
-                ))}
-                {!available.length && !sources.isLoading && <p>没有已授权的编译来源。</p>}
-              </fieldset>
-            )}
-            {rows.some(({ override }) => override) && (
-              <Field label="人工覆盖冲突" htmlFor={id + "-override"}>
-                <Select id={id + "-override"} value={comparePage?.id ?? ""} onChange={(event) => setPreviewPage(event.target.value)}>
-                  <option value="">选择页面</option>
-                  {rows
-                    .filter(({ override }) => override)
-                    .map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.title}
-                      </option>
-                    ))}
-                </Select>
-              </Field>
-            )}
-            {comparePage && <WikiOverride page={comparePage} />}
-          </div>
-        </Dialog>
-      )}
+          )}
+          {comparePage && <WikiOverride page={comparePage} />}
+        </div>
+      </Dialog>
     </section>
   );
 }
@@ -709,10 +705,11 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
           {page.override ? <WikiOverride page={page} /> : diff.error ? <Banner tone="danger">{message(diff.error)}</Banner> : diff.data && <pre className="notes-knowledge-memory-text">{diff.data.diff}</pre>}
         </section>
       )}
-      {confirm && older && (
+      {older && (
         <Dialog
           className="notes-kn-dialog"
-          open
+          open={confirm}
+          busy={busy}
           title="恢复 Wiki 修订"
           initialFocusRef={cancel}
           error={error}
