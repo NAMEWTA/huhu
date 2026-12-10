@@ -1247,12 +1247,12 @@ test("mo10 设置换页保留草稿，工作台和通知抽屉互斥", async () 
     await page.getByTestId("settings-nav-data").click();
     const settings = page.getByTestId("settings-module");
     await settings.getByRole("tab", { name: "导出与迁移" }).click();
-    const pathDraft = settings.getByTestId("storage-export-path");
-    await pathDraft.fill("/tmp/unsaved-huhu.zip");
+    const pathDraft = settings.getByTestId("storage-import-zip");
+    await pathDraft.fill(path.join(vault, "待导入.zip"));
     await page.getByTestId("settings-nav-appearance").click();
     await expect(page.getByTestId("theme-vercel")).toBeVisible();
     await page.getByTestId("settings-nav-data").click();
-    await expect(pathDraft).toHaveValue("/tmp/unsaved-huhu.zip");
+    await expect(pathDraft).toHaveValue(path.join(vault, "待导入.zip"));
 
     const activeDrawer = page.locator("dialog.hu-slide-drawer[open]");
     await page.getByTestId("workbench-nav-button").click();
@@ -1279,7 +1279,7 @@ test("插件中心：停用知识库后 rail 项消失，依赖提示；重启�
     await page.locator('[data-plugin="notes"]').click();
     await expect(page.getByTestId("plugin-capabilities")).toContainText("notes.create"); // 已注册能力
     await expect(page.getByTestId("plugin-open")).toBeVisible();
-    await page.getByRole("switch", { name: "在此 Vault 启用" }).click();
+    await page.getByRole("switch", { name: "在此资料库启用" }).click();
     await expect(page.getByRole("button", { name: "知识库", exact: true })).toHaveCount(0, { timeout: 5000 });
     await expect.poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/plugins.json"), "utf8")).overrides?.notes?.enabled).toBe(false);
     await app.close();
@@ -1290,7 +1290,7 @@ test("插件中心：停用知识库后 rail 项消失，依赖提示；重启�
     await expect(page.getByRole("button", { name: "知识库", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "插件中心" }).first().click();
     await page.locator('[data-plugin="notes"]').click();
-    await page.getByRole("switch", { name: "在此 Vault 启用" }).click();
+    await page.getByRole("switch", { name: "在此资料库启用" }).click();
     await expect(page.getByRole("button", { name: "知识库", exact: true })).toBeVisible({ timeout: 5000 });
   } finally {
     await app.close().catch(() => undefined);
@@ -2048,7 +2048,7 @@ test("设置：数据与存储——重建索引、导出数据包（结果带 S
     await page.getByTestId("storage-file").filter({ hasText: "备份内容.md" }).click();
     await expect(page.getByTestId("storage-preview")).toContainText("备份内容");
     await page.getByRole("tab", { name: "存储规则" }).click();
-    await expect(page.getByTestId("storage-rules")).toContainText("可靠性材料");
+    await expect(page.getByTestId("storage-rules")).toContainText("恢复文件");
     await page.getByRole("tab", { name: "索引与恢复" }).click();
     await expect(page.getByTestId("storage-counts")).toContainText("篇笔记已建立索引");
 
@@ -2073,10 +2073,14 @@ test("设置：数据与存储——重建索引、导出数据包（结果带 S
 
     const zip = path.join(out, "备份.zip");
     await page.getByRole("tab", { name: "导出与迁移" }).click();
-    await page.getByTestId("storage-export-path").fill("相对路径.zip");
+    await app.evaluate(({ dialog }) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: "相对路径.zip" });
+    });
     await page.getByTestId("storage-export").click();
     await expect(page.getByTestId("storage-export-msg")).toContainText("绝对路径");
-    await page.getByTestId("storage-export-path").fill(zip);
+    await app.evaluate(({ dialog }, destination) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: destination });
+    }, zip);
     await page.getByTestId("storage-export").click();
     await expect(page.getByTestId("storage-export-result")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("export-path")).toHaveText(zip);
@@ -2127,8 +2131,9 @@ test("设置：编辑器页的开关真正生效（关闭自动保存 → 只在
     await page.getByRole("button", { name: "设置" }).first().click();
     await page.getByLabel("导航栏宽度", { exact: true }).fill("280");
     await expect(page.locator("html")).toHaveCSS("--sidebar-w", "280px");
-    await page.getByRole("radio", { name: "紧凑", exact: true }).click();
-    await expect(page.getByRole("radio", { name: "紧凑", exact: true })).toBeChecked();
+    const compact = page.getByRole("tab", { name: "紧凑", exact: true });
+    await compact.click();
+    await expect(compact).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
 
     await page.getByTestId("settings-nav-editor").click();
@@ -2325,7 +2330,7 @@ test("首页：专注计时到点（ACC-WB-06）、习惯勾选持久化、自�
     await expect(page.getByTestId("card-open")).toBeVisible();
     await page.getByRole("button", { name: "插件中心" }).first().click();
     await page.locator('[data-plugin="tasks"]').click();
-    await page.getByRole("switch", { name: "在此 Vault 启用" }).click();
+    await page.getByRole("switch", { name: "在此资料库启用" }).click();
     await page.getByRole("button", { name: "工作台" }).first().click();
     await expect(page.getByTestId("card-open")).toHaveCount(0, { timeout: 10_000 });
     await expect(page.getByTestId("card-today")).toHaveCount(0);
@@ -3993,13 +3998,13 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(revealRow.getByRole("switch")).toBeEnabled();
 
     await page.getByRole("tab", { name: "服务端" }).click();
-    await page.getByRole("button", { name: "Host 与访问", exact: true }).click();
-    await page.getByRole("button", { name: "创建 Key", exact: true }).click();
-    const create = page.getByRole("dialog", { name: "创建访问 Key" });
+    await page.getByRole("button", { name: "网页与远程访问", exact: true }).click();
+    await page.getByRole("button", { name: "创建密钥", exact: true }).click();
+    const create = page.getByRole("dialog", { name: "创建访问密钥" });
     await create.getByLabel("名称").fill("自动化脚本");
     await create.getByLabel("用途").selectOption("tool");
-    await create.getByRole("button", { name: "创建 Key" }).click();
-    const fresh = page.getByRole("dialog", { name: "请保存访问 Key" });
+    await create.getByRole("button", { name: "创建密钥" }).click();
+    const fresh = page.getByRole("dialog", { name: "请保存访问密钥" });
     const token = await fresh.locator("code").innerText();
     expect(token.trim().length).toBeGreaterThan(0);
     await fresh.getByRole("button", { name: "完成" }).click();
@@ -4020,6 +4025,8 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
     await page.getByRole("tab", { name: "MCP" }).click();
     const tester = page.locator("#capability-tester");
+    await expect(tester).not.toHaveAttribute("open");
+    await tester.getByText("开发者测试台", { exact: true }).click();
     const capabilityInput = tester.getByRole("textbox", { name: "测试台", exact: true });
     const check = tester.getByRole("button", { name: "检查", exact: true });
     await capabilityInput.fill("tasks.create");
@@ -4149,7 +4156,7 @@ test("P04 三个清单的首次扫描与自然默认", async () => {
     for (const [id, declared] of samples) {
       const enabled = declared === true;
       const details = await openPlugin(page, id, "external");
-      await expect(details.getByRole("switch", { name: "在此 Vault 启用" })).toHaveAttribute("aria-checked", String(enabled));
+      await expect(details.getByRole("switch", { name: "在此资料库启用" })).toHaveAttribute("aria-checked", String(enabled));
       const state = { id, defaultEnabled: enabled, desiredEnabled: enabled, selectionSource: "default", runtimeState: enabled ? "active" : "inactive" };
       expect((await pluginList(page)).find((entry) => entry.id === id)).toMatchObject(state);
       const source = path.join(vault, ".huhu/plugins/external", id, "1.0.0");
@@ -4213,7 +4220,7 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
     await expect(page.getByTestId("plugin-example")).toHaveCount(3);
     await page.getByRole("button", { name: "返回插件中心" }).click();
     const notes = await openPlugin(page, "notes");
-    await notes.getByRole("switch", { name: "在此 Vault 启用" }).click();
+    await notes.getByRole("switch", { name: "在此资料库启用" }).click();
     await expect(railButton(page, "知识库")).toBeVisible();
     expect((await pluginList(page)).filter(({ desiredEnabled }) => desiredEnabled).map(({ id }) => id)).toEqual(["notes"]);
     await app.close();
@@ -4276,7 +4283,7 @@ test("P39 插件开关与后台计数", async () => {
     };
     await exerciseTaskReminderLifecycle(page, async (enabled) => {
       const detail = await openPlugin(page, "tasks");
-      await detail.getByRole("switch", { name: "在此 Vault 启用" }).click();
+      await detail.getByRole("switch", { name: "在此资料库启用" }).click();
       await expect.poll(async () => (await pluginList(page)).find(({ id }) => id === "tasks")).toMatchObject({ desiredEnabled: enabled, runtimeState: enabled ? "active" : "inactive" });
       await checkSurface(enabled);
     }, () => checkSurface(true));
@@ -4349,7 +4356,7 @@ test("P42 旧 Vault 重开与恢复默认", async () => {
     const page = await app.firstWindow();
     await engineReady(page);
     const notes = await openPlugin(page, "notes");
-    await notes.getByRole("switch", { name: "在此 Vault 启用" }).click();
+    await notes.getByRole("switch", { name: "在此资料库启用" }).click();
     await expect.poll(() => JSON.parse(readFileSync(preferences, "utf8")).overrides?.notes?.enabled).toBe(false);
     expect(JSON.parse(readFileSync(preferences, "utf8"))).not.toHaveProperty("builtin");
     await notes.getByTestId("plugin-restore").click();
@@ -4389,7 +4396,7 @@ test("P29 确认依赖与外部内容，过期摘要必须重新核对", async (
     await preview.getByTestId("plugin-install-confirm").click();
     const detail = page.getByTestId("plugin-detail");
     await expect(detail).toContainText(id);
-    const toggle = detail.getByRole("switch", { name: "在此 Vault 启用" });
+    const toggle = detail.getByRole("switch", { name: "在此资料库启用" });
     const review = page.getByTestId("plugin-confirm");
     await toggle.click();
     await expect(review.getByTestId("plugin-also-enable")).toContainText("收件箱");
@@ -4403,7 +4410,7 @@ test("P29 确认依赖与外部内容，过期摘要必须重新核对", async (
     );
 
     const inbox = await openPlugin(page, "inbox");
-    const inboxToggle = inbox.getByRole("switch", { name: "在此 Vault 启用" });
+    const inboxToggle = inbox.getByRole("switch", { name: "在此资料库启用" });
     await inboxToggle.click();
     await expect(review.getByTestId("plugin-also-disable")).toContainText(id);
     await review.getByRole("button", { name: "取消" }).click();
@@ -4416,10 +4423,10 @@ test("P29 确认依赖与外部内容，过期摘要必须重新核对", async (
     await inboxToggle.click();
     await expect.poll(async () => (await pluginList(page)).find((entry) => entry.id === id)).toMatchObject({ runtimeState: "active" });
     const extension = await openPlugin(page, id, "external");
-    await extension.getByRole("switch", { name: "在此 Vault 启用" }).click();
+    await extension.getByRole("switch", { name: "在此资料库启用" }).click();
     await expect.poll(async () => (await pluginList(page)).find((entry) => entry.id === id)).toMatchObject({ runtimeState: "inactive", desiredEnabled: false });
     writeFileSync(installed, "export function activate() {}\n// changed after install\n");
-    await extension.getByRole("switch", { name: "在此 Vault 启用" }).click();
+    await extension.getByRole("switch", { name: "在此资料库启用" }).click();
     const trust = page.getByTestId("plugin-trust-dialog");
     await expect(trust.getByTestId("plugin-trust-digest")).toBeVisible();
     const firstDigest = await trust.getByTestId("plugin-trust-digest").textContent();

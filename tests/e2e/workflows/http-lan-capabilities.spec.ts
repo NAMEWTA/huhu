@@ -54,8 +54,8 @@ test("非安全上下文的 UUID 与复制", async () => {
 
     await openVaultSettings(desktop.page);
     const vaultId = (await desktop.page.getByTestId("svault-id").innerText()).trim();
-    await desktop.page.getByTestId("svault-copy").click();
-    await expect(desktop.page.getByTestId("svault-note")).toContainText("已复制");
+    await desktop.page.getByTestId("svault-copy").getByRole("button").click();
+    await expect(desktop.page.getByTestId("svault-copy").getByRole("status")).toContainText("已复制");
 
     const anonymous = await desktop.page.request.get(`${origin}/api/v1/capabilities?view=names`);
     try {
@@ -103,14 +103,14 @@ test("非安全上下文的 UUID 与复制", async () => {
 
       await test.step("复制回退自动选择 Vault ID", async () => {
         await openVaultSettings(web);
-        await web.getByTestId("svault-copy").click();
+        await web.getByTestId("svault-copy").getByRole("button").click();
         const dialog = web.getByRole("dialog", { name: "手动复制" });
         const field = dialog.getByRole("textbox", { name: "待复制文本" });
         await expect(dialog).toContainText("当前页面无法访问剪贴板");
         await expect(field).toHaveValue(vaultId);
         await expect(field).toBeFocused();
         expect(await field.evaluate((element: HTMLTextAreaElement) => [element.selectionStart, element.selectionEnd])).toEqual([0, vaultId.length]);
-        await expect(web.getByTestId("svault-note")).toHaveCount(0);
+        await expect(web.getByTestId("svault-copy").locator(".hu-copy-feedback")).not.toHaveAttribute("data-status", "success");
         await dialog.getByRole("button", { name: "关闭" }).click();
       });
 

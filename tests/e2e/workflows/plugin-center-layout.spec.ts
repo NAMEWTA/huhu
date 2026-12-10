@@ -56,7 +56,7 @@ test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命�
         const appearance = page.getByTestId("settings-appearance");
         await appearance.getByTestId("theme-claude").click();
         await appearance.getByRole("tab", { name: mode, exact: true }).click();
-        await appearance.getByRole("radio", { name: density, exact: true }).check();
+        await appearance.getByRole("tab", { name: density, exact: true }).click();
         await expect(page.locator("html")).toHaveAttribute("data-mode", appliedMode);
         await expect(page.locator("html")).toHaveAttribute("data-density", appliedDensity);
         await rail.getByRole("button", { name: "插件中心", exact: true }).click();

@@ -407,7 +407,7 @@ test("ACC-SY-03 取消诊断：显示“已取消”，在途结果迟到也不�
     });
     await page.getByRole("button", { name: "健康中心" }).first().click();
     await page.getByTestId("health-run").click();
-    await expect(page.getByTestId("health-overall")).toHaveText("正在检查Vault…");
+    await expect(page.getByTestId("health-overall")).toHaveText("正在检查资料库…");
     await page.getByTestId("health-run").click(); // 取消
     await expect(page.getByTestId("health-overall")).toHaveText("已取消");
     await expect(page.getByTestId("health-check").first()).toHaveAttribute("data-status", "unchecked");

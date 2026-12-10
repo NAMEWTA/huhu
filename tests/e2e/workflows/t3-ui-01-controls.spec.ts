@@ -247,7 +247,7 @@ test("UI01 外观重置与邮件工具栏继承核心键盘焦点宽度", async 
     await rail.getByRole("button", { name: "设置", exact: true }).click();
     await page.getByTestId("settings-nav-appearance").click();
     const appearance = page.getByTestId("settings-appearance");
-    await appearance.getByRole("radio", { name: "紧凑", exact: true }).check();
+    await appearance.getByRole("tab", { name: "紧凑", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
     const reset = appearance.getByRole("button", { name: "恢复默认外观" });
     await appearance.getByRole("slider", { name: "导航栏宽度" }).press("Tab");
