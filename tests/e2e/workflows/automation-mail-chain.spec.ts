@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { _electron as electron, expect, test as base } from "@playwright/test";
 import type { Occurrence, PlanDraft, PlanRef } from "../../../packages/contracts/src/index.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { loopbackSmtp } from "../../../plugins/mail/test/fixtures/smtp.js";
-import { electronEnvironment, openApp, root, testEnv, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
+import { electronEnvironment, rmTree, root, stopVaultCore, testEnv, withPluginChoices } from "../helpers/launch.js";
 import { caller, type Call } from "../helpers/task-codex.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -28,31 +31,39 @@ const test = base.extend<{
     }
   },
   session: async ({}, use) => {
-    const first = await openApp({}, withPluginChoices({ mail: false, automations: true }));
-    let reopened: Awaited<ReturnType<typeof electron.launch>> | undefined;
+    const directory = mkdtempSync(path.join(tmpdir(), "huhu-mail-chain-"));
+    const vault = path.join(directory, "vault");
+    const env = electronEnvironment({ ...testEnv(), HUHU_VAULT: vault });
+    let app: Awaited<ReturnType<typeof electron.launch>> | undefined;
+    async function launch() {
+      app = await electron.launch({ args: [root, "--no-sandbox", "--user-data-dir=" + path.join(directory, "desktop")], env });
+      const page = await app.firstWindow();
+      await engineReady(page);
+      return caller(page);
+    }
+    async function close() {
+      const running = app;
+      app = undefined;
+      try {
+        await running?.close();
+      } finally {
+        await stopVaultCore(vault, env);
+      }
+    }
     try {
-      await engineReady(first.page);
-      let active = caller(first.page);
+      withPluginChoices({ mail: false, automations: true })(vault);
+      let active = await launch();
       await use({
         call: (capability, input) => active(capability, input),
         async restart(after = 0) {
-          await first.app.close();
+          await close();
           if (after > Date.now()) await delay(after - Date.now());
-          reopened = await electron.launch({
-            args: [root, "--no-sandbox", USER_DATA_ARG],
-            env: electronEnvironment({ ...testEnv(), HUHU_VAULT: first.vault }),
-          });
-          const page = await reopened.firstWindow();
-          await engineReady(page);
-          active = caller(page);
+          active = await launch();
         },
       });
     } finally {
-      try {
-        await reopened?.close();
-      } finally {
-        await first.close();
-      }
+      await close();
+      rmTree(directory);
     }
   },
   account: async ({ session: { call }, smtp }, use) => {
