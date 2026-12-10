@@ -354,13 +354,6 @@
   .notes-inspector[hidden] {
     display: none;
   }
-  .notes-inspector-nav {
-    display: grid;
-  }
-  .notes-inspector-detail {
-    display: grid;
-    gap: var(--space-2);
-  }
   .notes-inspector > header {
     display: flex;
     align-items: center;
@@ -376,6 +369,7 @@
     font-weight: 550;
   }
   .notes-inspector-nav {
+    display: grid;
     padding: 11px 12px;
     border-bottom: 1px solid var(--line);
     flex-shrink: 0;
@@ -561,6 +555,8 @@
     color: var(--faint);
   }
   .notes-inspector-detail {
+    display: grid;
+    gap: var(--space-2);
     padding: 21px 0 0;
     margin: 22px 0 0;
     border-top: 1px solid var(--line);
@@ -754,6 +750,8 @@
     padding: 0;
     width: 100%;
     min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
   .hu-knowledge-root .hu-resource-list.notes-explorer-tree {
     padding: 7px 8px 16px;
@@ -1951,13 +1949,11 @@
     border-block-start: 1px solid var(--line);
   }
 
-  .notes-kn-core-title.hu-btn {
-    justify-content: start;
+  .notes-kn-core-title {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    padding-inline: 0;
   }
 
   .notes-kn-core-candidates-head {
