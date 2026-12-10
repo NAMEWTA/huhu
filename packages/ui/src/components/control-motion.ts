@@ -3,6 +3,7 @@ export const controlMotion = {
   fadeIn: "hu-motion-fade-in",
   popIn: "hu-motion-pop-in",
   count: "hu-motion-count",
+  transform: "hu-motion-transform",
   opacity: "hu-motion-opacity",
   highlightIn: "hu-motion-highlight-in",
   highlight: "hu-motion-highlight",

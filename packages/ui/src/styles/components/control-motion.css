@@ -11,6 +11,11 @@
   animation: hu-motion-count var(--motion-spatial-fast) var(--ease-out);
 }
 
+/* Grid items under direct manipulation use the vendor's non-animated positioning. */
+.hu-motion-transform:not(.react-grid-item:is(.resizing, .react-draggable-dragging)) {
+  transition: transform var(--motion-spatial-move) var(--ease-spring-smooth);
+}
+
 .hu-motion-opacity {
   transition: opacity var(--motion-opacity-fast) var(--ease-out);
 }
