@@ -49,6 +49,19 @@ export function variableNames(value) {
 
 export const authoredControls = /^(?:hu-(?:btn|icon-btn|input|select|field|switch|segmented|dialog|modal|popover|anchored-popover|menu|dropdown|toast|badge|control)(?:-|$)|data-(?:sonner|radix)(?:-|$))/;
 
+// The replay ledgers enumerate the OK editor implementation and the ORCA PDF rendering substrate.
+// They also record host-owned additions; those entries have no upstream blob.
+export const upstreamReplaySources = [
+  { directory: "packages/editor/src/vendor/open-knowledge", manifest: "docs/upstream/ok-parity/vendor-replay.json" },
+  { directory: "plugins/notes/src/vendor/orca/pdf", manifest: "docs/upstream/ok-parity/orca-replay.json" },
+];
+
+export const generatedOkStyles = {
+  file: "packages/editor/src/ok/ok-globals.css",
+  source: "packages/editor/src/vendor/open-knowledge/app/src/globals.css",
+  generator: "scripts/ok-css-build.mjs",
+};
+
 // The two halves of the Ledger chart surface may configure ECharts itself.
 // Their ordinary JSX and DOM styles still go through the same author rules.
 const ledgerChart = {
