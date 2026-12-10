@@ -1,20 +1,22 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import postcss from "postcss";
 import selectorParser from "postcss-selector-parser";
 import ts from "typescript";
-import { alternatives, authoredControls, colorValue, motionProperty, variableNames, visualProperty, visualRole } from "./ui-author-policy.mjs";
+import { okAliases } from "../packages/editor/build/aliases.mjs";
+import { alternatives, authoredControls, colorValue, generatedOkStyles, motionProperty, upstreamReplaySources, variableNames, visualProperty, visualRole } from "./ui-author-policy.mjs";
 
 const scriptRoot = path.resolve(import.meta.dirname, "..");
 const rendererEntries = ["apps/desktop/src/renderer/main.tsx", "apps/web/src/main.tsx"];
 const sourceExtension = /\.(?:tsx?|[cm]?jsx?|css)$/i;
-const upstreamRoots = ["packages/editor/src/vendor/open-knowledge/", "plugins/notes/src/vendor/orca/"];
-const isVendor = (file) => upstreamRoots.some((directory) => file.startsWith(directory)) || file === "packages/editor/src/ok/ok-globals.css";
-const isAuthor = (file) => /^(?:plugins\/[^/]+\/src\/|packages\/(?:workbench|workbench-app)\/src\/|apps\/desktop\/src\/renderer\/|apps\/web\/src\/)/.test(file);
+const isAuthor = (file) =>
+  /^(?:plugins\/[^/]+\/src\/|packages\/(?:workbench|workbench-app)\/src\/|apps\/desktop\/src\/renderer\/|apps\/web\/src\/)/.test(file) ||
+  (file.startsWith("packages/editor/src/") && (!file.endsWith(".css") || file.startsWith("packages/editor/src/vendor/") || file === generatedOkStyles.file));
 const isCoreCss = (file) => /^(?:packages\/ui\/src\/styles\/|packages\/workbench\/src\/shell\/)/.test(file);
 const slotProperty = /^(?:align-self|justify-self|place-self|order|grid-(?:area|column|row)(?:-[\w-]+)?|flex(?:-(?:grow|shrink|basis))?)$/;
 const themeAttribute = /^(?:data-(?:theme|mode|density|motion(?:-preference)?)|color-scheme)$/;
@@ -23,6 +25,54 @@ const moduleAttribute = /^data-(?:plugin(?:-id)?|module(?:-id)?|active-module|se
 const posix = (file) => file.split(path.sep).join("/");
 const relativeTo = (root, file) => posix(path.relative(root, file));
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
+const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+function upstreamDigests(root) {
+  const digests = new Map();
+  for (const { directory, manifest } of upstreamReplaySources) {
+    const file = path.join(root, manifest);
+    if (!existsSync(file)) continue;
+    const { upstreamCommit, files } = readJson(file);
+    if (!/^[a-f0-9]{40}$/.test(upstreamCommit)) throw new Error(`UI08 缺少固定上游提交：${manifest}`);
+    for (const { method, upstream, blob, target, sha256: digest } of files) {
+      if (method !== "copy" && method !== "patch") continue;
+      const name = `${directory}/${target}`;
+      if (!upstream || !/^[a-f0-9]{40}$/.test(blob) || !/^[a-f0-9]{64}$/.test(digest) || path.posix.normalize(name) !== name || digests.has(name)) {
+        throw new Error(`UI08 无法确认重放记录：${manifest} ${target}`);
+      }
+      digests.set(name, digest);
+    }
+  }
+  return digests;
+}
+
+function isGeneratedOkCss(root, bytes, sourceDigest) {
+  const source = path.join(root, generatedOkStyles.source);
+  if (!sourceDigest || !existsSync(source)) return false;
+  const sourceBytes = readFileSync(source);
+  if (sha256(sourceBytes) !== sourceDigest) return false;
+  const temp = mkdtempSync(path.join(tmpdir(), "huhu-ui-author-ok-css-"));
+  try {
+    const input = path.join(temp, generatedOkStyles.source);
+    const generator = path.join(temp, generatedOkStyles.generator);
+    mkdirSync(path.dirname(input), { recursive: true });
+    mkdirSync(path.dirname(generator));
+    writeFileSync(input, sourceBytes);
+    copyFileSync(path.join(scriptRoot, generatedOkStyles.generator), generator);
+    const result = spawnSync(process.execPath, [generator], { encoding: "utf8" });
+    if (result.error) throw result.error;
+    if (result.status !== 0) throw new Error(result.stderr || result.stdout);
+    const generated = readFileSync(path.join(temp, generatedOkStyles.file));
+    if (generated.equals(bytes)) return true;
+    const formatter = path.join(scriptRoot, "node_modules/oxfmt/bin/oxfmt");
+    const formatted = spawnSync(process.execPath, [formatter, "--stdin-filepath", generatedOkStyles.file], { cwd: scriptRoot, input: generated });
+    if (formatted.error) throw formatted.error;
+    if (formatted.status !== 0) throw new Error(String(formatted.stderr || formatted.stdout));
+    return formatted.stdout.equals(bytes);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
 
 function workspacePackages(root) {
   const packages = new Map();
@@ -77,30 +127,42 @@ function importsOf(source, file) {
 }
 
 export function readAuthorSources(root, entries = rendererEntries) {
+  root = path.resolve(root);
   const { packages, plugins } = workspacePackages(root);
+  const editorRoot = path.join(root, "packages/editor");
+  const aliases = existsSync(path.join(editorRoot, "tsconfig.vendor.json")) ? okAliases(editorRoot) : [];
+  const upstream = upstreamDigests(root);
+  const professional = new Set();
   const sources = new Map();
   const pending = entries.map((entry) => path.resolve(root, entry));
   while (pending.length > 0) {
     const absolute = pending.pop();
     const file = relativeTo(root, absolute);
-    if (!file || file.startsWith("../") || file.split("/").includes("node_modules") || sources.has(file) || isVendor(file)) continue;
-    const text = readFileSync(absolute, "utf8");
+    if (!file || file.startsWith("../") || file.split("/").includes("node_modules") || sources.has(file)) continue;
+    const bytes = readFileSync(absolute);
+    const digest = upstream.get(file);
+    if ((digest && sha256(bytes) === digest) || (file === generatedOkStyles.file && isGeneratedOkCss(root, bytes, upstream.get(generatedOkStyles.source)))) professional.add(file);
+    const text = bytes.toString("utf8");
     const source = file.endsWith(".css") ? postcss.parse(text, { from: file }) : ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     sources.set(file, source);
     for (const reference of importsOf(source, file)) {
       let target;
       if (reference.startsWith(".")) target = path.resolve(path.dirname(absolute), reference.split("?")[0]);
       else {
-        const match = /^(@[^/]+\/[^/]+|[^/]+)(.*)$/.exec(reference);
-        const pkg = match && packages.get(match[1]);
-        const entry = pkg && runtimeExport(pkg.exports, match[2] ? "." + match[2] : ".");
-        if (typeof entry === "string") target = path.resolve(pkg.directory, entry);
+        const alias = aliases.find(({ find }) => find.test(reference));
+        if (alias) target = reference.replace(alias.find, alias.replacement).split("?")[0];
+        else {
+          const match = /^(@[^/]+\/[^/]+|[^/]+)(.*)$/.exec(reference);
+          const pkg = match && packages.get(match[1]);
+          const entry = pkg && runtimeExport(pkg.exports, match[2] ? "." + match[2] : ".");
+          if (typeof entry === "string") target = path.resolve(pkg.directory, entry);
+        }
       }
       const dependency = target && sourceFile(target);
       if (dependency) pending.push(dependency);
     }
   }
-  return { sources, plugins };
+  return { sources, plugins, professional };
 }
 
 function collectRenderedClasses(source, classes) {
@@ -235,9 +297,10 @@ function javascriptDiagnostics(root, files) {
 }
 
 export function checkUiAuthors(root, entries) {
-  const { sources, plugins } = readAuthorSources(root, entries);
-  const files = [...sources.keys()].filter((file) => !file.endsWith(".css") && isAuthor(file));
-  return [...javascriptDiagnostics(root, files), ...cssDiagnostics(sources, plugins)].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column || a.boundary.localeCompare(b.boundary));
+  const { sources, plugins, professional } = readAuthorSources(root, entries);
+  const authoredSources = new Map([...sources].filter(([file]) => !professional.has(file)));
+  const files = [...authoredSources.keys()].filter((file) => !file.endsWith(".css") && isAuthor(file));
+  return [...javascriptDiagnostics(root, files), ...cssDiagnostics(authoredSources, plugins)].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column || a.boundary.localeCompare(b.boundary));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
