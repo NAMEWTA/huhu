@@ -669,19 +669,23 @@ describe("查询失效", () => {
   });
 
   test.each([
-    ["automation-rule", "automations.read"],
+    ["automation-plan", "automations.plans.summary"],
     ["task-run", "tasks.automation.receipt"],
   ])("%s 同时刷新同一 Vault 的源查询与计划目录", async (kind, sourceCapability) => {
     const clients = [new QueryClient(), new QueryClient()];
     const capabilities = [sourceCapability, "automations.plans.list", "automations.plans.read"];
+    const key = (vault: string, capability: string) => queryKey(vault, capability, capability === "automations.plans.read" ? { planId: "plan" } : {});
     for (const client of clients) {
       for (const vault of ["vault-a", "vault-b"]) {
-        for (const capability of capabilities) client.setQueryData(queryKey(vault, capability), {});
+        for (const capability of capabilities) client.setQueryData(key(vault, capability), {});
       }
+      const other = queryKey("vault-a", "automations.plans.read", { planId: "other" });
+      client.setQueryData(other, {});
       await invalidateForEvent(client, "vault-a", { type: "entity.changed", payload: { kind, id: "plan", op: "updated" } });
+      expect(client.getQueryState(other)?.isInvalidated).toBe(kind === "task-run");
       for (const capability of capabilities) {
-        expect(client.getQueryState(queryKey("vault-a", capability))?.isInvalidated).toBe(true);
-        expect(client.getQueryState(queryKey("vault-b", capability))?.isInvalidated).toBe(false);
+        expect(client.getQueryState(key("vault-a", capability))?.isInvalidated).toBe(true);
+        expect(client.getQueryState(key("vault-b", capability))?.isInvalidated).toBe(false);
       }
     }
   });

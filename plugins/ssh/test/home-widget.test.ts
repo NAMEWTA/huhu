@@ -149,7 +149,7 @@ describe("SSH 首页小组件贡献", () => {
     const registry = new ContributionRegistry();
     registry.register(contributions);
     const catalog = (grants: ReadonlySet<string>) => registry.getHomeWidgetCatalog(grants)[0];
-    expect(catalog(authorized)).toMatchObject({ status: "disabled", capabilities: [{ name: "ssh.hosts.list", allowed: false }] });
+    expect(catalog(authorized)).toMatchObject({ status: "pending", capabilities: [{ name: "ssh.hosts.list", allowed: false }] });
     expect(catalog(authorized)?.component).toBeUndefined();
     registry.setEnabledPlugins(["ssh"]);
     expect(catalog(authorized)?.component).toBe(SshHomeWidget);

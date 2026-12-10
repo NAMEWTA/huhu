@@ -20,6 +20,7 @@ vi.mock("electron", () => ({
     on: vi.fn(),
   },
   BrowserWindow: class {
+    once = vi.fn();
     on = vi.fn();
     webContents = { on: vi.fn(), setWindowOpenHandler: vi.fn() };
     loadURL = vi.fn(async () => undefined);

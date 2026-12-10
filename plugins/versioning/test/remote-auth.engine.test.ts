@@ -327,7 +327,8 @@ engineTest(
     const configDir = path.join(live.vaultPath, ".huhu", "sync");
     const configFile = path.join(configDir, "config.json");
     mkdirSync(configDir, { recursive: true });
-    writeFileSync(configFile, JSON.stringify({ ...config, credential: reference, credentialUser: previousUser }));
+    writeFileSync(configFile, JSON.stringify({ remote: config.remote, branch: config.branch, credential: reference, credentialUser: previousUser }));
+    await live.client.call("sync.update", { mode: "follow", pullIntervalSec: 3600 }, { write: true });
     expect(await live.client.call("sync.get")).toMatchObject(config);
     expect(await readAuth()).toEqual({ revision: null, state: "needs-reconfiguration" });
     expect(await status()).toMatchObject({ name: "auth-failed", detail: expect.stringContaining("重新配置") });

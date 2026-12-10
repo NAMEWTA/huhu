@@ -99,7 +99,7 @@ function observeStartup(marker: string, extendTasks?: string): () => kernel.Plug
     appendFileSync(marker, "listener\n");
     return server;
   });
-  return () => registration.mock.contexts[0]!;
+  return () => registration.mock.contexts.at(-1)!;
 }
 
 const order = (marker: string) => readFileSync(marker, "utf8").trim().split("\n");

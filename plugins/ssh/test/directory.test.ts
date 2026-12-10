@@ -179,7 +179,7 @@ test("首次及后续并发写入只有一个胜者，并沿用静态目录与�
     seedPluginPreferences(root, { ssh: true, mcp: true });
     const live = await boot({ vaultPath: root, create: true });
     engine = live;
-    const catalog = z.array(z.object({ name: z.string(), scope: z.string(), availability: z.string() }));
+    const catalog = z.array(z.object({ name: z.string(), scope: z.string().nullable(), availability: z.string() }));
     const descriptor = { name: "ssh.hosts.organize", scope: "write" };
     expect(catalog.parse(await data(live, "capabilities.list", { includeInactive: true }))).toContainEqual({ ...descriptor, availability: "active" });
     expect(await call(live, "ssh.hosts.directory", {}, live.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
@@ -253,7 +253,7 @@ test("导入确认只创建明确选中的主机，分组失败后可按原身�
   mkdirSync(desktopUserData);
   let engine: RunningEngine | undefined;
   try {
-    seedPluginPreferences(root, { ssh: true });
+    seedPluginPreferences(vaultPath, { ssh: true });
     const live = await boot({ vaultPath, desktopUserData, create: true });
     engine = live;
     const existing = await saveHost(live, { name: "Mirror", user: "alice", host: "mirror.invalid" });
