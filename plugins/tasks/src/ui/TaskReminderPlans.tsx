@@ -93,18 +93,20 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
         </div>
       ) : null}
       {writable && canCreate && (pending || (task.status !== "completed" && plans.data)) ? (
-        <Button
-          disabled={busy}
-          onClick={() => {
-            if (creating === "open") return;
-            setScheduledFor(pending?.scheduledFor ?? null);
-            setExpiredOnSubmit(false);
-            if (!pending) write.clearError();
-            setCreating("open");
-          }}
-        >
-          {pending ? "核对原提醒" : "添加提醒"}
-        </Button>
+        <div className="tasks-plan-actions">
+          <Button
+            disabled={busy}
+            onClick={() => {
+              if (creating === "open") return;
+              setScheduledFor(pending?.scheduledFor ?? null);
+              setExpiredOnSubmit(false);
+              if (!pending) write.clearError();
+              setCreating("open");
+            }}
+          >
+            {pending ? "核对原提醒" : "添加提醒"}
+          </Button>
+        </div>
       ) : null}
       {creating ? (
         <FormDialog

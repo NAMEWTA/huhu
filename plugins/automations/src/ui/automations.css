@@ -42,6 +42,7 @@
     gap: var(--space-1);
   }
   .automations-workbench .hu-tw-nav-bottom {
+    display: grid;
     margin-block-start: auto;
     padding-block: var(--space-3);
   }

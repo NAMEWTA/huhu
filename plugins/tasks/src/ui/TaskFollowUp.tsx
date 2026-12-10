@@ -32,9 +32,11 @@ export function TaskFollowUp({ task, onNavigate }: Props) {
       {plans.data?.plans.map((plan) => (
         <FollowUpRow key={plan.planId} plan={plan} task={task} onNavigate={onNavigate} changed={plans.refetch} notify={setNotice} />
       ))}
-      {!!cursors.length && <Button onClick={() => setCursors(cursors.slice(0, -1))}>上一页跟进</Button>}
-      {plans.data?.nextCursor && <Button onClick={() => setCursors([...cursors, plans.data!.nextCursor!])}>下一页跟进</Button>}
-      {writable && canCreate && plans.data && <Button onClick={() => setCreate(true)}>{write.original ? "核对原跟进请求" : "安排一次性跟进"}</Button>}
+      <div className="tasks-plan-actions">
+        {!!cursors.length && <Button onClick={() => setCursors(cursors.slice(0, -1))}>上一页跟进</Button>}
+        {plans.data?.nextCursor && <Button onClick={() => setCursors([...cursors, plans.data!.nextCursor!])}>下一页跟进</Button>}
+        {writable && canCreate && plans.data && <Button onClick={() => setCreate(true)}>{write.original ? "核对原跟进请求" : "安排一次性跟进"}</Button>}
+      </div>
       {notice && <p role="status">{notice}</p>}
       {create && (
         <FollowUpEditor

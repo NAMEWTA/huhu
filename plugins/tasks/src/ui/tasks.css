@@ -866,6 +866,10 @@
   .tasks-row.is-rail > .tasks-row-pick {
     margin-inline-start: var(--rail-x);
   }
+  .tasks-plan-actions:not(:empty) {
+    margin-block-start: var(--space-3);
+  }
+  .tasks-plan-actions,
   .tasks-organization-bar {
     display: flex;
     flex-wrap: wrap;

@@ -104,7 +104,7 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
   );
   return (
     <div className="automations-center-host">
-      <div className="hu-module-layout hu-tw-workbench automations-workbench" data-testid="automations-module">
+      <div className="hu-module-layout automations-workbench" data-testid="automations-module">
         <div className="automations-narrow-nav" data-control-toolbar>
           <Button ref={trigger} aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}>
             自动化导航 · {views[view]}
