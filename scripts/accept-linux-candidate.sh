@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run one final candidate acceptance in a fresh display and Secret Service session.
 set -euo pipefail
-mode=${1:?usage: accept-linux-candidate.sh tasks|workspace|credentials|native|web|standalone-web|rule|tools-web|git|web-terminal|package|ssh|gateway|close|external-agent|dashboard|homecli APPIMAGE SHA256 GIT_SHA CODEX [LINUX_PROBE]}
+mode=${1:?usage: accept-linux-candidate.sh tasks|workspace|credentials|native|web|standalone-web|rule|tools-web|git|web-terminal|package|ssh|gateway|close|external-agent|dashboard|homecli APPIMAGE SHA256 GIT_SHA CODEX}
 artifact=$(realpath -e "${2:?AppImage required}")
 artifact_sha=${3:?SHA-256 required}
 candidate_commit=${4:?full Git SHA required}
@@ -12,15 +12,9 @@ case "$mode" in tasks|workspace|credentials|native|web|standalone-web|rule|tools
 [[ -z $(git status --porcelain) ]]
 printf '%s  %s\n' "$artifact_sha" "$artifact" | sha256sum -c -
 printf '%s  %s\n' 880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971 "$provider" | sha256sum -c -
-native_probe=""
 expected_tests=1
-if [[ "$mode" == native ]]; then
-  native_probe=$(realpath -e "${6:?built Linux fixture required for native acceptance}")
-  sha256sum "$native_probe"
-  expected_tests=2
-fi
 browser_cache=${PLAYWRIGHT_BROWSERS_PATH:-${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright}
-if [[ "$mode" == close || "$mode" == external-agent || "$mode" == workspace || "$mode" == dashboard ]]; then expected_tests=2; fi
+if [[ "$mode" == native || "$mode" == close || "$mode" == external-agent || "$mode" == workspace || "$mode" == dashboard ]]; then expected_tests=2; fi
 if [[ "$mode" == web ]]; then expected_tests=3; fi
 if [[ "$mode" == package ]]; then expected_tests=6; fi
 if [[ "$mode" == web-terminal ]]; then expected_tests=3; fi
@@ -63,7 +57,6 @@ env -i PATH="$(dirname "$node_binary"):/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-
   XDG_RUNTIME_DIR="$acceptance_root/runtime" TMPDIR="$acceptance_root/tmp" \
   PLAYWRIGHT_BROWSERS_PATH="$browser_cache" \
   PLAYWRIGHT_JSON_OUTPUT_FILE="$report_file" \
-  HUHU_AGENT_LINUX_PROBE="$native_probe" \
   HUHU_ACCEPTANCE_NODE="$node_binary" HUHU_ACCEPTANCE_PLAYWRIGHT="$playwright_cli" \
   HUHU_ACCEPTANCE_PROFILE_ROOT="$acceptance_root" HUHU_ACCEPTANCE_MODE="$mode" \
   HUHU_TASK_JOURNEY_PACKAGE_ARTIFACT="$artifact" HUHU_TASK_JOURNEY_PACKAGE_SHA="$artifact_sha" \
