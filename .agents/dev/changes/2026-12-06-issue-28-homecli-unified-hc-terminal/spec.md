@@ -1,5 +1,7 @@
 # 行为规格：HomeCLI 统一由 Herdr Core 托管终端，移除嵌套 PTY 与终端输出遮蔽
 
+**12 月 10 日 #28 用户定案。** 共享终端只接收普通变量，移除专用凭据启动入口。交互终端和自动化固定命令都不能从凭据库提取变量。已有凭据不复制、不迁移、不删除。普通环境可直接启动、按原程序回显，并在 Engine 重启后按原会话回读。 [决定记录](../2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)
+
 ## 问题
 
 HomeCLI 当前虽由宿主 Herdr Core（HC）托管普通会话与远端机器终端，但在带启动环境的交互会话与带环境变量的自动化 Shell 路径中，仍并存两套额外套壳：Go 实现的内层嵌套 PTY/ConPTY（`native/agent-pty` + `NativePtyBroker`）以及管道输出过滤代理（`ProtectedLaunch` + `protected-launch-helper.cjs`）。这导致：
