@@ -428,7 +428,7 @@ export class PlanService {
     this.assertObjectActive(action, access);
     const checked = await validatePlanDraft(action.definition, access.principal, ready, "preview", request, action.verifyObject);
     if (!checked.ok) throw errors.invalidInput("无法预览计划", checked.error);
-    const fields = action.validatePlan?.(checked.value) ?? [];
+    const fields = action.validatePlan?.({ ...checked.value, operation: "preview" }) ?? [];
     if (fields.length) throw errors.invalidInput("无法预览计划", { kind: "field-validation", fields });
     this.assertObjectActive(action, access);
     const now = this.now();
@@ -474,7 +474,7 @@ export class PlanService {
         return denied({ kind: "unavailable" });
       }
       const now = this.now();
-      const fields = action.validatePlan?.(checked.value) ?? [];
+      const fields = action.validatePlan?.({ ...checked.value, operation: "create" }) ?? [];
       if (fields.length) return denied({ kind: "field-validation", fields });
       const { trigger, intent } = checked.value;
       if (intent === "enabled" && trigger.kind === "once" && !nextPlanSlot(trigger, this.timeZone(), now)) {
@@ -498,10 +498,14 @@ export class PlanService {
     const checkSource = (plan: Plan) => {
       if (!source) return;
       if (plan.managementKind !== "user") throw errors.permissionDenied("来源用户计划");
-      this.assertSourceAction(source.binding, plan.actionId);
+      const action = this.assertSourceAction(source.binding, plan.actionId);
+      if (plan.source.plugin !== action.pluginId) throw errors.permissionDenied("计划来源");
       if (source.options?.expectedTarget && !isDeepStrictEqual(source.options.expectedTarget, plan.target)) throw errors.permissionDenied("计划目标");
       for (const field of source.options?.confirmedFields ?? []) {
-        if (plan.actionId !== "mail.draft.send" || field !== "params.confirmedRevision" || !source.options?.expectedTarget) throw errors.permissionDenied(field);
+        const draft = plan.actionId === "mail.draft.send" && field === "params.confirmedRevision";
+        const calendar = plan.actionId === "ledger.recurring.generate" && plan.target.kind === "ledger-recurring" &&
+          ["trigger.startOn", "trigger.frequency", "trigger.dayOfMonth", "trigger.weekdays"].includes(field);
+        if ((!draft && !calendar) || !source.options?.expectedTarget || this.ownerAvailability(plan.owner).state !== "ready") throw errors.permissionDenied(field);
       }
     };
     const confirmedFields = new Set(source?.options?.confirmedFields ?? []);
@@ -548,17 +552,20 @@ export class PlanService {
       checkSource(stored.plan);
       const current = this.actionFor(stored.plan);
       const refreshed = this.access(caller, operation);
-      if (!isDeepStrictEqual(refreshed.principal.permissions, access.principal.permissions)) return denied({ kind: "forbidden" });
+      if (!isDeepStrictEqual(refreshed.principal, access.principal)) return denied({ kind: "forbidden" });
       const latest = this.policyInput(database, stored, refreshed.principal, current);
       if (operation !== "delete" && (current?.signal !== action?.signal || !isDeepStrictEqual(latest.availability, input.availability) || !isDeepStrictEqual(latest.definition, input.definition))) {
         return denied({ kind: "unavailable" });
       }
-      if (!computePolicy(latest.plan, latest.action, latest.definition, latest.principal, latest.availability).allowedOperations.includes(operation)) {
+      // A source-only edit can consist entirely of fields hidden from the workbench editor.
+      // validatePlanUpdate has checked the source grant, changed fields and revision above.
+      const sourceEdit = operation === "update" && confirmedFields.size > 0;
+      if (!sourceEdit && !computePolicy(latest.plan, latest.action, latest.definition, latest.principal, latest.availability).allowedOperations.includes(operation)) {
         return denied({ kind: "forbidden" });
       }
       if (operation !== "delete" && current) this.assertObjectActive(current, access);
-      if (configuration && (prepared.value || operation === "resume")) {
-        const fields = current?.validatePlan?.({ target: plan.target, ...configuration }) ?? [];
+      if (configuration && (operation === "update" || operation === "restoreDefaults" || operation === "resume")) {
+        const fields = current?.validatePlan?.({ target: plan.target, ...configuration, operation }) ?? [];
         if (fields.length) return denied({ kind: "field-validation", fields });
       }
       const now = this.now();
@@ -568,6 +575,10 @@ export class PlanService {
       const nextTrigger = configuration?.trigger;
       if (plan.intent === "enabled" && nextTrigger?.kind === "once" && (operation === "resume" || (operation === "update" && !isDeepStrictEqual(currentTrigger, nextTrigger))) && !nextPlanSlot(nextTrigger, this.timeZone(), now))
         return denied({ kind: "field-validation", fields: [fieldError("trigger.at", "out-of-range")] });
+      if (sourceEdit && plan.actionId === "ledger.recurring.generate" && stored.nextAt && Date.parse(stored.nextAt) <= now.getTime() && !isDeepStrictEqual(currentTrigger, nextTrigger)) {
+        // The scheduler must record due business dates before replacing their calendar.
+        return denied({ kind: "unavailable" });
+      }
       const replacement = this.schedule({ ...plan, updatedAt: now.toISOString(), revision: randomUUID() }, configuration, now);
       // Edits to parameters do not rearm an exhausted once trigger or advance an unaffected interval.
       if ((operation === "update" || operation === "restoreDefaults") && stored.state !== "blocked" && replacement.state === "scheduled" && current && isDeepStrictEqual(currentTrigger, nextTrigger)) {
