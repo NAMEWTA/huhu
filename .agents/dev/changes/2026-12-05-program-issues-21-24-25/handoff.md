@@ -6,6 +6,8 @@
 
 五条 H5 导航与终端旅程、笔记原密钥草稿显式恢复、四入口插件停用并重启、SFTP 和数据包传输、邮箱授权回调均已实跑。Linux amd64 开发包在独立目录通过首次登录与重启。三个顾问节点已取消，冻结候选仅保留独立 GPT 终审。千行任务的慢帧与长任务预算、同一正式候选整体验收与发布仍待完成。[H5](../2026-12-05-issue-21-web-h5-unified-host/evidences/09-deep-links-and-h5.md) · [会话与草稿](../2026-12-05-issue-21-web-h5-unified-host/evidences/03-access-keys-and-browser-sessions.md) · [服务包](../2026-12-05-issue-21-web-h5-unified-host/evidences/06-server-credentials-and-linux-release.md)
 
+桌面与公开 Web 的共享减动反馈、手机笔记与邮件、收件箱、账本、版本历史、任务菜单、抽屉手势和 320px 终端已完成定向开发验证。手机尺寸取自 Chromium 仿真。真机仍按 G05 豁免。[共享动效](../2026-12-06-whole-project-ux-and-apple-motion/evidences/02-motion-foundation.md) · [终端与版本历史](../2026-12-06-whole-project-ux-and-apple-motion/evidences/11-safe-ssh-homecli-and-versioning-ux-motion.md)
+
 ## 普通终端与公开 Host 集成
 
 共享终端已移除专用凭据入口；自动化固定命令按桌面批准直接使用 Core。公开 Host 与本机监听已接到同一 Engine。候选 `f55e02d1b` 的无桌面控制、双 MCP registry、浏览器重登及反代旅程 4/4，固定终端计划与任务表单键盘旅程 2/2。架构边界与 UI 作者规则在 `278e3c700` 接入根检查。仍在开发验证，尚未冻结、发布或关单。[公开入口日志](../../../../temp/dev/2026-12-10-seven-release/public-host-schema.log) · [桌面日志](../../../../temp/dev/2026-12-10-seven-release/ordinary-host-ux.log)
