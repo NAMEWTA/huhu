@@ -1,6 +1,22 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import type { Settings } from "@huhu/contracts";
-import { Banner, Button, controlMotion, CopyFeedbackButton, CrossfadeSwitch, Dialog, EmptyState, MasterDetailPane, PageLayout, Select, SlideDrawer, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
+import {
+  type DialogPresentation,
+  DialogPresence,
+  Banner,
+  Button,
+  controlMotion,
+  CopyFeedbackButton,
+  CrossfadeSwitch,
+  Dialog,
+  EmptyState,
+  MasterDetailPane,
+  PageLayout,
+  Select,
+  SlideDrawer,
+  useCrossfadePaneActive,
+  useWorkbenchFeedback,
+} from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import {
   useHasCapability,
@@ -175,6 +191,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const [readingMessage, setReadingMessage] = useState<string | null>(null);
   const [accountEpoch, setAccountEpoch] = useState(0);
   const composing = useRef(false);
+  const returnToComposeTrigger = useRef(false);
   const composerSender = useRef<string | null>(null);
   const feedback = useWorkbenchFeedback("reminders");
   // The workbench stores one navigation guard per module, so Mail checks both kinds of saves here.
@@ -318,7 +335,13 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
     composing.current = false;
     composerSender.current = null;
     setComposer(null);
-    requestAnimationFrame(() => (composeTrigger.current?.isConnected ? composeTrigger.current : draftsTrigger.current)?.focus());
+    returnToComposeTrigger.current = true;
+    if (inlineComposer) requestAnimationFrame(restoreComposerFocus);
+  }
+  function restoreComposerFocus() {
+    if (!returnToComposeTrigger.current || composing.current) return;
+    returnToComposeTrigger.current = false;
+    (composeTrigger.current?.isConnected ? composeTrigger.current : draftsTrigger.current)?.focus();
   }
 
   function closeAccountDialog() {
@@ -367,20 +390,17 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
     }
   }
 
-  useLayoutEffect(() => {
+  function restoreAccountFocus() {
     if (dialog || !accountActionTrigger.current) return;
     const trigger = accountActionTrigger.current;
     accountActionTrigger.current = null;
-    const frame = requestAnimationFrame(() =>
-      (trigger.isConnected && trigger.getClientRects().length
-        ? trigger
-        : accountsOpen || !switchAccounts.current?.getClientRects().length
-          ? accountList.current?.querySelector<HTMLElement>("[data-mail-all-accounts], [data-mail-add-account]")
-          : switchAccounts.current
-      )?.focus(),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [accountsOpen, dialog]);
+    (trigger.isConnected && trigger.getClientRects().length
+      ? trigger
+      : accountsOpen || !switchAccounts.current?.getClientRects().length
+        ? accountList.current?.querySelector<HTMLElement>("[data-mail-all-accounts], [data-mail-add-account]")
+        : switchAccounts.current
+    )?.focus();
+  }
 
   function expandProvider(provider: MailProvider) {
     setCollapsed((current) => (current.has(provider) ? new Set([...current].filter((entry) => entry !== provider)) : current));
@@ -534,6 +554,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
       feedback("请先完成当前草稿。", "info");
       return;
     }
+    returnToComposeTrigger.current = false;
     composing.current = true;
     composerSender.current = draft ? draft.accountId : seed ? seed.accountId : account?.definition.settings.smtpEnabled ? account.accountId : null;
     composeTrigger.current = trigger instanceof HTMLElement ? trigger : null;
@@ -707,6 +728,33 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
     </div>
   );
 
+  const inlineComposer = !!original && original.localMessageId === readingMessage;
+  const renderComposer = (presentation?: DialogPresentation) =>
+    composer && (
+      <MailComposer
+        {...(presentation && { presentation })}
+        onNavigate={onNavigate}
+        draft={composer.draft}
+        {...(composer.seed && { seed: composer.seed })}
+        inline={inlineComposer}
+        accounts={rows}
+        initialAccountId={account?.definition.settings.smtpEnabled ? account.accountId : null}
+        readOnly={readOnly}
+        previousDelivery={!!composer.draft && !!deliveries.data?.operations.some((record) => record.draftId === composer.draft?.draftId)}
+        registerLeaveGuard={registerComposerGuard}
+        onChanged={changed}
+        onSenderChange={(sender) => {
+          composerSender.current = sender;
+        }}
+        onClose={closeComposer}
+        onSent={(id) => {
+          composing.current = false;
+          composerSender.current = null;
+          setComposer(null);
+          showDelivery(id);
+        }}
+      />
+    );
   return (
     <div
       className="hu-mail-workspace"
@@ -905,90 +953,87 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
             </div>
           )}
         </Dialog>
-        {dialog?.kind === "add" && (
-          <MailAccountDialog
-            onClose={closeAccountDialog}
-            onSaved={(id) => {
-              closeAccountDialog();
-              setLibrary(null);
-              setAccountId(id);
-              if (accountsOpen) closeAccounts();
-              changed("邮箱已保存。");
-            }}
-          />
-        )}
-        {dialog?.kind === "repair" && (
-          <MailAccountDialog
-            key={dialog.account.accountId}
-            repair={dialog.account}
-            onClose={closeAccountDialog}
-            onSaved={() => {
-              setSync(dialog.account.accountId, { busy: false });
-              closeAccountDialog();
-              changed("邮箱认证已更新。");
-            }}
-          />
-        )}
-        {dialog?.kind === "rename" && (
-          <MailAccountNameDialog
-            key={dialog.account.accountId}
-            account={dialog.account}
-            onClose={closeAccountDialog}
-            onSaved={() => {
-              closeAccountDialog();
-              changed("邮箱名称已更新。");
-            }}
-          />
-        )}
-        {dialog?.kind === "remove" && (
-          <MailAccountRemovalDialog
-            key={dialog.target.accountId}
-            target={dialog.target}
-            onClose={closeAccountDialog}
-            onProgress={(state) => {
-              if (state) {
-                setSync(dialog.target.accountId, { busy: false });
-                if (composerSender.current === dialog.target.accountId) {
-                  composing.current = false;
-                  composerSender.current = null;
-                  setComposer(null);
-                }
-                if (accountId === dialog.target.accountId) {
-                  setAccountId(null);
-                }
-              }
-              if (state === "removed") {
-                accountActionTrigger.current = accountList.current?.querySelector<HTMLButtonElement>("[data-mail-all-accounts]") ?? null;
-                closeAccountDialog();
-              }
-              changed(state === "removed" ? "已删除该邮箱的本机资料。" : "");
-            }}
-          />
-        )}
-        {composer && (
-          <MailComposer
-            onNavigate={onNavigate}
-            draft={composer.draft}
-            {...(composer.seed && { seed: composer.seed })}
-            inline={!!original && original.localMessageId === readingMessage}
-            accounts={rows}
-            initialAccountId={account?.definition.settings.smtpEnabled ? account.accountId : null}
-            readOnly={readOnly}
-            previousDelivery={!!composer.draft && !!deliveries.data?.operations.some((record) => record.draftId === composer.draft?.draftId)}
-            registerLeaveGuard={registerComposerGuard}
-            onChanged={changed}
-            onSenderChange={(sender) => {
-              composerSender.current = sender;
-            }}
-            onClose={closeComposer}
-            onSent={(id) => {
-              composing.current = false;
-              composerSender.current = null;
-              setComposer(null);
-              showDelivery(id);
-            }}
-          />
-        )}
+        <DialogPresence afterClose={restoreAccountFocus}>
+          {(presentation) =>
+            dialog?.kind === "add" && (
+              <MailAccountDialog
+                presentation={presentation}
+                onClose={closeAccountDialog}
+                onSaved={(id) => {
+                  closeAccountDialog();
+                  setLibrary(null);
+                  setAccountId(id);
+                  if (accountsOpen) closeAccounts();
+                  changed("邮箱已保存。");
+                }}
+              />
+            )
+          }
+        </DialogPresence>
+        <DialogPresence afterClose={restoreAccountFocus}>
+          {(presentation) =>
+            dialog?.kind === "repair" && (
+              <MailAccountDialog
+                presentation={presentation}
+                key={dialog.account.accountId}
+                repair={dialog.account}
+                onClose={closeAccountDialog}
+                onSaved={() => {
+                  setSync(dialog.account.accountId, { busy: false });
+                  closeAccountDialog();
+                  changed("邮箱认证已更新。");
+                }}
+              />
+            )
+          }
+        </DialogPresence>
+        <DialogPresence afterClose={restoreAccountFocus}>
+          {(presentation) =>
+            dialog?.kind === "rename" && (
+              <MailAccountNameDialog
+                presentation={presentation}
+                key={dialog.account.accountId}
+                account={dialog.account}
+                onClose={closeAccountDialog}
+                onSaved={() => {
+                  closeAccountDialog();
+                  changed("邮箱名称已更新。");
+                }}
+              />
+            )
+          }
+        </DialogPresence>
+        <DialogPresence afterClose={restoreAccountFocus}>
+          {(presentation) =>
+            dialog?.kind === "remove" && (
+              <MailAccountRemovalDialog
+                presentation={presentation}
+                key={dialog.target.accountId}
+                target={dialog.target}
+                onClose={closeAccountDialog}
+                onProgress={(state) => {
+                  if (state) {
+                    setSync(dialog.target.accountId, { busy: false });
+                    if (composerSender.current === dialog.target.accountId) {
+                      composing.current = false;
+                      composerSender.current = null;
+                      setComposer(null);
+                    }
+                    if (accountId === dialog.target.accountId) {
+                      setAccountId(null);
+                    }
+                  }
+                  if (state === "removed") {
+                    accountActionTrigger.current = accountList.current?.querySelector<HTMLButtonElement>("[data-mail-all-accounts]") ?? null;
+                    closeAccountDialog();
+                  }
+                  changed(state === "removed" ? "已删除该邮箱的本机资料。" : "");
+                }}
+              />
+            )
+          }
+        </DialogPresence>
+        {inlineComposer ? renderComposer() : <DialogPresence afterClose={restoreComposerFocus}>{renderComposer}</DialogPresence>}
       </PageLayout>
     </div>
   );

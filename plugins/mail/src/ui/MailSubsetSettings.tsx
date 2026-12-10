@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { DialogPresence, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MailSubsetPreview } from "../engine/subset-data.js";
@@ -167,143 +167,151 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
         </Button>
       </div>
       <p role="status">{notice}</p>
-      {dialog && (
-        <Dialog
-          open
-          title={dialog === "export" ? "创建邮件备份" : "预检邮件备份"}
-          description="邮件备份包括所选邮箱的配置、草稿、受管附件和投递记录。"
-          onClose={close}
-          error={error}
-          actions={
-            <>
-              <Button type="button" disabled={busy} onClick={close}>
-                取消
-              </Button>
-              <Button type="submit" form={id} loading={busy} disabled={dialog === "restore" && !!preview && readOnly}>
-                {dialog === "export" ? "下载备份" : resumeOriginalBatch ? "续跑原批次" : preview ? "恢复选中邮箱" : "运行预检"}
-              </Button>
-            </>
-          }
-        >
-          <form
-            id={id}
-            method="post"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
-            {dialog === "export" && (
-              <fieldset disabled={busy}>
-                <legend>选择要备份的邮箱</legend>
-                {[...accounts].map(([accountId, name]) => (
-                  <div key={accountId}>
-                    <input type="checkbox" name="account" id={`${id}-${accountId}`} checked={selected.includes(accountId)} onChange={(event) => toggle(accountId, event.currentTarget.checked)} />
-                    <label htmlFor={`${id}-${accountId}`}>{name}</label>
-                  </div>
-                ))}
-              </fieldset>
-            )}
-            {dialog === "restore" && !preview && (
-              <>
-                <label htmlFor={`${id}-file`}>Huhu 邮件备份 ZIP（必填）</label>
-                <input
-                  id={`${id}-file`}
-                  name="archive"
-                  type="file"
-                  accept=".zip,application/zip"
-                  required
-                  disabled={busy}
-                  aria-describedby={`${id}-size`}
-                  onChange={(event) => {
-                    setFile(event.currentTarget.files?.[0]);
-                    setError("");
-                  }}
-                />
-                <p id={`${id}-size`}>文件上限 5 MiB。</p>
-              </>
-            )}
-            {preview && (
-              <>
-                <h3 tabIndex={-1} ref={previewHeading}>
-                  预检结果
-                </h3>
-                {remembered && (
-                  <Button type="button" variant="primary" loading={busy} disabled={readOnly} onClick={() => void submit(remembered)}>
-                    继续上次未完成的恢复
+      <DialogPresence>
+        {(presentation) =>
+          dialog && (
+            <Dialog
+              {...presentation}
+              title={dialog === "export" ? "创建邮件备份" : "预检邮件备份"}
+              description="邮件备份包括所选邮箱的配置、草稿、受管附件和投递记录。"
+              onClose={close}
+              error={error}
+              actions={
+                <>
+                  <Button type="button" disabled={busy} onClick={close}>
+                    取消
                   </Button>
+                  <Button type="submit" form={id} loading={busy} disabled={dialog === "restore" && !!preview && readOnly}>
+                    {dialog === "export" ? "下载备份" : resumeOriginalBatch ? "续跑原批次" : preview ? "恢复选中邮箱" : "运行预检"}
+                  </Button>
+                </>
+              }
+            >
+              <form
+                id={id}
+                method="post"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void submit();
+                }}
+              >
+                {dialog === "export" && (
+                  <fieldset disabled={busy}>
+                    <legend>选择要备份的邮箱</legend>
+                    {[...accounts].map(([accountId, name]) => (
+                      <div key={accountId}>
+                        <input type="checkbox" name="account" id={`${id}-${accountId}`} checked={selected.includes(accountId)} onChange={(event) => toggle(accountId, event.currentTarget.checked)} />
+                        <label htmlFor={`${id}-${accountId}`}>{name}</label>
+                      </div>
+                    ))}
+                  </fieldset>
                 )}
-                <fieldset disabled={busy || readOnly}>
-                  <legend>{resumeOriginalBatch ? "重选原批次的邮箱" : "选择要恢复的邮箱"}</legend>
-                  {canResume && (
-                    <div>
-                      <input
-                        type="checkbox"
-                        id={`${id}-resume`}
-                        name="resumeOriginalBatch"
-                        checked={resumeOriginalBatch}
-                        aria-describedby={`${id}-resume-help`}
-                        onChange={(event) => {
-                          setResumeOriginalBatch(event.currentTarget.checked);
-                          setSelected([]);
-                          setOriginalSeparate([]);
-                          setError("");
-                        }}
-                      />
-                      <label htmlFor={`${id}-resume`}>按原批次续跑</label>
-                      <p id={`${id}-resume-help`}>如果恢复曾中断，请使用同一 ZIP，勾选原批次的全部邮箱（含已恢复项），并重选原来保留为独立账号的邮箱。核对通过后只恢复尚未完成的邮箱。</p>
-                    </div>
-                  )}
-                  {preview.accounts.map((row) => (
-                    <div key={row.accountId}>
-                      <input
-                        type="checkbox"
-                        name="account"
-                        id={`${id}-${row.accountId}`}
-                        disabled={row.state === "restored" ? !resumeOriginalBatch : row.state !== "ready" && !row.canKeepSeparate}
-                        aria-describedby={row.state !== "ready" ? `${id}-state-${row.accountId}` : undefined}
-                        checked={selected.includes(row.accountId)}
-                        onChange={(event) => toggle(row.accountId, event.currentTarget.checked)}
-                      />
-                      <label htmlFor={`${id}-${row.accountId}`}>
-                        {row.canKeepSeparate && !resumeOriginalBatch && "保留为独立账号 · "}
-                        {row.label ? `${row.label} · ` : ""}
-                        {row.email} · {row.drafts} 份草稿 · {row.deliveries} 条投递
-                      </label>
-                      {row.state === "conflict" && (
-                        <p id={`${id}-state-${row.accountId}`}>
-                          {row.existing ? `当前邮箱 ${row.existing.label || row.existing.email}（${row.existing.email}）。` : ""}
-                          {row.canKeepSeparate ? (resumeOriginalBatch ? "地址相同。续跑时请沿用原批次的独立账号选项。" : "地址相同。默认跳过。勾选后保留当前邮箱的认证和设置，并创建独立账号。") : "邮箱、邮件记录或附件存在冲突，无法恢复。"}
-                          {row.unmappedReadOverrides && (!resumeOriginalBatch || originalSeparate.includes(row.accountId)) ? `有 ${row.unmappedReadOverrides} 条本地已读标记缺少定位，无法恢复。` : null}
-                        </p>
-                      )}
-                      {row.state === "restored" && <p id={`${id}-state-${row.accountId}`}>已恢复</p>}
-                      {resumeOriginalBatch && (row.state === "restored" || row.canKeepSeparate) && selected.includes(row.accountId) && (
+                {dialog === "restore" && !preview && (
+                  <>
+                    <label htmlFor={`${id}-file`}>Huhu 邮件备份 ZIP（必填）</label>
+                    <input
+                      id={`${id}-file`}
+                      name="archive"
+                      type="file"
+                      accept=".zip,application/zip"
+                      required
+                      disabled={busy}
+                      aria-describedby={`${id}-size`}
+                      onChange={(event) => {
+                        setFile(event.currentTarget.files?.[0]);
+                        setError("");
+                      }}
+                    />
+                    <p id={`${id}-size`}>文件上限 5 MiB。</p>
+                  </>
+                )}
+                {preview && (
+                  <>
+                    <h3 tabIndex={-1} ref={previewHeading}>
+                      预检结果
+                    </h3>
+                    {remembered && (
+                      <Button type="button" variant="primary" loading={busy} disabled={readOnly} onClick={() => void submit(remembered)}>
+                        继续上次未完成的恢复
+                      </Button>
+                    )}
+                    <fieldset disabled={busy || readOnly}>
+                      <legend>{resumeOriginalBatch ? "重选原批次的邮箱" : "选择要恢复的邮箱"}</legend>
+                      {canResume && (
                         <div>
                           <input
                             type="checkbox"
-                            name="keepSeparateAccountIds"
-                            id={`${id}-separate-${row.accountId}`}
-                            checked={originalSeparate.includes(row.accountId)}
+                            id={`${id}-resume`}
+                            name="resumeOriginalBatch"
+                            checked={resumeOriginalBatch}
+                            aria-describedby={`${id}-resume-help`}
                             onChange={(event) => {
-                              const { checked } = event.currentTarget;
-                              setOriginalSeparate((current) => (checked ? [...current, row.accountId] : current.filter((id) => id !== row.accountId)));
+                              setResumeOriginalBatch(event.currentTarget.checked);
+                              setSelected([]);
+                              setOriginalSeparate([]);
                               setError("");
                             }}
                           />
-                          <label htmlFor={`${id}-separate-${row.accountId}`}>沿用独立账号选项 · {row.label || row.email}</label>
+                          <label htmlFor={`${id}-resume`}>按原批次续跑</label>
+                          <p id={`${id}-resume-help`}>如果恢复曾中断，请使用同一 ZIP，勾选原批次的全部邮箱（含已恢复项），并重选原来保留为独立账号的邮箱。核对通过后只恢复尚未完成的邮箱。</p>
                         </div>
                       )}
-                      {row.missingAttachments !== 0 && <p>{row.missingAttachments} 个附件未下载，恢复后需重新选择文件。</p>}
-                    </div>
-                  ))}
-                </fieldset>
-                <p>恢复后的邮箱需要配置本机认证。</p>
-              </>
-            )}
-          </form>
-        </Dialog>
-      )}
+                      {preview.accounts.map((row) => (
+                        <div key={row.accountId}>
+                          <input
+                            type="checkbox"
+                            name="account"
+                            id={`${id}-${row.accountId}`}
+                            disabled={row.state === "restored" ? !resumeOriginalBatch : row.state !== "ready" && !row.canKeepSeparate}
+                            aria-describedby={row.state !== "ready" ? `${id}-state-${row.accountId}` : undefined}
+                            checked={selected.includes(row.accountId)}
+                            onChange={(event) => toggle(row.accountId, event.currentTarget.checked)}
+                          />
+                          <label htmlFor={`${id}-${row.accountId}`}>
+                            {row.canKeepSeparate && !resumeOriginalBatch && "保留为独立账号 · "}
+                            {row.label ? `${row.label} · ` : ""}
+                            {row.email} · {row.drafts} 份草稿 · {row.deliveries} 条投递
+                          </label>
+                          {row.state === "conflict" && (
+                            <p id={`${id}-state-${row.accountId}`}>
+                              {row.existing ? `当前邮箱 ${row.existing.label || row.existing.email}（${row.existing.email}）。` : ""}
+                              {row.canKeepSeparate
+                                ? resumeOriginalBatch
+                                  ? "地址相同。续跑时请沿用原批次的独立账号选项。"
+                                  : "地址相同。默认跳过。勾选后保留当前邮箱的认证和设置，并创建独立账号。"
+                                : "邮箱、邮件记录或附件存在冲突，无法恢复。"}
+                              {row.unmappedReadOverrides && (!resumeOriginalBatch || originalSeparate.includes(row.accountId)) ? `有 ${row.unmappedReadOverrides} 条本地已读标记缺少定位，无法恢复。` : null}
+                            </p>
+                          )}
+                          {row.state === "restored" && <p id={`${id}-state-${row.accountId}`}>已恢复</p>}
+                          {resumeOriginalBatch && (row.state === "restored" || row.canKeepSeparate) && selected.includes(row.accountId) && (
+                            <div>
+                              <input
+                                type="checkbox"
+                                name="keepSeparateAccountIds"
+                                id={`${id}-separate-${row.accountId}`}
+                                checked={originalSeparate.includes(row.accountId)}
+                                onChange={(event) => {
+                                  const { checked } = event.currentTarget;
+                                  setOriginalSeparate((current) => (checked ? [...current, row.accountId] : current.filter((id) => id !== row.accountId)));
+                                  setError("");
+                                }}
+                              />
+                              <label htmlFor={`${id}-separate-${row.accountId}`}>沿用独立账号选项 · {row.label || row.email}</label>
+                            </div>
+                          )}
+                          {row.missingAttachments !== 0 && <p>{row.missingAttachments} 个附件未下载，恢复后需重新选择文件。</p>}
+                        </div>
+                      ))}
+                    </fieldset>
+                    <p>恢复后的邮箱需要配置本机认证。</p>
+                  </>
+                )}
+              </form>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </details>
   );
 }

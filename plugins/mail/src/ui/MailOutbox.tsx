@@ -1,4 +1,4 @@
-import { Banner, Button, Dialog } from "@huhu/ui";
+import { DialogPresence, Banner, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { Delivery, DeliverySummary, Draft, MailAccount } from "./mail-types.js";
@@ -194,27 +194,31 @@ export function MailOutbox({
           删除本地记录
         </Button>
       </div>
-      {confirmDelete && (
-        <Dialog
-          open
-          title="删除本地记录？"
-          initialFocusRef={keepRecord}
-          busy={busy}
-          onClose={() => setConfirmDelete(false)}
-          actions={
-            <>
-              <Button ref={keepRecord} disabled={busy} onClick={() => setConfirmDelete(false)}>
-                取消
-              </Button>
-              <Button variant="danger" disabled={busy} onClick={() => void deleteRecord()}>
-                删除本地记录
-              </Button>
-            </>
-          }
-        >
-          此操作只删除 Vault 中的投递详情。服务商已接受的邮件仍保留在服务端。
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          confirmDelete && (
+            <Dialog
+              {...presentation}
+              title="删除本地记录？"
+              initialFocusRef={keepRecord}
+              busy={busy}
+              onClose={() => setConfirmDelete(false)}
+              actions={
+                <>
+                  <Button ref={keepRecord} disabled={busy} onClick={() => setConfirmDelete(false)}>
+                    取消
+                  </Button>
+                  <Button variant="danger" disabled={busy} onClick={() => void deleteRecord()}>
+                    删除本地记录
+                  </Button>
+                </>
+              }
+            >
+              此操作只删除 Vault 中的投递详情。服务商已接受的邮件仍保留在服务端。
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </article>
   );
 }

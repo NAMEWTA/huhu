@@ -1,4 +1,4 @@
-import { CopyFeedbackButton, useTextCopy, Banner, Button, Dialog } from "@huhu/ui";
+import { DialogPresence, CopyFeedbackButton, useTextCopy, Banner, Button, Dialog } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -441,24 +441,29 @@ export function MailReader({
           {body && currentText.trim() && <MailAiAssistant key={`${engine.endpoint.baseUrl}:${body.sourceDigest}`} body={currentText} onAdopt={(text, trigger) => void startCompose("reply", trigger, text)} />}
         </div>
       )}
-      {composeMenu && canCompose && (
-        <Dialog
-          open
-          title="邮件操作"
-          onClose={() => {
-            setComposeMenu(false);
-            requestAnimationFrame(() => composeButtons.current?.querySelector("button")?.focus());
-          }}
-        >
-          <div className="hu-mail-row">
-            {composeActions.map(({ id, title }) => (
-              <Button key={id} type="button" onClick={() => void startCompose(id, composeButtons.current?.querySelector<HTMLElement>(`[data-mail-compose-action="${id}"]`) ?? null)}>
-                {title}
-              </Button>
-            ))}
-          </div>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          composeMenu &&
+          canCompose && (
+            <Dialog
+              {...presentation}
+              title="邮件操作"
+              onClose={() => {
+                setComposeMenu(false);
+                requestAnimationFrame(() => composeButtons.current?.querySelector("button")?.focus());
+              }}
+            >
+              <div className="hu-mail-row">
+                {composeActions.map(({ id, title }) => (
+                  <Button key={id} type="button" onClick={() => void startCompose(id, composeButtons.current?.querySelector<HTMLElement>(`[data-mail-compose-action="${id}"]`) ?? null)}>
+                    {title}
+                  </Button>
+                ))}
+              </div>
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { mailSize } from "./MailPresentation.js";
-import { Banner, Button, CollapsibleRow, controlMotion, Dialog, Select } from "@huhu/ui";
+import { type DialogPresentation, DialogPresence, Banner, Button, CollapsibleRow, controlMotion, Dialog, Select } from "@huhu/ui";
 import type { CapabilityResult } from "@huhu/contracts";
 import { CapabilityError, createRequestId, host, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -53,6 +53,7 @@ function sameContent(saved: Draft, outgoing: DraftContent) {
 }
 
 export function MailComposer({
+  presentation,
   draft,
   seed,
   inline = false,
@@ -67,6 +68,7 @@ export function MailComposer({
   onClose,
   onSent,
 }: {
+  presentation?: DialogPresentation;
   draft: Draft | null;
   seed?: DraftContent;
   inline?: boolean;
@@ -689,47 +691,59 @@ export function MailComposer({
           {formContent}
         </section>
       ) : (
-        <Dialog open title={composerTitle} wide compact testId="mail-composer-dialog" onClose={requestClose} {...(readOnly ? { initialFocusRef: title } : forwarding || newTopic ? { initialFocusRef: recipientControl } : {})}>
+        <Dialog
+          {...(presentation ?? { open: true })}
+          title={composerTitle}
+          wide
+          compact
+          testId="mail-composer-dialog"
+          onClose={requestClose}
+          {...(readOnly ? { initialFocusRef: title } : forwarding || newTopic ? { initialFocusRef: recipientControl } : {})}
+        >
           {formContent}
         </Dialog>
       )}
-      {discard && (
-        <Dialog
-          open
-          title="丢弃草稿？"
-          description="本机的草稿将被丢弃。"
-          initialFocusRef={keepEditing}
-          onClose={() => setDiscard(null)}
-          actions={
-            <>
-              <Button ref={keepEditing} onClick={() => setDiscard(null)}>
-                继续编辑
-              </Button>
-              {discard === "close" && (
-                <Button
-                  onClick={() => {
-                    setDiscard(null);
-                    close();
-                  }}
-                >
-                  保存草稿并关闭
-                </Button>
-              )}
-              <Button
-                variant="danger"
-                onClick={() => {
-                  setDiscard(null);
-                  void run("discard");
-                }}
-              >
-                丢弃草稿
-              </Button>
-            </>
-          }
-        >
-          已提交的投递记录仍可在发件箱查看。
-        </Dialog>
-      )}
+      <DialogPresence>
+        {(presentation) =>
+          discard && (
+            <Dialog
+              {...presentation}
+              title="丢弃草稿？"
+              description="本机的草稿将被丢弃。"
+              initialFocusRef={keepEditing}
+              onClose={() => setDiscard(null)}
+              actions={
+                <>
+                  <Button ref={keepEditing} onClick={() => setDiscard(null)}>
+                    继续编辑
+                  </Button>
+                  {discard === "close" && (
+                    <Button
+                      onClick={() => {
+                        setDiscard(null);
+                        close();
+                      }}
+                    >
+                      保存草稿并关闭
+                    </Button>
+                  )}
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      setDiscard(null);
+                      void run("discard");
+                    }}
+                  >
+                    丢弃草稿
+                  </Button>
+                </>
+              }
+            >
+              已提交的投递记录仍可在发件箱查看。
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     </>
   );
 }
