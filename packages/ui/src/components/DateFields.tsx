@@ -88,7 +88,15 @@ function dateLabels(language: string, label: string) {
 function Segments({ slot }: { slot?: "start" | "end" }) {
   return (
     <AriaDateInput className="hu-date-segments" {...(slot && { slot })}>
-      {(segment) => <DateSegment className="hu-date-segment" segment={segment} data-segment={segment.type} />}
+      {(segment) =>
+        segment.type === "literal" ? (
+          <span className="hu-date-segment" data-segment="literal" data-type="literal" aria-hidden="true">
+            {segment.text}
+          </span>
+        ) : (
+          <DateSegment className="hu-date-segment" segment={segment} data-segment={segment.type} />
+        )
+      }
     </AriaDateInput>
   );
 }

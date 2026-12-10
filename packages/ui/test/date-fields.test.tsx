@@ -144,6 +144,13 @@ test("中文日期按年、月、日排列，键入与方向键更新 FormData",
   );
   const parts = [...container.querySelectorAll("[data-segment]")].map((part) => part.getAttribute("data-segment")).filter((part) => part !== "literal");
   expect(parts).toEqual(["year", "month", "day"]);
+  const literals = [...container.querySelectorAll<HTMLElement>('[data-segment="literal"]')];
+  expect(literals.length).toBeGreaterThan(0);
+  for (const literal of literals) {
+    expect(literal.textContent).not.toBe("");
+    expect(literal.getAttribute("aria-hidden")).toBe("true");
+    expect(literal.tabIndex).toBe(-1);
+  }
 
   await typePart("day", "17");
   expect(changed).toHaveBeenLastCalledWith("2026-12-17");
