@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
-import { openApp } from "../helpers/launch.js";
+import { openApp, root as desktopRoot } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const exec = promisify(execFile);
@@ -20,8 +21,8 @@ test("UI09 Linux Electron 真实中文候选确认、创建失败保留原稿与
   expect(process.env["DISPLAY"]).toMatch(/^:\d+$/);
   const desktop = await openApp({ XDG_RUNTIME_DIR: path.join(session, "runtime") });
   const { page } = desktop;
-  const title = page.getByTestId("task-quick-title");
-  const submit = page.getByTestId("task-quick-send");
+  const title = page.getByTestId("task-quick-title").filter({ visible: true });
+  const submit = page.getByTestId("task-quick-send").filter({ visible: true });
   const events: Composition[] = [];
   const attempts: CreateRequest[] = [];
   const failure = "UI09 本次写入未执行，请重试";
@@ -30,6 +31,7 @@ test("UI09 Linux Electron 真实中文候选确认、创建失败保留原稿与
     allowRetry = resolve;
   });
   const evidence: {
+    build?: unknown;
     engine?: string;
     window?: { xid: number; pid: number };
     candidate?: string;
@@ -38,6 +40,7 @@ test("UI09 Linux Electron 真实中文候选确认、创建失败保留原稿与
     taskId?: string;
   } = {};
   try {
+    evidence.build = JSON.parse(await readFile(path.join(desktopRoot, "out/build-info.json"), "utf8"));
     await engineReady(page);
     const window = await desktop.app.browserWindow(page);
     const native = await window.evaluate((win) => {
@@ -55,7 +58,7 @@ test("UI09 Linux Electron 真实中文候选确认、创建失败保留原稿与
       for (const type of ["compositionstart", "compositionupdate", "compositionend"] as const) {
         input.addEventListener(type, (event) => {
           void observer.ui09Composition({ type, data: (event as CompositionEvent).data, trusted: event.isTrusted });
-        });
+        }, true);
       }
     });
     const tasks = () => call<{ id: string; title: string }[]>(page, "tasks.list", { category: "all" });
@@ -80,16 +83,18 @@ test("UI09 Linux Electron 真实中文候选确认、创建失败保留原稿与
       await exec(path.join(session, "keys"), [String(native.xid), String(native.pid), input], { timeout: 5000 });
     };
     await keys("nihao");
-    await expect.poll(() => events.some((event) => event.type === "compositionupdate" && event.data.length > 0)).toBe(true);
+    await expect.poll(() => events.some((event) => event.type === "compositionupdate" && event.data === "你好" && event.trusted)).toBe(true);
     expect(events[0]).toMatchObject({ type: "compositionstart", trusted: true });
     expect(events.some((event) => event.type === "compositionend")).toBe(false);
     expect(attempts).toHaveLength(0);
+    const screenshot = info.outputPath("ibus-candidate.png");
+    await exec("import", ["-window", "root", screenshot], { timeout: 5000 });
+    await info.attach("ibus-candidate.png", { path: screenshot, contentType: "image/png" });
     // Intelligent Pinyin selects its first Chinese candidate with Space.
     await keys("space");
     await expect.poll(() => events.at(-1)?.type).toBe("compositionend");
     const candidate = events.at(-1)!.data;
-    expect(candidate).toMatch(/^\p{Script=Han}+$/u);
-    expect(events.every((event) => event.trusted)).toBe(true);
+    expect(candidate).toBe("你好");
     evidence.candidate = candidate;
     await expect(title).toHaveValue(candidate);
     evidence.afterConfirmation = { requests: attempts.length, tasks: (await tasks()).length };
@@ -121,7 +126,9 @@ test("UI09 Linux Electron 真实中文候选确认、创建失败保留原稿与
   } finally {
     allowRetry();
     try {
-      await info.attach("linux-ibus-composition-and-retry.json", { body: JSON.stringify({ ...evidence, events, attempts }, null, 2), contentType: "application/json" });
+      const record = info.outputPath("linux-ibus-composition-and-retry.json");
+      await writeFile(record, JSON.stringify({ ...evidence, events, attempts }, null, 2));
+      await info.attach("linux-ibus-composition-and-retry.json", { path: record, contentType: "application/json" });
     } finally {
       await desktop.close();
     }

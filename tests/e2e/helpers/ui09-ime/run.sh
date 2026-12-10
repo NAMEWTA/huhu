@@ -37,6 +37,8 @@ for ((i=0; i<100; i++)); do
   sleep 0.1
 done
 ibus list-engine | grep -F "libpinyin" >/dev/null
+# libpinyin uses the default layout. Keep the private Xvfb keymap when selecting it.
+gsettings set org.freedesktop.ibus.general use-system-keyboard-layout true
 gsettings set org.freedesktop.ibus.general preload-engines "['libpinyin']"
 gsettings set com.github.libpinyin.ibus-libpinyin.libpinyin init-chinese true
 "$1" "$2" test tests/e2e/workflows/ui09-native-ime.spec.ts --workers=1 "${@:3}"
