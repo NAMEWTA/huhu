@@ -1,4 +1,4 @@
-import { IconButton } from "@huhu/ui";
+import { AnchoredPopover, IconButton, useWorkbenchFeedback } from "@huhu/ui";
 import { Command, FileText, LayoutGrid, Search } from "lucide-react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
@@ -54,6 +54,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   const s = useStore(ui);
   const open = s.paletteOpen;
   const setOpen = s.setPaletteOpen;
+  const feedback = useWorkbenchFeedback();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const [results, setResults] = useState<PaletteItem[]>([]);
@@ -71,6 +72,9 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   const buttonRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const [field, setField] = useState<HTMLDivElement | null>(null);
+  const [showField, setShowField] = useState(false);
   const openerRef = useRef<HTMLElement | null>(null);
   /** Esc、再次点放大镜和 Mod+K 把焦点还给入口；点外部、失焦和执行结果不抢焦点。 */
   const restoreFocus = useRef(false);
@@ -98,9 +102,11 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
           openerRef.current = focused instanceof HTMLElement && focused !== document.body && !rootRef.current?.contains(focused) ? focused : buttonRef.current;
           restoreFocus.current = false;
           pendingAction.current = null;
+          resetSearch();
+          setQ("");
+        } else {
+          latest.current.cancel();
         }
-        resetSearch();
-        setQ("");
       }),
     [resetSearch, ui],
   );
@@ -122,6 +128,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   }, [close, setOpen, ui]);
   useLayoutEffect(() => {
     if (open) {
+      setShowField(true);
       inputRef.current?.focus({ preventScroll: true });
       return;
     }
@@ -135,7 +142,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) close(false);
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target) && !resultsRef.current?.contains(event.target)) close(false);
     };
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);
@@ -153,6 +160,9 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   useLayoutEffect(() => {
     setPluginCommands([]);
   }, [client, pluginsPending]);
+  useLayoutEffect(() => {
+    setResults([]);
+  }, [client]);
   useEffect(() => {
     if (!open || !client || pluginsPending) return;
     let alive = true;
@@ -167,7 +177,9 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
 
   // Invalidate the previous generation before painting, including empty queries and replacement clients.
   useLayoutEffect(() => {
-    if (!open || !client || q.trim().length < 2) {
+    const query = q.trim();
+    if (!open) return;
+    if (!client || (query.length < 2 && !/\p{Script=Han}/u.test(query))) {
       setResults([]);
       setSearching(false);
       return;
@@ -175,10 +187,9 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     const request = latest.current.next();
     const isLatest = () => request.isCurrent() && ui.getState().paletteOpen;
     setSearching(true);
-    setResults([]);
     const timer = setTimeout(() => {
       client
-        .call<{ indexing: boolean; hits: PaletteSearchHit[] }>("vault.search", { query: q.trim(), limit: 8 }, { signal: request.signal })
+        .call<{ indexing: boolean; hits: PaletteSearchHit[] }>("vault.search", { query, limit: 8 }, { signal: request.signal })
         .then((r) => {
           if (!isLatest()) return;
           const mapped = r.hits.map((h) => ({
@@ -221,17 +232,21 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         },
       })),
       ...commands.map((c): PaletteItem => ({ id: `cmd:${c.id}`, group: "command", title: c.title, icon: <Command />, run: c.run })),
-      ...pluginCommands.filter((c) => registry.hasVisiblePlugin(c.pluginId)).map((c): PaletteItem => ({
-        id: `ext:${c.pluginId}:${c.id}`,
-        group: "command",
-        title: c.title,
-        icon: <Command />,
-        hint: `扩展 · ${c.pluginId}`,
-        isCurrent: () => currentClient.current === client && registry.hasVisiblePlugin(c.pluginId),
-        run: () => void (client && runExternalCommand(client, c).catch(() => undefined)),
-      })),
+      ...pluginCommands
+        .filter((c) => registry.hasVisiblePlugin(c.pluginId))
+        .map((c): PaletteItem => ({
+          id: `ext:${c.pluginId}:${c.id}`,
+          group: "command",
+          title: c.title,
+          icon: <Command />,
+          hint: `扩展 · ${c.pluginId}`,
+          isCurrent: () => currentClient.current === client && registry.hasVisiblePlugin(c.pluginId),
+          run: () => {
+            if (client) void runExternalCommand(client, c).catch((cause: unknown) => feedback(cause instanceof Error ? cause.message : "命令执行失败", "error"));
+          },
+        })),
     ],
-    [modules, commands, pluginCommands, client, registry, s, ui],
+    [modules, commands, pluginCommands, client, registry, s, ui, feedback],
   );
   const items = useMemo(() => {
     const items = [...rankItems(base, q, recents), ...results];
@@ -289,7 +304,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
       className="shell-search"
       data-open={open || undefined}
       onBlur={(event) => {
-        if (open && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) close(false);
+        if (open && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && !resultsRef.current?.contains(event.relatedTarget)) close(false);
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
@@ -313,13 +328,13 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
           }
         }}
       />
-      {open ? (
-        <div className="shell-search-panel" role="search" aria-label="搜索与命令" data-testid="command-palette">
-          <div className="hu-palette-search">
+      {open || showField ? (
+        <div className="shell-search-panel" role="search" aria-label="搜索与命令" data-testid="command-palette" aria-hidden={!open || undefined} inert={!open} data-closing={!open || undefined}>
+          <div className="hu-palette-search" ref={setField}>
             <input
               ref={inputRef}
               role="combobox"
-              aria-expanded
+              aria-expanded={open}
               aria-autocomplete="list"
               aria-controls={listId}
               aria-activedescendant={items[sel] ? `${listId}-option-${sel}` : undefined}
@@ -327,7 +342,8 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
               placeholder="搜索笔记、任务、功能，或输入命令…"
               value={q}
               onChange={(e) => {
-                resetSearch();
+                latest.current.cancel();
+                setSel(0);
                 setQ(e.target.value);
               }}
               onKeyDown={(e) => {
@@ -354,46 +370,69 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
             />
             <kbd>ESC</kbd>
           </div>
-          <div className="shell-search-popover">
-            {(items.length === 0 || (items.length === 1 && items[0]?.id === "search:knowledge")) && (
-              <p className="shell-command-empty" role="status">
-                {searching ? "搜索中…" : "没有找到结果"}
-              </p>
-            )}
-            <div id={listId} className="shell-command-results" role="listbox" aria-label="搜索结果">
-              {items.map((it, i) => (
-                <Fragment key={it.id}>
-                  {it.groupLabel && items[i - 1]?.groupLabel !== it.groupLabel ? (
-                    <div className="shell-command-group" role="presentation" data-testid="palette-group">
-                      {it.groupLabel}
-                    </div>
-                  ) : null}
-                  <button id={`${listId}-option-${i}`} type="button" role="option" tabIndex={-1} aria-selected={i === sel} data-testid="palette-item" data-group={it.group} onPointerMove={() => setSel(i)} onClick={() => run(it)}>
-                    <span className="shell-command-icon" aria-hidden>
-                      {it.icon}
-                    </span>
-                    <span className="shell-command-name" title={it.hint ? `${it.title} · ${it.hint}` : it.title}>
-                      <strong>{it.title}</strong>
-                      {it.hint ? <small>{it.hint}</small> : null}
-                    </span>
-                    <kbd className="shell-command-shortcut" aria-hidden>
-                      {i === sel ? "Enter" : ""}
-                    </kbd>
-                  </button>
-                </Fragment>
-              ))}
-            </div>
-            <div className="shell-palette-foot">
-              <span>
-                <kbd>↑ ↓</kbd> 选择 · <kbd>Enter</kbd> 打开
-              </span>
-              <span>
-                <kbd>Esc</kbd> 关闭
-              </span>
-            </div>
-          </div>
         </div>
       ) : null}
+      <AnchoredPopover
+        anchor={field}
+        open={open}
+        align="end"
+        matchAnchor
+        autoFocus={false}
+        dismissOnOutside={false}
+        dismissOnEscape={false}
+        onOpenChange={setOpen}
+        onClosed={() => setShowField(false)}
+        surfaceRef={resultsRef}
+        className="shell-search-popover"
+      >
+        {(items.length === 0 || (items.length === 1 && items[0]?.id === "search:knowledge")) && (
+          <p className="shell-command-empty" role="status">
+            {searching ? "搜索中…" : "没有找到结果"}
+          </p>
+        )}
+        <div id={listId} className="shell-command-results" role="listbox" aria-label="搜索结果" aria-busy={searching || undefined}>
+          {items.map((it, i) => (
+            <Fragment key={it.id}>
+              {it.groupLabel && items[i - 1]?.groupLabel !== it.groupLabel ? (
+                <div className="shell-command-group" role="presentation" data-testid="palette-group">
+                  {it.groupLabel}
+                </div>
+              ) : null}
+              <button
+                id={`${listId}-option-${i}`}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                aria-selected={i === sel}
+                aria-disabled={it.isCurrent?.() === false || undefined}
+                data-testid="palette-item"
+                data-group={it.group}
+                onPointerMove={() => setSel(i)}
+                onClick={() => run(it)}
+              >
+                <span className="shell-command-icon" aria-hidden>
+                  {it.icon}
+                </span>
+                <span className="shell-command-name" title={it.hint ? `${it.title} · ${it.hint}` : it.title}>
+                  <strong>{it.title}</strong>
+                  {it.hint ? <small>{it.hint}</small> : null}
+                </span>
+                <kbd className="shell-command-shortcut" aria-hidden>
+                  {i === sel ? "Enter" : ""}
+                </kbd>
+              </button>
+            </Fragment>
+          ))}
+        </div>
+        <div className="shell-palette-foot">
+          <span>
+            <kbd>↑ ↓</kbd> 选择 · <kbd>Enter</kbd> 打开
+          </span>
+          <span>
+            <kbd>Esc</kbd> 关闭
+          </span>
+        </div>
+      </AnchoredPopover>
     </div>
   );
 }

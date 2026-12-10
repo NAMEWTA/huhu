@@ -98,13 +98,13 @@ export function CopyFeedbackButton({
   );
 }
 
-/** Feedback owned by the target toaster, for operations that outlive the calling pane. */
-export function showWorkbenchFeedback(scope: string, message: string, kind: FeedbackKind = "success", options: ExternalToast = {}) {
+/** Workbench feedback for operations that outlive the calling pane. */
+export function showWorkbenchFeedback(message: string, kind: FeedbackKind = "success", options: Omit<ExternalToast, "toasterId"> = {}) {
   const method = ["success", "error", "warning", "info"].includes(kind) ? kind : "info";
-  return sonnerToast[method](message, { duration: kind === "error" ? 7000 : options.action ? 5000 : 3500, ...options, toasterId: scope });
+  return sonnerToast[method](message, { duration: kind === "error" ? 7000 : options.action ? 5000 : 3500, ...options });
 }
 
-export function useWorkbenchFeedback(scope: string) {
+export function useWorkbenchFeedback(scope?: string) {
   const owned = useRef(new Set<string | number>());
   useEffect(
     () => () => {
@@ -113,24 +113,21 @@ export function useWorkbenchFeedback(scope: string) {
     },
     [scope],
   );
-  return useCallback(
-    (message: string, kind: FeedbackKind = "success", options: ExternalToast = {}) => {
-      const id = showWorkbenchFeedback(scope, message, kind, {
-        ...options,
-        onDismiss: (item) => {
-          owned.current.delete(item.id);
-          options.onDismiss?.(item);
-        },
-        onAutoClose: (item) => {
-          owned.current.delete(item.id);
-          options.onAutoClose?.(item);
-        },
-      });
-      owned.current.add(id);
-      return id;
-    },
-    [scope],
-  );
+  return useCallback((message: string, kind: FeedbackKind = "success", options: Omit<ExternalToast, "toasterId"> = {}) => {
+    const id = showWorkbenchFeedback(message, kind, {
+      ...options,
+      onDismiss: (item) => {
+        owned.current.delete(item.id);
+        options.onDismiss?.(item);
+      },
+      onAutoClose: (item) => {
+        owned.current.delete(item.id);
+        options.onAutoClose?.(item);
+      },
+    });
+    owned.current.add(id);
+    return id;
+  }, []);
 }
 
 function subscribeToAppearance(update: () => void) {
@@ -142,18 +139,18 @@ function resolvedToastMode() {
   return resolveMode(appearanceController().get().mode, window.matchMedia?.("(prefers-color-scheme: dark)")?.matches === true);
 }
 
-export function WorkbenchToaster({ scope }: { scope: string }) {
+export function WorkbenchToaster({ scope }: { scope?: string } = {}) {
   const mode = useSyncExternalStore(subscribeToAppearance, resolvedToastMode, () => "light" as const);
   return (
     <Toaster
-      id={scope}
+      {...(scope && { id: scope })}
       theme={mode}
       position="bottom-right"
       duration={3500}
       visibleToasts={3}
       gap={8}
-      offset={{ right: 20, bottom: 44 }}
-      mobileOffset={{ right: 12, bottom: "calc(40px + env(safe-area-inset-bottom, 0px))", left: 12 }}
+      offset={{ right: "max(20px, env(safe-area-inset-right, 0px))", bottom: "calc(44px + env(safe-area-inset-bottom, 0px))" }}
+      mobileOffset={{ right: "max(12px, env(safe-area-inset-right, 0px))", bottom: "calc(40px + env(safe-area-inset-bottom, 0px))", left: "max(12px, env(safe-area-inset-left, 0px))" }}
       closeButton
       expand={false}
       containerAriaLabel="操作反馈"

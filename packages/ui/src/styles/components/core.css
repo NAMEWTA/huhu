@@ -159,7 +159,6 @@ pre {
   display: flex;
   flex-direction: column;
   height: 100%;
-  min-width: 360px;
 }
 .hu-breadcrumb .hu-badge {
   font-size: 12px;
@@ -1205,9 +1204,6 @@ select[aria-invalid="true"]:focus-visible {
   box-shadow:
     0 1px 3px color-mix(in srgb, var(--shadow-ink) 5%, transparent),
     0 0 0 1px color-mix(in srgb, var(--shadow-ink) 2%, transparent);
-}
-.hu-app {
-  min-width: 360px;
 }
 .hu-breadcrumb-bar .hu-icon-btn {
   width: 28px;

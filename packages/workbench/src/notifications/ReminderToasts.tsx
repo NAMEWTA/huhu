@@ -1,4 +1,4 @@
-import { WorkbenchToaster, useWorkbenchFeedback } from "@huhu/ui";
+import { useWorkbenchFeedback } from "@huhu/ui";
 import { EVENT_PAYLOADS, type PlanOccurrenceLink } from "@huhu/contracts";
 import { useEngine, useEngineEvents } from "../engine-client/react.js";
 
@@ -26,7 +26,7 @@ export function ReminderToasts({
       feedback(title, "info", {
         duration: Number.POSITIVE_INFINITY,
         action: {
-          label: "查看原发生",
+          label: "查看本次触发",
           onClick: () => onOpenNotification({ id, module, occurrence }, endpoint),
         },
         cancel: { label: "知道了", onClick: () => undefined },
@@ -36,5 +36,5 @@ export function ReminderToasts({
       feedback(title, "info", { duration: Number.POSITIVE_INFINITY, action: { label: "打开任务", onClick: onOpenTasks }, cancel: { label: "知道了", onClick: () => undefined } });
     }
   });
-  return <WorkbenchToaster scope="reminders" />;
+  return null;
 }

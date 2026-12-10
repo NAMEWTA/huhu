@@ -1,9 +1,9 @@
 import { SettingsGroup, SettingsRow, Button, Field, useTextCopy } from "@huhu/ui";
 import { Copy, Folder, FolderOpen } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { t } from "../i18n/zh-CN.js";
-import { VaultSwitchDialog } from "../shell/VaultSwitchDialog.js";
+import { VaultSwitchContext } from "../shell/VaultSwitchDialog.js";
 import { host } from "./host.js";
 
 interface Info {
@@ -83,7 +83,7 @@ function VaultForm({
 }) {
   const [name, setName] = useState(info.name);
   const [desc, setDesc] = useState(description);
-  const [confirmSwitch, setConfirmSwitch] = useState(false);
+  const requestVaultSwitch = useContext(VaultSwitchContext);
   const dirty = name !== info.name || desc !== description;
   const valid = name.trim().length > 0 && name.trim().length <= 80 && desc.trim().length <= 500;
   const c = t.settings.vault;
@@ -135,12 +135,11 @@ function VaultForm({
             ) : null}
           </div>
         </Field>
-        {host()?.vault ? (
-          <SettingsRow title="切换 Vault" description={<p className="hu-hint-text">关闭当前 Vault 并回到启动页；有未保存的文档时可选择保存或保留为草稿，可以打开另一个文件夹。</p>}>
-            <Button icon={FolderOpen} data-testid="svault-switch" onClick={() => setConfirmSwitch(true)}>
-              切换 Vault…
+        {requestVaultSwitch ? (
+          <SettingsRow title="切换资料库" description="关闭当前资料库并回到启动页。有未保存的文档时，可以先保存或保留草稿。">
+            <Button icon={FolderOpen} data-testid="svault-switch" onClick={requestVaultSwitch}>
+              切换资料库…
             </Button>
-            <VaultSwitchDialog open={confirmSwitch} onClose={() => setConfirmSwitch(false)} />
           </SettingsRow>
         ) : null}
         <SettingsRow

@@ -1,5 +1,5 @@
 import { Button, IconButton } from "@huhu/ui";
-import { AlertCircle, BookOpen, ChevronRight, Compass, FileText, Folder, FolderOpen, HardDrive, Plus, Upload } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronRight, Compass, FileText, Folder, FolderOpen, HardDrive, Plus, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "../shell/BrandMark.js";
 import { WindowTitleBar } from "../shell/WindowTitleBar.js";
@@ -10,7 +10,7 @@ import { WorkbenchTourDialog } from "./WorkbenchTourDialog.js";
  * 启动页（未打开 Vault）：原型 vault.jsx 的结构——品牌区 + 打开卡片。
  * 目录选择与 Engine 的启停都在 Main 里完成；这里只发起并显示结果（失败原因 + 重新选择 / 只读打开）。
  */
-export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpened(): void }) {
+export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpened(vault: VaultHostState): void }) {
   const h = host();
   const [busy, setBusy] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
@@ -29,7 +29,7 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
     setError(null);
     try {
       const r = await go(target);
-      if (r.ok) onOpened();
+      if (r.ok) onOpened(await vault.state());
       else setError({ message: r.message, code: r.code, target });
     } catch (e) {
       setError({ message: `${label}失败：${e instanceof Error ? e.message : String(e)}`, code: "INTERNAL", target });
@@ -74,7 +74,7 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
             <br />
             进入你的工作台。
           </h1>
-          <p>一个 Vault，一套属于你的数据。Markdown 保存笔记、任务与档案，JSON 保存配置。即使离开 huhu，也可以继续使用它们。</p>
+          <p>资料库存放在你选择的文件夹。笔记、任务和档案使用 Markdown，设置使用 JSON。</p>
           <div className="shell-vault-intro-points">
             <div>
               <FileText size={15} aria-hidden />
@@ -94,15 +94,15 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
             <span>
               当前为桌面文件模式
               <br />
-              <small>选择目录后写回该 Vault，不建立全局用户数据仓库。</small>
+              <small>内容直接保存到所选资料库。</small>
             </span>
           </div>
         </aside>
         <section className="shell-vault-launch-card">
           <div className="shell-vault-card-heading">
             <div>
-              <h2>打开你的知识库</h2>
-              <p>{state.recent.length ? "本次运行中打开过的 Vault" : "从已有目录开始，或先体验完整的示例。"}</p>
+              <h2>打开资料库</h2>
+              {state.recent.length ? <p>最近打开</p> : null}
             </div>
             <FolderOpen size={20} aria-hidden />
           </div>
@@ -124,14 +124,14 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
           </div>
           <div className="hu-vault-launch-actions">
             <Button variant="primary" icon={FolderOpen} disabled={busy} data-testid="vault-open" onClick={() => void openFolder()}>
-              {busy ? "正在读取…" : "打开 Vault 文件夹"}
+              {busy ? "正在读取…" : "打开资料库文件夹"}
             </Button>
             <Button icon={BookOpen} disabled={busy} data-testid="vault-demo" onClick={() => void openDemo()}>
-              打开示例 Vault
+              打开示例资料库
             </Button>
             <div className="hu-vault-secondary-actions">
               <Button icon={Plus} disabled={busy} data-testid="vault-new" onClick={() => void newBlank()}>
-                新建空白 Vault
+                新建空白资料库
               </Button>
               <Button icon={Upload} disabled={busy} data-testid="vault-import" onClick={() => void importPkg()}>
                 导入数据包
@@ -144,7 +144,7 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
           <p className="shell-vault-privacy">
             最近记录仅留在本次运行。关闭应用后不保存目录列表。
             <br />
-            新建、导入和示例需要选择一个空目录。
+            新建、导入和示例会在非空目录下创建子目录。
           </p>
           {error ? (
             <div className="hu-callout danger shell-vault-launch-error" role="alert" data-testid="vault-error">
@@ -160,7 +160,7 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
                       以只读方式打开
                     </button>
                   ) : null}
-                  <IconButton icon={AlertCircle} label="关闭提示" onClick={() => setError(null)} />
+                  <IconButton icon={X} label="关闭提示" onClick={() => setError(null)} />
                 </div>
               </div>
             </div>
@@ -170,7 +170,6 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
       <WorkbenchTourDialog open={tourOpen} returnFocusRef={tourButtonRef} onClose={() => setTourOpen(false)} />
       <footer className="shell-vault-launch-footer">
         <span>huhu · 插件优先的个人工作台</span>
-        <span>Markdown + JSON 为原始数据 · 数据随 Vault 迁移</span>
       </footer>
     </div>
   );

@@ -1,11 +1,12 @@
 import { homeWidgetType, type DashboardBoard, type HomeWidgetDefinition } from "@huhu/contracts";
 import { Button, Dialog, Select, useMotionPolicy } from "@huhu/ui";
 import { RotateCw } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useState } from "react";
 
 type Instance = DashboardBoard["instances"][number];
 
 interface DashboardCatalogProps {
+  open: boolean;
   definitions: ReadonlyMap<string, HomeWidgetDefinition>;
   instances: readonly Instance[];
   allowed(type: string): boolean;
@@ -16,7 +17,7 @@ interface DashboardCatalogProps {
   onClose(): void;
 }
 
-interface CatalogCardProps extends Omit<DashboardCatalogProps, "definitions" | "onClose" | "allowed"> {
+interface CatalogCardProps extends Omit<DashboardCatalogProps, "open" | "definitions" | "onClose" | "allowed"> {
   definition: HomeWidgetDefinition;
   available: boolean;
 }
@@ -92,9 +93,14 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
   );
 }
 
-export function DashboardCatalog({ definitions, instances, allowed, unavailableReason, sourceName, onAdd, onRestore, onClose }: DashboardCatalogProps) {
+export function DashboardCatalog({ open, definitions, instances, allowed, unavailableReason, sourceName, onAdd, onRestore, onClose }: DashboardCatalogProps) {
   const [search, setSearch] = useState("");
   const [source, setSource] = useState("all");
+  useLayoutEffect(() => {
+    if (!open) return;
+    setSearch("");
+    setSource("all");
+  }, [open]);
   const query = search.trim().toLocaleLowerCase();
   const candidates = [...definitions.values()].filter((definition) => {
     const system = definition.owner === "kernel";
@@ -103,7 +109,7 @@ export function DashboardCatalog({ definitions, instances, allowed, unavailableR
   });
 
   return (
-    <Dialog open wide compact title="添加卡片" onClose={onClose}>
+    <Dialog open={open} wide compact title="添加卡片" onClose={onClose}>
       <div role="search" aria-label="卡片目录" className="hu-dashboard-catalog-filters">
         <input className="hu-input" type="search" aria-label="搜索卡片" placeholder="搜索卡片" value={search} onChange={(event) => setSearch(event.target.value)} />
         <Select aria-label="卡片来源" value={source} onChange={(event) => setSource(event.target.value)}>

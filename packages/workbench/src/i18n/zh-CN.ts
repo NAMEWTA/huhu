@@ -103,11 +103,11 @@ export const tHome = {
   customize: {
     open: "自定义",
     title: "自定义工作台",
-    description: "调整首页可见的组件。布局设置随 Vault 保存。",
+    description: "调整首页可见的组件。布局设置随资料库保存。",
     cards: { focus: "专注计时", habits: "习惯", tasks: "我的任务", inbox: "收件箱", recent: "最近笔记", activity: "最近活动" } as Record<string, string>,
   },
   eyebrow: "YOUR VAULT, CONNECTED",
-  headline: { overview: "从这里继续今天的工作", today: "专注于今天", activity: "Vault动态" },
+  headline: { overview: "从这里继续今天的工作", today: "专注于今天", activity: "资料库动态" },
   description: "把灵感收好，把事情做好。这里是你的个人工作台。",
   newItem: "新建",
   sections: { label: "工作台页面", overview: "总览", today: "今日安排", activity: "最近活动" },
@@ -129,8 +129,6 @@ export const tHome = {
   activityCard: { title: "最近活动", all: "查看全部", empty: "还没有活动记录", allModules: "全部来源", module: "按来源筛选" },
   focusCard: {
     title: "一段专注时间",
-    runningHint: "保持专注。其他事情可以等一等。",
-    idleHint: "给重要的事，留出不被打扰的时间。",
     times: (n: number) => `${n} 次`,
     start: "开始专注",
     pause: "暂停",
@@ -139,7 +137,6 @@ export const tHome = {
   },
   inboxCard: { title: "灵感收件箱", add: "捕获新灵感", empty: "收件箱已清空，新的想法随时可以来。", organize: "整理收件箱" },
   agentCard: { title: "打开成熟 Agent CLI", body: ["使用 Claude Code、Codex 或 Gemini CLI，", "在 Vault 目录中工作。"], action: "管理 CLI 会话" },
-  footnote: "HUHU WORKBENCH · 为个人的完整工作流而设计",
   health: { title: "健康中心", run: "重新检查", overall: { ok: "Vault状态良好", warning: "有需要留意的项目", error: "有需要处理的问题" } },
 } as const;
 

@@ -1,7 +1,7 @@
-import type { FocusView } from "@huhu/contracts";
-import { Badge, Button, IconButton, useCrossfadePaneActive } from "@huhu/ui";
+import { FOCUS_SECONDS, type FocusView } from "@huhu/contracts";
+import { Badge, Button, Dialog, IconButton, useCrossfadePaneActive } from "@huhu/ui";
 import { Flame, Pause, Play, RotateCcw } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
 import { WidgetReadStatus } from "./WidgetReadStatus.js";
@@ -18,15 +18,25 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
   const active = useCrossfadePaneActive();
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [pending, setPending] = useState<"start" | "pause" | "reset" | null>(null);
+  const busy = useRef(false);
   const v = focus.data;
 
   async function act(action: "start" | "pause" | "reset") {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(action);
     setError(null);
     try {
       await engine.call("home.focus.update", { action }, { write: true });
       await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
+      if (action === "reset") setConfirmReset(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      busy.current = false;
+      setPending(null);
     }
   }
 
@@ -60,25 +70,43 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
           <span data-testid="focus-completed">{tHome.focus.completedToday(v.completedToday)}</span>
         </Badge>
       </div>
-      <div className="shell-timer-display" data-testid="focus-time" role="timer" aria-live="off">
+      <div className="shell-timer-display" data-testid="focus-time" data-running={v.running || undefined} role="timer" aria-live="off">
         {fmt(remaining).slice(0, 2)}
         <span>:</span>
         {fmt(remaining).slice(3)}
       </div>
-      <p>{v.running ? tHome.focusCard.runningHint : tHome.focusCard.idleHint}</p>
       <div className="hu-timer-buttons">
         {v.running ? (
-          <Button variant="primary" icon={Pause} onClick={() => void act("pause")} data-testid="focus-pause">
+          <Button variant="primary" icon={Pause} loading={pending === "pause"} disabled={pending !== null} onClick={() => void act("pause")} data-testid="focus-pause">
             {tHome.focusCard.pause}
           </Button>
         ) : (
-          <Button variant="primary" icon={Play} onClick={() => void act("start")} data-testid="focus-start">
+          <Button variant="primary" icon={Play} loading={pending === "start"} disabled={pending !== null} onClick={() => void act("start")} data-testid="focus-start">
             {tHome.focusCard.start}
           </Button>
         )}
-        <IconButton icon={RotateCcw} label={tHome.focusCard.reset} onClick={() => void act("reset")} data-testid="focus-reset" />
+        {v.running || v.remainingSec < FOCUS_SECONDS ? <IconButton icon={RotateCcw} label={tHome.focusCard.reset} disabled={pending !== null} onClick={() => setConfirmReset(true)} data-testid="focus-reset" /> : null}
       </div>
-      {error ? (
+      <Dialog
+        open={confirmReset}
+        title="重置专注计时？"
+        busy={pending === "reset"}
+        error={confirmReset ? error : null}
+        onClose={() => setConfirmReset(false)}
+        actions={
+          <>
+            <Button disabled={pending === "reset"} onClick={() => setConfirmReset(false)}>
+              取消
+            </Button>
+            <Button variant="primary" loading={pending === "reset"} onClick={() => void act("reset")}>
+              重置计时
+            </Button>
+          </>
+        }
+      >
+        <p>本次计时会结束，剩余时间将恢复到 25 分钟。</p>
+      </Dialog>
+      {error && !confirmReset ? (
         <div role="alert" className="hu-field-error">
           {error}
         </div>

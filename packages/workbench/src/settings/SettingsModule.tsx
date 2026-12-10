@@ -1,4 +1,4 @@
-import { SettingsGroup, SettingsRow, Button, ChoiceSwitch, CrossfadeSwitch, PageHead, Select, WorkbenchToaster, appearanceController, useWorkbenchFeedback } from "@huhu/ui";
+import { SettingsGroup, SettingsRow, Button, ChoiceSwitch, CrossfadeSwitch, PageHead, Select, appearanceController, useWorkbenchFeedback } from "@huhu/ui";
 import { RangeField } from "./RangeField.js";
 import type { AppearanceDensity, Settings } from "@huhu/contracts";
 import { NotebookPen } from "lucide-react";
@@ -121,7 +121,6 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
 
   return (
     <div className="hu-module-layout" data-testid="settings-module">
-      <WorkbenchToaster scope="settings" />
       <div className="hu-view-content">
         <PageHead title={page?.title ?? "设置"} description={page?.id === "appearance" ? "调整工作台的主题、文字和反馈。" : page?.id === "host-access" ? "配置当前 Vault 的访问地址与凭据。" : "修改立即生效，随当前 Vault 独立保存。"} />
         <div className="shell-system-scroll hu-scroll shell-settings-content">

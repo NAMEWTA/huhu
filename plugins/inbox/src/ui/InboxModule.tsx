@@ -27,7 +27,6 @@ import {
   useMotionPolicy,
   useRetainedValue,
   useWorkbenchFeedback,
-  WorkbenchToaster,
   type MasterDetailLayout,
 } from "@huhu/ui";
 import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useReferenceIndex, useTaskAutomationViews, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
@@ -715,7 +714,6 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           </section>
         }
       />
-      <WorkbenchToaster scope="inbox" />
       {scheduling && InboxScheduleDialog ? (
         <InboxScheduleDialog
           registerLeaveGuard={registerLeaveGuard}

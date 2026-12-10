@@ -2,7 +2,7 @@ import { fetchExternalLinkPreview } from "@huhu/editor/link-preview-main";
 import { sshFileWindowUrl, SshFileWindowTarget, sshTerminalWindowUrl, SshHandoffWindowTarget, sshToolWindowUrl, SshToolWindowTarget } from "@huhu/plugin-ssh/shared";
 import { readFile } from "node:fs/promises";
 import { app, BrowserWindow, clipboard, dialog, ipcMain, net, Notification, powerMonitor, protocol, shell } from "electron";
-import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import iconPath from "../../../../assets/brand/huhu-icon-512.png?asset";
@@ -31,6 +31,30 @@ const startupVault = (): string | null => {
   // 路径必须已存在：环境里残留一个写错的路径不会静默建出一个空 Vault（要新建请走启动页）
   return v && existsSync(v) ? v : null;
 };
+
+async function prepareVaultTarget(target: string, prepare: (destination: string) => Promise<OpenResult>): Promise<OpenResult> {
+  let created: string | undefined;
+  try {
+    if (path.isAbsolute(target) && existsSync(target) && statSync(target).isDirectory() && readdirSync(target).length) {
+      created = mkdtempSync(path.join(target, "资料库-"));
+    }
+    const destination = created ?? target;
+    const issue = checkEmptyTarget(destination);
+    const result = issue ?? (await prepare(destination));
+    if (result.ok) created = undefined;
+    return result;
+  } catch (cause) {
+    return { ok: false, code: "INVALID_INPUT", message: cause instanceof Error ? cause.message : String(cause) };
+  } finally {
+    if (created) {
+      try {
+        rmdirSync(created);
+      } catch {
+        /* Keep a directory that already contains data. */
+      }
+    }
+  }
+}
 
 /** 构建时写入的 build-info.json（提交、构建时间）；开发态没有就为空。 */
 function readBuildInfo(): { commit?: string; builtAt?: string } {
@@ -232,10 +256,10 @@ function createWindow(chrome: ReturnType<typeof installWindowChrome>, secondary?
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
-    minWidth: 800,
+    minWidth: 820,
     minHeight: 600,
     title: secondary?.title ?? "HUHU",
-    ...(secondary?.staged && { show: false }),
+    show: false,
     ...(secondary ? { autoHideMenuBar: true } : nativeTitleOptions()),
     icon: iconPath,
     webPreferences: {
@@ -246,6 +270,7 @@ function createWindow(chrome: ReturnType<typeof installWindowChrome>, secondary?
       ...(secondary?.staged && { backgroundThrottling: false }),
     },
   });
+  if (!secondary?.staged) win.once("ready-to-show", () => win.show());
   workbenchAddresses.set(win, address);
   if (!secondary) {
     chrome.attach(win);
@@ -573,23 +598,20 @@ if (!gotLock) {
       assertTrusted(event.senderFrame?.url);
       const o = (opts ?? {}) as { kind?: string; readOnly?: boolean };
       if (typeof target !== "string") return { ok: false, code: "INVALID_INPUT", message: "请选择一个目录" };
-      const bad = o.kind === "new" ? checkEmptyTarget(target) : checkOpenable(target);
+      if (o.kind === "new") return prepareVaultTarget(target, (destination) => openVault(destination, { create: true, readOnly: false }));
+      const bad = checkOpenable(target);
       if (bad) return bad;
-      return openVault(target, { create: o.kind === "new" || !o.readOnly, readOnly: o.readOnly === true });
+      return openVault(target, { create: !o.readOnly, readOnly: o.readOnly === true });
     });
     ipcMain.handle("huhu:vault:demo", async (event, target: unknown): Promise<OpenResult> => {
       assertTrusted(event.senderFrame?.url);
       if (typeof target !== "string") return { ok: false, code: "INVALID_INPUT", message: "请选择一个空目录" };
-      const bad = copyDemoVault(demoRoot(), target);
-      if (bad) return bad;
-      return openVault(target, { create: true, readOnly: false });
+      return prepareVaultTarget(target, async (destination) => copyDemoVault(demoRoot(), destination) ?? openVault(destination, { create: true, readOnly: false }));
     });
     ipcMain.handle("huhu:vault:import", async (event, zip: unknown, target: unknown): Promise<OpenResult> => {
       assertTrusted(event.senderFrame?.url);
       if (typeof zip !== "string" || typeof target !== "string") return { ok: false, code: "INVALID_INPUT", message: "请选择数据包和一个空目录" };
-      const bad = importPackageTo(zip, target);
-      if (bad) return bad;
-      return openVault(target, { create: false, readOnly: false });
+      return prepareVaultTarget(target, async (destination) => importPackageTo(zip, destination) ?? openVault(destination, { create: false, readOnly: false }));
     });
     ipcMain.handle("huhu:vault:close", async (event) => {
       assertTrusted(event.senderFrame?.url);

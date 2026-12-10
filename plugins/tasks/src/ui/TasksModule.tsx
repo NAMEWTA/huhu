@@ -1,6 +1,6 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { type TaskDispatchSummary, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
-import { Banner, Button, CrossfadeSwitch, MasterDetailPane, WorkbenchToaster, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
+import { Banner, Button, CrossfadeSwitch, MasterDetailPane, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import { checkTaskDetailLeave, leaveTaskDetail } from "./detail-draft.js";
 import {
   requestOpenPath,
@@ -888,7 +888,6 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
           />
         ) : null}
       </div>
-      <WorkbenchToaster scope={TASK_STATUS_FEEDBACK} />
       {earlyCompletion ? <EarlyTaskCompletionDialog task={earlyCompletion} onCancel={cancelEarlyCompletion} onConfirm={confirmEarlyCompletion} /> : null}
       {filtering ? (
         <TaskFilterDialog

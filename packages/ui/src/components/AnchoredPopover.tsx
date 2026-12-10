@@ -34,6 +34,8 @@ export interface AnchoredPopoverProps extends Omit<HTMLAttributes<HTMLDivElement
   align?: Align;
   matchAnchor?: boolean;
   autoFocus?: boolean;
+  dismissOnOutside?: boolean;
+  dismissOnEscape?: boolean;
   returnFocus?: HTMLElement | null;
   surfaceRef?: Ref<HTMLDivElement>;
 }
@@ -49,6 +51,8 @@ export function AnchoredPopover({
   align = "start",
   matchAnchor = false,
   autoFocus = true,
+  dismissOnOutside = true,
+  dismissOnEscape = true,
   returnFocus,
   surfaceRef,
   className = "",
@@ -193,9 +197,11 @@ export function AnchoredPopover({
       dismiss();
       restoreOverlayFocus(latest.current.returnFocus ?? anchor, latest.current.resolveReturnFocus);
     };
-    doc.addEventListener("pointerdown", outside, true);
-    doc.addEventListener("focusin", outside, true);
-    doc.addEventListener("keydown", escape, true);
+    if (dismissOnOutside) {
+      doc.addEventListener("pointerdown", outside, true);
+      doc.addEventListener("focusin", outside, true);
+    }
+    if (dismissOnEscape) doc.addEventListener("keydown", escape, true);
     win?.addEventListener("resize", position);
     win?.addEventListener("scroll", position, true);
     visual?.addEventListener("resize", position);
@@ -217,7 +223,7 @@ export function AnchoredPopover({
       visual?.removeEventListener("scroll", position);
       observer?.disconnect();
     };
-  }, [visible, open, anchor, align, cssAnchor, discrete, native, paneActive, dialogActive, point?.x, point?.y, matchAnchor]);
+  }, [visible, open, anchor, align, cssAnchor, discrete, native, paneActive, dialogActive, point?.x, point?.y, matchAnchor, dismissOnOutside, dismissOnEscape]);
 
   const container = anchor && (visible || present) ? invokerOverlayContainer(anchor) : null;
   if (!container) return null;

@@ -1,5 +1,4 @@
 import {
-  Badge,
   Banner,
   ControlsProvider,
   CrossfadeSwitch,
@@ -14,9 +13,10 @@ import {
   stripTabId,
   useCrossfadePaneActive,
   useNarrowNavigation,
+  useWorkbenchFeedback,
   type CrossfadePane,
 } from "@huhu/ui";
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Compass, Folder, LayoutGrid, LogOut, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
+import { AlertCircle, ChevronRight, Compass, Folder, LayoutGrid, LogOut, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import {
   Component,
   Fragment,
@@ -38,13 +38,13 @@ import {
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { ModuleIconsContext, SettingsPagesContext, type ContributionRegistry, type ModuleContribution } from "../contributions.js";
-import { host } from "../settings/host.js";
+import { host, type VaultHostState } from "../settings/host.js";
 import { useOptionalEngine } from "../engine-client/react.js";
 import { useRegionCycle } from "./region-cycle.js";
 import { WindowTitleBar } from "./WindowTitleBar.js";
 import { focusOpenedModule } from "./destination-focus.js";
 import { VaultMenu } from "./VaultMenu.js";
-import { VaultSwitchDialog } from "./VaultSwitchDialog.js";
+import { VaultSwitchContext, VaultSwitchDialog } from "./VaultSwitchDialog.js";
 import { registerModuleLeaveGuard, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type UiState } from "../state/ui-store.js";
 import { collectDirtyDocs } from "../state/flushers.js";
 import { checkExitParticipants, localExitRequest } from "../state/exit-participants.js";
@@ -84,12 +84,11 @@ export interface AppShellProps {
   vaultName: string;
   engineState: "starting" | "ready" | "stopped" | "crashed";
   onRestartEngine?(): void;
+  onVaultChange?(vault: VaultHostState): void;
   /** 面包屑栏右侧插槽（通知入口等，需要 EngineProvider 才能渲染）。 */
   statusSlot?: ReactNode;
   /** 底部状态栏内容（需要 EngineProvider）。 */
   statusBar?: ReactNode;
-  /** 版本号，显示在窗口栏右侧。 */
-  version?: string;
   /** 顶栏右侧的展开搜索（CommandPalette）。它需要宿主提供的引擎客户端，所以由宿主装配。 */
   search?: ReactNode;
   /** 提供后，工作台导航抽屉底部出现「工作台导览」入口。 */
@@ -185,8 +184,9 @@ function SectionNavigation({
 const ENGINE_TEXT = { ready: "引擎就绪", starting: "引擎启动中", stopped: "引擎已停止", crashed: "引擎已停止" } as const;
 
 /** 应用外壳（原型 App）：窗口栏 → 左侧图标栏 + 主区（标签条 → 面包屑栏 → 模块页面）。模块各自带自己的导航栏。 */
-export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine, statusSlot, statusBar, version, search, onOpenTour }: AppShellProps) {
+export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine, onVaultChange, statusSlot, statusBar, search, onOpenTour }: AppShellProps) {
   const requestLogout = useContext(BrowserLogoutContext);
+  const feedback = useWorkbenchFeedback();
   const { modules, settingsPages, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const s = useStore(ui);
   const vaultId = useOptionalEngine()?.vaultId;
@@ -201,6 +201,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     [s.openTabs, modules],
   );
   const [switchOpen, setSwitchOpen] = useState(false);
+  const switchChecking = useRef(false);
   const narrow = useNarrowNavigation();
   const [nav, setNav] = useState<ShellNavigation | null>(null);
   const navOpen = nav?.kind === "workbench" && nav.narrow === narrow && nav.open;
@@ -231,13 +232,23 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   useEffect(() => {
     void host()?.appMenu?.update(engineState === "ready", notesActive, vaultWritable);
   }, [engineState, notesActive, vaultWritable]);
-  const requestVaultSwitch = useCallback((target?: { path: string; name: string }) => {
-    void checkExitParticipants(localExitRequest("vault")).then((allowed) => {
-      if (!allowed) return;
-      setSwitchTarget(target);
-      setSwitchOpen(true);
-    });
-  }, []);
+  const requestVaultSwitch = useCallback(
+    (target?: { path: string; name: string }) => {
+      if (!onVaultChange || switchOpen || switchChecking.current) return;
+      switchChecking.current = true;
+      void checkExitParticipants(localExitRequest("vault"))
+        .then((allowed) => {
+          if (!allowed) return;
+          setSwitchTarget(target);
+          setSwitchOpen(true);
+        })
+        .catch((cause: unknown) => feedback(cause instanceof Error ? cause.message : "无法切换资料库", "error"))
+        .finally(() => {
+          switchChecking.current = false;
+        });
+    },
+    [feedback, onVaultChange, switchOpen],
+  );
   useEffect(
     () =>
       host()?.appMenu?.onAction((action) => {
@@ -272,23 +283,17 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   // 当前分区不在可见列表里（插件被停用、切换 Vault 等）时，回到第一项
   const stored = (active && s.sections[active.id]) || "";
   const section = sections.some((x) => x.id === stored) ? stored : (sections[0]?.id ?? "");
-  const [notice, setNotice] = useState<string | null>(null);
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 4000);
-    return () => clearTimeout(timer);
-  }, [notice]);
   /** 模块内的跳转：不走 openModule 的“目标已是当前模块就切换侧栏折叠”逻辑；设置页不存在（插件已停用）时落到第一项并提示。 */
   const navigate = useCallback(
     (id: string, target?: string) => {
       const state = ui.getState();
       if (target) {
-        if (id === "settings" && !settingsPages.some((p) => p.id === target)) setNotice("该插件未启用，对应的设置页不可用");
+        if (id === "settings" && !settingsPages.some((p) => p.id === target)) feedback("该插件未启用，对应的设置页不可用", "warning");
         else state.setSection(id, target);
       }
       if (ui.getState().activeModule !== id) state.openModule(id);
     },
-    [settingsPages, ui],
+    [feedback, settingsPages, ui],
   );
   const setSection = (id: string) => active && s.setSection(active.id, id);
   const openPaletteFromButton = ({ currentTarget }: { currentTarget: HTMLButtonElement }) => {
@@ -314,17 +319,27 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     const trigger = nav.kind === "section" ? sectionNavButtonRef.current : navButtonRef.current;
     trigger?.focus({ preventScroll: true });
   }, [active?.id, narrow, nav, shellNav]);
-  const startResize = (e: ReactPointerEvent) => {
+  const resizing = useRef<{ id: number; x: number; width: number } | null>(null);
+  const [isResizing, setResizing] = useState(false);
+  useEffect(() => {
+    if (narrow || s.focusMode || s.sidebarCollapsed || !shellNav) {
+      resizing.current = null;
+      setResizing(false);
+    }
+  }, [narrow, s.focusMode, s.sidebarCollapsed, shellNav]);
+  const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0) return;
     e.preventDefault();
-    const x = e.clientX;
-    const width = s.sidebarWidth;
-    const move = (ev: PointerEvent) => s.setSidebarWidth(width + ev.clientX - x);
-    const end = () => {
-      document.removeEventListener("pointermove", move);
-      document.removeEventListener("pointerup", end);
-    };
-    document.addEventListener("pointermove", move);
-    document.addEventListener("pointerup", end);
+    e.currentTarget.focus({ preventScroll: true });
+    e.currentTarget.setPointerCapture(e.pointerId);
+    resizing.current = { id: e.pointerId, x: e.clientX, width: s.sidebarWidth };
+    setResizing(true);
+  };
+  const endResize = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (resizing.current?.id !== e.pointerId) return;
+    if (e.type === "pointercancel") s.setSidebarWidth(resizing.current.width);
+    resizing.current = null;
+    setResizing(false);
   };
 
   const railItem = (m: (typeof modules)[number]) => {
@@ -408,25 +423,32 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     const installedModule = s.activeModule !== null && registry.hasModule(s.activeModule);
     panes.push({
       key: EMPTY_PANE,
-      node: installedModule && pluginsPending ? (
-        <div role="status"><EmptyState title="正在读取插件…" /></div>
-      ) : installedModule ? (
-        <EmptyState
-          title="此功能当前不可用"
-          hint={registry.moduleUnavailableReason(s.activeModule!) ?? "请查看插件状态。"}
-          action={<button type="button" className="hu-btn" onClick={() => void s.openModule("plugins")}>打开插件中心</button>}
-        />
-      ) : (
-        <EmptyState
-          title="没有打开的功能"
-          hint={narrow ? "从工作台导航选择模块。" : "选择左侧的模块开始。"}
-          action={
-            <button type="button" className="hu-btn" onClick={openPaletteFromButton}>
-              打开功能标签
-            </button>
-          }
-        />
-      ),
+      node:
+        installedModule && pluginsPending ? (
+          <div role="status">
+            <EmptyState title="正在读取插件…" />
+          </div>
+        ) : installedModule ? (
+          <EmptyState
+            title="此功能当前不可用"
+            hint={registry.moduleUnavailableReason(s.activeModule!) ?? "请查看插件状态。"}
+            action={
+              <button type="button" className="hu-btn" onClick={() => void s.openModule("plugins")}>
+                打开插件中心
+              </button>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="没有打开的功能"
+            hint={narrow ? "从工作台导航选择模块。" : "选择左侧的模块开始。"}
+            action={
+              <button type="button" className="hu-btn" onClick={openPaletteFromButton}>
+                打开功能标签
+              </button>
+            }
+          />
+        ),
     });
   }
 
@@ -454,13 +476,12 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                   />
                 }
                 center={
-                  host()?.vault ? (
+                  onVaultChange ? (
                     <VaultMenu vaultName={vaultName} onSwitch={requestVaultSwitch} />
                   ) : (
-                    <div className="shell-vault-title-button" data-testid="vault-name">
+                    <div className="shell-vault-title" data-testid="vault-name">
                       <Folder size={13} aria-hidden />
                       <span>{vaultName}</span>
-                      <ChevronDown size={12} aria-hidden />
                     </div>
                   )
                 }
@@ -468,11 +489,6 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                   <>
                     {requestLogout && <IconButton icon={LogOut} label="退出登录" onClick={requestLogout} />}
                     {search}
-                    {version ? (
-                      <span className="shell-window-titlebar-version">
-                        <Badge tone="neutral">{version}</Badge>
-                      </span>
-                    ) : null}
                   </>
                 }
               />
@@ -566,7 +582,17 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                   />
                 </SlideDrawer>
               ) : null}
-              {host()?.vault ? <VaultSwitchDialog open={switchOpen} {...(switchTarget ? { target: switchTarget } : {})} onClose={() => setSwitchOpen(false)} /> : null}
+              {onVaultChange ? (
+                <VaultSwitchDialog
+                  open={switchOpen}
+                  {...(switchTarget ? { target: switchTarget } : {})}
+                  onClose={() => setSwitchOpen(false)}
+                  onVaultChange={(vault) => {
+                    setSwitchOpen(false);
+                    onVaultChange(vault);
+                  }}
+                />
+              ) : null}
               <div className="workbench">
                 {!s.focusMode && !narrow ? (
                   <nav className="rail" aria-label="功能图标栏" data-region="rail">
@@ -593,52 +619,79 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                     actions={
                       <>
                         <IconButton icon={Plus} label="打开功能标签" onClick={openPaletteFromButton} />
-                        <IconButton
-                          ref={sectionNavButtonRef}
-                          icon={narrow || s.sidebarCollapsed ? PanelLeftOpen : PanelLeftClose}
-                          disabled={!shellNav}
-                          label={!shellNav ? "当前页面无需侧栏" : narrow ? `打开${sectionNavLabel}` : s.sidebarCollapsed ? "展开导航" : "收起导航"}
-                          aria-haspopup={narrow && shellNav ? "dialog" : undefined}
-                          aria-expanded={narrow && shellNav ? sectionNavOpen : undefined}
-                          data-testid="section-nav-button"
-                          onClick={() => {
-                            if (!narrow || !active) {
-                              s.toggleSidebar();
-                              return;
-                            }
-                            s.setPaletteOpen(false);
-                            setNav({ kind: "section", narrow, moduleId: active.id, open: true });
-                          }}
-                        />
+                        {shellNav ? (
+                          <IconButton
+                            ref={sectionNavButtonRef}
+                            icon={narrow || s.sidebarCollapsed ? PanelLeftOpen : PanelLeftClose}
+                            label={narrow ? `打开${sectionNavLabel}` : s.sidebarCollapsed ? "展开导航" : "收起导航"}
+                            aria-haspopup={narrow && shellNav ? "dialog" : undefined}
+                            aria-expanded={narrow && shellNav ? sectionNavOpen : undefined}
+                            data-testid="section-nav-button"
+                            onClick={() => {
+                              if (!narrow || !active) {
+                                s.toggleSidebar();
+                                return;
+                              }
+                              s.setPaletteOpen(false);
+                              setNav({ kind: "section", narrow, moduleId: active.id, open: true });
+                            }}
+                          />
+                        ) : null}
                         <IconButton icon={s.focusMode ? Minimize2 : Maximize2} label={s.focusMode ? "退出专注模式" : "专注模式"} onClick={() => s.setFocusMode(!s.focusMode)} />
                       </>
                     }
                   />
                   <div className="shell-module-row">
-                    {!narrow && !s.focusMode && shellNav && active && !s.sidebarCollapsed ? (
+                    {!narrow && shellNav && active ? (
                       <>
-                        <aside className="hu-primary-nav" aria-label="模块侧栏" data-region="sidebar" style={{ width: s.sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : s.sidebarWidth }}>
-                          <div className="hu-nav-heading">
-                            <strong>{active.title}</strong>
-                          </div>
-                          <SectionNavigation label={sectionNavLabel} moduleId={active.id} sections={sections} current={section} onSelect={setSection} />
-                          <div className="shell-nav-bottom">{active.description ? <div className="shell-nav-module-description">{active.description}</div> : null}</div>
-                        </aside>
-                        <div
-                          className="shell-column-resizer"
-                          role="separator"
-                          aria-label="调整导航栏宽度"
-                          aria-orientation="vertical"
-                          aria-valuenow={s.sidebarWidth}
-                          aria-valuemin={SIDEBAR_MIN}
-                          aria-valuemax={SIDEBAR_MAX}
-                          tabIndex={0}
-                          onPointerDown={startResize}
-                          onKeyDown={(e) => {
-                            if (e.key === "ArrowRight") s.setSidebarWidth(s.sidebarWidth + 12);
-                            if (e.key === "ArrowLeft") s.setSidebarWidth(s.sidebarWidth - 12);
-                          }}
+                        <CrossfadeSwitch
+                          className="shell-sidebar-surface"
+                          style={{ width: s.sidebarCollapsed || s.focusMode ? 0 : s.sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : s.sidebarWidth }}
+                          activeKey={s.sidebarCollapsed || s.focusMode ? null : active.id}
+                          panes={
+                            s.sidebarCollapsed || s.focusMode
+                              ? []
+                              : [
+                                  {
+                                    key: active.id,
+                                    node: (
+                                      <aside className="hu-primary-nav" aria-label="模块侧栏" data-region="sidebar" style={{ width: s.sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : s.sidebarWidth }}>
+                                        <div className="hu-nav-heading">
+                                          <strong>{active.title}</strong>
+                                        </div>
+                                        <SectionNavigation label={sectionNavLabel} moduleId={active.id} sections={sections} current={section} onSelect={setSection} />
+                                      </aside>
+                                    ),
+                                  },
+                                ]
+                          }
                         />
+                        {!s.focusMode && !s.sidebarCollapsed ? (
+                          <div
+                            className="shell-column-resizer"
+                            role="separator"
+                            aria-label="调整导航栏宽度"
+                            aria-orientation="vertical"
+                            aria-valuenow={s.sidebarWidth}
+                            aria-valuemin={SIDEBAR_MIN}
+                            aria-valuemax={SIDEBAR_MAX}
+                            tabIndex={0}
+                            data-resizing={isResizing || undefined}
+                            onPointerDown={startResize}
+                            onPointerMove={(event) => {
+                              const drag = resizing.current;
+                              if (drag?.id === event.pointerId) s.setSidebarWidth(drag.width + event.clientX - drag.x);
+                            }}
+                            onPointerUp={endResize}
+                            onPointerCancel={endResize}
+                            onLostPointerCapture={endResize}
+                            onDoubleClick={() => s.setSidebarWidth(SIDEBAR_DEFAULT)}
+                            onKeyDown={(e) => {
+                              if (e.key === "ArrowRight") s.setSidebarWidth(s.sidebarWidth + 12);
+                              if (e.key === "ArrowLeft") s.setSidebarWidth(s.sidebarWidth - 12);
+                            }}
+                          />
+                        ) : null}
                       </>
                     ) : null}
                     <main className="hu-main-shell" data-region="content">
@@ -650,8 +703,8 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                           <span className="current">{active?.title ?? "—"}</span>
                         </div>
                         <div className="row">
-                          <span className="shell-quiet-button" data-testid="engine-state">
-                            {engineState === "ready" ? <CheckCircle2 size={13} aria-hidden /> : <AlertCircle size={13} aria-hidden />}
+                          <span className={engineState === "ready" ? "shell-visually-hidden" : "shell-quiet-button"} data-testid="engine-state" role="status">
+                            {engineState !== "ready" ? <AlertCircle size={13} aria-hidden /> : null}
                             <span>{ENGINE_TEXT[engineState]}</span>
                           </span>
                           {engineState === "ready" ? statusSlot : null}
@@ -669,11 +722,6 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                           }
                         >
                           {engineState === "starting" ? "工作台引擎正在启动…" : "工作台引擎未连接"}
-                        </Banner>
-                      ) : null}
-                      {notice ? (
-                        <Banner tone="warning" data-testid="shell-notice">
-                          {notice}
                         </Banner>
                       ) : null}
                       {active?.nav === "tabs" && sections.length > 0 ? (
@@ -708,5 +756,9 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
       </ControlsProvider>
     </MotionProvider>
   );
-  return <TabLayoutContext.Provider value={tabLayout}>{shell}</TabLayoutContext.Provider>;
+  return (
+    <VaultSwitchContext.Provider value={onVaultChange ? requestVaultSwitch : null}>
+      <TabLayoutContext.Provider value={tabLayout}>{shell}</TabLayoutContext.Provider>
+    </VaultSwitchContext.Provider>
+  );
 }

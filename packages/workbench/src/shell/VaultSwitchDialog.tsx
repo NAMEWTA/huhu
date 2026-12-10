@@ -1,78 +1,126 @@
 import type { Settings } from "@huhu/contracts";
 import { Button, Dialog, Field } from "@huhu/ui";
 import { Download } from "lucide-react";
-import { useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { useCapability, useEngine, useOptionalEngine } from "../engine-client/react.js";
-import { host } from "../settings/host.js";
+import { host, type VaultHostState } from "../settings/host.js";
 import { collectDirtyDocs, settleDirtyDocs } from "../state/flushers.js";
 
-/**
- * 切换 Vault（原型标题栏的“切换 Vault”）：有未保存文档时逐个列出，
- * 选项“全部保存并切换”“保留草稿并切换”“取消”；没有就直接确认。
- */
-export function VaultSwitchDialog({ open, onClose, target }: { open: boolean; onClose(): void; /** 直接切到这个 Vault（顶栏菜单里选了最近的 Vault / 其他目录）；缺省为回到启动页。 */ target?: { path: string; name: string } }) {
-  const engine = useOptionalEngine();
-  const [backupOk, setBackupOk] = useState(true);
+interface VaultSwitchProps {
+  open: boolean;
+  target?: { path: string; name: string };
+  onClose(): void;
+  onVaultChange(vault: VaultHostState): void;
+}
+
+type BackupPolicy = { required: boolean; pendingOperations: boolean } | { error: string } | null;
+
+const noBackup = { required: false, pendingOperations: false };
+export const VaultSwitchContext = createContext<(() => void) | null>(null);
+
+export function VaultSwitchDialog(props: VaultSwitchProps) {
+  return useOptionalEngine() ? <ConnectedVaultSwitch {...props} /> : <VaultSwitch {...props} policy={noBackup} />;
+}
+
+function ConnectedVaultSwitch(props: VaultSwitchProps) {
+  const settings = useCapability<Settings>("settings.get", {}, { enabled: props.open });
+  const pending = useCapability<{ opId: string }[]>("vault.pendingOperations", {}, { enabled: props.open });
+  const pendingOperations = Boolean(pending.data?.length);
+  const failure = settings.error ?? pending.error;
+  const policy: BackupPolicy = failure ? { error: `无法检查备份要求：${failure.message}` } : settings.data && pending.data ? { required: settings.data.storage.promptBackupBeforeClose || pendingOperations, pendingOperations } : null;
+  return <VaultSwitch {...props} policy={policy} />;
+}
+
+function VaultSwitch({ open, onClose, onVaultChange, target, policy }: VaultSwitchProps & { policy: BackupPolicy }) {
+  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [labels, setLabels] = useState<string[] | null>(null);
+  const [check, setCheck] = useState<{ path: string | undefined; labels: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const writing = useRef(false);
+  const attempted = useRef(false);
+  const path = target?.path;
   useEffect(() => {
     let active = true;
-    setLabels(null);
+    setCheck(null);
     setError(null);
+    setConfirmed(false);
+    attempted.current = false;
     if (open) {
-      // 让同一次提交中的编辑器端口注册先完成，再读取未保存文档。
+      // 先让本次渲染的编辑器完成注册，再读取未保存文档。
       void Promise.resolve()
         .then(collectDirtyDocs)
-        .then((docs) => {
-          if (active) setLabels(docs.map((doc) => doc.label));
-        })
-        .catch((e: unknown) => {
-          if (active) setError(e instanceof Error ? e.message : String(e));
-        });
+        .then(
+          (docs) => {
+            if (active) setCheck({ path, labels: docs.map(({ label }) => label) });
+          },
+          (cause: unknown) => {
+            if (active) setError(cause instanceof Error ? cause.message : String(cause));
+          },
+        );
     }
     return () => {
       active = false;
     };
-  }, [open, target?.path]);
-  const go = async (mode: "save" | "draft") => {
-    setBusy(true);
-    setError(null);
-    try {
-      const lost = await settleDirtyDocs(mode);
-      if (lost.length > 0) {
-        setError(`这些文档既没能保存也没能留下草稿，已取消切换：${lost.join("、")}`);
-        return;
-      }
-      const vaultHost = host()?.vault;
-      if (target && vaultHost) {
-        const r = await vaultHost.open(target.path);
-        if (!r.ok) {
-          // 打开前的检查失败时当前 Vault 还开着：留在原地说明原因；否则（已被停掉）回到启动页
-          if ((await vaultHost.state()).path) {
-            setError(r.message);
+  }, [open, path]);
+
+  const go = useCallback(
+    async (mode: "save" | "draft", automatic = false) => {
+      const vault = host()?.vault;
+      if (!vault || writing.current) return;
+      writing.current = true;
+      setBusy(true);
+      setError(null);
+      try {
+        if (automatic) {
+          const docs = await collectDirtyDocs();
+          if (docs.length) {
+            setCheck({ path, labels: docs.map(({ label }) => label) });
+            return;
+          }
+        } else {
+          const lost = await settleDirtyDocs(mode);
+          if (lost.length) {
+            setError(`无法保存或保留这些文档的草稿，已取消切换：${lost.join("、")}`);
             return;
           }
         }
-      } else {
-        await vaultHost?.close();
+        const result = path ? await vault.open(path) : null;
+        if (!path) await vault.close();
+        const next = await vault.state();
+        if (result && !result.ok) {
+          if (next.path) setError(result.message);
+          else onVaultChange({ ...next, error: result.message });
+        } else onVaultChange(next);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      } finally {
+        writing.current = false;
+        setBusy(false);
       }
-      window.location.reload();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const dirty = labels !== null && labels.length > 0;
+    },
+    [onVaultChange, path],
+  );
+
+  const labels = check?.path === path ? check?.labels : undefined;
+  const dirty = Boolean(labels?.length);
+  const backup = policy && "required" in policy ? policy : null;
+  const policyError = policy && "error" in policy ? policy.error : null;
+  useEffect(() => {
+    if (!open || attempted.current || !labels || dirty || backup?.required !== false) return;
+    attempted.current = true;
+    void go("save", true);
+  }, [open, labels, dirty, backup?.required, go]);
+
+  const canSwitch = Boolean(labels && backup && (!backup.required || confirmed));
   return (
     <Dialog
-      open={open}
-      title={target ? `切换到 ${target.name}` : "切换 Vault"}
-      description={dirty ? "以下文档有未保存的修改，选择如何处理后再切换。" : target ? "关闭当前 Vault，并打开所选的文件夹。" : "关闭当前 Vault 并回到启动页，可以打开另一个文件夹。"}
-      onClose={() => !busy && onClose()}
+      open={open && Boolean(dirty || backup?.required || error || policyError)}
+      title={target ? `切换到 ${target.name}` : "切换资料库"}
+      description={dirty ? "以下文档有未保存的修改，选择如何处理后再切换。" : target ? "关闭当前资料库并打开所选文件夹。" : "关闭当前资料库并回到启动页。"}
+      busy={busy}
+      onClose={onClose}
       testId="svault-switch-dialog"
-      error={error}
+      error={error || policyError}
       actions={
         <>
           <Button disabled={busy} onClick={onClose}>
@@ -80,78 +128,80 @@ export function VaultSwitchDialog({ open, onClose, target }: { open: boolean; on
           </Button>
           {dirty ? (
             <>
-              <Button disabled={busy || labels === null || !backupOk} data-testid="svault-switch-draft" onClick={() => void go("draft")}>
+              <Button disabled={!canSwitch || busy} data-testid="svault-switch-draft" onClick={() => void go("draft")}>
                 保留草稿并切换
               </Button>
-              <Button variant="primary" disabled={busy || labels === null || !backupOk} data-testid="svault-switch-save" onClick={() => void go("save")}>
+              <Button variant="primary" loading={busy} disabled={!canSwitch} data-testid="svault-switch-save" onClick={() => void go("save")}>
                 全部保存并切换
               </Button>
             </>
           ) : (
-            <Button variant="primary" disabled={busy || labels === null || !backupOk} data-testid="svault-switch-confirm" onClick={() => void go("save")}>
+            <Button variant="primary" loading={busy} disabled={!canSwitch} data-testid="svault-switch-confirm" onClick={() => void go("save")}>
               {target ? "切换" : "关闭并切换"}
             </Button>
           )}
         </>
       }
     >
-      {labels === null ? (
-        <p role="status" className="hu-hint-text">
-          正在检查未保存的修改…
-        </p>
-      ) : dirty ? (
+      {dirty ? (
         <ul data-testid="svault-dirty-list">
-          {labels.map((l) => (
-            <li key={l}>{l}</li>
+          {labels?.map((label) => (
+            <li key={label}>{label}</li>
           ))}
         </ul>
-      ) : (
-        <p className="hu-hint-text">没有未保存的修改。</p>
-      )}
-      {engine ? <BackupGate open={open} onGate={setBackupOk} onError={setError} setBusy={setBusy} busy={busy} /> : null}
+      ) : null}
+      {backup?.required ? <BackupExport key={path} open={open} pendingOperations={backup.pendingOperations} onConfirmed={setConfirmed} onError={setError} setBusy={setBusy} busy={busy} /> : null}
     </Dialog>
   );
 }
 
-/** 关闭前备份（设置里开启“关闭前提示导出数据包”时）：先导出数据包并勾选“我已确认备份文件可用”才允许继续。 */
-function BackupGate({ open, onGate, onError, busy, setBusy }: { open: boolean; onGate(ok: boolean): void; onError(e: string | null): void; busy: boolean; setBusy(b: boolean): void }) {
+/** 关闭前的备份必须基于当前 Vault，下一次切换重新导出并确认。 */
+function BackupExport({
+  open,
+  pendingOperations,
+  onConfirmed,
+  onError,
+  busy,
+  setBusy,
+}: {
+  open: boolean;
+  pendingOperations: boolean;
+  onConfirmed(confirmed: boolean): void;
+  onError(error: string | null): void;
+  busy: boolean;
+  setBusy(busy: boolean): void;
+}) {
   const engine = useEngine();
-  const settings = useCapability<Settings>("settings.get", {});
-  const pending = useCapability<{ opId: string }[]>("vault.pendingOperations", {});
-  const hasPending = (pending.data?.length ?? 0) > 0; // 有未完成的操作时，无论设置如何都先备份（modules/system.md §4）
-  const needBackup = settings.data?.storage.promptBackupBeforeClose === true || hasPending;
   const [dest, setDest] = useState("");
   const [exported, setExported] = useState<{ path: string; sha256: string } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const updateConfirmation = (value: boolean) => {
+    setConfirmed(value);
+    onConfirmed(value);
+  };
   useEffect(() => {
     if (open) {
       setExported(null);
       setConfirmed(false);
     }
-  }, [open]); // 每次打开都要重新导出：备份必须是此刻的内容
-  useEffect(() => {
-    // 设置还没读到时先不放行：避免开启了备份提示却能在短暂的窗口里直接切换
-    onGate(settings.isError || (settings.data !== undefined && (pending.data !== undefined || pending.isError) && (!needBackup || (exported !== null && confirmed))));
-  }, [settings.isError, settings.data, pending.data, pending.isError, needBackup, exported, confirmed, onGate]);
-  useEffect(() => () => onGate(true), [onGate]);
+  }, [open]);
   const doExport = async () => {
     setBusy(true);
     onError(null);
     try {
       setExported(await engine.call<{ path: string; sha256: string }>("vault.exportPackage", { dest: dest.trim(), includeAttachments: true }, { write: true }));
-      setConfirmed(false);
+      updateConfirmation(false);
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
-  if (!needBackup) return null;
   return (
     <section data-testid="svault-backup" className="hu-callout">
       <div style={{ display: "grid", gap: 10, minWidth: 0, width: "100%" }}>
         <strong>先保存可读的数据包</strong>
-        <p className="hu-hint-text">{hasPending ? "有未完成的操作（见 设置 → 数据与存储 → 索引与恢复），关闭前请先导出数据包。" : "你开启了“关闭前提示导出数据包”。"}导出后确认文件可用，再继续。</p>
+        <p className="hu-hint-text">{pendingOperations ? "有未完成的操作（见 设置 → 数据与存储 → 索引与恢复），关闭前请先导出数据包。" : "你开启了“关闭前提示导出数据包”。"}导出后确认文件可用，再继续。</p>
         <Field label="保存到">
           <div className="row">
             <input aria-label="数据包保存到" data-testid="svault-backup-path" value={dest} placeholder="/…/HUHU-备份.zip" onChange={(e) => setDest(e.target.value)} />
@@ -177,7 +227,7 @@ function BackupGate({ open, onGate, onError, busy, setBusy }: { open: boolean; o
           </p>
         ) : null}
         <label className="row">
-          <input type="checkbox" aria-label="我已确认备份文件可用" data-testid="svault-backup-confirm" disabled={!exported} checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+          <input type="checkbox" aria-label="我已确认备份文件可用" data-testid="svault-backup-confirm" disabled={!exported} checked={confirmed} onChange={(e) => updateConfirmation(e.target.checked)} />
           <span>我已确认备份文件可用</span>
         </label>
       </div>

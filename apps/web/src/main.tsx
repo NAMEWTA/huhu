@@ -1,4 +1,4 @@
-import { appearanceController, EmptyState } from "@huhu/ui";
+import { appearanceController } from "@huhu/ui";
 import { BrowserLogoutContext, browserDraftEntries, browserSessionLifetime, checkpointBrowserDrafts, clearBrowserDrafts, installBrowserDraftGuard, switchBrowserDraftScope } from "@huhu/workbench";
 import { WorkbenchApp } from "@huhu/workbench-app";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,10 +13,12 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [retryAt, setRetryAt] = useState(0);
+  const [keyRejected, setKeyRejected] = useState(0);
   const [logoutCount, setLogoutCount] = useState<number | null>(null);
   const [discardPrevious, setDiscardPrevious] = useState<(() => void) | undefined>();
   const active = useRef<BrowserEndpoint | null>(null);
   const pending = useRef<AbortController | null>(null);
+  const exiting = useRef<{ endpoint: BrowserEndpoint; policy: LogoutDraftPolicy } | null>(null);
 
   const authenticated = useCallback((current: BrowserEndpoint | null) => {
     active.current = current;
@@ -29,8 +31,9 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
   }, []);
   const loginFailed = useCallback((error: unknown) => {
     setLoading(false);
-    setMessage(error instanceof WebLoginError ? error.message : "无法连接 Host，请检查网络后重试。");
+    setMessage(error instanceof WebLoginError ? error.message : "无法连接工作台，请检查网络后重试。");
     setRetryAt(error instanceof WebLoginError && error.retryAfterSeconds ? Date.now() + error.retryAfterSeconds * 1000 : 0);
+    if (error instanceof WebLoginError && error.clearKey) setKeyRejected((value) => value + 1);
   }, []);
   const freeze = useCallback((current: BrowserEndpoint, reason: string) => {
     if (current !== active.current) return;
@@ -96,11 +99,11 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
 
   const verify = useCallback(() => {
     const previous = active.current;
-    if (!previous) return;
+    if (!previous || exiting.current?.endpoint === previous) return;
     void browserEndpoint().then(
       (current) => {
-        if (!current || current.host.generation !== previous.host.generation || current.host.sessionId !== previous.host.sessionId || current.vaultInstance !== previous.vaultInstance)
-          freeze(previous, "浏览器会话已失效。未保存的草稿保留在此浏览器，请使用原 Web Key 重新登录。");
+        if (exiting.current?.endpoint !== previous && (!current || current.host.generation !== previous.host.generation || current.host.sessionId !== previous.host.sessionId || current.vaultInstance !== previous.vaultInstance))
+          freeze(previous, "浏览器会话已失效。未保存的草稿保留在此浏览器，请使用原网页访问密钥重新登录。");
       },
       () => {
         /* Keep this editor mounted while the network is unavailable. */
@@ -117,7 +120,9 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
     if (!endpoint) return;
     const cleanup = installBrowserDraftGuard();
     const lifetime = browserSessionLifetime(endpoint)!;
-    const ended = () => freeze(endpoint, "浏览器会话已失效，请使用原 Web Key 重新登录。");
+    const ended = () => {
+      if (exiting.current?.endpoint !== endpoint) freeze(endpoint, "浏览器会话已失效，请使用原网页访问密钥重新登录。");
+    };
     const visible = () => {
       if (document.visibilityState === "visible") verify();
     };
@@ -154,8 +159,9 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
       }
       await logoutBrowserSession(AbortSignal.timeout(10_000));
       if (policy === "clear") clearBrowserDrafts(endpoint);
-      freeze(endpoint, "");
-      if (policy === "clear") clearBrowserDrafts();
+      if (active.current !== endpoint) return;
+      exiting.current = { endpoint, policy };
+      setLogoutCount(null);
     } catch {
       setMessage("未能确认退出，请检查网络后重试。");
     } finally {
@@ -163,21 +169,34 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
     }
   }
 
-  if (loading) return <EmptyState title="正在连接工作台" />;
-  if (!endpoint) return <WebLogin busy={busy} message={message} retryAt={retryAt} login={login} />;
+  function finishLogout() {
+    const result = exiting.current;
+    exiting.current = null;
+    if (!result || result.endpoint !== active.current) return;
+    freeze(result.endpoint, "");
+    if (result.policy === "clear") clearBrowserDrafts();
+  }
+
+  if (loading)
+    return (
+      <div className="shell-workbench-loading" role="status">
+        <span className="hu-skeleton" />
+        正在连接工作台
+      </div>
+    );
+  if (!endpoint) return <WebLogin busy={busy} message={message} retryAt={retryAt} keyRejected={keyRejected} login={login} />;
   return (
     <BrowserLogoutContext.Provider value={openLogout}>
-      <WorkbenchApp key={endpoint.host.sessionId} endpoint={endpoint} state="ready" browser version={`Web ${endpoint.webVersion} · Host ${endpoint.hostVersion}`} onConnection={reconnect} />
-      {discardPrevious && (
-        <PreviousDrafts
-          keep={() => setDiscardPrevious(undefined)}
-          discard={() => {
-            discardPrevious();
-            setDiscardPrevious(undefined);
-          }}
-        />
-      )}
-      {logoutCount !== null && <WebLogout count={logoutCount} busy={busy} error={message} close={() => setLogoutCount(null)} logout={logout} />}
+      <WorkbenchApp key={endpoint.host.sessionId} endpoint={endpoint} state="ready" browser onConnection={reconnect} />
+      <PreviousDrafts
+        open={Boolean(discardPrevious)}
+        keep={() => setDiscardPrevious(undefined)}
+        discard={() => {
+          discardPrevious?.();
+          setDiscardPrevious(undefined);
+        }}
+      />
+      <WebLogout count={logoutCount} busy={busy} error={message} close={() => setLogoutCount(null)} onClosed={finishLogout} logout={logout} />
     </BrowserLogoutContext.Provider>
   );
 }

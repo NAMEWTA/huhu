@@ -1,11 +1,12 @@
 import { hasPluginContributions, homeWidgetType, type PluginStatus, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition, type Settings } from "@huhu/contracts";
-import { Button, PageHead, useCrossfadePaneActive } from "@huhu/ui";
-import { Activity, CheckCircle2, ChevronRight, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw, SquareTerminal } from "lucide-react";
+import { Button, IconButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
+import { Activity, CheckCircle2, ChevronRight, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw, SquareTerminal, X } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContributionRegistry, HomeWidgetContribution } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
+import { workbenchSourceName } from "../notifications/NotificationList.js";
 import { BrandMark } from "../shell/BrandMark.js";
 import type { UiState } from "../state/ui-store.js";
 import { FocusCard } from "./FocusCard.js";
@@ -40,6 +41,15 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
   const { homeWidgets: contributed, modules, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const dashboard = useDashboard(ui, onEditingSession);
   const available = useDiscoveredCapabilities();
+  const { vaultId } = useEngine();
+  const welcomeKey = `huhu.home.welcome:${vaultId}`;
+  const [welcome, setWelcome] = useState(() => {
+    try {
+      return localStorage.getItem(welcomeKey) !== "dismissed";
+    } catch {
+      return true;
+    }
+  });
   const vault = useCapability<{ name: string }>("vault.info");
   const hasWorkspace = modules.some(({ id }) => id === "homecli");
   const plugins = useCapability<PluginStatus[]>("plugins.list");
@@ -129,21 +139,35 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
           }
         />
         <div className="shell-home-scroll hu-scroll">
-          <section className="shell-home-welcome hu-card" aria-labelledby="home-welcome-title">
-            <BrandMark className="shell-brand-mark shell-home-welcome-mark" />
-            <div className="hu-flex-fill" data-control-toolbar="">
-              <h2 id="home-welcome-title">欢迎使用 huhu</h2>
-              <p>
-                继续整理{vault.data?.name ? `「${vault.data.name}」` : "当前 Vault"}
-                {hasWorkspace ? "，或打开一个工作区。" : "。"}
-              </p>
-              {hasWorkspace ? (
-                <Button variant="primary" icon={SquareTerminal} controlSize="compact" onClick={() => navigate("homecli")}>
-                  打开 homecli
-                </Button>
-              ) : null}
-            </div>
-          </section>
+          {welcome ? (
+            <section className="shell-home-welcome hu-card" aria-labelledby="home-welcome-title">
+              <BrandMark className="shell-brand-mark shell-home-welcome-mark" />
+              <div className="hu-flex-fill" data-control-toolbar="">
+                <h2 id="home-welcome-title">欢迎使用 huhu</h2>
+                <p>
+                  继续整理{vault.data?.name ? `「${vault.data.name}」` : "当前资料库"}
+                  {hasWorkspace ? "，或打开一个工作空间。" : "。"}
+                </p>
+                {hasWorkspace ? (
+                  <Button icon={SquareTerminal} controlSize="compact" onClick={() => navigate("homecli")}>
+                    打开 HomeCLI
+                  </Button>
+                ) : null}
+              </div>
+              <IconButton
+                icon={X}
+                label="关闭欢迎卡片"
+                onClick={() => {
+                  setWelcome(false);
+                  try {
+                    localStorage.setItem(welcomeKey, "dismissed");
+                  } catch {
+                    /* 当前浏览器可能不允许持久化偏好。 */
+                  }
+                }}
+              />
+            </section>
+          ) : null}
           <Dashboard
             state={dashboard}
             onEditingSession={onEditingSession}
@@ -159,7 +183,6 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
               return Configure ? <Configure config={instance.config} onChange={onChange} disabled={disabled} /> : null;
             }}
           />
-          <div className="shell-home-footnote">{tHome.footnote}</div>
         </div>
       </div>
     </div>
@@ -221,12 +244,14 @@ function ActivityCard({ title }: { title: Instance["title"] }) {
         <h2>
           <Activity size={17} aria-hidden /> {title || tHome.activityCard.title}
         </h2>
-        <select aria-label={tHome.activityCard.module} value={module} onChange={(event) => setModule(event.target.value)}>
+        <Select aria-label={tHome.activityCard.module} value={module} onChange={(event) => setModule(event.target.value)}>
           <option value="">{tHome.activityCard.allModules}</option>
           {(data?.modules ?? (module ? [module] : [])).map((name) => (
-            <option key={name}>{name}</option>
+            <option key={name} value={name}>
+              {workbenchSourceName(name)}
+            </option>
           ))}
-        </select>
+        </Select>
       </div>
       {events.isError || !data ? (
         <WidgetReadStatus failed={events.isError} retry={() => void events.refetch()} />
@@ -240,7 +265,7 @@ function ActivityCard({ title }: { title: Instance["title"] }) {
               <div className="hu-flex-fill">
                 <strong>{event.message}</strong>
                 <div>
-                  {event.module} <span>·</span> {new Date(event.time).toLocaleString("zh-CN", { timeZone: settings.data?.dateTime.zone })}
+                  {workbenchSourceName(event.module)} <span>·</span> {new Date(event.time).toLocaleString("zh-CN", { timeZone: settings.data?.dateTime.zone })}
                 </div>
               </div>
               {event.tone === "success" ? <CheckCircle2 size={14} className="shell-success-text" aria-hidden /> : null}
