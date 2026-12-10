@@ -16,6 +16,7 @@ const data = vi.hoisted(() => new Map<string, unknown>());
 const call = vi.hoisted(() => vi.fn(async (_capability: string, _input: unknown): Promise<unknown> => ({ ok: true })));
 const connection = vi.hoisted(() => ({ engine: { vaultId: "fixture", connectionGeneration: 1, call } }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const refetchGitStatus = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const requestOpenPath = vi.hoisted(() => vi.fn());
 const CapabilityError = vi.hoisted(
   () =>
@@ -37,7 +38,7 @@ vi.mock("@huhu/workbench", () => ({
   useQueryClient: () => ({ invalidateQueries, getQueryData: ([name]: [string]) => data.get(name) }),
   useCapability: (name: string, input?: { path?: string }) => {
     const value = data.get(`${name}:${input?.path}`) ?? data.get(name);
-    return { data: value, isSuccess: value !== undefined, refetch: async () => undefined };
+    return { data: value, isSuccess: value !== undefined, refetch: name === "git.status" ? refetchGitStatus : async () => undefined };
   },
 }));
 
@@ -51,6 +52,8 @@ beforeEach(() => {
   call.mockResolvedValue({ ok: true });
   invalidateQueries.mockReset();
   invalidateQueries.mockResolvedValue(undefined);
+  refetchGitStatus.mockReset();
+  refetchGitStatus.mockResolvedValue(undefined);
   requestOpenPath.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   Object.assign(HTMLDialogElement.prototype, {
@@ -147,11 +150,14 @@ test("Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命�
   expect(button("全部暂存").getAttribute("aria-busy")).toBe("true");
   expect(button("暂存").getAttribute("aria-busy")).toBeNull();
   expect(call).toHaveBeenCalledExactlyOnceWith("git.stage", { paths: ["alpha.md", "beta.md"] }, { write: true });
-  status([
-    { path: "alpha.md", from: "old.md", index: "R", worktree: " " },
-    { path: "beta.md", index: "A", worktree: " " },
-  ]);
+  refetchGitStatus.mockImplementationOnce(async () => {
+    status([
+      { path: "alpha.md", from: "old.md", index: "R", worktree: " " },
+      { path: "beta.md", index: "A", worktree: " " },
+    ]);
+  });
   await act(async () => finish({ ok: true }));
+  expect(refetchGitStatus).toHaveBeenCalledOnce();
   expect(container.querySelectorAll('[data-testid="git-change"]')).toHaveLength(0);
   await clickButton(button("暂存区"));
   await clickButton(button("全部取消暂存"));
