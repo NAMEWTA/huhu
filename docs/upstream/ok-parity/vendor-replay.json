@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "b37d1f69088c83ad70712953b62de06c2f487d981bc21de27d367c68edd151ce",
+      "sha256": "a2518c75960f96de336722f8e3f76278ba9e808e31efd4bfaa148c5ba36eab43",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -2221,7 +2221,7 @@
       "target": "app/src/editor/TiptapEditor.tsx",
       "upstream": "packages/app/src/editor/TiptapEditor.tsx",
       "blob": "dc5884c87bff1042f17c535856abaecb5dd61a1a",
-      "sha256": "2f566340e30f21bc75b813a0bea3a39f2e9d918c2a82e3cd28b722660c26fead",
+      "sha256": "306869988b755ef6c2f0ba554fc270264e000b00dc8b2472a061880ae134555e",
       "method": "patch",
       "description": "PATCHES.md:323 - P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。"
     },
@@ -2709,8 +2709,9 @@
       "target": "app/src/editor/clipboard/index.ts",
       "upstream": "packages/app/src/editor/clipboard/index.ts",
       "blob": "dcf06d9a7631c8599cdc69d8c66a89259f314c9e",
-      "sha256": "b52586f4de82edc428c2d5b6b653bd2adf5937e59a23512ee4dfeae5d99e511d",
-      "method": "copy"
+      "sha256": "5257a82114c1d141cb6e6c61e054657c8c784da4dc20170ae697cb0c07bc079b",
+      "method": "patch",
+      "description": "PATCHES.md:671 - `app/src/editor/TiptapEditor.tsx`、`app/src/editor/clipboard/index.ts`、`app/src/editor/clipboard/wysiwyg.ts`：剪贴板初始化复用既有 Markdown 转换器。每个挂载的编辑器单独创建绑定自身视图的 HTML 序列化器。上游固定点为 Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4`。"
     },
     {
       "target": "app/src/editor/clipboard/instrument.test.ts",
@@ -2869,6 +2870,14 @@
       "sha256": "b2b9c7b934ac2cfa48b6d9f9d096101554bf9dad50a4a4de4e01cb820e741850",
       "method": "patch",
       "description": "PATCHES.md:175 - `app/src/editor/clipboard/wysiwyg-stop-rule.test.ts`"
+    },
+    {
+      "target": "app/src/editor/clipboard/wysiwyg.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "d3d8534887d80464b157f4e503791a0a85542ba724d0dd2819faf5ae74f13b85",
+      "method": "local",
+      "description": "PATCHES.md:671 - `app/src/editor/TiptapEditor.tsx`、`app/src/editor/clipboard/index.ts`、`app/src/editor/clipboard/wysiwyg.ts`：剪贴板初始化复用既有 Markdown 转换器。每个挂载的编辑器单独创建绑定自身视图的 HTML 序列化器。上游固定点为 Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4`。"
     },
     {
       "target": "app/src/editor/code-mirror-content-attributes.ts",

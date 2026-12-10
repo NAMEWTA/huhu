@@ -665,3 +665,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 - `app/src/editor/components/Image.tsx`、`app/src/components/ui/loading-image.tsx`：Notes Web 宿主用受权的附件读取渲染 Vault 图片，切换或卸载时取消读取并释放对象 URL。加载与错误反馈沿用原组件，错误显示原引用地址。
 - `app/src/editor/extensions/WikiLinkEmbedImageView.tsx`、`app/src/editor/extensions/jsx-render-contract.ts`：行内和块级 Wiki 图片都按 Wiki 的字面路径读取，保留文件名中的百分号序列。
+
+## UX12 富文本剪贴板挂载
+
+- `app/src/editor/TiptapEditor.tsx`、`app/src/editor/clipboard/index.ts`、`app/src/editor/clipboard/wysiwyg.ts`：剪贴板初始化复用既有 Markdown 转换器。每个挂载的编辑器单独创建绑定自身视图的 HTML 序列化器。上游固定点为 Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4`。
