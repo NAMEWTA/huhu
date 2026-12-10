@@ -109,6 +109,7 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", async (origina
   };
 });
 
+vi.mock("../../../packages/workbench/src/settings/WorkbenchTimeZone.js", () => ({ useWorkbenchTimeZone: () => ({ zone: "UTC" }) }));
 const { PlanDirectory } = await import("../src/ui/PlanDirectory.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -296,4 +297,47 @@ test("目录筛选用独立标签命名；专注注册在 kernel，入口返回 
   const source = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "打开来源专注");
   await click(source);
   expect(navigate).toHaveBeenCalledWith("home");
+});
+
+test("创建弹窗的动作、目标、排期与领域选择器由可见标签精确命名", async () => {
+  const { NewPlanDialog } = await import("../src/ui/NewPlanDialog.js");
+  const fields = ["触发方式", "任务派遣窗口", "Agent"].map((label, i) => ({
+    label,
+    path: ["trigger.kind", "params.window", "params.provider"][i]!,
+    required: true,
+    nullable: false,
+    kind: "enum" as const,
+    choices: [{ value: "cron", label: "选项" }],
+  }));
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <NewPlanDialog
+          close={() => {}}
+          saved={() => {}}
+          registerLeaveGuard={undefined}
+          actions={[
+            {
+              actionId: "test.form",
+              version: "1",
+              pluginId: "tasks",
+              title: "测试动作",
+              description: "",
+              triggers: ["cron"],
+              fields,
+              selectors: [{ selectorId: "space", kind: "space", label: "工作区" }],
+              targetSelectorId: "space",
+              missed: { allowed: [{ kind: "skip" }], default: { kind: "skip" } },
+              externalUse: "write",
+              workbenchUse: "desktop",
+              operations: ["update"],
+              userCreationAllowed: true,
+            },
+          ]}
+        />
+      </MotionProvider>,
+    ),
+  );
+  const names = Array.from(document.querySelectorAll("dialog[open] select"), (s) => document.getElementById(s.getAttribute("aria-labelledby") ?? "")?.textContent);
+  expect(names).toEqual(["动作", "工作区", "触发方式", "任务派遣窗口", "Agent", "保存后"]);
 });

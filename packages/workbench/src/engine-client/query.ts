@@ -8,7 +8,6 @@ const ENTITY_CAPS: Record<string, string[]> = {
   task: ["tasks.", "automations.plans.", "automations.preview"],
   "task-folder": ["tasks."],
   "task-run": ["tasks.", "automations.plans."],
-  "task-follow-up": ["automations.followUps.get", "automations.plans."],
   "automation-rule": ["automations.list", "automations.read", "automations.plans."],
   "homecli-catalog": ["homecli.runtime.catalog.detect", "homecli.runtime.settings.get", "automations.plans.list", "automations.plans.read", "automations.plans.actions", "automations.plans.summary"],
   "homecli-session": ["homecli.sessions.list", "homecli.history.local.list"],
@@ -35,7 +34,7 @@ const ENTITY_CAPS: Record<string, string[]> = {
 };
 const PLAN_SOURCE_CAPS: Record<string, string[]> = {
   tasks: ["tasks.list", "tasks.read"],
-  home: ["home.focus.get"],
+  kernel: ["home.focus.get"],
   ledger: ["ledger.recurring.", "ledger.overview.activity"],
   mail: ["mail.sync.settings"],
   versioning: ["sync.get"],
@@ -195,7 +194,7 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
   else if (e.type === "vault.fileChanged") prefixes.push("vault.", "notes.", "tasks.", "automations.", "archives.", "ledger.references.");
   else if (e.type === "plugin.stateChanged") {
     prefixes.push("plugins.", "capabilities.");
-    if (p["id"] === "tasks") prefixes.push("tasks.", "automations.plans.", "automations.followUps.");
+    if (p["id"] === "tasks") prefixes.push("tasks.", "automations.plans.");
     if (p["id"] === "homecli") prefixes.push("automations.plans.");
     if (p["id"] === "notes") prefixes.push("ledger.references.");
     if (p["id"] === "ssh") prefixes.push("ssh.hosts.");

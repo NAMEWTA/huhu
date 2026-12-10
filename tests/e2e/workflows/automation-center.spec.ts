@@ -308,8 +308,8 @@ test("AU18 桌面和获邀 Web 同步显示同一次通知和发生", async ({ b
 async function draftDialog(page: Page, actionId: string) {
   await page.getByRole("button", { name: "新建计划", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "新建计划" });
-  await dialog.getByLabel("动作", { exact: true }).selectOption(actionId);
-  await dialog.getByLabel("触发方式").selectOption({ label: "高级 Cron" });
+  await dialog.getByRole("combobox", { name: "动作", exact: true }).selectOption(actionId);
+  await dialog.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "高级 Cron" });
   await dialog.getByLabel("Cron 表达式").fill("0 9 1 * *");
   return dialog;
 }
@@ -353,9 +353,9 @@ test("AW2 模板只填草稿，组合筛选保留原计划身份", async () => {
     await expect(dialog).toBeHidden();
     const [plan] = (await listPlans(page, filter)).plans;
     expect(plan).toMatchObject({ intent: "paused" });
-    await center.getByRole("combobox",{name:"来源",exact:true}).selectOption("automations");
-    await center.getByRole("combobox",{name:"状态",exact:true}).selectOption("paused");
-    await center.getByRole("combobox",{name:"动作",exact:true}).selectOption(domain.reminder);
+    await center.getByRole("combobox", { name: "来源", exact: true }).selectOption("automations");
+    await center.getByRole("combobox", { name: "状态", exact: true }).selectOption("paused");
+    await center.getByRole("combobox", { name: "动作", exact: true }).selectOption(domain.reminder);
     await center.getByLabel("搜索计划").fill(plan!.title);
     await expect(center.getByTestId("rule-row")).toHaveCount(1);
     await expect(center.getByTestId("rule-detail")).toHaveCount(0);
@@ -383,7 +383,7 @@ test("AW3 扫描预览无写入，关闭保护和并发冲突保留原输入", a
     await call(page, "tasks.create", { title: "人工任务 · 仅供预览" });
     await openPlanDirectory(page);
     const dialog = await draftDialog(page, tasks.scan);
-    await dialog.getByLabel("任务派遣窗口").selectOption({ label: "本周" });
+    await dialog.getByRole("combobox", { name: "任务派遣窗口", exact: true }).selectOption({ label: "本周" });
     await dialog.getByLabel("包括已到期任务").check();
     await dialog.getByLabel("同时派遣上限").fill("3");
     await dialog.getByLabel("补充指令").fill("初版草稿");
@@ -529,7 +529,7 @@ test("AW4 AU16 专注来源与中心共享计划修订和下次时间", async ()
     await page.getByRole("dialog", { name: "暂停" }).getByRole("button", { name: "确认暂停" }).click();
     await expect.poll(read).toMatchObject({ planId: source.plan.planId, intent: "paused", nextAt: null });
     expect(await readFocus()).toMatchObject({ running: false, plan: { planId: source.plan.planId, revision: (await read()).revision } });
-    await inspector.getByRole("button", { name: "打开来源专注",exact:true }).press("Enter");
+    await inspector.getByRole("button", { name: "打开来源专注", exact: true }).press("Enter");
     await expect(focus.getByTestId("focus-start")).toBeVisible();
     await focus.getByTestId("focus-start").click();
     await expect.poll(read).toMatchObject({ planId: source.plan.planId, intent: "enabled" });
@@ -856,8 +856,8 @@ test("AW3：保存请求在途时退出不被取消，响应返回后桌面进�
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     const editor = await draftDialog(page, domain.prompt);
     const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
-    await editor.getByLabel("工作区", { exact: true }).selectOption(space!.id);
-    await editor.getByLabel("Agent", { exact: true }).selectOption({ label: "claude" });
+    await editor.getByRole("combobox", { name: "工作区", exact: true }).selectOption(space!.id);
+    await editor.getByRole("combobox", { name: "Agent", exact: true }).selectOption({ label: "claude" });
     await editor.getByLabel("提示词", { exact: true }).fill("请整理本周的工作记录，写成周报。");
     await editor.getByRole("button", { name: "预览计划" }).click();
     await page.route("**/api/v1/call", async (route) => {

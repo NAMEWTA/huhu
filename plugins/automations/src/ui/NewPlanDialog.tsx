@@ -3,7 +3,7 @@ import { Button, Dialog, Select } from "@huhu/ui";
 import { PlanFieldInput, PlanPreviewSave, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
 import { useDraftDismissal } from "@huhu/workbench";
 import { t } from "./i18n.js";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 const triggerKeys: Record<PlanDraft["trigger"]["kind"], string[]> = { once: ["at"], interval: ["every", "unit"], calendar: ["frequency", "time", "startOn", "weekdays", "dayOfMonth"], cron: ["expression"] };
 
@@ -35,6 +35,7 @@ export function NewPlanDialog({
   initialTemplate?: number;
   registerLeaveGuard: ModuleProps["registerLeaveGuard"];
 }) {
+  const actionLabel = useId();
   const [id, setId] = useState((initialTemplate === undefined ? undefined : templates[initialTemplate]?.action) ?? actions.find((action) => action.userCreationAllowed)?.actionId ?? "");
   const [template, setTemplate] = useState(initialTemplate);
   const [dirty, setDirty] = useState(false);
@@ -62,8 +63,9 @@ export function NewPlanDialog({
           ))}
         </details>
         <label>
-          动作
+          <span id={actionLabel}>动作</span>
           <Select
+            aria-labelledby={actionLabel}
             value={id}
             disabled={pending || saving}
             onChange={(e) => {
@@ -101,6 +103,7 @@ export function NewPlanDialog({
 }
 
 function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { action: ActionDescriptor; saved(id: string): void; initial: Record<string, unknown>; changed(): void; onPending(v: boolean): void; onBusy(v: boolean): void }) {
+  const fieldsId = useId();
   const { vaultId } = useEngine();
   const target = action.selectors.find((s) => s.selectorId === action.targetSelectorId)!;
   const [selected, setSelected] = useState(target.kind === "vault" ? vaultId : "");
@@ -151,9 +154,9 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
     <div className="hu-stack" onChange={changed}>
       <p>{action.description}</p>
       <label>
-        {target.label}
+        <span id={fieldsId + "-target"}>{target.label}</span>
         {choices ? (
-          <Select value={selected} onChange={(e) => setSelected(e.currentTarget.value)}>
+          <Select aria-labelledby={fieldsId + "-target"} value={selected} onChange={(e) => setSelected(e.currentTarget.value)}>
             <option value="">请选择</option>
             {choices.map((c) => (
               <option key={c.id} value={c.id}>
@@ -176,8 +179,8 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
         if (f.kind === "object" && action.selectors.some((s) => s.selectorId === f.selectorId && s.kind === "task")) {
           return (
             <label key={f.path}>
-              {f.label}
-              <Select value={(values[f.path] as { id: string } | undefined)?.id ?? ""} onChange={(e) => change(f, { kind: "task", id: e.currentTarget.value })}>
+              <span id={fieldsId + f.path}>{f.label}</span>
+              <Select aria-labelledby={fieldsId + f.path} value={(values[f.path] as { id: string } | undefined)?.id ?? ""} onChange={(e) => change(f, { kind: "task", id: e.currentTarget.value })}>
                 <option value="">请选择任务</option>
                 {tasks.data?.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -191,8 +194,8 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
         return <PlanFieldInput key={f.path} field={f} value={values[f.path]} disabled={false} change={(v) => change(f, v)} />;
       })}
       <label>
-        保存后
-        <Select value={intent} onChange={(e) => setIntent(e.currentTarget.value === "enabled" ? "enabled" : "paused")}>
+        <span id={fieldsId + "-intent"}>保存后</span>
+        <Select aria-labelledby={fieldsId + "-intent"} value={intent} onChange={(e) => setIntent(e.currentTarget.value === "enabled" ? "enabled" : "paused")}>
           <option value="paused">先暂停</option>
           <option value="enabled">启用</option>
         </Select>

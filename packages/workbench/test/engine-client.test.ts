@@ -654,7 +654,7 @@ describe("查询失效", () => {
 
   test.each([
     ["automation-rule", "automations.read"],
-    ["task-follow-up", "automations.followUps.get"],
+    ["task-run", "tasks.automation.receipt"],
   ])("%s 同时刷新同一 Vault 的源查询与计划目录", async (kind, sourceCapability) => {
     const clients = [new QueryClient(), new QueryClient()];
     const capabilities = [sourceCapability, "automations.plans.list", "automations.plans.read"];
@@ -711,7 +711,7 @@ describe("插件启停", () => {
 
   test("任务插件启停刷新同一 Vault 的运行、跟进和计划来源", async () => {
     const qc = new QueryClient();
-    const capabilities = ["tasks.dispatch.recent", "automations.followUps.get", "automations.plans.list"];
+    const capabilities = ["tasks.dispatch.recent", "tasks.automation.receipt", "automations.plans.list"];
     for (const vault of ["local", "other"]) {
       for (const capability of capabilities) qc.setQueryData(queryKey(vault, capability), {});
     }

@@ -1,6 +1,6 @@
 import type { PlanDetailSchema, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
 import { Button, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";
 import type { ModuleProps } from "./contributions.js";
@@ -67,12 +67,13 @@ const mutationErrors = {
 export function PlanFieldInput({ field, value, change, disabled }: { field: PlanFieldView; value: unknown; change(value: unknown): void; disabled: boolean }) {
   const { zone } = useWorkbenchTimeZone();
   const label = field.label;
+  const labelId = useId();
   if (field.kind === "instant") return <ScheduledInstantField label={label} timeZone={zone} value={typeof value === "string" ? value : null} onChange={change} disabled={disabled || !zone} />;
   if (field.kind === "enum")
     return (
       <label>
-        {label}
-        <Select disabled={disabled} value={JSON.stringify(value) ?? ""} onChange={(e) => change(JSON.parse(e.currentTarget.value))}>
+        <span id={labelId}>{label}</span>
+        <Select aria-labelledby={labelId} disabled={disabled} value={JSON.stringify(value) ?? ""} onChange={(e) => change(JSON.parse(e.currentTarget.value))}>
           <option value="" disabled>
             请选择
           </option>
