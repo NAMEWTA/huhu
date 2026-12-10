@@ -4,7 +4,8 @@ import { useMemo, useRef } from "react";
 import { OkRoot } from "./OkRoot";
 import { RichMarkdownEditor, type RichEditorPort } from "./RichMarkdownEditor";
 import type { ReferenceCandidate } from "./at-reference";
-import { coreRoutes } from "../host/routes/core";
+import { coreRoutes, type HostDocumentEntry, type HostPageSummary } from "../host/routes/core";
+import { buildPageListSnapshot } from "@/components/PageListContext";
 import type { HostRoutes } from "../host/host-fetch";
 
 export interface CompactPage {
@@ -26,26 +27,56 @@ interface CompactBase {
 const MD = /\.(md|mdx)$/i;
 const docNameOf = (path: string): string => path.replace(MD, "");
 
+const emptyPages: readonly CompactPage[] = [];
+const referenceSnapshots = new WeakMap<readonly CompactPage[], ReturnType<typeof buildCompactReferences>>();
+const epoch = new Date(0).toISOString();
+
+function buildCompactReferences(pages: readonly CompactPage[]) {
+  const summaries: HostPageSummary[] = [];
+  const documents: HostDocumentEntry[] = [];
+  const files: string[] = [];
+  const paths = new Set<string>();
+  for (const { path, title } of pages) {
+    paths.add(path);
+    const docName = docNameOf(path);
+    if (MD.test(path)) {
+      summaries.push({ docName, title: title ?? docName.split("/").at(-1) ?? path, size: 0, modified: epoch, docExt: (/\.(\w+)$/.exec(path)?.[1] ?? "md").toLowerCase() });
+      documents.push({ kind: "document", path, docName });
+    } else {
+      documents.push({ kind: "file", path, docName });
+      if (path) files.push(path);
+    }
+  }
+  return { summaries, documents, paths, snapshot: buildPageListSnapshot(summaries, { assetPaths: [], folderPaths: [], filePaths: files }) };
+}
+
+function compactReferences(pages: readonly CompactPage[]) {
+  let index = referenceSnapshots.get(pages);
+  if (!index) {
+    index = buildCompactReferences(pages);
+    referenceSnapshots.set(pages, index);
+  }
+  return index;
+}
+
 function useCompactHost(pages: readonly CompactPage[] | undefined, onOpenPath: ((p: string) => void) | undefined) {
-  const pagesRef = useRef(pages ?? []);
-  pagesRef.current = pages ?? [];
+  const references = compactReferences(pages ?? emptyPages);
+  const referencesRef = useRef(references);
+  referencesRef.current = references;
   const openRef = useRef(onOpenPath);
   openRef.current = onOpenPath;
   const routes = useMemo<HostRoutes>(
     () =>
       coreRoutes({
-        listPages: () =>
-          pagesRef.current
-            .filter((p) => MD.test(p.path))
-            .map((p) => ({ docName: docNameOf(p.path), title: p.title ?? docNameOf(p.path).split("/").at(-1) ?? p.path, size: 0, modified: new Date(0).toISOString(), docExt: (/\.(\w+)$/.exec(p.path)?.[1] ?? "md").toLowerCase() })),
-        listDocuments: () => pagesRef.current.map((p) => ({ kind: MD.test(p.path) ? ("document" as const) : ("file" as const), path: p.path, docName: docNameOf(p.path) })),
+        listPages: () => referencesRef.current.summaries,
+        listDocuments: () => referencesRef.current.documents,
       }),
     [],
   );
   const documentHost = useMemo(
     () => ({
       openDocument: (docName: string) => {
-        const have = new Set(pagesRef.current.map((p) => p.path));
+        const have = referencesRef.current.paths;
         const direct = MD.test(docName) ? docName : `${docName}.md`;
         const folderNote = `${docName.replace(/\/$/, "")}/index.md`;
         openRef.current?.(have.has(direct) ? direct : have.has(folderNote) ? folderNote : direct);
@@ -58,13 +89,13 @@ function useCompactHost(pages: readonly CompactPage[] | undefined, onOpenPath: (
     }),
     [],
   );
-  return { routes, documentHost };
+  return { routes, documentHost, pageListSnapshot: references.snapshot };
 }
 
 export function CompactMarkdownView(props: CompactBase & { value: string }) {
-  const { routes, documentHost } = useCompactHost(props.pages, props.onOpenPath);
+  const { routes, documentHost, pageListSnapshot } = useCompactHost(props.pages, props.onOpenPath);
   return (
-    <OkRoot routes={routes} documentHost={documentHost} {...(props.className ? { className: props.className } : {})}>
+    <OkRoot routes={routes} pageListSnapshot={pageListSnapshot} documentHost={documentHost} {...(props.className ? { className: props.className } : {})}>
       <RichMarkdownEditor docName={`compact-view/${props.id}`} value={props.value} onChange={() => {}} mode="read" readOnly variant="compact" />
     </OkRoot>
   );
@@ -73,9 +104,9 @@ export function CompactMarkdownView(props: CompactBase & { value: string }) {
 export function CompactMarkdownInput(
   props: CompactBase & { value: string; onChange(text: string): void; onPort?(port: RichEditorPort | null): void; placeholder?: string; ariaLabel?: string; referenceSearch?: (query: string) => readonly ReferenceCandidate[] },
 ) {
-  const { routes, documentHost } = useCompactHost(props.pages, props.onOpenPath);
+  const { routes, documentHost, pageListSnapshot } = useCompactHost(props.pages, props.onOpenPath);
   return (
-    <OkRoot routes={routes} documentHost={documentHost} {...(props.className ? { className: props.className } : {})}>
+    <OkRoot routes={routes} pageListSnapshot={pageListSnapshot} documentHost={documentHost} {...(props.className ? { className: props.className } : {})}>
       <RichMarkdownEditor
         docName={`compact-input/${props.id}`}
         value={props.value}
