@@ -90,7 +90,7 @@ export function KnowledgeFilter<T extends object>({
         ref={trigger}
         icon={Icon}
         aria-haspopup="dialog"
-        aria-pressed={active || undefined}
+        aria-pressed={active ?? false}
         onClick={() => {
           setDraft(value);
           setOpen(true);
