@@ -12,27 +12,48 @@ const templates = [
   { title: "发布检查派遣", action: TASK_AUTOMATION_ACTIONS.template, values: { "trigger.kind": "cron", "trigger.expression": "0 9 * * 1-5" } },
 ];
 
-export function InboxScheduleDialog({ onClose, onSaved, registerLeaveGuard }: { onClose(): void; onSaved(id: string): void; registerLeaveGuard: ModuleProps["registerLeaveGuard"] }) {
+export function InboxScheduleDialog({
+  onClose,
+  onSaved,
+  open = true,
+  onClosed,
+  registerLeaveGuard,
+}: {
+  onClose(): void;
+  onSaved(id: string): void;
+  open?: boolean;
+  onClosed?(): void;
+  registerLeaveGuard: ModuleProps["registerLeaveGuard"];
+}) {
   const catalog = useCapability<{ actions: ActionDescriptor[] }>("automations.plans.actions");
-  if (!catalog.data)
+  const [loaded, setLoaded] = useState(catalog.data);
+  // Keep the same dialog mounted while closing, even if the catalog changes.
+  if (open && catalog.data && catalog.data !== loaded) setLoaded(catalog.data);
+  if (!loaded)
     return (
-      <Dialog open title="收件箱整理提醒" onClose={onClose}>
+      <Dialog open={open} title="收件箱整理提醒" onClose={onClose} {...(onClosed && { onClosed })}>
         <p role="status">{catalog.error?.message ?? "正在读取动作目录…"}</p>
       </Dialog>
     );
-  return <NewPlanDialog actions={catalog.data.actions} initialTemplate={0} close={onClose} saved={onSaved} registerLeaveGuard={registerLeaveGuard} />;
+  return (
+    <NewPlanDialog open={open} {...(onClosed && { onClosed })} actions={loaded.actions} initialTemplate={0} close={onClose} saved={onSaved} registerLeaveGuard={registerLeaveGuard} />
+  );
 }
 export function NewPlanDialog({
   actions,
   close,
   saved,
   initialTemplate,
+  open = true,
+  onClosed,
   registerLeaveGuard,
 }: {
   actions: ActionDescriptor[];
   close(): void;
   saved(id: string): void;
   initialTemplate?: number;
+  open?: boolean;
+  onClosed?(): void;
   registerLeaveGuard: ModuleProps["registerLeaveGuard"];
 }) {
   const actionLabel = useId();
@@ -41,7 +62,7 @@ export function NewPlanDialog({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState(false);
-  const { dismiss, confirmation } = useDraftDismissal({ dirty, locked: pending || saving, saving, close, registerLeaveGuard });
+  const { dismiss, confirmation } = useDraftDismissal({ dirty, enabled: open, locked: pending || saving, saving, close, registerLeaveGuard });
   const action = actions.find((item) => item.actionId === id && item.userCreationAllowed);
   const actionRef = useRef<HTMLSelectElement>(null);
   const actionPicker = (
@@ -88,7 +109,7 @@ export function NewPlanDialog({
   );
   return (
     <>
-      <Dialog open title="新建计划" wide initialFocusRef={actionRef} onClose={dismiss} busy={saving}>
+      <Dialog open={open} title="新建计划" wide initialFocusRef={actionRef} onClose={dismiss} busy={saving} {...(onClosed && { onClosed })}>
         {actionPicker}
         {action ? (
           <DraftFields

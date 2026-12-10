@@ -21,6 +21,8 @@ interface TaskAutomationViews {
     registerLeaveGuard?: ModuleProps["registerLeaveGuard"];
   }>;
   InboxScheduleDialog?: ComponentType<{
+    open?: boolean;
+    onClosed?(): void;
     onClose(): void;
     onSaved(id: string): void;
     registerLeaveGuard: ModuleProps["registerLeaveGuard"];
