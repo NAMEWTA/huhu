@@ -108,15 +108,27 @@ test("UX09 公开 Web 小屏计划目录与结果筛选保持，详情返焦和�
   const { page: desktop, close } = await openApp();
   try {
     await engineReady(desktop);
+    await call(desktop, "settings.update", { patch: { appearance: { mode: "system" } } });
     const plan = await reminder(desktop, "UX09 小屏资料");
     const access = await createWebAccess(desktop, await startLocalHost(desktop), "自动化 UX09");
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true, locale: "zh-CN" });
+      await page.emulateMedia({ colorScheme: "light" });
       await connectWebWorkbench(page, access.link);
       await enterMotionModule(page, "自动化");
       const directory = plans(page);
       const search = directory.getByRole("textbox", { name: "搜索计划", exact: true });
+      const filters = directory.getByRole("button", { name: "筛选计划", exact: true });
+      await filters.tap();
+      const popup = page.getByRole("dialog", { name: "筛选计划", exact: true });
+      await expect(popup).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
+      await page.emulateMedia({ colorScheme: "dark" });
+      await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+      await expect(popup).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(filters).toBeFocused();
       await search.fill(plan.title);
       const target = row(page, plan.planId).getByTestId("rule-row");
       for (const width of [320, 390, 800, 1280]) {

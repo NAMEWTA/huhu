@@ -32,7 +32,10 @@ function Host({ dirty, locked, saving }: State) {
   );
 }
 
-const show = (state: State | null) => act(() => root.render(state && <Host {...state} />));
+const show = (state: State | null) =>
+  act(async () => {
+    root.render(state && <Host {...state} />);
+  });
 const button = (text: string) => Array.from(document.querySelectorAll("button")).find((element) => element.textContent?.trim() === text);
 
 function exit(signal = new AbortController().signal) {
@@ -143,12 +146,14 @@ test("dirty confirmation keeps focus and waits for exit before discarding", asyn
   await act(async () => animations.slice(-2).forEach((animation) => animation.finish()));
   expect(document.activeElement).toBe(trigger);
 
-  const { result } = exit();
-  await act(async () => {});
+  let departure: ReturnType<typeof exit>;
+  await act(async () => {
+    departure = exit();
+  });
   await act(async () => button("放弃更改")!.click());
   expect(onClose).not.toHaveBeenCalled();
   expect(document.querySelector("dialog[data-closing][open]")).not.toBeNull();
   await act(async () => animations.slice(-2).forEach((animation) => animation.finish()));
-  await expect(result).resolves.toBe(true);
+  await expect(departure!.result).resolves.toBe(true);
   expect(onClose).toHaveBeenCalledTimes(1);
 });

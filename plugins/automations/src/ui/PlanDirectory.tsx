@@ -19,7 +19,7 @@ import {
 } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import { ListFilter, MoreHorizontal, Plus } from "lucide-react";
-import type { z } from "zod";
+import { z } from "zod";
 import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import { NewPlanDialog } from "./NewPlanDialog.js";
 import { blockedLabel } from "./plan-presentation.js";
@@ -596,6 +596,11 @@ function PlanTarget({ plan }: { plan: AutomationPlanDetail }) {
   const sessions = useCapability<{ id: string; name: string }[]>("homecli.sessions.list", {}, { enabled: target.kind === "homecli-observation" && !target.id.startsWith("[") });
   const observations = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: target.kind === "homecli-observation" && target.id.startsWith("[") });
   const vault = useCapability<{ name: string }>("vault.info", {}, { enabled: target.kind === "vault" });
+  const account = useCapability<{ accounts: { accountId: string; definition: { settings: { label: string; email: string } } }[] }>("mail.accounts.list", {}, { enabled: target.kind === "mail-account" });
+  const accountSettings = account.data?.accounts.find(({ accountId }) => accountId === target.id)?.definition.settings;
+  const recurring = target.kind === "ledger-recurring" ? recurringBook(target.id) : undefined;
+  const entries = useCapability<{ rows: { rule: { planId: string; memo: string | null } }[] }>("ledger.recurring.list", { bookId: recurring }, { enabled: !!recurring });
+  const memo = entries.data?.rows.find(({ rule }) => rule.planId === plan.planId)?.rule.memo;
   const label = plan.action.selectors.find((selector) => selector.selectorId === plan.action.targetSelectorId)?.label;
   const name =
     task.data?.title ??
@@ -609,4 +614,13 @@ function PlanTarget({ plan }: { plan: AutomationPlanDetail }) {
       {label} · {name || plan.title}
     </p>
   ) : null;
+}
+
+const recurringTarget = z.tuple([z.string(), z.string()]);
+function recurringBook(id: string) {
+  try {
+    return recurringTarget.safeParse(JSON.parse(id)).data?.[0];
+  } catch {
+    return undefined;
+  }
 }
