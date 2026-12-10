@@ -1956,7 +1956,15 @@ test("F28：关联任务的周期提醒在任务来源和中心使用同一计�
     await expect(plan).toBeVisible();
     await expect(plan).toHaveAttribute("data-plan-revision", linked.revision);
   } finally {
-    await close();
+    try {
+      if (await page.getByRole("dialog", { name: "新建计划" }).isVisible()) {
+        await page.keyboard.press("Escape");
+        const discard = page.getByRole("button", { name: "放弃更改" });
+        if (await discard.isVisible()) await discard.click();
+      }
+    } finally {
+      await close();
+    }
   }
 });
 
