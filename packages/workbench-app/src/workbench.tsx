@@ -1,3 +1,4 @@
+import { BrowserNavigation, createBrowserNavigation } from "@huhu/workbench/web-location";
 import "@huhu/ui/styles.css";
 import "@huhu/workbench/shell.css";
 import { hasPluginContributions, parseWebLocation, type PluginStatus } from "@huhu/contracts";
@@ -156,15 +157,17 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
   const handleConnection = useCallback<NonNullable<AppProps["onConnection"]>>(
     (status) => {
       if (currentEndpoint.current !== endpoint) return;
-      if (status === "reconnecting") resetPluginList.current?.();
+      if (!browser && status === "reconnecting") resetPluginList.current?.();
       onConnection?.(status);
     },
-    [endpoint, onConnection],
+    [browser, endpoint, onConnection],
   );
   const ui = useMemo(() => {
     const active = (browser && parseWebLocation(location.pathname)?.module) || "home";
     return createUiStore({ activeModule: active, openTabs: active === "home" ? ["home"] : ["home", active] });
   }, [browser]);
+  const navigation = useMemo(() => browser ? createBrowserNavigation(ui, window) : null, [browser, ui]);
+  useLayoutEffect(() => navigation?.start(), [navigation]);
   const openNotification = useCallback<OpenNotification>(
     ({ id, module, occurrence }, source) => {
       const open = () => {
@@ -313,23 +316,6 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
     });
   }, [browser, endpoint, openNotification]);
 
-  useEffect(() => {
-    if (!browser) return;
-    const openLocation = () => {
-      const link = parseWebLocation(location.pathname);
-      if (link?.target) {
-        if (link.module === "tasks") requestOpenTask(link.target);
-        else if (link.module === "notes") requestOpenPath(link.target, true);
-      }
-      const current = currentEndpoint.current;
-      const active = current && readAutomationOccurrenceLink(current.vaultId) ? "automations" : (link?.module ?? "home");
-      if (ui.getState().activeModule !== active) ui.getState().openModule(active);
-    };
-    openLocation();
-    window.addEventListener("popstate", openLocation);
-    return () => window.removeEventListener("popstate", openLocation);
-  }, [browser, ui]);
-
   // 引擎就绪后应用该 Vault 保存的外观设置
   useLayoutEffect(() => {
     if (!client) return;
@@ -402,7 +388,7 @@ function WorkbenchShell({ endpoint, state, version, onRestartEngine, onConnectio
   );
   return client ? (
     <EngineProvider key={client.connectionGeneration} endpoint={client.endpoint} onConnection={handleConnection}>
-      <TaskAutomationViewsContext.Provider value={taskAutomationViews}>{withFilter}</TaskAutomationViewsContext.Provider>
+      <BrowserNavigation.Provider value={navigation}><TaskAutomationViewsContext.Provider value={taskAutomationViews}>{withFilter}</TaskAutomationViewsContext.Provider></BrowserNavigation.Provider>
     </EngineProvider>
   ) : (
     shell
