@@ -56,7 +56,8 @@ async function requestError(res: Response): Promise<CapabilityResult<never>> {
   const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
   const result = CapabilityResultSchema.safeParse(body);
   if (result.success && !result.data.ok) return result.data;
-  return { ok: false, error: { code: "INTERNAL", message: typeof body?.error === "string" ? body.error : `HTTP ${res.status}`, retryable: false } };
+  const code = res.status === 401 || res.status === 403 ? "PERMISSION_DENIED" : "INTERNAL";
+  return { ok: false, error: { code, message: typeof body?.error === "string" ? body.error : `HTTP ${res.status}`, retryable: false } };
 }
 
 export async function callCapability(conn: CapabilityConnection, capability: string, input: unknown, intentKey?: string, signal?: AbortSignal): Promise<CapabilityResult<unknown>> {

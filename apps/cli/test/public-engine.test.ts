@@ -289,7 +289,7 @@ test("公开入口缺 Key 不联网，拒绝错误用途或失效 Key 后不尝�
     const result = await run(args, rejected);
     noCredentials(result, rejected);
     expect(result.code).toBe(1);
-    expect(value(result)).toMatchObject({ ok: false, error: { message: "未授权" } });
+    expect(value(result)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED", message: "未授权" } });
   }
   expect(requests.map(({ auth }) => auth)).toEqual(["other", "other"]);
   const login = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${web}` }, signal: AbortSignal.timeout(3_000) });
