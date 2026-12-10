@@ -579,7 +579,8 @@ test("P40 保持工具授权后停用插件", async () => {
     const policy = async () => (await call<{ toolAccess: unknown }>(page, "gateway.get", {})).toolAccess;
     const accessBefore = await policy();
     const keyBefore = await key();
-    expect(keyBefore).toMatchObject({ purpose: "tool" });
+    expect(keyBefore).toMatchObject({ id: toolKey.id, purpose: "tool" });
+    expect(accessBefore).toMatchObject({ state: "ready", choices: { [capability]: true } });
 
     browser = await chromium.launch({ executablePath: browserBinary!, headless: true });
     const web = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -641,8 +642,16 @@ test("P40 保持工具授权后停用插件", async () => {
       expect(before.filter(([, content]) => content?.includes(`回执 ${entry}`))).toHaveLength(1);
     }
 
-    expect(await call<PluginStatus>(page, "plugins.setEnabled", { id: "inbox", enabled: false })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
+    const selection = (workbench: Page) => workbench.getByTestId("plugin-detail").getByRole("switch", { name: "在此 Vault 启用" });
+    await rail(page).getByRole("button", { name: "插件中心", exact: true }).click();
     for (const workbench of [page, web]) {
+      await workbench.locator('[data-testid="plugin-row"][data-plugin="inbox"]').click();
+      await expect(selection(workbench)).toBeChecked();
+    }
+    await selection(page).click();
+    for (const workbench of [page, web]) {
+      await expect(selection(workbench)).not.toBeChecked();
+      await expect(workbench.getByTestId("plugin-runtime-reason")).toHaveAttribute("data-reason", "plugin-disabled");
       await expect(call(workbench, capability, inputs("停用后"))).rejects.toThrow("PLUGIN_DISABLED");
       await expect(rail(workbench).getByRole("button", { name: "收件箱", exact: true })).toHaveCount(0);
     }

@@ -220,6 +220,21 @@ test("依赖确认使用服务端精确集合，取消和新确认前没有提�
   expect(selection().getAttribute("aria-checked")).toBe("false");
 });
 
+test("依赖未运行时保留开启选择，可以从同一个开关直接关闭", async () => {
+  rows = [plugin("汇总", { desiredEnabled: true, defaultEnabled: true, reasonCode: "dependency-disabled", dependsOn: ["邮件"], missingOrDisabledDeps: ["邮件"] }), plugin("邮件")];
+  reply = () => {
+    rows[0] = { ...rows[0]!, desiredEnabled: false, selectionSource: "user", reasonCode: "plugin-disabled" };
+    return ok({ ...rows[0], alsoEnabled: [], alsoDisabled: [] });
+  };
+  await mount();
+  expect(selection().getAttribute("aria-checked")).toBe("true");
+  expect(byId("plugin-runtime-reason").textContent).toContain("所需插件 邮件");
+  await click(selection());
+  expect(writes()).toEqual([{ capability: "plugins.setEnabled", input: { id: "汇总", expectedVersion: "1.0.0", enabled: false } }]);
+  expect(selection().getAttribute("aria-checked")).toBe("false");
+  expect(byId("plugin-runtime-reason").dataset.reason).toBe("plugin-disabled");
+});
+
 test("重新信任取消后保持原状，过期回执重新读取摘要、权限与偏好", async () => {
   rows = [plugin("扩展", { origin: "external", desiredEnabled: true, reasonCode: "hash-mismatch", contentDigest: "old-digest", permissions: ["notes.read"] })];
   reply = (_capability, input) => {

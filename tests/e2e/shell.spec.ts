@@ -4198,6 +4198,9 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
     expect((await pluginList(page)).filter(({ origin }) => origin === "builtin").map(({ id }) => id).sort()).toEqual(ids);
     expect((await pluginList(page)).every(({ desiredEnabled, runtimeState }) => !desiredEnabled && runtimeState === "inactive")).toBe(true);
     await expect(railButton(page, "知识库")).toHaveCount(0);
+    await page.getByTestId("plugin-discover-open").click();
+    await expect(page.getByTestId("plugin-example")).toHaveCount(3);
+    await page.getByRole("button", { name: "返回插件中心" }).click();
     const notes = await openPlugin(page, "notes");
     await notes.getByRole("switch", { name: "在此 Vault 启用" }).click();
     await expect(railButton(page, "知识库")).toBeVisible();
@@ -4206,8 +4209,12 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
     app = await launch(second);
     const fresh = await app.firstWindow();
     await engineReady(fresh);
-    expect((await pluginList(fresh)).find(({ id }) => id === "notes")).toMatchObject({ desiredEnabled: true, selectionSource: "default" });
-    expect((await pluginList(fresh)).find(({ id }) => id === "tasks")).toMatchObject({ desiredEnabled: true, selectionSource: "default" });
+    const defaults = (await pluginList(fresh)).filter(({ origin }) => origin === "builtin");
+    expect(defaults.map(({ id }) => id).sort()).toEqual(ids);
+    for (const plugin of defaults) {
+      const enabled = ["tasks", "automations", "notes"].includes(plugin.id);
+      expect(plugin).toMatchObject({ defaultEnabled: enabled, desiredEnabled: enabled, selectionSource: "default", runtimeState: enabled ? "active" : "inactive" });
+    }
     expect(existsSync(pluginPreferences(second))).toBe(false);
   } finally {
     await app?.close().catch(() => undefined);
@@ -4217,7 +4224,7 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
 });
 
 test("P39 插件开关与后台计数", async () => {
-  test.setTimeout(70_000);
+  test.setTimeout(95_000);
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-plugin-callback-"));
   const app = await launch(vault);
   try {

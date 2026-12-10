@@ -1059,7 +1059,7 @@ test("任务月历选日创建和统一提醒", async () => {
 });
 
 test("P36 来源停用期间零投递，P37 保留暂停意图", async () => {
-  test.setTimeout(65_000);
+  test.setTimeout(95_000);
   const { page, close } = await openApp();
   try {
     await engineReady(page);

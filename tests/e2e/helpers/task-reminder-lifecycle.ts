@@ -30,10 +30,16 @@ export async function exerciseTaskReminderLifecycle(
   const history = async (plan: PlanRef) => (await call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId: plan.planId, limit: 10 })).occurrences;
   const deliveries = async (plan: PlanRef) => (await call<Notification[]>(page, "notifications.list", { module: "tasks" })).filter((notice) => notice.occurrence?.planId === plan.planId);
   const due = (after = 4_000) => new Date(Date.now() + after).toISOString();
+  const scanPlans = async () => (await call<{ plans: PlanRef[] }>(page, "automations.plans.list", {
+    sourcePlugin: "tasks", managementKind: "builtin", actionId: TASK_AUTOMATION_ACTIONS.scan,
+  })).plans.map(({ planId }) => planId);
+  const initialScanPlans = await scanPlans();
+  expect(initialScanPlans).toHaveLength(1);
+
   const firstAt = due();
   const plan = await create(firstAt, "enabled");
   async function expectDeliveries(plan: PlanRef, times: string[]) {
-    await expect.poll(() => history(plan), { timeout: 15_000 }).toMatchObject(times.map((scheduledFor) => ({
+    await expect.poll(() => history(plan), { timeout: 20_000 }).toMatchObject(times.map((scheduledFor) => ({
       timing: { trigger: "scheduled", scheduledFor }, state: "completed", operationRef: expect.any(String),
     })));
     const occurrences = await history(plan);
@@ -53,7 +59,8 @@ export async function exerciseTaskReminderLifecycle(
   await toggle(false);
   expect(await read(upcoming)).toMatchObject({
     planId: plan.planId, revision: upcoming.revision, state: "blocked", intent: "enabled",
-    availability: { state: "blocked", reason: "plugin-disabled" }, nextAt: null, target, policy: before.policy,
+    availability: { state: "blocked", reason: "plugin-disabled" }, nextAt: null, target,
+    policy: { fixedFields: expect.arrayContaining([expect.objectContaining({ path: "trigger.at", safeValue: elapsedAt })]) },
   });
   expect(Date.now()).toBeLessThan(Date.parse(elapsedAt));
   await expect.poll(Date.now, { timeout: 22_000 }).toBeGreaterThan(Date.parse(elapsedAt) + 1_100);
@@ -69,10 +76,18 @@ export async function exerciseTaskReminderLifecycle(
   expect(await history(plan)).toEqual(historyBefore);
   expect(await deliveries(plan)).toEqual(deliveriesBefore);
   expect(await read(paused)).toMatchObject({ planId: paused.planId, revision: paused.revision, intent: "paused", nextAt: null, target });
-  const nextAt = due();
+  const nextAt = due(15_000);
   const next = await reschedule(upcoming, nextAt);
   expect(next.planId).toBe(plan.planId);
+  await toggle(false);
+  expect(await read(next)).toMatchObject({ state: "blocked", nextAt: null });
+  await toggle(true);
+  await expect.poll(() => read(next)).toMatchObject({
+    planId: next.planId, revision: next.revision, intent: "enabled", state: "scheduled", nextAt,
+  });
   await expectDeliveries(next, [nextAt, firstAt]);
+  expect(await scanPlans()).toEqual(initialScanPlans);
+  expect(await read(paused)).toMatchObject({ planId: paused.planId, revision: paused.revision, intent: "paused", nextAt: null });
   expect(await history(paused)).toEqual([]);
   expect(await deliveries(paused)).toEqual([]);
   const { plans } = await call<{ plans: PlanRef[] }>(page, "automations.plans.list", { sourcePlugin: "tasks", sourceObject: target, managementKind: "user", actionId: TASK_AUTOMATION_ACTIONS.reminder });
