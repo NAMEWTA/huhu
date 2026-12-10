@@ -1,11 +1,9 @@
 import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanDraftSchema, type HcObservationOption, type ActionDescriptor, type PlanDraft, type PlanFieldView } from "@huhu/contracts";
 import { Button, Dialog, Select } from "@huhu/ui";
-import { PlanFieldInput, PlanPreviewSave, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
+import { planFieldApplies, PlanFieldInput, PlanPreviewSave, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
 import { useDraftDismissal } from "@huhu/workbench";
 import { t } from "./i18n.js";
 import { useId, useState } from "react";
-
-const triggerKeys: Record<PlanDraft["trigger"]["kind"], string[]> = { once: ["at"], interval: ["every", "unit"], calendar: ["frequency", "time", "startOn", "weekdays", "dayOfMonth"], cron: ["expression"] };
 
 const templates = [
   { title: "收件箱整理提醒", action: DOMAIN_AUTOMATION_ACTIONS.reminder, values: { "params.text": "整理收件箱里的待处理记录。", "params.mode": "notification", "trigger.kind": "cron", "trigger.expression": "0 9 * * *" } },
@@ -117,12 +115,7 @@ function DraftFields({ action, saved, initial, changed, onBusy, onPending }: { a
   const objects = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: observe });
   const selectionError = tasks.error ?? mail.error ?? spaces.error ?? sessions.error ?? objects.error;
   const chosen = mail.data?.drafts.find((d) => d.draftId === selected);
-  const kind = values["trigger.kind"] as PlanDraft["trigger"]["kind"];
-  const activeFields = action.fields.filter((field) => {
-    if (!field.path.startsWith("trigger.") || field.path === "trigger.kind") return true;
-    const key = field.path.slice(8);
-    return triggerKeys[kind]?.includes(key) && (key !== "weekdays" || values["trigger.frequency"] === "weekly") && (key !== "dayOfMonth" || values["trigger.frequency"] === "monthly");
-  });
+  const activeFields = action.fields.filter((field) => planFieldApplies(field.path, values["trigger.kind"], values["trigger.frequency"]));
   const data: Record<string, unknown> = { trigger: {}, params: {} };
   for (const field of activeFields) {
     const value = chosen && field.path === "params.draftId" ? chosen.draftId : chosen && field.path === "params.confirmedRevision" ? chosen.revision : values[field.path];
